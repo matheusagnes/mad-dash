@@ -65,25 +65,25 @@ class EnterpriseSeeder extends Seeder
 {
     public const DATA_SOURCE_NAME = 'Acme Cloud — Warehouse (SQLite)';
 
-    public const DASHBOARD_SLUG = 'receita-recorrente';
+    public const DASHBOARD_SLUG = 'recurring-revenue';
 
-    public const PORTAL_SLUG = 'portal-do-cliente';
+    public const PORTAL_SLUG = 'customer-portal';
 
     public const DATASET_SLUG = 'acme-arr';
 
-    public const TIMELINE_NAME = 'Marcos de receita';
+    public const TIMELINE_NAME = 'Revenue milestones';
 
-    public const ROLLUP_NAME = 'ARR por segmento, região e mês';
+    public const ROLLUP_NAME = 'ARR by segment, region and month';
 
-    private const TAB_EXEC = 'tab-consolidado';
+    private const TAB_EXEC = 'tab-overview';
 
-    private const TAB_REVENUE = 'tab-receita';
+    private const TAB_REVENUE = 'tab-revenue';
 
-    private const TAB_RETENTION = 'tab-retencao';
+    private const TAB_RETENTION = 'tab-retention';
 
-    private const TAB_SALES = 'tab-vendas';
+    private const TAB_SALES = 'tab-sales';
 
-    private const TAB_SUPPORT = 'tab-suporte';
+    private const TAB_SUPPORT = 'tab-support';
 
     private WidgetSpecValidator $validator;
 
@@ -95,10 +95,10 @@ class EnterpriseSeeder extends Seeder
     private string $partial;
 
     /** @var array<string, mixed> */
-    private array $brl = ['kind' => 'currency', 'currency' => 'BRL', 'decimals' => 1, 'compact' => true];
+    private array $usd = ['kind' => 'currency', 'currency' => 'USD', 'decimals' => 1, 'compact' => true];
 
     /** @var array<string, mixed> */
-    private array $money = ['kind' => 'currency', 'currency' => 'BRL', 'decimals' => 2];
+    private array $money = ['kind' => 'currency', 'currency' => 'USD', 'decimals' => 2];
 
     /** @var array<string, mixed> */
     private array $pct = ['kind' => 'percent', 'decimals' => 1];
@@ -121,6 +121,16 @@ class EnterpriseSeeder extends Seeder
 
         $this->validator = app(WidgetSpecValidator::class);
         $this->user = User::query()->where('email', 'demo@mad-dash.dev')->firstOrFail();
+
+        // This workspace is authored in English, so the studio and the
+        // published artifacts have to speak it too: the user's locale drives
+        // the studio chrome, and the organization's drives the public link and
+        // the embed. Leaving them at the DemoSeeder default (pt-BR) would put
+        // "Receita" over a card named "Revenue".
+        $this->user->forceFill(['locale' => 'en'])->save();
+        $organization->forceFill([
+            'settings' => ['locale' => 'en'] + (array) $organization->settings,
+        ])->save();
         $this->partial = CarbonImmutable::now()->startOfMonth()->format('Y-m');
         $this->dataSource = $this->connection();
 
@@ -131,21 +141,21 @@ class EnterpriseSeeder extends Seeder
         $widgets = $this->widgets($dataset);
         $dashboard = $this->dashboard($widgets);
 
-        app(DashboardPublisher::class)->publish($dashboard, 'Fechamento mensal', $this->user);
+        app(DashboardPublisher::class)->publish($dashboard, 'Monthly close', $this->user);
         $dashboard->refresh();
 
         $portal = $this->portal();
-        app(DashboardPublisher::class)->publish($portal, 'Publicação do portal', $this->user);
+        app(DashboardPublisher::class)->publish($portal, 'Portal publish', $this->user);
         $portal->refresh();
 
         $this->timeline($dashboard);
         $this->governance($dashboard);
         $link = $this->publicLink($dashboard);
 
-        $this->command?->info('Acme Cloud pronto');
-        $this->command?->line('  executivo  /dashboards/'.$dashboard->ulid);
+        $this->command?->info('Acme Cloud ready');
+        $this->command?->line('  executive  /dashboards/'.$dashboard->ulid);
         $this->command?->line('  portal     /dashboards/'.$portal->ulid);
-        $this->command?->line('  público    '.PublicLink::urlFor($link->token));
+        $this->command?->line('  public     '.PublicLink::urlFor($link->token));
     }
 
     // ------------------------------------------------------------ connection
@@ -231,12 +241,12 @@ class EnterpriseSeeder extends Seeder
     {
         return $this->trend(
             'ARR', 'var(--c-1)',
-            "SELECT month AS mes, ROUND(SUM(arr), 2) AS valor
+            "SELECT month AS month, ROUND(SUM(arr), 2) AS value
              FROM subscription_months
              WHERE month < '{$this->partial}'
              GROUP BY 1 ORDER BY 1",
-            'Receita recorrente anualizada no fim de cada mês fechado.',
-            $this->brl,
+            'Annual recurring revenue at the end of every closed month.',
+            $this->usd,
         );
     }
 
@@ -248,18 +258,18 @@ class EnterpriseSeeder extends Seeder
     private function kpiNrr(): Widget
     {
         return $this->trend(
-            'NRR (12 meses)', 'var(--c-2)',
-            "WITH meses AS (SELECT DISTINCT month_index i, month m FROM subscription_months)
-             SELECT mm.m AS mes,
-                    ROUND(SUM(COALESCE(atual.mrr, 0)) / SUM(base.mrr), 4) AS valor
+            'NRR (12 months)', 'var(--c-2)',
+            "WITH months AS (SELECT DISTINCT month_index i, month m FROM subscription_months)
+             SELECT mm.m AS month,
+                    ROUND(SUM(COALESCE(today.mrr, 0)) / SUM(base.mrr), 4) AS value
              FROM subscription_months base
-             JOIN meses mm ON mm.i = base.month_index + 12
-             LEFT JOIN subscription_months atual
-                    ON atual.account_id = base.account_id
-                   AND atual.month_index = base.month_index + 12
+             JOIN months mm ON mm.i = base.month_index + 12
+             LEFT JOIN subscription_months today
+                    ON today.account_id = base.account_id
+                   AND today.month_index = base.month_index + 12
              WHERE mm.m < '{$this->partial}'
              GROUP BY 1 ORDER BY 1",
-            'O que as contas de 12 meses atrás pagam hoje, sobre o que pagavam então. Exclui logos novos.',
+            'What the accounts that existed 12 months ago pay today, over what they paid then. New logos excluded.',
             $this->pct,
         );
     }
@@ -267,17 +277,17 @@ class EnterpriseSeeder extends Seeder
     private function kpiChurn(): Widget
     {
         return $this->trend(
-            'Churn bruto de receita', 'var(--c-5)',
+            'Gross revenue churn', 'var(--c-5)',
             "WITH base AS (
                 SELECT month_index, SUM(arr) total FROM subscription_months GROUP BY 1
              )
-             SELECT m.month AS mes,
-                    ROUND(-SUM(m.arr_delta) / b.total, 5) AS valor
+             SELECT m.month AS month,
+                    ROUND(-SUM(m.arr_delta) / b.total, 5) AS value
              FROM arr_movements m
              JOIN base b ON b.month_index = m.month_index - 1
              WHERE m.kind = 'churn' AND m.month < '{$this->partial}'
              GROUP BY 1 ORDER BY 1",
-            'ARR perdido por cancelamento no mês, sobre o ARR de abertura. Subir é ruim.',
+            'ARR lost to cancellation in the month, over opening ARR. Going up is bad.',
             $this->pct,
             invert: true,
         );
@@ -286,12 +296,12 @@ class EnterpriseSeeder extends Seeder
     private function kpiContas(): Widget
     {
         return $this->trend(
-            'Contas ativas', 'var(--c-4)',
-            "SELECT month AS mes, COUNT(*) AS valor
+            'Active accounts', 'var(--c-4)',
+            "SELECT month AS month, COUNT(*) AS value
              FROM subscription_months
              WHERE month < '{$this->partial}'
              GROUP BY 1 ORDER BY 1",
-            'Assinaturas ativas no fim de cada mês fechado.',
+            'Active subscriptions at the end of every closed month.',
             $this->count,
         );
     }
@@ -307,49 +317,49 @@ class EnterpriseSeeder extends Seeder
     private function arrBridge(): Widget
     {
         return $this->sqlWidget(
-            'Ponte de ARR — último mês fechado',
+            'ARR bridge — last closed month',
             "WITH fechado AS (
                 SELECT MAX(month_index) i FROM subscription_months WHERE month < '{$this->partial}'
              )
              , mov AS (
                 SELECT
-                  (SELECT COALESCE(SUM(arr), 0) FROM subscription_months, fechado
-                    WHERE month_index = fechado.i - 1) AS abertura,
-                  (SELECT COALESCE(SUM(arr_delta), 0) FROM arr_movements, fechado
-                    WHERE month_index = fechado.i AND kind = 'novo') AS novo,
-                  (SELECT COALESCE(SUM(arr_delta), 0) FROM arr_movements, fechado
-                    WHERE month_index = fechado.i AND kind = 'expansão') AS expansao,
-                  (SELECT COALESCE(SUM(arr_delta), 0) FROM arr_movements, fechado
-                    WHERE month_index = fechado.i AND kind = 'contração') AS contracao,
-                  (SELECT COALESCE(SUM(arr_delta), 0) FROM arr_movements, fechado
-                    WHERE month_index = fechado.i AND kind = 'churn') AS churn
+                  (SELECT COALESCE(SUM(arr), 0) FROM subscription_months, closed
+                    WHERE month_index = closed.i - 1) AS opening,
+                  (SELECT COALESCE(SUM(arr_delta), 0) FROM arr_movements, closed
+                    WHERE month_index = closed.i AND kind = 'new') AS new_arr,
+                  (SELECT COALESCE(SUM(arr_delta), 0) FROM arr_movements, closed
+                    WHERE month_index = closed.i AND kind = 'expansion') AS expansion,
+                  (SELECT COALESCE(SUM(arr_delta), 0) FROM arr_movements, closed
+                    WHERE month_index = closed.i AND kind = 'contraction') AS contraction,
+                  (SELECT COALESCE(SUM(arr_delta), 0) FROM arr_movements, closed
+                    WHERE month_index = closed.i AND kind = 'churn') AS churn
              )
              SELECT etapa, valor FROM (
-                SELECT 1 AS ord, 'ARR de abertura' AS etapa,
-                       ROUND(abertura, 2) AS valor FROM mov
-                UNION ALL SELECT 2, '+ Novo',
-                       ROUND(abertura + novo, 2) FROM mov
-                UNION ALL SELECT 3, '+ Expansão',
-                       ROUND(abertura + novo + expansao, 2) FROM mov
-                UNION ALL SELECT 4, '− Contração',
-                       ROUND(abertura + novo + expansao + contracao, 2) FROM mov
+                SELECT 1 AS ord, 'Opening ARR' AS stage,
+                       ROUND(opening, 2) AS value FROM mov
+                UNION ALL SELECT 2, '+ New',
+                       ROUND(opening + new_arr, 2) FROM mov
+                UNION ALL SELECT 3, '+ Expansion',
+                       ROUND(opening + new_arr + expansion, 2) FROM mov
+                UNION ALL SELECT 4, '− Contraction',
+                       ROUND(opening + new_arr + expansion + contraction, 2) FROM mov
                 UNION ALL SELECT 5, '− Churn',
-                       ROUND(abertura + novo + expansao + contracao + churn, 2) FROM mov
-                UNION ALL SELECT 6, 'ARR de fechamento',
-                       (SELECT ROUND(SUM(arr), 2) FROM subscription_months, fechado
-                         WHERE month_index = fechado.i)
+                       ROUND(opening + new_arr + expansion + contraction + churn, 2) FROM mov
+                UNION ALL SELECT 6, 'Closing ARR',
+                       (SELECT ROUND(SUM(arr), 2) FROM subscription_months, closed
+                         WHERE month_index = closed.i)
              ) ORDER BY ord",
-            ['labelCol' => 'etapa', 'valueCol' => 'valor'],
+            ['labelCol' => 'stage', 'valueCol' => 'value'],
             ['type' => 'stages', 'style' => [
-                'title' => 'PONTE DE ARR',
+                'title' => 'ARR BRIDGE',
                 'widthMode' => 'ladder',
                 'indentPct' => 6,
                 'annotate' => ['delta', 'delta', 'delta', 'delta', 'delta'],
                 'stageNotes' => [
-                    'de contratos novos', 'de expansão na base',
-                    'de contração', 'perdidos por cancelamento', 'no mês fechado',
+                    'from new contracts', 'from expansion in the base',
+                    'from contraction', 'lost to cancellation', 'in the closed month',
                 ],
-                'format' => $this->brl,
+                'format' => $this->usd,
             ]],
         );
     }
@@ -357,27 +367,27 @@ class EnterpriseSeeder extends Seeder
     private function arrBySegmentBox(): Widget
     {
         return $this->sqlWidget(
-            'ARR por segmento',
-            "WITH fechado AS (SELECT MAX(month) m FROM subscription_months WHERE month < '{$this->partial}')
+            'ARR by segment',
+            "WITH closed AS (SELECT MAX(month) m FROM subscription_months WHERE month < '{$this->partial}')
              SELECT
                ROUND(SUM(CASE WHEN a.segment = 'Enterprise' THEN s.arr ELSE 0 END), 2) AS enterprise,
                ROUND(SUM(CASE WHEN a.segment = 'Mid-Market' THEN s.arr ELSE 0 END), 2) AS mid,
                ROUND(SUM(CASE WHEN a.segment = 'SMB' THEN s.arr ELSE 0 END), 2) AS smb,
                ROUND(SUM(s.arr), 2) AS total
              FROM subscription_months s
-             JOIN accounts a ON a.id = s.account_id, fechado
-             WHERE s.month = fechado.m",
+             JOIN accounts a ON a.id = s.account_id, closed
+             WHERE s.month = closed.m",
             ['items' => [
                 ['label' => 'ENTERPRISE', 'col' => 'enterprise'],
                 ['label' => 'MID-MARKET', 'col' => 'mid'],
                 ['label' => 'SMB', 'col' => 'smb'],
-                ['label' => 'ARR TOTAL', 'col' => 'total'],
+                ['label' => 'TOTAL ARR', 'col' => 'total'],
             ]],
             ['type' => 'kpis', 'style' => [
                 'variant' => 'boxed',
                 'columns' => 1,
                 'colors' => ['var(--c-1)', 'var(--c-2)', 'var(--c-3)', 'var(--c-4)'],
-                'format' => $this->brl,
+                'format' => $this->usd,
             ]],
         );
     }
@@ -385,17 +395,17 @@ class EnterpriseSeeder extends Seeder
     private function topAccounts(): Widget
     {
         return $this->sqlWidget(
-            'Maiores contas por segmento',
-            "WITH fechado AS (SELECT MAX(month) m FROM subscription_months WHERE month < '{$this->partial}')
-             SELECT a.segment AS segmento, a.name AS conta, ROUND(s.arr, 2) AS arr
+            'Largest accounts by segment',
+            "WITH closed AS (SELECT MAX(month) m FROM subscription_months WHERE month < '{$this->partial}')
+             SELECT a.segment AS segment, a.name AS account, ROUND(s.arr, 2) AS arr
              FROM subscription_months s
-             JOIN accounts a ON a.id = s.account_id, fechado
-             WHERE s.month = fechado.m
+             JOIN accounts a ON a.id = s.account_id, closed
+             WHERE s.month = closed.m
              ORDER BY a.segment ASC, arr DESC",
             [],
             ['type' => 'table', 'style' => [
-                'title' => 'MAIORES CONTAS (por segmento)',
-                'groupBy' => 'segmento',
+                'title' => 'LARGEST ACCOUNTS (by segment)',
+                'groupBy' => 'segment',
                 'totals' => ['arr'],
                 'align' => ['arr' => 'right'],
                 'format' => $this->money,
@@ -407,8 +417,8 @@ class EnterpriseSeeder extends Seeder
     private function arrBySegmentSeries(): Widget
     {
         return $this->sqlWidget(
-            'ARR por segmento e mês',
-            "SELECT s.month AS mes,
+            'ARR by segment and month',
+            "SELECT s.month AS month,
                     ROUND(SUM(CASE WHEN a.segment = 'Enterprise' THEN s.arr ELSE 0 END), 2) AS enterprise,
                     ROUND(SUM(CASE WHEN a.segment = 'Mid-Market' THEN s.arr ELSE 0 END), 2) AS mid,
                     ROUND(SUM(CASE WHEN a.segment = 'SMB' THEN s.arr ELSE 0 END), 2) AS smb
@@ -416,16 +426,16 @@ class EnterpriseSeeder extends Seeder
              JOIN accounts a ON a.id = s.account_id
              WHERE s.month < '{$this->partial}'
              GROUP BY 1 ORDER BY 1",
-            ['xCol' => 'mes', 'series' => [
+            ['xCol' => 'month', 'series' => [
                 ['name' => 'Enterprise', 'col' => 'enterprise'],
                 ['name' => 'Mid-Market', 'col' => 'mid'],
                 ['name' => 'SMB', 'col' => 'smb'],
             ]],
             ['type' => 'area', 'style' => [
-                'title' => 'ARR por segmento',
+                'title' => 'ARR by segment',
                 'stacked' => true,
                 'colors' => ['var(--c-1)', 'var(--c-2)', 'var(--c-3)'],
-                'format' => $this->brl,
+                'format' => $this->usd,
             ]],
         );
     }
@@ -433,17 +443,17 @@ class EnterpriseSeeder extends Seeder
     private function planMix(): Widget
     {
         return $this->sqlWidget(
-            'Mix de ARR por plano',
-            "WITH fechado AS (SELECT MAX(month) m FROM subscription_months WHERE month < '{$this->partial}')
-             SELECT s.plan AS plano, ROUND(SUM(s.arr), 2) AS arr
-             FROM subscription_months s, fechado
-             WHERE s.month = fechado.m
+            'ARR mix by plan',
+            "WITH closed AS (SELECT MAX(month) m FROM subscription_months WHERE month < '{$this->partial}')
+             SELECT s.plan AS plan, ROUND(SUM(s.arr), 2) AS arr
+             FROM subscription_months s, closed
+             WHERE s.month = closed.m
              GROUP BY 1 ORDER BY 2 DESC",
-            ['labelCol' => 'plano', 'valueCol' => 'arr'],
+            ['labelCol' => 'plan', 'valueCol' => 'arr'],
             ['type' => 'donut', 'style' => [
-                'title' => 'Mix por plano',
+                'title' => 'Mix by plan',
                 'colors' => ['var(--c-1)', 'var(--c-2)', 'var(--c-3)'],
-                'format' => $this->brl,
+                'format' => $this->usd,
             ]],
         );
     }
@@ -453,26 +463,26 @@ class EnterpriseSeeder extends Seeder
     private function arrByRegion(): Widget
     {
         return $this->sqlWidget(
-            'ARR por região e segmento',
-            "WITH fechado AS (SELECT MAX(month) m FROM subscription_months WHERE month < '{$this->partial}')
-             SELECT a.region AS regiao,
+            'ARR by region and segment',
+            "WITH closed AS (SELECT MAX(month) m FROM subscription_months WHERE month < '{$this->partial}')
+             SELECT a.region AS region,
                     ROUND(SUM(CASE WHEN a.segment = 'Enterprise' THEN s.arr ELSE 0 END), 2) AS enterprise,
                     ROUND(SUM(CASE WHEN a.segment = 'Mid-Market' THEN s.arr ELSE 0 END), 2) AS mid,
                     ROUND(SUM(CASE WHEN a.segment = 'SMB' THEN s.arr ELSE 0 END), 2) AS smb
              FROM subscription_months s
-             JOIN accounts a ON a.id = s.account_id, fechado
-             WHERE s.month = fechado.m
+             JOIN accounts a ON a.id = s.account_id, closed
+             WHERE s.month = closed.m
              GROUP BY 1 ORDER BY 2 DESC",
-            ['labelCol' => 'regiao', 'series' => [
+            ['labelCol' => 'region', 'series' => [
                 ['name' => 'Enterprise', 'col' => 'enterprise'],
                 ['name' => 'Mid-Market', 'col' => 'mid'],
                 ['name' => 'SMB', 'col' => 'smb'],
             ]],
             ['type' => 'bars', 'style' => [
-                'title' => 'ARR por região',
+                'title' => 'ARR by region',
                 'stacked' => true,
                 'colors' => ['var(--c-1)', 'var(--c-2)', 'var(--c-3)'],
-                'format' => $this->brl,
+                'format' => $this->usd,
             ]],
         );
     }
@@ -480,17 +490,17 @@ class EnterpriseSeeder extends Seeder
     private function arrAndAccounts(): Widget
     {
         return $this->sqlWidget(
-            'ARR e contas ativas por mês',
-            "SELECT month AS mes, ROUND(SUM(arr), 2) AS arr, COUNT(*) AS contas
+            'ARR and active accounts by month',
+            "SELECT month AS month, ROUND(SUM(arr), 2) AS arr, COUNT(*) AS accounts
              FROM subscription_months
              WHERE month < '{$this->partial}'
              GROUP BY 1 ORDER BY 1",
-            ['labelCol' => 'mes', 'series' => [
+            ['labelCol' => 'month', 'series' => [
                 ['name' => 'ARR', 'col' => 'arr', 'role' => 'bar'],
-                ['name' => 'Contas', 'col' => 'contas', 'role' => 'line'],
+                ['name' => 'Accounts', 'col' => 'accounts', 'role' => 'line'],
             ]],
             ['type' => 'combo', 'style' => [
-                'title' => 'ARR e contas ativas',
+                'title' => 'ARR and active accounts',
                 'dualAxis' => true,
                 'colors' => ['var(--c-1)', 'var(--c-4)'],
             ]],
@@ -500,19 +510,19 @@ class EnterpriseSeeder extends Seeder
     private function arrByIndustry(): Widget
     {
         return $this->sqlWidget(
-            'ARR por indústria',
-            "WITH fechado AS (SELECT MAX(month) m FROM subscription_months WHERE month < '{$this->partial}')
-             SELECT a.industry AS industria, ROUND(SUM(s.arr), 2) AS arr
+            'ARR by industry',
+            "WITH closed AS (SELECT MAX(month) m FROM subscription_months WHERE month < '{$this->partial}')
+             SELECT a.industry AS industry, ROUND(SUM(s.arr), 2) AS arr
              FROM subscription_months s
-             JOIN accounts a ON a.id = s.account_id, fechado
-             WHERE s.month = fechado.m
+             JOIN accounts a ON a.id = s.account_id, closed
+             WHERE s.month = closed.m
              GROUP BY 1 ORDER BY 2 DESC",
-            ['labelCol' => 'industria', 'valueCol' => 'arr'],
+            ['labelCol' => 'industry', 'valueCol' => 'arr'],
             ['type' => 'bar', 'style' => [
-                'title' => 'ARR por indústria',
+                'title' => 'ARR by industry',
                 'horizontal' => true,
                 'colors' => ['var(--c-2)'],
-                'format' => $this->brl,
+                'format' => $this->usd,
             ]],
         );
     }
@@ -520,18 +530,18 @@ class EnterpriseSeeder extends Seeder
     private function movementsTable(): Widget
     {
         return $this->sqlWidget(
-            'Movimentos de ARR do mês',
-            "WITH fechado AS (SELECT MAX(month) m FROM arr_movements WHERE month < '{$this->partial}')
-             SELECT m.kind AS movimento, a.name AS conta, a.segment AS segmento,
-                    a.account_exec AS executivo, ROUND(m.arr_delta, 2) AS arr
+            'ARR movements this month',
+            "WITH closed AS (SELECT MAX(month) m FROM arr_movements WHERE month < '{$this->partial}')
+             SELECT m.kind AS movement, a.name AS account, a.segment AS segment,
+                    a.account_exec AS rep, ROUND(m.arr_delta, 2) AS arr
              FROM arr_movements m
-             JOIN accounts a ON a.id = m.account_id, fechado
-             WHERE m.month = fechado.m
+             JOIN accounts a ON a.id = m.account_id, closed
+             WHERE m.month = closed.m
              ORDER BY ABS(m.arr_delta) DESC",
             [],
             ['type' => 'table', 'style' => [
-                'title' => 'MOVIMENTOS DO ÚLTIMO MÊS FECHADO',
-                'groupBy' => 'movimento',
+                'title' => 'MOVEMENTS IN THE LAST CLOSED MONTH',
+                'groupBy' => 'movement',
                 'totals' => ['arr'],
                 'align' => ['arr' => 'right'],
                 'format' => $this->money,
@@ -550,35 +560,35 @@ class EnterpriseSeeder extends Seeder
     private function cohortTable(): Widget
     {
         return $this->sqlWidget(
-            'Retenção por safra de contratação',
+            'Retention by signup cohort',
             'WITH base AS (
-                SELECT started_month AS safra, COUNT(*) AS n0 FROM accounts GROUP BY 1
+                SELECT started_month AS cohort, COUNT(*) AS n0 FROM accounts GROUP BY 1
              ),
-             vida AS (
-                SELECT a.started_month AS safra, s.tenure_months AS t
+             life AS (
+                SELECT a.started_month AS cohort, s.tenure_months AS t
                 FROM subscription_months s JOIN accounts a ON a.id = s.account_id
              )
-             , maduras AS (
+             , mature AS (
                 SELECT started_month FROM accounts
                 GROUP BY 1
                 HAVING started_month <= (SELECT MAX(month) FROM subscription_months WHERE month_index <= (SELECT MAX(month_index) - 24 FROM subscription_months))
              )
-             SELECT v.safra,
-                    b.n0 AS contas,
+             SELECT v.cohort,
+                    b.n0 AS accounts,
                     ROUND(100.0 * SUM(CASE WHEN v.t = 3  THEN 1 ELSE 0 END) / b.n0, 0) AS m3,
                     ROUND(100.0 * SUM(CASE WHEN v.t = 6  THEN 1 ELSE 0 END) / b.n0, 0) AS m6,
                     ROUND(100.0 * SUM(CASE WHEN v.t = 12 THEN 1 ELSE 0 END) / b.n0, 0) AS m12,
                     ROUND(100.0 * SUM(CASE WHEN v.t = 18 THEN 1 ELSE 0 END) / b.n0, 0) AS m18,
                     ROUND(100.0 * SUM(CASE WHEN v.t = 24 THEN 1 ELSE 0 END) / b.n0, 0) AS m24
-             FROM vida v
-             JOIN base b ON b.safra = v.safra
-             JOIN maduras md ON md.started_month = v.safra
+             FROM life v
+             JOIN base b ON b.cohort = v.cohort
+             JOIN mature md ON md.started_month = v.cohort
              GROUP BY 1 ORDER BY 1 DESC',
             [],
             ['type' => 'table', 'style' => [
-                'title' => 'RETENÇÃO LOGO A LOGO — % da safra ainda ativa (safras com 24+ meses)',
+                'title' => 'LOGO RETENTION — % of the cohort still active (cohorts with 24+ months)',
                 'align' => [
-                    'contas' => 'right', 'm3' => 'right', 'm6' => 'right',
+                    'accounts' => 'right', 'm3' => 'right', 'm6' => 'right',
                     'm12' => 'right', 'm18' => 'right', 'm24' => 'right',
                 ],
                 'format' => ['kind' => 'number', 'decimals' => 0],
@@ -590,18 +600,18 @@ class EnterpriseSeeder extends Seeder
     private function churnReasons(): Widget
     {
         return $this->sqlWidget(
-            'ARR cancelado por motivo',
-            "SELECT a.churn_reason AS motivo, ROUND(SUM(-m.arr_delta), 2) AS arr
+            'Churned ARR by reason',
+            "SELECT a.churn_reason AS reason, ROUND(SUM(-m.arr_delta), 2) AS arr
              FROM arr_movements m
              JOIN accounts a ON a.id = m.account_id
              WHERE m.kind = 'churn' AND a.churn_reason IS NOT NULL
              GROUP BY 1 ORDER BY 2 DESC",
-            ['labelCol' => 'motivo', 'valueCol' => 'arr'],
+            ['labelCol' => 'reason', 'valueCol' => 'arr'],
             ['type' => 'bar', 'style' => [
-                'title' => 'ARR cancelado por motivo (48 meses)',
+                'title' => 'Churned ARR by reason (48 months)',
                 'horizontal' => true,
                 'colors' => ['var(--c-5)'],
-                'format' => $this->brl,
+                'format' => $this->usd,
             ]],
         );
     }
@@ -609,21 +619,21 @@ class EnterpriseSeeder extends Seeder
     private function nrrGauge(): Widget
     {
         return $this->sqlWidget(
-            'NRR do último mês fechado',
-            "WITH meses AS (SELECT DISTINCT month_index i, month m FROM subscription_months),
-             alvo AS (SELECT MAX(i) i FROM meses WHERE m < '{$this->partial}')
-             SELECT ROUND(100.0 * SUM(COALESCE(atual.mrr, 0)) / SUM(base.mrr), 1) AS nrr
+            'NRR in the last closed month',
+            "WITH months AS (SELECT DISTINCT month_index i, month m FROM subscription_months),
+             target AS (SELECT MAX(i) i FROM months WHERE m < '{$this->partial}')
+             SELECT ROUND(100.0 * SUM(COALESCE(today.mrr, 0)) / SUM(base.mrr), 1) AS nrr
              FROM subscription_months base
-             LEFT JOIN subscription_months atual
-                    ON atual.account_id = base.account_id
-                   AND atual.month_index = base.month_index + 12, alvo
-             WHERE base.month_index = alvo.i - 12",
+             LEFT JOIN subscription_months today
+                    ON today.account_id = base.account_id
+                   AND today.month_index = base.month_index + 12, target
+             WHERE base.month_index = target.i - 12",
             ['valueCol' => 'nrr'],
             ['type' => 'gauge', 'style' => [
-                'title' => 'NRR (12 meses)',
+                'title' => 'NRR (12 months)',
                 'max' => 140,
                 'unit' => '%',
-                'label' => 'meta interna: 110%',
+                'label' => 'internal target: 110%',
                 'zones' => [
                     ['upTo' => 95, 'tone' => 'neg'],
                     ['upTo' => 110, 'tone' => 'warn'],
@@ -636,19 +646,19 @@ class EnterpriseSeeder extends Seeder
     private function accountsAtRisk(): Widget
     {
         return $this->sqlWidget(
-            'Contas em risco',
-            "WITH fechado AS (SELECT MAX(month) m FROM subscription_months WHERE month < '{$this->partial}')
-             SELECT a.name AS conta, a.segment AS segmento, a.csm AS csm,
-                    a.health_score AS saude, ROUND(s.arr, 2) AS arr
+            'Accounts at risk',
+            "WITH closed AS (SELECT MAX(month) m FROM subscription_months WHERE month < '{$this->partial}')
+             SELECT a.name AS account, a.segment AS segment, a.csm AS csm,
+                    a.health_score AS health, ROUND(s.arr, 2) AS arr
              FROM subscription_months s
-             JOIN accounts a ON a.id = s.account_id, fechado
-             WHERE s.month = fechado.m AND a.health_score < 55
+             JOIN accounts a ON a.id = s.account_id, closed
+             WHERE s.month = closed.m AND a.health_score < 55
              ORDER BY s.arr DESC",
             [],
             ['type' => 'table', 'style' => [
-                'title' => 'CONTAS EM RISCO (health < 55), por ARR',
+                'title' => 'ACCOUNTS AT RISK (health < 55), by ARR',
                 'totals' => ['arr'],
-                'align' => ['arr' => 'right', 'saude' => 'right'],
+                'align' => ['arr' => 'right', 'health' => 'right'],
                 'format' => $this->money,
             ]],
             limit: 18,
@@ -660,24 +670,24 @@ class EnterpriseSeeder extends Seeder
     private function pipelineFunnel(): Widget
     {
         return $this->sqlWidget(
-            'Pipeline por estágio',
+            'Pipeline by stage',
             "SELECT etapa, valor FROM (
-                SELECT 1 AS ord, 'Qualificação' AS etapa,
-                       (SELECT ROUND(SUM(amount), 2) FROM opportunities WHERE close_month IS NULL) AS valor
-                UNION ALL SELECT 2, 'Descoberta',
+                SELECT 1 AS ord, 'Qualification' AS stage,
+                       (SELECT ROUND(SUM(amount), 2) FROM opportunities WHERE close_month IS NULL) AS value
+                UNION ALL SELECT 2, 'Discovery',
                        (SELECT ROUND(SUM(amount), 2) FROM opportunities WHERE close_month IS NULL
-                         AND stage IN ('Descoberta', 'Proposta', 'Negociação'))
-                UNION ALL SELECT 3, 'Proposta',
+                         AND stage IN ('Discovery', 'Proposal', 'Negotiation'))
+                UNION ALL SELECT 3, 'Proposal',
                        (SELECT ROUND(SUM(amount), 2) FROM opportunities WHERE close_month IS NULL
-                         AND stage IN ('Proposta', 'Negociação'))
-                UNION ALL SELECT 4, 'Negociação',
+                         AND stage IN ('Proposal', 'Negotiation'))
+                UNION ALL SELECT 4, 'Negotiation',
                        (SELECT ROUND(SUM(amount), 2) FROM opportunities WHERE close_month IS NULL
-                         AND stage = 'Negociação')
+                         AND stage = 'Negotiation')
              ) ORDER BY ord",
-            ['labelCol' => 'etapa', 'valueCol' => 'valor'],
+            ['labelCol' => 'stage', 'valueCol' => 'value'],
             ['type' => 'funnel', 'style' => [
-                'title' => 'Pipeline aberto por estágio',
-                'format' => $this->brl,
+                'title' => 'Open pipeline by stage',
+                'format' => $this->usd,
             ]],
         );
     }
@@ -685,15 +695,15 @@ class EnterpriseSeeder extends Seeder
     private function winRateByRep(): Widget
     {
         return $this->sqlWidget(
-            'Taxa de conversão por executivo',
-            "SELECT account_exec AS executivo,
-                    ROUND(1.0 * SUM(CASE WHEN stage = 'Fechado ganho' THEN 1 ELSE 0 END) / COUNT(*), 4) AS taxa
+            'Win rate by account executive',
+            "SELECT account_exec AS rep,
+                    ROUND(1.0 * SUM(CASE WHEN stage = 'Closed won' THEN 1 ELSE 0 END) / COUNT(*), 4) AS rate
              FROM opportunities
              WHERE close_month IS NOT NULL
              GROUP BY 1 ORDER BY 2 DESC",
-            ['labelCol' => 'executivo', 'valueCol' => 'taxa'],
+            ['labelCol' => 'rep', 'valueCol' => 'rate'],
             ['type' => 'bar', 'style' => [
-                'title' => 'Win rate por executivo',
+                'title' => 'Win rate by rep',
                 'horizontal' => true,
                 'colors' => ['var(--c-2)'],
                 'format' => $this->pct,
@@ -704,24 +714,24 @@ class EnterpriseSeeder extends Seeder
     private function pipelineBox(): Widget
     {
         return $this->sqlWidget(
-            'Indicadores de pipeline',
+            'Pipeline indicators',
             "SELECT
-               (SELECT ROUND(SUM(amount), 2) FROM opportunities WHERE close_month IS NULL) AS aberto,
+               (SELECT ROUND(SUM(amount), 2) FROM opportunities WHERE close_month IS NULL) AS open_pipe,
                (SELECT ROUND(SUM(amount), 2) FROM opportunities
                  WHERE close_month IS NULL AND segment = 'Enterprise') AS enterprise,
-               (SELECT ROUND(AVG(amount), 2) FROM opportunities WHERE close_month IS NULL) AS ticket,
-               (SELECT ROUND(MAX(amount), 2) FROM opportunities WHERE close_month IS NULL) AS maior",
+               (SELECT ROUND(AVG(amount), 2) FROM opportunities WHERE close_month IS NULL) AS avg_deal,
+               (SELECT ROUND(MAX(amount), 2) FROM opportunities WHERE close_month IS NULL) AS largest",
             ['items' => [
-                ['label' => 'PIPELINE ABERTO', 'col' => 'aberto'],
+                ['label' => 'OPEN PIPELINE', 'col' => 'open_pipe'],
                 ['label' => 'ENTERPRISE', 'col' => 'enterprise'],
-                ['label' => 'TICKET MÉDIO', 'col' => 'ticket'],
-                ['label' => 'MAIOR NEGÓCIO', 'col' => 'maior'],
+                ['label' => 'AVERAGE DEAL', 'col' => 'avg_deal'],
+                ['label' => 'LARGEST DEAL', 'col' => 'largest'],
             ]],
             ['type' => 'kpis', 'style' => [
                 'variant' => 'boxed',
                 'columns' => 2,
                 'colors' => ['var(--c-1)', 'var(--c-2)', 'var(--c-4)', 'var(--c-3)'],
-                'format' => $this->brl,
+                'format' => $this->usd,
             ]],
         );
     }
@@ -729,18 +739,18 @@ class EnterpriseSeeder extends Seeder
     private function openOpportunities(): Widget
     {
         return $this->sqlWidget(
-            'Oportunidades abertas',
-            'SELECT stage AS estagio, name AS oportunidade, segment AS segmento,
-                    region AS regiao, account_exec AS executivo, ROUND(amount, 2) AS valor
+            'Open opportunities',
+            'SELECT stage AS stage, name AS opportunity, segment AS segment,
+                    region AS region, account_exec AS rep, ROUND(amount, 2) AS amount
              FROM opportunities
              WHERE close_month IS NULL
              ORDER BY stage ASC, amount DESC',
             [],
             ['type' => 'table', 'style' => [
-                'title' => 'OPORTUNIDADES ABERTAS (por estágio)',
-                'groupBy' => 'estagio',
-                'totals' => ['valor'],
-                'align' => ['valor' => 'right'],
+                'title' => 'OPEN OPPORTUNITIES (by stage)',
+                'groupBy' => 'stage',
+                'totals' => ['amount'],
+                'align' => ['amount' => 'right'],
                 'format' => $this->money,
             ]],
             limit: 36,
@@ -752,19 +762,19 @@ class EnterpriseSeeder extends Seeder
     private function slaCombo(): Widget
     {
         return $this->sqlWidget(
-            'Tempo de primeira resposta e volume',
-            "SELECT opened_month AS mes,
+            'First response time and volume',
+            "SELECT opened_month AS month,
                     COUNT(*) AS tickets,
-                    ROUND(AVG(first_response_minutes), 1) AS resposta
+                    ROUND(AVG(first_response_minutes), 1) AS response
              FROM tickets
              WHERE opened_month < '{$this->partial}'
              GROUP BY 1 ORDER BY 1",
-            ['labelCol' => 'mes', 'series' => [
+            ['labelCol' => 'month', 'series' => [
                 ['name' => 'Tickets', 'col' => 'tickets', 'role' => 'bar'],
-                ['name' => '1ª resposta (min)', 'col' => 'resposta', 'role' => 'line'],
+                ['name' => 'First response (min)', 'col' => 'response', 'role' => 'line'],
             ]],
             ['type' => 'combo', 'style' => [
-                'title' => 'Volume e tempo de primeira resposta',
+                'title' => 'Volume and first response time',
                 'dualAxis' => true,
                 'colors' => ['var(--c-3)', 'var(--c-1)'],
             ]],
@@ -774,17 +784,17 @@ class EnterpriseSeeder extends Seeder
     private function csatGauge(): Widget
     {
         return $this->sqlWidget(
-            'CSAT dos últimos 12 meses',
-            "WITH janela AS (SELECT DISTINCT opened_month m FROM tickets
+            'CSAT over the last 12 months',
+            "WITH window AS (SELECT DISTINCT opened_month m FROM tickets
                               WHERE opened_month < '{$this->partial}'
                               ORDER BY m DESC LIMIT 12)
              SELECT ROUND(AVG(csat), 2) AS csat
-             FROM tickets WHERE csat IS NOT NULL AND opened_month IN (SELECT m FROM janela)",
+             FROM tickets WHERE csat IS NOT NULL AND opened_month IN (SELECT m FROM window)",
             ['valueCol' => 'csat'],
             ['type' => 'gauge', 'style' => [
-                'title' => 'CSAT (12 meses)',
+                'title' => 'CSAT (12 months)',
                 'max' => 5,
-                'label' => 'média das respostas, 1 a 5',
+                'label' => 'average response, 1 to 5',
                 'zones' => [
                     ['upTo' => 3, 'tone' => 'neg'],
                     ['upTo' => 4, 'tone' => 'warn'],
@@ -797,8 +807,8 @@ class EnterpriseSeeder extends Seeder
     private function ticketsBySeverity(): Widget
     {
         return $this->sqlWidget(
-            'Tickets por severidade e mês',
-            "SELECT opened_month AS mes,
+            'Tickets by severity and month',
+            "SELECT opened_month AS month,
                     SUM(CASE WHEN severity LIKE 'S1%' THEN 1 ELSE 0 END) AS s1,
                     SUM(CASE WHEN severity LIKE 'S2%' THEN 1 ELSE 0 END) AS s2,
                     SUM(CASE WHEN severity LIKE 'S3%' THEN 1 ELSE 0 END) AS s3,
@@ -806,14 +816,14 @@ class EnterpriseSeeder extends Seeder
              FROM tickets
              WHERE opened_month < '{$this->partial}'
              GROUP BY 1 ORDER BY 1",
-            ['xCol' => 'mes', 'series' => [
-                ['name' => 'S1 — Crítico', 'col' => 's1'],
-                ['name' => 'S2 — Alto', 'col' => 's2'],
-                ['name' => 'S3 — Médio', 'col' => 's3'],
-                ['name' => 'S4 — Baixo', 'col' => 's4'],
+            ['xCol' => 'month', 'series' => [
+                ['name' => 'S1 — Critical', 'col' => 's1'],
+                ['name' => 'S2 — High', 'col' => 's2'],
+                ['name' => 'S3 — Medium', 'col' => 's3'],
+                ['name' => 'S4 — Low', 'col' => 's4'],
             ]],
             ['type' => 'area', 'style' => [
-                'title' => 'Tickets por severidade',
+                'title' => 'Tickets by severity',
                 'stacked' => true,
                 'colors' => ['var(--c-5)', 'var(--c-3)', 'var(--c-2)', 'var(--c-4)'],
             ]],
@@ -823,21 +833,21 @@ class EnterpriseSeeder extends Seeder
     private function slaTable(): Widget
     {
         return $this->sqlWidget(
-            'SLA por severidade',
-            "SELECT severity AS severidade,
+            'SLA by severity',
+            "SELECT severity AS severity,
                     COUNT(*) AS tickets,
-                    ROUND(AVG(first_response_minutes), 0) AS resposta_min,
-                    ROUND(AVG(resolution_hours), 1) AS resolucao_h,
-                    ROUND(100.0 * SUM(breached_sla) / COUNT(*), 1) AS fora_do_sla
+                    ROUND(AVG(first_response_minutes), 0) AS response_min,
+                    ROUND(AVG(resolution_hours), 1) AS resolution_h,
+                    ROUND(100.0 * SUM(breached_sla) / COUNT(*), 1) AS sla_breach_pct
              FROM tickets
              WHERE opened_month < '{$this->partial}'
              GROUP BY 1 ORDER BY 1",
             [],
             ['type' => 'table', 'style' => [
-                'title' => 'SLA POR SEVERIDADE (48 meses)',
+                'title' => 'SLA BY SEVERITY (48 months)',
                 'align' => [
-                    'tickets' => 'right', 'resposta_min' => 'right',
-                    'resolucao_h' => 'right', 'fora_do_sla' => 'right',
+                    'tickets' => 'right', 'response_min' => 'right',
+                    'resolution_h' => 'right', 'sla_breach_pct' => 'right',
                 ],
                 'format' => ['kind' => 'number', 'decimals' => 1],
             ]],
@@ -849,7 +859,7 @@ class EnterpriseSeeder extends Seeder
     /** A MODEL card the pre-aggregation answers (region is a stored dimension). */
     private function modelByRegion(Dataset $dataset): Widget
     {
-        return $this->modelWidget($dataset, 'ARR por região (modelo)', [
+        return $this->modelWidget($dataset, 'ARR by region (model)', [
             'query' => [
                 'dimensions' => [['field' => 'region']],
                 'metrics' => ['arr'],
@@ -858,9 +868,9 @@ class EnterpriseSeeder extends Seeder
             'params' => [],
             'map' => ['labelCol' => 'region', 'valueCol' => 'arr'],
             'display' => ['type' => 'bar', 'style' => [
-                'title' => 'ARR por região (pré-agregado)',
+                'title' => 'ARR by region (pre-aggregated)',
                 'colors' => ['var(--c-1)'],
-                'format' => $this->brl,
+                'format' => $this->usd,
             ]],
         ]);
     }
@@ -877,14 +887,14 @@ class EnterpriseSeeder extends Seeder
             ],
             'params' => [],
             'display' => ['type' => 'pivot', 'style' => [
-                'title' => 'ARR por segmento × trimestre',
-                'format' => $this->brl,
+                'title' => 'ARR by segment × quarter',
+                'format' => $this->usd,
             ]],
         ];
 
         $this->validator->validate($spec, 'pivot', $this->dataSource->engine, $dataset);
 
-        return Widget::updateOrCreate(['name' => 'ARR por segmento × trimestre'], [
+        return Widget::updateOrCreate(['name' => 'ARR by segment × quarter'], [
             'data_source_id' => $dataset->data_source_id,
             'dataset_id' => $dataset->id,
             'kind' => 'pivot',
@@ -913,24 +923,24 @@ class EnterpriseSeeder extends Seeder
                 'on' => [['left' => 'account_id', 'right' => 'id']],
             ]],
             'fields' => [
-                ['name' => 'month_date', 'label' => 'Mês', 'type' => 'date', 'table' => 's', 'column' => 'month_date'],
-                ['name' => 'plan', 'label' => 'Plano', 'type' => 'string', 'table' => 's', 'column' => 'plan'],
+                ['name' => 'month_date', 'label' => 'Month', 'type' => 'date', 'table' => 's', 'column' => 'month_date'],
+                ['name' => 'plan', 'label' => 'Plan', 'type' => 'string', 'table' => 's', 'column' => 'plan'],
                 ['name' => 'mrr_value', 'label' => 'MRR', 'type' => 'number', 'table' => 's', 'column' => 'mrr',
-                    'semanticType' => 'currency', 'formatOptions' => ['currency' => 'BRL']],
+                    'semanticType' => 'currency', 'formatOptions' => ['currency' => 'USD']],
                 ['name' => 'arr_value', 'label' => 'ARR', 'type' => 'number', 'table' => 's', 'column' => 'arr',
-                    'semanticType' => 'currency', 'formatOptions' => ['currency' => 'BRL']],
-                ['name' => 'seats', 'label' => 'Licenças', 'type' => 'number', 'table' => 's', 'column' => 'seats'],
-                ['name' => 'account_name', 'label' => 'Conta', 'type' => 'string', 'table' => 'a', 'column' => 'name'],
-                ['name' => 'segment', 'label' => 'Segmento', 'type' => 'string', 'table' => 'a', 'column' => 'segment'],
-                ['name' => 'region', 'label' => 'Região', 'type' => 'string', 'table' => 'a', 'column' => 'region'],
-                ['name' => 'industry', 'label' => 'Indústria', 'type' => 'string', 'table' => 'a', 'column' => 'industry'],
-                ['name' => 'account_exec', 'label' => 'Executivo', 'type' => 'string', 'table' => 'a', 'column' => 'account_exec'],
+                    'semanticType' => 'currency', 'formatOptions' => ['currency' => 'USD']],
+                ['name' => 'seats', 'label' => 'Seats', 'type' => 'number', 'table' => 's', 'column' => 'seats'],
+                ['name' => 'account_name', 'label' => 'Account', 'type' => 'string', 'table' => 'a', 'column' => 'name'],
+                ['name' => 'segment', 'label' => 'Segment', 'type' => 'string', 'table' => 'a', 'column' => 'segment'],
+                ['name' => 'region', 'label' => 'Region', 'type' => 'string', 'table' => 'a', 'column' => 'region'],
+                ['name' => 'industry', 'label' => 'Industry', 'type' => 'string', 'table' => 'a', 'column' => 'industry'],
+                ['name' => 'account_exec', 'label' => 'Account executive', 'type' => 'string', 'table' => 'a', 'column' => 'account_exec'],
             ],
             'metrics' => [
                 ['name' => 'arr', 'label' => 'ARR', 'agg' => 'sum', 'field' => 'arr_value'],
                 ['name' => 'mrr', 'label' => 'MRR', 'agg' => 'sum', 'field' => 'mrr_value'],
-                ['name' => 'assinaturas', 'label' => 'Assinaturas', 'agg' => 'count', 'field' => '*'],
-                ['name' => 'licencas', 'label' => 'Licenças', 'agg' => 'sum', 'field' => 'seats'],
+                ['name' => 'subscriptions', 'label' => 'Subscriptions', 'agg' => 'count', 'field' => '*'],
+                ['name' => 'seats_total', 'label' => 'Seats', 'agg' => 'sum', 'field' => 'seats'],
             ],
         ];
 
@@ -939,8 +949,8 @@ class EnterpriseSeeder extends Seeder
 
         $dataset->fill([
             'data_source_id' => $this->dataSource->id,
-            'name' => 'Receita recorrente',
-            'description' => 'Assinatura por mês com a conta: chaves e cardinalidade declaradas, então o join não multiplica linhas e a pré-agregação é legal.',
+            'name' => 'Recurring revenue',
+            'description' => 'One subscription row per month, joined to the account: keys and cardinality are declared, so the join cannot multiply rows and the pre-aggregation is legal.',
             'status' => 'active',
             'definition' => $definition,
             'created_by' => $this->user->id,
@@ -971,7 +981,7 @@ class EnterpriseSeeder extends Seeder
         $definition = [
             'dimensions' => ['segment', 'region'],
             'timeDimension' => ['field' => 'month_date', 'grain' => 'month'],
-            'metrics' => ['arr', 'mrr', 'assinaturas'],
+            'metrics' => ['arr', 'mrr', 'subscriptions'],
             'filters' => [],
         ];
 
@@ -1009,21 +1019,21 @@ class EnterpriseSeeder extends Seeder
         // up, so it declares that it ignores the filter instead of silently
         // half-applying it.
         $bound = ['bindings' => [
-            'segmento' => ['target' => 'field', 'field' => 'segment', 'op' => '='],
-            'regiao' => ['target' => 'field', 'field' => 'region', 'op' => '='],
+            'segment' => ['target' => 'field', 'field' => 'segment', 'op' => '='],
+            'region' => ['target' => 'field', 'field' => 'region', 'op' => '='],
         ]];
         $ignored = ['bindings' => [
-            'segmento' => ['target' => 'ignore'],
-            'regiao' => ['target' => 'ignore'],
+            'segment' => ['target' => 'ignore'],
+            'region' => ['target' => 'ignore'],
         ]];
 
         $layout = (new LayoutSanitizer)->sanitize([
             'tabs' => [
-                ['id' => self::TAB_EXEC, 'title' => 'Consolidado', 'icon' => 'layout-dashboard'],
-                ['id' => self::TAB_REVENUE, 'title' => 'Receita', 'icon' => 'trending-up'],
-                ['id' => self::TAB_RETENTION, 'title' => 'Retenção', 'icon' => 'users'],
-                ['id' => self::TAB_SALES, 'title' => 'Vendas', 'icon' => 'target'],
-                ['id' => self::TAB_SUPPORT, 'title' => 'Suporte', 'icon' => 'life-buoy'],
+                ['id' => self::TAB_EXEC, 'title' => 'Overview', 'icon' => 'layout-dashboard'],
+                ['id' => self::TAB_REVENUE, 'title' => 'Revenue', 'icon' => 'trending-up'],
+                ['id' => self::TAB_RETENTION, 'title' => 'Retention', 'icon' => 'users'],
+                ['id' => self::TAB_SALES, 'title' => 'Sales', 'icon' => 'target'],
+                ['id' => self::TAB_SUPPORT, 'title' => 'Support', 'icon' => 'life-buoy'],
             ],
             'items' => [
                 // ── consolidado ────────────────────────────────────────────
@@ -1034,27 +1044,27 @@ class EnterpriseSeeder extends Seeder
 
                 $this->text(
                     'txt-parcial', 'callout',
-                    '**O mês corrente é parcial** — todo KPI, delta e ponte desta página usa apenas meses fechados. '
-                    .'A ponte de ARR é uma afirmação da companhia inteira e por isso **ignora os filtros** de segmento e região.',
+                    '**The current month is partial** — every KPI, delta and bridge on this page uses closed months only. '
+                    .'The ARR bridge is a company-wide statement, so it **ignores the filters** for segment and region.',
                     3, self::TAB_EXEC, 'warn',
                 ),
-                $this->text('txt-ponte', 'heading', 'PONTE DE ARR — ÚLTIMO MÊS FECHADO', 4, self::TAB_EXEC),
+                $this->text('txt-bridge', 'heading', 'ARR BRIDGE — LAST CLOSED MONTH', 4, self::TAB_EXEC),
 
                 $this->card($w['ponte'], 0, 5, 5, 5, self::TAB_EXEC) + $ignored,
                 $this->card($w['porSegmento'], 5, 5, 3, 5, self::TAB_EXEC, ['hideTitle' => true]) + $ignored,
                 $this->card($w['topContas'], 8, 5, 4, 5, self::TAB_EXEC) + $ignored,
 
-                $this->text('txt-hist', 'heading', 'SÉRIE HISTÓRICA (48 meses)', 10, self::TAB_EXEC),
+                $this->text('txt-hist', 'heading', 'HISTORY (48 MONTHS)', 10, self::TAB_EXEC),
                 $this->card($w['serie'], 0, 11, 8, 4, self::TAB_EXEC) + $ignored,
                 $this->card($w['planos'], 8, 11, 4, 4, self::TAB_EXEC) + $ignored,
 
                 // ── receita ────────────────────────────────────────────────
                 $this->card($w['regiao'], 0, 0, 7, 4, self::TAB_REVENUE) + $ignored,
                 $this->card($w['industria'], 7, 0, 5, 4, self::TAB_REVENUE) + $ignored,
-                $this->text('txt-modelo', 'heading', 'MODELO SEMÂNTICO — respondido por pré-agregação', 4, self::TAB_REVENUE),
+                $this->text('txt-model', 'heading', 'SEMANTIC MODEL — answered by a pre-aggregation', 4, self::TAB_REVENUE),
                 $this->card($w['pivotSegmento'], 0, 5, 7, 5, self::TAB_REVENUE) + $bound,
                 $this->card($w['modelRegiao'], 7, 5, 5, 5, self::TAB_REVENUE) + $bound,
-                $this->text('txt-comb', 'heading', 'DETALHE OPERACIONAL', 10, self::TAB_REVENUE),
+                $this->text('txt-detail', 'heading', 'OPERATIONAL DETAIL', 10, self::TAB_REVENUE),
                 $this->card($w['comboArr'], 0, 11, 6, 4, self::TAB_REVENUE) + $ignored,
                 $this->card($w['movimentos'], 6, 11, 6, 4, self::TAB_REVENUE) + $ignored,
 
@@ -1082,12 +1092,12 @@ class EnterpriseSeeder extends Seeder
             ?? new Dashboard(['slug' => self::DASHBOARD_SLUG]);
 
         $dashboard->fill([
-            'name' => 'Receita Recorrente — FY',
-            'description' => 'Acme Cloud · ARR, NRR, churn, pipeline e SLA sobre 48 meses do warehouse. Publicado no fechamento mensal.',
+            'name' => 'Recurring Revenue — FY',
+            'description' => 'Acme Cloud · ARR, NRR, churn, pipeline and SLA over 48 months of the warehouse. Published at the monthly close.',
             'layout_json' => $layout,
             'filters_json' => (new LayoutSanitizer)->sanitizeFilters([
                 [
-                    'key' => 'segmento', 'label' => 'Segmento', 'type' => 'select',
+                    'key' => 'segment', 'label' => 'Segment', 'type' => 'select',
                     'options' => [
                         ['value' => 'Enterprise', 'label' => 'Enterprise'],
                         ['value' => 'Mid-Market', 'label' => 'Mid-Market'],
@@ -1095,12 +1105,12 @@ class EnterpriseSeeder extends Seeder
                     ],
                 ],
                 [
-                    'key' => 'regiao', 'label' => 'Região', 'type' => 'select',
+                    'key' => 'region', 'label' => 'Region', 'type' => 'select',
                     'options' => [
-                        ['value' => 'Brasil', 'label' => 'Brasil'],
+                        ['value' => 'Brazil', 'label' => 'Brazil'],
                         ['value' => 'LatAm', 'label' => 'LatAm'],
-                        ['value' => 'América do Norte', 'label' => 'América do Norte'],
-                        ['value' => 'Europa', 'label' => 'Europa'],
+                        ['value' => 'North America', 'label' => 'North America'],
+                        ['value' => 'Europe', 'label' => 'Europe'],
                     ],
                 ],
             ]),
@@ -1119,34 +1129,35 @@ class EnterpriseSeeder extends Seeder
      */
     private function portal(): Dashboard
     {
-        // `(:conta IS NULL OR ...)` é o contrato: sem parâmetro o card não
-        // responde pela empresa inteira por acidente — o embed TRAVA `conta`,
-        // e é o merge final dos params travados que garante o escopo.
-        $scope = '(:conta IS NULL OR a.name = :conta)';
+        // `(:account IS NULL OR ...)` is the contract: with no parameter the
+        // card must not answer for the whole company by accident — the embed
+        // LOCKS `account`, and the final merge of locked params is what makes
+        // the scope hold.
+        $scope = '(:account IS NULL OR a.name = :account)';
         $param = [[
-            'name' => 'conta',
-            'label' => 'Conta',
+            'name' => 'account',
+            'label' => 'Account',
             'kind' => 'search',
             'type' => 'string',
             'required' => false,
         ]];
 
-        $resumo = $this->sqlWidget(
-            'Resumo do contrato — portal',
-            "WITH fechado AS (SELECT MAX(month) m FROM subscription_months WHERE month < '{$this->partial}')
-             SELECT ROUND(SUM(s.mrr), 2) AS fatura,
-                    SUM(s.seats) AS licencas,
-                    MAX(s.tenure_months) AS meses,
+        $summary = $this->sqlWidget(
+            'Contract summary — portal',
+            "WITH closed AS (SELECT MAX(month) m FROM subscription_months WHERE month < '{$this->partial}')
+             SELECT ROUND(SUM(s.mrr), 2) AS invoice,
+                    SUM(s.seats) AS seats,
+                    MAX(s.tenure_months) AS months,
                     (SELECT COUNT(*) FROM tickets t JOIN accounts a2 ON a2.id = t.account_id
-                      WHERE (:conta IS NULL OR a2.name = :conta)) AS tickets
+                      WHERE (:account IS NULL OR a2.name = :account)) AS tickets
              FROM subscription_months s
-             JOIN accounts a ON a.id = s.account_id, fechado
-             WHERE s.month = fechado.m AND {$scope}",
+             JOIN accounts a ON a.id = s.account_id, closed
+             WHERE s.month = closed.m AND {$scope}",
             ['items' => [
-                ['label' => 'FATURA MENSAL', 'col' => 'fatura'],
-                ['label' => 'LICENÇAS ATIVAS', 'col' => 'licencas'],
-                ['label' => 'MESES DE CONTRATO', 'col' => 'meses'],
-                ['label' => 'TICKETS ABERTOS', 'col' => 'tickets'],
+                ['label' => 'MONTHLY INVOICE', 'col' => 'invoice'],
+                ['label' => 'ACTIVE SEATS', 'col' => 'seats'],
+                ['label' => 'MONTHS UNDER CONTRACT', 'col' => 'months'],
+                ['label' => 'TICKETS OPENED', 'col' => 'tickets'],
             ]],
             ['type' => 'kpis', 'style' => [
                 'variant' => 'boxed',
@@ -1156,68 +1167,68 @@ class EnterpriseSeeder extends Seeder
             params: $param,
         );
 
-        $consumo = $this->sqlWidget(
-            'Fatura e licenças por mês — portal',
-            "SELECT s.month AS mes, ROUND(SUM(s.mrr), 2) AS fatura, SUM(s.seats) AS licencas
+        $usage = $this->sqlWidget(
+            'Invoice and seats by month — portal',
+            "SELECT s.month AS month, ROUND(SUM(s.mrr), 2) AS invoice, SUM(s.seats) AS seats
              FROM subscription_months s
              JOIN accounts a ON a.id = s.account_id
              WHERE s.month < '{$this->partial}' AND {$scope}
              GROUP BY 1 ORDER BY 1",
-            ['labelCol' => 'mes', 'series' => [
-                ['name' => 'Fatura', 'col' => 'fatura', 'role' => 'bar'],
-                ['name' => 'Licenças', 'col' => 'licencas', 'role' => 'line'],
+            ['labelCol' => 'month', 'series' => [
+                ['name' => 'Invoice', 'col' => 'invoice', 'role' => 'bar'],
+                ['name' => 'Seats', 'col' => 'seats', 'role' => 'line'],
             ]],
             ['type' => 'combo', 'style' => [
-                'title' => 'Sua fatura e suas licenças, mês a mês',
+                'title' => 'Your invoice and your seats, month by month',
                 'dualAxis' => true,
                 'colors' => ['var(--c-1)', 'var(--c-4)'],
             ]],
             params: $param,
         );
 
-        $suporte = $this->sqlWidget(
-            'Tickets por severidade — portal',
-            "SELECT t.severity AS severidade, COUNT(*) AS tickets
+        $support = $this->sqlWidget(
+            'Tickets by severity — portal',
+            "SELECT t.severity AS severity, COUNT(*) AS tickets
              FROM tickets t JOIN accounts a ON a.id = t.account_id
              WHERE {$scope}
              GROUP BY 1 ORDER BY 1",
-            ['labelCol' => 'severidade', 'valueCol' => 'tickets'],
+            ['labelCol' => 'severity', 'valueCol' => 'tickets'],
             ['type' => 'bar', 'style' => [
-                'title' => 'Seus chamados por severidade',
+                'title' => 'Your tickets by severity',
                 'horizontal' => true,
                 'colors' => ['var(--c-2)'],
             ]],
             params: $param,
         );
 
-        $faturas = $this->sqlWidget(
-            'Histórico de faturas — portal',
-            "SELECT s.month AS mes, s.plan AS plano, s.seats AS licencas,
-                    ROUND(s.mrr, 2) AS fatura
+        $invoices = $this->sqlWidget(
+            'Invoice history — portal',
+            "SELECT s.month AS month, s.plan AS plan, s.seats AS seats,
+                    ROUND(s.mrr, 2) AS invoice
              FROM subscription_months s
              JOIN accounts a ON a.id = s.account_id
              WHERE s.month < '{$this->partial}' AND {$scope}
              ORDER BY s.month DESC",
             [],
             ['type' => 'table', 'style' => [
-                'title' => 'HISTÓRICO DE FATURAS',
-                'align' => ['fatura' => 'right', 'licencas' => 'right'],
+                'title' => 'INVOICE HISTORY',
+                'align' => ['invoice' => 'right', 'seats' => 'right'],
                 'format' => $this->money,
             ]],
             limit: 12,
             params: $param,
         );
 
-        $bind = ['bindings' => ['conta' => ['target' => 'param', 'param' => 'conta']]];
+        $bind = ['bindings' => ['account' => ['target' => 'param', 'param' => 'account']]];
 
         $layout = (new LayoutSanitizer)->sanitize([
             'items' => [
-                $this->text('txt-portal', 'heading', 'SEU CONSUMO NA ACME CLOUD', 0, ''),
-                ['widget' => $resumo->ulid, 'x' => 0, 'y' => 1, 'w' => 4, 'h' => 4,
+                $this->text('txt-portal', 'heading', 'YOUR USAGE ON ACME CLOUD', 0, ''),
+                ['widget' => $summary->ulid, 'x' => 0, 'y' => 1, 'w' => 4, 'h' => 4,
                     'style' => ['hideTitle' => true]] + $bind,
-                ['widget' => $consumo->ulid, 'x' => 4, 'y' => 1, 'w' => 8, 'h' => 4] + $bind,
-                ['widget' => $suporte->ulid, 'x' => 0, 'y' => 5, 'w' => 5, 'h' => 4] + $bind,
-                ['widget' => $faturas->ulid, 'x' => 5, 'y' => 5, 'w' => 7, 'h' => 4] + $bind,
+                ['widget' => $usage->ulid, 'x' => 4, 'y' => 1, 'w' => 8, 'h' => 4] + $bind,
+                ['widget' => $support->ulid, 'x' => 0, 'y' => 5, 'w' => 5, 'h' => 4] + $bind,
+                ['widget' => $invoices->ulid, 'x' => 5, 'y' => 5, 'w' => 7, 'h' => 4] + $bind,
             ],
         ]);
 
@@ -1225,11 +1236,11 @@ class EnterpriseSeeder extends Seeder
             ?? new Dashboard(['slug' => self::PORTAL_SLUG]);
 
         $dashboard->fill([
-            'name' => 'Portal do cliente — Acme Cloud',
-            'description' => 'A página que o cliente vê dentro do produto do host: a fatura, as licenças e os chamados do contrato dele — e nada mais.',
+            'name' => 'Customer portal — Acme Cloud',
+            'description' => 'The page a customer sees inside the host product: their invoice, their seats and their tickets — and nothing else.',
             'layout_json' => $layout,
             'filters_json' => (new LayoutSanitizer)->sanitizeFilters([
-                ['key' => 'conta', 'label' => 'Conta', 'type' => 'text'],
+                ['key' => 'account', 'label' => 'Account', 'type' => 'text'],
             ]),
             'draft_updated_at' => now(),
             'created_by' => $this->user->id,
@@ -1270,7 +1281,7 @@ class EnterpriseSeeder extends Seeder
         if ($timeline === null) {
             $timeline = $service->create([
                 'name' => self::TIMELINE_NAME,
-                'description' => 'O que explica as curvas: preço, produto e mercado.',
+                'description' => 'What explains the curves: pricing, product and market.',
                 'icon' => 'flag',
                 'color' => 'var(--c-3)',
                 'dashboard' => $dashboard->ulid,
@@ -1282,23 +1293,23 @@ class EnterpriseSeeder extends Seeder
         $events = [
             [
                 'at' => $anchor->subMonths(22)->format('Y-m-d'),
-                'title' => 'Lançamento do plano Enterprise',
-                'description' => 'SSO, auditoria e SLA contratual — abre o movimento upmarket.',
+                'title' => 'Enterprise plan launch',
+                'description' => 'SSO, audit log and a contractual SLA — opens the upmarket motion.',
             ],
             [
                 'at' => $anchor->subMonths(14)->addDays(6)->format('Y-m-d'),
-                'title' => 'Reajuste anual de tabela',
-                'description' => 'Índice de 5% aplicado na renovação, sem alteração de escopo.',
+                'title' => 'Annual list-price increase',
+                'description' => '5% applied at renewal, with no change of scope.',
             ],
             [
                 'at' => $anchor->subMonths(7)->addDays(12)->format('Y-m-d'),
-                'title' => 'Incidente de disponibilidade',
-                'description' => '4h20 de indisponibilidade parcial — explica o pico de S1 e a queda de CSAT.',
+                'title' => 'Availability incident',
+                'description' => '4h20 of partial downtime — explains the S1 spike and the CSAT dip.',
             ],
             [
                 'at' => $anchor->subMonths(3)->format('Y-m-d'),
-                'title' => 'Time de CS por segmento',
-                'description' => 'Carteira dedicada para Enterprise e Mid-Market.',
+                'title' => 'CS team split by segment',
+                'description' => 'Dedicated books for Enterprise and Mid-Market.',
             ],
         ];
 
@@ -1319,7 +1330,7 @@ class EnterpriseSeeder extends Seeder
             GovernanceSubjects::DASHBOARD,
             $dashboard,
             $this->user,
-            'ARR reconciliado com o fechamento contábil do mês.',
+            'ARR reconciled with the accounting close for the month.',
         );
 
         app(FavoriteService::class)->star($this->user, GovernanceSubjects::DASHBOARD, $dashboard);
@@ -1385,14 +1396,14 @@ class EnterpriseSeeder extends Seeder
         array $format,
         bool $invert = false,
     ): Widget {
-        return $this->sqlWidget($name, $sql, ['xCol' => 'mes', 'valueCol' => 'valor'], [
+        return $this->sqlWidget($name, $sql, ['xCol' => 'month', 'valueCol' => 'value'], [
             'type' => 'trend',
             'style' => [
                 'title' => $name,
                 'variant' => 'kpi',
                 'spark' => 'area',
                 'accent' => $accent,
-                'caption' => 'vs o mês fechado anterior',
+                'caption' => 'vs the previous closed month',
                 'info' => $info,
                 'invert' => $invert,
                 'format' => $format,

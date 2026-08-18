@@ -97,7 +97,18 @@ class FanoutDialectTest extends TestCase
         $this->assertStringContainsString('order by (select null))', $sql);
     }
 
-    #[DataProvider('engines')]
+    /**
+     * The same engines without the quoting pair: a provider must not hand a
+     * test more arguments than it accepts, and this one only names a dialect.
+     *
+     * @return array<string, array{0: string}>
+     */
+    public static function engineNames(): array
+    {
+        return array_map(static fn (array $case) => [$case[0]], self::engines());
+    }
+
+    #[DataProvider('engineNames')]
     public function test_the_row_number_fragment_is_a_dialect_decision(string $engine): void
     {
         $fragment = HeadlessConnectionFactory::dialect($engine)->rowNumberOver(['a', 'b']);

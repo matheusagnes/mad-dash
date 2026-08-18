@@ -51,15 +51,15 @@ class SaasWarehouseBuilder
     ];
 
     private const REGIONS = [
-        ['Brasil', 46],
+        ['Brazil', 46],
         ['LatAm', 17],
-        ['América do Norte', 24],
-        ['Europa', 13],
+        ['North America', 24],
+        ['Europe', 13],
     ];
 
     private const INDUSTRIES = [
-        'Varejo', 'Serviços financeiros', 'Saúde', 'Indústria',
-        'Tecnologia', 'Educação', 'Logística', 'Telecom',
+        'Retail', 'Financial services', 'Healthcare', 'Manufacturing',
+        'Technology', 'Education', 'Logistics', 'Telecom',
     ];
 
     private const REPS = [
@@ -79,27 +79,27 @@ class SaasWarehouseBuilder
     ];
 
     private const NAME_B = [
-        'Log', 'Bank', 'Saúde', 'Tech', 'Retail', 'Energia', 'Capital', 'Foods',
-        'Farma', 'Seguros', 'Telecom', 'Educação', 'Indústria', 'Mobilidade',
+        'Logistics', 'Bank', 'Health', 'Tech', 'Retail', 'Energy', 'Capital', 'Foods',
+        'Pharma', 'Insurance', 'Telecom', 'Learning', 'Industries', 'Mobility',
     ];
 
-    private const NAME_C = ['S.A.', 'Ltda', 'Group', 'Holding', 'Brasil', 'Participações'];
+    private const NAME_C = ['Inc.', 'Ltd', 'Group', 'Holdings', 'Global', 'Partners'];
 
     private const CHURN_REASONS = [
-        'Preço', 'Baixa adoção', 'Mudança de fornecedor', 'Fusão/aquisição',
-        'Projeto encerrado', 'Falta de recurso',
+        'Price', 'Low adoption', 'Switched vendor', 'Merger or acquisition',
+        'Project ended', 'Missing feature',
     ];
 
     private const OPP_STAGES = [
-        'Qualificação', 'Descoberta', 'Proposta', 'Negociação',
+        'Qualification', 'Discovery', 'Proposal', 'Negotiation',
     ];
 
     private const TICKET_SEVERITIES = [
         // label, share, firstResponseMin (min/max), resolutionHours (min/max)
-        ['S1 — Crítico', 6, 4, 22, 1, 9],
-        ['S2 — Alto', 19, 12, 70, 4, 26],
-        ['S3 — Médio', 45, 30, 190, 8, 72],
-        ['S4 — Baixo', 30, 60, 380, 16, 160],
+        ['S1 — Critical', 6, 4, 22, 1, 9],
+        ['S2 — High', 19, 12, 70, 4, 26],
+        ['S3 — Medium', 45, 30, 190, 8, 72],
+        ['S4 — Low', 30, 60, 380, 16, 160],
     ];
 
     /**
@@ -440,14 +440,14 @@ class SaasWarehouseBuilder
                 $month = $start->addMonths($row['index'])->format('Y-m');
 
                 if ($previous === null) {
-                    $insert->execute([$accountId, $month, $row['index'], 'novo', $row['mrr'], round($row['mrr'] * 12, 2)]);
+                    $insert->execute([$accountId, $month, $row['index'], 'new', $row['mrr'], round($row['mrr'] * 12, 2)]);
                 } else {
                     $delta = round($row['mrr'] - $previous['mrr'], 2);
 
                     if ($delta > 0.01) {
-                        $insert->execute([$accountId, $month, $row['index'], 'expansão', $delta, round($delta * 12, 2)]);
+                        $insert->execute([$accountId, $month, $row['index'], 'expansion', $delta, round($delta * 12, 2)]);
                     } elseif ($delta < -0.01) {
-                        $insert->execute([$accountId, $month, $row['index'], 'contração', $delta, round($delta * 12, 2)]);
+                        $insert->execute([$accountId, $month, $row['index'], 'contraction', $delta, round($delta * 12, 2)]);
                     }
                 }
 
@@ -500,11 +500,11 @@ class SaasWarehouseBuilder
 
             $insert->execute([
                 $account['id'],
-                'Contrato anual — '.$account['segment'],
+                'Annual contract — '.$account['segment'],
                 $account['segment'],
                 $account['region'],
                 $account['exec'],
-                'Fechado ganho',
+                'Closed won',
                 round($account['baseMrr'] * 12, 2),
                 $start->addMonths($created)->format('Y-m'),
                 $start->addMonths($account['startIndex'])->format('Y-m'),
@@ -523,11 +523,11 @@ class SaasWarehouseBuilder
 
             $insert->execute([
                 null,
-                'Oportunidade — '.$reference['segment'],
+                'Opportunity — '.$reference['segment'],
                 $reference['segment'],
                 $reference['region'],
                 self::REPS[mt_rand(0, count(self::REPS) - 1)],
-                'Fechado perdido',
+                'Closed lost',
                 round($reference['baseMrr'] * 12 * (mt_rand(70, 160) / 100), 2),
                 $start->addMonths($created)->format('Y-m'),
                 $start->addMonths($close)->format('Y-m'),
@@ -549,7 +549,7 @@ class SaasWarehouseBuilder
 
             $insert->execute([
                 null,
-                'Oportunidade — '.$reference['segment'],
+                'Opportunity — '.$reference['segment'],
                 $reference['segment'],
                 $reference['region'],
                 self::REPS[mt_rand(0, count(self::REPS) - 1)],
@@ -607,9 +607,9 @@ class SaasWarehouseBuilder
                 $resolution = round(mt_rand($resMin, $resMax) * $improve + mt_rand(0, 9) / 10, 1);
 
                 $target = match ($label) {
-                    'S1 — Crítico' => 15,
-                    'S2 — Alto' => 60,
-                    'S3 — Médio' => 180,
+                    'S1 — Critical' => 15,
+                    'S2 — High' => 60,
+                    'S3 — Medium' => 180,
                     default => 480,
                 };
 

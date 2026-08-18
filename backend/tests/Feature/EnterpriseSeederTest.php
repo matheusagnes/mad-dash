@@ -72,19 +72,19 @@ class EnterpriseSeederTest extends TestCase
         // are the derivative of the snapshot: opening + new + expansion −
         // contraction − churn has to land exactly on closing.
         $row = $pdo->query(
-            'WITH fechado AS (SELECT MAX(month_index) i FROM subscription_months)
+            'WITH closed AS (SELECT MAX(month_index) i FROM subscription_months)
              SELECT
-               (SELECT COALESCE(SUM(arr), 0) FROM subscription_months, fechado
-                 WHERE month_index = fechado.i - 1) AS abertura,
-               (SELECT COALESCE(SUM(arr_delta), 0) FROM arr_movements, fechado
-                 WHERE month_index = fechado.i) AS movimentos,
-               (SELECT COALESCE(SUM(arr), 0) FROM subscription_months, fechado
-                 WHERE month_index = fechado.i) AS fechamento'
+               (SELECT COALESCE(SUM(arr), 0) FROM subscription_months, closed
+                 WHERE month_index = closed.i - 1) AS opening,
+               (SELECT COALESCE(SUM(arr_delta), 0) FROM arr_movements, closed
+                 WHERE month_index = closed.i) AS movements,
+               (SELECT COALESCE(SUM(arr), 0) FROM subscription_months, closed
+                 WHERE month_index = closed.i) AS closing'
         )->fetch(PDO::FETCH_ASSOC);
 
         $this->assertEqualsWithDelta(
-            (float) $row['fechamento'],
-            (float) $row['abertura'] + (float) $row['movimentos'],
+            (float) $row['closing'],
+            (float) $row['opening'] + (float) $row['movements'],
             1.0,
             'the ARR bridge does not reconcile with the snapshot it explains',
         );
@@ -100,7 +100,7 @@ class EnterpriseSeederTest extends TestCase
         $count = fn (string $table) => (int) $pdo->query("SELECT COUNT(*) FROM {$table}")->fetchColumn();
 
         // The point of this warehouse is that it is NOT toy-sized: a dashboard
-        // reading "R$ 7,4 mil" is what it exists to replace.
+        // reading "$7.4K" is what it exists to replace.
         $this->assertGreaterThan(1_000, $count('accounts'));
         $this->assertGreaterThan(20_000, $count('subscription_months'));
         $this->assertGreaterThan(5_000, $count('arr_movements'));
@@ -129,7 +129,7 @@ class EnterpriseSeederTest extends TestCase
         $this->assertNotNull(DatasetRollup::query()->where('dataset_id', $dataset->id)->first());
 
         // The portal is the embed surface, and every one of its widgets has to
-        // accept the `conta` param — a card that ignores it would answer for
+        // accept the `account` param — a card that ignores it would answer for
         // the whole company inside a customer's iframe.
         $portal = Dashboard::query()->where('slug', EnterpriseSeeder::PORTAL_SLUG)->firstOrFail();
         $this->assertNotNull($portal->published_version_id);
@@ -138,11 +138,11 @@ class EnterpriseSeederTest extends TestCase
             $widget = Widget::query()->where('ulid', $item['widget'])->firstOrFail();
             $names = array_column($widget->spec['params'] ?? [], 'name');
 
-            $this->assertContains('conta', $names, "portal widget {$widget->name} cannot be scoped");
+            $this->assertContains('account', $names, "portal widget {$widget->name} cannot be scoped");
             $this->assertSame(
-                ['target' => 'param', 'param' => 'conta'],
-                $item['bindings']['conta'] ?? null,
-                "portal widget {$widget->name} is not bound to the conta filter",
+                ['target' => 'param', 'param' => 'account'],
+                $item['bindings']['account'] ?? null,
+                "portal widget {$widget->name} is not bound to the account filter",
             );
         }
     }
