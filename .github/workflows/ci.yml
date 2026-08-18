@@ -31,6 +31,15 @@ jobs:
           extensions: pdo_mysql, pdo_pgsql, pdo_sqlite
           coverage: none
       - run: composer install --no-interaction --prefer-dist
+      # No .env is committed, so a fresh checkout has no APP_KEY: every test
+      # that encrypts (BYOK keys, data source credentials, channel config)
+      # dies with MissingAppKeyException, and the missing file itself makes
+      # dotenv warn once per test. phpunit.xml supplies the rest of the
+      # environment; this only has to exist and carry a key.
+      - name: Environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate
       - run: ./vendor/bin/pint --test
       - name: PHPUnit (sqlite app DB + real fixture engines)
         env:
