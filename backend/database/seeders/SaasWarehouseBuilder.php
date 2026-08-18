@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Services\Onboarding\SampleDataInstaller;
 use Carbon\CarbonImmutable;
 use PDO;
 
@@ -9,7 +10,7 @@ use PDO;
  * The "Acme Cloud" warehouse — a REAL SQLite database standing in for a B2B
  * SaaS company's reporting replica.
  *
- * Why it exists: {@see \App\Services\Onboarding\SampleDataInstaller} builds a
+ * Why it exists: {@see SampleDataInstaller} builds a
  * deliberately tiny warehouse (60 customers, 900 orders) because it is what a
  * first-run user gets and it has to install in under a second. That is the
  * right size for onboarding and the wrong size for a screenshot: a dashboard

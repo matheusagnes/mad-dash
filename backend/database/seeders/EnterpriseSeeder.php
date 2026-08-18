@@ -551,7 +551,7 @@ class EnterpriseSeeder extends Seeder
     {
         return $this->sqlWidget(
             'Retenção por safra de contratação',
-            "WITH base AS (
+            'WITH base AS (
                 SELECT started_month AS safra, COUNT(*) AS n0 FROM accounts GROUP BY 1
              ),
              vida AS (
@@ -573,7 +573,7 @@ class EnterpriseSeeder extends Seeder
              FROM vida v
              JOIN base b ON b.safra = v.safra
              JOIN maduras md ON md.started_month = v.safra
-             GROUP BY 1 ORDER BY 1 DESC",
+             GROUP BY 1 ORDER BY 1 DESC',
             [],
             ['type' => 'table', 'style' => [
                 'title' => 'RETENÇÃO LOGO A LOGO — % da safra ainda ativa (safras com 24+ meses)',
@@ -1122,7 +1122,7 @@ class EnterpriseSeeder extends Seeder
         // `(:conta IS NULL OR ...)` é o contrato: sem parâmetro o card não
         // responde pela empresa inteira por acidente — o embed TRAVA `conta`,
         // e é o merge final dos params travados que garante o escopo.
-        $scope = "(:conta IS NULL OR a.name = :conta)";
+        $scope = '(:conta IS NULL OR a.name = :conta)';
         $param = [[
             'name' => 'conta',
             'label' => 'Conta',

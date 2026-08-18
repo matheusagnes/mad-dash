@@ -72,14 +72,14 @@ class EnterpriseSeederTest extends TestCase
         // are the derivative of the snapshot: opening + new + expansion −
         // contraction − churn has to land exactly on closing.
         $row = $pdo->query(
-            "WITH fechado AS (SELECT MAX(month_index) i FROM subscription_months)
+            'WITH fechado AS (SELECT MAX(month_index) i FROM subscription_months)
              SELECT
                (SELECT COALESCE(SUM(arr), 0) FROM subscription_months, fechado
                  WHERE month_index = fechado.i - 1) AS abertura,
                (SELECT COALESCE(SUM(arr_delta), 0) FROM arr_movements, fechado
                  WHERE month_index = fechado.i) AS movimentos,
                (SELECT COALESCE(SUM(arr), 0) FROM subscription_months, fechado
-                 WHERE month_index = fechado.i) AS fechamento"
+                 WHERE month_index = fechado.i) AS fechamento'
         )->fetch(PDO::FETCH_ASSOC);
 
         $this->assertEqualsWithDelta(
