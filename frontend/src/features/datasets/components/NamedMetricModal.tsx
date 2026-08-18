@@ -1,0 +1,290 @@
+/**
+ * Named-metric modal — name/label, aggregation, target field and optional
+ * filter rows (field/op/value). Field options depend on the aggregation:
+ * sum/avg take numeric fields; min/max also dates; count/countDistinct any
+ * field, and count alone offers the '*' pseudo-field (client mirror of the
+ * DatasetValidator rule).
+ */
+import { Plus, X } from 'lucide-react';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Button } from '@/shared/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/shared/ui/dialog';
+import { Input } from '@/shared/ui/input';
+import { Label } from '@/shared/ui/label';
+import { useModelStore } from '../model-store';
+import { namedMetricSchema } from '../schemas';
+import {
+  FILTER_OPS,
+  METRIC_AGGS,
+  type DatasetField,
+  type FilterOp,
+  type MetricAgg,
+  type MetricFilter,
+  type NamedMetric,
+} from '../types';
+import { NativeSelect } from './NativeSelect';
+
+interface NamedMetricModalProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** null → create; a metric → edit. */
+  initial: NamedMetric | null;
+}
+
+interface FormErrors {
+  name?: string;
+  label?: string;
+  field?: string;
+  filter?: string;
+}
+
+function fieldOptionsFor(agg: MetricAgg, fields: DatasetField[]): string[] {
+  if (agg === 'count' || agg === 'countDistinct') return fields.map((field) => field.name);
+  if (agg === 'min' || agg === 'max') {
+    return fields
+      .filter((field) => ['number', 'date', 'datetime'].includes(field.type))
+      .map((field) => field.name);
+  }
+  return fields.filter((field) => field.type === 'number').map((field) => field.name);
+}
+
+const VALUELESS_OPS: readonly FilterOp[] = ['isNull', 'notNull'];
+
+export function NamedMetricModal({ open, onOpenChange, initial }: NamedMetricModalProps) {
+  const { t } = useTranslation('models');
+  const fields = useModelStore((state) => state.definition.fields);
+  const metrics = useModelStore((state) => state.definition.metrics);
+  const addMetric = useModelStore((state) => state.addMetric);
+  const updateMetric = useModelStore((state) => state.updateMetric);
+
+  const [name, setName] = useState('');
+  const [label, setLabel] = useState('');
+  const [agg, setAgg] = useState<MetricAgg>('sum');
+  const [field, setField] = useState('');
+  const [filter, setFilter] = useState<MetricFilter[]>([]);
+  const [errors, setErrors] = useState<FormErrors>({});
+
+  // Derived-state reset on open (render-time adjustment, not an effect).
+  const [prevOpen, setPrevOpen] = useState(false);
+  if (open !== prevOpen) {
+    setPrevOpen(open);
+    if (open) {
+      setName(initial?.name ?? '');
+      setLabel(initial?.label ?? '');
+      setAgg(initial?.agg ?? 'sum');
+      setField(initial?.field ?? '');
+      setFilter(initial?.filter ?? []);
+      setErrors({});
+    }
+  }
+
+  const options = fieldOptionsFor(agg, fields);
+
+  const selectAgg = (next: MetricAgg) => {
+    setAgg(next);
+    const valid = fieldOptionsFor(next, fields);
+    if (field !== '' && !(field === '*' && next === 'count') && !valid.includes(field)) {
+      setField('');
+    }
+    if (field === '*' && next !== 'count') setField('');
+  };
+
+  const setFilterRow = (index: number, patch: Partial<MetricFilter>) =>
+    setFilter((rows) => rows.map((row, i) => (i === index ? { ...row, ...patch } : row)));
+
+  const submit = () => {
+    const candidate: NamedMetric = {
+      name: name.trim(),
+      label: label.trim(),
+      agg,
+      field,
+      ...(filter.length > 0 ? { filter } : {}),
+    };
+    const parsed = namedMetricSchema(t).safeParse(candidate);
+    const next: FormErrors = {};
+    if (!parsed.success) {
+      for (const issue of parsed.error.issues) {
+        const key = issue.path[0];
+        if (key === 'name' || key === 'label' || key === 'field') next[key] ??= issue.message;
+        if (key === 'filter') next.filter ??= t('metricsTab.filterInvalid');
+      }
+    }
+    if (!next.field && field === '*' && agg !== 'count') {
+      next.field = t('validation.starOnlyCount');
+    }
+    const taken = metrics.some(
+      (metric) => metric.name === candidate.name && metric.name !== initial?.name,
+    );
+    if (!next.name && taken) {
+      next.name = t('validation.duplicateMetric', { name: candidate.name });
+    }
+    setErrors(next);
+    if (Object.keys(next).length > 0) return;
+    if (initial) updateMetric(initial.name, candidate);
+    else addMetric(candidate);
+    onOpenChange(false);
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>
+            {initial ? t('metricsTab.editTitle') : t('metricsTab.createTitle')}
+          </DialogTitle>
+          <DialogDescription>{t('metricsTab.description')}</DialogDescription>
+        </DialogHeader>
+
+        <div className="flex flex-col gap-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="metric-name">{t('fields.name')}</Label>
+              <Input
+                id="metric-name"
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                className="font-mono"
+              />
+              {errors.name && (
+                <p role="alert" className="text-xs text-destructive">
+                  {errors.name}
+                </p>
+              )}
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="metric-label">{t('fields.label')}</Label>
+              <Input
+                id="metric-label"
+                value={label}
+                onChange={(event) => setLabel(event.target.value)}
+              />
+              {errors.label && (
+                <p role="alert" className="text-xs text-destructive">
+                  {errors.label}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="metric-agg">{t('metricsTab.aggLabel')}</Label>
+              <NativeSelect
+                id="metric-agg"
+                value={agg}
+                onChange={(event) => selectAgg(event.target.value as MetricAgg)}
+              >
+                {METRIC_AGGS.map((option) => (
+                  <option key={option} value={option}>
+                    {t(`metricsTab.aggs.${option}`)}
+                  </option>
+                ))}
+              </NativeSelect>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="metric-field">{t('metricsTab.fieldLabel')}</Label>
+              <NativeSelect
+                id="metric-field"
+                value={field}
+                onChange={(event) => setField(event.target.value)}
+              >
+                <option value="">{t('metricsTab.pickField')}</option>
+                {agg === 'count' && <option value="*">{t('metricsTab.star')}</option>}
+                {options.map((option) => (
+                  <option key={option} value={option}>
+                    {option}
+                  </option>
+                ))}
+              </NativeSelect>
+              {errors.field && (
+                <p role="alert" className="text-xs text-destructive">
+                  {errors.field}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <p className="text-sm font-medium text-foreground">{t('metricsTab.filterTitle')}</p>
+            <p className="text-xs text-muted-foreground">{t('metricsTab.filterHint')}</p>
+            {filter.map((row, index) => (
+              <div key={index} className="flex flex-wrap items-center gap-2">
+                <NativeSelect
+                  aria-label={t('metricsTab.filterField')}
+                  value={row.field}
+                  onChange={(event) => setFilterRow(index, { field: event.target.value })}
+                >
+                  <option value="">{t('metricsTab.pickField')}</option>
+                  {fields.map((option) => (
+                    <option key={option.name} value={option.name}>
+                      {option.name}
+                    </option>
+                  ))}
+                </NativeSelect>
+                <NativeSelect
+                  aria-label={t('metricsTab.filterOp')}
+                  value={row.op}
+                  onChange={(event) => setFilterRow(index, { op: event.target.value as FilterOp })}
+                >
+                  {FILTER_OPS.map((op) => (
+                    <option key={op} value={op}>
+                      {t(`metricsTab.ops.${op}`)}
+                    </option>
+                  ))}
+                </NativeSelect>
+                {!VALUELESS_OPS.includes(row.op) && (
+                  <Input
+                    aria-label={t('metricsTab.filterValue')}
+                    value={typeof row.value === 'string' ? row.value : String(row.value ?? '')}
+                    onChange={(event) => setFilterRow(index, { value: event.target.value })}
+                    placeholder={t('metricsTab.valuePlaceholder')}
+                    className="w-40"
+                  />
+                )}
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label={t('metricsTab.removeCondition')}
+                  onClick={() => setFilter((rows) => rows.filter((_, i) => i !== index))}
+                >
+                  <X aria-hidden className="h-4 w-4" />
+                </Button>
+              </div>
+            ))}
+            {errors.filter && (
+              <p role="alert" className="text-xs text-destructive">
+                {errors.filter}
+              </p>
+            )}
+            <Button
+              variant="ghost"
+              size="sm"
+              className="self-start"
+              onClick={() => setFilter((rows) => [...rows, { field: '', op: 'eq', value: '' }])}
+            >
+              <Plus aria-hidden className="h-4 w-4" />
+              {t('metricsTab.addCondition')}
+            </Button>
+          </div>
+        </div>
+
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            {t('common:cancel')}
+          </Button>
+          <Button onClick={submit}>
+            {initial ? t('metricsTab.submitSave') : t('metricsTab.submitCreate')}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

@@ -1,0 +1,90 @@
+// Shared host↔iframe postMessage contract (mad-dash embed).
+//
+// Versioned (v:1), origin-allowlisted both sides. The embed token arrives
+// ONLY via postMessage (never in the iframe URL) and lives in memory. No
+// React here — pure message types + guards.
+//
+// Trimmed from the reference chat protocol: Envelope v1, host:init/theme/token
+// kept; outbound renamed chat:* → embed:*; chat-specific messages dropped
+// (host:prompt/command/profile/db-result, chat:state/action/close/db-command).
+
+import { PROTOCOL_VERSION } from './origin';
+import type { ThemeConfig } from '../blocks/types';
+
+export { PROTOCOL_VERSION };
+
+export interface Envelope {
+  v: typeof PROTOCOL_VERSION;
+  /** Optional correlation id for request/response style messages. */
+  id?: string;
+}
+
+/** Session context the host injects on init (credentials never in the URL). */
+export interface HostSession {
+  /** Base URL of the embed API (e.g. https://host/api/embed/v1). */
+  apiBase?: string;
+  /** ULID of the dashboard this embed renders. */
+  dashboardUlid?: string;
+  /** Short, rotatable embed JWT used as Bearer. Memory only. */
+  token?: string;
+  /** Seconds until the token expires (host refreshes via host:token, ttl-60s). */
+  ttl?: number;
+}
+
+/* ── Host → iframe (inbound) ─────────────────────────────── */
+export type HostInit = Envelope & {
+  type: 'host:init';
+  session?: HostSession;
+  theme?: ThemeConfig;
+  locale?: string;
+};
+export type HostTheme = Envelope & { type: 'host:theme'; theme: ThemeConfig };
+export type HostToken = Envelope & { type: 'host:token'; token: string; ttl?: number };
+
+export type InboundMessage = HostInit | HostTheme | HostToken;
+
+/* ── iframe → host (outbound) ────────────────────────────── */
+export type EmbedReady = Envelope & { type: 'embed:ready'; capabilities: string[] };
+export type EmbedResize = Envelope & { type: 'embed:resize'; height: number; width?: number };
+/** Drill-down to another dashboard is delegated to the host (the iframe never
+ *  navigates cross-dashboard on its own — token scope decides). */
+export type EmbedNavigate = Envelope & {
+  type: 'embed:navigate';
+  target: { dashboard?: string; url?: string; params?: Record<string, unknown> };
+};
+export type EmbedError = Envelope & { type: 'embed:error'; code: string; message: string };
+/** Filter values currently applied inside the embed (host-side observability). */
+export type EmbedFilter = Envelope & { type: 'embed:filter'; filters: Record<string, unknown> };
+
+export type OutboundMessage =
+  | EmbedReady
+  | EmbedResize
+  | EmbedNavigate
+  | EmbedError
+  | EmbedFilter;
+
+export type OutboundInput =
+  | Omit<EmbedReady, 'v'>
+  | Omit<EmbedResize, 'v'>
+  | Omit<EmbedNavigate, 'v'>
+  | Omit<EmbedError, 'v'>
+  | Omit<EmbedFilter, 'v'>;
+
+/**
+ * Validate an inbound MessageEvent: version guard + `host:` prefix. Origin
+ * checking is the caller's responsibility (it needs `event.origin`).
+ */
+export function parseInbound(data: unknown): InboundMessage | null {
+  if (!data || typeof data !== 'object') return null;
+  const m = data as Record<string, unknown>;
+  if (m.v !== PROTOCOL_VERSION) return null;
+  if (typeof m.type !== 'string' || !m.type.startsWith('host:')) return null;
+  return m as unknown as InboundMessage;
+}
+
+/** Post an outbound message to the (locked) host origin. */
+export function send(msg: OutboundInput, targetOrigin: string): void {
+  if (typeof window === 'undefined' || window.parent === window) return;
+  const full = { v: PROTOCOL_VERSION, ...msg } as OutboundMessage;
+  window.parent.postMessage(full, targetOrigin);
+}

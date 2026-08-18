@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@mad-dash/react — example host</title>
+    <!--
+      Zero-build example: React from an ESM CDN, the SDK from its own built
+      ESM bundle. Run `npm run build` in the package first, then serve the
+      repo over HTTP (see README.md in this folder) — file:// will not work,
+      because ES modules need a real origin.
+
+      This page is a DEV fixture: it takes a pre-minted token from a form
+      field. A real host never does that — it calls its own backend, which
+      holds the mad-dash PAT. See the `mintToken` note below.
+    -->
+    <style>
+      body { margin: 0; font: 14px/1.5 system-ui, sans-serif; background: #eef1f6; color: #1c2433; }
+      .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 14px; background: #fff; border-bottom: 1px solid #dde3ec; }
+      .bar label { font-size: 11px; font-weight: 600; color: #64748b; display: flex; align-items: center; gap: 5px; }
+      .bar input, .bar select { height: 28px; border: 1px solid #cbd5e1; border-radius: 6px; padding: 0 8px; font: inherit; font-size: 12px; }
+      .bar input[name='token'] { width: 220px; }
+      .bar button { height: 28px; border: 0; border-radius: 6px; background: #1e55e8; color: #fff; font-weight: 600; padding: 0 12px; cursor: pointer; }
+      .wrap { max-width: 1200px; margin: 16px auto; padding: 0 14px; }
+      .hint { font-size: 12px; color: #64748b; margin: 8px 0; }
+      pre { background: #101725; color: #b9c6de; font: 11px/1.6 ui-monospace, monospace; border-radius: 10px; padding: 10px 12px; max-height: 180px; overflow: auto; }
+      iframe { border-radius: 10px; box-shadow: 0 0 0 1px #dde3ec; background: #fff; }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+
+    <script type="importmap">
+      {
+        "imports": {
+          "react": "https://esm.sh/react@18.3.1",
+          "react-dom/client": "https://esm.sh/react-dom@18.3.1/client",
+          "react/jsx-runtime": "https://esm.sh/react@18.3.1/jsx-runtime"
+        }
+      }
+    </script>
+
+    <script type="module">
+      import React, { useState, useCallback } from 'react';
+      import { createRoot } from 'react-dom/client';
+      import { MadDashDashboard, useMadDashToken } from '../dist/index.js';
+
+      const h = React.createElement;
+
+      function App() {
+        const [cfg, setCfg] = useState({
+          baseUrl: window.location.origin,
+          dashboard: '',
+          token: '',
+          mode: 'light',
+          accent: '#1e55e8',
+          customerId: '',
+        });
+        const [mounted, setMounted] = useState(null);
+        const [log, setLog] = useState('');
+
+        const append = useCallback((line) => setLog((l) => l + line + '\n'), []);
+
+        /**
+         * DEV ONLY. A real host replaces this body with a call to ITS OWN
+         * backend, which holds the mad-dash PAT and returns {token, expiresIn}:
+         *
+         *   const res = await fetch('/api/embed-token', {
+         *     method: 'POST',
+         *     headers: { 'Content-Type': 'application/json' },
+         *     body: JSON.stringify({ dashboard, params }),
+         *   });
+         *   return res.json();
+         */
+        const token = useMadDashToken(async ({ dashboard, params }) => {
+          append(`· minting token for ${dashboard} ${JSON.stringify(params ?? {})}`);
+          if (!mounted?.token) throw new Error('paste an embed token first');
+          return { token: mounted.token, expiresIn: 600 };
+        });
+
+        const field = (name, extra = {}) =>
+          h('input', {
+            name,
+            value: cfg[name],
+            onChange: (e) => setCfg({ ...cfg, [name]: e.target.value }),
+            ...extra,
+          });
+
+        return h(
+          React.Fragment,
+          null,
+          h(
+            'form',
+            {
+              className: 'bar',
+              onSubmit: (e) => {
+                e.preventDefault();
+                setLog('');
+                setMounted({ ...cfg });
+              },
+            },
+            h('label', null, 'baseUrl ', field('baseUrl')),
+            h('label', null, 'dashboard ', field('dashboard', { placeholder: 'ULID' })),
+            h('label', null, 'token ', field('token', { placeholder: 'paste embed JWT' })),
+            h('label', null, 'customer_id ', field('customerId', { size: 6 })),
+            h(
+              'label',
+              null,
+              'theme ',
+              h(
+                'select',
+                {
+                  value: cfg.mode,
+                  onChange: (e) => setCfg({ ...cfg, mode: e.target.value }),
+                },
+                h('option', { value: 'light' }, 'light'),
+                h('option', { value: 'dark' }, 'dark'),
+              ),
+            ),
+            h('label', null, 'accent ', field('accent', { type: 'color' })),
+            h('button', { type: 'submit' }, 'Mount'),
+          ),
+          h(
+            'div',
+            { className: 'wrap' },
+            h(
+              'p',
+              { className: 'hint' },
+              'The SDK owns the handshake: no token, no dashboard id, nothing sensitive in the iframe URL.',
+            ),
+            mounted && mounted.dashboard
+              ? h(MadDashDashboard, {
+                  baseUrl: mounted.baseUrl,
+                  dashboard: mounted.dashboard,
+                  token,
+                  params: cfg.customerId ? { customer_id: cfg.customerId } : undefined,
+                  theme: { mode: cfg.mode, accent: cfg.accent },
+                  locale: 'en',
+                  onReady: () => append('✓ handshake complete (host:init sent)'),
+                  onError: (e) => append(`! ${e.code}: ${e.message}`),
+                  onFilterChange: (f) => append(`· embed:filter ${JSON.stringify(f)}`),
+                  onNavigate: (t) => append(`· embed:navigate ${JSON.stringify(t)}`),
+                })
+              : h('p', { className: 'hint' }, 'Fill in a dashboard ULID + token and press Mount.'),
+            h('pre', null, log || 'host log —'),
+          ),
+        );
+      }
+
+      createRoot(document.getElementById('root')).render(h(App));
+    </script>
+  </body>
+</html>

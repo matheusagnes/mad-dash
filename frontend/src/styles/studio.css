@@ -1,0 +1,28 @@
+/* Studio entry stylesheet — Tailwind + design tokens. The embed entry never
+ * imports this file (it has its own embed.css). */
+@import './tokens.css';
+@import './blocks-studio.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+  }
+
+  ::selection {
+    @apply bg-primary/20;
+  }
+}

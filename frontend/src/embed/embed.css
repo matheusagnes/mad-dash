@@ -1,0 +1,2444 @@
+/**
+ * Embed stylesheet — the iframe's OWN token set + the semantic block classes
+ * (.block .tbl .kpi .pvt …) themed against it (NO Tailwind in this entry,
+ * enforced by scripts/check-shared-css.mjs; the studio themes the same block
+ * components via styles/blocks-studio.css instead).
+ *
+ * Runtime re-branding: the host sends host:theme {mode, accent}; the bridge
+ * writes data-theme on <html> and sets --accent inline. Everything accent-ish
+ * below derives from --accent via color-mix (and --c-1 IS --accent), so one
+ * property re-themes charts, controls and highlights at once.
+ */
+:root {
+  color-scheme: light dark;
+
+  --surface: #ffffff;
+  --surface-2: #f3f5f9;
+  --ink: #1c2433;
+  --ink-2: #3d4457;
+  --muted: #64748b;
+  --line: #e2e8f0;
+  --grid: #edf1f7;
+  --accent: #1e55e8;
+
+  /* Accent derivations — recompute automatically when the host overrides
+     --accent (inline style on <html> wins over any stylesheet value). */
+  --accent-soft: color-mix(in srgb, var(--accent) 12%, transparent);
+  --accent-strong: color-mix(in srgb, var(--accent) 82%, var(--ink));
+  --accent-line: color-mix(in srgb, var(--accent) 32%, var(--line));
+
+  --c-1: var(--accent);
+  --c-2: #12a5a0;
+  --c-3: #e8930c;
+  --c-4: #8b5cf6;
+  --c-5: #db4d8e;
+  --c-6: #5f9c14;
+
+  --pos: #16a34a;
+  --warn: #d97706;
+  --neg: #dc2626;
+
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 14px;
+
+  --shadow-sm: 0 1px 2px rgb(15 23 42 / 0.06);
+  --shadow-md: 0 4px 12px rgb(15 23 42 / 0.08);
+  --shadow-lg: 0 12px 32px rgb(15 23 42 / 0.14);
+
+  --font-sans: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* System dark, unless the host explicitly pinned light. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --surface: #151b28;
+    --surface-2: #1c2536;
+    --ink: #e6eaf2;
+    --ink-2: #b9c2d4;
+    --muted: #8a94a6;
+    --line: #2a3448;
+    --grid: #212b3f;
+    --accent: #7aa2ff;
+
+    --c-2: #2dd4bf;
+    --c-3: #fbbf24;
+    --c-4: #a78bfa;
+    --c-5: #f472b6;
+    --c-6: #a3e635;
+
+    --pos: #4ade80;
+    --warn: #fbbf24;
+    --neg: #f87171;
+
+    --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.35);
+    --shadow-md: 0 4px 12px rgb(0 0 0 / 0.4);
+    --shadow-lg: 0 12px 32px rgb(0 0 0 / 0.5);
+  }
+}
+
+/* Host-forced dark (bridge writes data-theme on <html>). */
+:root[data-theme='dark'] {
+  --surface: #151b28;
+  --surface-2: #1c2536;
+  --ink: #e6eaf2;
+  --ink-2: #b9c2d4;
+  --muted: #8a94a6;
+  --line: #2a3448;
+  --grid: #212b3f;
+  --accent: #7aa2ff;
+
+  --c-2: #2dd4bf;
+  --c-3: #fbbf24;
+  --c-4: #a78bfa;
+  --c-5: #f472b6;
+  --c-6: #a3e635;
+
+  --pos: #4ade80;
+  --warn: #fbbf24;
+  --neg: #f87171;
+
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.35);
+  --shadow-md: 0 4px 12px rgb(0 0 0 / 0.4);
+  --shadow-lg: 0 12px 32px rgb(0 0 0 / 0.5);
+}
+
+html,
+body,
+#embed-root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--surface);
+  color: var(--ink);
+  font: 14px/1.5 var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ================= app chrome ================= */
+
+.embed-app {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  box-sizing: border-box;
+  min-height: 100%;
+}
+
+.embed-dev {
+  padding: 6px 12px;
+  border: 1px dashed var(--warn);
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--warn) 10%, transparent);
+  color: var(--warn);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.embed-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--ink);
+  font: 600 12px/1 var(--font-sans);
+  cursor: pointer;
+}
+.embed-btn:hover {
+  border-color: var(--accent-line);
+  color: var(--accent-strong);
+}
+
+.embed-empty {
+  margin: 0;
+  padding: 48px 16px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* Full-viewport states (expired / load error). */
+.embed-state {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 8px;
+  height: 100%;
+  padding: 16px;
+  box-sizing: border-box;
+  text-align: center;
+}
+.embed-state__title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+.embed-state__desc {
+  margin: 0;
+  max-width: 420px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+/* ================= grid / cells =================
+ * Static mirror of the studio's react-grid-layout arithmetic: 72px rows,
+ * 12px gap → a cell spanning h rows is h*72 + (h-1)*12 px tall, exactly RGL's
+ * height for rowHeight 72 / margin [12,12].
+ *
+ * The COLUMN COUNT is not fixed at 12 any more: the shared resolver
+ * (src/shared/layout/responsive) reflows the document to 2 columns on a
+ * tablet and 1 on a phone, and writes the count it used into --embed-cols.
+ * `minmax(0, 1fr)` (not plain `1fr`) is what lets a wide table scroll INSIDE
+ * its cell instead of stretching the whole grid past the viewport. */
+
+.embed-canvas {
+  min-width: 0;
+}
+
+.embed-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--embed-cols, 12), minmax(0, 1fr));
+  grid-auto-rows: 72px;
+  gap: 12px;
+}
+
+.ecell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  position: relative;
+}
+
+.ecell-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  padding: 6px 10px 0;
+}
+.ecell-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 700;
+}
+.ecell-badge {
+  flex-shrink: 0;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
+}
+.ecell-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+.ecell:hover .ecell-actions,
+.ecell-actions:focus-within {
+  opacity: 1;
+}
+.ecell-btn {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.ecell-btn:hover {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+.ecell-spin {
+  display: inline-flex;
+  animation: embed-spin 0.8s linear infinite;
+}
+
+.ecell-body {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* ================= tab bar (read-only) ================= */
+
+.etabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+/* The active tab is a filled PILL (mirroring the studio's TabBar), so the two
+   surfaces of the same dashboard look identical. */
+.etab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  font: 500 13px/1.2 var(--font-sans);
+  cursor: pointer;
+}
+.etab svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+.etab:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+.etab-on,
+.etab-on:hover {
+  background: var(--ink);
+  color: var(--surface);
+  font-weight: 700;
+}
+
+/* ================= text / heading cards =================
+ * Prose only: no header row, no actions, no data. Styling for the embed's
+ * own markdown renderer (lib/markdown.tsx) lives here. */
+
+.etext {
+  padding: 10px 12px;
+  overflow: auto;
+}
+
+/* A callout card brings its own border/background/shadow (shared .callout),
+   so the cell chrome must step aside instead of drawing a second frame. */
+.etext.etext-callout {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+/* The height used to live here; it is `.block-fill` on the component now, so
+   every callout fills its cell — a text card's and a widget's alike. */
+.etext-callout .callout-text > * + * {
+  margin-top: 6px;
+}
+.etext-callout .callout-text p,
+.etext-callout .callout-text ul,
+.etext-callout .callout-text ol,
+.etext-callout .callout-text blockquote {
+  margin: 0;
+}
+
+/* A heading card reads as a SECTION RULE: small, tracked, muted label followed
+   by a hairline that eats the remaining width (the cheap alternative to a real
+   collapsible section container — see the layout doc's docblock). */
+.etext.etext-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 10px 2px 6px;
+  overflow: hidden;
+}
+.etext-heading .etext-body {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.etext-heading .etext-body * {
+  font-size: inherit;
+  font-weight: inherit;
+  color: inherit;
+  margin: 0;
+}
+.etext-heading::after {
+  content: '';
+  flex: 1 1 auto;
+  height: 1px;
+  background: var(--line);
+}
+.etext-body {
+  font-size: 13px;
+  line-height: 1.5;
+  word-break: break-word;
+}
+.etext-body > * + * {
+  margin-top: 6px;
+}
+.etext-body p,
+.etext-body ul,
+.etext-body ol,
+.etext-body blockquote {
+  margin: 0;
+}
+.emd-h {
+  margin: 0;
+  line-height: 1.25;
+  font-weight: 700;
+}
+.emd-h1 {
+  font-size: 20px;
+}
+.emd-h2 {
+  font-size: 17px;
+}
+.emd-h3 {
+  font-size: 15px;
+}
+.emd-h4,
+.emd-h5,
+.emd-h6 {
+  font-size: 13px;
+}
+.emd-list {
+  padding-left: 18px;
+}
+.emd-quote {
+  padding-left: 8px;
+  border-left: 2px solid var(--line);
+  color: var(--muted);
+}
+.emd-rule {
+  margin: 8px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+.emd-code {
+  padding: 1px 4px;
+  border-radius: var(--r-sm, 4px);
+  background: var(--surface-2);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.9em;
+}
+.emd-link {
+  color: var(--accent-strong);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* Skeleton */
+.ecell-skel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 100%;
+  padding: 10px 12px;
+  box-sizing: border-box;
+}
+.eskel {
+  display: block;
+  height: 10px;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  animation: eskel-pulse 1.4s ease-in-out infinite;
+}
+.eskel-fill {
+  flex: 1;
+  min-height: 24px;
+}
+@keyframes eskel-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.ecell-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 100%;
+  padding: 12px;
+  box-sizing: border-box;
+  text-align: center;
+}
+.ecell-error p {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+/* ================= filter bar ================= */
+
+.efb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 14px;
+  row-gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+.efb-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.efb-lbl {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.efb-sep {
+  width: 1px;
+  height: 20px;
+  background: var(--line);
+}
+.efb-spring {
+  flex: 1;
+}
+
+.efb-seg {
+  display: inline-flex;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+}
+.efb-seg-btn {
+  padding: 4px 10px;
+  border: 0;
+  border-left: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  font: 600 11px/1.2 var(--font-sans);
+  cursor: pointer;
+}
+.efb-seg-btn:first-child {
+  border-left: 0;
+}
+.efb-seg-btn:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+.efb-seg-btn.on {
+  background: var(--accent);
+  color: #fff;
+}
+
+.efb-select,
+.efb-input {
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font: 12px var(--font-sans);
+  box-sizing: border-box;
+}
+.efb-select:focus-visible,
+.efb-input:focus-visible {
+  outline: 2px solid var(--accent-soft);
+  border-color: var(--accent-line);
+}
+.efb-text {
+  width: 150px;
+}
+.efb-range {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.efb-dash {
+  color: var(--muted);
+  font-size: 11px;
+}
+.efb-search {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.efb-apply {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--muted);
+  cursor: pointer;
+}
+.efb-apply:hover {
+  color: var(--accent-strong);
+  border-color: var(--accent-line);
+}
+
+/* Locked (token-pinned) filter — read-only chip. */
+.efb-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px dashed var(--line);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 11px;
+}
+.efb-chip-k {
+  font-weight: 600;
+}
+.efb-chip-v {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.efb-clear {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--muted);
+  font: 600 11px/1.2 var(--font-sans);
+  cursor: pointer;
+}
+.efb-clear:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+/* ================= fullscreen overlay ================= */
+
+.efs {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+}
+.efs-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.efs-titles {
+  min-width: 0;
+  flex: 1;
+}
+.efs-title {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.efs-sub {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--muted);
+}
+.efs-close {
+  width: 30px;
+  height: 30px;
+}
+.efs-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 6px 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+.efs-tab {
+  padding: 6px 12px 7px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font: 600 12px/1.2 var(--font-sans);
+  cursor: pointer;
+}
+.efs-tab:hover {
+  color: var(--ink);
+}
+.efs-tab.on {
+  border-bottom-color: var(--accent);
+  color: var(--ink);
+}
+.efs-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 14px;
+}
+.efs-stage {
+  height: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+}
+.efs-datawrap {
+  max-width: 1100px;
+  margin: 0 auto;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+}
+
+/* ================= boot / connecting ================= */
+
+.embed-boot {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 14px;
+  height: 100%;
+}
+
+.embed-boot__spinner {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 3px solid color-mix(in srgb, var(--accent) 18%, transparent);
+  border-top-color: var(--accent);
+  animation: embed-spin 0.8s linear infinite;
+}
+
+.embed-boot__label {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--muted);
+}
+
+@keyframes embed-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ============================================================
+ * Semantic block classes (shared/blocks render layer), themed on the embed
+ * tokens. Mirrors styles/blocks-studio.css — keep the two in sync when a
+ * block gains a class.
+ * ============================================================ */
+
+.block {
+  --blk-accent: var(--c-1);
+  --blk-line-2: var(--grid);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+  color: var(--ink);
+  font-family: var(--font-sans);
+}
+.block-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 13px 8px;
+}
+.block-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink);
+  letter-spacing: -0.01em;
+}
+.block-unit {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.block-note {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 13px;
+  border-top: 1px solid var(--blk-line-2);
+  font-size: 10.5px;
+  color: var(--muted);
+  font-family: var(--font-mono);
+}
+.block-note svg {
+  width: 12px;
+  height: 12px;
+}
+.block-pad {
+  padding: 10px;
+}
+
+/* ---- KPIs ---- */
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+}
+.kpi {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  padding: 11px 12px;
+}
+.kpi-lbl {
+  font-size: 10.5px;
+  color: var(--muted);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.kpi-val {
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  margin-top: 4px;
+  line-height: 1.05;
+}
+.kpi-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 5px;
+}
+.kpi-sub {
+  font-size: 10.5px;
+  color: var(--muted);
+}
+.kpi-delta {
+  font-size: 10.5px;
+  font-weight: 700;
+  font-family: var(--font-mono);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.kpi-delta.up {
+  color: var(--pos);
+}
+.kpi-delta.down {
+  color: var(--neg);
+}
+.kpi.tone-warn .kpi-val {
+  color: var(--warn);
+}
+.kpi.tone-neg .kpi-val {
+  color: var(--neg);
+}
+.kpi.tone-pos .kpi-val {
+  color: var(--pos);
+}
+/* boxed variant: each item outlined in its OWN color (--blk-accent, set inline
+   per item) — for a card that stacks several unrelated metrics. */
+.kpis-fixed {
+  grid-template-columns: repeat(var(--kpi-cols), minmax(0, 1fr));
+}
+.kpi-info {
+  display: inline-flex;
+  vertical-align: -1px;
+  margin-left: 3px;
+  opacity: 0.6;
+}
+.kpi-info svg {
+  width: 11px;
+  height: 11px;
+}
+.kpi-empty {
+  color: var(--blk-accent);
+  opacity: 0.55;
+}
+.kpi-boxed {
+  border-color: var(--blk-accent);
+  border-radius: var(--r-lg);
+  padding: 12px 13px;
+}
+.kpi-boxed .kpi-val {
+  color: var(--blk-accent);
+}
+/* An explicit per-item color outranks the tone coloring above. */
+.kpi-boxed.tone-pos .kpi-val,
+.kpi-boxed.tone-warn .kpi-val,
+.kpi-boxed.tone-neg .kpi-val {
+  color: var(--blk-accent);
+}
+
+/* ---- charts (ECharts host) ---- */
+.block-chart {
+  display: flex;
+  flex-direction: column;
+}
+.block-chart .echart {
+  flex: 1;
+  padding: 2px 8px 8px;
+  box-sizing: border-box;
+}
+
+/* ---- table ---- */
+.tbl-scroll {
+  overflow-x: auto;
+}
+.tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.tbl th {
+  text-align: left;
+  font-size: 9.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  font-weight: 700;
+  padding: 7px 12px;
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+.tbl td {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--grid);
+  white-space: nowrap;
+}
+
+/* grouping with band breaks / subtotals (groupBy/totals) */
+.tbl .tbl-group td {
+  background: var(--surface-2);
+  font-weight: 700;
+  font-size: 11.5px;
+  letter-spacing: 0.02em;
+  color: var(--ink);
+  border-bottom: 1px solid var(--line);
+}
+.tbl .tbl-group-n {
+  color: var(--muted);
+  font-weight: 500;
+  margin-left: 4px;
+}
+.tbl .tbl-subtotal td {
+  font-weight: 600;
+  color: var(--ink);
+  border-top: 1px dashed var(--line);
+  background: color-mix(in srgb, var(--surface-2) 55%, transparent);
+}
+.tbl .tbl-grand td {
+  font-weight: 700;
+  border-top: 2px solid var(--line);
+  border-bottom: none;
+  background: var(--surface-2);
+}
+.tbl tr:last-child td {
+  border-bottom: 0;
+}
+.tbl tbody tr:hover td {
+  background: var(--surface-2);
+}
+.tbl .r {
+  text-align: right;
+}
+.tbl .mono {
+  font-family: var(--font-mono);
+  color: var(--muted);
+}
+.tbl .strong {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+/* ---- badges ---- */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+  font-family: var(--font-sans);
+}
+.badge.pos {
+  background: color-mix(in srgb, var(--pos) 14%, transparent);
+  color: var(--pos);
+}
+.badge.warn {
+  background: color-mix(in srgb, var(--warn) 14%, transparent);
+  color: var(--warn);
+}
+.badge.neg {
+  background: color-mix(in srgb, var(--neg) 14%, transparent);
+  color: var(--neg);
+}
+.badge.neutral {
+  background: color-mix(in srgb, var(--muted) 12%, transparent);
+  color: var(--muted);
+}
+.badge-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* ---- list cards ---- */
+.lst {
+  display: flex;
+  flex-direction: column;
+}
+.lst-item {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 9px 13px;
+  border-bottom: 1px solid var(--grid);
+}
+.lst-item:last-child {
+  border-bottom: 0;
+}
+.lst-item:hover {
+  background: var(--surface-2);
+}
+.lst-main {
+  min-width: 0;
+  flex: 1;
+}
+.lst-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.lst-sub {
+  font-size: 11px;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  margin-top: 1px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lst-right {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 12.5px;
+  color: var(--ink);
+}
+
+/* ---- progress ---- */
+.prog {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding: 11px 13px 13px;
+}
+.prog-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.prog-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.prog-lbl {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.prog-val {
+  font-size: 11px;
+  font-family: var(--font-mono);
+  color: var(--muted);
+  flex-shrink: 0;
+}
+.prog-track {
+  height: 7px;
+  background: var(--surface-2);
+  border-radius: 99px;
+  overflow: hidden;
+}
+.prog-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: var(--c-1);
+}
+.prog-fill.tone-accent {
+  background: var(--c-1);
+}
+.prog-fill.tone-pos {
+  background: var(--pos);
+}
+.prog-fill.tone-warn {
+  background: var(--warn);
+}
+.prog-fill.tone-neg {
+  background: var(--neg);
+}
+.prog-fill.tone-neutral {
+  background: var(--line);
+}
+
+/* ---- trend (big number + delta + sparkline) ---- */
+.trend {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 4px 2px 2px;
+}
+.trend-main {
+  min-width: 0;
+}
+.trend-val {
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+  line-height: 1.1;
+}
+.trend-unit {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  margin-left: 4px;
+}
+.trend-foot {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  margin-top: 5px;
+  flex-wrap: wrap;
+}
+.trend-delta {
+  font-size: 12px;
+  font-weight: 700;
+  font-family: var(--font-mono);
+  color: var(--muted);
+}
+.trend-lbl {
+  font-size: 11px;
+  color: var(--muted);
+}
+.trend-prev {
+  font-size: 10.5px;
+  font-family: var(--font-mono);
+  color: var(--muted);
+  opacity: 0.75;
+  margin-top: 2px;
+}
+.trend.tone-pos .trend-delta {
+  color: var(--pos);
+}
+.trend.tone-neg .trend-delta {
+  color: var(--neg);
+}
+.trend-spark {
+  width: 110px;
+  height: 34px;
+  flex-shrink: 0;
+  overflow: visible;
+}
+.trend-spark-line {
+  stroke: var(--c-1);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.trend.tone-pos .trend-spark-line {
+  stroke: var(--pos);
+}
+.trend.tone-neg .trend-spark-line {
+  stroke: var(--neg);
+}
+/* trend 'kpi' variant: the executive card — uppercase title + optional ⓘ, the
+   delta as a pill in the top-right corner, and the spark pinned to the bottom.
+   The area fill is a flat low-opacity tint rather than an SVG gradient: a
+   <linearGradient> needs a document-unique id, and several of these cards live
+   on one page. */
+.trend-spark-area {
+  fill: var(--c-1);
+  opacity: 0.16;
+  stroke: none;
+}
+.trend.tone-pos .trend-spark-area {
+  fill: var(--pos);
+}
+.trend.tone-neg .trend-spark-area {
+  fill: var(--neg);
+}
+.trend-accented .trend-spark-line {
+  stroke: var(--blk-accent);
+}
+.trend-accented .trend-spark-area {
+  fill: var(--blk-accent);
+}
+
+.block-kpi.block-pad {
+  padding: 12px 13px;
+  height: 100%;
+}
+.trend-kpi {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 0;
+  padding: 0;
+  height: 100%;
+}
+.trend-head {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.trend-name {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.trend-info {
+  display: inline-flex;
+  color: var(--muted);
+  opacity: 0.6;
+  flex-shrink: 0;
+}
+.trend-gap {
+  flex: 1 1 auto;
+}
+.trend-pill {
+  flex-shrink: 0;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 99px;
+  white-space: nowrap;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--muted) 14%, transparent);
+}
+.trend.tone-pos .trend-pill {
+  color: var(--pos);
+  background: color-mix(in srgb, var(--pos) 14%, transparent);
+}
+.trend.tone-neg .trend-pill {
+  color: var(--neg);
+  background: color-mix(in srgb, var(--neg) 14%, transparent);
+}
+.trend-kpi .trend-main {
+  flex: 0 0 auto;
+  margin-top: 8px;
+}
+.trend-kpi .trend-val {
+  font-size: 26px;
+}
+.trend-caption {
+  font-size: 10.5px;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.trend-kpi .trend-spark {
+  width: 100%;
+  height: 42px;
+  margin-top: auto;
+}
+
+/* ---- stages (indented ladder + between-step annotations) ----
+   A DESIGNED SEQUENCE: the shade ladder rides on --stg-i (set inline per step)
+   through color-mix, so dark mode follows the token layer for free, and a
+   per-step color simply overrides --stg-hue. */
+.stg {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 2px 6px;
+}
+.stg-step {
+  --stg-hue: var(--blk-accent);
+  box-sizing: border-box;
+}
+.stg-bar {
+  background: color-mix(in oklab, var(--stg-hue) calc(100% - var(--stg-i) * 16%), var(--surface));
+  border-radius: var(--r-md);
+  padding: 9px 12px;
+  margin-bottom: 4px;
+  color: #fff;
+  min-width: 0;
+}
+.stg-cap {
+  font-size: 9.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  opacity: 0.82;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.stg-val {
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+.stg-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 3px 0 5px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.stg-note-txt {
+  font-weight: 600;
+  opacity: 0.85;
+}
+.stg-note.tone-pos {
+  color: var(--pos);
+}
+.stg-note.tone-warn {
+  color: var(--warn);
+}
+.stg-note.tone-neg {
+  color: var(--neg);
+}
+
+/* ---- timeline ---- */
+.tl {
+  display: flex;
+  flex-direction: column;
+  padding: 12px 13px 13px;
+}
+.tl-item {
+  display: flex;
+  gap: 11px;
+  padding-bottom: 13px;
+  position: relative;
+}
+.tl-item:last-child {
+  padding-bottom: 0;
+}
+.tl-item::before {
+  content: '';
+  position: absolute;
+  left: 5px;
+  top: 14px;
+  bottom: -1px;
+  width: 2px;
+  background: var(--line);
+}
+.tl-item:last-child::before {
+  display: none;
+}
+.tl-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  margin-top: 2px;
+  background: var(--c-1);
+  box-shadow: 0 0 0 3px var(--surface);
+  position: relative;
+  z-index: 1;
+}
+.tl-dot.tone-accent {
+  background: var(--c-1);
+}
+.tl-dot.tone-pos {
+  background: var(--pos);
+}
+.tl-dot.tone-warn {
+  background: var(--warn);
+}
+.tl-dot.tone-neg {
+  background: var(--neg);
+}
+.tl-dot.tone-neutral {
+  background: var(--muted);
+}
+.tl-body {
+  min-width: 0;
+  flex: 1;
+}
+.tl-time {
+  font-size: 10px;
+  font-family: var(--font-mono);
+  color: var(--muted);
+}
+.tl-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.tl-sub {
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 1px;
+}
+
+/* ---- fills its cell ----
+ * The studio twin of this rule lives in styles/blocks-studio.css; keep them in
+ * sync. The escape hatch for a block that cannot go through
+ * `.cell-block > .block` because that rule flattens the chrome it is made of
+ * (see Callout.tsx). A percentage height against an indefinite parent resolves
+ * to `auto`, so this is inert in a flowing document and only bites inside a
+ * sized grid cell. */
+.block-fill {
+  height: 100%;
+  box-sizing: border-box;
+}
+
+/* ---- callout ---- */
+.callout {
+  display: flex;
+  gap: 10px;
+  padding: 11px 13px;
+  border-radius: var(--r-lg);
+  border: 1px solid var(--line);
+  border-left-width: 3px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  color: var(--ink);
+  font-family: var(--font-sans);
+}
+.callout-ico {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  color: #fff;
+}
+.callout-ico svg {
+  width: 15px;
+  height: 15px;
+}
+.callout-body {
+  min-width: 0;
+}
+.callout-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: 2px;
+}
+.callout-text {
+  font-size: 11.5px;
+  color: var(--ink);
+  line-height: 1.5;
+}
+.callout.info {
+  border-left-color: var(--c-1);
+}
+.callout.info .callout-ico {
+  background: var(--c-1);
+}
+.callout.pos {
+  border-left-color: var(--pos);
+}
+.callout.pos .callout-ico {
+  background: var(--pos);
+}
+.callout.warn {
+  border-left-color: var(--warn);
+}
+.callout.warn .callout-ico {
+  background: var(--warn);
+}
+.callout.neg {
+  border-left-color: var(--neg);
+}
+.callout.neg .callout-ico {
+  background: var(--neg);
+}
+
+/* ---- detail (key-value record) ---- */
+.detail {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 13px 10px;
+}
+.dt-row {
+  display: flex;
+  gap: 12px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--grid);
+  font-size: 12.5px;
+}
+.dt-row:last-child {
+  border-bottom: 0;
+}
+.dt-k {
+  color: var(--muted);
+  width: 40%;
+  flex-shrink: 0;
+}
+.dt-v {
+  color: var(--ink);
+  font-weight: 600;
+  min-width: 0;
+  word-break: break-word;
+}
+.dt-v.tone-pos {
+  color: var(--pos);
+}
+.dt-v.tone-warn {
+  color: var(--warn);
+}
+.dt-v.tone-neg {
+  color: var(--neg);
+}
+.dt-v.tone-neutral {
+  color: var(--muted);
+}
+
+/* ---- pivot (sticky two-axis matrix) ----
+ * thead sticks to the top; row-header columns stick to the left (each cell
+ * computes its own `left` from --pvt-rh-w × depth, see PivotTable.tsx).
+ * z-index ladder: corner (4) > thead (3) > sticky row headers (2) > body. */
+.pvt-scroll {
+  overflow: auto;
+  max-height: 480px;
+}
+.pvt {
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 11.5px;
+  width: 100%;
+}
+.pvt th,
+.pvt td {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--grid);
+  white-space: nowrap;
+}
+.pvt .r {
+  text-align: right;
+  font-family: var(--font-mono);
+}
+.pvt-h {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 9.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+}
+.pvt-hrow:nth-child(n + 2) .pvt-h {
+  top: auto;
+}
+.pvt-cg {
+  text-align: center;
+}
+.pvt-m {
+  text-align: right;
+}
+.pvt-th-total {
+  text-align: right;
+}
+.pvt-corner {
+  position: sticky;
+  left: 0;
+  z-index: 4;
+  min-width: var(--pvt-rh-w, 140px);
+}
+.pvt-rh {
+  position: sticky;
+  z-index: 2;
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+  text-align: left;
+  min-width: var(--pvt-rh-w, 140px);
+  max-width: var(--pvt-rh-w, 140px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-right: 1px solid var(--grid);
+}
+.pvt-v {
+  color: var(--ink);
+}
+.pvt-row:hover td {
+  background: var(--surface-2);
+}
+.pvt-row:hover .pvt-rh {
+  background: var(--surface-2);
+}
+.pvt-sub td,
+.pvt-sub .pvt-rh {
+  background: color-mix(in srgb, var(--surface-2) 60%, var(--surface));
+  font-weight: 600;
+}
+.pvt-sub-lbl {
+  font-style: normal;
+  color: var(--muted);
+}
+/* Row-totals COLUMN inside body rows (kind: total-value) — separated + bold. */
+.pvt-total-v {
+  font-weight: 600;
+  border-left: 1px solid var(--grid);
+}
+.pvt-total td,
+.pvt-total .pvt-rh {
+  background: var(--surface-2);
+  font-weight: 700;
+  border-top: 2px solid var(--line);
+  border-bottom: 0;
+}
+.pvt-click {
+  cursor: pointer;
+}
+.pvt-click:hover {
+  color: var(--c-1);
+}
+.tbl-click {
+  cursor: pointer;
+}
+.tbl-click:hover td {
+  color: var(--c-1);
+}
+/* url/email cells: a real anchor inside a possibly-drillable row. The link
+   stops the click from bubbling (see DataTable), so the underline is the only
+   affordance that says "this goes somewhere else than the drill". */
+.tbl-link {
+  color: var(--c-1);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.tbl-link:hover {
+  text-decoration-thickness: 2px;
+}
+
+/* ---- grid-cell embedding ----
+ * Inside an embed cell (or the fullscreen stage) the chrome comes from
+ * .ecell/.efs-stage — the block itself flattens and stretches so charts fill
+ * the cell and tables scroll inside it. */
+.cell-block {
+  display: flex;
+  flex-direction: column;
+}
+.cell-block > .block {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.cell-block > .block > .tbl-scroll,
+.cell-block > .block > .pvt-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  max-height: none;
+}
+.cell-block > .block.block-chart .echart {
+  min-height: 0;
+}
+.cell-block .kpis {
+  padding: 2px 2px 4px;
+}
+/* Fill the cell instead of leaving dead white space under the last box. */
+.cell-block > .block > .kpis {
+  flex: 1;
+  min-height: 0;
+  grid-auto-rows: 1fr;
+}
+
+/* ============================================================
+ * Responsive + touch layer
+ *
+ * The GRID reflow is resolved in JS (src/shared/layout/responsive) so that
+ * the studio, this iframe and the public page agree on every cell; what
+ * lives here is the CHROME around it — the filter drawer, the tab strip,
+ * touch targets and the block-level readability floors at 360px. Breakpoints
+ * mirror the resolver's: 640px (phone → tablet) and 1024px (tablet →
+ * desktop).
+ * ============================================================ */
+
+/* ---- filter bar as a drawer (phones) ---- */
+.efb-wrap {
+  display: contents;
+}
+.efb-toggle {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--ink);
+  font: 600 13px/1.2 var(--font-sans);
+  cursor: pointer;
+  box-sizing: border-box;
+}
+.efb-toggle-lbl {
+  flex: 1;
+  text-align: left;
+}
+.efb-count {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-size: 11px;
+  font-weight: 700;
+}
+.efb-toggle-chev {
+  display: inline-flex;
+  color: var(--muted);
+  transition: transform 140ms ease;
+}
+.efb-wrap-open .efb-toggle-chev {
+  transform: rotate(180deg);
+}
+
+@media (max-width: 639px) {
+  .efb-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .efb-toggle {
+    display: flex;
+  }
+  /* Collapsed by default: the cards are what the viewer opened the link for. */
+  .efb-wrap:not(.efb-wrap-open) .efb {
+    display: none;
+  }
+  .efb {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .efb-item {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+  }
+  .efb-sep,
+  .efb-spring {
+    display: none;
+  }
+  .efb-select,
+  .efb-input,
+  .efb-text {
+    width: 100%;
+    height: 40px;
+  }
+  .efb-range {
+    display: flex;
+  }
+  .efb-range .efb-input {
+    flex: 1;
+    min-width: 0;
+  }
+  .efb-search {
+    display: flex;
+  }
+  .efb-search .efb-input {
+    flex: 1;
+    min-width: 0;
+  }
+  .efb-apply,
+  .efb-seg-btn {
+    min-height: 40px;
+  }
+  .efb-seg {
+    display: flex;
+  }
+  .efb-seg-btn {
+    flex: 1;
+  }
+  .efb-clear {
+    min-height: 40px;
+    justify-content: center;
+  }
+
+  /* The app frame itself gets tighter — every px of a 360px screen counts. */
+  .embed-app {
+    padding: 10px;
+    gap: 10px;
+  }
+
+  /* Tabs scroll sideways instead of stacking into a 4-line block. */
+  .etabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin-bottom: 8px;
+    padding-bottom: 2px;
+  }
+  .etabs::-webkit-scrollbar {
+    display: none;
+  }
+  .etab {
+    flex: 0 0 auto;
+    min-height: 40px;
+  }
+
+  .efs-body {
+    padding: 10px;
+  }
+}
+
+/* ---- touch: no hover-only affordance ----
+ * A pointer that cannot hover never reveals the cell toolbar, which on a
+ * phone is the ONLY way to reach refresh/expand. Show it permanently there
+ * and give the buttons a real 44px target. */
+@media (hover: none) {
+  .ecell-actions {
+    opacity: 1;
+  }
+  .ecell-btn,
+  .efb-apply,
+  .efs-close {
+    width: 40px;
+    height: 40px;
+  }
+}
+
+/* ---- tables: horizontal scroll with a sticky first column ----
+ * A data table wider than a phone used to be clipped by the cell. Now it
+ * scrolls inside it, keeps its first column pinned (so a scrolled row still
+ * says what it is about) and shows a fade on the edge that still has content
+ * — the affordance macOS's overlay scrollbars otherwise hide. */
+.tbl-scroll {
+  overflow-x: auto;
+  scrollbar-width: thin;
+  background:
+    linear-gradient(to right, var(--surface) 40%, transparent) 0 0 / 28px 100% no-repeat local,
+    linear-gradient(to left, var(--surface) 40%, transparent) 100% 0 / 28px 100% no-repeat local,
+    linear-gradient(to right, rgb(15 23 42 / 0.14), transparent) 0 0 / 14px 100% no-repeat scroll,
+    linear-gradient(to left, rgb(15 23 42 / 0.14), transparent) 100% 0 / 14px 100% no-repeat scroll;
+}
+.tbl {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.tbl thead th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  background: var(--surface-2);
+}
+.tbl tbody tr:not(.tbl-group) > td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: var(--surface);
+}
+/* A sticky cell has to be OPAQUE (it slides over the cells behind it), so the
+   banded rows repeat their own tint against --surface here. Selector shape
+   matters: these must carry the same element count as the rule above or they
+   lose the cascade to it. */
+.tbl tbody tr.tbl-subtotal > td:first-child {
+  background: color-mix(in srgb, var(--surface-2) 55%, var(--surface));
+}
+.tbl tbody tr.tbl-grand > td:first-child {
+  background: var(--surface-2);
+}
+.tbl tbody tr:not(.tbl-group):hover > td:first-child {
+  background: var(--surface-2);
+}
+
+.pvt-scroll {
+  scrollbar-width: thin;
+}
+
+/* ---- block readability at 360px ----
+ * A fixed KPI grid authored for 4 boxes across becomes 4 unreadable 70px
+ * columns on a phone; let it wrap like the auto-fit variant does. */
+@media (max-width: 639px) {
+  .kpis {
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  }
+  /* Wrapping may only REDUCE the authored column count — a one-column stack
+     must not become two on a narrow screen. */
+  .kpis-fixed {
+    grid-template-columns: repeat(
+      auto-fit,
+      minmax(max(140px, calc(100% / var(--kpi-cols) - 8px)), 1fr)
+    );
+  }
+  .trend-spark {
+    width: 84px;
+  }
+  .trend-val {
+    font-size: 24px;
+  }
+  .dt-k {
+    width: 45%;
+  }
+}
+
+/* ---- tappable ⓘ hint (shared/blocks/InfoHint) ----
+ * A `title` tooltip never opens under a finger, so the metric definition was
+ * unreachable on a phone. The button toggles this popover instead; `title`
+ * still gives a pointer user the instant native tooltip. */
+.blk-hint {
+  position: relative;
+  display: inline-flex;
+}
+.blk-hint-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  line-height: 0;
+  cursor: pointer;
+}
+.blk-hint-pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 20;
+  width: max-content;
+  max-width: 220px;
+  padding: 6px 9px;
+  border-radius: var(--r-sm);
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 1.35;
+  text-transform: none;
+  white-space: normal;
+  box-shadow: var(--shadow-md);
+}
+@media (hover: none) {
+  .blk-hint-btn {
+    padding: 6px;
+    margin: -6px;
+  }
+}
+
+/* ---- phone density (the resolver's `sm` breakpoint) ----
+ * Mirrors the same section in styles/blocks-studio.css — the block components
+ * are shared, so the two skins have to agree on what a narrow card looks like.
+ *
+ * Keyed on the `data-breakpoint` the shared resolver stamps on `.embed-canvas`
+ * rather than on the viewport: an iframe can be 380px wide inside a 1600px
+ * host page, and the media query above would never fire for it. The rules are
+ * additive to that media query, never in conflict with it.
+ *
+ * What it buys: the executive KPI card pins its sparkline to the BOTTOM edge
+ * (`margin-top:auto`), so on a phone it used to leave a ~250px white band
+ * between the number and the spark. Here the spark sits under the value.
+ */
+[data-breakpoint='sm'] .block-kpi.block-pad {
+  padding: 10px 11px;
+}
+[data-breakpoint='sm'] .trend-kpi .trend-main {
+  margin-top: 5px;
+}
+[data-breakpoint='sm'] .trend-kpi .trend-val {
+  font-size: 23px;
+}
+[data-breakpoint='sm'] .trend-caption,
+[data-breakpoint='sm'] .trend-kpi .trend-lbl {
+  margin-top: 1px;
+}
+[data-breakpoint='sm'] .trend-kpi .trend-spark {
+  height: 30px;
+  margin-top: 6px;
+}
+[data-breakpoint='sm'] .trend-spark {
+  width: 84px;
+}
+[data-breakpoint='sm'] .trend {
+  gap: 8px;
+  padding: 2px 0 0;
+}
+[data-breakpoint='sm'] .kpis {
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 6px;
+}
+/* Wrapping may only REDUCE the authored column count (see blocks-studio.css). */
+[data-breakpoint='sm'] .kpis-fixed {
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(max(130px, calc(100% / var(--kpi-cols) - 6px)), 1fr)
+  );
+  gap: 6px;
+}
+/* A paired card is ~175px wide: a full metric name AND a delta pill do not
+   fit on one line, and truncating the name to "RECEITA …" hides what the
+   number means. The head wraps instead — the spacer takes a whole line, so
+   the pill lands under the name on EVERY card rather than only on the ones
+   with a long label. The name then owns the full width and needs no
+   ellipsis. */
+[data-breakpoint='sm'] .trend-head {
+  flex-wrap: wrap;
+  row-gap: 3px;
+}
+[data-breakpoint='sm'] .trend-gap {
+  flex-basis: 100%;
+  height: 0;
+}
+[data-breakpoint='sm'] .trend-name {
+  font-size: 9.5px;
+  letter-spacing: 0.03em;
+}
+[data-breakpoint='sm'] .trend-pill {
+  font-size: 9.5px;
+  padding: 2px 6px;
+}
+[data-breakpoint='sm'] .kpi,
+[data-breakpoint='sm'] .kpi-boxed {
+  padding: 9px 10px;
+}
+[data-breakpoint='sm'] .kpi-val {
+  font-size: 19px;
+  margin-top: 2px;
+}
+[data-breakpoint='sm'] .kpi-foot {
+  margin-top: 3px;
+}
+[data-breakpoint='sm'] .block-pad {
+  padding: 8px;
+}
+/* The cell header is chrome around a card that is now 190px wide. */
+[data-breakpoint='sm'] .ecell-head {
+  padding: 8px 10px 6px;
+}
+
+/* ---- timeline event markers ----------------------------------------------
+ * Mirrors the same section in styles/blocks-studio.css — the block components
+ * are shared, so the two skins have to agree on what an event marker looks
+ * like. The vertical rule is an ECharts markLine inside the chart's own SVG;
+ * only the CARD it opens is DOM, because it must be tappable on a phone. */
+.blk-evt-card {
+  z-index: 5;
+  max-width: 260px;
+  min-width: 150px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+  font-size: 11.5px;
+  line-height: 1.35;
+  pointer-events: auto;
+}
+.blk-evt-item + .blk-evt-item {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.blk-evt-head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.blk-evt-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--c-1);
+}
+.blk-evt-title {
+  color: var(--ink);
+  font-weight: 600;
+}
+.blk-evt-meta {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 10.5px;
+}
+.blk-evt-desc {
+  margin-top: 4px;
+  color: var(--ink-2);
+}
+.trend {
+  position: relative;
+}
+.trend-evt {
+  cursor: pointer;
+}
+.trend-evt-line {
+  stroke-width: 1;
+  stroke-dasharray: 2 2;
+  opacity: 0.75;
+}
+[data-breakpoint='sm'] .blk-evt-card {
+  right: 4px !important;
+  left: 4px !important;
+  max-width: none;
+  font-size: 11px;
+}
+
+/* ================= AI assistant dock =================
+ * Rendered only when the embed token carries the capability (meta.ai), from a
+ * lazily-imported chunk. Fixed to the viewport corner on purpose: the iframe
+ * reports its height from CONTENT (rAF ResizeObserver), and a docked panel
+ * that joined the flow would make the host page grow every time someone
+ * opened it.
+ *
+ * Themed exclusively through the token set at the top of this file, so
+ * host:theme (data-theme + --accent) re-skins it with everything else. */
+
+.embed-ai {
+  position: fixed;
+  right: 12px;
+  bottom: 12px;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+/* Launcher: accent-filled so it reads as the one action floating over the
+   canvas, small enough not to cover a cell's corner. */
+.embed-ai__fab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 1px solid var(--accent-line);
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  box-shadow: var(--shadow-md);
+  cursor: pointer;
+}
+.embed-ai__fab:hover {
+  background: var(--accent-strong);
+}
+.embed-ai__fab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.embed-ai__panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(360px, calc(100vw - 24px));
+  max-height: min(460px, calc(100vh - 80px));
+  padding: 10px;
+  box-sizing: border-box;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+}
+
+.embed-ai__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.embed-ai__title {
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.embed-ai__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+.embed-ai__close:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+/* The transcript is the only scrolling region: the composer and the scope
+   footnote stay pinned, so the promise is readable at any scroll offset. */
+.embed-ai__log {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 96px;
+  overflow-y: auto;
+  padding: 2px;
+}
+
+.embed-ai__empty {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.embed-ai__empty-title {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.embed-ai__suggestions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.embed-ai__suggestion {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font: 500 11.5px/1.35 var(--font-sans);
+  text-align: left;
+  cursor: pointer;
+}
+.embed-ai__suggestion:hover {
+  border-color: var(--accent-line);
+  color: var(--accent-strong);
+}
+
+.embed-ai__turn {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.embed-ai__q {
+  align-self: flex-end;
+  max-width: 88%;
+  margin: 0;
+  padding: 6px 9px;
+  border-radius: var(--r-md);
+  background: var(--accent-soft);
+  color: var(--ink);
+  font-size: 12px;
+  /* The viewer's own words, echoed verbatim — never collapsed. */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Plain text with the model's own line breaks. No markdown parser ships in
+   this chunk, so `pre-wrap` IS the formatting layer. */
+.embed-ai__a {
+  margin: 0;
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.embed-ai__busy {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.embed-ai__error,
+.embed-ai__limit {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 9px;
+  border-radius: var(--r-md);
+}
+
+.embed-ai__error {
+  align-items: flex-start;
+  border: 1px solid color-mix(in srgb, var(--neg) 35%, var(--line));
+  background: color-mix(in srgb, var(--neg) 8%, transparent);
+}
+.embed-ai__error-text {
+  margin: 0;
+  color: var(--neg);
+  font-size: 11.5px;
+}
+
+.embed-ai__retry {
+  padding: 4px 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font: 600 11px/1 var(--font-sans);
+  cursor: pointer;
+}
+.embed-ai__retry:hover {
+  border-color: var(--accent-line);
+  color: var(--accent-strong);
+}
+
+/* Quota exhausted: informational, not a failure — warn tones, and no action,
+   because there is nothing the viewer can retry. */
+.embed-ai__limit {
+  border: 1px solid color-mix(in srgb, var(--warn) 40%, var(--line));
+  background: color-mix(in srgb, var(--warn) 10%, transparent);
+}
+.embed-ai__limit-title {
+  margin: 0;
+  color: var(--warn);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.embed-ai__limit-body {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.embed-ai__form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.embed-ai__input {
+  width: 100%;
+  padding: 7px 9px;
+  box-sizing: border-box;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--ink);
+  font: 400 12px/1.45 var(--font-sans);
+  resize: vertical;
+}
+.embed-ai__input:focus-visible {
+  border-color: var(--accent-line);
+  outline: 2px solid var(--accent-soft);
+  outline-offset: 0;
+}
+
+.embed-ai__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.embed-ai__count {
+  margin-right: auto;
+  color: var(--muted);
+  font: 500 11px/1 var(--font-mono);
+}
+
+.embed-ai__send {
+  padding: 6px 12px;
+  border: 1px solid var(--accent-line);
+  border-radius: var(--r-md);
+  background: var(--accent);
+  color: #fff;
+  font: 600 11.5px/1 var(--font-sans);
+  cursor: pointer;
+}
+.embed-ai__send:hover:not(:disabled) {
+  background: var(--accent-strong);
+}
+.embed-ai__send:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.embed-ai__usage {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+/* The scope promise. One line, always mounted, never dismissible — it is what
+   makes the answers above it trustworthy. */
+.embed-ai__scope {
+  margin: 0;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 10.5px;
+  line-height: 1.4;
+}
+
+/* Phone: the dock becomes a sheet — a 360px card beside a 1-column grid would
+   cover the dashboard it is answering about. */
+@media (max-width: 639px) {
+  .embed-ai {
+    right: 10px;
+    left: 10px;
+    bottom: 10px;
+    align-items: flex-end;
+  }
+  .embed-ai__panel {
+    width: 100%;
+    max-height: calc(100vh - 96px);
+  }
+}

@@ -1,0 +1,56 @@
+{{- if .Values.migrations.enabled }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  # Unique per revision: a Job's pod template is immutable, so reusing one
+  # name makes the second upgrade fail with "field is immutable".
+  name: {{ include "mad-dash.fullname" . }}-migrate-{{ .Release.Revision }}
+  labels:
+    {{- include "mad-dash.labels" . | nindent 4 }}
+    app.kubernetes.io/component: migrate
+  annotations:
+    # PRE-install/upgrade, not post: new pods must never serve a request
+    # against a schema that has not been migrated yet. Helm blocks the rest of
+    # the release until this Job succeeds, so a failed migration aborts the
+    # upgrade instead of half-applying it.
+    "helm.sh/hook": pre-install,pre-upgrade
+    "helm.sh/hook-weight": "-5"
+    # The Job is kept on failure so `kubectl logs` still has the reason.
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: {{ .Values.migrations.backoffLimit }}
+  activeDeadlineSeconds: {{ .Values.migrations.activeDeadlineSeconds }}
+  template:
+    metadata:
+      labels:
+        {{- include "mad-dash.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: migrate
+    spec:
+      restartPolicy: Never
+      serviceAccountName: {{ include "mad-dash.serviceAccountName" . }}
+      {{- with .Values.image.pullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: migrate
+          image: {{ include "mad-dash.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: ["migrate"]
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          env:
+            {{- include "mad-dash.env" . | nindent 12 }}
+          {{- with .Values.app.extraEnvFrom }}
+          envFrom:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          resources:
+            {{- toYaml .Values.migrations.resources | nindent 12 }}
+          volumeMounts:
+            {{- include "mad-dash.volumeMounts" . | nindent 12 }}
+      volumes:
+        {{- include "mad-dash.volumes" . | nindent 8 }}
+{{- end }}

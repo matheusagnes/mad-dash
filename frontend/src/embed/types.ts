@@ -1,0 +1,145 @@
+// Embed contract types — the iframe's OWN mirror of the backend embed
+// endpoints (GET {apiBase}/dashboards/{ulid} and GET .../widgets/{ulid}/render
+// under the snapshot pinned by the embed JWT).
+//
+// These shapes intentionally DUPLICATE src/features/dashboards/types.ts: the
+// embed entry must never import from @/features (bundle isolation, enforced by
+// scripts/check-shared-css.mjs), so the contract is restated here. Only the
+// embed-specific `locked` flag on filter defs is new — locked filters come
+// from the token's `params` claim and are enforced server-side; the UI merely
+// shows them read-only.
+import type { CardStyle } from '@/shared/blocks/card-style';
+import type { Block } from '@/shared/blocks/types';
+
+/** Explicit filter→widget binding stored on a layout item. */
+export interface EmbedLayoutBinding {
+  target: 'field' | 'param' | 'ignore';
+  field?: string;
+  op?: string;
+  param?: string;
+}
+
+interface EmbedGeometry {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** Tab this item belongs to; absent = the first (or implicit) tab. */
+  tabId?: string;
+}
+
+/** One widget grid cell: {widget: ulid, x: 0-11, y: >=0, w: 1-12, h: 1-40}. */
+export interface EmbedLayoutItem extends EmbedGeometry {
+  /** Absent in snapshots frozen before text cards existed — read as 'widget'. */
+  kind?: 'widget';
+  widget: string;
+  /** filterKey → binding (absent = auto-bind by name). */
+  bindings?: Record<string, EmbedLayoutBinding>;
+  /** Per-placement presentation override (shared/blocks/card-style). */
+  style?: CardStyle;
+}
+
+/** A markdown note / heading / callout card. Carries no widget, renders locally. */
+export interface EmbedTextItem extends EmbedGeometry {
+  kind: 'text';
+  id: string;
+  text: string;
+  variant: 'text' | 'heading' | 'callout';
+  /** callout only. Absent in snapshots frozen before callout cards existed. */
+  tone?: 'info' | 'pos' | 'warn' | 'neg';
+  title?: string;
+}
+
+export type EmbedAnyItem = EmbedLayoutItem | EmbedTextItem;
+
+export interface EmbedTab {
+  id: string;
+  title: string;
+  /** One of shared/icons/tab-icons::TAB_ICONS; absent = no glyph. */
+  icon?: string;
+}
+
+export interface EmbedLayoutDoc {
+  tabs: EmbedTab[];
+  items: EmbedAnyItem[];
+}
+
+/**
+ * What a snapshot may carry as `layout`. Versions are IMMUTABLE, so a
+ * dashboard published before tabs existed keeps serving the legacy bare item
+ * list forever — the embed must read both (see lib/layout's normalizeDoc).
+ */
+export type EmbedLayoutSource = EmbedLayoutDoc | EmbedAnyItem[];
+
+export type EmbedFilterType = 'text' | 'number' | 'date' | 'date_range' | 'select' | 'boolean';
+
+export interface EmbedFilterOption {
+  value: string;
+  label: string;
+}
+
+export interface EmbedFilterDef {
+  key: string;
+  label: string;
+  type: EmbedFilterType;
+  multiple?: boolean;
+  options?: EmbedFilterOption[];
+  default?: string | number | boolean | Array<string | number | boolean>;
+  required?: boolean;
+  /** Pinned by the embed token's `params` claim — read-only chip in the UI. */
+  locked?: boolean;
+}
+
+export interface EmbedWidgetSummary {
+  ulid: string;
+  name: string;
+  kind: string;
+}
+
+/** GET {apiBase}/dashboards/{ulid} → data. */
+export interface EmbedDashboard {
+  name: string;
+  layout: EmbedLayoutSource;
+  filters: EmbedFilterDef[];
+  widgets: EmbedWidgetSummary[];
+  /**
+   * Auto-refresh cadence in seconds (null/absent = off). A LIVE dashboard
+   * setting, not part of the frozen snapshot: changing it reaches existing
+   * embeds without a republish.
+   */
+  refreshIntervalS?: number | null;
+  /**
+   * The language the WORKSPACE publishes in ('pt-BR' | 'en' | 'es'), or
+   * null/absent when it never chose one. The HOST still outranks it
+   * (host:init.locale is a deliberate decision by whoever embedded the
+   * iframe); this only replaces the reader's browser as the fallback.
+   */
+  locale?: string | null;
+  /**
+   * Folded in from `meta.ai` by api.ts::getDashboard — the embedded assistant
+   * is enabled for THIS token. False/absent means the assistant module is
+   * never even fetched (EmbedApp lazy-imports it behind this flag).
+   */
+  aiEnabled?: boolean;
+}
+
+export interface EmbedRenderColumn {
+  name: string;
+  type?: string;
+  [key: string]: unknown;
+}
+
+export interface EmbedRenderMeta {
+  rowCount?: number;
+  truncated?: boolean;
+  execMs?: number;
+  [key: string]: unknown;
+}
+
+/** GET {apiBase}/widgets/{ulid}/render?params={json} → {data, meta}. */
+export interface EmbedRenderResult {
+  widget: { ulid: string; name: string; kind: string };
+  block: Block;
+  columns: EmbedRenderColumn[];
+  meta: EmbedRenderMeta;
+}

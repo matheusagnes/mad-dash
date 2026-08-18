@@ -1,0 +1,99 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run: { working-directory: backend }
+    services:
+      mysql-fixture:
+        image: mysql:8.4
+        env: { MYSQL_DATABASE: fixture, MYSQL_USER: fixture, MYSQL_PASSWORD: fixture, MYSQL_ROOT_PASSWORD: root }
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd "mysqladmin ping -h localhost" --health-interval 5s --health-retries 10
+      postgres-fixture:
+        image: postgres:17-alpine
+        env: { POSTGRES_DB: fixture, POSTGRES_USER: fixture, POSTGRES_PASSWORD: fixture }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: pdo_mysql, pdo_pgsql, pdo_sqlite
+          coverage: none
+      - run: composer install --no-interaction --prefer-dist
+      - run: ./vendor/bin/pint --test
+      - name: PHPUnit (sqlite app DB + real fixture engines)
+        env:
+          MD_TEST_MYSQL_DSN: "mysql:host=127.0.0.1;port=3306;dbname=fixture"
+          MD_TEST_MYSQL_USER: fixture
+          MD_TEST_MYSQL_PASSWORD: fixture
+          MD_TEST_PGSQL_DSN: "pgsql:host=127.0.0.1;port=5432;dbname=fixture"
+          MD_TEST_PGSQL_USER: fixture
+          MD_TEST_PGSQL_PASSWORD: fixture
+        run: php artisan test
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run: { working-directory: frontend }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
+  # Playwright against a real stack: seeded backend (sqlite) on :8000 +
+  # the Vite dev server on :7410 (booted by playwright.config webServer,
+  # which also provides the /api proxy — `vite preview` has none).
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: pdo_sqlite
+          coverage: none
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - name: Boot backend (sqlite, migrated + demo-seeded)
+        working-directory: backend
+        run: |
+          composer install --no-interaction --prefer-dist
+          cp .env.example .env
+          php artisan key:generate
+          echo "MD_EMBED_SECRET=$(php -r 'echo bin2hex(random_bytes(32));')" >> .env
+          touch database/database.sqlite
+          php artisan migrate --force
+          php artisan db:seed --class=DemoSeeder --force
+          php artisan serve --port=8000 &
+      - name: Install frontend deps + Playwright chromium
+        working-directory: frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Wait for backend
+        run: curl --retry 30 --retry-delay 1 --retry-connrefused -sf http://localhost:8000/api/v1/health
+      - name: Run Playwright suite
+        working-directory: frontend
+        run: npx playwright test
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: frontend/playwright-report
+          retention-days: 7

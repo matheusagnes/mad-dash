@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Embedded dashboard entry — served inside a customer iframe. Isolated
+         Vite entry: it must NOT load the studio CSS/i18n/module graph. No
+         external fonts on purpose: the iframe boots with zero third-party
+         requests. -->
+    <title>mad-dash embed</title>
+    <style>
+      /* CSS-only boot spinner — visible while the bundle downloads/evaluates
+         (React replaces it on mount, #embed-root stops being :empty). No text
+         label by design: the host page controls the copy around the iframe. */
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+      }
+      #embed-root:empty {
+        display: grid;
+        place-items: center;
+        height: 100vh;
+      }
+      #embed-root:empty::before,
+      #embed-root:empty::after {
+        content: '';
+        grid-area: 1 / 1;
+        border-radius: 50%;
+      }
+      #embed-root:empty::before {
+        width: 28px;
+        height: 28px;
+        border: 3px solid rgba(30, 85, 232, 0.16);
+        border-top-color: #1e55e8;
+        animation: md-embed-spin 0.8s linear infinite;
+      }
+      #embed-root:empty::after {
+        width: 44px;
+        height: 44px;
+        border: 2px solid transparent;
+        border-bottom-color: rgba(30, 85, 232, 0.35);
+        animation: md-embed-spin 1.4s linear infinite reverse;
+      }
+      @keyframes md-embed-spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      @media (prefers-color-scheme: dark) {
+        body:has(#embed-root:empty) {
+          background: #10151f;
+        }
+        #embed-root:empty::before {
+          border-color: rgba(122, 162, 255, 0.2);
+          border-top-color: #7aa2ff;
+        }
+        #embed-root:empty::after {
+          border-bottom-color: rgba(122, 162, 255, 0.4);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="embed-root"></div>
+    <script type="module" src="/src/embed/main.tsx"></script>
+  </body>
+</html>

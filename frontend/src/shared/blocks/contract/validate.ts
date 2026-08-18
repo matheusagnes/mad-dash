@@ -1,0 +1,943 @@
+// Runtime block validation (no deps).
+//
+// Guards the rich-block contract so a malformed block from the server is
+// dropped cleanly instead of crashing a renderer. Used on every incoming
+// block payload before it reaches BlockRenderer.
+
+import type {
+  AreaSeries,
+  BadgeItem,
+  BarDatum,
+  BarsSeries,
+  Block,
+  BlockEvent,
+  BlockFormat,
+  BlockSource,
+  CalloutIntent,
+  ConfirmBlock,
+  DetailItem,
+  DonutDatum,
+  DrillKeyRecord,
+  FunnelStep,
+  GaugeZone,
+  Kpi,
+  LineSeries,
+  ListItem,
+  MapBrDatum,
+  PivotBlock,
+  PivotMeasure,
+  PivotRowSubtotal,
+  ProgressItem,
+  ScatterPoint,
+  StageAnnotation,
+  StageStep,
+  TableColumn,
+  TimelineItem,
+  Tone,
+} from '../types';
+
+const TONES: Tone[] = ['pos', 'warn', 'neg', 'neutral'];
+const SERIES_PALETTE = ['var(--c-1)', 'var(--c-2)', 'var(--c-3)', 'var(--c-4)', 'var(--c-5)'];
+
+function isObj(x: unknown): x is Record<string, unknown> {
+  return typeof x === 'object' && x !== null && !Array.isArray(x);
+}
+function str(x: unknown): string | undefined {
+  return typeof x === 'string' ? x : undefined;
+}
+function num(x: unknown): number | undefined {
+  if (typeof x === 'number' && Number.isFinite(x)) return x;
+  if (typeof x === 'string' && x.trim() !== '' && Number.isFinite(Number(x))) return Number(x);
+  return undefined;
+}
+function tone(x: unknown): Tone | undefined {
+  return typeof x === 'string' && (TONES as string[]).includes(x) ? (x as Tone) : undefined;
+}
+function arr(x: unknown): unknown[] {
+  return Array.isArray(x) ? x : [];
+}
+/** One of a closed set, or undefined. Mirror of BlockValidator::enum(). */
+function oneOf<T extends string>(x: unknown, allowed: readonly T[]): T | undefined {
+  return typeof x === 'string' && (allowed as readonly string[]).includes(x) ? (x as T) : undefined;
+}
+/**
+ * A CSS color a block may carry — mirror of BlockValidator::cssColor(). The
+ * allowlist exists because these values land in a `style` attribute and in
+ * ECharts options: `url(...)`, `expression(...)` and anything else exotic must
+ * never survive. `var(--token)` is the PREFERRED form (it re-themes with dark
+ * mode); a literal hex / rgb() / hsl() / bare CSS name is the escape hatch.
+ */
+const CSS_COLOR =
+  /^(#[0-9a-f]{3,8}|var\(--[a-z0-9-]+\)|(rgb|rgba|hsl|hsla)\(\s*[0-9.,%/\sdegar]+\s*\)|[a-z]{3,20})$/i;
+function cssColor(x: unknown): string | undefined {
+  if (typeof x !== 'string') return undefined;
+  const c = x.trim();
+  return CSS_COLOR.test(c) ? c : undefined;
+}
+const FORMAT_KINDS = ['number', 'currency', 'percent', 'url', 'email'];
+/**
+ * Presentation descriptor — mirror of BlockValidator::format().
+ * An unknown/absent kind drops the WHOLE descriptor (a hint no renderer
+ * understands is worse than none); each option degrades on its own, so a bad
+ * `decimals` still leaves a usable kind.
+ */
+function blockFormat(x: unknown): BlockFormat | undefined {
+  if (!isObj(x)) return undefined;
+  const kind = str(x.kind);
+  if (kind === undefined || !FORMAT_KINDS.includes(kind)) return undefined;
+  const currency = str(x.currency);
+  const decimals = x.decimals;
+  return {
+    kind: kind as BlockFormat['kind'],
+    currency: currency !== undefined && /^[A-Za-z]{3}$/.test(currency) ? currency.toUpperCase() : undefined,
+    decimals:
+      typeof decimals === 'number' && Number.isInteger(decimals) && decimals >= 0 && decimals <= 6
+        ? decimals
+        : undefined,
+    compact: x.compact === true ? true : undefined,
+  };
+}
+function badge(x: unknown): BadgeItem | undefined {
+  if (!isObj(x)) return undefined;
+  const label = str(x.label);
+  if (label === undefined) return undefined;
+  return { label, tone: tone(x.tone) };
+}
+
+/** One drill-key record: string keys → scalar values, everything else dropped.
+ *  Mirror of BlockValidator::drillKeyRecord. */
+function drillKeyRecord(x: unknown): DrillKeyRecord {
+  if (!isObj(x)) return {};
+  const out: DrillKeyRecord = {};
+  for (const [key, value] of Object.entries(x)) {
+    if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+      out[key] = value;
+    }
+  }
+  return out;
+}
+
+/** Block-level drill-key list: must align 1:1 with the block's data axis or it
+ *  is dropped entirely (a shifted key would filter the wrong value — worse
+ *  than no drill). Invalid entries normalize to `{}` so alignment survives
+ *  (PHP encodes an empty record as `[]`). Mirror of BlockValidator::drillKeyList. */
+function drillKeyList(x: unknown, len: number): DrillKeyRecord[] | undefined {
+  if (!Array.isArray(x) || x.length !== len || len === 0) return undefined;
+  return x.map(drillKeyRecord);
+}
+
+/** Pivot axis drill-key names: exactly `len` entries, each a string (`as`
+ *  name) or null (dimension outside the emit plan). Mirror of
+ *  BlockValidator::keyTuple. */
+function keyTuple(x: unknown, len: number): Array<string | null> | undefined {
+  if (!Array.isArray(x) || x.length !== len || len === 0) return undefined;
+  const out: Array<string | null> = [];
+  for (const v of x) {
+    if (v !== null && typeof v !== 'string') return undefined;
+    out.push(v);
+  }
+  return out;
+}
+
+let confirmSeq = 1;
+let dashSeq = 1;
+
+/**
+ * Passthrough of the provenance metadata (`id`, `source`) attached by the
+ * emitting runtime. The switch rebuilds each block field by field, so without
+ * this the id/source would be discarded — and in-place replacement/replay
+ * would never work. Confirm is excluded: it manages its own id and never
+ * carries a source.
+ */
+function withMeta(raw: Record<string, unknown>, block: Block): Block {
+  // confirm and dashboard manage their own id and never carry a source
+  // (a dashboard aggregates N sources — provenance is per widget, not the set).
+  if (block.type === 'confirm' || block.type === 'dashboard') return block;
+  const out = block as Block & {
+    id?: string;
+    source?: BlockSource;
+    events?: BlockEvent[];
+    eventsDropped?: number;
+  };
+  const id = str(raw.id);
+  if (id !== undefined) out.id = id;
+  const s = raw.source;
+  if (isObj(s)) {
+    const tool = str(s.tool);
+    if (tool !== undefined) {
+      out.source = { tool, args: isObj(s.args) ? (s.args as Record<string, unknown>) : {} };
+    }
+  }
+  const events = blockEvents(raw.events);
+  if (events !== undefined) {
+    out.events = events;
+    const dropped = num(raw.eventsDropped);
+    if (dropped !== undefined && dropped > 0) out.eventsDropped = Math.trunc(dropped);
+  }
+  return out;
+}
+
+/**
+ * Timeline event markers — mirror of the `events` key
+ * App\Services\Timelines\TimelineAnnotator attaches.
+ *
+ * Handled here rather than per block type for the same reason `id`/`source`
+ * are: it rides on every block the annotator can reach (line/area/bar/bars/
+ * combo/trend) and the per-type switch above rebuilds blocks field by field,
+ * so anything not copied here is discarded.
+ *
+ * An event missing an id, a title or a usable `x` is DROPPED rather than
+ * defaulted: a marker at position 0 that should have been position 9 is a
+ * confident lie, and no marker is always better than a wrong one.
+ */
+function blockEvents(x: unknown): BlockEvent[] | undefined {
+  const events = arr(x)
+    .map((e): BlockEvent | null => {
+      if (!isObj(e)) return null;
+      const id = str(e.id);
+      const title = str(e.title);
+      const date = str(e.date);
+      const at = num(e.x);
+      if (id === undefined || title === undefined || date === undefined) return null;
+      if (at === undefined || !Number.isInteger(at) || at < 0) return null;
+      return {
+        id,
+        x: at,
+        title,
+        description: str(e.description),
+        date,
+        allDay: e.allDay === false ? false : undefined,
+        color: cssColor(e.color),
+        icon: str(e.icon),
+        timeline: str(e.timeline),
+      };
+    })
+    .filter((e): e is BlockEvent => e !== null);
+
+  return events.length === 0 ? undefined : events;
+}
+
+/**
+ * Validate/normalize an unknown value into a Block, or null if unusable.
+ * Invalid items inside arrays are dropped; a block with no usable items is null.
+ */
+export function validateBlock(raw: unknown): Block | null {
+  if (!isObj(raw)) return null;
+  const block = buildBlock(raw);
+  return block === null ? null : withMeta(raw, block);
+}
+
+/** A dense string tuple of exactly `len` entries, or null. */
+function strTuple(x: unknown, len: number): string[] | null {
+  if (!Array.isArray(x) || x.length !== len) return null;
+  const out: string[] = [];
+  for (const v of x) {
+    const s = str(v);
+    if (s === undefined) return null;
+    out.push(s);
+  }
+  return out;
+}
+
+/** A dense numeric-or-null row of exactly `len` entries, or null if misaligned.
+ *  Non-numeric garbage inside becomes an empty cell (null), not a drop. */
+function cellRow(x: unknown, len: number): Array<number | null> | null {
+  if (!Array.isArray(x) || x.length !== len) return null;
+  return x.map((v) => (v == null ? null : num(v) ?? null));
+}
+
+/**
+ * Validate/normalize a pivot block (dense matrix from the backend PivotBuilder).
+ * The matrix is all-or-nothing: a misaligned axis/cells shape drops the whole
+ * block (partial pivots would render lies). Optional totals/subtotals degrade
+ * individually — an invalid one is dropped while the body still renders.
+ */
+export function validatePivot(raw: Record<string, unknown>): PivotBlock | null {
+  const strArr = (x: unknown) => arr(x).map(str).filter((s): s is string => s !== undefined);
+  const rowFields = strArr(raw.rowFields);
+  const colFields = strArr(raw.colFields);
+
+  const measures = arr(raw.measures)
+    .map((m): PivotMeasure | null => {
+      if (!isObj(m)) return null;
+      const key = str(m.key);
+      if (key === undefined) return null;
+      return { key, label: str(m.label) ?? key, format: blockFormat(m.format) };
+    })
+    .filter((m): m is PivotMeasure => m !== null);
+  if (!measures.length) return null;
+
+  const rowHeaders: string[][] = [];
+  for (const t of arr(raw.rowHeaders)) {
+    const tuple = strTuple(t, rowFields.length);
+    if (tuple === null) return null;
+    rowHeaders.push(tuple);
+  }
+  if (!rowHeaders.length) return null;
+
+  let colHeaders: string[][] = [];
+  for (const t of arr(raw.colHeaders)) {
+    const tuple = strTuple(t, colFields.length);
+    if (tuple === null) return null;
+    colHeaders.push(tuple);
+  }
+  if (colFields.length === 0) {
+    // Degenerate 0-col pivot: normalize to exactly one empty column group.
+    colHeaders = [[]];
+  } else if (!colHeaders.length) {
+    return null;
+  }
+
+  const width = colHeaders.length * measures.length;
+  const cells: Array<Array<number | null>> = [];
+  for (const r of arr(raw.cells)) {
+    const row = cellRow(r, width);
+    if (row === null) return null;
+    cells.push(row);
+  }
+  if (cells.length !== rowHeaders.length) return null;
+
+  let rowTotals: Array<Array<number | null>> | undefined;
+  if (Array.isArray(raw.rowTotals)) {
+    const rt = raw.rowTotals.map((r) => cellRow(r, measures.length));
+    rowTotals =
+      rt.length === rowHeaders.length && rt.every((r): r is Array<number | null> => r !== null)
+        ? (rt as Array<Array<number | null>>)
+        : undefined;
+  }
+
+  const colTotals = cellRow(raw.colTotals, width) ?? undefined;
+  const grandTotal = cellRow(raw.grandTotal, measures.length) ?? undefined;
+
+  const rowSubtotals = arr(raw.rowSubtotals)
+    .map((s): PivotRowSubtotal | null => {
+      if (!isObj(s)) return null;
+      const path = strArr(s.path);
+      if (path.length < 1 || path.length >= rowFields.length) return null;
+      const sc = cellRow(s.cells, width);
+      if (sc === null) return null;
+      return { path, cells: sc, total: cellRow(s.total, measures.length) ?? undefined };
+    })
+    .filter((s): s is PivotRowSubtotal => s !== null);
+
+  return {
+    type: 'pivot',
+    title: str(raw.title),
+    rowFields,
+    colFields,
+    rowHeaders,
+    colHeaders,
+    measures,
+    cells,
+    rowTotals,
+    colTotals,
+    grandTotal,
+    rowSubtotals: rowSubtotals.length ? rowSubtotals : undefined,
+    // Drill key names per axis depth — the header tuples already carry the
+    // stringified raw values, so paths + these names are all a click needs.
+    kRowKeys: keyTuple(raw.kRowKeys, rowFields.length),
+    kColKeys: keyTuple(raw.kColKeys, colFields.length),
+  };
+}
+
+function buildBlock(raw: Record<string, unknown>): Block | null {
+  switch (raw.type) {
+    case 'kpis': {
+      const items = arr(raw.items)
+        .map((it): Kpi | null => {
+          if (!isObj(it)) return null;
+          const label = str(it.label);
+          const value = str(it.value);
+          if (label === undefined || value === undefined) return null;
+          return {
+            label,
+            value,
+            sub: str(it.sub),
+            delta: str(it.delta),
+            dir: it.dir === 'down' ? 'down' : it.dir === 'up' ? 'up' : undefined,
+            tone: tone(it.tone),
+            format: blockFormat(it.format),
+            info: str(it.info),
+            color: cssColor(it.color),
+          };
+        })
+        .filter((x): x is Kpi => x !== null);
+      if (!items.length) return null;
+      const cols = num(raw.columns);
+      return {
+        type: 'kpis',
+        items,
+        variant: oneOf(raw.variant, ['plain', 'boxed'] as const),
+        columns: cols === undefined ? undefined : Math.max(1, Math.min(6, Math.trunc(cols))),
+        emptyText: str(raw.emptyText),
+      };
+    }
+
+    case 'bar': {
+      const data = arr(raw.data)
+        .map((d): BarDatum | null => {
+          if (!isObj(d)) return null;
+          const label = str(d.label);
+          const value = num(d.value);
+          if (label === undefined || value === undefined) return null;
+          const k = drillKeyRecord(d.k);
+          return { label, value, color: str(d.color), k: Object.keys(k).length ? k : undefined };
+        })
+        .filter((x): x is BarDatum => x !== null);
+      return data.length
+        ? {
+            type: 'bar',
+            title: str(raw.title),
+            unit: str(raw.unit),
+            format: blockFormat(raw.format),
+            horizontal: raw.horizontal === true,
+            data,
+          }
+        : null;
+    }
+
+    case 'line': {
+      const xLabels = arr(raw.xLabels).map(str).filter((s): s is string => s !== undefined);
+      const series = arr(raw.series)
+        .map((s, i): LineSeries | null => {
+          if (!isObj(s)) return null;
+          const name = str(s.name);
+          const points = arr(s.points).map(num).filter((n): n is number => n !== undefined);
+          if (name === undefined || points.length === 0) return null;
+          return {
+            name,
+            color: str(s.color) ?? SERIES_PALETTE[i % SERIES_PALETTE.length],
+            points,
+            dashed: s.dashed === true,
+            area: s.area === true,
+            format: blockFormat(s.format),
+          };
+        })
+        .filter((x): x is LineSeries => x !== null);
+      return xLabels.length && series.length
+        ? {
+            type: 'line',
+            title: str(raw.title),
+            unit: str(raw.unit),
+            xLabels,
+            series,
+            k: drillKeyList(raw.k, xLabels.length),
+          }
+        : null;
+    }
+
+    case 'donut': {
+      const data = arr(raw.data)
+        .map((d): DonutDatum | null => {
+          if (!isObj(d)) return null;
+          const label = str(d.label);
+          const value = num(d.value);
+          if (label === undefined || value === undefined) return null;
+          const k = drillKeyRecord(d.k);
+          return { label, value, color: str(d.color), k: Object.keys(k).length ? k : undefined };
+        })
+        .filter((x): x is DonutDatum => x !== null);
+      return data.length
+        ? {
+            type: 'donut',
+            title: str(raw.title),
+            centerValue: str(raw.centerValue),
+            centerLabel: str(raw.centerLabel),
+            format: blockFormat(raw.format),
+            data,
+          }
+        : null;
+    }
+
+    case 'table': {
+      const columns = arr(raw.columns)
+        .map((c): TableColumn | null => {
+          if (!isObj(c)) return null;
+          const key = str(c.key);
+          const label = str(c.label);
+          if (key === undefined || label === undefined) return null;
+          return {
+            key,
+            label,
+            align: c.align === 'right' ? 'right' : c.align === 'left' ? 'left' : undefined,
+            mono: c.mono === true,
+            strong: c.strong === true,
+            type: c.type === 'badge' ? 'badge' : undefined,
+            format: blockFormat(c.format),
+          };
+        })
+        .filter((x): x is TableColumn => x !== null);
+      const rows = arr(raw.rows).filter(isObj) as Array<Record<string, string | number | BadgeItem>>;
+      if (!columns.length) return null;
+      const keys = new Set(columns.map((c) => c.key));
+      const groupBy = str(raw.groupBy);
+      const totals = arr(raw.totals)
+        .map(str)
+        .filter((k): k is string => k !== undefined && keys.has(k));
+      // Coercion: a summable-column cell that arrived as a numeric string
+      // becomes a number (without this the subtotal ignores the row).
+      if (totals.length) {
+        for (const row of rows) {
+          for (const k of totals) {
+            const v = row[k];
+            const n = typeof v === 'string' ? num(v) : undefined;
+            if (n !== undefined) row[k] = n;
+          }
+        }
+      }
+      return {
+        type: 'table',
+        title: str(raw.title),
+        note: str(raw.note),
+        columns,
+        rows,
+        groupBy: groupBy !== undefined && keys.has(groupBy) ? groupBy : undefined,
+        totals: totals.length ? totals : undefined,
+        grandTotal: raw.grandTotal === false ? false : undefined,
+        // Block-level drill keys aligned with rows (a per-row `k` would
+        // collide with a result column named "k").
+        k: drillKeyList(raw.k, rows.length),
+      };
+    }
+
+    case 'list': {
+      const items = arr(raw.items)
+        .map((it): ListItem | null => {
+          if (!isObj(it)) return null;
+          const title = str(it.title);
+          if (title === undefined) return null;
+          return { title, sub: str(it.sub), right: str(it.right), badge: badge(it.badge) };
+        })
+        .filter((x): x is ListItem => x !== null);
+      return items.length ? { type: 'list', title: str(raw.title), items } : null;
+    }
+
+    case 'badges': {
+      const items = arr(raw.items)
+        .map(badge)
+        .filter((x): x is BadgeItem => x !== undefined);
+      return items.length ? { type: 'badges', items } : null;
+    }
+
+    case 'confirm': {
+      const toolName = str(raw.tool);
+      const title = str(raw.title);
+      if (toolName === undefined || title === undefined) return null;
+      const fields = arr(raw.fields)
+        .map((f) => {
+          if (!isObj(f)) return null;
+          const k = str(f.k);
+          const v = str(f.v);
+          if (k === undefined || v === undefined) return null;
+          return { k, v };
+        })
+        .filter((x): x is { k: string; v: string } => x !== null);
+      const block: ConfirmBlock = {
+        type: 'confirm',
+        id: str(raw.id) ?? `confirm-${confirmSeq++}`,
+        tool: toolName,
+        title,
+        desc: str(raw.desc),
+        danger: raw.danger === true,
+        fields,
+        confirmLabel: str(raw.confirmLabel),
+      };
+      return block;
+    }
+
+    case 'area': {
+      const xLabels = arr(raw.xLabels).map(str).filter((s): s is string => s !== undefined);
+      const series = arr(raw.series)
+        .map((s, i): AreaSeries | null => {
+          if (!isObj(s)) return null;
+          const name = str(s.name);
+          const points = arr(s.points).map(num).filter((n): n is number => n !== undefined);
+          if (name === undefined || points.length === 0) return null;
+          return {
+            name,
+            color: str(s.color) ?? SERIES_PALETTE[i % SERIES_PALETTE.length],
+            points,
+            format: blockFormat(s.format),
+          };
+        })
+        .filter((x): x is AreaSeries => x !== null);
+      return xLabels.length && series.length
+        ? {
+            type: 'area',
+            title: str(raw.title),
+            unit: str(raw.unit),
+            xLabels,
+            series,
+            k: drillKeyList(raw.k, xLabels.length),
+          }
+        : null;
+    }
+
+    case 'gauge': {
+      const value = num(raw.value);
+      const max = num(raw.max);
+      if (value === undefined || max === undefined) return null;
+      const zones = arr(raw.zones)
+        .map((z): GaugeZone | null => {
+          if (!isObj(z)) return null;
+          const upTo = num(z.upTo);
+          const t = tone(z.tone);
+          if (upTo === undefined || t === undefined) return null;
+          return { upTo, tone: t };
+        })
+        .filter((x): x is GaugeZone => x !== null);
+      return {
+        type: 'gauge',
+        title: str(raw.title),
+        value,
+        max,
+        min: num(raw.min),
+        unit: str(raw.unit),
+        format: blockFormat(raw.format),
+        label: str(raw.label),
+        zones: zones.length ? zones : undefined,
+      };
+    }
+
+    case 'stages': {
+      // Mirror of BlockValidator::build('stages'). Steps are a separate reader
+      // from labelValueList: they carry tone/format, and bar/donut/funnel
+      // depend on that helper's exact drop semantics.
+      const steps = arr(raw.steps)
+        .map((s): StageStep | null => {
+          if (!isObj(s)) return null;
+          const label = str(s.label);
+          const value = num(s.value);
+          if (label === undefined || value === undefined) return null;
+          const k = drillKeyRecord(s.k);
+          return {
+            label,
+            value,
+            color: cssColor(s.color),
+            tone: tone(s.tone),
+            format: blockFormat(s.format),
+            k: Object.keys(k).length ? k : undefined,
+          };
+        })
+        .filter((x): x is StageStep => x !== null);
+      if (!steps.length) return null;
+
+      // A dangling annotation would render between the WRONG bars, so an
+      // out-of-range `after` drops that entry (not the block).
+      const annotations = arr(raw.annotations)
+        .map((a): StageAnnotation | null => {
+          if (!isObj(a)) return null;
+          const after = num(a.after);
+          const kind = oneOf(a.kind, ['ratio', 'pct', 'delta'] as const);
+          const value = num(a.value);
+          if (after === undefined || kind === undefined || value === undefined) return null;
+          const at = Math.trunc(after);
+          if (at < 0 || at > steps.length - 2) return null;
+          return {
+            after: at,
+            kind,
+            value,
+            note: str(a.note),
+            dir: a.dir === 'down' ? 'down' : a.dir === 'up' ? 'up' : undefined,
+            tone: tone(a.tone),
+            format: blockFormat(a.format),
+          };
+        })
+        .filter((x): x is StageAnnotation => x !== null);
+
+      const indent = num(raw.indentPct);
+      return {
+        type: 'stages',
+        title: str(raw.title),
+        unit: str(raw.unit),
+        format: blockFormat(raw.format),
+        steps,
+        annotations: annotations.length ? annotations : undefined,
+        widthMode: oneOf(raw.widthMode, ['ladder', 'value'] as const),
+        indentPct: indent === undefined ? undefined : Math.max(0, Math.min(20, Math.trunc(indent))),
+      };
+    }
+
+    case 'funnel': {
+      const steps = arr(raw.steps)
+        .map((s): FunnelStep | null => {
+          if (!isObj(s)) return null;
+          const label = str(s.label);
+          const value = num(s.value);
+          if (label === undefined || value === undefined) return null;
+          const k = drillKeyRecord(s.k);
+          return { label, value, color: str(s.color), k: Object.keys(k).length ? k : undefined };
+        })
+        .filter((x): x is FunnelStep => x !== null);
+      return steps.length
+        ? { type: 'funnel', title: str(raw.title), unit: str(raw.unit), format: blockFormat(raw.format), steps }
+        : null;
+    }
+
+    case 'progress': {
+      const items = arr(raw.items)
+        .map((it): ProgressItem | null => {
+          if (!isObj(it)) return null;
+          const label = str(it.label);
+          const value = num(it.value);
+          if (label === undefined || value === undefined) return null;
+          return { label, value, max: num(it.max), sub: str(it.sub), tone: tone(it.tone) };
+        })
+        .filter((x): x is ProgressItem => x !== null);
+      return items.length ? { type: 'progress', title: str(raw.title), items } : null;
+    }
+
+    case 'timeline': {
+      const items = arr(raw.items)
+        .map((it): TimelineItem | null => {
+          if (!isObj(it)) return null;
+          const title = str(it.title);
+          if (title === undefined) return null;
+          return { title, time: str(it.time), sub: str(it.sub), tone: tone(it.tone) };
+        })
+        .filter((x): x is TimelineItem => x !== null);
+      return items.length ? { type: 'timeline', title: str(raw.title), items } : null;
+    }
+
+    case 'callout': {
+      const text = str(raw.text);
+      if (text === undefined) return null;
+      const intent: CalloutIntent | undefined =
+        raw.intent === 'info' || raw.intent === 'pos' || raw.intent === 'warn' || raw.intent === 'neg'
+          ? raw.intent
+          : undefined;
+      return { type: 'callout', intent, title: str(raw.title), text };
+    }
+
+    case 'detail': {
+      const items = arr(raw.items)
+        .map((it): DetailItem | null => {
+          if (!isObj(it)) return null;
+          const label = str(it.label);
+          const value = str(it.value);
+          if (label === undefined || value === undefined) return null;
+          return { label, value, tone: tone(it.tone) };
+        })
+        .filter((x): x is DetailItem => x !== null);
+      return items.length ? { type: 'detail', title: str(raw.title), items } : null;
+    }
+
+    case 'bars': {
+      const categories = arr(raw.categories).map(str).filter((s): s is string => s !== undefined);
+      const series = arr(raw.series)
+        .map((s, i): BarsSeries | null => {
+          if (!isObj(s)) return null;
+          const name = str(s.name);
+          const values = arr(s.values).map(num).filter((n): n is number => n !== undefined);
+          if (name === undefined || values.length === 0) return null;
+          return {
+            name,
+            color: str(s.color) ?? SERIES_PALETTE[i % SERIES_PALETTE.length],
+            values,
+            format: blockFormat(s.format),
+          };
+        })
+        .filter((x): x is BarsSeries => x !== null);
+      return categories.length && series.length
+        ? {
+            type: 'bars',
+            title: str(raw.title),
+            unit: str(raw.unit),
+            stacked: raw.stacked === true,
+            horizontal: raw.horizontal === true,
+            categories,
+            series,
+            k: drillKeyList(raw.k, categories.length),
+          }
+        : null;
+    }
+
+    case 'scatter': {
+      const points = arr(raw.points)
+        .map((p): ScatterPoint | null => {
+          if (!isObj(p)) return null;
+          const x = num(p.x);
+          const y = num(p.y);
+          if (x === undefined || y === undefined) return null;
+          return { x, y, label: str(p.label), size: num(p.size), color: str(p.color) };
+        })
+        .filter((v): v is ScatterPoint => v !== null);
+      return points.length
+        ? {
+            type: 'scatter',
+            title: str(raw.title),
+            xLabel: str(raw.xLabel),
+            yLabel: str(raw.yLabel),
+            pointSize: num(raw.pointSize),
+            points,
+          }
+        : null;
+    }
+
+    case 'heatmap': {
+      const xLabels = arr(raw.xLabels).map(str).filter((s): s is string => s !== undefined);
+      const yLabels = arr(raw.yLabels).map(str).filter((s): s is string => s !== undefined);
+      const values = arr(raw.values).map((row) =>
+        arr(row).map((v) => num(v) ?? 0),
+      );
+      const ok =
+        xLabels.length > 0 &&
+        yLabels.length > 0 &&
+        values.length === yLabels.length &&
+        values.every((row) => row.length === xLabels.length);
+      return ok
+        ? { type: 'heatmap', title: str(raw.title), unit: str(raw.unit), xLabels, yLabels, values }
+        : null;
+    }
+
+    case 'combo': {
+      const categories = arr(raw.categories).map(str).filter((s): s is string => s !== undefined);
+      const bars = arr(raw.bars)
+        .map((s, i): BarsSeries | null => {
+          if (!isObj(s)) return null;
+          const name = str(s.name);
+          const values = arr(s.values).map(num).filter((n): n is number => n !== undefined);
+          if (name === undefined || values.length === 0) return null;
+          return {
+            name,
+            color: str(s.color) ?? SERIES_PALETTE[i % SERIES_PALETTE.length],
+            values,
+            format: blockFormat(s.format),
+          };
+        })
+        .filter((x): x is BarsSeries => x !== null);
+      const lines = arr(raw.lines)
+        .map((s, i): LineSeries | null => {
+          if (!isObj(s)) return null;
+          const name = str(s.name);
+          const points = arr(s.points ?? s.values).map(num).filter((n): n is number => n !== undefined);
+          if (name === undefined || points.length === 0) return null;
+          return {
+            name,
+            color: str(s.color) ?? SERIES_PALETTE[(bars.length + i) % SERIES_PALETTE.length],
+            points,
+            dashed: s.dashed === true,
+            format: blockFormat(s.format),
+          };
+        })
+        .filter((x): x is LineSeries => x !== null);
+      return categories.length && bars.length && lines.length
+        ? {
+            type: 'combo',
+            title: str(raw.title),
+            unit: str(raw.unit),
+            categories,
+            bars,
+            lines,
+            dualAxis: raw.dualAxis === true,
+          }
+        : null;
+    }
+
+    case 'trend': {
+      // Mirror of BlockValidator::build('trend'). `value` is the only hard
+      // requirement — a single-bucket trend still renders the big number.
+      const value = num(raw.value);
+      if (value === undefined) return null;
+      const points = arr(raw.points)
+        .map(num)
+        .filter((n): n is number => n !== undefined);
+      const xLabels = arr(raw.xLabels).map(str).filter((s): s is string => s !== undefined);
+      return {
+        type: 'trend',
+        title: str(raw.title),
+        label: str(raw.label),
+        unit: str(raw.unit),
+        format: blockFormat(raw.format),
+        value,
+        previousValue: num(raw.previousValue),
+        deltaPct: num(raw.deltaPct),
+        points,
+        // Labels only ride along aligned 1:1 — a shifted label mislabels a peak.
+        xLabels: xLabels.length > 0 && xLabels.length === points.length ? xLabels : undefined,
+        invert: raw.invert === true,
+        // KPI-card presentation — each degrades on its own, so a bogus accent
+        // never costs you the caption.
+        info: str(raw.info),
+        caption: str(raw.caption),
+        accent: cssColor(raw.accent),
+        variant: oneOf(raw.variant, ['plain', 'kpi'] as const),
+        spark: oneOf(raw.spark, ['line', 'area', 'none'] as const),
+      };
+    }
+
+    case 'map_br': {
+      const data = arr(raw.data)
+        .map((d): MapBrDatum | null => {
+          if (!isObj(d)) return null;
+          const uf = str(d.uf)?.toUpperCase().trim();
+          const value = num(d.value);
+          if (uf === undefined || uf.length !== 2 || value === undefined) return null;
+          return { uf, value };
+        })
+        .filter((v): v is MapBrDatum => v !== null);
+      return data.length
+        ? { type: 'map_br', title: str(raw.title), unit: str(raw.unit), data }
+        : null;
+    }
+
+    case 'pivot':
+      return validatePivot(raw);
+
+    case 'dashboard': {
+      const widgets = arr(raw.widgets)
+        .map((w): { span?: 1 | 2; block: Block } | null => {
+          if (!isObj(w)) return null;
+          // block: object OR JSON string (some emitters can only carry a
+          // string — nested free-form objects are not always supported).
+          let rawBlock: unknown = w.block;
+          if (typeof rawBlock === 'string') {
+            try {
+              rawBlock = JSON.parse(rawBlock);
+            } catch {
+              return null;
+            }
+          }
+          // A nested block revalidates through the SAME validateBlock; confirm
+          // (interactive) and dashboard (infinite recursion) are forbidden as
+          // widgets.
+          const block = validateBlock(rawBlock);
+          if (!block || block.type === 'confirm' || block.type === 'dashboard') return null;
+          const span = num(w.span);
+          return { span: span === 2 ? 2 : undefined, block };
+        })
+        .filter((x): x is { span?: 1 | 2; block: Block } => x !== null);
+      if (!widgets.length) return null;
+
+      const filters = arr(raw.filters)
+        .map((f) => {
+          if (!isObj(f)) return null;
+          const key = str(f.key);
+          const label = str(f.label);
+          if (key === undefined || label === undefined) return null;
+          const kind = f.kind === 'select' ? 'select' : 'search';
+          const options = arr(f.options).map(str).filter((s): s is string => s !== undefined);
+          return {
+            key,
+            label,
+            kind: kind as 'search' | 'select',
+            options: kind === 'select' && options.length ? options : undefined,
+            value: str(f.value),
+          };
+        })
+        .filter((x): x is NonNullable<typeof x> => x !== null);
+
+      return {
+        type: 'dashboard',
+        id: str(raw.id) ?? `dash-${dashSeq++}`,
+        title: str(raw.title),
+        desc: str(raw.desc),
+        filters: filters.length ? filters : undefined,
+        widgets,
+      };
+    }
+
+    default:
+      return null;
+  }
+}

@@ -1,0 +1,155 @@
+/**
+ * The live result.
+ *
+ * Same renderer as everywhere else (shared/blocks), same click plumbing the
+ * dashboards use — but a click here does not jump anywhere: it offers the two
+ * moves that keep you inside the question ("filtrar por isto" / "ver
+ * detalhe"). The offer is an inline bar rather than a context menu so it works
+ * the same on a chart, a table row and a pivot cell, and on touch.
+ *
+ * The previous block stays on screen while the next one loads (dimmed, with a
+ * progress hairline): exploring is a conversation, and the screen going blank
+ * mid-sentence is what makes a builder feel like a form.
+ */
+import { useState } from 'react';
+import { TableProperties } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import type { DrillHit } from '@/shared/blocks/drill';
+import { BlockRenderer } from '@/shared/blocks/BlockRenderer';
+import { ApiError } from '@/lib/http';
+import { Button } from '@/shared/ui/button';
+import { EmptyState } from '@/shared/ui/empty-state';
+import type { CatalogItem } from '@/features/widgets/lib/model-fields';
+import { labelOf } from '../lib/catalog';
+import { hitFor, type ClickTarget } from '../lib/drill-steps';
+import type { ExplorePreview } from '../queries';
+
+export function ResultStage({
+  preview,
+  catalog,
+  runnable,
+  onFilterBy,
+  onDetail,
+}: {
+  preview: ExplorePreview;
+  catalog: CatalogItem[];
+  runnable: boolean;
+  onFilterBy: (hit: DrillHit) => void;
+  onDetail: (hit: DrillHit) => void;
+}) {
+  const { t } = useTranslation('explore');
+  const { t: tErrors } = useTranslation('errors');
+  const [pending, setPending] = useState<DrillHit | null>(null);
+
+  const block = preview.data?.block ?? null;
+  const meta = preview.data?.meta ?? null;
+
+  const onClick = (target: ClickTarget) => {
+    const hit = hitFor(block, target);
+    setPending(hit);
+  };
+
+  if (!runnable && block === null) {
+    return (
+      <EmptyState
+        icon={TableProperties}
+        title={t('result.emptyTitle')}
+        description={t('result.emptyDescription')}
+      />
+    );
+  }
+
+  const error = preview.error instanceof ApiError ? preview.error : null;
+  const hint = typeof error?.details?.hint === 'string' ? error.details.hint : null;
+
+  return (
+    <div className="relative flex h-full min-h-0 flex-col gap-2">
+      {preview.status === 'loading' && (
+        <div className="absolute inset-x-0 top-0 z-10 h-0.5 overflow-hidden rounded bg-primary/20">
+          <div className="h-full w-1/3 animate-pulse rounded bg-primary" />
+        </div>
+      )}
+
+      {preview.status === 'error' && (
+        <div
+          role="alert"
+          className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm"
+        >
+          <p className="font-medium text-destructive">
+            {error !== null
+              ? tErrors(error.code, { defaultValue: error.message })
+              : tErrors('http.unexpected')}
+          </p>
+          {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
+        </div>
+      )}
+
+      {pending !== null && (
+        <div className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-muted/50 px-3 py-2 text-sm">
+          <span className="text-muted-foreground">
+            {t('drill.clicked', {
+              values: Object.entries(pending)
+                .map(([ref, value]) => `${labelOf(catalog, ref)} = ${value}`)
+                .join(' · '),
+            })}
+          </span>
+          <div className="ml-auto flex items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                onFilterBy(pending);
+                setPending(null);
+              }}
+            >
+              {t('drill.filterBy')}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                onDetail(pending);
+                setPending(null);
+              }}
+            >
+              {t('drill.seeDetail')}
+            </Button>
+            <Button type="button" size="sm" variant="ghost" onClick={() => setPending(null)}>
+              {t('drill.dismiss')}
+            </Button>
+          </div>
+        </div>
+      )}
+
+      <div
+        className={`md-blocks min-h-0 flex-1 overflow-auto transition-opacity ${
+          preview.status === 'loading' ? 'opacity-70' : 'opacity-100'
+        }`}
+      >
+        {block !== null ? (
+          <BlockRenderer
+            block={block}
+            onDataClick={(p) => onClick({ kind: 'chart', dataIndex: p.dataIndex })}
+            onTableRowClick={(rowIndex) => onClick({ kind: 'table', rowIndex })}
+            onPivotCellClick={(info) =>
+              onClick({ kind: 'pivot', rowPath: info.rowPath, colPath: info.colPath })
+            }
+          />
+        ) : (
+          <p className="p-6 text-sm text-muted-foreground">{t('result.loading')}</p>
+        )}
+      </div>
+
+      {meta !== null && (
+        <p className="text-xs text-muted-foreground">
+          {t('result.meta', {
+            rows: meta.rowCount,
+            ms: meta.execMs ?? 0,
+          })}
+          {meta.truncated ? ` · ${t('result.truncated')}` : ''}
+        </p>
+      )}
+    </div>
+  );
+}

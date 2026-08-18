@@ -1,0 +1,165 @@
+// TanStack Query bindings for notifications.
+//
+// Both resources are scoped to their parent (a dashboard's subscriptions, a
+// widget's alerts) and every mutation invalidates exactly that list — the
+// server recomputes derived fields (`nextRunAt`, `lastValue`) on write, so
+// optimistic cache patching would show stale derivations.
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { alertsApi, channelsApi, subscriptionsApi } from './api';
+import type { ChannelPayload, AlertPayload, SubscriptionPayload } from './types';
+
+export const subscriptionKeys = {
+  all: ['subscriptions'] as const,
+  list: (dashboardUlid: string) => ['subscriptions', dashboardUlid] as const,
+};
+
+export const alertKeys = {
+  all: ['alerts'] as const,
+  list: (widgetUlid: string) => ['alerts', widgetUlid] as const,
+};
+
+export const channelKeys = {
+  all: ['notification-channels'] as const,
+};
+
+// ---- subscriptions ---------------------------------------------------------
+
+export function useSubscriptions(dashboardUlid: string, enabled = true) {
+  return useQuery({
+    queryKey: subscriptionKeys.list(dashboardUlid),
+    queryFn: () => subscriptionsApi.list(dashboardUlid),
+    enabled: enabled && dashboardUlid !== '',
+  });
+}
+
+export function useCreateSubscription(dashboardUlid: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: SubscriptionPayload) => subscriptionsApi.create(dashboardUlid, payload),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: subscriptionKeys.list(dashboardUlid) });
+    },
+  });
+}
+
+export function useUpdateSubscription(dashboardUlid: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ ulid, payload }: { ulid: string; payload: Partial<SubscriptionPayload> }) =>
+      subscriptionsApi.update(dashboardUlid, ulid, payload),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: subscriptionKeys.list(dashboardUlid) });
+    },
+  });
+}
+
+export function useDeleteSubscription(dashboardUlid: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (ulid: string) => subscriptionsApi.remove(dashboardUlid, ulid),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: subscriptionKeys.list(dashboardUlid) });
+    },
+  });
+}
+
+// ---- alerts ----------------------------------------------------------------
+
+export function useAlerts(widgetUlid: string, enabled = true) {
+  return useQuery({
+    queryKey: alertKeys.list(widgetUlid),
+    queryFn: () => alertsApi.list(widgetUlid),
+    enabled: enabled && widgetUlid !== '',
+  });
+}
+
+export function useCreateAlert(widgetUlid: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: AlertPayload) => alertsApi.create(widgetUlid, payload),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: alertKeys.list(widgetUlid) });
+    },
+  });
+}
+
+export function useUpdateAlert(widgetUlid: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ ulid, payload }: { ulid: string; payload: Partial<AlertPayload> }) =>
+      alertsApi.update(widgetUlid, ulid, payload),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: alertKeys.list(widgetUlid) });
+    },
+  });
+}
+
+export function useDeleteAlert(widgetUlid: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (ulid: string) => alertsApi.remove(widgetUlid, ulid),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: alertKeys.list(widgetUlid) });
+    },
+  });
+}
+
+// ---- channels --------------------------------------------------------------
+
+/**
+ * One organization-wide list, shared by the settings panel and by every
+ * channel picker — so opening a subscription dialog after visiting settings
+ * costs no request.
+ */
+export function useChannels(enabled = true) {
+  return useQuery({
+    queryKey: channelKeys.all,
+    queryFn: () => channelsApi.list(),
+    enabled,
+  });
+}
+
+export function useCreateChannel() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: ChannelPayload) => channelsApi.create(payload),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: channelKeys.all });
+    },
+  });
+}
+
+export function useUpdateChannel() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ ulid, payload }: { ulid: string; payload: Partial<ChannelPayload> }) =>
+      channelsApi.update(ulid, payload),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: channelKeys.all });
+    },
+  });
+}
+
+export function useDeleteChannel() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (ulid: string) => channelsApi.remove(ulid),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: channelKeys.all });
+    },
+  });
+}
+
+/**
+ * A test send is a real delivery, so it moves `lastDeliveryAt`/`lastError` on
+ * the row — the list is invalidated whether the send succeeded or not.
+ */
+export function useTestChannel() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (ulid: string) => channelsApi.test(ulid),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: channelKeys.all });
+    },
+  });
+}

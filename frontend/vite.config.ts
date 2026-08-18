@@ -1,0 +1,101 @@
+import { defineConfig, type Plugin } from 'vite'
+import react from '@vitejs/plugin-react'
+import path from 'node:path'
+
+/**
+ * Dev-server rewrite for public dashboard links.
+ *
+ * A link is `/p/{token}`, a path the dev server knows nothing about — it
+ * would 404 before React ever boots. Serving public.html for anything under
+ * /p/ (and leaving the URL alone, so main.tsx can still read the token out of
+ * location.pathname) is the dev twin of the production rewrite documented in
+ * docs/self-hosting.md:
+ *
+ *   location /p/ { try_files /public.html =404; }
+ */
+function publicLinkRewrite(): Plugin {
+  return {
+    name: 'md-public-link-rewrite',
+    configureServer(server) {
+      server.middlewares.use((req, _res, next) => {
+        if (req.url && /^\/p\/[^/?#]+/.test(req.url)) req.url = '/public.html'
+        next()
+      })
+    },
+  }
+}
+
+export default defineConfig({
+  plugins: [react(), publicLinkRewrite()],
+  resolve: {
+    alias: {
+      '@': path.resolve(import.meta.dirname, './src'),
+    },
+  },
+  // react-grid-layout embeds react-draggable, whose log() reads
+  // process.env.DRAGGABLE_DEBUG directly — without this define the drag
+  // mousedown throws "process is not defined" and drag/resize die silently.
+  define: {
+    'process.env.DRAGGABLE_DEBUG': 'false',
+  },
+  optimizeDeps: {
+    // The define above does NOT reach the dev-server dep pre-bundle — it must
+    // be repeated in the optimizer's esbuild (same reason: react-draggable).
+    esbuildOptions: {
+      define: {
+        'process.env.DRAGGABLE_DEBUG': 'false',
+      },
+    },
+  },
+  build: {
+    // Multi-page build: the studio SPA (index.html) and the two standalone
+    // read-only entries (embed.html for the iframe, public.html for /p/{token}
+    // links) build as separate Rollup entries so neither pulls the studio
+    // module graph into its chunk. Once rollupOptions.input is set the root
+    // index.html must be listed explicitly or Vite stops emitting it.
+    rollupOptions: {
+      input: {
+        main: path.resolve(import.meta.dirname, 'index.html'),
+        embed: path.resolve(import.meta.dirname, 'embed.html'),
+        public: path.resolve(import.meta.dirname, 'public.html'),
+      },
+      output: {
+        manualChunks(id: string) {
+          if (!id.includes('node_modules')) return undefined
+          // echarts (and its renderer zrender) is by far the largest dep —
+          // keep it out of the shared vendor chunk so routes that never
+          // render a chart never download it.
+          if (id.includes('echarts') || id.includes('zrender')) return 'echarts'
+          // Everything else: let the bundler split per entry usage. A blanket
+          // 'vendor' chunk would be SHARED by every HTML entry, dragging the
+          // whole studio dep graph (react-grid-layout, monaco loader, radix,
+          // router, TanStack…) into the embed iframe and the public page,
+          // which only need react-dom/zustand/i18next (+fflate for the
+          // embed's XLSX export; the public page has no export at all).
+          return undefined
+        },
+      },
+    },
+  },
+  server: {
+    port: 7410,
+    proxy: {
+      // SAME-ORIGIN IN DEV, ON PURPOSE. The studio, the embed iframe and the
+      // /p/{token} public page all fetch relative `/api/...` URLs, so the dev
+      // server has to be the one origin that answers both the HTML and the
+      // API — exactly like the single-origin production deployment
+      // (docker/Caddyfile). Handing the SPA a cross-origin VITE_API_URL
+      // instead would kill the public-link channel outright: its router
+      // deliberately carries NO CORS layer (bootstrap/app.php), and
+      // config/cors.php covers only `api/v1/*`.
+      //
+      // MD_API_PROXY_TARGET points this at whichever port the API is on —
+      // `./dev.sh` sets it to the port it just started; the default matches a
+      // bare `php artisan serve`.
+      '/api': {
+        target: process.env.MD_API_PROXY_TARGET || 'http://localhost:8000',
+        changeOrigin: true,
+      },
+    },
+  },
+})

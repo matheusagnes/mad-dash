@@ -1,0 +1,53 @@
+import { api } from '@/lib/http';
+import type { SessionUser } from './session-store';
+
+export interface LoginPayload {
+  email: string;
+  password: string;
+}
+
+export interface RegisterPayload {
+  name: string;
+  email: string;
+  password: string;
+  // Registering always creates the user's first organization.
+  organizationName: string;
+}
+
+export interface AuthSession {
+  user: SessionUser;
+  token: string;
+}
+
+/** One organization that offers SAML, and the URL that starts its login. */
+export interface SamlLoginOption {
+  name: string;
+  loginUrl: string;
+}
+
+/**
+ * Public SSO config. Unauthenticated by necessity — the login page has to
+ * know which buttons to render before anyone has signed in.
+ *
+ * `enabled`/`label` describe the instance-wide OIDC connection. `saml` is a
+ * LIST because a SAML federation is negotiated per organization, and an
+ * anonymous visitor cannot tell us which workspace they belong to yet. It is
+ * empty when no organization has SAML enabled, and also when the operator set
+ * `MD_SAML_SHOW_ON_LOGIN=false` to keep workspace names off the login page.
+ */
+export interface SsoConfig {
+  enabled: boolean;
+  label: string;
+  saml: SamlLoginOption[];
+}
+
+export const authApi = {
+  login: (payload: LoginPayload) => api.post<AuthSession>('/api/v1/auth/login', payload),
+  register: (payload: RegisterPayload) => api.post<AuthSession>('/api/v1/auth/register', payload),
+  logout: () => api.post<null>('/api/v1/auth/logout'),
+  // NOTE: `/auth/me` is deliberately NOT here. It has two consumers (the
+  // session store and useCurrentRole), so it lives behind ONE cached query —
+  // organizationsApi.membership() under organizationKeys.membership(). A
+  // second uncached wrapper is how it ended up firing twice per page load.
+  ssoConfig: () => api.get<SsoConfig>('/api/v1/auth/sso-config'),
+};

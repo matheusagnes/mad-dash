@@ -1,0 +1,77 @@
+# API error codes
+
+<!-- GENERATED FILE — do not edit. Regenerate: cd backend && php artisan mad-dash:error-codes -->
+
+Every mad-dash API error uses one envelope:
+
+```json
+{ "error": { "code": "dataset.unknown_field", "message": "…", "details": { } } }
+```
+
+`code` is a **stable, machine-readable, dot-namespaced identifier** — it doubles as
+the frontend's i18n key (`errors` namespace), so renaming one is a breaking API
+change. `message` is minimal English for logs; localize by `code`, not by `message`.
+`details` carries structured extras per code (field maps, `line`/`col`, `hint`, …);
+raw driver errors appear only for owner/admin users in `details.driverMessage`.
+
+| Code | HTTP | Description |
+|---|---|---|
+| `request.malformed` | 400 | The request could not be understood: unparseable body, or an HTTP method the endpoint does not support (e.g. anything but GET on the embed channel). |
+| `auth.unauthenticated` | 401 | No valid authentication — the bearer token is missing, expired or revoked. Log in again. |
+| `embed.invalid_token` | 401 | The embed token was rejected. Expired, forged, revoked and unknown tokens are deliberately indistinguishable from outside. |
+| `sso.failed` | 401 | The OIDC single sign-on handshake failed: unusable `state`, mismatched `nonce`, an id_token that failed signature/issuer/audience validation, or no verified email claim. The identity provider is never told which check failed. |
+| `ai.embed_disabled` | 403 | The embedded assistant is switched off for this credential. It is off by default and is enabled per embed token (`ai: true` when minting) or per public link, and can also be disabled install-wide with `MD_AI_EMBED_ENABLED=false`. |
+| `auth.forbidden` | 403 | The authenticated user's role in the current organization does not allow this action. |
+| `embed.widget_out_of_scope` | 403 | The requested widget is not part of the published dashboard snapshot this embed token is pinned to. |
+| `plan.upgrade_required` | 403 | The organization's plan does not include this feature (only issued when entitlements mode is `enforce`; self-hosted installs default to `off`). |
+| `ai.conversation_not_found` | 404 | No such assistant conversation for this user. Conversations belonging to another user or organization are reported as not found. |
+| `invitation.invalid` | 404 | The invitation link is unusable — unknown, revoked, already accepted or past its expiry. All four are reported identically so the token cannot be probed. |
+| `resource.not_found` | 404 | No such resource in the current organization. Cross-tenant access is reported as not found — never as forbidden. |
+| `sso.disabled` | 404 | Single sign-on is not configured on this instance (`MD_OIDC_ISSUER`, `MD_OIDC_CLIENT_ID` and `MD_OIDC_CLIENT_SECRET` must all be set). |
+| `dashboard.not_published` | 409 | The operation requires a published dashboard (e.g. minting embed tokens). Publish first. |
+| `trash.restore_blocked` | 409 | The object cannot be restored while the object it belongs to is still in the trash: a widget alert needs its widget back first, a dashboard subscription needs its dashboard. Restore the parent, then retry. |
+| `uploads.table_exists` | 409 | A CSV upload with `mode=create` targets a table that already exists in the organization's Uploads database. Pick another name, or resend with `mode=replace` to drop and rebuild that one table. |
+| `version.conflict` | 409 | The dashboard changed since it was read — reload the latest state and retry the operation. |
+| `ai.key_required` | 422 | The AI assistant needs an api key for this provider and the signed-in user has not stored one (BYOK). Add it under the assistant settings. |
+| `ai.provider_invalid` | 422 | The requested AI provider is not one mad-dash supports; `details.supported` lists the valid names. |
+| `alert.metric_unavailable` | 422 | The widget render exposes no numeric metric under the alert's `metricPath`; `details.available` lists the names it does expose (result columns for sql/model widgets, series or KPI labels otherwise). |
+| `cache.policy_invalid` | 422 | The cache policy payload is unusable: `mode` must be `off`, `ttl` or `scheduled`, a `scheduled` policy needs a complete cadence, and `ttlS` must be a non-negative number of seconds. `details.field` names the offending path. |
+| `dashboard.invalid_draft` | 422 | The dashboard draft has problems that block publishing. All issues are reported at once in `details`, not just the first. |
+| `dataset.invalid_expression` | 422 | A calculated-field expression failed to parse or breaks a grammar rule (unknown function, aggregate outside a metric, over the size caps); `details` carries `line`, `col` and the offending `token`. |
+| `dataset.unknown_field` | 422 | An expression, metric, filter or query references a field or metric the dataset does not define; `details.suggestion` may carry a "did you mean" candidate. |
+| `datasource.invalid` | 422 | The data source configuration is unusable: unsupported engine, blocked network target, SQLite path outside the allowed root, or a broken saved connection. |
+| `invitation.email_mismatch` | 422 | The signed-in account does not own the address the invitation was issued to. Sign in as that address (or accept it while signed out) — invitations are never transferable. |
+| `materialization.disabled` | 422 | Dataset materialization is unavailable on this instance: either `MD_MATERIALIZE_ENABLED=false`, or SQLite data sources are switched off (`MD_ALLOW_SQLITE=false`) — the materialized tables live in a managed per-organization SQLite file. |
+| `materialization.params_required` | 422 | The dataset declares a REQUIRED parameter, so it cannot be materialized: a required parameter is per-request by definition, and a single stored table could only ever hold one of its answers. Give the parameter a default (making it optional) or leave the dataset live. |
+| `materialization.too_large` | 422 | The materialization run exceeded a guard rail — more rows than `MD_MATERIALIZE_MAX_ROWS` or more data than `MD_MATERIALIZE_MAX_KB`. The previous table is left untouched; narrow the dataset or raise the cap. |
+| `notification.channel_invalid` | 422 | The notification channel configuration is unusable for its type: an email channel with no valid recipient, a Slack channel whose URL is not a `https://hooks.slack.com/…` incoming webhook, or a webhook channel whose target is not a valid http(s) URL (https and a public host are required when `MD_BLOCK_PRIVATE_NETWORKS` is on). `details.field` names the offending key. |
+| `notification.no_destination` | 422 | The subscription or alert would have nowhere to deliver: it lists neither email recipients nor notification channels. Add at least one of the two. |
+| `params.invalid` | 422 | A supplied parameter value is undeclared, has the wrong type, or is otherwise unusable; `details.param` names it. |
+| `pivot.too_large` | 422 | The pivot result exceeds the configured cell/column/row caps — add filters or reduce granularity. |
+| `query.cost_limit` | 422 | The query would scan more data than the connection's cost cap allows and was refused BEFORE running, so nothing was billed. Only the pay-per-scan warehouses can raise it — today that is BigQuery, whose `maximumBytesBilled` is set from `options.max_bytes_billed` on the connection or `MD_BIGQUERY_MAX_BYTES_BILLED` on the instance. Narrow the query (a partition filter is usually what is missing) or raise the cap. |
+| `query.failed` | 422 | The data source rejected the query. `details.hint` suggests a likely cause; the raw driver message appears only for owners/admins (`MD_EXPOSE_DRIVER_ERRORS`). |
+| `rollup.invalid` | 422 | The pre-aggregation cannot be built as described: an unknown field or metric, a time dimension that is not a date, a metric whose value at one grain says nothing about its value at another (`countDistinct`), or a dimension taken from the to-many side of a join, whose stored groups repeat rows other aggregates deduplicate. `details.reason` names which, and `details.field` the offending key. |
+| `semantic.fanout_key_missing` | 422 | A model declares a to-many join (`joins[].cardinality: "many"`) that repeats the rows of a table, but that table declares no `tables[].key`, so the compiler cannot aggregate over deduplicated rows without double counting; `details.alias` names the table alias that needs the key and `details.fannedBy` the joins that multiply it. |
+| `sql.forbidden` | 422 | The SQL statement was rejected by the guard: only a single read-only SELECT (or WITH … SELECT) statement is allowed. |
+| `sso.metadata_invalid` | 422 | An uploaded SAML identity-provider metadata document could not be read: it is not well-formed XML, it carries a DOCTYPE (never accepted), or it describes no `IDPSSODescriptor`. `message` names the specific problem — this endpoint is admin-only, unlike the login path, which never says which check failed. |
+| `subscription.schedule_invalid` | 422 | The email subscription cadence is incomplete or inconsistent: a weekly schedule needs a weekday, a monthly one needs a day of month, and the timezone must be a valid IANA identifier. |
+| `timeline.import_invalid` | 422 | The timeline CSV import could not be read: the file is empty, it carries no recognizable date and title columns (`details.header` lists the header row that was found), or it holds more rows than `MD_TIMELINES_IMPORT_MAX_ROWS`. Rows whose DATE is unreadable are not an error — they come back in the response `skipped` list with their line numbers. |
+| `uploads.disabled` | 422 | CSV upload is unavailable because SQLite data sources are switched off on this instance (`MD_ALLOW_SQLITE=false`) — uploads are stored as a managed per-organization SQLite file. |
+| `uploads.too_large` | 422 | The CSV exceeds an upload cap: more than 200,000 data rows, or a column count above the per-table limit. Split the file or load it through a real data source. |
+| `validation.failed` | 422 | One or more request fields failed validation; `details` maps each field to its messages. |
+| `widget.invalid_spec` | 422 | The widget spec is structurally invalid for its kind (model / sql / pivot) — e.g. SQL placeholders that do not match the declared params. |
+| `widget.param_not_bindable` | 422 | A dashboard filter is bound to a widget parameter that does not exist or cannot accept the binding. |
+| `ai.embed_limit_reached` | 429 | The organization has spent its monthly allowance of embedded-assistant questions (`MD_AI_EMBED_MONTHLY`); `details.limit` and `details.period` say how many and for which month. Unlike a burst rate limit this does not clear on its own — it resets at the start of the next month, or when the cap is raised. The embedded UI renders it as a dedicated "limite atingido" state. |
+| `rate_limit.exceeded` | 429 | Too many requests against a rate-limited operation; retry after the window resets (`Retry-After` header). |
+| `internal.error` | 500 | Unexpected server-side failure — nothing actionable in the request itself. Check the server logs. |
+| `internal.unexpected` | 500 | An exception no endpoint anticipated. Unlike `internal.error` (which a service raised deliberately) this one means a bug: the API answers the standard envelope with no detail, and the real exception is in the server log under the request's `X-Request-Id`. Raw driver text is added as `details.driverMessage` only for an owner/admin caller while `MD_EXPOSE_DRIVER_ERRORS` is on. |
+| `materialization.failed` | 500 | The materialization run could not complete — the source query failed, or the managed store could not be written. The previous table (if any) is left intact and the dataset falls back to querying the source; `details.reason` carries the stage that failed. |
+| `ai.catalog_unavailable` | 502 | The AI provider could not be reached (or rejected the key) while listing its models; `details.reason` carries the upstream status. |
+| `datasource.unreachable` | 502 | mad-dash could not reach the data source: connection refused, DNS failure, or SSH tunnel down. |
+| `ai.embed_unavailable` | 503 | The embedded assistant is enabled but cannot answer: the organization has no LLM key configured (embedded assistants spend the ORGANIZATION's key, never the viewer's), or the provider call failed. Deliberately undifferentiated — the viewer is the host's customer and must not learn anything about the host's AI configuration. |
+| `service.not_ready` | 503 | Returned by `GET /api/v1/ready` when a required dependency (the app database, the cache store or the queue connection) is unavailable. Load balancers and Kubernetes readiness probes should take the instance out of rotation; `/api/v1/health` stays 200 because the process itself is alive. The per-check breakdown appears in `details.checks` only for loopback callers or a request carrying `MD_PROBE_TOKEN`. |
+| `query.timeout` | 504 | The query exceeded the configured statement timeout (`MD_STATEMENT_TIMEOUT_MS`). |
+
+Source of truth: `backend/app/Support/ErrorCodes.php` — statuses and descriptions
+live in `backend/app/Console/Commands/GenerateErrorCodesDoc.php`, and
+`tests/Feature/ErrorCodesDocTest.php` fails the build when this file is stale.

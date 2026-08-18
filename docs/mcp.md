@@ -1,0 +1,149 @@
+# MCP Gateway — letting an agent drive mad-dash
+
+> Built on [laravel/mcp](https://github.com/laravel/mcp), pinned to **0.9.4**.
+> The 1.0 betas implement a draft protocol (`2026-07-28`) that drops the
+> `initialize` handshake, which current MCP clients — Claude Code included —
+> cannot negotiate: they connect and then see zero tools. 0.9.4 speaks the
+> standard `2025-06-18` / `2025-11-25` versions. Verify with `claude mcp list`
+> AND an actual tool call; "✔ Connected" alone does not prove tools registered.
+>
+> This is the channel for
+> **external** agents — Claude Code, an IDE, a script. The chat dock inside the
+> studio is a different thing entirely (`routes/api/ai.php`); this is
+> `routes/ai.php`.
+
+An MCP client connected here can explore a database, write and validate widget
+specs, assemble a dashboard, publish it and hand back a shareable link — the same
+operations a human performs in the studio, through the same services, with the
+same permissions.
+
+## 1. Mint a token
+
+Settings › **MCP**, as an organization admin.
+
+A token is **bound to one organization**, so the client never has to say which
+one it means. It also runs **as the person who created it**: the same access
+grants, the same role. A token can never do something its owner could not, and it
+stops working the moment that person leaves the organization.
+
+The secret is shown **exactly once**. The server keeps only its SHA-256, so a
+lost token is re-minted, never recovered.
+
+### The allowlist
+
+Every token carries the list of tools it may call. It starts at the safe set —
+everything that cannot destroy work. `delete_widget`, `delete_dashboard` and
+`delete_dataset` are unticked until you tick them, and a token that reaches for
+one it was not granted gets a plain refusal:
+
+```json
+{ "error": { "code": "auth.forbidden",
+             "details": { "tool": "delete_widget", "reason": "tool_not_allowed" } } }
+```
+
+Deletes also require an explicit `confirm: true` argument on top of the
+allowlist. Two locks, because an agent that misunderstands is not rare.
+
+## 2. Connect the client
+
+The settings screen prints both forms with the real endpoint filled in.
+
+```bash
+claude mcp add --transport http mad-dash https://your-host/mcp/v1 \
+  --header "Authorization: Bearer mdmcp_…"
+```
+
+Or in `.mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "mad-dash": {
+      "type": "http",
+      "url": "https://your-host/mcp/v1",
+      "headers": { "Authorization": "Bearer mdmcp_…" }
+    }
+  }
+}
+```
+
+Set `MD_MCP_URL` when the API is served from a different origin than the studio
+SPA; it defaults to `APP_URL`. (`MD_STUDIO_URL` is deliberately **not** used here
+— that one is where a human clicks.)
+
+## 3. What the agent can do
+
+29 tools. Roles are enforced per tool, so a `viewer` token reads and a token
+whose owner is an `editor` can build and publish.
+
+| Group | Tools |
+|---|---|
+| Orientation | `whoami`, `search` |
+| Connections | `list_data_sources`, `get_data_source_schema`, `run_sql`, `test_data_source` |
+| Semantic models | `list_datasets`, `get_dataset`, `create_dataset`, `update_dataset`, `delete_dataset` |
+| Widgets | `list_widgets`, `get_widget`, `preview_widget`, `create_widget`, `update_widget`, `render_widget`, `delete_widget` |
+| Dashboards | `list_dashboards`, `get_dashboard`, `create_dashboard`, `update_dashboard`, `publish_dashboard`, `list_dashboard_versions`, `rollback_dashboard`, `delete_dashboard` |
+| Sharing | `share_dashboard`, `revoke_public_link`, `create_embed_token` |
+
+Two of these carry most of the weight:
+
+- **`preview_widget`** builds a spec **without saving it** and returns either the
+  rendered block or the exact validation error. It is how an agent converges on a
+  correct spec instead of persisting a broken one.
+- **`share_dashboard`** publishes if needed and returns the `/p/{token}` URL —
+  "send me a test link" in one call.
+
+Creating or editing a **database connection is deliberately absent**: credentials
+do not travel through an agent. Set connections up once in the UI.
+
+### Resources
+
+Served at handshake so the model does not have to guess:
+
+- `mad-dash://reference/widget-spec` — kinds, per-type `map`, the visualization
+  catalog, the `display.style` keys. Generated from `BlockBuilder::TYPES`, with a
+  test that fails if a visualization is added and left undocumented.
+- `mad-dash://reference/dashboard-layout` — `{tabs, items}`, geometry, caps, text
+  cards, per-card style, filters.
+- `mad-dash://reference/errors` — the stable error catalog and what to do about
+  each code.
+
+### Prompt
+
+`build_dashboard` — a guided run: explore → `run_sql` → preview until valid →
+create → lay out → publish → share.
+
+> **Dev note.** `share_dashboard` builds its URL from `MD_STUDIO_URL` (falling
+> back to `APP_URL`), which is where a HUMAN opens the page. Under `dev.sh` the
+> studio runs on `:8300` while `APP_URL` is `:8000`, so set
+> `MD_STUDIO_URL=http://localhost:8300` in `backend/.env` or the links the agent
+> hands you will not open.
+
+## 4. Audit
+
+Every call is recorded against the token that made it: tool, outcome, duration,
+error code and a redacted argument summary. Read it in Settings › MCP under
+**Log**. Secrets are stripped and large documents collapse to their size — the
+question it answers is "which widget did it touch", not "replay the session".
+
+Revoking keeps the rows: "which token did this" has to survive the revocation.
+
+## Security model
+
+- The token is the credential **and** the tenant. There is no `X-Organization`
+  header to spoof.
+- Every failure to authenticate is the same undifferentiated 401 — unknown,
+  revoked and expired are indistinguishable, so the endpoint is not an oracle for
+  probing token validity.
+- Tools run through the same `AccessPolicy` as the HTTP API: a restricted data
+  source is **absent**, not forbidden, so a by-ulid probe returns the ordinary
+  `resource.not_found`.
+- `run_sql` goes through `SqlGuard` like every other query path — one read-only
+  statement, no DML, no DDL. Prompt injection cannot turn it into a write channel.
+- Rate limited by token (`md-mcp`, 300/min) — a runaway-loop backstop, not a
+  pacing mechanism.
+
+## Related docs
+
+[Architecture](architecture.md) · [Embedding](embedding.md) ·
+[Semantic layer](semantic-layer.md) · [API error codes](api-errors.md)

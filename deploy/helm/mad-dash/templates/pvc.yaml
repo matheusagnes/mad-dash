@@ -1,0 +1,22 @@
+{{- if and .Values.persistence.enabled (not .Values.persistence.existingClaim) }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "mad-dash.fullname" . }}-data
+  labels:
+    {{- include "mad-dash.labels" . | nindent 4 }}
+  annotations:
+    # Kept across `helm uninstall`: this volume holds every CSV upload and
+    # every materialized dataset. Losing it to a mistyped command is not a
+    # recoverable mistake.
+    helm.sh/resource-policy: keep
+spec:
+  accessModes:
+    - {{ .Values.persistence.accessMode }}
+  resources:
+    requests:
+      storage: {{ .Values.persistence.size }}
+  {{- with .Values.persistence.storageClass }}
+  storageClassName: {{ . }}
+  {{- end }}
+{{- end }}

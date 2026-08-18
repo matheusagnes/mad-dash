@@ -1,0 +1,138 @@
+/**
+ * Studio i18n — static bundles (no lazy HTTP loading; each locale is ~25KB).
+ * pt-BR is the product default; en and es are fallback-complete mirrors
+ * enforced by scripts/check-i18n.mjs (identical key sets across all three).
+ * The embed entry has its OWN instance in src/embed/i18n.ts and must never
+ * import this module.
+ */
+import i18n from 'i18next';
+import LanguageDetector from 'i18next-browser-languagedetector';
+import { initReactI18next } from 'react-i18next';
+import { setBlockLocale } from '@/shared/blocks/format';
+import { setEventMarkerStrings } from '@/shared/blocks/annotations';
+import en from './en.json';
+import es from './es.json';
+import ptBR from './pt-BR.json';
+
+export const SUPPORTED_LOCALES = ['pt-BR', 'en', 'es'] as const;
+export type Locale = (typeof SUPPORTED_LOCALES)[number];
+
+export const resources = {
+  'pt-BR': ptBR,
+  en,
+  es,
+} as const;
+
+void i18n
+  .use(LanguageDetector)
+  .use(initReactI18next)
+  .init({
+    resources,
+    fallbackLng: 'pt-BR',
+    supportedLngs: [...SUPPORTED_LOCALES],
+    defaultNS: 'common',
+    ns: [
+      'common',
+      'auth',
+      'connections',
+      'models',
+      'builder',
+      // Ad-hoc exploration ("perguntar sem salvar") — the /explore surface.
+      'explore',
+      // "Explorar dados": the data browser (/browse) and the deterministic
+      // auto-dashboard it generates.
+      'browse',
+      'xray',
+      'dash',
+      'embed',
+      'errors',
+      'assistant',
+      'notifications',
+      // Notification CHANNELS (settings panel + the pickers inside the
+      // subscription/alert dialogs) — separate from `notifications`, which is
+      // about the schedules and thresholds themselves.
+      'channels',
+      'settings',
+      // Chrome that only exists below the desktop breakpoint (nav drawer,
+      // filter sheet, the editor's device preview).
+      'mobile',
+      // Shared by the two Monaco surfaces (widget SQL builder + sql-mode
+      // model builder): snippets and query history.
+      'sql',
+      // Soft deletes made visible: the /lixeira screen and the copy the
+      // delete confirmations borrow from it.
+      'trash',
+      // Timelines & events: the /linhas-do-tempo screen, the "marcar evento
+      // aqui" flow on a chart and the per-dashboard toggle.
+      'timelines',
+      // Server-side query history: the editors' "Histórico" panel and the
+      // admin performance panel in Settings.
+      'queryHistory',
+      // Lineage & impact analysis: the "Uso e dependências" panels, the
+      // impact notices in delete confirmations and the /linhagem graph.
+      'lineage',
+      // Caching policies (org / connection / dashboard), the warm-up button
+      // and the cache-health rollup in Settings › Uso.
+      'cache',
+      // Dataset persistence: the materialization panel on the model builder
+      // and the freshness badge it puts on every widget built from one.
+      'datasets',
+      // Pre-aggregations: the rollup panel on the model builder, its
+      // usage-derived suggestions, and the "respondido por pré-agregação"
+      // badge the builder and the dashboard cells draw.
+      'rollups',
+      // Models as code: the export/import panel in Settings that turns the
+      // semantic layer into reviewable YAML.
+      'semanticCode',
+      // Table metadata admin: display names, hidden columns, semantic types
+      // and FK label remapping over a RAW connection (Settings › Metadados).
+      'metadata',
+      // Navigation & trust: favorites, pinned items, "vistos recentemente"
+      // and the verified badge (with its expiry copy).
+      'governance',
+      // First-run setup: the /primeiros-passos checklist and the one-click
+      // sample warehouse.
+      'onboarding',
+      // Contextual help: the "?" concept popovers and the teaching copy the
+      // empty states borrow from them.
+      'help',
+      // The keyboard layer: the "?" cheat sheet and the hints menus render.
+      'shortcuts',
+      // The AI assistant OUTSIDE the studio chat: the embed/public-link
+      // switches that turn it on and the organization key that funds it.
+      'embedAssistant',
+      // Scheduled deliveries that carry an AI narrative: the subscription
+      // mode selector and its insight options.
+      'digest',
+    ],
+    interpolation: {
+      // React already escapes rendered strings.
+      escapeValue: false,
+    },
+    detection: {
+      order: ['localStorage', 'navigator'],
+      lookupLocalStorage: 'md.locale',
+      caches: ['localStorage'],
+    },
+  });
+
+/*
+ * Block renderers format numbers through their own module-level locale:
+ * src/shared/blocks may not import this instance (it is shared with the embed
+ * iframe, which runs a detached i18next), so the locale is PUSHED to it
+ * instead. Kept in sync here — once at boot and on every language change.
+ */
+setBlockLocale(i18n.language);
+i18n.on('languageChanged', setBlockLocale);
+
+/*
+ * Same side channel, same reason, for the ONE string a chart draws by itself:
+ * the "+N eventos" label of a collapsed timeline-event marker. The template
+ * keeps its `{{count}}` placeholder — the renderer fills it per marker.
+ */
+const pushMarkerStrings = () =>
+  setEventMarkerStrings({ more: i18n.t('timelines:marker.more') });
+pushMarkerStrings();
+i18n.on('languageChanged', pushMarkerStrings);
+
+export default i18n;

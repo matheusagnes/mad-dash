@@ -1,0 +1,431 @@
+/**
+ * The five things you can do next: filter → group → summarize → sort → limit.
+ *
+ * Each adder is a popover that commits ONE step and closes. Nothing here
+ * edits an existing step (that lives in the trail) and nothing commits a
+ * half-filled row: an incomplete step would only produce a query the server
+ * has to refuse.
+ */
+import { useState } from 'react';
+import { ArrowDownUp, Filter, Layers, ListFilter, Sigma } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import type { CatalogItem } from '@/features/widgets/lib/model-fields';
+import { MODEL_FILTER_OP_KEYS, isTemporal, opsForFieldType } from '@/features/widgets/lib/model-fields';
+import { DATE_BUCKETS, type DateBucket, type ModelFilterOp } from '@/features/widgets/types';
+import { Button } from '@/shared/ui/button';
+import { Input } from '@/shared/ui/input';
+import { Label } from '@/shared/ui/label';
+import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/shared/ui/select';
+import { useExploreStore } from '../store';
+import { EXPLORE_ROW_CAP, declaredRefs } from '../lib/question-spec';
+import { fieldTypeOf, labelOf } from '../lib/catalog';
+import type { ExploreQuestion } from '../types';
+
+const NO_BUCKET = '__raw__';
+
+interface AdderProps {
+  question: ExploreQuestion;
+  catalog: CatalogItem[];
+}
+
+function AdderPopover({
+  icon: Icon,
+  label,
+  disabled,
+  children,
+  open,
+  onOpenChange,
+}: {
+  icon: typeof Filter;
+  label: string;
+  disabled?: boolean;
+  children: React.ReactNode;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  return (
+    <Popover open={open} onOpenChange={onOpenChange}>
+      <PopoverTrigger asChild>
+        <Button type="button" size="sm" variant="outline" disabled={disabled}>
+          <Icon aria-hidden className="h-4 w-4" />
+          {label}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="flex w-72 flex-col gap-3" align="start">
+        {children}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function FilterAdder({ catalog }: Pick<AdderProps, 'catalog'>) {
+  const { t } = useTranslation('explore');
+  const { t: tb } = useTranslation('builder');
+  const addStep = useExploreStore((s) => s.addStep);
+  const [open, setOpen] = useState(false);
+  const [field, setField] = useState('');
+  const [op, setOp] = useState<ModelFilterOp>('=');
+  const [value, setValue] = useState('');
+  const [value2, setValue2] = useState('');
+
+  const fields = catalog.filter((item) => item.kind === 'field');
+  const fieldType = fieldTypeOf(catalog, field);
+  const ops = opsForFieldType(fieldType);
+  const needsValue = op !== 'is_null';
+  const complete = field !== '' && (!needsValue || value.trim() !== '') &&
+    (op !== 'between' || value2.trim() !== '');
+
+  const reset = () => {
+    setField('');
+    setOp('=');
+    setValue('');
+    setValue2('');
+  };
+
+  return (
+    <AdderPopover
+      icon={Filter}
+      label={t('steps.addFilter')}
+      disabled={fields.length === 0}
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) reset();
+      }}
+    >
+      <div className="flex flex-col gap-1.5">
+        <Label>{tb('modelFilters.field')}</Label>
+        <Select
+          value={field}
+          onValueChange={(next) => {
+            setField(next);
+            setOp(opsForFieldType(fieldTypeOf(catalog, next))[0] ?? '=');
+          }}
+        >
+          <SelectTrigger aria-label={tb('modelFilters.field')}>
+            <SelectValue placeholder={tb('modelFilters.pickField')} />
+          </SelectTrigger>
+          <SelectContent>
+            {fields.map((item) => (
+              <SelectItem key={item.name} value={item.name}>
+                {item.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <Label>{tb('modelFilters.op')}</Label>
+        <Select value={op} onValueChange={(next) => setOp(next as ModelFilterOp)}>
+          <SelectTrigger aria-label={tb('modelFilters.op')}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {ops.map((entry) => (
+              <SelectItem key={entry} value={entry}>
+                {tb(`modelFilters.ops.${MODEL_FILTER_OP_KEYS[entry]}`)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      {needsValue && (
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="explore-filter-value">
+            {op === 'between' ? tb('modelFilters.valueFrom') : tb('modelFilters.value')}
+          </Label>
+          <Input
+            id="explore-filter-value"
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            placeholder={op === 'in' ? tb('modelFilters.valueList') : ''}
+          />
+        </div>
+      )}
+      {op === 'between' && (
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="explore-filter-value2">{tb('modelFilters.valueTo')}</Label>
+          <Input
+            id="explore-filter-value2"
+            value={value2}
+            onChange={(e) => setValue2(e.target.value)}
+          />
+        </div>
+      )}
+
+      <Button
+        type="button"
+        size="sm"
+        disabled={!complete}
+        onClick={() => {
+          addStep({ kind: 'filter', field, fieldType, op, value, value2 });
+          setOpen(false);
+          reset();
+        }}
+      >
+        {t('steps.apply')}
+      </Button>
+    </AdderPopover>
+  );
+}
+
+function GroupAdder({ question, catalog }: AdderProps) {
+  const { t } = useTranslation('explore');
+  const { t: tb } = useTranslation('builder');
+  const addStep = useExploreStore((s) => s.addStep);
+  const [open, setOpen] = useState(false);
+  const [field, setField] = useState('');
+  const [bucket, setBucket] = useState<string>(NO_BUCKET);
+
+  const grouped = new Set(
+    question.steps.filter((step) => step.kind === 'group').map((step) => step.field),
+  );
+  const fields = catalog.filter((item) => item.kind === 'field' && !grouped.has(item.name));
+  const temporal = field !== '' && isTemporal(fieldTypeOf(catalog, field));
+
+  return (
+    <AdderPopover
+      icon={Layers}
+      label={t('steps.addGroup')}
+      disabled={fields.length === 0}
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) {
+          setField('');
+          setBucket(NO_BUCKET);
+        }
+      }}
+    >
+      <div className="flex flex-col gap-1.5">
+        <Label>{t('steps.groupField')}</Label>
+        <Select value={field} onValueChange={setField}>
+          <SelectTrigger aria-label={t('steps.groupField')}>
+            <SelectValue placeholder={tb('modelFilters.pickField')} />
+          </SelectTrigger>
+          <SelectContent>
+            {fields.map((item) => (
+              <SelectItem key={item.name} value={item.name}>
+                {item.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      {temporal && (
+        <div className="flex flex-col gap-1.5">
+          <Label>{tb('dimension.bucket')}</Label>
+          <Select value={bucket} onValueChange={setBucket}>
+            <SelectTrigger aria-label={tb('dimension.bucket')}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={NO_BUCKET}>{t('steps.rawValues')}</SelectItem>
+              {DATE_BUCKETS.map((entry: DateBucket) => (
+                <SelectItem key={entry} value={entry}>
+                  {tb(`dimension.buckets.${entry}`)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
+
+      <Button
+        type="button"
+        size="sm"
+        disabled={field === ''}
+        onClick={() => {
+          addStep({
+            kind: 'group',
+            field,
+            ...(temporal && bucket !== NO_BUCKET ? { bucket: bucket as DateBucket } : {}),
+          });
+          setOpen(false);
+          setField('');
+          setBucket(NO_BUCKET);
+        }}
+      >
+        {t('steps.apply')}
+      </Button>
+    </AdderPopover>
+  );
+}
+
+function AggregateAdder({ question, catalog }: AdderProps) {
+  const { t } = useTranslation('explore');
+  const addStep = useExploreStore((s) => s.addStep);
+  const [open, setOpen] = useState(false);
+  const [metric, setMetric] = useState('');
+
+  const used = new Set(
+    question.steps.filter((step) => step.kind === 'aggregate').map((step) => step.metric),
+  );
+  const metrics = catalog.filter((item) => item.kind === 'metric' && !used.has(item.name));
+
+  return (
+    <AdderPopover
+      icon={Sigma}
+      label={t('steps.addAggregate')}
+      disabled={metrics.length === 0}
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) setMetric('');
+      }}
+    >
+      <div className="flex flex-col gap-1.5">
+        <Label>{t('steps.metric')}</Label>
+        <Select value={metric} onValueChange={setMetric}>
+          <SelectTrigger aria-label={t('steps.metric')}>
+            <SelectValue placeholder={t('steps.pickMetric')} />
+          </SelectTrigger>
+          <SelectContent>
+            {metrics.map((item) => (
+              <SelectItem key={item.name} value={item.name}>
+                {item.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      <Button
+        type="button"
+        size="sm"
+        disabled={metric === ''}
+        onClick={() => {
+          addStep({ kind: 'aggregate', metric });
+          setOpen(false);
+          setMetric('');
+        }}
+      >
+        {t('steps.apply')}
+      </Button>
+    </AdderPopover>
+  );
+}
+
+function SortAdder({ question, catalog }: AdderProps) {
+  const { t } = useTranslation('explore');
+  const addStep = useExploreStore((s) => s.addStep);
+  const [open, setOpen] = useState(false);
+  const [ref, setRef] = useState('');
+  const [dir, setDir] = useState<'asc' | 'desc'>('desc');
+
+  const refs = declaredRefs(question.steps);
+
+  return (
+    <AdderPopover
+      icon={ArrowDownUp}
+      label={t('steps.addSort')}
+      disabled={refs.length === 0}
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) setRef('');
+      }}
+    >
+      <div className="flex flex-col gap-1.5">
+        <Label>{t('steps.sortRef')}</Label>
+        <Select value={ref} onValueChange={setRef}>
+          <SelectTrigger aria-label={t('steps.sortRef')}>
+            <SelectValue placeholder={t('steps.pickRef')} />
+          </SelectTrigger>
+          <SelectContent>
+            {refs.map((entry) => (
+              <SelectItem key={entry} value={entry}>
+                {labelOf(catalog, entry)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <Label>{t('steps.sortDir')}</Label>
+        <Select value={dir} onValueChange={(next) => setDir(next as 'asc' | 'desc')}>
+          <SelectTrigger aria-label={t('steps.sortDir')}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="desc">{t('steps.desc')}</SelectItem>
+            <SelectItem value="asc">{t('steps.asc')}</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+      <Button
+        type="button"
+        size="sm"
+        disabled={ref === ''}
+        onClick={() => {
+          addStep({ kind: 'sort', ref, dir });
+          setOpen(false);
+          setRef('');
+        }}
+      >
+        {t('steps.apply')}
+      </Button>
+    </AdderPopover>
+  );
+}
+
+function LimitAdder() {
+  const { t } = useTranslation('explore');
+  const addStep = useExploreStore((s) => s.addStep);
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState('10');
+
+  const n = Number(text);
+  const valid = Number.isFinite(n) && n >= 1;
+
+  return (
+    <AdderPopover
+      icon={ListFilter}
+      label={t('steps.addLimit')}
+      open={open}
+      onOpenChange={setOpen}
+    >
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="explore-limit">{t('steps.limitRows', { cap: EXPLORE_ROW_CAP })}</Label>
+        <Input
+          id="explore-limit"
+          inputMode="numeric"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+        />
+      </div>
+      <Button
+        type="button"
+        size="sm"
+        disabled={!valid}
+        onClick={() => {
+          addStep({ kind: 'limit', n: Math.trunc(n) });
+          setOpen(false);
+        }}
+      >
+        {t('steps.apply')}
+      </Button>
+    </AdderPopover>
+  );
+}
+
+export function StepAdders({ question, catalog }: AdderProps) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <FilterAdder catalog={catalog} />
+      <GroupAdder question={question} catalog={catalog} />
+      <AggregateAdder question={question} catalog={catalog} />
+      <SortAdder question={question} catalog={catalog} />
+      <LimitAdder />
+    </div>
+  );
+}

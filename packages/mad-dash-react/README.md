@@ -1,0 +1,202 @@
+# `@mad-dash/react`
+
+React SDK for embedding [mad-dash](../../README.md) dashboards. It owns the
+`postMessage` handshake, credential rotation, live theming and auto-height, so
+your app only has to answer one question: *which dashboard, for which viewer?*
+
+Dependency-free — React `>=18` is the only (peer) requirement.
+
+```tsx
+import { MadDashDashboard, useMadDashToken } from '@mad-dash/react';
+```
+
+## Install
+
+```bash
+npm install @mad-dash/react
+```
+
+This package is not part of an npm workspace. To build it from a checkout:
+
+```bash
+cd packages/mad-dash-react
+npm install
+npm run build      # dist/index.js (esm) + dist/index.cjs + dist/index.d.ts
+npm test
+```
+
+## Quickstart
+
+Embedding is a two-sided flow: **your server** mints a short-lived, dashboard-scoped
+token; **your client** hands it to the iframe. The SDK covers the client half.
+
+### 1. Mint the token on your server
+
+The mint endpoint requires a mad-dash PAT with editor+ role. That PAT must never
+reach a browser, so put a thin endpoint of your own in front of it:
+
+```ts
+// POST /api/embed-token  (your backend — Express shown, any stack works)
+app.post('/api/embed-token', requireYourOwnAuth, async (req, res) => {
+  const upstream = await fetch(
+    `${process.env.MAD_DASH_URL}/api/v1/dashboards/${req.body.dashboard}/embed-token`,
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${process.env.MAD_DASH_API_TOKEN}`, // server-side only
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        ttl: 600,
+        subject: `user-${req.user.id}`,
+        // Row-level security: derive this from YOUR session, never from the client.
+        params: { customer_id: req.user.customerId },
+        allow: ['date_range'],
+      }),
+    },
+  );
+  const { data } = await upstream.json();
+  res.json({ token: data.token, expiresIn: data.expiresIn });
+});
+```
+
+### 2. Render the dashboard on your client
+
+```tsx
+import { MadDashDashboard, useMadDashToken } from '@mad-dash/react';
+
+export function Analytics({ dashboardId }: { dashboardId: string }) {
+  const token = useMadDashToken(async ({ dashboard, params }) => {
+    const res = await fetch('/api/embed-token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ dashboard, params }),
+    });
+    if (!res.ok) throw new Error('Could not mint an embed token');
+    return res.json(); // { token, expiresIn }
+  });
+
+  return (
+    <MadDashDashboard
+      baseUrl="https://your-mad-dash.example.com"
+      dashboard={dashboardId}
+      token={token}
+      theme={{ mode: 'dark', accent: '#1e55e8' }}
+      locale="en"
+      onError={(e) => console.error('[mad-dash]', e.code, e.message)}
+    />
+  );
+}
+```
+
+A bare string also works for a quick spike — but it cannot be rotated, so the
+embed will simply expire when its ttl runs out:
+
+```tsx
+<MadDashDashboard baseUrl={url} dashboard={id} token={mintedServerSide} />
+```
+
+## How it works
+
+```
+mount  ──▶  <iframe src="{baseUrl}/embed.html">     ← no token, no id, no query string
+              │
+   iframe ──▶ { v:1, type:'embed:ready', capabilities }
+              │
+     SDK  ──▶ { v:1, type:'host:init', session:{apiBase, dashboardUlid, token, ttl}, theme, locale }
+              │
+   iframe ──▶ GET {apiBase}/…  with  Authorization: Bearer <token>
+```
+
+After the handshake the SDK keeps the session alive:
+
+| Trigger | Message sent |
+|---|---|
+| `theme` prop changed | `host:theme` |
+| 80% of the token ttl elapsed | `host:token` |
+| iframe reported `embed:error` code `token.expired` | `host:token` (immediate recovery) |
+| `dashboard` or `params` prop changed | `host:init` (re-mints, reloads in place) |
+
+And listens for `embed:resize` (auto-height), `embed:error`, `embed:filter` and
+`embed:navigate`.
+
+The ttl is taken from your provider's `expiresIn` / `ttl` / `expiresAt`, and
+falls back to reading the JWT's own `exp` claim — so scheduling works even if
+you only return a raw token string.
+
+## Props
+
+| Prop | Type | Default | Description |
+|---|---|---|---|
+| `baseUrl` | `string` | — | **Required.** Origin serving the embed, e.g. `https://dash.example.com`. `/embed.html` is appended; its origin is the postMessage allowlist. |
+| `dashboard` | `string` | — | **Required.** Dashboard ULID. Travels in `host:init`, never in the URL. |
+| `token` | `string \| (ctx) => Promise<string \| TokenResult>` | — | **Required.** A minted embed JWT, or a provider called for every mint. A provider is strongly preferred — it is the only form that can be rotated. |
+| `params` | `Record<string, string>` | — | Locked parameters for this viewer. Passed to the token provider so they are minted **into** the token; changing them re-mints and re-initializes. |
+| `theme` | `{ mode?: 'light' \| 'dark', accent?: string }` | — | Pushed on init, re-pushed live on change. |
+| `locale` | `string` | — | `'en'` or `'pt-BR'`. Init-time only. |
+| `apiBase` | `string` | `{baseUrl}/api/embed/v1` | Override when the API lives on another origin. |
+| `onReady` | `() => void` | — | Fired once the iframe booted and the handshake was answered. |
+| `onError` | `(e: {code, message}) => void` | — | `embed:error` payloads plus SDK-side failures (`sdk.*`). |
+| `onFilterChange` | `(filters) => void` | — | `embed:filter` — filters currently applied inside the embed. |
+| `onNavigate` | `(target) => void` | — | `embed:navigate` — a drill-down wants another dashboard. You decide. |
+| `autoResize` | `boolean` | `true` | Follow `embed:resize` and size the iframe to its content. |
+| `minHeight` | `number` | `480` | Height before the first resize, and the floor after. |
+| `className` / `style` | — | — | Applied to the iframe. `style` wins over the defaults. |
+| `iframeTitle` | `string` | `'mad-dash dashboard'` | Accessible name. |
+| `sandbox` | `string` | `allow-scripts allow-same-origin …` | `sandbox` attribute. `allow-same-origin` is required for the embed to call the API. |
+
+### Error codes
+
+Codes prefixed `sdk.` come from this package; everything else is forwarded
+verbatim from the embed.
+
+| Code | Meaning |
+|---|---|
+| `sdk.invalid_base_url` | `baseUrl` is not a parseable absolute URL. |
+| `sdk.token_failed` | The token provider threw during the initial handshake. |
+| `sdk.token_refresh_failed` | The token provider threw during a rotation. |
+| `token.expired` | The embed got a 401. The SDK auto-recovers if `token` is a provider. |
+| `embed.invalid_token` | Expired, forged, revoked or unknown token (deliberately undifferentiated). |
+
+### `useMadDashToken(fetchToken, options?)`
+
+Wraps your minting call into a stable, caching provider. It keeps a token until
+80% of its lifetime has elapsed, re-mints when the dashboard or params change,
+and coalesces concurrent calls into a single request. Failures are never cached.
+
+## Security notes
+
+- **Never expose a PAT to the browser.** `POST /api/v1/dashboards/{ulid}/embed-token`
+  requires editor+ credentials. Call it from your server and return only the
+  minted embed token. A PAT in client code grants full studio access.
+- **Derive `params` from your own session, not from client input.** Locked params
+  are the row-level-security primitive: they are minted into the token and applied
+  server-side with the highest precedence, so nothing inside the iframe can
+  override them. If the browser gets to choose them, they are not locked.
+  This is also why the SDK has no "set params" message — a browser-settable
+  locked param would defeat the whole mechanism.
+- **The token never touches the URL.** Not the query string, not the fragment,
+  not storage. It travels only in `host:init` / `host:token` and lives in the
+  iframe's memory. Keep it that way — URLs land in logs, referrers and history.
+- **postMessage is locked both ways.** The SDK only accepts events whose
+  `origin` matches `baseUrl` *and* whose `source` is its own iframe, and always
+  sends with an explicit `targetOrigin` (never `'*'`).
+- **Allow your origin.** The embed API is allowlist-only: set the dashboard's
+  `allowed_origins` (Share modal or `PUT /api/v1/dashboards/{ulid}/share`), or
+  the global `MD_EMBED_ALLOWED_ORIGINS` fallback. The iframe's own allowlist is
+  `VITE_EMBED_ALLOWED_ORIGINS` on the mad-dash build.
+- **Keep ttls short and rotate.** Tokens are revocable per `jti`
+  (`DELETE /api/v1/embed-tokens/{jti}`); a short ttl bounds the damage of a leak.
+
+## Example
+
+`example/index.html` is a zero-build host page (React via ESM CDN, the SDK's own
+ESM bundle from `../dist`). Build the package first, then serve the repo over
+HTTP and open it. See `example/README.md`.
+
+## Protocol reference
+
+The full contract, including the parts of the bridge this SDK does not use, is
+documented in [`docs/embedding.md`](../../docs/embedding.md). The iframe side
+lives in `frontend/src/shared/bridge/` and `frontend/src/embed/`; a plain-HTML
+host fixture is at `frontend/public/embed-demo.html`.

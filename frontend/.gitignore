@@ -1,0 +1,26 @@
+# Dependencies / build
+node_modules
+dist
+dist-ssr
+
+# Env — keep the example, never real values
+.env
+.env.*
+!.env.example
+
+# Test artifacts
+coverage
+playwright-report
+test-results
+e2e/.auth
+
+# Editor / OS
+.DS_Store
+*.local
+.idea
+.vscode/*
+!.vscode/extensions.json
+
+# Logs
+npm-debug.log*
+*.log

@@ -1,0 +1,69 @@
+// REST client for notifications. Two sibling resources with the same shape:
+// subscriptions hang off a dashboard, alerts off a widget.
+import { api } from '@/lib/http';
+import type {
+  AlertPayload,
+  ChannelPayload,
+  ChannelTestResult,
+  ChannelWithSecret,
+  DashboardSubscription,
+  NotificationChannel,
+  SubscriptionPayload,
+  WidgetAlert,
+} from './types';
+
+/**
+ * Subscription payloads carry the delivery `mode` (`digest` | `insight`) and
+ * the `insight` knobs on every write — the server keeps both, so flipping a
+ * schedule to the AI report and back never loses what was configured.
+ */
+export const subscriptionsApi = {
+  list: (dashboardUlid: string) =>
+    api.get<DashboardSubscription[]>(`/api/v1/dashboards/${dashboardUlid}/subscriptions`),
+
+  create: (dashboardUlid: string, payload: SubscriptionPayload) =>
+    api.post<DashboardSubscription>(`/api/v1/dashboards/${dashboardUlid}/subscriptions`, payload),
+
+  update: (dashboardUlid: string, ulid: string, payload: Partial<SubscriptionPayload>) =>
+    api.patch<DashboardSubscription>(
+      `/api/v1/dashboards/${dashboardUlid}/subscriptions/${ulid}`,
+      payload,
+    ),
+
+  remove: (dashboardUlid: string, ulid: string) =>
+    api.delete<null>(`/api/v1/dashboards/${dashboardUlid}/subscriptions/${ulid}`),
+};
+
+export const alertsApi = {
+  list: (widgetUlid: string) => api.get<WidgetAlert[]>(`/api/v1/widgets/${widgetUlid}/alerts`),
+
+  create: (widgetUlid: string, payload: AlertPayload) =>
+    api.post<WidgetAlert>(`/api/v1/widgets/${widgetUlid}/alerts`, payload),
+
+  update: (widgetUlid: string, ulid: string, payload: Partial<AlertPayload>) =>
+    api.patch<WidgetAlert>(`/api/v1/widgets/${widgetUlid}/alerts/${ulid}`, payload),
+
+  remove: (widgetUlid: string, ulid: string) =>
+    api.delete<null>(`/api/v1/widgets/${widgetUlid}/alerts/${ulid}`),
+};
+
+/**
+ * Channels are ORGANIZATION-level, not per dashboard/widget — hence a flat
+ * resource. Reading is open to every member (the pickers need it); writing and
+ * test-sending are admin-only server-side.
+ */
+export const channelsApi = {
+  list: () => api.get<NotificationChannel[]>('/api/v1/notification-channels'),
+
+  create: (payload: ChannelPayload) =>
+    api.post<ChannelWithSecret>('/api/v1/notification-channels', payload),
+
+  update: (ulid: string, payload: Partial<ChannelPayload>) =>
+    api.patch<ChannelWithSecret>(`/api/v1/notification-channels/${ulid}`, payload),
+
+  remove: (ulid: string) => api.delete<null>(`/api/v1/notification-channels/${ulid}`),
+
+  /** Real delivery. Resolves with `{ok:false}` on a failed send — not a throw. */
+  test: (ulid: string) =>
+    api.post<ChannelTestResult>(`/api/v1/notification-channels/${ulid}/test`),
+};

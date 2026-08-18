@@ -1,0 +1,377 @@
+/**
+ * Client-side mirror of the backend DatasetValidator (fast feedback only —
+ * the server re-validates everything, including expression parsing, which
+ * the client cannot do). Built with a translator so messages are localized;
+ * `t` must be bound to the 'models' namespace.
+ *
+ * Mirrored rules:
+ * - identifier regex ^[A-Za-z_][A-Za-z0-9_]*$ on aliases/field/metric names
+ * - primary + join endpoints must be declared aliases; every table reachable
+ *   from primary through the join graph
+ * - unique aliases / field names / metric names
+ * - agg enum; the '*' pseudo-field only with `count`
+ * - caps: 32 tables / 200 fields / 100 metrics
+ * Fan-out metadata is checked for SHAPE only (`key` is a non-empty list of
+ * distinct columns, `cardinality` is one|many). A missing key is a warning
+ * the Joins tab renders inline, never a save blocker: the server only
+ * refuses at QUERY time, and only for a query that actually fans out.
+ */
+import type { TFunction } from 'i18next';
+import { z } from 'zod';
+import { extractPlaceholders, paramDiff } from '@/features/widgets/lib/sql-params';
+import { IDENTIFIER_RE, unreachableAliases } from './lib/definition';
+import {
+  CURRENCIES,
+  DATASET_PARAM_TYPES,
+  FIELD_TYPES,
+  FILTER_OPS,
+  JOIN_CARDINALITIES,
+  JOIN_TYPES,
+  METRIC_AGGS,
+  SEMANTIC_TYPES,
+  isCalculatedField,
+  isNumericSemanticType,
+} from './types';
+import type { DatasetDefinition, FieldSemantics, FieldType, NamedMetric } from './types';
+
+export const DATASET_CAPS = { tables: 32, fields: 200, metrics: 100, keyColumns: 8 } as const;
+
+/** Optional display-semantics keys, identical on every field shape. */
+const semanticShape = {
+  semanticType: z.enum(SEMANTIC_TYPES).optional(),
+  formatOptions: z
+    .object({
+      currency: z.enum(CURRENCIES).optional(),
+      decimals: z.number().int().min(0).max(6).optional(),
+      compact: z.boolean().optional(),
+    })
+    .optional(),
+};
+
+/**
+ * Pairing rules the backend enforces on semanticType/formatOptions:
+ * - currency|percent|quantity only on `number`, country|url|email|identifier
+ *   only on `string`
+ * - formatOptions requires a semanticType, and only a NUMERIC one
+ * - formatOptions.currency requires semanticType === 'currency'
+ */
+function refineSemantics(
+  field: FieldSemantics & { type: FieldType },
+  ctx: z.RefinementCtx,
+  t: TFunction<'models'>,
+): void {
+  const { semanticType, formatOptions } = field;
+
+  if (semanticType !== undefined) {
+    const numeric = isNumericSemanticType(semanticType);
+    const requiredType = numeric ? 'number' : 'string';
+    if (field.type !== requiredType) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['semanticType'],
+        message: t(
+          numeric ? 'validation.semanticTypeNumberOnly' : 'validation.semanticTypeStringOnly',
+          { semanticType: t(`semanticTypes.${semanticType}`) },
+        ),
+      });
+    }
+  }
+
+  if (formatOptions === undefined) return;
+
+  if (semanticType === undefined) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['formatOptions'],
+      message: t('validation.formatOptionsNeedSemanticType'),
+    });
+  } else if (!isNumericSemanticType(semanticType)) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['formatOptions'],
+      message: t('validation.formatOptionsNumericOnly'),
+    });
+  }
+
+  if (formatOptions.currency !== undefined && semanticType !== 'currency') {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['formatOptions', 'currency'],
+      message: t('validation.currencyNeedsCurrencyType'),
+    });
+  }
+}
+
+export function calculatedFieldSchema(t: TFunction<'models'>) {
+  return z
+    .object({
+      name: z.string().regex(IDENTIFIER_RE, t('validation.identifier')),
+      label: z.string().trim().min(1, t('validation.labelRequired')),
+      type: z.enum(FIELD_TYPES),
+      expression: z.string().trim().min(1, t('validation.expressionRequired')),
+      ...semanticShape,
+    })
+    .superRefine((field, ctx) => refineSemantics(field, ctx, t));
+}
+
+export function namedMetricSchema(t: TFunction<'models'>) {
+  return z.object({
+    name: z.string().regex(IDENTIFIER_RE, t('validation.identifier')),
+    label: z.string().trim().min(1, t('validation.labelRequired')),
+    agg: z.enum(METRIC_AGGS),
+    field: z.string().min(1, t('validation.fieldRequired')),
+    filter: z
+      .array(
+        z.object({
+          field: z.string().regex(IDENTIFIER_RE, t('validation.identifier')),
+          op: z.enum(FILTER_OPS),
+          value: z.unknown().optional(),
+        }),
+      )
+      .optional(),
+  });
+}
+
+/** Duplicate-name check over fields; returns the declared-name set. */
+function refineFieldNames(
+  fields: ReadonlyArray<{ name: string }>,
+  ctx: z.RefinementCtx,
+  t: TFunction<'models'>,
+): Set<string> {
+  const fieldNames = new Set<string>();
+  fields.forEach((field, index) => {
+    if (fieldNames.has(field.name)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['fields', index, 'name'],
+        message: t('validation.duplicateField', { name: field.name }),
+      });
+    }
+    fieldNames.add(field.name);
+  });
+  return fieldNames;
+}
+
+/** Metric rules shared by both bases: dup names, '*'-only-count, field refs. */
+function refineMetrics(
+  metrics: readonly NamedMetric[],
+  fieldNames: ReadonlySet<string>,
+  ctx: z.RefinementCtx,
+  t: TFunction<'models'>,
+): void {
+  const metricNames = new Set<string>();
+  metrics.forEach((metric, index) => {
+    if (metricNames.has(metric.name)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['metrics', index, 'name'],
+        message: t('validation.duplicateMetric', { name: metric.name }),
+      });
+    }
+    metricNames.add(metric.name);
+
+    if (metric.field === '*') {
+      if (metric.agg !== 'count') {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['metrics', index, 'field'],
+          message: t('validation.starOnlyCount'),
+        });
+      }
+    } else if (!fieldNames.has(metric.field)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['metrics', index, 'field'],
+        message: t('validation.metricFieldUnknown', { name: metric.name }),
+      });
+    }
+
+    (metric.filter ?? []).forEach((row, rowIndex) => {
+      if (!fieldNames.has(row.field)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['metrics', index, 'filter', rowIndex, 'field'],
+          message: t('validation.filterFieldUnknown', { name: metric.name }),
+        });
+      }
+    });
+  });
+}
+
+export function datasetDefinitionSchema(t: TFunction<'models'>) {
+  const identifier = z.string().regex(IDENTIFIER_RE, t('validation.identifier'));
+  const label = z.string().trim().min(1, t('validation.labelRequired'));
+
+  const table = z.object({
+    alias: identifier,
+    name: z.string().min(1),
+    schema: z.string().min(1).optional(),
+    // Fan-out key: absent or a non-empty list of distinct columns (mirror of
+    // DatasetValidator::keyColumns).
+    key: z
+      .array(z.string().min(1))
+      .min(1, t('validation.keyRequired'))
+      .max(DATASET_CAPS.keyColumns, t('validation.keyTooWide'))
+      .refine((columns) => new Set(columns).size === columns.length, t('validation.keyDuplicate'))
+      .optional(),
+  });
+
+  const join = z.object({
+    left: identifier,
+    right: identifier,
+    type: z.enum(JOIN_TYPES),
+    cardinality: z.enum(JOIN_CARDINALITIES).optional(),
+    on: z
+      .array(z.object({ left: z.string().min(1), right: z.string().min(1) }))
+      .min(1, t('validation.joinOnRequired')),
+  });
+
+  const columnField = z
+    .object({
+      name: identifier,
+      label,
+      type: z.enum(FIELD_TYPES),
+      table: identifier,
+      column: z.string().min(1),
+      ...semanticShape,
+    })
+    .superRefine((field, ctx) => refineSemantics(field, ctx, t));
+
+  const calculatedField = calculatedFieldSchema(t);
+
+  return z
+    .object({
+      primary: identifier,
+      tables: z.array(table).min(1, t('validation.tablesRequired')).max(DATASET_CAPS.tables),
+      joins: z.array(join),
+      fields: z.array(z.union([columnField, calculatedField])).max(DATASET_CAPS.fields),
+      metrics: z.array(namedMetricSchema(t)).max(DATASET_CAPS.metrics),
+    })
+    .superRefine((definition, ctx) => {
+      const aliases = new Set<string>();
+      definition.tables.forEach((entry, index) => {
+        if (aliases.has(entry.alias)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['tables', index, 'alias'],
+            message: t('validation.duplicateAlias', { alias: entry.alias }),
+          });
+        }
+        aliases.add(entry.alias);
+      });
+
+      if (!aliases.has(definition.primary)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['primary'],
+          message: t('validation.primaryUnknown'),
+        });
+      }
+
+      definition.joins.forEach((join, index) => {
+        for (const side of ['left', 'right'] as const) {
+          if (!aliases.has(join[side])) {
+            ctx.addIssue({
+              code: 'custom',
+              path: ['joins', index, side],
+              message: t('validation.unknownAlias', { alias: join[side] }),
+            });
+          }
+        }
+      });
+
+      const unreached = unreachableAliases(definition as DatasetDefinition);
+      if (unreached.length > 0 && aliases.has(definition.primary)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['joins'],
+          message: t('validation.unjoinedTables', { aliases: unreached.join(', ') }),
+        });
+      }
+
+
+      const fieldNames = refineFieldNames(definition.fields, ctx, t);
+      definition.fields.forEach((field, index) => {
+        if (!isCalculatedField(field) && !aliases.has(field.table)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['fields', index, 'table'],
+            message: t('validation.fieldTableUnknown', { name: field.name }),
+          });
+        }
+      });
+
+      refineMetrics(definition.metrics, fieldNames, ctx, t);
+    });
+}
+
+/**
+ * SQL-based definition mirror. `engine` feeds the placeholder walker
+ * (dollar-quoting is pgsql-only); the placeholder-set check mirrors the
+ * backend exactly — `:name` uses and declared params must be the same set
+ * (server 422s with details.missing/undeclared otherwise).
+ */
+export function sqlDatasetDefinitionSchema(t: TFunction<'models'>, engine?: string | null) {
+  const sqlColumnField = z
+    .object({
+      name: z.string().regex(IDENTIFIER_RE, t('validation.identifier')),
+      label: z.string().trim().min(1, t('validation.labelRequired')),
+      type: z.enum(FIELD_TYPES),
+      column: z.string().min(1),
+      ...semanticShape,
+    })
+    .superRefine((field, ctx) => refineSemantics(field, ctx, t));
+
+  const param = z.object({
+    name: z.string().regex(IDENTIFIER_RE, t('validation.identifier')),
+    type: z.enum(DATASET_PARAM_TYPES),
+    default: z.union([z.string(), z.number(), z.boolean(), z.null()]).optional(),
+    required: z.boolean().optional(),
+  });
+
+  return z
+    .object({
+      base: z.literal('sql'),
+      sql: z.string().trim().min(1, t('validation.sqlRequired')),
+      params: z.array(param).optional(),
+      fields: z
+        .array(z.union([sqlColumnField, calculatedFieldSchema(t)]))
+        .min(1, t('validation.sqlFieldsRequired'))
+        .max(DATASET_CAPS.fields),
+      metrics: z.array(namedMetricSchema(t)).max(DATASET_CAPS.metrics),
+    })
+    .superRefine((definition, ctx) => {
+      const params = definition.params ?? [];
+      const declared = new Set<string>();
+      params.forEach((entry, index) => {
+        if (declared.has(entry.name)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['params', index, 'name'],
+            message: t('validation.duplicateParam', { name: entry.name }),
+          });
+        }
+        declared.add(entry.name);
+      });
+
+      const placeholders = extractPlaceholders(definition.sql, engine);
+      const diff = paramDiff(placeholders, [...declared]);
+      for (const name of diff.undeclared) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['params'],
+          message: t('validation.paramUndeclared', { name }),
+        });
+      }
+      for (const name of diff.missing) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['params'],
+          message: t('validation.paramUnused', { name }),
+        });
+      }
+
+      const fieldNames = refineFieldNames(definition.fields, ctx, t);
+      refineMetrics(definition.metrics, fieldNames, ctx, t);
+    });
+}

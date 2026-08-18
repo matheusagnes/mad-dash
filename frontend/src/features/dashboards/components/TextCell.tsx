@@ -1,0 +1,226 @@
+// Grid cell for a text / heading / callout card: markdown rendered by the
+// local, tiny renderer (lib/markdown) — dashboards deliberately do NOT pull
+// the assistant's lazy react-markdown chunk to draw a note.
+//
+// Three variants, three looks:
+//   text     boxed prose card
+//   heading  a SECTION RULE — small tracked label + hairline (the cheap
+//            alternative to a real collapsible section container)
+//   callout  the shared block banner (shared/blocks/Callout), so an authored
+//            banner is pixel-identical in the studio, the embed and a public
+//            page. The `md-blocks` wrapper is what scopes blocks-studio.css.
+//
+// View mode: read-only prose. Edit mode: ✕ / pencil in the corner + grip;
+// the pencil flips the cell into an in-place textarea with a live preview
+// beside it, committing on "Salvar" (Escape cancels, Cmd/Ctrl+Enter saves).
+import { Check, GripVertical, Pencil, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { cn } from '@/lib/cn';
+import { Callout } from '@/shared/blocks/Callout';
+import { Button } from '@/shared/ui/button';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
+import { MAX_TEXT_LENGTH, TEXT_TONES } from '../lib/layout';
+import { renderMarkdown } from '../lib/markdown';
+import type { TextItem, TextTone } from '../types';
+
+interface Props {
+  item: TextItem;
+  editMode: boolean;
+  onChange?: (
+    id: string,
+    patch: Partial<Pick<TextItem, 'text' | 'variant' | 'tone' | 'title'>>,
+  ) => void;
+  onRemove?: (id: string) => void;
+}
+
+export function TextCell({ item, editMode, onChange, onRemove }: Props) {
+  const { t } = useTranslation('dash');
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState(item.text);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  // Leaving edit mode (Done / Discard) must never strand an open editor —
+  // derived, not synchronized: there is no state to reset, only a render to
+  // not do.
+  const isEditing = editing && editMode;
+
+  const open = () => {
+    setValue(item.text);
+    setEditing(true);
+  };
+
+  const commit = () => {
+    setEditing(false);
+    if (value !== item.text) onChange?.(item.id, { text: value });
+  };
+
+  const cancel = () => {
+    setValue(item.text);
+    setEditing(false);
+  };
+
+  useEffect(() => {
+    if (isEditing) textareaRef.current?.focus();
+  }, [isEditing]);
+
+  const empty = item.text.trim() === '';
+  const emptyHint = <p className="text-sm italic text-muted-foreground">{t('text.emptyHint')}</p>;
+
+  const prose = (
+    <div
+      className={cn(
+        'space-y-2 break-words text-sm',
+        item.variant === 'heading' &&
+          'flex items-center gap-2.5 space-y-0 [&_*]:!m-0 [&_*]:!text-[11px] [&_*]:!font-extrabold [&_*]:uppercase [&_*]:tracking-[0.08em] [&_*]:!text-muted-foreground',
+      )}
+      data-testid="text-card-body"
+    >
+      {empty ? emptyHint : renderMarkdown(item.text)}
+      {item.variant === 'heading' && (
+        <span className="h-px min-w-4 flex-1 bg-border" aria-hidden="true" />
+      )}
+    </div>
+  );
+
+  const callout = (
+    <div className="md-blocks h-full" data-testid="text-card-body">
+      <Callout
+        block={{ type: 'callout', intent: item.tone ?? 'info', title: item.title, text: '' }}
+      >
+        <div className="space-y-1.5 break-words">
+          {empty ? emptyHint : renderMarkdown(item.text)}
+        </div>
+      </Callout>
+    </div>
+  );
+
+  if (isEditing) {
+    return (
+      <div className="wcell-actions flex h-full flex-col gap-2 overflow-hidden rounded-lg border border-primary bg-card p-2 shadow-sm">
+        <div className="grid min-h-0 flex-1 gap-2 sm:grid-cols-2">
+          <textarea
+            ref={textareaRef}
+            className="min-h-16 w-full resize-none rounded-md border border-input bg-background p-2 font-mono text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            value={value}
+            maxLength={MAX_TEXT_LENGTH}
+            aria-label={t('text.editorLabel')}
+            onChange={(e) => setValue(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') cancel();
+              if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) commit();
+            }}
+          />
+          <div
+            className="min-h-0 overflow-auto rounded-md border border-dashed border-border p-2"
+            aria-label={t('text.previewLabel')}
+          >
+            <div className="space-y-2 break-words text-sm">{renderMarkdown(value)}</div>
+          </div>
+        </div>
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <Select
+            value={item.variant}
+            onValueChange={(v) => onChange?.(item.id, { variant: v as TextItem['variant'] })}
+          >
+            <SelectTrigger className="h-7 w-32 text-xs" aria-label={t('text.variantLabel')}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="text">{t('text.text')}</SelectItem>
+              <SelectItem value="heading">{t('text.heading')}</SelectItem>
+              <SelectItem value="callout">{t('text.callout')}</SelectItem>
+            </SelectContent>
+          </Select>
+
+          {item.variant === 'callout' && (
+            <Select
+              value={item.tone ?? 'info'}
+              onValueChange={(v) => onChange?.(item.id, { tone: v as TextTone })}
+            >
+              <SelectTrigger className="h-7 w-28 text-xs" aria-label={t('text.toneLabel')}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {TEXT_TONES.map((tone) => (
+                  <SelectItem key={tone} value={tone}>
+                    {t(`text.tone.${tone}`)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+
+          <span className="mr-auto text-[10px] text-muted-foreground">
+            {t('text.charCount', { count: value.length, max: MAX_TEXT_LENGTH })}
+          </span>
+          <Button variant="ghost" size="sm" onClick={cancel}>
+            {t('common:cancel')}
+          </Button>
+          <Button size="sm" onClick={commit}>
+            <Check className="h-3.5 w-3.5" /> {t('text.save')}
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  // heading and callout bring their OWN chrome (a rule, a banner) — the boxed
+  // card frame would draw a second one around it.
+  const bare = item.variant !== 'text';
+
+  return (
+    <div
+      className={cn(
+        'group relative flex h-full flex-col overflow-hidden',
+        !bare && 'rounded-lg border bg-card shadow-sm',
+      )}
+    >
+      {editMode && (
+        <div className="wcell-actions absolute right-1.5 top-1.5 z-20 flex items-center gap-0.5 rounded-md border bg-card p-0.5 opacity-0 shadow-sm transition-opacity focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
+          <button
+            type="button"
+            className="grid h-6 w-6 place-items-center rounded text-muted-foreground hover:bg-secondary hover:text-foreground [@media(hover:none)]:h-11 [@media(hover:none)]:w-11"
+            title={t('text.edit')}
+            aria-label={t('text.edit')}
+            onClick={open}
+          >
+            <Pencil className="h-3 w-3" />
+          </button>
+          <button
+            type="button"
+            className="grid h-6 w-6 place-items-center rounded text-muted-foreground hover:bg-secondary hover:text-destructive [@media(hover:none)]:h-11 [@media(hover:none)]:w-11"
+            title={t('text.remove')}
+            aria-label={t('text.remove')}
+            onClick={() => onRemove?.(item.id)}
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
+      {editMode && (
+        <div className="flex min-h-6 items-center gap-2 px-3 pt-2">
+          <GripVertical
+            className="h-3.5 w-3.5 shrink-0 cursor-grab text-muted-foreground"
+            aria-hidden="true"
+          />
+          <span className="truncate text-[10px] uppercase tracking-wide text-muted-foreground">
+            {t(`text.${item.variant}`)}
+          </span>
+        </div>
+      )}
+
+      <div
+        className={cn(
+          'min-h-0 flex-1 overflow-auto',
+          bare ? 'px-1 pb-1' : 'px-3 pb-2',
+          !editMode && !bare && 'pt-3',
+          !editMode && bare && 'pt-1',
+        )}
+      >
+        {item.variant === 'callout' ? callout : prose}
+      </div>
+    </div>
+  );
+}

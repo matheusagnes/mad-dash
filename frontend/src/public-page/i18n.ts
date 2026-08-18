@@ -1,0 +1,366 @@
+/**
+ * Public-page i18n — its OWN i18next instance with inline resources, fully
+ * detached from the studio bundles, mirroring the embed entry's approach
+ * (src/embed/i18n.ts). Inline rather than src/app/i18n on purpose: a
+ * standalone entry must not pull the studio's namespace bundles just to say
+ * "Carregando…".
+ *
+ * WHOSE LANGUAGE. A published link is an ARTIFACT with an author, not a
+ * conversation with a reader: the dashboard's own title, its widget names,
+ * its axis labels and every string a human typed into it are in the
+ * workspace's language, so relabelling the chrome around them in the
+ * visitor's browser language produces "Export PDF" over `Receita mensal`.
+ * The precedence is therefore
+ *
+ *   ?lang= on the URL   an explicit, deliberate override — whoever shared the
+ *                       link (or the visitor) asked for this language;
+ *   the workspace       the language the dashboard was authored and published
+ *                       in (`locale` on the bootstrap document), which is
+ *                       what the content around the chrome is already in;
+ *   the browser         only when the workspace never chose one.
+ *
+ * The instance boots on `?lang=` / browser because the snapshot has not
+ * arrived yet; `applyPublishedLocale` adopts the workspace's choice as soon
+ * as it does — the same late-binding EmbedApp already does for host:init.
+ */
+import { createInstance } from 'i18next';
+import { initReactI18next } from 'react-i18next';
+import { setEventMarkerStrings } from '@/shared/blocks/annotations';
+import { setBlockLocale } from '@/shared/blocks/format';
+
+const resources = {
+  'pt-BR': {
+    pub: {
+      loading: 'Carregando dashboard…',
+      error: 'Não foi possível carregar o dashboard.',
+      retry: 'Tentar novamente',
+      canvas: { empty: 'Este dashboard ainda não tem widgets.' },
+      widget: {
+        error: 'Não foi possível renderizar o widget.',
+        refresh: 'Atualizar',
+        expand: 'Expandir',
+        truncated: 'parcial',
+      },
+      filter: {
+        all: 'Todos',
+        yes: 'Sim',
+        no: 'Não',
+        from: 'de',
+        to: 'até',
+        apply: 'Aplicar',
+        clear: 'Limpar filtros',
+        title: 'Filtros',
+        active_one: '{{count}} filtro ativo',
+        active_other: '{{count}} filtros ativos',
+      },
+      fs: {
+        viz: 'Visualização',
+        data: 'Dados',
+        close: 'Fechar',
+      },
+      state: {
+        goneTitle: 'Link indisponível',
+        goneDesc:
+          'Este link público não existe mais ou foi revogado. Peça um novo a quem compartilhou o dashboard.',
+      },
+      assistant: {
+        title: 'Assistente',
+        launch: 'Abrir o assistente do dashboard',
+        close: 'Fechar o assistente',
+        transcript: 'Perguntas e respostas do assistente',
+        placeholder: 'Pergunte algo sobre estes dados…',
+        send: 'Perguntar',
+        thinking: 'Pensando…',
+        retry: 'Tentar novamente',
+        emptyTitle: 'Pergunte o que quiser sobre os números deste dashboard.',
+        suggestionsLabel: 'Sugestões de perguntas',
+        suggestion1: 'Qual foi o destaque do período?',
+        suggestion2: 'O que mais chama atenção nestes números?',
+        suggestion3: 'Como está a evolução em relação ao período anterior?',
+        scope: 'O assistente lê apenas este dashboard, com os filtros que você aplicou.',
+        usageLeft_one: 'Resta {{count}} pergunta neste mês.',
+        usageLeft_other: 'Restam {{count}} perguntas neste mês.',
+        errorGeneric: 'Não foi possível responder agora.',
+        errorUnavailable: 'O assistente está indisponível no momento.',
+        errorRate: 'Muitas perguntas seguidas. Tente de novo em instantes.',
+        errorRateIn: 'Muitas perguntas seguidas. Tente de novo em {{seconds}} segundos.',
+        limitTitle: 'Limite de perguntas atingido',
+        limitBody:
+          'As perguntas deste período acabaram. A cota é renovada automaticamente no próximo período.',
+        limitBodyCount:
+          'Você já usou as {{limit}} perguntas deste {{period}}. A cota é renovada automaticamente no próximo período.',
+        period: { month: 'mês', day: 'dia', hour: 'hora' },
+      },
+      foot: {
+        version: 'versão publicada {{version}}',
+        readonly: 'Visualização pública somente leitura',
+      },
+      pdf: {
+        button: 'Exportar PDF',
+        progress: 'Gerando PDF… {{done}} de {{total}}',
+        cancel: 'Cancelar',
+        cancelled: 'Exportação cancelada.',
+        failed: 'Não foi possível gerar o PDF.',
+        generatedAt: 'Gerado em {{when}}',
+        filters: 'Filtros',
+        noFilters: 'Sem filtros aplicados',
+        chartFailed: 'Não foi possível desenhar este gráfico',
+        noData: 'Sem dados carregados',
+        page: 'Página {{page}} de {{total}}',
+        moreRows: '+{{count}} linhas não exibidas',
+      },
+      // The one string a CHART draws by itself: the collapsed event marker.
+      marker: { more: '+{{count}} eventos' },
+    },
+  },
+  en: {
+    pub: {
+      loading: 'Loading dashboard…',
+      error: 'Could not load the dashboard.',
+      retry: 'Try again',
+      canvas: { empty: 'This dashboard has no widgets yet.' },
+      widget: {
+        error: 'Could not render the widget.',
+        refresh: 'Refresh',
+        expand: 'Expand',
+        truncated: 'partial',
+      },
+      filter: {
+        all: 'All',
+        yes: 'Yes',
+        no: 'No',
+        from: 'from',
+        to: 'to',
+        apply: 'Apply',
+        clear: 'Clear filters',
+        title: 'Filters',
+        active_one: '{{count}} active filter',
+        active_other: '{{count}} active filters',
+      },
+      fs: {
+        viz: 'Visualization',
+        data: 'Data',
+        close: 'Close',
+      },
+      state: {
+        goneTitle: 'Link unavailable',
+        goneDesc:
+          'This public link no longer exists or has been revoked. Ask whoever shared the dashboard for a new one.',
+      },
+      assistant: {
+        title: 'Assistant',
+        launch: 'Open the dashboard assistant',
+        close: 'Close the assistant',
+        transcript: 'Assistant questions and answers',
+        placeholder: 'Ask anything about this data…',
+        send: 'Ask',
+        thinking: 'Thinking…',
+        retry: 'Try again',
+        emptyTitle: 'Ask anything about the numbers on this dashboard.',
+        suggestionsLabel: 'Suggested questions',
+        suggestion1: 'What stood out this period?',
+        suggestion2: 'What is most notable in these numbers?',
+        suggestion3: 'How does this compare with the previous period?',
+        scope: 'The assistant reads only this dashboard, under the filters you applied.',
+        usageLeft_one: '{{count}} question left this month.',
+        usageLeft_other: '{{count}} questions left this month.',
+        errorGeneric: 'Could not answer right now.',
+        errorUnavailable: 'The assistant is unavailable at the moment.',
+        errorRate: 'Too many questions in a row. Try again in a moment.',
+        errorRateIn: 'Too many questions in a row. Try again in {{seconds}} seconds.',
+        limitTitle: 'Question limit reached',
+        limitBody:
+          'This period’s questions are used up. The allowance renews automatically next period.',
+        limitBodyCount:
+          'You have used all {{limit}} questions for this {{period}}. The allowance renews automatically next period.',
+        period: { month: 'month', day: 'day', hour: 'hour' },
+      },
+      foot: {
+        version: 'published version {{version}}',
+        readonly: 'Read-only public view',
+      },
+      pdf: {
+        button: 'Export PDF',
+        progress: 'Building PDF… {{done}} of {{total}}',
+        cancel: 'Cancel',
+        cancelled: 'Export cancelled.',
+        failed: 'Could not build the PDF.',
+        generatedAt: 'Generated {{when}}',
+        filters: 'Filters',
+        noFilters: 'No filters applied',
+        chartFailed: 'This chart could not be drawn',
+        noData: 'No data loaded',
+        page: 'Page {{page}} of {{total}}',
+        moreRows: '+{{count}} rows not shown',
+      },
+      marker: { more: '+{{count}} events' },
+    },
+  },
+  es: {
+    pub: {
+      loading: 'Cargando dashboard…',
+      error: 'No se pudo cargar el dashboard.',
+      retry: 'Intentar de nuevo',
+      canvas: { empty: 'Este dashboard todavía no tiene widgets.' },
+      widget: {
+        error: 'No se pudo renderizar el widget.',
+        refresh: 'Actualizar',
+        expand: 'Expandir',
+        truncated: 'parcial',
+      },
+      filter: {
+        all: 'Todos',
+        yes: 'Sí',
+        no: 'No',
+        from: 'de',
+        to: 'hasta',
+        apply: 'Aplicar',
+        clear: 'Limpiar filtros',
+        title: 'Filtros',
+        active_one: '{{count}} filtro activo',
+        active_other: '{{count}} filtros activos',
+      },
+      fs: {
+        viz: 'Visualización',
+        data: 'Datos',
+        close: 'Cerrar',
+      },
+      state: {
+        goneTitle: 'Enlace no disponible',
+        goneDesc:
+          'Este enlace público ya no existe o fue revocado. Pídele uno nuevo a quien compartió el dashboard.',
+      },
+      assistant: {
+        title: 'Asistente',
+        launch: 'Abrir el asistente del dashboard',
+        close: 'Cerrar el asistente',
+        transcript: 'Preguntas y respuestas del asistente',
+        placeholder: 'Pregunta lo que quieras sobre estos datos…',
+        send: 'Preguntar',
+        thinking: 'Pensando…',
+        retry: 'Intentar de nuevo',
+        emptyTitle: 'Pregunta lo que quieras sobre los números de este dashboard.',
+        suggestionsLabel: 'Preguntas sugeridas',
+        suggestion1: '¿Qué se destacó en el período?',
+        suggestion2: '¿Qué llama más la atención en estos números?',
+        suggestion3: '¿Cómo va la evolución frente al período anterior?',
+        scope: 'El asistente lee solo este dashboard, con los filtros que aplicaste.',
+        usageLeft_one: 'Queda {{count}} pregunta este mes.',
+        usageLeft_other: 'Quedan {{count}} preguntas este mes.',
+        errorGeneric: 'No se pudo responder ahora.',
+        errorUnavailable: 'El asistente no está disponible en este momento.',
+        errorRate: 'Demasiadas preguntas seguidas. Inténtalo de nuevo en un momento.',
+        errorRateIn: 'Demasiadas preguntas seguidas. Inténtalo de nuevo en {{seconds}} segundos.',
+        limitTitle: 'Límite de preguntas alcanzado',
+        limitBody:
+          'Se acabaron las preguntas de este período. La cuota se renueva automáticamente en el próximo período.',
+        limitBodyCount:
+          'Ya usaste las {{limit}} preguntas de este {{period}}. La cuota se renueva automáticamente en el próximo período.',
+        period: { month: 'mes', day: 'día', hour: 'hora' },
+      },
+      foot: {
+        version: 'versión publicada {{version}}',
+        readonly: 'Vista pública de solo lectura',
+      },
+      pdf: {
+        button: 'Exportar PDF',
+        progress: 'Generando PDF… {{done}} de {{total}}',
+        cancel: 'Cancelar',
+        cancelled: 'Exportación cancelada.',
+        failed: 'No se pudo generar el PDF.',
+        generatedAt: 'Generado el {{when}}',
+        filters: 'Filtros',
+        noFilters: 'Sin filtros aplicados',
+        chartFailed: 'No se pudo dibujar este gráfico',
+        noData: 'Sin datos cargados',
+        page: 'Página {{page}} de {{total}}',
+        moreRows: '+{{count}} filas no mostradas',
+      },
+      marker: { more: '+{{count}} eventos' },
+    },
+  },
+} as const;
+
+/** The `?lang=` override, or null when the URL asks for nothing. */
+export function requestedLocale(search = ''): string | null {
+  const raw = (new URLSearchParams(search).get('lang') ?? '').trim();
+  return raw === '' ? null : raw;
+}
+
+/**
+ * The winning tag, before it is collapsed onto a bundle: `?lang=`, then the
+ * workspace's publishing language, then the browser. See the module docblock
+ * for why the workspace outranks the visitor.
+ */
+function preferredTag(search: string, navigatorLanguage: string, orgLocale?: string | null): string {
+  const requested = requestedLocale(search);
+  if (requested !== null) return requested;
+
+  const workspace = (orgLocale ?? '').trim();
+
+  return workspace !== '' ? workspace : navigatorLanguage.trim();
+}
+
+/**
+ * Which BUNDLE to speak. Only the primary subtag decides, so 'pt', 'pt-PT',
+ * 'es-MX' and 'es-419' all land on the language they speak; anything we do
+ * not translate falls back to en.
+ */
+export function detectLocale(
+  search = '',
+  navigatorLanguage = '',
+  orgLocale?: string | null,
+): keyof typeof resources {
+  const requested = preferredTag(search, navigatorLanguage, orgLocale).toLowerCase();
+  if (requested.startsWith('pt')) return 'pt-BR';
+  if (requested.startsWith('es')) return 'es';
+  return 'en';
+}
+
+/**
+ * The tag Intl should format numbers with — the RAW request ('es-MX', 'en-GB'),
+ * not the collapsed bundle tag: a Mexican visitor reads the Spanish copy but
+ * still expects "1,234.56". An unparseable tag is harmless, `formatNumber`
+ * already falls back on a bad locale.
+ */
+export function formattingLocale(
+  search = '',
+  navigatorLanguage = '',
+  orgLocale?: string | null,
+): string {
+  const requested = preferredTag(search, navigatorLanguage, orgLocale);
+  return requested !== '' ? requested : detectLocale(search, navigatorLanguage, orgLocale);
+}
+
+export const publicI18n = createInstance();
+
+void publicI18n.use(initReactI18next).init({
+  resources,
+  lng:
+    typeof window === 'undefined'
+      ? 'pt-BR'
+      : detectLocale(window.location.search, navigator.language ?? ''),
+  fallbackLng: 'pt-BR',
+  defaultNS: 'pub',
+  interpolation: { escapeValue: false },
+});
+
+/**
+ * Adopt the workspace's publishing language once the snapshot names one.
+ *
+ * A no-op when the URL carried `?lang=` (an explicit override outranks
+ * everything) or when the workspace never chose a language. Moves the copy
+ * bundle AND the two side channels the block renderers read their locale
+ * from, so numbers and the "+N eventos" marker follow the words.
+ */
+export function applyPublishedLocale(
+  orgLocale: string | null | undefined,
+  search = typeof window === 'undefined' ? '' : window.location.search,
+): void {
+  const tag = (orgLocale ?? '').trim();
+  if (tag === '' || requestedLocale(search) !== null) return;
+
+  void publicI18n.changeLanguage(detectLocale('', '', tag));
+  setBlockLocale(tag);
+  setEventMarkerStrings({ more: publicI18n.t('marker.more') });
+}

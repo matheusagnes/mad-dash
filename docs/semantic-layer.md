@@ -1,0 +1,566 @@
+# Semantic layer (Models)
+
+A **model** (dataset) is a JSON definition that describes tables, joins, fields and
+metrics on top of a connected data source. A widget of kind `model` or `pivot` names the
+model by its `datasetUlid` and then picks **dimensions and metrics by name**; mad-dash
+compiles the SQL per engine — all seven of them, see
+[connectors.md](connectors.md). The client never sees or sends SQL.
+
+This document is the reference for the definition format and the calculated-field
+expression language.
+
+> **Models live in git too.** Everything described here can be exported as human-readable
+> YAML, reviewed in a pull request, validated on a CI runner with no database, and applied
+> to another environment in one transaction — see
+> [models-as-code.md](models-as-code.md).
+
+## Definition shape
+
+```jsonc
+{
+  "primary": "o",                          // alias of the primary table
+  "tables": [
+    { "alias": "o", "name": "orders", "key": "id" },            // key optional (see fan-out)
+    { "alias": "c", "name": "customers", "schema": "public",    // schema optional
+      "key": ["tenant_id", "id"] },                             // composite keys allowed
+    { "alias": "i", "name": "order_items", "key": "id" }
+  ],
+  "joins": [
+    { "left": "o", "right": "c", "type": "left",                // left | inner (default left)
+      "cardinality": "one",                                     // one | many (see fan-out)
+      "on": [ { "left": "customer_id", "right": "id" } ] },     // ANDed column pairs
+    { "left": "o", "right": "i", "cardinality": "many",
+      "on": [ { "left": "id", "right": "order_id" } ] }
+  ],
+  "fields": [
+    // column-backed field
+    { "name": "order_date", "label": "Order date", "type": "date",
+      "table": "o", "column": "created_at" },
+    { "name": "country", "type": "string", "table": "c", "column": "country",
+      "semanticType": "country" },                              // presentation intent
+    { "name": "amount", "type": "number", "table": "o", "column": "amount",
+      "semanticType": "currency", "formatOptions": { "currency": "BRL" } },
+    // calculated field (expression references other FIELDS, never raw columns)
+    { "name": "amount_net", "type": "number",
+      "expression": "amount - coalesce(discount, 0)" }
+  ],
+  "metrics": [
+    { "name": "revenue", "label": "Revenue", "agg": "sum", "field": "amount_net" },
+    { "name": "orders_count", "agg": "count", "field": "*" },       // "*" only with count
+    // filtered metric → portable conditional aggregation AGG(CASE WHEN cond THEN expr END)
+    { "name": "revenue_br", "agg": "sum", "field": "amount_net",
+      "filter": { "field": "country", "op": "=", "value": "BR" } },
+    // several conditions: `filters` is the list form, ANDed. Both spellings are
+    // accepted on the wire and normalized to the list (YAML exports use `filters`).
+    { "name": "revenue_br_paid", "agg": "sum", "field": "amount_net",
+      "filters": [ { "field": "country", "op": "=", "value": "BR" },
+                   { "field": "status",  "op": "=", "value": "paid" } ] }
+  ]
+}
+```
+
+### Rules
+
+- **Identifiers** (aliases, table/schema/column names, field and metric names) must
+  match `^[A-Za-z_][A-Za-z0-9_]{0,63}$`. A table `name` may be schema-qualified with
+  exactly two segments (`schema.table`).
+- **Join graph** must be connected and acyclic starting from `primary`; joins may only
+  reference declared aliases. Join types: `left`, `inner`.
+- **Fan-out metadata** (both optional, both additive): `joins[].cardinality` is `one`
+  or `many`, `tables[].key` is a column name or a list of up to 8 distinct columns.
+  See [Joins and fan-out](#joins-and-fan-out).
+- **Field types**: `string`, `number`, `date`, `datetime`, `boolean`.
+- A field is either column-backed (`table` + `column`) or calculated (`expression`) —
+  never both.
+- **Semantic types** (optional, presentation only — they never change the SQL):
+  `currency`, `percent`, `quantity` over a `number` field; `country`, `url`, `email`,
+  `identifier` over a `string` field. The pairing is enforced: `currency` on a string
+  column is a 422, not a silent no-op. `formatOptions` (`currency` ∈ BRL/USD/EUR,
+  `decimals` 0–6, `compact`) requires a numeric semantic type, and `currency` requires
+  `semanticType: "currency"`. See [Semantic types](#semantic-types).
+- **Metric aggregations**: `sum`, `avg`, `count`, `min`, `max`, `countDistinct`.
+  `field: "*"` is reserved for `count`. Aggregation lives *only* in metrics — using an
+  aggregate function inside a field expression is rejected with a pointer to metrics.
+- Unknown references fail with `dataset.unknown_field` and a "did you mean" suggestion
+  (Levenshtein distance ≤ 3).
+
+### Query-time behavior
+
+Only the tables actually needed by the requested dimensions/metrics/filters are joined
+(the join planner prunes unused branches, then compiles a fan-out-safe aggregation for
+the metrics a to-many join would otherwise double count — see
+[Joins and fan-out](#joins-and-fan-out)). Every generated query gets a forced `LIMIT`. Compilation happens on a *headless*
+connection per dialect — the compiler physically cannot execute anything against your
+database while building SQL.
+
+## Joins and fan-out
+
+### The problem
+
+Joining `orders` to `order_items` repeats every order **once per item**. An order worth
+120.50 with two items contributes 241.00 to a plain `sum(orders.total)` over the joined
+row set. The query succeeds, the chart renders, and the number is simply wrong — this is
+the classic *fan-out* (or "join duplication") error, and it always inflates.
+
+### The declaration
+
+Two optional keys describe the shape of the data well enough for the compiler to fix it:
+
+| key | meaning | default when absent |
+| --- | --- | --- |
+| `joins[].cardinality` | how many rows of the join's **right** alias exist per row of its **left** alias — `one` or `many` | `many` (the safe assumption), but treated leniently: see *Backwards compatibility* |
+| `tables[].key` | the column (or columns) that uniquely identify one row of that alias | none — the alias cannot be deduplicated |
+
+A cardinality is only trusted in the direction it was declared. If the join graph is
+rooted so that an edge is walked backwards (`primary` sits on its right side), the
+compiler conservatively assumes `many`: a 1:N relationship says nothing about how many
+rows the reverse direction yields. Over-declaring is never wrong, only slower.
+
+A genuine many-to-many relationship is not expressible as a single join — model its
+bridge table explicitly, which is how it is stored anyway.
+
+### What the compiler does
+
+For one query, an alias is **multiplied** when the pruned join plan contains a to-many
+edge whose child is not on that alias's own path from `primary`. A metric is at risk
+when it reads a multiplied alias *and* its aggregate inflates under duplication —
+`sum`, `avg`, `count` (including any calculated field or filtered metric over those
+columns, and `count(*)`, which counts rows of the primary table). `count(distinct …)`,
+`min` and `max` are duplication-immune and are never touched.
+
+When at least one metric is at risk, the joined row set moves into a derived table that
+numbers the rows of each dedup partition, and the outer aggregation counts only the
+first of each:
+
+```sql
+select "__md_fan"."d0" as "d0",
+       sum(case when "__md_fan"."__md_rn_0" = 1 then "__md_fan"."e0" end) as "m0",
+       max("__md_fan"."e1") as "m1"                      -- immune, left unguarded
+from (select "i"."product" as "d0",
+             "o"."total"   as "e0",
+             "o"."total"   as "e1",
+             row_number() over (partition by "i"."product", "o"."id") as "__md_rn_0"
+      from orders as "o"
+      left join order_items as "i" on "o"."id" = "i"."order_id") as "__md_fan"
+group by "__md_fan"."d0"
+limit 1001
+```
+
+The partition is the query's group-by dimensions plus the key columns of the fanned
+alias, so each source row is counted **once per group** — the symmetric-aggregate
+semantics every BI tool converges on: revenue by product attributes the whole order to
+each of its products, while the grand total counts it once.
+
+Notes:
+
+- Deduplication is idempotent. On a row set that was never duplicated every partition
+  holds a single row, so the guard cannot change a correct number — only cost a
+  subquery. That is why the compiler is free to be conservative.
+- Metrics **at the query grain** (typically the to-many side itself: `sum(items.qty)`)
+  are not multiplied and pay nothing.
+- A metric reading several multiplied aliases is deduplicated by all their keys at
+  once. A metric that *mixes grains* in one expression (`sum(orders.total - items.qty)`)
+  is ill-defined whatever a compiler does with it — it deduplicates at the multiplied
+  alias. Express it as two metrics instead.
+- A query where nothing is at risk compiles to exactly the SQL it did before this
+  existed — same text, same bindings. The extra subquery is never paid speculatively.
+- Window functions carry the shape on every supported engine (PostgreSQL 8.4+,
+  MySQL 8.0+, SQLite 3.25+, SQL Server 2005+, ClickHouse 21.x+). SQL Server is the one
+  that refuses a bare `OVER (PARTITION BY …)` for `ROW_NUMBER`, so its dialect appends
+  `ORDER BY (SELECT NULL)`.
+
+### Missing key
+
+If an at-risk alias declares no `key`, the compiler cannot deduplicate it:
+
+- when the to-many join was **explicitly declared**, the query fails with
+  `semantic.fanout_key_missing` (422). `details.alias` names the alias that needs a key,
+  `details.fannedBy` the joins repeating it. Returning an inflated number instead would
+  be a lie about data whose shape the model already described.
+- when **nothing was declared** (a model written before this metadata existed), the
+  query keeps its historical shape and reports the `fanout` advisory.
+
+### Trust signal
+
+Dataset previews and model/pivot widget renders report it in `meta`:
+
+```jsonc
+{ "fanoutSafe": true, "dedupedAliases": ["o"] }
+```
+
+`fanoutSafe` is `false` only when a to-many join can still inflate the numbers. The
+model builder renders it as a badge next to the preview, and warns inline on the Joins
+tab while a repeated table has no key.
+
+### Backwards compatibility
+
+Both keys are additive: a definition that omits them normalizes, hashes and compiles
+byte-identically to before they existed, and keeps the `fanout` advisory it always had.
+Only a query over an **explicitly declared** to-many join can newly fail. The model
+builder fills both in from introspection — the right-side match covering a primary key
+or a unique index suggests `one`, the table's primary key prefills `key` — and stores
+only what the user confirms.
+
+## Calculated-field expressions
+
+Expressions are written against **model field names** (never raw columns) and compiled
+per engine. The grammar is deliberately small: there is no `SELECT`, no semicolon, no
+comment syntax — subqueries and multi-statement payloads are unrepresentable.
+
+### Grammar
+
+| Category | Syntax |
+|---|---|
+| Literals | numbers (`42`, `3.14`), strings (`'BR'`), `true`, `false`, `null` |
+| Arithmetic | `+  -  *  /  %` (unary `-` too). `/` compiles with a divide-by-zero guard: `x / 0` yields `NULL`, never an error |
+| Comparison | `=  !=  <>  <  <=  >  >=` — non-chaining (`a = b = c` requires parentheses) |
+| Logic | `and`, `or`, `not` |
+| Null tests | `expr is null`, `expr is not null` |
+| Membership | `expr in (a, b, …)`, `expr not in (…)` |
+| Pattern | `expr like 'B%'`, `expr not like …` |
+| Conditional | `case when cond then expr [when …] [else expr] end` (searched case only) |
+| Grouping | `( expr )` |
+
+### Function allowlist
+
+| Function | Arity | Notes |
+|---|---|---|
+| `coalesce(a, b, …)` | 2–32 | first non-null |
+| `nullif(a, b)` | 2 | |
+| `abs(x)` | 1 | |
+| `round(x [, digits])` | 1–2 | |
+| `floor(x)` / `ceil(x)` | 1 | |
+| `lower(s)` / `upper(s)` / `trim(s)` | 1 | |
+| `length(s)` | 1 | |
+| `concat(a, b, …)` | 2–32 | `NULL` in → `NULL` out on every engine |
+| `substr(s, start [, len])` | 2–3 | |
+| `cast(expr as type)` | — | `type` ∈ `number`, `text`, `date` |
+| `extract(unit, expr)` | — | `unit` ∈ `year`, `quarter`, `month`, `day`, `hour`, `minute`, `second` (integer result) |
+| `date_diff(unit, a, b)` | — | `unit` ∈ `day`, `month`, `year`; calendar boundaries crossed — identical semantics across engines |
+
+Anything else is rejected at the exact position (`line`/`col`). Aggregates
+(`sum`, `avg`, `count`, `median`, `string_agg`, …) are rejected with a message telling
+you to define a metric instead.
+
+Calculated fields may reference other calculated fields (chains up to **5 levels**
+deep, cycles rejected). Expressions are validated both on save *and* on render.
+
+### Expression limits
+
+| Limit | Value |
+|---|---|
+| Expression length | 2000 chars |
+| AST nodes | 200 |
+| Nesting depth | 12 |
+
+All literals travel as PDO bindings — nothing you type is ever spliced into SQL text.
+
+## Metrics and filtered metrics
+
+A metric is `agg(field)`. With a `filter`, it compiles to the portable conditional
+aggregation `AGG(CASE WHEN cond THEN expr END)` (not `FILTER (WHERE …)`, which SQLite
+and MySQL lack) — so "revenue in Brazil" and "revenue total" can live side by side in
+one query.
+
+### Filter operators
+
+Usable in metric filters, widget query filters and dashboard filter bindings:
+
+`=`, `!=`, `>`, `>=`, `<`, `<=`, `in`, `not_in`, `between`, `is_null`, `is_not_null`,
+`contains`, `starts_with`, `ends_with`
+
+Values are coerced to the field's declared type; pattern operators escape `%`, `_`
+and `\` in the bound value. Conditions on **metric** refs are routed to `HAVING` and
+allow the numeric subset only (`=`, `!=`, `>`, `>=`, `<`, `<=`, `in`, `not_in`,
+`between`). List operators cap at 200 values; string values at 512 bytes.
+
+## Date bucketing
+
+Dimensions on `date`/`datetime` fields accept a bucket: `day`, `week`, `month`,
+`quarter`, `year`.
+
+The contract, identical on every engine: the bucket value is a **real DATE
+normalized to the bucket start** — never a pre-formatted string. Weeks start on
+**Monday** (ISO) everywhere. Sorting is therefore always chronological, and locale
+formatting ("mar/2026" vs "Mar 2026") is the client's job.
+
+| Engine | Implementation sketch |
+|---|---|
+| PostgreSQL | `cast(date_trunc('<unit>', expr) as date)` |
+| MySQL/MariaDB | `DATE()` / `DATE_SUB(…, INTERVAL WEEKDAY(expr) DAY)` / `MAKEDATE()` + `QUARTER()` |
+| SQL Server | `DATEFROMPARTS()`; the week shift avoids `@@DATEFIRST` by counting days from 1900-01-01 (a Monday) |
+| SQLite | `date(expr, 'start of month')`, `strftime('%w')`-based Monday shift, etc. |
+| ClickHouse | `toDate()` / `toStartOfWeek(expr, 1)` / `toStartOfMonth|Quarter|Year()`. Mode `1` is the Monday-start week (the default mode starts on Sunday); `toDate()` rather than `toStartOfDay()`, which would return a DateTime at midnight instead of a Date. |
+| BigQuery | `date_trunc(date(expr), <unit>)`, with `week(monday)` for the week |
+| Snowflake | `to_date(date_trunc('<unit>', expr))` — except the week, computed with `DAYOFWEEKISO` arithmetic rather than `date_trunc('week', …)`, because that one obeys the account-level `WEEK_START` parameter and a bucket must not move because a DBA changed a setting |
+
+### Organization timezone
+
+An organization may set a **timezone** (an IANA identifier such as
+`America/Sao_Paulo`) in Settings. When set, a date bucket converts the column from
+**UTC to that zone before truncating**, so "yesterday" means the organization's own
+local day rather than the UTC one.
+
+> **Encoded assumption: stored datetimes are UTC.** If a data source already stores
+> local time, leave the timezone **unset** — buckets are then computed on the values
+> as stored, which is the pre-existing behaviour and remains the default.
+
+Per engine:
+
+| Engine | Conversion | Notes |
+|---|---|---|
+| PostgreSQL | `(expr at time zone 'UTC') at time zone '<IANA>'` | DST-correct, no server setup. |
+| MySQL/MariaDB | `coalesce(convert_tz(expr,'UTC','<IANA>'), convert_tz(expr,'+00:00','<offset>'))` | The named zone is DST-correct but returns **NULL** unless the server loaded its timezone tables (`mysql_tzinfo_to_sql`). The `COALESCE` falls back to the zone's *current* fixed offset so an unloaded server still buckets near-correctly instead of NULLing the column — the fallback does not follow DST transitions. |
+| SQL Server | `cast(expr as datetime2) at time zone 'UTC' at time zone '<Windows name>'` | `AT TIME ZONE` only accepts `sys.time_zone_info` (Windows-style) names, so the IANA id is mapped first (`App\Support\Timezone::WINDOWS`, ~100 common zones). An **unmapped** zone falls back to UTC bucketing with a logged notice — an invalid name would make SQL Server raise and take down every dated widget at once. |
+| ClickHouse | `toTimeZone(toDateTime(expr,'UTC'), '<IANA>')` | DST-correct with **no server setup**: ClickHouse embeds its own tzdata and a `DateTime` stores an absolute instant (its declared zone is presentation only). The inner `toDateTime(…, 'UTC')` makes the fragment work for `Date` columns too and pins the UTC-storage assumption. |
+| BigQuery | `datetime(timestamp(expr), '<IANA>')` | DST-correct with no setup — BigQuery carries its own tzdata and accepts IANA ids directly. `timestamp()` pins the UTC-storage assumption for `DATETIME` columns. |
+| Snowflake | `convert_timezone('UTC', '<IANA>', to_timestamp_ntz(expr))` | DST-correct, IANA ids accepted natively. The `to_timestamp_ntz()` wrapper keeps the source and target zones explicit rather than depending on the session's `TIMEZONE` parameter. |
+| SQLite | **not supported — documented no-op** | SQLite ships no timezone database; `datetime(x,'localtime')` would silently use the *server's* zone, not the organization's, and is wrong for historical dates. Buckets on a SQLite source always use the values as stored, whatever the organization's timezone is. |
+
+Changing the timezone re-keys the query cache (the effective zone is part of every
+render's cache key), so buckets never come back from the previous zone.
+
+## Semantic types
+
+A field's `type` says how the value is **stored**; `semanticType` says what it
+**means**, and drives formatting only — the compiled SQL is byte-identical with or
+without it.
+
+| Intent | Requires `type` | Rendering |
+|---|---|---|
+| `currency` | `number` | Locale currency (`formatOptions.currency` ∈ `BRL`, `USD`, `EUR`) |
+| `percent` | `number` | Value read as a **ratio**: `0.42` → `42%` |
+| `quantity` | `number` | Plain formatted number |
+| `url` | `string` | Table cells become links — `http(s)` only, `rel="noreferrer noopener"` |
+| `email` | `string` | Table cells become `mailto:` links (single, well-formed address only) |
+| `country` | `string` | No visual change in v1 (reserved for maps) |
+| `identifier` | `string` | No visual change in v1 |
+
+`formatOptions` (numeric intents only): `currency` (requires `semanticType: "currency"`),
+`decimals` (0–6), `compact` (`3142` → `3,1 mil`).
+
+### Flow to the rendered block
+
+The intent travels to the client as a **format descriptor**
+`{kind, currency?, decimals?, compact?}` attached at the level where a value is
+actually drawn — the same channel `unit` uses:
+
+| Block | Where the descriptor sits |
+|---|---|
+| `bar`, `donut`, `funnel`, `gauge`, `progress`, `trend`, `stages` | block-level, next to `unit` (a `stages` step may override it) |
+| `bars`, `line`, `area`, `combo` | **per series** (a combo of BRL against % has two intents) |
+| `table` | **per column** |
+| `kpis` | **per item** |
+| `pivot` | **per measure** |
+
+A widget's own `display.style.format` always **wins** over the inherited intent — it is
+an explicit choice made in the preferences panel.
+
+### Metric inheritance
+
+A metric has no semantic type of its own; it inherits from the field it aggregates:
+
+- `sum`, `avg`, `min`, `max` keep the base field's intent — the average of a BRL column
+  is still BRL.
+- `count` and `countDistinct` become a plain **quantity** regardless of the base field,
+  and drop the inherited options. A count of money columns is a number of *rows*:
+  inheriting BRL would render `R$ 42` for "42 orders".
+
+## Materialization
+
+A model can be **persisted**: run once on a schedule and written into a real table, so
+every query over it reads a local copy instead of the source database. It is the largest
+single performance lever in the product — a dashboard over a hundred-million-row fact
+table stops touching that table entirely.
+
+```jsonc
+// datasets.materialization
+{
+  "mode": "table",                    // "off" (default) | "table"
+  "schedule": { "kind": "daily", "hour": 5, "timezone": "America/Sao_Paulo" },
+  "last_run_at": "2026-08-18T08:00:11+00:00",
+  "last_row_count": 184203,
+  "status": "ok",                     // "idle" | "ok" | "error"
+  "error": null
+}
+```
+
+**What is written.** The model's PROJECTION at row grain: one column per declared field,
+named after the field, with calculated fields already evaluated. Not a `GROUP BY` —
+deduplicating the source rows would make every `sum` and `count` computed over the copy
+quietly wrong.
+
+**How queries resolve.** The compiler is handed a derived definition: the same fields
+and the same metrics, re-pointed at the materialized table (each field becomes a plain
+column of it). Metrics are copied verbatim and address fields by name, so
+`revenue = sum(total) where status = 'paid'` compiles to the same aggregate over the
+copy. There is exactly one mapping, so nothing can drift.
+
+**Routing is all or nothing, per dataset.** When the copy is usable every widget over
+the model reads it; otherwise every widget reads the source. Matching an individual
+query against a smaller stored aggregate is a separate mechanism — see
+[Pre-aggregations](#pre-aggregations) below, which is tried first and falls through to
+this one.
+
+The copy is used only when the last run succeeded, it is younger than
+`MD_MATERIALIZE_MAX_AGE_S`, the managed store still exists, the organization timezone
+still matches the one it was built under, and the request resolves the model's base
+parameters to their defaults. Every one of those checks fails back to the source, so the
+worst this can do is make a query slow.
+
+**Date columns are stored converted** to the organization's timezone. The managed store
+is SQLite, which has no timezone database (see [Organization timezone](#organization-timezone)),
+so the conversion the source engine does inside `date_trunc` cannot happen at query
+time — doing it at write time keeps the buckets identical to the source's. The zone is
+recorded with the run; re-timezoning the organization sends queries back to the source
+until the next refresh.
+
+**Refused outright:** a model with a **required** parameter. Each value describes a
+different relation and one stored table could only ever hold one of them
+(`materialization.params_required`). Optional parameters are fine — the table is built
+with their defaults, and a request that overrides one goes to the source.
+
+Freshness is never implied: the model shows `Dados de HH:MM` (or
+`Desatualizado desde …` past the age limit), every widget built from it carries the same
+badge, and a failed refresh is shown next to the data it did not replace. Operational
+detail — schedules, guard rails, env knobs — is in
+[self-hosting.md](self-hosting.md#dataset-materialization).
+
+## Pre-aggregations
+
+A materialization copies the model at **row grain**. A **pre-aggregation** (a "rollup")
+stores one *aggregate* of it — "receita e pedidos, por país e por mês" — and the query
+router answers from it whenever it can **prove** the answer is the same. That is the
+difference between copying a hundred-million-row fact table and storing the few thousand
+numbers a dashboard actually reads.
+
+A model may carry up to **10** rollups, each with its own schedule and run state.
+
+```jsonc
+// POST /api/v1/datasets/{ulid}/rollups
+{
+  "name": "Receita mensal por país",
+  "definition": {
+    "dimensions": ["country", "status"],           // stored verbatim
+    "timeDimension": { "field": "order_date", "grain": "day" },
+    "metrics": ["revenue", "orders", "ticket"],
+    "filters": [{ "field": "deleted", "op": "=", "value": false }]   // baked in
+  },
+  "schedule": { "kind": "daily", "hour": 4, "timezone": "America/Sao_Paulo" }
+}
+```
+
+**What is stored.** One row per group, in the organization's managed store as
+`rollup_{ulid}` — the same SQLite file materialized tables and CSV uploads use. One
+column per dimension (named after the field), the time dimension already truncated to
+its grain, and one column per metric. An `avg` metric stores the **sum and the count**
+it is recoverable from, never the average itself.
+
+**How it is built.** Through the same machinery as everything else: the model's own
+definition, compiled by the same compiler into a `GROUP BY` query, executed through the
+audited read-only runner, written into the managed store inside one transaction. There
+is no second query engine.
+
+### How matching decides
+
+A query is answered from a rollup only when **every** rule below holds. The logic is one
+pure function (`RollupMatcher`) with an exhaustive test table, deliberately separate from
+the SQL builder, and every judgement call is biased toward refusing: a refusal costs a
+slower query, a wrong match costs a number that is wrong but plausible.
+
+| Rule | Answered | Refused |
+|---|---|---|
+| **Freshness** | younger than `MD_MATERIALIZE_MAX_AGE_S` (the same policy materialization uses) | stale, never built, or last run failed |
+| **Model version** | built under the model definition the query compiles against | the model changed since (a metric can keep its name and change what it aggregates) |
+| **Dimensions** | every requested dimension is stored | anything else, including a bucket on a *plain* stored dimension (re-truncating happens in SQLite, which has no timezone database) |
+| **Grain** | a **coarser** bucket of the stored time dimension: `day → week, month, quarter, year`; `month → quarter, year`; `quarter → year` | anything finer, and **`week → month`** — an ISO week straddles the month boundary |
+| **Raw date** | the time dimension unbucketed, only when truncation was a no-op (a `date` column at `day` grain) | a `datetime` at `day` grain (its time-of-day is gone) |
+| **Metrics** | `sum`, `count`, `min`, `max` — re-aggregated as sum / **sum** / min / max | any metric the rollup does not store |
+| **Average** | `avg`, re-derived as `Σsum / Σcount` from the stored pair | `avg` ordered by (it is two columns until the renderer folds them) |
+| **Filters** | on a stored dimension; or exactly one of the rollup's own baked-in filters (dropped from the rewritten query, since it was applied at build time) | on any other field, and any condition on a **metric** |
+| **Time filters** | `>=` / `<` on a grain boundary; `<=` / `between` on a `date` column whose upper bound is the last day of its bucket; `is_null` / `is_not_null` always | everything else — `<= 2026-03-15` on a monthly rollup would keep the whole of March |
+| **Parameters** | a model whose base parameters resolve to their defaults | any request that overrides one |
+
+Never answerable from a pre-aggregation, at any grain: **`countDistinct`** (two stored
+groups may share the same customer, and no amount of stored aggregate can tell), and by
+extension medians and percentiles if they are ever added.
+
+**Fan-out.** A rollup is *refused at creation* when a dimension comes from the to-many
+side of a join whose other side an aggregate has to be deduplicated against: one order
+spanning two product categories would be stored under both, and summing them back would
+double count it (`rollup.invalid`, `details.reason: fanout_dimension`). A model the
+compiler cannot deduplicate at all (a to-many join with no `tables[].key`) is refused
+outright.
+
+**Routing order.** Rollup → materialized table → source. Every step down is silent and
+correct; the worst any of them can do is make a query slower.
+
+### Honesty
+
+A rollup-served render carries `meta.dataSource: "rollup"`, `meta.rollup.name` and
+`meta.materializedAt`, and the studio draws
+`respondido por pré-agregação (dados de HH:MM)` on the builder preview and on the
+dashboard cell. The panel on the model screen shows each rollup's status, row count, last
+run and a "atualizar agora" button — plus a **suggestion** derived from real usage
+(`usage_events` + `query_runs` + the widgets themselves): *"3 widgets consultam Receita
+por mês e País; criar esta pré-agregação"*. Accepting a suggestion opens the form
+pre-filled; nothing is ever created automatically.
+
+### Measured
+
+1.2M fact rows, SQLite on the same host with a warm page cache — the friendliest possible
+opponent:
+
+| | |
+|---|---|
+| rollup rows | 8,760 (0.73% of the facts) |
+| query against the source | 977 ms |
+| query against the rollup | 11 ms (**90x** faster) |
+| rollup build, per refresh | 1,146 ms (pays for itself after ~1.2 queries) |
+| materializing the same model | **refused** — 1.2M rows exceeds `MD_MATERIALIZE_MAX_ROWS` |
+
+Materialization roughly ties with a same-host SQLite source because it only changes
+*where* the rows are. A pre-aggregation wins anyway because it changes *how much work
+there is*: thousands of pre-grouped rows instead of millions of facts to aggregate.
+Against a networked warehouse the same ratio applies to a per-query cost that also
+carries latency and (on BigQuery or Snowflake) money per byte scanned — so the absolute
+win there is strictly larger.
+
+Operational detail — schedules, caps, env knobs, the `mad-dash:refresh-rollups`
+command — is in [self-hosting.md](self-hosting.md#pre-aggregations).
+
+## Limits & caps
+
+Model definition caps (validated on save):
+
+| Cap | Value |
+|---|---|
+| Tables per model | 32 |
+| Fields per model | 200 |
+| Metrics per model | 100 |
+| Calculated-field reference depth | 5 |
+| Columns in a table `key` | 8 |
+
+A **SQL-mode** model (`base: "sql"` — the definition is one `SELECT` whose result
+columns become the fields; see [models-as-code.md](models-as-code.md) for the full key
+reference) adds three of its own:
+
+| Cap | Value |
+|---|---|
+| SQL length | 20 000 chars |
+| Declared params | 50 |
+| Param types | `string`, `number`, `date` |
+
+Result caps (`config/mad-dash.php`, all env-tunable — see
+[self-hosting](self-hosting.md)):
+
+| Cap | Default | Env |
+|---|---|---|
+| Preview rows | 100 | `MD_PREVIEW_ROWS` |
+| Render rows | 1000 | `MD_RENDER_ROWS` |
+| Pivot cells / columns / rows | 20 000 / 200 / 500 | `MD_PIVOT_CELLS` / `MD_PIVOT_COLS` / `MD_PIVOT_ROWS` |
+| Response payload | 2 MB | `MD_MAX_PAYLOAD_KB` |
+| Single cell | 4 KB | `MD_CELL_BYTES` |
+| Distinct field values (filter options) | 200 | `MD_FIELD_VALUES_ROWS` |
+
+Truncated results are flagged in `meta.truncated`, never silently cut.

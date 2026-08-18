@@ -1,0 +1,236 @@
+/**
+ * The assistant dock — a full-height right rail in the StudioLayout, mounted
+ * globally so the conversation survives navigation between screens.
+ *
+ * Responsibilities beyond rendering:
+ * - hands the chat store the app QueryClient (tool results invalidate caches);
+ * - keeps the store's page context in sync with the router, so "add this to
+ *   the dashboard" resolves without the user naming it;
+ * - resumes the thread this TAB was on (sessionStorage pointer) when it mounts
+ *   with an empty transcript;
+ * - gates the composer behind a configured BYOK key, with a CTA into the
+ *   settings dialog when there is none.
+ *
+ * It returns null when closed: an unmounted dock costs nothing, and the
+ * transcript lives in the store rather than in component state, so reopening
+ * restores the conversation.
+ */
+import { useQueryClient } from '@tanstack/react-query';
+import { MessageSquarePlus, Settings, Sparkles, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useLocation } from 'react-router';
+import { useUiStore } from '@/app/ui-store';
+import { cn } from '@/lib/cn';
+import { Button } from '@/shared/ui/button';
+import type { ChatContext } from '../api';
+import { useChatStore } from '../chat-store';
+import { readStoredConversationId } from '../conversation-storage';
+import { preloadMarkdown } from '../lib/markdown';
+import { useHasLlmKey } from '../queries';
+import { AiSettings } from './AiSettings';
+import { ChatInput } from './ChatInput';
+import { ContextChip } from './ContextChip';
+import { DockResizeHandle } from './DockResizeHandle';
+import { HistoryMenu } from './HistoryMenu';
+import { MessageList } from './MessageList';
+
+/** Route → the entity the user is looking at (sent with every turn). */
+export function contextFromPathname(pathname: string): ChatContext {
+  const dashboard = /^\/dashboards\/([^/]+)/.exec(pathname);
+  const dataset = /^\/models\/([^/]+)/.exec(pathname);
+  return {
+    route: pathname,
+    ...(dashboard && dashboard[1] !== 'new' ? { dashboardUlid: dashboard[1] } : {}),
+    ...(dataset && dataset[1] !== 'new' ? { datasetUlid: dataset[1] } : {}),
+  };
+}
+
+/** Empty-state prompts. `needsDashboard` ones only make sense in context. */
+const SUGGESTIONS = [
+  { key: 'connectors', needsDashboard: false },
+  { key: 'widget', needsDashboard: false },
+  { key: 'summarize', needsDashboard: true },
+] as const;
+
+export function AssistantDock() {
+  const { t } = useTranslation();
+  const open = useUiStore((state) => state.assistantOpen);
+  const toggle = useUiStore((state) => state.toggleAssistant);
+  const width = useUiStore((state) => state.assistantWidth);
+  const location = useLocation();
+  const queryClient = useQueryClient();
+  const [settingsOpen, setSettingsOpen] = useState(false);
+
+  const messages = useChatStore((state) => state.messages);
+  const streaming = useChatStore((state) => state.streaming);
+  const pendingApprovals = useChatStore((state) => state.pendingApprovals);
+  const error = useChatStore((state) => state.error);
+  const context = useChatStore((state) => state.context);
+  const lastUserMessage = useChatStore((state) => state.lastUserMessage);
+  const send = useChatStore((state) => state.send);
+  const retry = useChatStore((state) => state.retry);
+  const decide = useChatStore((state) => state.decide);
+  const abort = useChatStore((state) => state.abort);
+  const resume = useChatStore((state) => state.resume);
+  const newConversation = useChatStore((state) => state.newConversation);
+  const bindQueryClient = useChatStore((state) => state.bindQueryClient);
+  const setContext = useChatStore((state) => state.setContext);
+
+  const { hasKey, isPending: keysPending } = useHasLlmKey(open);
+
+  // StrictMode double-invokes effects; the replay must be attempted once.
+  const resumed = useRef(false);
+
+  useEffect(() => {
+    bindQueryClient(queryClient);
+  }, [bindQueryClient, queryClient]);
+
+  useEffect(() => {
+    setContext(contextFromPathname(location.pathname));
+  }, [location.pathname, setContext]);
+
+  // Opening the dock is the earliest reliable signal that an answer is coming;
+  // fetching the markdown chunk now hides its latency behind the model's.
+  useEffect(() => {
+    if (open) preloadMarkdown();
+  }, [open]);
+
+  useEffect(() => {
+    if (!open || resumed.current) return;
+    const stored = readStoredConversationId();
+    const { conversationId, messages: current } = useChatStore.getState();
+    if (stored === null || conversationId !== null || current.length > 0) return;
+    resumed.current = true;
+    void resume(stored);
+  }, [open, resume]);
+
+  if (!open) return null;
+
+  const empty = messages.length === 0 && pendingApprovals.length === 0;
+  const suggestions = SUGGESTIONS.filter(
+    (suggestion) => !suggestion.needsDashboard || context?.dashboardUlid !== undefined,
+  );
+
+  return (
+    <aside
+      // Below the desktop breakpoint the dock is not a rail at all: 320px of a
+      // 390px screen is not a side panel, it is the screen. It goes
+      // full-viewport there, and `!w-full` beats the inline width (which only
+      // makes sense next to a canvas).
+      className={cn(
+        'relative flex shrink-0 flex-col border-l border-border bg-background',
+        'max-lg:fixed max-lg:inset-0 max-lg:z-40 max-lg:!w-full max-lg:border-l-0',
+      )}
+      style={{ width }}
+      aria-label={t('assistant:title')}
+      data-testid="assistant-dock"
+    >
+      <DockResizeHandle />
+
+      <header className="flex h-14 shrink-0 items-center gap-1 border-b border-border px-2">
+        <Sparkles className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+        <span className="flex-1 truncate text-sm font-semibold">{t('assistant:title')}</span>
+        <HistoryMenu onSelect={(id) => void resume(id)} />
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-11 w-11 lg:h-8 lg:w-8"
+          aria-label={t('assistant:newConversation')}
+          onClick={newConversation}
+        >
+          <MessageSquarePlus className="h-4 w-4" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-11 w-11 lg:h-8 lg:w-8"
+          aria-label={t('assistant:settings.open')}
+          onClick={() => setSettingsOpen(true)}
+        >
+          <Settings className="h-4 w-4" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-11 w-11 lg:h-8 lg:w-8"
+          aria-label={t('assistant:close')}
+          onClick={toggle}
+        >
+          <X className="h-4 w-4" />
+        </Button>
+      </header>
+
+      {empty ? (
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 p-4 text-center">
+          {!hasKey && !keysPending ? (
+            <>
+              <p className="text-xs text-muted-foreground">{t('assistant:noKey.description')}</p>
+              <Button size="sm" onClick={() => setSettingsOpen(true)}>
+                {t('assistant:noKey.action')}
+              </Button>
+            </>
+          ) : (
+            <>
+              <p className="text-sm font-semibold">{t('assistant:empty.title')}</p>
+              <p className="text-xs text-muted-foreground">{t('assistant:empty.description')}</p>
+              <div className="flex flex-wrap justify-center gap-1.5" data-testid="suggestions">
+                {suggestions.map((suggestion) => {
+                  const label = t(`assistant:suggestions.${suggestion.key}`);
+                  return (
+                    <button
+                      key={suggestion.key}
+                      type="button"
+                      className="rounded-full border border-border bg-muted/40 px-2.5 py-1 text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                      onClick={() => void send(label)}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          )}
+        </div>
+      ) : (
+        <MessageList
+          messages={messages}
+          pendingApprovals={pendingApprovals}
+          streaming={streaming}
+          onDecide={(id, approved) => void decide({ [id]: approved })}
+        />
+      )}
+
+      {error !== null && (
+        <div className="flex shrink-0 items-center gap-2 border-t border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+          <p className="min-w-0 flex-1">
+            {t(`errors:${error.code}`, { defaultValue: error.message })}
+          </p>
+          {lastUserMessage !== null && !streaming && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-6 shrink-0 px-2 text-[11px]"
+              onClick={() => void retry()}
+            >
+              {t('assistant:error.retry')}
+            </Button>
+          )}
+        </div>
+      )}
+
+      <div className="shrink-0 px-2 pt-1.5">
+        <ContextChip context={context} />
+      </div>
+
+      <ChatInput
+        streaming={streaming}
+        disabled={!hasKey && !keysPending}
+        onSend={(message) => void send(message)}
+        onAbort={abort}
+      />
+
+      <AiSettings open={settingsOpen} onOpenChange={setSettingsOpen} />
+    </aside>
+  );
+}

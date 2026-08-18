@@ -1,0 +1,149 @@
+/**
+ * Ad-hoc exploration ("perguntar sem salvar") — the question model.
+ *
+ * A question is an EPHEMERAL chain of steps over one source. Nothing here is
+ * ever persisted by itself: the chain compiles into the very same widget spec
+ * the builder writes (kind `model`, or `pivot` when the pivot viz is picked),
+ * which is what the preview endpoint renders and what "save as widget"
+ * eventually stores.
+ *
+ * The source is either a saved semantic model (dataset) or a raw table of a
+ * connection. The table case is served by the additive `table` input of
+ * POST /widgets/preview (backend AdhocDatasetFactory), which synthesizes a
+ * transient model over that table — so BOTH cases are kind=model downstream
+ * and the client still never sees SQL.
+ */
+import type { FieldType } from '@/features/datasets/types';
+import type { DateBucket, ModelFilterOp } from '@/features/widgets/types';
+
+/** Where the question reads from. */
+export type ExploreSourceKind = 'dataset' | 'table';
+
+export interface ExploreSource {
+  kind: ExploreSourceKind;
+  /** kind=dataset: the model's ulid. */
+  datasetUlid: string | null;
+  /** kind=table: the connection's ulid (kind=dataset resolves it server-side). */
+  dataSourceUlid: string | null;
+  /** kind=table: the introspected table name. */
+  table: string | null;
+}
+
+export const emptySource = (): ExploreSource => ({
+  kind: 'dataset',
+  datasetUlid: null,
+  dataSourceUlid: null,
+  table: null,
+});
+
+/** A source complete enough to query. */
+export function isSourceReady(source: ExploreSource): boolean {
+  return source.kind === 'dataset'
+    ? source.datasetUlid !== null
+    : source.dataSourceUlid !== null && source.table !== null && source.table !== '';
+}
+
+// ---- steps ----
+
+export const EXPLORE_STEP_KINDS = ['filter', 'group', 'aggregate', 'sort', 'limit'] as const;
+export type ExploreStepKind = (typeof EXPLORE_STEP_KINDS)[number];
+
+/** One filter clause. Mirrors the builder's draft row (raw text values). */
+export interface ExploreFilterStep {
+  id: string;
+  kind: 'filter';
+  field: string;
+  /** Snapshot of the field's type — drives the op set and value coercion. */
+  fieldType: FieldType;
+  op: ModelFilterOp;
+  /** Raw input text, parsed per op/type when the spec is compiled. */
+  value: string;
+  /** Second bound for `between`. */
+  value2: string;
+}
+
+export interface ExploreGroupStep {
+  id: string;
+  kind: 'group';
+  field: string;
+  bucket?: DateBucket;
+}
+
+/** One named metric of the source model (the semantic layer only aggregates
+ *  DECLARED metrics — a bare numeric field ref is refused server-side). */
+export interface ExploreAggregateStep {
+  id: string;
+  kind: 'aggregate';
+  metric: string;
+}
+
+export interface ExploreSortStep {
+  id: string;
+  kind: 'sort';
+  /** A declared ref: a grouped field or an aggregated metric. */
+  ref: string;
+  dir: 'asc' | 'desc';
+}
+
+export interface ExploreLimitStep {
+  id: string;
+  kind: 'limit';
+  n: number;
+}
+
+export type ExploreStep =
+  | ExploreFilterStep
+  | ExploreGroupStep
+  | ExploreAggregateStep
+  | ExploreSortStep
+  | ExploreLimitStep;
+
+/** A step before the store mints its id. Spelled out per member because
+ *  `Omit` over a union collapses to the keys they share. */
+export type ExploreStepInput =
+  | Omit<ExploreFilterStep, 'id'>
+  | Omit<ExploreGroupStep, 'id'>
+  | Omit<ExploreAggregateStep, 'id'>
+  | Omit<ExploreSortStep, 'id'>
+  | Omit<ExploreLimitStep, 'id'>;
+
+/** Editable fields of any step — the store keeps `id` and `kind` fixed. */
+export type ExploreStepPatch = Partial<
+  Omit<ExploreFilterStep, 'id' | 'kind'> &
+    Omit<ExploreGroupStep, 'id' | 'kind'> &
+    Omit<ExploreAggregateStep, 'id' | 'kind'> &
+    Omit<ExploreSortStep, 'id' | 'kind'> &
+    Omit<ExploreLimitStep, 'id' | 'kind'>
+>;
+
+// ---- visualization ----
+
+/**
+ * The vizzes ad-hoc exploration offers. Every one of them is a real widget
+ * display (`pivot` compiles to kind=pivot, the rest to kind=model), so
+ * whatever is on screen can be saved unchanged.
+ */
+export const EXPLORE_VIZ = ['table', 'bar', 'line', 'kpis', 'pivot'] as const;
+export type ExploreViz = (typeof EXPLORE_VIZ)[number];
+
+export interface ExploreQuestion {
+  source: ExploreSource;
+  steps: ExploreStep[];
+  viz: ExploreViz;
+}
+
+export const emptyQuestion = (): ExploreQuestion => ({
+  source: emptySource(),
+  steps: [],
+  viz: 'table',
+});
+
+// ---- narrowing helpers (the step list is heterogeneous by design) ----
+
+export const isFilterStep = (step: ExploreStep): step is ExploreFilterStep =>
+  step.kind === 'filter';
+export const isGroupStep = (step: ExploreStep): step is ExploreGroupStep => step.kind === 'group';
+export const isAggregateStep = (step: ExploreStep): step is ExploreAggregateStep =>
+  step.kind === 'aggregate';
+export const isSortStep = (step: ExploreStep): step is ExploreSortStep => step.kind === 'sort';
+export const isLimitStep = (step: ExploreStep): step is ExploreLimitStep => step.kind === 'limit';

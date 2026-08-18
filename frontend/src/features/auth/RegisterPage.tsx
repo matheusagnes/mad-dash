@@ -1,0 +1,174 @@
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
+import { Link, useNavigate } from 'react-router';
+import { z } from 'zod';
+import { ApiError } from '@/lib/http';
+import { Button } from '@/shared/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card';
+import {
+  Form,
+  FormControl,
+  FormDescription,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/shared/ui/form';
+import { Input } from '@/shared/ui/input';
+import { authApi } from './api';
+import { useSessionStore } from './session-store';
+
+export function RegisterPage() {
+  const { t } = useTranslation('auth');
+  const { t: tErrors } = useTranslation('errors');
+  const { t: tOnboarding } = useTranslation('onboarding');
+  const navigate = useNavigate();
+  const setSession = useSessionStore((state) => state.setSession);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const schema = z
+    .object({
+      name: z.string().min(1, t('validation.nameRequired')),
+      organizationName: z.string().min(1, t('validation.organizationRequired')),
+      email: z.email(t('validation.emailInvalid')),
+      password: z.string().min(8, t('validation.passwordMin')),
+      passwordConfirmation: z.string(),
+    })
+    .refine((values) => values.password === values.passwordConfirmation, {
+      path: ['passwordConfirmation'],
+      error: t('validation.passwordMismatch'),
+    });
+
+  const form = useForm<z.infer<typeof schema>>({
+    resolver: zodResolver(schema),
+    defaultValues: {
+      name: '',
+      organizationName: '',
+      email: '',
+      password: '',
+      passwordConfirmation: '',
+    },
+  });
+
+  const onSubmit = form.handleSubmit(async (values) => {
+    setFormError(null);
+    try {
+      const session = await authApi.register({
+        name: values.name,
+        organizationName: values.organizationName,
+        email: values.email,
+        password: values.password,
+      });
+      setSession(session.user, session.token);
+      navigate('/dashboards', { replace: true });
+    } catch (error) {
+      const code = error instanceof ApiError ? error.code : 'http.unexpected';
+      setFormError(tErrors(code, { defaultValue: tErrors('http.unexpected') }));
+    }
+  });
+
+  return (
+    <Card className="w-full max-w-sm">
+      <CardHeader>
+        <CardTitle>{t('register.title')}</CardTitle>
+        <CardDescription>{t('register.subtitle')}</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <Form {...form}>
+          <form onSubmit={(event) => void onSubmit(event)} className="flex flex-col gap-4" noValidate>
+            <FormField
+              control={form.control}
+              name="name"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t('register.name')}</FormLabel>
+                  <FormControl>
+                    <Input autoComplete="name" autoFocus {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="organizationName"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t('register.organizationName')}</FormLabel>
+                  <FormControl>
+                    <Input autoComplete="organization" {...field} />
+                  </FormControl>
+                  {/* "Organização" is the first unexplained word a new user
+                      meets, and it reads as a commitment. It is neither. */}
+                  <FormDescription>{tOnboarding('register.organizationHint')}</FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="email"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t('register.email')}</FormLabel>
+                  <FormControl>
+                    <Input type="email" autoComplete="email" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="password"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t('register.password')}</FormLabel>
+                  <FormControl>
+                    <Input type="password" autoComplete="new-password" {...field} />
+                  </FormControl>
+                  {/* The minimum is stated up front rather than discovered by
+                      failing the submit. */}
+                  <FormDescription>{tOnboarding('register.passwordHint')}</FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="passwordConfirmation"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t('register.passwordConfirmation')}</FormLabel>
+                  <FormControl>
+                    <Input type="password" autoComplete="new-password" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            {formError && (
+              <p role="alert" className="text-sm font-medium text-destructive">
+                {formError}
+              </p>
+            )}
+
+            <Button type="submit" disabled={form.formState.isSubmitting}>
+              {form.formState.isSubmitting ? t('register.submitting') : t('register.submit')}
+            </Button>
+          </form>
+        </Form>
+
+        <p className="mt-4 text-center text-sm text-muted-foreground">
+          {t('register.haveAccount')}{' '}
+          <Link to="/login" className="font-medium text-primary hover:underline">
+            {t('register.loginLink')}
+          </Link>
+        </p>
+      </CardContent>
+    </Card>
+  );
+}

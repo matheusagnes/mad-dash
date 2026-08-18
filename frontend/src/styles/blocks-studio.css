@@ -1,0 +1,1246 @@
+/**
+ * Studio theme for the Tailwind-free render layer (src/shared/blocks).
+ * The block components emit semantic classes (.block .tbl .kpi .pvt …) and
+ * this sheet maps them onto the studio's semantic BI tokens (tokens.css:
+ * --surface/--ink/--muted/--line/--grid/--pos/--warn/--neg/--c-*…), so the
+ * SAME components render inside the embed with embed.css instead.
+ *
+ * Adapted from the reference embed stylesheet; derived tones use color-mix
+ * so dark mode follows the token layer automatically. Per tokens.css, the
+ * bare --accent name is a shadcn HSL triplet at :root — the BI accent color
+ * is therefore scoped locally as --blk-accent, never at :root.
+ */
+
+.md-blocks .block {
+  --blk-accent: var(--c-1);
+  --blk-line-2: var(--grid);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+  color: var(--ink);
+  font-family: var(--font-sans);
+}
+.md-blocks .block-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 13px 8px;
+}
+.md-blocks .block-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink);
+  letter-spacing: -0.01em;
+}
+.md-blocks .block-unit {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.md-blocks .block-note {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 13px;
+  border-top: 1px solid var(--blk-line-2);
+  font-size: 10.5px;
+  color: var(--muted);
+  font-family: var(--font-mono);
+}
+.md-blocks .block-note svg {
+  width: 12px;
+  height: 12px;
+}
+.md-blocks .block-pad {
+  padding: 10px;
+}
+
+/* ---- KPIs ---- */
+.md-blocks .kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+}
+.md-blocks .kpi {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  padding: 11px 12px;
+}
+.md-blocks .kpi-lbl {
+  font-size: 10.5px;
+  color: var(--muted);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.md-blocks .kpi-val {
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  margin-top: 4px;
+  line-height: 1.05;
+}
+.md-blocks .kpi-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 5px;
+}
+.md-blocks .kpi-sub {
+  font-size: 10.5px;
+  color: var(--muted);
+}
+.md-blocks .kpi-delta {
+  font-size: 10.5px;
+  font-weight: 700;
+  font-family: var(--font-mono);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.md-blocks .kpi-delta.up {
+  color: var(--pos);
+}
+.md-blocks .kpi-delta.down {
+  color: var(--neg);
+}
+.md-blocks .kpi.tone-warn .kpi-val {
+  color: var(--warn);
+}
+.md-blocks .kpi.tone-neg .kpi-val {
+  color: var(--neg);
+}
+.md-blocks .kpi.tone-pos .kpi-val {
+  color: var(--pos);
+}
+/* boxed variant: each item outlined in its OWN color (--blk-accent, set inline
+   per item) — for a card that stacks several unrelated metrics. */
+.md-blocks .kpis-fixed {
+  grid-template-columns: repeat(var(--kpi-cols), minmax(0, 1fr));
+}
+.md-blocks .kpi-info {
+  display: inline-flex;
+  vertical-align: -1px;
+  margin-left: 3px;
+  opacity: 0.6;
+}
+.md-blocks .kpi-info svg {
+  width: 11px;
+  height: 11px;
+}
+.md-blocks .kpi-empty {
+  color: var(--blk-accent);
+  opacity: 0.55;
+}
+.md-blocks .kpi-boxed {
+  border-color: var(--blk-accent);
+  border-radius: var(--r-lg);
+  padding: 12px 13px;
+}
+.md-blocks .kpi-boxed .kpi-val {
+  color: var(--blk-accent);
+}
+/* An explicit per-item color outranks the tone coloring above. */
+.md-blocks .kpi-boxed.tone-pos .kpi-val,
+.md-blocks .kpi-boxed.tone-warn .kpi-val,
+.md-blocks .kpi-boxed.tone-neg .kpi-val {
+  color: var(--blk-accent);
+}
+
+/* ---- charts (ECharts host) ---- */
+.md-blocks .block-chart {
+  display: flex;
+  flex-direction: column;
+}
+.md-blocks .block-chart .echart {
+  flex: 1;
+  padding: 2px 8px 8px;
+  box-sizing: border-box;
+}
+
+/* ---- table ---- */
+.md-blocks .tbl-scroll {
+  overflow-x: auto;
+}
+.md-blocks .tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.md-blocks .tbl th {
+  text-align: left;
+  font-size: 9.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  font-weight: 700;
+  padding: 7px 12px;
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+.md-blocks .tbl td {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--grid);
+  white-space: nowrap;
+}
+
+/* grouping with band breaks / subtotals (groupBy/totals) */
+.md-blocks .tbl .tbl-group td {
+  background: var(--surface-2);
+  font-weight: 700;
+  font-size: 11.5px;
+  letter-spacing: 0.02em;
+  color: var(--ink);
+  border-bottom: 1px solid var(--line);
+}
+.md-blocks .tbl .tbl-group-n {
+  color: var(--muted);
+  font-weight: 500;
+  margin-left: 4px;
+}
+.md-blocks .tbl .tbl-subtotal td {
+  font-weight: 600;
+  color: var(--ink);
+  border-top: 1px dashed var(--line);
+  background: color-mix(in srgb, var(--surface-2) 55%, transparent);
+}
+.md-blocks .tbl .tbl-grand td {
+  font-weight: 700;
+  border-top: 2px solid var(--line);
+  border-bottom: none;
+  background: var(--surface-2);
+}
+.md-blocks .tbl tr:last-child td {
+  border-bottom: 0;
+}
+.md-blocks .tbl tbody tr:hover td {
+  background: var(--surface-2);
+}
+.md-blocks .tbl .r {
+  text-align: right;
+}
+.md-blocks .tbl .mono {
+  font-family: var(--font-mono);
+  color: var(--muted);
+}
+.md-blocks .tbl .strong {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+/* ---- badges ---- */
+.md-blocks .badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+  font-family: var(--font-sans);
+}
+.md-blocks .badge.pos {
+  background: color-mix(in srgb, var(--pos) 14%, transparent);
+  color: var(--pos);
+}
+.md-blocks .badge.warn {
+  background: color-mix(in srgb, var(--warn) 14%, transparent);
+  color: var(--warn);
+}
+.md-blocks .badge.neg {
+  background: color-mix(in srgb, var(--neg) 14%, transparent);
+  color: var(--neg);
+}
+.md-blocks .badge.neutral {
+  background: color-mix(in srgb, var(--muted) 12%, transparent);
+  color: var(--muted);
+}
+.md-blocks .badge-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* ---- list cards ---- */
+.md-blocks .lst {
+  display: flex;
+  flex-direction: column;
+}
+.md-blocks .lst-item {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 9px 13px;
+  border-bottom: 1px solid var(--grid);
+}
+.md-blocks .lst-item:last-child {
+  border-bottom: 0;
+}
+.md-blocks .lst-item:hover {
+  background: var(--surface-2);
+}
+.md-blocks .lst-main {
+  min-width: 0;
+  flex: 1;
+}
+.md-blocks .lst-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.md-blocks .lst-sub {
+  font-size: 11px;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  margin-top: 1px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.md-blocks .lst-right {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 12.5px;
+  color: var(--ink);
+}
+
+/* ---- progress ---- */
+.md-blocks .prog {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding: 11px 13px 13px;
+}
+.md-blocks .prog-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.md-blocks .prog-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.md-blocks .prog-lbl {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.md-blocks .prog-val {
+  font-size: 11px;
+  font-family: var(--font-mono);
+  color: var(--muted);
+  flex-shrink: 0;
+}
+.md-blocks .prog-track {
+  height: 7px;
+  background: var(--surface-2);
+  border-radius: 99px;
+  overflow: hidden;
+}
+.md-blocks .prog-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: var(--c-1);
+}
+.md-blocks .prog-fill.tone-accent {
+  background: var(--c-1);
+}
+.md-blocks .prog-fill.tone-pos {
+  background: var(--pos);
+}
+.md-blocks .prog-fill.tone-warn {
+  background: var(--warn);
+}
+.md-blocks .prog-fill.tone-neg {
+  background: var(--neg);
+}
+.md-blocks .prog-fill.tone-neutral {
+  background: var(--line);
+}
+
+/* ---- trend (big number + delta + sparkline) ---- */
+.md-blocks .trend {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 4px 2px 2px;
+}
+.md-blocks .trend-main {
+  min-width: 0;
+}
+.md-blocks .trend-val {
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+  line-height: 1.1;
+}
+.md-blocks .trend-unit {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  margin-left: 4px;
+}
+.md-blocks .trend-foot {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  margin-top: 5px;
+  flex-wrap: wrap;
+}
+.md-blocks .trend-delta {
+  font-size: 12px;
+  font-weight: 700;
+  font-family: var(--font-mono);
+  color: var(--muted);
+}
+.md-blocks .trend-lbl {
+  font-size: 11px;
+  color: var(--muted);
+}
+.md-blocks .trend-prev {
+  font-size: 10.5px;
+  font-family: var(--font-mono);
+  color: var(--muted);
+  opacity: 0.75;
+  margin-top: 2px;
+}
+.md-blocks .trend.tone-pos .trend-delta {
+  color: var(--pos);
+}
+.md-blocks .trend.tone-neg .trend-delta {
+  color: var(--neg);
+}
+.md-blocks .trend-spark {
+  width: 110px;
+  height: 34px;
+  flex-shrink: 0;
+  overflow: visible;
+}
+.md-blocks .trend-spark-line {
+  stroke: var(--c-1);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.md-blocks .trend.tone-pos .trend-spark-line {
+  stroke: var(--pos);
+}
+.md-blocks .trend.tone-neg .trend-spark-line {
+  stroke: var(--neg);
+}
+/* trend 'kpi' variant: the executive card — uppercase title + optional ⓘ, the
+   delta as a pill in the top-right corner, and the spark pinned to the bottom.
+   The area fill is a flat low-opacity tint rather than an SVG gradient: a
+   <linearGradient> needs a document-unique id, and several of these cards live
+   on one page. */
+.md-blocks .trend-spark-area {
+  fill: var(--c-1);
+  opacity: 0.16;
+  stroke: none;
+}
+.md-blocks .trend.tone-pos .trend-spark-area {
+  fill: var(--pos);
+}
+.md-blocks .trend.tone-neg .trend-spark-area {
+  fill: var(--neg);
+}
+.md-blocks .trend-accented .trend-spark-line {
+  stroke: var(--blk-accent);
+}
+.md-blocks .trend-accented .trend-spark-area {
+  fill: var(--blk-accent);
+}
+
+.md-blocks .block-kpi.block-pad {
+  padding: 12px 13px;
+  height: 100%;
+}
+.md-blocks .trend-kpi {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 0;
+  padding: 0;
+  height: 100%;
+}
+.md-blocks .trend-head {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.md-blocks .trend-name {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.md-blocks .trend-info {
+  display: inline-flex;
+  color: var(--muted);
+  opacity: 0.6;
+  flex-shrink: 0;
+}
+.md-blocks .trend-gap {
+  flex: 1 1 auto;
+}
+.md-blocks .trend-pill {
+  flex-shrink: 0;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 99px;
+  white-space: nowrap;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--muted) 14%, transparent);
+}
+.md-blocks .trend.tone-pos .trend-pill {
+  color: var(--pos);
+  background: color-mix(in srgb, var(--pos) 14%, transparent);
+}
+.md-blocks .trend.tone-neg .trend-pill {
+  color: var(--neg);
+  background: color-mix(in srgb, var(--neg) 14%, transparent);
+}
+.md-blocks .trend-kpi .trend-main {
+  flex: 0 0 auto;
+  margin-top: 8px;
+}
+.md-blocks .trend-kpi .trend-val {
+  font-size: 26px;
+}
+.md-blocks .trend-caption {
+  font-size: 10.5px;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.md-blocks .trend-kpi .trend-spark {
+  width: 100%;
+  height: 42px;
+  margin-top: auto;
+}
+
+/* ---- stages (indented ladder + between-step annotations) ----
+   A DESIGNED SEQUENCE: the shade ladder rides on --stg-i (set inline per step)
+   through color-mix, so dark mode follows the token layer for free, and a
+   per-step color simply overrides --stg-hue. */
+.md-blocks .stg {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 2px 6px;
+}
+.md-blocks .stg-step {
+  --stg-hue: var(--blk-accent);
+  box-sizing: border-box;
+}
+.md-blocks .stg-bar {
+  background: color-mix(in oklab, var(--stg-hue) calc(100% - var(--stg-i) * 16%), var(--surface));
+  border-radius: var(--r-md);
+  padding: 9px 12px;
+  margin-bottom: 4px;
+  color: #fff;
+  min-width: 0;
+}
+.md-blocks .stg-cap {
+  font-size: 9.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  opacity: 0.82;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.md-blocks .stg-val {
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+.md-blocks .stg-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 3px 0 5px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.md-blocks .stg-note-txt {
+  font-weight: 600;
+  opacity: 0.85;
+}
+.md-blocks .stg-note.tone-pos {
+  color: var(--pos);
+}
+.md-blocks .stg-note.tone-warn {
+  color: var(--warn);
+}
+.md-blocks .stg-note.tone-neg {
+  color: var(--neg);
+}
+
+/* ---- timeline ---- */
+.md-blocks .tl {
+  display: flex;
+  flex-direction: column;
+  padding: 12px 13px 13px;
+}
+.md-blocks .tl-item {
+  display: flex;
+  gap: 11px;
+  padding-bottom: 13px;
+  position: relative;
+}
+.md-blocks .tl-item:last-child {
+  padding-bottom: 0;
+}
+.md-blocks .tl-item::before {
+  content: '';
+  position: absolute;
+  left: 5px;
+  top: 14px;
+  bottom: -1px;
+  width: 2px;
+  background: var(--line);
+}
+.md-blocks .tl-item:last-child::before {
+  display: none;
+}
+.md-blocks .tl-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  margin-top: 2px;
+  background: var(--c-1);
+  box-shadow: 0 0 0 3px var(--surface);
+  position: relative;
+  z-index: 1;
+}
+.md-blocks .tl-dot.tone-accent {
+  background: var(--c-1);
+}
+.md-blocks .tl-dot.tone-pos {
+  background: var(--pos);
+}
+.md-blocks .tl-dot.tone-warn {
+  background: var(--warn);
+}
+.md-blocks .tl-dot.tone-neg {
+  background: var(--neg);
+}
+.md-blocks .tl-dot.tone-neutral {
+  background: var(--muted);
+}
+.md-blocks .tl-body {
+  min-width: 0;
+  flex: 1;
+}
+.md-blocks .tl-time {
+  font-size: 10px;
+  font-family: var(--font-mono);
+  color: var(--muted);
+}
+.md-blocks .tl-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.md-blocks .tl-sub {
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 1px;
+}
+
+/* ---- fills its cell ----
+ * The escape hatch for a block that cannot go through `.cell-block > .block`
+ * because that rule flattens the chrome it is made of (see Callout.tsx). A
+ * percentage height against an indefinite parent resolves to `auto`, so this
+ * is inert in a flowing document and only bites inside a sized grid cell. */
+.md-blocks .block-fill {
+  height: 100%;
+  box-sizing: border-box;
+}
+
+/* ---- callout ---- */
+.md-blocks .callout {
+  display: flex;
+  gap: 10px;
+  padding: 11px 13px;
+  border-radius: var(--r-lg);
+  border: 1px solid var(--line);
+  border-left-width: 3px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  color: var(--ink);
+  font-family: var(--font-sans);
+}
+.md-blocks .callout-ico {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  color: #fff;
+}
+.md-blocks .callout-ico svg {
+  width: 15px;
+  height: 15px;
+}
+.md-blocks .callout-body {
+  min-width: 0;
+}
+.md-blocks .callout-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: 2px;
+}
+.md-blocks .callout-text {
+  font-size: 11.5px;
+  color: var(--ink);
+  line-height: 1.5;
+}
+.md-blocks .callout.info {
+  border-left-color: var(--c-1);
+}
+.md-blocks .callout.info .callout-ico {
+  background: var(--c-1);
+}
+.md-blocks .callout.pos {
+  border-left-color: var(--pos);
+}
+.md-blocks .callout.pos .callout-ico {
+  background: var(--pos);
+}
+.md-blocks .callout.warn {
+  border-left-color: var(--warn);
+}
+.md-blocks .callout.warn .callout-ico {
+  background: var(--warn);
+}
+.md-blocks .callout.neg {
+  border-left-color: var(--neg);
+}
+.md-blocks .callout.neg .callout-ico {
+  background: var(--neg);
+}
+
+/* ---- detail (key-value record) ---- */
+.md-blocks .detail {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 13px 10px;
+}
+.md-blocks .dt-row {
+  display: flex;
+  gap: 12px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--grid);
+  font-size: 12.5px;
+}
+.md-blocks .dt-row:last-child {
+  border-bottom: 0;
+}
+.md-blocks .dt-k {
+  color: var(--muted);
+  width: 40%;
+  flex-shrink: 0;
+}
+.md-blocks .dt-v {
+  color: var(--ink);
+  font-weight: 600;
+  min-width: 0;
+  word-break: break-word;
+}
+.md-blocks .dt-v.tone-pos {
+  color: var(--pos);
+}
+.md-blocks .dt-v.tone-warn {
+  color: var(--warn);
+}
+.md-blocks .dt-v.tone-neg {
+  color: var(--neg);
+}
+.md-blocks .dt-v.tone-neutral {
+  color: var(--muted);
+}
+
+/* ---- pivot (sticky two-axis matrix) ----
+ * thead sticks to the top; row-header columns stick to the left (each cell
+ * computes its own `left` from --pvt-rh-w × depth, see PivotTable.tsx).
+ * z-index ladder: corner (4) > thead (3) > sticky row headers (2) > body. */
+.md-blocks .pvt-scroll {
+  overflow: auto;
+  max-height: 480px;
+}
+.md-blocks .pvt {
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 11.5px;
+  width: 100%;
+}
+.md-blocks .pvt th,
+.md-blocks .pvt td {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--grid);
+  white-space: nowrap;
+}
+.md-blocks .pvt .r {
+  text-align: right;
+  font-family: var(--font-mono);
+}
+.md-blocks .pvt-h {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 9.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+}
+.md-blocks .pvt-hrow:nth-child(n + 2) .pvt-h {
+  top: auto;
+}
+.md-blocks .pvt-cg {
+  text-align: center;
+}
+.md-blocks .pvt-m {
+  text-align: right;
+}
+.md-blocks .pvt-th-total {
+  text-align: right;
+}
+.md-blocks .pvt-corner {
+  position: sticky;
+  left: 0;
+  z-index: 4;
+  min-width: var(--pvt-rh-w, 140px);
+}
+.md-blocks .pvt-rh {
+  position: sticky;
+  z-index: 2;
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+  text-align: left;
+  min-width: var(--pvt-rh-w, 140px);
+  max-width: var(--pvt-rh-w, 140px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-right: 1px solid var(--grid);
+}
+.md-blocks .pvt-v {
+  color: var(--ink);
+}
+.md-blocks .pvt-row:hover td {
+  background: var(--surface-2);
+}
+.md-blocks .pvt-row:hover .pvt-rh {
+  background: var(--surface-2);
+}
+.md-blocks .pvt-sub td,
+.md-blocks .pvt-sub .pvt-rh {
+  background: color-mix(in srgb, var(--surface-2) 60%, var(--surface));
+  font-weight: 600;
+}
+.md-blocks .pvt-sub-lbl {
+  font-style: normal;
+  color: var(--muted);
+}
+/* Row-totals COLUMN inside body rows (kind: total-value) — separated + bold. */
+.md-blocks .pvt-total-v {
+  font-weight: 600;
+  border-left: 1px solid var(--grid);
+}
+.md-blocks .pvt-total td,
+.md-blocks .pvt-total .pvt-rh {
+  background: var(--surface-2);
+  font-weight: 700;
+  border-top: 2px solid var(--line);
+  border-bottom: 0;
+}
+.md-blocks .pvt-click {
+  cursor: pointer;
+}
+.md-blocks .pvt-click:hover {
+  color: var(--c-1);
+}
+.md-blocks .tbl-click {
+  cursor: pointer;
+}
+.md-blocks .tbl-click:hover td {
+  color: var(--c-1);
+}
+/* url/email cells: a real anchor inside a possibly-drillable row. The link
+   stops the click from bubbling (see DataTable), so the underline is the only
+   affordance that says "this goes somewhere else than the drill". */
+.md-blocks .tbl-link {
+  color: var(--c-1);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.md-blocks .tbl-link:hover {
+  text-decoration-thickness: 2px;
+}
+
+/* ---- studio grid-cell embedding ----
+ * Inside a dashboard cell (or the fullscreen overlay) the cell chrome
+ * (border/radius/shadow) comes from the Tailwind card — the block itself
+ * flattens and stretches so charts fill the cell and tables scroll in it.
+ *
+ * NOTE the COMPOUND selectors (`.md-blocks.cell-block`, no space): the cell
+ * carries BOTH classes on the SAME element, so a descendant combinator matches
+ * nothing and every block draws a second card inside the cell's card. */
+.md-blocks.cell-block {
+  display: flex;
+  flex-direction: column;
+}
+.md-blocks.cell-block > .block {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.md-blocks.cell-block > .block > .tbl-scroll,
+.md-blocks.cell-block > .block > .pvt-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  max-height: none;
+}
+.md-blocks.cell-block > .block.block-chart .echart {
+  min-height: 0;
+}
+.md-blocks.cell-block .kpis {
+  padding: 2px 2px 4px;
+}
+/* Fill the cell instead of leaving dead white space under the last box. */
+.md-blocks.cell-block > .block > .kpis {
+  flex: 1;
+  min-height: 0;
+  grid-auto-rows: 1fr;
+}
+
+/* ============================================================
+ * Responsive + touch layer — the studio twin of the same section in
+ * embed/embed.css. Keep the two in sync: the block components are shared, so
+ * a rule that only lands in one sheet is a channel that renders differently.
+ * ============================================================ */
+
+/* ---- tables: horizontal scroll with a sticky first column ----
+ * A wide table used to be clipped by its card. Now it scrolls inside it,
+ * keeps the first column pinned (a scrolled row still says what it is about)
+ * and paints a fade on the edge that still has content — the affordance
+ * overlay scrollbars otherwise hide. */
+.md-blocks .tbl-scroll {
+  overflow-x: auto;
+  scrollbar-width: thin;
+  background:
+    linear-gradient(to right, var(--surface) 40%, transparent) 0 0 / 28px 100% no-repeat local,
+    linear-gradient(to left, var(--surface) 40%, transparent) 100% 0 / 28px 100% no-repeat local,
+    linear-gradient(to right, rgb(15 23 42 / 0.14), transparent) 0 0 / 14px 100% no-repeat scroll,
+    linear-gradient(to left, rgb(15 23 42 / 0.14), transparent) 100% 0 / 14px 100% no-repeat scroll;
+}
+.md-blocks .tbl {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.md-blocks .tbl thead th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  background: var(--surface-2);
+}
+.md-blocks .tbl tbody tr:not(.tbl-group) > td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: var(--surface);
+}
+/* A sticky cell has to be OPAQUE (it slides over the cells behind it), so the
+   banded rows repeat their own tint against --surface here. Selector shape
+   matters: these must carry the same element count as the rule above or they
+   lose the cascade to it. */
+.md-blocks .tbl tbody tr.tbl-subtotal > td:first-child {
+  background: color-mix(in srgb, var(--surface-2) 55%, var(--surface));
+}
+.md-blocks .tbl tbody tr.tbl-grand > td:first-child {
+  background: var(--surface-2);
+}
+.md-blocks .tbl tbody tr:not(.tbl-group):hover > td:first-child {
+  background: var(--surface-2);
+}
+
+.md-blocks .pvt-scroll {
+  scrollbar-width: thin;
+}
+
+/* ---- block readability at 360px ----
+ * A fixed KPI grid authored for 4 boxes across becomes 4 unreadable 70px
+ * columns on a phone; let it wrap like the auto-fit variant does. */
+@media (max-width: 639px) {
+  .md-blocks .kpis,
+  .md-blocks .kpis-fixed {
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  }
+  .md-blocks .trend-spark {
+    width: 84px;
+  }
+  .md-blocks .trend-val {
+    font-size: 24px;
+  }
+  .md-blocks .dt-k {
+    width: 45%;
+  }
+}
+
+/* ---- tappable ⓘ hint (shared/blocks/InfoHint) ----
+ * A `title` tooltip never opens under a finger, so the metric definition was
+ * unreachable on a phone. The button toggles this popover instead; `title`
+ * still gives a pointer user the instant native tooltip. */
+.md-blocks .blk-hint {
+  position: relative;
+  display: inline-flex;
+}
+.md-blocks .blk-hint-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  line-height: 0;
+  cursor: pointer;
+}
+.md-blocks .blk-hint-pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 20;
+  width: max-content;
+  max-width: 220px;
+  padding: 6px 9px;
+  border-radius: var(--r-sm);
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 1.35;
+  text-transform: none;
+  white-space: normal;
+  box-shadow: var(--shadow-md);
+}
+@media (hover: none) {
+  .md-blocks .blk-hint-btn {
+    padding: 6px;
+    margin: -6px;
+  }
+
+  /* A touch device has no hover, so the cell's action toolbar (WidgetCell's
+   * `.wcell-actions`) is permanently parked in the card's top-right corner.
+   * The cell title row reserves that corner itself; a block that draws its
+   * OWN header — a chart's unit label sits flush right in `.block-head` —
+   * has no such row, so it reserves the corner here instead of rendering
+   * underneath the toolbar. */
+  .md-blocks.cell-block .block-head {
+    padding-right: 3.75rem;
+  }
+}
+
+/* ---- phone density (the resolver's `sm` breakpoint) ----
+ * The shared resolver stamps `data-breakpoint` on the grid container, and
+ * that — not a viewport media query — is the honest signal here: the studio's
+ * device preview clamps the CANVAS while the window stays a desktop, and an
+ * embedded iframe can be 380px wide inside a 1600px page. A card is narrow
+ * when the resolver says it is.
+ *
+ * What this trims is the dead band the desktop card carries: the executive
+ * KPI card pins its sparkline to the BOTTOM edge (`margin-top:auto`), which
+ * on a phone used to leave ~250px of white between the number and the spark.
+ * The spark belongs right under the value. Desktop rendering is untouched —
+ * every rule below is gated on the attribute.
+ */
+[data-breakpoint='sm'] .md-blocks .block-kpi.block-pad {
+  padding: 10px 11px;
+}
+[data-breakpoint='sm'] .md-blocks .trend-kpi .trend-main {
+  margin-top: 5px;
+}
+[data-breakpoint='sm'] .md-blocks .trend-kpi .trend-val {
+  font-size: 23px;
+}
+[data-breakpoint='sm'] .md-blocks .trend-caption,
+[data-breakpoint='sm'] .md-blocks .trend-kpi .trend-lbl {
+  margin-top: 1px;
+}
+[data-breakpoint='sm'] .md-blocks .trend-kpi .trend-spark {
+  height: 30px;
+  /* was `auto` — the spark reads as part of the number, not as a footer. */
+  margin-top: 6px;
+}
+/* The plain trend puts its spark BESIDE the number; 110px of it does not fit
+   next to a value on a 190px card. */
+[data-breakpoint='sm'] .md-blocks .trend-spark {
+  width: 84px;
+}
+[data-breakpoint='sm'] .md-blocks .trend {
+  gap: 8px;
+  padding: 2px 0 0;
+}
+/* A fixed KPI grid authored for four boxes across becomes four unreadable
+   70px columns on a phone; let it wrap like the auto-fit variant does. The
+   floor is the AUTHORED share, so wrapping can only ever REDUCE the column
+   count: a card the author set to one column stays one column. */
+[data-breakpoint='sm'] .md-blocks .kpis {
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 6px;
+}
+[data-breakpoint='sm'] .md-blocks .kpis-fixed {
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(max(130px, calc(100% / var(--kpi-cols) - 6px)), 1fr)
+  );
+  gap: 6px;
+}
+/* The card is ~175px wide when paired: a one-line uppercase title next to a
+   delta pill has room for about six characters, so let it use two lines
+   instead of ending in an ellipsis. */
+/* A paired card is ~175px wide: a full metric name AND a delta pill do not
+   fit on one line, and truncating the name to "RECEITA …" hides what the
+   number means. The head wraps instead — the spacer takes a whole line, so
+   the pill lands under the name on EVERY card rather than only on the ones
+   with a long label. The name then owns the full width and needs no
+   ellipsis. */
+[data-breakpoint='sm'] .md-blocks .trend-head {
+  flex-wrap: wrap;
+  row-gap: 3px;
+}
+[data-breakpoint='sm'] .md-blocks .trend-gap {
+  flex-basis: 100%;
+  height: 0;
+}
+[data-breakpoint='sm'] .md-blocks .trend-name {
+  font-size: 9.5px;
+  letter-spacing: 0.03em;
+}
+[data-breakpoint='sm'] .md-blocks .trend-pill {
+  font-size: 9.5px;
+  padding: 2px 6px;
+}
+[data-breakpoint='sm'] .md-blocks .kpi,
+[data-breakpoint='sm'] .md-blocks .kpi-boxed {
+  padding: 9px 10px;
+}
+[data-breakpoint='sm'] .md-blocks .kpi-val {
+  font-size: 19px;
+  margin-top: 2px;
+}
+[data-breakpoint='sm'] .md-blocks .kpi-foot {
+  margin-top: 3px;
+}
+[data-breakpoint='sm'] .md-blocks .block-pad {
+  padding: 8px;
+}
+
+/* ---- timeline event markers ----------------------------------------------
+ * The vertical rule itself is an ECharts markLine (drawn inside the chart's
+ * SVG, so it survives resizes and lands in the PNG export). What lives here is
+ * the CARD the marker opens — a DOM node, because a title + description + date
+ * is not something a canvas tooltip renders well, and because it has to be
+ * reachable by TAP on a phone, where "hover" does not exist.
+ *
+ * Mirrored in embed/embed.css (which the public page imports): the block
+ * components are shared, so the two skins must agree on what a marker looks
+ * like. */
+.md-blocks .blk-evt-card {
+  z-index: 5;
+  max-width: 260px;
+  min-width: 150px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+  font-size: 11.5px;
+  line-height: 1.35;
+  pointer-events: auto;
+}
+.md-blocks .blk-evt-item + .blk-evt-item {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.md-blocks .blk-evt-head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.md-blocks .blk-evt-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--c-1);
+}
+.md-blocks .blk-evt-title {
+  color: var(--ink);
+  font-weight: 600;
+}
+.md-blocks .blk-evt-meta {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 10.5px;
+}
+.md-blocks .blk-evt-desc {
+  margin-top: 4px;
+  color: var(--ink-2);
+}
+/* Sparkline ticks (trend): the block is the positioning context for the card. */
+.md-blocks .trend {
+  position: relative;
+}
+.md-blocks .trend-evt {
+  cursor: pointer;
+}
+.md-blocks .trend-evt-line {
+  stroke-width: 1;
+  stroke-dasharray: 2 2;
+  opacity: 0.75;
+}
+/* Phone density: a 190px card cannot hold a 260px popover. */
+[data-breakpoint='sm'] .md-blocks .blk-evt-card {
+  right: 4px !important;
+  left: 4px !important;
+  max-width: none;
+  font-size: 11px;
+}

@@ -1,0 +1,31 @@
+apiVersion: v2
+name: mad-dash
+description: >-
+  mad-dash — open-source BI: dashboards, a semantic layer, embedding and a
+  studio. One image serves the SPA and the API; the chart splits it into a web
+  Deployment, a queue worker, a single scheduler and a migration Job.
+type: application
+
+# Chart version — bump on every chart change.
+version: 0.1.0
+
+# Application version the chart defaults to. Override with image.tag.
+appVersion: "0.1.0"
+
+keywords:
+  - business-intelligence
+  - analytics
+  - dashboards
+  - metabase-alternative
+
+home: https://github.com/mad-solutions/mad-dash
+sources:
+  - https://github.com/mad-solutions/mad-dash
+
+maintainers:
+  - name: mad-dash contributors
+
+annotations:
+  # Read before upgrading: the chart runs migrations as a pre-upgrade Job, so
+  # the rollout order is migrate → web → worker → scheduler.
+  artifacthub.io/containsSecurityUpdates: "false"

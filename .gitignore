@@ -1,0 +1,82 @@
+# ---------------------------------------------------------------------------
+# Secrets — never track. Only *.example files are public.
+# ---------------------------------------------------------------------------
+.env
+.env.*
+!.env.example
+!.env.prod.example
+auth.json
+*.pem
+*.key
+
+# ---------------------------------------------------------------------------
+# Dependencies & build output
+# ---------------------------------------------------------------------------
+node_modules/
+vendor/
+dist/
+dist-ssr/
+build/
+.astro/
+.vite/
+coverage/
+
+# ---------------------------------------------------------------------------
+# Marketing site — kept out of the public repo on purpose.
+# ---------------------------------------------------------------------------
+site/
+
+# ---------------------------------------------------------------------------
+# Laravel runtime state
+# ---------------------------------------------------------------------------
+backend/storage/*.key
+backend/storage/pail/
+backend/storage/logs/*
+backend/storage/framework/cache/*
+backend/storage/framework/sessions/*
+backend/storage/framework/testing/*
+backend/storage/framework/views/*
+backend/bootstrap/cache/*
+backend/public/build/
+backend/public/hot
+backend/public/storage
+backend/public/fonts-manifest.dev.json
+backend/database/*.sqlite
+backend/database/*.sqlite-*
+_ide_helper.php
+.phpunit.result.cache
+.phpunit.cache/
+.phpactor.json
+
+# ---------------------------------------------------------------------------
+# Test artifacts
+# ---------------------------------------------------------------------------
+test-results/
+playwright-report/
+e2e/.auth/
+*.log
+
+# ---------------------------------------------------------------------------
+# Local tooling / editors / OS
+# ---------------------------------------------------------------------------
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+.zed/
+.nova/
+.codex/
+.cursor/
+.claude/
+.dev-logs/
+.playwright-mcp/
+*.local
+
+# ---------------------------------------------------------------------------
+# Scratch screenshots dropped at the repo root during development.
+# Documented screenshots live in docs/screenshots/.
+# ---------------------------------------------------------------------------
+/*.png
+
+# Scratch API dump from local dev.
+/dash-doc.json

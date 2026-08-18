@@ -1,0 +1,350 @@
+# Connectors
+
+mad-dash connects to seven engines. Four speak a PDO wire protocol and share one
+transport; the other three (ClickHouse, BigQuery, Snowflake) have no PDO driver at
+all and are reached over HTTP by transports of their own. Everything above the transport —
+the semantic layer, the SQL guard, the row caps, the audit log — is identical for
+all of them.
+
+| Engine | Reached over | Tunnel (SSH) | Read-only enforced by |
+|---|---|---|---|
+| MySQL / MariaDB | PDO | yes | `SET TRANSACTION READ ONLY` + statement guard |
+| PostgreSQL | PDO | yes | `SET TRANSACTION READ ONLY` + statement guard |
+| SQLite | PDO (local file) | — | `PRAGMA query_only` + statement guard |
+| SQL Server | PDO | yes | statement guard + `SQLSRV_ATTR_QUERY_TIMEOUT` |
+| ClickHouse | HTTP interface | yes | `readonly=1` on every request + statement guard |
+| **BigQuery** | REST (Jobs API) | — | **statement guard only** + your IAM roles |
+| **Snowflake** | SQL REST API v2 | — | **statement guard only** + your Snowflake role |
+
+The two rows in bold are why this page exists.
+
+---
+
+## The read-only guarantee, and where it comes from
+
+Every other connector has a **server-side switch** that makes a write physically
+impossible, and mad-dash sets it. BigQuery and Snowflake have no equivalent:
+there is no read-only session, no read-only job flag, no read-only transaction
+mode. If the credentials may write, a statement that writes will write.
+
+That leaves exactly two fences, and **both are mandatory**:
+
+1. **The statement guard** (`WarehouseReadGuard`). Applied to every statement
+   mad-dash sends — including the ones it generates itself — and **not** tied to
+   the connection's read-only switch, because there is no server switch that
+   switch could ask for. It requires a single statement (no `;`), a leading
+   `SELECT` or `WITH`, and refuses the write verbs that can still appear inside a
+   statement. That alone makes BigQuery's `EXPORT DATA` (writes files to GCS) and
+   Snowflake's `COPY INTO <location>` (unloads a table to a stage) unreachable.
+2. **The warehouse-side role.** The one fence that survives a bug in the first.
+   Configure it as described below; it takes two minutes and it is the difference
+   between "a read-only BI tool" and "a BI tool that happens not to write".
+
+Snowflake also gets a server-side belt for the multi-statement rule:
+`MULTI_STATEMENT_COUNT=1` is pinned on every request, so Snowflake itself refuses
+a request that carries more than one statement.
+
+---
+
+## BigQuery
+
+### What mad-dash sends
+
+One `jobs.query` request per statement, authenticated with an OAuth2 access token
+minted from your service-account key (RS256 JWT assertion → token, cached until it
+expires, re-minted on a 401). No `google/cloud-bigquery` SDK is installed —
+authentication is one signed JWT and one form POST, and every outbound call in
+mad-dash goes through the same HTTP client so the wire stays fakeable and audited.
+
+Every job carries:
+
+- `useLegacySql: false` — GoogleSQL, always.
+- `parameterMode: NAMED` + `queryParameters` — values **never** join the SQL text.
+  `?` and `:name` markers become `@md_p0` / `@name` references.
+- `defaultDataset` — which is why models can keep referring to bare `` `orders` ``
+  instead of `project.dataset.orders`.
+- `maximumBytesBilled` — the hard cost cap (below).
+- `jobTimeoutMs` + `timeoutMs` — the shared `MD_STATEMENT_TIMEOUT_MS` budget.
+- `maxResults` — the render-row cap plus one truncation sentinel; paging stops
+  there rather than walking a billion-row result.
+- `labels: {app: mad-dash}` — so BigQuery's billing export can attribute the spend.
+
+### Setting up the service account
+
+```bash
+PROJECT=acme-analytics
+DATASET=analytics
+
+gcloud iam service-accounts create mad-dash \
+  --project "$PROJECT" --display-name "mad-dash (read-only BI)"
+
+SA="mad-dash@${PROJECT}.iam.gserviceaccount.com"
+
+# Run jobs (and be billed for them) in the project …
+gcloud projects add-iam-policy-binding "$PROJECT" \
+  --member "serviceAccount:${SA}" --role roles/bigquery.jobUser
+
+# … and READ exactly one dataset. Never roles/bigquery.dataEditor,
+# never roles/bigquery.admin, never a project-wide dataViewer if one
+# dataset is enough.
+bq add-iam-policy-binding \
+  --member "serviceAccount:${SA}" \
+  --role roles/bigquery.dataViewer \
+  "${PROJECT}:${DATASET}"
+
+gcloud iam service-accounts keys create mad-dash-key.json \
+  --iam-account "$SA" --project "$PROJECT"
+```
+
+Upload `mad-dash-key.json` in **Conexões → Nova conexão → BigQuery**. It is stored
+encrypted with `APP_KEY` and is never returned by the API — the studio only ever
+learns *that* a credential exists.
+
+Optional, and worth it: also grant `roles/bigquery.metadataViewer` on the
+**project** if you want table row counts in the schema tree. They come from
+`INFORMATION_SCHEMA.TABLE_STORAGE`, which is region-scoped; without the grant (or
+without a configured location) the tree simply shows no counts instead of failing.
+
+### Connection fields
+
+| Field | Maps to | Notes |
+|---|---|---|
+| Projeto (GCP) | `options.project_id` | the project the JOB is billed to. Blank = the `project_id` inside the key file |
+| Dataset | `database` | the dataset queries resolve against (`defaultDataset`) |
+| Localização | `options.location` | `US`, `EU`, `southamerica-east1`, … BigQuery **refuses** to read a dataset from another region, and that failure reads as "Not found: Dataset" — set it |
+| Limite de bytes por consulta | `options.max_bytes_billed` | per-connection cost cap; blank = the instance default |
+| Credencial | `credentials` | the service-account JSON, encrypted at rest |
+
+### Cost caps — the important part
+
+BigQuery bills **bytes scanned**, so a single unfiltered `SELECT *` over a large
+table is an invoice, not a slow render. mad-dash sends `maximumBytesBilled` on
+every job: when BigQuery's own estimate exceeds it, the job is **refused before it
+runs** and nothing is billed. The refusal surfaces as the `query.cost_limit` API
+error with a message telling the user to narrow the query or raise the cap.
+
+- Instance default: `MD_BIGQUERY_MAX_BYTES_BILLED`, shipped at **20 GiB**
+  (≈ USD 0.12 per query at the on-demand rate).
+- Per connection: the **Limite de bytes por consulta** field.
+
+Before running anything, the SQL editor's **plan** button performs a BigQuery
+**dry run** instead: free, reads no table data, validates the statement against
+the real schema, and reports what the query *would* scan next to the cap. That is
+the honest answer to "explain" on an engine whose plan only exists after the job
+has already cost money.
+
+Two habits keep the bill boring: filter on the **partition column** in every model
+(BigQuery prunes partitions, not rows), and set a GCP **custom quota** on
+`BigQuery API — Query usage per day` so a dashboard full of individually-capped
+queries still cannot surprise you.
+
+### Types
+
+| BigQuery | mad-dash | Notes |
+|---|---|---|
+| `INT64` / `NUMERIC` / `BIGNUMERIC` / `FLOAT64` | number | values stay strings until the shared normalizer applies the >15-digit precision rule, so a `BIGNUMERIC` never loses digits to JavaScript |
+| `BOOL` | boolean | |
+| `STRING` | string | |
+| `DATE` | date | |
+| `DATETIME` / `TIMESTAMP` | datetime | `TIMESTAMP` arrives as epoch seconds and is rendered as UTC `YYYY-MM-DD HH:MM:SS` |
+| `BYTES` | binary | base64, shown as a byte badge |
+| `JSON` | json | |
+| `STRUCT` / `RECORD` | json | **degraded**: serialized to compact JSON text |
+| `ARRAY` (any `REPEATED` field) | string | **degraded**: serialized to compact JSON text |
+| `GEOGRAPHY` / `INTERVAL` / `RANGE` | string | |
+
+Nested columns are never dropped and never crash a render — the cell shows the
+JSON. To work with the elements, unnest them in a SQL widget.
+
+### Known divergences
+
+- **No `ILIKE`.** BigQuery has none, so a case-insensitive "contains" filter
+  compiles to a case-**sensitive** `LIKE`. Rewriting it as
+  `LOWER(col) LIKE LOWER(?)` would defeat every partition and cluster prune on
+  that column — on BigQuery that is a bill, not just a slow query. Store a
+  lower-cased helper column if you need it.
+- **No primary/foreign keys in the schema tree.** BigQuery constraints are
+  unenforced, opt-in and absent from virtually every real dataset, so mad-dash
+  does not pay two metadata queries per introspection to report an empty list.
+  Declare joins in the model instead.
+- **No SSH tunnel.** There is nothing to tunnel to; BigQuery is one public API.
+
+---
+
+## Snowflake
+
+### What mad-dash sends
+
+One `POST /api/v2/statements` per statement over the **SQL REST API**, authenticated
+with a **key-pair JWT** (RS256, signed with your private key, issuer carrying the
+public-key fingerprint, cached until shortly before it expires, re-signed on a 401).
+There is deliberately **no ODBC**: an ODBC connector would mean a driver manager, a
+vendor `.so` per platform and a build step, for a warehouse that ships a perfectly
+good HTTP API.
+
+Every request pins four session parameters, because leaving any of them to the
+account default would make results depend on somebody else's settings:
+
+| Parameter | Why |
+|---|---|
+| `MULTI_STATEMENT_COUNT=1` | fail-closed: Snowflake itself refuses a request carrying more than one statement |
+| `STATEMENT_TIMEOUT_IN_SECONDS` | the shared `MD_STATEMENT_TIMEOUT_MS` budget, killed server-side |
+| `TIMEZONE=UTC` | mad-dash assumes stored datetimes are UTC; otherwise `TIMESTAMP_LTZ` values would render in the account's zone and the same dashboard would disagree with itself |
+| `BINARY_OUTPUT_FORMAT=BASE64` | so `BINARY` columns arrive in the encoding the transport turns into the product's binary marker |
+
+`WEEK_START` is deliberately **not** pinned: week buckets are computed with
+`DAYOFWEEKISO` arithmetic, which is immune to it, so a Monday-start week stays a
+Monday-start week even for SQL you write by hand.
+
+### Setting up the role and the key
+
+```sql
+-- A role that can read and nothing else.
+USE ROLE SECURITYADMIN;
+CREATE ROLE IF NOT EXISTS MAD_DASH_READER;
+
+USE ROLE SYSADMIN;
+GRANT USAGE ON WAREHOUSE BI_WH             TO ROLE MAD_DASH_READER;
+GRANT USAGE ON DATABASE  ANALYTICS         TO ROLE MAD_DASH_READER;
+GRANT USAGE ON SCHEMA    ANALYTICS.PUBLIC  TO ROLE MAD_DASH_READER;
+GRANT SELECT ON ALL TABLES    IN SCHEMA ANALYTICS.PUBLIC TO ROLE MAD_DASH_READER;
+GRANT SELECT ON ALL VIEWS     IN SCHEMA ANALYTICS.PUBLIC TO ROLE MAD_DASH_READER;
+GRANT SELECT ON FUTURE TABLES IN SCHEMA ANALYTICS.PUBLIC TO ROLE MAD_DASH_READER;
+GRANT SELECT ON FUTURE VIEWS  IN SCHEMA ANALYTICS.PUBLIC TO ROLE MAD_DASH_READER;
+
+USE ROLE USERADMIN;
+CREATE USER IF NOT EXISTS MAD_DASH
+  DEFAULT_ROLE      = MAD_DASH_READER
+  DEFAULT_WAREHOUSE = BI_WH
+  TYPE              = SERVICE;   -- no password, no MFA prompt
+GRANT ROLE MAD_DASH_READER TO USER MAD_DASH;
+```
+
+Generate the key pair (unencrypted is fine; an encrypted key works too — mad-dash
+stores the passphrase in the ordinary password field):
+
+```bash
+# private key (PKCS#8) — this is what you paste into mad-dash
+openssl genrsa 2048 | openssl pkcs8 -topk8 -inform PEM -out rsa_key.p8 -nocrypt
+# public half — this goes on the Snowflake user
+openssl rsa -in rsa_key.p8 -pubout -out rsa_key.pub
+```
+
+```sql
+-- paste the body of rsa_key.pub WITHOUT the BEGIN/END lines
+ALTER USER MAD_DASH SET RSA_PUBLIC_KEY='MIIBIjANBgkq...';
+```
+
+Then, in **Conexões → Nova conexão → Snowflake**, upload `rsa_key.p8`.
+
+Give the warehouse a short `AUTO_SUSPEND` (60s is plenty for BI) — schema syncs and
+introspection never resume it, because they read `INFORMATION_SCHEMA`, which is
+served by the cloud services layer and consumes no credits.
+
+### Connection fields
+
+| Field | Maps to | Notes |
+|---|---|---|
+| Identificador da conta | `host` | `myorg-myaccount`, or the legacy locator `xy12345.sa-east-1.aws`. Without `.snowflakecomputing.com` (it is appended) |
+| Usuário | `username` | the user the public key is registered on |
+| Banco de dados / Schema | `database` / `options.schema` | schema defaults to `PUBLIC` |
+| Warehouse / Role | `options.warehouse` / `options.role` | |
+| Chave privada RSA | `credentials` | PEM (PKCS#8), encrypted at rest |
+| Senha da chave privada | `password` | only for an encrypted key |
+
+### Identifier case — read this before debugging a "does not exist"
+
+Snowflake resolves names the way the SQL standard says and almost no other engine
+does:
+
+```
+orders      unquoted  → FOLDED TO UPPER CASE → the stored name is ORDERS
+"orders"    quoted    → taken VERBATIM       → the stored name is orders
+```
+
+So a database created as `create database analytics` is stored as `ANALYTICS`, and
+`"analytics"` does not exist. mad-dash reproduces Snowflake's own parser **once, at
+the edge**: what you type into the connection form is folded exactly as Snowflake
+would fold it (wrap it in double quotes to keep a mixed-case name), and everything
+below only ever sees stored names — table and column names come from
+`INFORMATION_SCHEMA`, which reports what is stored, and the query grammar quotes
+them verbatim. No layer ever re-folds a name that was already resolved.
+
+Practical consequence: type `analytics` and `public` in the form for objects you
+created normally; type `"myTeam"` (with the quotes) for one somebody created
+quoted.
+
+### Types
+
+| Snowflake | mad-dash | Notes |
+|---|---|---|
+| `NUMBER` / `DECIMAL` / `INT` (API: `fixed`) | number | values stay strings until the shared normalizer applies the >15-digit precision rule, so `NUMBER(38,0)` never loses digits |
+| `FLOAT` / `DOUBLE` (API: `real`) | number | |
+| `VARCHAR` / `TEXT` | string | |
+| `BOOLEAN` | boolean | |
+| `DATE` | date | arrives as *days since epoch*; rendered `YYYY-MM-DD` |
+| `TIME` | string | arrives as *seconds since midnight*; rendered `HH:MM:SS` |
+| `TIMESTAMP_NTZ` / `_LTZ` / `_TZ` | datetime | arrive as fractional epoch seconds (`_TZ` adds an offset); rendered `YYYY-MM-DD HH:MM:SS` |
+| `BINARY` | binary | base64, shown as a byte badge |
+| `VARIANT` / `OBJECT` | json | already JSON text on the wire |
+| `ARRAY` | string | **degraded** to JSON text — a cell holding a list is text |
+| `GEOGRAPHY` / `GEOMETRY` | string | |
+
+### Known divergences
+
+- **No primary/foreign keys in the schema tree.** Snowflake constraints are
+  unenforced and their column lists are not queryable from `INFORMATION_SCHEMA`
+  (only `SHOW PRIMARY KEYS`, which is not a query). Declare joins in the model.
+- **No indexes.** Snowflake has micro-partitions and clustering keys, which are
+  physical layout rather than a schema concept.
+- **No SSH tunnel.** The SQL API is a public HTTPS endpoint.
+- **`DIV0`/`DIV0NULL` are not used.** They answer `0` for a zero divisor; mad-dash
+  needs `NULL`, so the portable `CASE` guard is emitted instead.
+
+---
+
+## Troubleshooting
+
+The **Testar conexão** panel runs DNS → TCP → handshake → trivial query and shows
+the real failure, not a generic one. The messages below are the ones that actually
+happen.
+
+| Message | What it means |
+|---|---|
+| `Could not resolve xy12345.snowflakecomputing.com` | wrong account identifier — check it in Snowflake under *Admin → Accounts* |
+| `JWT token is invalid` | the account/user pair or the key is wrong: the public half registered on the user does not match the private key stored here |
+| `Insufficient privileges to operate on schema` | the role is missing `USAGE` on the warehouse, database or schema, or `SELECT` on the objects |
+| `No active warehouse selected` | set the warehouse on the connection, or give the role a default one |
+| `… does not exist or not authorized` | Snowflake reports a missing object and a missing grant identically — check the database, schema **and** role |
+| `Access Denied: … does not have bigquery.tables.getData` | the service account is missing `roles/bigquery.dataViewer` on the dataset |
+| `Not found: Dataset … was not found in location US` | the dataset lives in another region — set **Localização** on the connection |
+| `Not found: Project acme-typo` | wrong project id, or the key belongs to another project |
+| `query.cost_limit` on a render | the query would scan more than the cap allows; narrow it (a partition filter is usually what is missing) or raise the cap |
+| `not a service-account key` | the uploaded JSON is an OAuth client secret, not a service-account key |
+| `that is the PUBLIC key` | `rsa_key.pub` was uploaded instead of `rsa_key.p8` |
+
+### Testing against a real warehouse
+
+The connectors' behaviour is pinned by unit and HTTP tests against recorded API
+payloads, which need no account. An **opt-in live run** exists for both and skips
+itself when the env vars are absent:
+
+```bash
+# BigQuery
+MD_TEST_BIGQUERY_CREDENTIALS=/path/to/service-account.json \
+MD_TEST_BIGQUERY_DATASET=analytics \
+MD_TEST_BIGQUERY_LOCATION=US \
+  php artisan test --filter=BigQueryTransportTest
+
+# Snowflake
+MD_TEST_SNOWFLAKE_ACCOUNT=myorg-myaccount \
+MD_TEST_SNOWFLAKE_USER=MAD_DASH \
+MD_TEST_SNOWFLAKE_KEY=/path/to/rsa_key.p8 \
+MD_TEST_SNOWFLAKE_DATABASE=ANALYTICS \
+MD_TEST_SNOWFLAKE_WAREHOUSE=BI_WH \
+MD_TEST_SNOWFLAKE_ROLE=MAD_DASH_READER \
+  php artisan test --filter=SnowflakeTransportTest
+```
+
+Both run a parameterized query with a Monday-start week bucket, which is the one
+thing a recorded payload cannot prove.

@@ -1,0 +1,72 @@
+/**
+ * Frontend mirror of the collections contract:
+ * - Collection     = App\Models\Collection::toApiArray()
+ * - CollectionRef  = App\Models\Collection::toRefArray(), embedded in every
+ *                    dashboard / widget / dataset payload as `collection`
+ *
+ * `color` is a TOKEN NAME, never a hex value — the backend stores the token
+ * and the studio maps it onto a theme color (see colors.ts), so a collection
+ * stays readable in light and dark mode.
+ */
+
+export const COLLECTION_COLORS = [
+  'blue',
+  'teal',
+  'amber',
+  'violet',
+  'pink',
+  'green',
+  'red',
+  'slate',
+] as const;
+
+export type CollectionColor = (typeof COLLECTION_COLORS)[number];
+
+export interface CollectionRef {
+  ulid: string;
+  name: string;
+  color: CollectionColor | null;
+}
+
+export interface CollectionCounts {
+  dashboards: number;
+  widgets: number;
+  datasets: number;
+}
+
+export interface Collection extends CollectionRef {
+  slug: string;
+  description: string | null;
+  /**
+   * Granular permissions: true = only granted members (and admins) see this
+   * folder AND everything filed in it. A member without the grant never
+   * receives the row at all.
+   */
+  restricted: boolean;
+  counts: CollectionCounts;
+  createdAt: string | null;
+  updatedAt: string | null;
+  /** Governance: this user's star and the org-wide pin (features/governance). */
+  favorite?: boolean;
+  pinned?: boolean;
+}
+
+/** POST/PATCH body (camelCase, per CollectionController::validated()). */
+export interface CollectionPayload {
+  name: string;
+  description?: string | null;
+  color?: CollectionColor | null;
+}
+
+/** Domains an item can be filed from — also the API path segment. */
+export const COLLECTION_ITEM_KINDS = ['dashboards', 'widgets', 'datasets'] as const;
+export type CollectionItemKind = (typeof COLLECTION_ITEM_KINDS)[number];
+
+/**
+ * The `?collection=` list-filter value, mirroring the backend contract:
+ * '' (absent) = every item, 'none' = uncollected, anything else = a ulid.
+ */
+export type CollectionFilter = string;
+
+export const COLLECTION_FILTER_ALL: CollectionFilter = '';
+export const COLLECTION_FILTER_NONE: CollectionFilter = 'none';

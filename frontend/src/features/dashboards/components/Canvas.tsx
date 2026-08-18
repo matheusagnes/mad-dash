@@ -1,0 +1,223 @@
+// Dashboard canvas: free grid (react-grid-layout v2, drag + resize only in
+// edit mode). It draws the items of ONE tab of the document; the caller
+// (page) owns tab selection and merges the geometry back into the whole
+// document. Items are widget cells or markdown text/heading cards (debounced
+// autosave upstream). View = static grid; edit = dotted background + "add
+// widget"/"add text" tiles at the end.
+//
+// RESPONSIVE: the grid is 12 columns only while the canvas is wide enough for
+// them. Below that the shared resolver (src/shared/layout/responsive) reflows
+// the document — 2 columns on a tablet, a stack of full-width cards on a
+// phone with KPI tiles paired two-up — and the SAME resolver
+// runs in the embed iframe and on the public link page, so what an author
+// checks here is what a viewer gets. Editing stays desktop-first: drag and
+// resize are disabled in a reflowed grid (and layout changes are ignored)
+// because the positions on screen are derived, not authored — persisting them
+// would rewrite the desktop document from a phone preview.
+import { LayoutDashboard, Plus, Type } from 'lucide-react';
+import { useMemo } from 'react';
+import { GridLayout, useContainerWidth, type Layout } from 'react-grid-layout';
+import 'react-grid-layout/css/styles.css';
+import { useTranslation } from 'react-i18next';
+import { cn } from '@/lib/cn';
+import { resolveLayoutDoc, resolvedTabItems } from '@/shared/layout/responsive';
+import { Button } from '@/shared/ui/button';
+import { EmptyState } from '@/shared/ui/empty-state';
+import { fromGridLayout, GRID_MARGIN, GRID_ROW_HEIGHT, isTextItem, itemKey } from '../lib/layout';
+import type { AnyLayoutItem, DashboardFilterDef, LayoutDoc, TextItem } from '../types';
+import { TextCell } from './TextCell';
+import { WidgetCell } from './WidgetCell';
+
+interface Props {
+  dashUlid: string;
+  /** The WHOLE document — the canvas resolves the active tab out of it. */
+  doc: LayoutDoc;
+  /** Active tab; null = the document's first (or implicit) tab. */
+  tabId: string | null;
+  filterDefs: DashboardFilterDef[];
+  editMode: boolean;
+  /**
+   * Device preview width in px (editor only). Clamping the canvas is how the
+   * preview works: the resolver reacts to the measured width, so one renderer
+   * serves both the real canvas and the preview.
+   */
+  previewWidth?: number | null;
+  onLayoutChange?: (layout: AnyLayoutItem[]) => void;
+  onAddWidget?: () => void;
+  onAddText?: () => void;
+  onExpand?: (widgetUlid: string) => void;
+  onRemove?: (widgetUlid: string) => void;
+  onTextChange?: (id: string, patch: Partial<Pick<TextItem, 'text' | 'variant'>>) => void;
+  onTextRemove?: (id: string) => void;
+}
+
+export function Canvas({
+  dashUlid,
+  doc,
+  tabId,
+  filterDefs,
+  editMode,
+  previewWidth = null,
+  onLayoutChange,
+  onAddWidget,
+  onAddText,
+  onExpand,
+  onRemove,
+  onTextChange,
+  onTextRemove,
+}: Props) {
+  const { t } = useTranslation('dash');
+  const { t: tHelp } = useTranslation('help');
+
+  // measureBeforeMount: no first frame at initialWidth (1280) before measuring
+  const { width, containerRef, mounted } = useContainerWidth({ measureBeforeMount: true });
+
+  const resolved = useMemo(() => resolveLayoutDoc(doc, width), [doc, width]);
+  const cells = useMemo(() => resolvedTabItems(resolved, tabId), [resolved, tabId]);
+  const reflowed = resolved.breakpoint !== 'lg';
+  const interactive = editMode && !reflowed;
+
+  // ⚠️ the containerRef div MUST exist on EVERY render (including the empty
+  // layout / loading branches): useContainerWidth's effect only runs on the
+  // component's mount — if the ref is empty at that moment, the
+  // ResizeObserver is never attached and the width stays stuck at
+  // initialWidth (1280) → misaligned grid.
+  const handleLayoutChange = (next: Layout) => {
+    // A reflowed grid's coordinates are DERIVED. Writing them back would
+    // persist a phone stack as the desktop document.
+    if (!interactive || !onLayoutChange) return;
+    onLayoutChange(
+      fromGridLayout(
+        next,
+        cells.map((cell) => cell.item),
+      ),
+    );
+  };
+
+  const addButtons = editMode && (onAddWidget || onAddText) && (
+    <div className="mt-3 flex flex-col gap-3 sm:flex-row">
+      {onAddWidget && (
+        <button
+          type="button"
+          className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg border-2 border-dashed border-border py-6 text-sm font-medium text-muted-foreground transition-colors hover:border-primary hover:text-primary"
+          onClick={onAddWidget}
+        >
+          <Plus className="h-4 w-4" />
+          {t('editor.addWidget')}
+        </button>
+      )}
+      {onAddText && (
+        <button
+          type="button"
+          className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg border-2 border-dashed border-border py-6 text-sm font-medium text-muted-foreground transition-colors hover:border-primary hover:text-primary"
+          onClick={onAddText}
+        >
+          <Type className="h-4 w-4" />
+          {t('editor.addText')}
+        </button>
+      )}
+    </div>
+  );
+
+  const grid = (
+    <div
+      ref={containerRef}
+      data-testid="dashboard-canvas"
+      data-breakpoint={resolved.breakpoint}
+      className={cn(
+        'min-h-[40vh] rounded-lg',
+        editMode &&
+          'bg-[radial-gradient(hsl(var(--border))_1px,transparent_1px)] [background-size:20px_20px]',
+      )}
+    >
+      {cells.length === 0 ? (
+        <>
+          <EmptyState
+            icon={LayoutDashboard}
+            title={t('canvas.emptyTitle')}
+            description={t('canvas.emptyDescription')}
+            hint={editMode ? tHelp('empty.canvas.hint') : undefined}
+            action={
+              editMode && onAddWidget ? (
+                <Button onClick={onAddWidget}>
+                  <Plus className="h-4 w-4" /> {t('editor.addWidget')}
+                </Button>
+              ) : undefined
+            }
+          />
+          {editMode && onAddText && (
+            <div className="flex justify-center pb-4">
+              <Button variant="outline" onClick={onAddText}>
+                <Type className="h-4 w-4" /> {t('editor.addText')}
+              </Button>
+            </div>
+          )}
+        </>
+      ) : (
+        <>
+          {mounted && (
+            <GridLayout
+              width={width}
+              layout={cells.map(({ item, x, y, w, h }) => ({ i: itemKey(item), x, y, w, h }))}
+              gridConfig={{
+                cols: resolved.columns,
+                rowHeight: GRID_ROW_HEIGHT,
+                margin: GRID_MARGIN,
+                // flush with the toolbar/filter bar (the default inherits the
+                // margin → 12px inset)
+                containerPadding: [0, 0],
+              }}
+              dragConfig={{
+                enabled: interactive,
+                cancel: '.wcell-actions, button, a, input, select, textarea',
+              }}
+              resizeConfig={{ enabled: interactive }}
+              onLayoutChange={handleLayoutChange}
+            >
+              {cells.map(({ item }) => (
+                <div key={itemKey(item)}>
+                  {isTextItem(item) ? (
+                    <TextCell
+                      item={item}
+                      editMode={interactive}
+                      onChange={onTextChange}
+                      onRemove={onTextRemove}
+                    />
+                  ) : (
+                    <WidgetCell
+                      item={item}
+                      dashUlid={dashUlid}
+                      filterDefs={filterDefs}
+                      editMode={editMode}
+                      onExpand={onExpand}
+                      onRemove={onRemove}
+                    />
+                  )}
+                </div>
+              ))}
+            </GridLayout>
+          )}
+          {addButtons}
+        </>
+      )}
+    </div>
+  );
+
+  // The device preview is a FRAME, not a second renderer: clamping the
+  // measured container is enough for the resolver (and therefore RGL) to lay
+  // the very same canvas out the way a phone would. +24px so the inner
+  // content width equals the device width exactly.
+  if (previewWidth) {
+    return (
+      <div
+        className="mx-auto w-full rounded-xl border border-border bg-card p-3 shadow-sm"
+        style={{ maxWidth: previewWidth + 24 }}
+        data-testid="viewport-preview-frame"
+      >
+        {grid}
+      </div>
+    );
+  }
+
+  return grid;
+}

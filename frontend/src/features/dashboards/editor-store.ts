@@ -1,0 +1,415 @@
+// Dashboard editor state (zustand). ONLY client-side editing/session state
+// lives here — server data (dashboard document, rendered blocks) stays in the
+// TanStack Query cache. The store tracks:
+//   - the draft layout being edited: `draftLayout` (every item, all tabs) plus
+//     `draftTabs` and the `activeTabId` the canvas is showing, and the
+//     snapshot taken on entering edit mode, restored by "Discard",
+//   - dirty/saving bookkeeping for the debounced autosave (revision counters
+//     make an in-flight save safe against concurrent edits),
+//   - session-only filter values and the fullscreen widget id.
+//
+// The layout the editor RECEIVES may be either stored shape (legacy list or
+// {tabs, items}); enterEdit normalizes once and the store speaks the current
+// document from then on. Filters and the drill stack stay GLOBAL across tabs.
+import { create } from 'zustand';
+import {
+  appendTextItem,
+  appendWidget,
+  isWidgetItem,
+  itemKey,
+  itemsForTab,
+  materializeTabs,
+  MAX_TABS,
+  mergeTabItems,
+  newItemId,
+  normalizeDoc,
+} from './lib/layout';
+import type { CardStyle } from '@/shared/blocks/card-style';
+import type { TabIcon } from '@/shared/icons/tab-icons';
+import type { AnyLayoutItem, DashboardTab, LayoutDoc, LayoutSource, TextItem } from './types';
+
+/** One applied drill filter, shown as a removable breadcrumb chip. */
+export interface DrillCrumb {
+  key: string;
+  value: string;
+  /** Display label for the filter key (falls back to the key). */
+  label?: string;
+}
+
+interface EditorState {
+  /** Dashboard this state belongs to (view or edit page). */
+  dashboardUlid: string | null;
+
+  /** Every item being edited, all tabs (null = not in edit mode). */
+  draftLayout: AnyLayoutItem[] | null;
+  /** Declared tabs; [] = one implicit tab (no tab bar). */
+  draftTabs: DashboardTab[];
+  /** Tab the canvas is showing (null = the implicit single tab). */
+  activeTabId: string | null;
+  /** Snapshot taken on enterEdit — "Discard" restores (and persists) it. */
+  editBackup: LayoutDoc | null;
+
+  /** Bumped on every layout change; savedRevision trails it. */
+  revision: number;
+  savedRevision: number;
+  /** revision > savedRevision — there are changes the server hasn't seen. */
+  dirty: boolean;
+  saving: boolean;
+  lastSavedAt: number | null;
+
+  /** Applied dashboard filter values (key → value). Session-only, cross-tab. */
+  filterValues: Record<string, string>;
+
+  /** Filters applied by drill-down clicks, in click order (breadcrumb chips). */
+  drillStack: DrillCrumb[];
+
+  /** Widget expanded fullscreen (null = closed). */
+  fullscreenId: string | null;
+
+  /** Rebind the store to a dashboard; clears per-dashboard session state. */
+  bindDashboard: (ulid: string) => void;
+
+  enterEdit: (ulid: string, layout: LayoutSource) => void;
+  /** Leaves edit mode without touching the layout (autosave already ran). */
+  exitEdit: () => void;
+  /**
+   * Discard: restores the enterEdit snapshot into the draft and returns it —
+   * the caller must PERSIST the restoration (the autosave may already have
+   * written the discarded edits) after cancelling any pending autosave.
+   */
+  cancelEdit: () => LayoutDoc | null;
+
+  /** The document as it would be persisted right now. */
+  draftDoc: () => LayoutDoc;
+
+  /** Replaces the items of the ACTIVE tab (RGL geometry round-trip). */
+  applyLayout: (items: AnyLayoutItem[]) => void;
+  /** Replaces the WHOLE item list (bindings editor, assistant re-seed). */
+  applyAllItems: (items: AnyLayoutItem[]) => void;
+  addWidget: (widgetUlid: string) => void;
+  removeWidget: (widgetUlid: string) => void;
+  /** Merge a per-placement style patch; a key set to undefined is REMOVED. */
+  updateWidgetStyle: (widgetUlid: string, patch: Partial<CardStyle>) => void;
+
+  addTextItem: (variant: TextItem['variant'], text: string, tone?: TextItem['tone']) => void;
+  updateTextItem: (
+    id: string,
+    patch: Partial<Pick<TextItem, 'text' | 'variant' | 'tone' | 'title'>>,
+  ) => void;
+  removeTextItem: (id: string) => void;
+
+  setActiveTab: (tabId: string | null) => void;
+  /** Appends a tab (materializing tab one first) and activates it. */
+  addTab: (title: string, firstTitle: string) => void;
+  renameTab: (tabId: string, title: string) => void;
+  setTabIcon: (tabId: string, icon: TabIcon | undefined) => void;
+  /** Deletes a tab; its items MOVE to the first surviving tab, never vanish. */
+  removeTab: (tabId: string) => void;
+  moveTab: (tabId: string, delta: -1 | 1) => void;
+
+  markSaving: () => void;
+  /** `revision` = the revision the successful save captured. */
+  markSaved: (revision: number) => void;
+  markSaveFailed: () => void;
+
+  setFilter: (key: string, value: string) => void;
+  clearFilters: () => void;
+
+  /** Apply a drill click: sets the filters AND pushes/refreshes their chips. */
+  pushDrill: (crumbs: DrillCrumb[]) => void;
+  /** Remove one chip and clear its filter (chip ✕). */
+  popDrill: (key: string) => void;
+  /** Remove every chip and clear their filters ("All" crumb). */
+  clearDrill: () => void;
+
+  openFullscreen: (widgetUlid: string) => void;
+  closeFullscreen: () => void;
+}
+
+const cloneItems = (items: AnyLayoutItem[]): AnyLayoutItem[] => items.map((item) => ({ ...item }));
+const cloneDoc = (doc: LayoutDoc): LayoutDoc => ({
+  tabs: doc.tabs.map((tab) => ({ ...tab })),
+  items: cloneItems(doc.items),
+});
+
+export const useEditorStore = create<EditorState>((set, get) => {
+  /** Shared by every layout-mutating action. */
+  const commitLayout = (items: AnyLayoutItem[], tabs?: DashboardTab[]) =>
+    set((s) => ({
+      draftLayout: items,
+      ...(tabs ? { draftTabs: tabs } : {}),
+      revision: s.revision + 1,
+      dirty: true,
+    }));
+
+  /** The current document, for the tab-aware helpers in lib/layout. */
+  const doc = (): LayoutDoc => ({ tabs: get().draftTabs, items: get().draftLayout ?? [] });
+
+  return {
+    dashboardUlid: null,
+    draftLayout: null,
+    draftTabs: [],
+    activeTabId: null,
+    editBackup: null,
+    revision: 0,
+    savedRevision: 0,
+    dirty: false,
+    saving: false,
+    lastSavedAt: null,
+    filterValues: {},
+    drillStack: [],
+    fullscreenId: null,
+
+    bindDashboard: (ulid) => {
+      if (get().dashboardUlid === ulid) return;
+      set({
+        dashboardUlid: ulid,
+        draftLayout: null,
+        draftTabs: [],
+        activeTabId: null,
+        editBackup: null,
+        revision: 0,
+        savedRevision: 0,
+        dirty: false,
+        saving: false,
+        lastSavedAt: null,
+        filterValues: {},
+        drillStack: [],
+        fullscreenId: null,
+      });
+    },
+
+    enterEdit: (ulid, layout) => {
+      const next = normalizeDoc(layout);
+      set({
+        dashboardUlid: ulid,
+        draftLayout: cloneItems(next.items),
+        draftTabs: next.tabs.map((tab) => ({ ...tab })),
+        activeTabId: next.tabs[0]?.id ?? null,
+        editBackup: cloneDoc(next),
+        revision: 0,
+        savedRevision: 0,
+        dirty: false,
+        saving: false,
+        lastSavedAt: null,
+        fullscreenId: null,
+      });
+    },
+
+    exitEdit: () =>
+      set({ draftLayout: null, editBackup: null, dirty: false, saving: false }),
+
+    cancelEdit: () => {
+      const backup = get().editBackup;
+      if (!backup) return null;
+      const restored = cloneDoc(backup);
+      // Not dirty: the caller persists the restoration explicitly.
+      set({
+        draftLayout: restored.items,
+        draftTabs: restored.tabs,
+        activeTabId: restored.tabs[0]?.id ?? null,
+        editBackup: null,
+        dirty: false,
+      });
+      return restored;
+    },
+
+    draftDoc: () => ({ tabs: get().draftTabs, items: get().draftLayout ?? [] }),
+
+    applyLayout: (items) => {
+      if (get().draftLayout === null) return;
+      commitLayout(mergeTabItems(doc(), get().activeTabId, items));
+    },
+
+    applyAllItems: (items) => {
+      if (get().draftLayout === null) return;
+      commitLayout(items);
+    },
+
+    addWidget: (widgetUlid) => {
+      if (get().draftLayout === null) return;
+      const current = doc();
+      const next = appendWidget(current, widgetUlid, get().activeTabId);
+      if (next === current.items) return; // dedup — already in the layout
+      commitLayout(next);
+    },
+
+    removeWidget: (widgetUlid) => {
+      const draft = get().draftLayout;
+      if (draft === null) return;
+      if (!draft.some((c) => isWidgetItem(c) && c.widget === widgetUlid)) return;
+      commitLayout(draft.filter((c) => !(isWidgetItem(c) && c.widget === widgetUlid)));
+    },
+
+    addTextItem: (variant, text, tone) => {
+      if (get().draftLayout === null) return;
+      commitLayout(appendTextItem(doc(), variant, text, get().activeTabId, tone));
+    },
+
+    updateWidgetStyle: (widgetUlid, patch) => {
+      const draft = get().draftLayout;
+      if (draft === null) return;
+      let touched = false;
+      const next = draft.map((item) => {
+        if (!isWidgetItem(item) || item.widget !== widgetUlid) return item;
+        touched = true;
+        const style: Record<string, unknown> = { ...item.style };
+        for (const [key, value] of Object.entries(patch)) {
+          // Deleting on undefined (rather than storing it) is what makes
+          // "reset" round-trip: an empty style is omitted by LayoutSanitizer,
+          // so the dashboard's content hash returns to its pre-override value.
+          if (value === undefined) delete style[key];
+          else style[key] = value;
+        }
+        // Rebuild without `style` so an emptied override leaves NO key behind:
+        // LayoutSanitizer omits it too, which is what lets the dashboard's
+        // canonical content hash return to its pre-override value.
+        const rest = { ...item };
+        delete rest.style;
+
+        return Object.keys(style).length ? { ...rest, style: style as CardStyle } : rest;
+      });
+      if (!touched) return;
+      commitLayout(next);
+    },
+
+    updateTextItem: (id, patch) => {
+      const draft = get().draftLayout;
+      if (draft === null) return;
+      let touched = false;
+      const next = draft.map((item) => {
+        if (item.kind !== 'text' || item.id !== id) return item;
+        touched = true;
+        const merged = { ...item, ...patch };
+        // tone/title are callout-only. The sanitizer would drop them anyway;
+        // dropping them here too keeps the draft byte-identical to what a
+        // reload returns, so the dirty check does not flap.
+        if (merged.variant !== 'callout') {
+          delete merged.tone;
+          delete merged.title;
+        }
+        return merged;
+      });
+      if (!touched) return;
+      commitLayout(next);
+    },
+
+    removeTextItem: (id) => {
+      const draft = get().draftLayout;
+      if (draft === null) return;
+      const next = draft.filter((item) => !(item.kind === 'text' && item.id === id));
+      if (next.length === draft.length) return;
+      commitLayout(next);
+    },
+
+    setActiveTab: (tabId) => set({ activeTabId: tabId }),
+
+    addTab: (title, firstTitle) => {
+      if (get().draftLayout === null) return;
+      // A legacy/implicit document only grows tabs once tab ONE is written
+      // down — otherwise its untagged items would look like they belong
+      // everywhere (or nowhere).
+      const base = materializeTabs(doc(), firstTitle);
+      if (base.tabs.length >= MAX_TABS) return;
+      const created = { id: newItemId('tab'), title };
+      set({ activeTabId: created.id });
+      commitLayout(base.items, [...base.tabs, created]);
+    },
+
+    renameTab: (tabId, title) => {
+      const tabs = get().draftTabs;
+      const target = tabs.find((tab) => tab.id === tabId);
+      if (!target || target.title === title) return;
+      commitLayout(get().draftLayout ?? [], tabs.map((tab) => (tab.id === tabId ? { ...tab, title } : tab)));
+    },
+
+    setTabIcon: (tabId, icon) => {
+      const tabs = get().draftTabs;
+      const target = tabs.find((tab) => tab.id === tabId);
+      if (!target || target.icon === icon) return;
+      commitLayout(
+        get().draftLayout ?? [],
+        tabs.map((tab) => {
+          if (tab.id !== tabId) return tab;
+          // Clearing drops the key rather than storing undefined: the
+          // sanitizer omits it too, so the document round-trips identically.
+          const rest = { ...tab };
+          delete rest.icon;
+
+          return icon ? { ...rest, icon } : rest;
+        }),
+      );
+    },
+
+    removeTab: (tabId) => {
+      const { draftTabs, draftLayout } = get();
+      if (draftLayout === null || draftTabs.length <= 1) return;
+      const tabs = draftTabs.filter((tab) => tab.id !== tabId);
+      const fallback = tabs[0].id;
+      // Items are RE-HOMED, never deleted with the tab: losing a widget to a
+      // mis-clicked ✕ is not a trade this editor makes.
+      const orphans = new Set(
+        itemsForTab({ tabs: draftTabs, items: draftLayout }, tabId).map(itemKey),
+      );
+      const items = draftLayout.map((item) =>
+        orphans.has(itemKey(item)) ? { ...item, tabId: fallback } : item,
+      );
+      if (get().activeTabId === tabId) set({ activeTabId: fallback });
+      commitLayout(items, tabs);
+    },
+
+    moveTab: (tabId, delta) => {
+      const tabs = get().draftTabs;
+      const index = tabs.findIndex((tab) => tab.id === tabId);
+      const to = index + delta;
+      if (index < 0 || to < 0 || to >= tabs.length) return;
+      const next = tabs.slice();
+      [next[index], next[to]] = [next[to], next[index]];
+      commitLayout(get().draftLayout ?? [], next);
+    },
+
+    markSaving: () => set({ saving: true }),
+
+    markSaved: (revision) =>
+      set((s) => ({
+        saving: false,
+        lastSavedAt: Date.now(),
+        savedRevision: Math.max(s.savedRevision, revision),
+        // Edits made while the save was in flight keep the draft dirty.
+        dirty: s.revision > Math.max(s.savedRevision, revision),
+      })),
+
+    markSaveFailed: () => set({ saving: false }),
+
+    setFilter: (key, value) =>
+      set((s) => ({ filterValues: { ...s.filterValues, [key]: value } })),
+
+    clearFilters: () => set({ filterValues: {}, drillStack: [] }),
+
+    pushDrill: (crumbs) =>
+      set((s) => {
+        const filterValues = { ...s.filterValues };
+        // Re-drilling a key refreshes its chip in place (no duplicates).
+        const drillStack = s.drillStack.filter((c) => !crumbs.some((n) => n.key === c.key));
+        for (const crumb of crumbs) filterValues[crumb.key] = crumb.value;
+        return { filterValues, drillStack: [...drillStack, ...crumbs] };
+      }),
+
+    popDrill: (key) =>
+      set((s) => ({
+        // '' = cleared (an absent key would re-apply the filter's default).
+        filterValues: { ...s.filterValues, [key]: '' },
+        drillStack: s.drillStack.filter((c) => c.key !== key),
+      })),
+
+    clearDrill: () =>
+      set((s) => {
+        const filterValues = { ...s.filterValues };
+        for (const crumb of s.drillStack) filterValues[crumb.key] = '';
+        return { filterValues, drillStack: [] };
+      }),
+
+    openFullscreen: (widgetUlid) => set({ fullscreenId: widgetUlid }),
+    closeFullscreen: () => set({ fullscreenId: null }),
+  };
+});

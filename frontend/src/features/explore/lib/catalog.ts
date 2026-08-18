@@ -1,0 +1,129 @@
+/**
+ * The field/metric catalog a question is built from, for BOTH source kinds.
+ *
+ * - dataset: the saved model's own definition (reuses the builder's projection).
+ * - table:   the ad-hoc model the server synthesizes for `?table=`. Its naming
+ *   rule is a documented contract (backend AdhocDatasetFactory), so the client
+ *   derives the identical catalog from the introspection it already holds —
+ *   no extra round trip, and every ref the UI offers is one the server will
+ *   resolve.
+ *
+ * Both paths produce the builder's CatalogItem, so the well/accept rules and
+ * the viz registry work over either without a second code path.
+ */
+import type { SchemaTable } from '@/features/datasources/types';
+import type { FieldType } from '@/features/datasets/types';
+import {
+  catalogFromDefinition,
+  fieldColumnType,
+  type CatalogItem,
+} from '@/features/widgets/lib/model-fields';
+import type { Dataset } from '@/features/datasets/types';
+import type { ResultColumn } from '@/features/widgets/types';
+
+/** Mirror of DatasetValidator::IDENTIFIER — the ref grammar of a spec. */
+const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
+
+/** Mirror of AdhocDatasetFactory::COUNT_METRIC_NAMES. */
+const COUNT_METRIC_NAMES = ['rows', 'row_count', 'md_row_count'] as const;
+
+/** Mirror of AdhocDatasetFactory::NUMERIC_AGGS. */
+const NUMERIC_AGGS = ['sum', 'avg', 'min', 'max'] as const;
+
+/** Mirror of AdhocDatasetFactory::fieldType(). */
+export function adhocFieldType(rawType: string): FieldType {
+  const type = rawType.toLowerCase();
+  if (type.includes('bool')) return 'boolean';
+  if (/int|serial|decimal|numeric|float|double|real|money/.test(type)) return 'number';
+  if (/timestamp|datetime/.test(type)) return 'datetime';
+  if (type.includes('date')) return 'date';
+  return 'string';
+}
+
+/** Mirror of AdhocDatasetFactory::humanize(). */
+export function humanize(name: string): string {
+  const spaced = name.replace(/_+/g, ' ').trim();
+  return spaced === '' ? name : spaced.charAt(0).toUpperCase() + spaced.slice(1);
+}
+
+/** Only identifier-named tables can be explored ad hoc (the server refuses
+ *  the rest, because quoting an arbitrary name is the injection hole). */
+export function isExplorableTable(table: Pick<SchemaTable, 'name'>): boolean {
+  return IDENTIFIER.test(table.name);
+}
+
+/**
+ * The catalog of a raw table — the exact fields and metrics
+ * AdhocDatasetFactory synthesizes for it.
+ */
+export function catalogFromTable(table: SchemaTable): CatalogItem[] {
+  const fields = table.columns
+    .filter((column) => IDENTIFIER.test(column.name))
+    .map((column) => {
+      const type = adhocFieldType(column.type);
+      return {
+        kind: 'field' as const,
+        name: column.name,
+        label: humanize(column.name),
+        type: fieldColumnType(type),
+        origin: 't',
+      };
+    });
+
+  const taken = fields.map((field) => field.name);
+  const metrics: CatalogItem[] = [];
+
+  const countName = COUNT_METRIC_NAMES.find((name) => !taken.includes(name));
+  if (countName !== undefined) {
+    taken.push(countName);
+    metrics.push({
+      kind: 'metric',
+      name: countName,
+      label: 'Rows',
+      type: 'number',
+      origin: '__metrics__',
+    });
+  }
+
+  for (const field of fields) {
+    if (field.type !== 'number') continue;
+    for (const agg of NUMERIC_AGGS) {
+      const name = `${agg}_${field.name}`;
+      if (taken.includes(name) || !IDENTIFIER.test(name)) continue;
+      taken.push(name);
+      metrics.push({
+        kind: 'metric',
+        name,
+        label: `${agg.charAt(0).toUpperCase()}${agg.slice(1)} ${field.label.charAt(0).toLowerCase()}${field.label.slice(1)}`,
+        type: 'number',
+        origin: '__metrics__',
+      });
+    }
+  }
+
+  return [...metrics, ...fields];
+}
+
+/** The catalog of a saved model. */
+export function catalogFromDataset(dataset: Dataset | null | undefined): CatalogItem[] {
+  return dataset ? catalogFromDefinition(dataset.definition) : [];
+}
+
+/** Catalog → result columns, so the viz registry can type-check a dimension. */
+export function catalogColumns(catalog: CatalogItem[]): ResultColumn[] {
+  return catalog.map((item) => ({ name: item.name, type: item.type }));
+}
+
+/** Label for a ref, falling back to the ref itself (a stale link may hold one
+ *  the source no longer declares). */
+export function labelOf(catalog: CatalogItem[], ref: string): string {
+  return catalog.find((item) => item.name === ref)?.label ?? ref;
+}
+
+/** The field type behind a ref — `string` when the catalog has not loaded. */
+export function fieldTypeOf(catalog: CatalogItem[], ref: string): FieldType {
+  const type = catalog.find((item) => item.name === ref)?.type;
+  return type === 'number' || type === 'boolean' || type === 'date' || type === 'datetime'
+    ? type
+    : 'string';
+}

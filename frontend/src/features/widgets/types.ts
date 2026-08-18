@@ -1,0 +1,472 @@
+/**
+ * Frontend mirror of the backend widgets contract.
+ *
+ * - WidgetSummary / Widget    = WidgetController::serialize() (index omits spec,
+ *                               show/store/update include it)
+ * - SqlWidgetSpec             = the canonical `widgets.spec` shape validated by
+ *                               WidgetSpecValidator (SQL kind, M1)
+ * - ModelWidgetSpec           = kind=model spec: {query, params?, display}
+ *                               compiled by the semantic layer (M2)
+ * - SqlRunResult              = DataSourceQueryController::query() payload
+ * - PreviewResult             = WidgetPreviewController::preview() payload
+ *                               ({block, columns} + meta)
+ *
+ * The backend is canonical; nothing here invents shape.
+ */
+import type { CollectionRef } from '@/features/collections/types';
+import type { Block, BlockFormat } from '@/shared/blocks/types';
+
+export const WIDGET_KINDS = ['model', 'sql', 'pivot'] as const;
+export type WidgetKind = (typeof WIDGET_KINDS)[number];
+
+/** BlockBuilder::TYPES — the 15 block types a widget display may target. */
+export const BLOCK_TYPES = [
+  'kpis',
+  'bar',
+  'bars',
+  'line',
+  'area',
+  'donut',
+  'gauge',
+  'funnel',
+  'table',
+  'list',
+  'progress',
+  'scatter',
+  'combo',
+  'trend',
+  'stages',
+] as const;
+export type BlockType = (typeof BLOCK_TYPES)[number];
+
+/** BlockBuilder::COMBO_ROLES — which well a combo metric lands in. */
+export const COMBO_ROLES = ['bar', 'line'] as const;
+export type ComboRole = (typeof COMBO_ROLES)[number];
+
+export const PARAM_KINDS = ['search', 'select'] as const;
+export type ParamKind = (typeof PARAM_KINDS)[number];
+
+export const PARAM_TYPES = ['string', 'number', 'date'] as const;
+export type ParamType = (typeof PARAM_TYPES)[number];
+
+/** One declared `:placeholder` (WidgetSpecValidator::validateParams). */
+export interface WidgetParam {
+  name: string;
+  label?: string;
+  kind?: ParamKind;
+  type?: ParamType;
+  options?: Array<string | number>;
+  default?: string | number | boolean | null;
+  required?: boolean;
+}
+
+/**
+ * Formatting descriptor carried in display.style.
+ *
+ * The SAME shape the blocks contract uses (BlockFormat), narrowed to the
+ * kinds a user can pick in the preferences panel — `url`/`email` are link
+ * intents that come from a dataset field's semantic type, never from a widget
+ * style. Deriving it from BlockFormat keeps the two from drifting: what the
+ * panel writes is exactly what BlockBuilder puts on the block and the
+ * renderers format with.
+ */
+export type FormatDescriptor = Omit<BlockFormat, 'kind'> & {
+  kind: 'number' | 'currency' | 'percent';
+};
+
+/**
+ * display.style — opaque to the backend validator, interpreted by
+ * BlockBuilder per type (title/unit/stacked/horizontal/max/…) and by the
+ * client (format/legend/showValues).
+ */
+export interface DisplayStyle {
+  title?: string;
+  unit?: string;
+  stacked?: boolean;
+  horizontal?: boolean;
+  showValues?: boolean;
+  legend?: 'auto' | 'bottom' | 'right' | 'off';
+  centerValue?: string;
+  centerLabel?: string;
+  max?: number;
+  min?: number;
+  label?: string;
+  format?: FormatDescriptor;
+  /** gauge: color thresholds, ascending by `upTo`. */
+  zones?: Array<{ upTo: number; tone: 'pos' | 'warn' | 'neg' | 'neutral' }>;
+  /** scatter: base symbol size in px (bubbles scale up from it). */
+  pointSize?: number;
+  /** scatter: axis captions (default to the mapped column names). */
+  xLabel?: string;
+  yLabel?: string;
+  /** combo: draw the line series against their own right-hand axis. */
+  dualAxis?: boolean;
+  /** progress: goal-oriented alias of `max`. */
+  target?: number;
+  /** progress: render "% of target" as each row's right-hand label. */
+  showPercent?: boolean;
+  /** trend: a RISE is bad (cost, churn) — flips the delta tone.
+   *  stages: also flips the tone of every between-step annotation. */
+  invert?: boolean;
+  /** stages: how each GAP is measured — one kind for all, or a list aligned
+   *  with the gaps ('off' skips one). */
+  annotate?: 'ratio' | 'pct' | 'delta' | 'off' | Array<'ratio' | 'pct' | 'delta' | 'off'>;
+  /** stages: trailing captions, index-aligned with the gaps. */
+  stageNotes?: string[];
+  /** stages: 'ladder' (default) or width proportional to value. */
+  widthMode?: 'ladder' | 'value';
+  /** stages: ladder step in percent (default 8, 0-20). */
+  indentPct?: number;
+  /** trend/kpis: ⓘ tooltip text explaining what the metric measures. */
+  info?: string;
+  /** trend: grey caption naming the COMPARISON ("vs last month"). */
+  caption?: string;
+  /** trend/kpis: accent color — a CSS color, or `var(--c-N)` to follow theme. */
+  accent?: string;
+  /** trend: 'plain' | 'kpi'. kpis: 'plain' | 'boxed'. */
+  variant?: string;
+  /** trend: sparkline shape. */
+  spark?: 'line' | 'area' | 'none';
+  /** kpis: fixed grid column count 1–6 (absent = auto-fit). */
+  columns?: number;
+  /** kpis: placeholder drawn for an empty value (default '—'). */
+  emptyText?: string;
+  /** Palette applied per item (bar/donut/funnel/kpis) or per series. */
+  colors?: string[];
+  /** table: PII / data-handling note under the table. */
+  note?: string;
+  /** table: column whose value groups the rows into bands. */
+  groupBy?: string;
+  /** table: columns summed per band and in the grand total (numeric only). */
+  totals?: string[];
+  /** table: "Total" row at the end. Absent = true whenever `totals` is set. */
+  grandTotal?: boolean;
+  /** table: per-column alignment override. In STYLE, not map — map is part of
+   *  the query hash, and kind=model specs carry no map at all. */
+  align?: Record<string, 'left' | 'right'>;
+  [key: string]: unknown;
+}
+
+// ---- display.drill (drill-down interaction; validated server-side) ----
+
+export const DRILL_MODES = ['filter', 'dashboard', 'url'] as const;
+export type DrillConfigMode = (typeof DRILL_MODES)[number];
+
+/** One emitted drill key: `from` a dimension ref (model/pivot) or result
+ *  column name (sql); `as` the filter key it applies as (defaults to `from`). */
+export interface DrillEmitEntry {
+  from: string;
+  as?: string;
+}
+
+/** mode=dashboard target: {dashboard, params}; mode=url: {urlTemplate, newTab}. */
+export interface DrillTarget {
+  dashboard?: string;
+  /** Target filter key → '{{as}}' token or literal value. */
+  params?: Record<string, string>;
+  /** http(s) template with {{as}} placeholders. */
+  urlTemplate?: string;
+  newTab?: boolean;
+}
+
+/**
+ * spec.display.drill — mirror of WidgetSpecValidator::validateDrill.
+ * emit defaults to every dimension for model/pivot; REQUIRED for sql.
+ * Tier B: not part of the query-spec projections, so edits never refetch.
+ */
+export interface DrillConfig {
+  enabled: boolean;
+  mode?: DrillConfigMode;
+  emit?: DrillEmitEntry[];
+  target?: DrillTarget;
+}
+
+export interface WidgetDisplay {
+  type: BlockType;
+  style: DisplayStyle;
+  drill?: DrillConfig;
+}
+
+/**
+ * spec.map — per-type column mapping consumed by BlockBuilder ([] → auto-map).
+ * The builder derives it from the two-well model (lib/spec-map.ts).
+ */
+export interface WidgetMap {
+  labelCol?: string;
+  valueCol?: string;
+  colorCol?: string;
+  xCol?: string;
+  /** `role` splits a combo's metrics into its bar and line wells. */
+  series?: Array<{ name: string; col: string; color?: string; role?: ComboRole }>;
+  items?: Array<{ label: string; col: string }>;
+  titleCol?: string;
+  subCol?: string;
+  rightCol?: string;
+  columns?: Array<{ key: string; label: string; align?: 'left' | 'right' }>;
+  valueColMax?: string;
+  maxCol?: string;
+  /** scatter: the y axis (xCol carries the x axis). */
+  yCol?: string;
+  /** scatter: bubble weight column. */
+  sizeCol?: string;
+  /** progress: goal-oriented alias of maxCol. */
+  targetCol?: string;
+}
+
+/** Canonical widgets.spec for kind=sql (backend shape is the contract). */
+export interface SqlWidgetSpec {
+  sql: string;
+  params: WidgetParam[];
+  display: WidgetDisplay;
+  map?: WidgetMap;
+  limit?: number;
+}
+
+// ---- kind=model (semantic layer) ----
+
+export const DATE_BUCKETS = ['day', 'week', 'month', 'quarter', 'year'] as const;
+export type DateBucket = (typeof DATE_BUCKETS)[number];
+
+/**
+ * Model-kind filter op allowlist (wire strings, FilterCompiler side).
+ * `in` takes an array value, `between` a [min,max] pair, `is_null` no value.
+ */
+export const MODEL_FILTER_OPS = [
+  '=',
+  '!=',
+  '>',
+  '>=',
+  '<',
+  '<=',
+  'in',
+  'between',
+  'contains',
+  'is_null',
+] as const;
+export type ModelFilterOp = (typeof MODEL_FILTER_OPS)[number];
+
+/** One query dimension: a dataset field ref (+ date bucket for temporal fields). */
+export interface ModelDimensionSpec {
+  field: string;
+  bucket?: DateBucket;
+}
+
+/** Value-backed OR param-backed filter (exactly one of value/param). */
+export interface ModelFilterSpec {
+  field: string;
+  op: ModelFilterOp;
+  value?: unknown;
+  param?: string;
+}
+
+export interface ModelOrderBy {
+  /** A declared ref: dimension field name or metric name. */
+  ref: string;
+  dir: 'asc' | 'desc';
+}
+
+/** The compiled-query request the semantic layer resolves by ref lookup. */
+export interface ModelQuery {
+  dimensions: ModelDimensionSpec[];
+  /** Named-metric names from the dataset, or numeric field refs (default agg). */
+  metrics: string[];
+  filters: ModelFilterSpec[];
+  orderBy: ModelOrderBy[];
+  limit?: number;
+}
+
+/** Canonical widgets.spec for kind=model. No map: the server auto-maps d0/m0. */
+export interface ModelWidgetSpec {
+  query: ModelQuery;
+  params?: WidgetParam[];
+  display: WidgetDisplay;
+}
+
+// ---- kind=pivot (tabela dinâmica) ----
+
+/** One row/col axis entry: a dataset field ref (+ date bucket when temporal). */
+export interface PivotAxisFieldSpec {
+  field: string;
+  bucket?: DateBucket;
+}
+
+/** One value: a named-metric name OR a numeric field ref (server default agg). */
+export interface PivotValueSpec {
+  metric: string;
+}
+
+/** Subtotal/total toggles — all server-computed (PivotBuilder). */
+export interface PivotOptions {
+  rowTotals: boolean;
+  colTotals: boolean;
+  grandTotal: boolean;
+  rowSubtotals: boolean;
+}
+
+/** Absent options on the wire mean these (the builder always emits them). */
+export const PIVOT_OPTION_DEFAULTS: PivotOptions = {
+  rowTotals: true,
+  colTotals: true,
+  grandTotal: true,
+  rowSubtotals: false,
+};
+
+/** spec.pivot — the PivotBuilder request. Filters ride INSIDE it, the same
+ *  ModelFilterSpec wire shape the model kind puts in query.filters (and
+ *  param-backed filters declare spec.params the same way). Caps are enforced
+ *  server-side (≤3 rows / ≤2 cols / ≤5 values). */
+export interface PivotQuery {
+  rows: PivotAxisFieldSpec[];
+  cols: PivotAxisFieldSpec[];
+  values: PivotValueSpec[];
+  options?: PivotOptions;
+  filters?: ModelFilterSpec[];
+}
+
+/** Canonical widgets.spec for kind=pivot. display carries no type (the block
+ *  is always a PivotBlock emitted by the backend PivotBuilder) — it exists
+ *  only for style passthrough and the drill config. */
+export interface PivotWidgetSpec {
+  pivot: PivotQuery;
+  params?: WidgetParam[];
+  display?: { style?: DisplayStyle; drill?: DrillConfig };
+}
+
+export type WidgetSpec = SqlWidgetSpec | ModelWidgetSpec | PivotWidgetSpec;
+
+export function isModelSpec(spec: WidgetSpec): spec is ModelWidgetSpec {
+  return 'query' in spec;
+}
+
+export function isSqlSpec(spec: WidgetSpec): spec is SqlWidgetSpec {
+  return 'sql' in spec;
+}
+
+export function isPivotSpec(spec: WidgetSpec): spec is PivotWidgetSpec {
+  return 'pivot' in spec;
+}
+
+export interface WidgetDataSourceRef {
+  ulid: string;
+  name: string;
+  engine: string;
+}
+
+export interface WidgetDatasetRef {
+  ulid: string;
+  name: string;
+}
+
+export interface WidgetSummary {
+  ulid: string;
+  name: string;
+  description: string | null;
+  kind: WidgetKind;
+  dataSource: WidgetDataSourceRef | null;
+  /** Present for kind=model (the dataset the query compiles against). */
+  dataset?: WidgetDatasetRef | null;
+  /** The folder this widget is filed under (null/absent = uncollected). */
+  collection?: CollectionRef | null;
+  specHash: string | null;
+  createdAt: string | null;
+  updatedAt: string | null;
+  /** Governance: this user's star and the org-wide pin (see features/governance). */
+  favorite?: boolean;
+  pinned?: boolean;
+}
+
+export interface Widget extends WidgetSummary {
+  spec: WidgetSpec;
+}
+
+export interface WidgetPayload {
+  name: string;
+  description?: string | null;
+  /** Required for kind=sql. */
+  dataSourceUlid?: string;
+  /** Required for kind=model. */
+  datasetUlid?: string;
+  kind: WidgetKind;
+  spec: WidgetSpec;
+}
+
+export interface PageMeta {
+  page: number;
+  perPage: number;
+  total: number;
+}
+
+export interface WidgetListFilters {
+  kind?: WidgetKind;
+  search?: string;
+  /** '' / absent = every widget, 'none' = uncollected, else a collection ulid. */
+  collection?: string;
+  /** Governance: only the widgets this user starred. */
+  favorite?: boolean;
+  page?: number;
+  perPage?: number;
+}
+
+/** ResultNormalizer's portable column types. */
+export const COLUMN_TYPES = [
+  'number',
+  'string',
+  'boolean',
+  'date',
+  'datetime',
+  'json',
+  'binary',
+] as const;
+export type ColumnType = (typeof COLUMN_TYPES)[number];
+
+export interface ResultColumn {
+  name: string;
+  type: ColumnType;
+  /** Model kind: the dataset ref behind the d0/m0 column key. */
+  ref?: string;
+  /** Model kind: the display label the server resolved for the column. */
+  label?: string;
+}
+
+/** POST /datasources/{ulid}/query result (rows are positional tuples). */
+export interface SqlRunResult {
+  columns: ResultColumn[];
+  rows: unknown[][];
+  rowCount: number;
+  execMs: number | null;
+  truncated: boolean;
+}
+
+export interface PreviewMeta {
+  rowCount: number;
+  truncated: boolean;
+  execMs: number | null;
+  cache: string;
+  generatedAt: string;
+  warnings: string[];
+  /**
+   * Present only when the query was answered from a stored copy rather than
+   * from the source: `'materialized'` for a materialized model,
+   * `'rollup'` for a pre-aggregation. `rollup` then names WHICH one, and
+   * `materializedAt` says when those numbers were produced — the builder
+   * shows both, because a preview that silently comes back a hundred times
+   * faster is a preview nobody can verify.
+   */
+  dataSource?: string;
+  rollup?: { ulid: string; name: string };
+  materializedAt?: string;
+}
+
+export interface PreviewResult {
+  block: Block;
+  columns: ResultColumn[];
+  meta: PreviewMeta;
+}
+
+/** The two-well model driving spec.map for the SQL kind. */
+export interface WellMapping {
+  /** Dimension well (label / x axis) — at most one column. */
+  labelCol: string | null;
+  /** Metric well (values / series) — ordered numeric columns. */
+  valueCols: string[];
+}

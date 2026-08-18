@@ -1,0 +1,220 @@
+/**
+ * The horizontal collection filter bar shared by the dashboards, widgets and
+ * models lists: "All" · "Uncollected" · one chip per collection (dot + name +
+ * this kind's item count) · "New collection".
+ *
+ * It is the ONLY collections surface — there is no /collections route: a
+ * folder is a filter, so it lives where the things it files are listed.
+ */
+import { FolderPlus, Lock, Pencil, Trash2 } from 'lucide-react';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { TrashNotice } from '@/features/trash/components/TrashNotice';
+import { cn } from '@/lib/cn';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/shared/ui/alert-dialog';
+import { Button } from '@/shared/ui/button';
+import { Skeleton } from '@/shared/ui/skeleton';
+import { collectionColorVar } from '../colors';
+import { useCollections, useDeleteCollection } from '../queries';
+import {
+  COLLECTION_FILTER_ALL,
+  COLLECTION_FILTER_NONE,
+  type Collection,
+  type CollectionFilter,
+  type CollectionItemKind,
+} from '../types';
+import { CollectionDialog } from './CollectionDialog';
+
+function Chip({
+  active,
+  onClick,
+  color,
+  label,
+  count,
+  restrictedLabel,
+}: {
+  active: boolean;
+  onClick: () => void;
+  color?: string;
+  label: string;
+  count?: number;
+  /** Present = the folder is restricted; the chip shows a lock. */
+  restrictedLabel?: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className={cn(
+        'inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors',
+        active
+          ? 'border-primary bg-primary/10 text-primary'
+          : 'border-border text-muted-foreground hover:bg-accent hover:text-accent-foreground',
+      )}
+    >
+      {color && (
+        <span
+          aria-hidden
+          className="h-2 w-2 shrink-0 rounded-full"
+          style={{ backgroundColor: color }}
+        />
+      )}
+      {restrictedLabel && (
+        <Lock role="img" aria-label={restrictedLabel} className="h-3 w-3 shrink-0 opacity-70" />
+      )}
+      <span className="max-w-[12rem] truncate">{label}</span>
+      {count !== undefined && <span className="tabular-nums opacity-60">{count}</span>}
+    </button>
+  );
+}
+
+export function CollectionChips({
+  kind,
+  value,
+  onChange,
+  className,
+}: {
+  /** Which per-kind count the chips display. */
+  kind: CollectionItemKind;
+  value: CollectionFilter;
+  onChange: (value: CollectionFilter) => void;
+  className?: string;
+}) {
+  const { t } = useTranslation('common');
+  const { t: tHelp } = useTranslation('help');
+  const collections = useCollections();
+  const deleteMutation = useDeleteCollection();
+
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [editing, setEditing] = useState<Collection | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<Collection | null>(null);
+
+  const items = collections.data ?? [];
+  const selected = items.find((collection) => collection.ulid === value) ?? null;
+
+  return (
+    <div className={cn('flex flex-wrap items-center gap-2', className)}>
+      <Chip
+        active={value === COLLECTION_FILTER_ALL}
+        onClick={() => onChange(COLLECTION_FILTER_ALL)}
+        label={t('collections.all')}
+      />
+      <Chip
+        active={value === COLLECTION_FILTER_NONE}
+        onClick={() => onChange(COLLECTION_FILTER_NONE)}
+        label={t('collections.none')}
+      />
+
+      {collections.isPending && <Skeleton className="h-6 w-24 rounded-full" />}
+
+      {items.map((collection) => (
+        <Chip
+          key={collection.ulid}
+          active={value === collection.ulid}
+          onClick={() => onChange(collection.ulid)}
+          color={collectionColorVar(collection.color)}
+          label={collection.name}
+          count={collection.counts[kind]}
+          restrictedLabel={collection.restricted ? t('access.restrictedBadge') : undefined}
+        />
+      ))}
+
+      <Button
+        variant="ghost"
+        size="sm"
+        className="h-7 gap-1.5 px-2 text-xs"
+        onClick={() => {
+          setEditing(null);
+          setDialogOpen(true);
+        }}
+      >
+        <FolderPlus aria-hidden className="h-3.5 w-3.5" />
+        {t('collections.new')}
+      </Button>
+
+      {/* An organization with no folders yet gets a row of chips that filter
+          nothing and a button whose noun it has never met. One sentence is
+          the difference between "what is this?" and "oh, folders". */}
+      {collections.isSuccess && items.length === 0 && (
+        <span className="basis-full text-xs text-muted-foreground">
+          {tHelp('empty.collections.hint')}
+        </span>
+      )}
+
+      {/* Rename/delete act on the SELECTED chip — no extra menu per chip. */}
+      {selected && (
+        <>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7"
+            aria-label={t('collections.edit.action', { name: selected.name })}
+            onClick={() => {
+              setEditing(selected);
+              setDialogOpen(true);
+            }}
+          >
+            <Pencil aria-hidden className="h-3.5 w-3.5" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7 text-destructive hover:text-destructive"
+            aria-label={t('collections.delete.action', { name: selected.name })}
+            onClick={() => setPendingDelete(selected)}
+          >
+            <Trash2 aria-hidden className="h-3.5 w-3.5" />
+          </Button>
+        </>
+      )}
+
+      <CollectionDialog
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+        collection={editing}
+        onCreated={(created) => onChange(created.ulid)}
+      />
+
+      <AlertDialog
+        open={pendingDelete !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingDelete(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('collections.delete.title')}</AlertDialogTitle>
+            <AlertDialogDescription>{t('collections.delete.description')}</AlertDialogDescription>
+            <TrashNotice />
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t('cancel')}</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => {
+                if (pendingDelete) {
+                  deleteMutation.mutate(pendingDelete.ulid);
+                  // The filter would point at a folder that no longer exists.
+                  if (value === pendingDelete.ulid) onChange(COLLECTION_FILTER_ALL);
+                }
+                setPendingDelete(null);
+              }}
+            >
+              {t('delete')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+}

@@ -1,0 +1,382 @@
+/**
+ * /widgets — searchable card grid of the organization's widgets (kind badge,
+ * datasource, updated at) + "Novo widget" kind chooser (SQL, Modelo and
+ * Tabela dinâmica) that routes to /widgets/new?kind=sql&datasource=<ulid>
+ * or ?kind=model|pivot&dataset=<ulid> (model and pivot both compile against
+ * a dataset, so they share the dataset select).
+ */
+import { useState } from 'react';
+import { ChartColumn, Database, Plus, Search, Trash2 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { Link, useNavigate } from 'react-router';
+import { collectionColorVar } from '@/features/collections/colors';
+import { CollectionChips } from '@/features/collections/components/CollectionChips';
+import { MoveToCollectionMenu } from '@/features/collections/components/MoveToCollection';
+import { FavoriteStar } from '@/features/governance/components/FavoriteStar';
+import { GovernanceFilters } from '@/features/governance/components/GovernanceFilters';
+import { GovernanceMenuItems } from '@/features/governance/components/GovernanceMenuItems';
+import { useDatasets } from '@/features/datasets/queries';
+import { useDatasources } from '@/features/datasources/queries';
+import { HelpHint } from '@/features/help/components/HelpHint';
+import { ImpactNotice } from '@/features/lineage/components/ImpactNotice';
+import { LineageBadge } from '@/features/lineage/components/LineageBadge';
+import { useShortcutAction } from '@/features/shortcuts/useShortcuts';
+import { TrashNotice } from '@/features/trash/components/TrashNotice';
+import { debounce } from '@/lib/debounce';
+import { ApiError } from '@/lib/http';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/shared/ui/alert-dialog';
+import { Badge } from '@/shared/ui/badge';
+import { Button } from '@/shared/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/shared/ui/dialog';
+import { EmptyState } from '@/shared/ui/empty-state';
+import { Input } from '@/shared/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
+import { Skeleton } from '@/shared/ui/skeleton';
+import { useDeleteWidget, useWidgets } from '../queries';
+import type { WidgetKind, WidgetSummary } from '../types';
+
+function KindChooserDialog({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const { t } = useTranslation('builder');
+  const navigate = useNavigate();
+  const datasources = useDatasources();
+  const datasets = useDatasets();
+  const [kind, setKind] = useState<WidgetKind>('sql');
+  const [dataSource, setDataSource] = useState<string>('');
+  const [dataset, setDataset] = useState<string>('');
+
+  const kinds: Array<{ id: WidgetKind; enabled: boolean }> = [
+    { id: 'sql', enabled: true },
+    { id: 'model', enabled: true },
+    { id: 'pivot', enabled: true },
+  ];
+
+  // model AND pivot compile against a dataset; only sql picks a connection.
+  const needsDataset = kind === 'model' || kind === 'pivot';
+  const canStart = needsDataset ? dataset !== '' : dataSource !== '';
+  const start = () =>
+    void navigate(
+      needsDataset
+        ? `/widgets/new?kind=${kind}&dataset=${dataset}`
+        : `/widgets/new?kind=${kind}&datasource=${dataSource}`,
+    );
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{t('chooser.title')}</DialogTitle>
+          <DialogDescription>{t('chooser.description')}</DialogDescription>
+        </DialogHeader>
+        <div className="grid grid-cols-3 gap-2">
+          {kinds.map(({ id, enabled }) => (
+            <button
+              key={id}
+              type="button"
+              disabled={!enabled}
+              aria-pressed={kind === id}
+              onClick={() => setKind(id)}
+              className={`flex flex-col items-start gap-1 rounded-lg border p-3 text-left text-sm transition-colors ${
+                kind === id ? 'border-primary bg-primary/5' : 'border-border'
+              } ${enabled ? 'hover:border-primary/60' : 'cursor-not-allowed opacity-50'}`}
+            >
+              <span className="font-medium">{t(`kinds.${id}`)}</span>
+              <span className="text-xs text-muted-foreground">
+                {enabled ? t(`chooser.${id}Hint`) : t('chooser.comingSoon')}
+              </span>
+            </button>
+          ))}
+        </div>
+        {needsDataset ? (
+          <>
+            <Select value={dataset} onValueChange={setDataset}>
+              <SelectTrigger aria-label={t('chooser.dataset')}>
+                <SelectValue placeholder={t('chooser.pickDataset')} />
+              </SelectTrigger>
+              <SelectContent>
+                {(datasets.data ?? []).map((ds) => (
+                  <SelectItem key={ds.ulid} value={ds.ulid}>
+                    {ds.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {datasets.isSuccess && datasets.data.length === 0 && (
+              <p className="text-xs text-muted-foreground">
+                {t('chooser.noDatasets')}{' '}
+                <Link to="/models/new" className="text-primary underline">
+                  {t('chooser.createModel')}
+                </Link>
+              </p>
+            )}
+          </>
+        ) : (
+          <Select value={dataSource} onValueChange={setDataSource}>
+            <SelectTrigger aria-label={t('chooser.datasource')}>
+              <SelectValue placeholder={t('chooser.pickDatasource')} />
+            </SelectTrigger>
+            <SelectContent>
+              {(datasources.data ?? []).map((ds) => (
+                <SelectItem key={ds.ulid} value={ds.ulid}>
+                  {ds.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+        <DialogFooter>
+          <Button disabled={!canStart} onClick={start}>
+            {t('chooser.start')}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function WidgetCard({
+  widget,
+  onDelete,
+}: {
+  widget: WidgetSummary;
+  onDelete: (widget: WidgetSummary) => void;
+}) {
+  const { t } = useTranslation('builder');
+  const { t: tCommon } = useTranslation('common');
+  return (
+    <Card className="group relative transition-shadow hover:shadow-md">
+      <Link
+        to={`/widgets/${widget.ulid}/edit`}
+        className="absolute inset-0"
+        aria-label={widget.name}
+      />
+      <CardHeader className="flex flex-row items-start justify-between gap-2 space-y-0 pb-2">
+        <CardTitle className="text-base">{widget.name}</CardTitle>
+        <Badge variant="secondary">{t(`kinds.${widget.kind}`)}</Badge>
+      </CardHeader>
+      <CardContent className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+        <span className="flex min-w-0 items-center gap-1">
+          <Database aria-hidden className="h-3 w-3 shrink-0" />
+          <span className="truncate">{widget.dataSource?.name ?? '—'}</span>
+        </span>
+        {widget.collection && (
+          <span className="flex min-w-0 items-center gap-1">
+            <span
+              aria-hidden
+              className="h-2 w-2 shrink-0 rounded-full"
+              style={{ backgroundColor: collectionColorVar(widget.collection.color) }}
+            />
+            <span className="truncate">{widget.collection.name}</span>
+          </span>
+        )}
+        <LineageBadge type="widget" ulid={widget.ulid} />
+        <FavoriteStar
+          type="widget"
+          ulid={widget.ulid}
+          name={widget.name}
+          favorite={Boolean(widget.favorite)}
+        />
+        <MoveToCollectionMenu
+          kind="widgets"
+          ulid={widget.ulid}
+          current={widget.collection}
+          label={tCommon('actions')}
+        >
+          <GovernanceMenuItems type="widget" ulid={widget.ulid} pinned={Boolean(widget.pinned)} />
+        </MoveToCollectionMenu>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="relative z-10 h-7 w-7 opacity-0 transition-opacity group-hover:opacity-100"
+          aria-label={t('list.delete', { name: widget.name })}
+          onClick={(e) => {
+            e.preventDefault();
+            onDelete(widget);
+          }}
+        >
+          <Trash2 aria-hidden className="h-3.5 w-3.5" />
+        </Button>
+      </CardContent>
+    </Card>
+  );
+}
+
+export function WidgetListPage() {
+  const { t } = useTranslation('builder');
+  const { t: tCommon } = useTranslation('common');
+  const { t: tErrors } = useTranslation('errors');
+  const { t: tBrowse } = useTranslation('browse');
+  const { t: tHelp } = useTranslation('help');
+  const [search, setSearch] = useState('');
+  const [searchInput, setSearchInput] = useState('');
+  const [collection, setCollection] = useState('');
+  // Navigation filter: only the widgets this user starred.
+  const [favoriteOnly, setFavoriteOnly] = useState(false);
+  const [chooserOpen, setChooserOpen] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<WidgetSummary | null>(null);
+  const [applySearch] = useState(() => debounce((value: string) => setSearch(value), 300));
+
+  const query = useWidgets({
+    ...(search ? { search } : {}),
+    ...(collection ? { collection } : {}),
+    ...(favoriteOnly ? { favorite: true } : {}),
+  });
+  const deleteWidget = useDeleteWidget();
+
+  // Keyboard: `c` opens the kind chooser while this screen is mounted.
+  useShortcutAction('create', () => setChooserOpen(true));
+
+  return (
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="flex items-center gap-1.5 text-xl font-semibold text-foreground">
+            {t('title')}
+            {/* Same question from the other side of the model/widget split. */}
+            <HelpHint concept="modelVsWidget" />
+          </h1>
+          <p className="text-sm text-muted-foreground">{t('subtitle')}</p>
+        </div>
+        <Button onClick={() => setChooserOpen(true)}>
+          <Plus aria-hidden className="h-4 w-4" />
+          {t('new')}
+        </Button>
+      </header>
+
+      <CollectionChips kind="widgets" value={collection} onChange={setCollection} />
+
+      <GovernanceFilters favorite={favoriteOnly} onFavoriteChange={setFavoriteOnly} />
+
+      <Input
+        value={searchInput}
+        onChange={(e) => {
+          setSearchInput(e.target.value);
+          applySearch(e.target.value);
+        }}
+        placeholder={tCommon('search')}
+        className="max-w-sm"
+      />
+
+      {query.isPending && (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-hidden>
+          <Skeleton className="h-28" />
+          <Skeleton className="h-28" />
+          <Skeleton className="h-28" />
+        </div>
+      )}
+
+      {query.isError && (
+        <div className="flex flex-col items-start gap-3 rounded-lg border border-border p-6">
+          <p role="alert" className="text-sm font-medium text-destructive">
+            {query.error instanceof ApiError
+              ? tErrors(query.error.code, { defaultValue: tErrors('http.unexpected') })
+              : tErrors('http.unexpected')}
+          </p>
+          <Button variant="outline" size="sm" onClick={() => void query.refetch()}>
+            {tCommon('retry')}
+          </Button>
+        </div>
+      )}
+
+      {query.isSuccess &&
+        (query.data.widgets.length === 0 ? (
+          search ? (
+            // A bare "nada encontrado" line is a dead end. The way back out of
+            // a search that matched nothing is part of the empty state.
+            <EmptyState
+              icon={Search}
+              title={tHelp('empty.noResults.title', { term: search })}
+              description={t('list.noResults')}
+              action={
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setSearchInput('');
+                    setSearch('');
+                  }}
+                >
+                  {tHelp('empty.clearSearch')}
+                </Button>
+              }
+            />
+          ) : (
+            <EmptyState
+              icon={ChartColumn}
+              title={t('empty.title')}
+              description={t('empty.description')}
+              hint={tHelp('empty.widgets.hint')}
+              action={
+                <>
+                  <Button onClick={() => setChooserOpen(true)}>{t('empty.action')}</Button>
+                  {/* Nothing to chart yet usually means nothing has been
+                      modelled yet — the browser is the shortest way out. */}
+                  <Button variant="outline" asChild>
+                    <Link to="/browse">
+                      <Database className="h-4 w-4" /> {tBrowse('cta')}
+                    </Link>
+                  </Button>
+                </>
+              }
+            />
+          )
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {query.data.widgets.map((widget) => (
+              <WidgetCard key={widget.ulid} widget={widget} onDelete={setPendingDelete} />
+            ))}
+          </div>
+        ))}
+
+      <KindChooserDialog open={chooserOpen} onOpenChange={setChooserOpen} />
+
+      <AlertDialog
+        open={pendingDelete !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingDelete(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('deleteConfirm.title')}</AlertDialogTitle>
+            <AlertDialogDescription>{t('deleteConfirm.description')}</AlertDialogDescription>
+            {pendingDelete && <ImpactNotice type="widget" ulid={pendingDelete.ulid} />}
+            <TrashNotice />
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{tCommon('cancel')}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (pendingDelete) deleteWidget.mutate(pendingDelete.ulid);
+                setPendingDelete(null);
+              }}
+            >
+              {tCommon('delete')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+}

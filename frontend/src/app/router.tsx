@@ -1,0 +1,192 @@
+import { createBrowserRouter, Navigate } from 'react-router';
+import { AuthLayout } from '@/app/layouts/AuthLayout';
+import { RouteFallback } from '@/app/layouts/RouteFallback';
+import { StudioLayout } from '@/app/layouts/StudioLayout';
+import { RequireAuth } from '@/features/auth/RequireAuth';
+
+/**
+ * Full route map (per plan) — every screen is lazy. M0 ships placeholder
+ * pages (src/app/pages/*) that render the route name; feature milestones
+ * replace the lazy targets without touching the map.
+ *
+ * Both top-level routes declare a `HydrateFallback`: a data router renders it
+ * while the first matched route is still resolving, and with every screen
+ * behind `lazy` that state is reached on every entry. Without one React Router
+ * renders nothing and warns "No `HydrateFallback` element provided" on each
+ * navigation.
+ */
+export const router = createBrowserRouter([
+  {
+    element: <AuthLayout />,
+    HydrateFallback: RouteFallback,
+    children: [
+      {
+        path: '/login',
+        lazy: async () => ({ Component: (await import('@/features/auth/LoginPage')).LoginPage }),
+      },
+      {
+        path: '/register',
+        lazy: async () => ({
+          Component: (await import('@/features/auth/RegisterPage')).RegisterPage,
+        }),
+      },
+      {
+        // Landing page for an invitation email. PUBLIC on purpose: the
+        // invitee usually has no account yet, so it cannot sit behind
+        // RequireAuth. It reads the session itself to offer the one-click
+        // path when the signed-in address matches.
+        path: '/convite/:token',
+        lazy: async () => ({
+          Component: (await import('@/features/organization/pages/AcceptInvitationPage'))
+            .AcceptInvitationPage,
+        }),
+      },
+      {
+        // OIDC hand-off. Also public: the browser arrives here holding the
+        // token in the URL fragment, before any session exists.
+        path: '/sso/callback',
+        lazy: async () => ({
+          Component: (await import('@/features/auth/SsoCallbackPage')).SsoCallbackPage,
+        }),
+      },
+    ],
+  },
+  {
+    element: <RequireAuth />,
+    HydrateFallback: RouteFallback,
+    children: [
+      {
+        element: <StudioLayout />,
+        children: [
+          { path: '/', element: <Navigate to="/dashboards" replace /> },
+          {
+            path: '/dashboards',
+            lazy: async () => ({
+              Component: (await import('@/app/pages/dashboards')).DashboardListPage,
+            }),
+          },
+          {
+            path: '/dashboards/:ulid',
+            lazy: async () => ({
+              Component: (await import('@/app/pages/dashboards')).DashboardViewPage,
+            }),
+          },
+          {
+            path: '/dashboards/:ulid/edit',
+            lazy: async () => ({
+              Component: (await import('@/app/pages/dashboards')).DashboardEditPage,
+            }),
+          },
+          {
+            path: '/dashboards/:ulid/versions',
+            lazy: async () => ({
+              Component: (await import('@/app/pages/dashboards')).DashboardVersionsPage,
+            }),
+          },
+          {
+            path: '/widgets',
+            lazy: async () => ({ Component: (await import('@/app/pages/widgets')).WidgetListPage }),
+          },
+          {
+            path: '/widgets/new',
+            lazy: async () => ({ Component: (await import('@/app/pages/widgets')).WidgetNewPage }),
+          },
+          {
+            path: '/widgets/:ulid/edit',
+            lazy: async () => ({ Component: (await import('@/app/pages/widgets')).WidgetEditPage }),
+          },
+          {
+            // Ad-hoc exploration: the whole question rides in ?q=, so the
+            // route itself carries no params.
+            path: '/explore',
+            lazy: async () => ({
+              Component: (await import('@/features/explore/pages/ExplorePage')).ExplorePage,
+            }),
+          },
+          {
+            // "Explorar dados": the data browser. The selected table rides in
+            // ?datasource=&table= rather than the path, because table names
+            // legitimately contain characters a path segment does not survive.
+            path: '/browse',
+            lazy: async () => ({
+              Component: (await import('@/features/browse/pages/BrowsePage')).BrowsePage,
+            }),
+          },
+          {
+            path: '/models',
+            lazy: async () => ({ Component: (await import('@/app/pages/models')).ModelListPage }),
+          },
+          {
+            path: '/models/new',
+            lazy: async () => ({ Component: (await import('@/app/pages/models')).ModelNewPage }),
+          },
+          {
+            path: '/models/:ulid',
+            lazy: async () => ({ Component: (await import('@/app/pages/models')).ModelViewPage }),
+          },
+          {
+            path: '/connections',
+            lazy: async () => ({
+              Component: (await import('@/app/pages/connections')).ConnectionListPage,
+            }),
+          },
+          {
+            path: '/connections/new',
+            lazy: async () => ({
+              Component: (await import('@/app/pages/connections')).ConnectionNewPage,
+            }),
+          },
+          {
+            path: '/connections/:ulid',
+            lazy: async () => ({
+              Component: (await import('@/app/pages/connections')).ConnectionViewPage,
+            }),
+          },
+          {
+            // Timelines & events — the commentary layer on time charts. A
+            // Portuguese path like every other user-facing destination.
+            path: '/linhas-do-tempo',
+            lazy: async () => ({
+              Component: (await import('@/features/timelines/pages/TimelinesPage')).TimelinesPage,
+            }),
+          },
+          {
+            // Trash. A Portuguese path because it is a destination users type
+            // and bookmark, like the rest of the studio's user-facing routes.
+            path: '/lixeira',
+            lazy: async () => ({
+              Component: (await import('@/features/trash/pages/TrashPage')).TrashPage,
+            }),
+          },
+          {
+            // Lineage map. Lazy like every other screen, and its SVG canvas
+            // is split again inside the page — the studio's main chunk never
+            // carries any of it.
+            path: '/linhagem',
+            lazy: async () => ({
+              Component: (await import('@/features/lineage/pages/LineagePage')).LineagePage,
+            }),
+          },
+          {
+            // First-run setup. A Portuguese path like the rest of the
+            // user-facing destinations, and reachable for good from the help
+            // menu — the flow is a checklist you can come back to, not a
+            // one-shot wizard.
+            path: '/primeiros-passos',
+            lazy: async () => ({
+              Component: (await import('@/features/onboarding/pages/SetupPage')).SetupPage,
+            }),
+          },
+          {
+            path: '/settings/*',
+            lazy: async () => ({ Component: (await import('@/app/pages/settings')).SettingsPage }),
+          },
+          {
+            path: '*',
+            lazy: async () => ({ Component: (await import('@/app/pages/not-found')).NotFoundPage }),
+          },
+        ],
+      },
+    ],
+  },
+]);

@@ -1,0 +1,375 @@
+/**
+ * Connection form model: zod schema (built with a translator so messages are
+ * localized), defaults, and the values → API payload mapping.
+ *
+ * Conditional rules:
+ * - sqlite: only name + database (file path) matter — no host/credentials.
+ * - mysql/pgsql/sqlsrv/clickhouse: host + username required; port optional
+ *   (defaults 3306/5432/1433/8123).
+ * - sqlsrv only: two TLS switches ride the `options` json (encrypt defaults on,
+ *   trust-certificate defaults off).
+ * - clickhouse only: one `secure` switch rides the `options` json (defaults
+ *   off). It picks https, so the default PORT moves with it — 8123 → 8443.
+ * - bigquery/snowflake (the cloud warehouses): NO host:port, NO SSH, and a
+ *   credential FILE instead of a password — the service-account JSON / the RSA
+ *   private key. Their engine fields ride the `options` json (project+location
+ *   +cost cap / schema+warehouse+role).
+ * - mode 'ssh' (non-sqlite, non-warehouse only): sshHost + sshUser required.
+ *
+ * Secret semantics on edit: a BLANK password/key field means "keep the stored
+ * secret" — the key is omitted from the payload entirely (the backend only
+ * touches secrets present in the request body).
+ */
+import type { TFunction } from 'i18next';
+import { z } from 'zod';
+import {
+  DATA_SOURCE_ENGINES,
+  DATA_SOURCE_MODES,
+  isWarehouseEngine,
+  type DataSource,
+  type DataSourcePayload,
+  type Engine,
+} from './types';
+
+export interface ConnectionFormValues {
+  name: string;
+  engine: Engine;
+  mode: (typeof DATA_SOURCE_MODES)[number];
+  host: string;
+  /** Kept as string for the controlled input; '' = use the engine default. */
+  port: string;
+  database: string;
+  username: string;
+  /** '' on edit = keep the stored password. */
+  password: string;
+  sshHost: string;
+  sshPort: string;
+  sshUser: string;
+  sshUseKey: boolean;
+  sshPassword: string;
+  /** '' on edit = keep the stored private key. */
+  sshPrivateKey: string;
+  readOnly: boolean;
+  /** sqlsrv only — mapped onto options.encrypt. */
+  encrypt: boolean;
+  /** sqlsrv only — mapped onto options.trust_server_certificate. */
+  trustServerCertificate: boolean;
+  /** clickhouse only — mapped onto options.secure (https instead of http). */
+  secure: boolean;
+  /**
+   * bigquery/snowflake only — the credential FILE (service-account JSON / RSA
+   * private key). '' on edit = keep the stored one.
+   */
+  credentials: string;
+  /** bigquery only — mapped onto options.project_id. */
+  projectId: string;
+  /** bigquery only — mapped onto options.location (the dataset's region). */
+  location: string;
+  /** bigquery only — options.max_bytes_billed, the per-query cost ceiling. */
+  maxBytesBilled: string;
+  /** snowflake only — mapped onto options.schema. */
+  schema: string;
+  /** snowflake only — mapped onto options.warehouse. */
+  warehouse: string;
+  /** snowflake only — mapped onto options.role. */
+  role: string;
+}
+
+export const DEFAULT_PORTS: Record<Engine, number | null> = {
+  mysql: 3306,
+  pgsql: 5432,
+  sqlite: null,
+  sqlsrv: 1433,
+  clickhouse: 8123,
+  // The cloud warehouses are HTTPS APIs on 443; the port is not configurable,
+  // so the form never shows one.
+  bigquery: null,
+  snowflake: null,
+};
+
+/** ClickHouse's https listener — the default port follows the `secure` switch. */
+export const CLICKHOUSE_SECURE_PORT = 8443;
+
+export const DEFAULT_SSH_PORT = 22;
+
+/** The engine's default port, given the `secure` switch clickhouse alone uses. */
+export function defaultPortNumberFor(engine: Engine, secure = false): number | null {
+  if (engine === 'clickhouse' && secure) return CLICKHOUSE_SECURE_PORT;
+  return DEFAULT_PORTS[engine];
+}
+
+/** Default port as input text ('' for sqlite, which has no port). */
+export function defaultPortFor(engine: Engine, secure = false): string {
+  const port = defaultPortNumberFor(engine, secure);
+  return port === null ? '' : String(port);
+}
+
+/** True when the value is one of the engine default ports (i.e. not a user customization). */
+export function isDefaultPort(value: string): boolean {
+  return [...Object.values(DEFAULT_PORTS), CLICKHOUSE_SECURE_PORT].some(
+    (port) => port !== null && String(port) === value,
+  );
+}
+
+function isValidPort(value: string): boolean {
+  if (value === '') return true;
+  if (!/^\d+$/.test(value)) return false;
+  const port = Number(value);
+  return port >= 1 && port <= 65535;
+}
+
+/**
+ * `t` must be bound to the 'connections' namespace.
+ *
+ * `hasStoredCredentials` mirrors the secret semantics of the password fields:
+ * on edit, a blank credential means "keep the stored one", so it is only
+ * REQUIRED when nothing is stored yet.
+ */
+export function connectionFormSchema(t: TFunction<'connections'>, hasStoredCredentials = false) {
+  const port = z.string().refine(isValidPort, t('validation.portInvalid'));
+
+  return z
+    .object({
+      name: z.string().trim().min(1, t('validation.nameRequired')),
+      engine: z.enum(DATA_SOURCE_ENGINES),
+      mode: z.enum(DATA_SOURCE_MODES),
+      host: z.string(),
+      port,
+      database: z.string().trim().min(1, t('validation.databaseRequired')),
+      username: z.string(),
+      password: z.string(),
+      sshHost: z.string(),
+      sshPort: port,
+      sshUser: z.string(),
+      sshUseKey: z.boolean(),
+      sshPassword: z.string(),
+      sshPrivateKey: z.string(),
+      readOnly: z.boolean(),
+      encrypt: z.boolean(),
+      trustServerCertificate: z.boolean(),
+      secure: z.boolean(),
+      credentials: z.string(),
+      projectId: z.string(),
+      location: z.string(),
+      maxBytesBilled: z.string(),
+      schema: z.string(),
+      warehouse: z.string(),
+      role: z.string(),
+    })
+    .superRefine((values, ctx) => {
+      if (values.engine === 'sqlite') return;
+
+      if (values.engine === 'bigquery') {
+        // The project may be omitted — the service-account key carries one —
+        // but the dataset and the key itself cannot be guessed.
+        if (values.credentials.trim() === '' && !hasStoredCredentials) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['credentials'],
+            message: t('validation.credentialsRequired'),
+          });
+        }
+        if (values.maxBytesBilled !== '' && !/^\d+$/.test(values.maxBytesBilled)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['maxBytesBilled'],
+            message: t('validation.maxBytesBilledInvalid'),
+          });
+        }
+        return;
+      }
+
+      if (values.engine === 'snowflake') {
+        if (!values.host.trim()) {
+          ctx.addIssue({ code: 'custom', path: ['host'], message: t('validation.accountRequired') });
+        }
+        if (!values.username.trim()) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['username'],
+            message: t('validation.usernameRequired'),
+          });
+        }
+        if (values.credentials.trim() === '' && !hasStoredCredentials) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['credentials'],
+            message: t('validation.privateKeyRequired'),
+          });
+        }
+        return;
+      }
+
+      if (!values.host.trim()) {
+        ctx.addIssue({ code: 'custom', path: ['host'], message: t('validation.hostRequired') });
+      }
+      if (!values.username.trim()) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['username'],
+          message: t('validation.usernameRequired'),
+        });
+      }
+
+      if (values.mode === 'ssh') {
+        if (!values.sshHost.trim()) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['sshHost'],
+            message: t('validation.sshHostRequired'),
+          });
+        }
+        if (!values.sshUser.trim()) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['sshUser'],
+            message: t('validation.sshUserRequired'),
+          });
+        }
+      }
+    });
+}
+
+export function emptyConnectionValues(): ConnectionFormValues {
+  return {
+    name: '',
+    engine: 'mysql',
+    mode: 'direct',
+    host: '',
+    port: defaultPortFor('mysql'),
+    database: '',
+    username: '',
+    password: '',
+    sshHost: '',
+    sshPort: String(DEFAULT_SSH_PORT),
+    sshUser: '',
+    sshUseKey: false,
+    sshPassword: '',
+    sshPrivateKey: '',
+    readOnly: true,
+    encrypt: true,
+    trustServerCertificate: false,
+    secure: false,
+    credentials: '',
+    projectId: '',
+    location: '',
+    maxBytesBilled: '',
+    schema: '',
+    warehouse: '',
+    role: '',
+  };
+}
+
+/** Edit-mode defaults — secrets always start blank ("keep current"). */
+export function valuesFromDatasource(dataSource: DataSource): ConnectionFormValues {
+  return {
+    name: dataSource.name,
+    engine: dataSource.engine,
+    mode: dataSource.mode,
+    host: dataSource.host ?? '',
+    port: dataSource.port === null ? '' : String(dataSource.port),
+    database: dataSource.database,
+    username: dataSource.username ?? '',
+    password: '',
+    sshHost: dataSource.sshHost ?? '',
+    sshPort: dataSource.sshPort === null ? String(DEFAULT_SSH_PORT) : String(dataSource.sshPort),
+    sshUser: dataSource.sshUser ?? '',
+    sshUseKey: dataSource.sshUseKey,
+    sshPassword: '',
+    sshPrivateKey: '',
+    readOnly: dataSource.readOnly,
+    encrypt: dataSource.options?.encrypt !== false,
+    trustServerCertificate: dataSource.options?.trust_server_certificate === true,
+    secure: dataSource.options?.secure === true,
+    credentials: '',
+    projectId: dataSource.options?.project_id ?? '',
+    location: dataSource.options?.location ?? '',
+    maxBytesBilled:
+      dataSource.options?.max_bytes_billed === undefined
+        ? ''
+        : String(dataSource.options.max_bytes_billed),
+    schema: dataSource.options?.schema ?? '',
+    warehouse: dataSource.options?.warehouse ?? '',
+    role: dataSource.options?.role ?? '',
+  };
+}
+
+/**
+ * Values → API payload. Secrets are only included when the user typed one
+ * (blank = keep). sqlite forces direct mode and nulls network fields so a
+ * mysql→sqlite edit cleans up after itself.
+ */
+export function toDatasourcePayload(values: ConnectionFormValues): DataSourcePayload {
+  const sqlite = values.engine === 'sqlite';
+  const warehouse = isWarehouseEngine(values.engine);
+  // No host to tunnel to on a cloud warehouse: both are public HTTPS APIs.
+  const ssh = !sqlite && !warehouse && values.mode === 'ssh';
+  // BigQuery is ONE global endpoint keyed by project; Snowflake keeps the
+  // account identifier in `host` but has no configurable port.
+  const hostless = sqlite || values.engine === 'bigquery';
+
+  const payload: DataSourcePayload = {
+    name: values.name.trim(),
+    engine: values.engine,
+    mode: sqlite || warehouse ? 'direct' : values.mode,
+    database: values.database.trim(),
+    readOnly: values.readOnly,
+    host: hostless ? null : values.host.trim() || null,
+    port: sqlite || warehouse
+      ? null
+      : values.port === ''
+        ? defaultPortNumberFor(values.engine, values.secure)
+        : Number(values.port),
+    username: hostless ? null : values.username.trim() || null,
+  };
+
+  // BigQuery authenticates with the key file alone; Snowflake keeps `password`
+  // for the PASSPHRASE of an encrypted private key.
+  if (!sqlite && values.engine !== 'bigquery' && values.password !== '') {
+    payload.password = values.password;
+  }
+
+  // Same secret semantics as the password: blank = keep the stored credential,
+  // so the key is simply left out of the payload.
+  if (warehouse && values.credentials.trim() !== '') {
+    payload.credentials = values.credentials.trim();
+  }
+
+  // Only the engines that HAVE options write `options`: leaving it untouched
+  // on the others keeps any unrelated key a future engine stores there.
+  if (values.engine === 'sqlsrv') {
+    payload.options = {
+      encrypt: values.encrypt,
+      trust_server_certificate: values.trustServerCertificate,
+    };
+  } else if (values.engine === 'clickhouse') {
+    payload.options = { secure: values.secure };
+  } else if (values.engine === 'bigquery') {
+    payload.options = {
+      project_id: values.projectId.trim(),
+      location: values.location.trim(),
+      // Blank means "use the instance default" — never "unlimited".
+      ...(values.maxBytesBilled === '' ? {} : { max_bytes_billed: Number(values.maxBytesBilled) }),
+    };
+  } else if (values.engine === 'snowflake') {
+    payload.options = {
+      schema: values.schema.trim(),
+      warehouse: values.warehouse.trim(),
+      role: values.role.trim(),
+    };
+  }
+
+  if (ssh) {
+    payload.sshHost = values.sshHost.trim();
+    payload.sshPort = values.sshPort === '' ? DEFAULT_SSH_PORT : Number(values.sshPort);
+    payload.sshUser = values.sshUser.trim();
+    payload.sshUseKey = values.sshUseKey;
+    if (values.sshUseKey) {
+      if (values.sshPrivateKey !== '') payload.sshPrivateKey = values.sshPrivateKey;
+    } else if (values.sshPassword !== '') {
+      payload.sshPassword = values.sshPassword;
+    }
+  }
+
+  return payload;
+}

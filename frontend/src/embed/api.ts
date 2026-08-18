@@ -1,0 +1,123 @@
+// Embed REST client — a plain class, deliberately WITHOUT TanStack Query:
+// the iframe renders one pinned dashboard snapshot, so a ~60-line fetch
+// wrapper + the zustand cell cache replace a whole query runtime (bundle
+// isolation; the studio keeps TanStack).
+//
+// The Bearer token comes from the host via postMessage (host:init /
+// host:token) and is read through a getter on every request — refreshes need
+// no re-wiring. The token NEVER appears in a URL; params travel as a single
+// `params` query arg (JSON), credentials only in the Authorization header.
+import { validateBlock } from '@/shared/blocks/contract/validate';
+import type { EmbedDashboard, EmbedRenderResult } from './types';
+
+/** Typed error over the backend envelope `{error: {code, message, details}}`. */
+export class EmbedApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+  /**
+   * `error.details` verbatim (never null, so callers can read it without a
+   * guard). Some codes carry the numbers a UI has to state to be useful —
+   * `ai.embed_limit_reached` sends {limit, period}, `rate_limit.exceeded`
+   * sends {retryAfter} — and dropping them would leave only a vague message.
+   */
+  readonly details: Record<string, unknown>;
+
+  constructor(status: number, code: string, message: string, details?: unknown) {
+    super(message);
+    this.name = 'EmbedApiError';
+    this.status = status;
+    this.code = code;
+    this.details =
+      details !== null && typeof details === 'object' ? (details as Record<string, unknown>) : {};
+  }
+}
+
+interface Envelope<T> {
+  data: T;
+  meta?: Record<string, unknown>;
+}
+
+export class EmbedApi {
+  private readonly apiBase: string;
+  private readonly getToken: () => string | null;
+
+  constructor(apiBase: string, getToken: () => string | null) {
+    this.apiBase = apiBase.replace(/\/+$/, '');
+    this.getToken = getToken;
+  }
+
+  private async get<T>(path: string): Promise<Envelope<T>> {
+    const token = this.getToken();
+    let response: Response;
+    try {
+      response = await fetch(`${this.apiBase}${path}`, {
+        method: 'GET',
+        headers: {
+          Accept: 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+      });
+    } catch {
+      throw new EmbedApiError(0, 'http.network', 'Network request failed');
+    }
+
+    let json: unknown = null;
+    try {
+      json = await response.json();
+    } catch {
+      // Non-JSON body (proxy error page, …) — handled below via status.
+    }
+
+    if (!response.ok) {
+      const err = (
+        json as { error?: { code?: string; message?: string; details?: unknown } } | null
+      )?.error;
+      throw new EmbedApiError(
+        response.status,
+        err?.code ?? 'http.unexpected',
+        err?.message ?? `HTTP ${response.status}`,
+        err?.details,
+      );
+    }
+    return json as Envelope<T>;
+  }
+
+  /**
+   * The dashboard snapshot pinned by the token (name, layout, filters, widgets).
+   *
+   * `meta.ai` is a per-token capability flag, not part of the frozen snapshot,
+   * so it is folded into the returned document as `aiEnabled` — that single
+   * boolean is what decides whether the embed ever downloads the assistant
+   * chunk at all (see EmbedApp's lazy import).
+   */
+  async getDashboard(ulid: string): Promise<EmbedDashboard> {
+    const { data, meta } = await this.get<EmbedDashboard>(
+      `/dashboards/${encodeURIComponent(ulid)}`,
+    );
+    return { ...data, aiEnabled: meta?.ai === true };
+  }
+
+  /**
+   * Deterministic server render of one widget. The block is validated through
+   * the shared contract guard — a malformed block is an error here, never a
+   * renderer crash downstream.
+   */
+  async renderWidget(ulid: string, params: Record<string, string>): Promise<EmbedRenderResult> {
+    const qs = Object.keys(params).length
+      ? `?params=${encodeURIComponent(JSON.stringify(params))}`
+      : '';
+    const { data, meta } = await this.get<Omit<EmbedRenderResult, 'meta'>>(
+      `/widgets/${encodeURIComponent(ulid)}/render${qs}`,
+    );
+    const block = validateBlock(data?.block);
+    if (!block) {
+      throw new EmbedApiError(422, 'render.block_invalid', 'Widget returned an invalid block');
+    }
+    return {
+      widget: data.widget,
+      block,
+      columns: Array.isArray(data.columns) ? data.columns : [],
+      meta: (meta ?? {}) as EmbedRenderResult['meta'],
+    };
+  }
+}

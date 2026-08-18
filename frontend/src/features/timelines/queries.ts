@@ -1,0 +1,107 @@
+// TanStack Query bindings for timelines & events.
+//
+// Every mutation invalidates BOTH the timeline lists and the widget renders:
+// a marker is part of the block payload, so adding an event has to redraw the
+// charts that now carry it. That is the whole reason the feature feels
+// instant — you mark a deploy and the line already has it.
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { timelineEventsApi, timelinesApi, type TimelineFilters } from './api';
+import type { EventPayload, TimelinePayload } from './types';
+
+export const timelineKeys = {
+  all: ['timelines'] as const,
+  list: (filters: TimelineFilters) => ['timelines', 'list', filters] as const,
+  events: (timelineUlid?: string) => ['timelines', 'events', timelineUlid ?? 'all'] as const,
+};
+
+function useInvalidate() {
+  const queryClient = useQueryClient();
+  return () => {
+    void queryClient.invalidateQueries({ queryKey: timelineKeys.all });
+    // Markers ride INSIDE the block payload, so every chart on screen has to
+    // refetch. A widget render key is ['widgets', ulid, 'render', …] — there
+    // is no shared prefix across widgets, hence the predicate.
+    void queryClient.invalidateQueries({
+      predicate: (query) => query.queryKey[0] === 'widgets' && query.queryKey[2] === 'render',
+    });
+  };
+}
+
+export function useTimelines(filters: TimelineFilters = {}, enabled = true) {
+  return useQuery({
+    queryKey: timelineKeys.list(filters),
+    queryFn: () => timelinesApi.list(filters),
+    // `enabled` is load-bearing for the chart flow: a dashboard mounts one
+    // MarkEventLauncher per cell, and none of them may fetch the timeline list
+    // until somebody actually opens the dialog.
+    enabled,
+  });
+}
+
+export function useTimelineEvents(timelineUlid?: string, enabled = true) {
+  return useQuery({
+    queryKey: timelineKeys.events(timelineUlid),
+    queryFn: () => timelineEventsApi.list(timelineUlid),
+    enabled,
+  });
+}
+
+export function useCreateTimeline() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (payload: TimelinePayload) => timelinesApi.create(payload),
+    onSuccess: invalidate,
+  });
+}
+
+export function useUpdateTimeline() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: ({ ulid, payload }: { ulid: string; payload: Partial<TimelinePayload> }) =>
+      timelinesApi.update(ulid, payload),
+    onSuccess: invalidate,
+  });
+}
+
+export function useDeleteTimeline() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (ulid: string) => timelinesApi.remove(ulid),
+    onSuccess: invalidate,
+  });
+}
+
+export function useCreateEvent() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: ({ timeline, payload }: { timeline: string; payload: EventPayload }) =>
+      timelineEventsApi.create(timeline, payload),
+    onSuccess: invalidate,
+  });
+}
+
+export function useUpdateEvent() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: ({ ulid, payload }: { ulid: string; payload: Partial<EventPayload> }) =>
+      timelineEventsApi.update(ulid, payload),
+    onSuccess: invalidate,
+  });
+}
+
+export function useDeleteEvent() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (ulid: string) => timelineEventsApi.remove(ulid),
+    onSuccess: invalidate,
+  });
+}
+
+export function useImportEvents() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: ({ timeline, csv }: { timeline: string; csv: string }) =>
+      timelineEventsApi.import(timeline, csv),
+    onSuccess: invalidate,
+  });
+}

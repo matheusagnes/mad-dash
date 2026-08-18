@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+         bootstrap="vendor/autoload.php"
+         colors="true"
+>
+    <testsuites>
+        <testsuite name="Unit">
+            <directory>tests/Unit</directory>
+        </testsuite>
+        <testsuite name="Feature">
+            <directory>tests/Feature</directory>
+        </testsuite>
+    </testsuites>
+    <source>
+        <include>
+            <directory>app</directory>
+        </include>
+    </source>
+    <php>
+        <!-- The suite boots the whole framework per test class and the render
+             pipeline buffers result sets in memory; 128M (the common php.ini
+             default) is not enough for `php artisan test`, whose parallel
+             workers do not inherit a -d flag. -->
+        <ini name="memory_limit" value="1G"/>
+        <env name="APP_ENV" value="testing"/>
+        <env name="APP_MAINTENANCE_DRIVER" value="file"/>
+        <env name="BCRYPT_ROUNDS" value="4"/>
+        <env name="BROADCAST_CONNECTION" value="null"/>
+        <env name="CACHE_STORE" value="array"/>
+        <env name="DB_CONNECTION" value="sqlite"/>
+        <env name="DB_DATABASE" value=":memory:"/>
+        <env name="DB_URL" value=""/>
+        <!-- The suite deliberately exercises failure paths, and every expected
+             exception used to be appended to the SHARED storage/logs/laravel.log
+             (it reached 483 MB). Tests must not write to the developer's log
+             file: the null channel keeps the logging pipeline wired (taps and
+             processors still run, Log::spy still observes) while discarding the
+             records. Point LOG_STACK at it too — `stack` is the default channel
+             and would otherwise re-open `single`. -->
+        <env name="LOG_CHANNEL" value="null"/>
+        <env name="LOG_STACK" value="null"/>
+        <env name="LOG_DEPRECATIONS_CHANNEL" value="null"/>
+        <env name="MAIL_MAILER" value="array"/>
+        <env name="MD_EMBED_SECRET" value="470d659fb5dd94f369697a636601e63aeb0250904ebce998d15147a39e2206c7"/>
+        <env name="QUEUE_CONNECTION" value="sync"/>
+        <env name="SESSION_DRIVER" value="array"/>
+        <env name="PULSE_ENABLED" value="false"/>
+        <env name="TELESCOPE_ENABLED" value="false"/>
+        <env name="NIGHTWATCH_ENABLED" value="false"/>
+    </php>
+</phpunit>

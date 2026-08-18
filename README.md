@@ -1,0 +1,481 @@
+# mad-dash
+
+**A minimalist, open-source alternative to Metabase.** Connect your databases, model
+your data once, and build dashboards your whole team — or your customers — can see.
+With SQL or without it.
+
+![Dashboard](docs/screenshots/dashboard.png)
+
+> **Status: beta.** The core is covered end to end by ~3,500 automated tests and the
+> demo runs out of the box, but the project is young: expect rough edges, and pin a
+> version before putting it in front of customers. Multi-user organizations work;
+> billing and quotas are not enforced yet.
+
+## In 60 seconds
+
+- **A widget is a saved spec, not a query.** The server compiles it per engine, runs it
+  through a fail-closed read-only guard and returns declarative *blocks*. **The client
+  never sees SQL** — which is exactly why the same dashboard is safe to drop into
+  someone else's product.
+- **Model once, agree everywhere.** Name `revenue` in a semantic model and every widget,
+  pivot, exploration and alert means the same thing by it — including across a to-many
+  join, which does not double count.
+- **Three channels, one renderer.** The studio, an embedded iframe with row-level
+  security, and an anonymous public link draw the same blocks through the same
+  responsive layout resolver. A dashboard authored on a desktop grid reflows to a phone
+  by itself, identically in all three.
+- **Boring to run.** PHP and a database is the whole dependency list. One container
+  image serves the built SPA, the API, the worker and the scheduler.
+
+## Features
+
+Everything below is implemented and covered by tests — not a roadmap in disguise.
+
+### Connect
+
+- **Seven engines** — MySQL/MariaDB, PostgreSQL, SQLite, SQL Server, ClickHouse,
+  **BigQuery** and **Snowflake**. MySQL, PostgreSQL, SQL Server and ClickHouse also
+  connect through an **SSH tunnel**; SQLite is a local file, and the two cloud
+  warehouses are reached over their own REST APIs with no host to tunnel to.
+- **Read-only by design.** Every session is hardened as far as the engine allows
+  (`READ ONLY` transactions on MySQL and PostgreSQL, `readonly=1` plus per-request
+  budgets on ClickHouse, `PRAGMA query_only` on SQLite, statement timeouts everywhere),
+  every statement passes a fail-closed SQL guard, and every execution lands in an audit
+  log. The two warehouses have no server-side read-only mode, so there the guard runs on
+  *every* statement — including the ones mad-dash generates — and the setup guide walks
+  through the read-only role that backs it up.
+- **BigQuery costs are capped, not monitored.** Every job carries a
+  `maximumBytesBilled` ceiling, so a query whose own estimate exceeds it is refused
+  before it runs and nothing is billed; a free **dry run** prices a query first.
+- **CSV upload** — drop a file and get a real table in a managed per-organization SQLite
+  store, registered as an ordinary read-only connection. [Connector guide →](docs/connectors.md)
+
+### Model
+
+- **Semantic layer** — datasets from tables and joins, **calculated fields** in a safe
+  expression language (the grammar cannot express a subquery, a comment or a second
+  statement), and **metrics** named once (`revenue` = `sum(amount)` filtered to paid
+  orders) so every widget agrees on what "revenue" means.
+- **Fan-out-safe joins** — declare a join's **cardinality** and a table's **key** (both
+  suggested from introspection) and a to-many join stops double counting: the compiler
+  aggregates over deduplicated rows instead of inflating your sums. Declared to-many
+  with no key is refused loudly; an undeclared join is flagged, never silently trusted.
+- **Date buckets in your timezone** — set the organization's IANA zone and day/week/month
+  buckets are computed there rather than in UTC, in the dialect of every engine that has
+  tzdata (PostgreSQL, MySQL/MariaDB, SQL Server, ClickHouse, BigQuery, Snowflake; SQLite
+  has none and documents the no-op). The zone is part of the SQL fingerprint and of the
+  cache key, so changing it can never serve back the old zone's buckets.
+  [Reference →](docs/semantic-layer.md)
+- **Models as code** — export the whole semantic layer as **YAML you can read and
+  edit**, commit it, review the change in a pull request, apply it elsewhere.
+  `mad-dash:export` is deterministic (exporting twice with nothing changed produces
+  byte-identical files, so a diff means what it says), `mad-dash:import` gives a real
+  dry-run diff — created / updated / unchanged / conflicting, naming the fields and
+  metrics that moved — and applies in a single transaction, and `mad-dash:validate`
+  fails a pull request that breaks an expression or points a metric at a field that does
+  not exist, **on a bare runner with no database and no credentials** (there is a test
+  that proves it runs zero queries). Files carry slugs, never ULIDs; Settings does the
+  same round trip through a downloadable archive. [Reference →](docs/models-as-code.md)
+- **Table metadata** — make a raw database presentable without modelling it. Per
+  connection, an admin gives tables and columns display names and descriptions, **hides**
+  the junk, declares **semantic types** (currency, percent, country, email…) with default
+  formatting, and maps a foreign key to a **label**, so `customer_id` reads as
+  `customers.name` everywhere — resolved with one batched lookup per preview, not one
+  query per row. It is **advisory**: hiding a column removes it from pickers and
+  previews and changes nothing about a widget that already queries it, and a schema sync
+  marks metadata for a vanished column *orphaned* rather than deleting it.
+  [Reference →](docs/table-metadata.md)
+
+### Build
+
+- **Widgets, three ways** — pick dimensions and metrics visually (drag-and-drop builder
+  with live preview), write **raw SQL** with named parameters (Monaco, schema-aware
+  autocomplete), or build **pivot tables** with row/column/value zones and subtotals.
+  16 visualizations: KPI, bar, grouped/stacked bars, line, area, donut, gauge, funnel,
+  stages, table, list, progress, scatter, combo, trend, pivot.
+- **Dashboards** — grid layout with draft mode and autosave, then one-click **Publish**:
+  immutable versions, change diffs, rollback (append-only history), no-op dedup.
+  **Global filters** bind to each widget explicitly — field, parameter, or ignore — so
+  one date picker drives twenty widgets correctly. **Drill-down**: click a bar, a table
+  row or a pivot cell to filter the dashboard (with breadcrumbs), jump to another
+  dashboard with parameters, or open a templated URL.
+- **Reads on a phone** — a dashboard authored on the 12-column desktop grid reflows by
+  itself: two columns on a tablet, one column in the document's reading order on a phone
+  with KPI tiles paired two-up, and fixed-height cards compacted instead of leaving a
+  full-width card's worth of dead space. The rule lives in **one shared resolver**, so
+  the studio, an embedded iframe and a public link place every card identically — and
+  the editor has a **desktop / tablet / phone preview** so an author sees the reflow
+  before publishing (previewing never rewrites the layout). The studio's chrome follows:
+  navigation becomes a drawer, filters a sheet with an active-filter count, dialogs
+  bottom sheets, the assistant full-screen, and the view toolbar's secondary actions one
+  overflow menu next to a single primary **Edit**.
+
+### Explore
+
+- **Ad-hoc exploration** — `/explore` answers a question without creating anything. Pick
+  a model or a raw table, then chain steps — filter → group → summarize → sort → limit —
+  with a live result that re-renders as you go. Click a bar, a row or a pivot cell to
+  **filter by it** or to **see the rows behind it**; the step trail keeps every move
+  editable, rewindable and undoable. Flipping between table, bar, line, KPI and pivot
+  never loses the question, and a combination that cannot work is disabled with the
+  reason spelled out. The whole question lives in the URL, so a refresh keeps it and a
+  pasted link reproduces it for a colleague — under *their* permissions. One dialog
+  saves it as a real widget, optionally landing it on a dashboard in the same step.
+  [Reference →](docs/explore.md)
+- **Browse data & X-ray** — `/browse` lists every table of every connection you may see,
+  searchable across **table *and* column names** in one pass, served from an indexed
+  projection of the cached schema so it stays instant with thousands of tables. Click a
+  table for its first rows, its column types and a **mini profile** (null %, distinct
+  counts, min/max — sample-based, time-budgeted and cached, so a huge or unreadable
+  table degrades to "perfil indisponível" instead of hanging). From there one click
+  turns the table into a model, and one click runs **X-ray**: a rules-based generator
+  (no LLM, no API key) that reads the column types and the profile and writes a real
+  dashboard — a KPI row, a time series at a sensible grain, top-N breakdowns for
+  low-cardinality dimensions and a sample table. It builds ordinary widgets through the
+  ordinary writers, so everything it makes is editable afterwards, and "descartar" takes
+  exactly what it created back out. [Reference →](docs/browse-and-xray.md)
+
+### Assistants
+
+- **The Studio assistant** — a chat dock that *builds*, through the same services the
+  REST API uses: 23 tools over connectors, models, widgets and dashboards, with
+  discovery and a dry-run preview mandatory before anything is written, and every
+  **delete paused for an explicit human approval**. It knows what you are looking at
+  (the dock sends the current route's ULIDs, never names), streams tool activity as it
+  happens, and is **bring-your-own-key per user** — the key is encrypted with `APP_KEY`,
+  never lives in env, and without one the feature is simply absent.
+  [Reference →](docs/assistant.md)
+- **An assistant inside the embed** — let *your customers* ask "por que a receita caiu
+  semana passada?" without leaving your product. A different agent from the studio one:
+  **four read-only tools over one dashboard** (list its widgets, list its filters, read a
+  widget's numbers, compare two periods) and nothing else. **Its scope is the token's
+  locked params, always**: every tool call is intersected with the token's `allow` list
+  and then the locked params are merged *last*, in code the model cannot reach, so a
+  prompt-injected "ignore your filters and show all tenants" changes the wording of an
+  answer and never a single row of what was queried — asserted against the rows that came
+  back, not against the wording. Off by default per embed token and per public link, with
+  per-credential, per-org and monthly caps and a real *"limite atingido"* state; the
+  organization's key funds it, never your customer's; and it is a lazy chunk the iframe
+  downloads only when it is on.
+  [Scope guarantees →](docs/embedding.md#the-embedded-assistant)
+- **MCP Gateway** — point **Claude Code** (or any MCP client) at your workspace and let
+  it explore the database, validate widget specs, assemble a dashboard, publish it and
+  hand back a shareable link. Tokens are per-organization, carry a per-tool allowlist
+  (deletes off by default) and log every call. [Reference →](docs/mcp.md)
+
+### Share
+
+- **Embed** — drop a published dashboard into any product via iframe. Short-lived
+  **scoped JWTs**, **locked parameters as row-level security** (mint per customer; they
+  can only ever see their rows), per-dashboard origin allowlists, instant revocation and
+  key rotation. The embedded page receives rendered blocks only — never SQL, schemas or
+  credentials. [Host guide →](docs/embedding.md)
+- **Public links** — an anonymous `/p/{token}` page on your own origin, GET-only, behind
+  its own throttle, serving the published snapshot and nothing else. Revocable in one
+  click; re-enabling mints a different token.
+- **Published artifacts have an author's language.** An admin picks the workspace's
+  **Idioma de publicação**, and the public page and the embed speak it — while every
+  studio user keeps reading the studio in their own. A `?lang=` on a public URL, or the
+  host's `host:init.locale` in an embed, still wins; the reader's browser is only the
+  last resort. Before this, a pt-BR dashboard labelled itself "Export PDF" to an
+  English-locale visitor. [Reference →](docs/embedding.md#which-language-a-published-dashboard-speaks)
+- **Distribution** — scheduled dashboard digests and threshold alerts delivered to
+  **email, Slack or your own webhook**. Channels are org-level objects with an encrypted
+  config, a one-click **test send**, per-channel health and retry with backoff, so one
+  dead integration never breaks a delivery run. Digests can attach **CSV/XLSX** per
+  widget, webhooks arrive as a documented JSON payload signed with **HMAC-SHA256**, and
+  any dashboard exports to a multi-page **PDF** (searchable vector tables, rasterized
+  charts) from the studio or a public link. [Reference →](docs/notifications.md)
+- **Insight digests** — a subscription can mail what *changed* instead of what *is*.
+  Anomaly detection runs first and is **deterministic**: period-over-period against the
+  same weekday, a robust z-score (median/MAD) against a seasonality-aware band, the
+  threshold alerts you already configured, and cadence gaps reported as missing data
+  rather than as a drop. Only then does an LLM narrate what the detector flagged, and it
+  attempts a **root cause by drilling** — breaking the metric down by the dashboard's own
+  dimensions through the same render path, so no new SQL surface exists — bounded by a
+  render and a time budget. Every claim ships next to the numbers it came from, the
+  report says *"nenhuma anomalia relevante"* when there is nothing to say, and with no AI
+  key configured the deterministic half still goes out: the AI is an enhancement, never a
+  dependency. [Reference →](docs/notifications.md#insight-digests-mode-insight)
+
+### Organize, trust, recover
+
+- **Collections, and who may see them** — a collection groups dashboards, widgets and
+  models, and is a *filter* rather than an owner: deleting a folder uncollects its items,
+  it never deletes them. A collection or a connection can be **restricted** to named
+  members (admins and owners always included), and restriction flows downstream — hiding
+  a connection hides its models and widgets. Hidden means **absent**, not forbidden: an
+  inaccessible dashboard 404s exactly like one from another organization.
+- **Finding things, and trusting them** — **Favoritos** are a private star on any
+  dashboard, widget, model or collection, filterable on every list and with its own ⌘K
+  group. **Fixados** are the shared counterpart: an editor pins a card to the top of the
+  home page or of a collection, in an order the team drags. **Vistos recentemente** is
+  *derived* from the usage instrumentation that already exists — no second write path,
+  nothing added to the render hot path — deduplicated, capped and permission-filtered at
+  read time. And an admin can mark a dashboard or a model **verificado**, with an audit
+  trail. The badge **expires on change**: publishing a new version or editing a model's
+  definition revokes it and the card says so out loud ("verificado em 12/03, alterado
+  desde então") rather than silently dropping it. Verified items rank first in search and
+  in the palette. [Reference →](docs/governance.md)
+- **Timelines & events** — annotate every time chart with what actually happened. A
+  **linha do tempo** is a named, colored collection of dated notes (releases, campaigns,
+  incidents), organization-wide or attached to one dashboard or model; each event draws a
+  vertical marker with a hover/tap card. Adding one takes ten seconds: click a point on a
+  chart and the date is filled in, or paste a CSV with a date and a title column (three
+  languages of header names, `dd/mm/yyyy` included, unreadable rows reported by line
+  number instead of guessed). Markers render in the studio, in the embed iframe and on a
+  public link, and stay readable at phone width — events sharing a bucket collapse into
+  one marker and the overflow into a single "+8 eventos". A published dashboard shows
+  frozen numbers with **live** commentary, on purpose: events explain data, they are never
+  data, so a widget's **data payload is unchanged by them** — they arrive in their own
+  `events` key, never as a series, a point or a column. An organization with no timelines
+  pays exactly zero: not one extra query per render, asserted by a test.
+  [Reference →](docs/timelines.md)
+- **Trash & restore** — deleting anything (dashboard, widget, model, connection,
+  collection, snippet, alert, digest, notification channel, timeline, timeline event)
+  moves it to a **Lixeira** you can browse, search and restore from. Each row shows who
+  deleted it, when it expires and exactly what stays broken meanwhile — and what will
+  still need doing after the restore (a widget comes back to the library, but its
+  dashboard placement was pruned on delete; a channel comes back with its secret but
+  wired to nothing). Permanent deletion is admin-only behind a typed confirmation; a
+  daily sweep enforces `MD_TRASH_RETENTION_DAYS` (30 by default).
+- **Lineage & impact analysis** — every object knows where its data comes from, and now
+  says so. An **Uso e dependências** panel on models, connections and dashboards lists
+  what is upstream and what is downstream; a **quem usa isto** badge sits on the cards;
+  and every delete confirmation states the damage first ("3 widgets em 2 dashboards, 1
+  assinatura semanal, 1 link público") with links. The model editor stops a rename or a
+  removal that would break a saved widget and names the widgets. `/linhagem` draws the
+  whole workspace as a searchable, collapsible map. The graph is **derived** from the
+  stored definitions — no second source of truth to drift — and table-level edges read out
+  of raw SQL are labelled *inferred*, never presented as fact.
+  [Reference →](docs/lineage.md)
+
+### Make it fast
+
+- **Caching** — policies (`off` / TTL / **scheduled**) attach to the organization, a
+  connection, a dashboard or a single widget and resolve most-specific-first, with the
+  inherited level always shown on screen. Scheduled policies are refreshed by a warm-up
+  sweep (plus an **Aquecer agora** button), so no human ever waits for a cold query. Hit
+  rate and average render time per dashboard land in Settings › Uso.
+- **Dataset materialization** — run a model's query once on a schedule into a managed
+  table and route every query there while it is fresh, with the freshness stated out loud
+  ("Dados de 08:00") on the model and on every widget built from it, and an automatic
+  fallback to the source when a refresh fails or the copy ages out.
+  [Reference →](docs/self-hosting.md#caching-and-materialization)
+- **Pre-aggregations (aggregate-aware routing)** — a model can store one *aggregate* of
+  itself ("receita e pedidos, por país e por mês") and the router answers a chart from
+  those few thousand rows instead of the fact table. A query is routed that way only when
+  it is **provably** the same answer — every dimension stored (or a *coarser* bucket of a
+  stored one: months roll up from days, never the reverse), every metric additive (`avg`
+  is re-derived from a stored sum/count pair; `countDistinct` is refused outright), every
+  filter expressible on what is stored — and anything else falls back to the normal path,
+  silently and correctly. The render says which pre-aggregation answered and when it was
+  built, and the model screen **suggests** the ones worth creating from real usage ("3
+  widgets consultam receita por mês e país"), one click to accept, never created
+  automatically. A bundled 1.2M-row benchmark you can run yourself
+  (`MD_BENCH=1 php artisan test --filter=RollupBenchmarkTest`) measured 977 ms → 11 ms;
+  CI asserts the *shape* — the rollup is under 1% of the fact rows and the query is
+  answered from it — rather than a ratio that would only measure the runner.
+  [Reference →](docs/semantic-layer.md#pre-aggregations)
+
+### Run it
+
+- **Enterprise SSO — SAML 2.0 and SCIM 2.0** — sign in with **Okta, Entra ID, Google
+  Workspace** or any OIDC provider, and let the directory create, update and — the part
+  that actually matters — **remove** accounts on its own. SAML is configured per
+  organization: paste the IdP metadata and every field fills itself in, download ours for
+  the other side, then **test the connection** — and when a real sign-in fails, paste the
+  `SAMLResponse` your browser posted and the same validator tells you exactly which check
+  refused it. Groups map to roles deterministically (highest wins, `owner` is never
+  assignable, a role an admin granted by hand is never overwritten). **Deprovisioning is
+  real**: it kills every token and session immediately and leaves everything the person
+  built with the organization. Security is the feature — signatures verified against the
+  *configured* certificate, signature-wrapping blocked three ways, algorithm allowlist,
+  audience/destination/recipient/`InResponseTo` binding, bounded clock skew, single-use
+  assertion IDs, XML hardened against XXE/DTD/XSLT — each with a crafted-attack test
+  named after the attack. A local-password admin can never be locked out.
+  [Setup guide →](docs/sso-saml-scim.md)
+- **Query history & performance** — every execution against a customer database is
+  audited, and now visible: a server-backed **Histórico** in both SQL editors (search,
+  re-run, insert at the cursor) and an admin **Desempenho** panel with the slowest
+  queries, failure rate over time and per-connection averages. The executed statement is
+  served by one endpoint only, to the person who ran it and to org admins — the render,
+  embed and public channels stay SQL-free.
+- **Runs in production, not just on a laptop** — one multi-stage image (~320 MB,
+  non-root, FrankenPHP) serves the built SPA **and** the API from a single origin, and
+  the same image runs the queue worker, the scheduler and the migration job, so an
+  upgrade is one tag to bump. Ship it three ways: `docker/compose.prod.yml` (app +
+  Postgres + worker + scheduler, one-command bootstrap), `deploy/install.sh` (one VM,
+  automatic Let's Encrypt TLS, systemd), or the Helm chart in `deploy/helm/mad-dash`
+  (separate web/worker/scheduler deployments, migrations as a pre-upgrade Job, HPA,
+  ingress + TLS, PDB). [Reference →](docs/self-hosting.md#production-deployment)
+- **Observable** — `/health` for liveness and `/ready` for readiness (app database,
+  cache store and queue, each with its own status; detail behind a token so nothing leaks
+  to the internet), a **Prometheus** endpoint that is off by default and token-gated when
+  on — HTTP latency by route family, widget renders with the cache hit ratio,
+  client-database executions by engine, queue depth and a scheduler heartbeat — plus
+  **OpenTelemetry** traces over OTLP and structured JSON logs correlated by request /
+  organization / user. Recording adds **zero queries** to a render (there is a test that
+  proves it), and every log line is scrubbed of SQL, bindings, tokens and e-mail
+  addresses on the way out. [Reference →](docs/self-hosting.md#observability)
+
+### Start well
+
+- **A fresh install does not drop you on an empty screen.** The first login opens a
+  three-step, **skippable and resumable** checklist: connect a database — or **load the
+  sample data in one click**, which writes a *real* SQLite warehouse (60 customers, 900
+  orders) and registers it as an ordinary read-only connection — then **generate a
+  dashboard automatically** and land on it with real numbers, in well under a minute.
+  Progress is stored per organization *and* per member, and the checklist reads the
+  workspace itself, so connecting a database by hand outside the flow ticks the step
+  instead of disagreeing with you.
+- **Every empty list says what the missing object is**, why you would want one and the
+  one action that fixes it — telling "nothing exists yet" apart from "your search found
+  nothing" apart from "your filters excluded everything" (a widget with zero rows says
+  which, and offers to clear the filters). A `?` popover explains the six concepts the UI
+  cannot: model vs widget, draft vs published, filter binding, locked embed params, cache
+  inheritance, fan-out cardinality.
+- **Keyboard-first** — `g d`/`g m` to navigate, `c` to create, `⌘S` to save, `⌘⇧P` to
+  publish, `⌘K` to search, `?` for the cheat sheet, with bare letters staying out of the
+  way while you type in a field or in Monaco. [Reference →](docs/onboarding.md)
+- **i18n** — pt-BR (the default), English and Spanish out of the box, ~2,700 keys each
+  with three-way parity enforced in CI. The embed and public-link entries ship their own
+  isolated bundles, so the studio's strings never reach a customer's iframe.
+
+| Widget builder | Pivot builder | Embedded |
+|---|---|---|
+| ![Widget builder](docs/screenshots/widget-builder.png) | ![Pivot builder](docs/screenshots/pivot-builder.png) | ![Embed](docs/screenshots/embed.png) |
+
+## Quickstart
+
+Requirements: PHP 8.4+, Composer, Node 22+. No Redis, no queues to configure — the
+default stack is a single SQLite file.
+
+```bash
+git clone https://github.com/your-org/mad-dash.git && cd mad-dash
+
+# backend — http://localhost:8000
+cd backend
+composer install
+cp .env.example .env && php artisan key:generate
+php -r 'echo "MD_EMBED_SECRET=".bin2hex(random_bytes(32)).PHP_EOL;' >> .env
+php artisan migrate
+php artisan db:seed --class=DemoSeeder     # demo org + seeded sales dashboard
+php artisan serve
+
+# frontend — http://localhost:7410 (proxies /api to :8000)
+cd ../frontend
+npm install
+npm run dev
+```
+
+Log in at http://localhost:7410 with **`demo@mad-dash.dev` / `mad-dash-demo`** and open
+the published **Sales Demo** dashboard — a real SQLite sales database, SQL and model
+widgets, a pivot, and a bound country filter.
+
+Optional: `docker compose -f docker/compose.yml up -d` starts a PostgreSQL app database
+plus throwaway MySQL/PostgreSQL/ClickHouse fixture databases to try the connectors
+against.
+
+### Running it for real
+
+```bash
+cp docker/.env.prod.example docker/.env.prod
+./docker/bootstrap.sh          # generates APP_KEY + MD_EMBED_SECRET + DB password
+docker compose --env-file docker/.env.prod -f docker/compose.prod.yml up -d --build
+curl -fsS localhost:8080/api/v1/health && curl -fsS localhost:8080/api/v1/ready
+```
+
+That is the app, PostgreSQL, a queue worker and the scheduler, with migrations run once
+by a one-shot service everything else waits on. For a single VM with TLS use
+`sudo ./deploy/install.sh --domain bi.example.com`; for Kubernetes,
+`helm install mad-dash deploy/helm/mad-dash`. Sizing, backup/restore, upgrade/rollback
+and what to alert on:
+[docs/self-hosting.md § Production deployment](docs/self-hosting.md#production-deployment).
+
+## How it works
+
+Two apps in one repo: a Laravel API (`backend/`) and a React SPA (`frontend/`, with
+separate lightweight entries for embeds and public links). The core principle: **the
+client never sees SQL**. Widgets are saved specs; the server compiles them per engine
+(on headless query-builder connections that physically cannot execute), runs them
+through a guarded read-only transport, and returns declarative blocks the frontend just
+draws.
+
+```
+mad-dash/
+├── backend/    Laravel 13 API — semantic compiler, transports, publish/versions, embed JWTs
+├── frontend/   React 19 + Vite — studio SPA + isolated embed and public-link entries
+├── packages/   mad-dash-react — the embed SDK published to hosts
+├── docker/     dev/CI containers and the production compose stack
+├── deploy/     one-VM installer and the Helm chart
+└── docs/       see below
+```
+
+| Doc | What is in it |
+|---|---|
+| [architecture](docs/architecture.md) | how the two apps fit together, and why the client never sees SQL |
+| [self-hosting](docs/self-hosting.md) | install, the full env reference, caching & materialization, production deployment, observability |
+| [connectors](docs/connectors.md) | per-engine setup, the read-only guarantee, BigQuery & Snowflake in depth |
+| [semantic-layer](docs/semantic-layer.md) | models, joins & fan-out, expressions, metrics, materialization, pre-aggregations |
+| [models-as-code](docs/models-as-code.md) | the YAML format, export/import/validate, CI |
+| [table-metadata](docs/table-metadata.md) | display names, hidden columns, semantic types, FK labels |
+| [browse-and-xray](docs/browse-and-xray.md) | the table browser and the X-ray heuristics |
+| [explore](docs/explore.md) | ad-hoc exploration and how a question becomes a widget |
+| [embedding](docs/embedding.md) | iframe embeds, scoped JWTs, locked params, the embedded assistant |
+| [assistant](docs/assistant.md) | the Studio assistant: BYOK keys, its tools, its limits |
+| [mcp](docs/mcp.md) | the MCP Gateway for external agents |
+| [notifications](docs/notifications.md) | channels, subscriptions, alerts, insight digests, PDF export |
+| [governance](docs/governance.md) | collections, favorites, pins, recents, verified content |
+| [timelines](docs/timelines.md) | timelines and events on time charts |
+| [lineage](docs/lineage.md) | the dependency graph and impact analysis |
+| [onboarding](docs/onboarding.md) | first run, empty states, contextual help, keyboard |
+| [sso-saml-scim](docs/sso-saml-scim.md) | SAML and SCIM, per identity provider |
+| [api-errors](docs/api-errors.md) | the generated error-code catalog |
+
+## Roadmap
+
+Honest gaps, not a wish list.
+
+- **Billing & plans.** `plan_code` and `MD_ENTITLEMENTS_MODE` are declared but read by
+  nothing: no entitlement resolver, no gate that can issue `plan.upgrade_required`, no
+  seat or resource quotas, no payment integration. Paid hosted plans will fund the
+  project — none of the machinery is written yet.
+- **Finer-grained permissions.** Restricted connections and restricted collections with
+  per-user grants exist, but a grant is *binary membership*: there are no
+  view/curate/edit levels, no group-based grants and no per-model grant, and edit rights
+  still come from the organization-wide role. Row-level security for signed-in users is
+  missing too — RLS exists only as the embed token's locked parameters — and the
+  `hidden` flag in table metadata is presentation, never a query-time control.
+- **More warehouses.** Redshift, Databricks, Trino/Presto, Athena, Oracle and MongoDB
+  are not started.
+- **Richer alerting and delivery.** Alerts are threshold comparisons on one series of one
+  widget; goal, percent-change and anomaly-triggered alerts are missing (the anomaly
+  detector exists, but it can only be *emailed* inside an insight digest). Destinations
+  are email, Slack and a generic webhook — Teams and Discord work only by hand-rolling
+  the webhook, and there is no SFTP or Sheets drop.
+- **Saved questions are not objects.** An `/explore` question lives in its URL and the
+  only way to keep it is to turn it into a widget. A versionable, alertable "answer" you
+  can point another question at is open, as is a multi-step SQL notebook.
+- **Usage analytics is one fixed page.** Settings › Uso answers a single summary
+  endpoint; there is no way to model, dashboard, alert on or export the usage and audit
+  event stream.
+- **Open registration has no kill switch.** `POST /auth/register` creates an organization
+  for anyone who can reach it, so an internet-facing install needs a proxy rule until
+  there is a setting.
+
+Deliberately **out of scope**, not on the list: write-back and row actions (the whole
+transport layer is read-only by construction), and native mobile apps (responsive web
+plus the embed SDK).
+
+## Contributing
+
+PRs welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for setup, test commands and the
+few hard rules (three-way i18n key parity, the Tailwind-free `shared/` boundary).
+Security issues: [SECURITY.md](SECURITY.md).
+
+## License
+
+[AGPL-3.0](LICENSE) — free to self-host, modify and redistribute; if you offer a
+modified mad-dash as a network service, you share those changes back. That keeps the
+open-source version whole while a future hosted offering funds development.

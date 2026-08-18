@@ -1,0 +1,68 @@
+mad-dash {{ .Chart.AppVersion }} is installing as {{ include "mad-dash.fullname" . }}.
+
+Roles deployed from one image ({{ include "mad-dash.image" . }}):
+  web        {{ if .Values.web.autoscaling.enabled }}{{ .Values.web.autoscaling.minReplicas }}–{{ .Values.web.autoscaling.maxReplicas }} replicas (HPA){{ else }}{{ .Values.web.replicaCount }} replica(s){{ end }}
+  worker     {{ if .Values.worker.enabled }}{{ .Values.worker.replicaCount }} replica(s){{ else }}DISABLED — digests, alerts, schema sync and cache warm-up will not run{{ end }}
+  scheduler  {{ if .Values.scheduler.enabled }}1 replica (never more){{ else }}DISABLED — nothing is ever due{{ end }}
+  migrate    {{ if .Values.migrations.enabled }}pre-upgrade Job{{ else }}DISABLED — run `artisan migrate --force` yourself before traffic{{ end }}
+
+Watch it come up:
+
+  kubectl rollout status deploy/{{ include "mad-dash.fullname" . }}-web
+  kubectl port-forward svc/{{ include "mad-dash.fullname" . }} 8080:{{ .Values.service.port }}
+  curl -fsS localhost:8080/api/v1/health     # liveness
+  curl -fsS localhost:8080/api/v1/ready      # readiness, with the per-check detail
+
+{{ if .Values.ingress.enabled -}}
+Reachable at:
+{{- range .Values.ingress.hosts }}
+  http{{ if $.Values.ingress.tls }}s{{ end }}://{{ .host }}
+{{- end }}
+{{- if not .Values.ingress.tls }}
+
+  ⚠ NO TLS CONFIGURED. Studio tokens and embed JWTs travel in an Authorization
+    header on every request. Set ingress.tls before letting anyone in.
+{{- end }}
+{{- else }}
+No ingress. Expose the Service yourself, or set ingress.enabled=true.
+{{- end }}
+
+{{- if not .Values.persistence.enabled }}
+
+⚠ persistence.enabled=false. CSV uploads and materialized datasets live on
+  disk as per-organization SQLite files — every one of them is lost on the
+  next pod restart. Fine to evaluate with, never for an install people use.
+{{- end }}
+
+{{- if and .Values.persistence.enabled (eq .Values.persistence.accessMode "ReadWriteOnce") (gt (int .Values.web.replicaCount) 1) }}
+
+⚠ persistence.accessMode=ReadWriteOnce with web.replicaCount={{ .Values.web.replicaCount }}.
+  The volume is shared by web, worker and scheduler; RWO binds it to a single
+  node, so pods scheduled elsewhere will hang on mount. Use a ReadWriteMany
+  class, pin the pods to one node, or set MD_ALLOW_SQLITE=false to turn off
+  uploads and materialization entirely.
+{{- end }}
+
+{{- if not .Values.secrets.embedSecret }}
+{{- if not .Values.secrets.existingSecret }}
+
+ℹ secrets.embedSecret is empty — the embed channel is disabled and will fail
+  loudly the first time someone embeds a dashboard. Generate one with
+  `openssl rand -hex 32`.
+{{- end }}
+{{- end }}
+
+{{- if .Values.observability.metrics.enabled }}
+
+Metrics: /api/v1/metrics on the web Service
+  {{- if .Values.secrets.metricsToken }} (Bearer token required){{ else }} (no token set — only the trusted ranges {{ .Values.observability.trustedIps }} may scrape){{ end }}
+What to alert on is listed in docs/self-hosting.md § What to monitor.
+{{- else }}
+
+ℹ Metrics are off; /api/v1/metrics answers 404. Turn on with
+  --set observability.metrics.enabled=true --set secrets.metricsToken=…
+{{- end }}
+
+KEEP A BACKUP OF THE APP_KEY. It decrypts every stored data source
+credential, every notification channel config and every per-user AI key.
+Restoring a database without it leaves all of them unreadable.

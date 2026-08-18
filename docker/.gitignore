@@ -1,0 +1,5 @@
+# The real production environment file — it holds APP_KEY (which decrypts
+# every stored data source credential) and the database password. Only the
+# .example is tracked; `./docker/bootstrap.sh` generates this one locally.
+.env.prod
+.env.prod.local

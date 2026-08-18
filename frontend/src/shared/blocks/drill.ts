@@ -1,0 +1,194 @@
+// Drill-down contract helpers (no deps, no DOM).
+//
+// Mirrors the server side (App\Services\Dashboards\DrillDownResolver):
+//   meta.drill = {mode, emit: [{as}], autoBind, href?, params?, urlTemplate?, newTab?}
+// and the block-level drill keys attached by BlockBuilder/PivotBuilder:
+//   per-item `k` (bar/donut/funnel), block-level `k[]` (bars/line/area/table),
+//   `kRowKeys`/`kColKeys` (pivot — header tuples already carry the values).
+//
+// Security (v1, mirrored from the server): a click may only apply values to
+// EXISTING dashboard filter keys — resolveDrill filters the emitted keys
+// against the surrounding dashboard's filter definitions, and the server only
+// ever reads declared params anyway.
+
+import type { Block, DrillKeyRecord, PivotBlock, TableBlock } from './types';
+
+export const DRILL_MODES = ['filter', 'dashboard', 'url'] as const;
+export type DrillMode = (typeof DRILL_MODES)[number];
+
+export interface DrillMeta {
+  mode: DrillMode;
+  emit: Array<{ as: string }>;
+  autoBind: boolean;
+  /** mode=dashboard: '/dashboards/<ulid>' (server-validated target). */
+  href?: string;
+  /** mode=dashboard: target filter key → '{{as}}' token or literal. */
+  params?: Record<string, string>;
+  /** mode=url: http(s) template with {{as}} placeholders. */
+  urlTemplate?: string;
+  newTab?: boolean;
+}
+
+/** The clicked data point's drill values, stringified (filter values are strings). */
+export type DrillHit = Record<string, string>;
+
+export type DrillAction =
+  | { kind: 'filter'; entries: Array<[key: string, value: string]> }
+  | { kind: 'navigate'; href: string; newTab: boolean };
+
+function isObj(x: unknown): x is Record<string, unknown> {
+  return typeof x === 'object' && x !== null && !Array.isArray(x);
+}
+
+/** Narrow a render response's `meta.drill` (untyped index signature) into a DrillMeta. */
+export function drillMetaOf(meta: Record<string, unknown> | undefined | null): DrillMeta | null {
+  if (!meta || !isObj(meta.drill)) return null;
+  const raw = meta.drill;
+  const mode = raw.mode;
+  if (mode !== 'filter' && mode !== 'dashboard' && mode !== 'url') return null;
+  const emit = Array.isArray(raw.emit)
+    ? raw.emit
+        .map((e) => (isObj(e) && typeof e.as === 'string' ? { as: e.as } : null))
+        .filter((e): e is { as: string } => e !== null)
+    : [];
+  if (!emit.length) return null;
+
+  const drill: DrillMeta = { mode, emit, autoBind: raw.autoBind === true };
+  if (typeof raw.href === 'string') drill.href = raw.href;
+  if (isObj(raw.params)) {
+    const params: Record<string, string> = {};
+    for (const [key, value] of Object.entries(raw.params)) {
+      if (typeof value === 'string') params[key] = value;
+    }
+    drill.params = params;
+  }
+  if (typeof raw.urlTemplate === 'string') drill.urlTemplate = raw.urlTemplate;
+  if (raw.newTab === true) drill.newTab = true;
+  return drill;
+}
+
+function toHit(k: DrillKeyRecord | undefined): DrillHit | null {
+  if (!k) return null;
+  const hit: DrillHit = {};
+  for (const [key, value] of Object.entries(k)) hit[key] = String(value);
+  return Object.keys(hit).length ? hit : null;
+}
+
+/**
+ * Drill hit for an ECharts data-point click (`dataIndex` indexes the item /
+ * category / x position for every chart shape we emit).
+ */
+export function chartHit(block: Block, dataIndex: number): DrillHit | null {
+  switch (block.type) {
+    case 'bar':
+    case 'donut':
+      return toHit(block.data[dataIndex]?.k);
+    case 'funnel':
+      return toHit(block.steps[dataIndex]?.k);
+    case 'bars':
+    case 'line':
+    case 'area':
+      return toHit(block.k?.[dataIndex]);
+    default:
+      return null;
+  }
+}
+
+/** Drill hit for a table row click (block-level k aligned with rows). */
+export function tableRowHit(block: TableBlock, rowIndex: number): DrillHit | null {
+  return toHit(block.k?.[rowIndex]);
+}
+
+/** PivotBuilder's sentinel for a NULL dimension value inside header tuples. */
+const PIVOT_NULL = '∅';
+
+/**
+ * Drill hit for a pivot cell click: pair each path entry (the stringified raw
+ * value) with the axis' drill key name at that depth. Subtotal cells carry a
+ * PREFIX rowPath — only the covered depths emit.
+ */
+export function pivotHit(
+  block: PivotBlock,
+  info: { rowPath: string[]; colPath: string[] },
+): DrillHit | null {
+  const hit: DrillHit = {};
+  const take = (path: string[], names: Array<string | null> | undefined) => {
+    if (!names) return;
+    path.forEach((value, depth) => {
+      const name = names[depth];
+      if (name != null && value !== PIVOT_NULL) hit[name] = value;
+    });
+  };
+  take(info.rowPath, block.kRowKeys);
+  take(info.colPath, block.kColKeys);
+  return Object.keys(hit).length ? hit : null;
+}
+
+const TOKEN = /\{\{([A-Za-z_][A-Za-z0-9_]*)\}\}/g;
+
+/** Replace every {{as}} token; returns null when a referenced key is missing. */
+function substitute(template: string, hit: DrillHit, encode: boolean): string | null {
+  let complete = true;
+  const out = template.replace(TOKEN, (_, name: string) => {
+    const value = hit[name];
+    if (value === undefined) {
+      complete = false;
+      return '';
+    }
+    return encode ? encodeURIComponent(value) : value;
+  });
+  return complete ? out : null;
+}
+
+/**
+ * Turn a click into the action to perform, or null when nothing applies.
+ *
+ * @param filterKeys the surrounding dashboard's filter keys — mode=filter only
+ *                   ever touches these (v1 security rule).
+ */
+export function resolveDrill(drill: DrillMeta, hit: DrillHit, filterKeys: string[]): DrillAction | null {
+  if (drill.mode === 'filter') {
+    const entries = drill.emit
+      .map((e) => e.as)
+      .filter((as) => filterKeys.includes(as) && hit[as] !== undefined)
+      .map((as): [string, string] => [as, hit[as]]);
+    return entries.length ? { kind: 'filter', entries } : null;
+  }
+
+  if (drill.mode === 'dashboard') {
+    if (!drill.href) return null;
+    const params: Record<string, string> = {};
+    for (const [key, template] of Object.entries(drill.params ?? {})) {
+      const value = substitute(template, hit, false);
+      if (value !== null) params[key] = value; // an unresolvable template drops its param
+    }
+    const query = Object.keys(params).length
+      ? `?filters=${encodeURIComponent(JSON.stringify(params))}`
+      : '';
+    return { kind: 'navigate', href: `${drill.href}${query}`, newTab: false };
+  }
+
+  // mode === 'url'
+  if (!drill.urlTemplate || !/^https?:\/\//i.test(drill.urlTemplate)) return null;
+  const href = substitute(drill.urlTemplate, hit, true);
+  return href === null ? null : { kind: 'navigate', href, newTab: drill.newTab === true };
+}
+
+/**
+ * Parse the `?filters=` landing payload a dashboard-mode drill produced
+ * (JSON object of filter key → value). Unknown shapes yield {}.
+ */
+export function parseDrillLanding(raw: string | null): Record<string, string> {
+  if (!raw) return {};
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!isObj(parsed)) return {};
+    const out: Record<string, string> = {};
+    for (const [key, value] of Object.entries(parsed)) {
+      if (typeof value === 'string') out[key] = value;
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}

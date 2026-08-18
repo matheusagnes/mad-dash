@@ -1,0 +1,337 @@
+// Embed manager (published dashboards only): mints a scoped embed JWT
+// (POST /dashboards/{ulid}/embed-token with TTL, locked params, allowed
+// filter keys, latest-vs-pinned) and renders the copy-paste host snippet.
+// Below, the active token list with one-click revoke (DELETE
+// /embed-tokens/{jti}). The user's session PAT NEVER appears in the snippet —
+// hosts must mint tokens server-side. Mount only while open.
+import { Copy, Loader2, Plus, ShieldOff, Sparkles, X } from 'lucide-react';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { HelpHint } from '@/features/help/components/HelpHint';
+import { Button } from '@/shared/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/shared/ui/dialog';
+import { Input } from '@/shared/ui/input';
+import { Label } from '@/shared/ui/label';
+import { toast } from '@/shared/ui/sonner';
+import { Switch } from '@/shared/ui/switch';
+import { embedSnippet } from '../lib/embed-snippet';
+import { useCreateEmbedToken, useEmbedTokens, useRevokeEmbedToken } from '../queries';
+import type { Dashboard, EmbedTokenPayload } from '../types';
+
+const TTL_OPTIONS = [900, 3600, 86400, 604800] as const;
+
+interface ParamRow {
+  key: string;
+  value: string;
+}
+
+interface Props {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  dashboard: Dashboard;
+}
+
+export function EmbedModal({ open, onOpenChange, dashboard }: Props) {
+  const { t, i18n } = useTranslation('dash');
+  const { t: tAi } = useTranslation('embedAssistant');
+
+  const [ttl, setTtl] = useState<number>(3600);
+  const [subject, setSubject] = useState('');
+  const [paramRows, setParamRows] = useState<ParamRow[]>([]);
+  const [allowed, setAllowed] = useState<Set<string>>(() => new Set());
+  const [latest, setLatest] = useState(false);
+  // Off by default on purpose: the embedded assistant answers on the
+  // ORGANIZATION's AI key, so turning it on is a spend decision.
+  const [ai, setAi] = useState(false);
+  const [snippet, setSnippet] = useState<string | null>(null);
+
+  const tokensQuery = useEmbedTokens(dashboard.ulid, open);
+  const createMutation = useCreateEmbedToken(dashboard.ulid);
+  const revokeMutation = useRevokeEmbedToken(dashboard.ulid);
+
+  const setParam = (index: number, patch: Partial<ParamRow>) =>
+    setParamRows((rows) => rows.map((row, i) => (i === index ? { ...row, ...patch } : row)));
+
+  const toggleAllowed = (key: string) =>
+    setAllowed((current) => {
+      const next = new Set(current);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+
+  const generate = () => {
+    const params = Object.fromEntries(
+      paramRows.filter((row) => row.key.trim() !== '').map((row) => [row.key.trim(), row.value]),
+    );
+    const payload: EmbedTokenPayload = {
+      ttl,
+      ...(subject.trim() ? { subject: subject.trim() } : {}),
+      ...(Object.keys(params).length > 0 ? { params } : {}),
+      ...(allowed.size > 0 ? { allow: [...allowed] } : {}),
+      ...(latest ? { latest: true } : {}),
+      ...(ai ? { ai: true } : {}),
+    };
+    createMutation.mutate(payload, {
+      onSuccess: ({ token, expiresIn }) => {
+        const embedOrigin = import.meta.env.VITE_EMBED_ORIGIN ?? window.location.origin;
+        const apiBase = import.meta.env.VITE_API_URL || window.location.origin;
+        setSnippet(
+          embedSnippet({
+            embedOrigin,
+            apiBase,
+            dashboardUlid: dashboard.ulid,
+            token,
+            expiresIn,
+          }),
+        );
+      },
+      onError: (error) => {
+        toast.error(error instanceof Error ? error.message : t('embedModal.error'));
+      },
+    });
+  };
+
+  const copySnippet = async () => {
+    if (!snippet) return;
+    try {
+      await navigator.clipboard.writeText(snippet);
+      toast.success(t('embedModal.copied'));
+    } catch {
+      toast.error(t('embedModal.copyFailed'));
+    }
+  };
+
+  const fmtDate = (iso: string | null) =>
+    iso
+      ? new Date(iso).toLocaleString(i18n.language, { dateStyle: 'short', timeStyle: 'short' })
+      : '—';
+
+  const inputCls =
+    'h-8 rounded-md border border-input bg-background px-2 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="flex max-h-[90vh] max-w-2xl flex-col overflow-hidden">
+        <DialogHeader>
+          <DialogTitle>{t('embedModal.title')}</DialogTitle>
+          <DialogDescription>{t('embedModal.description')}</DialogDescription>
+        </DialogHeader>
+
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1">
+              <Label htmlFor="embed-ttl" className="text-xs">
+                {t('embedModal.ttl')}
+              </Label>
+              <select
+                id="embed-ttl"
+                className={`${inputCls} w-full`}
+                value={ttl}
+                onChange={(e) => setTtl(Number(e.target.value))}
+              >
+                {TTL_OPTIONS.map((seconds) => (
+                  <option key={seconds} value={seconds}>
+                    {t(`embedModal.ttlOptions.${seconds}`)}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="embed-subject" className="text-xs">
+                {t('embedModal.subject')}
+              </Label>
+              <Input
+                id="embed-subject"
+                className="h-8 text-xs"
+                placeholder={t('embedModal.subjectPlaceholder')}
+                value={subject}
+                onChange={(e) => setSubject(e.target.value)}
+              />
+            </div>
+          </div>
+
+          {/* locked params */}
+          <div className="space-y-1.5">
+            <p className="flex items-center gap-1.5 text-xs font-medium">
+              {t('embedModal.lockedParams')}
+              {/* Row-level security lives or dies on this distinction. */}
+              <HelpHint concept="embedLockedParams" />
+            </p>
+            <p className="text-[10px] text-muted-foreground">{t('embedModal.lockedParamsHint')}</p>
+            {paramRows.map((row, i) => (
+              <div key={i} className="flex items-center gap-1.5">
+                <Input
+                  aria-label={t('embedModal.paramKey', { index: i + 1 })}
+                  placeholder={t('embedModal.paramKeyPlaceholder')}
+                  className="h-8 flex-1 font-mono text-xs"
+                  value={row.key}
+                  onChange={(e) => setParam(i, { key: e.target.value })}
+                />
+                <Input
+                  aria-label={t('embedModal.paramValue', { index: i + 1 })}
+                  placeholder={t('embedModal.paramValuePlaceholder')}
+                  className="h-8 flex-1 text-xs"
+                  value={row.value}
+                  onChange={(e) => setParam(i, { value: e.target.value })}
+                />
+                <button
+                  type="button"
+                  aria-label={t('embedModal.removeParam', { index: i + 1 })}
+                  className="grid h-8 w-8 place-items-center rounded-md border text-muted-foreground hover:text-destructive"
+                  onClick={() => setParamRows((rows) => rows.filter((_, j) => j !== i))}
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ))}
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-7 text-xs"
+              onClick={() => setParamRows((rows) => [...rows, { key: '', value: '' }])}
+            >
+              <Plus className="h-3 w-3" />
+              {t('embedModal.addParam')}
+            </Button>
+          </div>
+
+          {/* allowed filter keys */}
+          {dashboard.filters.length > 0 && (
+            <div className="space-y-1.5">
+              <p className="text-xs font-medium">{t('embedModal.allowedKeys')}</p>
+              <p className="text-[10px] text-muted-foreground">{t('embedModal.allowedKeysHint')}</p>
+              <div className="flex flex-wrap gap-2">
+                {dashboard.filters.map((def) => (
+                  <label
+                    key={def.key}
+                    className="flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={allowed.has(def.key)}
+                      onChange={() => toggleAllowed(def.key)}
+                    />
+                    <span className="font-mono">{def.key}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <label className="flex items-center gap-1.5 text-xs">
+            <input type="checkbox" checked={latest} onChange={(e) => setLatest(e.target.checked)} />
+            {t('embedModal.latest')}
+          </label>
+
+          {/* Embedded assistant — a SPEND decision, hence off by default and
+              stated in full: read-only, locked to this token's filters, paid
+              for with the organization's AI key rather than the viewer's. */}
+          <div className="space-y-1.5 rounded-md border p-2.5">
+            <div className="flex items-center gap-2">
+              <Sparkles aria-hidden className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+              <p className="flex-1 text-xs font-medium">{tAi('embedToken.toggle')}</p>
+              <Switch
+                aria-label={tAi('embedToken.toggle')}
+                checked={ai}
+                onCheckedChange={setAi}
+              />
+            </div>
+            <p className="text-[10px] text-muted-foreground">{tAi('embedToken.hint')}</p>
+            {ai && (
+              <p className="text-[10px] font-medium text-amber-600 dark:text-amber-500">
+                {tAi('embedToken.cost')}
+              </p>
+            )}
+          </div>
+
+          <Button onClick={generate} disabled={createMutation.isPending}>
+            {createMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
+            {t('embedModal.generate')}
+          </Button>
+
+          {snippet && (
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-medium">{t('embedModal.snippetTitle')}</p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-7 text-xs"
+                  onClick={() => void copySnippet()}
+                >
+                  <Copy className="h-3 w-3" />
+                  {t('embedModal.copy')}
+                </Button>
+              </div>
+              <textarea
+                aria-label={t('embedModal.snippetTitle')}
+                readOnly
+                className="h-44 w-full resize-none rounded-md border bg-secondary/30 p-2 font-mono text-[10px] leading-relaxed focus-visible:outline-none"
+                value={snippet}
+              />
+              <p className="text-[10px] text-muted-foreground">{t('embedModal.snippetHint')}</p>
+            </div>
+          )}
+
+          {/* active tokens */}
+          <div className="space-y-1.5">
+            <p className="text-xs font-medium">{t('embedModal.tokensTitle')}</p>
+            {tokensQuery.isPending && (
+              <p className="text-xs text-muted-foreground">{t('common:loading')}</p>
+            )}
+            {tokensQuery.data && tokensQuery.data.length === 0 && (
+              <p className="text-xs text-muted-foreground">{t('embedModal.tokensEmpty')}</p>
+            )}
+            {tokensQuery.data && tokensQuery.data.length > 0 && (
+              <ul className="divide-y rounded-md border">
+                {tokensQuery.data.map((token) => (
+                  <li key={token.jti} className="flex items-center gap-2 px-2 py-1.5 text-xs">
+                    <span className="font-mono text-muted-foreground">
+                      {token.jti.slice(0, 10)}…
+                    </span>
+                    {token.subject && <span className="truncate">{token.subject}</span>}
+                    {token.ai === true && (
+                      <span className="shrink-0 rounded border px-1 text-[10px] text-muted-foreground">
+                        {tAi('embedToken.badge')}
+                      </span>
+                    )}
+                    <span className="ml-auto shrink-0 text-[10px] text-muted-foreground">
+                      {t('embedModal.expires', { date: fmtDate(token.expiresAt) })}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label={t('embedModal.revoke', { jti: token.jti })}
+                      className="grid h-6 w-6 shrink-0 place-items-center rounded text-muted-foreground hover:bg-secondary hover:text-destructive"
+                      disabled={revokeMutation.isPending}
+                      onClick={() =>
+                        revokeMutation.mutate(token.jti, {
+                          onSuccess: () => toast.success(t('embedModal.revoked')),
+                        })
+                      }
+                    >
+                      <ShieldOff className="h-3.5 w-3.5" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+
+        <DialogFooter className="border-t pt-3">
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            {t('common:close')}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

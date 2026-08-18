@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Public dashboard entry — served at /p/{token} (see the dev rewrite in
+         vite.config.ts and the production rewrite in docs/self-hosting.md).
+         Isolated Vite entry: it must NOT load the studio CSS/i18n/module
+         graph. No external fonts on purpose: a link that may be opened on a
+         locked-down network boots with zero third-party requests. -->
+    <title>mad-dash</title>
+    <!-- A public link is not a web page we want indexed: it is a private URL
+         that happens to need no login. -->
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <style>
+      /* CSS-only boot spinner — visible while the bundle downloads/evaluates
+         (React replaces it on mount, #public-root stops being :empty). */
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+      }
+      #public-root:empty {
+        display: grid;
+        place-items: center;
+        height: 100vh;
+      }
+      #public-root:empty::before,
+      #public-root:empty::after {
+        content: '';
+        grid-area: 1 / 1;
+        border-radius: 50%;
+      }
+      #public-root:empty::before {
+        width: 28px;
+        height: 28px;
+        border: 3px solid rgba(30, 85, 232, 0.16);
+        border-top-color: #1e55e8;
+        animation: md-public-spin 0.8s linear infinite;
+      }
+      #public-root:empty::after {
+        width: 44px;
+        height: 44px;
+        border: 2px solid transparent;
+        border-bottom-color: rgba(30, 85, 232, 0.35);
+        animation: md-public-spin 1.4s linear infinite reverse;
+      }
+      @keyframes md-public-spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      @media (prefers-color-scheme: dark) {
+        body:has(#public-root:empty) {
+          background: #10151f;
+        }
+        #public-root:empty::before {
+          border-color: rgba(122, 162, 255, 0.2);
+          border-top-color: #7aa2ff;
+        }
+        #public-root:empty::after {
+          border-bottom-color: rgba(122, 162, 255, 0.4);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="public-root"></div>
+    <script type="module" src="/src/public-page/main.tsx"></script>
+  </body>
+</html>

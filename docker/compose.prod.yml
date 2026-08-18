@@ -1,0 +1,152 @@
+# mad-dash — production stack for a single host.
+#
+# Four services from ONE image, which is what makes an upgrade atomic: bump
+# `MD_IMAGE`, run the stack, and the web tier, the worker and the scheduler
+# are guaranteed to be running the same code.
+#
+#   app        web (SPA + API) on :8080
+#   migrate    one-shot; every other service waits for it to succeed
+#   worker     queue:work   — digests, alerts, schema sync, cache warm-up
+#   scheduler  schedule:work — EXACTLY ONE replica, ever
+#   db         PostgreSQL 17
+#
+# ONE-COMMAND BOOTSTRAP (from the repo root):
+#
+#   cp docker/.env.prod.example docker/.env.prod
+#   ./docker/bootstrap.sh                 # fills APP_KEY + MD_EMBED_SECRET
+#   docker compose --env-file docker/.env.prod -f docker/compose.prod.yml up -d --build
+#
+# The stack is complete but deliberately NOT internet-facing on its own: put a
+# reverse proxy (Caddy, Traefik, nginx, an ALB) in front of `app` to terminate
+# TLS. Bearer tokens — studio PATs and embed JWTs — ride in headers on every
+# request, so HTTPS is not optional.
+#
+# The dev/CI stack in docker/compose.yml is untouched and still the right
+# thing for `./dev.sh` and the connector fixtures.
+
+x-app: &app
+  image: ${MD_IMAGE:-mad-dash:latest}
+  build:
+    context: ..
+    dockerfile: Dockerfile
+  restart: unless-stopped
+  env_file: [.env.prod]
+  environment:
+    # The app database. Everything else comes from .env.prod.
+    DB_CONNECTION: pgsql
+    DB_HOST: db
+    DB_PORT: "5432"
+    DB_DATABASE: ${POSTGRES_DB:-mad_dash}
+    DB_USERNAME: ${POSTGRES_USER:-mad_dash}
+    DB_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+  volumes:
+    # Uploads and materialized datasets — per-organization SQLite files.
+    # This is DATA, not cache: a CSV upload lives ONLY here. Back it up
+    # alongside the database.
+    - app-data:/data
+    # Laravel's own storage/. `storage/app` holds anything the application
+    # writes to disk (the demo fixture, temporary export files), so it must
+    # NOT be a tmpfs — that is how "my upload disappeared after a restart"
+    # happens. Logs go to stderr (LOG_CHANNEL=json), so nothing here grows.
+    # Shared by web/worker/scheduler so all three see the same files.
+    - app-storage:/app/storage
+  depends_on:
+    db:
+      condition: service_healthy
+  # Read-only root filesystem: the image is immutable and every writable path
+  # is an explicit mount. Cheap, and it turns a file-write vulnerability into
+  # a failed syscall.
+  read_only: true
+  tmpfs:
+    - /tmp
+    # Compiled config/routes/events, rebuilt on every boot by the entrypoint.
+    - /app/bootstrap/cache:uid=10001,gid=10001
+    # Caddy's data/config directory.
+    - /config:uid=10001,gid=10001
+  security_opt:
+    - no-new-privileges:true
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-mad_dash}
+      POSTGRES_USER: ${POSTGRES_USER:-mad_dash}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      # Deterministic collation, so an index built on one host stays valid on
+      # the next — a glibc collation change is a classic silent corruption.
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-mad_dash} -d ${POSTGRES_DB:-mad_dash}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    # Not published by default: nothing outside this network needs it.
+    # Uncomment to attach psql from the host.
+    # ports: ["5432:5432"]
+
+  # Schema migrations run ONCE, in their own container, before anything
+  # serves traffic. Never on app boot: with more than one replica every one
+  # of them would race the same migration.
+  migrate:
+    <<: *app
+    command: ["migrate"]
+    restart: "no"
+    healthcheck:
+      disable: true
+
+  app:
+    <<: *app
+    command: ["web"]
+    ports:
+      - "${MD_HTTP_PORT:-8080}:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+  worker:
+    <<: *app
+    command: ["worker"]
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      # The web healthcheck (an HTTP GET) means nothing here: a worker serves
+      # no port. A live queue:work process is the signal.
+      test: ["CMD-SHELL", "pgrep -f 'queue:work' >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    # Scale freely — jobs are locked per row, so N workers never collide.
+    deploy:
+      replicas: ${MD_WORKER_REPLICAS:-1}
+
+  scheduler:
+    <<: *app
+    command: ["scheduler"]
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "pgrep -f 'schedule:work' >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    # EXACTLY ONE. Two schedulers means two copies of every digest and two
+    # alert evaluations per window.
+    deploy:
+      replicas: 1
+
+volumes:
+  db-data:
+  app-data:
+  app-storage:

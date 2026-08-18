@@ -1,0 +1,180 @@
+/**
+ * TanStack Query layer for widgets.
+ *
+ * - list/detail: standard CRUD with invalidation (create/update seed the
+ *   detail cache; delete drops it).
+ * - preview (Tier A): keyed by the QUERY-AFFECTING spec hash — display-only
+ *   edits reuse the cached block (Tier B applies them client-side) and
+ *   undo/redo becomes instant cache hits. keepPreviousData keeps the last
+ *   block on screen while a new one loads (the chart never blanks).
+ * - sql run: an EXPLICIT mutation (never auto-run); the result lands in the
+ *   query cache under the run text's hash, and useSqlRunResult subscribes to
+ *   it with a disabled query (manual-only refetch).
+ */
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
+import { dashboardKeys } from '@/features/dashboards/queries';
+import { datasourcesApi } from '@/features/datasources/api';
+import { datasourceKeys } from '@/features/datasources/queries';
+import { widgetsApi } from './api';
+import { hashString } from './lib/spec-hash';
+import type {
+  SqlRunResult,
+  Widget,
+  WidgetKind,
+  WidgetListFilters,
+  WidgetPayload,
+  WidgetSpec,
+} from './types';
+
+export const widgetKeys = {
+  all: ['widgets'] as const,
+  list: (filters: WidgetListFilters = {}) =>
+    [
+      ...widgetKeys.all,
+      'list',
+      filters.kind ?? null,
+      filters.search ?? '',
+      filters.collection ?? '',
+      filters.page ?? 1,
+    ] as const,
+  lists: () => [...widgetKeys.all, 'list'] as const,
+  detail: (ulid: string) => [...widgetKeys.all, 'detail', ulid] as const,
+  preview: (dataSourceUlid: string, queryHash: string) =>
+    [...widgetKeys.all, 'preview', dataSourceUlid, queryHash] as const,
+  sqlRun: (dataSourceUlid: string, sqlHash: string) =>
+    [...widgetKeys.all, 'sql-run', dataSourceUlid, sqlHash] as const,
+};
+
+export function useWidgets(filters: WidgetListFilters = {}) {
+  return useQuery({
+    queryKey: widgetKeys.list(filters),
+    queryFn: () => widgetsApi.list(filters),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useWidget(ulid: string | undefined) {
+  return useQuery({
+    queryKey: widgetKeys.detail(ulid ?? ''),
+    queryFn: () => widgetsApi.get(ulid as string),
+    enabled: Boolean(ulid),
+  });
+}
+
+export function useCreateWidget() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: WidgetPayload) => widgetsApi.create(payload),
+    onSuccess: (widget: Widget) => {
+      queryClient.setQueryData(widgetKeys.detail(widget.ulid), widget);
+      void queryClient.invalidateQueries({ queryKey: widgetKeys.lists() });
+    },
+  });
+}
+
+export function useUpdateWidget(ulid: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: Partial<WidgetPayload>) => widgetsApi.update(ulid, payload),
+    onSuccess: (widget: Widget) => {
+      queryClient.setQueryData(widgetKeys.detail(ulid), widget);
+      void queryClient.invalidateQueries({ queryKey: widgetKeys.lists() });
+    },
+  });
+}
+
+export function useDeleteWidget() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (ulid: string) => widgetsApi.remove(ulid),
+    onSuccess: (_data, ulid) => {
+      queryClient.removeQueries({ queryKey: widgetKeys.detail(ulid) });
+      void queryClient.invalidateQueries({ queryKey: widgetKeys.lists() });
+      // The server prunes the widget from every dashboard DRAFT layout
+      // (WidgetWriter::delete), so cached dashboard documents/summaries are
+      // stale — and we cannot tell which ones from here.
+      void queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
+    },
+  });
+}
+
+/**
+ * Tier A preview. `queryHash` MUST be the (debounced) querySpecHash of `spec`
+ * — the caller owns the debounce so undo/redo can hit the cache instantly.
+ * The cache scope is the source of truth for the spec: dataSourceUlid for the
+ * SQL kind, datasetUlid for the model and pivot kinds.
+ */
+export function useWidgetPreview(input: {
+  kind: WidgetKind;
+  dataSourceUlid?: string | null;
+  datasetUlid?: string | null;
+  spec: WidgetSpec;
+  queryHash: string;
+  enabled: boolean;
+}) {
+  const { kind, dataSourceUlid, datasetUlid, spec, queryHash, enabled } = input;
+  const scopeUlid = (kind === 'sql' ? dataSourceUlid : datasetUlid) ?? null;
+  return useQuery({
+    queryKey: widgetKeys.preview(scopeUlid ?? '', queryHash),
+    queryFn: () =>
+      widgetsApi.preview({
+        ...(kind === 'sql'
+          ? { dataSourceUlid: scopeUlid as string }
+          : { datasetUlid: scopeUlid as string }),
+        kind,
+        spec,
+      }),
+    enabled: enabled && scopeUlid !== null,
+    placeholderData: keepPreviousData,
+    staleTime: 5 * 60_000,
+    gcTime: 30 * 60_000,
+  });
+}
+
+/**
+ * Nullable-safe schema query for the builder (same cache key as the
+ * datasources feature, so the rail and the editor share one fetch).
+ */
+export function useBuilderSchema(dataSourceUlid: string | null) {
+  return useQuery({
+    queryKey: datasourceKeys.schema(dataSourceUlid ?? ''),
+    queryFn: () => datasourcesApi.schema(dataSourceUlid as string),
+    enabled: dataSourceUlid !== null,
+    staleTime: 5 * 60_000,
+  });
+}
+
+/** Explicit SQL run (⌘↵ / Run button). Writes the result into the cache. */
+export function useRunSql(dataSourceUlid: string | null) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { sql: string; params?: Record<string, unknown> }) =>
+      widgetsApi.runQuery(dataSourceUlid as string, input.sql, input.params),
+    onSuccess: (result: SqlRunResult, input) => {
+      queryClient.setQueryData(
+        widgetKeys.sqlRun(dataSourceUlid ?? '', hashString(input.sql)),
+        result,
+      );
+    },
+  });
+}
+
+/** Subscribes to the cached result of the last successful run (no fetching). */
+export function useSqlRunResult(dataSourceUlid: string | null, lastRunText: string | null) {
+  return useQuery({
+    queryKey: widgetKeys.sqlRun(
+      dataSourceUlid ?? '',
+      lastRunText === null ? '' : hashString(lastRunText),
+    ),
+    // Manual-only: reached exclusively via refetch() (re-run of the SAME text).
+    queryFn: () => widgetsApi.runQuery(dataSourceUlid as string, lastRunText as string),
+    enabled: false,
+    staleTime: Infinity,
+    gcTime: 60 * 60_000,
+  });
+}

@@ -1,0 +1,531 @@
+// Grid cell for one widget: fetches the deterministic server render
+// (GET /widgets/{ulid}/render — fresh SQL on the server) via TanStack Query
+// and draws it with the shared BlockRenderer. The render query key embeds the
+// RESOLVED filter params for THIS widget, so a dashboard filter change only
+// refetches the cells whose params actually changed. View mode: floating
+// hover toolbar (refresh / expand). Edit mode: ✕ in the corner + grip (drag
+// through the body, react-grid-layout). Skeleton while loading; error with
+// retry.
+import {
+  CalendarPlus,
+  Compass,
+  GripVertical,
+  Image as ImageIcon,
+  Maximize2,
+  MoreVertical,
+  Pencil,
+  RefreshCw,
+  Sparkles,
+  X,
+} from 'lucide-react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router';
+import { useUiStore } from '@/app/ui-store';
+import { useChatStore } from '@/features/assistant/chat-store';
+import { cn } from '@/lib/cn';
+import { ApiError } from '@/lib/http';
+import { BlockRenderer } from '@/shared/blocks/BlockRenderer';
+import { applyCardStyle } from '@/shared/blocks/card-style';
+import { isEChartable } from '@/shared/blocks/echarts/options';
+import { exportFileName } from '@/shared/export/filename';
+import { downloadChartPng } from '@/shared/export/png';
+import { Button } from '@/shared/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/shared/ui/dropdown-menu';
+import { Skeleton } from '@/shared/ui/skeleton';
+import { MarkEventLauncher } from '@/features/timelines/components/MarkEventLauncher';
+import { eventDateAt, temporalAxisOf } from '@/features/timelines/lib/mark-event';
+import { useEditorStore } from '../editor-store';
+import { CardStylePopover } from './CardStylePopover';
+import {
+  chartHit,
+  drillMetaOf,
+  performNavigation,
+  pivotHit,
+  resolveDrill,
+  tableRowHit,
+  type DrillHit,
+} from '../lib/drill';
+import { activeFilterKeysForWidget, paramsForWidget, stableParamsKey } from '../lib/params';
+import { useWidgetRender } from '../queries';
+import type { Block, PivotBlock, TableBlock } from '@/shared/blocks/types';
+import type { DashboardFilterDef, LayoutItem } from '../types';
+
+// The cell header already shows the widget name; a block-level title would
+// render it twice inside the cell. Fullscreen keeps the block title.
+function withoutTitle(block: Block): Block {
+  if (!('title' in block)) {
+    return block;
+  }
+
+  const rest: Record<string, unknown> = { ...block };
+  delete rest.title;
+
+  return rest as unknown as Block;
+}
+
+/** One entry of a cell's toolbar: an icon button on hover, a menu item on touch. */
+interface CellAction {
+  key: string;
+  label: string;
+  icon: ReactNode;
+  onSelect: () => void;
+  /** Extra classes for the BUTTON form (a destructive hover, say). */
+  className?: string;
+}
+
+const ACTION_BUTTON =
+  'grid h-6 w-6 place-items-center rounded text-muted-foreground hover:bg-secondary hover:text-foreground';
+
+/**
+ * The cell's floating action toolbar.
+ *
+ * On a hover-capable device it is the strip of icon buttons it has always
+ * been, revealed on hover. TOUCH has no hover, so the strip was made
+ * permanently visible — and six 44px targets sat right on top of the card
+ * title (4 of the 7 demo cells at 390px). There, the same actions collapse
+ * into ONE overflow menu instead: the corner shrinks from ~280px to ~44px,
+ * the title keeps its line, and every action is still one tap away with a
+ * WORD next to it rather than a bare glyph.
+ *
+ * `extra` is for controls that cannot become a menu item — the card-style
+ * popover, which is a panel of its own. It stays a button on both form
+ * factors, which is why the reserved space below counts two buttons in edit
+ * mode and one in view mode.
+ */
+function CellActions({
+  actions,
+  extra,
+  menuLabel,
+}: {
+  actions: CellAction[];
+  extra?: ReactNode;
+  menuLabel: string;
+}) {
+  return (
+    <div className="wcell-actions absolute right-1.5 top-1.5 z-20 flex items-center gap-0.5 rounded-md border bg-card p-0.5 opacity-0 shadow-sm transition-opacity focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
+      {actions.map((action) => (
+        <button
+          key={action.key}
+          type="button"
+          className={cn(ACTION_BUTTON, action.className, '[@media(hover:none)]:hidden')}
+          title={action.label}
+          aria-label={action.label}
+          onClick={action.onSelect}
+        >
+          {action.icon}
+        </button>
+      ))}
+      {extra}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            className={cn(
+              ACTION_BUTTON,
+              // 32px box, 44px tap target: the box has to stay inside the
+              // title row (see its min-height below), or the toolbar hangs
+              // into the block and covers whatever the block draws at its
+              // own top — a pivot's sticky header row, for one. The reach is
+              // restored with an inset-expanding ::after, the same trick
+              // `.blk-hint-btn` uses in blocks-studio.css.
+              'hidden [@media(hover:none)]:grid [@media(hover:none)]:relative',
+              "[@media(hover:none)]:h-8 [@media(hover:none)]:w-8 [@media(hover:none)]:after:absolute [@media(hover:none)]:after:-inset-1.5 [@media(hover:none)]:after:content-['']",
+            )}
+            title={menuLabel}
+            aria-label={menuLabel}
+          >
+            <MoreVertical aria-hidden className="h-4 w-4" />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="min-w-44">
+          {actions.map((action) => (
+            <DropdownMenuItem key={action.key} onSelect={action.onSelect}>
+              {action.icon}
+              {action.label}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  );
+}
+
+/**
+ * Granular permissions: a dashboard the user may open can carry a widget over
+ * a data source they were not granted. The server answers that ONE cell with
+ * 403 auth.forbidden (never 404 — the user legitimately sees the page), so the
+ * cell says so in plain language instead of echoing the API message.
+ */
+function isForbidden(error: unknown): boolean {
+  return error instanceof ApiError && error.code === 'auth.forbidden';
+}
+
+/** A throttled cell is a WAIT, not a failure — say so instead of echoing the
+ *  API's raw "Too many requests." at the viewer. */
+function isThrottled(error: unknown): boolean {
+  return error instanceof ApiError && error.code === 'rate_limit.exceeded';
+}
+
+function cellErrorMessage(error: unknown, t: (key: string) => string): string {
+  if (isForbidden(error)) return t('widget.forbidden');
+  if (isThrottled(error)) return t('widget.throttled');
+
+  return error instanceof Error ? error.message : t('widget.error');
+}
+
+interface Props {
+  item: LayoutItem;
+  dashUlid: string;
+  filterDefs: DashboardFilterDef[];
+  editMode: boolean;
+  onExpand?: (widgetUlid: string) => void;
+  onRemove?: (widgetUlid: string) => void;
+}
+
+export function WidgetCell({ item, dashUlid, filterDefs, editMode, onExpand, onRemove }: Props) {
+  const { t, i18n } = useTranslation('dash');
+  const { t: tHelp } = useTranslation('help');
+  const { t: tTimelines } = useTranslation('timelines');
+  const { t: tRollups } = useTranslation('rollups');
+  const navigate = useNavigate();
+  const filterValues = useEditorStore((s) => s.filterValues);
+  const clearFilters = useEditorStore((s) => s.clearFilters);
+  const pushDrill = useEditorStore((s) => s.pushDrill);
+  const updateWidgetStyle = useEditorStore((s) => s.updateWidgetStyle);
+  const setAssistantOpen = useUiStore((s) => s.setAssistantOpen);
+  const setWidgetUlid = useChatStore((s) => s.setWidgetUlid);
+  const prefill = useChatStore((s) => s.prefill);
+
+  const params = useMemo(
+    () => paramsForWidget(filterDefs, filterValues, item),
+    [filterDefs, filterValues, item],
+  );
+  // The editor draws the DRAFT layout, so its cells must render from the
+  // draft too (?mode=draft) — otherwise a widget added since the last publish
+  // is drawn and then 404s ("not part of the published dashboard version").
+  // View mode sends no mode: there the server resolves the document and the
+  // render from the same source (published when published, draft otherwise).
+  const query = useWidgetRender(
+    item.widget,
+    params,
+    stableParamsKey(params),
+    dashUlid,
+    editMode ? 'draft' : undefined,
+  );
+
+  // Drill wiring (view mode only — edit mode clicks belong to the grid).
+  // meta.drill comes from the server; a click resolves against the CURRENT
+  // dashboard's filter keys (v1 security: only existing keys are applied).
+  const drill = editMode ? null : drillMetaOf(query.data?.meta);
+  const block = query.data?.block;
+
+  // "Sem dados" vs "os filtros excluíram tudo". `rowCount` is already in the
+  // render meta — no new server signal was invented for this — and an absent
+  // rowCount (a payload shape that does not report one) deliberately falls
+  // through to the ordinary render rather than claiming emptiness.
+  const emptyReason: 'noData' | 'filtered' | null =
+    query.data !== undefined && query.data.meta.rowCount === 0
+      ? activeFilterKeysForWidget(filterDefs, filterValues, item).length > 0
+        ? 'filtered'
+        : 'noData'
+      : null;
+  const hideTitle = item.style?.hideTitle === true;
+  const applyHit = (hit: DrillHit | null) => {
+    if (!hit || !drill) return;
+    const action = resolveDrill(
+      drill,
+      hit,
+      filterDefs.map((d) => d.key),
+    );
+    if (!action) return;
+    if (action.kind === 'filter') {
+      pushDrill(
+        action.entries.map(([key, value]) => ({
+          key,
+          value,
+          label: filterDefs.find((d) => d.key === key)?.label,
+        })),
+      );
+      return;
+    }
+    performNavigation(action, navigate);
+  };
+  // "Marcar evento aqui". A temporal chart whose click does NOT resolve a
+  // drill has nothing else to do with that click, so it becomes the fastest
+  // way to annotate the exact bucket the user is looking at. The date comes
+  // from the bucket LABEL the server drew — the studio never re-derives one.
+  const [markAt, setMarkAt] = useState<string | null>(null);
+  const temporalLabels = editMode ? null : temporalAxisOf(block);
+
+  const clickHandlers = block
+    ? {
+        onDataClick: (p: { dataIndex: number }) => {
+          if (drill) {
+            const hit = chartHit(block, p.dataIndex);
+            if (hit) {
+              applyHit(hit);
+              return;
+            }
+          }
+          if (temporalLabels) setMarkAt(eventDateAt(temporalLabels, p.dataIndex));
+        },
+        onPivotCellClick: (info: { rowPath: string[]; colPath: string[] }) =>
+          applyHit(pivotHit(block as PivotBlock, info)),
+        onTableRowClick: (rowIndex: number) =>
+          applyHit(tableRowHit(block as TableBlock, rowIndex)),
+      }
+    : {};
+
+  // "Perguntar ao assistente": open the dock, tell the store WHICH widget the
+  // next turn is about, and seed the composer with the opening clause so the
+  // user only types the actual question.
+  const askAssistant = () => {
+    setAssistantOpen(true);
+    setWidgetUlid(item.widget);
+    prefill(
+      t('assistant:widgetActions.prefill', {
+        name: query.data?.widget?.name ?? item.widget,
+      }),
+    );
+  };
+
+  // "Exportar PNG": only for ECharts-drawn blocks (table/pivot/kpi/trend have
+  // nothing to rasterize). The snapshot is read off the rendered chart node.
+  const bodyRef = useRef<HTMLDivElement | null>(null);
+  const canExportPng = block !== undefined && isEChartable(block);
+  const exportPng = () => {
+    const name = query.data?.widget?.name ?? item.widget;
+    void downloadChartPng(bodyRef.current, `${exportFileName(name)}.png`, {
+      backgroundColor:
+        getComputedStyle(document.documentElement).getPropertyValue('--surface').trim() ||
+        '#ffffff',
+    });
+  };
+
+  // Every toolbar entry, in one list: `CellActions` renders it as icon
+  // buttons on a hover device and as an overflow menu on touch, so the two
+  // form factors can never drift apart.
+  const actions: CellAction[] = editMode
+    ? [
+        {
+          key: 'ask',
+          label: t('assistant:widgetActions.ask'),
+          icon: <Sparkles aria-hidden className="h-3 w-3" />,
+          onSelect: askAssistant,
+        },
+        {
+          key: 'edit',
+          label: t('assistant:widgetActions.edit'),
+          icon: <Pencil aria-hidden className="h-3 w-3" />,
+          onSelect: () => void navigate(`/widgets/${item.widget}/edit`),
+        },
+        {
+          key: 'remove',
+          label: t('widget.remove'),
+          icon: <X aria-hidden className="h-3.5 w-3.5" />,
+          onSelect: () => onRemove?.(item.widget),
+          className: 'hover:text-destructive',
+        },
+      ]
+    : [
+        {
+          key: 'ask',
+          label: t('assistant:widgetActions.ask'),
+          icon: <Sparkles aria-hidden className="h-3 w-3" />,
+          onSelect: askAssistant,
+        },
+        {
+          key: 'refresh',
+          label: t('widget.refresh'),
+          icon: (
+            <RefreshCw aria-hidden className={cn('h-3 w-3', query.isFetching && 'animate-spin')} />
+          ),
+          onSelect: () => void query.refetch(),
+        },
+        // Ad-hoc exploration seeded with THIS widget's spec — the natural
+        // next move after "why is that number like that?".
+        {
+          key: 'explore',
+          label: t('explore:fromWidget.action'),
+          icon: <Compass aria-hidden className="h-3 w-3" />,
+          onSelect: () => void navigate(`/explore?widget=${item.widget}`),
+        },
+        // Discoverable twin of the click-a-point path: same dialog, the
+        // chart's LAST bucket pre-filled ("what happened just now?").
+        ...(temporalLabels
+          ? [
+              {
+                key: 'mark',
+                label: tTimelines('actions.markHere'),
+                icon: <CalendarPlus aria-hidden className="h-3 w-3" />,
+                onSelect: () => setMarkAt(eventDateAt(temporalLabels, temporalLabels.length - 1)),
+              },
+            ]
+          : []),
+        ...(canExportPng
+          ? [
+              {
+                key: 'png',
+                label: t('widget.exportPng'),
+                icon: <ImageIcon aria-hidden className="h-3 w-3" />,
+                onSelect: exportPng,
+              },
+            ]
+          : []),
+        ...(onExpand
+          ? [
+              {
+                key: 'expand',
+                label: t('widget.expand'),
+                icon: <Maximize2 aria-hidden className="h-3 w-3" />,
+                onSelect: () => onExpand(item.widget),
+              },
+            ]
+          : []),
+      ];
+
+
+  return (
+    // data-widget is how a whole-dashboard export (PDF) finds THIS cell's
+    // chart node without the page having to hold a ref per cell.
+    <div
+      data-widget={item.widget}
+      className="group relative flex h-full flex-col overflow-hidden rounded-lg border bg-card shadow-sm"
+    >
+      {/* The card-style panel cannot become a menu item, so it keeps its own
+          button on both form factors — see CellActions. */}
+      <CellActions
+        actions={actions}
+        menuLabel={t('widget.moreActions')}
+        extra={
+          editMode ? (
+            <CardStylePopover
+              style={item.style}
+              blockType={block?.type}
+              onChange={(patch) => updateWidgetStyle(item.widget, patch)}
+            />
+          ) : undefined
+        }
+      />
+
+      {/* hideTitle lets a KPI-card block draw its own header instead. It must
+          also suppress withoutTitle below, or nothing labels the card at all. */}
+      {!hideTitle && (
+        <div
+          className={cn(
+            'flex min-h-8 items-center gap-2 px-3 pt-2',
+            // On touch the toolbar is permanently visible, so the title row
+            // reserves the corner it occupies instead of running underneath
+            // it: one button in view mode, two in edit mode (the collapsed
+            // overflow menu plus the card-style panel). It also has to be
+            // TALL enough to contain the toolbar, or the overhang lands on
+            // the block's own first row instead of on this one.
+            '[@media(hover:none)]:min-h-10',
+            editMode ? '[@media(hover:none)]:pe-[6.5rem]' : '[@media(hover:none)]:pe-14',
+          )}
+        >
+          {editMode && (
+            <GripVertical
+              className="h-3.5 w-3.5 shrink-0 cursor-grab text-muted-foreground"
+              aria-hidden="true"
+            />
+          )}
+          <span className="truncate text-xs font-semibold">{query.data?.widget?.name ?? ''}</span>
+          {query.data?.meta.truncated === true && (
+            <span className="shrink-0 rounded-full bg-secondary px-1.5 py-px text-[10px] font-medium text-muted-foreground">
+              {t('widget.truncated')}
+            </span>
+          )}
+          {/* Answered from a stored copy — a materialized model or a
+              PRE-AGGREGATION: say WHEN those numbers were produced, and which
+              pre-aggregation answered. Silence here would present a snapshot
+              as live data. */}
+          {typeof query.data?.meta.materializedAt === 'string' && (
+            <span
+              title={
+                (query.data.meta.rollup === undefined ? '' : `${query.data.meta.rollup.name} · `) +
+                new Date(query.data.meta.materializedAt).toLocaleString(i18n.language)
+              }
+              className="shrink-0 rounded-full bg-secondary px-1.5 py-px text-[10px] font-medium text-muted-foreground"
+            >
+              {(query.data.meta.rollup === undefined ? t : tRollups)(
+                query.data.meta.rollup === undefined ? 'widget.dataFrom' : 'answeredBy',
+                {
+                  at: new Date(query.data.meta.materializedAt).toLocaleTimeString(i18n.language, {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  }),
+                },
+              )}
+            </span>
+          )}
+        </div>
+      )}
+
+      <div ref={bodyRef} className="cell-block md-blocks min-h-0 flex-1 overflow-hidden">
+        {query.isPending && (
+          <div className="flex h-full flex-col gap-2 p-3" aria-live="polite">
+            <Skeleton className="h-3 w-3/5" />
+            <Skeleton className="h-3 w-4/5" />
+            <Skeleton className="min-h-8 flex-1" />
+          </div>
+        )}
+        {query.isError && (
+          <div className="flex h-full flex-col items-center justify-center gap-2 p-4 text-center">
+            <p className="text-xs text-muted-foreground">{cellErrorMessage(query.error, t)}</p>
+            {/* Retrying a permission problem can only fail again. */}
+            {!isForbidden(query.error) && (
+              <Button variant="outline" size="sm" onClick={() => void query.refetch()}>
+                {t('widget.retry')}
+              </Button>
+            )}
+          </div>
+        )}
+        {/* Zero rows is an ANSWER, not a blank chart — and the two reasons it
+            can happen need different words. `meta.rowCount` already tells us
+            the query came back empty; the filter state (session values only,
+            never the document's defaults) tells us whether the reader can do
+            something about it. */}
+        {query.data && emptyReason !== null && (
+          <div className="flex h-full flex-col items-center justify-center gap-1.5 p-4 text-center">
+            <p className="text-xs font-medium text-foreground">
+              {tHelp(
+                emptyReason === 'filtered'
+                  ? 'empty.widgetRows.filtered'
+                  : 'empty.widgetRows.noData',
+              )}
+            </p>
+            <p className="text-[11px] text-muted-foreground">
+              {tHelp(
+                emptyReason === 'filtered'
+                  ? 'empty.widgetRows.filteredHint'
+                  : 'empty.widgetRows.noDataHint',
+              )}
+            </p>
+            {emptyReason === 'filtered' && !editMode && (
+              <Button variant="outline" size="sm" className="mt-1" onClick={clearFilters}>
+                {tHelp('empty.widgetRows.clear')}
+              </Button>
+            )}
+          </div>
+        )}
+        <MarkEventLauncher at={markAt} onClose={() => setMarkAt(null)} />
+        {query.data && emptyReason === null && (
+          <BlockRenderer
+            block={applyCardStyle(
+              hideTitle ? query.data.block : withoutTitle(query.data.block),
+              item.style,
+            )}
+            {...clickHandlers}
+          />
+        )}
+      </div>
+    </div>
+  );
+}

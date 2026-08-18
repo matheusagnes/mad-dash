@@ -1,0 +1,3724 @@
+{
+  "semanticCode": {
+    "title": "Modelos como código",
+    "subtitle": "Baixe a camada semântica da organização em YAML, versione no git e aplique de volta — aqui ou pela linha de comando.",
+    "export": {
+      "title": "Exportar",
+      "help": "Um arquivo por modelo, mais um índice. São exatamente os bytes que o comando mad-dash:export escreve: exportar duas vezes sem mudar nada gera arquivos idênticos, então o diff do git mostra só o que alguém realmente mudou.",
+      "action": "Baixar modelos (.zip)",
+      "failed": "Não foi possível baixar os modelos."
+    },
+    "import": {
+      "title": "Importar",
+      "help": "Envie um .zip com os arquivos YAML. Nada é gravado antes de você revisar o que muda.",
+      "adminOnly": "Só administradores podem aplicar uma importação — um pacote pode reescrever todos os modelos da organização.",
+      "dropzone": "Arraste o .zip aqui ou escolha um arquivo",
+      "pick": "Escolher arquivo",
+      "tooBig": "O arquivo passa de 10 MB. Um pacote de modelos tem alguns kilobytes; confira se é o .zip certo.",
+      "prune": "Remover o que não está no pacote.",
+      "pruneHelp": "Modelos que existem aqui e não têm arquivo vão para a lixeira, de onde dá para restaurar. Sem esta opção, eles ficam intactos.",
+      "review": "Revisar mudanças",
+      "apply": "Aplicar",
+      "reviewFailed": "Não foi possível ler o pacote.",
+      "applyFailed": "A importação não foi aplicada.",
+      "applied": "Importado: {{created}} criados, {{updated}} atualizados, {{removed}} na lixeira."
+    },
+    "status": {
+      "created": "novos",
+      "updated": "atualizados",
+      "unchanged": "sem mudança",
+      "conflict": "com conflito",
+      "removed": "para a lixeira",
+      "unmanaged": "fora do pacote"
+    },
+    "diff": {
+      "noChanges": "O pacote descreve exatamente o que já está aqui. Nada a aplicar."
+    },
+    "sections": {
+      "name": "nome",
+      "description": "descrição",
+      "source": "conexão",
+      "collection": "pasta",
+      "status": "situação",
+      "base": "origem",
+      "primary": "tabela principal",
+      "statement": "consulta base",
+      "tables": "tabelas",
+      "joins": "junções",
+      "fields": "campos",
+      "metrics": "métricas",
+      "params": "parâmetros",
+      "materialization": "persistência"
+    },
+    "warnings": {
+      "index_drift": "O index.yaml lista modelos diferentes dos arquivos do pacote. Gere-o de novo com mad-dash:export.",
+      "index_unreadable": "Não foi possível ler o index.yaml. Ele é informativo: a importação usa os arquivos de modelo.",
+      "file_name_mismatch": "Um arquivo tem nome diferente do modelo que declara. A exportação nomeia cada arquivo pelo modelo.",
+      "no_models": "Nenhum arquivo de modelo no pacote (esperado models/*.yaml)."
+    },
+    "cli": {
+      "title": "Na linha de comando",
+      "help": "O fluxo completo — inclusive a checagem de pull request — roda pelo artisan. O mad-dash:validate lê só os arquivos, sem banco nem conexão, então funciona num runner de CI.",
+      "noGit": "O mad-dash não fala com o git: não há remoto para configurar, credencial para guardar nem webhook para receber. Quem versiona, revisa e faz merge é o seu repositório; o mad-dash lê e escreve os arquivos."
+    }
+  },
+  "embedAssistant": {
+    "embedToken": {
+      "toggle": "Assistente de IA no embed",
+      "hint": "O assistente responde apenas leitura, preso aos filtros travados deste token, e cada resposta é paga com a chave de IA da organização.",
+      "cost": "Ligado: as perguntas de quem vê o embed entram na cota de IA da organização.",
+      "badge": "IA"
+    },
+    "publicLink": {
+      "toggle": "Assistente de IA no link público",
+      "hint": "Somente leitura e limitado aos dados da versão publicada.",
+      "warning": "Qualquer pessoa com o link pode perguntar — e cada pergunta é paga com a chave de IA da organização."
+    },
+    "orgKey": {
+      "title": "Chave da organização",
+      "description": "Esta chave paga o assistente embutido (embeds e links públicos) e os resumos com IA agendados. A chave pessoal acima é usada só no chat do estúdio.",
+      "disabled": "O assistente embutido está desligado nesta instalação.",
+      "loading": "Carregando a chave da organização…",
+      "loadFailed": "Não foi possível carregar a chave da organização.",
+      "empty": "Nenhuma chave da organização configurada — o assistente embutido e os resumos com IA ficam indisponíveis.",
+      "keyLabel": "Chave de API da organização",
+      "keyPlaceholder": "cole a chave (ela não aparece de novo)",
+      "keySet": "Chave configurada (…{{suffix}})",
+      "keyMissing": "Sem chave",
+      "modelLabel": "Modelo padrão",
+      "modelPlaceholder": "ex.: minimax/minimax-m2",
+      "remove": "Remover a chave {{provider}} da organização",
+      "saveFailed": "Não foi possível salvar a chave da organização.",
+      "usagePeriod": "Uso em {{period}}",
+      "usage": "{{used}} de {{limit}} perguntas usadas neste mês",
+      "usageUncapped": "{{used}} perguntas usadas neste mês · sem limite",
+      "usageDigest": "{{used}} resumos com IA enviados neste mês"
+    }
+  },
+  "digest": {
+    "mode": {
+      "label": "O que enviar",
+      "digest": "Digest (tabelas)",
+      "insight": "Resumo com IA",
+      "digestHint": "As tabelas do dashboard, do jeito que já são enviadas hoje.",
+      "insightHint": "Um texto curto explicando o que mudou, escrito pela IA com a chave da organização."
+    },
+    "insight": {
+      "drill": "Investigar a causa quebrando por dimensão",
+      "drillHint": "Quando aparece uma anomalia, o resumo quebra a métrica por dimensão para apontar de onde veio a variação.",
+      "deterministic": "A detecção de anomalias é determinística e roda sempre — a IA só escreve o texto.",
+      "noKey": "Sem chave de IA, o digest continua sendo enviado normalmente."
+    },
+    "badge": {
+      "insight": "IA"
+    }
+  },
+  "metadata": {
+    "hiddenColumns_one": "{{count}} coluna oculta por metadados.",
+    "hiddenColumns_other": "{{count}} colunas ocultas por metadados.",
+    "title": "Metadados de tabelas",
+    "subtitle": "Deixe um banco cru apresentável: renomeie colunas, esconda as inúteis, diga o que é dinheiro e mostre o nome do cliente no lugar do id.",
+    "advisory": "Tudo aqui é apresentação: muda o que as pessoas leem em Explorar dados, nas prévias e nos seletores do modelador. Nenhum widget já salvo passa a responder outra coisa.",
+    "pick": "Escolha uma tabela à esquerda para editar seus metadados.",
+    "save": "Salvar alterações",
+    "saved": "Metadados salvos.",
+    "saveError": "Não foi possível salvar os metadados.",
+    "dirty": "Você tem alterações não salvas.",
+    "connection": {
+      "label": "Conexão",
+      "empty": "Nenhuma conexão cadastrada ainda.",
+      "emptyAction": "Conectar um banco"
+    },
+    "orphans": {
+      "description_one": "{{count}} metadado aponta para uma tabela ou coluna que não existe mais. Nada foi apagado — o rótulo volta sozinho se o nome voltar.",
+      "description_other": "{{count}} metadados apontam para tabelas ou colunas que não existem mais. Nada foi apagado — os rótulos voltam sozinhos se os nomes voltarem.",
+      "prune": "Limpar órfãos",
+      "pruned_one": "{{count}} metadado órfão removido.",
+      "pruned_other": "{{count}} metadados órfãos removidos.",
+      "table": "tabela {{table}}",
+      "column": "coluna {{table}}.{{column}}"
+    },
+    "tables": {
+      "search": "Buscar tabela…",
+      "filter": {
+        "all": "Todas",
+        "visible": "Visíveis",
+        "hidden": "Ocultas"
+      },
+      "empty": "Nenhuma tabela com esse filtro.",
+      "columns_one": "{{count}} coluna",
+      "columns_other": "{{count}} colunas",
+      "customized_one": "{{count}} personalizada",
+      "customized_other": "{{count}} personalizadas",
+      "hidden": "Oculta",
+      "loadError": "Não foi possível carregar as tabelas desta conexão.",
+      "previous": "Anterior",
+      "next": "Próxima",
+      "page": "Página {{page}} de {{total}}"
+    },
+    "table": {
+      "displayName": "Nome exibido da tabela",
+      "description": "Descrição",
+      "labelColumn": "Coluna de rótulo",
+      "labelColumnNone": "Nenhuma",
+      "labelColumnHint": "Usada quando outra tabela aponta para esta por chave estrangeira.",
+      "hidden": "Ocultar esta tabela",
+      "hiddenHint": "Some das listas e dos seletores; widgets existentes continuam iguais."
+    },
+    "bulk": {
+      "title": "Ações em massa",
+      "selected_one": "{{count}} coluna selecionada",
+      "selected_other": "{{count}} colunas selecionadas",
+      "hideIdColumns": "Ocultar colunas *_id",
+      "hidIdColumns_one": "{{count}} coluna marcada como oculta.",
+      "hidIdColumns_other": "{{count}} colunas marcadas como ocultas.",
+      "hideSelected": "Ocultar selecionadas",
+      "showSelected": "Mostrar selecionadas",
+      "semanticType": "Tipo semântico para a seleção",
+      "apply": "Aplicar",
+      "applied_one": "{{count}} coluna atualizada; {{skipped}} ignorada por tipo incompatível.",
+      "applied_other": "{{count}} colunas atualizadas; {{skipped}} ignoradas por tipo incompatível."
+    },
+    "columns": {
+      "physical": "Coluna no banco",
+      "display": "Nome exibido",
+      "hidden": "Ocultar",
+      "semanticType": "Tipo semântico",
+      "semanticTypeNone": "Nenhum",
+      "selectAll": "Selecionar todas as colunas",
+      "select": "Selecionar {{column}}",
+      "displayNameFor": "Nome exibido de {{column}}",
+      "hideColumn": "Ocultar {{column}}",
+      "semanticTypeFor": "Tipo semântico de {{column}}",
+      "currencyFor": "Moeda de {{column}}",
+      "more": "Mais opções de {{column}}",
+      "reset": "Restaurar padrão de {{column}}",
+      "resetHint": "Restaurar padrão: volta a mostrar o nome e o tipo originais do banco.",
+      "primary": "chave",
+      "foreign": "estrangeira",
+      "description": "Descrição",
+      "descriptionFor": "Descrição de {{column}}",
+      "fkTable": "Tabela de destino",
+      "fkTablePlaceholder": "clientes",
+      "fkTableFor": "Tabela de destino de {{column}}",
+      "fkKey": "Coluna-chave no destino",
+      "fkKeyFor": "Coluna-chave de destino de {{column}}",
+      "fkLabel": "Coluna exibida",
+      "fkLabelPlaceholder": "nome",
+      "fkLabelFor": "Coluna exibida de {{column}}",
+      "fkHint": "Em branco, usa a coluna de rótulo da tabela de destino. Se não houver rótulo, mostramos o id."
+    },
+    "preview": {
+      "title": "Prévia do efeito",
+      "hint": "É assim que as colunas vão aparecer em Explorar dados e nos seletores. Riscadas ficam ocultas."
+    },
+    "semanticTypes": {
+      "currency": "Moeda",
+      "percent": "Percentual",
+      "quantity": "Quantidade",
+      "country": "País",
+      "url": "URL",
+      "email": "E-mail",
+      "identifier": "Identificador"
+    },
+    "physicalName": "Nome no banco: {{name}}"
+  },
+  "governance": {
+    "subjects": {
+      "dashboard": "Dashboard",
+      "widget": "Widget",
+      "dataset": "Modelo",
+      "collection": "Coleção"
+    },
+    "favorite": {
+      "add": "Favoritar",
+      "remove": "Remover dos favoritos",
+      "addNamed": "Favoritar {{name}}",
+      "removeNamed": "Remover {{name}} dos favoritos",
+      "failed": "Não deu para salvar o favorito. Tente de novo."
+    },
+    "pin": {
+      "add": "Fixar na página inicial",
+      "addToCollection": "Fixar nesta coleção",
+      "remove": "Desafixar",
+      "added": "Fixado para toda a equipe",
+      "removed": "Item desafixado",
+      "reorder": "Reordenar {{name}} — use as setas do teclado"
+    },
+    "verified": {
+      "short": "Verificado",
+      "staleShort": "Verificação vencida",
+      "label": "Conteúdo verificado",
+      "staleLabel": "Verificação desatualizada",
+      "title": "Conteúdo verificado",
+      "staleTitle": "Verificação desatualizada",
+      "on": "Verificado em {{date}}",
+      "byOn": "Verificado por {{name}} em {{date}}",
+      "stale": "Verificado em {{date}}, alterado desde então",
+      "staleBecause": {
+        "dashboard_published": "Verificado em {{date}}, mas uma nova versão foi publicada desde então",
+        "model_changed": "Verificado em {{date}}, mas a definição do modelo mudou desde então"
+      },
+      "history": "Histórico",
+      "historyEmpty": "Nada registrado ainda.",
+      "system": "o sistema",
+      "events": {
+        "verified": "{{name}} verificou em {{date}}",
+        "unverified": "{{name}} removeu a verificação em {{date}}",
+        "expired": "Conteúdo alterado em {{date}} — verificação vencida"
+      },
+      "add": "Marcar como verificado",
+      "renew": "Verificar de novo",
+      "remove": "Remover verificação",
+      "added": "Marcado como verificado",
+      "removed": "Verificação removida"
+    },
+    "filters": {
+      "favorites": "Favoritos",
+      "verified": "Verificados",
+      "clear": "Limpar filtros"
+    },
+    "sections": {
+      "pinned": "Fixados",
+      "pinnedEmpty": "Nada fixado aqui. No menu ⋯ de um card, escolha Fixar para deixá-lo no topo desta página para toda a equipe.",
+      "favorites": "Favoritos",
+      "favoritesEmpty": "Nada favoritado ainda. Toque na ★ de um card para tê-lo sempre à mão.",
+      "recents": "Vistos recentemente",
+      "recentsEmpty": "O que você abrir aparece aqui."
+    },
+    "palette": {
+      "favorites": "Favoritos",
+      "recents": "Vistos recentemente"
+    },
+    "empty": {
+      "favorites": "Nenhum favorito por aqui ainda.",
+      "verified": "Nada verificado por aqui ainda."
+    }
+  },
+  "onboarding": {
+    "nav": "Primeiros passos",
+    "title": "Primeiros passos",
+    "subtitle": "Três passos até um dashboard de verdade, com os seus números. Dá para pular qualquer um e voltar quando quiser.",
+    "progress": "{{done}} de {{total}}",
+    "optional": "opcional",
+    "skip": "Pular por agora",
+    "skipped": "Tudo bem — o guia continua no menu de ajuda.",
+    "finish": "Ir para os dashboards",
+    "register": {
+      "organizationHint": "É o espaço de trabalho do seu time. Dá para renomear depois em Configurações.",
+      "passwordHint": "Pelo menos 8 caracteres."
+    },
+    "afterSave": {
+      "useInDashboard": "Usar em um dashboard"
+    },
+    "status": {
+      "done": "Concluído",
+      "open": "Abrir este passo",
+      "redo": "Fazer de novo"
+    },
+    "steps": {
+      "connect": {
+        "title": "Conecte seus dados",
+        "why": "O mad-dash lê o seu banco direto, em modo somente leitura: nada é copiado e nada é gravado. Sem uma conexão não há o que analisar.",
+        "action": "Conectar um banco",
+        "sample": "Carregar dados de exemplo",
+        "sampleReload": "Recarregar os dados de exemplo",
+        "sampleHint": "Os dados de exemplo criam um banco SQLite real, com 60 clientes e 900 pedidos. É um banco de verdade: dá para explorar, modelar, publicar e compartilhar exatamente como em produção.",
+        "sampleDone": "Dados de exemplo carregados.",
+        "sampleAlready": "Os dados de exemplo já estavam aqui.",
+        "sampleFailed": "Não deu para carregar os dados de exemplo."
+      },
+      "dashboard": {
+        "title": "Gere seu primeiro dashboard",
+        "why": "O X-ray olha uma tabela (ou um modelo), escolhe as métricas que fazem sentido e monta um dashboard pronto para editar. Sem IA, sem chave de API, sem espera.",
+        "action": "Gerar um dashboard automaticamente",
+        "pick": "Escolher a tabela",
+        "hint": "Você cai direto no dashboard pronto — mude, apague ou refaça o que quiser.",
+        "needsData": "Conecte um banco (ou carregue os dados de exemplo) para liberar esta opção."
+      },
+      "invite": {
+        "title": "Chame o time",
+        "why": "Dashboard bom é dashboard que alguém olha. Convide quem precisa ver e escolha o papel de cada pessoa.",
+        "action": "Convidar pessoas"
+      }
+    },
+    "done": {
+      "description": "Configuração concluída.",
+      "action": "Ver meus dashboards"
+    }
+  },
+  "help": {
+    "menu": "Ajuda",
+    "trigger": "O que é isso: {{concept}}",
+    "learnMore": "Ver na documentação",
+    "docPath": "Mais detalhes em",
+    "concepts": {
+      "modelVsWidget": {
+        "title": "Modelo ou widget?",
+        "body": "Um modelo descreve os dados uma vez: quais tabelas entram, como elas se juntam, quais campos existem e quais métricas são oficiais. Um widget é uma pergunta feita a um modelo (ou a um SQL) mais o gráfico que responde.\n\nMexeu no modelo, todos os widgets que dependem dele acompanham. Mexeu no widget, só aquele card muda."
+      },
+      "draftVsPublished": {
+        "title": "Rascunho ou publicado?",
+        "body": "Todo dashboard tem um rascunho — o que você edita, salvo sozinho a cada mudança — e versões publicadas, que ficam congeladas.\n\nQuem só visualiza, o embed e os links públicos sempre veem a última versão publicada. Enquanto você não publicar, ninguém fora dos editores vê o que você mexeu."
+      },
+      "filterBinding": {
+        "title": "Como o filtro global chega em cada card",
+        "body": "Um filtro do dashboard precisa saber a qual campo de cada card ele se aplica. Por padrão a ligação é pelo nome: um filtro \"country\" alimenta o campo ou o parâmetro \"country\".\n\nQuando os nomes não batem, você define a ligação card a card — ou marca o card como ignorado, e ele fica imune àquele filtro."
+      },
+      "embedLockedParams": {
+        "title": "Parâmetros travados no embed",
+        "body": "No embed, os parâmetros travados viajam dentro do JWT que o seu servidor assina: o navegador não consegue alterá-los.\n\nÉ assim que se faz segurança por linha — trave \"tenant_id\" no token e cada cliente vê só o que é dele. Os parâmetros liberados (allow) continuam ajustáveis por quem está vendo."
+      },
+      "cacheInheritance": {
+        "title": "De onde vem a política de cache",
+        "body": "A política cai em cascata: dashboard → conexão → organização → padrão do servidor. Vence o nível mais específico que tiver política própria; os de cima só valem quando o de baixo não diz nada.\n\nPor isso mudar a política da organização não altera um dashboard que já tem a dele."
+      },
+      "fanoutCardinality": {
+        "title": "Cardinalidade e contagem inflada",
+        "body": "Quando um join traz várias linhas da direita para cada linha da esquerda (um-para-muitos), somar um valor da esquerda conta ele repetido.\n\nDeclarar a cardinalidade do join deixa o mad-dash desduplicar por chave antes de agregar. Sem essa declaração ele prefere recusar a consulta a devolver um número inflado."
+      }
+    },
+    "empty": {
+      "seeExample": "Ver exemplo",
+      "clearSearch": "Limpar busca",
+      "clearFilters": "Limpar filtros",
+      "noResults": {
+        "title": "Nada encontrado para \"{{term}}\"",
+        "description": "Confira a grafia ou tente uma palavra mais curta. A busca olha nome e descrição."
+      },
+      "dashboards": {
+        "hint": "Um dashboard reúne vários widgets numa tela só, com filtros que valem para todos e um link para compartilhar com quem precisa ver."
+      },
+      "widgets": {
+        "hint": "Um widget é uma pergunta e o gráfico que responde. Ele vive sozinho e pode aparecer em quantos dashboards você quiser."
+      },
+      "models": {
+        "hint": "Um modelo descreve seus dados uma vez — tabelas, junções, campos e métricas oficiais — para que todo widget parta da mesma definição.",
+        "fromTable": "Criar a partir de uma tabela"
+      },
+      "collections": {
+        "hint": "Coleções são pastas para organizar dashboards, widgets e modelos — e o lugar onde se restringe o acesso de um grupo de conteúdo."
+      },
+      "snippets": {
+        "hint": "Snippets são pedaços de SQL que você reaproveita nos editores. Texto puro, sem execução automática."
+      },
+      "connections": {
+        "hint": "Uma conexão é o acesso de leitura ao seu banco. Ela fica guardada de forma criptografada e nunca é usada para escrever nada — tudo o que o mad-dash faz aqui é consultar."
+      },
+      "channels": {
+        "hint": "Um canal é para onde vão os alertas e os resumos agendados: um e-mail, um canal do Slack ou um webhook do seu sistema. Sem canal, os avisos ficam só dentro do mad-dash."
+      },
+      "timelines": {
+        "hint": "Uma linha do tempo marca datas importantes nos gráficos de tempo, para que uma queda apareça ao lado do deploy que a causou."
+      },
+      "trash": {
+        "noResultsDescription": "Nenhum item excluído bate com esse filtro. Itens ficam aqui pelo período de retenção antes de sumir de vez."
+      },
+      "canvas": {
+        "hint": "Comece adicionando um widget que você já salvou, ou um card de texto para dar contexto a quem vai ler."
+      },
+      "palette": {
+        "title": "Busque em tudo",
+        "description": "Dashboards, widgets, modelos, conexões e coleções — pelo nome ou pela descrição."
+      },
+      "widgetRows": {
+        "noData": "Sem dados",
+        "noDataHint": "A consulta rodou e não voltou nenhuma linha.",
+        "filtered": "Nenhuma linha com os filtros atuais",
+        "filteredHint": "Os filtros do dashboard excluíram tudo. Ajuste ou limpe os filtros para ver os dados.",
+        "clear": "Limpar filtros"
+      }
+    }
+  },
+  "shortcuts": {
+    "open": "Atalhos do teclado",
+    "title": "Atalhos do teclado",
+    "subtitle": "Pressione ? em qualquer tela para abrir esta lista.",
+    "then": "depois",
+    "contextual": "depende da tela",
+    "availableHere": "vale nesta tela",
+    "footnote": "Atalhos de letra são ignorados enquanto você digita em um campo ou no editor SQL. Os que usam ⌘/Ctrl funcionam em qualquer lugar.",
+    "groups": {
+      "navigate": "Navegar",
+      "create": "Criar",
+      "edit": "Editar e publicar",
+      "help": "Ajuda"
+    },
+    "items": {
+      "goDashboards": "Dashboards",
+      "goWidgets": "Widgets",
+      "goModels": "Modelos",
+      "goConnections": "Conexões",
+      "goExplore": "Explorar sem salvar",
+      "goBrowse": "Explorar dados",
+      "goLineage": "Linhagem",
+      "goTrash": "Lixeira",
+      "goSettings": "Configurações",
+      "goSetup": "Primeiros passos",
+      "create": "Criar nesta tela",
+      "save": "Salvar",
+      "publish": "Publicar",
+      "toggleMode": "Alternar rascunho e publicado",
+      "search": "Buscar em tudo",
+      "cheatSheet": "Mostrar os atalhos",
+      "escape": "Fechar o que estiver aberto"
+    }
+  },
+  "browse": {
+    "nav": "Explorar dados",
+    "cta": "Explorar dados",
+    "title": "Explorar dados",
+    "subtitle": "Veja as tabelas das suas conexões, espie as primeiras linhas e gere um dashboard em um clique.",
+    "errorTitle": "Não foi possível carregar suas conexões",
+    "errorDescription": "Tente de novo em alguns instantes.",
+    "noTables": "Nenhuma tabela nesta conexão.",
+    "empty": {
+      "title": "Nenhuma conexão ainda",
+      "description": "Conecte um banco de dados para começar a explorar suas tabelas.",
+      "action": "Conectar um banco"
+    },
+    "cold": {
+      "badge": "Não sincronizada",
+      "title": "Catálogo ainda não sincronizado",
+      "description": "Ainda não lemos a estrutura desta conexão, e nada está rodando agora. A sincronização automática roda a cada seis horas — ou agora, se você preferir.",
+      "action": "Sincronizar agora",
+      "syncing": "Lendo a estrutura da conexão…"
+    },
+    "pick": {
+      "title": "Escolha uma tabela",
+      "description": "Selecione uma tabela à esquerda para ver as primeiras linhas e o perfil das colunas."
+    },
+    "filters": {
+      "all": "Todas as conexões"
+    },
+    "search": {
+      "label": "Buscar tabelas e colunas",
+      "placeholder": "Buscar tabela ou coluna…",
+      "noResults": "Nenhuma tabela ou coluna com esse nome.",
+      "matchedColumns": "Colunas: {{columns}}"
+    },
+    "pagination": {
+      "previous": "Anterior",
+      "next": "Próxima",
+      "page": "Página {{page}} de {{total}}"
+    },
+    "table": {
+      "view": "Visão",
+      "columns_one": "{{count}} coluna",
+      "columns_other": "{{count}} colunas",
+      "rowEstimate_one": "~{{formatted}} linha",
+      "rowEstimate_other": "~{{formatted}} linhas"
+    },
+    "preview": {
+      "title_one": "Primeira linha",
+      "title_other": "Primeiras {{count}} linhas",
+      "empty": "Esta tabela está vazia.",
+      "truncated_one": "Mostrando só a primeira linha.",
+      "truncated_other": "Mostrando só as primeiras {{count}} linhas.",
+      "errorTitle": "Não foi possível ler esta tabela"
+    },
+    "profile": {
+      "title": "Perfil das colunas",
+      "column": "Coluna",
+      "type": "Tipo",
+      "nulls": "Vazios",
+      "distinct": "Distintos",
+      "range": "Intervalo",
+      "sampled": "Números aproximados, calculados sobre uma amostra de até {{rows}} linhas.",
+      "slow": "Esta tabela é cara de perfilar — atualizamos com menos frequência.",
+      "unavailable": "Perfil indisponível para esta tabela.",
+      "skippedWide": "Tabela larga demais para perfilar ({{columns}} colunas; o limite é {{max}})."
+    },
+    "types": {
+      "string": "texto",
+      "number": "número",
+      "date": "data",
+      "datetime": "data e hora",
+      "boolean": "booleano"
+    },
+    "actions": {
+      "createModel": "Criar modelo",
+      "xray": "Gerar dashboard",
+      "modelCreated": "Modelo “{{name}}” criado.",
+      "modelFailed": "Não foi possível criar o modelo."
+    },
+    "errors": {
+      "table_not_supported": "O nome desta tabela não pode ser usado por um modelo (use apenas letras, números e _).",
+      "no_usable_columns": "Nenhuma coluna desta tabela pode virar um campo de modelo.",
+      "xray_not_applicable": "Não há nada aqui que o Raio-X consiga desenhar."
+    },
+    "palette": {
+      "hint": "Ver tabelas e gerar um dashboard"
+    }
+  },
+  "xray": {
+    "generatedName": "Raio-X: {{table}}",
+    "progress": "Analisando colunas e montando os gráficos…",
+    "done": "Dashboard gerado.",
+    "failed": "Não foi possível gerar o dashboard.",
+    "discarded": "Dashboard gerado descartado.",
+    "discardFailed": "Não foi possível descartar.",
+    "banner": {
+      "title": "Gerado automaticamente — edite à vontade",
+      "fromTable": "Criado a partir da tabela {{table}}.",
+      "fromModel": "Criado a partir de um modelo existente.",
+      "discard": "Descartar"
+    },
+    "discardConfirm": {
+      "title": "Descartar o que foi gerado?",
+      "description_one": "Isso move o dashboard e {{count}} widget para a lixeira{{model}}.",
+      "description_other": "Isso move o dashboard e {{count}} widgets para a lixeira{{model}}.",
+      "withModel": ", junto com o modelo criado",
+      "cancel": "Cancelar",
+      "confirm": "Descartar"
+    },
+    "labels": {
+      "kpis": "Indicadores",
+      "rowCount": "Registros",
+      "overTime": "ao longo do tempo",
+      "by": "por",
+      "sample": "Amostra",
+      "sum": "Soma",
+      "avg": "Média",
+      "of": "de"
+    }
+  },
+  "lineage": {
+    "nav": "Linhagem",
+    "truncated": "Grafo truncado — mostrando só parte das dependências.",
+    "inferredNote": "Ligações tracejadas foram inferidas do SQL e podem estar incompletas.",
+    "showMore_one": "Mostrar mais {{count}}",
+    "showMore_other": "Mostrar mais {{count}}",
+    "page": {
+      "title": "Linhagem e dependências",
+      "subtitle": "De onde vêm os dados e o que depende deles.",
+      "search": "Buscar objeto",
+      "emptyTitle": "Nada mapeado ainda",
+      "emptyDescription": "Crie uma conexão e um modelo para o grafo começar a se formar."
+    },
+    "panel": {
+      "title": "Uso e dependências",
+      "openGraph": "Ver no grafo",
+      "downstream": "Usado por",
+      "upstream": "Depende de",
+      "emptyDownstream": "Nada depende disto",
+      "emptyDownstreamHint": "Você pode editar ou excluir sem quebrar nada.",
+      "error": "Não foi possível carregar as dependências."
+    },
+    "badge": {
+      "count_one": "{{count}} uso",
+      "count_other": "{{count}} usos",
+      "tooltip": "Ver quem usa isto"
+    },
+    "impact": {
+      "headline_one": "1 objeto depende disto",
+      "headline_other": "{{count}} objetos dependem disto"
+    },
+    "saveGuard": {
+      "title": "Isto vai quebrar widgets",
+      "description_one": "1 referência em uso deixa de existir com esta alteração:",
+      "description_other": "{{count}} referências em uso deixam de existir com esta alteração:",
+      "field": "Campo “{{name}}”",
+      "metric": "Métrica “{{name}}”",
+      "cancel": "Cancelar",
+      "confirm": "Salvar mesmo assim"
+    },
+    "graph": {
+      "zoomIn": "Aproximar",
+      "zoomOut": "Afastar",
+      "noMatches": "Nenhum objeto corresponde à busca.",
+      "ariaLabel_one": "Grafo de linhagem com 1 objeto",
+      "ariaLabel_other": "Grafo de linhagem com {{count}} objetos"
+    },
+    "layers": {
+      "source": "Origem",
+      "model": "Modelos",
+      "visual": "Visualizações",
+      "distribution": "Distribuição"
+    },
+    "types": {
+      "datasource_one": "Conexão",
+      "datasource_other": "Conexões",
+      "table_one": "Tabela",
+      "table_other": "Tabelas",
+      "dataset_one": "Modelo",
+      "dataset_other": "Modelos",
+      "field_one": "Campo",
+      "field_other": "Campos",
+      "metric_one": "Métrica",
+      "metric_other": "Métricas",
+      "widget_one": "Widget",
+      "widget_other": "Widgets",
+      "dashboard_one": "Dashboard",
+      "dashboard_other": "Dashboards",
+      "subscription_one": "Assinatura",
+      "subscription_other": "Assinaturas",
+      "alert_one": "Alerta",
+      "alert_other": "Alertas",
+      "publicLink_one": "Link público",
+      "publicLink_other": "Links públicos",
+      "embedToken_one": "Token de embed",
+      "embedToken_other": "Tokens de embed",
+      "share_one": "Compartilhamento",
+      "share_other": "Compartilhamentos"
+    }
+  },
+  "explore": {
+    "nav": "Explorar",
+    "title": "Explorar",
+    "source": {
+      "title": "De onde vem a pergunta?",
+      "subtitle": "Escolha um modelo pronto ou vá direto a uma tabela da conexão. Nada é salvo enquanto você explora.",
+      "models": "Modelos",
+      "tables": "Tabelas",
+      "noModels": "Nenhum modelo ainda",
+      "noModelsHint": "Crie um modelo em Modelos, ou explore uma tabela direto da conexão.",
+      "noConnections": "Nenhuma conexão ainda",
+      "noConnectionsHint": "Conecte um banco em Conexões para começar a explorar.",
+      "pickConnection": "Escolha uma conexão para ver as tabelas.",
+      "noTables": "Nenhuma tabela explorável nesta conexão."
+    },
+    "steps": {
+      "addFilter": "Filtrar",
+      "addGroup": "Agrupar",
+      "addAggregate": "Resumir",
+      "addSort": "Ordenar",
+      "addLimit": "Limitar",
+      "apply": "Aplicar",
+      "groupField": "Agrupar por",
+      "rawValues": "Valores exatos",
+      "metric": "Métrica",
+      "pickMetric": "Escolha a métrica",
+      "sortRef": "Ordenar por",
+      "pickRef": "Escolha o campo",
+      "sortDir": "Direção",
+      "desc": "Maior primeiro",
+      "asc": "Menor primeiro",
+      "limitRows": "Quantas linhas (máx. {{cap}})"
+    },
+    "trail": {
+      "label": "Passos da pergunta",
+      "source": "Origem",
+      "empty": "Nenhum passo ainda — comece filtrando ou agrupando.",
+      "edit": "Editar passo",
+      "remove": "Remover passo",
+      "keepUntilHere": "Manter só até aqui",
+      "groupBy": "Por {{field}}",
+      "groupByBucket": "Por {{field}} ({{bucket}})",
+      "limit": "Top {{n}}"
+    },
+    "viz": {
+      "label": "Visualização",
+      "table": "Tabela",
+      "bar": "Barras",
+      "line": "Linha",
+      "kpis": "KPIs",
+      "pivot": "Dinâmica",
+      "reasons": {
+        "pivotNeedsGroup": "Precisa de pelo menos um agrupamento.",
+        "pivotNeedsMetric": "Precisa de pelo menos uma métrica."
+      }
+    },
+    "result": {
+      "emptyTitle": "Faça a primeira pergunta",
+      "emptyDescription": "Agrupe por um campo ou resuma uma métrica para ver o resultado aqui.",
+      "loading": "Calculando…",
+      "meta": "{{rows}} linhas · {{ms}} ms",
+      "truncated": "resultado cortado no limite de linhas"
+    },
+    "drill": {
+      "clicked": "Você clicou em {{values}}",
+      "filterBy": "Filtrar por isto",
+      "seeDetail": "Ver detalhe",
+      "dismiss": "Cancelar"
+    },
+    "actions": {
+      "undo": "Desfazer",
+      "redo": "Refazer",
+      "share": "Copiar link da pergunta",
+      "newQuestion": "Começar de novo",
+      "openInBuilder": "Abrir no editor completo",
+      "save": "Salvar como widget",
+      "linkCopied": "Link copiado.",
+      "linkFailed": "Não foi possível copiar o link.",
+      "builderNeedsModel": "Salve o modelo desta tabela antes de abrir o editor completo."
+    },
+    "save": {
+      "title": "Salvar como widget",
+      "hint": "O widget nasce com exatamente a pergunta que está na tela.",
+      "promoteHint": "A tabela \"{{table}}\" também vira um modelo, para o widget ter onde se apoiar.",
+      "name": "Nome",
+      "dashboard": "Adicionar a um dashboard",
+      "noDashboard": "Não adicionar agora",
+      "cancel": "Cancelar",
+      "action": "Salvar",
+      "saving": "Salvando…",
+      "saved": "Widget salvo.",
+      "failed": "Não foi possível salvar.",
+      "defaultName": "Pergunta sobre {{source}}",
+      "tableUnavailable": "A tabela não está mais disponível nesta conexão.",
+      "noDataset": "Esta pergunta não tem modelo para salvar."
+    },
+    "fromWidget": {
+      "unsupported": "Este widget usa SQL — abra-o no editor completo.",
+      "action": "Explorar a partir deste widget"
+    },
+    "fromModel": {
+      "action": "Explorar este modelo"
+    },
+    "palette": {
+      "group": "Ações",
+      "hint": "Perguntar sem salvar"
+    }
+  },
+  "cache": {
+    "mode": {
+      "label": "Modo",
+      "inherit": "Herdar",
+      "off": "Sem cache",
+      "ttl": "Por tempo (TTL)",
+      "scheduled": "Agendado",
+      "inheritHelp": "Usa a política do nível acima. Nada é decidido aqui.",
+      "offHelp": "Toda visita executa a consulta no banco. Números sempre atuais, resposta sempre mais lenta.",
+      "ttlHelp": "A primeira visita executa a consulta e guarda o resultado. As seguintes leem o que está guardado até o tempo acabar — quem chegar depois disso paga a consulta de novo.",
+      "scheduledHelp": "O resultado guardado é servido até o aquecimento agendado substituí-lo. É o único modo em que ninguém espera por uma consulta fria."
+    },
+    "ttl": {
+      "label": "Validade (segundos)",
+      "help": "Quanto tempo um resultado pode ser reaproveitado. O servidor tem um teto próprio e nunca guarda por mais tempo que ele.",
+      "scheduledLabel": "Validade mínima (segundos)",
+      "scheduledHelp": "No modo agendado quem manda é o aquecimento: o resultado fica guardado até a próxima execução programada."
+    },
+    "schedule": {
+      "legend": "Quando aquecer",
+      "kind": "Frequência",
+      "kinds": {
+        "daily": "Todo dia",
+        "weekly": "Toda semana",
+        "monthly": "Todo mês"
+      },
+      "hour": "Hora",
+      "weekday": "Dia da semana",
+      "weekdays": {
+        "0": "Domingo",
+        "1": "Segunda",
+        "2": "Terça",
+        "3": "Quarta",
+        "4": "Quinta",
+        "5": "Sexta",
+        "6": "Sábado"
+      },
+      "monthday": "Dia do mês",
+      "timezone": "Fuso horário",
+      "help": "O horário é lido no fuso escolhido, então continua no mesmo relógio quando o horário de verão muda. Precisa do agendador rodando (php artisan schedule:work)."
+    },
+    "effective": {
+      "label": "Em vigor:",
+      "inheritedFrom": "herdada: {{level}}",
+      "setHere": "definida aqui"
+    },
+    "levels": {
+      "widget": "do widget",
+      "dashboard": "do painel",
+      "datasource": "da conexão",
+      "organization": "da organização",
+      "default": "padrão do servidor"
+    },
+    "summary": {
+      "off": "sem cache",
+      "ttl": "guardar por {{seconds}}s",
+      "scheduled": "agendado (aquecimento periódico)"
+    },
+    "save": "Salvar",
+    "saving": "Salvando…",
+    "saved": "Política de cache salva.",
+    "organization": {
+      "title": "Cache de resultados",
+      "subtitle": "O padrão que todo painel e toda conexão herdam quando não dizem nada.",
+      "hint": "Vale para a organização inteira.",
+      "adminOnly": "Só administradores podem alterar o padrão da organização.",
+      "notes": {
+        "precedence": "Quem manda é o nível mais específico: widget, depois painel, depois conexão, depois organização.",
+        "scheduler": "O modo agendado precisa do agendador e de um worker de fila rodando.",
+        "ceiling": "O servidor tem um teto de validade (MD_CACHE_MAX_TTL) que nenhuma política ultrapassa."
+      }
+    },
+    "datasource": {
+      "title": "Cache",
+      "subtitle": "Vale para todo painel que lê desta conexão e não tenha política própria.",
+      "hint": "Herdado por todos os widgets desta conexão.",
+      "unsaved": "Salve a conexão para definir uma política de cache."
+    },
+    "dashboard": {
+      "button": "Cache",
+      "title": "Cache deste painel",
+      "subtitle": "Quanto tempo os resultados deste painel podem ser reaproveitados — e quando aquecê-los.",
+      "hint": "Vale para todos os widgets deste painel."
+    },
+    "warm": {
+      "title": "Aquecimento",
+      "help": "Renderiza agora todas as células da versão publicada, para que a próxima pessoa a abrir o painel já encontre tudo pronto.",
+      "button": "Aquecer agora",
+      "running": "Aquecendo…",
+      "done": "{{count}} célula(s) aquecida(s).",
+      "partial": "{{warmed}} de {{total}} células aquecidas — as demais falharam.",
+      "never": "Ainda não foi aquecido.",
+      "lastAt": "Último aquecimento: {{at}}.",
+      "result": "{{warmed}} de {{total}} aquecidas, {{failed}} com falha."
+    },
+    "health": {
+      "title": "Saúde do cache",
+      "subtitle": "Proporção de acertos e tempo médio por célula, por painel.",
+      "empty": "Nenhuma renderização registrada no período.",
+      "unknown": "Painel removido",
+      "renders": "{{hits}} do cache · {{misses}} executadas",
+      "hitRate": "{{percent}}% do cache",
+      "avgRender": "{{ms}} ms/célula"
+    }
+  },
+  "datasets": {
+    "materialization": {
+      "title": "Materialização",
+      "subtitle": "Grava o resultado deste modelo em uma tabela gerenciada e passa a responder as consultas a partir dela.",
+      "save": "Salvar materialização",
+      "saving": "Salvando…",
+      "saved": "Materialização salva.",
+      "refreshNow": "Atualizar agora",
+      "refreshing": "Atualizando…",
+      "refreshed": "Atualizado: {{rows}} linha(s).",
+      "failed": "A última atualização falhou:",
+      "rows": "{{rows}} linha(s) na última execução.",
+      "mode": {
+        "label": "Modo",
+        "off": "Consultar a fonte",
+        "table": "Materializar em tabela",
+        "offHelp": "Toda consulta vai direto ao banco de origem.",
+        "tableHelp": "Uma execução programada copia o modelo para a tabela gerenciada; enquanto os dados estiverem frescos, toda consulta é respondida por ela."
+      },
+      "schedule": {
+        "legend": "Quando atualizar",
+        "kind": "Frequência",
+        "kinds": {
+          "daily": "Todo dia",
+          "weekly": "Toda semana",
+          "monthly": "Todo mês"
+        },
+        "hour": "Hora",
+        "weekday": "Dia da semana",
+        "weekdays": {
+          "0": "Domingo",
+          "1": "Segunda",
+          "2": "Terça",
+          "3": "Quarta",
+          "4": "Quinta",
+          "5": "Sexta",
+          "6": "Sábado"
+        },
+        "monthday": "Dia do mês",
+        "timezone": "Fuso horário"
+      },
+      "badge": {
+        "live": "Dados ao vivo",
+        "at": "Dados de {{at}}",
+        "stale": "Desatualizado desde {{at}}"
+      },
+      "notes": {
+        "routing": "Enquanto os dados estiverem frescos, todos os widgets deste modelo leem a tabela materializada.",
+        "fallback": "Se a atualização falhar ou os dados passarem do limite de idade, as consultas voltam automaticamente para a fonte.",
+        "params": "Modelos com parâmetro obrigatório não podem ser materializados: cada valor descreve um recorte diferente."
+      }
+    }
+  },
+  "rollups": {
+    "title": "Pré-agregações",
+    "subtitle": "Guarde um resumo deste modelo — receita por mês e país, por exemplo — e responda os gráficos a partir dele, sem varrer a tabela de fatos.",
+    "new": "Nova pré-agregação",
+    "empty": "Nenhuma pré-agregação ainda. Uma pré-agregação guarda só os totais que os painéis pedem: costumam ser milhares de linhas no lugar de milhões.",
+    "loadFailed": "Não foi possível carregar as pré-agregações.",
+    "summary": "{{metrics}} por {{dimensions}}",
+    "refreshNow": "Atualizar agora",
+    "refreshed": "Atualizada: {{rows}} linha(s).",
+    "edit": "Editar",
+    "delete": "Excluir",
+    "deleteConfirm": "Excluir a pré-agregação \"{{name}}\"? As consultas voltam a ler o modelo completo.",
+    "deleted": "Pré-agregação excluída.",
+    "failed": "A última atualização falhou:",
+    "neverRun": "Ainda não foi construída — nenhuma consulta é respondida por ela.",
+    "lastRun": "{{rows}} linha(s) · atualizada em {{at}}",
+    "saved": "Pré-agregação salva.",
+    "saving": "Salvando…",
+    "save": "Salvar",
+    "cancel": "Cancelar",
+    "answeredBy": "respondido por pré-agregação (dados de {{at}})",
+    "badge": {
+      "never": "Nunca construída",
+      "at": "Dados de {{at}}",
+      "stale": "Desatualizada desde {{at}}"
+    },
+    "grains": {
+      "day": "dia",
+      "week": "semana",
+      "month": "mês",
+      "quarter": "trimestre",
+      "year": "ano"
+    },
+    "schedule": {
+      "daily": "Todo dia",
+      "weekly": "Toda semana",
+      "monthly": "Todo mês"
+    },
+    "weekdays": {
+      "0": "Domingo",
+      "1": "Segunda",
+      "2": "Terça",
+      "3": "Quarta",
+      "4": "Quinta",
+      "5": "Sexta",
+      "6": "Sábado"
+    },
+    "suggestion": {
+      "sentence_one": "{{count}} widget consulta {{metrics}} por {{dimensions}}; criar esta pré-agregação",
+      "sentence_other": "{{count}} widgets consultam {{metrics}} por {{dimensions}}; criar esta pré-agregação",
+      "accept": "Criar"
+    },
+    "form": {
+      "name": "Nome",
+      "namePlaceholder": "Receita mensal por país",
+      "metrics": "Métricas",
+      "metricsHelp": "Somas, contagens, mínimos e máximos podem ser guardados; a média é reconstruída a partir da soma e da contagem.",
+      "metricUnsupported": "contagem distinta não pode ser pré-agregada",
+      "dimensions": "Dimensões",
+      "dimensionsHelp": "Uma consulta só é respondida pela pré-agregação se todas as dimensões pedidas estiverem guardadas aqui.",
+      "time": "Dimensão de tempo",
+      "timeField": "Campo de data",
+      "timeNone": "Sem dimensão de tempo",
+      "grain": "Granularidade",
+      "grainHelp": "Responde consultas por: {{grains}}.",
+      "schedule": "Quando atualizar",
+      "scheduleKind": "Frequência",
+      "scheduleHour": "Hora",
+      "scheduleWeekday": "Dia da semana",
+      "scheduleMonthday": "Dia do mês",
+      "scheduleTimezone": "Fuso horário",
+      "rebuildNotice": "Mudar o que é guardado apaga os dados atuais; use “Atualizar agora” em seguida."
+    },
+    "notes": {
+      "matching": "A pré-agregação só responde quando o resultado é comprovadamente o mesmo: dimensões guardadas, métricas somáveis e filtros expressáveis. Qualquer dúvida vai para o modelo completo, sem alarde.",
+      "grain": "Granularidade só sobe: um resumo diário responde semana, mês, trimestre e ano; um mensal nunca responde por dia. Semanas não viram meses (uma semana ISO atravessa a virada do mês).",
+      "refused": "Contagem distinta, mediana e percentil nunca são respondidas por pré-agregação — o valor de um grupo não diz nada sobre o valor do grupo maior."
+    },
+    "verdict": {
+      "answering_one": "Respondendo {{count}} consulta deste modelo.",
+      "answering_other": "Respondendo {{count}} consultas deste modelo.",
+      "unused": "Não usada pelas consultas atuais porque"
+    },
+    "reasons": {
+      "stale": "os dados guardados estão velhos demais para responder — atualize-a.",
+      "definition_changed": "o modelo mudou depois que ela foi construída; atualize-a para que volte a valer.",
+      "time_dimension_raw": "as consultas pedem a data exata, e ela só guarda a data arredondada pela granularidade.",
+      "dimension_missing": "as consultas agrupam ou filtram por um campo que ela não guarda; inclua esse campo nas dimensões.",
+      "bucket_on_plain_dimension": "as consultas pedem um período sobre um campo guardado sem granularidade; defina-o como dimensão de tempo.",
+      "bucket_not_derivable": "as consultas pedem um período que não sai da granularidade guardada; guarde uma granularidade menor.",
+      "metric_unknown": "as consultas usam uma métrica que o modelo não define mais.",
+      "metric_missing": "as consultas pedem uma métrica que ela não guarda; inclua essa métrica.",
+      "metric_not_additive": "as consultas usam uma métrica que não pode ser pré-agregada (contagem distinta, mediana ou percentil).",
+      "metric_filter": "as consultas filtram por uma métrica, e o valor re-agregado não garante o mesmo resultado.",
+      "filter_time_unaligned": "as consultas filtram por datas que não caem no começo nem no fim dos períodos guardados.",
+      "filter_not_covered": "as consultas filtram por um campo que ela não guarda; inclua esse campo nas dimensões.",
+      "rollup_filter_not_applied": "ela foi construída com um filtro fixo que as consultas não repetem, então cobre menos linhas do que elas pedem.",
+      "order_by_derived": "as consultas ordenam por uma média, que é reconstruída a partir da soma e da contagem.",
+      "unknown": "o servidor recusou por um motivo que esta versão do estúdio ainda não conhece."
+    }
+  },
+  "mobile": {
+    "nav": {
+      "open": "Abrir menu",
+      "label": "Navegação"
+    },
+    "filters": {
+      "open": "Filtros",
+      "title": "Filtros",
+      "done": "Pronto",
+      "active_one": "{{count}} filtro ativo",
+      "active_other": "{{count}} filtros ativos"
+    },
+    "preview": {
+      "label": "Pré-visualizar como",
+      "desktop": "Computador",
+      "tablet": "Tablet",
+      "phone": "Celular"
+    }
+  },
+  "notifications": {
+    "subscriptions": {
+      "button": "Assinaturas",
+      "title": "Assinaturas por e-mail",
+      "description": "Envie este dashboard por e-mail em uma programação.",
+      "tableOnlyNotice": "Os e-mails levam um resumo em tabela — gráficos não são enviados como imagem.",
+      "empty": "Nenhuma assinatura ainda.",
+      "new": "Nova assinatura",
+      "editTitle": "Editar assinatura",
+      "closeForm": "Fechar formulário",
+      "saved": "Assinatura salva",
+      "deleted": "Assinatura excluída",
+      "nextRun": "Próximo: {{date}}",
+      "lastSent": "Último envio: {{date}}",
+      "toggle": "Ativar assinatura {{schedule}}",
+      "edit": "Editar assinatura {{schedule}}",
+      "delete": "Excluir assinatura {{schedule}}",
+      "enabledLabel": "Ativa"
+    },
+    "alerts": {
+      "button": "Alertas",
+      "title": "Alertas de limite",
+      "description": "Receba um e-mail quando este widget cruzar um valor.",
+      "descriptionFor": "Receba um e-mail quando “{{widget}}” cruzar um valor.",
+      "empty": "Nenhum alerta ainda.",
+      "new": "Novo alerta",
+      "editTitle": "Editar alerta",
+      "closeForm": "Fechar formulário",
+      "saved": "Alerta salvo",
+      "deleted": "Alerta excluído",
+      "lastTriggered": "Último disparo: {{date}}",
+      "lastValue": "Último valor: {{value}}",
+      "cooldownSummary": "intervalo {{minutes}} min",
+      "toggle": "Ativar alerta {{condition}}",
+      "edit": "Editar alerta {{condition}}",
+      "delete": "Excluir alerta {{condition}}",
+      "enabledLabel": "Ativo",
+      "metricLabel": "Métrica",
+      "metricPlaceholder": "receita",
+      "metricHint": "Coluna do resultado, série do gráfico ou rótulo de KPI deste widget.",
+      "aggregationLabel": "Agregação",
+      "operatorLabel": "Condição",
+      "thresholdLabel": "Limite",
+      "cooldownLabel": "Intervalo mínimo (minutos)",
+      "cooldownHint": "Enquanto durar, uma condição que continua verdadeira não envia novo e-mail."
+    },
+    "schedule": {
+      "kindLabel": "Frequência",
+      "hourLabel": "Horário",
+      "weekdayLabel": "Dia da semana",
+      "monthdayLabel": "Dia do mês",
+      "timezoneLabel": "Fuso horário",
+      "dailyAt": "Todo dia às {{hour}}",
+      "weeklyAt": "Toda {{day}} às {{hour}}",
+      "monthlyAt": "Dia {{day}} de cada mês às {{hour}}",
+      "kind": {
+        "daily": "Diária",
+        "weekly": "Semanal",
+        "monthly": "Mensal"
+      }
+    },
+    "weekday": {
+      "0": "domingo",
+      "1": "segunda-feira",
+      "2": "terça-feira",
+      "3": "quarta-feira",
+      "4": "quinta-feira",
+      "5": "sexta-feira",
+      "6": "sábado"
+    },
+    "operator": {
+      "gt": "maior que",
+      "gte": "maior ou igual a",
+      "lt": "menor que",
+      "lte": "menor ou igual a",
+      "eq": "igual a"
+    },
+    "aggregation": {
+      "first": "primeira linha",
+      "max": "máximo",
+      "min": "mínimo",
+      "sum": "soma"
+    },
+    "recipients": {
+      "label": "Destinatários",
+      "placeholder": "nome@empresa.com",
+      "hint": "Pressione Enter para adicionar. Até {{max}} endereços.",
+      "invalid": "“{{email}}” não é um endereço válido.",
+      "tooMany": "No máximo {{max}} destinatários.",
+      "remove": "Remover {{email}}"
+    },
+    "errors": {
+      "loadFailed": "Não foi possível carregar a lista.",
+      "saveFailed": "Não foi possível salvar.",
+      "noRecipients": "Adicione ao menos um destinatário.",
+      "noDestination": "Adicione ao menos um destinatário ou um canal.",
+      "noMetric": "Escolha a métrica a monitorar.",
+      "badThreshold": "Informe um limite numérico."
+    }
+  },
+  "channels": {
+    "title": "Notificações",
+    "subtitle": "Para onde as assinaturas e os alertas são enviados: e-mail, Slack ou um webhook seu.",
+    "empty": {
+      "title": "Nenhum canal ainda",
+      "description": "Crie um para mandar alertas ao Slack, por e-mail ou para um sistema seu."
+    },
+    "loadFailed": "Não foi possível carregar os canais.",
+    "saveFailed": "Não foi possível salvar o canal.",
+    "new": "Novo canal",
+    "editTitle": "Editar canal",
+    "saved": "Canal salvo",
+    "deleted": "Canal excluído",
+    "readOnly": "Só administradores podem criar ou alterar canais.",
+    "nameLabel": "Nome",
+    "namePlaceholder": "ex.: Time de vendas",
+    "typeLabel": "Tipo",
+    "enabledLabel": "Ativo",
+    "toggle": "Ativar canal {{name}}",
+    "edit": "Editar canal {{name}}",
+    "delete": "Excluir canal {{name}}",
+    "deleteTitle": "Excluir este canal?",
+    "deleteBody": "“{{name}}” para de receber notificações. As assinaturas e os alertas continuam existindo — só perdem esse destino.",
+    "type": {
+      "email": "E-mail",
+      "slack": "Slack",
+      "webhook": "Webhook"
+    },
+    "typeHint": {
+      "email": "Uma lista de endereços reutilizável. Recebe o resumo em tabela e os anexos.",
+      "slack": "Uma URL de incoming webhook do Slack. A mensagem leva os números principais e um link.",
+      "webhook": "Um endpoint seu. Recebe um JSON assinado em HMAC-SHA256 no cabeçalho X-MadDash-Signature."
+    },
+    "urlLabel": "URL",
+    "urlHintSlack": "Crie em api.slack.com › Incoming Webhooks. Começa com https://hooks.slack.com/services/.",
+    "urlHintWebhook": "Endpoint que vai receber o POST. Prefira https://.",
+    "urlKeep": "Em branco mantém a URL atual — ela nunca é exibida de volta.",
+    "secretLabel": "Segredo de assinatura",
+    "secretHint": "Entra no HMAC-SHA256 do corpo (cabeçalho X-MadDash-Signature). Em branco, o servidor gera um para você.",
+    "secretRotate": "Gerar um segredo novo",
+    "secretOnce": "Copie agora: este segredo aparece uma única vez e não pode ser lido depois.",
+    "secretCopy": "Copiar segredo",
+    "test": "Enviar teste",
+    "testing": "Enviando…",
+    "testOk": "Teste entregue com sucesso.",
+    "testFailed": "Falhou: {{error}}",
+    "health": {
+      "never": "Nenhum envio ainda.",
+      "last": "Último envio: {{date}}",
+      "failed": "Falhou em {{date}}: {{error}}"
+    },
+    "picker": {
+      "label": "Canais",
+      "none": "Nenhum canal configurado. Crie um em Configurações › Notificações.",
+      "loadFailed": "Não foi possível carregar os canais.",
+      "delivery": "Slack e webhooks recebem os números principais e um link; os anexos vão só por e-mail.",
+      "count_one": "{{count}} canal",
+      "count_other": "{{count}} canais"
+    },
+    "attachments": {
+      "label": "Anexos",
+      "csv": "CSV — um arquivo por widget",
+      "xlsx": "XLSX — uma planilha com uma aba por widget",
+      "hint": "Gerados no servidor e anexados só aos envios por e-mail. Se passarem do limite de tamanho, o e-mail chega com o link do dashboard no lugar do arquivo."
+    }
+  },
+  "common": {
+    "appName": "mad-dash",
+    "loading": "Carregando…",
+    "save": "Salvar",
+    "cancel": "Cancelar",
+    "close": "Fechar",
+    "delete": "Excluir",
+    "edit": "Editar",
+    "create": "Criar",
+    "search": "Buscar",
+    "confirm": "Confirmar",
+    "back": "Voltar",
+    "retry": "Tentar novamente",
+    "actions": "Ações",
+    "empty": "Nada por aqui ainda",
+    "comingSoon": "Esta tela chega em um próximo milestone.",
+    "theme": {
+      "label": "Tema",
+      "light": "Claro",
+      "dark": "Escuro",
+      "system": "Sistema"
+    },
+    "language": {
+      "label": "Idioma",
+      "ptBR": "Português (Brasil)",
+      "en": "English",
+      "es": "Español"
+    },
+    "nav": {
+      "dashboards": "Dashboards",
+      "widgets": "Widgets",
+      "models": "Modelos",
+      "connections": "Conexões",
+      "settings": "Configurações"
+    },
+    "sidebar": {
+      "collapse": "Recolher menu",
+      "expand": "Expandir menu"
+    },
+    "user": {
+      "profile": "Perfil",
+      "logout": "Sair"
+    },
+    "routes": {
+      "dashboards": "Dashboards",
+      "dashboardView": "Dashboard",
+      "dashboardEdit": "Editar dashboard",
+      "dashboardVersions": "Versões do dashboard",
+      "widgets": "Widgets",
+      "widgetNew": "Novo widget",
+      "widgetEdit": "Editar widget",
+      "models": "Modelos",
+      "modelNew": "Novo modelo",
+      "modelView": "Modelo",
+      "connections": "Conexões",
+      "connectionNew": "Nova conexão",
+      "connectionView": "Conexão",
+      "settings": "Configurações",
+      "notFound": "Página não encontrada"
+    },
+    "notFound": {
+      "title": "404",
+      "description": "A página que você procura não existe.",
+      "action": "Ir para dashboards"
+    },
+    "collections": {
+      "label": "Coleções",
+      "all": "Todos",
+      "none": "Sem coleção",
+      "new": "Nova coleção",
+      "move": "Mover para coleção…",
+      "moved": "Movido para “{{name}}”",
+      "removed": "Removido da coleção",
+      "empty": "Nenhuma coleção ainda",
+      "create": {
+        "title": "Nova coleção",
+        "description": "Coleções agrupam dashboards, widgets e modelos. Cada item pertence a uma coleção por vez.",
+        "name": "Nome",
+        "namePlaceholder": "ex.: Financeiro",
+        "color": "Cor",
+        "submit": "Criar coleção"
+      },
+      "edit": {
+        "title": "Editar coleção",
+        "action": "Editar coleção {{name}}"
+      },
+      "delete": {
+        "title": "Excluir esta coleção?",
+        "description": "A coleção é removida. Os dashboards, widgets e modelos são mantidos e ficam sem coleção.",
+        "action": "Excluir coleção {{name}}"
+      },
+      "colors": {
+        "blue": "Azul",
+        "teal": "Turquesa",
+        "amber": "Âmbar",
+        "violet": "Violeta",
+        "pink": "Rosa",
+        "green": "Verde",
+        "red": "Vermelho",
+        "slate": "Cinza"
+      }
+    },
+    "access": {
+      "title": "Acesso",
+      "description": "Restrinja quem enxerga este item e libere membros específicos.",
+      "restrict": "Restringir acesso",
+      "restrictHint": "Quando ativado, apenas os membros liberados enxergam este item.",
+      "members": "Membros liberados",
+      "membersEmpty": "Nenhum outro membro nesta organização.",
+      "adminsAlwaysSee": "Administradores e proprietários sempre enxergam tudo.",
+      "save": "Salvar acesso",
+      "saved": "Acesso atualizado.",
+      "loadFailed": "Não foi possível carregar as permissões.",
+      "restrictedBadge": "Acesso restrito"
+    },
+    "palette": {
+      "title": "Buscar",
+      "open": "Buscar",
+      "shortcut": "⌘K",
+      "placeholder": "Buscar dashboards, widgets, modelos…",
+      "hint": "Digite pelo menos {{count}} caracteres.",
+      "empty": "Nenhum resultado encontrado.",
+      "groups": {
+        "dashboards": "Dashboards",
+        "widgets": "Widgets",
+        "datasets": "Modelos",
+        "datasources": "Conexões",
+        "collections": "Coleções"
+      }
+    },
+    "settings": {
+      "title": "Configurações",
+      "subtitle": "Pessoas e convites desta organização.",
+      "members": {
+        "title": "Membros",
+        "subtitle": "Quem já pode acessar esta organização.",
+        "empty": "Nenhum membro ainda.",
+        "role": "Papel",
+        "roleFor": "Papel de {{name}}",
+        "remove": "Remover",
+        "removed": "{{name}} foi removido.",
+        "roles": {
+          "owner": "Dono",
+          "admin": "Administrador",
+          "editor": "Editor",
+          "viewer": "Leitor"
+        }
+      },
+      "invitations": {
+        "title": "Convites pendentes",
+        "subtitle": "Pessoas convidadas por e-mail que ainda não entraram.",
+        "invite": "Convidar por e-mail",
+        "inviteHint": "Enviamos um link de uso único que expira em 7 dias.",
+        "email": "E-mail",
+        "send": "Enviar convite",
+        "sending": "Enviando…",
+        "sent": "Convite enviado para {{email}}.",
+        "resend": "Reenviar",
+        "resent": "Convite reenviado para {{email}}.",
+        "revoke": "Cancelar",
+        "revoked": "Convite para {{email}} foi cancelado.",
+        "empty": "Nenhum convite pendente.",
+        "expiresOn": "expira em {{date}}",
+        "errors": {
+          "already_member": "Esta pessoa já é membro.",
+          "already_invited": "Este endereço já tem um convite pendente."
+        }
+      }
+    }
+  },
+  "auth": {
+    "login": {
+      "title": "Entrar",
+      "subtitle": "Acesse seu espaço de trabalho",
+      "email": "E-mail",
+      "password": "Senha",
+      "submit": "Entrar",
+      "submitting": "Entrando…",
+      "noAccount": "Não tem uma conta?",
+      "registerLink": "Criar conta",
+      "or": "ou",
+      "ssoSubmit": "Entrar com {{label}}",
+      "samlSubmit": "Entrar com {{name}}"
+    },
+    "register": {
+      "title": "Criar conta",
+      "subtitle": "Comece a montar seus dashboards",
+      "name": "Nome",
+      "organizationName": "Nome da organização",
+      "email": "E-mail",
+      "password": "Senha",
+      "passwordConfirmation": "Confirmar senha",
+      "submit": "Criar conta",
+      "submitting": "Criando…",
+      "haveAccount": "Já tem uma conta?",
+      "loginLink": "Entrar"
+    },
+    "validation": {
+      "nameRequired": "Informe seu nome",
+      "organizationRequired": "Informe o nome da organização",
+      "emailInvalid": "Informe um e-mail válido",
+      "passwordMin": "A senha precisa de pelo menos 8 caracteres",
+      "passwordMismatch": "As senhas não coincidem"
+    },
+    "sessionExpired": "Sua sessão expirou. Entre novamente.",
+    "sso": {
+      "completing": "Concluindo o login…",
+      "completingHint": "Validando a resposta do seu provedor de identidade.",
+      "failedTitle": "Falha no login",
+      "failedHint": "Não foi possível concluir o login único.",
+      "backToLogin": "Voltar para o login"
+    },
+    "invite": {
+      "loading": "Abrindo o convite…",
+      "loadingHint": "Verificando se este link ainda é válido.",
+      "invalidTitle": "Convite indisponível",
+      "invalidHint": "Este link expirou, foi cancelado ou já foi usado. Peça um novo.",
+      "backToLogin": "Voltar para o login",
+      "title": "Entrar em {{organization}}",
+      "alreadyMemberTitle": "Você já faz parte de {{organization}}",
+      "alreadyMemberHint": "Nada a fazer aqui — entre para abrir seu espaço.",
+      "mismatchHint": "Este convite foi enviado para {{invited}}, mas você está conectado como {{current}}.",
+      "switchAccount": "Trocar de conta",
+      "joinHint": "Você vai entrar em {{organization}} como {{role}}.",
+      "join": "Entrar na organização",
+      "joining": "Entrando…",
+      "signInHint": "{{email}} já tem uma conta. Entre para aceitar o convite.",
+      "signIn": "Entrar",
+      "createHint": "Crie sua conta para {{email}} e entre como {{role}}.",
+      "create": "Criar conta e entrar",
+      "creating": "Criando…",
+      "email": "E-mail",
+      "name": "Nome",
+      "password": "Senha",
+      "roles": {
+        "admin": "administrador",
+        "editor": "editor",
+        "viewer": "leitor"
+      }
+    }
+  },
+  "connections": {
+    "title": "Conexões",
+    "subtitle": "Bancos de dados conectados à sua organização",
+    "new": "Nova conexão",
+    "upload": {
+      "button": "Enviar CSV",
+      "title": "Enviar CSV",
+      "description": "Vire uma planilha em uma tabela consultável. O arquivo vai para a base \"Uploads\" da organização.",
+      "dropzone": "Arraste o arquivo aqui ou escolha abaixo",
+      "choose": "Escolher arquivo",
+      "fileLabel": "Arquivo CSV",
+      "limits": "CSV até 10 MB, 200.000 linhas.",
+      "tooBig": "Arquivo maior que 10 MB. Divida o arquivo ou use uma conexão.",
+      "tableLabel": "Nome da tabela",
+      "tableHint": "Letras minúsculas, números e _ (até 40 caracteres).",
+      "tableInvalid": "Use apenas letras minúsculas, números e _ (até 40 caracteres).",
+      "modeLabel": "Se a tabela já existir",
+      "modeCreate": "Criar nova",
+      "modeCreateHint": "Falha se já existir uma tabela com esse nome.",
+      "modeReplace": "Substituir",
+      "modeReplaceHint": "Apaga e recria apenas esta tabela.",
+      "previewTitle": "Prévia ({{count}} linhas)",
+      "previewHint": "Prévia local aproximada — o servidor reprocessa o arquivo e define os tipos.",
+      "submit": "Enviar",
+      "success": "Tabela {{table}} criada com {{rows}} linhas.",
+      "openSource": "Abrir conexão",
+      "error": "Não foi possível enviar o arquivo."
+    },
+    "empty": {
+      "title": "Nenhuma conexão",
+      "description": "Conecte MySQL, PostgreSQL ou SQLite para começar a consultar seus dados.",
+      "action": "Conectar banco"
+    },
+    "fields": {
+      "name": "Nome",
+      "engine": "Motor",
+      "mode": "Modo de conexão",
+      "host": "Host",
+      "port": "Porta",
+      "database": "Banco de dados",
+      "username": "Usuário",
+      "password": "Senha",
+      "readOnly": "Somente leitura",
+      "encrypt": "Criptografar conexão",
+      "trustServerCertificate": "Confiar no certificado do servidor",
+      "secure": "Usar HTTPS",
+      "sqlitePath": "Caminho do arquivo",
+      "sshHost": "Host SSH",
+      "sshPort": "Porta SSH",
+      "sshUser": "Usuário SSH",
+      "sshPassword": "Senha SSH",
+      "sshPrivateKey": "Chave privada SSH",
+      "sshUseKey": "Autenticar com chave privada",
+      "dataset": "Dataset",
+      "projectId": "Projeto (GCP)",
+      "location": "Localização",
+      "maxBytesBilled": "Limite de bytes por consulta",
+      "serviceAccount": "Credencial da conta de serviço (JSON)",
+      "account": "Identificador da conta",
+      "schema": "Schema",
+      "warehouse": "Warehouse",
+      "role": "Role",
+      "privateKey": "Chave privada RSA",
+      "keyPassphrase": "Senha da chave privada"
+    },
+    "test": "Testar conexão",
+    "testing": "Testando…",
+    "testSuccess": "Conexão OK",
+    "testFailure": "Falha na conexão",
+    "schema": "Esquema",
+    "refreshSchema": "Atualizar esquema",
+    "deleteConfirm": {
+      "title": "Excluir conexão?",
+      "description": "Widgets que usam esta conexão vão parar de funcionar."
+    },
+    "engines": {
+      "mysql": "MySQL",
+      "pgsql": "PostgreSQL",
+      "sqlite": "SQLite",
+      "sqlsrv": "SQL Server",
+      "clickhouse": "ClickHouse",
+      "bigquery": "BigQuery",
+      "snowflake": "Snowflake"
+    },
+    "status": {
+      "online": "Online",
+      "offline": "Offline",
+      "unknown": "Não verificada"
+    },
+    "card": {
+      "lastChecked": "Testada em {{date}}",
+      "neverChecked": "Nunca testada",
+      "ssh": "SSH",
+      "readOnly": "somente leitura",
+      "restricted": "Acesso restrito"
+    },
+    "tabs": {
+      "connection": "Conexão",
+      "schema": "Esquema"
+    },
+    "form": {
+      "createTitle": "Nova conexão",
+      "editTitle": "Editar conexão",
+      "namePlaceholder": "Produção · Loja",
+      "sqlitePathHint": "Caminho do arquivo .sqlite no servidor, dentro do diretório permitido.",
+      "sqlsrvOptionsHint": "TLS do SQL Server. Confie no certificado apenas quando o servidor usa um certificado autoassinado em uma rede que você controla.",
+      "clickhouseOptionsHint": "O ClickHouse é acessado por HTTP. Ative o HTTPS quando o servidor expõe um endpoint TLS — a porta padrão muda de 8123 para 8443.",
+      "warehouseReadOnlyHint": "BigQuery e Snowflake não têm modo somente leitura no servidor, então o mad-dash bloqueia qualquer statement que não seja um SELECT — sempre, independente do interruptor abaixo. Use também uma conta com permissão apenas de leitura.",
+      "projectIdHint": "Em branco usa o projeto do arquivo de credencial.",
+      "locationHint": "Região do dataset (US, EU, southamerica-east1). O BigQuery recusa ler um dataset de outra região.",
+      "maxBytesBilledHint": "Em branco usa o limite do servidor. O BigQuery cobra por bytes lidos: acima do limite a consulta é recusada antes de rodar.",
+      "maxBytesBilledPreview": "Limite por consulta: {{size}}. Acima disso a consulta é recusada antes de rodar — nada é cobrado.",
+      "accountHint": "Ex.: minhaorg-minhaconta ou xy12345.sa-east-1.aws (sem .snowflakecomputing.com).",
+      "snowflakeCaseHint": "O Snowflake converte nomes sem aspas para MAIÚSCULAS. Escreva o nome como está no banco, ou entre aspas duplas para preservar maiúsculas e minúsculas.",
+      "serviceAccountHint": "Arquivo JSON da conta de serviço. Precisa dos papéis BigQuery Data Viewer no dataset e BigQuery Job User no projeto.",
+      "privateKeyHint": "Chave privada RSA em PEM (PKCS#8). A metade pública vai em ALTER USER … SET RSA_PUBLIC_KEY.",
+      "keyPassphraseHint": "Só para chave privada criptografada. Deixe em branco se a chave não tem senha.",
+      "credentialUpload": "Enviar arquivo",
+      "credentialLoaded": "Credencial carregada ({{size}}) — oculta por segurança",
+      "credentialClear": "Remover",
+      "credentialSaved": "•••••••• (credencial salva)",
+      "credentialKeepHint": "Deixe em branco para manter a credencial atual.",
+      "secretSaved": "•••••••• (senha salva)",
+      "secretKeepHint": "Deixe em branco para manter a senha atual.",
+      "sshKeySaved": "•••••••• (chave salva)",
+      "sshKeyKeepHint": "Deixe em branco para manter a chave atual.",
+      "sshSection": "Túnel SSH",
+      "sshEnabled": "ativo",
+      "sshSectionHint": "Conecte a bancos atrás de firewall através de um servidor SSH.",
+      "readOnlyHint": "Recomendado: bloqueia INSERT/UPDATE/DELETE nas consultas desta conexão.",
+      "submitCreate": "Criar conexão",
+      "submitSave": "Salvar alterações",
+      "submitting": "Salvando…",
+      "created": "Conexão criada",
+      "saved": "Alterações salvas",
+      "deleted": "Conexão excluída",
+      "notFound": "Conexão não encontrada."
+    },
+    "validation": {
+      "nameRequired": "Informe um nome",
+      "databaseRequired": "Informe o banco de dados",
+      "hostRequired": "Informe o host",
+      "usernameRequired": "Informe o usuário",
+      "portInvalid": "Porta inválida (1–65535)",
+      "sshHostRequired": "Informe o host SSH",
+      "sshUserRequired": "Informe o usuário SSH",
+      "credentialsRequired": "Envie ou cole o JSON da conta de serviço",
+      "privateKeyRequired": "Envie ou cole a chave privada",
+      "accountRequired": "Informe o identificador da conta",
+      "maxBytesBilledInvalid": "Informe o limite em bytes (apenas números)"
+    },
+    "testHint": "Executa DNS, TCP, conexão e uma consulta trivial no banco.",
+    "testSteps": {
+      "dns": "DNS",
+      "tcp": "TCP",
+      "connect": "Conexão",
+      "query": "Consulta"
+    },
+    "testReasons": {
+      "auth_failed": "Falha na autenticação — o servidor recusou as credenciais.",
+      "tls_failed": "Falha no handshake TLS — confira o certificado e o modo SSL.",
+      "host_unresolved": "Não foi possível resolver o nome do host.",
+      "connection_refused": "Conexão recusada — confira a porta e se o servidor aceita clientes remotos.",
+      "timed_out": "Tempo esgotado — confira a rota de rede e o firewall no caminho.",
+      "unknown_database": "Conectou, mas o banco ou schema não existe para este usuário.",
+      "permission_denied": "Conectou, mas este usuário não tem permissão para executar a consulta."
+    },
+    "schemaTree": {
+      "filter": "Filtrar tabelas e colunas",
+      "empty": "Nenhuma tabela encontrada.",
+      "refreshing": "Atualizando…",
+      "cachedSynced": "Esquema em cache · sincronizado {{ago}}",
+      "synced": "Esquema sincronizado {{ago}}",
+      "tables": "{{n}} tabelas",
+      "rows": "{{n}} linhas",
+      "nullable": "null"
+    }
+  },
+  "settings": {
+    "sso": {
+      "title": "Login único (SAML + SCIM)",
+      "subtitle": "Deixe as pessoas entrarem pelo provedor de identidade da empresa e permita que ele crie e remova contas aqui automaticamente.",
+      "providers": "Provedores:",
+      "oidc": "OIDC {{state}}",
+      "saml": "SAML {{state}}",
+      "on": "ligado",
+      "off": "desligado",
+      "incomplete": "incompleto",
+      "unusableTitle": "SAML ligado, mas a tela de login ainda não oferece",
+      "unusableBody": "Falta {{missing}}. Sem isso não há como validar uma asserção, então o botão de SSO não aparece em /login.",
+      "missing": {
+        "entityId": "o Entity ID do IdP",
+        "ssoUrl": "a URL de SSO do IdP",
+        "certificate": "pelo menos um certificado do IdP"
+      },
+      "oidcHint": "O OIDC é configurado no servidor (variáveis MD_OIDC_*). O SAML é configurado aqui, por organização.",
+      "enabled": "Login SAML ligado.",
+      "disabled": "Login SAML desligado.",
+      "enableLabel": "Ligar o login SAML",
+      "enableHelp": "Ligue só depois que o teste abaixo passar. A partir daí, qualquer pessoa do seu diretório consegue entrar.",
+      "escapeHatch": "O login por senha continua funcionando sempre — não existe como desligá-lo, então um certificado errado nunca tranca você do lado de fora. Pelo terminal também dá para rodar: php artisan mad-dash:sso-disable",
+      "generateKeypair": "Gerar par de chaves do provedor de serviço",
+      "rotateKeypair": "Trocar par de chaves do provedor de serviço",
+      "keypairGenerated": "Par de chaves gerado. Envie o metadata de novo no seu provedor de identidade.",
+      "copy": "Copiar {{field}}",
+      "roles": {
+        "owner": "Dono",
+        "admin": "Administrador",
+        "editor": "Editor",
+        "viewer": "Leitor"
+      },
+      "sp": {
+        "title": "Cole isto no seu provedor de identidade",
+        "subtitle": "Ou importe o arquivo de metadata abaixo e pule a digitação.",
+        "entityId": "Entity ID (Audience)",
+        "acsUrl": "URL do ACS (Reply URL)",
+        "loginUrl": "URL de entrada",
+        "download": "Baixar metadata do SP",
+        "downloadHint": "Todo provedor grande consegue importar este arquivo."
+      },
+      "form": {
+        "metadata": "Metadata do provedor de identidade",
+        "metadataHelp": "Cole o XML publicado pelo seu provedor, ou envie o arquivo. Todos os campos abaixo se preenchem sozinhos.",
+        "metadataPlaceholder": "<EntityDescriptor …>",
+        "parse": "Ler metadata",
+        "parsing": "Lendo…",
+        "upload": "Enviar arquivo",
+        "pendingCertificates": "{{count}} certificado pronto para salvar",
+        "pendingCertificates_other": "{{count}} certificados prontos para salvar",
+        "metadataApplied": "Metadata lido — {{count}} certificado encontrado. Confira e salve.",
+        "metadataApplied_other": "Metadata lido — {{count}} certificados encontrados. Confira e salve.",
+        "idpEntityId": "Entity ID do provedor de identidade",
+        "idpSsoUrl": "URL de sign-on",
+        "nameIdFormat": "Formato do NameID",
+        "requestBinding": "Binding da requisição",
+        "bindingRedirect": "HTTP-Redirect",
+        "bindingPost": "HTTP-POST",
+        "attributes": "Mapeamento de atributos",
+        "attributesHelp": "Quais atributos da asserção trazem o e-mail, o nome e os grupos. Deixe em branco para usar os padrões de sempre.",
+        "attribute": {
+          "email": "E-mail",
+          "name": "Nome",
+          "groups": "Grupos"
+        },
+        "roles": "Grupo para papel",
+        "rolesHelp": "Quem está em dois grupos mapeados fica com o papel mais alto. Grupos sem mapeamento caem no papel padrão, e nenhum grupo consegue conceder Dono.",
+        "rolesEmpty": "Nenhum mapeamento ainda — todo mundo entra com o papel padrão.",
+        "roleFor": "Papel de {{group}}",
+        "removeGroup": "Remover {{group}}",
+        "newGroup": "Nome do grupo no seu diretório",
+        "addGroup": "Adicionar",
+        "defaultRole": "Papel padrão",
+        "security": "Segurança",
+        "wantAssertionsSigned": "Exigir asserção assinada",
+        "wantAssertionsSignedHelp": "Deixe ligado. Uma asserção sem assinatura é um login que qualquer um forja.",
+        "wantResponseSigned": "Exigir resposta assinada",
+        "wantResponseSignedHelp": "Alguns provedores assinam a resposta inteira em vez da asserção. Ligue só se o seu fizer isso.",
+        "signAuthnRequests": "Assinar nossas requisições",
+        "signAuthnRequestsHelp": "Precisa do par de chaves do provedor de serviço abaixo. Poucos provedores exigem.",
+        "allowIdpInitiated": "Permitir entrada iniciada pelo provedor",
+        "allowIdpInitiatedHelp": "Deixa as pessoas começarem pelo ícone do app no portal do provedor. É um pouco mais fraco, porque a resposta não fica amarrada a um pedido nosso.",
+        "jitProvisioning": "Criar contas no primeiro acesso",
+        "jitProvisioningHelp": "Desligado, só entra quem o SCIM já criou.",
+        "clockSkew": "Tolerância de relógio (segundos)",
+        "clockSkewHelp": "O quanto o relógio do provedor pode divergir do nosso. 60 é o normal; 300 é o máximo.",
+        "save": "Salvar conexão",
+        "saving": "Salvando…",
+        "saved": "Conexão salva.",
+        "trusted": "{{count}} certificado confiável",
+        "trusted_other": "{{count}} certificados confiáveis"
+      },
+      "test": {
+        "open": "Testar conexão",
+        "title": "Testar a conexão SAML",
+        "subtitle": "O que dá para conferir sem falar com o provedor — e, se você tiver, uma resposta de verdade.",
+        "sample": "Cole um SAMLResponse real (opcional)",
+        "sampleHelp": "Copie o SAMLResponse em base64 da aba de rede do navegador depois de um login que falhou. A gente diz exatamente qual verificação recusou.",
+        "validate": "Validar esta resposta",
+        "expiringSoon": "Um certificado vence em menos de 30 dias — já adicione o novo, os dois funcionam ao mesmo tempo.",
+        "probeOk": "A resposta é válida.",
+        "probeFailed": "A resposta foi recusada:",
+        "probeEmail": "E-mail: {{email}}",
+        "probeRole": "Papel que essa pessoa receberia: {{role}}",
+        "probeGroups": "Grupos: {{groups}}",
+        "probeSigned": "Assinado: {{elements}}",
+        "checks": {
+          "entityId": "Entity ID do provedor preenchido",
+          "ssoUrl": "URL de sign-on preenchida e em https",
+          "certificate": "Certificado de assinatura configurado",
+          "certificateValidity": "Pelo menos um certificado ainda é válido",
+          "signaturePolicy": "Assinatura obrigatória",
+          "appUrl": "Esta instalação responde em https",
+          "spKeypair": "Existe par de chaves quando as requisições são assinadas"
+        },
+        "fix": {
+          "entityId": "Copie do metadata do seu provedor (o atributo entityID).",
+          "ssoUrl": "Use a URL de sign-on HTTP-Redirect ou HTTP-POST, em https.",
+          "certificate": "Importe o metadata acima, ou cole o certificado de assinatura.",
+          "certificateValidity": "Todos os certificados configurados venceram. Adicione o atual.",
+          "signaturePolicy": "Ligue \"Exigir asserção assinada\" — uma asserção sem assinatura pode ser forjada.",
+          "appUrl": "Ajuste o APP_URL para o endereço https; os provedores recusam reply URL em http puro.",
+          "spKeypair": "Gere o par de chaves do provedor de serviço, ou desligue \"Assinar nossas requisições\"."
+        }
+      },
+      "scim": {
+        "title": "Provisionamento SCIM",
+        "subtitle": "Deixe seu diretório criar, atualizar e — o mais importante — remover contas aqui automaticamente.",
+        "baseUrl": "URL base do SCIM",
+        "tokens": "Tokens",
+        "newToken": "Novo token",
+        "newTokenHint": "Dê o nome do sistema que vai usar. O segredo aparece uma única vez.",
+        "tokenName": "Nome",
+        "mint": "Criar token",
+        "minting": "Criando…",
+        "empty": "Nenhum token ainda. Crie um e cole no seu diretório.",
+        "lastUsed": "Último uso: {{at}}",
+        "revoke": "Revogar",
+        "revokeTitle": "Revogar este token?",
+        "revokeBody": "\"{{name}}\" para de funcionar na hora, e o provisionamento por ele também para.",
+        "revealTitle": "Token SCIM",
+        "revealHint": "Copie agora — ele fica guardado com hash e não dá para mostrar de novo. Para trocar, crie um segundo token, aponte o diretório para ele e só então revogue este.",
+        "revealDone": "Pronto"
+      },
+      "members": {
+        "title": "Pessoas neste espaço",
+        "subtitle": "De onde veio cada acesso e se ele ainda está valendo.",
+        "empty": "Ninguém aqui ainda.",
+        "person": "Pessoa",
+        "role": "Papel",
+        "source": "Origem",
+        "status": "Situação",
+        "active": "Ativa",
+        "deactivated": "Desprovisionada",
+        "sources": {
+          "local": "Local",
+          "saml": "SAML",
+          "scim": "SCIM"
+        },
+        "page": "Página {{page}} de {{pages}} — {{total}} pessoas",
+        "previous": "Anterior",
+        "next": "Próxima"
+      }
+    },
+    "organization": {
+      "title": "Organização",
+      "subtitle": "Preferências que valem para todo mundo nesta organização.",
+      "timezone": {
+        "label": "Fuso horário",
+        "help": "Os agrupamentos por data — dia, semana e mês nos gráficos — são calculados neste fuso horário.",
+        "search": "Buscar um fuso horário…",
+        "noMatch": "Nenhum fuso horário corresponde à busca.",
+        "clear": "Sem fuso horário (sem conversão)",
+        "cleared": "Fuso horário removido — as datas não são mais convertidas.",
+        "saved": "Fuso horário definido como {{zone}}.",
+        "unset": "Não definido — sem conversão.",
+        "loading": "Carregando fusos horários…",
+        "narrow": "Mostrando {{shown}} de {{total}} — continue digitando para refinar.",
+        "adminOnly": "Apenas administradores podem alterar o fuso horário da organização.",
+        "assumesUtc": "Isto pressupõe que os bancos conectados guardam as datas em UTC.",
+        "unsetMeaning": "Deixar em branco significa nenhuma conversão: as datas são agrupadas exatamente como estão armazenadas.",
+        "sqliteNote": "Fontes de dados SQLite não suportam conversão de fuso horário e ignoram esta configuração."
+      },
+      "locale": {
+        "label": "Idioma de publicação",
+        "help": "O idioma que os links públicos e os iframes incorporados falam. Não é o idioma do estúdio — esse cada pessoa escolhe no topo da tela.",
+        "unset": "Não definido — cada visitante lê no idioma do navegador dele.",
+        "cleared": "Idioma de publicação removido — vale o navegador de quem abrir.",
+        "saved": "Idioma de publicação definido como {{language}}.",
+        "clear": "Sem idioma definido (usar o navegador do visitante)",
+        "adminOnly": "Apenas administradores podem alterar o idioma de publicação.",
+        "notStudio": "Não muda o estúdio: cada membro continua lendo no idioma que escolheu.",
+        "unsetMeaning": "Sem definição, um link público aparece no idioma do navegador de quem abre — que pode não ser o idioma do dashboard.",
+        "override": "Quem compartilha o link pode forçar outro idioma acrescentando ?lang=en (ou pt, es) no fim da URL.",
+        "names": {
+          "pt-BR": "Português (Brasil)",
+          "en": "Inglês",
+          "es": "Espanhol"
+        }
+      }
+    },
+    "usage": {
+      "title": "Uso",
+      "subtitle": "O que a organização realmente abre — visualizações, renderizações e por qual canal.",
+      "period": {
+        "label": "Período",
+        "days": "Últimos {{days}} dias"
+      },
+      "tiles": {
+        "views": "Visualizações de painéis",
+        "renders": "Renderizações de widgets",
+        "activeUsers": "Usuários ativos"
+      },
+      "chart": {
+        "label": "Visualizações e renderizações por dia",
+        "views": "Visualizações",
+        "renders": "Renderizações",
+        "day": "{{date}}: {{views}} visualizações, {{renders}} renderizações"
+      },
+      "channels": {
+        "studio": "Studio",
+        "embed": "Incorporado",
+        "public": "Link público"
+      },
+      "viewCount": "{{views}} visualizações",
+      "dashboards": {
+        "title": "Painéis mais vistos",
+        "empty": "Nenhuma visualização registrada neste período.",
+        "lastViewed": "Última visualização: {{date}}",
+        "deleted": "(excluído)",
+        "unknown": "Painel removido"
+      },
+      "users": {
+        "title": "Quem mais visualiza",
+        "empty": "Nenhuma visualização identificada neste período.",
+        "unknown": "Usuário removido"
+      },
+      "footnote": "Os dias são agrupados em UTC. Leituras por link público e incorporado são anônimas e não contam como usuários ativos."
+    },
+    "mcp": {
+      "title": "MCP — agentes externos",
+      "subtitle": "Conecte o Claude Code (ou outro cliente MCP) para criar widgets, montar dashboards e gerar links.",
+      "endpoint": "Endpoint",
+      "copy": "Copiar",
+      "cli": "Adicionar no Claude Code",
+      "snippet": "Ou cole no .mcp.json",
+      "orgHint": "O token já carrega a organização ({{name}}) — o cliente não precisa mandar nada além dele.",
+      "tokens": "Tokens",
+      "newToken": "Novo token",
+      "empty": "Nenhum token ainda. Crie um para conectar o Claude Code.",
+      "lastUsed": "Último uso: {{at}}",
+      "defaultScope": "Escopo padrão (sem apagar)",
+      "toolCount": "{{count}} ferramenta liberada",
+      "toolCount_other": "{{count}} ferramentas liberadas",
+      "logs": "Log",
+      "revoke": "Revogar",
+      "revokeTitle": "Revogar este token?",
+      "revokeBody": "O token \"{{name}}\" para de funcionar na hora. Quem estiver usando perde o acesso.",
+      "newTokenHint": "Dê um nome e escolha o que este agente pode fazer.",
+      "tokenName": "Nome",
+      "tokenNamePlaceholder": "Claude Code — meu notebook",
+      "allowedTools": "Ferramentas liberadas",
+      "allowedToolsHint": "Começa no conjunto seguro. As destrutivas ficam de fora até você marcar.",
+      "destructive": "apaga",
+      "create": "Criar token",
+      "createFailed": "Não foi possível criar o token.",
+      "secretTitle": "Seu token",
+      "secretHint": "Copie agora — ele não aparece de novo.",
+      "secretWarning": "Este é o único momento em que o token é exibido. O servidor guarda só o hash; se perder, crie outro.",
+      "secretDone": "Copiei, pode fechar",
+      "logsTitle": "Chamadas de \"{{name}}\"",
+      "logsHint": "Tudo que este token chamou, inclusive o que foi recusado.",
+      "logsEmpty": "Este token ainda não foi usado."
+    }
+  },
+  "models": {
+    "title": "Modelos",
+    "subtitle": "Camada semântica sobre suas conexões",
+    "new": "Novo modelo",
+    "empty": {
+      "title": "Nenhum modelo",
+      "description": "Modele tabelas, joins e métricas uma vez; reuse em todos os widgets.",
+      "action": "Criar modelo"
+    },
+    "tabs": {
+      "tables": "Tabelas",
+      "joins": "Joins",
+      "fields": "Campos",
+      "metrics": "Métricas",
+      "preview": "Pré-visualização",
+      "sql": "SQL"
+    },
+    "fields": {
+      "name": "Nome",
+      "label": "Rótulo",
+      "type": "Tipo",
+      "table": "Tabela",
+      "expression": "Expressão",
+      "semanticType": "Tipo semântico",
+      "currency": "Moeda"
+    },
+    "primaryTable": "Tabela principal",
+    "addTable": "Adicionar tabela",
+    "addJoin": "Adicionar join",
+    "calculatedField": "Campo calculado",
+    "namedMetric": "Métrica nomeada",
+    "preview": "Pré-visualizar",
+    "deleteConfirm": {
+      "title": "Excluir modelo?",
+      "description": "Widgets baseados neste modelo vão quebrar."
+    },
+    "card": {
+      "tables_one": "{{count}} tabela",
+      "tables_other": "{{count}} tabelas",
+      "fields_one": "{{count}} campo",
+      "fields_other": "{{count}} campos",
+      "metrics_one": "{{count}} métrica",
+      "metrics_other": "{{count}} métricas",
+      "updated": "Atualizado {{date}}",
+      "delete": "Excluir {{name}}",
+      "sqlBase": "SQL"
+    },
+    "builder": {
+      "back": "Voltar aos modelos",
+      "nameLabel": "Nome do modelo",
+      "namePlaceholder": "Ex.: Vendas",
+      "descriptionLabel": "Descrição (opcional)",
+      "descriptionPlaceholder": "O que este modelo cobre?",
+      "datasource": "Conexão",
+      "pickDatasource": "Escolha uma conexão",
+      "saving": "Salvando…",
+      "created": "Modelo criado",
+      "saved": "Modelo salvo",
+      "notFound": "Modelo não encontrado.",
+      "unsaved": "Alterações não salvas",
+      "undo": "Desfazer",
+      "redo": "Refazer",
+      "issuesTitle": "Corrija antes de salvar",
+      "serverErrorTitle": "O servidor rejeitou o modelo",
+      "expressionAt": "linha {{line}}, coluna {{col}}"
+    },
+    "tables": {
+      "available": "Tabelas do schema",
+      "chosen": "Tabelas do modelo",
+      "searchPlaceholder": "Buscar tabelas…",
+      "noResults": "Nenhuma tabela corresponde à busca.",
+      "schemaError": "Não foi possível carregar o schema.",
+      "pickDatasourceFirst": "Escolha uma conexão para navegar pelas tabelas.",
+      "add": "Adicionar {{name}}",
+      "remove": "Remover {{alias}}",
+      "aliasLabel": "Alias de {{name}}",
+      "primary": "Principal",
+      "empty": "Adicione tabelas da esquerda para começar o modelo.",
+      "columns_one": "{{count}} coluna",
+      "columns_other": "{{count}} colunas",
+      "key": "Chave",
+      "keyToggle": "Usar {{column}} na chave de {{alias}}",
+      "keySuggested": "Usar a chave primária ({{columns}})",
+      "keyNoColumns": "Schema indisponível para sugerir colunas.",
+      "keyHint": "Identifica uma linha de {{name}} — usada para não duplicar somas em joins de várias linhas.",
+      "keyEmptyHint": "Sem chave: somas de {{name}} podem duplicar em joins de várias linhas."
+    },
+    "joins": {
+      "suggestedTitle": "Sugeridos pelas chaves estrangeiras",
+      "empty": "Nenhum join ainda. Toda tabela precisa se conectar à principal.",
+      "needTables": "Adicione pelo menos duas tabelas antes de criar joins.",
+      "leftTable": "Tabela da esquerda",
+      "rightTable": "Tabela da direita",
+      "leftColumn": "Coluna da esquerda",
+      "rightColumn": "Coluna da direita",
+      "type": "Tipo de join",
+      "types": {
+        "inner": "Inner",
+        "left": "Left",
+        "right": "Right"
+      },
+      "pickColumn": "Escolha uma coluna",
+      "addCondition": "Adicionar condição",
+      "removeCondition": "Remover condição",
+      "remove": "Remover join",
+      "cardinality": "Cardinalidade",
+      "cardinalities": {
+        "one": "1 linha (no máximo)",
+        "many": "Várias linhas"
+      },
+      "cardinalityHelp": {
+        "one": "Cada linha de {{left}} corresponde a no máximo uma linha de {{right}} — as somas não duplicam.",
+        "many": "Cada linha de {{left}} pode corresponder a várias de {{right}}, o que repete as linhas de {{left}}. As somas são calculadas sobre linhas únicas, usando a chave da tabela."
+      },
+      "cardinalitySuggested": "Sugerido pelo schema — confirme para gravar.",
+      "fanoutTitle": "Este modelo pode duplicar linhas",
+      "fanoutBody": "Um join de várias linhas repete as linhas de: {{aliases}}. Defina a chave dessas tabelas na aba Tabelas para que as somas não sejam contadas duas vezes.",
+      "fanoutSafeBadge": "Agregação segura contra duplicação",
+      "fanoutSafeDetail": "Linhas de {{aliases}} contadas uma única vez por grupo.",
+      "fanoutUnsafeBadge": "Pode duplicar: defina a chave da tabela"
+    },
+    "fieldList": {
+      "include": "Incluir {{name}}",
+      "calculatedTitle": "Campos calculados",
+      "calculatedEmpty": "Nenhum campo calculado ainda.",
+      "empty": "Escolha tabelas primeiro — as colunas aparecem aqui.",
+      "edit": "Editar {{name}}",
+      "remove": "Remover {{name}}",
+      "labelFor": "Rótulo de {{name}}",
+      "semanticTypeFor": "Tipo semântico de {{name}}",
+      "semanticTypeNone": "Sem tipo semântico",
+      "currencyFor": "Moeda de {{name}}"
+    },
+    "calc": {
+      "createTitle": "Novo campo calculado",
+      "editTitle": "Editar campo calculado",
+      "description": "Combine campos do modelo com uma expressão segura.",
+      "expressionPlaceholder": "price * quantity",
+      "expressionHint": "Referencie campos do modelo pelo nome. Funções: coalesce, round, concat, case/when…",
+      "issueAt": "linha {{line}}, coluna {{col}} —",
+      "submitCreate": "Adicionar campo",
+      "submitSave": "Salvar campo"
+    },
+    "metricsTab": {
+      "empty": "Nenhuma métrica ainda. Métricas nomeadas são agregações reutilizáveis.",
+      "aggLabel": "Agregação",
+      "fieldLabel": "Campo",
+      "pickField": "Escolha um campo",
+      "star": "Todas as linhas (*)",
+      "filterTitle": "Filtro (opcional)",
+      "filterHint": "Só linhas que atendem todas as condições contam para a métrica.",
+      "filterField": "Campo do filtro",
+      "filterOp": "Operador",
+      "filterValue": "Valor do filtro",
+      "valuePlaceholder": "Valor",
+      "addCondition": "Adicionar condição",
+      "removeCondition": "Remover condição",
+      "filterInvalid": "Complete as condições do filtro (campo e operador).",
+      "createTitle": "Nova métrica",
+      "editTitle": "Editar métrica",
+      "description": "Uma agregação reutilizável sobre os campos do modelo.",
+      "submitCreate": "Adicionar métrica",
+      "submitSave": "Salvar métrica",
+      "edit": "Editar {{name}}",
+      "remove": "Remover {{name}}",
+      "conditions_one": "{{count}} condição",
+      "conditions_other": "{{count}} condições",
+      "aggs": {
+        "sum": "Soma",
+        "avg": "Média",
+        "count": "Contagem",
+        "min": "Mínimo",
+        "max": "Máximo",
+        "countDistinct": "Contagem distinta"
+      },
+      "ops": {
+        "eq": "=",
+        "neq": "≠",
+        "gt": ">",
+        "gte": "≥",
+        "lt": "<",
+        "lte": "≤",
+        "in": "em",
+        "notIn": "fora de",
+        "like": "contém",
+        "isNull": "está vazio",
+        "notNull": "não está vazio"
+      }
+    },
+    "previewTab": {
+      "saveFirst": "Salve o modelo para rodar a pré-visualização.",
+      "dimensions": "Dimensões (até 2)",
+      "metrics": "Métrica",
+      "noFields": "Inclua campos para usar como dimensões.",
+      "noMetrics": "Crie uma métrica nomeada para pré-visualizar.",
+      "run": "Rodar pré-visualização",
+      "running": "Rodando…",
+      "empty": "Escolha uma métrica e rode para ver linhas de exemplo.",
+      "noRows": "Nenhuma linha retornada.",
+      "rowCount_one": "{{count}} linha",
+      "rowCount_other": "{{count}} linhas",
+      "truncated": "resultado truncado",
+      "errorCode": "Código"
+    },
+    "types": {
+      "string": "texto",
+      "number": "número",
+      "date": "data",
+      "datetime": "data e hora",
+      "boolean": "booleano"
+    },
+    "semanticTypes": {
+      "currency": "moeda",
+      "percent": "percentual",
+      "quantity": "quantidade",
+      "country": "país",
+      "url": "URL",
+      "email": "e-mail",
+      "identifier": "identificador"
+    },
+    "validation": {
+      "nameRequired": "Informe um nome para o modelo",
+      "identifier": "Use apenas letras, números e _ (não pode começar com número).",
+      "labelRequired": "Informe um rótulo",
+      "expressionRequired": "Informe uma expressão",
+      "fieldRequired": "Escolha um campo",
+      "tablesRequired": "Adicione pelo menos uma tabela",
+      "joinOnRequired": "Joins precisam de pelo menos um par de colunas",
+      "primaryUnknown": "A tabela principal não está entre as tabelas escolhidas",
+      "duplicateAlias": "Alias duplicado: {{alias}}",
+      "duplicateField": "Nome de campo duplicado: {{name}}",
+      "duplicateMetric": "Nome de métrica duplicado: {{name}}",
+      "unknownAlias": "Join referencia uma tabela que não está no modelo: {{alias}}",
+      "fieldTableUnknown": "O campo {{name}} referencia uma tabela que não está no modelo",
+      "metricFieldUnknown": "A métrica {{name}} referencia um campo desconhecido",
+      "filterFieldUnknown": "Um filtro na métrica {{name}} referencia um campo desconhecido",
+      "starOnlyCount": "O campo * só funciona com a agregação de contagem",
+      "unjoinedTables": "Tabelas não conectadas à principal: {{aliases}}",
+      "sqlRequired": "Escreva o SQL base do modelo",
+      "sqlFieldsRequired": "Execute o SQL e detecte pelo menos um campo",
+      "duplicateParam": "Parâmetro duplicado: {{name}}",
+      "paramUndeclared": "O parâmetro :{{name}} é usado no SQL mas não foi declarado",
+      "paramUnused": "O parâmetro :{{name}} está declarado mas não é usado no SQL",
+      "semanticTypeNumberOnly": "O tipo semântico {{semanticType}} só vale para campos numéricos",
+      "semanticTypeStringOnly": "O tipo semântico {{semanticType}} só vale para campos de texto",
+      "formatOptionsNeedSemanticType": "Escolha um tipo semântico antes de definir opções de formatação",
+      "formatOptionsNumericOnly": "Opções de formatação só valem para tipos semânticos numéricos (moeda, percentual, quantidade)",
+      "currencyNeedsCurrencyType": "A moeda só pode ser definida quando o tipo semântico é moeda",
+      "keyRequired": "Escolha ao menos uma coluna para a chave",
+      "keyTooWide": "A chave pode ter no máximo 8 colunas",
+      "keyDuplicate": "A chave não pode repetir colunas"
+    },
+    "modeChooser": {
+      "title": "Como você quer construir o modelo?",
+      "description": "A escolha vale só para este modelo e não muda depois de salvar.",
+      "visualTitle": "Visual (tabelas e joins)",
+      "visualDescription": "Escolha tabelas do schema e conecte-as com joins — sem escrever SQL.",
+      "sqlTitle": "Avançado (SQL)",
+      "sqlDescription": "Escreva o SQL base com parâmetros :nome; campos e métricas ficam por cima."
+    },
+    "sqlTab": {
+      "probe": "Executar / Detectar campos",
+      "pickDatasource": "Escolha uma conexão para executar.",
+      "paramsTitle": "Parâmetros",
+      "results": "Resultado (amostra)"
+    },
+    "params": {
+      "detected": "Detectados no SQL (clique para declarar):",
+      "empty": "Use :nome no SQL para criar parâmetros.",
+      "remove": "Remover parâmetro {{name}}",
+      "unused": "Não usado no SQL — remova ou use :nome na consulta.",
+      "typeFor": "Tipo de {{name}}",
+      "types": {
+        "string": "Texto",
+        "number": "Número",
+        "date": "Data"
+      },
+      "defaultFor": "Valor padrão de {{name}}",
+      "defaultPlaceholder": "Valor padrão (opcional)",
+      "required": "Obrigatório",
+      "requiredFor": "Obrigatório: {{name}}",
+      "hint": "Dica: WHERE (:x IS NULL OR coluna = :x) torna o parâmetro opcional."
+    },
+    "sqlFields": {
+      "columnsTitle": "Campos do resultado",
+      "empty": "Execute o SQL na aba SQL para detectar os campos.",
+      "columnRemoved": "A coluna {{column}} não existe mais no resultado — remova o campo ou ajuste o SQL."
+    }
+  },
+  "builder": {
+    "title": "Widgets",
+    "subtitle": "Visualizações reutilizáveis para seus dashboards",
+    "new": "Novo widget",
+    "untitled": "Widget sem título",
+    "back": "Voltar para widgets",
+    "nameLabel": "Nome do widget",
+    "empty": {
+      "title": "Nenhum widget",
+      "description": "Crie visualizações a partir de um modelo, SQL ou pivot.",
+      "action": "Criar widget"
+    },
+    "kinds": {
+      "model": "Modelo",
+      "sql": "SQL",
+      "pivot": "Tabela dinâmica"
+    },
+    "list": {
+      "delete": "Excluir {{name}}",
+      "noResults": "Nenhum widget corresponde à busca."
+    },
+    "chooser": {
+      "title": "Novo widget",
+      "description": "Escolha como consultar os dados.",
+      "sqlHint": "Escreva SQL e mapeie o resultado.",
+      "modelHint": "Monte a partir de um modelo semântico.",
+      "pivotHint": "Tabela dinâmica com subtotais.",
+      "comingSoon": "Em breve",
+      "datasource": "Conexão",
+      "pickDatasource": "Escolha a conexão",
+      "start": "Começar",
+      "dataset": "Modelo",
+      "pickDataset": "Escolha o modelo",
+      "noDatasets": "Nenhum modelo ainda.",
+      "createModel": "Criar um modelo"
+    },
+    "wells": {
+      "dimensions": "Dimensões",
+      "metrics": "Métricas",
+      "add": "Adicionar",
+      "searchColumn": "Buscar coluna…",
+      "noColumn": "Nenhuma coluna compatível.",
+      "reorder": "Reordenar",
+      "remove": "Remover {{name}}",
+      "empty": {
+        "dimension": "Arraste uma coluna de rótulo para cá.",
+        "metric": "Arraste colunas numéricas para cá."
+      },
+      "reasons": {
+        "metricNumeric": "Só colunas numéricas entram em Métricas.",
+        "metricNotDimension": "Métricas nomeadas só entram em Métricas."
+      },
+      "searchField": "Buscar campo…",
+      "noField": "Nenhum campo compatível.",
+      "settings": "Configurar {{name}}",
+      "missingRef": "Não existe mais no modelo — remova ou troque.",
+      "emptyModel": {
+        "dimension": "Arraste campos para agrupar por eles.",
+        "metric": "Arraste métricas ou campos numéricos."
+      }
+    },
+    "mapper": {
+      "resultColumns": "Colunas do resultado",
+      "runFirst": "Execute o SQL para ver as colunas."
+    },
+    "tabs": {
+      "viz": "Visualização",
+      "data": "Dados",
+      "sql": "SQL"
+    },
+    "sql": {
+      "run": "Executar",
+      "pickDatasource": "Escolha uma conexão para executar.",
+      "dirty": "SQL alterado — execute novamente para atualizar.",
+      "noColumns": "A consulta não retornou colunas.",
+      "noRows": "Nenhuma linha retornada.",
+      "rowCount_one": "{{count}} linha",
+      "rowCount_other": "{{count}} linhas",
+      "execMs": "{{ms}} ms",
+      "truncated": "resultado truncado"
+    },
+    "viz": {
+      "kpis": "KPIs",
+      "bar": "Barras",
+      "bars": "Barras múltiplas",
+      "line": "Linha",
+      "area": "Área",
+      "donut": "Rosca",
+      "gauge": "Medidor",
+      "funnel": "Funil",
+      "table": "Tabela",
+      "list": "Lista",
+      "progress": "Progresso",
+      "suggested": "Sugestão para os campos atuais",
+      "reasons": {
+        "needDimension": "Precisa de uma dimensão.",
+        "needMetric": "Precisa de pelo menos uma métrica.",
+        "singleMetric": "Aceita apenas uma métrica.",
+        "needTwoMetrics": "Precisa de pelo menos duas métricas.",
+        "needTemporal": "Precisa de uma dimensão de data."
+      },
+      "scatter": "Dispersão",
+      "combo": "Combinado",
+      "trend": "Tendência",
+      "stages": "Estágios"
+    },
+    "preview": {
+      "emptyTitle": "Sem pré-visualização ainda",
+      "emptyDescription": "Execute o SQL e mapeie as colunas para ver o widget.",
+      "goToSql": "Ir para o SQL",
+      "loading": "Carregando pré-visualização…",
+      "noData": "Nada para tabular ainda.",
+      "modelEmptyDescription": "Adicione campos às Dimensões ou Métricas para ver o widget.",
+      "pivotEmptyDescription": "Arraste um campo para Linhas e uma métrica para Valores."
+    },
+    "summary": {
+      "byDimension": "{{metrics}} por {{dimension}}",
+      "limit": "limite {{limit}}",
+      "params_one": "{{count}} parâmetro",
+      "params_other": "{{count}} parâmetros",
+      "notReady": "Execute o SQL e mapeie as colunas para montar o widget.",
+      "aggOf": "{{agg}} de {{metric}}",
+      "byDimensionOnly": "por {{dimension}}",
+      "topN": "top {{n}}",
+      "filters_one": "{{count}} filtro",
+      "filters_other": "{{count}} filtros",
+      "modelNotReady": "Adicione dimensões ou métricas para montar o widget.",
+      "pivotNotReady": "Adicione um campo em Linhas e uma métrica em Valores."
+    },
+    "prefs": {
+      "title": "Título",
+      "titlePlaceholder": "Título do widget",
+      "unit": "Unidade",
+      "showValues": "Mostrar valores",
+      "legend": "Legenda",
+      "legendAuto": "Automática",
+      "legendBottom": "Abaixo",
+      "legendRight": "À direita",
+      "legendOff": "Oculta",
+      "orientation": "Orientação",
+      "vertical": "Vertical",
+      "horizontal": "Horizontal",
+      "stacked": "Empilhado",
+      "min": "Mínimo",
+      "max": "Máximo",
+      "limit": "Limite de linhas",
+      "limitPlaceholder": "Padrão do servidor",
+      "format": "Formato",
+      "formatNone": "Sem formato",
+      "formatNumber": "Número",
+      "formatCurrency": "Moeda",
+      "formatPercent": "Percentual",
+      "decimals": "Decimais",
+      "pointSize": "Tamanho do ponto",
+      "dualAxis": "Eixo secundário para as linhas",
+      "seriesRoles": "Séries do combinado",
+      "roleBar": "Barra",
+      "roleLine": "Linha",
+      "target": "Meta",
+      "showPercent": "Mostrar percentual da meta",
+      "invert": "Queda é positiva",
+      "invertHint": "Para métricas em que subir é ruim (custo, churn).",
+      "zones": "Faixas do medidor",
+      "zoneWarn": "Limite de atenção",
+      "zoneGood": "Limite bom",
+      "groupBy": "Agrupar por",
+      "groupByNone": "Sem agrupamento",
+      "totals": "Subtotais (somar coluna)",
+      "grandTotal": "Linha de total geral",
+      "align": "Alinhamento das colunas",
+      "alignLeft": "Esquerda",
+      "alignRight": "Direita",
+      "alignOf": "Alinhamento de {{col}}",
+      "tableNeedsPreview": "Execute a consulta para escolher colunas.",
+      "compact": "Números compactos",
+      "compactHint": "28.119 vira 28,1 mil",
+      "cardLayout": "Layout do cartão",
+      "layoutPlain": "Simples",
+      "layoutKpi": "Cartão KPI",
+      "layoutBoxed": "Caixas",
+      "caption": "Legenda de comparação",
+      "captionPlaceholder": "vs mesmo período do mês ant.",
+      "sparkline": "Minigráfico",
+      "sparkLine": "Linha",
+      "sparkArea": "Área",
+      "sparkNone": "Nenhum",
+      "info": "Texto de ajuda (ⓘ)",
+      "infoPlaceholder": "O que esta métrica mede…",
+      "columns": "Colunas",
+      "columnsAuto": "auto",
+      "emptyText": "Placeholder vazio",
+      "accent": "Cor de destaque",
+      "seriesColors": "Cores das séries",
+      "itemColors": "Cores dos itens",
+      "color": "Cor",
+      "colorAuto": "Auto",
+      "colorCustom": "Cor personalizada",
+      "widthMode": "Largura das barras",
+      "widthLadder": "Escada (fixa)",
+      "widthValue": "Proporcional ao valor",
+      "indentPct": "Recuo por degrau (%)",
+      "annotate": "Anotação entre etapas",
+      "annotateRatio": "% da anterior",
+      "annotatePct": "Variação %",
+      "annotateDelta": "Diferença",
+      "annotateOff": "Nenhuma",
+      "gapLabel": "Entre {{from}} e {{to}}",
+      "stageNote": "Legenda entre {{from}} e {{to}}",
+      "stageNotePlaceholder": "da base histórica…"
+    },
+    "params": {
+      "detected": "Detectados no SQL (clique para declarar):",
+      "empty": "Use :nome no SQL para criar parâmetros de filtro.",
+      "remove": "Remover parâmetro {{name}}",
+      "unused": "Não usado no SQL — remova ou use :nome na consulta.",
+      "labelPlaceholder": "Rótulo do filtro",
+      "kind": "Tipo de campo",
+      "type": "Tipo de dado",
+      "kinds": {
+        "search": "Busca",
+        "select": "Seleção"
+      },
+      "types": {
+        "string": "Texto",
+        "number": "Número",
+        "date": "Data"
+      },
+      "defaultPlaceholder": "Valor padrão (opcional)",
+      "required": "Obrigatório",
+      "hint": "Dica: WHERE (:x IS NULL OR coluna = :x) torna o filtro opcional."
+    },
+    "rail": {
+      "datasource": "Conexão",
+      "pickDatasource": "Escolha a conexão",
+      "filter": "Filtrar tabelas…",
+      "schemaError": "Não foi possível carregar o esquema.",
+      "collapse": "Recolher",
+      "expand": "Expandir",
+      "insert": "Inserir {{name}} no editor",
+      "noTables": "Nenhuma tabela encontrada."
+    },
+    "panel": {
+      "data": "Dados",
+      "prefs": "Preferências",
+      "params": "Parâmetros",
+      "filters": "Filtros",
+      "interactions": "Interações"
+    },
+    "save": {
+      "action": "Salvar",
+      "saving": "Salvando…",
+      "saved": "Widget salvo",
+      "failed": "Não foi possível salvar.",
+      "unsaved": "Alterações não salvas",
+      "runFirst": "Execute o SQL antes de salvar.",
+      "runFirstChanged": "O SQL mudou — execute novamente antes de salvar.",
+      "addFieldsFirst": "Adicione ao menos um campo antes de salvar.",
+      "pivotNeedsRowsValues": "Adicione ao menos um campo em Linhas e uma métrica em Valores antes de salvar."
+    },
+    "leave": {
+      "title": "Descartar alterações?",
+      "description": "Há alterações não salvas neste widget.",
+      "stay": "Continuar editando",
+      "discard": "Descartar e sair"
+    },
+    "run": "Executar",
+    "preview_label": "Pré-visualização",
+    "vizType": "Tipo de visualização",
+    "addField": "Adicionar campo",
+    "undo": "Desfazer",
+    "redo": "Refazer",
+    "deleteConfirm": {
+      "title": "Excluir widget?",
+      "description": "Ele será removido dos dashboards que o usam."
+    },
+    "dataRail": {
+      "dataset": "Modelo",
+      "pickDataset": "Escolha o modelo",
+      "searchDataset": "Buscar modelo…",
+      "noDataset": "Nenhum modelo encontrado.",
+      "searchFields": "Buscar campos…  /",
+      "searchFieldsAria": "Buscar campos",
+      "noFields": "Nenhum campo corresponde à busca.",
+      "metricsGroup": "Métricas nomeadas",
+      "calculatedGroup": "Calculados",
+      "emptyDataset": "Este modelo ainda não tem campos.",
+      "openModel": "Abrir o modelo",
+      "addAria": "Adicionar {{name}}"
+    },
+    "dimension": {
+      "label": "Rótulo",
+      "bucket": "Agrupar data por",
+      "buckets": {
+        "day": "Dia",
+        "week": "Semana",
+        "month": "Mês",
+        "quarter": "Trimestre",
+        "year": "Ano"
+      },
+      "sample": "ex.: {{sample}}",
+      "sort": "Ordenar",
+      "sortNone": "Sem ordenação",
+      "sortFieldAsc": "{{field}} · crescente",
+      "sortFieldDesc": "{{field}} · decrescente",
+      "sortMetricDesc": "{{metric}} · maior primeiro",
+      "sortMetricAsc": "{{metric}} · menor primeiro",
+      "topN": "Top N",
+      "topNPlaceholder": "ex.: 10",
+      "topNHint": "Mostra só as N primeiras linhas após ordenar."
+    },
+    "metric": {
+      "expression": "{{agg}} de {{field}}",
+      "conditional": "Com filtro condicional definido no modelo.",
+      "namedNote": "Métrica definida no modelo — somente leitura aqui.",
+      "fieldNote": "Campo numérico — agregado como soma pelo servidor.",
+      "editInModel": "Editar no modelo →",
+      "aggs": {
+        "sum": "Soma",
+        "avg": "Média",
+        "count": "Contagem",
+        "min": "Mínimo",
+        "max": "Máximo",
+        "countDistinct": "Contagem distinta"
+      }
+    },
+    "modelFilters": {
+      "add": "Adicionar filtro",
+      "field": "Campo",
+      "pickField": "Escolha o campo",
+      "op": "Operador",
+      "value": "Valor",
+      "valueFrom": "De",
+      "valueTo": "Até",
+      "valueList": "Valores separados por vírgula",
+      "useParam": "Usar parâmetro",
+      "paramName": "nome_do_parametro",
+      "remove": "Remover filtro",
+      "empty": "Nenhum filtro. Filtre por qualquer campo do modelo.",
+      "ops": {
+        "eq": "=",
+        "neq": "≠",
+        "gt": ">",
+        "gte": "≥",
+        "lt": "<",
+        "lte": "≤",
+        "in": "em (lista)",
+        "between": "entre",
+        "contains": "contém",
+        "isNull": "é nulo"
+      }
+    },
+    "pivot": {
+      "zones": {
+        "rows": "Linhas",
+        "cols": "Colunas",
+        "values": "Valores"
+      },
+      "empty": {
+        "rows": "Arraste campos para as linhas.",
+        "cols": "Arraste campos para as colunas.",
+        "values": "Arraste métricas ou campos numéricos."
+      },
+      "reasons": {
+        "fieldsOnly": "Métricas nomeadas só entram em Valores.",
+        "valuesNumeric": "Só métricas ou campos numéricos entram em Valores.",
+        "duplicate": "Este campo já está na tabela.",
+        "rowsFull": "Máximo de 3 campos em Linhas.",
+        "colsFull": "Máximo de 2 campos em Colunas.",
+        "valuesFull": "Máximo de 5 valores."
+      },
+      "options": {
+        "rowSubtotals": "Subtotais de linha",
+        "rowTotals": "Totais de linha",
+        "colTotals": "Totais de coluna",
+        "grandTotal": "Total geral"
+      }
+    },
+    "interactions": {
+      "off": "Desligado",
+      "offDesc": "Cliques não fazem nada.",
+      "filter": "Filtrar este dashboard",
+      "dashboard": "Abrir um dashboard",
+      "url": "Abrir uma URL",
+      "preview": {
+        "filter": "Clicar em um ponto filtra o dashboard por {{keys}}.",
+        "dashboard": "Clicar em um ponto abre outro dashboard com {{keys}} aplicado.",
+        "url": "Clicar em um ponto abre uma URL externa montada com os valores clicados."
+      },
+      "noDims": "Adicione ao menos uma dimensão para habilitar o drill-down.",
+      "emitTitle": "Colunas emitidas",
+      "emitFrom": "Coluna do resultado",
+      "emitAs": "Chave de filtro",
+      "addEmit": "Adicionar coluna",
+      "removeEmit": "Remover coluna",
+      "targetDashboard": "Dashboard de destino",
+      "targetPlaceholder": "Escolha um dashboard publicado…",
+      "noPublished": "Nenhum dashboard publicado ainda.",
+      "paramsTitle": "Valores passados ao destino",
+      "paramKeyFor": "Chave de filtro do destino para {{token}}",
+      "urlTemplate": "Modelo de URL",
+      "insertToken": "Inserir token de valor",
+      "newTab": "Abrir em nova aba"
+    }
+  },
+  "dash": {
+    "title": "Dashboards",
+    "new": "Novo dashboard",
+    "empty": {
+      "title": "Nenhum dashboard",
+      "description": "Combine widgets em um painel publicável.",
+      "action": "Criar dashboard"
+    },
+    "edit": "Editar",
+    "publish": "Publicar",
+    "published": "Publicado",
+    "draft": "Rascunho",
+    "versions": "Versões",
+    "version": "Versão",
+    "rollback": "Restaurar",
+    "share": "Compartilhar",
+    "embed": "Incorporar",
+    "filters": "Filtros",
+    "addFilter": "Adicionar filtro",
+    "fullscreen": "Tela cheia",
+    "export": "Exportar",
+    "discard": "Descartar",
+    "saving": "Salvando…",
+    "saved": "Salvo",
+    "unsavedChanges": "Alterações não salvas",
+    "deleteConfirm": {
+      "title": "Excluir dashboard?",
+      "description": "Versões publicadas e embeds deixarão de funcionar."
+    },
+    "exportEmpty": "Nenhum widget carregado para exportar.",
+    "pdf": {
+      "button": "Exportar PDF",
+      "progress": "Gerando PDF… {{done}} de {{total}}",
+      "cancel": "Cancelar",
+      "cancelled": "Exportação cancelada.",
+      "done": "PDF gerado.",
+      "failed": "Não foi possível gerar o PDF.",
+      "chartsFailed_one": "{{count}} gráfico não pôde ser desenhado — o PDF traz um aviso no lugar dele.",
+      "chartsFailed_other": "{{count}} gráficos não puderam ser desenhados — o PDF traz um aviso no lugar deles.",
+      "generatedAt": "Gerado em {{when}}",
+      "filters": "Filtros",
+      "noFilters": "Sem filtros aplicados",
+      "chartFailed": "Não foi possível desenhar este gráfico",
+      "noData": "Sem dados carregados",
+      "page": "Página {{page}} de {{total}}",
+      "moreRows": "+{{count}} linhas não exibidas"
+    },
+    "list": {
+      "searchPlaceholder": "Buscar dashboards…",
+      "errorTitle": "Não foi possível carregar os dashboards",
+      "widgets_one": "{{count}} widget",
+      "widgets_other": "{{count}} widgets",
+      "published": "Publicado",
+      "draft": "Rascunho"
+    },
+    "create": {
+      "title": "Novo dashboard",
+      "description": "Dê um nome ao painel; você adiciona os widgets em seguida.",
+      "name": "Nome",
+      "namePlaceholder": "Ex.: Vendas mensais",
+      "descriptionLabel": "Descrição (opcional)",
+      "descriptionPlaceholder": "Para que serve este painel?",
+      "submit": "Criar"
+    },
+    "view": {
+      "notFound": "Dashboard não encontrado.",
+      "publishedBadge": "Publicado {{date}}",
+      "moreActions": "Mais ações"
+    },
+    "text": {
+      "text": "Texto",
+      "heading": "Título",
+      "callout": "Aviso",
+      "newText": "Escreva uma anotação em **markdown**…",
+      "newHeading": "## Novo título",
+      "edit": "Editar texto",
+      "remove": "Remover texto",
+      "save": "Salvar",
+      "emptyHint": "Cartão de texto vazio — clique no lápis para escrever.",
+      "editorLabel": "Conteúdo em markdown",
+      "previewLabel": "Prévia",
+      "charCount": "{{count}}/{{max}}",
+      "newCallout": "**Atenção** — descreva aqui o alerta desta seção.",
+      "variantLabel": "Tipo do cartão",
+      "toneLabel": "Tom do aviso",
+      "tone": {
+        "info": "Informação",
+        "pos": "Positivo",
+        "warn": "Atenção",
+        "neg": "Crítico"
+      }
+    },
+    "tabs": {
+      "label": "Abas do dashboard",
+      "add": "Nova aba",
+      "newTitle": "Nova aba",
+      "firstTitle": "Aba 1",
+      "fallback": "Aba {{index}}",
+      "rename": "Renomear aba",
+      "renameLabel": "Título da aba",
+      "remove": "Excluir aba",
+      "moveLeft": "Mover aba para a esquerda",
+      "moveRight": "Mover aba para a direita",
+      "deleteTitle": "Excluir esta aba?",
+      "deleteDescription_one": "{{count}} item será movido para a primeira aba ({{tab}}).",
+      "deleteDescription_other": "{{count}} itens serão movidos para a primeira aba ({{tab}}).",
+      "deleteConfirm": "Excluir aba",
+      "icon": "Ícone da aba",
+      "iconNone": "Sem ícone"
+    },
+    "refresh": {
+      "label": "Atualização automática",
+      "off": "Atualização: desligada",
+      "options": {
+        "30": "A cada 30s",
+        "60": "A cada 1min",
+        "300": "A cada 5min",
+        "900": "A cada 15min",
+        "1800": "A cada 30min"
+      }
+    },
+    "canvas": {
+      "emptyTitle": "Painel vazio",
+      "emptyDescription": "Adicione widgets salvos para montar o painel."
+    },
+    "widget": {
+      "refresh": "Atualizar",
+      "expand": "Expandir",
+      "remove": "Remover do painel",
+      "error": "Falha ao renderizar o widget.",
+      "retry": "Tentar novamente",
+      "truncated": "parcial",
+      "dataFrom": "Dados de {{at}}",
+      "exportPng": "Exportar PNG",
+      "moreActions": "Mais ações",
+      "forbidden": "Sem acesso a esta fonte de dados.",
+      "throttled": "Muitas requisições em pouco tempo. Aguarde alguns segundos e atualize."
+    },
+    "filterbar": {
+      "all": "Todos",
+      "apply": "Aplicar",
+      "applyIn": "Aplicar {{label}}",
+      "clear": "Limpar filtros",
+      "searchPlaceholder": "Buscar…",
+      "from": "de",
+      "to": "até",
+      "yes": "Sim",
+      "no": "Não"
+    },
+    "fs": {
+      "close": "Fechar",
+      "viz": "Visualização",
+      "data": "Dados"
+    },
+    "editor": {
+      "subtitle": "Modo de edição — arraste e redimensione os widgets",
+      "addWidget": "Adicionar widget",
+      "addText": "Adicionar texto",
+      "done": "Concluir",
+      "savedAt": "Salvo {{time}}",
+      "leaveDescription": "Há alterações ainda não salvas neste painel. Sair mesmo assim?",
+      "stay": "Continuar editando",
+      "leave": "Sair"
+    },
+    "modal": {
+      "title": "Adicionar widget salvo",
+      "subtitle": "Selecione widgets da biblioteca para adicionar ao painel.",
+      "searchPlaceholder": "Buscar widgets…",
+      "empty": "Nenhum widget na biblioteca ainda.",
+      "inUse": "já no painel",
+      "selected_one": "{{count}} selecionado",
+      "selected_other": "{{count}} selecionados",
+      "add": "Adicionar"
+    },
+    "publishBar": {
+      "neverPublished": "Nunca publicado",
+      "upToDate": "Publicado (v{{version}})",
+      "changes_one": "{{count}} alteração não publicada",
+      "changes_other": "{{count}} alterações não publicadas",
+      "diffPending": "Comparando com a versão publicada…",
+      "diffUnavailable": "Não foi possível comparar com a versão publicada."
+    },
+    "changes": {
+      "widget_added": "Widget adicionado: {{name}}",
+      "widget_removed": "Widget removido: {{name}}",
+      "widget_moved": "Widget movido: {{name}}",
+      "widget_resized": "Widget redimensionado: {{name}}",
+      "text_added": "Texto adicionado: {{title}}",
+      "text_added_untitled": "Texto adicionado",
+      "text_removed": "Texto removido: {{title}}",
+      "text_removed_untitled": "Texto removido",
+      "text_changed": "Texto alterado: {{title}}",
+      "text_changed_untitled": "Texto alterado",
+      "tab_added": "Aba adicionada: {{title}}",
+      "tab_removed": "Aba removida: {{title}}",
+      "tab_renamed": "Aba renomeada: {{from}} → {{title}}",
+      "filter_added": "Filtro adicionado: {{key}}",
+      "filter_removed": "Filtro removido: {{key}}",
+      "filter_changed": "Filtro alterado: {{key}}",
+      "filter_changed_widget": "Binding do filtro {{key}} alterado em {{name}}",
+      "none": "Nenhuma alteração desde a última versão."
+    },
+    "publishModal": {
+      "title": "Publicar dashboard",
+      "description": "Congela o rascunho em uma nova versão, visível para leitores e embeds.",
+      "notesLabel": "Nota (opcional)",
+      "notesPlaceholder": "O que mudou?",
+      "firstVersion": "Primeira publicação — a versão 1 será criada.",
+      "changesTitle": "Alterações incluídas",
+      "success": "Versão {{version}} publicada.",
+      "deduped": "Nada mudou desde a última versão.",
+      "error": "Não foi possível publicar."
+    },
+    "versionsPage": {
+      "back": "Voltar",
+      "empty": "Nenhuma versão publicada ainda.",
+      "current": "Atual",
+      "source": {
+        "publish": "Publicação",
+        "rollback": "Restauração",
+        "manual": "Manual"
+      },
+      "compareHint": "Selecione uma versão à esquerda para ver as mudanças.",
+      "compareTitle": "Mudanças da versão #{{version}}",
+      "comparePrev": "em relação à versão #{{version}}",
+      "compareFirst": "primeira versão",
+      "rollbackTitle": "Restaurar a versão #{{version}}?",
+      "rollbackDescription": "Restaurar a versão #{{version}} cria uma nova versão. Nada é apagado.",
+      "rollbackConfirm": "Restaurar",
+      "rollbackSuccess": "Versão {{version}} restaurada.",
+      "rollbackError": "Não foi possível restaurar a versão.",
+      "ghostTitle": "Prévia do layout (sem dados)"
+    },
+    "gfm": {
+      "title": "Filtros globais",
+      "description": "Defina os filtros do painel e como cada um alcança cada widget.",
+      "newFilterLabel": "Novo filtro",
+      "emptyForm": "Adicione um filtro para configurá-lo.",
+      "label": "Rótulo",
+      "key": "Chave",
+      "type": "Tipo",
+      "default": "Valor padrão",
+      "required": "Obrigatório",
+      "multiple": "Múltiplo",
+      "types": {
+        "text": "Texto",
+        "number": "Número",
+        "date": "Data",
+        "date_range": "Período",
+        "select": "Seleção",
+        "boolean": "Sim/Não"
+      },
+      "optionsTitle": "Opções",
+      "optionsStatic": "Fixas",
+      "optionsDataset": "De um modelo",
+      "optionInput": "Nova opção",
+      "optionPlaceholder": "Valor da opção…",
+      "addOption": "Adicionar",
+      "removeOption": "Remover opção {{value}}",
+      "sourceDataset": "Modelo",
+      "sourceField": "Campo",
+      "sourceLimit": "Limite",
+      "matrixTitle": "Bindings por widget",
+      "matrixWidget": "Widget",
+      "bindingAuto": "Auto",
+      "bindingFieldGroup": "Campo do modelo",
+      "bindingParamGroup": "Parâmetro",
+      "bindingIgnore": "Ignorar",
+      "detectedParams": "Params detectados:",
+      "moveUp": "Mover {{label}} para cima",
+      "moveDown": "Mover {{label}} para baixo",
+      "removeFilter": "Remover filtro {{label}}",
+      "saved": "Filtros salvos.",
+      "error": "Não foi possível salvar os filtros.",
+      "errors": {
+        "labelRequired": "Informe um rótulo.",
+        "keyInvalid": "Use letras, números e _ (não pode começar com número).",
+        "keyTaken": "Já existe um filtro com esta chave."
+      }
+    },
+    "shareModal": {
+      "title": "Compartilhar dashboard",
+      "description": "Quem pode ver a versão publicada.",
+      "modeLabel": "Visibilidade",
+      "modePrivate": "Somente eu",
+      "modePrivateHint": "Apenas você (e admins) veem este painel.",
+      "modeOrg": "Toda a organização",
+      "modeOrgHint": "Membros da organização veem a versão publicada (somente leitura).",
+      "recipients": "Quem recebe acesso",
+      "originsLabel": "Origens permitidas (embed)",
+      "originsHint": "Domínios que podem incorporar este painel via iframe.",
+      "originInput": "Nova origem",
+      "addOrigin": "Adicionar",
+      "removeOrigin": "Remover origem {{origin}}",
+      "saved": "Compartilhamento salvo.",
+      "error": "Não foi possível salvar o compartilhamento."
+    },
+    "publicLink": {
+      "title": "Link público",
+      "hint": "Um endereço que abre este dashboard sem login, somente leitura.",
+      "create": "Criar link público",
+      "needsPublish": "Publique o dashboard primeiro.",
+      "urlLabel": "URL pública",
+      "copy": "Copiar",
+      "copied": "Copiado",
+      "copyFailed": "Não foi possível copiar o link.",
+      "warning": "Qualquer pessoa com o link vê a versão publicada.",
+      "revoke": "Revogar",
+      "revoked": "Link revogado.",
+      "revokeConfirm": {
+        "title": "Revogar o link público?",
+        "description": "O endereço atual para de funcionar imediatamente. Criar um novo link depois gera um endereço diferente."
+      },
+      "error": "Não foi possível atualizar o link público."
+    },
+    "embedModal": {
+      "title": "Incorporar dashboard",
+      "description": "Gere um token com escopo e cole o snippet no site hospedeiro.",
+      "ttl": "Validade do token",
+      "ttlOptions": {
+        "900": "15 minutos",
+        "3600": "1 hora",
+        "86400": "24 horas",
+        "604800": "7 dias"
+      },
+      "subject": "Identificador (opcional)",
+      "subjectPlaceholder": "ex.: cliente-42",
+      "lockedParams": "Parâmetros travados",
+      "lockedParamsHint": "Valores fixos que o visitante do embed não consegue alterar.",
+      "paramKey": "Chave do parâmetro {{index}}",
+      "paramKeyPlaceholder": "chave",
+      "paramValue": "Valor do parâmetro {{index}}",
+      "paramValuePlaceholder": "valor",
+      "removeParam": "Remover parâmetro {{index}}",
+      "addParam": "Adicionar parâmetro",
+      "allowedKeys": "Filtros liberados",
+      "allowedKeysHint": "Chaves de filtro que o visitante do embed pode ajustar.",
+      "latest": "Seguir sempre a última versão publicada",
+      "generate": "Gerar token",
+      "snippetTitle": "Snippet para o site hospedeiro",
+      "snippetHint": "Em produção, gere o token no SEU servidor — nunca exponha um token de acesso pessoal.",
+      "copy": "Copiar",
+      "copied": "Snippet copiado.",
+      "copyFailed": "Não foi possível copiar.",
+      "tokensTitle": "Tokens ativos",
+      "tokensEmpty": "Nenhum token ativo.",
+      "expires": "expira {{date}}",
+      "revoke": "Revogar token {{jti}}",
+      "revoked": "Token revogado.",
+      "error": "Não foi possível gerar o token."
+    },
+    "drill": {
+      "trail": "Trilha de drill-down",
+      "all": "Todos",
+      "remove": "Remover filtro {{label}}"
+    },
+    "exportCsv": "Exportar CSV",
+    "exportPng": "Exportar PNG",
+    "cardStyle": {
+      "title": "Estilo do cartão",
+      "hideTitle": "Ocultar cabeçalho",
+      "variant": "Variante",
+      "variantDefault": "Padrão do widget",
+      "variantKpi": "Cartão KPI",
+      "variantBoxed": "Caixas",
+      "accent": "Cor de destaque",
+      "spark": "Minigráfico",
+      "sparkLine": "Linha",
+      "sparkArea": "Área",
+      "sparkNone": "Nenhum",
+      "columns": "Colunas",
+      "hint": "Vale só nesta posição — o widget em si não muda."
+    }
+  },
+  "embed": {
+    "connecting": "Conectando…",
+    "loading": "Carregando dashboard…",
+    "waitingHost": "Aguardando o host…",
+    "retry": "Tentar novamente",
+    "offline": "Sem conexão",
+    "poweredBy": "feito com mad-dash",
+    "error": {
+      "generic": "Não foi possível carregar o dashboard.",
+      "expired": "O acesso expirou. Recarregue a página.",
+      "origin": "Esta página não tem permissão para incorporar este dashboard.",
+      "notFound": "Dashboard não encontrado."
+    }
+  },
+  "errors": {
+    "http": {
+      "unexpected": "Algo deu errado. Tente novamente.",
+      "network": "Falha de rede. Verifique sua conexão."
+    },
+    "internal": {
+      "error": "O servidor não conseguiu concluir a operação. Tente novamente em instantes.",
+      "unexpected": "Erro inesperado no servidor. Tente novamente; se continuar, informe o suporte o identificador da requisição."
+    },
+    "auth": {
+      "invalid_credentials": "E-mail ou senha incorretos.",
+      "session_expired": "Sua sessão expirou. Entre novamente.",
+      "forbidden": "Você não tem permissão para isso.",
+      "email_taken": "Este e-mail já está em uso.",
+      "unauthenticated": "Entre para continuar."
+    },
+    "validation": {
+      "failed": "Verifique os campos destacados."
+    },
+    "datasource": {
+      "unreachable": "Não foi possível conectar ao banco.",
+      "invalid_credentials": "Credenciais do banco recusadas."
+    },
+    "dataset": {
+      "unknown_field": "Campo desconhecido no modelo."
+    },
+    "query": {
+      "cost_limit": "A consulta leria mais dados do que o limite desta conexão permite. Filtre a consulta ou aumente o limite na conexão."
+    },
+    "sql": {
+      "forbidden": "Apenas consultas de leitura são permitidas."
+    },
+    "widget": {
+      "not_found": "Widget não encontrado."
+    },
+    "dashboard": {
+      "not_found": "Dashboard não encontrado."
+    },
+    "pivot": {
+      "too_large": "Resultado grande demais para o pivot."
+    },
+    "uploads": {
+      "disabled": "O envio de CSV está desativado neste servidor.",
+      "too_large": "O arquivo excede o limite de linhas ou de colunas.",
+      "table_exists": "Já existe uma tabela com esse nome. Escolha outro nome ou substitua a tabela."
+    },
+    "plan": {
+      "upgrade_required": "Este recurso requer um plano superior."
+    },
+    "embed": {
+      "token_expired": "O acesso incorporado expirou.",
+      "origin_not_allowed": "Origem não autorizada."
+    },
+    "ai": {
+      "key_required": "Configure uma chave de IA para usar o assistente.",
+      "provider_invalid": "Provedor de IA desconhecido.",
+      "catalog_unavailable": "Não foi possível carregar o catálogo de modelos.",
+      "conversation_not_found": "Conversa não encontrada.",
+      "stream_failed": "A resposta do assistente foi interrompida."
+    },
+    "rate": {
+      "limited": "Muitas requisições. Aguarde um instante."
+    },
+    "not_found": "Recurso não encontrado.",
+    "notification": {
+      "channel_invalid": "A configuração deste canal não funciona. Revise o campo indicado.",
+      "no_destination": "Escolha ao menos um destinatário ou um canal."
+    },
+    "invitation": {
+      "invalid": "Este link de convite não é mais válido.",
+      "email_mismatch": "Este convite foi emitido para outro endereço de e-mail."
+    },
+    "sso": {
+      "failed": "Não foi possível concluir o login único. Tente novamente.",
+      "disabled": "O login único não está habilitado nesta instância.",
+      "metadata_invalid": "Não deu para ler o metadata do provedor de identidade. Confira se é o XML completo que ele publica."
+    },
+    "semantic": {
+      "fanout_key_missing": "Defina a chave da tabela para somar sem duplicar em joins de várias linhas."
+    },
+    "rollup": {
+      "invalid": "Esta pré-agregação não pode ser construída como descrita."
+    },
+    "service": {
+      "not_ready": "O serviço ainda não está pronto: uma dependência (banco, cache ou fila) não respondeu."
+    }
+  },
+  "assistant": {
+    "title": "Assistente",
+    "toggle": "Assistente de IA",
+    "toggleShort": "Assistente",
+    "close": "Fechar assistente",
+    "newConversation": "Nova conversa",
+    "empty": {
+      "title": "Como posso ajudar?",
+      "description": "Peça para criar conectores, modelos, widgets e dashboards — ou para explicar os dados que você já tem."
+    },
+    "noKey": {
+      "description": "Informe sua própria chave de IA (OpenRouter ou MiniMax) para conversar com o assistente.",
+      "action": "Configurar chave"
+    },
+    "composer": {
+      "label": "Mensagem para o assistente",
+      "placeholder": "Peça algo… (Enter envia, Shift+Enter quebra linha)",
+      "disabledPlaceholder": "Configure uma chave de IA para começar",
+      "send": "Enviar",
+      "stop": "Parar",
+      "streamingHint": "Gerando resposta… Esc para interromper"
+    },
+    "approval": {
+      "title": "Confirmação necessária",
+      "approve": "Aprovar",
+      "reject": "Rejeitar"
+    },
+    "editor": {
+      "staleTitle": "O assistente alterou este dashboard",
+      "staleDescription": "Você tem alterações não salvas. Recarregar descarta o que está na tela.",
+      "reload": "Recarregar"
+    },
+    "settings": {
+      "open": "Configurações de IA",
+      "title": "Configurações de IA",
+      "description": "Sua chave fica criptografada no servidor e nunca volta para o navegador.",
+      "keyLabel": "Chave de API",
+      "keyPlaceholder": "Cole sua chave",
+      "keySet": "Chave configurada (…{{suffix}})",
+      "keyMissing": "Sem chave",
+      "keySaveFailed": "Não foi possível salvar a chave.",
+      "removeKey": "Remover chave",
+      "modelLabel": "Modelo padrão",
+      "modelPlaceholder": "Selecione um modelo",
+      "modelSearch": "Buscar modelo…",
+      "modelsEmpty": "Nenhum modelo encontrado.",
+      "modelsLoading": "Carregando modelos…",
+      "modelNeedsKey": "Salve uma chave para escolher o modelo.",
+      "currentModel": "Atual: {{model}}"
+    },
+    "tools": {
+      "status": {
+        "error": "Falhou",
+        "denied": "Recusado"
+      },
+      "create_datasource": {
+        "running": "Criando conexão…",
+        "done": "Conexão criada"
+      },
+      "update_datasource": {
+        "running": "Atualizando conexão…",
+        "done": "Conexão atualizada"
+      },
+      "delete_datasource": {
+        "running": "Excluindo conexão…",
+        "done": "Conexão excluída"
+      },
+      "read_datasource": {
+        "running": "Consultando conexões…",
+        "done": "Conexões consultadas"
+      },
+      "create_dataset": {
+        "running": "Criando modelo…",
+        "done": "Modelo criado"
+      },
+      "update_dataset": {
+        "running": "Atualizando modelo…",
+        "done": "Modelo atualizado"
+      },
+      "delete_dataset": {
+        "running": "Excluindo modelo…",
+        "done": "Modelo excluído"
+      },
+      "read_dataset": {
+        "running": "Consultando modelos…",
+        "done": "Modelos consultados"
+      },
+      "create_widget": {
+        "running": "Criando widget…",
+        "done": "Widget criado"
+      },
+      "update_widget": {
+        "running": "Atualizando widget…",
+        "done": "Widget atualizado"
+      },
+      "delete_widget": {
+        "running": "Excluindo widget…",
+        "done": "Widget excluído"
+      },
+      "read_widget": {
+        "running": "Consultando widgets…",
+        "done": "Widgets consultados"
+      },
+      "create_dashboard": {
+        "running": "Criando dashboard…",
+        "done": "Dashboard criado"
+      },
+      "update_dashboard": {
+        "running": "Atualizando dashboard…",
+        "done": "Dashboard atualizado"
+      },
+      "delete_dashboard": {
+        "running": "Excluindo dashboard…",
+        "done": "Dashboard excluído"
+      },
+      "read_dashboard": {
+        "running": "Consultando dashboards…",
+        "done": "Dashboards consultados"
+      },
+      "create_generic": {
+        "running": "Criando…",
+        "done": "Criado"
+      },
+      "update_generic": {
+        "running": "Atualizando…",
+        "done": "Atualizado"
+      },
+      "delete_generic": {
+        "running": "Excluindo…",
+        "done": "Excluído"
+      },
+      "read_generic": {
+        "running": "Consultando…",
+        "done": "Consulta concluída"
+      },
+      "details": "Ver detalhes",
+      "hideDetails": "Ocultar detalhes",
+      "input": "Entrada",
+      "output": "Saída",
+      "byName": {
+        "list_data_sources": {
+          "running": "Listando conexões…",
+          "done": "Conexões listadas"
+        },
+        "get_data_source_schema": {
+          "running": "Lendo esquema…",
+          "done": "Esquema lido"
+        },
+        "create_data_source": {
+          "running": "Criando conexão…",
+          "done": "Conexão criada"
+        },
+        "update_data_source": {
+          "running": "Atualizando conexão…",
+          "done": "Conexão atualizada"
+        },
+        "test_data_source": {
+          "running": "Testando conexão…",
+          "done": "Conexão testada"
+        },
+        "delete_data_source": {
+          "running": "Excluindo conexão…",
+          "done": "Conexão excluída"
+        },
+        "list_datasets": {
+          "running": "Listando modelos…",
+          "done": "Modelos listados"
+        },
+        "get_dataset": {
+          "running": "Lendo modelo…",
+          "done": "Modelo lido"
+        },
+        "create_dataset": {
+          "running": "Criando modelo…",
+          "done": "Modelo criado"
+        },
+        "update_dataset": {
+          "running": "Atualizando modelo…",
+          "done": "Modelo atualizado"
+        },
+        "probe_dataset_sql": {
+          "running": "Testando SQL…",
+          "done": "SQL validado"
+        },
+        "delete_dataset": {
+          "running": "Excluindo modelo…",
+          "done": "Modelo excluído"
+        },
+        "list_widgets": {
+          "running": "Listando widgets…",
+          "done": "Widgets listados"
+        },
+        "get_widget": {
+          "running": "Lendo widget…",
+          "done": "Widget lido"
+        },
+        "create_widget": {
+          "running": "Criando widget…",
+          "done": "Widget criado"
+        },
+        "update_widget": {
+          "running": "Atualizando widget…",
+          "done": "Widget atualizado"
+        },
+        "preview_widget": {
+          "running": "Gerando prévia…",
+          "done": "Prévia gerada"
+        },
+        "delete_widget": {
+          "running": "Excluindo widget…",
+          "done": "Widget excluído"
+        },
+        "list_dashboards": {
+          "running": "Listando dashboards…",
+          "done": "Dashboards listados"
+        },
+        "get_dashboard": {
+          "running": "Lendo dashboard…",
+          "done": "Dashboard lido"
+        },
+        "create_dashboard": {
+          "running": "Criando dashboard…",
+          "done": "Dashboard criado"
+        },
+        "update_dashboard_doc": {
+          "running": "Atualizando dashboard…",
+          "done": "Dashboard atualizado"
+        },
+        "delete_dashboard": {
+          "running": "Excluindo dashboard…",
+          "done": "Dashboard excluído"
+        }
+      }
+    },
+    "typing": "O assistente está escrevendo…",
+    "history": {
+      "open": "Conversas recentes",
+      "title": "Conversas recentes",
+      "empty": "Nenhuma conversa ainda.",
+      "loading": "Carregando conversas…",
+      "untitled": "Sem título",
+      "loadFailed": "Não foi possível abrir esta conversa."
+    },
+    "context": {
+      "label": "Contexto atual",
+      "dashboard": "Dashboard: {{name}}",
+      "dataset": "Modelo: {{name}}",
+      "widget": "Widget: {{name}}",
+      "pages": {
+        "dashboards": "Dashboards",
+        "widgets": "Widgets",
+        "models": "Modelos",
+        "connections": "Conexões",
+        "settings": "Configurações",
+        "home": "Início"
+      }
+    },
+    "resize": {
+      "label": "Redimensionar o assistente",
+      "hint": "Arraste para redimensionar · duplo clique restaura a largura padrão"
+    },
+    "suggestions": {
+      "connectors": "Quais conectores temos?",
+      "widget": "Crie um widget para mim",
+      "summarize": "Resuma este dashboard"
+    },
+    "message": {
+      "copy": "Copiar resposta",
+      "copied": "Copiado"
+    },
+    "error": {
+      "retry": "Tentar novamente"
+    },
+    "widgetActions": {
+      "edit": "Editar widget",
+      "ask": "Perguntar ao assistente",
+      "prefill": "Sobre o widget \"{{name}}\": "
+    },
+    "insights": {
+      "dataset": "Analisar com IA",
+      "datasetOn": "Analisar {{name}} com IA",
+      "table": "Analisar esta tabela",
+      "tableOn": "Analisar a tabela {{name}} com IA",
+      "firstDashboard": "Criar meu primeiro dashboard com IA",
+      "busy": "O assistente ainda está respondendo…",
+      "prompts": {
+        "dataset": "Analise o modelo {{name}} ({{ulid}}): explore os campos e métricas, execute previews para entender a distribuição dos dados e crie um dashboard chamado 'Insights: {{name}}' com 4 a 6 widgets cobrindo os principais recortes (tendência temporal se houver campo de data, top categorias, KPIs de totais). Ao final me dê um resumo dos insights.",
+        "table": "Analise a tabela {{table}} da conexão {{datasource}} ({{ulid}}): inspecione o schema dessa tabela e, se ainda não existir um modelo semântico sobre ela, crie um primeiro. Depois execute previews para entender a distribuição dos dados e crie um dashboard chamado 'Insights: {{table}}' com 4 a 6 widgets cobrindo os principais recortes (tendência temporal se houver campo de data, top categorias, KPIs de totais). Ao final me dê um resumo dos insights.",
+        "firstDashboard": "Ainda não tenho nenhum dashboard. Liste os modelos e as conexões disponíveis, escolha o conjunto de dados mais relevante e crie meu primeiro dashboard chamado 'Insights: <nome do modelo>' com 4 a 6 widgets cobrindo os principais recortes (tendência temporal se houver campo de data, top categorias, KPIs de totais). Ao final me dê um resumo dos insights."
+      }
+    }
+  },
+  "sql": {
+    "snippets": {
+      "button": "Snippets",
+      "title": "Snippets de SQL",
+      "search": "Buscar snippets…",
+      "empty": "Nenhum snippet salvo ainda.",
+      "noResults": "Nenhum snippet corresponde à busca.",
+      "loadFailed": "Não foi possível carregar os snippets.",
+      "insert": "Inserir {{name}}",
+      "save": "Salvar seleção como snippet",
+      "saveHint": "Selecione um trecho de SQL no editor para salvá-lo.",
+      "rename": "Editar {{name}}",
+      "remove": "Excluir {{name}}",
+      "created": "Snippet salvo",
+      "updated": "Snippet atualizado",
+      "removed": "Snippet excluído",
+      "failed": "Não foi possível salvar o snippet.",
+      "dialog": {
+        "createTitle": "Salvar snippet",
+        "editTitle": "Editar snippet",
+        "description": "Snippets ficam disponíveis para toda a organização.",
+        "name": "Nome",
+        "namePlaceholder": "Ex.: Últimos 30 dias",
+        "descriptionLabel": "Descrição (opcional)",
+        "descriptionPlaceholder": "Para que serve este trecho?",
+        "sql": "SQL",
+        "nameRequired": "Dê um nome ao snippet."
+      },
+      "deleteConfirm": {
+        "title": "Excluir snippet?",
+        "description": "\"{{name}}\" deixa de aparecer para toda a organização."
+      }
+    }
+  },
+  "trash": {
+    "nav": "Lixeira",
+    "title": "Lixeira",
+    "subtitle": "O que você exclui fica aqui por {{days}} dias e pode ser restaurado a qualquer momento.",
+    "unnamed": "Sem nome",
+    "filters": {
+      "type": "Tipo de item",
+      "allTypes": "Todos os tipos",
+      "search": "Buscar na lixeira"
+    },
+    "types": {
+      "dashboard": "Dashboards",
+      "widget": "Widgets",
+      "dataset": "Modelos",
+      "datasource": "Conexões",
+      "collection": "Coleções",
+      "snippet": "Trechos de SQL",
+      "alert": "Alertas",
+      "subscription": "Envios agendados",
+      "channel": "Canais de notificação",
+      "timeline": "Linhas do tempo",
+      "event": "Eventos"
+    },
+    "deletedBy": "Excluído por {{name}} · {{when}}",
+    "deletedUnknown": "Excluído {{when}}",
+    "expires": "Some de vez {{when}}",
+    "actions": {
+      "restore": "Restaurar",
+      "restoreForbidden": "Só quem pode excluir este tipo de item pode restaurá-lo.",
+      "purge": "Excluir “{{name}}” definitivamente"
+    },
+    "restored": {
+      "title": "“{{name}}” restaurado",
+      "open": "Abrir"
+    },
+    "purged": "“{{name}}” foi excluído definitivamente",
+    "purge": {
+      "title": "Excluir definitivamente?",
+      "description": "“{{name}}” será apagado para sempre. Não dá para desfazer.",
+      "cascade": "“{{name}}” será apagado para sempre, junto com os modelos e widgets que leem desta conexão. Não dá para desfazer.",
+      "confirmLabel": "Digite {{name}} para confirmar",
+      "action": "Excluir definitivamente"
+    },
+    "impact": {
+      "widget": {
+        "reattach": "Ao restaurar, o widget volta para a biblioteca — mas precisa ser adicionado de novo ao dashboard.",
+        "returns_one": "Volta direto para {{count}} dashboard que ainda aponta para ele.",
+        "returns_other": "Volta direto para {{count}} dashboards que ainda apontam para ele."
+      },
+      "dataset": {
+        "widgets_one": "{{count}} widget depende deste modelo e está sem dados.",
+        "widgets_other": "{{count}} widgets dependem deste modelo e estão sem dados.",
+        "reenabled_one": "{{count}} widget voltou a funcionar.",
+        "reenabled_other": "{{count}} widgets voltaram a funcionar."
+      },
+      "datasource": {
+        "widgets_one": "{{count}} widget lê desta conexão.",
+        "widgets_other": "{{count}} widgets leem desta conexão.",
+        "datasets_one": "{{count}} modelo lê desta conexão.",
+        "datasets_other": "{{count}} modelos leem desta conexão.",
+        "reenabled_one": "{{count}} widget voltou a funcionar.",
+        "reenabled_other": "{{count}} widgets voltaram a funcionar.",
+        "grantsLost": "A conexão era restrita: as liberações de acesso foram perdidas na exclusão e precisam ser refeitas."
+      },
+      "collection": {
+        "uncollected": "A coleção volta vazia — os itens que estavam nela ficaram sem coleção."
+      },
+      "dashboard": {
+        "trashedWidgets_one": "{{count}} widget deste dashboard ainda está na lixeira.",
+        "trashedWidgets_other": "{{count}} widgets deste dashboard ainda estão na lixeira."
+      },
+      "alert": {
+        "parentTrashed": "O widget deste alerta está na lixeira. Restaure o widget primeiro."
+      },
+      "subscription": {
+        "parentTrashed": "O dashboard deste envio está na lixeira. Restaure o dashboard primeiro."
+      },
+      "channel": {
+        "detached": "O canal volta com o endereço e o segredo intactos — mas desconectado: os envios e alertas que usavam este destino foram desligados na exclusão e precisam ser reconectados."
+      },
+      "timeline": {
+        "events_one": "{{count}} evento foi para a lixeira junto e volta com ela.",
+        "events_other": "{{count}} eventos foram para a lixeira junto e voltam com ela."
+      },
+      "event": {
+        "parentTrashed": "A linha do tempo deste evento está na lixeira. Restaure ela primeiro."
+      }
+    },
+    "empty": {
+      "title": "A lixeira está vazia",
+      "description": "Nada foi excluído por aqui. Quando algo for, ele aparece nesta tela antes de sumir de vez.",
+      "noResults": "Nada encontrado com esses filtros"
+    },
+    "pagination": {
+      "previous": "Anterior",
+      "next": "Próxima"
+    },
+    "pageOf": "Página {{page}} de {{pages}}",
+    "footnote": "Depois de {{days}} dias na lixeira, um item é apagado de vez automaticamente.",
+    "notice": {
+      "text": "O item vai para a lixeira e pode ser restaurado.",
+      "link": "Ver lixeira"
+    },
+    "footnoteLink": "Configurações"
+  },
+  "queryHistory": {
+    "button": "Histórico",
+    "title": "Consultas recentes",
+    "search": "Buscar no histórico",
+    "searchPlaceholder": "Buscar por tabela, coluna ou conexão…",
+    "empty": "Nenhuma consulta executada ainda.",
+    "noResults": "Nenhuma consulta encontrada.",
+    "restore": "Restaurar esta consulta no editor",
+    "insert": "Inserir no cursor",
+    "unavailable": "O SQL desta execução não está disponível.",
+    "unknownSource": "Conexão removida",
+    "failed": "Falhou",
+    "rows_one": "{{count}} linha",
+    "rows_other": "{{count}} linhas",
+    "ms": "{{ms}} ms",
+    "footnote": "O histórico vive no servidor: você vê as suas consultas, administradores veem as de todos.",
+    "legacy": {
+      "title": "Salvas só neste navegador",
+      "clear": "Limpar histórico local"
+    },
+    "confirm": {
+      "title": "Substituir o SQL do editor?",
+      "description": "O editor tem alterações que ainda não foram executadas. Restaurar esta consulta descarta o texto atual.",
+      "action": "Restaurar"
+    },
+    "status": {
+      "ok": "Sucesso",
+      "error": "Erro"
+    },
+    "sources": {
+      "preview": "Editor",
+      "render": "Dashboard",
+      "explain": "Plano de execução",
+      "introspect": "Esquema",
+      "test": "Teste de conexão",
+      "embed": "Embed",
+      "public": "Link público",
+      "query": "Consulta",
+      "materialize": "Materialização",
+      "publish": "Publicação",
+      "rollback": "Rollback"
+    },
+    "hints": {
+      "unknown_column": "Coluna desconhecida",
+      "permission_denied": "Permissão negada",
+      "syntax_error": "Erro de sintaxe",
+      "timeout": "Tempo esgotado"
+    },
+    "detail": {
+      "title": "Detalhe da execução",
+      "subtitle": "Execução auditada",
+      "status": "Status",
+      "source": "Origem",
+      "dataSource": "Conexão",
+      "user": "Quem executou",
+      "anonymous": "Sem sessão (embed ou link público)",
+      "rows": "Linhas",
+      "duration": "Duração",
+      "bindings": "Parâmetros",
+      "cache": "Cache",
+      "cacheHit": "Servida do cache",
+      "cacheMiss": "Executada no banco",
+      "widget": "Widget",
+      "statement": "Consulta executada",
+      "statementHidden": "Você não tem permissão para ver o SQL desta execução.",
+      "driverMessage": "Mensagem do banco",
+      "bindingsNote": "Os valores dos parâmetros nunca são gravados — só a quantidade."
+    },
+    "stats": {
+      "title": "Desempenho",
+      "subtitle": "Consultas mais lentas, taxa de falha e médias por conexão.",
+      "period": "Período",
+      "periodDays": "Últimos {{days}} dias",
+      "tiles": {
+        "runs": "Execuções",
+        "failureRate": "Taxa de falha",
+        "avgMs": "Tempo médio",
+        "maxMs": "Mais lenta"
+      },
+      "bySource": "Por conexão",
+      "columns": {
+        "source": "Conexão",
+        "runs": "Execuções",
+        "failed": "Falhas",
+        "avgMs": "Média",
+        "maxMs": "Máxima"
+      },
+      "slowest": "Consultas mais lentas",
+      "deleted": "excluída",
+      "runBy": "{{user}} · {{source}}",
+      "empty": {
+        "title": "Nenhuma consulta no período",
+        "description": "Assim que alguém abrir um dashboard ou rodar uma consulta, os números aparecem aqui.",
+        "slowest": "Nenhuma execução com tempo medido."
+      },
+      "chart": {
+        "label": "Execuções por dia, com a parcela que falhou",
+        "runs": "Execuções",
+        "failed": "Falhas",
+        "day": "{{date}}: {{runs}} execuções, {{failed}} falhas"
+      },
+      "footnote": "Só administradores veem este painel. O histórico é apagado conforme a retenção configurada no servidor."
+    }
+  },
+  "timelines": {
+    "nav": "Linhas do tempo",
+    "title": "Linhas do tempo",
+    "subtitle": "Marque o que aconteceu — uma subida de versão, uma campanha, uma queda — e todo gráfico de tempo passa a mostrar a marca junto do número.",
+    "error": "Não foi possível carregar as linhas do tempo.",
+    "eventsCount_one": "{{count}} evento",
+    "eventsCount_other": "{{count}} eventos",
+    "marker": {
+      "more": "+{{count}} eventos"
+    },
+    "filters": {
+      "search": "Buscar linha do tempo",
+      "showArchived": "Mostrar arquivadas"
+    },
+    "badges": {
+      "archived": "Arquivada",
+      "dashboard": "Só em {{name}}",
+      "dataset": "Só no modelo {{name}}"
+    },
+    "actions": {
+      "newTimeline": "Nova linha do tempo",
+      "addEvent": "Evento",
+      "import": "Importar CSV",
+      "edit": "Editar",
+      "archive": "Arquivar",
+      "unarchive": "Desarquivar",
+      "delete": "Excluir",
+      "deleteEvent": "Excluir evento",
+      "toggleEvents": "Ver eventos",
+      "markHere": "Marcar evento aqui"
+    },
+    "empty": {
+      "title": "Nenhuma linha do tempo ainda",
+      "description": "Uma linha do tempo agrupa eventos datados — releases, campanhas, incidentes — e desenha cada um como uma marca vertical nos gráficos de tempo.",
+      "hint": "“A receita caiu no dia 14” vira uma resposta quando o deploy do dia 14 aparece ao lado.",
+      "noResults": "Nada encontrado com essa busca",
+      "noEvents": "Nenhum evento nesta linha do tempo ainda."
+    },
+    "form": {
+      "createTitle": "Nova linha do tempo",
+      "editTitle": "Editar linha do tempo",
+      "description": "Um nome, uma cor e onde ela aparece. Os eventos vêm depois.",
+      "name": "Nome",
+      "namePlaceholder": "Releases",
+      "descriptionField": "Descrição",
+      "descriptionPlaceholder": "Opcional — o que entra aqui",
+      "look": "Ícone e cor",
+      "scope": "Onde aparece",
+      "scopeOrg": "Em toda a organização",
+      "scopeHint": "Uma linha do tempo da organização marca todos os gráficos de tempo. Presa a um dashboard, só os dele.",
+      "create": "Criar",
+      "save": "Salvar"
+    },
+    "icons": {
+      "flag": "Bandeira",
+      "rocket": "Foguete",
+      "alert": "Alerta",
+      "star": "Estrela",
+      "bell": "Sino",
+      "cart": "Carrinho",
+      "wrench": "Chave inglesa",
+      "calendar": "Calendário"
+    },
+    "event": {
+      "createTitle": "Novo evento",
+      "editTitle": "Editar evento",
+      "description": "A data já vem preenchida. Digite o título e pronto.",
+      "title": "O que aconteceu",
+      "titlePlaceholder": "v4.2 no ar",
+      "date": "Quando",
+      "withTime": "Com hora",
+      "descriptionField": "Detalhes",
+      "descriptionPlaceholder": "Opcional — o contexto que explica o número",
+      "timeline": "Linha do tempo",
+      "noTimeline": "Você ainda não tem nenhuma linha do tempo para guardar este evento.",
+      "createTimeline": "Criar a primeira",
+      "create": "Marcar evento",
+      "save": "Salvar"
+    },
+    "import": {
+      "title": "Importar eventos para “{{name}}”",
+      "description": "Cole um CSV com uma coluna de data e uma de título. Aceita “data/date/fecha” e “titulo/title/nome”, separados por vírgula ou ponto e vírgula.",
+      "chooseFile": "Escolher arquivo",
+      "columns": "Colunas: data, título e (opcional) descrição.",
+      "action": "Importar",
+      "imported_one": "{{count}} evento importado.",
+      "imported_other": "{{count}} eventos importados.",
+      "skipped_one": "{{count}} linha não pôde ser lida:",
+      "skipped_other": "{{count}} linhas não puderam ser lidas:",
+      "skippedRow": "Linha {{line}} — {{reason}}",
+      "reason": {
+        "date_invalid": "data em formato desconhecido",
+        "title_missing": "sem título"
+      }
+    },
+    "dashboard": {
+      "button": "Eventos",
+      "hint": "Quais linhas do tempo marcam os gráficos deste dashboard."
+    },
+    "toast": {
+      "created": "Linha do tempo criada",
+      "saved": "Alterações salvas",
+      "deleted": "“{{name}}” foi para a lixeira",
+      "eventCreated": "Evento marcado",
+      "eventSaved": "Evento salvo",
+      "eventDeleted": "Evento excluído"
+    }
+  }
+}

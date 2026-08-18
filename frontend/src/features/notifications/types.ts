@@ -1,0 +1,161 @@
+// Wire types for the notifications feature: scheduled dashboard digests and
+// widget threshold alerts. Both mirror the backend payloads exactly (camelCase
+// on the wire, snake_case in the database).
+
+export type ScheduleKind = 'daily' | 'weekly' | 'monthly';
+
+/** Formats a digest can carry as real files (email deliveries only). */
+export type AttachmentFormat = 'csv' | 'xlsx';
+
+/**
+ * What the scheduled delivery contains: the tables (`digest`, the default and
+ * what every pre-existing subscription is) or the AI-written insight report.
+ * Anomaly detection itself is deterministic in both modes — only the narrative
+ * needs a model, so a `digest` never depends on an AI key.
+ */
+export type SubscriptionMode = 'digest' | 'insight';
+
+/** Knobs that only matter in `insight` mode, but are stored for both. */
+export interface InsightOptions {
+  /** Break an anomaly down by dimension to explain WHY it moved. */
+  drill: boolean;
+}
+
+export interface DashboardSubscription {
+  ulid: string;
+  mode: SubscriptionMode;
+  insight: InsightOptions;
+  recipients: string[];
+  /** Channel ULIDs. ADDITIVE to `recipients` — a subscription may use both. */
+  channels: string[];
+  attachments: AttachmentFormat[];
+  scheduleKind: ScheduleKind;
+  /** 0-23, in `timezone`. */
+  hour: number;
+  /** 0 = Sunday … 6 = Saturday. Only set for `weekly`. */
+  weekday: number | null;
+  /** 1-28 — the server clamps anything higher so February is never skipped. */
+  monthday: number | null;
+  /** IANA identifier the cadence is expressed in. */
+  timezone: string;
+  enabled: boolean;
+  lastSentAt: string | null;
+  /** Server-computed next occurrence (ISO 8601, UTC). */
+  nextRunAt: string;
+  createdAt: string | null;
+  updatedAt: string | null;
+}
+
+export interface SubscriptionPayload {
+  mode?: SubscriptionMode;
+  insight?: InsightOptions;
+  recipients: string[];
+  channels: string[];
+  attachments: AttachmentFormat[];
+  scheduleKind: ScheduleKind;
+  hour: number;
+  weekday?: number | null;
+  monthday?: number | null;
+  timezone: string;
+  enabled?: boolean;
+}
+
+export type AlertOperator = 'gt' | 'gte' | 'lt' | 'lte' | 'eq';
+
+export type AlertAggregation = 'first' | 'max' | 'min' | 'sum';
+
+export interface WidgetAlert {
+  ulid: string;
+  /** Result column (sql/model widgets) or chart series / KPI label. */
+  metricPath: string;
+  operator: AlertOperator;
+  threshold: number;
+  aggregation: AlertAggregation;
+  recipients: string[];
+  /** Channel ULIDs. ADDITIVE to `recipients` — an alert may use both. */
+  channels: string[];
+  cooldownMinutes: number;
+  enabled: boolean;
+  lastTriggeredAt: string | null;
+  lastValue: number | null;
+  createdAt: string | null;
+  updatedAt: string | null;
+}
+
+export interface AlertPayload {
+  metricPath: string;
+  operator: AlertOperator;
+  threshold: number;
+  aggregation: AlertAggregation;
+  recipients: string[];
+  channels: string[];
+  cooldownMinutes: number;
+  enabled?: boolean;
+}
+
+// ---- notification channels -------------------------------------------------
+
+export type ChannelType = 'email' | 'slack' | 'webhook';
+
+/**
+ * A reusable delivery destination, org-scoped.
+ *
+ * The wire shape is asymmetric with the write payload, but only where a value
+ * is a CREDENTIAL: a URL and a signing secret go in and never come back (an
+ * incoming-webhook URL is a bearer token), while an email channel returns its
+ * full `recipients` list — an address is not a secret inside the organization,
+ * and making someone retype twenty of them to add one is the wrong tradeoff.
+ */
+export interface NotificationChannel {
+  ulid: string;
+  type: ChannelType;
+  name: string;
+  enabled: boolean;
+  /** Redacted: mailbox list for email, host only for slack/webhook. */
+  summary: string;
+  hasSecret: boolean;
+  /** Email channels only — always empty for slack/webhook. */
+  recipients: string[];
+  recipientCount: number;
+  lastDeliveryAt: string | null;
+  lastError: string | null;
+  lastErrorAt: string | null;
+  createdAt: string | null;
+  updatedAt: string | null;
+}
+
+/** Per-type config object. Only the keys of the channel's own type are read. */
+export interface ChannelConfig {
+  recipients?: string[];
+  url?: string;
+  secret?: string;
+  /** Webhook only: ask the server for a freshly generated signing secret. */
+  rotateSecret?: boolean;
+}
+
+export interface ChannelPayload {
+  type: ChannelType;
+  name: string;
+  config: ChannelConfig;
+  enabled?: boolean;
+}
+
+/**
+ * A created/updated channel, plus the signing secret WHEN the server just
+ * generated one. It is returned exactly once — nothing can read it back.
+ */
+export type ChannelWithSecret = NotificationChannel & { secret?: string };
+
+/** Outcome of a real test delivery — a result, never an error response. */
+export interface ChannelTestResult {
+  ok: boolean;
+  error: string | null;
+  channel: NotificationChannel;
+}
+
+export const SCHEDULE_KINDS: ScheduleKind[] = ['daily', 'weekly', 'monthly'];
+export const SUBSCRIPTION_MODES: SubscriptionMode[] = ['digest', 'insight'];
+export const ALERT_OPERATORS: AlertOperator[] = ['gt', 'gte', 'lt', 'lte', 'eq'];
+export const ALERT_AGGREGATIONS: AlertAggregation[] = ['first', 'max', 'min', 'sum'];
+export const CHANNEL_TYPES: ChannelType[] = ['email', 'slack', 'webhook'];
+export const ATTACHMENT_FORMATS: AttachmentFormat[] = ['csv', 'xlsx'];

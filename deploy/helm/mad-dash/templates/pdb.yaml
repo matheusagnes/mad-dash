@@ -1,0 +1,18 @@
+{{- if .Values.web.podDisruptionBudget.enabled }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "mad-dash.fullname" . }}-web
+  labels:
+    {{- include "mad-dash.labels" . | nindent 4 }}
+    app.kubernetes.io/component: web
+spec:
+  # Keeps a node drain from taking the studio offline. Only the WEB tier gets
+  # one: interrupting a queue worker costs a retry, and the scheduler is a
+  # deliberate single replica that a PDB would only make undrainable.
+  minAvailable: {{ .Values.web.podDisruptionBudget.minAvailable }}
+  selector:
+    matchLabels:
+      {{- include "mad-dash.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: web
+{{- end }}

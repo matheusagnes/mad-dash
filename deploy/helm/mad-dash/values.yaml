@@ -1,0 +1,277 @@
+# mad-dash Helm values.
+#
+# The chart deploys ONE image in four roles (web / worker / scheduler /
+# migrate), which is what makes an upgrade atomic: there is a single tag to
+# bump and no way for the worker to run different code than the web tier.
+#
+# Minimum viable install:
+#
+#   helm install mad-dash deploy/helm/mad-dash \
+#     --set image.repository=ghcr.io/you/mad-dash --set image.tag=0.1.0 \
+#     --set secrets.appKey="base64:…" \
+#     --set secrets.embedSecret="$(openssl rand -hex 32)" \
+#     --set secrets.databaseUrl="pgsql://user:pass@host:5432/mad_dash" \
+#     --set ingress.enabled=true --set ingress.hosts[0].host=analytics.example.com
+
+image:
+  repository: mad-dash
+  tag: ""            # defaults to .Chart.AppVersion
+  pullPolicy: IfNotPresent
+  pullSecrets: []
+
+nameOverride: ""
+fullnameOverride: ""
+
+# ---------------------------------------------------------------- application
+app:
+  # The public https origin. Digest links, the OIDC callback and the MCP
+  # endpoint are all derived from it, so it must be what a browser sees.
+  url: https://mad-dash.example.local
+
+  # Cache / session / queue drivers. `database` needs no extra infrastructure
+  # and is the right default; switch to redis once render traffic makes the
+  # cache table hot (nothing else assumes Redis).
+  cacheStore: database
+  sessionDriver: database
+  queueConnection: database
+
+  # Structured JSON on stderr — the cluster's log collector takes it from
+  # there. Schema: docs/self-hosting.md § Log schema.
+  logChannel: json
+  logLevel: info
+
+  # FrankenPHP worker (Octane) count. 0 = classic mode, one framework
+  # bootstrap per request. Read docs/self-hosting.md § Worker mode before
+  # raising it: mad-dash resolves the tenant through a request-scoped context
+  # that drives a global query scope.
+  frankenphpWorkers: 0
+
+  # Reject data sources that resolve to private/link-local addresses. ON by
+  # default in a cluster, where pod-network access is implicit.
+  blockPrivateNetworks: true
+
+  # Raw driver error text for owners/admins in API responses. Off in shared
+  # installs.
+  exposeDriverErrors: false
+
+  # Extra environment for anything not modelled above (docs/self-hosting.md
+  # lists every MD_* knob).
+  extraEnv: []
+  #  - name: MD_CACHE_TTL
+  #    value: "120"
+
+  # Extra env from existing ConfigMaps / Secrets you already manage.
+  extraEnvFrom: []
+  #  - secretRef:
+  #      name: mad-dash-smtp
+
+# ------------------------------------------------------------------- secrets
+# Values here are written into a Secret created by the chart. Leave them empty
+# and set `existingSecret` instead when a sealed-secrets / external-secrets
+# operator owns them — the chart never templates a secret it did not create.
+secrets:
+  # REQUIRED. Encrypts stored data source credentials, notification channel
+  # config and per-user AI keys. LOSING IT ORPHANS EVERY SAVED CONNECTION.
+  #   docker run --rm <image> php artisan key:generate --show
+  appKey: ""
+
+  # Signs embed JWTs, rotated independently of appKey. Embeds are disabled
+  # while empty. `openssl rand -hex 32`
+  embedSecret: ""
+  # Dual-key rotation window — set to the previous secret for one TTL.
+  previousEmbedSecret: ""
+
+  # Full connection URL for the app database, e.g.
+  #   pgsql://mad_dash:pw@postgres:5432/mad_dash
+  databaseUrl: ""
+
+  # Bearer token a Prometheus scrape must present. When set it is the ONLY
+  # way into /api/v1/metrics.
+  metricsToken: ""
+  # Token that unlocks the /api/v1/ready per-check breakdown.
+  probeToken: ""
+
+  # Use a Secret you manage yourself instead of the one this chart creates.
+  # It must carry the same keys: APP_KEY, MD_EMBED_SECRET, DB_URL, …
+  existingSecret: ""
+
+# --------------------------------------------------------------- observability
+observability:
+  metrics:
+    # Exposes /api/v1/metrics. While false the route answers 404, so a
+    # scanner learns nothing about the deployment.
+    enabled: false
+    # Emits a Prometheus Operator ServiceMonitor. Needs metrics.enabled.
+    serviceMonitor:
+      enabled: false
+      interval: 30s
+      scrapeTimeout: 10s
+      labels: {}
+    # Cache store the counters aggregate in. With more than one replica this
+    # MUST be shared (redis), or each pod reports only what it saw itself.
+    store: ""
+  tracing:
+    enabled: false
+    # OTLP/HTTP base URL — `/v1/traces` is appended when missing.
+    endpoint: ""
+    sampleRatio: "0.05"
+  # Callers allowed to see /ready detail without a token. The kubelet probes
+  # from the node, so the pod CIDR belongs here if you want detail in
+  # `kubectl describe` output.
+  trustedIps: "127.0.0.1,::1"
+
+# ----------------------------------------------------------------------- web
+web:
+  replicaCount: 2
+  resources:
+    requests: { cpu: 250m, memory: 512Mi }
+    limits: { memory: 1Gi }
+  # Probes are wired to the two different endpoints ON PURPOSE:
+  #   liveness  → /health, which never touches a dependency, so a database
+  #               blip cannot turn into a restart loop;
+  #   readiness → /ready, which checks the database, cache and queue, so a
+  #               pod that cannot serve is taken out of the Service.
+  livenessProbe:
+    initialDelaySeconds: 20
+    periodSeconds: 15
+    timeoutSeconds: 5
+    failureThreshold: 3
+  readinessProbe:
+    initialDelaySeconds: 5
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 3
+  # Gives a slow container time to boot without a generous liveness delay.
+  startupProbe:
+    periodSeconds: 5
+    failureThreshold: 30
+  autoscaling:
+    enabled: false
+    minReplicas: 2
+    maxReplicas: 10
+    targetCPUUtilizationPercentage: 70
+    targetMemoryUtilizationPercentage: ""
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 1
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  podAnnotations: {}
+
+# -------------------------------------------------------------------- worker
+worker:
+  enabled: true
+  # Scale freely: jobs are locked per row, so N workers never collide.
+  replicaCount: 1
+  queue: default
+  # Must stay comfortably above MD_NOTIFY_TIMEOUT x MD_NOTIFY_ATTEMPTS.
+  timeout: 300
+  tries: 3
+  # Recycle hourly — a scheduled restart is cheaper than chasing a slow leak
+  # in a long-lived PHP process. Keep terminationGracePeriod above `timeout`
+  # so an in-flight job is never cut off mid-delivery.
+  maxTime: 3600
+  terminationGracePeriodSeconds: 360
+  resources:
+    requests: { cpu: 100m, memory: 512Mi }
+    limits: { memory: 1Gi }
+  autoscaling:
+    enabled: false
+    minReplicas: 1
+    maxReplicas: 5
+    targetCPUUtilizationPercentage: 70
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  podAnnotations: {}
+
+# ----------------------------------------------------------------- scheduler
+scheduler:
+  enabled: true
+  # There is no replicaCount. EXACTLY ONE scheduler may run, or every digest
+  # is sent twice and every alert evaluated twice per window. The Deployment
+  # uses strategy: Recreate for the same reason.
+  resources:
+    requests: { cpu: 50m, memory: 256Mi }
+    limits: { memory: 512Mi }
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  podAnnotations: {}
+
+# ----------------------------------------------------------------- migrations
+migrations:
+  # Runs `artisan migrate --force` as a Helm pre-install/pre-upgrade hook, so
+  # the schema is in place before any new pod serves a request — and exactly
+  # once, however many replicas there are.
+  enabled: true
+  backoffLimit: 1
+  activeDeadlineSeconds: 900
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { memory: 512Mi }
+
+# -------------------------------------------------------------------- storage
+# CSV uploads and materialized datasets are per-organization SQLite files on
+# disk. They are DATA, not cache: without a persistent volume every upload is
+# lost on the next rollout.
+persistence:
+  enabled: true
+  # ReadWriteOnce is enough for a single web replica. With web.replicaCount > 1
+  # the volume MUST be ReadWriteMany (NFS, EFS, CephFS, Longhorn RWX), or set
+  # MD_ALLOW_SQLITE=false to disable uploads/materialization entirely.
+  accessMode: ReadWriteOnce
+  size: 10Gi
+  storageClass: ""
+  existingClaim: ""
+
+# -------------------------------------------------------------------- service
+service:
+  type: ClusterIP
+  port: 80
+  annotations: {}
+
+ingress:
+  enabled: false
+  className: nginx
+  annotations: {}
+    # cert-manager.io/cluster-issuer: letsencrypt-prod
+    # Embed tokens and studio PATs ride in headers on every request; a CSV
+    # upload can be several megabytes.
+    # nginx.ingress.kubernetes.io/proxy-body-size: "64m"
+  hosts:
+    - host: mad-dash.example.local
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+    # - secretName: mad-dash-tls
+    #   hosts: [mad-dash.example.local]
+
+# --------------------------------------------------------------------- pod
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+# The image already runs as uid 10001 with a read-only-friendly layout; this
+# states it to the API server so a policy admission controller can verify it.
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
+
+# Postgres is NOT bundled. A database is stateful infrastructure with its own
+# backup, failover and upgrade story, and burying one in an application chart
+# is how self-hosters end up with an unbackupped production database. Point
+# secrets.databaseUrl at a managed instance or at a dedicated Postgres chart.

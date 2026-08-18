@@ -1,0 +1,35 @@
+# Keep the build context small and the image reproducible.
+#
+# The two `*/vendor` and `*/node_modules` entries matter most: without them
+# the host's DEV dependencies would be shipped into the context (hundreds of
+# MB) and could shadow the ones the build stages install.
+
+**/node_modules
+**/vendor
+**/.git
+**/.DS_Store
+
+# Local state that must never end up in an image.
+backend/.env
+backend/.env.*
+backend/database/database.sqlite
+backend/storage/logs/*
+backend/storage/framework/cache/*
+backend/storage/framework/sessions/*
+backend/storage/framework/views/*
+backend/bootstrap/cache/*
+backend/.phpunit.result.cache
+frontend/dist
+frontend/test-results
+frontend/playwright-report
+frontend/e2e/.auth
+
+# Nothing below here affects the runtime.
+.dev-logs
+.playwright-mcp
+.claude
+.github
+docs
+*.md
+*.png
+deploy

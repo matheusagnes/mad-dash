@@ -1,0 +1,50 @@
+/**
+ * Public-page entry — the standalone app served by public.html at /p/{token}.
+ * Tailwind-free and never importing from @/features or @/app (enforced by
+ * scripts/check-shared-css.mjs), exactly like the embed entry.
+ *
+ * Boot sequence, which is the whole difference from embed: read the token out
+ * of location.pathname → open the API with it → load the published snapshot.
+ * There is no host page and therefore no postMessage handshake; the page is
+ * served from our own origin and fetches its own same-origin API.
+ *
+ * Serving: any path under /p/ must return this HTML (dev server rewrite in
+ * vite.config.ts, production rewrite documented in docs/self-hosting.md). The
+ * token stays in the path — it IS the credential, and that is deliberate: it
+ * is a read-only grant on one published snapshot, revocable in one click.
+ */
+import './public.css';
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { I18nextProvider } from 'react-i18next';
+import { setEventMarkerStrings } from '@/shared/blocks/annotations';
+import { setBlockLocale } from '@/shared/blocks/format';
+import { PublicApp } from './PublicApp';
+import { tokenFromLocation } from './api';
+import { formattingLocale, publicI18n } from './i18n';
+import { usePublicStore } from './store';
+
+// Block renderers carry their own module-level locale (they may not reach an
+// i18next instance), so it is pushed in here — the same side-channel EmbedApp
+// uses. Without it a Spanish or English visitor would read localized copy over
+// pt-BR-formatted numbers.
+setBlockLocale(formattingLocale(window.location.search, navigator.language ?? ''));
+// Same side channel for the one string a CHART draws by itself: the
+// "+N eventos" label of a collapsed timeline-event marker.
+setEventMarkerStrings({ more: publicI18n.t('marker.more') });
+
+// Empty VITE_API_URL = same origin (the Vite proxy in dev, the same host in a
+// single-domain deployment).
+const API_BASE = `${(import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '')}/api/public/v1`;
+
+const store = usePublicStore.getState();
+store.start(API_BASE, tokenFromLocation(window.location.pathname));
+void store.loadDashboard();
+
+createRoot(document.getElementById('public-root')!).render(
+  <StrictMode>
+    <I18nextProvider i18n={publicI18n}>
+      <PublicApp />
+    </I18nextProvider>
+  </StrictMode>,
+);

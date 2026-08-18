@@ -1,0 +1,147 @@
+// Public-page contract types — this entry's OWN mirror of the public
+// endpoints (GET /api/public/v1/dashboards/{token} and
+// GET .../dashboards/{token}/widgets/{ulid}/render), which serve the
+// dashboard's CURRENT PUBLISHED snapshot and nothing else.
+//
+// These shapes intentionally DUPLICATE src/features/dashboards/types.ts: a
+// standalone entry must never import from @/features (bundle isolation,
+// enforced by scripts/check-shared-css.mjs), so the contract is restated here.
+//
+// Two deliberate absences versus the embed twin: there is no `locked` flag on
+// filters (a public link pins nothing — every published filter is adjustable)
+// and no dashboard ulid (the page addresses everything by token).
+import type { CardStyle } from '@/shared/blocks/card-style';
+import type { Block } from '@/shared/blocks/types';
+
+/** Explicit filter→widget binding stored on a layout item. */
+export interface PublicLayoutBinding {
+  target: 'field' | 'param' | 'ignore';
+  field?: string;
+  op?: string;
+  param?: string;
+}
+
+interface PublicGeometry {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** Tab this item belongs to; absent = the first (or implicit) tab. */
+  tabId?: string;
+}
+
+/** One widget grid cell: {widget: ulid, x: 0-11, y: >=0, w: 1-12, h: 1-40}. */
+export interface PublicLayoutItem extends PublicGeometry {
+  /** Absent in snapshots frozen before text cards existed — read as 'widget'. */
+  kind?: 'widget';
+  widget: string;
+  /** filterKey → binding (absent = auto-bind by name). */
+  bindings?: Record<string, PublicLayoutBinding>;
+  /** Per-placement presentation override (shared/blocks/card-style). */
+  style?: CardStyle;
+}
+
+/** A markdown note / heading / callout card. Carries no widget, renders locally. */
+export interface PublicTextItem extends PublicGeometry {
+  kind: 'text';
+  id: string;
+  text: string;
+  variant: 'text' | 'heading' | 'callout';
+  /** callout only. Absent in snapshots frozen before callout cards existed. */
+  tone?: 'info' | 'pos' | 'warn' | 'neg';
+  title?: string;
+}
+
+export type PublicAnyItem = PublicLayoutItem | PublicTextItem;
+
+export interface PublicTab {
+  id: string;
+  title: string;
+  /** One of shared/icons/tab-icons::TAB_ICONS; absent = no glyph. */
+  icon?: string;
+}
+
+export interface PublicLayoutDoc {
+  tabs: PublicTab[];
+  items: PublicAnyItem[];
+}
+
+/**
+ * What a snapshot may carry as `layout`. Versions are IMMUTABLE, so a
+ * dashboard published before tabs existed keeps serving the legacy bare item
+ * list forever — the page must read both (see lib/layout's normalizeDoc).
+ */
+export type PublicLayoutSource = PublicLayoutDoc | PublicAnyItem[];
+
+export type PublicFilterType = 'text' | 'number' | 'date' | 'date_range' | 'select' | 'boolean';
+
+export interface PublicFilterOption {
+  value: string;
+  label: string;
+}
+
+export interface PublicFilterDef {
+  key: string;
+  label: string;
+  type: PublicFilterType;
+  multiple?: boolean;
+  options?: PublicFilterOption[];
+  default?: string | number | boolean | Array<string | number | boolean>;
+  required?: boolean;
+}
+
+export interface PublicWidgetSummary {
+  ulid: string;
+  name: string;
+  kind: string;
+}
+
+/** GET /api/public/v1/dashboards/{token} → data. */
+export interface PublicDashboard {
+  name: string;
+  description?: string | null;
+  /** Published version number — shown in the footer so a viewer can cite it. */
+  version: number;
+  layout: PublicLayoutSource;
+  filters: PublicFilterDef[];
+  widgets: PublicWidgetSummary[];
+  /**
+   * Auto-refresh cadence in seconds (null/absent = off). A LIVE dashboard
+   * setting, not part of the frozen snapshot: changing it reaches open public
+   * pages without a republish.
+   */
+  refreshIntervalS?: number | null;
+  /**
+   * The language the WORKSPACE publishes in ('pt-BR' | 'en' | 'es'), or
+   * null/absent when it never chose one. It outranks the visitor's browser —
+   * see the precedence note in i18n.ts.
+   */
+  locale?: string | null;
+  /**
+   * Folded in from `meta.ai` by api.ts::getDashboard — the assistant is
+   * enabled for THIS link. False/absent means the assistant module is never
+   * even fetched (PublicApp lazy-imports it behind this flag).
+   */
+  aiEnabled?: boolean;
+}
+
+export interface PublicRenderColumn {
+  name: string;
+  type?: string;
+  [key: string]: unknown;
+}
+
+export interface PublicRenderMeta {
+  rowCount?: number;
+  truncated?: boolean;
+  execMs?: number;
+  [key: string]: unknown;
+}
+
+/** GET .../widgets/{ulid}/render?params={json} → {data, meta}. */
+export interface PublicRenderResult {
+  widget: { ulid: string; name: string; kind: string };
+  block: Block;
+  columns: PublicRenderColumn[];
+  meta: PublicRenderMeta;
+}

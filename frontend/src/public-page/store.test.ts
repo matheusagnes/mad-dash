@@ -1,0 +1,195 @@
+// Public-page store tests (node): token extraction from the URL, the
+// filter → re-render pruning (only cells whose resolved params changed), and
+// the 404 → terminal "gone" funnel that a revoked link produces.
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { PublicApi, PublicApiError, tokenFromLocation } from './api';
+import { bindApi, usePublicStore } from './store';
+import type { PublicDashboard } from './types';
+
+const TOKEN = 'a'.repeat(64);
+
+const dashboard: PublicDashboard = {
+  name: 'Vendas',
+  version: 3,
+  layout: [
+    { widget: 'w1', x: 0, y: 0, w: 6, h: 4 },
+    { widget: 'w2', x: 6, y: 0, w: 6, h: 4, bindings: { region: { target: 'ignore' } } },
+  ],
+  filters: [
+    { key: 'region', label: 'Region', type: 'select', options: [{ value: 'sul', label: 'Sul' }] },
+  ],
+  widgets: [
+    { ulid: 'w1', name: 'Widget 1', kind: 'sql' },
+    { ulid: 'w2', name: 'Widget 2', kind: 'sql' },
+  ],
+};
+
+const kpiBlock = { type: 'kpis', items: [{ label: 'Total', value: '1' }] };
+
+function fakeApi() {
+  return {
+    getDashboard: vi.fn().mockResolvedValue(structuredClone(dashboard)),
+    renderWidget: vi.fn().mockImplementation((ulid: string) =>
+      Promise.resolve({
+        widget: { ulid, name: `Widget ${ulid}`, kind: 'sql' },
+        block: structuredClone(kpiBlock),
+        columns: [],
+        meta: {},
+      }),
+    ),
+  };
+}
+type Fake = ReturnType<typeof fakeApi>;
+const install = (f: Fake) => bindApi(f as unknown as PublicApi);
+
+beforeEach(() => {
+  usePublicStore.setState({
+    status: 'loading',
+    token: '',
+    dashboard: null,
+    cells: {},
+    filterValues: {},
+    fullscreenId: null,
+    error: null,
+  });
+  bindApi(null);
+});
+
+describe('tokenFromLocation', () => {
+  it('accepts exactly the 64-hex shape the backend mints', () => {
+    expect(tokenFromLocation(`/p/${TOKEN}`)).toBe(TOKEN);
+    expect(tokenFromLocation(`/p/${TOKEN}/`)).toBe(TOKEN);
+    // Case is normalized, so a link pasted from a title-cased source works.
+    expect(tokenFromLocation(`/p/${'A'.repeat(64)}`)).toBe(TOKEN);
+  });
+
+  it('rejects everything else instead of forwarding it to the server', () => {
+    expect(tokenFromLocation('/p/short')).toBe('');
+    expect(tokenFromLocation(`/p/${'z'.repeat(64)}`)).toBe(''); // not hex
+    expect(tokenFromLocation(`/p/${TOKEN}/extra`)).toBe('');
+    expect(tokenFromLocation('/')).toBe('');
+    expect(tokenFromLocation(`/embed/${TOKEN}`)).toBe('');
+  });
+});
+
+describe('boot', () => {
+  it('a malformed URL is "gone" without ever hitting the network', async () => {
+    const api = fakeApi();
+    install(api);
+
+    const store = usePublicStore.getState();
+    // Bound first, so a token-less start has something to (fail to) use.
+    install(api);
+    store.start('/api/public/v1', tokenFromLocation('/p/nope'));
+    await store.loadDashboard();
+
+    expect(usePublicStore.getState().status).toBe('gone');
+    expect(api.getDashboard).not.toHaveBeenCalled();
+  });
+
+  it('loads the snapshot and renders one cell per widget item', async () => {
+    const api = fakeApi();
+    usePublicStore.getState().start('/api/public/v1', TOKEN);
+    install(api);
+
+    await usePublicStore.getState().loadDashboard();
+    await vi.waitFor(() => expect(usePublicStore.getState().cells.w2?.status).toBe('ready'));
+
+    const state = usePublicStore.getState();
+    expect(state.status).toBe('ready');
+    expect(state.dashboard?.version).toBe(3);
+    expect(Object.keys(state.cells).sort()).toEqual(['w1', 'w2']);
+    expect(api.renderWidget).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('filters', () => {
+  it('re-renders only the cells whose resolved params changed', async () => {
+    const api = fakeApi();
+    usePublicStore.getState().start('/api/public/v1', TOKEN);
+    install(api);
+    await usePublicStore.getState().loadDashboard();
+    await vi.waitFor(() => expect(usePublicStore.getState().cells.w2?.status).toBe('ready'));
+    api.renderWidget.mockClear();
+
+    usePublicStore.getState().applyFilter('region', 'sul');
+    await vi.waitFor(() => expect(api.renderWidget).toHaveBeenCalled());
+
+    // w2 ignores `region` (binding target 'ignore'), so its params key is
+    // unchanged and it must NOT be re-queried.
+    expect(api.renderWidget).toHaveBeenCalledTimes(1);
+    expect(api.renderWidget).toHaveBeenCalledWith('w1', { region: 'sul' });
+  });
+
+  it('ignores a key the published snapshot does not declare', async () => {
+    const api = fakeApi();
+    usePublicStore.getState().start('/api/public/v1', TOKEN);
+    install(api);
+    await usePublicStore.getState().loadDashboard();
+    await vi.waitFor(() => expect(usePublicStore.getState().cells.w2?.status).toBe('ready'));
+    api.renderWidget.mockClear();
+
+    usePublicStore.getState().applyFilter('secret', 'x');
+
+    expect(usePublicStore.getState().filterValues).toEqual({});
+    expect(api.renderWidget).not.toHaveBeenCalled();
+  });
+});
+
+describe('a revoked link', () => {
+  it('is terminal when the document 404s', async () => {
+    const api = fakeApi();
+    api.getDashboard.mockRejectedValue(new PublicApiError(404, 'resource.not_found', 'Not found'));
+    usePublicStore.getState().start('/api/public/v1', TOKEN);
+    install(api);
+
+    await usePublicStore.getState().loadDashboard();
+
+    expect(usePublicStore.getState().status).toBe('gone');
+    expect(usePublicStore.getState().error?.code).toBe('resource.not_found');
+  });
+
+  it('takes the whole page down when a CELL 404s mid-session', async () => {
+    const api = fakeApi();
+    usePublicStore.getState().start('/api/public/v1', TOKEN);
+    install(api);
+    await usePublicStore.getState().loadDashboard();
+    await vi.waitFor(() => expect(usePublicStore.getState().cells.w1?.status).toBe('ready'));
+
+    api.renderWidget.mockRejectedValue(new PublicApiError(404, 'resource.not_found', 'Not found'));
+    await usePublicStore.getState().renderCell('w1');
+
+    // One dead cell over a live-looking page would be a lie about the rest.
+    expect(usePublicStore.getState().status).toBe('gone');
+  });
+
+  it('leaves a per-widget failure on that widget alone', async () => {
+    const api = fakeApi();
+    usePublicStore.getState().start('/api/public/v1', TOKEN);
+    install(api);
+    await usePublicStore.getState().loadDashboard();
+    await vi.waitFor(() => expect(usePublicStore.getState().cells.w1?.status).toBe('ready'));
+
+    api.renderWidget.mockRejectedValue(new PublicApiError(422, 'query.failed', 'Boom'));
+    await usePublicStore.getState().renderCell('w1');
+
+    const state = usePublicStore.getState();
+    expect(state.status).toBe('ready');
+    expect(state.cells.w1.status).toBe('error');
+    expect(state.cells.w2.status).toBe('ready');
+  });
+
+  it('does not poll once the link is gone', async () => {
+    const api = fakeApi();
+    usePublicStore.getState().start('/api/public/v1', TOKEN);
+    install(api);
+    await usePublicStore.getState().loadDashboard();
+    await vi.waitFor(() => expect(usePublicStore.getState().cells.w2?.status).toBe('ready'));
+
+    usePublicStore.setState({ status: 'gone' });
+    api.renderWidget.mockClear();
+    usePublicStore.getState().refreshAll();
+
+    expect(api.renderWidget).not.toHaveBeenCalled();
+  });
+});

@@ -1,0 +1,74 @@
+/**
+ * Widgets API — WidgetController CRUD (+ preview and the SQL studio run).
+ * list() and preview() go through http() directly because the UI needs the
+ * meta member (pagination / rowCount·execMs·truncated) next to the data.
+ */
+import { api, http } from '@/lib/http';
+import type {
+  PageMeta,
+  PreviewMeta,
+  PreviewResult,
+  SqlRunResult,
+  Widget,
+  WidgetKind,
+  WidgetListFilters,
+  WidgetPayload,
+  WidgetSpec,
+  WidgetSummary,
+} from './types';
+
+const BASE = '/api/v1/widgets';
+
+export const widgetsApi = {
+  list: async (
+    filters: WidgetListFilters = {},
+  ): Promise<{ widgets: WidgetSummary[]; meta: PageMeta }> => {
+    const params = new URLSearchParams();
+    if (filters.kind) params.set('kind', filters.kind);
+    if (filters.search) params.set('search', filters.search);
+    if (filters.collection) params.set('collection', filters.collection);
+    if (filters.favorite) params.set('favorite', '1');
+    if (filters.page) params.set('page', String(filters.page));
+    if (filters.perPage) params.set('perPage', String(filters.perPage));
+    const qs = params.toString();
+    const envelope = await http<WidgetSummary[]>(`${BASE}${qs ? `?${qs}` : ''}`, {
+      method: 'GET',
+    });
+    return { widgets: envelope.data, meta: (envelope.meta ?? {}) as unknown as PageMeta };
+  },
+
+  get: (ulid: string) => api.get<Widget>(`${BASE}/${ulid}`),
+
+  create: (payload: WidgetPayload) => api.post<Widget>(BASE, payload),
+
+  update: (ulid: string, payload: Partial<WidgetPayload>) =>
+    api.patch<Widget>(`${BASE}/${ulid}`, payload),
+
+  remove: (ulid: string) => api.delete<null>(`${BASE}/${ulid}`),
+
+  /**
+   * POST /widgets/preview — renders an UNSAVED spec (never persisted).
+   * kind=sql sends dataSourceUlid; kind=model sends datasetUlid.
+   */
+  preview: async (input: {
+    dataSourceUlid?: string;
+    datasetUlid?: string;
+    kind: WidgetKind;
+    spec: WidgetSpec;
+    params?: Record<string, unknown>;
+  }): Promise<PreviewResult> => {
+    const envelope = await http<{
+      block: PreviewResult['block'];
+      columns: PreviewResult['columns'];
+    }>(`${BASE}/preview`, { method: 'POST', body: input });
+    return {
+      block: envelope.data.block,
+      columns: envelope.data.columns,
+      meta: (envelope.meta ?? {}) as unknown as PreviewMeta,
+    };
+  },
+
+  /** POST /datasources/{ulid}/query — the explicit "Run" of the SQL tab. */
+  runQuery: (dataSourceUlid: string, sql: string, params?: Record<string, unknown>) =>
+    api.post<SqlRunResult>(`/api/v1/datasources/${dataSourceUlid}/query`, { sql, params }),
+};

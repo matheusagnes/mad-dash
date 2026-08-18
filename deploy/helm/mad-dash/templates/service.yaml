@@ -1,0 +1,37 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "mad-dash.fullname" . }}
+  labels:
+    {{- include "mad-dash.labels" . | nindent 4 }}
+    app.kubernetes.io/component: web
+  {{- with .Values.service.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ .Values.service.type }}
+  ports:
+    - port: {{ .Values.service.port }}
+      targetPort: http
+      protocol: TCP
+      name: http
+  selector:
+    {{- include "mad-dash.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: web
+---
+{{- if .Values.serviceAccount.create }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ include "mad-dash.serviceAccountName" . }}
+  labels:
+    {{- include "mad-dash.labels" . | nindent 4 }}
+  {{- with .Values.serviceAccount.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+# mad-dash never calls the Kubernetes API, so the pods have no use for a
+# token — and a token that is not mounted cannot be stolen.
+automountServiceAccountToken: false
+{{- end }}

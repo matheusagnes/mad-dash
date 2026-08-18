@@ -1,0 +1,30 @@
+// Contract for POST /api/v1/uploads/csv — one CSV becomes one table in the
+// organization's managed SQLite database, plus the "Uploads" data source that
+// points at it (created on the first upload, reused afterwards).
+import type { DataSource } from '@/features/datasources/types';
+
+/** Logical column type the SERVER inferred — the client preview never decides. */
+export type UploadColumnType = 'integer' | 'real' | 'date' | 'text';
+
+export interface UploadColumn {
+  /** Slugified SQL identifier the table actually uses. */
+  name: string;
+  /** The header as it appeared in the file, so a user recognizes it. */
+  label: string;
+  type: UploadColumnType;
+}
+
+export interface CsvUploadResult {
+  dataSource: DataSource;
+  table: string;
+  columns: UploadColumn[];
+  rowCount: number;
+}
+
+export type UploadMode = 'create' | 'replace';
+
+export interface CsvUploadPayload {
+  file: File;
+  table: string;
+  mode: UploadMode;
+}

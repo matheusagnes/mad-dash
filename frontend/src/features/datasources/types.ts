@@ -1,0 +1,200 @@
+/**
+ * Frontend mirror of the backend datasources contract:
+ * - DataSource        = DataSource::toSafeArray() (secrets are never present,
+ *                       only hasPassword/hasSshKey booleans)
+ * - ConnectionTestResult = ConnectionTester::test() payload
+ * - DataSourceSchemaPayload = ClientDbIntrospector schema JSON (+ meta from
+ *                       SchemaCache: cached / introspectedAt / tablesCount)
+ */
+
+export const DATA_SOURCE_ENGINES = [
+  'mysql',
+  'pgsql',
+  'sqlite',
+  'sqlsrv',
+  'clickhouse',
+  'bigquery',
+  'snowflake',
+] as const;
+export type Engine = (typeof DATA_SOURCE_ENGINES)[number];
+
+export const DATA_SOURCE_MODES = ['direct', 'ssh'] as const;
+export type Mode = (typeof DATA_SOURCE_MODES)[number];
+
+/** Persisted by ConnectionTester after each test; new rows start 'unknown'. */
+export type DataSourceStatus = 'online' | 'offline' | 'unknown';
+
+/** The two cloud warehouses: no host:port, no SSH, a credential FILE instead. */
+export const WAREHOUSE_ENGINES = ['bigquery', 'snowflake'] as const;
+
+export function isWarehouseEngine(engine: Engine): boolean {
+  return (WAREHOUSE_ENGINES as readonly string[]).includes(engine);
+}
+
+/**
+ * Engine-specific extras stored in the free-form `options` json:
+ * - sqlsrv: `encrypt` / `trust_server_certificate` ride the DSN (see SqlSrvDsn)
+ *   and default to an encrypted, certificate-validating connection.
+ * - clickhouse: `secure` picks https (see ClickHouseEndpoint) and defaults off,
+ *   which is why the default port hint flips 8123 → 8443 with it.
+ * - bigquery: `project_id` (the project the JOB is billed to), `location` (the
+ *   dataset region — BigQuery refuses to read a dataset from another one) and
+ *   `max_bytes_billed`, a HARD per-query cost ceiling that overrides the
+ *   instance default.
+ * - snowflake: `schema`, `warehouse` and `role`. Unquoted names are folded to
+ *   UPPER CASE by Snowflake itself, which the backend reproduces at the edge.
+ */
+export interface DataSourceOptions {
+  encrypt?: boolean;
+  trust_server_certificate?: boolean;
+  secure?: boolean;
+  project_id?: string;
+  location?: string;
+  max_bytes_billed?: number;
+  schema?: string;
+  warehouse?: string;
+  role?: string;
+  [key: string]: unknown;
+}
+
+export interface DataSource {
+  ulid: string;
+  name: string;
+  engine: Engine;
+  mode: Mode;
+  host: string | null;
+  port: number | null;
+  database: string;
+  username: string | null;
+  sshHost: string | null;
+  sshPort: number | null;
+  sshUser: string | null;
+  sshUseKey: boolean;
+  readOnly: boolean;
+  /**
+   * Granular permissions: true = only granted members (and admins) see this
+   * connector at all. A member without the grant never receives the row, so
+   * this flag is only ever `true` for someone who may look at it.
+   */
+  restricted: boolean;
+  options: DataSourceOptions | null;
+  status: DataSourceStatus;
+  serverVersion: string | null;
+  lastCheckedAt: string | null;
+  hasPassword: boolean;
+  hasSshKey: boolean;
+  /**
+   * A cloud-warehouse credential is stored (BigQuery service-account JSON /
+   * Snowflake RSA private key). Like every other secret the value itself is
+   * never serialized — only this boolean.
+   */
+  hasCredentials: boolean;
+  createdAt: string | null;
+  updatedAt: string | null;
+}
+
+/**
+ * Create/update body (camelCase, per DataSourceController::validated()).
+ * Update semantics for secrets: key absent = keep current value, explicit
+ * null = clear, string = replace.
+ */
+export interface DataSourcePayload {
+  name: string;
+  engine: Engine;
+  mode: Mode;
+  database: string;
+  readOnly: boolean;
+  host?: string | null;
+  port?: number | null;
+  username?: string | null;
+  password?: string | null;
+  sshHost?: string | null;
+  sshPort?: number | null;
+  sshUser?: string | null;
+  sshPassword?: string | null;
+  sshPrivateKey?: string | null;
+  sshUseKey?: boolean;
+  /** BigQuery service-account JSON / Snowflake RSA private key. */
+  credentials?: string | null;
+  options?: DataSourceOptions | null;
+}
+
+export type ConnectionTestStepName = 'dns' | 'tcp' | 'connect' | 'query';
+
+/**
+ * Stable diagnosis token for a failed step. The backend classifies the driver
+ * failure and sends the token; the panel translates it, so the reader gets the
+ * fix in their own language and never the driver's own words.
+ */
+export type ConnectionTestReason =
+  | 'auth_failed'
+  | 'tls_failed'
+  | 'host_unresolved'
+  | 'connection_refused'
+  | 'timed_out'
+  | 'unknown_database'
+  | 'permission_denied';
+
+export interface ConnectionTestStep {
+  step: ConnectionTestStepName;
+  ok: boolean;
+  ms: number;
+  message?: string;
+  reason?: ConnectionTestReason;
+  /** Error code of the classified failure (`datasource.unreachable`, …). */
+  code?: string;
+  /**
+   * Raw driver text. Present only for an owner/admin while the server's
+   * `expose_driver_errors` switch is on — treat it as optional forever.
+   */
+  driverMessage?: string;
+}
+
+export interface ConnectionTestResult {
+  ok: boolean;
+  version: string | null;
+  latencyMs: number | null;
+  steps: ConnectionTestStep[];
+}
+
+export interface SchemaColumn {
+  name: string;
+  type: string;
+  isPrimary: boolean;
+  isForeign: boolean;
+  allowNull: boolean;
+  references: { table: string; column: string } | null;
+}
+
+export interface SchemaIndex {
+  name: string;
+  columns: string[];
+  unique: boolean;
+}
+
+export interface SchemaTable {
+  name: string;
+  type: 'table' | 'view';
+  rowCount: number | null;
+  columns: SchemaColumn[];
+  indexes: SchemaIndex[];
+}
+
+export interface DataSourceSchemaPayload {
+  engine: string;
+  tables: SchemaTable[];
+}
+
+export interface SchemaMeta {
+  cached: boolean;
+  /** Current spelling. `introspectedAt` is the legacy alias for the same value. */
+  syncedAt: string | null;
+  introspectedAt: string | null;
+  tablesCount: number;
+}
+
+/** Schema envelope kept together so the UI can render the meta line. */
+export interface SchemaResult {
+  schema: DataSourceSchemaPayload;
+  meta: SchemaMeta;
+}

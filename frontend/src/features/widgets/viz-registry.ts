@@ -1,0 +1,137 @@
+/**
+ * Declarative viz registry — one VizMeta per backend-supported block type
+ * (BlockBuilder::TYPES). Drives the VizTypeSwitcher (all types ALWAYS
+ * visible; incompatible ones dim to 35% with the accepts() reason), the
+ * mapping wells arity and the display-type defaults.
+ *
+ * Family switching (same `shape`) is Tier B: pure client-side conversion via
+ * apply-display, zero network (see lib/spec-hash.ts blockShape()).
+ */
+import type { LucideIcon } from 'lucide-react';
+import {
+  ChartArea,
+  ChartBar,
+  ChartColumn,
+  ChartColumnStacked,
+  ChartLine,
+  ChartNoAxesCombined,
+  ChartPie,
+  ChartNoAxesGantt,
+  ChartScatter,
+  Funnel,
+  Gauge,
+  Hash,
+  List,
+  Table,
+  TrendingUp,
+} from 'lucide-react';
+import { blockShape } from './lib/spec-hash';
+import type { BlockType, DisplayStyle, ResultColumn, WellMapping } from './types';
+
+export type VizAccept = { ok: true } | { ok: false; reasonKey: string };
+
+export interface VizMeta {
+  id: BlockType;
+  icon: LucideIcon;
+  labelKey: string;
+  /** Conversion family (= server build shape); same family ⇒ Tier B switch. */
+  family: string;
+  /** Dimension well arity (two-well model: max is 0 or 1). */
+  dims: { min: 0 | 1; max: 0 | 1 };
+  /** Metric well arity; max null = unbounded. */
+  metrics: { min: number; max: number | null };
+  /** The dimension must be date/datetime (trend compares periods). */
+  temporalDim?: boolean;
+  /** Style defaults applied when this type is picked. */
+  defaults?: Partial<DisplayStyle>;
+  accepts: (mapping: WellMapping, columns?: ResultColumn[]) => VizAccept;
+}
+
+function arityAccepts(meta: Pick<VizMeta, 'dims' | 'metrics' | 'temporalDim'>) {
+  return (mapping: WellMapping, columns: ResultColumn[] = []): VizAccept => {
+    const dimCount = mapping.labelCol ? 1 : 0;
+    const metricCount = mapping.valueCols.length;
+    if (dimCount < meta.dims.min) return { ok: false, reasonKey: 'builder:viz.reasons.needDimension' };
+    if (metricCount < meta.metrics.min) {
+      // ≥2 is a different sentence from "at least one" — combo/scatter fill
+      // two wells from the metric list and cannot do it with one column.
+      return {
+        ok: false,
+        reasonKey:
+          meta.metrics.min >= 2
+            ? 'builder:viz.reasons.needTwoMetrics'
+            : 'builder:viz.reasons.needMetric',
+      };
+    }
+    if (meta.metrics.max !== null && metricCount > meta.metrics.max) {
+      return { ok: false, reasonKey: 'builder:viz.reasons.singleMetric' };
+    }
+    if (meta.temporalDim === true) {
+      // Mirror of WidgetSpecValidator::validateTrendDisplay — the picker must
+      // not offer a type the server would reject at save time. Columns are
+      // unknown for a not-yet-run SQL query: stay permissive there.
+      const dim = columns.find((c) => c.name === mapping.labelCol);
+      if (dim && dim.type !== 'date' && dim.type !== 'datetime') {
+        return { ok: false, reasonKey: 'builder:viz.reasons.needTemporal' };
+      }
+    }
+    return { ok: true };
+  };
+}
+
+function meta(
+  id: BlockType,
+  icon: LucideIcon,
+  dims: VizMeta['dims'],
+  metrics: VizMeta['metrics'],
+  defaults?: Partial<DisplayStyle>,
+  temporalDim?: boolean,
+): VizMeta {
+  const base = { dims, metrics, temporalDim };
+  return {
+    id,
+    icon,
+    labelKey: `builder:viz.${id}`,
+    family: blockShape(id),
+    dims,
+    metrics,
+    temporalDim,
+    defaults,
+    accepts: arityAccepts(base),
+  };
+}
+
+/** Display order in the switcher. */
+export const VIZ_REGISTRY: readonly VizMeta[] = [
+  meta('table', Table, { min: 0, max: 1 }, { min: 0, max: null }),
+  meta('kpis', Hash, { min: 0, max: 0 }, { min: 1, max: null }),
+  meta('bar', ChartColumn, { min: 1, max: 1 }, { min: 1, max: 1 }),
+  meta('bars', ChartColumnStacked, { min: 1, max: 1 }, { min: 1, max: null }),
+  meta('line', ChartLine, { min: 1, max: 1 }, { min: 1, max: null }),
+  meta('area', ChartArea, { min: 1, max: 1 }, { min: 1, max: null }),
+  meta('donut', ChartPie, { min: 1, max: 1 }, { min: 1, max: 1 }),
+  meta('gauge', Gauge, { min: 0, max: 0 }, { min: 1, max: 1 }, { max: 100 }),
+  meta('funnel', Funnel, { min: 1, max: 1 }, { min: 1, max: 1 }),
+  // A DESIGNED ladder of named steps with the movement between them called
+  // out. Same family as bar/funnel, so switching in and out is Tier B; the
+  // 'ratio' default makes a freshly picked stages block read correctly at
+  // once (an annotation-less staircase looks broken).
+  meta('stages', ChartNoAxesGantt, { min: 1, max: 1 }, { min: 1, max: 1 }, {
+    annotate: 'ratio',
+    widthMode: 'ladder',
+  }),
+  meta('list', List, { min: 1, max: 1 }, { min: 0, max: 1 }),
+  meta('progress', ChartBar, { min: 1, max: 1 }, { min: 1, max: 1 }),
+  // x and y both come out of the metric well; the dimension names the points.
+  meta('scatter', ChartScatter, { min: 0, max: 1 }, { min: 2, max: 3 }),
+  // One metric becomes the bars, the rest overlay as lines.
+  meta('combo', ChartNoAxesCombined, { min: 1, max: 1 }, { min: 2, max: null }),
+  // A period-over-period delta only means something over a temporal axis.
+  meta('trend', TrendingUp, { min: 1, max: 1 }, { min: 1, max: 1 }, undefined, true),
+];
+
+export function vizMeta(id: BlockType): VizMeta {
+  const found = VIZ_REGISTRY.find((v) => v.id === id);
+  if (!found) throw new Error(`Unknown viz type "${id}"`);
+  return found;
+}

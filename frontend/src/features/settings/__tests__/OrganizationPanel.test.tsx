@@ -1,0 +1,236 @@
+/**
+ * Settings › Organization: the searchable time-zone picker — searching a
+ * ~400-entry catalog, picking a zone, clearing it back to "no conversion",
+ * and the exact PATCH body each of those sends — plus the PUBLISHING language,
+ * which is what a public link and an embedded iframe speak.
+ */
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { HttpResponse, http } from 'msw';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import i18n from '@/app/i18n';
+import { setupTestServer } from '@/test/msw';
+import { OrganizationPanel } from '../components/OrganizationPanel';
+import { makeMembership, makeOrganization, renderWithProviders } from './test-utils';
+
+const server = setupTestServer();
+
+const ME = '*/api/v1/auth/me';
+const CURRENT = '*/api/v1/organizations/current';
+const TIMEZONES = '*/api/v1/organizations/timezones';
+
+/** Common zones first, exactly like the server orders them. */
+const ZONES = [
+  'America/Sao_Paulo',
+  'America/Manaus',
+  'America/Fortaleza',
+  'UTC',
+  'America/New_York',
+  'Europe/Lisbon',
+  'Europe/Paris',
+  'Asia/Tokyo',
+];
+
+function baseHandlers({
+  role = 'admin' as 'admin' | 'viewer',
+  timezone = 'America/Sao_Paulo' as string | null,
+  locale = null as string | null,
+} = {}) {
+  server.use(
+    http.get(ME, () => HttpResponse.json({ data: makeMembership(role) })),
+    http.get(TIMEZONES, () => HttpResponse.json({ data: ZONES })),
+    http.get(CURRENT, () => HttpResponse.json({ data: makeOrganization({ timezone, locale }) })),
+  );
+}
+
+beforeAll(async () => {
+  await i18n.changeLanguage('pt-BR');
+});
+
+describe('OrganizationPanel', () => {
+  it('shows the current zone and explains what setting one does', async () => {
+    baseHandlers();
+    renderWithProviders(<OrganizationPanel />);
+
+    expect(await screen.findByText('America/Sao_Paulo')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Os agrupamentos por data — dia, semana e mês nos gráficos — são calculados neste fuso horário.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Isto pressupõe que os bancos conectados guardam as datas em UTC.'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Fontes de dados SQLite não suportam conversão de fuso horário e ignoram esta configuração.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('reports "no conversion" when no zone is set', async () => {
+    baseHandlers({ timezone: null });
+    renderWithProviders(<OrganizationPanel />);
+
+    expect(await screen.findByText('Não definido — sem conversão.')).toBeInTheDocument();
+  });
+
+  it('narrows the catalog as you type and reports a search with no hits', async () => {
+    baseHandlers();
+    renderWithProviders(<OrganizationPanel />);
+    const user = userEvent.setup();
+
+    const search = await screen.findByPlaceholderText('Buscar um fuso horário…');
+    expect(screen.getByText('Europe/Paris')).toBeInTheDocument();
+
+    // Underscores and slashes are searchable as spaces: "new york" finds it.
+    await user.type(search, 'new york');
+    await waitFor(() => expect(screen.queryByText('Europe/Paris')).not.toBeInTheDocument());
+    expect(screen.getByText('America/New_York')).toBeInTheDocument();
+
+    await user.clear(search);
+    await user.type(search, 'atlantida');
+    expect(await screen.findByText('Nenhum fuso horário corresponde à busca.')).toBeInTheDocument();
+  });
+
+  it('PATCHes the chosen zone', async () => {
+    baseHandlers();
+    const body = vi.fn();
+    server.use(
+      http.patch(CURRENT, async ({ request }) => {
+        body(await request.json());
+        return HttpResponse.json({ data: makeOrganization({ timezone: 'Europe/Lisbon' }) });
+      }),
+    );
+
+    renderWithProviders(<OrganizationPanel />);
+    const user = userEvent.setup();
+
+    await user.type(await screen.findByPlaceholderText('Buscar um fuso horário…'), 'lisbon');
+    await user.click(await screen.findByText('Europe/Lisbon'));
+
+    await waitFor(() => expect(body).toHaveBeenCalledWith({ timezone: 'Europe/Lisbon' }));
+    // The mutation writes the response into the cache — the current-value line
+    // follows (the picker also lists the zone, hence the role-scoped lookup).
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Europe/Lisbon'));
+  });
+
+  it('PATCHes null when the zone is cleared', async () => {
+    baseHandlers();
+    const body = vi.fn();
+    server.use(
+      http.patch(CURRENT, async ({ request }) => {
+        body(await request.json());
+        return HttpResponse.json({ data: makeOrganization({ timezone: null }) });
+      }),
+    );
+
+    renderWithProviders(<OrganizationPanel />);
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByText('Sem fuso horário (sem conversão)'));
+
+    await waitFor(() => expect(body).toHaveBeenCalledWith({ timezone: null }));
+    expect(await screen.findByText('Não definido — sem conversão.')).toBeInTheDocument();
+  });
+
+  it('hides the picker from a non-admin', async () => {
+    baseHandlers({ role: 'viewer' });
+    renderWithProviders(<OrganizationPanel />);
+
+    expect(
+      await screen.findByText(
+        'Apenas administradores podem alterar o fuso horário da organização.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByPlaceholderText('Buscar um fuso horário…')).not.toBeInTheDocument();
+  });
+
+  it('surfaces a refused save', async () => {
+    baseHandlers();
+    server.use(
+      http.patch(CURRENT, () =>
+        HttpResponse.json(
+          { error: { code: 'auth.forbidden', message: 'Forbidden' } },
+          { status: 403 },
+        ),
+      ),
+    );
+
+    renderWithProviders(<OrganizationPanel />);
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByText('Sem fuso horário (sem conversão)'));
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+  });
+});
+
+describe('OrganizationPanel — publishing language', () => {
+  it('says a workspace that never chose one leaves it to the visitor', async () => {
+    baseHandlers();
+    renderWithProviders(<OrganizationPanel />);
+
+    expect(
+      await screen.findByText('Não definido — cada visitante lê no idioma do navegador dele.'),
+    ).toBeInTheDocument();
+    // …and is explicit that this is NOT the studio language.
+    expect(
+      screen.getByText('Não muda o estúdio: cada membro continua lendo no idioma que escolheu.'),
+    ).toBeInTheDocument();
+  });
+
+  it('PATCHes the chosen language', async () => {
+    baseHandlers();
+    const body = vi.fn();
+    server.use(
+      http.patch(CURRENT, async ({ request }) => {
+        body(await request.json());
+        return HttpResponse.json({ data: makeOrganization({ locale: 'pt-BR' }) });
+      }),
+    );
+
+    renderWithProviders(<OrganizationPanel />);
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('combobox', { name: 'Idioma de publicação' }));
+    await user.click(await screen.findByRole('option', { name: 'Português (Brasil)' }));
+
+    await waitFor(() => expect(body).toHaveBeenCalledWith({ locale: 'pt-BR' }));
+  });
+
+  it('lets an admin clear it back to the visitor\'s browser', async () => {
+    baseHandlers({ locale: 'pt-BR' });
+    const body = vi.fn();
+    server.use(
+      http.patch(CURRENT, async ({ request }) => {
+        body(await request.json());
+        return HttpResponse.json({ data: makeOrganization({ locale: null }) });
+      }),
+    );
+
+    renderWithProviders(<OrganizationPanel />);
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('combobox', { name: 'Idioma de publicação' }));
+    await user.click(
+      await screen.findByRole('option', {
+        name: 'Sem idioma definido (usar o navegador do visitante)',
+      }),
+    );
+
+    await waitFor(() => expect(body).toHaveBeenCalledWith({ locale: null }));
+  });
+
+  it('hides the picker from a non-admin', async () => {
+    baseHandlers({ role: 'viewer' });
+    renderWithProviders(<OrganizationPanel />);
+
+    expect(
+      await screen.findByText('Apenas administradores podem alterar o idioma de publicação.'),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('combobox', { name: 'Idioma de publicação' }),
+    ).not.toBeInTheDocument();
+  });
+});

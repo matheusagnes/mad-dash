@@ -1,0 +1,144 @@
+/**
+ * Public-page stylesheet.
+ *
+ * The canvas this page draws IS the embed canvas: the same static 12-column
+ * grid, the same cells, filter bar, tab bar, fullscreen overlay and semantic
+ * block classes, themed on the same token set. Forking ~900 lines of that
+ * would guarantee drift — a block gaining a class in one entry and not the
+ * other — so the shared vocabulary is imported once and this file adds only
+ * what a PAGE needs that an iframe does not.
+ *
+ * The import is resolved and inlined at build time (Vite), so it costs no
+ * extra request; both entries still bundle their own CSS, since they are
+ * never loaded together.
+ *
+ * The difference this file encodes: an iframe is framed by the host's own
+ * product, so the embed is chrome-less by design. A public link is the whole
+ * page — it needs a title, a max width so a dashboard is not smeared across a
+ * 4K monitor, and a footer that says what the viewer is looking at.
+ */
+@import '../embed/embed.css';
+
+.pub-app {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 20px 20px 32px;
+  gap: 14px;
+}
+
+.pub-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 2px;
+}
+
+.pub-head-text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* Export affordance: quiet next to the title, never competing with it. */
+.pub-pdf {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+.pub-pdf-progress {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.pub-pdf-error {
+  color: var(--neg, #b91c1c);
+  font-size: 11.5px;
+}
+
+.pub-title {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.pub-desc {
+  margin: 0;
+  max-width: 70ch;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* States and boot fill the viewport here (the iframe got its height from the
+   host; a page has to claim it itself). */
+.embed-boot,
+.embed-state {
+  min-height: 100vh;
+}
+
+.pub-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.pub-foot-sep {
+  opacity: 0.6;
+}
+
+/* AI assistant dock — the `.embed-ai*` vocabulary comes from the imported
+   embed stylesheet (same panel, same tokens). Only the anchoring differs: an
+   iframe is flush with its host's frame, whereas this page centers a 1440px
+   column inside the viewport, so the dock is pushed clear of the scrollbar and
+   of the footer it would otherwise sit on. */
+.pub-ai {
+  right: 20px;
+  bottom: 20px;
+}
+
+@media (max-width: 639px) {
+  .pub-ai {
+    right: 12px;
+    bottom: 12px;
+  }
+}
+
+/* A shared link is the surface most likely to be opened on a phone (it
+   travels through WhatsApp, Slack and e-mail), so the page chrome — not just
+   the grid — has to look deliberate there. The GRID itself is handled in JS
+   by the shared resolver, identically to the studio and the embed: no
+   `grid-column: auto !important` override may live here, it would silently
+   contradict the resolved positions. */
+@media (max-width: 639px) {
+  .pub-app {
+    padding: 14px 12px 24px;
+    gap: 12px;
+  }
+
+  .pub-title {
+    font-size: 17px;
+  }
+
+  .pub-desc {
+    font-size: 12.5px;
+  }
+
+  /* The export button drops under the title rather than squeezing it. */
+  .pub-head {
+    flex-wrap: wrap;
+  }
+
+  .pub-foot {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+}

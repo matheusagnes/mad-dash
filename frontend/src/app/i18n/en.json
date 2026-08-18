@@ -1,0 +1,3724 @@
+{
+  "semanticCode": {
+    "title": "Models as code",
+    "subtitle": "Download the organization's semantic layer as YAML, keep it in git, and apply it back — here or from the command line.",
+    "export": {
+      "title": "Export",
+      "help": "One file per model plus an index. These are exactly the bytes `mad-dash:export` writes: exporting twice with nothing changed produces identical files, so a git diff only ever shows what someone really changed.",
+      "action": "Download models (.zip)",
+      "failed": "The models could not be downloaded."
+    },
+    "import": {
+      "title": "Import",
+      "help": "Upload a .zip of YAML files. Nothing is written until you have reviewed what changes.",
+      "adminOnly": "Only admins can apply an import — one archive can rewrite every model in the organization.",
+      "dropzone": "Drop the .zip here, or pick a file",
+      "pick": "Choose file",
+      "tooBig": "The file is over 10 MB. A model bundle is a few kilobytes — check that this is the right .zip.",
+      "prune": "Remove what the bundle does not contain.",
+      "pruneHelp": "Models that exist here and have no file are moved to the trash, where they can be restored. Without this, they are left alone.",
+      "review": "Review changes",
+      "apply": "Apply",
+      "reviewFailed": "The bundle could not be read.",
+      "applyFailed": "The import was not applied.",
+      "applied": "Imported: {{created}} created, {{updated}} updated, {{removed}} trashed."
+    },
+    "status": {
+      "created": "new",
+      "updated": "updated",
+      "unchanged": "unchanged",
+      "conflict": "conflicting",
+      "removed": "to trash",
+      "unmanaged": "not in the bundle"
+    },
+    "diff": {
+      "noChanges": "The bundle describes exactly what is already here. Nothing to apply."
+    },
+    "sections": {
+      "name": "name",
+      "description": "description",
+      "source": "connection",
+      "collection": "folder",
+      "status": "status",
+      "base": "base",
+      "primary": "primary table",
+      "statement": "base query",
+      "tables": "tables",
+      "joins": "joins",
+      "fields": "fields",
+      "metrics": "metrics",
+      "params": "parameters",
+      "materialization": "persistence"
+    },
+    "warnings": {
+      "index_drift": "index.yaml lists a different set of models than the bundle holds. Regenerate it with mad-dash:export.",
+      "index_unreadable": "index.yaml could not be read. It is informational — the import reads the model files themselves.",
+      "file_name_mismatch": "A file is named differently from the model it declares. Exports name each file after its model.",
+      "no_models": "No model files in the bundle (expected models/*.yaml)."
+    },
+    "cli": {
+      "title": "From the command line",
+      "help": "The full workflow — including the pull-request check — runs through artisan. mad-dash:validate reads the files only, with no database and no connection, so it works on a bare CI runner.",
+      "noGit": "mad-dash does not talk to git: there is no remote to configure, no credential to store and no webhook to receive. Your repository does the versioning, review and merging; mad-dash reads and writes the files."
+    }
+  },
+  "embedAssistant": {
+    "embedToken": {
+      "toggle": "AI assistant in the embed",
+      "hint": "The assistant is read-only, confined to this token's locked filters, and every answer is paid for with the organization's AI key.",
+      "cost": "On: questions asked inside the embed count against the organization's AI quota.",
+      "badge": "AI"
+    },
+    "publicLink": {
+      "toggle": "AI assistant on the public link",
+      "hint": "Read-only, and limited to the data in the published version.",
+      "warning": "Anyone with the link can ask — and every question is spend the organization pays for."
+    },
+    "orgKey": {
+      "title": "Organization key",
+      "description": "This key funds the embedded assistant (embeds and public links) and the scheduled AI digests. The personal key above only funds the studio chat.",
+      "disabled": "The embedded assistant is switched off in this installation.",
+      "loading": "Loading the organization key…",
+      "loadFailed": "Could not load the organization key.",
+      "empty": "No organization key configured — the embedded assistant and the AI digests stay unavailable.",
+      "keyLabel": "Organization API key",
+      "keyPlaceholder": "paste the key (it is never shown again)",
+      "keySet": "Key set (…{{suffix}})",
+      "keyMissing": "No key",
+      "modelLabel": "Default model",
+      "modelPlaceholder": "e.g. minimax/minimax-m2",
+      "remove": "Remove the organization's {{provider}} key",
+      "saveFailed": "Could not save the organization key.",
+      "usagePeriod": "Usage in {{period}}",
+      "usage": "{{used}} of {{limit}} questions used this month",
+      "usageUncapped": "{{used}} questions used this month · no limit",
+      "usageDigest": "{{used}} AI summaries sent this month"
+    }
+  },
+  "digest": {
+    "mode": {
+      "label": "What to send",
+      "digest": "Digest (tables)",
+      "insight": "AI summary",
+      "digestHint": "The dashboard tables, exactly as they are sent today.",
+      "insightHint": "A short write-up of what changed, written by the AI on the organization's key."
+    },
+    "insight": {
+      "drill": "Investigate the cause by breaking down by dimension",
+      "drillHint": "When an anomaly shows up, the summary breaks the metric down by dimension to point at where the change came from.",
+      "deterministic": "Anomaly detection is deterministic and always runs — the AI only writes the narrative.",
+      "noKey": "Without an AI key the digest is still sent as usual."
+    },
+    "badge": {
+      "insight": "AI"
+    }
+  },
+  "metadata": {
+    "hiddenColumns_one": "{{count}} column hidden by table metadata.",
+    "hiddenColumns_other": "{{count}} columns hidden by table metadata.",
+    "title": "Table metadata",
+    "subtitle": "Make a raw database presentable: rename columns, hide the junk ones, say what is money, and show the customer's name instead of an id.",
+    "advisory": "Everything here is presentation: it changes what people read in Browse data, in previews and in the model builder's pickers. No saved widget starts answering anything different.",
+    "pick": "Pick a table on the left to edit its metadata.",
+    "save": "Save changes",
+    "saved": "Metadata saved.",
+    "saveError": "The metadata could not be saved.",
+    "dirty": "You have unsaved changes.",
+    "connection": {
+      "label": "Connection",
+      "empty": "No connection registered yet.",
+      "emptyAction": "Connect a database"
+    },
+    "orphans": {
+      "description_one": "{{count}} metadata row points at a table or column that no longer exists. Nothing was deleted — the label comes back on its own if the name does.",
+      "description_other": "{{count}} metadata rows point at tables or columns that no longer exist. Nothing was deleted — the labels come back on their own if the names do.",
+      "prune": "Clean up orphans",
+      "pruned_one": "{{count}} orphaned metadata row removed.",
+      "pruned_other": "{{count}} orphaned metadata rows removed.",
+      "table": "table {{table}}",
+      "column": "column {{table}}.{{column}}"
+    },
+    "tables": {
+      "search": "Search tables…",
+      "filter": {
+        "all": "All",
+        "visible": "Visible",
+        "hidden": "Hidden"
+      },
+      "empty": "No table matches this filter.",
+      "columns_one": "{{count}} column",
+      "columns_other": "{{count}} columns",
+      "customized_one": "{{count}} customized",
+      "customized_other": "{{count}} customized",
+      "hidden": "Hidden",
+      "loadError": "The tables of this connection could not be loaded.",
+      "previous": "Previous",
+      "next": "Next",
+      "page": "Page {{page}} of {{total}}"
+    },
+    "table": {
+      "displayName": "Table display name",
+      "description": "Description",
+      "labelColumn": "Label column",
+      "labelColumnNone": "None",
+      "labelColumnHint": "Used when another table points here through a foreign key.",
+      "hidden": "Hide this table",
+      "hiddenHint": "Disappears from lists and pickers; existing widgets keep working unchanged."
+    },
+    "bulk": {
+      "title": "Bulk actions",
+      "selected_one": "{{count}} column selected",
+      "selected_other": "{{count}} columns selected",
+      "hideIdColumns": "Hide *_id columns",
+      "hidIdColumns_one": "{{count}} column marked hidden.",
+      "hidIdColumns_other": "{{count}} columns marked hidden.",
+      "hideSelected": "Hide selected",
+      "showSelected": "Show selected",
+      "semanticType": "Semantic type for the selection",
+      "apply": "Apply",
+      "applied_one": "{{count}} column updated; {{skipped}} skipped for an incompatible type.",
+      "applied_other": "{{count}} columns updated; {{skipped}} skipped for an incompatible type."
+    },
+    "columns": {
+      "physical": "Column in the database",
+      "display": "Display name",
+      "hidden": "Hide",
+      "semanticType": "Semantic type",
+      "semanticTypeNone": "None",
+      "selectAll": "Select every column",
+      "select": "Select {{column}}",
+      "displayNameFor": "Display name for {{column}}",
+      "hideColumn": "Hide {{column}}",
+      "semanticTypeFor": "Semantic type for {{column}}",
+      "currencyFor": "Currency for {{column}}",
+      "more": "More options for {{column}}",
+      "reset": "Restore default for {{column}}",
+      "resetHint": "Restore default: shows the database's own name and type again.",
+      "primary": "key",
+      "foreign": "foreign",
+      "description": "Description",
+      "descriptionFor": "Description for {{column}}",
+      "fkTable": "Target table",
+      "fkTablePlaceholder": "customers",
+      "fkTableFor": "Target table for {{column}}",
+      "fkKey": "Key column in the target",
+      "fkKeyFor": "Target key column for {{column}}",
+      "fkLabel": "Displayed column",
+      "fkLabelPlaceholder": "name",
+      "fkLabelFor": "Displayed column for {{column}}",
+      "fkHint": "Left empty, the target table's label column is used. With no label at all, the id is shown."
+    },
+    "preview": {
+      "title": "Live preview",
+      "hint": "This is how the columns will read in Browse data and in the pickers. Struck-through ones are hidden."
+    },
+    "semanticTypes": {
+      "currency": "Currency",
+      "percent": "Percent",
+      "quantity": "Quantity",
+      "country": "Country",
+      "url": "URL",
+      "email": "Email",
+      "identifier": "Identifier"
+    },
+    "physicalName": "Name in the database: {{name}}"
+  },
+  "governance": {
+    "subjects": {
+      "dashboard": "Dashboard",
+      "widget": "Widget",
+      "dataset": "Model",
+      "collection": "Collection"
+    },
+    "favorite": {
+      "add": "Add to favorites",
+      "remove": "Remove from favorites",
+      "addNamed": "Add {{name}} to favorites",
+      "removeNamed": "Remove {{name}} from favorites",
+      "failed": "Could not save the favorite. Try again."
+    },
+    "pin": {
+      "add": "Pin to the home page",
+      "addToCollection": "Pin to this collection",
+      "remove": "Unpin",
+      "added": "Pinned for the whole team",
+      "removed": "Item unpinned",
+      "reorder": "Reorder {{name}} — use the arrow keys"
+    },
+    "verified": {
+      "short": "Verified",
+      "staleShort": "Verification expired",
+      "label": "Verified content",
+      "staleLabel": "Verification out of date",
+      "title": "Verified content",
+      "staleTitle": "Verification out of date",
+      "on": "Verified on {{date}}",
+      "byOn": "Verified by {{name}} on {{date}}",
+      "stale": "Verified on {{date}}, changed since then",
+      "staleBecause": {
+        "dashboard_published": "Verified on {{date}}, but a new version has been published since",
+        "model_changed": "Verified on {{date}}, but the model definition has changed since"
+      },
+      "history": "History",
+      "historyEmpty": "Nothing recorded yet.",
+      "system": "the system",
+      "events": {
+        "verified": "{{name}} verified it on {{date}}",
+        "unverified": "{{name}} removed the verification on {{date}}",
+        "expired": "Content changed on {{date}} — verification expired"
+      },
+      "add": "Mark as verified",
+      "renew": "Verify again",
+      "remove": "Remove verification",
+      "added": "Marked as verified",
+      "removed": "Verification removed"
+    },
+    "filters": {
+      "favorites": "Favorites",
+      "verified": "Verified",
+      "clear": "Clear filters"
+    },
+    "sections": {
+      "pinned": "Pinned",
+      "pinnedEmpty": "Nothing pinned here. Pick Pin in a card's ⋯ menu to keep it at the top of this page for the whole team.",
+      "favorites": "Favorites",
+      "favoritesEmpty": "Nothing starred yet. Tap the ★ on a card to keep it within reach.",
+      "recents": "Recently viewed",
+      "recentsEmpty": "Whatever you open shows up here."
+    },
+    "palette": {
+      "favorites": "Favorites",
+      "recents": "Recently viewed"
+    },
+    "empty": {
+      "favorites": "No favorites here yet.",
+      "verified": "Nothing verified here yet."
+    }
+  },
+  "onboarding": {
+    "nav": "Getting started",
+    "title": "Getting started",
+    "subtitle": "Three steps to a real dashboard with your own numbers. Skip any of them and come back whenever you like.",
+    "progress": "{{done}} of {{total}}",
+    "optional": "optional",
+    "skip": "Skip for now",
+    "skipped": "No problem — the guide stays in the help menu.",
+    "finish": "Go to dashboards",
+    "register": {
+      "organizationHint": "This is your team's workspace. You can rename it later in Settings.",
+      "passwordHint": "At least 8 characters."
+    },
+    "afterSave": {
+      "useInDashboard": "Use it on a dashboard"
+    },
+    "status": {
+      "done": "Done",
+      "open": "Open this step",
+      "redo": "Do it again"
+    },
+    "steps": {
+      "connect": {
+        "title": "Connect your data",
+        "why": "mad-dash reads your database directly, read-only: nothing is copied and nothing is written. Without a connection there is nothing to analyse.",
+        "action": "Connect a database",
+        "sample": "Load sample data",
+        "sampleReload": "Reload the sample data",
+        "sampleHint": "The sample builds a real SQLite database with 60 customers and 900 orders. It is a genuine database: you can explore, model, publish and share it exactly as you would in production.",
+        "sampleDone": "Sample data loaded.",
+        "sampleAlready": "The sample data was already here.",
+        "sampleFailed": "The sample data could not be loaded."
+      },
+      "dashboard": {
+        "title": "Generate your first dashboard",
+        "why": "X-ray reads a table (or a model), picks the metrics that make sense and assembles a dashboard ready to edit. No AI, no API key, no waiting.",
+        "action": "Generate a dashboard automatically",
+        "pick": "Pick the table",
+        "hint": "You land straight on the finished dashboard — change, delete or redo anything you like.",
+        "needsData": "Connect a database (or load the sample data) to unlock this."
+      },
+      "invite": {
+        "title": "Bring the team in",
+        "why": "A dashboard is only worth building if someone reads it. Invite the people who need it and choose each one's role.",
+        "action": "Invite people"
+      }
+    },
+    "done": {
+      "description": "Setup complete.",
+      "action": "See my dashboards"
+    }
+  },
+  "help": {
+    "menu": "Help",
+    "trigger": "What is this: {{concept}}",
+    "learnMore": "Read the docs",
+    "docPath": "More detail in",
+    "concepts": {
+      "modelVsWidget": {
+        "title": "Model or widget?",
+        "body": "A model describes your data once: which tables are involved, how they join, which fields exist and which metrics are official. A widget is a question asked of a model (or of raw SQL) plus the chart that answers it.\n\nChange the model and every widget built on it follows. Change the widget and only that card moves."
+      },
+      "draftVsPublished": {
+        "title": "Draft or published?",
+        "body": "Every dashboard has a draft — what you edit, autosaved on every change — and published versions, which are frozen.\n\nViewers, embeds and public links always see the latest published version. Until you publish, nobody outside the editors sees what you changed."
+      },
+      "filterBinding": {
+        "title": "How a global filter reaches each card",
+        "body": "A dashboard filter has to know which field of each card it applies to. By default it binds by name: a filter called \"country\" feeds the field or parameter called \"country\".\n\nWhen the names do not match you set the binding card by card — or mark the card as ignored, and it becomes immune to that filter."
+      },
+      "embedLockedParams": {
+        "title": "Locked embed parameters",
+        "body": "In an embed, locked parameters travel inside the JWT your server signs: the browser cannot change them.\n\nThat is how row-level security is done here — lock \"tenant_id\" in the token and each customer sees only their own rows. Allowed parameters stay adjustable by the viewer."
+      },
+      "cacheInheritance": {
+        "title": "Where the cache policy comes from",
+        "body": "Policies cascade: dashboard → connection → organization → server default. The most specific level that defines one wins; the levels above it only apply when the level below says nothing.\n\nThat is why changing the organization policy does not move a dashboard that already has its own."
+      },
+      "fanoutCardinality": {
+        "title": "Cardinality and inflated totals",
+        "body": "When a join brings several right-hand rows for each left-hand row (one-to-many), summing a left-hand value counts it more than once.\n\nDeclaring the join's cardinality lets mad-dash deduplicate by key before aggregating. Without that declaration it would rather refuse the query than return an inflated number."
+      }
+    },
+    "empty": {
+      "seeExample": "See an example",
+      "clearSearch": "Clear search",
+      "clearFilters": "Clear filters",
+      "noResults": {
+        "title": "Nothing found for \"{{term}}\"",
+        "description": "Check the spelling or try a shorter word. The search looks at names and descriptions."
+      },
+      "dashboards": {
+        "hint": "A dashboard gathers several widgets on one screen, with filters that apply to all of them and a link to share with whoever needs to see it."
+      },
+      "widgets": {
+        "hint": "A widget is one question and the chart that answers it. It lives on its own and can appear on as many dashboards as you like."
+      },
+      "models": {
+        "hint": "A model describes your data once — tables, joins, fields and official metrics — so every widget starts from the same definition.",
+        "fromTable": "Create from a table"
+      },
+      "collections": {
+        "hint": "Collections are folders for dashboards, widgets and models — and the place where access to a group of content is restricted."
+      },
+      "snippets": {
+        "hint": "Snippets are reusable pieces of SQL for the editors. Plain text, never executed on their own."
+      },
+      "connections": {
+        "hint": "A connection is read access to your database. It is stored encrypted and never used to write anything — all mad-dash does here is query."
+      },
+      "channels": {
+        "hint": "A channel is where alerts and scheduled digests go: an email address, a Slack channel or a webhook of your own. With no channel, notices stay inside mad-dash."
+      },
+      "timelines": {
+        "hint": "A timeline marks the dates that matter on time charts, so a drop shows up next to the deploy that caused it."
+      },
+      "trash": {
+        "noResultsDescription": "No deleted item matches that filter. Items stay here for the retention window before they are gone for good."
+      },
+      "canvas": {
+        "hint": "Start by adding a widget you already saved, or a text card to give the reader some context."
+      },
+      "palette": {
+        "title": "Search everything",
+        "description": "Dashboards, widgets, models, connections and collections — by name or by description."
+      },
+      "widgetRows": {
+        "noData": "No data",
+        "noDataHint": "The query ran and returned no rows.",
+        "filtered": "No rows match the current filters",
+        "filteredHint": "The dashboard filters excluded everything. Adjust or clear them to see the data.",
+        "clear": "Clear filters"
+      }
+    }
+  },
+  "shortcuts": {
+    "open": "Keyboard shortcuts",
+    "title": "Keyboard shortcuts",
+    "subtitle": "Press ? on any screen to bring this list up.",
+    "then": "then",
+    "contextual": "screen-specific",
+    "availableHere": "works here",
+    "footnote": "Letter shortcuts are ignored while you type in a field or in the SQL editor. The ones using ⌘/Ctrl work everywhere.",
+    "groups": {
+      "navigate": "Navigate",
+      "create": "Create",
+      "edit": "Edit and publish",
+      "help": "Help"
+    },
+    "items": {
+      "goDashboards": "Dashboards",
+      "goWidgets": "Widgets",
+      "goModels": "Models",
+      "goConnections": "Connections",
+      "goExplore": "Explore without saving",
+      "goBrowse": "Browse data",
+      "goLineage": "Lineage",
+      "goTrash": "Trash",
+      "goSettings": "Settings",
+      "goSetup": "Getting started",
+      "create": "Create on this screen",
+      "save": "Save",
+      "publish": "Publish",
+      "toggleMode": "Toggle draft and published",
+      "search": "Search everything",
+      "cheatSheet": "Show the shortcuts",
+      "escape": "Close whatever is open"
+    }
+  },
+  "browse": {
+    "nav": "Browse data",
+    "cta": "Browse data",
+    "title": "Browse data",
+    "subtitle": "See the tables behind your connections, peek at the first rows, and generate a dashboard in one click.",
+    "errorTitle": "Could not load your connections",
+    "errorDescription": "Please try again in a moment.",
+    "noTables": "No tables in this connection.",
+    "empty": {
+      "title": "No connections yet",
+      "description": "Connect a database to start browsing its tables.",
+      "action": "Connect a database"
+    },
+    "cold": {
+      "badge": "Not synced",
+      "title": "Catalog not synced yet",
+      "description": "We have not read this connection's structure yet, and nothing is running right now. The automatic sync runs every six hours — or right now, if you prefer.",
+      "action": "Sync now",
+      "syncing": "Reading the connection's structure…"
+    },
+    "pick": {
+      "title": "Pick a table",
+      "description": "Select a table on the left to see its first rows and column profile."
+    },
+    "filters": {
+      "all": "All connections"
+    },
+    "search": {
+      "label": "Search tables and columns",
+      "placeholder": "Search a table or column…",
+      "noResults": "No table or column matches that name.",
+      "matchedColumns": "Columns: {{columns}}"
+    },
+    "pagination": {
+      "previous": "Previous",
+      "next": "Next",
+      "page": "Page {{page}} of {{total}}"
+    },
+    "table": {
+      "view": "View",
+      "columns_one": "{{count}} column",
+      "columns_other": "{{count}} columns",
+      "rowEstimate_one": "~{{formatted}} row",
+      "rowEstimate_other": "~{{formatted}} rows"
+    },
+    "preview": {
+      "title_one": "First row",
+      "title_other": "First {{count}} rows",
+      "empty": "This table is empty.",
+      "truncated_one": "Showing the first row only.",
+      "truncated_other": "Showing the first {{count}} rows only.",
+      "errorTitle": "Could not read this table"
+    },
+    "profile": {
+      "title": "Column profile",
+      "column": "Column",
+      "type": "Type",
+      "nulls": "Empty",
+      "distinct": "Distinct",
+      "range": "Range",
+      "sampled": "Approximate numbers, computed over a sample of up to {{rows}} rows.",
+      "slow": "This table is expensive to profile — we refresh it less often.",
+      "unavailable": "Profile unavailable for this table.",
+      "skippedWide": "Table too wide to profile ({{columns}} columns; the limit is {{max}})."
+    },
+    "types": {
+      "string": "text",
+      "number": "number",
+      "date": "date",
+      "datetime": "date and time",
+      "boolean": "boolean"
+    },
+    "actions": {
+      "createModel": "Create model",
+      "xray": "Generate dashboard",
+      "modelCreated": "Model “{{name}}” created.",
+      "modelFailed": "Could not create the model."
+    },
+    "errors": {
+      "table_not_supported": "This table name cannot be used by a model (letters, numbers and _ only).",
+      "no_usable_columns": "No column of this table can become a model field.",
+      "xray_not_applicable": "There is nothing here X-ray can chart."
+    },
+    "palette": {
+      "hint": "See tables and generate a dashboard"
+    }
+  },
+  "xray": {
+    "generatedName": "X-ray: {{table}}",
+    "progress": "Inspecting columns and laying out the charts…",
+    "done": "Dashboard generated.",
+    "failed": "Could not generate the dashboard.",
+    "discarded": "Generated dashboard discarded.",
+    "discardFailed": "Could not discard it.",
+    "banner": {
+      "title": "Generated automatically — edit freely",
+      "fromTable": "Built from the {{table}} table.",
+      "fromModel": "Built from an existing model.",
+      "discard": "Discard"
+    },
+    "discardConfirm": {
+      "title": "Discard what was generated?",
+      "description_one": "This moves the dashboard and {{count}} widget to the trash{{model}}.",
+      "description_other": "This moves the dashboard and {{count}} widgets to the trash{{model}}.",
+      "withModel": ", along with the model it created",
+      "cancel": "Cancel",
+      "confirm": "Discard"
+    },
+    "labels": {
+      "kpis": "KPIs",
+      "rowCount": "Rows",
+      "overTime": "over time",
+      "by": "by",
+      "sample": "Sample",
+      "sum": "Sum",
+      "avg": "Avg",
+      "of": "of"
+    }
+  },
+  "lineage": {
+    "nav": "Lineage",
+    "truncated": "Graph truncated — only part of the dependencies is shown.",
+    "inferredNote": "Dashed links were inferred from SQL and may be incomplete.",
+    "showMore_one": "Show {{count}} more",
+    "showMore_other": "Show {{count}} more",
+    "page": {
+      "title": "Lineage and dependencies",
+      "subtitle": "Where the data comes from, and what depends on it.",
+      "search": "Search for an object",
+      "emptyTitle": "Nothing mapped yet",
+      "emptyDescription": "Add a connection and a model and the graph starts taking shape."
+    },
+    "panel": {
+      "title": "Usage and dependencies",
+      "openGraph": "View in graph",
+      "downstream": "Used by",
+      "upstream": "Depends on",
+      "emptyDownstream": "Nothing depends on this",
+      "emptyDownstreamHint": "You can edit or delete it without breaking anything.",
+      "error": "Could not load the dependencies."
+    },
+    "badge": {
+      "count_one": "{{count}} use",
+      "count_other": "{{count}} uses",
+      "tooltip": "See who uses this"
+    },
+    "impact": {
+      "headline_one": "1 object depends on this",
+      "headline_other": "{{count}} objects depend on this"
+    },
+    "saveGuard": {
+      "title": "This will break widgets",
+      "description_one": "1 reference in use disappears with this change:",
+      "description_other": "{{count}} references in use disappear with this change:",
+      "field": "Field “{{name}}”",
+      "metric": "Metric “{{name}}”",
+      "cancel": "Cancel",
+      "confirm": "Save anyway"
+    },
+    "graph": {
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "noMatches": "No object matches the search.",
+      "ariaLabel_one": "Lineage graph with 1 object",
+      "ariaLabel_other": "Lineage graph with {{count}} objects"
+    },
+    "layers": {
+      "source": "Source",
+      "model": "Models",
+      "visual": "Visualizations",
+      "distribution": "Distribution"
+    },
+    "types": {
+      "datasource_one": "Connection",
+      "datasource_other": "Connections",
+      "table_one": "Table",
+      "table_other": "Tables",
+      "dataset_one": "Model",
+      "dataset_other": "Models",
+      "field_one": "Field",
+      "field_other": "Fields",
+      "metric_one": "Metric",
+      "metric_other": "Metrics",
+      "widget_one": "Widget",
+      "widget_other": "Widgets",
+      "dashboard_one": "Dashboard",
+      "dashboard_other": "Dashboards",
+      "subscription_one": "Subscription",
+      "subscription_other": "Subscriptions",
+      "alert_one": "Alert",
+      "alert_other": "Alerts",
+      "publicLink_one": "Public link",
+      "publicLink_other": "Public links",
+      "embedToken_one": "Embed token",
+      "embedToken_other": "Embed tokens",
+      "share_one": "Share",
+      "share_other": "Shares"
+    }
+  },
+  "explore": {
+    "nav": "Explore",
+    "title": "Explore",
+    "source": {
+      "title": "Where does the question start?",
+      "subtitle": "Pick a saved model, or go straight to a table of a connection. Nothing is saved while you explore.",
+      "models": "Models",
+      "tables": "Tables",
+      "noModels": "No models yet",
+      "noModelsHint": "Create one under Models, or explore a table straight from the connection.",
+      "noConnections": "No connections yet",
+      "noConnectionsHint": "Connect a database under Connections to start exploring.",
+      "pickConnection": "Pick a connection to see its tables.",
+      "noTables": "No explorable table in this connection."
+    },
+    "steps": {
+      "addFilter": "Filter",
+      "addGroup": "Group",
+      "addAggregate": "Summarize",
+      "addSort": "Sort",
+      "addLimit": "Limit",
+      "apply": "Apply",
+      "groupField": "Group by",
+      "rawValues": "Exact values",
+      "metric": "Metric",
+      "pickMetric": "Pick the metric",
+      "sortRef": "Sort by",
+      "pickRef": "Pick the field",
+      "sortDir": "Direction",
+      "desc": "Highest first",
+      "asc": "Lowest first",
+      "limitRows": "How many rows (max {{cap}})"
+    },
+    "trail": {
+      "label": "Question steps",
+      "source": "Source",
+      "empty": "No steps yet — start by filtering or grouping.",
+      "edit": "Edit step",
+      "remove": "Remove step",
+      "keepUntilHere": "Keep only up to here",
+      "groupBy": "By {{field}}",
+      "groupByBucket": "By {{field}} ({{bucket}})",
+      "limit": "Top {{n}}"
+    },
+    "viz": {
+      "label": "Visualization",
+      "table": "Table",
+      "bar": "Bars",
+      "line": "Line",
+      "kpis": "KPIs",
+      "pivot": "Pivot",
+      "reasons": {
+        "pivotNeedsGroup": "Needs at least one grouping.",
+        "pivotNeedsMetric": "Needs at least one metric."
+      }
+    },
+    "result": {
+      "emptyTitle": "Ask the first question",
+      "emptyDescription": "Group by a field or summarize a metric to see the result here.",
+      "loading": "Computing…",
+      "meta": "{{rows}} rows · {{ms}} ms",
+      "truncated": "result cut at the row cap"
+    },
+    "drill": {
+      "clicked": "You clicked {{values}}",
+      "filterBy": "Filter by this",
+      "seeDetail": "See detail",
+      "dismiss": "Cancel"
+    },
+    "actions": {
+      "undo": "Undo",
+      "redo": "Redo",
+      "share": "Copy the question link",
+      "newQuestion": "Start over",
+      "openInBuilder": "Open in the full editor",
+      "save": "Save as widget",
+      "linkCopied": "Link copied.",
+      "linkFailed": "Could not copy the link.",
+      "builderNeedsModel": "Save this table as a model before opening the full editor."
+    },
+    "save": {
+      "title": "Save as widget",
+      "hint": "The widget starts as exactly the question on screen.",
+      "promoteHint": "Table \"{{table}}\" also becomes a model, so the widget has something to stand on.",
+      "name": "Name",
+      "dashboard": "Add to a dashboard",
+      "noDashboard": "Do not add now",
+      "cancel": "Cancel",
+      "action": "Save",
+      "saving": "Saving…",
+      "saved": "Widget saved.",
+      "failed": "Could not save.",
+      "defaultName": "Question about {{source}}",
+      "tableUnavailable": "That table is no longer available in this connection.",
+      "noDataset": "This question has no model to save against."
+    },
+    "fromWidget": {
+      "unsupported": "This widget is SQL-based — open it in the full editor.",
+      "action": "Explore from this widget"
+    },
+    "fromModel": {
+      "action": "Explore this model"
+    },
+    "palette": {
+      "group": "Actions",
+      "hint": "Ask without saving"
+    }
+  },
+  "cache": {
+    "mode": {
+      "label": "Mode",
+      "inherit": "Inherit",
+      "off": "No caching",
+      "ttl": "Time-based (TTL)",
+      "scheduled": "Scheduled",
+      "inheritHelp": "Use the policy from the level above. Nothing is decided here.",
+      "offHelp": "Every visit runs the query against the database. Always current numbers, always the slower answer.",
+      "ttlHelp": "The first visit runs the query and stores the result. The next ones read the stored answer until it expires — whoever arrives after that pays for the query again.",
+      "scheduledHelp": "The stored answer is served until the scheduled warm-up replaces it. The only mode where nobody waits for a cold query."
+    },
+    "ttl": {
+      "label": "Lifetime (seconds)",
+      "help": "How long a result may be reused. The server has its own ceiling and never stores anything for longer.",
+      "scheduledLabel": "Minimum lifetime (seconds)",
+      "scheduledHelp": "In scheduled mode the warm-up is in charge: the result is kept until the next scheduled run replaces it."
+    },
+    "schedule": {
+      "legend": "When to warm up",
+      "kind": "Frequency",
+      "kinds": {
+        "daily": "Every day",
+        "weekly": "Every week",
+        "monthly": "Every month"
+      },
+      "hour": "Hour",
+      "weekday": "Day of week",
+      "weekdays": {
+        "0": "Sunday",
+        "1": "Monday",
+        "2": "Tuesday",
+        "3": "Wednesday",
+        "4": "Thursday",
+        "5": "Friday",
+        "6": "Saturday"
+      },
+      "monthday": "Day of month",
+      "timezone": "Time zone",
+      "help": "The hour is read in the chosen zone, so it stays on the same wall clock across daylight saving changes. Requires the scheduler to be running (php artisan schedule:work)."
+    },
+    "effective": {
+      "label": "In effect:",
+      "inheritedFrom": "inherited: {{level}}",
+      "setHere": "set here"
+    },
+    "levels": {
+      "widget": "from the widget",
+      "dashboard": "from the dashboard",
+      "datasource": "from the connection",
+      "organization": "from the organization",
+      "default": "server default"
+    },
+    "summary": {
+      "off": "no caching",
+      "ttl": "keep for {{seconds}}s",
+      "scheduled": "scheduled (periodic warm-up)"
+    },
+    "save": "Save",
+    "saving": "Saving…",
+    "saved": "Cache policy saved.",
+    "organization": {
+      "title": "Result cache",
+      "subtitle": "The default every dashboard and connection inherits unless it says otherwise.",
+      "hint": "Applies to the whole organization.",
+      "adminOnly": "Only admins can change the organization default.",
+      "notes": {
+        "precedence": "The most specific level wins: widget, then dashboard, then connection, then organization.",
+        "scheduler": "Scheduled mode needs the scheduler and a queue worker running.",
+        "ceiling": "The server has a lifetime ceiling (MD_CACHE_MAX_TTL) that no policy exceeds."
+      }
+    },
+    "datasource": {
+      "title": "Cache",
+      "subtitle": "Applies to every dashboard reading from this connection that has no policy of its own.",
+      "hint": "Inherited by every widget on this connection.",
+      "unsaved": "Save the connection to set a cache policy."
+    },
+    "dashboard": {
+      "button": "Cache",
+      "title": "Cache for this dashboard",
+      "subtitle": "How long this dashboard’s results may be reused — and when to warm them up.",
+      "hint": "Applies to every widget on this dashboard."
+    },
+    "warm": {
+      "title": "Warm-up",
+      "help": "Renders every cell of the published version right now, so the next person to open the dashboard finds it ready.",
+      "button": "Warm up now",
+      "running": "Warming up…",
+      "done": "{{count}} cell(s) warmed.",
+      "partial": "{{warmed}} of {{total}} cells warmed — the rest failed.",
+      "never": "Never warmed up.",
+      "lastAt": "Last warm-up: {{at}}.",
+      "result": "{{warmed}} of {{total}} warmed, {{failed}} failed."
+    },
+    "health": {
+      "title": "Cache health",
+      "subtitle": "Hit rate and average time per cell, per dashboard.",
+      "empty": "No renders recorded in this period.",
+      "unknown": "Deleted dashboard",
+      "renders": "{{hits}} from cache · {{misses}} executed",
+      "hitRate": "{{percent}}% cached",
+      "avgRender": "{{ms}} ms/cell"
+    }
+  },
+  "datasets": {
+    "materialization": {
+      "title": "Materialization",
+      "subtitle": "Write this model’s result into a managed table and answer queries from it.",
+      "save": "Save materialization",
+      "saving": "Saving…",
+      "saved": "Materialization saved.",
+      "refreshNow": "Refresh now",
+      "refreshing": "Refreshing…",
+      "refreshed": "Refreshed: {{rows}} row(s).",
+      "failed": "The last refresh failed:",
+      "rows": "{{rows}} row(s) on the last run.",
+      "mode": {
+        "label": "Mode",
+        "off": "Query the source",
+        "table": "Materialize into a table",
+        "offHelp": "Every query goes straight to the source database.",
+        "tableHelp": "A scheduled run copies the model into the managed table; while the data is fresh, every query is answered from it."
+      },
+      "schedule": {
+        "legend": "When to refresh",
+        "kind": "Frequency",
+        "kinds": {
+          "daily": "Every day",
+          "weekly": "Every week",
+          "monthly": "Every month"
+        },
+        "hour": "Hour",
+        "weekday": "Day of week",
+        "weekdays": {
+          "0": "Sunday",
+          "1": "Monday",
+          "2": "Tuesday",
+          "3": "Wednesday",
+          "4": "Thursday",
+          "5": "Friday",
+          "6": "Saturday"
+        },
+        "monthday": "Day of month",
+        "timezone": "Time zone"
+      },
+      "badge": {
+        "live": "Live data",
+        "at": "Data from {{at}}",
+        "stale": "Stale since {{at}}"
+      },
+      "notes": {
+        "routing": "While the data is fresh, every widget on this model reads the materialized table.",
+        "fallback": "If a refresh fails or the data passes the age limit, queries fall back to the source automatically.",
+        "params": "Models with a required parameter cannot be materialized: each value describes a different slice."
+      }
+    }
+  },
+  "rollups": {
+    "title": "Pre-aggregations",
+    "subtitle": "Store one summary of this model — revenue by month and country, say — and answer charts from it instead of scanning the fact table.",
+    "new": "New pre-aggregation",
+    "empty": "No pre-aggregations yet. One stores only the totals your dashboards ask for: usually thousands of rows instead of millions.",
+    "loadFailed": "The pre-aggregations could not be loaded.",
+    "summary": "{{metrics}} by {{dimensions}}",
+    "refreshNow": "Refresh now",
+    "refreshed": "Rebuilt: {{rows}} row(s).",
+    "edit": "Edit",
+    "delete": "Delete",
+    "deleteConfirm": "Delete the pre-aggregation \"{{name}}\"? Queries go back to reading the full model.",
+    "deleted": "Pre-aggregation deleted.",
+    "failed": "The last refresh failed:",
+    "neverRun": "Not built yet — no query is answered from it.",
+    "lastRun": "{{rows}} row(s) · refreshed at {{at}}",
+    "saved": "Pre-aggregation saved.",
+    "saving": "Saving…",
+    "save": "Save",
+    "cancel": "Cancel",
+    "answeredBy": "answered by a pre-aggregation (data from {{at}})",
+    "badge": {
+      "never": "Never built",
+      "at": "Data from {{at}}",
+      "stale": "Stale since {{at}}"
+    },
+    "grains": {
+      "day": "day",
+      "week": "week",
+      "month": "month",
+      "quarter": "quarter",
+      "year": "year"
+    },
+    "schedule": {
+      "daily": "Every day",
+      "weekly": "Every week",
+      "monthly": "Every month"
+    },
+    "weekdays": {
+      "0": "Sunday",
+      "1": "Monday",
+      "2": "Tuesday",
+      "3": "Wednesday",
+      "4": "Thursday",
+      "5": "Friday",
+      "6": "Saturday"
+    },
+    "suggestion": {
+      "sentence_one": "{{count}} widget asks for {{metrics}} by {{dimensions}}; create this pre-aggregation",
+      "sentence_other": "{{count}} widgets ask for {{metrics}} by {{dimensions}}; create this pre-aggregation",
+      "accept": "Create"
+    },
+    "form": {
+      "name": "Name",
+      "namePlaceholder": "Monthly revenue by country",
+      "metrics": "Metrics",
+      "metricsHelp": "Sums, counts, minima and maxima can be stored; an average is rebuilt from the stored sum and count.",
+      "metricUnsupported": "a distinct count cannot be pre-aggregated",
+      "dimensions": "Dimensions",
+      "dimensionsHelp": "A query is only answered from the pre-aggregation when every dimension it asks for is stored here.",
+      "time": "Time dimension",
+      "timeField": "Date field",
+      "timeNone": "No time dimension",
+      "grain": "Grain",
+      "grainHelp": "Answers queries by: {{grains}}.",
+      "schedule": "When to refresh",
+      "scheduleKind": "Frequency",
+      "scheduleHour": "Hour",
+      "scheduleWeekday": "Weekday",
+      "scheduleMonthday": "Day of month",
+      "scheduleTimezone": "Timezone",
+      "rebuildNotice": "Changing what is stored clears the current data; use “Refresh now” afterwards."
+    },
+    "notes": {
+      "matching": "A pre-aggregation only answers when the result is provably the same: stored dimensions, additive metrics and expressible filters. Any doubt falls back to the full model, silently.",
+      "grain": "Grain only goes up: a daily summary answers week, month, quarter and year; a monthly one never answers by day. Weeks never become months (an ISO week straddles the month boundary).",
+      "refused": "Distinct counts, medians and percentiles are never answered from a pre-aggregation — one group's value says nothing about the larger group's."
+    },
+    "verdict": {
+      "answering_one": "Answering {{count}} query of this model.",
+      "answering_other": "Answering {{count}} queries of this model.",
+      "unused": "Not used by the current queries because"
+    },
+    "reasons": {
+      "stale": "the stored numbers are too old to answer — refresh it.",
+      "definition_changed": "the model changed after it was built; refresh it so it counts again.",
+      "time_dimension_raw": "the queries ask for the exact date, and it only stores the date rounded to its grain.",
+      "dimension_missing": "the queries group or filter by a field it does not store; add that field to the dimensions.",
+      "bucket_on_plain_dimension": "the queries ask for a period over a field stored without a grain; declare it as the time dimension.",
+      "bucket_not_derivable": "the queries ask for a period the stored grain cannot produce; store a finer grain.",
+      "metric_unknown": "the queries use a metric the model no longer defines.",
+      "metric_missing": "the queries ask for a metric it does not store; add that metric.",
+      "metric_not_additive": "the queries use a metric that cannot be pre-aggregated (a distinct count, median or percentile).",
+      "metric_filter": "the queries filter on a metric, and the re-aggregated value cannot guarantee the same result.",
+      "filter_time_unaligned": "the queries filter on dates that fall neither at the start nor at the end of the stored periods.",
+      "filter_not_covered": "the queries filter on a field it does not store; add that field to the dimensions.",
+      "rollup_filter_not_applied": "it was built with a fixed filter the queries do not repeat, so it covers fewer rows than they ask for.",
+      "order_by_derived": "the queries sort by an average, which is rebuilt from the stored sum and count.",
+      "unknown": "the server refused for a reason this version of the studio does not know yet."
+    }
+  },
+  "mobile": {
+    "nav": {
+      "open": "Open menu",
+      "label": "Navigation"
+    },
+    "filters": {
+      "open": "Filters",
+      "title": "Filters",
+      "done": "Done",
+      "active_one": "{{count}} active filter",
+      "active_other": "{{count}} active filters"
+    },
+    "preview": {
+      "label": "Preview as",
+      "desktop": "Desktop",
+      "tablet": "Tablet",
+      "phone": "Phone"
+    }
+  },
+  "notifications": {
+    "subscriptions": {
+      "button": "Subscriptions",
+      "title": "Email subscriptions",
+      "description": "Send this dashboard by email on a schedule.",
+      "tableOnlyNotice": "Emails carry a table summary — charts are not rendered as images.",
+      "empty": "No subscriptions yet.",
+      "new": "New subscription",
+      "editTitle": "Edit subscription",
+      "closeForm": "Close form",
+      "saved": "Subscription saved",
+      "deleted": "Subscription deleted",
+      "nextRun": "Next: {{date}}",
+      "lastSent": "Last sent: {{date}}",
+      "toggle": "Enable subscription {{schedule}}",
+      "edit": "Edit subscription {{schedule}}",
+      "delete": "Delete subscription {{schedule}}",
+      "enabledLabel": "Active"
+    },
+    "alerts": {
+      "button": "Alerts",
+      "title": "Threshold alerts",
+      "description": "Get an email when this widget crosses a value.",
+      "descriptionFor": "Get an email when “{{widget}}” crosses a value.",
+      "empty": "No alerts yet.",
+      "new": "New alert",
+      "editTitle": "Edit alert",
+      "closeForm": "Close form",
+      "saved": "Alert saved",
+      "deleted": "Alert deleted",
+      "lastTriggered": "Last triggered: {{date}}",
+      "lastValue": "Last value: {{value}}",
+      "cooldownSummary": "cooldown {{minutes}} min",
+      "toggle": "Enable alert {{condition}}",
+      "edit": "Edit alert {{condition}}",
+      "delete": "Delete alert {{condition}}",
+      "enabledLabel": "Active",
+      "metricLabel": "Metric",
+      "metricPlaceholder": "revenue",
+      "metricHint": "Result column, chart series or KPI label of this widget.",
+      "aggregationLabel": "Aggregation",
+      "operatorLabel": "Condition",
+      "thresholdLabel": "Threshold",
+      "cooldownLabel": "Cooldown (minutes)",
+      "cooldownHint": "While it lasts, a condition that stays true sends no new email."
+    },
+    "schedule": {
+      "kindLabel": "Frequency",
+      "hourLabel": "Time",
+      "weekdayLabel": "Day of week",
+      "monthdayLabel": "Day of month",
+      "timezoneLabel": "Timezone",
+      "dailyAt": "Every day at {{hour}}",
+      "weeklyAt": "Every {{day}} at {{hour}}",
+      "monthlyAt": "Day {{day}} of each month at {{hour}}",
+      "kind": {
+        "daily": "Daily",
+        "weekly": "Weekly",
+        "monthly": "Monthly"
+      }
+    },
+    "weekday": {
+      "0": "Sunday",
+      "1": "Monday",
+      "2": "Tuesday",
+      "3": "Wednesday",
+      "4": "Thursday",
+      "5": "Friday",
+      "6": "Saturday"
+    },
+    "operator": {
+      "gt": "greater than",
+      "gte": "greater than or equal to",
+      "lt": "less than",
+      "lte": "less than or equal to",
+      "eq": "equal to"
+    },
+    "aggregation": {
+      "first": "first row",
+      "max": "maximum",
+      "min": "minimum",
+      "sum": "sum"
+    },
+    "recipients": {
+      "label": "Recipients",
+      "placeholder": "name@company.com",
+      "hint": "Press Enter to add. Up to {{max}} addresses.",
+      "invalid": "“{{email}}” is not a valid address.",
+      "tooMany": "At most {{max}} recipients.",
+      "remove": "Remove {{email}}"
+    },
+    "errors": {
+      "loadFailed": "Could not load the list.",
+      "saveFailed": "Could not save.",
+      "noRecipients": "Add at least one recipient.",
+      "noDestination": "Add at least one recipient or one channel.",
+      "noMetric": "Choose the metric to watch.",
+      "badThreshold": "Enter a numeric threshold."
+    }
+  },
+  "channels": {
+    "title": "Notifications",
+    "subtitle": "Where subscriptions and alerts are delivered: email, Slack or a webhook of your own.",
+    "empty": {
+      "title": "No channels yet",
+      "description": "Create one to push alerts to Slack, to an inbox or to a system of your own."
+    },
+    "loadFailed": "Could not load the channels.",
+    "saveFailed": "Could not save the channel.",
+    "new": "New channel",
+    "editTitle": "Edit channel",
+    "saved": "Channel saved",
+    "deleted": "Channel deleted",
+    "readOnly": "Only admins can create or edit channels.",
+    "nameLabel": "Name",
+    "namePlaceholder": "e.g. Sales team",
+    "typeLabel": "Type",
+    "enabledLabel": "Enabled",
+    "toggle": "Enable channel {{name}}",
+    "edit": "Edit channel {{name}}",
+    "delete": "Delete channel {{name}}",
+    "deleteTitle": "Delete this channel?",
+    "deleteBody": "“{{name}}” stops receiving notifications. Subscriptions and alerts keep working — they only lose this destination.",
+    "type": {
+      "email": "Email",
+      "slack": "Slack",
+      "webhook": "Webhook"
+    },
+    "typeHint": {
+      "email": "A reusable address list. Receives the table summary and the attachments.",
+      "slack": "A Slack incoming-webhook URL. The message carries the headline numbers and a link.",
+      "webhook": "An endpoint of your own. Receives JSON signed with HMAC-SHA256 in the X-MadDash-Signature header."
+    },
+    "urlLabel": "URL",
+    "urlHintSlack": "Create it at api.slack.com › Incoming Webhooks. It starts with https://hooks.slack.com/services/.",
+    "urlHintWebhook": "The endpoint that will receive the POST. Prefer https://.",
+    "urlKeep": "Leave blank to keep the current URL — it is never shown back.",
+    "secretLabel": "Signing secret",
+    "secretHint": "Goes into the HMAC-SHA256 of the body (X-MadDash-Signature header). Leave blank and the server generates one.",
+    "secretRotate": "Generate a new secret",
+    "secretOnce": "Copy it now: this secret is shown once and cannot be read back.",
+    "secretCopy": "Copy secret",
+    "test": "Send test",
+    "testing": "Sending…",
+    "testOk": "Test delivered.",
+    "testFailed": "Failed: {{error}}",
+    "health": {
+      "never": "No delivery yet.",
+      "last": "Last delivery: {{date}}",
+      "failed": "Failed on {{date}}: {{error}}"
+    },
+    "picker": {
+      "label": "Channels",
+      "none": "No channels configured. Create one under Settings › Notifications.",
+      "loadFailed": "Could not load the channels.",
+      "delivery": "Slack and webhooks get the headline numbers and a link; attachments go by email only.",
+      "count_one": "{{count}} channel",
+      "count_other": "{{count}} channels"
+    },
+    "attachments": {
+      "label": "Attachments",
+      "csv": "CSV — one file per widget",
+      "xlsx": "XLSX — one workbook with a sheet per widget",
+      "hint": "Generated server-side and attached to the email deliveries only. Anything over the size limit is replaced by a link to the dashboard, and the email says so."
+    }
+  },
+  "common": {
+    "appName": "mad-dash",
+    "loading": "Loading…",
+    "save": "Save",
+    "cancel": "Cancel",
+    "close": "Close",
+    "delete": "Delete",
+    "edit": "Edit",
+    "create": "Create",
+    "search": "Search",
+    "confirm": "Confirm",
+    "back": "Back",
+    "retry": "Try again",
+    "actions": "Actions",
+    "empty": "Nothing here yet",
+    "comingSoon": "This screen ships in a later milestone.",
+    "theme": {
+      "label": "Theme",
+      "light": "Light",
+      "dark": "Dark",
+      "system": "System"
+    },
+    "language": {
+      "label": "Language",
+      "ptBR": "Português (Brasil)",
+      "en": "English",
+      "es": "Español"
+    },
+    "nav": {
+      "dashboards": "Dashboards",
+      "widgets": "Widgets",
+      "models": "Models",
+      "connections": "Connections",
+      "settings": "Settings"
+    },
+    "sidebar": {
+      "collapse": "Collapse menu",
+      "expand": "Expand menu"
+    },
+    "user": {
+      "profile": "Profile",
+      "logout": "Sign out"
+    },
+    "routes": {
+      "dashboards": "Dashboards",
+      "dashboardView": "Dashboard",
+      "dashboardEdit": "Edit dashboard",
+      "dashboardVersions": "Dashboard versions",
+      "widgets": "Widgets",
+      "widgetNew": "New widget",
+      "widgetEdit": "Edit widget",
+      "models": "Models",
+      "modelNew": "New model",
+      "modelView": "Model",
+      "connections": "Connections",
+      "connectionNew": "New connection",
+      "connectionView": "Connection",
+      "settings": "Settings",
+      "notFound": "Page not found"
+    },
+    "notFound": {
+      "title": "404",
+      "description": "The page you are looking for does not exist.",
+      "action": "Go to dashboards"
+    },
+    "collections": {
+      "label": "Collections",
+      "all": "All",
+      "none": "Uncollected",
+      "new": "New collection",
+      "move": "Move to collection…",
+      "moved": "Moved to “{{name}}”",
+      "removed": "Removed from the collection",
+      "empty": "No collections yet",
+      "create": {
+        "title": "New collection",
+        "description": "Collections group dashboards, widgets and models. An item belongs to one collection at a time.",
+        "name": "Name",
+        "namePlaceholder": "e.g. Finance",
+        "color": "Color",
+        "submit": "Create collection"
+      },
+      "edit": {
+        "title": "Edit collection",
+        "action": "Edit collection {{name}}"
+      },
+      "delete": {
+        "title": "Delete this collection?",
+        "description": "The collection is removed. Its dashboards, widgets and models are kept and become uncollected.",
+        "action": "Delete collection {{name}}"
+      },
+      "colors": {
+        "blue": "Blue",
+        "teal": "Teal",
+        "amber": "Amber",
+        "violet": "Violet",
+        "pink": "Pink",
+        "green": "Green",
+        "red": "Red",
+        "slate": "Slate"
+      }
+    },
+    "access": {
+      "title": "Access",
+      "description": "Restrict who can see this item and grant specific members.",
+      "restrict": "Restrict access",
+      "restrictHint": "When on, only the granted members can see this item.",
+      "members": "Granted members",
+      "membersEmpty": "No other member in this organization.",
+      "adminsAlwaysSee": "Admins and owners always see everything.",
+      "save": "Save access",
+      "saved": "Access updated.",
+      "loadFailed": "Could not load the permissions.",
+      "restrictedBadge": "Restricted access"
+    },
+    "palette": {
+      "title": "Search",
+      "open": "Search",
+      "shortcut": "⌘K",
+      "placeholder": "Search dashboards, widgets, models…",
+      "hint": "Type at least {{count}} characters.",
+      "empty": "No results found.",
+      "groups": {
+        "dashboards": "Dashboards",
+        "widgets": "Widgets",
+        "datasets": "Models",
+        "datasources": "Connections",
+        "collections": "Collections"
+      }
+    },
+    "settings": {
+      "title": "Settings",
+      "subtitle": "People and invitations for this organization.",
+      "members": {
+        "title": "Members",
+        "subtitle": "Everyone who can already sign in to this organization.",
+        "empty": "No members yet.",
+        "role": "Role",
+        "roleFor": "Role for {{name}}",
+        "remove": "Remove",
+        "removed": "{{name}} was removed.",
+        "roles": {
+          "owner": "Owner",
+          "admin": "Admin",
+          "editor": "Editor",
+          "viewer": "Viewer"
+        }
+      },
+      "invitations": {
+        "title": "Pending invitations",
+        "subtitle": "People who were invited by email and have not joined yet.",
+        "invite": "Invite by email",
+        "inviteHint": "We email a single-use link that expires in 7 days.",
+        "email": "Email",
+        "send": "Send invitation",
+        "sending": "Sending…",
+        "sent": "Invitation sent to {{email}}.",
+        "resend": "Resend",
+        "resent": "Invitation resent to {{email}}.",
+        "revoke": "Revoke",
+        "revoked": "Invitation to {{email}} was revoked.",
+        "empty": "No pending invitations.",
+        "expiresOn": "expires on {{date}}",
+        "errors": {
+          "already_member": "This person is already a member.",
+          "already_invited": "This address already has a pending invitation."
+        }
+      }
+    }
+  },
+  "auth": {
+    "login": {
+      "title": "Sign in",
+      "subtitle": "Access your workspace",
+      "email": "Email",
+      "password": "Password",
+      "submit": "Sign in",
+      "submitting": "Signing in…",
+      "noAccount": "Don't have an account?",
+      "registerLink": "Create account",
+      "or": "or",
+      "ssoSubmit": "Sign in with {{label}}",
+      "samlSubmit": "Sign in with {{name}}"
+    },
+    "register": {
+      "title": "Create account",
+      "subtitle": "Start building your dashboards",
+      "name": "Name",
+      "organizationName": "Organization name",
+      "email": "Email",
+      "password": "Password",
+      "passwordConfirmation": "Confirm password",
+      "submit": "Create account",
+      "submitting": "Creating…",
+      "haveAccount": "Already have an account?",
+      "loginLink": "Sign in"
+    },
+    "validation": {
+      "nameRequired": "Enter your name",
+      "organizationRequired": "Enter the organization name",
+      "emailInvalid": "Enter a valid email",
+      "passwordMin": "Password needs at least 8 characters",
+      "passwordMismatch": "Passwords do not match"
+    },
+    "sessionExpired": "Your session expired. Sign in again.",
+    "sso": {
+      "completing": "Finishing sign-in…",
+      "completingHint": "Validating the response from your identity provider.",
+      "failedTitle": "Sign-in failed",
+      "failedHint": "The single sign-on handshake could not be completed.",
+      "backToLogin": "Back to sign in"
+    },
+    "invite": {
+      "loading": "Opening the invitation…",
+      "loadingHint": "Checking whether this link is still valid.",
+      "invalidTitle": "Invitation unavailable",
+      "invalidHint": "This link has expired, was revoked, or has already been used. Ask for a new one.",
+      "backToLogin": "Back to sign in",
+      "title": "Join {{organization}}",
+      "alreadyMemberTitle": "You are already in {{organization}}",
+      "alreadyMemberHint": "Nothing to do here — sign in to open your workspace.",
+      "mismatchHint": "This invitation was sent to {{invited}}, but you are signed in as {{current}}.",
+      "switchAccount": "Switch account",
+      "joinHint": "You will join {{organization}} as {{role}}.",
+      "join": "Join the organization",
+      "joining": "Joining…",
+      "signInHint": "{{email}} already has an account. Sign in to accept the invitation.",
+      "signIn": "Sign in",
+      "createHint": "Create your account for {{email}} and join as {{role}}.",
+      "create": "Create account and join",
+      "creating": "Creating…",
+      "email": "Email",
+      "name": "Name",
+      "password": "Password",
+      "roles": {
+        "admin": "admin",
+        "editor": "editor",
+        "viewer": "viewer"
+      }
+    }
+  },
+  "connections": {
+    "title": "Connections",
+    "subtitle": "Databases connected to your organization",
+    "new": "New connection",
+    "upload": {
+      "button": "Upload CSV",
+      "title": "Upload CSV",
+      "description": "Turn a spreadsheet into a queryable table. The file lands in your organization's \"Uploads\" database.",
+      "dropzone": "Drop the file here, or choose one below",
+      "choose": "Choose file",
+      "fileLabel": "CSV file",
+      "limits": "CSV up to 10 MB, 200,000 rows.",
+      "tooBig": "File larger than 10 MB. Split it, or use a connection instead.",
+      "tableLabel": "Table name",
+      "tableHint": "Lowercase letters, digits and _ (up to 40 characters).",
+      "tableInvalid": "Use only lowercase letters, digits and _ (up to 40 characters).",
+      "modeLabel": "If the table already exists",
+      "modeCreate": "Create new",
+      "modeCreateHint": "Fails when a table with that name already exists.",
+      "modeReplace": "Replace",
+      "modeReplaceHint": "Drops and rebuilds this table only.",
+      "previewTitle": "Preview ({{count}} rows)",
+      "previewHint": "Rough local preview — the server re-parses the file and decides the types.",
+      "submit": "Upload",
+      "success": "Table {{table}} created with {{rows}} rows.",
+      "openSource": "Open connection",
+      "error": "Could not upload the file."
+    },
+    "empty": {
+      "title": "No connections",
+      "description": "Connect MySQL, PostgreSQL or SQLite to start querying your data.",
+      "action": "Connect database"
+    },
+    "fields": {
+      "name": "Name",
+      "engine": "Engine",
+      "mode": "Connection mode",
+      "host": "Host",
+      "port": "Port",
+      "database": "Database",
+      "username": "Username",
+      "password": "Password",
+      "readOnly": "Read-only",
+      "encrypt": "Encrypt connection",
+      "trustServerCertificate": "Trust the server certificate",
+      "secure": "Use HTTPS",
+      "sqlitePath": "File path",
+      "sshHost": "SSH host",
+      "sshPort": "SSH port",
+      "sshUser": "SSH user",
+      "sshPassword": "SSH password",
+      "sshPrivateKey": "SSH private key",
+      "sshUseKey": "Authenticate with private key",
+      "dataset": "Dataset",
+      "projectId": "Project (GCP)",
+      "location": "Location",
+      "maxBytesBilled": "Bytes billed per query",
+      "serviceAccount": "Service account key (JSON)",
+      "account": "Account identifier",
+      "schema": "Schema",
+      "warehouse": "Warehouse",
+      "role": "Role",
+      "privateKey": "RSA private key",
+      "keyPassphrase": "Private key passphrase"
+    },
+    "test": "Test connection",
+    "testing": "Testing…",
+    "testSuccess": "Connection OK",
+    "testFailure": "Connection failed",
+    "schema": "Schema",
+    "refreshSchema": "Refresh schema",
+    "deleteConfirm": {
+      "title": "Delete connection?",
+      "description": "Widgets using this connection will stop working."
+    },
+    "engines": {
+      "mysql": "MySQL",
+      "pgsql": "PostgreSQL",
+      "sqlite": "SQLite",
+      "sqlsrv": "SQL Server",
+      "clickhouse": "ClickHouse",
+      "bigquery": "BigQuery",
+      "snowflake": "Snowflake"
+    },
+    "status": {
+      "online": "Online",
+      "offline": "Offline",
+      "unknown": "Not checked"
+    },
+    "card": {
+      "lastChecked": "Checked {{date}}",
+      "neverChecked": "Never checked",
+      "ssh": "SSH",
+      "readOnly": "read-only",
+      "restricted": "Restricted access"
+    },
+    "tabs": {
+      "connection": "Connection",
+      "schema": "Schema"
+    },
+    "form": {
+      "createTitle": "New connection",
+      "editTitle": "Edit connection",
+      "namePlaceholder": "Production · Store",
+      "sqlitePathHint": "Path to the .sqlite file on the server, inside the allowed root.",
+      "sqlsrvOptionsHint": "TLS for SQL Server. Only trust the certificate when the server uses a self-signed one on a network you control.",
+      "clickhouseOptionsHint": "ClickHouse is reached over HTTP. Enable HTTPS when the server exposes a TLS endpoint — the default port moves from 8123 to 8443.",
+      "warehouseReadOnlyHint": "BigQuery and Snowflake have no server-side read-only mode, so mad-dash blocks every statement that is not a SELECT — always, whatever the switch below says. Use a read-only account as well.",
+      "projectIdHint": "Leave blank to use the project from the credential file.",
+      "locationHint": "Dataset region (US, EU, southamerica-east1). BigQuery refuses to read a dataset from another region.",
+      "maxBytesBilledHint": "Blank uses the server limit. BigQuery bills scanned bytes: above the limit the query is refused before it runs.",
+      "maxBytesBilledPreview": "Limit per query: {{size}}. Above that the query is refused before it runs — nothing is billed.",
+      "accountHint": "e.g. myorg-myaccount or xy12345.sa-east-1.aws (without .snowflakecomputing.com).",
+      "snowflakeCaseHint": "Snowflake upper-cases unquoted names. Type the name as it is stored, or wrap it in double quotes to keep its case.",
+      "serviceAccountHint": "Service-account JSON key file. It needs BigQuery Data Viewer on the dataset and BigQuery Job User on the project.",
+      "privateKeyHint": "RSA private key in PEM (PKCS#8). The public half goes in ALTER USER … SET RSA_PUBLIC_KEY.",
+      "keyPassphraseHint": "Only for an encrypted private key. Leave blank when the key has no passphrase.",
+      "credentialUpload": "Upload file",
+      "credentialLoaded": "Credential loaded ({{size}}) — hidden for safety",
+      "credentialClear": "Remove",
+      "credentialSaved": "•••••••• (credential saved)",
+      "credentialKeepHint": "Leave blank to keep the current credential.",
+      "secretSaved": "•••••••• (password saved)",
+      "secretKeepHint": "Leave blank to keep the current password.",
+      "sshKeySaved": "•••••••• (key saved)",
+      "sshKeyKeepHint": "Leave blank to keep the current key.",
+      "sshSection": "SSH tunnel",
+      "sshEnabled": "on",
+      "sshSectionHint": "Reach databases behind a firewall through an SSH server.",
+      "readOnlyHint": "Recommended: blocks INSERT/UPDATE/DELETE on queries over this connection.",
+      "submitCreate": "Create connection",
+      "submitSave": "Save changes",
+      "submitting": "Saving…",
+      "created": "Connection created",
+      "saved": "Changes saved",
+      "deleted": "Connection deleted",
+      "notFound": "Connection not found."
+    },
+    "validation": {
+      "nameRequired": "Enter a name",
+      "databaseRequired": "Enter the database",
+      "hostRequired": "Enter the host",
+      "usernameRequired": "Enter the username",
+      "portInvalid": "Invalid port (1–65535)",
+      "sshHostRequired": "Enter the SSH host",
+      "sshUserRequired": "Enter the SSH user",
+      "credentialsRequired": "Upload or paste the service-account JSON",
+      "privateKeyRequired": "Upload or paste the private key",
+      "accountRequired": "Enter the account identifier",
+      "maxBytesBilledInvalid": "Enter the limit in bytes (digits only)"
+    },
+    "testHint": "Runs DNS, TCP, handshake and a trivial query against the database.",
+    "testSteps": {
+      "dns": "DNS",
+      "tcp": "TCP",
+      "connect": "Connect",
+      "query": "Query"
+    },
+    "testReasons": {
+      "auth_failed": "Authentication failed — the server rejected the credentials.",
+      "tls_failed": "TLS handshake failed — check the certificate and the SSL mode.",
+      "host_unresolved": "The host name could not be resolved.",
+      "connection_refused": "The connection was refused — check the port and that the server accepts remote clients.",
+      "timed_out": "The connection timed out — check the network route and any firewall in between.",
+      "unknown_database": "Connected, but the database or schema does not exist for this user.",
+      "permission_denied": "Connected, but this user is not allowed to run the query."
+    },
+    "schemaTree": {
+      "filter": "Filter tables and columns",
+      "empty": "No tables found.",
+      "refreshing": "Refreshing…",
+      "cachedSynced": "Cached schema · synced {{ago}}",
+      "synced": "Schema synced {{ago}}",
+      "tables": "{{n}} tables",
+      "rows": "{{n}} rows",
+      "nullable": "null"
+    }
+  },
+  "settings": {
+    "sso": {
+      "title": "Single sign-on (SAML + SCIM)",
+      "subtitle": "Let people sign in with your identity provider, and let it create and remove accounts here automatically.",
+      "providers": "Providers:",
+      "oidc": "OIDC {{state}}",
+      "saml": "SAML {{state}}",
+      "on": "on",
+      "off": "off",
+      "incomplete": "incomplete",
+      "unusableTitle": "SAML is on, but the sign-in screen does not offer it yet",
+      "unusableBody": "Missing {{missing}}. Without it an assertion cannot be validated, so the SSO button never appears on /login.",
+      "missing": {
+        "entityId": "the IdP entity ID",
+        "ssoUrl": "the IdP SSO URL",
+        "certificate": "at least one IdP certificate"
+      },
+      "oidcHint": "OIDC is configured on the server (MD_OIDC_* variables). SAML is configured here, per organization.",
+      "enabled": "SAML sign-on turned on.",
+      "disabled": "SAML sign-on turned off.",
+      "enableLabel": "Enable SAML sign-on",
+      "enableHelp": "Turn this on only after the test below passes. Anyone in your directory can then sign in.",
+      "escapeHatch": "Password sign-in always keeps working — there is no way to turn it off, so a wrong certificate can never lock you out. From a shell you can also run: php artisan mad-dash:sso-disable",
+      "generateKeypair": "Generate service-provider keypair",
+      "rotateKeypair": "Rotate service-provider keypair",
+      "keypairGenerated": "Keypair generated. Re-upload the metadata at your identity provider.",
+      "copy": "Copy {{field}}",
+      "roles": {
+        "owner": "Owner",
+        "admin": "Admin",
+        "editor": "Editor",
+        "viewer": "Viewer"
+      },
+      "sp": {
+        "title": "Paste these into your identity provider",
+        "subtitle": "Or import the metadata file below and skip the typing.",
+        "entityId": "Entity ID (Audience)",
+        "acsUrl": "ACS URL (Reply URL)",
+        "loginUrl": "Sign-in URL",
+        "download": "Download SP metadata",
+        "downloadHint": "Every major provider can import this file."
+      },
+      "form": {
+        "metadata": "Identity-provider metadata",
+        "metadataHelp": "Paste the XML your provider publishes, or upload the file. Every field below fills itself in.",
+        "metadataPlaceholder": "<EntityDescriptor …>",
+        "parse": "Read metadata",
+        "parsing": "Reading…",
+        "upload": "Upload file",
+        "pendingCertificates": "{{count}} certificate ready to save",
+        "pendingCertificates_other": "{{count}} certificates ready to save",
+        "metadataApplied": "Metadata read — {{count}} certificate found. Review and save.",
+        "metadataApplied_other": "Metadata read — {{count}} certificates found. Review and save.",
+        "idpEntityId": "Identity-provider entity ID",
+        "idpSsoUrl": "Sign-on URL",
+        "nameIdFormat": "NameID format",
+        "requestBinding": "Request binding",
+        "bindingRedirect": "HTTP-Redirect",
+        "bindingPost": "HTTP-POST",
+        "attributes": "Attribute mapping",
+        "attributesHelp": "Which assertion attributes carry the address, the name and the groups. Leave blank for the usual defaults.",
+        "attribute": {
+          "email": "Email",
+          "name": "Name",
+          "groups": "Groups"
+        },
+        "roles": "Group to role",
+        "rolesHelp": "A person in two mapped groups gets the higher role. Groups nobody mapped fall back to the default role, and no group can ever grant Owner.",
+        "rolesEmpty": "No mapping yet — everyone gets the default role.",
+        "roleFor": "Role for {{group}}",
+        "removeGroup": "Remove {{group}}",
+        "newGroup": "Group name in your directory",
+        "addGroup": "Add",
+        "defaultRole": "Default role",
+        "security": "Security",
+        "wantAssertionsSigned": "Require a signed assertion",
+        "wantAssertionsSignedHelp": "Keep this on. An unsigned assertion is a login anybody can forge.",
+        "wantResponseSigned": "Require a signed response",
+        "wantResponseSignedHelp": "Some providers sign the whole response instead of the assertion. Turn on only if yours does.",
+        "signAuthnRequests": "Sign our requests",
+        "signAuthnRequestsHelp": "Needs the service-provider keypair below. Only some providers require it.",
+        "allowIdpInitiated": "Allow provider-initiated sign-in",
+        "allowIdpInitiatedHelp": "Lets people start from the app tile in your provider's portal. Slightly weaker, because the response is not tied to a request we made.",
+        "jitProvisioning": "Create accounts on first sign-in",
+        "jitProvisioningHelp": "Off means only people SCIM already created can sign in.",
+        "clockSkew": "Clock tolerance (seconds)",
+        "clockSkewHelp": "How far the provider's clock may drift from ours. 60 is normal; 300 is the maximum.",
+        "save": "Save connection",
+        "saving": "Saving…",
+        "saved": "Connection saved.",
+        "trusted": "{{count}} certificate trusted",
+        "trusted_other": "{{count}} certificates trusted"
+      },
+      "test": {
+        "open": "Test connection",
+        "title": "Test the SAML connection",
+        "subtitle": "What we can check without asking your provider — plus a real response, if you have one.",
+        "sample": "Paste a real SAMLResponse (optional)",
+        "sampleHelp": "Copy the base64 SAMLResponse from your browser's network tab after a failed sign-in. We will tell you exactly which check refused it.",
+        "validate": "Validate this response",
+        "expiringSoon": "A certificate expires in less than 30 days — add the new one now, both work at once.",
+        "probeOk": "The response is valid.",
+        "probeFailed": "The response was refused:",
+        "probeEmail": "Address: {{email}}",
+        "probeRole": "Role it would get: {{role}}",
+        "probeGroups": "Groups: {{groups}}",
+        "probeSigned": "Signed: {{elements}}",
+        "checks": {
+          "entityId": "Identity-provider entity ID is set",
+          "ssoUrl": "Sign-on URL is set and uses https",
+          "certificate": "A signing certificate is configured",
+          "certificateValidity": "At least one certificate is still valid",
+          "signaturePolicy": "A signature is required",
+          "appUrl": "This install is served over https",
+          "spKeypair": "A service-provider keypair exists when requests are signed"
+        },
+        "fix": {
+          "entityId": "Copy it from your provider's metadata (the entityID attribute).",
+          "ssoUrl": "Use the HTTP-Redirect or HTTP-POST sign-on URL, over https.",
+          "certificate": "Import the metadata above, or paste the signing certificate.",
+          "certificateValidity": "Every configured certificate has expired. Add the current one.",
+          "signaturePolicy": "Turn on \"Require a signed assertion\" — an unsigned assertion can be forged.",
+          "appUrl": "Set APP_URL to your https address; providers refuse plain http reply URLs.",
+          "spKeypair": "Generate the service-provider keypair, or turn off \"Sign our requests\"."
+        }
+      },
+      "scim": {
+        "title": "SCIM provisioning",
+        "subtitle": "Let your directory create, update and — most importantly — remove accounts here automatically.",
+        "baseUrl": "SCIM base URL",
+        "tokens": "Tokens",
+        "newToken": "New token",
+        "newTokenHint": "Name it after the system that will use it. The secret is shown once and never again.",
+        "tokenName": "Name",
+        "mint": "Create token",
+        "minting": "Creating…",
+        "empty": "No token yet. Create one and paste it into your directory.",
+        "lastUsed": "Last used: {{at}}",
+        "revoke": "Revoke",
+        "revokeTitle": "Revoke this token?",
+        "revokeBody": "\"{{name}}\" stops working immediately, and provisioning with it stops too.",
+        "revealTitle": "SCIM token",
+        "revealHint": "Copy it now — it is stored hashed and cannot be shown again. To rotate, create a second token, move your directory over, then revoke this one.",
+        "revealDone": "Done"
+      },
+      "members": {
+        "title": "People in this workspace",
+        "subtitle": "Where each membership came from, and whether it still has access.",
+        "empty": "Nobody here yet.",
+        "person": "Person",
+        "role": "Role",
+        "source": "Source",
+        "status": "Status",
+        "active": "Active",
+        "deactivated": "Deprovisioned",
+        "sources": {
+          "local": "Local",
+          "saml": "SAML",
+          "scim": "SCIM"
+        },
+        "page": "Page {{page}} of {{pages}} — {{total}} people",
+        "previous": "Previous",
+        "next": "Next"
+      }
+    },
+    "organization": {
+      "title": "Organization",
+      "subtitle": "Preferences that apply to everyone in this organization.",
+      "timezone": {
+        "label": "Time zone",
+        "help": "Date buckets — day, week and month grouping in charts — are computed in this time zone.",
+        "search": "Search a time zone…",
+        "noMatch": "No time zone matches that search.",
+        "clear": "No time zone (no conversion)",
+        "cleared": "Time zone cleared — dates are no longer converted.",
+        "saved": "Time zone set to {{zone}}.",
+        "unset": "Not set — no conversion.",
+        "loading": "Loading time zones…",
+        "narrow": "Showing {{shown}} of {{total}} — keep typing to narrow.",
+        "adminOnly": "Only administrators can change the organization time zone.",
+        "assumesUtc": "This assumes the connected databases store datetimes in UTC.",
+        "unsetMeaning": "Leaving it unset means no conversion: dates are grouped exactly as stored.",
+        "sqliteNote": "SQLite data sources do not support time-zone conversion and ignore this setting."
+      },
+      "locale": {
+        "label": "Publishing language",
+        "help": "The language public links and embedded iframes speak. Not the studio language — everyone picks that for themselves in the top bar.",
+        "unset": "Not set — each visitor reads it in their own browser language.",
+        "cleared": "Publishing language cleared — the visitor's browser decides again.",
+        "saved": "Publishing language set to {{language}}.",
+        "clear": "No language set (use the visitor’s browser)",
+        "adminOnly": "Only admins can change the publishing language.",
+        "notStudio": "It does not change the studio: every member keeps reading in the language they chose.",
+        "unsetMeaning": "With none set, a public link appears in the visitor's browser language — which may not be the dashboard's.",
+        "override": "Whoever shares a link can force another language by adding ?lang=en (or pt, es) to the URL.",
+        "names": {
+          "pt-BR": "Portuguese (Brazil)",
+          "en": "English",
+          "es": "Spanish"
+        }
+      }
+    },
+    "usage": {
+      "title": "Usage",
+      "subtitle": "What the organization actually opens — views, renders and which channel they came from.",
+      "period": {
+        "label": "Period",
+        "days": "Last {{days}} days"
+      },
+      "tiles": {
+        "views": "Dashboard views",
+        "renders": "Widget renders",
+        "activeUsers": "Active users"
+      },
+      "chart": {
+        "label": "Views and renders per day",
+        "views": "Views",
+        "renders": "Renders",
+        "day": "{{date}}: {{views}} views, {{renders}} renders"
+      },
+      "channels": {
+        "studio": "Studio",
+        "embed": "Embedded",
+        "public": "Public link"
+      },
+      "viewCount": "{{views}} views",
+      "dashboards": {
+        "title": "Most viewed dashboards",
+        "empty": "No views recorded in this period.",
+        "lastViewed": "Last viewed: {{date}}",
+        "deleted": "(deleted)",
+        "unknown": "Removed dashboard"
+      },
+      "users": {
+        "title": "Who views the most",
+        "empty": "No identified views in this period.",
+        "unknown": "Removed user"
+      },
+      "footnote": "Days are grouped in UTC. Public-link and embedded reads are anonymous and do not count as active users."
+    },
+    "mcp": {
+      "title": "MCP — external agents",
+      "subtitle": "Connect Claude Code (or any MCP client) to build widgets, assemble dashboards and generate links.",
+      "endpoint": "Endpoint",
+      "copy": "Copy",
+      "cli": "Add to Claude Code",
+      "snippet": "Or paste into .mcp.json",
+      "orgHint": "The token already carries the organization ({{name}}) — the client sends nothing else.",
+      "tokens": "Tokens",
+      "newToken": "New token",
+      "empty": "No tokens yet. Create one to connect Claude Code.",
+      "lastUsed": "Last used: {{at}}",
+      "defaultScope": "Default scope (no deletes)",
+      "toolCount": "{{count}} tool allowed",
+      "toolCount_other": "{{count}} tools allowed",
+      "logs": "Log",
+      "revoke": "Revoke",
+      "revokeTitle": "Revoke this token?",
+      "revokeBody": "The token \"{{name}}\" stops working immediately. Anything using it loses access.",
+      "newTokenHint": "Name it and choose what this agent may do.",
+      "tokenName": "Name",
+      "tokenNamePlaceholder": "Claude Code — my laptop",
+      "allowedTools": "Allowed tools",
+      "allowedToolsHint": "Starts at the safe set. Destructive tools stay out until you tick them.",
+      "destructive": "deletes",
+      "create": "Create token",
+      "createFailed": "Could not create the token.",
+      "secretTitle": "Your token",
+      "secretHint": "Copy it now — it is never shown again.",
+      "secretWarning": "This is the only time the token is displayed. The server keeps only its hash; if you lose it, create another.",
+      "secretDone": "Copied, close this",
+      "logsTitle": "Calls from \"{{name}}\"",
+      "logsHint": "Everything this token called, including what was refused.",
+      "logsEmpty": "This token has not been used yet."
+    }
+  },
+  "models": {
+    "title": "Models",
+    "subtitle": "Semantic layer on top of your connections",
+    "new": "New model",
+    "empty": {
+      "title": "No models",
+      "description": "Model tables, joins and metrics once; reuse them in every widget.",
+      "action": "Create model"
+    },
+    "tabs": {
+      "tables": "Tables",
+      "joins": "Joins",
+      "fields": "Fields",
+      "metrics": "Metrics",
+      "preview": "Preview",
+      "sql": "SQL"
+    },
+    "fields": {
+      "name": "Name",
+      "label": "Label",
+      "type": "Type",
+      "table": "Table",
+      "expression": "Expression",
+      "semanticType": "Semantic type",
+      "currency": "Currency"
+    },
+    "primaryTable": "Primary table",
+    "addTable": "Add table",
+    "addJoin": "Add join",
+    "calculatedField": "Calculated field",
+    "namedMetric": "Named metric",
+    "preview": "Preview",
+    "deleteConfirm": {
+      "title": "Delete model?",
+      "description": "Widgets based on this model will break."
+    },
+    "card": {
+      "tables_one": "{{count}} table",
+      "tables_other": "{{count}} tables",
+      "fields_one": "{{count}} field",
+      "fields_other": "{{count}} fields",
+      "metrics_one": "{{count}} metric",
+      "metrics_other": "{{count}} metrics",
+      "updated": "Updated {{date}}",
+      "delete": "Delete {{name}}",
+      "sqlBase": "SQL"
+    },
+    "builder": {
+      "back": "Back to models",
+      "nameLabel": "Model name",
+      "namePlaceholder": "E.g. Sales",
+      "descriptionLabel": "Description (optional)",
+      "descriptionPlaceholder": "What does this model cover?",
+      "datasource": "Connection",
+      "pickDatasource": "Pick a connection",
+      "saving": "Saving…",
+      "created": "Model created",
+      "saved": "Model saved",
+      "notFound": "Model not found.",
+      "unsaved": "Unsaved changes",
+      "undo": "Undo",
+      "redo": "Redo",
+      "issuesTitle": "Fix these before saving",
+      "serverErrorTitle": "The server rejected the model",
+      "expressionAt": "line {{line}}, column {{col}}"
+    },
+    "tables": {
+      "available": "Schema tables",
+      "chosen": "Model tables",
+      "searchPlaceholder": "Search tables…",
+      "noResults": "No table matches your search.",
+      "schemaError": "Could not load the schema.",
+      "pickDatasourceFirst": "Pick a connection to browse its tables.",
+      "add": "Add {{name}}",
+      "remove": "Remove {{alias}}",
+      "aliasLabel": "Alias for {{name}}",
+      "primary": "Primary",
+      "empty": "Add tables from the left to start the model.",
+      "columns_one": "{{count}} column",
+      "columns_other": "{{count}} columns",
+      "key": "Key",
+      "keyToggle": "Use {{column}} in the key of {{alias}}",
+      "keySuggested": "Use the primary key ({{columns}})",
+      "keyNoColumns": "Schema unavailable, cannot suggest columns.",
+      "keyHint": "Identifies one {{name}} row — used to keep sums from duplicating across to-many joins.",
+      "keyEmptyHint": "No key: sums over {{name}} can duplicate across to-many joins."
+    },
+    "joins": {
+      "suggestedTitle": "Suggested from foreign keys",
+      "empty": "No joins yet. Every table must connect to the primary.",
+      "needTables": "Add at least two tables before creating joins.",
+      "leftTable": "Left table",
+      "rightTable": "Right table",
+      "leftColumn": "Left column",
+      "rightColumn": "Right column",
+      "type": "Join type",
+      "types": {
+        "inner": "Inner",
+        "left": "Left",
+        "right": "Right"
+      },
+      "pickColumn": "Pick a column",
+      "addCondition": "Add condition",
+      "removeCondition": "Remove condition",
+      "remove": "Remove join",
+      "cardinality": "Cardinality",
+      "cardinalities": {
+        "one": "At most 1 row",
+        "many": "Many rows"
+      },
+      "cardinalityHelp": {
+        "one": "Each {{left}} row matches at most one {{right}} row — sums cannot double count.",
+        "many": "Each {{left}} row can match several {{right}} rows, which repeats {{left}}'s rows. Sums are computed over unique rows using the table's key."
+      },
+      "cardinalitySuggested": "Suggested from the schema — confirm to store it.",
+      "fanoutTitle": "This model can duplicate rows",
+      "fanoutBody": "A to-many join repeats the rows of: {{aliases}}. Set those tables' key on the Tables tab so sums are not counted twice.",
+      "fanoutSafeBadge": "Duplication-safe aggregation",
+      "fanoutSafeDetail": "{{aliases}} rows counted once per group.",
+      "fanoutUnsafeBadge": "May duplicate: set the table key"
+    },
+    "fieldList": {
+      "include": "Include {{name}}",
+      "calculatedTitle": "Calculated fields",
+      "calculatedEmpty": "No calculated fields yet.",
+      "empty": "Pick tables first — their columns show up here.",
+      "edit": "Edit {{name}}",
+      "remove": "Remove {{name}}",
+      "labelFor": "Label for {{name}}",
+      "semanticTypeFor": "Semantic type for {{name}}",
+      "semanticTypeNone": "No semantic type",
+      "currencyFor": "Currency for {{name}}"
+    },
+    "calc": {
+      "createTitle": "New calculated field",
+      "editTitle": "Edit calculated field",
+      "description": "Combine model fields with a safe expression.",
+      "expressionPlaceholder": "price * quantity",
+      "expressionHint": "Reference model fields by name. Functions: coalesce, round, concat, case/when…",
+      "issueAt": "line {{line}}, column {{col}} —",
+      "submitCreate": "Add field",
+      "submitSave": "Save field"
+    },
+    "metricsTab": {
+      "empty": "No metrics yet. Named metrics are reusable aggregations.",
+      "aggLabel": "Aggregation",
+      "fieldLabel": "Field",
+      "pickField": "Pick a field",
+      "star": "All rows (*)",
+      "filterTitle": "Filter (optional)",
+      "filterHint": "Only rows matching every condition count towards the metric.",
+      "filterField": "Filter field",
+      "filterOp": "Operator",
+      "filterValue": "Filter value",
+      "valuePlaceholder": "Value",
+      "addCondition": "Add condition",
+      "removeCondition": "Remove condition",
+      "filterInvalid": "Complete the filter conditions (field and operator).",
+      "createTitle": "New metric",
+      "editTitle": "Edit metric",
+      "description": "A reusable aggregation over the model's fields.",
+      "submitCreate": "Add metric",
+      "submitSave": "Save metric",
+      "edit": "Edit {{name}}",
+      "remove": "Remove {{name}}",
+      "conditions_one": "{{count}} condition",
+      "conditions_other": "{{count}} conditions",
+      "aggs": {
+        "sum": "Sum",
+        "avg": "Average",
+        "count": "Count",
+        "min": "Minimum",
+        "max": "Maximum",
+        "countDistinct": "Count distinct"
+      },
+      "ops": {
+        "eq": "=",
+        "neq": "≠",
+        "gt": ">",
+        "gte": "≥",
+        "lt": "<",
+        "lte": "≤",
+        "in": "in",
+        "notIn": "not in",
+        "like": "contains",
+        "isNull": "is empty",
+        "notNull": "is not empty"
+      }
+    },
+    "previewTab": {
+      "saveFirst": "Save the model to run a preview.",
+      "dimensions": "Dimensions (up to 2)",
+      "metrics": "Metric",
+      "noFields": "Include fields to use as dimensions.",
+      "noMetrics": "Create a named metric to preview.",
+      "run": "Run preview",
+      "running": "Running…",
+      "empty": "Pick a metric and run to see sample rows.",
+      "noRows": "No rows returned.",
+      "rowCount_one": "{{count}} row",
+      "rowCount_other": "{{count}} rows",
+      "truncated": "result truncated",
+      "errorCode": "Code"
+    },
+    "types": {
+      "string": "text",
+      "number": "number",
+      "date": "date",
+      "datetime": "datetime",
+      "boolean": "boolean"
+    },
+    "semanticTypes": {
+      "currency": "currency",
+      "percent": "percent",
+      "quantity": "quantity",
+      "country": "country",
+      "url": "URL",
+      "email": "email",
+      "identifier": "identifier"
+    },
+    "validation": {
+      "nameRequired": "Enter a name for the model",
+      "identifier": "Use letters, numbers and _ only (cannot start with a number).",
+      "labelRequired": "Enter a label",
+      "expressionRequired": "Enter an expression",
+      "fieldRequired": "Pick a field",
+      "tablesRequired": "Add at least one table",
+      "joinOnRequired": "Joins need at least one column pair",
+      "primaryUnknown": "The primary table is not among the chosen tables",
+      "duplicateAlias": "Duplicated alias: {{alias}}",
+      "duplicateField": "Duplicated field name: {{name}}",
+      "duplicateMetric": "Duplicated metric name: {{name}}",
+      "unknownAlias": "Join references a table that is not in the model: {{alias}}",
+      "fieldTableUnknown": "Field {{name}} references a table that is not in the model",
+      "metricFieldUnknown": "Metric {{name}} references an unknown field",
+      "filterFieldUnknown": "A filter in metric {{name}} references an unknown field",
+      "starOnlyCount": "The * field only works with the count aggregation",
+      "unjoinedTables": "Tables not connected to the primary: {{aliases}}",
+      "sqlRequired": "Write the model’s base SQL",
+      "sqlFieldsRequired": "Run the SQL and detect at least one field",
+      "duplicateParam": "Duplicated parameter: {{name}}",
+      "paramUndeclared": "Parameter :{{name}} is used in the SQL but not declared",
+      "paramUnused": "Parameter :{{name}} is declared but not used in the SQL",
+      "semanticTypeNumberOnly": "The {{semanticType}} semantic type only applies to number fields",
+      "semanticTypeStringOnly": "The {{semanticType}} semantic type only applies to text fields",
+      "formatOptionsNeedSemanticType": "Pick a semantic type before setting format options",
+      "formatOptionsNumericOnly": "Format options only apply to numeric semantic types (currency, percent, quantity)",
+      "currencyNeedsCurrencyType": "The currency can only be set when the semantic type is currency",
+      "keyRequired": "Pick at least one column for the key",
+      "keyTooWide": "A key may have at most 8 columns",
+      "keyDuplicate": "A key must not repeat columns"
+    },
+    "modeChooser": {
+      "title": "How do you want to build the model?",
+      "description": "This choice applies to this model only and cannot change after saving.",
+      "visualTitle": "Visual (tables and joins)",
+      "visualDescription": "Pick schema tables and connect them with joins — no SQL required.",
+      "sqlTitle": "Advanced (SQL)",
+      "sqlDescription": "Write the base SQL with :name parameters; fields and metrics sit on top."
+    },
+    "sqlTab": {
+      "probe": "Run / Detect fields",
+      "pickDatasource": "Pick a connection to run.",
+      "paramsTitle": "Parameters",
+      "results": "Result (sample)"
+    },
+    "params": {
+      "detected": "Detected in the SQL (click to declare):",
+      "empty": "Use :name in the SQL to create parameters.",
+      "remove": "Remove parameter {{name}}",
+      "unused": "Not used in the SQL — remove it or use :name in the query.",
+      "typeFor": "Type of {{name}}",
+      "types": {
+        "string": "Text",
+        "number": "Number",
+        "date": "Date"
+      },
+      "defaultFor": "Default value of {{name}}",
+      "defaultPlaceholder": "Default value (optional)",
+      "required": "Required",
+      "requiredFor": "Required: {{name}}",
+      "hint": "Tip: WHERE (:x IS NULL OR column = :x) makes the parameter optional."
+    },
+    "sqlFields": {
+      "columnsTitle": "Result fields",
+      "empty": "Run the SQL on the SQL tab to detect the fields.",
+      "columnRemoved": "Column {{column}} no longer exists in the result — remove the field or adjust the SQL."
+    }
+  },
+  "builder": {
+    "title": "Widgets",
+    "subtitle": "Reusable visualizations for your dashboards",
+    "new": "New widget",
+    "untitled": "Untitled widget",
+    "back": "Back to widgets",
+    "nameLabel": "Widget name",
+    "empty": {
+      "title": "No widgets",
+      "description": "Build visualizations from a model, raw SQL or a pivot.",
+      "action": "Create widget"
+    },
+    "kinds": {
+      "model": "Model",
+      "sql": "SQL",
+      "pivot": "Pivot table"
+    },
+    "list": {
+      "delete": "Delete {{name}}",
+      "noResults": "No widget matches your search."
+    },
+    "chooser": {
+      "title": "New widget",
+      "description": "Choose how to query your data.",
+      "sqlHint": "Write SQL and map the result.",
+      "modelHint": "Build from a semantic model.",
+      "pivotHint": "Pivot table with subtotals.",
+      "comingSoon": "Coming soon",
+      "datasource": "Connection",
+      "pickDatasource": "Pick a connection",
+      "start": "Start",
+      "dataset": "Model",
+      "pickDataset": "Pick the model",
+      "noDatasets": "No models yet.",
+      "createModel": "Create a model"
+    },
+    "wells": {
+      "dimensions": "Dimensions",
+      "metrics": "Metrics",
+      "add": "Add",
+      "searchColumn": "Search column…",
+      "noColumn": "No compatible column.",
+      "reorder": "Reorder",
+      "remove": "Remove {{name}}",
+      "empty": {
+        "dimension": "Drag a label column here.",
+        "metric": "Drag numeric columns here."
+      },
+      "reasons": {
+        "metricNumeric": "Only numeric columns fit in Metrics.",
+        "metricNotDimension": "Named metrics only go in Metrics."
+      },
+      "searchField": "Search field…",
+      "noField": "No compatible field.",
+      "settings": "Configure {{name}}",
+      "missingRef": "No longer exists in the model — remove or replace it.",
+      "emptyModel": {
+        "dimension": "Drag fields here to group by them.",
+        "metric": "Drag metrics or numeric fields here."
+      }
+    },
+    "mapper": {
+      "resultColumns": "Result columns",
+      "runFirst": "Run the SQL to see the columns."
+    },
+    "tabs": {
+      "viz": "Visualization",
+      "data": "Data",
+      "sql": "SQL"
+    },
+    "sql": {
+      "run": "Run",
+      "pickDatasource": "Pick a connection to run.",
+      "dirty": "SQL changed — run again to refresh.",
+      "noColumns": "The query returned no columns.",
+      "noRows": "No rows returned.",
+      "rowCount_one": "{{count}} row",
+      "rowCount_other": "{{count}} rows",
+      "execMs": "{{ms}} ms",
+      "truncated": "result truncated"
+    },
+    "viz": {
+      "kpis": "KPIs",
+      "bar": "Bar",
+      "bars": "Multi bars",
+      "line": "Line",
+      "area": "Area",
+      "donut": "Donut",
+      "gauge": "Gauge",
+      "funnel": "Funnel",
+      "table": "Table",
+      "list": "List",
+      "progress": "Progress",
+      "suggested": "Suggested for the current fields",
+      "reasons": {
+        "needDimension": "Needs a dimension.",
+        "needMetric": "Needs at least one metric.",
+        "singleMetric": "Takes a single metric.",
+        "needTwoMetrics": "Needs at least two metrics.",
+        "needTemporal": "Needs a date dimension."
+      },
+      "scatter": "Scatter",
+      "combo": "Combo",
+      "trend": "Trend",
+      "stages": "Stages"
+    },
+    "preview": {
+      "emptyTitle": "No preview yet",
+      "emptyDescription": "Run the SQL and map the columns to see the widget.",
+      "goToSql": "Go to SQL",
+      "loading": "Loading preview…",
+      "noData": "Nothing to tabulate yet.",
+      "modelEmptyDescription": "Add fields to Dimensions or Metrics to see the widget.",
+      "pivotEmptyDescription": "Drag a field to Rows and a metric to Values."
+    },
+    "summary": {
+      "byDimension": "{{metrics}} by {{dimension}}",
+      "limit": "limit {{limit}}",
+      "params_one": "{{count}} parameter",
+      "params_other": "{{count}} parameters",
+      "notReady": "Run the SQL and map the columns to build the widget.",
+      "aggOf": "{{agg}} of {{metric}}",
+      "byDimensionOnly": "by {{dimension}}",
+      "topN": "top {{n}}",
+      "filters_one": "{{count}} filter",
+      "filters_other": "{{count}} filters",
+      "modelNotReady": "Add dimensions or metrics to build the widget.",
+      "pivotNotReady": "Add a field to Rows and a metric to Values."
+    },
+    "prefs": {
+      "title": "Title",
+      "titlePlaceholder": "Widget title",
+      "unit": "Unit",
+      "showValues": "Show values",
+      "legend": "Legend",
+      "legendAuto": "Auto",
+      "legendBottom": "Bottom",
+      "legendRight": "Right",
+      "legendOff": "Hidden",
+      "orientation": "Orientation",
+      "vertical": "Vertical",
+      "horizontal": "Horizontal",
+      "stacked": "Stacked",
+      "min": "Minimum",
+      "max": "Maximum",
+      "limit": "Row limit",
+      "limitPlaceholder": "Server default",
+      "format": "Format",
+      "formatNone": "No format",
+      "formatNumber": "Number",
+      "formatCurrency": "Currency",
+      "formatPercent": "Percent",
+      "decimals": "Decimals",
+      "pointSize": "Point size",
+      "dualAxis": "Secondary axis for lines",
+      "seriesRoles": "Combo series",
+      "roleBar": "Bar",
+      "roleLine": "Line",
+      "target": "Target",
+      "showPercent": "Show percent of target",
+      "invert": "A drop is positive",
+      "invertHint": "For metrics where going up is bad (cost, churn).",
+      "zones": "Gauge bands",
+      "zoneWarn": "Warning threshold",
+      "zoneGood": "Good threshold",
+      "groupBy": "Group by",
+      "groupByNone": "No grouping",
+      "totals": "Subtotals (sum column)",
+      "grandTotal": "Grand total row",
+      "align": "Column alignment",
+      "alignLeft": "Left",
+      "alignRight": "Right",
+      "alignOf": "Alignment of {{col}}",
+      "tableNeedsPreview": "Run the query to pick columns.",
+      "compact": "Compact numbers",
+      "compactHint": "28,119 becomes 28.1K",
+      "cardLayout": "Card layout",
+      "layoutPlain": "Plain",
+      "layoutKpi": "KPI card",
+      "layoutBoxed": "Boxed",
+      "caption": "Comparison caption",
+      "captionPlaceholder": "vs the same period last month",
+      "sparkline": "Sparkline",
+      "sparkLine": "Line",
+      "sparkArea": "Area",
+      "sparkNone": "None",
+      "info": "Help text (ⓘ)",
+      "infoPlaceholder": "What this metric measures…",
+      "columns": "Columns",
+      "columnsAuto": "auto",
+      "emptyText": "Empty placeholder",
+      "accent": "Accent color",
+      "seriesColors": "Series colors",
+      "itemColors": "Item colors",
+      "color": "Color",
+      "colorAuto": "Auto",
+      "colorCustom": "Custom color",
+      "widthMode": "Bar width",
+      "widthLadder": "Ladder (fixed)",
+      "widthValue": "Proportional to value",
+      "indentPct": "Indent per step (%)",
+      "annotate": "Between-step annotation",
+      "annotateRatio": "% of previous",
+      "annotatePct": "% change",
+      "annotateDelta": "Difference",
+      "annotateOff": "None",
+      "gapLabel": "Between {{from}} and {{to}}",
+      "stageNote": "Caption between {{from}} and {{to}}",
+      "stageNotePlaceholder": "of the baseline…"
+    },
+    "params": {
+      "detected": "Detected in the SQL (click to declare):",
+      "empty": "Use :name in the SQL to create filter parameters.",
+      "remove": "Remove parameter {{name}}",
+      "unused": "Not used in the SQL — remove it or use :name in the query.",
+      "labelPlaceholder": "Filter label",
+      "kind": "Field kind",
+      "type": "Data type",
+      "kinds": {
+        "search": "Search",
+        "select": "Select"
+      },
+      "types": {
+        "string": "Text",
+        "number": "Number",
+        "date": "Date"
+      },
+      "defaultPlaceholder": "Default value (optional)",
+      "required": "Required",
+      "hint": "Tip: WHERE (:x IS NULL OR column = :x) makes the filter optional."
+    },
+    "rail": {
+      "datasource": "Connection",
+      "pickDatasource": "Pick a connection",
+      "filter": "Filter tables…",
+      "schemaError": "Could not load the schema.",
+      "collapse": "Collapse",
+      "expand": "Expand",
+      "insert": "Insert {{name}} into the editor",
+      "noTables": "No tables found."
+    },
+    "panel": {
+      "data": "Data",
+      "prefs": "Preferences",
+      "params": "Parameters",
+      "filters": "Filters",
+      "interactions": "Interactions"
+    },
+    "save": {
+      "action": "Save",
+      "saving": "Saving…",
+      "saved": "Widget saved",
+      "failed": "Could not save.",
+      "unsaved": "Unsaved changes",
+      "runFirst": "Run the SQL before saving.",
+      "runFirstChanged": "The SQL changed — run it again before saving.",
+      "addFieldsFirst": "Add at least one field before saving.",
+      "pivotNeedsRowsValues": "Add at least one field to Rows and one metric to Values before saving."
+    },
+    "leave": {
+      "title": "Discard changes?",
+      "description": "This widget has unsaved changes.",
+      "stay": "Keep editing",
+      "discard": "Discard and leave"
+    },
+    "run": "Run",
+    "preview_label": "Preview",
+    "vizType": "Visualization type",
+    "addField": "Add field",
+    "undo": "Undo",
+    "redo": "Redo",
+    "deleteConfirm": {
+      "title": "Delete widget?",
+      "description": "It will be removed from dashboards that use it."
+    },
+    "dataRail": {
+      "dataset": "Model",
+      "pickDataset": "Pick the model",
+      "searchDataset": "Search models…",
+      "noDataset": "No model found.",
+      "searchFields": "Search fields…  /",
+      "searchFieldsAria": "Search fields",
+      "noFields": "No field matches your search.",
+      "metricsGroup": "Named metrics",
+      "calculatedGroup": "Calculated",
+      "emptyDataset": "This model has no fields yet.",
+      "openModel": "Open the model",
+      "addAria": "Add {{name}}"
+    },
+    "dimension": {
+      "label": "Label",
+      "bucket": "Bucket date by",
+      "buckets": {
+        "day": "Day",
+        "week": "Week",
+        "month": "Month",
+        "quarter": "Quarter",
+        "year": "Year"
+      },
+      "sample": "e.g. {{sample}}",
+      "sort": "Sort",
+      "sortNone": "No sorting",
+      "sortFieldAsc": "{{field}} · ascending",
+      "sortFieldDesc": "{{field}} · descending",
+      "sortMetricDesc": "{{metric}} · highest first",
+      "sortMetricAsc": "{{metric}} · lowest first",
+      "topN": "Top N",
+      "topNPlaceholder": "e.g. 10",
+      "topNHint": "Shows only the first N rows after sorting."
+    },
+    "metric": {
+      "expression": "{{agg}} of {{field}}",
+      "conditional": "Has a conditional filter defined in the model.",
+      "namedNote": "Metric defined in the model — read-only here.",
+      "fieldNote": "Numeric field — aggregated as a sum by the server.",
+      "editInModel": "Edit in the model →",
+      "aggs": {
+        "sum": "Sum",
+        "avg": "Average",
+        "count": "Count",
+        "min": "Minimum",
+        "max": "Maximum",
+        "countDistinct": "Distinct count"
+      }
+    },
+    "modelFilters": {
+      "add": "Add filter",
+      "field": "Field",
+      "pickField": "Pick the field",
+      "op": "Operator",
+      "value": "Value",
+      "valueFrom": "From",
+      "valueTo": "To",
+      "valueList": "Comma-separated values",
+      "useParam": "Use a parameter",
+      "paramName": "parameter_name",
+      "remove": "Remove filter",
+      "empty": "No filters. Filter by any field of the model.",
+      "ops": {
+        "eq": "=",
+        "neq": "≠",
+        "gt": ">",
+        "gte": "≥",
+        "lt": "<",
+        "lte": "≤",
+        "in": "in (list)",
+        "between": "between",
+        "contains": "contains",
+        "isNull": "is null"
+      }
+    },
+    "pivot": {
+      "zones": {
+        "rows": "Rows",
+        "cols": "Columns",
+        "values": "Values"
+      },
+      "empty": {
+        "rows": "Drag fields to the rows.",
+        "cols": "Drag fields to the columns.",
+        "values": "Drag metrics or numeric fields."
+      },
+      "reasons": {
+        "fieldsOnly": "Named metrics only go in Values.",
+        "valuesNumeric": "Only metrics or numeric fields go in Values.",
+        "duplicate": "This field is already on the table.",
+        "rowsFull": "At most 3 fields in Rows.",
+        "colsFull": "At most 2 fields in Columns.",
+        "valuesFull": "At most 5 values."
+      },
+      "options": {
+        "rowSubtotals": "Row subtotals",
+        "rowTotals": "Row totals",
+        "colTotals": "Column totals",
+        "grandTotal": "Grand total"
+      }
+    },
+    "interactions": {
+      "off": "Off",
+      "offDesc": "Clicks do nothing.",
+      "filter": "Filter this dashboard",
+      "dashboard": "Open a dashboard",
+      "url": "Open a URL",
+      "preview": {
+        "filter": "Clicking a data point filters the dashboard by {{keys}}.",
+        "dashboard": "Clicking a data point opens another dashboard with {{keys}} applied.",
+        "url": "Clicking a data point opens an external URL built from the clicked values."
+      },
+      "noDims": "Add at least one dimension to enable drill-down.",
+      "emitTitle": "Emitted columns",
+      "emitFrom": "Result column",
+      "emitAs": "Filter key",
+      "addEmit": "Add column",
+      "removeEmit": "Remove column",
+      "targetDashboard": "Target dashboard",
+      "targetPlaceholder": "Pick a published dashboard…",
+      "noPublished": "No published dashboards yet.",
+      "paramsTitle": "Values passed to the target",
+      "paramKeyFor": "Target filter key for {{token}}",
+      "urlTemplate": "URL template",
+      "insertToken": "Insert value token",
+      "newTab": "Open in a new tab"
+    }
+  },
+  "dash": {
+    "title": "Dashboards",
+    "new": "New dashboard",
+    "empty": {
+      "title": "No dashboards",
+      "description": "Combine widgets into a publishable board.",
+      "action": "Create dashboard"
+    },
+    "edit": "Edit",
+    "publish": "Publish",
+    "published": "Published",
+    "draft": "Draft",
+    "versions": "Versions",
+    "version": "Version",
+    "rollback": "Roll back",
+    "share": "Share",
+    "embed": "Embed",
+    "filters": "Filters",
+    "addFilter": "Add filter",
+    "fullscreen": "Fullscreen",
+    "export": "Export",
+    "discard": "Discard",
+    "saving": "Saving…",
+    "saved": "Saved",
+    "unsavedChanges": "Unsaved changes",
+    "deleteConfirm": {
+      "title": "Delete dashboard?",
+      "description": "Published versions and embeds will stop working."
+    },
+    "exportEmpty": "No loaded widgets to export.",
+    "pdf": {
+      "button": "Export PDF",
+      "progress": "Building PDF… {{done}} of {{total}}",
+      "cancel": "Cancel",
+      "cancelled": "Export cancelled.",
+      "done": "PDF ready.",
+      "failed": "Could not build the PDF.",
+      "chartsFailed_one": "{{count}} chart could not be drawn — the PDF shows a note instead.",
+      "chartsFailed_other": "{{count}} charts could not be drawn — the PDF shows a note instead.",
+      "generatedAt": "Generated {{when}}",
+      "filters": "Filters",
+      "noFilters": "No filters applied",
+      "chartFailed": "This chart could not be drawn",
+      "noData": "No data loaded",
+      "page": "Page {{page}} of {{total}}",
+      "moreRows": "+{{count}} rows not shown"
+    },
+    "list": {
+      "searchPlaceholder": "Search dashboards…",
+      "errorTitle": "Could not load dashboards",
+      "widgets_one": "{{count}} widget",
+      "widgets_other": "{{count}} widgets",
+      "published": "Published",
+      "draft": "Draft"
+    },
+    "create": {
+      "title": "New dashboard",
+      "description": "Name the board; you add widgets next.",
+      "name": "Name",
+      "namePlaceholder": "E.g. Monthly sales",
+      "descriptionLabel": "Description (optional)",
+      "descriptionPlaceholder": "What is this board for?",
+      "submit": "Create"
+    },
+    "view": {
+      "notFound": "Dashboard not found.",
+      "publishedBadge": "Published {{date}}",
+      "moreActions": "More actions"
+    },
+    "text": {
+      "text": "Text",
+      "heading": "Heading",
+      "callout": "Callout",
+      "newText": "Write a note in **markdown**…",
+      "newHeading": "## New heading",
+      "edit": "Edit text",
+      "remove": "Remove text",
+      "save": "Save",
+      "emptyHint": "Empty text card — click the pencil to write.",
+      "editorLabel": "Markdown content",
+      "previewLabel": "Preview",
+      "charCount": "{{count}}/{{max}}",
+      "newCallout": "**Heads up** — describe this section’s alert here.",
+      "variantLabel": "Card type",
+      "toneLabel": "Callout tone",
+      "tone": {
+        "info": "Info",
+        "pos": "Positive",
+        "warn": "Warning",
+        "neg": "Critical"
+      }
+    },
+    "tabs": {
+      "label": "Dashboard tabs",
+      "add": "New tab",
+      "newTitle": "New tab",
+      "firstTitle": "Tab 1",
+      "fallback": "Tab {{index}}",
+      "rename": "Rename tab",
+      "renameLabel": "Tab title",
+      "remove": "Delete tab",
+      "moveLeft": "Move tab left",
+      "moveRight": "Move tab right",
+      "deleteTitle": "Delete this tab?",
+      "deleteDescription_one": "{{count}} item will move to the first tab ({{tab}}).",
+      "deleteDescription_other": "{{count}} items will move to the first tab ({{tab}}).",
+      "deleteConfirm": "Delete tab",
+      "icon": "Tab icon",
+      "iconNone": "No icon"
+    },
+    "refresh": {
+      "label": "Auto-refresh",
+      "off": "Refresh: off",
+      "options": {
+        "30": "Every 30s",
+        "60": "Every 1min",
+        "300": "Every 5min",
+        "900": "Every 15min",
+        "1800": "Every 30min"
+      }
+    },
+    "canvas": {
+      "emptyTitle": "Empty board",
+      "emptyDescription": "Add saved widgets to build the board."
+    },
+    "widget": {
+      "refresh": "Refresh",
+      "expand": "Expand",
+      "remove": "Remove from board",
+      "error": "Failed to render the widget.",
+      "retry": "Try again",
+      "truncated": "partial",
+      "dataFrom": "Data from {{at}}",
+      "exportPng": "Export PNG",
+      "moreActions": "More actions",
+      "forbidden": "No access to this data source.",
+      "throttled": "Too many requests in a short window. Wait a few seconds and refresh."
+    },
+    "filterbar": {
+      "all": "All",
+      "apply": "Apply",
+      "applyIn": "Apply {{label}}",
+      "clear": "Clear filters",
+      "searchPlaceholder": "Search…",
+      "from": "from",
+      "to": "to",
+      "yes": "Yes",
+      "no": "No"
+    },
+    "fs": {
+      "close": "Close",
+      "viz": "Visualization",
+      "data": "Data"
+    },
+    "editor": {
+      "subtitle": "Edit mode — drag and resize widgets",
+      "addWidget": "Add widget",
+      "addText": "Add text",
+      "done": "Done",
+      "savedAt": "Saved {{time}}",
+      "leaveDescription": "This board has unsaved changes. Leave anyway?",
+      "stay": "Keep editing",
+      "leave": "Leave"
+    },
+    "modal": {
+      "title": "Add saved widget",
+      "subtitle": "Pick widgets from the library to add to the board.",
+      "searchPlaceholder": "Search widgets…",
+      "empty": "No widgets in the library yet.",
+      "inUse": "already on the board",
+      "selected_one": "{{count}} selected",
+      "selected_other": "{{count}} selected",
+      "add": "Add"
+    },
+    "publishBar": {
+      "neverPublished": "Never published",
+      "upToDate": "Published (v{{version}})",
+      "changes_one": "{{count}} unpublished change",
+      "changes_other": "{{count}} unpublished changes",
+      "diffPending": "Comparing with the published version…",
+      "diffUnavailable": "Could not compare with the published version."
+    },
+    "changes": {
+      "widget_added": "Widget added: {{name}}",
+      "widget_removed": "Widget removed: {{name}}",
+      "widget_moved": "Widget moved: {{name}}",
+      "widget_resized": "Widget resized: {{name}}",
+      "text_added": "Text added: {{title}}",
+      "text_added_untitled": "Text added",
+      "text_removed": "Text removed: {{title}}",
+      "text_removed_untitled": "Text removed",
+      "text_changed": "Text changed: {{title}}",
+      "text_changed_untitled": "Text changed",
+      "tab_added": "Tab added: {{title}}",
+      "tab_removed": "Tab removed: {{title}}",
+      "tab_renamed": "Tab renamed: {{from}} → {{title}}",
+      "filter_added": "Filter added: {{key}}",
+      "filter_removed": "Filter removed: {{key}}",
+      "filter_changed": "Filter changed: {{key}}",
+      "filter_changed_widget": "Filter {{key}} binding changed on {{name}}",
+      "none": "No changes since the last version."
+    },
+    "publishModal": {
+      "title": "Publish dashboard",
+      "description": "Freezes the draft into a new version, visible to viewers and embeds.",
+      "notesLabel": "Note (optional)",
+      "notesPlaceholder": "What changed?",
+      "firstVersion": "First publish — version 1 will be created.",
+      "changesTitle": "Included changes",
+      "success": "Version {{version}} published.",
+      "deduped": "Nothing changed since the last version.",
+      "error": "Could not publish."
+    },
+    "versionsPage": {
+      "back": "Back",
+      "empty": "No published versions yet.",
+      "current": "Current",
+      "source": {
+        "publish": "Publish",
+        "rollback": "Rollback",
+        "manual": "Manual"
+      },
+      "compareHint": "Select a version on the left to see its changes.",
+      "compareTitle": "Changes in version #{{version}}",
+      "comparePrev": "compared to version #{{version}}",
+      "compareFirst": "first version",
+      "rollbackTitle": "Restore version #{{version}}?",
+      "rollbackDescription": "Restoring version #{{version}} creates a new version. Nothing is deleted.",
+      "rollbackConfirm": "Restore",
+      "rollbackSuccess": "Version {{version}} restored.",
+      "rollbackError": "Could not restore the version.",
+      "ghostTitle": "Layout preview (no data)"
+    },
+    "gfm": {
+      "title": "Global filters",
+      "description": "Define the board's filters and how each one reaches each widget.",
+      "newFilterLabel": "New filter",
+      "emptyForm": "Add a filter to configure it.",
+      "label": "Label",
+      "key": "Key",
+      "type": "Type",
+      "default": "Default value",
+      "required": "Required",
+      "multiple": "Multiple",
+      "types": {
+        "text": "Text",
+        "number": "Number",
+        "date": "Date",
+        "date_range": "Date range",
+        "select": "Select",
+        "boolean": "Yes/No"
+      },
+      "optionsTitle": "Options",
+      "optionsStatic": "Static",
+      "optionsDataset": "From a model",
+      "optionInput": "New option",
+      "optionPlaceholder": "Option value…",
+      "addOption": "Add",
+      "removeOption": "Remove option {{value}}",
+      "sourceDataset": "Model",
+      "sourceField": "Field",
+      "sourceLimit": "Limit",
+      "matrixTitle": "Bindings per widget",
+      "matrixWidget": "Widget",
+      "bindingAuto": "Auto",
+      "bindingFieldGroup": "Model field",
+      "bindingParamGroup": "Parameter",
+      "bindingIgnore": "Ignore",
+      "detectedParams": "Detected params:",
+      "moveUp": "Move {{label}} up",
+      "moveDown": "Move {{label}} down",
+      "removeFilter": "Remove filter {{label}}",
+      "saved": "Filters saved.",
+      "error": "Could not save the filters.",
+      "errors": {
+        "labelRequired": "Enter a label.",
+        "keyInvalid": "Use letters, numbers and _ (cannot start with a number).",
+        "keyTaken": "A filter with this key already exists."
+      }
+    },
+    "shareModal": {
+      "title": "Share dashboard",
+      "description": "Who can see the published version.",
+      "modeLabel": "Visibility",
+      "modePrivate": "Only me",
+      "modePrivateHint": "Only you (and admins) can see this board.",
+      "modeOrg": "Whole organization",
+      "modeOrgHint": "Organization members see the published version (read-only).",
+      "recipients": "Who gets access",
+      "originsLabel": "Allowed origins (embed)",
+      "originsHint": "Domains allowed to embed this board via iframe.",
+      "originInput": "New origin",
+      "addOrigin": "Add",
+      "removeOrigin": "Remove origin {{origin}}",
+      "saved": "Sharing saved.",
+      "error": "Could not save sharing."
+    },
+    "publicLink": {
+      "title": "Public link",
+      "hint": "An address that opens this dashboard with no login, read-only.",
+      "create": "Create public link",
+      "needsPublish": "Publish the dashboard first.",
+      "urlLabel": "Public URL",
+      "copy": "Copy",
+      "copied": "Copied",
+      "copyFailed": "Could not copy the link.",
+      "warning": "Anyone with the link sees the published version.",
+      "revoke": "Revoke",
+      "revoked": "Link revoked.",
+      "revokeConfirm": {
+        "title": "Revoke the public link?",
+        "description": "The current address stops working immediately. Creating a new link afterwards produces a different address."
+      },
+      "error": "Could not update the public link."
+    },
+    "embedModal": {
+      "title": "Embed dashboard",
+      "description": "Mint a scoped token and paste the snippet into the host site.",
+      "ttl": "Token lifetime",
+      "ttlOptions": {
+        "900": "15 minutes",
+        "3600": "1 hour",
+        "86400": "24 hours",
+        "604800": "7 days"
+      },
+      "subject": "Identifier (optional)",
+      "subjectPlaceholder": "e.g. customer-42",
+      "lockedParams": "Locked params",
+      "lockedParamsHint": "Fixed values the embed viewer cannot override.",
+      "paramKey": "Param {{index}} key",
+      "paramKeyPlaceholder": "key",
+      "paramValue": "Param {{index}} value",
+      "paramValuePlaceholder": "value",
+      "removeParam": "Remove param {{index}}",
+      "addParam": "Add param",
+      "allowedKeys": "Allowed filters",
+      "allowedKeysHint": "Filter keys the embed viewer may adjust.",
+      "latest": "Always follow the latest published version",
+      "generate": "Generate token",
+      "snippetTitle": "Host site snippet",
+      "snippetHint": "In production, mint the token on YOUR server — never expose a personal access token.",
+      "copy": "Copy",
+      "copied": "Snippet copied.",
+      "copyFailed": "Could not copy.",
+      "tokensTitle": "Active tokens",
+      "tokensEmpty": "No active tokens.",
+      "expires": "expires {{date}}",
+      "revoke": "Revoke token {{jti}}",
+      "revoked": "Token revoked.",
+      "error": "Could not mint the token."
+    },
+    "drill": {
+      "trail": "Drill-down trail",
+      "all": "All",
+      "remove": "Remove {{label}} filter"
+    },
+    "exportCsv": "Export CSV",
+    "exportPng": "Export PNG",
+    "cardStyle": {
+      "title": "Card style",
+      "hideTitle": "Hide header",
+      "variant": "Variant",
+      "variantDefault": "Widget default",
+      "variantKpi": "KPI card",
+      "variantBoxed": "Boxed",
+      "accent": "Accent color",
+      "spark": "Sparkline",
+      "sparkLine": "Line",
+      "sparkArea": "Area",
+      "sparkNone": "None",
+      "columns": "Columns",
+      "hint": "Applies to this placement only — the widget itself is unchanged."
+    }
+  },
+  "embed": {
+    "connecting": "Connecting…",
+    "loading": "Loading dashboard…",
+    "waitingHost": "Waiting for host…",
+    "retry": "Try again",
+    "offline": "No connection",
+    "poweredBy": "powered by mad-dash",
+    "error": {
+      "generic": "Could not load the dashboard.",
+      "expired": "Access expired. Reload the page.",
+      "origin": "This page is not allowed to embed this dashboard.",
+      "notFound": "Dashboard not found."
+    }
+  },
+  "errors": {
+    "http": {
+      "unexpected": "Something went wrong. Try again.",
+      "network": "Network error. Check your connection."
+    },
+    "internal": {
+      "error": "The server could not complete the operation. Try again in a moment.",
+      "unexpected": "Unexpected server error. Try again; if it persists, give support the request id."
+    },
+    "auth": {
+      "invalid_credentials": "Wrong email or password.",
+      "session_expired": "Your session expired. Sign in again.",
+      "forbidden": "You do not have permission to do that.",
+      "email_taken": "This email is already in use.",
+      "unauthenticated": "Sign in to continue."
+    },
+    "validation": {
+      "failed": "Check the highlighted fields."
+    },
+    "datasource": {
+      "unreachable": "Could not connect to the database.",
+      "invalid_credentials": "Database credentials rejected."
+    },
+    "dataset": {
+      "unknown_field": "Unknown field in the model."
+    },
+    "query": {
+      "cost_limit": "The query would scan more data than this connection allows. Narrow the query or raise the limit on the connection."
+    },
+    "sql": {
+      "forbidden": "Only read queries are allowed."
+    },
+    "widget": {
+      "not_found": "Widget not found."
+    },
+    "dashboard": {
+      "not_found": "Dashboard not found."
+    },
+    "pivot": {
+      "too_large": "Result too large for the pivot."
+    },
+    "uploads": {
+      "disabled": "CSV upload is disabled on this server.",
+      "too_large": "The file exceeds the row or column limit.",
+      "table_exists": "A table with that name already exists. Pick another name or replace the table."
+    },
+    "plan": {
+      "upgrade_required": "This feature requires a higher plan."
+    },
+    "embed": {
+      "token_expired": "Embedded access expired.",
+      "origin_not_allowed": "Origin not allowed."
+    },
+    "ai": {
+      "key_required": "Set up an AI key to use the assistant.",
+      "provider_invalid": "Unknown AI provider.",
+      "catalog_unavailable": "Could not load the model catalog.",
+      "conversation_not_found": "Conversation not found.",
+      "stream_failed": "The assistant response was interrupted."
+    },
+    "rate": {
+      "limited": "Too many requests. Wait a moment."
+    },
+    "not_found": "Resource not found.",
+    "notification": {
+      "channel_invalid": "This channel configuration cannot work. Check the field reported below.",
+      "no_destination": "Choose at least one recipient or one channel."
+    },
+    "invitation": {
+      "invalid": "This invitation link is no longer valid.",
+      "email_mismatch": "This invitation was issued to a different email address."
+    },
+    "sso": {
+      "failed": "Single sign-on could not be completed. Try again.",
+      "disabled": "Single sign-on is not enabled on this instance.",
+      "metadata_invalid": "The identity-provider metadata could not be read. Check that it is the full XML document your provider publishes."
+    },
+    "semantic": {
+      "fanout_key_missing": "Set the table key so sums do not duplicate across to-many joins."
+    },
+    "rollup": {
+      "invalid": "This pre-aggregation cannot be built as described."
+    },
+    "service": {
+      "not_ready": "The service is not ready yet: a dependency (database, cache or queue) did not answer."
+    }
+  },
+  "assistant": {
+    "title": "Assistant",
+    "toggle": "AI assistant",
+    "toggleShort": "Assistant",
+    "close": "Close assistant",
+    "newConversation": "New conversation",
+    "empty": {
+      "title": "How can I help?",
+      "description": "Ask me to create connections, models, widgets and dashboards — or to explain the data you already have."
+    },
+    "noKey": {
+      "description": "Add your own AI key (OpenRouter or MiniMax) to chat with the assistant.",
+      "action": "Set up key"
+    },
+    "composer": {
+      "label": "Message to the assistant",
+      "placeholder": "Ask something… (Enter sends, Shift+Enter for a new line)",
+      "disabledPlaceholder": "Set up an AI key to get started",
+      "send": "Send",
+      "stop": "Stop",
+      "streamingHint": "Generating… press Esc to stop"
+    },
+    "approval": {
+      "title": "Confirmation required",
+      "approve": "Approve",
+      "reject": "Reject"
+    },
+    "editor": {
+      "staleTitle": "The assistant changed this dashboard",
+      "staleDescription": "You have unsaved changes. Reloading discards what is on screen.",
+      "reload": "Reload"
+    },
+    "settings": {
+      "open": "AI settings",
+      "title": "AI settings",
+      "description": "Your key is stored encrypted on the server and never comes back to the browser.",
+      "keyLabel": "API key",
+      "keyPlaceholder": "Paste your key",
+      "keySet": "Key configured (…{{suffix}})",
+      "keyMissing": "No key",
+      "keySaveFailed": "Could not save the key.",
+      "removeKey": "Remove key",
+      "modelLabel": "Default model",
+      "modelPlaceholder": "Select a model",
+      "modelSearch": "Search model…",
+      "modelsEmpty": "No model found.",
+      "modelsLoading": "Loading models…",
+      "modelNeedsKey": "Save a key to pick the model.",
+      "currentModel": "Current: {{model}}"
+    },
+    "tools": {
+      "status": {
+        "error": "Failed",
+        "denied": "Rejected"
+      },
+      "create_datasource": {
+        "running": "Creating connection…",
+        "done": "Connection created"
+      },
+      "update_datasource": {
+        "running": "Updating connection…",
+        "done": "Connection updated"
+      },
+      "delete_datasource": {
+        "running": "Deleting connection…",
+        "done": "Connection deleted"
+      },
+      "read_datasource": {
+        "running": "Reading connections…",
+        "done": "Connections read"
+      },
+      "create_dataset": {
+        "running": "Creating model…",
+        "done": "Model created"
+      },
+      "update_dataset": {
+        "running": "Updating model…",
+        "done": "Model updated"
+      },
+      "delete_dataset": {
+        "running": "Deleting model…",
+        "done": "Model deleted"
+      },
+      "read_dataset": {
+        "running": "Reading models…",
+        "done": "Models read"
+      },
+      "create_widget": {
+        "running": "Creating widget…",
+        "done": "Widget created"
+      },
+      "update_widget": {
+        "running": "Updating widget…",
+        "done": "Widget updated"
+      },
+      "delete_widget": {
+        "running": "Deleting widget…",
+        "done": "Widget deleted"
+      },
+      "read_widget": {
+        "running": "Reading widgets…",
+        "done": "Widgets read"
+      },
+      "create_dashboard": {
+        "running": "Creating dashboard…",
+        "done": "Dashboard created"
+      },
+      "update_dashboard": {
+        "running": "Updating dashboard…",
+        "done": "Dashboard updated"
+      },
+      "delete_dashboard": {
+        "running": "Deleting dashboard…",
+        "done": "Dashboard deleted"
+      },
+      "read_dashboard": {
+        "running": "Reading dashboards…",
+        "done": "Dashboards read"
+      },
+      "create_generic": {
+        "running": "Creating…",
+        "done": "Created"
+      },
+      "update_generic": {
+        "running": "Updating…",
+        "done": "Updated"
+      },
+      "delete_generic": {
+        "running": "Deleting…",
+        "done": "Deleted"
+      },
+      "read_generic": {
+        "running": "Reading…",
+        "done": "Read complete"
+      },
+      "details": "Show details",
+      "hideDetails": "Hide details",
+      "input": "Input",
+      "output": "Output",
+      "byName": {
+        "list_data_sources": {
+          "running": "Listing connections…",
+          "done": "Connections listed"
+        },
+        "get_data_source_schema": {
+          "running": "Reading schema…",
+          "done": "Schema read"
+        },
+        "create_data_source": {
+          "running": "Creating connection…",
+          "done": "Connection created"
+        },
+        "update_data_source": {
+          "running": "Updating connection…",
+          "done": "Connection updated"
+        },
+        "test_data_source": {
+          "running": "Testing connection…",
+          "done": "Connection tested"
+        },
+        "delete_data_source": {
+          "running": "Deleting connection…",
+          "done": "Connection deleted"
+        },
+        "list_datasets": {
+          "running": "Listing models…",
+          "done": "Models listed"
+        },
+        "get_dataset": {
+          "running": "Reading model…",
+          "done": "Model read"
+        },
+        "create_dataset": {
+          "running": "Creating model…",
+          "done": "Model created"
+        },
+        "update_dataset": {
+          "running": "Updating model…",
+          "done": "Model updated"
+        },
+        "probe_dataset_sql": {
+          "running": "Testing SQL…",
+          "done": "SQL validated"
+        },
+        "delete_dataset": {
+          "running": "Deleting model…",
+          "done": "Model deleted"
+        },
+        "list_widgets": {
+          "running": "Listing widgets…",
+          "done": "Widgets listed"
+        },
+        "get_widget": {
+          "running": "Reading widget…",
+          "done": "Widget read"
+        },
+        "create_widget": {
+          "running": "Creating widget…",
+          "done": "Widget created"
+        },
+        "update_widget": {
+          "running": "Updating widget…",
+          "done": "Widget updated"
+        },
+        "preview_widget": {
+          "running": "Generating preview…",
+          "done": "Preview generated"
+        },
+        "delete_widget": {
+          "running": "Deleting widget…",
+          "done": "Widget deleted"
+        },
+        "list_dashboards": {
+          "running": "Listing dashboards…",
+          "done": "Dashboards listed"
+        },
+        "get_dashboard": {
+          "running": "Reading dashboard…",
+          "done": "Dashboard read"
+        },
+        "create_dashboard": {
+          "running": "Creating dashboard…",
+          "done": "Dashboard created"
+        },
+        "update_dashboard_doc": {
+          "running": "Updating dashboard…",
+          "done": "Dashboard updated"
+        },
+        "delete_dashboard": {
+          "running": "Deleting dashboard…",
+          "done": "Dashboard deleted"
+        }
+      }
+    },
+    "typing": "The assistant is writing…",
+    "history": {
+      "open": "Recent conversations",
+      "title": "Recent conversations",
+      "empty": "No conversations yet.",
+      "loading": "Loading conversations…",
+      "untitled": "Untitled",
+      "loadFailed": "This conversation could not be opened."
+    },
+    "context": {
+      "label": "Current context",
+      "dashboard": "Dashboard: {{name}}",
+      "dataset": "Model: {{name}}",
+      "widget": "Widget: {{name}}",
+      "pages": {
+        "dashboards": "Dashboards",
+        "widgets": "Widgets",
+        "models": "Models",
+        "connections": "Connections",
+        "settings": "Settings",
+        "home": "Home"
+      }
+    },
+    "resize": {
+      "label": "Resize the assistant",
+      "hint": "Drag to resize · double-click to restore the default width"
+    },
+    "suggestions": {
+      "connectors": "Which connectors do we have?",
+      "widget": "Create a widget for me",
+      "summarize": "Summarize this dashboard"
+    },
+    "message": {
+      "copy": "Copy answer",
+      "copied": "Copied"
+    },
+    "error": {
+      "retry": "Try again"
+    },
+    "widgetActions": {
+      "edit": "Edit widget",
+      "ask": "Ask the assistant",
+      "prefill": "About the widget \"{{name}}\": "
+    },
+    "insights": {
+      "dataset": "Analyze with AI",
+      "datasetOn": "Analyze {{name}} with AI",
+      "table": "Analyze this table",
+      "tableOn": "Analyze the {{name}} table with AI",
+      "firstDashboard": "Build my first dashboard with AI",
+      "busy": "The assistant is still answering…",
+      "prompts": {
+        "dataset": "Analyze the {{name}} model ({{ulid}}): explore its fields and metrics, run previews to understand how the data is distributed, and create a dashboard named 'Insights: {{name}}' with 4 to 6 widgets covering the main angles (a time trend if there is a date field, top categories, KPIs for the totals). Finish with a summary of the insights.",
+        "table": "Analyze the {{table}} table of the {{datasource}} connection ({{ulid}}): inspect that table's schema and, if no semantic model covers it yet, create one first. Then run previews to understand how the data is distributed and create a dashboard named 'Insights: {{table}}' with 4 to 6 widgets covering the main angles (a time trend if there is a date field, top categories, KPIs for the totals). Finish with a summary of the insights.",
+        "firstDashboard": "I have no dashboards yet. List the available models and connections, pick the most relevant dataset, and create my first dashboard named 'Insights: <model name>' with 4 to 6 widgets covering the main angles (a time trend if there is a date field, top categories, KPIs for the totals). Finish with a summary of the insights."
+      }
+    }
+  },
+  "sql": {
+    "snippets": {
+      "button": "Snippets",
+      "title": "SQL snippets",
+      "search": "Search snippets…",
+      "empty": "No snippets saved yet.",
+      "noResults": "No snippet matches your search.",
+      "loadFailed": "Could not load the snippets.",
+      "insert": "Insert {{name}}",
+      "save": "Save selection as a snippet",
+      "saveHint": "Select some SQL in the editor to save it.",
+      "rename": "Edit {{name}}",
+      "remove": "Delete {{name}}",
+      "created": "Snippet saved",
+      "updated": "Snippet updated",
+      "removed": "Snippet deleted",
+      "failed": "Could not save the snippet.",
+      "dialog": {
+        "createTitle": "Save snippet",
+        "editTitle": "Edit snippet",
+        "description": "Snippets are shared with the whole organization.",
+        "name": "Name",
+        "namePlaceholder": "E.g. Last 30 days",
+        "descriptionLabel": "Description (optional)",
+        "descriptionPlaceholder": "What is this fragment for?",
+        "sql": "SQL",
+        "nameRequired": "Give the snippet a name."
+      },
+      "deleteConfirm": {
+        "title": "Delete snippet?",
+        "description": "\"{{name}}\" will stop appearing for the whole organization."
+      }
+    }
+  },
+  "trash": {
+    "nav": "Trash",
+    "title": "Trash",
+    "subtitle": "Whatever you delete stays here for {{days}} days and can be restored at any time.",
+    "unnamed": "Untitled",
+    "filters": {
+      "type": "Item type",
+      "allTypes": "All types",
+      "search": "Search the trash"
+    },
+    "types": {
+      "dashboard": "Dashboards",
+      "widget": "Widgets",
+      "dataset": "Models",
+      "datasource": "Connections",
+      "collection": "Collections",
+      "snippet": "SQL snippets",
+      "alert": "Alerts",
+      "subscription": "Scheduled digests",
+      "channel": "Notification channels",
+      "timeline": "Timelines",
+      "event": "Events"
+    },
+    "deletedBy": "Deleted by {{name}} · {{when}}",
+    "deletedUnknown": "Deleted {{when}}",
+    "expires": "Gone for good {{when}}",
+    "actions": {
+      "restore": "Restore",
+      "restoreForbidden": "Only the role allowed to delete this kind of item can restore it.",
+      "purge": "Delete “{{name}}” permanently"
+    },
+    "restored": {
+      "title": "“{{name}}” restored",
+      "open": "Open"
+    },
+    "purged": "“{{name}}” was deleted permanently",
+    "purge": {
+      "title": "Delete permanently?",
+      "description": "“{{name}}” will be erased for good. This cannot be undone.",
+      "cascade": "“{{name}}” will be erased for good, together with the models and widgets that read from this connection. This cannot be undone.",
+      "confirmLabel": "Type {{name}} to confirm",
+      "action": "Delete permanently"
+    },
+    "impact": {
+      "widget": {
+        "reattach": "Restoring brings the widget back to the library — but it has to be added to the dashboard again.",
+        "returns_one": "It goes straight back to {{count}} dashboard that still references it.",
+        "returns_other": "It goes straight back to {{count}} dashboards that still reference it."
+      },
+      "dataset": {
+        "widgets_one": "{{count}} widget depends on this model and has no data.",
+        "widgets_other": "{{count}} widgets depend on this model and have no data.",
+        "reenabled_one": "{{count}} widget works again.",
+        "reenabled_other": "{{count}} widgets work again."
+      },
+      "datasource": {
+        "widgets_one": "{{count}} widget reads from this connection.",
+        "widgets_other": "{{count}} widgets read from this connection.",
+        "datasets_one": "{{count}} model reads from this connection.",
+        "datasets_other": "{{count}} models read from this connection.",
+        "reenabled_one": "{{count}} widget works again.",
+        "reenabled_other": "{{count}} widgets work again.",
+        "grantsLost": "The connection was restricted: its access grants were dropped on deletion and have to be set again."
+      },
+      "collection": {
+        "uncollected": "The collection comes back empty — the items it held were left uncollected."
+      },
+      "dashboard": {
+        "trashedWidgets_one": "{{count}} widget of this dashboard is still in the trash.",
+        "trashedWidgets_other": "{{count}} widgets of this dashboard are still in the trash."
+      },
+      "alert": {
+        "parentTrashed": "This alert's widget is in the trash. Restore the widget first."
+      },
+      "subscription": {
+        "parentTrashed": "This digest's dashboard is in the trash. Restore the dashboard first."
+      },
+      "channel": {
+        "detached": "The channel comes back with its address and secret intact — but wired to nothing: the digests and alerts that used this destination were detached on deletion and have to be reconnected."
+      },
+      "timeline": {
+        "events_one": "{{count}} event went to the trash with it and comes back with it.",
+        "events_other": "{{count}} events went to the trash with it and come back with it."
+      },
+      "event": {
+        "parentTrashed": "This event’s timeline is in the trash. Restore the timeline first."
+      }
+    },
+    "empty": {
+      "title": "The trash is empty",
+      "description": "Nothing has been deleted here. When something is, it shows up on this screen before it goes for good.",
+      "noResults": "Nothing matches these filters"
+    },
+    "pagination": {
+      "previous": "Previous",
+      "next": "Next"
+    },
+    "pageOf": "Page {{page}} of {{pages}}",
+    "footnote": "After {{days}} days in the trash, an item is erased automatically.",
+    "notice": {
+      "text": "The item goes to the trash and can be restored.",
+      "link": "Open trash"
+    },
+    "footnoteLink": "Settings"
+  },
+  "queryHistory": {
+    "button": "History",
+    "title": "Recent queries",
+    "search": "Search the history",
+    "searchPlaceholder": "Search by table, column or connection…",
+    "empty": "No query has run yet.",
+    "noResults": "No query matches.",
+    "restore": "Restore this query into the editor",
+    "insert": "Insert at the cursor",
+    "unavailable": "The SQL of this run is not available.",
+    "unknownSource": "Connection removed",
+    "failed": "Failed",
+    "rows_one": "{{count}} row",
+    "rows_other": "{{count}} rows",
+    "ms": "{{ms}} ms",
+    "footnote": "History lives on the server: you see your own queries, admins see everyone's.",
+    "legacy": {
+      "title": "Saved in this browser only",
+      "clear": "Clear local history"
+    },
+    "confirm": {
+      "title": "Replace the editor's SQL?",
+      "description": "The editor has changes that have not been run. Restoring this query discards the current text.",
+      "action": "Restore"
+    },
+    "status": {
+      "ok": "Success",
+      "error": "Error"
+    },
+    "sources": {
+      "preview": "Editor",
+      "render": "Dashboard",
+      "explain": "Execution plan",
+      "introspect": "Schema",
+      "test": "Connection test",
+      "embed": "Embed",
+      "public": "Public link",
+      "query": "Query",
+      "materialize": "Materialization",
+      "publish": "Publish",
+      "rollback": "Rollback"
+    },
+    "hints": {
+      "unknown_column": "Unknown column",
+      "permission_denied": "Permission denied",
+      "syntax_error": "Syntax error",
+      "timeout": "Timed out"
+    },
+    "detail": {
+      "title": "Run detail",
+      "subtitle": "Audited execution",
+      "status": "Status",
+      "source": "Origin",
+      "dataSource": "Connection",
+      "user": "Run by",
+      "anonymous": "No session (embed or public link)",
+      "rows": "Rows",
+      "duration": "Duration",
+      "bindings": "Parameters",
+      "cache": "Cache",
+      "cacheHit": "Served from cache",
+      "cacheMiss": "Executed on the database",
+      "widget": "Widget",
+      "statement": "Executed statement",
+      "statementHidden": "You are not allowed to see the SQL of this run.",
+      "driverMessage": "Database message",
+      "bindingsNote": "Parameter values are never stored — only how many there were."
+    },
+    "stats": {
+      "title": "Performance",
+      "subtitle": "Slowest queries, failure rate and per-connection averages.",
+      "period": "Period",
+      "periodDays": "Last {{days}} days",
+      "tiles": {
+        "runs": "Executions",
+        "failureRate": "Failure rate",
+        "avgMs": "Average time",
+        "maxMs": "Slowest"
+      },
+      "bySource": "By connection",
+      "columns": {
+        "source": "Connection",
+        "runs": "Executions",
+        "failed": "Failures",
+        "avgMs": "Average",
+        "maxMs": "Max"
+      },
+      "slowest": "Slowest queries",
+      "deleted": "deleted",
+      "runBy": "{{user}} · {{source}}",
+      "empty": {
+        "title": "No query in this period",
+        "description": "As soon as somebody opens a dashboard or runs a query, the numbers show up here.",
+        "slowest": "No run with a measured duration."
+      },
+      "chart": {
+        "label": "Executions per day, with the failed share",
+        "runs": "Executions",
+        "failed": "Failures",
+        "day": "{{date}}: {{runs}} executions, {{failed}} failures"
+      },
+      "footnote": "Only admins see this panel. History is deleted according to the server's retention setting."
+    }
+  },
+  "timelines": {
+    "nav": "Timelines",
+    "title": "Timelines",
+    "subtitle": "Record what happened — a release, a campaign, an outage — and every time chart shows the marker next to the number.",
+    "error": "Timelines could not be loaded.",
+    "eventsCount_one": "{{count}} event",
+    "eventsCount_other": "{{count}} events",
+    "marker": {
+      "more": "+{{count}} events"
+    },
+    "filters": {
+      "search": "Search timelines",
+      "showArchived": "Show archived"
+    },
+    "badges": {
+      "archived": "Archived",
+      "dashboard": "Only on {{name}}",
+      "dataset": "Only on model {{name}}"
+    },
+    "actions": {
+      "newTimeline": "New timeline",
+      "addEvent": "Event",
+      "import": "Import CSV",
+      "edit": "Edit",
+      "archive": "Archive",
+      "unarchive": "Unarchive",
+      "delete": "Delete",
+      "deleteEvent": "Delete event",
+      "toggleEvents": "Show events",
+      "markHere": "Mark an event here"
+    },
+    "empty": {
+      "title": "No timelines yet",
+      "description": "A timeline groups dated events — releases, campaigns, incidents — and draws each one as a vertical marker on your time charts.",
+      "hint": "\"Revenue dropped on the 14th\" becomes an answer once the deploy on the 14th shows up beside it.",
+      "noResults": "Nothing matches that search",
+      "noEvents": "No events on this timeline yet."
+    },
+    "form": {
+      "createTitle": "New timeline",
+      "editTitle": "Edit timeline",
+      "description": "A name, a color and where it shows up. Events come next.",
+      "name": "Name",
+      "namePlaceholder": "Releases",
+      "descriptionField": "Description",
+      "descriptionPlaceholder": "Optional — what belongs here",
+      "look": "Icon and color",
+      "scope": "Where it shows",
+      "scopeOrg": "Across the organization",
+      "scopeHint": "An organization-wide timeline marks every time chart. Attached to a dashboard, only that one.",
+      "create": "Create",
+      "save": "Save"
+    },
+    "icons": {
+      "flag": "Flag",
+      "rocket": "Rocket",
+      "alert": "Alert",
+      "star": "Star",
+      "bell": "Bell",
+      "cart": "Cart",
+      "wrench": "Wrench",
+      "calendar": "Calendar"
+    },
+    "event": {
+      "createTitle": "New event",
+      "editTitle": "Edit event",
+      "description": "The date is already filled in. Type a title and you are done.",
+      "title": "What happened",
+      "titlePlaceholder": "v4.2 shipped",
+      "date": "When",
+      "withTime": "With time",
+      "descriptionField": "Details",
+      "descriptionPlaceholder": "Optional — the context that explains the number",
+      "timeline": "Timeline",
+      "noTimeline": "You have no timeline yet to keep this event on.",
+      "createTimeline": "Create the first one",
+      "create": "Mark event",
+      "save": "Save"
+    },
+    "import": {
+      "title": "Import events into \"{{name}}\"",
+      "description": "Paste a CSV with a date column and a title column. It accepts \"date/data/fecha\" and \"title/titulo/name\", comma- or semicolon-separated.",
+      "chooseFile": "Choose file",
+      "columns": "Columns: date, title and (optionally) description.",
+      "action": "Import",
+      "imported_one": "{{count}} event imported.",
+      "imported_other": "{{count}} events imported.",
+      "skipped_one": "{{count}} row could not be read:",
+      "skipped_other": "{{count}} rows could not be read:",
+      "skippedRow": "Line {{line}} — {{reason}}",
+      "reason": {
+        "date_invalid": "unrecognized date format",
+        "title_missing": "no title"
+      }
+    },
+    "dashboard": {
+      "button": "Events",
+      "hint": "Which timelines annotate this dashboard’s charts."
+    },
+    "toast": {
+      "created": "Timeline created",
+      "saved": "Changes saved",
+      "deleted": "\"{{name}}\" moved to the trash",
+      "eventCreated": "Event marked",
+      "eventSaved": "Event saved",
+      "eventDeleted": "Event deleted"
+    }
+  }
+}

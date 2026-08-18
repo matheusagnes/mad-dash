@@ -1,0 +1,131 @@
+/**
+ * Design tokens — two coexisting layers:
+ *
+ * 1. shadcn layer: HSL TRIPLETS consumed by Tailwind as hsl(var(--x)).
+ *    Used by the studio chrome and shared/ui primitives only.
+ * 2. Semantic BI layer: full COLOR values consumed directly (var(--x)) by
+ *    the Tailwind-free render layer (shared/blocks CSS, charts via
+ *    getComputedStyle) in the studio. The embed entry ships its own copy of
+ *    this layer in src/embed/embed.css (host-retunable).
+ *
+ * Naming collision, resolved on purpose:
+ *   --muted is the BI layer's muted-text COLOR (blocks depend on the name).
+ *   The shadcn muted background triplet therefore lives in --muted-bg and
+ *   tailwind.config.js maps colors.muted.DEFAULT to hsl(var(--muted-bg)).
+ *   Never redefine bare --muted as a triplet.
+ *   --accent stays a shadcn triplet at :root; if blocks-studio.css needs the
+ *   BI accent color it must scope a color-valued --accent on the block
+ *   container, never at :root.
+ *
+ * Dark mode: the ui-store writes BOTH `class="dark"` (Tailwind) and
+ * `data-theme="dark"` (observed by ECharts theming) on <html>; selectors
+ * below match either.
+ */
+
+:root {
+  /* ── shadcn layer (HSL triplets) ─────────────────────────────── */
+  --background: 216 33% 98%;
+  --foreground: 222 32% 12%;
+  --card: 0 0% 100%;
+  --card-foreground: 222 32% 12%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 222 32% 12%;
+  --primary: 224 80% 51%;
+  --primary-foreground: 210 40% 98%;
+  --secondary: 216 24% 93%;
+  --secondary-foreground: 222 25% 20%;
+  --muted-bg: 216 24% 93%;
+  --muted-foreground: 216 14% 43%;
+  --accent: 220 60% 94%;
+  --accent-foreground: 224 60% 30%;
+  --destructive: 0 72% 51%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 216 22% 88%;
+  --input: 216 22% 84%;
+  --ring: 224 80% 51%;
+  --radius: 0.5rem;
+
+  /* ── Semantic BI layer (color values) ────────────────────────── */
+  --surface: #ffffff;
+  --surface-2: #f3f5f9;
+  --ink: #1c2433;
+  --ink-2: #3d4457;
+  --muted: #64748b;
+  --line: #e2e8f0;
+  --grid: #edf1f7;
+
+  /* Categorical chart palette */
+  --c-1: #3565e8;
+  --c-2: #12a5a0;
+  --c-3: #e8930c;
+  --c-4: #8b5cf6;
+  --c-5: #db4d8e;
+  --c-6: #5f9c14;
+
+  /* Signal colors */
+  --pos: #16a34a;
+  --warn: #d97706;
+  --neg: #dc2626;
+
+  /* Radii */
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 14px;
+
+  /* Shadows */
+  --shadow-sm: 0 1px 2px rgb(15 23 42 / 0.06);
+  --shadow-md: 0 4px 12px rgb(15 23 42 / 0.08);
+  --shadow-lg: 0 12px 32px rgb(15 23 42 / 0.14);
+
+  /* Fonts */
+  --font-sans: 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.dark,
+[data-theme='dark'] {
+  /* ── shadcn layer ────────────────────────────────────────────── */
+  --background: 222 28% 9%;
+  --foreground: 216 24% 91%;
+  --card: 221 27% 13%;
+  --card-foreground: 216 24% 91%;
+  --popover: 221 27% 12%;
+  --popover-foreground: 216 24% 91%;
+  --primary: 223 92% 68%;
+  --primary-foreground: 222 40% 12%;
+  --secondary: 220 22% 20%;
+  --secondary-foreground: 216 20% 85%;
+  --muted-bg: 220 22% 18%;
+  --muted-foreground: 217 14% 63%;
+  --accent: 222 30% 22%;
+  --accent-foreground: 220 60% 85%;
+  --destructive: 0 68% 58%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 220 20% 24%;
+  --input: 220 20% 28%;
+  --ring: 223 92% 68%;
+
+  /* ── Semantic BI layer ───────────────────────────────────────── */
+  --surface: #151b28;
+  --surface-2: #1c2536;
+  --ink: #e6eaf2;
+  --ink-2: #b9c2d4;
+  --muted: #8a94a6;
+  --line: #2a3448;
+  --grid: #212b3f;
+
+  --c-1: #6f92ff;
+  --c-2: #2dd4bf;
+  --c-3: #fbbf24;
+  --c-4: #a78bfa;
+  --c-5: #f472b6;
+  --c-6: #a3e635;
+
+  --pos: #4ade80;
+  --warn: #fbbf24;
+  --neg: #f87171;
+
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.35);
+  --shadow-md: 0 4px 12px rgb(0 0 0 / 0.4);
+  --shadow-lg: 0 12px 32px rgb(0 0 0 / 0.5);
+}

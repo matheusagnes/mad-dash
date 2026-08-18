@@ -1,0 +1,350 @@
+// Dashboard feature types — mirrors the backend contract:
+//   Dashboard model  → app/Models/Dashboard.php (toApiArray/toSummaryArray)
+//   layout/filters   → app/Services/Dashboards/LayoutSanitizer.php
+//   widget endpoints → GET /api/v1/widgets, GET /api/v1/widgets/{ulid}/render
+import type { CardStyle } from '@/shared/blocks/card-style';
+import type { TabIcon } from '@/shared/icons/tab-icons';
+import type { CollectionRef } from '@/features/collections/types';
+import type { Verification } from '@/features/governance/types';
+import type { Block } from '@/shared/blocks/types';
+
+// ---- layout (layout_json) ----
+
+/** Explicit filter→widget binding stored on a layout item (M3 edits it). */
+export interface LayoutBinding {
+  target: 'field' | 'param' | 'ignore';
+  field?: string;
+  op?: string;
+  param?: string;
+}
+
+/** Geometry every layout item carries, plus the tab it lives on. */
+export interface LayoutGeometry {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** Tab this item belongs to; absent = the first (or implicit) tab. */
+  tabId?: string;
+}
+
+/** One widget grid cell: {widget: ulid, x: 0-11, y: >=0, w: 1-12, h: 1-40, bindings?}. */
+export interface LayoutItem extends LayoutGeometry {
+  /** Absent on documents written before text cards existed — read as 'widget'. */
+  kind?: 'widget';
+  widget: string;
+  /** filterKey → binding (absent = auto-bind by name). */
+  bindings?: Record<string, LayoutBinding>;
+  /** Per-PLACEMENT presentation override, applied client-side over the block
+   *  the server built (see shared/blocks/card-style). Absent on every document
+   *  written before it existed. */
+  style?: CardStyle;
+}
+
+/** Tone of a `callout` text card — the block contract's CalloutIntent. */
+export type TextTone = 'info' | 'pos' | 'warn' | 'neg';
+
+/** A markdown note / heading / callout card. Carries no widget, renders locally. */
+export interface TextItem extends LayoutGeometry {
+  kind: 'text';
+  /** Client-minted id, unique within the document (the grid key). */
+  id: string;
+  /** Markdown source, capped at 4000 chars by LayoutSanitizer. */
+  text: string;
+  variant: 'text' | 'heading' | 'callout';
+  /** callout only — defaulted to 'info' server-side, absent on other variants. */
+  tone?: TextTone;
+  /** callout only — optional bold lead line, capped at 120 chars. */
+  title?: string;
+}
+
+export type AnyLayoutItem = LayoutItem | TextItem;
+
+/** One dashboard tab. Titles are capped at 60 chars server-side. */
+export interface DashboardTab {
+  id: string;
+  title: string;
+  /** One of shared/icons/tab-icons::TAB_ICONS; absent = no glyph. */
+  icon?: TabIcon;
+}
+
+/**
+ * The layout DOCUMENT. `tabs: []` means a single implicit tab and no tab bar.
+ */
+export interface LayoutDoc {
+  tabs: DashboardTab[];
+  items: AnyLayoutItem[];
+}
+
+/**
+ * What the server may send as `layout`: the current document, or the LEGACY
+ * bare item list still stored by dashboards (and frozen in version snapshots)
+ * from before tabs existed. Always read it through lib/layout's normalizeDoc.
+ */
+export type LayoutSource = LayoutDoc | AnyLayoutItem[];
+
+// ---- filters (filters_json) ----
+
+export type DashboardFilterType = 'text' | 'number' | 'date' | 'date_range' | 'select' | 'boolean';
+
+export interface DashboardFilterOption {
+  value: string;
+  label: string;
+}
+
+export interface DashboardFilterOptionsSource {
+  dataset: string;
+  field: string;
+  limit: number;
+}
+
+export interface DashboardFilterDef {
+  key: string;
+  label: string;
+  type: DashboardFilterType;
+  multiple?: boolean;
+  options?: DashboardFilterOption[];
+  optionsSource?: DashboardFilterOptionsSource;
+  default?: string | number | boolean | Array<string | number | boolean>;
+  required?: boolean;
+}
+
+// ---- dashboards ----
+
+export interface DashboardSummary {
+  ulid: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  /** The folder this dashboard is filed under (null/absent = uncollected). */
+  collection?: CollectionRef | null;
+  widgetsCount: number;
+  publishedAt: string | null;
+  draftUpdatedAt: string | null;
+  updatedAt: string | null;
+  /**
+   * Governance (see features/governance): this user's star, the org-wide pin
+   * and the verified badge — which EXPIRES when a new version is published.
+   */
+  favorite?: boolean;
+  pinned?: boolean;
+  verification?: Verification | null;
+}
+
+export interface Dashboard {
+  ulid: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  collection?: CollectionRef | null;
+  layout: LayoutSource;
+  filters: DashboardFilterDef[];
+  /** Viewer auto-refresh cadence in seconds; null = off. */
+  refreshIntervalS?: number | null;
+  /** Timeline ulids annotating this dashboard's charts; null = all applicable. */
+  timelines?: string[] | null;
+  publishedAt: string | null;
+  /**
+   * The version NUMBER the resolution serves once published, null otherwise
+   * (Dashboard::toApiArray sends a bare integer — not an object).
+   */
+  publishedVersion?: number | null;
+  draftUpdatedAt: string | null;
+  createdAt: string | null;
+  updatedAt: string | null;
+  /** Governance — same three signals the summary carries. */
+  favorite?: boolean;
+  pinned?: boolean;
+  verification?: Verification | null;
+}
+
+// ---- versions (M3) ----
+
+export type DashboardVersionSource = 'publish' | 'rollback' | 'manual';
+
+/** One row of GET /dashboards/{ulid}/versions. */
+export interface DashboardVersionSummary {
+  ulid: string;
+  version: number;
+  source: DashboardVersionSource;
+  notes: string | null;
+  createdBy: { ulid?: string; name: string } | null;
+  createdAt: string | null;
+  /** True for the version published_version_id points at. */
+  current: boolean;
+}
+
+/** Widget metadata frozen inside a version snapshot (name for ghost cards). */
+export interface VersionWidgetMeta {
+  ulid: string;
+  name: string;
+  kind: string;
+}
+
+/**
+ * The frozen document of GET /dashboards/{ulid}/versions/{version}, FLATTENED
+ * by dashboardsApi.version: the wire payload is the version row plus a nested
+ * `snapshot` object whose `widgets` is a ulid-keyed MAP (VersionSnapshotter).
+ */
+export interface DashboardVersionSnapshot {
+  version: number;
+  /** Frozen in whatever shape it was published with — never migrated. */
+  layout: LayoutSource;
+  filters: DashboardFilterDef[];
+  widgets: VersionWidgetMeta[];
+  createdAt?: string | null;
+}
+
+/** Raw GET /dashboards/{ulid}/versions/{version} payload (pre-flattening). */
+export interface DashboardVersionDetail extends DashboardVersionSummary {
+  snapshot?: {
+    layout?: LayoutSource;
+    filters?: DashboardFilterDef[];
+    widgets?: Record<string, { name?: string; kind?: string }>;
+  } | null;
+}
+
+// ---- share / embed (M3) ----
+
+export interface ShareMember {
+  ulid: string;
+  name: string;
+  email: string;
+  role: string;
+}
+
+/** GET/PUT /dashboards/{ulid}/share. Members are read-only recipients. */
+/**
+ * GET/PUT /dashboards/{ulid}/share.
+ *
+ * These names are the SERVER's (see DashboardShareController::payload): the
+ * studio used to invent `{mode, allowedOrigins}` here, which made every read
+ * hand the modal `undefined` and every write a no-op the API silently
+ * discarded. Both fields are optional on the wire so a partial or older
+ * payload degrades instead of blanking the page.
+ */
+export interface DashboardShare {
+  /** Org-wide read access: every member may open the dashboard. */
+  orgShare?: boolean;
+  /** CORS allowlist for the embed channel. */
+  embedOrigins?: string[];
+  /** The raw share rows, for anything that needs more than the two flags. */
+  shares?: unknown[];
+  members?: ShareMember[];
+}
+
+/**
+ * The dashboard's ACTIVE public link, or null when there is none.
+ * `url` is built server-side from the studio origin so the copy button never
+ * has to guess where this install is served from.
+ */
+export interface PublicLink {
+  token: string;
+  url: string;
+  enabled: boolean;
+  /** Embedded read-only assistant on this link — spends the ORG's AI key. */
+  ai: boolean;
+  createdAt: string | null;
+  revokedAt: string | null;
+}
+
+/** POST /dashboards/{ulid}/public-link body. Also updates `ai` in place. */
+export interface PublicLinkPayload {
+  ai?: boolean;
+}
+
+export interface EmbedTokenSummary {
+  jti: string;
+  subject: string | null;
+  expiresAt: string | null;
+  createdAt: string | null;
+  lastUsedAt: string | null;
+  /** Whether this token may use the embedded assistant. */
+  ai?: boolean;
+}
+
+/** POST /dashboards/{ulid}/embed-token body. */
+export interface EmbedTokenPayload {
+  ttl?: number;
+  subject?: string;
+  /** Locked params — un-overridable inside the embed (row-level security). */
+  params?: Record<string, string>;
+  /** Filter keys the embed viewer may change. */
+  allow?: string[];
+  /** Follow the latest published version instead of pinning the current one. */
+  latest?: boolean;
+  /**
+   * Let the embedded, read-only assistant answer questions inside the embed.
+   * Off unless asked for: every answer spends the ORGANIZATION's AI key.
+   */
+  ai?: boolean;
+}
+
+export interface EmbedTokenCreated {
+  token: string;
+  expiresIn: number;
+}
+
+// ---- widgets (library + render) ----
+
+export interface WidgetSummary {
+  ulid: string;
+  name: string;
+  kind: 'model' | 'sql' | 'pivot';
+  description: string | null;
+  /** kind=model|pivot: the dataset the spec compiles against (binding matrix). */
+  dataset?: { ulid: string; name: string } | null;
+  /** Params declared by the spec (binding matrix + detected-params chips). */
+  params?: WidgetParamDef[];
+}
+
+/** Param declared by a widget spec (feeds the auto filter defs fallback).
+ *  M1: no endpoint exposes these yet — see effectiveFilterDefs in lib/params. */
+export interface WidgetParamDef {
+  name: string;
+  label?: string;
+  kind?: 'search' | 'select';
+  type?: string;
+  options?: string[];
+  default?: string;
+  required?: boolean;
+}
+
+export interface RenderColumn {
+  name: string;
+  type?: string;
+  [key: string]: unknown;
+}
+
+export interface WidgetRenderMeta {
+  rowCount?: number;
+  truncated?: boolean;
+  execMs?: number;
+  /**
+   * Present only when the render was answered from a MATERIALIZED dataset:
+   * the instant that copy was produced. The cell shows it verbatim ("Dados de
+   * HH:MM") — a copy that does not say how old it is would be worse than no
+   * copy at all.
+   */
+  materializedAt?: string;
+  /**
+   * 'materialized' when routed to the managed store, 'rollup' when a
+   * PRE-AGGREGATION answered; absent for live reads.
+   */
+  dataSource?: string;
+  /**
+   * The pre-aggregation that answered, when one did. The cell names it next
+   * to the freshness badge: a query that silently comes back a hundred times
+   * faster is a query nobody can verify.
+   */
+  rollup?: { ulid: string; name: string };
+  [key: string]: unknown;
+}
+
+/** GET /widgets/{ulid}/render → {data: {widget, block, columns}, meta}. */
+export interface WidgetRenderResult {
+  widget: { ulid: string; name: string; kind: string };
+  block: Block;
+  columns: RenderColumn[];
+  meta: WidgetRenderMeta;
+}
