@@ -81,7 +81,13 @@ function serveDataset() {
   const definition = makeDefinition({
     fields: [
       ...makeDefinition().fields,
-      { name: 'created_at', label: 'Criado em', type: 'date', table: 'orders', column: 'created_at' },
+      {
+        name: 'created_at',
+        label: 'Criado em',
+        type: 'date',
+        table: 'orders',
+        column: 'created_at',
+      },
     ],
     metrics: [
       { name: 'revenue', label: 'Revenue', agg: 'sum', field: 'total' },
@@ -103,6 +109,17 @@ beforeAll(async () => {
 });
 
 describe('RollupPanel', () => {
+  it('explains restricted acceleration without offering creation or suggestions', async () => {
+    server.use(
+      http.get(DATASET, () => HttpResponse.json({ data: makeDataset() })),
+      http.get(LIST, () =>
+        HttpResponse.json({ data: [], meta: { suggestions: [], detailsRestricted: true } }),
+      ),
+    );
+    renderPanel(<RollupPanel datasetUlid={ULID} />);
+    expect(await screen.findByRole('status')).toHaveTextContent('consultas usam a origem');
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
   it('explains the empty state instead of showing an empty list', async () => {
     server.use(serveDataset(), serveList());
 

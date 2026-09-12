@@ -6,12 +6,17 @@ use App\Exceptions\ApiException;
 use App\Models\BrowseTable;
 use App\Models\DataSource;
 use App\Models\User;
+use App\Services\Access\ResolvedRowAccess;
+use App\Services\Access\RowAccessResolver;
+use App\Services\Access\RowQueryPermit;
 use App\Services\DatabaseManager\QueryRunner;
 use App\Services\Metadata\MetadataMap;
 use App\Services\Query\ResultLimiter;
 use App\Services\Query\ResultNormalizer;
 use App\Services\Query\SqlGuard;
+use App\Services\Semantic\CompiledQuery;
 use App\Services\Semantic\HeadlessConnectionFactory;
+use App\Services\Semantic\ScopedTableCompiler;
 use App\Services\Widgets\QueryErrorTranslator;
 use App\Support\ErrorCodes;
 use App\Support\TenantContext;
@@ -79,6 +84,7 @@ class TableProbe
      */
     public function preview(DataSource $dataSource, BrowseTable $table, ?User $user = null): array
     {
+        $rowAccess = app(RowAccessResolver::class)->resolve($dataSource, ['user' => $user]);
         $this->assertProbable($table);
 
         $limit = $this->previewLimit();
@@ -86,7 +92,9 @@ class TableProbe
 
         $this->guard->validate($sql, $dataSource->engine);
 
-        $result = $this->run($dataSource, $this->limiter->wrap($sql, $limit), $user);
+        $compiled = $rowAccess === null ? null : (new ScopedTableCompiler($dataSource->engine, $dataSource->server_version))
+            ->preview($rowAccess->scope, (string) $table->table_name, $limit);
+        $result = $this->run($dataSource, $this->limiter->wrap($sql, $limit), $user, compiled: $compiled, rowAccess: $rowAccess);
 
         $normalized = $this->normalizer->normalize(
             $result['rows'] ?? [],
@@ -129,9 +137,15 @@ class TableProbe
         bool $refresh = false,
         ?MetadataMap $map = null,
     ): array {
+        $rowAccess = app(RowAccessResolver::class)->resolve($dataSource, ['user' => $user]);
         $this->assertProbable($table);
 
-        $key = $this->cacheKey($dataSource, $table, $map);
+        // Authorization errors precede cache lookup and the fail-soft probe.
+        $rowAccess?->scope->queryNamed((string) $table->table_name,
+            HeadlessConnectionFactory::for($dataSource->engine, $dataSource->server_version));
+
+        $key = $this->cacheKey($dataSource, $table, $map)
+            .($rowAccess === null ? '' : ':'.$rowAccess->fingerprint);
 
         if (! $refresh) {
             $cached = Cache::get($key);
@@ -163,7 +177,9 @@ class TableProbe
         try {
             $sql = $this->profileSql($dataSource, $table, $targets);
             $this->guard->validate($sql, $dataSource->engine);
-            $result = $this->run($dataSource, $this->limiter->wrap($sql, 1), $user, 'preview');
+            $compiled = $rowAccess === null ? null : (new ScopedTableCompiler($dataSource->engine, $dataSource->server_version))
+                ->profile($rowAccess->scope, (string) $table->table_name, $targets, $this->sampleRows());
+            $result = $this->run($dataSource, $this->limiter->wrap($sql, 1), $user, 'preview', $compiled, $rowAccess);
         } catch (Throwable) {
             // The audit row is already written by QueryRunner; the browser only
             // needs to know the profile is not coming.
@@ -392,12 +408,14 @@ class TableProbe
     /**
      * @return array<string, mixed>
      */
-    private function run(DataSource $dataSource, string $sql, ?User $user, string $source = 'preview'): array
+    private function run(DataSource $dataSource, string $sql, ?User $user, string $source = 'preview', ?CompiledQuery $compiled = null, ?ResolvedRowAccess $rowAccess = null): array
     {
         try {
-            return $this->runner->run($dataSource, $sql, [], [
+            return $this->runner->run($dataSource, $compiled?->sql ?? $sql, $compiled?->bindings ?? [], [
                 'source' => $source,
                 'user_id' => $user?->id,
+                'user' => $user,
+                'row_permit' => $rowAccess === null ? null : RowQueryPermit::issue($rowAccess, $compiled),
             ]);
         } catch (Throwable $e) {
             throw $this->errors->translate($e, $this->mayExposeDriverErrors($user));

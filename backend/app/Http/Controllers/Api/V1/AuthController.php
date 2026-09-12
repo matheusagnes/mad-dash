@@ -17,6 +17,10 @@ class AuthController extends ApiController
 {
     public function register(Request $request): JsonResponse
     {
+        if (! config('mad-dash.auth.registration_enabled', true)) {
+            throw new ApiException(ErrorCodes::AUTH_REGISTRATION_CLOSED, 'New workspaces are disabled. Ask an administrator for an invitation.', 403);
+        }
+
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
@@ -88,15 +92,22 @@ class AuthController extends ApiController
     public function me(Request $request): JsonResponse
     {
         $user = $request->user();
+        $organizations = $user->organizations()->wherePivotNull('deactivated_at')->get();
+        $selected = $request->header('X-Organization');
+        if ($selected !== null && ! $organizations->contains('ulid', $selected)) {
+            throw new ApiException(ErrorCodes::RESOURCE_NOT_FOUND, 'Organization not found.', 404);
+        }
+        $current = $selected ?? ($organizations->firstWhere('id', $user->current_organization_id) ?? $organizations->first())?->ulid;
 
         return $this->ok([
-            'user' => $user->toSafeArray(),
+            'user' => $user->toSafeArray() + ($request->attributes->has('demoSession')
+                ? ['demo' => $request->attributes->get('demoSession')->toSafeArray()] : []),
             // Deprovisioned memberships are not workspaces the user can open,
             // so they must not appear in the switcher either.
-            'organizations' => $user->organizations()->wherePivotNull('deactivated_at')->get()->map(fn (Organization $org) => [
+            'organizations' => $organizations->map(fn (Organization $org) => [
                 ...$org->toSafeArray(),
                 'role' => $org->pivot->role,
-                'current' => $org->id === $user->current_organization_id,
+                'current' => $org->ulid === $current,
             ])->values(),
         ]);
     }

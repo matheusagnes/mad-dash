@@ -20,7 +20,7 @@ Route::prefix('collections')->name('collections.')
 
         // Granular permissions: restrict the folder and grant members.
         Route::get('{collection}/access', [AccessController::class, 'showCollection'])
-            ->middleware('org.role:admin')->name('access.show');
+            ->middleware('org.role:editor')->name('access.show');
         Route::put('{collection}/access', [AccessController::class, 'updateCollection'])
-            ->middleware('org.role:admin')->name('access.update');
+            ->middleware('org.role:editor')->name('access.update');
     });

@@ -1,3 +1,4 @@
+import type { ResourcePermissions } from '@/features/access/permissions';
 /**
  * Frontend mirror of the backend datasets contract.
  *
@@ -80,19 +81,40 @@ export type MetricAgg = (typeof METRIC_AGGS)[number];
 
 /** FilterCompiler op allowlist (client mirror). */
 export const FILTER_OPS = [
-  'eq',
-  'neq',
-  'gt',
-  'gte',
-  'lt',
-  'lte',
+  '=',
+  '!=',
+  '>',
+  '>=',
+  '<',
+  '<=',
   'in',
-  'notIn',
-  'like',
-  'isNull',
-  'notNull',
+  'not_in',
+  'between',
+  'is_null',
+  'is_not_null',
+  'contains',
+  'starts_with',
+  'ends_with',
 ] as const;
 export type FilterOp = (typeof FILTER_OPS)[number];
+
+/** Wire operators follow FilterCompiler; labels keep their existing locale keys. */
+export const FILTER_OP_LABELS: Record<FilterOp, string> = {
+  '=': 'eq',
+  '!=': 'neq',
+  '>': 'gt',
+  '>=': 'gte',
+  '<': 'lt',
+  '<=': 'lte',
+  in: 'in',
+  not_in: 'notIn',
+  between: 'between',
+  is_null: 'isNull',
+  is_not_null: 'notNull',
+  contains: 'contains',
+  starts_with: 'startsWith',
+  ends_with: 'endsWith',
+};
 
 /**
  * How many rows of a join's RIGHT table exist per row of its LEFT one — the
@@ -106,7 +128,7 @@ export type JoinCardinality = (typeof JOIN_CARDINALITIES)[number];
 export interface DatasetTable {
   alias: string;
   name: string;
-  schema?: string;
+  schema?: string | null;
   /**
    * Columns that uniquely identify one row of this table. Required to
    * aggregate safely across a to-many join (the server 422s
@@ -239,6 +261,7 @@ export interface DatasetDataSourceRef {
 }
 
 export interface Dataset {
+  permissions?: ResourcePermissions;
   ulid: string;
   name: string;
   slug: string;

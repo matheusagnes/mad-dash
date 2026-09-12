@@ -165,6 +165,7 @@ class WidgetController extends ApiController
     {
         $data = [
             'ulid' => $widget->ulid,
+            'permissions' => $this->access->permissionsFor(auth()->user(), $widget),
             'name' => $widget->name,
             'description' => $widget->description,
             'kind' => $widget->kind,

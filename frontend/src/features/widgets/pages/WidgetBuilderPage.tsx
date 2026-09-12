@@ -11,7 +11,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useParams, useSearchParams } from 'react-router';
+import { Link, Navigate, useParams, useSearchParams } from 'react-router';
 import { Hourglass } from 'lucide-react';
 import { takeHandoff, type BuilderHandoff } from '@/features/explore/lib/handoff';
 import { ApiError } from '@/lib/http';
@@ -49,6 +49,12 @@ function ComingSoon({ kind }: { kind: WidgetKind }) {
 }
 
 export function WidgetNewPage() {
+  const [params] = useSearchParams();
+  if (!params.has('kind')) return <Navigate to="/explore?new=1" replace />;
+  return <WidgetDraftPage />;
+}
+
+function WidgetDraftPage() {
   const [searchParams] = useSearchParams();
   const init = useBuilderStore((s) => s.init);
   const [ready, setReady] = useState(false);
@@ -103,7 +109,7 @@ export function WidgetEditPage() {
     // Hydrate once per widget; re-hydrating on every refetch would wipe the
     // user's undo history mid-edit. No spec (a caller below editor) means
     // there is nothing to hydrate — see the empty state below.
-    if (widget?.spec && hydratedUlid !== widget.ulid) {
+    if (widget?.spec && widget.permissions?.canEdit !== false && hydratedUlid !== widget.ulid) {
       init({
         kind: widget.kind,
         widgetUlid: widget.ulid,
@@ -116,6 +122,9 @@ export function WidgetEditPage() {
     }
   }, [widget, hydratedUlid, init]);
 
+  if (widget?.permissions?.canEdit === false)
+    return <Navigate to={`/widgets/${widget.ulid}`} replace />;
+
   if (query.isPending) {
     return (
       <div className="flex flex-col gap-4" aria-hidden>
@@ -127,7 +136,8 @@ export function WidgetEditPage() {
 
   // No spec on the wire = the caller is below editor. Nothing to hydrate, and
   // every save route would refuse them anyway.
-  if (query.isError || !widget || !widget.spec) {
+  if (widget && !widget.spec) return <Navigate to={`/widgets/${widget.ulid}`} replace />;
+  if (query.isError || !widget) {
     return (
       <EmptyState
         icon={Hourglass}

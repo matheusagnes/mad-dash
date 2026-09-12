@@ -243,6 +243,7 @@ export interface AreaBlock extends BlockMeta {
 // ---- gauge (radial/semicircle: value vs max, optional threshold zones) ----
 export interface GaugeZone { upTo: number; tone: Tone; }
 export interface GaugeBlock extends BlockMeta {
+  goal?: { field: string; from: string; to: string; target: number };
   type: 'gauge';
   title?: string;
   value: number;

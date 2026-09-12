@@ -10,7 +10,9 @@ use App\Services\Dashboards\DrillDownResolver;
 use App\Services\Dashboards\SpecSourceResolver;
 use App\Services\PublicLinks\PublicScopeGuard;
 use App\Services\Usage\UsageRecorder;
+use App\Services\Widgets\ReaderNotes;
 use App\Services\Widgets\WidgetRenderer;
+use App\Support\DashboardFilterInput;
 use App\Support\ErrorCodes;
 use App\Support\PublicLinkContext;
 use Illuminate\Http\JsonResponse;
@@ -58,12 +60,9 @@ class PublicWidgetRenderController extends ApiController
         $filters = is_array($snapshot['filters'] ?? null) ? $snapshot['filters'] : [];
         $filterKeys = DrillDownResolver::filterKeys($filters);
 
-        // The ONLY params a public visitor may move are the dashboard's own
-        // published filters. Anything else is dropped silently, as the studio
-        // render path drops undeclared param names.
-        $params = array_intersect_key($this->params($request), array_flip($filterKeys));
-
-        $result = $this->renderer->render($frozen, $params, [
+        $result = $this->renderer->render($frozen, $this->params($request), [
+            'dashboard_filter_values' => DashboardFilterInput::read($request),
+            'dashboard_allowed_keys' => $filterKeys,
             'source' => 'public',
             'dashboard_id' => $context->dashboardId,
         ]);
@@ -95,6 +94,8 @@ class PublicWidgetRenderController extends ApiController
         if ($resolved['warnings'] !== []) {
             $meta['warnings'] = [...(array) ($meta['warnings'] ?? []), ...$resolved['warnings']];
         }
+
+        $meta['readerNotes'] = ReaderNotes::forWidget($frozen);
 
         return $this->ok(
             [

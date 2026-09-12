@@ -3,8 +3,12 @@
 namespace App\Services\DataSources;
 
 use App\Models\DataSource;
+use App\Models\User;
+use App\Services\Access\AccessPolicy;
+use App\Services\Access\RowConnectionPolicy;
 use App\Services\DatabaseManager\InternalDatabaseGuard;
 use App\Services\DatabaseManager\SqlitePathGuard;
+use Illuminate\Support\Facades\Auth;
 
 /**
  * Save path for data sources, shared by the HTTP controller and the AI tools.
@@ -42,9 +46,10 @@ class DataSourceWriter
     /**
      * @param  array<string, mixed>  $payload  validated camelCase payload
      */
-    public function create(array $payload, ?int $createdBy = null): DataSource
+    public function create(array $payload, ?int $createdBy = null, ?User $actor = null): DataSource
     {
         $dataSource = new DataSource($this->attributes($payload));
+        app(RowConnectionPolicy::class)->assertManagement($actor, $dataSource);
         $dataSource->created_by = $createdBy;
 
         return $this->persist($dataSource);
@@ -56,8 +61,13 @@ class DataSourceWriter
      *
      * @param  array<string, mixed>  $payload  validated camelCase payload
      */
-    public function update(DataSource $dataSource, array $payload): DataSource
+    public function update(DataSource $dataSource, array $payload, ?User $actor = null): DataSource
     {
+        app(RowConnectionPolicy::class)->assertManagement($actor, $dataSource);
+        if ($actor = $actor ?? Auth::user()) {
+            app(AccessPolicy::class)->assertResourceEditable($actor, $dataSource);
+        }
+
         $dataSource->fill($this->attributes($payload));
 
         return $this->persist($dataSource);

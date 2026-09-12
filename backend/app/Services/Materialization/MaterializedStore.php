@@ -9,6 +9,7 @@ use App\Models\DataSource;
 use App\Models\Organization;
 use App\Services\Uploads\UploadStore;
 use App\Support\ErrorCodes;
+use InvalidArgumentException;
 use PDO;
 use Throwable;
 
@@ -150,6 +151,7 @@ class MaterializedStore
         int $maxRows,
         int $maxBytes,
     ): array {
+        $this->assertInternalTable($table);
         $pdo = $this->uploads($dataset)->connect();
 
         $names = array_column($columns, 'name');
@@ -188,6 +190,7 @@ class MaterializedStore
     /** {@see drop()}, addressing the table by NAME (rollups). */
     public function dropTable(Dataset $dataset, string $table): void
     {
+        $this->assertInternalTable($table);
         try {
             if (! $this->fileExists($dataset)) {
                 return;
@@ -199,6 +202,13 @@ class MaterializedStore
         } catch (Throwable) {
             // Best effort: a store we cannot open has no table to leak, and a
             // failed cleanup must never block deleting the dataset itself.
+        }
+    }
+
+    private function assertInternalTable(string $table): void
+    {
+        if (! preg_match('/^(?:mat_|rollup_)[a-z0-9_]+$/D', $table)) {
+            throw new InvalidArgumentException('Acceleration storage requires a reserved internal table name.');
         }
     }
 

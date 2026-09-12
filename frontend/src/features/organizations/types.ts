@@ -35,6 +35,6 @@ export interface OrganizationSummary {
 
 /** GET /auth/me — the signed-in user plus every organization they belong to. */
 export interface Membership {
-  user: { ulid: string; name: string; email: string; locale?: string };
+  user: import('@/features/auth/session-store').SessionUser;
   organizations: OrganizationSummary[];
 }

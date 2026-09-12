@@ -84,3 +84,17 @@ describe('EmbedFilterBar', () => {
     expect(useEmbedStore.getState().filterValues).toEqual({});
   });
 });
+
+it('describes differing fixed destinations without inventing one shared value', () => {
+  render(
+    <I18nextProvider i18n={embedI18n}>
+      <EmbedFilterBar
+        defs={[
+          { key: 'country', label: 'Country', type: 'text', locked: true, fixedPerWidget: true },
+        ]}
+      />
+    </I18nextProvider>,
+  );
+  expect(screen.getByText('Defined per chart')).toBeInTheDocument();
+  expect(screen.queryByRole('textbox', { name: 'Country' })).not.toBeInTheDocument();
+});

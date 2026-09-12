@@ -15,7 +15,7 @@
 import { useState } from 'react';
 import { useDroppable } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
-import { CalendarRange, Plus, X } from 'lucide-react';
+import { CalendarRange, Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { Dataset } from '@/features/datasets/types';
 import { cn } from '@/lib/cn';
@@ -36,9 +36,11 @@ import { bucketSampleLabel, isTemporal, type CatalogItem } from '../../lib/model
 import { DATE_BUCKETS, type DateBucket } from '../../types';
 import { FieldTypeIcon } from '../model/DataRail';
 import { PivotRowShell, PivotValueRow } from './PivotValueRow';
+import { PivotEntryActions, pivotAddId } from './PivotEntryActions';
+import { catalogFromDefinition } from '../../lib/model-fields';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
 
-/** Slim bucket popover for a temporal axis field (clicking the active bucket
- *  clears it, back to raw values). */
+/** Date grouping with an explicit raw-date choice and standard Select keyboard behavior. */
 function PivotBucketPopover({
   axis,
   entryId,
@@ -59,42 +61,33 @@ function PivotBucketPopover({
         <button
           type="button"
           aria-label={t('wells.settings', { name: fieldLabel })}
-          className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
         >
           <CalendarRange aria-hidden className="h-3.5 w-3.5" />
         </button>
       </PopoverTrigger>
       <PopoverContent className="flex w-72 flex-col gap-1.5" align="end">
         <Label>{t('dimension.bucket')}</Label>
-        <div
-          role="radiogroup"
-          aria-label={t('dimension.bucket')}
-          className="grid grid-cols-5 overflow-hidden rounded-md border border-border text-xs"
+        <Select
+          value={bucket ?? 'raw'}
+          onValueChange={(value) =>
+            store.updatePivotAxisField(axis, entryId, {
+              bucket: value === 'raw' ? undefined : (value as DateBucket),
+            })
+          }
         >
-          {DATE_BUCKETS.map((candidate) => {
-            const active = bucket === candidate;
-            return (
-              <button
-                key={candidate}
-                type="button"
-                role="radio"
-                aria-checked={active}
-                data-bucket={candidate}
-                onClick={() =>
-                  store.updatePivotAxisField(axis, entryId, {
-                    bucket: active ? undefined : candidate,
-                  })
-                }
-                className={cn(
-                  'border-r border-border px-1 py-1.5 last:border-r-0',
-                  active ? 'bg-primary text-primary-foreground' : 'hover:bg-muted',
-                )}
-              >
+          <SelectTrigger aria-label={t('dimension.bucket')}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="raw">{t('pivot.rawDates')}</SelectItem>
+            {DATE_BUCKETS.map((candidate) => (
+              <SelectItem key={candidate} value={candidate}>
                 {t(`dimension.buckets.${candidate}`)}
-              </button>
-            );
-          })}
-        </div>
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         {bucket !== undefined && (
           <p data-bucket-sample className="text-xs text-muted-foreground">
             {t('dimension.sample', { sample: bucketSampleLabel(bucket, i18n.language) })}
@@ -115,7 +108,6 @@ function PivotAxisRow({
   dataset: Dataset | null;
 }) {
   const { t } = useTranslation('builder');
-  const store = useBuilderStore();
   const entry = useBuilderStore((s) => s.draft.pivot[axis].find((e) => e.id === id));
   if (!entry) return null;
 
@@ -125,9 +117,9 @@ function PivotAxisRow({
   const temporal = field !== null && isTemporal(field.type);
 
   return (
-    <PivotRowShell sortableId={`prow:${axis}:${id}`} missing={missing}>
+    <PivotRowShell sortableId={`prow:${axis}:${id}`} missing={missing} label={label}>
       <FieldTypeIcon type={field?.type ?? 'string'} />
-      <span className="min-w-0 flex-1 truncate" title={entry.field}>
+      <span className="min-w-0 flex-1 break-words" title={`${label} (${entry.field})`}>
         {label}
       </span>
       {entry.bucket !== undefined && temporal && (
@@ -138,14 +130,18 @@ function PivotAxisRow({
       {temporal && (
         <PivotBucketPopover axis={axis} entryId={id} fieldLabel={label} bucket={entry.bucket} />
       )}
-      <button
-        type="button"
-        onClick={() => store.removePivotAxisField(axis, id)}
-        aria-label={t('wells.remove', { name: label })}
-        className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
-      >
-        <X aria-hidden className="h-3 w-3" />
-      </button>
+      <PivotEntryActions
+        zone={axis}
+        id={id}
+        label={label}
+        item={
+          dataset
+            ? (catalogFromDefinition(dataset.definition).find(
+                (item) => item.name === entry.field,
+              ) ?? null)
+            : null
+        }
+      />
     </PivotRowShell>
   );
 }
@@ -167,7 +163,13 @@ function AddItemButton({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="sm" className="h-7 gap-1 px-2 text-xs text-muted-foreground">
+        <Button
+          id={pivotAddId(zone)}
+          aria-label={t('pivot.addTo', { zone: t(`pivot.zones.${zone}`) })}
+          variant="ghost"
+          size="sm"
+          className="h-8 gap-1 px-2 text-xs text-muted-foreground"
+        >
           <Plus aria-hidden className="h-3.5 w-3.5" />
           {t('wells.add')}
         </Button>
@@ -234,6 +236,8 @@ export function PivotZone({
   return (
     <div
       ref={droppable.setNodeRef}
+      role="region"
+      aria-label={t(`pivot.zones.${zone}`)}
       data-zone={zone}
       title={reasonText}
       className={cn(

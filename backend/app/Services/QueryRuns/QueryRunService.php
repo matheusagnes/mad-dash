@@ -7,6 +7,7 @@ use App\Models\QueryRun;
 use App\Models\User;
 use App\Models\Widget;
 use App\Services\Access\AccessPolicy;
+use App\Services\Access\RowConnectionPolicy;
 use App\Services\Widgets\QueryErrorTranslator;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -42,6 +43,12 @@ use RuntimeException;
  * query back. Lists therefore carry only a stable, derived classification
  * ({@see QueryErrorTranslator} — `errorCode` + `errorHint`), never the text.
  *
+ * Current row access overrides historical authorship: governed non-admin
+ * readers see activity metadata only unless a live, explicitly unrestricted
+ * source review matches the execution's stored connection fingerprint. SQL,
+ * driver errors, counts and related content are otherwise withheld, including
+ * from SQL-text search predicates. Legacy runs have no provable fingerprint.
+ *
  * BOUND VALUES ARE NOT STORED AT ALL — QueryRunner records `bindings_count`
  * and nothing else, so a parameter carrying personal data never reaches the
  * audit table. The detail reports the count for the same reason it reports
@@ -70,7 +77,7 @@ class QueryRunService
      */
     private const LIST_COLUMNS = [
         'id', 'organization_id', 'data_source_id', 'widget_id', 'dashboard_id', 'dataset_id',
-        'source', 'user_id', 'bindings_count', 'status', 'row_count', 'exec_ms',
+        'source', 'source_fingerprint', 'user_id', 'bindings_count', 'status', 'row_count', 'exec_ms',
         'cache_hit', 'error', 'created_at',
     ];
 
@@ -88,8 +95,9 @@ class QueryRunService
     public function list(?User $user, int $organizationId, array $filters = []): LengthAwarePaginator
     {
         $query = $this->visible($user, $organizationId)->select(self::LIST_COLUMNS);
+        $readable = $this->readableHistorySources($user, $organizationId);
 
-        $this->applyFilters($query, $user, $filters);
+        $this->applyFilters($query, $user, $filters, $readable);
 
         // Ties on duration fall back to recency so paging stays stable.
         match ($filters['sort'] ?? 'recent') {
@@ -104,7 +112,7 @@ class QueryRunService
         $context = $this->context(collect($paginator->items())->all());
 
         $paginator->setCollection(
-            collect($paginator->items())->map(fn (QueryRun $run) => $this->toListArray($run, $context))
+            collect($paginator->items())->map(fn (QueryRun $run) => $this->toListArray($run, $context, $this->restricted($run, $readable)))
         );
 
         return $paginator;
@@ -127,12 +135,13 @@ class QueryRunService
         // caller to their own rows, and this repeats the check on the row that
         // was actually loaded. The two must agree, and if they ever stop
         // agreeing the safe answer is to withhold the statement.
-        $mayReadStatement = $this->access->isPrivileged($user)
-            || ($user !== null && $run->user_id !== null && (int) $run->user_id === (int) $user->id);
+        $restricted = $this->restricted($run, $this->readableHistorySources($user, $organizationId));
+        $mayReadStatement = ! $restricted && ($this->access->isPrivileged($user)
+            || ($user !== null && $run->user_id !== null && (int) $run->user_id === (int) $user->id));
 
         $context = $this->context([$run]);
 
-        return $this->toListArray($run, $context) + [
+        return $this->toListArray($run, $context, $restricted) + [
             // See the class docblock: endpoint + audience + channel gated.
             'statement' => $mayReadStatement ? (string) $run->sql : null,
             // …plus the global switch, on the error only. The statement is
@@ -144,8 +153,8 @@ class QueryRunService
             'error' => $mayReadStatement && config('mad-dash.security.expose_driver_errors', true)
                 ? $run->error
                 : null,
-            'dashboardId' => $run->dashboard_id === null ? null : (int) $run->dashboard_id,
-            'datasetId' => $run->dataset_id === null ? null : (int) $run->dataset_id,
+            'dashboardId' => $restricted || $run->dashboard_id === null ? null : (int) $run->dashboard_id,
+            'datasetId' => $restricted || $run->dataset_id === null ? null : (int) $run->dataset_id,
             // Anonymous channels carry a token id instead of a user. Only an
             // admin ever reaches a row with one, since it has no owner.
             'embedded' => $run->embed_jti !== null,
@@ -295,7 +304,7 @@ class QueryRunService
     }
 
     /** @param  array<string, mixed>  $filters */
-    private function applyFilters(Builder $query, ?User $user, array $filters): void
+    private function applyFilters(Builder $query, ?User $user, array $filters, ?array $readable): void
     {
         if (isset($filters['dataSource'])) {
             // Trashed connectors stay filterable — their history outlives them
@@ -336,12 +345,9 @@ class QueryRunService
         }
 
         if (isset($filters['search'])) {
-            // The predicate touches the statement column, the projection never
-            // does: `sql LIKE ?` runs INSIDE the database and only ids come
-            // back, so "find the query where I joined order_items" works
-            // without a single character of SQL travelling to the client. The
-            // rows it can match are already limited to the caller's own runs
-            // (or the whole organization, for an admin) by `visible()`.
+            // A predicate can reveal a hidden statement through matching ids
+            // and counts. SQL search therefore uses the same current source
+            // review and execution fingerprint as detail disclosure.
             //
             // Connector names match too — "the run against Sales DB" is the
             // other half of how people look for a past query.
@@ -354,7 +360,11 @@ class QueryRunService
             $term = '%'.$filters['search'].'%';
 
             $query->where(fn (Builder $inner) => $inner
-                ->where('sql', 'like', $term)
+                ->where(fn (Builder $statement) => $statement->where('sql', 'like', $term)
+                    ->when($readable !== null, fn (Builder $q) => $q->whereIn('data_source_id', array_keys($readable))
+                        ->whereExists(fn ($sources) => $sources->selectRaw('1')->from('data_sources')
+                            ->whereColumn('data_sources.id', 'query_runs.data_source_id')
+                            ->whereColumn('data_sources.row_security_connection_hash', 'query_runs.source_fingerprint'))))
                 ->when($ids !== [], fn (Builder $q) => $q->orWhereIn('data_source_id', $ids)));
         }
     }
@@ -394,13 +404,13 @@ class QueryRunService
      * @param  array{sources: Collection, users: Collection, widgets: Collection}  $context
      * @return array<string, mixed>
      */
-    private function toListArray(QueryRun $run, array $context): array
+    private function toListArray(QueryRun $run, array $context, bool $restricted = false): array
     {
         $source = $run->data_source_id === null ? null : $context['sources']->get((int) $run->data_source_id);
         $author = $run->user_id === null ? null : $context['users']->get((int) $run->user_id);
         $widget = $run->widget_id === null ? null : $context['widgets']->get((int) $run->widget_id);
 
-        $classified = $run->status === 'error' && $run->error !== null
+        $classified = ! $restricted && $run->status === 'error' && $run->error !== null
             ? $this->errors->translate(new RuntimeException((string) $run->error), false)
             : null;
 
@@ -408,10 +418,11 @@ class QueryRunService
             'id' => (int) $run->id,
             'source' => $run->source,
             'status' => $run->status,
-            'rowCount' => $run->row_count === null ? null : (int) $run->row_count,
+            'detailsRestricted' => $restricted,
+            'rowCount' => $restricted || $run->row_count === null ? null : (int) $run->row_count,
             'execMs' => $run->exec_ms === null ? null : (int) $run->exec_ms,
             'cacheHit' => (bool) $run->cache_hit,
-            'bindingsCount' => (int) $run->bindings_count,
+            'bindingsCount' => $restricted ? null : (int) $run->bindings_count,
             'createdAt' => $run->created_at?->toIso8601String(),
             'errorCode' => $classified?->errorCode,
             'errorHint' => $classified?->details['hint'] ?? null,
@@ -422,12 +433,41 @@ class QueryRunService
                 'deleted' => $source->trashed(),
             ],
             'user' => $author === null ? null : ['ulid' => $author->ulid, 'name' => $author->name],
-            'widget' => $widget === null ? null : [
+            'widget' => $restricted || $widget === null ? null : [
                 'ulid' => $widget->ulid,
                 'name' => $widget->name,
                 'deleted' => $widget->trashed(),
             ],
         ];
+    }
+
+    /**
+     * Old SQL/errors/counts cannot be re-scoped to today's row assignments.
+     * Only explicitly reviewed, live unrestricted sources can expose those
+     * details to a non-admin in a governed organization. Missing/purged sources
+     * must not reopen history. Null means the existing ungoverned/admin behavior.
+     */
+    private function readableHistorySources(?User $user, int $organizationId): ?array
+    {
+        $policy = app(RowConnectionPolicy::class);
+        if (! $policy->governed($organizationId)) {
+            return null;
+        }
+        $principal = $policy->principal($user);
+        if (in_array($policy->role($principal, $organizationId), ['owner', 'admin'], true)) {
+            return null;
+        }
+
+        return DataSource::query()->where('organization_id', $organizationId)->get()
+            ->filter(fn (DataSource $source) => ! $source->row_security_enabled && $policy->reviewed($source) && ! $policy->managedStore($source))
+            ->mapWithKeys(fn (DataSource $source) => [(int) $source->id => $policy->fingerprint($source)])->all();
+    }
+
+    private function restricted(QueryRun $run, ?array $readable): bool
+    {
+        return $readable !== null && (! isset($readable[(int) $run->data_source_id])
+            || ! is_string($run->source_fingerprint)
+            || ! hash_equals($readable[(int) $run->data_source_id], $run->source_fingerprint));
     }
 
     /**

@@ -127,7 +127,7 @@ export function PublicApp() {
   }
 
   return (
-    <div className="embed-app pub-app">
+    <div className="embed-app pub-app" tabIndex={-1}>
       <header className="pub-head">
         <div className="pub-head-text">
           <h1 className="pub-title">{dashboard.name}</h1>

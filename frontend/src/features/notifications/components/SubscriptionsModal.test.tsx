@@ -24,6 +24,35 @@ beforeAll(async () => {
 });
 
 describe('SubscriptionsModal', () => {
+  it('lets a legacy subscription be reviewed and saved before delivery resumes', async () => {
+    let saved = false;
+    server.use(
+      http.get('*/api/v1/dashboards/:ulid/subscriptions', () =>
+        HttpResponse.json({ data: [makeSubscription({ needsAccessReview: !saved })] }),
+      ),
+      http.patch(
+        '*/api/v1/dashboards/:dashboard/subscriptions/:subscription',
+        async ({ request }) => {
+          const body = (await request.json()) as Record<string, unknown>;
+          expect(body).not.toHaveProperty('run_as_user_id');
+          saved = true;
+          return HttpResponse.json({ data: makeSubscription({ needsAccessReview: false }) });
+        },
+      ),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(
+      <SubscriptionsModal open onOpenChange={vi.fn()} dashboardUlid={DASH_ULID} />,
+    );
+    expect(await screen.findByText(/Envios aguardando revisão de acesso/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Editar assinatura/ }));
+    await user.click(screen.getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(saved).toBe(true));
+    await waitFor(() =>
+      expect(screen.queryByText(/Envios aguardando revisão de acesso/)).not.toBeInTheDocument(),
+    );
+  });
+
   it('lists existing subscriptions with their cadence and next run', async () => {
     server.use(
       http.get('*/api/v1/dashboards/:ulid/subscriptions', ({ params }) => {
@@ -123,9 +152,7 @@ describe('SubscriptionsModal', () => {
     await user.click(await screen.findByRole('button', { name: 'Nova assinatura' }));
 
     // The drill knob only means something for the AI summary.
-    expect(
-      screen.queryByRole('checkbox', { name: /Investigar a causa/ }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: /Investigar a causa/ })).not.toBeInTheDocument();
 
     await user.selectOptions(screen.getByLabelText('O que enviar'), 'insight');
 
@@ -291,9 +318,7 @@ describe('SubscriptionsModal', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Nova assinatura' }));
 
-    expect(
-      await screen.findByText(/Crie um em Configurações › Notificações/),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/Crie um em Configurações › Notificações/)).toBeInTheDocument();
     // …and the delivery split is stated where the choice is made.
     expect(screen.getByText(/os anexos vão só por e-mail/)).toBeInTheDocument();
   });

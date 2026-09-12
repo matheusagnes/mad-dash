@@ -1,3 +1,4 @@
+import type { ResourcePermissions } from '@/features/access/permissions';
 /**
  * Frontend mirror of the collections contract:
  * - Collection     = App\Models\Collection::toApiArray()
@@ -23,6 +24,7 @@ export const COLLECTION_COLORS = [
 export type CollectionColor = (typeof COLLECTION_COLORS)[number];
 
 export interface CollectionRef {
+  permissions?: ResourcePermissions;
   ulid: string;
   name: string;
   color: CollectionColor | null;

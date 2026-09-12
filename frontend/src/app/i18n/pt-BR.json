@@ -319,14 +319,15 @@
     "steps": {
       "connect": {
         "title": "Conecte seus dados",
-        "why": "O mad-dash lê o seu banco direto, em modo somente leitura: nada é copiado e nada é gravado. Sem uma conexão não há o que analisar.",
+        "why": "Envie uma planilha ou conecte seu banco em modo somente leitura. Você também pode experimentar com dados de exemplo.",
         "action": "Conectar um banco",
         "sample": "Carregar dados de exemplo",
-        "sampleReload": "Recarregar os dados de exemplo",
-        "sampleHint": "Os dados de exemplo criam um banco SQLite real, com 60 clientes e 900 pedidos. É um banco de verdade: dá para explorar, modelar, publicar e compartilhar exatamente como em produção.",
-        "sampleDone": "Dados de exemplo carregados.",
-        "sampleAlready": "Os dados de exemplo já estavam aqui.",
-        "sampleFailed": "Não deu para carregar os dados de exemplo."
+        "sampleReload": "Abrir o painel de exemplo",
+        "sampleHint": "Abra um painel pronto com vendas, ticket médio, meta e recebíveis. Dados fictícios de junho a agosto de 2026, em reais.",
+        "sampleDone": "Seu painel de exemplo está pronto.",
+        "sampleAlready": "Abrindo seu painel de exemplo.",
+        "sampleFailed": "Não deu para carregar os dados de exemplo.",
+        "csv": "Enviar planilha CSV ou XLSX"
       },
       "dashboard": {
         "title": "Gere seu primeiro dashboard",
@@ -345,6 +346,36 @@
     "done": {
       "description": "Configuração concluída.",
       "action": "Ver meus dashboards"
+    },
+    "source": {
+      "label": "Dados deste dashboard",
+      "placeholder": "Escolha um modelo ou uma tabela",
+      "search": "Buscar modelos e tabelas",
+      "hint": "Escolha os dados que deseja acompanhar. A geração só começa quando você confirmar.",
+      "model": "Modelo",
+      "error": "Não foi possível carregar todas as fontes.",
+      "previous": "Anterior",
+      "next": "Próxima",
+      "page": "Página {{page}}"
+    },
+    "intent": {
+      "title": "Como você quer usar a plataforma?",
+      "hint": "Escolha uma sugestão para começar. Você pode mudar depois; as permissões continuam as mesmas.",
+      "business": "Acompanhar meu negócio",
+      "embed": "Entregar no meu sistema",
+      "clear": "Decidir depois",
+      "saved": "Preferência salva.",
+      "saving": "Salvando preferência…",
+      "error": "Não foi possível salvar sua preferência. Tente novamente.",
+      "loading": "Carregando sua preferência…",
+      "loadError": "Não foi possível carregar sua preferência.",
+      "businessTitle": "Comece pelas perguntas do seu negócio",
+      "businessBody": "Conecte seus dados ou experimente o exemplo abaixo. Depois, use um kit de vendas, recebíveis ou operações e confira o significado de cada indicador.",
+      "businessAction": "Escolher um kit de negócio",
+      "embedTitle": "Leve um dashboard para o seu sistema",
+      "embedBody": "Conecte os dados e prepare um dashboard. Depois, o assistente de integração ajuda a revisar os filtros por cliente, testar a visualização e baixar um exemplo de portal.",
+      "embedAction": "Abrir assistente de integração",
+      "access": "Criar kits e configurar integrações exige acesso de editor. Um administrador pode ajustar seu acesso."
     }
   },
   "help": {
@@ -738,22 +769,22 @@
       "share": "Copiar link da pergunta",
       "newQuestion": "Começar de novo",
       "openInBuilder": "Abrir no editor completo",
-      "save": "Salvar como widget",
+      "save": "Salvar análise",
       "linkCopied": "Link copiado.",
       "linkFailed": "Não foi possível copiar o link.",
       "builderNeedsModel": "Salve o modelo desta tabela antes de abrir o editor completo."
     },
     "save": {
-      "title": "Salvar como widget",
-      "hint": "O widget nasce com exatamente a pergunta que está na tela.",
-      "promoteHint": "A tabela \"{{table}}\" também vira um modelo, para o widget ter onde se apoiar.",
+      "title": "Salvar análise",
+      "hint": "A análise mantém a pergunta que está na tela.",
+      "promoteHint": "A tabela \"{{table}}\" também será salva como um modelo reutilizável para esta análise.",
       "name": "Nome",
       "dashboard": "Adicionar a um dashboard",
       "noDashboard": "Não adicionar agora",
       "cancel": "Cancelar",
       "action": "Salvar",
       "saving": "Salvando…",
-      "saved": "Widget salvo.",
+      "saved": "Análise salva.",
       "failed": "Não foi possível salvar.",
       "defaultName": "Pergunta sobre {{source}}",
       "tableUnavailable": "A tabela não está mais disponível nesta conexão.",
@@ -769,6 +800,55 @@
     "palette": {
       "group": "Ações",
       "hint": "Perguntar sem salvar"
+    },
+    "guided": {
+      "title": "O que você quer descobrir?",
+      "intro": "Escolha uma pergunta e confirme os campos. A análise continua editável.",
+      "open": "Perguntas guiadas",
+      "confirm": "Escolha o indicador e os campos que representam sua pergunta. Nenhum cálculo é escolhido automaticamente.",
+      "intent": "Pergunta",
+      "metric": "O que medir",
+      "pickMetric": "Escolha um indicador",
+      "date": "Qual data usar",
+      "group": "Comparar por",
+      "pickField": "Escolha um campo",
+      "bucket": "Agrupar datas por",
+      "preview": "O que será calculado",
+      "noDates": "Não há campo do tipo data nesta fonte. Revise os tipos ou escolha outra pergunta.",
+      "noFields": "Não há campos disponíveis para agrupar.",
+      "rows": "Quantidade de registros",
+      "keepFilters": "Os {{count}} filtros atuais serão mantidos. Você pode editá-los nos passos da pergunta.",
+      "allRows": "Esta pergunta não adiciona filtros de status ou período. As regras da fonte, do indicador e suas permissões continuam valendo.",
+      "replace": "A pergunta substitui medidas, agrupamentos, ordenação, limite e visualização atuais. Desfazer recupera a versão anterior.",
+      "cancel": "Cancelar",
+      "apply": "Gerar análise",
+      "current": "Pergunta atual",
+      "groupBucket": "{{field}} ({{bucket}})",
+      "groupOnly": "Listar valores de {{groups}}. Os passos mostram filtros, ordem e limite.",
+      "currentGrouped": "{{metrics}}, agrupado por {{groups}}. Os passos mostram filtros, ordem e limite.",
+      "currentTotal": "{{metrics}}, sem agrupamento. Os passos mostram filtros, ordem e limite.",
+      "intents": {
+        "total": "Ver um indicador geral",
+        "trend": "Acompanhar ao longo do tempo",
+        "ranking": "Comparar os 10 maiores grupos"
+      },
+      "aggregations": {
+        "sum": "Soma de {{field}}",
+        "avg": "Média de {{field}}",
+        "min": "Menor {{field}}",
+        "max": "Maior {{field}}"
+      },
+      "buckets": {
+        "day": "Dia",
+        "week": "Semana",
+        "month": "Mês",
+        "year": "Ano"
+      },
+      "summary": {
+        "total": "Mostrar {{metric}} sem agrupamento.",
+        "trend": "Mostrar {{metric}} por {{field}}, agrupado em {{bucket}}, em ordem cronológica. Até 100 períodos.",
+        "ranking": "Mostrar os 10 maiores valores de {{metric}}, agrupados por {{field}}. Empates seguem a ordem do grupo."
+      }
     }
   },
   "cache": {
@@ -926,7 +1006,8 @@
         "routing": "Enquanto os dados estiverem frescos, todos os widgets deste modelo leem a tabela materializada.",
         "fallback": "Se a atualização falhar ou os dados passarem do limite de idade, as consultas voltam automaticamente para a fonte.",
         "params": "Modelos com parâmetro obrigatório não podem ser materializados: cada valor descreve um recorte diferente."
-      }
+      },
+      "restricted": "As cópias globais são administradas por proprietários e administradores enquanto as regras de acesso por linha estão em uso. Suas consultas usam a origem e respeitam seu acesso atual."
     }
   },
   "rollups": {
@@ -1028,7 +1109,8 @@
       "rollup_filter_not_applied": "ela foi construída com um filtro fixo que as consultas não repetem, então cobre menos linhas do que elas pedem.",
       "order_by_derived": "as consultas ordenam por uma média, que é reconstruída a partir da soma e da contagem.",
       "unknown": "o servidor recusou por um motivo que esta versão do estúdio ainda não conhece."
-    }
+    },
+    "restricted": "As cópias globais são administradas por proprietários e administradores enquanto as regras de acesso por linha estão em uso. Suas consultas usam a origem e respeitam seu acesso atual."
   },
   "mobile": {
     "nav": {
@@ -1050,6 +1132,8 @@
     }
   },
   "notifications": {
+    "executionAccess": "Ao salvar, os próximos envios usarão seu acesso atual aos dados. Se você perder esse acesso, os envios serão interrompidos. Confira os destinatários antes de salvar.",
+    "executionReview": "Envios aguardando revisão de acesso. Edite, confira os destinatários e salve para retomar com seu acesso.",
     "subscriptions": {
       "button": "Assinaturas",
       "title": "Assinaturas por e-mail",
@@ -1061,12 +1145,13 @@
       "closeForm": "Fechar formulário",
       "saved": "Assinatura salva",
       "deleted": "Assinatura excluída",
-      "nextRun": "Próximo: {{date}}",
-      "lastSent": "Último envio: {{date}}",
+      "nextRun": "Próximo horário previsto: {{date}}",
+      "lastSent": "Última tentativa concluída: {{date}}",
       "toggle": "Ativar assinatura {{schedule}}",
       "edit": "Editar assinatura {{schedule}}",
       "delete": "Excluir assinatura {{schedule}}",
-      "enabledLabel": "Ativa"
+      "enabledLabel": "Ativa",
+      "paused": "Agendamento pausado"
     },
     "alerts": {
       "button": "Alertas",
@@ -1088,12 +1173,43 @@
       "enabledLabel": "Ativo",
       "metricLabel": "Métrica",
       "metricPlaceholder": "receita",
-      "metricHint": "Coluna do resultado, série do gráfico ou rótulo de KPI deste widget.",
+      "metricHint": "Métricas numéricas da análise salva, com os nomes das séries e dos indicadores.",
       "aggregationLabel": "Agregação",
       "operatorLabel": "Condição",
       "thresholdLabel": "Limite",
       "cooldownLabel": "Intervalo mínimo (minutos)",
-      "cooldownHint": "Enquanto durar, uma condição que continua verdadeira não envia novo e-mail."
+      "cooldownHint": "Enquanto durar, uma condição que continua verdadeira não envia novo e-mail.",
+      "percentThreshold": "Limite de variação (%)",
+      "percentHint": "Compara os dois últimos dias ou meses consecutivos do resultado. De 100 para 75 é uma queda de 25%. Os períodos podem estar em andamento; ajuste o filtro de datas da análise se precisar de períodos encerrados.",
+      "dropPreset": "Queda maior que 10%",
+      "risePreset": "Alta maior que 10%",
+      "percentRequirements": "Compara os dois últimos dias ou meses consecutivos do resultado, em ordem crescente (datas YYYY-MM-DD ou YYYY-MM). Para avisar sobre uma queda maior que 10%, escolha < e -10. O cálculo é (atual − anterior) ÷ |anterior| × 100. Base zero, períodos faltantes ou valores ausentes impedem a avaliação. Os períodos podem estar em andamento; configure a análise conforme seu negócio.",
+      "percentDetails": "Regras da comparação",
+      "loadingMetrics": "Buscando métricas da análise salva…",
+      "metricsFailed": "Não foi possível buscar as métricas. Você pode informar o nome e testar novamente.",
+      "noMetrics": "O resultado atual não contém métricas numéricas. Confira os dados da análise.",
+      "missingMetric": "Esta métrica não aparece no resultado atual. Escolha uma das métricas disponíveis ou confira a análise salva.",
+      "previewTitle": "Teste da condição",
+      "previewScope": "Usa a última versão salva da análise, os parâmetros padrão e seu acesso atual. Filtros do dashboard não se aplicam. O teste não envia mensagens nem altera o intervalo entre envios.",
+      "previewAction": "Testar condição",
+      "previewRunning": "Testando…",
+      "previewFailed": "Não foi possível executar a análise com seu acesso atual. Confira a conexão, os parâmetros padrão e as permissões; depois tente novamente.",
+      "conditionMet": "Condição atingida neste teste",
+      "conditionNotMet": "Condição não atingida neste teste",
+      "previewUnavailable": "Não foi possível avaliar esta condição",
+      "previewNumeric": "O cálculo não produziu um número válido. Confira os valores e a agregação na análise.",
+      "previewAt": "Testado em {{date}}",
+      "previewCopy": "Cópia dos dados atualizada em {{date}}",
+      "previewTruncated": "O resultado atingiu o limite de linhas. O teste e o alerta consideram apenas os valores retornados.",
+      "dateMetricLabel": "Coluna de data",
+      "ageHint": "Escolha a data que representa registros novos ou atualizados em uma análise de tabela. O alerta acompanha a data mais recente do resultado, com os filtros padrão salvos.",
+      "noDateMetrics": "Nenhuma coluna de data utilizável encontrada. Use uma análise de tabela com uma coluna de data; você pode informar seu nome exato e testar.",
+      "ageRequirements": "Use datas completas (AAAA-MM-DD) ou data e hora. Datas sem horário começam à meia-noite UTC; horários sem fuso usam UTC. Valores vazios são ignorados. Datas inválidas, futuras e resultados truncados não podem ser avaliados. A leitura mede os dados exibidos, e não a última importação ou sincronização do banco.",
+      "agePreset": "Mais de {{hours}} horas",
+      "ageThreshold": "Limite de idade (horas)",
+      "latestDate": "Data mais recente do resultado: {{date}}",
+      "ageFuture": "A data mais recente está no futuro. Confira a coluna escolhida e seu fuso horário antes de testar novamente.",
+      "ageTruncated": "O resultado foi truncado e pode não conter a data mais recente. Use uma análise que retorne a data máxima entre os registros desejados e teste novamente."
     },
     "schedule": {
       "kindLabel": "Frequência",
@@ -1130,7 +1246,9 @@
       "first": "primeira linha",
       "max": "máximo",
       "min": "mínimo",
-      "sum": "soma"
+      "sum": "soma",
+      "percent_change": "Variação percentual",
+      "age_hours": "Tempo desde a última data (horas)"
     },
     "recipients": {
       "label": "Destinatários",
@@ -1147,6 +1265,75 @@
       "noDestination": "Adicione ao menos um destinatário ou um canal.",
       "noMetric": "Escolha a métrica a monitorar.",
       "badThreshold": "Informe um limite numérico."
+    },
+    "health": {
+      "empty": "Nenhuma avaliação disponível.",
+      "at": "Última tentativa: {{date}}",
+      "details": "Ver detalhes",
+      "counts": "Destinos: {{accepted}} aceitos, {{failed}} com falha, {{skipped}} ignorados.",
+      "receipt": "Aceito significa que o serviço de envio recebeu a mensagem. Não confirma leitura ou chegada à caixa de entrada.",
+      "channels": "Revisar canais de envio",
+      "status": {
+        "started": "Verificação iniciada, sem conclusão registrada",
+        "quiet": "Condição não atendida",
+        "accepted": "Envio aceito",
+        "partial": "Envio parcial",
+        "failed": "Falha na verificação ou no envio",
+        "unavailable": "Condição não pôde ser avaliada",
+        "skipped": "Nenhum envio realizado"
+      },
+      "hint": {
+        "started": "Se esse estado persistir, peça ao administrador para verificar o agendador e o processamento da fila. O registro não confirma que a tarefa ainda está em execução.",
+        "quiet": "A regra foi verificada e não precisou enviar um aviso.",
+        "accepted": "Todos os destinos desta tentativa aceitaram o aviso.",
+        "partial": "Alguns destinos aceitaram o aviso; outros falharam ou estavam desativados. Revise os canais antes da próxima tentativa.",
+        "failed": "Os destinos tentados falharam. Revise os canais; o intervalo mínimo da regra continua valendo.",
+        "unavailable": "Revise a métrica e teste novamente a condição.",
+        "skipped": "Os canais estavam desativados ou não havia destinos disponíveis. Revise os destinatários e canais."
+      },
+      "reason": {
+        "query": "Não foi possível concluir a consulta. Confira a conexão e teste a condição novamente.",
+        "access": "O acesso da pessoa responsável pelo envio mudou. Revise as permissões e salve a regra com uma pessoa autorizada.",
+        "transport": "O envio foi interrompido e pode ter sido parcial. Revise a configuração de e-mail e os canais. Uma nova tentativa pode repetir avisos já aceitos.",
+        "metric_unavailable": "A métrica salva não está disponível. Edite a regra, escolha uma métrica atual e teste a condição.",
+        "numeric_unavailable": "A métrica não produziu um número válido. Revise a análise e teste a condição.",
+        "percent_change_unavailable": "Os períodos não são comparáveis. Confira as datas, valores e período de referência na prévia.",
+        "data_age_unavailable": "A coluna não contém uma data utilizável. Confira o nome da coluna, o formato das datas e se há resultados.",
+        "data_age_future": "A data mais recente está no futuro. Confira a coluna e seu fuso horário.",
+        "data_age_truncated": "O resultado foi truncado. Use uma análise que retorne a data máxima dos registros desejados."
+      }
+    },
+    "deliveryHealth": {
+      "empty": "Nenhuma tentativa de envio disponível para esta configuração.",
+      "version": "Versão do dashboard: {{version}}.",
+      "reportCounts": "Análises: {{rendered}} geradas, {{unavailable}} indisponíveis, {{omitted}} fora do limite do relatório.",
+      "attachments": "Avisos na geração de anexos: {{count}}. Confira os avisos no relatório recebido.",
+      "uncertain": "A tentativa de e-mail foi interrompida. Parte dos destinatários pode já ter recebido o relatório; a contagem de aceitação não está disponível.",
+      "dashboard": "Revisar dashboard",
+      "status": {
+        "started": "Tentativa iniciada, sem conclusão registrada",
+        "accepted": "Envio aceito pelos destinos",
+        "partial": "Envio ou relatório parcial",
+        "failed": "Tentativa de envio falhou",
+        "skipped": "Envio não realizado"
+      },
+      "hint": {
+        "started": "Há um início registrado, mas ainda não há resultado. Isso não confirma que o processo continua em execução.",
+        "accepted": "O relatório foi gerado e o envio foi aceito por todos os destinos processados.",
+        "partial": "Confira os destinos e as análises abaixo para identificar o que ficou incompleto.",
+        "failed": "Confira o acesso, o dashboard e os canais antes da próxima tentativa.",
+        "skipped": "Confira se o dashboard está publicado e se há destinos ativos."
+      },
+      "reason": {
+        "access": "O acesso da pessoa que salvou o agendamento mudou. Revise as permissões e salve o agendamento novamente.",
+        "report": "Não foi possível preparar o relatório. Abra o dashboard e confira suas análises e conexões.",
+        "transport": "Um ou mais destinos não aceitaram o envio. Confira os canais e suas credenciais.",
+        "completion": "O envio foi processado, mas sua conclusão não pôde ser registrada. Confira a fila antes de repetir para evitar duplicatas.",
+        "content": "O relatório contém análises indisponíveis, itens fora do limite ou avisos nos anexos. Confira as contagens abaixo.",
+        "unpublished": "O dashboard não está disponível com uma versão publicada. Publique uma versão antes do próximo envio.",
+        "no_destination": "O agendamento está sem destinatários ou canais. Edite e salve pelo menos um destino.",
+        "disabled_channels": "Um ou mais canais estão desativados. Ative os canais desejados ou remova-os do agendamento."
+      }
     }
   },
   "channels": {
@@ -1206,7 +1393,8 @@
       "loadFailed": "Não foi possível carregar os canais.",
       "delivery": "Slack e webhooks recebem os números principais e um link; os anexos vão só por e-mail.",
       "count_one": "{{count}} canal",
-      "count_other": "{{count}} canais"
+      "count_other": "{{count}} canais",
+      "disabled": "Desativado"
     },
     "attachments": {
       "label": "Anexos",
@@ -1245,10 +1433,14 @@
     },
     "nav": {
       "dashboards": "Dashboards",
-      "widgets": "Widgets",
+      "widgets": "Análises",
       "models": "Modelos",
       "connections": "Conexões",
-      "settings": "Configurações"
+      "settings": "Configurações",
+      "home": "Início",
+      "data": "Dados",
+      "more": "Mais",
+      "main": "Navegação principal"
     },
     "sidebar": {
       "collapse": "Recolher menu",
@@ -1319,16 +1511,52 @@
     },
     "access": {
       "title": "Acesso",
-      "description": "Restrinja quem enxerga este item e libere membros específicos.",
+      "description": "Restrinja quem enxerga este item por pessoa ou grupo.",
       "restrict": "Restringir acesso",
-      "restrictHint": "Quando ativado, apenas os membros liberados enxergam este item.",
+      "restrictHint": "Quando ativado, apenas as pessoas e os grupos liberados enxergam este item.",
       "members": "Membros liberados",
       "membersEmpty": "Nenhum outro membro nesta organização.",
       "adminsAlwaysSee": "Administradores e proprietários sempre enxergam tudo.",
       "save": "Salvar acesso",
       "saved": "Acesso atualizado.",
       "loadFailed": "Não foi possível carregar as permissões.",
-      "restrictedBadge": "Acesso restrito"
+      "restrictedBadge": "Acesso restrito",
+      "groups": {
+        "title": "Grupos de acesso",
+        "hint": "Reúna pessoas por equipe e conceda acesso a conexões e coleções de uma só vez.",
+        "create": "Criar grupo",
+        "search": "Buscar grupos",
+        "empty": "Crie um grupo, como Financeiro ou Comercial, e selecione-o no acesso de uma conexão ou coleção.",
+        "noResults": "Nenhum resultado para esta busca.",
+        "memberCount": "{{count}} participante(s)",
+        "edit": "Editar grupo",
+        "editNamed": "Editar grupo {{name}}",
+        "delete": "Excluir grupo",
+        "deleteNamed": "Excluir grupo {{name}}",
+        "deleteHint": "Os participantes perdem os acessos concedidos por este grupo. Acessos individuais e por outros grupos continuam valendo. O conteúdo é preservado.",
+        "deleted": "Grupo excluído.",
+        "editorHint": "Selecione participantes que já fazem parte da organização. O grupo não altera o papel de leitor, editor ou administrador.",
+        "name": "Nome do grupo",
+        "description": "Descrição (opcional)",
+        "selected": "Participantes selecionados: {{count}}",
+        "searchMembers": "Buscar participantes por nome ou e-mail",
+        "save": "Salvar grupo",
+        "cancel": "Cancelar",
+        "retry": "Tentar novamente",
+        "saved": "Grupo salvo.",
+        "saveFailed": "Não foi possível salvar a alteração. Tente novamente.",
+        "validationFailed": "Confira se o nome é único e se todos os participantes ainda pertencem à organização.",
+        "manage": "Administrar grupos",
+        "resourceHint": "O acesso vale para pessoas selecionadas ou participantes dos grupos selecionados. O papel de cada pessoa continua limitando o que ela pode fazer."
+      },
+      "levels": {
+        "view": "Visualizar",
+        "edit": "Editar",
+        "manage": "Gerenciar acesso",
+        "hint": "Visualizar permite consultar. Editar permite alterar o recurso e seus conteúdos, publicar e configurar envios. Gerenciar acesso também permite conceder permissões. O maior nível concedido prevalece, sempre limitado pelo papel na organização.",
+        "for": "Permissão de {{name}}",
+        "sourceHint": "Visualizar permite consultar os dados e usá-los em análises. Editar permite alterar a conexão, o cache e suas importações. Gerenciar acesso também permite conceder permissões. As coleções controlam a edição de seus conteúdos; o papel na organização continua sendo o limite."
+      }
     },
     "palette": {
       "title": "Buscar",
@@ -1383,7 +1611,36 @@
           "already_invited": "Este endereço já tem um convite pendente."
         }
       }
-    }
+    },
+    "home": {
+      "title": "Seu negócio em um só lugar",
+      "subtitle": "Acesse os dashboards do time ou continue uma análise recente.",
+      "dashboards": {
+        "title": "Abrir dashboards",
+        "description": "Encontre os indicadores que você acompanha."
+      },
+      "analysis": {
+        "title": "Criar análise",
+        "description": "Responda uma pergunta com seus dados, sem SQL."
+      },
+      "data": {
+        "title": "Conectar dados",
+        "description": "Envie uma planilha ou conecte seu banco."
+      },
+      "firstDashboard": "Comece com seus dados ou experimente um exemplo de vendas.",
+      "getStarted": "Criar meu primeiro dashboard",
+      "kits": {
+        "title": "Kits de negócio",
+        "description": "Comece com indicadores de vendas, recebíveis ou operações."
+      }
+    },
+    "readerEmpty": {
+      "title": "Nenhum conteúdo disponível",
+      "description": "Peça a um editor para criar ou compartilhar uma análise com sua equipe."
+    },
+    "skipToContent": "Pular para o conteúdo",
+    "goalPeriod": "Período da meta: {{from}} a {{to}}",
+    "goalProgress": "{{value}} de {{target}} · {{percent}} da meta"
   },
   "auth": {
     "login": {
@@ -1410,7 +1667,11 @@
       "submit": "Criar conta",
       "submitting": "Criando…",
       "haveAccount": "Já tem uma conta?",
-      "loginLink": "Entrar"
+      "loginLink": "Entrar",
+      "closedTitle": "Cadastro por convite",
+      "closedHint": "Peça um convite ao administrador para entrar no espaço de trabalho do seu time.",
+      "unavailableTitle": "Não foi possível verificar o cadastro",
+      "unavailableHint": "Tente novamente para consultar as opções desta instalação."
     },
     "validation": {
       "nameRequired": "Informe seu nome",
@@ -1461,33 +1722,80 @@
     "subtitle": "Bancos de dados conectados à sua organização",
     "new": "Nova conexão",
     "upload": {
-      "button": "Enviar CSV",
-      "title": "Enviar CSV",
+      "button": "Enviar planilha",
+      "title": "Enviar planilha",
       "description": "Vire uma planilha em uma tabela consultável. O arquivo vai para a base \"Uploads\" da organização.",
       "dropzone": "Arraste o arquivo aqui ou escolha abaixo",
       "choose": "Escolher arquivo",
-      "fileLabel": "Arquivo CSV",
-      "limits": "CSV até 10 MB, 200.000 linhas.",
+      "fileLabel": "Arquivo CSV ou XLSX",
+      "limits": "CSV ou XLSX até 10 MB, 200.000 linhas e 200 colunas.",
       "tooBig": "Arquivo maior que 10 MB. Divida o arquivo ou use uma conexão.",
       "tableLabel": "Nome da tabela",
       "tableHint": "Letras minúsculas, números e _ (até 40 caracteres).",
-      "tableInvalid": "Use apenas letras minúsculas, números e _ (até 40 caracteres).",
-      "modeLabel": "Se a tabela já existir",
+      "tableInvalid": "Use letras minúsculas, números e _ (até 40 caracteres), sem começar com sqlite_, mat_ ou rollup_.",
+      "modeLabel": "Como importar",
       "modeCreate": "Criar nova",
-      "modeCreateHint": "Falha se já existir uma tabela com esse nome.",
+      "modeCreateHint": "Cria uma tabela nova sem alterar as anteriores.",
       "modeReplace": "Substituir",
-      "modeReplaceHint": "Apaga e recria apenas esta tabela.",
+      "modeReplaceHint": "Substitui os dados desta tabela após a revisão.",
       "previewTitle": "Prévia ({{count}} linhas)",
-      "previewHint": "Prévia local aproximada — o servidor reprocessa o arquivo e define os tipos.",
+      "previewHint": "Arquivo inteiro validado: {{rows}} linhas. Os tipos abaixo serão usados na importação.",
       "submit": "Enviar",
-      "success": "Tabela {{table}} criada com {{rows}} linhas.",
+      "success": "Tabela {{table}} importada com {{rows}} linhas.",
       "openSource": "Abrir conexão",
-      "error": "Não foi possível enviar o arquivo."
+      "error": "Não foi possível enviar o arquivo.",
+      "readyTitle": "Seus dados estão prontos",
+      "readyHint": "Crie um dashboard editável automaticamente ou explore os dados para responder à sua primeira pergunta.",
+      "columns": "Colunas importadas",
+      "createDashboard": "Criar dashboard com estes dados",
+      "explore": "Explorar estes dados",
+      "later": "Fazer isso depois",
+      "history": "Histórico de importações",
+      "noHistory": "Nenhuma importação registrada ainda.",
+      "historyEntry": "{{rows}} linhas · {{date}}",
+      "updateTable": "Atualizar esta tabela",
+      "previous": "Anterior",
+      "next": "Próxima",
+      "reviewing": "Validando o arquivo inteiro…",
+      "sheet": "Aba da planilha",
+      "tableExists": "Esta tabela já existe. Escolha outro nome ou selecione Substituir.",
+      "tableMissing": "Esta tabela não existe. Selecione Criar nova ou escolha uma tabela no histórico.",
+      "replaceReview": "A tabela atual tem {{before}} linhas. A nova carga terá {{after}} linhas.",
+      "previousColumns": "Colunas atuais",
+      "replaceImpact": "Confira os nomes e tipos: remover ou alterar colunas pode afetar análises que usam esta tabela.",
+      "columnType": "Tipo de {{column}}",
+      "detectTypes": "Usar tipos detectados",
+      "formulas": "{{count}} fórmulas: serão importados os resultados salvos no Excel. As fórmulas não são recalculadas.",
+      "reasons": {
+        "invalid_file": "O arquivo não pôde ser lido. Use CSV em UTF-8 ou XLSX válido.",
+        "empty": "A planilha está vazia.",
+        "sheet_missing": "A aba selecionada não existe mais. Escolha outra aba.",
+        "too_many_sheets": "A planilha tem mais de 100 abas.",
+        "too_many_rows": "A planilha ultrapassa o limite de linhas.",
+        "too_many_columns": "A planilha ultrapassa o limite de colunas.",
+        "archive_too_large": "O conteúdo descompactado é muito grande ou inválido.",
+        "row_width": "A linha {{row}} contém dados além das colunas do cabeçalho.",
+        "type_mismatch": "A coluna {{column}}, na linha {{row}}, não corresponde ao tipo escolhido. Corrija o arquivo ou use os tipos detectados.",
+        "invalid_types": "Revise os tipos das colunas.",
+        "cell_error": "Há um erro de célula na linha {{row}}. Corrija-o no Excel antes de importar.",
+        "formula_uncalculated": "A fórmula na linha {{row}} não tem resultado salvo. Recalcule e salve o arquivo no Excel.",
+        "unsupported_cell": "A linha {{row}} contém um tipo de célula não suportado. Converta-o em texto.",
+        "encoding": "Salve o CSV com codificação UTF-8.",
+        "stale_review": "O arquivo ou a tabela mudou desde a revisão. Confira a nova prévia e confirme novamente."
+      },
+      "types": {
+        "text": "Texto",
+        "integer": "Inteiro",
+        "real": "Decimal",
+        "date": "Data"
+      },
+      "updateSelected": "Atualizando {{table}}: escolha o novo arquivo."
     },
     "empty": {
       "title": "Nenhuma conexão",
       "description": "Conecte MySQL, PostgreSQL ou SQLite para começar a consultar seus dados.",
-      "action": "Conectar banco"
+      "action": "Conectar banco",
+      "viewerDescription": "Nenhuma conexão está disponível para você. Peça a um administrador para conectar os dados ou revisar seu acesso."
     },
     "fields": {
       "name": "Nome",
@@ -1592,7 +1900,8 @@
       "created": "Conexão criada",
       "saved": "Alterações salvas",
       "deleted": "Conexão excluída",
-      "notFound": "Conexão não encontrada."
+      "notFound": "Conexão não encontrada.",
+      "viewerDescription": "Consulte as tabelas e veja onde estes dados são usados. A configuração da conexão é gerenciada pelos editores e administradores."
     },
     "validation": {
       "nameRequired": "Informe um nome",
@@ -1908,6 +2217,154 @@
       "logsTitle": "Chamadas de \"{{name}}\"",
       "logsHint": "Tudo que este token chamou, inclusive o que foi recusado.",
       "logsEmpty": "Este token ainda não foi usado."
+    },
+    "navigation": "Seções de configurações",
+    "navigationHint": "Encontre as preferências do time, integrações e operação em um só lugar.",
+    "sectionUnavailable": "Seção indisponível",
+    "sectionUnavailableHint": "Escolha uma seção disponível acima ou fale com o administrador.",
+    "sections": {
+      "team": "Equipe e acesso",
+      "workspace": "Organização",
+      "delivery": "Entregas",
+      "integrations": "Integrações",
+      "operations": "Operação",
+      "metadata": "Metadados",
+      "data-access": "Acesso aos dados"
+    },
+    "dataAccess": {
+      "description": "Veja quais modelos, análises e publicações dependem de cada conexão antes de planejar restrições por pessoa ou grupo.",
+      "planning": "Inventário para planejamento",
+      "planningHint": "Prepare regras por pessoa ou grupo e revise o impacto nas dependências. Salvar regras não ativa a proteção por linha, cuja ativação ainda está em desenvolvimento. O acesso por recurso continua disponível na configuração de cada conexão.",
+      "search": "Buscar conexão, tabela, modelo ou dashboard",
+      "refresh": "Atualizar inventário",
+      "error": "Não foi possível atualizar o inventário. Tente novamente.",
+      "updated": "Conexões: {{count}} · Atualizado em {{date}}",
+      "enforced": "Esta organização já possui restrições internas. Conexões sem revisão válida podem estar indisponíveis para leitores e editores.",
+      "issues": "Publicações que precisam de atenção",
+      "issue": {
+        "missing_publication": "Há destinos ativos, mas nenhum conteúdo publicado.",
+        "missing_version": "Uma incorporação aponta para uma versão indisponível.",
+        "missing_dependency": "Falta uma conexão, análise ou definição na publicação."
+      },
+      "unavailable": "{{count}} destinos ativos apontam para dashboards indisponíveis. Revise a lixeira e as incorporações existentes.",
+      "empty": "Nenhuma conexão cadastrada. Adicione uma conexão para começar a revisão.",
+      "noMatches": "Nenhuma conexão corresponde à busca.",
+      "resourceRestricted": "Acesso por recurso restrito",
+      "resourceOpen": "Acesso por recurso da organização",
+      "review": {
+        "unreviewed": "Regras de linha: sem revisão",
+        "stale": "Regras de linha: conexão alterada",
+        "restricted": "Regras de linha: restrita",
+        "unrestricted": "Regras de linha: acesso integral aprovado"
+      },
+      "managed": "Armazenamento de planilhas: futuras restrições exigem histórico de importação válido. Cópias de aceleração não podem ser usadas como tabelas liberadas.",
+      "summary": "{{models}} modelos · {{analyses}} análises atuais · {{publications}} versões publicadas em uso",
+      "dependencies": "Ver dependências e impacto",
+      "models": "Modelos e tabelas",
+      "analyses": "Análises atuais",
+      "publications": "Publicações e destinos ativos",
+      "none": "Nenhum item.",
+      "sqlBlocked": "SQL: indisponível para pessoas sujeitas a restrições de linha.",
+      "noTables": "Nenhuma tabela identificada na definição.",
+      "publicationHint": "Links públicos e incorporações não herdam restrições de linha. Assinaturas usam o acesso de quem as salvou. Os mesmos destinos aparecem em cada conexão usada pela publicação; não some as contagens entre conexões.",
+      "version": "Versão {{version}}",
+      "current": "Publicação atual",
+      "pinned": "Versão fixada em incorporação",
+      "destinations": "{{links}} links públicos · {{embeds}} incorporações · {{subscriptions}} assinaturas ativas",
+      "publishedSql": "{{count}} análises SQL nesta versão serão incompatíveis com restrições de linha.",
+      "tables": "Tabelas nesta versão: {{tables}}"
+    },
+    "rowPolicy": {
+      "configure": "Configurar regras",
+      "title": "Regras de acesso aos dados",
+      "loading": "Carregando tabelas e regras…",
+      "loadError": "Não foi possível carregar as regras.",
+      "retry": "Tentar novamente",
+      "draft": "Regras preparadas · proteção desativada",
+      "draftHint": "Salvar prepara as regras. A ativação da proteção ainda não está disponível nesta versão.",
+      "live": "Proteção por linhas habilitada",
+      "liveHint": "Salvar substitui as regras atuais. As próximas consultas usarão as novas permissões quando a conexão estiver aprovada.",
+      "adminHint": "Proprietários e administradores acessam todas as linhas. Permissões de recursos continuam sendo exigidas para os demais membros.",
+      "offline": "Não foi possível consultar a estrutura da conexão. Você pode remover todas as regras, mas salvar uma configuração com tabelas exige que a conexão esteja disponível.",
+      "invalidStored": "Há regras armazenadas que este editor não consegue representar. Para evitar perdas silenciosas, apenas a remoção de todas as regras está disponível.",
+      "stale": "A conexão, as regras ou os participantes mudaram desde o carregamento ou a revisão. Carregue a versão atual antes de salvar.",
+      "invalid": "Não foi possível validar ou salvar. Confira tabela, coluna, pessoa ou grupo e valores permitidos. Remova tabelas ou participantes repetidos e confira a disponibilidade da conexão.",
+      "reload": "Carregar versão atual e descartar edição",
+      "saved": "Regras salvas.",
+      "reviewTitle": "Revise quem poderá acessar os dados",
+      "reviewHint": "A configuração abaixo substituirá todas as regras salvas desta conexão ({{count}} tabelas). Confira pessoas, grupos e valores antes de salvar.",
+      "tables": "Tabelas e permissões",
+      "denialHint": "Com a proteção ativa, tabelas sem regra são bloqueadas. O acesso de uma pessoa combina seus valores diretos e os de seus grupos. Nomes com e sem esquema são regras distintas.",
+      "empty": "Nenhuma regra. Com a proteção ativa, membros comuns não poderão consultar tabelas desta conexão.",
+      "removeTable": "Remover tabela",
+      "schema": "Esquema da tabela",
+      "defaultSchema": "Sem esquema no modelo",
+      "mode": "Linhas permitidas",
+      "filter": "Filtrar por pessoa ou grupo",
+      "all": "Todas as linhas",
+      "allHint": "Todas as linhas desta tabela ficam disponíveis para qualquer membro que tenha acesso ao recurso, sem filtro por pessoa ou grupo.",
+      "column": "Coluna de acesso",
+      "chooseColumn": "Selecione a coluna",
+      "unsupported": "Tipo não compatível",
+      "unavailable": "Indisponível",
+      "valuesHint": "Digite um valor por linha, exatamente como está nos dados. Espaços e zeros à esquerda são preservados. Linhas vazias não adicionam acesso. Para colunas booleanas, use true ou false.",
+      "subject": "Pessoa ou grupo",
+      "chooseSubject": "Selecione quem terá acesso",
+      "people": "Pessoas",
+      "groups": "Grupos",
+      "person": "Pessoa",
+      "group": "Grupo",
+      "inactive": "Inativo",
+      "values": "Valores permitidos",
+      "noValues": "Nenhum valor permitido",
+      "removeGrant": "Remover permissão",
+      "addGrant": "Adicionar pessoa ou grupo",
+      "noGrants": "Nenhuma permissão: membros comuns não verão linhas desta tabela.",
+      "addTable": "Adicionar tabela",
+      "chooseTable": "Selecione a tabela",
+      "add": "Adicionar",
+      "back": "Voltar à edição",
+      "cancel": "Cancelar",
+      "save": "Salvar regras revisadas",
+      "saving": "Salvando…",
+      "review": "Revisar regras",
+      "reviewing": "Validando…",
+      "errors": {
+        "row_policy_table_not_in_schema": "A tabela ou o esquema não está disponível nesta conexão. Selecione uma tabela válida ou remova a regra.",
+        "row_policy_table_not_imported": "Esta tabela não tem um registro de importação válido para receber regras.",
+        "row_policy_duplicate_table": "Esta tabela já tem uma regra com o mesmo esquema. Reúna as permissões em uma única regra.",
+        "row_policy_filtered_view_unsupported": "Não é possível filtrar uma view com segurança nesta versão. Use a tabela de origem ou remova a regra.",
+        "row_policy_column_or_assignments_missing": "Selecione uma coluna de acesso disponível na tabela.",
+        "row_policy_assignment_subject_required": "Selecione uma pessoa ou um grupo para cada permissão.",
+        "row_policy_subject_not_active": "A pessoa ou o grupo não está disponível nesta organização. Remova a permissão ou selecione um participante ativo.",
+        "row_policy_duplicate_assignment": "A mesma pessoa ou grupo aparece mais de uma vez. Reúna seus valores em uma única permissão.",
+        "row_policy_effective_values_exceeded": "A combinação de permissões diretas e de grupos ultrapassa 1.000 valores para uma pessoa nesta tabela. Reduza os valores.",
+        "row_policy_column_type_unsupported": "O tipo desta coluna ainda não permite regras de acesso. Selecione outra coluna compatível.",
+        "row_policy_value_type_mismatch": "Um valor não corresponde ao tipo ou limite da coluna. Confira números inteiros, datas AAAA-MM-DD e valores booleanos true/false; não use separadores de milhar.",
+        "row_policy_too_many_values": "A configuração ultrapassa 50.000 valores. Reduza os valores antes de revisar."
+      },
+      "preview": {
+        "title": "Testar acesso de uma pessoa",
+        "hint": "Confira uma amostra de até 20 linhas com estas regras propostas e os grupos atuais. O teste não salva nem ativa a proteção e não simula permissões de modelos ou dashboards.",
+        "person": "Pessoa para testar",
+        "choosePerson": "Selecione uma pessoa",
+        "table": "Tabela para testar",
+        "run": "Testar acesso",
+        "loading": "Consultando amostra…",
+        "binary": "Dado binário",
+        "sample": "Amostra de dados permitidos",
+        "count": "Linhas na amostra: {{count}} (limite {{limit}}).",
+        "empty": "Nenhuma linha encontrada com estas regras.",
+        "truncated": "Há mais linhas permitidas. Esta é apenas uma amostra, sem ordenação garantida.",
+        "truncatedCells": "Alguns valores longos foram abreviados.",
+        "modes": {
+          "filtered": "Aplicadas as permissões diretas e dos grupos desta pessoa.",
+          "all": "A regra permite todas as linhas desta tabela.",
+          "administrator": "Esta pessoa é proprietária ou administradora e acessa todas as linhas.",
+          "no_assignment": "Esta pessoa não possui valores permitidos nesta tabela.",
+          "no_resource_access": "Esta pessoa não tem acesso à conexão. Regras de linhas não concedem esse acesso."
+        }
+      }
     }
   },
   "models": {
@@ -2096,8 +2553,15 @@
         "notIn": "fora de",
         "like": "contém",
         "isNull": "está vazio",
-        "notNull": "não está vazio"
-      }
+        "notNull": "não está vazio",
+        "between": "entre",
+        "contains": "contém",
+        "startsWith": "começa com",
+        "endsWith": "termina com"
+      },
+      "listValue": "Valor {{index}} da condição {{condition}}",
+      "removeValue": "Remover valor {{index}}",
+      "addValue": "Adicionar valor"
     },
     "previewTab": {
       "saveFirst": "Salve o modelo para rodar a pré-visualização.",
@@ -2197,15 +2661,24 @@
       "columnsTitle": "Campos do resultado",
       "empty": "Execute o SQL na aba SQL para detectar os campos.",
       "columnRemoved": "A coluna {{column}} não existe mais no resultado — remova o campo ou ajuste o SQL."
+    },
+    "reader": {
+      "description": "Consulte a definição dos indicadores e os relatórios que usam este modelo. As regras abaixo descrevem o cálculo; não são resultados atualizados.",
+      "search": "Buscar campos e métricas",
+      "allRows": "Todas as linhas",
+      "conditions": "Somente quando todas estas condições são atendidas:",
+      "noMatches": "Nenhum item corresponde à busca.",
+      "noMetrics": "Este modelo ainda não tem métricas nomeadas.",
+      "empty": "Nenhum modelo está disponível para você. Peça a um editor para preparar um modelo ou a um administrador para revisar seu acesso."
     }
   },
   "builder": {
-    "title": "Widgets",
+    "title": "Análises",
     "subtitle": "Visualizações reutilizáveis para seus dashboards",
-    "new": "Novo widget",
-    "untitled": "Widget sem título",
-    "back": "Voltar para widgets",
-    "nameLabel": "Nome do widget",
+    "new": "Criar análise",
+    "untitled": "Análise sem título",
+    "back": "Voltar para análises",
+    "nameLabel": "Nome da análise",
     "empty": {
       "title": "Nenhum widget",
       "description": "Crie visualizações a partir de um modelo, SQL ou pivot.",
@@ -2214,15 +2687,16 @@
     "kinds": {
       "model": "Modelo",
       "sql": "SQL",
-      "pivot": "Tabela dinâmica"
+      "pivot": "Tabela dinâmica",
+      "visual": "Visual, sem SQL"
     },
     "list": {
       "delete": "Excluir {{name}}",
       "noResults": "Nenhum widget corresponde à busca."
     },
     "chooser": {
-      "title": "Novo widget",
-      "description": "Escolha como consultar os dados.",
+      "title": "Criar análise",
+      "description": "Comece pelos dados. Use os editores avançados quando precisar.",
       "sqlHint": "Escreva SQL e mapeie o resultado.",
       "modelHint": "Monte a partir de um modelo semântico.",
       "pivotHint": "Tabela dinâmica com subtotais.",
@@ -2233,7 +2707,8 @@
       "dataset": "Modelo",
       "pickDataset": "Escolha o modelo",
       "noDatasets": "Nenhum modelo ainda.",
-      "createModel": "Criar um modelo"
+      "createModel": "Criar um modelo",
+      "visualHint": "Escolha uma tabela e monte sua análise passo a passo."
     },
     "wells": {
       "dimensions": "Dimensões",
@@ -2303,7 +2778,9 @@
       "scatter": "Dispersão",
       "combo": "Combinado",
       "trend": "Tendência",
-      "stages": "Estágios"
+      "stages": "Estágios",
+      "showAll": "Ver todas as visualizações",
+      "showRecommended": "Mostrar sugestões"
     },
     "preview": {
       "emptyTitle": "Sem pré-visualização ainda",
@@ -2312,7 +2789,7 @@
       "loading": "Carregando pré-visualização…",
       "noData": "Nada para tabular ainda.",
       "modelEmptyDescription": "Adicione campos às Dimensões ou Métricas para ver o widget.",
-      "pivotEmptyDescription": "Arraste um campo para Linhas e uma métrica para Valores."
+      "pivotEmptyDescription": "Use Adicionar em Linhas e Valores para escolher o que esta tabela deve calcular."
     },
     "summary": {
       "byDimension": "{{metrics}} por {{dimension}}",
@@ -2407,7 +2884,9 @@
       "annotateOff": "Nenhuma",
       "gapLabel": "Entre {{from}} e {{to}}",
       "stageNote": "Legenda entre {{from}} e {{to}}",
-      "stageNotePlaceholder": "da base histórica…"
+      "stageNotePlaceholder": "da base histórica…",
+      "advanced": "Mais opções de visualização",
+      "advancedHint": "Cores, legendas, eixos, detalhes do gráfico e limite de linhas."
     },
     "params": {
       "detected": "Detectados no SQL (clique para declarar):",
@@ -2456,7 +2935,8 @@
       "runFirst": "Execute o SQL antes de salvar.",
       "runFirstChanged": "O SQL mudou — execute novamente antes de salvar.",
       "addFieldsFirst": "Adicione ao menos um campo antes de salvar.",
-      "pivotNeedsRowsValues": "Adicione ao menos um campo em Linhas e uma métrica em Valores antes de salvar."
+      "pivotNeedsRowsValues": "Adicione ao menos um campo em Linhas e uma métrica em Valores antes de salvar.",
+      "clean": "Alterações salvas"
     },
     "leave": {
       "title": "Descartar alterações?",
@@ -2486,7 +2966,8 @@
       "calculatedGroup": "Calculados",
       "emptyDataset": "Este modelo ainda não tem campos.",
       "openModel": "Abrir o modelo",
-      "addAria": "Adicionar {{name}}"
+      "addAria": "Adicionar {{name}}",
+      "queryGroup": "Campos da consulta"
     },
     "dimension": {
       "label": "Rótulo",
@@ -2557,9 +3038,9 @@
         "values": "Valores"
       },
       "empty": {
-        "rows": "Arraste campos para as linhas.",
-        "cols": "Arraste campos para as colunas.",
-        "values": "Arraste métricas ou campos numéricos."
+        "rows": "Adicione um campo para agrupar as linhas.",
+        "cols": "Opcional: adicione um campo para comparar colunas.",
+        "values": "Adicione uma métrica ou campo numérico para calcular."
       },
       "reasons": {
         "fieldsOnly": "Métricas nomeadas só entram em Valores.",
@@ -2574,6 +3055,24 @@
         "rowTotals": "Totais de linha",
         "colTotals": "Totais de coluna",
         "grandTotal": "Total geral"
+      },
+      "actions": {
+        "label": "Ações de {{name}}, {{zone}}, posição {{position}} de {{count}}",
+        "drag": "Arrastar {{name}}",
+        "up": "Mover para cima",
+        "down": "Mover para baixo",
+        "moveTo": "Mover para {{zone}}"
+      },
+      "addTo": "Adicionar em {{zone}}",
+      "rawDates": "Datas originais (sem agrupar)",
+      "preferences": {
+        "title": "Totais e subtotais",
+        "description": "Os totais seguem a agregação de cada valor, como soma ou média. Nem sempre são a soma das células exibidas.",
+        "rowSubtotals": "Exibe um subtotal após cada grupo quando as linhas contêm vários campos.",
+        "rowTotals": "Exibe o total de cada linha considerando todos os grupos de colunas.",
+        "colTotals": "Exibe o total de cada coluna considerando todos os grupos de linhas.",
+        "grandTotal": "Exibe o resultado geral de cada valor considerando todos os grupos.",
+        "subtotalsNeedRows": "Adicione pelo menos dois campos em Linhas para ver esses subtotais."
       }
     },
     "interactions": {
@@ -2601,6 +3100,41 @@
       "urlTemplate": "Modelo de URL",
       "insertToken": "Inserir token de valor",
       "newTab": "Abrir em nova aba"
+    },
+    "inspector": {
+      "label": "Configurar análise",
+      "data": "Dados",
+      "visual": "Visual",
+      "interactions": "Interações"
+    },
+    "reader": {
+      "unavailable": "Análise indisponível. Confira seu acesso e tente novamente.",
+      "refresh": "Atualizar dados",
+      "edit": "Editar análise",
+      "apply": "Aplicar filtros",
+      "failed": "Não foi possível carregar os dados. Confira os filtros e tente novamente.",
+      "table": "Ler resultado em tabela"
+    },
+    "freshness": {
+      "calculated": "Resultado calculado em {{at}}",
+      "stored": "Cópia dos dados de {{at}}",
+      "cached": "Resultado em cache"
+    },
+    "goal": {
+      "title": "Meta por período",
+      "hint": "Compare uma métrica com uma meta no intervalo escolhido.",
+      "requirements": "Escolha uma métrica, remova os agrupamentos e use um modelo com uma coluna de data.",
+      "configure": "Definir meta por período",
+      "field": "Data que define o período",
+      "pickField": "Escolha uma data",
+      "from": "Início da meta",
+      "to": "Fim da meta",
+      "target": "Valor da meta",
+      "thisMonth": "Preencher este mês",
+      "datesHint": "O último dia está incluído. São datas fixas, conforme os valores da fonte; não mudam automaticamente no próximo mês. Outros filtros continuam valendo.",
+      "apply": "Aplicar meta",
+      "remove": "Remover meta e período",
+      "locked": "Remova a meta por período antes de trocar a visualização."
     }
   },
   "dash": {
@@ -2670,7 +3204,16 @@
     "view": {
       "notFound": "Dashboard não encontrado.",
       "publishedBadge": "Publicado {{date}}",
-      "moreActions": "Mais ações"
+      "moreActions": "Mais ações",
+      "refreshResults": "Atualizar resultados",
+      "refreshing": "Atualizando resultados…",
+      "refreshHint": "Recarrega os resultados seguindo as configurações de cache e atualização da conexão.",
+      "distribution": "Entregas e integração",
+      "downloads": "Baixar resultados carregados",
+      "exportXlsx": "Exportar Excel",
+      "layoutPublished": "Layout publicado em {{date}}",
+      "publicationHint": "Esta data se refere ao layout do dashboard, não à alteração dos dados na origem.",
+      "resultTimesHint": "Veja os horários dos resultados em Informações dos dados de cada análise."
     },
     "text": {
       "text": "Texto",
@@ -2739,7 +3282,11 @@
       "exportPng": "Exportar PNG",
       "moreActions": "Mais ações",
       "forbidden": "Sem acesso a esta fonte de dados.",
-      "throttled": "Muitas requisições em pouco tempo. Aguarde alguns segundos e atualize."
+      "throttled": "Muitas requisições em pouco tempo. Aguarde alguns segundos e atualize.",
+      "dataDetails": "Informações dos dados",
+      "dataDetailsHint": "Esses horários se referem ao resultado da consulta e à eventual cópia armazenada. Eles não confirmam quando o sistema de origem recebeu dados. Atualizar segue a configuração de cache da conexão.",
+      "lastRefreshFailed": "A última atualização falhou. Os horários acima se referem ao resultado anterior.",
+      "unknownTime": "O resultado não informou o horário do cálculo."
     },
     "filterbar": {
       "all": "Todos",
@@ -2755,17 +3302,29 @@
     "fs": {
       "close": "Fechar",
       "viz": "Visualização",
-      "data": "Dados"
+      "data": "Dados",
+      "dataFor": "Dados de {{name}}",
+      "column": "Coluna {{index}}",
+      "noActions": "Nenhuma ação disponível"
     },
     "editor": {
-      "subtitle": "Modo de edição — arraste e redimensione os widgets",
+      "subtitle": "Modo de edição — organize os cards arrastando ou usando Posição e tamanho",
       "addWidget": "Adicionar widget",
       "addText": "Adicionar texto",
       "done": "Concluir",
       "savedAt": "Salvo {{time}}",
-      "leaveDescription": "Há alterações ainda não salvas neste painel. Sair mesmo assim?",
+      "leaveDescription": "Salve as alterações pendentes antes de sair. Se sair sem salvar, alterações já enviadas ao servidor podem ser mantidas; as demais serão perdidas.",
       "stay": "Continuar editando",
-      "leave": "Sair"
+      "leave": "Sair",
+      "saveFailed": "Não foi possível salvar o rascunho. Suas alterações continuam abertas neste navegador. Tente novamente antes de fechar ou recarregar a página.",
+      "restoreFailed": "Não foi possível confirmar o descarte. Suas alterações continuam abertas. Tente descartar novamente ou continue editando.",
+      "retrySave": "Tentar salvar novamente",
+      "retryRestore": "Tentar descartar novamente",
+      "pendingSave": "Alterações ainda não salvas",
+      "savedDraft": "Rascunho salvo",
+      "saveAndLeave": "Salvar e sair",
+      "leaveWithoutSave": "Sair sem salvar",
+      "publishSaveFailed": "O rascunho não foi salvo. Nada foi publicado. Tente publicar novamente para repetir o salvamento."
     },
     "modal": {
       "title": "Adicionar widget salvo",
@@ -2975,6 +3534,32 @@
       "sparkNone": "Nenhum",
       "columns": "Colunas",
       "hint": "Vale só nesta posição — o widget em si não muda."
+    },
+    "geometry": {
+      "title": "Posição e tamanho",
+      "description": "Ajuste este card no layout original de desktop. Os layouts de celular e tablet continuam se adaptando automaticamente.",
+      "presets": "Larguras prontas",
+      "full": "Largura inteira",
+      "half": "Meia largura",
+      "third": "Um terço",
+      "column": "Coluna inicial",
+      "row": "Linha inicial",
+      "width": "Largura em colunas",
+      "height": "Altura em linhas",
+      "units": "O layout tem 12 colunas. As posições começam em 1; a altura pode ocupar de 1 a 40 linhas. Espaços vazios são preservados.",
+      "move": "Mover uma posição na grade",
+      "left": "Mover para a esquerda",
+      "right": "Mover para a direita",
+      "up": "Mover para cima",
+      "down": "Mover para baixo",
+      "end": "Colocar no final",
+      "previewHint": "O retângulo destacado é este card no layout original. Os outros cards permanecem no lugar.",
+      "apply": "Aplicar ao rascunho",
+      "errors": {
+        "bounds": "Use números inteiros: colunas de 1 a 12, linha inicial positiva e altura de 1 a 40. O card deve caber nas 12 colunas.",
+        "collision": "Esta posição sobrepõe outro card da mesma aba. Escolha outra posição ou coloque-o no final.",
+        "changed": "Este card ou a sessão de edição mudou. Feche este painel e abra novamente para usar o layout atual."
+      }
     }
   },
   "embed": {
@@ -3005,7 +3590,8 @@
       "session_expired": "Sua sessão expirou. Entre novamente.",
       "forbidden": "Você não tem permissão para isso.",
       "email_taken": "Este e-mail já está em uso.",
-      "unauthenticated": "Entre para continuar."
+      "unauthenticated": "Entre para continuar.",
+      "registration_closed": "O cadastro público está desativado. Peça um convite ao administrador."
     },
     "validation": {
       "failed": "Verifique os campos destacados."
@@ -3611,7 +4197,8 @@
         "day": "{{date}}: {{runs}} execuções, {{failed}} falhas"
       },
       "footnote": "Só administradores veem este painel. O histórico é apagado conforme a retenção configurada no servidor."
-    }
+    },
+    "detailsRestricted": "O registro de atividade foi mantido, mas o SQL, os erros e as contagens anteriores estão ocultos pelas regras atuais de acesso. A busca não pesquisa esse SQL e ele não pode ser restaurado."
   },
   "timelines": {
     "nav": "Linhas do tempo",
@@ -3719,6 +4306,430 @@
       "eventCreated": "Evento marcado",
       "eventSaved": "Evento salvo",
       "eventDeleted": "Evento excluído"
+    }
+  },
+  "kits": {
+    "title": "Kits de negócio",
+    "subtitle": "Indicadores prontos para seus dados. Escolha um kit, relacione as colunas e revise antes de criar.",
+    "chooseKit": "1. O que você quer acompanhar?",
+    "chooseData": "2. Escolha seus dados",
+    "mapFields": "3. Relacione as colunas",
+    "review": "Como os indicadores serão calculados",
+    "loading": "Carregando…",
+    "forbidden": "Peça ao administrador acesso de edição para criar um kit.",
+    "search": "Buscar tabela",
+    "table": "Tabela e conexão",
+    "selectTable": "Selecione uma tabela",
+    "retry": "Tentar novamente",
+    "noTables": "Nenhuma tabela encontrada. Envie um CSV ou conecte e sincronize seu banco.",
+    "previous": "Anterior",
+    "next": "Próxima",
+    "page": "Página {{page}}",
+    "connect": "Enviar CSV ou conectar dados",
+    "mappingHelp": "Escolha a coluna correspondente a cada informação. Somente tipos compatíveis aparecem.",
+    "schemaError": "Não foi possível carregar as colunas. Confira a conexão e tente novamente.",
+    "optional": "Não usar (opcional)",
+    "required": "Selecione uma coluna (obrigatório)",
+    "noCompatible": "Nenhuma coluna tem o tipo necessário. Corrija os tipos na origem ou no CSV e sincronize a conexão.",
+    "status": "Filtrar por situação (opcional)",
+    "statusValue": "Situação que será incluída",
+    "statusHelp": "Digite o valor exato da origem, por exemplo: paid. As outras situações ficam de fora.",
+    "currency": "Moeda dos valores",
+    "noCurrency": "Sem símbolo de moeda",
+    "name": "Nome do dashboard",
+    "sourceSummary": "Tabela: {{table}}.",
+    "filterSummary": "Incluir somente {{column}} = {{value}}.",
+    "allStatuses": "Todas as situações serão incluídas.",
+    "currencySummary": "Formato: {{currency}}. Os valores não são convertidos.",
+    "limits": "Usa todo o histórico disponível. A tendência agrupa por mês; a tabela mostra os últimos 50 dias com registros; o ranking mostra até 10 grupos. Médias e somas ignoram valores nulos.",
+    "ready": "Mapeamento validado. Estes cartões serão criados:",
+    "createError": "Não foi possível concluir. Confira o mapeamento e a conexão e tente novamente.",
+    "check": "Validar mapeamento",
+    "checking": "Validando…",
+    "create": "Criar dashboard editável",
+    "creating": "Criando dashboard…",
+    "sales": {
+      "title": "Vendas",
+      "summary": "Volume de vendas, valor vendido e ticket médio.",
+      "grain": "Use uma tabela com uma linha por venda. Se houver várias linhas por pedido, consolide os dados antes.",
+      "date": "Data da venda",
+      "value": "Valor da venda",
+      "group": "Canal, vendedor ou categoria",
+      "definition": "Vendas = quantidade de linhas. Valor vendido = soma da coluna de valor. Ticket médio = média dos valores preenchidos, por linha. Não deduz impostos, custos, devoluções ou cancelamentos automaticamente.",
+      "labels": {
+        "count": "Vendas",
+        "sum": "Valor vendido",
+        "avg": "Ticket médio",
+        "kpis": "Indicadores de vendas",
+        "trend": "Valor vendido por mês",
+        "breakdown": "Valor vendido por grupo",
+        "detail": "Resumo diário de vendas"
+      }
+    },
+    "receivables": {
+      "title": "Contas a receber",
+      "summary": "Saldo em aberto e agenda de vencimentos.",
+      "grain": "Use uma linha por título e uma coluna com o saldo que ainda falta receber, já descontados os pagamentos.",
+      "date": "Data de vencimento",
+      "value": "Saldo em aberto",
+      "group": "Cliente ou carteira",
+      "definition": "Considera somente linhas com saldo maior que zero. Títulos em aberto = quantidade dessas linhas. Saldo a receber = soma dos saldos. Saldo médio = média por título. A agenda agrupa pelo vencimento; não representa uma previsão de caixa nem classifica atrasos.",
+      "labels": {
+        "count": "Títulos em aberto",
+        "sum": "Saldo a receber",
+        "avg": "Saldo médio",
+        "kpis": "Indicadores de recebíveis",
+        "trend": "Saldo por mês de vencimento",
+        "breakdown": "Saldo por grupo",
+        "detail": "Agenda de vencimentos"
+      }
+    },
+    "operations": {
+      "title": "Operações",
+      "summary": "Volume de atividades e duração média.",
+      "grain": "Use uma linha por atividade e durações na mesma unidade, por exemplo horas. Para medir só concluídas, configure o filtro de situação.",
+      "date": "Data da atividade",
+      "value": "Duração da atividade",
+      "group": "Equipe ou categoria",
+      "definition": "Atividades = quantidade de linhas incluídas. Duração média = média das durações preenchidas, na unidade da origem. Volume mensal conta atividades; o ranking compara duração média. Sem filtro de situação, atividades abertas também entram.",
+      "labels": {
+        "count": "Atividades",
+        "sum": "Duração total",
+        "avg": "Duração média",
+        "kpis": "Indicadores de operações",
+        "trend": "Atividades por mês",
+        "breakdown": "Duração média por grupo",
+        "detail": "Resumo diário de atividades"
+      }
+    },
+    "readerSource": "Origem para os leitores (opcional)",
+    "readerSourceExample": "Ex.: Vendas do ERP da empresa",
+    "readerNotesHint": "As definições geradas e esta origem aparecerão nas análises, inclusive em embeds e links públicos quando você compartilhar. Revise os textos abaixo antes de criar.",
+    "readerSourceMissing": "Ainda não informada pelo autor"
+  },
+  "solutions": {
+    "title": "Pacotes de soluções",
+    "description": "Leve uma solução pronta para outro cliente: modelos, análises, dashboards e suas dependências em um único arquivo.",
+    "exportTitle": "Exportar uma solução",
+    "exportHint": "Inclui o rascunho do dashboard e os destinos de navegação relacionados. O arquivo contém definições e SQL; conexões e credenciais ficam nesta instalação.",
+    "search": "Buscar dashboard",
+    "dashboard": "Dashboard de origem",
+    "chooseDashboard": "Selecione um dashboard",
+    "download": "Baixar pacote",
+    "importTitle": "Instalar ou atualizar uma solução",
+    "importHint": "Escolha um pacote para conferir seu conteúdo e associar cada conexão ao banco do cliente.",
+    "file": "Arquivo do pacote (.json)",
+    "counts": "{{models}} · {{widgets}} · {{dashboards}}",
+    "key": "Identificador da instalação",
+    "keyHint": "Use o mesmo identificador para atualizar esta solução. Use outro para criar uma cópia independente. Apenas letras minúsculas, números e hífens, até 80 caracteres.",
+    "mappingHint": "Escolha conexões com o mesmo mecanismo e a mesma estrutura de tabelas e campos. A revisão valida as definições sem executar consultas no banco de destino.",
+    "sourceLabel": "Destino de {{name}} ({{engine}})",
+    "chooseSource": "Selecione a conexão do cliente",
+    "review": "Revisar mudanças",
+    "reviewTitle": "Mudanças propostas",
+    "reviewHint": "A importação atualiza rascunhos. Conteúdo ausente do pacote é preservado; links públicos, permissões, alertas e agendamentos precisam de configuração no destino.",
+    "conflicts": "Resolva os conflitos no arquivo ou use outro identificador para instalar uma cópia independente.",
+    "adminOnly": "Um administrador precisa aplicar esta revisão.",
+    "apply": "Aplicar mudanças revisadas",
+    "success": "Solução instalada",
+    "successHint": "Abra os dashboards, confira os resultados e publique quando estiverem prontos.",
+    "failed": "Não foi possível concluir. Confira o arquivo, as conexões e suas permissões e tente novamente.",
+    "previous": "Anterior",
+    "next": "Próxima",
+    "kinds": {
+      "models": "Modelo",
+      "widgets": "Análise",
+      "dashboards": "Dashboard"
+    },
+    "statuses": {
+      "created": "Criar",
+      "updated": "Atualizar",
+      "unchanged": "Sem mudanças",
+      "conflict": "Conflito",
+      "unmanaged": "Preservar"
+    },
+    "reasons": {
+      "local_changes": "Este conteúdo foi alterado no destino desde a última importação. Suas alterações serão preservadas.",
+      "missing_resource": "O conteúdo instalado foi removido ou não está acessível. Restaure-o antes de atualizar.",
+      "invalid_definition": "Uma definição ou referência é inválida. Revise o pacote.",
+      "invalid_layout": "O layout contém uma configuração inválida. Revise o pacote.",
+      "source_change_unsupported": "Um modelo já instalado não pode trocar de conexão. Crie uma instalação independente.",
+      "review_stale": "O pacote ou o destino mudou após a revisão. Revise novamente antes de aplicar.",
+      "package_conflicts": "Há conflitos no pacote. Faça uma nova revisão.",
+      "engine_mismatch": "A conexão de destino usa outro mecanismo de banco de dados.",
+      "missing_source": "Associe todas as conexões antes de revisar.",
+      "unknown_source": "A associação contém uma conexão que não pertence ao pacote.",
+      "unknown_reference": "O pacote não inclui todas as dependências necessárias. Exporte novamente a solução completa.",
+      "package_too_large": "O pacote deve ter no máximo 8 MB.",
+      "invalid_json": "O arquivo não contém um pacote JSON válido.",
+      "invalid_document": "O formato do pacote é inválido.",
+      "invalid_mapping": "A associação de conexões é inválida.",
+      "unknown_keys": "O pacote contém propriedades não suportadas.",
+      "too_many_dependencies": "A solução excede o limite de dependências por pacote.",
+      "unsupported_version": "Esta versão de pacote não é suportada. Atualize o mad-dash antes de importar."
+    },
+    "changed": "Mudanças: {{fields}}",
+    "fields": {
+      "name": "Nome",
+      "description": "Descrição",
+      "fields": "Campos",
+      "metrics": "Métricas",
+      "tables": "Tabelas",
+      "joins": "Junções",
+      "sql": "SQL",
+      "params": "Parâmetros",
+      "status": "Status",
+      "kind": "Tipo",
+      "model": "Modelo",
+      "query": "Consulta",
+      "pivot": "Pivô",
+      "map": "Mapeamento",
+      "display": "Visual",
+      "limit": "Limite",
+      "layout": "Layout",
+      "filters": "Filtros",
+      "refresh": "Atualização automática",
+      "source": "Conexão",
+      "definition": "Definição do modelo"
+    },
+    "modelCount_one": "{{count}} modelo",
+    "modelCount_other": "{{count}} modelos",
+    "widgetCount_one": "{{count}} análise",
+    "widgetCount_other": "{{count}} análises",
+    "dashboardCount_one": "{{count}} dashboard",
+    "dashboardCount_other": "{{count}} dashboards"
+  },
+  "integration": {
+    "title": "Integre ao seu produto",
+    "description": "Prepare um dashboard para o portal dos seus clientes. Confira os parâmetros, ajuste a aparência e compare duas sessões com dados reais.",
+    "search": "Buscar dashboard",
+    "dashboard": "Dashboard publicado",
+    "choose": "Escolha um dashboard",
+    "draft": "rascunho",
+    "previous": "Anterior",
+    "next": "Próxima",
+    "failed": "Não foi possível carregar a integração. Confira o acesso e a publicação do dashboard e tente novamente.",
+    "loading": "Carregando…",
+    "publication_one": "Versão publicada {{version}} · {{count}} análise",
+    "publication_other": "Versão publicada {{version}} · {{count}} análises",
+    "coverageHint": "Escolha o parâmetro de texto que identifica o cliente. Ele precisa estar declarado e ser usado para filtrar os dados em cada consulta. A declaração abaixo não comprova o isolamento: confira os resultados de cada sessão.",
+    "parameter": "Parâmetro de cliente",
+    "chooseParameter": "Escolha um parâmetro",
+    "noParameters": "Nenhum parâmetro de texto declarado. Edite as análises, vincule o parâmetro ao filtro da consulta e publique novamente.",
+    "declared": "Declarado em todas as análises. Confira se cada consulta usa este parâmetro para restringir os dados.",
+    "missing": "Falta declarar este parâmetro em: {{names}}.",
+    "edit": "Abrir editor do dashboard",
+    "customerA": "Cliente A",
+    "customerB": "Cliente B",
+    "appearance": "Aparência no seu produto",
+    "mode": "Tema",
+    "light": "Claro",
+    "dark": "Escuro",
+    "accent": "Cor de destaque",
+    "language": "Idioma",
+    "previewHint": "Informe dois identificadores reais diferentes. A comparação cria duas sessões independentes de até 5 minutos, com o cliente fixado no servidor. Ao fechar, a plataforma tenta revogá-las imediatamente.",
+    "compare": "Comparar clientes",
+    "close": "Encerrar comparação",
+    "previewFailed": "A prévia não carregou ou expirou. Confira a configuração de origens do embed e inicie outra comparação.",
+    "starterTitle": "Exemplo completo: backend + React",
+    "starterHint": "Baixe um projeto com suas escolhas, o SDK e instruções de execução. O backend de demonstração oferece dois acessos locais; adapte a autenticação ao seu produto. Adicione o token de API apenas no arquivo .env do servidor.",
+    "download": "Baixar projeto de integração"
+  },
+  "demo": {
+    "eyebrow": "Demonstração interativa",
+    "title": "Entenda seu negócio com dados",
+    "description": "Experimente o Studio sem cadastro. Seu espaço começa com um painel de uma pequena empresa e dados fictícios em reais.",
+    "taskSales": "Veja vendas pagas, ticket médio e contas em atraso.",
+    "taskExplore": "Explore os vendedores e monte sua própria análise.",
+    "taskGoal": "Edite a meta de agosto e veja o resultado mudar.",
+    "lifetime": "A sessão dura {{minutes}} minutos. As alterações são temporárias; você pode recomeçar quando quiser. Não envie dados reais.",
+    "loading": "Preparando a demonstração…",
+    "configError": "Não foi possível verificar a disponibilidade da demonstração.",
+    "retry": "Tentar novamente",
+    "unavailable": "A demonstração sem cadastro não está habilitada nesta instalação.",
+    "resume": "Voltar ao meu painel",
+    "starting": "Preparando seu painel…",
+    "start": "Experimentar com dados de exemplo",
+    "busy": "A demonstração está ocupada. Aguarde um pouco e tente novamente.",
+    "startError": "Não foi possível preparar o exemplo. Tente novamente.",
+    "limits": "Conecte seus dados, convide o time e configure envios na sua própria instalação. Aqui, explore e edite os dados de exemplo.",
+    "install": "Instalar mad-dash",
+    "banner": "Seu espaço de teste",
+    "remaining": "Expira em {{minutes}} min",
+    "reset": "Recomeçar",
+    "resetTitle": "Recomeçar a demonstração?",
+    "resetDescription": "As alterações desta sessão serão descartadas. Você receberá um novo painel com os dados de exemplo.",
+    "resetConfirm": "Descartar alterações e recomeçar",
+    "resetError": "Não foi possível recomeçar. Sua sessão atual continua disponível.",
+    "cancel": "Continuar nesta sessão",
+    "ownInstallation": "Continue na sua própria instalação"
+  },
+  "operations": {
+    "nav": "Acompanhamento",
+    "title": "Saúde dos ambientes",
+    "subtitle": "Veja conexões, atualizações locais e entregas das organizações que autorizaram seu acompanhamento.",
+    "boundary": "O resumo inclui totais operacionais de toda a organização. Ao abrir um ambiente, suas permissões de acesso aos dados continuam valendo.",
+    "refresh": "Atualizar",
+    "manage": "Gerenciar autorização no ambiente atual",
+    "search": "Buscar organização",
+    "needReview": "para revisar",
+    "coverage": "{{count}} configurados · {{unknown}} sem verificação",
+    "openSignal": "Abrir {{signal}}",
+    "running": "{{count}} avaliações ou entregas em andamento",
+    "interpret": "Como interpretar e resolver",
+    "connectionHelp": "Conexões: o último teste registrou falha ou falta uma verificação nas últimas 24 horas. Abra a conexão e execute um novo teste. Este resumo não testa bancos em tempo real.",
+    "localHelp": "Atualizações locais: revise modelos com falha ou cuja cópia ultrapassou a idade máxima configurada. O sistema pode consultar a fonte como alternativa; isto não mede a idade dos dados dessa fonte.",
+    "deliveryHelp": "Alertas e relatórios: revise falhas, envios parciais, tentativas omitidas ou em andamento há mais de 15 minutos. Aceito pelo canal não confirma recebimento. Itens desativados ficam fora do resumo.",
+    "loadFailed": "Não foi possível atualizar o acompanhamento.",
+    "retry": "Tentar novamente",
+    "noMatches": "Nenhuma organização encontrada",
+    "searchHelp": "Ajuste a busca. Só aparecem organizações com autorização ativa.",
+    "emptyTitle": "Nenhum ambiente autorizado ainda",
+    "emptyHelp": "Um administrador precisa habilitar Acompanhamento operacional no seu cadastro em Configurações → Equipe. A autorização é específica por organização, inclusive para administradores.",
+    "total": "{{count}} organizações autorizadas",
+    "pagination": "Páginas do acompanhamento",
+    "previous": "Anterior",
+    "next": "Próxima",
+    "page": "Página {{page}}",
+    "refreshHint": "Atualiza a cada 30 segundos. Os números representam os últimos registros disponíveis; ausência de falhas não comprova funcionamento em tempo real. Em cada página, os problemas aparecem primeiro.",
+    "switchLabel": "Ambiente atual: {{name}}. Trocar ambiente",
+    "switchHint": "Salve suas alterações antes de trocar. A seleção muda somente nesta aba.",
+    "grantHelp": "Acompanhamento operacional compartilha totais de conexões, atualizações e entregas desta organização, inclusive recursos restritos. A autorização não libera consultas nem resultados.",
+    "grantFor": "Acompanhamento operacional para {{name}}",
+    "grantLabel": "Acompanhamento operacional",
+    "status": {
+      "attention": "Precisa de atenção",
+      "unverified": "Verificação pendente",
+      "recorded_ok": "Sem falhas registradas"
+    },
+    "signals": {
+      "connections": "Conexões",
+      "localUpdates": "Atualizações locais",
+      "alerts": "Alertas",
+      "reports": "Relatórios"
+    },
+    "coverage_other": "{{count}} configurados · {{unknown}} sem verificação",
+    "coverage_zero": "{{count}} configurados · {{unknown}} sem verificação",
+    "total_zero": "{{count}} organizações autorizadas",
+    "total_other": "{{count}} organizações autorizadas",
+    "coverage_one": "{{count}} configurado · {{unknown}} sem verificação",
+    "total_one": "{{count}} organização autorizada",
+    "currentWorkspace": "Ambiente: {{name}}",
+    "diagnostics": {
+      "back": "Voltar ao acompanhamento",
+      "title": "Diagnóstico do ambiente",
+      "boundary": "Você vê apenas recursos permitidos. Os totais da carteira incluem toda a organização e podem ser maiores.",
+      "category": "Categoria",
+      "state": "Situação",
+      "search": "Buscar recurso",
+      "failed": "Não foi possível carregar o diagnóstico. A autorização pode ter sido revogada. Atualize ou volte ao acompanhamento.",
+      "empty": "Nenhum recurso visível neste filtro",
+      "emptyHelp": "Experimente outra situação ou ajuste a busca. Uma lista vazia não comprova que todo o ambiente está sem falhas.",
+      "total": "{{count}} recursos visíveis neste filtro",
+      "total_one": "{{count}} recurso visível neste filtro",
+      "total_other": "{{count}} recursos visíveis neste filtro",
+      "total_zero": "{{count}} recursos visíveis neste filtro",
+      "reference": "Referência da rotina: {{reference}}",
+      "checkedAt": "Último registro: {{date}}",
+      "noTimestamp": "Sem data válida para o último registro.",
+      "open": "Abrir recurso",
+      "editAlerts": "Revisar alertas",
+      "editReports": "Revisar relatórios",
+      "recorded": "Atualiza a cada 30 segundos. Mostra registros existentes; abrir esta tela não testa conexões nem dispara entregas.",
+      "states": {
+        "attention": "Precisa de atenção",
+        "unverified": "Verificação pendente",
+        "running": "Em andamento",
+        "recorded_ok": "Sem falhas registradas",
+        "all": "Todas as situações"
+      },
+      "codes": {
+        "connection_failed": "O último teste falhou. Abra a conexão, revise a configuração e execute um novo teste.",
+        "connection_unverified": "Não há teste bem-sucedido válido nas últimas 24 horas. Abra a conexão e solicite uma nova verificação.",
+        "connection_ok": "O último teste foi bem-sucedido nas últimas 24 horas. Isso não garante disponibilidade agora.",
+        "local_failed": "A atualização da cópia local falhou. Abra o modelo e revise a atualização; consultas podem recorrer à fonte.",
+        "local_stale": "A cópia local ultrapassou a idade máxima permitida. Abra o modelo e revise o agendamento ou atualize a cópia.",
+        "local_unverified": "Não há atualização local bem-sucedida com data válida. Abra o modelo e verifique sua configuração.",
+        "local_ok": "A cópia está dentro da idade permitida. Isso não mede a idade dos dados na fonte.",
+        "delivery_failed": "A última execução falhou. Revise a rotina para identificar problemas de consulta, acesso ou canal de entrega.",
+        "delivery_partial": "A última entrega foi parcial. Revise canais e destinatários; confira o que foi aceito antes de enviar novamente.",
+        "delivery_skipped": "A última execução foi omitida. Revise os destinos habilitados e a configuração da rotina.",
+        "delivery_unavailable": "A rotina não conseguiu obter os dados necessários. Revise o indicador e o acesso de quem executa a rotina.",
+        "delivery_stalled": "A execução está sem conclusão há mais de 15 minutos ou tem data inválida. Peça ao administrador para verificar o worker e a fila antes de repetir.",
+        "delivery_running": "Há uma execução iniciada nos últimos 15 minutos. Aguarde e atualize o estado.",
+        "delivery_accepted": "O canal aceitou a última entrega. Isso não confirma recebimento nem que a próxima execução agendada ocorrerá.",
+        "delivery_quiet": "A última avaliação terminou sem precisar enviar. Isso não comprova o estado atual do agendador.",
+        "delivery_unverified": "Não há resultado válido visível para você. Pode não existir execução ou as permissões de dados podem impedir sua exibição.",
+        "alert_overdue": "A avaliação está atrasada em mais de 30 minutos, considerando o intervalo configurado entre alertas. Revise o agendador e a fila; o atraso não identifica qual processo parou.",
+        "report_overdue": "Passaram mais de 30 minutos do horário previsto sem registro de envio correspondente. Revise o agendador, a fila e a configuração da rotina antes de repetir."
+      }
+    },
+    "runtime": {
+      "title": "Saúde da instalação",
+      "subtitle": "Confira a atividade do agendador e dos workers, a última cópia registrada e o ensaio de restauração.",
+      "key": "Chave de métricas",
+      "access": "Use a chave MD_METRICS_TOKEN configurada pelo responsável pela instalação. O login do Studio não concede esse acesso. Deixe em branco apenas se a instalação autoriza seu endereço de rede. A chave fica somente na memória desta página.",
+      "connect": "Consultar processos",
+      "clear": "Limpar acesso e resultados",
+      "loading": "Consultando atividade registrada…",
+      "results": "Atividade registrada",
+      "observed": "Retrato consultado em {{date}}. Use Atualizar para consultar novamente.",
+      "scheduler": "Agendador",
+      "worker": "Worker · {{queue}}",
+      "lastSeen": "Último sinal: {{date}}",
+      "noTimestamp": "Nenhum horário válido disponível.",
+      "window": "Sinal considerado recente por até {{minutes}} minutos.",
+      "states": {
+        "recent": "Atividade recente",
+        "stale": "Sinal atrasado",
+        "unknown": "Sem informação"
+      },
+      "help": {
+        "stale": "Confira se o processo está em execução. Trabalhos longos e filas prioritárias também podem atrasar o próximo sinal.",
+        "unknown": "Confira se as métricas estão habilitadas no processo e se ele usa o mesmo armazenamento de métricas da aplicação. Ausência de sinal não confirma que o processo parou."
+      },
+      "sync": "Esta instalação executa tarefas de forma síncrona; não há worker separado a verificar.",
+      "limits": "Os sinais indicam atividade no instante consultado. Não comprovam a conclusão de tarefas, o funcionamento de todas as filas nem a entrega de alertas e relatórios. Os limites de 5 e 10 minutos são referências iniciais; considere a duração dos trabalhos ao investigar.",
+      "back": "Voltar à operação dos clientes",
+      "errors": {
+        "disabled": "As métricas não estão disponíveis nesta instalação. Peça ao responsável para habilitar MD_METRICS_ENABLED na aplicação, no agendador e nos workers.",
+        "unauthorized": "Acesso não autorizado. Confira a chave de métricas ou a autorização do seu endereço de rede e tente novamente.",
+        "failed": "Não foi possível consultar os processos. Confira a conexão e tente novamente. Os resultados anteriores e a chave foram removidos."
+      }
+    },
+    "recovery": {
+      "title": "Backup e restauração",
+      "backup": "Última cópia registrada",
+      "drill": "Ensaio associado à cópia",
+      "created": "Cópia criada em {{date}}",
+      "checked": "Arquivos conferidos em {{date}}",
+      "finished": "Ensaio concluído em {{date}}",
+      "window": "Prazo configurado: {{hours}} horas.",
+      "backupStates": {
+        "not_configured": "Acompanhamento não configurado",
+        "unknown": "Sem evidência válida",
+        "recent": "Cópia registrada recente",
+        "stale": "Cópia registrada antiga"
+      },
+      "backupHelp": {
+        "not_configured": "O responsável pela instalação pode gerar um relatório com deploy/recovery.py status e configurar MD_RECOVERY_STATUS_FILE. Não é necessário expor a pasta dos backups à aplicação.",
+        "unknown": "Confira o arquivo de status, a permissão de leitura e os prazos configurados. Ausência de informação não comprova que exista uma cópia utilizável.",
+        "recent": "Os arquivos dessa cópia passaram pela conferência registrada. Confira também o ensaio de restauração e mantenha uma cópia fora do host.",
+        "stale": "A cópia registrada ultrapassou o prazo configurado. Faça um novo backup e publique o status atualizado."
+      },
+      "drillStates": {
+        "unknown": "Sem ensaio associado",
+        "passed": "Ensaio aprovado",
+        "stale": "Ensaio aprovado, mas antigo",
+        "failed": "Ensaio não aprovado"
+      },
+      "drillHelp": {
+        "unknown": "Execute o ensaio de restauração dessa cópia e inclua o relatório ao publicar o status. Conferir arquivos, sozinho, não testa a recuperação.",
+        "passed": "O relatório associado a esta cópia registra aprovação das verificações do ensaio. Valide também um dashboard e suas permissões em homologação.",
+        "stale": "Repita o ensaio após mudanças de versão ou armazenamento e publique o novo relatório.",
+        "failed": "Revise o relatório privado do ensaio, corrija a causa e repita a verificação antes de depender dessa recuperação."
+      },
+      "limits": "Esta tela lê um relatório publicado pelo operador. Não verifica se a cópia ainda existe, não monitora armazenamento remoto e não substitui backups de bancos de clientes externos. Uma cópia recente e uma restauração testada são evidências diferentes."
     }
   }
 }

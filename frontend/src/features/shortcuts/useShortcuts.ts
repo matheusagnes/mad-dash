@@ -64,7 +64,7 @@ function isSequencePrefix(key: string): boolean {
  * `onAction` is optional and only used by tests; production dispatch goes
  * through the store's handler map so any screen can claim a binding.
  */
-export function useShortcuts(): void {
+export function useShortcuts(canEdit = true): void {
   const navigate = useNavigate();
   const setCheatSheetOpen = useShortcutStore((state) => state.setCheatSheetOpen);
 
@@ -83,6 +83,7 @@ export function useShortcuts(): void {
 
   const run = useCallback(
     (shortcut: ShortcutDef): boolean => {
+      if (shortcut.requiresEditor && !canEdit) return false;
       if (shortcut.id === 'cheatSheet') {
         setCheatSheetOpen(true);
         return true;
@@ -102,7 +103,7 @@ export function useShortcuts(): void {
 
       return false;
     },
-    [navigate, setCheatSheetOpen],
+    [navigate, setCheatSheetOpen, canEdit],
   );
 
   useEffect(() => {

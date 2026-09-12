@@ -27,9 +27,9 @@ export function hasChartSnapshot(root: HTMLElement | null | undefined): boolean 
 
 function snapshotFn(root: HTMLElement | null | undefined): (() => string) | null {
   if (!root) return null;
-  const node = (root.matches?.(CHART_NODE) ? root : root.querySelector(CHART_NODE)) as
-    | ChartExportHost
-    | null;
+  const node = (
+    root.matches?.(CHART_NODE) ? root : root.querySelector(CHART_NODE)
+  ) as ChartExportHost | null;
   const fn = node?.[CHART_EXPORT_PROP];
   return typeof fn === 'function' ? fn : null;
 }
@@ -41,6 +41,7 @@ async function rasterize(
   height: number,
   pixelRatio: number,
   backgroundColor: string,
+  caption = '',
 ): Promise<string> {
   const img = new Image();
   img.decoding = 'sync';
@@ -60,10 +61,35 @@ async function rasterize(
   canvas.height = h;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('canvas 2d context unavailable');
+  // Period goals carry their dates and denominator into the image. Wrap the
+  // visible caption rather than losing the reporting period when it is shared.
+  const font = `${12 * pixelRatio}px sans-serif`;
+  ctx.font = font;
+  const lines: string[] = [];
+  for (const paragraph of caption.split('\n').filter(Boolean)) {
+    let line = '';
+    for (const word of paragraph.split(/\s+/)) {
+      const next = line ? `${line} ${word}` : word;
+      if (line && ctx.measureText(next).width > w - 24 * pixelRatio) {
+        lines.push(line);
+        line = word;
+      } else line = next;
+    }
+    if (line) lines.push(line);
+  }
+  const lineHeight = 18 * pixelRatio;
+  const captionHeight = lines.length ? lines.length * lineHeight + 16 * pixelRatio : 0;
+  canvas.height = h + captionHeight;
   // Charts are drawn on transparency; a PNG pasted into a doc needs a ground.
   ctx.fillStyle = backgroundColor;
-  ctx.fillRect(0, 0, w, h);
-  ctx.drawImage(img, 0, 0, w, h);
+  ctx.fillRect(0, 0, w, canvas.height);
+  ctx.drawImage(img, 0, captionHeight, w, h);
+  ctx.font = font;
+  ctx.fillStyle = '#1f2937';
+  ctx.textBaseline = 'top';
+  lines.forEach((line, index) =>
+    ctx.fillText(line, 12 * pixelRatio, 8 * pixelRatio + index * lineHeight),
+  );
   return canvas.toDataURL('image/png');
 }
 
@@ -84,9 +110,21 @@ export async function chartToPng(
 ): Promise<string | null> {
   const snapshot = snapshotFn(root);
   if (!snapshot) return null;
-  const node = (root!.matches?.(CHART_NODE) ? root! : root!.querySelector(CHART_NODE)) as HTMLElement;
+  const node = (
+    root!.matches?.(CHART_NODE) ? root! : root!.querySelector(CHART_NODE)
+  ) as HTMLElement;
   const rect = node.getBoundingClientRect();
-  return rasterize(snapshot(), rect.width || 640, rect.height || 320, pixelRatio, backgroundColor);
+  const caption =
+    node.closest('.block-chart')?.querySelector<HTMLElement>('.block-goal-context')?.innerText ??
+    '';
+  return rasterize(
+    snapshot(),
+    rect.width || 640,
+    rect.height || 320,
+    pixelRatio,
+    backgroundColor,
+    caption,
+  );
 }
 
 /** Trigger the .png download in the browser. */

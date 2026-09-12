@@ -4,6 +4,7 @@ namespace App\Ai\Embed;
 
 use App\Exceptions\ApiException;
 use App\Models\Widget;
+use App\Services\Dashboards\DashboardFilterResolver;
 use App\Services\Dashboards\SpecSourceResolver;
 use App\Services\Embed\EmbedAssistantScope;
 use App\Services\Notifications\BlockTabulator;
@@ -72,14 +73,16 @@ class ScopedWidgetReader
 
         $frozen = $this->resolver->freeze($widget, $scope->version);
 
-        // The isolation primitive. Nothing between here and the renderer may
-        // touch this array.
-        $params = $scope->params($requestedParams);
-
-        $result = $this->renderer->render($frozen, $params, [
+        $renderContext = [
             'source' => $scope->channel === EmbedAssistantScope::CHANNEL_PUBLIC ? 'public' : 'embed',
             'dashboard_id' => $scope->dashboardId,
-        ]);
+            'dashboard_filter_values' => $requestedParams,
+            'dashboard_allowed_keys' => $scope->allowedParams,
+            'dashboard_locked_values' => $scope->lockedParams,
+        ];
+        $resolved = app(DashboardFilterResolver::class)->resolve($frozen, $requestedParams, $renderContext);
+        $params = $resolved['applied'];
+        $result = $this->renderer->render($frozen, $requestedParams, $renderContext);
 
         $block = is_array($result['block'] ?? null) ? $result['block'] : [];
 

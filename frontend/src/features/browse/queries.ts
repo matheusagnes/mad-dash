@@ -15,7 +15,13 @@ export const browseKeys = {
   all: ['browse'] as const,
   dataSources: () => [...browseKeys.all, 'datasources'] as const,
   tables: (filters: { datasource?: string; q?: string; page?: number }) =>
-    [...browseKeys.all, 'tables', filters.datasource ?? '', filters.q ?? '', filters.page ?? 1] as const,
+    [
+      ...browseKeys.all,
+      'tables',
+      filters.datasource ?? '',
+      filters.q ?? '',
+      filters.page ?? 1,
+    ] as const,
   preview: (address: TableAddress) =>
     [...browseKeys.all, 'preview', address.datasource, address.table] as const,
   profile: (address: TableAddress) =>
@@ -98,6 +104,7 @@ export function useGenerateXray() {
       void queryClient.invalidateQueries({ queryKey: ['dashboards'] });
       void queryClient.invalidateQueries({ queryKey: ['widgets'] });
       void queryClient.invalidateQueries({ queryKey: ['datasets'] });
+      void queryClient.invalidateQueries({ queryKey: ['onboarding'] });
     },
   });
 }

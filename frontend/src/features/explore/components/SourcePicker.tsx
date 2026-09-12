@@ -135,14 +135,18 @@ function TableList({ onPick }: { onPick: (source: ExploreSource) => void }) {
 
 export function SourcePicker({ onPick }: { onPick: (source: ExploreSource) => void }) {
   const { t } = useTranslation('explore');
+  const models = useDatasets();
+  const [chosenTab, setChosenTab] = useState<string | null>(null);
+  const activeTab =
+    chosenTab ?? (models.isSuccess && models.data.length === 0 ? 'tables' : 'models');
 
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <h2 className="text-lg font-semibold">{t('source.title')}</h2>
+        <h1 className="text-lg font-semibold">{t('source.title')}</h1>
         <p className="text-sm text-muted-foreground">{t('source.subtitle')}</p>
       </div>
-      <Tabs defaultValue="models">
+      <Tabs value={activeTab} onValueChange={setChosenTab}>
         <TabsList className="self-start">
           <TabsTrigger value="models">{t('source.models')}</TabsTrigger>
           <TabsTrigger value="tables">{t('source.tables')}</TabsTrigger>

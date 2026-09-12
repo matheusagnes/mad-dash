@@ -45,6 +45,7 @@ class DeleteDataset extends StudioTool implements Approvable
         $dataset = $this->datasetQuery()
             ->where('ulid', (string) $this->arg($request, 'datasetUlid'))
             ->firstOrFail();
+        $this->access()->assertResourceEditable($this->toolUser(), $dataset);
 
         $ulid = $dataset->ulid;
         $name = $dataset->name;

@@ -12,11 +12,14 @@ import { HttpResponse, http } from 'msw';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import i18n from '@/app/i18n';
 import { setupTestServer } from '@/test/msw';
+import { membership } from '@/test/membership';
 import { TableDetail } from '../components/TableDetail';
 import { XrayBanner } from '../components/XrayBanner';
 import { makePreview, makeProfile, renderWithProviders } from './test-utils';
 
-const server = setupTestServer();
+const server = setupTestServer(
+  http.get('*/api/v1/auth/me', () => HttpResponse.json({ data: membership() })),
+);
 
 const PREVIEW = '*/api/v1/browse/tables/preview';
 const PROFILE = '*/api/v1/browse/tables/profile';
@@ -51,6 +54,16 @@ beforeAll(async () => {
 });
 
 describe('TableDetail', () => {
+  it('lets readers inspect actual rows without offering content creation', async () => {
+    server.use(
+      http.get('*/api/v1/auth/me', () => HttpResponse.json({ data: membership('viewer') })),
+    );
+    previewHandlers();
+    renderWithProviders(<TableDetail address={ADDRESS} />);
+    expect(await screen.findByText('Primeiras 2 linhas')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Criar modelo' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Gerar dashboard/ })).not.toBeInTheDocument();
+  });
   it('shows the rows, the row estimate and the column profile', async () => {
     previewHandlers();
     renderWithProviders(<TableDetail address={ADDRESS} />);

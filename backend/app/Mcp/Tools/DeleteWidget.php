@@ -45,6 +45,7 @@ class DeleteWidget extends McpTool
         $widget = $this->widgetQuery()
             ->where('ulid', (string) $request->get('widgetUlid'))
             ->firstOrFail();
+        $this->access()->assertResourceEditable($this->toolUser(), $widget);
 
         app(WidgetWriter::class)->delete($widget);
 

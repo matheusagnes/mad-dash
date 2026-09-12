@@ -6,7 +6,7 @@
 // embed entry must never import from @/features (bundle isolation, enforced by
 // scripts/check-shared-css.mjs), so the contract is restated here. Only the
 // embed-specific `locked` flag on filter defs is new — locked filters come
-// from the token's `params` claim and are enforced server-side; the UI merely
+// from the token's `params` claim or absence from `allow`, enforced server-side; the UI merely
 // shows them read-only.
 import type { CardStyle } from '@/shared/blocks/card-style';
 import type { Block } from '@/shared/blocks/types';
@@ -86,8 +86,10 @@ export interface EmbedFilterDef {
   options?: EmbedFilterOption[];
   default?: string | number | boolean | Array<string | number | boolean>;
   required?: boolean;
-  /** Pinned by the embed token's `params` claim — read-only chip in the UI. */
+  /** Pinned by the token or not allow-listed — read-only chip in the UI. */
   locked?: boolean;
+  /** Read-only destinations have distinct token-pinned values. */
+  fixedPerWidget?: boolean;
 }
 
 export interface EmbedWidgetSummary {

@@ -17,7 +17,9 @@ Route::prefix('v1')->name('v1.')->group(function (): void {
 
     // Prometheus exposition. Disabled by default (404), token-gated when on.
     Route::get('metrics', [MetricsController::class, 'show'])->name('health.metrics');
+    Route::get('metrics/processes', [MetricsController::class, 'processes'])->name('health.processes');
 
+    require __DIR__.'/api/demo.php';
     require __DIR__.'/api/auth.php';
     require __DIR__.'/api/me.php';
     require __DIR__.'/api/organizations.php';
@@ -26,6 +28,7 @@ Route::prefix('v1')->name('v1.')->group(function (): void {
     require __DIR__.'/api/uploads.php';
     require __DIR__.'/api/datasets.php';
     require __DIR__.'/api/semantic-code.php';
+    require __DIR__.'/api/solution-packages.php';
     require __DIR__.'/api/widgets.php';
     require __DIR__.'/api/dashboards.php';
     require __DIR__.'/api/subscriptions.php';

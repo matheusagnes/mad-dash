@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Exceptions\ApiException;
+use App\Services\Access\ResourceWriteAuthorization;
 use App\Support\ErrorCodes;
 use App\Support\TenantContext;
 use Closure;
@@ -28,6 +29,8 @@ class EnsureOrganizationRole
                 'requiredRole' => $minimumRole,
             ]);
         }
+
+        app(ResourceWriteAuthorization::class)->request($request);
 
         return $next($request);
     }

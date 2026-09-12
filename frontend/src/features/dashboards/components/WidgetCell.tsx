@@ -6,8 +6,11 @@
 // hover toolbar (refresh / expand). Edit mode: ✕ in the corner + grip (drag
 // through the body, react-grid-layout). Skeleton while loading; error with
 // retry.
+import { ReaderInfo } from '@/shared/layout/ReaderInfo';
 import {
   CalendarPlus,
+  Move,
+  Clock3,
   Compass,
   GripVertical,
   Image as ImageIcon,
@@ -18,7 +21,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { useUiStore } from '@/app/ui-store';
@@ -38,6 +41,14 @@ import {
   DropdownMenuTrigger,
 } from '@/shared/ui/dropdown-menu';
 import { Skeleton } from '@/shared/ui/skeleton';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/shared/ui/dialog';
+import { ResultFreshness } from '@/features/widgets/components/ResultFreshness';
 import { MarkEventLauncher } from '@/features/timelines/components/MarkEventLauncher';
 import { eventDateAt, temporalAxisOf } from '@/features/timelines/lib/mark-event';
 import { useEditorStore } from '../editor-store';
@@ -51,7 +62,12 @@ import {
   tableRowHit,
   type DrillHit,
 } from '../lib/drill';
-import { activeFilterKeysForWidget, paramsForWidget, stableParamsKey } from '../lib/params';
+import {
+  activeFilterKeysForWidget,
+  paramsForWidget,
+  dashboardFiltersForWidget,
+  renderParamsKey,
+} from '../lib/params';
 import { useWidgetRender } from '../queries';
 import type { Block, PivotBlock, TableBlock } from '@/shared/blocks/types';
 import type { DashboardFilterDef, LayoutItem } from '../types';
@@ -112,6 +128,7 @@ function CellActions({
       {actions.map((action) => (
         <button
           key={action.key}
+          data-cell-action={action.key}
           type="button"
           className={cn(ACTION_BUTTON, action.className, '[@media(hover:none)]:hidden')}
           title={action.label}
@@ -134,9 +151,10 @@ function CellActions({
               // own top — a pivot's sticky header row, for one. The reach is
               // restored with an inset-expanding ::after, the same trick
               // `.blk-hint-btn` uses in blocks-studio.css.
-              'hidden [@media(hover:none)]:grid [@media(hover:none)]:relative',
+              'hidden [@media(hover:none)]:relative [@media(hover:none)]:grid',
               "[@media(hover:none)]:h-8 [@media(hover:none)]:w-8 [@media(hover:none)]:after:absolute [@media(hover:none)]:after:-inset-1.5 [@media(hover:none)]:after:content-['']",
             )}
+            data-cell-action="menu"
             title={menuLabel}
             aria-label={menuLabel}
           >
@@ -186,9 +204,19 @@ interface Props {
   editMode: boolean;
   onExpand?: (widgetUlid: string) => void;
   onRemove?: (widgetUlid: string) => void;
+  onArrange?: () => void;
 }
 
-export function WidgetCell({ item, dashUlid, filterDefs, editMode, onExpand, onRemove }: Props) {
+export function WidgetCell({
+  item,
+  dashUlid,
+  filterDefs,
+  editMode,
+  onExpand,
+  onRemove,
+  onArrange,
+}: Props) {
+  const [dataDetailsOpen, setDataDetailsOpen] = useState(false);
   const { t, i18n } = useTranslation('dash');
   const { t: tHelp } = useTranslation('help');
   const { t: tTimelines } = useTranslation('timelines');
@@ -202,10 +230,8 @@ export function WidgetCell({ item, dashUlid, filterDefs, editMode, onExpand, onR
   const setWidgetUlid = useChatStore((s) => s.setWidgetUlid);
   const prefill = useChatStore((s) => s.prefill);
 
-  const params = useMemo(
-    () => paramsForWidget(filterDefs, filterValues, item),
-    [filterDefs, filterValues, item],
-  );
+  const dashboardFilters = dashboardFiltersForWidget(filterDefs, filterValues, item);
+  const params = paramsForWidget(filterDefs, filterValues, item);
   // The editor draws the DRAFT layout, so its cells must render from the
   // draft too (?mode=draft) — otherwise a widget added since the last publish
   // is drawn and then 404s ("not part of the published dashboard version").
@@ -214,9 +240,10 @@ export function WidgetCell({ item, dashUlid, filterDefs, editMode, onExpand, onR
   const query = useWidgetRender(
     item.widget,
     params,
-    stableParamsKey(params),
+    renderParamsKey(params, dashboardFilters),
     dashUlid,
     editMode ? 'draft' : undefined,
+    dashboardFilters,
   );
 
   // Drill wiring (view mode only — edit mode clicks belong to the grid).
@@ -275,10 +302,14 @@ export function WidgetCell({ item, dashUlid, filterDefs, editMode, onExpand, onR
           }
           if (temporalLabels) setMarkAt(eventDateAt(temporalLabels, p.dataIndex));
         },
-        onPivotCellClick: (info: { rowPath: string[]; colPath: string[] }) =>
-          applyHit(pivotHit(block as PivotBlock, info)),
-        onTableRowClick: (rowIndex: number) =>
-          applyHit(tableRowHit(block as TableBlock, rowIndex)),
+        ...(drill
+          ? {
+              onPivotCellClick: (info: { rowPath: string[]; colPath: string[] }) =>
+                applyHit(pivotHit(block as PivotBlock, info)),
+              onTableRowClick: (rowIndex: number) =>
+                applyHit(tableRowHit(block as TableBlock, rowIndex)),
+            }
+          : {}),
       }
     : {};
 
@@ -311,85 +342,109 @@ export function WidgetCell({ item, dashUlid, filterDefs, editMode, onExpand, onR
   // Every toolbar entry, in one list: `CellActions` renders it as icon
   // buttons on a hover device and as an overflow menu on touch, so the two
   // form factors can never drift apart.
-  const actions: CellAction[] = editMode
-    ? [
-        {
-          key: 'ask',
-          label: t('assistant:widgetActions.ask'),
-          icon: <Sparkles aria-hidden className="h-3 w-3" />,
-          onSelect: askAssistant,
-        },
-        {
-          key: 'edit',
-          label: t('assistant:widgetActions.edit'),
-          icon: <Pencil aria-hidden className="h-3 w-3" />,
-          onSelect: () => void navigate(`/widgets/${item.widget}/edit`),
-        },
-        {
-          key: 'remove',
-          label: t('widget.remove'),
-          icon: <X aria-hidden className="h-3.5 w-3.5" />,
-          onSelect: () => onRemove?.(item.widget),
-          className: 'hover:text-destructive',
-        },
-      ]
-    : [
-        {
-          key: 'ask',
-          label: t('assistant:widgetActions.ask'),
-          icon: <Sparkles aria-hidden className="h-3 w-3" />,
-          onSelect: askAssistant,
-        },
-        {
-          key: 'refresh',
-          label: t('widget.refresh'),
-          icon: (
-            <RefreshCw aria-hidden className={cn('h-3 w-3', query.isFetching && 'animate-spin')} />
-          ),
-          onSelect: () => void query.refetch(),
-        },
-        // Ad-hoc exploration seeded with THIS widget's spec — the natural
-        // next move after "why is that number like that?".
-        {
-          key: 'explore',
-          label: t('explore:fromWidget.action'),
-          icon: <Compass aria-hidden className="h-3 w-3" />,
-          onSelect: () => void navigate(`/explore?widget=${item.widget}`),
-        },
-        // Discoverable twin of the click-a-point path: same dialog, the
-        // chart's LAST bucket pre-filled ("what happened just now?").
-        ...(temporalLabels
-          ? [
-              {
-                key: 'mark',
-                label: tTimelines('actions.markHere'),
-                icon: <CalendarPlus aria-hidden className="h-3 w-3" />,
-                onSelect: () => setMarkAt(eventDateAt(temporalLabels, temporalLabels.length - 1)),
-              },
-            ]
-          : []),
-        ...(canExportPng
-          ? [
-              {
-                key: 'png',
-                label: t('widget.exportPng'),
-                icon: <ImageIcon aria-hidden className="h-3 w-3" />,
-                onSelect: exportPng,
-              },
-            ]
-          : []),
-        ...(onExpand
-          ? [
-              {
-                key: 'expand',
-                label: t('widget.expand'),
-                icon: <Maximize2 aria-hidden className="h-3 w-3" />,
-                onSelect: () => onExpand(item.widget),
-              },
-            ]
-          : []),
-      ];
-
+  const actions: CellAction[] = [
+    ...(editMode
+      ? [
+          {
+            key: 'ask',
+            label: t('assistant:widgetActions.ask'),
+            icon: <Sparkles aria-hidden className="h-3 w-3" />,
+            onSelect: askAssistant,
+          },
+          {
+            key: 'edit',
+            label: t('assistant:widgetActions.edit'),
+            icon: <Pencil aria-hidden className="h-3 w-3" />,
+            onSelect: () => void navigate(`/widgets/${item.widget}/edit`),
+          },
+          ...(onArrange
+            ? [
+                {
+                  key: 'arrange',
+                  label: t('geometry.title'),
+                  icon: <Move aria-hidden className="h-3 w-3" />,
+                  onSelect: onArrange,
+                },
+              ]
+            : []),
+          {
+            key: 'remove',
+            label: t('widget.remove'),
+            icon: <X aria-hidden className="h-3.5 w-3.5" />,
+            onSelect: () => onRemove?.(item.widget),
+            className: 'hover:text-destructive',
+          },
+        ]
+      : [
+          {
+            key: 'ask',
+            label: t('assistant:widgetActions.ask'),
+            icon: <Sparkles aria-hidden className="h-3 w-3" />,
+            onSelect: askAssistant,
+          },
+          {
+            key: 'refresh',
+            label: t('widget.refresh'),
+            icon: (
+              <RefreshCw
+                aria-hidden
+                className={cn('h-3 w-3', query.isFetching && 'animate-spin')}
+              />
+            ),
+            onSelect: () => void query.refetch(),
+          },
+          // Ad-hoc exploration seeded with THIS widget's spec — the natural
+          // next move after "why is that number like that?".
+          {
+            key: 'explore',
+            label: t('explore:fromWidget.action'),
+            icon: <Compass aria-hidden className="h-3 w-3" />,
+            onSelect: () => void navigate(`/explore?widget=${item.widget}`),
+          },
+          // Discoverable twin of the click-a-point path: same dialog, the
+          // chart's LAST bucket pre-filled ("what happened just now?").
+          ...(temporalLabels
+            ? [
+                {
+                  key: 'mark',
+                  label: tTimelines('actions.markHere'),
+                  icon: <CalendarPlus aria-hidden className="h-3 w-3" />,
+                  onSelect: () => setMarkAt(eventDateAt(temporalLabels, temporalLabels.length - 1)),
+                },
+              ]
+            : []),
+          ...(canExportPng
+            ? [
+                {
+                  key: 'png',
+                  label: t('widget.exportPng'),
+                  icon: <ImageIcon aria-hidden className="h-3 w-3" />,
+                  onSelect: exportPng,
+                },
+              ]
+            : []),
+          ...(onExpand
+            ? [
+                {
+                  key: 'expand',
+                  label: t('widget.expand'),
+                  icon: <Maximize2 aria-hidden className="h-3 w-3" />,
+                  onSelect: () => onExpand(item.widget),
+                },
+              ]
+            : []),
+        ]),
+    ...(query.data
+      ? [
+          {
+            key: 'data-details',
+            label: t('widget.dataDetails'),
+            icon: <Clock3 aria-hidden className="h-3 w-3" />,
+            onSelect: () => setDataDetailsOpen(true),
+          },
+        ]
+      : []),
+  ];
 
   return (
     // data-widget is how a whole-dashboard export (PDF) finds THIS cell's
@@ -492,7 +547,7 @@ export function WidgetCell({ item, dashUlid, filterDefs, editMode, onExpand, onR
             the query came back empty; the filter state (session values only,
             never the document's defaults) tells us whether the reader can do
             something about it. */}
-        {query.data && emptyReason !== null && (
+        {query.data && !query.isError && emptyReason !== null && (
           <div className="flex h-full flex-col items-center justify-center gap-1.5 p-4 text-center">
             <p className="text-xs font-medium text-foreground">
               {tHelp(
@@ -516,7 +571,7 @@ export function WidgetCell({ item, dashUlid, filterDefs, editMode, onExpand, onR
           </div>
         )}
         <MarkEventLauncher at={markAt} onClose={() => setMarkAt(null)} />
-        {query.data && emptyReason === null && (
+        {query.data && !query.isError && emptyReason === null && (
           <BlockRenderer
             block={applyCardStyle(
               hideTitle ? query.data.block : withoutTitle(query.data.block),
@@ -526,6 +581,29 @@ export function WidgetCell({ item, dashUlid, filterDefs, editMode, onExpand, onR
           />
         )}
       </div>
+      {dataDetailsOpen && (
+        <Dialog open onOpenChange={setDataDetailsOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{t('widget.dataDetails')}</DialogTitle>
+              <DialogDescription className="break-words">
+                {query.data?.widget.name}
+              </DialogDescription>
+            </DialogHeader>
+            <ResultFreshness meta={query.data?.meta} />
+            {query.data && !query.isError && <ReaderInfo block={query.data.block} notes={query.data.meta.readerNotes} expanded />}
+            {!query.data?.meta.generatedAt && !query.data?.meta.materializedAt && (
+              <p className="text-sm">{t('widget.unknownTime')}</p>
+            )}
+            <p className="text-sm text-muted-foreground">{t('widget.dataDetailsHint')}</p>
+            {query.isError && (
+              <p role="alert" className="text-sm text-destructive">
+                {t('widget.lastRefreshFailed')}
+              </p>
+            )}
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   );
 }

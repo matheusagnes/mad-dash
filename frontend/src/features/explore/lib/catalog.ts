@@ -82,6 +82,7 @@ export function catalogFromTable(table: SchemaTable): CatalogItem[] {
       label: 'Rows',
       type: 'number',
       origin: '__metrics__',
+      metric: { name: countName, label: 'Rows', agg: 'count', field: '*' },
     });
   }
 
@@ -97,6 +98,7 @@ export function catalogFromTable(table: SchemaTable): CatalogItem[] {
         label: `${agg.charAt(0).toUpperCase()}${agg.slice(1)} ${field.label.charAt(0).toLowerCase()}${field.label.slice(1)}`,
         type: 'number',
         origin: '__metrics__',
+        metric: { name, label: `${agg} ${field.label}`, agg, field: field.name },
       });
     }
   }
@@ -107,6 +109,29 @@ export function catalogFromTable(table: SchemaTable): CatalogItem[] {
 /** The catalog of a saved model. */
 export function catalogFromDataset(dataset: Dataset | null | undefined): CatalogItem[] {
   return dataset ? catalogFromDefinition(dataset.definition) : [];
+}
+
+/** Localize generated labels only. Saved semantic-model names belong to their author. */
+export function localizedTableCatalog(
+  items: CatalogItem[],
+  t: (key: string, options?: Record<string, unknown>) => string,
+): CatalogItem[] {
+  return items.map((item) =>
+    item.kind === 'metric' && item.metric
+      ? {
+          ...item,
+          label:
+            item.metric.field === '*'
+              ? t('guided.rows')
+              : t(`guided.aggregations.${item.metric.agg}`, {
+                  field:
+                    items.find(
+                      (field) => field.kind === 'field' && field.name === item.metric?.field,
+                    )?.label ?? item.metric.field,
+                }),
+        }
+      : item,
+  );
 }
 
 /** Catalog → result columns, so the viz registry can type-check a dimension. */

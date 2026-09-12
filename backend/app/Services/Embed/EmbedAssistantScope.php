@@ -3,6 +3,7 @@
 namespace App\Services\Embed;
 
 use App\Models\DashboardVersion;
+use App\Services\Dashboards\DashboardFilterResolver;
 
 /**
  * Everything the embedded assistant is allowed to see, frozen into one value
@@ -99,7 +100,11 @@ final readonly class EmbedAssistantScope
     {
         $out = [];
 
-        foreach ($this->filters as $filter) {
+        $visible = app(DashboardFilterResolver::class)->describe(
+            ['layout' => $this->version->snapshot['layout'] ?? [], 'filters' => $this->filters],
+            $this->allowedParams, $this->lockedParams,
+        );
+        foreach ($visible as $filter) {
             if (! is_array($filter)) {
                 continue;
             }
@@ -109,8 +114,8 @@ final readonly class EmbedAssistantScope
                 continue;
             }
 
-            $locked = array_key_exists($key, $this->lockedParams);
-            $adjustable = in_array($key, $this->allowedParams, true);
+            $locked = $filter['locked'];
+            $adjustable = ! $locked;
 
             $entry = [
                 'key' => $key,

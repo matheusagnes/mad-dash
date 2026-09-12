@@ -13,10 +13,12 @@
 // checks here is what a viewer gets. Editing stays desktop-first: drag and
 // resize are disabled in a reflowed grid (and layout changes are ignored)
 // because the positions on screen are derived, not authored — persisting them
-// would rewrite the desktop document from a phone preview.
+// would rewrite the desktop document from a phone preview. The position/size
+// dialog edits source coordinates on any device. Authored gaps are preserved;
+// dragging/resizing into occupied space cannot displace other cards.
 import { LayoutDashboard, Plus, Type } from 'lucide-react';
 import { useMemo } from 'react';
-import { GridLayout, useContainerWidth, type Layout } from 'react-grid-layout';
+import { GridLayout, noCompactor, useContainerWidth, type Layout } from 'react-grid-layout';
 import 'react-grid-layout/css/styles.css';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/cn';
@@ -27,6 +29,8 @@ import { fromGridLayout, GRID_MARGIN, GRID_ROW_HEIGHT, isTextItem, itemKey } fro
 import type { AnyLayoutItem, DashboardFilterDef, LayoutDoc, TextItem } from '../types';
 import { TextCell } from './TextCell';
 import { WidgetCell } from './WidgetCell';
+
+const authoredCompactor = { ...noCompactor, preventCollision: true };
 
 interface Props {
   dashUlid: string;
@@ -49,6 +53,7 @@ interface Props {
   onRemove?: (widgetUlid: string) => void;
   onTextChange?: (id: string, patch: Partial<Pick<TextItem, 'text' | 'variant'>>) => void;
   onTextRemove?: (id: string) => void;
+  onArrange?: (item: AnyLayoutItem) => void;
 }
 
 export function Canvas({
@@ -65,6 +70,7 @@ export function Canvas({
   onRemove,
   onTextChange,
   onTextRemove,
+  onArrange,
 }: Props) {
   const { t } = useTranslation('dash');
   const { t: tHelp } = useTranslation('help');
@@ -157,6 +163,7 @@ export function Canvas({
         <>
           {mounted && (
             <GridLayout
+              compactor={authoredCompactor}
               width={width}
               layout={cells.map(({ item, x, y, w, h }) => ({ i: itemKey(item), x, y, w, h }))}
               gridConfig={{
@@ -175,13 +182,19 @@ export function Canvas({
               onLayoutChange={handleLayoutChange}
             >
               {cells.map(({ item }) => (
-                <div key={itemKey(item)}>
+                <div
+                  key={itemKey(item)}
+                  data-layout-key={itemKey(item)}
+                  tabIndex={-1}
+                  className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+                >
                   {isTextItem(item) ? (
                     <TextCell
                       item={item}
                       editMode={interactive}
                       onChange={onTextChange}
                       onRemove={onTextRemove}
+                      onArrange={editMode && onArrange ? () => onArrange(item) : undefined}
                     />
                   ) : (
                     <WidgetCell
@@ -191,6 +204,7 @@ export function Canvas({
                       editMode={editMode}
                       onExpand={onExpand}
                       onRemove={onRemove}
+                      onArrange={editMode && onArrange ? () => onArrange(item) : undefined}
                     />
                   )}
                 </div>

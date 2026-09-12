@@ -1,11 +1,18 @@
 import { screen } from '@testing-library/react';
 import { HttpResponse, http } from 'msw';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '@/app/i18n';
 import { setupTestServer } from '@/test/msw';
 import { DatasourceListPage } from '../pages/DatasourceListPage';
 import { makeDatasource } from './fixtures';
 import { renderWithProviders } from './test-utils';
+import { useCurrentRole } from '@/features/organizations/queries';
+
+vi.mock('@/features/organizations/queries', () => ({ useCurrentRole: vi.fn() }));
+
+beforeEach(() => {
+  vi.mocked(useCurrentRole).mockReturnValue({ role: 'editor', isAdmin: false, isPending: false });
+});
 
 const server = setupTestServer();
 
@@ -14,6 +21,30 @@ beforeAll(async () => {
 });
 
 describe('DatasourceListPage', () => {
+  it('keeps the viewer empty state free of actions that require an editor', async () => {
+    vi.mocked(useCurrentRole).mockReturnValue({ role: 'viewer', isAdmin: false, isPending: false });
+    server.use(http.get('*/api/v1/datasources', () => HttpResponse.json({ data: [] })));
+    renderWithProviders(<DatasourceListPage />);
+    expect(await screen.findByText('Nenhuma conexão')).toBeInTheDocument();
+    expect(screen.getByText(/Peça a um administrador/)).toBeVisible();
+    expect(
+      screen.queryByRole('link', { name: /Conectar banco|Nova conexão/ }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Enviar planilha/ })).not.toBeInTheDocument();
+  });
+
+  it('keeps allowed connections reachable for readers', async () => {
+    vi.mocked(useCurrentRole).mockReturnValue({ role: 'viewer', isAdmin: false, isPending: false });
+    server.use(
+      http.get('*/api/v1/datasources', () => HttpResponse.json({ data: [makeDatasource()] })),
+    );
+    renderWithProviders(<DatasourceListPage />);
+    expect(await screen.findByRole('link', { name: /Produção/ })).toHaveAttribute(
+      'href',
+      '/connections/01J00000000000000000000001',
+    );
+    expect(screen.queryByRole('button', { name: /Enviar planilha/ })).not.toBeInTheDocument();
+  });
   it('renders a card per datasource from the API', async () => {
     server.use(
       http.get('*/api/v1/datasources', () =>
@@ -94,6 +125,6 @@ describe('DatasourceListPage', () => {
     // …plus the "why would I want one" sentence and the cheaper way in: a
     // spreadsheet needs no host, no port and no credentials.
     expect(screen.getByText(/Uma conexão é o acesso de leitura ao seu banco/)).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: /Enviar CSV/ }).length).toBeGreaterThan(1);
+    expect(screen.getAllByRole('button', { name: /Enviar planilha/ }).length).toBeGreaterThan(1);
   });
 });

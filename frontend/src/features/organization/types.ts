@@ -10,6 +10,7 @@ export type AssignableRole = 'admin' | 'editor' | 'viewer';
 export const ASSIGNABLE_ROLES: AssignableRole[] = ['admin', 'editor', 'viewer'];
 
 export interface OrganizationMember {
+  operationalMonitoring?: boolean;
   ulid: string;
   name: string;
   email: string;

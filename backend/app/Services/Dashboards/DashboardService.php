@@ -4,8 +4,10 @@ namespace App\Services\Dashboards;
 
 use App\Exceptions\ApiException;
 use App\Models\Dashboard;
+use App\Services\Access\AccessPolicy;
 use App\Support\ErrorCodes;
 use App\Support\TenantContext;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
@@ -54,6 +56,10 @@ class DashboardService
      */
     public function update(Dashboard $dashboard, array $attributes): Dashboard
     {
+        if ($actor = Auth::user()) {
+            app(AccessPolicy::class)->assertResourceEditable($actor, $dashboard);
+        }
+
         if (array_key_exists('name', $attributes)) {
             // The slug is a stable identifier — renaming does not re-slug.
             $dashboard->name = $attributes['name'];

@@ -59,6 +59,7 @@ class SqlProbeRunner
         try {
             $result = $this->runner->run($dataSource, $wrapped, $bindings, [
                 'source' => 'preview',
+                'user' => $user,
                 'user_id' => $user?->id,
             ]);
         } catch (Throwable $e) {

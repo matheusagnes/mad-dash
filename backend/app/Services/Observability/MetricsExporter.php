@@ -135,15 +135,7 @@ class MetricsExporter
     /** @return list<string> */
     private function queues(): array
     {
-        $configured = config('mad-dash.observability.metrics.queues', ['default']);
-
-        if (is_string($configured)) {
-            $configured = array_map(trim(...), explode(',', $configured));
-        }
-
-        $queues = array_values(array_filter(array_map(strval(...), (array) $configured)));
-
-        return $queues === [] ? ['default'] : $queues;
+        return MetricsCatalog::queues(config('mad-dash.observability.metrics.queues', ['default']));
     }
 
     /** Histogram/summary suffixes belong to the parent metric family. */

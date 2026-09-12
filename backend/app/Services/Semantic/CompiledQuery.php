@@ -40,5 +40,6 @@ final class CompiledQuery
         public readonly array $warnings = [],
         public readonly bool $fanoutSafe = true,
         public readonly array $deduplicatedAliases = [],
+        public readonly ?string $rowScopeFingerprint = null,
     ) {}
 }

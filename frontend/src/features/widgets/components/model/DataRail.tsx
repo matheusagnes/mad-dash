@@ -13,15 +13,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useDraggable } from '@dnd-kit/core';
-import {
-  Calendar,
-  Check,
-  ChevronsUpDown,
-  Database,
-  Hash,
-  ToggleLeft,
-  Type,
-} from 'lucide-react';
+import { Calendar, Check, ChevronsUpDown, Database, Hash, ToggleLeft, Type } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import type { Dataset } from '@/features/datasets/types';
@@ -43,6 +35,7 @@ import { useBuilderStore } from '../../builder-store';
 import { modelDefaultWell, type WellId } from '../../lib/field-compat';
 import {
   CALCULATED_ORIGIN,
+  QUERY_ORIGIN,
   catalogFromDefinition,
   searchCatalog,
   type CatalogItem,
@@ -202,10 +195,7 @@ export function DataRail({
             ...pivot.cols.map((c) => c.field),
             ...pivot.values.map((v) => v.metric),
           ])
-        : new Set([
-            ...model.dimensions.map((d) => d.field),
-            ...model.metrics.map((m) => m.ref),
-          ]),
+        : new Set([...model.dimensions.map((d) => d.field), ...model.metrics.map((m) => m.ref)]),
     [kind, model, pivot],
   );
 
@@ -223,6 +213,7 @@ export function DataRail({
 
   const groupTitle = (origin: string): string => {
     if (origin === '__metrics__') return t('dataRail.metricsGroup');
+    if (origin === QUERY_ORIGIN) return t('dataRail.queryGroup');
     if (origin === CALCULATED_ORIGIN) return t('dataRail.calculatedGroup');
     return origin;
   };

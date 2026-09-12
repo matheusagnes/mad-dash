@@ -66,6 +66,8 @@ class AppServiceProvider extends ServiceProvider
      */
     private function registerRateLimiters(): void
     {
+        RateLimiter::for('md-demo', fn (Request $request) => Limit::perMinute(max(1, min(10, (int) config('demo.starts_per_minute', 3))))->by('demo:'.$request->ip()));
+
         // 5/min per IP is the production default: it is the credential-stuffing
         // budget, and login/register/invitation-accept all share it. It is a
         // knob only so an e2e run (which legitimately signs in several times a

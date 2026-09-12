@@ -29,13 +29,7 @@ import {
 } from '@/shared/ui/dialog';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
 import { useExploreSchema } from '../queries';
 import { adhocDefinition, widgetPayloadFor } from '../lib/save';
 import type { ExploreQuestion } from '../types';
@@ -74,7 +68,9 @@ export function SaveQuestionDialog({
       let datasetUlid = question.source.datasetUlid;
 
       if (promoting) {
-        const table = schema.data?.schema.tables.find((entry) => entry.name === question.source.table);
+        const table = schema.data?.schema.tables.find(
+          (entry) => entry.name === question.source.table,
+        );
         if (!table || question.source.dataSourceUlid === null) {
           throw new ApiError(0, 'explore.table_unavailable', t('save.tableUnavailable'));
         }
@@ -116,7 +112,9 @@ export function SaveQuestionDialog({
         <DialogHeader>
           <DialogTitle>{t('save.title')}</DialogTitle>
           <DialogDescription>
-            {promoting ? t('save.promoteHint', { table: question.source.table ?? '' }) : t('save.hint')}
+            {promoting
+              ? t('save.promoteHint', { table: question.source.table ?? '' })
+              : t('save.hint')}
           </DialogDescription>
         </DialogHeader>
 

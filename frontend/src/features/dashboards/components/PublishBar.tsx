@@ -26,6 +26,7 @@ import { PublishModal } from './PublishModal';
 interface Props {
   /** The DRAFT document (edit page). */
   dashboard: Dashboard;
+  beforePublish: () => Promise<boolean>;
 }
 
 function namesFrom(
@@ -38,7 +39,7 @@ function namesFrom(
   return names;
 }
 
-export function PublishBar({ dashboard }: Props) {
+export function PublishBar({ dashboard, beforePublish }: Props) {
   const { t } = useTranslation('dash');
   const [expanded, setExpanded] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
@@ -134,6 +135,7 @@ export function PublishBar({ dashboard }: Props) {
         open={modalOpen}
         onOpenChange={setModalOpen}
         dashboardUlid={dashboard.ulid}
+        beforePublish={beforePublish}
         firstVersion={publishedVersion === null}
         changes={changes}
         changesState={state}

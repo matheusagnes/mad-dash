@@ -103,7 +103,12 @@ describe('a saved widget, re-opened as a question', () => {
   it('falls back to the table viz for a display explore cannot show', () => {
     const question = questionFromWidget(
       widget({
-        query: { dimensions: [{ field: 'country' }], metrics: ['revenue'], filters: [], orderBy: [] },
+        query: {
+          dimensions: [{ field: 'country' }],
+          metrics: ['revenue'],
+          filters: [],
+          orderBy: [],
+        },
         display: { type: 'funnel', style: {} },
       }),
       makeId,
@@ -115,7 +120,10 @@ describe('a saved widget, re-opened as a question', () => {
   it('refuses a SQL widget instead of opening something broken', () => {
     expect(
       questionFromWidget(
-        widget({ sql: 'select 1', params: [], display: { type: 'table', style: {} } }, { kind: 'sql' }),
+        widget(
+          { sql: 'select 1', params: [], display: { type: 'table', style: {} } },
+          { kind: 'sql' },
+        ),
         makeId,
       ),
     ).toBeNull();
@@ -145,7 +153,15 @@ describe('a click on the result', () => {
   it('does not add a filter that is already there', () => {
     const withFilter: ExploreStep[] = [
       ...base.steps,
-      { id: 'd', kind: 'filter', field: 'country', fieldType: 'string', op: '=', value: 'BR', value2: '' },
+      {
+        id: 'd',
+        kind: 'filter',
+        field: 'country',
+        fieldType: 'string',
+        op: '=',
+        value: 'BR',
+        value2: '',
+      },
     ];
 
     expect(filterStepsFromHit({ country: 'BR' }, CATALOG, withFilter)).toEqual([]);
@@ -159,9 +175,9 @@ describe('a click on the result', () => {
     expect(detail.steps.filter((step) => step.kind === 'filter')).toHaveLength(1);
     // The row limit the user set survives the jump.
     expect(detail.steps.filter((step) => step.kind === 'limit')).toHaveLength(1);
-    expect(detail.steps.filter((step) => step.kind === 'group').map((step) => step.kind)).toHaveLength(
-      3,
-    );
+    expect(
+      detail.steps.filter((step) => step.kind === 'group').map((step) => step.kind),
+    ).toHaveLength(3);
     expect(detail.source).toEqual(base.source);
   });
 });

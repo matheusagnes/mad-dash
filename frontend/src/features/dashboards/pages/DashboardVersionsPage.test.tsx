@@ -5,6 +5,8 @@ import { HttpResponse, http } from 'msw';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import i18n from '@/app/i18n';
+import { organizationKeys } from '@/features/organizations/queries';
+import { makeMembership } from '@/features/settings/__tests__/test-utils';
 import { setupTestServer } from '@/test/msw';
 import {
   DASH_ULID,
@@ -57,10 +59,14 @@ function useDefaultHandlers() {
   );
 }
 
-function renderPage(route = `/dashboards/${DASH_ULID}/versions`) {
+function renderPage(
+  route = `/dashboards/${DASH_ULID}/versions`,
+  role: 'owner' | 'viewer' = 'owner',
+) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
+  queryClient.setQueryData(organizationKeys.membership(), makeMembership(role));
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[route]}>
@@ -74,6 +80,18 @@ function renderPage(route = `/dashboards/${DASH_ULID}/versions`) {
 }
 
 describe('DashboardVersionsPage', () => {
+  it('lets a viewer compare published history without offering a rollback', async () => {
+    useDefaultHandlers();
+    renderPage(`/dashboards/${DASH_ULID}/versions`, 'viewer');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: /#2/ }));
+    expect(await screen.findByTestId('change-list')).toHaveTextContent(
+      'Widget adicionado: Clientes',
+    );
+    expect(screen.queryByRole('button', { name: 'Restaurar' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  });
+
   it('renders the reverse-chronological version list with badges', async () => {
     useDefaultHandlers();
     renderPage();

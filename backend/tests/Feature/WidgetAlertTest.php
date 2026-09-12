@@ -353,4 +353,63 @@ class WidgetAlertTest extends ClientDatabaseTestCase
         app(TenantContext::class)->set($orgA);
         $this->assertNull($alertA->refresh()->last_triggered_at);
     }
+
+    public function test_percentage_drop_uses_a_real_render_and_includes_comparison_in_delivery(): void
+    {
+        Mail::fake();
+        $this->seedSales();
+        $widget = $this->revenueWidget($this->dataSource());
+        $spec = $widget->spec;
+        $spec['sql'] = "SELECT '2026-07' AS country, 100 AS revenue UNION ALL SELECT '2026-08' AS country, 75 AS revenue ORDER BY country";
+        $widget->update(['spec' => $spec]);
+        $created = $this->postJson("/api/v1/widgets/{$widget->ulid}/alerts", $this->payload([
+            'aggregation' => 'percent_change', 'operator' => 'lt', 'threshold' => -10,
+        ]))->assertCreated()->assertJsonPath('data.aggregation', 'percent_change');
+        $alert = WidgetAlert::where('ulid', $created->json('data.ulid'))->firstOrFail();
+        $this->runJob($alert);
+        $this->assertSame(-25.0, $alert->fresh()->last_value);
+        Mail::assertSent(WidgetAlertMail::class, function (WidgetAlertMail $mail): bool {
+            $this->assertSame('-25%', $mail->value);
+            $this->assertSame('-25% < -10% (2026-07: 100 -> 2026-08: 75)', $mail->condition);
+            $this->assertStringContainsString('change between two consecutive dated points', $mail->render());
+
+            return true;
+        });
+        $this->runJob($alert);
+        Mail::assertSentCount(1);
+
+        $this->patchJson("/api/v1/widgets/{$widget->ulid}/alerts/{$alert->ulid}", ['aggregation' => 'sum'])
+            ->assertOk()->assertJsonPath('data.lastValue', null)->assertJsonPath('data.lastTriggeredAt', null);
+    }
+
+    public function test_percentage_alert_does_not_send_when_two_periods_are_not_comparable(): void
+    {
+        Mail::fake();
+        $this->seedSales();
+        $widget = $this->revenueWidget($this->dataSource());
+        $created = $this->postJson("/api/v1/widgets/{$widget->ulid}/alerts", $this->payload([
+            'aggregation' => 'percent_change', 'operator' => 'lt', 'threshold' => -10,
+        ]))->assertCreated();
+        $alert = WidgetAlert::where('ulid', $created->json('data.ulid'))->firstOrFail();
+        try {
+            $this->runJob($alert);
+            $this->fail('Country categories cannot stand in for dated periods.');
+        } catch (ApiException $error) {
+            $this->assertSame('percent_change_unavailable', $error->details['reason']);
+        }
+        Mail::assertNothingSent();
+        $this->assertNull($alert->fresh()->last_value);
+        $this->assertNull($alert->fresh()->last_triggered_at);
+    }
+
+    public function test_rollback_refuses_to_truncate_percentage_alert_configuration(): void
+    {
+        $this->seedSales();
+        $widget = $this->revenueWidget($this->dataSource());
+        $this->alert($widget, ['aggregation' => 'percent_change']);
+        $migration = require database_path('migrations/2026_09_09_110000_expand_alert_aggregation.php');
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('Convert or remove percentage-change alerts');
+        $migration->down();
+    }
 }

@@ -4,9 +4,12 @@
  * screen has two.
  */
 import { useShortcuts } from '../useShortcuts';
+import { useCurrentRole } from '@/features/organizations/queries';
 import { ShortcutsSheet } from './ShortcutsSheet';
 
 export function ShortcutLayer() {
-  useShortcuts();
-  return <ShortcutsSheet />;
+  const { role } = useCurrentRole();
+  const canEdit = role !== null && role !== 'viewer';
+  useShortcuts(canEdit);
+  return <ShortcutsSheet canEdit={canEdit} />;
 }

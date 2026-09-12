@@ -22,22 +22,24 @@ function pivotToRows(block: PivotBlock): { headers: string[]; rows: Cell[][] } {
     ...block.rowFields,
     ...groups.flatMap((p) => block.measures.map((m) => colLabel(p, m.label))),
   ];
-  if (block.rowTotals) {
+  const hasTotalColumns = block.rowTotals !== undefined || block.grandTotal !== undefined;
+  if (hasTotalColumns) {
     headers.push(...block.measures.map((m) => (multi ? `Total — ${m.label}` : 'Total')));
   }
 
   const rows: Cell[][] = block.rowHeaders.map((h, i) => {
     const out: Cell[] = [...h, ...block.cells[i].map(n)];
-    if (block.rowTotals) out.push(...block.rowTotals[i].map(n));
+    if (hasTotalColumns)
+      out.push(...(block.rowTotals?.[i] ?? block.measures.map(() => null)).map(n));
     return out;
   });
 
-  if (block.colTotals) {
+  if (block.colTotals !== undefined || block.grandTotal !== undefined) {
     const total: Cell[] = [
       ...block.rowFields.map((_, i) => (i === 0 ? 'Total' : '')),
-      ...block.colTotals.map(n),
+      ...(block.colTotals ?? groups.flatMap(() => block.measures.map(() => null))).map(n),
     ];
-    if (block.rowTotals) {
+    if (hasTotalColumns) {
       total.push(...(block.grandTotal ?? block.measures.map(() => null)).map(n));
     }
     rows.push(total);
@@ -116,9 +118,24 @@ export function blockToRows(block: Block): { headers: string[]; rows: Cell[][] }
     case 'progress':
       return {
         headers: ['', ''],
-        rows: block.items.map((it) => [it.label, it.max != null ? `${it.value} / ${it.max}` : s(it.value)]),
+        rows: block.items.map((it) => [
+          it.label,
+          it.max != null ? `${it.value} / ${it.max}` : s(it.value),
+        ]),
       };
     case 'gauge':
+      if (block.goal)
+        return {
+          headers: ['', block.unit ?? '', 'from', 'to'],
+          rows: [
+            [
+              block.label ?? '',
+              `${block.value} / ${block.goal.target}`,
+              block.goal.from,
+              block.goal.to,
+            ],
+          ],
+        };
       return {
         headers: ['', block.unit ?? ''],
         rows: [[block.label ?? '', `${block.value} / ${block.max}`]],

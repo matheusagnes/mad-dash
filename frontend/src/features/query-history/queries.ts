@@ -38,6 +38,7 @@ export function useQueryRuns(filters: QueryRunFilters = {}, enabled = true) {
   return useQuery({
     queryKey: queryHistoryKeys.list(filters),
     queryFn: () => queryHistoryApi.list(filters),
+    staleTime: 0,
     enabled,
   });
 }
@@ -50,6 +51,7 @@ export function useQueryRun(id: number | null) {
   return useQuery({
     queryKey: queryHistoryKeys.detail(id ?? 0),
     queryFn: () => queryHistoryApi.detail(id as number),
+    staleTime: 0,
     enabled: id !== null,
   });
 }

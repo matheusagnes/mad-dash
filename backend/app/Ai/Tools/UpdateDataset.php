@@ -34,6 +34,7 @@ class UpdateDataset extends StudioTool
             ->with('dataSource')
             ->where('ulid', (string) $this->arg($request, 'datasetUlid'))
             ->firstOrFail();
+        $this->access()->assertResourceEditable($this->toolUser(), $dataset);
 
         $data = [];
         foreach (['name', 'description'] as $key) {

@@ -118,7 +118,7 @@ describe('filters', () => {
     // w2 ignores `region` (binding target 'ignore'), so its params key is
     // unchanged and it must NOT be re-queried.
     expect(api.renderWidget).toHaveBeenCalledTimes(1);
-    expect(api.renderWidget).toHaveBeenCalledWith('w1', { region: 'sul' });
+    expect(api.renderWidget).toHaveBeenCalledWith('w1', { region: 'sul' }, { region: 'sul' });
   });
 
   it('ignores a key the published snapshot does not declare', async () => {
@@ -192,4 +192,35 @@ describe('a revoked link', () => {
 
     expect(api.renderWidget).not.toHaveBeenCalled();
   });
+});
+
+it('sends field selections separately, rerenders only bound cells and clears a default', async () => {
+  const api = fakeApi();
+  const doc = structuredClone(dashboard);
+  doc.filters = [{ key: 'region', label: 'Region', type: 'text', default: 'BR' }];
+  doc.layout = [
+    {
+      widget: 'w1',
+      x: 0,
+      y: 0,
+      w: 6,
+      h: 4,
+      bindings: { region: { target: 'field', field: 'country' } },
+    },
+    { widget: 'w2', x: 6, y: 0, w: 6, h: 4, bindings: { region: { target: 'ignore' } } },
+  ];
+  api.getDashboard.mockResolvedValue(doc);
+  install(api);
+  usePublicStore.setState({ token: TOKEN });
+  await usePublicStore.getState().loadDashboard();
+  await vi.waitFor(() => expect(usePublicStore.getState().cells.w1.status).toBe('ready'));
+  expect(api.renderWidget).toHaveBeenCalledWith('w1', {}, { region: 'BR' });
+  api.renderWidget.mockClear();
+  usePublicStore.getState().applyFilter('region', 'JP');
+  await vi.waitFor(() => expect(api.renderWidget).toHaveBeenCalledWith('w1', {}, { region: 'JP' }));
+  expect(api.renderWidget).toHaveBeenCalledTimes(1);
+  api.renderWidget.mockClear();
+  usePublicStore.getState().applyFilter('region', '');
+  await vi.waitFor(() => expect(api.renderWidget).toHaveBeenCalledWith('w1', {}, { region: '' }));
+  expect(usePublicStore.getState().filterValues.region).toBe('');
 });

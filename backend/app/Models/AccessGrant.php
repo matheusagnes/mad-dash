@@ -8,8 +8,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * One member's access to one RESTRICTED subject (a data source or a
- * collection). Rows only exist for restricted subjects — an unrestricted one
- * is visible to the whole organization and carries no grants at all.
+ * collection). Unrestricted subjects are visible to the whole organization;
+ * stored grants take effect only while a subject is restricted.
  *
  * The subject is addressed by (`subject_type`, `subject_id`) rather than by two
  * separate pivot tables: both kinds carry identical columns and AccessPolicy
@@ -31,7 +31,7 @@ class AccessGrant extends Model
     public const SUBJECTS = [self::SUBJECT_DATASOURCE, self::SUBJECT_COLLECTION];
 
     protected $fillable = [
-        'organization_id', 'subject_type', 'subject_id', 'user_id', 'created_by',
+        'organization_id', 'permission', 'subject_type', 'subject_id', 'user_id', 'created_by',
     ];
 
     protected function casts(): array
@@ -57,6 +57,9 @@ class AccessGrant extends Model
      */
     public static function purge(string $subjectType, int $subjectId): void
     {
+        GroupAccessGrant::withoutGlobalScope('organization')
+            ->where('subject_type', $subjectType)->where('subject_id', $subjectId)->delete();
+
         static::withoutGlobalScope('organization')
             ->where('subject_type', $subjectType)
             ->where('subject_id', $subjectId)

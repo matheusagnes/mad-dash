@@ -1244,3 +1244,43 @@
   max-width: none;
   font-size: 11px;
 }
+
+/* Keep the keyboard scroll target visible inside clipped dashboard cards. */
+.md-blocks .tbl-scroll:focus-visible,
+.md-blocks .pvt-scroll:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+
+/* Native data actions preserve table semantics and work with Enter/Space. */
+.md-blocks .data-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.md-blocks .data-action:hover { background: var(--surface-2); }
+.md-blocks .data-action:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+
+.md-blocks .block-goal-context {
+  margin: 0;
+  padding: 0 13px 8px;
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}

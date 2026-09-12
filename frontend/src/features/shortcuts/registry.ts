@@ -31,6 +31,7 @@ export interface ShortcutDef {
   href?: string;
   /** Page-registered action this shortcut fires. */
   action?: ShortcutActionId;
+  requiresEditor?: boolean;
   /**
    * Handled elsewhere (the command palette owns ⌘K, Radix owns Escape). Listed
    * so the cheat sheet is the complete map it claims to be, never dispatched
@@ -48,16 +49,42 @@ export const SEQUENCE_TIMEOUT_MS = 1200;
 
 export const SHORTCUTS: ShortcutDef[] = [
   // ---- navigate ("g" for go) ----
-  { id: 'goDashboards', group: 'navigate', kind: 'sequence', keys: ['g', 'd'], href: '/dashboards' },
+  {
+    id: 'goDashboards',
+    group: 'navigate',
+    kind: 'sequence',
+    keys: ['g', 'd'],
+    href: '/dashboards',
+  },
   { id: 'goWidgets', group: 'navigate', kind: 'sequence', keys: ['g', 'w'], href: '/widgets' },
   { id: 'goModels', group: 'navigate', kind: 'sequence', keys: ['g', 'm'], href: '/models' },
-  { id: 'goConnections', group: 'navigate', kind: 'sequence', keys: ['g', 'c'], href: '/connections' },
-  { id: 'goExplore', group: 'navigate', kind: 'sequence', keys: ['g', 'e'], href: '/explore' },
+  {
+    id: 'goConnections',
+    group: 'navigate',
+    kind: 'sequence',
+    keys: ['g', 'c'],
+    href: '/connections',
+  },
+  {
+    id: 'goExplore',
+    group: 'navigate',
+    kind: 'sequence',
+    keys: ['g', 'e'],
+    href: '/explore',
+    requiresEditor: true,
+  },
   { id: 'goBrowse', group: 'navigate', kind: 'sequence', keys: ['g', 'b'], href: '/browse' },
   { id: 'goLineage', group: 'navigate', kind: 'sequence', keys: ['g', 'l'], href: '/linhagem' },
   { id: 'goTrash', group: 'navigate', kind: 'sequence', keys: ['g', 't'], href: '/lixeira' },
   { id: 'goSettings', group: 'navigate', kind: 'sequence', keys: ['g', 's'], href: '/settings' },
-  { id: 'goSetup', group: 'navigate', kind: 'sequence', keys: ['g', 'p'], href: '/primeiros-passos' },
+  {
+    id: 'goSetup',
+    group: 'navigate',
+    kind: 'sequence',
+    keys: ['g', 'p'],
+    href: '/primeiros-passos',
+    requiresEditor: true,
+  },
 
   // ---- create ----
   { id: 'create', group: 'create', kind: 'sequence', keys: ['c'], action: 'create' },

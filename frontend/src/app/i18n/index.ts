@@ -33,7 +33,9 @@ void i18n
     defaultNS: 'common',
     ns: [
       'common',
+      'operations',
       'auth',
+      'demo',
       'connections',
       'models',
       'builder',
@@ -43,6 +45,9 @@ void i18n
       // auto-dashboard it generates.
       'browse',
       'xray',
+      'kits',
+      'solutions',
+      'integration',
       'dash',
       'embed',
       'errors',
@@ -122,6 +127,14 @@ void i18n
  * iframe, which runs a detached i18next), so the locale is PUSHED to it
  * instead. Kept in sync here — once at boot and on every language change.
  */
+// The document language must follow visible copy for speech pronunciation.
+const setDocumentLanguage = (language: string) => {
+  if (typeof document !== 'undefined')
+    document.documentElement.lang = i18n.resolvedLanguage || language;
+};
+setDocumentLanguage(i18n.language);
+i18n.on('languageChanged', setDocumentLanguage);
+
 setBlockLocale(i18n.language);
 i18n.on('languageChanged', setBlockLocale);
 
@@ -130,8 +143,7 @@ i18n.on('languageChanged', setBlockLocale);
  * the "+N eventos" label of a collapsed timeline-event marker. The template
  * keeps its `{{count}}` placeholder — the renderer fills it per marker.
  */
-const pushMarkerStrings = () =>
-  setEventMarkerStrings({ more: i18n.t('timelines:marker.more') });
+const pushMarkerStrings = () => setEventMarkerStrings({ more: i18n.t('timelines:marker.more') });
 pushMarkerStrings();
 i18n.on('languageChanged', pushMarkerStrings);
 

@@ -15,6 +15,9 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import i18n, { SUPPORTED_LOCALES } from '@/app/i18n';
 import { useUiStore } from '@/app/ui-store';
+import { organizationKeys } from '@/features/organizations/queries';
+import type { OrganizationRole } from '@/features/organizations/types';
+import { membership } from '@/test/membership';
 import { Topbar } from './Topbar';
 
 // jsdom gaps the Topbar's Radix menus and the mounted cmdk palette rely on.
@@ -29,10 +32,11 @@ Element.prototype.hasPointerCapture ??= function hasPointerCapture() {
   return false;
 };
 
-function renderTopbar() {
+function renderTopbar(role: OrganizationRole = 'editor') {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
+  queryClient.setQueryData(organizationKeys.membership(), membership(role));
 
   return render(
     <QueryClientProvider client={queryClient}>
@@ -56,6 +60,13 @@ beforeEach(async () => {
 afterEach(resetLocale);
 
 describe('Topbar — language switcher', () => {
+  it('keeps help available to readers without assistant or setup authoring actions', async () => {
+    renderTopbar('viewer');
+    expect(screen.queryByRole('button', { name: 'Assistente de IA' })).not.toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Ajuda' }));
+    expect(screen.queryByRole('menuitem', { name: /Primeiros passos/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: /Atalhos/ })).toBeVisible();
+  });
   it('offers all three shipped locales, each under its own endonym', async () => {
     const user = userEvent.setup();
     renderTopbar();

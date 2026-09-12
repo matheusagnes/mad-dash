@@ -39,7 +39,7 @@ class Organization extends Model
             // `provision_source` / `external_id` / `deactivated_at` are the
             // SSO provisioning columns: where a membership came from, the
             // directory's id for it, and when it was deprovisioned.
-            ->withPivot(['role', 'invited_at', 'joined_at', 'provision_source', 'external_id', 'deactivated_at'])
+            ->withPivot(['role', 'invited_at', 'joined_at', 'provision_source', 'external_id', 'deactivated_at', 'operational_monitoring'])
             ->withTimestamps();
     }
 

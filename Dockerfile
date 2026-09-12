@@ -31,12 +31,14 @@
 # root, so one origin serves everything and no CORS/API-URL wiring is needed.
 FROM node:22-alpine AS frontend
 
-WORKDIR /build
+WORKDIR /build/frontend
 
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 
 COPY frontend/ ./
+COPY packages/mad-dash-react/src/ /build/packages/mad-dash-react/src/
+COPY examples/customer-portal/ /build/examples/customer-portal/
 # VITE_API_URL is deliberately unset: empty means "same origin", which is
 # exactly the topology this image creates.
 RUN npm run build
@@ -66,9 +68,10 @@ FROM dunglas/frankenphp:1-php8.4-alpine AS app
 # binary (see DatabaseManager\Transport\SshTunnel). Everything else is a PHP
 # extension. `install-php-extensions` ships with the FrankenPHP image and
 # pulls its own build deps in and out, so no toolchain is left behind.
+# pcntl lets queue workers honor timeouts and finish jobs on SIGTERM.
 RUN apk add --no-cache openssh-client sshpass \
  && install-php-extensions \
-      pdo_mysql pdo_pgsql pdo_sqlite intl zip bcmath opcache \
+      pdo_mysql pdo_pgsql pdo_sqlite posix pcntl intl zip bcmath opcache \
  && rm -rf /var/cache/apk/*
 
 WORKDIR /app
@@ -82,7 +85,7 @@ COPY --from=vendor /app/vendor /app/vendor
 # The SPA lands INSIDE the API's document root: index.html / embed.html /
 # public.html sit next to Laravel's index.php, and the Caddyfile decides
 # which one answers a given path.
-COPY --from=frontend /build/dist/ /app/public/
+COPY --from=frontend /build/frontend/dist/ /app/public/
 
 # Now that the source is present, finish what `composer install` skipped:
 # an authoritative classmap (no filesystem probing at runtime) and the
@@ -101,7 +104,10 @@ RUN --mount=from=composer:2,source=/usr/bin/composer,target=/usr/bin/composer \
 # TLS and port 443 belong to the ingress in front of this container.
 # /data is the single writable mount point: uploads, materialized SQLite
 # stores and (on a single-node install) the app database live there.
-RUN addgroup -g 10001 -S maddash \
+# Port 8080 needs no privileged bind capability. Clear the upstream binary's
+# file capability so it can also execute with all container capabilities dropped.
+RUN setcap -r /usr/local/bin/frankenphp \
+ && addgroup -g 10001 -S maddash \
  && adduser -u 10001 -S -G maddash -h /app maddash \
  && mkdir -p /data /app/storage/framework/{cache,sessions,views} /app/storage/logs /app/bootstrap/cache \
  && chown -R maddash:maddash /app/storage /app/bootstrap/cache /data /config /app/public

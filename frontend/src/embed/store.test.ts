@@ -184,7 +184,11 @@ describe('loadDashboard / applyFilter', () => {
     await vi.waitFor(() => expect(f.renderWidget).toHaveBeenCalled());
     expect(f.renderWidget).toHaveBeenCalledTimes(1);
     // Locked `uf` (default RS) always resolves; the new region joins it.
-    expect(f.renderWidget).toHaveBeenCalledWith('w1', { region: 'sul', uf: 'RS' });
+    expect(f.renderWidget).toHaveBeenCalledWith(
+      'w1',
+      { region: 'sul', uf: 'RS' },
+      { region: 'sul', uf: 'RS' },
+    );
   });
 
   it('emits embed:filter and prunes no-op changes', async () => {
@@ -283,7 +287,11 @@ describe('drill-down (filter mode — the only embed mode)', () => {
     // w1 auto-binds `region`; w2 explicitly ignores it → exactly one re-render.
     await vi.waitFor(() => expect(f.renderWidget).toHaveBeenCalled());
     expect(f.renderWidget).toHaveBeenCalledTimes(1);
-    expect(f.renderWidget).toHaveBeenCalledWith('w1', { region: 'sul', uf: 'RS' });
+    expect(f.renderWidget).toHaveBeenCalledWith(
+      'w1',
+      { region: 'sul', uf: 'RS' },
+      { region: 'sul', uf: 'RS' },
+    );
     expect(useEmbedStore.getState().filterValues.region).toBe('sul');
   });
 
@@ -406,3 +414,127 @@ describe('layout shape tolerance', () => {
     expect(useEmbedStore.getState().dashboard?.refreshIntervalS).toBe(60);
   });
 });
+
+it('sends field selections separately, rerenders only bound cells and clears a default', async () => {
+  const api = fakeApi();
+  const doc = structuredClone(dashboard);
+  doc.filters = [{ key: 'region', label: 'Region', type: 'text', default: 'BR' }];
+  doc.layout = [
+    {
+      widget: 'w1',
+      x: 0,
+      y: 0,
+      w: 6,
+      h: 4,
+      bindings: { region: { target: 'field', field: 'country' } },
+    },
+    { widget: 'w2', x: 6, y: 0, w: 6, h: 4, bindings: { region: { target: 'ignore' } } },
+  ];
+  api.getDashboard.mockResolvedValue(doc);
+  install(api);
+  useEmbedStore.setState({ dashboardUlid: 'd1' });
+  await useEmbedStore.getState().loadDashboard();
+  await vi.waitFor(() => expect(useEmbedStore.getState().cells.w1.status).toBe('ready'));
+  expect(api.renderWidget).toHaveBeenCalledWith('w1', {}, { region: 'BR' });
+  api.renderWidget.mockClear();
+  useEmbedStore.getState().applyFilter('region', 'JP');
+  await vi.waitFor(() => expect(api.renderWidget).toHaveBeenCalledWith('w1', {}, { region: 'JP' }));
+  expect(api.renderWidget).toHaveBeenCalledTimes(1);
+  api.renderWidget.mockClear();
+  useEmbedStore.getState().applyFilter('region', '');
+  await vi.waitFor(() => expect(api.renderWidget).toHaveBeenCalledWith('w1', {}, { region: '' }));
+  expect(useEmbedStore.getState().filterValues.region).toBe('');
+});
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason: unknown) => void;
+  const promise = new Promise<T>((yes, no) => {
+    resolve = yes;
+    reject = no;
+  });
+  return { promise, resolve, reject };
+}
+
+it('refreshes active-token permissions, removes old selections and ignores a late old render', async () => {
+  useEmbedStore.getState().applyInit(init());
+  const api = fakeApi();
+  const late = deferred<Awaited<ReturnType<typeof api.renderWidget>>>();
+  api.renderWidget.mockImplementationOnce(() => late.promise);
+  install(api);
+  await useEmbedStore.getState().loadDashboard();
+  useEmbedStore.setState({ filterValues: { region: 'sul', unknown: 'old' }, fullscreenId: 'w1' });
+  const next = structuredClone(dashboard);
+  next.filters = [{ key: 'region', label: 'Region', type: 'text', locked: true, default: 'norte' }];
+  const bootstrap = deferred<EmbedDashboard>();
+  api.getDashboard.mockImplementationOnce(() => bootstrap.promise);
+  useEmbedStore.getState().applyToken('different-scope');
+  expect(useEmbedStore.getState().dashboard).toBeNull();
+  expect(useEmbedStore.getState().cells).toEqual({});
+  expect(useEmbedStore.getState().fullscreenId).toBeNull();
+  bootstrap.resolve(next);
+  await vi.waitFor(() => expect(useEmbedStore.getState().cells.w1?.status).toBe('ready'));
+  expect(useEmbedStore.getState().filterValues).toEqual({});
+  expect(api.renderWidget).toHaveBeenCalledWith('w1', { region: 'norte' }, { region: 'norte' });
+  useEmbedStore.getState().applyFilter('region', 'sul');
+  expect(useEmbedStore.getState().filterValues).toEqual({});
+  // The previous credential cannot replace the newly bootstrapped cell.
+  late.resolve({
+    widget: { ulid: 'w1', name: 'Old credential', kind: 'sql' },
+    block: structuredClone(kpiBlock),
+    columns: [],
+    meta: {},
+  });
+  await Promise.resolve();
+  expect(useEmbedStore.getState().cells.w1.name).not.toBe('Old credential');
+});
+
+it('ignores stale bootstrap success and failure across token rotations', async () => {
+  useEmbedStore.getState().applyInit(init());
+  const api = fakeApi();
+  const old = deferred<EmbedDashboard>();
+  const rejected = deferred<EmbedDashboard>();
+  api.getDashboard
+    .mockImplementationOnce(() => old.promise)
+    .mockImplementationOnce(() => rejected.promise);
+  install(api);
+  const original = useEmbedStore.getState().loadDashboard();
+  useEmbedStore.getState().applyToken('second');
+  useEmbedStore.getState().applyToken('third');
+  await vi.waitFor(() => expect(useEmbedStore.getState().status).toBe('ready'));
+  old.resolve({ ...dashboard, name: 'Obsolete dashboard' });
+  rejected.reject(new EmbedApiError(401, 'embed.invalid_token', 'obsolete'));
+  await original;
+  await Promise.resolve();
+  expect(useEmbedStore.getState().dashboard?.name).toBe('Vendas');
+  expect(useEmbedStore.getState().status).toBe('ready');
+  expect(useEmbedStore.getState().token).toBe('third');
+});
+
+it.each(['success', 'failure'] as const)(
+  'ignores old-credential render %s even when the new request key is identical',
+  async (outcome) => {
+    useEmbedStore.getState().applyInit(init());
+    const api = fakeApi();
+    const late = deferred<Awaited<ReturnType<typeof api.renderWidget>>>();
+    api.renderWidget.mockImplementationOnce(() => late.promise);
+    install(api);
+    await useEmbedStore.getState().loadDashboard();
+    const previousKey = useEmbedStore.getState().cells.w1.paramsKey;
+    useEmbedStore.getState().applyToken('new-credential-same-visible-filters');
+    await vi.waitFor(() => expect(useEmbedStore.getState().cells.w1?.status).toBe('ready'));
+    expect(useEmbedStore.getState().cells.w1.paramsKey).toBe(previousKey);
+    if (outcome === 'success')
+      late.resolve({
+        widget: { ulid: 'w1', name: 'Old customer', kind: 'sql' },
+        block: structuredClone(kpiBlock),
+        columns: [],
+        meta: {},
+      });
+    else late.reject(new EmbedApiError(401, 'embed.invalid_token', 'old customer'));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(useEmbedStore.getState().cells.w1.name).toBe('Widget w1');
+    expect(useEmbedStore.getState().status).toBe('ready');
+  },
+);

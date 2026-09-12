@@ -34,7 +34,7 @@
                                style="border-collapse:collapse;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;">
                             <tr>
                                 <td style="padding:12px 14px;font:400 13px/1.6 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#78350f;">
-                                    <strong>{{ $metricPath }}</strong> ({{ $aggregation }}) = <strong>{{ $value }}</strong><br>
+                                    <strong>{{ $metricPath }}</strong> ({{ match ($aggregation) { 'percent_change' => 'change between two consecutive dated points', 'age_hours' => 'hours since the latest date in the result', default => $aggregation } }}) = <strong>{{ $value }}</strong><br>
                                     Condition met: <strong>{{ $condition }}</strong><br>
                                     Triggered {{ $triggeredAt }}.
                                 </td>

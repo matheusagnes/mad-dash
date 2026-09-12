@@ -11,6 +11,7 @@ import { modelSummary, pivotSummary, specSummary } from '../lib/spec-summary';
 import type { PreviewMeta } from '../types';
 import { metricInfo } from './model/metric-info';
 import type { TierAPreview } from './PreviewStage';
+import { ResultFreshness } from './ResultFreshness';
 
 function useSummaryParts(dataset: Dataset | null | undefined): {
   parts: string[];
@@ -33,8 +34,7 @@ function useSummaryParts(dataset: Dataset | null | undefined): {
         bucketKey: e.bucket !== undefined ? `builder:dimension.buckets.${e.bucket}` : null,
       })),
       filterCount: pivot.filters.filter((f) => f.field !== '').length,
-      ready:
-        pivot.datasetUlid !== null && pivot.rows.length > 0 && pivot.values.length > 0,
+      ready: pivot.datasetUlid !== null && pivot.rows.length > 0 && pivot.values.length > 0,
     });
 
     const parts: string[] = [];
@@ -68,15 +68,14 @@ function useSummaryParts(dataset: Dataset | null | undefined): {
       }),
       dimensions: model.dimensions.map((d) => ({
         label:
-          d.label ??
-          dataset?.definition.fields.find((f) => f.name === d.field)?.label ??
-          d.field,
+          d.label ?? dataset?.definition.fields.find((f) => f.name === d.field)?.label ?? d.field,
         bucketKey: d.bucket !== undefined ? `builder:dimension.buckets.${d.bucket}` : null,
       })),
       limit: draft.limit,
       ordered: model.orderBy.length > 0,
       filterCount: model.filters.filter((f) => f.field !== '').length,
-      ready: model.datasetUlid !== null && (model.dimensions.length > 0 || model.metrics.length > 0),
+      ready:
+        model.datasetUlid !== null && (model.dimensions.length > 0 || model.metrics.length > 0),
     });
 
     const parts: string[] = [t(summary.vizKey.replace('builder:', ''))];
@@ -197,6 +196,7 @@ export function SpecSummaryBar({
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2 text-xs text-muted-foreground">
       <p className="truncate">{effectiveReady ? parts.join(' · ') : t(notReadyKey)}</p>
+      <ResultFreshness meta={meta} />
       {meta && (
         <p className="flex flex-wrap items-center gap-1 whitespace-nowrap">
           <span>

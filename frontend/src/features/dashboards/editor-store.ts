@@ -12,6 +12,8 @@
 // {tabs, items}); enterEdit normalizes once and the store speaks the current
 // document from then on. Filters and the drill stack stay GLOBAL across tabs.
 import { create } from 'zustand';
+import { onSessionReset } from '@/lib/session-lifecycle';
+import { geometryError, sameGeometry, type CardGeometry, type GeometryError } from './lib/geometry';
 import {
   appendTextItem,
   appendWidget,
@@ -50,6 +52,8 @@ interface EditorState {
   editBackup: LayoutDoc | null;
 
   /** Bumped on every layout change; savedRevision trails it. */
+  editSession: number;
+  saveError: 'save' | 'restore' | null;
   revision: number;
   savedRevision: number;
   /** revision > savedRevision — there are changes the server hasn't seen. */
@@ -73,9 +77,8 @@ interface EditorState {
   /** Leaves edit mode without touching the layout (autosave already ran). */
   exitEdit: () => void;
   /**
-   * Discard: restores the enterEdit snapshot into the draft and returns it —
-   * the caller must PERSIST the restoration (the autosave may already have
-   * written the discarded edits) after cancelling any pending autosave.
+   * Restores the entry snapshot locally. The autosave controller calls this
+   * only after the server acknowledges restoration behind earlier writes.
    */
   cancelEdit: () => LayoutDoc | null;
 
@@ -84,6 +87,11 @@ interface EditorState {
 
   /** Replaces the items of the ACTIVE tab (RGL geometry round-trip). */
   applyLayout: (items: AnyLayoutItem[]) => void;
+  updateItemGeometry: (
+    key: string,
+    geometry: CardGeometry,
+    expected: { session: number; item: AnyLayoutItem },
+  ) => GeometryError | null;
   /** Replaces the WHOLE item list (bindings editor, assistant re-seed). */
   applyAllItems: (items: AnyLayoutItem[]) => void;
   addWidget: (widgetUlid: string) => void;
@@ -110,7 +118,7 @@ interface EditorState {
   markSaving: () => void;
   /** `revision` = the revision the successful save captured. */
   markSaved: (revision: number) => void;
-  markSaveFailed: () => void;
+  markSaveFailed: (operation?: 'save' | 'restore') => void;
 
   setFilter: (key: string, value: string) => void;
   clearFilters: () => void;
@@ -140,6 +148,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
       ...(tabs ? { draftTabs: tabs } : {}),
       revision: s.revision + 1,
       dirty: true,
+      saveError: null,
     }));
 
   /** The current document, for the tab-aware helpers in lib/layout. */
@@ -151,6 +160,8 @@ export const useEditorStore = create<EditorState>((set, get) => {
     draftTabs: [],
     activeTabId: null,
     editBackup: null,
+    editSession: 0,
+    saveError: null,
     revision: 0,
     savedRevision: 0,
     dirty: false,
@@ -168,6 +179,8 @@ export const useEditorStore = create<EditorState>((set, get) => {
         draftTabs: [],
         activeTabId: null,
         editBackup: null,
+        editSession: get().editSession + 1,
+        saveError: null,
         revision: 0,
         savedRevision: 0,
         dirty: false,
@@ -187,6 +200,8 @@ export const useEditorStore = create<EditorState>((set, get) => {
         draftTabs: next.tabs.map((tab) => ({ ...tab })),
         activeTabId: next.tabs[0]?.id ?? null,
         editBackup: cloneDoc(next),
+        editSession: get().editSession + 1,
+        saveError: null,
         revision: 0,
         savedRevision: 0,
         dirty: false,
@@ -197,7 +212,14 @@ export const useEditorStore = create<EditorState>((set, get) => {
     },
 
     exitEdit: () =>
-      set({ draftLayout: null, editBackup: null, dirty: false, saving: false }),
+      set({
+        draftLayout: null,
+        editBackup: null,
+        dirty: false,
+        saving: false,
+        saveError: null,
+        editSession: get().editSession + 1,
+      }),
 
     cancelEdit: () => {
       const backup = get().editBackup;
@@ -210,6 +232,9 @@ export const useEditorStore = create<EditorState>((set, get) => {
         activeTabId: restored.tabs[0]?.id ?? null,
         editBackup: null,
         dirty: false,
+        saving: false,
+        saveError: null,
+        editSession: get().editSession + 1,
       });
       return restored;
     },
@@ -218,7 +243,39 @@ export const useEditorStore = create<EditorState>((set, get) => {
 
     applyLayout: (items) => {
       if (get().draftLayout === null) return;
-      commitLayout(mergeTabItems(doc(), get().activeTabId, items));
+      const current = doc();
+      const next = mergeTabItems(current, get().activeTabId, items);
+      if (
+        next.length === current.items.length &&
+        next.every((item, index) => sameGeometry(item, current.items[index]))
+      )
+        return;
+      commitLayout(next);
+    },
+
+    updateItemGeometry: (key, geometry, expected) => {
+      const state = get();
+      const current = doc();
+      const item = current.items.find((item) => itemKey(item) === key);
+      if (
+        !item ||
+        state.draftLayout === null ||
+        state.editSession !== expected.session ||
+        item.tabId !== expected.item.tabId ||
+        !sameGeometry(item, expected.item)
+      )
+        return 'changed';
+      if (sameGeometry(item, geometry)) return null;
+      const error = geometryError(current, key, geometry);
+      if (error) return error;
+      commitLayout(
+        current.items.map((item) =>
+          itemKey(item) === key
+            ? { ...item, x: geometry.x, y: geometry.y, w: geometry.w, h: geometry.h }
+            : item,
+        ),
+      );
+      return null;
     },
 
     applyAllItems: (items) => {
@@ -320,7 +377,10 @@ export const useEditorStore = create<EditorState>((set, get) => {
       const tabs = get().draftTabs;
       const target = tabs.find((tab) => tab.id === tabId);
       if (!target || target.title === title) return;
-      commitLayout(get().draftLayout ?? [], tabs.map((tab) => (tab.id === tabId ? { ...tab, title } : tab)));
+      commitLayout(
+        get().draftLayout ?? [],
+        tabs.map((tab) => (tab.id === tabId ? { ...tab, title } : tab)),
+      );
     },
 
     setTabIcon: (tabId, icon) => {
@@ -368,21 +428,22 @@ export const useEditorStore = create<EditorState>((set, get) => {
       commitLayout(get().draftLayout ?? [], next);
     },
 
-    markSaving: () => set({ saving: true }),
+    markSaving: () => set({ saving: true, saveError: null }),
 
     markSaved: (revision) =>
       set((s) => ({
         saving: false,
         lastSavedAt: Date.now(),
+        saveError: null,
         savedRevision: Math.max(s.savedRevision, revision),
         // Edits made while the save was in flight keep the draft dirty.
         dirty: s.revision > Math.max(s.savedRevision, revision),
       })),
 
-    markSaveFailed: () => set({ saving: false }),
+    markSaveFailed: (operation = 'save') =>
+      set({ saving: false, dirty: true, saveError: operation }),
 
-    setFilter: (key, value) =>
-      set((s) => ({ filterValues: { ...s.filterValues, [key]: value } })),
+    setFilter: (key, value) => set((s) => ({ filterValues: { ...s.filterValues, [key]: value } })),
 
     clearFilters: () => set({ filterValues: {}, drillStack: [] }),
 
@@ -412,4 +473,12 @@ export const useEditorStore = create<EditorState>((set, get) => {
     openFullscreen: (widgetUlid) => set({ fullscreenId: widgetUlid }),
     closeFullscreen: () => set({ fullscreenId: null }),
   };
+});
+
+// A different signed-in session must start without the previous draft or history.
+onSessionReset(() => {
+  useEditorStore.setState(
+    { ...useEditorStore.getInitialState(), editSession: useEditorStore.getState().editSession + 1 },
+    true,
+  );
 });

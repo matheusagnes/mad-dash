@@ -8,6 +8,7 @@ export const queryClient = new QueryClient({
       staleTime: 30_000,
       refetchOnWindowFocus: false,
       retry: (failureCount, error) => {
+        if (error instanceof DOMException && error.name === 'AbortError') return false;
         // Never retry auth/permission failures — the 401/419 funnel already
         // dropped the session; retrying only spams the API.
         if (error instanceof ApiError && (isAuthStatus(error.status) || error.status === 403)) {

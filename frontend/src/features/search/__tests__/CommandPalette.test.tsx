@@ -6,6 +6,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { beforeAll, describe, expect, it } from 'vitest';
 import i18n from '@/app/i18n';
 import { setupTestServer } from '@/test/msw';
+import { membership } from '@/test/membership';
 import { CommandPalette } from '../components/CommandPalette';
 import { emptySearchResults } from '../api';
 
@@ -26,6 +27,7 @@ const RESULTS = {
 let lastQuery: string | null = null;
 
 const server = setupTestServer(
+  http.get('*/api/v1/auth/me', () => HttpResponse.json({ data: membership() })),
   http.get('*/api/v1/search', ({ request }) => {
     lastQuery = new URL(request.url).searchParams.get('q');
     return HttpResponse.json({ data: RESULTS });
@@ -65,6 +67,28 @@ function renderPalette() {
 }
 
 describe('CommandPalette', () => {
+  it('opens a reader search result directly in the saved-analysis reader', async () => {
+    server.use(
+      http.get('*/api/v1/auth/me', () => HttpResponse.json({ data: membership('viewer') })),
+    );
+    renderPalette();
+    const user = userEvent.setup();
+    await user.type(screen.getByPlaceholderText(/Buscar dashboards/), 'receita');
+    await user.click(await screen.findByText('Receita por país'));
+    expect(screen.getByTestId('path')).toHaveTextContent('/widgets/wid-1');
+    expect(screen.getByTestId('path')).not.toHaveTextContent('/edit');
+  });
+
+  it('keeps data browsing while hiding query creation for readers', async () => {
+    server.use(
+      http.get('*/api/v1/auth/me', () => HttpResponse.json({ data: membership('viewer') })),
+    );
+    renderPalette();
+    const user = userEvent.setup();
+    await user.type(screen.getByPlaceholderText(/Buscar dashboards/), 'explorar');
+    await screen.findByText('Explorar dados');
+    expect(screen.queryByText('Explorar', { exact: true })).not.toBeInTheDocument();
+  });
   it('asks for at least two characters before querying', async () => {
     const user = userEvent.setup();
     lastQuery = null;

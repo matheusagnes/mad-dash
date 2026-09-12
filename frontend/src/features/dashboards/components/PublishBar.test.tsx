@@ -76,7 +76,9 @@ describe('PublishBar', () => {
   it('shows the unpublished change count and the expandable change list', async () => {
     useDefaultHandlers();
     const user = userEvent.setup();
-    renderWithProviders(<PublishBar dashboard={publishedDashboard} />);
+    renderWithProviders(
+      <PublishBar beforePublish={async () => true} dashboard={publishedDashboard} />,
+    );
 
     const trigger = await screen.findByText('3 alterações não publicadas');
     await user.click(trigger);
@@ -96,7 +98,9 @@ describe('PublishBar', () => {
         return HttpResponse.json({ data: versionDetailPayload(snapshot) });
       }),
     );
-    renderWithProviders(<PublishBar dashboard={publishedDashboard} />);
+    renderWithProviders(
+      <PublishBar beforePublish={async () => true} dashboard={publishedDashboard} />,
+    );
 
     expect(await screen.findByText('Comparando com a versão publicada…')).toBeInTheDocument();
     expect(screen.queryByText(/Publicado \(v/)).not.toBeInTheDocument();
@@ -109,7 +113,9 @@ describe('PublishBar', () => {
         HttpResponse.json({ error: { code: 'internal.error', message: 'boom' } }, { status: 500 }),
       ),
     );
-    renderWithProviders(<PublishBar dashboard={publishedDashboard} />);
+    renderWithProviders(
+      <PublishBar beforePublish={async () => true} dashboard={publishedDashboard} />,
+    );
 
     expect(
       await screen.findByText('Não foi possível comparar com a versão publicada.'),
@@ -119,7 +125,9 @@ describe('PublishBar', () => {
 
   it('shows the up-to-date badge once the snapshot resolved and the diff is empty', async () => {
     useDefaultHandlers();
-    renderWithProviders(<PublishBar dashboard={unchangedDashboard} />);
+    renderWithProviders(
+      <PublishBar beforePublish={async () => true} dashboard={unchangedDashboard} />,
+    );
 
     expect(await screen.findByText('Publicado (v3)')).toBeInTheDocument();
     expect(screen.queryByText(/alteração não publicada/)).not.toBeInTheDocument();
@@ -131,6 +139,7 @@ describe('PublishBar', () => {
     // Same geometry as the snapshot, plus one extra widget.
     renderWithProviders(
       <PublishBar
+        beforePublish={async () => true}
         dashboard={makeDashboard({
           publishedAt: '2026-08-10T12:00:00Z',
           publishedVersion: 3,
@@ -147,7 +156,12 @@ describe('PublishBar', () => {
   });
 
   it('shows "Nunca publicado" when there is no published version', () => {
-    renderWithProviders(<PublishBar dashboard={makeDashboard({ layout: [layoutItem('w1')] })} />);
+    renderWithProviders(
+      <PublishBar
+        beforePublish={async () => true}
+        dashboard={makeDashboard({ layout: [layoutItem('w1')] })}
+      />,
+    );
     expect(screen.getByText('Nunca publicado')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Publicar/ })).toBeEnabled();
   });
@@ -167,7 +181,9 @@ describe('PublishBar', () => {
     );
 
     const user = userEvent.setup();
-    renderWithProviders(<PublishBar dashboard={publishedDashboard} />);
+    renderWithProviders(
+      <PublishBar beforePublish={async () => true} dashboard={publishedDashboard} />,
+    );
 
     await user.click(screen.getByRole('button', { name: /Publicar/ }));
     const dialog = await screen.findByRole('dialog');
@@ -195,7 +211,9 @@ describe('PublishBar', () => {
     const info = vi.spyOn(toast, 'info');
 
     const user = userEvent.setup();
-    renderWithProviders(<PublishBar dashboard={publishedDashboard} />);
+    renderWithProviders(
+      <PublishBar beforePublish={async () => true} dashboard={publishedDashboard} />,
+    );
 
     await user.click(screen.getByRole('button', { name: /Publicar/ }));
     const dialog = await screen.findByRole('dialog');
@@ -220,7 +238,9 @@ describe('PublishBar — mixed layout shapes', () => {
       filters: [],
     });
 
-    renderWithProviders(<PublishBar dashboard={tabbedDashboard} />);
+    renderWithProviders(
+      <PublishBar beforePublish={async () => true} dashboard={tabbedDashboard} />,
+    );
 
     expect(await screen.findByText(/Publicado \(v3\)/)).toBeInTheDocument();
   });
@@ -237,7 +257,9 @@ describe('PublishBar — mixed layout shapes', () => {
       activeTabId: null,
     });
 
-    renderWithProviders(<PublishBar dashboard={unchangedDashboard} />);
+    renderWithProviders(
+      <PublishBar beforePublish={async () => true} dashboard={unchangedDashboard} />,
+    );
 
     expect(await screen.findByText(/Publicado \(v3\)/)).toBeInTheDocument();
   });
@@ -251,7 +273,9 @@ describe('PublishBar — mixed layout shapes', () => {
       activeTabId: 't1',
     });
 
-    renderWithProviders(<PublishBar dashboard={unchangedDashboard} />);
+    renderWithProviders(
+      <PublishBar beforePublish={async () => true} dashboard={unchangedDashboard} />,
+    );
 
     // tab_added + widget_moved (the item is now pinned to a tab).
     expect(await screen.findByText('2 alterações não publicadas')).toBeInTheDocument();

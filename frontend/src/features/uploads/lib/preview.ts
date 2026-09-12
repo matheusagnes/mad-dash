@@ -132,11 +132,12 @@ export function tableNameFrom(filename: string): string {
     .slice(0, 40)
     .replace(/_+$/, '');
 
-  if (slug === '' || /^\d/.test(slug)) return `t_${slug}`.slice(0, 40).replace(/_+$/, '');
+  if (slug === '' || /^(?:\d|sqlite_|mat_|rollup_)/.test(slug))
+    return `t_${slug}`.slice(0, 40).replace(/_+$/, '');
   return slug;
 }
 
 /** Mirror of the server rule, so the dialog can refuse before the round trip. */
 export function isValidTableName(name: string): boolean {
-  return /^[a-z0-9_]{1,40}$/.test(name) && !name.startsWith('sqlite_');
+  return /^(?!sqlite_|mat_|rollup_)[a-z0-9_]{1,40}$/.test(name);
 }

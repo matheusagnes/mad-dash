@@ -10,6 +10,8 @@ use App\Models\WidgetAlert;
 use App\Support\ErrorCodes;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * CRUD for a widget's threshold alerts (M4).
@@ -18,10 +20,11 @@ use Illuminate\Http\Request;
  *
  * `metricPath` is NOT validated against the widget here, deliberately: which
  * metric names exist is a property of a RENDER (result columns for sql/model
- * widgets, series or KPI labels otherwise — BlockMetrics), and rendering a
+ * widgets, series or KPI labels otherwise — BlockMetrics; table dates — DataAge), and rendering a
  * customer database inside a CRUD request would make saving an alert as slow
  * and as failure-prone as running the widget. A path that matches nothing
- * surfaces at evaluation time as `alert.metric_unavailable`, whose `details
+ * can be checked through the separate preview route, and otherwise surfaces
+ * at evaluation time as `alert.metric_unavailable`, whose `details
  * .available` lists the names that would have worked.
  */
 class WidgetAlertController extends ApiController
@@ -42,12 +45,16 @@ class WidgetAlertController extends ApiController
         $model = $this->widget($widget);
         $validated = $this->validated($request, creating: true, stored: ['recipients' => [], 'channels' => []]);
 
-        $alert = WidgetAlert::create($this->columns($validated) + [
-            'widget_id' => $model->id,
-            'created_by' => $request->user()?->id,
-        ]);
+        $channels = $this->channelIds($validated['channels'] ?? []);
+        $alert = DB::transaction(function () use ($model, $validated, $request, $channels): WidgetAlert {
+            $alert = new WidgetAlert($this->columns($validated) + [
+                'widget_id' => $model->id, 'created_by' => $request->user()->id,
+            ]);
+            $alert->forceFill(['run_as_user_id' => $request->user()->id, 'execution_bound' => true])->save();
+            $alert->channels()->sync($channels);
 
-        $alert->channels()->sync($this->channelIds($validated['channels'] ?? []));
+            return $alert;
+        });
 
         return $this->created($alert->load('channels:id,ulid')->toApiArray());
     }
@@ -57,15 +64,27 @@ class WidgetAlertController extends ApiController
         $current = $this->alert($this->widget($widget), $alert);
 
         $validated = $this->validated($request, creating: false, stored: [
+            'aggregation' => $current->aggregation, 'threshold' => $current->threshold,
             'recipients' => array_values((array) ($current->recipients ?? [])),
             'channels' => $current->channels()->pluck('ulid')->all(),
         ]);
 
-        $current->fill($this->columns($validated))->save();
-
-        if (array_key_exists('channels', $validated)) {
-            $current->channels()->sync($this->channelIds($validated['channels']));
-        }
+        $channels = array_key_exists('channels', $validated) ? $this->channelIds($validated['channels']) : null;
+        DB::transaction(function () use ($current, $validated, $request, $channels): void {
+            $current->fill($this->columns($validated));
+            if ($current->isDirty(['metric_path', 'aggregation', 'operator', 'threshold'])) {
+                // A reading and cooldown belong to the condition that produced
+                // them; a percentage must never be relabeled as revenue.
+                $current->forceFill(['last_value' => null, 'last_value_scope_hash' => null, 'last_triggered_at' => null]);
+            }
+            $current->forceFill([
+                'run_as_user_id' => $request->user()->id, 'execution_bound' => true,
+                'last_evaluation' => null,
+            ])->save();
+            if ($channels !== null) {
+                $current->channels()->sync($channels);
+            }
+        });
 
         return $this->ok($current->load('channels:id,ulid')->toApiArray());
     }
@@ -88,7 +107,11 @@ class WidgetAlertController extends ApiController
         $validated = $request->validate([
             'metricPath' => [$required, 'string', 'max:255'],
             'operator' => [$required, 'string', 'in:'.implode(',', WidgetAlert::OPERATORS)],
-            'threshold' => [$required, 'numeric'],
+            'threshold' => [$required, 'numeric', function ($attribute, $value, $fail): void {
+                if (! is_finite((float) $value)) {
+                    $fail('The threshold must be a finite number.');
+                }
+            }],
             'aggregation' => ['sometimes', 'string', 'in:'.implode(',', WidgetAlert::AGGREGATIONS)],
             // May be empty when the alert targets channels instead — but not
             // both empty (see the destination check below).
@@ -102,6 +125,9 @@ class WidgetAlertController extends ApiController
         ]);
 
         $destinations = $validated + $stored;
+        if (($destinations['aggregation'] ?? 'first') === 'age_hours' && (float) ($destinations['threshold'] ?? 0) < 0) {
+            throw ValidationException::withMessages(['threshold' => 'Data age must be zero or more hours.']);
+        }
         $recipients = array_values(array_unique((array) ($destinations['recipients'] ?? [])));
         $channels = array_values(array_unique((array) ($destinations['channels'] ?? [])));
 

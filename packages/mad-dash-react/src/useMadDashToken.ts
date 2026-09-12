@@ -12,7 +12,7 @@
  * calls `POST /api/v1/dashboards/{ulid}/embed-token`. The PAT must never
  * reach the browser.
  */
-import { useCallback, useMemo, useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import {
   normalizeToken,
   REFRESH_AT_FRACTION,

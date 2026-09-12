@@ -6,6 +6,8 @@ use App\Exceptions\ApiException;
 use App\Http\Controllers\ApiController;
 use App\Models\Dataset;
 use App\Services\Access\AccessPolicy;
+use App\Services\Access\RowAccessResolver;
+use App\Services\Access\RowQueryPermit;
 use App\Services\DatabaseManager\QueryRunner;
 use App\Services\Query\ResultLimiter;
 use App\Services\Query\ResultNormalizer;
@@ -73,6 +75,7 @@ class DatasetPreviewController extends ApiController
             );
         }
 
+        $rowAccess = app(RowAccessResolver::class)->resolve($dataSource, ['user' => $request->user()]);
         $compiledDataset = $this->compiler->compile(
             is_array($model->definition) ? $model->definition : [],
             $dataSource->engine,
@@ -87,6 +90,7 @@ class DatasetPreviewController extends ApiController
             // Same bucketing zone as a render, so the preview a modeller sees
             // is the one the dashboard will show.
             app(TenantContext::class)->organization()?->timezone ?: null,
+            $rowAccess?->scope,
         );
 
         try {
@@ -94,6 +98,8 @@ class DatasetPreviewController extends ApiController
                 'source' => 'preview',
                 'dataset_id' => $model->id,
                 'user_id' => $request->user()?->id,
+                'user' => $request->user(),
+                'row_permit' => $rowAccess === null ? null : RowQueryPermit::issue($rowAccess, $compiled),
             ]);
         } catch (Throwable $e) {
             // The audit row was already written by the runner; translate for the wire.

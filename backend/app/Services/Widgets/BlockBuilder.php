@@ -79,13 +79,6 @@ final class BlockBuilder
     public const COMBO_ROLES = ['bar', 'line'];
 
     /**
-     * Palette for scatter's category coloring — the SAME CSS custom properties
-     * BlockValidator uses for series, so a colored cloud matches the rest of
-     * the dashboard in both themes.
-     */
-    private const CATEGORY_PALETTE = ['var(--c-1)', 'var(--c-2)', 'var(--c-3)', 'var(--c-4)', 'var(--c-5)'];
-
-    /**
      * @param  string  $type  block type (validated against TYPES at save time)
      * @param  list<array{name: string, type: string}>  $columns  normalized columns
      * @param  list<list<mixed>>  $rows  normalized row tuples
@@ -530,9 +523,7 @@ final class BlockBuilder
                 $sizeCol = $this->col($map, 'sizeCol');
                 $labelCol = $this->col($map, 'labelCol');
                 $colorCol = $this->col($map, 'colorCol');
-                // A category column colors the cloud: each distinct value takes
-                // the next palette slot (cycled), so points group visually.
-                $categoryColors = [];
+                // Categories keep their automatic color across order and subset changes.
                 $points = [];
                 foreach ($rows as $r) {
                     $point = ['x' => $r[$xCol] ?? null, 'y' => $r[$yCol] ?? null];
@@ -543,8 +534,7 @@ final class BlockBuilder
                         $point['size'] = $r[$sizeCol] ?? null;
                     }
                     if ($colorCol !== null && ($key = $this->s($r[$colorCol] ?? null)) !== null) {
-                        $categoryColors[$key] ??= count($categoryColors);
-                        $point['color'] = self::CATEGORY_PALETTE[$categoryColors[$key] % count(self::CATEGORY_PALETTE)];
+                        $point['color'] = CategoryColor::token($key);
                         // The category doubles as the point label when no
                         // dedicated label column was mapped.
                         $point['label'] ??= $key;

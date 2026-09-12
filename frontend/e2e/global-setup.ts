@@ -5,7 +5,8 @@ import { request } from '@playwright/test';
 import { DEMO_EMAIL, DEMO_PASSWORD, readCachedToken, writeCachedToken } from './auth-cache';
 
 export default async function globalSetup(): Promise<void> {
-  const api = await request.newContext({ baseURL: 'http://localhost:8000' });
+  const apiUrl = process.env.PLAYWRIGHT_API_URL || 'http://127.0.0.1:8000';
+  const api = await request.newContext({ baseURL: apiUrl });
 
   // A cached token is only trusted after a live /auth/me check — the dev
   // backend gets reseeded (tokens wiped) without the cache noticing.
@@ -26,7 +27,7 @@ export default async function globalSetup(): Promise<void> {
 
   if (!response.ok()) {
     throw new Error(
-      `Demo login failed (HTTP ${response.status()}). Is the backend running on :8000 and seeded? ` +
+      `Demo login failed (HTTP ${response.status()}). Is the backend running at ${apiUrl} and seeded? ` +
         'Run: cd backend && php artisan migrate:fresh --force && php artisan db:seed --class=DemoSeeder',
     );
   }

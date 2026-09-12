@@ -30,6 +30,13 @@ class AlertEvaluator
      */
     public function value(array $block, string $metricPath, string $aggregation): float
     {
+        if ($aggregation === 'age_hours') {
+            return (new DataAge)->reading($block, $metricPath)['value'];
+        }
+        if ($aggregation === 'percent_change') {
+            return (new PercentChange)->reading($block, $metricPath)['value'];
+        }
+
         $series = $this->metrics->series($block);
         $values = $series[$metricPath] ?? null;
 
@@ -61,6 +68,18 @@ class AlertEvaluator
         };
     }
 
+    /** Same calculation and evidence for scheduled alerts and insight digests. */
+    public function reading(array $block, string $metricPath, string $aggregation, array $meta = []): array
+    {
+        if ($aggregation === 'age_hours') {
+            return (new DataAge)->reading($block, $metricPath, $meta);
+        }
+
+        return $aggregation === 'percent_change'
+            ? (new PercentChange)->reading($block, $metricPath)
+            : ['value' => $this->value($block, $metricPath, $aggregation)];
+    }
+
     public function crosses(float $value, string $operator, float $threshold): bool
     {
         return match ($operator) {
@@ -74,7 +93,7 @@ class AlertEvaluator
     }
 
     /** Human-readable condition for the mail subject: "23 > 10". */
-    public function describe(WidgetAlert $alert, float $value): string
+    public function describe(WidgetAlert $alert, float $value, ?array $comparison = null, ?array $freshness = null): string
     {
         $symbol = match ($alert->operator) {
             'gt' => '>',
@@ -84,7 +103,20 @@ class AlertEvaluator
             default => '=',
         };
 
-        return $this->format($value).' '.$symbol.' '.$this->format((float) $alert->threshold);
+        $unit = match ($alert->aggregation) {
+            'percent_change' => '%', 'age_hours' => ' h', default => ''
+        };
+        $description = $this->format($value).$unit.' '.$symbol.' '.$this->format((float) $alert->threshold).$unit;
+        if ($comparison !== null) {
+            $description .= ' ('.$comparison['from'].': '.$this->format($comparison['previous'])
+                .' -> '.$comparison['to'].': '.$this->format($comparison['current']).')';
+        }
+
+        if ($freshness !== null) {
+            $description .= ' (latest date: '.$freshness['latestAt'].')';
+        }
+
+        return $description;
     }
 
     /** Locale-free: trailing zeros trimmed, never a thousands separator. */

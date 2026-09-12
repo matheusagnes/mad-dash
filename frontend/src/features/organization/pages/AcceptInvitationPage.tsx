@@ -71,7 +71,7 @@ export function AcceptInvitationPage() {
   const shell = (title: string, description: string, body: ReactNode) => (
     <Card className="w-full max-w-sm">
       <CardHeader>
-        <CardTitle>{title}</CardTitle>
+        <CardTitle as="h1">{title}</CardTitle>
         <CardDescription>{description}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">{body}</CardContent>

@@ -55,6 +55,7 @@ class DatasetWriter
      */
     public function update(Dataset $dataset, array $data): Dataset
     {
+
         if (array_key_exists('definition', $data)) {
             // Re-validate BEFORE assignment; the saving hook re-hashes and
             // bumps the version only when the content actually changed.

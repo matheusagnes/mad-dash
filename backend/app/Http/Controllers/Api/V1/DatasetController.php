@@ -6,6 +6,7 @@ use App\Http\Controllers\ApiController;
 use App\Http\Controllers\Concerns\HandlesCollections;
 use App\Models\Dataset;
 use App\Models\DataSource;
+use App\Services\Access\AccelerationAccess;
 use App\Services\Access\AccessPolicy;
 use App\Services\Semantic\DatasetWriter;
 use Illuminate\Http\JsonResponse;
@@ -61,7 +62,13 @@ class DatasetController extends ApiController
             ->orderByDesc('updated_at')
             ->paginate($filters['perPage'] ?? 25);
 
-        return $this->paginated($datasets, fn (Dataset $dataset) => $dataset->toApiArray());
+        // Every card belongs to this organization and reader. Resolve this
+        // response-only decision once; execution authorization is never cached.
+        $first = $datasets->first();
+        $accelerationAllowed = $first !== null
+            && app(AccelerationAccess::class)->allowed($first, ['user' => $request->user()]);
+
+        return $this->paginated($datasets, fn (Dataset $dataset) => $dataset->toApiArray($accelerationAllowed));
     }
 
     public function store(Request $request): JsonResponse

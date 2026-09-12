@@ -18,7 +18,7 @@ class QueryRun extends Model
 
     protected $fillable = [
         'organization_id', 'data_source_id', 'widget_id', 'dashboard_id', 'dataset_id',
-        'source', 'user_id', 'embed_jti', 'sql', 'bindings_count',
+        'source', 'source_fingerprint', 'user_id', 'embed_jti', 'sql', 'bindings_count',
         'status', 'row_count', 'exec_ms', 'cache_hit', 'error', 'created_at',
     ];
 

@@ -25,6 +25,10 @@ npm run build      # dist/index.js (esm) + dist/index.cjs + dist/index.d.ts
 npm test
 ```
 
+For a runnable Node + React customer portal with two local sessions, see
+[`examples/customer-portal`](../../examples/customer-portal/README.md). Studio’s
+integration center can download it with your dashboard and appearance choices.
+
 ## Quickstart
 
 Embedding is a two-sided flow: **your server** mints a short-lived, dashboard-scoped
@@ -39,7 +43,7 @@ reach a browser, so put a thin endpoint of your own in front of it:
 // POST /api/embed-token  (your backend — Express shown, any stack works)
 app.post('/api/embed-token', requireYourOwnAuth, async (req, res) => {
   const upstream = await fetch(
-    `${process.env.MAD_DASH_URL}/api/v1/dashboards/${req.body.dashboard}/embed-token`,
+    `${process.env.MAD_DASH_URL}/api/v1/dashboards/${process.env.MAD_DASH_DASHBOARD_ULID}/embed-token`,
     {
       method: 'POST',
       headers: {
@@ -55,6 +59,8 @@ app.post('/api/embed-token', requireYourOwnAuth, async (req, res) => {
       }),
     },
   );
+  if (!upstream.ok) return res.status(502).json({ error: 'Analytics unavailable' });
+  res.setHeader('Cache-Control', 'no-store');
   const { data } = await upstream.json();
   res.json({ token: data.token, expiresIn: data.expiresIn });
 });
@@ -66,11 +72,10 @@ app.post('/api/embed-token', requireYourOwnAuth, async (req, res) => {
 import { MadDashDashboard, useMadDashToken } from '@mad-dash/react';
 
 export function Analytics({ dashboardId }: { dashboardId: string }) {
-  const token = useMadDashToken(async ({ dashboard, params }) => {
+  const token = useMadDashToken(async () => {
     const res = await fetch('/api/embed-token', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ dashboard, params }),
     });
     if (!res.ok) throw new Error('Could not mint an embed token');
     return res.json(); // { token, expiresIn }

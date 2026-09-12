@@ -39,6 +39,7 @@ class UpdateWidget extends McpTool
         $widget = $this->widgetQuery()
             ->where('ulid', (string) $request->get('widgetUlid'))
             ->firstOrFail();
+        $this->access()->assertResourceEditable($this->toolUser(), $widget);
 
         $data = [];
         foreach (['name', 'description'] as $key) {

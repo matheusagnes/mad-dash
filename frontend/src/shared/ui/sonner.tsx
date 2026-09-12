@@ -3,7 +3,7 @@
  * passes the ui-store theme) so this file stays store-free and reusable.
  */
 import { Toaster as SonnerToaster, toast } from 'sonner';
-import type { ComponentProps } from 'react';
+import type { ComponentProps, CSSProperties } from 'react';
 
 export type ToasterProps = ComponentProps<typeof SonnerToaster>;
 
@@ -21,6 +21,7 @@ export function Toaster(props: ToasterProps) {
         },
       }}
       {...props}
+      style={{ '--success-text': 'var(--pos)', ...props.style } as CSSProperties}
     />
   );
 }

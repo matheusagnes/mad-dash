@@ -131,11 +131,11 @@ class BlockBuilderTest extends TestCase
 
         $this->assertSame(['2025-01', '2025-02'], $block['xLabels']);
         $this->assertEquals(
-            ['name' => 'Revenue', 'color' => 'var(--c-1)', 'points' => [10, 0], 'dashed' => false, 'area' => false],
+            ['name' => 'Revenue', 'color' => 'var(--c-6)', 'points' => [10, 0], 'dashed' => false, 'area' => false],
             $block['series'][0],
         );
         $this->assertEquals(
-            ['name' => 'Orders', 'color' => 'var(--c-2)', 'points' => [1, 2], 'dashed' => true, 'area' => false],
+            ['name' => 'Orders', 'color' => 'var(--c-3)', 'points' => [1, 2], 'dashed' => true, 'area' => false],
             $block['series'][1],
         );
         $this->assertSame('Trend', $block['title']);
@@ -413,7 +413,7 @@ class BlockBuilderTest extends TestCase
         $this->assertSame('revenue', $block['yLabel']);
     }
 
-    public function test_scatter_color_column_assigns_one_cycling_palette_slot_per_category(): void
+    public function test_scatter_color_column_assigns_a_stable_palette_slot_per_category(): void
     {
         $block = $this->builder->build(
             'scatter',
@@ -424,9 +424,9 @@ class BlockBuilderTest extends TestCase
         );
 
         // Same category → same color; the category doubles as the point label.
-        $this->assertSame('var(--c-1)', $block['points'][0]['color']);
-        $this->assertSame('var(--c-2)', $block['points'][1]['color']);
-        $this->assertSame('var(--c-1)', $block['points'][2]['color']);
+        $this->assertSame('var(--c-6)', $block['points'][0]['color']);
+        $this->assertSame('var(--c-1)', $block['points'][1]['color']);
+        $this->assertSame('var(--c-6)', $block['points'][2]['color']);
         $this->assertSame('SMB', $block['points'][0]['label']);
     }
 
@@ -488,7 +488,7 @@ class BlockBuilderTest extends TestCase
         $this->assertEquals([
             'type' => 'combo',
             'categories' => ['Jan', 'Feb'],
-            'bars' => [['name' => 'Revenue', 'color' => 'var(--c-1)', 'values' => [100, 140]]],
+            'bars' => [['name' => 'Revenue', 'color' => 'var(--c-6)', 'values' => [100, 140]]],
             // Lines continue the palette after the bars — never repeat --c-1.
             'lines' => [['name' => 'Margin', 'color' => 'var(--c-2)', 'points' => [12.5, 15.0], 'dashed' => false]],
             'dualAxis' => true,

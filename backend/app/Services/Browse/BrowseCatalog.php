@@ -7,6 +7,7 @@ use App\Models\DataSource;
 use App\Models\DataSourceSchema;
 use App\Models\User;
 use App\Services\Access\AccessPolicy;
+use App\Services\Access\RowConnectionPolicy;
 use App\Services\Metadata\MetadataMap;
 use App\Services\Metadata\MetadataRepository;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -145,7 +146,19 @@ class BrowseCatalog
             $query->orderBy('table_name');
         }
 
-        return $query->paginate(perPage: $perPage, page: $page);
+        $pageResult = $query->paginate(perPage: $perPage, page: $page);
+        $masked = app(RowConnectionPolicy::class)->maskedEstimateSources(
+            $pageResult->getCollection()->pluck('dataSource')->filter()->unique('id')->all(), $user,
+        );
+        if ($masked !== []) {
+            foreach ($pageResult->items() as $table) {
+                if (in_array((int) $table->data_source_id, $masked, true)) {
+                    $table->row_estimate = null;
+                }
+            }
+        }
+
+        return $pageResult;
     }
 
     /**
@@ -159,11 +172,16 @@ class BrowseCatalog
             ->where('ulid', $dataSourceUlid)
             ->firstOrFail();
 
-        return BrowseTable::query()
+        $table = BrowseTable::query()
             ->with('dataSource')
             ->where('data_source_id', $source->id)
             ->where('table_name', $tableName)
             ->firstOrFail();
+        if (app(RowConnectionPolicy::class)->maskedEstimateSources([$source], $user) !== []) {
+            $table->row_estimate = null;
+        }
+
+        return $table;
     }
 
     /**

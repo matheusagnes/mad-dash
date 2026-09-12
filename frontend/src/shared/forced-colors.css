@@ -1,0 +1,15 @@
+/* Forced colors suppress selected backgrounds and shadows. Keep selection
+ * distinct from keyboard focus without overriding the user's system palette. */
+@media (forced-colors: active) {
+  [role='tab'][aria-selected='true'] {
+    text-decoration-line: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.25em;
+  }
+
+  /* The moving thumb otherwise blends into the track when its shadow and
+   * background are replaced. Its position must remain visible in both states. */
+  [role='switch'] [data-switch-thumb] {
+    border: 1px solid ButtonText;
+  }
+}

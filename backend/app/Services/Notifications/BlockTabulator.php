@@ -34,7 +34,10 @@ class BlockTabulator
             'stages' => $this->labelValue($block['steps'] ?? [], $block),
             'bars' => $this->fromSeries($block['categories'] ?? [], $block['series'] ?? [], 'values'),
             'line', 'area' => $this->fromSeries($block['xLabels'] ?? [], $block['series'] ?? [], 'points'),
-            'gauge' => [
+            'gauge' => isset($block['goal']) ? [
+                'headers' => ['', $this->str($block['unit'] ?? null), 'from', 'to'],
+                'rows' => [[$this->str($block['label'] ?? null), $this->str($block['value'] ?? null).' / '.$this->str($block['goal']['target']), $block['goal']['from'], $block['goal']['to']]],
+            ] : [
                 'headers' => ['', $this->str($block['unit'] ?? null)],
                 'rows' => [[$this->str($block['label'] ?? null), $this->str($block['value'] ?? null).' / '.$this->str($block['max'] ?? null)]],
             ],

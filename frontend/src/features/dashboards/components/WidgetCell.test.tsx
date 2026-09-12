@@ -36,7 +36,7 @@ beforeEach(() => {
 });
 
 /** Records every render URL and answers with a minimal table block. */
-function captureRenderUrls(): URL[] {
+function captureRenderUrls(meta: Record<string, unknown> = {}): URL[] {
   const seen: URL[] = [];
   server.use(
     http.get('*/api/v1/widgets/:ulid/render', ({ request }) => {
@@ -51,7 +51,7 @@ function captureRenderUrls(): URL[] {
           },
           columns: [],
         },
-        meta: {},
+        meta,
       });
     }),
   );
@@ -223,8 +223,8 @@ describe('WidgetCell toolbar', () => {
 
     const toolbar = container.querySelector('.wcell-actions');
     expect(toolbar).not.toBeNull();
-    // ask / edit / remove + card style + the touch overflow trigger
-    expect(toolbar?.querySelectorAll('button')).toHaveLength(5);
+    // ask / edit / remove / data information + card style + touch overflow
+    expect(toolbar?.querySelectorAll('button')).toHaveLength(6);
     expect(within(toolbar as HTMLElement).getByLabelText('Estilo do cartão')).toBeInTheDocument();
   });
 });
@@ -258,6 +258,7 @@ describe('WidgetCell toolbar on touch', () => {
       'Perguntar ao assistente',
       'Atualizar',
       'Explorar a partir deste widget',
+      'Informações dos dados',
     ]);
 
     // …and the overflow trigger is the touch form: hidden the rest of the time.
@@ -272,6 +273,7 @@ describe('WidgetCell toolbar on touch', () => {
       'Perguntar ao assistente',
       'Atualizar',
       'Explorar a partir deste widget',
+      'Informações dos dados',
     ]);
   });
 
@@ -314,5 +316,39 @@ describe('WidgetCell toolbar on touch', () => {
     // on both form factors — hence a wider reservation.
     expect(title.parentElement?.className).toContain('[@media(hover:none)]:pe-[6.5rem]');
     expect(screen.getByLabelText('Estilo do cartão').className).not.toContain(TOUCH_ONLY);
+  });
+});
+
+describe('widget result information', () => {
+  it('opens timestamps by keyboard without implying that publication updated the data', async () => {
+    captureRenderUrls({
+      generatedAt: '2026-09-09T08:00:00Z',
+      materializedAt: '2026-09-08T08:00:00Z',
+      cache: 'hit',
+    });
+    const user = userEvent.setup();
+    renderWithProviders(
+      <WidgetCell item={layoutItem('w1')} dashUlid={DASH_ULID} filterDefs={[]} editMode={false} />,
+    );
+    (await screen.findByRole('button', { name: 'Informações dos dados' })).focus();
+    await user.keyboard('{Enter}');
+    const dialog = await screen.findByRole('dialog', { name: 'Informações dos dados' });
+    expect(within(dialog).getByText(/Resultado calculado em/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Cópia dos dados de/)).toBeInTheDocument();
+    expect(within(dialog).getByText('Resultado em cache')).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(/não confirmam quando o sistema de origem recebeu dados/),
+    ).toBeInTheDocument();
+  });
+  it('states when the result has no calculation timestamp', async () => {
+    captureRenderUrls();
+    const user = userEvent.setup();
+    renderWithProviders(
+      <WidgetCell item={layoutItem('w1')} dashUlid={DASH_ULID} filterDefs={[]} editMode={false} />,
+    );
+    await user.click(await screen.findByRole('button', { name: 'Informações dos dados' }));
+    expect(
+      await screen.findByText('O resultado não informou o horário do cálculo.'),
+    ).toBeInTheDocument();
   });
 });

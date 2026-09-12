@@ -5,6 +5,7 @@ namespace App\Services\Embed;
 use App\Exceptions\ApiException;
 use App\Models\Dashboard;
 use App\Models\DashboardVersion;
+use App\Services\Access\ExternalSnapshotAccess;
 use App\Services\Dashboards\LayoutDoc;
 use App\Support\EmbedContext;
 use App\Support\ErrorCodes;
@@ -44,6 +45,8 @@ class EmbedScopeGuard
                 409,
             );
         }
+
+        app(ExternalSnapshotAccess::class)->assertSnapshot($version->snapshot ?? [], $context->organizationId);
 
         return $version;
     }

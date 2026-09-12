@@ -10,27 +10,43 @@ import type { Block } from '@/shared/blocks/types';
 import { Checkbox } from '@/shared/ui/checkbox';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
 import { Switch } from '@/shared/ui/switch';
 import { useBuilderStore } from '../../builder-store';
 import { modelCompatMapping } from '../../lib/model-fields';
 import type { ComboRole, DisplayStyle, FormatDescriptor, ResultColumn } from '../../types';
+import { ReaderNotesFields } from './ReaderNotesFields';
 import { ColorField } from './ColorField';
 
-const CHART_TYPES = ['bar', 'bars', 'line', 'area', 'donut', 'gauge', 'funnel', 'combo', 'trend', 'stages'];
+const CHART_TYPES = [
+  'bar',
+  'bars',
+  'line',
+  'area',
+  'donut',
+  'gauge',
+  'funnel',
+  'combo',
+  'trend',
+  'stages',
+];
 const LEGEND_TYPES = ['bars', 'line', 'area', 'donut', 'combo'];
 /** showValues is meaningless where the renderer draws no per-point label. */
 const VALUE_LABEL_TYPES = ['bar', 'bars', 'line', 'area', 'donut', 'gauge', 'funnel', 'combo'];
 /** Types whose block carries a single block-level accent. */
 const ACCENT_TYPES = ['trend'];
 /** Types whose block colors a LIST — per item or per series — from style.colors. */
-const SERIES_COLOR_TYPES = ['bar', 'bars', 'line', 'area', 'donut', 'funnel', 'combo', 'kpis', 'stages'];
+const SERIES_COLOR_TYPES = [
+  'bar',
+  'bars',
+  'line',
+  'area',
+  'donut',
+  'funnel',
+  'combo',
+  'kpis',
+  'stages',
+];
 
 /** The metric column names feeding the current draft, whatever the kind. */
 function useMetricNames(): string[] {
@@ -102,7 +118,7 @@ function GaugeZones() {
   const zones = Array.isArray(style.zones) ? style.zones : [];
   const warnAt = typeof zones[0]?.upTo === 'number' ? zones[0].upTo : '';
   const goodAt = typeof zones[1]?.upTo === 'number' ? zones[1].upTo : '';
-  const max = typeof style.max === 'number' ? style.max : 100;
+  const max = store.draft.model.goal?.target ?? (typeof style.max === 'number' ? style.max : 100);
 
   const setBand = (which: 'warn' | 'good', raw: string) => {
     const value = raw === '' ? undefined : Number(raw);
@@ -248,7 +264,10 @@ function TablePrefs({ columns }: { columns: ResultColumn[] }) {
                     } as Partial<DisplayStyle>)
                   }
                 >
-                  <SelectTrigger className="h-8 w-28" aria-label={t('prefs.alignOf', { col: c.name })}>
+                  <SelectTrigger
+                    className="h-8 w-28"
+                    aria-label={t('prefs.alignOf', { col: c.name })}
+                  >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -359,7 +378,10 @@ function StagePrefs({ preview }: { preview: Block | null }) {
   const setNoteAt = (i: number, note: string) => {
     const next = Array.from({ length: gaps }, (_, j) => (j === i ? note : (notes[j] ?? '')));
     while (next.length && next[next.length - 1] === '') next.pop();
-    store.patchStyle({ stageNotes: next.length ? next : undefined } as Partial<DisplayStyle>, 'stageNotes');
+    store.patchStyle(
+      { stageNotes: next.length ? next : undefined } as Partial<DisplayStyle>,
+      'stageNotes',
+    );
   };
 
   const kindSelect = (value: string, onChange: (v: string) => void, label: string) => (
@@ -408,7 +430,9 @@ function StagePrefs({ preview }: { preview: Block | null }) {
             store.patchStyle(
               {
                 indentPct:
-                  e.target.value === '' ? undefined : Math.max(0, Math.min(20, Number(e.target.value))),
+                  e.target.value === ''
+                    ? undefined
+                    : Math.max(0, Math.min(20, Number(e.target.value))),
               } as Partial<DisplayStyle>,
               'indentPct',
             )
@@ -420,29 +444,35 @@ function StagePrefs({ preview }: { preview: Block | null }) {
 
       <div className="flex flex-col gap-1.5">
         <Label>{t('prefs.annotate')}</Label>
-        {gaps === 0 ? (
-          kindSelect(single, (v) => store.patchStyle({ annotate: v } as Partial<DisplayStyle>), t('prefs.annotate'))
-        ) : (
-          Array.from({ length: gaps }, (_, i) => (
-            <div key={i} className="flex flex-col gap-1">
-              <span className="text-xs text-muted-foreground">
-                {t('prefs.gapLabel', { from: i + 1, to: i + 2 })}
-              </span>
-              <div className="flex items-center gap-2">
-                {kindSelect(kindAt(i), (v) => setKindAt(i, v), t('prefs.gapLabel', { from: i + 1, to: i + 2 }))}
-                <Input
-                  className="h-8"
-                  value={notes[i] ?? ''}
-                  maxLength={80}
-                  aria-label={t('prefs.stageNote', { from: i + 1, to: i + 2 })}
-                  placeholder={t('prefs.stageNotePlaceholder')}
-                  onChange={(e) => setNoteAt(i, e.target.value)}
-                  onBlur={() => store.endCoalesce()}
-                />
+        {gaps === 0
+          ? kindSelect(
+              single,
+              (v) => store.patchStyle({ annotate: v } as Partial<DisplayStyle>),
+              t('prefs.annotate'),
+            )
+          : Array.from({ length: gaps }, (_, i) => (
+              <div key={i} className="flex flex-col gap-1">
+                <span className="text-xs text-muted-foreground">
+                  {t('prefs.gapLabel', { from: i + 1, to: i + 2 })}
+                </span>
+                <div className="flex items-center gap-2">
+                  {kindSelect(
+                    kindAt(i),
+                    (v) => setKindAt(i, v),
+                    t('prefs.gapLabel', { from: i + 1, to: i + 2 }),
+                  )}
+                  <Input
+                    className="h-8"
+                    value={notes[i] ?? ''}
+                    maxLength={80}
+                    aria-label={t('prefs.stageNote', { from: i + 1, to: i + 2 })}
+                    placeholder={t('prefs.stageNotePlaceholder')}
+                    onChange={(e) => setNoteAt(i, e.target.value)}
+                    onBlur={() => store.endCoalesce()}
+                  />
+                </div>
               </div>
-            </div>
-          ))
-        )}
+            ))}
       </div>
 
       <div className="flex items-center justify-between gap-2">
@@ -468,6 +498,7 @@ export function PreferencesPanel({
   const store = useBuilderStore();
   const display = useBuilderStore((s) => s.draft.display);
   const limit = useBuilderStore((s) => s.draft.limit);
+  const periodGoal = useBuilderStore((s) => (s.kind === 'model' ? s.draft.model.goal : undefined));
   const type = display.type;
   const style = display.style;
   const format: FormatDescriptor | undefined = style.format;
@@ -495,6 +526,8 @@ export function PreferencesPanel({
         />
       </div>
 
+      <ReaderNotesFields />
+
       {CHART_TYPES.includes(type) && (
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="wb-pref-unit">{t('prefs.unit')}</Label>
@@ -507,346 +540,6 @@ export function PreferencesPanel({
           />
         </div>
       )}
-
-      {VALUE_LABEL_TYPES.includes(type) && (
-        <div className="flex items-center justify-between gap-2">
-          <Label htmlFor="wb-pref-values">{t('prefs.showValues')}</Label>
-          <Switch
-            id="wb-pref-values"
-            checked={style.showValues === true}
-            onCheckedChange={(checked) => store.patchStyle({ showValues: checked })}
-          />
-        </div>
-      )}
-
-      {LEGEND_TYPES.includes(type) && (
-        <div className="flex flex-col gap-1.5">
-          <Label>{t('prefs.legend')}</Label>
-          <Select
-            value={style.legend ?? 'auto'}
-            onValueChange={(value) =>
-              store.patchStyle({ legend: value as 'auto' | 'bottom' | 'right' | 'off' })
-            }
-          >
-            <SelectTrigger>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="auto">{t('prefs.legendAuto')}</SelectItem>
-              <SelectItem value="bottom">{t('prefs.legendBottom')}</SelectItem>
-              <SelectItem value="right">{t('prefs.legendRight')}</SelectItem>
-              <SelectItem value="off">{t('prefs.legendOff')}</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-      )}
-
-      {(type === 'bar' || type === 'bars') && (
-        <div className="flex flex-col gap-1.5">
-          <Label>{t('prefs.orientation')}</Label>
-          <Select
-            value={style.horizontal === true ? 'horizontal' : 'vertical'}
-            onValueChange={(value) => store.patchStyle({ horizontal: value === 'horizontal' })}
-          >
-            <SelectTrigger>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="vertical">{t('prefs.vertical')}</SelectItem>
-              <SelectItem value="horizontal">{t('prefs.horizontal')}</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-      )}
-
-      {type === 'bars' && (
-        <div className="flex items-center justify-between gap-2">
-          <Label htmlFor="wb-pref-stacked">{t('prefs.stacked')}</Label>
-          <Switch
-            id="wb-pref-stacked"
-            checked={style.stacked === true}
-            onCheckedChange={(checked) => store.patchStyle({ stacked: checked })}
-          />
-        </div>
-      )}
-
-      {type === 'gauge' && (
-        <div className="grid grid-cols-2 gap-2">
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="wb-pref-min">{t('prefs.min')}</Label>
-            <Input
-              id="wb-pref-min"
-              type="number"
-              value={typeof style.min === 'number' ? style.min : ''}
-              onChange={(e) =>
-                store.patchStyle(
-                  { min: e.target.value === '' ? undefined : Number(e.target.value) },
-                  'min',
-                )
-              }
-              onBlur={() => store.endCoalesce()}
-            />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="wb-pref-max">{t('prefs.max')}</Label>
-            <Input
-              id="wb-pref-max"
-              type="number"
-              value={typeof style.max === 'number' ? style.max : ''}
-              onChange={(e) =>
-                store.patchStyle(
-                  { max: e.target.value === '' ? undefined : Number(e.target.value) },
-                  'max',
-                )
-              }
-              onBlur={() => store.endCoalesce()}
-            />
-          </div>
-        </div>
-      )}
-
-      {type === 'scatter' && (
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="wb-pref-pointsize">{t('prefs.pointSize')}</Label>
-          <Input
-            id="wb-pref-pointsize"
-            type="number"
-            min={2}
-            max={40}
-            value={typeof style.pointSize === 'number' ? style.pointSize : ''}
-            onChange={(e) =>
-              store.patchStyle(
-                { pointSize: e.target.value === '' ? undefined : Number(e.target.value) },
-                'pointSize',
-              )
-            }
-            onBlur={() => store.endCoalesce()}
-            placeholder="8"
-          />
-        </div>
-      )}
-
-      {type === 'combo' && (
-        <div className="flex items-center justify-between gap-2">
-          <Label htmlFor="wb-pref-dualaxis">{t('prefs.dualAxis')}</Label>
-          <Switch
-            id="wb-pref-dualaxis"
-            checked={style.dualAxis === true}
-            onCheckedChange={(checked) => store.patchStyle({ dualAxis: checked })}
-          />
-        </div>
-      )}
-
-      {type === 'combo' && <ComboRoles />}
-
-      {type === 'progress' && (
-        <>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="wb-pref-target">{t('prefs.target')}</Label>
-            <Input
-              id="wb-pref-target"
-              type="number"
-              value={typeof style.target === 'number' ? style.target : ''}
-              onChange={(e) =>
-                store.patchStyle(
-                  { target: e.target.value === '' ? undefined : Number(e.target.value) },
-                  'target',
-                )
-              }
-              onBlur={() => store.endCoalesce()}
-            />
-          </div>
-          <div className="flex items-center justify-between gap-2">
-            <Label htmlFor="wb-pref-showpercent">{t('prefs.showPercent')}</Label>
-            <Switch
-              id="wb-pref-showpercent"
-              checked={style.showPercent === true}
-              onCheckedChange={(checked) => store.patchStyle({ showPercent: checked })}
-            />
-          </div>
-        </>
-      )}
-
-      {type === 'trend' && (
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex flex-col">
-            <Label htmlFor="wb-pref-invert">{t('prefs.invert')}</Label>
-            <span className="text-xs text-muted-foreground">{t('prefs.invertHint')}</span>
-          </div>
-          <Switch
-            id="wb-pref-invert"
-            checked={style.invert === true}
-            onCheckedChange={(checked) => store.patchStyle({ invert: checked })}
-          />
-        </div>
-      )}
-
-      {type === 'trend' && (
-        <>
-          <div className="flex flex-col gap-1.5">
-            <Label>{t('prefs.cardLayout')}</Label>
-            <Select
-              value={typeof style.variant === 'string' ? style.variant : 'plain'}
-              onValueChange={(v) =>
-                store.patchStyle({ variant: v === 'plain' ? undefined : v } as Partial<DisplayStyle>)
-              }
-            >
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="plain">{t('prefs.layoutPlain')}</SelectItem>
-                <SelectItem value="kpi">{t('prefs.layoutKpi')}</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="wb-pref-caption">{t('prefs.caption')}</Label>
-            <Input
-              id="wb-pref-caption"
-              value={typeof style.caption === 'string' ? style.caption : ''}
-              onChange={(e) => store.patchStyle({ caption: e.target.value || undefined }, 'caption')}
-              onBlur={() => store.endCoalesce()}
-              placeholder={t('prefs.captionPlaceholder')}
-            />
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <Label>{t('prefs.sparkline')}</Label>
-            <Select
-              value={typeof style.spark === 'string' ? style.spark : 'line'}
-              onValueChange={(v) =>
-                store.patchStyle({
-                  spark: v === 'line' ? undefined : (v as 'area' | 'none'),
-                } as Partial<DisplayStyle>)
-              }
-            >
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="line">{t('prefs.sparkLine')}</SelectItem>
-                <SelectItem value="area">{t('prefs.sparkArea')}</SelectItem>
-                <SelectItem value="none">{t('prefs.sparkNone')}</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-        </>
-      )}
-
-      {type === 'kpis' && (
-        <>
-          <div className="flex flex-col gap-1.5">
-            <Label>{t('prefs.cardLayout')}</Label>
-            <Select
-              value={typeof style.variant === 'string' ? style.variant : 'plain'}
-              onValueChange={(v) =>
-                store.patchStyle({ variant: v === 'plain' ? undefined : v } as Partial<DisplayStyle>)
-              }
-            >
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="plain">{t('prefs.layoutPlain')}</SelectItem>
-                <SelectItem value="boxed">{t('prefs.layoutBoxed')}</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2">
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="wb-pref-cols">{t('prefs.columns')}</Label>
-              <Input
-                id="wb-pref-cols"
-                type="number"
-                min={1}
-                max={6}
-                value={typeof style.columns === 'number' ? style.columns : ''}
-                onChange={(e) =>
-                  store.patchStyle(
-                    {
-                      columns:
-                        e.target.value === ''
-                          ? undefined
-                          : Math.max(1, Math.min(6, Number(e.target.value))),
-                    } as Partial<DisplayStyle>,
-                    'columns',
-                  )
-                }
-                onBlur={() => store.endCoalesce()}
-                placeholder={t('prefs.columnsAuto')}
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="wb-pref-empty">{t('prefs.emptyText')}</Label>
-              <Input
-                id="wb-pref-empty"
-                value={typeof style.emptyText === 'string' ? style.emptyText : ''}
-                onChange={(e) =>
-                  store.patchStyle(
-                    { emptyText: e.target.value || undefined } as Partial<DisplayStyle>,
-                    'emptyText',
-                  )
-                }
-                onBlur={() => store.endCoalesce()}
-                placeholder="—"
-              />
-            </div>
-          </div>
-        </>
-      )}
-
-      {/* trend only: a kpis ⓘ is PER ITEM (map.items[].info), and the panel has
-          no per-item editor for kpis — a block-level control would do nothing. */}
-      {type === 'trend' && (
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="wb-pref-info">{t('prefs.info')}</Label>
-          <Input
-            id="wb-pref-info"
-            value={typeof style.info === 'string' ? style.info : ''}
-            onChange={(e) => store.patchStyle({ info: e.target.value || undefined }, 'info')}
-            onBlur={() => store.endCoalesce()}
-            placeholder={t('prefs.infoPlaceholder')}
-          />
-        </div>
-      )}
-
-      {ACCENT_TYPES.includes(type) && (
-        <div className="flex flex-col gap-1.5">
-          <Label>{t('prefs.accent')}</Label>
-          <ColorField
-            label={t('prefs.accent')}
-            value={typeof style.accent === 'string' ? style.accent : undefined}
-            onChange={(c) => store.patchStyle({ accent: c } as Partial<DisplayStyle>, 'accent')}
-            onCommit={() => store.endCoalesce()}
-          />
-        </div>
-      )}
-
-      {SERIES_COLOR_TYPES.includes(type) && <SeriesColors preview={preview} />}
-
-      {type === 'gauge' && <GaugeZones />}
-
-      {type === 'stages' && <StagePrefs preview={preview} />}
-
-      {type === 'table' && <TablePrefs columns={columns} />}
-
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="wb-pref-limit">{t('prefs.limit')}</Label>
-        <Input
-          id="wb-pref-limit"
-          type="number"
-          min={1}
-          value={limit ?? ''}
-          onChange={(e) =>
-            store.setLimit(e.target.value === '' ? null : Math.max(1, Number(e.target.value)))
-          }
-          onBlur={() => store.endCoalesce()}
-          placeholder={t('prefs.limitPlaceholder')}
-        />
-      </div>
 
       <div className="flex flex-col gap-1.5">
         <Label>{t('prefs.format')}</Label>
@@ -915,6 +608,359 @@ export function PreferencesPanel({
           />
         </div>
       </div>
+      <details className="group border-t border-border pt-3">
+        <summary className="cursor-pointer rounded py-1 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          {t('prefs.advanced')}
+        </summary>
+        <p className="mt-1 text-xs text-muted-foreground">{t('prefs.advancedHint')}</p>
+        <div className="mt-4 flex flex-col gap-4">
+          {VALUE_LABEL_TYPES.includes(type) && (
+            <div className="flex items-center justify-between gap-2">
+              <Label htmlFor="wb-pref-values">{t('prefs.showValues')}</Label>
+              <Switch
+                id="wb-pref-values"
+                checked={style.showValues === true}
+                onCheckedChange={(checked) => store.patchStyle({ showValues: checked })}
+              />
+            </div>
+          )}
+
+          {LEGEND_TYPES.includes(type) && (
+            <div className="flex flex-col gap-1.5">
+              <Label>{t('prefs.legend')}</Label>
+              <Select
+                value={style.legend ?? 'auto'}
+                onValueChange={(value) =>
+                  store.patchStyle({ legend: value as 'auto' | 'bottom' | 'right' | 'off' })
+                }
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="auto">{t('prefs.legendAuto')}</SelectItem>
+                  <SelectItem value="bottom">{t('prefs.legendBottom')}</SelectItem>
+                  <SelectItem value="right">{t('prefs.legendRight')}</SelectItem>
+                  <SelectItem value="off">{t('prefs.legendOff')}</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+
+          {(type === 'bar' || type === 'bars') && (
+            <div className="flex flex-col gap-1.5">
+              <Label>{t('prefs.orientation')}</Label>
+              <Select
+                value={style.horizontal === true ? 'horizontal' : 'vertical'}
+                onValueChange={(value) => store.patchStyle({ horizontal: value === 'horizontal' })}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="vertical">{t('prefs.vertical')}</SelectItem>
+                  <SelectItem value="horizontal">{t('prefs.horizontal')}</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+
+          {type === 'bars' && (
+            <div className="flex items-center justify-between gap-2">
+              <Label htmlFor="wb-pref-stacked">{t('prefs.stacked')}</Label>
+              <Switch
+                id="wb-pref-stacked"
+                checked={style.stacked === true}
+                onCheckedChange={(checked) => store.patchStyle({ stacked: checked })}
+              />
+            </div>
+          )}
+
+          {type === 'gauge' && !periodGoal && (
+            <div className="grid grid-cols-2 gap-2">
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="wb-pref-min">{t('prefs.min')}</Label>
+                <Input
+                  id="wb-pref-min"
+                  type="number"
+                  value={typeof style.min === 'number' ? style.min : ''}
+                  onChange={(e) =>
+                    store.patchStyle(
+                      { min: e.target.value === '' ? undefined : Number(e.target.value) },
+                      'min',
+                    )
+                  }
+                  onBlur={() => store.endCoalesce()}
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="wb-pref-max">{t('prefs.max')}</Label>
+                <Input
+                  id="wb-pref-max"
+                  type="number"
+                  value={typeof style.max === 'number' ? style.max : ''}
+                  onChange={(e) =>
+                    store.patchStyle(
+                      { max: e.target.value === '' ? undefined : Number(e.target.value) },
+                      'max',
+                    )
+                  }
+                  onBlur={() => store.endCoalesce()}
+                />
+              </div>
+            </div>
+          )}
+
+          {type === 'scatter' && (
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="wb-pref-pointsize">{t('prefs.pointSize')}</Label>
+              <Input
+                id="wb-pref-pointsize"
+                type="number"
+                min={2}
+                max={40}
+                value={typeof style.pointSize === 'number' ? style.pointSize : ''}
+                onChange={(e) =>
+                  store.patchStyle(
+                    { pointSize: e.target.value === '' ? undefined : Number(e.target.value) },
+                    'pointSize',
+                  )
+                }
+                onBlur={() => store.endCoalesce()}
+                placeholder="8"
+              />
+            </div>
+          )}
+
+          {type === 'combo' && (
+            <div className="flex items-center justify-between gap-2">
+              <Label htmlFor="wb-pref-dualaxis">{t('prefs.dualAxis')}</Label>
+              <Switch
+                id="wb-pref-dualaxis"
+                checked={style.dualAxis === true}
+                onCheckedChange={(checked) => store.patchStyle({ dualAxis: checked })}
+              />
+            </div>
+          )}
+
+          {type === 'combo' && <ComboRoles />}
+
+          {type === 'progress' && (
+            <>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="wb-pref-target">{t('prefs.target')}</Label>
+                <Input
+                  id="wb-pref-target"
+                  type="number"
+                  value={typeof style.target === 'number' ? style.target : ''}
+                  onChange={(e) =>
+                    store.patchStyle(
+                      { target: e.target.value === '' ? undefined : Number(e.target.value) },
+                      'target',
+                    )
+                  }
+                  onBlur={() => store.endCoalesce()}
+                />
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="wb-pref-showpercent">{t('prefs.showPercent')}</Label>
+                <Switch
+                  id="wb-pref-showpercent"
+                  checked={style.showPercent === true}
+                  onCheckedChange={(checked) => store.patchStyle({ showPercent: checked })}
+                />
+              </div>
+            </>
+          )}
+
+          {type === 'trend' && (
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-col">
+                <Label htmlFor="wb-pref-invert">{t('prefs.invert')}</Label>
+                <span className="text-xs text-muted-foreground">{t('prefs.invertHint')}</span>
+              </div>
+              <Switch
+                id="wb-pref-invert"
+                checked={style.invert === true}
+                onCheckedChange={(checked) => store.patchStyle({ invert: checked })}
+              />
+            </div>
+          )}
+
+          {type === 'trend' && (
+            <>
+              <div className="flex flex-col gap-1.5">
+                <Label>{t('prefs.cardLayout')}</Label>
+                <Select
+                  value={typeof style.variant === 'string' ? style.variant : 'plain'}
+                  onValueChange={(v) =>
+                    store.patchStyle({
+                      variant: v === 'plain' ? undefined : v,
+                    } as Partial<DisplayStyle>)
+                  }
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="plain">{t('prefs.layoutPlain')}</SelectItem>
+                    <SelectItem value="kpi">{t('prefs.layoutKpi')}</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="wb-pref-caption">{t('prefs.caption')}</Label>
+                <Input
+                  id="wb-pref-caption"
+                  value={typeof style.caption === 'string' ? style.caption : ''}
+                  onChange={(e) =>
+                    store.patchStyle({ caption: e.target.value || undefined }, 'caption')
+                  }
+                  onBlur={() => store.endCoalesce()}
+                  placeholder={t('prefs.captionPlaceholder')}
+                />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <Label>{t('prefs.sparkline')}</Label>
+                <Select
+                  value={typeof style.spark === 'string' ? style.spark : 'line'}
+                  onValueChange={(v) =>
+                    store.patchStyle({
+                      spark: v === 'line' ? undefined : (v as 'area' | 'none'),
+                    } as Partial<DisplayStyle>)
+                  }
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="line">{t('prefs.sparkLine')}</SelectItem>
+                    <SelectItem value="area">{t('prefs.sparkArea')}</SelectItem>
+                    <SelectItem value="none">{t('prefs.sparkNone')}</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </>
+          )}
+
+          {type === 'kpis' && (
+            <>
+              <div className="flex flex-col gap-1.5">
+                <Label>{t('prefs.cardLayout')}</Label>
+                <Select
+                  value={typeof style.variant === 'string' ? style.variant : 'plain'}
+                  onValueChange={(v) =>
+                    store.patchStyle({
+                      variant: v === 'plain' ? undefined : v,
+                    } as Partial<DisplayStyle>)
+                  }
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="plain">{t('prefs.layoutPlain')}</SelectItem>
+                    <SelectItem value="boxed">{t('prefs.layoutBoxed')}</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="wb-pref-cols">{t('prefs.columns')}</Label>
+                  <Input
+                    id="wb-pref-cols"
+                    type="number"
+                    min={1}
+                    max={6}
+                    value={typeof style.columns === 'number' ? style.columns : ''}
+                    onChange={(e) =>
+                      store.patchStyle(
+                        {
+                          columns:
+                            e.target.value === ''
+                              ? undefined
+                              : Math.max(1, Math.min(6, Number(e.target.value))),
+                        } as Partial<DisplayStyle>,
+                        'columns',
+                      )
+                    }
+                    onBlur={() => store.endCoalesce()}
+                    placeholder={t('prefs.columnsAuto')}
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="wb-pref-empty">{t('prefs.emptyText')}</Label>
+                  <Input
+                    id="wb-pref-empty"
+                    value={typeof style.emptyText === 'string' ? style.emptyText : ''}
+                    onChange={(e) =>
+                      store.patchStyle(
+                        { emptyText: e.target.value || undefined } as Partial<DisplayStyle>,
+                        'emptyText',
+                      )
+                    }
+                    onBlur={() => store.endCoalesce()}
+                    placeholder="—"
+                  />
+                </div>
+              </div>
+            </>
+          )}
+
+          {/* trend only: a kpis ⓘ is PER ITEM (map.items[].info), and the panel has
+          no per-item editor for kpis — a block-level control would do nothing. */}
+          {type === 'trend' && (
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="wb-pref-info">{t('prefs.info')}</Label>
+              <Input
+                id="wb-pref-info"
+                value={typeof style.info === 'string' ? style.info : ''}
+                onChange={(e) => store.patchStyle({ info: e.target.value || undefined }, 'info')}
+                onBlur={() => store.endCoalesce()}
+                placeholder={t('prefs.infoPlaceholder')}
+              />
+            </div>
+          )}
+
+          {ACCENT_TYPES.includes(type) && (
+            <div className="flex flex-col gap-1.5">
+              <Label>{t('prefs.accent')}</Label>
+              <ColorField
+                label={t('prefs.accent')}
+                value={typeof style.accent === 'string' ? style.accent : undefined}
+                onChange={(c) => store.patchStyle({ accent: c } as Partial<DisplayStyle>, 'accent')}
+                onCommit={() => store.endCoalesce()}
+              />
+            </div>
+          )}
+
+          {SERIES_COLOR_TYPES.includes(type) && <SeriesColors preview={preview} />}
+
+          {type === 'gauge' && <GaugeZones />}
+
+          {type === 'stages' && <StagePrefs preview={preview} />}
+
+          {type === 'table' && <TablePrefs columns={columns} />}
+
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="wb-pref-limit">{t('prefs.limit')}</Label>
+            <Input
+              id="wb-pref-limit"
+              type="number"
+              min={1}
+              value={limit ?? ''}
+              onChange={(e) =>
+                store.setLimit(e.target.value === '' ? null : Math.max(1, Number(e.target.value)))
+              }
+              onBlur={() => store.endCoalesce()}
+              placeholder={t('prefs.limitPlaceholder')}
+            />
+          </div>
+        </div>
+      </details>
     </div>
   );
 }

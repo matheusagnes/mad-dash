@@ -2,6 +2,7 @@
 
 namespace App\Services\Widgets;
 
+use App\Exceptions\ApiException;
 use App\Support\CssColor;
 
 /**
@@ -34,9 +35,6 @@ final class BlockValidator
     private const FORMAT_KINDS = ['number', 'currency', 'percent', 'url', 'email'];
 
     private const MAX_FORMAT_DECIMALS = 6;
-
-    /** Same default series palette as the frontend (CSS custom properties). */
-    private const SERIES_PALETTE = ['var(--c-1)', 'var(--c-2)', 'var(--c-3)', 'var(--c-4)', 'var(--c-5)'];
 
     /**
      * @param  array<string, mixed>  $input  block input (without 'type')
@@ -122,7 +120,7 @@ final class BlockValidator
                     }
                     $serie = [
                         'name' => $name,
-                        'color' => self::str($s['color'] ?? null) ?? self::SERIES_PALETTE[$i % count(self::SERIES_PALETTE)],
+                        'color' => self::str($s['color'] ?? null) ?? CategoryColor::token($name),
                         'points' => $points,
                     ];
                     if ($type === 'line') {
@@ -194,8 +192,15 @@ final class BlockValidator
                     $zones[] = ['upTo' => $upTo, 'tone' => $t];
                 }
                 $block = ['type' => 'gauge', 'value' => $value, 'max' => $max];
+                if (array_key_exists('goal', $input)) {
+                    try {
+                        $block = (new PeriodGoal)->block($block, ['goal' => $input['goal']]);
+                    } catch (ApiException) {
+                        return null;
+                    }
+                }
                 self::opt($block, 'title', self::str($input['title'] ?? null));
-                self::opt($block, 'min', self::num($input['min'] ?? null));
+                self::opt($block, 'min', isset($block['goal']) ? 0 : self::num($input['min'] ?? null));
                 self::opt($block, 'unit', self::str($input['unit'] ?? null));
                 self::opt($block, 'label', self::str($input['label'] ?? null));
                 self::opt($block, 'format', self::format($input['format'] ?? null));
@@ -431,10 +436,8 @@ final class BlockValidator
             case 'combo':
                 $categories = self::strList($input['categories'] ?? null);
                 $bars = self::multiSeries($input['bars'] ?? null);
-                // Lines continue the palette AFTER the bars (mirror of
-                // validate.ts) — otherwise the first line would repeat the
-                // first bar's color.
-                $lines = self::multiSeries($input['lines'] ?? null, 'points', count($bars));
+                // Automatic colors follow names across both wells.
+                $lines = self::multiSeries($input['lines'] ?? null, 'points');
                 if (! $categories || ! $bars || ! $lines) {
                     return null;
                 }
@@ -699,11 +702,9 @@ final class BlockValidator
      *
      * @param  string  $key  the value-list key ('values' for bars, 'points' for
      *                       combo lines) — mirrors the contract field names.
-     * @param  int  $offset  palette offset, so combo's lines continue AFTER its
-     *                       bars instead of repeating their colors.
      * @return list<array<string, mixed>>
      */
-    private static function multiSeries(mixed $raw, string $key = 'values', int $offset = 0): array
+    private static function multiSeries(mixed $raw, string $key = 'values'): array
     {
         $out = [];
         $i = 0;
@@ -729,7 +730,7 @@ final class BlockValidator
             $serie = [
                 'name' => $name,
                 'color' => self::str($s['color'] ?? null)
-                    ?? self::SERIES_PALETTE[($offset + $i) % count(self::SERIES_PALETTE)],
+                    ?? CategoryColor::token($name),
                 $key => $values,
             ];
             if ($key === 'points') {

@@ -38,7 +38,7 @@
   --muted-foreground: 216 14% 43%;
   --accent: 220 60% 94%;
   --accent-foreground: 224 60% 30%;
-  --destructive: 0 72% 51%;
+  --destructive: 0 72% 46%;
   --destructive-foreground: 0 0% 100%;
   --border: 216 22% 88%;
   --input: 216 22% 84%;
@@ -50,7 +50,7 @@
   --surface-2: #f3f5f9;
   --ink: #1c2433;
   --ink-2: #3d4457;
-  --muted: #64748b;
+  --muted: #526176;
   --line: #e2e8f0;
   --grid: #edf1f7;
 
@@ -63,9 +63,9 @@
   --c-6: #5f9c14;
 
   /* Signal colors */
-  --pos: #16a34a;
-  --warn: #d97706;
-  --neg: #dc2626;
+  --pos: #166534;
+  --warn: #92400e;
+  --neg: #b91c1c;
 
   /* Radii */
   --r-sm: 6px;
@@ -99,8 +99,8 @@
   --muted-foreground: 217 14% 63%;
   --accent: 222 30% 22%;
   --accent-foreground: 220 60% 85%;
-  --destructive: 0 68% 58%;
-  --destructive-foreground: 0 0% 100%;
+  --destructive: 0 80% 70%;
+  --destructive-foreground: 222 40% 12%;
   --border: 220 20% 24%;
   --input: 220 20% 28%;
   --ring: 223 92% 68%;
@@ -110,7 +110,7 @@
   --surface-2: #1c2536;
   --ink: #e6eaf2;
   --ink-2: #b9c2d4;
-  --muted: #8a94a6;
+  --muted: #98a2b3;
   --line: #2a3448;
   --grid: #212b3f;
 

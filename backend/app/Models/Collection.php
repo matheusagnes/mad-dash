@@ -6,10 +6,12 @@ use App\Models\Concerns\BelongsToOrganization;
 use App\Models\Concerns\HasGovernance;
 use App\Models\Concerns\HasUlid;
 use App\Models\Concerns\TracksDeleter;
+use App\Services\Access\AccessPolicy;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\Auth;
 
 /**
  * A folder grouping dashboards, widgets and datasets of one organization.
@@ -90,6 +92,7 @@ class Collection extends Model
     {
         return [
             'ulid' => $this->ulid,
+            'permissions' => app(AccessPolicy::class)->permissionsFor(Auth::user(), $this),
             'name' => $this->name,
             'slug' => $this->slug,
             'description' => $this->description,
@@ -114,6 +117,7 @@ class Collection extends Model
     {
         return [
             'ulid' => $this->ulid,
+            'permissions' => app(AccessPolicy::class)->permissionsFor(Auth::user(), $this),
             'name' => $this->name,
             'color' => $this->color,
         ];

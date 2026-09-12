@@ -38,6 +38,9 @@ class Widget extends Model
 
     public const KINDS = ['model', 'sql', 'pivot'];
 
+    /** Trusted, transient dashboard document for rendering; never stored or serialized. */
+    public ?array $dashboardRenderDocument = null;
+
     protected $fillable = [
         'organization_id', 'collection_id', 'dataset_id', 'data_source_id',
         'kind', 'name', 'description', 'spec', 'created_by',

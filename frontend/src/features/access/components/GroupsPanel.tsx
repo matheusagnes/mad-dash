@@ -1,0 +1,288 @@
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useCurrentRole, useOrganizationMembers } from '@/features/organizations/queries';
+import { ApiError } from '@/lib/http';
+import { Button } from '@/shared/ui/button';
+import { Checkbox } from '@/shared/ui/checkbox';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/shared/ui/dialog';
+import { Input } from '@/shared/ui/input';
+import { Skeleton } from '@/shared/ui/skeleton';
+import { toast } from '@/shared/ui/sonner';
+import { useAccessGroups, useDeleteGroup, useSaveGroup } from '../groups';
+import type { AccessGroup } from '../types';
+
+export function GroupsPanel() {
+  const { t } = useTranslation('common');
+  const { isAdmin } = useCurrentRole();
+  const groups = useAccessGroups(isAdmin);
+  const remove = useDeleteGroup();
+  const [editing, setEditing] = useState<AccessGroup | 'new' | null>(null);
+  const [deleting, setDeleting] = useState<AccessGroup | null>(null);
+  const [search, setSearch] = useState('');
+  if (!isAdmin) return null;
+  const visible = (groups.data ?? []).filter((group) =>
+    `${group.name} ${group.description ?? ''}`
+      .toLocaleLowerCase()
+      .includes(search.toLocaleLowerCase()),
+  );
+  return (
+    <section
+      id="access-groups"
+      aria-labelledby="groups-title"
+      className="flex scroll-mt-6 flex-col gap-4"
+    >
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <h2 id="groups-title" className="text-base font-semibold">
+            {t('access.groups.title')}
+          </h2>
+          <p className="text-sm text-muted-foreground">{t('access.groups.hint')}</p>
+        </div>
+        <Button type="button" onClick={() => setEditing('new')}>
+          {t('access.groups.create')}
+        </Button>
+      </header>
+      {groups.isPending && <Skeleton className="h-24 w-full" />}
+      {groups.isError && (
+        <div role="alert">
+          <p>{t('access.loadFailed')}</p>
+          <Button variant="outline" onClick={() => void groups.refetch()}>
+            {t('access.groups.retry')}
+          </Button>
+        </div>
+      )}
+      {groups.isSuccess && (
+        <>
+          {groups.data.length > 0 && (
+            <Input
+              aria-label={t('access.groups.search')}
+              placeholder={t('access.groups.search')}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          )}
+          {visible.length === 0 && (
+            <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
+              {t(groups.data.length === 0 ? 'access.groups.empty' : 'access.groups.noResults')}
+            </p>
+          )}
+          <ul className="flex flex-col gap-3">
+            {visible.map((group) => (
+              <li
+                key={group.ulid}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4"
+              >
+                <div className="min-w-0 flex-1">
+                  <h3 className="break-words font-medium">{group.name}</h3>
+                  {group.description && (
+                    <p className="break-words text-sm text-muted-foreground">{group.description}</p>
+                  )}
+                  <p className="text-sm text-muted-foreground">
+                    {t('access.groups.memberCount', { count: group.members.length })}
+                  </p>
+                </div>
+                <div className="flex gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    aria-label={t('access.groups.editNamed', { name: group.name })}
+                    onClick={() => setEditing(group)}
+                  >
+                    {t('access.groups.edit')}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-label={t('access.groups.deleteNamed', { name: group.name })}
+                    onClick={() => {
+                      remove.reset();
+                      setDeleting(group);
+                    }}
+                  >
+                    {t('access.groups.delete')}
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {editing && (
+        <GroupEditor
+          key={editing === 'new' ? 'new' : editing.ulid}
+          group={editing === 'new' ? undefined : editing}
+          onClose={() => setEditing(null)}
+        />
+      )}
+      <Dialog
+        open={deleting !== null}
+        onOpenChange={(open) => {
+          if (!open && !remove.isPending) setDeleting(null);
+        }}
+      >
+        <DialogContent>
+          <DialogTitle>{t('access.groups.deleteNamed', { name: deleting?.name })}</DialogTitle>
+          <DialogDescription>{t('access.groups.deleteHint')}</DialogDescription>
+          {remove.isError && (
+            <p role="alert" className="text-sm text-destructive">
+              {t('access.groups.saveFailed')}
+            </p>
+          )}
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" disabled={remove.isPending} onClick={() => setDeleting(null)}>
+              {t('access.groups.cancel')}
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={remove.isPending}
+              onClick={() =>
+                deleting &&
+                remove.mutate(deleting.ulid, {
+                  onSuccess: () => {
+                    setDeleting(null);
+                    toast.success(t('access.groups.deleted'));
+                  },
+                })
+              }
+            >
+              {t('access.groups.delete')}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </section>
+  );
+}
+
+function GroupEditor({ group, onClose }: { group?: AccessGroup; onClose: () => void }) {
+  const { t } = useTranslation('common');
+  const members = useOrganizationMembers();
+  const save = useSaveGroup();
+  const [name, setName] = useState(group?.name ?? '');
+  const [description, setDescription] = useState(group?.description ?? '');
+  const [selected, setSelected] = useState(group?.members.map((member) => member.ulid) ?? []);
+  const [search, setSearch] = useState('');
+  const visible = (members.data ?? []).filter((member) =>
+    `${member.name} ${member.email}`.toLocaleLowerCase().includes(search.toLocaleLowerCase()),
+  );
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !save.isPending) onClose();
+      }}
+    >
+      <DialogContent className="max-h-[90dvh] overflow-y-auto">
+        <DialogTitle>{t(group ? 'access.groups.edit' : 'access.groups.create')}</DialogTitle>
+        <DialogDescription>{t('access.groups.editorHint')}</DialogDescription>
+        <form
+          className="flex flex-col gap-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!members.isSuccess || !name.trim() || save.isPending) return;
+            save.mutate(
+              {
+                ulid: group?.ulid,
+                payload: {
+                  name: name.trim(),
+                  description: description.trim() || null,
+                  userIds: selected,
+                },
+              },
+              {
+                onSuccess: () => {
+                  toast.success(t('access.groups.saved'));
+                  onClose();
+                },
+              },
+            );
+          }}
+        >
+          <label className="flex flex-col gap-1 text-sm">
+            {t('access.groups.name')}
+            <Input
+              required
+              maxLength={160}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-sm">
+            {t('access.groups.description')}
+            <Input
+              maxLength={1000}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+            />
+          </label>
+          <fieldset className="flex min-w-0 flex-col gap-2">
+            <legend className="mb-2 text-sm font-medium">
+              {t('access.groups.selected', { count: selected.length })}
+            </legend>
+            <Input
+              aria-label={t('access.groups.searchMembers')}
+              placeholder={t('access.groups.searchMembers')}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            {members.isPending && <Skeleton className="h-24 w-full" />}
+            {members.isError && (
+              <div role="alert">
+                <p>{t('access.loadFailed')}</p>
+                <Button type="button" variant="outline" onClick={() => void members.refetch()}>
+                  {t('access.groups.retry')}
+                </Button>
+              </div>
+            )}
+            {members.isSuccess && (
+              <ul className="max-h-56 overflow-y-auto rounded-md border">
+                {visible.map((member) => (
+                  <li key={member.ulid} className="border-b last:border-b-0">
+                    <label className="flex cursor-pointer items-center gap-3 p-3 hover:bg-accent">
+                      <Checkbox
+                        checked={selected.includes(member.ulid)}
+                        onCheckedChange={(checked) =>
+                          setSelected(
+                            checked === true
+                              ? [...selected, member.ulid]
+                              : selected.filter((id) => id !== member.ulid),
+                          )
+                        }
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm">{member.name}</span>
+                        <span className="block truncate text-xs text-muted-foreground">
+                          {member.email}
+                        </span>
+                      </span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {members.isSuccess && visible.length === 0 && (
+              <p className="text-sm text-muted-foreground">{t('access.groups.noResults')}</p>
+            )}
+          </fieldset>
+          {save.isError && (
+            <p role="alert" className="text-sm text-destructive">
+              {t(
+                save.error instanceof ApiError && save.error.code === 'validation.failed'
+                  ? 'access.groups.validationFailed'
+                  : 'access.groups.saveFailed',
+              )}
+            </p>
+          )}
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" disabled={save.isPending} onClick={onClose}>
+              {t('access.groups.cancel')}
+            </Button>
+            <Button type="submit" disabled={save.isPending || !members.isSuccess || !name.trim()}>
+              {t('access.groups.save')}
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

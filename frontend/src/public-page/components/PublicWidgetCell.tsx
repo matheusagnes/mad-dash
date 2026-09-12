@@ -14,6 +14,7 @@ import { applyCardStyle } from '@/shared/blocks/card-style';
 import {
   chartHit,
   drillMetaOf,
+  filterDrillForKeys,
   pivotHit,
   resolveDrill,
   tableRowHit,
@@ -49,7 +50,7 @@ export function PublicWidgetCell({ item }: { item: PublicLayoutItem }) {
   const name = cell?.name ?? fallbackName;
   const loading = cell?.status === 'loading';
 
-  const drill = drillMetaOf(cell?.meta);
+  const drill = filterDrillForKeys(drillMetaOf(cell?.meta), filterKeys);
   const block = cell?.block;
   const applyHit = (hit: DrillHit | null) => {
     if (!hit || !drill) return;

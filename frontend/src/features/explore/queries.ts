@@ -12,6 +12,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { useDataset } from '@/features/datasets/queries';
 import { datasourcesApi } from '@/features/datasources/api';
 import { datasourceKeys } from '@/features/datasources/queries';
@@ -19,7 +20,12 @@ import { querySpecHash } from '@/features/widgets/lib/spec-hash';
 import type { CatalogItem } from '@/features/widgets/lib/model-fields';
 import type { PreviewResult, ResultColumn } from '@/features/widgets/types';
 import { exploreApi } from './api';
-import { catalogColumns, catalogFromDataset, catalogFromTable } from './lib/catalog';
+import {
+  catalogColumns,
+  catalogFromDataset,
+  catalogFromTable,
+  localizedTableCatalog,
+} from './lib/catalog';
 import { PreviewRunner, type RunnerState } from './lib/preview-runner';
 import { isQuestionRunnable, previewSpec, questionKind } from './lib/question-spec';
 import type { ExploreQuestion, ExploreSource } from './types';
@@ -53,6 +59,7 @@ export interface ExploreCatalog {
 
 /** Fields + metrics of whichever source the question reads from. */
 export function useExploreCatalog(source: ExploreSource): ExploreCatalog {
+  const { t } = useTranslation('explore');
   const datasetQuery = useDataset(
     source.kind === 'dataset' ? (source.datasetUlid ?? undefined) : undefined,
   );
@@ -70,7 +77,7 @@ export function useExploreCatalog(source: ExploreSource): ExploreCatalog {
       };
     }
     const table = schemaQuery.data?.schema.tables.find((t) => t.name === source.table);
-    const items = table ? catalogFromTable(table) : [];
+    const items = table ? localizedTableCatalog(catalogFromTable(table), t) : [];
     return {
       items,
       columns: catalogColumns(items),
@@ -78,7 +85,16 @@ export function useExploreCatalog(source: ExploreSource): ExploreCatalog {
       isPending: source.dataSourceUlid !== null && schemaQuery.isPending,
       isError: schemaQuery.isError,
     };
-  }, [source, datasetQuery.data, datasetQuery.isPending, datasetQuery.isError, schemaQuery.data, schemaQuery.isPending, schemaQuery.isError]);
+  }, [
+    t,
+    source,
+    datasetQuery.data,
+    datasetQuery.isPending,
+    datasetQuery.isError,
+    schemaQuery.data,
+    schemaQuery.isPending,
+    schemaQuery.isError,
+  ]);
 }
 
 export interface ExplorePreview extends RunnerState<PreviewResult> {
@@ -101,15 +117,18 @@ export function useExplorePreview(question: ExploreQuestion): ExplorePreview {
   const [nonce, setNonce] = useState(0);
 
   const runnerRef = useRef<PreviewRunner<PreviewResult> | null>(null);
-  if (runnerRef.current === null) {
-    runnerRef.current = new PreviewRunner<PreviewResult>({
+  useEffect(() => {
+    // Each effect setup owns a live runner. StrictMode replays setup/cleanup;
+    // a runner created during render would stay disposed after that replay.
+    const runner = new PreviewRunner<PreviewResult>({
       wait: PREVIEW_DEBOUNCE_MS,
       onChange: setState,
     });
-  }
-  useEffect(() => {
-    const runner = runnerRef.current;
-    return () => runner?.dispose();
+    runnerRef.current = runner;
+    return () => {
+      runner.dispose();
+      if (runnerRef.current === runner) runnerRef.current = null;
+    };
   }, []);
 
   const runnable = isQuestionRunnable(question);
@@ -122,7 +141,9 @@ export function useExplorePreview(question: ExploreQuestion): ExplorePreview {
   const key = useMemo(() => {
     if (spec === null) return null;
     const scope =
-      source.kind === 'dataset' ? `d:${source.datasetUlid}` : `t:${source.dataSourceUlid}/${source.table}`;
+      source.kind === 'dataset'
+        ? `d:${source.datasetUlid}`
+        : `t:${source.dataSourceUlid}/${source.table}`;
     return `${nonce}|${scope}|${kind}|${querySpecHash(spec)}`;
   }, [spec, source, kind, nonce]);
 

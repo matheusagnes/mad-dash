@@ -1,3 +1,5 @@
+import { categoryColor } from '../category-color';
+import { parsePeriodGoal } from '../period-goal';
 // Runtime block validation (no deps).
 //
 // Guards the rich-block contract so a malformed block from the server is
@@ -37,7 +39,6 @@ import type {
 } from '../types';
 
 const TONES: Tone[] = ['pos', 'warn', 'neg', 'neutral'];
-const SERIES_PALETTE = ['var(--c-1)', 'var(--c-2)', 'var(--c-3)', 'var(--c-4)', 'var(--c-5)'];
 
 function isObj(x: unknown): x is Record<string, unknown> {
   return typeof x === 'object' && x !== null && !Array.isArray(x);
@@ -89,7 +90,8 @@ function blockFormat(x: unknown): BlockFormat | undefined {
   const decimals = x.decimals;
   return {
     kind: kind as BlockFormat['kind'],
-    currency: currency !== undefined && /^[A-Za-z]{3}$/.test(currency) ? currency.toUpperCase() : undefined,
+    currency:
+      currency !== undefined && /^[A-Za-z]{3}$/.test(currency) ? currency.toUpperCase() : undefined,
     decimals:
       typeof decimals === 'number' && Number.isInteger(decimals) && decimals >= 0 && decimals <= 6
         ? decimals
@@ -243,7 +245,7 @@ function strTuple(x: unknown, len: number): string[] | null {
  *  Non-numeric garbage inside becomes an empty cell (null), not a drop. */
 function cellRow(x: unknown, len: number): Array<number | null> | null {
   if (!Array.isArray(x) || x.length !== len) return null;
-  return x.map((v) => (v == null ? null : num(v) ?? null));
+  return x.map((v) => (v == null ? null : (num(v) ?? null)));
 }
 
 /**
@@ -253,7 +255,10 @@ function cellRow(x: unknown, len: number): Array<number | null> | null {
  * individually — an invalid one is dropped while the body still renders.
  */
 export function validatePivot(raw: Record<string, unknown>): PivotBlock | null {
-  const strArr = (x: unknown) => arr(x).map(str).filter((s): s is string => s !== undefined);
+  const strArr = (x: unknown) =>
+    arr(x)
+      .map(str)
+      .filter((s): s is string => s !== undefined);
   const rowFields = strArr(raw.rowFields);
   const colFields = strArr(raw.colFields);
 
@@ -397,16 +402,20 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
     }
 
     case 'line': {
-      const xLabels = arr(raw.xLabels).map(str).filter((s): s is string => s !== undefined);
+      const xLabels = arr(raw.xLabels)
+        .map(str)
+        .filter((s): s is string => s !== undefined);
       const series = arr(raw.series)
-        .map((s, i): LineSeries | null => {
+        .map((s): LineSeries | null => {
           if (!isObj(s)) return null;
           const name = str(s.name);
-          const points = arr(s.points).map(num).filter((n): n is number => n !== undefined);
+          const points = arr(s.points)
+            .map(num)
+            .filter((n): n is number => n !== undefined);
           if (name === undefined || points.length === 0) return null;
           return {
             name,
-            color: str(s.color) ?? SERIES_PALETTE[i % SERIES_PALETTE.length],
+            color: str(s.color) ?? categoryColor(name),
             points,
             dashed: s.dashed === true,
             area: s.area === true,
@@ -467,7 +476,9 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
           };
         })
         .filter((x): x is TableColumn => x !== null);
-      const rows = arr(raw.rows).filter(isObj) as Array<Record<string, string | number | BadgeItem>>;
+      const rows = arr(raw.rows).filter(isObj) as Array<
+        Record<string, string | number | BadgeItem>
+      >;
       if (!columns.length) return null;
       const keys = new Set(columns.map((c) => c.key));
       const groupBy = str(raw.groupBy);
@@ -546,16 +557,20 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
     }
 
     case 'area': {
-      const xLabels = arr(raw.xLabels).map(str).filter((s): s is string => s !== undefined);
+      const xLabels = arr(raw.xLabels)
+        .map(str)
+        .filter((s): s is string => s !== undefined);
       const series = arr(raw.series)
-        .map((s, i): AreaSeries | null => {
+        .map((s): AreaSeries | null => {
           if (!isObj(s)) return null;
           const name = str(s.name);
-          const points = arr(s.points).map(num).filter((n): n is number => n !== undefined);
+          const points = arr(s.points)
+            .map(num)
+            .filter((n): n is number => n !== undefined);
           if (name === undefined || points.length === 0) return null;
           return {
             name,
-            color: str(s.color) ?? SERIES_PALETTE[i % SERIES_PALETTE.length],
+            color: str(s.color) ?? categoryColor(name),
             points,
             format: blockFormat(s.format),
           };
@@ -574,6 +589,8 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
     }
 
     case 'gauge': {
+      const goal = raw.goal === undefined ? undefined : parsePeriodGoal(raw.goal);
+      if (goal === null) return null;
       const value = num(raw.value);
       const max = num(raw.max);
       if (value === undefined || max === undefined) return null;
@@ -588,10 +605,11 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
         .filter((x): x is GaugeZone => x !== null);
       return {
         type: 'gauge',
+        ...(goal ? { goal } : {}),
         title: str(raw.title),
         value,
-        max,
-        min: num(raw.min),
+        max: goal?.target ?? max,
+        min: goal ? 0 : num(raw.min),
         unit: str(raw.unit),
         format: blockFormat(raw.format),
         label: str(raw.label),
@@ -670,7 +688,13 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
         })
         .filter((x): x is FunnelStep => x !== null);
       return steps.length
-        ? { type: 'funnel', title: str(raw.title), unit: str(raw.unit), format: blockFormat(raw.format), steps }
+        ? {
+            type: 'funnel',
+            title: str(raw.title),
+            unit: str(raw.unit),
+            format: blockFormat(raw.format),
+            steps,
+          }
         : null;
     }
 
@@ -703,7 +727,10 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
       const text = str(raw.text);
       if (text === undefined) return null;
       const intent: CalloutIntent | undefined =
-        raw.intent === 'info' || raw.intent === 'pos' || raw.intent === 'warn' || raw.intent === 'neg'
+        raw.intent === 'info' ||
+        raw.intent === 'pos' ||
+        raw.intent === 'warn' ||
+        raw.intent === 'neg'
           ? raw.intent
           : undefined;
       return { type: 'callout', intent, title: str(raw.title), text };
@@ -723,16 +750,20 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
     }
 
     case 'bars': {
-      const categories = arr(raw.categories).map(str).filter((s): s is string => s !== undefined);
+      const categories = arr(raw.categories)
+        .map(str)
+        .filter((s): s is string => s !== undefined);
       const series = arr(raw.series)
-        .map((s, i): BarsSeries | null => {
+        .map((s): BarsSeries | null => {
           if (!isObj(s)) return null;
           const name = str(s.name);
-          const values = arr(s.values).map(num).filter((n): n is number => n !== undefined);
+          const values = arr(s.values)
+            .map(num)
+            .filter((n): n is number => n !== undefined);
           if (name === undefined || values.length === 0) return null;
           return {
             name,
-            color: str(s.color) ?? SERIES_PALETTE[i % SERIES_PALETTE.length],
+            color: str(s.color) ?? categoryColor(name),
             values,
             format: blockFormat(s.format),
           };
@@ -775,11 +806,13 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
     }
 
     case 'heatmap': {
-      const xLabels = arr(raw.xLabels).map(str).filter((s): s is string => s !== undefined);
-      const yLabels = arr(raw.yLabels).map(str).filter((s): s is string => s !== undefined);
-      const values = arr(raw.values).map((row) =>
-        arr(row).map((v) => num(v) ?? 0),
-      );
+      const xLabels = arr(raw.xLabels)
+        .map(str)
+        .filter((s): s is string => s !== undefined);
+      const yLabels = arr(raw.yLabels)
+        .map(str)
+        .filter((s): s is string => s !== undefined);
+      const values = arr(raw.values).map((row) => arr(row).map((v) => num(v) ?? 0));
       const ok =
         xLabels.length > 0 &&
         yLabels.length > 0 &&
@@ -791,30 +824,36 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
     }
 
     case 'combo': {
-      const categories = arr(raw.categories).map(str).filter((s): s is string => s !== undefined);
+      const categories = arr(raw.categories)
+        .map(str)
+        .filter((s): s is string => s !== undefined);
       const bars = arr(raw.bars)
-        .map((s, i): BarsSeries | null => {
+        .map((s): BarsSeries | null => {
           if (!isObj(s)) return null;
           const name = str(s.name);
-          const values = arr(s.values).map(num).filter((n): n is number => n !== undefined);
+          const values = arr(s.values)
+            .map(num)
+            .filter((n): n is number => n !== undefined);
           if (name === undefined || values.length === 0) return null;
           return {
             name,
-            color: str(s.color) ?? SERIES_PALETTE[i % SERIES_PALETTE.length],
+            color: str(s.color) ?? categoryColor(name),
             values,
             format: blockFormat(s.format),
           };
         })
         .filter((x): x is BarsSeries => x !== null);
       const lines = arr(raw.lines)
-        .map((s, i): LineSeries | null => {
+        .map((s): LineSeries | null => {
           if (!isObj(s)) return null;
           const name = str(s.name);
-          const points = arr(s.points ?? s.values).map(num).filter((n): n is number => n !== undefined);
+          const points = arr(s.points ?? s.values)
+            .map(num)
+            .filter((n): n is number => n !== undefined);
           if (name === undefined || points.length === 0) return null;
           return {
             name,
-            color: str(s.color) ?? SERIES_PALETTE[(bars.length + i) % SERIES_PALETTE.length],
+            color: str(s.color) ?? categoryColor(name),
             points,
             dashed: s.dashed === true,
             format: blockFormat(s.format),
@@ -842,7 +881,9 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
       const points = arr(raw.points)
         .map(num)
         .filter((n): n is number => n !== undefined);
-      const xLabels = arr(raw.xLabels).map(str).filter((s): s is string => s !== undefined);
+      const xLabels = arr(raw.xLabels)
+        .map(str)
+        .filter((s): s is string => s !== undefined);
       return {
         type: 'trend',
         title: str(raw.title),
@@ -916,7 +957,9 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
           const label = str(f.label);
           if (key === undefined || label === undefined) return null;
           const kind = f.kind === 'select' ? 'select' : 'search';
-          const options = arr(f.options).map(str).filter((s): s is string => s !== undefined);
+          const options = arr(f.options)
+            .map(str)
+            .filter((s): s is string => s !== undefined);
           return {
             key,
             label,

@@ -59,6 +59,7 @@ class SsoController extends ApiController
         return $this->ok([
             'enabled' => $this->oidc->enabled(),
             'label' => $this->oidc->label(),
+            'registrationEnabled' => (bool) config('mad-dash.auth.registration_enabled', true),
             'saml' => $this->samlConnections(),
         ]);
     }

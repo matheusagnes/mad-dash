@@ -28,7 +28,9 @@ const MEMBERS = [
   { ulid: 'u-bruno', name: 'Bruno', email: 'bruno@acme.com', role: 'editor' },
 ];
 
-const server = setupTestServer();
+const server = setupTestServer(
+  http.get('*/api/v1/organizations/current/groups', () => HttpResponse.json({ data: [] })),
+);
 
 beforeAll(async () => {
   await i18n.changeLanguage('pt-BR');
@@ -136,7 +138,15 @@ describe('AccessSection', () => {
     await userEvent.click(screen.getByRole('checkbox', { name: /Bruno/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Salvar acesso' }));
 
-    await waitFor(() => expect(sent).toEqual({ restricted: true, userIds: ['u-ana', 'u-bruno'] }));
+    await waitFor(() =>
+      expect(sent).toEqual({
+        restricted: true,
+        userIds: ['u-ana', 'u-bruno'],
+        groupIds: [],
+        userPermissions: { 'u-ana': 'edit', 'u-bruno': 'edit' },
+        groupPermissions: {},
+      }),
+    );
   });
 
   it('keeps save disabled until something actually changed', async () => {
@@ -150,4 +160,93 @@ describe('AccessSection', () => {
     await userEvent.click(screen.getByRole('checkbox', { name: /Bruno/ }));
     expect(save).toBeEnabled();
   });
+});
+
+it('saves group grants and retains the selection when making a resource open', async () => {
+  let sent: unknown;
+  server.use(
+    membership('admin'),
+    membersHandler,
+    http.get('*/api/v1/organizations/current/groups', () =>
+      HttpResponse.json({
+        data: [{ ulid: 'finance', name: 'Financeiro', description: null, members: MEMBERS }],
+      }),
+    ),
+    http.get('*/api/v1/datasources/:ulid/access', () =>
+      HttpResponse.json({
+        data: {
+          restricted: true,
+          members: [MEMBERS[0]],
+          groups: [{ ulid: 'finance', name: 'Financeiro' }],
+        },
+      }),
+    ),
+    http.put('*/api/v1/datasources/:ulid/access', async ({ request }) => {
+      sent = await request.json();
+      return HttpResponse.json({
+        data: {
+          restricted: false,
+          members: [MEMBERS[0]],
+          groups: [{ ulid: 'finance', name: 'Financeiro' }],
+        },
+      });
+    }),
+  );
+  renderSection(<AccessSection subject="datasources" ulid={DS_ULID} />);
+  expect(await screen.findByRole('checkbox', { name: /Financeiro/ })).toBeChecked();
+  await userEvent.click(screen.getByRole('switch'));
+  await userEvent.click(screen.getByRole('button', { name: 'Salvar acesso' }));
+  await waitFor(() =>
+    expect(sent).toEqual({
+      restricted: false,
+      userIds: ['u-ana'],
+      groupIds: ['finance'],
+      userPermissions: { 'u-ana': 'edit' },
+      groupPermissions: { finance: 'edit' },
+    }),
+  );
+  await userEvent.click(screen.getByRole('switch'));
+  expect(screen.getByRole('checkbox', { name: /Financeiro/ })).toBeChecked();
+});
+
+it('lets a delegated manager change levels without loading group administration', async () => {
+  let sent: unknown;
+  server.use(
+    membership('editor'),
+    membersHandler,
+    http.get('*/api/v1/datasources/:ulid/access', () =>
+      HttpResponse.json({
+        data: {
+          restricted: true,
+          members: [{ ...MEMBERS[0], permission: 'view' }],
+          groups: [{ ulid: 'finance', name: 'Financeiro', permission: 'manage' }],
+          availableGroups: [
+            { ulid: 'finance', name: 'Financeiro', description: null, members: MEMBERS },
+          ],
+        },
+      }),
+    ),
+    http.get('*/api/v1/organizations/current/groups', () => {
+      throw new Error('A resource manager cannot administer groups');
+    }),
+    http.put('*/api/v1/datasources/:ulid/access', async ({ request }) => {
+      sent = await request.json();
+      return HttpResponse.json({
+        data: { restricted: true, members: [], groups: [], availableGroups: [] },
+      });
+    }),
+  );
+  renderSection(<AccessSection subject="datasources" ulid={DS_ULID} canManageAccess />);
+  const user = userEvent.setup();
+  expect(await screen.findByRole('combobox', { name: 'Permissão de Ana' })).toHaveValue('view');
+  expect(screen.getByRole('combobox', { name: 'Permissão de Financeiro' })).toHaveValue('manage');
+  expect(screen.queryByRole('link', { name: 'Administrar grupos' })).not.toBeInTheDocument();
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Permissão de Ana' }), 'edit');
+  await user.click(screen.getByRole('button', { name: 'Salvar acesso' }));
+  await waitFor(() =>
+    expect(sent).toMatchObject({
+      userPermissions: { 'u-ana': 'edit' },
+      groupPermissions: { finance: 'manage' },
+    }),
+  );
 });

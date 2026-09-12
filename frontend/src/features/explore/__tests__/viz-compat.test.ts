@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { ResultColumn } from '@/features/widgets/types';
 import { fallbackViz, questionMapping, vizAccepts, vizOptions } from '../lib/viz-compat';
-import { EXPLORE_VIZ, type ExploreQuestion, type ExploreStep, type ExploreStepInput } from '../types';
+import {
+  EXPLORE_VIZ,
+  type ExploreQuestion,
+  type ExploreStep,
+  type ExploreStepInput,
+} from '../types';
 
 const COLUMNS: ResultColumn[] = [
   { name: 'country', type: 'string' },
@@ -28,9 +33,9 @@ describe('viz gating', () => {
   });
 
   it('bar needs one grouping and exactly one metric', () => {
-    expect(vizAccepts('bar', question([{ kind: 'aggregate', metric: 'revenue' }]), COLUMNS)).toEqual(
-      { ok: false, reasonKey: 'builder:viz.reasons.needDimension' },
-    );
+    expect(
+      vizAccepts('bar', question([{ kind: 'aggregate', metric: 'revenue' }]), COLUMNS),
+    ).toEqual({ ok: false, reasonKey: 'builder:viz.reasons.needDimension' });
 
     expect(
       vizAccepts(
@@ -62,9 +67,9 @@ describe('viz gating', () => {
       reasonKey: 'builder:viz.reasons.needMetric',
     });
 
-    expect(vizAccepts('kpis', question([{ kind: 'aggregate', metric: 'revenue' }]), COLUMNS)).toEqual(
-      { ok: true },
-    );
+    expect(
+      vizAccepts('kpis', question([{ kind: 'aggregate', metric: 'revenue' }]), COLUMNS),
+    ).toEqual({ ok: true });
   });
 
   it('line takes one grouping and any number of metrics', () => {

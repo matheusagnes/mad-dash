@@ -55,6 +55,19 @@ beforeAll(async () => {
 });
 
 describe('MaterializationPanel', () => {
+  it('explains current row access and omits global statistics and controls', async () => {
+    server.use(
+      http.get(SHOW, () =>
+        HttpResponse.json({
+          data: makeState({ detailsRestricted: true, mode: 'table', lastRowCount: null }),
+        }),
+      ),
+    );
+    renderPanel(<MaterializationPanel datasetUlid={ULID} />);
+    expect(await screen.findByRole('status')).toHaveTextContent('consultas usam a origem');
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
   it('says "dados ao vivo" while the model is not materialized', async () => {
     server.use(http.get(SHOW, () => HttpResponse.json({ data: makeState() })));
 

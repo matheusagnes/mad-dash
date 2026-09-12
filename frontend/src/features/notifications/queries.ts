@@ -6,7 +6,7 @@
 // optimistic cache patching would show stale derivations.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { alertsApi, channelsApi, subscriptionsApi } from './api';
-import type { ChannelPayload, AlertPayload, SubscriptionPayload } from './types';
+import type { AlertCondition, ChannelPayload, AlertPayload, SubscriptionPayload } from './types';
 
 export const subscriptionKeys = {
   all: ['subscriptions'] as const,
@@ -16,6 +16,7 @@ export const subscriptionKeys = {
 export const alertKeys = {
   all: ['alerts'] as const,
   list: (widgetUlid: string) => ['alerts', widgetUlid] as const,
+  metrics: (widgetUlid: string) => ['alert-metrics', widgetUlid] as const,
 };
 
 export const channelKeys = {
@@ -29,6 +30,8 @@ export function useSubscriptions(dashboardUlid: string, enabled = true) {
     queryKey: subscriptionKeys.list(dashboardUlid),
     queryFn: () => subscriptionsApi.list(dashboardUlid),
     enabled: enabled && dashboardUlid !== '',
+    refetchInterval: enabled ? 30_000 : false,
+    refetchIntervalInBackground: false,
   });
 }
 
@@ -65,10 +68,32 @@ export function useDeleteSubscription(dashboardUlid: string) {
 
 // ---- alerts ----------------------------------------------------------------
 
+export function useAlertMetrics(widgetUlid: string, enabled: boolean) {
+  return useQuery({
+    queryKey: alertKeys.metrics(widgetUlid),
+    queryFn: () => alertsApi.preview(widgetUlid),
+    enabled: enabled && widgetUlid !== '',
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+}
+
+export function usePreviewAlert(widgetUlid: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (condition: AlertCondition) => alertsApi.preview(widgetUlid, condition),
+    onSuccess: (result) => client.setQueryData(alertKeys.metrics(widgetUlid), result),
+  });
+}
+
 export function useAlerts(widgetUlid: string, enabled = true) {
   return useQuery({
     queryKey: alertKeys.list(widgetUlid),
     queryFn: () => alertsApi.list(widgetUlid),
+    refetchInterval: enabled ? 30_000 : false,
+    refetchIntervalInBackground: false,
     enabled: enabled && widgetUlid !== '',
   });
 }

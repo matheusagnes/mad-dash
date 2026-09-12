@@ -21,6 +21,7 @@
  * emits the {name,label,type,column} wire shape.
  */
 import { create } from 'zustand';
+import { onSessionReset } from '@/lib/session-lifecycle';
 import {
   IDENTIFIER_RE,
   fieldsForTable,
@@ -199,7 +200,11 @@ export interface ModelState {
 type Snapshot = Pick<ModelState, 'name' | 'description' | 'definition'>;
 
 const snapshotOf = (state: Snapshot): string =>
-  JSON.stringify({ name: state.name, description: state.description, definition: state.definition });
+  JSON.stringify({
+    name: state.name,
+    description: state.description,
+    definition: state.definition,
+  });
 
 export const isModelDirty = (state: Snapshot & Pick<ModelState, 'savedSnapshot'>): boolean =>
   snapshotOf(state) !== state.savedSnapshot;
@@ -227,7 +232,11 @@ export const useModelStore = create<ModelState>()((set, get) => ({
       dataSourceUlid: args.dataset?.dataSource.ulid ?? args.dataSourceUlid ?? null,
       // Editing derives the mode from the persisted definition; creating
       // takes the chooser's pick (default 'tables'). Locked either way.
-      mode: (wire ? (isSqlDefinition(wire) ? 'sql' : 'tables') : (args.mode ?? 'tables')) as DatasetMode,
+      mode: (wire
+        ? isSqlDefinition(wire)
+          ? 'sql'
+          : 'tables'
+        : (args.mode ?? 'tables')) as DatasetMode,
       name: args.dataset?.name ?? '',
       description: args.dataset?.description ?? '',
       definition,
@@ -294,12 +303,22 @@ export const useModelStore = create<ModelState>()((set, get) => ({
 
   addTable: (input) => {
     get().commit((def) => {
-      const alias = uniqueIdentifier(identifierFrom(input.name), def.tables.map((t) => t.alias));
+      const alias = uniqueIdentifier(
+        identifierFrom(input.name),
+        def.tables.map((t) => t.alias),
+      );
       const table = { alias, name: input.name, ...(input.schema ? { schema: input.schema } : {}) };
       return {
         tables: [...def.tables, table],
         primary: def.primary === '' ? alias : def.primary,
-        fields: [...def.fields, ...fieldsForTable(alias, input.columns, def.fields.map((f) => f.name))],
+        fields: [
+          ...def.fields,
+          ...fieldsForTable(
+            alias,
+            input.columns,
+            def.fields.map((f) => f.name),
+          ),
+        ],
       };
     });
     set({ selectedTableAlias: get().definition.tables.at(-1)?.alias ?? null });
@@ -308,7 +327,9 @@ export const useModelStore = create<ModelState>()((set, get) => ({
   removeTable: (alias) =>
     get().commit((def) => {
       const tables = def.tables.filter((table) => table.alias !== alias);
-      const fields = def.fields.filter((field) => isCalculatedField(field) || field.table !== alias);
+      const fields = def.fields.filter(
+        (field) => isCalculatedField(field) || field.table !== alias,
+      );
       const names = new Set(fields.map((field) => field.name));
       return {
         tables,
@@ -349,11 +370,14 @@ export const useModelStore = create<ModelState>()((set, get) => ({
 
   updateJoin: (index, patch) =>
     get().commit(
-      (def) => ({ joins: def.joins.map((join, i) => (i === index ? { ...join, ...patch } : join)) }),
+      (def) => ({
+        joins: def.joins.map((join, i) => (i === index ? { ...join, ...patch } : join)),
+      }),
       { coalesce: `join.${index}` },
     ),
 
-  removeJoin: (index) => get().commit((def) => ({ joins: def.joins.filter((_, i) => i !== index) })),
+  removeJoin: (index) =>
+    get().commit((def) => ({ joins: def.joins.filter((_, i) => i !== index) })),
 
   setTableKey: (alias, key) =>
     get().commit((def) => ({
@@ -430,3 +454,8 @@ export const useModelStore = create<ModelState>()((set, get) => ({
 
   markSaved: () => set((state) => ({ savedSnapshot: snapshotOf(state) })),
 }));
+
+// A different signed-in session must start without the previous draft or history.
+onSessionReset(() => {
+  useModelStore.setState(useModelStore.getInitialState(), true);
+});

@@ -42,6 +42,8 @@ export function FormField<
 
 type FormItemContextValue = {
   id: string;
+  descriptions: { description: string | null; message: string | null };
+  registerDescription: (kind: 'description' | 'message', id: string | null) => void;
 };
 
 const FormItemContext = React.createContext<FormItemContextValue | null>(null);
@@ -68,6 +70,8 @@ export function useFormField() {
     formItemId: `${id}-form-item`,
     formDescriptionId: `${id}-form-item-description`,
     formMessageId: `${id}-form-item-message`,
+    descriptions: itemContext.descriptions,
+    registerDescription: itemContext.registerDescription,
     ...fieldState,
   };
 }
@@ -75,8 +79,20 @@ export function useFormField() {
 export const FormItem = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
   ({ className, ...props }, ref) => {
     const id = React.useId();
+    const [descriptions, setDescriptions] = React.useState<FormItemContextValue['descriptions']>({
+      description: null,
+      message: null,
+    });
+    const registerDescription = React.useCallback<FormItemContextValue['registerDescription']>(
+      (kind, value) => {
+        setDescriptions((current) =>
+          current[kind] === value ? current : { ...current, [kind]: value },
+        );
+      },
+      [],
+    );
     return (
-      <FormItemContext.Provider value={{ id }}>
+      <FormItemContext.Provider value={{ id, descriptions, registerDescription }}>
         <div ref={ref} className={cn('flex flex-col gap-1.5', className)} {...props} />
       </FormItemContext.Provider>
     );
@@ -90,7 +106,12 @@ export const FormLabel = React.forwardRef<
 >(({ className, ...props }, ref) => {
   const { error, formItemId } = useFormField();
   return (
-    <Label ref={ref} className={cn(error && 'text-destructive', className)} htmlFor={formItemId} {...props} />
+    <Label
+      ref={ref}
+      className={cn(error && 'text-destructive', className)}
+      htmlFor={formItemId}
+      {...props}
+    />
   );
 });
 FormLabel.displayName = 'FormLabel';
@@ -98,13 +119,23 @@ FormLabel.displayName = 'FormLabel';
 export const FormControl = React.forwardRef<
   React.ComponentRef<typeof Slot>,
   React.ComponentPropsWithoutRef<typeof Slot>
->((props, ref) => {
-  const { error, formItemId, formDescriptionId, formMessageId } = useFormField();
+>(({ 'aria-describedby': extraDescription, ...props }, ref) => {
+  const { error, formItemId, descriptions } = useFormField();
+  const describedBy =
+    [
+      ...new Set(
+        [extraDescription, descriptions.description, descriptions.message]
+          .filter(Boolean)
+          .join(' ')
+          .split(/\s+/)
+          .filter(Boolean),
+      ),
+    ].join(' ') || undefined;
   return (
     <Slot
       ref={ref}
       id={formItemId}
-      aria-describedby={error ? `${formDescriptionId} ${formMessageId}` : formDescriptionId}
+      aria-describedby={describedBy}
       aria-invalid={!!error}
       {...props}
     />
@@ -116,9 +147,19 @@ export const FormDescription = React.forwardRef<
   HTMLParagraphElement,
   React.HTMLAttributes<HTMLParagraphElement>
 >(({ className, ...props }, ref) => {
-  const { formDescriptionId } = useFormField();
+  const { formDescriptionId, registerDescription } = useFormField();
+  const descriptionId = props.id ?? formDescriptionId;
+  React.useLayoutEffect(() => {
+    registerDescription('description', descriptionId);
+    return () => registerDescription('description', null);
+  }, [descriptionId, registerDescription]);
   return (
-    <p ref={ref} id={formDescriptionId} className={cn('text-xs text-muted-foreground', className)} {...props} />
+    <p
+      ref={ref}
+      id={descriptionId}
+      className={cn('text-xs text-muted-foreground', className)}
+      {...props}
+    />
   );
 });
 FormDescription.displayName = 'FormDescription';
@@ -127,15 +168,23 @@ export const FormMessage = React.forwardRef<
   HTMLParagraphElement,
   React.HTMLAttributes<HTMLParagraphElement>
 >(({ className, children, ...props }, ref) => {
-  const { error, formMessageId } = useFormField();
+  const { error, formMessageId, registerDescription } = useFormField();
   const body = error ? String(error.message ?? '') : children;
+  const messageId = props.id ?? formMessageId;
+  const present = Boolean(body);
+  React.useLayoutEffect(() => {
+    if (!present) return;
+    registerDescription('message', messageId);
+    return () => registerDescription('message', null);
+  }, [present, messageId, registerDescription]);
 
   if (!body) return null;
 
   return (
     <p
       ref={ref}
-      id={formMessageId}
+      id={messageId}
+      role={error ? 'alert' : undefined}
       className={cn('text-xs font-medium text-destructive', className)}
       {...props}
     >

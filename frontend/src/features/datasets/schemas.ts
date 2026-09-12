@@ -122,11 +122,37 @@ export function namedMetricSchema(t: TFunction<'models'>) {
     field: z.string().min(1, t('validation.fieldRequired')),
     filter: z
       .array(
-        z.object({
-          field: z.string().regex(IDENTIFIER_RE, t('validation.identifier')),
-          op: z.enum(FILTER_OPS),
-          value: z.unknown().optional(),
-        }),
+        z
+          .object({
+            field: z.string().regex(IDENTIFIER_RE, t('validation.identifier')),
+            op: z.enum(FILTER_OPS),
+            value: z.unknown().optional(),
+          })
+          .superRefine((row, ctx) => {
+            if (row.op === 'is_null' || row.op === 'is_not_null') return;
+            const list = ['in', 'not_in', 'between'].includes(row.op);
+            const values = list && Array.isArray(row.value) ? row.value : [row.value];
+            if (
+              (list && !Array.isArray(row.value)) ||
+              values.length === 0 ||
+              values.length > 200 ||
+              (row.op === 'between' && values.length !== 2) ||
+              values.some(
+                (value) =>
+                  value === undefined ||
+                  value === null ||
+                  (typeof value !== 'string' &&
+                    typeof value !== 'number' &&
+                    typeof value !== 'boolean'),
+              )
+            ) {
+              ctx.addIssue({
+                code: 'custom',
+                path: ['value'],
+                message: t('metricsTab.filterInvalid'),
+              });
+            }
+          }),
       )
       .optional(),
   });
@@ -205,7 +231,7 @@ export function datasetDefinitionSchema(t: TFunction<'models'>) {
   const table = z.object({
     alias: identifier,
     name: z.string().min(1),
-    schema: z.string().min(1).optional(),
+    schema: z.string().min(1).nullable().optional(),
     // Fan-out key: absent or a non-empty list of distinct columns (mirror of
     // DatasetValidator::keyColumns).
     key: z
@@ -288,7 +314,6 @@ export function datasetDefinitionSchema(t: TFunction<'models'>) {
           message: t('validation.unjoinedTables', { aliases: unreached.join(', ') }),
         });
       }
-
 
       const fieldNames = refineFieldNames(definition.fields, ctx, t);
       definition.fields.forEach((field, index) => {

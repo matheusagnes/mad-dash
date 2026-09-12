@@ -12,6 +12,7 @@
  * how a link or a refresh restores a question, not a user edit.
  */
 import { create } from 'zustand';
+import { onSessionReset } from '@/lib/session-lifecycle';
 import {
   emptyQuestion,
   isGroupStep,
@@ -64,6 +65,8 @@ export interface ExploreState {
   addStep: (step: ExploreStepInput) => void;
   /** Appends several steps as ONE undo entry (a drill emits one per key). */
   addSteps: (steps: ExploreStepInput[]) => void;
+  /** A reviewed question replaces projections as one undo entry, retaining filters. */
+  applyGuidedQuestion: (steps: ExploreStepInput[], viz: ExploreViz) => void;
   updateStep: (id: string, patch: ExploreStepPatch, options?: CommitOptions) => void;
   removeStep: (id: string) => void;
   /** Drops the last step — the breadcrumb's "undo the last thing I did". */
@@ -106,8 +109,7 @@ export const useExploreStore = create<ExploreState>()((set) => {
 
     hydrate: (question) => set({ question, past: [], future: [], lastCoalesceKey: null }),
 
-    reset: () =>
-      set({ question: emptyQuestion(), past: [], future: [], lastCoalesceKey: null }),
+    reset: () => set({ question: emptyQuestion(), past: [], future: [], lastCoalesceKey: null }),
 
     // A new source invalidates every ref in the chain, so the steps go with
     // it — silently keeping refs that no longer resolve would 422 on the next
@@ -125,6 +127,13 @@ export const useExploreStore = create<ExploreState>()((set) => {
 
     addSteps: (steps) =>
       commit((q) => (steps.length === 0 ? q : { ...q, steps: [...q.steps, ...steps.map(withId)] })),
+
+    applyGuidedQuestion: (steps, viz) =>
+      commit((q) => ({
+        ...q,
+        viz,
+        steps: [...q.steps.filter((step) => step.kind === 'filter'), ...steps.map(withId)],
+      })),
 
     updateStep: (id, patch, options) =>
       commit(
@@ -186,3 +195,8 @@ export const useExploreStore = create<ExploreState>()((set) => {
 export function groupedFields(question: ExploreQuestion): string[] {
   return question.steps.filter(isGroupStep).map((step) => step.field);
 }
+
+// A different signed-in session must start without the previous draft or history.
+onSessionReset(() => {
+  useExploreStore.setState(useExploreStore.getInitialState(), true);
+});

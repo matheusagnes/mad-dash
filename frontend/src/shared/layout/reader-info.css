@@ -1,0 +1,49 @@
+.reader-info {
+  color: var(--ink, #1f2430);
+  border: 1px solid var(--line, #dfe3ee);
+  border-radius: 8px;
+  background: var(--surface, #fff);
+  margin-block: 8px;
+  flex-shrink: 0;
+  min-width: 0;
+  font-size: 13px;
+}
+.reader-info > summary {
+  cursor: pointer;
+  padding: 12px;
+  font-weight: 600;
+  min-height: 44px;
+  box-sizing: border-box;
+}
+.reader-info > summary:focus-visible {
+  outline: 2px solid var(--c-1, #3565e8);
+  outline-offset: 2px;
+}
+.reader-info-body {
+  padding: 0 12px 12px;
+  max-height: min(40vh, 320px);
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.reader-info dl,
+.reader-info dd,
+.reader-info ul {
+  margin: 0;
+}
+.reader-info dt {
+  font-weight: 600;
+  margin-top: 12px;
+}
+.reader-info dd {
+  white-space: pre-wrap;
+  margin-top: 4px;
+  line-height: 1.5;
+}
+.reader-info ul {
+  padding-left: 18px;
+}
+.reader-info p {
+  margin: 12px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+}

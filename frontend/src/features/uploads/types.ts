@@ -27,4 +27,30 @@ export interface CsvUploadPayload {
   file: File;
   table: string;
   mode: UploadMode;
+  sheet?: string;
+  types?: UploadColumnType[];
+  reviewToken?: string;
+}
+
+export interface SpreadsheetPreview {
+  sheets: string[];
+  sheet: string | null;
+  columns: UploadColumn[];
+  rows: (string | null)[][];
+  rowCount: number;
+  formulaCount: number;
+  reviewToken: string;
+  canImport: boolean;
+  existing: { rowCount: number; columns: { name: string; type: string }[] } | null;
+}
+
+export interface UploadHistoryItem {
+  ulid: string;
+  table: string;
+  fileName: string;
+  sheet: string | null;
+  mode: UploadMode;
+  rowCount: number;
+  columns: UploadColumn[];
+  createdAt: string;
 }

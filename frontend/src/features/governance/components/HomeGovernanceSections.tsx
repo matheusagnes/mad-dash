@@ -157,7 +157,13 @@ function PinnedStrip({
   );
 }
 
-export function HomeGovernanceSections({ collection = '' }: { collection?: string }) {
+export function HomeGovernanceSections({
+  collection = '',
+  deduplicate = false,
+}: {
+  collection?: string;
+  deduplicate?: boolean;
+}) {
   const { t } = useTranslation('governance');
   const { role } = useCurrentRole();
   const home = useGovernanceHome(collection);
@@ -178,41 +184,56 @@ export function HomeGovernanceSections({ collection = '' }: { collection?: strin
   const total = data.pinned.length + data.favorites.length + data.recents.length;
   if (total === 0) return null;
 
+  const pinnedKeys = new Set(data.pinned.map(keyOf));
+  const favorites = deduplicate
+    ? data.favorites.filter((card) => !pinnedKeys.has(keyOf(card)))
+    : data.favorites;
+  const featuredKeys = new Set([...pinnedKeys, ...favorites.map(keyOf)]);
+  const recents = deduplicate
+    ? data.recents.filter((card) => !featuredKeys.has(keyOf(card)))
+    : data.recents;
+
   const canEdit = role !== null && role !== 'viewer';
   const scope = collection && collection !== 'none' ? collection : null;
 
   return (
     <div className="mb-6 flex flex-col gap-5">
-      <Section
-        icon={Pin}
-        title={t('sections.pinned')}
-        hint={t('sections.pinnedEmpty')}
-        empty={data.pinned.length === 0}
-      >
-        <PinnedStrip cards={data.pinned} collectionUlid={scope} canEdit={canEdit} />
-      </Section>
+      {(!deduplicate || data.pinned.length > 0) && (
+        <Section
+          icon={Pin}
+          title={t('sections.pinned')}
+          hint={t('sections.pinnedEmpty')}
+          empty={data.pinned.length === 0}
+        >
+          <PinnedStrip cards={data.pinned} collectionUlid={scope} canEdit={canEdit} />
+        </Section>
+      )}
 
-      <Section
-        icon={StarIcon}
-        title={t('sections.favorites')}
-        hint={t('sections.favoritesEmpty')}
-        empty={data.favorites.length === 0}
-      >
-        {data.favorites.map((card) => (
-          <GovernanceTile key={keyOf(card)} card={card} />
-        ))}
-      </Section>
+      {(!deduplicate || favorites.length > 0) && (
+        <Section
+          icon={StarIcon}
+          title={t('sections.favorites')}
+          hint={t('sections.favoritesEmpty')}
+          empty={favorites.length === 0}
+        >
+          {favorites.map((card) => (
+            <GovernanceTile key={keyOf(card)} card={card} />
+          ))}
+        </Section>
+      )}
 
-      <Section
-        icon={History}
-        title={t('sections.recents')}
-        hint={t('sections.recentsEmpty')}
-        empty={data.recents.length === 0}
-      >
-        {data.recents.map((card) => (
-          <GovernanceTile key={keyOf(card)} card={card} />
-        ))}
-      </Section>
+      {(!deduplicate || recents.length > 0) && (
+        <Section
+          icon={History}
+          title={t('sections.recents')}
+          hint={t('sections.recentsEmpty')}
+          empty={recents.length === 0}
+        >
+          {recents.map((card) => (
+            <GovernanceTile key={keyOf(card)} card={card} />
+          ))}
+        </Section>
+      )}
     </div>
   );
 }

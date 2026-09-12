@@ -1,12 +1,4 @@
-/**
- * TanStack Query layer for granular permissions.
- *
- * Invalidation map: saving the access state changes what the caller — and
- * every other member — may SEE, so the subject's own list is refreshed
- * (the lock badge moved) alongside the access cache. The lists of things
- * downstream of the subject are left alone: the person editing is an admin,
- * and admins always see everything, so nothing in their view changed.
- */
+/** Access edits refresh resource capabilities, including the acting manager’s own grants. */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { collectionKeys } from '@/features/collections/queries';
 import { datasourceKeys } from '@/features/datasources/queries';
@@ -40,6 +32,10 @@ export function useUpdateAccess(subject: AccessSubject, ulid: string) {
     onSuccess: (state: AccessState) => {
       queryClient.setQueryData(accessKeys.detail(subject, ulid), state);
       void queryClient.invalidateQueries({ queryKey: SUBJECT_LIST_KEYS[subject] });
+      void queryClient.invalidateQueries({
+        predicate: (query) =>
+          ['widgets', 'datasets', 'dashboards', 'governance'].includes(String(query.queryKey[0])),
+      });
     },
   });
 }

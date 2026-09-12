@@ -1,5 +1,6 @@
 /**
- * /connections/new (create) and /connections/:ulid (edit).
+ * /connections/new (create) and /connections/:ulid (role-aware detail).
+ * Readers see schema and dependencies; authoring panels never mount for them.
  *
  * Create: just the form; on save it navigates to the edit page, where the
  * test panel and schema tab live (both need a persisted ulid).
@@ -13,7 +14,8 @@
  */
 import { ArrowLeft, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, Navigate, useNavigate, useParams } from 'react-router';
+import { useCurrentRole } from '@/features/organizations/queries';
 import { AccessSection } from '@/features/access/components/AccessSection';
 import { DataSourceCacheSection } from '@/features/settings/components/DataSourceCacheSection';
 import { ImpactNotice } from '@/features/lineage/components/ImpactNotice';
@@ -32,6 +34,7 @@ import {
   AlertDialogTrigger,
 } from '@/shared/ui/alert-dialog';
 import { Button } from '@/shared/ui/button';
+import { Badge } from '@/shared/ui/badge';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs';
 import { toast } from '@/shared/ui/sonner';
@@ -42,6 +45,21 @@ import { useDatasource, useDeleteDatasource } from '../queries';
 
 export function DatasourceFormPage() {
   const { ulid } = useParams<{ ulid: string }>();
+  const { role, isPending, isAdmin } = useCurrentRole();
+  if (isPending) return <Skeleton className="h-40 w-full" />;
+  const canEdit = role !== null && role !== 'viewer';
+  if (!ulid && !canEdit) return <Navigate to="/connections" replace />;
+  return <DatasourceDetail canEdit={canEdit} canDelete={isAdmin} />;
+}
+
+function DatasourceDetail({
+  canEdit: canAuthor,
+  canDelete,
+}: {
+  canEdit: boolean;
+  canDelete: boolean;
+}) {
+  const { ulid } = useParams<{ ulid: string }>();
   const isEdit = Boolean(ulid);
   const { t } = useTranslation('connections');
   const { t: tCommon } = useTranslation('common');
@@ -49,10 +67,11 @@ export function DatasourceFormPage() {
   const navigate = useNavigate();
 
   const detail = useDatasource(isEdit ? ulid : undefined);
+  const canEdit = canAuthor && detail.data?.permissions?.canEdit !== false;
   const deleteMutation = useDeleteDatasource();
 
   const onDelete = () => {
-    if (!ulid) return;
+    if (!ulid || !canDelete) return;
     deleteMutation.mutate(ulid, {
       onSuccess: () => {
         toast.success(t('form.deleted'));
@@ -76,7 +95,7 @@ export function DatasourceFormPage() {
           </Link>
         </Button>
         <h1 className="min-w-0 flex-1 truncate text-xl font-semibold text-foreground">{title}</h1>
-        {isEdit && detail.isSuccess && (
+        {canDelete && isEdit && detail.isSuccess && (
           <AlertDialog>
             <AlertDialogTrigger asChild>
               <Button
@@ -110,7 +129,7 @@ export function DatasourceFormPage() {
         )}
       </header>
 
-      {!isEdit && (
+      {canEdit && !isEdit && (
         <ConnectionForm onSaved={(saved) => void navigate(`/connections/${saved.ulid}`)} />
       )}
 
@@ -136,7 +155,21 @@ export function DatasourceFormPage() {
         </div>
       )}
 
-      {isEdit && detail.isSuccess && (
+      {isEdit && detail.isSuccess && !canEdit && (
+        <>
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="outline">{t(`engines.${detail.data.engine}`)}</Badge>
+            <Badge variant="secondary">
+              {t(`status.${detail.data.status}`, { defaultValue: t('status.unknown') })}
+            </Badge>
+            <p className="w-full text-sm text-muted-foreground">{t('form.viewerDescription')}</p>
+          </div>
+          <SchemaTree ulid={detail.data.ulid} name={detail.data.name} allowInsights={false} />
+          <LineagePanel node={`datasource:${detail.data.ulid}`} />
+        </>
+      )}
+
+      {canEdit && isEdit && detail.isSuccess && (
         <Tabs defaultValue="connection">
           <TabsList>
             <TabsTrigger value="connection">{t('tabs.connection')}</TabsTrigger>
@@ -148,7 +181,11 @@ export function DatasourceFormPage() {
             {/* Caching is a property of the CONNECTION, not of the credentials:
                 one slow warehouse behind twenty dashboards is set once here. */}
             <DataSourceCacheSection dataSourceUlid={detail.data.ulid} />
-            <AccessSection subject="datasources" ulid={detail.data.ulid} />
+            <AccessSection
+              subject="datasources"
+              ulid={detail.data.ulid}
+              canManageAccess={detail.data.permissions?.canManageAccess}
+            />
             <LineagePanel node={`datasource:${detail.data.ulid}`} />
           </TabsContent>
           <TabsContent value="schema" className="mt-4">

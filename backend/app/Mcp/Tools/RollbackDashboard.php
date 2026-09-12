@@ -37,6 +37,7 @@ class RollbackDashboard extends McpTool
         $dashboard = $this->dashboardQuery()
             ->where('ulid', (string) $request->get('dashboardUlid'))
             ->firstOrFail();
+        $this->access()->assertResourceEditable($this->toolUser(), $dashboard);
 
         $version = app(DashboardPublisher::class)->rollback(
             $dashboard,

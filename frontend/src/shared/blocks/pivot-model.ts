@@ -223,7 +223,7 @@ export function buildPivotModel(block: PivotBlock): PivotModel {
 
   /* ── footer rows ─────────────────────────────────────────── */
   const footerRows: PivotModelCell[][] = [];
-  if (block.colTotals !== undefined || block.grandTotal !== undefined) {
+  if (block.colTotals !== undefined || (hasRowTotals && block.grandTotal !== undefined)) {
     const row: PivotModelCell[] = [];
     if (R > 0) row.push(cell({ kind: 'total-label', text: 'Total', colSpan: R, depth: 0 }));
     for (let g = 0; g < G; g++) {
@@ -242,6 +242,17 @@ export function buildPivotModel(block: PivotBlock): PivotModel {
       }
     }
     footerRows.push(row);
+  }
+
+  // Grand totals remain visible when the optional row-total columns are off.
+  // A separate labeled row avoids placing an overall result under a specific group.
+  if (!hasRowTotals && block.grandTotal !== undefined) {
+    for (let m = 0; m < M; m++) {
+      footerRows.push([
+        ...(colCount > 1 ? [cell({ kind: 'total-label', text: `Total — ${measures[m].label}`, colSpan: colCount - 1, depth: 0 })] : []),
+        cell({ kind: 'total-value', value: block.grandTotal[m] ?? null, measure: measures[m].key }),
+      ]);
+    }
   }
 
   return { headerRows, bodyRows, footerRows, stickyCols: R, colCount };

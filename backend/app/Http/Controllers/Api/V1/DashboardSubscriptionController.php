@@ -11,6 +11,7 @@ use App\Services\Notifications\ScheduleWindow;
 use App\Support\ErrorCodes;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /**
  * CRUD for a dashboard's email subscriptions (M4).
@@ -68,7 +69,7 @@ class DashboardSubscriptionController extends ApiController
             'enabled' => true,
         ]);
 
-        $subscription = DashboardSubscription::create(array_merge(
+        $columns = array_merge(
             [
                 'dashboard_id' => $model->id,
                 'created_by' => $request->user()?->id,
@@ -79,9 +80,15 @@ class DashboardSubscriptionController extends ApiController
             ],
             $this->mode($effective),
             $this->cadence($effective),
-        ));
+        );
+        $channels = $this->channelIds($effective['channels']);
+        $subscription = DB::transaction(function () use ($columns, $channels, $request): DashboardSubscription {
+            $subscription = new DashboardSubscription($columns);
+            $subscription->forceFill(['run_as_user_id' => $request->user()->id, 'execution_bound' => true])->save();
+            $subscription->channels()->sync($channels);
 
-        $subscription->channels()->sync($this->channelIds($effective['channels']));
+            return $subscription;
+        });
 
         return $this->created($subscription->load('channels:id,ulid')->toApiArray($this->window));
     }
@@ -104,7 +111,7 @@ class DashboardSubscriptionController extends ApiController
             'enabled' => (bool) $current->enabled,
         ]);
 
-        $current->fill(array_merge(
+        $columns = array_merge(
             [
                 'recipients' => $effective['recipients'],
                 'attachments' => $effective['attachments'],
@@ -113,9 +120,12 @@ class DashboardSubscriptionController extends ApiController
             ],
             $this->mode($effective),
             $this->cadence($effective),
-        ))->save();
-
-        $current->channels()->sync($this->channelIds($effective['channels']));
+        );
+        $channels = $this->channelIds($effective['channels']);
+        DB::transaction(function () use ($current, $columns, $channels, $request): void {
+            $current->fill($columns)->forceFill(['run_as_user_id' => $request->user()->id, 'execution_bound' => true, 'last_delivery' => null])->save();
+            $current->channels()->sync($channels);
+        });
 
         return $this->ok($current->load('channels:id,ulid')->toApiArray($this->window));
     }

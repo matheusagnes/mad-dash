@@ -1,7 +1,7 @@
 /**
- * Query history — the last SQL runs, per BROWSER.
+ * Query history — the last SQL runs, per TAB SESSION.
  *
- * Deliberately local (localStorage, `md.sqlHistory`) rather than server-side:
+ * Deliberately local (sessionStorage, `md.sqlHistory`) rather than server-side:
  * a draft query is scratch work, it can name columns that no longer exist and
  * it is nobody else's business. Snippets are the sharing mechanism; this is
  * the undo rope for "what did I just run?".
@@ -10,7 +10,7 @@
  * the same statement MOVES its entry to the front with the fresh timestamp and
  * row count instead of adding a second row.
  *
- * Every localStorage access is guarded: the API throws in private-mode Safari
+ * Every sessionStorage access is guarded: the API throws in private-mode Safari
  * and when the quota is full, is absent outside the browser, and history is
  * never important enough to break a query run over.
  */
@@ -18,7 +18,7 @@
 /** null when there is no usable store (non-browser, blocked by policy). */
 function storage(): Storage | null {
   try {
-    return typeof globalThis.localStorage === 'undefined' ? null : globalThis.localStorage;
+    return typeof globalThis.sessionStorage === 'undefined' ? null : globalThis.sessionStorage;
   } catch {
     return null;
   }

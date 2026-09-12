@@ -2,6 +2,8 @@
 // subscriptions hang off a dashboard, alerts off a widget.
 import { api } from '@/lib/http';
 import type {
+  AlertCondition,
+  AlertPreview,
   AlertPayload,
   ChannelPayload,
   ChannelTestResult,
@@ -35,6 +37,9 @@ export const subscriptionsApi = {
 };
 
 export const alertsApi = {
+  preview: (widgetUlid: string, condition?: AlertCondition) =>
+    api.post<AlertPreview>(`/api/v1/widgets/${widgetUlid}/alerts/preview`, condition ?? {}),
+
   list: (widgetUlid: string) => api.get<WidgetAlert[]>(`/api/v1/widgets/${widgetUlid}/alerts`),
 
   create: (widgetUlid: string, payload: AlertPayload) =>
@@ -64,6 +69,5 @@ export const channelsApi = {
   remove: (ulid: string) => api.delete<null>(`/api/v1/notification-channels/${ulid}`),
 
   /** Real delivery. Resolves with `{ok:false}` on a failed send — not a throw. */
-  test: (ulid: string) =>
-    api.post<ChannelTestResult>(`/api/v1/notification-channels/${ulid}/test`),
+  test: (ulid: string) => api.post<ChannelTestResult>(`/api/v1/notification-channels/${ulid}/test`),
 };

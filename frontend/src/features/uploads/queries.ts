@@ -16,7 +16,10 @@ export function useUploadCsv() {
   return useMutation<CsvUploadResult, unknown, CsvUploadPayload>({
     mutationFn: (payload) => uploadsApi.csv(payload),
     onSuccess: (result) => {
+      void queryClient.invalidateQueries({ queryKey: ['upload-history'] });
       void queryClient.invalidateQueries({ queryKey: datasourceKeys.list() });
+      void queryClient.invalidateQueries({ queryKey: ['browse'] });
+      void queryClient.invalidateQueries({ queryKey: ['onboarding'] });
       void queryClient.invalidateQueries({
         queryKey: datasourceKeys.schema(result.dataSource.ulid),
       });

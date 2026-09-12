@@ -3,9 +3,11 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToOrganization;
+use App\Models\Concerns\BindsNotificationExecution;
 use App\Models\Concerns\HasUlid;
 use App\Models\Concerns\TracksDeleter;
 use App\Services\Notifications\ScheduleWindow;
+use App\Services\Notifications\SubscriptionDelivery;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
@@ -27,6 +29,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class DashboardSubscription extends Model
 {
     use BelongsToOrganization;
+    use BindsNotificationExecution;
     use HasUlid;
     use SoftDeletes;
     use TracksDeleter;
@@ -67,7 +70,10 @@ class DashboardSubscription extends Model
             'weekday' => 'integer',
             'monthday' => 'integer',
             'enabled' => 'boolean',
+            'execution_bound' => 'boolean',
+            'run_as_user_id' => 'integer',
             'last_sent_at' => 'datetime',
+            'last_delivery' => 'array',
         ];
     }
 
@@ -172,7 +178,9 @@ class DashboardSubscription extends Model
             'monthday' => $this->monthday,
             'timezone' => $this->timezone,
             'enabled' => (bool) $this->enabled,
+            'needsAccessReview' => $this->needsExecutionReview(),
             'lastSentAt' => $this->last_sent_at?->toIso8601String(),
+            'delivery' => app(SubscriptionDelivery::class)->present($this),
             'nextRunAt' => $window->next(
                 $this->schedule_kind,
                 (int) $this->hour,

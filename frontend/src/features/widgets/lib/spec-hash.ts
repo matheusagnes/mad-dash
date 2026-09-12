@@ -90,11 +90,16 @@ function paramProjection(params: WidgetParam[] | undefined): Array<Record<string
  * display.style (the only channel kind=model has: its spec carries no map).
  * Sorted so key order never moves the hash.
  */
-function comboRolesProjection(display: { type: BlockType; style?: Record<string, unknown> }): unknown {
+function comboRolesProjection(display: {
+  type: BlockType;
+  style?: Record<string, unknown>;
+}): unknown {
   if (display.type !== 'combo') return null;
   const roles = display.style?.comboRoles;
   if (typeof roles !== 'object' || roles === null) return null;
-  return Object.entries(roles as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  return Object.entries(roles as Record<string, unknown>).sort(([a], [b]) =>
+    a < b ? -1 : a > b ? 1 : 0,
+  );
 }
 
 /** Query-affecting projection of a SQL-kind spec (see module docblock). */
@@ -117,6 +122,7 @@ export function querySpecProjection(spec: SqlWidgetSpec): Record<string, unknown
 export function modelQuerySpecProjection(spec: ModelWidgetSpec): Record<string, unknown> {
   const { query } = spec;
   return {
+    goal: spec.goal ?? null,
     dimensions: query.dimensions.map((d) => ({ field: d.field, bucket: d.bucket ?? null })),
     metrics: [...query.metrics],
     filters: query.filters.map((f) => ({

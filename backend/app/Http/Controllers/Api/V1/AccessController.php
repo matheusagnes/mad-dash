@@ -7,22 +7,23 @@ use App\Models\AccessGrant;
 use App\Models\Collection;
 use App\Models\DataSource;
 use App\Services\Access\AccessGrantWriter;
+use App\Services\Access\AccessPolicy;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 
 /**
- * Admin-only access management for the two restrictable subjects:
+ * Administrator or delegated-manager access management for the two restrictable subjects:
  *   GET|PUT /datasources/{ulid}/access
  *   GET|PUT /collections/{ulid}/access
  *
- * Both halves speak the same payload — `{restricted, members: [{ulid, name,
- * email}]}` on the way out, `{restricted, userIds: [ulid…]}` on the way in —
- * because the UI is one toggle plus one member multi-select.
+ * Direct member grants and optional group grants share the same endpoint.
+ * Omitting groupIds preserves them for clients predating group support.
  *
- * No AccessPolicy scoping here on purpose: the routes are admin+, and admins
- * always see every resource of their organization (they are the ones who
- * manage the grants, so they can never lock themselves out).
+ * Each tenant-scoped lookup also verifies manage access. Administrators and
+ * owners bypass resource grants, so delegation cannot lock them out.
  */
 class AccessController extends ApiController
 {
@@ -60,6 +61,12 @@ class AccessController extends ApiController
             'restricted' => ['required', 'boolean'],
             'userIds' => ['sometimes', 'array'],
             'userIds.*' => ['string', 'max:26'],
+            'groupIds' => ['sometimes', 'array', 'max:1000'],
+            'groupIds.*' => ['required', 'string', 'size:26', 'distinct'],
+            'userPermissions' => ['sometimes', 'array', 'max:1000'],
+            'userPermissions.*' => [Rule::in(AccessPolicy::PERMISSIONS)],
+            'groupPermissions' => ['sometimes', 'array', 'max:1000'],
+            'groupPermissions.*' => [Rule::in(AccessPolicy::PERMISSIONS)],
         ]);
 
         return $this->ok($this->writer->sync(
@@ -68,18 +75,27 @@ class AccessController extends ApiController
             (bool) $data['restricted'],
             $data['userIds'] ?? [],
             $request->user()?->id,
+            $data['groupIds'] ?? null,
+            $data['userPermissions'] ?? [],
+            $data['groupPermissions'] ?? [],
         ));
     }
 
     /** Tenant scope applies — a cross-tenant ulid is a 404, never a 403. */
     private function findDataSource(string $ulid): DataSource
     {
-        return DataSource::query()->where('ulid', $ulid)->firstOrFail();
+        $resource = DataSource::query()->where('ulid', $ulid)->firstOrFail();
+        app(AccessPolicy::class)->assertResourceManageable(Auth::user(), $resource);
+
+        return $resource;
     }
 
     /** Tenant scope applies — a cross-tenant ulid is a 404, never a 403. */
     private function findCollection(string $ulid): Collection
     {
-        return Collection::query()->where('ulid', $ulid)->firstOrFail();
+        $resource = Collection::query()->where('ulid', $ulid)->firstOrFail();
+        app(AccessPolicy::class)->assertResourceManageable(Auth::user(), $resource);
+
+        return $resource;
     }
 }

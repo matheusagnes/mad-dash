@@ -80,6 +80,7 @@ class OrganizationController extends ApiController
         $data = $request->validate(['organization' => ['required', 'string']]);
 
         $organization = $request->user()->organizations()
+            ->wherePivotNull('deactivated_at')
             ->where('organizations.ulid', $data['organization'])
             ->firstOrFail();
 

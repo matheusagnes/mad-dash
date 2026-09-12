@@ -13,7 +13,7 @@ import { datasetKeys } from '@/features/datasets/queries';
 import { datasourceKeys } from '@/features/datasources/queries';
 import { widgetKeys } from '@/features/widgets/queries';
 import { onboardingApi } from './api';
-import type { OnboardingSnapshot, OnboardingStep } from './types';
+import type { OnboardingIntent, OnboardingSnapshot, OnboardingStep } from './types';
 
 export const onboardingKeys = {
   all: ['onboarding'] as const,
@@ -45,6 +45,14 @@ export function useStartOnboarding() {
 
   return useMutation({
     mutationFn: () => onboardingApi.start(),
+    onSuccess: write,
+  });
+}
+
+export function useOnboardingIntent() {
+  const write = useSnapshotWriter();
+  return useMutation({
+    mutationFn: (intent: OnboardingIntent | null) => onboardingApi.setIntent(intent),
     onSuccess: write,
   });
 }

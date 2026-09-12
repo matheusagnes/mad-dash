@@ -7,11 +7,13 @@ use App\Models\Concerns\HasGovernance;
 use App\Models\Concerns\HasUlid;
 use App\Models\Concerns\HasVerification;
 use App\Models\Concerns\TracksDeleter;
+use App\Services\Access\AccessPolicy;
 use App\Services\Dashboards\LayoutDoc;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\Auth;
 
 /**
  * A dashboard: the mutable DRAFT (layout + global filter definitions, both
@@ -135,6 +137,7 @@ class Dashboard extends Model
     {
         return [
             'ulid' => $this->ulid,
+            'permissions' => app(AccessPolicy::class)->permissionsFor(Auth::user(), $this),
             'name' => $this->name,
             'slug' => $this->slug,
             'description' => $this->description,
@@ -167,6 +170,7 @@ class Dashboard extends Model
     {
         return [
             'ulid' => $this->ulid,
+            'permissions' => app(AccessPolicy::class)->permissionsFor(Auth::user(), $this),
             'name' => $this->name,
             'slug' => $this->slug,
             'description' => $this->description,

@@ -32,12 +32,14 @@ async function openSalesDemo(page: import('@playwright/test').Page) {
 /** Left edge and width of every rendered grid cell, top to bottom. */
 async function cellBoxes(page: import('@playwright/test').Page) {
   const cells = page.locator('[data-testid="dashboard-canvas"] .react-grid-item');
-  const count = await cells.count();
-  const boxes = [];
-  for (let i = 0; i < count; i += 1) {
-    const box = await cells.nth(i).boundingBox();
-    if (box) boxes.push(box);
-  }
+  // Read all cards in the same browser frame. Sequential boundingBox calls can
+  // straddle a filter/header reflow and compare coordinates from different layouts.
+  const boxes = await cells.evaluateAll((elements) =>
+    elements.map((element) => {
+      const { x, y, width, height } = element.getBoundingClientRect();
+      return { x, y, width, height };
+    }),
+  );
   return boxes.sort((a, b) => a.y - b.y || a.x - b.x);
 }
 
@@ -80,7 +82,9 @@ test('the sidebar is a drawer and the filter bar a sheet on a phone', async ({ p
   await page.getByRole('button', { name: 'Open menu' }).click();
   const drawer = page.getByRole('dialog');
   await expect(drawer).toBeVisible();
-  await expect(drawer.getByRole('link', { name: 'Models' })).toBeVisible();
+  await expect(drawer.getByRole('link', { name: 'Models', exact: true })).toBeHidden();
+  await drawer.locator('summary').filter({ hasText: 'Data' }).click();
+  await expect(drawer.getByRole('link', { name: 'Models', exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(drawer).toBeHidden();
 
@@ -219,10 +223,7 @@ test.describe('touch', () => {
 
   test('a widget cell parks ONE action button on touch, clear of the title', async ({ page }) => {
     await page.goto('/dashboards');
-    await page
-      .locator('a[href^="/dashboards/"]')
-      .first()
-      .click();
+    await page.locator('a[href^="/dashboards/"]').first().click();
     await expect(page.locator('[data-widget]').first()).toBeVisible({ timeout: 20_000 });
     await expect(page.locator('.wcell-actions').first()).toBeVisible();
     await page.waitForTimeout(3000);
@@ -271,7 +272,11 @@ test.describe('touch', () => {
     expect(covered.widest).toBeLessThanOrEqual(110);
 
     // …and the actions are still reachable, with a word next to each glyph.
-    await page.locator('.wcell-actions').first().getByRole('button', { name: 'More actions' }).click();
+    await page
+      .locator('.wcell-actions')
+      .first()
+      .getByRole('button', { name: 'More actions' })
+      .click();
     await expect(page.getByRole('menuitem', { name: 'Refresh' })).toBeVisible();
   });
 });

@@ -6,11 +6,13 @@
 // and closes on Escape like every other overlay here; picking a destination
 // closes it, because on a phone the drawer covers what you just navigated to.
 import {
+  Activity,
   BarChart3,
   Boxes,
   Cable,
   CalendarClock,
-  Compass,
+  ChevronDown,
+  House,
   Database,
   LayoutDashboard,
   Network,
@@ -22,33 +24,36 @@ import {
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink, useLocation } from 'react-router';
+import { useSessionStore } from '@/features/auth/session-store';
 import { useUiStore } from '@/app/ui-store';
 import { cn } from '@/lib/cn';
 import { Sheet, SheetContent, SheetTitle } from '@/shared/ui/sheet';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/shared/ui/dropdown-menu';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
 
 const APP_NAME = import.meta.env.VITE_APP_NAME ?? 'mad-dash';
 
-const NAV_ITEMS = [
+type NavigationItem = { to: string; labelKey: string; icon: typeof BarChart3 };
+const MAIN_ITEMS: NavigationItem[] = [
+  { to: '/home', labelKey: 'common:nav.home', icon: House },
   { to: '/dashboards', labelKey: 'common:nav.dashboards', icon: LayoutDashboard },
-  // Ad-hoc exploration sits next to the saved content it produces.
-  { to: '/explore', labelKey: 'explore:nav', icon: Compass },
-  // The raw data underneath: tables, previews, and the one-click X-ray. It is
-  // the shortest path from a fresh connection to a first dashboard.
-  { to: '/browse', labelKey: 'browse:nav', icon: Database },
   { to: '/widgets', labelKey: 'common:nav.widgets', icon: BarChart3 },
+];
+const DATA_ITEMS: NavigationItem[] = [
+  { to: '/browse', labelKey: 'browse:nav', icon: Database },
   { to: '/models', labelKey: 'common:nav.models', icon: Boxes },
   { to: '/connections', labelKey: 'common:nav.connections', icon: Cable },
-  // Governance, right after the content it maps: what feeds what, and what
-  // breaks if you touch it.
   { to: '/linhagem', labelKey: 'lineage:nav', icon: Network },
-  // Commentary on the content: the events every time chart is annotated with.
+];
+const MORE_ITEMS: NavigationItem[] = [
   { to: '/linhas-do-tempo', labelKey: 'timelines:nav', icon: CalendarClock },
-  // Between the content sections and Settings: the trash is where deleted
-  // content lives, not a preference.
   { to: '/lixeira', labelKey: 'trash:nav', icon: Trash2 },
-  { to: '/settings', labelKey: 'common:nav.settings', icon: Settings },
-] as const;
+];
 
 function Brand({ collapsed = false }: { collapsed?: boolean }) {
   return (
@@ -85,36 +90,100 @@ function SidebarNav({
 }) {
   const { t } = useTranslation();
 
-  return (
-    <nav className="flex flex-1 flex-col gap-1 overflow-y-auto p-2">
-      {NAV_ITEMS.map(({ to, labelKey, icon: Icon }) => {
-        const link = (
-          <NavLink
-            key={to}
-            to={to}
-            onClick={onNavigate}
-            className={({ isActive }) =>
-              cn(
-                'flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition-colors',
-                'hover:bg-accent hover:text-accent-foreground',
-                isActive && 'bg-accent text-accent-foreground',
-                collapsed && 'justify-center px-0',
-                touch && 'min-h-11 text-base',
-              )
-            }
+  const location = useLocation();
+  const demo = useSessionStore((state) => state.user?.demo);
+  const renderLink = ({ to, labelKey, icon: Icon }: NavigationItem) => {
+    const link = (
+      <NavLink
+        key={to}
+        to={to}
+        onClick={onNavigate}
+        aria-label={collapsed ? t(labelKey) : undefined}
+        className={({ isActive }) =>
+          cn(
+            'flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            isActive && 'bg-accent text-accent-foreground',
+            collapsed && 'justify-center px-0',
+            touch && 'min-h-11 text-base',
+          )
+        }
+      >
+        <Icon aria-hidden className={cn('shrink-0', touch ? 'h-5 w-5' : 'h-4 w-4')} />
+        {!collapsed && <span className="truncate">{t(labelKey)}</span>}
+      </NavLink>
+    );
+    return collapsed ? (
+      <Tooltip key={to}>
+        <TooltipTrigger asChild>{link}</TooltipTrigger>
+        <TooltipContent side="right">{t(labelKey)}</TooltipContent>
+      </Tooltip>
+    ) : (
+      link
+    );
+  };
+  const group = (labelKey: string, items: NavigationItem[], Icon: typeof BarChart3) =>
+    collapsed ? (
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            aria-label={t(labelKey)}
+            title={t(labelKey)}
+            className={cn(
+              'flex min-h-11 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              items.some((item) => location.pathname.startsWith(item.to)) &&
+                'bg-accent text-accent-foreground',
+            )}
           >
-            <Icon className={cn('shrink-0', touch ? 'h-5 w-5' : 'h-4 w-4')} />
-            {!collapsed && <span className="truncate">{t(labelKey)}</span>}
-          </NavLink>
-        );
-        if (!collapsed) return link;
-        return (
-          <Tooltip key={to}>
-            <TooltipTrigger asChild>{link}</TooltipTrigger>
-            <TooltipContent side="right">{t(labelKey)}</TooltipContent>
-          </Tooltip>
-        );
-      })}
+            <Icon aria-hidden className="h-4 w-4" />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent side="right" align="start" aria-label={t(labelKey)}>
+          {items.map(({ to, labelKey: itemLabel, icon: ItemIcon }) => (
+            <DropdownMenuItem key={to} asChild>
+              <NavLink to={to} onClick={onNavigate} className="min-h-11">
+                <ItemIcon aria-hidden />
+                {t(itemLabel)}
+              </NavLink>
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    ) : (
+      <details className="group" open={items.some((item) => location.pathname.startsWith(item.to))}>
+        <summary
+          className={cn(
+            'flex cursor-pointer list-none items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden',
+            touch && 'min-h-11 text-base',
+          )}
+        >
+          <Icon aria-hidden className="h-4 w-4" />
+          <span className="flex-1">{t(labelKey)}</span>
+          <ChevronDown
+            aria-hidden
+            className="h-3.5 w-3.5 transition-transform group-open:rotate-180"
+          />
+        </summary>
+        <div className="ml-4 mt-1 flex flex-col gap-1 border-l border-border pl-2">
+          {items.map(renderLink)}
+        </div>
+      </details>
+    );
+  return (
+    <nav
+      aria-label={t('common:nav.main')}
+      className="flex flex-1 flex-col gap-1 overflow-y-auto p-2"
+    >
+      {MAIN_ITEMS.map(renderLink)}
+      {group(
+        'common:nav.data',
+        demo ? DATA_ITEMS.filter((item) => item.to !== '/connections') : DATA_ITEMS,
+        Database,
+      )}
+      <div className="flex-1" />
+      {!demo && renderLink({ to: '/operations', labelKey: 'operations:nav', icon: Activity })}
+      {!demo && group('common:nav.more', MORE_ITEMS, CalendarClock)}
+      {!demo && renderLink({ to: '/settings', labelKey: 'common:nav.settings', icon: Settings })}
     </nav>
   );
 }
@@ -125,6 +194,7 @@ export function SidebarDrawer() {
   const open = useUiStore((state) => state.mobileNavOpen);
   const setOpen = useUiStore((state) => state.setMobileNavOpen);
   const location = useLocation();
+  const opener = useRef<HTMLElement | null>(null);
 
   // A route change from anywhere (a command-palette jump, a card link inside
   // the drawer) must not leave the overlay covering the destination. The
@@ -139,7 +209,22 @@ export function SidebarDrawer() {
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
-      <SheetContent side="left" className="p-0" aria-label={t('mobile:nav.label')} hideClose>
+      <SheetContent
+        side="left"
+        className="p-0"
+        aria-label={t('mobile:nav.label')}
+        hideClose
+        onOpenAutoFocus={() => {
+          opener.current =
+            document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        }}
+        onCloseAutoFocus={(event) => {
+          if (opener.current?.isConnected) {
+            event.preventDefault();
+            opener.current.focus({ preventScroll: true });
+          }
+        }}
+      >
         <SheetTitle className="sr-only">{t('mobile:nav.label')}</SheetTitle>
         <Brand />
         <SidebarNav touch onNavigate={() => setOpen(false)} />

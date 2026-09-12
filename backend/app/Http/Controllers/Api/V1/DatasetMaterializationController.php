@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\ApiController;
 use App\Models\Dataset;
+use App\Services\Access\AccelerationAccess;
 use App\Services\Access\AccessPolicy;
 use App\Services\Materialization\DatasetMaterialization;
 use App\Services\Materialization\DatasetMaterializer;
@@ -41,12 +42,14 @@ class DatasetMaterializationController extends ApiController
 
     public function show(Request $request, string $dataset): JsonResponse
     {
-        return $this->ok(DatasetMaterialization::of($this->dataset($request, $dataset))->toApiArray());
+        return $this->ok(app(AccelerationAccess::class)->materialization($this->dataset($request, $dataset)));
     }
 
     public function update(Request $request, string $dataset): JsonResponse
     {
         $model = $this->dataset($request, $dataset);
+        $this->access->assertResourceEditable($request->user(), $model);
+        app(AccelerationAccess::class)->assertAllowed($model);
         $current = DatasetMaterialization::of($model);
 
         $next = $current->withConfig($request->all());
@@ -68,6 +71,9 @@ class DatasetMaterializationController extends ApiController
     public function refresh(Request $request, string $dataset): JsonResponse
     {
         $model = $this->dataset($request, $dataset);
+
+        $this->access->assertResourceEditable($request->user(), $model);
+        app(AccelerationAccess::class)->assertAllowed($model);
 
         // A dataset that is not configured for persistence has nothing to
         // refresh; saying so beats writing a table nothing will ever read.

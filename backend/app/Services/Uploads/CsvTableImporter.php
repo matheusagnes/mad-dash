@@ -43,10 +43,15 @@ class CsvTableImporter
 
     /**
      * @param  string  $mode  create (refuse an existing table) | replace (drop it first)
+     * @param  ?list<string>  $reviewedTypes  Types from a fully validated normalized file, when provided.
      * @return array{table: string, columns: list<array{name: string, label: string, type: string}>, rowCount: int}
      */
-    public function import(PDO $pdo, string $path, string $table, string $mode, array $existingTables): array
+    public function import(PDO $pdo, string $path, string $table, string $mode, array $existingTables, ?array $reviewedTypes = null): array
     {
+        if (! preg_match(UploadStore::TABLE_REGEX, $table)) {
+            throw new ApiException(ErrorCodes::VALIDATION_FAILED, 'This table name is reserved or invalid.', 422,
+                ['table' => ['invalid']]);
+        }
         if ($mode === 'create' && in_array($table, $existingTables, true)) {
             throw new ApiException(
                 ErrorCodes::UPLOADS_TABLE_EXISTS,
@@ -60,7 +65,7 @@ class CsvTableImporter
 
         $file = new SplFileObject($path, 'r');
         $file->setFlags(SplFileObject::READ_CSV);
-        $file->setCsvControl($delimiter);
+        $file->setCsvControl($delimiter, '"', '');
 
         $header = $this->nextRow($file);
         if ($header === null) {
@@ -89,7 +94,7 @@ class CsvTableImporter
             $sample[] = $this->normalizeRow($row, $columnCount);
         }
 
-        $types = $this->sniffer->inferTypes($sample, $columnCount);
+        $types = $reviewedTypes ?? $this->sniffer->inferTypes($sample, $columnCount);
 
         $pdo->beginTransaction();
 

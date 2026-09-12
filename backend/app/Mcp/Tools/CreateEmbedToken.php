@@ -10,8 +10,8 @@ use Laravel\Mcp\Request;
  * A short-lived JWT for putting a dashboard inside someone else's product.
  *
  * Different from share_dashboard: a public link is a permanent no-login URL,
- * this is a per-viewer credential that expires and can lock filter values —
- * which is how row-level security is done here.
+ * this is a per-viewer credential that expires and can lock filter values.
+ * Those parameters require bound queries; they do not delegate Studio policies.
  */
 class CreateEmbedToken extends McpTool
 {
@@ -23,7 +23,8 @@ class CreateEmbedToken extends McpTool
     public function description(): string
     {
         return 'Mint a short-lived embed token (JWT) for iframing a dashboard into another product. '
-            .'`params` LOCKS filter values for that viewer — the row-level-security primitive. '
+            .'`params` locks filter values for that viewer; queries must bind those parameters. '
+            .'Studio row policies cannot be delegated through this token. '
             .'For a plain "open this in a browser" link use share_dashboard instead. Returned once.';
     }
 
@@ -43,6 +44,7 @@ class CreateEmbedToken extends McpTool
         $dashboard = $this->dashboardQuery()
             ->where('ulid', (string) $request->get('dashboardUlid'))
             ->firstOrFail();
+        $this->access()->assertResourceEditable($this->toolUser(), $dashboard);
 
         $payload = array_filter([
             'ttl' => $request->get('ttl') !== null ? (int) $request->get('ttl') : null,

@@ -11,7 +11,7 @@
  * progress hairline): exploring is a conversation, and the screen going blank
  * mid-sentence is what makes a builder feel like a form.
  */
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { TableProperties } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { DrillHit } from '@/shared/blocks/drill';
@@ -39,13 +39,29 @@ export function ResultStage({
 }) {
   const { t } = useTranslation('explore');
   const { t: tErrors } = useTranslation('errors');
+  const firstAction = useRef<HTMLButtonElement>(null);
+  const resultRegion = useRef<HTMLDivElement>(null);
+  const returnTo = useRef<HTMLElement | null>(null);
   const [pending, setPending] = useState<DrillHit | null>(null);
+
+  useEffect(() => {
+    if (pending !== null) firstAction.current?.focus();
+    else if (returnTo.current) {
+      (returnTo.current.isConnected ? returnTo.current : resultRegion.current)?.focus();
+      returnTo.current = null;
+    }
+  }, [pending]);
 
   const block = preview.data?.block ?? null;
   const meta = preview.data?.meta ?? null;
 
   const onClick = (target: ClickTarget) => {
     const hit = hitFor(block, target);
+    if (hit)
+      returnTo.current =
+        document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : resultRegion.current;
     setPending(hit);
   };
 
@@ -85,7 +101,16 @@ export function ResultStage({
       )}
 
       {pending !== null && (
-        <div className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-muted/50 px-3 py-2 text-sm">
+        <div
+          className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-muted/50 px-3 py-2 text-sm"
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') {
+              event.preventDefault();
+              event.stopPropagation();
+              setPending(null);
+            }
+          }}
+        >
           <span className="text-muted-foreground">
             {t('drill.clicked', {
               values: Object.entries(pending)
@@ -97,7 +122,9 @@ export function ResultStage({
             <Button
               type="button"
               size="sm"
+              ref={firstAction}
               onClick={() => {
+                returnTo.current = resultRegion.current;
                 onFilterBy(pending);
                 setPending(null);
               }}
@@ -109,6 +136,7 @@ export function ResultStage({
               size="sm"
               variant="outline"
               onClick={() => {
+                returnTo.current = resultRegion.current;
                 onDetail(pending);
                 setPending(null);
               }}
@@ -123,7 +151,9 @@ export function ResultStage({
       )}
 
       <div
-        className={`md-blocks min-h-0 flex-1 overflow-auto transition-opacity ${
+        ref={resultRegion}
+        tabIndex={-1}
+        className={`md-blocks min-h-0 flex-1 overflow-auto transition-opacity focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring ${
           preview.status === 'loading' ? 'opacity-70' : 'opacity-100'
         }`}
       >

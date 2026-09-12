@@ -34,6 +34,7 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
+            'demo_expires_at' => 'datetime',
             'password' => 'hashed',
             // Set when the last live membership is deprovisioned. It is the
             // global "this person no longer works here" flag: login (password

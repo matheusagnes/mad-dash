@@ -13,7 +13,7 @@
 // View mode: read-only prose. Edit mode: ✕ / pencil in the corner + grip;
 // the pencil flips the cell into an in-place textarea with a live preview
 // beside it, committing on "Salvar" (Escape cancels, Cmd/Ctrl+Enter saves).
-import { Check, GripVertical, Pencil, X } from 'lucide-react';
+import { Check, GripVertical, Move, Pencil, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/cn';
@@ -32,9 +32,10 @@ interface Props {
     patch: Partial<Pick<TextItem, 'text' | 'variant' | 'tone' | 'title'>>,
   ) => void;
   onRemove?: (id: string) => void;
+  onArrange?: () => void;
 }
 
-export function TextCell({ item, editMode, onChange, onRemove }: Props) {
+export function TextCell({ item, editMode, onChange, onRemove, onArrange }: Props) {
   const { t } = useTranslation('dash');
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(item.text);
@@ -176,35 +177,52 @@ export function TextCell({ item, editMode, onChange, onRemove }: Props) {
         !bare && 'rounded-lg border bg-card shadow-sm',
       )}
     >
-      {editMode && (
+      {(editMode || onArrange) && (
         <div className="wcell-actions absolute right-1.5 top-1.5 z-20 flex items-center gap-0.5 rounded-md border bg-card p-0.5 opacity-0 shadow-sm transition-opacity focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
-          <button
-            type="button"
-            className="grid h-6 w-6 place-items-center rounded text-muted-foreground hover:bg-secondary hover:text-foreground [@media(hover:none)]:h-11 [@media(hover:none)]:w-11"
-            title={t('text.edit')}
-            aria-label={t('text.edit')}
-            onClick={open}
-          >
-            <Pencil className="h-3 w-3" />
-          </button>
-          <button
-            type="button"
-            className="grid h-6 w-6 place-items-center rounded text-muted-foreground hover:bg-secondary hover:text-destructive [@media(hover:none)]:h-11 [@media(hover:none)]:w-11"
-            title={t('text.remove')}
-            aria-label={t('text.remove')}
-            onClick={() => onRemove?.(item.id)}
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
+          {onArrange && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8"
+              aria-label={t('geometry.title')}
+              onClick={onArrange}
+            >
+              <Move aria-hidden className="h-4 w-4" />
+            </Button>
+          )}
+          {editMode && (
+            <>
+              <button
+                type="button"
+                className="grid h-6 w-6 place-items-center rounded text-muted-foreground hover:bg-secondary hover:text-foreground [@media(hover:none)]:h-11 [@media(hover:none)]:w-11"
+                title={t('text.edit')}
+                aria-label={t('text.edit')}
+                onClick={open}
+              >
+                <Pencil className="h-3 w-3" />
+              </button>
+              <button
+                type="button"
+                className="grid h-6 w-6 place-items-center rounded text-muted-foreground hover:bg-secondary hover:text-destructive [@media(hover:none)]:h-11 [@media(hover:none)]:w-11"
+                title={t('text.remove')}
+                aria-label={t('text.remove')}
+                onClick={() => onRemove?.(item.id)}
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </>
+          )}
         </div>
       )}
 
-      {editMode && (
-        <div className="flex min-h-6 items-center gap-2 px-3 pt-2">
-          <GripVertical
-            className="h-3.5 w-3.5 shrink-0 cursor-grab text-muted-foreground"
-            aria-hidden="true"
-          />
+      {(editMode || onArrange) && (
+        <div className="flex min-h-9 items-center gap-2 px-3 pe-12 pt-2">
+          {editMode && (
+            <GripVertical
+              className="h-3.5 w-3.5 shrink-0 cursor-grab text-muted-foreground"
+              aria-hidden="true"
+            />
+          )}
           <span className="truncate text-[10px] uppercase tracking-wide text-muted-foreground">
             {t(`text.${item.variant}`)}
           </span>

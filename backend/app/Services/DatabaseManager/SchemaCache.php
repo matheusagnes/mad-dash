@@ -4,6 +4,7 @@ namespace App\Services\DatabaseManager;
 
 use App\Models\DataSource;
 use App\Models\DataSourceSchema;
+use App\Services\Access\RowAccessResolver;
 
 /**
  * Read-through cache of client schema introspection into
@@ -33,11 +34,13 @@ class SchemaCache
      */
     public function get(DataSource $dataSource, bool $refresh = false, array $context = []): array
     {
+        $rowAccess = app(RowAccessResolver::class)->resolve($dataSource, $context);
         $row = DataSourceSchema::query()->where('data_source_id', $dataSource->id)->first();
 
         if (! $refresh && $row !== null && $this->isFresh($row)) {
             return [
-                'schema' => (array) json_decode($row->schema_json, true),
+                'schema' => $rowAccess === null ? (array) json_decode($row->schema_json, true)
+                    : SchemaMetadata::only((array) json_decode($row->schema_json, true)),
                 'tablesCount' => (int) $row->tables_count,
                 'introspectedAt' => $row->introspected_at?->toIso8601String(),
                 'syncedAt' => $row->introspected_at?->toIso8601String(),
@@ -58,7 +61,10 @@ class SchemaCache
      */
     public function sync(DataSource $dataSource, array $context = []): array
     {
-        $schema = $this->runner->introspect($dataSource, true, $context);
+        $rowAccess = app(RowAccessResolver::class)->resolve($dataSource, $context);
+        // Structure is shared and unfiltered; a restricted refresh stores
+        // metadata without global counts, never a person's sampled records.
+        $schema = $this->runner->introspect($dataSource, $rowAccess === null, $context);
         $tablesCount = count($schema['tables'] ?? []);
 
         $row = DataSourceSchema::updateOrCreate(

@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  decodeQuestion,
-  encodeQuestion,
-  stepIdAt,
-  withCanonicalIds,
-} from '../lib/url-state';
+import { decodeQuestion, encodeQuestion, stepIdAt, withCanonicalIds } from '../lib/url-state';
 import { emptyQuestion, type ExploreQuestion } from '../types';
 
 function question(overrides: Partial<ExploreQuestion> = {}): ExploreQuestion {
@@ -125,7 +120,11 @@ describe('question ⇄ url token', () => {
         1,
         ['dataset', 'ds', '', ''],
         'table',
-        [['g', 'country', ''], ['?', 'junk'], ['a', 'revenue']],
+        [
+          ['g', 'country', ''],
+          ['?', 'junk'],
+          ['a', 'revenue'],
+        ],
       ]),
     )
       .replace(/\+/g, '-')

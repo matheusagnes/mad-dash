@@ -63,7 +63,7 @@ export function SsoCallbackPage() {
     return (
       <Card className="w-full max-w-sm">
         <CardHeader>
-          <CardTitle>{t('sso.completing')}</CardTitle>
+          <CardTitle as="h1">{t('sso.completing')}</CardTitle>
           <CardDescription>{t('sso.completingHint')}</CardDescription>
         </CardHeader>
         <CardContent>
@@ -80,7 +80,7 @@ export function SsoCallbackPage() {
   return (
     <Card className="w-full max-w-sm">
       <CardHeader>
-        <CardTitle>{t('sso.failedTitle')}</CardTitle>
+        <CardTitle as="h1">{t('sso.failedTitle')}</CardTitle>
         <CardDescription>{t('sso.failedHint')}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">

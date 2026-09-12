@@ -3,7 +3,9 @@
 namespace App\Mcp\Tools;
 
 use App\Models\PublicLink;
+use App\Services\Access\ExternalSnapshotAccess;
 use App\Services\Dashboards\DashboardPublisher;
+use App\Services\Dashboards\VersionSnapshotter;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Mcp\Request;
 
@@ -48,9 +50,12 @@ class ShareDashboard extends McpTool
         $dashboard = $this->dashboardQuery()
             ->where('ulid', (string) $request->get('dashboardUlid'))
             ->firstOrFail();
+        $this->access()->assertResourceEditable($this->toolUser(), $dashboard);
 
         $published = false;
         if ($dashboard->published_version_id === null && $request->get('publishIfNeeded') !== false) {
+            app(ExternalSnapshotAccess::class)->assertSnapshot(app(VersionSnapshotter::class)->snapshot($dashboard),
+                (int) $dashboard->organization_id);
             app(DashboardPublisher::class)->publish($dashboard, 'Published for sharing', $this->toolUser());
             $dashboard->refresh();
             $published = true;
@@ -59,6 +64,9 @@ class ShareDashboard extends McpTool
         if ($dashboard->published_version_id === null) {
             $this->fail('This dashboard has no published version; publish it first.', 'dashboardUlid');
         }
+
+        $version = $dashboard->versions()->whereKey($dashboard->published_version_id)->firstOrFail();
+        app(ExternalSnapshotAccess::class)->assertSnapshot($version->snapshot ?? [], (int) $dashboard->organization_id);
 
         $link = $dashboard->publicLinks()->whereNull('revoked_at')->where('enabled', true)->first()
             ?? PublicLink::create([

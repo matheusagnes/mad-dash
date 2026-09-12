@@ -2,7 +2,8 @@
  * Connection card for the list grid: engine badge (per-engine color), live
  * status dot (online | offline | unknown), target line (host:port/database or
  * the sqlite file path), read-only/SSH markers and the last-checked stamp.
- * The whole card links to the edit page.
+ * The whole card links to the detail page, which selects reading or editing
+ * from the current member's role.
  *
  * A restricted connector carries a lock next to its name. Only someone who may
  * see the connector ever receives the row, so the lock reads as "not everyone

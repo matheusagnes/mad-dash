@@ -8,6 +8,7 @@ use App\Services\Semantic\CompiledQuery;
 use App\Services\Semantic\DatasetValidator;
 use App\Services\Semantic\SemanticFormat;
 use App\Services\Semantic\SqlBuilder;
+use App\Services\Semantic\TableRowScope;
 use App\Support\ErrorCodes;
 
 /**
@@ -73,6 +74,7 @@ final class PivotQueryPlanner
         ?int $rowCap = null,
         array $baseParams = [],
         ?string $timezone = null,
+        ?TableRowScope $rowScope = null,
     ): array {
         $rows = $this->normalizeAxis($pivot['rows'] ?? [], 'rows', 1, self::MAX_ROW_DIMS);
         $cols = $this->normalizeAxis($pivot['cols'] ?? [], 'cols', 0, self::MAX_COL_DIMS);
@@ -147,7 +149,7 @@ final class PivotQueryPlanner
                 fn (array $dim) => ['ref' => $dim['field'], 'dir' => 'asc'],
                 [...$rows, ...$cols],
             ),
-        ], $engine, $serverVersion, $cap, $baseParams, $timezone);
+        ], $engine, $serverVersion, $cap, $baseParams, $timezone, $rowScope);
 
         $nDims = count($rows) + count($cols);
         $companionBase = $nDims + count($values);

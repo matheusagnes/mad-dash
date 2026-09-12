@@ -6,6 +6,7 @@ import type { ReactElement } from 'react';
 import { MemoryRouter } from 'react-router';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import i18n from '@/app/i18n';
+import { makeMembership } from '@/features/settings/__tests__/test-utils';
 import { setupTestServer } from '@/test/msw';
 import { CollectionChips } from '../components/CollectionChips';
 import type { Collection } from '../types';
@@ -35,6 +36,7 @@ const OPS: Collection = {
 };
 
 const server = setupTestServer(
+  http.get('*/api/v1/auth/me', () => HttpResponse.json({ data: makeMembership('owner') })),
   http.get('*/api/v1/collections', () => HttpResponse.json({ data: [FINANCE, OPS] })),
 );
 
@@ -54,6 +56,16 @@ function renderChips(ui: ReactElement) {
 }
 
 describe('CollectionChips', () => {
+  it('keeps collection filters available to viewers without create, rename or delete controls', async () => {
+    server.use(
+      http.get('*/api/v1/auth/me', () => HttpResponse.json({ data: makeMembership('viewer') })),
+    );
+    renderChips(<CollectionChips kind="widgets" value={FINANCE.ulid} onChange={() => {}} />);
+    expect(await screen.findByRole('button', { name: /Financeiro/ })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Nova coleção' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Renomear|Excluir/ })).not.toBeInTheDocument();
+  });
+
   it('renders the fixed chips plus one per collection, with this kind’s count', async () => {
     renderChips(<CollectionChips kind="widgets" value="" onChange={() => {}} />);
 
@@ -108,7 +120,7 @@ describe('CollectionChips', () => {
 
     renderChips(<CollectionChips kind="dashboards" value="" onChange={onChange} />);
 
-    await user.click(screen.getByRole('button', { name: /Nova coleção/ }));
+    await user.click(await screen.findByRole('button', { name: /Nova coleção/ }));
     await user.type(await screen.findByLabelText('Nome'), 'Marketing');
     await user.click(screen.getByRole('button', { name: 'Rosa' }));
     await user.click(screen.getByRole('button', { name: 'Criar coleção' }));

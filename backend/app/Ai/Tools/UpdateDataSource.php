@@ -33,10 +33,12 @@ class UpdateDataSource extends StudioTool
         $dataSource = $this->dataSourceQuery()
             ->where('ulid', (string) $this->arg($request, 'dataSourceUlid'))
             ->firstOrFail();
+        $this->access()->assertResourceEditable($this->toolUser(), $dataSource);
 
         $dataSource = app(DataSourceWriter::class)->update(
             $dataSource,
             $this->dataSourcePayload($request, creating: false),
+            $this->toolUser(),
         );
 
         return ['updated' => true, 'dataSource' => ResourceSummary::dataSource($dataSource, full: true)];

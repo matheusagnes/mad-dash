@@ -2,6 +2,8 @@
 
 use App\Exceptions\ApiException;
 use App\Exceptions\UnhandledApiErrorRenderer;
+use App\Http\Middleware\DemoChannelFence;
+use App\Http\Middleware\DemoSessionGuard;
 use App\Http\Middleware\EmbedCors;
 use App\Http\Middleware\EmbedTokenAuth;
 use App\Http\Middleware\EnsureOrganizationRole;
@@ -15,6 +17,7 @@ use App\Http\Middleware\ScimTokenAuth;
 use App\Services\Auth\Scim\ScimErrorRenderer;
 use App\Support\ErrorCodes;
 use Illuminate\Auth\AuthenticationException;
+use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -80,7 +83,18 @@ return Application::configure(basePath: dirname(__DIR__))
         // writes. See App\Http\Middleware\ObservabilityContext.
         $middleware->prepend(ObservabilityContext::class);
 
-        $middleware->api(prepend: [ForceJsonResponse::class]);
+        $middleware->prepend(DemoChannelFence::class);
+        $middleware->api(prepend: [ForceJsonResponse::class], append: [DemoSessionGuard::class]);
+        $middleware->appendToPriorityList(Authenticate::class, DemoSessionGuard::class);
+
+        // Row access keys must retain exact spaces and empty strings. Request
+        // normalization would otherwise grant different rows than were reviewed.
+        $rowPolicyRequest = fn (Request $request) => $request->is(
+            'api/v1/datasources/*/row-policy', 'api/v1/datasources/*/row-policy/review',
+            'api/v1/datasources/*/row-policy/preview',
+        );
+        $middleware->trimStrings(except: [$rowPolicyRequest]);
+        $middleware->convertEmptyStringsToNull(except: [$rowPolicyRequest]);
 
         $middleware->alias([
             'mcp.token' => McpTokenAuth::class,

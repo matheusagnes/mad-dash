@@ -13,6 +13,7 @@
 import { Boxes, Loader2, Sparkles, Table2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
+import { useCurrentRole } from '@/features/organizations/queries';
 import { ApiError } from '@/lib/http';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
@@ -36,7 +37,11 @@ function cell(value: unknown): string {
   return String(value);
 }
 
-function errorMessage(error: unknown, fallback: string, translate: (key: string, options?: Record<string, unknown>) => string): string {
+function errorMessage(
+  error: unknown,
+  fallback: string,
+  translate: (key: string, options?: Record<string, unknown>) => string,
+): string {
   if (error instanceof ApiError) {
     const reason = (error.details ?? {}).reason;
     if (typeof reason === 'string') {
@@ -48,6 +53,8 @@ function errorMessage(error: unknown, fallback: string, translate: (key: string,
 }
 
 export function TableDetail({ address }: { address: TableAddress }) {
+  const { role } = useCurrentRole();
+  const canEdit = role !== null && role !== 'viewer';
   const { t, i18n } = useTranslation('browse');
   const { t: tXray } = useTranslation('xray');
   // The metadata namespace owns the copy about hidden columns and remaps.
@@ -73,8 +80,7 @@ export function TableDetail({ address }: { address: TableAddress }) {
           toast.success(t('actions.modelCreated', { name: dataset.name }));
           void navigate(`/models/${dataset.ulid}`);
         },
-        onError: (error) =>
-          toast.error(errorMessage(error, t('actions.modelFailed'), t as never)),
+        onError: (error) => toast.error(errorMessage(error, t('actions.modelFailed'), t as never)),
       },
     );
   };
@@ -150,22 +156,26 @@ export function TableDetail({ address }: { address: TableAddress }) {
           )}
         </div>
         <span className="flex-1" />
-        <Button variant="outline" disabled={busy} onClick={onCreateModel}>
-          {createModel.isPending ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            <Boxes className="h-4 w-4" />
-          )}
-          {t('actions.createModel')}
-        </Button>
-        <Button disabled={busy} onClick={onXray}>
-          {generate.isPending ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            <Sparkles className="h-4 w-4" />
-          )}
-          {t('actions.xray')}
-        </Button>
+        {canEdit && (
+          <Button variant="outline" disabled={busy} onClick={onCreateModel}>
+            {createModel.isPending ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Boxes className="h-4 w-4" />
+            )}
+            {t('actions.createModel')}
+          </Button>
+        )}
+        {canEdit && (
+          <Button disabled={busy} onClick={onXray}>
+            {generate.isPending ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Sparkles className="h-4 w-4" />
+            )}
+            {t('actions.xray')}
+          </Button>
+        )}
       </div>
 
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
@@ -192,11 +202,18 @@ export function TableDetail({ address }: { address: TableAddress }) {
           {t('preview.title', { count: data.rows.length })}
         </h3>
         <div className="overflow-x-auto rounded-lg border border-border">
-          <table className="w-full text-left text-xs">
+          <table
+            aria-label={t('preview.title', { count: data.rows.length })}
+            className="w-full text-left text-xs"
+          >
             <thead className="bg-secondary/50 text-muted-foreground">
               <tr>
                 {data.columns.map((column) => (
-                  <th key={column.name} scope="col" className="whitespace-nowrap px-2 py-1.5 font-medium">
+                  <th
+                    key={column.name}
+                    scope="col"
+                    className="whitespace-nowrap px-2 py-1.5 font-medium"
+                  >
                     <span className="block text-foreground" title={column.description ?? undefined}>
                       {column.label ?? column.name}
                     </span>

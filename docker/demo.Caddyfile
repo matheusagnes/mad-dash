@@ -1,0 +1,19 @@
+# Only this gateway joins the ingress network. The PHP app has no egress.
+{
+    admin off
+    auto_https off
+    servers {
+        # The host HTTPS proxy is reachable through Docker's private gateway.
+        # The published listener remains loopback-only.
+        trusted_proxies static private_ranges
+        trusted_proxies_strict
+    }
+}
+:8080 {
+    @entry path / /login /register
+    redir @entry /demo 302
+    request_body {
+        max_size 262144
+    }
+    reverse_proxy app:8080
+}

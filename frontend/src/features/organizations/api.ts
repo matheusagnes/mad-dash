@@ -11,4 +11,6 @@ export const organizationsApi = {
    * organizations module — not the auth module — owns the call.
    */
   membership: () => api.get<Membership>('/api/v1/auth/me'),
+  membershipIn: (ulid: string) =>
+    api.get<Membership>('/api/v1/auth/me', { headers: { 'X-Organization': ulid } }),
 };

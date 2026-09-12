@@ -2,9 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\Dashboard;
 use App\Models\DataSource;
 use App\Models\DataSourceSchema;
 use App\Models\Organization;
+use App\Services\Dashboards\LayoutDoc;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use PDO;
@@ -102,6 +104,31 @@ class CsvUploadTest extends TestCase
         $this->assertEqualsWithDelta(60.0, $rows[1]['price'], 0.0001);
     }
 
+    public function test_public_sales_example_reproduces_the_guide_through_import_kit_and_real_renders(): void
+    {
+        $this->actingAsOrgUser('editor');
+        $csv = file_get_contents(dirname(base_path()).'/examples/sales-dashboard/sales.csv');
+        $uploaded = $this->upload($csv, ['table' => 'sales_example'])->assertCreated()
+            ->assertJsonPath('data.rowCount', 36);
+        $payload = [
+            'kit' => 'sales', 'datasource' => $uploaded->json('data.dataSource.ulid'), 'table' => 'sales_example',
+            'name' => 'Sales overview', 'mapping' => ['date' => 'order_date', 'value' => 'total', 'group' => 'seller', 'status' => 'status'],
+            'statusValue' => 'paid', 'currency' => 'BRL',
+        ];
+        $this->postJson('/api/v1/browse/business-kits/preview', $payload)->assertOk();
+        $created = $this->postJson('/api/v1/browse/business-kits', $payload)->assertCreated();
+        $dashboard = Dashboard::where('ulid', $created->json('data.ulid'))->firstOrFail();
+        $this->assertNull($dashboard->published_version_id);
+        $blocks = array_map(fn ($item) => $this->getJson('/api/v1/widgets/'.$item['widget'].'/render')
+            ->assertOk()->json('data.block'), LayoutDoc::widgetItems($dashboard->layout_json));
+        $this->assertSame(['kpis', 'area', 'bar', 'table'], array_column($blocks, 'type'));
+        $this->assertEquals(30, $blocks[0]['items'][0]['value']);
+        $this->assertEquals(14130, $blocks[0]['items'][1]['value']);
+        $this->assertEquals(471, $blocks[0]['items'][2]['value']);
+        $this->assertEquals([4360, 4710, 5060], $blocks[1]['series'][0]['points']);
+        $this->assertSame(['currency' => 'BRL'], array_intersect_key($blocks[0]['items'][1]['format'], ['currency' => true]));
+    }
+
     public function test_semicolon_delimiter_is_sniffed_and_headers_are_slugified(): void
     {
         $this->actingAsOrgUser('editor');
@@ -151,7 +178,7 @@ class CsvUploadTest extends TestCase
         $this->assertSame(9, (int) $pdo->query('SELECT x FROM second')->fetchColumn());
     }
 
-    public function test_uploads_reuse_one_data_source_and_bust_its_schema_cache(): void
+    public function test_uploads_reuse_one_data_source_and_refresh_its_schema_cache(): void
     {
         $this->actingAsOrgUser('editor');
 
@@ -159,7 +186,7 @@ class CsvUploadTest extends TestCase
         $dataSource = DataSource::query()->firstOrFail();
 
         // Pretend the schema was introspected between the two uploads.
-        DataSourceSchema::create([
+        DataSourceSchema::query()->where('data_source_id', $dataSource->id)->update([
             'data_source_id' => $dataSource->id,
             'schema_json' => '{"tables":[]}',
             'tables_count' => 1,
@@ -169,11 +196,25 @@ class CsvUploadTest extends TestCase
         $this->upload("b\n2\n", ['table' => 'two'])->assertCreated();
 
         $this->assertSame(1, DataSource::query()->count());
-        $this->assertSame(0, DataSourceSchema::query()->where('data_source_id', $dataSource->id)->count());
+        $schema = DataSourceSchema::query()->where('data_source_id', $dataSource->id)->firstOrFail();
+        $this->assertEqualsCanonicalizing(['one', 'two'], array_column(json_decode($schema->schema_json, true)['tables'], 'name'));
         $this->assertSame(['one', 'two'], array_column(
             $this->pdo()->query("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")->fetchAll(PDO::FETCH_ASSOC),
             'name',
         ));
+    }
+
+    public function test_uploaded_table_can_immediately_generate_a_dashboard_without_manual_sync(): void
+    {
+        $this->actingAsOrgUser('editor');
+        $uploaded = $this->upload("sold_on,total,region\n2026-01-01,100,North\n2026-02-01,200,South\n")->assertCreated()->json('data');
+
+        $this->getJson('/api/v1/browse/tables')->assertOk()->assertJsonFragment(['name' => 'sales']);
+        $dashboard = $this->postJson('/api/v1/browse/xray', [
+            'datasource' => $uploaded['dataSource']['ulid'],
+            'table' => $uploaded['table'],
+        ])->assertCreated()->json('data');
+        $this->assertDatabaseHas('dashboards', ['ulid' => $dashboard['ulid'], 'organization_id' => $this->organization->id]);
     }
 
     public function test_two_organizations_never_share_a_file(): void

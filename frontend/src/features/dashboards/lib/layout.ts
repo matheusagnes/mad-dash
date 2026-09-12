@@ -136,8 +136,7 @@ function nextY(items: AnyLayoutItem[]): number {
 
 /**
  * Appends a widget at the bottom of the ACTIVE tab, alternating left/right
- * column (otherwise everything stacks at x=0 and the right half stays empty;
- * grid compaction settles the final position). No-op when already present
+ * column when the last row has room; otherwise starts a new row. No-op when already present
  * anywhere in the document — a widget is placed once per dashboard.
  */
 export function appendWidget(
@@ -147,12 +146,24 @@ export function appendWidget(
 ): AnyLayoutItem[] {
   if (doc.items.some((c) => isWidgetItem(c) && c.widget === widgetUlid)) return doc.items;
   const onTab = itemsForTab(doc, tabId ?? null);
+  const last = [...onTab].sort((a, b) => a.y - b.y || a.x - b.x).at(-1);
+  const beside = last ? { x: last.x + last.w, y: last.y, w: 6, h: 4 } : null;
+  const fits =
+    beside &&
+    beside.x + beside.w <= GRID_COLS &&
+    !onTab.some(
+      (item) =>
+        beside.x < item.x + item.w &&
+        beside.x + beside.w > item.x &&
+        beside.y < item.y + item.h &&
+        beside.y + beside.h > item.y,
+    );
   return [
     ...doc.items,
     {
       widget: widgetUlid,
-      x: (onTab.length % 2) * 6,
-      y: nextY(onTab),
+      x: fits ? beside.x : 0,
+      y: fits ? beside.y : nextY(onTab),
       w: 6,
       h: 4,
       ...(tabId ? { tabId } : {}),

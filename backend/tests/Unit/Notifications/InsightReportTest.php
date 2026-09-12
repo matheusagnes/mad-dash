@@ -57,4 +57,17 @@ class InsightReportTest extends TestCase
         $this->assertStringContainsString('1800', $line);
         $this->assertStringContainsString('1000', $line);
     }
+
+    public function test_percentage_breach_keeps_its_units_and_compared_values(): void
+    {
+        $findings = (new AnomalyDetector)->fromThresholdBreaches([[
+            'widget' => 'Receita', 'metric' => 'revenue', 'operator' => 'lt', 'threshold' => -10,
+            'value' => -25, 'aggregation' => 'percent_change',
+            'comparison' => ['from' => '2026-07', 'to' => '2026-08', 'previous' => 100, 'current' => 75],
+        ]]);
+        $line = (new InsightReport(findings: $findings))->lines()[0];
+        $this->assertStringContainsString('-25%', $line);
+        $this->assertStringContainsString('-10%', $line);
+        $this->assertStringContainsString('2026-07: 100 -> 2026-08: 75', $line);
+    }
 }

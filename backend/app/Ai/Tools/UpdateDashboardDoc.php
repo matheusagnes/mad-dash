@@ -64,6 +64,7 @@ class UpdateDashboardDoc extends StudioTool
         $dashboard = $this->dashboardQuery()
             ->where('ulid', (string) $this->arg($request, 'dashboardUlid'))
             ->firstOrFail();
+        $this->access()->assertResourceEditable($this->toolUser(), $dashboard);
 
         $attributes = [];
         foreach (['name', 'description'] as $key) {

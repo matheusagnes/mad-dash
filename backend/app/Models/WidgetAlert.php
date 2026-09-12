@@ -3,8 +3,11 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToOrganization;
+use App\Models\Concerns\BindsNotificationExecution;
 use App\Models\Concerns\HasUlid;
 use App\Models\Concerns\TracksDeleter;
+use App\Services\Notifications\AlertEvaluation;
+use App\Services\Notifications\DeliveryAccess;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -12,11 +15,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
- * A threshold watch on ONE numeric series of a widget render.
+ * A threshold watch on a numeric series or date-column age in a widget render.
  *
  * `metric_path` names the series: a result column for sql/model widgets, or a
  * chart series / KPI label for anything else — BlockMetrics is the authority
- * on which names a rendered block exposes. `aggregation` folds the series to
+ * on numeric names, and DataAge on usable table date columns. `aggregation` folds the series to
  * a single number (first row by default — the common "one KPI row" shape) and
  * `operator`/`threshold` decide.
  *
@@ -31,6 +34,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class WidgetAlert extends Model
 {
     use BelongsToOrganization;
+    use BindsNotificationExecution;
     use HasUlid;
     use SoftDeletes;
     use TracksDeleter;
@@ -39,7 +43,7 @@ class WidgetAlert extends Model
 
     public const OPERATORS = ['gt', 'gte', 'lt', 'lte', 'eq'];
 
-    public const AGGREGATIONS = ['first', 'max', 'min', 'sum'];
+    public const AGGREGATIONS = ['first', 'max', 'min', 'sum', 'percent_change', 'age_hours'];
 
     protected $fillable = [
         'organization_id', 'widget_id', 'metric_path', 'operator', 'threshold',
@@ -57,10 +61,13 @@ class WidgetAlert extends Model
     {
         return [
             'recipients' => 'array',
+            'last_evaluation' => 'array',
             'threshold' => 'float',
             'last_value' => 'float',
             'cooldown_minutes' => 'integer',
             'enabled' => 'boolean',
+            'execution_bound' => 'boolean',
+            'run_as_user_id' => 'integer',
             'last_triggered_at' => 'datetime',
         ];
     }
@@ -103,6 +110,8 @@ class WidgetAlert extends Model
 
     public function toApiArray(): array
     {
+        $showReading = app(DeliveryAccess::class)->canExposeReading($this);
+
         return [
             'ulid' => $this->ulid,
             'metricPath' => $this->metric_path,
@@ -113,8 +122,10 @@ class WidgetAlert extends Model
             'channels' => $this->channels->pluck('ulid')->values()->all(),
             'cooldownMinutes' => (int) $this->cooldown_minutes,
             'enabled' => (bool) $this->enabled,
-            'lastTriggeredAt' => $this->last_triggered_at?->toIso8601String(),
-            'lastValue' => $this->last_value === null ? null : (float) $this->last_value,
+            'needsAccessReview' => $this->needsExecutionReview(),
+            'lastTriggeredAt' => $showReading ? $this->last_triggered_at?->toIso8601String() : null,
+            'evaluation' => app(AlertEvaluation::class)->present($this),
+            'lastValue' => ! $showReading || $this->last_value === null ? null : (float) $this->last_value,
             'createdAt' => $this->created_at?->toIso8601String(),
             'updatedAt' => $this->updated_at?->toIso8601String(),
         ];

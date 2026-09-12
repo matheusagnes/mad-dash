@@ -1,12 +1,4 @@
-// Threshold alerts for one widget.
-//
-// Same list + inline form shape as SubscriptionsModal. The one interesting
-// control is the metric picker: which names a widget exposes is a property of
-// a RENDER (result columns for sql/model widgets, series or KPI labels
-// otherwise), so the caller passes whatever columns it already has on screen
-// and the field degrades to free text — with a hint — when it has none. A
-// wrong name is not silently swallowed either: the server reports
-// `alert.metric_unavailable` at evaluation time with the names that exist.
+// Threshold alert authoring uses the saved widget and the scheduler's metric names.
 import { BellRing, Loader2, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -24,16 +16,25 @@ import { Label } from '@/shared/ui/label';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { Switch } from '@/shared/ui/switch';
 import { toast } from '@/shared/ui/sonner';
-import { useAlerts, useCreateAlert, useDeleteAlert, useUpdateAlert } from '../queries';
+import {
+  useAlertMetrics,
+  useAlerts,
+  useCreateAlert,
+  useDeleteAlert,
+  usePreviewAlert,
+  useUpdateAlert,
+} from '../queries';
 import {
   ALERT_AGGREGATIONS,
   ALERT_OPERATORS,
   type AlertAggregation,
+  type AlertCondition,
   type AlertOperator,
   type AlertPayload,
   type WidgetAlert,
 } from '../types';
 import { ChannelPicker } from './ChannelPicker';
+import { AlertEvaluationStatus } from './AlertEvaluationStatus';
 import { RecipientsInput } from './RecipientsInput';
 
 const MAX_RECIPIENTS = 20;
@@ -54,8 +55,7 @@ interface Props {
   onOpenChange: (open: boolean) => void;
   widgetUlid: string;
   widgetName?: string;
-  /** Metric names to offer, when the caller has a rendered result at hand. */
-  columns?: string[];
+  onCloseAutoFocus?: (event: Event) => void;
 }
 
 interface FormState {
@@ -69,9 +69,9 @@ interface FormState {
   enabled: boolean;
 }
 
-function seed(alert: WidgetAlert | null, columns: string[]): FormState {
+function seed(alert: WidgetAlert | null): FormState {
   return {
-    metricPath: alert?.metricPath ?? columns[0] ?? '',
+    metricPath: alert?.metricPath ?? '',
     operator: alert?.operator ?? 'gt',
     // Kept as a string while editing so a half-typed "1." is not clobbered.
     threshold: alert === null ? '' : String(alert.threshold),
@@ -83,7 +83,13 @@ function seed(alert: WidgetAlert | null, columns: string[]): FormState {
   };
 }
 
-export function AlertsModal({ open, onOpenChange, widgetUlid, widgetName, columns = [] }: Props) {
+export function AlertsModal({
+  open,
+  onOpenChange,
+  widgetUlid,
+  widgetName,
+  onCloseAutoFocus,
+}: Props) {
   const { t, i18n } = useTranslation('notifications');
   const listQuery = useAlerts(widgetUlid, open);
   const createMutation = useCreateAlert(widgetUlid);
@@ -91,24 +97,55 @@ export function AlertsModal({ open, onOpenChange, widgetUlid, widgetName, column
   const deleteMutation = useDeleteAlert(widgetUlid);
 
   const [editing, setEditing] = useState<string | null>(null);
-  const [form, setForm] = useState<FormState>(() => seed(null, columns));
+  const [form, setForm] = useState<FormState>(() => seed(null));
+
+  const metricsQuery = useAlertMetrics(widgetUlid, open && editing !== null);
+  const previewMutation = usePreviewAlert(widgetUlid);
+  const isDataAge = form.aggregation === 'age_hours';
+  const metrics = metricsQuery.isError
+    ? []
+    : ((isDataAge ? metricsQuery.data?.dateMetrics : metricsQuery.data?.metrics) ?? []);
+  const unit = (aggregation: AlertAggregation) =>
+    aggregation === 'percent_change' ? '%' : aggregation === 'age_hours' ? ' h' : '';
+  // A saved metric that was renamed stays visible until the user chooses its
+  // replacement; never silently retarget an existing rule.
+  const metricPath = form.metricPath || metrics[0] || '';
+  const condition: AlertCondition = {
+    metricPath: metricPath.trim(),
+    aggregation: form.aggregation,
+    operator: form.operator,
+    threshold: Number(form.threshold),
+  };
+  const conditionValid =
+    condition.metricPath !== '' &&
+    form.threshold.trim() !== '' &&
+    Number.isFinite(condition.threshold) &&
+    (!isDataAge || condition.threshold >= 0);
+  const previewMatches =
+    conditionValid && JSON.stringify(previewMutation.variables) === JSON.stringify(condition);
+  const preview = previewMatches ? previewMutation.data : undefined;
+  const number = (value: number) =>
+    new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 6 }).format(value);
 
   const alerts = listQuery.data ?? [];
   const saving = createMutation.isPending || updateMutation.isPending;
 
   const openForm = (alert: WidgetAlert | null) => {
-    setForm(seed(alert, columns));
+    previewMutation.reset();
+    setForm(seed(alert));
     setEditing(alert?.ulid ?? 'new');
   };
 
   const fmt = (iso: string | null) =>
-    iso ? new Date(iso).toLocaleString(i18n.language, { dateStyle: 'short', timeStyle: 'short' }) : '—';
+    iso
+      ? new Date(iso).toLocaleString(i18n.language, { dateStyle: 'short', timeStyle: 'short' })
+      : '—';
 
   const conditionLabel = (alert: WidgetAlert) =>
-    `${alert.metricPath} (${t(`aggregation.${alert.aggregation}`)}) ${OPERATOR_SYMBOLS[alert.operator]} ${alert.threshold}`;
+    `${alert.metricPath} (${t(`aggregation.${alert.aggregation}`)}) ${OPERATOR_SYMBOLS[alert.operator]} ${alert.threshold}${unit(alert.aggregation)}`;
 
   const submit = () => {
-    if (form.metricPath.trim() === '') {
+    if (metricPath.trim() === '') {
       toast.error(t('errors.noMetric'));
       return;
     }
@@ -119,13 +156,17 @@ export function AlertsModal({ open, onOpenChange, widgetUlid, widgetName, column
       return;
     }
     const threshold = Number(form.threshold);
-    if (form.threshold.trim() === '' || Number.isNaN(threshold)) {
+    if (
+      form.threshold.trim() === '' ||
+      !Number.isFinite(threshold) ||
+      (isDataAge && threshold < 0)
+    ) {
       toast.error(t('errors.badThreshold'));
       return;
     }
 
     const payload: AlertPayload = {
-      metricPath: form.metricPath.trim(),
+      metricPath: metricPath.trim(),
       operator: form.operator,
       threshold,
       aggregation: form.aggregation,
@@ -154,17 +195,25 @@ export function AlertsModal({ open, onOpenChange, widgetUlid, widgetName, column
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[90vh] max-w-2xl flex-col overflow-hidden">
+      <DialogContent
+        onCloseAutoFocus={onCloseAutoFocus}
+        className="flex max-h-[90vh] max-w-2xl flex-col overflow-hidden"
+      >
         <DialogHeader>
           <DialogTitle>{t('alerts.title')}</DialogTitle>
           <DialogDescription>
-            {widgetName ? t('alerts.descriptionFor', { widget: widgetName }) : t('alerts.description')}
+            {widgetName
+              ? t('alerts.descriptionFor', { widget: widgetName })
+              : t('alerts.description')}
           </DialogDescription>
         </DialogHeader>
 
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
+          <p className="text-sm text-muted-foreground">{t('executionAccess')}</p>
           {listQuery.isPending && <Skeleton className="h-20" />}
-          {listQuery.isError && <p className="text-xs text-destructive">{t('errors.loadFailed')}</p>}
+          {listQuery.isError && (
+            <p className="text-xs text-destructive">{t('errors.loadFailed')}</p>
+          )}
 
           {listQuery.isSuccess && alerts.length === 0 && editing === null && (
             <p className="py-4 text-center text-xs text-muted-foreground">{t('alerts.empty')}</p>
@@ -173,10 +222,20 @@ export function AlertsModal({ open, onOpenChange, widgetUlid, widgetName, column
           {alerts.length > 0 && (
             <ul className="space-y-1.5">
               {alerts.map((alert) => (
-                <li key={alert.ulid} className="flex flex-wrap items-center gap-2 rounded-md border p-2">
+                <li
+                  key={alert.ulid}
+                  className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-2 rounded-md border p-2 sm:grid-cols-[auto_minmax(0,1fr)_auto]"
+                >
                   <BellRing className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate font-mono text-xs font-medium">{conditionLabel(alert)}</p>
+                    {alert.needsAccessReview && (
+                      <p className="mb-1 text-xs text-amber-700 dark:text-amber-400">
+                        {t('executionReview')}
+                      </p>
+                    )}
+                    <p className="truncate font-mono text-xs font-medium">
+                      {conditionLabel(alert)}
+                    </p>
                     <p className="truncate text-[10px] text-muted-foreground">
                       {[
                         alert.recipients.join(', '),
@@ -190,36 +249,44 @@ export function AlertsModal({ open, onOpenChange, widgetUlid, widgetName, column
                     </p>
                     <p className="text-[10px] text-muted-foreground">
                       {t('alerts.lastTriggered', { date: fmt(alert.lastTriggeredAt) })} ·{' '}
-                      {t('alerts.lastValue', { value: alert.lastValue ?? '—' })}
+                      {t('alerts.lastValue', {
+                        value:
+                          alert.lastValue === null
+                            ? '—'
+                            : `${alert.lastValue}${unit(alert.aggregation)}`,
+                      })}
                     </p>
+                    <AlertEvaluationStatus evaluation={alert.evaluation} />
                   </div>
-                  <Switch
-                    aria-label={t('alerts.toggle', { condition: conditionLabel(alert) })}
-                    checked={alert.enabled}
-                    onCheckedChange={(checked) =>
-                      updateMutation.mutate({ ulid: alert.ulid, payload: { enabled: checked } })
-                    }
-                  />
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={t('alerts.edit', { condition: conditionLabel(alert) })}
-                    onClick={() => openForm(alert)}
-                  >
-                    <Pencil className="h-3.5 w-3.5" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={t('alerts.delete', { condition: conditionLabel(alert) })}
-                    onClick={() =>
-                      deleteMutation.mutate(alert.ulid, {
-                        onSuccess: () => toast.success(t('alerts.deleted')),
-                      })
-                    }
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </Button>
+                  <div className="col-start-2 flex items-center gap-2 sm:col-start-auto">
+                    <Switch
+                      aria-label={t('alerts.toggle', { condition: conditionLabel(alert) })}
+                      checked={alert.enabled}
+                      onCheckedChange={(checked) =>
+                        updateMutation.mutate({ ulid: alert.ulid, payload: { enabled: checked } })
+                      }
+                    />
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={t('alerts.edit', { condition: conditionLabel(alert) })}
+                      onClick={() => openForm(alert)}
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={t('alerts.delete', { condition: conditionLabel(alert) })}
+                      onClick={() =>
+                        deleteMutation.mutate(alert.ulid, {
+                          onSuccess: () => toast.success(t('alerts.deleted')),
+                        })
+                      }
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
                 </li>
               ))}
             </ul>
@@ -235,7 +302,11 @@ export function AlertsModal({ open, onOpenChange, widgetUlid, widgetName, column
                 <p className="text-xs font-semibold">
                   {editing === 'new' ? t('alerts.new') : t('alerts.editTitle')}
                 </p>
-                <button type="button" aria-label={t('alerts.closeForm')} onClick={() => setEditing(null)}>
+                <button
+                  type="button"
+                  aria-label={t('alerts.closeForm')}
+                  onClick={() => setEditing(null)}
+                >
                   <X className="h-3.5 w-3.5 text-muted-foreground" />
                 </button>
               </div>
@@ -243,16 +314,19 @@ export function AlertsModal({ open, onOpenChange, widgetUlid, widgetName, column
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1">
                   <Label htmlFor="alert-metric" className="text-xs">
-                    {t('alerts.metricLabel')}
+                    {t(isDataAge ? 'alerts.dateMetricLabel' : 'alerts.metricLabel')}
                   </Label>
-                  {columns.length > 0 ? (
+                  {metrics.length > 0 ? (
                     <select
                       id="alert-metric"
                       className={`${inputCls} w-full`}
-                      value={form.metricPath}
+                      value={metricPath}
                       onChange={(e) => setForm((f) => ({ ...f, metricPath: e.target.value }))}
                     >
-                      {columns.map((column) => (
+                      {!metrics.includes(metricPath) && (
+                        <option value={metricPath}>{metricPath}</option>
+                      )}
+                      {metrics.map((column) => (
                         <option key={column} value={column}>
                           {column}
                         </option>
@@ -263,11 +337,33 @@ export function AlertsModal({ open, onOpenChange, widgetUlid, widgetName, column
                       id="alert-metric"
                       className="h-8 font-mono text-xs"
                       placeholder={t('alerts.metricPlaceholder')}
-                      value={form.metricPath}
+                      value={metricPath}
                       onChange={(e) => setForm((f) => ({ ...f, metricPath: e.target.value }))}
                     />
                   )}
-                  <p className="text-[10px] text-muted-foreground">{t('alerts.metricHint')}</p>
+                  <p className="text-[10px] text-muted-foreground">
+                    {t(isDataAge ? 'alerts.ageHint' : 'alerts.metricHint')}
+                  </p>
+                  {metricsQuery.isFetching && (
+                    <p role="status" className="text-xs text-muted-foreground">
+                      {t('alerts.loadingMetrics')}
+                    </p>
+                  )}
+                  {metricsQuery.isError && (
+                    <p role="alert" className="text-xs text-destructive">
+                      {t('alerts.metricsFailed')}
+                    </p>
+                  )}
+                  {metricsQuery.isSuccess && metrics.length === 0 && (
+                    <p className="text-xs text-muted-foreground">
+                      {t(isDataAge ? 'alerts.noDateMetrics' : 'alerts.noMetrics')}
+                    </p>
+                  )}
+                  {metrics.length > 0 && !metrics.includes(metricPath) && (
+                    <p className="text-xs text-amber-700 dark:text-amber-400">
+                      {t(isDataAge ? 'alerts.noDateMetrics' : 'alerts.missingMetric')}
+                    </p>
+                  )}
                 </div>
 
                 <div className="space-y-1">
@@ -279,7 +375,22 @@ export function AlertsModal({ open, onOpenChange, widgetUlid, widgetName, column
                     className={`${inputCls} w-full`}
                     value={form.aggregation}
                     onChange={(e) =>
-                      setForm((f) => ({ ...f, aggregation: e.target.value as AlertAggregation }))
+                      setForm((f) => {
+                        const aggregation = e.target.value as AlertAggregation;
+                        const changesKind =
+                          (f.aggregation === 'age_hours') !== (aggregation === 'age_hours');
+                        return {
+                          ...f,
+                          aggregation,
+                          ...(changesKind
+                            ? {
+                                metricPath: '',
+                                threshold: aggregation === 'age_hours' ? '24' : '',
+                                operator: 'gt' as const,
+                              }
+                            : {}),
+                        };
+                      })
                     }
                   >
                     {ALERT_AGGREGATIONS.map((aggregation) => (
@@ -290,6 +401,59 @@ export function AlertsModal({ open, onOpenChange, widgetUlid, widgetName, column
                   </select>
                 </div>
 
+                {isDataAge && (
+                  <div className="col-span-full space-y-2 rounded-md border bg-muted/40 p-3">
+                    <p role="note" className="text-xs text-muted-foreground">
+                      {t('alerts.ageRequirements')}
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {[24, 48, 168].map((hours) => (
+                        <Button
+                          key={hours}
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() =>
+                            setForm((f) => ({ ...f, operator: 'gt', threshold: String(hours) }))
+                          }
+                        >
+                          {t('alerts.agePreset', { hours })}
+                        </Button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {form.aggregation === 'percent_change' && (
+                  <div className="col-span-full space-y-2 rounded-md border bg-muted/40 p-3">
+                    <p role="note" className="text-xs text-muted-foreground">
+                      {t('alerts.percentHint')}
+                    </p>
+                    <details className="text-xs text-muted-foreground">
+                      <summary className="cursor-pointer rounded font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                        {t('alerts.percentDetails')}
+                      </summary>
+                      <p className="mt-2">{t('alerts.percentRequirements')}</p>
+                    </details>
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setForm((f) => ({ ...f, operator: 'lt', threshold: '-10' }))}
+                      >
+                        {t('alerts.dropPreset')}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setForm((f) => ({ ...f, operator: 'gt', threshold: '10' }))}
+                      >
+                        {t('alerts.risePreset')}
+                      </Button>
+                    </div>
+                  </div>
+                )}
                 <div className="space-y-1">
                   <Label htmlFor="alert-operator" className="text-xs">
                     {t('alerts.operatorLabel')}
@@ -312,11 +476,19 @@ export function AlertsModal({ open, onOpenChange, widgetUlid, widgetName, column
 
                 <div className="space-y-1">
                   <Label htmlFor="alert-threshold" className="text-xs">
-                    {t('alerts.thresholdLabel')}
+                    {t(
+                      isDataAge
+                        ? 'alerts.ageThreshold'
+                        : form.aggregation === 'percent_change'
+                          ? 'alerts.percentThreshold'
+                          : 'alerts.thresholdLabel',
+                    )}
                   </Label>
                   <Input
                     id="alert-threshold"
                     type="number"
+                    min={isDataAge ? 0 : undefined}
+                    step="any"
                     className="h-8 text-xs"
                     value={form.threshold}
                     onChange={(e) => setForm((f) => ({ ...f, threshold: e.target.value }))}
@@ -340,6 +512,89 @@ export function AlertsModal({ open, onOpenChange, widgetUlid, widgetName, column
                   <p className="text-[10px] text-muted-foreground">{t('alerts.cooldownHint')}</p>
                 </div>
               </div>
+
+              <section
+                aria-label={t('alerts.previewTitle')}
+                className="space-y-2 rounded-md border bg-muted/40 p-3"
+              >
+                <p className="text-xs text-muted-foreground">{t('alerts.previewScope')}</p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={!conditionValid || previewMutation.isPending || metricsQuery.isFetching}
+                  onClick={() => previewMutation.mutate(condition)}
+                >
+                  {previewMutation.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  {t(previewMutation.isPending ? 'alerts.previewRunning' : 'alerts.previewAction')}
+                </Button>
+                {previewMutation.isError && previewMatches && (
+                  <p role="alert" className="text-xs text-destructive">
+                    {t('alerts.previewFailed')}
+                  </p>
+                )}
+                {preview && (
+                  <div role="status" className="space-y-1 text-xs">
+                    {preview.status === 'ready' && preview.value !== undefined && (
+                      <>
+                        <p className="font-medium">
+                          {t(
+                            preview.conditionMet ? 'alerts.conditionMet' : 'alerts.conditionNotMet',
+                          )}
+                        </p>
+                        <p className="font-mono">
+                          {number(preview.value)}
+                          {unit(form.aggregation)} {OPERATOR_SYMBOLS[form.operator]}{' '}
+                          {number(condition.threshold)}
+                          {unit(form.aggregation)}
+                        </p>
+                        {preview.freshness && (
+                          <p>{t('alerts.latestDate', { date: fmt(preview.freshness.latestAt) })}</p>
+                        )}
+                        {preview.comparison && (
+                          <p>
+                            {preview.comparison.from}: {number(preview.comparison.previous)} →{' '}
+                            {preview.comparison.to}: {number(preview.comparison.current)}
+                          </p>
+                        )}
+                      </>
+                    )}
+                    {preview.status === 'unavailable' && (
+                      <>
+                        <p className="font-medium">{t('alerts.previewUnavailable')}</p>
+                        <p>
+                          {t(
+                            preview.reason === 'data_age_future'
+                              ? 'alerts.ageFuture'
+                              : preview.reason === 'data_age_truncated'
+                                ? 'alerts.ageTruncated'
+                                : preview.reason === 'data_age_unavailable'
+                                  ? 'alerts.ageRequirements'
+                                  : preview.reason === 'percent_change_unavailable'
+                                    ? 'alerts.percentRequirements'
+                                    : preview.reason === 'numeric_unavailable'
+                                      ? 'alerts.previewNumeric'
+                                      : 'alerts.missingMetric',
+                          )}
+                        </p>
+                      </>
+                    )}
+                    <p className="text-muted-foreground">
+                      {t('alerts.previewAt', { date: fmt(preview.evaluatedAt) })}
+                    </p>
+                    {preview.materializedAt && (
+                      <p className="text-muted-foreground">
+                        {t('alerts.previewCopy', { date: fmt(preview.materializedAt) })}
+                      </p>
+                    )}
+                    {preview.truncated && (
+                      <p className="text-amber-700 dark:text-amber-400">
+                        {t('alerts.previewTruncated')}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </section>
 
               <RecipientsInput
                 idPrefix="alert"

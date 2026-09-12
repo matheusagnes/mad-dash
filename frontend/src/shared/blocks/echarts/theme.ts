@@ -21,6 +21,7 @@ export interface ResolvedTheme {
 // listed --c-pos/--c-warn/--c-neg here; those tokens have never existed (the
 // signal colors are --pos/--warn/--neg), so slots 4-6 silently fell back to the
 // hardcoded defaults below while --c-4/-5/-6 went unused.
+const FALLBACK_PALETTE = ['#3565e8', '#12a5a0', '#e8930c', '#8b5cf6', '#db4d8e', '#5f9c14'];
 const TOKEN_PALETTE = ['--c-1', '--c-2', '--c-3', '--c-4', '--c-5', '--c-6'];
 
 function cssVar(name: string, fallback: string): string {
@@ -33,12 +34,13 @@ function cssVar(name: string, fallback: string): string {
 export function resolveColor(c: string | undefined, fallback: string): string {
   if (!c) return fallback;
   const m = /^var\((--[a-z0-9-]+)\)$/i.exec(c.trim());
-  return m ? cssVar(m[1], fallback) : c;
+  const slot = m ? TOKEN_PALETTE.indexOf(m[1]) : -1;
+  return m ? cssVar(m[1], FALLBACK_PALETTE[slot] ?? fallback) : c;
 }
 
 export function resolveTheme(): ResolvedTheme {
   const palette = TOKEN_PALETTE.map((t, i) =>
-    cssVar(t, ['#3565e8', '#12a5a0', '#e8930c', '#8b5cf6', '#db4d8e', '#5f9c14'][i]),
+    cssVar(t, FALLBACK_PALETTE[i]),
   );
   return {
     palette,

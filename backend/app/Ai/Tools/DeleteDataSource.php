@@ -45,6 +45,7 @@ class DeleteDataSource extends StudioTool implements Approvable
         $dataSource = $this->dataSourceQuery()
             ->where('ulid', (string) $this->arg($request, 'dataSourceUlid'))
             ->firstOrFail();
+        $this->access()->assertResourceEditable($this->toolUser(), $dataSource);
 
         $ulid = $dataSource->ulid;
         $name = $dataSource->name;

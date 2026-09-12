@@ -16,9 +16,12 @@ import type { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '@/app/i18n';
+import { useCurrentRole } from '@/features/organizations/queries';
 import { ShortcutLayer } from '../components/ShortcutLayer';
 import { SHORTCUTS, isTypingTarget, keyLabel, useShortcutStore } from '../registry';
 import { useShortcutAction } from '../useShortcuts';
+
+vi.mock('@/features/organizations/queries', () => ({ useCurrentRole: vi.fn() }));
 
 // Radix dialog needs both in jsdom.
 class ResizeObserverStub {
@@ -60,6 +63,7 @@ function pressMod(key: string, init: Partial<KeyboardEventInit> = {}, target?: E
 const path = () => screen.getByTestId('path').textContent;
 
 beforeEach(async () => {
+  vi.mocked(useCurrentRole).mockReturnValue({ role: 'editor', isAdmin: false, isPending: false });
   useShortcutStore.setState({ cheatSheetOpen: false, handlers: {} });
   if (i18n.language !== 'pt-BR') await i18n.changeLanguage('pt-BR');
 });
@@ -101,6 +105,22 @@ describe('isTypingTarget', () => {
 });
 
 describe('sequence shortcuts', () => {
+  it('keeps reader destinations available without dispatching creation-page shortcuts', () => {
+    vi.mocked(useCurrentRole).mockReturnValue({ role: 'viewer', isAdmin: false, isPending: false });
+    renderLayer(undefined, '/widgets');
+    press('g');
+    press('e');
+    expect(path()).toBe('/widgets');
+    press('g');
+    press('p');
+    expect(path()).toBe('/widgets');
+    press('g');
+    press('m');
+    expect(path()).toBe('/models');
+    press('?');
+    expect(screen.queryByText(i18n.t('shortcuts:items.goExplore'))).not.toBeInTheDocument();
+    expect(screen.queryByText(i18n.t('shortcuts:items.goSetup'))).not.toBeInTheDocument();
+  });
   it('navigates on g then d', () => {
     renderLayer(undefined, '/widgets');
 

@@ -7,11 +7,9 @@
  * visible in the UI: the text exists in exactly one response, addressed to the
  * person who ran it.
  *
- * MIGRATION. Runs made before this shipped only exist in this browser's
- * localStorage (`md.sqlHistory`). They are still listed, under their own
- * heading, and they restore instantly because they already carry their text.
- * Nothing new is written there any more; once the reader clears the group it
- * never comes back.
+ * Tab scratch entries, if present, are read from sessionStorage. Unowned
+ * legacy localStorage history is not imported: it may belong to another
+ * person using the same browser. Current query runs remain server-owned.
  *
  * Restoring REPLACES the editor content, so it is confirmed whenever the
  * editor holds anything at all — `dirty` alone would miss text that was typed
@@ -23,7 +21,11 @@ import { useMutation } from '@tanstack/react-query';
 import { AlertCircle, Database, History, Loader2, TextCursorInput, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { relativeTime } from '@/features/dashboards/lib/time';
-import { clearSqlHistory, readSqlHistory, type SqlHistoryEntry } from '@/features/widgets/lib/sql-history';
+import {
+  clearSqlHistory,
+  readSqlHistory,
+  type SqlHistoryEntry,
+} from '@/features/widgets/lib/sql-history';
 import { debounce } from '@/lib/debounce';
 import { ApiError } from '@/lib/http';
 import {
@@ -87,7 +89,7 @@ export function QueryHistoryPanel({ onRestore, onInsert, dirty, dataSourceUlid =
     mutationFn: (id: number) => queryHistoryApi.detail(id),
   });
 
-  const runs = query.data?.runs ?? [];
+  const runs = query.isSuccess && !query.isFetching ? query.data.runs : [];
 
   const legacyMatches = useMemo(
     () =>
@@ -139,7 +141,7 @@ export function QueryHistoryPanel({ onRestore, onInsert, dirty, dataSourceUlid =
             {t('button')}
           </Button>
         </PopoverTrigger>
-        <PopoverContent className="w-[26rem] p-0">
+        <PopoverContent className="w-[calc(100vw-2rem)] max-w-[26rem] p-0">
           <div className="flex flex-col">
             <div className="flex flex-col gap-2 border-b border-border px-3 py-2">
               <p className="text-xs font-medium text-muted-foreground">{t('title')}</p>
@@ -156,7 +158,7 @@ export function QueryHistoryPanel({ onRestore, onInsert, dirty, dataSourceUlid =
             </div>
 
             <div className="max-h-80 overflow-y-auto p-1">
-              {query.isPending && open && (
+              {(query.isPending || query.isFetching) && open && (
                 <div className="flex flex-col gap-2 p-2" aria-hidden>
                   <Skeleton className="h-10 w-full" />
                   <Skeleton className="h-10 w-full" />
@@ -171,68 +173,82 @@ export function QueryHistoryPanel({ onRestore, onInsert, dirty, dataSourceUlid =
                 </p>
               )}
 
-              {query.isSuccess && runs.length === 0 && legacyMatches.length === 0 && (
+              {query.isSuccess && !query.isFetching && runs.length === 0 && legacyMatches.length === 0 && (
                 <p className="px-2 py-3 text-xs text-muted-foreground">
                   {search === '' ? t('empty') : t('noResults')}
                 </p>
               )}
 
               {runs.length > 0 && (
-                <ul>
-                  {runs.map((run) => (
-                    <li key={run.id} className="flex items-start gap-1">
-                      <button
-                        type="button"
-                        onClick={() => withStatement(run.id, restore)}
-                        title={t('restore')}
-                        className="min-w-0 flex-1 rounded-md px-2 py-1.5 text-left hover:bg-accent"
-                      >
-                        <span className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
-                          <span>{relativeTime(run.createdAt, i18n.language)}</span>
-                          <span className="flex items-center gap-2">
-                            {run.status === 'error' ? (
-                              <span className="flex items-center gap-1 text-destructive">
-                                <AlertCircle aria-hidden className="h-3 w-3" />
-                                {t('failed')}
-                              </span>
-                            ) : (
-                              <span>{t('rows', { count: run.rowCount ?? 0 })}</span>
-                            )}
-                            {run.execMs !== null && <span>{t('ms', { ms: run.execMs })}</span>}
-                          </span>
-                        </span>
-                        <span className="mt-0.5 flex items-center gap-1 truncate text-xs text-foreground">
-                          <Database aria-hidden className="h-3 w-3 shrink-0 text-muted-foreground" />
-                          {run.dataSource?.name ?? t('unknownSource')}
-                        </span>
-                      </button>
-
-                      {onInsert !== undefined && (
-                        <Button
+                <>
+                  {runs.some((run) => run.detailsRestricted) && (
+                    <p role="status" className="px-2 py-3 text-xs text-muted-foreground">
+                      {t('detailsRestricted')}
+                    </p>
+                  )}
+                  <ul>
+                    {runs.map((run) => (
+                      <li key={run.id} className="flex items-start gap-1">
+                        <button
                           type="button"
-                          variant="ghost"
-                          size="icon"
-                          className="mt-1 h-7 w-7 shrink-0"
-                          aria-label={t('insert')}
-                          onClick={() =>
-                            withStatement(run.id, (sql) => {
-                              setOpen(false);
-                              onInsert(sql);
-                            })
-                          }
+                          onClick={() => withStatement(run.id, restore)}
+                          disabled={run.detailsRestricted}
+                          title={t(run.detailsRestricted ? 'detailsRestricted' : 'restore')}
+                          className="min-w-0 flex-1 rounded-md px-2 py-1.5 text-left hover:bg-accent disabled:cursor-default"
                         >
-                          {/* The spinner belongs to the row being fetched, not
+                          <span className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+                            <span>{relativeTime(run.createdAt, i18n.language)}</span>
+                            <span className="flex items-center gap-2">
+                              {run.status === 'error' ? (
+                                <span className="flex items-center gap-1 text-destructive">
+                                  <AlertCircle aria-hidden className="h-3 w-3" />
+                                  {t('failed')}
+                                </span>
+                              ) : (
+                                <span>
+                                  {run.rowCount === null ? '—' : t('rows', { count: run.rowCount })}
+                                </span>
+                              )}
+                              {run.execMs !== null && <span>{t('ms', { ms: run.execMs })}</span>}
+                            </span>
+                          </span>
+                          <span className="mt-0.5 flex items-center gap-1 truncate text-xs text-foreground">
+                            <Database
+                              aria-hidden
+                              className="h-3 w-3 shrink-0 text-muted-foreground"
+                            />
+                            {run.dataSource?.name ?? t('unknownSource')}
+                          </span>
+                        </button>
+
+                        {onInsert !== undefined && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="mt-1 h-7 w-7 shrink-0"
+                            aria-label={t('insert')}
+                            disabled={run.detailsRestricted}
+                            onClick={() =>
+                              withStatement(run.id, (sql) => {
+                                setOpen(false);
+                                onInsert(sql);
+                              })
+                            }
+                          >
+                            {/* The spinner belongs to the row being fetched, not
                               to every row: one mutation serves the whole list. */}
-                          {fetchStatement.isPending && fetchStatement.variables === run.id ? (
-                            <Loader2 aria-hidden className="h-3.5 w-3.5 animate-spin" />
-                          ) : (
-                            <TextCursorInput aria-hidden className="h-3.5 w-3.5" />
-                          )}
-                        </Button>
-                      )}
-                    </li>
-                  ))}
-                </ul>
+                            {fetchStatement.isPending && fetchStatement.variables === run.id ? (
+                              <Loader2 aria-hidden className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <TextCursorInput aria-hidden className="h-3.5 w-3.5" />
+                            )}
+                          </Button>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </>
               )}
 
               {legacyMatches.length > 0 && (

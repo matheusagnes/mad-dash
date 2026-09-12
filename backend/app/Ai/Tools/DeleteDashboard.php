@@ -45,6 +45,7 @@ class DeleteDashboard extends StudioTool implements Approvable
         $dashboard = $this->dashboardQuery()
             ->where('ulid', (string) $this->arg($request, 'dashboardUlid'))
             ->firstOrFail();
+        $this->access()->assertResourceEditable($this->toolUser(), $dashboard);
 
         $ulid = $dashboard->ulid;
         $name = $dashboard->name;

@@ -40,6 +40,7 @@ class DeleteDataset extends McpTool
         $dataset = $this->datasetQuery()
             ->where('ulid', (string) $request->get('datasetUlid'))
             ->firstOrFail();
+        $this->access()->assertResourceEditable($this->toolUser(), $dataset);
 
         $dataset->delete();
 

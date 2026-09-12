@@ -61,9 +61,6 @@ export function vizOptions(
  * (a step edit can strand it). `table` takes anything, so this always
  * resolves.
  */
-export function fallbackViz(
-  question: ExploreQuestion,
-  columns: ResultColumn[] = [],
-): ExploreViz {
+export function fallbackViz(question: ExploreQuestion, columns: ResultColumn[] = []): ExploreViz {
   return vizAccepts(question.viz, question, columns).ok ? question.viz : 'table';
 }

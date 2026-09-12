@@ -200,11 +200,13 @@ export const dashboardsApi = {
     params: Record<string, string>,
     dashUlid?: string,
     mode?: 'draft',
+    filters: Record<string, string> = {},
   ): Promise<WidgetRenderResult> => {
     const qs = query({
       params: Object.keys(params).length > 0 ? JSON.stringify(params) : undefined,
       dash: dashUlid,
       mode,
+      filters: Object.keys(filters).length > 0 ? JSON.stringify(filters) : undefined,
     });
     const envelope = await http<Omit<WidgetRenderResult, 'block' | 'meta'> & { block: unknown }>(
       `/api/v1/widgets/${widgetUlid}/render${qs}`,

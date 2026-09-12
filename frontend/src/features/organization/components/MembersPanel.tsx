@@ -9,16 +9,11 @@ import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/lib/http';
 import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { toast } from '@/shared/ui/sonner';
-import { useMembers, useRemoveMember, useUpdateMemberRole } from '../queries';
+import { Switch } from '@/shared/ui/switch';
+import { useMembers, useRemoveMember, useUpdateMemberRole, useUpdateMonitoring } from '../queries';
 import { ASSIGNABLE_ROLES, type AssignableRole, type OrganizationMember } from '../types';
 
 export function MembersPanel() {
@@ -27,6 +22,7 @@ export function MembersPanel() {
   const { data, isPending } = useMembers();
   const roleMutation = useUpdateMemberRole();
   const removeMutation = useRemoveMember();
+  const monitoring = useUpdateMonitoring();
 
   const onError = (failure: unknown) =>
     toast.error(
@@ -49,6 +45,7 @@ export function MembersPanel() {
       <header>
         <h2 className="text-base font-semibold text-foreground">{t('settings.members.title')}</h2>
         <p className="text-sm text-muted-foreground">{t('settings.members.subtitle')}</p>
+        <p className="mt-2 text-sm text-muted-foreground">{t('operations:grantHelp')}</p>
       </header>
 
       {isPending ? (
@@ -69,6 +66,18 @@ export function MembersPanel() {
                 <p className="truncate text-sm font-medium text-foreground">{member.name}</p>
                 <p className="truncate text-xs text-muted-foreground">{member.email}</p>
               </div>
+
+              <label className="flex min-h-11 items-center gap-2 text-sm">
+                <Switch
+                  checked={Boolean(member.operationalMonitoring)}
+                  disabled={monitoring.isPending}
+                  aria-label={t('operations:grantFor', { name: member.name })}
+                  onCheckedChange={(enabled) =>
+                    monitoring.mutate({ ulid: member.ulid, enabled }, { onError })
+                  }
+                />
+                {t('operations:grantLabel')}
+              </label>
 
               {member.role === 'owner' ? (
                 <span className="text-sm text-muted-foreground">

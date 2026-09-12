@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import {
   chartHit,
   drillMetaOf,
+  filterDrillForKeys,
   parseDrillLanding,
   pivotHit,
   resolveDrill,
@@ -101,9 +102,10 @@ describe('hit extraction', () => {
   });
 
   it('pivotHit pairs path values with per-depth key names', () => {
-    expect(
-      pivotHit(pivotBlock, { rowPath: ['BR', 'paid'], colPath: ['2025-Q1'] }),
-    ).toEqual({ country: 'BR', quarter: '2025-Q1' });
+    expect(pivotHit(pivotBlock, { rowPath: ['BR', 'paid'], colPath: ['2025-Q1'] })).toEqual({
+      country: 'BR',
+      quarter: '2025-Q1',
+    });
   });
 
   it('pivotHit handles subtotal prefix paths and the null sentinel', () => {
@@ -195,4 +197,19 @@ describe('parseDrillLanding', () => {
     expect(parseDrillLanding('not json')).toEqual({});
     expect(parseDrillLanding(null)).toEqual({});
   });
+});
+
+it('offers external drill controls only for a filter emitted into an adjustable key', () => {
+  expect(filterDrillForKeys(filterMeta, ['country'])).toBe(filterMeta);
+  expect(filterDrillForKeys(filterMeta, ['not_emitted'])).toBeNull();
+  expect(filterDrillForKeys(filterMeta, [])).toBeNull();
+  expect(filterDrillForKeys(null, ['country'])).toBeNull();
+  expect(
+    filterDrillForKeys({ ...filterMeta, mode: 'url', urlTemplate: 'https://example.test' }, [
+      'country',
+    ]),
+  ).toBeNull();
+  expect(
+    filterDrillForKeys({ ...filterMeta, mode: 'dashboard', href: '/dashboards/d1' }, ['country']),
+  ).toBeNull();
 });

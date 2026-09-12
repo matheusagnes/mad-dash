@@ -37,11 +37,24 @@ class AuthTest extends TestCase
 
     public function test_login_returns_token(): void
     {
+        config()->set('mad-dash.auth.registration_enabled', false);
         User::factory()->create(['email' => 'y@example.com', 'password' => 'secret-password']);
 
         $this->postJson('/api/v1/auth/login', ['email' => 'y@example.com', 'password' => 'secret-password'])
             ->assertOk()
             ->assertJsonStructure(['data' => ['token', 'user']]);
+    }
+
+    public function test_registration_can_be_disabled_without_creating_users_workspaces_or_tokens(): void
+    {
+        config()->set('mad-dash.auth.registration_enabled', false);
+        $this->getJson('/api/v1/auth/sso-config')->assertOk()->assertJsonPath('data.registrationEnabled', false);
+        $this->postJson('/api/v1/auth/register', [
+            'name' => 'Ana', 'email' => 'ana@example.test', 'password' => 'secret-password', 'organizationName' => 'Ana Corp',
+        ])->assertForbidden()->assertJsonPath('error.code', 'auth.registration_closed');
+        $this->assertDatabaseCount('users', 0);
+        $this->assertDatabaseCount('organizations', 0);
+        $this->assertDatabaseCount('personal_access_tokens', 0);
     }
 
     public function test_validation_errors_use_rule_keys(): void

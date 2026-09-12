@@ -10,19 +10,17 @@ import { useState } from 'react';
 import { ArrowDownUp, Filter, Layers, ListFilter, Sigma } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { CatalogItem } from '@/features/widgets/lib/model-fields';
-import { MODEL_FILTER_OP_KEYS, isTemporal, opsForFieldType } from '@/features/widgets/lib/model-fields';
+import {
+  MODEL_FILTER_OP_KEYS,
+  isTemporal,
+  opsForFieldType,
+} from '@/features/widgets/lib/model-fields';
 import { DATE_BUCKETS, type DateBucket, type ModelFilterOp } from '@/features/widgets/types';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
 import { useExploreStore } from '../store';
 import { EXPLORE_ROW_CAP, declaredRefs } from '../lib/question-spec';
 import { fieldTypeOf, labelOf } from '../lib/catalog';
@@ -79,7 +77,9 @@ function FilterAdder({ catalog }: Pick<AdderProps, 'catalog'>) {
   const fieldType = fieldTypeOf(catalog, field);
   const ops = opsForFieldType(fieldType);
   const needsValue = op !== 'is_null';
-  const complete = field !== '' && (!needsValue || value.trim() !== '') &&
+  const complete =
+    field !== '' &&
+    (!needsValue || value.trim() !== '') &&
     (op !== 'between' || value2.trim() !== '');
 
   const reset = () => {
@@ -388,12 +388,7 @@ function LimitAdder() {
   const valid = Number.isFinite(n) && n >= 1;
 
   return (
-    <AdderPopover
-      icon={ListFilter}
-      label={t('steps.addLimit')}
-      open={open}
-      onOpenChange={setOpen}
-    >
+    <AdderPopover icon={ListFilter} label={t('steps.addLimit')} open={open} onOpenChange={setOpen}>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="explore-limit">{t('steps.limitRows', { cap: EXPLORE_ROW_CAP })}</Label>
         <Input

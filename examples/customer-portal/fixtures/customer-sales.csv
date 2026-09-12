@@ -1,0 +1,7 @@
+order_id,customer_id,order_date,status,total
+A-001,customer-a,2026-08-01,paid,120
+A-002,customer-a,2026-08-10,paid,80
+A-003,customer-a,2026-08-15,cancelled,900
+B-001,customer-b,2026-08-05,paid,45
+B-002,customer-b,2026-08-12,paid,55
+B-003,customer-b,2026-08-18,pending,700

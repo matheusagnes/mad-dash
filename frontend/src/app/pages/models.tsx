@@ -5,6 +5,6 @@
  */
 export { DatasetListPage as ModelListPage } from '@/features/datasets/pages/DatasetListPage';
 export {
-  DatasetBuilderPage as ModelNewPage,
-  DatasetBuilderPage as ModelViewPage,
-} from '@/features/datasets/pages/DatasetBuilderPage';
+  DatasetPage as ModelNewPage,
+  DatasetPage as ModelViewPage,
+} from '@/features/datasets/pages/DatasetPage';

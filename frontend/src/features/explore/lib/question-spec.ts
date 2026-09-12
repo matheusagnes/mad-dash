@@ -125,7 +125,10 @@ function pivotSpec(question: ExploreQuestion): PivotWidgetSpec {
   const cols = groups.length >= 2 ? groups.slice(-1) : [];
   const rows = (groups.length >= 2 ? groups.slice(0, -1) : groups).slice(0, PIVOT_CAPS.rows);
   const axis = (entries: typeof groups) =>
-    entries.map((s) => ({ field: s.field, ...(s.bucket !== undefined ? { bucket: s.bucket } : {}) }));
+    entries.map((s) => ({
+      field: s.field,
+      ...(s.bucket !== undefined ? { bucket: s.bucket } : {}),
+    }));
 
   return {
     pivot: {

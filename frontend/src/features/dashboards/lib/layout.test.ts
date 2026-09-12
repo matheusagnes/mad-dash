@@ -62,8 +62,8 @@ describe('appendWidget', () => {
     items = appendWidget(doc(items), 'c');
     expect(items).toEqual([
       { widget: 'a', x: 0, y: 0, w: 6, h: 4 },
-      { widget: 'b', x: 6, y: 4, w: 6, h: 4 },
-      { widget: 'c', x: 0, y: 8, w: 6, h: 4 },
+      { widget: 'b', x: 6, y: 0, w: 6, h: 4 },
+      { widget: 'c', x: 0, y: 4, w: 6, h: 4 },
     ]);
   });
 

@@ -9,10 +9,13 @@ import { HttpResponse, http } from 'msw';
 import { beforeAll, describe, expect, it } from 'vitest';
 import i18n from '@/app/i18n';
 import { setupTestServer } from '@/test/msw';
+import { membership } from '@/test/membership';
 import { BrowsePage } from '../pages/BrowsePage';
 import { makeDataSource, makeTableRow, renderWithProviders } from './test-utils';
 
-const server = setupTestServer();
+const server = setupTestServer(
+  http.get('*/api/v1/auth/me', () => HttpResponse.json({ data: membership() })),
+);
 
 const SOURCES = '*/api/v1/browse/datasources';
 const TABLES = '*/api/v1/browse/tables';
@@ -26,7 +29,9 @@ describe('BrowsePage', () => {
   it('shows a skeleton while the connections load', () => {
     server.use(
       http.get(SOURCES, () => HttpResponse.json({ data: [] })),
-      http.get(TABLES, () => HttpResponse.json({ data: [], meta: { page: 1, perPage: 30, total: 0 } })),
+      http.get(TABLES, () =>
+        HttpResponse.json({ data: [], meta: { page: 1, perPage: 30, total: 0 } }),
+      ),
     );
 
     renderWithProviders(<BrowsePage />);
@@ -36,8 +41,12 @@ describe('BrowsePage', () => {
 
   it('offers a retry when the connection list fails', async () => {
     server.use(
-      http.get(SOURCES, () => HttpResponse.json({ error: { code: 'internal.error', message: 'boom' } }, { status: 500 })),
-      http.get(TABLES, () => HttpResponse.json({ data: [], meta: { page: 1, perPage: 30, total: 0 } })),
+      http.get(SOURCES, () =>
+        HttpResponse.json({ error: { code: 'internal.error', message: 'boom' } }, { status: 500 }),
+      ),
+      http.get(TABLES, () =>
+        HttpResponse.json({ data: [], meta: { page: 1, perPage: 30, total: 0 } }),
+      ),
     );
 
     renderWithProviders(<BrowsePage />);
@@ -48,7 +57,9 @@ describe('BrowsePage', () => {
   it('points a workspace with no connection at the place that fixes it', async () => {
     server.use(
       http.get(SOURCES, () => HttpResponse.json({ data: [] })),
-      http.get(TABLES, () => HttpResponse.json({ data: [], meta: { page: 1, perPage: 30, total: 0 } })),
+      http.get(TABLES, () =>
+        HttpResponse.json({ data: [], meta: { page: 1, perPage: 30, total: 0 } }),
+      ),
     );
 
     renderWithProviders(<BrowsePage />);
@@ -65,7 +76,9 @@ describe('BrowsePage', () => {
 
     server.use(
       http.get(SOURCES, () =>
-        HttpResponse.json({ data: [makeDataSource({ cold: !synced, tablesCount: synced ? 3 : 0 })] }),
+        HttpResponse.json({
+          data: [makeDataSource({ cold: !synced, tablesCount: synced ? 3 : 0 })],
+        }),
       ),
       http.get(TABLES, () =>
         HttpResponse.json({

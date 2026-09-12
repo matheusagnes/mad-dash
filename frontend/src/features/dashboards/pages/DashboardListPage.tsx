@@ -28,6 +28,7 @@ import { GovernanceMenuItems } from '@/features/governance/components/Governance
 import { HomeGovernanceSections } from '@/features/governance/components/HomeGovernanceSections';
 import { VerifiedBadge } from '@/features/governance/components/VerifiedBadge';
 import { ImpactNotice } from '@/features/lineage/components/ImpactNotice';
+import { useCurrentRole } from '@/features/organizations/queries';
 import { useOnboarding } from '@/features/onboarding/queries';
 import { TrashNotice } from '@/features/trash/components/TrashNotice';
 import { useShortcutAction } from '@/features/shortcuts/useShortcuts';
@@ -66,6 +67,8 @@ import { Skeleton } from '@/shared/ui/skeleton';
 import { useCreateDashboard, useDashboardList, useDeleteDashboard } from '../queries';
 
 export function DashboardListPage() {
+  const { role, isAdmin } = useCurrentRole();
+  const canEdit = role !== null && role !== 'viewer';
   const { t, i18n } = useTranslation('dash');
   const { t: tAssistant } = useTranslation('assistant');
   const { t: tBrowse } = useTranslation('browse');
@@ -96,7 +99,7 @@ export function DashboardListPage() {
 
   // Keyboard: `c` creates here. Claimed only while this screen is mounted, so
   // the binding is inert (rather than wrong) everywhere else.
-  useShortcutAction('create', () => setCreateOpen(true));
+  useShortcutAction('create', () => setCreateOpen(true), canEdit);
 
   // "Ver exemplo" is offered only when the sample dashboard actually exists —
   // a link to a demo nobody installed is worse than no link at all.
@@ -116,7 +119,7 @@ export function DashboardListPage() {
       : '';
 
   const create = () => {
-    if (!name.trim()) return;
+    if (!canEdit || !name.trim()) return;
     createMutation.mutate(
       { name: name.trim(), description: description.trim() || undefined },
       {
@@ -149,14 +152,16 @@ export function DashboardListPage() {
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
-        <Button onClick={() => setCreateOpen(true)}>
-          <Plus className="h-4 w-4" /> {t('new')}
-        </Button>
+        {canEdit && (
+          <Button onClick={() => setCreateOpen(true)}>
+            <Plus className="h-4 w-4" /> {t('new')}
+          </Button>
+        )}
       </div>
 
       {/* Pinned · Favoritos · Vistos recentemente — one request, and nothing
           at all on a workspace that has none of the three. */}
-      <HomeGovernanceSections collection={collection} />
+      {collection && <HomeGovernanceSections collection={collection} />}
 
       <CollectionChips kind="dashboards" value={collection} onChange={setCollection} />
 
@@ -228,40 +233,44 @@ export function DashboardListPage() {
       {list.isSuccess && items.length === 0 && !favoriteOnly && !verifiedOnly && search === '' && (
         <EmptyState
           icon={LayoutDashboard}
-          title={t('empty.title')}
-          description={t('empty.description')}
-          hint={tHelp('empty.dashboards.hint')}
+          title={canEdit ? t('empty.title') : t('common:readerEmpty.title')}
+          description={canEdit ? t('empty.description') : t('common:readerEmpty.description')}
+          hint={canEdit ? tHelp('empty.dashboards.hint') : undefined}
           action={
-            <>
-              <Button onClick={() => setCreateOpen(true)}>
-                <Plus className="h-4 w-4" /> {t('empty.action')}
-              </Button>
-              {/* The empty state is where auto-insights earns the most: the
+            canEdit && (
+              <>
+                <Button onClick={() => setCreateOpen(true)}>
+                  <Plus className="h-4 w-4" /> {t('empty.action')}
+                </Button>
+                {/* The empty state is where auto-insights earns the most: the
                   assistant picks a model and builds the first dashboard. */}
-              <Button
-                variant="outline"
-                disabled={insights.busy}
-                title={insights.busy ? tAssistant('insights.busy') : undefined}
-                onClick={() => insights.analyzeForFirstDashboard()}
-              >
-                <Sparkles className="h-4 w-4" /> {tAssistant('insights.firstDashboard')}
-              </Button>
-              {/* The deterministic sibling of the button above: no LLM key
+                <Button
+                  variant="outline"
+                  disabled={insights.busy}
+                  title={insights.busy ? tAssistant('insights.busy') : undefined}
+                  onClick={() => insights.analyzeForFirstDashboard()}
+                >
+                  <Sparkles className="h-4 w-4" /> {tAssistant('insights.firstDashboard')}
+                </Button>
+                {/* The deterministic sibling of the button above: no LLM key
                   needed, one click from a table to a real dashboard. */}
-              <Button variant="outline" asChild>
-                <Link to="/browse">
-                  <Database className="h-4 w-4" /> {tBrowse('cta')}
-                </Link>
-              </Button>
-            </>
+                <Button variant="outline" asChild>
+                  <Link to="/browse">
+                    <Database className="h-4 w-4" /> {tBrowse('cta')}
+                  </Link>
+                </Button>
+              </>
+            )
           }
           secondaryAction={
             sampleDashboard === null ? (
-              <Button variant="ghost" asChild>
-                <Link to="/primeiros-passos">
-                  <Rocket className="h-4 w-4" /> {tOnboarding('nav')}
-                </Link>
-              </Button>
+              canEdit && (
+                <Button variant="ghost" asChild>
+                  <Link to="/primeiros-passos">
+                    <Rocket className="h-4 w-4" /> {tOnboarding('nav')}
+                  </Link>
+                </Button>
+              )
             ) : (
               <Button variant="ghost" asChild>
                 <Link to={`/dashboards/${sampleDashboard}`}>{tHelp('empty.seeExample')}</Link>
@@ -343,43 +352,47 @@ export function DashboardListPage() {
                 name={d.name}
                 favorite={Boolean(d.favorite)}
               />
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-7 w-7 opacity-0 group-hover:opacity-100 data-[state=open]:opacity-100 [@media(hover:none)]:h-11 [@media(hover:none)]:w-11 [@media(hover:none)]:opacity-100"
-                    aria-label={t('common:actions')}
-                  >
-                    <MoreHorizontal className="h-4 w-4" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem onSelect={() => void navigate(`/dashboards/${d.ulid}/edit`)}>
-                    {t('edit')}
-                  </DropdownMenuItem>
-                  <MoveToCollectionItems kind="dashboards" ulid={d.ulid} current={d.collection} />
-                  <GovernanceMenuItems
-                    type="dashboard"
-                    ulid={d.ulid}
-                    pinned={Boolean(d.pinned)}
-                    verification={d.verification}
-                    collectionUlid={collection && collection !== 'none' ? collection : null}
-                  />
-                  <DropdownMenuItem
-                    className="text-destructive focus:text-destructive"
-                    onSelect={() => setDeleteUlid(d.ulid)}
-                  >
-                    {t('common:delete')}
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+              {canEdit && d.permissions?.canEdit !== false && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7 opacity-0 focus-visible:opacity-100 group-hover:opacity-100 data-[state=open]:opacity-100 [@media(hover:none)]:h-11 [@media(hover:none)]:w-11 [@media(hover:none)]:opacity-100"
+                      aria-label={t('common:actions')}
+                    >
+                      <MoreHorizontal className="h-4 w-4" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onSelect={() => void navigate(`/dashboards/${d.ulid}/edit`)}>
+                      {t('edit')}
+                    </DropdownMenuItem>
+                    <MoveToCollectionItems kind="dashboards" ulid={d.ulid} current={d.collection} />
+                    <GovernanceMenuItems
+                      type="dashboard"
+                      ulid={d.ulid}
+                      pinned={Boolean(d.pinned)}
+                      verification={d.verification}
+                      collectionUlid={collection && collection !== 'none' ? collection : null}
+                    />
+                    {isAdmin && (
+                      <DropdownMenuItem
+                        className="text-destructive focus:text-destructive"
+                        onSelect={() => setDeleteUlid(d.ulid)}
+                      >
+                        {t('common:delete')}
+                      </DropdownMenuItem>
+                    )}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
             </div>
           </div>
         ))}
       </div>
 
-      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+      <Dialog open={canEdit && createOpen} onOpenChange={setCreateOpen}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{t('create.title')}</DialogTitle>

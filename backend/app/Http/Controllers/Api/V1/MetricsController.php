@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\ApiController;
 use App\Services\Observability\MetricsExporter;
 use App\Services\Observability\ProbeAuthorizer;
+use App\Services\Observability\ProcessActivity;
 use App\Support\ErrorCodes;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -36,6 +37,19 @@ class MetricsController extends ApiController
         private readonly MetricsExporter $exporter,
         private readonly ProbeAuthorizer $authorizer,
     ) {}
+
+    public function processes(Request $request, ProcessActivity $activity): JsonResponse
+    {
+        if (! config('mad-dash.observability.metrics.enabled', false)) {
+            return response()->json(['error' => ['code' => ErrorCodes::RESOURCE_NOT_FOUND, 'message' => 'Not found.']], 404, ['Cache-Control' => 'no-store']);
+        }
+
+        if (! $this->authorizer->mayScrape($request)) {
+            return response()->json(['error' => ['code' => ErrorCodes::AUTH_UNAUTHENTICATED, 'message' => 'Unauthenticated.']], 401, ['Cache-Control' => 'no-store']);
+        }
+
+        return response()->json(['data' => $activity->snapshot()], 200, ['Cache-Control' => 'no-store']);
+    }
 
     public function show(Request $request): Response|JsonResponse
     {

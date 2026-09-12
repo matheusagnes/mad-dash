@@ -1,5 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
@@ -17,6 +18,7 @@ import {
   FormMessage,
 } from '@/shared/ui/form';
 import { Input } from '@/shared/ui/input';
+import { Skeleton } from '@/shared/ui/skeleton';
 import { authApi } from './api';
 import { useSessionStore } from './session-store';
 
@@ -27,6 +29,12 @@ export function RegisterPage() {
   const navigate = useNavigate();
   const setSession = useSessionStore((state) => state.setSession);
   const [formError, setFormError] = useState<string | null>(null);
+  const capabilities = useQuery({
+    queryKey: ['auth', 'sso-config'],
+    queryFn: () => authApi.ssoConfig(),
+    staleTime: Infinity,
+    retry: false,
+  });
 
   const schema = z
     .object({
@@ -69,15 +77,44 @@ export function RegisterPage() {
     }
   });
 
+  if (capabilities.isPending) return <Skeleton className="h-72 w-full max-w-sm" />;
+
+  if (capabilities.isError || capabilities.data.registrationEnabled === false) {
+    return (
+      <Card className="w-full max-w-sm">
+        <CardHeader>
+          <CardTitle as="h1">
+            {t(capabilities.isError ? 'register.unavailableTitle' : 'register.closedTitle')}
+          </CardTitle>
+          <CardDescription>
+            {t(capabilities.isError ? 'register.unavailableHint' : 'register.closedHint')}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3">
+          {capabilities.isError && (
+            <Button onClick={() => void capabilities.refetch()}>{t('common:retry')}</Button>
+          )}
+          <Button variant="outline" asChild>
+            <Link to="/login">{t('register.loginLink')}</Link>
+          </Button>
+        </CardContent>
+      </Card>
+    );
+  }
+
   return (
     <Card className="w-full max-w-sm">
       <CardHeader>
-        <CardTitle>{t('register.title')}</CardTitle>
+        <CardTitle as="h1">{t('register.title')}</CardTitle>
         <CardDescription>{t('register.subtitle')}</CardDescription>
       </CardHeader>
       <CardContent>
         <Form {...form}>
-          <form onSubmit={(event) => void onSubmit(event)} className="flex flex-col gap-4" noValidate>
+          <form
+            onSubmit={(event) => void onSubmit(event)}
+            className="flex flex-col gap-4"
+            noValidate
+          >
             <FormField
               control={form.control}
               name="name"

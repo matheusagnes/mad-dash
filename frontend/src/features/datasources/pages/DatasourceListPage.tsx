@@ -2,7 +2,7 @@
  * /connections — cards grid of the organization's datasources with loading
  * skeletons, an error state with retry, and an empty state CTA.
  *
- * "Enviar CSV" sits beside "New connection" because it IS the other way to
+ * "Upload spreadsheet" sits beside "New connection" because it IS the other way to
  * get data in: it provisions the organization's managed "Uploads" source on
  * first use, so a user with a spreadsheet never has to know what a connection
  * string is.
@@ -16,6 +16,7 @@ import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { CsvUploadDialog } from '@/features/uploads/components/CsvUploadDialog';
+import { useCurrentRole } from '@/features/organizations/queries';
 import { ConnectionCard } from '../components/ConnectionCard';
 import { useDatasources } from '../queries';
 
@@ -25,6 +26,8 @@ export function DatasourceListPage() {
   const { t: tErrors } = useTranslation('errors');
   const { t: tHelp } = useTranslation('help');
   const query = useDatasources();
+  const { role } = useCurrentRole();
+  const canEdit = role !== null && role !== 'viewer';
   const [uploadOpen, setUploadOpen] = useState(false);
 
   return (
@@ -34,18 +37,20 @@ export function DatasourceListPage() {
           <h1 className="text-xl font-semibold text-foreground">{t('title')}</h1>
           <p className="text-sm text-muted-foreground">{t('subtitle')}</p>
         </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" onClick={() => setUploadOpen(true)}>
-            <Upload aria-hidden className="h-4 w-4" />
-            {t('upload.button')}
-          </Button>
-          <Button asChild>
-            <Link to="/connections/new">
-              <Plus aria-hidden className="h-4 w-4" />
-              {t('new')}
-            </Link>
-          </Button>
-        </div>
+        {canEdit && (
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="outline" onClick={() => setUploadOpen(true)}>
+              <Upload aria-hidden className="h-4 w-4" />
+              {t('upload.button')}
+            </Button>
+            <Button asChild>
+              <Link to="/connections/new">
+                <Plus aria-hidden className="h-4 w-4" />
+                {t('new')}
+              </Link>
+            </Button>
+          </div>
+        )}
       </header>
 
       {query.isPending && (
@@ -74,20 +79,24 @@ export function DatasourceListPage() {
           <EmptyState
             icon={Database}
             title={t('empty.title')}
-            description={t('empty.description')}
-            hint={tHelp('empty.connections.hint')}
+            description={t(canEdit ? 'empty.description' : 'empty.viewerDescription')}
+            hint={canEdit ? tHelp('empty.connections.hint') : undefined}
             action={
-              <Button asChild>
-                <Link to="/connections/new">{t('empty.action')}</Link>
-              </Button>
+              canEdit && (
+                <Button asChild>
+                  <Link to="/connections/new">{t('empty.action')}</Link>
+                </Button>
+              )
             }
             secondaryAction={
               // The cheaper way in: a spreadsheet needs no host, no port and
               // no credentials, and it provisions the managed source itself.
-              <Button variant="ghost" onClick={() => setUploadOpen(true)}>
-                <Upload aria-hidden className="h-4 w-4" />
-                {t('upload.button')}
-              </Button>
+              canEdit && (
+                <Button variant="ghost" onClick={() => setUploadOpen(true)}>
+                  <Upload aria-hidden className="h-4 w-4" />
+                  {t('upload.button')}
+                </Button>
+              )
             }
           />
         ) : (
@@ -99,7 +108,7 @@ export function DatasourceListPage() {
         ))}
 
       {/* Mounted only while open — the preview parser and its state die with it. */}
-      {uploadOpen && <CsvUploadDialog open={uploadOpen} onOpenChange={setUploadOpen} />}
+      {canEdit && uploadOpen && <CsvUploadDialog open={uploadOpen} onOpenChange={setUploadOpen} />}
     </div>
   );
 }

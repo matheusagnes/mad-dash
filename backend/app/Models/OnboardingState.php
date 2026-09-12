@@ -29,7 +29,7 @@ class OnboardingState extends Model
     public const REQUIRED_STEPS = ['connect', 'dashboard'];
 
     protected $fillable = [
-        'organization_id', 'user_id', 'steps',
+        'organization_id', 'user_id', 'steps', 'intent',
         'started_at', 'skipped_at', 'completed_at', 'sample_data_at',
     ];
 
@@ -80,6 +80,7 @@ class OnboardingState extends Model
 
         return [
             'steps' => $steps,
+            'intent' => $this->intent,
             'startedAt' => $this->started_at?->toIso8601String(),
             'skippedAt' => $this->skipped_at?->toIso8601String(),
             'completedAt' => $this->completed_at?->toIso8601String(),

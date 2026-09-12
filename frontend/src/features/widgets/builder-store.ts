@@ -11,6 +11,7 @@
  * bookkeeping, not user edits).
  */
 import { create } from 'zustand';
+import { onSessionReset } from '@/lib/session-lifecycle';
 import type { FieldType } from '@/features/datasets/types';
 import {
   emptyModel,
@@ -143,6 +144,7 @@ export interface BuilderState {
   addColumn: (well: 'dimension' | 'metric', col: string) => void;
   removeColumn: (well: 'dimension' | 'metric', col: string) => void;
   reorderMetrics: (from: number, to: number) => void;
+  setPeriodGoal: (goal: ModelDraft['goal']) => void;
   setDisplayType: (type: BlockType) => void;
   applySuggestion: (type: BlockType) => void;
   patchStyle: (patch: Partial<DisplayStyle>, coalesce?: string) => void;
@@ -394,12 +396,31 @@ export const useBuilderStore = create<BuilderState>()((set, get) => ({
       return { mapping: { ...draft.mapping, valueCols } };
     }),
 
+  setPeriodGoal: (goal) =>
+    get().commit((draft) => ({
+      model: { ...draft.model, goal },
+      ...(goal
+        ? {
+            display: {
+              ...draft.display,
+              type: 'gauge' as const,
+              style: { ...draft.display.style, min: 0, max: goal.target },
+            },
+            typeLocked: true,
+          }
+        : {}),
+    })),
+
   /** Manual pick — locks the type against future suggestions. */
   setDisplayType: (type) =>
-    get().commit((draft) => ({
-      display: { type, style: { ...vizMeta(type).defaults, ...draft.display.style } },
-      typeLocked: true,
-    })),
+    get().commit((draft) =>
+      draft.model.goal && type !== 'gauge'
+        ? {}
+        : {
+            display: { type, style: { ...vizMeta(type).defaults, ...draft.display.style } },
+            typeLocked: true,
+          },
+    ),
 
   /** Suggestion path — only applies while unlocked, never locks. */
   applySuggestion: (type) => {
@@ -476,9 +497,7 @@ export const useBuilderStore = create<BuilderState>()((set, get) => ({
       (draft) => ({
         model: {
           ...draft.model,
-          dimensions: draft.model.dimensions.map((d) =>
-            d.id === id ? { ...d, ...patch } : d,
-          ),
+          dimensions: draft.model.dimensions.map((d) => (d.id === id ? { ...d, ...patch } : d)),
         },
       }),
       coalesce ? { coalesce: `dim.${id}.${coalesce}` } : {},
@@ -567,14 +586,12 @@ export const useBuilderStore = create<BuilderState>()((set, get) => ({
       coalesce ? { coalesce: `flt.${id}.${coalesce}` } : {},
     ),
 
-  setModelOrderBy: (orderBy) =>
-    get().commit((draft) => ({ model: { ...draft.model, orderBy } })),
+  setModelOrderBy: (orderBy) => get().commit((draft) => ({ model: { ...draft.model, orderBy } })),
 
   // ---- pivot kind ----
 
   /** A different dataset invalidates every ref (zones + filters). */
-  setPivotDataset: (ulid) =>
-    get().commit({ pivot: { ...emptyPivot(), datasetUlid: ulid } }),
+  setPivotDataset: (ulid) => get().commit({ pivot: { ...emptyPivot(), datasetUlid: ulid } }),
 
   addPivotAxisField: (axis, field, bucket) =>
     get().commit((draft) => {
@@ -715,3 +732,8 @@ export const useBuilderStore = create<BuilderState>()((set, get) => ({
       coalesce ? { coalesce: `pflt.${id}.${coalesce}` } : {},
     ),
 }));
+
+// A different signed-in session must start without the previous draft or history.
+onSessionReset(() => {
+  useBuilderStore.setState(useBuilderStore.getInitialState(), true);
+});

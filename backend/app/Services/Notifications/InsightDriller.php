@@ -56,7 +56,7 @@ class InsightDriller
      * @param  list<array<string, mixed>>  $filters  the snapshot's filter definitions
      * @return list<array<string, mixed>>
      */
-    public function drill(DashboardVersion $version, array $findings, array $blocks, array $filters): array
+    public function drill(DashboardVersion $version, array $findings, array $blocks, array $filters, array $context = []): array
     {
         $maxDrills = max(0, (int) config('mad-dash.ai.digest.max_drills', 4));
         $budget = max(1, (int) config('mad-dash.ai.digest.drill_budget_s', 20));
@@ -105,7 +105,7 @@ class InsightDriller
             $drill = $this->fromSeries($finding, $block);
 
             if ($drill === null) {
-                $drill = $this->fromFilters($version, $finding, $ulid, $block, $filters, $maxDrills - $renders, $renders);
+                $drill = $this->fromFilters($version, $finding, $ulid, $block, $filters, $maxDrills - $renders, $renders, $context);
             }
 
             if ($drill !== null) {
@@ -166,6 +166,7 @@ class InsightDriller
         array $filters,
         int $allowance,
         int &$renders,
+        array $context,
     ): ?array {
         $dimension = $this->dimension($filters);
 
@@ -199,7 +200,7 @@ class InsightDriller
                 $result = $this->renderer->render($frozen, [$dimension['key'] => $value], [
                     'source' => 'render',
                     'dashboard_id' => $version->dashboard_id,
-                ]);
+                ] + $context);
             } catch (Throwable) {
                 // One segment failing is not a reason to lose the others.
                 $spent++;

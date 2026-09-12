@@ -83,7 +83,15 @@ describe('tableNameFrom', () => {
   });
 
   it('never suggests a name the server would reject', () => {
-    for (const name of ['2025.csv', '  .csv', '!!!.csv', `${'x'.repeat(80)}.csv`]) {
+    for (const name of [
+      '2025.csv',
+      '  .csv',
+      '!!!.csv',
+      `${'x'.repeat(80)}.csv`,
+      'sqlite_master.csv',
+      'mat_sales.csv',
+      'rollup_sales.xlsx',
+    ]) {
       expect(isValidTableName(tableNameFrom(name))).toBe(true);
     }
   });
@@ -98,5 +106,7 @@ describe('isValidTableName', () => {
     expect(isValidTableName('x'.repeat(41))).toBe(false);
     // SQLite reserves the prefix for its own catalog.
     expect(isValidTableName('sqlite_master')).toBe(false);
+    expect(isValidTableName('mat_sales')).toBe(false);
+    expect(isValidTableName('rollup_sales')).toBe(false);
   });
 });

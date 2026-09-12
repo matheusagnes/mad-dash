@@ -59,7 +59,7 @@ interface Props {
 export function MaterializationPanel({ datasetUlid }: Props) {
   const { t } = useTranslation('datasets');
   const query = useMaterialization(datasetUlid);
-  const state = query.data;
+  const state = query.isSuccess && !query.isFetching ? query.data : undefined;
 
   if (datasetUlid === '') {
     return null;
@@ -76,11 +76,15 @@ export function MaterializationPanel({ datasetUlid }: Props) {
           <p className="text-xs text-muted-foreground">{t('materialization.subtitle')}</p>
         </div>
 
-        {state !== undefined && <FreshnessBadge state={state} />}
+        {state !== undefined && !state.detailsRestricted && <FreshnessBadge state={state} />}
       </header>
 
       {query.isPending || state === undefined ? (
         <Skeleton className="h-32 w-full" />
+      ) : state.detailsRestricted ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          {t('materialization.restricted')}
+        </p>
       ) : (
         // Mounted only once the state has loaded, so the form seeds its local
         // state straight from it — no effect re-syncing behind the user.
@@ -104,9 +108,7 @@ function MaterializationSettings({
   const refresh = useRefreshMaterialization(datasetUlid);
 
   // Defensive: anything that is not the persisted mode reads as `off`.
-  const [mode, setMode] = useState<MaterializationMode>(
-    state.mode === 'table' ? 'table' : 'off',
-  );
+  const [mode, setMode] = useState<MaterializationMode>(state.mode === 'table' ? 'table' : 'off');
   const [schedule, setSchedule] = useState<MaterializationSchedule>(
     state.schedule ?? DEFAULT_SCHEDULE,
   );

@@ -135,3 +135,6 @@ Schedule::command('mad-dash:prune-trash')
     ->dailyAt('03:20')
     ->withoutOverlapping()
     ->runInBackground();
+
+// Demo authorization expires immediately; this removes retained objects and files.
+Schedule::command('mad-dash:prune-demos')->everyFiveMinutes()->withoutOverlapping()->runInBackground();

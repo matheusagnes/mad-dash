@@ -79,15 +79,30 @@ export function RollupPanel({ datasetUlid }: Props) {
   const { t } = useTranslation('rollups');
   const query = useRollups(datasetUlid);
   const datasetQuery = useDataset(datasetUlid === '' ? undefined : datasetUlid);
-  const [editing, setEditing] = useState<{ rollup: Rollup | null; definition: RollupDefinition } | null>(
-    null,
-  );
+  const [editing, setEditing] = useState<{
+    rollup: Rollup | null;
+    definition: RollupDefinition;
+  } | null>(null);
 
   if (datasetUlid === '') {
     return null;
   }
 
   const dataset = datasetQuery.data;
+  if (query.isFetching && editing === null) {
+    return <Skeleton className="h-24 w-full" />;
+  }
+  const restricted = query.data?.detailsRestricted === true;
+  if (restricted) {
+    return (
+      <section className="space-y-2 rounded-lg border border-border p-4">
+        <h2 className="text-sm font-semibold">{t('title')}</h2>
+        <p role="status" className="text-sm text-muted-foreground">
+          {t('restricted')}
+        </p>
+      </section>
+    );
+  }
 
   return (
     <section className="flex flex-col gap-4 rounded-lg border border-border p-4">
@@ -271,8 +286,7 @@ function RollupRow({
             disabled={refresh.isPending}
             onClick={() =>
               refresh.mutate(rollup.ulid, {
-                onSuccess: (next) =>
-                  toast.success(t('refreshed', { rows: next.rowCount ?? 0 })),
+                onSuccess: (next) => toast.success(t('refreshed', { rows: next.rowCount ?? 0 })),
                 onError: failure,
               })
             }
@@ -362,11 +376,10 @@ function RollupVerdict({ rollup }: { rollup: Rollup }) {
   if (usage.reason === null) return null;
 
   return (
-    <p className="flex items-start gap-2 rounded-md border border-[var(--warn)]/40 bg-[var(--warn)]/5 px-2 py-1 text-xs text-muted-foreground">
+    <p className="border-[var(--warn)]/40 bg-[var(--warn)]/5 flex items-start gap-2 rounded-md border px-2 py-1 text-xs text-muted-foreground">
       <CircleHelp className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--warn)]" aria-hidden="true" />
       <span>
-        {t('verdict.unused')}{' '}
-        {t(`reasons.${usage.reason}`, { defaultValue: t('reasons.unknown') })}
+        {t('verdict.unused')} {t(`reasons.${usage.reason}`, { defaultValue: t('reasons.unknown') })}
       </span>
     </p>
   );

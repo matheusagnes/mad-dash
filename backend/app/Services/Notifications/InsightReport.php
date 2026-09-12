@@ -87,7 +87,7 @@ final class InsightReport
             $label = trim(((string) ($finding['widget'] ?? '')).' · '.((string) ($finding['metric'] ?? '')), ' ·');
             $value = $formatter->format((float) ($finding['value'] ?? 0));
 
-            $out[] = match ((string) $finding['kind']) {
+            $line = match ((string) $finding['kind']) {
                 AnomalyDetector::KIND_GAP => sprintf(
                     '%s: %d período(s) sem dados (o mais recente: %s)',
                     $label,
@@ -104,8 +104,8 @@ final class InsightReport
                 AnomalyDetector::KIND_THRESHOLD => sprintf(
                     '%s: %s — fora do limite de %s no momento deste resumo',
                     $label,
-                    $value,
-                    $formatter->format((float) ($finding['baseline'] ?? 0)),
+                    $value.(($finding['aggregation'] ?? '') === 'percent_change' ? '%' : ''),
+                    $formatter->format((float) ($finding['baseline'] ?? 0)).(($finding['aggregation'] ?? '') === 'percent_change' ? '%' : ''),
                 ),
                 default => sprintf(
                     '%s: %s em %s (%s%s%% vs %s)',
@@ -117,6 +117,12 @@ final class InsightReport
                     (string) (($finding['comparedTo'] ?? null) ?? 'a média do período'),
                 ),
             };
+            if (isset($finding['comparison'])) {
+                $comparison = $finding['comparison'];
+                $line .= ' ('.$comparison['from'].': '.$formatter->format((float) $comparison['previous'])
+                    .' -> '.$comparison['to'].': '.$formatter->format((float) $comparison['current']).')';
+            }
+            $out[] = $line;
         }
 
         return $out;

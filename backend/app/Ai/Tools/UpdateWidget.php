@@ -37,6 +37,7 @@ class UpdateWidget extends StudioTool
             ->with(['dataSource', 'dataset'])
             ->where('ulid', (string) $this->arg($request, 'widgetUlid'))
             ->firstOrFail();
+        $this->access()->assertResourceEditable($this->toolUser(), $widget);
 
         $data = [];
         foreach (['name', 'description', 'kind', 'dataSourceUlid', 'datasetUlid'] as $key) {

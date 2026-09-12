@@ -3,6 +3,7 @@
 namespace App\Services\DatabaseManager\Transport;
 
 use App\Models\DataSource;
+use App\Services\Demo\DemoSqliteTransport;
 use RuntimeException;
 
 /**
@@ -22,6 +23,10 @@ class TransportFactory
 {
     public function make(DataSource $dataSource): DbTransport
     {
+        if (config('demo.enabled') && $dataSource->engine === 'sqlite' && $dataSource->mode === 'direct') {
+            return new DemoSqliteTransport($dataSource);
+        }
+
         if ($dataSource->engine === 'clickhouse') {
             return ClickHouseHttpTransport::fromDataSource($dataSource);
         }

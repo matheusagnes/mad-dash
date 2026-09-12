@@ -9,6 +9,7 @@ const PATHS: Record<string, string> = {
   shield: 'M12 3l7 3v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z',
   // ⓘ — the circle is drawn as two arcs so the whole glyph stays ONE path,
   // which is all this renderer emits.
+  search: 'M21 21l-5-5M17 10a7 7 0 11-14 0 7 7 0 0114 0',
   info: 'M12 3a9 9 0 100 18 9 9 0 000-18zM12 11v5M12 7.6v.4',
 };
 

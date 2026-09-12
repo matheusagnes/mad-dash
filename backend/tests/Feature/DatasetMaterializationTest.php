@@ -2,15 +2,25 @@
 
 namespace Tests\Feature;
 
+use App\Exceptions\ApiException;
+use App\Models\AccessGrant;
+use App\Models\Collection;
+use App\Models\Dashboard;
 use App\Models\Dataset;
 use App\Models\DataSource;
 use App\Models\QueryRun;
+use App\Models\User;
 use App\Models\Widget;
+use App\Services\Access\RowConnectionPolicy;
+use App\Services\Dashboards\DashboardPublisher;
 use App\Services\Materialization\DatasetMaterialization;
+use App\Services\Materialization\DatasetMaterializer;
 use App\Services\Materialization\MaterializedStore;
 use App\Services\Semantic\DatasetCompiler;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Testing\TestResponse;
+use Laravel\Sanctum\Sanctum;
 use PDO;
 use Tests\ClientDatabaseTestCase;
 
@@ -26,6 +36,70 @@ use Tests\ClientDatabaseTestCase;
  */
 class DatasetMaterializationTest extends ClientDatabaseTestCase
 {
+    public function test_governed_readers_use_the_source_and_cannot_read_or_change_global_copy_facts(): void
+    {
+        $this->seedSales();
+        $dataset = $this->dataset();
+        $this->materialize($dataset)->assertOk();
+        $widget = $this->widget($dataset);
+        $url = '/api/v1/widgets/'.$widget->ulid.'/render';
+        $this->getJson($url)->assertOk()->assertJsonPath('meta.dataSource', 'materialized');
+        $before = $dataset->fresh()->materialization;
+        $this->organization->forceFill(['row_security_enforced' => true])->save();
+        $source = $dataset->dataSource;
+        $source->forceFill(['row_security_connection_hash' => app(RowConnectionPolicy::class)->fingerprint($source)])->save();
+        $reader = User::factory()->create(['current_organization_id' => $this->organization->id]);
+        $this->organization->users()->attach($reader->id, ['role' => 'editor']);
+        Sanctum::actingAs($reader);
+        $this->clientPdo->exec('UPDATE orders SET total = 1');
+        $render = $this->getJson($url)->assertOk();
+        $this->assertNotSame('materialized', $render->json('meta.dataSource'));
+        $last = QueryRun::latest('id')->firstOrFail();
+        $this->assertSame($source->id, $last->data_source_id);
+        $this->getJson('/api/v1/datasets/'.$dataset->ulid)->assertOk()->assertJsonPath('data.materialization.detailsRestricted', true)
+            ->assertJsonPath('data.materialization.lastRowCount', null)->assertJsonPath('data.materialization.lastRunAt', null);
+        $this->getJson('/api/v1/datasets')->assertOk()->assertJsonPath('data.0.materialization.detailsRestricted', true)
+            ->assertJsonPath('data.0.materialization.lastRowCount', null);
+        $this->getJson('/api/v1/datasets/'.$dataset->ulid.'/materialization')->assertOk()->assertJsonPath('data.detailsRestricted', true);
+        $this->putJson('/api/v1/datasets/'.$dataset->ulid.'/materialization', ['mode' => 'off'])->assertForbidden();
+        $this->postJson('/api/v1/datasets/'.$dataset->ulid.'/materialize')->assertForbidden();
+        $this->assertSame($before, $dataset->fresh()->materialization);
+        $this->assertSame(6, (int) $this->storePdo()->query('SELECT count(*) FROM "'.MaterializedStore::tableFor($dataset).'"')->fetchColumn());
+    }
+
+    public function test_view_only_resource_permission_cannot_configure_or_refresh_materialization(): void
+    {
+        $this->seedSales();
+        $dataset = $this->dataset();
+        $collection = Collection::create(['name' => 'Read only', 'slug' => 'read-only']);
+        $collection->forceFill(['restricted' => true])->save();
+        $dataset->forceFill(['collection_id' => $collection->id])->save();
+        $reader = User::factory()->create(['current_organization_id' => $this->organization->id]);
+        $this->organization->users()->attach($reader->id, ['role' => 'editor']);
+        AccessGrant::create(['subject_type' => 'collection', 'subject_id' => $collection->id, 'user_id' => $reader->id, 'permission' => 'view']);
+        Sanctum::actingAs($reader);
+        $this->getJson('/api/v1/datasets/'.$dataset->ulid.'/materialization')->assertOk();
+        $this->putJson('/api/v1/datasets/'.$dataset->ulid.'/materialization', ['mode' => 'off'])->assertForbidden();
+        $this->postJson('/api/v1/datasets/'.$dataset->ulid.'/materialize')->assertForbidden();
+    }
+
+    public function test_userless_governed_refresh_fails_before_changing_a_healthy_copy(): void
+    {
+        $this->seedSales();
+        $dataset = $this->dataset();
+        $this->materialize($dataset)->assertOk();
+        $before = $dataset->fresh()->materialization;
+        $this->organization->forceFill(['row_security_enforced' => true])->save();
+        Auth::forgetGuards();
+        try {
+            app(DatasetMaterializer::class)->run($dataset->fresh());
+            $this->fail('A userless refresh must require an execution identity.');
+        } catch (ApiException $error) {
+            $this->assertSame(403, $error->status);
+        }
+        $this->assertSame($before, $dataset->fresh()->materialization);
+    }
+
     private string $root = '';
 
     protected function setUp(): void
@@ -885,5 +959,29 @@ class DatasetMaterializationTest extends ClientDatabaseTestCase
             $pdo->query("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
                 ->fetchAll(PDO::FETCH_ASSOC),
         );
+    }
+
+    public function test_dashboard_field_binding_keeps_filtered_numbers_when_routed(): void
+    {
+        $this->seedSales();
+        $dataset = $this->dataset();
+        $widget = $this->widget($dataset);
+        $dashboard = Dashboard::create([
+            'name' => 'Bound dashboard', 'slug' => 'bound-dashboard',
+            'filters_json' => [['key' => 'selection', 'label' => 'Country', 'type' => 'text']],
+            'layout_json' => [['widget' => $widget->ulid, 'x' => 0, 'y' => 0, 'w' => 12, 'h' => 4,
+                'bindings' => ['selection' => ['target' => 'field', 'field' => 'country']]]],
+        ]);
+        app(DashboardPublisher::class)->publish($dashboard, null, $this->user);
+        $url = "/api/v1/widgets/{$widget->ulid}/render?dash={$dashboard->ulid}&filters=";
+        $before = $this->getJson($url.urlencode('{"selection":"BR"}'))->assertOk()->assertJsonPath('meta.rowCount', 1);
+        $this->materialize($dataset)->assertOk();
+        $after = $this->getJson($url.urlencode('{"selection":"BR"}'))->assertOk()
+            ->assertJsonPath('meta.dataSource', 'materialized')->assertJsonPath('meta.rowCount', 1);
+        $this->assertSame($before->json('data.block'), $after->json('data.block'));
+        $japan = $this->getJson($url.urlencode('{"selection":"JP"}'))->assertOk()
+            ->assertJsonPath('meta.dataSource', 'materialized')->assertJsonPath('meta.rowCount', 1);
+        $this->assertStringContainsString('300.75', json_encode($japan->json('data.block')));
+        $this->assertStringNotContainsString('200.5', json_encode($japan->json('data.block')));
     }
 }

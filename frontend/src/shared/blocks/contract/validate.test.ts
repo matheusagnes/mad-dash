@@ -29,7 +29,7 @@ describe('render contract', () => {
       series: [{ name: 'X', points: [1, 2] }],
     });
     expect(block?.type).toBe('line');
-    if (block?.type === 'line') expect(block.series[0].color).toBe('var(--c-1)');
+    if (block?.type === 'line') expect(block.series[0].color).toBe('var(--c-6)');
   });
 
   it('synthesizes a confirm id when omitted', () => {
@@ -202,7 +202,7 @@ describe('extra rich blocks', () => {
     expect(validateBlock({ type: 'detail', items: [{ label: 'k', value: 'v' }] })?.type).toBe('detail');
 
     const area = validateBlock({ type: 'area', xLabels: ['a', 'b'], series: [{ name: 's', points: [1, 2] }] });
-    if (area?.type === 'area') expect(area.series[0].color).toBe('var(--c-1)');
+    if (area?.type === 'area') expect(area.series[0].color).toBe('var(--c-5)');
   });
 
   it('normalizes callout intent and requires text', () => {
@@ -491,7 +491,7 @@ describe('render contract — trend', () => {
 });
 
 describe('render contract — combo', () => {
-  it('continues the palette on the lines after the bars', () => {
+  it('assigns automatic colors by series name across both wells', () => {
     const block = validateBlock({
       type: 'combo',
       categories: ['Jan'],
@@ -500,8 +500,8 @@ describe('render contract — combo', () => {
     });
     expect(block?.type).toBe('combo');
     if (block?.type === 'combo') {
-      expect(block.bars.map((b) => b.color)).toEqual(['var(--c-1)', 'var(--c-2)']);
-      expect(block.lines[0].color).toBe('var(--c-3)');
+      expect(block.bars.map((b) => b.color)).toEqual(['var(--c-6)', 'var(--c-3)']);
+      expect(block.lines[0].color).toBe('var(--c-2)');
       expect(block.dualAxis).toBe(false);
     }
   });

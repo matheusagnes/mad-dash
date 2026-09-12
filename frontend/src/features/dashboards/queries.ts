@@ -91,7 +91,15 @@ export function useUpdateDashboard(ulid: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (payload: DashboardUpdatePayload) => dashboardsApi.update(ulid, payload),
-    onSuccess: (dashboard) => {
+    onSuccess: (dashboard, payload) => {
+      if (payload.layout !== undefined || payload.filters !== undefined) {
+        void queryClient.invalidateQueries({
+          predicate: (query) =>
+            query.queryKey[0] === 'widgets' &&
+            query.queryKey[2] === 'render' &&
+            query.queryKey[4] === ulid,
+        });
+      }
       // PATCH always edits (and returns) the DRAFT document. The view key is
       // only invalidated — while unpublished it serves the draft too.
       queryClient.setQueryData<Dashboard>(dashboardKeys.draft(ulid), dashboard);
@@ -106,6 +114,12 @@ export function usePublishDashboard(ulid: string) {
   return useMutation({
     mutationFn: (notes?: string) => dashboardsApi.publish(ulid, notes),
     onSuccess: () => {
+      void queryClient.invalidateQueries({
+        predicate: (query) =>
+          query.queryKey[0] === 'widgets' &&
+          query.queryKey[2] === 'render' &&
+          query.queryKey[4] === ulid,
+      });
       // New published version: the resolved view doc, the draft's published
       // metadata and the version list all changed.
       void queryClient.invalidateQueries({ queryKey: dashboardKeys.one(ulid), exact: true });
@@ -137,6 +151,12 @@ export function useRollbackVersion(ulid: string) {
   return useMutation({
     mutationFn: (version: number) => dashboardsApi.rollback(ulid, version),
     onSuccess: () => {
+      void queryClient.invalidateQueries({
+        predicate: (query) =>
+          query.queryKey[0] === 'widgets' &&
+          query.queryKey[2] === 'render' &&
+          query.queryKey[4] === ulid,
+      });
       void queryClient.invalidateQueries({ queryKey: dashboardKeys.one(ulid), exact: true });
       void queryClient.invalidateQueries({ queryKey: dashboardKeys.draft(ulid), exact: true });
       void queryClient.invalidateQueries({ queryKey: dashboardKeys.versions(ulid) });
@@ -262,10 +282,11 @@ export function useWidgetRender(
   paramsKey: string,
   dashUlid?: string,
   mode?: 'draft',
+  filters: Record<string, string> = {},
 ) {
   return useQuery({
     queryKey: widgetKeys.render(widgetUlid, paramsKey, dashUlid, mode),
-    queryFn: () => dashboardsApi.render(widgetUlid, params, dashUlid, mode),
+    queryFn: () => dashboardsApi.render(widgetUlid, params, dashUlid, mode, filters),
     placeholderData: keepPreviousData,
   });
 }

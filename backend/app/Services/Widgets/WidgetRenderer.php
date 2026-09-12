@@ -7,7 +7,12 @@ use App\Models\Dataset;
 use App\Models\DataSource;
 use App\Models\User;
 use App\Models\Widget;
+use App\Services\Access\AccelerationAccess;
+use App\Services\Access\RowAccessResolver;
+use App\Services\Access\RowQueryPermit;
+use App\Services\Dashboards\DashboardFilterResolver;
 use App\Services\Dashboards\DrillDownResolver;
+use App\Services\Dashboards\FieldBindingResolver;
 use App\Services\DatabaseManager\QueryRunner;
 use App\Services\Materialization\MaterializationRouter;
 use App\Services\Materialization\RollupRouter;
@@ -122,7 +127,11 @@ class WidgetRenderer
      */
     public function render(Widget $widget, array $requestParams = [], array $context = []): array
     {
+        $resolved = app(DashboardFilterResolver::class)->resolve($widget, $requestParams, $context);
+        $requestParams = $resolved['params'];
+        $widget = app(FieldBindingResolver::class)->apply($widget, $resolved['fields']);
         $spec = is_array($widget->spec) ? $widget->spec : [];
+        (new PeriodGoal)->assertKind($spec, (string) $widget->kind);
         // `embed` behaves like `render` (cached, render row caps) but is
         // audited as its own source with the token's jti alongside.
         $source = match ($context['source'] ?? 'render') {
@@ -207,6 +216,8 @@ class WidgetRenderer
             );
         }
         $engine = $dataSource->engine;
+
+        app(RowAccessResolver::class)->assertUnrestricted($dataSource, $context);
 
         $values = $this->resolveParams(is_array($spec['params'] ?? null) ? $spec['params'] : [], $requestParams);
 
@@ -318,6 +329,8 @@ class WidgetRenderer
             );
         }
 
+        $rowAccess = app(RowAccessResolver::class)->resolve($dataSource, $context);
+        $canAccelerate = $rowAccess === null && app(AccelerationAccess::class)->allowed($dataset, $context);
         $values = $this->resolveParams(is_array($spec['params'] ?? null) ? $spec['params'] : [], $requestParams);
 
         // Compilation is memoized per (definition hash, engine); refs resolve
@@ -343,6 +356,7 @@ class WidgetRenderer
 
         $query = is_array($spec['query'] ?? null) && ! array_is_list($spec['query']) ? $spec['query'] : [];
         $query['filters'] = $this->mergeParamFilters($query['filters'] ?? [], $values + $datasetParams);
+        $query = (new PeriodGoal)->query($query, $spec, $compiledDataset);
 
         // PRE-AGGREGATION ROUTING, tried FIRST because it is the larger win:
         // a rollup answers "revenue by month and country" from a few hundred
@@ -357,7 +371,7 @@ class WidgetRenderer
         // and it is REWRITTEN by the router: metrics are swapped for their
         // stored counterparts and filters the rollup already baked in are
         // dropped.
-        $rollup = $this->rollups->route($dataset, $compiledDataset, $query, $requestParams, $timezone);
+        $rollup = $canAccelerate ? $this->rollups->route($dataset, $compiledDataset, $query, $requestParams, $timezone) : null;
         $routed = null;
 
         if ($rollup !== null) {
@@ -372,7 +386,7 @@ class WidgetRenderer
             // unaware. The router fails closed: any doubt (stale, wrong
             // timezone, non-default params, missing file) keeps the source
             // path.
-            $routed = $this->materialization->route($dataset, $dataSource, $compiledDataset, $requestParams, $timezone);
+            $routed = $canAccelerate ? $this->materialization->route($dataset, $dataSource, $compiledDataset, $requestParams, $timezone) : null;
             if ($routed !== null) {
                 $dataSource = $routed->dataSource;
                 $compiledDataset = $routed->dataset;
@@ -390,6 +404,7 @@ class WidgetRenderer
             $rowCap,
             $datasetParams,
             $timezone,
+            $rowAccess?->scope,
         );
 
         $cacheKey = $this->cache->key(
@@ -401,6 +416,7 @@ class WidgetRenderer
             $compiled->limit,
             $dataSource->engine.'|'.(string) $dataSource->server_version,
             $timezone,
+            $rowAccess?->fingerprint,
         );
         if (($hit = $this->cached($cacheKey, $source, $context)) !== null) {
             return $hit;
@@ -413,6 +429,7 @@ class WidgetRenderer
             'dashboard_id' => $context['dashboard_id'] ?? null,
             'user_id' => $context['user_id'] ?? null,
             'embed_jti' => $context['embed_jti'] ?? null,
+            'row_permit' => $rowAccess === null ? null : RowQueryPermit::issue($rowAccess, $compiled),
         ], $context);
 
         $normalized = $this->normalizer->normalize(
@@ -451,6 +468,7 @@ class WidgetRenderer
         }
 
         $display = is_array($spec['display'] ?? null) ? $spec['display'] : [];
+        $display['style'] = (new PeriodGoal)->style($display['style'] ?? [], $spec);
 
         // Drill keys address columns by REF — exactly how block columns are
         // named above (the duplicate-ref d0 fallback simply yields no key).
@@ -462,6 +480,8 @@ class WidgetRenderer
             is_array($display['style'] ?? null) ? $display['style'] : [],
             DrillDownResolver::emitPlan($spec, 'model'),
         );
+
+        $block = (new PeriodGoal)->block($block, $spec);
 
         $warnings = $compiled->warnings;
         if ($truncatedCells) {
@@ -516,6 +536,8 @@ class WidgetRenderer
             );
         }
 
+        $rowAccess = app(RowAccessResolver::class)->resolve($dataSource, $context);
+        $canAccelerate = $rowAccess === null && app(AccelerationAccess::class)->allowed($dataset, $context);
         $values = $this->resolveParams(is_array($spec['params'] ?? null) ? $spec['params'] : [], $requestParams);
 
         // ONE flat grouped query (SELECT dims + value aggs + avg companions
@@ -534,7 +556,7 @@ class WidgetRenderer
 
         // Same all-or-nothing materialization routing as the model path.
         $policyDataSource = $dataSource;
-        $routed = $this->materialization->route($dataset, $dataSource, $compiledDataset, $requestParams, $timezone);
+        $routed = $canAccelerate ? $this->materialization->route($dataset, $dataSource, $compiledDataset, $requestParams, $timezone) : null;
         if ($routed !== null) {
             $dataSource = $routed->dataSource;
             $compiledDataset = $routed->dataset;
@@ -551,6 +573,7 @@ class WidgetRenderer
             (int) config('mad-dash.limits.pivot_cells', 20000),
             $datasetParams,
             $timezone,
+            $rowAccess?->scope,
         );
         $compiled = $plan['query'];
 
@@ -563,6 +586,7 @@ class WidgetRenderer
             $compiled->limit,
             $dataSource->engine.'|'.(string) $dataSource->server_version,
             $timezone,
+            $rowAccess?->fingerprint,
         );
         if (($hit = $this->cached($cacheKey, $source, $context)) !== null) {
             return $hit;
@@ -575,6 +599,7 @@ class WidgetRenderer
             'dashboard_id' => $context['dashboard_id'] ?? null,
             'user_id' => $context['user_id'] ?? null,
             'embed_jti' => $context['embed_jti'] ?? null,
+            'row_permit' => $rowAccess === null ? null : RowQueryPermit::issue($rowAccess, $compiled),
         ], $context);
 
         $normalized = $this->normalizer->normalize(
@@ -774,7 +799,7 @@ class WidgetRenderer
     private function execute(DataSource $dataSource, string $sql, array $bindings, array $runContext, array $context): array
     {
         try {
-            return $this->runner->run($dataSource, $sql, $bindings, $runContext);
+            return $this->runner->run($dataSource, $sql, $bindings, $runContext + ['user' => $context['user'] ?? null]);
         } catch (Throwable $e) {
             // The audit row was already written by the runner; translate for the wire.
             throw $this->errors->translate($e, $this->mayExposeDriverErrors($context));

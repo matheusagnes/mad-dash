@@ -10,6 +10,7 @@ use App\Support\ErrorCodes;
 use App\Support\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class OrganizationMemberController extends ApiController
@@ -27,6 +28,7 @@ class OrganizationMemberController extends ApiController
                 ...$user->toSafeArray(),
                 'role' => $user->pivot->role,
                 'joinedAt' => $user->pivot->joined_at,
+                'operationalMonitoring' => (bool) $user->pivot->operational_monitoring,
             ])->values()
         );
     }
@@ -96,7 +98,11 @@ class OrganizationMemberController extends ApiController
             throw new ApiException(ErrorCodes::AUTH_FORBIDDEN, 'The owner cannot be removed.', 403);
         }
 
-        $organization->users()->detach($member->id);
+        DB::transaction(function () use ($organization, $member): void {
+            $organization->users()->detach($member->id);
+            DB::table('access_grants')->where('organization_id', $organization->id)
+                ->where('user_id', $member->id)->delete();
+        });
 
         return $this->noContent();
     }

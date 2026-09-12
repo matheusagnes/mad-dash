@@ -7,6 +7,7 @@
  * folder is a filter, so it lives where the things it files are listed.
  */
 import { FolderPlus, Lock, Pencil, Trash2 } from 'lucide-react';
+import { useCurrentRole } from '@/features/organizations/queries';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { TrashNotice } from '@/features/trash/components/TrashNotice';
@@ -91,6 +92,8 @@ export function CollectionChips({
   className?: string;
 }) {
   const { t } = useTranslation('common');
+  const { role, isAdmin } = useCurrentRole();
+  const canEdit = role !== null && role !== 'viewer';
   const { t: tHelp } = useTranslation('help');
   const collections = useCollections();
   const deleteMutation = useDeleteCollection();
@@ -129,30 +132,32 @@ export function CollectionChips({
         />
       ))}
 
-      <Button
-        variant="ghost"
-        size="sm"
-        className="h-7 gap-1.5 px-2 text-xs"
-        onClick={() => {
-          setEditing(null);
-          setDialogOpen(true);
-        }}
-      >
-        <FolderPlus aria-hidden className="h-3.5 w-3.5" />
-        {t('collections.new')}
-      </Button>
+      {canEdit && (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-7 gap-1.5 px-2 text-xs"
+          onClick={() => {
+            setEditing(null);
+            setDialogOpen(true);
+          }}
+        >
+          <FolderPlus aria-hidden className="h-3.5 w-3.5" />
+          {t('collections.new')}
+        </Button>
+      )}
 
       {/* An organization with no folders yet gets a row of chips that filter
           nothing and a button whose noun it has never met. One sentence is
           the difference between "what is this?" and "oh, folders". */}
-      {collections.isSuccess && items.length === 0 && (
+      {canEdit && collections.isSuccess && items.length === 0 && (
         <span className="basis-full text-xs text-muted-foreground">
           {tHelp('empty.collections.hint')}
         </span>
       )}
 
       {/* Rename/delete act on the SELECTED chip — no extra menu per chip. */}
-      {selected && (
+      {canEdit && selected && selected.permissions?.canEdit !== false && (
         <>
           <Button
             variant="ghost"
@@ -166,27 +171,31 @@ export function CollectionChips({
           >
             <Pencil aria-hidden className="h-3.5 w-3.5" />
           </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-7 w-7 text-destructive hover:text-destructive"
-            aria-label={t('collections.delete.action', { name: selected.name })}
-            onClick={() => setPendingDelete(selected)}
-          >
-            <Trash2 aria-hidden className="h-3.5 w-3.5" />
-          </Button>
+          {isAdmin && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7 text-destructive hover:text-destructive"
+              aria-label={t('collections.delete.action', { name: selected.name })}
+              onClick={() => setPendingDelete(selected)}
+            >
+              <Trash2 aria-hidden className="h-3.5 w-3.5" />
+            </Button>
+          )}
         </>
       )}
 
-      <CollectionDialog
-        open={dialogOpen}
-        onOpenChange={setDialogOpen}
-        collection={editing}
-        onCreated={(created) => onChange(created.ulid)}
-      />
+      {canEdit && (
+        <CollectionDialog
+          open={dialogOpen}
+          onOpenChange={setDialogOpen}
+          collection={editing}
+          onCreated={(created) => onChange(created.ulid)}
+        />
+      )}
 
       <AlertDialog
-        open={pendingDelete !== null}
+        open={isAdmin && pendingDelete !== null}
         onOpenChange={(open) => {
           if (!open) setPendingDelete(null);
         }}

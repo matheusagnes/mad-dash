@@ -9,9 +9,11 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useCurrentRole } from '@/features/organizations/queries';
 import { useShortcutAction } from '@/features/shortcuts/useShortcuts';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { SubscriptionsModal } from '@/features/notifications/components/SubscriptionsModal';
+import { useSessionStore } from '@/features/auth/session-store';
 import { toast } from '@/shared/ui/sonner';
 import { blockToRows } from '@/shared/blocks/blockToRows';
 import { downloadXlsx, type XlsxSheet } from '@/shared/export/xlsx';
@@ -31,6 +33,7 @@ import { ViewActions } from '../components/ViewActions';
 import { TabBar } from '../components/TabBar';
 import { useEditorStore } from '../editor-store';
 import { useAutoRefresh } from '../hooks/useAutoRefresh';
+import { useDashboardRefresh } from '../hooks/useDashboardRefresh';
 import { parseDrillLanding } from '../lib/drill';
 import { xlsxSheetName } from '../lib/export';
 import { isWidgetItem, itemsForTab, normalizeDoc, widgetItems } from '../lib/layout';
@@ -38,12 +41,15 @@ import {
   defaultValueOf,
   effectiveFilterDefs,
   paramsForWidget,
-  stableParamsKey,
+  dashboardFiltersForWidget,
+  renderParamsKey,
 } from '../lib/params';
 import { useDashboard, widgetKeys } from '../queries';
 import type { WidgetRenderResult } from '../types';
 
 export function DashboardViewPage() {
+  const { role } = useCurrentRole();
+  const demo = useSessionStore((state) => state.user?.demo);
   const { ulid = '' } = useParams();
   const { t, i18n } = useTranslation('dash');
   const navigate = useNavigate();
@@ -60,6 +66,7 @@ export function DashboardViewPage() {
 
   const query = useDashboard(ulid);
   const dashboard = query.data;
+  const canEdit = role !== null && role !== 'viewer' && dashboard?.permissions?.canEdit !== false;
 
   // Either stored shape: the published snapshot of an older dashboard is
   // still a bare item list (never migrated).
@@ -77,7 +84,7 @@ export function DashboardViewPage() {
   useEffect(() => bindDashboard(ulid), [bindDashboard, ulid]);
 
   // Keyboard: ⌘E is the published ⇄ draft toggle seen from the reading side.
-  useShortcutAction('toggleMode', () => void navigate(`/dashboards/${ulid}/edit`));
+  useShortcutAction('toggleMode', () => void navigate(`/dashboards/${ulid}/edit`), canEdit);
 
   // M1: defs come from the persisted dashboard filters only. The auto-union
   // with widget-declared params activates once a widget param metadata
@@ -90,14 +97,11 @@ export function DashboardViewPage() {
     [dashboard?.filters, allWidgetItems],
   );
 
+  const { refreshing, refresh } = useDashboardRefresh(ulid);
+
   // Auto-refresh: re-run every render query of THIS dashboard. Paused while
   // the tab is hidden (see useAutoRefresh).
-  useAutoRefresh(dashboard?.refreshIntervalS, () => {
-    void queryClient.invalidateQueries({
-      predicate: ({ queryKey }) =>
-        queryKey[0] === 'widgets' && queryKey[2] === 'render' && queryKey[4] === ulid,
-    });
-  });
+  useAutoRefresh(dashboard?.refreshIntervalS, () => void refresh());
 
   // Cross-dashboard drill landing: `?filters={"key":"value"}` (built by
   // resolveDrill on the SOURCE dashboard) seeds the filter values — only for
@@ -161,7 +165,11 @@ export function DashboardViewPage() {
     for (const item of allWidgetItems) {
       const params = paramsForWidget(defs, filterValues, item);
       const data = queryClient.getQueryData<WidgetRenderResult>(
-        widgetKeys.render(item.widget, stableParamsKey(params), ulid),
+        widgetKeys.render(
+          item.widget,
+          renderParamsKey(params, dashboardFiltersForWidget(defs, filterValues, item)),
+          ulid,
+        ),
       );
       if (!data) continue;
       const rows = blockToRows(data.block);
@@ -199,7 +207,11 @@ export function DashboardViewPage() {
           .flatMap((item) => {
             const params = paramsForWidget(defs, filterValues, item);
             const data = queryClient.getQueryData<WidgetRenderResult>(
-              widgetKeys.render(item.widget, stableParamsKey(params), ulid),
+              widgetKeys.render(
+                item.widget,
+                renderParamsKey(params, dashboardFiltersForWidget(defs, filterValues, item)),
+                ulid,
+              ),
             );
             if (!data) return [];
             return [
@@ -300,55 +312,67 @@ export function DashboardViewPage() {
 
   return (
     <div className="mx-auto max-w-6xl">
-      {/* Secondary actions collapse into ONE overflow menu below `sm` (see
-          ViewActions): six icon buttons still cost two rows on a phone and
-          push the dashboard itself off the first screen. "Edit" is the only
-          visible primary there. */}
-      <div className="mb-4 flex flex-wrap items-center gap-2 sm:gap-3">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <h1 className="truncate text-xl font-bold">{dashboard.name}</h1>
-            {/* The same two signals the card carried, on the page they lead to:
-                a reader arriving from a link must be able to tell whether this
-                is the official dashboard — and whether the badge is still true. */}
-            <VerifiedBadge type="dashboard" ulid={ulid} verification={dashboard.verification} />
-            <FavoriteStar
-              type="dashboard"
-              ulid={ulid}
-              name={dashboard.name}
-              favorite={Boolean(dashboard.favorite)}
-              always
-            />
-            {published ? (
-              <Badge variant="secondary" title={dashboard.publishedAt ?? undefined}>
-                {t('view.publishedBadge', {
-                  date: new Date(dashboard.publishedAt as string).toLocaleDateString(i18n.language),
-                })}
-              </Badge>
-            ) : (
-              <Badge variant="outline">{t('draft')}</Badge>
-            )}
+      <header className="mb-4 space-y-2">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex min-w-0 flex-1 items-start gap-2">
+            <h1
+              className="line-clamp-2 min-w-0 break-words text-xl font-bold"
+              title={dashboard.name}
+            >
+              {dashboard.name}
+            </h1>
+            <div className="flex shrink-0 items-center gap-1">
+              <VerifiedBadge type="dashboard" ulid={ulid} verification={dashboard.verification} />
+              <FavoriteStar
+                type="dashboard"
+                ulid={ulid}
+                name={dashboard.name}
+                favorite={Boolean(dashboard.favorite)}
+                always
+              />
+            </div>
           </div>
-          {dashboard.description && (
-            <p className="truncate text-sm text-muted-foreground">{dashboard.description}</p>
-          )}
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            {canEdit && !demo && <DashboardTimelinesButton ulid={ulid} />}
+            <ViewActions
+              dashboardUlid={ulid}
+              published={published}
+              canEdit={canEdit}
+              canDistribute={!demo}
+              onShare={() => setShareOpen(true)}
+              onSubscribe={() => setSubscriptionsOpen(true)}
+              onEmbed={() => setEmbedOpen(true)}
+              onExportXlsx={exportXlsx}
+              onExportPdf={() => void exportPdf()}
+              onRefresh={() => void refresh()}
+              refreshing={refreshing}
+              pdfProgress={pdfProgress}
+              onCancelPdf={() => pdfAbort.current?.abort()}
+            />
+          </div>
         </div>
-        <span className="flex-1" />
-        {/* Renders NOTHING until the organization has a timeline — a fresh
-            install must not grow a control for a feature nobody uses yet. */}
-        <DashboardTimelinesButton ulid={ulid} />
-        <ViewActions
-          dashboardUlid={ulid}
-          published={published}
-          onShare={() => setShareOpen(true)}
-          onSubscribe={() => setSubscriptionsOpen(true)}
-          onEmbed={() => setEmbedOpen(true)}
-          onExportXlsx={exportXlsx}
-          onExportPdf={() => void exportPdf()}
-          pdfProgress={pdfProgress}
-          onCancelPdf={() => pdfAbort.current?.abort()}
-        />
-      </div>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+          {published ? (
+            <Badge variant="secondary" title={t('view.publicationHint')}>
+              {t('view.layoutPublished', {
+                date: new Date(dashboard.publishedAt as string).toLocaleDateString(i18n.language),
+              })}
+            </Badge>
+          ) : (
+            <Badge variant="outline">{t('draft')}</Badge>
+          )}
+          <span>{t('view.resultTimesHint')}</span>
+          {refreshing && <span role="status">{t('view.refreshing')}</span>}
+        </div>
+        {dashboard.description && (
+          <p
+            className="line-clamp-2 break-words text-sm text-muted-foreground"
+            title={dashboard.description}
+          >
+            {dashboard.description}
+          </p>
+        )}
+      </header>
 
       <FilterBar defs={defs} />
 
@@ -369,6 +393,7 @@ export function DashboardViewPage() {
 
       {fullscreenItem && (
         <FullscreenWidget
+          canEdit={canEdit}
           key={fullscreenItem.widget}
           dashUlid={ulid}
           dashboardName={dashboard.name}
@@ -379,7 +404,7 @@ export function DashboardViewPage() {
       )}
 
       {/* Modals mount only while open — their queries fire on demand. */}
-      {shareOpen && (
+      {canEdit && shareOpen && (
         <ShareModal
           open={shareOpen}
           onOpenChange={setShareOpen}
@@ -387,10 +412,10 @@ export function DashboardViewPage() {
           published={published}
         />
       )}
-      {embedOpen && (
+      {canEdit && embedOpen && (
         <EmbedModal open={embedOpen} onOpenChange={setEmbedOpen} dashboard={dashboard} />
       )}
-      {subscriptionsOpen && (
+      {canEdit && subscriptionsOpen && (
         <SubscriptionsModal
           open={subscriptionsOpen}
           onOpenChange={setSubscriptionsOpen}

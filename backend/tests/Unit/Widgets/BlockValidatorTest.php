@@ -68,7 +68,7 @@ class BlockValidatorTest extends TestCase
 
     // ------------------------------------------------------------------ combo
 
-    public function test_combo_lines_continue_the_palette_after_the_bars(): void
+    public function test_combo_colors_follow_series_names_across_both_wells(): void
     {
         $block = BlockValidator::build('combo', [
             'categories' => ['Jan', 'Feb'],
@@ -79,10 +79,10 @@ class BlockValidatorTest extends TestCase
             'lines' => [['name' => 'Margin', 'points' => [5, 6]]],
         ]);
 
-        $this->assertSame('var(--c-1)', $block['bars'][0]['color']);
-        $this->assertSame('var(--c-2)', $block['bars'][1]['color']);
-        // Third palette slot — never a repeat of a bar color.
-        $this->assertSame('var(--c-3)', $block['lines'][0]['color']);
+        $this->assertSame('var(--c-6)', $block['bars'][0]['color']);
+        $this->assertSame('var(--c-3)', $block['bars'][1]['color']);
+        // The name, not the well position, selects the automatic color.
+        $this->assertSame('var(--c-2)', $block['lines'][0]['color']);
         $this->assertFalse($block['dualAxis']);
     }
 
@@ -320,6 +320,6 @@ class BlockValidatorTest extends TestCase
             'series' => [['name' => 'Revenue', 'values' => [1], 'dashed' => true]],
         ]);
 
-        $this->assertSame(['name' => 'Revenue', 'color' => 'var(--c-1)', 'values' => [1]], $block['series'][0]);
+        $this->assertSame(['name' => 'Revenue', 'color' => 'var(--c-6)', 'values' => [1]], $block['series'][0]);
     }
 }

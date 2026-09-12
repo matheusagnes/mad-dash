@@ -39,7 +39,9 @@ export interface QueryRun {
   execMs: number | null;
   cacheHit: boolean;
   /** How many values were bound. The values themselves are never stored. */
-  bindingsCount: number;
+  bindingsCount: number | null;
+  /** Historical details cannot be proven compatible with current row access. */
+  detailsRestricted?: boolean;
   createdAt: string | null;
   /** Stable ErrorCodes value, derived server-side; doubles as an i18n key. */
   errorCode: string | null;

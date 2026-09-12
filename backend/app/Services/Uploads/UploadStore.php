@@ -6,6 +6,10 @@ use App\Exceptions\ApiException;
 use App\Models\DataSource;
 use App\Models\DataSourceSchema;
 use App\Models\Organization;
+use App\Models\UploadImport;
+use App\Models\User;
+use App\Services\Access\AccessPolicy;
+use App\Services\Access\RowConnectionPolicy;
 use App\Support\ErrorCodes;
 use PDO;
 
@@ -26,6 +30,9 @@ use PDO;
  */
 class UploadStore
 {
+    /** Uploads must never overwrite tables maintained by acceleration jobs. */
+    public const TABLE_REGEX = '/^(?!sqlite_|mat_|rollup_)[a-z0-9_]{1,40}$/';
+
     public function __construct(private readonly Organization $organization) {}
 
     /** Refuses early when the instance has SQLite switched off entirely. */
@@ -68,6 +75,60 @@ class UploadStore
         $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 
         return $pdo;
+    }
+
+    public function assertAccess(User $user, bool $forImport = false): void
+    {
+        // Imports replace complete tables and history contains global totals.
+        // A row-scoped reader cannot delegate that access through resource Edit.
+        app(RowConnectionPolicy::class)->assertManagement($user);
+        $source = DataSource::query()->where('engine', 'sqlite')->where('database', $this->path())->first();
+        app(AccessPolicy::class)->assertDataSourceVisible($user, $source);
+        if ($forImport && $source !== null) {
+            app(AccessPolicy::class)->assertResourceEditable($user, $source);
+        }
+    }
+
+    /** @return array<string, int> Latest import revisions, independent of acceleration metadata. */
+    public function recordedTableRevisions(string $database): array
+    {
+        $fingerprint = $this->storageFingerprint($database);
+        if ($fingerprint === null) {
+            return [];
+        }
+
+        return UploadImport::query()->where('organization_id', $this->organization->id)
+            ->where('storage_fingerprint', $fingerprint)
+            ->selectRaw('table_name, MAX(id) AS revision')->groupBy('table_name')->orderBy('table_name')
+            ->pluck('revision', 'table_name')->filter(fn ($revision, $table) => preg_match(self::TABLE_REGEX, $table))
+            ->map(fn ($revision) => (int) $revision)->all();
+    }
+
+    /** Bind provenance to the canonical file path, including through symlink aliases. */
+    public function storageFingerprint(?string $database = null): ?string
+    {
+        $path = realpath($database ?? $this->path());
+
+        return $path === false ? null : hash('sha256', $path);
+    }
+
+    /** Serialize reviewed imports and the legacy CSV writer for this org. */
+    public function locked(callable $action): mixed
+    {
+        $pdo = $this->connect();
+        $lock = fopen($this->path().'.lock', 'c');
+        try {
+            if ($lock === false || ! flock($lock, LOCK_EX)) {
+                throw new \RuntimeException('Could not lock the upload database.');
+            }
+
+            return $action($pdo);
+        } finally {
+            if (is_resource($lock)) {
+                flock($lock, LOCK_UN);
+                fclose($lock);
+            }
+        }
     }
 
     /** @return list<string> table names already present in the upload database */

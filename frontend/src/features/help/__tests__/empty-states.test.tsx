@@ -18,6 +18,8 @@ import { DashboardListPage } from '@/features/dashboards/pages/DashboardListPage
 import { DatasetListPage } from '@/features/datasets/pages/DatasetListPage';
 import { TrashPage } from '@/features/trash/pages/TrashPage';
 import { WidgetListPage } from '@/features/widgets/pages/WidgetListPage';
+import { useShortcutStore } from '@/features/shortcuts/registry';
+import { makeMembership } from '@/features/settings/__tests__/test-utils';
 import { setupTestServer } from '@/test/msw';
 import { makeSnapshot, renderWithProviders } from '@/features/onboarding/__tests__/test-utils';
 
@@ -28,11 +30,7 @@ const SAMPLE_MODEL = '01J0SAMPLE0000000000MODEL1';
  *  turn this suite red for a reason that has nothing to do with empty states. */
 const server = setupTestServer(
   http.get('*/api/v1/onboarding', () => HttpResponse.json({ data: makeSnapshot() })),
-  http.get('*/api/v1/auth/me', () =>
-    HttpResponse.json({
-      data: { user: { ulid: 'u', name: 'Ana', email: 'a@b.c' }, organizations: [] },
-    }),
-  ),
+  http.get('*/api/v1/auth/me', () => HttpResponse.json({ data: makeMembership('owner') })),
   http.get('*/api/v1/organizations', () => HttpResponse.json({ data: { organizations: [] } })),
   http.get('*/api/v1/dashboards', () =>
     HttpResponse.json({ data: [], meta: { page: 1, perPage: 25, total: 0 } }),
@@ -59,13 +57,36 @@ beforeAll(async () => {
   await i18n.changeLanguage('pt-BR');
 });
 
+describe('reader empty states', () => {
+  it.each([
+    ['dashboards', DashboardListPage],
+    ['widgets', WidgetListPage],
+  ] as const)(
+    'explains the next step for a viewer on %s without registering creation shortcuts',
+    async (path, Component) => {
+      server.use(
+        http.get('*/api/v1/auth/me', () => HttpResponse.json({ data: makeMembership('viewer') })),
+      );
+      renderWithProviders(<Component />, { route: `/${path}` });
+      expect(await screen.findByText('Nenhum conteúdo disponível')).toBeVisible();
+      expect(
+        screen.queryByRole('button', {
+          name: /Nova coleção|Novo dashboard|Criar dashboard|Criar análise/,
+        }),
+      ).not.toBeInTheDocument();
+      expect(useShortcutStore.getState().handlers.create).toBeUndefined();
+    },
+  );
+});
+
 describe('dashboards', () => {
   it('says what a dashboard is and gives the primary action', async () => {
     renderWithProviders(<DashboardListPage />, { route: '/dashboards' });
 
     expect(await screen.findByText(/Um dashboard reúne vários widgets/)).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: /Novo dashboard|Criar dashboard/ }).length)
-      .toBeGreaterThan(0);
+    expect(
+      screen.getAllByRole('button', { name: /Novo dashboard|Criar dashboard/ }).length,
+    ).toBeGreaterThan(0);
   });
 
   it('points a workspace with no example at the setup flow instead of a dead link', async () => {

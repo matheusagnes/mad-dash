@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\ApiController;
 use App\Models\Dashboard;
 use App\Models\EmbedToken;
+use App\Services\Access\AccessPolicy;
 use App\Services\Embed\EmbedTokenService;
 use App\Support\TenantContext;
 use Illuminate\Http\JsonResponse;
@@ -18,8 +19,8 @@ use Illuminate\Http\Request;
  *   DELETE /embed-tokens/{jti}              revoke (immediate — cache busted)
  *
  * The mint response returns the raw JWT exactly once; the server only ever
- * stores the jti ledger row. Hosts should place the token in the iframe URL
- * FRAGMENT (#token=...), never in query strings or logs — see docs/embedding.md.
+ * stores the jti ledger row. Hosts deliver the token through the origin-checked
+ * postMessage handshake, never through URLs or logs — see docs/embedding.md.
  */
 class EmbedTokenController extends ApiController
 {
@@ -85,11 +86,12 @@ class EmbedTokenController extends ApiController
 
     public function destroy(string $jti): JsonResponse
     {
-        EmbedToken::query()
+        $token = EmbedToken::query()
             ->where('organization_id', $this->tenant->organizationId())
             ->where('jti', $jti)
             ->firstOrFail();
 
+        app(AccessPolicy::class)->assertResourceEditable(auth()->user(), $token->dashboard);
         $this->tokens->revoke($jti);
 
         return $this->noContent();

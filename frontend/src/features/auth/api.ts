@@ -36,6 +36,8 @@ export interface SamlLoginOption {
  * `MD_SAML_SHOW_ON_LOGIN=false` to keep workspace names off the login page.
  */
 export interface SsoConfig {
+  /** Optional for compatibility with servers predating registration controls. */
+  registrationEnabled?: boolean;
   enabled: boolean;
   label: string;
   saml: SamlLoginOption[];

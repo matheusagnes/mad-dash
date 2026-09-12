@@ -4,9 +4,11 @@ namespace App\Jobs;
 
 use App\Models\Widget;
 use App\Models\WidgetAlert;
+use App\Services\Notifications\AlertEvaluation;
 use App\Services\Notifications\AlertEvaluator;
 use App\Services\Notifications\BlockTabulator;
 use App\Services\Notifications\ChannelDispatcher;
+use App\Services\Notifications\DeliveryAccess;
 use App\Services\Notifications\MetricDigest;
 use App\Services\Notifications\NotificationMessage;
 use App\Services\Observability\ExceptionSummary;
@@ -17,6 +19,7 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
+use Illuminate\Queue\Middleware\WithoutOverlapping;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -38,8 +41,9 @@ use Throwable;
  * COOLDOWN — re-checked here rather than trusted from the scheduler. The
  * command filters cooled-down alerts to avoid pointless renders, but the
  * authoritative "did we already shout about this?" decision belongs next to
- * the write of `last_triggered_at`, so a duplicate dispatch (retry, two
- * overlapping ticks) cannot produce a second email.
+ * the write of `last_triggered_at`, and shared queue locks serialize
+ * overlapping attempts. A transport error after partial acceptance can still
+ * cause repeated messages on retry; this is not an exactly-once delivery claim.
  *
  * `last_value` is recorded on every EVALUATION, not only on triggers, so the
  * UI can show the current reading of a quiet alert.
@@ -59,6 +63,11 @@ class CheckWidgetAlert implements ShouldQueue
     public array $backoff = [60];
 
     public function __construct(public readonly int $alertId) {}
+
+    public function middleware(): array
+    {
+        return [(new WithoutOverlapping('widget-alert:'.$this->alertId))->releaseAfter(30)->expireAfter($this->timeout + 60)];
+    }
 
     public function handle(
         WidgetRenderer $renderer,
@@ -112,75 +121,113 @@ class CheckWidgetAlert implements ShouldQueue
             return;
         }
 
-        $result = $renderer->render($widget, [], ['source' => 'render']);
-        $block = is_array($result['block'] ?? null) ? $result['block'] : [];
+        $evaluation = app(AlertEvaluation::class);
+        $run = $evaluation->begin($alert);
+        $permit = null;
+        $delivering = false;
+        try {
+            $access = app(DeliveryAccess::class);
+            $permit = $access->capture($alert, expectedWidget: $widget);
+            $result = $renderer->render($widget, [], ['source' => 'render', 'refresh' => $alert->aggregation === 'age_hours'] + ($permit?->context() ?? []));
+            $block = is_array($result['block'] ?? null) ? $result['block'] : [];
 
-        $value = $evaluator->value($block, (string) $alert->metric_path, (string) $alert->aggregation);
+            $reading = $evaluator->reading($block, (string) $alert->metric_path, (string) $alert->aggregation, $result['meta'] ?? []);
+            $value = $reading['value'];
+            $comparison = $reading['comparison'] ?? null;
+            $freshness = $reading['freshness'] ?? null;
+            $display = $evaluator->format($value).match ($alert->aggregation) {
+                'percent_change' => '%', 'age_hours' => ' h', default => ''
+            };
 
-        $alert->forceFill(['last_value' => $value])->save();
+            $access->assertCurrent($alert, $permit);
+            $alert->forceFill(['last_value' => $value, 'last_value_scope_hash' => $permit?->fingerprint])->save();
 
-        if (! $evaluator->crosses($value, (string) $alert->operator, (float) $alert->threshold)) {
-            return;
+            if (! $evaluator->crosses($value, (string) $alert->operator, (float) $alert->threshold)) {
+                $evaluation->finish($alert, $run, 'quiet', $permit);
+
+                return;
+            }
+
+            $recipients = array_values(array_filter((array) ($alert->recipients ?? [])));
+            $channels = $alert->channels()->get();
+
+            $accepted = $failed = $skipped = 0;
+            if ($recipients !== [] || $channels->isNotEmpty()) {
+                $table = $this->table($tabulator, $block);
+
+                $message = new NotificationMessage(
+                    kind: NotificationMessage::KIND_ALERT,
+                    title: (string) $widget->name,
+                    url: SendDashboardSubscription::studioUrl('/widgets/'.$widget->ulid),
+                    generatedAt: $now->toDayDateTimeString().' UTC',
+                    generatedAtIso: $now->toIso8601String(),
+                    // The watched number first, then whatever else the block
+                    // exposes — a Slack alert that says "revenue crossed" without
+                    // showing revenue would be useless.
+                    metrics: array_merge([[
+                        'label' => (string) $alert->metric_path,
+                        'value' => $value,
+                        'display' => $display,
+                        'aggregate' => (string) $alert->aggregation,
+                    ]], array_values(array_filter(
+                        $digest->summarize($block, 4),
+                        // The watched series is already the first field, under the
+                        // alert's own aggregation — repeating it as a sum would
+                        // read like two different readings of the same thing.
+                        fn (array $metric) => strcasecmp($metric['label'], (string) $alert->metric_path) !== 0,
+                    ))),
+                    condition: [
+                        'metric' => (string) $alert->metric_path,
+                        'operator' => (string) $alert->operator,
+                        'threshold' => (float) $alert->threshold,
+                        'value' => $value,
+                        'display' => $display,
+                        'aggregation' => (string) $alert->aggregation,
+                        'text' => $evaluator->describe($alert, $value, $comparison, $freshness),
+                        ...($comparison === null ? [] : ['comparison' => $comparison]),
+                        ...($freshness === null ? [] : ['freshness' => $freshness]),
+                    ],
+                    tables: $table === null ? [] : [[
+                        'name' => (string) $widget->name,
+                        'headers' => $table['headers'],
+                        'rows' => $table['rows'],
+                        'total' => $table['total'],
+                        'truncated' => $table['truncated'],
+                        'error' => null,
+                    ]],
+                    context: [
+                        'widget' => ['ulid' => (string) $widget->ulid, 'name' => (string) $widget->name],
+                        'alert' => ['ulid' => (string) $alert->ulid],
+                        'organization' => ['ulid' => (string) $organization->ulid, 'name' => (string) $organization->name],
+                    ],
+                );
+
+                $access->assertCurrent($alert, $permit);
+                $delivering = true;
+                $dispatcher->mailTo($recipients, $message);
+                $accepted += count($recipients);
+                $access->assertCurrent($alert, $permit);
+                foreach ($dispatcher->fanOut($channels, $message) as $delivery) {
+                    if ($delivery->ok) {
+                        $accepted++;
+                    } elseif ($delivery->skipped) {
+                        $skipped++;
+                    } else {
+                        $failed++;
+                    }
+                }
+            }
+
+            // Written even with no recipients: the cooldown is about the CONDITION,
+            // and `last_triggered_at` is what the UI shows as "last fired".
+            $alert->forceFill(['last_triggered_at' => $now])->save();
+            $status = $accepted > 0 ? (($failed + $skipped) > 0 ? 'partial' : 'accepted') : ($failed > 0 ? 'failed' : 'skipped');
+            $evaluation->finish($alert, $run, $status, $permit, compact('accepted', 'failed', 'skipped'));
+        } catch (Throwable $error) {
+            $reason = $evaluation->failureReason($error, $delivering);
+            $evaluation->finish($alert, $run, in_array($reason, ['query', 'access', 'transport'], true) ? 'failed' : 'unavailable', $permit, ['reason' => $reason]);
+            throw $error;
         }
-
-        $recipients = array_values(array_filter((array) ($alert->recipients ?? [])));
-        $channels = $alert->channels()->get();
-
-        if ($recipients !== [] || $channels->isNotEmpty()) {
-            $table = $this->table($tabulator, $block);
-
-            $message = new NotificationMessage(
-                kind: NotificationMessage::KIND_ALERT,
-                title: (string) $widget->name,
-                url: SendDashboardSubscription::studioUrl('/widgets/'.$widget->ulid),
-                generatedAt: $now->toDayDateTimeString().' UTC',
-                generatedAtIso: $now->toIso8601String(),
-                // The watched number first, then whatever else the block
-                // exposes — a Slack alert that says "revenue crossed" without
-                // showing revenue would be useless.
-                metrics: array_merge([[
-                    'label' => (string) $alert->metric_path,
-                    'value' => $value,
-                    'display' => $evaluator->format($value),
-                    'aggregate' => (string) $alert->aggregation,
-                ]], array_values(array_filter(
-                    $digest->summarize($block, 4),
-                    // The watched series is already the first field, under the
-                    // alert's own aggregation — repeating it as a sum would
-                    // read like two different readings of the same thing.
-                    fn (array $metric) => strcasecmp($metric['label'], (string) $alert->metric_path) !== 0,
-                ))),
-                condition: [
-                    'metric' => (string) $alert->metric_path,
-                    'operator' => (string) $alert->operator,
-                    'threshold' => (float) $alert->threshold,
-                    'value' => $value,
-                    'display' => $evaluator->format($value),
-                    'aggregation' => (string) $alert->aggregation,
-                    'text' => $evaluator->describe($alert, $value),
-                ],
-                tables: $table === null ? [] : [[
-                    'name' => (string) $widget->name,
-                    'headers' => $table['headers'],
-                    'rows' => $table['rows'],
-                    'total' => $table['total'],
-                    'truncated' => $table['truncated'],
-                    'error' => null,
-                ]],
-                context: [
-                    'widget' => ['ulid' => (string) $widget->ulid, 'name' => (string) $widget->name],
-                    'alert' => ['ulid' => (string) $alert->ulid],
-                    'organization' => ['ulid' => (string) $organization->ulid, 'name' => (string) $organization->name],
-                ],
-            );
-
-            $dispatcher->mailTo($recipients, $message);
-            $dispatcher->fanOut($channels, $message);
-        }
-
-        // Written even with no recipients: the cooldown is about the CONDITION,
-        // and `last_triggered_at` is what the UI shows as "last fired".
-        $alert->forceFill(['last_triggered_at' => $now])->save();
     }
 
     /**

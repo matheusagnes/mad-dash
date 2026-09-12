@@ -4,6 +4,8 @@ namespace App\Services\Access;
 
 use App\Exceptions\ApiException;
 use App\Models\AccessGrant;
+use App\Models\AccessGroup;
+use App\Models\GroupAccessGrant;
 use App\Models\User;
 use App\Support\ErrorCodes;
 use App\Support\TenantContext;
@@ -27,13 +29,24 @@ class AccessGrantWriter
 {
     /**
      * @param  list<string>  $userUlids  members that should hold a grant
-     * @return array{restricted: bool, members: list<array{ulid: string, name: string, email: string}>}
+     * @return array{restricted: bool, members: list<array{ulid: string, name: string, email: string}>, groups: list<array{ulid: string, name: string}>}
      */
-    public function sync(Model $subject, string $subjectType, bool $restricted, array $userUlids, ?int $createdBy = null): array
+    public function sync(Model $subject, string $subjectType, bool $restricted, array $userUlids, ?int $createdBy = null, ?array $groupUlids = null, array $userPermissions = [], array $groupPermissions = []): array
     {
         $members = $this->resolveMembers($userUlids);
+        foreach ([[$userPermissions, $userUlids], [$groupPermissions, $groupUlids ?? []]] as [$levels, $selected]) {
+            if (array_diff(array_keys($levels), $selected) !== [] || array_diff(array_values($levels), AccessPolicy::PERMISSIONS) !== []) {
+                throw new ApiException(ErrorCodes::VALIDATION_FAILED, 'Permissions must refer to selected members or groups.', 422);
+            }
+        }
+        // Omission preserves group grants for clients predating this additive field.
+        $groups = $groupUlids === null ? null : AccessGroup::query()->whereIn('ulid', $groupUlids)->get();
+        if ($groups !== null && array_diff($groupUlids, $groups->pluck('ulid')->all()) !== []) {
+            throw new ApiException(ErrorCodes::VALIDATION_FAILED, 'Every groupId must belong to this organization.', 422,
+                ['groupIds' => ['not_a_group']]);
+        }
 
-        DB::transaction(function () use ($subject, $subjectType, $restricted, $members, $createdBy): void {
+        DB::transaction(function () use ($subject, $subjectType, $restricted, $members, $createdBy, $groups, $userPermissions, $groupPermissions): void {
             $subject->restricted = $restricted;
             $subject->save();
 
@@ -45,8 +58,23 @@ class AccessGrantWriter
                 ->when($keep !== [], fn ($query) => $query->whereNotIn('user_id', $keep))
                 ->delete();
 
+            if ($groups !== null) {
+                $groupIds = $groups->pluck('id')->all();
+                GroupAccessGrant::query()->where('subject_type', $subjectType)->where('subject_id', $subject->id)
+                    ->when($groupIds !== [], fn ($query) => $query->whereNotIn('access_group_id', $groupIds))->delete();
+                foreach ($groupIds as $groupId) {
+                    $grant = GroupAccessGrant::query()->firstOrCreate([
+                        'subject_type' => $subjectType, 'subject_id' => $subject->id, 'access_group_id' => $groupId,
+                    ], ['created_by' => $createdBy]);
+                    $ulid = $groups->firstWhere('id', $groupId)->ulid;
+                    if (isset($groupPermissions[$ulid])) {
+                        $grant->update(['permission' => $groupPermissions[$ulid]]);
+                    }
+                }
+            }
+
             foreach ($keep as $userId) {
-                AccessGrant::query()->firstOrCreate(
+                $grant = AccessGrant::query()->firstOrCreate(
                     [
                         'subject_type' => $subjectType,
                         'subject_id' => $subject->id,
@@ -54,6 +82,10 @@ class AccessGrantWriter
                     ],
                     ['created_by' => $createdBy],
                 );
+                $ulid = $members->firstWhere('id', $userId)->ulid;
+                if (isset($userPermissions[$ulid])) {
+                    $grant->update(['permission' => $userPermissions[$ulid]]);
+                }
             }
         });
 
@@ -63,7 +95,7 @@ class AccessGrantWriter
     /**
      * Current access state of a subject, for the GET half of the endpoint.
      *
-     * @return array{restricted: bool, members: list<array{ulid: string, name: string, email: string}>}
+     * @return array{restricted: bool, members: list<array{ulid: string, name: string, email: string}>, groups: list<array{ulid: string, name: string}>}
      */
     public function state(Model $subject, string $subjectType): array
     {
@@ -75,6 +107,12 @@ class AccessGrantWriter
 
         return [
             'restricted' => (bool) $subject->restricted,
+            'availableGroups' => AccessGroup::query()->with('members')->orderBy('name')->get()->map(fn ($group) => $group->toSafeArray())->all(),
+            'groups' => GroupAccessGrant::query()->with('group')->where('subject_type', $subjectType)
+                ->where('subject_id', $subject->id)->get()->filter(fn ($grant) => $grant->group !== null)
+                ->sortBy('group.name')->map(fn ($grant) => [
+                    'ulid' => $grant->group->ulid, 'name' => $grant->group->name, 'permission' => $grant->permission,
+                ])->values()->all(),
             'members' => $grants
                 ->map(fn (AccessGrant $grant) => $grant->user)
                 ->filter()
@@ -83,6 +121,7 @@ class AccessGrantWriter
                     'ulid' => $user->ulid,
                     'name' => $user->name,
                     'email' => $user->email,
+                    'permission' => $grants->firstWhere('user_id', $user->id)->permission,
                 ])
                 ->values()
                 ->all(),
@@ -96,7 +135,7 @@ class AccessGrantWriter
      * @param  list<string>  $userUlids
      * @return Collection<int, User>
      */
-    private function resolveMembers(array $userUlids)
+    public function resolveMembers(array $userUlids)
     {
         $wanted = array_values(array_unique(array_filter(
             array_map(fn ($ulid) => is_string($ulid) ? trim($ulid) : '', $userUlids),
@@ -111,7 +150,7 @@ class AccessGrantWriter
 
         $members = $organization === null
             ? collect()
-            : $organization->users()->whereIn('users.ulid', $wanted)->get();
+            : $organization->activeUsers()->whereIn('users.ulid', $wanted)->get();
 
         $unknown = array_values(array_diff($wanted, $members->pluck('ulid')->all()));
 

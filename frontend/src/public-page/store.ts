@@ -14,7 +14,12 @@ import { create } from 'zustand';
 import type { Block } from '@/shared/blocks/types';
 import { PublicApi, PublicApiError } from './api';
 import { widgetItems } from './lib/layout';
-import { paramsForWidget, stableParamsKey, type FilterValues } from './lib/params';
+import {
+  paramsForWidget,
+  dashboardFiltersForWidget,
+  renderParamsKey,
+  type FilterValues,
+} from './lib/params';
 import type { PublicDashboard, PublicRenderMeta } from './types';
 
 export type PublicStatus = 'loading' | 'ready' | 'error' | 'gone';
@@ -85,7 +90,10 @@ export const usePublicStore = create<PublicState>((set, get) => {
     const { dashboard, filterValues, cells, renderCell } = get();
     if (!dashboard) return;
     for (const item of widgetItems(dashboard.layout)) {
-      const key = stableParamsKey(paramsForWidget(dashboard.filters, filterValues, item));
+      const key = renderParamsKey(
+        paramsForWidget(dashboard.filters, filterValues, item),
+        dashboardFiltersForWidget(dashboard.filters, filterValues, item),
+      );
       if (cells[item.widget]?.paramsKey !== key) void renderCell(item.widget);
     }
   }
@@ -131,7 +139,10 @@ export const usePublicStore = create<PublicState>((set, get) => {
         for (const item of renderable) {
           cells[item.widget] = {
             status: 'loading',
-            paramsKey: stableParamsKey(paramsForWidget(dashboard.filters, filterValues, item)),
+            paramsKey: renderParamsKey(
+              paramsForWidget(dashboard.filters, filterValues, item),
+              dashboardFiltersForWidget(dashboard.filters, filterValues, item),
+            ),
           };
         }
         set({ dashboard, cells, status: 'ready', error: null });
@@ -147,14 +158,17 @@ export const usePublicStore = create<PublicState>((set, get) => {
       const item = widgetItems(dashboard.layout).find((c) => c.widget === widgetUlid);
       if (!item) return;
       const params = paramsForWidget(dashboard.filters, filterValues, item);
-      const key = stableParamsKey(params);
+      const filters = dashboardFiltersForWidget(dashboard.filters, filterValues, item);
+      const key = renderParamsKey(params, filters);
       const patch = (cell: Partial<CellState>) =>
         set((s) => ({
           cells: { ...s.cells, [widgetUlid]: { ...s.cells[widgetUlid], ...cell, paramsKey: key } },
         }));
       patch({ status: 'loading', error: undefined });
       try {
-        const res = await api.renderWidget(widgetUlid, params);
+        const res = await (Object.keys(filters).length
+          ? api.renderWidget(widgetUlid, params, filters)
+          : api.renderWidget(widgetUlid, params));
         if (get().cells[widgetUlid]?.paramsKey !== key) return; // stale response
         patch({ status: 'ready', block: res.block, name: res.widget.name, meta: res.meta });
       } catch (e) {
@@ -173,8 +187,7 @@ export const usePublicStore = create<PublicState>((set, get) => {
       const { dashboard, filterValues } = get();
       if (!dashboard?.filters.some((f) => f.key === key)) return;
       const next = { ...filterValues };
-      if (value === '') delete next[key];
-      else next[key] = value;
+      next[key] = value;
       set({ filterValues: next });
       rerenderChanged();
     },

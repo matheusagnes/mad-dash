@@ -11,6 +11,8 @@ import { initReactI18next } from 'react-i18next';
 const resources = {
   'pt-BR': {
     embed: {
+      goalPeriod: 'Período da meta: {{from}} a {{to}}',
+      goalProgress: '{{value}} de {{target}} · {{percent}} da meta',
       connecting: 'Conectando…',
       loading: 'Carregando dashboard…',
       error: 'Não foi possível carregar o dashboard.',
@@ -34,11 +36,16 @@ const resources = {
         active_one: '{{count}} filtro ativo',
         active_other: '{{count}} filtros ativos',
         locked: 'Filtro fixado pela incorporação',
+        perWidget: 'Definido por gráfico',
       },
       fs: {
         viz: 'Visualização',
         data: 'Dados',
         close: 'Fechar',
+        downloads: 'Downloads',
+        refreshing: 'Atualizando resultado…',
+        dataFor: 'Dados de {{name}}',
+        column: 'Coluna {{index}}',
         export: 'Exportar XLSX',
         exportCsv: 'Exportar CSV',
       },
@@ -82,6 +89,8 @@ const resources = {
   },
   en: {
     embed: {
+      goalPeriod: 'Goal period: {{from}} to {{to}}',
+      goalProgress: '{{value}} of {{target}} · {{percent}} of goal',
       connecting: 'Connecting…',
       loading: 'Loading dashboard…',
       error: 'Could not load the dashboard.',
@@ -105,11 +114,16 @@ const resources = {
         active_one: '{{count}} active filter',
         active_other: '{{count}} active filters',
         locked: 'Filter pinned by the embed',
+        perWidget: 'Defined per chart',
       },
       fs: {
         viz: 'Visualization',
         data: 'Data',
         close: 'Close',
+        downloads: 'Downloads',
+        refreshing: 'Refreshing result…',
+        dataFor: 'Data for {{name}}',
+        column: 'Column {{index}}',
         export: 'Export XLSX',
         exportCsv: 'Export CSV',
       },
@@ -152,6 +166,8 @@ const resources = {
   },
   es: {
     embed: {
+      goalPeriod: 'Período de la meta: {{from}} a {{to}}',
+      goalProgress: '{{value}} de {{target}} · {{percent}} de la meta',
       connecting: 'Conectando…',
       loading: 'Cargando dashboard…',
       error: 'No se pudo cargar el dashboard.',
@@ -175,11 +191,16 @@ const resources = {
         active_one: '{{count}} filtro activo',
         active_other: '{{count}} filtros activos',
         locked: 'Filtro fijado por la incrustación',
+        perWidget: 'Definido por gráfico',
       },
       fs: {
         viz: 'Visualización',
         data: 'Datos',
         close: 'Cerrar',
+        downloads: 'Descargas',
+        refreshing: 'Actualizando resultado…',
+        dataFor: 'Datos de {{name}}',
+        column: 'Columna {{index}}',
         export: 'Exportar XLSX',
         exportCsv: 'Exportar CSV',
       },

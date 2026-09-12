@@ -9,6 +9,7 @@ import { ArrowLeft, History, Loader2, Pin, Rocket, Undo2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { useCurrentRole } from '@/features/organizations/queries';
 import { cn } from '@/lib/cn';
 import {
   AlertDialog,
@@ -91,12 +92,14 @@ function VersionRow({
   locale,
   onSelect,
   onRollback,
+  canEdit,
 }: {
   entry: DashboardVersionSummary;
   selected: boolean;
   locale: string;
   onSelect: () => void;
   onRollback: () => void;
+  canEdit: boolean;
 }) {
   const { t } = useTranslation('dash');
   const SourceIcon = SOURCE_ICONS[entry.source] ?? History;
@@ -133,7 +136,7 @@ function VersionRow({
           <p className="mt-0.5 text-[10px] text-muted-foreground">{entry.createdBy.name}</p>
         )}
       </button>
-      {!entry.current && (
+      {canEdit && !entry.current && (
         <Button
           variant="outline"
           size="sm"
@@ -152,6 +155,7 @@ function VersionRow({
 }
 
 export function DashboardVersionsPage() {
+  const { role } = useCurrentRole();
   const { ulid = '' } = useParams();
   const { t, i18n } = useTranslation('dash');
   const navigate = useNavigate();
@@ -159,6 +163,8 @@ export function DashboardVersionsPage() {
   const [rollbackTarget, setRollbackTarget] = useState<number | null>(null);
 
   const dashboardQuery = useDashboard(ulid);
+  const canEdit =
+    role !== null && role !== 'viewer' && dashboardQuery.data?.permissions?.canEdit !== false;
   const versionsQuery = useDashboardVersions(ulid);
   const rollbackMutation = useRollbackVersion(ulid);
 
@@ -208,7 +214,7 @@ export function DashboardVersionsPage() {
     );
 
   const confirmRollback = () => {
-    if (rollbackTarget === null) return;
+    if (!canEdit || rollbackTarget === null) return;
     rollbackMutation.mutate(rollbackTarget, {
       onSuccess: () => {
         toast.success(t('versionsPage.rollbackSuccess', { version: rollbackTarget }));
@@ -251,6 +257,7 @@ export function DashboardVersionsPage() {
             <VersionRow
               key={entry.ulid}
               entry={entry}
+              canEdit={canEdit}
               selected={entry.version === compare}
               locale={i18n.language}
               onSelect={() => select(entry.version)}
@@ -305,7 +312,7 @@ export function DashboardVersionsPage() {
       </div>
 
       <AlertDialog
-        open={rollbackTarget !== null}
+        open={canEdit && rollbackTarget !== null}
         onOpenChange={(open) => {
           if (!open) setRollbackTarget(null);
         }}

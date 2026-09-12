@@ -186,9 +186,10 @@ class SlackMessage
 
         if ($message->kind === NotificationMessage::KIND_ALERT && $message->condition !== null) {
             $parts[] = 'Threshold: `'.$this->escape((string) $message->condition['metric']).'` ('
-                .$this->escape((string) $message->condition['aggregation']).') '
+                .$this->escape($message->condition['aggregation'] === 'percent_change' ? 'percentage change' : (string) $message->condition['aggregation']).') '
                 .$this->symbol((string) $message->condition['operator']).' '
-                .$this->escape($this->number((float) $message->condition['threshold']));
+                .$this->escape($this->number((float) $message->condition['threshold']))
+                .(($message->condition['aggregation'] ?? '') === 'percent_change' ? '%' : '');
         }
 
         if (count($message->tables) > 0) {

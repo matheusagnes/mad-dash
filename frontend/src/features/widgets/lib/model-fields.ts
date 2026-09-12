@@ -14,16 +14,11 @@ import {
   type FieldType,
   type NamedMetric,
 } from '@/features/datasets/types';
-import type {
-  ColumnType,
-  DateBucket,
-  ModelFilterOp,
-  ResultColumn,
-  WellMapping,
-} from '../types';
+import type { ColumnType, DateBucket, ModelFilterOp, ResultColumn, WellMapping } from '../types';
 
 /** Grouping key of expression fields in the catalog (not a table alias). */
 export const CALCULATED_ORIGIN = '__calculated__';
+export const QUERY_ORIGIN = '__query__';
 
 export interface CatalogItem {
   kind: 'field' | 'metric';
@@ -47,7 +42,7 @@ export function catalogFromDefinition(definition: DatasetDefinition): CatalogIte
   const metrics: CatalogItem[] = definition.metrics.map((metric) => ({
     kind: 'metric',
     name: metric.name,
-    label: metric.label,
+    label: metric.label || metric.name,
     type: 'number',
     origin: '__metrics__',
     metric,
@@ -55,9 +50,9 @@ export function catalogFromDefinition(definition: DatasetDefinition): CatalogIte
   const fields: CatalogItem[] = definition.fields.map((field) => ({
     kind: 'field',
     name: field.name,
-    label: field.label,
+    label: field.label || field.name,
     type: fieldColumnType(field.type),
-    origin: isCalculatedField(field) ? CALCULATED_ORIGIN : field.table,
+    origin: isCalculatedField(field) ? CALCULATED_ORIGIN : (field.table ?? QUERY_ORIGIN),
     field,
   }));
   return [...metrics, ...fields];

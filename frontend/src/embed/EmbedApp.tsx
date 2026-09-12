@@ -154,7 +154,7 @@ export function EmbedApp({ dev = false }: { dev?: boolean }) {
   }
 
   return (
-    <div className="embed-app">
+    <div className="embed-app" tabIndex={-1}>
       {dev && <div className="embed-dev">{t('dev.banner')}</div>}
       <EmbedFilterBar defs={dashboard.filters} />
       <EmbedTabBar tabs={doc.tabs} activeTabId={tabId} onSelect={setActiveTabId} />

@@ -11,6 +11,7 @@ Route::prefix('onboarding')->name('onboarding.')
     ->middleware(['auth:sanctum', 'org'])
     ->group(function (): void {
         Route::get('/', [OnboardingController::class, 'show'])->name('show');
+        Route::post('intent', [OnboardingController::class, 'intent'])->name('intent');
         Route::post('start', [OnboardingController::class, 'start'])->name('start');
         Route::post('skip', [OnboardingController::class, 'skip'])->name('skip');
         Route::post('reset', [OnboardingController::class, 'reset'])->name('reset');

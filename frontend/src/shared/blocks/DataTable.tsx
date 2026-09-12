@@ -1,4 +1,5 @@
 import { Fragment, type MouseEvent } from 'react';
+import { dataActionLabel, tableRegionLabel } from './accessibility';
 import type { BadgeItem, TableBlock, TableColumn } from './types';
 import { Icon } from './Icon';
 import { Badge } from './Badge';
@@ -110,9 +111,21 @@ export function DataTable({
     >
       {cols.map((c, ci) => {
         const v = row[c.key];
+        const isLink = c.format?.kind === 'url' || c.format?.kind === 'email';
+        const label = typeof v === 'object' && v !== null ? v.label : typeof v === 'number' ? formatNumber(v, c.format) : String(v ?? '');
+        const action = ci === 0 && onRowClick ? (
+          <button
+            type="button"
+            className="data-action"
+            aria-label={dataActionLabel([grouped ? String(row[block.groupBy!] ?? '') : '', c.label, label], index + 1)}
+            onClick={(event) => { event.stopPropagation(); onRowClick(index); }}
+          >
+            {isLink ? <Icon name="search" size={14} /> : <Cell c={c} v={v} />}
+          </button>
+        ) : null;
         return (
           <td key={ci} className={cellCls(c)}>
-            <Cell c={c} v={v} />
+            {action && !isLink ? action : <><Cell c={c} v={v} />{action}</>}
           </td>
         );
       })}
@@ -124,7 +137,12 @@ export function DataTable({
       <div className="block-head">
         <span className="block-title">{block.title}</span>
       </div>
-      <div className="tbl-scroll">
+      <div
+        className="tbl-scroll"
+        tabIndex={0}
+        role="region"
+        aria-label={tableRegionLabel('table', block.title)}
+      >
         <table className="tbl">
           <thead>
             <tr>

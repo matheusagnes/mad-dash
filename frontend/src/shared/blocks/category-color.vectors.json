@@ -1,0 +1,62 @@
+[
+  {
+    "label": "Ana",
+    "token": "var(--c-6)"
+  },
+  {
+    "label": "Bruno",
+    "token": "var(--c-2)"
+  },
+  {
+    "label": "Carla",
+    "token": "var(--c-3)"
+  },
+  {
+    "label": "Revenue",
+    "token": "var(--c-6)"
+  },
+  {
+    "label": "Orders",
+    "token": "var(--c-3)"
+  },
+  {
+    "label": "Cost",
+    "token": "var(--c-3)"
+  },
+  {
+    "label": "Margin",
+    "token": "var(--c-2)"
+  },
+  {
+    "label": "X",
+    "token": "var(--c-6)"
+  },
+  {
+    "label": "BR",
+    "token": "var(--c-2)"
+  },
+  {
+    "label": "DE",
+    "token": "var(--c-3)"
+  },
+  {
+    "label": "Receita",
+    "token": "var(--c-3)"
+  },
+  {
+    "label": "São Paulo",
+    "token": "var(--c-1)"
+  },
+  {
+    "label": "東京",
+    "token": "var(--c-2)"
+  },
+  {
+    "label": "🟢",
+    "token": "var(--c-4)"
+  },
+  {
+    "label": "",
+    "token": "var(--c-2)"
+  }
+]

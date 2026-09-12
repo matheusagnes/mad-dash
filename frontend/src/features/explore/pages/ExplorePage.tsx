@@ -23,6 +23,8 @@ import { useWidget } from '@/features/widgets/queries';
 import { Button } from '@/shared/ui/button';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { ResultStage } from '../components/ResultStage';
+import { GuidedQuestions } from '../components/GuidedQuestions';
+import { QuestionSummary } from '../components/QuestionSummary';
 import { SaveQuestionDialog } from '../components/SaveQuestionDialog';
 import { SourcePicker } from '../components/SourcePicker';
 import { StepAdders } from '../components/StepAdders';
@@ -32,7 +34,13 @@ import { detailQuestion, filterStepsFromHit } from '../lib/drill-steps';
 import { questionFromWidget } from '../lib/from-widget';
 import { stashHandoff } from '../lib/handoff';
 import { isQuestionRunnable, questionKind, saveSpec } from '../lib/question-spec';
-import { encodeQuestion, decodeQuestion, loadSession, QUESTION_PARAM, saveSession } from '../lib/url-state';
+import {
+  encodeQuestion,
+  decodeQuestion,
+  loadSession,
+  QUESTION_PARAM,
+  saveSession,
+} from '../lib/url-state';
 import { fallbackViz } from '../lib/viz-compat';
 import { useExploreCatalog, useExplorePreview } from '../queries';
 import { nextStepId, useExploreStore } from '../store';
@@ -58,6 +66,13 @@ export function ExplorePage() {
 
   useEffect(() => {
     if (restored.current) return;
+
+    // An explicit creation action must never restore an unrelated old question.
+    if (searchParams.get('new') === '1') {
+      restored.current = true;
+      hydrate(emptyQuestion());
+      return;
+    }
 
     const token = searchParams.get(QUESTION_PARAM);
     const fromLink = decodeQuestion(token);
@@ -110,7 +125,7 @@ export function ExplorePage() {
         const next = new URLSearchParams(params);
         next.set(QUESTION_PARAM, token);
         // The seeding params did their job; the token now carries everything.
-        for (const key of ['model', 'datasource', 'table', 'widget']) next.delete(key);
+        for (const key of ['model', 'datasource', 'table', 'widget', 'new']) next.delete(key);
         return next;
       },
       { replace: true },
@@ -187,7 +202,9 @@ export function ExplorePage() {
       name: catalog.sourceName ?? '',
       spec: saveSpec(question),
     });
-    void navigate(`/widgets/new?kind=${questionKind(question)}&dataset=${datasetUlid}&from=explore`);
+    void navigate(
+      `/widgets/new?kind=${questionKind(question)}&dataset=${datasetUlid}&from=explore`,
+    );
   };
 
   if (widgetUlid !== null && widgetQuery.isPending) {
@@ -251,9 +268,28 @@ export function ExplorePage() {
       </header>
 
       <StepTrail question={question} catalog={catalog.items} sourceName={catalog.sourceName} />
+      {runnable && !catalog.isPending && !catalog.isError && (
+        <QuestionSummary question={question} catalog={catalog.items} />
+      )}
+
+      {!runnable && !catalog.isPending && !catalog.isError && (
+        <GuidedQuestions
+          key={JSON.stringify(question.source)}
+          question={question}
+          catalog={catalog.items}
+        />
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <StepAdders question={question} catalog={catalog.items} />
+        {runnable && !catalog.isError && (
+          <GuidedQuestions
+            key={JSON.stringify(question.source)}
+            question={question}
+            catalog={catalog.items}
+            compact
+          />
+        )}
         <VizSwitcher question={question} columns={catalog.columns} onPick={store.setViz} />
       </div>
 

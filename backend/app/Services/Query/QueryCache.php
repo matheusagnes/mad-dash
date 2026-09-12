@@ -51,6 +51,9 @@ class QueryCache
      *                                 back the previous zone's buckets. Always
      *                                 present in the hashed payload (as null when
      *                                 unset) so the composition stays total.
+     * @param  string|null  $rowScopeFingerprint  trusted scope identity resolved
+     *                                            BEFORE lookup; null preserves
+     *                                            existing unscoped cache keys
      */
     public function key(
         int $dataSourceId,
@@ -61,10 +64,13 @@ class QueryCache
         int $limit,
         string $dialect,
         ?string $timezone = null,
+        ?string $rowScopeFingerprint = null,
     ): string {
         ksort($resolvedParams);
 
-        return self::KEY_PREFIX.sha1(Json::canonical([
+        $ingredients = [
+            // Cached payloads contain automatic colors; bypass positional-color entries.
+            'renderContract' => 'category-colors-v1',
             'dataSourceId' => $dataSourceId,
             'kind' => $kind,
             'specHash' => $specHash,
@@ -73,7 +79,12 @@ class QueryCache
             'limit' => $limit,
             'dialect' => $dialect,
             'timezone' => $timezone,
-        ]));
+        ];
+        if ($rowScopeFingerprint !== null) {
+            $ingredients['rowScope'] = $rowScopeFingerprint;
+        }
+
+        return self::KEY_PREFIX.sha1(Json::canonical($ingredients));
     }
 
     /**

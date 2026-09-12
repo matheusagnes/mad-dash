@@ -8,7 +8,13 @@ import { MemoryRouter } from 'react-router';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import i18n from '@/app/i18n';
 import { useUiStore } from '@/app/ui-store';
-import { SidebarDrawer } from './Sidebar';
+import { Sidebar, SidebarDrawer } from './Sidebar';
+import { TooltipProvider } from '@/shared/ui/tooltip';
+
+Element.prototype.hasPointerCapture ??= () => false;
+Element.prototype.setPointerCapture ??= () => {};
+Element.prototype.releasePointerCapture ??= () => {};
+Element.prototype.scrollIntoView ??= () => {};
 
 function renderDrawer() {
   return render(
@@ -25,7 +31,42 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
-  useUiStore.setState({ mobileNavOpen: false });
+  useUiStore.setState({ mobileNavOpen: false, sidebarCollapsed: false });
+});
+
+describe('Collapsed sidebar', () => {
+  it('makes every grouped destination reachable with the keyboard and restores focus on Escape', async () => {
+    const user = userEvent.setup();
+    useUiStore.setState({ sidebarCollapsed: true });
+    render(
+      <MemoryRouter initialEntries={['/models']}>
+        <TooltipProvider>
+          <Sidebar />
+        </TooltipProvider>
+      </MemoryRouter>,
+    );
+    const data = screen.getByRole('button', { name: 'Dados' });
+    data.focus();
+    await user.keyboard('{Enter}');
+    for (const name of ['Modelos', 'Conexões', 'Linhagem']) {
+      expect(screen.getByRole('menuitem', { name })).toBeVisible();
+    }
+    expect(screen.getByRole('menuitem', { name: 'Modelos' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await user.keyboard('{Escape}');
+    expect(data).toHaveFocus();
+
+    await user.click(screen.getByRole('button', { name: 'Mais' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Lixeira' }));
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Mais' }));
+    expect(screen.getByRole('menuitem', { name: 'Lixeira' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+  });
 });
 
 describe('SidebarDrawer', () => {
@@ -34,22 +75,22 @@ describe('SidebarDrawer', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('opens as a modal dialog carrying the full navigation', () => {
+  it('groups data and maintenance tools below the primary destinations', async () => {
     useUiStore.setState({ mobileNavOpen: true });
     renderDrawer();
 
     const drawer = screen.getByRole('dialog');
     expect(drawer).toBeInTheDocument();
-    for (const label of [
-      'Dashboards',
-      'Widgets',
-      'Modelos',
-      'Conexões',
-      'Lixeira',
-      'Configurações',
-    ]) {
+    for (const label of ['Início', 'Dashboards', 'Análises', 'Configurações']) {
       expect(screen.getByRole('link', { name: label })).toBeInTheDocument();
     }
+    expect(screen.getByRole('link', { name: 'Conexões' })).not.toBeVisible();
+    const user = userEvent.setup();
+    await user.click(screen.getByText('Dados', { exact: true }));
+    expect(screen.getByRole('link', { name: 'Conexões' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Modelos' })).toBeInTheDocument();
+    await user.click(screen.getByText('Mais', { exact: true }));
+    expect(screen.getByRole('link', { name: 'Lixeira' })).toBeVisible();
   });
 
   it('closes when a destination is picked', async () => {
@@ -57,7 +98,7 @@ describe('SidebarDrawer', () => {
     useUiStore.setState({ mobileNavOpen: true });
     renderDrawer();
 
-    await user.click(screen.getByRole('link', { name: 'Widgets' }));
+    await user.click(screen.getByRole('link', { name: 'Análises' }));
     expect(useUiStore.getState().mobileNavOpen).toBe(false);
   });
 

@@ -5,11 +5,14 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToOrganization;
 use App\Models\Concerns\HasUlid;
 use App\Models\Concerns\TracksDeleter;
+use App\Services\Access\AccessPolicy;
 use App\Services\Query\QueryCache;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 /**
  * A connection to a CLIENT database (mysql|pgsql|sqlite|sqlsrv|clickhouse|bigquery|
@@ -59,6 +62,7 @@ class DataSource extends Model
             'ssh_use_key' => 'boolean',
             'read_only' => 'boolean',
             'restricted' => 'boolean',
+            'row_security_enabled' => 'boolean',
             'port' => 'integer',
             'ssh_port' => 'integer',
             'options' => 'array',
@@ -72,6 +76,15 @@ class DataSource extends Model
 
     protected static function booted(): void
     {
+        static::saved(function (DataSource $source): void {
+            if ($source->row_security_enabled && ($source->wasRecentlyCreated || $source->wasChanged('row_security_enabled'))) {
+                // Removing the last protected connector must not silently
+                // reopen unreviewed aliases. Disabling organization enforcement
+                // is a separate administrative decision.
+                DB::table('organizations')->where('id', $source->organization_id)
+                    ->where('row_security_enforced', false)->update(['row_security_enforced' => true]);
+            }
+        });
         // Result-cache invalidation: an updated connection may point at
         // different data (host/database/engine edits), so every cached render
         // over this source is flushed.
@@ -137,6 +150,7 @@ class DataSource extends Model
     {
         return [
             'ulid' => $this->ulid,
+            'permissions' => app(AccessPolicy::class)->permissionsFor(Auth::user(), $this),
             'name' => $this->name,
             'engine' => $this->engine,
             'mode' => $this->mode,

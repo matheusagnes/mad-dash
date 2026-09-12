@@ -18,9 +18,8 @@ use Illuminate\Validation\Rule;
  *   GET /api/v1/query-runs/stats    admin performance rollup
  *
  * The list is open to every member and shows THEIR OWN runs; an admin or owner
- * sees the whole organization. That single rule is what makes the detail
- * endpoint safe to serve the executed statement on — see the QueryRunService
- * docblock for the full "the API never returns SQL" reasoning, and note that
+ * sees the whole organization. Details also follow current row-access and
+ * connection-review restrictions — see the QueryRunService docblock, and note that
  * neither list nor stats ever selects the column.
  *
  * `stats` sits before `{id}` so the literal segment wins over the numeric

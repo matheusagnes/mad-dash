@@ -6,12 +6,14 @@ use App\Exceptions\ApiException;
 use App\Models\AccessGrant;
 use App\Models\Collection;
 use App\Models\DataSource;
+use App\Models\GroupAccessGrant;
 use App\Models\User;
 use App\Support\ErrorCodes;
 use App\Support\TenantContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Granular permissions, read side. Two subjects can be RESTRICTED — a data
@@ -249,7 +251,123 @@ class AccessPolicy
             ->map(fn ($id) => (int) $id)
             ->all();
 
-        return array_values(array_diff($restricted, $granted));
+        $groupGranted = $user === null ? [] : GroupAccessGrant::query()
+            ->where('subject_type', $subjectType)->whereIn('subject_id', $restricted)
+            ->whereIn('access_group_id', DB::table('access_group_members')
+                ->join('organization_user', function ($join): void {
+                    $join->on('organization_user.organization_id', '=', 'access_group_members.organization_id')
+                        ->on('organization_user.user_id', '=', 'access_group_members.user_id');
+                })
+                ->where('access_group_members.organization_id', app(TenantContext::class)->organizationId())
+                ->where('access_group_members.user_id', $user->id)
+                ->whereNull('organization_user.deactivated_at')->select('access_group_id'))
+            ->pluck('subject_id')->map(fn ($id) => (int) $id)->all();
+
+        return array_values(array_diff($restricted, $granted, $groupGranted));
+    }
+
+    public const PERMISSIONS = ['view', 'edit', 'manage'];
+
+    /** Organization roles remain the ceiling; resource grants only narrow it. */
+    public function canEditResource(?User $user, Model $resource): bool
+    {
+        if ((int) $resource->getAttribute('organization_id') !== app(TenantContext::class)->organizationId() || ! $this->isEditor($user)) {
+            return false;
+        }
+        if ($resource instanceof DataSource || $resource instanceof Collection) {
+            return $this->allows($user, $resource, 'edit');
+        }
+
+        return $this->canSeeItem($user, $resource)
+            && $this->canEditCollectionId($user, $resource->getAttribute('collection_id'));
+    }
+
+    public function canManageResource(?User $user, Model $resource): bool
+    {
+        return (int) $resource->getAttribute('organization_id') === app(TenantContext::class)->organizationId()
+            && $this->isEditor($user) && ($resource instanceof DataSource || $resource instanceof Collection)
+            && $this->allows($user, $resource, 'manage');
+    }
+
+    public function canEditCollectionId(?User $user, ?int $id): bool
+    {
+        if ($id === null) {
+            return $this->isEditor($user);
+        }
+        $collection = Collection::query()->find($id);
+
+        return $collection !== null && $this->allows($user, $collection, 'edit') && $this->isEditor($user);
+    }
+
+    public function permissionsFor(?User $user, Model $resource): array
+    {
+        return app(ResourceCapabilities::class)->for($user, $resource);
+    }
+
+    public function assertResourceEditable(?User $user, Model $resource): void
+    {
+        if ($resource instanceof DataSource) {
+            $this->assertDataSourceVisible($user, $resource);
+        } elseif ($resource instanceof Collection) {
+            if (! $this->canSeeCollectionId($user, (int) $resource->id)) {
+                $this->notFound(Collection::class);
+            }
+        } else {
+            $this->assertItemVisible($user, $resource);
+        }
+        if (! $this->canEditResource($user, $resource)) {
+            throw new ApiException(ErrorCodes::AUTH_FORBIDDEN, 'This resource is read-only for you.', 403,
+                ['requiredPermission' => 'edit']);
+        }
+    }
+
+    public function assertResourceManageable(?User $user, Model $resource): void
+    {
+        $this->assertResourceEditable($user, $resource);
+        if (! $this->canManageResource($user, $resource)) {
+            throw new ApiException(ErrorCodes::AUTH_FORBIDDEN, 'Managing access requires a manage grant.', 403,
+                ['requiredPermission' => 'manage']);
+        }
+    }
+
+    public function assertCollectionEditable(?User $user, ?int $id): void
+    {
+        if ($id !== null) {
+            $this->assertResourceEditable($user, Collection::query()->findOrFail($id));
+        }
+    }
+
+    private function isEditor(?User $user): bool
+    {
+        $organization = app(TenantContext::class)->organization();
+
+        return $organization !== null && $user !== null
+            && in_array($user->roleIn($organization), ['editor', 'admin', 'owner'], true);
+    }
+
+    /** Highest applicable direct/group grant wins; open resources allow editing, not delegation. */
+    private function allows(?User $user, Model $resource, string $permission): bool
+    {
+        if ($this->isPrivileged($user)) {
+            return true;
+        }
+        if ($user === null) {
+            return false;
+        }
+        if (! $resource->restricted && $permission === 'edit') {
+            return true;
+        }
+        $levels = $permission === 'manage' ? ['manage'] : ['edit', 'manage'];
+        $type = $resource instanceof DataSource ? AccessGrant::SUBJECT_DATASOURCE : AccessGrant::SUBJECT_COLLECTION;
+        if (AccessGrant::query()->where('subject_type', $type)->where('subject_id', $resource->id)
+            ->where('user_id', $user->id)->whereIn('permission', $levels)->exists()) {
+            return true;
+        }
+
+        return GroupAccessGrant::query()->where('subject_type', $type)->where('subject_id', $resource->id)
+            ->whereIn('permission', $levels)->whereIn('access_group_id', DB::table('access_group_members')
+            ->where('organization_id', app(TenantContext::class)->organizationId())->where('user_id', $user->id)
+            ->select('access_group_id'))->exists();
     }
 
     /** @param  class-string<Model>  $model */

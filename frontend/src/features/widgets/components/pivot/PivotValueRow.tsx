@@ -11,20 +11,24 @@
  */
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { GripVertical, TriangleAlert, X } from 'lucide-react';
+import { GripVertical, TriangleAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { Dataset } from '@/features/datasets/types';
 import { cn } from '@/lib/cn';
 import { useBuilderStore } from '../../builder-store';
+import { catalogFromDefinition } from '../../lib/model-fields';
+import { PivotEntryActions } from './PivotEntryActions';
 import { metricInfo } from '../model/metric-info';
 
 export function PivotRowShell({
   sortableId,
   missing,
+  label,
   children,
 }: {
   sortableId: string;
   missing: boolean;
+  label: string;
   children: React.ReactNode;
 }) {
   const { t } = useTranslation('builder');
@@ -43,8 +47,8 @@ export function PivotRowShell({
       <div className="flex items-center gap-1.5">
         <button
           type="button"
-          className="cursor-grab text-muted-foreground"
-          aria-label={t('wells.reorder')}
+          className="flex h-8 w-6 shrink-0 cursor-grab items-center justify-center rounded text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+          aria-label={t('pivot.actions.drag', { name: label })}
           {...s.attributes}
           {...s.listeners}
         >
@@ -64,14 +68,13 @@ export function PivotRowShell({
 
 export function PivotValueRow({ id, dataset }: { id: string; dataset: Dataset | null }) {
   const { t } = useTranslation('builder');
-  const store = useBuilderStore();
   const value = useBuilderStore((s) => s.draft.pivot.values.find((v) => v.id === id));
   if (!value) return null;
 
   const info = metricInfo(value.metric, dataset);
 
   return (
-    <PivotRowShell sortableId={`prow:values:${id}`} missing={info.missing}>
+    <PivotRowShell sortableId={`prow:values:${id}`} missing={info.missing} label={info.label}>
       <span aria-hidden className="font-mono text-xs text-primary">
         Σ
       </span>
@@ -84,14 +87,18 @@ export function PivotValueRow({ id, dataset }: { id: string; dataset: Dataset | 
           fx
         </span>
       )}
-      <button
-        type="button"
-        onClick={() => store.removePivotValue(id)}
-        aria-label={t('wells.remove', { name: info.label })}
-        className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
-      >
-        <X aria-hidden className="h-3 w-3" />
-      </button>
+      <PivotEntryActions
+        zone="values"
+        id={id}
+        label={info.label}
+        item={
+          dataset
+            ? (catalogFromDefinition(dataset.definition).find(
+                (item) => item.name === value.metric,
+              ) ?? null)
+            : null
+        }
+      />
     </PivotRowShell>
   );
 }

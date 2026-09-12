@@ -1,77 +1,90 @@
-/**
- * The "Acesso" panel shared by the connection form and the collection dialog:
- * one switch ("restrict access") plus a member multi-select, saved with a
- * single PUT.
- *
- * It SELF-GATES on the caller's role — it renders nothing at all for a member
- * below admin, and its two supporting queries stay disabled — so a parent can
- * mount it unconditionally. That is a convenience, never a security boundary:
- * the endpoints behind it are `org.role:admin` server-side.
- *
- * Draft state falls back to the server answer instead of being copied into it
- * by an effect, so a refetch that lands mid-edit never clobbers what the admin
- * is typing, and a successful save simply drops the draft.
- */
 import { Lock } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCurrentRole, useOrganizationMembers } from '@/features/organizations/queries';
-import { ApiError } from '@/lib/http';
 import { Button } from '@/shared/ui/button';
 import { Checkbox } from '@/shared/ui/checkbox';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { toast } from '@/shared/ui/sonner';
 import { Switch } from '@/shared/ui/switch';
+import { useAccessGroups } from '../groups';
 import { useAccess, useUpdateAccess } from '../queries';
-import type { AccessSubject } from '../types';
+import type { AccessPermission, AccessSubject } from '../types';
 
-export function AccessSection({ subject, ulid }: { subject: AccessSubject; ulid: string }) {
+export function AccessSection({
+  subject,
+  ulid,
+  canManageAccess,
+}: {
+  subject: AccessSubject;
+  ulid: string;
+  canManageAccess?: boolean;
+}) {
   const { t } = useTranslation('common');
   const { isAdmin } = useCurrentRole();
-
-  const access = useAccess(subject, ulid, isAdmin);
-  const members = useOrganizationMembers(isAdmin);
+  const enabled = canManageAccess ?? isAdmin;
+  const access = useAccess(subject, ulid, enabled);
+  const members = useOrganizationMembers(enabled);
+  const groups = useAccessGroups(enabled && isAdmin);
   const save = useUpdateAccess(subject, ulid);
-
-  // null = "follow the server"; anything else is an unsaved edit.
   const [draftRestricted, setDraftRestricted] = useState<boolean | null>(null);
-  const [draftGranted, setDraftGranted] = useState<string[] | null>(null);
-
-  if (!isAdmin) return null;
-
-  const serverRestricted = access.data?.restricted ?? false;
-  const serverGranted = (access.data?.members ?? []).map((member) => member.ulid);
-
-  const restricted = draftRestricted ?? serverRestricted;
-  const granted = draftGranted ?? serverGranted;
-
+  const [draftUsers, setDraftUsers] = useState<string[] | null>(null);
+  const [draftGroups, setDraftGroups] = useState<string[] | null>(null);
+  const [userLevels, setUserLevels] = useState<Record<string, AccessPermission>>({});
+  const [groupLevels, setGroupLevels] = useState<Record<string, AccessPermission>>({});
+  if (!enabled) return null;
+  const state = access.data;
+  const restricted = draftRestricted ?? state?.restricted ?? false;
+  const serverUsers = state?.members.map((member) => member.ulid) ?? [];
+  const serverGroups = state?.groups?.map((group) => group.ulid) ?? [];
+  const users = draftUsers ?? serverUsers;
+  const selectedGroups = draftGroups ?? serverGroups;
+  const availableGroups = isAdmin ? groups.data : state?.availableGroups;
+  const userLevel = (id: string) =>
+    userLevels[id] ?? state?.members.find((member) => member.ulid === id)?.permission ?? 'edit';
+  const groupLevel = (id: string) =>
+    groupLevels[id] ?? state?.groups?.find((group) => group.ulid === id)?.permission ?? 'edit';
+  const changed = (current: string[], initial: string[]) =>
+    current.length !== initial.length || current.some((id) => !initial.includes(id));
   const dirty =
-    restricted !== serverRestricted ||
-    granted.length !== serverGranted.length ||
-    granted.some((memberUlid) => !serverGranted.includes(memberUlid));
-
-  const toggleMember = (memberUlid: string) => {
-    setDraftGranted(
-      granted.includes(memberUlid)
-        ? granted.filter((current) => current !== memberUlid)
-        : [...granted, memberUlid],
+    restricted !== state?.restricted ||
+    changed(users, serverUsers) ||
+    changed(selectedGroups, serverGroups) ||
+    users.some(
+      (id) =>
+        userLevel(id) !==
+        (state?.members.find((member) => member.ulid === id)?.permission ?? 'edit'),
+    ) ||
+    selectedGroups.some(
+      (id) =>
+        groupLevel(id) !==
+        (state?.groups?.find((group) => group.ulid === id)?.permission ?? 'edit'),
     );
-  };
-
-  const submit = () => {
+  const toggle = (ids: string[], id: string) =>
+    ids.includes(id) ? ids.filter((value) => value !== id) : [...ids, id];
+  const ready =
+    members.isSuccess && availableGroups !== undefined && (!isAdmin || groups.isSuccess);
+  const submit = () =>
     save.mutate(
-      { restricted, userIds: restricted ? granted : [] },
+      {
+        restricted,
+        userIds: users,
+        groupIds: selectedGroups,
+        userPermissions: Object.fromEntries(users.map((id) => [id, userLevel(id)])),
+        groupPermissions: Object.fromEntries(selectedGroups.map((id) => [id, groupLevel(id)])),
+      },
       {
         onSuccess: () => {
           setDraftRestricted(null);
-          setDraftGranted(null);
+          setDraftUsers(null);
+          setDraftGroups(null);
+          setUserLevels({});
+          setGroupLevels({});
           toast.success(t('access.saved'));
         },
-        onError: (error) => toast.error(error instanceof ApiError ? error.message : String(error)),
+        onError: () => toast.error(t('access.groups.saveFailed')),
       },
     );
-  };
-
   return (
     <section
       aria-labelledby={`access-title-${ulid}`}
@@ -80,75 +93,166 @@ export function AccessSection({ subject, ulid }: { subject: AccessSubject; ulid:
       <div className="flex items-start gap-3">
         <Lock aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
         <div className="min-w-0 flex-1">
-          <h2 id={`access-title-${ulid}`} className="text-sm font-semibold text-foreground">
+          <h2 id={`access-title-${ulid}`} className="text-sm font-semibold">
             {t('access.title')}
           </h2>
           <p className="text-xs text-muted-foreground">{t('access.description')}</p>
         </div>
       </div>
-
-      {access.isPending && <Skeleton className="h-20 w-full" aria-hidden />}
-
-      {access.isError && (
-        <p role="alert" className="text-sm font-medium text-destructive">
-          {t('access.loadFailed')}
-        </p>
+      {access.isPending && <Skeleton className="h-20 w-full" />}
+      {(access.isError || members.isError || (isAdmin && groups.isError)) && (
+        <div role="alert" className="text-sm text-destructive">
+          <p>{t('access.loadFailed')}</p>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              void access.refetch();
+              void members.refetch();
+              if (isAdmin) void groups.refetch();
+            }}
+          >
+            {t('access.groups.retry')}
+          </Button>
+        </div>
       )}
-
       {access.isSuccess && (
         <>
           <label className="flex items-center justify-between gap-4">
             <span className="flex flex-col">
-              <span className="text-sm font-medium text-foreground">{t('access.restrict')}</span>
+              <span className="text-sm font-medium">{t('access.restrict')}</span>
               <span className="text-xs text-muted-foreground">{t('access.restrictHint')}</span>
             </span>
-            <Switch checked={restricted} onCheckedChange={setDraftRestricted} />
+            <Switch
+              checked={restricted}
+              disabled={save.isPending}
+              onCheckedChange={setDraftRestricted}
+            />
           </label>
-
           {restricted && (
-            <div className="flex flex-col gap-2">
-              <span className="text-sm font-medium text-foreground">{t('access.members')}</span>
-
-              {members.isPending && <Skeleton className="h-16 w-full" aria-hidden />}
-
-              {members.isSuccess &&
-                (members.data.length === 0 ? (
-                  <p className="text-xs text-muted-foreground">{t('access.membersEmpty')}</p>
-                ) : (
-                  <ul className="max-h-56 overflow-y-auto rounded-md border border-border">
+            <>
+              <p className="text-xs text-muted-foreground">
+                {t(subject === 'datasources' ? 'access.levels.sourceHint' : 'access.levels.hint')}
+              </p>
+              <fieldset className="flex min-w-0 flex-col gap-2" disabled={save.isPending}>
+                <legend className="mb-2 text-sm font-medium">{t('access.members')}</legend>
+                {members.isPending && <Skeleton className="h-16 w-full" />}
+                {members.isSuccess && (
+                  <ul className="max-h-64 overflow-y-auto rounded-md border">
                     {members.data.map((member) => (
-                      <li key={member.ulid} className="border-b border-border last:border-b-0">
-                        <label className="flex cursor-pointer items-center gap-3 px-3 py-2 hover:bg-accent">
+                      <li
+                        key={member.ulid}
+                        className="flex flex-wrap items-center gap-2 border-b p-3 last:border-b-0"
+                      >
+                        <label className="flex min-w-36 flex-1 cursor-pointer items-center gap-3">
                           <Checkbox
-                            checked={granted.includes(member.ulid)}
-                            onCheckedChange={() => toggleMember(member.ulid)}
+                            checked={users.includes(member.ulid)}
+                            onCheckedChange={() => setDraftUsers(toggle(users, member.ulid))}
                           />
                           <span className="min-w-0 flex-1">
-                            <span className="block truncate text-sm text-foreground">
-                              {member.name}
-                            </span>
+                            <span className="block truncate text-sm">{member.name}</span>
                             <span className="block truncate text-xs text-muted-foreground">
                               {member.email}
                             </span>
                           </span>
                         </label>
+                        {users.includes(member.ulid) && (
+                          <PermissionSelect
+                            name={member.name}
+                            value={userLevel(member.ulid)}
+                            onChange={(value) =>
+                              setUserLevels({ ...userLevels, [member.ulid]: value })
+                            }
+                          />
+                        )}
                       </li>
                     ))}
                   </ul>
-                ))}
-
-              {/* Admins and owners are never listed: they always see everything. */}
+                )}
+              </fieldset>
+              <fieldset className="flex min-w-0 flex-col gap-2" disabled={save.isPending}>
+                <legend className="mb-2 text-sm font-medium">{t('access.groups.title')}</legend>
+                {!availableGroups && <Skeleton className="h-16 w-full" />}
+                {availableGroups?.length === 0 && (
+                  <p className="text-xs text-muted-foreground">{t('access.groups.empty')}</p>
+                )}
+                <ul className="max-h-64 overflow-y-auto rounded-md border">
+                  {availableGroups?.map((group) => (
+                    <li
+                      key={group.ulid}
+                      className="flex flex-wrap items-center gap-2 border-b p-3 last:border-b-0"
+                    >
+                      <label className="flex min-w-36 flex-1 cursor-pointer items-center gap-3">
+                        <Checkbox
+                          checked={selectedGroups.includes(group.ulid)}
+                          onCheckedChange={() => setDraftGroups(toggle(selectedGroups, group.ulid))}
+                        />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm">{group.name}</span>
+                          <span className="block text-xs text-muted-foreground">
+                            {t('access.groups.memberCount', { count: group.members.length })}
+                          </span>
+                        </span>
+                      </label>
+                      {selectedGroups.includes(group.ulid) && (
+                        <PermissionSelect
+                          name={group.name}
+                          value={groupLevel(group.ulid)}
+                          onChange={(value) =>
+                            setGroupLevels({ ...groupLevels, [group.ulid]: value })
+                          }
+                        />
+                      )}
+                    </li>
+                  ))}
+                </ul>
+                {isAdmin && (
+                  <a className="text-sm text-primary underline" href="/settings/team#access-groups">
+                    {t('access.groups.manage')}
+                  </a>
+                )}
+              </fieldset>
               <p className="text-xs text-muted-foreground">{t('access.adminsAlwaysSee')}</p>
-            </div>
+            </>
           )}
-
           <div className="flex justify-end">
-            <Button type="button" size="sm" disabled={!dirty || save.isPending} onClick={submit}>
+            <Button
+              type="button"
+              size="sm"
+              disabled={!dirty || !ready || save.isPending}
+              onClick={submit}
+            >
               {t('access.save')}
             </Button>
           </div>
         </>
       )}
     </section>
+  );
+}
+
+function PermissionSelect({
+  name,
+  value,
+  onChange,
+}: {
+  name: string;
+  value: AccessPermission;
+  onChange: (value: AccessPermission) => void;
+}) {
+  const { t } = useTranslation('common');
+  return (
+    <select
+      aria-label={t('access.levels.for', { name })}
+      className="h-9 max-w-full rounded-md border bg-background px-2 text-sm"
+      value={value}
+      onChange={(event) => onChange(event.target.value as AccessPermission)}
+    >
+      {(['view', 'edit', 'manage'] as const).map((level) => (
+        <option key={level} value={level}>
+          {t(`access.levels.${level}`)}
+        </option>
+      ))}
+    </select>
   );
 }

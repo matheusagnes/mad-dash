@@ -1,0 +1,103 @@
+import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { HttpResponse, http } from 'msw';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import i18n from '@/app/i18n';
+import { makeMembership, renderWithProviders } from '@/features/settings/__tests__/test-utils';
+import { setupTestServer } from '@/test/msw';
+import { SettingsPage } from './settings';
+
+vi.mock('@/features/access/components/GroupsPanel', () => ({ GroupsPanel: () => 'Groups panel' }));
+vi.mock('@/features/access/components/DataAccessInventoryPanel', () => ({
+  DataAccessInventoryPanel: () => 'Data access inventory',
+}));
+vi.mock('@/features/organization/components/MembersPanel', () => ({
+  MembersPanel: () => 'Members panel',
+}));
+vi.mock('@/features/organization/components/InvitationsPanel', () => ({
+  InvitationsPanel: () => 'Invitations panel',
+}));
+vi.mock('@/features/settings/components/OrganizationPanel', () => ({
+  OrganizationPanel: () => 'Organization panel',
+}));
+vi.mock('@/features/notifications/components/ChannelsPanel', () => ({
+  ChannelsPanel: () => 'Delivery panel',
+}));
+vi.mock('@/features/settings/components/ModelsAsCodePanel', () => ({
+  ModelsAsCodePanel: () => 'Models code panel',
+}));
+vi.mock('@/features/integrations/EmbedIntegrationPanel', () => ({
+  EmbedIntegrationPanel: () => <div>Embed integration panel</div>,
+}));
+vi.mock('@/features/solutions/SolutionPackagesPanel', () => ({
+  SolutionPackagesPanel: () => <div>Solution packages panel</div>,
+}));
+vi.mock('@/features/mcp/components/McpPanel', () => ({ McpPanel: () => 'MCP panel' }));
+vi.mock('@/features/settings/components/sso/SsoPanel', () => ({ SsoPanel: () => 'SSO panel' }));
+vi.mock('@/features/settings/components/CachePolicyPanel', () => ({
+  CachePolicyPanel: () => 'Cache panel',
+}));
+vi.mock('@/features/usage/components/UsagePanel', () => ({ UsagePanel: () => 'Usage panel' }));
+vi.mock('@/features/query-history/components/QueryPerformancePanel', () => ({
+  QueryPerformancePanel: () => 'Performance panel',
+}));
+vi.mock('@/features/metadata/components/MetadataPanel', () => ({
+  MetadataPanel: () => 'Metadata panel',
+}));
+
+const server = setupTestServer();
+beforeAll(async () => {
+  await i18n.changeLanguage('pt-BR');
+});
+
+describe('addressable settings', () => {
+  it('opens the data access inventory for administrators and guards editor deep links', async () => {
+    server.use(
+      http.get('*/api/v1/auth/me', () => HttpResponse.json({ data: makeMembership('admin') })),
+    );
+    const view = renderWithProviders(<SettingsPage />, { route: '/settings/data-access' });
+    expect(await screen.findByText('Data access inventory')).toBeInTheDocument();
+    expect(screen.queryByText(/Members panel/)).not.toBeInTheDocument();
+    view.unmount();
+    server.use(
+      http.get('*/api/v1/auth/me', () => HttpResponse.json({ data: makeMembership('editor') })),
+    );
+    renderWithProviders(<SettingsPage />, { route: '/settings/data-access' });
+    expect(await screen.findByText('Seção indisponível')).toBeInTheDocument();
+    expect(screen.queryByText('Data access inventory')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Acesso aos dados' })).not.toBeInTheDocument();
+  });
+  it('opens the requested admin section and navigates without mounting unrelated panels', async () => {
+    server.use(
+      http.get('*/api/v1/auth/me', () => HttpResponse.json({ data: makeMembership('admin') })),
+    );
+    renderWithProviders(<SettingsPage />, { route: '/settings/operations' });
+    expect(await screen.findByText(/Cache panel/)).toBeInTheDocument();
+    expect(screen.queryByText(/Members panel/)).not.toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole('link', { name: 'Equipe e acesso' }));
+    expect(await screen.findByText(/Members panel/)).toBeInTheDocument();
+    expect(screen.queryByText(/Cache panel/)).not.toBeInTheDocument();
+  });
+
+  it('does not mount an admin section reached through a viewer deep link', async () => {
+    server.use(
+      http.get('*/api/v1/auth/me', () => HttpResponse.json({ data: makeMembership('viewer') })),
+    );
+    renderWithProviders(<SettingsPage />, { route: '/settings/team' });
+    expect(await screen.findByText('Seção indisponível')).toBeInTheDocument();
+    expect(screen.queryByText(/Members panel/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Equipe e acesso' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Organização' })).toBeInTheDocument();
+  });
+
+  it('preserves models-as-code access for editors without exposing administrator integrations', async () => {
+    server.use(
+      http.get('*/api/v1/auth/me', () => HttpResponse.json({ data: makeMembership('editor') })),
+    );
+    renderWithProviders(<SettingsPage />, { route: '/settings/integrations' });
+    expect(await screen.findByText('Models code panel')).toBeInTheDocument();
+    expect(screen.getByText('Solution packages panel')).toBeInTheDocument();
+    expect(screen.queryByText('SSO panel')).not.toBeInTheDocument();
+    expect(screen.queryByText('MCP panel')).not.toBeInTheDocument();
+  });
+});

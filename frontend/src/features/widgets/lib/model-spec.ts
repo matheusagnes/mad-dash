@@ -19,6 +19,7 @@ import type {
   ModelFilterSpec,
   ModelOrderBy,
   ModelWidgetSpec,
+  PeriodGoal,
   WidgetParam,
 } from '../types';
 
@@ -54,6 +55,7 @@ export interface ModelFilterDraft {
 }
 
 export interface ModelDraft {
+  goal?: PeriodGoal;
   datasetUlid: string | null;
   dimensions: ModelDimensionDraft[];
   metrics: ModelMetricDraft[];
@@ -75,6 +77,7 @@ export const emptyModel = (): ModelDraft => ({
 
 /** ≥1 dimension OR ≥1 metric — the model preview/save gate. */
 export function isModelRunnable(model: ModelDraft): boolean {
+  if (model.goal && (model.dimensions.length !== 0 || model.metrics.length !== 1)) return false;
   return model.dimensions.length > 0 || model.metrics.length > 0;
 }
 
@@ -118,7 +121,11 @@ export function compileFilter(filter: ModelFilterDraft): ModelFilterSpec | null 
       .map((v) => coerceScalar(v, filter.fieldType));
     return values.length === 0 ? null : { field: filter.field, op: filter.op, value: values };
   }
-  return { field: filter.field, op: filter.op, value: coerceScalar(filter.value, filter.fieldType) };
+  return {
+    field: filter.field,
+    op: filter.op,
+    value: coerceScalar(filter.value, filter.fieldType),
+  };
 }
 
 /** Wire filters from draft rows — incomplete rows pruned (never block preview). */
@@ -155,6 +162,7 @@ export function modelDraftSpec(
   const params = paramsFromFilterDrafts(model.filters);
 
   return {
+    ...(model.goal ? { goal: model.goal } : {}),
     query: {
       dimensions: model.dimensions.map((d) => ({
         field: d.field,
@@ -228,6 +236,10 @@ export function hydrateModelDraft(
     typeof style.labels === 'object' && style.labels !== null
       ? (style.labels as Record<string, string>)
       : {};
+  if (spec.goal) {
+    style.min = 0;
+    style.max = spec.goal.target;
+  }
   delete style.labels; // rebuilt from dimension rows at spec time
 
   // Every query list is optional on the wire (the API accepts specs written
@@ -236,6 +248,7 @@ export function hydrateModelDraft(
 
   return {
     model: {
+      ...(spec.goal ? { goal: spec.goal } : {}),
       datasetUlid,
       dimensions: (query.dimensions ?? []).map((d) => ({
         id: nextId('dim'),

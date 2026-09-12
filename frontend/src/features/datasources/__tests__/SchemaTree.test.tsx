@@ -34,6 +34,12 @@ beforeAll(async () => {
 });
 
 describe('SchemaTree meta line', () => {
+  it('preserves table browsing without offering authoring insights in reader mode', async () => {
+    server.use(http.get(SCHEMA, () => schemaResponse({ syncedAt: TWO_HOURS_AGO })));
+    renderWithProviders(<SchemaTree ulid={ULID} allowInsights={false} />);
+    expect(await screen.findByRole('button', { name: /orders/ })).toBeVisible();
+    expect(screen.queryByRole('button', { name: /Analisar/ })).not.toBeInTheDocument();
+  });
   it('renders how long ago the schema was synced, with the instant in the title', async () => {
     server.use(
       http.get(SCHEMA, () =>

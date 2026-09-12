@@ -51,7 +51,15 @@ class Deprovisioner
         $this->assertNotLastOwner($organization, $user, (string) $membership->pivot->role);
 
         DB::transaction(function () use ($organization, $user): void {
-            $organization->users()->updateExistingPivot($user->id, ['deactivated_at' => now()]);
+            $organization->users()->updateExistingPivot($user->id, ['deactivated_at' => now(),
+                'operational_monitoring' => false, 'monitoring_granted_at' => null, 'monitoring_granted_by' => null]);
+            // Reactivation restores membership, never the old resource groups.
+            DB::table('access_group_members')->where('organization_id', $organization->id)
+                ->where('user_id', $user->id)->delete();
+            DB::table('access_grants')->where('organization_id', $organization->id)
+                ->where('user_id', $user->id)->delete();
+            DB::table('data_source_row_grants')->where('organization_id', $organization->id)
+                ->where('user_id', $user->id)->delete();
 
             $this->revokeAccess($user);
 
@@ -90,6 +98,8 @@ class Deprovisioner
 
         DB::transaction(function () use ($organization, $user): void {
             $organization->users()->detach($user->id);
+            DB::table('access_grants')->where('organization_id', $organization->id)
+                ->where('user_id', $user->id)->delete();
             $this->revokeAccess($user);
 
             if (! $this->hasLiveMembership($user)) {

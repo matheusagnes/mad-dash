@@ -70,6 +70,7 @@ export function MoveToCollectionItems({ kind, ulid, current }: MoveProps) {
         {(collections.data ?? []).map((collection) => (
           <DropdownMenuItem
             key={collection.ulid}
+            disabled={collection.permissions?.canEdit === false}
             onSelect={() => apply(collection.ulid, collection.name)}
           >
             <span

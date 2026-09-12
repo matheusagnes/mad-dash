@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\V1\Browse\BrowseController;
 use App\Http\Controllers\Api\V1\Browse\BrowseModelController;
 use App\Http\Controllers\Api\V1\Browse\BrowseTableController;
+use App\Http\Controllers\Api\V1\Browse\BusinessKitController;
 use App\Http\Controllers\Api\V1\Browse\XrayController;
 use Illuminate\Support\Facades\Route;
 
@@ -30,6 +31,12 @@ Route::prefix('browse')->name('browse.')
 
         Route::post('xray', [XrayController::class, 'store'])
             ->middleware(['org.role:editor', 'throttle:md-query'])->name('xray.store');
+        Route::get('business-kits/fields', [BusinessKitController::class, 'fields'])
+            ->middleware('org.role:editor')->name('business-kits.fields');
+        Route::post('business-kits/preview', [BusinessKitController::class, 'preview'])
+            ->middleware('org.role:editor')->name('business-kits.preview');
+        Route::post('business-kits', [BusinessKitController::class, 'store'])
+            ->middleware(['org.role:editor', 'throttle:md-query'])->name('business-kits.store');
         Route::get('xray/{dashboard}', [XrayController::class, 'show'])->name('xray.show');
         Route::delete('xray/{dashboard}', [XrayController::class, 'destroy'])
             ->middleware('org.role:editor')->name('xray.destroy');

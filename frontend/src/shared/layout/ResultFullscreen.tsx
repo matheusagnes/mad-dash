@@ -1,0 +1,191 @@
+// Standalone reader chrome. Imports neither Studio state/styles nor export
+// writers: each channel supplies only its permitted download actions.
+import { ReaderInfo } from './ReaderInfo';
+import * as Dialog from '@radix-ui/react-dialog';
+import * as Menu from '@radix-ui/react-dropdown-menu';
+import * as Tabs from '@radix-ui/react-tabs';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { BlockRenderer } from '../blocks/BlockRenderer';
+import { blockToRows } from '../blocks/blockToRows';
+import type { Block } from '../blocks/types';
+
+type Rows = NonNullable<ReturnType<typeof blockToRows>>;
+interface DownloadAction {
+  label: string;
+  icon: ReactNode;
+  run: (data: Rows, title: string) => void;
+}
+interface Props {
+  namespace: 'embed' | 'pub';
+  dashboardName: string;
+  result?: { name?: string; block?: Block; meta?: Record<string, unknown>; status: 'loading' | 'ready' | 'error'; error?: string };
+  refresh: () => void;
+  close: () => void;
+  icons: { refresh: ReactNode; close: ReactNode; download?: ReactNode };
+  downloads?: DownloadAction[];
+}
+
+export function ResultFullscreen({
+  namespace,
+  dashboardName,
+  result,
+  refresh,
+  close,
+  icons,
+  downloads = [],
+}: Props) {
+  const { t } = useTranslation(namespace);
+  const [tab, setTab] = useState('viz');
+  const [opener] = useState(() =>
+    document.activeElement instanceof HTMLElement ? document.activeElement : null,
+  );
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const block = result?.block;
+  const data = useMemo(() => (block ? blockToRows(block) : null), [block]);
+  const title = result?.name || t('widget.expand');
+  const loading = !result || result.status === 'loading';
+  const failed = result?.status === 'error';
+  const readable = block !== undefined && !failed;
+  const downloadable = !!data && result?.status === 'ready';
+
+  return (
+    <Dialog.Root
+      open
+      onOpenChange={(open) => {
+        if (!open) close();
+      }}
+    >
+      <Dialog.Portal>
+        <Dialog.Overlay className="efs-backdrop" />
+        <Dialog.Content
+          className="efs"
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            closeRef.current?.focus();
+          }}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            const target =
+              opener?.isConnected && opener !== document.body
+                ? opener
+                : document.querySelector<HTMLElement>('.embed-app');
+            target?.focus();
+          }}
+        >
+          <header className="efs-head">
+            <div className="efs-titles">
+              <Dialog.Title className="efs-title">{title}</Dialog.Title>
+              <Dialog.Description className="efs-sub">{dashboardName}</Dialog.Description>
+            </div>
+            <button type="button" className="embed-btn" disabled={loading} onClick={refresh}>
+              <span className={loading ? 'ecell-spin' : undefined}>{icons.refresh}</span>
+              {t('widget.refresh')}
+            </button>
+            {data && downloads.length > 0 && (
+              <Menu.Root>
+                <Menu.Trigger asChild>
+                  <button type="button" className="embed-btn">
+                    {icons.download}
+                    {t('fs.downloads')}
+                  </button>
+                </Menu.Trigger>
+                <Menu.Portal>
+                  <Menu.Content className="efs-menu" align="end" sideOffset={4}>
+                    {downloads.map((action) => (
+                      <Menu.Item
+                        key={action.label}
+                        className="efs-menu-item"
+                        disabled={!downloadable}
+                        onSelect={() => {
+                          if (downloadable) action.run(data, title);
+                        }}
+                      >
+                        {action.icon}
+                        {action.label}
+                      </Menu.Item>
+                    ))}
+                  </Menu.Content>
+                </Menu.Portal>
+              </Menu.Root>
+            )}
+            <Dialog.Close asChild>
+              <button
+                ref={closeRef}
+                type="button"
+                className="ecell-btn efs-close"
+                aria-label={t('fs.close')}
+              >
+                {icons.close}
+              </button>
+            </Dialog.Close>
+          </header>
+          <Tabs.Root
+            value={tab === 'data' && !data ? 'viz' : tab}
+            onValueChange={setTab}
+            className="efs-content"
+          >
+            {block && result?.status === 'ready' && <ReaderInfo block={block} notes={result.meta?.readerNotes} />}
+            <Tabs.List className="efs-tabs" aria-label={t('widget.expand')}>
+              <Tabs.Trigger value="viz" className="efs-tab">
+                {t('fs.viz')}
+              </Tabs.Trigger>
+              {data && (
+                <Tabs.Trigger value="data" className="efs-tab">
+                  {t('fs.data')}
+                </Tabs.Trigger>
+              )}
+            </Tabs.List>
+            {loading && (
+              <p role="status" className="efs-status">
+                {t('fs.refreshing')}
+              </p>
+            )}
+            {failed && (
+              <p role="alert" className="efs-error">
+                {result?.error || t('widget.error')}
+              </p>
+            )}
+            <Tabs.Content value="viz" className="efs-body" aria-busy={loading}>
+              <div className="efs-stage cell-block">
+                {readable && block && <BlockRenderer block={block} />}
+              </div>
+            </Tabs.Content>
+            <Tabs.Content value="data" className="efs-body" aria-busy={loading}>
+              {readable && data && (
+                <div
+                  className="efs-datawrap"
+                  role="region"
+                  aria-label={t('fs.dataFor', { name: title })}
+                  tabIndex={0}
+                >
+                  <table className="tbl">
+                    <caption className="efs-caption">{t('fs.dataFor', { name: title })}</caption>
+                    <thead>
+                      <tr>
+                        {data.headers.map((header, i) => (
+                          <th key={i} scope="col">
+                            {header || t('fs.column', { index: i + 1 })}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {data.rows.map((row, i) => (
+                        <tr key={i}>
+                          {row.map((value, j) => (
+                            <td key={j}>{value}</td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </Tabs.Content>
+          </Tabs.Root>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}

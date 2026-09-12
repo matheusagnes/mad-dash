@@ -36,6 +36,7 @@ class UpdateDataset extends McpTool
         $dataset = $this->datasetQuery()
             ->where('ulid', (string) $request->get('datasetUlid'))
             ->firstOrFail();
+        $this->access()->assertResourceEditable($this->toolUser(), $dataset);
 
         $data = [];
         foreach (['name', 'description'] as $key) {

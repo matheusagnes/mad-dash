@@ -60,10 +60,13 @@ trait HandlesCollections
             return;
         }
 
+        app(AccessPolicy::class)->assertResourceEditable(Auth::user(), $model);
         $ulid = $validated['collectionUlid'];
         $model->collection_id = ($ulid === null || $ulid === '')
             ? null
             : $this->findCollection((string) $ulid)->id;
+
+        app(AccessPolicy::class)->assertCollectionEditable(Auth::user(), $model->collection_id);
 
         if ($model->isDirty('collection_id')) {
             $model->save();

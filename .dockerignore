@@ -10,9 +10,13 @@
 **/.DS_Store
 
 # Local state that must never end up in an image.
+**/.env
+**/.env.*
+!**/.env.example
 backend/.env
 backend/.env.*
 backend/database/database.sqlite
+backend/storage/app/*
 backend/storage/logs/*
 backend/storage/framework/cache/*
 backend/storage/framework/sessions/*
@@ -33,3 +37,6 @@ docs
 *.md
 *.png
 deploy
+
+# The integration starter includes its runnable guide in the downloaded package.
+!examples/customer-portal/*.md

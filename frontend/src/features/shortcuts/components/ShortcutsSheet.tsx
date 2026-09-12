@@ -10,13 +10,14 @@
  * "why did ⌘S do nothing?" instead of leaving the user guessing.
  */
 import { useTranslation } from 'react-i18next';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/shared/ui/dialog';
 import {
-  SHORTCUT_GROUPS,
-  shortcutsInGroup,
-  useShortcutStore,
-  type ShortcutDef,
-} from '../registry';
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/shared/ui/dialog';
+import { SHORTCUT_GROUPS, shortcutsInGroup, useShortcutStore, type ShortcutDef } from '../registry';
 import { ShortcutKeys } from './Kbd';
 
 function Row({ shortcut }: { shortcut: ShortcutDef }) {
@@ -40,7 +41,7 @@ function Row({ shortcut }: { shortcut: ShortcutDef }) {
   );
 }
 
-export function ShortcutsSheet() {
+export function ShortcutsSheet({ canEdit = true }: { canEdit?: boolean }) {
   const { t } = useTranslation('shortcuts');
   const open = useShortcutStore((state) => state.cheatSheetOpen);
   const setOpen = useShortcutStore((state) => state.setCheatSheetOpen);
@@ -60,9 +61,11 @@ export function ShortcutsSheet() {
                 {t(`groups.${group}`)}
               </h3>
               <div className="divide-y divide-border/60">
-                {shortcutsInGroup(group).map((shortcut) => (
-                  <Row key={shortcut.id} shortcut={shortcut} />
-                ))}
+                {shortcutsInGroup(group)
+                  .filter((shortcut) => canEdit || !shortcut.requiresEditor)
+                  .map((shortcut) => (
+                    <Row key={shortcut.id} shortcut={shortcut} />
+                  ))}
               </div>
             </section>
           ))}

@@ -8,9 +8,10 @@
  *    the text was already on screen;
  *  - runs recorded before this shipped still live in `md.sqlHistory`, and the
  *    migration is graceful: they are listed under their own heading and
- *    restore straight from localStorage.
+ *    restore straight from sessionStorage.
  */
 import { screen, waitFor } from '@testing-library/react';
+import { useState } from 'react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -19,6 +20,7 @@ import { renderWithProviders } from '@/features/usage/__tests__/test-utils';
 import { pushSqlHistory, SQL_HISTORY_KEY } from '@/features/widgets/lib/sql-history';
 import { setupTestServer } from '@/test/msw';
 import { QueryHistoryPanel } from '../components/QueryHistoryPanel';
+import { QueryRunDetailDialog } from '../components/QueryRunDetailDialog';
 import type { QueryRun } from '../types';
 
 const server = setupTestServer();
@@ -67,10 +69,65 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
-  globalThis.localStorage?.removeItem(SQL_HISTORY_KEY);
+  globalThis.sessionStorage?.removeItem(SQL_HISTORY_KEY);
 });
 
 describe('QueryHistoryPanel', () => {
+  it('explains restricted history and does not offer restore or insert', async () => {
+    listHandler([makeRun({ detailsRestricted: true, rowCount: null, bindingsCount: null })]);
+    const restore = vi.fn();
+    renderWithProviders(<QueryHistoryPanel onRestore={restore} onInsert={vi.fn()} dirty={false} />);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Histórico' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('regras atuais de acesso');
+    expect(screen.getByText('Sales DB').closest('button')).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Inserir/ })).toBeDisabled();
+    expect(screen.queryByText('0 linhas')).not.toBeInTheDocument();
+    expect(restore).not.toHaveBeenCalled();
+  });
+
+  it('revalidates a reopened detail and never displays its old statement during refresh', async () => {
+    let reads = 0;
+    let release: () => void = () => {};
+    const blocked = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.use(
+      http.get('*/api/v1/query-runs/42', async () => {
+        reads++;
+        if (reads > 1) await blocked;
+        return HttpResponse.json({
+          data: {
+            ...makeRun({ detailsRestricted: reads > 1, rowCount: reads > 1 ? null : 7 }),
+            statement: reads > 1 ? null : 'SELECT previously_allowed',
+            error: null,
+            dashboardId: null,
+            datasetId: null,
+            embedded: false,
+          },
+        });
+      }),
+    );
+    function History() {
+      const [id, setId] = useState<number | null>(42);
+      return (
+        <>
+          <button onClick={() => setId(42)}>Abrir detalhe</button>
+          <QueryRunDetailDialog runId={id} onClose={() => setId(null)} />
+        </>
+      );
+    }
+    renderWithProviders(<History />);
+    const user = userEvent.setup();
+    await screen.findByText('SELECT previously_allowed');
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: 'Abrir detalhe' }));
+    await waitFor(() => expect(reads).toBe(2));
+    expect(screen.queryByText('SELECT previously_allowed')).not.toBeInTheDocument();
+    release();
+    expect(await screen.findByRole('status')).toHaveTextContent('regras atuais de acesso');
+    expect(screen.queryByText('SELECT previously_allowed')).not.toBeInTheDocument();
+  });
   it('lists the server history and fetches the statement only when a row is picked', async () => {
     const seen = listHandler();
     const detail = vi.fn();
@@ -134,7 +191,12 @@ describe('QueryHistoryPanel', () => {
 
   it('marks a failed run instead of showing the driver message', async () => {
     listHandler([
-      makeRun({ status: 'error', rowCount: null, errorCode: 'query.failed', errorHint: 'syntax_error' }),
+      makeRun({
+        status: 'error',
+        rowCount: null,
+        errorCode: 'query.failed',
+        errorHint: 'syntax_error',
+      }),
     ]);
 
     renderWithProviders(<QueryHistoryPanel onRestore={vi.fn()} dirty={false} />);

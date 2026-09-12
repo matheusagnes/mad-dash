@@ -4,8 +4,12 @@
 // members list, so every invitation mutation invalidates BOTH — the two lists
 // are one screen and must never disagree.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { groupKeys } from '@/features/access/groups';
+import { accessKeys } from '@/features/access/queries';
+import { organizationKeys } from '@/features/organizations/queries';
+import { operationKeys } from '@/features/operations/api';
 import { invitationsApi, membersApi } from './api';
-import type { AssignableRole, InvitationPayload } from './types';
+import type { AssignableRole, InvitationPayload, OrganizationMember } from './types';
 
 export const memberKeys = {
   all: ['organization', 'members'] as const,
@@ -20,6 +24,27 @@ export function useMembers(enabled = true) {
     queryKey: memberKeys.all,
     queryFn: () => membersApi.list(),
     enabled,
+  });
+}
+
+export function useUpdateMonitoring() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ ulid, enabled }: { ulid: string; enabled: boolean }) =>
+      membersApi.monitoring(ulid, enabled),
+    onSuccess: async (updated) => {
+      client.setQueryData<OrganizationMember[]>(memberKeys.all, (members) =>
+        members?.map((member) =>
+          member.ulid === updated.ulid
+            ? { ...member, operationalMonitoring: updated.operationalMonitoring }
+            : member,
+        ),
+      );
+      await Promise.all([
+        client.invalidateQueries({ queryKey: memberKeys.all }),
+        client.invalidateQueries({ queryKey: operationKeys }),
+      ]);
+    },
   });
 }
 
@@ -38,6 +63,9 @@ export function useUpdateMemberRole() {
       membersApi.updateRole(ulid, role),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: memberKeys.all });
+      void queryClient.invalidateQueries({ queryKey: organizationKeys.members() });
+      void queryClient.invalidateQueries({ queryKey: groupKeys });
+      void queryClient.invalidateQueries({ queryKey: accessKeys.all });
     },
   });
 }
@@ -48,6 +76,9 @@ export function useRemoveMember() {
     mutationFn: (ulid: string) => membersApi.remove(ulid),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: memberKeys.all });
+      void queryClient.invalidateQueries({ queryKey: organizationKeys.members() });
+      void queryClient.invalidateQueries({ queryKey: groupKeys });
+      void queryClient.invalidateQueries({ queryKey: accessKeys.all });
     },
   });
 }

@@ -1,19 +1,13 @@
+import { CardGeometryDialog } from '../components/CardGeometryDialog';
+import type { AnyLayoutItem } from '../types';
 // Dashboard editor: drag/resize canvas over the DRAFT layout with debounced
-// autosave (700ms + flush on unmount), "Saving…/Saved HH:mm" pill, Discard
-// (restores the enterEdit snapshot AND persists the restoration), widget and
+// autosave (700ms + flush on unmount), saved/pending/error recovery, Discard
+// (awaits persistence of the entry snapshot), widget and
 // text-card add/remove, a tab bar over the canvas, the auto-refresh cadence
 // picker, and a navigation blocker while changes are unsaved.
-import {
-  Check,
-  Flame,
-  Loader2,
-  Mail,
-  Plus,
-  SlidersHorizontal,
-  Sparkles,
-  Type,
-  Undo2,
-} from 'lucide-react';
+import { useCurrentRole } from '@/features/organizations/queries';
+import { Navigate } from 'react-router';
+import { Flame, Mail, Plus, SlidersHorizontal, Sparkles, Type, Undo2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useBlocker, useNavigate, useParams } from 'react-router';
@@ -54,17 +48,31 @@ import { RefreshIntervalSelect } from '../components/RefreshIntervalSelect';
 import { TabBar } from '../components/TabBar';
 import { useEditorStore } from '../editor-store';
 import { useAutosave } from '../hooks/useAutosave';
+import { DraftSaveStatus } from '../components/DraftSaveStatus';
 import { itemsForTab, normalizeDoc, widgetItems } from '../lib/layout';
 import { useDashboard, useUpdateDashboard } from '../queries';
 
 export function DashboardEditPage() {
   const { ulid = '' } = useParams();
-  const { t, i18n } = useTranslation('dash');
+  const { role, isPending } = useCurrentRole();
+  const detail = useDashboard(role && role !== 'viewer' ? ulid : '', 'draft');
+  if (isPending) return <Skeleton className="h-64 w-full" />;
+  if (role === null || role === 'viewer') return <Navigate to={`/dashboards/${ulid}`} replace />;
+  if (detail.isPending) return <Skeleton className="h-64 w-full" />;
+  if (detail.data?.permissions?.canEdit === false || detail.isError)
+    return <Navigate to={`/dashboards/${ulid}`} replace />;
+  return <DashboardEditor />;
+}
+
+function DashboardEditor() {
+  const { ulid = '' } = useParams();
+  const { t } = useTranslation('dash');
   const navigate = useNavigate();
   const [addOpen, setAddOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [subscriptionsOpen, setSubscriptionsOpen] = useState(false);
   const [cacheOpen, setCacheOpen] = useState(false);
+  const [arranging, setArranging] = useState<AnyLayoutItem | null>(null);
   /** Device preview — narrows the canvas so the author sees the reflow. */
   const [previewViewport, setPreviewViewport] = useState<PreviewViewport>('desktop');
   const toggleAssistant = useUiStore((s) => s.toggleAssistant);
@@ -78,8 +86,9 @@ export function DashboardEditPage() {
   const draftLayout = useEditorStore((s) => s.draftLayout);
   const draftTabs = useEditorStore((s) => s.draftTabs);
   const activeTabId = useEditorStore((s) => s.activeTabId);
-  const saving = useEditorStore((s) => s.saving);
-  const lastSavedAt = useEditorStore((s) => s.lastSavedAt);
+  const saveError = useEditorStore((s) => s.saveError);
+  const [settling, setSettling] = useState(false);
+  const transition = useRef(false);
   const applyLayout = useEditorStore((s) => s.applyLayout);
   const addWidget = useEditorStore((s) => s.addWidget);
   const removeWidget = useEditorStore((s) => s.removeWidget);
@@ -92,18 +101,18 @@ export function DashboardEditPage() {
   const removeTab = useEditorStore((s) => s.removeTab);
   const moveTab = useEditorStore((s) => s.moveTab);
   const setTabIcon = useEditorStore((s) => s.setTabIcon);
-  const cancelEdit = useEditorStore((s) => s.cancelEdit);
 
   /** Tab pending deletion — confirmed only when it still holds items. */
   const [tabToDelete, setTabToDelete] = useState<string | null>(null);
 
   const autosave = useAutosave(ulid);
+  const bypassBlocker = useRef(false);
 
   // Enter edit mode once the document is available. The guard keeps cache
   // refreshes (each autosave writes the PATCH response back) from clobbering
   // an edit in progress.
   useEffect(() => {
-    if (!dashboard) return;
+    if (!dashboard || bypassBlocker.current) return;
     const s = useEditorStore.getState();
     if (s.dashboardUlid !== dashboard.ulid || s.draftLayout === null) {
       s.enterEdit(dashboard.ulid, dashboard.layout);
@@ -115,41 +124,49 @@ export function DashboardEditPage() {
   // predicate reads the store directly (fresh at navigation time — a plain
   // boolean would be one render stale) and Discard/Done bypass it: both
   // already settle the draft before navigating.
-  const bypassBlocker = useRef(false);
   const blocker = useBlocker(
     useCallback(() => {
       if (bypassBlocker.current) return false;
       const s = useEditorStore.getState();
-      return s.dirty || s.saving;
+      return s.dirty || s.saving || s.saveError !== null;
     }, []),
   );
 
-  const discard = () => {
-    autosave.cancel(); // a pending autosave would re-write the discarded edits
-    const restored = cancelEdit();
-    if (restored) updateMutation.mutate({ layout: restored });
-    bypassBlocker.current = true;
-    void navigate(`/dashboards/${ulid}`);
+  const settle = async (operation: 'save' | 'discard', navigateAfter: () => void) => {
+    if (transition.current) return;
+    transition.current = true;
+    setSettling(true);
+    try {
+      const saved = await (operation === 'discard' ? autosave.discard() : autosave.saveNow());
+      if (!saved) return;
+      autosave.cancel();
+      bypassBlocker.current = true;
+      useEditorStore.getState().exitEdit();
+      navigateAfter();
+    } finally {
+      transition.current = false;
+      setSettling(false);
+    }
   };
+  const discard = () => void settle('discard', () => void navigate(`/dashboards/${ulid}`));
+  const finish = () => void settle('save', () => void navigate(`/dashboards/${ulid}`));
 
-  const finish = () => {
-    autosave.flush(); // the save keeps running after unmount; cache updates land app-wide
-    bypassBlocker.current = true;
-    void navigate(`/dashboards/${ulid}`);
-  };
-
-  // Keyboard: ⌘S is the explicit form of the autosave that is already
-  // running (people press it anyway, and the browser's own save dialog is a
-  // terrible answer); ⌘E is the draft ⇄ published toggle from this side.
-  useShortcutAction('save', () => autosave.flush());
+  useShortcutAction('save', () => {
+    if (!transition.current) void autosave.saveNow();
+  });
   useShortcutAction('toggleMode', finish);
 
-  const savedTime = lastSavedAt
-    ? new Date(lastSavedAt).toLocaleTimeString(i18n.language, {
-        hour: '2-digit',
-        minute: '2-digit',
-      })
-    : null;
+  useEffect(() => {
+    const warn = (event: BeforeUnloadEvent) => {
+      const state = useEditorStore.getState();
+      if (state.dashboardUlid === ulid && (state.dirty || state.saving)) {
+        event.preventDefault();
+        event.returnValue = '';
+      }
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [ulid]);
 
   // The document being edited: the store once enterEdit ran, the server
   // response for the very first render (either stored shape).
@@ -193,136 +210,132 @@ export function DashboardEditPage() {
     <div className="mx-auto max-w-6xl">
       {/* Renders nothing unless this dashboard was generated by X-ray. */}
       <XrayBanner dashboardUlid={ulid} />
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <div className="min-w-0">
-          <h1 className="truncate text-xl font-bold">{dashboard.name}</h1>
-          <p className="text-xs text-muted-foreground">{t('editor.subtitle')}</p>
+      <DraftSaveStatus
+        busy={settling}
+        retry={() => {
+          if (useEditorStore.getState().saveError === 'restore') discard();
+          else void autosave.saveNow();
+        }}
+      />
+      <div inert={settling}>
+        <div className="mb-4 flex flex-wrap items-center gap-3">
+          <div className="min-w-0">
+            <h1 className="truncate text-xl font-bold">{dashboard.name}</h1>
+            <p className="text-xs text-muted-foreground">{t('editor.subtitle')}</p>
+          </div>
+          <span className="flex-1" />
+          <Button variant="outline" onClick={() => setAddOpen(true)}>
+            <Plus className="h-4 w-4" /> {t('editor.addWidget')}
+          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline">
+                <Type className="h-4 w-4" /> {t('editor.addText')}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={() => addTextItem('heading', t('text.newHeading'))}>
+                {t('text.heading')}
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => addTextItem('text', t('text.newText'))}>
+                {t('text.text')}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => addTextItem('callout', t('text.newCallout'), 'warn')}
+              >
+                {t('text.callout')}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <Button variant="outline" onClick={() => setFiltersOpen(true)}>
+            <SlidersHorizontal className="h-4 w-4" /> {t('filters')}
+          </Button>
+          <Button variant="outline" onClick={() => setSubscriptionsOpen(true)}>
+            <Mail className="h-4 w-4" /> {t('notifications:subscriptions.button')}
+          </Button>
+          <Button variant="outline" onClick={() => setCacheOpen(true)}>
+            <Flame className="h-4 w-4" /> {t('cache:dashboard.button')}
+          </Button>
+          <RefreshIntervalSelect
+            value={dashboard.refreshIntervalS}
+            onChange={(refreshIntervalS) => updateMutation.mutate({ refreshIntervalS })}
+            disabled={updateMutation.isPending}
+          />
+          <ViewportPreviewToggle value={previewViewport} onChange={setPreviewViewport} />
+          <Button variant="outline" onClick={toggleAssistant}>
+            <Sparkles className="h-4 w-4" /> {t('assistant:toggleShort')}
+          </Button>
+          <Button variant="outline" onClick={discard}>
+            <Undo2 className="h-4 w-4" /> {t('discard')}
+          </Button>
+          <PublishBar dashboard={dashboard} beforePublish={autosave.saveNow} />
+          <Button variant="secondary" onClick={finish}>
+            {t('editor.done')}
+          </Button>
         </div>
-        <span
-          className="flex items-center gap-1.5 text-xs text-muted-foreground"
-          role="status"
-          aria-live="polite"
-        >
-          {saving && (
-            <>
-              <Loader2 className="h-3 w-3 animate-spin" /> {t('saving')}
-            </>
-          )}
-          {!saving && savedTime && (
-            <>
-              <Check className="h-3 w-3 text-[var(--pos)]" />{' '}
-              {t('editor.savedAt', { time: savedTime })}
-            </>
-          )}
-        </span>
-        <span className="flex-1" />
-        <Button variant="outline" onClick={() => setAddOpen(true)}>
-          <Plus className="h-4 w-4" /> {t('editor.addWidget')}
-        </Button>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="outline">
-              <Type className="h-4 w-4" /> {t('editor.addText')}
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem onClick={() => addTextItem('heading', t('text.newHeading'))}>
-              {t('text.heading')}
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => addTextItem('text', t('text.newText'))}>
-              {t('text.text')}
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => addTextItem('callout', t('text.newCallout'), 'warn')}>
-              {t('text.callout')}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-        <Button variant="outline" onClick={() => setFiltersOpen(true)}>
-          <SlidersHorizontal className="h-4 w-4" /> {t('filters')}
-        </Button>
-        <Button variant="outline" onClick={() => setSubscriptionsOpen(true)}>
-          <Mail className="h-4 w-4" /> {t('notifications:subscriptions.button')}
-        </Button>
-        <Button variant="outline" onClick={() => setCacheOpen(true)}>
-          <Flame className="h-4 w-4" /> {t('cache:dashboard.button')}
-        </Button>
-        <RefreshIntervalSelect
-          value={dashboard.refreshIntervalS}
-          onChange={(refreshIntervalS) => updateMutation.mutate({ refreshIntervalS })}
-          disabled={updateMutation.isPending}
+
+        <TabBar
+          tabs={doc.tabs}
+          activeTabId={activeTabId}
+          onSelect={setActiveTab}
+          onAdd={() => addTab(t('tabs.newTitle'), t('tabs.firstTitle'))}
+          onRename={renameTab}
+          onRemove={requestTabDelete}
+          onMove={moveTab}
+          onIcon={setTabIcon}
         />
-        <ViewportPreviewToggle value={previewViewport} onChange={setPreviewViewport} />
-        <Button variant="outline" onClick={toggleAssistant}>
-          <Sparkles className="h-4 w-4" /> {t('assistant:toggleShort')}
-        </Button>
-        <Button variant="outline" onClick={discard}>
-          <Undo2 className="h-4 w-4" /> {t('discard')}
-        </Button>
-        <PublishBar dashboard={dashboard} />
-        <Button variant="secondary" onClick={finish}>
-          {t('editor.done')}
-        </Button>
-      </div>
 
-      <TabBar
-        tabs={doc.tabs}
-        activeTabId={activeTabId}
-        onSelect={setActiveTab}
-        onAdd={() => addTab(t('tabs.newTitle'), t('tabs.firstTitle'))}
-        onRename={renameTab}
-        onRemove={requestTabDelete}
-        onMove={moveTab}
-        onIcon={setTabIcon}
-      />
-
-      <Canvas
-        dashUlid={ulid}
-        doc={doc}
-        tabId={activeTabId}
-        filterDefs={dashboard.filters}
-        editMode
-        previewWidth={PREVIEW_WIDTHS[previewViewport]}
-        onLayoutChange={applyLayout}
-        onAddWidget={() => setAddOpen(true)}
-        onAddText={() => addTextItem('text', t('text.newText'))}
-        onRemove={removeWidget}
-        onTextChange={updateTextItem}
-        onTextRemove={removeTextItem}
-      />
-
-      {/* Governance, in the place the damage would be done: who this
-          dashboard feeds, and what it reads from. */}
-      <LineagePanel node={`dashboard:${ulid}`} className="mt-6" />
-
-      <AddWidgetModal
-        open={addOpen}
-        onOpenChange={setAddOpen}
-        // Dedup is document-wide: a widget lives on ONE tab, not per tab.
-        layout={widgetItems(doc)}
-        onAdd={(ulids) => ulids.forEach(addWidget)}
-      />
-
-      {/* Mounted only while open: state + queries initialize per opening. */}
-      {filtersOpen && (
-        <GlobalFiltersModal
-          open={filtersOpen}
-          onOpenChange={setFiltersOpen}
-          dashboard={dashboard}
+        <Canvas
+          dashUlid={ulid}
           doc={doc}
+          tabId={activeTabId}
+          filterDefs={dashboard.filters}
+          editMode
+          previewWidth={PREVIEW_WIDTHS[previewViewport]}
+          onLayoutChange={applyLayout}
+          onAddWidget={() => setAddOpen(true)}
+          onAddText={() => addTextItem('text', t('text.newText'))}
+          onRemove={removeWidget}
+          onTextChange={updateTextItem}
+          onTextRemove={removeTextItem}
+          onArrange={setArranging}
         />
-      )}
-      {/* Mounted only while open: the policy query fires on demand. */}
-      {cacheOpen && (
-        <DashboardCacheModal open={cacheOpen} onOpenChange={setCacheOpen} dashboardUlid={ulid} />
-      )}
-      {subscriptionsOpen && (
-        <SubscriptionsModal
-          open={subscriptionsOpen}
-          onOpenChange={setSubscriptionsOpen}
-          dashboardUlid={ulid}
-        />
-      )}
 
+        {/* Governance, in the place the damage would be done: who this
+          dashboard feeds, and what it reads from. */}
+        <LineagePanel node={`dashboard:${ulid}`} className="mt-6" />
+
+        {arranging && <CardGeometryDialog item={arranging} onClose={() => setArranging(null)} />}
+
+        <AddWidgetModal
+          open={addOpen}
+          onOpenChange={setAddOpen}
+          // Dedup is document-wide: a widget lives on ONE tab, not per tab.
+          layout={widgetItems(doc)}
+          onAdd={(ulids) => ulids.forEach(addWidget)}
+        />
+
+        {/* Mounted only while open: state + queries initialize per opening. */}
+        {filtersOpen && (
+          <GlobalFiltersModal
+            open={filtersOpen}
+            onOpenChange={setFiltersOpen}
+            dashboard={dashboard}
+            doc={doc}
+          />
+        )}
+        {/* Mounted only while open: the policy query fires on demand. */}
+        {cacheOpen && (
+          <DashboardCacheModal open={cacheOpen} onOpenChange={setCacheOpen} dashboardUlid={ulid} />
+        )}
+        {subscriptionsOpen && (
+          <SubscriptionsModal
+            open={subscriptionsOpen}
+            onOpenChange={setSubscriptionsOpen}
+            dashboardUlid={ulid}
+          />
+        )}
+      </div>
       <AlertDialog
         open={tabToDelete !== null}
         onOpenChange={(open) => !open && setTabToDelete(null)}
@@ -358,19 +371,39 @@ export function DashboardEditPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>{t('unsavedChanges')}</AlertDialogTitle>
             <AlertDialogDescription>{t('editor.leaveDescription')}</AlertDialogDescription>
+            {saveError && (
+              <p
+                role="alert"
+                tabIndex={-1}
+                ref={(element) => element?.focus()}
+                className="text-sm text-destructive"
+              >
+                {t('editor.saveFailed')}
+              </p>
+            )}
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => blocker.reset?.()}>
+            <AlertDialogCancel disabled={settling} onClick={() => blocker.reset?.()}>
               {t('editor.stay')}
             </AlertDialogCancel>
-            <AlertDialogAction
+            <Button
+              variant="ghost"
+              disabled={settling}
               onClick={() => {
-                autosave.flush();
+                autosave.cancel();
+                bypassBlocker.current = true;
+                useEditorStore.getState().exitEdit();
                 blocker.proceed?.();
               }}
             >
-              {t('editor.leave')}
-            </AlertDialogAction>
+              {t('editor.leaveWithoutSave')}
+            </Button>
+            <Button
+              disabled={settling}
+              onClick={() => void settle('save', () => blocker.proceed?.())}
+            >
+              {t(settling ? 'saving' : 'editor.saveAndLeave')}
+            </Button>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

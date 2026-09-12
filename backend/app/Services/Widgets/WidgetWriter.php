@@ -74,6 +74,10 @@ class WidgetWriter
      */
     public function update(Widget $widget, array $data): Widget
     {
+        if ($actor = Auth::user()) {
+            app(AccessPolicy::class)->assertResourceEditable($actor, $widget);
+        }
+
         $dataset = array_key_exists('datasetUlid', $data)
             ? ($data['datasetUlid'] !== null ? $this->findDataset($data['datasetUlid']) : null)
             : $widget->dataset;
@@ -124,6 +128,10 @@ class WidgetWriter
      */
     public function delete(Widget $widget): void
     {
+        if ($actor = Auth::user()) {
+            app(AccessPolicy::class)->assertResourceEditable($actor, $widget);
+        }
+
         DB::transaction(function () use ($widget): void {
             $widget->delete();
             $this->pruneFromDrafts($widget);
@@ -157,6 +165,9 @@ class WidgetWriter
                 continue;
             }
 
+            if ($actor = Auth::user()) {
+                $this->access->assertResourceEditable($actor, $dashboard);
+            }
             $dashboard->layout_json = LayoutDoc::withItems($dashboard->layout_json, $kept);
             $dashboard->draft_updated_at = now();
             $dashboard->save();

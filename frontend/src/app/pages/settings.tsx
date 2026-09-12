@@ -1,72 +1,132 @@
+import { lazy, Suspense } from 'react';
+import { Navigate, NavLink, useLocation } from 'react-router';
+import { useTranslation } from 'react-i18next';
+import { Settings } from 'lucide-react';
+import { useCurrentRole } from '@/features/organizations/queries';
 import { McpPanel } from '@/features/mcp/components/McpPanel';
 import { ChannelsPanel } from '@/features/notifications/components/ChannelsPanel';
-import { MembersSettingsPage } from '@/features/organization/pages/MembersSettingsPage';
+import { GroupsPanel } from '@/features/access/components/GroupsPanel';
+import { DataAccessInventoryPanel } from '@/features/access/components/DataAccessInventoryPanel';
+import { MembersPanel } from '@/features/organization/components/MembersPanel';
+import { InvitationsPanel } from '@/features/organization/components/InvitationsPanel';
 import { CachePolicyPanel } from '@/features/settings/components/CachePolicyPanel';
 import { ModelsAsCodePanel } from '@/features/settings/components/ModelsAsCodePanel';
+import { EmbedIntegrationPanel } from '@/features/integrations/EmbedIntegrationPanel';
+import { SolutionPackagesPanel } from '@/features/solutions/SolutionPackagesPanel';
 import { OrganizationPanel } from '@/features/settings/components/OrganizationPanel';
 import { QueryPerformancePanel } from '@/features/query-history/components/QueryPerformancePanel';
 import { UsagePanel } from '@/features/usage/components/UsagePanel';
-import { lazy, Suspense } from 'react';
+import { EmptyState } from '@/shared/ui/empty-state';
 import { Skeleton } from '@/shared/ui/skeleton';
+import { cn } from '@/lib/cn';
 
-/**
- * Table metadata is an admin-only editor with its own table + column grids;
- * lazy so the studio's main chunk never carries it for the members who can
- * never open it.
- */
 const MetadataPanel = lazy(() =>
   import('@/features/metadata/components/MetadataPanel').then((module) => ({
     default: module.MetadataPanel,
   })),
 );
-
-/**
- * SAML + SCIM. Admin-only, opened by a handful of people once per install and
- * never again, and it carries a form, a diagnostics dialog and a member table
- * — so it is lazy for the same reason the metadata editor is: the studio's
- * main chunk should not ship a screen most members can never open.
- */
 const SsoPanel = lazy(() =>
   import('@/features/settings/components/sso/SsoPanel').then((module) => ({
     default: module.SsoPanel,
   })),
 );
 
-/**
- * Settings shell — every section stacks on the one `/settings/*` screen (no
- * sub-routes yet). MembersSettingsPage carries the page header, so it stays
- * first and the organization-wide preferences follow it in the same column.
- *
- * McpPanel and UsagePanel both render themselves away for anyone who is not an
- * admin, so the column simply ends earlier for an editor or a viewer.
- * ChannelsPanel is the exception: every member sees the list (the subscription
- * and alert pickers offer those channels), only admins get the controls.
- *
- * The metadata editor sits in a WIDER column of its own: it is a two-pane grid
- * (tables ▸ columns) that would be unusable squeezed into the 3xl preferences
- * column. It renders itself away for anyone below admin.
- */
+const SECTIONS = [
+  { id: 'team', admin: true },
+  { id: 'data-access', admin: true },
+  { id: 'workspace', admin: false },
+  { id: 'delivery', admin: false },
+  { id: 'integrations', admin: false },
+  { id: 'operations', admin: true },
+  { id: 'metadata', admin: true },
+] as const;
+
+/** Addressable settings with permission gates before any panel is mounted. */
 export function SettingsPage() {
+  const { t } = useTranslation('settings');
+  const { isAdmin, isPending, role } = useCurrentRole();
+  const location = useLocation();
+  const sectionId = location.pathname.slice('/settings'.length).replace(/^\/+|\/+$/g, '');
+  const sections = SECTIONS.filter(
+    (section) =>
+      (!section.admin || isAdmin) &&
+      (section.id !== 'integrations' || isAdmin || role === 'editor'),
+  );
+  const current = sections.find((section) => section.id === sectionId);
+
+  if (isPending) return <Skeleton className="h-48 w-full" />;
+  if (sectionId === '' && role !== null)
+    return <Navigate to={isAdmin ? '/settings/team' : '/settings/workspace'} replace />;
+
   return (
-    <>
-      <MembersSettingsPage />
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-10 px-6 pb-6">
-        <OrganizationPanel />
-        <CachePolicyPanel />
-        <ChannelsPanel />
-        <ModelsAsCodePanel />
-        <McpPanel />
-        <Suspense fallback={<Skeleton className="h-40 w-full" />}>
-          <SsoPanel />
-        </Suspense>
-        <UsagePanel />
-        <QueryPerformancePanel />
-      </div>
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-10 px-6 pb-6">
-        <Suspense fallback={<Skeleton className="h-64 w-full" />}>
-          <MetadataPanel />
-        </Suspense>
-      </div>
-    </>
+    <div className="mx-auto flex max-w-6xl flex-col gap-6">
+      <header>
+        <h1 className="text-xl font-bold">{t('common:settings.title')}</h1>
+        <p className="mt-1 text-sm text-muted-foreground">{t('navigationHint')}</p>
+      </header>
+      <nav
+        aria-label={t('navigation')}
+        className="flex flex-wrap gap-2 border-b border-border pb-4"
+      >
+        {sections.map((section) => (
+          <NavLink
+            key={section.id}
+            to={`/settings/${section.id}`}
+            className={({ isActive }) =>
+              cn(
+                'rounded-md px-3 py-2 text-sm font-medium transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                isActive ? 'bg-accent text-accent-foreground' : 'text-muted-foreground',
+              )
+            }
+          >
+            {t(`sections.${section.id}`)}
+          </NavLink>
+        ))}
+      </nav>
+      {!current || role === null ? (
+        <EmptyState
+          icon={Settings}
+          title={t('sectionUnavailable')}
+          description={t('sectionUnavailableHint')}
+        />
+      ) : (
+        <section aria-label={t(`sections.${current.id}`)} className="flex flex-col gap-8">
+          <h2 className="text-lg font-semibold">{t(`sections.${current.id}`)}</h2>
+          <Suspense fallback={<Skeleton className="h-48 w-full" />}>
+            {current.id === 'team' && (
+              <>
+                <MembersPanel />
+                <GroupsPanel />
+                <InvitationsPanel />
+              </>
+            )}
+            {current.id === 'workspace' && <OrganizationPanel />}
+            {current.id === 'data-access' && <DataAccessInventoryPanel />}
+            {current.id === 'delivery' && <ChannelsPanel />}
+            {current.id === 'integrations' && (
+              <>
+                <EmbedIntegrationPanel />
+                <SolutionPackagesPanel />
+                <ModelsAsCodePanel />
+                {isAdmin && (
+                  <>
+                    <McpPanel />
+                    <SsoPanel />
+                  </>
+                )}
+              </>
+            )}
+            {current.id === 'operations' && (
+              <>
+                <CachePolicyPanel />
+                <UsagePanel />
+                <QueryPerformancePanel />
+              </>
+            )}
+            {current.id === 'metadata' && <MetadataPanel />}
+          </Suspense>
+        </section>
+      )}
+    </div>
   );
 }

@@ -33,6 +33,7 @@ export interface MaterializationSchedule {
 }
 
 export interface MaterializationState {
+  detailsRestricted?: boolean;
   mode: MaterializationMode;
   schedule: MaterializationSchedule | null;
   lastRunAt: string | null;
@@ -71,7 +72,9 @@ export function useMaterialization(ulid: string, enabled = true) {
     queryFn: () => materializationApi.show(ulid),
     // Freshness is the whole point of the badge: a minute of staleness on the
     // STATE would show a "Dados de 14:03" that is two refreshes old.
-    staleTime: 30_000,
+    staleTime: 0,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
     enabled: enabled && ulid !== '',
   });
 }

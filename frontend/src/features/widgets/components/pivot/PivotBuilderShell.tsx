@@ -1,23 +1,7 @@
-/**
- * PivotBuilderShell — the 3-pane widget builder for kind=pivot.
- *
- *   left 264px   dataset select + field catalog (draggable chips — DataRail
- *                reused from the model kind)
- *   center       PivotZones (Linhas/Colunas/Valores + subtotal toggles) ABOVE
- *                the preview · tabs Visualização/Dados · summary bar
- *   right 340px  accordion: Filtros (ModelFiltersSection reused — same
- *                dataset refs, same wire mechanism)
- *
- * ONE DndContext wraps rail + zones: catalog chips drop into zones, zone
- * chips reorder within a zone and MOVE between zones (rows↔cols keep the
- * bucket; a numeric ref converts axis↔values). Preview is Tier A only —
- * every pivot edit re-queries (see PreviewStage docblock); the gate is
- * ≥1 row AND ≥1 value. Owns the save mutation, keyboard shortcuts (⌘S save,
- * ⌘Z/⇧⌘Z undo/redo, / focuses the field search) and the navigation blocker
- * on dirty state.
- *
- * LAYOUT: the three panes exist from `lg` up only — below it the shell stacks
- * into one scrollable column. See BuilderShell for the reasoning.
+/** Pivot editing: result and row/column/value zones beside a task inspector.
+ * Data contains the model/catalog and filters, Visual explains totals, and
+ * Interactions keeps the existing drill behavior. Drag and menu actions share
+ * compatibility rules; saved specs and undo history stay in the builder store.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -75,6 +59,8 @@ import { DataRail } from '../model/DataRail';
 import { InteractionsSection } from '../interactions/InteractionsSection';
 import { ModelFiltersSection } from '../model/ModelFiltersSection';
 import { PivotZones } from './PivotZones';
+import { PivotPreferences } from './PivotPreferences';
+import { BuilderInspector } from '../BuilderInspector';
 import '../builder.css';
 
 /** `prow:<zone>:<id>` → parts (null when the id is not a zone-chip id). */
@@ -273,9 +259,7 @@ export function PivotBuilderShell() {
       const mod = event.metaKey || event.ctrlKey;
       if (!mod) return;
       const target = event.target as HTMLElement | null;
-      const inEditable = Boolean(
-        target?.closest('input, textarea, [contenteditable="true"]'),
-      );
+      const inEditable = Boolean(target?.closest('input, textarea, [contenteditable="true"]'));
       if (event.key.toLowerCase() === 'z' && !inEditable) {
         event.preventDefault();
         if (event.shiftKey) useBuilderStore.getState().redo();
@@ -308,7 +292,11 @@ export function PivotBuilderShell() {
           className="h-8 w-64 border-transparent bg-transparent font-medium shadow-none focus-visible:border-border"
         />
         <Badge variant="secondary">{t('kinds.pivot')}</Badge>
-        {dirty && <span className="text-xs text-muted-foreground">{t('save.unsaved')}</span>}
+        {(dirty || widgetUlid) && (
+          <span role="status" className="text-xs text-muted-foreground">
+            {t(dirty ? 'save.unsaved' : 'save.clean')}
+          </span>
+        )}
         <div className="ml-auto flex items-center gap-1">
           <Button
             variant="ghost"
@@ -348,14 +336,36 @@ export function PivotBuilderShell() {
         onDragEnd={onDragEnd}
         onDragCancel={clearDrag}
       >
-        <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[264px_minmax(0,1fr)_340px]">
-          <aside className="min-h-0 border-b border-border p-3 lg:border-b-0 lg:border-r">
-            <DataRail
-              dataset={dataset}
-              datasetLoading={datasetQuery.isPending && draft.pivot.datasetUlid !== null}
-              onAdd={(item) => addFromRail(item)}
-            />
-          </aside>
+        <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px]">
+          <BuilderInspector
+            mobileFirst
+            data={
+              <>
+                <div className="h-80 min-h-0">
+                  <DataRail
+                    dataset={dataset}
+                    datasetLoading={datasetQuery.isPending && draft.pivot.datasetUlid !== null}
+                    onAdd={addFromRail}
+                  />
+                </div>
+                <Accordion type="multiple">
+                  <AccordionItem value="filters">
+                    <AccordionTrigger>{t('panel.filters')}</AccordionTrigger>
+                    <AccordionContent>
+                      <ModelFiltersSection dataset={dataset} />
+                    </AccordionContent>
+                  </AccordionItem>
+                </Accordion>
+              </>
+            }
+            visual={<PivotPreferences />}
+            interactions={
+              <InteractionsSection
+                kind="pivot"
+                dimensionRefs={[...draft.pivot.rows, ...draft.pivot.cols].map((e) => e.field)}
+              />
+            }
+          />
 
           <section className="flex min-h-[60vh] min-w-0 flex-col gap-2 p-4 lg:min-h-0">
             <PivotZones
@@ -386,26 +396,6 @@ export function PivotBuilderShell() {
             </Tabs>
             <SpecSummaryBar preview={preview} dataset={dataset} />
           </section>
-
-          <aside className="min-h-0 border-t border-border p-3 lg:overflow-y-auto lg:border-l lg:border-t-0">
-            <Accordion type="multiple" defaultValue={['filters']}>
-              <AccordionItem value="filters">
-                <AccordionTrigger>{t('panel.filters')}</AccordionTrigger>
-                <AccordionContent>
-                  <ModelFiltersSection dataset={dataset} />
-                </AccordionContent>
-              </AccordionItem>
-              <AccordionItem value="interactions">
-                <AccordionTrigger>{t('panel.interactions')}</AccordionTrigger>
-                <AccordionContent>
-                  <InteractionsSection
-                    kind="pivot"
-                    dimensionRefs={[...draft.pivot.rows, ...draft.pivot.cols].map((e) => e.field)}
-                  />
-                </AccordionContent>
-              </AccordionItem>
-            </Accordion>
-          </aside>
         </div>
 
         <DragOverlay>

@@ -38,6 +38,12 @@ final class MetricsCatalog
 
     public const SCHEDULER_LAST_RUN = 'mad_dash_scheduler_last_run_timestamp_seconds';
 
+    public const SCHEDULER_TICK = 'mad_dash_scheduler_tick_timestamp_seconds';
+
+    public const SCHEDULER_DISPATCH = 'mad_dash_scheduler_last_dispatch_timestamp_seconds';
+
+    public const WORKER_LOOP = 'mad_dash_queue_worker_loop_timestamp_seconds';
+
     public const SCHEDULER_DURATION = 'mad_dash_scheduler_last_duration_seconds';
 
     public const SCHEDULER_FAILURES = 'mad_dash_scheduler_failures_total';
@@ -103,7 +109,10 @@ final class MetricsCatalog
             self::QUERY_DURATION => ['type' => 'histogram', 'help' => 'Client database execution time in seconds, by engine.'],
             self::JOBS => ['type' => 'counter', 'help' => 'Queue jobs, by outcome.'],
             self::SCHEDULER_LAST_RUN => ['type' => 'gauge', 'help' => 'Unix timestamp of the last completed run of each scheduled command.'],
-            self::SCHEDULER_DURATION => ['type' => 'gauge', 'help' => 'Wall time in seconds of the last run of each scheduled command.'],
+            self::SCHEDULER_TICK => ['type' => 'gauge', 'help' => 'Unix timestamp when schedule:run was last entered; not proof of task completion.'],
+            self::SCHEDULER_DISPATCH => ['type' => 'gauge', 'help' => 'Unix timestamp of the last background dispatch of each scheduled command.'],
+            self::WORKER_LOOP => ['type' => 'gauge', 'help' => 'Unix timestamp of an observed worker loop for each monitored queue; not proof of delivery.'],
+            self::SCHEDULER_DURATION => ['type' => 'gauge', 'help' => 'Observed scheduler event duration in seconds; background tasks measure launch time only.'],
             self::SCHEDULER_FAILURES => ['type' => 'counter', 'help' => 'Scheduled command runs that exited non-zero.'],
             self::QUEUE_PENDING => ['type' => 'gauge', 'help' => 'Jobs waiting on each queue, read at scrape time.'],
             self::QUEUE_FAILED => ['type' => 'gauge', 'help' => 'Rows in the failed job table, read at scrape time.'],
@@ -189,6 +198,17 @@ final class MetricsCatalog
         $short = strtolower($matches[1]);
 
         return in_array($short, self::COMMANDS, true) ? $short : 'other';
+    }
+
+    /** Explicit operator allowlist shared by queue depth and worker-loop signals. */
+    public static function queues(mixed $configured): array
+    {
+        if (is_string($configured)) {
+            $configured = array_map(trim(...), explode(',', $configured));
+        }
+        $queues = array_values(array_unique(array_filter(array_map(strval(...), (array) $configured))));
+
+        return $queues === [] ? ['default'] : $queues;
     }
 
     /** Cache outcome, straight from the render meta. */

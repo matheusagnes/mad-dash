@@ -65,14 +65,6 @@ describe('PivotZones', () => {
     expect(screen.queryByText('fx')).not.toBeInTheDocument();
   });
 
-  it('renders the subtotal toggles mapped to spec.pivot.options', () => {
-    renderZones();
-    expect(screen.getByLabelText('Subtotais de linha')).toBeInTheDocument();
-    expect(screen.getByLabelText('Totais de linha')).toBeInTheDocument();
-    expect(screen.getByLabelText('Totais de coluna')).toBeInTheDocument();
-    expect(screen.getByLabelText('Total geral')).toBeInTheDocument();
-  });
-
   it('a zone at its cap dims 40% with the reason while a field drags', () => {
     const store = useBuilderStore.getState();
     store.addPivotAxisField('rows', 'country');

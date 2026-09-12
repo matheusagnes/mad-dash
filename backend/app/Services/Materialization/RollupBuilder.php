@@ -7,6 +7,7 @@ use App\Models\Dataset;
 use App\Models\DatasetRollup;
 use App\Models\DataSource;
 use App\Models\Organization;
+use App\Services\Access\AccelerationAccess;
 use App\Services\DatabaseManager\QueryRunner;
 use App\Services\Query\QueryCache;
 use App\Services\Semantic\CompiledDataset;
@@ -70,6 +71,9 @@ class RollupBuilder
      */
     public function run(DatasetRollup $rollup): DatasetRollup
     {
+        if (($dataset = $this->datasetOf($rollup)) !== null) {
+            app(AccelerationAccess::class)->assertAllowed($dataset);
+        }
         try {
             return $this->execute($rollup);
         } catch (Throwable $exception) {

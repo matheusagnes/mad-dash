@@ -1,0 +1,8 @@
+{
+  "baseUrl": "http://127.0.0.1:7410",
+  "dashboard": "REPLACE_WITH_PUBLISHED_DASHBOARD_ULID",
+  "parameter": "customer",
+  "customers": ["Customer A", "Customer B"],
+  "theme": { "mode": "light", "accent": "#2563eb" },
+  "locale": "en"
+}

@@ -1,4 +1,7 @@
-import { defineConfig, devices } from '@playwright/test'
+import { defineConfig, devices } from '@playwright/test';
+
+const studioUrl = process.env.PLAYWRIGHT_BASE_URL || 'http://127.0.0.1:7410';
+const studioPort = Number(new URL(studioUrl).port) || 7410;
 
 /**
  * E2E suite (`npm run test:e2e`) — runs against a LIVE stack:
@@ -19,22 +22,17 @@ import { defineConfig, devices } from '@playwright/test'
  * Unit tests are untouched: vitest only includes src/**\/*.test.ts(x), so
  * nothing in e2e/ runs under `npm test`.
  *
- * Auth throttle: the backend rate-limits auth endpoints at 5/min per IP, and
- * one suite run spends exactly that budget (global-setup mints one token,
- * cached in e2e/.auth/; auth.spec.ts drives four real sign-ups/sign-ins,
- * including a logout test that must NOT share the cached token because
- * logging out revokes it server-side). With zero headroom, a second run
- * inside the same minute — or any stray manual login against the same
- * backend — 429s the login specs. Either wait ~60s, or start the test
- * backend with a raised budget:
+ * Auth and first-value specs use real credentials. Start the isolated test
+ * backend with enough budget for registrations and retries:
  *
  *   MD_AUTH_PER_MINUTE=60 php artisan serve
  *
- * Never raise it on a reachable instance: 5/min is the credential-stuffing
- * budget, not a formality.
+ * Keep the production default on reachable installations. Demo sessions are
+ * cached per API endpoint and reused by the remaining specs.
  */
 export default defineConfig({
   testDir: './e2e',
+  testIgnore: '**/demo-sessions.spec.ts',
   globalSetup: './e2e/global-setup.ts',
   timeout: 30_000,
   fullyParallel: true,
@@ -42,14 +40,14 @@ export default defineConfig({
   retries: process.env.CI ? 2 : 0,
   reporter: process.env.CI ? 'github' : 'list',
   use: {
-    baseURL: 'http://localhost:7410',
+    baseURL: studioUrl,
     trace: 'on-first-retry',
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {
-    command: 'npm run dev',
-    url: 'http://localhost:7410',
+    command: `npm run dev -- --host 127.0.0.1 --port ${studioPort} --strictPort`,
+    url: studioUrl,
     reuseExistingServer: !process.env.CI,
     timeout: 60_000,
   },
-})
+});

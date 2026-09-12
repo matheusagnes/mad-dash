@@ -16,6 +16,9 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '@/app/i18n';
 import type { Dashboard, WidgetRenderResult } from '../types';
 import { dashboardKeys, widgetKeys } from '../queries';
+import { renderParamsKey } from '../lib/params';
+import { organizationKeys } from '@/features/organizations/queries';
+import { makeMembership } from '@/features/settings/__tests__/test-utils';
 import { DashboardViewPage } from './DashboardViewPage';
 
 const exportDashboardPdf = vi.fn();
@@ -104,10 +107,11 @@ function renderPage() {
     defaultOptions: { queries: { retry: false, staleTime: Infinity, gcTime: Infinity } },
   });
 
+  client.setQueryData(organizationKeys.membership(), makeMembership('owner'));
   client.setQueryData(dashboardKeys.one(ULID), dashboard);
   // The filter default reaches every widget (auto-bind), so the render keys
   // must be built the same way the page builds them.
-  const paramsKey = JSON.stringify({ pais: 'BR' });
+  const paramsKey = renderParamsKey({ pais: 'BR' }, { pais: 'BR' });
   client.setQueryData(
     widgetKeys.render(WIDGET_A, paramsKey, ULID),
     renderResult(WIDGET_A, 'Receita por país'),
@@ -143,7 +147,8 @@ describe('DashboardViewPage — PDF export', () => {
     const user = userEvent.setup();
 
     renderPage();
-    await user.click(await screen.findByRole('button', { name: /Exportar PDF/i }));
+    await user.click(await screen.findByRole('button', { name: 'Mais ações' }));
+    await user.click(await screen.findByRole('menuitem', { name: /Exportar PDF/i }));
 
     await waitFor(() => expect(exportDashboardPdf).toHaveBeenCalledTimes(1));
 
@@ -198,7 +203,8 @@ describe('DashboardViewPage — PDF export', () => {
 
     const user = userEvent.setup();
     renderPage();
-    await user.click(await screen.findByRole('button', { name: /Exportar PDF/i }));
+    await user.click(await screen.findByRole('button', { name: 'Mais ações' }));
+    await user.click(await screen.findByRole('menuitem', { name: /Exportar PDF/i }));
 
     await waitFor(() => expect(exportDashboardPdf).toHaveBeenCalled());
     reportProgress?.(1, 2);
@@ -212,7 +218,10 @@ describe('DashboardViewPage — PDF export', () => {
 
     await waitFor(() => expect(toasts.info).toHaveBeenCalled());
     // Back to the idle affordance — no stuck spinner.
-    expect(await screen.findByRole('button', { name: /Exportar PDF/i })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Mais ações' }));
+    expect(await screen.findByRole('menuitem', { name: /Exportar PDF/i })).not.toHaveAttribute(
+      'aria-disabled',
+    );
   });
 
   it('reports a failure without leaving the page in a running state', async () => {
@@ -220,7 +229,8 @@ describe('DashboardViewPage — PDF export', () => {
     const user = userEvent.setup();
 
     renderPage();
-    await user.click(await screen.findByRole('button', { name: /Exportar PDF/i }));
+    await user.click(await screen.findByRole('button', { name: 'Mais ações' }));
+    await user.click(await screen.findByRole('menuitem', { name: /Exportar PDF/i }));
 
     await waitFor(() => expect(toasts.error).toHaveBeenCalled());
     expect(screen.queryByText(/Gerando PDF/)).not.toBeInTheDocument();
@@ -231,7 +241,8 @@ describe('DashboardViewPage — PDF export', () => {
     const user = userEvent.setup();
 
     renderPage();
-    await user.click(await screen.findByRole('button', { name: /Exportar PDF/i }));
+    await user.click(await screen.findByRole('button', { name: 'Mais ações' }));
+    await user.click(await screen.findByRole('menuitem', { name: /Exportar PDF/i }));
 
     await waitFor(() => expect(toasts.warning).toHaveBeenCalled());
   });

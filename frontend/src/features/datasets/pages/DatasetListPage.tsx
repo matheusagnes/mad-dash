@@ -21,6 +21,7 @@ import { ImpactNotice } from '@/features/lineage/components/ImpactNotice';
 import { LineageBadge } from '@/features/lineage/components/LineageBadge';
 import { HelpHint } from '@/features/help/components/HelpHint';
 import { useOnboarding } from '@/features/onboarding/queries';
+import { useCurrentRole } from '@/features/organizations/queries';
 import { TrashNotice } from '@/features/trash/components/TrashNotice';
 import { ApiError } from '@/lib/http';
 import {
@@ -58,6 +59,8 @@ function DatasetCard({ dataset }: { dataset: Dataset }) {
   const deleteMutation = useDeleteDataset();
   const insights = useInsightActions();
   const definition = definitionOf(dataset);
+  const { role, isAdmin } = useCurrentRole();
+  const canEdit = role !== null && role !== 'viewer' && dataset.permissions?.canEdit !== false;
 
   return (
     <Card className="flex flex-col">
@@ -116,70 +119,78 @@ function DatasetCard({ dataset }: { dataset: Dataset }) {
           collections submenu used to carry its own ⋯ trigger (MoveToCollection
           documents both shapes), and a card with two menus would be absurd.
         */}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="relative z-10 h-7 w-7"
-              aria-label={tCommon('actions')}
-            >
-              <MoreHorizontal aria-hidden className="h-4 w-4" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            {/* One click: opens the dock and sends the whole "explore this
+        {canEdit && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="relative z-10 h-7 w-7"
+                aria-label={tCommon('actions')}
+              >
+                <MoreHorizontal aria-hidden className="h-4 w-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {/* One click: opens the dock and sends the whole "explore this
                 model and build me a dashboard" prompt. */}
-            {/* Ask a question of this model without saving anything. The
+              {/* Ask a question of this model without saving anything. The
                 explorer seeds itself from ?model=, so this is the whole
                 handoff — no store, no prefill dance. */}
-            <DropdownMenuItem asChild>
-              <Link to={`/explore?model=${dataset.ulid}`}>
-                <Compass aria-hidden className="h-4 w-4" />
-                {tExplore('fromModel.action')}
-              </Link>
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              disabled={insights.busy}
-              onSelect={() => insights.analyzeDataset({ ulid: dataset.ulid, name: dataset.name })}
-            >
-              <Sparkles aria-hidden className="h-4 w-4" />
-              {tAssistant('insights.dataset')}
-            </DropdownMenuItem>
-            <MoveToCollectionItems
-              kind="datasets"
-              ulid={dataset.ulid}
-              current={dataset.collection}
-            />
-            <GovernanceMenuItems
-              type="dataset"
-              ulid={dataset.ulid}
-              pinned={Boolean(dataset.pinned)}
-              verification={dataset.verification}
-            />
-          </DropdownMenuContent>
-        </DropdownMenu>
-        <AlertDialog>
-          <AlertDialogTrigger asChild>
-            <Button variant="ghost" size="sm" aria-label={t('card.delete', { name: dataset.name })}>
-              <Trash2 aria-hidden className="h-4 w-4" />
-            </Button>
-          </AlertDialogTrigger>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>{t('deleteConfirm.title')}</AlertDialogTitle>
-              <AlertDialogDescription>{t('deleteConfirm.description')}</AlertDialogDescription>
-              <ImpactNotice type="dataset" ulid={dataset.ulid} />
-              <TrashNotice />
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>{tCommon('cancel')}</AlertDialogCancel>
-              <AlertDialogAction onClick={() => deleteMutation.mutate(dataset.ulid)}>
-                {tCommon('delete')}
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+              <DropdownMenuItem asChild>
+                <Link to={`/explore?model=${dataset.ulid}`}>
+                  <Compass aria-hidden className="h-4 w-4" />
+                  {tExplore('fromModel.action')}
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                disabled={insights.busy}
+                onSelect={() => insights.analyzeDataset({ ulid: dataset.ulid, name: dataset.name })}
+              >
+                <Sparkles aria-hidden className="h-4 w-4" />
+                {tAssistant('insights.dataset')}
+              </DropdownMenuItem>
+              <MoveToCollectionItems
+                kind="datasets"
+                ulid={dataset.ulid}
+                current={dataset.collection}
+              />
+              <GovernanceMenuItems
+                type="dataset"
+                ulid={dataset.ulid}
+                pinned={Boolean(dataset.pinned)}
+                verification={dataset.verification}
+              />
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+        {isAdmin && (
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-label={t('card.delete', { name: dataset.name })}
+              >
+                <Trash2 aria-hidden className="h-4 w-4" />
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>{t('deleteConfirm.title')}</AlertDialogTitle>
+                <AlertDialogDescription>{t('deleteConfirm.description')}</AlertDialogDescription>
+                <ImpactNotice type="dataset" ulid={dataset.ulid} />
+                <TrashNotice />
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>{tCommon('cancel')}</AlertDialogCancel>
+                <AlertDialogAction onClick={() => deleteMutation.mutate(dataset.ulid)}>
+                  {tCommon('delete')}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        )}
       </CardFooter>
     </Card>
   );
@@ -190,6 +201,8 @@ export function DatasetListPage() {
   const { t: tCommon } = useTranslation('common');
   const { t: tErrors } = useTranslation('errors');
   const { t: tHelp } = useTranslation('help');
+  const { role } = useCurrentRole();
+  const canEdit = role !== null && role !== 'viewer';
   const [collection, setCollection] = useState('');
   // Navigation filters: my stars, and models the org marked as official.
   const [favoriteOnly, setFavoriteOnly] = useState(false);
@@ -211,14 +224,16 @@ export function DatasetListPage() {
           </h1>
           <p className="text-sm text-muted-foreground">{t('subtitle')}</p>
         </div>
-        <NewModelDialog
-          trigger={
-            <Button>
-              <Plus aria-hidden className="h-4 w-4" />
-              {t('new')}
-            </Button>
-          }
-        />
+        {canEdit && (
+          <NewModelDialog
+            trigger={
+              <Button>
+                <Plus aria-hidden className="h-4 w-4" />
+                {t('new')}
+              </Button>
+            }
+          />
+        )}
       </header>
 
       <CollectionChips kind="datasets" value={collection} onChange={setCollection} />
@@ -256,19 +271,21 @@ export function DatasetListPage() {
           <EmptyState
             icon={Boxes}
             title={t('empty.title')}
-            description={t('empty.description')}
-            hint={tHelp('empty.models.hint')}
+            description={t(canEdit ? 'empty.description' : 'reader.empty')}
+            hint={canEdit ? tHelp('empty.models.hint') : undefined}
             action={
-              <>
-                <NewModelDialog trigger={<Button>{t('empty.action')}</Button>} />
-                {/* The one-click path: pick a table in the browser and the
+              canEdit && (
+                <>
+                  <NewModelDialog trigger={<Button>{t('empty.action')}</Button>} />
+                  {/* The one-click path: pick a table in the browser and the
                     server writes the model for you. */}
-                <Button variant="outline" asChild>
-                  <Link to="/browse">
-                    <Table2 className="h-4 w-4" /> {tHelp('empty.models.fromTable')}
-                  </Link>
-                </Button>
-              </>
+                  <Button variant="outline" asChild>
+                    <Link to="/browse">
+                      <Table2 className="h-4 w-4" /> {tHelp('empty.models.fromTable')}
+                    </Link>
+                  </Button>
+                </>
+              )
             }
             secondaryAction={
               sampleModel !== null && (

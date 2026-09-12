@@ -5,6 +5,7 @@ namespace App\Services\PublicLinks;
 use App\Exceptions\ApiException;
 use App\Models\Dashboard;
 use App\Models\DashboardVersion;
+use App\Services\Access\ExternalSnapshotAccess;
 use App\Services\Dashboards\LayoutDoc;
 use App\Services\Embed\EmbedScopeGuard;
 use App\Support\ErrorCodes;
@@ -39,6 +40,12 @@ class PublicScopeGuard
             ->first();
 
         if ($version === null) {
+            throw $this->notFound();
+        }
+
+        try {
+            app(ExternalSnapshotAccess::class)->assertSnapshot($version->snapshot ?? [], $context->organizationId);
+        } catch (ApiException) {
             throw $this->notFound();
         }
 

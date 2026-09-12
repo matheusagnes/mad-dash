@@ -40,6 +40,7 @@ class DeleteDashboard extends McpTool
         $dashboard = $this->dashboardQuery()
             ->where('ulid', (string) $request->get('dashboardUlid'))
             ->firstOrFail();
+        $this->access()->assertResourceEditable($this->toolUser(), $dashboard);
 
         $dashboard->delete();
 

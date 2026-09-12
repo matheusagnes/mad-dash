@@ -3,6 +3,9 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\ApiController;
+use App\Models\UploadImport;
+use App\Services\DatabaseManager\SchemaCache;
+use App\Services\Query\QueryCache;
 use App\Services\Uploads\CsvTableImporter;
 use App\Services\Uploads\UploadStore;
 use App\Support\TenantContext;
@@ -22,10 +25,7 @@ use Illuminate\Http\Request;
  */
 class CsvUploadController extends ApiController
 {
-    /** SQLite reserves the `sqlite_` prefix for its own catalog tables. */
-    private const TABLE_REGEX = '/^(?!sqlite_)[a-z0-9_]{1,40}$/';
-
-    public function __construct(private readonly CsvTableImporter $importer) {}
+    public function __construct(private readonly CsvTableImporter $importer, private readonly SchemaCache $schemas) {}
 
     public function store(Request $request, TenantContext $tenant): JsonResponse
     {
@@ -37,30 +37,46 @@ class CsvUploadController extends ApiController
                 'required', 'file', 'mimes:csv,txt',
                 'max:'.(int) config('mad-dash.uploads.max_file_kb', 10240),
             ],
-            'table' => ['required', 'string', 'regex:'.self::TABLE_REGEX],
+            'table' => ['required', 'string', 'regex:'.UploadStore::TABLE_REGEX],
             'mode' => ['required', 'in:create,replace'],
         ]);
 
         $store = new UploadStore($tenant->organization());
         $store->assertEnabled();
 
-        $pdo = $store->connect();
+        $store->assertAccess($request->user(), forImport: true);
 
-        $result = $this->importer->import(
-            $pdo,
-            $validated['file']->getRealPath(),
-            $validated['table'],
-            $validated['mode'],
-            $store->tables($pdo),
-        );
+        return $store->locked(function (\PDO $pdo) use ($validated, $store, $request): JsonResponse {
 
-        $dataSource = $store->dataSource($request->user()->id);
+            $result = $this->importer->import(
+                $pdo,
+                $validated['file']->getRealPath(),
+                $validated['table'],
+                $validated['mode'],
+                $store->tables($pdo),
+            );
 
-        return $this->created([
-            'dataSource' => $dataSource->toSafeArray(),
-            'table' => $result['table'],
-            'columns' => $result['columns'],
-            'rowCount' => $result['rowCount'],
-        ]);
+            $dataSource = $store->dataSource($request->user()->id);
+
+            app(QueryCache::class)->forgetDataSource($dataSource->id);
+            UploadImport::create([
+                'data_source_id' => $dataSource->id, 'created_by' => $request->user()->id,
+                'table_name' => $result['table'], 'file_name' => mb_substr(basename($validated['file']->getClientOriginalName()), 0, 255),
+                'file_hash' => hash_file('sha256', $validated['file']->getRealPath()),
+                'storage_fingerprint' => $store->storageFingerprint(),
+                'mode' => $validated['mode'], 'row_count' => $result['rowCount'], 'columns' => $result['columns'],
+            ]);
+
+            // Make the new table discoverable before offering immediate analysis.
+            // SchemaCache uses the audited transport and updates the browse index.
+            $this->schemas->get($dataSource, context: ['user_id' => $request->user()->id]);
+
+            return $this->created([
+                'dataSource' => $dataSource->toSafeArray(),
+                'table' => $result['table'],
+                'columns' => $result['columns'],
+                'rowCount' => $result['rowCount'],
+            ]);
+        });
     }
 }

@@ -33,7 +33,7 @@ export function QueryRunDetailDialog({ runId, onClose }: Props) {
   const { t, i18n } = useTranslation('queryHistory');
   const { t: tErrors } = useTranslation('errors');
   const query = useQueryRun(runId);
-  const run = query.data;
+  const run = query.isSuccess && !query.isFetching ? query.data : undefined;
 
   return (
     <Dialog
@@ -52,7 +52,7 @@ export function QueryRunDetailDialog({ runId, onClose }: Props) {
           </DialogDescription>
         </DialogHeader>
 
-        {query.isPending && runId !== null && (
+        {(query.isPending || query.isFetching) && runId !== null && (
           <div className="flex flex-col gap-2" aria-hidden>
             <Skeleton className="h-6 w-full" />
             <Skeleton className="h-24 w-full" />
@@ -69,6 +69,11 @@ export function QueryRunDetailDialog({ runId, onClose }: Props) {
 
         {run !== undefined && (
           <div className="flex flex-col gap-4">
+            {run.detailsRestricted && (
+              <p role="status" className="rounded-md border bg-muted/40 p-3 text-sm">
+                {t('detailsRestricted')}
+              </p>
+            )}
             <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
               <Field label={t('detail.status')}>
                 <Badge variant={run.status === 'error' ? 'destructive' : 'secondary'}>
@@ -84,7 +89,7 @@ export function QueryRunDetailDialog({ runId, onClose }: Props) {
               <Field label={t('detail.duration')}>
                 {run.execMs === null ? '—' : t('ms', { ms: run.execMs })}
               </Field>
-              <Field label={t('detail.bindings')}>{run.bindingsCount}</Field>
+              <Field label={t('detail.bindings')}>{run.bindingsCount ?? '—'}</Field>
               <Field label={t('detail.cache')}>
                 {run.cacheHit ? t('detail.cacheHit') : t('detail.cacheMiss')}
               </Field>

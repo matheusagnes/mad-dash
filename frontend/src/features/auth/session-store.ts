@@ -1,9 +1,11 @@
 import { create } from 'zustand';
+import type { DemoStatus } from '@/features/demo/api';
 import { queryClient } from '@/app/query-client';
 import { organizationsApi } from '@/features/organizations/api';
 import { MEMBERSHIP_STALE_MS, organizationKeys } from '@/features/organizations/queries';
 import { onAuthError } from '@/lib/auth-error';
-import { setTokenGetter } from '@/lib/http';
+import { ApiError, setOrganizationGetter, setTokenGetter } from '@/lib/http';
+import { advanceSession, assertSession, sessionRevision } from '@/lib/session-lifecycle';
 
 /**
  * Session store — token lives in MEMORY, mirrored to sessionStorage so a
@@ -11,6 +13,24 @@ import { setTokenGetter } from '@/lib/http';
  * a persistent token across every tab, forever).
  */
 const TOKEN_STORAGE_KEY = 'md.session.token';
+const ORGANIZATION_STORAGE_KEY = 'md.session.organization';
+
+function readOrganization(): string | null {
+  try {
+    return sessionStorage.getItem(ORGANIZATION_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function writeOrganization(ulid: string | null): void {
+  try {
+    if (ulid === null) sessionStorage.removeItem(ORGANIZATION_STORAGE_KEY);
+    else sessionStorage.setItem(ORGANIZATION_STORAGE_KEY, ulid);
+  } catch {
+    /* The selection still works in memory. */
+  }
+}
 
 /**
  * `/auth/me` answers TWO questions — who is signed in (this store) and what
@@ -29,13 +49,29 @@ async function fetchMe(): Promise<SessionUser> {
   return membership.user;
 }
 
-/**
- * Signing in or out invalidates the answer: the next `/auth/me` belongs to a
- * different person (or to nobody). Removing rather than invalidating so a
- * signed-out tab holds no membership data at all.
- */
-function forgetMembership(): void {
-  queryClient.removeQueries({ queryKey: organizationKeys.membership() });
+/** Remove server data and tab scratch work before another principal can mount. */
+function forgetSession(): number {
+  const revision = advanceSession();
+  queryClient.clear();
+  for (const key of [
+    'md.assistant.conversation',
+    'md.explore.question',
+    'md.explore.handoff',
+    'md.sqlHistory',
+  ]) {
+    try {
+      sessionStorage.removeItem(key);
+    } catch {
+      /* Storage may be unavailable. */
+    }
+  }
+  // Legacy SQL history had no owner. Never restore it for a subsequent user.
+  try {
+    localStorage.removeItem('md.sqlHistory');
+  } catch {
+    /* Storage may be unavailable. */
+  }
+  return revision;
 }
 
 export type BootPhase = 'resolving' | 'authed' | 'unauthed';
@@ -45,13 +81,17 @@ export interface SessionUser {
   name: string;
   email: string;
   locale?: string;
+  demo?: DemoStatus;
 }
 
 interface SessionState {
   phase: BootPhase;
+  sessionId: number;
   user: SessionUser | null;
   token: string | null;
-  setSession: (user: SessionUser, token: string) => void;
+  organizationUlid: string | null;
+  chooseOrganization: (ulid: string) => Promise<void>;
+  setSession: (user: SessionUser, token: string, phase?: 'authed' | 'resolving') => void;
   clearSession: () => void;
   bootstrap: () => Promise<void>;
   adoptToken: (token: string) => Promise<void>;
@@ -76,23 +116,54 @@ function writeStoredToken(token: string | null): void {
 
 // Single-flight guard: StrictMode double-invokes effects, and bootstrap must
 // hit /auth/me exactly once.
-let bootstrapPromise: Promise<void> | null = null;
+let bootstrapFlight: { revision: number; promise: Promise<void> } | null = null;
 
 export const useSessionStore = create<SessionState>()((set, get) => ({
   phase: 'resolving',
+  sessionId: sessionRevision(),
   user: null,
   token: readStoredToken(),
+  organizationUlid: readOrganization(),
 
-  setSession: (user, token) => {
+  chooseOrganization: async (ulid) => {
+    const revision = sessionRevision();
+    const membership = await organizationsApi.membershipIn(ulid);
+    assertSession(revision);
+    if (
+      !membership.organizations.some(
+        (organization) => organization.ulid === ulid && organization.current,
+      )
+    ) {
+      throw new ApiError(403, 'auth.forbidden', 'Workspace selection was not acknowledged.');
+    }
+    if (get().organizationUlid === ulid) {
+      queryClient.setQueryData(organizationKeys.membership(), membership);
+      return;
+    }
+    const sessionId = forgetSession();
+    writeOrganization(ulid);
+    set({ user: membership.user, organizationUlid: ulid, sessionId });
+    queryClient.setQueryData(organizationKeys.membership(), membership);
+  },
+
+  setSession: (user, token, phase = 'authed') => {
+    writeOrganization(null);
     writeStoredToken(token);
-    forgetMembership();
-    set({ user, token, phase: 'authed' });
+    try {
+      if (user.demo) sessionStorage.setItem('md.demo.entry', '1');
+      else sessionStorage.removeItem('md.demo.entry');
+    } catch {
+      /* Memory-only session. */
+    }
+    const sessionId = forgetSession();
+    set({ user, token, sessionId, phase, organizationUlid: null });
   },
 
   clearSession: () => {
+    writeOrganization(null);
     writeStoredToken(null);
-    forgetMembership();
-    set({ user: null, token: null, phase: 'unauthed' });
+    const sessionId = forgetSession();
+    set({ user: null, token: null, sessionId, phase: 'unauthed', organizationUlid: null });
   },
 
   /**
@@ -106,39 +177,47 @@ export const useSessionStore = create<SessionState>()((set, get) => ({
    * rather than leaving a half-authenticated state behind.
    */
   adoptToken: async (token: string) => {
+    writeOrganization(null);
     writeStoredToken(token);
-    forgetMembership();
-    set({ token, user: null, phase: 'resolving' });
+    const revision = forgetSession();
+    set({ token, user: null, sessionId: revision, phase: 'resolving', organizationUlid: null });
 
     try {
       const user = await fetchMe();
+      assertSession(revision);
       set({ user, phase: 'authed' });
     } catch (error) {
-      get().clearSession();
+      if (sessionRevision() === revision) get().clearSession();
       throw error;
     }
   },
 
   bootstrap: () => {
-    bootstrapPromise ??= (async () => {
-      const { token } = get();
+    const revision = sessionRevision();
+    if (bootstrapFlight?.revision === revision) return bootstrapFlight.promise;
+    const promise = (async () => {
+      const { token, phase } = get();
+      if (phase === 'authed') return;
       if (!token) {
         set({ phase: 'unauthed' });
         return;
       }
       try {
         const user = await fetchMe();
+        assertSession(revision);
         set({ user, phase: 'authed' });
       } catch {
-        get().clearSession();
+        if (sessionRevision() === revision) get().clearSession();
       }
     })();
-    return bootstrapPromise;
+    bootstrapFlight = { revision, promise };
+    return promise;
   },
 }));
 
 // The HTTP layer pulls the Bearer token straight from this store.
 setTokenGetter(() => useSessionStore.getState().token);
+setOrganizationGetter(() => useSessionStore.getState().organizationUlid);
 
 // 401/419 funnel: any request bouncing on auth drops the session, which
 // flips the boot gate to `unauthed` and the router redirects to /login.
@@ -146,3 +225,11 @@ onAuthError(() => {
   const store = useSessionStore.getState();
   if (store.phase !== 'unauthed') store.clearSession();
 });
+
+export function enteredDemo(): boolean {
+  try {
+    return sessionStorage.getItem('md.demo.entry') === '1';
+  } catch {
+    return false;
+  }
+}

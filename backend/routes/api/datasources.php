@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\V1\DataSourceController;
 use App\Http\Controllers\Api\V1\DataSourceQueryController;
 use App\Http\Controllers\Api\V1\DataSourceSchemaController;
 use App\Http\Controllers\Api\V1\DataSourceTestController;
+use App\Http\Controllers\Api\V1\RowPolicyController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('datasources')->name('datasources.')
@@ -27,9 +28,17 @@ Route::prefix('datasources')->name('datasources.')
             ->middleware(['org.role:editor', 'throttle:md-query'])->name('query');
 
         // Granular permissions: restrict the connector and grant members.
-        // Admin+ only — admins always see every resource of the organization.
+        // Admins or editors with a manage grant; AccessController verifies the resource.
         Route::get('{datasource}/access', [AccessController::class, 'showDataSource'])
-            ->middleware('org.role:admin')->name('access.show');
+            ->middleware('org.role:editor')->name('access.show');
         Route::put('{datasource}/access', [AccessController::class, 'updateDataSource'])
-            ->middleware('org.role:admin')->name('access.update');
+            ->middleware('org.role:editor')->name('access.update');
+
+        Route::prefix('{datasource}/row-policy')->middleware(['org.role:admin', 'throttle:md-introspect'])
+            ->group(function (): void {
+                Route::get('/', [RowPolicyController::class, 'show'])->name('row-policy.show');
+                Route::post('review', [RowPolicyController::class, 'review'])->name('row-policy.review');
+                Route::post('preview', [RowPolicyController::class, 'preview'])->name('row-policy.preview');
+                Route::put('/', [RowPolicyController::class, 'update'])->name('row-policy.update');
+            });
     });

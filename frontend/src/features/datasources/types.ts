@@ -1,3 +1,4 @@
+import type { ResourcePermissions } from '@/features/access/permissions';
 /**
  * Frontend mirror of the backend datasources contract:
  * - DataSource        = DataSource::toSafeArray() (secrets are never present,
@@ -58,6 +59,7 @@ export interface DataSourceOptions {
 }
 
 export interface DataSource {
+  permissions?: ResourcePermissions;
   ulid: string;
   name: string;
   engine: Engine;

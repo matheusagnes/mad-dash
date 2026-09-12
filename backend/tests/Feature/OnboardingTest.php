@@ -12,6 +12,7 @@ use App\Services\Onboarding\OnboardingService;
 use App\Services\Onboarding\SampleDataInstaller;
 use App\Support\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 /**
@@ -26,6 +27,47 @@ class OnboardingTest extends TestCase
     // and re-uses it when it is already there. It is content, not state, so
     // tests deliberately share the one the demo seeder builds — regenerating
     // the ~900-row fixture per test would dominate the suite.
+
+    public function test_intent_is_optional_personal_and_does_not_grant_permissions_or_complete_steps(): void
+    {
+        $user = $this->actingAsOrgUser('viewer');
+        $this->getJson('/api/v1/onboarding')->assertOk()->assertJsonPath('data.intent', null);
+        $this->postJson('/api/v1/onboarding/intent', ['intent' => 'embed'])
+            ->assertOk()->assertJsonPath('data.intent', 'embed')
+            ->assertJsonPath('data.requiredDone', false)->assertJsonPath('data.startedAt', null)
+            ->assertJsonPath('data.steps.connect', null)->assertJsonPath('data.shouldPrompt', true);
+        $this->getJson('/api/v1/onboarding')->assertOk()->assertJsonPath('data.intent', 'embed');
+        $this->postJson('/api/v1/onboarding/sample-data', ['profile' => 'business'])->assertForbidden();
+        $this->assertSame('viewer', $this->organization->users()->findOrFail($user->id)->pivot->role);
+
+        $this->postJson('/api/v1/onboarding/reset')->assertOk()->assertJsonPath('data.intent', 'embed');
+        $this->postJson('/api/v1/onboarding/intent', ['intent' => 'business'])
+            ->assertOk()->assertJsonPath('data.intent', 'business');
+        foreach ([[], ['intent' => 'admin'], ['intent' => ['embed']]] as $invalid) {
+            $this->postJson('/api/v1/onboarding/intent', $invalid)->assertUnprocessable();
+        }
+        $this->getJson('/api/v1/onboarding')->assertOk()->assertJsonPath('data.intent', 'business');
+
+        $other = Organization::create(['name' => 'Second', 'slug' => 'intent-second']);
+        $other->users()->attach($user->id, ['role' => 'viewer', 'joined_at' => now()]);
+        $this->withHeader('X-Organization', $other->ulid)->getJson('/api/v1/onboarding')
+            ->assertOk()->assertJsonPath('data.intent', null);
+        $this->postJson('/api/v1/onboarding/intent', ['intent' => 'embed'])
+            ->assertOk()->assertJsonPath('data.intent', 'embed');
+        $this->withHeader('X-Organization', $this->organization->ulid)->getJson('/api/v1/onboarding')
+            ->assertOk()->assertJsonPath('data.intent', 'business');
+
+        $colleague = User::factory()->create(['current_organization_id' => $this->organization->id]);
+        $this->organization->users()->attach($colleague->id, ['role' => 'viewer', 'joined_at' => now()]);
+        Sanctum::actingAs($colleague);
+        $this->getJson('/api/v1/onboarding')->assertOk()->assertJsonPath('data.intent', null);
+        $this->withHeader('X-Organization', $other->ulid)->postJson('/api/v1/onboarding/intent', ['intent' => 'business'])
+            ->assertNotFound();
+        Sanctum::actingAs($user);
+        $this->withHeader('X-Organization', $this->organization->ulid)
+            ->postJson('/api/v1/onboarding/intent', ['intent' => null])
+            ->assertOk()->assertJsonPath('data.intent', null);
+    }
 
     public function test_fresh_member_is_prompted_and_nothing_is_done_yet(): void
     {

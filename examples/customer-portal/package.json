@@ -1,0 +1,14 @@
+{
+  "name": "mad-dash-customer-portal-example",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 4000 --strictPort",
+    "server": "node --env-file=.env server.mjs",
+    "build": "vite build",
+    "test": "node --test broker.test.mjs"
+  },
+  "dependencies": { "react": "^19.2.4", "react-dom": "^19.2.4" },
+  "devDependencies": { "vite": "^8.0.1", "@vitejs/plugin-react": "^6.0.1" },
+  "engines": { "node": ">=22.12" }
+}

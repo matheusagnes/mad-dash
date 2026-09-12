@@ -28,6 +28,10 @@ beforeEach(() => {
 const path = () => screen.getByTestId('path').textContent;
 
 describe('FirstRunGate', () => {
+  it('guides a new member who lands on the dedicated home', async () => {
+    renderWithProviders(<FirstRunGate />, { route: '/home' });
+    await waitFor(() => expect(path()).toBe('/primeiros-passos'));
+  });
   it('sends a fresh member from the landing route to the setup flow', async () => {
     renderWithProviders(<FirstRunGate />, { route: '/dashboards' });
 

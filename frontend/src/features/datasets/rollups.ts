@@ -117,6 +117,7 @@ export interface RollupPayload {
 }
 
 export interface RollupList {
+  detailsRestricted?: boolean;
   rollups: Rollup[];
   suggestions: RollupSuggestion[];
 }
@@ -133,6 +134,7 @@ export const rollupsApi = {
     // an older server that has no rollups endpoint) must degrade to "no
     // pre-aggregations", never take the screen down.
     return {
+      detailsRestricted: envelope.meta?.detailsRestricted === true,
       rollups: Array.isArray(envelope.data) ? envelope.data : [],
       suggestions: Array.isArray(suggestions) ? (suggestions as RollupSuggestion[]) : [],
     };
@@ -159,7 +161,9 @@ export function useRollups(ulid: string, enabled = true) {
     queryFn: () => rollupsApi.list(ulid),
     // Same reasoning as the materialization state: the panel shows an instant
     // ("dados de HH:MM") that a minute of staleness would make wrong.
-    staleTime: 30_000,
+    staleTime: 0,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
     enabled: enabled && ulid !== '',
   });
 }

@@ -6,6 +6,7 @@ use App\Exceptions\ApiException;
 use App\Http\Controllers\ApiController;
 use App\Models\Dataset;
 use App\Models\DatasetRollup;
+use App\Services\Access\AccelerationAccess;
 use App\Services\Access\AccessPolicy;
 use App\Services\Materialization\RollupBuilder;
 use App\Services\Materialization\RollupDefinition;
@@ -55,6 +56,9 @@ class DatasetRollupController extends ApiController
     public function index(Request $request, string $dataset): JsonResponse
     {
         $model = $this->dataset($request, $dataset);
+        if (! app(AccelerationAccess::class)->allowed($model)) {
+            return $this->ok([], ['suggestions' => [], 'detailsRestricted' => true]);
+        }
         $rollups = $this->rollups($model);
         $analysis = $this->analyze($model, $rollups);
 
@@ -73,6 +77,8 @@ class DatasetRollupController extends ApiController
     public function store(Request $request, string $dataset): JsonResponse
     {
         $model = $this->dataset($request, $dataset);
+        $this->access->assertResourceEditable($request->user(), $model);
+        app(AccelerationAccess::class)->assertAllowed($model);
 
         $existing = DatasetRollup::query()->where('dataset_id', $model->id)->count();
         if ($existing >= DatasetRollup::MAX_PER_DATASET) {
@@ -102,6 +108,8 @@ class DatasetRollupController extends ApiController
     public function update(Request $request, string $dataset, string $rollup): JsonResponse
     {
         $model = $this->dataset($request, $dataset);
+        $this->access->assertResourceEditable($request->user(), $model);
+        app(AccelerationAccess::class)->assertAllowed($model);
         $target = $this->rollup($model, $rollup);
         $payload = $this->payload($request, $model);
 
@@ -125,6 +133,8 @@ class DatasetRollupController extends ApiController
     public function destroy(Request $request, string $dataset, string $rollup): JsonResponse
     {
         $model = $this->dataset($request, $dataset);
+        $this->access->assertResourceEditable($request->user(), $model);
+        app(AccelerationAccess::class)->assertAllowed($model);
         $target = $this->rollup($model, $rollup);
 
         // Drop the table BEFORE the row: the row is how the store knows which
@@ -139,6 +149,8 @@ class DatasetRollupController extends ApiController
     public function refresh(Request $request, string $dataset, string $rollup): JsonResponse
     {
         $model = $this->dataset($request, $dataset);
+        $this->access->assertResourceEditable($request->user(), $model);
+        app(AccelerationAccess::class)->assertAllowed($model);
         $target = $this->rollup($model, $rollup);
 
         return $this->ok($this->builder->run($target)->toApiArray());

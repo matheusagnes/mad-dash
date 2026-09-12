@@ -47,6 +47,7 @@ class DeleteWidget extends StudioTool implements Approvable
         $widget = $this->widgetQuery()
             ->where('ulid', (string) $this->arg($request, 'widgetUlid'))
             ->firstOrFail();
+        $this->access()->assertResourceEditable($this->toolUser(), $widget);
 
         $ulid = $widget->ulid;
         $name = $widget->name;

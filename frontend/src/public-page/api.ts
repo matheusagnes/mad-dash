@@ -103,10 +103,15 @@ export class PublicApi {
    * the shared contract guard — a malformed block is an error here, never a
    * renderer crash downstream.
    */
-  async renderWidget(ulid: string, params: Record<string, string>): Promise<PublicRenderResult> {
-    const qs = Object.keys(params).length
-      ? `?params=${encodeURIComponent(JSON.stringify(params))}`
-      : '';
+  async renderWidget(
+    ulid: string,
+    params: Record<string, string>,
+    filters: Record<string, string> = {},
+  ): Promise<PublicRenderResult> {
+    const search = new URLSearchParams();
+    if (Object.keys(params).length) search.set('params', JSON.stringify(params));
+    if (Object.keys(filters).length) search.set('filters', JSON.stringify(filters));
+    const qs = search.size ? `?${search}` : '';
     const { data, meta } = await this.get<Omit<PublicRenderResult, 'meta'>>(
       `/widgets/${encodeURIComponent(ulid)}/render${qs}`,
     );

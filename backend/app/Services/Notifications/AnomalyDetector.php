@@ -231,6 +231,7 @@ class AnomalyDetector
                 'delta' => $value - $threshold,
                 'deltaPct' => $threshold == 0.0 ? null : round((($value - $threshold) / abs($threshold)) * 100, 2),
                 'aggregation' => (string) $breach['aggregation'],
+                ...(isset($breach['comparison']) ? ['comparison' => $breach['comparison']] : []),
                 // A breach of a threshold a human deliberately set outranks
                 // anything this class inferred on its own.
                 'severity' => 100.0,

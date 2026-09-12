@@ -24,8 +24,17 @@ let snapshot: OnboardingSnapshot;
 const startCalls = vi.fn();
 const stepCalls = vi.fn();
 const xrayBodies = vi.fn();
+const sampleBodies = vi.fn();
 
 const server = setupTestServer(
+  http.get('*/api/v1/auth/me', () =>
+    HttpResponse.json({ data: { organizations: [{ current: true, role: 'owner' }] } }),
+  ),
+  http.post('*/api/v1/onboarding/intent', async ({ request }) => {
+    const { intent } = (await request.json()) as Pick<OnboardingSnapshot, 'intent'>;
+    snapshot = { ...snapshot, intent };
+    return HttpResponse.json({ data: snapshot });
+  }),
   http.get('*/api/v1/onboarding', () => HttpResponse.json({ data: snapshot })),
   http.post('*/api/v1/onboarding/start', () => {
     startCalls();
@@ -40,7 +49,8 @@ const server = setupTestServer(
     snapshot = { ...snapshot, skippedAt: '2026-08-19T10:00:00Z', shouldPrompt: false };
     return HttpResponse.json({ data: snapshot });
   }),
-  http.post('*/api/v1/onboarding/sample-data', () => {
+  http.post('*/api/v1/onboarding/sample-data', async ({ request }) => {
+    sampleBodies(await request.json());
     snapshot = makeSnapshot({
       startedAt: '2026-08-19T10:00:00Z',
       shouldPrompt: false,
@@ -90,9 +100,111 @@ beforeEach(() => {
   startCalls.mockClear();
   stepCalls.mockClear();
   xrayBodies.mockClear();
+  sampleBodies.mockClear();
 });
 
 describe('SetupPage', () => {
+  it('waits for the initial start response before saving a preference', async () => {
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.use(
+      http.post('*/api/v1/onboarding/start', async () => {
+        await pending;
+        snapshot = { ...snapshot, startedAt: '2026-09-09T12:00:00Z' };
+        return HttpResponse.json({ data: snapshot });
+      }),
+    );
+    renderWithProviders(<SetupPage />);
+    const radio = await screen.findByRole('radio', { name: 'Acompanhar meu negócio' });
+    try {
+      expect(radio).toBeDisabled();
+    } finally {
+      release();
+    }
+    await waitFor(() => expect(radio).toBeEnabled());
+    await userEvent.setup().click(radio);
+    await waitFor(() => expect(snapshot.intent).toBe('business'));
+    expect(radio).toBeChecked();
+  });
+
+  it('offers optional intent choices, persists the suggestion, and keeps progress unchanged', async () => {
+    const user = userEvent.setup();
+    const view = renderWithProviders(<SetupPage />);
+    const business = await screen.findByRole('radio', { name: 'Acompanhar meu negócio' });
+    expect(business).not.toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Entregar no meu sistema' })).not.toBeChecked();
+    await user.click(business);
+    expect(await screen.findByRole('link', { name: 'Escolher um kit de negócio' })).toHaveAttribute(
+      'href',
+      '/kits',
+    );
+    await user.click(screen.getByRole('radio', { name: 'Entregar no meu sistema' }));
+    expect(
+      await screen.findByRole('link', { name: 'Abrir assistente de integração' }),
+    ).toHaveAttribute('href', '/settings/integrations');
+    expect(
+      screen.queryByRole('link', { name: 'Escolher um kit de negócio' }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '0');
+    expect(stepCalls).not.toHaveBeenCalled();
+    expect(sampleBodies).not.toHaveBeenCalled();
+    view.unmount();
+    renderWithProviders(<SetupPage />);
+    expect(await screen.findByRole('radio', { name: 'Entregar no meu sistema' })).toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Decidir depois' }));
+    await waitFor(() =>
+      expect(screen.getByRole('radio', { name: 'Entregar no meu sistema' })).not.toBeChecked(),
+    );
+    expect(screen.getByRole('link', { name: /Conectar um banco/ })).toBeInTheDocument();
+  });
+
+  it('keeps the last saved intent on failure and permits a retry', async () => {
+    snapshot = makeSnapshot({ intent: 'business' });
+    let fail = true;
+    server.use(
+      http.post('*/api/v1/onboarding/intent', () => {
+        if (fail)
+          return HttpResponse.json(
+            { error: { code: 'failed', message: 'Failed' } },
+            { status: 500 },
+          );
+        snapshot = { ...snapshot, intent: 'embed' };
+        return HttpResponse.json({ data: snapshot });
+      }),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<SetupPage />);
+    await user.click(await screen.findByRole('radio', { name: 'Entregar no meu sistema' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Não foi possível salvar sua preferência',
+    );
+    expect(screen.getByRole('radio', { name: 'Acompanhar meu negócio' })).toBeChecked();
+    fail = false;
+    await user.click(screen.getByRole('radio', { name: 'Entregar no meu sistema' }));
+    await waitFor(() =>
+      expect(screen.getByRole('radio', { name: 'Entregar no meu sistema' })).toBeChecked(),
+    );
+  });
+
+  it('lets viewers choose an intent without offering editor-only actions', async () => {
+    server.use(
+      http.get('*/api/v1/auth/me', () =>
+        HttpResponse.json({ data: { organizations: [{ current: true, role: 'viewer' }] } }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<SetupPage />);
+    await user.click(await screen.findByRole('radio', { name: 'Entregar no meu sistema' }));
+    expect(
+      await screen.findByText(/Criar kits e configurar integrações exige acesso de editor/),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: 'Abrir assistente de integração' }),
+    ).not.toBeInTheDocument();
+  });
+
   it('shows the three steps with the first one open', async () => {
     renderWithProviders(<SetupPage />);
 
@@ -122,35 +234,67 @@ describe('SetupPage', () => {
     expect(startCalls).not.toHaveBeenCalled();
   });
 
-  it('loads the sample data and advances to the dashboard step', async () => {
-    const user = userEvent.setup();
+  it('opens the ready business dashboard without asking for another generation', async () => {
     renderWithProviders(<SetupPage />);
-
-    await user.click(await screen.findByRole('button', { name: /Carregar dados de exemplo/ }));
-
-    // Step 2 takes over: its action appears, step 1 reads as done.
-    expect(
-      await screen.findByRole('button', { name: /Gerar um dashboard automaticamente/ }),
-    ).toBeInTheDocument();
-    expect(screen.getAllByText('Concluído').length).toBeGreaterThan(0);
+    await userEvent
+      .setup()
+      .click(await screen.findByRole('button', { name: /Carregar dados de exemplo/ }));
+    await waitFor(() =>
+      expect(screen.getByTestId('path')).toHaveTextContent(`/dashboards/${DASH_ULID}`),
+    );
+    expect(sampleBodies).toHaveBeenCalledWith({ profile: 'business', locale: 'pt-BR' });
+    expect(xrayBodies).not.toHaveBeenCalled();
+    expect(stepCalls).not.toHaveBeenCalled();
   });
 
-  it('says the sample is already there instead of pretending to install it twice', async () => {
+  it('offers to reopen the example and follows the existing dashboard returned by the server', async () => {
     snapshot = makeSnapshot({
       facts: { ...makeSnapshot().facts, sampleData: true, hasDataSource: true },
       done: { connect: true, dashboard: false, invite: false },
       nextStep: 'dashboard',
     });
+    server.use(
+      http.post('*/api/v1/onboarding/sample-data', () =>
+        HttpResponse.json({
+          data: {
+            dataSource: { ulid: 'source', name: 'My source' },
+            dataset: { ulid: 'model', name: 'My model' },
+            dashboard: { ulid: 'existing-dashboard', name: 'My edited example' },
+            created: false,
+          },
+        }),
+      ),
+    );
     renderWithProviders(<SetupPage />);
-
-    // Step 1 is done, so it collapses — reopening it offers a RELOAD.
-    await userEvent.setup().click(await screen.findByRole('button', { name: 'Fazer de novo' }));
-    expect(
-      screen.getByRole('button', { name: /Recarregar os dados de exemplo/ }),
-    ).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Fazer de novo' }));
+    await user.click(screen.getByRole('button', { name: 'Abrir o painel de exemplo' }));
+    await waitFor(() =>
+      expect(screen.getByTestId('path')).toHaveTextContent('/dashboards/existing-dashboard'),
+    );
+    expect(xrayBodies).not.toHaveBeenCalled();
   });
 
-  it('calls the X-ray endpoint with the first model and lands on the dashboard', async () => {
+  it('stays on setup when sample installation fails and permits another attempt', async () => {
+    server.use(
+      http.post('*/api/v1/onboarding/sample-data', () =>
+        HttpResponse.json(
+          {
+            error: { code: 'datasource.invalid', message: 'SQLite is disabled.' },
+          },
+          { status: 422 },
+        ),
+      ),
+    );
+    renderWithProviders(<SetupPage />);
+    const button = await screen.findByRole('button', { name: /Carregar dados de exemplo/ });
+    await userEvent.setup().click(button);
+    await waitFor(() => expect(button).toBeEnabled());
+    expect(screen.getByTestId('path')).toHaveTextContent('/primeiros-passos');
+    expect(xrayBodies).not.toHaveBeenCalled();
+  });
+
+  it('requires an explicit source choice and generates from that model', async () => {
     server.use(
       http.get('*/api/v1/datasets', () =>
         HttpResponse.json({
@@ -178,6 +322,14 @@ describe('SetupPage', () => {
     const user = userEvent.setup();
     renderWithProviders(<SetupPage />);
 
+    expect(
+      await screen.findByRole('button', { name: /Gerar um dashboard automaticamente/ }),
+    ).toBeDisabled();
+    await screen.findByRole('option', { name: 'Sales · Demo' });
+    await user.selectOptions(
+      screen.getByLabelText('Dados deste dashboard'),
+      'model:01J0MODEL0000000000000SALE',
+    );
     await user.click(
       await screen.findByRole('button', { name: /Gerar um dashboard automaticamente/ }),
     );
@@ -189,6 +341,43 @@ describe('SetupPage', () => {
 
     await waitFor(() => expect(screen.getByTestId('path')).toHaveTextContent(DASH_ULID));
     expect(stepCalls).toHaveBeenCalledWith('dashboard');
+  });
+
+  it('lets a user upload CSV directly from the first step', async () => {
+    renderWithProviders(<SetupPage />);
+    await userEvent
+      .setup()
+      .click(await screen.findByRole('button', { name: 'Enviar planilha CSV ou XLSX' }));
+    expect(screen.getByRole('dialog', { name: 'Enviar planilha' })).toBeInTheDocument();
+  });
+
+  it('generates from the chosen table instead of the first indexed table', async () => {
+    server.use(
+      http.get('*/api/v1/browse/tables', () =>
+        HttpResponse.json({
+          data: ['audit_logs', 'sales'].map((name) => ({
+            name,
+            dataSource: { ulid: 'source-2', name: 'ERP', engine: 'sqlite' },
+            matchedColumns: [],
+          })),
+          meta: { page: 1, perPage: 25, total: 2 },
+        }),
+      ),
+    );
+    snapshot = makeSnapshot({
+      done: { connect: true, dashboard: false, invite: false },
+      nextStep: 'dashboard',
+    });
+    const user = userEvent.setup();
+    renderWithProviders(<SetupPage />);
+    await screen.findByRole('option', { name: 'sales · ERP' });
+    await user.selectOptions(
+      screen.getByLabelText('Dados deste dashboard'),
+      JSON.stringify(['source-2', 'sales']),
+    );
+    await user.click(screen.getByRole('button', { name: /Gerar um dashboard automaticamente/ }));
+    await waitFor(() => expect(xrayBodies).toHaveBeenCalledTimes(1));
+    expect(xrayBodies.mock.calls[0][0]).toMatchObject({ datasource: 'source-2', table: 'sales' });
   });
 
   it('refuses to generate while there is nothing to generate from', async () => {

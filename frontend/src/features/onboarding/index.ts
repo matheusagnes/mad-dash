@@ -9,4 +9,9 @@ export {
   useSkipOnboarding,
   useStartOnboarding,
 } from './queries';
-export { ONBOARDING_STEPS, REQUIRED_STEPS, type OnboardingSnapshot, type OnboardingStep } from './types';
+export {
+  ONBOARDING_STEPS,
+  REQUIRED_STEPS,
+  type OnboardingSnapshot,
+  type OnboardingStep,
+} from './types';

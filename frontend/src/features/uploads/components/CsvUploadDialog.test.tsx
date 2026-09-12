@@ -11,7 +11,29 @@ import { renderWithProviders } from '@/features/dashboards/__tests__/test-utils'
 import { useDatasourceSchema, useDatasources } from '@/features/datasources/queries';
 import { CsvUploadDialog } from './CsvUploadDialog';
 
-const server = setupTestServer();
+const server = setupTestServer(
+  http.post('*/api/v1/uploads/preview', () =>
+    HttpResponse.json({
+      data: {
+        sheets: [],
+        sheet: null,
+        columns: [
+          { name: 'id', label: 'id', type: 'integer' },
+          { name: 'preco', label: 'Preço', type: 'real' },
+        ],
+        rows: [
+          ['1', '10.5'],
+          ['2', '20'],
+        ],
+        rowCount: 2,
+        formulaCount: 0,
+        reviewToken: 'reviewed-file',
+        canImport: true,
+        existing: null,
+      },
+    }),
+  ),
+);
 
 beforeAll(async () => {
   await i18n.changeLanguage('pt-BR');
@@ -54,14 +76,15 @@ function CacheProbe() {
 
 /** Picks a file through the hidden input the dropzone button drives. */
 async function choose(user: ReturnType<typeof userEvent.setup>, file: File) {
-  await user.upload(screen.getByLabelText('Arquivo CSV'), file);
+  await user.upload(screen.getByLabelText('Arquivo CSV ou XLSX'), file);
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Enviar' })).toBeEnabled());
 }
 
 describe('CsvUploadDialog', () => {
   it('previews the file, prefills the table name and uploads it', async () => {
     let received: { table: string; mode: string; hasFilePart: boolean } | null = null;
     server.use(
-      http.post('*/api/v1/uploads/csv', async ({ request }) => {
+      http.post('*/api/v1/uploads/spreadsheet', async ({ request }) => {
         // Multipart, never JSON — the server streams and parses the file
         // itself. (The file PART is only checked for presence: jsdom's
         // multipart round trip does not preserve a File's name or bytes, so
@@ -100,7 +123,110 @@ describe('CsvUploadDialog', () => {
     await waitFor(() =>
       expect(received).toEqual({ table: 'vendas_2025', mode: 'create', hasFilePart: true }),
     );
-    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+    expect(await screen.findByText('Seus dados estão prontos')).toBeInTheDocument();
+    expect(onOpenChange).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Fazer isso depois' }));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it('generates a dashboard from the uploaded table and preserves the upload when generation fails', async () => {
+    const xray = vi.fn();
+    server.use(
+      http.post('*/api/v1/uploads/spreadsheet', () =>
+        HttpResponse.json({ data: uploadResult }, { status: 201 }),
+      ),
+      http.post('*/api/v1/browse/xray', async ({ request }) => {
+        xray(await request.json());
+        return HttpResponse.json(
+          { error: { code: 'http.unexpected', message: 'Try again' } },
+          { status: 500 },
+        );
+      }),
+    );
+    const onOpenChange = vi.fn();
+    const user = userEvent.setup();
+    renderWithProviders(<CsvUploadDialog open onOpenChange={onOpenChange} />);
+    await choose(user, csv(BODY));
+    await user.click(await screen.findByRole('button', { name: 'Enviar' }));
+    await user.click(
+      await screen.findByRole('button', { name: 'Criar dashboard com estes dados' }),
+    );
+    await screen.findByRole('alert');
+    expect(xray.mock.calls[0][0]).toMatchObject({ datasource: DS_ULID, table: 'vendas_2025' });
+    expect(screen.getByText('Seus dados estão prontos')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Criar dashboard com estes dados' })).toBeEnabled();
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it('invalidates the reviewed file when types change and offers recovery from a type error', async () => {
+    server.use(
+      http.post('*/api/v1/uploads/preview', async ({ request }) => {
+        const form = await request.formData();
+        if (form.get('types'))
+          return HttpResponse.json(
+            {
+              error: {
+                code: 'validation.failed',
+                message: 'invalid type',
+                details: { reason: 'type_mismatch', row: 503, column: 'Preço', type: 'integer' },
+              },
+            },
+            { status: 422 },
+          );
+        return HttpResponse.json({
+          data: {
+            sheets: ['Sales'],
+            sheet: 'Sales',
+            columns: uploadResult.columns,
+            rows: [['1', '10.5']],
+            rowCount: 502,
+            formulaCount: 0,
+            reviewToken: 'fresh',
+            canImport: true,
+            existing: null,
+          },
+        });
+      }),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<CsvUploadDialog open onOpenChange={vi.fn()} />);
+    await choose(user, csv(BODY));
+    await user.selectOptions(screen.getByLabelText('Tipo de Preço'), 'integer');
+    expect(screen.getByRole('button', { name: 'Enviar' })).toBeDisabled();
+    expect(await screen.findByText(/A coluna Preço, na linha 503/)).toBeVisible();
+    expect(screen.getByLabelText('Aba da planilha')).toHaveValue('Sales');
+    await user.click(screen.getByRole('button', { name: 'Usar tipos detectados' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Enviar' })).toBeEnabled());
+    expect(screen.getByLabelText('Tipo de Preço')).toHaveValue('real');
+  });
+
+  it('selects a previous table from history and preserves that target when choosing a new file', async () => {
+    server.use(
+      http.get('*/api/v1/uploads/history', () =>
+        HttpResponse.json({
+          data: [
+            {
+              ulid: 'import-1',
+              table: 'monthly_sales',
+              fileName: 'January.csv',
+              sheet: null,
+              rowCount: 20,
+              mode: 'create',
+              columns: [],
+              createdAt: '2026-09-08T12:00:00Z',
+            },
+          ],
+          meta: { total: 1 },
+        }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<CsvUploadDialog open onOpenChange={vi.fn()} />);
+    await user.click(screen.getByText('Histórico de importações'));
+    await user.click(await screen.findByRole('button', { name: 'Atualizar esta tabela' }));
+    await choose(user, csv(BODY, 'February.csv'));
+    expect(screen.getByLabelText('Nome da tabela')).toHaveValue('monthly_sales');
+    expect(screen.getByLabelText('Como importar')).toHaveValue('replace');
   });
 
   it('invalidates the connection list and the Uploads schema on success', async () => {
@@ -116,7 +242,7 @@ describe('CsvUploadDialog', () => {
         schemaCalls += 1;
         return HttpResponse.json({ data: { tables: [] } });
       }),
-      http.post('*/api/v1/uploads/csv', () =>
+      http.post('*/api/v1/uploads/spreadsheet', () =>
         HttpResponse.json({ data: uploadResult }, { status: 201 }),
       ),
     );
@@ -143,7 +269,7 @@ describe('CsvUploadDialog', () => {
 
   it('refuses an invalid table name before any request leaves', async () => {
     server.use(
-      http.post('*/api/v1/uploads/csv', () => {
+      http.post('*/api/v1/uploads/spreadsheet', () => {
         throw new Error('an invalid table name must never reach the server');
       }),
     );
@@ -158,7 +284,9 @@ describe('CsvUploadDialog', () => {
     await user.type(nameField, 'sqlite_master');
 
     expect(
-      screen.getByText('Use apenas letras minúsculas, números e _ (até 40 caracteres).'),
+      screen.getByText(
+        'Use letras minúsculas, números e _ (até 40 caracteres), sem começar com sqlite_, mat_ ou rollup_.',
+      ),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Enviar' })).toBeDisabled();
 
@@ -166,12 +294,12 @@ describe('CsvUploadDialog', () => {
     expect(screen.getByRole('button', { name: 'Enviar' })).toBeDisabled();
 
     await user.type(nameField, 'ok_name');
-    expect(screen.getByRole('button', { name: 'Enviar' })).toBeEnabled();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Enviar' })).toBeEnabled());
   });
 
   it('surfaces a server error by its stable code', async () => {
     server.use(
-      http.post('*/api/v1/uploads/csv', () =>
+      http.post('*/api/v1/uploads/spreadsheet', () =>
         HttpResponse.json(
           { error: { code: 'uploads.table_exists', message: 'exists' } },
           { status: 409 },

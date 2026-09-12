@@ -33,6 +33,7 @@ class RevokePublicLink extends McpTool
         $dashboard = $this->dashboardQuery()
             ->where('ulid', (string) $request->get('dashboardUlid'))
             ->firstOrFail();
+        $this->access()->assertResourceEditable($this->toolUser(), $dashboard);
 
         // Both flags flip: `enabled` is the intent, `revoked_at` the audit.
         $count = $dashboard->publicLinks()->whereNull('revoked_at')

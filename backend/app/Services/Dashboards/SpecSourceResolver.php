@@ -58,14 +58,14 @@ class SpecSourceResolver
         $isEditor = in_array($viewerRole, self::EDITOR_ROLES, true);
 
         if ($isEditor && $wantDraft) {
-            return $widget;
+            return $this->draft($widget, $dashboard);
         }
 
         $published = $dashboard->publishedVersion;
 
         if ($published === null) {
             if ($isEditor) {
-                return $widget; // nothing published yet — editors see the draft
+                return $this->draft($widget, $dashboard); // nothing published yet — editors see the draft
             }
 
             throw $this->notPublished();
@@ -136,6 +136,11 @@ class SpecSourceResolver
         }
 
         $frozen = clone $widget;
+        $frozen->dashboardRenderDocument = [
+            'layout' => $snapshot['layout'] ?? [],
+            'filters' => $snapshot['filters'] ?? [],
+        ];
+        $frozen->kind = (string) ($entry['kind'] ?? $widget->kind);
         $frozen->spec = is_array($entry['spec'] ?? null) ? $entry['spec'] : [];
         $frozen->spec_hash = Json::hash($frozen->spec);
 
@@ -182,6 +187,17 @@ class SpecSourceResolver
         }
 
         return DataSource::query()->where('ulid', $ulid)->first();
+    }
+
+    private function draft(Widget $widget, Dashboard $dashboard): Widget
+    {
+        $draft = clone $widget;
+        $draft->dashboardRenderDocument = [
+            'layout' => $dashboard->layout_json ?? [],
+            'filters' => $dashboard->filters_json ?? [],
+        ];
+
+        return $draft;
     }
 
     private function notPublished(): ApiException

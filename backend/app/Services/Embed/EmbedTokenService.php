@@ -57,6 +57,7 @@ class EmbedTokenService
      */
     public function issue(Dashboard $dashboard, User $issuer, array $options = []): array
     {
+        app(PublishedEmbedAccess::class)->resolve($dashboard, $issuer);
         $secret = $this->secret();
 
         if ($dashboard->published_version_id === null) {

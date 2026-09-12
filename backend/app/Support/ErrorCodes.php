@@ -22,6 +22,8 @@ class ErrorCodes
     // 403
     public const AUTH_FORBIDDEN = 'auth.forbidden';
 
+    public const AUTH_REGISTRATION_CLOSED = 'auth.registration_closed';
+
     public const PLAN_UPGRADE_REQUIRED = 'plan.upgrade_required';
 
     public const EMBED_WIDGET_OUT_OF_SCOPE = 'embed.widget_out_of_scope';

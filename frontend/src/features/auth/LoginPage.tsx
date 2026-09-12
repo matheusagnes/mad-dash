@@ -57,12 +57,16 @@ export function LoginPage() {
   return (
     <Card className="w-full max-w-sm">
       <CardHeader>
-        <CardTitle>{t('login.title')}</CardTitle>
+        <CardTitle as="h1">{t('login.title')}</CardTitle>
         <CardDescription>{t('login.subtitle')}</CardDescription>
       </CardHeader>
       <CardContent>
         <Form {...form}>
-          <form onSubmit={(event) => void onSubmit(event)} className="flex flex-col gap-4" noValidate>
+          <form
+            onSubmit={(event) => void onSubmit(event)}
+            className="flex flex-col gap-4"
+            noValidate
+          >
             <FormField
               control={form.control}
               name="email"
@@ -148,12 +152,14 @@ export function LoginPage() {
           </>
         )}
 
-        <p className="mt-4 text-center text-sm text-muted-foreground">
-          {t('login.noAccount')}{' '}
-          <Link to="/register" className="font-medium text-primary hover:underline">
-            {t('login.registerLink')}
-          </Link>
-        </p>
+        {sso?.registrationEnabled !== false && (
+          <p className="mt-4 text-center text-sm text-muted-foreground">
+            {t('login.noAccount')}{' '}
+            <Link to="/register" className="font-medium text-primary hover:underline">
+              {t('login.registerLink')}
+            </Link>
+          </p>
+        )}
       </CardContent>
     </Card>
   );

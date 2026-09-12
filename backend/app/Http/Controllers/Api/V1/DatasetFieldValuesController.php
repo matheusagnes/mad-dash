@@ -6,6 +6,8 @@ use App\Exceptions\ApiException;
 use App\Http\Controllers\ApiController;
 use App\Models\Dataset;
 use App\Services\Access\AccessPolicy;
+use App\Services\Access\RowAccessResolver;
+use App\Services\Access\RowQueryPermit;
 use App\Services\DatabaseManager\QueryRunner;
 use App\Services\Query\ResultLimiter;
 use App\Services\Query\ResultNormalizer;
@@ -67,14 +69,6 @@ class DatasetFieldValuesController extends ApiController
         $cap = (int) config('mad-dash.limits.field_values_rows', 200);
         $limit = min((int) ($params['limit'] ?? $cap), $cap);
 
-        $cacheKey = 'md:fv:'.$model->ulid.':'.$model->definition_hash.':'
-            .sha1($field.'|'.$search.'|'.$limit);
-
-        $cached = Cache::get($cacheKey);
-        if (is_array($cached)) {
-            return $this->ok($cached, ['cache' => 'hit', 'rowCount' => count($cached['values'] ?? [])]);
-        }
-
         $dataSource = $model->dataSource;
         if ($dataSource === null) {
             throw new ApiException(
@@ -82,6 +76,16 @@ class DatasetFieldValuesController extends ApiController
                 'The dataset\'s data source no longer exists.',
                 422,
             );
+        }
+
+        $rowAccess = app(RowAccessResolver::class)->resolve($dataSource, ['user' => $request->user()]);
+        $cacheKey = 'md:fv:'.$model->ulid.':'.$model->definition_hash.':'
+            .sha1($field.'|'.$search.'|'.$limit)
+            .($rowAccess === null ? '' : ':'.$rowAccess->fingerprint);
+
+        $cached = Cache::get($cacheKey);
+        if (is_array($cached)) {
+            return $this->ok($cached, ['cache' => 'hit', 'rowCount' => count($cached['values'] ?? [])]);
         }
 
         $compiledDataset = $this->compiler->compile(
@@ -107,13 +111,16 @@ class DatasetFieldValuesController extends ApiController
             'filters' => $filters,
             'orderBy' => [['ref' => $field, 'dir' => 'asc']],
             'limit' => $limit,
-        ], $dataSource->engine, $dataSource->server_version, $cap, $this->builder->resolveBaseParams($compiledDataset, []));
+        ], $dataSource->engine, $dataSource->server_version, $cap, $this->builder->resolveBaseParams($compiledDataset, []),
+            rowScope: $rowAccess?->scope);
 
         try {
             $result = $this->runner->run($dataSource, $compiled->sql, $compiled->bindings, [
                 'source' => 'preview',
                 'dataset_id' => $model->id,
                 'user_id' => $request->user()?->id,
+                'user' => $request->user(),
+                'row_permit' => $rowAccess === null ? null : RowQueryPermit::issue($rowAccess, $compiled),
             ]);
         } catch (Throwable $e) {
             throw $this->errors->translate($e, exposeDriverMessage: false);

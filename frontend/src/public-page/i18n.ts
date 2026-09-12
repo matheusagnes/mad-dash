@@ -31,6 +31,8 @@ import { setBlockLocale } from '@/shared/blocks/format';
 const resources = {
   'pt-BR': {
     pub: {
+      goalPeriod: 'Período da meta: {{from}} a {{to}}',
+      goalProgress: '{{value}} de {{target}} · {{percent}} da meta',
       loading: 'Carregando dashboard…',
       error: 'Não foi possível carregar o dashboard.',
       retry: 'Tentar novamente',
@@ -57,6 +59,10 @@ const resources = {
         viz: 'Visualização',
         data: 'Dados',
         close: 'Fechar',
+        downloads: 'Downloads',
+        refreshing: 'Atualizando resultado…',
+        dataFor: 'Dados de {{name}}',
+        column: 'Coluna {{index}}',
       },
       state: {
         goneTitle: 'Link indisponível',
@@ -115,6 +121,8 @@ const resources = {
   },
   en: {
     pub: {
+      goalPeriod: 'Goal period: {{from}} to {{to}}',
+      goalProgress: '{{value}} of {{target}} · {{percent}} of goal',
       loading: 'Loading dashboard…',
       error: 'Could not load the dashboard.',
       retry: 'Try again',
@@ -141,6 +149,10 @@ const resources = {
         viz: 'Visualization',
         data: 'Data',
         close: 'Close',
+        downloads: 'Downloads',
+        refreshing: 'Refreshing result…',
+        dataFor: 'Data for {{name}}',
+        column: 'Column {{index}}',
       },
       state: {
         goneTitle: 'Link unavailable',
@@ -198,6 +210,8 @@ const resources = {
   },
   es: {
     pub: {
+      goalPeriod: 'Período de la meta: {{from}} a {{to}}',
+      goalProgress: '{{value}} de {{target}} · {{percent}} de la meta',
       loading: 'Cargando dashboard…',
       error: 'No se pudo cargar el dashboard.',
       retry: 'Intentar de nuevo',
@@ -224,6 +238,10 @@ const resources = {
         viz: 'Visualización',
         data: 'Datos',
         close: 'Cerrar',
+        downloads: 'Descargas',
+        refreshing: 'Actualizando resultado…',
+        dataFor: 'Datos de {{name}}',
+        column: 'Columna {{index}}',
       },
       state: {
         goneTitle: 'Enlace no disponible',
@@ -292,7 +310,11 @@ export function requestedLocale(search = ''): string | null {
  * workspace's publishing language, then the browser. See the module docblock
  * for why the workspace outranks the visitor.
  */
-function preferredTag(search: string, navigatorLanguage: string, orgLocale?: string | null): string {
+function preferredTag(
+  search: string,
+  navigatorLanguage: string,
+  orgLocale?: string | null,
+): string {
   const requested = requestedLocale(search);
   if (requested !== null) return requested;
 

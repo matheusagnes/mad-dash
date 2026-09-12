@@ -1,3 +1,4 @@
+import { SubscriptionDeliveryStatus } from './SubscriptionDeliveryStatus';
 // Scheduled email digests for one dashboard.
 //
 // The dialog is a list + one inline form: existing subscriptions with their
@@ -138,7 +139,9 @@ export function SubscriptionsModal({ open, onOpenChange, dashboardUlid }: Props)
   };
 
   const fmt = (iso: string | null) =>
-    iso ? new Date(iso).toLocaleString(i18n.language, { dateStyle: 'short', timeStyle: 'short' }) : '—';
+    iso
+      ? new Date(iso).toLocaleString(i18n.language, { dateStyle: 'short', timeStyle: 'short' })
+      : '—';
 
   const cadenceLabel = (subscription: DashboardSubscription) => {
     const hour = `${String(subscription.hour).padStart(2, '0')}:00`;
@@ -196,7 +199,8 @@ export function SubscriptionsModal({ open, onOpenChange, dashboardUlid }: Props)
   const remove = (subscription: DashboardSubscription) => {
     deleteMutation.mutate(subscription.ulid, {
       onSuccess: () => toast.success(t('subscriptions.deleted')),
-      onError: (error) => toast.error(error instanceof Error ? error.message : t('errors.saveFailed')),
+      onError: (error) =>
+        toast.error(error instanceof Error ? error.message : t('errors.saveFailed')),
     });
   };
 
@@ -213,6 +217,7 @@ export function SubscriptionsModal({ open, onOpenChange, dashboardUlid }: Props)
         </DialogHeader>
 
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
+          <p className="text-sm text-muted-foreground">{t('executionAccess')}</p>
           <p className="rounded-md border bg-secondary/30 px-3 py-2 text-[11px] text-muted-foreground">
             {t('subscriptions.tableOnlyNotice')}
           </p>
@@ -234,10 +239,15 @@ export function SubscriptionsModal({ open, onOpenChange, dashboardUlid }: Props)
               {subscriptions.map((subscription) => (
                 <li
                   key={subscription.ulid}
-                  className="flex flex-wrap items-center gap-2 rounded-md border p-2"
+                  className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-2 rounded-md border p-2 sm:grid-cols-[auto_minmax(0,1fr)_auto]"
                 >
                   <Mail className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                   <div className="min-w-0 flex-1">
+                    {subscription.needsAccessReview && (
+                      <p className="mb-1 text-xs text-amber-700 dark:text-amber-400">
+                        {t('executionReview')}
+                      </p>
+                    )}
                     <p className="flex items-center gap-1.5 truncate text-xs font-medium">
                       {cadenceLabel(subscription)}
                       {subscription.mode === 'insight' && (
@@ -250,31 +260,43 @@ export function SubscriptionsModal({ open, onOpenChange, dashboardUlid }: Props)
                       {destinationsLabel(subscription)} · {subscription.timezone}
                     </p>
                     <p className="text-[10px] text-muted-foreground">
-                      {t('subscriptions.nextRun', { date: fmt(subscription.nextRunAt) })} ·{' '}
-                      {t('subscriptions.lastSent', { date: fmt(subscription.lastSentAt) })}
+                      {subscription.enabled
+                        ? t('subscriptions.nextRun', { date: fmt(subscription.nextRunAt) })
+                        : t('subscriptions.paused')}{' '}
+                      · {t('subscriptions.lastSent', { date: fmt(subscription.lastSentAt) })}
                     </p>
+                    <SubscriptionDeliveryStatus
+                      delivery={subscription.delivery}
+                      dashboardUlid={dashboardUlid}
+                    />
                   </div>
-                  <Switch
-                    aria-label={t('subscriptions.toggle', { schedule: cadenceLabel(subscription) })}
-                    checked={subscription.enabled}
-                    onCheckedChange={(checked) => toggle(subscription, checked)}
-                  />
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={t('subscriptions.edit', { schedule: cadenceLabel(subscription) })}
-                    onClick={() => openForm(subscription)}
-                  >
-                    <Pencil className="h-3.5 w-3.5" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={t('subscriptions.delete', { schedule: cadenceLabel(subscription) })}
-                    onClick={() => remove(subscription)}
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </Button>
+                  <div className="col-start-2 flex items-center gap-2 sm:col-start-auto">
+                    <Switch
+                      aria-label={t('subscriptions.toggle', {
+                        schedule: cadenceLabel(subscription),
+                      })}
+                      checked={subscription.enabled}
+                      onCheckedChange={(checked) => toggle(subscription, checked)}
+                    />
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={t('subscriptions.edit', { schedule: cadenceLabel(subscription) })}
+                      onClick={() => openForm(subscription)}
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={t('subscriptions.delete', {
+                        schedule: cadenceLabel(subscription),
+                      })}
+                      onClick={() => remove(subscription)}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
                 </li>
               ))}
             </ul>

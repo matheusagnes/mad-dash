@@ -319,14 +319,15 @@
     "steps": {
       "connect": {
         "title": "Connect your data",
-        "why": "mad-dash reads your database directly, read-only: nothing is copied and nothing is written. Without a connection there is nothing to analyse.",
+        "why": "Upload a spreadsheet or connect your database in read-only mode. You can also try sample data.",
         "action": "Connect a database",
         "sample": "Load sample data",
-        "sampleReload": "Reload the sample data",
-        "sampleHint": "The sample builds a real SQLite database with 60 customers and 900 orders. It is a genuine database: you can explore, model, publish and share it exactly as you would in production.",
-        "sampleDone": "Sample data loaded.",
-        "sampleAlready": "The sample data was already here.",
-        "sampleFailed": "The sample data could not be loaded."
+        "sampleReload": "Open the sample dashboard",
+        "sampleHint": "Open a ready dashboard with sales, average order, a goal and receivables. Fictional data from June to August 2026, in BRL.",
+        "sampleDone": "Your sample dashboard is ready.",
+        "sampleAlready": "Opening your sample dashboard.",
+        "sampleFailed": "The sample data could not be loaded.",
+        "csv": "Upload a CSV or XLSX spreadsheet"
       },
       "dashboard": {
         "title": "Generate your first dashboard",
@@ -345,6 +346,36 @@
     "done": {
       "description": "Setup complete.",
       "action": "See my dashboards"
+    },
+    "source": {
+      "label": "Data for this dashboard",
+      "placeholder": "Choose a model or table",
+      "search": "Search models and tables",
+      "hint": "Choose the data you want to track. Generation starts only when you confirm.",
+      "model": "Model",
+      "error": "Some data sources could not be loaded.",
+      "previous": "Previous",
+      "next": "Next",
+      "page": "Page {{page}}"
+    },
+    "intent": {
+      "title": "How do you want to use the platform?",
+      "hint": "Choose a suggestion to get started. You can change it later; permissions stay the same.",
+      "business": "Track my business",
+      "embed": "Deliver inside my product",
+      "clear": "Decide later",
+      "saved": "Preference saved.",
+      "saving": "Saving preference…",
+      "error": "Your preference could not be saved. Try again.",
+      "loading": "Loading your preference…",
+      "loadError": "Your preference could not be loaded.",
+      "businessTitle": "Start with your business questions",
+      "businessBody": "Connect your data or try the example below. Then use a sales, receivables or operations kit and review what each metric means.",
+      "businessAction": "Choose a business kit",
+      "embedTitle": "Bring a dashboard into your product",
+      "embedBody": "Connect data and prepare a dashboard. Then the integration assistant helps you review customer filters, test the view and download a portal example.",
+      "embedAction": "Open integration assistant",
+      "access": "Creating kits and configuring integrations requires editor access. An administrator can adjust your access."
     }
   },
   "help": {
@@ -738,22 +769,22 @@
       "share": "Copy the question link",
       "newQuestion": "Start over",
       "openInBuilder": "Open in the full editor",
-      "save": "Save as widget",
+      "save": "Save analysis",
       "linkCopied": "Link copied.",
       "linkFailed": "Could not copy the link.",
       "builderNeedsModel": "Save this table as a model before opening the full editor."
     },
     "save": {
-      "title": "Save as widget",
-      "hint": "The widget starts as exactly the question on screen.",
-      "promoteHint": "Table \"{{table}}\" also becomes a model, so the widget has something to stand on.",
+      "title": "Save analysis",
+      "hint": "The analysis keeps the question currently on screen.",
+      "promoteHint": "The table \"{{table}}\" will also be saved as a reusable model for this analysis.",
       "name": "Name",
       "dashboard": "Add to a dashboard",
       "noDashboard": "Do not add now",
       "cancel": "Cancel",
       "action": "Save",
       "saving": "Saving…",
-      "saved": "Widget saved.",
+      "saved": "Analysis saved.",
       "failed": "Could not save.",
       "defaultName": "Question about {{source}}",
       "tableUnavailable": "That table is no longer available in this connection.",
@@ -769,6 +800,55 @@
     "palette": {
       "group": "Actions",
       "hint": "Ask without saving"
+    },
+    "guided": {
+      "title": "What would you like to find out?",
+      "intro": "Choose a question and confirm its fields. The analysis remains editable.",
+      "open": "Guided questions",
+      "confirm": "Choose the metric and fields that represent your question. No calculation is selected automatically.",
+      "intent": "Question",
+      "metric": "What to measure",
+      "pickMetric": "Choose a metric",
+      "date": "Which date to use",
+      "group": "Compare by",
+      "pickField": "Choose a field",
+      "bucket": "Group dates by",
+      "preview": "What will be calculated",
+      "noDates": "This source has no date field. Review its types or choose another question.",
+      "noFields": "No fields are available for grouping.",
+      "rows": "Record count",
+      "keepFilters": "Your {{count}} existing filters will be kept. You can edit them in the question steps.",
+      "allRows": "This question adds no status or period filters. Source rules, metric rules and your permissions still apply.",
+      "replace": "The question replaces current measures, grouping, ordering, limit and visualization. Undo restores the previous version.",
+      "cancel": "Cancel",
+      "apply": "Create analysis",
+      "current": "Current question",
+      "groupBucket": "{{field}} ({{bucket}})",
+      "groupOnly": "List values of {{groups}}. The steps show filters, order and limit.",
+      "currentGrouped": "{{metrics}}, grouped by {{groups}}. The steps show filters, order and limit.",
+      "currentTotal": "{{metrics}}, without grouping. The steps show filters, order and limit.",
+      "intents": {
+        "total": "View an overall metric",
+        "trend": "Track change over time",
+        "ranking": "Compare the top 10 groups"
+      },
+      "aggregations": {
+        "sum": "Sum of {{field}}",
+        "avg": "Average of {{field}}",
+        "min": "Lowest {{field}}",
+        "max": "Highest {{field}}"
+      },
+      "buckets": {
+        "day": "Day",
+        "week": "Week",
+        "month": "Month",
+        "year": "Year"
+      },
+      "summary": {
+        "total": "Show {{metric}} without grouping.",
+        "trend": "Show {{metric}} by {{field}}, grouped by {{bucket}}, in chronological order. Up to 100 periods.",
+        "ranking": "Show the 10 highest values of {{metric}}, grouped by {{field}}. Ties follow group order."
+      }
     }
   },
   "cache": {
@@ -926,7 +1006,8 @@
         "routing": "While the data is fresh, every widget on this model reads the materialized table.",
         "fallback": "If a refresh fails or the data passes the age limit, queries fall back to the source automatically.",
         "params": "Models with a required parameter cannot be materialized: each value describes a different slice."
-      }
+      },
+      "restricted": "Owners and administrators manage global copies while row access rules are in use. Your queries use the source and respect your current access."
     }
   },
   "rollups": {
@@ -1028,7 +1109,8 @@
       "rollup_filter_not_applied": "it was built with a fixed filter the queries do not repeat, so it covers fewer rows than they ask for.",
       "order_by_derived": "the queries sort by an average, which is rebuilt from the stored sum and count.",
       "unknown": "the server refused for a reason this version of the studio does not know yet."
-    }
+    },
+    "restricted": "Owners and administrators manage global copies while row access rules are in use. Your queries use the source and respect your current access."
   },
   "mobile": {
     "nav": {
@@ -1050,6 +1132,8 @@
     }
   },
   "notifications": {
+    "executionAccess": "After you save, future deliveries will use your current data access. Deliveries stop if you lose that access. Check the recipients before saving.",
+    "executionReview": "Deliveries are awaiting access review. Edit, check the recipients and save to resume using your access.",
     "subscriptions": {
       "button": "Subscriptions",
       "title": "Email subscriptions",
@@ -1061,12 +1145,13 @@
       "closeForm": "Close form",
       "saved": "Subscription saved",
       "deleted": "Subscription deleted",
-      "nextRun": "Next: {{date}}",
-      "lastSent": "Last sent: {{date}}",
+      "nextRun": "Next scheduled time: {{date}}",
+      "lastSent": "Last completed attempt: {{date}}",
       "toggle": "Enable subscription {{schedule}}",
       "edit": "Edit subscription {{schedule}}",
       "delete": "Delete subscription {{schedule}}",
-      "enabledLabel": "Active"
+      "enabledLabel": "Active",
+      "paused": "Schedule paused"
     },
     "alerts": {
       "button": "Alerts",
@@ -1088,12 +1173,43 @@
       "enabledLabel": "Active",
       "metricLabel": "Metric",
       "metricPlaceholder": "revenue",
-      "metricHint": "Result column, chart series or KPI label of this widget.",
+      "metricHint": "Numeric metrics from the saved analysis, using chart series and indicator names.",
       "aggregationLabel": "Aggregation",
       "operatorLabel": "Condition",
       "thresholdLabel": "Threshold",
       "cooldownLabel": "Cooldown (minutes)",
-      "cooldownHint": "While it lasts, a condition that stays true sends no new email."
+      "cooldownHint": "While it lasts, a condition that stays true sends no new email.",
+      "percentThreshold": "Change threshold (%)",
+      "percentHint": "Compares the last two consecutive days or months in the result. Going from 100 to 75 is a 25% drop. Periods may still be in progress; adjust the analysis date filter if you need complete periods.",
+      "dropPreset": "Drop greater than 10%",
+      "risePreset": "Rise greater than 10%",
+      "percentRequirements": "Compares the last two consecutive days or months in the result, in ascending order (YYYY-MM-DD or YYYY-MM dates). For a drop greater than 10%, choose < and -10. Calculation: (current − previous) ÷ |previous| × 100. Zero baseline, missing periods or missing values prevent evaluation. Periods may still be in progress; configure the analysis for your business.",
+      "percentDetails": "Comparison rules",
+      "loadingMetrics": "Loading metrics from the saved analysis…",
+      "metricsFailed": "Could not load metrics. You can enter a name and test again.",
+      "noMetrics": "The current result has no numeric metrics. Check the analysis data.",
+      "missingMetric": "This metric is absent from the current result. Choose an available metric or check the saved analysis.",
+      "previewTitle": "Condition test",
+      "previewScope": "Uses the latest saved analysis, default parameters and your current access. Dashboard filters do not apply. Testing sends no messages and does not change the delivery cooldown.",
+      "previewAction": "Test condition",
+      "previewRunning": "Testing…",
+      "previewFailed": "Could not run the analysis with your current access. Check the connection, default parameters and permissions, then try again.",
+      "conditionMet": "Condition met in this test",
+      "conditionNotMet": "Condition not met in this test",
+      "previewUnavailable": "Could not evaluate this condition",
+      "previewNumeric": "The calculation did not produce a valid number. Check the analysis values and aggregation.",
+      "previewAt": "Tested at {{date}}",
+      "previewCopy": "Data copy updated at {{date}}",
+      "previewTruncated": "The result reached the row limit. The test and alert use only the returned values.",
+      "dateMetricLabel": "Date column",
+      "ageHint": "Choose the date that represents new or updated records in a table analysis. The alert watches the latest date in the result, using the saved default filters.",
+      "noDateMetrics": "No usable date columns found. Use a table analysis with a date column; you can enter its exact name and test it.",
+      "ageRequirements": "Use full dates (YYYY-MM-DD) or timestamps. Dates without a time start at midnight UTC; timestamps without a timezone use UTC. Empty values are ignored. Invalid dates, future dates and truncated results cannot be evaluated. This measures the data shown, not the last import or database synchronization.",
+      "agePreset": "More than {{hours}} hours",
+      "ageThreshold": "Age threshold (hours)",
+      "latestDate": "Latest date in the result: {{date}}",
+      "ageFuture": "The latest date is in the future. Check the selected column and its timezone before testing again.",
+      "ageTruncated": "The result was truncated, so its latest date may be missing. Use an analysis that returns the maximum date across the intended records, then test again."
     },
     "schedule": {
       "kindLabel": "Frequency",
@@ -1130,7 +1246,9 @@
       "first": "first row",
       "max": "maximum",
       "min": "minimum",
-      "sum": "sum"
+      "sum": "sum",
+      "percent_change": "Percentage change",
+      "age_hours": "Time since latest date (hours)"
     },
     "recipients": {
       "label": "Recipients",
@@ -1147,6 +1265,75 @@
       "noDestination": "Add at least one recipient or one channel.",
       "noMetric": "Choose the metric to watch.",
       "badThreshold": "Enter a numeric threshold."
+    },
+    "health": {
+      "empty": "No evaluation available.",
+      "at": "Last attempt: {{date}}",
+      "details": "View details",
+      "counts": "Targets: {{accepted}} accepted, {{failed}} failed, {{skipped}} skipped.",
+      "receipt": "Accepted means the sending service received the message. It does not confirm inbox delivery or that someone read it.",
+      "channels": "Review delivery channels",
+      "status": {
+        "started": "Check started; no completion recorded",
+        "quiet": "Condition not met",
+        "accepted": "Sending accepted",
+        "partial": "Partially sent",
+        "failed": "Check or sending failed",
+        "unavailable": "Condition could not be evaluated",
+        "skipped": "Nothing sent"
+      },
+      "hint": {
+        "started": "If this persists, ask an administrator to check the scheduler and queue worker. This record does not confirm the task is still running.",
+        "quiet": "The rule was checked and did not need to send an alert.",
+        "accepted": "All targets in this attempt accepted the alert.",
+        "partial": "Some targets accepted the alert; others failed or were disabled. Review the channels before the next attempt.",
+        "failed": "The attempted targets failed. Review the channels; the rule cooldown still applies.",
+        "unavailable": "Review the metric and test the condition again.",
+        "skipped": "Channels were disabled or no targets were available. Review recipients and channels."
+      },
+      "reason": {
+        "query": "The query could not complete. Check the connection and test the condition again.",
+        "access": "The sending person’s access changed. Review permissions and have an authorized person save the rule.",
+        "transport": "Sending stopped and may have been partial. Review email configuration and channels. A new attempt may repeat messages already accepted.",
+        "metric_unavailable": "The saved metric is unavailable. Edit the rule, choose a current metric and test it.",
+        "numeric_unavailable": "The metric did not produce a valid number. Review the analysis and test the condition.",
+        "percent_change_unavailable": "The periods cannot be compared. Check the dates, values and baseline in the preview.",
+        "data_age_unavailable": "The column has no usable date. Check its name, date format and whether the analysis has results.",
+        "data_age_future": "The latest date is in the future. Check the column and its timezone.",
+        "data_age_truncated": "The result was truncated. Use an analysis that returns the maximum date across the intended records."
+      }
+    },
+    "deliveryHealth": {
+      "empty": "No delivery attempt is available for this configuration.",
+      "version": "Dashboard version: {{version}}.",
+      "reportCounts": "Analyses: {{rendered}} generated, {{unavailable}} unavailable, {{omitted}} beyond the report limit.",
+      "attachments": "Attachment generation warnings: {{count}}. Check the notes in the received report.",
+      "uncertain": "The email attempt was interrupted. Some recipients may already have received the report; acceptance counts are unavailable.",
+      "dashboard": "Review dashboard",
+      "status": {
+        "started": "Attempt started, completion not recorded",
+        "accepted": "Sending accepted by destinations",
+        "partial": "Partial sending or report",
+        "failed": "Delivery attempt failed",
+        "skipped": "Sending skipped"
+      },
+      "hint": {
+        "started": "A start was recorded, but no result is available yet. This does not confirm that the process is still running.",
+        "accepted": "The report was generated and sending was accepted by all processed destinations.",
+        "partial": "Check the destinations and analyses below to identify what is incomplete.",
+        "failed": "Check access, the dashboard and delivery channels before the next attempt.",
+        "skipped": "Check that the dashboard is published and has active destinations."
+      },
+      "reason": {
+        "access": "Access for the person who saved this schedule changed. Review permissions and save the schedule again.",
+        "report": "The report could not be prepared. Open the dashboard and check its analyses and connections.",
+        "transport": "One or more destinations did not accept the message. Check the channels and their credentials.",
+        "completion": "Sending was processed, but completion could not be recorded. Check the queue before retrying to avoid duplicates.",
+        "content": "The report has unavailable analyses, items beyond its limit or attachment warnings. Check the counts below.",
+        "unpublished": "The dashboard does not have an available published version. Publish a version before the next delivery.",
+        "no_destination": "The schedule has no recipients or channels. Edit it and save at least one destination.",
+        "disabled_channels": "One or more channels are disabled. Enable the desired channels or remove them from the schedule."
+      }
     }
   },
   "channels": {
@@ -1206,7 +1393,8 @@
       "loadFailed": "Could not load the channels.",
       "delivery": "Slack and webhooks get the headline numbers and a link; attachments go by email only.",
       "count_one": "{{count}} channel",
-      "count_other": "{{count}} channels"
+      "count_other": "{{count}} channels",
+      "disabled": "Disabled"
     },
     "attachments": {
       "label": "Attachments",
@@ -1245,10 +1433,14 @@
     },
     "nav": {
       "dashboards": "Dashboards",
-      "widgets": "Widgets",
+      "widgets": "Analyses",
       "models": "Models",
       "connections": "Connections",
-      "settings": "Settings"
+      "settings": "Settings",
+      "home": "Home",
+      "data": "Data",
+      "more": "More",
+      "main": "Main navigation"
     },
     "sidebar": {
       "collapse": "Collapse menu",
@@ -1319,16 +1511,52 @@
     },
     "access": {
       "title": "Access",
-      "description": "Restrict who can see this item and grant specific members.",
+      "description": "Restrict who can see this item by person or group.",
       "restrict": "Restrict access",
-      "restrictHint": "When on, only the granted members can see this item.",
+      "restrictHint": "When enabled, only granted people and groups can see this item.",
       "members": "Granted members",
       "membersEmpty": "No other member in this organization.",
       "adminsAlwaysSee": "Admins and owners always see everything.",
       "save": "Save access",
       "saved": "Access updated.",
       "loadFailed": "Could not load the permissions.",
-      "restrictedBadge": "Restricted access"
+      "restrictedBadge": "Restricted access",
+      "groups": {
+        "title": "Access groups",
+        "hint": "Organize people by team and grant access to connections and collections together.",
+        "create": "Create group",
+        "search": "Search groups",
+        "empty": "Create a group, such as Finance or Sales, then select it in a connection or collection’s access settings.",
+        "noResults": "No results for this search.",
+        "memberCount": "{{count}} participant(s)",
+        "edit": "Edit group",
+        "editNamed": "Edit group {{name}}",
+        "delete": "Delete group",
+        "deleteNamed": "Delete group {{name}}",
+        "deleteHint": "Participants lose access granted by this group. Individual grants and other groups still apply. Content is preserved.",
+        "deleted": "Group deleted.",
+        "editorHint": "Select existing organization members. Groups do not change viewer, editor or administrator roles.",
+        "name": "Group name",
+        "description": "Description (optional)",
+        "selected": "Selected participants: {{count}}",
+        "searchMembers": "Search participants by name or email",
+        "save": "Save group",
+        "cancel": "Cancel",
+        "retry": "Try again",
+        "saved": "Group saved.",
+        "saveFailed": "Could not save this change. Try again.",
+        "validationFailed": "Check that the name is unique and all participants still belong to the organization.",
+        "manage": "Manage groups",
+        "resourceHint": "Access applies to selected people or members of selected groups. Each person’s role still limits what they can do."
+      },
+      "levels": {
+        "view": "View",
+        "edit": "Edit",
+        "manage": "Manage access",
+        "hint": "View allows reading. Edit allows changing the resource and its contents, publishing and configuring deliveries. Manage access also allows granting permissions. The highest applicable grant wins, within the organization role.",
+        "for": "Permission for {{name}}",
+        "sourceHint": "View allows querying data and using it in analyses. Edit allows changing the connection, its cache and imports. Manage access also allows granting permissions. Collections control content editing; the organization role remains the ceiling."
+      }
     },
     "palette": {
       "title": "Search",
@@ -1383,7 +1611,36 @@
           "already_invited": "This address already has a pending invitation."
         }
       }
-    }
+    },
+    "home": {
+      "title": "Your business in one place",
+      "subtitle": "Open your team’s dashboards or continue a recent analysis.",
+      "dashboards": {
+        "title": "Open dashboards",
+        "description": "Find the indicators you follow."
+      },
+      "analysis": {
+        "title": "Create analysis",
+        "description": "Answer a question with your data, without SQL."
+      },
+      "data": {
+        "title": "Connect data",
+        "description": "Upload a spreadsheet or connect your database."
+      },
+      "firstDashboard": "Start with your data or try a sales example.",
+      "getStarted": "Create my first dashboard",
+      "kits": {
+        "title": "Business kits",
+        "description": "Start with sales, receivables or operations indicators."
+      }
+    },
+    "readerEmpty": {
+      "title": "No content available",
+      "description": "Ask an editor to create or share an analysis with your team."
+    },
+    "skipToContent": "Skip to content",
+    "goalPeriod": "Goal period: {{from}} to {{to}}",
+    "goalProgress": "{{value}} of {{target}} · {{percent}} of goal"
   },
   "auth": {
     "login": {
@@ -1410,7 +1667,11 @@
       "submit": "Create account",
       "submitting": "Creating…",
       "haveAccount": "Already have an account?",
-      "loginLink": "Sign in"
+      "loginLink": "Sign in",
+      "closedTitle": "Invitation required",
+      "closedHint": "Ask an administrator for an invitation to join your team’s workspace.",
+      "unavailableTitle": "Registration could not be checked",
+      "unavailableHint": "Try again to check the options for this installation."
     },
     "validation": {
       "nameRequired": "Enter your name",
@@ -1461,33 +1722,80 @@
     "subtitle": "Databases connected to your organization",
     "new": "New connection",
     "upload": {
-      "button": "Upload CSV",
-      "title": "Upload CSV",
+      "button": "Upload spreadsheet",
+      "title": "Upload spreadsheet",
       "description": "Turn a spreadsheet into a queryable table. The file lands in your organization's \"Uploads\" database.",
       "dropzone": "Drop the file here, or choose one below",
       "choose": "Choose file",
-      "fileLabel": "CSV file",
-      "limits": "CSV up to 10 MB, 200,000 rows.",
+      "fileLabel": "CSV or XLSX file",
+      "limits": "CSV or XLSX up to 10 MB, 200,000 rows and 200 columns.",
       "tooBig": "File larger than 10 MB. Split it, or use a connection instead.",
       "tableLabel": "Table name",
       "tableHint": "Lowercase letters, digits and _ (up to 40 characters).",
-      "tableInvalid": "Use only lowercase letters, digits and _ (up to 40 characters).",
-      "modeLabel": "If the table already exists",
+      "tableInvalid": "Use lowercase letters, digits and _ (up to 40 characters), without starting with sqlite_, mat_ or rollup_.",
+      "modeLabel": "Import behavior",
       "modeCreate": "Create new",
-      "modeCreateHint": "Fails when a table with that name already exists.",
+      "modeCreateHint": "Creates a new table without changing previous ones.",
       "modeReplace": "Replace",
-      "modeReplaceHint": "Drops and rebuilds this table only.",
+      "modeReplaceHint": "Replaces this table’s data after review.",
       "previewTitle": "Preview ({{count}} rows)",
-      "previewHint": "Rough local preview — the server re-parses the file and decides the types.",
+      "previewHint": "Entire file validated: {{rows}} rows. The types below will be used for import.",
       "submit": "Upload",
-      "success": "Table {{table}} created with {{rows}} rows.",
+      "success": "Table {{table}} imported with {{rows}} rows.",
       "openSource": "Open connection",
-      "error": "Could not upload the file."
+      "error": "Could not upload the file.",
+      "readyTitle": "Your data is ready",
+      "readyHint": "Generate an editable dashboard or explore the data to answer your first question.",
+      "columns": "Imported columns",
+      "createDashboard": "Create a dashboard with this data",
+      "explore": "Explore this data",
+      "later": "Do this later",
+      "history": "Import history",
+      "noHistory": "No imports recorded yet.",
+      "historyEntry": "{{rows}} rows · {{date}}",
+      "updateTable": "Update this table",
+      "previous": "Previous",
+      "next": "Next",
+      "reviewing": "Validating the entire file…",
+      "sheet": "Worksheet",
+      "tableExists": "This table already exists. Choose another name or select Replace.",
+      "tableMissing": "This table does not exist. Select Create new or choose a table from history.",
+      "replaceReview": "The current table has {{before}} rows. The new import has {{after}} rows.",
+      "previousColumns": "Current columns",
+      "replaceImpact": "Check names and types: removing or changing columns may affect analyses using this table.",
+      "columnType": "Type of {{column}}",
+      "detectTypes": "Use detected types",
+      "formulas": "{{count}} formulas: the results saved in Excel will be imported. Formulas are not recalculated.",
+      "reasons": {
+        "invalid_file": "The file could not be read. Use a valid UTF-8 CSV or XLSX file.",
+        "empty": "The spreadsheet is empty.",
+        "sheet_missing": "The selected worksheet no longer exists. Choose another worksheet.",
+        "too_many_sheets": "The workbook has more than 100 worksheets.",
+        "too_many_rows": "The spreadsheet exceeds the row limit.",
+        "too_many_columns": "The spreadsheet exceeds the column limit.",
+        "archive_too_large": "The expanded workbook is too large or invalid.",
+        "row_width": "Row {{row}} contains data beyond the header columns.",
+        "type_mismatch": "Column {{column}} at row {{row}} does not match the selected type. Fix the file or use detected types.",
+        "invalid_types": "Review the column types.",
+        "cell_error": "There is a cell error at row {{row}}. Fix it in Excel before importing.",
+        "formula_uncalculated": "The formula at row {{row}} has no saved result. Recalculate and save the file in Excel.",
+        "unsupported_cell": "Row {{row}} contains an unsupported cell type. Convert it to text.",
+        "encoding": "Save the CSV using UTF-8 encoding.",
+        "stale_review": "The file or table changed since review. Check the new preview and confirm again."
+      },
+      "types": {
+        "text": "Text",
+        "integer": "Integer",
+        "real": "Decimal",
+        "date": "Date"
+      },
+      "updateSelected": "Updating {{table}}: choose the new file."
     },
     "empty": {
       "title": "No connections",
       "description": "Connect MySQL, PostgreSQL or SQLite to start querying your data.",
-      "action": "Connect database"
+      "action": "Connect database",
+      "viewerDescription": "No connections are available to you. Ask an administrator to connect data or review your access."
     },
     "fields": {
       "name": "Name",
@@ -1592,7 +1900,8 @@
       "created": "Connection created",
       "saved": "Changes saved",
       "deleted": "Connection deleted",
-      "notFound": "Connection not found."
+      "notFound": "Connection not found.",
+      "viewerDescription": "Browse tables and see where this data is used. Editors and administrators manage the connection settings."
     },
     "validation": {
       "nameRequired": "Enter a name",
@@ -1908,6 +2217,154 @@
       "logsTitle": "Calls from \"{{name}}\"",
       "logsHint": "Everything this token called, including what was refused.",
       "logsEmpty": "This token has not been used yet."
+    },
+    "navigation": "Settings sections",
+    "navigationHint": "Find your team preferences, integrations and operations in one place.",
+    "sectionUnavailable": "Section unavailable",
+    "sectionUnavailableHint": "Choose an available section above or contact your administrator.",
+    "sections": {
+      "team": "Team and access",
+      "workspace": "Workspace",
+      "delivery": "Delivery",
+      "integrations": "Integrations",
+      "operations": "Operations",
+      "metadata": "Metadata",
+      "data-access": "Data access"
+    },
+    "dataAccess": {
+      "description": "Review the models, analyses and publications that depend on each connection before planning restrictions for people or groups.",
+      "planning": "Planning inventory",
+      "planningHint": "Prepare rules for people or groups and review dependency impact. Saving rules does not enable row protection; activation is still in development. Resource access remains available in each connection’s settings.",
+      "search": "Search connection, table, model or dashboard",
+      "refresh": "Refresh inventory",
+      "error": "The inventory could not be refreshed. Please try again.",
+      "updated": "Connections: {{count}} · Updated {{date}}",
+      "enforced": "This organization already has internal restrictions. Connections without a valid review may be unavailable to readers and editors.",
+      "issues": "Publications needing attention",
+      "issue": {
+        "missing_publication": "There are active destinations but no published content.",
+        "missing_version": "An embed points to an unavailable version.",
+        "missing_dependency": "A connection, analysis or definition is missing from the publication."
+      },
+      "unavailable": "{{count}} active destinations point to unavailable dashboards. Review the trash and existing embeds.",
+      "empty": "No connections yet. Add a connection to begin the review.",
+      "noMatches": "No connections match your search.",
+      "resourceRestricted": "Restricted resource access",
+      "resourceOpen": "Organization resource access",
+      "review": {
+        "unreviewed": "Row rules: not reviewed",
+        "stale": "Row rules: connection changed",
+        "restricted": "Row rules: restricted",
+        "unrestricted": "Row rules: full access approved"
+      },
+      "managed": "Spreadsheet storage: future restrictions require valid import history. Acceleration copies cannot be approved as ordinary tables.",
+      "summary": "{{models}} models · {{analyses}} current analyses · {{publications}} published versions in use",
+      "dependencies": "View dependencies and impact",
+      "models": "Models and tables",
+      "analyses": "Current analyses",
+      "publications": "Publications and active destinations",
+      "none": "No items.",
+      "sqlBlocked": "SQL: unavailable to people subject to row restrictions.",
+      "noTables": "No tables identified in the definition.",
+      "publicationHint": "Public links and embeds do not inherit row restrictions. Subscriptions use the access of the person who saved them. The same destinations appear under every connection used by the publication; do not add counts across connections.",
+      "version": "Version {{version}}",
+      "current": "Current publication",
+      "pinned": "Version pinned by an embed",
+      "destinations": "{{links}} public links · {{embeds}} embeds · {{subscriptions}} active subscriptions",
+      "publishedSql": "{{count}} SQL analyses in this version will be incompatible with row restrictions.",
+      "tables": "Tables in this version: {{tables}}"
+    },
+    "rowPolicy": {
+      "configure": "Configure rules",
+      "title": "Data access rules",
+      "loading": "Loading tables and rules…",
+      "loadError": "Could not load the rules.",
+      "retry": "Try again",
+      "draft": "Prepared rules · protection disabled",
+      "draftHint": "Saving prepares the rules. Enabling protection is not yet available in this release.",
+      "live": "Row protection enabled",
+      "liveHint": "Saving replaces the current rules. Subsequent queries use the new permissions when the connection is approved.",
+      "adminHint": "Owners and administrators access every row. Resource permissions are still required for other members.",
+      "offline": "Could not read the connection structure. You can remove every rule, but saving a configuration with tables requires an available connection.",
+      "invalidStored": "Some stored rules cannot be represented in this editor. To prevent silent loss, only removing every rule is available.",
+      "stale": "The connection, rules or participants changed since loading or review. Load the current version before saving.",
+      "invalid": "Could not validate or save. Check the table, column, person or group and allowed values. Remove duplicate tables or participants and check connection availability.",
+      "reload": "Load current version and discard edits",
+      "saved": "Rules saved.",
+      "reviewTitle": "Review who can access the data",
+      "reviewHint": "The configuration below replaces every saved rule for this connection ({{count}} tables). Check people, groups and values before saving.",
+      "tables": "Tables and permissions",
+      "denialHint": "With protection enabled, tables without a rule are blocked. A person receives the union of their direct values and group values. Names with and without a schema are separate rules.",
+      "empty": "No rules. With protection enabled, regular members cannot query tables in this connection.",
+      "removeTable": "Remove table",
+      "schema": "Table schema",
+      "defaultSchema": "No schema in the model",
+      "mode": "Allowed rows",
+      "filter": "Filter by person or group",
+      "all": "Every row",
+      "allHint": "Every row in this table is available to any member with resource access, without filtering by person or group.",
+      "column": "Access column",
+      "chooseColumn": "Select the column",
+      "unsupported": "Unsupported type",
+      "unavailable": "Unavailable",
+      "valuesHint": "Enter one value per line, exactly as stored. Spaces and leading zeros are preserved. Empty lines do not add access. For boolean columns, use true or false.",
+      "subject": "Person or group",
+      "chooseSubject": "Select who gets access",
+      "people": "People",
+      "groups": "Groups",
+      "person": "Person",
+      "group": "Group",
+      "inactive": "Inactive",
+      "values": "Allowed values",
+      "noValues": "No allowed values",
+      "removeGrant": "Remove permission",
+      "addGrant": "Add person or group",
+      "noGrants": "No permissions: regular members will see no rows in this table.",
+      "addTable": "Add table",
+      "chooseTable": "Select the table",
+      "add": "Add",
+      "back": "Back to editing",
+      "cancel": "Cancel",
+      "save": "Save reviewed rules",
+      "saving": "Saving…",
+      "review": "Review rules",
+      "reviewing": "Validating…",
+      "errors": {
+        "row_policy_table_not_in_schema": "The table or schema is unavailable in this connection. Select a valid table or remove the rule.",
+        "row_policy_table_not_imported": "This table has no valid import record for configuring rules.",
+        "row_policy_duplicate_table": "This table already has a rule with the same schema. Combine permissions into one rule.",
+        "row_policy_filtered_view_unsupported": "Views cannot be safely filtered in this release. Use the underlying table or remove the rule.",
+        "row_policy_column_or_assignments_missing": "Select an available access column in the table.",
+        "row_policy_assignment_subject_required": "Select a person or group for each permission.",
+        "row_policy_subject_not_active": "The person or group is unavailable in this organization. Remove the permission or select an active participant.",
+        "row_policy_duplicate_assignment": "The same person or group appears more than once. Combine their values into one permission.",
+        "row_policy_effective_values_exceeded": "Combined direct and group permissions exceed 1,000 values for a person in this table. Reduce the values.",
+        "row_policy_column_type_unsupported": "This column type does not yet support access rules. Select another supported column.",
+        "row_policy_value_type_mismatch": "A value does not match the column type or limits. Check integers, YYYY-MM-DD dates and true/false booleans; do not use thousands separators.",
+        "row_policy_too_many_values": "The configuration exceeds 50,000 values. Reduce the values before reviewing."
+      },
+      "preview": {
+        "title": "Test a person’s access",
+        "hint": "Check up to 20 rows using these proposed rules and current groups. This test does not save or activate protection and does not simulate model or dashboard permissions.",
+        "person": "Person to test",
+        "choosePerson": "Select a person",
+        "table": "Table to test",
+        "run": "Test access",
+        "loading": "Loading sample…",
+        "binary": "Binary data",
+        "sample": "Sample of allowed data",
+        "count": "Rows in sample: {{count}} (limit {{limit}}).",
+        "empty": "No rows matched these rules.",
+        "truncated": "More rows are allowed. This is only a sample, with no guaranteed ordering.",
+        "truncatedCells": "Some long values were shortened.",
+        "modes": {
+          "filtered": "Applied this person’s direct and group permissions.",
+          "all": "The rule allows every row in this table.",
+          "administrator": "This person is an owner or administrator and can access every row.",
+          "no_assignment": "This person has no allowed values for this table.",
+          "no_resource_access": "This person cannot access the connection. Row rules do not grant that access."
+        }
+      }
     }
   },
   "models": {
@@ -2096,8 +2553,15 @@
         "notIn": "not in",
         "like": "contains",
         "isNull": "is empty",
-        "notNull": "is not empty"
-      }
+        "notNull": "is not empty",
+        "between": "between",
+        "contains": "contains",
+        "startsWith": "starts with",
+        "endsWith": "ends with"
+      },
+      "listValue": "Value {{index}} of condition {{condition}}",
+      "removeValue": "Remove value {{index}}",
+      "addValue": "Add value"
     },
     "previewTab": {
       "saveFirst": "Save the model to run a preview.",
@@ -2197,15 +2661,24 @@
       "columnsTitle": "Result fields",
       "empty": "Run the SQL on the SQL tab to detect the fields.",
       "columnRemoved": "Column {{column}} no longer exists in the result — remove the field or adjust the SQL."
+    },
+    "reader": {
+      "description": "Review indicator definitions and the reports that use this model. The rules below describe the calculation; they are not current results.",
+      "search": "Search fields and metrics",
+      "allRows": "All rows",
+      "conditions": "Only when all of these conditions are met:",
+      "noMatches": "No items match your search.",
+      "noMetrics": "This model has no named metrics yet.",
+      "empty": "No models are available to you. Ask an editor to prepare a model or an administrator to review your access."
     }
   },
   "builder": {
-    "title": "Widgets",
+    "title": "Analyses",
     "subtitle": "Reusable visualizations for your dashboards",
-    "new": "New widget",
-    "untitled": "Untitled widget",
-    "back": "Back to widgets",
-    "nameLabel": "Widget name",
+    "new": "Create analysis",
+    "untitled": "Untitled analysis",
+    "back": "Back to analyses",
+    "nameLabel": "Analysis name",
     "empty": {
       "title": "No widgets",
       "description": "Build visualizations from a model, raw SQL or a pivot.",
@@ -2214,15 +2687,16 @@
     "kinds": {
       "model": "Model",
       "sql": "SQL",
-      "pivot": "Pivot table"
+      "pivot": "Pivot table",
+      "visual": "Visual, no SQL"
     },
     "list": {
       "delete": "Delete {{name}}",
       "noResults": "No widget matches your search."
     },
     "chooser": {
-      "title": "New widget",
-      "description": "Choose how to query your data.",
+      "title": "Create analysis",
+      "description": "Start with your data. Use the advanced editors when you need them.",
       "sqlHint": "Write SQL and map the result.",
       "modelHint": "Build from a semantic model.",
       "pivotHint": "Pivot table with subtotals.",
@@ -2233,7 +2707,8 @@
       "dataset": "Model",
       "pickDataset": "Pick the model",
       "noDatasets": "No models yet.",
-      "createModel": "Create a model"
+      "createModel": "Create a model",
+      "visualHint": "Choose a table and build your analysis step by step."
     },
     "wells": {
       "dimensions": "Dimensions",
@@ -2303,7 +2778,9 @@
       "scatter": "Scatter",
       "combo": "Combo",
       "trend": "Trend",
-      "stages": "Stages"
+      "stages": "Stages",
+      "showAll": "Show all visualizations",
+      "showRecommended": "Show suggestions"
     },
     "preview": {
       "emptyTitle": "No preview yet",
@@ -2312,7 +2789,7 @@
       "loading": "Loading preview…",
       "noData": "Nothing to tabulate yet.",
       "modelEmptyDescription": "Add fields to Dimensions or Metrics to see the widget.",
-      "pivotEmptyDescription": "Drag a field to Rows and a metric to Values."
+      "pivotEmptyDescription": "Use Add in Rows and Values to choose what this table should calculate."
     },
     "summary": {
       "byDimension": "{{metrics}} by {{dimension}}",
@@ -2407,7 +2884,9 @@
       "annotateOff": "None",
       "gapLabel": "Between {{from}} and {{to}}",
       "stageNote": "Caption between {{from}} and {{to}}",
-      "stageNotePlaceholder": "of the baseline…"
+      "stageNotePlaceholder": "of the baseline…",
+      "advanced": "More visualization options",
+      "advancedHint": "Colors, legends, axes, chart details and row limit."
     },
     "params": {
       "detected": "Detected in the SQL (click to declare):",
@@ -2456,7 +2935,8 @@
       "runFirst": "Run the SQL before saving.",
       "runFirstChanged": "The SQL changed — run it again before saving.",
       "addFieldsFirst": "Add at least one field before saving.",
-      "pivotNeedsRowsValues": "Add at least one field to Rows and one metric to Values before saving."
+      "pivotNeedsRowsValues": "Add at least one field to Rows and one metric to Values before saving.",
+      "clean": "Changes saved"
     },
     "leave": {
       "title": "Discard changes?",
@@ -2486,7 +2966,8 @@
       "calculatedGroup": "Calculated",
       "emptyDataset": "This model has no fields yet.",
       "openModel": "Open the model",
-      "addAria": "Add {{name}}"
+      "addAria": "Add {{name}}",
+      "queryGroup": "Query fields"
     },
     "dimension": {
       "label": "Label",
@@ -2557,9 +3038,9 @@
         "values": "Values"
       },
       "empty": {
-        "rows": "Drag fields to the rows.",
-        "cols": "Drag fields to the columns.",
-        "values": "Drag metrics or numeric fields."
+        "rows": "Add a field to group the rows.",
+        "cols": "Optional: add a field to compare columns.",
+        "values": "Add a metric or numeric field to calculate."
       },
       "reasons": {
         "fieldsOnly": "Named metrics only go in Values.",
@@ -2574,6 +3055,24 @@
         "rowTotals": "Row totals",
         "colTotals": "Column totals",
         "grandTotal": "Grand total"
+      },
+      "actions": {
+        "label": "Actions for {{name}}, {{zone}}, position {{position}} of {{count}}",
+        "drag": "Drag {{name}}",
+        "up": "Move up",
+        "down": "Move down",
+        "moveTo": "Move to {{zone}}"
+      },
+      "addTo": "Add to {{zone}}",
+      "rawDates": "Original dates (no grouping)",
+      "preferences": {
+        "title": "Totals and subtotals",
+        "description": "Totals follow each value’s aggregation, such as sum or average. They are not always the sum of the displayed cells.",
+        "rowSubtotals": "Show a subtotal after each group when rows contain multiple fields.",
+        "rowTotals": "Show a total for each row across all column groups.",
+        "colTotals": "Show a total for each column across all row groups.",
+        "grandTotal": "Show the overall result for each value across all groups.",
+        "subtotalsNeedRows": "Add at least two fields to Rows to see these subtotals."
       }
     },
     "interactions": {
@@ -2601,6 +3100,41 @@
       "urlTemplate": "URL template",
       "insertToken": "Insert value token",
       "newTab": "Open in a new tab"
+    },
+    "inspector": {
+      "label": "Configure analysis",
+      "data": "Data",
+      "visual": "Visual",
+      "interactions": "Interactions"
+    },
+    "reader": {
+      "unavailable": "Analysis unavailable. Check your access and try again.",
+      "refresh": "Refresh data",
+      "edit": "Edit analysis",
+      "apply": "Apply filters",
+      "failed": "Could not load data. Check filters and try again.",
+      "table": "Read result as a table"
+    },
+    "freshness": {
+      "calculated": "Result calculated at {{at}}",
+      "stored": "Stored data from {{at}}",
+      "cached": "Cached result"
+    },
+    "goal": {
+      "title": "Period goal",
+      "hint": "Compare one metric with a target over the selected dates.",
+      "requirements": "Choose one metric, remove grouping and use a model with a date column.",
+      "configure": "Set a period goal",
+      "field": "Date defining the period",
+      "pickField": "Choose a date field",
+      "from": "Goal start",
+      "to": "Goal end",
+      "target": "Goal amount",
+      "thisMonth": "Fill this month",
+      "datesHint": "The last day is included. These are fixed dates using the source values; they do not advance automatically next month. Other filters still apply.",
+      "apply": "Apply goal",
+      "remove": "Remove goal and period",
+      "locked": "Remove the period goal before changing the visualization."
     }
   },
   "dash": {
@@ -2670,7 +3204,16 @@
     "view": {
       "notFound": "Dashboard not found.",
       "publishedBadge": "Published {{date}}",
-      "moreActions": "More actions"
+      "moreActions": "More actions",
+      "refreshResults": "Refresh results",
+      "refreshing": "Refreshing results…",
+      "refreshHint": "Reload results using the connection’s cache and refresh settings.",
+      "distribution": "Delivery and integration",
+      "downloads": "Download loaded results",
+      "exportXlsx": "Export Excel",
+      "layoutPublished": "Layout published on {{date}}",
+      "publicationHint": "This date describes the dashboard layout, not when the source data changed.",
+      "resultTimesHint": "Result timestamps are available in each analysis’s Data information."
     },
     "text": {
       "text": "Text",
@@ -2739,7 +3282,11 @@
       "exportPng": "Export PNG",
       "moreActions": "More actions",
       "forbidden": "No access to this data source.",
-      "throttled": "Too many requests in a short window. Wait a few seconds and refresh."
+      "throttled": "Too many requests in a short window. Wait a few seconds and refresh.",
+      "dataDetails": "Data information",
+      "dataDetailsHint": "These times describe the query result and any stored copy. They do not confirm when the source system last received data. Refreshing follows the connection’s cache settings.",
+      "lastRefreshFailed": "The latest refresh failed. The times above refer to the previous result.",
+      "unknownTime": "No calculation time was provided for this result."
     },
     "filterbar": {
       "all": "All",
@@ -2755,17 +3302,29 @@
     "fs": {
       "close": "Close",
       "viz": "Visualization",
-      "data": "Data"
+      "data": "Data",
+      "dataFor": "Data for {{name}}",
+      "column": "Column {{index}}",
+      "noActions": "No actions available"
     },
     "editor": {
-      "subtitle": "Edit mode — drag and resize widgets",
+      "subtitle": "Edit mode — arrange cards by dragging or using Position and size",
       "addWidget": "Add widget",
       "addText": "Add text",
       "done": "Done",
       "savedAt": "Saved {{time}}",
-      "leaveDescription": "This board has unsaved changes. Leave anyway?",
+      "leaveDescription": "Save pending changes before leaving. If you leave without saving, changes already sent to the server may remain; other changes will be lost.",
       "stay": "Keep editing",
-      "leave": "Leave"
+      "leave": "Leave",
+      "saveFailed": "Could not save the draft. Your changes remain open in this browser. Try again before closing or reloading the page.",
+      "restoreFailed": "Could not confirm discarding. Your changes remain open. Try discarding again or keep editing.",
+      "retrySave": "Retry saving",
+      "retryRestore": "Retry discarding",
+      "pendingSave": "Changes not yet saved",
+      "savedDraft": "Draft saved",
+      "saveAndLeave": "Save and leave",
+      "leaveWithoutSave": "Leave without saving",
+      "publishSaveFailed": "The draft could not be saved. Nothing was published. Try publishing again to retry saving."
     },
     "modal": {
       "title": "Add saved widget",
@@ -2975,6 +3534,32 @@
       "sparkNone": "None",
       "columns": "Columns",
       "hint": "Applies to this placement only — the widget itself is unchanged."
+    },
+    "geometry": {
+      "title": "Position and size",
+      "description": "Adjust this card in the original desktop layout. Phone and tablet layouts continue to adapt automatically.",
+      "presets": "Width presets",
+      "full": "Full width",
+      "half": "Half width",
+      "third": "One third",
+      "column": "Starting column",
+      "row": "Starting row",
+      "width": "Width in columns",
+      "height": "Height in rows",
+      "units": "The layout has 12 columns. Positions start at 1; height can span 1–40 rows. Empty space is preserved.",
+      "move": "Move one grid step",
+      "left": "Move left",
+      "right": "Move right",
+      "up": "Move up",
+      "down": "Move down",
+      "end": "Place at the bottom",
+      "previewHint": "The highlighted rectangle is this card in the original layout. Other cards stay in place.",
+      "apply": "Apply to draft",
+      "errors": {
+        "bounds": "Use whole numbers: columns 1–12, a positive starting row, and height 1–40. The card must fit within 12 columns.",
+        "collision": "This position overlaps another card on the same tab. Choose another position or place it at the bottom.",
+        "changed": "This card or editing session changed. Close this panel and reopen it to use the current layout."
+      }
     }
   },
   "embed": {
@@ -3005,7 +3590,8 @@
       "session_expired": "Your session expired. Sign in again.",
       "forbidden": "You do not have permission to do that.",
       "email_taken": "This email is already in use.",
-      "unauthenticated": "Sign in to continue."
+      "unauthenticated": "Sign in to continue.",
+      "registration_closed": "Public registration is disabled. Ask an administrator for an invitation."
     },
     "validation": {
       "failed": "Check the highlighted fields."
@@ -3611,7 +4197,8 @@
         "day": "{{date}}: {{runs}} executions, {{failed}} failures"
       },
       "footnote": "Only admins see this panel. History is deleted according to the server's retention setting."
-    }
+    },
+    "detailsRestricted": "The activity record is retained, but previous SQL, errors and counts are hidden by current access rules. Search does not inspect that SQL and it cannot be restored."
   },
   "timelines": {
     "nav": "Timelines",
@@ -3719,6 +4306,430 @@
       "eventCreated": "Event marked",
       "eventSaved": "Event saved",
       "eventDeleted": "Event deleted"
+    }
+  },
+  "kits": {
+    "title": "Business kits",
+    "subtitle": "Ready-made indicators for your data. Choose a kit, map columns and review before creating.",
+    "chooseKit": "1. What do you want to track?",
+    "chooseData": "2. Choose your data",
+    "mapFields": "3. Map your columns",
+    "review": "How the indicators are calculated",
+    "loading": "Loading…",
+    "forbidden": "Ask your administrator for editor access to create a kit.",
+    "search": "Search tables",
+    "table": "Table and connection",
+    "selectTable": "Select a table",
+    "retry": "Try again",
+    "noTables": "No tables found. Upload a CSV or connect and sync your database.",
+    "previous": "Previous",
+    "next": "Next",
+    "page": "Page {{page}}",
+    "connect": "Upload CSV or connect data",
+    "mappingHelp": "Choose the column for each piece of information. Only compatible types appear.",
+    "schemaError": "Could not load columns. Check the connection and try again.",
+    "optional": "Do not use (optional)",
+    "required": "Select a column (required)",
+    "noCompatible": "No column has the required type. Fix types in the source or CSV and sync the connection.",
+    "status": "Filter by status (optional)",
+    "statusValue": "Status to include",
+    "statusHelp": "Enter the exact source value, for example: paid. Other statuses are excluded.",
+    "currency": "Value currency",
+    "noCurrency": "No currency symbol",
+    "name": "Dashboard name",
+    "sourceSummary": "Table: {{table}}.",
+    "filterSummary": "Only include {{column}} = {{value}}.",
+    "allStatuses": "All statuses are included.",
+    "currencySummary": "Format: {{currency}}. Values are not converted.",
+    "limits": "Uses all available history. The trend groups by month; the table shows the latest 50 days with records; the ranking shows up to 10 groups. Averages and sums ignore null values.",
+    "ready": "Mapping validated. These cards will be created:",
+    "createError": "Could not complete this step. Check the mapping and connection and try again.",
+    "check": "Validate mapping",
+    "checking": "Validating…",
+    "create": "Create editable dashboard",
+    "creating": "Creating dashboard…",
+    "sales": {
+      "title": "Sales",
+      "summary": "Sales volume, sales value and average ticket.",
+      "grain": "Use one row per sale. If orders span multiple rows, consolidate the data first.",
+      "date": "Sale date",
+      "value": "Sale value",
+      "group": "Channel, seller or category",
+      "definition": "Sales = row count. Sales value = sum of the value column. Average ticket = average of non-null row values. Taxes, costs, returns and cancellations are not deducted automatically.",
+      "labels": {
+        "count": "Sales",
+        "sum": "Sales value",
+        "avg": "Average ticket",
+        "kpis": "Sales indicators",
+        "trend": "Sales value by month",
+        "breakdown": "Sales value by group",
+        "detail": "Daily sales summary"
+      }
+    },
+    "receivables": {
+      "title": "Receivables",
+      "summary": "Outstanding balances and due-date schedule.",
+      "grain": "Use one row per invoice and a column containing the remaining balance after payments.",
+      "date": "Due date",
+      "value": "Outstanding balance",
+      "group": "Customer or portfolio",
+      "definition": "Only rows with a balance greater than zero are included. Open invoices = count of those rows. Receivable balance = sum of balances. Average balance = average per invoice. The schedule groups by due date; it is not a cash forecast and does not classify overdue invoices.",
+      "labels": {
+        "count": "Open invoices",
+        "sum": "Receivable balance",
+        "avg": "Average balance",
+        "kpis": "Receivables indicators",
+        "trend": "Balance by due month",
+        "breakdown": "Balance by group",
+        "detail": "Due-date schedule"
+      }
+    },
+    "operations": {
+      "title": "Operations",
+      "summary": "Activity volume and average duration.",
+      "grain": "Use one row per activity and durations in the same unit, such as hours. Set a status filter to measure completed activities only.",
+      "date": "Activity date",
+      "value": "Activity duration",
+      "group": "Team or category",
+      "definition": "Activities = included row count. Average duration = average non-null duration in the source unit. Monthly volume counts activities; ranking compares average duration. Without a status filter, open activities are included.",
+      "labels": {
+        "count": "Activities",
+        "sum": "Total duration",
+        "avg": "Average duration",
+        "kpis": "Operations indicators",
+        "trend": "Activities by month",
+        "breakdown": "Average duration by group",
+        "detail": "Daily activity summary"
+      }
+    },
+    "readerSource": "Source for readers (optional)",
+    "readerSourceExample": "E.g. Company ERP sales",
+    "readerNotesHint": "Generated definitions and this source will appear in analyses, including embeds and public links when you share them. Review the texts below before creating.",
+    "readerSourceMissing": "Not yet supplied by the author"
+  },
+  "solutions": {
+    "title": "Solution packages",
+    "description": "Bring a ready solution to another customer: models, analyses, dashboards and their dependencies in one file.",
+    "exportTitle": "Export a solution",
+    "exportHint": "Includes the dashboard draft and related drill destinations. The file contains definitions and SQL; connections and credentials stay in this installation.",
+    "search": "Search dashboards",
+    "dashboard": "Source dashboard",
+    "chooseDashboard": "Select a dashboard",
+    "download": "Download package",
+    "importTitle": "Install or update a solution",
+    "importHint": "Choose a package to inspect its contents and map each connection to the customer database.",
+    "file": "Package file (.json)",
+    "counts": "{{models}} · {{widgets}} · {{dashboards}}",
+    "key": "Installation identifier",
+    "keyHint": "Use the same identifier to update this solution. Use another to create an independent copy. Lowercase letters, numbers and hyphens only, up to 80 characters.",
+    "mappingHint": "Choose connections with the same engine and table/field structure. Review validates definitions without running queries against the destination database.",
+    "sourceLabel": "Destination for {{name}} ({{engine}})",
+    "chooseSource": "Select the customer connection",
+    "review": "Review changes",
+    "reviewTitle": "Proposed changes",
+    "reviewHint": "Import updates drafts. Content absent from the package is preserved; public links, permissions, alerts and schedules need configuration at the destination.",
+    "conflicts": "Resolve conflicts in the file or use another identifier to install an independent copy.",
+    "adminOnly": "An administrator must apply this review.",
+    "apply": "Apply reviewed changes",
+    "success": "Solution installed",
+    "successHint": "Open the dashboards, check the results and publish when ready.",
+    "failed": "Could not complete this action. Check the file, connections and your permissions, then try again.",
+    "previous": "Previous",
+    "next": "Next",
+    "kinds": {
+      "models": "Model",
+      "widgets": "Analysis",
+      "dashboards": "Dashboard"
+    },
+    "statuses": {
+      "created": "Create",
+      "updated": "Update",
+      "unchanged": "Unchanged",
+      "conflict": "Conflict",
+      "unmanaged": "Preserve"
+    },
+    "reasons": {
+      "local_changes": "This content changed at the destination after the last import. Your edits will be preserved.",
+      "missing_resource": "Installed content was removed or is inaccessible. Restore it before updating.",
+      "invalid_definition": "A definition or reference is invalid. Review the package.",
+      "invalid_layout": "The layout contains an invalid setting. Review the package.",
+      "source_change_unsupported": "An installed model cannot switch connections. Create an independent installation.",
+      "review_stale": "The package or destination changed after review. Review again before applying.",
+      "package_conflicts": "The package has conflicts. Review it again.",
+      "engine_mismatch": "The destination connection uses a different database engine.",
+      "missing_source": "Map every connection before reviewing.",
+      "unknown_source": "The mapping contains a connection outside this package.",
+      "unknown_reference": "The package does not contain every required dependency. Export the complete solution again.",
+      "package_too_large": "The package must be no larger than 8 MB.",
+      "invalid_json": "The file does not contain a valid JSON package.",
+      "invalid_document": "The package format is invalid.",
+      "invalid_mapping": "The connection mapping is invalid.",
+      "unknown_keys": "The package contains unsupported properties.",
+      "too_many_dependencies": "The solution exceeds the dependency limit per package.",
+      "unsupported_version": "This package version is not supported. Update mad-dash before importing."
+    },
+    "changed": "Changes: {{fields}}",
+    "fields": {
+      "name": "Name",
+      "description": "Description",
+      "fields": "Fields",
+      "metrics": "Metrics",
+      "tables": "Tables",
+      "joins": "Joins",
+      "sql": "SQL",
+      "params": "Parameters",
+      "status": "Status",
+      "kind": "Type",
+      "model": "Model",
+      "query": "Query",
+      "pivot": "Pivot",
+      "map": "Mapping",
+      "display": "Visual",
+      "limit": "Limit",
+      "layout": "Layout",
+      "filters": "Filters",
+      "refresh": "Auto-refresh",
+      "source": "Connection",
+      "definition": "Model definition"
+    },
+    "modelCount_one": "{{count}} model",
+    "modelCount_other": "{{count}} models",
+    "widgetCount_one": "{{count}} analysis",
+    "widgetCount_other": "{{count}} analyses",
+    "dashboardCount_one": "{{count}} dashboard",
+    "dashboardCount_other": "{{count}} dashboards"
+  },
+  "integration": {
+    "title": "Integrate into your product",
+    "description": "Prepare a dashboard for your customer portal. Review parameters, adjust appearance and compare two sessions using real data.",
+    "search": "Find dashboard",
+    "dashboard": "Published dashboard",
+    "choose": "Choose a dashboard",
+    "draft": "draft",
+    "previous": "Previous",
+    "next": "Next",
+    "failed": "Could not load this integration. Check dashboard access and publication, then try again.",
+    "loading": "Loading…",
+    "publication_one": "Published version {{version}} · {{count}} analysis",
+    "publication_other": "Published version {{version}} · {{count}} analyses",
+    "coverageHint": "Choose the text parameter identifying the customer. Every query must declare it and use it to filter data. The declaration below does not prove isolation: inspect each session’s results.",
+    "parameter": "Customer parameter",
+    "chooseParameter": "Choose a parameter",
+    "noParameters": "No text parameter declared. Edit the analyses, bind the parameter to the query filter and publish again.",
+    "declared": "Declared in every analysis. Check that every query uses this parameter to restrict data.",
+    "missing": "This parameter is not declared in: {{names}}.",
+    "edit": "Open dashboard editor",
+    "customerA": "Customer A",
+    "customerB": "Customer B",
+    "appearance": "Appearance in your product",
+    "mode": "Theme",
+    "light": "Light",
+    "dark": "Dark",
+    "accent": "Accent color",
+    "language": "Language",
+    "previewHint": "Enter two different real identifiers. This comparison creates two independent sessions lasting up to 5 minutes, with the customer locked on the server. Closing attempts to revoke them immediately.",
+    "compare": "Compare customers",
+    "close": "End comparison",
+    "previewFailed": "The preview failed to load or expired. Check the embed origin configuration and start another comparison.",
+    "starterTitle": "Complete example: backend + React",
+    "starterHint": "Download a project with your choices, the SDK and setup instructions. The demo backend offers two local logins; adapt authentication to your product. Add the API token only to the server .env file.",
+    "download": "Download integration starter"
+  },
+  "demo": {
+    "eyebrow": "Interactive demonstration",
+    "title": "Understand your business through data",
+    "description": "Try the Studio without signing up. Your workspace starts with a small-business dashboard and fictional data in BRL.",
+    "taskSales": "See paid sales, average order and overdue balances.",
+    "taskExplore": "Explore sellers and build your own analysis.",
+    "taskGoal": "Edit the August goal and see the result change.",
+    "lifetime": "Your session lasts {{minutes}} minutes. Changes are temporary; you can restart at any time. Do not upload real data.",
+    "loading": "Preparing the demonstration…",
+    "configError": "We could not check whether the demonstration is available.",
+    "retry": "Try again",
+    "unavailable": "The demonstration without signup is not enabled on this installation.",
+    "resume": "Return to my dashboard",
+    "starting": "Preparing your dashboard…",
+    "start": "Try sample data",
+    "busy": "The demonstration is busy. Please wait a moment and try again.",
+    "startError": "We could not prepare the example. Please try again.",
+    "limits": "Connect your data, invite your team and configure deliveries in your own installation. Here, explore and edit the sample data.",
+    "install": "Install mad-dash",
+    "banner": "Your test workspace",
+    "remaining": "Expires in {{minutes}} min",
+    "reset": "Restart",
+    "resetTitle": "Restart the demonstration?",
+    "resetDescription": "Changes in this session will be discarded. You will get a new dashboard with sample data.",
+    "resetConfirm": "Discard changes and restart",
+    "resetError": "We could not restart. Your current session is still available.",
+    "cancel": "Keep this session",
+    "ownInstallation": "Continue in your own installation"
+  },
+  "operations": {
+    "nav": "Monitoring",
+    "title": "Workspace health",
+    "subtitle": "Review connections, local updates and deliveries across organizations that authorized your monitoring access.",
+    "boundary": "The summary includes operational counts across each organization. Opening a workspace still respects your data access permissions.",
+    "refresh": "Refresh",
+    "manage": "Manage authorization in the current workspace",
+    "search": "Find organization",
+    "needReview": "to review",
+    "coverage": "{{count}} configured · {{unknown}} unverified",
+    "openSignal": "Open {{signal}}",
+    "running": "{{count}} evaluations or deliveries in progress",
+    "interpret": "How to interpret and resolve",
+    "connectionHelp": "Connections: the last test failed or there is no verification within 24 hours. Open the connection and run a new test. This summary does not test databases in real time.",
+    "localHelp": "Local updates: review models with failed refreshes or snapshots older than the configured maximum age. Queries may fall back to the source; this does not measure the age of source data.",
+    "deliveryHelp": "Alerts and reports: review failures, partial or skipped attempts, and attempts running longer than 15 minutes. Channel acceptance does not confirm receipt. Disabled items are excluded.",
+    "loadFailed": "Monitoring could not be refreshed.",
+    "retry": "Try again",
+    "noMatches": "No organizations found",
+    "searchHelp": "Adjust the search. Only organizations with active authorization appear.",
+    "emptyTitle": "No authorized workspaces yet",
+    "emptyHelp": "An administrator must enable Operational monitoring for your membership in Settings → Team. Authorization is separate for each organization, including for administrators.",
+    "total": "{{count}} authorized organizations",
+    "pagination": "Monitoring pages",
+    "previous": "Previous",
+    "next": "Next",
+    "page": "Page {{page}}",
+    "refreshHint": "Refreshes every 30 seconds. Counts reflect the latest available records; no recorded failures does not prove real-time availability. Issues appear first within each page.",
+    "switchLabel": "Current workspace: {{name}}. Switch workspace",
+    "switchHint": "Save your changes before switching. The selection changes only in this tab.",
+    "grantHelp": "Operational monitoring shares counts of connections, updates and deliveries across this organization, including restricted resources. It does not grant queries or results access.",
+    "grantFor": "Operational monitoring for {{name}}",
+    "grantLabel": "Operational monitoring",
+    "status": {
+      "attention": "Needs attention",
+      "unverified": "Verification pending",
+      "recorded_ok": "No recorded failures"
+    },
+    "signals": {
+      "connections": "Connections",
+      "localUpdates": "Local updates",
+      "alerts": "Alerts",
+      "reports": "Reports"
+    },
+    "coverage_other": "{{count}} configured · {{unknown}} unverified",
+    "coverage_zero": "{{count}} configured · {{unknown}} unverified",
+    "total_zero": "{{count}} authorized organizations",
+    "total_other": "{{count}} authorized organizations",
+    "coverage_one": "{{count}} configured · {{unknown}} unverified",
+    "total_one": "{{count}} authorized organization",
+    "currentWorkspace": "Workspace: {{name}}",
+    "diagnostics": {
+      "back": "Back to monitoring",
+      "title": "Workspace diagnostics",
+      "boundary": "You see only permitted resources. Portfolio totals cover the entire organization and may be larger.",
+      "category": "Category",
+      "state": "Status",
+      "search": "Find resource",
+      "failed": "Diagnostics could not be loaded. Authorization may have been revoked. Refresh or return to monitoring.",
+      "empty": "No visible resources match this filter",
+      "emptyHelp": "Try another status or adjust the search. An empty list does not prove the entire workspace has no failures.",
+      "total": "{{count}} visible resources match this filter",
+      "total_one": "{{count}} visible resource matches this filter",
+      "total_other": "{{count}} visible resources match this filter",
+      "total_zero": "{{count}} visible resources match this filter",
+      "reference": "Task reference: {{reference}}",
+      "checkedAt": "Latest record: {{date}}",
+      "noTimestamp": "No valid timestamp for the latest record.",
+      "open": "Open resource",
+      "editAlerts": "Review alerts",
+      "editReports": "Review reports",
+      "recorded": "Refreshes every 30 seconds. Shows existing records; opening this page does not test connections or trigger deliveries.",
+      "states": {
+        "attention": "Needs attention",
+        "unverified": "Verification pending",
+        "running": "In progress",
+        "recorded_ok": "No recorded failures",
+        "all": "All statuses"
+      },
+      "codes": {
+        "connection_failed": "The last check failed. Open the connection, review its configuration and run another check.",
+        "connection_unverified": "There is no valid successful check within 24 hours. Open the connection and request a new check.",
+        "connection_ok": "The last check succeeded within 24 hours. This does not guarantee availability now.",
+        "local_failed": "The local copy refresh failed. Open the model and review its refresh; queries may fall back to the source.",
+        "local_stale": "The local copy exceeded its allowed age. Open the model and review its schedule or refresh the copy.",
+        "local_unverified": "There is no successful local refresh with a valid timestamp. Open the model and check its configuration.",
+        "local_ok": "The copy is within its allowed age. This does not measure the age of source data.",
+        "delivery_failed": "The latest attempt failed. Review the task to identify query, access or delivery channel problems.",
+        "delivery_partial": "The latest delivery was partial. Review channels and recipients; check what was accepted before sending again.",
+        "delivery_skipped": "The latest attempt was skipped. Review enabled destinations and the task configuration.",
+        "delivery_unavailable": "The task could not obtain the required data. Review the metric and the execution owner’s access.",
+        "delivery_stalled": "The attempt has no completion after 15 minutes or has an invalid timestamp. Ask an administrator to check the worker and queue before retrying.",
+        "delivery_running": "An attempt started within the last 15 minutes. Wait and refresh its status.",
+        "delivery_accepted": "The channel accepted the latest delivery. This does not confirm receipt or that the next scheduled attempt will run.",
+        "delivery_quiet": "The last evaluation finished without requiring delivery. This is not a current scheduler health check.",
+        "delivery_unverified": "There is no valid result visible to you. The task may not have run, or data permissions may prevent showing its result.",
+        "alert_overdue": "Evaluation is more than 30 minutes overdue, allowing for the configured alert cooldown. Review the scheduler and queue; the delay does not identify which process stopped.",
+        "report_overdue": "More than 30 minutes have passed since the scheduled time without a corresponding send record. Review the scheduler, queue and task configuration before retrying."
+      }
+    },
+    "runtime": {
+      "title": "Installation health",
+      "subtitle": "Check scheduler and worker activity, the latest recorded backup and its restore rehearsal.",
+      "key": "Metrics key",
+      "access": "Use the MD_METRICS_TOKEN key configured by the installation operator. Studio login does not grant this access. Leave blank only if the installation authorizes your network address. The key stays only in this page’s memory.",
+      "connect": "Check processes",
+      "clear": "Clear access and results",
+      "loading": "Reading recorded activity…",
+      "results": "Recorded activity",
+      "observed": "Snapshot checked at {{date}}. Use Refresh to check again.",
+      "scheduler": "Scheduler",
+      "worker": "Worker · {{queue}}",
+      "lastSeen": "Last signal: {{date}}",
+      "noTimestamp": "No valid timestamp available.",
+      "window": "A signal is considered recent for up to {{minutes}} minutes.",
+      "states": {
+        "recent": "Recent activity",
+        "stale": "Delayed signal",
+        "unknown": "No information"
+      },
+      "help": {
+        "stale": "Check whether the process is running. Long jobs and higher-priority queues can also delay the next signal.",
+        "unknown": "Check that metrics are enabled in the process and that it shares the application’s metrics store. A missing signal does not confirm that the process stopped."
+      },
+      "sync": "This installation runs tasks synchronously; there is no separate worker to check.",
+      "limits": "Signals indicate activity at the time checked. They do not prove task completion, availability of every queue, or alert and report delivery. The 5- and 10-minute limits are starting points; consider job duration when investigating.",
+      "back": "Back to client operations",
+      "errors": {
+        "disabled": "Metrics are unavailable on this installation. Ask the operator to enable MD_METRICS_ENABLED in the application, scheduler and workers.",
+        "unauthorized": "Access denied. Check the metrics key or authorization for your network address and try again.",
+        "failed": "Unable to check processes. Check your connection and try again. Previous results and the key have been removed."
+      }
+    },
+    "recovery": {
+      "title": "Backup and recovery",
+      "backup": "Latest recorded copy",
+      "drill": "Rehearsal linked to the copy",
+      "created": "Copy created at {{date}}",
+      "checked": "Files verified at {{date}}",
+      "finished": "Rehearsal completed at {{date}}",
+      "window": "Configured window: {{hours}} hours.",
+      "backupStates": {
+        "not_configured": "Monitoring not configured",
+        "unknown": "No valid evidence",
+        "recent": "Recent recorded copy",
+        "stale": "Old recorded copy"
+      },
+      "backupHelp": {
+        "not_configured": "The installation operator can generate a report with deploy/recovery.py status and configure MD_RECOVERY_STATUS_FILE. The application does not need access to the backup directory.",
+        "unknown": "Check the status file, read permissions and configured windows. Missing information does not prove that a usable copy exists.",
+        "recent": "This copy’s files passed the recorded verification. Also check the restore rehearsal and keep a copy off the host.",
+        "stale": "The recorded copy exceeds the configured age. Take a new backup and publish updated status."
+      },
+      "drillStates": {
+        "unknown": "No linked rehearsal",
+        "passed": "Rehearsal passed",
+        "stale": "Passed rehearsal is old",
+        "failed": "Rehearsal did not pass"
+      },
+      "drillHelp": {
+        "unknown": "Run a restore rehearsal for this copy and include its report when publishing status. Checking files alone does not test recovery.",
+        "passed": "The report linked to this copy records successful rehearsal checks. Also validate a dashboard and its permissions in staging.",
+        "stale": "Repeat the rehearsal after version or storage changes and publish the new report.",
+        "failed": "Review the private rehearsal report, address the cause and repeat verification before relying on this recovery."
+      },
+      "limits": "This screen reads a report published by the operator. It does not check whether the copy still exists, monitor remote storage, or replace backups of external customer databases. A recent copy and a tested restore are different evidence."
     }
   }
 }

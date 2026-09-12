@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\V1\DashboardController;
 use App\Http\Controllers\Api\V1\DashboardPublishController;
 use App\Http\Controllers\Api\V1\DashboardShareController;
+use App\Http\Controllers\Api\V1\EmbedIntegrationController;
 use App\Http\Controllers\Api\V1\EmbedTokenController;
 use App\Http\Controllers\Api\V1\PublicLinkController;
 use Illuminate\Support\Facades\Route;
@@ -46,6 +47,10 @@ Route::prefix('dashboards')->name('dashboards.')
 
         Route::post('{dashboard}/embed-token', [EmbedTokenController::class, 'store'])
             ->middleware(['org.role:editor', 'throttle:md-query'])->name('embed-token');
+        Route::get('{dashboard}/integration', [EmbedIntegrationController::class, 'show'])
+            ->middleware('org.role:editor')->name('integration');
+        Route::post('{dashboard}/integration-preview', [EmbedIntegrationController::class, 'preview'])
+            ->middleware(['org.role:editor', 'throttle:md-query'])->name('integration-preview');
     });
 
 // Org-wide embed token management (editor+): list active, revoke by jti.

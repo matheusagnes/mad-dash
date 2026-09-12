@@ -4,7 +4,9 @@ namespace App\Services\Collections;
 
 use App\Exceptions\ApiException;
 use App\Models\Collection;
+use App\Services\Access\AccessPolicy;
 use App\Support\ErrorCodes;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -40,6 +42,10 @@ class CollectionWriter
      */
     public function update(Collection $collection, array $data): Collection
     {
+        if ($actor = Auth::user()) {
+            app(AccessPolicy::class)->assertResourceEditable($actor, $collection);
+        }
+
         foreach (['name', 'description', 'color'] as $key) {
             if (array_key_exists($key, $data)) {
                 $collection->{$key} = $data[$key];
@@ -63,6 +69,10 @@ class CollectionWriter
      */
     public function delete(Collection $collection): void
     {
+        if ($actor = Auth::user()) {
+            app(AccessPolicy::class)->assertResourceEditable($actor, $collection);
+        }
+
         DB::transaction(function () use ($collection): void {
             foreach (self::ITEM_TABLES as $table) {
                 DB::table($table)

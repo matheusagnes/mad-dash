@@ -5,9 +5,8 @@
 // backend treats the two lists independently — so the control says "além dos
 // e-mails acima" rather than pretending to be a destination switch.
 //
-// Only ENABLED channels are offered. A disabled channel is deliberately not
-// selectable here: picking a destination that silently drops every delivery is
-// the kind of quiet misconfiguration this whole feature exists to remove.
+// Offer enabled channels for new selections. Keep selected disabled channels
+// visible so an author can remove a destination that stopped sending.
 import { Mail, MessageSquare, Webhook } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Checkbox } from '@/shared/ui/checkbox';
@@ -32,7 +31,9 @@ export function ChannelPicker({ value, onChange, idPrefix }: Props) {
   const { t } = useTranslation('channels');
   const query = useChannels();
 
-  const channels = (query.data ?? []).filter((channel) => channel.enabled);
+  const channels = (query.data ?? []).filter(
+    (channel) => channel.enabled || value.includes(channel.ulid),
+  );
 
   const toggle = (ulid: string, checked: boolean) => {
     onChange(checked ? [...value, ulid] : value.filter((one) => one !== ulid));
@@ -66,6 +67,11 @@ export function ChannelPicker({ value, onChange, idPrefix }: Props) {
                 <label htmlFor={id} className="flex min-w-0 flex-1 items-center gap-1.5 text-xs">
                   <Icon className="h-3 w-3 shrink-0 text-muted-foreground" aria-hidden="true" />
                   <span className="truncate font-medium">{channel.name}</span>
+                  {!channel.enabled && (
+                    <span className="shrink-0 text-amber-700 dark:text-amber-400">
+                      {t('picker.disabled')}
+                    </span>
+                  )}
                   {channel.summary !== '' && (
                     <span className="truncate text-[10px] text-muted-foreground">
                       {channel.summary}

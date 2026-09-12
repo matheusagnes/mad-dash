@@ -18,7 +18,7 @@ import { useLocation, useNavigate } from 'react-router';
 import { useOnboarding } from '../queries';
 
 /** Routes a session can legitimately be interrupted on. */
-const LANDING_PATHS = ['/', '/dashboards'];
+const LANDING_PATHS = ['/', '/home', '/dashboards'];
 
 export function FirstRunGate() {
   const navigate = useNavigate();

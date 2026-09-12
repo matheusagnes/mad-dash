@@ -4,7 +4,17 @@
  * cache meta line ("cached schema · synced 2 hours ago", exact instant in the
  * title) and a refresh button that bypasses the server cache (?refresh=1).
  */
-import { ChevronRight, Eye, KeyRound, Link2, Loader2, RefreshCw, Search, Sparkles, Table2 } from 'lucide-react';
+import {
+  ChevronRight,
+  Eye,
+  KeyRound,
+  Link2,
+  Loader2,
+  RefreshCw,
+  Search,
+  Sparkles,
+  Table2,
+} from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useInsightActions } from '@/features/assistant/insights';
@@ -42,12 +52,14 @@ function ColumnRow({
       )}
       <span
         className="truncate text-foreground"
-        title={[
-          label === column.name ? null : column.name,
-          column.references ? `→ ${column.references.table}.${column.references.column}` : null,
-        ]
-          .filter(Boolean)
-          .join(' ') || undefined}
+        title={
+          [
+            label === column.name ? null : column.name,
+            column.references ? `→ ${column.references.table}.${column.references.column}` : null,
+          ]
+            .filter(Boolean)
+            .join(' ') || undefined
+        }
       >
         {label}
       </span>
@@ -67,10 +79,12 @@ function TableRow({
   table,
   datasource,
   metadata,
+  allowInsights,
 }: {
   table: SchemaTable;
   datasource: { ulid: string; name: string };
   metadata: Pick<MetadataMap, 'tables' | 'columns'> | undefined;
+  allowInsights: boolean;
 }) {
   const { t, i18n } = useTranslation('connections');
   const { t: tAssistant } = useTranslation('assistant');
@@ -116,32 +130,29 @@ function TableRow({
         </button>
         {/* "Analisar esta tabela": the assistant models the table first when
             nothing covers it yet, then builds the insight dashboard. */}
-        <button
-          type="button"
-          disabled={insights.busy}
-          aria-label={tAssistant('insights.tableOn', { name: table.name })}
-          title={insights.busy ? tAssistant('insights.busy') : tAssistant('insights.table')}
-          onClick={() =>
-            insights.analyzeTable({
-              name: table.name,
-              datasourceUlid: datasource.ulid,
-              datasourceName: datasource.name,
-            })
-          }
-          className="mr-1 grid h-6 w-6 shrink-0 place-items-center rounded text-muted-foreground hover:text-foreground disabled:opacity-50"
-        >
-          <Sparkles aria-hidden className="h-3.5 w-3.5" />
-        </button>
+        {allowInsights && (
+          <button
+            type="button"
+            disabled={insights.busy}
+            aria-label={tAssistant('insights.tableOn', { name: table.name })}
+            title={insights.busy ? tAssistant('insights.busy') : tAssistant('insights.table')}
+            onClick={() =>
+              insights.analyzeTable({
+                name: table.name,
+                datasourceUlid: datasource.ulid,
+                datasourceName: datasource.name,
+              })
+            }
+            className="mr-1 grid h-6 w-6 shrink-0 place-items-center rounded text-muted-foreground hover:text-foreground disabled:opacity-50"
+          >
+            <Sparkles aria-hidden className="h-3.5 w-3.5" />
+          </button>
+        )}
       </div>
       {expanded && (
         <ul className="ml-4 border-l border-border pl-2">
           {table.columns.map((column) => (
-            <ColumnRow
-              key={column.name}
-              column={column}
-              table={table.name}
-              metadata={metadata}
-            />
+            <ColumnRow key={column.name} column={column} table={table.name} metadata={metadata} />
           ))}
         </ul>
       )}
@@ -149,7 +160,15 @@ function TableRow({
   );
 }
 
-export function SchemaTree({ ulid, name = '' }: { ulid: string; name?: string }) {
+export function SchemaTree({
+  ulid,
+  name = '',
+  allowInsights = true,
+}: {
+  ulid: string;
+  name?: string;
+  allowInsights?: boolean;
+}) {
   const { t, i18n } = useTranslation('connections');
   const { t: tErrors } = useTranslation('errors');
   const [filter, setFilter] = useState('');
@@ -244,7 +263,10 @@ export function SchemaTree({ ulid, name = '' }: { ulid: string; name?: string })
       )}
 
       {errorMessage && !query.isPending && (
-        <p role="alert" className="rounded-md bg-red-500/10 px-3 py-2 text-sm text-red-600 dark:text-red-400">
+        <p
+          role="alert"
+          className="rounded-md bg-red-500/10 px-3 py-2 text-sm text-red-600 dark:text-red-400"
+        >
           {errorMessage}
         </p>
       )}
@@ -261,6 +283,7 @@ export function SchemaTree({ ulid, name = '' }: { ulid: string; name?: string })
               table={table}
               datasource={{ ulid, name: name === '' ? ulid : name }}
               metadata={metadata}
+              allowInsights={allowInsights}
             />
           ))}
         </ul>

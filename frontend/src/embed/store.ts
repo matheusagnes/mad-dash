@@ -15,7 +15,12 @@ import type { OutboundInput } from '@/shared/bridge/protocol';
 import type { Block, ThemeConfig } from '@/shared/blocks/types';
 import { EmbedApi, EmbedApiError } from './api';
 import { widgetItems } from './lib/layout';
-import { paramsForWidget, stableParamsKey, type FilterValues } from './lib/params';
+import {
+  paramsForWidget,
+  dashboardFiltersForWidget,
+  renderParamsKey,
+  type FilterValues,
+} from './lib/params';
 import type { EmbedDashboard, EmbedRenderMeta } from './types';
 
 export type EmbedStatus = 'connecting' | 'ready' | 'error' | 'expired';
@@ -75,6 +80,8 @@ export function bindApi(instance: EmbedApi | null): void {
 }
 
 export const useEmbedStore = create<EmbedState>((set, get) => {
+  let sessionEpoch = 0;
+
   /** Dashboard-level failure funnel: 401 → expired, else error; both emitted. */
   function fail(e: unknown): void {
     const isApi = e instanceof EmbedApiError;
@@ -90,7 +97,10 @@ export const useEmbedStore = create<EmbedState>((set, get) => {
     const { dashboard, filterValues, cells, renderCell } = get();
     if (!dashboard) return;
     for (const item of widgetItems(dashboard.layout)) {
-      const key = stableParamsKey(paramsForWidget(dashboard.filters, filterValues, item));
+      const key = renderParamsKey(
+        paramsForWidget(dashboard.filters, filterValues, item),
+        dashboardFiltersForWidget(dashboard.filters, filterValues, item),
+      );
       if (cells[item.widget]?.paramsKey !== key) void renderCell(item.widget);
     }
   }
@@ -108,10 +118,17 @@ export const useEmbedStore = create<EmbedState>((set, get) => {
     error: null,
 
     applyInit(msg) {
+      sessionEpoch += 1;
       const session = msg.session ?? {};
       const apiBase = session.apiBase ?? '';
       const dashboardUlid = session.dashboardUlid ?? '';
       set({
+        status: 'connecting',
+        dashboard: null,
+        cells: {},
+        filterValues: {},
+        fullscreenId: null,
+        error: null,
         apiBase,
         dashboardUlid,
         token: session.token ?? null,
@@ -131,20 +148,33 @@ export const useEmbedStore = create<EmbedState>((set, get) => {
     },
 
     applyToken(token) {
-      set({ token });
-      // Host-driven refresh doubles as recovery: if the embed already fell
-      // into 'expired', the fresh token retries the whole load.
-      if (get().status === 'expired') {
-        set({ status: 'connecting', error: null });
-        void get().loadDashboard();
-      }
+      sessionEpoch += 1;
+      set({
+        token,
+        status: 'connecting',
+        dashboard: null,
+        cells: {},
+        fullscreenId: null,
+        error: null,
+      });
+      // Refresh permission metadata even for a still-active credential. Results
+      // and controls from the previous scope disappear until bootstrap completes.
+      void get().loadDashboard();
     },
 
     async loadDashboard() {
-      const { dashboardUlid, filterValues } = get();
+      const { dashboardUlid } = get();
+      const epoch = sessionEpoch;
       if (!api || !dashboardUlid) return;
       try {
         const dashboard = await api.getDashboard(dashboardUlid);
+        if (epoch !== sessionEpoch) return;
+        const adjustable = new Set(
+          dashboard.filters.filter((def) => !def.locked).map((def) => def.key),
+        );
+        const filterValues = Object.fromEntries(
+          Object.entries(get().filterValues).filter(([key]) => adjustable.has(key)),
+        );
         // Seed every cell as loading under its resolved params key, then fire
         // the renders (the key seals each response against staleness).
         const cells: Record<string, CellState> = {};
@@ -153,34 +183,41 @@ export const useEmbedStore = create<EmbedState>((set, get) => {
         for (const item of renderable) {
           cells[item.widget] = {
             status: 'loading',
-            paramsKey: stableParamsKey(paramsForWidget(dashboard.filters, filterValues, item)),
+            paramsKey: renderParamsKey(
+              paramsForWidget(dashboard.filters, filterValues, item),
+              dashboardFiltersForWidget(dashboard.filters, filterValues, item),
+            ),
           };
         }
-        set({ dashboard, cells, status: 'ready', error: null });
+        set({ dashboard, filterValues, cells, status: 'ready', error: null });
         for (const item of renderable) void get().renderCell(item.widget);
       } catch (e) {
-        fail(e);
+        if (epoch === sessionEpoch) fail(e);
       }
     },
 
     async renderCell(widgetUlid) {
+      const epoch = sessionEpoch;
       const { dashboard, filterValues } = get();
       if (!api || !dashboard) return;
       const item = widgetItems(dashboard.layout).find((c) => c.widget === widgetUlid);
       if (!item) return;
       const params = paramsForWidget(dashboard.filters, filterValues, item);
-      const key = stableParamsKey(params);
+      const filters = dashboardFiltersForWidget(dashboard.filters, filterValues, item);
+      const key = renderParamsKey(params, filters);
       const patch = (cell: Partial<CellState>) =>
         set((s) => ({
           cells: { ...s.cells, [widgetUlid]: { ...s.cells[widgetUlid], ...cell, paramsKey: key } },
         }));
       patch({ status: 'loading', error: undefined });
       try {
-        const res = await api.renderWidget(widgetUlid, params);
-        if (get().cells[widgetUlid]?.paramsKey !== key) return; // stale response
+        const res = await (Object.keys(filters).length
+          ? api.renderWidget(widgetUlid, params, filters)
+          : api.renderWidget(widgetUlid, params));
+        if (epoch !== sessionEpoch || get().cells[widgetUlid]?.paramsKey !== key) return; // stale response
         patch({ status: 'ready', block: res.block, name: res.widget.name, meta: res.meta });
       } catch (e) {
-        if (get().cells[widgetUlid]?.paramsKey !== key) return;
+        if (epoch !== sessionEpoch || get().cells[widgetUlid]?.paramsKey !== key) return;
         if (e instanceof EmbedApiError && e.status === 401) {
           fail(e);
           return;
@@ -192,10 +229,9 @@ export const useEmbedStore = create<EmbedState>((set, get) => {
     applyFilter(key, value) {
       const { dashboard, filterValues } = get();
       const def = dashboard?.filters.find((f) => f.key === key);
-      if (!def || def.locked) return; // locked filters are token-pinned
+      if (!def || def.locked) return; // read-only under this token (pinned or outside allow[])
       const next = { ...filterValues };
-      if (value === '') delete next[key];
-      else next[key] = value;
+      next[key] = value;
       set({ filterValues: next });
       emit({ type: 'embed:filter', filters: next });
       rerenderChanged();

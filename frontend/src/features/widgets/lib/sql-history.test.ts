@@ -1,6 +1,6 @@
 /**
  * Query history store: the cap, the dedupe-by-hash rule, and the tolerance
- * for a localStorage that is corrupt, hand-edited or simply unavailable.
+ * for a sessionStorage that is corrupt, hand-edited or simply unavailable.
  *
  * Runs in the `node` project (pure logic), which has no DOM — hence the
  * in-memory Storage stub. That is also the point of the module's own
@@ -41,7 +41,7 @@ function push(sql: string, rowCount = 1, ranAt?: string) {
 }
 
 beforeEach(() => {
-  Object.defineProperty(globalThis, 'localStorage', {
+  Object.defineProperty(globalThis, 'sessionStorage', {
     value: makeStorage(),
     configurable: true,
     writable: true,
@@ -49,7 +49,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  Reflect.deleteProperty(globalThis, 'localStorage');
+  Reflect.deleteProperty(globalThis, 'sessionStorage');
 });
 
 describe('sql-history — recording runs', () => {
@@ -153,14 +153,14 @@ describe('sql-history — restore surface and resilience', () => {
   });
 
   it('reads a corrupt or wrongly-shaped value as an empty history', () => {
-    globalThis.localStorage.setItem(SQL_HISTORY_KEY, 'not json');
+    globalThis.sessionStorage.setItem(SQL_HISTORY_KEY, 'not json');
     expect(readSqlHistory()).toEqual([]);
 
-    globalThis.localStorage.setItem(SQL_HISTORY_KEY, '{"nope": true}');
+    globalThis.sessionStorage.setItem(SQL_HISTORY_KEY, '{"nope": true}');
     expect(readSqlHistory()).toEqual([]);
 
     // A partially valid array keeps only the entries it can trust.
-    globalThis.localStorage.setItem(
+    globalThis.sessionStorage.setItem(
       SQL_HISTORY_KEY,
       JSON.stringify([
         { hash: 'abc', sql: 'SELECT 1', datasourceUlid: null, ranAt: 'x', rowCount: 1 },
@@ -172,7 +172,7 @@ describe('sql-history — restore surface and resilience', () => {
   });
 
   it('survives a storage that rejects writes', () => {
-    Object.defineProperty(globalThis, 'localStorage', {
+    Object.defineProperty(globalThis, 'sessionStorage', {
       value: makeStorage(true),
       configurable: true,
       writable: true,
@@ -183,7 +183,7 @@ describe('sql-history — restore surface and resilience', () => {
   });
 
   it('is inert when there is no storage at all', () => {
-    Reflect.deleteProperty(globalThis, 'localStorage');
+    Reflect.deleteProperty(globalThis, 'sessionStorage');
 
     expect(readSqlHistory()).toEqual([]);
     // The push still describes what the caller should render; only the

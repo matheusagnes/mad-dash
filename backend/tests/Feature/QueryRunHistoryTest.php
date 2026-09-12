@@ -7,6 +7,8 @@ use App\Models\Organization;
 use App\Models\QueryRun;
 use App\Models\User;
 use App\Models\Widget;
+use App\Services\Access\RowConnectionPolicy;
+use App\Services\Uploads\UploadStore;
 use Carbon\CarbonImmutable;
 use Laravel\Sanctum\Sanctum;
 use Tests\ClientDatabaseTestCase;
@@ -62,6 +64,76 @@ class QueryRunHistoryTest extends ClientDatabaseTestCase
         $this->organization->users()->attach($user->id, ['role' => $role, 'joined_at' => now()]);
 
         return $user;
+    }
+
+    public function test_current_row_access_masks_historical_details_and_sql_search_but_keeps_activity(): void
+    {
+        $editor = $this->member('editor');
+        $run = $this->seedRun(['user_id' => $editor->id, 'sql' => "SELECT 'customer-secret'", 'bindings_count' => 12,
+            'error' => 'Driver echoed customer-secret', 'status' => 'error', 'dashboard_id' => 123, 'dataset_id' => 456]);
+        $this->organization->forceFill(['row_security_enforced' => true])->save();
+        $this->source->forceFill(['row_security_enabled' => true,
+            'row_security_connection_hash' => app(RowConnectionPolicy::class)->fingerprint($this->source)])->save();
+        Sanctum::actingAs($editor);
+        $detail = $this->getJson('/api/v1/query-runs/'.$run->id)->assertOk()
+            ->assertJsonPath('data.detailsRestricted', true)->assertJsonPath('data.statement', null)
+            ->assertJsonPath('data.error', null)->assertJsonPath('data.rowCount', null)->assertJsonPath('data.bindingsCount', null)
+            ->assertJsonPath('data.dashboardId', null)->assertJsonPath('data.datasetId', null);
+        $this->assertStringNotContainsString('customer-secret', $detail->getContent());
+        $this->getJson('/api/v1/query-runs')->assertOk()->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('data.0.rowCount', null)->assertJsonPath('data.0.execMs', 25);
+        $this->getJson('/api/v1/query-runs?search=customer-secret')->assertOk()->assertJsonPath('meta.total', 0);
+        $this->getJson('/api/v1/query-runs?search='.urlencode($this->source->name))->assertOk()->assertJsonPath('meta.total', 1);
+        Sanctum::actingAs($this->user);
+        $this->getJson('/api/v1/query-runs/'.$run->id)->assertOk()->assertJsonPath('data.detailsRestricted', false)
+            ->assertJsonPath('data.statement', "SELECT 'customer-secret'")->assertJsonPath('data.rowCount', 10);
+    }
+
+    public function test_unrestricted_review_requires_the_original_connection_and_cannot_reopen_legacy_or_purged_history(): void
+    {
+        $editor = $this->member('editor');
+        $policy = app(RowConnectionPolicy::class);
+        $run = $this->seedRun(['user_id' => $editor->id, 'sql' => "SELECT 'find-only-me'", 'source_fingerprint' => $policy->fingerprint($this->source)]);
+        $legacy = $this->seedRun(['user_id' => $editor->id]);
+        $this->organization->forceFill(['row_security_enforced' => true])->save();
+        Sanctum::actingAs($editor);
+        $this->getJson('/api/v1/query-runs/'.$run->id)->assertOk()->assertJsonPath('data.detailsRestricted', true);
+        $this->source->forceFill(['row_security_connection_hash' => $policy->fingerprint($this->source)])->save();
+        $this->getJson('/api/v1/query-runs/'.$run->id)->assertOk()->assertJsonPath('data.detailsRestricted', false)->assertJsonPath('data.statement', "SELECT 'find-only-me'");
+        $this->getJson('/api/v1/query-runs?search=find-only-me')->assertOk()->assertJsonPath('meta.total', 1);
+        $this->getJson('/api/v1/query-runs/'.$legacy->id)->assertOk()->assertJsonPath('data.detailsRestricted', true);
+        $this->source->forceFill(['database' => '/changed/client.sqlite'])->save();
+        $this->getJson('/api/v1/query-runs/'.$run->id)->assertOk()->assertJsonPath('data.detailsRestricted', true);
+        $this->source->forceFill(['row_security_connection_hash' => $policy->fingerprint($this->source)])->save();
+        $this->getJson('/api/v1/query-runs?search=find-only-me')->assertOk()->assertJsonPath('meta.total', 0);
+        $this->getJson('/api/v1/query-runs/'.$run->id)->assertOk()->assertJsonPath('data.detailsRestricted', true);
+        $this->source->forceDelete();
+        $this->getJson('/api/v1/query-runs/'.$run->id)->assertOk()->assertJsonPath('data.detailsRestricted', true);
+    }
+
+    public function test_real_execution_binds_history_to_settings_without_exposing_the_hash(): void
+    {
+        $this->postJson('/api/v1/datasources/'.$this->source->ulid.'/query', ['sql' => 'SELECT 1 AS one'])->assertOk();
+        $run = QueryRun::latest('id')->firstOrFail();
+        $this->assertSame(app(RowConnectionPolicy::class)->fingerprint($this->source), $run->source_fingerprint);
+        $detail = $this->getJson('/api/v1/query-runs/'.$run->id)->assertOk();
+        $this->assertStringNotContainsString($run->source_fingerprint, $detail->getContent());
+        $this->assertStringNotContainsString($run->source_fingerprint, $this->getJson('/api/v1/query-runs')->getContent());
+    }
+
+    public function test_managed_storage_and_trashed_sources_do_not_expose_history_despite_a_matching_unrestricted_review(): void
+    {
+        $editor = $this->member('editor');
+        $this->organization->forceFill(['row_security_enforced' => true])->save();
+        $this->source->forceFill(['database' => (new UploadStore($this->organization))->path()])->save();
+        $hash = app(RowConnectionPolicy::class)->fingerprint($this->source);
+        $this->source->forceFill(['row_security_connection_hash' => $hash])->save();
+        $run = $this->seedRun(['user_id' => $editor->id, 'source_fingerprint' => $hash]);
+        Sanctum::actingAs($editor);
+        $this->getJson('/api/v1/query-runs/'.$run->id)->assertOk()->assertJsonPath('data.detailsRestricted', true);
+        $this->getJson('/api/v1/query-runs?search=secret_column')->assertOk()->assertJsonPath('meta.total', 0);
+        $this->source->delete();
+        $this->getJson('/api/v1/query-runs/'.$run->id)->assertOk()->assertJsonPath('data.detailsRestricted', true);
     }
 
     // -------------------------------------------------------------- the rule

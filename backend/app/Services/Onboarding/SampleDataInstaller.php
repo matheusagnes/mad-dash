@@ -19,7 +19,7 @@ use PDO;
 use Throwable;
 
 /**
- * "Carregar dados de exemplo" — the one-click sample workspace.
+ * Classic developer sample, retained for DemoSeeder and profile=classic.
  *
  * It builds a REAL SQLite database on disk (orders + customers, ~900 rows of
  * deterministic sales) and registers it as an ordinary read-only data source,
@@ -29,8 +29,8 @@ use Throwable;
  * is using the product, not a demo mode.
  *
  * This is also the body of {@see DemoSeeder}: the seeder
- * creates the demo organization/user and then delegates here, so the CLI demo
- * and the in-app first-run flow can never drift apart.
+ * creates the demo organization/user and then delegates here. The in-app
+ * small-business profile uses BusinessSampleInstaller instead.
  *
  * Every write is a `firstOrCreate` on an org-scoped natural key, which makes
  * a second call a no-op: the button is safe to press twice, and re-running the

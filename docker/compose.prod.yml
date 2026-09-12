@@ -112,6 +112,8 @@ services:
   worker:
     <<: *app
     command: ["worker"]
+    # Let a default 300-second job finish before Docker forces termination.
+    stop_grace_period: 360s
     depends_on:
       db:
         condition: service_healthy

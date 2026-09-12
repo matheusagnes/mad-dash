@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\ApiController;
 use App\Models\Organization;
+use App\Services\Onboarding\BusinessSampleInstaller;
 use App\Services\Onboarding\OnboardingService;
 use App\Services\Onboarding\SampleDataInstaller;
 use App\Support\TenantContext;
@@ -45,6 +46,17 @@ class OnboardingController extends ApiController
         return $this->ok($this->onboarding->snapshot($organization, $request->user()));
     }
 
+    /** A personal suggestion preference, never an authorization or completion flag. */
+    public function intent(Request $request): JsonResponse
+    {
+        $data = $request->validate(['intent' => ['present', 'nullable', 'in:business,embed']]);
+        $organization = $this->organization();
+        $this->onboarding->stateFor($organization, $request->user())
+            ->update(['intent' => $data['intent']]);
+
+        return $this->ok($this->onboarding->snapshot($organization, $request->user()));
+    }
+
     public function completeStep(Request $request, string $step): JsonResponse
     {
         $organization = $this->organization();
@@ -82,7 +94,13 @@ class OnboardingController extends ApiController
         $organization = $this->organization();
         $user = $request->user();
 
-        $result = $this->installer->install($organization, $user);
+        $data = $request->validate([
+            'profile' => ['sometimes', 'required', 'in:classic,business'],
+            'locale' => ['sometimes', 'required', 'in:pt-BR,en,es'],
+        ]);
+        $result = ($data['profile'] ?? 'classic') === 'business'
+            ? app(BusinessSampleInstaller::class)->install($organization, $user, $data['locale'] ?? $user->locale ?? 'en')
+            : $this->installer->install($organization, $user);
 
         $this->onboarding->markSampleData($this->onboarding->stateFor($organization, $user));
 

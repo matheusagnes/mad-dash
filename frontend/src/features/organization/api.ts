@@ -19,6 +19,11 @@ import type {
 const INVITATIONS = '/api/v1/organizations/current/invitations';
 
 export const membersApi = {
+  monitoring: (ulid: string, enabled: boolean) =>
+    api.put<{ ulid: string; operationalMonitoring: boolean }>(
+      `/api/v1/organizations/members/${ulid}/operational-monitoring`,
+      { enabled },
+    ),
   list: () => api.get<OrganizationMember[]>('/api/v1/organizations/members'),
 
   updateRole: (ulid: string, role: AssignableRole) =>

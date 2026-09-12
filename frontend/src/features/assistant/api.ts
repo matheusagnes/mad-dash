@@ -11,11 +11,12 @@
  *   same `{error:{code,message,details}}` → ApiError mapping, same 401/419
  *   auth funnel.
  */
-import { useSessionStore } from '@/features/auth/session-store';
+import '@/features/auth/session-store';
 import { isAuthStatus, notifyAuthError } from '@/lib/auth-error';
-import { ApiError, api, http } from '@/lib/http';
+import { ApiError, api, http, studioHeaders } from '@/lib/http';
 import { parseAssistantStream, type AssistantEvent } from './protocol';
 import { readSseFrames } from './sse';
+import { assertSession, sessionRevision, sessionSignal } from '@/lib/session-lifecycle';
 
 const baseUrl = import.meta.env.VITE_API_URL ?? '';
 
@@ -132,8 +133,7 @@ export const assistantApi = {
   saveOrgLlmKey: (provider: LlmProvider, payload: LlmKeyPayload) =>
     api.put<OrgLlmKeySummary[]>(`/api/v1/ai/org-keys/${provider}`, payload),
 
-  removeOrgLlmKey: (provider: LlmProvider) =>
-    api.delete<void>(`/api/v1/ai/org-keys/${provider}`),
+  removeOrgLlmKey: (provider: LlmProvider) => api.delete<void>(`/api/v1/ai/org-keys/${provider}`),
 
   conversations: () => api.get<ConversationSummary[]>('/api/v1/ai/conversations'),
   conversation: (id: string) => api.get<ConversationDetail>(`/api/v1/ai/conversations/${id}`),
@@ -169,35 +169,36 @@ export interface ChatStreamOptions {
 export const CONVERSATION_HEADER = 'x-conversation-id';
 
 /**
- * Same header set http.ts builds, plus the SSE Accept. Note there is no
- * `X-Organization` header: the studio never sends one — the org is resolved
- * server-side from the Sanctum token — so the stream mirrors that exactly.
+ * Same authentication and tab-scoped organization as JSON/download requests.
  */
 function chatHeaders(): Record<string, string> {
-  const token = useSessionStore.getState().token;
   return {
     Accept: 'text/event-stream',
     'Content-Type': 'application/json',
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...studioHeaders(),
   };
 }
 
 /** Turns a non-2xx (or non-SSE) chat response into the shared ApiError. */
-async function errorFromResponse(response: Response): Promise<ApiError> {
+async function errorFromResponse(response: Response, revision: number): Promise<ApiError> {
   let body: unknown = null;
   try {
     body = await response.json();
   } catch {
     // Non-JSON body (proxy/HTML error page) — status carries the meaning.
   }
-  const envelope = (body as { error?: { code?: string; message?: string; details?: Record<string, unknown> } } | null)
-    ?.error;
+  const envelope = (
+    body as {
+      error?: { code?: string; message?: string; details?: Record<string, unknown> };
+    } | null
+  )?.error;
   const error = new ApiError(
     response.status,
     envelope?.code ?? 'http.unexpected',
     envelope?.message ?? `HTTP ${response.status}`,
     envelope?.details,
   );
+  assertSession(revision);
   if (isAuthStatus(response.status)) {
     notifyAuthError({ status: error.status, code: error.code });
   }
@@ -215,24 +216,30 @@ export async function* openChatStream(
   request: ChatRequest,
   options: ChatStreamOptions = {},
 ): AsyncGenerator<AssistantEvent, void, undefined> {
+  const revision = sessionRevision();
   let response: Response;
   try {
     response = await fetch(`${baseUrl}/api/v1/ai/chat`, {
       method: 'POST',
       headers: chatHeaders(),
       body: JSON.stringify(request),
-      signal: options.signal,
+      signal: options.signal ? AbortSignal.any([options.signal, sessionSignal()]) : sessionSignal(),
     });
   } catch (error) {
+    assertSession(revision);
     // AbortError must stay an abort — only real network faults are remapped.
     if (error instanceof DOMException && error.name === 'AbortError') throw error;
     throw new ApiError(0, 'http.network', 'Network request failed');
   }
 
+  assertSession(revision);
   options.onResponse?.(response);
 
-  if (!response.ok) throw await errorFromResponse(response);
+  if (!response.ok) throw await errorFromResponse(response, revision);
   if (response.body === null) throw new ApiError(0, 'http.unexpected', 'Empty stream body');
 
-  yield* parseAssistantStream(readSseFrames(response.body));
+  for await (const event of parseAssistantStream(readSseFrames(response.body))) {
+    assertSession(revision);
+    yield event;
+  }
 }

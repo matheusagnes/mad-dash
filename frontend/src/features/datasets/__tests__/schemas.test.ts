@@ -22,6 +22,13 @@ function sqlMessages(definition: unknown): string[] {
   return result.success ? [] : result.error.issues.map((issue) => issue.message);
 }
 
+it('accepts the server-normalized absent schema and canonical metric conditions', () => {
+  const definition = makeDefinition();
+  definition.tables = definition.tables.map((table) => ({ ...table, schema: null }));
+  definition.metrics[0].filter = [{ field: 'country', op: 'in', value: ['BR', 'US'] }];
+  expect(messages(definition)).toEqual([]);
+});
+
 /**
  * The canonical definition with display semantics bolted onto one field.
  * `total` is the number field, `country` the string one — everything else

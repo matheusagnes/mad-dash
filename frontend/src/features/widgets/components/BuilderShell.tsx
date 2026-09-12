@@ -1,20 +1,6 @@
 /**
- * BuilderShell — the 3-pane widget builder (SQL kind).
- *
- *   left 264px   datasource picker + schema rail (click inserts into editor)
- *   center       VizTypeSwitcher · tabs Visualização/Dados/SQL · summary bar
- *   right 340px  accordion: Dados (wells) · Preferências · Parâmetros
- *
- * Owns the run/save mutations, keyboard shortcuts (⌘S save, ⌘Z/⇧⌘Z
- * undo/redo, ⌘↵ run), the navigation blocker on dirty state, and maps a
- * save-time 422 widget.invalid_spec onto the params section.
- *
- * LAYOUT. The three panes need 264 + 340px of chrome, so they only exist
- * from `lg` up; below it the shell STACKS into one column (rail, canvas,
- * panel) and grows with its content, letting the studio's own scroller take
- * over. Authoring on a phone is not a goal — the point is that a builder
- * opened on one is readable and scrollable instead of 206px wider than the
- * viewport.
+ * SQL analysis editor: result workspace and one task-based inspector.
+ * Query execution, save validation, undo and navigation protection stay here.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useBlocker, useNavigate } from 'react-router';
@@ -45,12 +31,7 @@ import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs';
-import {
-  draftIdentityHash,
-  draftSpec,
-  isDirty,
-  useBuilderStore,
-} from '../builder-store';
+import { draftIdentityHash, draftSpec, isDirty, useBuilderStore } from '../builder-store';
 import {
   useBuilderSchema,
   useCreateWidget,
@@ -62,6 +43,7 @@ import type { Widget, WidgetPayload } from '../types';
 import { InteractionsSection } from './interactions/InteractionsSection';
 import { PreferencesPanel } from './prefs/PreferencesPanel';
 import { PreviewDataTab, PreviewStage, useTierAPreview } from './PreviewStage';
+import { BuilderInspector } from './BuilderInspector';
 import { SchemaRail } from './SchemaRail';
 import { SpecSummaryBar } from './SpecSummaryBar';
 import { VizTypeSwitcher } from './VizTypeSwitcher';
@@ -109,10 +91,7 @@ export function BuilderShell() {
   const canRun =
     draft.dataSourceUlid !== null && draft.sql.text.trim() !== '' && !runMutation.isPending;
   const canSave =
-    !saving &&
-    draft.dataSourceUlid !== null &&
-    draft.sql.lastRunText !== null &&
-    !sqlDirty;
+    !saving && draft.dataSourceUlid !== null && draft.sql.lastRunText !== null && !sqlDirty;
 
   const run = useCallback(() => {
     const state = useBuilderStore.getState();
@@ -184,9 +163,7 @@ export function BuilderShell() {
           : [];
         if (missing.length > 0 || undeclared.length > 0) setServerError({ missing, undeclared });
       }
-      toast.error(
-        error instanceof ApiError ? error.message : t('save.failed'),
-      );
+      toast.error(error instanceof ApiError ? error.message : t('save.failed'));
     };
 
     if (state.widgetUlid !== null) update.mutate(payload, { onSuccess, onError });
@@ -241,8 +218,10 @@ export function BuilderShell() {
           className="h-8 w-64 border-transparent bg-transparent font-medium shadow-none focus-visible:border-border"
         />
         <Badge variant="secondary">{t(`kinds.${kind}`)}</Badge>
-        {dirty && (
-          <span className="text-xs text-muted-foreground">{t('save.unsaved')}</span>
+        {(dirty || widgetUlid) && (
+          <span role="status" className="text-xs text-muted-foreground">
+            {t(dirty ? 'save.unsaved' : 'save.clean')}
+          </span>
         )}
         <div className="ml-auto flex items-center gap-1">
           {/* Alerts need a PERSISTED widget to hang off — hidden until saved. */}
@@ -276,9 +255,7 @@ export function BuilderShell() {
             size="sm"
             onClick={save}
             disabled={!canSave || !dirty}
-            title={
-              canSave ? '⌘S' : sqlDirty ? t('save.runFirstChanged') : t('save.runFirst')
-            }
+            title={canSave ? '⌘S' : sqlDirty ? t('save.runFirstChanged') : t('save.runFirst')}
           >
             <Save aria-hidden className="h-4 w-4" />
             {saving ? t('save.saving') : t('save.action')}
@@ -286,15 +263,7 @@ export function BuilderShell() {
         </div>
       </header>
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[264px_minmax(0,1fr)_340px]">
-        <aside className="min-h-0 border-b border-border p-3 lg:border-b-0 lg:border-r">
-          <SchemaRail
-            dataSourceUlid={draft.dataSourceUlid}
-            onSelectDataSource={(ulid) => store.setDataSource(ulid)}
-            onInsert={(text) => insertRef.current(text)}
-          />
-        </aside>
-
+      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px]">
         <section className="flex min-h-[60vh] min-w-0 flex-col gap-2 p-4 lg:min-h-0">
           <VizTypeSwitcher columns={columns} />
           <Tabs
@@ -344,34 +313,37 @@ export function BuilderShell() {
           <SpecSummaryBar preview={preview} />
         </section>
 
-        <aside className="min-h-0 border-t border-border p-3 lg:overflow-y-auto lg:border-l lg:border-t-0">
-          <Accordion type="multiple" defaultValue={['data', 'prefs', 'params']}>
-            <AccordionItem value="data">
-              <AccordionTrigger>{t('panel.data')}</AccordionTrigger>
-              <AccordionContent>
-                <ColumnMapper columns={columns} />
-              </AccordionContent>
-            </AccordionItem>
-            <AccordionItem value="prefs">
-              <AccordionTrigger>{t('panel.prefs')}</AccordionTrigger>
-              <AccordionContent>
-                <PreferencesPanel columns={preview.columns} preview={preview.block} />
-              </AccordionContent>
-            </AccordionItem>
-            <AccordionItem value="params">
-              <AccordionTrigger>{t('panel.params')}</AccordionTrigger>
-              <AccordionContent>
-                <WidgetParamsSection engine={engine} serverError={serverError} />
-              </AccordionContent>
-            </AccordionItem>
-            <AccordionItem value="interactions">
-              <AccordionTrigger>{t('panel.interactions')}</AccordionTrigger>
-              <AccordionContent>
-                <InteractionsSection kind="sql" />
-              </AccordionContent>
-            </AccordionItem>
-          </Accordion>
-        </aside>
+        <BuilderInspector
+          data={
+            <>
+              <ColumnMapper columns={columns} />
+              <div className="h-80 min-h-0 border-t border-border pt-3">
+                <SchemaRail
+                  dataSourceUlid={draft.dataSourceUlid}
+                  onSelectDataSource={(ulid) => store.setDataSource(ulid)}
+                  onInsert={(text) => {
+                    insertRef.current(text);
+                    setTab('sql');
+                  }}
+                />
+              </div>
+            </>
+          }
+          visual={<PreferencesPanel columns={preview.columns} preview={preview.block} />}
+          interactions={
+            <>
+              <Accordion type="multiple" defaultValue={['params']}>
+                <AccordionItem value="params">
+                  <AccordionTrigger>{t('panel.params')}</AccordionTrigger>
+                  <AccordionContent>
+                    <WidgetParamsSection engine={engine} serverError={serverError} />
+                  </AccordionContent>
+                </AccordionItem>
+              </Accordion>
+              <InteractionsSection kind="sql" />
+            </>
+          }
+        />
       </div>
 
       <AlertDialog open={blocker.state === 'blocked'}>
@@ -391,15 +363,13 @@ export function BuilderShell() {
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* Mounted only while open. The last run's columns become the metric
-          options — exactly the names the server will look for. */}
+      {/* Alerts discover their metrics from the saved analysis, independently of unsaved edits. */}
       {alertsOpen && widgetUlid !== null && (
         <AlertsModal
           open={alertsOpen}
           onOpenChange={setAlertsOpen}
           widgetUlid={widgetUlid}
           widgetName={draft.name}
-          columns={columns.map((column) => column.name)}
         />
       )}
     </div>

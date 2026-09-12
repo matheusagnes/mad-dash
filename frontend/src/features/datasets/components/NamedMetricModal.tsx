@@ -23,6 +23,7 @@ import { useModelStore } from '../model-store';
 import { namedMetricSchema } from '../schemas';
 import {
   FILTER_OPS,
+  FILTER_OP_LABELS,
   METRIC_AGGS,
   type DatasetField,
   type FilterOp,
@@ -56,7 +57,16 @@ function fieldOptionsFor(agg: MetricAgg, fields: DatasetField[]): string[] {
   return fields.filter((field) => field.type === 'number').map((field) => field.name);
 }
 
-const VALUELESS_OPS: readonly FilterOp[] = ['isNull', 'notNull'];
+const VALUELESS_OPS: readonly FilterOp[] = ['is_null', 'is_not_null'];
+const LIST_OPS: readonly FilterOp[] = ['in', 'not_in', 'between'];
+
+function valueForOperator(op: FilterOp, value: unknown): unknown {
+  if (VALUELESS_OPS.includes(op)) return undefined;
+  const values = Array.isArray(value) ? value : [value ?? ''];
+  if (op === 'between') return [values[0] ?? '', values[1] ?? ''];
+  if (LIST_OPS.includes(op)) return values.length > 0 ? values : [''];
+  return values[0] ?? '';
+}
 
 export function NamedMetricModal({ open, onOpenChange, initial }: NamedMetricModalProps) {
   const { t } = useTranslation('models');
@@ -135,7 +145,7 @@ export function NamedMetricModal({ open, onOpenChange, initial }: NamedMetricMod
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>
             {initial ? t('metricsTab.editTitle') : t('metricsTab.createTitle')}
@@ -232,15 +242,71 @@ export function NamedMetricModal({ open, onOpenChange, initial }: NamedMetricMod
                 <NativeSelect
                   aria-label={t('metricsTab.filterOp')}
                   value={row.op}
-                  onChange={(event) => setFilterRow(index, { op: event.target.value as FilterOp })}
+                  onChange={(event) => {
+                    const op = event.target.value as FilterOp;
+                    setFilterRow(index, { op, value: valueForOperator(op, row.value) });
+                  }}
                 >
                   {FILTER_OPS.map((op) => (
                     <option key={op} value={op}>
-                      {t(`metricsTab.ops.${op}`)}
+                      {t(`metricsTab.ops.${FILTER_OP_LABELS[op]}`)}
                     </option>
                   ))}
                 </NativeSelect>
-                {!VALUELESS_OPS.includes(row.op) && (
+                {LIST_OPS.includes(row.op) && (
+                  <div className="flex w-full flex-col gap-2">
+                    {(Array.isArray(row.value) ? row.value : [row.value ?? '']).map(
+                      (value, valueIndex, values) => (
+                        <div key={valueIndex} className="flex items-center gap-2">
+                          <Input
+                            aria-label={t('metricsTab.listValue', {
+                              condition: index + 1,
+                              index: valueIndex + 1,
+                            })}
+                            value={String(value ?? '')}
+                            onChange={(event) =>
+                              setFilterRow(index, {
+                                value: values.map((entry, i) =>
+                                  i === valueIndex ? event.target.value : entry,
+                                ),
+                              })
+                            }
+                          />
+                          {row.op !== 'between' && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              aria-label={t('metricsTab.removeValue', { index: valueIndex + 1 })}
+                              onClick={() =>
+                                setFilterRow(index, {
+                                  value: values.filter((_, i) => i !== valueIndex),
+                                })
+                              }
+                            >
+                              <X aria-hidden className="h-4 w-4" />
+                            </Button>
+                          )}
+                        </div>
+                      ),
+                    )}
+                    {row.op !== 'between' && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="self-start"
+                        disabled={Array.isArray(row.value) && row.value.length >= 200}
+                        onClick={() =>
+                          setFilterRow(index, {
+                            value: [...(Array.isArray(row.value) ? row.value : []), ''],
+                          })
+                        }
+                      >
+                        {t('metricsTab.addValue')}
+                      </Button>
+                    )}
+                  </div>
+                )}
+                {!VALUELESS_OPS.includes(row.op) && !LIST_OPS.includes(row.op) && (
                   <Input
                     aria-label={t('metricsTab.filterValue')}
                     value={typeof row.value === 'string' ? row.value : String(row.value ?? '')}
@@ -268,7 +334,7 @@ export function NamedMetricModal({ open, onOpenChange, initial }: NamedMetricMod
               variant="ghost"
               size="sm"
               className="self-start"
-              onClick={() => setFilter((rows) => [...rows, { field: '', op: 'eq', value: '' }])}
+              onClick={() => setFilter((rows) => [...rows, { field: '', op: '=', value: '' }])}
             >
               <Plus aria-hidden className="h-4 w-4" />
               {t('metricsTab.addCondition')}

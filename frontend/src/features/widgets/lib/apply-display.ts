@@ -99,7 +99,10 @@ function labelValuePairs(block: Block): LabelValuePair[] | null {
       typeof (r as { value: unknown }).value === 'number' &&
       Number.isFinite((r as { value: number }).value)
     ) {
-      out.push({ label: String((r as { label: unknown }).label), value: (r as { value: number }).value });
+      out.push({
+        label: String((r as { label: unknown }).label),
+        value: (r as { value: number }).value,
+      });
     }
   }
   return out.length ? out : null;
@@ -138,8 +141,9 @@ function stageAnnotations(
     if (typeof prev !== 'number' || typeof next !== 'number') continue;
 
     let value: number | null;
-    if (kind === 'ratio') value = prev === 0 ? null : round(next / prev * 100, 2);
-    else if (kind === 'pct') value = prev === 0 ? null : round(((next - prev) / Math.abs(prev)) * 100, 2);
+    if (kind === 'ratio') value = prev === 0 ? null : round((next / prev) * 100, 2);
+    else if (kind === 'pct')
+      value = prev === 0 ? null : round(((next - prev) / Math.abs(prev)) * 100, 2);
     else value = round(next - prev, 6);
     if (value === null) continue;
 
@@ -261,10 +265,18 @@ function patchStyle(block: Block, style: DisplayStyle): Block {
   const type = block.type;
 
   if (type !== 'kpis' && type !== 'callout') {
-    setOrDelete(out, 'title', typeof style.title === 'string' ? style.title.trim() || undefined : undefined);
+    setOrDelete(
+      out,
+      'title',
+      typeof style.title === 'string' ? style.title.trim() || undefined : undefined,
+    );
   }
   if (['bar', 'bars', 'line', 'area', 'gauge', 'funnel', 'combo', 'trend'].includes(type)) {
-    setOrDelete(out, 'unit', typeof style.unit === 'string' ? style.unit.trim() || undefined : undefined);
+    setOrDelete(
+      out,
+      'unit',
+      typeof style.unit === 'string' ? style.unit.trim() || undefined : undefined,
+    );
   }
   // style.format is the user's explicit override, which BlockBuilder places
   // block-level on the single-value types (the multi-value ones carry a
@@ -281,15 +293,27 @@ function patchStyle(block: Block, style: DisplayStyle): Block {
   if (type === 'gauge') {
     if (typeof style.max === 'number') out.max = style.max;
     if (typeof style.min === 'number') out.min = style.min;
+    if (block.type === 'gauge' && block.goal) {
+      out.min = 0;
+      out.max = block.goal.target;
+    }
     setOrDelete(out, 'label', style.label);
-    setOrDelete(out, 'zones', Array.isArray(style.zones) && style.zones.length ? style.zones : undefined);
+    setOrDelete(
+      out,
+      'zones',
+      Array.isArray(style.zones) && style.zones.length ? style.zones : undefined,
+    );
   }
   if (type === 'table') {
     setOrDelete(out, 'note', style.note);
     // Grouping, totals and alignment are pure presentation over rows the
     // client already holds — DataTable derives the bands and the sums itself,
     // so they apply instantly instead of waiting for a rebuild.
-    setOrDelete(out, 'groupBy', typeof style.groupBy === 'string' && style.groupBy ? style.groupBy : undefined);
+    setOrDelete(
+      out,
+      'groupBy',
+      typeof style.groupBy === 'string' && style.groupBy ? style.groupBy : undefined,
+    );
     const totals = Array.isArray(style.totals)
       ? style.totals.filter((c): c is string => typeof c === 'string')
       : [];
@@ -307,7 +331,11 @@ function patchStyle(block: Block, style: DisplayStyle): Block {
   // server derives FROM STYLE are patched — the data-derived ones (points,
   // value, deltaPct, the bar/line split) need a rebuild and stay untouched.
   if (type === 'scatter') {
-    setOrDelete(out, 'pointSize', typeof style.pointSize === 'number' ? style.pointSize : undefined);
+    setOrDelete(
+      out,
+      'pointSize',
+      typeof style.pointSize === 'number' ? style.pointSize : undefined,
+    );
     setOrDelete(out, 'xLabel', style.xLabel);
     setOrDelete(out, 'yLabel', style.yLabel);
   }
@@ -349,13 +377,15 @@ function patchStyle(block: Block, style: DisplayStyle): Block {
     setOrDelete(
       out,
       'columns',
-      typeof style.columns === 'number' ? Math.max(1, Math.min(6, Math.trunc(style.columns))) : undefined,
+      typeof style.columns === 'number'
+        ? Math.max(1, Math.min(6, Math.trunc(style.columns)))
+        : undefined,
     );
   }
 
   // style.colors is a palette, applied wherever the server would apply it:
   // per ITEM on the label+value family and on kpis, per SERIES elsewhere. The
-  // combo offset MUST match BlockValidator::multiSeries(offset: count(bars)),
+  // combo offset MUST match BlockBuilder::seriesFromDefs(colorOffset: count(bars)),
   // or Tier A and Tier B disagree on the line colors.
   const colors = Array.isArray(style.colors)
     ? style.colors.filter((c): c is string => typeof c === 'string' && c !== '')

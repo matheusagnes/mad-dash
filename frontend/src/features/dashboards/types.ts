@@ -1,3 +1,4 @@
+import type { ResourcePermissions } from '@/features/access/permissions';
 // Dashboard feature types — mirrors the backend contract:
 //   Dashboard model  → app/Models/Dashboard.php (toApiArray/toSummaryArray)
 //   layout/filters   → app/Services/Dashboards/LayoutSanitizer.php
@@ -112,6 +113,7 @@ export interface DashboardFilterDef {
 // ---- dashboards ----
 
 export interface DashboardSummary {
+  permissions?: ResourcePermissions;
   ulid: string;
   name: string;
   slug: string;
@@ -132,6 +134,7 @@ export interface DashboardSummary {
 }
 
 export interface Dashboard {
+  permissions?: ResourcePermissions;
   ulid: string;
   name: string;
   slug: string;
@@ -343,7 +346,7 @@ export interface WidgetRenderMeta {
 
 /** GET /widgets/{ulid}/render → {data: {widget, block, columns}, meta}. */
 export interface WidgetRenderResult {
-  widget: { ulid: string; name: string; kind: string };
+  widget: { ulid: string; name: string; kind: string; permissions?: ResourcePermissions };
   block: Block;
   columns: RenderColumn[];
   meta: WidgetRenderMeta;

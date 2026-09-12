@@ -1,3 +1,4 @@
+import { categoryColor } from '../category-color';
 // Block → ECharts option translator. The block CONTRACT does not change —
 // what the backend emits (validated by validate.ts) comes in here and leaves
 // as a BI-grade option: rich tooltip, legends, truncated axes without soup,
@@ -194,7 +195,7 @@ export function blockToOption(
 ): Record<string, unknown> {
   const t = resolveTheme();
   const base = baseOption(t);
-  const col = (c: string | undefined, i: number) => resolveColor(c, t.palette[i % t.palette.length]);
+  const col = (c: string | undefined, name: string) => resolveColor(c ?? categoryColor(name), t.palette[0]);
   const markLine = eventMarkLine(markers, axisLabelsOf(block), t);
   // Markers hang their label off the TOP of the rule; without extra headroom
   // the first one would sit on the legend.
@@ -211,7 +212,7 @@ export function blockToOption(
       const labels = block.data.map((d) => d.label);
       const values = block.data.map((d) => ({
         value: d.value,
-        itemStyle: { color: col(d.color, 0), borderRadius: horizontal ? [0, 4, 4, 0] : [4, 4, 0, 0] },
+        itemStyle: { color: col(d.color, d.label), borderRadius: horizontal ? [0, 4, 4, 0] : [4, 4, 0, 0] },
       }));
       return {
         ...base,
@@ -237,13 +238,13 @@ export function blockToOption(
         grid: { ...grid, top: grid.top + 4 },
         [horizontal ? 'yAxis' : 'xAxis']: { ...catAxis(t, block.categories, horizontal), inverse: horizontal },
         [horizontal ? 'xAxis' : 'yAxis']: valAxis(t, sharedFormat(block.series)),
-        series: withMarkLine(block.series.map((s, i) => ({
+        series: withMarkLine(block.series.map((s) => ({
           name: s.name,
           type: 'bar',
           stack: block.stacked ? 'total' : undefined,
           data: s.values,
           barMaxWidth: 34,
-          itemStyle: { color: col(s.color, i), borderRadius: block.stacked ? 0 : 3 },
+          itemStyle: { color: col(s.color, s.name), borderRadius: block.stacked ? 0 : 3 },
         }))),
       };
     }
@@ -258,8 +259,8 @@ export function blockToOption(
         grid: { ...grid, top: grid.top + 4 },
         xAxis: { ...catAxis(t, block.xLabels), boundaryGap: isArea },
         yAxis: valAxis(t),
-        series: withMarkLine(block.series.map((s, i) => {
-          const c = col(s.color, i);
+        series: withMarkLine(block.series.map((s) => {
+          const c = col(s.color, s.name);
           const wantsArea = isArea || ('area' in s && s.area === true);
           return {
             name: s.name,
@@ -318,7 +319,7 @@ export function blockToOption(
             lineHeight: 19,
           },
           emphasis: { scaleSize: 4 },
-          data: block.data.map((d, i) => ({ name: d.label, value: d.value, itemStyle: { color: col(d.color, i) } })),
+          data: block.data.map((d) => ({ name: d.label, value: d.value, itemStyle: { color: col(d.color, d.label) } })),
         }],
       };
     }
@@ -376,7 +377,7 @@ export function blockToOption(
           minSize: '12%',
           label: { position: 'inside', color: '#fff', fontSize: 11.5, formatter: ({ name, value }: { name: string; value: number }) => `${name}  ${fmtBR(value, block.format)}` },
           itemStyle: { borderWidth: 0 },
-          data: block.steps.map((s, i) => ({ name: s.label, value: s.value, itemStyle: { color: col(s.color, i) } })),
+          data: block.steps.map((s) => ({ name: s.label, value: s.value, itemStyle: { color: col(s.color, s.label) } })),
         }],
       };
 
@@ -458,22 +459,22 @@ export function blockToOption(
           ? [valAxis(t, sharedFormat(block.bars)), { ...valAxis(t, sharedFormat(block.lines)), splitLine: { show: false } }]
           : valAxis(t, sharedFormat([...block.bars, ...block.lines])),
         series: withMarkLine([
-          ...block.bars.map((s, i) => ({
+          ...block.bars.map((s) => ({
             name: s.name,
             type: 'bar' as const,
             data: s.values,
             barMaxWidth: 30,
-            itemStyle: { color: col(s.color, i), borderRadius: 3 },
+            itemStyle: { color: col(s.color, s.name), borderRadius: 3 },
           })),
-          ...block.lines.map((s, i) => ({
+          ...block.lines.map((s) => ({
             name: s.name,
             type: 'line' as const,
             yAxisIndex: dual ? 1 : 0,
             data: s.points,
             smooth: 0.25,
             symbolSize: 7,
-            lineStyle: { width: 2.6, color: col(s.color, block.bars.length + i), type: s.dashed ? ('dashed' as const) : ('solid' as const) },
-            itemStyle: { color: col(s.color, block.bars.length + i) },
+            lineStyle: { width: 2.6, color: col(s.color, s.name), type: s.dashed ? ('dashed' as const) : ('solid' as const) },
+            itemStyle: { color: col(s.color, s.name) },
           })),
         ] as Array<Record<string, unknown>>),
       };

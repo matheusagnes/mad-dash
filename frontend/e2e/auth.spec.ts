@@ -1,8 +1,7 @@
 // Auth flows against the live stack: register, login, logout.
 //
-// This is the ONLY spec that drives the real login/register forms — the
-// backend throttles auth at 5/min per IP, so other specs inject their session
-// via helpers.injectDemoSession instead.
+// Auth and first-value specs exercise real forms. Other specs reuse the
+// demo session; run the isolated E2E API with MD_AUTH_PER_MINUTE=60.
 import { expect, test } from '@playwright/test';
 import { loginAsDemo, useEnglishLocale } from './helpers';
 
@@ -26,11 +25,9 @@ test('a visitor can register through the UI', async ({ page }) => {
   // setup checklist instead of an empty dashboard list. It happens ONCE per
   // member per workspace (server-side `started_at`) — see FirstRunGate.
   await expect(page).toHaveURL(/\/primeiros-passos$/);
-  await expect(page.getByText('Connect your data')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Connect your data', exact: true })).toBeVisible();
 
-  // The rest of the first-run contract rides on this ONE registration: the
-  // auth endpoints are throttled at 5/min per IP, so a second spec that
-  // registered again would spend the whole suite's budget.
+  // Reuse the registration to verify the first-run return path.
   await page.getByRole('button', { name: 'Skip for now' }).click();
   await expect(page).toHaveURL(/\/dashboards$/);
 
@@ -59,9 +56,11 @@ test('registration works via the API and the new session boots the studio', asyn
     },
   });
   expect(response.status()).toBe(201);
-  const { token, user } = ((await response.json()) as {
-    data: { token: string; user: { email: string } };
-  }).data;
+  const { token, user } = (
+    (await response.json()) as {
+      data: { token: string; user: { email: string } };
+    }
+  ).data;
   expect(user.email).toBe(email);
 
   // The fresh token authenticates the SPA (fresh org — empty dashboard list).

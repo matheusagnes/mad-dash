@@ -21,6 +21,20 @@ import { EventCard } from '../EventCard';
 import { echarts } from './core';
 import { blockToOption, heightFor, type EChartableBlock } from './options';
 
+const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
+
+function readerOption(block: EChartableBlock, markers: EventMarker[]) {
+  const option = blockToOption(block, markers);
+  if (!window.matchMedia?.(REDUCED_MOTION).matches) return option;
+  return {
+    ...option,
+    animation: false,
+    animationDuration: 0,
+    animationDurationUpdate: 0,
+    tooltip: { ...(option.tooltip as object), transitionDuration: 0 },
+  };
+}
+
 /** Subset of the ECharts click-event params the drill layer cares about. */
 export interface EChartClickParams {
   seriesIndex?: number;
@@ -90,7 +104,7 @@ export function EChart({
 
     const chart = echarts.init(el, undefined, { renderer: 'svg' });
     chartRef.current = chart;
-    chart.setOption(blockToOption(blockRef.current, markersRef.current));
+    chart.setOption(readerOption(blockRef.current, markersRef.current));
 
     // Drill-down: the listener lives for the chart's lifetime and reads the
     // current handler from the ref; chart.dispose() below removes it.
@@ -133,14 +147,18 @@ export function EChart({
     ro.observe(el);
 
     // Host theme changed (dark/light toggle) → re-resolve tokens and re-apply.
-    const mo = new MutationObserver(() => {
-      chart.setOption(blockToOption(blockRef.current, markersRef.current), { notMerge: true });
-    });
+    const updatePreferences = () => {
+      chart.setOption(readerOption(blockRef.current, markersRef.current), { notMerge: true });
+    };
+    const mo = new MutationObserver(updatePreferences);
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    const motion = window.matchMedia?.(REDUCED_MOTION);
+    motion?.addEventListener('change', updatePreferences);
 
     return () => {
       ro.disconnect();
       mo.disconnect();
+      motion?.removeEventListener('change', updatePreferences);
       delete (el as ChartExportHost)[CHART_EXPORT_PROP];
       chart.dispose();
       chartRef.current = null;
@@ -149,7 +167,7 @@ export function EChart({
 
   // New block (dashboard refresh) or a new marker layout → replace the option.
   useEffect(() => {
-    chartRef.current?.setOption(blockToOption(block, markersRef.current), { notMerge: true });
+    chartRef.current?.setOption(readerOption(block, markersRef.current), { notMerge: true });
   }, [block, markerKey]);
 
   return (

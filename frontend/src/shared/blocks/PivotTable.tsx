@@ -10,6 +10,7 @@
 // cell computes its own `left` from its depth.
 
 import { useMemo, type CSSProperties } from 'react';
+import { dataActionLabel, tableRegionLabel } from './accessibility';
 import type { PivotBlock } from './types';
 import { buildPivotModel, type PivotModelCell } from './pivot-model';
 
@@ -96,7 +97,16 @@ export function PivotTable({ block, onCellClick }: Props) {
         scope={c.kind === 'corner' || c.kind === 'colgroup' ? 'col' : undefined}
         onClick={canClick ? () => handleClick(c) : undefined}
       >
-        {content}
+        {canClick ? (
+          <button
+            type="button"
+            className="data-action"
+            aria-label={dataActionLabel([...(c.rowPath ?? []), ...(c.colPath ?? []), block.measures.find((m) => m.key === c.measure)?.label, String(content ?? '')])}
+            onClick={(event) => { event.stopPropagation(); handleClick(c); }}
+          >
+            {content || '—'}
+          </button>
+        ) : content}
       </Tag>
     );
   };
@@ -106,7 +116,12 @@ export function PivotTable({ block, onCellClick }: Props) {
       {block.title && (
         <div className="block-head"><span className="block-title">{block.title}</span></div>
       )}
-      <div className="pvt-scroll">
+      <div
+        className="pvt-scroll"
+        tabIndex={0}
+        role="region"
+        aria-label={tableRegionLabel('pivot', block.title)}
+      >
         <table className="pvt">
           <thead>
             {model.headerRows.map((row, ri) => (

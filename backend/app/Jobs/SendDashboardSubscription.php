@@ -6,13 +6,16 @@ use App\Models\Dashboard;
 use App\Models\DashboardSubscription;
 use App\Models\DashboardVersion;
 use App\Models\Widget;
+use App\Services\Dashboards\LayoutDoc;
 use App\Services\Dashboards\SpecSourceResolver;
 use App\Services\Notifications\AttachmentBuilder;
 use App\Services\Notifications\BlockTabulator;
 use App\Services\Notifications\ChannelDispatcher;
+use App\Services\Notifications\DeliveryAccess;
 use App\Services\Notifications\InsightDigest;
 use App\Services\Notifications\MetricDigest;
 use App\Services\Notifications\NotificationMessage;
+use App\Services\Notifications\SubscriptionDelivery;
 use App\Services\Observability\ExceptionSummary;
 use App\Services\Widgets\WidgetRenderer;
 use App\Support\TenantContext;
@@ -20,6 +23,7 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
+use Illuminate\Queue\Middleware\WithoutOverlapping;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -75,6 +79,11 @@ class SendDashboardSubscription implements ShouldQueue
 
     public function __construct(public readonly int $subscriptionId) {}
 
+    public function middleware(): array
+    {
+        return [(new WithoutOverlapping('dashboard-subscription:'.$this->subscriptionId))->releaseAfter(30)->expireAfter(360)];
+    }
+
     public function handle(
         WidgetRenderer $renderer,
         SpecSourceResolver $resolver,
@@ -117,87 +126,126 @@ class SendDashboardSubscription implements ShouldQueue
         // scope. Nothing that touches a tenant model may move above it.
         $tenant->set($organization);
 
-        $dashboard = Dashboard::query()
-            ->with('publishedVersion')
-            ->whereKey($subscription->dashboard_id)
-            ->first();
+        $health = app(SubscriptionDelivery::class);
+        $run = $health->begin($subscription);
+        $permit = null;
+        $phase = 'report';
+        $details = [];
+        try {
+            $dashboard = Dashboard::query()
+                ->with('publishedVersion')
+                ->whereKey($subscription->dashboard_id)
+                ->first();
 
-        $version = $dashboard?->publishedVersion;
+            $version = $dashboard?->publishedVersion;
 
-        if ($dashboard === null || $version === null) {
-            Log::warning('mad-dash: subscription skipped, dashboard is not published', [
-                'subscription' => $subscription->ulid,
-            ]);
+            if ($dashboard === null || $version === null) {
+                $health->finish($subscription, $run, 'skipped', $permit, ['reason' => 'unpublished']);
+                Log::warning('mad-dash: subscription skipped, dashboard is not published', [
+                    'subscription' => $subscription->ulid,
+                ]);
 
-            return;
-        }
+                return;
+            }
 
-        $recipients = array_values(array_filter((array) ($subscription->recipients ?? [])));
-        $channels = $subscription->channels()->get();
+            $access = app(DeliveryAccess::class);
+            $permit = $access->capture($subscription, expectedVersionId: (int) $version->id);
+            $recipients = array_values(array_filter((array) ($subscription->recipients ?? [])));
+            $channels = $subscription->channels()->get();
 
-        if ($recipients === [] && $channels->isEmpty()) {
-            return;
-        }
+            if ($recipients === [] && $channels->isEmpty()) {
+                $health->finish($subscription, $run, 'skipped', $permit, ['reason' => 'no_destination']);
 
-        $url = self::studioUrl('/dashboards/'.$dashboard->ulid);
-        $rendered = $this->render($dashboard, $version, $renderer, $resolver, $tabulator);
+                return;
+            }
 
-        // Files are built ONCE and shared by every email destination — the
-        // XLSX of a twelve-widget dashboard is not something to rebuild per
-        // recipient.
-        $built = $attachments->build(
-            (string) $dashboard->name,
-            $subscription->attachmentFormats(),
-            $rendered['files'],
-            $url,
-        );
+            $url = self::studioUrl('/dashboards/'.$dashboard->ulid);
+            $context = $permit?->context() ?? [];
+            $rendered = $this->render($dashboard, $version, $renderer, $resolver, $tabulator, $context);
+            $details = $rendered['health'] + ['version' => (int) $version->version];
+            $access->assertCurrent($subscription, $permit);
 
-        $now = now();
-
-        // INSIGHT MODE. The deterministic detector runs first and always; the
-        // LLM narration is attempted only over what it flagged, and failing to
-        // reach a provider degrades the report rather than the delivery. A
-        // plain digest never touches any of this.
-        $report = $subscription->isInsight()
-            ? $insights->build(
-                $version,
+            // Files are built ONCE and shared by every email destination — the
+            // XLSX of a twelve-widget dashboard is not something to rebuild per
+            // recipient.
+            $built = $attachments->build(
                 (string) $dashboard->name,
-                (int) $organization->id,
-                $rendered['blocks'],
-                is_array(($version->snapshot ?? [])['filters'] ?? null) ? $version->snapshot['filters'] : [],
-                $subscription->insightOptions()['drill'],
-            )
-            : null;
+                $subscription->attachmentFormats(),
+                $rendered['files'],
+                $url,
+            );
 
-        $message = new NotificationMessage(
-            kind: $report === null
-                ? NotificationMessage::KIND_SUBSCRIPTION
-                : NotificationMessage::KIND_INSIGHT,
-            title: (string) $dashboard->name,
-            url: $url,
-            generatedAt: $now->toDayDateTimeString().' UTC',
-            generatedAtIso: $now->toIso8601String(),
-            metrics: $digest->summarizeWidgets($rendered['blocks']),
-            tables: $rendered['tables'],
-            attachments: $built['attachments'],
-            notes: $built['notes'],
-            context: [
-                'dashboard' => ['ulid' => (string) $dashboard->ulid, 'name' => (string) $dashboard->name],
-                'subscription' => ['ulid' => (string) $subscription->ulid],
-                'organization' => ['ulid' => (string) $organization->ulid, 'name' => (string) $organization->name],
-            ],
-            insights: $report,
-        );
+            $details['attachmentWarnings'] = count($built['notes']);
+            $now = now();
 
-        // The pre-channel path, unchanged: one message per recipient, because
-        // a shared To: header would disclose the whole distribution list.
-        $dispatcher->mailTo($recipients, $message);
+            // INSIGHT MODE. The deterministic detector runs first and always; the
+            // LLM narration is attempted only over what it flagged, and failing to
+            // reach a provider degrades the report rather than the delivery. A
+            // plain digest never touches any of this.
+            $report = $subscription->isInsight()
+                ? $insights->build(
+                    $version,
+                    (string) $dashboard->name,
+                    (int) $organization->id,
+                    $rendered['blocks'],
+                    is_array(($version->snapshot ?? [])['filters'] ?? null) ? $version->snapshot['filters'] : [],
+                    $subscription->insightOptions()['drill'],
+                    $context,
+                    fn () => $access->assertCurrent($subscription, $permit),
+                )
+                : null;
 
-        // Channels are isolated from each other AND from the watermark below:
-        // a dead Slack webhook must not resend tomorrow's digest twice.
-        $dispatcher->fanOut($channels, $message);
+            $message = new NotificationMessage(
+                kind: $report === null
+                    ? NotificationMessage::KIND_SUBSCRIPTION
+                    : NotificationMessage::KIND_INSIGHT,
+                title: (string) $dashboard->name,
+                url: $url,
+                generatedAt: $now->toDayDateTimeString().' UTC',
+                generatedAtIso: $now->toIso8601String(),
+                metrics: $digest->summarizeWidgets($rendered['blocks']),
+                tables: $rendered['tables'],
+                attachments: $built['attachments'],
+                notes: $built['notes'],
+                context: [
+                    'dashboard' => ['ulid' => (string) $dashboard->ulid, 'name' => (string) $dashboard->name],
+                    'subscription' => ['ulid' => (string) $subscription->ulid],
+                    'organization' => ['ulid' => (string) $organization->ulid, 'name' => (string) $organization->name],
+                ],
+                insights: $report,
+            );
 
-        $subscription->forceFill(['last_sent_at' => $now])->save();
+            // The pre-channel path, unchanged: one message per recipient, because
+            // a shared To: header would disclose the whole distribution list.
+            $access->assertCurrent($subscription, $permit);
+            $phase = 'transport';
+            $dispatcher->mailTo($recipients, $message);
+
+            // Channels are isolated from each other AND from the watermark below:
+            // a dead Slack webhook must not resend tomorrow's digest twice.
+            $access->assertCurrent($subscription, $permit);
+            $results = $dispatcher->fanOut($channels, $message);
+            $accepted = count($recipients) + count(array_filter($results, fn ($result) => $result->ok));
+            $failed = count(array_filter($results, fn ($result) => ! $result->ok && ! $result->skipped));
+            $skipped = count(array_filter($results, fn ($result) => $result->skipped));
+            $incomplete = $details['unavailableWidgets'] + $details['omittedWidgets'] + $details['attachmentWarnings'] > 0;
+            $status = $accepted > 0
+                ? (($failed + $skipped > 0 || $incomplete) ? 'partial' : 'accepted')
+                : ($failed > 0 ? 'failed' : 'skipped');
+            $details += [
+                'accepted' => $accepted, 'failed' => $failed, 'skipped' => $skipped,
+                'reason' => $failed > 0 ? 'transport' : ($skipped > 0 ? 'disabled_channels' : ($incomplete ? 'content' : null)),
+            ];
+            $phase = 'completion';
+            $health->finish($subscription, $run, $status, $permit, $details);
+
+            $subscription->forceFill(['last_sent_at' => $now])->save();
+        } catch (Throwable $error) {
+            $health->finish($subscription, $run, 'failed', $permit, array_replace($details, [
+                'reason' => $health->failureReason($error, $phase),
+            ]));
+            throw $error;
+        }
     }
 
     /**
@@ -239,7 +287,8 @@ class SendDashboardSubscription implements ShouldQueue
      * @return array{
      *     tables: list<array{name: string, headers: list<string>, rows: list<list<string>>, total: int, truncated: bool, error: string|null}>,
      *     files: list<array{name: string, headers: list<string>, rows: list<list<string>>}>,
-     *     blocks: list<array{ulid: string, name: string, block: array<string, mixed>}>
+     *     blocks: list<array{ulid: string, name: string, block: array<string, mixed>}>,
+     *     health: array{renderedWidgets: int, unavailableWidgets: int, omittedWidgets: int}
      * }
      */
     private function render(
@@ -248,18 +297,21 @@ class SendDashboardSubscription implements ShouldQueue
         WidgetRenderer $renderer,
         SpecSourceResolver $resolver,
         BlockTabulator $tabulator,
+        array $context = [],
     ): array {
         $snapshot = $version->snapshot ?? [];
         $maxRows = max(1, (int) config('mad-dash.notifications.max_rows', 20));
         $maxWidgets = max(1, (int) config('mad-dash.notifications.max_widgets', 12));
 
         $ulids = [];
-        foreach (is_array($snapshot['layout'] ?? null) ? $snapshot['layout'] : [] as $item) {
+        foreach (LayoutDoc::widgetItems($snapshot['layout'] ?? []) as $item) {
             $ulid = is_array($item) ? ($item['widget'] ?? null) : null;
             if (is_string($ulid) && $ulid !== '' && ! in_array($ulid, $ulids, true)) {
                 $ulids[] = $ulid;
             }
         }
+        $omitted = max(0, count($ulids) - $maxWidgets);
+        $unavailable = 0;
         $ulids = array_slice($ulids, 0, $maxWidgets);
 
         $models = Widget::query()
@@ -278,6 +330,8 @@ class SendDashboardSubscription implements ShouldQueue
             $widget = $models->get($ulid);
 
             if ($widget === null) {
+                $unavailable++;
+
                 continue;
             }
 
@@ -287,7 +341,7 @@ class SendDashboardSubscription implements ShouldQueue
                 $result = $renderer->render($resolver->freeze($widget, $version), [], [
                     'source' => 'render',
                     'dashboard_id' => $dashboard->id,
-                ]);
+                ] + $context);
 
                 $block = is_array($result['block'] ?? null) ? $result['block'] : [];
                 // The ulid rides along so the insight detector can attribute a
@@ -318,6 +372,7 @@ class SendDashboardSubscription implements ShouldQueue
                     'rows' => array_slice($table['rows'], 0, $maxFileRows),
                 ];
             } catch (Throwable $exception) {
+                $unavailable++;
                 // A render failure is a CUSTOMER-database failure: the message
                 // is the driver's, statement and bindings included. Identity
                 // (which dashboard, which widget) is what makes the line
@@ -331,7 +386,9 @@ class SendDashboardSubscription implements ShouldQueue
             }
         }
 
-        return ['tables' => $tables, 'files' => $files, 'blocks' => $blocks];
+        return ['tables' => $tables, 'files' => $files, 'blocks' => $blocks, 'health' => [
+            'renderedWidgets' => count($blocks), 'unavailableWidgets' => $unavailable, 'omittedWidgets' => $omitted,
+        ]];
     }
 
     private function entry(string $name, array $headers, array $rows, int $total, bool $truncated, ?string $error): array

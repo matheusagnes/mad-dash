@@ -1,19 +1,17 @@
-// "Enviar CSV" — the shortest path from a spreadsheet export to a queryable
-// table. Pick a file, confirm the table name, look at the first rows, send.
-//
-// The preview is the whole point of the dialog: it is what turns "upload and
-// hope" into "upload". It is also explicitly NOT authoritative — the server
-// re-parses the file and owns delimiter, headers, types and caps — so a
-// preview that comes back empty or odd never blocks the submit.
-//
-// `mode` only surfaces once the file is chosen and the user has a name to
-// collide with: offering "create or replace" before there is a table name to
-// replace would be a question about nothing.
-import { AlertTriangle, FileSpreadsheet, Loader2, Upload } from 'lucide-react';
-import { useRef, useState } from 'react';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  FileSpreadsheet,
+  Loader2,
+  Sparkles,
+  Upload,
+} from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { ApiError } from '@/lib/http';
+import { useGenerateXray } from '@/features/browse/queries';
+import { xrayLabels } from '@/features/browse/lib/labels';
 import { cn } from '@/lib/cn';
 import { Button } from '@/shared/ui/button';
 import {
@@ -28,13 +26,10 @@ import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { toast } from '@/shared/ui/sonner';
 import { useUploadCsv } from '../queries';
-import {
-  isValidTableName,
-  previewCsv,
-  tableNameFrom,
-  type CsvPreview,
-} from '../lib/preview';
-import type { UploadMode } from '../types';
+import { isValidTableName, tableNameFrom } from '../lib/preview';
+import { uploadsApi } from '../api';
+import { UploadHistory } from './UploadHistory';
+import type { CsvUploadResult, UploadMode, SpreadsheetPreview, UploadColumnType } from '../types';
 
 /** Mirrors `mad-dash.uploads.max_file_kb` (10 MB) — refuse before the upload. */
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -42,20 +37,70 @@ const MAX_BYTES = 10 * 1024 * 1024;
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onUploaded?: (result: CsvUploadResult) => void;
 }
 
-export function CsvUploadDialog({ open, onOpenChange }: Props) {
+export function CsvUploadDialog({ open, onOpenChange, onUploaded }: Props) {
   const { t } = useTranslation('connections');
   const { t: tCommon } = useTranslation('common');
   const { t: tErrors } = useTranslation('errors');
+  const { t: tXray } = useTranslation('xray');
   const navigate = useNavigate();
   const uploadMutation = useUploadCsv();
+  const xray = useGenerateXray();
+  const [result, setResult] = useState<CsvUploadResult | null>(null);
 
   const inputRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [table, setTable] = useState('');
   const [mode, setMode] = useState<UploadMode>('create');
-  const [preview, setPreview] = useState<CsvPreview | null>(null);
+  const [reviewState, setReviewState] = useState<{
+    key: string;
+    file: File;
+    preview: SpreadsheetPreview | null;
+    error: string;
+  } | null>(null);
+  const [sheet, setSheet] = useState('');
+  const [sheets, setSheets] = useState<string[]>([]);
+  const [reviewNonce, setReviewNonce] = useState(0);
+  const [types, setTypes] = useState<UploadColumnType[]>([]);
+  const typeKey = JSON.stringify(types);
+  const reviewKey = JSON.stringify([table, mode, sheet, typeKey, reviewNonce]);
+  const currentReview =
+    reviewState?.key === reviewKey && reviewState.file === file ? reviewState : null;
+  const preview = currentReview?.preview ?? null;
+  const reviewError = currentReview?.error ?? '';
+  const canPreview = !!file && isValidTableName(table) && file.size <= MAX_BYTES && open && !result;
+  const reviewing = canPreview && currentReview === null;
+  useEffect(() => {
+    if (!canPreview || !file) return;
+    let current = true;
+    const timer = setTimeout(() => {
+      void uploadsApi
+        .preview({ file, table, mode, sheet, types: JSON.parse(typeKey) })
+        .then((value) => {
+          if (current) {
+            setReviewState({ key: reviewKey, file, preview: value, error: '' });
+            setSheets(value.sheets);
+          }
+        })
+        .catch((error: unknown) => {
+          if (!current) return;
+          const details = error instanceof ApiError ? error.details : undefined;
+          const reason = typeof details?.reason === 'string' ? details.reason : 'invalid_file';
+          setReviewState({
+            key: reviewKey,
+            file,
+            preview: null,
+            error: t(`upload.reasons.${reason}`, { defaultValue: t('upload.error'), ...details }),
+          });
+        });
+    }, 350);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [file, table, mode, sheet, typeKey, canPreview, t, reviewKey]);
   const [tooBig, setTooBig] = useState(false);
   const [dragging, setDragging] = useState(false);
 
@@ -63,47 +108,54 @@ export function CsvUploadDialog({ open, onOpenChange }: Props) {
     setFile(null);
     setTable('');
     setMode('create');
-    setPreview(null);
+    setReviewState(null);
+    setSheet('');
+    setSheets([]);
+    setTypes([]);
     setTooBig(false);
     setDragging(false);
+    setResult(null);
+    xray.reset();
   };
 
   const accept = (picked: File | null | undefined) => {
     if (!picked) return;
-    setPreview(null);
+    setReviewState(null);
     setTooBig(picked.size > MAX_BYTES);
     setFile(picked);
-    setTable(tableNameFrom(picked.name));
-    if (picked.size > MAX_BYTES) return;
-    // Preview failures are silent by design — a file we cannot sample locally
-    // may still be perfectly loadable server-side.
-    void previewCsv(picked)
-      .then(setPreview)
-      .catch(() => setPreview(null));
+    if (mode !== 'replace' || !table) setTable(tableNameFrom(picked.name));
+    setSheet('');
+    setSheets([]);
+    setTypes([]);
   };
 
   const nameValid = isValidTableName(table);
-  const canSubmit = file !== null && nameValid && !tooBig && !uploadMutation.isPending;
+  const canSubmit =
+    file !== null &&
+    nameValid &&
+    !tooBig &&
+    !uploadMutation.isPending &&
+    !reviewing &&
+    !!preview?.canImport;
 
   const submit = () => {
     if (!file || !canSubmit) return;
     uploadMutation.mutate(
-      { file, table, mode },
+      {
+        file,
+        table,
+        mode,
+        sheet: preview?.sheet ?? undefined,
+        types,
+        reviewToken: preview?.reviewToken,
+      },
       {
         onSuccess: (result) => {
-          toast.success(
-            t('upload.success', { table: result.table, rows: result.rowCount }),
-            {
-              action: {
-                label: t('upload.openSource'),
-                onClick: () => void navigate(`/connections/${result.dataSource.ulid}`),
-              },
-            },
-          );
-          reset();
-          onOpenChange(false);
+          setResult(result);
+          onUploaded?.(result);
         },
         onError: (error) => {
+          setReviewNonce((value) => value + 1);
           toast.error(
             error instanceof ApiError
               ? tErrors(error.code, { defaultValue: t('upload.error') })
@@ -114,21 +166,120 @@ export function CsvUploadDialog({ open, onOpenChange }: Props) {
     );
   };
 
+  const close = () => {
+    reset();
+    onOpenChange(false);
+  };
+
+  if (result !== null) {
+    const address = { datasource: result.dataSource.ulid, table: result.table };
+    return (
+      <Dialog
+        open={open}
+        onOpenChange={(next) => {
+          if (!next && !xray.isPending) close();
+        }}
+      >
+        <DialogContent className="max-w-xl">
+          <DialogHeader>
+            <CheckCircle2 aria-hidden className="mb-2 h-8 w-8 text-primary" />
+            <DialogTitle>{t('upload.readyTitle')}</DialogTitle>
+            <DialogDescription>
+              {t('upload.success', { table: result.table, rows: result.rowCount })}
+            </DialogDescription>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">{t('upload.readyHint')}</p>
+          <div className="flex flex-wrap gap-2" aria-label={t('upload.columns')}>
+            {result.columns.map((column) => (
+              <span key={column.name} className="rounded-md bg-secondary px-2 py-1 text-xs">
+                {column.label}
+              </span>
+            ))}
+          </div>
+          {xray.isError && (
+            <p role="alert" className="text-sm text-destructive">
+              {tXray('failed')}
+            </p>
+          )}
+          <div className="flex flex-col gap-2">
+            <Button
+              disabled={xray.isPending || result.rowCount === 0}
+              onClick={() =>
+                xray.mutate(
+                  {
+                    ...address,
+                    name: tXray('generatedName', { table: result.table }),
+                    labels: xrayLabels(tXray),
+                  },
+                  {
+                    onSuccess: (dashboard) => {
+                      close();
+                      void navigate(`/dashboards/${dashboard.dashboardUlid}`);
+                    },
+                  },
+                )
+              }
+            >
+              {xray.isPending ? (
+                <Loader2 aria-hidden className="h-4 w-4 animate-spin" />
+              ) : (
+                <Sparkles aria-hidden className="h-4 w-4" />
+              )}
+              {t('upload.createDashboard')}
+            </Button>
+            <Button
+              variant="outline"
+              disabled={xray.isPending}
+              onClick={() => {
+                close();
+                void navigate(`/explore?${new URLSearchParams(address).toString()}`);
+              }}
+            >
+              {t('upload.explore')}
+            </Button>
+            <Button
+              variant="outline"
+              disabled={xray.isPending}
+              onClick={() => {
+                close();
+                void navigate(`/kits?${new URLSearchParams(address).toString()}`);
+              }}
+            >
+              {t('kits:title')}
+            </Button>
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" disabled={xray.isPending} onClick={close}>
+              {t('upload.later')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    );
+  }
+
   return (
     <Dialog
       open={open}
       onOpenChange={(next) => {
+        if (uploadMutation.isPending) return;
         if (!next) reset();
         onOpenChange(next);
       }}
     >
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{t('upload.title')}</DialogTitle>
           <DialogDescription>{t('upload.description')}</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4">
+          <UploadHistory
+            onUpdate={(target) => {
+              setTable(target);
+              setMode('replace');
+            }}
+          />
           <div
             className={cn(
               'flex flex-col items-center gap-2 rounded-lg border border-dashed p-6 text-center transition-colors',
@@ -141,6 +292,7 @@ export function CsvUploadDialog({ open, onOpenChange }: Props) {
             onDragLeave={() => setDragging(false)}
             onDrop={(e) => {
               e.preventDefault();
+              if (uploadMutation.isPending) return;
               setDragging(false);
               accept(e.dataTransfer.files?.[0]);
             }}
@@ -150,16 +302,28 @@ export function CsvUploadDialog({ open, onOpenChange }: Props) {
             <input
               ref={inputRef}
               type="file"
-              accept=".csv,text/csv,text/plain"
+              accept=".csv,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
               className="sr-only"
               aria-label={t('upload.fileLabel')}
+              disabled={uploadMutation.isPending}
               onChange={(e) => accept(e.target.files?.[0])}
             />
-            <Button variant="outline" size="sm" onClick={() => inputRef.current?.click()}>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={uploadMutation.isPending}
+              onClick={() => inputRef.current?.click()}
+            >
               {t('upload.choose')}
             </Button>
             <p className="text-[10px] text-muted-foreground">{t('upload.limits')}</p>
           </div>
+
+          {mode === 'replace' && table && !file && (
+            <p className="text-sm" role="status">
+              {t('upload.updateSelected', { table })}
+            </p>
+          )}
 
           {tooBig && (
             <p role="alert" className="flex items-center gap-1.5 text-xs text-destructive">
@@ -176,6 +340,7 @@ export function CsvUploadDialog({ open, onOpenChange }: Props) {
                   id="md-upload-table"
                   value={table}
                   aria-invalid={!nameValid}
+                  disabled={uploadMutation.isPending}
                   className="font-mono text-xs"
                   onChange={(e) => setTable(e.target.value.toLowerCase())}
                 />
@@ -196,6 +361,7 @@ export function CsvUploadDialog({ open, onOpenChange }: Props) {
                   id="md-upload-mode"
                   className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm"
                   value={mode}
+                  disabled={uploadMutation.isPending}
                   onChange={(e) => setMode(e.target.value as UploadMode)}
                 >
                   <option value="create">{t('upload.modeCreate')}</option>
@@ -208,7 +374,70 @@ export function CsvUploadDialog({ open, onOpenChange }: Props) {
             </div>
           )}
 
-          {preview && preview.headers.length > 0 && (
+          {reviewing && (
+            <p role="status" className="text-sm">
+              {t('upload.reviewing')}
+            </p>
+          )}
+          {types.length > 0 && (
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={uploadMutation.isPending}
+              onClick={() => setTypes([])}
+            >
+              {t('upload.detectTypes')}
+            </Button>
+          )}
+          {reviewError && (
+            <p role="alert" className="text-sm text-destructive">
+              {reviewError}
+            </p>
+          )}
+          {sheets.length > 0 && (
+            <div className="space-y-2">
+              <Label htmlFor="upload-sheet">{t('upload.sheet')}</Label>
+              <select
+                id="upload-sheet"
+                className="h-10 w-full rounded-md border bg-background px-3 text-sm"
+                value={sheet || preview?.sheet || sheets[0]}
+                disabled={uploadMutation.isPending}
+                onChange={(event) => {
+                  setSheet(event.target.value);
+                  setTypes([]);
+                }}
+              >
+                {sheets.map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+          {preview && !preview.canImport && (
+            <p role="alert" className="text-sm text-destructive">
+              {t(mode === 'create' ? 'upload.tableExists' : 'upload.tableMissing')}
+            </p>
+          )}
+          {preview?.existing && (
+            <div className="rounded-lg border border-amber-300 p-3 text-sm">
+              <p>
+                {t('upload.replaceReview', {
+                  before: preview.existing.rowCount,
+                  after: preview.rowCount,
+                })}
+              </p>
+              <p className="mt-2 break-words text-xs text-muted-foreground">
+                {t('upload.previousColumns')}:{' '}
+                {preview.existing.columns
+                  .map((column) => `${column.name} (${column.type})`)
+                  .join(', ')}
+              </p>
+              <p className="mt-2">{t('upload.replaceImpact')}</p>
+            </div>
+          )}
+          {preview && preview.columns.length > 0 && (
             <div className="space-y-1">
               <p className="text-xs font-medium">
                 {t('upload.previewTitle', { count: preview.rows.length })}
@@ -217,9 +446,30 @@ export function CsvUploadDialog({ open, onOpenChange }: Props) {
                 <table className="w-full text-left text-[11px]">
                   <thead className="sticky top-0 bg-secondary">
                     <tr>
-                      {preview.headers.map((header, i) => (
+                      {preview.columns.map((column, i) => (
                         <th key={i} className="px-2 py-1 font-medium">
-                          {header}
+                          {column.label}
+                          <select
+                            aria-label={t('upload.columnType', { column: column.label })}
+                            className="mt-1 block max-w-40 rounded border bg-background p-1 text-xs"
+                            value={column.type}
+                            disabled={uploadMutation.isPending}
+                            onChange={(event) =>
+                              setTypes(
+                                preview.columns.map((entry, index) =>
+                                  index === i
+                                    ? (event.target.value as UploadColumnType)
+                                    : entry.type,
+                                ),
+                              )
+                            }
+                          >
+                            {(['text', 'integer', 'real', 'date'] as const).map((type) => (
+                              <option key={type} value={type}>
+                                {t(`upload.types.${type}`)}
+                              </option>
+                            ))}
+                          </select>
                         </th>
                       ))}
                     </tr>
@@ -227,7 +477,7 @@ export function CsvUploadDialog({ open, onOpenChange }: Props) {
                   <tbody>
                     {preview.rows.map((row, i) => (
                       <tr key={i} className="border-t">
-                        {preview.headers.map((_, j) => (
+                        {preview.columns.map((_, j) => (
                           <td key={j} className="px-2 py-1 text-muted-foreground">
                             {row[j] ?? ''}
                           </td>
@@ -237,17 +487,20 @@ export function CsvUploadDialog({ open, onOpenChange }: Props) {
                   </tbody>
                 </table>
               </div>
-              <p className="text-[10px] text-muted-foreground">{t('upload.previewHint')}</p>
+              <p className="text-xs text-muted-foreground">
+                {t('upload.previewHint', { rows: preview.rowCount })}
+              </p>
+              {preview.formulaCount > 0 && (
+                <p className="text-xs text-muted-foreground">
+                  {t('upload.formulas', { count: preview.formulaCount })}
+                </p>
+              )}
             </div>
           )}
         </div>
 
         <DialogFooter>
-          <Button
-            variant="outline"
-            onClick={() => onOpenChange(false)}
-            disabled={uploadMutation.isPending}
-          >
+          <Button variant="outline" onClick={close} disabled={uploadMutation.isPending}>
             {tCommon('cancel')}
           </Button>
           <Button onClick={submit} disabled={!canSubmit}>

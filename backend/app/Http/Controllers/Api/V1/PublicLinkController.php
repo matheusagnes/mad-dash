@@ -6,6 +6,8 @@ use App\Exceptions\ApiException;
 use App\Http\Controllers\ApiController;
 use App\Models\Dashboard;
 use App\Models\PublicLink;
+use App\Services\Access\ExternalSnapshotAccess;
+use App\Services\Access\RowConnectionPolicy;
 use App\Support\ErrorCodes;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -28,8 +30,12 @@ class PublicLinkController extends ApiController
     public function show(string $dashboard): JsonResponse
     {
         $model = $this->find($dashboard);
+        $link = $this->active($model);
+        if ($link !== null) {
+            $this->assertDelegation($model);
+        }
 
-        return $this->ok($this->active($model)?->toApiArray());
+        return $this->ok($link?->toApiArray());
     }
 
     public function store(Request $request, string $dashboard): JsonResponse
@@ -43,6 +49,7 @@ class PublicLinkController extends ApiController
                 409,
             );
         }
+        $this->assertDelegation($model);
 
         $validated = $request->validate([
             // The embedded assistant, on this link. Off unless asked for: a
@@ -90,6 +97,15 @@ class PublicLinkController extends ApiController
     private function active(Dashboard $dashboard): ?PublicLink
     {
         return $dashboard->publicLinks()->active()->latest('id')->first();
+    }
+
+    private function assertDelegation(Dashboard $dashboard): void
+    {
+        if (! app(RowConnectionPolicy::class)->governed((int) $dashboard->organization_id)) {
+            return;
+        }
+        $version = $dashboard->versions()->whereKey($dashboard->published_version_id)->firstOrFail();
+        app(ExternalSnapshotAccess::class)->assertSnapshot($version->snapshot ?? [], (int) $dashboard->organization_id);
     }
 
     /** Tenant scope applies — a cross-tenant ulid is a 404, never a 403. */

@@ -1,19 +1,7 @@
+import { PeriodGoalPanel } from './PeriodGoalPanel';
 /**
- * ModelBuilderShell — the 3-pane widget builder for kind=model.
- *
- *   left 264px   dataset select + field catalog (draggable chips)
- *   center       VizTypeSwitcher · tabs Visualização/Dados · summary bar
- *   right 340px  accordion: Dados (wells) · Preferências · Filtros
- *
- * ONE DndContext wraps rail + wells (catalog chips drop into wells; rows
- * reorder inside a well). Owns the save mutation, keyboard shortcuts (⌘S
- * save, ⌘Z/⇧⌘Z undo/redo, / focuses the field search) and the navigation
- * blocker on dirty state. Preview is the shared 2-tier stage: every query
- * edit POSTs /widgets/preview keyed on the model query hash; display-only
- * edits stay client-side.
- *
- * LAYOUT: the three panes exist from `lg` up only — below it the shell stacks
- * into one scrollable column. See BuilderShell for the reasoning.
+ * Model analysis editor: result workspace and a task-based inspector.
+ * Catalog and wells share one drag context; clicking fields also adds them.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -75,6 +63,7 @@ import { PreferencesPanel } from '../prefs/PreferencesPanel';
 import { PreviewDataTab, PreviewStage, useTierAPreview } from '../PreviewStage';
 import { SpecSummaryBar } from '../SpecSummaryBar';
 import { VizTypeSwitcher } from '../VizTypeSwitcher';
+import { BuilderInspector } from '../BuilderInspector';
 import { DataRail } from './DataRail';
 import { ModelFiltersSection } from './ModelFiltersSection';
 import { ModelWells } from './ModelWells';
@@ -232,9 +221,7 @@ export function ModelBuilderShell() {
       const mod = event.metaKey || event.ctrlKey;
       if (!mod) return;
       const target = event.target as HTMLElement | null;
-      const inEditable = Boolean(
-        target?.closest('input, textarea, [contenteditable="true"]'),
-      );
+      const inEditable = Boolean(target?.closest('input, textarea, [contenteditable="true"]'));
       if (event.key.toLowerCase() === 'z' && !inEditable) {
         event.preventDefault();
         if (event.shiftKey) useBuilderStore.getState().redo();
@@ -253,6 +240,7 @@ export function ModelBuilderShell() {
   return (
     <div className="-m-4 flex min-h-0 flex-col sm:-m-6 lg:h-[calc(100%+3rem)]">
       <header className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2">
+        <h1 className="sr-only">{draft.name || t('untitled')}</h1>
         <Button variant="ghost" size="icon" asChild aria-label={t('back')}>
           <Link to="/widgets">
             <ArrowLeft aria-hidden className="h-4 w-4" />
@@ -267,7 +255,11 @@ export function ModelBuilderShell() {
           className="h-8 w-64 border-transparent bg-transparent font-medium shadow-none focus-visible:border-border"
         />
         <Badge variant="secondary">{t('kinds.model')}</Badge>
-        {dirty && <span className="text-xs text-muted-foreground">{t('save.unsaved')}</span>}
+        {(dirty || widgetUlid) && (
+          <span role="status" className="text-xs text-muted-foreground">
+            {t(dirty ? 'save.unsaved' : 'save.clean')}
+          </span>
+        )}
         <div className="ml-auto flex items-center gap-1">
           <Button
             variant="ghost"
@@ -307,15 +299,7 @@ export function ModelBuilderShell() {
         onDragEnd={onDragEnd}
         onDragCancel={() => setActiveItem(null)}
       >
-        <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[264px_minmax(0,1fr)_340px]">
-          <aside className="min-h-0 border-b border-border p-3 lg:border-b-0 lg:border-r">
-            <DataRail
-              dataset={dataset}
-              datasetLoading={datasetQuery.isPending && draft.model.datasetUlid !== null}
-              onAdd={addItem}
-            />
-          </aside>
-
+        <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px]">
           <section className="flex min-h-[60vh] min-w-0 flex-col gap-2 p-4 lg:min-h-0">
             <VizTypeSwitcher columns={columns} />
             <Tabs
@@ -340,42 +324,41 @@ export function ModelBuilderShell() {
             <SpecSummaryBar preview={preview} dataset={dataset} />
           </section>
 
-          <aside className="min-h-0 border-t border-border p-3 lg:overflow-y-auto lg:border-l lg:border-t-0">
-            <Accordion type="multiple" defaultValue={['data', 'prefs', 'filters']}>
-              <AccordionItem value="data">
-                <AccordionTrigger>{t('panel.data')}</AccordionTrigger>
-                <AccordionContent>
-                  <ModelWells
+          <BuilderInspector
+            data={
+              <>
+                <ModelWells
+                  dataset={dataset}
+                  catalog={catalog}
+                  activeItem={activeItem}
+                  onAdd={addItem}
+                />
+                <PeriodGoalPanel dataset={dataset} />
+                <Accordion type="multiple">
+                  <AccordionItem value="filters">
+                    <AccordionTrigger>{t('panel.filters')}</AccordionTrigger>
+                    <AccordionContent>
+                      <ModelFiltersSection dataset={dataset} />
+                    </AccordionContent>
+                  </AccordionItem>
+                </Accordion>
+                <div className="h-96 min-h-0 border-t border-border pt-3">
+                  <DataRail
                     dataset={dataset}
-                    catalog={catalog}
-                    activeItem={activeItem}
+                    datasetLoading={datasetQuery.isPending && draft.model.datasetUlid !== null}
                     onAdd={addItem}
                   />
-                </AccordionContent>
-              </AccordionItem>
-              <AccordionItem value="prefs">
-                <AccordionTrigger>{t('panel.prefs')}</AccordionTrigger>
-                <AccordionContent>
-                  <PreferencesPanel columns={preview.columns} preview={preview.block} />
-                </AccordionContent>
-              </AccordionItem>
-              <AccordionItem value="filters">
-                <AccordionTrigger>{t('panel.filters')}</AccordionTrigger>
-                <AccordionContent>
-                  <ModelFiltersSection dataset={dataset} />
-                </AccordionContent>
-              </AccordionItem>
-              <AccordionItem value="interactions">
-                <AccordionTrigger>{t('panel.interactions')}</AccordionTrigger>
-                <AccordionContent>
-                  <InteractionsSection
-                    kind="model"
-                    dimensionRefs={draft.model.dimensions.map((d) => d.field)}
-                  />
-                </AccordionContent>
-              </AccordionItem>
-            </Accordion>
-          </aside>
+                </div>
+              </>
+            }
+            visual={<PreferencesPanel columns={preview.columns} preview={preview.block} />}
+            interactions={
+              <InteractionsSection
+                kind="model"
+                dimensionRefs={draft.model.dimensions.map((d) => d.field)}
+              />
+            }
+          />
         </div>
 
         <DragOverlay>

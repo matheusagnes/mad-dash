@@ -27,6 +27,7 @@ interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   dashboardUlid: string;
+  beforePublish: () => Promise<boolean>;
   /** No published version yet — v1 will be created. */
   firstVersion: boolean;
   changes: DashboardChange[];
@@ -39,6 +40,7 @@ export function PublishModal({
   open,
   onOpenChange,
   dashboardUlid,
+  beforePublish,
   firstVersion,
   changes,
   changesState = 'ready',
@@ -46,24 +48,37 @@ export function PublishModal({
 }: Props) {
   const { t } = useTranslation('dash');
   const [notes, setNotes] = useState('');
+  const [preparing, setPreparing] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
   const mutation = usePublishDashboard(dashboardUlid);
 
+  const pending = preparing || mutation.isPending;
   const close = (nextOpen: boolean) => {
+    if (pending) return;
+    setSaveFailed(false);
     if (!nextOpen) setNotes('');
     onOpenChange(nextOpen);
   };
 
-  const publish = () => {
-    mutation.mutate(notes.trim() || undefined, {
-      onSuccess: ({ version, deduped }) => {
-        if (deduped) toast.info(t('publishModal.deduped'));
-        else toast.success(t('publishModal.success', { version: version.version }));
-        close(false);
-      },
-      onError: (error) => {
-        toast.error(error instanceof Error ? error.message : t('publishModal.error'));
-      },
-    });
+  const publish = async () => {
+    if (pending) return;
+    setPreparing(true);
+    setSaveFailed(false);
+    try {
+      if (!(await beforePublish())) {
+        setSaveFailed(true);
+        return;
+      }
+      const { version, deduped } = await mutation.mutateAsync(notes.trim() || undefined);
+      if (deduped) toast.info(t('publishModal.deduped'));
+      else toast.success(t('publishModal.success', { version: version.version }));
+      setNotes('');
+      onOpenChange(false);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t('publishModal.error'));
+    } finally {
+      setPreparing(false);
+    }
   };
 
   return (
@@ -85,6 +100,7 @@ export function PublishModal({
             id="publish-notes"
             maxLength={NOTES_MAX}
             placeholder={t('publishModal.notesPlaceholder')}
+            disabled={pending}
             value={notes}
             onChange={(e) => setNotes(e.target.value.slice(0, NOTES_MAX))}
           />
@@ -110,12 +126,17 @@ export function PublishModal({
           </div>
         </div>
 
+        {saveFailed && (
+          <p role="alert" className="text-sm text-destructive">
+            {t('editor.publishSaveFailed')}
+          </p>
+        )}
         <DialogFooter>
-          <Button variant="outline" onClick={() => close(false)} disabled={mutation.isPending}>
+          <Button variant="outline" onClick={() => close(false)} disabled={pending}>
             {t('common:cancel')}
           </Button>
-          <Button onClick={publish} disabled={mutation.isPending}>
-            {mutation.isPending ? (
+          <Button onClick={publish} disabled={pending}>
+            {pending ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
               <Rocket className="h-4 w-4" />

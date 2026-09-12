@@ -1,3 +1,4 @@
+import type { ResourcePermissions } from '@/features/access/permissions';
 /**
  * Frontend mirror of the backend widgets contract.
  *
@@ -80,6 +81,7 @@ export type FormatDescriptor = Omit<BlockFormat, 'kind'> & {
  * client (format/legend/showValues).
  */
 export interface DisplayStyle {
+  readerNotes?: { definition?: string; source?: string };
   title?: string;
   unit?: string;
   stacked?: boolean;
@@ -275,8 +277,16 @@ export interface ModelQuery {
   limit?: number;
 }
 
+export interface PeriodGoal {
+  field: string;
+  from: string;
+  to: string;
+  target: number;
+}
+
 /** Canonical widgets.spec for kind=model. No map: the server auto-maps d0/m0. */
 export interface ModelWidgetSpec {
+  goal?: PeriodGoal;
   query: ModelQuery;
   params?: WidgetParam[];
   display: WidgetDisplay;
@@ -358,6 +368,9 @@ export interface WidgetDatasetRef {
 }
 
 export interface WidgetSummary {
+  permissions?: ResourcePermissions;
+  /** Safe parameter metadata exposed to readers, without query definitions. */
+  params?: Array<{ name: string; label?: string; kind?: string; type?: string }>;
   ulid: string;
   name: string;
   description: string | null;

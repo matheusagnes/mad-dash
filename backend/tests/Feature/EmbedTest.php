@@ -2,10 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Models\Collection;
 use App\Models\Dashboard;
 use App\Models\DashboardShare;
+use App\Models\Dataset;
+use App\Models\User;
 use App\Models\Widget;
 use App\Services\Dashboards\DashboardPublisher;
+use Laravel\Sanctum\Sanctum;
 use Tests\ClientDatabaseTestCase;
 
 /**
@@ -54,6 +58,123 @@ class EmbedTest extends ClientDatabaseTestCase
 
         app(DashboardPublisher::class)->publish($this->dashboard, null, $this->user);
         $this->dashboard->refresh();
+    }
+
+    public function test_integration_comparison_uses_two_pinned_sessions_and_rejects_client_override(): void
+    {
+        $this->setupPublished();
+        $this->getJson("/api/v1/dashboards/{$this->dashboard->ulid}/integration")
+            ->assertOk()->assertJsonPath('data.version', 1)
+            ->assertJsonPath('data.parameters.0.name', 'country')
+            ->assertJsonPath('data.parameters.0.complete', true);
+        $preview = $this->postJson("/api/v1/dashboards/{$this->dashboard->ulid}/integration-preview", [
+            'parameter' => 'country', 'values' => ['BR', 'JP'], 'version' => 1,
+        ])->assertCreated();
+        $sessions = $preview->json('data.sessions');
+        $this->assertCount(2, $sessions);
+        foreach ([['BR', 200.5], ['JP', 300.75]] as $index => [$country, $revenue]) {
+            $other = $country === 'BR' ? 'JP' : 'BR';
+            $url = "/api/embed/v1/widgets/{$this->widget->ulid}/render?params=".urlencode(json_encode(['country' => $other]));
+            // Run twice to exercise the cached path as well.
+            for ($attempt = 0; $attempt < 2; $attempt++) {
+                $response = $this->embedGet($url, $sessions[$index]['token'])
+                    ->assertOk()->assertJsonPath('meta.rowCount', 1)
+                    ->assertJsonPath('data.block.data.0.label', $country)
+                    ->assertJsonPath('data.block.data.0.value', $revenue);
+                $this->assertNoForbiddenKeys($response->json());
+            }
+            $this->assertDatabaseHas('embed_tokens', [
+                'jti' => $sessions[$index]['jti'],
+                'dashboard_version_id' => $this->dashboard->published_version_id,
+            ]);
+        }
+    }
+
+    public function test_integration_rejects_incomplete_coverage_duplicates_and_stale_publications(): void
+    {
+        $this->setupPublished();
+        $url = "/api/v1/dashboards/{$this->dashboard->ulid}/integration-preview";
+        foreach ([
+            ['parameter' => 'unknown', 'values' => ['BR', 'JP'], 'version' => 1],
+            ['parameter' => 'country', 'values' => ['BR', 'BR'], 'version' => 1],
+            ['parameter' => 'country', 'values' => ['BR', 'JP'], 'version' => 2],
+        ] as $input) {
+            $this->postJson($url, $input)->assertUnprocessable();
+        }
+        $unscoped = Widget::create([
+            'data_source_id' => $this->widget->data_source_id, 'kind' => 'sql', 'name' => 'All orders',
+            'spec' => ['sql' => 'SELECT total FROM orders', 'params' => [], 'map' => [], 'display' => ['type' => 'table']],
+        ]);
+        $this->dashboard->update(['layout_json' => [
+            ['widget' => $this->widget->ulid, 'x' => 0, 'y' => 0, 'w' => 6, 'h' => 4],
+            ['widget' => $unscoped->ulid, 'x' => 6, 'y' => 0, 'w' => 6, 'h' => 4],
+        ]]);
+        app(DashboardPublisher::class)->publish($this->dashboard, null, $this->user);
+        $this->getJson("/api/v1/dashboards/{$this->dashboard->ulid}/integration")
+            ->assertOk()->assertJsonPath('data.parameters.0.complete', false)
+            ->assertJsonPath('data.parameters.0.missing', ['All orders']);
+        $this->postJson($url, ['parameter' => 'country', 'values' => ['BR', 'JP'], 'version' => 2])->assertUnprocessable();
+        $this->assertDatabaseCount('embed_tokens', 0);
+    }
+
+    public function test_editor_cannot_delegate_hidden_published_content_even_after_draft_source_changes(): void
+    {
+        $this->setupPublished();
+        $source = $this->widget->dataSource;
+        $source->forceFill(['restricted' => true])->save();
+        $other = $this->dataSource(['name' => 'Visible draft source']);
+        $this->widget->update(['data_source_id' => $other->id]);
+        $editor = User::factory()->create(['current_organization_id' => $this->organization->id]);
+        $this->organization->users()->attach($editor->id, ['role' => 'editor', 'joined_at' => now()]);
+        Sanctum::actingAs($editor);
+        $base = "/api/v1/dashboards/{$this->dashboard->ulid}";
+        $this->postJson($base.'/embed-token')->assertNotFound();
+        $this->getJson($base.'/integration')->assertNotFound();
+        $this->postJson($base.'/integration-preview', ['parameter' => 'country', 'values' => ['BR', 'JP'], 'version' => 1])->assertNotFound();
+        $this->assertDatabaseCount('embed_tokens', 0);
+        $source->forceFill(['restricted' => false])->save();
+        $this->postJson($base.'/embed-token')->assertCreated();
+        $collection = Collection::create(['name' => 'Private', 'slug' => 'private']);
+        $collection->forceFill(['restricted' => true])->save();
+        $this->dashboard->update(['collection_id' => $collection->id]);
+        $this->postJson($base.'/embed-token')->assertNotFound();
+    }
+
+    public function test_integration_reads_frozen_model_base_parameters_and_renders_separate_customer_results(): void
+    {
+        $this->setupPublished();
+        $dataset = Dataset::create([
+            'name' => 'Customer model', 'slug' => 'customer-model', 'status' => 'active',
+            'data_source_id' => $this->widget->data_source_id,
+            'definition' => [
+                'base' => 'sql',
+                'sql' => 'SELECT c.country, o.total FROM orders o JOIN customers c ON c.id = o.customer_id WHERE c.country = :country',
+                'params' => [['name' => 'country', 'type' => 'string']],
+                'fields' => [['name' => 'country', 'type' => 'string', 'column' => 'country'], ['name' => 'total', 'type' => 'number', 'column' => 'total']],
+                'metrics' => [['name' => 'revenue', 'agg' => 'sum', 'field' => 'total']],
+            ],
+        ]);
+        $this->widget->update([
+            'kind' => 'model', 'dataset_id' => $dataset->id,
+            'spec' => ['query' => ['dimensions' => [['field' => 'country']], 'metrics' => ['revenue']], 'params' => [], 'map' => ['labelCol' => 'country', 'valueCol' => 'revenue'], 'display' => ['type' => 'bar']],
+        ]);
+        app(DashboardPublisher::class)->publish($this->dashboard, null, $this->user);
+        // Remove the base parameter in the draft without republishing.
+        $definition = $dataset->definition;
+        $definition['params'] = [];
+        $definition['sql'] = 'SELECT c.country, o.total FROM orders o JOIN customers c ON c.id = o.customer_id';
+        $dataset->update(['definition' => $definition]);
+        $this->getJson("/api/v1/dashboards/{$this->dashboard->ulid}/integration")
+            ->assertOk()->assertJsonPath('data.parameters.0.name', 'country')
+            ->assertJsonPath('data.parameters.0.complete', true);
+        $preview = $this->postJson("/api/v1/dashboards/{$this->dashboard->ulid}/integration-preview", [
+            'parameter' => 'country', 'values' => ['BR', 'JP'], 'version' => 2,
+        ])->assertCreated();
+        foreach ([['BR', 200.5], ['JP', 300.75]] as $index => [$country, $total]) {
+            $this->embedGet("/api/embed/v1/widgets/{$this->widget->ulid}/render?params=%7B%22country%22%3A%22DE%22%7D", $preview->json("data.sessions.$index.token"))
+                ->assertOk()->assertJsonPath('data.block.data.0.label', $country)
+                ->assertJsonPath('data.block.data.0.value', $total);
+        }
     }
 
     private function embedGet(string $uri, string $token, array $headers = [])

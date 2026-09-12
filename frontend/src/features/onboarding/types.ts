@@ -24,7 +24,11 @@ export interface OnboardingFacts {
   memberCount: number;
 }
 
+export type OnboardingIntent = 'business' | 'embed';
+
 export interface OnboardingSnapshot {
+  /** Personal preference per organization; does not grant access or complete steps. */
+  intent: OnboardingIntent | null;
   /** ISO-8601 per step, or null when the flow never recorded it. */
   steps: Record<OnboardingStep, string | null>;
   startedAt: string | null;

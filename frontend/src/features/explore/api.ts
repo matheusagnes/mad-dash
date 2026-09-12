@@ -23,20 +23,20 @@ export interface ExplorePreviewInput {
 
 export const exploreApi = {
   preview: async (input: ExplorePreviewInput, signal?: AbortSignal): Promise<PreviewResult> => {
-    const envelope = await http<{ block: PreviewResult['block']; columns: PreviewResult['columns'] }>(
-      '/api/v1/widgets/preview',
-      {
-        method: 'POST',
-        signal,
-        body: {
-          kind: input.kind,
-          spec: input.spec,
-          ...(input.datasetUlid ? { datasetUlid: input.datasetUlid } : {}),
-          ...(input.dataSourceUlid ? { dataSourceUlid: input.dataSourceUlid } : {}),
-          ...(input.table ? { table: input.table } : {}),
-        },
+    const envelope = await http<{
+      block: PreviewResult['block'];
+      columns: PreviewResult['columns'];
+    }>('/api/v1/widgets/preview', {
+      method: 'POST',
+      signal,
+      body: {
+        kind: input.kind,
+        spec: input.spec,
+        ...(input.datasetUlid ? { datasetUlid: input.datasetUlid } : {}),
+        ...(input.dataSourceUlid ? { dataSourceUlid: input.dataSourceUlid } : {}),
+        ...(input.table ? { table: input.table } : {}),
       },
-    );
+    });
     return {
       block: envelope.data.block,
       columns: envelope.data.columns,

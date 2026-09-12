@@ -287,7 +287,7 @@ describe('applyDisplay — KPI-card style and the color palette are Tier B', () 
     expect(out.series.map((s) => s.color)).toEqual(['#111111', '#222222']);
   });
 
-  it("offsets combo lines after its bars — the offset MUST match BlockValidator::multiSeries", () => {
+  it('offsets combo lines after its bars — the offset MUST match BlockValidator::multiSeries', () => {
     const combo: Block = {
       type: 'combo',
       categories: ['Jan'],
@@ -351,7 +351,7 @@ describe('applyDisplay — stages (pinned against BlockBuilder::stageAnnotations
     ]);
   });
 
-  it("skips a gap marked off, and one whose baseline is zero", () => {
+  it('skips a gap marked off, and one whose baseline is zero', () => {
     const off = applyDisplay(stages(), {
       type: 'stages',
       style: { annotate: ['off', 'pct'] },
@@ -359,7 +359,13 @@ describe('applyDisplay — stages (pinned against BlockBuilder::stageAnnotations
     expect(off.annotations?.map((a) => a.after)).toEqual([1]);
 
     const zero = applyDisplay(
-      { type: 'stages', steps: [{ label: 'A', value: 0 }, { label: 'B', value: 20 }] } as Block,
+      {
+        type: 'stages',
+        steps: [
+          { label: 'A', value: 0 },
+          { label: 'B', value: 20 },
+        ],
+      } as Block,
       { type: 'stages', style: { annotate: 'ratio' } },
     ) as Extract<Block, { type: 'stages' }>;
     // Growth from nothing is undefined — never 0%.
@@ -404,4 +410,15 @@ describe('applyDisplay — stages (pinned against BlockBuilder::stageAnnotations
     expect(out.widthMode).toBe('value');
     expect(out.indentPct).toBe(20);
   });
+});
+
+it('preserves a calculated period goal denominator during presentation-only edits', () => {
+  const block: Block = {
+    type: 'gauge',
+    value: 200,
+    min: 0,
+    max: 250,
+    goal: { field: 'paid_at', from: '2026-08-01', to: '2026-08-31', target: 250 },
+  };
+  expect(applyDisplay(block, { type: 'gauge', style: { min: -1, max: 900 } })).toMatchObject(block);
 });

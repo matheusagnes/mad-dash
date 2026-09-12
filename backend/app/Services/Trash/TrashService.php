@@ -115,6 +115,15 @@ class TrashService
     {
         $model = $this->find($user, $type, $ulid);
         $this->assertRole($user, TrashRegistry::role($type));
+        $resource = match ($type) {
+            'widget', 'dataset', 'dashboard', 'datasource', 'collection' => $model,
+            'alert' => $model->widget,
+            'subscription' => $model->dashboard,
+            default => null,
+        };
+        if ($resource !== null) {
+            app(AccessPolicy::class)->assertResourceEditable($user, $resource);
+        }
 
         $notes = DB::transaction(function () use ($type, $model): array {
             $notes = match ($type) {

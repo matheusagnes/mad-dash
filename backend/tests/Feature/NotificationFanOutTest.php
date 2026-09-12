@@ -216,6 +216,8 @@ class NotificationFanOutTest extends ClientDatabaseTestCase
         Mail::assertNothingSent();
         Http::assertNothingSent();
         $this->assertNull($subscription->fresh()->last_sent_at);
+        $this->assertSame('skipped', $subscription->fresh()->toApiArray()['delivery']['status']);
+        $this->assertSame('no_destination', $subscription->fresh()->toApiArray()['delivery']['reason']);
     }
 
     public function test_attachments_are_generated_and_attached_to_the_email(): void

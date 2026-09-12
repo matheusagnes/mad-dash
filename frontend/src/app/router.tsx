@@ -3,6 +3,7 @@ import { AuthLayout } from '@/app/layouts/AuthLayout';
 import { RouteFallback } from '@/app/layouts/RouteFallback';
 import { StudioLayout } from '@/app/layouts/StudioLayout';
 import { RequireAuth } from '@/features/auth/RequireAuth';
+import { RequireEditor } from '@/features/organizations/RequireEditor';
 
 /**
  * Full route map (per plan) — every screen is lazy. M0 ships placeholder
@@ -20,6 +21,17 @@ export const router = createBrowserRouter([
     element: <AuthLayout />,
     HydrateFallback: RouteFallback,
     children: [
+      {
+        path: '/operations/runtime',
+        lazy: async () => ({
+          Component: (await import('@/features/operations/ProcessActivityPage'))
+            .ProcessActivityPage,
+        }),
+      },
+      {
+        path: '/demo',
+        lazy: async () => ({ Component: (await import('@/features/demo/DemoPage')).DemoPage }),
+      },
       {
         path: '/login',
         lazy: async () => ({ Component: (await import('@/features/auth/LoginPage')).LoginPage }),
@@ -58,7 +70,25 @@ export const router = createBrowserRouter([
       {
         element: <StudioLayout />,
         children: [
-          { path: '/', element: <Navigate to="/dashboards" replace /> },
+          { path: '/', element: <Navigate to="/home" replace /> },
+          {
+            path: '/operations',
+            lazy: async () => ({
+              Component: (await import('@/features/operations/OperationsPage')).OperationsPage,
+            }),
+          },
+          {
+            path: '/operations/details',
+            lazy: async () => ({
+              Component: (await import('@/features/operations/OperationalDiagnosticsPage'))
+                .OperationalDiagnosticsPage,
+            }),
+          },
+
+          {
+            path: '/home',
+            lazy: async () => ({ Component: (await import('@/app/pages/home')).HomePage }),
+          },
           {
             path: '/dashboards',
             lazy: async () => ({
@@ -87,22 +117,18 @@ export const router = createBrowserRouter([
             path: '/widgets',
             lazy: async () => ({ Component: (await import('@/app/pages/widgets')).WidgetListPage }),
           },
-          {
-            path: '/widgets/new',
-            lazy: async () => ({ Component: (await import('@/app/pages/widgets')).WidgetNewPage }),
-          },
+
           {
             path: '/widgets/:ulid/edit',
             lazy: async () => ({ Component: (await import('@/app/pages/widgets')).WidgetEditPage }),
           },
           {
-            // Ad-hoc exploration: the whole question rides in ?q=, so the
-            // route itself carries no params.
-            path: '/explore',
+            path: '/widgets/:ulid',
             lazy: async () => ({
-              Component: (await import('@/features/explore/pages/ExplorePage')).ExplorePage,
+              Component: (await import('@/features/widgets/pages/WidgetViewPage')).WidgetViewPage,
             }),
           },
+
           {
             // "Explorar dados": the data browser. The selected table rides in
             // ?datasource=&table= rather than the path, because table names
@@ -167,19 +193,46 @@ export const router = createBrowserRouter([
               Component: (await import('@/features/lineage/pages/LineagePage')).LineagePage,
             }),
           },
-          {
-            // First-run setup. A Portuguese path like the rest of the
-            // user-facing destinations, and reachable for good from the help
-            // menu — the flow is a checklist you can come back to, not a
-            // one-shot wizard.
-            path: '/primeiros-passos',
-            lazy: async () => ({
-              Component: (await import('@/features/onboarding/pages/SetupPage')).SetupPage,
-            }),
-          },
+
           {
             path: '/settings/*',
             lazy: async () => ({ Component: (await import('@/app/pages/settings')).SettingsPage }),
+          },
+          {
+            element: <RequireEditor />,
+            children: [
+              {
+                path: '/kits',
+                lazy: async () => ({
+                  Component: (await import('@/features/business-kits/BusinessKitsPage'))
+                    .BusinessKitsPage,
+                }),
+              },
+              {
+                path: '/widgets/new',
+                lazy: async () => ({
+                  Component: (await import('@/app/pages/widgets')).WidgetNewPage,
+                }),
+              },
+              {
+                // Ad-hoc exploration: the whole question rides in ?q=, so the
+                // route itself carries no params.
+                path: '/explore',
+                lazy: async () => ({
+                  Component: (await import('@/features/explore/pages/ExplorePage')).ExplorePage,
+                }),
+              },
+              {
+                // First-run setup. A Portuguese path like the rest of the
+                // user-facing destinations, and reachable for good from the help
+                // menu — the flow is a checklist you can come back to, not a
+                // one-shot wizard.
+                path: '/primeiros-passos',
+                lazy: async () => ({
+                  Component: (await import('@/features/onboarding/pages/SetupPage')).SetupPage,
+                }),
+              },
+            ],
           },
           {
             path: '*',

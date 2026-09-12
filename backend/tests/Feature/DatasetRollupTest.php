@@ -2,17 +2,25 @@
 
 namespace Tests\Feature;
 
+use App\Exceptions\ApiException;
+use App\Models\AccessGrant;
+use App\Models\Collection;
+use App\Models\Dashboard;
 use App\Models\Dataset;
 use App\Models\DatasetRollup;
 use App\Models\QueryRun;
 use App\Models\UsageEvent;
+use App\Models\User;
 use App\Models\Widget;
+use App\Services\Access\RowConnectionPolicy;
+use App\Services\Dashboards\DashboardPublisher;
 use App\Services\Materialization\MaterializedStore;
 use App\Services\Materialization\RollupBuilder;
 use App\Services\Materialization\RollupMatcher;
 use App\Services\Semantic\DatasetCompiler;
 use Carbon\CarbonImmutable;
 use Illuminate\Testing\TestResponse;
+use Laravel\Sanctum\Sanctum;
 use PDO;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\ClientDatabaseTestCase;
@@ -34,6 +42,63 @@ use Tests\ClientDatabaseTestCase;
  */
 class DatasetRollupTest extends ClientDatabaseTestCase
 {
+    public function test_governed_readers_bypass_warm_rollups_and_cannot_manage_or_inspect_global_copies(): void
+    {
+        $this->seedSales();
+        $dataset = $this->dataset();
+        $definition = ['dimensions' => ['country'], 'metrics' => ['revenue']];
+        $id = $this->buildRollup($dataset, $definition);
+        $rollup = DatasetRollup::where('ulid', $id)->firstOrFail();
+        $before = $rollup->getAttributes();
+        $widget = $this->widget($dataset, ['dimensions' => [['field' => 'country']], 'metrics' => ['revenue']]);
+        $this->render($widget)->assertJsonPath('meta.dataSource', 'rollup');
+        $this->organization->forceFill(['row_security_enforced' => true])->save();
+        $source = $dataset->dataSource;
+        $source->forceFill(['row_security_connection_hash' => app(RowConnectionPolicy::class)->fingerprint($source)])->save();
+        $reader = User::factory()->create(['current_organization_id' => $this->organization->id]);
+        $this->organization->users()->attach($reader->id, ['role' => 'editor']);
+        Sanctum::actingAs($reader);
+        $this->clientPdo->exec('UPDATE orders SET total = 1');
+        $live = $this->render($widget);
+        $this->assertNotSame('rollup', $live->json('meta.dataSource'));
+        $this->assertEquals(6, array_sum(array_column($live->json('data.block.rows'), 'revenue')));
+        $this->assertSame($source->id, QueryRun::latest('id')->firstOrFail()->data_source_id);
+        $path = '/api/v1/datasets/'.$dataset->ulid.'/rollups';
+        $this->getJson($path)->assertOk()->assertJsonPath('data', [])->assertJsonPath('meta.detailsRestricted', true)->assertJsonPath('meta.suggestions', []);
+        $this->postJson($path, [])->assertForbidden();
+        $this->putJson($path.'/'.$id, [])->assertForbidden();
+        $this->deleteJson($path.'/'.$id)->assertForbidden();
+        $this->postJson($path.'/'.$id.'/refresh')->assertForbidden();
+        $this->assertSame($before, $rollup->fresh()->getAttributes());
+        try {
+            app(RollupBuilder::class)->run($rollup);
+            $this->fail('An editor must not rebuild a global copy in a governed organization.');
+        } catch (ApiException $error) {
+            $this->assertSame(403, $error->status);
+        }
+        $this->assertSame($before, $rollup->fresh()->getAttributes());
+    }
+
+    public function test_a_view_only_collection_grant_cannot_mutate_rollups(): void
+    {
+        $this->seedSales();
+        $dataset = $this->dataset();
+        $id = $this->buildRollup($dataset, ['dimensions' => ['country'], 'metrics' => ['revenue']]);
+        $collection = Collection::create(['name' => 'Read only', 'slug' => 'read-only']);
+        $collection->forceFill(['restricted' => true])->save();
+        $dataset->forceFill(['collection_id' => $collection->id])->save();
+        $reader = User::factory()->create(['current_organization_id' => $this->organization->id]);
+        $this->organization->users()->attach($reader->id, ['role' => 'editor']);
+        AccessGrant::create(['subject_type' => 'collection', 'subject_id' => $collection->id, 'user_id' => $reader->id, 'permission' => 'view']);
+        Sanctum::actingAs($reader);
+        $path = '/api/v1/datasets/'.$dataset->ulid.'/rollups';
+        $this->getJson($path)->assertOk();
+        $this->postJson($path, [])->assertForbidden();
+        $this->putJson($path.'/'.$id, [])->assertForbidden();
+        $this->deleteJson($path.'/'.$id)->assertForbidden();
+        $this->postJson($path.'/'.$id.'/refresh')->assertForbidden();
+    }
+
     private string $root = '';
 
     protected function setUp(): void
@@ -1125,5 +1190,29 @@ class DatasetRollupTest extends ClientDatabaseTestCase
         $payload = $this->render($widget)->json();
 
         $this->assertStringNotContainsStringIgnoringCase('select ', json_encode($payload, JSON_THROW_ON_ERROR));
+    }
+
+    public function test_dashboard_field_binding_keeps_filtered_numbers_when_routed(): void
+    {
+        $this->seedSales();
+        $dataset = $this->dataset();
+        $widget = $this->widget($dataset, ['dimensions' => [['field' => 'country']], 'metrics' => ['revenue']]);
+        $dashboard = Dashboard::create([
+            'name' => 'Bound dashboard', 'slug' => 'bound-dashboard',
+            'filters_json' => [['key' => 'selection', 'label' => 'Country', 'type' => 'text']],
+            'layout_json' => [['widget' => $widget->ulid, 'x' => 0, 'y' => 0, 'w' => 12, 'h' => 4,
+                'bindings' => ['selection' => ['target' => 'field', 'field' => 'country']]]],
+        ]);
+        app(DashboardPublisher::class)->publish($dashboard, null, $this->user);
+        $url = "/api/v1/widgets/{$widget->ulid}/render?dash={$dashboard->ulid}&filters=";
+        $before = $this->getJson($url.urlencode('{"selection":"BR"}'))->assertOk()->assertJsonPath('meta.rowCount', 1);
+        $this->buildRollup($dataset, ['dimensions' => ['country'], 'timeDimension' => null, 'metrics' => ['revenue']]);
+        $after = $this->getJson($url.urlencode('{"selection":"BR"}'))->assertOk()
+            ->assertJsonPath('meta.dataSource', 'rollup')->assertJsonPath('meta.rowCount', 1);
+        $this->assertSame($before->json('data.block'), $after->json('data.block'));
+        $japan = $this->getJson($url.urlencode('{"selection":"JP"}'))->assertOk()
+            ->assertJsonPath('meta.dataSource', 'rollup')->assertJsonPath('meta.rowCount', 1);
+        $this->assertStringContainsString('300.75', json_encode($japan->json('data.block')));
+        $this->assertStringNotContainsString('200.5', json_encode($japan->json('data.block')));
     }
 }

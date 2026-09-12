@@ -158,10 +158,16 @@ export function CollectionDialog({
 
         {/*
           Only when EDITING: access needs a persisted subject, and a folder is
-          born org-visible. AccessSection self-gates on the admin role, so
-          nothing renders (and nothing is fetched) for everyone else.
+          born org-visible. AccessSection requires effective manage access before
+          it renders controls or loads the grant list.
         */}
-        {collection && <AccessSection subject="collections" ulid={collection.ulid} />}
+        {collection && (
+          <AccessSection
+            subject="collections"
+            ulid={collection.ulid}
+            canManageAccess={collection.permissions?.canManageAccess}
+          />
+        )}
       </DialogContent>
     </Dialog>
   );

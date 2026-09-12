@@ -10,6 +10,7 @@
  * - 401/419 additionally fan out through the auth-error funnel.
  */
 import { isAuthStatus, notifyAuthError } from './auth-error';
+import { assertSession, sessionRevision, sessionSignal } from './session-lifecycle';
 
 export interface ApiErrorBody {
   code: string;
@@ -39,10 +40,27 @@ export interface Envelope<T> {
 type TokenGetter = () => string | null;
 
 let getToken: TokenGetter = () => null;
+let getOrganization: TokenGetter = () => null;
 
 /** Wired once by the session store; keeps http.ts free of store imports. */
 export function setTokenGetter(getter: TokenGetter): void {
   getToken = getter;
+}
+
+export function setOrganizationGetter(getter: TokenGetter): void {
+  getOrganization = getter;
+}
+
+/** Shared by JSON, downloads and streaming Studio requests. Never used by embed. */
+export function studioHeaders(): Record<string, string> {
+  const token = getToken();
+  const organization = getOrganization();
+  return token
+    ? {
+        Authorization: `Bearer ${token}`,
+        ...(organization ? { 'X-Organization': organization } : {}),
+      }
+    : {};
 }
 
 const baseUrl = import.meta.env.VITE_API_URL ?? '';
@@ -63,7 +81,7 @@ export interface HttpOptions extends Omit<RequestInit, 'body' | 'headers'> {
 
 export async function http<T>(path: string, options: HttpOptions = {}): Promise<Envelope<T>> {
   const { body, headers, ...rest } = options;
-  const token = getToken();
+  const revision = sessionRevision();
   // A FormData body (file uploads) is passed through untouched: the browser
   // must set Content-Type itself so the multipart boundary matches.
   const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
@@ -72,17 +90,21 @@ export async function http<T>(path: string, options: HttpOptions = {}): Promise<
   try {
     response = await fetch(`${baseUrl}${path}`, {
       ...rest,
+      signal: options.signal ? AbortSignal.any([options.signal, sessionSignal()]) : sessionSignal(),
       headers: {
         Accept: 'application/json',
         ...(body !== undefined && !isForm ? { 'Content-Type': 'application/json' } : {}),
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...studioHeaders(),
         ...headers,
       },
       body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
     });
-  } catch {
+  } catch (error) {
+    assertSession(revision);
+    if (error instanceof DOMException && error.name === 'AbortError') throw error;
     throw new ApiError(0, 'http.network', 'Network request failed');
   }
+  assertSession(revision);
 
   if (response.status === 204) {
     return { data: undefined as T };
@@ -91,10 +113,12 @@ export async function http<T>(path: string, options: HttpOptions = {}): Promise<
   let json: unknown = null;
   try {
     json = await response.json();
-  } catch {
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') throw error;
     // Non-JSON body (proxy error page, etc.) — handled below via status.
   }
 
+  assertSession(revision);
   if (!response.ok) {
     const errorBody = (json as { error?: Partial<ApiErrorBody> } | null)?.error;
     const error = new ApiError(
@@ -119,20 +143,24 @@ export async function http<T>(path: string, options: HttpOptions = {}): Promise<
  * produces — a download that failed must not save an error page to disk.
  */
 export async function getBlob(path: string): Promise<Blob> {
-  const token = getToken();
+  const revision = sessionRevision();
 
   let response: Response;
   try {
     response = await fetch(`${baseUrl}${path}`, {
       method: 'GET',
+      signal: sessionSignal(),
       headers: {
         Accept: 'application/octet-stream, application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...studioHeaders(),
       },
     });
-  } catch {
+  } catch (error) {
+    assertSession(revision);
+    if (error instanceof DOMException && error.name === 'AbortError') throw error;
     throw new ApiError(0, 'http.network', 'Network request failed');
   }
+  assertSession(revision);
 
   if (!response.ok) {
     let body: unknown = null;
@@ -141,6 +169,7 @@ export async function getBlob(path: string): Promise<Blob> {
     } catch {
       // Non-JSON error body — the status below is all we have.
     }
+    assertSession(revision);
     const errorBody = (body as { error?: Partial<ApiErrorBody> } | null)?.error;
     const error = new ApiError(
       response.status,
@@ -154,7 +183,9 @@ export async function getBlob(path: string): Promise<Blob> {
     throw error;
   }
 
-  return response.blob();
+  const blob = await response.blob();
+  assertSession(revision);
+  return blob;
 }
 
 /** Convenience verbs returning the unwrapped `data` member. */

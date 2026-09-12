@@ -11,7 +11,9 @@ use App\Services\Access\AccessPolicy;
 use App\Services\Dashboards\DrillDownResolver;
 use App\Services\Dashboards\SpecSourceResolver;
 use App\Services\Usage\UsageRecorder;
+use App\Services\Widgets\ReaderNotes;
 use App\Services\Widgets\WidgetRenderer;
+use App\Support\DashboardFilterInput;
 use App\Support\ErrorCodes;
 use App\Support\TenantContext;
 use Illuminate\Http\JsonResponse;
@@ -89,6 +91,7 @@ class WidgetRenderController extends ApiController
         }
 
         $result = $this->renderer->render($model, $this->params($request), [
+            'dashboard_filter_values' => DashboardFilterInput::read($request),
             'source' => 'render',
             'user' => $request->user(),
             'user_id' => $request->user()?->id,
@@ -115,9 +118,11 @@ class WidgetRenderController extends ApiController
         // actually rendered (frozen snapshot spec under ?dash for viewers).
         $meta = $this->withDrillMeta($result['meta'], $model, $dashboard);
 
+        $meta['readerNotes'] = ReaderNotes::forWidget($model);
+
         return $this->ok(
             [
-                'widget' => ['ulid' => $model->ulid, 'name' => $model->name, 'kind' => $model->kind],
+                'widget' => ['ulid' => $model->ulid, 'name' => $model->name, 'kind' => $model->kind, 'permissions' => $this->access->permissionsFor($request->user(), $subject)],
                 'block' => $result['block'],
                 'columns' => $result['columns'],
             ],
@@ -130,7 +135,7 @@ class WidgetRenderController extends ApiController
         $resolved = $this->drill->meta(
             is_array($model->spec) ? $model->spec : [],
             $model->kind,
-            DrillDownResolver::filterKeys(is_array($dashboard?->filters_json) ? $dashboard->filters_json : []),
+            DrillDownResolver::filterKeys($model->dashboardRenderDocument['filters'] ?? []),
             embed: false,
             context: $dashboard,
         );

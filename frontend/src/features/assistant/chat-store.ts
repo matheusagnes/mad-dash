@@ -14,6 +14,7 @@
  */
 import type { QueryClient } from '@tanstack/react-query';
 import { create } from 'zustand';
+import { assertSession, onSessionReset, sessionRevision } from '@/lib/session-lifecycle';
 import { useUiStore } from '@/app/ui-store';
 import { ApiError } from '@/lib/http';
 import {
@@ -184,9 +185,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
 
   const appendText = (messageId: string, textId: string, delta: string): void => {
     patchMessage(messageId, (message) => {
-      const index = message.parts.findIndex(
-        (part) => part.kind === 'text' && part.id === textId,
-      );
+      const index = message.parts.findIndex((part) => part.kind === 'text' && part.id === textId);
       if (index === -1) {
         return { ...message, parts: [...message.parts, { kind: 'text', id: textId, text: delta }] };
       }
@@ -200,12 +199,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
   /** Fans a completed tool call out to the caches the studio reads from. */
   const propagate = (event: Extract<AssistantEvent, { type: 'tool-result' }>): void => {
     if (queryClient === null) return;
-    const { ulid } = applyToolInvalidations(
-      queryClient,
-      event.toolName,
-      event.output,
-      event.input,
-    );
+    const { ulid } = applyToolInvalidations(queryClient, event.toolName, event.output, event.input);
     const resources = resourcesOf(event.toolName);
     if (resources.includes('dashboard')) {
       syncDashboardEditor(queryClient, ulid);
@@ -288,6 +282,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
   const runTurn = async (payload: Pick<ChatRequest, 'message' | 'decisions'>): Promise<void> => {
     if (get().streaming) return;
 
+    const revision = sessionRevision();
     const assistantId = nextId('a');
     controller = new AbortController();
     set((state) => ({
@@ -309,6 +304,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
         {
           signal: controller.signal,
           onResponse: (response) => {
+            if (sessionRevision() !== revision) return;
             // Preferred handshake: the backend stamps the conversation on the
             // response so a brand-new chat keeps its thread on the next turn.
             const id = response.headers.get(CONVERSATION_HEADER);
@@ -320,9 +316,11 @@ export const useChatStore = create<ChatState>()((set, get) => {
         },
       );
       for await (const event of stream) {
+        assertSession(revision);
         applyEvent(assistantId, event);
       }
     } catch (error) {
+      if (sessionRevision() !== revision) return;
       if (error instanceof DOMException && error.name === 'AbortError') {
         // User pressed Esc — the partial answer stays on screen.
       } else if (error instanceof ApiError) {
@@ -336,15 +334,17 @@ export const useChatStore = create<ChatState>()((set, get) => {
         });
       }
     } finally {
-      controller = null;
-      set({ streaming: false });
-      // An assistant turn that produced nothing (immediate error) would leave
-      // an empty bubble behind.
-      set((state) => ({
-        messages: state.messages.filter(
-          (message) => message.id !== assistantId || message.parts.length > 0,
-        ),
-      }));
+      if (sessionRevision() === revision) {
+        controller = null;
+        set({ streaming: false });
+        // An assistant turn that produced nothing (immediate error) would leave
+        // an empty bubble behind.
+        set((state) => ({
+          messages: state.messages.filter(
+            (message) => message.id !== assistantId || message.parts.length > 0,
+          ),
+        }));
+      }
     }
   };
 
@@ -396,9 +396,8 @@ export const useChatStore = create<ChatState>()((set, get) => {
           route: typeof window === 'undefined' ? '' : window.location.pathname,
         };
         return {
-          context: widgetUlid === null
-            ? { ...base, widgetUlid: undefined }
-            : { ...base, widgetUlid },
+          context:
+            widgetUlid === null ? { ...base, widgetUlid: undefined } : { ...base, widgetUlid },
         };
       });
     },
@@ -446,9 +445,11 @@ export const useChatStore = create<ChatState>()((set, get) => {
     },
 
     resume: async (conversationId) => {
+      const revision = sessionRevision();
       set({ hydrating: true });
       try {
         const detail = await assistantApi.conversation(conversationId);
+        assertSession(revision);
         const messages = messagesFromConversation(detail);
         controller?.abort();
         controller = null;
@@ -463,6 +464,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
         storeConversationId(conversationId);
         return true;
       } catch (error) {
+        if (sessionRevision() !== revision) return false;
         // Gone / never ours: forget the pointer instead of retrying forever.
         if (error instanceof ApiError && error.status === 404) {
           clearStoredConversationId();
@@ -470,7 +472,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
         }
         return false;
       } finally {
-        set({ hydrating: false });
+        if (sessionRevision() === revision) set({ hydrating: false });
       }
     },
 
@@ -510,4 +512,9 @@ export const useChatStore = create<ChatState>()((set, get) => {
 
     clearError: () => set({ error: null }),
   };
+});
+
+onSessionReset(() => {
+  useChatStore.getState().abort();
+  useChatStore.setState(useChatStore.getInitialState(), true);
 });

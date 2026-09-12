@@ -7,6 +7,8 @@ use App\Models\Concerns\HasGovernance;
 use App\Models\Concerns\HasUlid;
 use App\Models\Concerns\HasVerification;
 use App\Models\Concerns\TracksDeleter;
+use App\Services\Access\AccelerationAccess;
+use App\Services\Access\AccessPolicy;
 use App\Services\Materialization\DatasetMaterialization;
 use App\Services\Materialization\DatasetMaterializer;
 use App\Services\Materialization\RollupBuilder;
@@ -15,6 +17,7 @@ use App\Support\Json;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\Auth;
 
 /**
  * A semantic model ("dataset") over one data source: tables + joins +
@@ -158,10 +161,11 @@ class Dataset extends Model
     }
 
     /** Wire payload — mirrors frontend/src/features/datasets/types.ts Dataset. */
-    public function toApiArray(): array
+    public function toApiArray(?bool $accelerationAllowedForPage = null): array
     {
         return [
             'ulid' => $this->ulid,
+            'permissions' => app(AccessPolicy::class)->permissionsFor(Auth::user(), $this),
             'name' => $this->name,
             'slug' => $this->slug,
             'description' => $this->description,
@@ -177,7 +181,7 @@ class Dataset extends Model
             // Persistence state + freshness. Always present (an unconfigured
             // dataset reports mode "off") so the UI never has to branch on a
             // missing key to decide whether to draw the badge.
-            'materialization' => DatasetMaterialization::of($this)->toApiArray(),
+            'materialization' => app(AccelerationAccess::class)->materialization($this, $accelerationAllowedForPage),
             // Governance: the star/pin state travels WITH the object, never as
             // a second round trip per card (see HasGovernance).
             'verification' => $this->verificationArray(),

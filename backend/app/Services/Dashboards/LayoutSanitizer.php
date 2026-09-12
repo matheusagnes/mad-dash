@@ -2,6 +2,7 @@
 
 namespace App\Services\Dashboards;
 
+use App\Services\Semantic\FilterCompiler;
 use App\Support\CssColor;
 
 /**
@@ -425,7 +426,7 @@ class LayoutSanitizer
             if (is_string($binding['field'] ?? null) && preg_match(self::IDENTIFIER_REGEX, $binding['field']) === 1) {
                 $clean['field'] = $binding['field'];
             }
-            if (is_string($binding['op'] ?? null) && preg_match('/^[a-z_]{1,32}$/', $binding['op']) === 1) {
+            if (is_string($binding['op'] ?? null) && (preg_match('/^[a-z_]{1,32}$/', $binding['op']) === 1 || in_array($binding['op'], FilterCompiler::OPS, true))) {
                 $clean['op'] = $binding['op'];
             }
             if (is_string($binding['param'] ?? null) && preg_match(self::IDENTIFIER_REGEX, $binding['param']) === 1) {

@@ -1,7 +1,6 @@
 /**
  * Declarative viz registry — one VizMeta per backend-supported block type
- * (BlockBuilder::TYPES). Drives the VizTypeSwitcher (all types ALWAYS
- * visible; incompatible ones dim to 35% with the accepts() reason), the
+ * (BlockBuilder::TYPES). Drives the VizTypeSwitcher recommendations and complete gallery, the
  * mapping wells arity and the display-type defaults.
  *
  * Family switching (same `shape`) is Tier B: pure client-side conversion via
@@ -51,7 +50,8 @@ function arityAccepts(meta: Pick<VizMeta, 'dims' | 'metrics' | 'temporalDim'>) {
   return (mapping: WellMapping, columns: ResultColumn[] = []): VizAccept => {
     const dimCount = mapping.labelCol ? 1 : 0;
     const metricCount = mapping.valueCols.length;
-    if (dimCount < meta.dims.min) return { ok: false, reasonKey: 'builder:viz.reasons.needDimension' };
+    if (dimCount < meta.dims.min)
+      return { ok: false, reasonKey: 'builder:viz.reasons.needDimension' };
     if (metricCount < meta.metrics.min) {
       // ≥2 is a different sentence from "at least one" — combo/scatter fill
       // two wells from the metric list and cannot do it with one column.
@@ -116,10 +116,16 @@ export const VIZ_REGISTRY: readonly VizMeta[] = [
   // out. Same family as bar/funnel, so switching in and out is Tier B; the
   // 'ratio' default makes a freshly picked stages block read correctly at
   // once (an annotation-less staircase looks broken).
-  meta('stages', ChartNoAxesGantt, { min: 1, max: 1 }, { min: 1, max: 1 }, {
-    annotate: 'ratio',
-    widthMode: 'ladder',
-  }),
+  meta(
+    'stages',
+    ChartNoAxesGantt,
+    { min: 1, max: 1 },
+    { min: 1, max: 1 },
+    {
+      annotate: 'ratio',
+      widthMode: 'ladder',
+    },
+  ),
   meta('list', List, { min: 1, max: 1 }, { min: 0, max: 1 }),
   meta('progress', ChartBar, { min: 1, max: 1 }, { min: 1, max: 1 }),
   // x and y both come out of the metric well; the dimension names the points.

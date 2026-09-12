@@ -4,11 +4,7 @@
 // LayoutSanitizer) and explicit bindings live on the LAYOUT item as
 // {filterKey: {target: 'field'|'param'|'ignore', field?, op?, param?}}
 // instead of on the filter def.
-import type {
-  DashboardFilterDef,
-  LayoutItem,
-  WidgetParamDef,
-} from '../types';
+import type { DashboardFilterDef, LayoutItem, WidgetParamDef } from '../types';
 
 /** Session value shape for filters (key → applied value). */
 export type FilterValues = Record<string, string>;
@@ -17,7 +13,7 @@ export type FilterValues = Record<string, string>;
 export function defaultValueOf(def: DashboardFilterDef): string {
   const raw = def.default;
   if (raw === undefined) return '';
-  if (Array.isArray(raw)) return raw.map(String).join(',');
+  if (Array.isArray(raw)) return raw.map(String).join(def.type === 'date_range' ? '..' : ',');
   return String(raw);
 }
 
@@ -64,7 +60,7 @@ export function effectiveFilterDefs(
  * ignores undeclared names, so always sending is safe and independent of any
  * widget param metadata cache). Bindings with target 'ignore' skip the
  * widget; 'field' bindings are compiled server-side from the `dash` context
- * (model widgets, M2+), so no param is sent for them either.
+ * through dashboardFiltersForWidget, separately from SQL params.
  */
 export function paramsForWidget(
   defs: DashboardFilterDef[],
@@ -137,4 +133,30 @@ export function stableParamsKey(params: Record<string, string>): string {
   const keys = Object.keys(params).sort();
   if (keys.length === 0) return '';
   return JSON.stringify(Object.fromEntries(keys.map((k) => [k, params[k]])));
+}
+
+/** Dashboard names travel separately; the server resolves fields and SQL parameters. */
+export function dashboardFiltersForWidget(
+  defs: DashboardFilterDef[],
+  filterValues: FilterValues,
+  item: LayoutItem,
+): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const def of defs) {
+    if (item.bindings?.[def.key]?.target === 'ignore') continue;
+    if (!Object.hasOwn(filterValues, def.key) && def.default === undefined) continue;
+    // Explicit empty values are retained so clearing a default is meaningful.
+    out[def.key] = filterValues[def.key] ?? defaultValueOf(def);
+  }
+  return out;
+}
+
+/** Include field selections in request identity without changing param-only keys. */
+export function renderParamsKey(
+  params: Record<string, string>,
+  filters: Record<string, string>,
+): string {
+  return Object.keys(filters).length === 0
+    ? stableParamsKey(params)
+    : JSON.stringify([stableParamsKey(params), stableParamsKey(filters)]);
 }

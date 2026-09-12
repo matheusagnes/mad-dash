@@ -63,6 +63,15 @@ function renderSections(ui: ReactElement) {
 }
 
 describe('HomeGovernanceSections', () => {
+  it('shows shared items only once on the dedicated home and omits emptied sections', async () => {
+    const shared = card('Receita', { pinned: true, favorite: true });
+    home = { pinned: [shared], favorites: [shared], recents: [shared, card('Pedidos')] };
+    renderSections(<HomeGovernanceSections deduplicate />);
+    expect(await screen.findByText('Receita')).toBeInTheDocument();
+    expect(screen.getAllByText('Receita')).toHaveLength(1);
+    expect(screen.getByText('Pedidos')).toBeInTheDocument();
+    expect(screen.queryByText('Favoritos')).not.toBeInTheDocument();
+  });
   it('renders nothing at all when the workspace has none of the three', async () => {
     home = { pinned: [], favorites: [], recents: [] };
     const { container } = renderSections(<HomeGovernanceSections />);

@@ -259,6 +259,7 @@ class OrganizationInvitationTest extends TestCase
 
     public function test_accepting_signed_out_creates_the_account_with_the_invited_role(): void
     {
+        config()->set('mad-dash.auth.registration_enabled', false);
         $organization = Organization::create(['name' => 'Acme', 'slug' => 'acme-accept']);
         $invitation = $this->makeInvitation($organization, 'joiner@example.com', ['role' => 'editor']);
 

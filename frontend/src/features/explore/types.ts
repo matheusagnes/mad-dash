@@ -92,11 +92,7 @@ export interface ExploreLimitStep {
 }
 
 export type ExploreStep =
-  | ExploreFilterStep
-  | ExploreGroupStep
-  | ExploreAggregateStep
-  | ExploreSortStep
-  | ExploreLimitStep;
+  ExploreFilterStep | ExploreGroupStep | ExploreAggregateStep | ExploreSortStep | ExploreLimitStep;
 
 /** A step before the store mints its id. Spelled out per member because
  *  `Omit` over a union collapses to the keys they share. */

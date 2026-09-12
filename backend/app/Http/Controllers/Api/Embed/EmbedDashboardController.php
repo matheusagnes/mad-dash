@@ -6,6 +6,7 @@ use App\Http\Controllers\ApiController;
 use App\Models\Dashboard;
 use App\Models\Organization;
 use App\Models\UsageEvent;
+use App\Services\Dashboards\DashboardFilterResolver;
 use App\Services\Dashboards\LayoutDoc;
 use App\Services\Embed\EmbedScopeGuard;
 use App\Services\Usage\UsageRecorder;
@@ -21,7 +22,7 @@ use Illuminate\Http\Request;
  * bindings), filter definitions and per-widget metadata {ulid, name, kind}.
  * Widget SPECS, dataset definitions and anything connection-shaped never
  * leave the server on this channel. Filters whose key is locked by the token
- * carry `locked: true` so the embed UI renders them read-only; meta.allow
+ * carry `locked: true`, as do keys outside allow[], so the UI renders them read-only; meta.allow
  * lists the adjustable param keys.
  */
 class EmbedDashboardController extends ApiController
@@ -39,14 +40,9 @@ class EmbedDashboardController extends ApiController
         $version = $this->guard->resolveVersion($context);
         $snapshot = $version->snapshot ?? [];
 
-        $locked = array_keys($context->lockedParams);
-        $filters = array_map(function ($filter) use ($locked) {
-            if (is_array($filter) && in_array($filter['key'] ?? null, $locked, true)) {
-                $filter['locked'] = true;
-            }
-
-            return $filter;
-        }, is_array($snapshot['filters'] ?? null) ? $snapshot['filters'] : []);
+        $filters = app(DashboardFilterResolver::class)->describe(
+            $snapshot, $context->allowedParams, $context->lockedParams,
+        );
 
         $widgets = [];
         foreach (is_array($snapshot['widgets'] ?? null) ? $snapshot['widgets'] : [] as $ulid => $widget) {

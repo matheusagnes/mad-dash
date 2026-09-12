@@ -89,7 +89,7 @@ describe('model-store', () => {
       label: 'BR orders',
       agg: 'count',
       field: '*',
-      filter: [{ field: 'country', op: 'eq', value: 'BR' }],
+      filter: [{ field: 'country', op: '=', value: 'BR' }],
     });
 
     useModelStore.getState().removeTable('customers');

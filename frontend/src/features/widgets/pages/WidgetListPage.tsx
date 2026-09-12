@@ -15,6 +15,7 @@ import { MoveToCollectionMenu } from '@/features/collections/components/MoveToCo
 import { FavoriteStar } from '@/features/governance/components/FavoriteStar';
 import { GovernanceFilters } from '@/features/governance/components/GovernanceFilters';
 import { GovernanceMenuItems } from '@/features/governance/components/GovernanceMenuItems';
+import { useCurrentRole } from '@/features/organizations/queries';
 import { useDatasets } from '@/features/datasets/queries';
 import { useDatasources } from '@/features/datasources/queries';
 import { HelpHint } from '@/features/help/components/HelpHint';
@@ -52,7 +53,7 @@ import { Skeleton } from '@/shared/ui/skeleton';
 import { useDeleteWidget, useWidgets } from '../queries';
 import type { WidgetKind, WidgetSummary } from '../types';
 
-function KindChooserDialog({
+export function KindChooserDialog({
   open,
   onOpenChange,
 }: {
@@ -63,11 +64,12 @@ function KindChooserDialog({
   const navigate = useNavigate();
   const datasources = useDatasources();
   const datasets = useDatasets();
-  const [kind, setKind] = useState<WidgetKind>('sql');
+  const [kind, setKind] = useState<WidgetKind | 'visual'>('visual');
   const [dataSource, setDataSource] = useState<string>('');
   const [dataset, setDataset] = useState<string>('');
 
-  const kinds: Array<{ id: WidgetKind; enabled: boolean }> = [
+  const kinds: Array<{ id: WidgetKind | 'visual'; enabled: boolean }> = [
+    { id: 'visual', enabled: true },
     { id: 'sql', enabled: true },
     { id: 'model', enabled: true },
     { id: 'pivot', enabled: true },
@@ -75,12 +77,14 @@ function KindChooserDialog({
 
   // model AND pivot compile against a dataset; only sql picks a connection.
   const needsDataset = kind === 'model' || kind === 'pivot';
-  const canStart = needsDataset ? dataset !== '' : dataSource !== '';
+  const canStart = kind === 'visual' || (needsDataset ? dataset !== '' : dataSource !== '');
   const start = () =>
     void navigate(
-      needsDataset
-        ? `/widgets/new?kind=${kind}&dataset=${dataset}`
-        : `/widgets/new?kind=${kind}&datasource=${dataSource}`,
+      kind === 'visual'
+        ? '/explore?new=1'
+        : needsDataset
+          ? `/widgets/new?kind=${kind}&dataset=${dataset}`
+          : `/widgets/new?kind=${kind}&datasource=${dataSource}`,
     );
 
   return (
@@ -90,7 +94,7 @@ function KindChooserDialog({
           <DialogTitle>{t('chooser.title')}</DialogTitle>
           <DialogDescription>{t('chooser.description')}</DialogDescription>
         </DialogHeader>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-2 gap-2">
           {kinds.map(({ id, enabled }) => (
             <button
               key={id}
@@ -132,7 +136,7 @@ function KindChooserDialog({
               </p>
             )}
           </>
-        ) : (
+        ) : kind === 'sql' ? (
           <Select value={dataSource} onValueChange={setDataSource}>
             <SelectTrigger aria-label={t('chooser.datasource')}>
               <SelectValue placeholder={t('chooser.pickDatasource')} />
@@ -145,7 +149,7 @@ function KindChooserDialog({
               ))}
             </SelectContent>
           </Select>
-        )}
+        ) : null}
         <DialogFooter>
           <Button disabled={!canStart} onClick={start}>
             {t('chooser.start')}
@@ -158,26 +162,30 @@ function KindChooserDialog({
 
 function WidgetCard({
   widget,
+  canEdit,
   onDelete,
 }: {
   widget: WidgetSummary;
+  canEdit: boolean;
   onDelete: (widget: WidgetSummary) => void;
 }) {
   const { t } = useTranslation('builder');
   const { t: tCommon } = useTranslation('common');
   return (
-    <Card className="group relative transition-shadow hover:shadow-md">
+    <Card className="group relative min-w-0 transition-shadow hover:shadow-md">
       <Link
-        to={`/widgets/${widget.ulid}/edit`}
+        to={canEdit ? `/widgets/${widget.ulid}/edit` : `/widgets/${widget.ulid}`}
         className="absolute inset-0"
         aria-label={widget.name}
       />
       <CardHeader className="flex flex-row items-start justify-between gap-2 space-y-0 pb-2">
-        <CardTitle className="text-base">{widget.name}</CardTitle>
-        <Badge variant="secondary">{t(`kinds.${widget.kind}`)}</Badge>
+        <CardTitle className="min-w-0 flex-1 break-words text-base">{widget.name}</CardTitle>
+        <Badge variant="secondary" className="shrink-0">
+          {t(`kinds.${widget.kind}`)}
+        </Badge>
       </CardHeader>
-      <CardContent className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-        <span className="flex min-w-0 items-center gap-1">
+      <CardContent className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+        <span className="flex min-w-0 basis-full items-center gap-1">
           <Database aria-hidden className="h-3 w-3 shrink-0" />
           <span className="truncate">{widget.dataSource?.name ?? '—'}</span>
         </span>
@@ -198,32 +206,38 @@ function WidgetCard({
           name={widget.name}
           favorite={Boolean(widget.favorite)}
         />
-        <MoveToCollectionMenu
-          kind="widgets"
-          ulid={widget.ulid}
-          current={widget.collection}
-          label={tCommon('actions')}
-        >
-          <GovernanceMenuItems type="widget" ulid={widget.ulid} pinned={Boolean(widget.pinned)} />
-        </MoveToCollectionMenu>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="relative z-10 h-7 w-7 opacity-0 transition-opacity group-hover:opacity-100"
-          aria-label={t('list.delete', { name: widget.name })}
-          onClick={(e) => {
-            e.preventDefault();
-            onDelete(widget);
-          }}
-        >
-          <Trash2 aria-hidden className="h-3.5 w-3.5" />
-        </Button>
+        {canEdit && (
+          <MoveToCollectionMenu
+            kind="widgets"
+            ulid={widget.ulid}
+            current={widget.collection}
+            label={tCommon('actions')}
+          >
+            <GovernanceMenuItems type="widget" ulid={widget.ulid} pinned={Boolean(widget.pinned)} />
+          </MoveToCollectionMenu>
+        )}
+        {canEdit && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="relative z-10 h-7 w-7 opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100"
+            aria-label={t('list.delete', { name: widget.name })}
+            onClick={(e) => {
+              e.preventDefault();
+              onDelete(widget);
+            }}
+          >
+            <Trash2 aria-hidden className="h-3.5 w-3.5" />
+          </Button>
+        )}
       </CardContent>
     </Card>
   );
 }
 
 export function WidgetListPage() {
+  const { role } = useCurrentRole();
+  const canEdit = role !== null && role !== 'viewer';
   const { t } = useTranslation('builder');
   const { t: tCommon } = useTranslation('common');
   const { t: tErrors } = useTranslation('errors');
@@ -246,7 +260,7 @@ export function WidgetListPage() {
   const deleteWidget = useDeleteWidget();
 
   // Keyboard: `c` opens the kind chooser while this screen is mounted.
-  useShortcutAction('create', () => setChooserOpen(true));
+  useShortcutAction('create', () => setChooserOpen(true), canEdit);
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
@@ -259,10 +273,12 @@ export function WidgetListPage() {
           </h1>
           <p className="text-sm text-muted-foreground">{t('subtitle')}</p>
         </div>
-        <Button onClick={() => setChooserOpen(true)}>
-          <Plus aria-hidden className="h-4 w-4" />
-          {t('new')}
-        </Button>
+        {canEdit && (
+          <Button onClick={() => setChooserOpen(true)}>
+            <Plus aria-hidden className="h-4 w-4" />
+            {t('new')}
+          </Button>
+        )}
       </header>
 
       <CollectionChips kind="widgets" value={collection} onChange={setCollection} />
@@ -324,12 +340,14 @@ export function WidgetListPage() {
           ) : (
             <EmptyState
               icon={ChartColumn}
-              title={t('empty.title')}
-              description={t('empty.description')}
-              hint={tHelp('empty.widgets.hint')}
+              title={canEdit ? t('empty.title') : tCommon('readerEmpty.title')}
+              description={canEdit ? t('empty.description') : tCommon('readerEmpty.description')}
+              hint={canEdit ? tHelp('empty.widgets.hint') : undefined}
               action={
                 <>
-                  <Button onClick={() => setChooserOpen(true)}>{t('empty.action')}</Button>
+                  {canEdit && (
+                    <Button onClick={() => setChooserOpen(true)}>{t('empty.action')}</Button>
+                  )}
                   {/* Nothing to chart yet usually means nothing has been
                       modelled yet — the browser is the shortest way out. */}
                   <Button variant="outline" asChild>
@@ -344,12 +362,17 @@ export function WidgetListPage() {
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {query.data.widgets.map((widget) => (
-              <WidgetCard key={widget.ulid} widget={widget} onDelete={setPendingDelete} />
+              <WidgetCard
+                key={widget.ulid}
+                canEdit={canEdit && widget.permissions?.canEdit !== false}
+                widget={widget}
+                onDelete={setPendingDelete}
+              />
             ))}
           </div>
         ))}
 
-      <KindChooserDialog open={chooserOpen} onOpenChange={setChooserOpen} />
+      {canEdit && <KindChooserDialog open={chooserOpen} onOpenChange={setChooserOpen} />}
 
       <AlertDialog
         open={pendingDelete !== null}

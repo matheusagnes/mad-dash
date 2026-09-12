@@ -1,6 +1,6 @@
-import { defineConfig, type Plugin } from 'vite'
-import react from '@vitejs/plugin-react'
-import path from 'node:path'
+import { defineConfig, type Plugin } from 'vite';
+import react from '@vitejs/plugin-react';
+import path from 'node:path';
 
 /**
  * Dev-server rewrite for public dashboard links.
@@ -18,18 +18,23 @@ function publicLinkRewrite(): Plugin {
     name: 'md-public-link-rewrite',
     configureServer(server) {
       server.middlewares.use((req, _res, next) => {
-        if (req.url && /^\/p\/[^/?#]+/.test(req.url)) req.url = '/public.html'
-        next()
-      })
+        if (req.url && /^\/p\/[^/?#]+/.test(req.url)) req.url = '/public.html';
+        next();
+      });
     },
-  }
+  };
 }
 
 export default defineConfig({
   plugins: [react(), publicLinkRewrite()],
   resolve: {
+    dedupe: ['react', 'react-dom'],
     alias: {
       '@': path.resolve(import.meta.dirname, './src'),
+      '@mad-dash/react': path.resolve(
+        import.meta.dirname,
+        '../packages/mad-dash-react/src/index.ts',
+      ),
     },
   },
   // react-grid-layout embeds react-draggable, whose log() reads
@@ -61,23 +66,30 @@ export default defineConfig({
       },
       output: {
         manualChunks(id: string) {
-          if (!id.includes('node_modules')) return undefined
+          if (!id.includes('node_modules')) return undefined;
           // echarts (and its renderer zrender) is by far the largest dep —
           // keep it out of the shared vendor chunk so routes that never
           // render a chart never download it.
-          if (id.includes('echarts') || id.includes('zrender')) return 'echarts'
+          if (id.includes('echarts') || id.includes('zrender')) return 'echarts';
           // Everything else: let the bundler split per entry usage. A blanket
           // 'vendor' chunk would be SHARED by every HTML entry, dragging the
           // whole studio dep graph (react-grid-layout, monaco loader, radix,
           // router, TanStack…) into the embed iframe and the public page,
           // which only need react-dom/zustand/i18next (+fflate for the
           // embed's XLSX export; the public page has no export at all).
-          return undefined
+          return undefined;
         },
       },
     },
   },
   server: {
+    fs: {
+      allow: [
+        import.meta.dirname,
+        path.resolve(import.meta.dirname, '../packages/mad-dash-react/src'),
+        path.resolve(import.meta.dirname, '../examples/customer-portal'),
+      ],
+    },
     port: 7410,
     proxy: {
       // SAME-ORIGIN IN DEV, ON PURPOSE. The studio, the embed iframe and the
@@ -98,4 +110,4 @@ export default defineConfig({
       },
     },
   },
-})
+});

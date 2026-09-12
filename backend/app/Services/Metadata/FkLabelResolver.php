@@ -4,12 +4,15 @@ namespace App\Services\Metadata;
 
 use App\Models\DataSource;
 use App\Models\User;
+use App\Services\Access\RowAccessResolver;
+use App\Services\Access\RowQueryPermit;
 use App\Services\Browse\ColumnTypes;
 use App\Services\DatabaseManager\QueryRunner;
 use App\Services\Query\ResultLimiter;
 use App\Services\Query\ResultNormalizer;
 use App\Services\Query\SqlGuard;
 use App\Services\Semantic\HeadlessConnectionFactory;
+use App\Services\Semantic\ScopedTableCompiler;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -210,11 +213,16 @@ class FkLabelResolver
         try {
             $this->guard->validate($sql, $dataSource->engine);
 
+            $rowAccess = app(RowAccessResolver::class)->resolve($dataSource, ['user' => $user]);
+            $compiled = $rowAccess === null ? null : (new ScopedTableCompiler($dataSource->engine, $dataSource->server_version))
+                ->labels($rowAccess->scope, $target['table'], $target['keyColumn'], $target['labelColumn'], $values);
+
             $result = $this->runner->run(
                 $dataSource,
-                $this->limiter->wrap($sql, count($values)),
-                array_values($values),
-                ['source' => 'fk_remap', 'user_id' => $user?->id],
+                $compiled?->sql ?? $this->limiter->wrap($sql, count($values)),
+                $compiled?->bindings ?? array_values($values),
+                ['source' => 'fk_remap', 'user_id' => $user?->id, 'user' => $user,
+                    'row_permit' => $rowAccess === null ? null : RowQueryPermit::issue($rowAccess, $compiled)],
             );
         } catch (Throwable $e) {
             // Presentation only: a failed remap degrades to raw ids.

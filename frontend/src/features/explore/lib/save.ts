@@ -63,7 +63,13 @@ export function adhocDefinition(table: SchemaTable): DatasetDefinition {
     }
   }
 
-  return { primary: ALIAS, tables: [{ alias: ALIAS, name: table.name }], joins: [], fields, metrics };
+  return {
+    primary: ALIAS,
+    tables: [{ alias: ALIAS, name: table.name }],
+    joins: [],
+    fields,
+    metrics,
+  };
 }
 
 /**

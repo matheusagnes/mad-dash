@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useCurrentRole } from '@/features/organizations/queries';
 import { useNavigate } from 'react-router';
 import { SUBJECT_ICONS } from '@/features/governance/icons';
 import { usePaletteGovernance } from '@/features/governance/queries';
@@ -54,12 +55,12 @@ const GROUP_ICONS: Record<SearchGroup, typeof Search> = {
  * searching for it. Collections have no page of their own, so they open the
  * dashboards list already narrowed to that folder.
  */
-function hrefFor(group: SearchGroup, hit: SearchHit): string {
+function hrefFor(group: SearchGroup, hit: SearchHit, canEdit: boolean): string {
   switch (group) {
     case 'dashboards':
       return `/dashboards/${hit.ulid}`;
     case 'widgets':
-      return `/widgets/${hit.ulid}/edit`;
+      return `/widgets/${hit.ulid}${canEdit ? '/edit' : ''}`;
     case 'datasets':
       return `/models/${hit.ulid}`;
     case 'datasources':
@@ -108,10 +109,12 @@ function GovernanceGroup({
   heading,
   cards,
   onNavigate,
+  canEdit,
 }: {
   heading: string;
   cards: GovernanceCard[];
   onNavigate: (href: string) => void;
+  canEdit: boolean;
 }) {
   if (cards.length === 0) return null;
 
@@ -123,7 +126,13 @@ function GovernanceGroup({
           <CommandItem
             key={`gov:${card.type}:${card.ulid}`}
             value={`gov:${card.type}:${card.ulid}`}
-            onSelect={() => onNavigate(hrefForSubject(card.type, card.ulid))}
+            onSelect={() =>
+              onNavigate(
+                card.type === 'widget' && !canEdit
+                  ? `/widgets/${card.ulid}`
+                  : hrefForSubject(card.type, card.ulid),
+              )
+            }
           >
             <Icon className="shrink-0 text-muted-foreground" />
             <span className="min-w-0 flex-1">
@@ -143,6 +152,8 @@ function GovernanceGroup({
 }
 
 function PaletteBody({ onNavigate }: { onNavigate: (href: string) => void }) {
+  const { role } = useCurrentRole();
+  const canEdit = role !== null && role !== 'viewer';
   const { t } = useTranslation('common');
   const { t: tAll } = useTranslation();
   const { t: tGovernance } = useTranslation('governance');
@@ -185,6 +196,7 @@ function PaletteBody({ onNavigate }: { onNavigate: (href: string) => void }) {
     hint: tAll(action.hintKey),
   })).filter(
     (action) =>
+      (canEdit || action.href !== '/explore') &&
       typed !== '' &&
       (action.label.toLowerCase().includes(typed) || action.hint.toLowerCase().includes(typed)),
   );
@@ -226,11 +238,13 @@ function PaletteBody({ onNavigate }: { onNavigate: (href: string) => void }) {
           heading={tGovernance('palette.favorites')}
           cards={favorites}
           onNavigate={onNavigate}
+          canEdit={canEdit}
         />
         <GovernanceGroup
           heading={tGovernance('palette.recents')}
           cards={recents}
           onNavigate={onNavigate}
+          canEdit={canEdit}
         />
 
         {tooShort && favorites.length === 0 && recents.length === 0 ? (
@@ -274,7 +288,7 @@ function PaletteBody({ onNavigate }: { onNavigate: (href: string) => void }) {
                     <CommandItem
                       key={`${group}:${hit.ulid}`}
                       value={`${group}:${hit.ulid}`}
-                      onSelect={() => onNavigate(hrefFor(group, hit))}
+                      onSelect={() => onNavigate(hrefFor(group, hit, canEdit))}
                     >
                       <Icon aria-hidden className="shrink-0 text-muted-foreground" />
                       <span className="min-w-0 flex-1">

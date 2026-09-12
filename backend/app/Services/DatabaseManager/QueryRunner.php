@@ -2,9 +2,13 @@
 
 namespace App\Services\DatabaseManager;
 
+use App\Exceptions\ApiException;
 use App\Models\DataSource;
 use App\Models\QueryRun;
+use App\Services\Access\RowAccessResolver;
+use App\Services\Access\RowConnectionPolicy;
 use App\Services\DatabaseManager\Transport\TransportFactory;
+use App\Support\ErrorCodes;
 use Illuminate\Support\Carbon;
 use Throwable;
 
@@ -30,6 +34,7 @@ class QueryRunner
     /** Executes SQL with positional bindings and writes the audit row. */
     public function run(DataSource $dataSource, string $sql, array $bindings = [], array $context = []): array
     {
+        app(RowAccessResolver::class)->assertQuery($dataSource, $sql, $bindings, $context);
         $this->guard($dataSource);
         $transport = $this->factory->make($dataSource);
 
@@ -49,6 +54,7 @@ class QueryRunner
     /** Execution plan (EXPLAIN). Audited like any other client-db touch. */
     public function explain(DataSource $dataSource, string $sql, array $context = []): array
     {
+        app(RowAccessResolver::class)->assertUnrestricted($dataSource, $context);
         $this->guard($dataSource);
         $transport = $this->factory->make($dataSource);
 
@@ -68,12 +74,20 @@ class QueryRunner
     /** Schema introspection (opens/closes the transport). */
     public function introspect(DataSource $dataSource, bool $withCounts = true, array $context = []): array
     {
+        $rowAccess = app(RowAccessResolver::class)->resolve($dataSource, $context);
+        if ($rowAccess !== null && $withCounts) {
+            throw new ApiException(ErrorCodes::AUTH_FORBIDDEN, 'Global row counts are not available under a row access policy.',
+                403, ['reason' => 'row_scope_schema_counts']);
+        }
         $this->guard($dataSource);
         $transport = $this->factory->make($dataSource);
 
         try {
             $start = microtime(true);
             $schema = $transport->introspect($withCounts);
+            if ($rowAccess !== null) {
+                $schema = SchemaMetadata::only($schema);
+            }
             $execMs = (int) round((microtime(true) - $start) * 1000);
             $this->audit($dataSource, '(introspect)', $context + ['source' => 'introspect'], 'ok', count($schema['tables'] ?? []), $execMs, null);
 
@@ -121,6 +135,7 @@ class QueryRunner
                 'dashboard_id' => $context['dashboard_id'] ?? null,
                 'dataset_id' => $context['dataset_id'] ?? null,
                 'source' => $context['source'],
+                'source_fingerprint' => app(RowConnectionPolicy::class)->fingerprint($dataSource),
                 'user_id' => $context['user_id'] ?? null,
                 'embed_jti' => $context['embed_jti'] ?? null,
                 'sql' => $sql,

@@ -21,6 +21,30 @@ export interface InsightOptions {
   drill: boolean;
 }
 
+export interface SubscriptionDelivery {
+  status: 'started' | 'accepted' | 'partial' | 'failed' | 'skipped';
+  startedAt: string;
+  finishedAt: string | null;
+  reason?:
+    | 'report'
+    | 'access'
+    | 'transport'
+    | 'completion'
+    | 'content'
+    | 'unpublished'
+    | 'no_destination'
+    | 'disabled_channels'
+    | null;
+  accepted?: number;
+  failed?: number;
+  skipped?: number;
+  renderedWidgets?: number;
+  unavailableWidgets?: number;
+  omittedWidgets?: number;
+  attachmentWarnings?: number;
+  version?: number;
+}
+
 export interface DashboardSubscription {
   ulid: string;
   mode: SubscriptionMode;
@@ -40,6 +64,8 @@ export interface DashboardSubscription {
   timezone: string;
   enabled: boolean;
   lastSentAt: string | null;
+  delivery?: SubscriptionDelivery | null;
+  needsAccessReview?: boolean;
   /** Server-computed next occurrence (ISO 8601, UTC). */
   nextRunAt: string;
   createdAt: string | null;
@@ -62,7 +88,26 @@ export interface SubscriptionPayload {
 
 export type AlertOperator = 'gt' | 'gte' | 'lt' | 'lte' | 'eq';
 
-export type AlertAggregation = 'first' | 'max' | 'min' | 'sum';
+export type AlertAggregation = 'first' | 'max' | 'min' | 'sum' | 'percent_change' | 'age_hours';
+
+export interface AlertEvaluation {
+  status: 'started' | 'quiet' | 'accepted' | 'partial' | 'failed' | 'unavailable' | 'skipped';
+  startedAt: string;
+  finishedAt: string | null;
+  reason?:
+    | 'query'
+    | 'access'
+    | 'transport'
+    | 'metric_unavailable'
+    | 'numeric_unavailable'
+    | 'percent_change_unavailable'
+    | 'data_age_unavailable'
+    | 'data_age_future'
+    | 'data_age_truncated';
+  accepted?: number;
+  failed?: number;
+  skipped?: number;
+}
 
 export interface WidgetAlert {
   ulid: string;
@@ -77,7 +122,9 @@ export interface WidgetAlert {
   cooldownMinutes: number;
   enabled: boolean;
   lastTriggeredAt: string | null;
+  needsAccessReview?: boolean;
   lastValue: number | null;
+  evaluation?: AlertEvaluation | null;
   createdAt: string | null;
   updatedAt: string | null;
 }
@@ -91,6 +138,32 @@ export interface AlertPayload {
   channels: string[];
   cooldownMinutes: number;
   enabled?: boolean;
+}
+
+export type AlertCondition = Pick<
+  AlertPayload,
+  'metricPath' | 'aggregation' | 'operator' | 'threshold'
+>;
+
+export interface AlertPreview {
+  metrics: string[];
+  dateMetrics?: string[];
+  freshness?: { latestAt: string; evaluatedAt: string; unit: 'hours' };
+  status: 'metrics' | 'ready' | 'unavailable';
+  evaluatedAt: string;
+  generatedAt: string | null;
+  materializedAt: string | null;
+  truncated: boolean;
+  value?: number;
+  conditionMet?: boolean;
+  comparison?: { previous: number; current: number; from: string; to: string };
+  reason?:
+    | 'metric_unavailable'
+    | 'percent_change_unavailable'
+    | 'numeric_unavailable'
+    | 'data_age_unavailable'
+    | 'data_age_future'
+    | 'data_age_truncated';
 }
 
 // ---- notification channels -------------------------------------------------
@@ -156,6 +229,13 @@ export interface ChannelTestResult {
 export const SCHEDULE_KINDS: ScheduleKind[] = ['daily', 'weekly', 'monthly'];
 export const SUBSCRIPTION_MODES: SubscriptionMode[] = ['digest', 'insight'];
 export const ALERT_OPERATORS: AlertOperator[] = ['gt', 'gte', 'lt', 'lte', 'eq'];
-export const ALERT_AGGREGATIONS: AlertAggregation[] = ['first', 'max', 'min', 'sum'];
+export const ALERT_AGGREGATIONS: AlertAggregation[] = [
+  'first',
+  'max',
+  'min',
+  'sum',
+  'percent_change',
+  'age_hours',
+];
 export const CHANNEL_TYPES: ChannelType[] = ['email', 'slack', 'webhook'];
 export const ATTACHMENT_FORMATS: AttachmentFormat[] = ['csv', 'xlsx'];

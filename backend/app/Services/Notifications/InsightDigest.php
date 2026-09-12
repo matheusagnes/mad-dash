@@ -49,6 +49,8 @@ class InsightDigest
         array $widgets,
         array $filters,
         bool $drillEnabled = true,
+        array $context = [],
+        ?\Closure $beforeNarrate = null,
     ): InsightReport {
         $findings = array_merge(
             $this->detector->detect($widgets),
@@ -71,9 +73,10 @@ class InsightDigest
         }
 
         $drills = $drillEnabled && $findings !== []
-            ? $this->driller->drill($version, $findings, $blocks, $filters)
+            ? $this->driller->drill($version, $findings, $blocks, $filters, $context)
             : [];
 
+        $beforeNarrate?->__invoke();
         $narrative = $this->narrator->narrate($organizationId, $dashboardName, $findings, $drills);
 
         return new InsightReport(
@@ -145,7 +148,7 @@ class InsightDigest
             }
 
             try {
-                $value = $this->alerts->value(
+                $reading = $this->alerts->reading(
                     $widget['block'],
                     (string) $alert->metric_path,
                     (string) $alert->aggregation,
@@ -155,6 +158,7 @@ class InsightDigest
                 continue;
             }
 
+            $value = $reading['value'];
             if (! $this->alerts->crosses($value, (string) $alert->operator, (float) $alert->threshold)) {
                 continue;
             }
@@ -167,6 +171,7 @@ class InsightDigest
                 'threshold' => (float) $alert->threshold,
                 'value' => $value,
                 'aggregation' => (string) $alert->aggregation,
+                ...(isset($reading['comparison']) ? ['comparison' => $reading['comparison']] : []),
             ];
         }
 

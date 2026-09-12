@@ -43,6 +43,7 @@ class DataSourceController extends ApiController
         $dataSource = $this->writer->create(
             $this->validated($request, creating: true),
             $request->user()->id,
+            $request->user(),
         );
 
         return $this->created($dataSource->toSafeArray());
@@ -58,6 +59,7 @@ class DataSourceController extends ApiController
         $dataSource = $this->writer->update(
             $this->find($request, $datasource),
             $this->validated($request, creating: false),
+            $request->user(),
         );
 
         return $this->ok($dataSource->toSafeArray());

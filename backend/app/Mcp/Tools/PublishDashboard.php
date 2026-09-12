@@ -37,6 +37,7 @@ class PublishDashboard extends McpTool
         $dashboard = $this->dashboardQuery()
             ->where('ulid', (string) $request->get('dashboardUlid'))
             ->firstOrFail();
+        $this->access()->assertResourceEditable($this->toolUser(), $dashboard);
 
         $result = app(DashboardPublisher::class)->publish(
             $dashboard,

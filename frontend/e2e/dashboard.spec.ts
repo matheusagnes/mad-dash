@@ -42,6 +42,11 @@ test('open Sales Demo, filter by country, export XLSX', async ({ page }) => {
   await expect(page.getByText('Revenue by month')).toBeVisible();
   const download = page.waitForEvent('download');
   // exact: the per-cell "Export PNG" buttons would otherwise match too.
-  await page.getByRole('button', { name: 'Export', exact: true }).click();
+  await page
+    .locator('header')
+    .filter({ has: page.getByRole('heading', { name: 'Sales Demo', exact: true }) })
+    .getByRole('button', { name: 'More actions', exact: true })
+    .click();
+  await page.getByRole('menuitem', { name: 'Export Excel', exact: true }).click();
   expect((await download).suggestedFilename()).toMatch(/\.xlsx$/);
 });

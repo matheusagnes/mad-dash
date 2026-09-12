@@ -10,7 +10,9 @@ use App\Services\Dashboards\DrillDownResolver;
 use App\Services\Dashboards\SpecSourceResolver;
 use App\Services\Embed\EmbedScopeGuard;
 use App\Services\Usage\UsageRecorder;
+use App\Services\Widgets\ReaderNotes;
 use App\Services\Widgets\WidgetRenderer;
+use App\Support\DashboardFilterInput;
 use App\Support\EmbedContext;
 use App\Support\ErrorCodes;
 use Illuminate\Http\JsonResponse;
@@ -55,13 +57,10 @@ class EmbedWidgetRenderController extends ApiController
 
         $frozen = $this->resolver->freeze($model, $version);
 
-        // Only allow-listed request params survive; locked params win LAST.
-        $params = array_merge(
-            array_intersect_key($this->params($request), array_flip($context->allowedParams)),
-            $context->lockedParams,
-        );
-
-        $result = $this->renderer->render($frozen, $params, [
+        $result = $this->renderer->render($frozen, $this->params($request), [
+            'dashboard_filter_values' => DashboardFilterInput::read($request),
+            'dashboard_allowed_keys' => $context->allowedParams,
+            'dashboard_locked_values' => $context->lockedParams,
             'source' => 'embed',
             'dashboard_id' => $context->dashboardId,
             'embed_jti' => $context->jti,
@@ -96,6 +95,8 @@ class EmbedWidgetRenderController extends ApiController
         if ($resolved['warnings'] !== []) {
             $meta['warnings'] = [...(array) ($meta['warnings'] ?? []), ...$resolved['warnings']];
         }
+
+        $meta['readerNotes'] = ReaderNotes::forWidget($frozen);
 
         return $this->ok(
             [

@@ -5,6 +5,8 @@ import {
   effectiveFilterDefs,
   filterTargetsWidget,
   paramsForWidget,
+  dashboardFiltersForWidget,
+  renderParamsKey,
   stableParamsKey,
 } from './params';
 
@@ -84,7 +86,7 @@ describe('paramsForWidget', () => {
     expect(paramsForWidget(defs, { country: 'US' }, bound)).toEqual({ country_code: 'US' });
   });
 
-  it('skips ignore bindings and field bindings (server-side, M2+)', () => {
+  it('keeps ignored and field-bound values out of SQL parameters', () => {
     const bound = item('w1', {
       country: { target: 'ignore' },
       q: { target: 'field', field: 'name' },
@@ -124,4 +126,69 @@ describe('stableParamsKey', () => {
     expect(stableParamsKey({})).toBe('');
     expect(stableParamsKey({ a: '1' })).not.toBe(stableParamsKey({ a: '2' }));
   });
+});
+
+describe('field binding request identity', () => {
+  it('keeps SQL parameter names separate and includes empty/default field selections', () => {
+    const defs = [{ key: 'country', label: 'Country', type: 'text' as const, default: 'BR' }];
+    const bound = {
+      widget: 'w1',
+      x: 0,
+      y: 0,
+      w: 12,
+      h: 4,
+      bindings: {
+        country: { target: 'field' as const, field: 'country' },
+      },
+    };
+    expect(paramsForWidget(defs, { country: 'JP' }, bound)).toEqual({});
+    expect(dashboardFiltersForWidget(defs, {}, bound)).toEqual({ country: 'BR' });
+    expect(dashboardFiltersForWidget(defs, { country: '' }, bound)).toEqual({ country: '' });
+    const br = renderParamsKey({ country: 'paid' }, dashboardFiltersForWidget(defs, {}, bound));
+    const jp = renderParamsKey(
+      { country: 'paid' },
+      dashboardFiltersForWidget(defs, { country: 'JP' }, bound),
+    );
+    expect(br).not.toBe(jp);
+    expect(renderParamsKey({ country: 'paid' }, {})).toBe(stableParamsKey({ country: 'paid' }));
+    expect(
+      dashboardFiltersForWidget(
+        defs,
+        { country: 'JP' },
+        {
+          ...bound,
+          bindings: {
+            country: { target: 'ignore' as const },
+          },
+        },
+      ),
+    ).toEqual({});
+  });
+});
+
+it('serializes a date-range default as calendar bounds rather than a multi-select', () => {
+  expect(
+    defaultValueOf({
+      key: 'period',
+      label: 'Period',
+      type: 'date_range',
+      default: ['2025-01-01', '2025-01-31'],
+    }),
+  ).toBe('2025-01-01..2025-01-31');
+});
+
+it('sends a mapped filter under its dashboard key and distinguishes absence from clearing', () => {
+  const defs = [{ key: 'country', label: 'Country', type: 'text' as const }];
+  const item = {
+    widget: 'w1',
+    x: 0,
+    y: 0,
+    w: 12,
+    h: 4,
+    bindings: { country: { target: 'param' as const, param: 'country_code' } },
+  };
+  expect(dashboardFiltersForWidget(defs, {}, item)).toEqual({});
+  expect(dashboardFiltersForWidget(defs, { country: 'BR' }, item)).toEqual({ country: 'BR' });
+  expect(dashboardFiltersForWidget(defs, { country: '' }, item)).toEqual({ country: '' });
+  expect(paramsForWidget(defs, { country: 'BR' }, item)).toEqual({ country_code: 'BR' });
 });

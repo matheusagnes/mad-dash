@@ -8,6 +8,7 @@ use App\Models\DataSource;
 use App\Models\OnboardingState;
 use App\Models\Organization;
 use App\Models\User;
+use App\Services\Access\AccessPolicy;
 use Illuminate\Database\QueryException;
 
 /**
@@ -143,13 +144,20 @@ class OnboardingService
      *
      * @return array<string, bool|int|string|null>
      */
-    public function facts(Organization $organization): array
+    public function facts(Organization $organization, ?User $user = null): array
     {
-        $sampleDashboard = Dashboard::query()
+        $business = app(BusinessSampleInstaller::class)->existing($organization);
+        $access = app(AccessPolicy::class);
+        if ($business && (! $access->canSeeDataSource($user, $business['dataSource'])
+            || ! $access->canSeeItem($user, $business['dataset'])
+            || ! $access->canSeeItem($user, $business['dashboard']))) {
+            $business = null;
+        }
+        $sampleDashboard = $business['dashboard']->ulid ?? Dashboard::query()
             ->where('slug', SampleDataInstaller::DASHBOARD_SLUG)
             ->value('ulid');
 
-        $sampleModel = Dataset::query()
+        $sampleModel = $business['dataset']->ulid ?? Dataset::query()
             ->where('slug', SampleDataInstaller::DATASET_SLUG)
             ->value('ulid');
 
@@ -158,7 +166,7 @@ class OnboardingService
             'hasModel' => Dataset::query()->exists(),
             'hasDashboard' => Dashboard::query()->exists(),
             'hasPublishedDashboard' => Dashboard::query()->whereNotNull('published_version_id')->exists(),
-            'sampleData' => $this->sample->isInstalled($organization),
+            'sampleData' => $business !== null || $this->sample->isInstalled($organization),
             'sampleDashboard' => $sampleDashboard === null ? null : (string) $sampleDashboard,
             'sampleModel' => $sampleModel === null ? null : (string) $sampleModel,
             'memberCount' => $organization->users()->count(),
@@ -177,7 +185,7 @@ class OnboardingService
     {
         $state = $this->stateFor($organization, $user);
         $state = $this->settleCompletion($state);
-        $facts = $this->facts($organization);
+        $facts = $this->facts($organization, $user);
 
         $done = [];
         foreach (OnboardingState::STEPS as $step) {

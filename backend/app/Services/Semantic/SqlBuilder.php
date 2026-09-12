@@ -114,6 +114,8 @@ final class SqlBuilder
      *                                 ambient state here). Date buckets convert
      *                                 UTC → this zone before truncating; null
      *                                 keeps the pre-existing UTC bucketing.
+     * @param  TableRowScope|null  $rowScope  trusted, resolved physical-table
+     *                                        restrictions; never taken from $query
      */
     public function build(
         CompiledDataset $dataset,
@@ -123,7 +125,9 @@ final class SqlBuilder
         ?int $rowCap = null,
         array $baseParams = [],
         ?string $timezone = null,
+        ?TableRowScope $rowScope = null,
     ): CompiledQuery {
+        $rowScope?->assertTableBased($dataset);
         $connection = HeadlessConnectionFactory::for($engine, $serverVersion);
         $dialect = HeadlessConnectionFactory::dialect($engine);
         $grammar = $connection->getQueryGrammar();
@@ -226,9 +230,10 @@ final class SqlBuilder
             $builder = $this->buildDeduplicated(
                 $dataset, $connection, $dialect, $grammar, $plan, $fanout,
                 $dims, $slots, $metricSlot, $wheres, $havings,
+                $rowScope,
             );
         } else {
-            $builder = $this->buildFrom($dataset, $connection, $grammar, $engine, $baseParams);
+            $builder = $this->buildFrom($dataset, $connection, $grammar, $engine, $baseParams, $rowScope);
 
             foreach ($dims as $i => $dim) {
                 $builder->selectRaw($dim['sql'].' as '.$grammar->wrap('d'.$i), $dim['bindings']);
@@ -239,7 +244,7 @@ final class SqlBuilder
             }
 
             foreach ($plan['joins'] as $planned) {
-                $this->applyJoin($builder, $dataset, $planned);
+                $this->applyJoin($builder, $dataset, $planned, $rowScope);
             }
 
             foreach ($wheres as $where) {
@@ -303,6 +308,9 @@ final class SqlBuilder
             // table-mode fingerprints stay byte-stable.)
             $fingerprintInput['baseParams'] = $baseParams;
         }
+        if ($rowScope !== null) {
+            $fingerprintInput['rowScope'] = $rowScope->fingerprint;
+        }
         $fingerprint = Json::hash($fingerprintInput);
 
         return new CompiledQuery(
@@ -314,6 +322,7 @@ final class SqlBuilder
             $fanout['warnings'],
             $fanout['safe'],
             $fanout['deduplicated'],
+            $rowScope?->fingerprint,
         );
     }
 
@@ -327,9 +336,10 @@ final class SqlBuilder
         Grammar $grammar,
         string $engine,
         array $baseParams,
+        ?TableRowScope $rowScope,
     ): Builder {
         if (! $dataset->isSqlBased()) {
-            return $connection->query()->from($this->tableExpression($dataset->tables[$dataset->primary]));
+            return $this->fromTable($dataset->tables[$dataset->primary], $connection, $rowScope);
         }
 
         // The base SELECT becomes a derived table: `:name` placeholders
@@ -371,7 +381,7 @@ final class SqlBuilder
      *
      * BINDING-ORDER INVARIANT (same discipline as the plain path): the inner
      * builder's own buckets flatten as select (dimensions, arguments, window
-     * partitions) → join → where, matching its text; the whole inner binding
+     * partitions) → from → join → where, matching its text; the whole inner binding
      * list then enters the outer builder's 'from' bucket, which flattens
      * before groupBy/having/order — again matching the text.
      *
@@ -395,6 +405,7 @@ final class SqlBuilder
         array $metricSlot,
         array $wheres,
         array $havings,
+        ?TableRowScope $rowScope,
     ): Builder {
         // One ROW_NUMBER column per DISTINCT alias set — two metrics fanned
         // by the same tables share a single window.
@@ -413,7 +424,7 @@ final class SqlBuilder
 
         // Table-based only: a SQL-based dataset has no join graph, so
         // FanoutPlanner can never hand this method a partition.
-        $inner = $connection->query()->from($this->tableExpression($dataset->tables[$dataset->primary]));
+        $inner = $this->fromTable($dataset->tables[$dataset->primary], $connection, $rowScope);
 
         foreach ($dims as $i => $dim) {
             $inner->selectRaw($dim['sql'].' as '.$grammar->wrap('d'.$i), $dim['bindings']);
@@ -445,7 +456,7 @@ final class SqlBuilder
         }
 
         foreach ($plan['joins'] as $planned) {
-            $this->applyJoin($inner, $dataset, $planned);
+            $this->applyJoin($inner, $dataset, $planned, $rowScope);
         }
         foreach ($wheres as $where) {
             $inner->whereRaw($where['sql'], $where['bindings']);
@@ -704,17 +715,31 @@ final class SqlBuilder
     }
 
     /** @param  array{alias: string, join: array}  $planned */
-    private function applyJoin(Builder $builder, CompiledDataset $dataset, array $planned): void
+    private function applyJoin(Builder $builder, CompiledDataset $dataset, array $planned, ?TableRowScope $rowScope): void
     {
         $join = $planned['join'];
-        $table = $this->tableExpression($dataset->tables[$planned['alias']]);
-        $method = $join['type'] === 'inner' ? 'join' : 'leftJoin';
-
-        $builder->{$method}($table, function (JoinClause $clause) use ($join) {
+        $table = $dataset->tables[$planned['alias']];
+        $on = function (JoinClause $clause) use ($join) {
             foreach ($join['on'] as $pair) {
                 $clause->on($join['left'].'.'.$pair['left'], '=', $join['right'].'.'.$pair['right']);
             }
-        });
+        };
+
+        if ($rowScope !== null) {
+            $builder->joinSub(
+                $rowScope->query($table, $builder->getConnection()),
+                $table['alias'], $on, type: $join['type'],
+            );
+        } else {
+            $builder->join($this->tableExpression($table), $on, type: $join['type']);
+        }
+    }
+
+    private function fromTable(array $table, Connection $connection, ?TableRowScope $rowScope): Builder
+    {
+        return $rowScope === null
+            ? $connection->query()->from($this->tableExpression($table))
+            : $connection->query()->fromSub($rowScope->query($table, $connection), $table['alias']);
     }
 
     /** @param  array{alias: string, name: string, schema: ?string}  $table */

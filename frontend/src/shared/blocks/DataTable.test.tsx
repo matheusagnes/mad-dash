@@ -165,7 +165,7 @@ describe('DataTable — link cells', () => {
     expect(onRowClick).not.toHaveBeenCalled();
 
     // …but the row itself still drills.
-    await userEvent.click(screen.getByRole('cell', { name: 'https://acme.test' }));
+    await userEvent.click(screen.getByRole('link').closest('td')!);
     expect(onRowClick).toHaveBeenCalledWith(0);
   });
 

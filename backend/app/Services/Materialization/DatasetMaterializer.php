@@ -5,6 +5,7 @@ namespace App\Services\Materialization;
 use App\Exceptions\ApiException;
 use App\Models\Dataset;
 use App\Models\Organization;
+use App\Services\Access\AccelerationAccess;
 use App\Services\DatabaseManager\QueryRunner;
 use App\Services\Query\QueryCache;
 use App\Services\Semantic\DatasetCompiler;
@@ -60,6 +61,7 @@ class DatasetMaterializer
      */
     public function run(Dataset $dataset): DatasetMaterialization
     {
+        app(AccelerationAccess::class)->assertAllowed($dataset);
         $state = DatasetMaterialization::of($dataset);
 
         try {

@@ -41,6 +41,7 @@ class CreateDataSource extends StudioTool
         $dataSource = app(DataSourceWriter::class)->create(
             $this->dataSourcePayload($request, creating: true),
             $this->user->id,
+            $this->toolUser(),
         );
 
         return ['created' => true, 'dataSource' => ResourceSummary::dataSource($dataSource, full: true)];

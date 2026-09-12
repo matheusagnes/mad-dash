@@ -14,13 +14,7 @@ import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
 import { DATE_BUCKETS, type DateBucket } from '@/features/widgets/types';
 import { labelOf } from '../lib/catalog';
 import { useExploreStore } from '../store';
@@ -35,7 +29,11 @@ export function stepSummary(
   switch (step.kind) {
     case 'filter':
       return `${labelOf(catalog, step.field)} ${t(`builder:modelFilters.ops.${MODEL_FILTER_OP_KEYS[step.op]}`)} ${
-        step.op === 'is_null' ? '' : step.op === 'between' ? `${step.value} – ${step.value2}` : step.value
+        step.op === 'is_null'
+          ? ''
+          : step.op === 'between'
+            ? `${step.value} – ${step.value2}`
+            : step.value
       }`.trim();
     case 'group':
       return step.bucket === undefined
@@ -80,7 +78,11 @@ function StepEditor({ step, catalog }: { step: ExploreStep; catalog: CatalogItem
                 id={`v2-${step.id}`}
                 value={step.value2}
                 onChange={(e) =>
-                  store.updateStep(step.id, { value2: e.target.value }, { coalesce: `f2${step.id}` })
+                  store.updateStep(
+                    step.id,
+                    { value2: e.target.value },
+                    { coalesce: `f2${step.id}` },
+                  )
                 }
                 onBlur={() => store.endCoalesce()}
               />
@@ -174,7 +176,12 @@ function StepEditor({ step, catalog }: { step: ExploreStep; catalog: CatalogItem
         </div>
       )}
 
-      <Button type="button" size="sm" variant="outline" onClick={() => store.truncateAfter(step.id)}>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        onClick={() => store.truncateAfter(step.id)}
+      >
         {t('trail.keepUntilHere')}
       </Button>
     </div>
@@ -194,10 +201,7 @@ export function StepTrail({
   const removeStep = useExploreStore((s) => s.removeStep);
 
   return (
-    <ol
-      aria-label={t('trail.label')}
-      className="flex flex-wrap items-center gap-1.5 text-xs"
-    >
+    <ol aria-label={t('trail.label')} className="flex flex-wrap items-center gap-1.5 text-xs">
       <li className="rounded-full border border-border bg-muted px-2.5 py-1 font-medium">
         {sourceName ?? t('trail.source')}
       </li>
@@ -231,9 +235,7 @@ export function StepTrail({
           </button>
         </li>
       ))}
-      {question.steps.length === 0 && (
-        <li className="text-muted-foreground">{t('trail.empty')}</li>
-      )}
+      {question.steps.length === 0 && <li className="text-muted-foreground">{t('trail.empty')}</li>}
     </ol>
   );
 }

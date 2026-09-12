@@ -200,9 +200,11 @@ export function TimelinesPage() {
             // A search that matched nothing is a dead end without a way back;
             // an empty workspace gets the "what is this for" tour instead.
             search === '' ? (
-              <Button variant="ghost" asChild>
-                <Link to="/primeiros-passos">{tOnboarding('nav')}</Link>
-              </Button>
+              canEdit && (
+                <Button variant="ghost" asChild>
+                  <Link to="/primeiros-passos">{tOnboarding('nav')}</Link>
+                </Button>
+              )
             ) : (
               <Button variant="ghost" onClick={() => setSearch('')}>
                 {tHelp('empty.clearSearch')}
@@ -370,7 +372,9 @@ function TimelineRow({
               </Badge>
             )}
             {timeline.scope === 'dataset' && timeline.dataset && (
-              <Badge variant="outline">{t('badges.dataset', { name: timeline.dataset.name })}</Badge>
+              <Badge variant="outline">
+                {t('badges.dataset', { name: timeline.dataset.name })}
+              </Badge>
             )}
           </div>
           {timeline.description && (
@@ -435,7 +439,9 @@ function TimelineRow({
                 className="flex items-center gap-3 border-b border-border/60 py-1.5 last:border-0"
               >
                 <span className="w-28 shrink-0 text-xs tabular-nums text-muted-foreground">
-                  {formatter.format(new Date(event.at.length === 10 ? `${event.at}T00:00:00` : event.at))}
+                  {formatter.format(
+                    new Date(event.at.length === 10 ? `${event.at}T00:00:00` : event.at),
+                  )}
                 </span>
                 <span className="min-w-0 flex-1 truncate text-sm">{event.title}</span>
                 {event.description && (

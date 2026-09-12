@@ -67,6 +67,16 @@ export function drillMetaOf(meta: Record<string, unknown> | undefined | null): D
   return drill;
 }
 
+/** External scopes offer actions only when a permitted filter can receive them. */
+export function filterDrillForKeys(
+  drill: DrillMeta | null,
+  filterKeys: string[],
+): DrillMeta | null {
+  return drill?.mode === 'filter' && drill.emit.some(({ as }) => filterKeys.includes(as))
+    ? drill
+    : null;
+}
+
 function toHit(k: DrillKeyRecord | undefined): DrillHit | null {
   if (!k) return null;
   const hit: DrillHit = {};
@@ -146,7 +156,11 @@ function substitute(template: string, hit: DrillHit, encode: boolean): string | 
  * @param filterKeys the surrounding dashboard's filter keys — mode=filter only
  *                   ever touches these (v1 security rule).
  */
-export function resolveDrill(drill: DrillMeta, hit: DrillHit, filterKeys: string[]): DrillAction | null {
+export function resolveDrill(
+  drill: DrillMeta,
+  hit: DrillHit,
+  filterKeys: string[],
+): DrillAction | null {
   if (drill.mode === 'filter') {
     const entries = drill.emit
       .map((e) => e.as)

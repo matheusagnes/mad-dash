@@ -5,9 +5,10 @@
  *   GET|PUT /api/v1/datasources/{ulid}/access
  *   GET|PUT /api/v1/collections/{ulid}/access
  *
- * Out: {restricted, members: [{ulid, name, email}]}
+ * Out: {restricted, members: [{ulid, name, email}], groups: [{ulid, name}]}
  * In:  {restricted, userIds: [ulid…]} — a full REPLACEMENT of the grant list,
- *      not a delta, because the UI edits a member multi-select.
+ *      not a delta. Optional groupIds replaces group grants when supplied;
+ *      omission preserves them for older clients.
  *
  * `restricted: false` is the default everywhere: an unrestricted subject is
  * visible to the whole organization, exactly as before the feature existed.
@@ -17,7 +18,10 @@
 export const ACCESS_SUBJECTS = ['datasources', 'collections'] as const;
 export type AccessSubject = (typeof ACCESS_SUBJECTS)[number];
 
+export type AccessPermission = 'view' | 'edit' | 'manage';
+
 export interface AccessMember {
+  permission?: AccessPermission;
   ulid: string;
   name: string;
   email: string;
@@ -26,9 +30,27 @@ export interface AccessMember {
 export interface AccessState {
   restricted: boolean;
   members: AccessMember[];
+  groups?: (Pick<AccessGroup, 'ulid' | 'name'> & { permission?: AccessPermission })[];
+  availableGroups?: AccessGroup[];
 }
 
 export interface AccessPayload {
   restricted: boolean;
+  userIds: string[];
+  groupIds?: string[];
+  userPermissions?: Record<string, AccessPermission>;
+  groupPermissions?: Record<string, AccessPermission>;
+}
+
+export interface AccessGroup {
+  ulid: string;
+  name: string;
+  description: string | null;
+  members: AccessMember[];
+}
+
+export interface GroupPayload {
+  name: string;
+  description: string | null;
   userIds: string[];
 }

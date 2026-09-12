@@ -121,6 +121,20 @@ class WidgetSpecValidator
             $this->fail("Unknown widget kind \"{$kind}\".", ['kind' => $kind]);
         }
 
+        $notes = $spec['display']['style']['readerNotes'] ?? null;
+        if ($notes !== null) {
+            if (! self::isObject($notes)) {
+                $this->fail('Reader notes must be an object.', ['field' => 'display.style.readerNotes']);
+            }
+            foreach (['definition' => 2000, 'source' => 300] as $key => $limit) {
+                if (isset($notes[$key]) && (! is_string($notes[$key]) || mb_strlen($notes[$key]) > $limit)) {
+                    $this->fail('Reader note must be text within its length limit.', ['field' => 'display.style.readerNotes.'.$key]);
+                }
+            }
+        }
+
+        (new PeriodGoal)->assertKind($spec, $kind);
+
         match ($kind) {
             'sql' => $this->validateSqlSpec($spec, $engine),
             'model' => $this->validateModelSpec($spec, $engine, $dataset),
@@ -168,10 +182,13 @@ class WidgetSpecValidator
         // dataset lookup) on a compile-only connection. Unknown refs, bad
         // buckets/ops/values and shape errors surface with their real error
         // codes (dataset.unknown_field carries a suggestion). Never executes.
-        $dryRun = $query;
-        $dryRun['filters'] = $this->substituteParamFilters($query['filters'] ?? [], $compiled);
+        $dryRun = (new PeriodGoal)->query($query, $spec, $compiled);
+        $dryRun['filters'] = $this->substituteParamFilters($dryRun['filters'] ?? [], $compiled);
         $this->sqlBuilder->build($compiled, $dryRun, $engine ?? 'sqlite', null, null, $this->stubBaseParams($compiled));
 
+        if (array_key_exists('goal', $spec)) {
+            $spec['display']['style'] = (new PeriodGoal)->style($spec['display']['style'] ?? [], $spec);
+        }
         $this->validateDisplay($spec['display'] ?? null, $spec, 'model', $compiled);
         $this->validateDrill($spec, 'model', $this->dimensionRefs($query['dimensions'] ?? null));
 

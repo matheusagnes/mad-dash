@@ -58,9 +58,10 @@ export function EmbedFilterBar({ defs }: { defs: EmbedFilterDef[] }) {
 
   const lockedChip = (def: EmbedFilterDef) => {
     const value = valueOf(def);
-    const label =
-      def.options?.find((o) => o.value === value)?.label ??
-      (value === '' ? t('filter.all') : value);
+    const label = def.fixedPerWidget
+      ? t('filter.perWidget')
+      : (def.options?.find((o) => o.value === value)?.label ??
+        (value === '' ? t('filter.all') : value));
     return (
       <span className="efb-chip" title={t('filter.locked')}>
         <EIcon name="lock" size={11} />

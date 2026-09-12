@@ -1,12 +1,20 @@
-// Fullscreen widget overlay: "Visualização" (large BlockRenderer) and
-// "Dados" (raw table derived from the already-rendered block via blockToRows
-// — deterministic, no extra request) tabs. Refresh re-executes on the server;
-// the query cache is shared with the grid cell, so opening fullscreen costs
-// nothing. Esc closes. Deep-linked by the view page through ?w=.
-import { BellRing, Download, FileText, Image as ImageIcon, RefreshCw, X } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+// Reads the same render/cache/filter scope as its dashboard cell. The Data
+// tab and downloads derive only from that returned block, with no extra query.
+import { ReaderInfo } from '@/shared/layout/ReaderInfo';
+import * as DialogPrimitive from '@radix-ui/react-dialog';
+import {
+  BellRing,
+  Download,
+  FileText,
+  Image as ImageIcon,
+  MoreHorizontal,
+  RefreshCw,
+  X,
+} from 'lucide-react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AlertsModal } from '@/features/notifications/components/AlertsModal';
+import { ResultFreshness } from '@/features/widgets/components/ResultFreshness';
 import { cn } from '@/lib/cn';
 import { downloadCsv } from '@/shared/export/csv';
 import { exportFileName } from '@/shared/export/filename';
@@ -16,9 +24,16 @@ import { BlockRenderer } from '@/shared/blocks/BlockRenderer';
 import { blockToRows } from '@/shared/blocks/blockToRows';
 import { isEChartable } from '@/shared/blocks/echarts/options';
 import { Button } from '@/shared/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/shared/ui/dropdown-menu';
 import { Skeleton } from '@/shared/ui/skeleton';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs';
 import { useEditorStore } from '../editor-store';
-import { paramsForWidget, stableParamsKey } from '../lib/params';
+import { paramsForWidget, dashboardFiltersForWidget, renderParamsKey } from '../lib/params';
 import { useWidgetRender } from '../queries';
 import { xlsxSheetName } from '../lib/export';
 import type { DashboardFilterDef, LayoutItem } from '../types';
@@ -26,54 +41,64 @@ import type { DashboardFilterDef, LayoutItem } from '../types';
 interface Props {
   dashUlid: string;
   dashboardName: string;
+  canEdit?: boolean;
   item: LayoutItem;
   filterDefs: DashboardFilterDef[];
   onClose: () => void;
 }
 
-export function FullscreenWidget({ dashUlid, dashboardName, item, filterDefs, onClose }: Props) {
+export function FullscreenWidget({
+  dashUlid,
+  dashboardName,
+  item,
+  filterDefs,
+  onClose,
+  canEdit: canAuthor = false,
+}: Props) {
   const { t } = useTranslation('dash');
   const filterValues = useEditorStore((s) => s.filterValues);
-  const [tab, setTab] = useState<'viz' | 'data'>('viz');
+  const [tab, setTab] = useState('viz');
   const [alertsOpen, setAlertsOpen] = useState(false);
-
-  const params = useMemo(
-    () => paramsForWidget(filterDefs, filterValues, item),
-    [filterDefs, filterValues, item],
+  // The overlay is URL-driven, so there is no DialogTrigger. Capture the
+  // invoking control before the portal moves focus; a deep link uses main.
+  const [opener] = useState(() =>
+    document.activeElement instanceof HTMLElement ? document.activeElement : null,
   );
-  const query = useWidgetRender(item.widget, params, stableParamsKey(params), dashUlid);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const actionsRef = useRef<HTMLButtonElement>(null);
+  const vizRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [onClose]);
-
-  const data = query.data ? blockToRows(query.data.block) : null;
-  const title = query.data?.widget.name ?? '';
+  const dashboardFilters = dashboardFiltersForWidget(filterDefs, filterValues, item);
+  const params = paramsForWidget(filterDefs, filterValues, item);
+  const query = useWidgetRender(
+    item.widget,
+    params,
+    renderParamsKey(params, dashboardFilters),
+    dashUlid,
+    undefined,
+    dashboardFilters,
+  );
+  const title = query.data?.widget.name || t('widget.expand');
   const block = query.data?.block ?? null;
-  // PNG is only meaningful for the ECharts-drawn types; table/pivot/kpi/trend
-  // have nothing to rasterize, so the action is hidden rather than disabled.
+  const data = block ? blockToRows(block) : null;
+  const canRead = query.data !== undefined && !query.isError;
+  const canDownload = canRead && !query.isFetching;
+  const canEdit = canAuthor && canRead && query.data?.widget.permissions?.canEdit !== false;
   const canExportPng = block !== null && isEChartable(block);
-  const vizRef = useRef<HTMLDivElement | null>(null);
 
   const exportXlsx = () => {
-    if (!data) return;
-    downloadXlsx(`${xlsxSheetName(title || 'widget')}.xlsx`, [
-      { name: xlsxSheetName(title || 'Widget'), headers: data.headers, rows: data.rows },
+    if (!data || !canDownload) return;
+    downloadXlsx(`${xlsxSheetName(title)}.xlsx`, [
+      { name: xlsxSheetName(title), headers: data.headers, rows: data.rows },
     ]);
   };
-
   const exportCsv = () => {
-    if (!data) return;
-    downloadCsv(`${exportFileName(title || 'widget')}.csv`, data.headers, data.rows);
+    if (!data || !canDownload) return;
+    downloadCsv(`${exportFileName(title)}.csv`, data.headers, data.rows);
   };
-
   const exportPng = () => {
-    // The chart only exists in the DOM while the "viz" tab is mounted.
-    void downloadChartPng(vizRef.current, `${exportFileName(title || 'widget')}.png`, {
+    if (!canDownload) return;
+    void downloadChartPng(vizRef.current, `${exportFileName(title)}.png`, {
       backgroundColor:
         getComputedStyle(document.documentElement).getPropertyValue('--surface').trim() ||
         '#ffffff',
@@ -81,127 +106,233 @@ export function FullscreenWidget({ dashUlid, dashboardName, item, filterDefs, on
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex flex-col bg-background"
-      role="dialog"
-      aria-modal="true"
-      aria-label={title}
+    <DialogPrimitive.Root
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
     >
-      <div className="flex items-center gap-3 border-b px-4 py-3">
-        <div className="min-w-0 flex-1">
-          <h2 className="truncate text-sm font-semibold">{title}</h2>
-          <p className="truncate text-xs text-muted-foreground">{dashboardName}</p>
-        </div>
-        <Button variant="outline" size="sm" onClick={() => void query.refetch()}>
-          <RefreshCw className={cn('h-3.5 w-3.5', query.isFetching && 'animate-spin')} />
-          {t('widget.refresh')}
-        </Button>
-        {data && (
-          <Button variant="outline" size="sm" onClick={exportXlsx}>
-            <Download className="h-3.5 w-3.5" />
-            {t('export')}
-          </Button>
-        )}
-        {data && (
-          <Button variant="outline" size="sm" onClick={exportCsv}>
-            <FileText className="h-3.5 w-3.5" />
-            {t('exportCsv')}
-          </Button>
-        )}
-        {tab === 'viz' && canExportPng && (
-          <Button variant="outline" size="sm" onClick={exportPng}>
-            <ImageIcon aria-hidden className="h-3.5 w-3.5" />
-            {t('exportPng')}
-          </Button>
-        )}
-        <Button variant="outline" size="sm" onClick={() => setAlertsOpen(true)}>
-          <BellRing className="h-3.5 w-3.5" />
-          {t('notifications:alerts.button')}
-        </Button>
-        <Button variant="ghost" size="icon" onClick={onClose} aria-label={t('fs.close')}>
-          <X className="h-4 w-4" />
-        </Button>
-      </div>
-
-      <div className="flex gap-1 border-b px-4 pt-2">
-        {(['viz', 'data'] as const).map((key) =>
-          key === 'data' && !data ? null : (
-            <button
-              key={key}
-              type="button"
-              className={cn(
-                'rounded-t-md border-b-2 px-3 py-1.5 text-xs font-medium transition-colors',
-                tab === key
-                  ? 'border-primary text-foreground'
-                  : 'border-transparent text-muted-foreground hover:text-foreground',
-              )}
-              onClick={() => setTab(key)}
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Content
+          className="fixed inset-0 z-50 flex h-dvh min-w-0 flex-col bg-background"
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            closeRef.current?.focus();
+          }}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            const card = Array.from(document.querySelectorAll('[data-widget]')).find(
+              (node) => node.getAttribute('data-widget') === item.widget,
+            );
+            // A touch menu item is removed when its menu closes. Return to
+            // that card's visible action control instead of a detached node.
+            const cardAction = Array.from(
+              card?.querySelectorAll<HTMLElement>(
+                '[data-cell-action="expand"], [data-cell-action="menu"]',
+              ) ?? [],
+            ).find((node) => node.getClientRects().length > 0);
+            const target =
+              opener?.isConnected && opener !== document.body
+                ? opener
+                : (cardAction ?? document.querySelector<HTMLElement>('main'));
+            target?.focus({ preventScroll: true });
+          }}
+        >
+          <header className="flex shrink-0 flex-wrap items-center gap-2 border-b p-3 sm:flex-nowrap sm:px-4">
+            <div className="min-w-0 basis-full sm:flex-1 sm:basis-auto">
+              <DialogPrimitive.Title className="line-clamp-2 break-words text-sm font-semibold">
+                {title}
+              </DialogPrimitive.Title>
+              <DialogPrimitive.Description className="truncate text-xs text-muted-foreground">
+                {dashboardName}
+              </DialogPrimitive.Description>
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              className="min-h-11"
+              disabled={query.isFetching}
+              onClick={() => void query.refetch()}
             >
-              {t(key === 'viz' ? 'fs.viz' : 'fs.data')}
-            </button>
-          ),
-        )}
-      </div>
+              <RefreshCw
+                aria-hidden
+                className={cn(
+                  'h-3.5 w-3.5',
+                  query.isFetching && 'animate-spin motion-reduce:animate-none',
+                )}
+              />
+              {t('widget.refresh')}
+            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  ref={actionsRef}
+                  variant="outline"
+                  size="sm"
+                  className="min-h-11"
+                  aria-label={t('widget.moreActions')}
+                >
+                  <MoreHorizontal aria-hidden className="h-4 w-4" />
+                  {t('widget.moreActions')}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="end"
+                onCloseAutoFocus={(event) => {
+                  if (alertsOpen) event.preventDefault();
+                }}
+              >
+                {data && (
+                  <>
+                    <DropdownMenuItem disabled={!canDownload} onSelect={exportXlsx}>
+                      <Download aria-hidden className="h-4 w-4" />
+                      {t('export')}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem disabled={!canDownload} onSelect={exportCsv}>
+                      <FileText aria-hidden className="h-4 w-4" />
+                      {t('exportCsv')}
+                    </DropdownMenuItem>
+                  </>
+                )}
+                {tab === 'viz' && canExportPng && (
+                  <DropdownMenuItem disabled={!canDownload} onSelect={exportPng}>
+                    <ImageIcon aria-hidden className="h-4 w-4" />
+                    {t('exportPng')}
+                  </DropdownMenuItem>
+                )}
+                {canEdit && (
+                  <DropdownMenuItem onSelect={() => setAlertsOpen(true)}>
+                    <BellRing aria-hidden className="h-4 w-4" />
+                    {t('notifications:alerts.button')}
+                  </DropdownMenuItem>
+                )}
+                {!data && !canExportPng && !canEdit && (
+                  <DropdownMenuItem disabled>{t('fs.noActions')}</DropdownMenuItem>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <DialogPrimitive.Close asChild>
+              <Button
+                ref={closeRef}
+                variant="ghost"
+                size="icon"
+                className="ml-auto h-11 w-11 shrink-0 sm:ml-0"
+                aria-label={t('fs.close')}
+              >
+                <X aria-hidden className="h-4 w-4" />
+              </Button>
+            </DialogPrimitive.Close>
+          </header>
 
-      <div className="min-h-0 flex-1 overflow-auto p-4">
-        {tab === 'viz' && (
-          <div ref={vizRef} className="cell-block md-blocks mx-auto h-full max-w-5xl">
-            {query.isPending && (
-              <div className="flex h-full flex-col gap-2" aria-live="polite">
-                <Skeleton className="h-4 w-2/5" />
-                <Skeleton className="min-h-24 flex-1" />
-              </div>
+          <Tabs
+            value={tab === 'data' && !data ? 'viz' : tab}
+            onValueChange={setTab}
+            className="flex min-h-0 flex-1 flex-col"
+          >
+            <TabsList
+              className="mx-4 mt-3 h-auto shrink-0 self-start"
+              aria-label={t('widget.expand')}
+            >
+              <TabsTrigger value="viz" className="min-h-11">
+                {t('fs.viz')}
+              </TabsTrigger>
+              {data && (
+                <TabsTrigger value="data" className="min-h-11">
+                  {t('fs.data')}
+                </TabsTrigger>
+              )}
+            </TabsList>
+            {query.isFetching && (
+              <p role="status" className="px-4 pt-3 text-sm text-muted-foreground">
+                {t('common:loading')}
+              </p>
             )}
             {query.isError && (
-              <p className="py-10 text-center text-sm text-muted-foreground">
+              <p
+                role="alert"
+                className="m-4 rounded-md border border-destructive/30 p-4 text-sm text-destructive"
+              >
                 {query.error instanceof Error ? query.error.message : t('widget.error')}
               </p>
             )}
-            {query.data && <BlockRenderer block={query.data.block} />}
-          </div>
-        )}
-        {tab === 'data' && data && (
-          <div className="mx-auto max-w-5xl overflow-x-auto rounded-lg border">
-            <table className="w-full border-collapse text-xs">
-              <thead>
-                <tr>
-                  {data.headers.map((h, i) => (
-                    <th
-                      key={i}
-                      className="whitespace-nowrap border-b bg-secondary px-3 py-2 text-left font-semibold"
-                    >
-                      {h}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {data.rows.map((row, i) => (
-                  <tr key={i} className="border-b last:border-b-0 hover:bg-secondary/40">
-                    {row.map((cell, j) => (
-                      <td key={j} className="whitespace-nowrap px-3 py-1.5">
-                        {cell}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-
-      {/* The render's own columns are exactly the metric names the server
-          resolves an alert's metricPath against. */}
-      {alertsOpen && (
-        <AlertsModal
-          open={alertsOpen}
-          onOpenChange={setAlertsOpen}
-          widgetUlid={item.widget}
-          widgetName={title}
-          columns={(query.data?.columns ?? []).map((column) => column.name)}
-        />
-      )}
-    </div>
+            {canRead && (
+              <div className="px-4 pt-3">
+                <ResultFreshness meta={query.data?.meta} />
+                {query.data && <ReaderInfo block={query.data.block} notes={query.data.meta.readerNotes} />}
+              </div>
+            )}
+            <TabsContent
+              value="viz"
+              aria-busy={query.isFetching}
+              className="min-h-0 flex-1 overflow-auto p-4"
+            >
+              <div ref={vizRef} className="cell-block md-blocks mx-auto h-full max-w-5xl">
+                {query.isPending && (
+                  <div className="flex h-full flex-col gap-2">
+                    <Skeleton className="h-4 w-2/5" />
+                    <Skeleton className="min-h-24 flex-1" />
+                  </div>
+                )}
+                {canRead && block && <BlockRenderer block={block} />}
+              </div>
+            </TabsContent>
+            <TabsContent
+              value="data"
+              aria-busy={query.isFetching}
+              className="min-h-0 flex-1 overflow-auto p-4"
+            >
+              {canRead && data && (
+                <div
+                  role="region"
+                  aria-label={t('fs.dataFor', { name: title })}
+                  tabIndex={0}
+                  className="mx-auto max-h-full max-w-5xl overflow-auto rounded-lg border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <table className="w-full border-collapse text-sm">
+                    <caption className="sr-only">{t('fs.dataFor', { name: title })}</caption>
+                    <thead>
+                      <tr>
+                        {data.headers.map((header, i) => (
+                          <th
+                            key={i}
+                            scope="col"
+                            className="sticky top-0 whitespace-nowrap border-b bg-secondary px-3 py-2 text-left font-semibold"
+                          >
+                            {header || t('fs.column', { index: i + 1 })}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {data.rows.map((row, i) => (
+                        <tr key={i} className="border-b last:border-b-0 hover:bg-secondary/40">
+                          {row.map((cell, j) => (
+                            <td key={j} className="whitespace-nowrap px-3 py-1.5">
+                              {cell}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </TabsContent>
+          </Tabs>
+          {canEdit && alertsOpen && (
+            <AlertsModal
+              open
+              onOpenChange={setAlertsOpen}
+              widgetUlid={item.widget}
+              widgetName={title}
+              onCloseAutoFocus={(event) => {
+                event.preventDefault();
+                actionsRef.current?.focus();
+              }}
+            />
+          )}
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
   );
 }

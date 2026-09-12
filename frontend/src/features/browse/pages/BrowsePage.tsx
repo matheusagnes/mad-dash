@@ -23,6 +23,7 @@ import { Cable, Database, Loader2, RefreshCw, Search, Table2 } from 'lucide-reac
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
+import { useCurrentRole } from '@/features/organizations/queries';
 import { debounce } from '@/lib/debounce';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
@@ -86,6 +87,8 @@ function TableRow({
 
 export function BrowsePage() {
   const { t } = useTranslation('browse');
+  const { role } = useCurrentRole();
+  const canEdit = role !== null && role !== 'viewer';
   const [searchParams, setSearchParams] = useSearchParams();
 
   const datasource = searchParams.get('datasource') ?? '';
@@ -166,11 +169,13 @@ export function BrowsePage() {
         <EmptyState
           icon={Cable}
           title={t('empty.title')}
-          description={t('empty.description')}
+          description={canEdit ? t('empty.description') : t('connections:empty.viewerDescription')}
           action={
-            <Button asChild>
-              <Link to="/connections/new">{t('empty.action')}</Link>
-            </Button>
+            canEdit && (
+              <Button asChild>
+                <Link to="/connections/new">{t('empty.action')}</Link>
+              </Button>
+            )
           }
         />
       )}

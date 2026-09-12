@@ -42,6 +42,9 @@ class MetricsRecorder
 
     private ?bool $enabled = null;
 
+    /** Per-process throttle; idle workers need at most one cache write per queue/minute. */
+    private array $workerLoops = [];
+
     public function __construct(
         private readonly Application $app,
         private readonly MetricsStore $store,
@@ -125,7 +128,7 @@ class MetricsRecorder
      * task's completion notice. The timestamp still moves; the duration
      * gauge keeps whatever it had rather than being zeroed.
      */
-    public function recordScheduledTask(string $command, ?float $seconds, bool $failed): void
+    public function recordScheduledTask(string $command, ?float $seconds, bool $failed, bool $dispatched = false): void
     {
         if (! $this->enabled()) {
             return;
@@ -133,7 +136,7 @@ class MetricsRecorder
 
         $labels = ['command' => MetricsCatalog::commandLabel($command)];
 
-        $this->gauge(MetricsCatalog::SCHEDULER_LAST_RUN, $labels, time());
+        $this->gauge($dispatched ? MetricsCatalog::SCHEDULER_DISPATCH : MetricsCatalog::SCHEDULER_LAST_RUN, $labels, time());
 
         if ($seconds !== null) {
             // Seconds are stored as milliseconds; the exporter divides back.
@@ -143,6 +146,35 @@ class MetricsRecorder
         if ($failed) {
             $this->counter(MetricsCatalog::SCHEDULER_FAILURES, $labels);
         }
+    }
+
+    public function recordSchedulerTick(): void
+    {
+        if ($this->enabled()) {
+            $this->gauge(MetricsCatalog::SCHEDULER_TICK, [], time());
+        }
+    }
+
+    /** Observe an idle or busy worker without sending a synthetic job. */
+    public function recordWorkerLoop(string $connection, ?string $queues): bool
+    {
+        if (! $this->enabled() || $connection !== config('queue.default') || $connection === 'sync') {
+            return false;
+        }
+        $configured = MetricsCatalog::queues(config('mad-dash.observability.metrics.queues', 'default'));
+        $listening = $queues === null ? ['default'] : array_map(trim(...), explode(',', $queues));
+        $now = microtime(true);
+        $recorded = false;
+        foreach (array_intersect($configured, $listening) as $queue) {
+            if ($now - ($this->workerLoops[$queue] ?? 0) < 60) {
+                continue;
+            }
+            $this->workerLoops[$queue] = $now;
+            $this->gauge(MetricsCatalog::WORKER_LOOP, ['queue' => $queue], time());
+            $recorded = true;
+        }
+
+        return $recorded;
     }
 
     /**

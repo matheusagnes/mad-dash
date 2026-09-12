@@ -42,6 +42,7 @@ export function renderWithProviders(
 /** A fresh workspace: nothing connected, nothing built, prompt pending. */
 export function makeSnapshot(over: Partial<OnboardingSnapshot> = {}): OnboardingSnapshot {
   return {
+    intent: null,
     steps: { connect: null, dashboard: null, invite: null },
     startedAt: null,
     skippedAt: null,

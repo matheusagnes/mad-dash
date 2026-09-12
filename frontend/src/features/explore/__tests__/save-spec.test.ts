@@ -98,11 +98,16 @@ describe('question → kind=model spec', () => {
   });
 
   it('always caps the preview at the row cap', () => {
-    const uncapped = questionSpec(question([{ kind: 'group', field: 'country' }])) as ModelWidgetSpec;
+    const uncapped = questionSpec(
+      question([{ kind: 'group', field: 'country' }]),
+    ) as ModelWidgetSpec;
     expect(uncapped.query.limit).toBe(EXPLORE_ROW_CAP);
 
     const asked = questionSpec(
-      question([{ kind: 'group', field: 'country' }, { kind: 'limit', n: 5000 }]),
+      question([
+        { kind: 'group', field: 'country' },
+        { kind: 'limit', n: 5000 },
+      ]),
     ) as ModelWidgetSpec;
     expect(asked.query.limit).toBe(EXPLORE_ROW_CAP);
   });
@@ -197,7 +202,9 @@ describe('the widget payload', () => {
     expect(isQuestionRunnable(question([]))).toBe(false);
     expect(isQuestionRunnable(question([{ kind: 'group', field: 'country' }]))).toBe(true);
     // A pivot needs BOTH halves before it means anything.
-    expect(isQuestionRunnable(question([{ kind: 'group', field: 'country' }], 'pivot'))).toBe(false);
+    expect(isQuestionRunnable(question([{ kind: 'group', field: 'country' }], 'pivot'))).toBe(
+      false,
+    );
   });
 
   it('never runs a question whose source is not resolved yet', () => {
