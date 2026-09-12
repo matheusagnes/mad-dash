@@ -1,5 +1,26 @@
 # First run, empty states, help & keyboard
 
+## Studio entry and navigation
+
+`/` opens `/home`. Home offers dashboards, fresh visual analysis, data setup and
+[business kits](business-kits.md); creation shortcuts are limited to editor-or-higher
+roles. Pinned, favorite and recent sections deduplicate items on Home. The main
+navigation has Home, Dashboards and Analyses, with data destinations grouped under
+Data. Mobile navigation uses the same groups in its drawer. Collection-specific
+dashboard lists retain their own governance sections.
+
+`/widgets/new` starts a fresh visual question unless an explicit `kind` selects SQL,
+model or pivot. A fresh question does not restore a previous unfinished analysis.
+With no models yet, the source picker opens on tables.
+
+Settings are addressable: `/settings/team`, `/settings/workspace`,
+`/settings/delivery`, `/settings/integrations`, `/settings/operations` and
+`/settings/metadata`. Only the active section's permitted panels mount. Editors
+retain models-as-code under Integrations; SSO and MCP administration stay admin-only.
+`/settings` resolves to Team for administrators or Workspace for other members.
+
+## First-run principles
+
 Everything that answers the question a fresh install cannot answer for itself:
 *"there is nothing here — what am I supposed to do?"*
 
@@ -26,33 +47,118 @@ empty dashboard list:
 
 | Step | What it does | Skippable |
 |---|---|---|
-| 1. Conecte seus dados | `Conectar um banco` → `/connections/new`, or **Carregar dados de exemplo** in one click | yes |
-| 2. Gere seu primeiro dashboard | Runs **X-ray** over the first model (or the first indexed table) and lands on the finished dashboard | yes |
+| 1. Conecte seus dados | Upload a CSV directly, `Conectar um banco` → `/connections/new`, or **Carregar dados de exemplo** in one click | yes |
+| 2. Gere seu primeiro dashboard | Choose a model or table explicitly, then generate an editable dashboard from that source | yes |
 | 3. Chame o time | Invites, from Settings | optional by design |
 
 "Pular por agora" ends the flow from any step, and the checklist stays
 reachable for good under the **help menu (`?` icon in the topbar) → Primeiros
 passos**, or with `g` `p`.
 
+The source picker searches models and indexed tables, offers table pagination,
+and retains the chosen source while searching. No arbitrary first table is
+selected. Loading the sample opens its ready dashboard directly. Uploading a
+CSV selects the uploaded table; generating from that table remains an explicit action.
+
+After a CSV upload, a persistent confirmation offers **Criar dashboard com estes
+dados**, **Explorar estes dados**, and **Fazer isso depois**. A generation failure
+keeps the uploaded data and offers retry without another upload. The upload API
+refreshes the schema and browse index through the audited introspection path
+before returning, so the table can be used immediately. Connection, browse and
+onboarding queries refresh after upload.
+
+### Personal onboarding intent
+
+The optional choice **Acompanhar meu negócio** / **Entregar no meu sistema**
+adapts the suggested next action. Business users are directed to the existing
+sales, receivables and operations kits. Product integrators are directed to the
+integration assistant in `/settings/integrations`, which supports customer-filter
+review and a downloadable portal example. Both paths retain the CSV, database
+and fictional example options; neither creates content simply by being selected.
+
+`POST /api/v1/onboarding/intent` accepts `business`, `embed` or `null` under the
+`intent` key. The nullable preference belongs to the authenticated member in the
+active organization and is returned in every onboarding snapshot. It survives
+reload and replaying the tour; **Decidir depois** clears it. Existing installations
+start with no preference after migration `2026_09_09_180000`.
+
+Viewers may save a preference, but it grants no role, resource access or completion
+credit. Editor-only suggestion links are hidden from viewers, who instead see an
+access explanation. Existing destination authorization remains in force. Failed
+saves restore the previous selection and offer another attempt. The initial
+start response settles before choices are enabled, preventing it from overwriting
+a newer preference in the client cache.
+
+### Starting an analysis
+
+The analysis chooser starts with **Visual, sem SQL**, which opens a fresh
+`/explore?new=1` question without requiring a prebuilt model. The source picker
+offers tables by default when no models exist. Explicit SQL, model and pivot
+entry points remain available; an unqualified `/widgets/new` link opens visual
+exploration. A fresh creation action does not restore the previous session's
+question; ordinary exploration and shared question links still restore normally.
+
 ### The sample data is a real database
 
-`Carregar dados de exemplo` calls
-`App\Services\Onboarding\SampleDataInstaller`, which writes a genuine SQLite
-file (`storage/app/demo/sales.sqlite`: 60 customers, 900 orders over 12
-months) and registers it as an ordinary **read-only data source**. Everything
-downstream — introspection, the semantic layer, X-ray, the query cache,
-publishing, embedding — behaves exactly as it will against a warehouse.
-Nothing about it is a demo mode.
+The in-app **Carregar dados de exemplo** button installs a small-business dashboard
+and opens it immediately. It creates an ordinary read-only SQLite connection,
+two editable semantic models and six analyses, then publishes the dashboard for
+workspace readers. It does not create a public link or send any notifications.
 
-The same service is the body of `DemoSeeder`, so
-`php artisan db:seed --class=DemoSeeder` and the in-app button can never drift
-apart. Both are idempotent: every write is a `firstOrCreate` on an org-scoped
-natural key, so pressing the button twice re-uses the existing objects and
-answers with the same ulids (`created: false`).
+The example uses **fictional BRL data from June–August 2026** and an explicit
+receivables snapshot on **2026-09-01**. It deliberately keeps fixed dates so that
+results remain reproducible; the labels never claim this is the current month.
 
-An instance that forbids SQLite (`mad-dash.security.allow_sqlite=false`) or
-pins `sqlite_root` refuses the sample with the ordinary `datasource.invalid`
-envelope — the same guard a hand-made connection goes through.
+| Analysis | Definition / expected result |
+|---|---|
+| August sales | 10 paid orders, BRL 5,060 total, BRL 506 average order |
+| Sales trend | Paid orders from June to August; BRL 14,130 over the three months |
+| August goal | BRL 5,060 of an illustrative BRL 6,000 target |
+| Overdue receivables | 3 invoices, BRL 1,350 remaining balance, BRL 450 average |
+| Sales by seller | August paid sales grouped by seller |
+| Overdue balance by customer | Positive balances due **before** 2026-09-01, grouped by customer |
+
+Sales count one row per order and exclude pending/cancelled orders. Sales are
+before costs and taxes, not profit. Receivables use remaining balances after
+partial payments; zero/negative balances and invoices due on/after the snapshot
+are excluded. Titles, metric labels and explanations are saved in Portuguese,
+English or Spanish according to the installing person's UI language. Reopening
+in another language preserves the original saved content and user edits.
+
+New installations include **About this analysis** definitions on all six cards.
+These are generated after the sample's final filters and goal are applied: the
+August sales cutoff, the inclusive August goal period and illustrative target,
+and the positive overdue balance cutoff are stated on the relevant cards. The
+source label explicitly identifies the fictional business data. Reopening an
+existing installation leaves its notes and published version unchanged.
+
+`BusinessSampleInstaller` builds the sample through the same business-kit planner,
+model/widget writers, query engine and publisher used by ordinary authoring.
+The CSV fixture is shipped in `backend/resources/demo/business-sales.csv` (the
+same 36 orders as `examples/sales-dashboard/sales.csv`). Each installation has a
+separate UUID-named SQLite file under `<MD_SQLITE_ROOT>/demo/business/`, or
+`storage/app/demo/business/` when no root is configured.
+
+The organization records exact sample identities under `settings.business_sample`.
+A repeat call returns the existing objects with `created: false`: it does not
+restore renamed content, rewrite models or publish pending edits. The button then
+says **Abrir o painel de exemplo**. Another organization's IDs and coincidentally
+matching names cannot take over an installation. If a root object is deleted,
+a later load creates a fresh example without deleting the remaining user content.
+Creation is transactional under an organization row lock; failures remove the new
+SQLite file and roll back the application objects. Current resource access and
+SQLite policy apply to reopening. Creating a connection in a workspace governed
+by row security requires an administrator, just like ordinary connection creation.
+
+The UI sends `POST /api/v1/onboarding/sample-data` with
+`{"profile":"business","locale":"pt-BR"}`. Locale accepts `pt-BR`, `en` or `es`.
+Omitting `profile`, or choosing `classic`, retains the original developer example:
+`SampleDataInstaller` and `DemoSeeder` create 60 customers, about 900 orders and the
+Sales Demo dashboard. Existing developer-seeder workflows keep their names.
+
+This is an authenticated workspace example. It is **not** an anonymous hosted
+sandbox with automatic expiration/reset. Replaying the onboarding checklist
+resets personal progress only; it does not erase sample objects or user changes.
 
 ### How "never nag twice" works
 

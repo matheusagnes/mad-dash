@@ -1,0 +1,8 @@
+{
+  "visible": true,
+  "outline": "solid",
+  "width": 2,
+  "color": "rgba(5, 0, 73, 0.8)",
+  "background": "rgb(255, 255, 255)",
+  "shadow": "none"
+}

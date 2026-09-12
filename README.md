@@ -4,6 +4,8 @@
 your data once, and build dashboards your whole team — or your customers — can see.
 With SQL or without it.
 
+For a checkable first dashboard, use the [sales example](examples/sales-dashboard/README.md): a fictional CSV, field mapping and expected totals for the Sales kit.
+
 ![Dashboard](docs/screenshots/dashboard.png)
 
 > **Status: beta.** The core is covered end to end by ~3,500 automated tests and the
@@ -47,8 +49,10 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
 - **BigQuery costs are capped, not monitored.** Every job carries a
   `maximumBytesBilled` ceiling, so a query whose own estimate exceeds it is refused
   before it runs and nothing is billed; a free **dry run** prices a query first.
-- **CSV upload** — drop a file and get a real table in a managed per-organization SQLite
-  store, registered as an ordinary read-only connection. [Connector guide →](docs/connectors.md)
+- **Spreadsheet imports** — review a CSV or a selected XLSX worksheet, validate all
+  rows and choose column types before loading an ordinary queryable table. Update the
+  same table from import history, with a reviewed replacement and query-cache refresh.
+  [Import guide →](docs/spreadsheet-imports.md)
 
 ### Model
 
@@ -56,6 +60,10 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
   expression language (the grammar cannot express a subquery, a comment or a second
   statement), and **metrics** named once (`revenue` = `sum(amount)` filtered to paid
   orders) so every widget agrees on what "revenue" means.
+- **Readable model definitions** — readers can search fields and metrics, inspect
+  calculation conditions and follow report dependencies without opening an editor.
+  Editors can update metric conditions, including lists and ranges, using the same
+  operators accepted by the query compiler.
 - **Fan-out-safe joins** — declare a join's **cardinality** and a table's **key** (both
   suggested from introspection) and a to-many join stops double counting: the compiler
   aggregates over deduplicated rows instead of inflating your sums. Declared to-many
@@ -76,6 +84,14 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
   not exist, **on a bare runner with no database and no credentials** (there is a test
   that proves it runs zero queries). Files carry slugs, never ULIDs; Settings does the
   same round trip through a downloadable archive. [Reference →](docs/models-as-code.md)
+- **Portable solution packages** — export a dashboard with its models, analyses,
+  filter sources and drill destinations, then map connections in another customer
+  workspace. Review the diff before applying; repeat imports update the installation
+  without duplicating content, and local edits produce conflicts. Imports use ordinary
+  writers and leave dashboards as drafts. [Reference →](docs/solution-packages.md)
+- **Customer portal integration** — inspect published parameter coverage, compare
+  two real customer sessions, adjust appearance and download a complete Node + React
+  starter with the SDK. [Reference →](docs/integration-center.md)
 - **Table metadata** — make a raw database presentable without modelling it. Per
   connection, an admin gives tables and columns display names and descriptions, **hides**
   the junk, declares **semantic types** (currency, percent, country, email…) with default
@@ -93,6 +109,15 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
   autocomplete), or build **pivot tables** with row/column/value zones and subtotals.
   16 visualizations: KPI, bar, grouped/stacked bars, line, area, donut, gauge, funnel,
   stages, table, list, progress, scatter, combo, trend, pivot.
+- **A focused analysis editor** — SQL/model editing pairs the result with a
+  Data / Visual / Interactions inspector. Named chart recommendations, an expandable
+  gallery and progressive preferences keep common choices close. Saved analyses have
+  a dedicated reader with parameter filters and a result table; viewers enter it
+  without an authoring specification. Result/copy timestamps remain separate from
+  saved configuration. [Reference →](docs/analysis-editor.md)
+- **Period goals** — compare one metric with a target over fixed inclusive dates,
+  preserving filters and showing the period in shared dashboards and exports.
+  [Reference →](docs/analysis-editor.md#period-goals)
 - **Dashboards** — grid layout with draft mode and autosave, then one-click **Publish**:
   immutable versions, change diffs, rollback (append-only history), no-op dedup.
   **Global filters** bind to each widget explicitly — field, parameter, or ignore — so
@@ -182,7 +207,9 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
 - **Distribution** — scheduled dashboard digests and threshold alerts delivered to
   **email, Slack or your own webhook**. Channels are org-level objects with an encrypted
   config, a one-click **test send**, per-channel health and retry with backoff, so one
-  dead integration never breaks a delivery run. Digests can attach **CSV/XLSX** per
+  dead integration never breaks a delivery run. Scheduled reports show their latest
+  attempt, distinguish channel failures from incomplete reports and link to the
+  relevant settings. Digests can attach **CSV/XLSX** per
   widget, webhooks arrive as a documented JSON payload signed with **HMAC-SHA256**, and
   any dashboard exports to a multi-page **PDF** (searchable vector tables, rasterized
   charts) from the studio or a public link. [Reference →](docs/notifications.md)
@@ -313,7 +340,7 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
   cache store and queue, each with its own status; detail behind a token so nothing leaks
   to the internet), a **Prometheus** endpoint that is off by default and token-gated when
   on — HTTP latency by route family, widget renders with the cache hit ratio,
-  client-database executions by engine, queue depth and a scheduler heartbeat — plus
+  client-database executions by engine, queue depth, scheduler ticks and worker activity — plus
   **OpenTelemetry** traces over OTLP and structured JSON logs correlated by request /
   organization / user. Recording adds **zero queries** to a render (there is a test that
   proves it), and every log line is scrubbed of SQL, bindings, tokens and e-mail
@@ -321,11 +348,27 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
 
 ### Start well
 
+- **Business kits** — sales, receivables and operations recipes map your table's
+  columns to explicit indicator definitions. Review the mapping, status filter and
+  currency before creating an ordinary editable dashboard draft. The generation is
+  atomic and tenant-scoped. [Reference →](docs/business-kits.md)
+- **A simpler starting point** — Home collects frequent destinations and removes
+  repetitions between pinned, favorite and recent items. Data destinations are grouped;
+  settings have addressable sections that only mount panels your role can use. New
+  analyses start in the visual explorer; SQL, model and pivot builders remain available.
+- **Access groups** — administrators manage teams once and grant restricted connections
+  and collections to those groups. Membership changes apply downstream; leaving the
+  organization or SSO deactivation removes its grants. View, Edit and Manage access
+  levels control resource actions, with organization roles as the ceiling. [Reference →](docs/access-groups.md)
+- **Connection browsing by role** — readers inspect tables and dependencies; editors
+  configure and test connections; administrators can delete them. Collapsed navigation
+  keeps every grouped destination available through keyboard-accessible menus.
 - **A fresh install does not drop you on an empty screen.** The first login opens a
-  three-step, **skippable and resumable** checklist: connect a database — or **load the
-  sample data in one click**, which writes a *real* SQLite warehouse (60 customers, 900
-  orders) and registers it as an ordinary read-only connection — then **generate a
-  dashboard automatically** and land on it with real numbers, in well under a minute.
+  three-step, **skippable and resumable** checklist: upload a CSV, connect a database — or **load the
+  sample data in one click** and open a ready small-business dashboard with sales,
+  average order, a period goal and overdue receivables. Its fictional data runs through
+  a real read-only SQLite connection and editable models. For your own data, choose a
+  source and **generate a dashboard automatically**. [Sample definitions →](docs/onboarding.md#the-sample-data-is-a-real-database)
   Progress is stored per organization *and* per member, and the checklist reads the
   workspace itself, so connecting a database by hand outside the flow ticks the step
   instead of disagreeing with you.
@@ -338,7 +381,7 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
 - **Keyboard-first** — `g d`/`g m` to navigate, `c` to create, `⌘S` to save, `⌘⇧P` to
   publish, `⌘K` to search, `?` for the cheat sheet, with bare letters staying out of the
   way while you type in a field or in Monaco. [Reference →](docs/onboarding.md)
-- **i18n** — pt-BR (the default), English and Spanish out of the box, ~2,700 keys each
+- **i18n** — pt-BR (the default), English and Spanish out of the box, ~3,000 keys each
   with three-way parity enforced in CI. The embed and public-link entries ship their own
   isolated bundles, so the studio's strings never reach a customer's iframe.
 
@@ -347,6 +390,10 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
 | ![Widget builder](docs/screenshots/widget-builder.png) | ![Pivot builder](docs/screenshots/pivot-builder.png) | ![Embed](docs/screenshots/embed.png) |
 
 ## Quickstart
+
+To offer a signup-free trial of the real Studio, use the separate
+[temporary demo stack](docs/public-demo.md). Each visitor gets a private, editable
+small-business example with expiration and restart.
 
 Requirements: PHP 8.4+, Composer, Node 22+. No Redis, no queues to configure — the
 default stack is a single SQLite file.
@@ -416,12 +463,19 @@ mad-dash/
 |---|---|
 | [architecture](docs/architecture.md) | how the two apps fit together, and why the client never sees SQL |
 | [self-hosting](docs/self-hosting.md) | install, the full env reference, caching & materialization, production deployment, observability |
+| [guided recovery](docs/recovery.md) | consistent Compose backups, isolated restore and migration rehearsals, recovery checklist |
 | [connectors](docs/connectors.md) | per-engine setup, the read-only guarantee, BigQuery & Snowflake in depth |
 | [semantic-layer](docs/semantic-layer.md) | models, joins & fan-out, expressions, metrics, materialization, pre-aggregations |
 | [models-as-code](docs/models-as-code.md) | the YAML format, export/import/validate, CI |
+| [solution-packages](docs/solution-packages.md) | portable dashboard solutions, connection mapping, reviewed imports and updates |
 | [table-metadata](docs/table-metadata.md) | display names, hidden columns, semantic types, FK labels |
 | [browse-and-xray](docs/browse-and-xray.md) | the table browser and the X-ray heuristics |
 | [explore](docs/explore.md) | ad-hoc exploration and how a question becomes a widget |
+| [analysis-editor](docs/analysis-editor.md) | focused editors, saved-analysis reading, data freshness and role-aware actions |
+| [dashboard-filters](docs/dashboard-filters.md) | field/SQL parameter bindings, defaults, published versions and external filter scope |
+| [accessibility](docs/accessibility.md) | keyboard navigation, default contrast checks, audit coverage and outstanding findings |
+| [session-isolation](docs/session-isolation.md) | separate browser sessions, draft/cache cleanup and late-response handling |
+| [operational-monitoring](docs/operational-monitoring.md) | explicitly authorized partner portfolio, recorded health signals and customer switching per tab |
 | [embedding](docs/embedding.md) | iframe embeds, scoped JWTs, locked params, the embedded assistant |
 | [assistant](docs/assistant.md) | the Studio assistant: BYOK keys, its tools, its limits |
 | [mcp](docs/mcp.md) | the MCP Gateway for external agents |
@@ -429,9 +483,21 @@ mad-dash/
 | [governance](docs/governance.md) | collections, favorites, pins, recents, verified content |
 | [timelines](docs/timelines.md) | timelines and events on time charts |
 | [lineage](docs/lineage.md) | the dependency graph and impact analysis |
+| [tutorial recordings](docs/tutorial-recordings.md) | reproduce the guided videos, captions and website trial entry |
+| [first dashboard · English](docs/first-dashboard.en.md) / [Português](docs/first-dashboard.pt-BR.md) | guided CSV-to-dashboard walkthrough and recording |
+| [customer embed · English](docs/customer-embed.en.md) / [Português](docs/customer-embed.pt-BR.md) | two-customer fixture, integration walkthrough and recording |
+| [ERP dashboard · English](docs/erp-dashboard.en.md) / [Português](docs/erp-dashboard.pt-BR.md) | indicator definitions, reconciliation and repeatable customer rollout |
+| [Laravel embed · English](docs/laravel-embed.en.md) / [Português](docs/laravel-embed.pt-BR.md) | session-backed Laravel broker and React integration files |
+| [public-demo](docs/public-demo.md) | dedicated anonymous demo, isolated workspaces, expiration, reset and hosting |
 | [onboarding](docs/onboarding.md) | first run, empty states, contextual help, keyboard |
+| [business-kits](docs/business-kits.md) | sales, receivables and operations with explicit field mapping |
 | [sso-saml-scim](docs/sso-saml-scim.md) | SAML and SCIM, per identity provider |
 | [api-errors](docs/api-errors.md) | the generated error-code catalog |
+| [product analysis](docs/product-analysis-2026-09-08.md) | UI, UX, product and adoption proposals (Portuguese; proposals are not shipped features) |
+| [comparison protocol](docs/product-comparison-protocol.md) | reproducible sales tasks and measurement plan; no comparative results yet |
+| [delivery tracker](docs/product-execution.md) | implementation scope, progress and validation evidence for the product improvements |
+| [UI/UX acceptance review](docs/product-acceptance-ui-ux.md) | implemented flows, verification evidence and remaining usability gaps (Portuguese) |
+| [MVP readiness](docs/mvp-readiness-2026-09-12.md) | consolidated session, pilot scope and release gates (Portuguese) |
 
 ## Roadmap
 
@@ -442,16 +508,22 @@ Honest gaps, not a wish list.
   seat or resource quotas, no payment integration. Paid hosted plans will fund the
   project — none of the machinery is written yet.
 - **Finer-grained permissions.** Restricted connections and restricted collections with
-  per-user grants exist, but a grant is *binary membership*: there are no
-  view/curate/edit levels, no group-based grants and no per-model grant, and edit rights
-  still come from the organization-wide role. Row-level security for signed-in users is
-  missing too — RLS exists only as the embed token's locked parameters — and the
+  per-user and group View/Edit/Manage access levels exist. Per-model grants and a
+  separate curation role are not implemented. Row-level security for signed-in users is
+  missing too — RLS exists only as the embed token's locked parameters. The
+  [Studio row-security integration](docs/studio-row-security.md) now includes an
+  administrator editor for preparing and reviewing rules. Activation, effective-user
+  previews and the complete enforcement audit are still pending. Also, the
   `hidden` flag in table metadata is presentation, never a query-time control.
 - **More warehouses.** Redshift, Databricks, Trino/Presto, Athena, Oracle and MongoDB
   are not started.
 - **Richer alerting and delivery.** Alerts are threshold comparisons on one series of one
-  widget; goal, percent-change and anomaly-triggered alerts are missing (the anomaly
-  detector exists, but it can only be *emailed* inside an insight digest). Destinations
+  widget, including percentage change between consecutive dated periods and a
+  condition preview before saving. Date-column age alerts detect when the latest
+  observed record exceeds a chosen number of hours. The alert list shows the latest
+  evaluation and partial/failed sending outcomes. Period goals and
+  anomaly-triggered alerts remain open (the anomaly detector can currently be
+  delivered inside an insight digest). Destinations
   are email, Slack and a generic webhook — Teams and Discord work only by hand-rolling
   the webhook, and there is no SFTP or Sheets drop.
 - **Saved questions are not objects.** An `/explore` question lives in its URL and the
@@ -460,9 +532,6 @@ Honest gaps, not a wish list.
 - **Usage analytics is one fixed page.** Settings › Uso answers a single summary
   endpoint; there is no way to model, dashboard, alert on or export the usage and audit
   event stream.
-- **Open registration has no kill switch.** `POST /auth/register` creates an organization
-  for anyone who can reach it, so an internet-facing install needs a proxy rule until
-  there is a setting.
 
 Deliberately **out of scope**, not on the list: write-back and row actions (the whole
 transport layer is read-only by construction), and native mobile apps (responsive web

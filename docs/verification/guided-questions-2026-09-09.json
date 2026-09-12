@@ -1,0 +1,78 @@
+{
+  "date": "2026-09-09",
+  "scope": "Guided questions and UI/UX acceptance review",
+  "image": {
+    "tag": "mad-dash:guided-review-20260909",
+    "id": "sha256:f10b464fb03d2a5f8d2791217acc0bc1b6d202a7b2686c098071f02a01e35b4f"
+  },
+  "checks": {
+    "focused_eslint": "passed",
+    "typecheck": "passed",
+    "translation_consistency": { "result": "passed", "keys_per_locale": 3585 },
+    "documentation": { "passed": 7, "assertions": 349 },
+    "git_diff_check": "passed",
+    "frontend_full": {
+      "passed": 1803,
+      "files": 204,
+      "note": "Before final confirmation contrast and save wording; the affected exploration tests were repeated afterward."
+    },
+    "exploration_after_polish": {
+      "passed": 71,
+      "files": 10
+    },
+    "compiled_browser": {
+      "passed": 1,
+      "axe_violations": 0,
+      "viewports": [
+        [
+          1440,
+          1000
+        ],
+        [
+          390,
+          844
+        ]
+      ],
+      "validated": [
+        "explicit metric/date selection before generation",
+        "zero preview requests before confirmation",
+        "monthly values [5980,6400,6820] for June through August 2026",
+        "ranking Ana 6450, Bruno 6390, Carla 6360 with limit 10",
+        "record count 36",
+        "single-step undo/redo and returning from replacement guides",
+        "save query equals reviewed preview query",
+        "reopen saved analysis reader",
+        "temporary saved analysis/model deleted in cleanup"
+      ]
+    },
+    "data_fixture": "backend/resources/demo/business-sales.csv",
+    "fixture_filters": "No status filter; paid, cancelled and pending rows all included as disclosed."
+  },
+  "screenshots": [
+    {
+      "file": "guided-review-desktop.png",
+      "sha256": "f16cd8d7b09d4b0bce5ab046dc52e999f3d6a48cca988968ff4fc58278075b9e"
+    },
+    {
+      "file": "guided-review-mobile.png",
+      "sha256": "e3eb93a550010df10fba0a74fa9b1489dc5ac9431e56f65cdaf1c4c5fd429a52"
+    },
+    {
+      "file": "guided-saved-analysis.png",
+      "sha256": "d463cef3011666aefc2572e80c1fdc0015a70607e28ddd87c18381e4fcb6cbff"
+    }
+  ],
+  "boundaries": [
+    "No business meaning or metric is automatically selected.",
+    "Trend requires a typed date/datetime field; no text-date inference.",
+    "Existing question filters are preserved; source/metric/access rules still apply.",
+    "Server result keys and authored semantic labels are not renamed by UI translations.",
+    "No measured comparative usability or complete accessibility certification."
+  ],
+  "local_review": {
+    "url": "http://127.0.0.1:18773/explore",
+    "container": "mad-dash-operations-review",
+    "fictional_data_only": true,
+    "default_workspace_database_modified": false
+  }
+}

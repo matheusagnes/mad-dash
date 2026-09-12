@@ -1,0 +1,108 @@
+{
+  "date": "2026-09-09",
+  "delivery": "Operator process activity screen",
+  "contract": {
+    "page": "/operations/runtime",
+    "api": "GET /api/v1/metrics/processes",
+    "authorization": "Existing opt-in metrics key or existing trusted-network policy when no key is configured; independent of Studio session and organization grants",
+    "data": "Snapshot of scheduler and configured queue loop timestamps only; recent/stale/unknown; 300/600 second reference windows; sync driver has no worker claim",
+    "privacy": "No-store success and error responses; browser memory-only key; omit cookies; reject redirects; abort on leave/clear; discard late responses; remove key/data on errors; manual refresh"
+  },
+  "checks": {
+    "backend": {
+      "tests": 29,
+      "assertions": 464,
+      "filter": "ProcessActivityEndpointTest|ProcessMetricsTest|MetricsEndpointTest|DocumentationTest",
+      "log": "/tmp/mad-dash-process-ui-final-backend.log"
+    },
+    "frontend": {
+      "tests": 10,
+      "files": 2,
+      "log": "/tmp/mad-dash-process-ui-frontend.log"
+    },
+    "browser": {
+      "tests": 1,
+      "durationSeconds": 3.1,
+      "viewports": [
+        1440,
+        390,
+        320
+      ],
+      "api": "actual compiled Docker backend",
+      "signals": "Synthetic scheduler recent, default worker delayed; reports unknown. Guarded fixture restored the original two metric values in finally; no product jobs executed. This does not simulate killing real workers.",
+      "coverage": [
+        "unauthenticated API denied",
+        "wrong key rejected",
+        "valid metrics key accepted",
+        "all three states",
+        "no horizontal overflow",
+        "refresh",
+        "no key in persistent browser storage",
+        "clear removes result and restores focus",
+        "reload has no saved key or results"
+      ],
+      "log": "/tmp/mad-dash-process-ui-browser.log"
+    },
+    "build": "TypeScript and Vite build passed; existing large ECharts chunk and optimizeDeps deprecation warnings remain",
+    "style": "Targeted Pint, ESLint, Prettier and locale parity passed",
+    "site": "28 pages rebuilt",
+    "visualReview": "Inspected full-page 320 px and 1440 px screenshots; no visible clipping or overlap. Axe reported zero violations at all three widths; one incomplete color-contrast check at 1440 and 320 px is retained, not counted as a pass."
+  },
+  "review": {
+    "image": "mad-dash:process-ui-review-20260909",
+    "imageId": "sha256:f072df09cd5976b64cbd581cabaf19c748e6008873842f40159632bf9449f216",
+    "container": "mad-dash-operations-review",
+    "url": "http://127.0.0.1:18773/operations/runtime",
+    "health": 200,
+    "processApiWhileDisabled": 404,
+    "temporaryMetricsReviewContainer": "mad-dash-process-ui-review was stopped and removed after restoration",
+    "ordinaryDatabase": "untouched",
+    "preexistingEnterpriseSeederDiff": "3 additions / 3 deletions preserved",
+    "publicDeployment": false
+  },
+  "sourceHashes": {
+    "backend/app/Services/Observability/ProcessActivity.php": "cf0596ae35732c875fc8d1b976f05028ca715f92e9746788d3a88fadbc426067",
+    "backend/app/Http/Controllers/Api/V1/MetricsController.php": "bae9ac8f1c75eb214706853f1c46ed76719bbee7af36c97005c9cef2fbdc3788",
+    "backend/routes/api.php": "6eea9e268883d41ade268e5e08434d26226950efae39970e1d34effb17bfdffa",
+    "backend/tests/Feature/ProcessActivityEndpointTest.php": "f6d1722435e2d34bfbd169043c6693cacce86d2cf6032acfca13fd06e4790876",
+    "backend/tests/fixtures/process-activity-review.php": "05a3e6388f1b410654b6c82c568638cfd6e3b2c8cc4ac89c74243310956919e3",
+    "frontend/src/features/operations/ProcessActivityPage.tsx": "91cea89737d92e928496eebb4956750157c8d5badcc6304f637e2d7e096dd25f",
+    "frontend/src/features/operations/ProcessActivityPage.test.tsx": "30b435b173c66fa3d2fcf698d236203d23230cdabbd45ceca720d052e282a713",
+    "frontend/src/features/operations/OperationsPage.tsx": "e76d17bb550a6ba8268701b1393ac949daa198c9e0e32b3b9b1b06c8811dc373",
+    "frontend/src/app/router.tsx": "e0905704db908e1e74723ff62bb70aad378d56d7831957391c0fd0d5588212dd",
+    "frontend/e2e/process-activity.spec.ts": "542ac58c7beb4663e7d2c3d6fd825dc94ed1274b3948490ea2c92ae09f1c2630",
+    "frontend/playwright.process-activity.config.ts": "e495d491509d6fb7e528c418863e2e25c42edf829763c32c29e5eae44e6a9d72"
+  },
+  "artifacts": {
+    "artifacts/product-review/process-activity/axe-1440.json": {
+      "sha256": "837dcc67f3d654ca64ce707203cd89e54e61e33c8d4780c84b8dee6605ee84c9",
+      "violations": 0,
+      "incomplete": 1
+    },
+    "artifacts/product-review/process-activity/axe-320.json": {
+      "sha256": "bb006b7a4ce2fe25d233825a479b19da652459e51eac66d3f3f30fa3a985a6c2",
+      "violations": 0,
+      "incomplete": 1
+    },
+    "artifacts/product-review/process-activity/axe-390.json": {
+      "sha256": "2fe881bf35eb99900c75b50a3cb7698f52facdf0047fdcb946b27ba042b5f48d",
+      "violations": 0,
+      "incomplete": 0
+    },
+    "artifacts/product-review/process-activity/processes-1440.png": {
+      "sha256": "319915e50ade4f9881ed0546774a01d62bd881c78363a60ac61c49457286ec48"
+    },
+    "artifacts/product-review/process-activity/processes-320.png": {
+      "sha256": "4eee2608c9b97bbbff56df50025a15c8600aad5ad291144479c6532f305603be"
+    },
+    "artifacts/product-review/process-activity/processes-390.png": {
+      "sha256": "b66143753bc347f210486a6cb043b87d1b41bf8a632f4f6a71046734e69a033d"
+    }
+  },
+  "remaining": [
+    "Backup freshness monitoring",
+    "Remaining native zoom, assistive software and theme acceptance",
+    "Observed customer and software-house usability pilots, including comparison with Metabase",
+    "Authorized public release and distribution"
+  ]
+}

@@ -1,0 +1,41 @@
+WEBVTT
+
+1
+00:00:01.459 --> 00:00:05.938
+Parta de um painel publicado que filtre cada consulta pelo cliente.
+
+2
+00:00:05.938 --> 00:00:09.565
+Use dois clientes conhecidos: A deve retornar 200 e B, 100.
+
+3
+00:00:09.565 --> 00:00:15.202
+Confira os resultados reais. Declarar um parâmetro sem usá-lo na consulta não isola dados.
+
+4
+00:00:15.202 --> 00:00:18.406
+Ajuste a aparência e baixe o exemplo completo de backend e React.
+
+5
+00:00:18.406 --> 00:00:26.700
+O arquivo inclui o SDK e a configuração. A credencial deve ficar somente no backend.
+
+6
+00:00:26.888 --> 00:00:31.779
+Após configurar o backend e iniciar os dois servidores, abra o portal local.
+
+7
+00:00:31.779 --> 00:00:36.439
+O cliente A vê 200. Seu identificador foi escolhido no servidor.
+
+8
+00:00:36.439 --> 00:00:40.851
+Recarregar mantém o cliente correto, inclusive quando a resposta usa cache.
+
+9
+00:00:40.851 --> 00:00:46.766
+Sair remove o painel e bloqueia novos tokens. Os já emitidos expiram em até cinco minutos.
+
+10
+00:00:46.766 --> 00:00:52.350
+O cliente B vê 100. Substitua os botões de demonstração pelo login real do seu produto.

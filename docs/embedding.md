@@ -59,8 +59,8 @@ curl -X POST https://your-mad-dash.example.com/api/v1/dashboards/01j8.../embed-t
 |---|---|
 | `ttl` | Token lifetime in seconds (min 60; default `MD_EMBED_TTL` = 600; clamped to `MD_EMBED_MAX_TTL` = 86400) |
 | `subject` | Free-form audit label (who this token was minted for); lands in the `eu` claim and the token ledger |
-| `params` | **Locked parameters** — key/scalar pairs applied to every query and impossible to override from inside the iframe. This is the row-level-security primitive: mint per viewer with e.g. `{"customer_id": 42}` and the viewer can only ever see customer 42's rows |
-| `allow` | Param keys the embedded viewer *may* set at request time (e.g. an interactive date filter). Anything not listed is dropped; locked `params` always win last |
+| `params` | **Locked parameters** — key/scalar pairs the iframe cannot override. Every relevant widget must bind the key through a published [dashboard binding](dashboard-filters.md) or declare and use the corresponding query parameter condition. Mapped filter names and SQL destination names are both supported. `{"customer_id": 42}` isolates customer 42 only when the published queries actually use that condition; the token does not restrict a card with no corresponding binding/condition |
+| `allow` | Param keys the embedded viewer *may* set at request time (e.g. an interactive date filter). Anything not listed is read-only in the interface and dropped from requests; locked `params` always win last |
 | `latest` | `false` (default): pin the token to the currently published version — publishing later does **not** move existing embeds. `true`: follow the published pointer |
 | `ai` | `false` (default): the [embedded assistant](#the-embedded-assistant) is off for this token. `true`: this viewer may ask questions about the dashboard, within the same locked `params`. Costs your organization's LLM credits — see the cost section below |
 
@@ -270,7 +270,7 @@ browsing; no data-source listing; no SQL authoring; no access to another dashboa
 
 Every tool call resolves its parameters the same way the render endpoint does:
 
-1. whatever the model asked for is intersected with the token's `allow` list —
+1. requested dashboard keys and their declared destinations are resolved against the token's `allow` list —
    an undeclared key is dropped;
 2. the token's locked `params` are merged **last**, so they overwrite anything that
    survived step 1.
@@ -394,3 +394,55 @@ and bindings that failed.
 `frontend/public/embed-demo.html` is a working host page for development: run the
 stack (see [self-hosting](self-hosting.md)), mint a token, and open the demo to watch
 the full handshake against your local API.
+
+## Guided customer portal integration
+
+Studio's **Settings → Integrations** includes published parameter coverage, two
+independent five-minute customer previews, theme/color/locale controls and a
+downloadable Node + React starter with the SDK. See
+[integration center](integration-center.md) for the workflow and its limits.
+
+Issuing a token now requires access to the published dashboard, its widgets,
+models and frozen data-source bindings. Repointing a draft at a visible source
+does not grant access to a hidden source in its publication. Already-issued
+tokens retain their delegated scope until expiry or explicit revocation; changing
+a Studio access grant does not revoke them automatically.
+
+The internal [Studio row-security integration](studio-row-security.md) adds a
+separate source-policy check. In an enforced organization, protected, unreviewed
+and managed sources cannot be delegated through public links or embed tokens,
+including by administrators. The check also applies to existing credentials,
+their actual pinned/latest publications, bootstrap documents, rendered results
+and assistant context. An explicitly reviewed unrestricted connection remains
+compatible with these channels. Studio row policies are not encoded into JWT
+parameters, and row security still has no supported activation UI or endpoint.
+
+
+### Filter controls when a token changes
+
+The bootstrap response marks pinned filters and filters with no allow-listed
+key or explicitly mapped parameter as `locked`. Pinned chips show the token's value; other read-only chips show the
+published default. A chart's drill controls appear only when an emitted filter
+key has an adjustable destination. Public pages apply the same destination check
+against their own published filter keys.
+
+A `host:token` message reloads the dashboard and permission metadata, including
+while the previous credential was still valid. Old cards/fullscreen content are
+cleared during the transition; late responses or errors from that credential cannot
+replace the new content. Reading selections are retained only for keys that remain
+adjustable. See [dashboard filters and parameter mappings](dashboard-filters.md).
+
+### Expanded reading on keyboard and phones
+
+The iframe and public-link expanded readers expose Visualization / Data as named
+arrow-key tabs. Close receives initial focus, Tab stays within the active reader,
+and closing returns to the invoking control. Data has a caption and a focusable
+scroll region. The header wraps at narrow widths and preserves the host theme.
+
+The iframe groups its existing CSV/XLSX actions in Downloads. They are disabled
+while results load or after a failed refresh. The public expanded reader still
+has no CSV/XLSX actions. Neither channel fetches an additional dataset for the
+Data tab: it derives rows from the same returned block. Errors appear in either
+tab and withhold the old table; Refresh retries in the selected tab. A revoked
+public link or expired embed session replaces the whole reader with the channel's
+existing unavailable/expired state.

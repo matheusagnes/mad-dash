@@ -1,0 +1,85 @@
+{
+  "date": "2026-09-09",
+  "scope": "Stable automatic categorical colors",
+  "image": {
+    "tag": "mad-dash:colors-review-20260909",
+    "id": "sha256:426ff22809bc46f12c69680a2bcb2d9ce883dae12b95e01f3722295628ac26cb"
+  },
+  "checks": {
+    "backend_full": {
+      "passed": 2518,
+      "skipped": 18,
+      "assertions": 14495
+    },
+    "frontend_full": {
+      "passed": 1810,
+      "files": 205
+    },
+    "shared_blocks": {
+      "passed": 233,
+      "files": 17
+    },
+    "backend_color_builder_validator_cache": {
+      "passed": 92,
+      "assertions": 264
+    },
+    "cache_and_row_scope_after_contract_update": {
+      "passed": 43,
+      "assertions": 180
+    },
+    "typescript": "passed",
+    "focused_eslint": "passed",
+    "php_style": "passed",
+    "css_separation": "passed",
+    "compiled_browser": {
+      "passed": 1,
+      "channels": [
+        "studio",
+        "embed",
+        "public"
+      ],
+      "validated": [
+        "actual SVG bar fill order Ana slot 6, Bruno slot 2, Carla slot 3",
+        "reverse-order donut retains seller slots",
+        "Bruno-only bar retains slot 2",
+        "theme token re-resolution preserves Bruno slot",
+        "no page errors"
+      ],
+      "viewports": [
+        [
+          1440,
+          1000
+        ]
+      ],
+      "fixture": "three temporary SQL analyses over fictional orders; dashboard, public link and widgets deleted afterward"
+    }
+  },
+  "boundaries": [
+    "Automatic mapping uses exact UTF-8 label or series name and six theme palette slots.",
+    "Different labels may collide; renaming or translating a label may change its slot.",
+    "Explicit per-item/per-series colors and authored style.colors retain existing precedence and positional behavior.",
+    "Semantic status tones, stage shade ladders and continuous heatmap scales are unchanged.",
+    "New render cache contract bypasses legacy positional-color payloads; old entries expire normally.",
+    "No saved chart specs or ordinary workspace database were modified.",
+    "This proves rendering behavior, not observed usability superiority over Metabase."
+  ],
+  "screenshots": [
+    {
+      "file": "category-colors-studio.png",
+      "sha256": "1d7a5c9ccb336f6dab86a4746d999b4e216e70d00b4c239ca035225adf999274"
+    },
+    {
+      "file": "category-colors-embed.png",
+      "sha256": "de550c7e56628d337d3e92424b17c234647d632e6b7406badadcd5dbe2a4ceae"
+    },
+    {
+      "file": "category-colors-public.png",
+      "sha256": "434c0f7e3f7f6e38c9551d46d11f43b72a780f9c6cf2cbb8a2d8ebea207f14f8"
+    }
+  ],
+  "local_review": {
+    "url": "http://127.0.0.1:18773",
+    "container": "mad-dash-operations-review",
+    "fictional_data_only": true
+  }
+}

@@ -1,0 +1,256 @@
+{
+  "date": "2026-09-09",
+  "scope": "Bilingual ERP/Laravel task guides and downloadable Laravel/React adapter",
+  "preview": "http://127.0.0.1:18754/guides/laravel-embed/pt-BR",
+  "checks": {
+    "site_build": {
+      "pages": 28,
+      "status": "passed"
+    },
+    "astro_check": {
+      "files": 45,
+      "errors": 0,
+      "warnings": 0,
+      "hints": 0
+    },
+    "site_browser": {
+      "passed": 25,
+      "new_guide_routes": 4,
+      "new_guides_mobile_axe_violations": 0,
+      "mobile_width": 390,
+      "checks": [
+        "Both languages, single h1 and no placeholder video",
+        "Local guide/reference/fixture links resolve",
+        "Nine ZIP entries equal their source bytes; no real .env",
+        "Mobile navigation focus and horizontal bounds"
+      ]
+    },
+    "laravel_and_documentation": {
+      "passed": 12,
+      "assertions": 385,
+      "example_tests": 5
+    },
+    "react_example_bundle": "passed with React and SDK external",
+    "php_style": "passed",
+    "real_broker": {
+      "passed": true,
+      "realBroker": true,
+      "results": [
+        {
+          "scope": "Ana",
+          "ttl": 300,
+          "reads": [
+            {
+              "customer": "Ana",
+              "paidSales": 3825,
+              "cache": "miss"
+            },
+            {
+              "customer": "Ana",
+              "paidSales": 3825,
+              "cache": "hit"
+            },
+            {
+              "customer": "Ana",
+              "paidSales": 3825,
+              "cache": "hit"
+            }
+          ]
+        },
+        {
+          "scope": "Bruno",
+          "ttl": 300,
+          "reads": [
+            {
+              "customer": "Bruno",
+              "paidSales": 3945,
+              "cache": "miss"
+            },
+            {
+              "customer": "Bruno",
+              "paidSales": 3945,
+              "cache": "hit"
+            },
+            {
+              "customer": "Bruno",
+              "paidSales": 3945,
+              "cache": "hit"
+            }
+          ]
+        }
+      ]
+    },
+    "diff_check": "passed",
+    "documentation_final": {
+      "passed": 7,
+      "assertions": 353
+    }
+  },
+  "archive": {
+    "path": "/Users/mad/react-projects/mad-dash/site/dist/examples/laravel-embed.zip",
+    "sha256": "f8ffee22f02531ec09ed8c96d88b597515c9c40b35381b314e1e246b2a281878",
+    "entries": 9
+  },
+  "boundaries": [
+    "The Laravel files integrate into an existing authenticated host; they are not a standalone ERP.",
+    "The host must adapt reportingAccounts, account selection and authorization; the included web route retains auth, session and CSRF middleware.",
+    "Host session behavior is tested with isolated Eloquent fixtures and fake upstream HTTP; browser CSRF/logout in a real ERP remains to be verified.",
+    "The actual Laravel broker was separately exercised against the isolated API with Ana/Bruno scopes; these are different from the guide customer-a/customer-b fixture.",
+    "React component bundles successfully; an entire Laravel host UI was not started in this change.",
+    "Temporary live-review widgets/dashboards and each verification PAT were removed. Ordinary workspace data was not changed.",
+    "Site remains Git-ignored and local; documentation and Laravel source are in the workspace repository. No public publication or outreach.",
+    "Dependency audit remains open before publication; advisories do not by themselves prove exploitability of these static pages."
+  ],
+  "dependency_audit": {
+    "astro": "5.18.2",
+    "node": "22.15.1",
+    "counts": {
+      "info": 0,
+      "low": 1,
+      "moderate": 0,
+      "high": 3,
+      "critical": 1,
+      "total": 5
+    },
+    "packages": [
+      {
+        "name": "astro",
+        "severity": "critical",
+        "fixAvailable": {
+          "name": "astro",
+          "version": "7.3.2",
+          "isSemVerMajor": true
+        },
+        "advisories": [
+          "https://github.com/advisories/GHSA-j687-52p2-xcff",
+          "https://github.com/advisories/GHSA-xr5h-phrj-8vxv",
+          "https://github.com/advisories/GHSA-jrpj-wcv7-9fh9",
+          "https://github.com/advisories/GHSA-f48w-9m4c-m7f5",
+          "https://github.com/advisories/GHSA-7pw4-f3q4-r2p2",
+          "https://github.com/advisories/GHSA-4g3v-8h47-v7g6",
+          "https://github.com/advisories/GHSA-2pvr-wf23-7pc7",
+          "https://github.com/advisories/GHSA-8hv8-536x-4wqp",
+          "https://github.com/advisories/GHSA-26w7-cxv4-gfx2",
+          "https://github.com/advisories/GHSA-376h-93r7-7g6f"
+        ]
+      },
+      {
+        "name": "esbuild",
+        "severity": "low",
+        "fixAvailable": {
+          "name": "astro",
+          "version": "7.3.2",
+          "isSemVerMajor": true
+        },
+        "advisories": [
+          "https://github.com/advisories/GHSA-g7r4-m6w7-qqqr"
+        ]
+      },
+      {
+        "name": "js-yaml",
+        "severity": "high",
+        "fixAvailable": true,
+        "advisories": [
+          "https://github.com/advisories/GHSA-2883-xcg3-v3hh"
+        ]
+      },
+      {
+        "name": "sharp",
+        "severity": "high",
+        "fixAvailable": {
+          "name": "astro",
+          "version": "7.3.2",
+          "isSemVerMajor": true
+        },
+        "advisories": [
+          "https://github.com/advisories/GHSA-f88m-g3jw-g9cj",
+          "https://github.com/advisories/GHSA-rgj7-g3m4-5g8c"
+        ]
+      },
+      {
+        "name": "svgo",
+        "severity": "high",
+        "fixAvailable": true,
+        "advisories": [
+          "https://github.com/advisories/GHSA-w27v-7q3p-w38r",
+          "https://github.com/advisories/GHSA-4vpr-x523-8j87"
+        ]
+      }
+    ]
+  },
+  "screenshots": [
+    {
+      "path": "/Users/mad/.codex/visualizations/2026/09/08/01a08317-bc67-7f52-8de0-65192b882b1a/product-review/erp-laravel/site--guides-laravel-embed-00b8e-omated-accessibility-checks-chromium-desktop.png",
+      "sha256": "66d2764bb063550e7113d94d9e1f30746a6cae3da586bb9d1b7e69d600169011"
+    },
+    {
+      "path": "/Users/mad/.codex/visualizations/2026/09/08/01a08317-bc67-7f52-8de0-65192b882b1a/product-review/erp-laravel/site--guides-laravel-embed-00b8e-omated-accessibility-checks-chromium-mobile.png",
+      "sha256": "30d783d15766a88628e9418d63643988d40cc3baea1bfc4be81d58aee31aa973"
+    },
+    {
+      "path": "/Users/mad/.codex/visualizations/2026/09/08/01a08317-bc67-7f52-8de0-65192b882b1a/product-review/erp-laravel/site--guides-laravel-embed-00b8e-omated-accessibility-checks-chromium-mobile-first-screen.png",
+      "sha256": "89a9d59485e2d7159e25848611568b53c5fab5acf0e65a06b52926dd347b63dc"
+    },
+    {
+      "path": "/Users/mad/.codex/visualizations/2026/09/08/01a08317-bc67-7f52-8de0-65192b882b1a/product-review/erp-laravel/site--guides-laravel-embed-9ef8a-omated-accessibility-checks-chromium-desktop.png",
+      "sha256": "40a4a8bbe634814390383751dc321e1b88ad3ce8cf606b60863082aa22b8410b"
+    },
+    {
+      "path": "/Users/mad/.codex/visualizations/2026/09/08/01a08317-bc67-7f52-8de0-65192b882b1a/product-review/erp-laravel/site--guides-laravel-embed-9ef8a-omated-accessibility-checks-chromium-mobile.png",
+      "sha256": "2a834a0e16b149dfd7776061c373cefaaf1481512759613003d754d512e1a0c8"
+    },
+    {
+      "path": "/Users/mad/.codex/visualizations/2026/09/08/01a08317-bc67-7f52-8de0-65192b882b1a/product-review/erp-laravel/site--guides-laravel-embed-9ef8a-omated-accessibility-checks-chromium-mobile-first-screen.png",
+      "sha256": "0f14fd6c5451b0be5c7edfd758bc4d2e591409130d16bd0a4e94725013b7a8d0"
+    },
+    {
+      "path": "/Users/mad/.codex/visualizations/2026/09/08/01a08317-bc67-7f52-8de0-65192b882b1a/product-review/erp-laravel/site--guides-erp-dashboard-4ed6d-omated-accessibility-checks-chromium-desktop.png",
+      "sha256": "ae41e95a951e6e569562e9034e1d0d12e97efff39c8af44cea65f82ebb322ecd"
+    },
+    {
+      "path": "/Users/mad/.codex/visualizations/2026/09/08/01a08317-bc67-7f52-8de0-65192b882b1a/product-review/erp-laravel/site--guides-erp-dashboard-4ed6d-omated-accessibility-checks-chromium-mobile.png",
+      "sha256": "81f9bb24a1145a3fea7c04aebc3e771717dd79690616e0d0236e67e5959ca5cf"
+    },
+    {
+      "path": "/Users/mad/.codex/visualizations/2026/09/08/01a08317-bc67-7f52-8de0-65192b882b1a/product-review/erp-laravel/site--guides-erp-dashboard-4ed6d-omated-accessibility-checks-chromium-mobile-first-screen.png",
+      "sha256": "64c47782d8b17a6a2f49c82beb5c9a9578cc7058680f7c7c8403770b6da00097"
+    },
+    {
+      "path": "/Users/mad/.codex/visualizations/2026/09/08/01a08317-bc67-7f52-8de0-65192b882b1a/product-review/erp-laravel/site--software-houses-is-r-a9c10-omated-accessibility-checks-chromium-desktop.png",
+      "sha256": "5bc797f3e8961e16e2263eb3742aa7be12a051f876f46eea33ec2bc4cf2649c6"
+    },
+    {
+      "path": "/Users/mad/.codex/visualizations/2026/09/08/01a08317-bc67-7f52-8de0-65192b882b1a/product-review/erp-laravel/site--software-houses-is-r-a9c10-omated-accessibility-checks-chromium-mobile.png",
+      "sha256": "d1b6950d211ae24ff13a9349835deedbfd8bbd0a9458a5fe1bbfcefedc0ee3fa"
+    },
+    {
+      "path": "/Users/mad/.codex/visualizations/2026/09/08/01a08317-bc67-7f52-8de0-65192b882b1a/product-review/erp-laravel/site--software-houses-is-r-a9c10-omated-accessibility-checks-chromium-mobile-first-screen.png",
+      "sha256": "15e497845b5368076eccb1714667d543555fb1cd6e2c02d7e97ecc8d89918135"
+    },
+    {
+      "path": "/Users/mad/.codex/visualizations/2026/09/08/01a08317-bc67-7f52-8de0-65192b882b1a/product-review/erp-laravel/site--guides-erp-dashboard-13ce4-omated-accessibility-checks-chromium-desktop.png",
+      "sha256": "572b931f689d4979c583fc82808e029e0f798e22494cdf6473c374944bc52bdf"
+    },
+    {
+      "path": "/Users/mad/.codex/visualizations/2026/09/08/01a08317-bc67-7f52-8de0-65192b882b1a/product-review/erp-laravel/site--guides-erp-dashboard-13ce4-omated-accessibility-checks-chromium-mobile.png",
+      "sha256": "259c70f1bba3ba5f410e4bddfc2a8ed101e351038ae6bf9265ea7efca1573e6a"
+    },
+    {
+      "path": "/Users/mad/.codex/visualizations/2026/09/08/01a08317-bc67-7f52-8de0-65192b882b1a/product-review/erp-laravel/site--guides-erp-dashboard-13ce4-omated-accessibility-checks-chromium-mobile-first-screen.png",
+      "sha256": "ff0d3025dfd01d0e1f039f2a27f9151690e0720b3c42c0ea41bd1fe7268f00ce"
+    }
+  ],
+  "logs": {
+    "site_build": "/tmp/mad-dash-site-erp-build.log",
+    "site_check": "/tmp/mad-dash-site-erp-check.log",
+    "site_browser": "/tmp/mad-dash-site-erp-tests.log",
+    "laravel": "/tmp/mad-dash-laravel-docs.log",
+    "live": "/tmp/mad-dash-laravel-live.log",
+    "documentation_final": "/tmp/mad-dash-erp-docs-final.log"
+  },
+  "sources": [
+    "https://laravel.com/docs/13.x/http-client",
+    "https://laravel.com/docs/13.x/csrf",
+    "https://laravel.com/docs/13.x/eloquent-relationships"
+  ]
+}

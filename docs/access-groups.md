@@ -1,0 +1,119 @@
+# Access groups
+
+Administrators and owners can manage groups under **Settings → Team and access**.
+Create a group such as Finance, select existing organization members, then select
+that group in the **Access** section of a connection or collection. The same group
+can be assigned to several resources; membership changes apply to all of them on
+the next authorized request.
+
+## Effective access
+
+An unrestricted resource is visible to the organization. A restricted connection
+or collection is visible to people with a direct grant **or** membership in any
+of its granted groups. Administrators and owners always retain access. A group
+never raises an organization role: viewers remain viewers. Resource permissions
+narrow what an editor can do, while administrators and owners retain full access.
+
+Select a level beside each granted person or group:
+
+| Level | Connection | Collection |
+| --- | --- | --- |
+| View | Read schema and query data; editors can use it in their own analyses | Read the collection and its contents |
+| Edit | Change connection configuration, cache settings and uploads | Change the collection and its contents, move items, publish, configure alerts and deliveries |
+| Manage access | Edit plus grant or revoke resource access | Edit plus grant or revoke resource access |
+
+The highest applicable direct/group level wins. Both source visibility and collection
+access still apply. A connection's View grant does not make analyses read-only;
+collection permissions govern editing those analyses. Resource managers can choose
+existing groups in the resource panel; creating or changing organization groups
+remains administrator-only. Deletion retains each type's existing organization-role
+requirement. A manage grant does not turn an editor into an organization administrator.
+
+Unrestricted resources remain editable by organization editors, preserving the
+existing behavior. Managing access still needs an explicit manage grant or the
+administrator/owner role, even when a resource is open.
+
+Both restrictions apply to downstream content. An analysis filed in a restricted
+collection and using a restricted connection requires access to **both**. Missing
+access produces the same 404 as an absent resource; an inaccessible cell inside a
+visible dashboard retains the existing per-cell 403 behavior. All existing users
+of `AccessPolicy`, including readers, authoring APIs and AI tools, use the same
+combined direct/group decision.
+
+Saving an unrestricted resource from Studio retains the selected people and
+groups for a future restriction. While unrestricted, that selection has no effect.
+Deleting a group revokes that group's grants without deleting content or removing
+other direct/group grants. Removing a person from the organization cascades to
+its group memberships and individual resource grants; SSO deactivation also removes
+them. Rejoining or SSO reactivation does not silently restore these permissions. Administrators must add
+the person to the intended groups again.
+
+Studio row-level policies and per-model grants remain separate workstreams.
+Public links, queued deliveries and embed
+parameter policies retain their existing authorization contracts; editing group
+membership does not revoke already issued publication credentials. See
+[embedding](embedding.md) and [self-hosting](self-hosting.md).
+
+## API
+
+All group endpoints require organization administrator or owner privileges:
+
+| Method | Endpoint | Behavior |
+| --- | --- | --- |
+| GET | `/api/v1/organizations/current/groups` | List current organization groups and participants |
+| POST | `/api/v1/organizations/current/groups` | Create a group |
+| PUT | `/api/v1/organizations/current/groups/{ulid}` | Replace its name, description and membership |
+| DELETE | `/api/v1/organizations/current/groups/{ulid}` | Delete the group and its grants |
+
+Create/update accepts `name` (unique within the organization, up to 160 characters),
+optional nullable `description` (up to 1,000 characters), and `userIds` (an explicit
+array of active organization-member ULIDs, including an empty array). Responses
+include `ulid`, `name`, `description`, and `members: [{ulid, name, email}]`.
+Unknown or inactive members fail with `validation.failed` before any group changes.
+A foreign group's URL returns 404. Membership and group references are additionally
+protected by composite organization foreign keys.
+
+The connection/collection `/access` endpoints require an administrator/owner or an
+editor with a manage grant on that resource. GET and PUT return
+`members: [{ulid, name, email, permission}]`, `groups: [{ulid, name, permission}]`,
+and `availableGroups` (the groups that this authorized manager can select).
+PUT accepts optional `groupIds: [ulid]` alongside
+`restricted` and `userIds`. Supplying `groupIds` replaces the group selection;
+omitting it preserves existing group grants for older API clients. Supplying an
+empty array clears the group selection. Unknown or foreign group IDs fail the
+entire update with `validation.failed`.
+
+Optional `userPermissions` and `groupPermissions` map selected ULIDs to `view`,
+`edit` or `manage`. An entry for an unselected identity or an unsupported level
+fails the whole update. Omitting these maps preserves existing levels; new grants
+from older clients default to `edit` for compatibility. The permission migration
+also gives existing grants `edit`; it does not broaden organization roles.
+
+Ordinary resource responses expose `permissions.canEdit` and
+`permissions.canManageAccess`. These guide Studio readers, editors, menus and
+access panels. Capabilities are batched within a response, so list query counts
+stay independent of card count. They are never an authorization cache: every
+write checks the current server policy. HTTP writes and agent tools share that
+policy. Moving an item checks both its current collection and its destination
+before any partial update. Deleting a widget that would modify an inaccessible or
+read-only dashboard draft is refused atomically. Trash restoration respects the
+current collection permission as well.
+
+The additive migration creates `access_groups`, `access_group_members` and
+`group_access_grants`; the subsequent additive migration introduces grant levels. Run the normal application migration command during an
+upgrade. No existing access state is changed by the migration.
+
+## Verification
+
+Backend tests exercise tenant isolation, inactive-member rejection, database
+constraints, role ceilings, downstream intersection, direct/group union, legacy
+API compatibility, immediate revocation, deletion and SSO reactivation. Component
+tests cover participant search, retained selections, rejected saves, query failures,
+role gating and deletion review. The browser journey creates a group on a phone,
+grants a real connection to a viewer, removes the viewer from the group and checks
+that the same live API changes from 404 to 200 and back to 404. A second browser
+journey switches one group's collection permission from View to Edit to Manage
+access: the same editor first reads without authoring controls, then saves a real
+chart change, then manages resource access without gaining group administration.
+Backend coverage also protects query counts, export/import compatibility, agent
+tool role checks, destination-before-write checks and atomic dependent-draft refusal.

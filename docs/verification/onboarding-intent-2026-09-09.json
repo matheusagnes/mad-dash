@@ -1,0 +1,75 @@
+{
+  "date": "2026-09-09",
+  "scope": "Optional personal onboarding intent and existing workflow suggestions",
+  "image": {
+    "tag": "mad-dash:intent-review-20260909",
+    "id": "sha256:4c161b1c4e4966baca3fce86f383e27d77887b3bc67adbd678e892f750b88279"
+  },
+  "checks": {
+    "backend_onboarding_sample_docs": {
+      "passed": 36,
+      "assertions": 550
+    },
+    "frontend_full": {
+      "passed": 1806,
+      "files": 204,
+      "note": "Before final start-response race guard and pending selection refinement."
+    },
+    "onboarding_after_refinement": {
+      "passed": 27,
+      "files": 2
+    },
+    "typescript": "passed in final compiled image build",
+    "focused_eslint": "passed",
+    "php_style": "passed",
+    "translations": {
+      "keys": 3602,
+      "locales": [
+        "pt-BR",
+        "en",
+        "es"
+      ]
+    },
+    "css_separation": "passed",
+    "compiled_browser": {
+      "passed": 1,
+      "validated": [
+        "optional null preference",
+        "business kit destination opens",
+        "integration assistant destination opens",
+        "saved preference survives navigation and reload",
+        "step progress unchanged",
+        "clearing preference survives reload",
+        "previous fixture preference restored",
+        "no page errors"
+      ],
+      "axe_violations": 0,
+      "axe_scope": "intent section only, at desktop 1440x1000 and phone 390x844",
+      "horizontal_overflow": false
+    }
+  },
+  "migration": "2026_09_09_180000_add_intent_to_onboarding_states.php",
+  "boundaries": [
+    "Intent is scoped by authenticated member and active organization.",
+    "Intent grants no role or resource access, creates no content and completes no step.",
+    "Viewer can save preference but cannot load sample content.",
+    "Server-side tests cover invalid input, cross-member and cross-organization isolation and unauthorized organization rejection.",
+    "Browser fixture has existing fictional dashboards; fresh empty workspace is covered by component/API tests.",
+    "No measured usability improvement against Metabase or public launch claimed."
+  ],
+  "screenshots": [
+    {
+      "file": "intent-desktop.png",
+      "sha256": "b658dd839295da6f017b7c397e5451455012e30cff26d40f0e737aa479da732c"
+    },
+    {
+      "file": "intent-mobile.png",
+      "sha256": "cb576fc8f9e14f9ae31df6a2df3c919367465b37a13d5939c33f582d9ce1dce0"
+    }
+  ],
+  "local_review": {
+    "url": "http://127.0.0.1:18773/primeiros-passos",
+    "fictional_data_only": true,
+    "ordinary_workspace_database_modified": false
+  }
+}

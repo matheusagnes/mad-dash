@@ -1,0 +1,37 @@
+WEBVTT
+
+1
+00:00:01.420 --> 00:00:04.672
+Comece com uma planilha de vendas. Este exemplo contém apenas dados fictícios.
+
+2
+00:00:04.672 --> 00:00:09.221
+Confira a prévia: data, valor numérico e situação de cada pedido.
+
+3
+00:00:09.221 --> 00:00:12.546
+Continue para Kits de negócio. Os dados já estão disponíveis.
+
+4
+00:00:12.546 --> 00:00:15.734
+Relacione data, valor e vendedor às colunas da planilha.
+
+5
+00:00:15.734 --> 00:00:20.204
+Inclua somente paid. Exiba os valores em reais, sem converter a moeda.
+
+6
+00:00:20.204 --> 00:00:24.364
+Revise as definições antes de criar o painel editável.
+
+7
+00:00:24.364 --> 00:00:29.434
+Confira os números: 30 pedidos pagos, R$ 14.130 vendidos e ticket médio de R$ 471.
+
+8
+00:00:29.434 --> 00:00:33.314
+Publicar salva uma versão do painel. Compartilhar externamente é outra ação.
+
+9
+00:00:33.314 --> 00:00:41.500
+O painel está pronto. Cada análise continua editável e pode ser consultada novamente.

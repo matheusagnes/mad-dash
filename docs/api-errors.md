@@ -22,6 +22,7 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `sso.failed` | 401 | The OIDC single sign-on handshake failed: unusable `state`, mismatched `nonce`, an id_token that failed signature/issuer/audience validation, or no verified email claim. The identity provider is never told which check failed. |
 | `ai.embed_disabled` | 403 | The embedded assistant is switched off for this credential. It is off by default and is enabled per embed token (`ai: true` when minting) or per public link, and can also be disabled install-wide with `MD_AI_EMBED_ENABLED=false`. |
 | `auth.forbidden` | 403 | The authenticated user's role in the current organization does not allow this action. |
+| `auth.registration_closed` | 403 | Public registration is disabled on this instance. An administrator can still invite users to an existing organization. |
 | `embed.widget_out_of_scope` | 403 | The requested widget is not part of the published dashboard snapshot this embed token is pinned to. |
 | `plan.upgrade_required` | 403 | The organization's plan does not include this feature (only issued when entitlements mode is `enforce`; self-hosted installs default to `off`). |
 | `ai.conversation_not_found` | 404 | No such assistant conversation for this user. Conversations belonging to another user or organization are reported as not found. |

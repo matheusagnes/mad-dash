@@ -1,0 +1,86 @@
+{
+  "date": "2026-09-09",
+  "scope": "Permission-aware per-resource operational diagnostics",
+  "image": {
+    "tag": "mad-dash:diagnostics-review-20260909",
+    "id": "sha256:5c58a51fb3b99eb52483e5eb4af5cdbca66318cf77ae5d3f930d5bb8c7153f87"
+  },
+  "checks": {
+    "backend_full": {
+      "passed": 2514,
+      "skipped": 18,
+      "assertions": 14440
+    },
+    "monitoring_and_diagnostics_backend": {
+      "passed": 13,
+      "assertions": 124
+    },
+    "frontend_full": {
+      "passed": 1799,
+      "files": 203
+    },
+    "frontend_after_mobile_polish": {
+      "passed": 8,
+      "files": 2
+    },
+    "compiled_browser": {
+      "passed": 2,
+      "viewports": [
+        [
+          1440,
+          1000
+        ],
+        [
+          390,
+          844
+        ]
+      ],
+      "axe_violations": 0,
+      "validated": [
+        "portfolio category opens scoped diagnostic with appropriate status filter",
+        "named failed connection with action and timestamp",
+        "direct resource reading link",
+        "restricted viewer sees aggregate count but no restricted diagnostic name/link",
+        "independent tab selection and grant/revocation regression",
+        "actual API-created alert and subscription open review dialogs",
+        "opening diagnosis/review leaves evaluation and delivery null",
+        "temporary routines removed in browser finally cleanup",
+        "responsive layout and no horizontal overflow"
+      ]
+    },
+    "documentation": {
+      "passed": 7,
+      "assertions": 348
+    },
+    "typecheck": "passed",
+    "production_build": "passed",
+    "lint": "passed with existing React Hook Form warning",
+    "i18n_keys": 3546,
+    "php_style": "passed",
+    "git_diff_check": "passed"
+  },
+  "boundaries": [
+    "Diagnostics require both active monitoring membership and ordinary resource visibility.",
+    "Notification presentation preserves existing row-security evaluation boundary.",
+    "No raw exceptions, credentials, SQL, readings or recipients in diagnostic rows.",
+    "Latest recorded signals are not live health or scheduler/backup guarantees.",
+    "Batch scan limits retained data to the requested page but work grows with resource count."
+  ],
+  "screenshots": [
+    {
+      "file": "diagnostics-desktop.png",
+      "sha256": "f82a901352843c0f593bb154f8be08a54acc360523ccfdac40ad6ae51195698f"
+    },
+    {
+      "file": "diagnostics-mobile.png",
+      "sha256": "9c361a31bab51dbe3bc4f2a152f4e1b86ef562b1557fd2cf21e6fec7fcef690b"
+    }
+  ],
+  "local_review": {
+    "url": "http://127.0.0.1:18773/operations",
+    "container": "mad-dash-operations-review",
+    "fictional_data_only": true,
+    "default_workspace_database_modified": false,
+    "new_migration_required": false
+  }
+}

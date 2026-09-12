@@ -218,9 +218,13 @@ The channel has its own throttle bucket (`md-scim`, 600/min per IP, sized so a
 first import of a few thousand seats completes rather than half-provisioning the
 company) and answers RFC 7644's error envelope rather than mad-dash's.
 
-### CSV uploads
+### Spreadsheet uploads (CSV and XLSX)
 
-A CSV upload becomes one table in a **managed SQLite file per organization**, plus an
+The [spreadsheet import guide](spreadsheet-imports.md) describes whole-file preview,
+worksheet selection and recurring updates through import history. PHP needs the
+`zip`, `xmlreader` and `dom` extensions; Composer installs the XLSX reader.
+
+A spreadsheet upload becomes one table in a **managed SQLite file per organization**, plus an
 "Uploads" data source pointing at it. The files live under `MD_SQLITE_ROOT/uploads/`
 when that root is set, and under `storage/app/mad-dash/uploads/` otherwise — one file
 per organization (`org_{ulid}.sqlite`), so tenants are separated by the filesystem
@@ -229,7 +233,7 @@ SQLite disabled the endpoint answers `422 uploads.disabled`.
 
 | Env | Default | Meaning |
 |---|---|---|
-| `MD_UPLOAD_MAX_KB` | `10240` | largest accepted CSV (KB). Also bound by PHP's own `upload_max_filesize` / `post_max_size` — raise both if you raise this |
+| `MD_UPLOAD_MAX_KB` | `10240` | largest accepted CSV/XLSX upload (KB). Also bound by PHP's own `upload_max_filesize` / `post_max_size` — raise both if you raise this |
 | `MD_UPLOAD_MAX_ROWS` | `200000` | data-row cap per file; over it the whole import rolls back with `422 uploads.too_large` |
 | `MD_UPLOAD_MAX_COLUMNS` | `200` | column cap per table |
 
@@ -244,6 +248,7 @@ SQLite disabled the endpoint answers `422 uploads.disabled`.
 | `MD_CELL_BYTES` | `4096` | single-cell size cap |
 | `MD_FIELD_VALUES_ROWS` | `200` | distinct values returned for filter dropdowns |
 | `MD_AUTH_PER_MINUTE` | `5` | sign-in / register / invitation-accept attempts per minute per IP. This is the credential-stuffing budget — **leave it at 5 on any reachable instance**. It exists as a knob because the e2e suite signs in several times inside one minute |
+| `MD_REGISTRATION_ENABLED` | `true` | set to `false` to disable public password registration and new-workspace creation through `/auth/register`. Login, administrator invitations and configured SSO provisioning remain available. The public auth configuration drives the login/register screens; the API independently enforces the setting. Apply configuration changes using the normal config-cache/restart procedure |
 
 ### Timeouts
 
@@ -325,15 +330,38 @@ windows below are the only thing standing between a busy install and unbounded g
 **Query history and SQL.** `query_runs` stores the statement that was executed, and
 `GET /api/v1/query-runs/{id}` is the one endpoint in the product that returns SQL to a
 client. It serves the statement only to the person who ran the query and to
-organization admins/owners; list responses never select the column at all, and the
+organization admins/owners, subject to current row-access restrictions described below;
+list responses never select the column at all, and the
 render, embed and public channels remain SQL-free. If that is more than your threat
 model allows, lower `MD_QUERY_RUN_RETENTION_DAYS` — the audit rows are what the endpoint
 reads.
+
+**Row-access upgrade:** migration
+`2026_09_09_100000_bind_query_run_connection_settings` adds an internal fingerprint
+of the connection used for each new execution. Existing rows remain unbound;
+the migration does not infer past connection settings. In organizations using row
+security, non-admins retain their own activity records, but SQL, errors, row/binding
+counts and related-content details are withheld unless a current, live, explicitly
+unrestricted connection review matches that recorded fingerprint. SQL-text search
+uses the same rule. Protected, unreviewed, managed, deleted and missing connections
+cannot release these details. Administrators retain audit access. Installations
+not using row security retain their existing history behavior. See
+[Studio row security](studio-row-security.md) for the activation status.
 
 ### Notifications & delivery channels
 
 Dashboard digests, threshold alerts and their destinations. Full reference:
 [notifications.md](notifications.md).
+
+**Upgrade action:** migration
+`2026_09_09_090000_bind_notification_execution_principals` leaves existing alerts
+and subscriptions awaiting an execution-access review. This applies even when row
+security is disabled. An authorized editor must open each configuration, verify
+recipients/channels and save again; subsequent jobs use that editor's current
+access. Configurations and schedules are preserved, and saving does not enable a
+disabled item. Do not backfill execution identities from `created_by`: it does not
+identify who last authorized the destinations. See
+[execution access and upgrades](notifications.md#execution-access-and-upgrades).
 
 | Env | Default | Meaning |
 |---|---|---|
@@ -627,6 +655,13 @@ For a real deployment use the production image and stack instead — see
   A delivery job talks to Slack/your webhook over the network: keep the worker's
   timeout comfortably above `MD_NOTIFY_TIMEOUT × MD_NOTIFY_ATTEMPTS` (the shipped
   jobs use `timeout = 300`, which covers the defaults many times over).
+  The image includes `pcntl` for timeout/signal handling. Database, Redis and
+  Beanstalkd reservations default to 360 seconds, longer than the 300-second
+  production worker timeout; Compose grants workers 360 seconds to stop. If
+  changing worker or job timeouts, keep `DB_QUEUE_RETRY_AFTER`,
+  `REDIS_QUEUE_RETRY_AFTER` or `BEANSTALKD_QUEUE_RETRY_AFTER` and the container's
+  shutdown grace longer than the largest job timeout. An explicit old 90-second
+  reservation setting overrides the new default and must be reviewed on upgrade.
 - **Secrets.** `APP_KEY` encrypts stored data source credentials — losing it orphans
   every saved connection. Back it up alongside the database. Rotate `MD_EMBED_SECRET`
   via the `MD_EMBED_PREVIOUS_SECRET` dual-key window (see
@@ -889,72 +924,57 @@ blocks the rest of your internal network.
 
 ## Backup and restore
 
-Three things have to be backed up **together**, because two of them are
-useless without the third.
+Back up the application database, encryption/signing keys and **both** persistent
+volumes (`/data` and `/app/storage`) from the same maintenance window. Saved
+connections cannot be decrypted without the original `APP_KEY`. Include
+`MD_EMBED_SECRET`, deployment configuration and access to the exact images.
+External customer databases and external storage need their own backups.
 
-| What | Where | Why it matters |
-|---|---|---|
-| `APP_KEY` | `.env` / the Kubernetes Secret | encrypts data source credentials, notification channel config and per-user AI keys. **A database restored without it has no usable connections.** |
-| The app database | Postgres / MySQL / SQLite | users, dashboards, widgets, versions, audit tables |
-| Per-organization SQLite stores | `MD_SQLITE_ROOT` (`/data/sqlite` in the image) | CSV uploads and materialized datasets exist **only** here — they are not in the app database |
+**Single-host Compose: guided backup and restore rehearsal**
 
-`MD_EMBED_SECRET` belongs in the same envelope: losing it invalidates every
-live embed token at once.
-
-**Backup — docker compose**
+Use the [step-by-step recovery guide](recovery.md). The bundled tool discovers
+actual volume names, stops application writers while taking a PostgreSQL dump
+and archiving both volumes, and restarts the containers that were running.
+The destination parent must exist and be private; the backup directory must be new.
 
 ```bash
-# 1. secrets (do this once, and again after any rotation)
-cp docker/.env.prod  /secure/backup/mad-dash.env
-
-# 2. app database — a consistent dump, not a file copy
-docker compose --env-file docker/.env.prod -f docker/compose.prod.yml \
-  exec -T db pg_dump -U mad_dash --format=custom mad_dash \
-  > /backup/mad-dash-$(date +%F).dump
-
-# 3. uploads + materialized datasets
-docker run --rm -v docker_app-data:/data -v /backup:/out alpine \
-  tar czf /out/mad-dash-data-$(date +%F).tar.gz -C /data .
+python3 deploy/recovery.py backup --project minha-bi --output /secure/backups/before-upgrade
+python3 deploy/recovery.py drill /secure/backups/before-upgrade --report /secure/backups/restore-report.json
 ```
+
+The backup includes secrets **without additional encryption**: store it privately
+and encrypted at rest. A checksum check alone is not a restore. The drill uses
+new disposable volumes and an internal network, decrypts stored credentials,
+checks local SQLite integrity and confirms the schema. It never starts scheduled
+or queued deliveries. Read its reported coverage before relying on it.
 
 **Backup — Kubernetes**
 
 ```bash
 kubectl get secret mad-dash-secrets -o yaml > /secure/backup/mad-dash-secrets.yaml
-kubectl exec deploy/mad-dash-web -- pg_dump "$DB_URL" --format=custom > mad-dash.dump
-# The PVC: snapshot it with your CSI driver, or tar it out of a pod.
-kubectl exec deploy/mad-dash-web -- tar cz -C /data . > mad-dash-data.tar.gz
 ```
+
+Use your database provider/operator's backup procedure, or a matching PostgreSQL
+client with private connection configuration. The application image does **not**
+include `pg_dump`. Coordinate that backup with CSI snapshots of both persistent
+storage paths while application/worker/scheduler writers are paused. The exact
+PVC and database commands depend on the chart values and storage provider; the
+single-host rehearsal tool does not claim Kubernetes recovery coverage.
 
 **Restore**
 
-```bash
-# 1. secrets FIRST — a restore that starts with the database and generates a
-#    fresh APP_KEY silently orphans every stored credential.
-cp /secure/backup/mad-dash.env docker/.env.prod
+Follow the [new-installation restore procedure](recovery.md#4-restaurar-em-uma-instalação-nova)
+for Compose: use a new project with empty volumes, restore the original keys,
+the app database and **both** volumes before starting the application. Validate
+a known dashboard backed by a saved connection, then enable traffic and deliveries.
+For Kubernetes, restore the Secret/database/PVC snapshots into a staging namespace
+before switching traffic; preserve the original encryption keys.
 
-# 2. database
-docker compose --env-file docker/.env.prod -f docker/compose.prod.yml up -d db
-docker compose --env-file docker/.env.prod -f docker/compose.prod.yml \
-  exec -T db pg_restore -U mad_dash -d mad_dash --clean --if-exists < /backup/mad-dash-2026-08-18.dump
-
-# 3. uploads
-docker run --rm -v docker_app-data:/data -v /backup:/in alpine \
-  tar xzf /in/mad-dash-data-2026-08-18.tar.gz -C /data
-
-# 4. bring the app up and confirm
-docker compose --env-file docker/.env.prod -f docker/compose.prod.yml up -d
-curl -fsS -H "X-Md-Probe-Token: $MD_PROBE_TOKEN" localhost:8080/api/v1/ready
-```
-
-Verify a restore by opening a dashboard that reads a **saved connection**, not
-just by checking that the app boots — a wrong `APP_KEY` boots perfectly and
-only fails at query time.
-
-The SQLite stores are ordinary files; copying them while a materialization run
-is mid-write can catch a torn page. If your backup window can overlap a
-schedule, either take the snapshot at the storage layer or copy with
-`sqlite3 file '.backup out.sqlite'`.
+PostgreSQL dumps are individually consistent, but that does not make a separate
+file archive consistent with them. Stop all writers to the app database and
+local stores for the shared backup window, or use a coordinated storage snapshot.
+Copying a SQLite file mid-write is not a valid substitute; preserve its WAL or
+use the SQLite backup API where a coordinated snapshot is not available.
 
 ## Upgrade and rollback
 
@@ -964,7 +984,7 @@ around it.
 1. **Read the release notes for migrations.** `/api/v1/ready` reports pending
    ones (`checks.migrations.detail`) without ever failing the probe — a pod
    with a queued migration is still serving correctly.
-2. **Back up first** (above). Non-negotiable before a version with migrations.
+2. **Back up first** (above), then rehearse the restore. For the bundled Compose stack, use `deploy/recovery.py drill` with `--candidate-image` to apply and check the candidate migrations on a disposable copy before the real upgrade.
 3. **Deploy.**
    - compose: `git pull && docker compose --env-file docker/.env.prod -f docker/compose.prod.yml up -d --build`
      — the `migrate` one-shot runs before anything else starts.
@@ -1051,7 +1071,7 @@ redactor the logs use, so a PDO connect error never arrives carrying a DSN.
 | `MD_METRICS_ENABLED` | `false` | master switch |
 | `MD_METRICS_TOKEN` | — | Bearer token for the scraper |
 | `MD_METRICS_STORE` | *(default cache store)* | where counters aggregate. **Must be shared** across replicas — `database` and `redis` are; `file` and `array` are not |
-| `MD_METRICS_QUEUES` | `default` | queues whose depth is reported |
+| `MD_METRICS_QUEUES` | `default` | queues whose depth and worker-loop activity are reported |
 
 ### What is exported
 
@@ -1066,6 +1086,9 @@ redactor the logs use, so a PDO connect error never arrives carrying a DSN.
 | `mad_dash_queue_jobs_total` | counter | `status` (processed/failed) |
 | `mad_dash_queue_pending_jobs` | gauge | `queue` — read at scrape time |
 | `mad_dash_queue_failed_jobs` | gauge | — read at scrape time |
+| `mad_dash_queue_worker_loop_timestamp_seconds` | gauge | `queue` — last observed worker loop |
+| `mad_dash_scheduler_tick_timestamp_seconds` | gauge | — entry into `schedule:run` |
+| `mad_dash_scheduler_last_dispatch_timestamp_seconds` | gauge | `command` — background dispatch |
 | `mad_dash_scheduler_last_run_timestamp_seconds` | gauge | `command` |
 | `mad_dash_scheduler_last_duration_seconds` | gauge | `command` |
 | `mad_dash_scheduler_failures_total` | counter | `command` |
@@ -1079,6 +1102,74 @@ would bury the one latency curve a viewer actually feels.
 Cache hit ratio is
 `sum(rate(mad_dash_widget_renders_total{cache="hit"}[5m])) / sum(rate(mad_dash_widget_renders_total[5m]))`.
 
+### Process activity and task completion
+
+Operators can open `/operations/runtime` in Studio (also linked from Operations
+for organization administrators). The page uses `GET /api/v1/metrics/processes`
+and the same authorization as Prometheus: `MD_METRICS_TOKEN` when configured,
+otherwise the existing trusted network policy. A Studio login or organization
+monitoring grant does not grant installation access. Metrics remain off by default;
+disabled installations return 404 and unauthorized requests return 401.
+
+Enter the metrics key and choose **Check processes**. The key stays in page memory;
+the request omits session cookies and refuses redirects. **Refresh** takes a new
+snapshot; **Clear access and results** removes the key and results and returns
+focus to the key field. Leaving the page or a failed request also clears this
+temporary access. The key is never placed in a URL or browser storage. Responses,
+including access errors, use `Cache-Control: no-store`.
+
+The page classifies recorded scheduler activity within five minutes and worker
+activity within ten minutes as recent. Older timestamps are delayed; absent,
+invalid or future timestamps are unknown. A cache outage therefore does not
+produce a healthy signal. The displayed observation time matters: these are manual
+snapshots, not continuous checks. The synchronous queue driver is explained without
+claiming that a worker exists. No customer connection is queried or task dispatched
+by this endpoint. Long jobs, queue priority and shared-cache configuration must be
+considered before concluding that a process stopped.
+
+The same screen can read a minimal operator-published backup status file. See
+[recovery status setup](recovery.md#5-acompanhar-a-idade-da-cópia-na-aplicação) for
+`deploy/recovery.py status`, the read-only directory mount, file ownership and
+independent backup/rehearsal age limits. A recent recorded copy does not imply a
+passed restore rehearsal. Missing or invalid evidence remains unknown; remote
+backup availability and external customer database backups are not checked.
+
+Enable metrics in the web, scheduler and worker processes and use the same shared
+metrics store. A scrape cannot see a worker's private file cache. The gauges are
+installation-level operational signals behind the existing metrics authorization;
+they are not added to an organization's delegated portfolio response.
+
+- The scheduler tick records entry into `schedule:run`, even when no task is due.
+  It proves that invocation was observed, not that scheduled tasks completed.
+- Background dispatch has its own timestamp. The last-run timestamp now advances
+  on terminal task events, including failure, rather than on successful launch.
+  The failure counter includes nonzero background exit codes. A terminal event
+  alone does not prove a successful report; inspect its delivery status as well.
+- Worker-loop timestamps update at most once per queue per minute per process,
+  including when the queue is empty. Only queues listed in `MD_METRICS_QUEUES`
+  and the worker's active queue list are included, and only for the configured
+  default queue connection. The synchronous driver has no worker-loop signal.
+  A loop does not prove every priority queue received service, and a long job can
+  delay the next loop. Combine this with queue depth and task outcomes.
+- The scheduler duration metric measures foreground runtime or background launch
+  time, as supplied by Laravel. It cannot measure background task runtime. Metrics
+  retained from an older version may include launch timestamps in the last-run
+  series until a new terminal event replaces them.
+
+Missing activity can also mean metrics are disabled in one process, the shared
+store is unavailable, or the target queue is not being monitored. Investigate
+those possibilities before declaring a process dead. Scrape failure itself needs
+an `up` alert: no application metric can report that its endpoint is unreachable.
+
+The guarded [process fixture](../backend/tests/fixtures/process-metrics.php) verifies
+an empty scheduler invocation and a real worker on a private empty queue in the
+isolated monitoring database. It temporarily enables metrics in that CLI process
+and restores the two observed values afterward. The fixture deliberately enables
+Laravel's normal console event bridge because the framework omits it in its
+testing environment. It does not execute customer jobs. API/event tests separately
+cover authorization, background completion/failure, queue selection and disabled
+or unavailable metric storage.
+
 ### Cost
 
 Recording is **free on the hot path**, and there is a test that proves it: a
@@ -1089,6 +1180,11 @@ after the response has been sent, as a single batch of cache increments —
 the same discipline `UsageRecorder` and `CacheStatsRecorder` already use. With
 `MD_METRICS_ENABLED=false` each call returns on a boolean and no callback is
 ever registered.
+
+Scheduler events flush their small buffer immediately because their processes
+can exit quickly. Worker-loop observation flushes at most once per monitored
+queue/minute in each worker, and does not enqueue a probe job or execute a client
+query. Ordinary render recording retains the buffered contract above.
 
 **No dependency was added.** The two mature PHP clients
 (`promphp/prometheus_client_php`, the OpenTelemetry SDK) each bring their own
@@ -1192,7 +1288,8 @@ Tied to the metrics above. Thresholds are starting points, not gospel.
 
 | Alert | Expression | Why it matters |
 |---|---|---|
-| **The scheduler is dead** | `time() - max(mad_dash_scheduler_last_run_timestamp_seconds) > 3600` | The failure with no other symptom: nothing errors, digests and alerts simply never go out. Alert on this first |
+| **Scheduler activity missing** | `(time() - mad_dash_scheduler_tick_timestamp_seconds{job="YOUR_JOB",instance="YOUR_TARGET"} > 300) or absent(mad_dash_scheduler_tick_timestamp_seconds{job="YOUR_JOB",instance="YOUR_TARGET"})` | Checks both stale and never-observed ticks; investigate the process and metrics configuration |
+| Worker activity missing | `(time() - mad_dash_queue_worker_loop_timestamp_seconds{job="YOUR_JOB",instance="YOUR_TARGET",queue="default"} > 600) or absent(mad_dash_queue_worker_loop_timestamp_seconds{job="YOUR_JOB",instance="YOUR_TARGET",queue="default"})` | For asynchronous queues; allow for long jobs and investigate queue/connection configuration |
 | API error rate | `sum(rate(mad_dash_http_requests_total{status="5xx"}[5m])) / sum(rate(mad_dash_http_requests_total[5m])) > 0.01` | |
 | Render latency | `histogram_quantile(0.95, sum by (le) (rate(mad_dash_widget_render_duration_seconds_bucket[5m]))) > 5` | p95 over 5s means viewers are watching spinners |
 | Cache hit ratio collapsed | ratio (above) `< 0.5` for 15m | usually a cache policy that was turned off, or a TTL shorter than the refresh interval |
@@ -1201,7 +1298,17 @@ Tied to the metrics above. Thresholds are starting points, not gospel.
 | Jobs failing | `rate(mad_dash_queue_jobs_total{status="failed"}[15m]) > 0` | |
 | Failed jobs accumulating | `mad_dash_queue_failed_jobs > 0` | nothing retries these automatically |
 | Readiness flapping | readiness probe failures across pods | almost always the app database or the cache store, not mad-dash |
-| Scheduler run overruns | `mad_dash_scheduler_last_duration_seconds > 300` | a sweep is bumping its budget (`MD_CACHE_WARM_BUDGET_S`, `MD_MATERIALIZE_BUDGET_S`) |
+| Scheduler event is slow | `mad_dash_scheduler_last_duration_seconds > 300` | Foreground runtime or background launch time only; not a background sweep's runtime |
+
+Replace `YOUR_JOB` and `YOUR_TARGET` with the scrape target's actual job and instance
+labels, and repeat
+the worker rule for each expected monitored queue. Scope rules to one installation;
+an unqualified global maximum can let another customer's healthy process mask a
+missing one. Start with a five-minute `for` period and tune thresholds to the
+installation's job timeout and cadence. These examples are operator configuration,
+not alerts installed automatically by the product. The
+[Prometheus `absent()` reference](https://prometheus.io/docs/prometheus/latest/querying/functions/#absent)
+explains why the missing-series branch is necessary.
 
 Two things worth watching that are **not** metrics: free space on the
 `MD_SQLITE_ROOT` volume (CSV uploads and materialized datasets grow there and

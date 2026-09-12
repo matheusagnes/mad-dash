@@ -1,0 +1,95 @@
+{
+  "date": "2026-09-09",
+  "scope": "Author-declared reader definitions, source notes and rendered units",
+  "image": {
+    "tag": "mad-dash:reader-review-20260909",
+    "id": "sha256:900a6c787b2dedb2a604ed1c817dfb9c558bfe77e2fcbbe5350c28438a7d7802"
+  },
+  "checks": {
+    "backend_full": {
+      "passed": 2520,
+      "skipped": 18,
+      "assertions": 14533
+    },
+    "frontend_full": {
+      "passed": 1814,
+      "files": 207
+    },
+    "focused_frontend": {
+      "passed": 125,
+      "files": 14
+    },
+    "shared_after_test_isolation": {
+      "passed": 3,
+      "files": 1
+    },
+    "focused_backend": {
+      "passed": 60,
+      "assertions": 562
+    },
+    "typescript": "passed",
+    "focused_eslint": "passed, including final shared test isolation",
+    "php_style": "passed",
+    "css_separation": "passed after isolating shared test i18n",
+    "compiled_browser": {
+      "passed": 1,
+      "validated": [
+        "definition/source saved through SQL editor",
+        "real BRL result format shown in standalone reader",
+        "desktop and phone reader panel, no panel overflow",
+        "published definition retained in embed and public fullscreen after draft edit",
+        "no page errors",
+        "temporary dashboard, public link and widget removed"
+      ],
+      "axe_violations": 0,
+      "axe_scope": "reader-info section on Studio reader only",
+      "viewports": [
+        [
+          1440,
+          1000
+        ],
+        [
+          390,
+          844
+        ]
+      ]
+    },
+    "documentation": {
+      "passed": 7,
+      "assertions": 349
+    }
+  },
+  "boundaries": [
+    "Meaning and source are optional author declarations, not inferred formulas or verified lineage.",
+    "Missing text and units are explicitly marked missing.",
+    "Formats come from the rendered block; they do not convert currencies.",
+    "Reader texts are allowlisted from the exact resolved spec after cache lookup.",
+    "Internal schema, SQL, credentials and connection paths are not automatically disclosed.",
+    "Ordinary resource access and published-snapshot boundaries remain in force.",
+    "Existing analyses are not automatically documented; authors must provide and review their definitions.",
+    "No migration, ordinary workspace database modification, external publication or outreach."
+  ],
+  "screenshots": [
+    {
+      "file": "reader-info-desktop.png",
+      "sha256": "36be2e478728ae8c12faa33ec14c86d0cf8267a01a86b3c41a7b6aa817fe3c68"
+    },
+    {
+      "file": "reader-info-mobile.png",
+      "sha256": "63ec20fd069007c9f2f05cb8a0ece600f5050b3ea7ea860872cf137f3fcdbeaa"
+    },
+    {
+      "file": "reader-info-embed.png",
+      "sha256": "5b3547f786009a86242ac7cd6c76bf4d144ad593e37f0062ee15d251669a30fb"
+    },
+    {
+      "file": "reader-info-public.png",
+      "sha256": "1f19274a26e21c817b1a81a1aaf30282399c0cb64bb5cfdde9b963297c3df9b7"
+    }
+  ],
+  "local_review": {
+    "url": "http://127.0.0.1:18773",
+    "container": "mad-dash-operations-review",
+    "fictional_data_only": true
+  }
+}

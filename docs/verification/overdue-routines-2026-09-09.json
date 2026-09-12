@@ -1,0 +1,91 @@
+{
+  "date": "2026-09-09",
+  "scope": "Expected alert/report repeats in delegated operational monitoring",
+  "image": {
+    "tag": "mad-dash:operations-overdue-review-20260909",
+    "id": "sha256:28fadd7a56045cf356ae6f986f733c00e55eb1bdebdafe664e5f98fffe8f30be",
+    "container": "mad-dash-operations-review",
+    "url": "http://127.0.0.1:18773",
+    "healthy": true
+  },
+  "validation": {
+    "backend": {
+      "tests": 38,
+      "assertions": 223
+    },
+    "frontend": {
+      "tests": 9,
+      "files": 2
+    },
+    "documentation": {
+      "tests": 7,
+      "assertions": 353
+    },
+    "browser": {
+      "tests": 1,
+      "seconds": 3.2,
+      "scope": "Compiled 390px diagnostics, timestamps unchanged on reads, simulated old/fresh records and recovery",
+      "axe": [
+        {
+          "surface": "reports-axe",
+          "violations": 0,
+          "incomplete": 0
+        },
+        {
+          "surface": "alerts-axe",
+          "violations": 0,
+          "incomplete": 0
+        }
+      ]
+    },
+    "i18n_keys": 3608,
+    "local_and_docker_build": "passed",
+    "static_site_pages_refreshed": 28,
+    "targeted_eslint": "passed",
+    "pint": "passed",
+    "diff_check": "passed"
+  },
+  "contract": [
+    "30-minute grace after last evaluation or alert cooldown eligibility, whichever is later",
+    "Daily/weekly/monthly report occurrence uses existing ScheduleWindow and watermark",
+    "Recent configuration updates receive grace; no retroactive report before creation",
+    "Known failures and stalled/running attempts retain precedence",
+    "Invalid success dates and schedules are unverified",
+    "Diagnostic row-security redaction precedes cadence inference; aggregate counts remain explicitly delegated",
+    "No evaluation, transport or client query is started by diagnosis"
+  ],
+  "source_sha256": {
+    "backend/app/Services/Operations/OperationalSignal.php": "a5687c972ff39f413a95c43547a1dd047f7746ebadb886b10d590c90d999c25a",
+    "backend/app/Services/Operations/OrganizationHealth.php": "61c8e3370ec8d30d557a476265ad14f3a967ac54175fd8558078208da6e606c2",
+    "backend/app/Services/Operations/OperationalDiagnostics.php": "e6175c284966e9108032c019f7d99b6339ee23437459f023b8d53fd27a4dfc81",
+    "backend/tests/Unit/Operations/OperationalSignalTest.php": "594e99196f5501990d3a17af14ea62a7424f9776dc660e286008c7cacd410d78",
+    "backend/tests/Feature/OperationalMonitoringTest.php": "a207703344a0f2308c6599a64ce8a8e094f35fd5eeef22b1b2203d0270a1ab52",
+    "frontend/e2e/overdue-routines.spec.ts": "5361030917377982453e1076fddda153358b97b3c0170fa581d16e0638410df8",
+    "frontend/playwright.overdue.config.ts": "b59860ff81665b13ab0b628dcf8f087d9c2486a358dd20577761294912a61901"
+  },
+  "artifacts": [
+    {
+      "path": "/Users/mad/.codex/visualizations/2026/09/08/01a08317-bc67-7f52-8de0-65192b882b1a/product-review/overdue-routines/reports-axe.json",
+      "sha256": "c9062adb6dd8206f866ab7af94f0ca38524b7f2478f9d3d0ade0b62405b121a5"
+    },
+    {
+      "path": "/Users/mad/.codex/visualizations/2026/09/08/01a08317-bc67-7f52-8de0-65192b882b1a/product-review/overdue-routines/alerts-axe.json",
+      "sha256": "c9062adb6dd8206f866ab7af94f0ca38524b7f2478f9d3d0ade0b62405b121a5"
+    },
+    {
+      "path": "/Users/mad/.codex/visualizations/2026/09/08/01a08317-bc67-7f52-8de0-65192b882b1a/product-review/overdue-routines/alerts-overdue.png",
+      "sha256": "5229115dba394aea1654dbf280e288ab0eb73bac4370f39759ff185c271c513a"
+    },
+    {
+      "path": "/Users/mad/.codex/visualizations/2026/09/08/01a08317-bc67-7f52-8de0-65192b882b1a/product-review/overdue-routines/reports-overdue.png",
+      "sha256": "56a9ecd46d527078fc57b9c055d03419eaa58c9ef3ac703d0862d7ad49a6dfd0"
+    }
+  ],
+  "limits": [
+    "Fixture timestamps were stamped directly in guarded isolated SQLite; no actual stopped-worker experiment",
+    "No scheduler heartbeat or backup health added",
+    "No native assistive-software or observed-user claim",
+    "No public deployment or outreach"
+  ],
+  "goal_status": "active"
+}

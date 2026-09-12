@@ -1,0 +1,74 @@
+{
+  "date": "2026-09-09",
+  "scope": "Pathname navigation focus and analysis-library phone overflow",
+  "baseline": "Desktop browser reproduced focus remaining outside main after opening Analyses. Mobile screenshot showed clipped analysis cards. Initial mobile baseline had an incorrect locator, corrected before verification.",
+  "verification": {
+    "component_tests": {
+      "passed": 9,
+      "files": 2
+    },
+    "production_browser_tests": {
+      "passed": 3,
+      "widths": [
+        1440,
+        390,
+        320
+      ],
+      "seconds": 5.3,
+      "base_url": "http://127.0.0.1:18775",
+      "api_url": "http://127.0.0.1:18773",
+      "coverage": [
+        "Initial skip-link tab order",
+        "Main focus after sidebar navigation",
+        "Next Tab remains inside main",
+        "Browser Back",
+        "Mobile Escape returns to opener",
+        "Collapsed Data menu to Models",
+        "Help menu to Getting started",
+        "Loaded analysis library has no main-container horizontal overflow"
+      ]
+    },
+    "typescript_build": "passed",
+    "eslint": "passed",
+    "warnings": [
+      "Existing Vite optimizeDeps.esbuildOptions deprecation",
+      "Existing large ECharts chunk warning"
+    ],
+    "documentation_tests": {
+      "passed": 7,
+      "assertions": 353
+    }
+  },
+  "sources": {
+    "frontend/src/app/layouts/RouteFocus.tsx": "5beb94f807f2e5fc00a036f4f02304edb1fc753bd7c84bfb2c3030adc647043a",
+    "frontend/src/app/layouts/RouteFocus.test.tsx": "75bdb5c71992eaf70d20a77bad3c430b2d6b9b2d2d98aa47e5aaa4ad510e5bc9",
+    "frontend/src/app/layouts/StudioLayout.tsx": "c41496d79d487da8cdd045153f661081e9731b6f8e7a3b24671aa0565e7631aa",
+    "frontend/src/app/layouts/Sidebar.tsx": "25771c0234c875fd0bd689aa58044b3615a6254c1fc6a7d8cbaf04eedd1e4880",
+    "frontend/src/features/widgets/pages/WidgetListPage.tsx": "0d106df03a38c705c7e0ea0f930c4eb3af92c48f2f8cfe000225faebe4f452b3",
+    "frontend/e2e/navigation-focus.spec.ts": "5a0125ce09b1310510d55e51728fffa01a2ae23855430cad21468dcd6e92887d",
+    "frontend/playwright.navigation.config.ts": "be94423cde2fe7fd6193b24341602b6beb039d310fcc01901dc456054ff81d55",
+    "frontend/dist/index.html": "77f880bc1c404692db6127c270082a968ff0c730bf91a342f85569b5f726ff29"
+  },
+  "screenshots": [
+    {
+      "path": "/Users/mad/.codex/visualizations/2026/09/08/01a08317-bc67-7f52-8de0-65192b882b1a/product-review/navigation-focus/navigation-1440.png",
+      "sha256": "86fdd5fe6d34d26f95dc90722ad0583772f5557409d54f3327371041ea4d5895"
+    },
+    {
+      "path": "/Users/mad/.codex/visualizations/2026/09/08/01a08317-bc67-7f52-8de0-65192b882b1a/product-review/navigation-focus/navigation-320.png",
+      "sha256": "ae87dece3edd8a332671b73a1bee4fba8cbf9ccdfca892665c848e98612584f5"
+    },
+    {
+      "path": "/Users/mad/.codex/visualizations/2026/09/08/01a08317-bc67-7f52-8de0-65192b882b1a/product-review/navigation-focus/navigation-390.png",
+      "sha256": "3733ab5147c3bd7a02d745744d584ad904fad5de7f845f079a520b8b1c67caa8"
+    }
+  ],
+  "boundaries": [
+    "Isolated fictional API data; no ordinary database changes",
+    "Verification sessions logged out; one token left by the initial failed test explicitly removed",
+    "Existing EnterpriseSeeder 3 additions/3 deletions preserved",
+    "No public deployment or outreach",
+    "Actual screen reader, native zoom, other overlays and redraw focus remain unverified"
+  ],
+  "goal_status": "active"
+}

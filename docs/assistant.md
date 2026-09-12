@@ -78,6 +78,33 @@ Two hard limits come from the product, not the prompt: the agent writes through
 the same validator a human's does; and it can only ever author read-only SQL,
 because `SqlGuard` runs on the way out regardless of what the model intended.
 
+## Capability limits and MVP acceptance
+
+The assistant cannot fulfill arbitrary requests. Its 23 registered tools cover
+connectors, semantic models, widgets and dashboard documents. Features elsewhere
+in the product do not automatically become agent capabilities: the Studio tool
+registry has no dedicated operations for spreadsheet uploads, alert scheduling,
+access-group administration or solution-package installation.
+
+Results depend on the configured model and the available schema and data. The
+default turn budget is 16 tool-call rounds and 120 seconds, so large requests may
+need several turns. Schema discovery and previews are prompt instructions;
+validators enforce supported specifications and read-only SQL, but do not prove
+that the chosen business definition is correct. For example, summing an amount
+column does not establish whether the result represents billed revenue, cash
+received or net revenue after refunds.
+
+Tool and endpoint tests establish implementation behavior, not a measured success
+rate for a live model following natural-language requests. Before presenting the
+assistant as a reliable MVP authoring path, evaluate the chosen model on repeatable
+customer tasks: creating a sales dashboard, changing an existing chart without
+losing settings, handling ambiguous metrics, recovering from invalid queries and
+respecting access restrictions. Reconcile the resulting figures with the source
+and record completion, corrections, latency and cost. No universal authoring
+guarantee or live-model benchmark result is asserted here.
+
+The embedded assistant remains read-only; it cannot build customer dashboards.
+
 ## Where you are is part of the question
 
 The dock sends a small **context** object with every turn — the current route

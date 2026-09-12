@@ -1,0 +1,41 @@
+WEBVTT
+
+1
+00:00:01.459 --> 00:00:05.938
+Start with a published dashboard whose queries filter by customer.
+
+2
+00:00:05.938 --> 00:00:09.565
+Use two known customers: A should return 200 and B should return 100.
+
+3
+00:00:09.565 --> 00:00:15.202
+Check the actual results. Declaring a parameter without using it in the query does not isolate rows.
+
+4
+00:00:15.202 --> 00:00:18.406
+Adjust the appearance and download the complete backend and React example.
+
+5
+00:00:18.406 --> 00:00:26.700
+The archive includes the SDK and configuration. Keep the credential only on the backend.
+
+6
+00:00:26.888 --> 00:00:31.779
+After configuring the backend and starting both servers, open the local portal.
+
+7
+00:00:31.779 --> 00:00:36.439
+Customer A sees 200. The customer identifier was selected on the server.
+
+8
+00:00:36.439 --> 00:00:40.851
+Reloading preserves the correct customer, including cached responses.
+
+9
+00:00:40.851 --> 00:00:46.766
+Signing out removes the dashboard and blocks new tokens. Existing tokens expire within five minutes.
+
+10
+00:00:46.766 --> 00:00:52.350
+Customer B sees 100. Replace these demo buttons with your product’s real authentication.

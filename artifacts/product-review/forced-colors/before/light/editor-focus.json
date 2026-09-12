@@ -1,0 +1,11 @@
+{
+  "editorFocus": {
+    "visible": true,
+    "outline": "solid",
+    "width": 3,
+    "color": "rgba(5, 0, 73, 0.8)",
+    "background": "rgba(255, 255, 255, 0)",
+    "shadow": "none"
+  },
+  "selected": "none"
+}

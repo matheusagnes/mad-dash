@@ -1,0 +1,24 @@
+[
+  {
+    "name": "first-dashboard",
+    "durationSeconds": 41.52,
+    "bytes": 1262750,
+    "captions": [
+      "pt-BR",
+      "en"
+    ],
+    "audio": false,
+    "source": "Actual local Studio and downloaded customer-portal browser recordings; fictional data."
+  },
+  {
+    "name": "customer-embed",
+    "durationSeconds": 52.36,
+    "bytes": 976707,
+    "captions": [
+      "pt-BR",
+      "en"
+    ],
+    "audio": false,
+    "source": "Actual local Studio and downloaded customer-portal browser recordings; fictional data."
+  }
+]

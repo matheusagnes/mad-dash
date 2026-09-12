@@ -1,0 +1,89 @@
+{
+  "date": "2026-09-09",
+  "scope": "Delegated aggregate operational monitoring and tab-local organization selection",
+  "image": {
+    "tag": "mad-dash:operations-review-20260909",
+    "id": "sha256:1da2c791f9185cb7b2a80045a814cb704a13167a531b6f6d3bfc1a56a7b688c6"
+  },
+  "checks": {
+    "backend_full": {
+      "passed": 2511,
+      "skipped": 18,
+      "assertions": 14390
+    },
+    "monitoring_backend": {
+      "passed": 10,
+      "assertions": 75
+    },
+    "frontend_full": {
+      "passed": 1795,
+      "files": 202,
+      "scope_note": "Before final header/zero-translation polish; affected flows rechecked below."
+    },
+    "frontend_focused_after_header": {
+      "passed": 13,
+      "files": 3
+    },
+    "frontend_monitoring_after_zero_fix": {
+      "passed": 4
+    },
+    "compiled_browser": {
+      "passed": 1,
+      "viewports": [
+        [
+          1440,
+          1000
+        ],
+        [
+          390,
+          844
+        ]
+      ],
+      "axe_violations": 0,
+      "validated": [
+        "explicit owner/viewer grant through UI",
+        "no monitoring before opt-in",
+        "two organizations in one portfolio",
+        "two tabs retain separate selection through reload",
+        "scoped connection request sends X-Organization",
+        "restricted viewer receives no datasource rows",
+        "administrator revocation removes viewer portfolio card",
+        "zero configured categories display zero in Portuguese",
+        "no horizontal page overflow on phone"
+      ]
+    },
+    "documentation": {
+      "passed": 7,
+      "assertions": 348
+    },
+    "typecheck": "passed",
+    "production_build": "passed",
+    "lint": "passed with existing React Hook Form warning",
+    "i18n_keys": 3505,
+    "git_diff_check": "passed"
+  },
+  "screenshots": [
+    {
+      "file": "monitoring-desktop.png",
+      "sha256": "a928d9c6b7dcbbdbe93872e84e760b70d8f6fb26f64b285e0f5566ec4cb0d7aa"
+    },
+    {
+      "file": "monitoring-mobile.png",
+      "sha256": "b8c86536746acb9cbbf2e3790fda1ad61aa179e559ce8722e4cabb6ee4b1a2c4"
+    }
+  ],
+  "limitations": [
+    "Metadata aggregation is not live customer database health.",
+    "Latest delivery acceptance does not prove receipt or scheduler liveness.",
+    "Whole-organization counts include restricted resources; ordinary data access remains separately authorized.",
+    "Severity ordering applies within alphabetical pages of 25.",
+    "Per-resource diagnostics, other dashboard freshness, multi-installation discovery and partner acceptance remain open."
+  ],
+  "local_review": {
+    "url": "http://127.0.0.1:18773/operations",
+    "container": "mad-dash-operations-review",
+    "fictional_data_only": true,
+    "default_workspace_database_modified": false,
+    "native_fixture_server_stopped": true
+  }
+}

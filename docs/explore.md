@@ -8,8 +8,41 @@ keeps, and wrong for the ten throwaway questions it takes to find one. `/explore
 is the throwaway half — an **ephemeral question** you chain, refine and drill,
 and only promote into a widget once it turns out to be worth keeping.
 
-Nothing on this screen writes to the database until you press **Salvar como
-widget**.
+The question remains unsaved until **Salvar análise / Save analysis**. Choosing a
+guide and confirming its fields requests a preview; it does not create an analysis.
+
+## Guided questions
+
+After selecting a source, choose an overall metric, change over time, or the top
+ten groups. The guide requires an explicit metric selection. Trends also require
+a field typed as date/datetime; text that happens to look like a date is not
+silently converted. Ranking requires an explicit grouping field. The review shows
+what will be calculated before **Generate analysis** applies the question.
+
+- Overall metric: one declared metric, no grouping, KPI display.
+- Trend: selected date and day/week/month/year grouping (month is shown as the
+  initial bucket), selected metric, ascending chronological order and line display.
+  The ordinary exploration cap remains 100 periods.
+- Ranking: selected group and metric, descending metric order, ascending group as
+  a tie-breaker, ten-result limit and bar display.
+
+The guide uses the source's declared metric references, including the ordinary
+generated table count/sum/average/minimum/maximum metrics. It does not infer that
+a numeric field is revenue or that only paid records should count. Existing
+question filters are preserved; source/metric rules and access restrictions still
+apply. Applying a guide replaces projections, sorts, limits and visualization as
+one undoable change. Cancel leaves the question untouched. **Guided questions**
+remains available while refining an existing question, alongside the manual steps.
+
+**Current question** describes the selected measures and grouping. The editable
+steps retain the exact filters, ordering and limit. Generated table metric labels
+in the selection controls and trail use Portuguese, English or Spanish; stored
+model labels belong to their author and are preserved. This display translation
+does not rename metric references, source columns or the server's result keys.
+
+Saving continues through the existing model/analysis APIs and preserves the
+reviewed query. A raw table is promoted to a reusable model as explained in the
+save dialog. The guides are deterministic and do not require an external AI service.
 
 ---
 

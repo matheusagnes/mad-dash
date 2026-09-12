@@ -588,8 +588,9 @@ Concretely, the workflow that replaces it is four lines:
 - run: php artisan mad-dash:import semantic/ --org=acme             # on deploy
 ```
 
-Aggregate-aware routing, per-model access rules in the file, and importing widgets and
-dashboards alongside models are all out of scope for this pass.
+Aggregate-aware routing and per-model access rules in the file remain outside this
+semantic YAML workflow. To transport widgets and dashboards alongside their models,
+use [solution packages](solution-packages.md).
 
 ## See also
 

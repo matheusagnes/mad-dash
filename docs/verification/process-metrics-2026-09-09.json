@@ -1,0 +1,63 @@
+{
+  "date": "2026-09-09",
+  "scope": "Opt-in installation process metrics; no organization permission expansion",
+  "image": {
+    "tag": "mad-dash:process-metrics-review-20260909",
+    "id": "sha256:57567efbaf751442b787fc7de0eab9488fd424f63ad6bb77ddf63d1e03cd40ca",
+    "container": "mad-dash-operations-review",
+    "url": "http://127.0.0.1:18773",
+    "healthy": true
+  },
+  "verification": {
+    "tests": {
+      "passed": 22,
+      "assertions": 411,
+      "composition": "6 process tests, 9 metrics endpoint tests, 7 documentation tests"
+    },
+    "live_cli": {
+      "schedulerExit": 0,
+      "workerExit": 0,
+      "emptySchedule": true,
+      "emptyQueue": true,
+      "schedulerTimestamp": 1788994655,
+      "workerTimestamp": 1788994655,
+      "productJobsExecuted": 0
+    },
+    "local_http": {
+      "health": 200,
+      "metrics_disabled": 404
+    },
+    "docker_build": "passed",
+    "site_pages_refreshed": 28,
+    "pint": "passed",
+    "diff_check": "passed"
+  },
+  "source_sha256": {
+    "backend/app/Providers/ObservabilityServiceProvider.php": "787e010137b6002f289757304a0a7d4b548abee66df63773c5146e829384253b",
+    "backend/app/Services/Observability/MetricsCatalog.php": "49d97bb5c15e44597a722cd10febb677749939ca3ea2dd9e636af641360e0c95",
+    "backend/app/Services/Observability/MetricsRecorder.php": "3823a0d7fab1311d2cec9b618028c10e9928407baa14d9d7af7fdbc464d692cb",
+    "backend/app/Services/Observability/MetricsExporter.php": "83857e9c5fa95ed15a940f95e75f65d45b17608b977b512120764ed1cabd7822",
+    "backend/tests/Feature/ProcessMetricsTest.php": "81c4fdfc2b85ef052242e4b6c1af663e664001a0413698da07d2da7408696b4f",
+    "backend/tests/fixtures/process-metrics.php": "6a60fa1386d4a184839d7960b8ee8e790771b7de8ae7ffae74093ca293164d52"
+  },
+  "new_metrics": [
+    "mad_dash_scheduler_tick_timestamp_seconds",
+    "mad_dash_scheduler_last_dispatch_timestamp_seconds",
+    "mad_dash_queue_worker_loop_timestamp_seconds"
+  ],
+  "corrections": [
+    "Background launch no longer advances terminal last-run timestamp",
+    "Background nonzero exit increments scheduler failure count",
+    "Worker loop observes idle queues, filtered to configured queues and default connection, throttled per minute",
+    "Documentation includes stale and absent series scoped to job/instance, preserving installation boundaries"
+  ],
+  "evidence_limits": [
+    "Live CLI used empty schedule and unique empty database queue; no production tasks or transports ran",
+    "Background lifecycle failure verified through framework-event tests, not an actual failing background delivery",
+    "Prometheus query examples documented from official function reference; no alert rules deployed",
+    "Metrics remain disabled in local web configuration and default configuration",
+    "No UI process-health pane, backup-age signal, assistive or pilot validation added",
+    "No public deployment or outreach"
+  ],
+  "goal_status": "active"
+}

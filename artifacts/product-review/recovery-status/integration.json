@@ -1,0 +1,202 @@
+{
+  "passed": true,
+  "project": "mad-dash-recovery-test-02197d2457",
+  "checks": {
+    "worker_signals_and_retry_window": true,
+    "source_containers_resumed": true,
+    "restore": {
+      "format": 1,
+      "passed": true,
+      "backup_manifest_sha256": "86ad6e7519a3cff83be4a4d7b2a00c258faad7ee0956501dd6df2df33690589b",
+      "started_at": "2026-09-09T23:27:04Z",
+      "source_image": "sha256:789c3b97e10e2e07776b6c0771f6ddcf05dee1884c35a92ea47c09b1ebac582d",
+      "candidate_image": null,
+      "network": "internal, no published ports",
+      "stage": "complete",
+      "checks": {
+        "postgres_restore": true,
+        "restored": {
+          "application_boot": true,
+          "pending_migrations": 0,
+          "records": {
+            "organizations": 1,
+            "users": 1,
+            "data_sources": 1,
+            "widgets": 6,
+            "dashboards": 1,
+            "dashboard_versions": 1
+          },
+          "encrypted_values_read": 1,
+          "sqlite_files_checked": 2,
+          "sqlite_tables": 3,
+          "sqlite_rows": 45,
+          "saved_local_connections_checked": 1,
+          "external_connections_not_queried": 0
+        }
+      },
+      "cleanup_remaining": [],
+      "finished_at": "2026-09-09T23:27:18Z"
+    },
+    "operator_status": {
+      "published": {
+        "format": 1,
+        "checked_at": "2026-09-09T23:27:18Z",
+        "backup_created_at": "2026-09-09T23:27:04Z",
+        "backup_manifest_sha256": "86ad6e7519a3cff83be4a4d7b2a00c258faad7ee0956501dd6df2df33690589b",
+        "drill": {
+          "finished_at": "2026-09-09T23:27:18Z",
+          "passed": true
+        }
+      },
+      "presentation": {
+        "state": "recent",
+        "createdAt": "2026-09-09T23:27:04Z",
+        "checkedAt": "2026-09-09T23:27:18Z",
+        "maxAgeHours": 48,
+        "drill": {
+          "state": "passed",
+          "finishedAt": "2026-09-09T23:27:18Z",
+          "maxAgeHours": 720
+        }
+      }
+    },
+    "wrong_key_rejected": true,
+    "candidate_good": {
+      "format": 1,
+      "passed": true,
+      "backup_manifest_sha256": "86ad6e7519a3cff83be4a4d7b2a00c258faad7ee0956501dd6df2df33690589b",
+      "started_at": "2026-09-09T23:27:23Z",
+      "source_image": "sha256:789c3b97e10e2e07776b6c0771f6ddcf05dee1884c35a92ea47c09b1ebac582d",
+      "candidate_image": "sha256:3a9ae0c6511c8772934ba6b2ed7f2ddfdfd470ac4f5b71502151c8f75d5f3ad4",
+      "network": "internal, no published ports",
+      "stage": "complete",
+      "checks": {
+        "postgres_restore": true,
+        "restored": {
+          "application_boot": true,
+          "pending_migrations": 0,
+          "records": {
+            "organizations": 1,
+            "users": 1,
+            "data_sources": 1,
+            "widgets": 6,
+            "dashboards": 1,
+            "dashboard_versions": 1
+          },
+          "encrypted_values_read": 1,
+          "sqlite_files_checked": 2,
+          "sqlite_tables": 3,
+          "sqlite_rows": 45,
+          "saved_local_connections_checked": 1,
+          "external_connections_not_queried": 0
+        },
+        "candidate": {
+          "application_boot": true,
+          "pending_migrations": 0,
+          "records": {
+            "organizations": 1,
+            "users": 1,
+            "data_sources": 1,
+            "widgets": 6,
+            "dashboards": 1,
+            "dashboard_versions": 1
+          },
+          "encrypted_values_read": 1,
+          "sqlite_files_checked": 2,
+          "sqlite_tables": 3,
+          "sqlite_rows": 45,
+          "saved_local_connections_checked": 1,
+          "external_connections_not_queried": 0
+        }
+      },
+      "cleanup_remaining": [],
+      "finished_at": "2026-09-09T23:27:48Z"
+    },
+    "candidate_bad": {
+      "format": 1,
+      "passed": false,
+      "backup_manifest_sha256": "86ad6e7519a3cff83be4a4d7b2a00c258faad7ee0956501dd6df2df33690589b",
+      "started_at": "2026-09-09T23:27:49Z",
+      "source_image": "sha256:789c3b97e10e2e07776b6c0771f6ddcf05dee1884c35a92ea47c09b1ebac582d",
+      "candidate_image": "sha256:a1f61a68e940ffe55f4a3f8414828782d2162b3a088bfeb87a3abd5086430baa",
+      "network": "internal, no published ports",
+      "stage": "candidate_migrations",
+      "checks": {
+        "postgres_restore": true,
+        "restored": {
+          "application_boot": true,
+          "pending_migrations": 0,
+          "records": {
+            "organizations": 1,
+            "users": 1,
+            "data_sources": 1,
+            "widgets": 6,
+            "dashboards": 1,
+            "dashboard_versions": 1
+          },
+          "encrypted_values_read": 1,
+          "sqlite_files_checked": 2,
+          "sqlite_tables": 3,
+          "sqlite_rows": 45,
+          "saved_local_connections_checked": 1,
+          "external_connections_not_queried": 0
+        }
+      },
+      "cleanup_remaining": [],
+      "finished_at": "2026-09-09T23:28:04Z"
+    },
+    "candidate_lossy": {
+      "format": 1,
+      "passed": false,
+      "backup_manifest_sha256": "86ad6e7519a3cff83be4a4d7b2a00c258faad7ee0956501dd6df2df33690589b",
+      "started_at": "2026-09-09T23:28:04Z",
+      "source_image": "sha256:789c3b97e10e2e07776b6c0771f6ddcf05dee1884c35a92ea47c09b1ebac582d",
+      "candidate_image": "sha256:4ecc586a7daa10a265522e7516cbbc92c6377c0c661123df87c011860e8ba83f",
+      "network": "internal, no published ports",
+      "stage": "candidate_application_checks",
+      "checks": {
+        "postgres_restore": true,
+        "restored": {
+          "application_boot": true,
+          "pending_migrations": 0,
+          "records": {
+            "organizations": 1,
+            "users": 1,
+            "data_sources": 1,
+            "widgets": 6,
+            "dashboards": 1,
+            "dashboard_versions": 1
+          },
+          "encrypted_values_read": 1,
+          "sqlite_files_checked": 2,
+          "sqlite_tables": 3,
+          "sqlite_rows": 45,
+          "saved_local_connections_checked": 1,
+          "external_connections_not_queried": 0
+        },
+        "candidate": {
+          "application_boot": true,
+          "pending_migrations": 0,
+          "records": {
+            "organizations": 1,
+            "users": 1,
+            "data_sources": 1,
+            "widgets": 6,
+            "dashboards": 0,
+            "dashboard_versions": 0
+          },
+          "encrypted_values_read": 1,
+          "sqlite_files_checked": 2,
+          "sqlite_tables": 3,
+          "sqlite_rows": 45,
+          "saved_local_connections_checked": 1,
+          "external_connections_not_queried": 0
+        }
+      },
+      "cleanup_remaining": [],
+      "finished_at": "2026-09-09T23:28:19Z"
+    },
+    "source_schema_unchanged": true
+  },
+  "backup_seconds": 1.06
+}

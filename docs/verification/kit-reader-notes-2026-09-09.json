@@ -1,0 +1,89 @@
+{
+  "date": "2026-09-09",
+  "scope": "Recipe-derived reader definitions in new business kits and fictional samples",
+  "image": {
+    "tag": "mad-dash:kit-notes-review-20260909",
+    "id": "sha256:da4783ce2d7d41ce63bfb16c597e500c2d433c7c78b57ff7dd206ed0ad83b944",
+    "review_url": "http://127.0.0.1:18773/kits"
+  },
+  "checks": {
+    "backend_focused_and_documentation": {
+      "passed": 29,
+      "assertions": 699
+    },
+    "frontend_focused": {
+      "passed": 8,
+      "files": 3
+    },
+    "compiled_browser": {
+      "passed": 1,
+      "paid_sales_total_brl": 14130,
+      "validated": [
+        "preview/saved/rendered notes equality on all four kit cards",
+        "draft remains unpublished",
+        "reader shows generated explanation, entered source and BRL format",
+        "temporary dashboard, four widgets and model deleted",
+        "no page errors"
+      ],
+      "axe_scope": "kit page main content",
+      "axe_violations": 0,
+      "viewports": [
+        [
+          1440,
+          1000
+        ],
+        [
+          390,
+          844
+        ]
+      ],
+      "mobile_horizontal_overflow": false
+    },
+    "typescript": "passed",
+    "focused_eslint": "passed",
+    "php_style": "passed",
+    "css_separation": "passed",
+    "translation_keys_per_locale": 3606,
+    "compiled_build": "passed",
+    "diff_check": "passed",
+    "documentation_final": {
+      "passed": 7,
+      "assertions": 349
+    }
+  },
+  "boundaries": [
+    "Generation applies only to new kits and new sample installations.",
+    "Existing samples reopen without rewriting notes or publishing edits.",
+    "Authors must review notes when changing calculations after creation.",
+    "Source is optional author text; no automatic credentials, connection metadata or SQL exposure.",
+    "Sample API tests verify final dates/goal and render values in pt-BR, en and es.",
+    "No migration or ordinary workspace database modification.",
+    "No external outreach, deployment or public publication.",
+    "Full backend/frontend suites were not rerun for this isolated change; targeted suites and a compiled browser journey were used."
+  ],
+  "screenshots": [
+    {
+      "path": "/Users/mad/.codex/visualizations/2026/09/08/01a08317-bc67-7f52-8de0-65192b882b1a/product-review/kit-reader-notes/kit-notes-reader-mobile.png",
+      "sha256": "5f907773d68cf00c5adde03f453b5ef2ad023fd76fc8a14b41a9b945d7eb5d94"
+    },
+    {
+      "path": "/Users/mad/.codex/visualizations/2026/09/08/01a08317-bc67-7f52-8de0-65192b882b1a/product-review/kit-reader-notes/kit-notes-review-desktop.png",
+      "sha256": "c12a665ebc95e8e89851ee68fd3c268d61baf13f85943c7ffb16b94c1f1630c5"
+    },
+    {
+      "path": "/Users/mad/.codex/visualizations/2026/09/08/01a08317-bc67-7f52-8de0-65192b882b1a/product-review/kit-reader-notes/kit-notes-review-mobile.png",
+      "sha256": "e802db220f52b7bd511f0068219666860f726677907d983071ed6e1c47f66027"
+    }
+  ],
+  "logs": {
+    "backend": "/tmp/mad-dash-kit-notes-api-docs.log",
+    "frontend": "/tmp/mad-dash-kit-notes-ui.log",
+    "browser": "/tmp/mad-dash-kit-notes-browser.log",
+    "build": "/tmp/mad-dash-kit-notes-build.log",
+    "documentation_final": "/tmp/mad-dash-kit-notes-docs-final.log"
+  },
+  "screenshots_reviewed": [
+    "kit-notes-review-mobile.png",
+    "kit-notes-reader-mobile.png"
+  ]
+}

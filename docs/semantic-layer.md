@@ -564,3 +564,31 @@ Result caps (`config/mad-dash.php`, all env-tunable — see
 | Distinct field values (filter options) | 200 | `MD_FIELD_VALUES_ROWS` |
 
 Truncated results are flagged in `meta.truncated`, never silently cut.
+
+## Reading and editing models in Studio
+
+The Models library is available to members who can read its underlying connection.
+A viewer opening `/models/{ulid}` gets a searchable dictionary of field labels,
+types and named metrics. Each metric shows its aggregation, target field and all
+of its filter conditions, followed by the model's usage and dependencies. These
+are definitions, not current metric results; the page says so explicitly.
+Favorites and verification history remain available. The source connection opens
+its reading view, and dependent analyses open their saved results.
+
+Editors and administrators use the same model URL to open the existing builder.
+Only administrators and owners can delete models. Creation bookmarks redirect
+viewers to the library before the builder mounts. This is UI guidance based on
+the existing roles; the API's organization and resource scopes enforce access.
+The reading page does not establish a new data-redaction or row-security boundary.
+
+The named-metric editor uses `FilterCompiler`'s wire operators, including `=`,
+`in`, `not_in`, `between`, `is_null`, `contains`, `starts_with` and `ends_with`.
+Lists have individual value inputs, so a value containing a comma stays one value.
+Ranges retain exactly two bounds. Null checks require no value. Empty lists are
+rejected, and changing operator updates the value shape before saving. A server
+response with a null table schema denotes the default schema and remains editable.
+
+The browser regression copies a real model, changes `status = 'paid'` to
+`status in ['paid']` through the form, saves and reloads it, and confirms that its
+rendered preview result is unchanged. This exercises the live validation and
+compiler contract, not only a mocked request.

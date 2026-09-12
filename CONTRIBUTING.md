@@ -75,6 +75,19 @@ End-to-end tests (`frontend/e2e/`) run against a live stack: backend on `:8000`,
 migrated and seeded with `DemoSeeder` (`php artisan migrate:fresh --force && php
 artisan db:seed --class=DemoSeeder`). Playwright starts the Vite dev server itself.
 
+Start the isolated E2E backend with `MD_AUTH_PER_MINUTE=60 php artisan serve`:
+the suite now includes a real CSV-first registration journey in addition to the
+auth tests. Keep the default lower limit on reachable installations. To test on
+other local ports, set `PLAYWRIGHT_BASE_URL`, `PLAYWRIGHT_API_URL`, and
+`MD_API_PROXY_TARGET` (the latter must point to that same test API). Demo-token
+caches are scoped to the API endpoint so separate test stacks cannot share a token.
+
+The accessibility journey (`npm run test:e2e -- e2e/accessibility.spec.ts`) checks
+five core screens in light/dark themes and real keyboard navigation/scrolling.
+It saves screenshots and axe JSON reports, including **incomplete** findings that
+still need review. Do not hide violations with rule exclusions. Passing these
+checks is not a full accessibility certification; see [audit coverage](docs/accessibility.md).
+
 ### Tests that opt out
 
 A handful of tests are skipped unless you give them something to talk to, and that is

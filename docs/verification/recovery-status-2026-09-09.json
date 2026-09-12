@@ -1,0 +1,176 @@
+{
+  "date": "2026-09-09",
+  "delivery": "Recorded backup age and linked recovery rehearsal in installation health",
+  "contract": {
+    "publisher": "deploy/recovery.py status re-verifies the held bundle and atomically replaces a separate minimal JSON file (0600); no Docker or external request during publication",
+    "binding": "Rehearsal report must match the backup manifest SHA-256; incomplete/future/unrelated evidence is rejected; no report means no linked rehearsal",
+    "privacy": "Status contains dates, manifest hash and rehearsal outcome only. API omits hash, source path and raw file contents; existing metrics authorization is unchanged",
+    "presentation": "Separate configured age windows for copy and rehearsal (48/720 hours by default); not configured, unknown, recent/old copy; unknown, passed/old/failed rehearsal",
+    "scope": "Operator-published point-in-time evidence, not live backup existence or remote storage monitoring. Does not cover external customer databases. No new automatic schedule."
+  },
+  "checks": {
+    "python": {
+      "tests": 13,
+      "log": "/tmp/mad-dash-recovery-status-python.log",
+      "covers": [
+        "offline verification",
+        "minimal output",
+        "private atomic replacement",
+        "tampered bundle preserves old status",
+        "wrong backup linkage",
+        "incomplete/future reports",
+        "failed rehearsal retained",
+        "output cannot overwrite bundle/report",
+        "file and bundle symlinks rejected"
+      ]
+    },
+    "backend": {
+      "tests": 26,
+      "assertions": 153,
+      "log": "/tmp/mad-dash-recovery-status-php.log",
+      "covers": [
+        "age boundaries",
+        "independent rehearsal/copy states",
+        "missing, malformed, oversized and future evidence",
+        "invalid window configuration",
+        "no path/content/hash leakage",
+        "existing process metrics endpoint authorization"
+      ]
+    },
+    "frontend": {
+      "tests": 9,
+      "files": 2,
+      "log": "/tmp/mad-dash-recovery-status-frontend.log"
+    },
+    "documentation": {
+      "tests": 7,
+      "assertions": 356
+    },
+    "integration": {
+      "passed": true,
+      "sourceImageId": "sha256:789c3b97e10e2e07776b6c0771f6ddcf05dee1884c35a92ea47c09b1ebac582d",
+      "evidence": "artifacts/product-review/recovery-status/integration.json",
+      "scope": "Fresh isolated Compose/PostgreSQL 17 source, backup, actual restoration, CLI publication and PHP presentation in compiled image. Wrong key and failing/lossy candidates rejected. Source schema unchanged. Owned containers/volumes/networks/images all removed.",
+      "finalChangeNote": "Integration preceded the final UI title wording and CLI bundle-symlink guard refinement; final directory-symlink guard covered by rerun Python unit suite; final UI covered by both browser journeys."
+    },
+    "browser": {
+      "journeys": 2,
+      "durationsSeconds": [
+        3.1,
+        2.4
+      ],
+      "viewports": [
+        1440,
+        390,
+        320
+      ],
+      "logFiles": [
+        "/tmp/mad-dash-recovery-status-process-browser.log",
+        "/tmp/mad-dash-recovery-status-browser.log"
+      ],
+      "evidence": "Actual compiled API; synthetic recent/old/failed/invalid recovery records and process metric timestamps. Temporary records removed/restored in finally.",
+      "axe": "Zero detected violations at all sizes; one incomplete contrast item at 390 in the recovery journey and at 320 in process journey retained, not counted as a pass.",
+      "visualInspection": "Mobile recovery and failed-rehearsal panels inspected; no visible clipping or overlap."
+    },
+    "build": "TypeScript/Vite and Docker build passed; existing ECharts chunk and optimizeDeps deprecation warnings remain",
+    "style": "Targeted Pint, ESLint, Prettier and locale parity passed",
+    "site": "28 documentation pages rebuilt"
+  },
+  "preview": {
+    "image": "mad-dash:recovery-status-review-20260909",
+    "imageId": "sha256:9b2f6c375d52db010e284e59775242013fafac1c41c135fa7a049cbfb1342f01",
+    "container": "mad-dash-operations-review",
+    "url": "http://127.0.0.1:18773/operations/runtime",
+    "healthy": true,
+    "healthHttp": 200,
+    "metricsHttp": 404,
+    "metricsEnabled": false,
+    "temporaryReviewRemoved": true,
+    "ordinaryDatabase": "untouched",
+    "preexistingEnterpriseSeederDiff": "3 additions / 3 deletions preserved",
+    "publicDeployment": false
+  },
+  "sourceHashes": {
+    "deploy/recovery.py": "4fe7a8c9c4c888d0b68a12e5a4071373b0357a702743a0a619bbbb12d5a5b7d0",
+    "deploy/tests/test_recovery.py": "5fb2bf617c095776d202d3b2da20d9d3d96ab659645eb57141d9220c7f51956b",
+    "deploy/tests/recovery-integration.py": "7ac6045b63f382065ec51a861654db889453ac2eccc531c899b1d72274f3d431",
+    "backend/app/Services/Observability/RecoveryStatus.php": "a26f76f2f73f12a7009e036aab42c0fd476b7097477ef4326aefe2dd2cacb463",
+    "backend/app/Services/Observability/ProcessActivity.php": "df809bac03f82ac168c93fb5b4f9f1352a7335c9a2124dde28e1222ffb960b7a",
+    "backend/config/mad-dash.php": "40f0e2e99522165ac3b0952cf53ac927a1421b8ad500865a74e4f672b7673d7d",
+    "backend/tests/Feature/RecoveryStatusTest.php": "aa7a5f93cabfa8f1657408aaa7d8d59e3645b75902f3b2c51e43b1a92b4da340",
+    "frontend/src/features/operations/recovery-status.ts": "b75faf2893aeb24fd1097902d045baee8eef78ebfeb33eeca84762ab1b716aaf",
+    "frontend/src/features/operations/RecoveryStatusPanel.tsx": "78ffd9f8c7e6d13720bcb908b6c337daeb12f9a7ef1dd540b8b42548b47f9324",
+    "frontend/src/features/operations/RecoveryStatusPanel.test.tsx": "f3604ba7f4da081eabe34db2eccbe3b624853451bc6671eff907de59546d78ce",
+    "frontend/src/features/operations/ProcessActivityPage.tsx": "9109f8aa9529d214a530a6d5ad6b63992c0cd5a2ef0b56664859108f078b2696",
+    "frontend/src/features/operations/ProcessActivityPage.test.tsx": "8cba7778691063b2b522ae11c56179769571f0e30b37f1233e482c16229ed912",
+    "frontend/e2e/recovery-status.spec.ts": "4430fc9321e90da81233258e3aeb916ee22be51a77c7b1c1cd1bb95a1f2a7575",
+    "frontend/e2e/process-activity.spec.ts": "a2695c37151140cddc31456c908217d81cc871020c9cac398bae97ffd470a50b",
+    "frontend/playwright.recovery-status.config.ts": "128d8c1e101189e9697f75362d77e03758037eb7965e8e209f7b8e36869bbd1a",
+    "docker/.env.prod.example": "7ff27f0200860f00700c27d75d5f5fa052a1b0bf819426535c03da8c3eba5c0c",
+    "docs/recovery.md": "a7fde9c48bd14e28a3202e3b93c80da47666acfd90b803ae387af0aaefd6c8e8",
+    "docs/self-hosting.md": "174df23ab11f7e84fd93f511511f91c043de7af9e59dbe8798bdaa428ae8f45c",
+    "docs/operational-monitoring.md": "e8d9cf9e26fc04801f8b26a30b05e4251728da30b6baaa49430d19014e66ce9a"
+  },
+  "artifacts": {
+    "artifacts/product-review/recovery-status/axe-1440.json": {
+      "sha256": "4f45a630f911fad5d583bc1b8a2282b2823a925a2b24f2e3251fd34f4d7d81ef",
+      "violations": 0,
+      "incomplete": 0
+    },
+    "artifacts/product-review/recovery-status/recovery-320.png": {
+      "sha256": "efbafea270f2a3e8f9f1c65fad80df6e15f927aa91a987c1cf1ef446b8a17274"
+    },
+    "artifacts/product-review/recovery-status/recovery-1440.png": {
+      "sha256": "43b4822dcd533715d5a99060ea7d61621ff8befd878c3b65f56af64febe6f264"
+    },
+    "artifacts/product-review/recovery-status/axe-390.json": {
+      "sha256": "8164e2af77b03edd79b103211b1510ca7f2df20631ff8ceba1cab83b18545124",
+      "violations": 0,
+      "incomplete": 1
+    },
+    "artifacts/product-review/recovery-status/recovery-390.png": {
+      "sha256": "ba720f13538b0354f11fce95d66c29829bb14d6bae15c2ce3b622dfd63a1bffe"
+    },
+    "artifacts/product-review/recovery-status/axe-320.json": {
+      "sha256": "dfb4c3d2d61b554bed213d62527ff5b2f78696a3b64c0238f5508819d7d43895",
+      "violations": 0,
+      "incomplete": 0
+    },
+    "artifacts/product-review/recovery-status/integration.json": {
+      "sha256": "2e577b46709662b50ba8e3574266f946792843f0a589b04fe59022b681205fe3"
+    },
+    "artifacts/product-review/recovery-status/recovery-failed-320.png": {
+      "sha256": "25179c41e09f2d326c5c5370449d5e4493175ff6ea49a032f7ae148361f849dc"
+    },
+    "artifacts/product-review/recovery-status/processes/axe-1440.json": {
+      "sha256": "9ab15ea8ba4a6b0baa1d375800626c02be3c4540f0affe38d7a0340417efdbf0",
+      "violations": 0,
+      "incomplete": 0
+    },
+    "artifacts/product-review/recovery-status/processes/axe-390.json": {
+      "sha256": "635f8f5fcf604b61dc403112530bf344584cbd196964594919e80e712c25662d",
+      "violations": 0,
+      "incomplete": 0
+    },
+    "artifacts/product-review/recovery-status/processes/processes-1440.png": {
+      "sha256": "cad8dee18eecd3deb24ea7af16c873091d2debe4db64ddcdb026b644af7a9643"
+    },
+    "artifacts/product-review/recovery-status/processes/processes-320.png": {
+      "sha256": "da7124e530015e18223209914997d6e33917211904b6d0c244f3ddaca3f9cdfa"
+    },
+    "artifacts/product-review/recovery-status/processes/axe-320.json": {
+      "sha256": "8a9c549e7386745ac496635ce553dd7a7289a34177d2316304337d24bf942322",
+      "violations": 0,
+      "incomplete": 1
+    },
+    "artifacts/product-review/recovery-status/processes/processes-390.png": {
+      "sha256": "4428dce8cb230d121ac626cbe244bb1fa6b2c7223bcbb2be1323fe569e478ded"
+    }
+  },
+  "remaining": [
+    "Remaining accessibility and assistive-software acceptance",
+    "Observed small-client/software-house pilots and comparative usability evidence",
+    "Real-release migration/partner acceptance beyond synthetic rehearsals",
+    "Authorized public distribution and adoption evidence"
+  ]
+}

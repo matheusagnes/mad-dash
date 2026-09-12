@@ -1,0 +1,177 @@
+{
+  "date": "2026-09-09",
+  "scope": "Equivalent reflow viewports, reduced motion, guided-question keyboard focus",
+  "image": {
+    "tag": "mad-dash:accessibility-review-20260909",
+    "id": "sha256:858c772899c59e0bb4bb7f043dcd749426d6972ead92fb68f5b21a63a2d15f8d",
+    "review_url": "http://127.0.0.1:18773"
+  },
+  "changes": [
+    "Shared reduced-motion CSS for Studio, embed and public entrypoints",
+    "ECharts disables initial/update animation and tooltip movement, reacting to live media preference changes",
+    "Guided questions restore the actual opener after Escape/Cancel; first application falls back to the main region when the opener was replaced"
+  ],
+  "checks": {
+    "frontend_full_before_final_focus_fix": {
+      "passed": 1816,
+      "files": 208
+    },
+    "shared_frontend": {
+      "passed": 310,
+      "files": 20
+    },
+    "guided_questions_after_focus_fix": {
+      "passed": 6,
+      "files": 1
+    },
+    "compiled_browser": {
+      "passed": 3,
+      "reflow_states": 14,
+      "viewports": [
+        [
+          640,
+          512
+        ],
+        [
+          320,
+          256
+        ]
+      ],
+      "surfaces": [
+        "Home",
+        "Onboarding",
+        "Business kits",
+        "Explore table",
+        "Team settings",
+        "Business dashboard",
+        "Analysis reader"
+      ],
+      "main_horizontal_overflow": false,
+      "header_controls_outside_viewport": false,
+      "keyboard": [
+        "Skip to content",
+        "Tab to guided intent",
+        "Space opens dialog",
+        "Native select type-ahead",
+        "Enter generates monthly values 5980, 6400, 6820",
+        "Escape restores actual opener",
+        "After first generation main retains focus and next Tab stays within it"
+      ],
+      "motion": [
+        "Studio guided dialog CSS at reduced motion",
+        "Embed and public spinner styles change live while render requests are held",
+        "Render requests complete and charts draw after release",
+        "Temporary published dashboard/public link removed; original sample objects retained"
+      ]
+    },
+    "typescript": "passed",
+    "focused_eslint": "passed",
+    "css_separation": "passed",
+    "compiled_image": "passed",
+    "diff_check": "passed",
+    "documentation": {
+      "passed": 7,
+      "assertions": 349
+    }
+  },
+  "boundaries": [
+    "Viewport checks are equivalent reflow layouts, not native browser zoom automation or text-only enlargement.",
+    "Native-select arrow navigation was not verified: headless macOS Chromium also failed it in a plain HTML reproduction; the successful journey uses keyboard type-ahead.",
+    "No WCAG conformance or comparative usability claim.",
+    "No screen-reader or forced-colors audit in this change.",
+    "No backend code, migration, ordinary workspace database change or public deployment.",
+    "Full frontend suite preceded the final focus fix; six targeted guided-question cases and the compiled browser journey passed afterward."
+  ],
+  "sources": [
+    {
+      "title": "W3C Understanding Reflow",
+      "url": "https://www.w3.org/WAI/WCAG22/Understanding/reflow.html"
+    },
+    {
+      "title": "W3C Understanding Resize Text",
+      "url": "https://www.w3.org/WAI/WCAG22/Understanding/resize-text.html"
+    }
+  ],
+  "artifacts": [
+    {
+      "path": "/Users/mad/.codex/visualizations/2026/09/08/01a08317-bc67-7f52-8de0-65192b882b1a/product-review/reflow-motion/guided-keyboard-320.png",
+      "sha256": "24b150951cbb871e603c496f14a45c300b6714db5c34b1fcd0afd372893709c9"
+    },
+    {
+      "path": "/Users/mad/.codex/visualizations/2026/09/08/01a08317-bc67-7f52-8de0-65192b882b1a/product-review/reflow-motion/reduced-motion-public.png",
+      "sha256": "e108eb705bdeb75ded40dab9cbbcc22bb53e6a32b399fbeed5c07f34d6a678b8"
+    },
+    {
+      "path": "/Users/mad/.codex/visualizations/2026/09/08/01a08317-bc67-7f52-8de0-65192b882b1a/product-review/reflow-motion/reduced-motion-embed.png",
+      "sha256": "aca5aaf45a2c52b0a01e2245af9016daa55fa50066fdea8e90df08c6b472d7a8"
+    },
+    {
+      "path": "/Users/mad/.codex/visualizations/2026/09/08/01a08317-bc67-7f52-8de0-65192b882b1a/product-review/reflow-motion/home-320.png",
+      "sha256": "15b41b015e5502e7c0dcc7cac7cdc1ea5c38544451a0fcab677693c318e7b968"
+    },
+    {
+      "path": "/Users/mad/.codex/visualizations/2026/09/08/01a08317-bc67-7f52-8de0-65192b882b1a/product-review/reflow-motion/onboarding-640.png",
+      "sha256": "f9ae51c77cb12625e99282141ea2725a2cf70cb3e31935c19b614fa0290079f2"
+    },
+    {
+      "path": "/Users/mad/.codex/visualizations/2026/09/08/01a08317-bc67-7f52-8de0-65192b882b1a/product-review/reflow-motion/reflow.json",
+      "sha256": "7e918e6090b61768775c679486370e96a166fb9219cc995bf0a83323a5e593c7"
+    },
+    {
+      "path": "/Users/mad/.codex/visualizations/2026/09/08/01a08317-bc67-7f52-8de0-65192b882b1a/product-review/reflow-motion/reader-320.png",
+      "sha256": "604d4f197c3defbefd1b165e2c9a7d594e32f4ea07e95e0446e2595703444e7b"
+    },
+    {
+      "path": "/Users/mad/.codex/visualizations/2026/09/08/01a08317-bc67-7f52-8de0-65192b882b1a/product-review/reflow-motion/dashboard-320.png",
+      "sha256": "1ead777b660aa3d1cc31d8d4cd03ea229f104f17d880c3c7c672a721e8252a10"
+    },
+    {
+      "path": "/Users/mad/.codex/visualizations/2026/09/08/01a08317-bc67-7f52-8de0-65192b882b1a/product-review/reflow-motion/dashboard-640.png",
+      "sha256": "9168f0b76ddd82550d142de606a8fe205031ddcb14140e97d5e38bd4f3f7cee1"
+    },
+    {
+      "path": "/Users/mad/.codex/visualizations/2026/09/08/01a08317-bc67-7f52-8de0-65192b882b1a/product-review/reflow-motion/reader-640.png",
+      "sha256": "ff792e5b84bfe3f79f5d1e69b2283dfd12d3b85597a14b91473b429528a6e075"
+    },
+    {
+      "path": "/Users/mad/.codex/visualizations/2026/09/08/01a08317-bc67-7f52-8de0-65192b882b1a/product-review/reflow-motion/onboarding-320.png",
+      "sha256": "c79c45f96bcd7bdfe2777a3e569f25d5ab19103e423e3f10ef9e81d2f26331d9"
+    },
+    {
+      "path": "/Users/mad/.codex/visualizations/2026/09/08/01a08317-bc67-7f52-8de0-65192b882b1a/product-review/reflow-motion/home-640.png",
+      "sha256": "ec7ec3f1e33b817fd7c1d5c13c8687552b0289f884ac3baff285973b519dbcaf"
+    },
+    {
+      "path": "/Users/mad/.codex/visualizations/2026/09/08/01a08317-bc67-7f52-8de0-65192b882b1a/product-review/reflow-motion/explore-640.png",
+      "sha256": "6cdc1463b4288339974e6c4ca18f3bb9e39a1322d569adbfa5064b136bd1702e"
+    },
+    {
+      "path": "/Users/mad/.codex/visualizations/2026/09/08/01a08317-bc67-7f52-8de0-65192b882b1a/product-review/reflow-motion/explore-320.png",
+      "sha256": "57c8f15f3a7e250421405f942281d57c77d6830852833cfe68936b223df73c2b"
+    },
+    {
+      "path": "/Users/mad/.codex/visualizations/2026/09/08/01a08317-bc67-7f52-8de0-65192b882b1a/product-review/reflow-motion/settings-320.png",
+      "sha256": "6fe1af34392bafe10df29d1cbf2c827809130e60b94e3a71bb8db31d2e4360f0"
+    },
+    {
+      "path": "/Users/mad/.codex/visualizations/2026/09/08/01a08317-bc67-7f52-8de0-65192b882b1a/product-review/reflow-motion/kits-320.png",
+      "sha256": "bcd0deca038983b905c87a2a0654ab18ade2a2cf9c0506931e9198f51968c4d2"
+    },
+    {
+      "path": "/Users/mad/.codex/visualizations/2026/09/08/01a08317-bc67-7f52-8de0-65192b882b1a/product-review/reflow-motion/kits-640.png",
+      "sha256": "1d6f4ca4d6eb6b02a7443cdd7d624c18a7ab534b1aceb46ad56d8c3b49ad7192"
+    },
+    {
+      "path": "/Users/mad/.codex/visualizations/2026/09/08/01a08317-bc67-7f52-8de0-65192b882b1a/product-review/reflow-motion/settings-640.png",
+      "sha256": "1509965080743b0887f9ee4f4a652b4b5aa80602c6c6e1f6a31e05484ba37f3d"
+    }
+  ],
+  "logs": {
+    "full_frontend": "/tmp/mad-dash-accessibility-full-ui.log",
+    "shared": "/tmp/mad-dash-motion-shared.log",
+    "focus": "/tmp/mad-dash-guided-focus-unit.log",
+    "browser": "/tmp/mad-dash-accessibility-browser.log",
+    "build": "/tmp/mad-dash-accessibility-build.log",
+    "documentation": "/tmp/mad-dash-reflow-docs.log"
+  }
+}

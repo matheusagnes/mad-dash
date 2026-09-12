@@ -1,0 +1,179 @@
+{
+  "passed": true,
+  "project": "mad-dash-recovery-test-ed964004b0",
+  "checks": {
+    "worker_signals_and_retry_window": true,
+    "source_containers_resumed": true,
+    "restore": {
+      "format": 1,
+      "passed": true,
+      "backup_manifest_sha256": "0265d239d56b420460f4623b288cb210c2773200751de8ee1d8140129379eca9",
+      "started_at": "2026-09-09T19:06:48Z",
+      "source_image": "sha256:1fbf493bf6875d4a57aac78fd01059bf47ee8513597326068a6ee5ad8feff46c",
+      "candidate_image": null,
+      "network": "internal, no published ports",
+      "stage": "complete",
+      "checks": {
+        "postgres_restore": true,
+        "restored": {
+          "application_boot": true,
+          "pending_migrations": 0,
+          "records": {
+            "organizations": 1,
+            "users": 1,
+            "data_sources": 1,
+            "widgets": 6,
+            "dashboards": 1,
+            "dashboard_versions": 1
+          },
+          "encrypted_values_read": 1,
+          "sqlite_files_checked": 2,
+          "sqlite_tables": 3,
+          "sqlite_rows": 45,
+          "saved_local_connections_checked": 1,
+          "external_connections_not_queried": 0
+        }
+      },
+      "cleanup_remaining": [],
+      "finished_at": "2026-09-09T19:07:03Z"
+    },
+    "wrong_key_rejected": true,
+    "candidate_good": {
+      "format": 1,
+      "passed": true,
+      "backup_manifest_sha256": "0265d239d56b420460f4623b288cb210c2773200751de8ee1d8140129379eca9",
+      "started_at": "2026-09-09T19:07:07Z",
+      "source_image": "sha256:1fbf493bf6875d4a57aac78fd01059bf47ee8513597326068a6ee5ad8feff46c",
+      "candidate_image": "sha256:9a8679eebc992411b75188c11dd90d912900e102c9a36e713dd200137ffbadca",
+      "network": "internal, no published ports",
+      "stage": "complete",
+      "checks": {
+        "postgres_restore": true,
+        "restored": {
+          "application_boot": true,
+          "pending_migrations": 0,
+          "records": {
+            "organizations": 1,
+            "users": 1,
+            "data_sources": 1,
+            "widgets": 6,
+            "dashboards": 1,
+            "dashboard_versions": 1
+          },
+          "encrypted_values_read": 1,
+          "sqlite_files_checked": 2,
+          "sqlite_tables": 3,
+          "sqlite_rows": 45,
+          "saved_local_connections_checked": 1,
+          "external_connections_not_queried": 0
+        },
+        "candidate": {
+          "application_boot": true,
+          "pending_migrations": 0,
+          "records": {
+            "organizations": 1,
+            "users": 1,
+            "data_sources": 1,
+            "widgets": 6,
+            "dashboards": 1,
+            "dashboard_versions": 1
+          },
+          "encrypted_values_read": 1,
+          "sqlite_files_checked": 2,
+          "sqlite_tables": 3,
+          "sqlite_rows": 45,
+          "saved_local_connections_checked": 1,
+          "external_connections_not_queried": 0
+        }
+      },
+      "cleanup_remaining": [],
+      "finished_at": "2026-09-09T19:07:33Z"
+    },
+    "candidate_bad": {
+      "format": 1,
+      "passed": false,
+      "backup_manifest_sha256": "0265d239d56b420460f4623b288cb210c2773200751de8ee1d8140129379eca9",
+      "started_at": "2026-09-09T19:07:34Z",
+      "source_image": "sha256:1fbf493bf6875d4a57aac78fd01059bf47ee8513597326068a6ee5ad8feff46c",
+      "candidate_image": "sha256:5ab6751223a5ef267473a59137c585447679ff1c78957ff58dc4b9b3476803fe",
+      "network": "internal, no published ports",
+      "stage": "candidate_migrations",
+      "checks": {
+        "postgres_restore": true,
+        "restored": {
+          "application_boot": true,
+          "pending_migrations": 0,
+          "records": {
+            "organizations": 1,
+            "users": 1,
+            "data_sources": 1,
+            "widgets": 6,
+            "dashboards": 1,
+            "dashboard_versions": 1
+          },
+          "encrypted_values_read": 1,
+          "sqlite_files_checked": 2,
+          "sqlite_tables": 3,
+          "sqlite_rows": 45,
+          "saved_local_connections_checked": 1,
+          "external_connections_not_queried": 0
+        }
+      },
+      "cleanup_remaining": [],
+      "finished_at": "2026-09-09T19:07:49Z"
+    },
+    "candidate_lossy": {
+      "format": 1,
+      "passed": false,
+      "backup_manifest_sha256": "0265d239d56b420460f4623b288cb210c2773200751de8ee1d8140129379eca9",
+      "started_at": "2026-09-09T19:07:50Z",
+      "source_image": "sha256:1fbf493bf6875d4a57aac78fd01059bf47ee8513597326068a6ee5ad8feff46c",
+      "candidate_image": "sha256:b17d97a2cf0b13fbe9f6c769d7d9e043a2f229b230b9a792916996fe52df4fd3",
+      "network": "internal, no published ports",
+      "stage": "candidate_application_checks",
+      "checks": {
+        "postgres_restore": true,
+        "restored": {
+          "application_boot": true,
+          "pending_migrations": 0,
+          "records": {
+            "organizations": 1,
+            "users": 1,
+            "data_sources": 1,
+            "widgets": 6,
+            "dashboards": 1,
+            "dashboard_versions": 1
+          },
+          "encrypted_values_read": 1,
+          "sqlite_files_checked": 2,
+          "sqlite_tables": 3,
+          "sqlite_rows": 45,
+          "saved_local_connections_checked": 1,
+          "external_connections_not_queried": 0
+        },
+        "candidate": {
+          "application_boot": true,
+          "pending_migrations": 0,
+          "records": {
+            "organizations": 1,
+            "users": 1,
+            "data_sources": 1,
+            "widgets": 6,
+            "dashboards": 0,
+            "dashboard_versions": 0
+          },
+          "encrypted_values_read": 1,
+          "sqlite_files_checked": 2,
+          "sqlite_tables": 3,
+          "sqlite_rows": 45,
+          "saved_local_connections_checked": 1,
+          "external_connections_not_queried": 0
+        }
+      },
+      "cleanup_remaining": [],
+      "finished_at": "2026-09-09T19:08:05Z"
+    },
+    "source_schema_unchanged": true
+  },
+  "backup_seconds": 1.01
+}

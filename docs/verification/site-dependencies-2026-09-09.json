@@ -1,0 +1,106 @@
+{
+  "date": "2026-09-09",
+  "scope": "Local static site dependency migration; site remains Git-ignored",
+  "node": "24.19.0",
+  "astro": "7.3.2",
+  "markdown_remark": "7.3.1",
+  "validation": {
+    "clean_install": true,
+    "astro_check": {
+      "files": 45,
+      "errors": 0,
+      "warnings": 0,
+      "hints": 0
+    },
+    "build_pages": 28,
+    "playwright": {
+      "passed": 25,
+      "seconds": 18.6
+    },
+    "audit": {
+      "info": 0,
+      "low": 0,
+      "moderate": 0,
+      "high": 0,
+      "critical": 0,
+      "total": 0
+    },
+    "test_server_port_released": true
+  },
+  "fixes": [
+    "Explicit unified processor preserves tutorial transforms",
+    "Explicit raw import preserves .env.example in nine-file Laravel ZIP; missing sources fail build",
+    "Foreground isolated Playwright preview avoids Astro agent-mode detached server"
+  ],
+  "hashes": {
+    "site/package.json": "1a8daf382c80ee704e6889262df1a8b4a0966cda794f297fad985f17191ee319",
+    "site/package-lock.json": "8eedb49572ebe25b34e8dca74025bc96c0a03f85ec2fea7f2f6350fcbbd0b551",
+    "site/astro.config.mjs": "39a6585056547060f32b9f3bff80c44dc546547187a64fdb5069137ea01c5783",
+    "site/playwright.config.ts": "2ded70d3ee8a0dea101c482c1cb67ad38cc4b4863d5b04998d7756235ba91841",
+    "site/src/pages/examples/laravel-embed.zip.ts": "477c118b63c88a08b15e61ecc871824c689b378f6b5e292ec9d18ff73544fbd7"
+  },
+  "screenshots": [
+    {
+      "path": "/Users/mad/.codex/visualizations/2026/09/08/01a08317-bc67-7f52-8de0-65192b882b1a/product-review/site-dependencies/site--guides-laravel-embed-00b8e-omated-accessibility-checks-chromium.png",
+      "sha256": "89a9d59485e2d7159e25848611568b53c5fab5acf0e65a06b52926dd347b63dc"
+    },
+    {
+      "path": "/Users/mad/.codex/visualizations/2026/09/08/01a08317-bc67-7f52-8de0-65192b882b1a/product-review/site-dependencies/site--guides-sales-dashboa-449a0-omated-accessibility-checks-chromium.png",
+      "sha256": "3558ceaaf49f7423068e29300191f59493fe2e2c51532ee46d2e14dc9fe34e3f"
+    },
+    {
+      "path": "/Users/mad/.codex/visualizations/2026/09/08/01a08317-bc67-7f52-8de0-65192b882b1a/product-review/site-dependencies/site--demo-is-readable-on--ac549-omated-accessibility-checks-chromium.png",
+      "sha256": "0e4a9ae947103e6ca61d9a5226e06eb0ba5fdfed67a8ce87eefbdff43e0b8f44"
+    },
+    {
+      "path": "/Users/mad/.codex/visualizations/2026/09/08/01a08317-bc67-7f52-8de0-65192b882b1a/product-review/site-dependencies/site--guides-customer-embe-17aac-omated-accessibility-checks-chromium.png",
+      "sha256": "edbe9f3210f013dcde68cd6ea46e5d290775cd2022991a90c12d350f876084d4"
+    },
+    {
+      "path": "/Users/mad/.codex/visualizations/2026/09/08/01a08317-bc67-7f52-8de0-65192b882b1a/product-review/site-dependencies/site--guides-customer-embe-fd932-omated-accessibility-checks-chromium.png",
+      "sha256": "53723b94572c45f1b88ff9c90d263101278f2589680429b2ed58153c04646c47"
+    },
+    {
+      "path": "/Users/mad/.codex/visualizations/2026/09/08/01a08317-bc67-7f52-8de0-65192b882b1a/product-review/site-dependencies/site--guides-laravel-embed-9ef8a-omated-accessibility-checks-chromium.png",
+      "sha256": "0f14fd6c5451b0be5c7edfd758bc4d2e591409130d16bd0a4e94725013b7a8d0"
+    },
+    {
+      "path": "/Users/mad/.codex/visualizations/2026/09/08/01a08317-bc67-7f52-8de0-65192b882b1a/product-review/site-dependencies/site--guides-erp-dashboard-4ed6d-omated-accessibility-checks-chromium.png",
+      "sha256": "64c47782d8b17a6a2f49c82beb5c9a9578cc7058680f7c7c8403770b6da00097"
+    },
+    {
+      "path": "/Users/mad/.codex/visualizations/2026/09/08/01a08317-bc67-7f52-8de0-65192b882b1a/product-review/site-dependencies/site--pricing-is-readable--6a4cb-omated-accessibility-checks-chromium.png",
+      "sha256": "2d4d86de84aaaae9d817730067ef4cfcef5dd04bc1159df8227f7859cc4b3562"
+    },
+    {
+      "path": "/Users/mad/.codex/visualizations/2026/09/08/01a08317-bc67-7f52-8de0-65192b882b1a/product-review/site-dependencies/site--is-readable-on-a-pho-e2a8c-omated-accessibility-checks-chromium.png",
+      "sha256": "3062441fe1b0ec61795c4cfa90a7a9cedb1335883c11126ca21a5eda00d18ec1"
+    },
+    {
+      "path": "/Users/mad/.codex/visualizations/2026/09/08/01a08317-bc67-7f52-8de0-65192b882b1a/product-review/site-dependencies/site--guides-first-dashboa-8f2af-omated-accessibility-checks-chromium.png",
+      "sha256": "71190c4f4df8cb2af3703ce1cea3a802f65ad6fcd9d9a8a1c0f110c11be8b476"
+    },
+    {
+      "path": "/Users/mad/.codex/visualizations/2026/09/08/01a08317-bc67-7f52-8de0-65192b882b1a/product-review/site-dependencies/site--software-houses-is-r-a9c10-omated-accessibility-checks-chromium.png",
+      "sha256": "9f3be21721f249124f497fcc0e5a556a82d98ec5515856265090f3335bf618a3"
+    },
+    {
+      "path": "/Users/mad/.codex/visualizations/2026/09/08/01a08317-bc67-7f52-8de0-65192b882b1a/product-review/site-dependencies/site--guides-first-dashboa-e05f3-omated-accessibility-checks-chromium.png",
+      "sha256": "b2f79faaeaa144bc252a0bdc9b206a0f09f32c482a1d239a2acd91458f2c418f"
+    },
+    {
+      "path": "/Users/mad/.codex/visualizations/2026/09/08/01a08317-bc67-7f52-8de0-65192b882b1a/product-review/site-dependencies/site--guides-erp-dashboard-13ce4-omated-accessibility-checks-chromium.png",
+      "sha256": "ff0d3025dfd01d0e1f039f2a27f9151690e0720b3c42c0ea41bd1fe7268f00ce"
+    },
+    {
+      "path": "/Users/mad/.codex/visualizations/2026/09/08/01a08317-bc67-7f52-8de0-65192b882b1a/product-review/site-dependencies/site--comparison-is-readab-2e637-omated-accessibility-checks-chromium.png",
+      "sha256": "93d6c601dfe3b11a814c40e5d553e493d6b9041bccdf9ee771d1bae520f7e7ba"
+    }
+  ],
+  "limitations": [
+    "No public deployment or outreach",
+    "No comparative real-user evidence",
+    "Native assistive-technology and remaining acceptance checks still open"
+  ],
+  "goal_status": "active"
+}
