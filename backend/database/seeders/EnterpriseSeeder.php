@@ -318,7 +318,7 @@ class EnterpriseSeeder extends Seeder
     {
         return $this->sqlWidget(
             'ARR bridge — last closed month',
-            "WITH fechado AS (
+            "WITH closed AS (
                 SELECT MAX(month_index) i FROM subscription_months WHERE month < '{$this->partial}'
              )
              , mov AS (
@@ -334,7 +334,7 @@ class EnterpriseSeeder extends Seeder
                   (SELECT COALESCE(SUM(arr_delta), 0) FROM arr_movements, closed
                     WHERE month_index = closed.i AND kind = 'churn') AS churn
              )
-             SELECT etapa, valor FROM (
+             SELECT stage, value FROM (
                 SELECT 1 AS ord, 'Opening ARR' AS stage,
                        ROUND(opening, 2) AS value FROM mov
                 UNION ALL SELECT 2, '+ New',
@@ -671,7 +671,7 @@ class EnterpriseSeeder extends Seeder
     {
         return $this->sqlWidget(
             'Pipeline by stage',
-            "SELECT etapa, valor FROM (
+            "SELECT stage, value FROM (
                 SELECT 1 AS ord, 'Qualification' AS stage,
                        (SELECT ROUND(SUM(amount), 2) FROM opportunities WHERE close_month IS NULL) AS value
                 UNION ALL SELECT 2, 'Discovery',
