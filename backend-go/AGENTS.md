@@ -38,6 +38,10 @@ The rewrite of `../backend` (PHP), in progress. Plan and reasons:
   `rowaccess/`: whether they may read all of its rows.
 - `catalog/`: the tables of the customers as people should see them: names, what is hidden,
   what each column means.
+- `boards/`: widgets and dashboards: saving, publishing and drawing them. What a reader gets
+  comes from the published version, layout, filters and widgets alike.
+- `content/`: what every kind of content has: lists, collections, stars, pins and badges.
+- `usage/`: counts what people look at.
 - `timelines/`: the events that explain a chart, and who may see them.
 - `oidc/`: signing in at the provider of the whole installation.
 - `saml/`: checking what the provider of an organization signed.

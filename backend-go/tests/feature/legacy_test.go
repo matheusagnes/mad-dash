@@ -41,7 +41,7 @@ func TestPHPReceivesTheRequestAsItWasSent(t *testing.T) {
 
 	for name, request := range map[string]struct{ method, path, contentType, body string }{
 		"untrimmed json":  {"POST", "/api/v1/datasources/1/row-policy?x=%2F&x=a+b", "application/json", `{"key":"  spaced ","empty":"","big":1.0e+25}`},
-		"spoofed method":  {"POST", "/api/v1/collections", "application/x-www-form-urlencoded", "_method=DELETE&name=+x+"},
+		"spoofed method":  {"POST", "/api/v1/annotations", "application/x-www-form-urlencoded", "_method=DELETE&name=+x+"},
 		"encoded path":    {"DELETE", "/api/v1/files/a%2Fb/..%2Fc", "", ""},
 		"embed preflight": {"OPTIONS", "/api/embed/v1/widgets/1", "", ""},
 		"large upload":    {"POST", "/api/v1/uploads/csv", "multipart/form-data; boundary=x", string(large)},

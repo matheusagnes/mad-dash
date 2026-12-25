@@ -242,14 +242,19 @@ func problems(filters []dashboard.Filter, bindings map[string]dashboard.Binding,
 }
 
 // Summary is what a version tells to who compares it with another one. The definitions of
-// the models are most of its size, and stay out.
-func Summary(version *models.DashboardVersion) (any, error) {
+// the models are most of its size, and stay out. Only editors read what the widgets ask.
+func Summary(ctx context.Context, version *models.DashboardVersion) (any, error) {
 	var stored snapshot
 	if err := json.Unmarshal([]byte(version.Snapshot), &stored); err != nil {
 		return nil, fmt.Errorf("the version %d of a dashboard: %w", version.ID, err)
 	}
 	for _, dataset := range stored.Datasets {
 		dataset.Definition = nil
+	}
+	if !tenant.Role(ctx).Includes(models.Editor) {
+		for _, w := range stored.Widgets {
+			w.Spec = nil
+		}
 	}
 
 	return stored, nil

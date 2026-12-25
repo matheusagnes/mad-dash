@@ -73,15 +73,15 @@ func (c *recorded) fill(t *testing.T, ctx context.Context) error {
 			var names, marks []string
 			var values []any
 			for name, value := range phpjson.Entries(row) {
+				if id, ok := value.(int64); ok && name == "id" {
+					last[table] = max(last[table], id)
+				}
 				mark := "?"
 				if tests.Server() != "" {
 					mark = "CAST(CAST(? AS text) AS " + types[[2]string{table, name}] + ")"
 					value = text(value)
 				}
 				names, marks, values = append(names, `"`+name+`"`), append(marks, mark), append(values, value)
-				if id, ok := value.(int64); ok && name == "id" {
-					last[table] = max(last[table], id)
-				}
 			}
 			insert := fmt.Sprintf(`INSERT INTO "%s" (%s) VALUES (%s)`, table, strings.Join(names, ", "), strings.Join(marks, ", "))
 			if _, err := db.Exec(ctx, insert, values...); err != nil {

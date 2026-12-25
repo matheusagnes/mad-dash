@@ -79,7 +79,7 @@ func SaveWidget(ctx context.Context, w, edited *models.Widget) error {
 func DeleteWidget(ctx context.Context, may *permissions.Permissions, w *models.Widget) error {
 	return db.Transaction(ctx, func(ctx context.Context) error {
 		// A layout holds the ULID as text, so the database can find the few that matter.
-		holding, err := tenant.WithTrash[models.Dashboard](ctx).WhereContains("layout_json", w.ULID).LockForUpdate().Get(ctx)
+		holding, err := tenant.WithTrash[models.Dashboard](ctx).WhereRaw("CAST(layout_json AS TEXT) LIKE ?", "%"+w.ULID+"%").LockForUpdate().Get(ctx)
 		if err != nil {
 			return err
 		}

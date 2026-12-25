@@ -89,7 +89,7 @@ func ShowVersion(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	shown := describe(board, found)
-	if shown.Snapshot, err = boards.Summary(found); err != nil {
+	if shown.Snapshot, err = boards.Summary(r, found); err != nil {
 		return web.Fail(err)
 	}
 

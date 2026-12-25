@@ -45,7 +45,7 @@ type frozenBoard struct {
 type frozenWidget struct {
 	Name       string         `json:"name"`
 	Kind       string         `json:"kind"`
-	Spec       jsontext.Value `json:"spec"`
+	Spec       jsontext.Value `json:"spec,omitzero"`
 	Dataset    *string        `json:"dataset"`
 	DataSource *string        `json:"dataSource"`
 }

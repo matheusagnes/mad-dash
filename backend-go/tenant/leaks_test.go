@@ -46,7 +46,10 @@ func fine(r *web.Request) {
 	db.Table("access_groups").WhereEq("organization_id", 1).Get(r)
 }
 
-func checked(r *web.Request) { tenant.Slug(r, "access_groups", "name", "group") }
+func checked(r *web.Request) {
+	tenant.Slug(r, "access_groups", "name", "group")
+	data.Get("access_groups")
+}
 `
 	if err := os.WriteFile(filepath.Join(directory, "leaks.go"), []byte(source), 0o600); err != nil {
 		t.Fatal(err)
@@ -106,12 +109,17 @@ func inspect(t *testing.T, directory string, tables, models map[string]bool) []s
 				continue
 			}
 			names := false
-			through := map[ast.Node]bool{} // names of tables given to this package, which adds the organization
+			// Names given to this package, which adds the organization, and fields of a request.
+			through := map[ast.Node]bool{}
 			ast.Inspect(function.Body, func(node ast.Node) bool {
 				if value, ok := text(node); ok && strings.Contains(value, "organization_id") {
 					names = true
 				}
-				if call, ok := node.(*ast.CallExpr); ok && strings.HasPrefix(selector(call.Fun), "tenant.") {
+				call, ok := node.(*ast.CallExpr)
+				if !ok {
+					return true
+				}
+				if to, _, _ := strings.Cut(selector(call.Fun), "."); slices.Contains([]string{"tenant", "input", "data"}, to) {
 					for _, argument := range call.Args {
 						through[argument] = true
 					}
