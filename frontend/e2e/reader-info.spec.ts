@@ -80,7 +80,7 @@ test('author notes save through the editor and published readers retain their de
       (
         await request.patch(`${apiUrl}/api/v1/dashboards/${dashboard}`, {
           headers,
-          data: { layout: [{ widget, x: 0, y: 0, w: 12, h: 5 }] },
+          data: { layout: { tabs: [], items: [{ widget, x: 0, y: 0, w: 12, h: 5 }] } },
         })
       ).ok(),
     ).toBe(true);
