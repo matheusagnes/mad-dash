@@ -1,0 +1,38 @@
+{{template "mails.base" .}}
+
+{{define "content"}}
+{{template "title" .Dashboard}}
+{{template "small" (__ "The published version, on :date." "date" .At)}}
+
+{{with .Insights}}
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:16px 0 0;border-radius:8px;border:1px solid #e5e7eb;background:#f9fafb;">
+    <tr>
+        <td style="padding:16px 18px;font:400 13px/1.6 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#374151;">
+            <p style="margin:0;font:700 14px/1.4 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#111827;">{{.Summary}}</p>
+            {{with .Narrative}}<p style="margin:12px 0 0;white-space:pre-line;">{{.}}</p>{{end}}
+            {{with .Lines}}
+            <ul style="margin:12px 0 0;padding:0 0 0 18px;">
+                {{range .}}<li>{{.}}</li>{{end}}
+            </ul>
+            {{end}}
+            {{range .Reasons}}<p style="margin:12px 0 0;">{{.}}</p>{{end}}
+            <p style="margin:12px 0 0;font:400 11px/1.5 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#9ca3af;">
+                {{if .Narrative}}{{__ "The changes were found by calculation. A model wrote the text above from these numbers."}}{{else}}{{__ "The changes were found by calculation, without a model."}}{{end}}
+            </p>
+        </td>
+    </tr>
+</table>
+{{end}}
+
+{{range .Tables}}{{template "table" .}}{{else}}{{template "small" (__ "This dashboard has no widgets.")}}{{end}}
+
+{{with .Files}}
+<p style="margin:16px 0 0;">{{__ "Attached:"}} {{range $i, $file := .}}{{if $i}}, {{end}}<strong>{{$file.Name}}</strong>{{end}}</p>
+{{end}}
+{{range .Notes}}
+<p style="margin:12px 0 0;padding:10px 12px;border-radius:6px;background:#fffbeb;border:1px solid #fde68a;font:400 13px/1.5 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#78350f;">{{.}}</p>
+{{end}}
+
+{{template "button" (list .URL (__ "Open the dashboard"))}}
+{{template "footer" (__ "You receive this because your address is in a subscription of this dashboard. It can be changed there, in Subscriptions.")}}
+{{end}}

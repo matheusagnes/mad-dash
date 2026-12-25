@@ -1,0 +1,67 @@
+{{/* Inline styles and no images: Outlook and Gmail drop the rest. */ -}}
+<!doctype html>
+<html lang="{{htmlLang}}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>{{.Subject}}</title>
+</head>
+<body style="margin:0;padding:0;background:#f3f4f6;">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background:#f3f4f6;">
+    <tr>
+        <td align="center" style="padding:24px 12px;">
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="640"
+                   style="width:640px;max-width:100%;background:#ffffff;border-radius:10px;border:1px solid #e5e7eb;">
+                <tr>
+                    <td style="padding:24px;font:400 14px/1.6 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#374151;">
+                        <p style="margin:0 0 4px;font:600 11px/1 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#6b7280;">
+                            {{block "label" .}}mad-dash{{end}}
+                        </p>
+                        {{block "content" .}}{{end}}
+                    </td>
+                </tr>
+            </table>
+        </td>
+    </tr>
+</table>
+</body>
+</html>
+
+{{define "title"}}<h1 style="margin:0;font:700 20px/1.3 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#111827;">{{.}}</h1>{{end}}
+
+{{define "small"}}<p style="margin:6px 0 0;font:400 13px/1.5 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#6b7280;">{{.}}</p>{{end}}
+
+{{define "button"}}
+<p style="margin:24px 0 0;">
+    <a href="{{index . 0}}" style="display:inline-block;padding:10px 16px;border-radius:8px;background:#111827;color:#ffffff;text-decoration:none;font:600 13px/1 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;">{{index . 1}}</a>
+</p>
+{{end}}
+
+{{define "footer"}}
+<p style="margin:24px 0 0;padding-top:16px;border-top:1px solid #f3f4f6;font:400 11px/1.5 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#9ca3af;">{{.}}</p>
+{{end}}
+
+{{define "table"}}
+<h3 style="margin:24px 0 8px;font:600 15px/1.3 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#111827;">{{.Name}}</h3>
+{{if .Failed}}
+<p style="margin:0;padding:10px 12px;border-radius:6px;background:#fef2f2;border:1px solid #fecaca;font:400 13px/1.5 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#991b1b;">{{__ "This widget could not be shown."}}</p>
+{{else if not .Rows}}
+{{template "small" (__ "No rows.")}}
+{{else}}
+<table cellpadding="0" cellspacing="0" border="0" width="100%" style="border-collapse:collapse;width:100%;font:400 13px/1.4 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;">
+    <thead>
+    <tr>
+        {{range .Headers}}<th align="left" style="padding:6px 10px;border-bottom:2px solid #e5e7eb;color:#6b7280;font:600 11px/1.4 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;">{{.}}</th>{{end}}
+    </tr>
+    </thead>
+    <tbody>
+    {{range .Rows}}
+    <tr>
+        {{range .}}<td style="padding:6px 10px;border-bottom:1px solid #f3f4f6;color:#111827;">{{.}}</td>{{end}}
+    </tr>
+    {{end}}
+    </tbody>
+</table>
+{{with .More}}{{template "small" .}}{{end}}
+{{end}}
+{{end}}
