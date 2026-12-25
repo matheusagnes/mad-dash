@@ -50,7 +50,7 @@ func NewPivot(plan *pivot.Plan, rows [][]any, title string, emit []widget.Emit, 
 		places[i][1] = moved[places[i][1]]
 	}
 
-	block := &Pivot{Header: Header{PivotType}, Title: title, RowHeaders: down.headers, ColHeaders: across.headers}
+	block := &Pivot{Header: Header{Type: PivotType}, Title: title, RowHeaders: down.headers, ColHeaders: across.headers}
 	block.RowFields, block.KRowKeys = labels(plan, 0, plan.Rows, emit)
 	block.ColFields, block.KColKeys = labels(plan, plan.Rows, plan.Columns, emit)
 	for _, m := range plan.Measures {

@@ -1,0 +1,14 @@
+{{template "mails.base" .}}
+
+{{define "label"}}mad-dash · {{__ "alert"}}{{end}}
+
+{{define "content"}}
+{{template "title" (__ ":widget reached :value" "widget" .Widget "value" .Value)}}
+<p style="margin:12px 0 0;padding:12px 14px;border-radius:8px;background:#fffbeb;border:1px solid #fde68a;color:#78350f;">
+    <strong>{{.Metric}}</strong> ({{.Aggregation}}): <strong>{{.Condition}}</strong><br>
+    {{.At}}
+</p>
+{{with .Table}}{{template "table" .}}{{end}}
+{{template "button" (list .URL (__ "Open the widget"))}}
+{{template "footer" (__ "You will not be told again until the pause of this alert is over.")}}
+{{end}}

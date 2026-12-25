@@ -541,30 +541,29 @@ administrative process before rolling back. It never silently changes their mean
     "url": "https://studio.example.com/widgets/01j…",
     "generatedAt": "2026-08-17T09:00:00+00:00",
     "metrics": [
-      { "label": "revenue", "value": 1234.5, "display": "1234.5", "aggregate": "sum" }
+      { "label": "revenue", "value": 1234.5, "display": "1,234.50", "aggregate": "sum" }
     ],
     "condition": {                      // alerts only; null otherwise
       "metric": "revenue",
       "operator": "gt",                 // gt | gte | lt | lte | eq
       "threshold": 1000,
       "value": 1234.5,
-      "display": "1234.5",
+      "display": "1,234.5",             // in the language of the organization, as every text here
       "aggregation": "max",             // first | max | min | sum | percent_change | age_hours
-      "text": "1234.5 > 1000"
+      "text": "1,234.5 > 1,000"
     },
     "tables": [
       {
         "name": "Receita por país",
         "headers": ["País", "Receita"],
-        "rows": [["BR", "1234.5"]],
+        "rows": [["BR", 1234.5]],       // null where there is nothing
         "total": 12,                    // rows BEFORE the cap
         "truncated": true,
         "error": null                   // set when that widget failed to render
       }
     ],
-    "notes": ["…"],                     // e.g. an attachment that did not fit
     "insights": {                       // insight.delivered only; null otherwise
-      "summary": "2 anomalias encontradas.",
+      "summary": "2 mudanças encontradas.",
       "narrative": "A receita caiu 31%…", // "" when no LLM key is configured
       "aiUsed": true,
       "seriesInspected": 4,
@@ -606,8 +605,8 @@ administrative process before rolling back. It never silently changes their mean
 ```
 
 Contract guarantees: `event` never changes meaning (new event types are new strings),
-every object is addressed by ULID so you can call back, all cell values are strings
-(numbers live in `metrics`), and **no SQL, credentials or connection details ever appear
+every object is addressed by ULID so you can call back, a number in a cell is a JSON
+number (or a string when it is an integer over 2^53, which many parsers round), and **no SQL, credentials or connection details ever appear
 in a payload** — blocks are already-rendered results.
 
 ### Verifying the signature
@@ -656,12 +655,10 @@ Two details that are easy to get wrong and matter:
 - **Take the freshness timestamp from the signed body, not from the header.** The header
   is a convenience mirror and is *not* covered by the signature, so a replayer can
   rewrite it. `sentAt` inside the body cannot be changed without breaking the HMAC.
-  mad-dash's own reference implementation
-  (`App\Services\Notifications\WebhookPayload::verify`) does exactly this, and a test
-  asserts an old body with a fresh header is rejected.
 
 Respond `2xx` as soon as you have accepted the delivery. Anything else is treated as a
-failure: `429` and `5xx` are retried with backoff, other `4xx` are not.
+failure: `429` and `5xx` are retried with backoff, other `4xx` are not. A redirect is not
+followed: save the final address.
 
 ---
 
