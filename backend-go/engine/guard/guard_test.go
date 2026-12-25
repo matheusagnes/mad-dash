@@ -1,0 +1,185 @@
+package guard
+
+import (
+	"encoding/json/v2"
+	"errors"
+	"regexp"
+	"strings"
+	"testing"
+
+	"app/engine/failure"
+	"app/engine/reference"
+	"app/engine/sqltext"
+)
+
+// Where the answer is not the recorded one, and why. All of them are refused.
+var changed = map[reading]string{
+	{"", "SELECT into, copy, merge, lock, call FROM t"}:      "INTO creates a table when the session is not read-only",
+	{"", "SELECT $q$a;b$q$ FROM t"}:                          "for another reason: some versions of MySQL read a string there",
+	{"snowflake", "select `delete`, `create` from `orders`"}: "Snowflake has no names in backticks",
+}
+
+type reading struct{ engine, sql string }
+
+func TestEveryRecordedStatement(t *testing.T) {
+	t.Run("Validate", func(t *testing.T) {
+		reference.Each(t, "SqlGuard.validate", func(t *testing.T, c reference.Case) { compare(t, c, Validate) })
+	})
+	t.Run("AssertRead", func(t *testing.T) {
+		reference.Each(t, "WarehouseReadGuard.assertRead", func(t *testing.T, c reference.Case) { compare(t, c, AssertRead) })
+	})
+}
+
+func compare(t *testing.T, c reference.Case, check func(sql, engine string) error) {
+	t.Helper()
+	var sql, engine string
+	if err := errors.Join(json.Unmarshal(c.In["sql"], &sql), json.Unmarshal(c.In["engine"], &engine)); err != nil {
+		t.Fatal(err)
+	}
+	err := check(sql, engine)
+	if changed[reading{engine, sql}] != "" {
+		if err == nil {
+			t.Errorf("%q was accepted", sql)
+		}
+		return
+	}
+
+	want := reference.Error{}
+	if c.Error != nil {
+		want = *c.Error
+	}
+	got := reference.Error{}
+	if failed, ok := errors.AsType[*failure.Error](err); ok {
+		details, _ := json.Marshal(failed.Details)
+		got = reference.Error{Code: failed.Code, Status: failed.Status, Message: failed.Message, Details: details}
+	} else if err != nil {
+		got.Message = err.Error()
+	}
+	if got.Code != want.Code || got.Status != want.Status || got.Message != want.Message || string(got.Details) != string(want.Details) {
+		t.Errorf("%q on %q:\n got %+v %s\nwant %+v %s", sql, engine, got, got.Details, want, want.Details)
+	}
+}
+
+func TestAccepted(t *testing.T) {
+	for _, c := range []struct{ engine, sql string }{
+		{"mysql", `SELECT 'it\'s', "a\"b"`},
+		{"mysql", "SELECT REPLACE(a, 'x', 'y'), TRUNCATE(b, 2), INSERT(c, 1, 2, 'z') FROM t"},
+		{"bigquery", "SELECT * REPLACE (a / 2 AS a) FROM t"},
+		{"pgsql", `SELECT "delete", "into", t.into FROM t`},
+		{"pgsql", "SELECT sleep, benchmark FROM nights"},
+		{"pgsql", "SELECT pg_get_viewdef('v'), pg_size_pretty(pg_total_relation_size('t')), pg_typeof(a) FROM t"},
+		{"pgsql", "SELECT (a + b) * (c) FROM (SELECT 1 AS a) x;"},
+		{"sqlsrv", "SELECT [merge], [open] FROM t"},
+		{"clickhouse", "SELECT url, file FROM t ORDER BY a"},
+		{"clickhouse", "SELECT format, a FROM t"},
+		{"snowflake", "SELECT $1, $2 FROM t"},
+		{"", "SELECT a FROM t WHERE b = :b"},
+	} {
+		if err := Validate(c.sql, c.engine); err != nil {
+			t.Errorf("%s refused %q: %v", c.engine, c.sql, err)
+		}
+	}
+}
+
+func TestRefused(t *testing.T) {
+	for _, c := range []struct{ engine, sql, keyword string }{
+		{"pgsql", "SELECT 1 INTO t2", "into"},
+		{"pgsql", "SELECT 1.INTO t2", "into"},
+		{"pgsql", "SELECT 1into t2", "into"},
+		{"sqlsrv", "SELECT 1.5e3into t2", "into"},
+		{"sqlsrv", "SELECT 0xASHUTDOWN", "shutdown"},
+		{"pgsql", `SELECT 1e'\'' , pg_sleep(1) -- '`, "pg_sleep"},
+		{"pgsql", "SELECT a AS into FROM t", "into"},
+		{"mysql", "SELECT a FROM t INTO outfile 'x'", "into outfile"},
+		{"pgsql", "WITH x AS (SELECT 1) UPDATE t SET a = 1", "update"},
+		{"pgsql", "WITH x AS (merge INTO t) SELECT 1", "merge"},
+		{"sqlite", "WITH x AS (SELECT 1) REPLACE INTO t SELECT 1", "replace"},
+		{"pgsql", "SELECT 1 FROM t WHERE ınsert = 1", "insert"},
+		{"sqlsrv", "SELECT 1 EXEC p", "exec"},
+		{"sqlsrv", "SELECT * FROM OPENQUERY(s, 'x')", "openquery"},
+		{"snowflake", "SELECT SYSTEM$WAIT(1)", "system"},
+		{"snowflake", "WITH p AS PROCEDURE () SELECT 1", "procedure"},
+		{"bigquery", "SELECT * FROM EXTERNAL_QUERY('c', 'x')", "external_query"},
+		{"clickhouse", "SELECT * FROM url('x')", "url"},
+		{"clickhouse", "SELECT * FROM icebergS3('x')", "icebergs3"},
+		{"clickhouse", "SELECT sleepEachRow(1)", "sleepeachrow"},
+		{"clickhouse", "SELECT 1 FORMAT CSV SETTINGS a = 1", "format"},
+		{"clickhouse", "SELECT 1 FORMAT `CSV`", "format"},
+		{"pgsql", "SELECT dblink_connect('x')", "dblink_connect"},
+		{"pgsql", "SELECT pg_ls_dir ('x')", "pg_ls_dir"},
+		{"pgsql", `SELECT "lo_import"('x')`, "lo_import"},
+		{"pgsql", `SELECT u&"x"`, "u&"},
+	} {
+		err := Validate(c.sql, c.engine)
+		refused, ok := errors.AsType[*failure.Error](err)
+		if !ok {
+			t.Errorf("%s accepted %q (%v)", c.engine, c.sql, err)
+			continue
+		}
+		if keyword, _ := refused.Details.Get("keyword"); keyword != c.keyword {
+			t.Errorf("%s: %q was refused for %v, want %s", c.engine, c.sql, err, c.keyword)
+		}
+	}
+	for _, sql := range []string{"SELECT 1)", "SELECT (1", "SELECT 1) AS a, (SELECT 2"} {
+		if err := Validate(sql, "pgsql"); err == nil {
+			t.Errorf("%q was accepted", sql)
+		}
+	}
+	if err := AssertRead("SELECT 1", "mysql"); err == nil {
+		t.Error("MySQL is not a warehouse")
+	}
+	if err := AssertRead("SELECT (1", "bigquery"); err == nil {
+		t.Error("an open parenthesis was accepted")
+	}
+}
+
+// The verdict is compared with a second, much simpler reading of the same text.
+func FuzzValidate(f *testing.F) {
+	for _, seed := range []string{
+		"SELECT a, 'b;' FROM t; -- c", "WITH x AS (SELECT 1) SELECT * FROM x", "SELECT 1; DROP TABLE t",
+		"SELECT /* a */ \"b\" INTO c", "SELECT E'a' $$b$$ [c] `d` # e\n", "SELECT insert(1), t.into",
+	} {
+		f.Add(seed)
+	}
+	write := regexp.MustCompile(`(?i)\b(update|delete|drop|alter|create|grant|revoke|vacuum|(insert|replace|truncate)\b\s*[^\s(]|into\s+(out|dump)file)\b`)
+	f.Fuzz(func(t *testing.T, sql string) {
+		for _, engine := range []string{"mysql", "pgsql", "sqlite", "sqlsrv", "clickhouse", "bigquery", "snowflake", ""} {
+			if Validate(sql, engine) != nil {
+				continue
+			}
+			if limited, err := sqltext.Limited(sql, engine, 10); err != nil {
+				t.Fatalf("%s accepted %q, which cannot be limited: %v", engine, sql, err)
+			} else if err := Validate(limited, engine); err != nil && engine != "" && engine != "sqlsrv" {
+				// SQL Server gets a SET before it, and an unknown engine has many ways to read.
+				t.Fatalf("%s accepted %q, but not %q: %v", engine, sql, limited, err)
+			}
+			for _, dialect := range sqltext.Dialects(engine) {
+				pieces, err := dialect.Split(sql)
+				if err != nil {
+					t.Fatalf("%s accepted %q, which it cannot read: %v", engine, sql, err)
+				}
+				var code strings.Builder
+				for _, piece := range pieces {
+					switch piece.Kind {
+					case sqltext.Code:
+						code.WriteString(piece.Text)
+					case sqltext.Quoted:
+						code.WriteString(" '' ")
+					case sqltext.Comment:
+						code.WriteByte(' ')
+					}
+				}
+				text := strings.TrimSpace(code.String())
+				if strings.Contains(strings.TrimSuffix(text, ";"), ";") {
+					t.Fatalf("%s accepted two statements: %q", engine, sql)
+				}
+				if found := write.FindString(text); found != "" {
+					t.Fatalf("%s accepted %q in %q", engine, found, sql)
+				}
+				if start := strings.ToLower(text[:min(6, len(text))]); start != "select" && !strings.HasPrefix(start, "with") {
+					t.Fatalf("%s accepted %q", engine, sql)
+				}
+			}
+		}
+	})
+}
