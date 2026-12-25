@@ -45,7 +45,9 @@ var variables = map[string]string{
 	"mad-dash.limits.pivot_rows":                "MD_PIVOT_ROWS",
 	"mad-dash.limits.preview_rows":              "MD_PREVIEW_ROWS",
 	"mad-dash.limits.render_rows":               "MD_RENDER_ROWS",
+	"mad-dash.materialize.enabled":              "MD_MATERIALIZE_ENABLED",
 	"mad-dash.materialize.max_age_s":            "MD_MATERIALIZE_MAX_AGE_S",
+	"mad-dash.materialize.max_rows":             "MD_MATERIALIZE_MAX_ROWS",
 	"mad-dash.notifications.delivery.attempts":  "MD_NOTIFY_ATTEMPTS",
 	"mad-dash.notifications.max_attachment_kb":  "MD_MAIL_MAX_ATTACHMENT_KB",
 	"mad-dash.notifications.max_rows":           "MD_MAIL_MAX_ROWS",
@@ -71,6 +73,18 @@ var variables = map[string]string{
 
 // better lists the cases where Go does not repeat PHP on purpose, and why.
 var better = map[string]string{
+	"Feature/DatasetRollupTest/test-a-failed-rebuild-is-reported-and-stops-the-routing-83140d-03":                                       "an administrator reads what the database said, and a run that failed has no rows",
+	"Feature/DatasetMaterializationTest/test-a-failed-run-reports-the-failure-and-stops-routing-2d1313-03":                              "an administrator reads what the database said, and a run that failed has no rows",
+	"Feature/DatasetMaterializationTest/test-the-row-cap-refuses-the-run-and-keeps-the-previous-table-5c8b22-03":                        "a run that failed has no rows",
+	"Feature/DatasetMaterializationTest/test-materialization-can-be-switched-off-at-the-instance-level-9a6f85-02":                       "PHP wrote in the model that a run failed, when the server does not make copies",
+	"Feature/DatasetMaterializationTest/test-a-dataset-with-a-required-parameter-is-refused-49fe63-02":                                  "PHP forgot when a run failed",
+	"Feature/DatasetMaterializationTest/test-purging-a-connection-drops-the-tables-of-the-models-it-cascades-8cb36b-03":                 "a copy goes away with its data source, before somebody erases it",
+	"Feature/DatasetMaterializationTest/test-destroying-the-managed-store-invalidates-every-materialization-02ad00-03":                  "copies are in no data source that people could read or delete",
+	"Feature/DatasetMaterializationTest/test-destroying-the-managed-store-invalidates-every-materialization-02ad00-04":                  "copies are in no data source that people could read or delete",
+	"Feature/DatasetMaterializationTest/test-a-dataset-and-the-store-holding-it-purge-in-either-order-f76262-05":                        "copies are in no data source that people could read or delete",
+	"Feature/DatasetMaterializationTest/test-a-dataset-and-the-store-holding-it-purge-in-either-order-f76262-06":                        "copies are in no data source that people could read or delete",
+	"Feature/CacheWarmupTest/test-an-editor-can-warm-a-dashboard-on-demand-82dc28-02":                                                   "an answer made ahead of people is not a visit that waited for it",
+	"Feature/CachePolicyTest/test-an-invalid-policy-is-refused-with-the-offending-field-364b54-03":                                      "what is wrong with a schedule is said in the same words everywhere",
 	"Feature/EmbedTest/test-cors-echoes-only-allowed-origins-d62267-02":                                                                 "that somebody just looked is in the cache, which the recording does not have",
 	"Feature/DashboardFieldBindingTest/test-public-link-uses-published-field-filters-and-rejects-values-that-are-not-objects-e64750-03": "every problem with a parameter is told in the same words",
 	"Feature/DemoSessionTest/test-external-side-effects-and-alternate-authentication-channels-are-refused-6051f2-09":                    "PHP counted what the demonstration refuses",
@@ -157,10 +171,7 @@ var better = map[string]string{
 }
 
 // waiting lists the tests that need something still to be ported.
-var waiting = map[string]string{
-	"Feature/DatasetRollupTest/":          "the answers from the copies of a model are not in Go yet",
-	"Feature/DatasetMaterializationTest/": "the answers from the copies of a model are not in Go yet",
-}
+var waiting = map[string]string{}
 
 // unrecorded routes answer what no recording can repeat. Their tests are in tests/feature.
 var unrecorded = map[string]string{
@@ -234,6 +245,7 @@ func (c *recorded) start(t *testing.T) *laraveltest.Client {
 	if err := db.Transaction(client.Context(), func(ctx context.Context) error { return c.fill(t, ctx) }); err != nil {
 		t.Fatal(err)
 	}
+	c.makeCopies(t, client)
 	client.TravelTo(c.Now)
 	if c.ClockFrozen {
 		client.Freeze()
@@ -450,6 +462,9 @@ func (c *recorded) recordedChanges(t *testing.T) string {
 		for verb, rows := range phpjson.Entries(change) {
 			for _, row := range phpjson.Entries(rows) {
 				modern(t, table, row, phpjson.Canonical)
+				if !place(table, row.(*phpjson.Map)) {
+					continue
+				}
 				text, err := json.Marshal(row)
 				if err != nil {
 					t.Fatal(err)
