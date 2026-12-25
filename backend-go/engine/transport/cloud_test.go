@@ -336,7 +336,7 @@ func TestWhatBigQueryRefuses(t *testing.T) {
 			t.Errorf("%s gave %v", c.answer, err)
 			continue
 		}
-		same(t, c.answer, *refused, ServerError{c.status, c.code, c.message})
+		same(t, c.answer, *refused, ServerError{BigQuery, c.status, c.code, c.message})
 		same(t, c.answer, errors.Is(err, ErrTimeout), c.timeout)
 	}
 }
@@ -565,10 +565,10 @@ func TestWhatSnowflakeRefuses(t *testing.T) {
 		want             ServerError
 		timeout, connect bool
 	}{
-		{422, `{"code": "002003", "message": "SQL compilation error", "sqlState": "42S02"}`, ServerError{422, "002003", "SQL compilation error"}, false, false},
-		{408, `{"code": "000630", "message": "Statement reached its timeout"}`, ServerError{408, "000630", "Statement reached its timeout"}, true, false},
-		{401, `{"code": "390144", "message": "JWT token is invalid."}`, ServerError{401, "390144", "JWT token is invalid."}, false, true},
-		{503, `<html>`, ServerError{503, "", "Service Unavailable"}, false, false},
+		{422, `{"code": "002003", "message": "SQL compilation error", "sqlState": "42S02"}`, ServerError{Snowflake, 422, "002003", "SQL compilation error"}, false, false},
+		{408, `{"code": "000630", "message": "Statement reached its timeout"}`, ServerError{Snowflake, 408, "000630", "Statement reached its timeout"}, true, false},
+		{401, `{"code": "390144", "message": "JWT token is invalid."}`, ServerError{Snowflake, 401, "390144", "JWT token is invalid."}, false, true},
+		{503, `<html>`, ServerError{Snowflake, 503, "", "Service Unavailable"}, false, false},
 	} {
 		status, answer = c.status, c.answer
 		_, err := pools.Run(t.Context(), snow(t), "select 1")

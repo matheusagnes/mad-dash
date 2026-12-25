@@ -245,7 +245,7 @@ func (s *snowflake) call(ctx context.Context, method, path string, body any) (an
 		}
 		answer = &snowflakeAnswer{}
 		if err := json.Unmarshal(text, answer); err != nil && status < 300 {
-			return nil, false, &ServerError{status, "", "this is not an answer of Snowflake"}
+			return nil, false, &ServerError{Snowflake, status, "", "this is not an answer of Snowflake"}
 		}
 		switch {
 		case status == http.StatusOK:
@@ -254,7 +254,7 @@ func (s *snowflake) call(ctx context.Context, method, path string, body any) (an
 		case status == http.StatusAccepted || status == http.StatusTooManyRequests && method == http.MethodGet:
 			return answer, true, nil
 		}
-		err = &ServerError{status, answer.Code, cmp.Or(answer.Message, http.StatusText(status))}
+		err = &ServerError{Snowflake, status, answer.Code, cmp.Or(answer.Message, http.StatusText(status))}
 		switch status {
 		case http.StatusUnauthorized:
 			err = &ConnectError{err}

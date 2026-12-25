@@ -108,7 +108,14 @@ func (c *clickHouse) options(args []any, rows int) (string, error) {
 }
 
 func clickHouseError(status int, code, message string) error {
-	var err error = &ServerError{status, code, strings.TrimSpace(message)}
+	// Some versions write the error in the format of the rows.
+	var answer struct {
+		Exception string `json:"exception"`
+	}
+	if json.Unmarshal([]byte(message), &answer) == nil && answer.Exception != "" {
+		message = answer.Exception
+	}
+	var err error = &ServerError{ClickHouse, status, code, strings.TrimSpace(message)}
 	switch {
 	case code == "159":
 		err = fmt.Errorf("%w: %w", ErrTimeout, err)
@@ -132,10 +139,10 @@ func clickHouseResult(body []byte, rows int) (*Result, error) {
 		Exception string `json:"exception"`
 	}
 	if err := json.Unmarshal(body, &answer, json.MatchCaseInsensitiveNames(true)); err != nil || answer.Meta == nil {
-		return nil, &ServerError{http.StatusOK, "", "this is not an answer of ClickHouse"}
+		return nil, &ServerError{ClickHouse, http.StatusOK, "", "this is not an answer of ClickHouse"}
 	}
 	if answer.Exception != "" {
-		return nil, &ServerError{http.StatusOK, "", answer.Exception}
+		return nil, &ServerError{ClickHouse, http.StatusOK, "", answer.Exception}
 	}
 
 	result.Columns = answer.Meta

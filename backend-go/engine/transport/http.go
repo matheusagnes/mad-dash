@@ -26,6 +26,7 @@ import (
 
 // ServerError is what a database reached over HTTP answered instead of rows.
 type ServerError struct {
+	Engine  string
 	Status  int
 	Code    string // the name or number the database gives to it
 	Message string
