@@ -132,12 +132,12 @@ and the positive overdue balance cutoff are stated on the relevant cards. The
 source label explicitly identifies the fictional business data. Reopening an
 existing installation leaves its notes and published version unchanged.
 
-`BusinessSampleInstaller` builds the sample through the same business-kit planner,
-model/widget writers, query engine and publisher used by ordinary authoring.
-The CSV fixture is shipped in `backend/resources/demo/business-sales.csv` (the
-same 36 orders as `examples/sales-dashboard/sales.csv`). Each installation has a
-separate UUID-named SQLite file under `<MD_SQLITE_ROOT>/demo/business/`, or
-`storage/app/demo/business/` when no root is configured.
+Package `samples` of the Go server builds the sample through the same business-kit
+planner, model/widget writers, query engine and publisher used by ordinary authoring.
+The rows are in `backend-go/samples/orders.csv` (the same 36 orders as
+`examples/sales-dashboard/sales.csv`) and `receivables.csv`. Each organization has its
+own SQLite file, `samples/org_<ulid>.sqlite`, in the folder that also has `uploads/`:
+`MD_SQLITE_ROOT`, or the storage folder of the server when no root is configured.
 
 The organization records exact sample identities under `settings.business_sample`.
 A repeat call returns the existing objects with `created: false`: it does not
@@ -151,10 +151,9 @@ SQLite policy apply to reopening. Creating a connection in a workspace governed
 by row security requires an administrator, just like ordinary connection creation.
 
 The UI sends `POST /api/v1/onboarding/sample-data` with
-`{"profile":"business","locale":"pt-BR"}`. Locale accepts `pt-BR`, `en` or `es`.
-Omitting `profile`, or choosing `classic`, retains the original developer example:
-`SampleDataInstaller` and `DemoSeeder` create 60 customers, about 900 orders and the
-Sales Demo dashboard. Existing developer-seeder workflows keep their names.
+`{"locale":"pt-BR"}`. Locale accepts `pt-BR`, `en` or `es`, and is the language of the
+person when it is not sent. This is the only example that the server makes. The Sales
+Demo dashboard of the browser tests comes from the PHP seeder `DemoSeeder`.
 
 This is an authenticated workspace example. It is **not** an anonymous hosted
 sandbox with automatic expiration/reset. Replaying the onboarding checklist
@@ -194,12 +193,13 @@ hijacked.
 ### API
 
 ```
-GET    /api/v1/onboarding                the snapshot (never mutates)
+GET    /api/v1/onboarding                the snapshot (does not silence the prompt)
+POST   /api/v1/onboarding/intent         what the member came for, or null
 POST   /api/v1/onboarding/start          "I opened the flow" — silences the prompt
 POST   /api/v1/onboarding/steps/{step}   mark one step done (idempotent)
 POST   /api/v1/onboarding/skip           "pular por agora"
 POST   /api/v1/onboarding/reset          replay the flow
-POST   /api/v1/onboarding/sample-data    load the sample warehouse (editor+)
+POST   /api/v1/onboarding/sample-data    load the example (editor+)
 ```
 
 Reading and personal progress are viewer-safe — a viewer who cannot create

@@ -242,7 +242,7 @@ describe('SetupPage', () => {
     await waitFor(() =>
       expect(screen.getByTestId('path')).toHaveTextContent(`/dashboards/${DASH_ULID}`),
     );
-    expect(sampleBodies).toHaveBeenCalledWith({ profile: 'business', locale: 'pt-BR' });
+    expect(sampleBodies).toHaveBeenCalledWith({ locale: 'pt-BR' });
     expect(xrayBodies).not.toHaveBeenCalled();
     expect(stepCalls).not.toHaveBeenCalled();
   });

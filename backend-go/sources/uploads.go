@@ -20,6 +20,11 @@ func (d *Databases) OwnFile(ctx context.Context) string {
 	return filepath.Join(d.settings.Uploads, "org_"+strings.ToLower(tenant.Organization(ctx).ULID)+".sqlite")
 }
 
+// SampleFile is where the example of an organization is. Its rows are the same for all.
+func (d *Databases) SampleFile(ctx context.Context) string {
+	return filepath.Join(filepath.Dir(d.settings.Uploads), "samples", "org_"+strings.ToLower(tenant.Organization(ctx).ULID)+".sqlite")
+}
+
 // AllowsFiles tells whether this installation reads SQLite files at all.
 func (d *Databases) AllowsFiles() bool { return d.settings.AllowSQLite }
 

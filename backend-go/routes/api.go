@@ -21,6 +21,7 @@ import (
 	"app/handlers/members"
 	"app/handlers/metadata"
 	"app/handlers/notifications"
+	"app/handlers/onboarding"
 	"app/handlers/organizations"
 	"app/handlers/rowpolicies"
 	"app/handlers/search"
@@ -141,6 +142,16 @@ func connections(route *routing.Router) {
 		editor.Get("/archive", semanticcode.Archive).Name("archive")
 		editor.Post("/plan", semanticcode.Plan).Name("plan")
 		route.Middleware(access.Role{Minimum: models.Admin}).Post("/import", semanticcode.Import).Name("import")
+	})
+	route.Prefix("/onboarding").Name("onboarding.").Group(func(route *routing.Router) {
+		route.Get("/", onboarding.Show).Name("show")
+		route.Post("/start", onboarding.Start).Name("start")
+		route.Post("/intent", onboarding.Intend).Name("intent")
+		route.Post("/steps/{step}", onboarding.Finish).Name("step")
+		route.Post("/skip", onboarding.Skip).Name("skip")
+		route.Post("/reset", onboarding.Reset).Name("reset")
+		route.Middleware(access.ThrottleSchemas{}, access.Role{Minimum: models.Editor}).
+			Post("/sample-data", onboarding.LoadSample).Name("sample-data")
 	})
 	route.Prefix("/solution-packages").Name("solution-packages.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Role{Minimum: models.Editor})

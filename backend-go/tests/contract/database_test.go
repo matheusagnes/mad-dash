@@ -231,7 +231,10 @@ func (c *recorded) placeDatabases(t *testing.T) {
 	}
 	if strings.HasPrefix(root, "/tmp/md-") {
 		// What people send is kept there.
-		clear := func() { os.RemoveAll(filepath.Join(root, "uploads")) }
+		clear := func() {
+			os.RemoveAll(filepath.Join(root, "uploads"))
+			os.RemoveAll(filepath.Join(root, "samples"))
+		}
 		clear()
 		t.Cleanup(clear)
 	}

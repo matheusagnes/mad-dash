@@ -136,7 +136,9 @@ var (
 	spoken = regexp.MustCompile(`"(driverMessage|error)":\s*"(?:[^"\\]|\\.)*"`)
 	sqlite = regexp.MustCompile(`\b3\.\d\d\.\d+\b`)
 	// A table of a model without a schema has no key for it, which gives another hash.
-	hashed = regexp.MustCompile(`"(definition_hash|specHash|spec_hash|contentHash|content_hash)":"\w+"`)
+	// The file of the example has the name of its organization, and in PHP a random one.
+	example = regexp.MustCompile(`(?:[^"]*/(?:demo/business|samples)/)?(?:org_[0-9a-z]{26}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\.sqlite"`)
+	hashed  = regexp.MustCompile(`"(definition_hash|specHash|spec_hash|contentHash|content_hash)":"\w+"`)
 	// News: whether to show the button.
 	discard  = regexp.MustCompile(`"canDiscard":\w+,`)
 	noSchema = regexp.MustCompile(`,?\\?"schema\\?":null`)
@@ -158,6 +160,7 @@ var (
 // comparable replaces what each run makes anew. What the database had before stays.
 func (c *recorded) comparable(text string) string {
 	known := string(c.Before)
+	text = example.ReplaceAllString(text, `<file>"`)
 	seen := map[string]int{}
 	text = ulid.ReplaceAllStringFunc(text, func(id string) string {
 		if strings.Contains(known, id) {

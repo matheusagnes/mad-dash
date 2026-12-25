@@ -73,6 +73,15 @@ var variables = map[string]string{
 
 // better lists the cases where Go does not repeat PHP on purpose, and why.
 var better = map[string]string{
+	"Feature/OnboardingTest/test-sample-data-creates-a-real-working-dashboard-2f814f-01":                                                 "the only example is the one of a small business",
+	"Feature/OnboardingTest/test-sample-data-demonstrates-drill-down-0d85c3-01":                                                          "the only example is the one of a small business",
+	"Feature/OnboardingTest/test-sample-data-indexes-the-browse-catalog-immediately-b62649-01":                                           "the only example is the one of a small business",
+	"Feature/OnboardingTest/test-sample-data-is-idempotent-a15c61-01":                                                                    "the only example is the one of a small business",
+	"Feature/OnboardingTest/test-sample-data-is-idempotent-a15c61-02":                                                                    "the only example is the one of a small business",
+	"Feature/OnboardingTest/test-sample-data-lands-in-the-callers-organization-only-7f2520-01":                                           "the only example is the one of a small business",
+	"Feature/OnboardingTest/test-sample-data-ticks-the-connect-step-and-reports-the-snapshot-76edd5-01":                                  "the only example is the one of a small business",
+	"Feature/OnboardingTest/test-sample-data-ticks-the-connect-step-and-reports-the-snapshot-76edd5-02":                                  "the only example is the one of a small business",
+	"Feature/BusinessSampleTest/test-role-validation-and-sqlite-policy-apply-to-business-profile-1a4d40-02":                              "the only example is the one of a small business",
 	"Feature/SolutionPackageTest/test-complete-graph-round-trip-renders-in-a-different-organization-and-is-idempotent-ae4bb0-13":         "PHP installed what is there, and remembered it by hashes of its own",
 	"Feature/SolutionPackageTest/test-complete-graph-round-trip-renders-in-a-different-organization-and-is-idempotent-ae4bb0-14":         "PHP installed what is there, and remembered it by hashes of its own",
 	"Feature/SolutionPackageTest/test-local-edits-and-stale-reviews-cannot-be-overwritten-89244a-06":                                     "PHP installed what is there, and remembered it by hashes of its own",
@@ -353,6 +362,10 @@ func (c *recorded) environment(t *testing.T) map[string]string {
 		}
 	}
 
+	if environment["MD_SQLITE_ROOT"] == "" && len(c.Databases) == 0 && strings.HasSuffix(c.Route, "/sample-data") {
+		environment["MD_SQLITE_ROOT"] = t.TempDir() // the file of the example would stay in the repository
+	}
+
 	return environment
 }
 
@@ -468,7 +481,7 @@ func (c *recorded) changes(before, after map[string][]string) string {
 }
 
 // recordedChanges are the ones of PHP, but for the sessions of SAML, which worked in every
-// organization of the person.
+// organization of the person, and for what sampled changes.
 func (c *recorded) recordedChanges(t *testing.T) string {
 	t.Helper()
 	var lines []string
@@ -490,7 +503,7 @@ func (c *recorded) recordedChanges(t *testing.T) string {
 				if table == "personal_access_tokens" && strings.Contains(c.Route, "/saml/") {
 					text = []byte(strings.Replace(string(text), `[\"*\"]`, `[\"organization:1\"]`, 1))
 				}
-				lines = append(lines, c.change(verb, table, string(text)))
+				lines = append(lines, c.change(verb, table, c.sampled(table, string(text))))
 			}
 		}
 	}
@@ -500,6 +513,10 @@ func (c *recorded) recordedChanges(t *testing.T) string {
 }
 
 func (c *recorded) change(verb, table, row string) string {
+	if table == "dashboard_versions" {
+		row = inOrder(row)
+	}
+
 	return table + " " + verb + " " + c.comparable(written(row))
 }
 
