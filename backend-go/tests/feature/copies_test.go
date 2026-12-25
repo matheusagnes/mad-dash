@@ -253,7 +253,7 @@ func TestACopyAnswersLikeItsSource(t *testing.T) {
 type outside struct {
 	s             *stock
 	board, widget string
-	token, slug   string
+	token, link   string // of an embed, and of the public address
 }
 
 func (s *stock) published() outside {
@@ -261,7 +261,14 @@ func (s *stock) published() outside {
 	o := outside{s: s}
 	o.board, o.widget = shown(s.t, s.client, s.ana, s.dataset)
 	o.token, _ = issued(s.t, s.client, s.ana, o.board, map[string]any{})
-	o.slug = strings.TrimPrefix(o.board, dashboards+"/")
+	var answer struct {
+		Data struct{ Token string } `json:"data"`
+	}
+	link := s.owner.PostJSON(dashboards+"/"+o.board+"/public-link", nil).AssertStatus(http.StatusCreated).Body
+	if err := json.Unmarshal([]byte(link), &answer, json.MatchCaseInsensitiveNames(true)); err != nil {
+		s.t.Fatal(err)
+	}
+	o.link = answer.Data.Token
 
 	return o
 }
@@ -374,8 +381,29 @@ func (s *stock) protect(source models.DataSource) {
 	}
 }
 
+// delivered looks at the alert as the schedule does, and gives the SQL of that.
+func (s *stock) delivered(alert string) string {
+	s.t.Helper()
+	s.client.Travel(2 * time.Hour)
+	ctx := s.client.Context()
+	if _, err := db.Table("widget_alerts").WhereEq("ulid", ulidOf(s.t, alert)).Update(ctx, db.Values{"last_triggered_at": nil}); err != nil {
+		s.t.Fatal(err)
+	}
+	last, err := db.Table("query_runs").Count(ctx)
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	s.client.Command("mad-dash:check-alerts").AssertSuccessful()
+	written, err := db.Table("query_runs").OrderBy("id").Offset(last).Limit(10).Pluck[string](ctx, "sql")
+	if err != nil {
+		s.t.Fatal(err)
+	}
+
+	return strings.Join(written, "\n")
+}
+
 func TestRulesAboutRowsNeverReadACopy(t *testing.T) {
-	s := keep(t, map[string]string{"MD_CACHE_TTL": "0"})
+	s := keep(t, map[string]string{"MD_CACHE_TTL": "0", "MD_EMBED_TTL": "86400"})
 	s.copied()
 	s.rolled("By region", "region")
 	o := s.published()
@@ -387,11 +415,20 @@ func TestRulesAboutRowsNeverReadACopy(t *testing.T) {
 		"embed": func() string {
 			return s.client.WithToken(o.token).Get(embed + "/widgets/" + o.widget + "/render").Body
 		},
+		"link": func() string {
+			return s.client.Get(public + o.link + "/widgets/" + o.widget + "/render").Body
+		},
 		"alert": func() string {
 			return s.owner.PostJSON(widgets+"/"+o.widget+"/alerts/preview", map[string]any{
 				"metricPath": "value", "operator": "gt", "threshold": 30, "aggregation": "sum",
 			}).Body
 		},
+	}
+	alert := s.owner.PostJSON(widgets+"/"+o.widget+"/alerts", map[string]any{
+		"metricPath": "value", "operator": "gt", "threshold": 30, "aggregation": "sum", "recipients": []string{"ops@example.com"},
+	}).AssertStatus(http.StatusCreated)
+	if sql := s.delivered(alert.Body); !strings.Contains(sql, `"rollup_`) {
+		t.Error("the alert did not read the copy:", sql)
 	}
 	for name, read := range paths {
 		s.client.Travel(time.Minute)
@@ -409,7 +446,7 @@ func TestRulesAboutRowsNeverReadACopy(t *testing.T) {
 	if body := paths["studio"](); !strings.Contains(body, `"materializedAt":"`) {
 		t.Error("an administrator did not read the copy:", body)
 	}
-	for _, name := range []string{"editor", "embed"} {
+	for _, name := range []string{"editor", "embed", "link"} {
 		if body := paths[name](); strings.Contains(body, `"materializedAt":"`) {
 			t.Error(name, "read the copy:", body)
 		}
@@ -427,6 +464,9 @@ func TestRulesAboutRowsNeverReadACopy(t *testing.T) {
 		if body := read(); strings.Contains(body, `"materializedAt":"`) {
 			t.Error(name, "read a copy without the rules:", body)
 		}
+	}
+	if sql := s.delivered(alert.Body); !strings.Contains(sql, `"orders"`) {
+		t.Error("the alert did not read the source:", sql)
 	}
 	contains(t, s.owner.PostJSON(s.url+"/materialize", nil).AssertStatus(http.StatusForbidden).Body, "row_scope")
 	s.client.Travel(25 * time.Hour)
