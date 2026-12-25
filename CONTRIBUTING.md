@@ -73,7 +73,7 @@ php artisan test               # PHPUnit (app DB = sqlite :memory:)
 # backend in Go
 cd backend-go
 gofmt -l . && go vet ./...
-go test -race ./...
+go test ./...            # CI adds -race to all but tests/contract
 
 # frontend
 cd frontend
