@@ -254,6 +254,66 @@ func TestTheCellsOfBigQuery(t *testing.T) {
 	}})
 }
 
+// Each page fits, and all of them do not. Nor does one page that is far too large.
+func TestAnAnswerOfACloudCannotTakeAllTheMemory(t *testing.T) {
+	for _, letters := range []int{600 << 10, 4 << 20} {
+		text := strings.Repeat("x", letters)
+		google, asked := serve(t, func(_ int, c call) (int, string) {
+			if c.path == "/token" {
+				return 200, fmt.Sprintf(googleToken, 0)
+			}
+
+			return 200, `{"jobReference": {"jobId": "j"}, "jobComplete": true, "pageToken": "next",
+				"schema": {"fields": [{"name": "a", "type": "STRING"}]}, "rows": [{"f": [{"v": "` + text + `"}]}]}`
+		})
+		google.settings.Answer = 1 << 20
+		if result, err := google.Run(t.Context(), warehouse(t), "SELECT a"); !errors.Is(err, ErrTooLarge) || result != nil {
+			t.Errorf("BigQuery with %d letters: %v", letters, err)
+		}
+		if n := len(asked.seen()); n > 3 {
+			t.Errorf("BigQuery was asked %d times", n)
+		}
+
+		flakes, asked := serve(t, func(int, call) (int, string) {
+			return 200, `{"statementHandle": "h", "resultSetMetaData": {"rowType": [{"name": "A", "type": "text"}],
+				"partitionInfo": [{}, {}, {}, {}]}, "data": [["` + text + `"]]}`
+		})
+		flakes.settings.Answer = 1 << 20
+		if result, err := flakes.Run(t.Context(), snow(t), "SELECT a"); !errors.Is(err, ErrTooLarge) || result != nil {
+			t.Errorf("Snowflake with %d letters: %v", letters, err)
+		}
+		if n := len(asked.seen()); n > 2 {
+			t.Errorf("Snowflake was asked %d times", n)
+		}
+	}
+}
+
+// A cell of two bytes takes many more in memory, so they are counted while they are read.
+func TestTheRowsOfClickHouseAreReadOneAtATime(t *testing.T) {
+	body := func(rows int) []byte {
+		return []byte(`{"meta": [{"name": "a", "type": "Int8"}, {"name": "b", "type": "Array(Int8)"}],
+			"data": [` + strings.Repeat(`[1, [2, 3]],`, rows) + `[1, [2, 3]]], "rows": 1, "exception": ""}`)
+	}
+	result, err := clickHouseResult(body(3), 2, 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	same(t, "rows", result.Rows, [][]any{{int64(1), "[2,3]"}, {int64(1), "[2,3]"}})
+	if _, err := clickHouseResult(body(10), 0, 100); !errors.Is(err, ErrTooLarge) {
+		t.Errorf("got %v", err)
+	}
+	for _, wrong := range []string{
+		`{"data": [[1]], "meta": [{"name": "a", "type": "Int8"}]}`,
+		`{"meta": [{"name": "a", "type": "Int8"}], "data": [[1, 2]]}`,
+		`{"meta": [{"name": "a", "type": "Int8"}], "data": [[]]}`,
+		`{"meta": [{"name": "a", "type": "Int8"}], "data": 1}`,
+	} {
+		if _, err := clickHouseResult([]byte(wrong), 0, 0); err == nil || errors.Is(err, ErrTooLarge) {
+			t.Errorf("%s: %v", wrong, err)
+		}
+	}
+}
+
 func TestALongJobOfBigQuery(t *testing.T) {
 	pages := func(n int, c call) (int, string) {
 		switch {

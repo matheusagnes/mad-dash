@@ -23,6 +23,7 @@ import (
 // Settings are the rules of an installation.
 type Settings struct {
 	Connect, Tunnel, Statement time.Duration
+	Size                       transport.Size // of an answer
 	CellBytes                  int
 	SchemaAge                  time.Duration // how long the tables of a source are remembered
 	ExposeDriverErrors         bool          // to administrators only
@@ -55,7 +56,7 @@ func New(settings Settings) *Databases {
 		Connect: settings.Connect, Tunnel: settings.Tunnel, Statement: settings.Statement,
 		Open: connections, Idle: 5 * time.Minute,
 		Dial: d.guard.DialContext, Allow: d.allow,
-		Rows: 100_000,
+		Rows: 100_000, Size: settings.Size,
 	})
 
 	return d

@@ -86,6 +86,25 @@ func TestEachVisitorHasADemonstrationOfTheirOwn(t *testing.T) {
 	second.Get("/api/v1/auth/me").AssertOK()
 }
 
+// A visitor is anybody, and types SQL that runs in the memory of this server.
+func TestADemonstrationAnswersLittle(t *testing.T) {
+	client, _ := theater(t, "50")
+	visitor := client.WithToken(visited(t, client, "sessions").Token)
+	var found struct{ Data []struct{ ULID string } }
+	if err := json.Unmarshal([]byte(visitor.Get("/api/v1/datasources").AssertOK().Body), &found, json.MatchCaseInsensitiveNames(true)); err != nil || len(found.Data) != 1 {
+		t.Fatal(found, err)
+	}
+	url := "/api/v1/datasources/" + found.Data[0].ULID + "/query"
+	for _, large := range []string{
+		"SELECT randomblob(300000) AS a",
+		"SELECT 1" + strings.Repeat(", 1", 100),
+		"WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT randomblob(200000) AS a FROM n",
+	} {
+		refused(t, visitor.PostJSON(url, map[string]any{"sql": large}), http.StatusUnprocessableEntity, "query.failed")
+		visitor.PostJSON(url, map[string]any{"sql": "SELECT randomblob(200000) AS a"}).AssertOK()
+	}
+}
+
 func TestAnInstallationThatIsNoDemonstrationStartsNone(t *testing.T) {
 	client := tests.New(t, map[string]string{"MD_SQLITE_ROOT": t.TempDir()})
 	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)

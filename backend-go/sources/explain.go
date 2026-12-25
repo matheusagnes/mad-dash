@@ -37,6 +37,8 @@ func (d *Databases) explain(ctx context.Context, err error) error {
 		explained = api.Fail(http.StatusBadGateway, api.DatasourceUnreachable, "Could not reach the data source.")
 	case reason == transport.TimedOut:
 		explained = api.Fail(http.StatusGatewayTimeout, api.QueryTimeout, "The query exceeded the execution time limit.")
+	case reason == transport.AnswerTooLarge:
+		explained.Message = "The answer is too large to show. Ask for fewer columns or rows."
 	case reason == transport.CostLimit:
 		explained = api.Fail(http.StatusUnprocessableEntity, api.QueryCostLimit, "The query would scan more data than this connection allows.")
 	}
@@ -46,7 +48,7 @@ func (d *Databases) explain(ctx context.Context, err error) error {
 		reason = ""
 	}
 	switch reason {
-	case transport.TimedOut, transport.CostLimit, transport.UnknownColumn, transport.PermissionDenied, transport.SyntaxError:
+	case transport.TimedOut, transport.CostLimit, transport.AnswerTooLarge, transport.UnknownColumn, transport.PermissionDenied, transport.SyntaxError:
 		details.Set("hint", string(reason))
 	}
 	if d.mayReadErrors(ctx) {

@@ -15,6 +15,7 @@ import (
 type standard struct {
 	db        *sql.DB
 	statement time.Duration
+	answer    int
 	// undo runs every query in a transaction that is rolled back, for a database that
 	// has no other way to refuse to write.
 	undo bool
@@ -39,7 +40,7 @@ func openStandard(connector driver.Connector, settings Settings, prepare func(co
 	db.SetConnMaxIdleTime(settings.Idle)
 
 	return &standard{
-		db: db, statement: settings.Statement, value: plain,
+		db: db, statement: settings.Statement, answer: settings.Answer, value: plain,
 		expired: func(error) bool { return false },
 	}
 }
@@ -98,12 +99,12 @@ func (s *standard) once(ctx context.Context, query string, args []any) (*Result,
 	limited, cancel := context.WithTimeout(ctx, s.statement)
 	defer cancel()
 	started := time.Now()
-	result, err := s.read(limited, connection, query, args)
+	result, err := s.read(limited, cancel, connection, query, args)
 	if err != nil {
 		if s.stop != nil && limited.Err() != nil {
 			s.stop(behind)
 		}
-		if ctx.Err() == nil && (limited.Err() != nil || s.expired(err)) {
+		if ctx.Err() == nil && !errors.Is(err, ErrTooLarge) && (limited.Err() != nil || s.expired(err)) {
 			err = fmt.Errorf("%w: %w", ErrTimeout, err)
 		}
 
@@ -114,7 +115,8 @@ func (s *standard) once(ctx context.Context, query string, args []any) (*Result,
 	return result, nil
 }
 
-func (s *standard) read(ctx context.Context, connection *sql.Conn, query string, args []any) (*Result, error) {
+// read cancels a query that it gives up on: closing the rows would wait for all of them.
+func (s *standard) read(ctx context.Context, cancel func(), connection *sql.Conn, query string, args []any) (*Result, error) {
 	send := connection.QueryContext
 	if s.undo {
 		transaction, err := connection.BeginTx(ctx, nil)
@@ -150,7 +152,11 @@ func (s *standard) read(ctx context.Context, connection *sql.Conn, query string,
 		for i, value := range row {
 			row[i] = s.value(result.Columns[i].Type, value)
 		}
-		result.Rows = append(result.Rows, row)
+		if err := result.add(row, s.answer); err != nil {
+			cancel()
+
+			return nil, err
+		}
 	}
 
 	return result, rows.Err()

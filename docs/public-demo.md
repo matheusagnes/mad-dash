@@ -101,8 +101,8 @@ Authorization and token expiration apply immediately; cleanup runs every five mi
 through the scheduler. New starts also prune a bounded batch before checking capacity.
 The Go server has the same routes, limits and `mad-dash:prune-demos`, and runs the
 demonstration on any system: the queries stay inside its process. There, a query stops
-after three seconds and one SQLite value has at most 64 MiB. The size of a whole answer
-in memory has no limit yet, so do not open a Go server as a public demonstration.
+after three seconds, and fails if its answer has more than 8 MiB, one value more than
+256 KiB or a row more than 100 columns. Eight of the largest at the same time took 470 MB.
 Its sample files are in `samples/`, and a file that cannot be deleted keeps the rest of
 that demonstration for the next cleanup, without stopping the others.
 

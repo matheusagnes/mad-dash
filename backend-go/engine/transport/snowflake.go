@@ -33,6 +33,7 @@ type snowflake struct {
 	context   map[string]string // where each statement runs
 	token     *bearer
 	statement time.Duration
+	answer    int
 }
 
 func snowflakeAccount(host string) string {
@@ -55,7 +56,7 @@ func openSnowflake(source Source, settings Settings) (engine, error) {
 
 	s := &snowflake{
 		client: newClient(settings), address: "https://" + account + snowflakeSuffix + "/api/v2/statements",
-		context: map[string]string{}, statement: settings.Statement,
+		context: map[string]string{}, statement: settings.Statement, answer: settings.Answer,
 	}
 	for part, name := range map[string]string{
 		"database": source.Database, "schema": source.schema(), "warehouse": source.Warehouse, "role": source.Role,
@@ -203,7 +204,9 @@ func (s *snowflake) collect(ctx context.Context, query string, args []any, rows 
 					row[i] = snowflakeValue(kinds[i], *cells[i])
 				}
 			}
-			result.Rows = append(result.Rows, row)
+			if err := result.add(row, s.answer); err != nil {
+				return nil, err
+			}
 		}
 		if part >= len(answer.Meta.Partitions) || rows > 0 && len(result.Rows) >= rows {
 			return result, nil
@@ -239,7 +242,7 @@ func (s *snowflake) call(ctx context.Context, method, path string, body any) (an
 		} {
 			request.Header.Set(name, value)
 		}
-		status, _, text, err := send(s.client, request)
+		status, _, text, err := send(s.client, request, s.answer)
 		if err != nil {
 			return nil, false, err
 		}

@@ -34,7 +34,7 @@ func openSQLite(source Source, settings Settings) (engine, error) {
 			return nil, errors.New("the SQLite driver takes no rules")
 		}
 
-		if err := bound(ctx, connection); err != nil {
+		if err := bound(ctx, connection, settings.Size); err != nil {
 			return nil, err
 		}
 
@@ -54,14 +54,8 @@ func openSQLite(source Source, settings Settings) (engine, error) {
 	return opened, nil
 }
 
-// SQLite runs inside this server, where one value of a query may ask for all of the memory.
-var sqliteLimits = map[int]int{
-	sqlite3.SQLITE_LIMIT_LENGTH:     64 << 20, // of a value or a row
-	sqlite3.SQLITE_LIMIT_SQL_LENGTH: 4 << 20,
-}
-
 // bound sets the limits through database/sql, the only way that the driver offers.
-func bound(ctx context.Context, connection driver.Conn) error {
+func bound(ctx context.Context, connection driver.Conn, size Size) error {
 	db := sql.OpenDB(only{connection})
 	defer db.Close()
 	lent, err := db.Conn(ctx)
@@ -69,7 +63,14 @@ func bound(ctx context.Context, connection driver.Conn) error {
 		return err
 	}
 	defer lent.Close()
-	for limit, most := range sqliteLimits {
+	for limit, most := range map[int]int{
+		sqlite3.SQLITE_LIMIT_LENGTH:     size.Value,
+		sqlite3.SQLITE_LIMIT_COLUMN:     size.Columns,
+		sqlite3.SQLITE_LIMIT_SQL_LENGTH: 4 << 20,
+	} {
+		if most == 0 {
+			continue
+		}
 		if _, err := sqlite.Limit(lent, limit, most); err != nil {
 			return err
 		}

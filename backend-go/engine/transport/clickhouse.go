@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"math"
 	"net/http"
@@ -21,6 +22,7 @@ type clickHouse struct {
 	source    Source
 	address   string
 	statement time.Duration
+	answer    int
 }
 
 func openClickHouse(source Source, settings Settings) (engine, error) {
@@ -29,7 +31,7 @@ func openClickHouse(source Source, settings Settings) (engine, error) {
 		address.Scheme, address.Host = "http", source.address(8123)
 	}
 
-	return &clickHouse{newClient(settings), source, address.String(), settings.Statement}, nil
+	return &clickHouse{newClient(settings), source, address.String(), settings.Statement, settings.Answer}, nil
 }
 
 func (c *clickHouse) run(ctx context.Context, query string, args []any, rows int) (*Result, error) {
@@ -47,7 +49,7 @@ func (c *clickHouse) run(ctx context.Context, query string, args []any, rows int
 	request.SetBasicAuth(cmp.Or(c.source.Username, "default"), c.source.Password)
 
 	started := time.Now()
-	status, header, body, err := send(c.client, request)
+	status, header, body, err := send(c.client, request, c.answer)
 	if err != nil {
 		if ctx.Err() == nil && limited.Err() != nil {
 			err = fmt.Errorf("%w: %w", ErrTimeout, err)
@@ -58,7 +60,7 @@ func (c *clickHouse) run(ctx context.Context, query string, args []any, rows int
 	if status != http.StatusOK {
 		return nil, clickHouseError(status, header.Get("X-ClickHouse-Exception-Code"), string(body))
 	}
-	result, err := clickHouseResult(body, rows)
+	result, err := clickHouseResult(body, rows, c.answer)
 	if err != nil {
 		return nil, err
 	}
@@ -126,19 +128,24 @@ func clickHouseError(status int, code, message string) error {
 	return err
 }
 
-func clickHouseResult(body []byte, rows int) (*Result, error) {
+func clickHouseResult(body []byte, rows, most int) (*Result, error) {
 	result := &Result{}
 	// A query without rows to give, such as an INSERT, has an empty answer.
 	if len(strings.TrimSpace(string(body))) == 0 {
 		return result, nil
 	}
 	var answer struct {
-		Meta []Column           `json:"meta"`
-		Data [][]jsontext.Value `json:"data"`
+		Meta []Column       `json:"meta"` // the server writes it first
+		Data clickHouseRows `json:"data"`
 		// Exception is there when the query failed after it had begun to answer.
 		Exception string `json:"exception"`
 	}
-	if err := json.Unmarshal(body, &answer, json.MatchCaseInsensitiveNames(true)); err != nil || answer.Meta == nil {
+	answer.Data = clickHouseRows{result: result, columns: &answer.Meta, rows: rows, most: most}
+	err := json.Unmarshal(body, &answer, json.MatchCaseInsensitiveNames(true))
+	if errors.Is(err, ErrTooLarge) {
+		return nil, err
+	}
+	if err != nil || answer.Meta == nil {
 		return nil, &ServerError{ClickHouse, http.StatusOK, "", "this is not an answer of ClickHouse"}
 	}
 	if answer.Exception != "" {
@@ -146,25 +153,63 @@ func clickHouseResult(body []byte, rows int) (*Result, error) {
 	}
 
 	result.Columns = answer.Meta
-	kinds := make([]string, len(answer.Meta))
-	for i, column := range answer.Meta {
-		kinds[i] = clickHouseKind(column.Type)
-	}
-	if rows > 0 && len(answer.Data) > rows {
-		answer.Data = answer.Data[:rows]
-	}
-	for _, cells := range answer.Data {
-		row := make([]any, len(kinds))
-		for i := range row {
-			var err error
-			if row[i], err = clickHouseValue(kinds[i], cells[i]); err != nil {
-				return nil, err
-			}
-		}
-		result.Rows = append(result.Rows, row)
-	}
 
 	return result, nil
+}
+
+// clickHouseRows reads one row at a time: a cell of two bytes takes many more in memory.
+type clickHouseRows struct {
+	result     *Result
+	columns    *[]Column
+	rows, most int
+}
+
+func (c *clickHouseRows) UnmarshalJSONFrom(from *jsontext.Decoder) error {
+	kinds := make([]string, len(*c.columns))
+	for i, column := range *c.columns {
+		kinds[i] = clickHouseKind(column.Type)
+	}
+	if err := enter(from); err != nil {
+		return err
+	}
+	for from.PeekKind() != ']' {
+		if c.rows > 0 && len(c.result.Rows) == c.rows {
+			if err := from.SkipValue(); err != nil {
+				return err
+			}
+			continue
+		}
+		if err := enter(from); err != nil {
+			return err
+		}
+		row := make([]any, len(kinds))
+		for i := range row {
+			cell, err := from.ReadValue()
+			if err != nil {
+				return err
+			}
+			if row[i], err = clickHouseValue(kinds[i], cell); err != nil {
+				return err
+			}
+		}
+		if end, err := from.ReadToken(); err != nil || end.Kind() != ']' {
+			return cmp.Or(err, errors.New("a row has more cells than columns"))
+		}
+		if err := c.result.add(row, c.most); err != nil {
+			return err
+		}
+	}
+	_, err := from.ReadToken()
+
+	return err
+}
+
+func enter(from *jsontext.Decoder) error {
+	if start, err := from.ReadToken(); err != nil || start.Kind() != '[' {
+		return cmp.Or(err, errors.New("this is not a list"))
+	}
+
+	return nil
 }
 
 // clickHouseWrapper matches what says how a type is stored, and not what it is.
@@ -213,6 +258,7 @@ func clickHouseValue(kind string, cell jsontext.Value) (any, error) {
 		return text, nil
 	default:
 		// A list, a tuple, a map or JSON.
+		cell = cell.Clone()
 		if err := cell.Compact(); err != nil {
 			return nil, err
 		}

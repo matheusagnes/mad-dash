@@ -19,6 +19,7 @@ import (
 	"app/engine/lineage"
 	"app/engine/model"
 	"app/engine/network"
+	"app/engine/transport"
 	"app/notify"
 	"app/oidc"
 	"app/sources"
@@ -251,6 +252,7 @@ func sourceSettings(env *config.Env, database config.Database) sources.Settings 
 		Connect:            time.Duration(env.Int("MD_CONNECT_TIMEOUT_MS", 5000)) * time.Millisecond,
 		Tunnel:             time.Duration(env.Int("MD_SSH_READY_TIMEOUT_S", 10)) * time.Second,
 		Statement:          time.Duration(env.Int("MD_STATEMENT_TIMEOUT_MS", 15000)) * time.Millisecond,
+		Size:               transport.Size{Answer: 64 << 20, Value: 64 << 20, Columns: 2000},
 		CellBytes:          env.Int("MD_CELL_BYTES", 4096),
 		SchemaAge:          time.Duration(env.Int("MD_SCHEMA_TTL_HOURS", 24)) * time.Hour,
 		ExposeDriverErrors: env.Bool("MD_EXPOSE_DRIVER_ERRORS", true),
@@ -264,6 +266,7 @@ func sourceSettings(env *config.Env, database config.Database) sources.Settings 
 	if env.Bool("MD_DEMO_MODE", false) {
 		// Anybody can type SQL there.
 		settings.Statement = min(settings.Statement, 3*time.Second)
+		settings.Size = transport.Size{Answer: 8 << 20, Value: 256 << 10, Columns: 100}
 	}
 
 	return settings

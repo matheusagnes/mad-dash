@@ -4157,6 +4157,7 @@
       "unknown_column": "Coluna desconhecida",
       "permission_denied": "Permissão negada",
       "syntax_error": "Erro de sintaxe",
+      "answer_too_large": "Resposta grande demais",
       "timeout": "Tempo esgotado"
     },
     "detail": {
