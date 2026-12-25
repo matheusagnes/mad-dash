@@ -190,6 +190,7 @@ func send(ctx context.Context, t *try[models.DashboardSubscription], s *models.D
 		if report, err = allowed.report(ctx, s, drawn, now); err != nil {
 			return nil, err
 		}
+		report.Narrative = narrate(ctx, report)
 	}
 	formats := []sheet.Format{}
 	if s.Attachments != nil {
@@ -327,7 +328,7 @@ func (a *allowance) draw(ctx context.Context, f frozen, filters map[string]any) 
 
 var errUnfiltered = errors.New("the filter does nothing to the widget")
 
-// report looks for what is worth telling. Its Narrative is left for a model to write.
+// report looks for what is worth telling.
 func (a *allowance) report(ctx context.Context, s *models.DashboardSubscription, widgets []insight.Widget, now time.Time) (*notify.Report, error) {
 	ulids := make([]string, len(widgets))
 	for i, w := range widgets {
