@@ -273,7 +273,7 @@ Pronto quando: contrato e e2e de cada área passam com a rota PHP desligada.
 
 | ID | Item | Esforço |
 |---|---|---|
-| GO-050 | ✅ Embed por JWT, link público, SDK React sem mudança. As perguntas ao assistente nesses canais vêm com a GO-061. Diferenças do PHP: um token que trava um nome que nenhum cartão usa é recusado (antes o cliente via tudo), revogar vale no pedido seguinte em todos os servidores, só faz link público quem vê tudo o que ele abre, e sem `MD_EMBED_SECRET` a chave vem do `APP_KEY` | M |
+| GO-050 | ✅ Embed por JWT, link público, SDK React sem mudança. Diferenças do PHP: um token que trava um nome que nenhum cartão usa é recusado (antes o cliente via tudo), revogar vale no pedido seguinte em todos os servidores, só faz link público quem vê tudo o que ele abre, e sem `MD_EMBED_SECRET` a chave vem do `APP_KEY` | M |
 | GO-051 | ✅ Alertas, resumos, Slack, webhook assinado, e-mail | G |
 | GO-052 | 10 rotinas agendadas, com trava entre servidores | M |
 
@@ -285,7 +285,7 @@ resumo em dobro.
 | ID | Item | Esforço |
 |---|---|---|
 | GO-060 | ✅ Servidor MCP com as mesmas ferramentas e permissão por token | G |
-| GO-061 | Assistente sobre o AI SDK, com chave do cliente e aprovação humana para ação destrutiva | G |
+| GO-061 | **Feito em 25/12/2026**, menos a rodada com provedor real: foi testado contra um provedor de mentira. O laço do modelo é nosso (`engine/llm`), e não o `ai` do framework: o cliente HTTP dele não aceita a guarda de rede e segue redirecionamento, e a pausa para aprovação deixa sem resposta as outras chamadas do mesmo passo. Diferenças do PHP: publicar, voltar versão, compartilhar e mexer em conexão também esperam aprovação; a aprovação vale uma vez, para os argumentos guardados no servidor, e o cartão mostra o nome lido do banco; o chat não aceita senha; trocar o servidor de uma conexão exige a senha de novo | G |
 
 ### Fase 7: identidade corporativa
 
@@ -313,7 +313,8 @@ O GO-082 apaga ou simplifica:
 - As migrations gravadas viram um esquema só, escrito em Go, sem as tabelas de cache e fila do PHP; as do Go
   perdem o prefixo `go_`.
 - A tradução de variáveis em `bootstrap/environment.go`: ficam os nomes e valores do framework.
-- Formatos copiados do PHP sem uso para o produto: `App\Models\User` nos tokens, números como `1.0e+25` no
+- Formatos copiados do PHP sem uso para o produto: `App\Models\User` nos tokens e nas conversas, o nome do
+  agente e os nomes dos contadores nas mensagens do assistente, números como `1.0e+25` no
   hash, nomes de cache como `array`.
 
 Apagar o PHP não espera a versão 1.0 do framework: basta o Go cobrir tudo. **A espera vale para o primeiro
