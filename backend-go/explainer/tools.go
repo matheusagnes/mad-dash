@@ -113,6 +113,12 @@ func (r *reader) run(ctx context.Context, call llm.Call) llm.Result {
 	return refusal(ctx, err)
 }
 
+type listed struct {
+	Dashboard   string                   `json:"dashboard"`
+	Description *string                  `json:"description"`
+	Widgets     []boards.PublishedWidget `json:"widgets"`
+}
+
 func (r *reader) answer(ctx context.Context, call llm.Call) (any, error) {
 	var sent arguments
 	if err := json.Unmarshal(call.Arguments, &sent, json.MatchCaseInsensitiveNames(true)); err != nil {
@@ -122,7 +128,7 @@ func (r *reader) answer(ctx context.Context, call llm.Call) (any, error) {
 	case "list_dashboard_widgets":
 		published := r.document.Published()
 
-		return map[string]any{"dashboard": published.Name, "description": published.Description, "widgets": published.Widgets}, nil
+		return listed{published.Name, published.Description, published.Widgets}, nil
 	case "list_dashboard_filters":
 		return r.filters()
 	case "read_widget":
