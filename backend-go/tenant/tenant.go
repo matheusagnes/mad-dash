@@ -1,0 +1,66 @@
+// Package tenant is the only door to rows that belong to an organization. The
+// organization comes from the context: without one, nothing here reads or writes.
+package tenant
+
+import (
+	"context"
+	"reflect"
+
+	"go.laravel.com/model"
+
+	"app/models"
+)
+
+type key struct{}
+
+// WithMembership returns the context of a member working in an organization.
+func WithMembership(ctx context.Context, membership *models.Membership) context.Context {
+	return context.WithValue(ctx, key{}, membership)
+}
+
+// Organization panics without an organization in the context. That is a route missing
+// its middleware, or a job that did not say who it works for: going on would mix the
+// data of two clients.
+func Organization(ctx context.Context) *models.Organization {
+	return membership(ctx).Organization
+}
+
+// Role is what the member may do in the current organization.
+func Role(ctx context.Context) models.Role { return membership(ctx).Role }
+
+func membership(ctx context.Context) *models.Membership {
+	membership, _ := ctx.Value(key{}).(*models.Membership)
+	if membership == nil || membership.Organization == nil {
+		panic("tenant: there is no organization in the context")
+	}
+
+	return membership
+}
+
+// Query reads the rows of the current organization that were not deleted.
+func Query[M any](ctx context.Context) *model.Builder[M] {
+	return present[M]().WhereEq("organization_id", Organization(ctx).ID)
+}
+
+// Unscoped reads the rows of every organization. The reason is for whoever reviews
+// the call: why this one cannot leak.
+func Unscoped[M any](reason string) *model.Builder[M] { return present[M]() }
+
+func present[M any]() *model.Builder[M] {
+	query := model.Query[M]()
+	if _, softDeletes := reflect.TypeFor[M]().FieldByName("DeletedAt"); softDeletes {
+		query = query.WhereNull("deleted_at")
+	}
+
+	return query
+}
+
+// Create stores row in the current organization, whatever it said before.
+func Create[M any, P interface {
+	*M
+	SetOrganization(id int64)
+}](ctx context.Context, row P) error {
+	row.SetOrganization(Organization(ctx).ID)
+
+	return model.Create(ctx, (*M)(row))
+}

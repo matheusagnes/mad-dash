@@ -11,10 +11,15 @@ The rewrite of `../backend` (PHP), in progress. Plan and reasons:
 - **`engine/` is plain Go.** Nothing below it imports the framework or the
   application; a test fails if it does.
 - **The organization comes from the context**, never from a package variable: every
-  request shares one process here.
+  request shares one process here. Rows that belong to one are read with `tenant.Query`
+  and stored with `tenant.Create`, which panic without it. `tenant.Unscoped` needs a
+  reason. A test reads the source and fails on any other way in.
 - **Same settings and same database as PHP.** Read the `DB_*` and `MD_*` variables an
   installation already has. PHP owns the schema until the switch.
-- A route that is not registered here is answered by PHP through `legacy/`.
+- A route that is not registered here is answered by PHP through `legacy/`. Registering
+  one makes its recorded cases run (`tests/contract`): answer, headers and rows.
+- **Input goes through `input`**, not the framework's validation: clients read the rules
+  that failed, with PHP's names. Errors are `api.Fail`.
 - New features start here, not in PHP.
 
 ## Layout
@@ -23,14 +28,20 @@ The rewrite of `../backend` (PHP), in progress. Plan and reasons:
 - `routes/`: ported API routes (`api.go`) and the way to PHP (`bare.go`).
 - `handlers/`, `models/`, `actions/`, `jobs/`, `commands/`: as in the framework's guides.
 - `legacy/`: the proxy to PHP. Deleted at the switch.
+- `access/`: middleware that decides who enters a route.
+- `tenant/`: the only door to the rows of an organization.
+- `input/`, `api/`: what comes in and what goes out, in the shapes of PHP.
 - `engine/`: SQL, semantic layer, transports, guards, charts.
-- `tests/feature/`: tests through HTTP.
+- `tests/contract/`: the cases recorded from PHP. `tests/feature/`: tests through HTTP.
 
 ## Commands
 
 - `go test -race ./...`, `go vet ./...`, `gofmt -w .`
+- `MD_TEST_POSTGRES=postgres://… go test ./tests/...`: the same tests on PostgreSQL. Use
+  a throwaway server: each run leaves a template database behind.
 - `MD_GO_FRONT=1 ../dev.sh`: the whole product, with this server in front of PHP.
-- `database/record-migrations.sh`: after a PHP migration changes, record it for Go.
+- `database/record-migrations.sh`: after a PHP migration changes, record it for Go. A
+  table only Go uses goes in `database/migrations/own.go`.
 - `./front.sh <port> <php-url>`: only this server, in front of a running PHP.
 
 ## Conventions

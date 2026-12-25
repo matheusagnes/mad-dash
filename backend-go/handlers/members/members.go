@@ -1,0 +1,157 @@
+// Package members manages who is in the current organization.
+package members
+
+import (
+	"context"
+	"net/http"
+
+	"go.laravel.com/date"
+	"go.laravel.com/db"
+	"go.laravel.com/model"
+	"go.laravel.com/web"
+
+	"app/api"
+	"app/engine/phpjson"
+	"app/input"
+	"app/models"
+	"app/tenant"
+)
+
+// assignable are the roles an administrator can give. Nobody becomes an owner here.
+var assignable = input.In("admin", "editor", "viewer")
+
+type member struct {
+	*models.User
+	Role models.Role `json:"role"`
+}
+
+func Index(r *web.Request) *web.Response {
+	memberships, err := tenant.Query[models.Membership](r).
+		WhereNull("deactivated_at").
+		With("user").
+		OrderBy("id").
+		Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	type listed struct {
+		member
+		JoinedAt              *string `json:"joinedAt"`
+		OperationalMonitoring bool    `json:"operationalMonitoring"`
+	}
+	members := make([]listed, len(memberships))
+	for i, m := range memberships {
+		members[i] = listed{member{m.User, m.Role}, nil, m.OperationalMonitoring}
+		if m.JoinedAt != nil {
+			// The only moment the API writes as the database does.
+			joined := m.JoinedAt.UTC().Format("2006-01-02 15:04:05")
+			members[i].JoinedAt = &joined
+		}
+	}
+
+	return api.OK(members)
+}
+
+func Store(r *web.Request) *web.Response {
+	data, err := input.Read(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	data, err = data.Validate(r, input.F("email", "required|email"), input.F("role", "required", assignable))
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	user, err := model.Query[models.User]().WhereEq("email", data.String("email")).First(r)
+	if db.IsNotFound(err) {
+		return web.Fail(api.Fail(http.StatusNotFound, api.ResourceNotFound, "User not found."))
+	}
+	if err != nil {
+		return web.Fail(err)
+	}
+	role := models.Role(data.String("role"))
+	existing, err := tenant.Query[models.Membership](r).WhereEq("user_id", user.ID).First(r)
+	switch {
+	case db.IsNotFound(err):
+		now := date.Now(r)
+		err = tenant.Create(r, &models.Membership{UserID: user.ID, Role: role, JoinedAt: &now})
+	case err != nil:
+	case existing.DeactivatedAt == nil:
+		failure := &phpjson.Map{}
+		failure.Set("email", []any{"already_member"})
+		err = api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "Already a member.", failure)
+	default:
+		err = db.Transaction(r, func(ctx context.Context) error {
+			if err := model.Update(ctx, &existing, db.Values{"deactivated_at": nil, "role": role}); err != nil {
+				return err
+			}
+
+			return model.Update(ctx, &user, db.Values{"deactivated_at": nil})
+		})
+	}
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return api.Created(member{&user, role})
+}
+
+func Update(r *web.Request) *web.Response {
+	data, err := input.Read(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	data, err = data.Validate(r, input.F("role", "required", assignable))
+	if err != nil {
+		return web.Fail(err)
+	}
+	membership, err := find(r, "The owner role cannot be changed.")
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := model.Update(r, &membership, db.Values{"role": data.String("role")}); err != nil {
+		return web.Fail(err)
+	}
+
+	return api.OK(member{membership.User, membership.Role})
+}
+
+func Destroy(r *web.Request) *web.Response {
+	membership, err := find(r, "The owner cannot be removed.")
+	if err != nil {
+		return web.Fail(err)
+	}
+	err = db.Transaction(r, func(ctx context.Context) error {
+		_, err := db.Table("access_grants").
+			WhereEq("organization_id", membership.OrganizationID).
+			WhereEq("user_id", membership.UserID).
+			Delete(ctx)
+		if err != nil {
+			return err
+		}
+
+		return model.Delete(ctx, &membership)
+	})
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return web.NoContent()
+}
+
+// find returns the member in the route. Nobody touches an owner, and refusal says why.
+func find(r *web.Request, refusal string) (models.Membership, error) {
+	membership, err := tenant.Query[models.Membership](r).
+		WhereIn("user_id", db.Table("users").WhereEq("ulid", r.PathValue("userUlid")).Select("id")).
+		With("user").
+		First(r)
+	switch {
+	case db.IsNotFound(err):
+		return membership, api.Fail(http.StatusNotFound, api.ResourceNotFound, "Member not found.")
+	case err == nil && membership.Role == models.Owner:
+		return membership, api.Fail(http.StatusForbidden, api.AuthForbidden, refusal)
+	}
+
+	return membership, err
+}

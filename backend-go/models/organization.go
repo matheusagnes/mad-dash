@@ -1,0 +1,68 @@
+package models
+
+import (
+	"context"
+	"slices"
+	"time"
+
+	"go.laravel.com/model"
+
+	"app/api"
+	"app/engine/phpjson"
+)
+
+type Organization struct {
+	model.Model
+
+	ID        int64      `json:"-"`
+	ULID      string     `json:"-" db:"ulid"`
+	Name      string     `json:"-"`
+	Slug      string     `json:"-"`
+	PlanCode  string     `json:"-" db:",default"`
+	Settings  *string    `json:"-"`
+	Timezone  *string    `json:"-"`
+	CreatedAt time.Time  `json:"-"`
+	UpdatedAt time.Time  `json:"-"`
+	DeletedAt *time.Time `json:"-"`
+}
+
+func (o *Organization) Creating(ctx context.Context) error {
+	o.ULID = newULID(ctx)
+
+	return nil
+}
+
+var Locales = []string{"pt-BR", "en", "es"}
+
+// Locale is the language chosen for the whole organization, or nil.
+func (o *Organization) Locale() *string {
+	if o.Settings == nil {
+		return nil
+	}
+	settings, err := phpjson.Decode([]byte(*o.Settings))
+	if err != nil {
+		return nil
+	}
+	for key, value := range phpjson.Entries(settings) {
+		if locale, ok := value.(string); ok && key == "locale" && slices.Contains(Locales, locale) {
+			return &locale
+		}
+	}
+
+	return nil
+}
+
+// OrganizationSummary is what the API shows of an organization.
+type OrganizationSummary struct {
+	ULID      string  `json:"ulid"`
+	Name      string  `json:"name"`
+	Slug      string  `json:"slug"`
+	PlanCode  string  `json:"planCode"`
+	Locale    *string `json:"locale"`
+	Timezone  *string `json:"timezone"`
+	CreatedAt *string `json:"createdAt"`
+}
+
+func (o *Organization) Summary() OrganizationSummary {
+	return OrganizationSummary{o.ULID, o.Name, o.Slug, o.PlanCode, o.Locale(), o.Timezone, api.Time(&o.CreatedAt)}
+}

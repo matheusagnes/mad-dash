@@ -1,0 +1,236 @@
+package contract
+
+import (
+	"encoding/json/v2"
+	"fmt"
+	"net/http"
+	"net/url"
+	"slices"
+	"strings"
+	"testing"
+
+	laravel "go.laravel.com"
+	"go.laravel.com/config"
+	"go.laravel.com/db"
+
+	"app/bootstrap"
+	"app/engine/phpjson"
+	"app/engine/reference"
+	"app/models"
+	"app/tests"
+)
+
+// The variable behind each setting the recorded tests change. One that no ported route
+// reads maps to "".
+var variables = map[string]string{
+	"app.url":                                "APP_URL",
+	"auth.defaults.guard":                    "",
+	"mad-dash.auth.registration_enabled":     "MD_REGISTRATION_ENABLED",
+	"mad-dash.notifications.studio_url":      "MD_STUDIO_URL",
+	"mad-dash.observability.metrics.enabled": "MD_METRICS_ENABLED",
+	"mad-dash.sso.button_label":              "",
+	"mad-dash.sso.client_id":                 "",
+	"mad-dash.sso.client_secret":             "",
+	"mad-dash.sso.issuer":                    "",
+}
+
+func TestPortedRoutesAnswerAsPHPDid(t *testing.T) {
+	dir := reference.Dir(t)
+	shapes := ported(t)
+	cases := load(t, dir, shapes)
+
+	covered := map[string]int{}
+	for _, c := range cases {
+		covered[shape(c.Request.Method, c.Route)]++
+		t.Run(c.Name, func(t *testing.T) {
+			t.Parallel()
+			c.replay(t)
+		})
+	}
+	for name := range shapes {
+		if covered[name] == 0 {
+			t.Errorf("no recorded case for %s", name)
+		}
+	}
+	t.Logf("%d cases, %d routes", len(cases), len(shapes))
+}
+
+func ported(t *testing.T) map[string]bool {
+	t.Helper()
+	app, err := laravel.New(bootstrap.OptionsFrom(config.NewEnv(map[string]string{
+		"APP_ENV": "testing", "DATABASE_URL": "sqlite::memory:", "CACHE_STORE": "array",
+	})))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer app.Close()
+
+	shapes := map[string]bool{}
+	for _, route := range app.Routes() {
+		for _, method := range route.Methods {
+			if method != http.MethodHead && strings.HasPrefix(route.URI, "/api/v1/") {
+				shapes[shape(method, route.URI)] = true
+			}
+		}
+	}
+
+	return shapes
+}
+
+func (c *recorded) replay(t *testing.T) {
+	client := tests.New(t, c.environment(t))
+	if err := db.Transaction(client.Context(), c.fill); err != nil {
+		t.Fatal(err)
+	}
+	client.TravelTo(c.Now)
+	if c.ClockFrozen {
+		client.Freeze()
+	}
+	if c.Actor != nil && c.Request.Headers["authorization"] == nil {
+		user := client.Find[models.User](c.Actor.ID)
+		client = client.ActingAs(&user)
+	}
+
+	before := rows(t, client.Context())
+	response := client.Do(c.request(t))
+	if response.Status != c.Response.Status {
+		t.Fatalf("status %d, PHP answered %d\n%s", response.Status, c.Response.Status, response.Body)
+	}
+	c.compareHeaders(t, response.Header)
+	want := ""
+	if c.Response.Body != nil {
+		want = c.Response.Body.Value
+	}
+	if c.Response.Status != http.StatusNoContent && (c.Response.Body == nil || c.Response.Body.Kind != "binary") {
+		differ(t, "body", c.comparable(written(want)), c.comparable(written(response.Body)))
+	}
+	differ(t, "rows", c.recordedChanges(t), c.changes(before, rows(t, client.Context())))
+}
+
+// headers a client or a proxy acts on. How many attempts are left is not one of them:
+// the limits here refill little by little, not all at once.
+var headers = []string{
+	"Content-Type", "Content-Disposition", "Location", "Cache-Control", "Etag", "Www-Authenticate",
+	"X-Ratelimit-Limit", "Content-Security-Policy", "Access-Control-Allow-Origin", "Mcp-Session-Id",
+}
+
+func (c *recorded) compareHeaders(t *testing.T, got http.Header) {
+	t.Helper()
+	recorded := http.Header{}
+	for name, value := range c.Response.Headers {
+		recorded.Set(name, fmt.Sprint(value))
+	}
+	for _, name := range headers {
+		want, got := recorded.Get(name), strings.Join(got.Values(name), ", ")
+		if name == "Content-Type" {
+			want, got = strings.ToLower(want), strings.TrimSuffix(strings.ToLower(got), "; charset=utf-8")
+			want = strings.TrimSuffix(want, "; charset=utf-8")
+		}
+		if want = c.comparable(want); want != c.comparable(got) {
+			t.Errorf("PHP answered %s: %q, Go %q", name, want, got)
+		}
+	}
+	if id := recorded.Get("X-Request-Id"); id == fmt.Sprint(c.Request.Headers["x-request-id"]) && got.Get("X-Request-Id") != id {
+		t.Errorf("the request came with the id %s and left with %s", id, got.Get("X-Request-Id"))
+	}
+}
+
+func (c *recorded) environment(t *testing.T) map[string]string {
+	environment := map[string]string{}
+	for key, value := range c.Config {
+		name, known := variables[key]
+		if !known {
+			t.Fatalf("the test changed %s: say in variables which variable that is", key)
+		}
+		if name != "" {
+			environment[name] = strings.Trim(string(value), `"`)
+		}
+	}
+
+	return environment
+}
+
+func (c *recorded) request(t *testing.T) *http.Request {
+	t.Helper()
+	content := ""
+	if c.Request.Body != nil {
+		content = c.Request.Body.Value
+	}
+	uri, err := url.Parse(c.Request.URI)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request, err := http.NewRequest(c.Request.Method, uri.RequestURI(), strings.NewReader(content))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, value := range c.Request.Headers {
+		if name != "content-length" {
+			request.Header.Set(name, fmt.Sprint(value))
+		}
+	}
+	// PHP allows other origins on every answer, Go only on those to a browser that is on
+	// one, which always says so.
+	request.Header.Set("Origin", "https://elsewhere.example.test")
+
+	return request
+}
+
+// changes lists the rows that appeared and disappeared, one in each line.
+func (c *recorded) changes(before, after map[string][]string) string {
+	var lines []string
+	add := func(verb string, from, to map[string][]string) {
+		for table, rows := range to {
+			for _, row := range rows {
+				if !slices.Contains(from[table], row) {
+					lines = append(lines, c.change(verb, table, row))
+				}
+			}
+		}
+	}
+	add("added", before, after)
+	add("removed", after, before)
+	slices.Sort(lines)
+
+	return strings.Join(lines, "\n")
+}
+
+func (c *recorded) recordedChanges(t *testing.T) string {
+	t.Helper()
+	var lines []string
+	tables, err := phpjson.Decode(c.Changes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for table, change := range phpjson.Entries(tables) {
+		for verb, rows := range phpjson.Entries(change) {
+			for _, row := range phpjson.Entries(rows) {
+				text, err := json.Marshal(row)
+				if err != nil {
+					t.Fatal(err)
+				}
+				lines = append(lines, c.change(verb, table, string(text)))
+			}
+		}
+	}
+	slices.Sort(lines)
+
+	return strings.Join(lines, "\n")
+}
+
+func (c *recorded) change(verb, table, row string) string {
+	return table + " " + verb + " " + c.comparable(written(row))
+}
+
+func differ(t *testing.T, what, want, got string) {
+	t.Helper()
+	if want == got {
+		return
+	}
+	at := 0
+	for at < min(len(want), len(got)) && want[at] == got[at] {
+		at++
+	}
+	around := func(text string) string { return text[max(0, at-120):min(len(text), at+400)] }
+	t.Errorf("other %s, from byte %d\nPHP: %s\nGo:  %s", what, at, around(want), around(got))
+}

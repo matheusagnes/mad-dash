@@ -2,13 +2,15 @@
 // migrations are recorded as the SQL they run, under their own names, so a database
 // PHP created at any version continues from where it stopped.
 //
-// After a PHP migration is added, run database/record-migrations.sh.
+// After a PHP migration is added, run database/record-migrations.sh. A table only Go
+// uses goes in own.go.
 package migrations
 
 import (
 	"context"
 	"embed"
 	"fmt"
+	"slices"
 	"strings"
 
 	"go.laravel.com/db"
@@ -23,7 +25,7 @@ var recordings = map[db.Dialect]string{
 }
 
 // All lists every migration, the recorded ones first.
-var All = recorded()
+var All = slices.Concat(recorded(), own)
 
 func recorded() []db.Migration {
 	statements := map[db.Dialect]map[string][]string{}
