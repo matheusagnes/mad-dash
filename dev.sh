@@ -122,9 +122,10 @@ info "starting Laravel API on :${API_PORT}..."
 # MD_STUDIO_URL is the base every shareable link is built from (public links,
 # invitation and subscription emails). The browser talks to the STUDIO origin,
 # not to this API port, so it has to be the Vite one — otherwise "copiar link"
-# hands the user a URL nothing serves. Real env vars win over .env
-# (Dotenv is immutable), so this needs no file edit.
-(cd "$BACKEND" && MD_STUDIO_URL="http://localhost:$APP_PORT" \
+# hands the user a URL nothing serves. Agents (MCP) go straight to the API. Real
+# env vars win over .env (Dotenv is immutable), so this needs no file edit.
+export MD_STUDIO_URL="http://localhost:$APP_PORT" MD_MCP_URL="http://localhost:$API_PORT"
+(cd "$BACKEND" && \
   exec php artisan serve --host=127.0.0.1 --port="$PHP_PORT") \
   > "$LOG_DIR/backend.log" 2>&1 &
 PIDS+=("$!")
