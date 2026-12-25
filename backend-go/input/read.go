@@ -19,6 +19,17 @@ import (
 // Read returns the body and the query string as one map, the body winning. Text is
 // trimmed and empty text becomes null, except that passwords keep their spaces.
 func Read(r *web.Request) (Data, error) {
+	data, err := ReadExact(r)
+	if err == nil {
+		clean("", data.root)
+	}
+
+	return data, err
+}
+
+// ReadExact is Read without touching the text, for values that have to be the same as in
+// a database.
+func ReadExact(r *web.Request) (Data, error) {
 	merged := parseQuery(r.URL.RawQuery)
 
 	contentType, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
@@ -40,7 +51,7 @@ func Read(r *web.Request) (Data, error) {
 		merge(merged, parseQuery(string(body)))
 	}
 
-	return Data{clean("", merged)}, nil
+	return Data{merged}, nil
 }
 
 func merge(into *phpjson.Map, values any) {

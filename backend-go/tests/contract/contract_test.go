@@ -12,6 +12,7 @@ import (
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
 	"go.laravel.com/db"
+	"go.laravel.com/laraveltest"
 
 	"app/bootstrap"
 	"app/engine/phpjson"
@@ -45,9 +46,11 @@ var variables = map[string]string{
 
 // better lists the cases where Go does not repeat PHP on purpose, and why.
 var better = map[string]string{
-	"Feature/ClickHouseDataSourceTest/test-test-connection-pings-version-and-then-select-one-c1abc0-01": "PHP went on after a host that does not exist, because the test answered for the server",
-	"Feature/DataSourceTest/test-test-endpoint-returns-steps-for-sqlite-fixture-88784d-01":              "PHP forgot who tested a connection",
-	"Feature/ConnectionTestErrorTest/test-a-working-connector-is-unchanged-3a28b1-01":                   "PHP forgot who tested a connection",
+	"Feature/ClickHouseDataSourceTest/test-test-connection-pings-version-and-then-select-one-c1abc0-01":                     "PHP went on after a host that does not exist, because the test answered for the server",
+	"Feature/DataSourceTest/test-test-endpoint-returns-steps-for-sqlite-fixture-88784d-01":                                  "PHP forgot who tested a connection",
+	"Feature/ConnectionTestErrorTest/test-a-working-connector-is-unchanged-3a28b1-01":                                       "PHP forgot who tested a connection",
+	"Feature/RowPolicyApiTest/test-preview-combines-direct-and-group-grants-and-explains-empty-and-admin-results-c1a29f-07": "without rows, PHP called every column a text",
+	"Feature/RowPolicyApiTest/test-preview-cannot-grant-resource-access-or-select-foreign-inactive-people-267079-03":        "truncatedCells was 0 instead of false when nothing was read",
 }
 
 func TestPortedRoutesAnswerAsPHPDid(t *testing.T) {
@@ -97,8 +100,9 @@ func ported(t *testing.T) map[string]bool {
 	return shapes
 }
 
-func (c *recorded) replay(t *testing.T) {
-	c.placeDatabases(t)
+// start is the application as it was before the case.
+func (c *recorded) start(t *testing.T) *laraveltest.Client {
+	t.Helper()
 	client := tests.New(t, c.environment(t)).WithIP("127.0.0.1")
 	if err := db.Transaction(client.Context(), c.fill); err != nil {
 		t.Fatal(err)
@@ -112,6 +116,13 @@ func (c *recorded) replay(t *testing.T) {
 		client = client.ActingAs(&user)
 	}
 
+	return client
+}
+
+func (c *recorded) replay(t *testing.T) {
+	c.placeDatabases(t)
+	c.sign(t)
+	client := c.start(t)
 	before := rows(t, client.Context())
 	response := client.Do(c.request(t))
 	if response.Status != c.Response.Status {

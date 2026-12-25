@@ -14,6 +14,7 @@ import (
 	"app/handlers/invitations"
 	"app/handlers/members"
 	"app/handlers/organizations"
+	"app/handlers/rowpolicies"
 	"app/models"
 	"app/tokens"
 )
@@ -55,6 +56,12 @@ func connections(route *routing.Router) {
 		route.Middleware(access.ThrottleConnectionTests{}, access.Role{Minimum: models.Editor}).Post("/{ulid}/test", datasources.Test).Name("test")
 		route.Middleware(access.ThrottleSchemas{}).Get("/{ulid}/schema", datasources.Schema).Name("schema")
 		route.Middleware(access.ThrottleQueries{}, access.Role{Minimum: models.Editor}).Post("/{ulid}/query", datasources.Query).Name("query")
+
+		rows := route.Middleware(access.ThrottleSchemas{}, access.Role{Minimum: models.Admin}).Prefix("/{ulid}/row-policy").Name("row-policy.")
+		rows.Get("/", rowpolicies.Show).Name("show")
+		rows.Post("/review", rowpolicies.Review).Name("review")
+		rows.Post("/preview", rowpolicies.Preview).Name("preview")
+		rows.Put("/", rowpolicies.Update).Name("update")
 
 		editor.Get("/{ulid}/access", grants.ShowDataSource).Name("access.show")
 		editor.Put("/{ulid}/access", grants.UpdateDataSource).Name("access.update")

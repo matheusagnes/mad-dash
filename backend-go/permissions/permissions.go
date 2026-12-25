@@ -31,7 +31,7 @@ type subject struct {
 	ID   int64
 }
 
-// Permissions are the ones of the member in the context.
+// Permissions are the ones of a member.
 type Permissions struct {
 	role       models.Role
 	restricted map[subject]bool
@@ -39,12 +39,17 @@ type Permissions struct {
 }
 
 func Of(ctx context.Context) (*Permissions, error) {
-	p := &Permissions{role: tenant.Role(ctx), restricted: map[subject]bool{}, granted: map[subject]int{}}
+	return For(ctx, tenant.UserID(ctx), tenant.Role(ctx))
+}
+
+// For are the permissions of another member of the organization.
+func For(ctx context.Context, user int64, role models.Role) (*Permissions, error) {
+	p := &Permissions{role: role, restricted: map[subject]bool{}, granted: map[subject]int{}}
 	if p.all() {
 		return p, nil
 	}
 
-	organization, user := tenant.Organization(ctx).ID, tenant.UserID(ctx)
+	organization := tenant.Organization(ctx).ID
 	rows, err := db.Select[struct {
 		Kind       models.Subject
 		ID         int64

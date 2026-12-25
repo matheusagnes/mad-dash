@@ -42,7 +42,7 @@ func Restricted(ctx context.Context, source *models.DataSource) (bool, error) {
 	if err != nil || !enforced {
 		return false, err
 	}
-	reviewed, err := reviewed(source)
+	reviewed, err := Reviewed(source)
 	if err != nil {
 		return false, err
 	}
@@ -88,7 +88,8 @@ func refuse(reason string) error {
 		"This operation is not authorized under the current row access policy.", map[string]string{"reason": reason})
 }
 
-func reviewed(source *models.DataSource) (bool, error) {
+// Reviewed tells whether an administrator reviewed the settings that the source has now.
+func Reviewed(source *models.DataSource) (bool, error) {
 	if source.RowSecurityConnectionHash == nil {
 		return false, nil
 	}

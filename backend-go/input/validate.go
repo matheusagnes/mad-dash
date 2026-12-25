@@ -33,6 +33,15 @@ type Rule struct {
 // In accepts one of the values.
 func In(values ...string) Rule { return Rule{Name: "in", Parameters: values} }
 
+// Matching accepts a text that the test accepts. Its failure is called regex, as in PHP.
+func Matching(test func(string) bool) Rule {
+	return Rule{Name: "regex", Check: func(_ context.Context, value any) (bool, error) {
+		text, ok := value.(string)
+
+		return ok && test(text), nil
+	}}
+}
+
 // implicit rules also run for a missing or empty value, and end the field's checks
 // when they fail.
 var implicit = []string{"required", "required_without", "present"}

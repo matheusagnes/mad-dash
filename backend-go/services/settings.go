@@ -14,6 +14,8 @@ import (
 // Settings are the MD_* variables of an installation, with the names and defaults of
 // config/mad-dash.php and config/demo.php.
 type Settings struct {
+	Key string // APP_KEY, to sign what goes out and has to come back
+
 	RegistrationEnabled bool // MD_REGISTRATION_ENABLED
 	AuthPerMinute       int  // MD_AUTH_PER_MINUTE
 	Demo                bool // MD_DEMO_MODE
@@ -29,6 +31,8 @@ type Settings struct {
 
 func settings(env *config.Env) Settings {
 	return Settings{
+		Key: env.String("APP_KEY"),
+
 		RegistrationEnabled: env.Bool("MD_REGISTRATION_ENABLED", true),
 		AuthPerMinute:       env.Int("MD_AUTH_PER_MINUTE", 5),
 		Demo:                env.Bool("MD_DEMO_MODE", false),

@@ -264,7 +264,7 @@ Depois da fase 3, os planos de data lake e de conectores podem andar em paralelo
 | GO-041 | Dashboards, rascunho, publicação, versões, coleções, governança, lixeira | G |
 | GO-042 | Browse, X-ray, metadados, busca, linhagem, linhas do tempo | G |
 | GO-043 | Uploads, kits, pacotes de solução, onboarding, demonstração (com o limite de memória das consultas digitadas nela: o de tempo, 3 s, já existe) | G |
-| GO-044 | Acesso por grupo e por linha | G |
+| GO-044 | ✅ Acesso por grupo e por linha, menos o inventário do que cada fonte protegida alcança, que precisa dos painéis (GO-041) | G |
 
 Pronto quando: contrato e e2e de cada área passam com a rota PHP desligada.
 
