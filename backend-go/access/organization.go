@@ -36,10 +36,14 @@ func (Organization) Handle(r *web.Request, next web.Next) *web.Response {
 	return next(r.WithContext(tenant.WithMembership(r.Context(), chosen)))
 }
 
-// Memberships reads the organizations a user may enter, each with its role.
+// Memberships reads the organizations a user may enter in this session, each with its role.
 func Memberships(user *models.User) *model.Builder[models.Membership] {
-	return tenant.Unscoped[models.Membership]("a user sees every organization of theirs").
-		WhereEq("user_id", user.ID).
+	memberships := tenant.Unscoped[models.Membership]("a user sees every organization of theirs").WhereEq("user_id", user.ID)
+	if user.OnlyIn != 0 {
+		memberships = memberships.WhereEq("organization_id", user.OnlyIn)
+	}
+
+	return memberships.
 		WhereNull("deactivated_at").
 		WhereIn("organization_id", db.Table("organizations").WhereNull("deleted_at").Select("id")).
 		With("organization").

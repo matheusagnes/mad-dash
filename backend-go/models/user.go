@@ -27,6 +27,10 @@ type User struct {
 	DemoExpiresAt         *time.Time `json:"-"`
 	CreatedAt             time.Time  `json:"-"`
 	UpdatedAt             time.Time  `json:"-"`
+
+	// OnlyIn is the one organization the session of the request works in, or zero for all
+	// the ones of the person.
+	OnlyIn int64 `json:"-" db:"-"`
 }
 
 var _ auth.Authenticatable = User{}

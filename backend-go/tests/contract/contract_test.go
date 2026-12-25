@@ -49,6 +49,8 @@ var variables = map[string]string{
 
 // better lists the cases where Go does not repeat PHP on purpose, and why.
 var better = map[string]string{
+	"Feature/SamlSsoTest/test-sso-never-rewrites-a-role-an-admin-granted-by-hand-5c565a-01":                                 "PHP wrote the id of the provider in a membership made by hand",
+	"Feature/SamlSsoTest/test-an-encrypted-assertion-is-decrypted-and-validated-393d4e-01":                                  "the private key is encrypted with the APP_KEY of the recording",
 	"Feature/ClickHouseDataSourceTest/test-test-connection-pings-version-and-then-select-one-c1abc0-01":                     "PHP went on after a host that does not exist, because the test answered for the server",
 	"Feature/DataSourceTest/test-test-endpoint-returns-steps-for-sqlite-fixture-88784d-01":                                  "PHP forgot who tested a connection",
 	"Feature/ConnectionTestErrorTest/test-a-working-connector-is-unchanged-3a28b1-01":                                       "PHP forgot who tested a connection",
@@ -67,6 +69,7 @@ var better = map[string]string{
 // unrecorded routes answer what no recording can repeat. Their tests are in tests/feature.
 var unrecorded = map[string]string{
 	"GET /api/v1/auth/oidc/redirect": "the state and the nonce are other ones each time",
+	"GET /api/v1/auth/saml/{}/login": "the request is another one each time",
 	"GET /api/v1/auth/oidc/callback": "it depends on a provider and on the browser that started",
 }
 
@@ -82,13 +85,16 @@ func TestPortedRoutesAnswerAsPHPDid(t *testing.T) {
 			if reason := cmp.Or(better[c.Name], unrecorded[shape(c.Request.Method, c.Route)]); reason != "" {
 				t.Skip(reason)
 			}
+			if tests.Server() != "" && strings.Contains(c.Name, "test-clock-skew-is-bounded-and-never-widens") {
+				t.Skip("PostgreSQL does not store a number this big, which is what the case is about")
+			}
 			t.Parallel()
 			c.dir = dir
 			c.replay(t)
 		})
 	}
 	for name := range shapes {
-		if covered[name] == 0 {
+		if covered[name] == 0 && unrecorded[name] == "" {
 			t.Errorf("no recorded case for %s", name)
 		}
 	}
@@ -145,6 +151,14 @@ func (c *recorded) replay(t *testing.T) {
 	response := client.Do(c.request(t))
 	if response.Status != c.Response.Status {
 		t.Fatalf("status %d, PHP answered %d\n%s", response.Status, c.Response.Status, response.Body)
+	}
+	if location := response.Header.Get("Location"); location != "" {
+		// A browser does not look at anything else.
+		readable := func(address string) string { text, _ := url.PathUnescape(address); return c.comparable(text) }
+		differ(t, "address", readable(fmt.Sprint(c.Response.Headers["location"])), readable(location))
+		differ(t, "rows", c.recordedChanges(t), c.changes(before, rows(t, client.Context())))
+
+		return
 	}
 	c.compareHeaders(t, response.Header)
 	want := ""
@@ -233,7 +247,7 @@ func (c *recorded) request(t *testing.T) *http.Request {
 	return request
 }
 
-// form writes a form with the files of the request, if it has any, and returns its type.
+// form writes the form of a request that has one, with its files, and returns its type.
 func (c *recorded) form(t *testing.T, content *string) string {
 	t.Helper()
 	var written strings.Builder
@@ -254,12 +268,21 @@ func (c *recorded) form(t *testing.T, content *string) string {
 			t.Fatal(err)
 		}
 	}
-	if files == 0 {
-		return ""
-	}
 	parameters, err := phpjson.Decode(c.Request.Parameters)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if files == 0 {
+		if c.Request.Method == http.MethodGet || *content != "" {
+			return ""
+		}
+		fields := url.Values{}
+		for field, value := range phpjson.Entries(parameters) {
+			fields.Set(field, fmt.Sprint(value))
+		}
+		*content = fields.Encode()
+
+		return "application/x-www-form-urlencoded"
 	}
 	for field, value := range phpjson.Entries(parameters) {
 		if err := form.WriteField(field, fmt.Sprint(value)); err != nil {
@@ -293,6 +316,8 @@ func (c *recorded) changes(before, after map[string][]string) string {
 	return strings.Join(lines, "\n")
 }
 
+// recordedChanges are the ones of PHP, but for the sessions of SAML, which worked in every
+// organization of the person.
 func (c *recorded) recordedChanges(t *testing.T) string {
 	t.Helper()
 	var lines []string
@@ -306,6 +331,9 @@ func (c *recorded) recordedChanges(t *testing.T) string {
 				text, err := json.Marshal(row)
 				if err != nil {
 					t.Fatal(err)
+				}
+				if table == "personal_access_tokens" && strings.Contains(c.Route, "/saml/") {
+					text = []byte(strings.Replace(string(text), `[\"*\"]`, `[\"organization:1\"]`, 1))
 				}
 				lines = append(lines, c.change(verb, table, string(text)))
 			}

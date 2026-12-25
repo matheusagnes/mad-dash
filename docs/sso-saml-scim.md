@@ -227,6 +227,15 @@ organization. So:
   only while no other organization has the person. Otherwise a new name is ignored and a
   new address is refused with `400 mutability`.
 
+The same goes for SAML: signing in creates an account only for an address that no other
+organization uses.
+
+### What a SAML session opens
+
+The provider of one organization answers for that organization only. A person who is also
+in others does not reach them in a session that came from SAML: the other ones need the
+password, the provider of the installation or their own SAML connection.
+
 ---
 
 ## 6. Deprovisioning
@@ -312,7 +321,7 @@ asked for either way — the access is gone immediately.
 ## 8. Security model
 
 Everything below is covered by a test named after the attack in
-`backend/tests/Feature/SamlSsoTest.php`, built from a **really signed**
+`backend-go/saml/saml_test.go` or `backend-go/tests/feature/saml_test.go`, built from a **really signed**
 assertion — a self-signed RSA keypair, a real XML-DSig signature — with exactly
 one thing broken per test.
 
@@ -321,18 +330,18 @@ one thing broken per test.
 | Assertion (or response) signature verified against the **configured** certificate | A response signed with any key at all. The `KeyInfo` inside the message is never trusted. |
 | Unsigned assertion refused | The simplest forgery: a POST anybody can write. |
 | Signature located as a **direct child** of the element being verified | Picking up a different element's signature. |
-| Exactly one assertion in the document; reference URI must name the verified element's own `ID`; that ID must be unique; the digested node must be the **same DOM node** we then read | **Signature wrapping**, in all its variants. |
-| Algorithm allowlist (RSA-SHA256/384/512, SHA-256/384/512 digests, c14n/exc-c14n, enveloped-signature transform only) | SHA-1 downgrades, and an **XSLT transform** smuggled into the signature's transform chain. |
+| Exactly one assertion in the document; reference URI must name the verified element's own `ID`; only the bytes that were digested are then read | **Signature wrapping**, in its eight known variants. |
+| Algorithm allowlist (RSA-SHA256/384/512, SHA-256/384/512 digests, exclusive c14n and the enveloped-signature transform only) | SHA-1 downgrades, and an **XSLT transform** smuggled into the signature's transform chain. |
 | `Destination` must equal the ACS URL | Replaying an assertion minted for another endpoint. |
-| `Recipient` on the bearer `SubjectConfirmationData` must equal the ACS URL | Same, at the subject level. |
+| `Recipient` on the bearer `SubjectConfirmationData` must be there and equal the ACS URL | Same, at the subject level. |
 | `Audience` must include our entity id | Replaying an assertion the same IdP issued to a **different** service provider. |
-| `InResponseTo` must match the pending request (pulled single-use), and must be **absent** for IdP-initiated | Injecting a response into somebody else's login; unsolicited responses when they are not allowed. |
+| `InResponseTo` must match the request that **this browser** made, kept in an encrypted cookie, and must be **absent** for IdP-initiated | Signing somebody in to the account of who sent them the answer; unsolicited responses when they are not allowed. |
 | `NotBefore` / `NotOnOrAfter` on both `Conditions` and `SubjectConfirmationData`, with a skew clamped to 300 s | Expired assertions, and a mistyped skew turning a 10-minute assertion into a day-long one. |
-| Assertion `ID` remembered single-use (atomic `Cache::add`) for the length of its own validity window | **Replay** of a captured POST. |
+| Assertion `ID` remembered single-use for as long as it would be accepted | **Replay** of a captured POST. |
 | `Issuer` must equal the configured IdP entity id | An assertion from a different IdP entirely. |
 | `Status` must be `Success` | Treating an error response as a login. |
 | **No DOCTYPE, no DTD, no external entities, no XSLT**, 1 MiB cap | XXE, parameter-entity XXE, billion-laughs, external DTD fetches. |
-| Encrypted assertions are decrypted with the SP private key and the plaintext is **re-parsed through the same hardened parser** | XXE hidden behind the encryption — anyone can encrypt to our public key, so the plaintext is hostile input. |
+| Encrypted assertions are decrypted with the SP private key and the plaintext is **read by the same strict parser** | XXE hidden behind the encryption — anyone can encrypt to our public key, so the plaintext is hostile input. |
 
 Every rejection reaches the browser as the same `sso.failed`. The specific
 reason is written to the server log, and shown to an **admin** in the "test
@@ -342,18 +351,13 @@ how a validator gets taken apart.
 ### Dependency
 
 XML-DSig verification is **not** hand-rolled. It runs on
-[`robrichards/xmlseclibs`](https://github.com/robrichards/xmlseclibs) `^3.1` —
-the same primitive `simplesamlphp/saml2` and `onelogin/php-saml` build on,
-BSD-3, **zero transitive dependencies** (it only wants `ext-openssl`, already
-required). `simplesamlphp/saml2` was considered and rejected: it pulls a
-dependency tree an order of magnitude larger for protocol logic mad-dash has
-opinions about anyway (which element is signed, which key is trusted, how a
-failure is reported).
+[`goxmldsig`](https://github.com/russellhaering/goxmldsig), which returns what was signed,
+read again from the bytes whose digest was checked. mad-dash reads nothing else of the
+answer. `crewjam/saml` was considered and rejected: its clock and its tolerance are global,
+and here each organization has its own.
 
-Everything mad-dash *does* write itself is protocol policy — which element to
-verify, which key to trust, which algorithms to accept, which windows to
-enforce — because those are exactly the decisions a library leaves to the
-caller, and exactly the ones SAML deployments get wrong.
+What mad-dash writes itself is policy: which element has to be signed, which certificate
+is trusted, which algorithms are accepted, which dates are enforced.
 
 ---
 
@@ -364,9 +368,9 @@ caller, and exactly the ones SAML deployments get wrong.
 2. **From a shell**, when the studio itself is unreachable:
 
    ```bash
-   php artisan mad-dash:sso-disable                 # every organization
-   php artisan mad-dash:sso-disable --org=acme-bi   # one, by slug or ULID
-   php artisan mad-dash:sso-disable --list          # report, change nothing
+   laravel mad-dash:sso-disable                 # every organization
+   laravel mad-dash:sso-disable --org=acme-bi   # one, by its slug
+   laravel mad-dash:sso-disable --list          # only show which ones are on
    ```
 
    The command only ever **removes** a way in — it cannot create a login or
@@ -380,7 +384,7 @@ caller, and exactly the ones SAML deployments get wrong.
    ```
 3. **The last owner cannot be deprovisioned**, by SCIM or by anything else.
 
-`SsoAdminTest` pins 1 and 2; `ScimProvisioningTest` pins 3.
+`tests/feature/saml_test.go` pins 1 and 2; `tests/feature/scim_test.go` pins 3.
 
 ---
 
@@ -395,11 +399,12 @@ exact check that refused it.
 | Symptom | Usual cause |
 |---|---|
 | "audience does not include this service provider" | The Audience/Entity ID in your IdP does not match ours byte for byte. |
-| "Destination does not match the ACS URL" | `APP_URL` differs from the host the IdP posts to (often http vs https, or a trailing slash). |
-| "does not verify against any configured certificate" | The IdP rotated its signing certificate. Add the new one — both work at once. |
+| "the Response is for another address" | `APP_URL` differs from the host the IdP posts to (often http vs https, or a trailing slash). |
+| "is not of the identity provider" | The IdP rotated its signing certificate. Add the new one — both work at once. The end of the message says "Cert is not valid at this time" when the certificate here has expired: import the metadata again. |
 | "has expired" | Clock drift beyond the tolerance, or a very short assertion lifetime. |
-| "IdP-initiated login is disabled" | Somebody clicked the app tile in the IdP portal. Turn on *Allow provider-initiated sign-in*, or send them to the sign-in URL. |
-| "just-in-time provisioning is off and the account does not exist" | SCIM has not created them yet, or their address differs between the two systems. |
+| "this browser did not start signing in" | Somebody clicked the app tile in the IdP portal. Turn on *Allow provider-initiated sign-in*, or send them to the sign-in URL. |
+| "signing in does not add anybody" | SCIM has not created them yet, or their address differs between the two systems. |
+| "this address already has an account here" | The person uses mad-dash in another organization, or signed up alone. Invite them once; after they accept, SAML works. |
 | The account is deactivated | They were deprovisioned. Reactivate in the directory. |
 
 Configuration reference: [self-hosting.md → Single sign-on](self-hosting.md).
