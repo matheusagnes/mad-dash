@@ -575,7 +575,7 @@ func TestCopiesAreMadeWhenTheirHourComes(t *testing.T) {
 		AssertOutputContains("ok: " + s.dataset.ULID + " (6 rows)").AssertErrorOutputContains("Materialized 1 dataset(s), 1 failed.").
 		AssertErrorOutputMissing("no such table")
 	s.client.Command("mad-dash:materialize-datasets").AssertSuccessful().AssertErrorOutputContains("Materialized 0 dataset(s), 0 failed.")
-	s.client.Command("mad-dash:materialize-datasets --dataset="+s.dataset.ULID).AssertSuccessful().AssertErrorOutputContains("Materialized 1 dataset(s), 0 failed.")
+	s.client.Command("mad-dash:materialize-datasets --dataset=" + s.dataset.ULID).AssertSuccessful().AssertErrorOutputContains("Materialized 1 dataset(s), 0 failed.")
 
 	s.client.Command("mad-dash:refresh-rollups --dry-run").AssertSuccessful().AssertErrorOutputContains("1 rollup(s) due.")
 	s.client.Command("mad-dash:refresh-rollups").AssertSuccessful().AssertErrorOutputContains("Rebuilt 1 rollup(s), 0 failed, 0 orphan table(s) dropped.")
