@@ -223,8 +223,9 @@ Sem isso não há como saber se o Go está certo.
 | GO-011 | **Feito em 25/12/2026.** Go na frente, PHP atrás para rota não portada (só dev e CI): `MD_GO_FRONT=1 ./dev.sh` | P | As duas suítes de navegador passam pelo Go com zero rota portada, e rodam assim no CI |
 | GO-012 | **Feito em 25/12/2026.** Pacote `tenant`: sem organização no contexto a consulta para com erro, em vez de ler tudo como no PHP; um teste lê o código e barra outro caminho até tabela com organização | M | Teste de vazamento por HTTP nas rotas portadas. Os 73 usos de `withoutGlobalScope` são revisados na portagem de cada um: em Go viram `tenant.Unscoped` com o motivo escrito |
 | GO-013 | **Feito em 25/12/2026.** JSON canônico e hash iguais aos do PHP (`backend-go/engine/phpjson`) | P | Os 5.658 casos gravados batem, e 99,4% de 200 mil documentos aleatórios; o resto só tem chaves como `9`, `10` e `10+`, em que a ordem do PHP é circular |
-| GO-014 | **Feito em 25/12/2026.** Envelope de erro, 56 códigos, validação com os nomes de regra do PHP, papéis, tokens, cadastro, login, organizações, membros, grupos, `/health` e o executor que compara cada rota portada com o PHP | M | 93 casos gravados iguais em resposta, cabeçalhos e linhas do banco, em SQLite e PostgreSQL; token emitido por um vale no outro |
-| GO-016 | Convites (precisam do envio por SMTP), `/ready`, métricas e a edição da organização (precisa do cache de consultas) | M | Contrato dessas rotas passa |
+| GO-014 | **Feito em 25/12/2026.** Envelope de erro, 56 códigos, validação com os nomes de regra do PHP, papéis, tokens, cadastro, login, organizações, membros, grupos, `/health` e o executor que compara cada rota portada com o PHP | M | 101 casos gravados iguais em resposta, cabeçalhos e linhas do banco, em SQLite e PostgreSQL; token emitido por um vale no outro |
+| GO-016 | **Feito em 25/12/2026.** Convites, envio por SMTP (`backend-go/smtp`), fila em tabelas próprias, `/ready` e `MD_TRUSTED_PROXIES` | M | 149 casos gravados iguais em 23 rotas, em SQLite e PostgreSQL; um convite real sai da fila por um servidor SMTP com o mesmo HTML do PHP |
+| GO-017 | Métricas (os contadores nascem nas consultas, então junto do GO-032) e a edição da organização (precisa do cache de consultas) | M | Contrato dessas rotas passa |
 | GO-015 | **Feito em 25/12/2026.** Migrations: o PHP segue dono do esquema até o corte; o Go repete, com os mesmos nomes, os comandos que cada migration do PHP executa (`backend-go/database/record-migrations.sh`) | M | Banco novo criado pelo Go é idêntico ao do PHP em SQLite e PostgreSQL, e um banco do PHP não tem nada pendente. O CI compara a cada PR |
 
 ### Fase 2: motor (o risco técnico)
@@ -297,7 +298,7 @@ costuma falhar.
 | ID | Item | Esforço | Pronto quando |
 |---|---|---|---|
 | GO-080 | Imagem única em Go, compose, Helm, `dev.sh`, documentação | M | Instalação nova e atualização funcionam pelo guia |
-| GO-081 | Ensaio de atualização com cópia de banco real | M | Banco antigo sobe no Go; voltar atrás funciona |
+| GO-081 | Ensaio de atualização com cópia de banco real. O Go não lê a fila do PHP: esvaziar `jobs` antes de trocar | M | Banco antigo sobe no Go; voltar atrás funciona |
 | GO-082 | Remover `backend/` | P | Contrato, e2e e suíte Go verdes sem PHP na máquina |
 
 **Trava do corte:** só lançar com o framework na 1.0, ou com duas versões seguidas sem quebra no que

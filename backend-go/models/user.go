@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/hash"
 	"go.laravel.com/model"
 )
 
@@ -32,6 +33,14 @@ var _ auth.Authenticatable = User{}
 func (u User) AuthIdentifier() string    { return strconv.FormatInt(u.ID, 10) }
 func (u User) AuthPassword() string      { return u.Password }
 func (u User) AuthRememberToken() string { return "" }
+
+// SetPassword stores the hash of password. Bcrypt only looks at the first 72 bytes: PHP
+// accepts longer ones, and the framework refuses them.
+func (u *User) SetPassword(ctx context.Context, password string) (err error) {
+	u.Password, err = hash.Make(ctx, password[:min(len(password), hash.MaxBytes)])
+
+	return err
+}
 
 func (u *User) Creating(ctx context.Context) error {
 	u.ULID = newULID(ctx)

@@ -15,18 +15,12 @@ import (
 	"app/models"
 	"app/services"
 	"app/tenant"
-	"app/tokens"
 )
 
 // Demo keeps the visitors of a demonstration inside what it offers. It goes on every
-// route, after the user is known: one it does not name is closed to a visitor.
-type Demo struct {
-	// Guests is for the routes that do not ask who the user is.
-	Guests bool
-}
-
-// Open to anyone, even without a demonstration session.
-var demoPublic = []string{"v1.health"}
+// route but the probes, after the user is known: one it does not name is closed to a
+// visitor.
+type Demo struct{}
 
 // Open to a visitor. Before a route that stores something enters, the limits of
 // DemoSessionGuard in PHP have to come with it: body size and rows of each table.
@@ -44,24 +38,10 @@ func DemoSession(ctx context.Context) *models.DemoSession {
 	return session
 }
 
-func (m Demo) Handle(r *web.Request, next web.Next) *web.Response {
+func (Demo) Handle(r *web.Request, next web.Next) *web.Response {
 	enabled := services.From(r).Settings.Demo
-	var user *models.User
-	if !m.Guests {
-		user = r.User[models.User]()
-	} else if enabled {
-		// A visitor who tries to sign in learns that it is not possible, not that the
-		// demonstration is over.
-		var err error
-		if user, err = tokens.User(r); err != nil {
-			return web.Fail(err)
-		}
-	}
+	user := r.User[models.User]()
 	if !enabled && (user == nil || user.DemoExpiresAt == nil) {
-		return next(r)
-	}
-	route := r.Route().Name
-	if slices.Contains(demoPublic, route) {
 		return next(r)
 	}
 
@@ -77,7 +57,7 @@ func (m Demo) Handle(r *web.Request, next web.Next) *web.Response {
 	if err != nil || over(session.ExpiresAt) || user.CurrentOrganizationID == nil || session.OrganizationID != *user.CurrentOrganizationID {
 		return expired
 	}
-	if !slices.Contains(demoRoutes, route) {
+	if !slices.Contains(demoRoutes, r.Route().Name) {
 		return refuseDemo(http.StatusForbidden, api.AuthForbidden,
 			"This action is available in your own installation. The demo uses sample data only.", "demo_action_unavailable")
 	}

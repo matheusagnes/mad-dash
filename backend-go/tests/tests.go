@@ -47,13 +47,14 @@ func New(t testing.TB, variables map[string]string) *laraveltest.Client {
 
 func options(database string, variables map[string]string) laravel.Options {
 	return bootstrap.OptionsFrom(config.NewEnv(map[string]string{
-		"APP_ENV":       "testing",
-		"APP_KEY":       "base64:MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
-		"APP_URL":       "http://localhost",
-		"DATABASE_URL":  database,
-		"CACHE_STORE":   "array",
-		"MAIL_MAILER":   "array",
-		"BCRYPT_ROUNDS": "4",
+		"APP_ENV":          "testing",
+		"APP_KEY":          "base64:MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
+		"APP_URL":          "http://localhost",
+		"DATABASE_URL":     database,
+		"CACHE_STORE":      "array",
+		"QUEUE_CONNECTION": "sync",
+		"MAIL_MAILER":      "array",
+		"BCRYPT_ROUNDS":    "4",
 	}).With(variables))
 }
 

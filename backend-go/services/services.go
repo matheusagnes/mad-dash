@@ -9,10 +9,17 @@ import (
 
 type Services struct {
 	Settings Settings
+	// CacheStore is the name PHP gives to the cache in use.
+	CacheStore string
 }
 
 func New(env *config.Env, app *laravel.App) Services {
-	return Services{Settings: settings(env)}
+	store := env.String("CACHE_STORE")
+	if store == "memory" {
+		store = "array"
+	}
+
+	return Services{Settings: settings(env), CacheStore: store}
 }
 
 func From(ctx context.Context) *Services {
