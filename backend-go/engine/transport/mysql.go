@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/go-sql-driver/mysql"
@@ -70,19 +71,19 @@ type connectionMySQL interface {
 }
 
 func prepareMySQL(ctx context.Context, connection driver.Conn, readOnly bool, settings Settings) (driver.Conn, error) {
-	version, err := first(ctx, connection, "SELECT VERSION()")
+	server, err := first(ctx, connection, "SELECT VERSION(), CONNECTION_ID(), @@sql_mode")
 	if err != nil {
 		return nil, err
 	}
-	id, err := first(ctx, connection, "SELECT CONNECTION_ID()")
-	if err != nil {
-		return nil, err
-	}
+	version, id, modes := server[0], server[1], strings.Split(server[2], ",")
 	limit := fmt.Sprintf("SET SESSION max_execution_time = %d", settings.Statement.Milliseconds())
 	if strings.Contains(version, "MariaDB") {
 		limit = fmt.Sprintf("SET SESSION max_statement_time = %g", settings.Statement.Seconds())
 	}
 	statements := []string{limit}
+	if standard := slices.DeleteFunc(slices.Clone(modes), readsOtherStrings); len(standard) < len(modes) {
+		statements = append(statements, "SET SESSION sql_mode = '"+strings.Join(standard, ",")+"'")
+	}
 	if readOnly {
 		statements = append(statements, "SET SESSION TRANSACTION READ ONLY")
 	}
@@ -95,16 +96,31 @@ func prepareMySQL(ctx context.Context, connection driver.Conn, readOnly bool, se
 	return numberedMySQL{connection.(connectionMySQL), id}, nil
 }
 
-func first(ctx context.Context, connection driver.Conn, query string) (string, error) {
+// readsOtherStrings tells the modes that change where a string ends. The guard reads the
+// query before the server does, and both must see the same strings.
+func readsOtherStrings(mode string) bool {
+	switch mode {
+	case "NO_BACKSLASH_ESCAPES", "ANSI_QUOTES", "ANSI", "ORACLE", "MSSQL", "DB2", "MAXDB", "POSTGRESQL":
+		return true
+	}
+
+	return false
+}
+
+func first(ctx context.Context, connection driver.Conn, query string) ([]string, error) {
 	rows, err := connection.(driver.QueryerContext).QueryContext(ctx, query, nil)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	defer rows.Close()
 	row := make([]driver.Value, len(rows.Columns()))
 	if err := rows.Next(row); err != nil {
-		return "", err
+		return nil, err
+	}
+	texts := make([]string, len(row))
+	for i, value := range row {
+		texts[i] = fmt.Sprint(plain("", value))
 	}
 
-	return fmt.Sprint(plain("", row[0])), nil
+	return texts, nil
 }

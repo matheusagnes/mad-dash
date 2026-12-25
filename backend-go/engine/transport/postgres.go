@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -55,7 +56,7 @@ func openPostgres(source Source, settings Settings) (engine, error) {
 // run sends the query inside a transaction, all in one trip to the server. That way
 // nothing a query changes in the session, such as with set_config, reaches the next one,
 // and it works behind a PgBouncer that shares sessions.
-func (p *postgres) run(ctx context.Context, query string, args []any) (*Result, error) {
+func (p *postgres) run(ctx context.Context, query string, args []any, _ int) (*Result, error) {
 	values := make([][]byte, len(args))
 	for i, arg := range args {
 		text, err := text(arg)
@@ -64,18 +65,44 @@ func (p *postgres) run(ctx context.Context, query string, args []any) (*Result, 
 		}
 		values[i] = text
 	}
-	result, lost, err := p.once(ctx, query, values)
-	if lost {
-		// The others of the pool are from the same moment, and probably gone too.
-		p.pool.Reset()
-		result, _, err = p.once(ctx, query, values)
+	types := make([]uint32, len(args)) // zero lets the query give the type
+	for {
+		result, lost, err := p.once(ctx, query, values, types)
+		if lost {
+			// The others of the pool are from the same moment, and probably gone too.
+			p.pool.Reset()
+			result, _, err = p.once(ctx, query, values, types)
+		}
+		if !untyped(err, types) {
+			return result, err
+		}
 	}
+}
 
-	return result, err
+var parameterNumber = regexp.MustCompile(`\$([0-9]+)`)
+
+// untyped makes text of a parameter that nothing in the query gives a type to, such as the
+// first of "$1 IS NULL OR country = $2". It says whether there was one.
+func untyped(err error, types []uint32) bool {
+	refused := (*pgconn.PgError)(nil)
+	if !errors.As(err, &refused) || refused.Code != "42P18" {
+		return false
+	}
+	found := parameterNumber.FindStringSubmatch(refused.Message)
+	if found == nil {
+		return false
+	}
+	number, err := strconv.Atoi(found[1])
+	if err != nil || number < 1 || number > len(types) || types[number-1] != 0 {
+		return false
+	}
+	types[number-1] = pgtype.TextOID
+
+	return true
 }
 
 // once also says whether the connection was lost and the query can be sent again.
-func (p *postgres) once(ctx context.Context, query string, values [][]byte) (result *Result, lost bool, err error) {
+func (p *postgres) once(ctx context.Context, query string, values [][]byte, types []uint32) (result *Result, lost bool, err error) {
 	pooled, err := p.pool.Acquire(ctx)
 	if err != nil {
 		return nil, false, &ConnectError{err}
@@ -90,7 +117,9 @@ func (p *postgres) once(ctx context.Context, query string, values [][]byte) (res
 	batch := &pgconn.Batch{}
 	batch.ExecParams(begin, nil, nil, nil, nil)
 	batch.ExecParams("SET LOCAL statement_timeout = "+strconv.FormatInt(p.statement.Milliseconds(), 10), nil, nil, nil, nil)
-	batch.ExecParams(query, values, nil, nil, nil)
+	// The guard reads the query before the server does, and both must see the same strings.
+	batch.ExecParams("SET LOCAL standard_conforming_strings = on", nil, nil, nil, nil)
+	batch.ExecParams(query, values, types, nil, nil)
 	batch.ExecParams(end, nil, nil, nil, nil)
 
 	// The server stops the query first, and says why.
@@ -120,7 +149,7 @@ func (p *postgres) read(results *pgconn.MultiResultReader) (*Result, error) {
 	result := &Result{}
 	for statement := 0; results.NextResult(); statement++ {
 		reader := results.ResultReader()
-		if statement != 2 {
+		if statement != 3 {
 			continue
 		}
 		fields := reader.FieldDescriptions()

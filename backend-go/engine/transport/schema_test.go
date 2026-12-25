@@ -4,15 +4,58 @@ import (
 	"context"
 	"encoding/json/v2"
 	"fmt"
+	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 )
 
+func TestTheSchemaOfClickHouse(t *testing.T) {
+	source, ok := servers(t)["clickhouse"]
+	if !ok {
+		t.Skip("needs MD_TEST_CLICKHOUSE")
+	}
+	settings := quick
+	settings.Rows = 1 // is for the queries, not for this
+	pools := open(t, settings)
+	suffix := strconv.FormatInt(time.Now().UnixNano(), 36)
+	run(t, pools, source, "CREATE TABLE `a b"+suffix+"` (id Int64, city LowCardinality(Nullable(String))) ENGINE = MergeTree ORDER BY id")
+	run(t, pools, source, "CREATE VIEW v"+suffix+" AS SELECT id FROM `a b"+suffix+"`")
+	run(t, pools, source, "INSERT INTO `a b"+suffix+"` VALUES (1, 'x'), (2, NULL)")
+	t.Cleanup(func() {
+		NewPools(quick).Run(context.Background(), source, "DROP VIEW v"+suffix)
+		NewPools(quick).Run(context.Background(), source, "DROP TABLE `a b"+suffix+"`")
+	})
+
+	source.ReadOnly = true
+	schema, err := pools.Schema(t.Context(), source, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	two := int64(2)
+	id := Field{Name: "id", Type: "Int64"}
+	key := id
+	key.IsPrimary = true
+	for _, want := range []Table{
+		{Name: "a b" + suffix, Type: "table", RowCount: &two, Indexes: []Index{}, Columns: []Field{
+			key, {Name: "city", Type: "LowCardinality(Nullable(String))", AllowNull: true},
+		}},
+		{Name: "v" + suffix, Type: "view", Indexes: []Index{}, Columns: []Field{id}},
+	} {
+		if !slices.ContainsFunc(schema.Tables, func(table Table) bool { return reflect.DeepEqual(table, want) }) {
+			t.Errorf("%+v is not in %+v", want, schema.Tables)
+		}
+	}
+}
+
 func TestTheSchemaOfASource(t *testing.T) {
 	each(t, func(t *testing.T, source Source) {
 		pools := open(t, quick)
+		if source.Engine == ClickHouse {
+			t.Skip("it has no keys, and a test of its own")
+		}
 		suffix := strconv.FormatInt(time.Now().UnixNano(), 36)
 		quote := catalogs[source.Engine].identifier
 		parent, child, view := "a parent "+suffix, "b_child_"+suffix, "c_view_"+suffix

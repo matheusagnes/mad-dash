@@ -6,6 +6,7 @@ import (
 	"cmp"
 	"context"
 	"crypto/sha256"
+	"crypto/tls"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -17,32 +18,48 @@ import (
 
 // The engines this package connects to.
 const (
-	MySQL     = "mysql"
-	Postgres  = "pgsql"
-	SQLite    = "sqlite"
-	SQLServer = "sqlsrv"
+	MySQL      = "mysql"
+	Postgres   = "pgsql"
+	SQLite     = "sqlite"
+	SQLServer  = "sqlsrv"
+	ClickHouse = "clickhouse"
+	BigQuery   = "bigquery"
+	Snowflake  = "snowflake"
 )
 
 // Source is where a database is and how to enter.
 type Source struct {
 	Engine   string
-	Host     string
+	Host     string // the account for Snowflake
 	Port     int
-	Database string // the path of the file for SQLite
+	Database string // the path of the file for SQLite, the dataset for BigQuery
 	Username string
-	Password string
+	Password string // of the private key for Snowflake
 
-	// ReadOnly makes the database itself refuse to write, whatever the query says. SQL
-	// Server cannot: there, what a query writes is undone, unless the query commits. It
-	// needs the guard, and a login without the right to write.
+	// ReadOnly makes the database itself refuse to write, whatever the query says. Three
+	// cannot, and need the guard and a login without the right to write: in SQL Server
+	// what a query writes is undone, unless the query commits. BigQuery and Snowflake have
+	// nothing of the kind.
 	ReadOnly bool
 
-	// PlainText and AnyCertificate are for SQL Server, which is encrypted and checked
-	// unless told otherwise.
+	// PlainText and AnyCertificate are for SQL Server, and the first for ClickHouse too.
+	// They are encrypted and checked unless told otherwise.
 	PlainText      bool
 	AnyCertificate bool
 
 	SSH *SSH
+
+	// Credentials is the key file of the service account for BigQuery, and the private key
+	// for Snowflake.
+	Credentials string
+
+	Project  string // who pays in BigQuery: the project of the key file when empty
+	Location string // of the dataset in BigQuery
+	MaxBytes int64  // what one query may read in BigQuery, which charges for it
+
+	Schema    string // in Snowflake: PUBLIC when empty
+	Warehouse string // in Snowflake
+	Role      string // in Snowflake
 }
 
 // SSH is a server to go through. The private key is used when there is one.
@@ -66,11 +83,16 @@ type Settings struct {
 	Open      int           // connections to each source at the same time
 	Idle      time.Duration // how long a source nobody uses stays connected
 	Dial      DialFunc
+	// Rows is where ClickHouse, BigQuery and Snowflake stop sending. It is a second limit:
+	// each query has its own.
+	Rows int
+
+	certificates *tls.Config // of the servers of the tests
 }
 
 type Column struct {
 	Name string
-	Type string // as the database calls it, in upper case; empty when it does not say
+	Type string // as the database calls it; empty when it does not say
 }
 
 // Result has nil, bool, int64, float64 and string in its cells. Numbers that lose digits
@@ -100,7 +122,8 @@ var ErrTimeout = errors.New("the query took too long")
 
 // engine is one open source. Its methods may be called at the same time.
 type engine interface {
-	run(ctx context.Context, query string, args []any) (*Result, error)
+	// run may stop at a number of rows, when it is not zero.
+	run(ctx context.Context, query string, args []any, rows int) (*Result, error)
 	version(ctx context.Context) (string, error)
 	close()
 }
@@ -130,11 +153,16 @@ func NewPools(settings Settings) *Pools {
 }
 
 // Run sends one statement. Its placeholders are the ones of the database: $1 in
-// PostgreSQL, @p1 in SQL Server, ? in the others.
+// PostgreSQL, @p1 in SQL Server, {name:Type} with a sql.NamedArg in ClickHouse, ? in the
+// others.
 func (p *Pools) Run(ctx context.Context, source Source, query string, args ...any) (*Result, error) {
+	return p.run(ctx, source, query, args, p.settings.Rows)
+}
+
+func (p *Pools) run(ctx context.Context, source Source, query string, args []any, rows int) (*Result, error) {
 	var result *Result
 	err := p.use(source, func(open *pool) (err error) {
-		result, err = open.run(ctx, query, args)
+		result, err = open.run(ctx, query, args, rows)
 
 		return err
 	})
@@ -150,6 +178,17 @@ func (p *Pools) Explain(ctx context.Context, source Source, query string, args .
 		return &Result{}, nil
 	case SQLite:
 		return p.Run(ctx, source, "EXPLAIN QUERY PLAN "+query, args...)
+	case Snowflake:
+		return p.Run(ctx, source, "EXPLAIN USING TABULAR "+query, args...)
+	case BigQuery:
+		var result *Result
+		err := p.use(source, func(open *pool) (err error) {
+			result, err = open.engine.(*bigQuery).estimate(ctx, query, args)
+
+			return err
+		})
+
+		return result, err
 	default:
 		return p.Run(ctx, source, "EXPLAIN "+query, args...)
 	}
@@ -258,8 +297,8 @@ func (p *Pools) drop(key [sha256.Size]byte, open *pool) {
 func (p *Pools) connect(source Source) (*pool, error) {
 	settings, open := p.settings, &pool{}
 	if source.SSH != nil {
-		if source.Engine == SQLite {
-			return nil, errors.New("transport: a file cannot be behind an SSH tunnel")
+		if source.Engine == SQLite || source.Engine == BigQuery || source.Engine == Snowflake {
+			return nil, fmt.Errorf("transport: %s cannot be behind an SSH tunnel", source.Engine)
 		}
 		open.tunnel = &tunnel{server: *source.SSH, timeout: settings.Tunnel, dial: settings.Dial}
 		settings.Dial = open.tunnel.Dial
@@ -276,6 +315,12 @@ func (p *Pools) connect(source Source) (*pool, error) {
 		open.engine, err = openSQLite(source, settings)
 	case SQLServer:
 		open.engine, err = openSQLServer(source, settings)
+	case ClickHouse:
+		open.engine, err = openClickHouse(source, settings)
+	case BigQuery:
+		open.engine, err = openBigQuery(source, settings)
+	case Snowflake:
+		open.engine, err = openSnowflake(source, settings)
 	default:
 		err = fmt.Errorf("transport: %q is not a known engine", source.Engine)
 	}

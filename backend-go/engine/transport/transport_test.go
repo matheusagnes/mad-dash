@@ -25,6 +25,7 @@ func servers(t *testing.T) map[string]Source {
 	for name, server := range map[string]struct{ engine, variable string }{
 		"postgres": {Postgres, "MD_TEST_POSTGRES"}, "mysql": {MySQL, "MD_TEST_MYSQL"},
 		"mariadb": {MySQL, "MD_TEST_MARIADB"}, "sqlserver": {SQLServer, "MD_TEST_SQLSERVER"},
+		"clickhouse": {ClickHouse, "MD_TEST_CLICKHOUSE"},
 	} {
 		text := os.Getenv(server.variable)
 		if text == "" {
@@ -37,6 +38,7 @@ func servers(t *testing.T) map[string]Source {
 		source := Source{
 			Engine: server.engine, Host: address.Hostname(), Database: strings.Trim(address.Path, "/"),
 			Username: address.User.Username(), AnyCertificate: server.engine == SQLServer,
+			PlainText: address.Scheme == "http",
 		}
 		source.Password, _ = address.User.Password()
 		source.Port, _ = strconv.Atoi(address.Port())
@@ -78,7 +80,11 @@ func run(t *testing.T, pools *Pools, source Source, query string, args ...any) *
 func table(t *testing.T, pools *Pools, source Source, columns string) string {
 	t.Helper()
 	name := "t" + strconv.FormatInt(time.Now().UnixNano(), 36)
-	run(t, pools, source, "CREATE TABLE "+name+" ("+columns+")")
+	create := "CREATE TABLE " + name + " (" + columns + ")"
+	if source.Engine == ClickHouse {
+		create += " ENGINE = MergeTree ORDER BY tuple()"
+	}
+	run(t, pools, source, create)
 	t.Cleanup(func() { NewPools(quick).Run(context.Background(), source, "DROP TABLE "+name) })
 
 	return name
@@ -145,6 +151,21 @@ func TestCellsKeepWhatTheDatabaseWrote(t *testing.T) {
 			{"CAST('6F9619FF-8B86-D011-B42D-00C04FC964FF' AS uniqueidentifier)", "UNIQUEIDENTIFIER", "6F9619FF-8B86-D011-B42D-00C04FC964FF"},
 			{"CAST(NULL AS date)", "DATE", nil},
 		},
+		"clickhouse": {
+			{"toInt64(9007199254740993)", "Int64", int64(9007199254740993)},
+			{"toUInt64(18446744073709551615)", "UInt64", "18446744073709551615"},
+			{"toDecimal128('12345678901234567890.12', 2)", "Decimal(38, 2)", "12345678901234567890.12"},
+			{"toFloat32(0.1)", "Float32", 0.1},
+			{"toFloat64(2)", "Float64", 2.0},
+			{"nan", "Float64", "NaN"},
+			{"true", "Bool", true},
+			{"toLowCardinality(toNullable('ção'))", "LowCardinality(Nullable(String))", "ção"},
+			{"toDate('2026-12-25')", "Date", "2026-12-25"},
+			{"toDateTime64('2026-12-25 10:20:30.5', 1, 'UTC')", "DateTime64(1, 'UTC')", "2026-12-25 10:20:30.5"},
+			{"CAST(NULL, 'Nullable(Int8)')", "Nullable(Int8)", nil},
+			{"[1, 2]", "Array(UInt8)", "[1,2]"},
+			{"map('a', [1.5])", "Map(String, Array(Float64))", `{"a":[1.5]}`},
+		},
 		"sqlite": {
 			{"9007199254740993", "", int64(9007199254740993)},
 			{"0.1", "", 0.1},
@@ -186,6 +207,9 @@ func TestParametersAreValuesAndNeverSQL(t *testing.T) {
 	each(t, func(t *testing.T, source Source) {
 		pools := open(t, quick)
 		name := table(t, pools, source, "id INTEGER, label VARCHAR(80), day DATE")
+		if source.Engine == ClickHouse {
+			t.Skip("its parameters are in the next test")
+		}
 		insert := numbered(source.Engine, " VALUES (?, ?, ?)")
 		find := numbered(source.Engine, " WHERE label = ? AND id >= ? AND day > ?")
 		hostile := `'; DROP TABLE x; -- \' "ção"`
@@ -194,6 +218,67 @@ func TestParametersAreValuesAndNeverSQL(t *testing.T) {
 
 		got := run(t, pools, source, "SELECT id, label FROM "+name+find, hostile, 1, "2026-01-01").Rows
 		if !reflect.DeepEqual(got, [][]any{{int64(1), hostile}}) {
+			t.Errorf("got %v", got)
+		}
+	})
+}
+
+func TestTheParametersOfClickHouse(t *testing.T) {
+	source, ok := servers(t)["clickhouse"]
+	if !ok {
+		t.Skip("needs MD_TEST_CLICKHOUSE")
+	}
+	pools := open(t, quick)
+	hostile := `'; DROP TABLE x; -- "ção" & = + %41`
+	got := run(t, pools, source, "SELECT {a:String}, {b:Int64} + 1, {c:Nullable(String)}",
+		sql.Named("a", hostile), sql.Named("b", "41"), sql.Named("c", `\N`)).Rows
+	if !reflect.DeepEqual(got, [][]any{{hostile, int64(42), nil}}) {
+		t.Errorf("got %#v", got)
+	}
+	if _, err := pools.Run(t.Context(), source, "SELECT {a:String}", "x"); err == nil {
+		t.Error("a value without a name was accepted")
+	}
+}
+
+func TestAParameterNothingGivesATypeTo(t *testing.T) {
+	source, ok := servers(t)["postgres"]
+	if !ok {
+		t.Skip("needs MD_TEST_POSTGRES")
+	}
+	pools := open(t, quick)
+	query := "SELECT n FROM generate_series(1, 3) n WHERE ($1 IS NULL OR n = $2) AND ($3 IS NULL OR n < $4) ORDER BY n"
+	for _, c := range []struct {
+		args []any
+		want [][]any
+	}{
+		{[]any{nil, nil, nil, nil}, [][]any{{int64(1)}, {int64(2)}, {int64(3)}}},
+		{[]any{2, 2, nil, nil}, [][]any{{int64(2)}}},
+		{[]any{nil, nil, "3", "3"}, [][]any{{int64(1)}, {int64(2)}}},
+	} {
+		if got := run(t, pools, source, query, c.args...).Rows; !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%v gave %v, want %v", c.args, got, c.want)
+		}
+	}
+}
+
+func TestStringsAreReadAsTheGuardReadsThem(t *testing.T) {
+	each(t, func(t *testing.T, source Source) {
+		pools := open(t, quick)
+		var query string
+		switch source.Engine {
+		case Postgres:
+			run(t, pools, source, "ALTER ROLE CURRENT_USER SET standard_conforming_strings = off")
+			defer run(t, pools, source, "ALTER ROLE CURRENT_USER RESET standard_conforming_strings")
+			query = `SELECT 'a\'`
+		case MySQL:
+			was := run(t, pools, source, "SELECT @@GLOBAL.sql_mode").Rows[0][0].(string)
+			run(t, pools, source, "SET GLOBAL sql_mode = 'ANSI,NO_BACKSLASH_ESCAPES'")
+			defer run(t, pools, source, "SET GLOBAL sql_mode = '"+was+"'")
+			query = `SELECT "a\\"`
+		default:
+			t.Skip("nothing changes how it reads them")
+		}
+		if got := run(t, open(t, quick), source, query).Rows[0][0]; got != `a\` {
 			t.Errorf("got %v", got)
 		}
 	})
@@ -282,10 +367,11 @@ func TestAReadOnlySourceCannotBeOpenedByAStatement(t *testing.T) {
 // slow never ends by itself in the time of a test. Alone in a query, the SLEEP of MySQL
 // answers 1 when it is interrupted, and nobody could tell.
 var slow = map[string]string{
-	Postgres:  "SELECT pg_sleep(30)",
-	MySQL:     "SELECT 1 FROM (SELECT 1 AS a) t WHERE SLEEP(30)",
-	SQLServer: "WAITFOR DELAY '00:00:30'",
-	SQLite:    "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT count(*) FROM n",
+	Postgres:   "SELECT pg_sleep(30)",
+	MySQL:      "SELECT 1 FROM (SELECT 1 AS a) t WHERE SLEEP(30)",
+	SQLServer:  "WAITFOR DELAY '00:00:30'",
+	ClickHouse: "SELECT sum(cityHash64(number)) FROM numbers(1000000000000)",
+	SQLite:     "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT count(*) FROM n",
 }
 
 func TestASlowQueryIsStopped(t *testing.T) {
@@ -307,6 +393,7 @@ func TestASlowQueryIsStopped(t *testing.T) {
 
 func TestAQueryNobodyWaitsForIsStopped(t *testing.T) {
 	each(t, func(t *testing.T, source Source) {
+		source.ReadOnly = true // ClickHouse only stops what does not write
 		pools := open(t, quick)
 		ctx, cancel := context.WithTimeout(t.Context(), 300*time.Millisecond)
 		defer cancel()
@@ -323,11 +410,16 @@ func TestAQueryNobodyWaitsForIsStopped(t *testing.T) {
 
 		// Nor does it go on in the server.
 		running, ok := map[string]string{
-			Postgres:  "SELECT count(*) FROM pg_stat_activity WHERE state = 'active' AND query = ?",
-			MySQL:     "SELECT count(*) FROM information_schema.processlist WHERE info = ?",
-			SQLServer: "SELECT count(*) FROM sys.dm_exec_requests r CROSS APPLY sys.dm_exec_sql_text(r.sql_handle) t WHERE t.text = ?",
+			Postgres:   "SELECT count(*) FROM pg_stat_activity WHERE state = 'active' AND query = ?",
+			MySQL:      "SELECT count(*) FROM information_schema.processlist WHERE info = ?",
+			ClickHouse: "SELECT count() FROM system.processes WHERE startsWith(query, {q:String})",
+			SQLServer:  "SELECT count(*) FROM sys.dm_exec_requests r CROSS APPLY sys.dm_exec_sql_text(r.sql_handle) t WHERE t.text = ?",
 		}[source.Engine]
-		for ok && run(t, pools, source, numbered(source.Engine, running), abandoned).Rows[0][0] != int64(0) {
+		var argument any = abandoned
+		if source.Engine == ClickHouse {
+			argument = sql.Named("q", abandoned)
+		}
+		for ok && run(t, pools, source, numbered(source.Engine, running), argument).Rows[0][0] != int64(0) {
 			if time.Since(started) > 3*time.Second {
 				t.Fatal("the server is still running it")
 			}
@@ -355,7 +447,7 @@ func TestAConnectionTheDatabaseClosedIsReplaced(t *testing.T) {
 			id := run(t, pools, source, "SELECT CAST(@@SPID AS bigint)").Rows[0][0]
 			run(t, other, writable, "KILL "+strconv.FormatInt(id.(int64), 10))
 		default:
-			t.Skip("a file has no connection to lose")
+			t.Skip("it has no session to lose")
 		}
 		time.Sleep(50 * time.Millisecond)
 		run(t, pools, source, "SELECT 1")

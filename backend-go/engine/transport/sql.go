@@ -71,7 +71,7 @@ func (p *prepared) Connect(ctx context.Context) (driver.Conn, error) {
 	return connection, nil
 }
 
-func (s *standard) run(ctx context.Context, query string, args []any) (*Result, error) {
+func (s *standard) run(ctx context.Context, query string, args []any, _ int) (*Result, error) {
 	result, err := s.once(ctx, query, args)
 	// The database had closed the connection, and the query did not run. Every other
 	// one of the pool may be gone too.
@@ -157,7 +157,7 @@ func (s *standard) read(ctx context.Context, connection *sql.Conn, query string,
 }
 
 func (s *standard) version(ctx context.Context) (string, error) {
-	result, err := s.run(ctx, s.versionQuery, nil)
+	result, err := s.run(ctx, s.versionQuery, nil, 0)
 	if err != nil || len(result.Rows) == 0 {
 		return "", err
 	}

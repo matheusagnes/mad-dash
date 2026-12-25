@@ -51,6 +51,12 @@ type catalog struct {
 	foreign string // table, column, other table, other column
 	indexes string // table, name, whether it is unique, column
 	quote   [2]string
+
+	// rows has table and number, where the list of tables cannot say it.
+	rows string
+	// counted: the database keeps the number of rows, and counting them again is slow or
+	// charged. The types of these are written in more than one case.
+	counted bool
 }
 
 var catalogs = map[string]catalog{
@@ -144,6 +150,65 @@ var catalogs = map[string]catalog{
 			ORDER BY i.name, k.key_ordinal`,
 		quote: [2]string{"[", "]"},
 	},
+	// These three have no keys that they enforce, nor indexes.
+	ClickHouse: {
+		tables: `SELECT name, engine LIKE '%View%', total_rows
+			FROM system.tables WHERE database = currentDatabase() ORDER BY name`,
+		columns: `SELECT table, name, type, type LIKE '%Nullable(%'
+			FROM system.columns WHERE database = currentDatabase() ORDER BY table, position`,
+		primary: `SELECT table, name
+			FROM system.columns WHERE database = currentDatabase() AND is_in_primary_key`,
+		counted: true,
+	},
+	BigQuery: {
+		tables: "SELECT table_name, table_type LIKE '%VIEW%', NULL FROM {dataset}.INFORMATION_SCHEMA.TABLES ORDER BY table_name",
+		columns: `SELECT table_name, column_name, data_type, is_nullable = 'YES'
+			FROM {dataset}.INFORMATION_SCHEMA.COLUMNS ORDER BY table_name, ordinal_position`,
+		rows: `SELECT table_name, total_rows
+			FROM {region}.INFORMATION_SCHEMA.TABLE_STORAGE WHERE table_schema = {name}`,
+		counted: true,
+	},
+	Snowflake: {
+		tables: `SELECT table_name, table_type LIKE '%VIEW%', row_count
+			FROM {database}.INFORMATION_SCHEMA.TABLES WHERE table_schema = {name} ORDER BY table_name`,
+		columns: `SELECT table_name, column_name, data_type, is_nullable = 'YES'
+			FROM {database}.INFORMATION_SCHEMA.COLUMNS WHERE table_schema = {name} ORDER BY table_name, ordinal_position`,
+		counted: true,
+	},
+}
+
+// catalog has the questions with the names of the source in them.
+func (p *Pools) catalog(source Source) (questions catalog, err error) {
+	questions, ok := catalogs[source.Engine]
+	if !ok {
+		return questions, fmt.Errorf("transport: %q is not a known engine", source.Engine)
+	}
+	names := []string{}
+	err = p.use(source, func(open *pool) error {
+		switch engine := open.engine.(type) {
+		case *bigQuery:
+			// These are only letters, digits, and - _ . and :
+			names = []string{
+				"{dataset}", "`" + engine.source.Project + "`.`" + source.Database + "`",
+				"{region}", "`" + engine.source.Project + "`.`region-" + strings.ToLower(source.Location) + "`",
+				"{name}", "'" + source.Database + "'",
+			}
+			if source.Location == "" {
+				questions.rows = ""
+			}
+		case *snowflake:
+			names = []string{
+				"{database}", `"` + strings.ReplaceAll(engine.context["database"], `"`, `""`) + `"`,
+				"{name}", "'" + strings.NewReplacer(`\`, `\\`, `'`, `''`).Replace(engine.context["schema"]) + "'",
+			}
+		}
+
+		return nil
+	})
+	fill := strings.NewReplacer(names...)
+	questions.tables, questions.columns, questions.rows = fill.Replace(questions.tables), fill.Replace(questions.columns), fill.Replace(questions.rows)
+
+	return questions, err
 }
 
 // countUpTo is where counting the rows one by one gives way to the estimate.
@@ -152,15 +217,15 @@ const countUpTo = 1_000_000
 // Schema describes the tables and views of the source's own schema. Rows are only counted
 // when asked.
 func (p *Pools) Schema(ctx context.Context, source Source, counts bool) (*Schema, error) {
-	questions, ok := catalogs[source.Engine]
-	if !ok {
-		return nil, fmt.Errorf("transport: %q is not a known engine", source.Engine)
-	}
-	tables, err := p.Run(ctx, source, questions.tables)
+	questions, err := p.catalog(source)
 	if err != nil {
 		return nil, err
 	}
-	columns, err := p.Run(ctx, source, questions.columns)
+	tables, err := p.run(ctx, source, questions.tables, nil, 0)
+	if err != nil {
+		return nil, err
+	}
+	columns, err := p.run(ctx, source, questions.columns, nil, 0)
 	if err != nil {
 		return nil, err
 	}
@@ -181,7 +246,10 @@ func (p *Pools) Schema(ctx context.Context, source Source, counts bool) (*Schema
 	}
 	for _, row := range columns.Rows {
 		if table := named[name(row[0])]; table != nil {
-			kind := cmp.Or(strings.ToUpper(name(row[2])), "TEXT")
+			kind := cmp.Or(name(row[2]), "TEXT")
+			if !questions.counted {
+				kind = strings.ToUpper(kind)
+			}
 			table.Columns = append(table.Columns, Field{Name: name(row[1]), Type: kind, AllowNull: yes(row[3])})
 		}
 	}
@@ -199,7 +267,10 @@ func (p *Pools) Schema(ctx context.Context, source Source, counts bool) (*Schema
 // are useful without it.
 func (p *Pools) describeKeys(ctx context.Context, source Source, questions catalog, named map[string]*Table) error {
 	ask := func(question string, take func(table *Table, row []any)) {
-		result, err := p.Run(ctx, source, question)
+		if question == "" {
+			return
+		}
+		result, err := p.run(ctx, source, question, nil, 0)
 		if err != nil {
 			return
 		}
@@ -232,6 +303,11 @@ func (p *Pools) describeKeys(ctx context.Context, source Source, questions catal
 }
 
 func (p *Pools) count(ctx context.Context, source Source, questions catalog, tables []Table, estimates []*int64) {
+	if questions.counted {
+		p.takeCounts(ctx, source, questions, tables, estimates)
+
+		return
+	}
 	var group sync.WaitGroup
 	free := make(chan struct{}, p.settings.Open)
 	for i := range tables {
@@ -256,6 +332,25 @@ func (p *Pools) count(ctx context.Context, source Source, questions catalog, tab
 		})
 	}
 	group.Wait()
+}
+
+// takeCounts leaves out the numbers that the user of the source may not see.
+func (p *Pools) takeCounts(ctx context.Context, source Source, questions catalog, tables []Table, estimates []*int64) {
+	numbers := map[string]*int64{}
+	if questions.rows != "" {
+		if result, err := p.run(ctx, source, questions.rows, nil, 0); err == nil {
+			for _, row := range result.Rows {
+				if number, ok := row[1].(int64); ok {
+					numbers[name(row[0])] = &number
+				}
+			}
+		}
+	}
+	for i := range tables {
+		if tables[i].Type == "table" {
+			tables[i].RowCount = cmp.Or(estimates[i], numbers[tables[i].Name])
+		}
+	}
 }
 
 func (c catalog) identifier(name string) string {
