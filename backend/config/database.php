@@ -38,10 +38,15 @@ return [
             'database' => env('DB_DATABASE', database_path('database.sqlite')),
             'prefix' => '',
             'foreign_key_constraints' => env('DB_FOREIGN_KEYS', true),
-            'busy_timeout' => null,
+            // Parallel widget renders all write to this one file (throttle
+            // counter, result cache, audit). Wait for the lock instead of
+            // answering 500, and take it when the transaction STARTS: a
+            // deferred transaction that reads and then writes is refused at
+            // once under contention, whatever the timeout says.
+            'busy_timeout' => (int) env('DB_BUSY_TIMEOUT', 5000),
             'journal_mode' => null,
             'synchronous' => null,
-            'transaction_mode' => 'DEFERRED',
+            'transaction_mode' => 'IMMEDIATE',
         ],
 
         'mysql' => [
