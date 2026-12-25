@@ -17,6 +17,7 @@ import (
 	"app/api"
 	"app/commands"
 	"app/database/migrations"
+	"app/database/seeders"
 	"app/jobs"
 	"app/lang"
 	"app/resources"
@@ -51,6 +52,7 @@ func OptionsFrom(installation *config.Env) laravel.Options {
 
 		Drivers:    []db.Driver{postgres.Driver, sqlite.Driver},
 		Migrations: migrations.All,
+		Seeders:    seeders.All,
 		Mailers:    map[string]mail.Transport{"smtp": smtp.FromEnv(env)},
 		Views:      resources.Views,
 

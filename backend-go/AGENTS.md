@@ -56,6 +56,7 @@ The rewrite of `../backend` (PHP), in progress. Plan and reasons:
 - `mails/`, `resources/views/mails/`: the emails. `smtp/` delivers them.
 - `input/`, `api/`: what comes in and what goes out, in the shapes of PHP.
 - `solutions/`: dashboards in a file, with everything they need, for another organization.
+- `database/seeders/`: the content to develop and test with, as solution packages.
 - `demos/`: the organizations of the public demonstration, one for each visitor.
 - `onboarding/`: the first steps of a member. `samples/`: the example of a small business.
 - `uploads/`: tables made of the spreadsheets that people send, which `engine/intake` reads.
@@ -79,6 +80,9 @@ The rewrite of `../backend` (PHP), in progress. Plan and reasons:
 - `MD_GO_FRONT=1 ../dev.sh`: the whole product, with this server in front of PHP.
 - `database/record-migrations.sh`: after a PHP migration changes, record it for Go. A
   table only Go uses goes in `database/migrations/own.go`.
+- `./app.sh <command>`: a command of the application, on the database of `../backend/.env`.
+  `db:seed demo` makes what the browser tests expect, and `db:seed showcase` the dashboard
+  to show the product with. Their password is public.
 - `./front.sh <port> <php-url>`: only this server, in front of a running PHP.
 
 ## Conventions

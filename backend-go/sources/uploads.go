@@ -25,6 +25,11 @@ func (d *Databases) SampleFile(ctx context.Context) string {
 	return filepath.Join(filepath.Dir(d.settings.Uploads), "samples", "org_"+strings.ToLower(tenant.Organization(ctx).ULID)+".sqlite")
 }
 
+// DemoFile is the database of the organization that the seeders make.
+func (d *Databases) DemoFile() string {
+	return filepath.Join(filepath.Dir(d.settings.Uploads), "demo", "sales.sqlite")
+}
+
 // AllowsFiles tells whether this installation reads SQLite files at all.
 func (d *Databases) AllowsFiles() bool { return d.settings.AllowSQLite }
 

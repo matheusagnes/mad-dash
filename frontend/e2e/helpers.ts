@@ -1,5 +1,5 @@
 // Shared helpers for the e2e suite. Prerequisites: backend on :8000, migrated
-// and seeded with DemoSeeder (see playwright.config.ts header comment).
+// and seeded with the demo content (see playwright.config.ts header comment).
 //
 // Auth budget: the backend throttles auth endpoints at 5/min per IP (md-auth).
 // global-setup.ts mints the demo token ONCE per run (cached in e2e/.auth/,
@@ -26,7 +26,7 @@ export async function useEnglishLocale(page: Page): Promise<void> {
   });
 }
 
-/** UI login with the DemoSeeder credentials; lands on /dashboards. */
+/** UI login with the credentials of the demo content; lands on /dashboards. */
 export async function loginAsDemo(page: Page): Promise<void> {
   await page.goto('/login');
   await page.locator('input[type="email"]').fill(DEMO_EMAIL);
@@ -46,7 +46,7 @@ export async function demoToken(request: APIRequestContext): Promise<string> {
   const response = await request.post('/api/v1/auth/login', {
     data: { email: DEMO_EMAIL, password: DEMO_PASSWORD },
   });
-  expect(response.ok(), 'demo login failed — is the backend seeded with DemoSeeder?').toBe(true);
+  expect(response.ok(), 'demo login failed — did you run backend-go/app.sh db:seed demo?').toBe(true);
   const { token } = ((await response.json()) as { data: { token: string } }).data;
   writeCachedToken(token);
 

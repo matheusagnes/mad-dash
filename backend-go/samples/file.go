@@ -37,9 +37,9 @@ var tables = []struct {
 	},
 }
 
-// write makes the database of an example. Nobody finds half of one: it gets its name when it
-// is ready.
-func write(ctx context.Context, path string) error {
+// Write makes a database of SQLite. Nobody finds half of one: it gets its name when it is
+// ready.
+func Write(ctx context.Context, path string, fill func(context.Context, *sql.Tx) error) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
@@ -49,14 +49,14 @@ func write(ctx context.Context, path string) error {
 	}
 	draft.Close()
 	defer os.Remove(draft.Name())
-	if err := fill(ctx, draft.Name()); err != nil {
+	if err := filled(ctx, draft.Name(), fill); err != nil {
 		return err
 	}
 
 	return os.Rename(draft.Name(), path)
 }
 
-func fill(ctx context.Context, path string) error {
+func filled(ctx context.Context, path string, fill func(context.Context, *sql.Tx) error) error {
 	db, err := sql.Open("sqlite", path)
 	if err != nil {
 		return err
@@ -67,6 +67,17 @@ func fill(ctx context.Context, path string) error {
 		return err
 	}
 	defer tx.Rollback()
+	if err := fill(ctx, tx); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+
+	return db.Close()
+}
+
+func example(ctx context.Context, tx *sql.Tx) error {
 	for _, table := range tables {
 		if _, err := tx.ExecContext(ctx, table.create); err != nil {
 			return err
@@ -85,9 +96,6 @@ func fill(ctx context.Context, path string) error {
 			}
 		}
 	}
-	if err := tx.Commit(); err != nil {
-		return err
-	}
 
-	return db.Close()
+	return nil
 }

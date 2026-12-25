@@ -1,0 +1,619 @@
+{
+  "format": "mad-dash.solution",
+  "version": 1,
+  "key": "demo",
+  "name": "Demo",
+  "sources": [
+    {
+      "key": "sales",
+      "name": "Demo Sales (SQLite)",
+      "engine": "sqlite"
+    }
+  ],
+  "models": [
+    {
+      "key": "sales",
+      "name": "Sales",
+      "description": "Semantic model over the demo sales database: orders joined to customers, with a tax-inclusive calculated total and paid-revenue metrics.",
+      "source": "sales",
+      "definition": {
+        "primary": "o",
+        "tables": [
+          {
+            "alias": "o",
+            "name": "orders"
+          },
+          {
+            "alias": "c",
+            "name": "customers"
+          }
+        ],
+        "joins": [
+          {
+            "left": "o",
+            "right": "c",
+            "type": "left",
+            "on": [
+              {
+                "left": "customer_id",
+                "right": "id"
+              }
+            ]
+          }
+        ],
+        "fields": [
+          {
+            "name": "order_date",
+            "label": "Order date",
+            "type": "date",
+            "table": "o",
+            "column": "created_at"
+          },
+          {
+            "name": "status",
+            "label": "Status",
+            "type": "string",
+            "table": "o",
+            "column": "status"
+          },
+          {
+            "name": "total",
+            "label": "Total",
+            "type": "number",
+            "table": "o",
+            "column": "total"
+          },
+          {
+            "name": "customer_id",
+            "label": "Customer id",
+            "type": "number",
+            "table": "o",
+            "column": "customer_id"
+          },
+          {
+            "name": "customer_name",
+            "label": "Customer",
+            "type": "string",
+            "table": "c",
+            "column": "name"
+          },
+          {
+            "name": "country",
+            "label": "Country",
+            "type": "string",
+            "table": "c",
+            "column": "country"
+          },
+          {
+            "name": "city",
+            "label": "City",
+            "type": "string",
+            "table": "c",
+            "column": "city"
+          },
+          {
+            "name": "total_with_tax",
+            "label": "Total with tax",
+            "type": "number",
+            "expression": "total * 1.1"
+          }
+        ],
+        "metrics": [
+          {
+            "name": "revenue",
+            "label": "Revenue",
+            "agg": "sum",
+            "field": "total",
+            "filter": [
+              {
+                "field": "status",
+                "op": "=",
+                "value": "paid"
+              }
+            ]
+          },
+          {
+            "name": "orders",
+            "label": "Orders",
+            "agg": "count",
+            "field": "*"
+          },
+          {
+            "name": "buyers",
+            "label": "Buyers",
+            "agg": "countDistinct",
+            "field": "customer_id"
+          }
+        ]
+      },
+      "status": "active"
+    },
+    {
+      "key": "paid-orders-sql",
+      "name": "Paid orders (SQL)",
+      "description": "SQL-based dataset: paid orders joined to customers via a raw SELECT, with an optional country param.",
+      "source": "sales",
+      "definition": {
+        "base": "sql",
+        "sql": "SELECT o.id AS id, o.total AS total, o.created_at AS created_at, c.country AS country\nFROM orders o JOIN customers c ON c.id = o.customer_id\nWHERE o.status = 'paid' AND (:country IS NULL OR c.country = :country)",
+        "params": [
+          {
+            "name": "country",
+            "type": "string",
+            "default": null,
+            "required": false
+          }
+        ],
+        "fields": [
+          {
+            "name": "id",
+            "label": "Order id",
+            "type": "number",
+            "column": "id"
+          },
+          {
+            "name": "total",
+            "label": "Total",
+            "type": "number",
+            "column": "total"
+          },
+          {
+            "name": "created_at",
+            "label": "Order date",
+            "type": "date",
+            "column": "created_at"
+          },
+          {
+            "name": "country",
+            "label": "Country",
+            "type": "string",
+            "column": "country"
+          }
+        ],
+        "metrics": [
+          {
+            "name": "revenue",
+            "label": "Revenue",
+            "agg": "sum",
+            "field": "total"
+          }
+        ]
+      },
+      "status": "active"
+    }
+  ],
+  "widgets": [
+    {
+      "key": "kpis",
+      "name": "Sales KPIs",
+      "description": null,
+      "source": "sales",
+      "model": null,
+      "kind": "sql",
+      "spec": {
+        "sql": "SELECT round(sum(o.total), 2) AS revenue, count(*) AS orders, round(avg(o.total), 2) AS avg_ticket\nFROM orders o JOIN customers c ON c.id = o.customer_id\nWHERE o.status = 'paid' AND (:country IS NULL OR c.country = :country)",
+        "params": [
+          {
+            "name": "country",
+            "label": "Country",
+            "kind": "select",
+            "type": "string",
+            "options": [
+              "BR",
+              "US",
+              "PT",
+              "DE",
+              "AR"
+            ],
+            "required": false
+          }
+        ],
+        "map": {
+          "items": [
+            {
+              "label": "Revenue",
+              "col": "revenue"
+            },
+            {
+              "label": "Paid orders",
+              "col": "orders"
+            },
+            {
+              "label": "Avg ticket",
+              "col": "avg_ticket"
+            }
+          ]
+        },
+        "display": {
+          "type": "kpis",
+          "style": {
+            "title": "Overview"
+          }
+        }
+      }
+    },
+    {
+      "key": "revenue",
+      "name": "Revenue by month",
+      "description": null,
+      "source": "sales",
+      "model": null,
+      "kind": "sql",
+      "spec": {
+        "sql": "SELECT strftime('%Y-%m', o.created_at) AS month, round(sum(o.total), 2) AS revenue\nFROM orders o JOIN customers c ON c.id = o.customer_id\nWHERE o.status = 'paid' AND (:country IS NULL OR c.country = :country)\nGROUP BY 1 ORDER BY 1",
+        "params": [
+          {
+            "name": "country",
+            "label": "Country",
+            "kind": "select",
+            "type": "string",
+            "options": [
+              "BR",
+              "US",
+              "PT",
+              "DE",
+              "AR"
+            ],
+            "required": false
+          }
+        ],
+        "map": {
+          "xCol": "month",
+          "series": [
+            {
+              "name": "Revenue",
+              "col": "revenue",
+              "area": true
+            }
+          ]
+        },
+        "display": {
+          "type": "area",
+          "style": {
+            "title": "Revenue by month"
+          }
+        }
+      }
+    },
+    {
+      "key": "countries",
+      "name": "Revenue by country",
+      "description": null,
+      "source": "sales",
+      "model": null,
+      "kind": "sql",
+      "spec": {
+        "sql": "SELECT c.country AS country, round(sum(o.total), 2) AS revenue\nFROM orders o JOIN customers c ON c.id = o.customer_id\nWHERE o.status = 'paid'\nGROUP BY 1 ORDER BY 2 DESC",
+        "params": [],
+        "map": {
+          "labelCol": "country",
+          "valueCol": "revenue"
+        },
+        "display": {
+          "type": "bar",
+          "style": {
+            "title": "Revenue by country"
+          },
+          "drill": {
+            "enabled": true,
+            "mode": "filter",
+            "emit": [
+              {
+                "from": "country",
+                "as": "country"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "key": "status",
+      "name": "Orders by status",
+      "description": null,
+      "source": "sales",
+      "model": null,
+      "kind": "sql",
+      "spec": {
+        "sql": "SELECT o.status AS status, count(*) AS orders\nFROM orders o JOIN customers c ON c.id = o.customer_id\nWHERE (:country IS NULL OR c.country = :country)\nGROUP BY 1 ORDER BY 2 DESC",
+        "params": [
+          {
+            "name": "country",
+            "label": "Country",
+            "kind": "select",
+            "type": "string",
+            "options": [
+              "BR",
+              "US",
+              "PT",
+              "DE",
+              "AR"
+            ],
+            "required": false
+          }
+        ],
+        "map": {
+          "labelCol": "status",
+          "valueCol": "orders"
+        },
+        "display": {
+          "type": "donut",
+          "style": {
+            "title": "Orders by status"
+          }
+        }
+      }
+    },
+    {
+      "key": "top",
+      "name": "Top customers",
+      "description": null,
+      "source": "sales",
+      "model": null,
+      "kind": "sql",
+      "spec": {
+        "sql": "SELECT c.name AS customer, c.country AS country, round(sum(o.total), 2) AS revenue, count(*) AS orders\nFROM orders o JOIN customers c ON c.id = o.customer_id\nWHERE o.status = 'paid' AND (:country IS NULL OR c.country = :country)\nGROUP BY c.id ORDER BY revenue DESC LIMIT 15",
+        "params": [
+          {
+            "name": "country",
+            "label": "Country",
+            "kind": "select",
+            "type": "string",
+            "options": [
+              "BR",
+              "US",
+              "PT",
+              "DE",
+              "AR"
+            ],
+            "required": false
+          }
+        ],
+        "map": {},
+        "display": {
+          "type": "table",
+          "style": {
+            "title": "Top customers"
+          },
+          "drill": {
+            "enabled": true,
+            "mode": "dashboard",
+            "emit": [
+              {
+                "from": "customer",
+                "as": "customer"
+              }
+            ],
+            "target": {
+              "dashboard": "customer-detail",
+              "params": {
+                "customer": "{{customer}}"
+              }
+            }
+          }
+        },
+        "limit": 15
+      }
+    },
+    {
+      "key": "model",
+      "name": "Revenue by country (model)",
+      "description": null,
+      "source": "sales",
+      "model": "sales",
+      "kind": "model",
+      "spec": {
+        "query": {
+          "dimensions": [
+            {
+              "field": "country"
+            }
+          ],
+          "metrics": [
+            "revenue"
+          ],
+          "orderBy": [
+            {
+              "ref": "revenue",
+              "dir": "desc"
+            }
+          ]
+        },
+        "params": [],
+        "map": {
+          "labelCol": "country",
+          "valueCol": "revenue"
+        },
+        "display": {
+          "type": "bar",
+          "style": {
+            "title": "Revenue by country (model)"
+          }
+        }
+      }
+    },
+    {
+      "key": "pivot",
+      "name": "Revenue by country × quarter",
+      "description": null,
+      "source": "sales",
+      "model": "sales",
+      "kind": "pivot",
+      "spec": {
+        "pivot": {
+          "rows": [
+            {
+              "field": "country"
+            }
+          ],
+          "cols": [
+            {
+              "field": "order_date",
+              "bucket": "quarter"
+            }
+          ],
+          "values": [
+            {
+              "metric": "revenue"
+            }
+          ],
+          "options": {
+            "rowTotals": true,
+            "colTotals": true,
+            "grandTotal": true
+          }
+        },
+        "params": [],
+        "display": {
+          "style": {
+            "title": "Revenue by country × quarter"
+          }
+        }
+      }
+    },
+    {
+      "key": "customer-orders",
+      "name": "Customer orders",
+      "description": null,
+      "source": "sales",
+      "model": null,
+      "kind": "sql",
+      "spec": {
+        "sql": "SELECT o.created_at AS date, o.status AS status, round(o.total, 2) AS total\nFROM orders o JOIN customers c ON c.id = o.customer_id\nWHERE (:customer IS NULL OR c.name = :customer)\nORDER BY o.created_at DESC",
+        "params": [
+          {
+            "name": "customer",
+            "label": "Customer",
+            "kind": "search",
+            "type": "string",
+            "required": false
+          }
+        ],
+        "map": {},
+        "display": {
+          "type": "table",
+          "style": {
+            "title": "Orders"
+          }
+        },
+        "limit": 50
+      }
+    }
+  ],
+  "dashboards": [
+    {
+      "key": "sales-demo",
+      "name": "Sales Demo",
+      "description": "Seeded demo dashboard over the SQLite sales database.",
+      "layout": {
+        "tabs": [],
+        "items": [
+          {
+            "widget": "kpis",
+            "x": 0,
+            "y": 0,
+            "w": 12,
+            "h": 2
+          },
+          {
+            "widget": "revenue",
+            "x": 0,
+            "y": 2,
+            "w": 8,
+            "h": 4
+          },
+          {
+            "widget": "status",
+            "x": 8,
+            "y": 2,
+            "w": 4,
+            "h": 4
+          },
+          {
+            "widget": "countries",
+            "x": 0,
+            "y": 6,
+            "w": 5,
+            "h": 4
+          },
+          {
+            "widget": "top",
+            "x": 5,
+            "y": 6,
+            "w": 7,
+            "h": 4
+          },
+          {
+            "widget": "model",
+            "x": 0,
+            "y": 10,
+            "w": 6,
+            "h": 4
+          },
+          {
+            "widget": "pivot",
+            "x": 6,
+            "y": 10,
+            "w": 6,
+            "h": 4
+          }
+        ]
+      },
+      "filters": [
+        {
+          "key": "country",
+          "label": "Country",
+          "type": "select",
+          "options": [
+            {
+              "value": "BR",
+              "label": "Brazil"
+            },
+            {
+              "value": "US",
+              "label": "United States"
+            },
+            {
+              "value": "PT",
+              "label": "Portugal"
+            },
+            {
+              "value": "DE",
+              "label": "Germany"
+            },
+            {
+              "value": "AR",
+              "label": "Argentina"
+            }
+          ]
+        }
+      ],
+      "refreshIntervalS": null
+    },
+    {
+      "key": "customer-detail",
+      "name": "Customer detail",
+      "description": "Drill-down target: every order of one customer.",
+      "layout": {
+        "tabs": [],
+        "items": [
+          {
+            "widget": "customer-orders",
+            "x": 0,
+            "y": 0,
+            "w": 12,
+            "h": 5
+          }
+        ]
+      },
+      "filters": [
+        {
+          "key": "customer",
+          "label": "Customer",
+          "type": "text"
+        }
+      ],
+      "refreshIntervalS": null
+    }
+  ]
+}

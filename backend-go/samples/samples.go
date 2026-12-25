@@ -149,7 +149,7 @@ func Install(ctx context.Context, databases *sources.Databases, may *permissions
 			Engine: "sqlite", Mode: "direct", Database: &path, ReadOnly: true, Status: "ok", CreatedBy: tenant.Author(ctx),
 		}
 		if !exists(path) {
-			if err := write(ctx, path); err != nil {
+			if err := Write(ctx, path, example); err != nil {
 				return err
 			}
 			defer func() {

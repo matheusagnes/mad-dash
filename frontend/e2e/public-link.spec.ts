@@ -23,7 +23,7 @@ test('an anonymous visitor opens a published dashboard through a public link', a
     data: Array<{ ulid: string; name: string }>;
   };
   const dashboard = list.data.find((d) => d.name === 'Sales Demo');
-  expect(dashboard, 'seeded "Sales Demo" dashboard not found — reseed with DemoSeeder').toBeTruthy();
+  expect(dashboard, 'seeded "Sales Demo" dashboard not found — run backend-go/app.sh db:seed demo').toBeTruthy();
 
   const minted = await request.post(`/api/v1/dashboards/${dashboard!.ulid}/public-link`, {
     headers: auth,

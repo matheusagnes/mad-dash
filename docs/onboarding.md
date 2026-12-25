@@ -153,7 +153,7 @@ by row security requires an administrator, just like ordinary connection creatio
 The UI sends `POST /api/v1/onboarding/sample-data` with
 `{"locale":"pt-BR"}`. Locale accepts `pt-BR`, `en` or `es`, and is the language of the
 person when it is not sent. This is the only example that the server makes. The Sales
-Demo dashboard of the browser tests comes from the PHP seeder `DemoSeeder`.
+Demo dashboard of the browser tests comes from the seeder `demo` (`backend-go/app.sh db:seed demo`).
 
 This is an authenticated workspace example. It is **not** an anonymous hosted
 sandbox with automatic expiration/reset. Replaying the onboarding checklist

@@ -152,7 +152,8 @@ jobs:
           echo "MD_EMBED_SECRET=$(php -r 'echo bin2hex(random_bytes(32));')" >> .env
           touch database/database.sqlite
           php artisan migrate --force
-          php artisan db:seed --class=DemoSeeder --force
+          ../backend-go/app.sh migrate --force
+          ../backend-go/app.sh db:seed demo --force
           export MD_AUTH_PER_MINUTE=60
           php artisan serve --port=8001 &
           ../backend-go/front.sh 8000 http://127.0.0.1:8001 &
