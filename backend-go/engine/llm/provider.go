@@ -84,6 +84,7 @@ const (
 	TooLong     Problem = "too_long"
 	Refused     Problem = "refused"
 	Slow        Problem = "timeout"
+	Silent      Problem = "no_answer"
 	Unavailable Problem = "unavailable"
 )
 
@@ -108,6 +109,8 @@ func (e *Error) Error() string {
 		return "The conversation is too long for the model. Start a new one."
 	case Refused:
 		return fmt.Sprintf("%s did not accept the request. Another model may work.", e.Provider)
+	case Silent:
+		return "The model did not write an answer. Try again, or choose another model."
 	case Slow:
 		return fmt.Sprintf("%s took too long to answer.", e.Provider)
 	default:

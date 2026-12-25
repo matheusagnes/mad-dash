@@ -81,6 +81,11 @@ func (t *Talk) Go(ctx context.Context) (Outcome, error) {
 			}
 			names[*id] = true
 		}
+		if answer.Text == "" && len(answer.Calls) == 0 {
+			out.Usage.add(answer.Usage)
+
+			return out, &Error{Provider: question.Provider.Name, Problem: Silent}
+		}
 		out.Text = answer.Text
 		out.Usage.add(answer.Usage)
 		if err := t.tell(ctx, Answered{answer}); err != nil {
