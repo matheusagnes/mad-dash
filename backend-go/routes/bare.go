@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/access"
+	"app/handlers/agents"
 	"app/handlers/outside"
 	"app/handlers/provisioning"
 	"app/legacy"
@@ -20,6 +21,7 @@ func Bare(target *url.URL) func(*routing.Router, *config.Config) {
 	return func(route *routing.Router, _ *config.Config) {
 		directories(route)
 		visitors(route)
+		programs(route)
 		if target != nil {
 			legacy.Register(route, target)
 		}
@@ -41,6 +43,12 @@ func visitors(route *routing.Router) {
 			route.Get("/dashboards/{token}", outside.Dashboard).Name("dashboards.show")
 			route.Get("/dashboards/{token}/widgets/{ulid}/render", outside.Render).Name("widgets.render")
 		})
+}
+
+// programs come in through MCP.
+func programs(route *routing.Router) {
+	route.Middleware(access.Counted{}, access.Private{}, middleware.SecurityHeaders{}, access.Agent{}, access.ThrottleAgents{}).
+		Match(nil, agents.Path, agents.Serve).Name("mcp")
 }
 
 // directories holds SCIM. Identity providers call it, and they expect the shapes of the

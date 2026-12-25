@@ -52,14 +52,35 @@ var unexpected = map[int]Error{
 	http.StatusServiceUnavailable: {Code: ServiceNotReady, Message: "The service is not available right now."},
 }
 
-// Render gives every error the envelope. What the product did not foresee keeps its
-// message for the log, since it can hold SQL, paths and hosts.
+// Render gives every error the envelope.
 func Render(r *web.Request, err error) *web.Response {
-	if !r.Is("api/*") {
+	if !r.Is("api/*", "mcp/*") {
 		return nil
 	}
+	shown := known(err)
+
+	return web.JSON(map[string]Body{"error": {shown.Code, shown.Message, shown.Details}}).WithStatus(shown.Status)
+}
+
+// Body is what goes inside the envelope of an error.
+type Body struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
+	Details any    `json:"details,omitzero"`
+}
+
+// Envelope is Render for who is not reading an answer of HTTP.
+func Envelope(err error) Body {
+	shown := known(err)
+
+	return Body{shown.Code, shown.Message, shown.Details}
+}
+
+// known is what may be said of an error. What the product did not foresee keeps its message
+// for the log, since it can hold SQL, paths and hosts.
+func known(err error) *Error {
 	if known, ok := errors.AsType[*Error](err); ok {
-		return known.response()
+		return known
 	}
 	if refused, ok := errors.AsType[*failure.Error](err); ok {
 		answer := Error{Status: refused.Status, Code: refused.Code, Message: refused.Message}
@@ -67,7 +88,7 @@ func Render(r *web.Request, err error) *web.Response {
 			answer.Details = refused.Details
 		}
 
-		return answer.response()
+		return &answer
 	}
 
 	status := web.StatusOf(err)
@@ -84,15 +105,5 @@ func Render(r *web.Request, err error) *web.Response {
 	}
 	answer.Status = status
 
-	return answer.response()
-}
-
-func (e *Error) response() *web.Response {
-	type body struct {
-		Code    string `json:"code"`
-		Message string `json:"message"`
-		Details any    `json:"details,omitzero"`
-	}
-
-	return web.JSON(map[string]body{"error": {e.Code, e.Message, e.Details}}).WithStatus(e.Status)
+	return &answer
 }

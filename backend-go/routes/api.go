@@ -7,6 +7,7 @@ import (
 
 	"app/access"
 	"app/handlers/accounts"
+	"app/handlers/agents"
 	"app/handlers/browse"
 	"app/handlers/collections"
 	"app/handlers/dashboards"
@@ -61,6 +62,7 @@ func API(route *routing.Router, cfg *config.Config) {
 		connections(member)
 		boards(member)
 		notices(member)
+		tokensOfAgents(member)
 		identity(member.Middleware(access.Role{Minimum: models.Admin}))
 
 		// Attempts count even when they are refused.
@@ -274,6 +276,20 @@ func notices(route *routing.Router) {
 		editor.Post("/", notifications.StoreSubscription).Name("store")
 		editor.Patch("/{subscription}", notifications.UpdateSubscription).Name("update")
 		editor.Delete("/{subscription}", notifications.DestroySubscription).Name("destroy")
+	})
+}
+
+// tokensOfAgents holds the screen that connects a program through MCP.
+func tokensOfAgents(route *routing.Router) {
+	route.Prefix("/mcp").Name("mcp.").Group(func(route *routing.Router) {
+		admin := route.Middleware(access.Role{Minimum: models.Admin})
+		route.Get("/config", agents.ShowConfig).Name("config")
+		route.Get("/tool-catalog", agents.IndexTools).Name("tool-catalog")
+		route.Get("/tokens", agents.IndexTokens).Name("tokens.index")
+		admin.Post("/tokens", agents.StoreToken).Name("tokens.store")
+		admin.Patch("/tokens/{id}", agents.UpdateToken).Name("tokens.update")
+		admin.Delete("/tokens/{id}", agents.DestroyToken).Name("tokens.destroy")
+		route.Get("/tokens/{id}/logs", agents.IndexCalls).Name("tokens.logs")
 	})
 }
 

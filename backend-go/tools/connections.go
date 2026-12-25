@@ -1,0 +1,165 @@
+package tools
+
+import (
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"net/url"
+	"strings"
+
+	"go.laravel.com/web"
+
+	"app/access"
+	"app/handlers/datasources"
+	"app/handlers/search"
+	"app/models"
+	"app/tenant"
+)
+
+var orientation = []Tool{{
+	Name: "whoami",
+	Description: "Who this connection acts as: user, organization and role. Call this FIRST: the role decides which tools will work. " +
+		"A viewer reads, an editor builds and publishes, an admin deletes, and an owner is an admin plus ownership. " +
+		"A token ALSO carries its own list of allowed tools, which can refuse a tool your role allows.",
+	Minimum: models.Viewer,
+	run: func(c *call) (any, error) {
+		type person struct {
+			Name  string `json:"name"`
+			Email string `json:"email"`
+		}
+		type organization struct {
+			ULID     string  `json:"ulid"`
+			Name     string  `json:"name"`
+			Timezone *string `json:"timezone"`
+		}
+		user, home := c.User[models.User](), tenant.Organization(c)
+
+		return struct {
+			User         person       `json:"user"`
+			Organization organization `json:"organization"`
+			Role         models.Role  `json:"role"`
+		}{person{user.Name, user.Email}, organization{home.ULID, home.Name, home.Timezone}, tenant.Role(c)}, nil
+	},
+}, {
+	Name: "search",
+	Description: "Search dashboards, widgets, datasets, connections and collections by name and description. " +
+		`Use it to turn a human's "the sales dashboard" into a ulid.`,
+	Minimum:   models.Viewer,
+	Arguments: []Argument{{Name: "q", Type: text, Description: "At least 2 characters.", Required: true}},
+	run: func(c *call) (any, error) {
+		found, err := c.send(c, request{handler: search.Index, limits: []web.Middleware{access.ThrottleSearches{}}, body: c.only("q")})
+
+		return found.Data, err
+	},
+}}
+
+var source = Argument{Name: "dataSourceUlid", Type: text, Description: "The connection.", Required: true}
+
+var connections = []Tool{{
+	Name:        "list_data_sources",
+	Description: "List the database connections of this organization. Start here to find the dataSourceUlid the other tools need.",
+	Minimum:     models.Viewer,
+	Arguments:   paged,
+	run: func(c *call) (any, error) {
+		return c.index("dataSources", datasources.Index, nil, pick("ulid", "name", "engine", "mode", "database", "status", "readOnly", "updatedAt"))
+	},
+}, {
+	Name: "get_data_source_schema",
+	Description: "Tables and columns of a connection. Use `tableFilter` to narrow a large database: " +
+		"the result is capped, and an answer that was cut says so.",
+	Minimum: models.Viewer,
+	Arguments: []Argument{
+		source,
+		{Name: "tableFilter", Type: text, Description: "Part of the name of the table, in any case."},
+		{Name: "refresh", Type: boolean, Description: "Read the database again instead of what is remembered. Limited: use it only after the database changed."},
+	},
+	run: schema,
+}, {
+	Name: "run_sql",
+	Description: "Run a READ-ONLY SELECT against a connection and get {columns, rows}. Use it to understand the data before designing a widget. " +
+		"A single statement only; anything that writes is rejected.",
+	Minimum: models.Editor,
+	Arguments: []Argument{
+		source,
+		{Name: "sql", Type: text, Description: "A single read-only SELECT (or WITH ... SELECT).", Required: true},
+		{Name: "params", Type: object, Description: "Values for the :named placeholders in the SQL."},
+	},
+	run: func(c *call) (any, error) {
+		found, err := c.send(c, request{
+			handler: datasources.Query, limits: []web.Middleware{access.ThrottleQueries{}},
+			path: at(c.text("dataSourceUlid")), body: c.only("sql", "params"),
+		})
+
+		return found.Data, err
+	},
+}, {
+	Name:        "test_data_source",
+	Description: "Check that a database connection works, and tell which step fails when it does not.",
+	Minimum:     models.Editor,
+	Arguments:   []Argument{source},
+	run: func(c *call) (any, error) {
+		found, err := c.send(c, request{
+			handler: datasources.Test, limits: []web.Middleware{access.ThrottleConnectionTests{}}, path: at(c.text("dataSourceUlid")),
+		})
+
+		return found.Data, err
+	},
+}}
+
+// What fits in the answer about a schema.
+const maxTables, maxColumns = 60, 60
+
+func schema(c *call) (any, error) {
+	query := url.Values{}
+	if string(c.sent["refresh"]) == "true" {
+		query.Set("refresh", "true")
+	}
+	found, err := c.send(c, request{
+		handler: datasources.Schema, limits: []web.Middleware{access.ThrottleSchemas{}},
+		path: at(c.text("dataSourceUlid")), query: query,
+	})
+	if err != nil {
+		return nil, err
+	}
+	var all struct {
+		Tables []struct {
+			Name    string           `json:"name"`
+			Columns []jsontext.Value `json:"columns"`
+		} `json:"tables"`
+	}
+	if err := json.Unmarshal(found.Data, &all); err != nil {
+		return nil, err
+	}
+
+	type table struct {
+		Name    string           `json:"name"`
+		Columns []jsontext.Value `json:"columns"`
+	}
+	filter, brief := strings.ToLower(strings.TrimSpace(c.text("tableFilter"))), pick("name", "type")
+	tables, truncated := []table{}, false
+	for _, from := range all.Tables {
+		if !strings.Contains(strings.ToLower(from.Name), filter) {
+			continue
+		}
+		if len(tables) == maxTables {
+			truncated = true
+
+			break
+		}
+		to := table{from.Name, from.Columns}
+		if len(to.Columns) > maxColumns {
+			to.Columns, truncated = to.Columns[:maxColumns], true
+		}
+		for i := range to.Columns {
+			if to.Columns[i], err = brief(to.Columns[i]); err != nil {
+				return nil, err
+			}
+		}
+		tables = append(tables, to)
+	}
+
+	return struct {
+		Tables    []table        `json:"tables"`
+		Truncated bool           `json:"truncated"`
+		Meta      jsontext.Value `json:"meta"`
+	}{tables, truncated, found.Meta}, nil
+}

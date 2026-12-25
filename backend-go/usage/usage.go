@@ -53,7 +53,7 @@ func (r Reader) meta(dashboard *models.Dashboard) (*string, error) {
 // Viewed counts somebody who opened a dashboard, once for a while.
 func Viewed(ctx context.Context, dashboard *models.Dashboard, reader Reader) {
 	settings := services.From(ctx).Settings.Usage
-	if !settings.Enabled {
+	if !settings.Enabled || ctx.Value(unseen{}) != nil {
 		return
 	}
 	ctx = context.WithoutCancel(ctx)
@@ -71,6 +71,12 @@ func Viewed(ctx context.Context, dashboard *models.Dashboard, reader Reader) {
 	}
 	record(ctx, reader, nil, models.UsageEvent{Kind: "dashboard_view", SubjectType: models.DashboardKind, SubjectID: dashboard.ID})
 }
+
+type unseen struct{}
+
+// WithoutViews is for a program: that it read a dashboard does not mean that the person
+// looked at it.
+func WithoutViews(ctx context.Context) context.Context { return context.WithValue(ctx, unseen{}, true) }
 
 // Rendered counts a widget that was drawn, by itself or on a dashboard, and whether that
 // cost a query.
@@ -90,7 +96,7 @@ func Rendered(ctx context.Context, widget *models.Widget, dashboard *models.Dash
 			slog.WarnContext(ctx, "A render is missing from the statistics of the cache.", "error", err)
 		}
 	}
-	if rand.Float64() >= settings.Renders {
+	if ctx.Value(unseen{}) != nil || rand.Float64() >= settings.Renders {
 		return
 	}
 	record(ctx, reader, dashboard, models.UsageEvent{Kind: "widget_render", SubjectType: models.WidgetKind, SubjectID: widget.ID})

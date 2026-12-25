@@ -1,0 +1,50 @@
+# Dashboard layout
+
+`update_dashboard` REPLACES this document. Read the one there is with `get_dashboard`,
+edit it and send it whole. To only add a widget, pass `addWidgetUlid` and let the server
+place it.
+
+```json
+{
+  "tabs": [{ "id": "sales", "title": "Sales", "icon": "shopping-cart" }],
+  "items": [
+    { "kind": "text", "id": "t1", "variant": "heading", "text": "By country",
+      "x": 0, "y": 0, "w": 12, "h": 1, "tabId": "sales" },
+    { "widget": "<ulid>", "x": 0, "y": 1, "w": 6, "h": 4, "tabId": "sales" }
+  ]
+}
+```
+
+## Grid
+
+12 columns. `x` goes from 0 to 11, `w` from 1 to 12, `h` from 1 to 40, and `y` starts at 0.
+Cards move up when there is room, so a gap in `y` does no harm. A good size for a chart is
+`w: 6, h: 4`; for a number, `w: 3, h: 3`; for a heading, `w: 12, h: 1`. A widget is on a
+dashboard only once.
+
+## Tabs
+
+`tabs: []` is a dashboard without a bar of tabs, which is right for a simple one. An item
+without `tabId` is in the first tab. `icon` is one of: {{.Icons}}.
+
+## Notes: `kind: "text"`
+
+- `variant: "text"`: a box with Markdown.
+- `variant: "heading"`: a small title with a line. Use it to separate rows of cards.
+- `variant: "callout"`: a band, with `tone` (info, pos, warn or neg) and maybe a `title`.
+
+## Style of one card: `items[].style`
+
+`{accent, variant, spark, columns, hideTitle}` changes how the widget looks in this place
+only. A row of five numbers gets five colors this way, without five copies of the widget.
+
+## Filters: `filters`
+
+`[{key, label, type, multiple?, options?, default?, required?}]`, with type one of:
+{{.FilterTypes}}. A filter gives its value to the param with its name in each widget. To
+say something else for one card:
+`items[].bindings: {<key>: {target: "field"|"param"|"ignore", field?, param?, op?}}`.
+
+## Limits
+
+{{.MaxItems}} items, {{.MaxTabs}} tabs, {{.MaxFilters}} filters, and {{.MaxNote}} characters in a note.

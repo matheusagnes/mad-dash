@@ -6,6 +6,7 @@ package contract
 import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -227,6 +228,24 @@ func (c *recorded) comparable(text string) string {
 	})
 
 	return took.ReplaceAllString(text, `"$1":0`)
+}
+
+// told is what a tool said in an answer of MCP, without what the protocol adds, which each
+// version of it changes. Any other answer stays as it is.
+func told(text string) string {
+	var answer struct {
+		Result struct {
+			Content []struct {
+				Text string `json:"text"`
+			} `json:"content"`
+			Failed bool `json:"isError"`
+		} `json:"result"`
+	}
+	if !strings.HasPrefix(text, `{"jsonrpc"`) || json.Unmarshal([]byte(text), &answer) != nil || len(answer.Result.Content) != 1 {
+		return text
+	}
+
+	return fmt.Sprintf(`{"data":%s,"failed":%t}`, answer.Result.Content[0].Text, answer.Result.Failed)
 }
 
 // written returns JSON with one spelling for its strings and no spaces. In an answer that

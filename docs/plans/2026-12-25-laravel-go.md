@@ -284,7 +284,7 @@ resumo em dobro.
 
 | ID | Item | Esforço |
 |---|---|---|
-| GO-060 | Servidor MCP com as mesmas ferramentas e permissão por token | G |
+| GO-060 | ✅ Servidor MCP com as mesmas ferramentas e permissão por token | G |
 | GO-061 | Assistente sobre o AI SDK, com chave do cliente e aprovação humana para ação destrutiva | G |
 
 ### Fase 7: identidade corporativa

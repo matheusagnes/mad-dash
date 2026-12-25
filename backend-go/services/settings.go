@@ -34,6 +34,7 @@ type Settings struct {
 
 	URL       string // APP_URL
 	StudioURL string // MD_STUDIO_URL
+	AgentsURL string // MD_MCP_URL, where programs find this server
 
 	SCIMPageSize int // MD_SCIM_PAGE_SIZE
 
@@ -132,6 +133,7 @@ func settings(env *config.Env) Settings {
 
 		URL:       strings.TrimRight(address, "/"),
 		StudioURL: strings.TrimRight(env.String("MD_STUDIO_URL", address), "/"),
+		AgentsURL: strings.TrimRight(env.String("MD_MCP_URL", address), "/"),
 
 		SCIMPageSize: env.Int("MD_SCIM_PAGE_SIZE", 100),
 
