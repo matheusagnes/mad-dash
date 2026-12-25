@@ -1,0 +1,74 @@
+package commands
+
+import (
+	"context"
+	"flag"
+	"time"
+
+	"go.laravel.com/console"
+	"go.laravel.com/date"
+
+	"app/history"
+	"app/services"
+)
+
+// PruneQueryRuns forgets the old queries.
+type PruneQueryRuns struct{ prune }
+
+func (*PruneQueryRuns) Name() string        { return "mad-dash:prune-query-runs" }
+func (*PruneQueryRuns) Description() string { return "Forget the queries that ran long ago" }
+
+func (p *PruneQueryRuns) Flags(flags *flag.FlagSet) { p.flags(flags, "MD_QUERY_RUN_RETENTION_DAYS") }
+
+func (p *PruneQueryRuns) Run(ctx context.Context, c *console.Console) error {
+	return p.run(ctx, c, services.From(ctx).Settings.HistoryAge, history.Queries)
+}
+
+// PruneUsage forgets what people looked at long ago.
+type PruneUsage struct{ prune }
+
+func (*PruneUsage) Name() string        { return "mad-dash:prune-usage" }
+func (*PruneUsage) Description() string { return "Forget what people looked at long ago" }
+
+func (p *PruneUsage) Flags(flags *flag.FlagSet) { p.flags(flags, "MD_USAGE_RETENTION_DAYS") }
+
+func (p *PruneUsage) Run(ctx context.Context, c *console.Console) error {
+	return p.run(ctx, c, services.From(ctx).Settings.Usage.Age, history.Usage, history.CacheDays)
+}
+
+// prune is what the commands that forget have in common.
+type prune struct {
+	days int
+	dry  bool
+}
+
+func (p *prune) flags(flags *flag.FlagSet, setting string) {
+	flags.IntVar(&p.days, "days", 0, "How many `days` are kept, instead of "+setting)
+	flags.BoolVar(&p.dry, "dry-run", false, "Only say how many rows there are")
+}
+
+func (p *prune) run(ctx context.Context, c *console.Console, keep time.Duration, records ...history.Record) error {
+	if p.days != 0 {
+		keep = time.Duration(p.days) * 24 * time.Hour
+	}
+	if keep < 24*time.Hour {
+		c.Error("At least one day is kept.")
+
+		return misused
+	}
+	total := 0
+	for _, record := range records {
+		count, err := record.Prune(ctx, date.Now(ctx).Add(-keep), p.dry)
+		total += count
+		if err != nil {
+			return err
+		}
+	}
+	if p.dry {
+		c.Infof("%d would be forgotten.", total)
+	} else {
+		c.Infof("%d were forgotten.", total)
+	}
+
+	return nil
+}

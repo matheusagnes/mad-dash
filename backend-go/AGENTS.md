@@ -51,6 +51,8 @@ The rewrite of `../backend` (PHP), in progress. Plan and reasons:
   the people of an organization, and the only way it changes them.
 - `sources/`: the only door to the databases of the customers. It applies the limits, the
   SQL and network guards, and the history.
+- `prepared/`: the copies and rollups of a model: when each one is made, and which one
+  answers a question. `copies/`: the file they are in, which no data source may reach.
 - `deliveries/`: alerts and subscriptions: who is due, with whose access each one is drawn,
   and that nothing is sent twice. `notify/`: what a message says in each channel.
 - `mails/`, `resources/views/mails/`: the emails. `smtp/` delivers them.
@@ -63,6 +65,7 @@ The rewrite of `../backend` (PHP), in progress. Plan and reasons:
 - `engine/`: SQL, semantic layer, transports, guards, charts.
   - `transport/`: queries on the databases of the customers. One pool and one SSH tunnel
     for each source, shared by every request.
+  - `dbtest/`: the real databases of the tests that compare answers.
 - `tests/contract/`: the cases recorded from PHP. `tests/feature/`: tests through HTTP.
 
 ## Commands

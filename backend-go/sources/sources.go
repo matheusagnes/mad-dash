@@ -30,9 +30,14 @@ type Settings struct {
 	AllowSQLite                bool
 	SQLiteRoot                 string // where the files have to be, or empty for anywhere
 	Uploads                    string // where the product keeps the files it made
+	Copies                     string // where it keeps the copies of the rows of a source
+	CopyRows                   int    // the most of one
 	BlockPrivate               bool
 	BigQueryMaxBytes           int64
 	Own                        []network.Source // the databases of the product itself
+	// Observe is told of each query that ran, and of how many milliseconds it took when
+	// that is known.
+	Observe func(engine string, failed bool, took *int64)
 }
 
 // connections is how many a source gets at the same time, whatever the number of people
@@ -44,26 +49,36 @@ type Databases struct {
 	settings Settings
 	guard    *network.Guard
 	pools    *transport.Pools
+	ours     *transport.Pools // for the files of the copies, which no source may be in
+	rows     int              // where some databases stop
 	together flights
 }
+
+// Rows that a query of a chart never gets to: it has a limit of its own.
+const mostRows = 100_000
 
 func New(settings Settings) *Databases {
 	d := &Databases{
 		settings: settings,
 		guard:    &network.Guard{BlockPrivate: settings.BlockPrivate, Own: settings.Own},
+		rows:     max(mostRows, settings.CopyRows+1),
 	}
-	d.pools = transport.NewPools(transport.Settings{
+	limits := transport.Settings{
 		Connect: settings.Connect, Tunnel: settings.Tunnel, Statement: settings.Statement,
-		Open: connections, Idle: 5 * time.Minute,
-		Dial: d.guard.DialContext, Allow: d.allow,
-		Rows: 100_000, Size: settings.Size,
-	})
+		Open: connections, Idle: 5 * time.Minute, Rows: d.rows, Size: settings.Size,
+	}
+	d.ours = transport.NewPools(limits)
+	limits.Dial, limits.Allow = d.guard.DialContext, d.allow
+	d.pools = transport.NewPools(limits)
 
 	return d
 }
 
 // Close disconnects everything.
-func (d *Databases) Close() { d.pools.Close() }
+func (d *Databases) Close() {
+	d.pools.Close()
+	d.ours.Close()
+}
 
 // Check refuses a source that would not be connected to, before it is stored.
 func (d *Databases) Check(ctx context.Context, source *models.DataSource) error {
@@ -93,6 +108,9 @@ func (d *Databases) allow(ctx context.Context, source transport.Source) error {
 func (d *Databases) allowFile(path string) error {
 	if !d.settings.AllowSQLite {
 		return invalid("SQLite data sources are disabled on this server.")
+	}
+	if d.holdsCopies(path) {
+		return invalid("SQLite database path is outside the allowed directory.")
 	}
 	if d.settings.SQLiteRoot == "" {
 		return nil

@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/config"
 
 	"app/catalog"
+	"app/copies"
 	"app/engine/block"
 	"app/engine/insight"
 	"app/engine/intake"
@@ -40,6 +41,7 @@ type Settings struct {
 
 	URL       string // APP_URL
 	StudioURL string // MD_STUDIO_URL
+	AgentsURL string // MD_MCP_URL, where programs find this server
 
 	SCIMPageSize int // MD_SCIM_PAGE_SIZE
 
@@ -54,6 +56,11 @@ type Settings struct {
 	ProbeToken string   // MD_PROBE_TOKEN
 	ReadyQueue string   // MD_READY_QUEUE
 
+	Metrics       bool     // MD_METRICS_ENABLED
+	MetricsToken  string   // MD_METRICS_TOKEN
+	MetricsQueues []string // MD_METRICS_QUEUES
+	Recovery      RecoverySettings
+
 	PreviewRows     int           // MD_PREVIEW_ROWS
 	RenderRows      int           // MD_RENDER_ROWS
 	Pivot           block.Limits  // MD_PIVOT_ROWS, MD_PIVOT_COLS, MD_PIVOT_CELLS
@@ -66,13 +73,17 @@ type Settings struct {
 	BrowseRows      int           // MD_BROWSE_PAGE_SIZE, tables in a page of "Explore data"
 	Probe           catalog.Limits
 	TrashAge        time.Duration // MD_TRASH_RETENTION_DAYS, until what was deleted is erased
+	HistoryAge      time.Duration // MD_QUERY_RUN_RETENTION_DAYS, until a query is forgotten
+	HistoryDays     int           // MD_QUERY_RUN_MAX_STATS_DAYS, at most in one summary
 	Xray            kit.XrayLimits
 	Lineage         lineage.Limits
-	CopyAge         time.Duration // MD_MATERIALIZE_MAX_AGE_S, for how long the copy of a model answers
+	Copies          CopySettings
 
 	// For how long an answer is given again when nobody chose, at most, and when there is
 	// a schedule to ask again.
 	CacheAge, CacheMaxAge, CacheScheduledAge time.Duration // MD_CACHE_TTL, MD_CACHE_MAX_TTL, MD_CACHE_SCHEDULED_TTL
+
+	Warm WarmSettings
 
 	Usage UsageSettings
 	Embed EmbedSettings
@@ -81,6 +92,26 @@ type Settings struct {
 	Channels int // MD_NOTIFY_MAX_CHANNELS, of an alert or a subscription
 	Widgets  int // MD_MAIL_MAX_WIDGETS, of a dashboard that is sent
 	Insight  InsightSettings
+}
+
+// CopySettings are for the tables that answer in place of a data source: the copies of the
+// models, and their rollups.
+type CopySettings struct {
+	Enabled      bool          // MD_MATERIALIZE_ENABLED
+	Age          time.Duration // MD_MATERIALIZE_MAX_AGE_S, for how long one answers
+	Limits       copies.Limits // MD_MATERIALIZE_MAX_ROWS and MD_MATERIALIZE_MAX_KB
+	RollupRows   int           // MD_ROLLUP_MAX_ROWS
+	Count        int           // MD_MATERIALIZE_MAX_DATASETS, that are made each time the hour is looked at
+	Budget       time.Duration // MD_MATERIALIZE_BUDGET_S, for all of them
+	RollupCount  int           // MD_ROLLUP_MAX
+	RollupBudget time.Duration // MD_ROLLUP_BUDGET_S
+}
+
+// WarmSettings are about asking for the numbers of a dashboard before people come.
+type WarmSettings struct {
+	Dashboards int           // MD_CACHE_WARM_MAX_DASHBOARDS, each time the hour is looked at
+	Widgets    int           // MD_CACHE_WARM_MAX_WIDGETS, of a dashboard
+	Budget     time.Duration // MD_CACHE_WARM_BUDGET_S, for a dashboard
 }
 
 // InsightSettings are about what is worth telling of a dashboard, and what looking for the
@@ -92,11 +123,18 @@ type InsightSettings struct {
 	Budget insight.Budget // MD_AI_DIGEST_MAX_DRILLS and MD_AI_DIGEST_DRILL_BUDGET
 }
 
+// RecoverySettings are about the backups that whoever runs the installation makes.
+type RecoverySettings struct {
+	File                    string // MD_RECOVERY_STATUS_FILE
+	BackupHours, DrillHours int    // MD_BACKUP_MAX_AGE_HOURS and MD_RESTORE_DRILL_MAX_AGE_HOURS
+}
+
 // UsageSettings are about counting what people look at.
 type UsageSettings struct {
 	Enabled bool          // MD_USAGE_ENABLED
 	Renders float64       // MD_USAGE_SAMPLE_RENDERS, the part of the renders that is counted
 	Window  time.Duration // MD_USAGE_VIEW_DEDUPE_S, in which the same person opens a dashboard once
+	Age     time.Duration // MD_USAGE_RETENTION_DAYS, until it is forgotten
 }
 
 // EmbedSettings are for the dashboards inside of other sites.
@@ -129,6 +167,7 @@ func settings(env *config.Env) Settings {
 
 		URL:       strings.TrimRight(address, "/"),
 		StudioURL: strings.TrimRight(env.String("MD_STUDIO_URL", address), "/"),
+		AgentsURL: strings.TrimRight(env.String("MD_MCP_URL", address), "/"),
 
 		SCIMPageSize: env.Int("MD_SCIM_PAGE_SIZE", 100),
 
@@ -140,6 +179,13 @@ func settings(env *config.Env) Settings {
 		TrustedIPs: strings.Split(env.String("MD_OBSERVABILITY_TRUSTED_IPS", "127.0.0.1,::1"), ","),
 		ProbeToken: env.String("MD_PROBE_TOKEN"),
 		ReadyQueue: env.String("MD_READY_QUEUE", "default"),
+
+		Metrics: env.Bool("MD_METRICS_ENABLED", false), MetricsToken: env.String("MD_METRICS_TOKEN"),
+		MetricsQueues: list(env.String("MD_METRICS_QUEUES", "default")),
+		Recovery: RecoverySettings{
+			File:        env.String("MD_RECOVERY_STATUS_FILE"),
+			BackupHours: max(1, env.Int("MD_BACKUP_MAX_AGE_HOURS", 48)), DrillHours: max(1, env.Int("MD_RESTORE_DRILL_MAX_AGE_HOURS", 720)),
+		},
 
 		PreviewRows:     env.Int("MD_PREVIEW_ROWS", 100),
 		FieldValuesRows: env.Int("MD_FIELD_VALUES_ROWS", 200),
@@ -162,7 +208,9 @@ func settings(env *config.Env) Settings {
 			ForeignValues:  env.Int("MD_METADATA_FK_MAX_VALUES", 200),
 			ForeignTargets: env.Int("MD_METADATA_FK_MAX_TARGETS", 8),
 		},
-		TrashAge: time.Duration(max(1, env.Int("MD_TRASH_RETENTION_DAYS", 30))) * 24 * time.Hour,
+		TrashAge:    days(env, "MD_TRASH_RETENTION_DAYS", 30),
+		HistoryAge:  days(env, "MD_QUERY_RUN_RETENTION_DAYS", 90),
+		HistoryDays: max(1, env.Int("MD_QUERY_RUN_MAX_STATS_DAYS", 90)),
 		Xray: kit.XrayLimits{
 			Cards:         env.Int("MD_XRAY_MAX_WIDGETS", 8),
 			Measures:      env.Int("MD_XRAY_MAX_MEASURES", 3),
@@ -178,7 +226,16 @@ func settings(env *config.Env) Settings {
 			Nodes:    env.Int("MD_LINEAGE_MAX_NODES", 400),
 			Overview: env.Int("MD_LINEAGE_OVERVIEW_NODES", 800),
 		},
-		CopyAge:    time.Duration(env.Int("MD_MATERIALIZE_MAX_AGE_S", 86400)) * time.Second,
+		Copies: CopySettings{
+			Enabled:      env.Bool("MD_MATERIALIZE_ENABLED", true),
+			Age:          seconds(env, "MD_MATERIALIZE_MAX_AGE_S", 86400),
+			Limits:       copies.Limits{Rows: copyRows(env), Bytes: copyBytes(env)},
+			RollupRows:   rollupRows(env),
+			Count:        env.Int("MD_MATERIALIZE_MAX_DATASETS", 10),
+			Budget:       seconds(env, "MD_MATERIALIZE_BUDGET_S", 300),
+			RollupCount:  env.Int("MD_ROLLUP_MAX", 25),
+			RollupBudget: seconds(env, "MD_ROLLUP_BUDGET_S", 300),
+		},
 		RenderRows: env.Int("MD_RENDER_ROWS", 1000),
 		Pivot: block.Limits{
 			Rows: env.Int("MD_PIVOT_ROWS", 500), Columns: env.Int("MD_PIVOT_COLS", 200), Cells: env.Int("MD_PIVOT_CELLS", 20000),
@@ -187,17 +244,23 @@ func settings(env *config.Env) Settings {
 		CacheAge:          seconds(env, "MD_CACHE_TTL", 60),
 		CacheMaxAge:       seconds(env, "MD_CACHE_MAX_TTL", 3600),
 		CacheScheduledAge: seconds(env, "MD_CACHE_SCHEDULED_TTL", 86400),
+		Warm: WarmSettings{
+			Dashboards: env.Int("MD_CACHE_WARM_MAX_DASHBOARDS", 25),
+			Widgets:    env.Int("MD_CACHE_WARM_MAX_WIDGETS", 40),
+			Budget:     seconds(env, "MD_CACHE_WARM_BUDGET_S", 120),
+		},
 
 		Embed: EmbedSettings{
 			Secret: env.String("MD_EMBED_SECRET"), PreviousSecret: env.String("MD_EMBED_PREVIOUS_SECRET"),
 			TTL: seconds(env, "MD_EMBED_TTL", 600), MaxTTL: seconds(env, "MD_EMBED_MAX_TTL", 86400),
-			Origins: strings.FieldsFunc(env.String("MD_EMBED_ALLOWED_ORIGINS"), func(r rune) bool { return r == ',' || r == ' ' }),
+			Origins: list(env.String("MD_EMBED_ALLOWED_ORIGINS")),
 			AI:      env.Bool("MD_AI_EMBED_ENABLED", true),
 		},
 		Usage: UsageSettings{
 			Enabled: env.Bool("MD_USAGE_ENABLED", true),
 			Renders: decimal(env, "MD_USAGE_SAMPLE_RENDERS", 1),
 			Window:  seconds(env, "MD_USAGE_VIEW_DEDUPE_S", 60),
+			Age:     days(env, "MD_USAGE_RETENTION_DAYS", 90),
 		},
 
 		Notify: notify.Settings{
@@ -227,8 +290,21 @@ func settings(env *config.Env) Settings {
 	}
 }
 
+func copyRows(env *config.Env) int   { return env.Int("MD_MATERIALIZE_MAX_ROWS", 100_000) }
+func copyBytes(env *config.Env) int  { return env.Int("MD_MATERIALIZE_MAX_KB", 51200) << 10 }
+func rollupRows(env *config.Env) int { return env.Int("MD_ROLLUP_MAX_ROWS", 200_000) }
+
 func decimal(env *config.Env, name string, otherwise float64) float64 {
 	return env.Value(name, otherwise, func(text string) (float64, error) { return strconv.ParseFloat(text, 64) })
+}
+
+func list(text string) []string {
+	return strings.FieldsFunc(text, func(r rune) bool { return r == ',' || r == ' ' })
+}
+
+// days are at least one: what is kept for no time at all would be lost by a mistake.
+func days(env *config.Env, name string, otherwise int) time.Duration {
+	return time.Duration(max(1, env.Int(name, otherwise))) * 24 * time.Hour
 }
 
 func seconds(env *config.Env, name string, otherwise int) time.Duration {
@@ -252,16 +328,18 @@ func sourceSettings(env *config.Env, database config.Database) sources.Settings 
 		Connect:            time.Duration(env.Int("MD_CONNECT_TIMEOUT_MS", 5000)) * time.Millisecond,
 		Tunnel:             time.Duration(env.Int("MD_SSH_READY_TIMEOUT_S", 10)) * time.Second,
 		Statement:          time.Duration(env.Int("MD_STATEMENT_TIMEOUT_MS", 15000)) * time.Millisecond,
-		Size:               transport.Size{Answer: 64 << 20, Value: 8 << 20, Columns: widest},
+		Size:               transport.Size{Answer: max(64<<20, copyBytes(env)), Value: 8 << 20, Columns: widest},
 		CellBytes:          env.Int("MD_CELL_BYTES", 4096),
 		SchemaAge:          time.Duration(env.Int("MD_SCHEMA_TTL_HOURS", 24)) * time.Hour,
 		ExposeDriverErrors: env.Bool("MD_EXPOSE_DRIVER_ERRORS", true),
 		AllowSQLite:        env.Bool("MD_ALLOW_SQLITE", true),
 		SQLiteRoot:         env.String("MD_SQLITE_ROOT"),
-		Uploads:            uploads(env),
+		Uploads:            kept(env, "uploads"),
 		BlockPrivate:       env.Bool("MD_BLOCK_PRIVATE_NETWORKS", false),
 		BigQueryMaxBytes:   int64(env.Int("MD_BIGQUERY_MAX_BYTES_BILLED", 20<<30)),
 		Own:                own(database),
+		Copies:             kept(env, "copies"),
+		CopyRows:           max(copyRows(env), rollupRows(env)),
 	}
 	if env.Bool("MD_DEMO_MODE", false) {
 		// Anybody can type SQL there.
@@ -278,9 +356,10 @@ const widest = 500
 
 func within(value, least, most int) int { return max(least, min(most, value)) }
 
-// uploads is a whole path: what is stored has to be found from any directory.
-func uploads(env *config.Env) string {
-	path := filepath.Join(cmp.Or(env.String("MD_SQLITE_ROOT"), "storage/app/mad-dash"), "uploads")
+// kept is where the product puts its own files. It is a whole path: what is stored has to be
+// found from any directory.
+func kept(env *config.Env, what string) string {
+	path := filepath.Join(cmp.Or(env.String("MD_SQLITE_ROOT"), "storage/app/mad-dash"), what)
 	if whole, err := filepath.Abs(path); err == nil {
 		return whole
 	}

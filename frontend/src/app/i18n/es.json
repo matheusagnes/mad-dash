@@ -1108,6 +1108,9 @@
       "filter_not_covered": "las consultas filtran por un campo que no guarda; agrega ese campo a las dimensiones.",
       "rollup_filter_not_applied": "se construyó con un filtro fijo que las consultas no repiten, así que cubre menos filas de las que piden.",
       "order_by_derived": "las consultas ordenan por un promedio, que se reconstruye a partir de la suma y el conteo.",
+      "rows_differ": "une tablas que las consultas no unen, y eso deja filas fuera o las repite.",
+      "text_comparison": "las consultas ordenan o filtran textos, y la base de origen puede compararlos de otra manera.",
+      "empty_total": "en este tipo de base, un total sin agrupar solo es correcto cuando responde el origen.",
       "unknown": "el servidor la rechazó por un motivo que esta versión del estudio todavía no conoce."
     },
     "restricted": "Los propietarios y administradores gestionan las copias globales mientras se usan reglas de acceso por filas. Tus consultas usan el origen y respetan tu acceso actual."

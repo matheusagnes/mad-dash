@@ -176,8 +176,14 @@ func Offer(ctx context.Context, may *permissions.Permissions, board *models.Dash
 	if err != nil {
 		return nil, err
 	}
+
+	return document, MayOffer(ctx, may, document)
+}
+
+// MayOffer refuses a document with something that the member does not see.
+func MayOffer(ctx context.Context, may *permissions.Permissions, document *boards.Document) error {
 	if err := mayLeave(ctx, document); err != nil {
-		return nil, err
+		return err
 	}
 	for _, ulid := range document.Layout.Widgets() {
 		card, err := document.Card(ctx, ulid)
@@ -187,15 +193,15 @@ func Offer(ctx context.Context, may *permissions.Permissions, board *models.Dash
 				seen = may.SeeContent(permissions.Place{Collection: model.CollectionID, Source: &model.DataSourceID})
 			}
 			if !seen {
-				return nil, api.NotFound()
+				return api.NotFound()
 			}
 		}
 		if err != nil {
-			return nil, err
+			return err
 		}
 	}
 
-	return document, nil
+	return nil
 }
 
 // find reads the dashboard of a credential, and its organization.
@@ -208,15 +214,4 @@ func find(ctx context.Context, organization any, column string, dashboard any, b
 	board, err := tenant.Query[models.Dashboard](ctx).WhereEq(by, dashboard).First(ctx)
 
 	return &home, &board, err
-}
-
-// alone makes the ones who change how a dashboard is shared wait for each other.
-func alone(ctx context.Context, board *models.Dashboard, change func(context.Context) error) error {
-	return db.Transaction(ctx, func(ctx context.Context) error {
-		if _, err := tenant.Query[models.Dashboard](ctx).WhereEq("id", board.ID).LockForUpdate().First(ctx); err != nil {
-			return err
-		}
-
-		return change(ctx)
-	})
 }

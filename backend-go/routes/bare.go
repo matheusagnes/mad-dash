@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/access"
+	"app/handlers/agents"
 	"app/handlers/outside"
 	"app/handlers/provisioning"
 	"app/legacy"
@@ -20,6 +21,7 @@ func Bare(target *url.URL) func(*routing.Router, *config.Config) {
 	return func(route *routing.Router, _ *config.Config) {
 		directories(route)
 		visitors(route)
+		programs(route)
 		if target != nil {
 			legacy.Register(route, target)
 		}
@@ -29,7 +31,7 @@ func Bare(target *url.URL) func(*routing.Router, *config.Config) {
 // visitors holds the two channels of people without an account. They are not part of the
 // API: nobody signs in there, and each credential opens one published dashboard.
 func visitors(route *routing.Router) {
-	channel := route.Middleware(access.Private{}, middleware.SecurityHeaders{})
+	channel := route.Middleware(access.Counted{}, access.Private{}, middleware.SecurityHeaders{})
 	channel.Prefix("/api/embed/v1").Name("embed.").Group(func(route *routing.Router) {
 		route.Options("/{path...}", outside.Preflight).Name("preflight")
 		visitor := route.Middleware(access.Embed{}, access.ThrottleVisitors{})
@@ -43,12 +45,18 @@ func visitors(route *routing.Router) {
 		})
 }
 
+// programs come in through MCP.
+func programs(route *routing.Router) {
+	route.Middleware(access.Counted{}, access.Private{}, middleware.SecurityHeaders{}, access.Agent{}, access.ThrottleAgents{}).
+		Match(nil, agents.Path, agents.Serve).Name("mcp")
+}
+
 // directories holds SCIM. Identity providers call it, and they expect the shapes of the
 // protocol instead of the ones of the API.
 func directories(route *routing.Router) {
 	// A group comes with all its members, which are far more fields than a form has.
 	route.Prefix("/scim/v2").Name("scim.").Limits(web.Limits{Fields: web.NoLimit}).
-		Middleware(access.Private{}, middleware.SecurityHeaders{}, access.ThrottleDirectories{}, access.Directory{}).
+		Middleware(access.Counted{}, access.Private{}, middleware.SecurityHeaders{}, access.ThrottleDirectories{}, access.Directory{}).
 		Group(func(route *routing.Router) {
 			route.Get("/Users", provisioning.IndexUsers).Name("users.index")
 			route.Post("/Users", provisioning.StoreUser).Name("users.store")

@@ -217,3 +217,25 @@ func TestFilters(t *testing.T) {
 		}
 	}
 }
+
+func TestAppendFillsTheRowBeforeItMakesAnother(t *testing.T) {
+	layout := dashboard.Layout{}
+	for _, ulid := range []string{"a", "b", "c", "b"} {
+		layout.Append(ulid)
+	}
+	layout.Items = append(layout.Items, dashboard.Item{Note: &dashboard.Note{ID: "n"}, Y: 8, W: 12, H: 1})
+	layout.Append("d")
+	places := ""
+	for _, item := range layout.Items {
+		if item.Card != nil {
+			places += fmt.Sprint(item.Widget, item.X, item.Y, " ")
+		}
+	}
+	if want := "a0 0 b6 0 c0 4 d0 9 "; places != want {
+		t.Errorf("got %q, want %q", places, want)
+	}
+	tabs := dashboard.Layout{Tabs: []dashboard.Tab{{ID: "one"}, {ID: "two"}}, Items: []dashboard.Item{{Card: &dashboard.Card{Widget: "a"}, W: 12, H: 9, TabID: "two"}}}
+	if tabs.Append("b"); tabs.Items[1].TabID != "one" || tabs.Items[1].Y != 0 {
+		t.Errorf("in a layout with tabs it went to %+v", tabs.Items[1])
+	}
+}

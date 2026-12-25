@@ -18,13 +18,13 @@ import (
 const (
 	columns    = 12
 	maxHeight  = 40
-	maxItems   = 60
-	maxTabs    = 10
-	maxFilters = 20
+	MaxItems   = 60
+	MaxTabs    = 10
+	MaxFilters = 20
 	maxOptions = 100
 	maxLabel   = 120
 	maxTab     = 60
-	maxNote    = 4000
+	MaxNote    = 4000
 )
 
 // Layout is where the cards of a dashboard go. No tabs means a single one, without a bar.
@@ -93,7 +93,7 @@ type CardStyle struct {
 }
 
 // Icons a tab may have. The drawings are in frontend/src/shared/icons/tab-icons.ts.
-var icons = []string{
+var Icons = []string{
 	"layout-dashboard", "trending-up", "shopping-cart", "store", "users", "user-check",
 	"handshake", "wallet", "banknote", "percent", "target", "package", "truck", "map-pin",
 	"building", "briefcase", "calendar", "clock", "chart-pie", "chart-bar", "chart-line",
@@ -115,6 +115,39 @@ func (l *Layout) Widgets() []string {
 	}
 
 	return ulids
+}
+
+// The size of a card that nobody placed: half of the width.
+const (
+	halfWidth  = 6
+	halfHeight = 4
+)
+
+// Append puts a widget under what is in the first tab, or at its right when there is room,
+// and tells whether it was not there yet.
+func (l *Layout) Append(ulid string) bool {
+	if slices.Contains(l.Widgets(), ulid) {
+		return false
+	}
+	card := Item{Card: &Card{Widget: ulid}, W: halfWidth, H: halfHeight}
+	if len(l.Tabs) > 0 {
+		card.TabID = l.Tabs[0].ID
+	}
+	top := 0 // of the lowest row
+	var there []Item
+	for _, item := range l.Items {
+		if item.TabID == card.TabID || item.TabID == "" {
+			there = append(there, item)
+			top, card.Y = max(top, item.Y), max(card.Y, item.Y+item.H)
+		}
+	}
+	taken := func(item Item) bool { return item.X+item.W > halfWidth && item.Y+item.H > top }
+	if len(there) > 0 && !slices.ContainsFunc(there, taken) {
+		card.X, card.Y = halfWidth, top
+	}
+	l.Items = append(l.Items, card)
+
+	return true
 }
 
 // Remove takes the card of a widget away, and tells whether there was one.
@@ -146,7 +179,7 @@ func ParseLayout(value any) (Layout, error) {
 		return layout, failure.New(failure.Invalid, "The layout must be an object ({tabs, items}).", failure.Details("field", "layout"))
 	}
 
-	tabs, err := list(object, "layout", "tabs", maxTabs)
+	tabs, err := list(object, "layout", "tabs", MaxTabs)
 	if err != nil {
 		return layout, err
 	}
@@ -157,7 +190,7 @@ func ParseLayout(value any) (Layout, error) {
 		}
 	}
 
-	items, err := list(object, "layout", "items", maxItems)
+	items, err := list(object, "layout", "items", MaxItems)
 	if err != nil {
 		return layout, err
 	}
@@ -189,7 +222,7 @@ func parseTab(value any) (Tab, bool) {
 	tab := Tab{
 		ID:    get[string](object, "id"),
 		Title: cut(strings.TrimSpace(get[string](object, "title")), maxTab),
-		Icon:  oneOf(get[string](object, "icon"), icons...),
+		Icon:  oneOf(get[string](object, "icon"), Icons...),
 	}
 
 	return tab, clientID.MatchString(tab.ID)
@@ -201,7 +234,7 @@ func parseItem(value any) (item Item, name string, err error) {
 	w := between(object, "w", columns/3, 1, columns)
 	item = Item{
 		X:     between(object, "x", 0, 0, columns-w),
-		Y:     between(object, "y", 0, 0, maxItems*maxHeight),
+		Y:     between(object, "y", 0, 0, MaxItems*maxHeight),
 		W:     w,
 		H:     between(object, "h", 4, 1, maxHeight),
 		TabID: get[string](object, "tabId"),
@@ -237,7 +270,7 @@ func parseNote(object *phpjson.Map) *Note {
 	note := &Note{
 		Kind:    "text",
 		ID:      get[string](object, "id"),
-		Text:    cut(get[string](object, "text"), maxNote),
+		Text:    cut(get[string](object, "text"), MaxNote),
 		Variant: oneOf(get[string](object, "variant"), "text", "heading", "callout"),
 	}
 	switch note.Variant {
@@ -283,8 +316,8 @@ func parseBindings(item *phpjson.Map) (map[string]Binding, error) {
 		return nil, nil
 	}
 	// A deleted filter leaves its bindings behind, so there can be more than filters.
-	if object.Len() > 5*maxFilters {
-		return nil, tooMany("bindings", "layout.items.bindings", 5*maxFilters)
+	if object.Len() > 5*MaxFilters {
+		return nil, tooMany("bindings", "layout.items.bindings", 5*MaxFilters)
 	}
 	bindings := map[string]Binding{}
 	for key, value := range object.All() {

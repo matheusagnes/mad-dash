@@ -8,6 +8,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/url"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -45,12 +46,16 @@ var variables = map[string]string{
 	"mad-dash.limits.pivot_rows":                "MD_PIVOT_ROWS",
 	"mad-dash.limits.preview_rows":              "MD_PREVIEW_ROWS",
 	"mad-dash.limits.render_rows":               "MD_RENDER_ROWS",
+	"mad-dash.materialize.enabled":              "MD_MATERIALIZE_ENABLED",
 	"mad-dash.materialize.max_age_s":            "MD_MATERIALIZE_MAX_AGE_S",
+	"mad-dash.materialize.max_rows":             "MD_MATERIALIZE_MAX_ROWS",
 	"mad-dash.notifications.delivery.attempts":  "MD_NOTIFY_ATTEMPTS",
 	"mad-dash.notifications.max_attachment_kb":  "MD_MAIL_MAX_ATTACHMENT_KB",
 	"mad-dash.notifications.max_rows":           "MD_MAIL_MAX_ROWS",
 	"mad-dash.notifications.studio_url":         "MD_STUDIO_URL",
 	"mad-dash.observability.metrics.enabled":    "MD_METRICS_ENABLED",
+	"mad-dash.observability.metrics.queues":     "MD_METRICS_QUEUES",
+	"mad-dash.observability.metrics.token":      "MD_METRICS_TOKEN",
 	"mad-dash.observability.ready.token":        "MD_PROBE_TOKEN",
 	"mad-dash.observability.trusted_ips.0":      "MD_OBSERVABILITY_TRUSTED_IPS",
 	"mad-dash.security.block_private_networks":  "MD_BLOCK_PRIVATE_NETWORKS",
@@ -82,6 +87,7 @@ var better = map[string]string{
 	"Feature/OnboardingTest/test-sample-data-ticks-the-connect-step-and-reports-the-snapshot-76edd5-01":                                  "the only example is the one of a small business",
 	"Feature/OnboardingTest/test-sample-data-ticks-the-connect-step-and-reports-the-snapshot-76edd5-02":                                  "the only example is the one of a small business",
 	"Feature/BusinessSampleTest/test-role-validation-and-sqlite-policy-apply-to-business-profile-1a4d40-02":                              "the only example is the one of a small business",
+	"Feature/RouteAuthenticationTest/test-every-role-restricted-route-rejects-a-viewer-de29c0-41":                                        "it takes an administrator, and PHP asked for an editor first",
 	"Feature/SolutionPackageTest/test-complete-graph-round-trip-renders-in-a-different-organization-and-is-idempotent-ae4bb0-13":         "PHP installed what is there, and remembered it by hashes of its own",
 	"Feature/SolutionPackageTest/test-complete-graph-round-trip-renders-in-a-different-organization-and-is-idempotent-ae4bb0-14":         "PHP installed what is there, and remembered it by hashes of its own",
 	"Feature/SolutionPackageTest/test-local-edits-and-stale-reviews-cannot-be-overwritten-89244a-06":                                     "PHP installed what is there, and remembered it by hashes of its own",
@@ -194,13 +200,35 @@ var better = map[string]string{
 	"Feature/DashboardSubscriptionTest/test-inconsistent-cadences-report-the-offending-field-c11649-01":                                  "what is wrong with a schedule is said in the same words everywhere",
 	"Feature/DashboardSubscriptionTest/test-inconsistent-cadences-report-the-offending-field-c11649-02":                                  "what is wrong with a schedule is said in the same words everywhere",
 	"Feature/DashboardSubscriptionTest/test-inconsistent-cadences-report-the-offending-field-c11649-03":                                  "what is wrong with a schedule is said in the same words everywhere",
+	"Feature/Mcp/McpGatewayTest/test-a-granted-destructive-tool-is-reachable-d2bf76-01":                                                  "an agent is told that it may also be something this person does not see",
+	"Feature/Mcp/McpGatewayTest/test-a-token-cannot-see-another-organizations-resources-0eb0c1-01":                                       "an agent is told that it may also be something this person does not see",
+	"Feature/Mcp/McpGatewayTest/test-a-destructive-tool-still-needs-the-confirm-flag-c7b791-01":                                          "the same words for every tool that takes something away",
+	"Feature/Mcp/McpTokenApiTest/test-the-config-endpoint-describes-the-connection-87aac3-01":                                            "the recording ran at another address",
+	"Feature/Mcp/McpTokenApiTest/test-the-tool-catalog-marks-what-is-grantable-by-default-62ca3c-01":                                     "the descriptions say what the tools do here",
+	"Feature/OperationalMonitoringTest/test-deleted-organizations-and-inactive-accounts-cannot-monitor-357bbc-03":                        "every route says it with the same words",
+	"Feature/MetricsEndpointTest/test-a-configured-token-is-the-only-way-in-a2f15c-01":                                                   "nothing of the metrics is kept by anybody on the way, not even a refusal",
+	"Feature/MetricsEndpointTest/test-a-configured-token-is-the-only-way-in-a2f15c-02":                                                   "nothing of the metrics is kept by anybody on the way, not even a refusal",
+	"Feature/MetricsEndpointTest/test-without-a-token-only-trusted-addresses-may-scrape-3c6ece-02":                                       "nothing of the metrics is kept by anybody on the way, not even a refusal",
+	"Feature/MetricsEndpointTest/test-metrics-are-disabled-by-default-and-the-route-answers-404-29b4a8-01":                               "nothing of the metrics is kept by anybody on the way, not even a refusal",
+	"Feature/MetricsEndpointTest/test-without-a-token-only-trusted-addresses-may-scrape-3c6ece-01":                                       "Go also tells of its own memory, and has no version of PHP",
+	"Feature/QueryRunHistoryTest/test-the-stored-driver-error-honours-the-expose-switch-2bd82b-01":                                       "why it failed is written with the query, and the recording does not have it",
+	"Feature/QueryRunHistoryTest/test-the-stored-driver-error-honours-the-expose-switch-2bd82b-02":                                       "why it failed is written with the query, and the recording does not have it",
+	"Feature/DatasetRollupTest/test-a-failed-rebuild-is-reported-and-stops-the-routing-83140d-03":                                        "an administrator reads what the database said, and a run that failed has no rows",
+	"Feature/DatasetMaterializationTest/test-a-failed-run-reports-the-failure-and-stops-routing-2d1313-03":                               "an administrator reads what the database said, and a run that failed has no rows",
+	"Feature/DatasetMaterializationTest/test-the-row-cap-refuses-the-run-and-keeps-the-previous-table-5c8b22-03":                         "a run that failed has no rows",
+	"Feature/DatasetMaterializationTest/test-materialization-can-be-switched-off-at-the-instance-level-9a6f85-02":                        "PHP wrote in the model that a run failed, when the server does not make copies",
+	"Feature/DatasetMaterializationTest/test-a-dataset-with-a-required-parameter-is-refused-49fe63-02":                                   "PHP forgot when a run failed",
+	"Feature/DatasetMaterializationTest/test-purging-a-connection-drops-the-tables-of-the-models-it-cascades-8cb36b-03":                  "a copy goes away with its data source, before somebody erases it",
+	"Feature/DatasetMaterializationTest/test-destroying-the-managed-store-invalidates-every-materialization-02ad00-03":                   "copies are in no data source that people could read or delete",
+	"Feature/DatasetMaterializationTest/test-destroying-the-managed-store-invalidates-every-materialization-02ad00-04":                   "copies are in no data source that people could read or delete",
+	"Feature/DatasetMaterializationTest/test-a-dataset-and-the-store-holding-it-purge-in-either-order-f76262-05":                         "copies are in no data source that people could read or delete",
+	"Feature/DatasetMaterializationTest/test-a-dataset-and-the-store-holding-it-purge-in-either-order-f76262-06":                         "copies are in no data source that people could read or delete",
+	"Feature/CacheWarmupTest/test-an-editor-can-warm-a-dashboard-on-demand-82dc28-02":                                                    "an answer made ahead of people is not a visit that waited for it",
+	"Feature/CachePolicyTest/test-an-invalid-policy-is-refused-with-the-offending-field-364b54-03":                                       "what is wrong with a schedule is said in the same words everywhere",
 }
 
 // waiting lists the tests that need something still to be ported.
-var waiting = map[string]string{
-	"Feature/DatasetRollupTest/":          "the answers from the copies of a model are not in Go yet",
-	"Feature/DatasetMaterializationTest/": "the answers from the copies of a model are not in Go yet",
-}
+var waiting = map[string]string{}
 
 // unrecorded routes answer what no recording can repeat. Their tests are in tests/feature.
 var unrecorded = map[string]string{
@@ -254,6 +282,7 @@ func ported(t *testing.T) map[string]bool {
 	defer app.Close()
 
 	shapes := map[string]bool{}
+	shapes[shape(http.MethodPost, "/mcp/v1")] = true // it answers every method
 	for _, route := range app.Routes() {
 		for _, method := range route.Methods {
 			channel, _, _ := strings.Cut(strings.TrimPrefix(route.URI, "/"), "/v1/")
@@ -274,6 +303,7 @@ func (c *recorded) start(t *testing.T) *laraveltest.Client {
 	if err := db.Transaction(client.Context(), func(ctx context.Context) error { return c.fill(t, ctx) }); err != nil {
 		t.Fatal(err)
 	}
+	c.makeCopies(t, client)
 	client.TravelTo(c.Now)
 	if c.ClockFrozen {
 		client.Freeze()
@@ -315,7 +345,7 @@ func (c *recorded) replay(t *testing.T) {
 		want = strings.Replace(want, `"detail":"sqlite"`, `"detail":"pgsql"`, 1) // GET /ready
 	}
 	if c.Response.Status != http.StatusNoContent && (c.Response.Body == nil || c.Response.Body.Kind != "binary") {
-		differ(t, "body", c.comparable(written(want)), c.comparable(written(response.Body)))
+		differ(t, "body", c.comparable(written(told(want))), c.comparable(written(told(response.Body))))
 	}
 	differ(t, "rows", c.recordedChanges(t), c.changes(before, rows(t, client.Context())))
 }
@@ -348,6 +378,9 @@ func (c *recorded) compareHeaders(t *testing.T, got http.Header) {
 	}
 }
 
+// recordedRoot is where PHP kept its own files when nobody chose a place.
+var recordedRoot = regexp.MustCompile(`"[^"]*/storage/app/mad-dash/`)
+
 func (c *recorded) environment(t *testing.T) map[string]string {
 	// The ones that PHP was tested with.
 	environment := map[string]string{
@@ -364,8 +397,10 @@ func (c *recorded) environment(t *testing.T) map[string]string {
 		}
 	}
 
-	if environment["MD_SQLITE_ROOT"] == "" && len(c.Databases) == 0 && strings.HasSuffix(c.Route, "/sample-data") {
-		environment["MD_SQLITE_ROOT"] = t.TempDir() // the file of the example would stay in the repository
+	if environment["MD_SQLITE_ROOT"] == "" && (strings.HasSuffix(c.Route, "/sample-data") && len(c.Databases) == 0 || strings.Contains(c.Route, "/uploads/")) {
+		root := t.TempDir() // what is made would stay in the repository
+		environment["MD_SQLITE_ROOT"] = root
+		c.Before = recordedRoot.ReplaceAll(c.Before, []byte(`"`+root+`/`))
 	}
 
 	return environment
@@ -376,6 +411,8 @@ func (c *recorded) request(t *testing.T) *http.Request {
 	content := ""
 	if c.Request.Body != nil {
 		content = c.Request.Body.Value
+		// The test of PHP wrote an empty object as a list, which the protocol does not allow.
+		content = strings.Replace(content, `clientCapabilities":[]`, `clientCapabilities":{}`, 1)
 	}
 	if strings.Contains(c.Route, "/dashboards") {
 		if sent, err := phpjson.Decode([]byte(content)); err == nil && isObject(sent) {
@@ -495,6 +532,9 @@ func (c *recorded) recordedChanges(t *testing.T) string {
 		for verb, rows := range phpjson.Entries(change) {
 			for _, row := range phpjson.Entries(rows) {
 				modern(t, table, row, phpjson.Canonical)
+				if !place(table, row.(*phpjson.Map)) && !strings.Contains(c.Route, "uploads") {
+					continue
+				}
 				if table == "widgets" {
 					fullPivot(t, row)
 				}

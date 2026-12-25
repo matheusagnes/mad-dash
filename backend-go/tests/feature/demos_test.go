@@ -2,6 +2,8 @@ package feature_test
 
 import (
 	"encoding/json/v2"
+	"errors"
+	"io/fs"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -15,6 +17,7 @@ import (
 	"go.laravel.com/model"
 
 	"app/models"
+	"app/services"
 	"app/tests"
 )
 
@@ -224,7 +227,15 @@ func TestWhatIsOverIsErased(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	copied := services.From(client.Context()).Databases.Copies(&organization).Path
+	if err := errors.Join(os.MkdirAll(filepath.Dir(copied), 0o700), os.WriteFile(copied, nil, 0o600)); err != nil {
+		t.Fatal(err)
+	}
+
 	client.Command("mad-dash:prune-demos").AssertSuccessful().AssertErrorOutputContains("Removed 1 expired")
+	if _, err := os.Stat(copied); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("the copies of the visitor are still there: %v", err)
+	}
 	left(t, client, "organizations", 4)
 	left(t, client, "users", 4)
 	left(t, client, "dashboards", 3)

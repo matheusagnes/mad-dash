@@ -7,7 +7,9 @@ import (
 
 	"app/access"
 	"app/handlers/accounts"
+	"app/handlers/agents"
 	"app/handlers/browse"
+	"app/handlers/caching"
 	"app/handlers/collections"
 	"app/handlers/dashboards"
 	"app/handlers/datasets"
@@ -17,10 +19,12 @@ import (
 	"app/handlers/grants"
 	"app/handlers/groups"
 	"app/handlers/health"
+	"app/handlers/history"
 	"app/handlers/invitations"
 	"app/handlers/lineage"
 	"app/handlers/members"
 	"app/handlers/metadata"
+	"app/handlers/monitoring"
 	"app/handlers/notifications"
 	"app/handlers/onboarding"
 	"app/handlers/organizations"
@@ -44,6 +48,9 @@ func API(route *routing.Router, cfg *config.Config) {
 	route.Prefix("/v1").Name("v1.").Group(func(route *routing.Router) {
 		route.Get("/health", health.Show).Name("health")
 		route.Get("/ready", health.Ready).Name("health.ready")
+		watched := route.Middleware(health.Watched{})
+		watched.Get("/metrics", health.Metrics).Name("health.metrics")
+		watched.Get("/metrics/processes", health.Processes).Name("health.processes")
 
 		token := auth.Via(tokens.User)
 		route.Get("/demo/config", demo.Config).Name("demo.config")
@@ -57,11 +64,13 @@ func API(route *routing.Router, cfg *config.Config) {
 		signedIn := route.Middleware(token, access.Demo{})
 		signedIn.Post("/auth/logout", accounts.Logout).Name("auth.logout")
 		signedIn.Get("/auth/me", accounts.Me).Name("auth.me")
+		signedIn.Middleware(access.Active{}).Get("/operations/organizations", monitoring.Index).Name("operations.organizations")
 		member := signedIn.Middleware(access.Organization{})
 		inside(member)
 		connections(member)
 		boards(member)
 		notices(member)
+		tokensOfAgents(member)
 		identity(member.Middleware(access.Role{Minimum: models.Admin}))
 
 		// Attempts count even when they are refused.
@@ -113,6 +122,26 @@ func connections(route *routing.Router) {
 		route.Middleware(access.Role{Minimum: models.Admin}).Delete("/{ulid}", datasets.Destroy).Name("destroy")
 		askingEditor.Post("/{ulid}/preview", datasets.Preview).Name("preview")
 		asking.Get("/{ulid}/field-values", datasets.FieldValues).Name("field-values")
+
+		route.Get("/{ulid}/materialization", caching.ShowCopy).Name("materialization.show")
+		editor.Put("/{ulid}/materialization", caching.UpdateCopy).Name("materialization.update")
+		askingEditor.Post("/{ulid}/materialize", caching.MakeCopy).Name("materialize")
+		route.Get("/{ulid}/rollups", caching.Rollups).Name("rollups.index")
+		editor.Post("/{ulid}/rollups", caching.StoreRollup).Name("rollups.store")
+		editor.Put("/{ulid}/rollups/{rollup}", caching.UpdateRollup).Name("rollups.update")
+		editor.Delete("/{ulid}/rollups/{rollup}", caching.DestroyRollup).Name("rollups.destroy")
+		askingEditor.Post("/{ulid}/rollups/{rollup}/refresh", caching.MakeRollup).Name("rollups.refresh")
+	})
+	route.Prefix("/cache").Name("cache.").Group(func(route *routing.Router) {
+		editor := route.Middleware(access.Role{Minimum: models.Editor})
+		route.Get("/organization", caching.ShowOrganization).Name("organization.show")
+		route.Middleware(access.Role{Minimum: models.Admin}).Put("/organization", caching.UpdateOrganization).Name("organization.update")
+		route.Get("/datasources/{ulid}", caching.ShowDataSource).Name("datasources.show")
+		editor.Put("/datasources/{ulid}", caching.UpdateDataSource).Name("datasources.update")
+		route.Get("/dashboards/{ulid}", caching.ShowDashboard).Name("dashboards.show")
+		editor.Put("/dashboards/{ulid}", caching.UpdateDashboard).Name("dashboards.update")
+		route.Middleware(access.ThrottleQueries{}, access.Role{Minimum: models.Editor}).
+			Post("/dashboards/{ulid}/warm", caching.WarmDashboard).Name("dashboards.warm")
 	})
 	route.Prefix("/browse").Name("browse.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Role{Minimum: models.Editor})
@@ -248,6 +277,13 @@ func boards(route *routing.Router) {
 		route.Post("/{type}/{ulid}/restore", trash.Restore).Name("restore")
 		route.Middleware(access.Role{Minimum: models.Admin}).Delete("/{type}/{ulid}", trash.Destroy).Name("destroy")
 	})
+	route.Prefix("/query-runs").Name("query-runs.").Group(func(route *routing.Router) {
+		route.Get("/", history.IndexQueries).Name("index")
+		route.Middleware(access.Role{Minimum: models.Admin}).Get("/stats", history.ShowPerformance).Name("stats")
+		route.Get("/{queryRun}", history.ShowQuery).Name("show")
+	})
+	route.Middleware(access.Role{Minimum: models.Admin}).Get("/usage/summary", history.ShowUsage).Name("usage.summary")
+
 	route.Prefix("/governance").Name("governance.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Role{Minimum: models.Editor})
 		admin := route.Middleware(access.Role{Minimum: models.Admin})
@@ -295,6 +331,20 @@ func notices(route *routing.Router) {
 	})
 }
 
+// tokensOfAgents holds the screen that connects a program through MCP.
+func tokensOfAgents(route *routing.Router) {
+	route.Prefix("/mcp").Name("mcp.").Group(func(route *routing.Router) {
+		admin := route.Middleware(access.Role{Minimum: models.Admin})
+		route.Get("/config", agents.ShowConfig).Name("config")
+		route.Get("/tool-catalog", agents.IndexTools).Name("tool-catalog")
+		route.Get("/tokens", agents.IndexTokens).Name("tokens.index")
+		admin.Post("/tokens", agents.StoreToken).Name("tokens.store")
+		admin.Patch("/tokens/{id}", agents.UpdateToken).Name("tokens.update")
+		admin.Delete("/tokens/{id}", agents.DestroyToken).Name("tokens.destroy")
+		route.Get("/tokens/{id}/logs", agents.IndexCalls).Name("tokens.logs")
+	})
+}
+
 // identity holds the settings of who may enter at all, which only administrators see.
 func identity(admin *routing.Router) {
 	admin.Prefix("/sso").Name("sso.").Group(func(route *routing.Router) {
@@ -327,8 +377,7 @@ func public(route *routing.Router) {
 	route.Post("/invitations/{token}/accept", invitations.Accept).Name("invitations.accept")
 }
 
-// inside holds the routes that work in one organization. PATCH organizations/current is
-// still with PHP: a new time zone has to empty the query cache, which is there.
+// inside holds the routes that work in one organization.
 func inside(route *routing.Router) {
 	route.Prefix("/organizations").Name("organizations.").Group(func(route *routing.Router) {
 		route.Get("/current", organizations.Show).Name("current")
@@ -337,9 +386,12 @@ func inside(route *routing.Router) {
 		route.Get("/members", members.Index).Name("members.index")
 
 		admin := route.Middleware(access.Role{Minimum: models.Admin})
+		admin.Patch("/current", organizations.Update).Name("update")
 		admin.Post("/members", members.Store).Name("members.store")
 		admin.Patch("/members/{userUlid}", members.Update).Name("members.update")
 		admin.Delete("/members/{userUlid}", members.Destroy).Name("members.destroy")
+		admin.Put("/members/{userUlid}/operational-monitoring", monitoring.Allow).Name("members.operational-monitoring")
+		route.Get("/current/operational-diagnostics", monitoring.Show).Name("operational-diagnostics")
 
 		admin.Get("/current/invitations", invitations.Index).Name("invitations.index")
 		admin.Delete("/current/invitations/{ulid}", invitations.Destroy).Name("invitations.destroy")

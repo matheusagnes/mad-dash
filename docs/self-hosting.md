@@ -294,8 +294,8 @@ connection's read-only switch. Pair that with a read-only warehouse role; see
 
 | Env | Default | Meaning |
 |---|---|---|
-| `MD_MATERIALIZE_ENABLED` | `true` | master switch. Also requires `MD_ALLOW_SQLITE` — materialized tables live in the managed per-organization SQLite file |
-| `MD_MATERIALIZE_MAX_ROWS` | `100000` | hard row cap for one materialized table; over it the run fails (`materialization.too_large`) and the previous table is kept. **This is also the memory bound** — the projection is buffered in PHP by the audited query runner (streaming would mean a PDO handle outside the audit funnel), so raising it needs a matching `memory_limit`: budget roughly rows × columns × 100 bytes |
+| `MD_MATERIALIZE_ENABLED` | `true` | master switch. The tables live in one SQLite file for each organization, `copies/org_{ulid}.sqlite` under `MD_SQLITE_ROOT`; `MD_ALLOW_SQLITE` is about data sources and does not matter here |
+| `MD_MATERIALIZE_MAX_ROWS` | `100000` | hard row cap for one materialized table; over it the run fails (`materialization.too_large`) and the model is answered by its source. **This is also the memory bound**: the rows are in memory until they are written, so budget roughly rows × columns × 100 bytes |
 | `MD_MATERIALIZE_MAX_KB` | `51200` | approximate payload ceiling per run, enforced **while streaming** so a wide dataset is refused before it fills the disk |
 | `MD_MATERIALIZE_MAX_AGE_S` | `86400` | how old a materialized table may be and still be queried. Past it, queries fall back to the source; `0` disables the age check |
 | `MD_MATERIALIZE_MAX_DATASETS` | `10` | datasets one `mad-dash:materialize-datasets` tick may refresh |
@@ -318,7 +318,7 @@ windows below are the only thing standing between a busy install and unbounded g
 |---|---|---|
 | `MD_USAGE_ENABLED` | `true` | master switch for the usage instrumentation (Settings › Uso, cache health, "vistos recentemente"). Off, no rows are written at all and the summary endpoint reports zeros |
 | `MD_USAGE_RETENTION_DAYS` | `90` | `usage_events` older than this are deleted by `mad-dash:prune-usage` |
-| `MD_USAGE_PRUNE_CHUNK` | `1000` | rows per `DELETE` the usage sweep issues |
+| `MD_USAGE_PRUNE_CHUNK` | `1000` | rows per `DELETE` the usage sweep issues. Not read by the Go backend, like the other two `_PRUNE_CHUNK` |
 | `MD_USAGE_VIEW_DEDUPE_S` | `60` | how long a dashboard view suppresses further views of the same dashboard by the same viewer, so auto-refresh and tab switches do not inflate the count; `0` disables the dedupe |
 | `MD_USAGE_SAMPLE_RENDERS` | `1.0` | fraction of widget **renders** recorded, `0.0`–`1.0`. One page view is a dozen renders, so this is the knob that matters at scale; views are never sampled |
 | `MD_QUERY_RUN_RETENTION_DAYS` | `90` | `query_runs` (the per-execution audit log behind the query history and the performance panel) older than this are deleted by `mad-dash:prune-query-runs` |
@@ -472,7 +472,7 @@ same role that deleting needed — `editor` for a widget, snippet, alert, subscr
 timeline or event, `admin` for a dashboard, model, connection, collection or channel.
 An admin can also destroy a row early. This sweep
 force-deletes whatever is past the window, together with the managed CSV-upload SQLite
-file behind a destroyed connection and the `mat_*` materialized tables inside it. It is
+file behind a destroyed connection and the stored copies of its models. It is
 the one retention job that CASCADES (destroying a connection destroys its models and
 widgets), which is why it runs at a quiet hour. **Without it, nothing is
 ever really deleted** — plan for it if you have a data-retention obligation.
@@ -533,7 +533,7 @@ The three modes:
   wall clock across DST.
 
 `mad-dash:warm-cache` is a **dispatcher**: it finds the due dashboards and queues one
-`WarmDashboardCache` job each, so a slow customer database never stalls the scheduler.
+`dashboards.warm` job each, so a slow customer database never stalls the scheduler.
 Each job renders every cell of the PUBLISHED version with its default parameters, using
 the same pipeline a viewer would. Per-cell failures are isolated and logged — one broken
 connection never costs the other nineteen cells their warm cache — and the watermark
@@ -556,10 +556,10 @@ the analytics.
 
 A dataset with `materialization.mode = table` is **run once on a schedule and written
 into a real table**, and every query over it then compiles against that table instead of
-the source database. The table lives in the organization's managed SQLite file — the
-same `uploads/org_{ulid}.sqlite` the CSV upload feature provisions — under the name
-`mat_{dataset ulid}`, so `MD_ALLOW_SQLITE` and `MD_SQLITE_ROOT` govern it exactly as they
-govern uploads.
+the source database. The table lives in `copies/org_{ulid}.sqlite` under
+`MD_SQLITE_ROOT`, apart from the uploads. **No data source may point at that directory**,
+whatever way the path takes (links, `..`, another case): whoever could would read the rows
+of every copied connection. Creating, editing, testing and opening one are all refused.
 
 Routing is **all or nothing per dataset**: when the copy is usable, every widget over
 that dataset reads it; otherwise every widget reads the source. Query-level routing —
@@ -571,34 +571,32 @@ The copy is used only when **all** of these hold — every check fails back to t
 
 1. the last run succeeded (`status = ok`);
 2. it is not older than `MD_MATERIALIZE_MAX_AGE_S`;
-3. the managed store file still exists;
+3. its table is still in the file;
 4. the organization timezone still matches the one the table was built under (date
    columns are materialized already converted — SQLite has no tzdata);
 5. the request resolves the dataset's base parameters to their defaults (a SQL-based
-   dataset produces a different relation per value, and one table holds one of them).
+   dataset produces a different relation per value, and one table holds one of them);
+6. nobody's rows are restricted: a connection with rules about rows is never copied, and
+   when another connection of the organization has some, only administrators read copies.
 
 Guard rails: a dataset with a **required** parameter is refused outright
 (`materialization.params_required` — a required parameter is per-request by definition);
 runs over `MD_MATERIALIZE_MAX_ROWS` or `MD_MATERIALIZE_MAX_KB` are refused
-(`materialization.too_large`) and the previous table is left intact; the whole write is
-one transaction, so there is no state in which a reader sees half a table. Editing the
-dataset definition drops the table (its columns describe the OLD projection), and
-deleting the dataset prunes it.
+(`materialization.too_large`), and after a run that failed the source answers; the whole
+write is one transaction, so there is no state in which a reader sees half a table. Each
+run writes a table with a new name, so a query is always about the rows it was written for.
 
-The table never outlives what it was a copy of. Deleting a dataset drops it and clears
-the run state, so a restore from the trash comes back querying the source instead of
-pointing at a table that is gone; `mad-dash:prune-trash` drops the tables of every
-dataset a destroyed **connection** takes with it through the FK cascade; and when the
-managed store file itself is destroyed, every materialization recorded against it is
-marked "no table" — the mode and the schedule survive, so the next scheduled run
-rebuilds it.
+The table never outlives what it was a copy of. Editing the definition of a model,
+deleting it, pointing its connection at another database or deleting that connection drops
+the table and clears the run state; the mode and the schedule survive, so the next
+scheduled run rebuilds it. When the file is lost, the source answers until then.
 
-Every successful run mints a new token that is folded into the result-cache key, so a
-refresh can never be answered from an entry built over the previous contents.
+The name of the table is part of the result-cache key, so a refresh can never be answered
+from an entry built over the previous contents.
 
 Freshness is visible everywhere the data is: a badge on the model
 (`Dados de HH:MM`, or `Desatualizado desde …` once the age limit passed), the same badge
-on every widget built from it, the last failure verbatim, and an **Atualizar agora**
+on every widget built from it, the last failure, and an **Atualizar agora**
 button. The sweep works **in process** rather than queueing, because a refresh is one
 query plus one bulk write and the default stack has no queue worker; its two bounds
 (`MD_MATERIALIZE_MAX_DATASETS`, `MD_MATERIALIZE_BUDGET_S`) are what keep that safe, and a
@@ -608,9 +606,9 @@ failing dataset never stops the others or fails the tick.
 
 `mad-dash:refresh-rollups` (hourly, `withoutOverlapping`) rebuilds every pre-aggregation
 whose schedule is due, with the same in-process reasoning and the same kind of bounds
-(`MD_ROLLUP_MAX`, `MD_ROLLUP_BUDGET_S`). Each rollup lives in the same managed store as
-`rollup_{ulid}`, and the sweep also **prunes** the tables no live rollup claims any more
-(a delete that ran while the store was unreachable). Editing a model's definition, or
+(`MD_ROLLUP_MAX`, `MD_ROLLUP_BUDGET_S`). Rollups live in the same file as the copies, and
+the sweep also **prunes** the tables that nothing claims any more (a delete that ran while
+the file was busy). Editing a model's definition, or
 deleting the model, drops every rollup table it owned; the configuration survives so the
 next run rebuilds it. What may and may not be answered from one — and why — is in
 [semantic-layer.md](semantic-layer.md#pre-aggregations).
@@ -1084,7 +1082,7 @@ redactor the logs use, so a PDO connect error never arrives carrying a DSN.
 |---|---|---|
 | `MD_METRICS_ENABLED` | `false` | master switch |
 | `MD_METRICS_TOKEN` | — | Bearer token for the scraper |
-| `MD_METRICS_STORE` | *(default cache store)* | where counters aggregate. **Must be shared** across replicas — `database` and `redis` are; `file` and `array` are not |
+| `MD_METRICS_STORE` | *(default cache store)* | where counters aggregate. **Must be shared** across replicas — `database` and `redis` are; `file` and `array` are not. The Go backend does not read it: see below |
 | `MD_METRICS_QUEUES` | `default` | queues whose depth and worker-loop activity are reported |
 
 ### What is exported
@@ -1115,6 +1113,25 @@ would bury the one latency curve a viewer actually feels.
 
 Cache hit ratio is
 `sum(rate(mad_dash_widget_renders_total{cache="hit"}[5m])) / sum(rate(mad_dash_widget_renders_total[5m]))`.
+
+### In the Go backend
+
+The names, the labels and the authorization are the ones above. What changes:
+
+- Requests, renders and queries are counted in the memory of each server, so
+  Prometheus has to scrape **every replica**, not the address in front of them. They
+  start again from zero with the server, which `rate()` already expects.
+- What the scheduler and the workers do is written in the default cache
+  (`CACHE_STORE`), which they share with the servers. It is the same whichever replica
+  answers: use `max`, never `sum`, for `mad_dash_scheduler_*` and `mad_dash_queue_*`.
+- With metrics on, the scheduler sends a small job through each queue of
+  `MD_METRICS_QUEUES` every minute, and the worker that takes it writes the time down.
+  So the timestamp proves that somebody works on **that** queue, and a queue whose
+  worker stopped shows one pending job. These jobs are not in `mad_dash_queue_jobs_total`.
+- Every task runs to its end inside the scheduler: the duration is the one of the task,
+  and `mad_dash_scheduler_last_dispatch_timestamp_seconds` does not exist.
+- `mad_dash_build_info` has `go` instead of `php`, and the usual `go_*` and `process_*`
+  are there too.
 
 ### Process activity and task completion
 
@@ -1210,6 +1227,11 @@ producing it is ~100 lines and a round of tests.
 ## Traces
 
 OpenTelemetry over **OTLP/HTTP (JSON)**, behind its own switch.
+
+The Go backend reads the standard variables of OpenTelemetry instead of the ones below:
+`OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_HEADERS`, `OTEL_SERVICE_NAME`, and
+`OTEL_TRACES_SAMPLER=parentbased_traceidratio` with `OTEL_TRACES_SAMPLER_ARG=0.05`.
+Without an endpoint nothing is sent, and without a sampler everything is.
 
 | Env | Default | Meaning |
 |---|---|---|

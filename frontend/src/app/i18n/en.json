@@ -1108,6 +1108,9 @@
       "filter_not_covered": "the queries filter on a field it does not store; add that field to the dimensions.",
       "rollup_filter_not_applied": "it was built with a fixed filter the queries do not repeat, so it covers fewer rows than they ask for.",
       "order_by_derived": "the queries sort by an average, which is rebuilt from the stored sum and count.",
+      "rows_differ": "it joins tables that the queries do not join, which leaves rows out or repeats them.",
+      "text_comparison": "the queries sort or filter by a text, and the source database may compare texts in another way.",
+      "empty_total": "in this kind of database, a total without grouping is only right when the source answers.",
       "unknown": "the server refused for a reason this version of the studio does not know yet."
     },
     "restricted": "Owners and administrators manage global copies while row access rules are in use. Your queries use the source and respect your current access."

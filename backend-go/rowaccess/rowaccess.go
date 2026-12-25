@@ -79,6 +79,18 @@ func Uncounted(ctx context.Context, sources ...models.DataSource) (map[int64]boo
 	return uncounted, nil
 }
 
+// MayUseCopies tells whether the member may read, make and know of the copies of rows that
+// the product keeps. They have every row, and in an organization that protects a source any
+// of the others may reach the same ones.
+func MayUseCopies(ctx context.Context) (bool, error) {
+	if tenant.Role(ctx).Includes(models.Admin) {
+		return true, nil
+	}
+	enforced, err := Enforced(ctx)
+
+	return err == nil && !enforced, err
+}
+
 // MustReadAll refuses whoever is restricted. It is for queries that the rules cannot be
 // written into, such as one that somebody typed.
 func MustReadAll(ctx context.Context, source *models.DataSource) error {

@@ -6,10 +6,12 @@ package contract
 import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -42,7 +44,8 @@ type recorded struct {
 		Headers map[string]any `json:"headers"`
 		Body    *body          `json:"body"`
 	} `json:"response"`
-	Changes jsontext.Value `json:"changes"`
+	Changes jsontext.Value   `json:"changes"`
+	last    map[string]int64 // the last id of each table before the case
 	// Outgoing is what the server asked of others, and what they answered.
 	Outgoing []struct {
 		Method   string `json:"method"`
@@ -130,6 +133,8 @@ func read(t *testing.T, path string, into any) {
 var (
 	ulid      = regexp.MustCompile(`(?i)\b01[0-9a-hjkmnp-tv-z]{24}\b`)
 	generated = regexp.MustCompile(`\b(?:[0-9a-f]{64}|[0-9a-f]{40}|[0-9a-f]{32})\b|\bmd(?:mcp|scim)_[0-9a-f]+|\b\d+\|[A-Za-z0-9]{48}\b|\bey[\w-]+\.[\w-]+\.[\w-]+|\$2[aby]\$\d\d\$[./A-Za-z0-9]{53}`)
+	// PHP found out why a query failed each time it showed it.
+	reasoned  = regexp.MustCompile(`,"error_code":(null|"[^"]*"),"error_hint":(null|"[^"]*")`)
 	took      = regexp.MustCompile(`"(durationMs|duration_ms|exec_ms|render_ms|elapsedMs|execMs|latencyMs|ms)":\s*[\d.]+`)
 	encrypted = regexp.MustCompile(`\beyJpdiI6[\w+/]+=*`)
 	// What a database says of itself and of an error is in the words of its driver.
@@ -154,6 +159,7 @@ var (
 	explicit = regexp.MustCompile(`"kind":"widget",`)
 	// It left out the bars and slices without a label, with their values.
 	unlabeled = regexp.MustCompile(`\{"label":"","value":[^}]*\},|,?\{"label":"","value":[^}]*\}`)
+	placed    = regexp.MustCompile(`"widgets":\[(\{"kind":"\w+","name":"[^"]*","ulid":"\w+"\},?)+\]`)
 	moment    = regexp.MustCompile(`\d{4}-\d\d-\d\d[ T]\d\d:\d\d:\d\d`)
 )
 
@@ -162,6 +168,13 @@ func (c *recorded) comparable(text string) string {
 	known := string(c.Before)
 	text = example.ReplaceAllString(text, `<file>"`)
 	seen := map[string]int{}
+	// PHP gave the widgets of a public page in the order that the database read them.
+	text = placed.ReplaceAllStringFunc(text, func(value string) string {
+		widgets := strings.SplitAfter(strings.TrimSuffix(strings.TrimPrefix(value, `"widgets":[`), "]")+",", "},")
+		slices.Sort(widgets)
+
+		return `"widgets":[` + strings.Join(widgets, "") + "]"
+	})
 	text = ulid.ReplaceAllStringFunc(text, func(id string) string {
 		if strings.Contains(known, id) {
 			return id
@@ -201,11 +214,18 @@ func (c *recorded) comparable(text string) string {
 		return "<encrypted>"
 	})
 	text = noSchema.ReplaceAllString(text, "")
+	text = unanswered.ReplaceAllString(text, "")
+	if fromModel.MatchString(text) {
+		// A copy has the rows that the joins repeated, so what is said about them stays
+		// true. PHP said it only when the source answered.
+		text = joins.ReplaceAllString(text, "")
+	}
 	text = discard.ReplaceAllString(text, "")
 	text = explicit.ReplaceAllString(text, "")
 	text = strings.ReplaceAll(text, `\\/`, "/") // in the JSON inside of a column
 	text = empty.ReplaceAllString(text, `"$1":{}`)
-	text = strings.ReplaceAll(text, `"params_json":"[]"`, `"params_json":"{}"`)
+	text = strings.NewReplacer(`"params_json":"[]"`, `"params_json":"{}"`, `"settings":"[]"`, `"settings":"{}"`).Replace(text)
+	text = reasoned.ReplaceAllString(text, "")
 	text = strings.ReplaceAll(text, `"params":[],"subject"`, `"params":{},"subject"`)
 	text = onBoard.ReplaceAllString(text, `$1`)
 	text = unsaid.ReplaceAllString(text, "")
@@ -227,7 +247,28 @@ func (c *recorded) comparable(text string) string {
 		return value
 	})
 
+	// PHP did not write how long a query that failed took.
+	text = strings.ReplaceAll(text, `"status":"error","row_count":null,"exec_ms":null`, `"status":"error","row_count":null,"exec_ms":0`)
+
 	return took.ReplaceAllString(text, `"$1":0`)
+}
+
+// told is what a tool said in an answer of MCP, without what the protocol adds, which each
+// version of it changes. Any other answer stays as it is.
+func told(text string) string {
+	var answer struct {
+		Result struct {
+			Content []struct {
+				Text string `json:"text"`
+			} `json:"content"`
+			Failed bool `json:"isError"`
+		} `json:"result"`
+	}
+	if !strings.HasPrefix(text, `{"jsonrpc"`) || json.Unmarshal([]byte(text), &answer) != nil || len(answer.Result.Content) != 1 {
+		return text
+	}
+
+	return fmt.Sprintf(`{"data":%s,"failed":%t}`, answer.Result.Content[0].Text, answer.Result.Failed)
 }
 
 // written returns JSON with one spelling for its strings and no spaces. In an answer that

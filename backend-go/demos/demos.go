@@ -217,7 +217,11 @@ func erase(ctx context.Context, id int64) (erased bool, err error) {
 		}
 		// Nobody can open it any more. A file that cannot be deleted keeps the rest, to try
 		// again later.
-		file := services.From(ctx).Databases.SampleFile(tenant.WithOrganization(ctx, &organization))
+		databases := services.From(ctx).Databases
+		if err := databases.Copies(&organization).Remove(); err != nil {
+			return err
+		}
+		file := databases.SampleFile(tenant.WithOrganization(ctx, &organization))
 		if err := os.Remove(file); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return err
 		}

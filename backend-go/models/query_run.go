@@ -27,7 +27,9 @@ type QueryRun struct {
 	RowCount          *int      `json:"-"`
 	ExecMS            *int64    `json:"-" db:"exec_ms"`
 	CacheHit          bool      `json:"-"`
-	Error             *string   `json:"-"`
+	Error             *string   `json:"-"` // the words of the database
+	ErrorCode         *string   `json:"-"` // what the API answered
+	ErrorHint         *string   `json:"-"`
 	CreatedAt         time.Time `json:"-"`
 }
 

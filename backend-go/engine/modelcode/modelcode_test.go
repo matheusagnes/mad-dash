@@ -15,11 +15,13 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"app/engine/failure"
 	"app/engine/model"
 	"app/engine/phpjson"
 	"app/engine/reference"
+	"app/engine/schedule"
 	"app/engine/sqlgen"
 )
 
@@ -91,19 +93,19 @@ func TestNothingIsLost(t *testing.T) {
 }
 
 func TestSchedulesAreWrittenAsTheyWereRead(t *testing.T) {
-	for _, schedule := range []Schedule{
+	for _, when := range []schedule.Schedule{
 		{Kind: "daily", Timezone: "UTC"},
-		{Kind: "weekly", Hour: 23, Weekday: new(0), Timezone: "Europe/Lisbon"},
-		{Kind: "monthly", Hour: 5, Monthday: new(28), Timezone: "America/Sao_Paulo"},
+		{Kind: "weekly", Hour: 23, Weekday: new(time.Sunday), Timezone: "Europe/Lisbon"},
+		{Kind: "monthly", Hour: 5, Monthday: new(31), Timezone: "America/Sao_Paulo"},
 	} {
 		file := read1(t, example(t, "sales.yaml"))
-		file.Materialization = &Materialization{Mode: "table", Schedule: schedule}
+		file.Materialization = &Materialization{Mode: "table", Schedule: when}
 		text, err := file.Write("")
 		if err != nil {
 			t.Fatal(err)
 		}
 		if again := read1(t, text); !reflect.DeepEqual(again, file) {
-			t.Errorf("%+v came back as %+v", schedule, again.Materialization)
+			t.Errorf("%+v came back as %+v", when, again.Materialization)
 		}
 	}
 }
@@ -214,9 +216,9 @@ func TestRefusals(t *testing.T) {
 		schedule("{mode: table, schedule: {kind: daily, hours: 5}}"):                  `a.yaml.materialization.schedule has unknown keys: hours. Did you mean "hour"?`,
 		schedule("{mode: table, schedule: {kind: hourly, hour: 5}}"):                  `The schedule kind must be one of: daily, weekly, monthly. {"field":"schedule.kind"}`,
 		schedule("{mode: table, schedule: {kind: daily, hour: 24}}"):                  `The schedule hour must be between 0 and 23. {"field":"schedule.hour"}`,
-		schedule("{mode: table, schedule: {kind: weekly, hour: 1, weekday: 9}}"):      `A weekly schedule needs a weekday between 0 (Sunday) and 6.`,
-		schedule("{mode: table, schedule: {kind: monthly, hour: 1, monthday: 31}}"):   `A monthly schedule needs a day of the month between 1 and 28.`,
-		schedule("{mode: table, schedule: {kind: daily, hour: 1, timezone: Mars/X}}"): `The schedule timezone must be a valid IANA identifier.`,
+		schedule("{mode: table, schedule: {kind: weekly, hour: 1, weekday: 9}}"):      `A weekly schedule needs a weekday, from 0 for Sunday to 6 for Saturday.`,
+		schedule("{mode: table, schedule: {kind: monthly, hour: 1, monthday: 32}}"):   `A monthly schedule needs a day of the month, from 1 to 31.`,
+		schedule("{mode: table, schedule: {kind: daily, hour: 1, timezone: Mars/X}}"): `"Mars/X" is not a time zone.`,
 
 		strings.Replace(example(t, "paid-orders.yaml"), "base: sql", "base: sql\nprimary: o", 1):             `a.yaml has unknown keys: primary.`,
 		strings.Replace(example(t, "paid-orders.yaml"), "base: sql", "base: sql\ntables: []", 1):             `a.yaml has unknown keys: tables.`,
@@ -482,7 +484,8 @@ func TestLint(t *testing.T) {
 //   - A model whose file is refused is not also reported as one that no file has.
 //   - Only a folder that holds the whole zip is taken off the names. PHP took off any, so
 //     charts/values.yaml was read as a model.
-//   - A weekday of 9 or the day 31 is refused. PHP changed them to 6 and 28.
+//   - A weekday of 9 is refused, and the day 31 is the last one of each month. PHP changed
+//     them to 6 and 28.
 //   - "sql" and "params" in a model of tables are refused, as is "tables" in one of SQL.
 //     PHP dropped them.
 //   - A << key is not a way to merge mappings, but an unknown key.

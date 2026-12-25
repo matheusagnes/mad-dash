@@ -57,7 +57,7 @@ administrator can import again, and the connection that this makes is restricted
 Nobody can connect to the file of another organization.
 
 Table names cannot start with `sqlite_`, `mat_` or `rollup_`; these names belong to
-database metadata or stored acceleration copies. Filename suggestions adjust
+database metadata or the stored copies of models. Filename suggestions adjust
 these prefixes automatically. The server enforces the same rule for reviewed
 imports and the legacy CSV endpoint.
 

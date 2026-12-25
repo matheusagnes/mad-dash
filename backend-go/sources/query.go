@@ -12,6 +12,7 @@ import (
 	"app/engine/guard"
 	"app/engine/params"
 	"app/engine/result"
+	"app/engine/rollup"
 	"app/engine/sqlgen"
 	"app/engine/sqltext"
 	"app/engine/transport"
@@ -73,7 +74,7 @@ func (d *Databases) Ask(ctx context.Context, source *models.DataSource, question
 		return nil, err
 	}
 
-	return d.give(ctx, source, asked{sql, args, question.Limit}, origin, keep)
+	return d.give(ctx, source, asked{sql: sql, args: args, limit: question.Limit}, origin, keep)
 }
 
 // Read runs a query that the application wrote. Write gets the rows that the member may
@@ -94,7 +95,7 @@ func (d *Databases) Read(ctx context.Context, source *models.DataSource, origin 
 		return nil, err
 	}
 
-	return d.give(ctx, source, asked{query.SQL, query.Args, query.Limit}, origin, keep)
+	return d.give(ctx, source, asked{sql: query.SQL, args: query.Args, limit: query.Limit}, origin, keep)
 }
 
 // asked is a query ready to be sent, with ? for its values.
@@ -102,6 +103,8 @@ type asked struct {
 	sql   string
 	args  []any
 	limit int
+	// For a question about a copy: how to give its rows the columns of the question.
+	copied *rollup.Answer
 }
 
 func (d *Databases) give(ctx context.Context, source *models.DataSource, query asked, origin Origin, keep Keep) (*Answer, error) {
@@ -114,7 +117,11 @@ func (d *Databases) give(ctx context.Context, source *models.DataSource, query a
 }
 
 func (d *Databases) answer(ctx context.Context, source *models.DataSource, query asked, origin Origin) (*Answer, error) {
-	found, err := d.run(ctx, source, query.sql, query.args, origin)
+	engine, run := source.Engine, d.run
+	if query.copied != nil {
+		engine, run = transport.SQLite, d.runCopy(query.copied)
+	}
+	found, err := run(ctx, source, query.sql, query.args, origin)
 	if err != nil {
 		return nil, err
 	}
@@ -123,7 +130,7 @@ func (d *Databases) answer(ctx context.Context, source *models.DataSource, query
 		kinds[i] = column.Type
 	}
 	columns := make([]Column, len(found.Columns))
-	for i, kind := range result.Normalize(source.Engine, kinds, found.Rows) {
+	for i, kind := range result.Normalize(engine, kinds, found.Rows) {
 		columns[i] = Column{found.Columns[i].Name, kind}
 	}
 	rows, truncated := result.Truncate(found.Rows, query.limit)
@@ -151,19 +158,33 @@ func (d *Databases) run(ctx context.Context, source *models.DataSource, sql stri
 		return nil, err
 	}
 
+	started := time.Now()
 	found, err := d.pools.Run(ctx, to, native, values...)
-	run := models.QueryRun{SQL: sql, BindingsCount: len(args)}
-	if err == nil {
-		run.RowCount, run.ExecMS = new(len(found.Rows)), new(found.Took.Milliseconds())
+	run := ran(sql, args, found)
+	if err != nil {
+		run.ExecMS = new(time.Since(started).Milliseconds()) // the ones that ran out of time are the slowest
 	}
 	d.record(ctx, source, run, origin, err)
 
 	return found, err
 }
 
+// ran is what the history tells of a query. What it found is nil when it failed.
+func ran(sql string, args []any, found *transport.Result) models.QueryRun {
+	run := models.QueryRun{SQL: sql, BindingsCount: len(args)}
+	if found != nil {
+		run.RowCount, run.ExecMS = new(len(found.Rows)), new(found.Took.Milliseconds())
+	}
+
+	return run
+}
+
 // record writes in the history. Failing to is no reason to refuse an answer that is ready.
 func (d *Databases) record(ctx context.Context, source *models.DataSource, run models.QueryRun, origin Origin, failed error) {
 	ctx = context.WithoutCancel(ctx) // whoever gave up still ran it
+	if d.settings.Observe != nil {
+		d.settings.Observe(source.Engine, failed != nil, run.ExecMS)
+	}
 	run.DataSourceID, run.Source, run.Status = source.ID, origin.Name, "ok"
 	run.WidgetID, run.DashboardID, run.DatasetID = origin.WidgetID, origin.DashboardID, origin.DatasetID
 	if origin.EmbedJTI != "" {
@@ -175,6 +196,11 @@ func (d *Databases) record(ctx context.Context, source *models.DataSource, run m
 	if failed != nil {
 		// PostgreSQL has no zero byte in its text.
 		run.Status, run.Error = "error", new(strings.ToValidUTF8(strings.ReplaceAll(failed.Error(), "\x00", ""), "?"))
+		told := kind(failed)
+		run.ErrorCode = &told.code
+		if told.hint != "" {
+			run.ErrorHint = &told.hint
+		}
 	}
 	fingerprint, err := rowaccess.Fingerprint(source)
 	if err == nil {

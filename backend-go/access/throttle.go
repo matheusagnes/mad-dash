@@ -3,6 +3,7 @@ package access
 import (
 	"go.laravel.com/middleware"
 	"go.laravel.com/web"
+	"strconv"
 
 	"app/services"
 	"app/tenant"
@@ -89,4 +90,12 @@ type ThrottleDirectories struct{}
 
 func (ThrottleDirectories) Handle(r *web.Request, next web.Next) *web.Response {
 	return middleware.ThrottlePerMinute(600).WithBucket("md-scim").WithKey(r.IPNetwork()).Handle(r, next)
+}
+
+// ThrottleAgents counts by token. It stops a program that goes round in circles; what
+// weighs on a database has its own limit.
+type ThrottleAgents struct{}
+
+func (ThrottleAgents) Handle(r *web.Request, next web.Next) *web.Response {
+	return middleware.ThrottlePerMinute(300).WithBucket("md-mcp").WithKey(strconv.FormatInt(AgentToken(r).ID, 10)).Handle(r, next)
 }

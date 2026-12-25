@@ -105,9 +105,13 @@ func Save(ctx context.Context, dataset, edited *models.Dataset) error {
 			"name": edited.Name, "description": edited.Description, "collection_id": edited.CollectionID,
 			"status": edited.Status, "materialization": edited.Materialization,
 		}
+		unused := false // a table of the model
 		if edited.DefinitionHash != dataset.DefinitionHash {
 			var err error
 			if values["materialization"], err = withoutCopy(edited); err != nil {
+				return err
+			}
+			if unused, err = forgetRollups(ctx, dataset); err != nil {
 				return err
 			}
 			values["definition"], values["definition_hash"] = edited.Definition, edited.DefinitionHash
@@ -120,7 +124,12 @@ func Save(ctx context.Context, dataset, edited *models.Dataset) error {
 			maps.Copy(values, badge)
 		}
 
-		return model.Update(ctx, dataset, values)
+		unused = unused || dataset.Materialization != nil
+		if err := model.Update(ctx, dataset, values); err != nil || !unused {
+			return err
+		}
+
+		return sweepLater(ctx)
 	})
 }
 
@@ -132,8 +141,17 @@ func Delete(ctx context.Context, dataset *models.Dataset) error {
 		return err
 	}
 
-	return model.Update(ctx, dataset, db.Values{
-		"deleted_at": date.Now(ctx), "deleted_by": tenant.Author(ctx), "materialization": forgotten,
+	return db.Transaction(ctx, func(ctx context.Context) error {
+		if _, err := forgetRollups(ctx, dataset); err != nil {
+			return err
+		}
+		if err := model.Update(ctx, dataset, db.Values{
+			"deleted_at": date.Now(ctx), "deleted_by": tenant.Author(ctx), "materialization": forgotten,
+		}); err != nil {
+			return err
+		}
+
+		return sweepLater(ctx)
 	})
 }
 
@@ -145,7 +163,6 @@ func withoutCopy(dataset *models.Dataset) (*string, error) {
 	if err != nil {
 		return nil, err
 	}
-	forgotten, err := json.Marshal(copied.Forgotten())
 
-	return new(string(forgotten)), err
+	return copied.Forgotten().Stored()
 }

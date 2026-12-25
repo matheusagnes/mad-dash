@@ -53,8 +53,8 @@ func ParseFilters(value any) ([]Filter, error) {
 	if !ok {
 		return nil, failure.New(failure.Invalid, "The filters must be a list.", failure.Details("field", "filters"))
 	}
-	if len(values) > maxFilters {
-		return nil, tooMany("filters", "filters", maxFilters)
+	if len(values) > MaxFilters {
+		return nil, tooMany("filters", "filters", MaxFilters)
 	}
 	filters := []Filter{}
 	for _, value := range values {

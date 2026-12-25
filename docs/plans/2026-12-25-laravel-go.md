@@ -230,7 +230,7 @@ Sem isso não há como saber se o Go está certo.
 | GO-013 | **Feito em 25/12/2026.** JSON canônico e hash iguais aos do PHP (`backend-go/engine/phpjson`) | P | Os 5.658 casos gravados batem, e 99,4% de 200 mil documentos aleatórios; o resto só tem chaves como `9`, `10` e `10+`, em que a ordem do PHP é circular |
 | GO-014 | **Feito em 25/12/2026.** Envelope de erro, 56 códigos, validação com os nomes de regra do PHP, papéis, tokens, cadastro, login, organizações, membros, grupos, `/health` e o executor que compara cada rota portada com o PHP | M | 101 casos gravados iguais em resposta, cabeçalhos e linhas do banco, em SQLite e PostgreSQL; token emitido por um vale no outro |
 | GO-016 | **Feito em 25/12/2026.** Convites, envio por SMTP (`backend-go/smtp`), fila em tabelas próprias, `/ready` e `MD_TRUSTED_PROXIES` | M | 149 casos gravados iguais em 23 rotas, em SQLite e PostgreSQL; um convite real sai da fila por um servidor SMTP com o mesmo HTML do PHP |
-| GO-017 | Métricas (os contadores nascem nas consultas, então junto do GO-032) e a edição da organização (precisa do cache de consultas) | M | Contrato dessas rotas passa |
+| GO-017 | ✅ Métricas, histórico de consultas, uso, monitoramento e a edição da organização | M | Contrato dessas rotas passa |
 | GO-015 | **Feito em 25/12/2026.** Migrations: enquanto os dois dividem o banco, o Go repete, com os mesmos nomes, os comandos que cada migration do PHP executa (`backend-go/database/record-migrations.sh`) | M | Banco novo criado pelo Go é idêntico ao do PHP em SQLite e PostgreSQL, e um banco do PHP não tem nada pendente. O CI compara a cada PR |
 
 ### Fase 2: motor (o risco técnico)
@@ -249,7 +249,7 @@ Sem isso não há como saber se o Go está certo.
 | ID | Item | Esforço | Pronto quando |
 |---|---|---|---|
 | GO-030 | **Feito em 25/12/2026.** Widgets, blocos, pivô, formatos, metas. Diferenças do PHP que aparecem na tela: barra e fatia sem rótulo são desenhadas com o valor, e as colunas do pivô saem em ordem | GG | Blocos iguais às referências |
-| GO-031 | Cache, materialização e rollups. As respostas guardadas nasceram no GO-045: a chave é a conexão e a consulta já escrita, com as linhas permitidas, então não há o que invalidar. A validade de cada resposta (do widget, do painel, da fonte ou da organização) e uma só consulta para pedidos iguais ao mesmo tempo vieram com o GO-032. Faltam as rotas da política, as cópias e os resumos. Mudar ou apagar um modelo tem de apagar a tabela da cópia; hoje só o registro dela é limpo | G | Contrato passa; a cópia responde igual à fonte |
+| GO-031 | **Feito em 25/12/2026.** Cache, materialização e rollups. As respostas guardadas nasceram no GO-045: a chave é a conexão e a consulta já escrita, com as linhas permitidas e a tabela que respondeu. Responde o menor resumo que serve, depois a cópia, depois a fonte. As tabelas ficam em um arquivo só delas para cada organização, que nenhuma fonte alcança; fonte com regras por linha nunca é copiada. Falta ligar `semantic.ForgetCopies` à rota que liga as regras de uma fonte, ainda no PHP; até lá, quem apaga a tabela é a varredura de cada hora, e ninguém a lê | G | Contrato passa; a cópia responde igual à fonte |
 | GO-032 | **Feito em 25/12/2026**, menos a medida contra o GO-004. O navegador pede cada cartão, e os pedidos correm em paralelo; perguntas iguais dividem uma consulta, e cada fonte tem o seu limite de conexões | M | Ganho medido contra o GO-004 |
 | GO-033 | **Feito em 25/12/2026**, menos em SQL Server, BigQuery e Snowflake reais, em que só o texto do SQL foi conferido. Filtro de data segue o fuso da organização, como os baldes de dia, semana e mês já seguiam. No PHP o filtro compara em UTC, e a venda das 22h cai num dia no gráfico e em outro no filtro | P | O total filtrado de um dia é igual à barra daquele dia, nos sete bancos |
 
@@ -274,8 +274,8 @@ Pronto quando: contrato e e2e de cada área passam com a rota PHP desligada.
 | ID | Item | Esforço |
 |---|---|---|
 | GO-050 | ✅ Embed por JWT, link público, SDK React sem mudança. As perguntas ao assistente nesses canais vêm com a GO-061. Diferenças do PHP: um token que trava um nome que nenhum cartão usa é recusado (antes o cliente via tudo), revogar vale no pedido seguinte em todos os servidores, só faz link público quem vê tudo o que ele abre, e sem `MD_EMBED_SECRET` a chave vem do `APP_KEY` | M |
-| GO-051 | Alertas, resumos, Slack, webhook assinado, e-mail | G |
-| GO-052 | 10 rotinas agendadas, com trava entre servidores | M |
+| GO-051 | ✅ Alertas, resumos, Slack, webhook assinado, e-mail | G |
+| GO-052 | ✅ 10 rotinas agendadas, com trava entre servidores | M |
 
 Atenção: enquanto os dois backends existirem, só **um** roda a agenda. Dois rodando mandam alerta e
 resumo em dobro.
@@ -284,7 +284,7 @@ resumo em dobro.
 
 | ID | Item | Esforço |
 |---|---|---|
-| GO-060 | Servidor MCP com as mesmas ferramentas e permissão por token | G |
+| GO-060 | ✅ Servidor MCP com as mesmas ferramentas e permissão por token | G |
 | GO-061 | Assistente sobre o AI SDK, com chave do cliente e aprovação humana para ação destrutiva | G |
 
 ### Fase 7: identidade corporativa

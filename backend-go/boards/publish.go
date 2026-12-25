@@ -78,12 +78,7 @@ func Rollback(ctx context.Context, board *models.Dashboard, number int64) (*mode
 // alone makes the ones who publish a dashboard at the same time wait for each other. Last
 // is nil when there is no version.
 func alone(ctx context.Context, board *models.Dashboard, fn func(ctx context.Context, last *models.DashboardVersion) error) error {
-	return db.Transaction(ctx, func(ctx context.Context) error {
-		now, err := tenant.Query[models.Dashboard](ctx).WhereEq("id", board.ID).LockForUpdate().First(ctx)
-		if err != nil {
-			return err
-		}
-		*board = now
+	return Alone(ctx, board, func(ctx context.Context) error {
 		last, err := Versions(board).OrderByDesc("version").First(ctx)
 		if db.IsNotFound(err) {
 			return fn(ctx, nil)

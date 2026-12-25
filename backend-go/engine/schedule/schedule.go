@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"app/engine/phpjson"
 	"app/engine/timezone"
 )
 
@@ -32,6 +33,46 @@ type Schedule struct {
 type Invalid struct{ Field, Message string }
 
 func (e *Invalid) Error() string { return "schedule: " + e.Message }
+
+// In is the address of what is wrong in a document that has the schedule at name.
+func (e *Invalid) In(name string) string {
+	if e.Field == "" {
+		return name
+	}
+
+	return name + "." + e.Field
+}
+
+// Parse reads the decoded JSON of a schedule. UTC is the zone of one that does not say it.
+func Parse(value any) (Schedule, error) {
+	object, ok := value.(*phpjson.Map)
+	if !ok {
+		return Schedule{}, &Invalid{"", "A schedule is required."}
+	}
+	number := func(name string) *int {
+		value, _ := object.Get(name)
+		if n, ok := value.(int64); ok && n == int64(int8(n)) {
+			return new(int(n))
+		}
+
+		return nil
+	}
+
+	kind, _ := object.Get("kind")
+	written, _ := kind.(string)
+	s := Schedule{Kind: Kind(written), Hour: -1, Monthday: number("monthday"), Timezone: "UTC"}
+	if hour := number("hour"); hour != nil {
+		s.Hour = *hour
+	}
+	if day := number("weekday"); day != nil {
+		s.Weekday = new(time.Weekday(*day))
+	}
+	if zone, _ := object.Get("timezone"); zone != nil {
+		s.Timezone, _ = zone.(string)
+	}
+
+	return s, s.Check()
+}
 
 // Check refuses a schedule that cannot be followed, and drops the day that its kind does
 // not use.

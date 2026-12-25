@@ -40,8 +40,8 @@ const selectCls =
 
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
 const WEEKDAYS = [0, 1, 2, 3, 4, 5, 6];
-/** The server clamps above 28 — never offer a day February does not have. */
-const MONTH_DAYS = Array.from({ length: 28 }, (_, i) => i + 1);
+/** A shorter month uses its last day. */
+const MONTH_DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
 
 const DEFAULT_SCHEDULE: MaterializationSchedule = {
   kind: 'daily',
