@@ -42,8 +42,17 @@ type Query struct {
 	// to tell them apart. Deduplicated are the tables where it did.
 	Inflated     bool
 	Deduplicated []string
+	// Joined are the tables it reads besides the primary one.
+	Joined []Joined
 	// Rows is the scope the query was written with.
 	Rows *RowScope
+}
+
+// Joined is a table in a query. An inner join drops the rows that find nothing in it, and
+// one with many rows can repeat the others.
+type Joined struct {
+	Alias       string
+	Inner, Many bool
 }
 
 // Column describes one column of the result, in order.
@@ -63,24 +72,14 @@ type condition struct {
 
 // Build writes the query that answers a question for one database.
 func Build(m *Model, question Question, engine string, options Options) (*Query, error) {
-	d, err := dialectOf(engine)
+	w, err := newWriter(m, engine, options)
 	if err != nil {
 		return nil, err
-	}
-	if options.Rows == nil {
-		return nil, errNoScope
-	}
-	if options.Timezone != "" && !timezone.Valid(options.Timezone) {
-		return nil, fmt.Errorf("sqlgen: unknown time zone %q", options.Timezone)
-	}
-	if m.definition.IsSQL() && !options.Rows.every {
-		return nil, forbidden("A table row scope requires a table-based model.", "row_scope_sql_base")
 	}
 	if len(question.Dimensions) == 0 && len(question.Metrics) == 0 {
 		return nil, failure.New(failure.Invalid, "Query must have at least one dimension or metric.", nil)
 	}
 
-	w := &writer{options: options, dialect: d, model: m, resolved: map[string]operand{}}
 	query := &Query{Rows: options.Rows}
 	var used operand // for its tables
 
@@ -158,17 +157,11 @@ func Build(m *Model, question Question, engine string, options Options) (*Query,
 	}
 	query.Inflated, query.Deduplicated = windows.inflated, windows.deduplicated
 
-	rows := selection{where: wheres}
-	if rows.from, err = w.from(); err != nil {
+	rows, err := w.read(p, query)
+	if err != nil {
 		return nil, err
 	}
-	for _, table := range p.joined {
-		join, err := w.join(m.parents[table].join, table, options.Rows)
-		if err != nil {
-			return nil, err
-		}
-		rows.joins = append(rows.joins, join)
-	}
+	rows.where = wheres
 
 	// A database only accepts "group by a || ?" for a selected "a || ?" when it knows both
 	// values to be the same, and it does not. Grouping by a column of a subquery works.
@@ -215,6 +208,80 @@ func Build(m *Model, question Question, engine string, options Options) (*Query,
 	query.SQL, query.Args = sql.sql, sql.args
 
 	return query, nil
+}
+
+// Rows writes the query for the rows behind a model, with one column for each field. A
+// datetime comes as the day it falls on in the zone.
+func Rows(m *Model, engine string, options Options) (*Query, error) {
+	w, err := newWriter(m, engine, options)
+	if err != nil {
+		return nil, err
+	}
+
+	query := &Query{Rows: options.Rows, Limit: max(1, options.MaxRows)}
+	var columns []fragment
+	var used operand
+	for i, field := range m.definition.Fields {
+		dimension := Dimension{Field: field.Name}
+		if field.Type == model.Datetime {
+			dimension.Bucket = "day"
+		}
+		out, column, err := w.dimension(dimension)
+		if err != nil {
+			return nil, err
+		}
+		column.Key = fmt.Sprintf("d%d", i)
+		query.Columns = append(query.Columns, column)
+		columns = append(columns, w.as(out.fragment, "d", i))
+		used.reads(out.tables...)
+	}
+	rows, err := w.read(m.plan(used.tables), query)
+	if err != nil {
+		return nil, err
+	}
+	rows.columns, rows.limit = columns, query.Limit+1
+	sql := w.selection(rows)
+	query.SQL, query.Args = sql.sql, sql.args
+
+	return query, nil
+}
+
+func newWriter(m *Model, engine string, options Options) (*writer, error) {
+	d, err := dialectOf(engine)
+	if err != nil {
+		return nil, err
+	}
+	if options.Rows == nil {
+		return nil, errNoScope
+	}
+	if options.Timezone != "" && !timezone.Valid(options.Timezone) {
+		return nil, fmt.Errorf("sqlgen: unknown time zone %q", options.Timezone)
+	}
+	if m.definition.IsSQL() && !options.Rows.every {
+		return nil, forbidden("A table row scope requires a table-based model.", "row_scope_sql_base")
+	}
+
+	return &writer{options: options, dialect: d, model: m, resolved: map[string]operand{}}, nil
+}
+
+// read starts a SELECT with the tables of a plan, and notes them in the query.
+func (w *writer) read(p plan, query *Query) (selection, error) {
+	var rows selection
+	var err error
+	if rows.from, err = w.from(); err != nil {
+		return rows, err
+	}
+	for _, table := range p.joined {
+		edge := w.model.parents[table]
+		join, err := w.join(edge.join, table, w.options.Rows)
+		if err != nil {
+			return rows, err
+		}
+		rows.joins = append(rows.joins, join)
+		query.Joined = append(query.Joined, Joined{table, edge.join.Type == model.InnerJoin, edge.many})
+	}
+
+	return rows, nil
 }
 
 func (w *writer) as(column fragment, prefix string, i int) fragment {
