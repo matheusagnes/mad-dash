@@ -129,6 +129,7 @@ var (
 	// A table of a model without a schema has no key for it, which gives another hash.
 	hashed   = regexp.MustCompile(`"definition_hash":"\w+"`)
 	noSchema = regexp.MustCompile(`,?\\?"schema\\?":null`)
+	printed  = regexp.MustCompile(`"fingerprint":"[0-9a-f]+"`) // of the contents, not of when they changed
 	wrapped  = regexp.MustCompile(`SELECT \* FROM \((.*?)\\n\) AS __md LIMIT (\d+)`)
 	moment   = regexp.MustCompile(`\d{4}-\d\d-\d\d[ T]\d\d:\d\d:\d\d`)
 )
@@ -148,6 +149,7 @@ func (c *recorded) comparable(text string) string {
 
 		return "<ulid:" + strconv.Itoa(seen[id]) + ">"
 	})
+	text = printed.ReplaceAllString(text, `"fingerprint":"<hash>"`)
 	text = hashed.ReplaceAllString(text, `"definition_hash":"<hash>"`)
 	text = generated.ReplaceAllStringFunc(text, func(value string) string {
 		if strings.Contains(known, value) {

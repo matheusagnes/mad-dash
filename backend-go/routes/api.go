@@ -16,6 +16,7 @@ import (
 	"app/handlers/health"
 	"app/handlers/invitations"
 	"app/handlers/members"
+	"app/handlers/metadata"
 	"app/handlers/organizations"
 	"app/handlers/rowpolicies"
 	"app/handlers/semanticcode"
@@ -89,6 +90,16 @@ func connections(route *routing.Router) {
 		route.Middleware(access.Role{Minimum: models.Admin}).Delete("/{ulid}", datasets.Destroy).Name("destroy")
 		askingEditor.Post("/{ulid}/preview", datasets.Preview).Name("preview")
 		asking.Get("/{ulid}/field-values", datasets.FieldValues).Name("field-values")
+	})
+	route.Prefix("/metadata/datasources/{ulid}").Name("metadata.").Group(func(route *routing.Router) {
+		admin := route.Middleware(access.Role{Minimum: models.Admin})
+		route.Get("/", metadata.Show).Name("show")
+		admin.Get("/tables", metadata.Tables).Name("tables")
+		admin.Get("/columns", metadata.Columns).Name("columns")
+		admin.Get("/orphans", metadata.Orphans).Name("orphans")
+		admin.Put("/", metadata.Update).Name("update")
+		admin.Delete("/", metadata.Destroy).Name("destroy")
+		admin.Delete("/orphans", metadata.Prune).Name("orphans.prune")
 	})
 	route.Prefix("/semantic-code").Name("semantic-code.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Role{Minimum: models.Editor})

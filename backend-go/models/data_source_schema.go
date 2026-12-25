@@ -1,6 +1,8 @@
 package models
 
 import (
+	"encoding/json/v2"
+	"fmt"
 	"time"
 
 	"go.laravel.com/model"
@@ -41,3 +43,21 @@ type BrowseTable struct {
 }
 
 func (b *BrowseTable) SetOrganization(id int64) { b.OrganizationID = id }
+
+// TableColumn is a column in the catalog.
+type TableColumn struct {
+	Name      string `json:"name"`
+	Type      string `json:"type"` // as the database calls it
+	IsPrimary bool   `json:"isPrimary"`
+	IsForeign bool   `json:"isForeign"`
+	AllowNull bool   `json:"allowNull"`
+}
+
+func (b *BrowseTable) Columns() ([]TableColumn, error) {
+	var columns []TableColumn
+	if err := json.Unmarshal([]byte(b.ColumnsJSON), &columns); err != nil {
+		return nil, fmt.Errorf("the columns of the table %s: %w", b.TableTitle, err)
+	}
+
+	return columns, nil
+}
