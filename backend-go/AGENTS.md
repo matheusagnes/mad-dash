@@ -1,21 +1,25 @@
 # mad-dash backend in Laravel for Go
 
 The rewrite of `../backend` (PHP), in progress. Plan and reasons:
-`../docs/plans/2026-12-25-laravel-go.md`. PHP is still what ships.
+`../docs/plans/2026-12-25-laravel-go.md`. The goal is Go only: PHP is deleted at the end.
 
 ## Rules
 
-- **The API does not change.** The answer of the PHP backend is the specification, down
-  to error codes and `{}` against `[]`. `../docs/api-contract.md` and
-  `../docs/engine-reference.md` describe the recorded cases to compare with.
+- **Nobody runs this product yet.** Write no code for upgrades, old data or old names.
+  What exists only because both backends share a database in development is listed in
+  GO-082 of the plan and leaves with PHP.
+- **The recorded answers of PHP are the safety net**, down to error codes and `{}`
+  against `[]`: the studio reads them. Where PHP is wrong, do it right, list the case
+  with its reason in the test, and change the studio in the same PR if it reads it.
+  `../docs/api-contract.md` and `../docs/engine-reference.md` describe the recording.
 - **`engine/` is plain Go.** Nothing below it imports the framework or the
   application; a test fails if it does.
 - **The organization comes from the context**, never from a package variable: every
   request shares one process here. Rows that belong to one are read with `tenant.Query`
   and stored with `tenant.Create`, which panic without it. `tenant.Unscoped` needs a
   reason. A test reads the source and fails on any other way in.
-- **Same settings and same database as PHP.** Read the `DB_*` and `MD_*` variables an
-  installation already has. PHP owns the schema until the switch.
+- **Same settings and same database as PHP** while it answers the missing routes in
+  development: read the same `DB_*` and `MD_*` variables, and leave the schema to it.
 - A route that is not registered here is answered by PHP through `legacy/`. Registering
   one makes its recorded cases run (`tests/contract`): answer, headers and rows.
 - **Input goes through `input`**, not the framework's validation: clients read the rules
@@ -27,7 +31,7 @@ The rewrite of `../backend` (PHP), in progress. Plan and reasons:
 - `bootstrap/`: application options and database settings.
 - `routes/`: ported API routes (`api.go`) and the way to PHP (`bare.go`).
 - `handlers/`, `models/`, `actions/`, `jobs/`, `commands/`: as in the framework's guides.
-- `legacy/`: the proxy to PHP. Deleted at the switch.
+- `legacy/`: the proxy to PHP. Deleted with it.
 - `access/`: middleware that decides who enters a route.
 - `tenant/`: the only door to the rows of an organization.
 - `mails/`, `resources/views/mails/`: the emails. `smtp/` delivers them.
