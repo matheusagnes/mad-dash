@@ -4466,6 +4466,7 @@
     },
     "reasons": {
       "local_changes": "This content changed at the destination after the last import. Your edits will be preserved.",
+      "read_only": "You may only view this content. Ask for edit access, or use another identifier to install an independent copy.",
       "missing_resource": "Installed content was removed or is inaccessible. Restore it before updating.",
       "invalid_definition": "A definition or reference is invalid. Review the package.",
       "invalid_layout": "The layout contains an invalid setting. Review the package.",

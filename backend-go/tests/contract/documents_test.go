@@ -16,7 +16,12 @@ var documents = map[string][]string{
 	"dashboards":         {"layout_json", "filters_json"},
 	"dashboard_versions": {"snapshot"},
 	"widgets":            {"spec"},
+
+	"solution_installations": {"resources"},
 }
+
+// What an installation remembers of a resource is a hash, of other things than in PHP.
+var remembered = regexp.MustCompile(`(?:\\"inputHash\\":\\"[0-9a-f]{40}\\",)?\\"(?:stateHash|state)\\":\\"[0-9a-f]{40}\\"`)
 
 // At any depth of JSON inside of JSON.
 var equals = regexp.MustCompile(`("op\\*":\s*\\*")eq(\\*")`)
@@ -57,6 +62,44 @@ func modern(t *testing.T, table string, row any, encode func(any) ([]byte, error
 		}
 		object.Set(column, string(written))
 	}
+}
+
+// fullPivot writes the short forms of a pivot in full, in a row that PHP stored.
+func fullPivot(t *testing.T, row any) {
+	t.Helper()
+	of, _ := row.(*phpjson.Map)
+	stored, _ := of.Get("spec")
+	text, _ := stored.(string)
+	spec, err := phpjson.Decode([]byte(text))
+	object, _ := spec.(*phpjson.Map)
+	if err != nil || object == nil {
+		return
+	}
+	pivot, _ := object.Get("pivot")
+	if !isObject(pivot) {
+		return
+	}
+	for part, name := range map[string]string{"rows": "field", "cols": "field", "values": "metric"} {
+		written, _ := pivot.(*phpjson.Map).Get(part)
+		items, _ := written.([]any)
+		for i, item := range items {
+			if _, short := item.(string); short {
+				full := &phpjson.Map{}
+				full.Set(name, item)
+				items[i] = full
+			}
+		}
+	}
+	sorted := &phpjson.Map{}
+	sorted.Set("display", &phpjson.Map{})
+	for name, value := range object.All() {
+		sorted.Set(name, value)
+	}
+	written, err := json.Marshal(sorted)
+	if err != nil {
+		t.Fatal(err)
+	}
+	of.Set("spec", string(written))
 }
 
 // arrange gives the layout in a field of an object the form of today.

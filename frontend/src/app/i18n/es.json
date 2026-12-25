@@ -4466,6 +4466,7 @@
     },
     "reasons": {
       "local_changes": "Este contenido cambió en el destino desde la última importación. Tus cambios se conservarán.",
+      "read_only": "Solo puedes ver este contenido. Pide acceso de edición o usa otro identificador para instalar una copia independiente.",
       "missing_resource": "El contenido instalado se eliminó o no está accesible. Restáuralo antes de actualizar.",
       "invalid_definition": "Una definición o referencia no es válida. Revisa el paquete.",
       "invalid_layout": "El diseño contiene una configuración no válida. Revisa el paquete.",

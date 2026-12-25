@@ -28,9 +28,9 @@ update the same content without duplicating it.
    unchanged by a package update; new dashboards start as drafts.
 
 Changing the file, mapping or installation identifier invalidates the browser's
-review. The server also binds the review token to the organization, package bytes
-after canonical JSON decoding, mapping, current installation and current resource
-and connection configuration. Changes after review require another review.
+review. The server also binds the review token to the organization, package contents,
+mapping, current installation, current resources and to where each connection goes.
+Changes after review require another review.
 
 ## Scope and access
 
@@ -65,25 +65,27 @@ to one organization; another organization's identical installation key is unrela
   not create duplicate resources.
 - A changed package entry updates its installed resource when its saved baseline
   still matches the destination. Model connection changes require a separate installation.
-- Local changes to installed configuration produce a **conflict**. Import does not
+- Local changes to what the package writes produce a **conflict**. Import does not
   overwrite them or offer a blanket force switch. Restore the previous installed
   configuration before updating, or choose a new installation identifier for an
   independent copy and reconcile the customer's customization there.
+- What the package does not write is no conflict: the collection of a dashboard, its
+  timelines, the schedule of the copy of a model.
+- Content that the reviewer may only read conflicts too (`read_only`).
 - Deleted, trashed or inaccessible installed resources conflict. Import never
   silently restores them. Restore them through the existing resource workflow first.
-- Entries absent from a newer package are **unmanaged** and stay in the workspace.
+- Entries absent from a newer package are **unmanaged** and stay in the workspace. The
+  plan lists the ones that the reviewer may see, by their current names.
   There is no implicit prune. Unrelated content remains outside the installation.
 
 Apply revalidates the document and review token inside a transaction, locks the
 organization, mapped sources and installed resource rows, then uses the normal
-model/widget/dashboard writers. A failure rolls back newly created and updated
-application records together with installation bookkeeping. Cache eviction can still
-occur on a rolled-back update; the next read rebuilds that derived cache.
+model/widget/dashboard writers. A failure rolls back everything, the installation
+record included.
 
 The plan is read-only and needs no staging table for uploaded files. The browser
 uploads the file again to apply. `solution_installations` stores only installation
 keys, destination resource identities and fingerprints, not package files or results.
-Run the normal database migrations when upgrading to this feature.
 
 ## File format and API
 

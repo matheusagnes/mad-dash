@@ -171,6 +171,7 @@ func (c *recorded) comparable(text string) string {
 		return "<ulid:" + strconv.Itoa(seen[id]) + ">"
 	})
 	text = hashed.ReplaceAllString(text, `"$1":"<hash>"`)
+	text = remembered.ReplaceAllString(text, `"state":"<hash>"`)
 	text = printed.ReplaceAllString(text, `"fingerprint":"<hash>"`)
 	text = generated.ReplaceAllStringFunc(text, func(value string) string {
 		if strings.Contains(known, value) {

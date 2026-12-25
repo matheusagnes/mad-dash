@@ -2,6 +2,7 @@ package contract
 
 import (
 	"encoding/json/v2"
+	"net/http"
 	"strings"
 	"testing"
 
@@ -55,4 +56,27 @@ func (c *recorded) sign(t *testing.T) {
 		t.Fatal(err)
 	}
 	c.Request.Body.Value = string(signed)
+}
+
+// signSolution puts the token of this server in a request to apply a package, which has to
+// be the one of its plan.
+func (c *recorded) signSolution(t *testing.T) {
+	t.Helper()
+	if !strings.HasSuffix(c.Route, "/solution-packages/apply") || c.Response.Status != http.StatusOK {
+		return
+	}
+	plan := *c
+	plan.Request.URI = strings.TrimSuffix(c.Request.URI, "apply") + "plan"
+	answer, err := phpjson.Decode([]byte(c.start(t).Do(plan.request(t)).AssertOK().Body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sent, err := phpjson.Decode(c.Request.Parameters)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sent.(*phpjson.Map).Set("reviewToken", input.NewData(answer).String("data.reviewToken"))
+	if c.Request.Parameters, err = json.Marshal(sent); err != nil {
+		t.Fatal(err)
+	}
 }

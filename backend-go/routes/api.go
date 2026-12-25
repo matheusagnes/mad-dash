@@ -27,6 +27,7 @@ import (
 	"app/handlers/semanticcode"
 	"app/handlers/signon"
 	"app/handlers/snippets"
+	"app/handlers/solutions"
 	"app/handlers/sso"
 	"app/handlers/timelines"
 	"app/handlers/trash"
@@ -140,6 +141,13 @@ func connections(route *routing.Router) {
 		editor.Get("/archive", semanticcode.Archive).Name("archive")
 		editor.Post("/plan", semanticcode.Plan).Name("plan")
 		route.Middleware(access.Role{Minimum: models.Admin}).Post("/import", semanticcode.Import).Name("import")
+	})
+	route.Prefix("/solution-packages").Name("solution-packages.").Group(func(route *routing.Router) {
+		editor := route.Middleware(access.Role{Minimum: models.Editor})
+		editor.Get("/export", solutions.Export).Name("export")
+		editor.Post("/inspect", solutions.Inspect).Name("inspect")
+		editor.Post("/plan", solutions.Plan).Name("plan")
+		route.Middleware(access.Role{Minimum: models.Admin}).Post("/apply", solutions.Apply).Name("apply")
 	})
 	route.Prefix("/snippets").Name("snippets.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Role{Minimum: models.Editor})

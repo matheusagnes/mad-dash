@@ -73,6 +73,16 @@ var variables = map[string]string{
 
 // better lists the cases where Go does not repeat PHP on purpose, and why.
 var better = map[string]string{
+	"Feature/SolutionPackageTest/test-complete-graph-round-trip-renders-in-a-different-organization-and-is-idempotent-ae4bb0-13":         "PHP installed what is there, and remembered it by hashes of its own",
+	"Feature/SolutionPackageTest/test-complete-graph-round-trip-renders-in-a-different-organization-and-is-idempotent-ae4bb0-14":         "PHP installed what is there, and remembered it by hashes of its own",
+	"Feature/SolutionPackageTest/test-local-edits-and-stale-reviews-cannot-be-overwritten-89244a-06":                                     "PHP installed what is there, and remembered it by hashes of its own",
+	"Feature/SolutionPackageTest/test-local-edits-and-stale-reviews-cannot-be-overwritten-89244a-08":                                     "PHP installed what is there, and remembered it by hashes of its own",
+	"Feature/SolutionPackageTest/test-renaming-origin-content-preserves-package-identities-and-updates-the-installation-a15fba-06":       "PHP installed what is there, and remembered it by hashes of its own",
+	"Feature/SolutionPackageTest/test-renaming-origin-content-preserves-package-identities-and-updates-the-installation-a15fba-07":       "PHP installed what is there, and remembered it by hashes of its own",
+	"Feature/SolutionPackageTest/test-upgrades-update-owned-resources-and-leave-absent-ones-unmanaged-c9a226-06":                         "PHP installed what is there, and remembered it by hashes of its own",
+	"Feature/SolutionPackageTest/test-upgrades-update-owned-resources-and-leave-absent-ones-unmanaged-c9a226-07":                         "PHP installed what is there, and remembered it by hashes of its own",
+	"Feature/SolutionPackageTest/test-upgrades-update-owned-resources-and-leave-absent-ones-unmanaged-c9a226-08":                         "PHP installed what is there, and remembered it by hashes of its own",
+	"Feature/SolutionPackageTest/test-upgrades-update-owned-resources-and-leave-absent-ones-unmanaged-c9a226-09":                         "PHP installed what is there, and remembered it by hashes of its own",
 	"Feature/SpreadsheetUploadTest/test-full-file-types-and-explicit-type-errors-do-not-replace-previous-data-9e3f1d-02":                 "the review was signed with the key of the recording",
 	"Feature/SpreadsheetUploadTest/test-review-is-bound-to-file-table-types-and-previous-import-revision-8947b6-05":                      "the review was signed with the key of the recording",
 	"Feature/SpreadsheetUploadTest/test-review-is-bound-to-file-table-types-and-previous-import-revision-8947b6-10":                      "the review was signed with the key of the recording",
@@ -268,6 +278,7 @@ func (c *recorded) start(t *testing.T) *laraveltest.Client {
 func (c *recorded) replay(t *testing.T) {
 	c.placeDatabases(t)
 	c.sign(t)
+	c.signSolution(t)
 	c.sealChannels(t)
 	client := c.start(t)
 	c.answerOutside(t, client)
@@ -469,6 +480,9 @@ func (c *recorded) recordedChanges(t *testing.T) string {
 		for verb, rows := range phpjson.Entries(change) {
 			for _, row := range phpjson.Entries(rows) {
 				modern(t, table, row, phpjson.Canonical)
+				if table == "widgets" {
+					fullPivot(t, row)
+				}
 				text, err := json.Marshal(row)
 				if err != nil {
 					t.Fatal(err)
