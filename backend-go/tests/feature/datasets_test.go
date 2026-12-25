@@ -225,6 +225,28 @@ func TestKeptAnswersAreTheSameAsNewOnesAndExpire(t *testing.T) {
 	contains(t, meta, `"cache":"miss"`)
 }
 
+func TestAFileThatIsSentAgainIsReadAgain(t *testing.T) {
+	client := tests.New(t, nil)
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	source := uploads(t, client, ana, false)
+	imported(t, client, source)
+	url, _ := modeled(t, client, ana, source, sales())
+	owner := client.WithToken(ana.Token)
+	owner.Get(url + "/field-values?field=region").AssertOK()
+	contains(t, owner.Get(url+"/field-values?field=region").AssertOK().Body, `"cache":"hit"`)
+
+	file, err := sql.Open("sqlite", *source.Database)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	if _, err := file.Exec("UPDATE orders SET region = 'west'"); err != nil {
+		t.Fatal(err)
+	}
+	imported(t, client, source)
+	contains(t, owner.Get(url+"/field-values?field=region").AssertOK().Body, `["west"]`)
+}
+
 func TestProbingUsesTheDefaultsOfTheParameters(t *testing.T) {
 	client := tests.New(t, nil)
 	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)

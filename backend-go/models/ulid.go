@@ -20,6 +20,9 @@ func newULID(ctx context.Context) string {
 	return encodeULID(id)
 }
 
+// NewULID is for a public id that goes somewhere before its row is stored.
+func NewULID(ctx context.Context) string { return newULID(ctx) }
+
 func encodeULID(id [16]byte) string {
 	// 160 bits are 32 whole letters, and the first six of them are zeros.
 	var padded [20]byte
