@@ -46,3 +46,6 @@ snowflake | [1.1,null,null,"paid","paid","BR",100] | select "__md_fan"."d0" as "
 # PostgreSQL has to be told that a number in an expression is one.
 pgsql | [0,50] | select "o"."status" as "d0", count(*) as "m0" from "orders" as "o" where (coalesce("o"."total", cast(? as integer)) >= ?) group by "o"."status" order by "m0" desc nulls last limit 1001
 pgsql | [1.1,null,null] | select sum(("__md_base"."total" * cast(? as numeric))) as "m0" from (SELECT o.id AS id, o.order_date AS order_date, o.total AS total, c.country AS country FROM orders o LEFT JOIN customers c ON c.id = o.customer_id WHERE o.status = 'paid' AND (? IS NULL OR c.country = ?) ) as "__md_base" limit 101
+
+# ClickHouse refuses to choose between a decimal and a float, or an integer of 64 bits.
+clickhouse | [0,50] | select `o`.`status` as `d0`, count(*) as `m0` from `orders` as `o` where (coalesce(cast(`o`.`total` as Nullable(Decimal(32, 8))), cast(? as Nullable(Decimal(32, 8)))) >= ?) group by `o`.`status` order by `m0` desc nulls last limit 1001

@@ -133,7 +133,15 @@ type windows struct {
 func (w *writer) windows(p plan, dims []fragment, measures []*measure) (windows, error) {
 	var out windows
 	names := map[string]string{}
-	for _, measure := range measures {
+	if w.windowsByAlias {
+		dims = slices.Clone(dims)
+		for i, dim := range dims {
+			if len(dim.args) > 0 {
+				dims[i] = raw(w.quote(fmt.Sprintf("d%d", i)))
+			}
+		}
+	}
+	for i, measure := range measures {
 		switch measure.metric.Agg {
 		case model.Sum, model.Avg, model.Count:
 		default:
@@ -168,7 +176,11 @@ func (w *writer) windows(p plan, dims []fragment, measures []*measure) (windows,
 		// When the condition differs among the copies, as "orders with item X" does, the
 		// copies it accepts are numbered apart, or the first could be one it leaves out.
 		if both := slices.Concat(measure.value.tables, measure.condition.tables); len(w.model.copies(p, both)) < len(copies) {
-			partition = append(partition, format("case when {0} then 1 else 0 end", measure.condition.fragment))
+			accepted := format("case when {0} then 1 else 0 end", measure.condition.fragment)
+			if w.windowsByAlias {
+				accepted = raw(w.quote(fmt.Sprintf("e%d", i)) + " is not null")
+			}
+			partition = append(partition, accepted)
 		}
 
 		window := format("row_number() over (partition by {0}{1})", joinAll(partition, ", "), raw(w.windowOrder))

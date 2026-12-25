@@ -9,19 +9,19 @@ snowflake: ((("o"."total" + ?) * (-"i"."qty")) - ?) <- [2,1.5]
 
 total % 7
 mysql: (`o`.`total` % ?) <- [7]
-pgsql: case when cast(? as integer) = 0 then null else ("o"."total" % cast(? as integer)) end <- [7,7]
+pgsql: case when cast(? as integer) = 0 then null else (cast("o"."total" as numeric) % cast(cast(? as integer) as numeric)) end <- [7,7]
 sqlite: ("o"."total" - cast(? as numeric) * cast("o"."total" / cast(? as numeric) as integer)) <- [7,7]
-sqlsrv: case when ? = 0 then null else ([o].[total] % ?) end <- [7,7]
-clickhouse: case when ? = 0 then null else (`o`.`total` % ?) end <- [7,7]
-bigquery: case when ? = 0 then null else mod(`o`.`total`, ?) end <- [7,7]
-snowflake: case when ? = 0 then null else ("o"."total" % ?) end <- [7,7]
+sqlsrv: case when ? = 0 then null else (cast([o].[total] as decimal(32, 8)) % cast(? as decimal(32, 8))) end <- [7,7]
+clickhouse: case when ? = 0 then null else (cast(`o`.`total` as Nullable(Decimal(32, 8))) % cast(? as Nullable(Decimal(32, 8)))) end <- [7,7]
+bigquery: case when ? = 0 then null else mod(cast(`o`.`total` as numeric), cast(? as numeric)) end <- [7,7]
+snowflake: case when ? = 0 then null else (cast("o"."total" as number(38, 8)) % cast(? as number(38, 8))) end <- [7,7]
 
 total / qty
 mysql: case when `i`.`qty` = 0 then null else (`o`.`total` / `i`.`qty`) end
 pgsql: case when "i"."qty" = 0 then null else ("o"."total" * 1.0 / "i"."qty") end
 sqlite: case when "i"."qty" = 0 then null else ("o"."total" * 1.0 / "i"."qty") end
 sqlsrv: case when [i].[qty] = 0 then null else ([o].[total] * 1.0 / [i].[qty]) end
-clickhouse: case when `i`.`qty` = 0 then null else (`o`.`total` / `i`.`qty`) end
+clickhouse: case when `i`.`qty` = 0 then null else (toFloat64(`o`.`total`) / toFloat64(`i`.`qty`)) end
 bigquery: safe_divide(`o`.`total`, `i`.`qty`)
 snowflake: case when "i"."qty" = 0 then null else ("o"."total" / "i"."qty") end
 
@@ -30,7 +30,7 @@ mysql: case when ? = 0 then null else (`o`.`total` / ?) end <- [3,3]
 pgsql: case when cast(? as integer) = 0 then null else ("o"."total" * 1.0 / cast(? as integer)) end <- [3,3]
 sqlite: case when cast(? as numeric) = 0 then null else ("o"."total" * 1.0 / cast(? as numeric)) end <- [3,3]
 sqlsrv: case when ? = 0 then null else ([o].[total] * 1.0 / ?) end <- [3,3]
-clickhouse: case when ? = 0 then null else (`o`.`total` / ?) end <- [3,3]
+clickhouse: case when ? = 0 then null else (toFloat64(`o`.`total`) / toFloat64(?)) end <- [3,3]
 bigquery: safe_divide(`o`.`total`, ?) <- [3]
 snowflake: case when ? = 0 then null else ("o"."total" / ?) end <- [3,3]
 
@@ -57,7 +57,7 @@ mysql: (case when ((`o`.`status` like ?) or (`o`.`status` not like ?)) then ? en
 pgsql: (case when (("o"."status" like ?) or ("o"."status" not like ?)) then cast(? as integer) end) <- ["x%","%y",1]
 sqlite: (case when (("o"."status" like ?) or ("o"."status" not like ?)) then cast(? as numeric) end) <- ["x%","%y",1]
 sqlsrv: (case when (([o].[status] like ?) or ([o].[status] not like ?)) then ? end) <- ["x%","%y",1]
-clickhouse: (case when ((`o`.`status` like ?) or (`o`.`status` not like ?)) then ? end) <- ["x%","%y",1]
+clickhouse: (case when ((`o`.`status` like ?) or (`o`.`status` not like ?)) then cast(? as Nullable(Decimal(32, 8))) end) <- ["x%","%y",1]
 bigquery: (case when ((`o`.`status` like ?) or (`o`.`status` not like ?)) then ? end) <- ["x%","%y",1]
 snowflake: (case when (("o"."status" like ?) or ("o"."status" not like ?)) then ? end) <- ["x%","%y",1]
 
@@ -93,7 +93,7 @@ mysql: cast(`o`.`status` as decimal(32, 8))
 pgsql: cast("o"."status" as numeric)
 sqlite: cast("o"."status" as numeric)
 sqlsrv: cast([o].[status] as decimal(32, 8))
-clickhouse: cast(`o`.`status` as Decimal(32, 8))
+clickhouse: cast(`o`.`status` as Nullable(Decimal(32, 8)))
 bigquery: cast(`o`.`status` as numeric)
 snowflake: cast("o"."status" as number(38, 8))
 
@@ -102,7 +102,7 @@ mysql: cast((`o`.`total` + ?) as char) <- [1]
 pgsql: cast(("o"."total" + cast(? as integer)) as text) <- [1]
 sqlite: cast(("o"."total" + cast(? as numeric)) as text) <- [1]
 sqlsrv: cast(([o].[total] + ?) as nvarchar(max)) <- [1]
-clickhouse: cast((`o`.`total` + ?) as String) <- [1]
+clickhouse: cast((`o`.`total` + ?) as Nullable(String)) <- [1]
 bigquery: cast((`o`.`total` + ?) as string) <- [1]
 snowflake: cast(("o"."total" + ?) as varchar) <- [1]
 
@@ -111,7 +111,7 @@ mysql: cast(`o`.`status` as date)
 pgsql: cast("o"."status" as date)
 sqlite: date("o"."status")
 sqlsrv: cast([o].[status] as date)
-clickhouse: cast(`o`.`status` as Date)
+clickhouse: cast(`o`.`status` as Nullable(Date))
 bigquery: cast(`o`.`status` as date)
 snowflake: cast("o"."status" as date)
 
@@ -183,7 +183,7 @@ mysql: datediff(`o`.`sold_at`, ?) <- ["2025-01-01"]
 pgsql: (cast("o"."sold_at" as date) - cast(? as date)) <- ["2025-01-01"]
 sqlite: cast(julianday(date("o"."sold_at")) - julianday(date(?)) as integer) <- ["2025-01-01"]
 sqlsrv: datediff(day, ?, [o].[sold_at]) <- ["2025-01-01"]
-clickhouse: dateDiff('day', ?, `o`.`sold_at`) <- ["2025-01-01"]
+clickhouse: dateDiff('day', toDate32(?), toDate32(`o`.`sold_at`)) <- ["2025-01-01"]
 bigquery: date_diff(date(`o`.`sold_at`), date(?), day) <- ["2025-01-01"]
 snowflake: datediff('day', ?, "o"."sold_at") <- ["2025-01-01"]
 
@@ -192,7 +192,7 @@ mysql: period_diff(extract(year_month from `o`.`sold_at`), extract(year_month fr
 pgsql: ((extract(year from cast("o"."sold_at" as date)) - extract(year from cast(? as date))) * 12 + (extract(month from cast("o"."sold_at" as date)) - extract(month from cast(? as date)))) <- ["2025-01-01","2025-01-01"]
 sqlite: ((cast(strftime('%Y', "o"."sold_at") as integer) - cast(strftime('%Y', ?) as integer)) * 12 + (cast(strftime('%m', "o"."sold_at") as integer) - cast(strftime('%m', ?) as integer))) <- ["2025-01-01","2025-01-01"]
 sqlsrv: datediff(month, ?, [o].[sold_at]) <- ["2025-01-01"]
-clickhouse: dateDiff('month', ?, `o`.`sold_at`) <- ["2025-01-01"]
+clickhouse: dateDiff('month', toDate32(?), toDate32(`o`.`sold_at`)) <- ["2025-01-01"]
 bigquery: date_diff(date(`o`.`sold_at`), date(?), month) <- ["2025-01-01"]
 snowflake: datediff('month', ?, "o"."sold_at") <- ["2025-01-01"]
 
@@ -201,7 +201,7 @@ mysql: (extract(year from `o`.`sold_at`) - extract(year from ?)) <- ["2025-01-01
 pgsql: (extract(year from cast("o"."sold_at" as date)) - extract(year from cast(? as date))) <- ["2025-01-01"]
 sqlite: (cast(strftime('%Y', "o"."sold_at") as integer) - cast(strftime('%Y', ?) as integer)) <- ["2025-01-01"]
 sqlsrv: datediff(year, ?, [o].[sold_at]) <- ["2025-01-01"]
-clickhouse: dateDiff('year', ?, `o`.`sold_at`) <- ["2025-01-01"]
+clickhouse: dateDiff('year', toDate32(?), toDate32(`o`.`sold_at`)) <- ["2025-01-01"]
 bigquery: date_diff(date(`o`.`sold_at`), date(?), year) <- ["2025-01-01"]
 snowflake: datediff('year', ?, "o"."sold_at") <- ["2025-01-01"]
 
@@ -210,9 +210,18 @@ mysql: coalesce(`o`.`total`, `i`.`qty`, ?) <- [0]
 pgsql: coalesce("o"."total", "i"."qty", cast(? as integer)) <- [0]
 sqlite: coalesce("o"."total", "i"."qty", cast(? as numeric)) <- [0]
 sqlsrv: coalesce([o].[total], [i].[qty], ?) <- [0]
-clickhouse: coalesce(`o`.`total`, `i`.`qty`, ?) <- [0]
+clickhouse: coalesce(cast(`o`.`total` as Nullable(Decimal(32, 8))), cast(`i`.`qty` as Nullable(Decimal(32, 8))), cast(? as Nullable(Decimal(32, 8)))) <- [0]
 bigquery: coalesce(`o`.`total`, `i`.`qty`, ?) <- [0]
 snowflake: coalesce("o"."total", "i"."qty", ?) <- [0]
+
+coalesce(status, country)
+mysql: coalesce(`o`.`status`, `c`.`country`)
+pgsql: coalesce("o"."status", "c"."country")
+sqlite: coalesce("o"."status", "c"."country")
+sqlsrv: coalesce([o].[status], [c].[country])
+clickhouse: coalesce(`o`.`status`, `c`.`country`)
+bigquery: coalesce(`o`.`status`, `c`.`country`)
+snowflake: coalesce("o"."status", "c"."country")
 
 nullif(total, 0)
 mysql: nullif(`o`.`total`, ?) <- [0]
@@ -246,7 +255,7 @@ mysql: round(cast(case when ? = 0 then null else (`o`.`total` / ?) end as decima
 pgsql: round(cast(case when cast(? as integer) = 0 then null else ("o"."total" * 1.0 / cast(? as integer)) end as numeric), cast(? as integer)) <- [3,3,2]
 sqlite: round(cast(case when cast(? as numeric) = 0 then null else ("o"."total" * 1.0 / cast(? as numeric)) end as numeric), cast(? as numeric)) <- [3,3,2]
 sqlsrv: round(cast(case when ? = 0 then null else ([o].[total] * 1.0 / ?) end as decimal(32, 8)), ?) <- [3,3,2]
-clickhouse: round(cast(case when ? = 0 then null else (`o`.`total` / ?) end as Decimal(32, 8)), ?) <- [3,3,2]
+clickhouse: round(cast(case when ? = 0 then null else (toFloat64(`o`.`total`) / toFloat64(?)) end as Nullable(Decimal(32, 8))), ?) <- [3,3,2]
 bigquery: round(cast(safe_divide(`o`.`total`, ?) as numeric), ?) <- [3,2]
 snowflake: round(cast(case when ? = 0 then null else ("o"."total" / ?) end as number(38, 8)), ?) <- [3,3,2]
 

@@ -58,6 +58,11 @@ type dialect struct {
 	placeNulls bool
 
 	windowOrder string
+	// windowsByAlias: the values of marks inside over (...) are lost, so what has marks
+	// is named by its alias in the same SELECT.
+	windowsByAlias bool
+	// strictBranches: a decimal and a float cannot be results of the same case.
+	strictBranches bool
 }
 
 const guardedDivision = "case when {1} = 0 then null else ({0} / {1}) end"
@@ -65,7 +70,9 @@ const guardedDivision = "case when {1} = 0 then null else ({0} / {1}) end"
 // Without the 1.0, 1 / 2 is 0 where a division of integers is an integer.
 const guardedIntegerDivision = "case when {1} = 0 then null else ({0} * 1.0 / {1}) end"
 
-const guardedModulo = "case when {1} = 0 then null else ({0} % {1}) end"
+// The operands are decimals because PostgreSQL and SQL Server have no % for floats, and
+// ClickHouse gives a wrong rest for a decimal and an integer.
+const guardedModulo = "case when {1} = 0 then null else (cast({0} as %[1]s) %% cast({1} as %[1]s)) end"
 
 var likeWildcards = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
 
@@ -124,7 +131,7 @@ var dialects = map[string]*dialect{
 			"year": "(extract(year from cast({0} as date)) - extract(year from cast({1} as date)))",
 		},
 		divide:     guardedIntegerDivision,
-		modulo:     guardedModulo,
+		modulo:     fmt.Sprintf(guardedModulo, "numeric"),
 		concat:     " || ",
 		like:       "like",
 		ignoreCase: "ilike",
@@ -188,7 +195,7 @@ var dialects = map[string]*dialect{
 		extract: map[string]string{"": "datepart({1}, {0})"},
 		diffs:   map[string]string{"": "datediff({2}, {1}, {0})"},
 		divide:  guardedIntegerDivision,
-		modulo:  guardedModulo,
+		modulo:  fmt.Sprintf(guardedModulo, "decimal(32, 8)"),
 		concat:  " + ", // concat() reads null as an empty text
 		functions: map[string]string{
 			"ceil":    "ceiling({0})",
@@ -216,19 +223,25 @@ var dialects = map[string]*dialect{
 			"quarter": "toStartOfQuarter({0})",
 			"year":    "toStartOfYear({0})",
 		},
-		casts: map[string]string{"number": "cast({0} as Decimal(32, 8))", "text": "cast({0} as String)", "date": "cast({0} as Date)"},
+		// A type that is not Nullable refuses null.
+		casts: map[string]string{
+			"number": "cast({0} as Nullable(Decimal(32, 8)))", "text": "cast({0} as Nullable(String))", "date": "cast({0} as Nullable(Date))",
+		},
 		extract: map[string]string{
 			"year": "toYear({0})", "quarter": "toQuarter({0})", "month": "toMonth({0})", "day": "toDayOfMonth({0})",
 			"hour": "toHour({0})", "minute": "toMinute({0})", "second": "toSecond({0})",
 		},
-		diffs:      map[string]string{"": "dateDiff('{2}', {1}, {0})"},
-		divide:     guardedDivision,
-		modulo:     guardedModulo,
-		concat:     "concat(",
-		functions:  map[string]string{"length": "char_length({0})"}, // length counts bytes
-		like:       "like",
-		ignoreCase: "ilike",
-		placeNulls: true,
+		diffs: map[string]string{"": "dateDiff('{2}', toDate32({1}), toDate32({0}))"}, // it does not read texts
+		// A decimal divided is cut to its own number of decimals.
+		divide:         "case when {1} = 0 then null else (toFloat64({0}) / toFloat64({1})) end",
+		modulo:         fmt.Sprintf(guardedModulo, "Nullable(Decimal(32, 8))"),
+		concat:         "concat(",
+		functions:      map[string]string{"length": "char_length({0})"}, // length counts bytes
+		like:           "like",
+		ignoreCase:     "ilike",
+		placeNulls:     true,
+		windowsByAlias: true,
+		strictBranches: true,
 	},
 	BigQuery: {
 		name:      BigQuery,
@@ -245,7 +258,7 @@ var dialects = map[string]*dialect{
 		casts:  map[string]string{"number": "cast({0} as numeric)", "text": "cast({0} as string)", "date": "cast({0} as date)"},
 		diffs:  map[string]string{"": "date_diff(date({0}), date({1}), {2})"},
 		divide: "safe_divide({0}, {1})",
-		modulo: "case when {1} = 0 then null else mod({0}, {1}) end",
+		modulo: "case when {1} = 0 then null else mod(cast({0} as numeric), cast({1} as numeric)) end",
 		concat: "concat(",
 		like:   "like",
 		// There is no ilike, and lower() on the column would read the whole table where a
@@ -268,7 +281,7 @@ var dialects = map[string]*dialect{
 		casts:      map[string]string{"number": "cast({0} as number(38, 8))", "text": "cast({0} as varchar)", "date": "cast({0} as date)"},
 		diffs:      map[string]string{"": "datediff('{2}', {1}, {0})"},
 		divide:     guardedDivision, // div0 answers 0, not null
-		modulo:     guardedModulo,
+		modulo:     fmt.Sprintf(guardedModulo, "number(38, 8)"),
 		concat:     "concat(",
 		like:       "like",
 		ignoreCase: "ilike",

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	"app/engine/expr"
 	"app/engine/failure"
@@ -137,12 +138,13 @@ func (w *writer) expression(node expr.Node, field func(string) (fragment, error)
 	case *expr.Like:
 		out = format("({0} {1}{2} {3})", write(node.Operand), negation(node.Negated), raw(w.like), write(node.Pattern))
 	case *expr.Case:
+		number := w.strictBranches && w.model.isNumber(node)
 		out = raw("(case")
 		for _, when := range node.Whens {
-			out = format("{0} when {1} then {2}", out, write(when.Condition), write(when.Result))
+			out = format("{0} when {1} then {2}", out, write(when.Condition), w.branch(write(when.Result), number))
 		}
 		if node.Else != nil {
-			out = format("{0} else {1}", out, write(node.Else))
+			out = format("{0} else {1}", out, w.branch(write(node.Else), number))
 		}
 		out = format("{0} end)", out)
 	case *expr.Cast:
@@ -156,6 +158,11 @@ func (w *writer) expression(node expr.Node, field func(string) (fragment, error)
 		switch {
 		case node.Name == "concat":
 			out = w.concatenate(args)
+		case node.Name == "coalesce" && w.strictBranches && w.model.isNumber(node):
+			for i := range args {
+				args[i] = w.branch(args[i], true)
+			}
+			out = w.call(node.Name, args)
 		case node.Name == "round" && len(args) == 2:
 			// PostgreSQL only rounds a numeric to a number of decimals.
 			out = format("round({0}, {1})", format(w.casts["number"], args[0]), args[1])
@@ -175,6 +182,45 @@ func (w *writer) expression(node expr.Node, field func(string) (fragment, error)
 	}
 
 	return out, nil
+}
+
+// branch is one of the results a case or a coalesce chooses from.
+func (w *writer) branch(result fragment, number bool) fragment {
+	if number {
+		return format(w.casts["number"], result)
+	}
+
+	return result
+}
+
+// isNumber tells whether an expression gives a number, as far as its text says.
+func (m *Model) isNumber(node expr.Node) bool {
+	switch node := node.(type) {
+	case *expr.Number, *expr.Extract, *expr.DateDiff:
+		return true
+	case *expr.Field:
+		field := m.fields[node.Name]
+
+		return field != nil && field.Type == model.Number
+	case *expr.Unary:
+		return node.Op == "-"
+	case *expr.Binary:
+		return strings.Contains("+-*/%", node.Op)
+	case *expr.Cast:
+		return node.Type == "number"
+	case *expr.Case:
+		return slices.ContainsFunc(node.Whens, func(when expr.When) bool { return m.isNumber(when.Result) }) ||
+			node.Else != nil && m.isNumber(node.Else)
+	case *expr.Call:
+		switch node.Name {
+		case "abs", "ceil", "floor", "length", "round":
+			return true
+		case "coalesce", "nullif":
+			return slices.ContainsFunc(node.Args, m.isNumber)
+		}
+	}
+
+	return false
 }
 
 func negation(negated bool) fragment {

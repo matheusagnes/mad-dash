@@ -3,6 +3,7 @@ package sqlgen_test
 import (
 	"cmp"
 	"context"
+	"database/sql"
 	"fmt"
 	"math"
 	"net/url"
@@ -27,7 +28,7 @@ type database struct {
 	name, engine, variable string
 	// types of the columns that are not spelled the same everywhere.
 	boolean, datetime, moment string
-	parameter                 string // before its number, or empty for a plain ?
+	storage                   string // after the columns of a table
 	// tolerance is for divisions and averages only. MySQL gives them four decimals more
 	// than the dividend has, so 2 / 3 is 0.6667.
 	tolerance float64
@@ -37,13 +38,15 @@ type database struct {
 // scheme://user:password@host:port/database, and one without its variable is left out.
 var databases = []database{
 	{name: "sqlite", engine: sqlgen.SQLite, boolean: "boolean", datetime: "datetime", moment: "datetime", tolerance: 1e-9},
-	{name: "postgres", engine: sqlgen.PostgreSQL, variable: "MD_TEST_POSTGRES", parameter: "$",
+	{name: "postgres", engine: sqlgen.PostgreSQL, variable: "MD_TEST_POSTGRES",
 		boolean: "boolean", datetime: "timestamp", moment: "timestamptz", tolerance: 1e-9},
 	{name: "mysql", engine: sqlgen.MySQL, variable: "MD_TEST_MYSQL",
 		boolean: "boolean", datetime: "datetime(6)", moment: "datetime(6)", tolerance: 1e-4},
 	{name: "mariadb", engine: sqlgen.MySQL, variable: "MD_TEST_MARIADB",
 		boolean: "boolean", datetime: "datetime(6)", moment: "datetime(6)", tolerance: 1e-4},
-	{name: "sqlserver", engine: sqlgen.SQLServer, variable: "MD_TEST_SQLSERVER", parameter: "@p",
+	{name: "clickhouse", engine: sqlgen.ClickHouse, variable: "MD_TEST_CLICKHOUSE", storage: " engine = Memory",
+		boolean: "boolean", datetime: "DateTime64(6, 'UTC')", moment: "DateTime64(6, 'UTC')", tolerance: 1e-9},
+	{name: "sqlserver", engine: sqlgen.SQLServer, variable: "MD_TEST_SQLSERVER",
 		boolean: "bit", datetime: "datetime2", moment: "datetime2", tolerance: 1e-5},
 }
 
@@ -133,7 +136,8 @@ func ask(t *testing.T, d database, prefix string, questions []question) []string
 
 					continue
 				}
-				result, err := pools.Run(t.Context(), source, d.numbered(query.SQL), query.Args...)
+				sql, args := d.native(query.SQL, query.Args)
+				result, err := pools.Run(t.Context(), source, sql, args...)
 				if err != nil {
 					t.Errorf("%s: %v\n%s\n%v", q.name, err, query.SQL, query.Args)
 
@@ -182,18 +186,20 @@ func (d database) source(t *testing.T) transport.Source {
 
 	return transport.Source{
 		Engine: d.engine, Host: address.Hostname(), Port: port, Database: strings.Trim(address.Path, "/"),
-		Username: address.User.Username(), Password: password, AnyCertificate: d.engine == sqlgen.SQLServer,
+		Username: address.User.Username(), Password: password,
+		PlainText: address.Scheme == "http", AnyCertificate: d.engine == sqlgen.SQLServer,
 	}
 }
 
 func (d database) fill(t *testing.T, pools *transport.Pools, source transport.Source, prefix string) {
 	t.Helper()
+	// ClickHouse leaves null out of a column that does not ask for it.
 	columns := map[string]string{
-		"orders": "id integer, customer_id integer, total numeric(10, 2), rate integer, status varchar(20), paid " +
-			d.boolean + ", day date, sold_at " + d.datetime + ", moment " + d.moment,
-		"customers": "id integer, country varchar(20)",
-		"items":     "id integer, order_id integer, product varchar(20), qty integer",
-		"payments":  "order_id integer, amount integer",
+		"orders": "id integer null, customer_id integer null, total numeric(10, 2) null, rate integer null, status varchar(20) null, paid " +
+			d.boolean + " null, day date null, sold_at " + d.datetime + " null, moment " + d.moment + " null",
+		"customers": "id integer null, country varchar(20) null",
+		"items":     "id integer null, order_id integer null, product varchar(20) null, qty integer null",
+		"payments":  "order_id integer null, amount integer null",
 	}
 	for name, rows := range stock() {
 		table := prefix + name
@@ -202,7 +208,7 @@ func (d database) fill(t *testing.T, pools *transport.Pools, source transport.So
 				t.Errorf("the table %s stays behind: %v", table, err)
 			}
 		})
-		if _, err := pools.Run(t.Context(), source, "CREATE TABLE "+table+" ("+columns[name]+")"); err != nil {
+		if _, err := pools.Run(t.Context(), source, "CREATE TABLE "+table+" ("+columns[name]+")"+d.storage); err != nil {
 			t.Fatal(err)
 		}
 		marks := "(?" + strings.Repeat(", ?", len(rows[0])-1) + ")"
@@ -213,23 +219,45 @@ func (d database) fill(t *testing.T, pools *transport.Pools, source transport.So
 				args[last] = fmt.Sprint(args[last], "+00") // whatever the zone of the session is
 			}
 		}
-		insert := "INSERT INTO " + table + " VALUES " + marks + strings.Repeat(", "+marks, len(rows)-1)
-		if _, err := pools.Run(t.Context(), source, d.numbered(insert), args...); err != nil {
+		insert, args := d.native("INSERT INTO "+table+" VALUES "+marks+strings.Repeat(", "+marks, len(rows)-1), args)
+		if _, err := pools.Run(t.Context(), source, insert, args...); err != nil {
 			t.Fatal(err)
 		}
 	}
 }
 
-func (d database) numbered(sql string) string {
-	if d.parameter == "" {
-		return sql
-	}
-	parts := strings.Split(sql, "?")
-	for i := 1; i < len(parts); i++ {
-		parts[i] = d.parameter + strconv.Itoa(i) + parts[i]
+// native writes the ? marks and their values the way the transport wants them.
+func (d database) native(query string, args []any) (string, []any) {
+	parts := strings.Split(query, "?")
+	named := make([]any, len(args))
+	for i, arg := range args {
+		mark := "?"
+		named[i] = arg
+		switch d.engine {
+		case sqlgen.PostgreSQL:
+			mark = fmt.Sprintf("$%d", i+1)
+		case sqlgen.SQLServer:
+			mark = fmt.Sprintf("@p%d", i+1)
+		case sqlgen.ClickHouse:
+			kind, text := "Nullable(String)", fmt.Sprint(arg)
+			switch arg := arg.(type) {
+			case nil:
+				text = `\N`
+			case string:
+				kind, text = "String", strings.ReplaceAll(arg, `\`, `\\`)
+			case bool:
+				kind = "Bool"
+			case int, int64:
+				kind = "Int64"
+			case float64:
+				kind = "Float64"
+			}
+			mark, named[i] = fmt.Sprintf("{p%d:%s}", i+1, kind), sql.Named(fmt.Sprintf("p%d", i+1), text)
+		}
+		parts[i] += mark
 	}
 
-	return strings.Join(parts, "")
+	return strings.Join(parts, ""), named
 }
 
 // answer writes the rows as "a | b" lines, each cell as the type of its column asks:
@@ -351,6 +379,8 @@ func shopQuestions(t *testing.T, prefix string) []question {
 		{text: `{"dimensions":["size"],"metrics":["orders"]}`, want: "\nbig | 1\nsmall | 6"},
 		// Payments are the to-many side of a join nobody declared.
 		{text: `{"metrics":["revenue","sold"],"filters":[{"field":"amount","op":">","value":10}]}`, want: "\n120 | 10"},
+		{text: `{"dimensions":["size","product"],"metrics":["revenue","orders_with_pens"],"filters":[{"field":"country","op":"is_not_null"}]}`,
+			want: "\nbig | ink | 100 | 0\nbig | pen | 100 | 1\nsmall | cap | -7.25 | 0\nsmall | null | 1 | 0\nsmall | pen | 7.5 | 1\nsmall | pink | 20 | 0"},
 		{text: `{"metrics":["orders","revenue"]}`, rows: onlyFirst, want: "\n3 | 93.75"},
 		{text: `{"metrics":["received"]}`, rows: onlyFirst, want: "\nnull"},
 		{text: `{"dimensions":["product"],"metrics":["average","lowest","highest","products"]}`, divides: true},
@@ -400,6 +430,7 @@ func expressionQuestions(t *testing.T, prefix string) []question {
 		"(total + 2) * -rate - 1.5", "total % 7", "id % 4", "id % 0", "rate % (id - 3)", "total % 2.5", "- - 1", "9999999999", "qty + rate",
 		"case when total > 10 and not paid then 1 when status in ('paid', 'b''c') then 2.5 else null end",
 		"case when status like 'p%' or status not like '%0%' then 1 end", "case when status is null then rate end",
+		"case when rate > 2 then total / 4 else total end", "coalesce(total, 0.5)", "case when paid then 0.5 else rate end", "coalesce(total * 0.5, rate)",
 		"cast('12.5' as number) + 1", "cast(cast(rate as text) as number)",
 		"extract(year, sold_at)", "extract(quarter, sold_at)", "extract(month, sold_at)", "extract(day, sold_at)",
 		"extract(hour, sold_at)", "extract(minute, sold_at)", "extract(second, sold_at)", "extract(quarter, day)",
