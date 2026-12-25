@@ -160,8 +160,12 @@ func (p *parser) operand() (Node, error) {
 	switch {
 	case t.kind == number:
 		p.take()
+		value, err := parseNumber(t)
+		if err != nil {
+			return nil, err
+		}
 
-		return p.add(&Number{t.Pos, parseNumber(t.value)})
+		return p.add(&Number{t.Pos, value})
 	case t.kind == text:
 		p.take()
 
@@ -201,13 +205,16 @@ func (p *parser) operand() (Node, error) {
 }
 
 // parseNumber gives an integer too large for 64 bits as a decimal.
-func parseNumber(text string) any {
-	if n, err := strconv.ParseInt(text, 10, 64); err == nil {
-		return n
+func parseNumber(t token) (any, error) {
+	if n, err := strconv.ParseInt(t.value, 10, 64); err == nil {
+		return n, nil
 	}
-	f, _ := strconv.ParseFloat(text, 64)
+	f, err := strconv.ParseFloat(t.value, 64)
+	if err != nil {
+		return nil, fail(t, "Number is too large.")
+	}
 
-	return f
+	return f, nil
 }
 
 func (p *parser) unary(precedence int) (Node, error) {

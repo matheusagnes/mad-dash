@@ -51,6 +51,7 @@ func FuzzExpression(f *testing.F) {
 		`total * -1.5 % 3 / qty`, `case when status like 'x%' then 'it''s' else "?" end`, `concat(status, '"; drop table x --')`,
 		"concat(status, '`]\\\\', product)", `round(cast(total as number), 2) - date_diff(day, sold_at, '2025-01-01')`,
 		`substr(status, 2) in ('a', '?', null)`, `extract(year, day) is not null and not paid`, `value + one`, `- - 1`,
+		strings.Repeat("missing % ", 40) + "1", strings.Repeat("total % ", 40) + "1",
 	} {
 		f.Add(seed)
 	}

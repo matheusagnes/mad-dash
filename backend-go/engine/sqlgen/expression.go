@@ -169,8 +169,12 @@ func (w *writer) expression(node expr.Node, field func(string) (fragment, error)
 	if failed == nil && len(out.sql) > maxFragment {
 		failed = errTooLarge
 	}
+	if failed != nil {
+		// Whoever holds this operand repeats it, and its own size is not checked any more.
+		return fragment{}, failed
+	}
 
-	return out, failed
+	return out, nil
 }
 
 func negation(negated bool) fragment {

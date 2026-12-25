@@ -167,8 +167,11 @@ func TestCalculatedFieldsThatCannotBeWritten(t *testing.T) {
 		{chain, "c6", "Field 'c1': circular or too deeply nested calculated-field reference."},
 		{double, "c1", "Field 'c1' is too large once the fields it refers to are written out."},
 		{WithField("a", model.Number, "totl"), "a", "Unknown field 'totl'."},
+		// Each % repeats what is before it: without a limit this never ends.
+		{WithField("a", model.Number, strings.Repeat("totl % ", 60)+"1"), "a", "Unknown field 'totl'."},
+		{WithField("a", model.Number, strings.Repeat("total % ", 60)+"1"), "a", "Field 'a' is too large once the fields it refers to are written out."},
 	} {
-		_, err := Build(Shop(t, test.change), Question{Dimensions: []Dimension{{Field: test.field}}}, MySQL, Options{MaxRows: 10, Rows: EveryRow})
+		_, err := Build(Shop(t, test.change), Question{Dimensions: []Dimension{{Field: test.field}}}, SQLite, Options{MaxRows: 10, Rows: EveryRow})
 		if got := refusal(t, err).Message; got != test.want {
 			t.Errorf("%s: got %s, want %s", test.field, got, test.want)
 		}
