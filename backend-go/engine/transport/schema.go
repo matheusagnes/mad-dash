@@ -1,0 +1,281 @@
+package transport
+
+import (
+	"cmp"
+	"context"
+	"fmt"
+	"strings"
+	"sync"
+)
+
+type Schema struct {
+	Engine string  `json:"engine"`
+	Tables []Table `json:"tables"`
+}
+
+type Table struct {
+	Name string `json:"name"`
+	Type string `json:"type"` // table or view
+	// RowCount is an estimate of the database for large tables, and nil for views.
+	RowCount *int64  `json:"rowCount"`
+	Columns  []Field `json:"columns"`
+	Indexes  []Index `json:"indexes"`
+}
+
+type Field struct {
+	Name       string     `json:"name"`
+	Type       string     `json:"type"`
+	IsPrimary  bool       `json:"isPrimary"`
+	IsForeign  bool       `json:"isForeign"`
+	AllowNull  bool       `json:"allowNull"`
+	References *Reference `json:"references"`
+}
+
+type Reference struct {
+	Table  string `json:"table"`
+	Column string `json:"column"`
+}
+
+type Index struct {
+	Name    string   `json:"name"`
+	Columns []string `json:"columns"`
+	Unique  bool     `json:"unique"`
+}
+
+// catalog holds the questions about everything a source has, one for each kind of thing:
+// asking table by table takes minutes in a database with thousands of them.
+type catalog struct {
+	tables  string // name, whether it is a view, rows by estimate or null
+	columns string // table, name, type, whether it takes null
+	primary string // table, column
+	foreign string // table, column, other table, other column
+	indexes string // table, name, whether it is unique, column
+	quote   [2]string
+}
+
+var catalogs = map[string]catalog{
+	Postgres: {
+		tables: `SELECT c.relname, c.relkind IN ('v', 'm'), CASE WHEN c.relkind = 'r' AND c.reltuples >= 0 THEN c.reltuples::int8 END
+			FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+			WHERE n.nspname = current_schema() AND c.relkind IN ('r', 'p', 'v', 'm', 'f') AND has_any_column_privilege(c.oid, 'SELECT')
+			ORDER BY c.relname`,
+		columns: `SELECT c.relname, a.attname, CASE
+				WHEN t.typcategory = 'A' THEN 'ARRAY'
+				WHEN t.typtype = 'd' THEN format_type(t.typbasetype, NULL)
+				WHEN tn.nspname = 'pg_catalog' THEN format_type(a.atttypid, NULL)
+				ELSE 'USER-DEFINED' END, NOT a.attnotnull
+			FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid JOIN pg_namespace n ON n.oid = c.relnamespace
+			JOIN pg_type t ON t.oid = a.atttypid JOIN pg_namespace tn ON tn.oid = t.typnamespace
+			WHERE n.nspname = current_schema() AND c.relkind IN ('r', 'p', 'v', 'm', 'f') AND a.attnum > 0 AND NOT a.attisdropped
+			ORDER BY c.relname, a.attnum`,
+		primary: `SELECT c.relname, a.attname
+			FROM pg_index i JOIN pg_class c ON c.oid = i.indrelid JOIN pg_namespace n ON n.oid = c.relnamespace
+			JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum = ANY (i.indkey)
+			WHERE n.nspname = current_schema() AND i.indisprimary`,
+		foreign: `SELECT c.relname, a.attname, o.relname, oa.attname
+			FROM pg_constraint f JOIN pg_class c ON c.oid = f.conrelid JOIN pg_namespace n ON n.oid = c.relnamespace
+			JOIN pg_class o ON o.oid = f.confrelid
+			CROSS JOIN LATERAL unnest(f.conkey, f.confkey) AS k (mine, other)
+			JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum = k.mine
+			JOIN pg_attribute oa ON oa.attrelid = o.oid AND oa.attnum = k.other
+			WHERE n.nspname = current_schema() AND f.contype = 'f'
+			ORDER BY f.conname`,
+		indexes: `SELECT c.relname, x.relname, i.indisunique, a.attname
+			FROM pg_index i JOIN pg_class c ON c.oid = i.indrelid JOIN pg_class x ON x.oid = i.indexrelid
+			JOIN pg_namespace n ON n.oid = c.relnamespace
+			CROSS JOIN LATERAL unnest(i.indkey::int2[]) WITH ORDINALITY AS k (number, position)
+			JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum = k.number
+			WHERE n.nspname = current_schema()
+			ORDER BY x.relname, k.position`,
+		quote: [2]string{`"`, `"`},
+	},
+	MySQL: {
+		tables: `SELECT table_name, table_type LIKE '%VIEW%', table_rows
+			FROM information_schema.tables WHERE table_schema = DATABASE() ORDER BY table_name`,
+		columns: `SELECT table_name, column_name, column_type, is_nullable = 'YES'
+			FROM information_schema.columns WHERE table_schema = DATABASE() ORDER BY table_name, ordinal_position`,
+		primary: `SELECT table_name, column_name
+			FROM information_schema.columns WHERE table_schema = DATABASE() AND column_key = 'PRI'`,
+		foreign: `SELECT table_name, column_name, referenced_table_name, referenced_column_name
+			FROM information_schema.key_column_usage
+			WHERE table_schema = DATABASE() AND referenced_table_name IS NOT NULL ORDER BY constraint_name, ordinal_position`,
+		indexes: `SELECT table_name, index_name, non_unique = 0, column_name
+			FROM information_schema.statistics
+			WHERE table_schema = DATABASE() AND column_name IS NOT NULL ORDER BY table_name, index_name, seq_in_index`,
+		quote: [2]string{"`", "`"},
+	},
+	SQLite: {
+		tables: `SELECT name, type = 'view', NULL FROM sqlite_master
+			WHERE type IN ('table', 'view') AND name NOT LIKE 'sqlite\_%' ESCAPE '\' ORDER BY name`,
+		columns: `SELECT m.name, c.name, c.type, c."notnull" = 0
+			FROM sqlite_master m JOIN pragma_table_xinfo(m.name) c
+			WHERE m.type IN ('table', 'view') AND c.hidden <> 1 ORDER BY m.name, c.cid`,
+		primary: `SELECT m.name, c.name
+			FROM sqlite_master m JOIN pragma_table_info(m.name) c WHERE m.type = 'table' AND c.pk > 0`,
+		foreign: `SELECT m.name, f."from", f."table", coalesce(f."to", 'id')
+			FROM sqlite_master m JOIN pragma_foreign_key_list(m.name) f WHERE m.type = 'table' ORDER BY m.name, f.id DESC, f.seq`,
+		indexes: `SELECT m.name, i.name, i."unique", c.name
+			FROM sqlite_master m JOIN pragma_index_list(m.name) i JOIN pragma_index_info(i.name) c
+			WHERE m.type = 'table' AND c.name IS NOT NULL ORDER BY m.name, i.seq, c.seqno`,
+		quote: [2]string{`"`, `"`},
+	},
+	SQLServer: {
+		tables: `SELECT o.name, CASE o.type WHEN 'V' THEN 1 ELSE 0 END,
+				(SELECT SUM(p.rows) FROM sys.partitions p WHERE p.object_id = o.object_id AND p.index_id IN (0, 1))
+			FROM sys.objects o WHERE o.schema_id = SCHEMA_ID() AND o.type IN ('U', 'V') AND o.is_ms_shipped = 0 ORDER BY o.name`,
+		columns: `SELECT table_name, column_name, data_type, CASE is_nullable WHEN 'YES' THEN 1 ELSE 0 END
+			FROM information_schema.columns WHERE table_schema = SCHEMA_NAME() ORDER BY table_name, ordinal_position`,
+		primary: `SELECT t.name, c.name
+			FROM sys.indexes i JOIN sys.tables t ON t.object_id = i.object_id
+			JOIN sys.index_columns k ON k.object_id = i.object_id AND k.index_id = i.index_id
+			JOIN sys.columns c ON c.object_id = k.object_id AND c.column_id = k.column_id
+			WHERE t.schema_id = SCHEMA_ID() AND i.is_primary_key = 1`,
+		foreign: `SELECT t.name, c.name, o.name, oc.name
+			FROM sys.foreign_key_columns k JOIN sys.tables t ON t.object_id = k.parent_object_id
+			JOIN sys.columns c ON c.object_id = k.parent_object_id AND c.column_id = k.parent_column_id
+			JOIN sys.tables o ON o.object_id = k.referenced_object_id
+			JOIN sys.columns oc ON oc.object_id = k.referenced_object_id AND oc.column_id = k.referenced_column_id
+			WHERE t.schema_id = SCHEMA_ID() ORDER BY k.constraint_object_id, k.constraint_column_id`,
+		indexes: `SELECT t.name, i.name, i.is_unique, c.name
+			FROM sys.indexes i JOIN sys.tables t ON t.object_id = i.object_id
+			JOIN sys.index_columns k ON k.object_id = i.object_id AND k.index_id = i.index_id
+			JOIN sys.columns c ON c.object_id = k.object_id AND c.column_id = k.column_id
+			WHERE t.schema_id = SCHEMA_ID() AND i.name IS NOT NULL AND k.is_included_column = 0
+			ORDER BY i.name, k.key_ordinal`,
+		quote: [2]string{"[", "]"},
+	},
+}
+
+// countUpTo is where counting the rows one by one gives way to the estimate.
+const countUpTo = 1_000_000
+
+// Schema describes the tables and views of the source's own schema. Rows are only counted
+// when asked.
+func (p *Pools) Schema(ctx context.Context, source Source, counts bool) (*Schema, error) {
+	questions, ok := catalogs[source.Engine]
+	if !ok {
+		return nil, fmt.Errorf("transport: %q is not a known engine", source.Engine)
+	}
+	tables, err := p.Run(ctx, source, questions.tables)
+	if err != nil {
+		return nil, err
+	}
+	columns, err := p.Run(ctx, source, questions.columns)
+	if err != nil {
+		return nil, err
+	}
+
+	schema := &Schema{Engine: source.Engine, Tables: make([]Table, len(tables.Rows))}
+	named := map[string]*Table{}
+	estimates := make([]*int64, len(tables.Rows))
+	for i, row := range tables.Rows {
+		table := &schema.Tables[i]
+		*table = Table{Name: name(row[0]), Type: "table", Columns: []Field{}, Indexes: []Index{}}
+		if yes(row[1]) {
+			table.Type = "view"
+		}
+		if rows, ok := row[2].(int64); ok {
+			estimates[i] = &rows
+		}
+		named[table.Name] = table
+	}
+	for _, row := range columns.Rows {
+		if table := named[name(row[0])]; table != nil {
+			kind := cmp.Or(strings.ToUpper(name(row[2])), "TEXT")
+			table.Columns = append(table.Columns, Field{Name: name(row[1]), Type: kind, AllowNull: yes(row[3])})
+		}
+	}
+	if err := p.describeKeys(ctx, source, questions, named); err != nil {
+		return nil, err
+	}
+	if counts {
+		p.count(ctx, source, questions, schema.Tables, estimates)
+	}
+
+	return schema, ctx.Err()
+}
+
+// describeKeys leaves out what the user of the source is not allowed to ask: the tables
+// are useful without it.
+func (p *Pools) describeKeys(ctx context.Context, source Source, questions catalog, named map[string]*Table) error {
+	ask := func(question string, take func(table *Table, row []any)) {
+		result, err := p.Run(ctx, source, question)
+		if err != nil {
+			return
+		}
+		for _, row := range result.Rows {
+			if table := named[name(row[0])]; table != nil {
+				take(table, row)
+			}
+		}
+	}
+	ask(questions.primary, func(table *Table, row []any) {
+		if field := table.field(name(row[1])); field != nil {
+			field.IsPrimary = true
+		}
+	})
+	ask(questions.foreign, func(table *Table, row []any) {
+		if field := table.field(name(row[1])); field != nil && field.References == nil {
+			field.IsForeign, field.References = true, &Reference{name(row[2]), name(row[3])}
+		}
+	})
+	ask(questions.indexes, func(table *Table, row []any) {
+		index, column := name(row[1]), name(row[3])
+		if last := len(table.Indexes) - 1; last >= 0 && table.Indexes[last].Name == index {
+			table.Indexes[last].Columns = append(table.Indexes[last].Columns, column)
+		} else {
+			table.Indexes = append(table.Indexes, Index{Name: index, Columns: []string{column}, Unique: yes(row[2])})
+		}
+	})
+
+	return ctx.Err()
+}
+
+func (p *Pools) count(ctx context.Context, source Source, questions catalog, tables []Table, estimates []*int64) {
+	var group sync.WaitGroup
+	free := make(chan struct{}, p.settings.Open)
+	for i := range tables {
+		if tables[i].Type == "view" {
+			continue
+		}
+		if estimates[i] != nil && *estimates[i] > countUpTo {
+			tables[i].RowCount = estimates[i]
+			continue
+		}
+		free <- struct{}{}
+		group.Go(func() {
+			defer func() { <-free }()
+			result, err := p.Run(ctx, source, "SELECT COUNT(*) FROM "+questions.identifier(tables[i].Name))
+			if err != nil {
+				tables[i].RowCount = estimates[i]
+				return
+			}
+			if rows, ok := result.Rows[0][0].(int64); ok {
+				tables[i].RowCount = &rows
+			}
+		})
+	}
+	group.Wait()
+}
+
+func (c catalog) identifier(name string) string {
+	return c.quote[0] + strings.ReplaceAll(name, c.quote[1], c.quote[1]+c.quote[1]) + c.quote[1]
+}
+
+func (t *Table) field(name string) *Field {
+	for i := range t.Columns {
+		if t.Columns[i].Name == name {
+			return &t.Columns[i]
+		}
+	}
+
+	return nil
+}
+
+func name(cell any) string {
+	text, _ := cell.(string)
+
+	return text
+}
+
+func yes(cell any) bool { return cell == true || cell == int64(1) }

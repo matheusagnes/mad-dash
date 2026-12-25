@@ -1,0 +1,288 @@
+// Package transport runs queries on the databases of the customers. Each source has one
+// set of connections, and one SSH tunnel when it uses one, shared by every request.
+package transport
+
+import (
+	"cmp"
+	"context"
+	"crypto/sha256"
+	"encoding/json/v2"
+	"errors"
+	"fmt"
+	"net"
+	"strconv"
+	"sync"
+	"time"
+)
+
+// The engines this package connects to.
+const (
+	MySQL     = "mysql"
+	Postgres  = "pgsql"
+	SQLite    = "sqlite"
+	SQLServer = "sqlsrv"
+)
+
+// Source is where a database is and how to enter.
+type Source struct {
+	Engine   string
+	Host     string
+	Port     int
+	Database string // the path of the file for SQLite
+	Username string
+	Password string
+
+	// ReadOnly makes the database itself refuse to write, whatever the query says. SQL
+	// Server cannot: there, what a query writes is undone, unless the query commits. It
+	// needs the guard, and a login without the right to write.
+	ReadOnly bool
+
+	// PlainText and AnyCertificate are for SQL Server, which is encrypted and checked
+	// unless told otherwise.
+	PlainText      bool
+	AnyCertificate bool
+
+	SSH *SSH
+}
+
+// SSH is a server to go through. The private key is used when there is one.
+type SSH struct {
+	Host       string
+	Port       int
+	User       string
+	Password   string
+	PrivateKey string
+	// HostKey is the fingerprint the server must have, as in Status. Empty accepts any.
+	HostKey string
+}
+
+// DialFunc opens network connections. It is where private addresses are refused.
+type DialFunc func(ctx context.Context, network, address string) (net.Conn, error)
+
+type Settings struct {
+	Connect   time.Duration // to enter a database, tunnel not included
+	Tunnel    time.Duration // to enter the SSH server
+	Statement time.Duration // for each query
+	Open      int           // connections to each source at the same time
+	Idle      time.Duration // how long a source nobody uses stays connected
+	Dial      DialFunc
+}
+
+type Column struct {
+	Name string
+	Type string // as the database calls it, in upper case; empty when it does not say
+}
+
+// Result has nil, bool, int64, float64 and string in its cells. Numbers that lose digits
+// in a float64, and every date, are the text the database wrote.
+type Result struct {
+	Columns []Column
+	Rows    [][]any
+	Took    time.Duration
+}
+
+type Status struct {
+	Version string
+	Took    time.Duration
+	// HostKey is the fingerprint of the SSH server, to compare next time.
+	HostKey string
+}
+
+// ConnectError says that the database was not reached or did not let us in, so the query
+// is not to blame.
+type ConnectError struct{ Err error }
+
+func (e *ConnectError) Error() string { return "connecting: " + e.Err.Error() }
+func (e *ConnectError) Unwrap() error { return e.Err }
+
+// ErrTimeout is in the error of a query that took longer than Settings.Statement.
+var ErrTimeout = errors.New("the query took too long")
+
+// engine is one open source. Its methods may be called at the same time.
+type engine interface {
+	run(ctx context.Context, query string, args []any) (*Result, error)
+	version(ctx context.Context) (string, error)
+	close()
+}
+
+// Pools keeps the sources connected.
+type Pools struct {
+	settings Settings
+	mu       sync.Mutex
+	open     map[[sha256.Size]byte]*pool
+	closed   bool
+}
+
+type pool struct {
+	engine
+	tunnel *tunnel
+	users  int
+	idle   *time.Timer
+}
+
+func NewPools(settings Settings) *Pools {
+	if settings.Dial == nil {
+		settings.Dial = (&net.Dialer{}).DialContext
+	}
+	settings.Open = max(settings.Open, 1)
+
+	return &Pools{settings: settings, open: map[[sha256.Size]byte]*pool{}}
+}
+
+// Run sends one statement. Its placeholders are the ones of the database: $1 in
+// PostgreSQL, @p1 in SQL Server, ? in the others.
+func (p *Pools) Run(ctx context.Context, source Source, query string, args ...any) (*Result, error) {
+	var result *Result
+	err := p.use(source, func(open *pool) (err error) {
+		result, err = open.run(ctx, query, args)
+
+		return err
+	})
+
+	return result, err
+}
+
+// Explain returns how the database would run a query, in its own words. SQL Server only
+// answers that outside of a query, so it gets an empty result.
+func (p *Pools) Explain(ctx context.Context, source Source, query string, args ...any) (*Result, error) {
+	switch source.Engine {
+	case SQLServer:
+		return &Result{}, nil
+	case SQLite:
+		return p.Run(ctx, source, "EXPLAIN QUERY PLAN "+query, args...)
+	default:
+		return p.Run(ctx, source, "EXPLAIN "+query, args...)
+	}
+}
+
+// Ping enters the database and says which one it is.
+func (p *Pools) Ping(ctx context.Context, source Source) (*Status, error) {
+	status := &Status{}
+	err := p.use(source, func(open *pool) (err error) {
+		started := time.Now()
+		status.Version, err = open.version(ctx)
+		status.Took = time.Since(started)
+		if open.tunnel != nil {
+			status.HostKey = open.tunnel.fingerprint()
+		}
+
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return status, nil
+}
+
+// Close disconnects every source. Queries still running fail.
+func (p *Pools) Close() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.closed = true
+	for key, open := range p.open {
+		p.drop(key, open)
+	}
+}
+
+func (p *Pools) use(source Source, work func(*pool) error) error {
+	key, open, err := p.enter(source)
+	if err != nil {
+		return err
+	}
+	defer p.leave(key, open)
+
+	return work(open)
+}
+
+func (p *Pools) enter(source Source) (key [sha256.Size]byte, open *pool, err error) {
+	// Settings that change, a password included, are another source.
+	text, err := json.Marshal(source)
+	if err != nil {
+		return key, nil, err
+	}
+	key = sha256.Sum256(text)
+
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.closed {
+		return key, nil, errors.New("transport: the server is stopping")
+	}
+	open = p.open[key]
+	if open == nil {
+		if open, err = p.connect(source); err != nil {
+			return key, nil, err
+		}
+		p.open[key] = open
+	}
+	if open.idle != nil {
+		open.idle.Stop()
+	}
+	open.users++
+
+	return key, open, nil
+}
+
+func (p *Pools) leave(key [sha256.Size]byte, open *pool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	open.users--
+	if open.users > 0 || p.open[key] != open {
+		return
+	}
+	open.idle = time.AfterFunc(p.settings.Idle, func() {
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		// Someone may have entered while this waited for the lock.
+		if open.users == 0 && p.open[key] == open {
+			p.drop(key, open)
+		}
+	})
+}
+
+func (p *Pools) drop(key [sha256.Size]byte, open *pool) {
+	delete(p.open, key)
+	if open.idle != nil {
+		open.idle.Stop()
+	}
+	// Closing waits for the network, and nobody else should.
+	go func() {
+		open.close()
+		if open.tunnel != nil {
+			open.tunnel.close()
+		}
+	}()
+}
+
+// connect prepares a source. Nothing reaches the network before the first query.
+func (p *Pools) connect(source Source) (*pool, error) {
+	settings, open := p.settings, &pool{}
+	if source.SSH != nil {
+		if source.Engine == SQLite {
+			return nil, errors.New("transport: a file cannot be behind an SSH tunnel")
+		}
+		open.tunnel = &tunnel{server: *source.SSH, timeout: settings.Tunnel, dial: settings.Dial}
+		settings.Dial = open.tunnel.Dial
+		settings.Connect += settings.Tunnel
+	}
+
+	var err error
+	switch source.Engine {
+	case Postgres:
+		open.engine, err = openPostgres(source, settings)
+	case MySQL:
+		open.engine, err = openMySQL(source, settings)
+	case SQLite:
+		open.engine, err = openSQLite(source, settings)
+	case SQLServer:
+		open.engine, err = openSQLServer(source, settings)
+	default:
+		err = fmt.Errorf("transport: %q is not a known engine", source.Engine)
+	}
+
+	return open, err
+}
+
+func (s Source) address(port int) string {
+	return net.JoinHostPort(s.Host, strconv.Itoa(cmp.Or(s.Port, port)))
+}

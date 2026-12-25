@@ -1,0 +1,456 @@
+package transport
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"net/url"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strconv"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+)
+
+var quick = Settings{Connect: 5 * time.Second, Tunnel: 5 * time.Second, Statement: 5 * time.Second, Open: 3, Idle: time.Minute}
+
+// servers returns the databases to test with. SQLite needs none; the others are named
+// in the environment as scheme://user:password@host:port/database.
+func servers(t *testing.T) map[string]Source {
+	t.Helper()
+	found := map[string]Source{"sqlite": file(t)}
+	for name, server := range map[string]struct{ engine, variable string }{
+		"postgres": {Postgres, "MD_TEST_POSTGRES"}, "mysql": {MySQL, "MD_TEST_MYSQL"},
+		"mariadb": {MySQL, "MD_TEST_MARIADB"}, "sqlserver": {SQLServer, "MD_TEST_SQLSERVER"},
+	} {
+		text := os.Getenv(server.variable)
+		if text == "" {
+			continue
+		}
+		address, err := url.Parse(text)
+		if err != nil {
+			t.Fatal(err)
+		}
+		source := Source{
+			Engine: server.engine, Host: address.Hostname(), Database: strings.Trim(address.Path, "/"),
+			Username: address.User.Username(), AnyCertificate: server.engine == SQLServer,
+		}
+		source.Password, _ = address.User.Password()
+		source.Port, _ = strconv.Atoi(address.Port())
+		found[name] = source
+	}
+
+	return found
+}
+
+func file(t *testing.T) Source {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "a file?100%.sqlite")
+	if err := os.WriteFile(path, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	return Source{Engine: SQLite, Database: path}
+}
+
+func open(t *testing.T, settings Settings) *Pools {
+	t.Helper()
+	pools := NewPools(settings)
+	t.Cleanup(pools.Close)
+
+	return pools
+}
+
+func run(t *testing.T, pools *Pools, source Source, query string, args ...any) *Result {
+	t.Helper()
+	result, err := pools.Run(t.Context(), source, query, args...)
+	if err != nil {
+		t.Fatalf("%s: %v", query, err)
+	}
+
+	return result
+}
+
+// table creates one with a name nobody else uses, since the tests share a server.
+func table(t *testing.T, pools *Pools, source Source, columns string) string {
+	t.Helper()
+	name := "t" + strconv.FormatInt(time.Now().UnixNano(), 36)
+	run(t, pools, source, "CREATE TABLE "+name+" ("+columns+")")
+	t.Cleanup(func() { NewPools(quick).Run(context.Background(), source, "DROP TABLE "+name) })
+
+	return name
+}
+
+// numbered writes the parameters the way the engine names them.
+func numbered(engine, query string) string {
+	prefix := map[string]string{Postgres: "$", SQLServer: "@p"}[engine]
+	for i := 1; prefix != "" && strings.Contains(query, "?"); i++ {
+		query = strings.Replace(query, "?", prefix+strconv.Itoa(i), 1)
+	}
+
+	return query
+}
+
+func each(t *testing.T, test func(t *testing.T, source Source)) {
+	for name, source := range servers(t) {
+		t.Run(name, func(t *testing.T) { test(t, source) })
+	}
+}
+
+func TestCellsKeepWhatTheDatabaseWrote(t *testing.T) {
+	type cell struct {
+		expression string
+		kind       string
+		want       any
+	}
+	cells := map[string][]cell{
+		"postgres": {
+			{"9007199254740993::int8", "INT8", int64(9007199254740993)},
+			{"12345678901234567890.10::numeric(30,2)", "NUMERIC", "12345678901234567890.10"},
+			{"0.1::float4", "FLOAT4", 0.1},
+			{"0.1::float8", "FLOAT8", 0.1},
+			{"'NaN'::float8", "FLOAT8", "NaN"},
+			{"true", "BOOL", true},
+			{"'ção'::text", "TEXT", "ção"},
+			{"'2026-12-25'::date", "DATE", "2026-12-25"},
+			{"'2026-12-25 10:20:30.5'::timestamp", "TIMESTAMP", "2026-12-25 10:20:30.5"},
+			{"'infinity'::timestamp", "TIMESTAMP", "infinity"},
+			{"'2026-12-25 10:20:30+00'::timestamptz AT TIME ZONE 'UTC'", "TIMESTAMP", "2026-12-25 10:20:30"},
+			{`'{"b": 1, "a": 2}'::json`, "JSON", `{"b": 1, "a": 2}`},
+			{"NULL::int4", "INT4", nil},
+			{"'{1,2}'::int4[]", "_INT4", "{1,2}"},
+		},
+		"mysql": {
+			{"CAST(9007199254740993 AS SIGNED)", "BIGINT", int64(9007199254740993)},
+			{"CAST(18446744073709551615 AS UNSIGNED)", "UNSIGNED BIGINT", "18446744073709551615"},
+			{"CAST('12345678901234567890.10' AS DECIMAL(30,2))", "DECIMAL", "12345678901234567890.10"},
+			{"CAST(0.1 AS FLOAT)", "FLOAT", 0.1},
+			{"CAST(0.1 AS DOUBLE)", "DOUBLE", 0.1},
+			{"CAST('ção' AS CHAR(5))", "VARCHAR", "ção"},
+			{"CAST('2026-12-25' AS DATE)", "DATE", "2026-12-25"},
+			{"CAST('2026-12-25 10:20:30.5' AS DATETIME(1))", "DATETIME", "2026-12-25 10:20:30.5"},
+			{"CAST(NULL AS DATE)", "DATE", nil},
+		},
+		"sqlserver": {
+			{"CAST(9007199254740993 AS bigint)", "BIGINT", int64(9007199254740993)},
+			{"CAST('12345678901234567890.10' AS decimal(30,2))", "DECIMAL", "12345678901234567890.10"},
+			{"CAST(0.1 AS float)", "FLOAT", 0.1},
+			{"CAST(1 AS bit)", "BIT", true},
+			{"N'ção'", "NVARCHAR", "ção"},
+			{"CAST('2026-12-25' AS date)", "DATE", "2026-12-25"},
+			{"CAST('2026-12-25 10:20:30.5' AS datetime2)", "DATETIME2", "2026-12-25 10:20:30.5"},
+			{"CAST('6F9619FF-8B86-D011-B42D-00C04FC964FF' AS uniqueidentifier)", "UNIQUEIDENTIFIER", "6F9619FF-8B86-D011-B42D-00C04FC964FF"},
+			{"CAST(NULL AS date)", "DATE", nil},
+		},
+		"sqlite": {
+			{"9007199254740993", "", int64(9007199254740993)},
+			{"0.1", "", 0.1},
+			{"'ção'", "", "ção"},
+			{"x'6f69'", "", "oi"},
+			{"NULL", "", nil},
+		},
+	}
+	cells["mariadb"] = cells["mysql"]
+
+	for name, source := range servers(t) {
+		t.Run(name, func(t *testing.T) {
+			pools := open(t, quick)
+			for _, c := range cells[name] {
+				result := run(t, pools, source, "SELECT "+c.expression+" AS v")
+				if got := result.Rows[0][0]; !reflect.DeepEqual(got, c.want) {
+					t.Errorf("%s gave %#v, want %#v", c.expression, got, c.want)
+				}
+				if got := result.Columns[0]; got.Name != "v" || got.Type != c.kind {
+					t.Errorf("%s is a column %+v, want the type %s", c.expression, got, c.kind)
+				}
+			}
+		})
+	}
+}
+
+func TestADateInSQLiteStaysAsItWasWritten(t *testing.T) {
+	source, pools := file(t), open(t, quick)
+	name := table(t, pools, source, "d DATE, dt DATETIME, n NUMERIC")
+	run(t, pools, source, "INSERT INTO "+name+" VALUES ('2026-12-25', '2026-12-25 10:20:30', 1.5), ('2026-12-25 08:00:00', 'soon', 'x')")
+
+	want := [][]any{{"2026-12-25", "2026-12-25 10:20:30", 1.5}, {"2026-12-25 08:00:00", "soon", "x"}}
+	if got := run(t, pools, source, "SELECT * FROM "+name).Rows; !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}
+
+func TestParametersAreValuesAndNeverSQL(t *testing.T) {
+	each(t, func(t *testing.T, source Source) {
+		pools := open(t, quick)
+		name := table(t, pools, source, "id INTEGER, label VARCHAR(80), day DATE")
+		insert := numbered(source.Engine, " VALUES (?, ?, ?)")
+		find := numbered(source.Engine, " WHERE label = ? AND id >= ? AND day > ?")
+		hostile := `'; DROP TABLE x; -- \' "ção"`
+		run(t, pools, source, "INSERT INTO "+name+insert, 1, hostile, "2026-12-25")
+		run(t, pools, source, "INSERT INTO "+name+insert, int64(2), nil, nil)
+
+		got := run(t, pools, source, "SELECT id, label FROM "+name+find, hostile, 1, "2026-01-01").Rows
+		if !reflect.DeepEqual(got, [][]any{{int64(1), hostile}}) {
+			t.Errorf("got %v", got)
+		}
+	})
+}
+
+func TestAReadOnlySourceRefusesToWrite(t *testing.T) {
+	each(t, func(t *testing.T, source Source) {
+		pools := open(t, quick)
+		name := table(t, pools, source, "id INTEGER")
+		run(t, pools, source, "INSERT INTO "+name+" VALUES (1)")
+		writes := []string{
+			"INSERT INTO " + name + " VALUES (2)", "UPDATE " + name + " SET id = 3", "DELETE FROM " + name,
+			"DROP TABLE " + name, "CREATE TABLE " + name + "x (id INTEGER)",
+		}
+		switch source.Engine {
+		case Postgres:
+			writes = append(writes, "WITH x AS (INSERT INTO "+name+" VALUES (2) RETURNING id) SELECT * FROM x", "COMMIT")
+		case SQLite:
+			writes = append(writes, "PRAGMA query_only = 0", "PRAGMA journal_mode = WAL", "VACUUM",
+				"ATTACH DATABASE '"+filepath.Join(t.TempDir(), "other")+"' AS other", "SELECT load_extension('x')",
+				"VACUUM INTO '"+filepath.Join(t.TempDir(), "copy")+"'")
+		}
+
+		source.ReadOnly = true
+		for _, write := range writes {
+			if _, err := pools.Run(t.Context(), source, write); err == nil && write != "COMMIT" {
+				t.Errorf("%s was accepted", write)
+			}
+			if got := run(t, pools, source, "SELECT id FROM "+name).Rows; !reflect.DeepEqual(got, [][]any{{int64(1)}}) {
+				t.Fatalf("after %s the table has %v", write, got)
+			}
+		}
+	})
+}
+
+func TestWhatAQueryChangesInItsSessionEndsWithIt(t *testing.T) {
+	source, ok := servers(t)["postgres"]
+	if !ok {
+		t.Skip("needs MD_TEST_POSTGRES")
+	}
+	settings := quick
+	settings.Open = 1
+	source.ReadOnly = true
+	pools := open(t, settings)
+	for _, setting := range []string{"search_path", "default_transaction_read_only", "statement_timeout", "timezone"} {
+		before := run(t, pools, source, "SELECT current_setting($1)", setting).Rows
+		value := map[string]string{"search_path": "elsewhere", "default_transaction_read_only": "off", "statement_timeout": "0", "timezone": "Asia/Tokyo"}
+		run(t, pools, source, "SELECT set_config($1, $2, false)", setting, value[setting])
+		if after := run(t, pools, source, "SELECT current_setting($1)", setting).Rows; !reflect.DeepEqual(before, after) {
+			t.Errorf("%s was %v and the next query finds %v", setting, before, after)
+		}
+	}
+}
+
+func TestAReadOnlySourceCannotBeOpenedByAStatement(t *testing.T) {
+	each(t, func(t *testing.T, source Source) {
+		if source.Engine != MySQL {
+			t.Skip("the others are covered by the tests above")
+		}
+		settings := quick
+		settings.Open = 1
+		pools := open(t, settings)
+		name := table(t, pools, source, "id INTEGER")
+		source.ReadOnly = true
+		for _, statement := range []string{
+			"SET SESSION TRANSACTION READ WRITE", "/* a */ set session transaction read write",
+			"PREPARE a FROM 'SET SESSION TRANSACTION READ WRITE'", "EXECUTE a", "USE information_schema",
+		} {
+			pools.Run(t.Context(), source, statement)
+			if _, err := pools.Run(t.Context(), source, "INSERT INTO "+source.Database+"."+name+" VALUES (1)"); err == nil {
+				t.Errorf("after %s the source takes writes", statement)
+			}
+			if got := run(t, pools, source, "SELECT DATABASE()").Rows[0][0]; got != source.Database {
+				t.Errorf("after %s the queries go to %v", statement, got)
+			}
+		}
+
+		// A query that only reads does not cost a connection.
+		id := run(t, pools, source, "SELECT CONNECTION_ID()").Rows
+		if again := run(t, pools, source, "select connection_id()").Rows; !reflect.DeepEqual(id, again) {
+			t.Errorf("connection %v became %v", id, again)
+		}
+	})
+}
+
+// slow never ends by itself in the time of a test. Alone in a query, the SLEEP of MySQL
+// answers 1 when it is interrupted, and nobody could tell.
+var slow = map[string]string{
+	Postgres:  "SELECT pg_sleep(30)",
+	MySQL:     "SELECT 1 FROM (SELECT 1 AS a) t WHERE SLEEP(30)",
+	SQLServer: "WAITFOR DELAY '00:00:30'",
+	SQLite:    "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT count(*) FROM n",
+}
+
+func TestASlowQueryIsStopped(t *testing.T) {
+	each(t, func(t *testing.T, source Source) {
+		settings := quick
+		settings.Statement, settings.Open = 300*time.Millisecond, 1
+		pools := open(t, settings)
+		started := time.Now()
+		_, err := pools.Run(t.Context(), source, slow[source.Engine])
+		if !errors.Is(err, ErrTimeout) {
+			t.Errorf("got %v", err)
+		}
+		if took := time.Since(started); took > 3*time.Second {
+			t.Errorf("it took %v", took)
+		}
+		run(t, pools, source, "SELECT 1")
+	})
+}
+
+func TestAQueryNobodyWaitsForIsStopped(t *testing.T) {
+	each(t, func(t *testing.T, source Source) {
+		pools := open(t, quick)
+		ctx, cancel := context.WithTimeout(t.Context(), 300*time.Millisecond)
+		defer cancel()
+		started := time.Now()
+		// Its own text, to tell it from the ones of other tests.
+		abandoned := slow[source.Engine] + " -- " + strconv.FormatInt(started.UnixNano(), 36)
+		_, err := pools.Run(ctx, source, abandoned)
+		if err == nil || errors.Is(err, ErrTimeout) {
+			t.Errorf("got %v", err)
+		}
+		if took := time.Since(started); took > 3*time.Second {
+			t.Errorf("it took %v", took)
+		}
+
+		// Nor does it go on in the server.
+		running, ok := map[string]string{
+			Postgres:  "SELECT count(*) FROM pg_stat_activity WHERE state = 'active' AND query = ?",
+			MySQL:     "SELECT count(*) FROM information_schema.processlist WHERE info = ?",
+			SQLServer: "SELECT count(*) FROM sys.dm_exec_requests r CROSS APPLY sys.dm_exec_sql_text(r.sql_handle) t WHERE t.text = ?",
+		}[source.Engine]
+		for ok && run(t, pools, source, numbered(source.Engine, running), abandoned).Rows[0][0] != int64(0) {
+			if time.Since(started) > 3*time.Second {
+				t.Fatal("the server is still running it")
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+	})
+}
+
+func TestAConnectionTheDatabaseClosedIsReplaced(t *testing.T) {
+	each(t, func(t *testing.T, source Source) {
+		settings := quick
+		settings.Open = 1
+		source.ReadOnly = true
+		pools, other := open(t, settings), open(t, quick)
+		writable := source
+		writable.ReadOnly = false
+		switch source.Engine {
+		case Postgres:
+			id := run(t, pools, source, "SELECT pg_backend_pid()").Rows[0][0]
+			run(t, other, source, "SELECT pg_terminate_backend($1)", id)
+		case MySQL:
+			id := run(t, pools, source, "SELECT CONNECTION_ID()").Rows[0][0]
+			run(t, other, source, "KILL "+strconv.FormatInt(id.(int64), 10))
+		case SQLServer:
+			id := run(t, pools, source, "SELECT CAST(@@SPID AS bigint)").Rows[0][0]
+			run(t, other, writable, "KILL "+strconv.FormatInt(id.(int64), 10))
+		default:
+			t.Skip("a file has no connection to lose")
+		}
+		time.Sleep(50 * time.Millisecond)
+		run(t, pools, source, "SELECT 1")
+	})
+}
+
+func TestADatabaseThatCannotBeEntered(t *testing.T) {
+	each(t, func(t *testing.T, source Source) {
+		if source.Engine == SQLite {
+			source.Database += ".missing"
+			_, err := open(t, quick).Run(t.Context(), source, "SELECT 1")
+			if err == nil {
+				t.Error("a file that does not exist was opened")
+			}
+			if _, err := os.Stat(source.Database); err == nil {
+				t.Error("the file was created")
+			}
+
+			return
+		}
+		wrong, closed := source, source
+		wrong.Password = "not-the-password"
+		closed.Port = 1
+		for name, source := range map[string]Source{"wrong password": wrong, "nothing there": closed} {
+			_, err := open(t, quick).Ping(t.Context(), source)
+			if failure := (*ConnectError)(nil); !errors.As(err, &failure) {
+				t.Errorf("%s gave %v", name, err)
+			} else if strings.Contains(err.Error(), wrong.Password) {
+				t.Errorf("%s shows the password: %v", name, err)
+			}
+		}
+	})
+}
+
+func TestEverybodySharesAFewConnections(t *testing.T) {
+	source, ok := servers(t)["postgres"]
+	if !ok {
+		t.Skip("needs MD_TEST_POSTGRES")
+	}
+	settings := quick
+	settings.Idle = 200 * time.Millisecond
+	pools := open(t, settings)
+	var group sync.WaitGroup
+	seen := sync.Map{}
+	for range 30 {
+		group.Go(func() {
+			result, err := pools.Run(t.Context(), source, "SELECT pg_backend_pid() FROM pg_sleep(0.02)")
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			seen.Store(result.Rows[0][0], true)
+		})
+	}
+	group.Wait()
+	count := 0
+	seen.Range(func(any, any) bool { count++; return true })
+	if count == 0 || count > settings.Open {
+		t.Errorf("30 queries used %d connections, and the limit is %d", count, settings.Open)
+	}
+
+	time.Sleep(600 * time.Millisecond)
+	pools.mu.Lock()
+	defer pools.mu.Unlock()
+	if len(pools.open) != 0 {
+		t.Error("a source nobody uses is still connected")
+	}
+}
+
+func TestVersionAndPlan(t *testing.T) {
+	each(t, func(t *testing.T, source Source) {
+		pools := open(t, quick)
+		status, err := pools.Ping(t.Context(), source)
+		if err != nil || !strings.Contains(status.Version, ".") {
+			t.Errorf("%+v, %v", status, err)
+		}
+		plan, err := pools.Explain(t.Context(), source, "SELECT 1")
+		if err != nil || (len(plan.Rows) == 0 && source.Engine != SQLServer) {
+			t.Errorf("%+v, %v", plan, err)
+		}
+	})
+}
+
+func TestAFileBeingWrittenWithAJournalOpens(t *testing.T) {
+	source := file(t)
+	writer, err := sql.Open("sqlite", "file:"+(&url.URL{Path: source.Database}).EscapedPath()+"?_pragma=journal_mode(WAL)")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer writer.Close()
+	if _, err := writer.Exec("CREATE TABLE a (id INTEGER); INSERT INTO a VALUES (7)"); err != nil {
+		t.Fatal(err)
+	}
+	source.ReadOnly = true
+	if got := run(t, open(t, quick), source, "SELECT id FROM a").Rows; !reflect.DeepEqual(got, [][]any{{int64(7)}}) {
+		t.Error(got)
+	}
+}

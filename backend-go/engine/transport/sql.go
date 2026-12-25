@@ -1,0 +1,209 @@
+package transport
+
+import (
+	"context"
+	"database/sql"
+	"database/sql/driver"
+	"errors"
+	"fmt"
+	"math"
+	"strconv"
+	"time"
+)
+
+// standard is a source reached through database/sql.
+type standard struct {
+	db        *sql.DB
+	statement time.Duration
+	// undo runs every query in a transaction that is rolled back, for a database that
+	// has no other way to refuse to write.
+	undo bool
+	// expired recognizes the database's own way to say that a query took too long.
+	expired func(error) bool
+	// reads recognizes a query that changes nothing in its session. The connection of any
+	// other is closed, for a database that does not undo the changes. Nil keeps them all.
+	reads func(query string) bool
+	// stop ends in the server the query of a connection that was abandoned, for a database
+	// that goes on without anybody to answer to.
+	stop func(connection any)
+	// asks for the version of the server.
+	versionQuery string
+	value        func(kind string, value any) any
+}
+
+// openStandard limits the connections and prepares each one of them.
+func openStandard(connector driver.Connector, settings Settings, prepare func(context.Context, driver.Conn) (driver.Conn, error)) *standard {
+	db := sql.OpenDB(&prepared{connector, settings.Connect, prepare})
+	db.SetMaxOpenConns(settings.Open)
+	db.SetMaxIdleConns(settings.Open)
+	db.SetConnMaxIdleTime(settings.Idle)
+
+	return &standard{
+		db: db, statement: settings.Statement, value: plain,
+		expired: func(error) bool { return false },
+	}
+}
+
+type prepared struct {
+	driver.Connector
+	timeout time.Duration
+	prepare func(context.Context, driver.Conn) (driver.Conn, error)
+}
+
+func (p *prepared) Connect(ctx context.Context) (driver.Conn, error) {
+	limited, cancel := context.WithTimeout(ctx, p.timeout)
+	defer cancel()
+	connection, err := p.Connector.Connect(limited)
+	if err == nil && p.prepare != nil {
+		entered := connection
+		if connection, err = p.prepare(limited, entered); err != nil {
+			entered.Close()
+		}
+	}
+	if err != nil {
+		if limited.Err() != nil && !errors.Is(err, limited.Err()) {
+			err = errors.Join(limited.Err(), err)
+		}
+
+		return nil, &ConnectError{err}
+	}
+
+	return connection, nil
+}
+
+func (s *standard) run(ctx context.Context, query string, args []any) (*Result, error) {
+	result, err := s.once(ctx, query, args)
+	// The database had closed the connection, and the query did not run. Every other
+	// one of the pool may be gone too.
+	for idle := s.db.Stats().MaxOpenConnections; idle > 0 && errors.Is(err, driver.ErrBadConn); idle-- {
+		result, err = s.once(ctx, query, args)
+	}
+
+	return result, err
+}
+
+func (s *standard) once(ctx context.Context, query string, args []any) (*Result, error) {
+	connection, err := s.db.Conn(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer connection.Close()
+	if s.reads != nil && !s.reads(query) {
+		defer connection.Raw(func(any) error { return driver.ErrBadConn })
+	}
+
+	var behind any
+	connection.Raw(func(raw any) error { behind = raw; return nil })
+
+	limited, cancel := context.WithTimeout(ctx, s.statement)
+	defer cancel()
+	started := time.Now()
+	result, err := s.read(limited, connection, query, args)
+	if err != nil {
+		if s.stop != nil && limited.Err() != nil {
+			s.stop(behind)
+		}
+		if ctx.Err() == nil && (limited.Err() != nil || s.expired(err)) {
+			err = fmt.Errorf("%w: %w", ErrTimeout, err)
+		}
+
+		return nil, err
+	}
+	result.Took = time.Since(started)
+
+	return result, nil
+}
+
+func (s *standard) read(ctx context.Context, connection *sql.Conn, query string, args []any) (*Result, error) {
+	send := connection.QueryContext
+	if s.undo {
+		transaction, err := connection.BeginTx(ctx, nil)
+		if err != nil {
+			return nil, err
+		}
+		defer transaction.Rollback()
+		send = transaction.QueryContext
+	}
+	rows, err := send(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	types, err := rows.ColumnTypes()
+	if err != nil {
+		return nil, err
+	}
+
+	result := &Result{Columns: make([]Column, len(types))}
+	for i, t := range types {
+		result.Columns[i] = Column{t.Name(), t.DatabaseTypeName()}
+	}
+	into := make([]any, len(types))
+	for rows.Next() {
+		row := make([]any, len(types))
+		for i := range row {
+			into[i] = &row[i]
+		}
+		if err := rows.Scan(into...); err != nil {
+			return nil, err
+		}
+		for i, value := range row {
+			row[i] = s.value(result.Columns[i].Type, value)
+		}
+		result.Rows = append(result.Rows, row)
+	}
+
+	return result, rows.Err()
+}
+
+func (s *standard) version(ctx context.Context) (string, error) {
+	result, err := s.run(ctx, s.versionQuery, nil)
+	if err != nil || len(result.Rows) == 0 {
+		return "", err
+	}
+
+	return fmt.Sprint(result.Rows[0][0]), nil
+}
+
+func (s *standard) close() { s.db.Close() }
+
+// plain leaves only the types a Result promises.
+func plain(kind string, value any) any {
+	switch v := value.(type) {
+	case []byte:
+		return string(v)
+	case float32:
+		// The shortest text of 0.1 is 0.1 in both sizes. The conversion alone gives
+		// 0.10000000149011612.
+		number, _ := strconv.ParseFloat(strconv.FormatFloat(float64(v), 'g', -1, 32), 64)
+
+		return number
+	case float64:
+		if math.IsNaN(v) || math.IsInf(v, 0) {
+			return strconv.FormatFloat(v, 'g', -1, 64)
+		}
+	case uint64:
+		if v > math.MaxInt64 {
+			return strconv.FormatUint(v, 10)
+		}
+
+		return int64(v)
+	case time.Time:
+		return moment(kind, v)
+	}
+
+	return value
+}
+
+func moment(kind string, at time.Time) string {
+	switch kind {
+	case "DATE":
+		return at.Format("2006-01-02")
+	case "TIME":
+		return at.Format("15:04:05.999999999")
+	case "DATETIMEOFFSET":
+		return at.Format("2006-01-02 15:04:05.999999999 -07:00")
+	default:
+		return at.Format("2006-01-02 15:04:05.999999999")
+	}
+}

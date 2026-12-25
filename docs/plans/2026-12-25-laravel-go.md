@@ -239,7 +239,7 @@ Sem isso não há como saber se o Go está certo.
 |---|---|---|---|
 | GO-020 | `sqlgen` com 7 dialetos | GG | SQL igual às referências do GO-003, ou mesmo resultado em banco real, com a diferença anotada |
 | GO-021 | Expressões, métricas, joins, fan-out, fuso horário, parâmetros | GG | Todas as referências semânticas passam |
-| GO-022 | Transportes: MySQL, Postgres, SQLite, SQL Server, com pool e túnel SSH em Go | G | Consulta, cancelamento, limite de tempo e queda de conexão testados em banco real |
+| GO-022 | **Feito em 25/12/2026**, menos a rodada em SQL Server real: o código e os testes existem (`MD_TEST_SQLSERVER`), sem servidor para rodar. Transportes: MySQL, Postgres, SQLite, SQL Server, com pool, túnel SSH em Go e descoberta do esquema | G | Consulta, cancelamento, limite de tempo e queda de conexão testados em banco real |
 | GO-023 | ClickHouse, BigQuery e Snowflake por HTTP | G | Mesmos testes simulados do PHP; 1 rodada com conta real de cada |
 | GO-024 | Guardas de leitura e bloqueio de rede privada | M | Todos os casos do PHP passam, ou o Go é mais seguro, e `go test -fuzz` roda sem achar fuga |
 | GO-025 | Normalização de tipos | M | Mesmas células que o PHP por tipo e por banco |
