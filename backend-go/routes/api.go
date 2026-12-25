@@ -42,6 +42,9 @@ func API(route *routing.Router, cfg *config.Config) {
 	route.Prefix("/v1").Name("v1.").Group(func(route *routing.Router) {
 		route.Get("/health", health.Show).Name("health")
 		route.Get("/ready", health.Ready).Name("health.ready")
+		watched := route.Middleware(health.Watched{})
+		watched.Get("/metrics", health.Metrics).Name("health.metrics")
+		watched.Get("/metrics/processes", health.Processes).Name("health.processes")
 
 		token := auth.Via(tokens.User)
 		public(route.Middleware(access.ThrottleSignIn{}, token.Optional(), access.Demo{}))

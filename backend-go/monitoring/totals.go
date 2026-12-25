@@ -53,8 +53,6 @@ func (d *Deliveries) add(signal Signal) {
 	}
 }
 
-const outside = "whoever monitors sees totals of every organization that let them"
-
 // Sum counts what is in each organization.
 func Sum(ctx context.Context, organizations []int64) (map[int64]*Totals, error) {
 	all := map[int64]*Totals{}
@@ -104,7 +102,7 @@ func Sum(ctx context.Context, organizations []int64) (map[int64]*Totals, error) 
 		}
 	}
 
-	alerts, err := tenant.Unscoped[models.WidgetAlert](outside).WhereIn("organization_id", organizations).WhereEq("enabled", true).
+	alerts, err := tenant.Unscoped[models.WidgetAlert]("whoever monitors sees totals of every organization that let them").WhereIn("organization_id", organizations).WhereEq("enabled", true).
 		WhereExists(db.Table("widgets").WhereColumn("widgets.id", "=", "widget_alerts.widget_id").
 			WhereColumn("widgets.organization_id", "=", "widget_alerts.organization_id").WhereNull("widgets.deleted_at")).Get(ctx)
 	if err != nil {
@@ -114,7 +112,7 @@ func Sum(ctx context.Context, organizations []int64) (map[int64]*Totals, error) 
 		all[alerts[i].OrganizationID].Alerts.add(ofAlert(&alerts[i], outcome(alerts[i].LastEvaluation), now))
 	}
 
-	reports, err := tenant.Unscoped[models.DashboardSubscription](outside).WhereIn("organization_id", organizations).WhereEq("enabled", true).
+	reports, err := tenant.Unscoped[models.DashboardSubscription]("whoever monitors sees totals of every organization that let them").WhereIn("organization_id", organizations).WhereEq("enabled", true).
 		WhereExists(db.Table("dashboards").WhereColumn("dashboards.id", "=", "dashboard_subscriptions.dashboard_id").
 			WhereColumn("dashboards.organization_id", "=", "dashboard_subscriptions.organization_id").WhereNull("dashboards.deleted_at")).Get(ctx)
 	if err != nil {

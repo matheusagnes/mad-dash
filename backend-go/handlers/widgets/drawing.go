@@ -18,6 +18,7 @@ import (
 	"app/input"
 	"app/models"
 	"app/permissions"
+	"app/services"
 	"app/tenant"
 	"app/timelines"
 	"app/usage"
@@ -54,10 +55,12 @@ func Preview(r *web.Request) *web.Response {
 	if request.Sent.Params, err = values(data, "params"); err != nil {
 		return web.Fail(err)
 	}
+	began := date.Now(r)
 	drawing, err := card.Draw(r, &request)
 	if err != nil {
 		return web.Fail(err)
 	}
+	services.From(r).Metrics.Rendered("preview", drawing.Meta.Cache == "hit", date.Now(r).Sub(began))
 
 	return api.WithMeta(struct {
 		Block   block.Block `json:"block"`

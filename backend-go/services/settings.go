@@ -48,6 +48,11 @@ type Settings struct {
 	ProbeToken string   // MD_PROBE_TOKEN
 	ReadyQueue string   // MD_READY_QUEUE
 
+	Metrics       bool     // MD_METRICS_ENABLED
+	MetricsToken  string   // MD_METRICS_TOKEN
+	MetricsQueues []string // MD_METRICS_QUEUES
+	Recovery      RecoverySettings
+
 	PreviewRows     int          // MD_PREVIEW_ROWS
 	RenderRows      int          // MD_RENDER_ROWS
 	Pivot           block.Limits // MD_PIVOT_ROWS, MD_PIVOT_COLS, MD_PIVOT_CELLS
@@ -85,6 +90,12 @@ type InsightSettings struct {
 	// MD_AI_DIGEST_MAX_FINDINGS
 	Limits insight.Limits
 	Budget insight.Budget // MD_AI_DIGEST_MAX_DRILLS and MD_AI_DIGEST_DRILL_BUDGET
+}
+
+// RecoverySettings are about the backups that whoever runs the installation makes.
+type RecoverySettings struct {
+	File                    string // MD_RECOVERY_STATUS_FILE
+	BackupHours, DrillHours int    // MD_BACKUP_MAX_AGE_HOURS and MD_RESTORE_DRILL_MAX_AGE_HOURS
 }
 
 // UsageSettings are about counting what people look at.
@@ -132,6 +143,13 @@ func settings(env *config.Env) Settings {
 		TrustedIPs: strings.Split(env.String("MD_OBSERVABILITY_TRUSTED_IPS", "127.0.0.1,::1"), ","),
 		ProbeToken: env.String("MD_PROBE_TOKEN"),
 		ReadyQueue: env.String("MD_READY_QUEUE", "default"),
+
+		Metrics: env.Bool("MD_METRICS_ENABLED", false), MetricsToken: env.String("MD_METRICS_TOKEN"),
+		MetricsQueues: list(env.String("MD_METRICS_QUEUES", "default")),
+		Recovery: RecoverySettings{
+			File:        env.String("MD_RECOVERY_STATUS_FILE"),
+			BackupHours: max(1, env.Int("MD_BACKUP_MAX_AGE_HOURS", 48)), DrillHours: max(1, env.Int("MD_RESTORE_DRILL_MAX_AGE_HOURS", 720)),
+		},
 
 		PreviewRows:     env.Int("MD_PREVIEW_ROWS", 100),
 		FieldValuesRows: env.Int("MD_FIELD_VALUES_ROWS", 200),
@@ -182,7 +200,7 @@ func settings(env *config.Env) Settings {
 		Embed: EmbedSettings{
 			Secret: env.String("MD_EMBED_SECRET"), PreviousSecret: env.String("MD_EMBED_PREVIOUS_SECRET"),
 			TTL: seconds(env, "MD_EMBED_TTL", 600), MaxTTL: seconds(env, "MD_EMBED_MAX_TTL", 86400),
-			Origins: strings.FieldsFunc(env.String("MD_EMBED_ALLOWED_ORIGINS"), func(r rune) bool { return r == ',' || r == ' ' }),
+			Origins: list(env.String("MD_EMBED_ALLOWED_ORIGINS")),
 			AI:      env.Bool("MD_AI_EMBED_ENABLED", true),
 		},
 		Usage: UsageSettings{
@@ -221,6 +239,10 @@ func settings(env *config.Env) Settings {
 
 func decimal(env *config.Env, name string, otherwise float64) float64 {
 	return env.Value(name, otherwise, func(text string) (float64, error) { return strconv.ParseFloat(text, 64) })
+}
+
+func list(text string) []string {
+	return strings.FieldsFunc(text, func(r rune) bool { return r == ',' || r == ' ' })
 }
 
 // days are at least one: what is kept for no time at all would be lost by a mistake.

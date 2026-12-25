@@ -167,6 +167,9 @@ func (d *Databases) run(ctx context.Context, source *models.DataSource, sql stri
 // record writes in the history. Failing to is no reason to refuse an answer that is ready.
 func (d *Databases) record(ctx context.Context, source *models.DataSource, run models.QueryRun, origin Origin, failed error) {
 	ctx = context.WithoutCancel(ctx) // whoever gave up still ran it
+	if d.settings.Observe != nil {
+		d.settings.Observe(source.Engine, failed != nil, run.ExecMS)
+	}
 	run.DataSourceID, run.Source, run.Status = source.ID, origin.Name, "ok"
 	run.WidgetID, run.DashboardID, run.DatasetID = origin.WidgetID, origin.DashboardID, origin.DatasetID
 	if origin.EmbedJTI != "" {

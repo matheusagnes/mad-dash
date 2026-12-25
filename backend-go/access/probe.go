@@ -19,6 +19,16 @@ func MaySeeDetail(r *web.Request) bool {
 	return trusted(r.IP(), settings.TrustedIPs) || presents(r, settings.ProbeToken)
 }
 
+// MayReadMetrics is stricter: with a token, being in a trusted network is not enough.
+func MayReadMetrics(r *web.Request) bool {
+	settings := services.From(r).Settings
+	if settings.MetricsToken != "" {
+		return presents(r, settings.MetricsToken)
+	}
+
+	return trusted(r.IP(), settings.TrustedIPs)
+}
+
 func trusted(ip string, ranges []string) bool {
 	address, err := netip.ParseAddr(ip)
 	if err != nil {
