@@ -116,9 +116,12 @@ is pure cost.
 | `sample_rows` | 5000 | Rows the probe ever reads from a customer table |
 | `max_columns` | 16 | Columns profiled in one probe (≤4 aggregates each) |
 | `skip_over_columns` | 60 | Wider tables are never profiled at all |
-| `budget_ms` | 4000 | Over-budget probes are cached 4× longer |
+| `budget_ms` | 4000 | A probe that takes longer is marked as slow in the UI |
 | `ttl` | 900 s | How long a successful profile is served from cache |
-| `failure_ttl` | 600 s | How long a failed probe is remembered |
+| `failure_ttl` | 600 s | How long a failed probe is remembered, unless somebody asks for it again |
+
+A profile is remembered with the query that made it. The rows a member may read are part
+of that query, so nobody gets the numbers of somebody who reads other rows.
 
 The profile is fetched by the client **after** the preview, on its own endpoint,
 so a slow profile never delays the rows the user came to see. Three outcomes are

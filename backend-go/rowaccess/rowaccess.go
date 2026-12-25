@@ -56,6 +56,29 @@ func Restricted(ctx context.Context, source *models.DataSource) (bool, error) {
 	return true, nil
 }
 
+// Uncounted gives the sources that the member cannot be told the number of rows of: what
+// they may not read is the difference.
+func Uncounted(ctx context.Context, sources ...models.DataSource) (map[int64]bool, error) {
+	if tenant.Role(ctx).Includes(models.Admin) {
+		return nil, nil
+	}
+	enforced, err := Enforced(ctx)
+	if err != nil || !enforced {
+		return nil, err
+	}
+	uncounted := map[int64]bool{}
+	for i := range sources {
+		source := &sources[i]
+		reviewed, err := Reviewed(source)
+		if err != nil {
+			return nil, err
+		}
+		uncounted[source.ID] = source.RowSecurityEnabled || !reviewed || holdsCopies(ctx, source)
+	}
+
+	return uncounted, nil
+}
+
 // MustReadAll refuses whoever is restricted. It is for queries that the rules cannot be
 // written into, such as one that somebody typed.
 func MustReadAll(ctx context.Context, source *models.DataSource) error {

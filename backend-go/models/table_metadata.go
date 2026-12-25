@@ -37,6 +37,15 @@ func (t *TableMetadata) Empty() bool {
 	return t.DisplayName == nil && t.Description == nil && t.LabelColumn == nil && !t.Hidden
 }
 
+// Title is the name to show.
+func (t *TableMetadata) Title() string {
+	if t.DisplayName != nil {
+		return *t.DisplayName
+	}
+
+	return t.Table
+}
+
 type TableMetadataSummary struct {
 	Table       string  `json:"table,omitzero"`
 	DisplayName *string `json:"displayName"`
@@ -79,6 +88,15 @@ func (c *ColumnMetadata) SetOrganization(id int64) { c.OrganizationID = id }
 
 func (c *ColumnMetadata) Empty() bool {
 	return c.DisplayName == nil && c.Description == nil && c.SemanticType == nil && c.FKTable == nil && !c.Hidden
+}
+
+// Label is the name to show.
+func (c *ColumnMetadata) Label() string {
+	if c.DisplayName != nil {
+		return *c.DisplayName
+	}
+
+	return c.Column
 }
 
 // Options is nil when nobody chose any.

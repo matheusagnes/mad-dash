@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"go.laravel.com/model"
+
+	"app/engine/meaning"
 )
 
 // DataSourceSchema keeps the tables of a data source as they were when last read.
@@ -51,6 +53,10 @@ type TableColumn struct {
 	IsPrimary bool   `json:"isPrimary"`
 	IsForeign bool   `json:"isForeign"`
 	AllowNull bool   `json:"allowNull"`
+}
+
+func (c *TableColumn) Meaning() meaning.Column {
+	return meaning.Column{Name: c.Name, Native: c.Type, Key: c.IsPrimary || c.IsForeign}
 }
 
 func (b *BrowseTable) Columns() ([]TableColumn, error) {

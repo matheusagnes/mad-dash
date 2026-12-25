@@ -7,6 +7,7 @@ import (
 
 	"app/access"
 	"app/handlers/accounts"
+	"app/handlers/browse"
 	"app/handlers/collections"
 	"app/handlers/datasets"
 	"app/handlers/datasources"
@@ -90,6 +91,19 @@ func connections(route *routing.Router) {
 		route.Middleware(access.Role{Minimum: models.Admin}).Delete("/{ulid}", datasets.Destroy).Name("destroy")
 		askingEditor.Post("/{ulid}/preview", datasets.Preview).Name("preview")
 		asking.Get("/{ulid}/field-values", datasets.FieldValues).Name("field-values")
+	})
+	route.Prefix("/browse").Name("browse.").Group(func(route *routing.Router) {
+		editor := route.Middleware(access.Role{Minimum: models.Editor})
+		queries := route.Middleware(access.ThrottleQueries{})
+		route.Get("/datasources", browse.Sources).Name("datasources")
+		route.Middleware(access.ThrottleSchemas{}).Post("/datasources/{ulid}/sync", browse.Sync).Name("datasources.sync")
+		queries.Get("/tables/preview", browse.Preview).Name("tables.preview")
+		queries.Get("/tables/profile", browse.Profile).Name("tables.profile")
+		route.Middleware(access.ThrottleSearches{}).Get("/tables", browse.Tables).Name("tables")
+		editor.Post("/models", datasets.StoreFromTable).Name("models.store")
+		editor.Get("/business-kits/fields", browse.KitFields).Name("business-kits.fields")
+		editor.Post("/business-kits/preview", browse.PreviewKit).Name("business-kits.preview")
+		route.Get("/xray/{ulid}", browse.Xray).Name("xray.show")
 	})
 	route.Prefix("/metadata/datasources/{ulid}").Name("metadata.").Group(func(route *routing.Router) {
 		admin := route.Middleware(access.Role{Minimum: models.Admin})

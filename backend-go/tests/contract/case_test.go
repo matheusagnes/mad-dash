@@ -130,6 +130,7 @@ var (
 	hashed   = regexp.MustCompile(`"definition_hash":"\w+"`)
 	noSchema = regexp.MustCompile(`,?\\?"schema\\?":null`)
 	printed  = regexp.MustCompile(`"fingerprint":"[0-9a-f]+"`) // of the contents, not of when they changed
+	limited  = regexp.MustCompile(`\\nLIMIT (\d+)"`)
 	wrapped  = regexp.MustCompile(`SELECT \* FROM \((.*?)\\n\) AS __md LIMIT (\d+)`)
 	moment   = regexp.MustCompile(`\d{4}-\d\d-\d\d[ T]\d\d:\d\d:\d\d`)
 )
@@ -180,6 +181,8 @@ func (c *recorded) comparable(text string) string {
 	text = sqlite.ReplaceAllString(text, "<sqlite>")
 	// The limit goes in the statement itself: around it, MariaDB forgets the order.
 	text = wrapped.ReplaceAllString(text, `$1\nLIMIT $2`)
+	// PHP wrote the statements that it reads tables with in two ways.
+	text = strings.ReplaceAll(limited.ReplaceAllString(text, ` limit $1"`), "__md_sample", "md_scope_sample")
 
 	return took.ReplaceAllString(text, `"$1":0`)
 }

@@ -46,6 +46,9 @@ var meanings = []struct {
 	{"country", String}, {"url", String}, {"email", String}, {"identifier", String},
 }
 
+// Currencies are the ones an amount may be shown in.
+func Currencies() []string { return slices.Clone(currencies) }
+
 // Meanings are the semantic types a field of the type may have, or all of them for "".
 func Meanings(of FieldType) []string {
 	names := []string{}
