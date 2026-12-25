@@ -33,7 +33,7 @@ var variables = map[string]string{
 	"demo.enabled":                              "MD_DEMO_MODE",
 	"demo.max_sessions":                         "MD_DEMO_MAX_SESSIONS",
 	"demo.starts_per_minute":                    "MD_DEMO_STARTS_PER_MINUTE",
-	"mad-dash.ai.digest.max_drills":             "",
+	"mad-dash.ai.digest.max_drills":             "MD_AI_DIGEST_MAX_DRILLS",
 	"mad-dash.auth.registration_enabled":        "MD_REGISTRATION_ENABLED",
 	"mad-dash.browse.currency":                  "MD_DEFAULT_CURRENCY",
 	"mad-dash.browse.preview_rows":              "MD_BROWSE_PREVIEW_ROWS",
@@ -45,13 +45,14 @@ var variables = map[string]string{
 	"mad-dash.limits.preview_rows":              "MD_PREVIEW_ROWS",
 	"mad-dash.limits.render_rows":               "MD_RENDER_ROWS",
 	"mad-dash.materialize.max_age_s":            "MD_MATERIALIZE_MAX_AGE_S",
-	"mad-dash.notifications.delivery.attempts":  "",
-	"mad-dash.notifications.max_attachment_kb":  "",
-	"mad-dash.notifications.max_rows":           "",
+	"mad-dash.notifications.delivery.attempts":  "MD_NOTIFY_ATTEMPTS",
+	"mad-dash.notifications.max_attachment_kb":  "MD_MAIL_MAX_ATTACHMENT_KB",
+	"mad-dash.notifications.max_rows":           "MD_MAIL_MAX_ROWS",
 	"mad-dash.notifications.studio_url":         "MD_STUDIO_URL",
 	"mad-dash.observability.metrics.enabled":    "MD_METRICS_ENABLED",
 	"mad-dash.observability.ready.token":        "MD_PROBE_TOKEN",
 	"mad-dash.observability.trusted_ips.0":      "MD_OBSERVABILITY_TRUSTED_IPS",
+	"mad-dash.security.block_private_networks":  "MD_BLOCK_PRIVATE_NETWORKS",
 	"mad-dash.security.expose_driver_errors":    "MD_EXPOSE_DRIVER_ERRORS",
 	"mad-dash.security.sqlite_root":             "MD_SQLITE_ROOT",
 	"mad-dash.sso.button_label":                 "MD_OIDC_BUTTON_LABEL",
@@ -126,6 +127,17 @@ var better = map[string]string{
 	"Feature/WidgetRenderTest/test-select-param-outside-options-is-rejected-d872ac-01":                                      "every problem with a parameter is told in the same words",
 	"Feature/WidgetTest/test-index-filters-by-kind-and-search-c8f843-03":                                                    "of two changed in the same second, the one created last comes first",
 	"Feature/WidgetTest/test-pivot-kind-requires-a-dataset-and-saves-with-one-22872d-02":                                    "a pivot is stored in its full form",
+	"Feature/ScopedDeliveryTest/test-old-readings-are-hidden-from-other-people-and-after-scope-changes-061751-02":           "PHP wrote the hash of the access that the number was read with",
+	"Feature/DataAgeAlertTest/test-effective-partial-conditions-reject-negative-age-and-nonfinite-limits-f9e095-01":         "PHP did not say which field was wrong",
+	"Feature/DataAgeAlertTest/test-effective-partial-conditions-reject-negative-age-and-nonfinite-limits-f9e095-02":         "PHP did not say which field was wrong",
+	"Feature/DataAgeAlertTest/test-effective-partial-conditions-reject-negative-age-and-nonfinite-limits-f9e095-05":         "PHP did not say which field was wrong",
+	"Feature/DataAgeAlertTest/test-effective-partial-conditions-reject-negative-age-and-nonfinite-limits-f9e095-07":         "PHP did not say which field was wrong",
+	"Feature/DataAgeAlertTest/test-effective-partial-conditions-reject-negative-age-and-nonfinite-limits-f9e095-03":         "PHP gave the rule the name of a class",
+	"Feature/WidgetAlertPreviewTest/test-incomplete-or-nonfinite-conditions-are-rejected-before-rendering-562ee8-02":        "PHP gave the rule the name of a class",
+	"Feature/DashboardSubscriptionTest/test-monthday-beyond-28-is-clamped-on-write-f71242-01":                               "the 31st is the last day of a shorter month, and PHP made it the 28th of every month",
+	"Feature/DashboardSubscriptionTest/test-inconsistent-cadences-report-the-offending-field-c11649-01":                     "what is wrong with a schedule is said in the same words everywhere",
+	"Feature/DashboardSubscriptionTest/test-inconsistent-cadences-report-the-offending-field-c11649-02":                     "what is wrong with a schedule is said in the same words everywhere",
+	"Feature/DashboardSubscriptionTest/test-inconsistent-cadences-report-the-offending-field-c11649-03":                     "what is wrong with a schedule is said in the same words everywhere",
 }
 
 // waiting lists the tests that need something still to be ported.
@@ -219,7 +231,9 @@ func (c *recorded) start(t *testing.T) *laraveltest.Client {
 func (c *recorded) replay(t *testing.T) {
 	c.placeDatabases(t)
 	c.sign(t)
+	c.sealChannels(t)
 	client := c.start(t)
+	c.answerOutside(t, client)
 	before := rows(t, client.Context())
 	response := client.Do(c.request(t))
 	if response.Status != c.Response.Status {

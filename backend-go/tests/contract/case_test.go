@@ -43,6 +43,15 @@ type recorded struct {
 		Body    *body          `json:"body"`
 	} `json:"response"`
 	Changes jsontext.Value `json:"changes"`
+	// Outgoing is what the server asked of others, and what they answered.
+	Outgoing []struct {
+		Method   string `json:"method"`
+		URL      string `json:"url"`
+		Response struct {
+			Status int   `json:"status"`
+			Body   *body `json:"body"`
+		} `json:"response"`
+	} `json:"outgoing"`
 }
 
 // upload is a file of a form.
