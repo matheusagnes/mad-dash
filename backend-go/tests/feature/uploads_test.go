@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"database/sql"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"mime/multipart"
 	"net/http"
@@ -356,4 +357,85 @@ func TestATableIsNeverWiderThanWhatCanBeRead(t *testing.T) {
 		t.Fatal(err)
 	}
 	client.WithToken(ana.Token).PostJSON("/api/v1/datasources/"+source.ULID+"/query", map[string]any{"sql": "SELECT * FROM widest"}).AssertOK()
+}
+
+// Without a directory for SQLite any path may be stored, even of a file that comes later.
+func TestNobodyWaitsForTheFileOfAnotherOrganization(t *testing.T) {
+	here := t.TempDir()
+	t.Chdir(here)
+	client := tests.New(t, nil)
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	bia := tests.Join(t, client, "bia@example.com", models.Owner, nil)
+	member := client.WithToken(ana.Token)
+
+	const kept = "storage/app/mad-dash/uploads"
+	file := func(of tests.Person) string { return "org_" + strings.ToLower(of.Organization.ULID) + ".sqlite" }
+	theirs := filepath.Join(here, kept, file(bia))
+	outside := t.TempDir()
+	for name, to := range map[string]string{"folder": here, "file": theirs, "inside": filepath.Join(here, "storage")} {
+		if err := os.Symlink(to, filepath.Join(outside, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	paths := map[string]string{
+		"whole":           theirs,
+		"relative":        filepath.Join(kept, file(bia)),
+		"another case":    filepath.Join(here, kept, strings.ToUpper(file(bia))),
+		"its journal":     theirs + "-wal",
+		"through a link":  filepath.Join(outside, "folder", kept, file(bia)),
+		"above a link":    outside + "/inside/../" + kept + "/" + file(bia),
+		"back and forth":  here + "/storage/../" + kept + "/./" + file(bia),
+		"deeper in there": filepath.Join(here, kept, "x", "y.sqlite"),
+	}
+	create := func(path string) *webtest.Response {
+		return member.PostJSON("/api/v1/datasources", map[string]any{"name": "x", "engine": "sqlite", "database": path})
+	}
+	for what, path := range paths {
+		if what != "above a link" { // it is another place, with nothing in it
+			refused(t, create(path), http.StatusUnprocessableEntity, "datasource.invalid")
+		}
+	}
+	create(filepath.Join(here, "later.sqlite")).AssertStatus(http.StatusCreated)
+
+	// However it was stored, it is not read.
+	paths["a link to it"] = filepath.Join(outside, "file")
+	stored := map[string]string{}
+	for what, path := range paths {
+		stored[what] = "/api/v1/datasources/" + connect(t, client, ana, func(s *models.DataSource) { s.Database, s.ReadOnly = &path, false }).ULID
+	}
+	csv("secrets", "create", "a\n42\n").to(t, client, bia, "csv").AssertStatus(http.StatusCreated)
+	for what, path := range paths {
+		if what != "above a link" {
+			refused(t, create(path), http.StatusUnprocessableEntity, "datasource.invalid")
+		}
+		query := member.PostJSON(stored[what]+"/query", map[string]any{"sql": "SELECT a FROM secrets"})
+		schema, test := member.Get(stored[what]+"/schema"), member.PostJSON(stored[what]+"/test", nil)
+		if what == "above a link" {
+			refused(t, query, http.StatusBadGateway, "datasource.unreachable")
+			continue
+		}
+		refused(t, query, http.StatusUnprocessableEntity, "datasource.invalid")
+		refused(t, schema, http.StatusUnprocessableEntity, "datasource.invalid")
+		if strings.Contains(test.Body, `"ok":true`) {
+			t.Errorf("%s: %s", what, test.Body)
+		}
+	}
+
+	// Deleting the connection does not delete what is there.
+	deeper := paths["deeper in there"]
+	if err := errors.Join(os.Mkdir(filepath.Dir(deeper), 0o700), os.WriteFile(deeper, nil, 0o600)); err != nil {
+		t.Fatal(err)
+	}
+	for _, url := range stored {
+		member.Delete(url).AssertStatus(http.StatusNoContent)
+		member.Delete(binned("datasource", url)).AssertStatus(http.StatusNoContent)
+	}
+	if _, err := os.Stat(deeper); err != nil {
+		t.Error(err)
+	}
+	ulid := uploadedSource(t, client, bia)
+	contains(t, client.WithToken(bia.Token).PostJSON("/api/v1/datasources/"+ulid+"/query", map[string]any{"sql": "SELECT a FROM secrets"}).AssertOK().Body, "42")
+
+	csv("mine", "create", "a\n7\n").to(t, client, ana, "csv").AssertStatus(http.StatusCreated)
+	create(filepath.Join(outside, "folder", kept, file(ana))).AssertStatus(http.StatusCreated)
 }

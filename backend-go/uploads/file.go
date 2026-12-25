@@ -1,5 +1,5 @@
 // Package uploads makes tables of the spreadsheets that people send. They are in one SQLite
-// file for each organization, together with the copies that package copies keeps.
+// file for each organization, with nothing else in it.
 package uploads
 
 import (

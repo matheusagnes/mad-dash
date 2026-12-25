@@ -81,8 +81,8 @@ func Scope(ctx context.Context, source *models.DataSource) (*sqlgen.RowScope, er
 	return scope, nil
 }
 
-// The names an import may give to a table, and the ones of the copies that the product
-// keeps in the same file. A copy with a record of an import is still a copy.
+// The names an import may give to a table, and the ones that SQLite and the copies of the
+// models have for themselves.
 var (
 	uploadedName = regexp.MustCompile(`^[a-z0-9_]{1,40}$`)
 	copiedName   = regexp.MustCompile(`^(sqlite|mat|rollup)_`)
@@ -106,10 +106,10 @@ func Storage(path string) (string, error) {
 }
 
 // Imported lists the tables that came from files, with their last import, when the source
-// is where they are kept. Copies of other sources are there too, and no rule opens them.
-// It is nil for any other source.
+// is where they are kept. No rule opens another table that is there. It is nil for any other
+// source.
 func Imported(ctx context.Context, source *models.DataSource) (map[string]int64, error) {
-	if !HoldsCopies(ctx, source) {
+	if !HoldsUploads(ctx, source) {
 		return nil, nil
 	}
 	imported := map[string]int64{}
