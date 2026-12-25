@@ -318,3 +318,34 @@ func refusal(t *testing.T, err error) *failure.Error {
 
 	return refused
 }
+
+func TestTheKeyOfAScopeTellsItsRowsApart(t *testing.T) {
+	seen := map[string]int{"every": -1}
+	for i, tables := range [][]TableRows{
+		{},
+		{{Name: "orders", All: true}},
+		{{Name: "orders", Column: "seller"}},
+		{{Name: "orders", Column: "seller", Values: []any{int64(1)}}},
+		{{Name: "orders", Column: "seller", Values: []any{"1"}}},
+		{{Name: "orders", Column: "seller", Values: []any{true}}},
+		{{Name: "orders", Column: "buyer", Values: []any{"1"}}},
+		{{Schema: "shop", Name: "orders", All: true}},
+		{{Name: "orders", All: true}, {Name: "people", All: true}},
+	} {
+		scope, err := NewRowScope(tables)
+		if err != nil {
+			t.Fatal(err)
+		}
+		key, err := scope.Key()
+		if other, repeated := seen[key]; err != nil || repeated {
+			t.Errorf("%d has the key of %d: %s, %v", i, other, key, err)
+		}
+		seen[key] = i
+	}
+	one, _ := NewRowScope([]TableRows{{Name: "a", All: true}, {Name: "b", Column: "c", Values: []any{"x", "y"}}})
+	two, _ := NewRowScope([]TableRows{{Name: "b", Column: "c", Values: []any{"y", "x", "y"}}, {Name: "a", All: true}})
+	first, _ := one.Key()
+	if second, _ := two.Key(); first != second {
+		t.Errorf("%s and %s", first, second)
+	}
+}

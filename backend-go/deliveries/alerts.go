@@ -1,0 +1,281 @@
+package deliveries
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"math"
+	"strconv"
+	"time"
+
+	"go.laravel.com/date"
+	"go.laravel.com/db"
+	"go.laravel.com/queue"
+
+	"app/boards"
+	"app/engine/dashboard"
+	"app/engine/insight"
+	"app/models"
+	"app/notify"
+	"app/services"
+	"app/tenant"
+)
+
+// DueAlerts are the ones to look at now, of every organization.
+func DueAlerts(ctx context.Context) ([]models.WidgetAlert, error) {
+	alerts, err := tenant.Unscoped[models.WidgetAlert]("the schedule works for every organization").
+		WhereEq("enabled", true).
+		WhereExists(db.Table("widgets").WhereColumn("widgets.id", "=", "widget_alerts.widget_id").
+			WhereColumn("widgets.organization_id", "=", "widget_alerts.organization_id").WhereNull("widgets.deleted_at")).
+		OrderBy("id").Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	now := date.Now(ctx)
+	var due []models.WidgetAlert
+	for _, alert := range alerts {
+		if rested(&alert, now) {
+			due = append(due, alert)
+		}
+	}
+
+	return due, nil
+}
+
+// QueueAlerts puts in the queue the alerts to look at now. One that cannot be put there
+// does not hold the others.
+func QueueAlerts(ctx context.Context) (int, error) {
+	due, err := DueAlerts(ctx)
+	if err != nil {
+		return 0, err
+	}
+	var failures []error
+	for _, alert := range due {
+		_, err := queue.Dispatch(ctx, CheckAlert{alert.ID})
+		failures = append(failures, err)
+	}
+
+	return len(due), errors.Join(failures...)
+}
+
+// rested tells whether enough time passed since the alert last told somebody.
+func rested(alert *models.WidgetAlert, now time.Time) bool {
+	return alert.LastTriggeredAt == nil ||
+		!alert.LastTriggeredAt.Add(time.Duration(alert.CooldownMinutes)*time.Minute).After(now)
+}
+
+// CheckAlert looks at the number of an alert, and tells who wants to know.
+type CheckAlert struct{ AlertID int64 }
+
+func (CheckAlert) JobName() string           { return "alerts.check" }
+func (CheckAlert) JobOptions() queue.Options { return options() }
+func (j CheckAlert) UniqueID() string        { return strconv.FormatInt(j.AlertID, 10) }
+
+func (j CheckAlert) Handle(ctx context.Context) error {
+	ctx, err := inside[models.WidgetAlert](ctx, j.AlertID)
+	if err != nil || ctx == nil {
+		return err
+	}
+	t := &try[models.WidgetAlert]{
+		id: j.AlertID, column: "last_evaluation",
+		of: func(a *models.WidgetAlert) *db.JSON[models.DeliveryState] { return a.LastEvaluation },
+	}
+	alert, err := t.begin(ctx, func(a *models.WidgetAlert) (bool, error) {
+		return a.Enabled && rested(a, date.Now(ctx)), nil
+	})
+	if err != nil || alert == nil {
+		return err
+	}
+
+	values, err := check(ctx, t, alert)
+	switch {
+	case errors.Is(err, errReplaced):
+		return nil
+	case insight.Reason(err) != "":
+		t.state.Status, t.state.Reason = "unavailable", insight.Reason(err)
+	case err != nil:
+		t.fail(ctx, err, "query")
+	}
+
+	return t.finish(ctx, values)
+}
+
+// RuleOf is what the alert waits for.
+func RuleOf(alert *models.WidgetAlert) insight.Rule {
+	return insight.Rule{
+		Metric: alert.MetricPath, Aggregation: insight.Aggregation(alert.Aggregation),
+		Operator: insight.Operator(alert.Operator), Threshold: alert.Threshold,
+	}
+}
+
+// check gives what is left to write on the alert.
+func check(ctx context.Context, t *try[models.WidgetAlert], alert *models.WidgetAlert) (db.Values, error) {
+	owner, card, channels, err := allowAlert(ctx, alert)
+	if err != nil {
+		return nil, err
+	}
+	t.state.Scope = &owner.key
+	rule := RuleOf(alert)
+	drawing, err := card.Draw(owner.as(ctx), &boards.Request{
+		Access: dashboard.Access{Studio: true}, Origin: "render",
+		// How old the data is cannot come from an answer that was kept.
+		Fresh: rule.Aggregation == insight.AgeHours,
+	})
+	if err != nil {
+		return nil, err
+	}
+	now, err := clock(ctx)
+	if err != nil {
+		return nil, err
+	}
+	reading, met, err := rule.Evaluate(drawing.Answer(), now)
+	if err != nil {
+		return nil, err
+	}
+
+	still := func() error {
+		if err := t.still(ctx); err != nil {
+			return err
+		}
+		again, _, _, err := allowAlert(ctx, alert)
+		if err == nil && again.key != owner.key {
+			err = errDenied
+		}
+
+		return err
+	}
+	if err := still(); err != nil {
+		return nil, err
+	}
+	values := db.Values{"last_value": storable(reading.Value), "last_value_scope_hash": owner.key}
+	if !met {
+		t.state.Status = "quiet"
+
+		return values, nil
+	}
+	values["last_triggered_at"] = now
+	if err := t.record(ctx, values); err != nil {
+		return nil, err
+	}
+
+	organization := tenant.Organization(ctx)
+	settings := &services.From(ctx).Settings
+	message := notify.NewAlert(
+		insight.Widget{ULID: card.Widget.ULID, Name: card.Name, Answer: drawing.Answer()},
+		notify.Condition{Rule: rule, Reading: reading},
+		settings.StudioURL+"/widgets/"+card.Widget.ULID, now,
+		notify.About{
+			Widget:       &notify.Thing{ULID: card.Widget.ULID, Name: card.Name},
+			Alert:        &notify.Thing{ULID: alert.ULID},
+			Organization: &notify.Thing{ULID: organization.ULID, Name: organization.Name},
+		}, settings.Notify)
+	counts, stopped := deliver(ctx, message, alert.Recipients.V, channels, still)
+	t.sent(counts, stopped, false)
+	if counts.Accepted == 0 && counts.Failed > 0 {
+		// Nobody knows yet, so it does not rest.
+		return db.Values{"last_triggered_at": alert.LastTriggeredAt}, nil
+	}
+
+	return nil, nil
+}
+
+// allowAlert gives what an alert reads, if whoever saved it may still see it.
+func allowAlert(ctx context.Context, alert *models.WidgetAlert) (*permit, *boards.Card, []models.NotificationChannel, error) {
+	owner, err := become(ctx, alert.RunAsUserID, alert.ExecutionBound)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	w, err := tenant.Query[models.Widget](ctx).WhereEq("id", alert.WidgetID).First(ctx)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	if !owner.may.EditContent(place(&w)) {
+		return nil, nil, nil, errDenied
+	}
+	card, err := boards.Live(ctx, &w)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	seen, err := owner.sees(ctx, card)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	channels, to, err := destinations(ctx, "widget_alert_channels", "widget_alert_id", alert.ID)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+
+	return owner, card, channels, owner.seal("alert", alert.ULID, seen, to, []any{alert.MetricPath, alert.Aggregation, alert.Operator, alert.Threshold})
+}
+
+// storable is nil for a number that does not fit in the column.
+func storable(value float64) *float64 {
+	if math.Abs(value) >= LargestNumber {
+		return nil
+	}
+
+	return &value
+}
+
+// LargestNumber is the first one that the limit and the last value of an alert cannot be.
+const LargestNumber = 1e14
+
+// clock is the time where the organization is.
+func clock(ctx context.Context) (time.Time, error) {
+	zone, err := tenant.Organization(ctx).Clock()
+	if err != nil {
+		return time.Time{}, err
+	}
+
+	return date.Now(ctx).In(zone), nil
+}
+
+// Shown gives what the member may see of how an alert went. When the organization protects
+// rows, that is only for whoever saved it, while they have the same access: a number says
+// something about the rows it came from.
+type Shown struct {
+	State   *models.DeliveryOutcome
+	Reading bool // whether the last value may be seen too
+}
+
+// ShowAlert is for an alert of the current member's organization.
+func ShowAlert(ctx context.Context, enforced bool, alert *models.WidgetAlert) Shown {
+	key := func() string {
+		owner, _, _, err := allowAlert(ctx, alert)
+		if err != nil {
+			return hidden(ctx, err)
+		}
+
+		return owner.key
+	}
+
+	return show(ctx, enforced, alert.RunAsUserID, alert.LastEvaluation, alert.LastValueScopeHash, key)
+}
+
+func hidden(ctx context.Context, err error) string {
+	if !isDenied(err) {
+		slog.WarnContext(ctx, "a delivery is shown without its state", "error", explain(err))
+	}
+
+	return ""
+}
+
+func show(ctx context.Context, enforced bool, owner *int64, state *db.JSON[models.DeliveryState], reading *string, key func() string) Shown {
+	shown := Shown{Reading: true}
+	if state != nil {
+		shown.State = &state.V.DeliveryOutcome
+	}
+	if !enforced {
+		return shown
+	}
+	if owner == nil || *owner != tenant.UserID(ctx) || state == nil && reading == nil {
+		return Shown{}
+	}
+	now := key()
+	if state != nil && (state.V.Scope == nil || now == "" || *state.V.Scope != now) {
+		shown.State = nil
+	}
+	shown.Reading = reading != nil && now != "" && *reading == now
+
+	return shown
+}

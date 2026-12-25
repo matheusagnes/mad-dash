@@ -58,7 +58,7 @@ export interface DashboardSubscription {
   hour: number;
   /** 0 = Sunday … 6 = Saturday. Only set for `weekly`. */
   weekday: number | null;
-  /** 1-28 — the server clamps anything higher so February is never skipped. */
+  /** 1-31. A shorter month uses its last day. */
   monthday: number | null;
   /** IANA identifier the cadence is expressed in. */
   timezone: string;
@@ -101,6 +101,7 @@ export interface AlertEvaluation {
     | 'metric_unavailable'
     | 'numeric_unavailable'
     | 'percent_change_unavailable'
+    | 'result_truncated'
     | 'data_age_unavailable'
     | 'data_age_future'
     | 'data_age_truncated';
@@ -160,6 +161,7 @@ export interface AlertPreview {
   reason?:
     | 'metric_unavailable'
     | 'percent_change_unavailable'
+    | 'result_truncated'
     | 'numeric_unavailable'
     | 'data_age_unavailable'
     | 'data_age_future'

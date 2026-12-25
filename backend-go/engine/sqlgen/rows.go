@@ -3,6 +3,7 @@ package sqlgen
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 	"strings"
@@ -68,6 +69,21 @@ func NewRowScope(tables []TableRows) (*RowScope, error) {
 	}
 
 	return scope, nil
+}
+
+// Key is the same for two scopes only when they open the same rows.
+func (s *RowScope) Key() (string, error) {
+	if s.every {
+		return "every", nil
+	}
+	tables := []any{}
+	for _, name := range slices.SortedFunc(maps.Keys(s.tables), func(a, b [2]string) int { return slices.Compare(a[:], b[:]) }) {
+		table := s.tables[name]
+		tables = append(tables, []any{table.Schema, table.Name, table.All, table.Column, append([]any{}, table.Values...)})
+	}
+	key, err := phpjson.Canonical(tables)
+
+	return string(key), err
 }
 
 // distinct sorts the values, so that the same scope always gives the same query, and

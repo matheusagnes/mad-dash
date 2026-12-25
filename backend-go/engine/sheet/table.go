@@ -1,0 +1,284 @@
+// Package sheet writes the numbers behind a chart as rows, and rows as files a
+// spreadsheet opens.
+package sheet
+
+import (
+	"math"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+
+	"app/engine/block"
+	"app/engine/model"
+)
+
+type Table struct {
+	Name    string
+	Headers []string
+	Rows    [][]Cell
+}
+
+// Cell has a string, an int64 or a float64, or nil where there is nothing.
+type Cell struct {
+	Value  any
+	Format *model.Format // for who shows it to a reader
+}
+
+// String is the value for a machine to read.
+func (c Cell) String() string {
+	switch value := c.Value.(type) {
+	case string:
+		return value
+	case int64:
+		return strconv.FormatInt(value, 10)
+	case float64:
+		return strconv.FormatFloat(value, 'f', -1, 64)
+	}
+
+	return ""
+}
+
+// Tabulate has the shape of blockToRows in frontend/src/shared/blocks, except that a
+// number and its maximum are not one text. It is not ok when there is nothing to tabulate.
+func Tabulate(b block.Block) (table Table, ok bool) {
+	switch b := b.(type) {
+	case *block.Table:
+		return cells(b), true
+	case *block.KPIs:
+		for _, item := range b.Items {
+			table.add(item.Label, Cell{plain(item.Value), item.Format})
+		}
+		table.Headers = []string{"", ""}
+	case *block.Bar:
+		return items(b.Data, b.Unit, b.Format), true
+	case *block.Donut:
+		return items(b.Data, "", b.Format), true
+	case *block.Funnel:
+		return items(b.Steps, b.Unit, b.Format), true
+	case *block.Stages:
+		return items(b.Steps, b.Unit, b.Format), true
+	case *block.Progress:
+		for _, item := range b.Items {
+			most := Cell{Format: b.Format}
+			if item.Max != nil {
+				most.Value = *item.Max
+			}
+			table.add(item.Label, Cell{item.Value, b.Format}, most)
+		}
+		table.Headers = []string{"", "", "max"}
+	case *block.Gauge:
+		row := []Cell{{b.Value, b.Format}, {b.Max, b.Format}}
+		table.Headers = []string{"", b.Unit, "max"}
+		if b.Goal != nil {
+			row = append(row, Cell{Value: b.Goal.From}, Cell{Value: b.Goal.To})
+			table.Headers = append(table.Headers, "from", "to")
+		}
+		table.add(b.Label, row...)
+	case *block.Bars:
+		return columns(b.Categories, bars(b.Series)), true
+	case *block.Line:
+		return columns(b.XLabels, lines(b.Series)), true
+	case *block.Combo:
+		return columns(b.Categories, append(bars(b.Bars), lines(b.Lines)...)), true
+	case *block.Trend:
+		labels := slices.Clone(b.XLabels)
+		for i := len(labels); i < len(b.Points); i++ {
+			labels = append(labels, "#"+strconv.Itoa(i+1))
+		}
+
+		return columns(labels, []column{{b.Unit, b.Points, b.Missing, b.Format}}), true
+	case *block.Scatter:
+		for i, point := range b.Points {
+			label := point.Label
+			if label == "" {
+				label = "#" + strconv.Itoa(i+1)
+			}
+			table.add(label, Cell{Value: point.X}, Cell{Value: point.Y})
+		}
+		table.Headers = []string{"", b.XLabel, b.YLabel}
+	case *block.List:
+		for _, item := range b.Items {
+			table.add(item.Title, text(item.Sub), Cell{Value: plain(item.Right)})
+		}
+		table.Headers = []string{"", "", ""}
+	case *block.Pivot:
+		return pivot(b), true
+	default:
+		return table, false
+	}
+
+	return table, true
+}
+
+func (t *Table) add(label string, cells ...Cell) {
+	t.Rows = append(t.Rows, append([]Cell{text(label)}, cells...))
+}
+
+func text(value string) Cell {
+	if value == "" {
+		return Cell{}
+	}
+
+	return Cell{Value: value}
+}
+
+// number is one as a person or this product writes it. What starts with a zero is a code.
+var number = regexp.MustCompile(`^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:e[+-]\d\d+)?$`)
+
+// plain reads a number that a block has as text. One with more digits than a spreadsheet
+// keeps stays as text.
+func plain(value string) any {
+	if number.MatchString(value) && len(strings.Trim(value, "-0.")) <= 15 {
+		if n, err := strconv.ParseFloat(value, 64); err == nil {
+			return n
+		}
+	}
+	if value == "" {
+		return nil
+	}
+
+	return value
+}
+
+func cells(b *block.Table) Table {
+	table := Table{Headers: make([]string, len(b.Columns)), Rows: make([][]Cell, len(b.Rows.Cells))}
+	for i, column := range b.Columns {
+		table.Headers[i] = column.Label
+		if column.Label == "" {
+			table.Headers[i] = column.Key
+		}
+	}
+	for i, row := range b.Rows.Cells {
+		table.Rows[i] = make([]Cell, len(row))
+		for j, value := range row {
+			if value != "" {
+				table.Rows[i][j] = Cell{value, b.Columns[j].Format}
+			}
+		}
+	}
+
+	return table
+}
+
+func items(list []block.Item, unit string, format *model.Format) Table {
+	table := Table{Headers: []string{"", unit}}
+	for _, item := range list {
+		table.add(item.Label, Cell{item.Value, format})
+	}
+
+	return table
+}
+
+type column struct {
+	name    string
+	values  []float64
+	missing []int
+	format  *model.Format
+}
+
+func bars(series []block.ValueSeries) []column {
+	all := make([]column, len(series))
+	for i, s := range series {
+		all[i] = column{s.Name, s.Values, s.Missing, s.Format}
+	}
+
+	return all
+}
+
+func lines(series []block.PointSeries) []column {
+	all := make([]column, len(series))
+	for i, s := range series {
+		all[i] = column{s.Name, s.Points, s.Missing, s.Format}
+	}
+
+	return all
+}
+
+func columns(labels []string, all []column) Table {
+	table := Table{Headers: []string{""}}
+	for _, c := range all {
+		table.Headers = append(table.Headers, c.name)
+	}
+	for i, label := range labels {
+		row := make([]Cell, len(all))
+		for j, c := range all {
+			if !slices.Contains(c.missing, i) {
+				row[j] = Cell{c.values[i], c.format}
+			}
+		}
+		table.add(label, row...)
+	}
+
+	return table
+}
+
+// pivot has a column for each measure of each group. Subtotals are left out: whoever adds
+// up the column would count them twice.
+func pivot(b *block.Pivot) Table {
+	table := Table{Headers: slices.Clone(b.RowFields)}
+	groups := b.ColHeaders
+	if len(groups) == 0 {
+		groups = [][]string{nil}
+	}
+	name := func(group, measure string) string {
+		switch {
+		case group == "":
+			return measure
+		case len(b.Measures) == 1:
+			return group
+		}
+
+		return group + " — " + measure
+	}
+	for _, path := range groups {
+		for _, measure := range b.Measures {
+			table.Headers = append(table.Headers, name(strings.Join(path, " / "), measure.Label))
+		}
+	}
+	across := b.RowTotals != nil || b.GrandTotal != nil
+	if across {
+		for _, measure := range b.Measures {
+			table.Headers = append(table.Headers, name("Total", measure.Label))
+		}
+	}
+
+	values := func(row []Cell, cells []block.Cell, size int) []Cell {
+		for i := range size {
+			cell := Cell{Format: b.Measures[i%len(b.Measures)].Format}
+			if i < len(cells) && !math.IsNaN(float64(cells[i])) {
+				cell.Value = float64(cells[i])
+			}
+			row = append(row, cell)
+		}
+
+		return row
+	}
+	line := func(labels []string, cells, totals []block.Cell) {
+		row := make([]Cell, len(labels))
+		for i, label := range labels {
+			row[i] = text(label)
+		}
+		row = values(row, cells, len(groups)*len(b.Measures))
+		if across {
+			row = values(row, totals, len(b.Measures))
+		}
+		table.Rows = append(table.Rows, row)
+	}
+	for i, labels := range b.RowHeaders {
+		var totals []block.Cell
+		if i < len(b.RowTotals) {
+			totals = b.RowTotals[i]
+		}
+		line(labels, b.Cells[i], totals)
+	}
+	if b.ColTotals != nil || b.GrandTotal != nil {
+		labels := make([]string, len(b.RowFields))
+		if len(labels) > 0 {
+			labels[0] = "Total"
+		}
+		line(labels, b.ColTotals, b.GrandTotal)
+	}
+
+	return table
+}

@@ -1,0 +1,214 @@
+// Package locale writes numbers and dates for a reader, as the studio does in the browser
+// (frontend/src/shared/blocks/format.ts).
+package locale
+
+import (
+	"math"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"app/engine/model"
+)
+
+type Locale struct {
+	decimal, thousand string
+	// alone is for languages that write 1234 without a separator.
+	alone bool
+	// after puts the symbols after the number.
+	after   bool
+	symbols map[string]string
+	day     string
+	month   string
+	moment  string
+}
+
+var (
+	english = Locale{
+		decimal: ".", thousand: ",",
+		symbols: map[string]string{
+			"USD": "$", "BRL": "R$", "EUR": "€", "GBP": "£", "JPY": "¥", "CNY": "CN¥", "INR": "₹", "MXN": "MX$", "CAD": "CA$", "AUD": "A$",
+		},
+		day: "Jan 2, 2006", month: "Jan 2006", moment: "Mon, Jan 2, 2006 3:04 PM",
+	}
+	portuguese = Locale{
+		decimal: ",", thousand: ".",
+		symbols: map[string]string{
+			"USD": "US$", "BRL": "R$", "EUR": "€", "GBP": "£", "JPY": "JP¥", "CNY": "CN¥", "INR": "₹", "MXN": "MX$", "CAD": "CA$", "AUD": "AU$",
+		},
+		day: "02/01/2006", month: "01/2006", moment: "02/01/2006 15:04",
+	}
+	spanish = Locale{
+		decimal: ",", thousand: ".", alone: true, after: true,
+		symbols: map[string]string{"USD": "US$", "EUR": "€"},
+		day:     "02/01/2006", month: "01/2006", moment: "02/01/2006 15:04",
+	}
+)
+
+// Of takes pt-BR or pt_BR, en or es. Any other is read as English.
+func Of(language string) Locale {
+	switch language, _, _ = strings.Cut(strings.ReplaceAll(language, "_", "-"), "-"); language {
+	case "pt":
+		return portuguese
+	case "es":
+		return spanish
+	}
+
+	return english
+}
+
+// whole are the currencies without cents.
+var whole = []string{"BIF", "CLP", "DJF", "GNF", "ISK", "JPY", "KMF", "KRW", "PYG", "RWF", "UGX", "VND", "VUV", "XAF", "XOF", "XPF"}
+
+// Number shortens nothing, even when the format of a chart says so: who reads a message
+// has no chart to point at for the rest of the number.
+func (l Locale) Number(value float64, f *model.Format) string {
+	format := model.Format{}
+	if f != nil {
+		format = *f
+	}
+	if format.Kind == "percent" {
+		if format.Decimals != nil {
+			return l.sign(l.write(value, 2, *format.Decimals, *format.Decimals))
+		}
+
+		return l.sign(l.write(value, 2, 0, 1))
+	}
+	decimals, symbol := 2, ""
+	switch {
+	case format.Kind == "percent":
+
+	case format.Kind == "currency" && format.Currency != "":
+		symbol = format.Currency
+		if slices.Contains(whole, symbol) {
+			decimals = 0
+		}
+	case value == math.Trunc(value):
+		decimals = 0
+	}
+	if format.Decimals != nil && (format.Kind == "currency" || format.Kind == "number") {
+		decimals = *format.Decimals
+	}
+	number := l.write(value, 0, decimals, decimals)
+	if symbol == "" {
+		return number
+	}
+
+	const space = "\u00a0"
+	short, known := l.symbols[symbol]
+	if !known {
+		short = symbol
+	}
+	if l.after {
+		return number + space + short
+	}
+	if !known || l.decimal == "," {
+		short += space
+	}
+	number, isNegative := strings.CutPrefix(number, "-")
+	if isNegative {
+		short = "-" + short
+	}
+
+	return short + number
+}
+
+// Percent is Exact for a value already in percent: 25 for 25%.
+func (l Locale) Percent(value float64) string { return l.sign(l.Exact(value)) }
+
+func (l Locale) sign(number string) string {
+	if l.after {
+		number += "\u00a0"
+	}
+
+	return number + "%"
+}
+
+// Exact is for a number that is compared with another: rounding could make them equal.
+func (l Locale) Exact(value float64) string { return l.write(value, 0, 0, 6) }
+
+// write rounds the number as it is seen, so 1.005 is 1.01, although the float64 closest to
+// it is a little less. For the same reason the point is moved in the text, and the number
+// is not multiplied.
+func (l Locale) write(value float64, move, least, most int) string {
+	digits := strconv.FormatFloat(math.Abs(value), 'f', -1, 64)
+	integer, fraction, _ := strings.Cut(digits, ".")
+	if move > 0 {
+		fraction += strings.Repeat("0", move)
+		integer, fraction = strings.TrimLeft(integer+fraction[:move], "0"), fraction[move:]
+		if integer == "" {
+			integer = "0"
+		}
+	}
+	if len(fraction) > most {
+		up := fraction[most] >= '5'
+		fraction = fraction[:most]
+		if up {
+			all := []byte(integer + fraction)
+			i := len(all) - 1
+			for ; i >= 0 && all[i] == '9'; i-- {
+				all[i] = '0'
+			}
+			if i >= 0 {
+				all[i]++
+			} else {
+				all = append([]byte("1"), all...)
+			}
+			integer, fraction = string(all[:len(all)-most]), string(all[len(all)-most:])
+		}
+	}
+	for len(fraction) > least && strings.HasSuffix(fraction, "0") {
+		fraction = fraction[:len(fraction)-1]
+	}
+	fraction += strings.Repeat("0", max(0, least-len(fraction)))
+
+	if len(integer) > 4 || !l.alone {
+		for i := len(integer) - 3; i > 0; i -= 3 {
+			integer = integer[:i] + l.thousand + integer[i:]
+		}
+	}
+	if fraction != "" {
+		integer += l.decimal + fraction
+	}
+	if math.Signbit(value) && value != 0 {
+		integer = "-" + integer
+	}
+
+	return integer
+}
+
+// Moment is a time on the clocks of its own zone, with the name of the zone.
+func (l Locale) Moment(at time.Time) string {
+	zone := at.Format("MST")
+	if strings.ContainsAny(zone, "+-") {
+		zone = "UTC" + zone // most zones have a number for a name
+	}
+
+	return at.Format(l.moment) + " " + zone
+}
+
+var date = regexp.MustCompile(`^(\d{4}-\d{2}(?:-\d{2})?)(?:[T ](\d{2}:\d{2}:\d{2}.*))?$`)
+
+// Date writes a date that comes as text from a database, and leaves any other text as it
+// is. A midnight is not said.
+func (l Locale) Date(text string) string {
+	parts := date.FindStringSubmatch(text)
+	if parts == nil {
+		return text
+	}
+	layout, short := time.DateOnly, l.day
+	if len(parts[1]) == len("2006-01") {
+		layout, short = "2006-01", l.month
+	}
+	day, err := time.Parse(layout, parts[1])
+	if err != nil {
+		return text
+	}
+	if parts[2] == "" || parts[2] == "00:00:00" {
+		return day.Format(short)
+	}
+
+	return day.Format(short) + " " + parts[2]
+}
