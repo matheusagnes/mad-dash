@@ -58,6 +58,8 @@ var variables = map[string]string{
 	"mad-dash.sso.button_label":                 "MD_OIDC_BUTTON_LABEL",
 	"mad-dash.sso.client_id":                    "MD_OIDC_CLIENT_ID",
 	"mad-dash.sso.client_secret":                "MD_OIDC_CLIENT_SECRET",
+	"mad-dash.lineage.max_nodes":                "MD_LINEAGE_MAX_NODES",
+	"mad-dash.lineage.max_overview_nodes":       "MD_LINEAGE_OVERVIEW_NODES",
 	"mad-dash.sso.issuer":                       "MD_OIDC_ISSUER",
 	"mad-dash.sso.saml.show_on_login":           "MD_SAML_SHOW_ON_LOGIN",
 	"mad-dash.usage.enabled":                    "MD_USAGE_ENABLED",
