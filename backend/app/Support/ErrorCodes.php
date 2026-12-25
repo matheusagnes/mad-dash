@@ -48,6 +48,8 @@ class ErrorCodes
 
     public const TRASH_RESTORE_BLOCKED = 'trash.restore_blocked';
 
+    public const TRASH_PURGE_BLOCKED = 'trash.purge_blocked';
+
     // 422
     public const VALIDATION_FAILED = 'validation.failed';
 

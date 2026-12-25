@@ -26,6 +26,7 @@ import (
 	"app/handlers/snippets"
 	"app/handlers/sso"
 	"app/handlers/timelines"
+	"app/handlers/trash"
 	"app/handlers/widgets"
 	"app/models"
 	"app/tokens"
@@ -182,6 +183,12 @@ func boards(route *routing.Router) {
 		editor.Delete("/{ulid}", timelines.Destroy).Name("destroy")
 		editor.Post("/{ulid}/events", timelines.StoreEvent).Name("events.store")
 		route.Middleware(access.ThrottleQueries{}, access.Role{Minimum: models.Editor}).Post("/{ulid}/import", timelines.Import).Name("events.import")
+	})
+	route.Prefix("/trash").Name("trash.").Group(func(route *routing.Router) {
+		route.Get("/", trash.Index).Name("index")
+		// Each kind takes the role that deleting it does.
+		route.Post("/{type}/{ulid}/restore", trash.Restore).Name("restore")
+		route.Middleware(access.Role{Minimum: models.Admin}).Delete("/{type}/{ulid}", trash.Destroy).Name("destroy")
 	})
 	route.Prefix("/governance").Name("governance.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Role{Minimum: models.Editor})

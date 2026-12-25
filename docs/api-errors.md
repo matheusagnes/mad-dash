@@ -30,6 +30,7 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `resource.not_found` | 404 | No such resource in the current organization. Cross-tenant access is reported as not found — never as forbidden. |
 | `sso.disabled` | 404 | Single sign-on is not configured on this instance (`MD_OIDC_ISSUER`, `MD_OIDC_CLIENT_ID` and `MD_OIDC_CLIENT_SECRET` must all be set). |
 | `dashboard.not_published` | 409 | The operation requires a published dashboard (e.g. minting embed tokens). Publish first. |
+| `trash.purge_blocked` | 409 | The object cannot be erased while something still depends on it: a widget that a published dashboard shows, or a restricted collection with content inside, which would open to everybody. `details.reason` says which, and `details.count` how many. |
 | `trash.restore_blocked` | 409 | The object cannot be restored while the object it belongs to is still in the trash: a widget alert needs its widget back first, a dashboard subscription needs its dashboard. Restore the parent, then retry. |
 | `uploads.table_exists` | 409 | A CSV upload with `mode=create` targets a table that already exists in the organization's Uploads database. Pick another name, or resend with `mode=replace` to drop and rebuild that one table. |
 | `version.conflict` | 409 | The dashboard changed since it was read — reload the latest state and retry the operation. |

@@ -477,6 +477,11 @@ the one retention job that CASCADES (destroying a connection destroys its models
 widgets), which is why it runs at a quiet hour. **Without it, nothing is
 ever really deleted** — plan for it if you have a data-retention obligation.
 
+Two things stay in the trash for as long as they are in use, and the trash says so: a
+widget that the published version of a dashboard still shows, and a restricted
+collection with content inside, which would open to everyone without it. Nobody can
+erase them by hand before that either (`trash.purge_blocked`).
+
 `mad-dash:sync-schemas` keeps `data_source_schemas` warm ahead of the
 `MD_SCHEMA_TTL_HOURS` window, so opening the model builder rarely waits on a live
 introspection. It is a *freshness optimization*, not a correctness requirement: with

@@ -28,6 +28,7 @@ type Settings struct {
 	ExposeDriverErrors         bool          // to administrators only
 	AllowSQLite                bool
 	SQLiteRoot                 string // where the files have to be, or empty for anywhere
+	Uploads                    string // where the product keeps the files it made
 	BlockPrivate               bool
 	BigQueryMaxBytes           int64
 	Own                        []network.Source // the databases of the product itself

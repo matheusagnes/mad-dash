@@ -20,6 +20,7 @@ const (
 	VersionConflict               = "version.conflict"
 	UploadsTableExists            = "uploads.table_exists"
 	TrashRestoreBlocked           = "trash.restore_blocked"
+	TrashPurgeBlocked             = "trash.purge_blocked"
 	ValidationFailed              = "validation.failed"
 	InvitationEmailMismatch       = "invitation.email_mismatch"
 	DatasetUnknownField           = "dataset.unknown_field"

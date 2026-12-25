@@ -169,6 +169,8 @@ func rows(t *testing.T, ctx context.Context) map[string][]string {
 			value = "to_char(" + value + ", 'YYYY-MM-DD HH24:MI:SS')"
 		case strings.HasPrefix(c.Type, "json"):
 			value += "::text"
+		case c.Type == "numeric":
+			value = "trim_scale(" + value + ")"
 		}
 		selected[c.Table] = append(selected[c.Table], value+` AS "`+c.Name+`"`)
 	}

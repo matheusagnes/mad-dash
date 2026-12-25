@@ -262,9 +262,9 @@ Depois da fase 3, os planos de data lake e de conectores podem andar em paralelo
 | GO-040 | ✅ Fontes de dados: cadastro, teste de conexão, esquema, consulta digitada, quem tem acesso | G |
 | GO-045 | ✅ Modelos, prévia, valores de campo e trechos de SQL | G |
 | GO-046 | ✅ Modelos como código: rotas, gravação tudo ou nada e os comandos `mad-dash:export`, `import` e `validate`. No PHP, quem não podia ver uma conexão restrita baixava os modelos dela no arquivo | M |
-| GO-041 | Dashboards, rascunho, publicação, versões, coleções, governança e compartilhamento: ✅. Falta a lixeira. No PHP, ler as versões e o compartilhamento de um painel não olhava se a pessoa podia ver a pasta dele, e o detalhe de uma versão mostrava o SQL dos widgets a quem só lê | G |
-| GO-042 | Linhas do tempo, metadados e a parte de browse que não grava: ✅. Faltam X-ray, kits, busca e linhagem | G |
-| GO-043 | Uploads, kits, pacotes de solução, onboarding, demonstração (com o limite de memória das consultas digitadas nela: o de tempo, 3 s, já existe) | G |
+| GO-041 | Dashboards, rascunho, publicação, versões, coleções, governança, compartilhamento e lixeira: ✅. No PHP, depois de 30 dias na lixeira um widget sumia também do painel publicado que ainda o mostrava, e uma coleção restrita apagada de vez abria para todos o que estava nela; agora os dois ficam na lixeira enquanto estão em uso. No PHP, ler as versões e o compartilhamento de um painel não olhava se a pessoa podia ver a pasta dele, e o detalhe de uma versão mostrava o SQL dos widgets a quem só lê | G |
+| GO-042 | Linhas do tempo, metadados, exploração dos dados, X-ray e kits: ✅. Faltam busca e linhagem | G |
+| GO-043 | Uploads (a lixeira já apaga o arquivo de uma fonte apagada de vez), pacotes de solução, onboarding, demonstração (com o limite de memória das consultas digitadas nela: o de tempo, 3 s, já existe) | G |
 | GO-044 | ✅ Acesso por grupo e por linha, menos o inventário do que cada fonte protegida alcança, que precisa dos painéis (GO-041) | G |
 
 Pronto quando: contrato e e2e de cada área passam com a rota PHP desligada.

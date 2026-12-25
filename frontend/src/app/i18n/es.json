@@ -3626,6 +3626,10 @@
     "plan": {
       "upgrade_required": "Esta función requiere un plan superior."
     },
+    "trash": {
+      "restore_blocked": "Aquello a lo que pertenece sigue en la papelera. Restáuralo primero.",
+      "purge_blocked": "Esto sigue en uso y todavía no se puede borrar para siempre. El aviso del elemento dice por qué."
+    },
     "embed": {
       "token_expired": "El acceso incrustado expiró.",
       "origin_not_allowed": "Origen no autorizado."
@@ -4035,6 +4039,8 @@
     },
     "impact": {
       "widget": {
+        "published_one": "Sigue en la versión publicada de {{count}} dashboard. Solo se puede borrar para siempre después de publicarlo de nuevo sin este widget.",
+        "published_other": "Sigue en la versión publicada de {{count}} dashboards. Solo se puede borrar para siempre después de publicarlos de nuevo sin este widget.",
         "reattach": "Al restaurarlo, el widget vuelve a la biblioteca, pero hay que añadirlo de nuevo al dashboard.",
         "returns_one": "Vuelve directo a {{count}} dashboard que todavía lo referencia.",
         "returns_other": "Vuelve directo a {{count}} dashboards que todavía lo referencian."
@@ -4055,6 +4061,11 @@
         "grantsLost": "La conexión era restringida: los permisos de acceso se perdieron al eliminarla y hay que volver a darlos."
       },
       "collection": {
+        "holds_one": "{{count}} elemento sigue dentro. Una colección restringida solo se puede borrar para siempre cuando está vacía: sin ella, el elemento se abriría para todos.",
+        "holds_other": "{{count}} elementos siguen dentro. Una colección restringida solo se puede borrar para siempre cuando está vacía: sin ella, los elementos se abrirían para todos.",
+        "returns_one": "{{count}} elemento volvió con ella.",
+        "returns_other": "{{count}} elementos volvieron con ella.",
+        "grantsLost": "La colección era restringida: los accesos concedidos se perdieron al eliminarla y hay que volver a darlos.",
         "uncollected": "La colección vuelve vacía: los elementos que tenía quedaron sin colección."
       },
       "dashboard": {
@@ -4071,6 +4082,7 @@
         "detached": "El canal vuelve con su dirección y su secreto intactos, pero sin conexiones: los envíos y las alertas que usaban este destino se desvincularon al eliminarlo y hay que reconectarlos."
       },
       "timeline": {
+        "parentTrashed": "El dashboard o modelo de esta línea de tiempo está en la papelera. Restáuralo primero.",
         "events_one": "{{count}} evento fue a la papelera con ella y vuelve con ella.",
         "events_other": "{{count}} eventos fueron a la papelera con ella y vuelven con ella."
       },

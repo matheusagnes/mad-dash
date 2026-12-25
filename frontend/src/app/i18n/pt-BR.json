@@ -3626,6 +3626,10 @@
     "plan": {
       "upgrade_required": "Este recurso requer um plano superior."
     },
+    "trash": {
+      "restore_blocked": "O item a que este pertence ainda está na lixeira. Restaure ele primeiro.",
+      "purge_blocked": "Isto ainda está em uso e não pode ser apagado de vez. Veja o motivo no aviso do item."
+    },
     "embed": {
       "token_expired": "O acesso incorporado expirou.",
       "origin_not_allowed": "Origem não autorizada."
@@ -4035,6 +4039,8 @@
     },
     "impact": {
       "widget": {
+        "published_one": "Ainda aparece na versão publicada de {{count}} dashboard. Só pode ser apagado de vez depois que ele for publicado de novo sem este widget.",
+        "published_other": "Ainda aparece na versão publicada de {{count}} dashboards. Só pode ser apagado de vez depois que eles forem publicados de novo sem este widget.",
         "reattach": "Ao restaurar, o widget volta para a biblioteca — mas precisa ser adicionado de novo ao dashboard.",
         "returns_one": "Volta direto para {{count}} dashboard que ainda aponta para ele.",
         "returns_other": "Volta direto para {{count}} dashboards que ainda apontam para ele."
@@ -4055,6 +4061,11 @@
         "grantsLost": "A conexão era restrita: as liberações de acesso foram perdidas na exclusão e precisam ser refeitas."
       },
       "collection": {
+        "holds_one": "{{count}} item continua dentro dela. Uma coleção restrita só pode ser apagada de vez depois de esvaziada: sem ela, o item abriria para todos.",
+        "holds_other": "{{count}} itens continuam dentro dela. Uma coleção restrita só pode ser apagada de vez depois de esvaziada: sem ela, os itens abririam para todos.",
+        "returns_one": "{{count}} item voltou junto com ela.",
+        "returns_other": "{{count}} itens voltaram junto com ela.",
+        "grantsLost": "A coleção era restrita: as liberações de acesso foram perdidas na exclusão e precisam ser refeitas.",
         "uncollected": "A coleção volta vazia — os itens que estavam nela ficaram sem coleção."
       },
       "dashboard": {
@@ -4071,6 +4082,7 @@
         "detached": "O canal volta com o endereço e o segredo intactos — mas desconectado: os envios e alertas que usavam este destino foram desligados na exclusão e precisam ser reconectados."
       },
       "timeline": {
+        "parentTrashed": "O dashboard ou modelo desta linha do tempo está na lixeira. Restaure ele primeiro.",
         "events_one": "{{count}} evento foi para a lixeira junto e volta com ela.",
         "events_other": "{{count}} eventos foram para a lixeira junto e voltam com ela."
       },

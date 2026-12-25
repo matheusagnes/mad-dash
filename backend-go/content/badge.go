@@ -44,5 +44,3 @@ func (s *Subject) badge(ctx context.Context, badge models.Verification, action s
 		})
 	})
 }
-
-var tables = map[models.Kind]string{models.DashboardKind: "dashboards", models.DatasetKind: "datasets"}

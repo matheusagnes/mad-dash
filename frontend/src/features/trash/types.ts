@@ -43,7 +43,7 @@ export interface TrashItem {
   /** Alerts and subscriptions borrow their parent's name; may be null. */
   name: string | null;
   deletedAt: string | null;
-  /** deletedAt + the retention window — what the countdown renders. */
+  /** deletedAt + the retention window; null while something still uses the item. */
   expiresAt: string | null;
   /** Null when the deletion happened without a session (console, seeders). */
   deletedBy: { ulid: string; name: string } | null;

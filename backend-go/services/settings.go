@@ -3,6 +3,7 @@ package services
 import (
 	"cmp"
 	"net/url"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -53,6 +54,7 @@ type Settings struct {
 	ImportRows      int          // MD_TIMELINES_IMPORT_MAX_ROWS
 	BrowseRows      int          // MD_BROWSE_PAGE_SIZE, tables in a page of "Explore data"
 	Probe           catalog.Limits
+	TrashAge        time.Duration // MD_TRASH_RETENTION_DAYS, until what was deleted is erased
 	CopyAge         time.Duration // MD_MATERIALIZE_MAX_AGE_S, for how long the copy of a model answers
 
 	// For how long an answer is given again when nobody chose, at most, and when there is
@@ -115,6 +117,7 @@ func settings(env *config.Env) Settings {
 			ForeignValues:  env.Int("MD_METADATA_FK_MAX_VALUES", 200),
 			ForeignTargets: env.Int("MD_METADATA_FK_MAX_TARGETS", 8),
 		},
+		TrashAge:   time.Duration(max(1, env.Int("MD_TRASH_RETENTION_DAYS", 30))) * 24 * time.Hour,
 		CopyAge:    time.Duration(env.Int("MD_MATERIALIZE_MAX_AGE_S", 86400)) * time.Second,
 		RenderRows: env.Int("MD_RENDER_ROWS", 1000),
 		Pivot: block.Limits{
@@ -159,6 +162,7 @@ func sourceSettings(env *config.Env, database config.Database) sources.Settings 
 		ExposeDriverErrors: env.Bool("MD_EXPOSE_DRIVER_ERRORS", true),
 		AllowSQLite:        env.Bool("MD_ALLOW_SQLITE", true),
 		SQLiteRoot:         env.String("MD_SQLITE_ROOT"),
+		Uploads:            filepath.Join(cmp.Or(env.String("MD_SQLITE_ROOT"), "storage/app/mad-dash"), "uploads"),
 		BlockPrivate:       env.Bool("MD_BLOCK_PRIVATE_NETWORKS", false),
 		BigQueryMaxBytes:   int64(env.Int("MD_BIGQUERY_MAX_BYTES_BILLED", 20<<30)),
 		Own:                own(database),

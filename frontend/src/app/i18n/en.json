@@ -3626,6 +3626,10 @@
     "plan": {
       "upgrade_required": "This feature requires a higher plan."
     },
+    "trash": {
+      "restore_blocked": "What this belongs to is still in the trash. Restore it first.",
+      "purge_blocked": "This is still in use and cannot be erased for good yet. The note on the item says why."
+    },
     "embed": {
       "token_expired": "Embedded access expired.",
       "origin_not_allowed": "Origin not allowed."
@@ -4035,6 +4039,8 @@
     },
     "impact": {
       "widget": {
+        "published_one": "It is still on the published version of {{count}} dashboard. It can only be erased for good after that dashboard is published again without this widget.",
+        "published_other": "It is still on the published version of {{count}} dashboards. It can only be erased for good after they are published again without this widget.",
         "reattach": "Restoring brings the widget back to the library — but it has to be added to the dashboard again.",
         "returns_one": "It goes straight back to {{count}} dashboard that still references it.",
         "returns_other": "It goes straight back to {{count}} dashboards that still reference it."
@@ -4055,6 +4061,11 @@
         "grantsLost": "The connection was restricted: its access grants were dropped on deletion and have to be set again."
       },
       "collection": {
+        "holds_one": "{{count}} item is still inside. A restricted collection can only be erased for good once it is empty: without it, the item would open to everyone.",
+        "holds_other": "{{count}} items are still inside. A restricted collection can only be erased for good once it is empty: without it, the items would open to everyone.",
+        "returns_one": "{{count}} item came back with it.",
+        "returns_other": "{{count}} items came back with it.",
+        "grantsLost": "The collection was restricted: its access grants were lost on delete and have to be given again.",
         "uncollected": "The collection comes back empty — the items it held were left uncollected."
       },
       "dashboard": {
@@ -4071,6 +4082,7 @@
         "detached": "The channel comes back with its address and secret intact — but wired to nothing: the digests and alerts that used this destination were detached on deletion and have to be reconnected."
       },
       "timeline": {
+        "parentTrashed": "This timeline's dashboard or model is in the trash. Restore it first.",
         "events_one": "{{count}} event went to the trash with it and comes back with it.",
         "events_other": "{{count}} events went to the trash with it and come back with it."
       },
