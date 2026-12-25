@@ -1,5 +1,5 @@
-// Package kit plans a small dashboard for a common need of a business from one table: which
-// numbers, over which columns, and what to tell their readers. It asks nothing of the
+// Package kit plans dashboards from one table: a kit for a common need of a business, with
+// columns that somebody chose, or an X-ray of whatever is there. It asks nothing of the
 // database.
 package kit
 
@@ -42,11 +42,11 @@ type Plan struct {
 	Cards      []Card
 }
 
-// Card is a widget, as wide as the dashboard.
+// Card is a widget and its size in the grid.
 type Card struct {
-	Name   string
-	Height int
-	Spec   *widget.Spec
+	Name          string
+	Width, Height int
+	Spec          *widget.Spec
 }
 
 const (
@@ -124,11 +124,9 @@ func New(table *model.Definition, choices Choices) (*Plan, error) {
 	first := func(ref string) []sqlgen.Order { return []sqlgen.Order{{Ref: ref, Descending: true}} }
 
 	plan := &Plan{Definition: definition}
-	add := func(name string, kind widget.Type, height int, question sqlgen.Question, columns *widget.Map) {
+	add := func(name string, kind widget.Type, height int, question sqlgen.Question, mapped *widget.Map) {
 		question.Filters = filters
-		plan.Cards = append(plan.Cards, Card{name, height, &widget.Spec{
-			Kind: widget.Model, Query: &question, Map: columns, Display: widget.Display{Type: kind, Style: widget.Style{Title: name}},
-		}})
+		plan.Cards = append(plan.Cards, Card{name, columns, height, new(spec(kind, name, question, mapped))})
 	}
 	add(labels.KPIs, widget.KPIs, 2, sqlgen.Question{Metrics: numbers}, &widget.Map{Items: items})
 	add(labels.Trend, widget.Area, 4,
