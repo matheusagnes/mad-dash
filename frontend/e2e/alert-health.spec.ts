@@ -50,6 +50,8 @@ test('real scheduled outcomes are visible and a corrected rule clears an old fai
       .getByRole('button', { name: 'More actions' })
       .click();
     await page.getByRole('menuitem', { name: 'Alerts', exact: true }).click();
+    // A closing menu fades out; axe would measure its contrast mid-animation.
+    await expect(page.locator('[role="menu"]')).toHaveCount(0);
     return page.getByRole('dialog', { name: 'Threshold alerts' });
   };
   try {

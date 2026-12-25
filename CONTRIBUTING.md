@@ -69,6 +69,7 @@ npm run lint                   # eslint + shared-css guardrail + 3-way i18n pari
 npm test                       # vitest
 npm run build                  # tsc -b + vite build (three entries)
 npm run test:e2e               # Playwright — needs the backend running & seeded (see below)
+npm run test:e2e:isolated      # Playwright — starts its own disposable backend (see below)
 ```
 
 End-to-end tests (`frontend/e2e/`) run against a live stack: backend on `:8000`,
@@ -81,6 +82,15 @@ auth tests. Keep the default lower limit on reachable installations. To test on
 other local ports, set `PLAYWRIGHT_BASE_URL`, `PLAYWRIGHT_API_URL`, and
 `MD_API_PROXY_TARGET` (the latter must point to that same test API). Demo-token
 caches are scoped to the API endpoint so separate test stacks cannot share a token.
+
+Ten specs need fictional organizations and restricted users instead of the demo
+seed. `npm run test:e2e:isolated` runs them against a backend and Vite server it
+starts itself (ports 18773 and 18774), with a SQLite database and storage recreated
+on every run; nothing has to be running and your local data is not touched. A spec
+of that kind goes in the `isolatedSpecs` list of `frontend/playwright.config.ts`.
+CI runs both suites. The three specs that drive a named Docker container
+(`overdue-routines`, `process-activity`, `recovery-status`) run only through their
+own configs, by hand.
 
 The accessibility journey (`npm run test:e2e -- e2e/accessibility.spec.ts`) checks
 five core screens in light/dark themes and real keyboard navigation/scrolling.

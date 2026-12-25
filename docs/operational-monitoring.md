@@ -204,7 +204,9 @@ the backend working directory with that isolated environment. It creates two
 fictional organizations, an owner, a restricted viewer and sample business data.
 Its fixed credentials are disposable test credentials only.
 
-With that instance serving the compiled Studio and API, run from `frontend/`:
+`npm run test:e2e:isolated` (from `frontend/`) does all of this on its own and is
+what CI runs. To review a specific running instance instead, serve the compiled
+Studio and API from it and run from `frontend/`:
 
 ```sh
 PLAYWRIGHT_BASE_URL=http://127.0.0.1:18773 \

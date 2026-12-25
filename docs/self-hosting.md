@@ -645,6 +645,10 @@ For a real deployment use the production image and stack instead — see
 - **Cache store.** `CACHE_STORE=database` works out of the box. Query-result caching
   and embed-token verification hit the cache on every render, so busy installs
   benefit from `redis` — it's a config change, nothing else assumes Redis.
+- **SQLite as the application database.** Fine for a single node. Parallel widget
+  renders write to the same file, so a request waits up to `DB_BUSY_TIMEOUT`
+  milliseconds (default `5000`) for its turn. Move to PostgreSQL or MySQL when you
+  add web replicas.
 - **Queue worker + scheduler.** The default is `QUEUE_CONNECTION=database`. Digests,
   widget alerts and schema syncs are all queued, so a worker
   (`php artisan queue:work`) *and* the scheduler (a cron entry running

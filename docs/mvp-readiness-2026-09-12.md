@@ -5,6 +5,11 @@ trabalho para continuidade; não declara uma release publicada ou o objetivo ger
 concluído. Referências: [plano](product-analysis-2026-09-08.md),
 [entregas](product-execution.md) e [aceitação de UI/UX](product-acceptance-ui-ux.md).
 
+> **Atualização de 25/12/2026.** O congelamento de funções abaixo foi substituído: o
+> backend será reescrito em Laravel Go primeiro e as novidades vêm depois. Ver
+> [plano da reescrita](plans/2026-12-25-laravel-go.md). O item "testes portáveis" foi
+> resolvido com `npm run test:e2e:isolated`.
+
 ## Decisão recomendada
 
 A plataforma já tem amplitude funcional suficiente para um MVP. Congelar novas
