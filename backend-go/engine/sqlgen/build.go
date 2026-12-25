@@ -1,13 +1,14 @@
 package sqlgen
 
 import (
-	"errors"
 	"fmt"
 	"net/http"
 	"time"
 
 	"app/engine/failure"
 	"app/engine/model"
+	"app/engine/params"
+	"app/engine/sqltext"
 )
 
 const (
@@ -27,8 +28,6 @@ type Options struct {
 	Now      time.Time
 	// Params are the values of the :names in the SQL of a model, checked by ResolveParams.
 	Params map[string]any
-	// Bind replaces the :names of a SELECT by ? marks and lists their values.
-	Bind func(sql, engine string, values map[string]any) (string, []any, error)
 }
 
 // Query is ready to run: Args are the values of the ? marks, in order.
@@ -292,10 +291,15 @@ func (w *writer) from(options Options) (fragment, error) {
 	if !w.model.definition.IsSQL() {
 		return w.table(w.model.tables[w.model.primary], options.Rows)
 	}
-	if options.Bind == nil {
-		return fragment{}, errors.New("sqlgen: a model with its own SQL needs Options.Bind")
+	// Checked on every query: a SELECT that was stored is still something somebody wrote.
+	if err := w.model.definition.CheckSQL(w.name); err != nil {
+		return fragment{}, err
 	}
-	sql, args, err := options.Bind(w.model.definition.SQL, w.name, options.Params)
+	sql, err := sqltext.TrimSemicolon(w.model.definition.SQL, w.name)
+	if err != nil {
+		return fragment{}, err
+	}
+	sql, args, err := params.Bind(sql, w.name, options.Params)
 
 	// The line break ends a comment on the last line of the SELECT.
 	return format("({0}\n) as {1}", fragment{sql, args}, raw(w.quote(baseAlias))), err

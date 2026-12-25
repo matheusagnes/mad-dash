@@ -18,12 +18,13 @@ func ResolveParams(m *Model, sent map[string]any) (map[string]any, error) {
 		if !ok {
 			v = param.Default
 		}
-		value, err := paramValue(param, v)
-		if err != nil {
-			return nil, err
+		value, problem := paramValue(param.Type, v)
+		if value == nil && param.Required && problem == "" {
+			problem = "is required"
 		}
-		if value == nil && param.Required {
-			return nil, invalidParam(param.Name, "is required")
+		if problem != "" {
+			return nil, failure.New(failure.InvalidParams,
+				fmt.Sprintf(`Param "%s" %s.`, param.Name, problem), failure.Details("param", param.Name))
 		}
 		values[param.Name] = value
 	}
@@ -31,41 +32,38 @@ func ResolveParams(m *Model, sent map[string]any) (map[string]any, error) {
 	return values, nil
 }
 
-func paramValue(param model.Param, v any) (any, error) {
+// paramValue also says what is wrong with the value, if anything.
+func paramValue(kind model.FieldType, v any) (value any, problem string) {
 	if v == nil || v == "" {
-		return nil, nil
+		return nil, ""
 	}
 
-	switch param.Type {
+	switch kind {
 	case model.Number:
 		if n, ok := toNumber(v); ok {
-			return n, nil
+			return n, ""
 		}
 
-		return nil, invalidParam(param.Name, "must be a number")
+		return nil, "must be a number"
 	case model.Date:
 		written, _ := v.(string)
 		day, clock, ok := splitDate(strings.TrimSpace(written))
 		if _, err := time.Parse(time.DateOnly, day); !ok || err != nil {
-			return nil, invalidParam(param.Name, "must be an ISO date (YYYY-MM-DD)")
+			return nil, "must be an ISO date (YYYY-MM-DD)"
 		}
 
-		return strings.TrimSpace(day + " " + clock), nil
+		return strings.TrimSpace(day + " " + clock), ""
 	}
 
 	switch v {
 	case true:
-		return "1", nil
+		return "1", ""
 	case false:
-		return "0", nil
+		return "0", ""
 	}
 	if s, ok := toText(v); ok {
-		return s, nil
+		return s, ""
 	}
 
-	return nil, invalidParam(param.Name, "must be a scalar value")
-}
-
-func invalidParam(name, problem string) error {
-	return failure.New(failure.InvalidParams, fmt.Sprintf(`Param "%s" %s.`, name, problem), failure.Details("param", name))
+	return nil, "must be a scalar value"
 }
