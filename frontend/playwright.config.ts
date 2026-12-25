@@ -32,7 +32,8 @@ const containerSpecs = [
  *
  *        cd backend
  *        php artisan migrate:fresh --force
- *        php artisan db:seed --class=DemoSeeder
+ *        ../backend-go/app.sh migrate --force
+ *        ../backend-go/app.sh db:seed demo
  *        php artisan serve
  *
  *   2. Frontend: nothing to start manually — the webServer block below boots

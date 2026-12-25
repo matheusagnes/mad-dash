@@ -1,0 +1,988 @@
+{
+  "format": "mad-dash.solution",
+  "version": 1,
+  "key": "showcase",
+  "name": "Showcase",
+  "sources": [
+    {
+      "key": "sales",
+      "name": "Demo Sales (SQLite)",
+      "engine": "sqlite"
+    }
+  ],
+  "models": [
+    {
+      "key": "vendas",
+      "name": "Vendas (executivo)",
+      "description": "Modelo do showcase: pedidos com o cliente, chaves declaradas para permitir pré-agregação.",
+      "source": "sales",
+      "definition": {
+        "primary": "o",
+        "tables": [
+          {
+            "alias": "o",
+            "name": "orders",
+            "key": [
+              "id"
+            ]
+          },
+          {
+            "alias": "c",
+            "name": "customers",
+            "key": [
+              "id"
+            ]
+          }
+        ],
+        "joins": [
+          {
+            "left": "o",
+            "right": "c",
+            "type": "left",
+            "cardinality": "one",
+            "on": [
+              {
+                "left": "customer_id",
+                "right": "id"
+              }
+            ]
+          }
+        ],
+        "fields": [
+          {
+            "name": "order_date",
+            "label": "Data do pedido",
+            "type": "date",
+            "table": "o",
+            "column": "created_at"
+          },
+          {
+            "name": "status",
+            "label": "Situação",
+            "type": "string",
+            "table": "o",
+            "column": "status"
+          },
+          {
+            "name": "total",
+            "label": "Total",
+            "type": "number",
+            "table": "o",
+            "column": "total",
+            "semanticType": "currency",
+            "formatOptions": {
+              "currency": "BRL"
+            }
+          },
+          {
+            "name": "customer_name",
+            "label": "Cliente",
+            "type": "string",
+            "table": "c",
+            "column": "name"
+          },
+          {
+            "name": "country",
+            "label": "País",
+            "type": "string",
+            "table": "c",
+            "column": "country"
+          },
+          {
+            "name": "city",
+            "label": "Cidade",
+            "type": "string",
+            "table": "c",
+            "column": "city"
+          }
+        ],
+        "metrics": [
+          {
+            "name": "revenue",
+            "label": "Receita",
+            "agg": "sum",
+            "field": "total",
+            "filter": [
+              {
+                "field": "status",
+                "op": "=",
+                "value": "paid"
+              }
+            ]
+          },
+          {
+            "name": "orders",
+            "label": "Pedidos",
+            "agg": "count",
+            "field": "*"
+          }
+        ]
+      },
+      "status": "active"
+    }
+  ],
+  "widgets": [
+    {
+      "key": "receita",
+      "name": "Receita paga",
+      "description": null,
+      "source": "sales",
+      "model": null,
+      "kind": "sql",
+      "spec": {
+        "sql": "SELECT substr(created_at, 1, 7) AS mes, ROUND(SUM(total), 2) AS valor\nFROM orders WHERE status = 'paid' AND created_at < date('now', 'start of month')\nGROUP BY 1 ORDER BY 1",
+        "params": [],
+        "map": {
+          "xCol": "mes",
+          "valueCol": "valor"
+        },
+        "display": {
+          "type": "trend",
+          "style": {
+            "title": "Receita paga",
+            "variant": "kpi",
+            "spark": "area",
+            "accent": "var(--c-1)",
+            "caption": "vs o mês anterior",
+            "info": "Soma dos pedidos pagos, por mês.",
+            "invert": false,
+            "format": {
+              "kind": "currency",
+              "currency": "BRL",
+              "decimals": 1,
+              "compact": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "key": "pedidos",
+      "name": "Pedidos pagos",
+      "description": null,
+      "source": "sales",
+      "model": null,
+      "kind": "sql",
+      "spec": {
+        "sql": "SELECT substr(created_at, 1, 7) AS mes, COUNT(*) AS valor\nFROM orders WHERE status = 'paid' AND created_at < date('now', 'start of month')\nGROUP BY 1 ORDER BY 1",
+        "params": [],
+        "map": {
+          "xCol": "mes",
+          "valueCol": "valor"
+        },
+        "display": {
+          "type": "trend",
+          "style": {
+            "title": "Pedidos pagos",
+            "variant": "kpi",
+            "spark": "area",
+            "accent": "var(--c-2)",
+            "caption": "vs o mês anterior",
+            "info": "Quantidade de pedidos pagos no mês.",
+            "invert": false,
+            "format": {
+              "kind": "number",
+              "decimals": 0
+            }
+          }
+        }
+      }
+    },
+    {
+      "key": "ticket",
+      "name": "Ticket médio",
+      "description": null,
+      "source": "sales",
+      "model": null,
+      "kind": "sql",
+      "spec": {
+        "sql": "SELECT substr(created_at, 1, 7) AS mes, ROUND(AVG(total), 2) AS valor\nFROM orders WHERE status = 'paid' AND created_at < date('now', 'start of month')\nGROUP BY 1 ORDER BY 1",
+        "params": [],
+        "map": {
+          "xCol": "mes",
+          "valueCol": "valor"
+        },
+        "display": {
+          "type": "trend",
+          "style": {
+            "title": "Ticket médio",
+            "variant": "kpi",
+            "spark": "area",
+            "accent": "var(--c-3)",
+            "caption": "vs o mês anterior",
+            "info": "Receita paga dividida pelo número de pedidos pagos.",
+            "invert": false,
+            "format": {
+              "kind": "currency",
+              "currency": "BRL",
+              "decimals": 2
+            }
+          }
+        }
+      }
+    },
+    {
+      "key": "cancelados",
+      "name": "Cancelamentos",
+      "description": null,
+      "source": "sales",
+      "model": null,
+      "kind": "sql",
+      "spec": {
+        "sql": "SELECT substr(created_at, 1, 7) AS mes, COUNT(*) AS valor\nFROM orders WHERE status = 'canceled' AND created_at < date('now', 'start of month')\nGROUP BY 1 ORDER BY 1",
+        "params": [],
+        "map": {
+          "xCol": "mes",
+          "valueCol": "valor"
+        },
+        "display": {
+          "type": "trend",
+          "style": {
+            "title": "Cancelamentos",
+            "variant": "kpi",
+            "spark": "area",
+            "accent": "var(--c-5)",
+            "caption": "vs o mês anterior",
+            "info": "Pedidos cancelados no mês — subir é ruim.",
+            "invert": true,
+            "format": {
+              "kind": "number",
+              "decimals": 0
+            }
+          }
+        }
+      }
+    },
+    {
+      "key": "escada",
+      "name": "Receita — escada do período",
+      "description": null,
+      "source": "sales",
+      "model": null,
+      "kind": "sql",
+      "spec": {
+        "sql": "SELECT etapa, valor FROM (\nSELECT 1 AS ord, 'Mês médio (12m)' AS etapa, (SELECT ROUND(AVG(m), 2) FROM (SELECT SUM(total) AS m FROM orders WHERE status = 'paid' AND created_at < date('now', 'start of month') GROUP BY substr(created_at, 1, 7))) AS valor\nUNION ALL SELECT 2, 'Melhor mês', (SELECT ROUND(MAX(m), 2) FROM (SELECT SUM(total) AS m FROM orders WHERE status = 'paid' AND created_at < date('now', 'start of month') GROUP BY substr(created_at, 1, 7)))\nUNION ALL SELECT 3, 'Último trimestre', (SELECT ROUND(SUM(total), 2) FROM orders WHERE status = 'paid' AND created_at < date('now', 'start of month') AND created_at >= date('now', 'start of month', '-3 months'))\nUNION ALL SELECT 4, 'Acumulado 12 meses', (SELECT ROUND(SUM(total), 2) FROM orders WHERE status = 'paid' AND created_at < date('now', 'start of month'))\n) ORDER BY ord",
+        "params": [],
+        "map": {
+          "labelCol": "etapa",
+          "valueCol": "valor"
+        },
+        "display": {
+          "type": "stages",
+          "style": {
+            "title": "RECEITA ACUMULADA",
+            "widthMode": "ladder",
+            "indentPct": 7,
+            "annotate": [
+              "ratio",
+              "ratio",
+              "delta"
+            ],
+            "stageNotes": [
+              "do mês médio",
+              "do melhor mês",
+              "acima do trimestre"
+            ],
+            "format": {
+              "kind": "currency",
+              "currency": "BRL",
+              "decimals": 1,
+              "compact": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "key": "ticket-status",
+      "name": "Ticket médio por status",
+      "description": null,
+      "source": "sales",
+      "model": null,
+      "kind": "sql",
+      "spec": {
+        "sql": "SELECT ROUND(AVG(CASE WHEN status = 'paid' THEN total END), 2) AS pago,\nROUND(AVG(CASE WHEN status = 'pending' THEN total END), 2) AS pendente,\nROUND(AVG(CASE WHEN status = 'canceled' THEN total END), 2) AS cancelado,\nROUND(AVG(total), 2) AS geral\nFROM orders",
+        "params": [],
+        "map": {
+          "items": [
+            {
+              "label": "TICKET PAGO",
+              "col": "pago"
+            },
+            {
+              "label": "TICKET PENDENTE",
+              "col": "pendente"
+            },
+            {
+              "label": "TICKET CANCELADO",
+              "col": "cancelado"
+            },
+            {
+              "label": "TICKET GERAL",
+              "col": "geral"
+            }
+          ]
+        },
+        "display": {
+          "type": "kpis",
+          "style": {
+            "variant": "boxed",
+            "columns": 1,
+            "colors": [
+              "var(--c-2)",
+              "var(--c-3)",
+              "var(--c-5)",
+              "var(--c-1)"
+            ],
+            "format": {
+              "kind": "currency",
+              "currency": "BRL",
+              "decimals": 2
+            }
+          }
+        }
+      }
+    },
+    {
+      "key": "top-pais",
+      "name": "Top clientes por país",
+      "description": null,
+      "source": "sales",
+      "model": null,
+      "kind": "sql",
+      "spec": {
+        "sql": "SELECT c.country AS pais, c.name AS cliente, c.city AS cidade, ROUND(SUM(o.total), 2) AS receita\nFROM orders o JOIN customers c ON c.id = o.customer_id\nWHERE o.status = 'paid'\nGROUP BY c.country, c.name, c.city\nORDER BY c.country ASC, receita DESC",
+        "params": [],
+        "map": {},
+        "display": {
+          "type": "table",
+          "style": {
+            "title": "TOP CLIENTES (por país)",
+            "groupBy": "pais",
+            "totals": [
+              "receita"
+            ],
+            "align": {
+              "receita": "right",
+              "cidade": "left"
+            },
+            "format": {
+              "kind": "currency",
+              "currency": "BRL",
+              "decimals": 2
+            }
+          }
+        },
+        "limit": 24
+      }
+    },
+    {
+      "key": "mensal",
+      "name": "Receita mensal por status",
+      "description": null,
+      "source": "sales",
+      "model": null,
+      "kind": "sql",
+      "spec": {
+        "sql": "SELECT substr(created_at, 1, 7) AS mes, ROUND(SUM(CASE WHEN status = 'paid' THEN total ELSE 0 END), 2) AS pago, ROUND(SUM(CASE WHEN status = 'pending' THEN total ELSE 0 END), 2) AS pendente\nFROM orders GROUP BY 1 ORDER BY 1",
+        "params": [],
+        "map": {
+          "xCol": "mes",
+          "series": [
+            {
+              "name": "Pago",
+              "col": "pago"
+            },
+            {
+              "name": "Pendente",
+              "col": "pendente"
+            }
+          ]
+        },
+        "display": {
+          "type": "area",
+          "style": {
+            "title": "Receita mensal",
+            "unit": "R$",
+            "colors": [
+              "var(--c-1)",
+              "var(--c-3)"
+            ],
+            "format": {
+              "kind": "currency",
+              "currency": "BRL",
+              "decimals": 0,
+              "compact": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "key": "mix",
+      "name": "Mix de receita por status",
+      "description": null,
+      "source": "sales",
+      "model": null,
+      "kind": "sql",
+      "spec": {
+        "sql": "SELECT status, ROUND(SUM(total), 2) AS receita FROM orders GROUP BY 1 ORDER BY 2 DESC",
+        "params": [],
+        "map": {
+          "labelCol": "status",
+          "valueCol": "receita"
+        },
+        "display": {
+          "type": "donut",
+          "style": {
+            "title": "Mix por status",
+            "colors": [
+              "var(--c-1)",
+              "var(--c-3)",
+              "var(--c-5)"
+            ],
+            "format": {
+              "kind": "currency",
+              "currency": "BRL",
+              "decimals": 0,
+              "compact": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "key": "paises",
+      "name": "Receita por país e status",
+      "description": null,
+      "source": "sales",
+      "model": null,
+      "kind": "sql",
+      "spec": {
+        "sql": "SELECT c.country AS pais, ROUND(SUM(CASE WHEN o.status = 'paid' THEN o.total ELSE 0 END), 2) AS pago,\nROUND(SUM(CASE WHEN o.status = 'pending' THEN o.total ELSE 0 END), 2) AS pendente, ROUND(SUM(CASE WHEN o.status = 'canceled' THEN o.total ELSE 0 END), 2) AS cancelado\nFROM orders o JOIN customers c ON c.id = o.customer_id\nGROUP BY 1 ORDER BY 2 DESC",
+        "params": [],
+        "map": {
+          "labelCol": "pais",
+          "series": [
+            {
+              "name": "Pago",
+              "col": "pago"
+            },
+            {
+              "name": "Pendente",
+              "col": "pendente"
+            },
+            {
+              "name": "Cancelado",
+              "col": "cancelado"
+            }
+          ]
+        },
+        "display": {
+          "type": "bars",
+          "style": {
+            "title": "Receita por país",
+            "stacked": true,
+            "colors": [
+              "var(--c-1)",
+              "var(--c-3)",
+              "var(--c-5)"
+            ],
+            "format": {
+              "kind": "currency",
+              "currency": "BRL",
+              "decimals": 0,
+              "compact": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "key": "funil",
+      "name": "Funil de status",
+      "description": null,
+      "source": "sales",
+      "model": null,
+      "kind": "sql",
+      "spec": {
+        "sql": "SELECT etapa, valor FROM (\nSELECT 1 AS ord, 'Todos os pedidos' AS etapa, (SELECT COUNT(*) FROM orders) AS valor\nUNION ALL SELECT 2, 'Não cancelados', (SELECT COUNT(*) FROM orders WHERE status <> 'canceled')\nUNION ALL SELECT 3, 'Pagos', (SELECT COUNT(*) FROM orders WHERE status = 'paid')\n) ORDER BY ord",
+        "params": [],
+        "map": {
+          "labelCol": "etapa",
+          "valueCol": "valor"
+        },
+        "display": {
+          "type": "funnel",
+          "style": {
+            "title": "Conversão de pedidos",
+            "unit": "pedidos"
+          }
+        }
+      }
+    },
+    {
+      "key": "recentes",
+      "name": "Pedidos recentes",
+      "description": null,
+      "source": "sales",
+      "model": null,
+      "kind": "sql",
+      "spec": {
+        "sql": "SELECT o.created_at AS data, c.name AS cliente, c.country AS pais, o.status, ROUND(o.total, 2) AS total\nFROM orders o JOIN customers c ON c.id = o.customer_id\nORDER BY o.created_at DESC",
+        "params": [],
+        "map": {},
+        "display": {
+          "type": "table",
+          "style": {
+            "title": "Pedidos recentes",
+            "align": {
+              "total": "right"
+            },
+            "totals": [
+              "total"
+            ],
+            "format": {
+              "kind": "currency",
+              "currency": "BRL",
+              "decimals": 2
+            }
+          }
+        },
+        "limit": 20
+      }
+    },
+    {
+      "key": "modelo-pais",
+      "name": "Receita por país (pré-agregada)",
+      "description": null,
+      "source": "sales",
+      "model": "vendas",
+      "kind": "model",
+      "spec": {
+        "query": {
+          "dimensions": [
+            {
+              "field": "country"
+            }
+          ],
+          "metrics": [
+            "revenue"
+          ],
+          "orderBy": [
+            {
+              "ref": "revenue",
+              "dir": "desc"
+            }
+          ]
+        },
+        "params": [],
+        "map": {
+          "labelCol": "country",
+          "valueCol": "revenue"
+        },
+        "display": {
+          "type": "bar",
+          "style": {
+            "title": "Receita por país (modelo)",
+            "colors": [
+              "var(--c-2)"
+            ],
+            "format": {
+              "kind": "currency",
+              "currency": "BRL",
+              "decimals": 0,
+              "compact": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "key": "modelo-mes",
+      "name": "Receita e pedidos por mês (modelo)",
+      "description": null,
+      "source": "sales",
+      "model": "vendas",
+      "kind": "model",
+      "spec": {
+        "query": {
+          "dimensions": [
+            {
+              "field": "order_date",
+              "bucket": "month"
+            }
+          ],
+          "metrics": [
+            "revenue",
+            "orders"
+          ],
+          "orderBy": [
+            {
+              "ref": "order_date",
+              "dir": "asc"
+            }
+          ]
+        },
+        "params": [],
+        "map": {
+          "labelCol": "order_date",
+          "series": [
+            {
+              "name": "Receita",
+              "col": "revenue",
+              "role": "bar"
+            },
+            {
+              "name": "Pedidos",
+              "col": "orders",
+              "role": "line"
+            }
+          ]
+        },
+        "display": {
+          "type": "combo",
+          "style": {
+            "title": "Receita e pedidos por mês",
+            "dualAxis": true,
+            "colors": [
+              "var(--c-1)",
+              "var(--c-4)"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "key": "top-clientes",
+      "name": "Top 10 clientes",
+      "description": null,
+      "source": "sales",
+      "model": null,
+      "kind": "sql",
+      "spec": {
+        "sql": "SELECT c.name AS cliente, ROUND(SUM(o.total), 2) AS receita\nFROM orders o JOIN customers c ON c.id = o.customer_id\nWHERE o.status = 'paid' GROUP BY 1 ORDER BY 2 DESC",
+        "params": [],
+        "map": {
+          "labelCol": "cliente",
+          "valueCol": "receita"
+        },
+        "display": {
+          "type": "bar",
+          "style": {
+            "title": "Top 10 clientes",
+            "horizontal": true,
+            "colors": [
+              "var(--c-1)"
+            ],
+            "format": {
+              "kind": "currency",
+              "currency": "BRL",
+              "decimals": 0,
+              "compact": true
+            }
+          }
+        },
+        "limit": 10
+      }
+    },
+    {
+      "key": "clientes-pais",
+      "name": "Clientes por país",
+      "description": null,
+      "source": "sales",
+      "model": null,
+      "kind": "sql",
+      "spec": {
+        "sql": "SELECT country AS pais, COUNT(*) AS clientes FROM customers GROUP BY 1 ORDER BY 2 DESC",
+        "params": [],
+        "map": {
+          "labelCol": "pais",
+          "valueCol": "clientes"
+        },
+        "display": {
+          "type": "donut",
+          "style": {
+            "title": "Clientes por país",
+            "centerLabel": "clientes"
+          }
+        }
+      }
+    },
+    {
+      "key": "conversao",
+      "name": "Taxa de conversão",
+      "description": null,
+      "source": "sales",
+      "model": null,
+      "kind": "sql",
+      "spec": {
+        "sql": "SELECT ROUND(100.0 * SUM(CASE WHEN status = 'paid' THEN 1 ELSE 0 END) / COUNT(*), 1) AS taxa FROM orders",
+        "params": [],
+        "map": {
+          "valueCol": "taxa"
+        },
+        "display": {
+          "type": "gauge",
+          "style": {
+            "title": "Taxa de conversão",
+            "max": 100,
+            "unit": "%",
+            "label": "pedidos pagos / total",
+            "zones": [
+              {
+                "upTo": 40,
+                "tone": "neg"
+              },
+              {
+                "upTo": 55,
+                "tone": "warn"
+              },
+              {
+                "upTo": 100,
+                "tone": "pos"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "dashboards": [
+    {
+      "key": "visao-executiva",
+      "name": "Visão Executiva",
+      "description": "Showcase do mad-dash: KPIs com tendência, escada de estágios, tabela agrupada, modelo pré-agregado, marcos na linha do tempo e abas com ícone.",
+      "layout": {
+        "tabs": [
+          {
+            "id": "tab-consolidado",
+            "title": "Consolidado",
+            "icon": "layout-dashboard"
+          },
+          {
+            "id": "tab-vendas",
+            "title": "Vendas",
+            "icon": "shopping-cart"
+          },
+          {
+            "id": "tab-clientes",
+            "title": "Clientes",
+            "icon": "users"
+          }
+        ],
+        "items": [
+          {
+            "widget": "receita",
+            "x": 0,
+            "y": 0,
+            "w": 3,
+            "h": 3,
+            "tabId": "tab-consolidado",
+            "style": {
+              "hideTitle": true
+            }
+          },
+          {
+            "widget": "pedidos",
+            "x": 3,
+            "y": 0,
+            "w": 3,
+            "h": 3,
+            "tabId": "tab-consolidado",
+            "style": {
+              "hideTitle": true
+            }
+          },
+          {
+            "widget": "ticket",
+            "x": 6,
+            "y": 0,
+            "w": 3,
+            "h": 3,
+            "tabId": "tab-consolidado",
+            "style": {
+              "hideTitle": true
+            }
+          },
+          {
+            "widget": "cancelados",
+            "x": 9,
+            "y": 0,
+            "w": 3,
+            "h": 3,
+            "tabId": "tab-consolidado",
+            "style": {
+              "hideTitle": true
+            }
+          },
+          {
+            "kind": "text",
+            "id": "txt-aviso",
+            "variant": "callout",
+            "text": "**Sem metas cadastradas** — as comparações usam a base histórica dos meses fechados anteriores, não uma meta oficial.",
+            "x": 0,
+            "y": 3,
+            "w": 12,
+            "h": 1,
+            "tabId": "tab-consolidado",
+            "tone": "warn"
+          },
+          {
+            "kind": "text",
+            "id": "txt-proj",
+            "variant": "heading",
+            "text": "PROJEÇÃO DO PERÍODO",
+            "x": 0,
+            "y": 4,
+            "w": 12,
+            "h": 1,
+            "tabId": "tab-consolidado"
+          },
+          {
+            "widget": "escada",
+            "x": 0,
+            "y": 5,
+            "w": 5,
+            "h": 5,
+            "tabId": "tab-consolidado"
+          },
+          {
+            "widget": "ticket-status",
+            "x": 5,
+            "y": 5,
+            "w": 3,
+            "h": 5,
+            "tabId": "tab-consolidado",
+            "style": {
+              "hideTitle": true
+            }
+          },
+          {
+            "widget": "top-pais",
+            "x": 8,
+            "y": 5,
+            "w": 4,
+            "h": 5,
+            "tabId": "tab-consolidado"
+          },
+          {
+            "kind": "text",
+            "id": "txt-analitico",
+            "variant": "heading",
+            "text": "ANALÍTICO (últimos 12 meses)",
+            "x": 0,
+            "y": 10,
+            "w": 12,
+            "h": 1,
+            "tabId": "tab-consolidado"
+          },
+          {
+            "widget": "mensal",
+            "x": 0,
+            "y": 11,
+            "w": 8,
+            "h": 4,
+            "tabId": "tab-consolidado"
+          },
+          {
+            "widget": "mix",
+            "x": 8,
+            "y": 11,
+            "w": 4,
+            "h": 4,
+            "tabId": "tab-consolidado"
+          },
+          {
+            "widget": "paises",
+            "x": 0,
+            "y": 0,
+            "w": 8,
+            "h": 4,
+            "tabId": "tab-vendas"
+          },
+          {
+            "widget": "funil",
+            "x": 8,
+            "y": 0,
+            "w": 4,
+            "h": 4,
+            "tabId": "tab-vendas"
+          },
+          {
+            "kind": "text",
+            "id": "txt-modelo",
+            "variant": "heading",
+            "text": "MODELO SEMÂNTICO (pré-agregado)",
+            "x": 0,
+            "y": 4,
+            "w": 12,
+            "h": 1,
+            "tabId": "tab-vendas"
+          },
+          {
+            "widget": "modelo-mes",
+            "x": 0,
+            "y": 5,
+            "w": 7,
+            "h": 4,
+            "tabId": "tab-vendas"
+          },
+          {
+            "widget": "modelo-pais",
+            "x": 7,
+            "y": 5,
+            "w": 5,
+            "h": 4,
+            "tabId": "tab-vendas"
+          },
+          {
+            "kind": "text",
+            "id": "txt-recentes",
+            "variant": "heading",
+            "text": "DETALHE OPERACIONAL",
+            "x": 0,
+            "y": 9,
+            "w": 12,
+            "h": 1,
+            "tabId": "tab-vendas"
+          },
+          {
+            "widget": "recentes",
+            "x": 0,
+            "y": 10,
+            "w": 12,
+            "h": 5,
+            "tabId": "tab-vendas"
+          },
+          {
+            "widget": "top-clientes",
+            "x": 0,
+            "y": 0,
+            "w": 7,
+            "h": 5,
+            "tabId": "tab-clientes"
+          },
+          {
+            "widget": "clientes-pais",
+            "x": 7,
+            "y": 0,
+            "w": 5,
+            "h": 5,
+            "tabId": "tab-clientes"
+          },
+          {
+            "widget": "conversao",
+            "x": 0,
+            "y": 5,
+            "w": 5,
+            "h": 4,
+            "tabId": "tab-clientes"
+          }
+        ]
+      },
+      "filters": [],
+      "refreshIntervalS": null
+    }
+  ]
+}

@@ -28,7 +28,7 @@ test('a new small business opens real sample results in one click and reopens it
   const installed = await response;
   expect(installed.ok()).toBe(true);
   const sample = (await installed.json()).data;
-  expect(installed.request().postDataJSON()).toEqual({ profile: 'business', locale: 'pt-BR' });
+  expect(installed.request().postDataJSON()).toEqual({ locale: 'pt-BR' });
   await expect(page).toHaveURL(new RegExp(`/dashboards/${sample.dashboard.ulid}$`));
   await expect(
     page.getByRole('heading', { name: 'Minha empresa · exemplo', exact: true }),

@@ -129,7 +129,7 @@ func (i *inspection) readContent(ctx context.Context) error {
 		}
 		c := &connection{
 			ULID: source.ULID, Name: source.Name, Engine: source.Engine, ResourceRestricted: source.Restricted,
-			ManagedStorage: rowaccess.HoldsCopies(ctx, source), Models: []reader{}, Analyses: []analysis{}, Publications: []publication{},
+			ManagedStorage: rowaccess.HoldsUploads(ctx, source), Models: []reader{}, Analyses: []analysis{}, Publications: []publication{},
 		}
 		switch {
 		case reviewed && source.RowSecurityEnabled:

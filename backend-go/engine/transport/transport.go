@@ -88,8 +88,18 @@ type Settings struct {
 	// Rows is where ClickHouse, BigQuery and Snowflake stop sending. It is a second limit:
 	// each query has its own.
 	Rows int
+	Size
 
 	certificates *tls.Config // of the servers of the tests
+}
+
+// Size is how much of the memory of this server a query may take. Zero sets no limit.
+type Size struct {
+	Answer int // of all the rows: the bytes of the texts, and 8 for each cell
+	// SQLite runs inside this server, and has one whole row in memory before any of it is
+	// counted.
+	Value   int // bytes in one value
+	Columns int
 }
 
 type Column struct {
@@ -103,6 +113,25 @@ type Result struct {
 	Columns []Column
 	Rows    [][]any
 	Took    time.Duration
+
+	size int
+}
+
+// add refuses the row that makes an answer larger than most. Half of an answer would be
+// a wrong one, so there is none.
+func (r *Result) add(row []any, most int) error {
+	r.size += 8 * len(row)
+	for _, value := range row {
+		if text, ok := value.(string); ok {
+			r.size += len(text)
+		}
+	}
+	if most > 0 && r.size > most {
+		return ErrTooLarge
+	}
+	r.Rows = append(r.Rows, row)
+
+	return nil
 }
 
 type Status struct {
@@ -121,6 +150,9 @@ func (e *ConnectError) Unwrap() error { return e.Err }
 
 // ErrTimeout is in the error of a query that took longer than Settings.Statement.
 var ErrTimeout = errors.New("the query took too long")
+
+// ErrTooLarge is in the error of a query with an answer larger than Settings.Size.
+var ErrTooLarge = errors.New("the answer is too large")
 
 // engine is one open source. Its methods may be called at the same time.
 type engine interface {

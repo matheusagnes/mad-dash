@@ -50,6 +50,7 @@ func New(t testing.TB, variables map[string]string) *laraveltest.Client {
 	}
 	client := laraveltest.New(t, options(database, variables))
 	in := services.From(client.Context())
+	t.Cleanup(in.Databases.Close) // the pools of a test would stay for minutes
 	in.Sender = in.Sender.Through(func(next http.RoundTripper) http.RoundTripper { return inside{next} })
 	in.Models.HTTP.Transport = inside{in.Models.HTTP.Transport}
 

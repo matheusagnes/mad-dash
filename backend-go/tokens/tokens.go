@@ -13,6 +13,7 @@ import (
 	"hash/crc32"
 	"strconv"
 	"strings"
+	"time"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/date"
@@ -55,15 +56,20 @@ const (
 
 // Issue returns the token to hand over. It cannot be read again later.
 func Issue(ctx context.Context, user *models.User, name string) (string, error) {
-	return issue(ctx, user, name, everything)
+	return issue(ctx, user, name, everything, nil)
+}
+
+// IssueUntil is Issue for a session that ends by itself.
+func IssueUntil(ctx context.Context, user *models.User, name string, end time.Time) (string, error) {
+	return issue(ctx, user, name, everything, &end)
 }
 
 // IssueIn is Issue for a session that only works in one organization.
 func IssueIn(ctx context.Context, user *models.User, name string, organization int64) (string, error) {
-	return issue(ctx, user, name, fmt.Sprintf(onlyIn, organization))
+	return issue(ctx, user, name, fmt.Sprintf(onlyIn, organization), nil)
 }
 
-func issue(ctx context.Context, user *models.User, name, abilities string) (string, error) {
+func issue(ctx context.Context, user *models.User, name, abilities string, end *time.Time) (string, error) {
 	secret := rand.Text() + rand.Text()
 	secret = secret[:40]
 	secret += fmt.Sprintf("%08x", crc32.ChecksumIEEE([]byte(secret)))
@@ -74,6 +80,7 @@ func issue(ctx context.Context, user *models.User, name, abilities string) (stri
 		Name:          name,
 		Token:         digest(secret),
 		Abilities:     abilities,
+		ExpiresAt:     end,
 	}
 	if err := model.Create(ctx, &token); err != nil {
 		return "", err

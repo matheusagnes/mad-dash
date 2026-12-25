@@ -99,6 +99,13 @@ Turning demo mode off does not promote temporary identities into ordinary accoun
 
 Authorization and token expiration apply immediately; cleanup runs every five minutes
 through the scheduler. New starts also prune a bounded batch before checking capacity.
+The Go server has the same routes, limits and `mad-dash:prune-demos`, and runs the
+demonstration on any system: the queries stay inside its process. There, a query stops
+after three seconds, and fails if its answer has more than 8 MiB, one value more than
+256 KiB or a row more than 100 columns. Eight of the largest at the same time took 470 MB.
+Its sample files are in `samples/`, and a file that cannot be deleted keeps the rest of
+that demonstration for the next cleanup, without stopping the others.
+
 For manual cleanup of expired sessions:
 
 ```sh

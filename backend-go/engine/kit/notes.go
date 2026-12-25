@@ -16,6 +16,7 @@ type words struct {
 	buckets                 map[string]string
 	include, everything     string
 	largest, latest, filter string
+	goal                    string
 }
 
 var locales = map[string]words{
@@ -28,6 +29,7 @@ var locales = map[string]words{
 		group: "Grouped by %s (%s)", category: "category", buckets: map[string]string{"month": "month", "day": "day"},
 		include: "Include only %s %s %s", everything: "The kit applies no fixed filter.",
 		largest: "Shows up to %d groups with the largest values.", latest: "Shows up to %d days with records, newest first.",
+		goal:   "Illustrative target of %v from %s to %s, inclusive, using %s.",
 		filter: "Active filters may restrict the rows. Review this definition if you change the calculation.",
 	},
 	"pt-BR": {
@@ -39,6 +41,7 @@ var locales = map[string]words{
 		group: "Agrupamento por %s (%s)", category: "categoria", buckets: map[string]string{"month": "mês", "day": "dia"},
 		include: "Incluir somente %s %s %s", everything: "O kit não aplica filtro fixo.",
 		largest: "Exibe até %d grupos com os maiores valores.", latest: "Exibe até %d dias com registros, do mais recente ao mais antigo.",
+		goal:   "Meta ilustrativa de %v no período de %s a %s, inclusive, usando %s.",
 		filter: "Filtros ativos podem restringir as linhas. Revise esta definição se alterar o cálculo.",
 	},
 	"es": {
@@ -50,6 +53,7 @@ var locales = map[string]words{
 		group: "Agrupación por %s (%s)", category: "categoría", buckets: map[string]string{"month": "mes", "day": "día"},
 		include: "Incluir solo %s %s %s", everything: "El kit no aplica un filtro fijo.",
 		largest: "Muestra hasta %d grupos con los mayores valores.", latest: "Muestra hasta %d días con registros, del más reciente al más antiguo.",
+		goal:   "Meta ilustrativa de %v del %s al %s, inclusive, usando %s.",
 		filter: "Los filtros activos pueden restringir las filas. Revisa esta definición si cambias el cálculo.",
 	},
 }
@@ -57,7 +61,16 @@ var locales = map[string]words{
 // Locales are the languages of the notes.
 var Locales = []string{"pt-BR", "en", "es"}
 
-// explain tells the readers of a chart how its numbers are made.
+// Explain tells the readers of a chart how its numbers are made, and who they come from.
+func Explain(spec *widget.Spec, definition *model.Definition, locale, source string) (*widget.ReaderNotes, error) {
+	notes, err := explain(spec, definition, locale)
+	if err != nil {
+		return nil, err
+	}
+
+	return &widget.ReaderNotes{Definition: notes, Source: strings.TrimSpace(source)}, nil
+}
+
 func explain(spec *widget.Spec, definition *model.Definition, locale string) (string, error) {
 	const longest = 2000
 
@@ -106,6 +119,9 @@ func explain(spec *widget.Spec, definition *model.Definition, locale string) (st
 			most = text.largest
 		}
 		lines = append(lines, fmt.Sprintf(most, limit))
+	}
+	if goal := spec.Goal; goal != nil {
+		lines = append(lines, fmt.Sprintf(text.goal, goal.Target, goal.From, goal.To, labels[goal.Field]))
 	}
 	notes := strings.Join(append(lines, text.filter), "\n")
 	if utf8.RuneCountInString(notes) > longest {

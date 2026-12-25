@@ -1,0 +1,8 @@
+invoice_id,due_date,customer,balance
+INV-1,2026-08-10,Ateliê Aurora,450
+INV-2,2026-08-20,Café Horizonte,300
+INV-3,2026-08-31,Oficina Sol,600
+INV-4,2026-09-01,Mercado Vila,200
+INV-5,2026-09-10,Ateliê Aurora,500
+INV-6,2026-08-15,Café Horizonte,0
+INV-7,2026-08-18,Oficina Sol,-50

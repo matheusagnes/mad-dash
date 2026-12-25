@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"math"
 	"net/url"
 	"regexp"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgproto3"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -20,6 +22,7 @@ type postgres struct {
 	pool      *pgxpool.Pool
 	readOnly  bool
 	statement time.Duration
+	answer    int
 	types     *pgtype.Map
 }
 
@@ -43,6 +46,15 @@ func openPostgres(source Source, settings Settings) (engine, error) {
 	connection.DialFunc = pgconn.DialFunc(settings.Dial)
 	// Names are resolved by who dials: the tunnel, or the guard against private addresses.
 	connection.LookupFunc = func(_ context.Context, host string) ([]string, error) { return []string{host}, nil }
+	if settings.Answer > 0 {
+		// A row is whole in memory before any of it is counted.
+		connection.BuildFrontend = func(r io.Reader, w io.Writer) *pgproto3.Frontend {
+			frontend := pgproto3.NewFrontend(r, w)
+			frontend.SetMaxBodyLen(settings.Answer + 1<<20)
+
+			return frontend
+		}
+	}
 	configuration.MaxConns = int32(settings.Open)
 	configuration.MaxConnIdleTime = settings.Idle
 	pool, err := pgxpool.NewWithConfig(context.Background(), configuration)
@@ -50,7 +62,7 @@ func openPostgres(source Source, settings Settings) (engine, error) {
 		return nil, err
 	}
 
-	return &postgres{pool, source.ReadOnly, settings.Statement, pgtype.NewMap()}, nil
+	return &postgres{pool, source.ReadOnly, settings.Statement, settings.Answer, pgtype.NewMap()}, nil
 }
 
 // run sends the query inside a transaction, all in one trip to the server. That way
@@ -126,7 +138,10 @@ func (p *postgres) once(ctx context.Context, query string, values [][]byte, type
 	limited, cancel := context.WithTimeout(ctx, p.statement+time.Second)
 	defer cancel()
 	started := time.Now()
-	result, err = p.read(connection.ExecBatch(limited, batch))
+	result, err = p.read(cancel, connection.ExecBatch(limited, batch))
+	if errors.Is(err, ErrTooLarge) {
+		return nil, false, err
+	}
 	if err != nil {
 		lost = connection.IsClosed() && limited.Err() == nil && (p.readOnly || pgconn.SafeToRetry(err))
 		if !connection.IsClosed() {
@@ -144,7 +159,8 @@ func (p *postgres) once(ctx context.Context, query string, values [][]byte, type
 	return result, false, nil
 }
 
-func (p *postgres) read(results *pgconn.MultiResultReader) (*Result, error) {
+// read cancels a query that it gives up on: closing the results would wait for all of them.
+func (p *postgres) read(cancel func(), results *pgconn.MultiResultReader) (*Result, error) {
 	defer results.Close()
 	result := &Result{}
 	for statement := 0; results.NextResult(); statement++ {
@@ -165,11 +181,19 @@ func (p *postgres) read(results *pgconn.MultiResultReader) (*Result, error) {
 			for i, value := range reader.Values() {
 				row[i] = postgresValue(fields[i].DataTypeOID, value)
 			}
-			result.Rows = append(result.Rows, row)
+			if err := result.add(row, p.answer); err != nil {
+				cancel()
+
+				return nil, err
+			}
 		}
 	}
+	err := results.Close()
+	if _, ok := errors.AsType[*pgproto3.ExceededMaxBodyLenErr](err); ok {
+		err = fmt.Errorf("%w: %w", ErrTooLarge, err)
+	}
 
-	return result, results.Close()
+	return result, err
 }
 
 func postgresValue(oid uint32, value []byte) any {

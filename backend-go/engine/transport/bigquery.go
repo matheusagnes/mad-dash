@@ -49,6 +49,7 @@ type bigQuery struct {
 	email     string
 	token     *bearer
 	statement time.Duration
+	answer    int
 }
 
 func openBigQuery(source Source, settings Settings) (engine, error) {
@@ -73,7 +74,7 @@ func openBigQuery(source Source, settings Settings) (engine, error) {
 		return nil, errors.New("transport: BigQuery needs a limit of bytes for each query")
 	}
 
-	b := &bigQuery{client: newClient(settings), source: source, email: account.Email, statement: settings.Statement}
+	b := &bigQuery{client: newClient(settings), source: source, email: account.Email, statement: settings.Statement, answer: settings.Answer}
 	b.token = &bearer{mint: func(ctx context.Context) (string, time.Duration, error) {
 		now := time.Now().Unix()
 		assertion, err := signToken(key, map[string]string{"kid": account.KeyID}, map[string]any{
@@ -98,7 +99,7 @@ func (b *bigQuery) exchange(ctx context.Context, assertion string) (string, time
 		return "", 0, err
 	}
 	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	status, _, body, err := send(b.client, request)
+	status, _, body, err := send(b.client, request, b.answer)
 	if err != nil {
 		return "", 0, err
 	}
@@ -188,7 +189,7 @@ func (b *bigQuery) collect(ctx context.Context, query string, args []any, rows i
 					result.Columns[i] = Column{field.Name, field.kind()}
 				}
 			}
-			if err := result.addBigQuery(answer); err != nil {
+			if err := result.addBigQuery(answer, b.answer); err != nil {
 				return nil, err
 			}
 			if rows > 0 && len(result.Rows) >= rows {
@@ -296,7 +297,7 @@ func (b *bigQuery) call(ctx context.Context, method, path string, query url.Valu
 		}
 		request.Header.Set("Authorization", "Bearer "+token)
 		request.Header.Set("Content-Type", "application/json")
-		status, _, body, err := send(b.client, request)
+		status, _, body, err := send(b.client, request, b.answer)
 		if err != nil {
 			return nil, err
 		}
@@ -387,7 +388,7 @@ func (b *bigQuery) version(ctx context.Context) (string, error) {
 
 func (b *bigQuery) close() { b.client.CloseIdleConnections() }
 
-func (r *Result) addBigQuery(answer *bigQueryAnswer) error {
+func (r *Result) addBigQuery(answer *bigQueryAnswer, most int) error {
 	for _, cells := range answer.Rows {
 		row := make([]any, len(answer.Schema.Fields))
 		for i, field := range answer.Schema.Fields {
@@ -412,7 +413,9 @@ func (r *Result) addBigQuery(answer *bigQueryAnswer) error {
 			}
 			row[i] = value
 		}
-		r.Rows = append(r.Rows, row)
+		if err := r.add(row, most); err != nil {
+			return err
+		}
 	}
 
 	return nil

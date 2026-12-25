@@ -23,6 +23,7 @@ import (
 // Settings are the rules of an installation.
 type Settings struct {
 	Connect, Tunnel, Statement time.Duration
+	Size                       transport.Size // of an answer
 	CellBytes                  int
 	SchemaAge                  time.Duration // how long the tables of a source are remembered
 	ExposeDriverErrors         bool          // to administrators only
@@ -64,7 +65,7 @@ func New(settings Settings) *Databases {
 	}
 	limits := transport.Settings{
 		Connect: settings.Connect, Tunnel: settings.Tunnel, Statement: settings.Statement,
-		Open: connections, Idle: 5 * time.Minute, Rows: d.rows,
+		Open: connections, Idle: 5 * time.Minute, Rows: d.rows, Size: settings.Size,
 	}
 	d.ours = transport.NewPools(limits)
 	limits.Dial, limits.Allow = d.guard.DialContext, d.allow
@@ -81,7 +82,12 @@ func (d *Databases) Close() {
 
 // Check refuses a source that would not be connected to, before it is stored.
 func (d *Databases) Check(ctx context.Context, source *models.DataSource) error {
-	return d.allow(ctx, address(source))
+	to := address(source)
+	if err := d.allow(ctx, to); err != nil {
+		return err
+	}
+
+	return d.leaveOthersAlone(ctx, to)
 }
 
 func (d *Databases) allow(ctx context.Context, source transport.Source) error {
@@ -104,7 +110,7 @@ func (d *Databases) allowFile(path string) error {
 	if !d.settings.AllowSQLite {
 		return invalid("SQLite data sources are disabled on this server.")
 	}
-	if d.holdsCopies(path) {
+	if holds(d.settings.Copies, path) {
 		return invalid("SQLite database path is outside the allowed directory.")
 	}
 	if d.settings.SQLiteRoot == "" {
@@ -130,6 +136,9 @@ func invalid(message string) error { return failure.New(failure.InvalidDatasourc
 // connection is how to connect to a source, with its secrets in the clear.
 func (d *Databases) connection(ctx context.Context, source *models.DataSource) (transport.Source, error) {
 	to := address(source)
+	if err := d.leaveOthersAlone(ctx, to); err != nil {
+		return to, err
+	}
 	if source.Engine == transport.BigQuery {
 		to.MaxBytes = cmp.Or(max(0, whole(source.Option("max_bytes_billed"))), d.settings.BigQueryMaxBytes)
 	}
@@ -163,6 +172,11 @@ func address(source *models.DataSource) transport.Source {
 		Schema: option(source, "schema"), Warehouse: option(source, "warehouse"), Role: option(source, "role"),
 	}
 	switch source.Engine {
+	case transport.SQLite:
+		if to.Database != "" {
+			// A link before a ".." leads somewhere else, so what is checked is what is opened.
+			to.Database = filepath.Clean(to.Database)
+		}
 	case transport.SQLServer:
 		to.PlainText = !flag(source.Option("encrypt"), true)
 		to.AnyCertificate = flag(source.Option("trust_server_certificate"), false)

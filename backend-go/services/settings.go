@@ -15,11 +15,13 @@ import (
 	"app/copies"
 	"app/engine/block"
 	"app/engine/insight"
+	"app/engine/intake"
 	"app/engine/kit"
 	"app/engine/lineage"
 	"app/engine/llm"
 	"app/engine/model"
 	"app/engine/network"
+	"app/engine/transport"
 	"app/notify"
 	"app/oidc"
 	"app/sources"
@@ -32,7 +34,11 @@ type Settings struct {
 
 	RegistrationEnabled bool // MD_REGISTRATION_ENABLED
 	AuthPerMinute       int  // MD_AUTH_PER_MINUTE
-	Demo                bool // MD_DEMO_MODE
+
+	Demo                bool          // MD_DEMO_MODE
+	DemoLasts           time.Duration // MD_DEMO_MINUTES, from 5 to 120
+	DemoSessions        int           // MD_DEMO_MAX_SESSIONS, from 1 to 500, also the ones that are over
+	DemoStartsPerMinute int           // MD_DEMO_STARTS_PER_MINUTE, from 1 to 10
 
 	URL       string // APP_URL
 	StudioURL string // MD_STUDIO_URL
@@ -56,15 +62,16 @@ type Settings struct {
 	MetricsQueues []string // MD_METRICS_QUEUES
 	Recovery      RecoverySettings
 
-	PreviewRows     int          // MD_PREVIEW_ROWS
-	RenderRows      int          // MD_RENDER_ROWS
-	Pivot           block.Limits // MD_PIVOT_ROWS, MD_PIVOT_COLS, MD_PIVOT_CELLS
-	Currency        string       // MD_DEFAULT_CURRENCY, of the amounts whose currency nobody said
-	FieldValuesRows int          // MD_FIELD_VALUES_ROWS
-	UploadKB        int          // MD_UPLOAD_MAX_KB
-	TimelineEvents  int          // MD_TIMELINES_MAX_EVENTS_PER_BLOCK
-	ImportRows      int          // MD_TIMELINES_IMPORT_MAX_ROWS
-	BrowseRows      int          // MD_BROWSE_PAGE_SIZE, tables in a page of "Explore data"
+	PreviewRows     int           // MD_PREVIEW_ROWS
+	RenderRows      int           // MD_RENDER_ROWS
+	Pivot           block.Limits  // MD_PIVOT_ROWS, MD_PIVOT_COLS, MD_PIVOT_CELLS
+	Currency        string        // MD_DEFAULT_CURRENCY, of the amounts whose currency nobody said
+	FieldValuesRows int           // MD_FIELD_VALUES_ROWS
+	UploadKB        int           // MD_UPLOAD_MAX_KB
+	Upload          intake.Limits // MD_UPLOAD_MAX_ROWS, MD_UPLOAD_MAX_COLUMNS
+	TimelineEvents  int           // MD_TIMELINES_MAX_EVENTS_PER_BLOCK
+	ImportRows      int           // MD_TIMELINES_IMPORT_MAX_ROWS
+	BrowseRows      int           // MD_BROWSE_PAGE_SIZE, tables in a page of "Explore data"
 	Probe           catalog.Limits
 	TrashAge        time.Duration // MD_TRASH_RETENTION_DAYS, until what was deleted is erased
 	HistoryAge      time.Duration // MD_QUERY_RUN_RETENTION_DAYS, until a query is forgotten
@@ -187,7 +194,11 @@ func settings(env *config.Env) Settings {
 
 		RegistrationEnabled: env.Bool("MD_REGISTRATION_ENABLED", true),
 		AuthPerMinute:       env.Int("MD_AUTH_PER_MINUTE", 5),
+
 		Demo:                env.Bool("MD_DEMO_MODE", false),
+		DemoLasts:           time.Duration(within(env.Int("MD_DEMO_MINUTES", 30), 5, 120)) * time.Minute,
+		DemoSessions:        within(env.Int("MD_DEMO_MAX_SESSIONS", 50), 1, 500),
+		DemoStartsPerMinute: within(env.Int("MD_DEMO_STARTS_PER_MINUTE", 3), 1, 10),
 
 		URL:       strings.TrimRight(address, "/"),
 		StudioURL: strings.TrimRight(env.String("MD_STUDIO_URL", address), "/"),
@@ -214,10 +225,13 @@ func settings(env *config.Env) Settings {
 		PreviewRows:     env.Int("MD_PREVIEW_ROWS", 100),
 		FieldValuesRows: env.Int("MD_FIELD_VALUES_ROWS", 200),
 		UploadKB:        env.Int("MD_UPLOAD_MAX_KB", 10240),
-		TimelineEvents:  env.Int("MD_TIMELINES_MAX_EVENTS_PER_BLOCK", 60),
-		ImportRows:      env.Int("MD_TIMELINES_IMPORT_MAX_ROWS", 500),
-		BrowseRows:      env.Int("MD_BROWSE_PAGE_SIZE", 30),
-		Currency:        currency,
+		Upload: intake.Limits{
+			Rows: env.Int("MD_UPLOAD_MAX_ROWS", 200_000), Columns: min(env.Int("MD_UPLOAD_MAX_COLUMNS", 200), widest), Expanded: 100 << 20,
+		},
+		TimelineEvents: env.Int("MD_TIMELINES_MAX_EVENTS_PER_BLOCK", 60),
+		ImportRows:     env.Int("MD_TIMELINES_IMPORT_MAX_ROWS", 500),
+		BrowseRows:     env.Int("MD_BROWSE_PAGE_SIZE", 30),
+		Currency:       currency,
 		Probe: catalog.Limits{
 			Rows:           min(env.Int("MD_BROWSE_PREVIEW_ROWS", 50), env.Int("MD_PREVIEW_ROWS", 100)),
 			SampleRows:     env.Int("MD_BROWSE_PROFILE_SAMPLE", 5000),
@@ -250,7 +264,7 @@ func settings(env *config.Env) Settings {
 		Copies: CopySettings{
 			Enabled:      env.Bool("MD_MATERIALIZE_ENABLED", true),
 			Age:          seconds(env, "MD_MATERIALIZE_MAX_AGE_S", 86400),
-			Limits:       copies.Limits{Rows: copyRows(env), Bytes: env.Int("MD_MATERIALIZE_MAX_KB", 51200) << 10},
+			Limits:       copies.Limits{Rows: copyRows(env), Bytes: copyBytes(env)},
 			RollupRows:   rollupRows(env),
 			Count:        env.Int("MD_MATERIALIZE_MAX_DATASETS", 10),
 			Budget:       seconds(env, "MD_MATERIALIZE_BUDGET_S", 300),
@@ -335,6 +349,7 @@ func settings(env *config.Env) Settings {
 }
 
 func copyRows(env *config.Env) int   { return env.Int("MD_MATERIALIZE_MAX_ROWS", 100_000) }
+func copyBytes(env *config.Env) int  { return env.Int("MD_MATERIALIZE_MAX_KB", 51200) << 10 }
 func rollupRows(env *config.Env) int { return env.Int("MD_ROLLUP_MAX_ROWS", 200_000) }
 
 func decimal(env *config.Env, name string, otherwise float64) float64 {
@@ -371,24 +386,43 @@ func sourceSettings(env *config.Env, database config.Database) sources.Settings 
 		Connect:            time.Duration(env.Int("MD_CONNECT_TIMEOUT_MS", 5000)) * time.Millisecond,
 		Tunnel:             time.Duration(env.Int("MD_SSH_READY_TIMEOUT_S", 10)) * time.Second,
 		Statement:          time.Duration(env.Int("MD_STATEMENT_TIMEOUT_MS", 15000)) * time.Millisecond,
+		Size:               transport.Size{Answer: max(64<<20, copyBytes(env)), Value: 8 << 20, Columns: widest},
 		CellBytes:          env.Int("MD_CELL_BYTES", 4096),
 		SchemaAge:          time.Duration(env.Int("MD_SCHEMA_TTL_HOURS", 24)) * time.Hour,
 		ExposeDriverErrors: env.Bool("MD_EXPOSE_DRIVER_ERRORS", true),
 		AllowSQLite:        env.Bool("MD_ALLOW_SQLITE", true),
 		SQLiteRoot:         env.String("MD_SQLITE_ROOT"),
-		Uploads:            filepath.Join(cmp.Or(env.String("MD_SQLITE_ROOT"), "storage/app/mad-dash"), "uploads"),
+		Uploads:            kept(env, "uploads"),
 		BlockPrivate:       env.Bool("MD_BLOCK_PRIVATE_NETWORKS", false),
 		BigQueryMaxBytes:   int64(env.Int("MD_BIGQUERY_MAX_BYTES_BILLED", 20<<30)),
 		Own:                own(database),
-		Copies:             filepath.Join(cmp.Or(env.String("MD_SQLITE_ROOT"), "storage/app/mad-dash"), "copies"),
+		Copies:             kept(env, "copies"),
 		CopyRows:           max(copyRows(env), rollupRows(env)),
 	}
 	if env.Bool("MD_DEMO_MODE", false) {
 		// Anybody can type SQL there.
 		settings.Statement = min(settings.Statement, 3*time.Second)
+		settings.Size = transport.Size{Answer: 8 << 20, Value: 256 << 10, Columns: 100}
 	}
 
 	return settings
+}
+
+// widest is how many columns an answer of SQLite may have, so no table that the product makes
+// has more.
+const widest = 500
+
+func within(value, least, most int) int { return max(least, min(most, value)) }
+
+// kept is where the product puts its own files. It is a whole path: what is stored has to be
+// found from any directory.
+func kept(env *config.Env, what string) string {
+	path := filepath.Join(cmp.Or(env.String("MD_SQLITE_ROOT"), "storage/app/mad-dash"), what)
+	if whole, err := filepath.Abs(path); err == nil {
+		return whole
+	}
+
+	return path
 }
 
 // own is where the product keeps its data.

@@ -107,13 +107,18 @@ func documentOf(board *models.Dashboard, version *snapshot, layout, filters stri
 	document := &Document{Dashboard: board, version: version}
 	var err error
 	if document.Layout, err = layoutOf(layout); err != nil {
-		return nil, fmt.Errorf("the layout of the dashboard %d: %w", board.ID, err)
+		return nil, unreadable("layout", board, err)
 	}
 	if document.Filters, err = filtersOf(filters); err != nil {
-		return nil, fmt.Errorf("the filters of the dashboard %d: %w", board.ID, err)
+		return nil, unreadable("filters", board, err)
 	}
 
 	return document, nil
+}
+
+// unreadable is not a mistake of whoever asks, which is what the error alone would say.
+func unreadable(what string, board *models.Dashboard, err error) error {
+	return fmt.Errorf("the %s of the dashboard %d: %v", what, board.ID, err)
 }
 
 // Card finds a widget of the document. A widget that was deleted after a version was

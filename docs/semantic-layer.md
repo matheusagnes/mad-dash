@@ -569,6 +569,7 @@ Result caps (`config/mad-dash.php`, all env-tunable — see
 | Pivot cells / columns / rows | 20 000 / 200 / 500 | `MD_PIVOT_CELLS` / `MD_PIVOT_COLS` / `MD_PIVOT_ROWS` |
 | Response payload | 2 MB | `MD_MAX_PAYLOAD_KB` |
 | Single cell | 4 KB | `MD_CELL_BYTES` |
+| Whole answer in memory | 64 MiB | — (over it the query fails, never a part of the rows) |
 | Distinct field values (filter options) | 200 | `MD_FIELD_VALUES_ROWS` |
 
 Truncated results are flagged in `meta.truncated`, never silently cut.

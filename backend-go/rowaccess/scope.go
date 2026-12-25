@@ -81,37 +81,53 @@ func Scope(ctx context.Context, source *models.DataSource) (*sqlgen.RowScope, er
 	return scope, nil
 }
 
-// The names an import may give to a table, and the ones of the copies that the product
-// keeps in the same file. A copy with a record of an import is still a copy.
+// The names an import may give to a table, and the ones that SQLite and the copies of the
+// models have for themselves.
 var (
 	uploadedName = regexp.MustCompile(`^[a-z0-9_]{1,40}$`)
 	copiedName   = regexp.MustCompile(`^(sqlite|mat|rollup)_`)
 )
 
+// CanImport tells whether a file that somebody sends may become a table with this name.
+func CanImport(table string) bool {
+	return uploadedName.MatchString(table) && !copiedName.MatchString(table)
+}
+
+// Storage names a file, which has to exist, whatever path leads to it. An import is only
+// good for the file that it went to.
+func Storage(path string) (string, error) {
+	path, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return "", err
+	}
+	sum := sha256.Sum256([]byte(path))
+
+	return hex.EncodeToString(sum[:]), nil
+}
+
 // Imported lists the tables that came from files, with their last import, when the source
-// is where they are kept. Copies of other sources are there too, and no rule opens them.
-// It is nil for any other source.
+// is where they are kept. No rule opens another table that is there. It is nil for any other
+// source.
 func Imported(ctx context.Context, source *models.DataSource) (map[string]int64, error) {
-	if !HoldsCopies(ctx, source) {
+	if !HoldsUploads(ctx, source) {
 		return nil, nil
 	}
 	imported := map[string]int64{}
-	path, err := filepath.EvalSymlinks(*source.Database)
+	storage, err := Storage(*source.Database)
 	if errors.Is(err, fs.ErrNotExist) {
 		return imported, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	sum := sha256.Sum256([]byte(path))
 	rows, err := db.Select[struct {
 		TableName string
 		Revision  int64
 	}](ctx, `SELECT table_name, MAX(id) AS revision FROM upload_imports
 		WHERE organization_id = ? AND storage_fingerprint = ? GROUP BY table_name`,
-		tenant.Organization(ctx).ID, hex.EncodeToString(sum[:]))
+		tenant.Organization(ctx).ID, storage)
 	for _, row := range rows {
-		if uploadedName.MatchString(row.TableName) && !copiedName.MatchString(row.TableName) {
+		if CanImport(row.TableName) {
 			imported[row.TableName] = row.Revision
 		}
 	}

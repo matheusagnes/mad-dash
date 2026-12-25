@@ -2,5 +2,6 @@
 .env
 .env.testing
 /app
+/storage/app/mad-dash
 /storage/framework/air
 /storage/framework/air-queue

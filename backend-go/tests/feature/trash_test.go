@@ -200,7 +200,7 @@ func TestErasingADataSourceErasesWhatReadsIt(t *testing.T) {
 		owner.Delete(binned("datasource", "/"+source.ULID)).AssertNoContent()
 	}
 
-	uploads, uploaded := file("uploads/1.sqlite")
+	uploads, uploaded := file("uploads/org_" + strings.ToLower(ana.Organization.ULID) + ".sqlite")
 	source, other := connect(t, client, ana, uploaded), connect(t, client, ana, uploaded)
 	_, dataset := modeled(t, client, ana, source, sales())
 	widget := drawn(t, client, ana, dataset)

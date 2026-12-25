@@ -3,6 +3,7 @@
 package semantic
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/v2"
 	"fmt"
@@ -79,9 +80,9 @@ func store(dataset *models.Dataset, checked enginemodel.Definition) error {
 }
 
 // Create stores a new model. Its address comes from the name and stays when the name
-// changes.
+// changes. It is a draft when it does not say what it is.
 func Create(ctx context.Context, dataset *models.Dataset) error {
-	dataset.Status = "draft"
+	dataset.Status = cmp.Or(dataset.Status, "draft")
 
 	return tenant.CreateWithSlug(ctx, "datasets", dataset.Name, "dataset", func(ctx context.Context, slug string) error {
 		dataset.Slug = slug

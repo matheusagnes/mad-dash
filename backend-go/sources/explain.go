@@ -62,6 +62,8 @@ func kind(err error) answer {
 	}
 	failed := answer{http.StatusUnprocessableEntity, api.QueryFailed, "The query failed to execute.", ""}
 	switch reason {
+	case transport.AnswerTooLarge:
+		failed.message, failed.hint = "The answer is too large to show. Ask for fewer columns or rows.", string(reason)
 	case transport.UnknownColumn, transport.PermissionDenied, transport.SyntaxError:
 		failed.hint = string(reason)
 	}

@@ -1,9 +1,11 @@
 package transport
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -13,6 +15,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgproto3"
 )
 
 var quick = Settings{Connect: 5 * time.Second, Tunnel: 5 * time.Second, Statement: 5 * time.Second, Open: 3, Idle: time.Minute}
@@ -200,6 +204,132 @@ func TestADateInSQLiteStaysAsItWasWritten(t *testing.T) {
 	want := [][]any{{"2026-12-25", "2026-12-25 10:20:30", 1.5}, {"2026-12-25 08:00:00", "soon", "x"}}
 	if got := run(t, pools, source, "SELECT * FROM "+name).Rows; !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v, want %v", got, want)
+	}
+}
+
+func TestAValueInSQLiteCannotTakeAllTheMemory(t *testing.T) {
+	source, pools := file(t), open(t, Settings{
+		Connect: 5 * time.Second, Statement: 30 * time.Second, Open: 1, Size: Size{Value: 64 << 20, Columns: 100},
+	})
+	for _, large := range []string{
+		"SELECT length(randomblob(67108865))",
+		"SELECT length(replace(hex(zeroblob(1000000)), '00', hex(zeroblob(1000))))",
+		"SELECT '" + strings.Repeat("a", 4<<20) + "'",
+		"SELECT 1" + strings.Repeat(", 1", 100),
+	} {
+		_, err := pools.Run(t.Context(), source, large)
+		if err == nil || !strings.Contains(err.Error(), "too big") && !strings.Contains(err.Error(), "too long") && !strings.Contains(err.Error(), "too large") && !strings.Contains(err.Error(), "too many columns") {
+			t.Errorf("%.80s: %v", large, err)
+		}
+		if _, entering := errors.AsType[*ConnectError](err); entering {
+			t.Errorf("%.80s: the connection is to blame", large)
+		}
+		// The only connection there is goes on.
+		if got := run(t, pools, source, "SELECT length(randomblob(1000000))").Rows; !reflect.DeepEqual(got, [][]any{{int64(1000000)}}) {
+			t.Errorf("then it answered %v", got)
+		}
+	}
+}
+
+// texts answers with some rows of ten thousand letters.
+func texts(engine string, rows int) string {
+	of := map[string]string{
+		SQLite: "replace(hex(zeroblob(5000)), '0', 'x')", SQLServer: "REPLICATE(CAST('x' AS VARCHAR(MAX)), 10000)",
+	}
+	text := cmp.Or(of[engine], "repeat('x', 10000)")
+	if engine == ClickHouse {
+		return fmt.Sprintf("SELECT %s FROM numbers(%d)", text, rows)
+	}
+	recursive, end := "RECURSIVE ", ""
+	if engine == SQLServer {
+		recursive, end = "", " OPTION (MAXRECURSION 0)"
+	}
+
+	return fmt.Sprintf("WITH %sn(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < %d) SELECT %s FROM n%s", recursive, rows, text, end)
+}
+
+// SQLite counts the columns of the tables too, and refused the whole file.
+func TestAWideTableDoesNotCloseItsFile(t *testing.T) {
+	source := file(t)
+	db, err := sql.Open("sqlite", "file:"+(&url.URL{Path: source.Database}).EscapedPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := db.Exec("CREATE TABLE narrow (id INTEGER); INSERT INTO narrow VALUES (1); CREATE TABLE wide (id INTEGER" + columns(600) + "); INSERT INTO wide (id) VALUES (2)"); err != nil {
+		t.Fatal(err)
+	}
+	settings := quick
+	settings.Columns = 500
+	pools := open(t, settings)
+	for query, want := range map[string]int64{"SELECT id FROM narrow": 1, "SELECT id FROM wide": 2} {
+		if got := run(t, pools, source, query).Rows; !reflect.DeepEqual(got, [][]any{{want}}) {
+			t.Errorf("%s: %v", query, got)
+		}
+	}
+	if _, err := pools.Run(t.Context(), source, "SELECT * FROM wide"); ReasonOf(err) != AnswerTooLarge {
+		t.Errorf("got %v", err)
+	}
+}
+
+func columns(count int) string {
+	var list strings.Builder
+	for i := range count {
+		fmt.Fprintf(&list, ", c%d INTEGER", i)
+	}
+
+	return list.String()
+}
+
+func TestAnAnswerCannotTakeAllTheMemory(t *testing.T) {
+	each(t, func(t *testing.T, source Source) {
+		settings := quick
+		settings.Open, settings.Answer = 1, 1<<20
+		source.ReadOnly = true // ClickHouse only stops what does not write
+		pools := open(t, settings)
+		many := 900
+		if source.Engine == Postgres || source.Engine == SQLite {
+			many = 1 << 30 // nobody can wait for all of them
+		}
+		one := "SELECT repeat('x', 5000000)"
+		switch source.Engine {
+		case SQLite:
+			one = "SELECT hex(zeroblob(2500000))"
+		case SQLServer:
+			one = "SELECT REPLICATE(CAST('x' AS VARCHAR(MAX)), 5000000)"
+		}
+		for name, large := range map[string]string{"rows": texts(source.Engine, many), "one value": one} {
+			started := time.Now()
+			result, err := pools.Run(t.Context(), source, large)
+			if took := time.Since(started); took > 3*time.Second {
+				t.Errorf("%s: it took %v", name, took)
+			}
+			if !errors.Is(err, ErrTooLarge) || errors.Is(err, ErrTimeout) || result != nil {
+				t.Errorf("%s: %v, and an answer: %t", name, err, result != nil)
+			}
+			if ReasonOf(err) != AnswerTooLarge {
+				t.Errorf("%s: the reason is %q", name, ReasonOf(err))
+			}
+			if _, unread := errors.AsType[*pgproto3.ExceededMaxBodyLenErr](err); source.Engine == Postgres && name == "one value" && !unread {
+				t.Errorf("the whole row was read: %v", err)
+			}
+			// The next one gets a connection that works, and all of its rows.
+			if got := len(run(t, pools, source, texts(source.Engine, 100)).Rows); got != 100 {
+				t.Errorf("after %s it answered %d rows", name, got)
+			}
+		}
+	})
+}
+
+func TestEveryCellCounts(t *testing.T) {
+	result := &Result{}
+	for range 2 {
+		if err := result.add([]any{nil, int64(1), "four"}, 56); err != nil {
+			t.Error(err)
+		}
+	}
+	if err := result.add([]any{nil}, 56); !errors.Is(err, ErrTooLarge) || len(result.Rows) != 2 {
+		t.Errorf("%v, with %d rows", err, len(result.Rows))
 	}
 }
 

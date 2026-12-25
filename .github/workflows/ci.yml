@@ -109,9 +109,19 @@ jobs:
           go mod tidy -diff
       - run: go vet ./...
         if: matrix.database == 'sqlite'
-      - run: go test -race ./...
+      # The recorded answers of PHP go one request at a time and are thousands, so the race
+      # detector would only make them slow.
+      - run: go test -race $(go list ./... | grep -v /tests/contract)
         if: matrix.database == 'sqlite'
-      - run: go test ./tests/... ./engine/transport ./engine/sqltext ./engine/sqlgen
+      - run: go test ./tests/contract
+        if: matrix.database == 'sqlite'
+      # Each test has a database of its own, which nobody needs after a power cut.
+      - name: Let PostgreSQL not wait for the disk
+        if: matrix.database == 'postgres'
+        run: |
+          docker exec ${{ job.services.postgres.id }} psql -U postgres -c "ALTER SYSTEM SET fsync = off" \
+            -c "ALTER SYSTEM SET full_page_writes = off" -c "ALTER SYSTEM SET synchronous_commit = off" -c "SELECT pg_reload_conf()"
+      - run: go test -timeout 20m ./tests/... ./engine/transport ./engine/sqltext ./engine/sqlgen
         if: matrix.database == 'postgres'
         env:
           MD_TEST_POSTGRES: postgres://postgres:secret@127.0.0.1:5432/postgres?sslmode=disable
@@ -160,7 +170,8 @@ jobs:
           echo "MD_EMBED_SECRET=$(php -r 'echo bin2hex(random_bytes(32));')" >> .env
           touch database/database.sqlite
           php artisan migrate --force
-          php artisan db:seed --class=DemoSeeder --force
+          ../backend-go/app.sh migrate --force
+          ../backend-go/app.sh db:seed demo --force
           export MD_AUTH_PER_MINUTE=60
           php artisan serve --port=8001 &
           ../backend-go/front.sh 8000 http://127.0.0.1:8001 &

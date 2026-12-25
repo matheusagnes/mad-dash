@@ -14,10 +14,7 @@ export interface DemoStart {
 }
 
 export const demoApi = {
-  config: () =>
-    api.get<{ enabled: boolean; runtimeSupported: boolean; minutes: number }>(
-      '/api/v1/demo/config',
-    ),
+  config: () => api.get<{ enabled: boolean; minutes: number }>('/api/v1/demo/config'),
   start: () =>
     api.post<DemoStart>('/api/v1/demo/sessions', { locale: i18n.resolvedLanguage ?? 'en' }),
   reset: () => api.post<DemoStart>('/api/v1/demo/reset'),

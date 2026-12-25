@@ -235,7 +235,7 @@ SQLite disabled the endpoint answers `422 uploads.disabled`.
 |---|---|---|
 | `MD_UPLOAD_MAX_KB` | `10240` | largest accepted CSV/XLSX upload (KB). Also bound by PHP's own `upload_max_filesize` / `post_max_size` — raise both if you raise this |
 | `MD_UPLOAD_MAX_ROWS` | `200000` | data-row cap per file; over it the whole import rolls back with `422 uploads.too_large` |
-| `MD_UPLOAD_MAX_COLUMNS` | `200` | column cap per table |
+| `MD_UPLOAD_MAX_COLUMNS` | `200` | column cap per table; 500 at most |
 
 ### Limits
 
@@ -876,6 +876,11 @@ Sizing rules that matter more than the table:
   image sets `memory_limit=512M`, which covers the shipped
   `MD_UPLOAD_MAX_ROWS` / `MD_MATERIALIZE_MAX_ROWS`. Raising either cap means
   raising the limit — budget roughly `rows × columns × 100 bytes`.
+- **Give the Go container a memory limit.** An answer is refused above 64 MiB, but each
+  request has its own: eight of the largest at the same time took 2.7 GB. SQLite runs
+  inside the server and makes a whole row before it can be counted (500 columns of 8 MiB
+  at most), so an editor can write one row that takes up to 4 GB. Set the limit in the
+  orchestrator, and `GOMEMLIMIT` to about 80% of it.
 - **The app database grows with traffic, not with content.** `usage_events`
   and `query_runs` get one row per render and per client-database execution.
   Both are swept daily (`MD_USAGE_RETENTION_DAYS`,
