@@ -1,0 +1,51 @@
+// Package failure is how the engine refuses something the client asked for. Any other
+// error is a fault of ours.
+package failure
+
+import (
+	"net/http"
+
+	"app/engine/phpjson"
+)
+
+// Codes a client can receive from the engine. They are keys of the frontend's
+// translations.
+const (
+	Invalid           = "validation.failed"
+	InvalidExpression = "dataset.invalid_expression"
+	UnknownField      = "dataset.unknown_field"
+	FanoutKeyMissing  = "semantic.fanout_key_missing"
+	InvalidWidget     = "widget.invalid_spec"
+	InvalidParams     = "params.invalid"
+	Forbidden         = "auth.forbidden"
+)
+
+type Error struct {
+	Status  int
+	Code    string
+	Message string
+	// Details is nil when there is nothing to add.
+	Details *phpjson.Map
+}
+
+func (e *Error) Error() string { return e.Code + ": " + e.Message }
+
+// New refuses with status 422.
+func New(code, message string, details *phpjson.Map) *Error {
+	return &Error{Status: http.StatusUnprocessableEntity, Code: code, Message: message, Details: details}
+}
+
+// Details builds the map from names and values in turn. An empty value is left out.
+func Details(pairs ...any) *phpjson.Map {
+	details := &phpjson.Map{}
+	for i := 0; i+1 < len(pairs); i += 2 {
+		if value := pairs[i+1]; value != "" {
+			details.Set(pairs[i].(string), value)
+		}
+	}
+	if details.Len() == 0 {
+		return nil
+	}
+
+	return details
+}
