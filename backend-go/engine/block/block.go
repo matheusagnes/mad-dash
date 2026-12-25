@@ -22,6 +22,9 @@ type Block interface{ header() Header }
 
 type Header struct {
 	Type widget.Type `json:"type"`
+	// Partial says that rows without a number were left out. The studio does not draw
+	// that, but nobody may take the first or the last item for the first or last row.
+	Partial bool `json:"-"`
 }
 
 func (h Header) header() Header { return h }
@@ -123,10 +126,11 @@ type Bars struct {
 }
 
 type ValueSeries struct {
-	Name   string        `json:"name"`
-	Color  string        `json:"color"`
-	Values []float64     `json:"values"`
-	Format *model.Format `json:"format,omitzero"`
+	Name    string        `json:"name"`
+	Color   string        `json:"color"`
+	Values  []float64     `json:"values"`
+	Missing []int         `json:"-"` // the values that are zero because there was none
+	Format  *model.Format `json:"format,omitzero"`
 }
 
 // Line is a line or an area chart.
@@ -141,12 +145,13 @@ type Line struct {
 
 // PointSeries has nil where the chart gives no such choice.
 type PointSeries struct {
-	Name   string        `json:"name"`
-	Color  string        `json:"color"`
-	Points []float64     `json:"points"`
-	Dashed *bool         `json:"dashed,omitzero"`
-	Area   *bool         `json:"area,omitzero"`
-	Format *model.Format `json:"format,omitzero"`
+	Name    string        `json:"name"`
+	Color   string        `json:"color"`
+	Points  []float64     `json:"points"`
+	Missing []int         `json:"-"` // as in ValueSeries
+	Dashed  *bool         `json:"dashed,omitzero"`
+	Area    *bool         `json:"area,omitzero"`
+	Format  *model.Format `json:"format,omitzero"`
 }
 
 type Combo struct {
@@ -272,6 +277,7 @@ type Trend struct {
 	Header
 	Value         float64       `json:"value"`
 	Points        []float64     `json:"points"`
+	Missing       []int         `json:"-"` // as in ValueSeries
 	Invert        bool          `json:"invert"`
 	Title         string        `json:"title,omitzero"`
 	Label         string        `json:"label,omitzero"`
