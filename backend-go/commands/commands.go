@@ -13,7 +13,7 @@ import (
 	"app/tenant"
 )
 
-var All = []laravel.Command{&ExportModels{}, &ImportModels{}, &ValidateModels{}}
+var All = []laravel.Command{&ExportModels{}, &ImportModels{}, &ValidateModels{}, &SetPassword{}}
 
 // misused is the status of a command that was not told right what to do.
 var misused = console.Exit(2)

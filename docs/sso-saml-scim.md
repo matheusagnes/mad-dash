@@ -28,7 +28,8 @@ that does not send it is trusted to have checked.
 Signing up with a password does not check the address. For that reason, the first time the
 provider confirms the address of an existing account, its password and its sessions stop
 working: somebody else could have created it. The person signs in through the provider from
-then on.
+then on. An administrator of the server can give them a password again
+([Escape hatches](#9-escape-hatches)), and that one stays.
 
 ---
 
@@ -370,6 +371,13 @@ caller, and exactly the ones SAML deployments get wrong.
 
    The command only ever **removes** a way in — it cannot create a login or
    change a role.
+
+   Whoever has no password that works, because they lost it or because they always
+   came through the provider, gets a new one there too:
+
+   ```bash
+   laravel mad-dash:password ana@example.com
+   ```
 3. **The last owner cannot be deprovisioned**, by SCIM or by anything else.
 
 `SsoAdminTest` pins 1 and 2; `ScimProvisioningTest` pins 3.
