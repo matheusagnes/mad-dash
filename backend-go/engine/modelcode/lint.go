@@ -5,6 +5,8 @@ package modelcode
 type Report struct {
 	OK       bool      `json:"ok"` // no file is refused; notices do not count
 	Models   int       `json:"models"`
+	Errors   int       `json:"errors"`
+	Warnings int       `json:"warnings"`
 	Findings []Finding `json:"findings"`
 }
 
@@ -18,7 +20,7 @@ type Finding struct {
 // Lint checks the files for a database, or for any of them when engine is empty.
 func Lint(files Files, engine string) (*Report, error) {
 	items, notices := read(files)
-	report := &Report{OK: len(items) > 0, Models: len(items)}
+	report := &Report{Models: len(items)}
 	for _, it := range items {
 		err := it.err
 		if err == nil {
@@ -29,7 +31,6 @@ func Lint(files Files, engine string) (*Report, error) {
 			if err != nil {
 				return nil, err
 			}
-			report.OK = false
 			report.Findings = append(report.Findings, Finding{"error", it.path, it.model, *problem})
 		}
 	}
@@ -40,6 +41,15 @@ func Lint(files Files, engine string) (*Report, error) {
 		}
 		report.Findings = append(report.Findings, Finding{Severity: severity, Notice: notice})
 	}
+
+	for _, finding := range report.Findings {
+		if finding.Severity == "error" {
+			report.Errors++
+		} else {
+			report.Warnings++
+		}
+	}
+	report.OK = report.Errors == 0
 
 	return report, nil
 }

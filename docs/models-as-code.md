@@ -10,11 +10,15 @@ studio stays the fast way to author one; the files are how a team reviews, promo
 audits what was authored.
 
 ```
-php artisan mad-dash:export   --org=acme --out=semantic/    # database → files
-php artisan mad-dash:validate semantic/                     # files alone (CI)
-php artisan mad-dash:import   semantic/ --org=acme --dry-run
-php artisan mad-dash:import   semantic/ --org=acme
+laravel mad-dash:export   --org=acme --out=semantic/    # database → files
+laravel mad-dash:validate semantic/                     # files alone (CI)
+laravel mad-dash:import   semantic/ --org=acme --dry-run
+laravel mad-dash:import   semantic/ --org=acme
 ```
+
+`laravel` runs a command from the `backend-go/` folder. With a compiled server it is
+`./mad-dash mad-dash:export …`, and `go run . mad-dash:export …` needs nothing but Go.
+`--org` may be left out while there is only one organization.
 
 Everything below is implemented. There is deliberately **no git client inside mad-dash**
 — see [What is deliberately not here](#what-is-deliberately-not-here).
@@ -55,9 +59,7 @@ Every feature of the semantic layer in one file:
 ```yaml
 # mad-dash semantic model — models as code (format version 1).
 #
-# Edit this file, review it in a pull request, then apply it with:
-#   php artisan mad-dash:import <dir> --org=<slug> --dry-run
-#   php artisan mad-dash:import <dir> --org=<slug>
+# Edit this file, review it in a pull request and import it.
 #
 # Reference: docs/models-as-code.md
 version: 1
@@ -223,7 +225,7 @@ metrics:
 Everything these keys accept — identifier shapes, join-graph rules, the expression
 grammar and its function allowlist, semantic-type pairings, metric aggregations, every
 cap — is exactly what [semantic-layer.md](semantic-layer.md) documents. There is no
-second set of rules for files: import runs the **same** `DatasetValidator` the model
+second set of rules for files: import runs the **same** checks the model
 builder saves through, so a file and a form report identical errors.
 
 ### Naming
@@ -294,11 +296,14 @@ YAML has comments and hand-written files should use them; **import never rewrite
 files**, so anything you wrote survives there forever.
 
 Export regenerates the file from the database and therefore cannot preserve comments in
-general — no PHP YAML parser round-trips them. There is one exception, chosen because it
+general. There is one exception, chosen because it
 is the one that matters in practice: the **leading comment block**. If a file already
 exists, its header (the contiguous `#` lines at the very top) is read back and re-emitted
 verbatim, so a `# owned by @data-platform` banner survives every re-export. Comments
 anywhere else in a re-exported file are lost.
+
+Export never deletes a file. One that no model has any more is named in a warning, and
+stays until you remove it.
 
 ## Slugs and collision rules
 
@@ -313,7 +318,7 @@ database it came from.
 | `collection:` | `collections.slug`, unique per organization | created |
 
 **Connections** have no slug column of their own (everything else addresses them by
-ULID), so the slug is derived: `Str::slug(name)`. Two connections can legitimately
+ULID), so the slug is derived from the name, without accents. Two connections can legitimately
 slugify to the same value ("Sales DB" and "sales db"), so the derivation is
 disambiguated deterministically — the connections are walked in `id` order, the first
 keeps the bare slug and each later collision gets `-2`, `-3`, … (the same convention
@@ -327,19 +332,24 @@ would mean inventing a database to point it at. A **folder** is the opposite —
 nothing but a display name — so a missing one is created from its slug
 (`vendas-br` → "Vendas Br"). Folder names are not synced; only membership is.
 
-Two more refusals, both deliberate:
+More refusals, all deliberate:
 
 - **A slug held by a trashed model.** The unique index spans soft deletes, so importing
   onto it would either fail at the database or silently resurrect something. Restore the
   model (or empty the trash) first — `details.reason` is `slug_in_trash`.
+- **A folder in the trash**, for the same reason: `details.reason` is
+  `collection_in_trash`. A model that was already in it stays where it is.
 - **Moving a model to a different connection.** Every widget, cache key and materialized
   table hangs off it, and the studio does not allow it either
   (`details.reason` is `source_change_unsupported`).
+- **A slug that belongs to a model you may not see.** An editor without access to a
+  restricted connection or folder gets neither its models in the archive nor its name in
+  the list of connections; `details.reason` is `slug_taken`. The commands see everything.
 
 ## Importing
 
 ```
-php artisan mad-dash:import semantic/ --org=acme [--dry-run] [--prune] [--json=<path>]
+laravel mad-dash:import semantic/ --org=acme [--dry-run] [--prune] [--json]
 ```
 
 Import runs in two phases, always. The **plan** reads, resolves and validates everything
@@ -350,18 +360,13 @@ green dry-run in CI is a promise, not an estimate.
 ### The diff
 
 ```
-$ php artisan mad-dash:import semantic/ --org=acme --dry-run
-Plan (dry run) for acme:
-+-----------+-------------+------------------------------------------------+
-| status    | model       | detail                                         |
-+-----------+-------------+------------------------------------------------+
-| conflict  | churn       | dataset.unknown_field: Metric 'rate' references |
-|           |             | unknown field 'custmers'.                       |
-| created   | assinaturas | models/assinaturas.yaml                         |
-| updated   | sales       | fields (+net_total ~total), metrics (-margin)   |
-| unmanaged | ad-hoc-2024 |                                                |
-+-----------+-------------+------------------------------------------------+
-1 created, 1 updated, 6 unchanged, 1 conflicting, 0 to trash (--prune not given), 1 unmanaged.
+$ laravel mad-dash:import semantic/ --org=acme --dry-run
+  Status     Model        Detail
+  conflict   churn        dataset.unknown_field: Metric 'rate' references unknown field 'custmers'.
+  created    assinaturas  models/assinaturas.yaml
+  updated    sales        fields (+net_total ~total), metrics (-margin)
+  unmanaged  ad-hoc-2024
+1 created, 1 updated, 6 unchanged, 1 conflicting, 0 to the trash, 1 without a file.
 ```
 
 | Outcome | Meaning |
@@ -419,12 +424,12 @@ same run.
 | --- | --- |
 | `0` | applied, or nothing to do |
 | `1` | conflicts, a failed apply, or a declined confirmation |
-| `2` | bad invocation (no such directory, unresolvable `--org`) |
+| `2` | bad invocation (no such directory, unknown `--org`) |
 
 ## Validating in CI
 
 ```
-php artisan mad-dash:validate semantic/ [--engine=pgsql] [--json=<path>]
+laravel mad-dash:validate semantic/ [--engine=pgsql] [--json]
 ```
 
 `mad-dash:validate` reads **bytes and nothing else** — no database, no connection, no
@@ -460,8 +465,8 @@ literal syntax can name it with `--engine=`.
 | `1` | at least one file would not import |
 | `2` | the directory does not exist (a wrong path in a workflow file) |
 
-`--json=<path>` writes the machine-readable findings for a step that annotates the diff;
-`--json=-` puts them on stdout instead of the human summary:
+`--json` writes the findings to standard output for a step that annotates the diff. What
+a person reads goes to standard error, so both are there after `--json > report.json`:
 
 ```json
 {
@@ -500,20 +505,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: shivammathur/setup-php@v2
+      - uses: actions/setup-go@v5
         with:
-          php-version: '8.4'
-          extensions: mbstring, pdo_sqlite, zip
-          coverage: none
-
-      - name: Install dependencies
-        working-directory: backend
-        run: composer install --no-interaction --prefer-dist --no-progress
+          go-version-file: backend-go/go.mod
 
       # Reads the YAML files only — no database, no connection, no secrets.
       - name: Validate models
-        working-directory: backend
-        run: php artisan mad-dash:validate ../semantic/ --json=../semantic-report.json
+        working-directory: backend-go
+        run: go run . mad-dash:validate ../semantic/ --json > ../semantic-report.json
 
       - name: Upload findings
         if: always()
@@ -532,10 +531,10 @@ protected branch that runs the dry run with a token-scoped `.env`:
     needs: validate
     steps:
       - uses: actions/checkout@v4
-      # …set up PHP and the app's .env for the target environment…
+      # …set up Go and the variables of the target environment…
       - name: Dry-run the import
-        working-directory: backend
-        run: php artisan mad-dash:import ../semantic/ --org=acme --dry-run --json=-
+        working-directory: backend-go
+        run: go run . mad-dash:import ../semantic/ --org=acme --dry-run --json
 ```
 
 ## In the studio
@@ -583,9 +582,9 @@ the review and the merge; your pipeline moves the bytes between them.
 Concretely, the workflow that replaces it is four lines:
 
 ```yaml
-- run: php artisan mad-dash:validate semantic/            # on every pull request
-- run: php artisan mad-dash:import semantic/ --org=acme --dry-run   # on the merge queue
-- run: php artisan mad-dash:import semantic/ --org=acme             # on deploy
+- run: ./mad-dash mad-dash:validate semantic/            # on every pull request
+- run: ./mad-dash mad-dash:import semantic/ --org=acme --dry-run   # on the merge queue
+- run: ./mad-dash mad-dash:import semantic/ --org=acme             # on deploy
 ```
 
 Aggregate-aware routing and per-model access rules in the file remain outside this

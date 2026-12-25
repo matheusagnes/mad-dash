@@ -31,6 +31,10 @@ type Organization struct {
 	Sources []Source
 	Models  map[string]*File // by slug, with the slug of the source
 	Trashed []string         // slugs of models in the trash, which still hold their name
+	Hidden  []string         // slugs of models that whoever asks may not know of
+	// TrashedFolders are slugs of collections in the trash. One that does not exist is
+	// created, and one in the trash cannot be: it still holds its name.
+	TrashedFolders []string
 }
 
 // Source is a connection. Its credentials are never in a file, so an import never makes one.
@@ -42,6 +46,7 @@ type Source struct {
 // Plan is what an import would do. Applying it is saving what it says, all or nothing.
 type Plan struct {
 	Prune   bool
+	Applied bool
 	Entries []Entry
 	Notices []Notice
 }
@@ -105,7 +110,13 @@ func (it item) entry(organization Organization) (Entry, error) {
 
 	entry := Entry{Status: Created, Model: it.model, Name: it.file.Name, File: it.file}
 	stored := organization.Models[it.model]
+	if folder := it.file.Collection; slices.Contains(organization.TrashedFolders, folder) && (stored == nil || stored.Collection != folder) {
+		return Entry{}, refuse(fmt.Sprintf("Collection '%s' is in the trash. Restore it before importing models into it.", folder),
+			"model", it.model, "field", "collection", "reason", "collection_in_trash")
+	}
 	switch {
+	case stored == nil && slices.Contains(organization.Hidden, it.model):
+		return Entry{}, refuse(fmt.Sprintf("The address '%s' is taken.", it.model), "model", it.model, "reason", "slug_taken")
 	case stored == nil && slices.Contains(organization.Trashed, it.model):
 		return Entry{}, refuse(fmt.Sprintf("Model '%s' is in the trash. Restore it (or empty the trash) before importing a model under the same slug.", it.model),
 			"model", it.model, "reason", "slug_in_trash")
@@ -165,26 +176,31 @@ func (p *Plan) Refusal() error {
 	return refuse(fmt.Sprintf("Refusing to apply: %d model file(s) cannot be applied.", len(conflicts)), "conflicts", conflicts)
 }
 
-func (p *Plan) MarshalJSON() ([]byte, error) {
-	counts := &phpjson.Map{}
-	for _, status := range statuses {
-		n := 0
-		for _, entry := range p.Entries {
-			if entry.Status == status {
-				n++
-			}
-		}
-		counts.Set(string(status), n)
+// Counts tells how many models each status has.
+func (p *Plan) Counts() map[Status]int {
+	counts := map[Status]int{}
+	for _, entry := range p.Entries {
+		counts[entry.Status]++
 	}
-	conflicts, _ := counts.Get(string(Conflict))
+
+	return counts
+}
+
+func (p *Plan) MarshalJSON() ([]byte, error) {
+	counts := p.Counts()
+	all := &phpjson.Map{}
+	for _, status := range statuses {
+		all.Set(string(status), counts[status])
+	}
 
 	return json.Marshal(struct {
 		Prune     bool         `json:"prune"`
 		Counts    *phpjson.Map `json:"counts"`
-		Conflicts any          `json:"conflicts"`
+		Conflicts int          `json:"conflicts"`
 		Entries   []Entry      `json:"entries"`
 		Notices   []Notice     `json:"warnings"`
-	}{p.Prune, counts, conflicts, p.Entries, p.Notices})
+		Applied   bool         `json:"applied,omitzero"`
+	}{p.Prune, all, counts[Conflict], p.Entries, p.Notices, p.Applied})
 }
 
 // problemOf keeps the code and the details of a refusal: the frontend translates them.

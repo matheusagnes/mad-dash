@@ -31,6 +31,15 @@ func Role(ctx context.Context) models.Role { return membership(ctx).Role }
 // UserID is who the member is.
 func UserID(ctx context.Context) int64 { return membership(ctx).UserID }
 
+// Author is who a change is written down to, or nil when a command makes it.
+func Author(ctx context.Context) *int64 {
+	if user := UserID(ctx); user != 0 {
+		return &user
+	}
+
+	return nil
+}
+
 func membership(ctx context.Context) *models.Membership {
 	membership, _ := ctx.Value(key{}).(*models.Membership)
 	if membership == nil || membership.Organization == nil {
@@ -43,6 +52,11 @@ func membership(ctx context.Context) *models.Membership {
 // Query reads the rows of the current organization that were not deleted.
 func Query[M any](ctx context.Context) *model.Builder[M] {
 	return present[M]().WhereEq("organization_id", Organization(ctx).ID)
+}
+
+// WithTrash is Query with the rows that are in the trash too.
+func WithTrash[M any](ctx context.Context) *model.Builder[M] {
+	return model.Query[M]().WhereEq("organization_id", Organization(ctx).ID)
 }
 
 // Unscoped reads the rows of every organization. The reason is for whoever reviews

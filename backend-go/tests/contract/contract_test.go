@@ -3,6 +3,7 @@ package contract
 import (
 	"encoding/json/v2"
 	"fmt"
+	"mime/multipart"
 	"net/http"
 	"net/url"
 	"slices"
@@ -55,6 +56,7 @@ var better = map[string]string{
 	"Feature/GovernanceTest/test-list-pages-do-not-issue-a-query-per-card-fe848e-18":                                        "of two changed in the same second, the one created last comes first",
 	"Feature/CollectionTest/test-list-endpoints-filter-by-collection-and-default-to-everything-2375ab-17":                   "of two changed in the same second, the one created last comes first",
 	"Feature/DatasetTest/test-definition-edit-bumps-version-and-hash-but-cosmetic-edits-do-not-580f78-04":                   "the model was stored by PHP, with a key for the schema it does not have",
+	"Feature/SemanticCode/SemanticCodeApiTest/test-import-is-admin-only-and-applies-the-archive-e91a4c-02":                  "the model was stored by PHP, with a key for the schema it does not have",
 	"Feature/SqlSnippetTest/test-names-are-unique-per-organization-8e6ff6-02":                                               "the rule did not say in which organization the name is unique",
 	"Feature/SqlSnippetTest/test-names-are-unique-per-organization-8e6ff6-05":                                               "the rule did not say in which organization the name is unique",
 }
@@ -197,6 +199,7 @@ func (c *recorded) request(t *testing.T) *http.Request {
 	if c.Request.Body != nil {
 		content = c.Request.Body.Value
 	}
+	form := c.form(t, &content)
 	uri, err := url.Parse(c.Request.URI)
 	if err != nil {
 		t.Fatal(err)
@@ -210,11 +213,55 @@ func (c *recorded) request(t *testing.T) *http.Request {
 			request.Header.Set(name, fmt.Sprint(value))
 		}
 	}
+	if form != "" {
+		request.Header.Set("Content-Type", form)
+	}
 	// PHP allows other origins on every answer, Go only on those to a browser that is on
 	// one, which always says so.
 	request.Header.Set("Origin", "https://elsewhere.example.test")
 
 	return request
+}
+
+// form writes a form with the files of the request, if it has any, and returns its type.
+func (c *recorded) form(t *testing.T, content *string) string {
+	t.Helper()
+	var written strings.Builder
+	form := multipart.NewWriter(&written)
+	files := 0
+	for field, value := range c.Request.Files {
+		var file upload
+		// The recording of a request with JSON has the shape of its body here.
+		if json.Unmarshal(value, &file) != nil || file.Name == "" {
+			continue
+		}
+		files++
+		part, err := form.CreateFormFile(field, file.Name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := part.Write(file.Contents); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if files == 0 {
+		return ""
+	}
+	parameters, err := phpjson.Decode(c.Request.Parameters)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for field, value := range phpjson.Entries(parameters) {
+		if err := form.WriteField(field, fmt.Sprint(value)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := form.Close(); err != nil {
+		t.Fatal(err)
+	}
+	*content = written.String()
+
+	return form.FormDataContentType()
 }
 
 // changes lists the rows that appeared and disappeared, one in each line.

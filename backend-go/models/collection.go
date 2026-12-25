@@ -1,6 +1,7 @@
 package models
 
 import (
+	"context"
 	"time"
 
 	"go.laravel.com/model"
@@ -23,6 +24,12 @@ type Collection struct {
 	UpdatedAt      time.Time  `json:"-"`
 	DeletedAt      *time.Time `json:"-"`
 	DeletedBy      *int64     `json:"-"`
+}
+
+func (c *Collection) Creating(ctx context.Context) error {
+	c.ULID = newULID(ctx)
+
+	return nil
 }
 
 func (c *Collection) SetOrganization(id int64) { c.OrganizationID = id }

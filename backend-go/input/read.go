@@ -5,8 +5,10 @@ package input
 
 import (
 	"io"
+	"maps"
 	"mime"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -49,9 +51,34 @@ func ReadExact(r *web.Request) (Data, error) {
 			return Data{}, err
 		}
 		merge(merged, parseQuery(string(body)))
+	case contentType == "multipart/form-data":
+		var form map[string]any
+		if err := r.BindInto(&form); err != nil {
+			return Data{}, err
+		}
+		merge(merged, tree(form))
 	}
 
 	return Data{merged}, nil
+}
+
+// tree gives the fields of a form the types of phpjson. A file stays a *web.Upload.
+func tree(value any) any {
+	switch value := value.(type) {
+	case map[string]any:
+		out := &phpjson.Map{}
+		for _, key := range slices.Sorted(maps.Keys(value)) {
+			out.Set(key, tree(value[key]))
+		}
+
+		return out
+	case []any:
+		for i := range value {
+			value[i] = tree(value[i])
+		}
+	}
+
+	return value
 }
 
 func merge(into *phpjson.Map, values any) {

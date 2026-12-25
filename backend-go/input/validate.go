@@ -9,6 +9,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"go.laravel.com/web"
+
 	"app/api"
 	"app/engine/phpjson"
 )
@@ -200,6 +202,10 @@ func (a attribute) passes(rule Rule, value any, present bool) bool {
 		return ok && isEmail(text)
 	case "min", "max", "size", "between":
 		return a.compareSize(rule, value)
+	case "file":
+		_, ok := value.(*web.Upload)
+
+		return ok
 	case "distinct":
 		return a.distinct(value, slices.Contains(rule.Parameters, "strict"))
 	}
@@ -244,6 +250,7 @@ func (a attribute) in(rule Rule, value any) bool {
 func (a attribute) compareSize(rule Rule, value any) bool {
 	size, ok := new(big.Rat), true
 	number, isNumber := numeric(value)
+	file, isFile := value.(*web.Upload)
 	switch {
 	case isNumber && a.has("integer", "numeric", "decimal"):
 		size, ok = size.SetString(number)
@@ -253,6 +260,8 @@ func (a attribute) compareSize(rule Rule, value any) bool {
 			count++
 		}
 		size.SetInt64(int64(count))
+	case isFile: // in kilobytes
+		size.SetFrac64(file.Size, 1024)
 	default:
 		size.SetInt64(int64(utf8.RuneCountInString(Text(value))))
 	}
