@@ -133,6 +133,7 @@ var (
 	noSchema = regexp.MustCompile(`,?\\?"schema\\?":null`)
 	printed  = regexp.MustCompile(`"fingerprint":"[0-9a-f]+"`) // of the contents, not of when they changed
 	limited  = regexp.MustCompile(`\\nLIMIT (\d+)"`)
+	twice    = regexp.MustCompile(`LIMIT (\d+) limit (\d+)"`)
 	wrapped  = regexp.MustCompile(`SELECT \* FROM \((.*?)\\n\) AS __md LIMIT (\d+)`)
 	// PHP wrote an object with nothing in it as a list, and kept what a widget does not say.
 	empty    = regexp.MustCompile(`"(readerNotes|datasets)":\[\]`)
@@ -197,6 +198,16 @@ func (c *recorded) comparable(text string) string {
 	text = wrapped.ReplaceAllString(text, `$1\nLIMIT $2`)
 	// PHP wrote the statements that it reads tables with in two ways.
 	text = strings.ReplaceAll(limited.ReplaceAllString(text, ` limit $1"`), "__md_sample", "md_scope_sample")
+	// A statement that already has a lower limit of its own needs no other.
+	text = twice.ReplaceAllStringFunc(text, func(value string) string {
+		limits := twice.FindStringSubmatch(value)
+		own, _ := strconv.Atoi(limits[1])
+		if other, _ := strconv.Atoi(limits[2]); own < other {
+			return "LIMIT " + limits[1] + `"`
+		}
+
+		return value
+	})
 
 	return took.ReplaceAllString(text, `"$1":0`)
 }

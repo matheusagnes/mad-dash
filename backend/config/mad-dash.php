@@ -4,6 +4,9 @@
 // tune one file (via env) instead of hunting through services.
 return [
 
+    // The Go backend answers in front of this one and reads the same database.
+    'go_front' => (bool) env('MD_GO_FRONT', false),
+
     'auth' => [
         'registration_enabled' => env('MD_REGISTRATION_ENABLED', true),
     ],
