@@ -5,17 +5,9 @@ import (
 	"flag"
 
 	"go.laravel.com/console"
-	"go.laravel.com/schedule"
 
 	"app/deliveries"
 )
-
-// Schedule is what the server does by itself. A schedule says the hour, so a quarter of an
-// hour is often enough, and one that was missed is caught up.
-func Schedule(_ context.Context, s *schedule.Schedule) {
-	s.Command((&CheckAlerts{}).Name()).EveryFifteenMinutes().OnOneRunner()
-	s.Command((&SendSubscriptions{}).Name()).EveryFifteenMinutes().OnOneRunner()
-}
 
 // CheckAlerts puts in the queue the alerts of every organization that are not resting.
 type CheckAlerts struct{ dry bool }

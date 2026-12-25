@@ -37,6 +37,9 @@ func Role(ctx context.Context) models.Role { return membership(ctx).Role }
 // UserID is who the member is.
 func UserID(ctx context.Context) int64 { return membership(ctx).UserID }
 
+// Monitors tells whether the member was allowed to follow how the organization is going.
+func Monitors(ctx context.Context) bool { return membership(ctx).OperationalMonitoring }
+
 // Author is who a change is written down to, or nil when a command makes it.
 func Author(ctx context.Context) *int64 {
 	if user := UserID(ctx); user != 0 {

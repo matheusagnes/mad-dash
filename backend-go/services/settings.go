@@ -48,6 +48,11 @@ type Settings struct {
 	ProbeToken string   // MD_PROBE_TOKEN
 	ReadyQueue string   // MD_READY_QUEUE
 
+	Metrics       bool     // MD_METRICS_ENABLED
+	MetricsToken  string   // MD_METRICS_TOKEN
+	MetricsQueues []string // MD_METRICS_QUEUES
+	Recovery      RecoverySettings
+
 	PreviewRows     int          // MD_PREVIEW_ROWS
 	RenderRows      int          // MD_RENDER_ROWS
 	Pivot           block.Limits // MD_PIVOT_ROWS, MD_PIVOT_COLS, MD_PIVOT_CELLS
@@ -59,6 +64,8 @@ type Settings struct {
 	BrowseRows      int          // MD_BROWSE_PAGE_SIZE, tables in a page of "Explore data"
 	Probe           catalog.Limits
 	TrashAge        time.Duration // MD_TRASH_RETENTION_DAYS, until what was deleted is erased
+	HistoryAge      time.Duration // MD_QUERY_RUN_RETENTION_DAYS, until a query is forgotten
+	HistoryDays     int           // MD_QUERY_RUN_MAX_STATS_DAYS, at most in one summary
 	Xray            kit.XrayLimits
 	Lineage         lineage.Limits
 	CopyAge         time.Duration // MD_MATERIALIZE_MAX_AGE_S, for how long the copy of a model answers
@@ -85,11 +92,18 @@ type InsightSettings struct {
 	Budget insight.Budget // MD_AI_DIGEST_MAX_DRILLS and MD_AI_DIGEST_DRILL_BUDGET
 }
 
+// RecoverySettings are about the backups that whoever runs the installation makes.
+type RecoverySettings struct {
+	File                    string // MD_RECOVERY_STATUS_FILE
+	BackupHours, DrillHours int    // MD_BACKUP_MAX_AGE_HOURS and MD_RESTORE_DRILL_MAX_AGE_HOURS
+}
+
 // UsageSettings are about counting what people look at.
 type UsageSettings struct {
 	Enabled bool          // MD_USAGE_ENABLED
 	Renders float64       // MD_USAGE_SAMPLE_RENDERS, the part of the renders that is counted
 	Window  time.Duration // MD_USAGE_VIEW_DEDUPE_S, in which the same person opens a dashboard once
+	Age     time.Duration // MD_USAGE_RETENTION_DAYS, until it is forgotten
 }
 
 // EmbedSettings are for the dashboards inside of other sites.
@@ -130,6 +144,13 @@ func settings(env *config.Env) Settings {
 		ProbeToken: env.String("MD_PROBE_TOKEN"),
 		ReadyQueue: env.String("MD_READY_QUEUE", "default"),
 
+		Metrics: env.Bool("MD_METRICS_ENABLED", false), MetricsToken: env.String("MD_METRICS_TOKEN"),
+		MetricsQueues: list(env.String("MD_METRICS_QUEUES", "default")),
+		Recovery: RecoverySettings{
+			File:        env.String("MD_RECOVERY_STATUS_FILE"),
+			BackupHours: max(1, env.Int("MD_BACKUP_MAX_AGE_HOURS", 48)), DrillHours: max(1, env.Int("MD_RESTORE_DRILL_MAX_AGE_HOURS", 720)),
+		},
+
 		PreviewRows:     env.Int("MD_PREVIEW_ROWS", 100),
 		FieldValuesRows: env.Int("MD_FIELD_VALUES_ROWS", 200),
 		UploadKB:        env.Int("MD_UPLOAD_MAX_KB", 10240),
@@ -148,7 +169,9 @@ func settings(env *config.Env) Settings {
 			ForeignValues:  env.Int("MD_METADATA_FK_MAX_VALUES", 200),
 			ForeignTargets: env.Int("MD_METADATA_FK_MAX_TARGETS", 8),
 		},
-		TrashAge: time.Duration(max(1, env.Int("MD_TRASH_RETENTION_DAYS", 30))) * 24 * time.Hour,
+		TrashAge:    days(env, "MD_TRASH_RETENTION_DAYS", 30),
+		HistoryAge:  days(env, "MD_QUERY_RUN_RETENTION_DAYS", 90),
+		HistoryDays: max(1, env.Int("MD_QUERY_RUN_MAX_STATS_DAYS", 90)),
 		Xray: kit.XrayLimits{
 			Cards:         env.Int("MD_XRAY_MAX_WIDGETS", 8),
 			Measures:      env.Int("MD_XRAY_MAX_MEASURES", 3),
@@ -177,13 +200,14 @@ func settings(env *config.Env) Settings {
 		Embed: EmbedSettings{
 			Secret: env.String("MD_EMBED_SECRET"), PreviousSecret: env.String("MD_EMBED_PREVIOUS_SECRET"),
 			TTL: seconds(env, "MD_EMBED_TTL", 600), MaxTTL: seconds(env, "MD_EMBED_MAX_TTL", 86400),
-			Origins: strings.FieldsFunc(env.String("MD_EMBED_ALLOWED_ORIGINS"), func(r rune) bool { return r == ',' || r == ' ' }),
+			Origins: list(env.String("MD_EMBED_ALLOWED_ORIGINS")),
 			AI:      env.Bool("MD_AI_EMBED_ENABLED", true),
 		},
 		Usage: UsageSettings{
 			Enabled: env.Bool("MD_USAGE_ENABLED", true),
 			Renders: decimal(env, "MD_USAGE_SAMPLE_RENDERS", 1),
 			Window:  seconds(env, "MD_USAGE_VIEW_DEDUPE_S", 60),
+			Age:     days(env, "MD_USAGE_RETENTION_DAYS", 90),
 		},
 
 		Notify: notify.Settings{
@@ -215,6 +239,15 @@ func settings(env *config.Env) Settings {
 
 func decimal(env *config.Env, name string, otherwise float64) float64 {
 	return env.Value(name, otherwise, func(text string) (float64, error) { return strconv.ParseFloat(text, 64) })
+}
+
+func list(text string) []string {
+	return strings.FieldsFunc(text, func(r rune) bool { return r == ',' || r == ' ' })
+}
+
+// days are at least one: what is kept for no time at all would be lost by a mistake.
+func days(env *config.Env, name string, otherwise int) time.Duration {
+	return time.Duration(max(1, env.Int(name, otherwise))) * 24 * time.Hour
 }
 
 func seconds(env *config.Env, name string, otherwise int) time.Duration {

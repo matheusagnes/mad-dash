@@ -75,6 +75,11 @@ func Viewed(ctx context.Context, dashboard *models.Dashboard, reader Reader) {
 // Rendered counts a widget that was drawn, by itself or on a dashboard, and whether that
 // cost a query.
 func Rendered(ctx context.Context, widget *models.Widget, dashboard *models.Dashboard, reader Reader, cached bool, took time.Duration) {
+	channel := string(reader.Channel)
+	if reader.Channel == models.StudioChannel {
+		channel = "render" // a preview is of the studio too
+	}
+	services.From(ctx).Metrics.Rendered(channel, cached, took)
 	settings := services.From(ctx).Settings.Usage
 	if !settings.Enabled {
 		return

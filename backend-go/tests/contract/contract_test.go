@@ -51,6 +51,8 @@ var variables = map[string]string{
 	"mad-dash.notifications.max_rows":           "MD_MAIL_MAX_ROWS",
 	"mad-dash.notifications.studio_url":         "MD_STUDIO_URL",
 	"mad-dash.observability.metrics.enabled":    "MD_METRICS_ENABLED",
+	"mad-dash.observability.metrics.queues":     "MD_METRICS_QUEUES",
+	"mad-dash.observability.metrics.token":      "MD_METRICS_TOKEN",
 	"mad-dash.observability.ready.token":        "MD_PROBE_TOKEN",
 	"mad-dash.observability.trusted_ips.0":      "MD_OBSERVABILITY_TRUSTED_IPS",
 	"mad-dash.security.block_private_networks":  "MD_BLOCK_PRIVATE_NETWORKS",
@@ -71,6 +73,14 @@ var variables = map[string]string{
 
 // better lists the cases where Go does not repeat PHP on purpose, and why.
 var better = map[string]string{
+	"Feature/OperationalMonitoringTest/test-deleted-organizations-and-inactive-accounts-cannot-monitor-357bbc-03":                       "every route says it with the same words",
+	"Feature/MetricsEndpointTest/test-a-configured-token-is-the-only-way-in-a2f15c-01":                                                  "nothing of the metrics is kept by anybody on the way, not even a refusal",
+	"Feature/MetricsEndpointTest/test-a-configured-token-is-the-only-way-in-a2f15c-02":                                                  "nothing of the metrics is kept by anybody on the way, not even a refusal",
+	"Feature/MetricsEndpointTest/test-without-a-token-only-trusted-addresses-may-scrape-3c6ece-02":                                      "nothing of the metrics is kept by anybody on the way, not even a refusal",
+	"Feature/MetricsEndpointTest/test-metrics-are-disabled-by-default-and-the-route-answers-404-29b4a8-01":                              "nothing of the metrics is kept by anybody on the way, not even a refusal",
+	"Feature/MetricsEndpointTest/test-without-a-token-only-trusted-addresses-may-scrape-3c6ece-01":                                      "Go also tells of its own memory, and has no version of PHP",
+	"Feature/QueryRunHistoryTest/test-the-stored-driver-error-honours-the-expose-switch-2bd82b-01":                                      "why it failed is written with the query, and the recording does not have it",
+	"Feature/QueryRunHistoryTest/test-the-stored-driver-error-honours-the-expose-switch-2bd82b-02":                                      "why it failed is written with the query, and the recording does not have it",
 	"Feature/EmbedTest/test-cors-echoes-only-allowed-origins-d62267-02":                                                                 "that somebody just looked is in the cache, which the recording does not have",
 	"Feature/DashboardFieldBindingTest/test-public-link-uses-published-field-filters-and-rejects-values-that-are-not-objects-e64750-03": "every problem with a parameter is told in the same words",
 	"Feature/DemoSessionTest/test-external-side-effects-and-alternate-authentication-channels-are-refused-6051f2-09":                    "PHP counted what the demonstration refuses",

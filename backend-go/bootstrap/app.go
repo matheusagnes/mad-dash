@@ -19,6 +19,7 @@ import (
 	"app/database/migrations"
 	"app/jobs"
 	"app/lang"
+	"app/listeners"
 	"app/resources"
 	"app/routes"
 	"app/scim"
@@ -43,7 +44,7 @@ func OptionsFrom(installation *config.Env) laravel.Options {
 			// Requests on their way to PHP must arrive exactly as they were sent, so
 			// nothing runs for every request. TrustHosts is left out of the API too:
 			// probes and reverse proxies call it by addresses APP_URL does not name.
-			m.API = web.Stack{access.Private{}, middleware.SecurityHeaders{}, middleware.HandleCORS{}}
+			m.API = web.Stack{access.Counted{}, access.Private{}, middleware.SecurityHeaders{}, middleware.HandleCORS{}}
 			m.Global = web.Stack{}
 			m.Web = web.Stack{}
 			m.Proxies = proxies(env)
@@ -56,11 +57,12 @@ func OptionsFrom(installation *config.Env) laravel.Options {
 
 		Translations: lang.Files,
 
-		Commands: commands.All,
-		Jobs:     jobs.All,
-		Schedule: commands.Schedule,
-		Services: laravel.BuildServices(services.New),
-		Errors:   web.Errors{Render: render},
+		Commands:  commands.All,
+		Jobs:      jobs.All,
+		Schedule:  commands.Schedule,
+		Listeners: listeners.All,
+		Services:  laravel.BuildServices(services.New),
+		Errors:    web.Errors{Render: render},
 	}
 }
 

@@ -32,6 +32,9 @@ type Settings struct {
 	BlockPrivate               bool
 	BigQueryMaxBytes           int64
 	Own                        []network.Source // the databases of the product itself
+	// Observe is told of each query that ran, and of how many milliseconds it took when
+	// that is known.
+	Observe func(engine string, failed bool, took *int64)
 }
 
 // connections is how many a source gets at the same time, whatever the number of people

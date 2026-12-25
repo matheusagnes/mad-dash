@@ -318,7 +318,7 @@ windows below are the only thing standing between a busy install and unbounded g
 |---|---|---|
 | `MD_USAGE_ENABLED` | `true` | master switch for the usage instrumentation (Settings › Uso, cache health, "vistos recentemente"). Off, no rows are written at all and the summary endpoint reports zeros |
 | `MD_USAGE_RETENTION_DAYS` | `90` | `usage_events` older than this are deleted by `mad-dash:prune-usage` |
-| `MD_USAGE_PRUNE_CHUNK` | `1000` | rows per `DELETE` the usage sweep issues |
+| `MD_USAGE_PRUNE_CHUNK` | `1000` | rows per `DELETE` the usage sweep issues. Not read by the Go backend, like the other two `_PRUNE_CHUNK` |
 | `MD_USAGE_VIEW_DEDUPE_S` | `60` | how long a dashboard view suppresses further views of the same dashboard by the same viewer, so auto-refresh and tab switches do not inflate the count; `0` disables the dedupe |
 | `MD_USAGE_SAMPLE_RENDERS` | `1.0` | fraction of widget **renders** recorded, `0.0`–`1.0`. One page view is a dozen renders, so this is the knob that matters at scale; views are never sampled |
 | `MD_QUERY_RUN_RETENTION_DAYS` | `90` | `query_runs` (the per-execution audit log behind the query history and the performance panel) older than this are deleted by `mad-dash:prune-query-runs` |
@@ -1079,7 +1079,7 @@ redactor the logs use, so a PDO connect error never arrives carrying a DSN.
 |---|---|---|
 | `MD_METRICS_ENABLED` | `false` | master switch |
 | `MD_METRICS_TOKEN` | — | Bearer token for the scraper |
-| `MD_METRICS_STORE` | *(default cache store)* | where counters aggregate. **Must be shared** across replicas — `database` and `redis` are; `file` and `array` are not |
+| `MD_METRICS_STORE` | *(default cache store)* | where counters aggregate. **Must be shared** across replicas — `database` and `redis` are; `file` and `array` are not. The Go backend does not read it: see below |
 | `MD_METRICS_QUEUES` | `default` | queues whose depth and worker-loop activity are reported |
 
 ### What is exported
@@ -1110,6 +1110,25 @@ would bury the one latency curve a viewer actually feels.
 
 Cache hit ratio is
 `sum(rate(mad_dash_widget_renders_total{cache="hit"}[5m])) / sum(rate(mad_dash_widget_renders_total[5m]))`.
+
+### In the Go backend
+
+The names, the labels and the authorization are the ones above. What changes:
+
+- Requests, renders and queries are counted in the memory of each server, so
+  Prometheus has to scrape **every replica**, not the address in front of them. They
+  start again from zero with the server, which `rate()` already expects.
+- What the scheduler and the workers do is written in the default cache
+  (`CACHE_STORE`), which they share with the servers. It is the same whichever replica
+  answers: use `max`, never `sum`, for `mad_dash_scheduler_*` and `mad_dash_queue_*`.
+- With metrics on, the scheduler sends a small job through each queue of
+  `MD_METRICS_QUEUES` every minute, and the worker that takes it writes the time down.
+  So the timestamp proves that somebody works on **that** queue, and a queue whose
+  worker stopped shows one pending job. These jobs are not in `mad_dash_queue_jobs_total`.
+- Every task runs to its end inside the scheduler: the duration is the one of the task,
+  and `mad_dash_scheduler_last_dispatch_timestamp_seconds` does not exist.
+- `mad_dash_build_info` has `go` instead of `php`, and the usual `go_*` and `process_*`
+  are there too.
 
 ### Process activity and task completion
 
@@ -1205,6 +1224,11 @@ producing it is ~100 lines and a round of tests.
 ## Traces
 
 OpenTelemetry over **OTLP/HTTP (JSON)**, behind its own switch.
+
+The Go backend reads the standard variables of OpenTelemetry instead of the ones below:
+`OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_HEADERS`, `OTEL_SERVICE_NAME`, and
+`OTEL_TRACES_SAMPLER=parentbased_traceidratio` with `OTEL_TRACES_SAMPLER_ARG=0.05`.
+Without an endpoint nothing is sent, and without a sampler everything is.
 
 | Env | Default | Meaning |
 |---|---|---|
