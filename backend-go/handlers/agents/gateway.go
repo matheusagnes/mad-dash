@@ -20,6 +20,7 @@ import (
 
 	"app/access"
 	"app/api"
+	"app/engine/failure"
 	"app/engine/phpjson"
 	"app/models"
 	"app/tenant"
@@ -156,7 +157,7 @@ func use(r *web.Request, token *models.AgentToken, tool *tools.Tool, arguments j
 		// Before the role: asking an administrator would not help.
 		result = tools.Refuse(r, api.Fail(http.StatusForbidden, api.AuthForbidden,
 			fmt.Sprintf("This MCP token is not allowed to call `%s`. Its allowlist is set where the token was created, in Settings › MCP.", tool.Name),
-			map[string]string{"tool": tool.Name, "reason": "tool_not_allowed"}))
+			failure.Details("tool", tool.Name, "reason", "tool_not_allowed")))
 	}
 
 	call := &models.AgentCall{

@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/model"
 
 	"app/api"
+	"app/engine/failure"
 	"app/engine/rollup"
 	"app/engine/schedule"
 	"app/models"
@@ -106,7 +107,7 @@ func (m *Model) named(ctx context.Context, save func(context.Context) error) err
 }
 
 func refusedName(message, reason string) error {
-	return api.Fail(http.StatusUnprocessableEntity, api.RollupInvalid, message, map[string]string{"field": "name", "reason": reason})
+	return api.Fail(http.StatusUnprocessableEntity, api.RollupInvalid, message, failure.Details("field", "name", "reason", reason))
 }
 
 // check refuses a rollup that the model cannot have.
