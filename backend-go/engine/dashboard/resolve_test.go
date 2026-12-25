@@ -6,7 +6,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"app/engine/dashboard"
 	"app/engine/failure"
@@ -169,7 +168,7 @@ func TestResolve(t *testing.T) {
 	}
 	for name, test := range tests {
 		t.Run(name, func(t *testing.T) {
-			got, err := test.board.Resolve(first, with("a", "p", "q", "r"), test.access, test.sent, nil)
+			got, err := test.board.Resolve(first, with("a", "p", "q", "r"), test.access, test.sent)
 			if test.refused != "" {
 				if got := refusal(t, err); got != test.refused {
 					t.Errorf("refused with %q, want %q", got, test.refused)
@@ -190,12 +189,12 @@ func TestResolve(t *testing.T) {
 func TestWidgetsOutsideTheLayout(t *testing.T) {
 	dash := board([]dashboard.Filter{{Key: "a"}}, bindings{"a": param("p")})
 	locked := dashboard.Access{Locked: map[string]any{"a": "BR"}}
-	if got, err := dash.Resolve(second, with("p"), locked, dashboard.Sent{}, nil); err == nil {
+	if got, err := dash.Resolve(second, with("p"), locked, dashboard.Sent{}); err == nil {
 		t.Errorf("drawn with %v, without the lock", got.Params)
 	} else if got := refusal(t, err); got != "resource.not_found " {
 		t.Errorf("refused with %q", got)
 	}
-	if _, err := dash.Resolve(second, with("p"), dashboard.Access{Studio: true}, dashboard.Sent{}, nil); err != nil {
+	if _, err := dash.Resolve(second, with("p"), dashboard.Access{Studio: true}, dashboard.Sent{}); err != nil {
 		t.Errorf("a card that was just added: %v", err)
 	}
 }
@@ -239,7 +238,7 @@ func TestNobodyMovesWhatIsLocked(t *testing.T) {
 				for _, name := range subset(locks) {
 					access.Locked[name] = "lock " + name
 				}
-				before, err := dash.Resolve(first, w, access, dashboard.Sent{}, nil)
+				before, err := dash.Resolve(first, w, access, dashboard.Sent{})
 				if err != nil {
 					refusal(t, err)
 
@@ -249,7 +248,7 @@ func TestNobodyMovesWhatIsLocked(t *testing.T) {
 				if err != nil {
 					t.Fatalf("%v, but the widget was drawn", err)
 				}
-				after, err := dash.Resolve(first, w, access, dashboard.Sent{Filters: every, Params: every}, nil)
+				after, err := dash.Resolve(first, w, access, dashboard.Sent{Filters: every, Params: every})
 				if err != nil {
 					t.Fatalf("what somebody sent was mixed with what is fixed: %v", err)
 				}
@@ -342,14 +341,6 @@ func TestShown(t *testing.T) {
 }
 
 func TestConditions(t *testing.T) {
-	saoPaulo, err := time.LoadLocation("America/Sao_Paulo")
-	if err != nil {
-		t.Fatal(err)
-	}
-	newYork, err := time.LoadLocation("America/New_York")
-	if err != nil {
-		t.Fatal(err)
-	}
 	w := with()
 	w.Model = orders(t)
 	const (
@@ -361,7 +352,6 @@ func TestConditions(t *testing.T) {
 		field    string
 		op       string
 		value    any
-		zone     *time.Location
 		want     string
 	}{
 		"a value":                      {kind: text, field: "country", value: "BR' OR 1=1 --", want: `[{"field":"country","op":"=","value":"BR' OR 1=1 --"}]`},
@@ -377,13 +367,8 @@ func TestConditions(t *testing.T) {
 		"days without an end":          {kind: period, field: "day", value: "2025-01-01..", want: `[{"field":"day","op":">=","value":"2025-01-01"}]`},
 		"days without a start":         {kind: period, field: "day", value: []any{nil, "2025-01-31"}, want: `[{"field":"day","op":"<=","value":"2025-01-31"}]`},
 		"days without both":            {kind: period, field: "day", value: "..", want: `[]`},
-		"the last day is included":     {kind: period, field: "at", value: "2025-01-01..2025-01-31", want: `[{"field":"at","op":">=","value":"2025-01-01"},{"field":"at","op":"<","value":"2025-02-01"}]`},
-		"also when between is written": {kind: period, field: "at", op: "between", value: "2025-01-01..2025-01-31", want: `[{"field":"at","op":">=","value":"2025-01-01"},{"field":"at","op":"<","value":"2025-02-01"}]`},
-		"days begin in the zone":       {kind: period, field: "at", value: "2025-01-01..2025-01-31", zone: saoPaulo, want: `[{"field":"at","op":">=","value":"2025-01-01 03:00:00"},{"field":"at","op":"<","value":"2025-02-01 03:00:00"}]`},
-		"a day of 23 hours":            {kind: date, field: "at", value: "2025-03-09", zone: newYork, want: `[{"field":"at","op":">=","value":"2025-03-09 05:00:00"},{"field":"at","op":"<","value":"2025-03-10 04:00:00"}]`},
-		"a zone does not move a date":  {kind: period, field: "day", value: "2025-01-01..2025-01-01", zone: saoPaulo, want: `[{"field":"day","op":">=","value":"2025-01-01"},{"field":"day","op":"<=","value":"2025-01-01"}]`},
-		"one day of a datetime":        {kind: date, field: "at", value: "2025-01-15", want: `[{"field":"at","op":">=","value":"2025-01-15"},{"field":"at","op":"<","value":"2025-01-16"}]`},
-		"a moment is left alone":       {kind: period, field: "at", value: "2025-01-15 10:00..2025-01-15 11:00", zone: saoPaulo, want: `[{"field":"at","op":">=","value":"2025-01-15 10:00"},{"field":"at","op":"<=","value":"2025-01-15 11:00"}]`},
+		"also when between is written": {kind: period, field: "at", op: "between", value: "2025-01-01..2025-01-31", want: `[{"field":"at","op":">=","value":"2025-01-01"},{"field":"at","op":"<=","value":"2025-01-31"}]`},
+		"one day":                      {kind: date, field: "at", value: "2025-01-15", want: `[{"field":"at","op":"=","value":"2025-01-15"}]`},
 		"a day that does not exist":    {kind: period, field: "at", value: "2025-02-31..", want: `[{"field":"at","op":">=","value":"2025-02-31"}]`},
 	}
 	for name, test := range tests {
@@ -391,7 +376,7 @@ func TestConditions(t *testing.T) {
 			binding := field(test.field)
 			binding.Op = test.op
 			dash := board([]dashboard.Filter{{Key: "a", Type: test.kind, Multiple: test.multiple}}, bindings{"a": binding})
-			got, err := dash.Resolve(first, w, dashboard.Access{Studio: true}, dashboard.Sent{Filters: map[string]any{"a": test.value}}, test.zone)
+			got, err := dash.Resolve(first, w, dashboard.Access{Studio: true}, dashboard.Sent{Filters: map[string]any{"a": test.value}})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -401,12 +386,24 @@ func TestConditions(t *testing.T) {
 		})
 	}
 
-	dash := board([]dashboard.Filter{{Key: "a", Type: period}}, bindings{"a": field("day")})
+	// The days of a filter are the ones of the charts, also when they have 23 hours.
+	dash := board([]dashboard.Filter{{Key: "a", Type: period}}, bindings{"a": field("at")})
+	applied, err := dash.Resolve(first, w, dashboard.Access{Studio: true}, dashboard.Sent{Filters: map[string]any{"a": "2025-03-09..2025-03-09"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	query, err := sqlgen.Build(w.Model, sqlgen.Question{Dimensions: []sqlgen.Dimension{{Field: "country"}}, Filters: applied.Conditions}, "pgsql",
+		sqlgen.Options{MaxRows: 1, Rows: sqlgen.EveryRow, Timezone: "America/New_York"})
+	if want := []any{"2025-03-09 05:00:00+00", "2025-03-10 04:00:00+00"}; err != nil || !reflect.DeepEqual(query.Args, want) {
+		t.Errorf("got %+v, %v", query, err)
+	}
+
+	dash = board([]dashboard.Filter{{Key: "a", Type: period}}, bindings{"a": field("day")})
 	sent := dashboard.Sent{Filters: map[string]any{"a": "2025-01-01"}}
-	if _, err := dash.Resolve(first, w, dashboard.Access{Studio: true}, sent, nil); err == nil {
+	if _, err := dash.Resolve(first, w, dashboard.Access{Studio: true}, sent); err == nil {
 		t.Error("a period of one date was accepted")
 	}
-	if _, err := dash.Resolve(first, with(), dashboard.Access{Studio: true}, sent, nil); refusal(t, err) != "widget.invalid_spec " {
+	if _, err := dash.Resolve(first, with(), dashboard.Access{Studio: true}, sent); refusal(t, err) != "widget.invalid_spec " {
 		t.Errorf("a field of a SELECT: %v", err)
 	}
 }

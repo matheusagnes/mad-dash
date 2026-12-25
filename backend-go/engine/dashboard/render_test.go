@@ -436,7 +436,7 @@ func TestRecordedAnswers(t *testing.T) {
 			t.Skip("not a recorded widget")
 		}
 
-		applied, err := a.board.Resolve(a.ulid, w, a.access, a.sent, nil)
+		applied, err := a.board.Resolve(a.ulid, w, a.access, a.sent)
 		var columns []string
 		var rows [][]any
 		if err == nil {

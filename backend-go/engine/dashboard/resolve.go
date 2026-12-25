@@ -7,7 +7,6 @@ import (
 	"reflect"
 	"slices"
 	"strings"
-	"time"
 
 	"app/engine/failure"
 	"app/engine/model"
@@ -58,9 +57,8 @@ type Applied struct {
 }
 
 // Resolve decides the values one widget is asked with. The conditions and the destination
-// of each value come from the board, the values from whoever is allowed to give them. A
-// day begins at midnight in the zone, UTC when it is nil, and datetimes are stored in UTC.
-func (b *Board) Resolve(ulid string, w Widget, access Access, sent Sent, zone *time.Location) (*Applied, error) {
+// of each value come from the board, the values from whoever is allowed to give them.
+func (b *Board) Resolve(ulid string, w Widget, access Access, sent Sent) (*Applied, error) {
 	bindings, placed := b.Layout.bindings(ulid)
 	if !placed && !access.Studio {
 		// Its bindings are what carries a lock. In the studio, a card can be drawn before
@@ -103,7 +101,7 @@ func (b *Board) Resolve(ulid string, w Widget, access Access, sent Sent, zone *t
 		}
 
 		if to.param == "" {
-			conditions, err := filter.conditions(to.binding, value, w, zone)
+			conditions, err := filter.conditions(to.binding, value, w)
 			if err != nil {
 				return nil, err
 			}
