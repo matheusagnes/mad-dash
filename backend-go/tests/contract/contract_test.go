@@ -25,9 +25,13 @@ import (
 var variables = map[string]string{
 	"app.url":                                "APP_URL",
 	"auth.defaults.guard":                    "",
+	"demo.enabled":                           "MD_DEMO_MODE",
+	"demo.max_sessions":                      "MD_DEMO_MAX_SESSIONS",
+	"demo.starts_per_minute":                 "MD_DEMO_STARTS_PER_MINUTE",
 	"mad-dash.auth.registration_enabled":     "MD_REGISTRATION_ENABLED",
 	"mad-dash.notifications.studio_url":      "MD_STUDIO_URL",
 	"mad-dash.observability.metrics.enabled": "MD_METRICS_ENABLED",
+	"mad-dash.security.sqlite_root":          "",
 	"mad-dash.sso.button_label":              "",
 	"mad-dash.sso.client_id":                 "",
 	"mad-dash.sso.client_secret":             "",

@@ -18,7 +18,7 @@ import (
 // API holds the ported routes. Anything missing here is answered by PHP.
 func API(route *routing.Router, cfg *config.Config) {
 	route.Prefix("/v1").Name("v1.").Group(func(route *routing.Router) {
-		public(route.Middleware(access.Demo{Guests: true}))
+		public(route)
 
 		signedIn := route.Middleware(auth.Via(tokens.User), access.Demo{})
 		signedIn.Post("/auth/logout", accounts.Logout).Name("auth.logout")
@@ -29,9 +29,12 @@ func API(route *routing.Router, cfg *config.Config) {
 }
 
 func public(route *routing.Router) {
-	route.Get("/health", health.Show).Name("health")
-	route.Post("/auth/register", accounts.Register).Middleware(access.ThrottleSignIn{}).Name("auth.register")
-	route.Post("/auth/login", accounts.Login).Middleware(access.ThrottleSignIn{}).Name("auth.login")
+	demo := access.Demo{Guests: true}
+	route.Get("/health", health.Show).Middleware(demo).Name("health")
+
+	guessable := route.Middleware(access.ThrottleSignIn{}, demo)
+	guessable.Post("/auth/register", accounts.Register).Name("auth.register")
+	guessable.Post("/auth/login", accounts.Login).Name("auth.login")
 }
 
 // inside holds the routes that work in one organization. PATCH organizations/current is

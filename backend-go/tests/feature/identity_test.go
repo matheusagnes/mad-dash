@@ -184,6 +184,7 @@ func demonstration(t *testing.T) (*laraveltest.Client, tests.Person, *models.Dem
 
 func TestAVisitorOfTheDemonstrationStaysInside(t *testing.T) {
 	client, visitor, _ := demonstration(t)
+	credentials := map[string]any{"email": visitor.User.Email, "password": tests.Password}
 
 	client.Get("/api/v1/health").AssertOK()
 	if body := client.Get("/api/v1/auth/me").AssertOK().Body; !strings.Contains(body, `"demo":{"expiresAt":"`) {
@@ -194,6 +195,7 @@ func TestAVisitorOfTheDemonstrationStaysInside(t *testing.T) {
 	for name, response := range map[string]*webtest.Response{
 		"members": client.Get("/api/v1/organizations/members"),
 		"groups":  client.PostJSON("/api/v1/organizations/current/groups", map[string]any{"name": "x", "userIds": []string{}}),
+		"sign in": client.PostJSON("/api/v1/auth/login", credentials),
 	} {
 		t.Run(name, func(t *testing.T) {
 			refused(t, response, http.StatusForbidden, "auth.forbidden")
@@ -202,8 +204,7 @@ func TestAVisitorOfTheDemonstrationStaysInside(t *testing.T) {
 			}
 		})
 	}
-	refused(t, client.PostJSON("/api/v1/auth/login", map[string]any{"email": visitor.User.Email, "password": tests.Password}),
-		http.StatusUnauthorized, "auth.unauthenticated")
+	refused(t, client.WithToken("").PostJSON("/api/v1/auth/login", credentials), http.StatusUnauthorized, "auth.unauthenticated")
 
 	client.Travel(time.Hour)
 	response := client.Get("/api/v1/auth/me")

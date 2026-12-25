@@ -15,6 +15,7 @@ import (
 	"app/models"
 	"app/services"
 	"app/tenant"
+	"app/tokens"
 )
 
 // Demo keeps the visitors of a demonstration inside what it offers. It goes on every
@@ -48,6 +49,13 @@ func (m Demo) Handle(r *web.Request, next web.Next) *web.Response {
 	var user *models.User
 	if !m.Guests {
 		user = r.User[models.User]()
+	} else if enabled {
+		// A visitor who tries to sign in learns that it is not possible, not that the
+		// demonstration is over.
+		var err error
+		if user, err = tokens.User(r); err != nil {
+			return web.Fail(err)
+		}
 	}
 	if !enabled && (user == nil || user.DemoExpiresAt == nil) {
 		return next(r)
