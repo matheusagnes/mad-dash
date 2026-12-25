@@ -23,6 +23,11 @@ const (
 	InvalidDatasource = "datasource.invalid"
 	NotFound          = "resource.not_found"
 	NotPublished      = "dashboard.not_published"
+	InvalidRollup     = "rollup.invalid"
+	CopyNeedsParams   = "materialization.params_required"
+	CopyTooLarge      = "materialization.too_large"
+	CopyFailed        = "materialization.failed"
+	MetricUnavailable = "alert.metric_unavailable"
 )
 
 type Error struct {

@@ -58,7 +58,7 @@ func Build(data Data, spec Spec) (Block, error) {
 	if spec.Map == nil {
 		spec.Map = AutoMap(spec.Type, data.Columns)
 	}
-	b := &builder{Data: data, style: &spec.Style, header: Header{spec.Type}}
+	b := &builder{Data: data, style: &spec.Style, header: Header{Type: spec.Type}}
 	for _, emit := range spec.Emit {
 		if column := b.find(emit.From); column >= 0 {
 			b.emit = append(b.emit, emitted{column, emit.As})
@@ -96,7 +96,7 @@ func Build(data Data, spec Spec) (Block, error) {
 
 // NoResults takes the place of a chart when the filters leave nothing.
 func NoResults() *Callout {
-	return &Callout{Header{CalloutType}, "info", "No results for the current filters."}
+	return &Callout{Header{Type: CalloutType}, "info", "No results for the current filters."}
 }
 
 type builder struct {
@@ -202,15 +202,18 @@ func (b *builder) texts(column int) []string {
 
 // numbers has one for each row, zero where there is none, to stay aligned with the
 // labels. It is not ok when the column does not hold numbers.
-func (b *builder) numbers(column int) (numbers []float64, ok bool) {
+func (b *builder) numbers(column int) (numbers []float64, missing []int, ok bool) {
 	numbers = make([]float64, len(b.Rows))
 	for i, row := range b.Rows {
 		n, isNumber := number(row[column])
 		numbers[i] = n
+		if !isNumber {
+			missing = append(missing, i)
+		}
 		ok = ok || isNumber || row[column] == nil
 	}
 
-	return numbers, ok
+	return numbers, missing, ok
 }
 
 func (b *builder) kpis(m *widget.Map) (Block, error) {
@@ -253,6 +256,7 @@ func (b *builder) items(m *widget.Map) (Block, error) {
 	for i, row := range b.Rows {
 		n, ok := number(row[value])
 		if !ok {
+			b.header.Partial = true
 			continue
 		}
 		item := Item{Label: text(row[label]), Value: n, Color: widget.SafeColor(text(at(row, color)))}
@@ -330,6 +334,7 @@ func (b *builder) gaps(steps []Item, format *model.Format) []Gap {
 type series struct {
 	widget.Series
 	numbers []float64
+	missing []int
 	format  *model.Format
 }
 
@@ -340,13 +345,13 @@ func (b *builder) series(chosen []widget.Series) ([]series, error) {
 		if column < 0 {
 			return nil, nothing()
 		}
-		numbers, ok := b.numbers(column)
+		numbers, missing, ok := b.numbers(column)
 		if !ok {
 			continue
 		}
 		s.Name = cmp.Or(s.Name, s.Col)
 		s.Color = cmp.Or(s.Color, b.color(i), colorOf(s.Name))
-		all = append(all, series{s, numbers, b.format(column)})
+		all = append(all, series{s, numbers, missing, b.format(column)})
 	}
 	if len(all) == 0 {
 		return nil, nothing()
@@ -355,7 +360,9 @@ func (b *builder) series(chosen []widget.Series) ([]series, error) {
 	return all, nil
 }
 
-func (s *series) values() ValueSeries { return ValueSeries{s.Name, s.Color, s.numbers, s.format} }
+func (s *series) values() ValueSeries {
+	return ValueSeries{s.Name, s.Color, s.numbers, s.missing, s.format}
+}
 
 func (b *builder) bars(m *widget.Map) (Block, error) {
 	if m.LabelCol == "" || len(m.Series) == 0 {
@@ -388,7 +395,7 @@ func (b *builder) line(m *widget.Map) (Block, error) {
 	}
 	block := &Line{Header: b.header, XLabels: b.texts(x), Title: b.style.Title, Unit: b.style.Unit, K: b.everyKeys()}
 	for _, s := range all {
-		points := PointSeries{Name: s.Name, Color: s.Color, Points: s.numbers, Format: s.format}
+		points := PointSeries{Name: s.Name, Color: s.Color, Points: s.numbers, Missing: s.missing, Format: s.format}
 		if b.header.Type == widget.Line {
 			points.Dashed, points.Area = new(s.Dashed), new(s.Area)
 		}
@@ -434,7 +441,7 @@ func (b *builder) combo(m *widget.Map) (Block, error) {
 			block.Bars = append(block.Bars, s.values())
 		} else {
 			block.Lines = append(block.Lines, PointSeries{
-				Name: s.Name, Color: s.Color, Points: s.numbers, Dashed: new(s.Dashed), Format: s.format,
+				Name: s.Name, Color: s.Color, Points: s.numbers, Missing: s.missing, Dashed: new(s.Dashed), Format: s.format,
 			})
 		}
 	}
@@ -577,6 +584,7 @@ func (b *builder) progress(m *widget.Map) (Block, error) {
 	for _, row := range b.Rows {
 		n, ok := number(row[value])
 		if !ok {
+			block.Partial = true
 			continue
 		}
 		item := ProgressItem{Label: text(row[label]), Value: n, Max: cmp.Or(b.style.Max, b.style.Target), Sub: text(at(row, sub))}
@@ -635,7 +643,7 @@ func (b *builder) trend(m *widget.Map) (Block, error) {
 	if err != nil {
 		return nil, err
 	}
-	points, ok := b.numbers(value)
+	points, missing, ok := b.numbers(value)
 	if !ok {
 		return nil, nothing()
 	}
@@ -643,7 +651,7 @@ func (b *builder) trend(m *widget.Map) (Block, error) {
 	last := len(points) - 1
 	style := b.style
 	block := &Trend{
-		Header: b.header, Value: points[last], Points: points, XLabels: b.texts(x), Invert: style.Invert,
+		Header: b.header, Value: points[last], Points: points, Missing: missing, XLabels: b.texts(x), Invert: style.Invert,
 		Title: style.Title, Label: style.Label, Unit: style.Unit, Format: b.format(value),
 		Info: style.Info, Caption: style.Caption, Accent: style.Accent, Variant: style.Variant, Spark: style.Spark,
 	}

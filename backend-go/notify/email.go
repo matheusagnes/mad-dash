@@ -1,0 +1,53 @@
+package notify
+
+import (
+	"go.laravel.com/mail"
+
+	"app/mails"
+)
+
+func (w writer) email(m Message) mail.Mailable {
+	at := w.Moment(m.At)
+	switch m.Kind {
+	case Alert:
+		c := *m.Condition
+		alert := mails.WidgetAlert{
+			Subject: w.subject(m), Widget: line(m.Title), URL: m.URL, At: at,
+			Metric: c.Rule.Metric, Aggregation: w.aggregation(c.Rule.Aggregation),
+			Value: w.amount(c.Reading.Value, c.Rule.Aggregation), Condition: w.condition(c),
+		}
+		if len(m.Tables) > 0 {
+			alert.Table = new(w.table(m.Tables[0]))
+		}
+
+		return alert
+	case Check:
+		return mails.ChannelCheck{Subject: w.subject(m), URL: m.URL, At: at}
+	}
+
+	report := mails.DashboardReport{Subject: w.subject(m), Dashboard: line(m.Title), URL: m.URL, At: at, Notes: w.notes(m), Files: m.Files}
+	for _, table := range m.Tables {
+		report.Tables = append(report.Tables, w.table(table))
+	}
+	if r := m.Report; r != nil {
+		report.Insights = &mails.Insights{Summary: w.summary(r), Narrative: r.Narrative, Lines: w.findings(r), Reasons: w.reasons(r)}
+	}
+
+	return report
+}
+
+func (w writer) table(t Table) mails.Table {
+	table := mails.Table{Name: t.Name, Failed: t.Failed, Headers: t.Headers}
+	for _, row := range t.Rows {
+		table.Rows = append(table.Rows, w.cells(row))
+	}
+	shown, total := w.Exact(float64(len(t.Rows))), w.Exact(float64(t.Total))
+	switch {
+	case t.Partial && len(t.Rows) > 0:
+		table.More = w.text("The first :shown rows. There are more in the dashboard.", "shown", shown)
+	case t.Total > len(t.Rows):
+		table.More = w.text("Showing :shown of :total rows.", "shown", shown, "total", total)
+	}
+
+	return table
+}

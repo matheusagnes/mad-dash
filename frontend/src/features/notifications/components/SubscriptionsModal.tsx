@@ -47,8 +47,8 @@ import { RecipientsInput } from './RecipientsInput';
 
 const MAX_RECIPIENTS = 20;
 
-/** The server clamps above 28 — the picker never offers an impossible day. */
-const MONTH_DAYS = Array.from({ length: 28 }, (_, i) => i + 1);
+/** A shorter month uses its last day. */
+const MONTH_DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
 const WEEKDAYS = [0, 1, 2, 3, 4, 5, 6];
 
@@ -462,6 +462,9 @@ export function SubscriptionsModal({ open, onOpenChange, dashboardUlid }: Props)
                         </option>
                       ))}
                     </select>
+                    {form.monthday > 28 && (
+                      <p className="text-xs text-muted-foreground">{t('schedule.shorterMonth')}</p>
+                    )}
                   </div>
                 )}
 

@@ -1,0 +1,8 @@
+{{template "mails.base" .}}
+
+{{define "content"}}
+{{template "title" .Subject}}
+<p style="margin:8px 0 0;">{{__ "If you can read this, the channel is configured correctly."}}</p>
+{{template "small" .At}}
+{{template "button" (list .URL (__ "Open mad-dash"))}}
+{{end}}

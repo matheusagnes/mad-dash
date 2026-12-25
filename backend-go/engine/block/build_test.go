@@ -5,6 +5,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -139,6 +140,27 @@ func TestBlocks(t *testing.T) {
 		}
 		if got := marshal(t, block); string(got) != c.want {
 			t.Errorf("%s:\n got %s\nwant %s", name, got, c.want)
+		}
+	}
+}
+
+func TestWhatIsZeroOrLeftOutForLackOfANumberIsKnown(t *testing.T) {
+	data := answer("day:date n", []any{"2026-01-01", int64(1)}, []any{"2026-01-02", nil}, []any{"2026-01-03", int64(0)})
+	for kind, missing := range map[widget.Type]func(Block) bool{
+		widget.Line:   func(b Block) bool { return slices.Equal(b.(*Line).Series[0].Missing, []int{1}) },
+		widget.Bars:   func(b Block) bool { return slices.Equal(b.(*Bars).Series[0].Missing, []int{1}) },
+		widget.Trend:  func(b Block) bool { return slices.Equal(b.(*Trend).Missing, []int{1}) },
+		widget.Bar:    func(b Block) bool { return b.(*Bar).Partial },
+		widget.Donut:  func(b Block) bool { return b.(*Donut).Partial },
+		widget.Funnel: func(b Block) bool { return b.(*Funnel).Partial },
+		widget.Stages: func(b Block) bool { return b.(*Stages).Partial },
+		widget.Progress: func(b Block) bool {
+			return b.(*Progress).Partial
+		},
+	} {
+		block, err := Build(data, Spec{Type: kind})
+		if err != nil || !missing(block) {
+			t.Errorf("%s: got %+v %v", kind, block, err)
 		}
 	}
 }

@@ -20,7 +20,8 @@ did not already return. It is the same writer the digest attachments use
 (`src/shared/export/`), which is why it can live in the Tailwind-free shared bundle.
 
 Delivery for the first two happens on the **queue**, dispatched by the **scheduler** —
-both must be running. See [self-hosting](self-hosting.md#scheduled-tasks).
+both must be running. `mad-dash:check-alerts` and `mad-dash:send-subscriptions` do by
+hand what the scheduler does, and `--dry-run` only lists what they would queue. See [self-hosting](self-hosting.md#scheduled-tasks).
 
 ## Execution access and upgrades
 
@@ -137,21 +138,23 @@ widget names. **Review dashboard** helps investigate content issues, and **Revie
 delivery channels** opens the destination settings. Selected disabled channels stay
 visible in the edit form so they can be removed; they are not offered as new choices.
 
-**Last completed attempt** uses the existing `last_sent_at` scheduler watermark
-(`lastSentAt` in the API). The watermark still advances when channel fan-out returns
-only failures or skips, preserving the existing schedule/retry behavior. It is not
-a delivery receipt. An earlier preparation or inline-mail failure does not advance
-it. **Next scheduled time** is a calendar calculation, not proof that a scheduler
-or worker is healthy; paused schedules are explicitly labelled instead of showing
-that future time. An unpublished dashboard is filtered out by the dispatcher and
-may therefore have no new attempt record at all.
+**Last completed attempt** is `last_sent_at` (`lastSentAt` in the API), the watermark
+of the schedule. It is written *before* the first message leaves, in the transaction
+that also checks that no other worker took the same subscription, so two runs at the
+same time never send twice and a server that stops in the middle does not start over.
+When **nobody** received the message, the watermark is taken back and the next tick
+tries again, for up to two hours after the scheduled time; after that the subscription
+waits for its next date. When at least one destination received it, the others are not
+tried again: the status says `partial`. Alerts work the same way with their cooldown.
 
-An interrupted inline-mail call has unknown partial acceptance: no zero-success
-count is invented, and the existing worker retry can repeat a message already
-accepted. If the completion watermark write fails after fan-out, known acceptance
-counts are retained with reason `completion`. Concurrent queued attempts use a
-shared cache lock (360 seconds, with a 300-second job timeout). This serializes
-execution; it is not an exactly-once guarantee or a historical delivery log.
+A digest is not sent when none of its analyses could be drawn (reason `report`), when
+the dashboard is not published (`unpublished`) or when the person who saved it no
+longer has the access it needs (`access`). Those do not advance the watermark either.
+Access is checked again before each destination. **Next scheduled time** is a calendar
+calculation, not proof that a scheduler or worker is healthy.
+
+A monthly subscription can be on the 29th, 30th or 31st: in a shorter month it goes out
+on the last day.
 
 Saving a subscription clears its last delivery status. Run identifiers and
 configuration fingerprints prevent an older job or a job with changed destinations
@@ -541,30 +544,29 @@ administrative process before rolling back. It never silently changes their mean
     "url": "https://studio.example.com/widgets/01j…",
     "generatedAt": "2026-08-17T09:00:00+00:00",
     "metrics": [
-      { "label": "revenue", "value": 1234.5, "display": "1234.5", "aggregate": "sum" }
+      { "label": "revenue", "value": 1234.5, "display": "1,234.50", "aggregate": "sum" }
     ],
     "condition": {                      // alerts only; null otherwise
       "metric": "revenue",
       "operator": "gt",                 // gt | gte | lt | lte | eq
       "threshold": 1000,
       "value": 1234.5,
-      "display": "1234.5",
+      "display": "1,234.5",             // in the language of the organization, as every text here
       "aggregation": "max",             // first | max | min | sum | percent_change | age_hours
-      "text": "1234.5 > 1000"
+      "text": "1,234.5 > 1,000"
     },
     "tables": [
       {
         "name": "Receita por país",
         "headers": ["País", "Receita"],
-        "rows": [["BR", "1234.5"]],
+        "rows": [["BR", 1234.5]],       // null where there is nothing
         "total": 12,                    // rows BEFORE the cap
         "truncated": true,
         "error": null                   // set when that widget failed to render
       }
     ],
-    "notes": ["…"],                     // e.g. an attachment that did not fit
     "insights": {                       // insight.delivered only; null otherwise
-      "summary": "2 anomalias encontradas.",
+      "summary": "2 mudanças encontradas.",
       "narrative": "A receita caiu 31%…", // "" when no LLM key is configured
       "aiUsed": true,
       "seriesInspected": 4,
@@ -606,8 +608,8 @@ administrative process before rolling back. It never silently changes their mean
 ```
 
 Contract guarantees: `event` never changes meaning (new event types are new strings),
-every object is addressed by ULID so you can call back, all cell values are strings
-(numbers live in `metrics`), and **no SQL, credentials or connection details ever appear
+every object is addressed by ULID so you can call back, a number in a cell is a JSON
+number (or a string when it is an integer over 2^53, which many parsers round), and **no SQL, credentials or connection details ever appear
 in a payload** — blocks are already-rendered results.
 
 ### Verifying the signature
@@ -656,12 +658,10 @@ Two details that are easy to get wrong and matter:
 - **Take the freshness timestamp from the signed body, not from the header.** The header
   is a convenience mirror and is *not* covered by the signature, so a replayer can
   rewrite it. `sentAt` inside the body cannot be changed without breaking the HMAC.
-  mad-dash's own reference implementation
-  (`App\Services\Notifications\WebhookPayload::verify`) does exactly this, and a test
-  asserts an old body with a fresh header is rejected.
 
 Respond `2xx` as soon as you have accepted the delivery. Anything else is treated as a
-failure: `429` and `5xx` are retried with backoff, other `4xx` are not.
+failure: `429` and `5xx` are retried with backoff, other `4xx` are not. A redirect is not
+followed: save the final address.
 
 ---
 

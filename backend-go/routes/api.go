@@ -20,6 +20,7 @@ import (
 	"app/handlers/lineage"
 	"app/handlers/members"
 	"app/handlers/metadata"
+	"app/handlers/notifications"
 	"app/handlers/organizations"
 	"app/handlers/rowpolicies"
 	"app/handlers/search"
@@ -53,6 +54,7 @@ func API(route *routing.Router, cfg *config.Config) {
 		inside(member)
 		connections(member)
 		boards(member)
+		notices(member)
 		identity(member.Middleware(access.Role{Minimum: models.Admin}))
 
 		// Attempts count even when they are refused.
@@ -230,6 +232,35 @@ func boards(route *routing.Router) {
 		route.Get("/verifications/{type}/{ulid}", governance.ShowVerification).Name("verifications.show")
 		admin.Put("/verifications/{type}/{ulid}", governance.Verify).Name("verifications.store")
 		admin.Delete("/verifications/{type}/{ulid}", governance.Unverify).Name("verifications.destroy")
+	})
+}
+
+// notices holds who is told of what.
+func notices(route *routing.Router) {
+	route.Prefix("/notification-channels").Name("notification-channels.").Group(func(route *routing.Router) {
+		admin := route.Middleware(access.Role{Minimum: models.Admin})
+		route.Get("/", notifications.IndexChannels).Name("index")
+		admin.Post("/", notifications.StoreChannel).Name("store")
+		admin.Patch("/{channel}", notifications.UpdateChannel).Name("update")
+		admin.Delete("/{channel}", notifications.DestroyChannel).Name("destroy")
+		route.Middleware(access.ThrottleConnectionTests{}, access.Role{Minimum: models.Admin}).
+			Post("/{channel}/test", notifications.TestChannel).Name("test")
+	})
+	route.Prefix("/widgets/{widget}/alerts").Name("widgets.alerts.").Group(func(route *routing.Router) {
+		editor := route.Middleware(access.Role{Minimum: models.Editor})
+		route.Get("/", notifications.IndexAlerts).Name("index")
+		editor.Post("/", notifications.StoreAlert).Name("store")
+		route.Middleware(access.ThrottleRenders{}, access.Role{Minimum: models.Editor}).
+			Post("/preview", notifications.PreviewAlert).Name("preview")
+		editor.Patch("/{alert}", notifications.UpdateAlert).Name("update")
+		editor.Delete("/{alert}", notifications.DestroyAlert).Name("destroy")
+	})
+	route.Prefix("/dashboards/{dashboard}/subscriptions").Name("dashboards.subscriptions.").Group(func(route *routing.Router) {
+		editor := route.Middleware(access.Role{Minimum: models.Editor})
+		route.Get("/", notifications.IndexSubscriptions).Name("index")
+		editor.Post("/", notifications.StoreSubscription).Name("store")
+		editor.Patch("/{subscription}", notifications.UpdateSubscription).Name("update")
+		editor.Delete("/{subscription}", notifications.DestroySubscription).Name("destroy")
 	})
 }
 

@@ -4,7 +4,10 @@ package tests
 import (
 	"context"
 	"crypto/rand"
+	"errors"
 	"io"
+	"net"
+	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -19,6 +22,7 @@ import (
 	"go.laravel.com/laraveltest"
 
 	"app/bootstrap"
+	"app/services"
 )
 
 // Server is the PostgreSQL server the tests use, or "" for SQLite. The user has to be
@@ -34,15 +38,32 @@ func New(t testing.TB, variables map[string]string) *laraveltest.Client {
 	if err != nil {
 		t.Fatal(err)
 	}
+	database := ""
 	if Server() != "" {
-		return laraveltest.New(t, options(clone(t, empty.name), variables))
+		database = clone(t, empty.name)
+	} else {
+		path := filepath.Join(t.TempDir(), "app.sqlite")
+		if err := os.WriteFile(path, empty.file, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		database = "sqlite:" + path
 	}
-	path := filepath.Join(t.TempDir(), "app.sqlite")
-	if err := os.WriteFile(path, empty.file, 0o600); err != nil {
-		t.Fatal(err)
+	client := laraveltest.New(t, options(database, variables))
+	in := services.From(client.Context())
+	in.Sender = in.Sender.Through(func(next http.RoundTripper) http.RoundTripper { return inside{next} })
+
+	return client
+}
+
+// inside keeps the messages of a test in this machine.
+type inside struct{ next http.RoundTripper }
+
+func (i inside) RoundTrip(r *http.Request) (*http.Response, error) {
+	if ip := net.ParseIP(r.URL.Hostname()); ip == nil || !ip.IsLoopback() {
+		return nil, errors.New("a test tried to reach " + r.URL.Hostname())
 	}
 
-	return laraveltest.New(t, options("sqlite:"+path, variables))
+	return i.next.RoundTrip(r)
 }
 
 func options(database string, variables map[string]string) laravel.Options {

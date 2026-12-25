@@ -51,6 +51,8 @@ The rewrite of `../backend` (PHP), in progress. Plan and reasons:
   the people of an organization, and the only way it changes them.
 - `sources/`: the only door to the databases of the customers. It applies the limits, the
   SQL and network guards, and the history.
+- `deliveries/`: alerts and subscriptions: who is due, with whose access each one is drawn,
+  and that nothing is sent twice. `notify/`: what a message says in each channel.
 - `mails/`, `resources/views/mails/`: the emails. `smtp/` delivers them.
 - `input/`, `api/`: what comes in and what goes out, in the shapes of PHP.
 - `engine/`: SQL, semantic layer, transports, guards, charts.
