@@ -20,6 +20,10 @@ const (
 	Forbidden         = "auth.forbidden"
 	SQLForbidden      = "sql.forbidden"
 	InvalidDatasource = "datasource.invalid"
+	InvalidRollup     = "rollup.invalid"
+	CopyNeedsParams   = "materialization.params_required"
+	CopyTooLarge      = "materialization.too_large"
+	CopyFailed        = "materialization.failed"
 )
 
 type Error struct {
