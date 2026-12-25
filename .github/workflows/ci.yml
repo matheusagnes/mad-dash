@@ -115,7 +115,13 @@ jobs:
         if: matrix.database == 'sqlite'
       - run: go test ./tests/contract
         if: matrix.database == 'sqlite'
-      - run: go test ./tests/... ./engine/transport ./engine/sqltext ./engine/sqlgen
+      # Each test has a database of its own, which nobody needs after a power cut.
+      - name: Let PostgreSQL not wait for the disk
+        if: matrix.database == 'postgres'
+        run: |
+          docker exec ${{ job.services.postgres.id }} psql -U postgres -c "ALTER SYSTEM SET fsync = off" \
+            -c "ALTER SYSTEM SET full_page_writes = off" -c "ALTER SYSTEM SET synchronous_commit = off" -c "SELECT pg_reload_conf()"
+      - run: go test -timeout 20m ./tests/... ./engine/transport ./engine/sqltext ./engine/sqlgen
         if: matrix.database == 'postgres'
         env:
           MD_TEST_POSTGRES: postgres://postgres:secret@127.0.0.1:5432/postgres?sslmode=disable
