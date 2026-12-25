@@ -7,8 +7,10 @@ import (
 
 	"app/access"
 	"app/handlers/accounts"
+	"app/handlers/collections"
 	"app/handlers/datasets"
 	"app/handlers/datasources"
+	"app/handlers/governance"
 	"app/handlers/grants"
 	"app/handlers/groups"
 	"app/handlers/health"
@@ -41,6 +43,7 @@ func API(route *routing.Router, cfg *config.Config) {
 		member := signedIn.Middleware(access.Organization{})
 		inside(member)
 		connections(member)
+		boards(member)
 		identity(member.Middleware(access.Role{Minimum: models.Admin}))
 
 		// Attempts count even when they are refused.
@@ -52,7 +55,6 @@ func API(route *routing.Router, cfg *config.Config) {
 
 // connections holds the routes about data sources, and about who has access to what.
 func connections(route *routing.Router) {
-	editor := route.Middleware(access.Role{Minimum: models.Editor})
 	route.Prefix("/datasources").Name("datasources.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Role{Minimum: models.Editor})
 		route.Get("/", datasources.Index).Name("index")
@@ -101,8 +103,36 @@ func connections(route *routing.Router) {
 		editor.Patch("/{ulid}", snippets.Update).Name("update")
 		editor.Delete("/{ulid}", snippets.Destroy).Name("destroy")
 	})
-	editor.Get("/collections/{ulid}/access", grants.ShowCollection).Name("collections.access.show")
-	editor.Put("/collections/{ulid}/access", grants.UpdateCollection).Name("collections.access.update")
+}
+
+// boards holds the routes about what people look at.
+func boards(route *routing.Router) {
+	route.Prefix("/collections").Name("collections.").Group(func(route *routing.Router) {
+		editor := route.Middleware(access.Role{Minimum: models.Editor})
+		route.Get("/", collections.Index).Name("index")
+		editor.Post("/", collections.Store).Name("store")
+		route.Get("/{ulid}", collections.Show).Name("show")
+		editor.Patch("/{ulid}", collections.Update).Name("update")
+		route.Middleware(access.Role{Minimum: models.Admin}).Delete("/{ulid}", collections.Destroy).Name("destroy")
+		editor.Get("/{ulid}/access", grants.ShowCollection).Name("access.show")
+		editor.Put("/{ulid}/access", grants.UpdateCollection).Name("access.update")
+	})
+	route.Prefix("/governance").Name("governance.").Group(func(route *routing.Router) {
+		editor := route.Middleware(access.Role{Minimum: models.Editor})
+		admin := route.Middleware(access.Role{Minimum: models.Admin})
+		route.Get("/home", governance.Home).Name("home")
+		route.Get("/recents", governance.IndexRecents).Name("recents.index")
+		route.Get("/favorites", governance.IndexFavorites).Name("favorites.index")
+		route.Put("/favorites/{type}/{ulid}", governance.Star).Name("favorites.store")
+		route.Delete("/favorites/{type}/{ulid}", governance.Unstar).Name("favorites.destroy")
+		route.Get("/pins", governance.IndexPins).Name("pins.index")
+		editor.Post("/pins/order", governance.Order).Name("pins.reorder")
+		editor.Put("/pins/{type}/{ulid}", governance.Pin).Name("pins.store")
+		editor.Delete("/pins/{type}/{ulid}", governance.Unpin).Name("pins.destroy")
+		route.Get("/verifications/{type}/{ulid}", governance.ShowVerification).Name("verifications.show")
+		admin.Put("/verifications/{type}/{ulid}", governance.Verify).Name("verifications.store")
+		admin.Delete("/verifications/{type}/{ulid}", governance.Unverify).Name("verifications.destroy")
+	})
 }
 
 // identity holds the settings of who may enter at all, which only administrators see.

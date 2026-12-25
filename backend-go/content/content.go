@@ -20,24 +20,47 @@ import (
 
 // Query reads the content that the member may know of.
 func Query[M any](ctx context.Context, may *permissions.Permissions) *model.Builder[M] {
-	query := permissions.Except(tenant.Query[M](ctx), may, models.CollectionSubject, "collection_id")
+	query := tenant.Query[M](ctx)
+	var row M
+	switch any(row).(type) {
+	case models.Collection:
+		return permissions.Except(query, may, models.CollectionSubject, "id")
+	case models.Dashboard: // each of its widgets has a data source, checked when it is read
+	default:
+		query = permissions.Except(query, may, models.DataSourceSubject, "data_source_id")
+	}
 
-	return permissions.Except(query, may, models.DataSourceSubject, "data_source_id")
+	return permissions.Except(query, may, models.CollectionSubject, "collection_id")
 }
 
-// List is a page of the content, last changed first, narrowed as the query string asks.
-func List[M any](r *web.Request, may *permissions.Permissions, kind models.Kind) (*pagination.Paginator[M], error) {
+// Find reads one by its ULID, of the ones the member may know of.
+func Find[M any](ctx context.Context, may *permissions.Permissions, ulid string) (*M, error) {
+	found, err := Query[M](ctx, may).WhereEq("ulid", ulid).First(ctx)
+
+	return &found, err
+}
+
+// LastChanged is the order of most lists.
+func LastChanged[M any](_ input.Data, query *model.Builder[M]) *model.Builder[M] {
+	return query.OrderByDesc("updated_at").OrderByDesc("id")
+}
+
+// List is a page of the content, narrowed as the query string asks. Arrange gives the
+// order, and may narrow it more by the fields that only this kind has.
+func List[M any](r *web.Request, may *permissions.Permissions, kind models.Kind,
+	arrange func(input.Data, *model.Builder[M]) *model.Builder[M], more ...input.Field,
+) (*pagination.Paginator[M], error) {
 	data, err := input.Read(r)
 	if err != nil {
 		return nil, err
 	}
-	data, err = data.Validate(r,
-		input.F("search", "sometimes|string|max:255"),
+	data, err = data.Validate(r, append(more,
+		input.F("search", "sometimes|nullable|string|max:255"),
 		input.F("perPage", "sometimes|integer|between:1,100"),
 		input.F("collection", "sometimes|nullable|string|max:26"),
 		input.F("favorite", "sometimes|boolean"),
 		input.F("verified", "sometimes|boolean"),
-	)
+	)...)
 	if err != nil {
 		return nil, err
 	}
@@ -48,19 +71,16 @@ func List[M any](r *web.Request, may *permissions.Permissions, kind models.Kind)
 	case "none":
 		query = query.WhereNull("collection_id")
 	default:
-		found, err := tenant.Query[models.Collection](r).WhereEq("ulid", collection).First(r)
+		found, err := Find[models.Collection](r, may, collection)
 		if err != nil {
 			return nil, err
-		}
-		if !may.See(models.CollectionSubject, found.ID) {
-			return nil, api.NotFound()
 		}
 		query = query.WhereEq("collection_id", found.ID)
 	}
 	if data.Bool("favorite") {
 		query = query.WhereIn("id", starred(r, kind).Select("subject_id"))
 	}
-	if data.Bool("verified") {
+	if kind.Verifiable() && data.Bool("verified") {
 		query = query.WhereNotNull("verified_at").WhereNull("verification_revoked_at")
 	}
 	size := 25
@@ -68,7 +88,7 @@ func List[M any](r *web.Request, may *permissions.Permissions, kind models.Kind)
 		size = int(*n)
 	}
 
-	return query.OrderByDesc("updated_at").OrderByDesc("id").Paginate(r, r.Page(size))
+	return arrange(data, query).Paginate(r, r.Page(size))
 }
 
 func starred(ctx context.Context, kind models.Kind) *db.Query {
@@ -85,14 +105,18 @@ type Item struct {
 	models.Verification
 }
 
-// Details are shown with any content.
+// Details are shown with content. Each kind embeds the parts it has.
 type Details struct {
-	Permissions  models.Abilities `json:"permissions"`
-	DataSource   *Source          `json:"dataSource"` // nil when it was deleted
-	Collection   *Collection      `json:"collection"`
-	Verification *Badge           `json:"verification"`
-	Favorite     bool             `json:"favorite"` // of who asks
-	Pinned       bool             `json:"pinned"`
+	Marks
+	Permissions  models.Abilities
+	DataSource   *Source // nil when it was deleted
+	Collection   *Collection
+	Verification *Badge
+}
+
+type Marks struct {
+	Favorite bool `json:"favorite"` // of who asks
+	Pinned   bool `json:"pinned"`
 }
 
 type Source struct {
@@ -159,8 +183,7 @@ func Describe(ctx context.Context, may *permissions.Permissions, kind models.Kin
 	for i, item := range items {
 		described[i] = Details{
 			Permissions: models.Abilities{Edit: may.EditContent(item.Place)},
-			Favorite:    favorites[item.ID],
-			Pinned:      pins[item.ID],
+			Marks:       Marks{favorites[item.ID], pins[item.ID]},
 		}
 		if source := find(dataSources, item.Source); source != nil {
 			described[i].DataSource = &Source{source.ULID, source.Name, source.Engine}

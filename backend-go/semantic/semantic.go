@@ -65,17 +65,12 @@ func store(dataset *models.Dataset, checked enginemodel.Definition) error {
 // changes.
 func Create(ctx context.Context, dataset *models.Dataset) error {
 	dataset.Status = "draft"
-	for attempt := 1; ; attempt++ {
-		slug, err := tenant.Slug(ctx, "datasets", dataset.Name, "dataset")
-		if err != nil {
-			return err
-		}
+
+	return tenant.CreateWithSlug(ctx, "datasets", dataset.Name, "dataset", func(slug string) error {
 		dataset.Slug = slug
-		// Somebody else may have taken the slug in the meantime.
-		if err := insert(ctx, dataset); attempt == 3 || !db.IsUniqueViolation(err) {
-			return err
-		}
-	}
+
+		return insert(ctx, dataset)
+	})
 }
 
 func insert(ctx context.Context, dataset *models.Dataset) error {

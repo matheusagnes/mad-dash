@@ -49,6 +49,8 @@ var variables = map[string]string{
 
 // better lists the cases where Go does not repeat PHP on purpose, and why.
 var better = map[string]string{
+	"Feature/GovernanceTest/test-a-widget-cannot-be-verified-7dad6f-01":                                                     "PHP did not say what was wrong",
+	"Feature/GovernanceTest/test-a-scope-refuses-more-pins-than-it-can-show-9bae7e-13":                                      "PHP did not say what was wrong",
 	"Feature/ClickHouseDataSourceTest/test-test-connection-pings-version-and-then-select-one-c1abc0-01":                     "PHP went on after a host that does not exist, because the test answered for the server",
 	"Feature/DataSourceTest/test-test-endpoint-returns-steps-for-sqlite-fixture-88784d-01":                                  "PHP forgot who tested a connection",
 	"Feature/ConnectionTestErrorTest/test-a-working-connector-is-unchanged-3a28b1-01":                                       "PHP forgot who tested a connection",
