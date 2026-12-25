@@ -1,6 +1,7 @@
 package params
 
 import (
+	"database/sql"
 	"encoding/json/v2"
 	"maps"
 	"reflect"
@@ -65,7 +66,7 @@ func TestEveryRecordedBinding(t *testing.T) {
 
 func TestEveryRecordedClickHouseStatement(t *testing.T) {
 	reference.Each(t, "NamedParamBinder.toClickHouse", func(t *testing.T, c reference.Case) {
-		sql := text(t, c, "sql")
+		query := text(t, c, "sql")
 		var positional []any
 		named := map[string]any{}
 		for key, value := range phpjson.Entries(decode(t, c.In["params"])) {
@@ -75,17 +76,17 @@ func TestEveryRecordedClickHouseStatement(t *testing.T) {
 				named[key] = value
 			}
 		}
-		native, encoded, err := ClickHouse(sql, positional, named)
+		native, args, err := ClickHouse(query, positional, named)
 		if err != nil {
 			t.Fatal(err)
 		}
 		want := decode(t, c.Out).([]any)
-		equal(t, sql, native, want[0])
+		equal(t, query, native, want[0])
 		values := map[string]any{}
-		for name, value := range encoded {
-			values[name] = value
+		for _, arg := range args {
+			values[arg.(sql.NamedArg).Name] = arg.(sql.NamedArg).Value
 		}
-		equal(t, sql, values, maps.Collect(phpjson.Entries(want[1])))
+		equal(t, query, values, maps.Collect(phpjson.Entries(want[1])))
 	})
 	for i, function := range []string{"NamedParamBinder.clickHouseType", "NamedParamBinder.clickHouseValue"} {
 		reference.Each(t, function, func(t *testing.T, c reference.Case) {
@@ -100,10 +101,10 @@ func TestEveryRecordedClickHouseStatement(t *testing.T) {
 }
 
 func TestClickHouseReadsBackTheTextThatWasSent(t *testing.T) {
-	_, encoded, err := ClickHouse("SELECT ?, ?, ?", []any{"C:\\new\tfile\n", `\N`, false}, nil)
-	want := map[string]string{"md_p0": `C:\\new\tfile\n`, "md_p1": `\\N`, "md_p2": "0"}
-	if err != nil || !maps.Equal(encoded, want) {
-		t.Errorf("got %q, want %q (%v)", encoded, want, err)
+	_, args, err := ClickHouse("SELECT :b, ?, ?, ?, :b", []any{"C:\\new\tfile\n", `\N`, false}, map[string]any{"b": 1.5})
+	want := []any{sql.Named("b", "1.5"), sql.Named("md_p0", `C:\\new\tfile\n`), sql.Named("md_p1", `\\N`), sql.Named("md_p2", "0")}
+	if err != nil || !reflect.DeepEqual(args, want) {
+		t.Errorf("got %v, want %v (%v)", args, want, err)
 	}
 	if _, _, err := ClickHouse("SELECT ?", []any{[]any{1}}, nil); err == nil {
 		t.Error("a list was accepted")
@@ -219,14 +220,15 @@ func FuzzEveryNameBecomesOneMarker(f *testing.F) {
 
 func FuzzClickHouse(f *testing.F) {
 	f.Add("SELECT ?, :a, '?' FROM t -- ?", "x\\\t")
-	f.Fuzz(func(t *testing.T, sql, value string) {
-		native, encoded, err := ClickHouse(sql, []any{value}, map[string]any{"a": value})
+	f.Fuzz(func(t *testing.T, query, value string) {
+		native, args, err := ClickHouse(query, []any{value}, map[string]any{"a": value})
 		if err != nil {
 			return
 		}
-		for name, text := range encoded {
-			if !strings.Contains(native, "{"+name+":") || strings.ContainsAny(text, "\t\n\x00") {
-				t.Fatalf("%q: %q with %q", sql, native, encoded)
+		for _, arg := range args {
+			named := arg.(sql.NamedArg)
+			if !strings.Contains(native, "{"+named.Name+":") || strings.ContainsAny(named.Value.(string), "\t\n\x00") {
+				t.Fatalf("%q: %q with %v", query, native, args)
 			}
 		}
 	})

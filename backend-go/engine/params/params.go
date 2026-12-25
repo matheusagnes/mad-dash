@@ -3,6 +3,7 @@
 package params
 
 import (
+	"database/sql"
 	"fmt"
 	"regexp"
 	"slices"
@@ -70,24 +71,28 @@ func Native(sql, engine string, arguments int) (string, error) {
 	return native, nil
 }
 
-// ClickHouse turns ? and :name into {name:Type} markers, and values into the text the
-// server reads back with that type.
-func ClickHouse(sql string, positional []any, named map[string]any) (string, map[string]string, error) {
-	const engine = "clickhouse"
-	encoded := map[string]string{}
+// ClickHouse turns ? and :name into {name:Type} markers. The arguments are a sql.NamedArg
+// for each one, with the text the server reads back as that type.
+func ClickHouse(query string, positional []any, named map[string]any) (string, []any, error) {
+	var args []any
+	written := map[string]string{} // the marker of each name
 	var failed error
 	add := func(name string, value any) string {
+		if marker, ok := written[name]; ok {
+			return marker
+		}
 		kind, text, err := clickHouseValue(value)
 		if err != nil {
 			failed = err
 		}
-		encoded[name] = text
+		args = append(args, sql.Named(name, text))
+		written[name] = "{" + name + ":" + kind + "}"
 
-		return "{" + name + ":" + kind + "}"
+		return written[name]
 	}
 
 	count := 0
-	native, err := rewrite(sql, engine,
+	native, err := rewrite(query, "clickhouse",
 		func(name string) string { return add(name, named[name]) },
 		func() string {
 			count++
@@ -106,7 +111,7 @@ func ClickHouse(sql string, positional []any, named map[string]any) (string, map
 		return "", nil, fmt.Errorf("params: the SQL has %d markers for %d values", count, len(positional))
 	}
 
-	return native, encoded, nil
+	return native, args, nil
 }
 
 // The server undoes these escapes in the value of a parameter.
