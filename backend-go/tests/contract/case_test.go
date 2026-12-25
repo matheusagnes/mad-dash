@@ -134,7 +134,7 @@ var (
 	wrapped  = regexp.MustCompile(`SELECT \* FROM \((.*?)\\n\) AS __md LIMIT (\d+)`)
 	// PHP wrote an object with nothing in it as a list, and kept what a widget does not say.
 	empty    = regexp.MustCompile(`"(readerNotes|datasets)":\[\]`)
-	unsaid   = regexp.MustCompile(`\\*"(?:default\\*":null|filters\\*":\[\]|orderBy\\*":\[\]|params\\*":\[\]|compact\\*":false|style\\*":(?:\{\}|\[\])),|,?\\*"(?:default\\*":null|filters\\*":\[\]|orderBy\\*":\[\]|params\\*":\[\]|compact\\*":false|style\\*":(?:\{\}|\[\]))`)
+	unsaid   = regexp.MustCompile(`\\*"(?:default\\*":null|filters\\*":\[\]|orderBy\\*":\[\]|params\\*":\[\]|map\\*":\[\]|compact\\*":false|style\\*":(?:\{\}|\[\])),|,?\\*"(?:default\\*":null|filters\\*":\[\]|orderBy\\*":\[\]|params\\*":\[\]|map\\*":\[\]|compact\\*":false|style\\*":(?:\{\}|\[\]))`)
 	explicit = regexp.MustCompile(`"kind":"widget",`)
 	// It left out the bars and slices without a label, with their values.
 	unlabeled = regexp.MustCompile(`\{"label":"","value":[^}]*\},|,?\{"label":"","value":[^}]*\}`)

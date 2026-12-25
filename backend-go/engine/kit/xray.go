@@ -96,8 +96,6 @@ func Xray(subject Subject, words XrayWords, limits XrayLimits) []Card {
 		}
 	}
 
-	// The rows close the dashboard, however many charts there are.
-	cards = cards[:min(len(cards), max(0, limits.Cards-1))]
 	question := sqlgen.Question{Limit: limits.SampleRows}
 	for _, field := range subject.Fields[:min(len(subject.Fields), 4)] {
 		question.Dimensions = append(question.Dimensions, sqlgen.Dimension{Field: field.Name})
@@ -115,7 +113,7 @@ func Xray(subject Subject, words XrayWords, limits XrayLimits) []Card {
 		add(columns, 5, spec(widget.Table, words.Sample, question, nil))
 	}
 
-	return cards
+	return cards[:min(len(cards), limits.Cards)]
 }
 
 func spec(kind widget.Type, title string, question sqlgen.Question, columns *widget.Map) widget.Spec {

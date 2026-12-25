@@ -23,6 +23,16 @@ func Preview(rows *RowScope, table, engine string, limit int) (*Query, error) {
 	return d.query(visible, rows, limit), nil
 }
 
+// AllOf is the SELECT that somebody would type to see a table. It leaves nobody's rows out.
+func AllOf(table, engine string) (string, error) {
+	d, every, err := visibleRows(EveryRow, table, engine)
+	if err != nil {
+		return "", err
+	}
+
+	return d.selection(every).sql, nil
+}
+
 // ProfileColumn is a column to count, and to find the limits of when it has an order.
 type ProfileColumn struct {
 	Name string

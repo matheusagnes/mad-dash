@@ -102,12 +102,16 @@ func TestAnXrayShowsWhatMattersFirst(t *testing.T) {
 
 func TestAnXrayOfLittle(t *testing.T) {
 	few := limits
-	few.Cards = 3
+	few.Breakdowns, few.TimeSeries = 0, 0
 	subject := shop()
 	subject.SampleSQL = "select * from shop"
 	cards := kit.Xray(subject, kit.XrayWords{}, few)
-	if got := saved(t, subject, cards); len(got) != 3 || cards[2].Spec.SQL != subject.SampleSQL || cards[2].Spec.Limit != 50 {
-		t.Errorf("with room for three: %q", got)
+	if got := saved(t, subject, cards); len(got) != 2 || cards[1].Spec.SQL != subject.SampleSQL || cards[1].Spec.Limit != 50 {
+		t.Errorf("without charts: %q", got)
+	}
+	few.Cards = 1
+	if cards := kit.Xray(subject, kit.XrayWords{}, few); len(cards) != 1 {
+		t.Errorf("with room for one: %v", cards)
 	}
 
 	words := kit.Subject{Fields: subject.Fields[9:10], Metrics: subject.Metrics[len(subject.Metrics)-1:]}

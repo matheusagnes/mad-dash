@@ -12,6 +12,7 @@ import (
 
 	"app/catalog"
 	"app/engine/block"
+	"app/engine/kit"
 	"app/engine/model"
 	"app/engine/network"
 	"app/oidc"
@@ -53,6 +54,7 @@ type Settings struct {
 	ImportRows      int          // MD_TIMELINES_IMPORT_MAX_ROWS
 	BrowseRows      int          // MD_BROWSE_PAGE_SIZE, tables in a page of "Explore data"
 	Probe           catalog.Limits
+	Xray            kit.XrayLimits
 	CopyAge         time.Duration // MD_MATERIALIZE_MAX_AGE_S, for how long the copy of a model answers
 
 	// For how long an answer is given again when nobody chose, at most, and when there is
@@ -114,6 +116,15 @@ func settings(env *config.Env) Settings {
 			RetryAfter:     time.Duration(env.Int("MD_BROWSE_PROFILE_FAILURE_TTL", 600)) * time.Second,
 			ForeignValues:  env.Int("MD_METADATA_FK_MAX_VALUES", 200),
 			ForeignTargets: env.Int("MD_METADATA_FK_MAX_TARGETS", 8),
+		},
+		Xray: kit.XrayLimits{
+			Cards:         env.Int("MD_XRAY_MAX_WIDGETS", 8),
+			Measures:      env.Int("MD_XRAY_MAX_MEASURES", 3),
+			TimeSeries:    env.Int("MD_XRAY_MAX_TIME_SERIES", 2),
+			Breakdowns:    env.Int("MD_XRAY_MAX_BREAKDOWNS", 3),
+			BreakdownRows: env.Int("MD_XRAY_BREAKDOWN_ROWS", 10),
+			SampleRows:    env.Int("MD_XRAY_SAMPLE_ROWS", 50),
+			Distinct:      int64(env.Int("MD_XRAY_MAX_DIMENSION_CARDINALITY", 50)),
 		},
 		CopyAge:    time.Duration(env.Int("MD_MATERIALIZE_MAX_AGE_S", 86400)) * time.Second,
 		RenderRows: env.Int("MD_RENDER_ROWS", 1000),

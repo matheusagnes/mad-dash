@@ -218,8 +218,7 @@ func TestAProfileThatFailsIsNotTriedOnEveryVisit(t *testing.T) {
 		t.Fatal(err)
 	}
 	runs(url+"&refresh=1", 1, "ok")
-	runs(url, 1, "ok") // and the failure is forgotten
-	runs(url, 0, "ok")
+	runs(url, 0, "ok") // the new one is kept, and the failure forgotten
 }
 
 func TestAModelFromATable(t *testing.T) {
