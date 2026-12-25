@@ -1,0 +1,230 @@
+// Package guard lets one read through and nothing else. It is the first fence, before
+// the read-only session, and the only one on BigQuery and Snowflake, which have no such
+// session.
+package guard
+
+import (
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+
+	"app/engine/failure"
+	"app/engine/phpjson"
+	"app/engine/sqltext"
+)
+
+// Verbs that change something and can come inside or after a query. They are refused as
+// bare words: a column of that name has to be quoted.
+var verbs = set("insert update delete drop alter truncate create grant revoke replace attach detach vacuum reindex")
+
+// These are functions too, and no statement has a parenthesis after them.
+var verbsAndFunctions = set("insert replace truncate")
+
+var engineVerbs = map[string]map[string]bool{
+	// SQL Server takes a second statement without a semicolon. All of these are
+	// reserved there, except the last line.
+	"sqlsrv": set(`exec execute merge backup restore kill shutdown dbcc reconfigure waitfor
+		bulk deny declare set print raiserror begin commit rollback save if while goto return
+		checkpoint revert open close deallocate writetext updatetext trigger
+		openquery openrowset opendatasource
+		receive conversation`),
+	"bigquery":  set("merge export unload"),
+	"snowflake": set("merge export unload procedure"),
+}
+
+// A verb the message names when it opens the statement.
+var statements = set("copy merge lock call pragma do handler shutdown exec execute load set")
+
+// Functions that wait, read files, write, open connections or run SQL given as a string.
+var functions = set(`sleep benchmark get_lock load_file sys_exec sys_eval
+	master_pos_wait source_pos_wait wait_for_executed_gtid_set
+	nextval setval set_config lowrite loread ts_stat ts_rewrite connectby
+	query_to_xml query_to_xmlschema query_to_xml_and_xmlschema
+	load_extension readfile writefile fts3_tokenizer
+	external_query`)
+
+var functionFamilies = []string{"dblink", "lo_", "crosstab", "system$"}
+
+// In PostgreSQL pg_ is the prefix of what administers the server. These only describe.
+var (
+	postgresReads        = set("pg_typeof pg_backend_pid pg_encoding_to_char pg_table_is_visible")
+	postgresReadFamilies = []string{"pg_get_", "pg_size_"}
+)
+
+// ClickHouse reaches files and other servers with table functions.
+var (
+	clickHouseFunctions = set(`sleepeachrow file filecluster url urlcluster gcs executable
+		mysql postgresql mongodb redis sqlite jdbc odbc hudi paimon ytsaurus arrowflight`)
+	clickHouseFamilies = []string{"remote", "cluster", "s3", "hdfs", "azureblobstorage", "deltalake", "iceberg"}
+)
+
+func set(words string) map[string]bool {
+	set := map[string]bool{}
+	for _, word := range strings.Fields(words) {
+		set[word] = true
+	}
+
+	return set
+}
+
+// Validate accepts one SELECT, or WITH ... SELECT, that a user wrote. With an engine
+// that is not known, it must be one for every engine.
+func Validate(sql, engine string) error {
+	if strings.TrimSpace(sql) == "" {
+		return refuse("empty", "", "SQL statement is empty.")
+	}
+
+	return inspect(sql, engine)
+}
+
+// AssertRead is checked by the transports of BigQuery and Snowflake on every statement,
+// generated or not. The words "read-only" make the error be shown as a lack of permission.
+func AssertRead(sql, engine string) error {
+	label := map[string]string{"bigquery": "BigQuery", "snowflake": "Snowflake"}[engine]
+	if label == "" {
+		return fmt.Errorf("guard: %q is not a warehouse", engine)
+	}
+	err := inspect(sql, engine)
+	if refused, ok := errors.AsType[*failure.Error](err); ok {
+		if reason := warehouseReason(refused.Details); reason != "" {
+			return fmt.Errorf("%s connections are read-only: %s.", label, reason)
+		}
+	}
+
+	return err
+}
+
+func warehouseReason(details *phpjson.Map) string {
+	reason, _ := details.Get("reason")
+	word, _ := details.Get("keyword")
+	keyword, _ := word.(string)
+	switch {
+	case reason == "empty":
+		return "the statement contains no executable code"
+	case reason == "multiple_statements":
+		return "only a single statement may be sent (multi-statement scripts are refused)"
+	case reason == "not_select", statements[keyword]:
+		return "only SELECT (or WITH … SELECT) statements are allowed"
+	case keyword != "":
+		return fmt.Sprintf("the keyword %q is not allowed", keyword)
+	}
+
+	return ""
+}
+
+func refuse(reason, keyword, message string, arguments ...any) error {
+	return failure.New(failure.SQLForbidden, fmt.Sprintf(message, arguments...),
+		failure.Details("reason", reason, "keyword", keyword))
+}
+
+func inspect(sql, engine string) error {
+	for _, dialect := range sqltext.Dialects(engine) {
+		pieces, err := dialect.Split(sql)
+		if err != nil {
+			return err
+		}
+		if err := inspectTokens(tokenize(pieces), engine); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+func inspectTokens(tokens []token, engine string) error {
+	if len(tokens) > 0 && tokens[len(tokens)-1].is(";") {
+		tokens = tokens[:len(tokens)-1]
+	}
+	if len(tokens) == 0 {
+		return refuse("empty", "", "SQL statement contains no executable code.")
+	}
+	if slices.ContainsFunc(tokens, func(t token) bool { return t.is(";") }) {
+		return refuse("multiple_statements", "", "Only a single SQL statement is allowed.")
+	}
+	first := tokens[0]
+	if first.kind == word && statements[first.lower] {
+		return refuse("forbidden_keyword", first.lower, "Statement %q is not allowed.", first.text)
+	}
+	if !first.is("select") && !first.is("with") {
+		return refuse("not_select", "", "Only SELECT (or WITH … SELECT) queries are allowed.")
+	}
+
+	depth := 0
+	for i := range tokens {
+		if err := inspectToken(tokens, i, engine); err != nil {
+			return err
+		}
+		switch {
+		case tokens[i].is("("):
+			depth++
+		case tokens[i].is(")"):
+			depth--
+		}
+		// Closing what is not open would end the query this one is put into.
+		if depth < 0 || depth > 0 && i == len(tokens)-1 {
+			return refuse("unbalanced_parentheses", "", "The parentheses do not match.")
+		}
+	}
+
+	return nil
+}
+
+func inspectToken(tokens []token, i int, engine string) error {
+	t := tokens[i]
+	at := func(offset int) token {
+		if i+offset < 0 || i+offset >= len(tokens) {
+			return token{}
+		}
+
+		return tokens[i+offset]
+	}
+	called := at(1).is("(")
+
+	if t.kind != word {
+		if t.kind == quoted && called && forbiddenFunction(t.lower, engine) {
+			return refuse("forbidden_keyword", t.lower, "Keyword %q is not allowed.", t.lower)
+		}
+
+		return nil
+	}
+
+	switch {
+	case at(-1).is("(") && at(-2).is("as") && (t.is("insert") || t.is("update") || t.is("delete") || t.is("merge")):
+		return refuse("dml_in_cte", t.lower, "Data-modifying CTE (%q) is not allowed.", t.text)
+	case verbs[t.lower] && !(called && verbsAndFunctions[t.lower]),
+		engineVerbs[engine][t.lower],
+		called && forbiddenFunction(t.lower, engine),
+		// Snowflake: SYSTEM$ABORT_SESSION(...)
+		t.is("system") && at(1).is("$"):
+		return refuse("forbidden_keyword", t.lower, "Keyword %q is not allowed.", t.lower)
+	case t.is("into") && (at(1).is("outfile") || at(1).is("dumpfile")):
+		return refuse("forbidden_pattern", "into "+at(1).lower, "\"INTO %s\" is not allowed.", at(1).text)
+	case t.is("into") && !(at(-1).is(".") && at(-2).kind != number):
+		return refuse("forbidden_pattern", "into", "\"INTO\" is not allowed.")
+	case t.is("u") && at(1).is("&") && at(2).kind == quoted && at(2).text[0] == '"' && (engine == "pgsql" || engine == ""):
+		return refuse("forbidden_pattern", "u&", "Names written as U&\"...\" are not allowed.")
+	case t.is("format") && engine == "clickhouse" && (at(1).kind == word || at(1).kind == quoted) &&
+		(at(2).kind == none || at(2).is("settings")):
+		// The transport reads the format it asked for.
+		return refuse("forbidden_pattern", "format",
+			"\"FORMAT %s\" is not allowed; the response format is fixed by mad-dash.", at(1).text)
+	}
+
+	return nil
+}
+
+func forbiddenFunction(name, engine string) bool {
+	hasPrefix := func(prefix string) bool { return strings.HasPrefix(name, prefix) }
+	switch {
+	case functions[name], slices.ContainsFunc(functionFamilies, hasPrefix):
+		return true
+	case engine == "clickhouse" && (clickHouseFunctions[name] || slices.ContainsFunc(clickHouseFamilies, hasPrefix)):
+		return true
+	case hasPrefix("pg_"):
+		return !postgresReads[name] && !strings.HasSuffix(name, "_size") && !slices.ContainsFunc(postgresReadFamilies, hasPrefix)
+	}
+
+	// An escape in a quoted name can spell any of the above.
+	return strings.Contains(name, `\`)
+}
