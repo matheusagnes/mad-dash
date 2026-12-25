@@ -90,6 +90,8 @@ func (c *recorded) fill(t *testing.T, ctx context.Context) error {
 		}
 	}
 
+	c.last = last
+
 	return setCounters(ctx, last)
 }
 
@@ -190,12 +192,13 @@ func rows(t *testing.T, ctx context.Context) map[string][]string {
 			t.Fatalf("%s: %v", table, err)
 		}
 		for _, text := range texts {
-			if documents[table] != nil {
+			if documents[table] != nil || copied[table] {
 				row, err := phpjson.Decode([]byte(text.Row))
 				if err != nil {
 					t.Fatal(err)
 				}
 				modern(t, table, row, phpjson.Canonical)
+				place(table, row.(*phpjson.Map))
 				written, err := plain(row)
 				if err != nil {
 					t.Fatal(err)

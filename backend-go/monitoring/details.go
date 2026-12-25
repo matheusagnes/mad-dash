@@ -62,7 +62,7 @@ func localUpdates(ctx context.Context, may *permissions.Permissions) ([]Detail, 
 	for i := range datasets {
 		d := &datasets[i]
 		at := permissions.Place{Collection: d.CollectionID, Source: &d.DataSourceID}
-		if signal := ofCopy(d, date.Now(ctx), services.From(ctx).Settings.CopyAge); signal != nil && may.SeeContent(at) {
+		if signal := ofCopy(d, date.Now(ctx), services.From(ctx).Settings.Copies.Age); signal != nil && may.SeeContent(at) {
 			all = append(all, Detail{d.ULID, d.ULID, d.Name, may.EditContent(at), *signal})
 		}
 	}

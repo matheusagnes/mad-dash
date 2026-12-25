@@ -119,7 +119,7 @@ func check(ctx context.Context, t *try[models.WidgetAlert], alert *models.Widget
 	drawing, err := card.Draw(owner.as(ctx), &boards.Request{
 		Access: dashboard.Access{Studio: true}, Origin: "render",
 		// How old the data is cannot come from an answer that was kept.
-		Fresh: rule.Aggregation == insight.AgeHours,
+		Fresh: rule.Aggregation == insight.AgeHours, Live: rule.Aggregation == insight.AgeHours,
 	})
 	if err != nil {
 		return nil, err

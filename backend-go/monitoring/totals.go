@@ -86,7 +86,7 @@ func Sum(ctx context.Context, organizations []int64) (map[int64]*Totals, error) 
 		return nil, err
 	}
 	for i := range datasets {
-		signal := ofCopy(&datasets[i], now, services.From(ctx).Settings.CopyAge)
+		signal := ofCopy(&datasets[i], now, services.From(ctx).Settings.Copies.Age)
 		if signal == nil {
 			continue
 		}

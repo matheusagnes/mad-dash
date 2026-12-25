@@ -20,6 +20,9 @@ func Schedule(ctx context.Context, s *schedule.Schedule) {
 	// missed is caught up.
 	s.Command((&CheckAlerts{}).Name()).EveryFifteenMinutes().OnOneRunner()
 	s.Command((&SendSubscriptions{}).Name()).EveryFifteenMinutes().OnOneRunner()
+	answersAhead(s)
+	// What is remembered of a source lasts longer than this.
+	s.Command((&SyncSchemas{}).Name()).EverySixHours().OnOneRunner()
 
 	// Not all at once, and when few people are around.
 	s.Command((&PruneUsage{}).Name()).DailyAt("00:00").OnOneRunner()

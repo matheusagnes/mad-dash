@@ -17,9 +17,11 @@ import (
 	"app/engine/model"
 	"app/engine/pivot"
 	"app/engine/result"
+	"app/engine/rollup"
 	"app/engine/sqlgen"
 	"app/engine/widget"
 	"app/models"
+	"app/prepared"
 	"app/semantic"
 	"app/services"
 	"app/sources"
@@ -122,7 +124,8 @@ type Request struct {
 	Sent      dashboard.Sent
 	Origin    string // for the history of queries: render, preview, embed or public
 	EmbedJTI  string // for it too
-	Fresh     bool   // with the numbers of now
+	Fresh     bool   // not with an answer that was kept
+	Live      bool   // with the numbers of now: not from a copy of the model either
 }
 
 // Drawing is a card with its numbers.
@@ -147,6 +150,14 @@ type Meta struct {
 	GeneratedAt *string  `json:"generatedAt"` // when the database answered
 	Warnings    []string `json:"warnings"`
 	*Joins
+	*Prepared
+}
+
+// Prepared is about a table that answered in place of the data source.
+type Prepared struct {
+	DataSource     string        `json:"dataSource"` // materialized, for the copy of the model, or rollup
+	Rollup         *rollup.Named `json:"rollup,omitzero"`
+	MaterializedAt *string       `json:"materializedAt"` // when its rows were read
 }
 
 // Joins are about the query of a model. FanoutSafe: no join repeats what a metric counts.
@@ -268,7 +279,7 @@ func (d *drawer) sql(ctx context.Context) (*Drawing, error) {
 		columns[i] = column(c)
 	}
 
-	return d.drawn(data, columns, answer, nil)
+	return d.drawn(data, columns, &answered{Answer: answer})
 }
 
 func (d *drawer) model(ctx context.Context) (*Drawing, error) {
@@ -276,17 +287,18 @@ func (d *drawer) model(ctx context.Context) (*Drawing, error) {
 	if err != nil {
 		return nil, err
 	}
-	query, answer, err := d.ask(ctx, func(options sqlgen.Options, values map[string]any) (*sqlgen.Query, error) {
+	answer, err := d.ask(ctx, d.rows(), func(options sqlgen.Options, values map[string]any) (*asked, error) {
 		filtered := question
 		filtered.Filters = append(widget.Filled(question.Filters, values), d.applied.Conditions...)
-		options.MaxRows = d.rows()
+		query, err := sqlgen.Build(d.Model, filtered, d.Source.Engine, options)
 
-		return sqlgen.Build(d.Model, filtered, d.Source.Engine, options)
+		return &asked{query: query, question: filtered}, err
 	})
 	if err != nil {
 		return nil, err
 	}
-	data := block.Data{Rows: answer.Rows, Columns: make([]block.Column, len(query.Columns))}
+	query := answer.query
+	data := block.Data{Rows: truths(answer.Rows, query.Columns), Columns: make([]block.Column, len(query.Columns))}
 	named := map[string]bool{}
 	for i, column := range query.Columns {
 		name := column.Ref
@@ -297,46 +309,81 @@ func (d *drawer) model(ctx context.Context) (*Drawing, error) {
 		data.Columns[i] = block.Column{Name: name, Type: result.Type(column.Type), Format: column.Format}
 	}
 
-	return d.drawn(data, query.Columns, answer, query)
+	return d.drawn(data, query.Columns, answer)
 }
 
 func (d *drawer) pivot(ctx context.Context) (*Drawing, error) {
 	var plan *pivot.Plan
-	query, answer, err := d.ask(ctx, func(options sqlgen.Options, values map[string]any) (*sqlgen.Query, error) {
+	answer, err := d.ask(ctx, d.settings.Pivot.Cells, func(options sqlgen.Options, values map[string]any) (*asked, error) {
 		table := *d.Spec.Pivot
 		table.Filters = append(widget.Filled(table.Filters, values), d.applied.Conditions...)
-		options.MaxRows = d.settings.Pivot.Cells
 		var err error
 		if plan, err = pivot.New(d.Model, table, d.Source.Engine, options); err != nil {
 			return nil, err
 		}
 
-		return plan.Query, nil
+		return &asked{plan.Query, plan.Question, plan.Weights}, nil
 	})
 	if err != nil {
 		return nil, err
 	}
+	query := answer.query
 	if answer.Truncated {
 		return nil, block.TooManyCells(query.Limit)
 	}
-	drawn, warnings, err := block.NewPivot(plan, answer.Rows, d.Spec.Display.Style.Title, d.emit, d.settings.Pivot)
+	drawn, warnings, err := block.NewPivot(plan, truths(answer.Rows, query.Columns), d.Spec.Display.Style.Title, d.emit, d.settings.Pivot)
 	if err != nil {
 		return nil, err
 	}
 	drawing := &Drawing{
-		Block: drawn, Columns: query.Columns[:plan.Rows+plan.Columns+len(plan.Measures)], Meta: metaOf(answer, query), Emit: d.emit,
+		Block: drawn, Columns: query.Columns[:plan.Rows+plan.Columns+len(plan.Measures)], Meta: metaOf(answer, d.request.Access.Studio), Emit: d.emit,
 	}
 	drawing.Meta.Warnings = append(drawing.Meta.Warnings, warnings...)
 
 	return drawing, nil
 }
 
-// ask runs the query of a model. The writer gets the values of the parameters of the
-// widget and of the ones in the SQL of the model, which its filters can use.
-func (d *drawer) ask(ctx context.Context, write func(sqlgen.Options, map[string]any) (*sqlgen.Query, error)) (query *sqlgen.Query, answer *sources.Answer, err error) {
-	options := sqlgen.Options{Now: date.Now(ctx)}
+// truths writes a yes or no in the same way whoever answered: some databases, and some
+// tables of the others, have a number for it. The rows may be in use by another request.
+func truths(rows [][]any, columns []sqlgen.Column) [][]any {
+	for i, column := range columns {
+		if column.Type != model.Boolean {
+			continue
+		}
+		written := make([][]any, len(rows))
+		for j, row := range rows {
+			written[j] = slices.Clone(row)
+			if number, ok := row[i].(int64); ok {
+				written[j][i] = number != 0
+			}
+		}
+		rows = written
+	}
+
+	return rows
+}
+
+// asked is what a card asks of its model. The question may use the extra metrics.
+type asked struct {
+	query    *sqlgen.Query
+	question sqlgen.Question
+	extra    []model.Metric
+}
+
+type answered struct {
+	*sources.Answer
+	query *sqlgen.Query  // for the data source, whoever answered; nil for a SELECT
+	from  *prepared.Used // nil when it was the data source
+}
+
+// ask gets the answer of a model, from a table made beforehand when one has it, or else
+// from the data source. The writer gets the values of the parameters of the widget and of
+// the ones in the SQL of the model, which its filters can use.
+func (d *drawer) ask(ctx context.Context, rows int, write func(sqlgen.Options, map[string]any) (*asked, error)) (*answered, error) {
+	options := sqlgen.Options{Now: date.Now(ctx), MaxRows: rows}
+	var err error
 	if options.Params, err = sqlgen.ResolveParams(d.Model, d.applied.Params); err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	if chosen := tenant.Organization(ctx).Timezone; chosen != nil {
 		options.Timezone = *chosen
@@ -344,18 +391,36 @@ func (d *drawer) ask(ctx context.Context, write func(sqlgen.Options, map[string]
 	values := maps.Clone(d.values)
 	maps.Copy(values, options.Params)
 
-	answer, err = services.From(ctx).Databases.Read(ctx, d.Source, d.origin, d.keep,
+	if d.Dataset != nil && !d.request.Live {
+		all := options
+		all.Rows = sqlgen.EveryRow
+		if asked, err := write(all, values); err == nil { // or the source says why not
+			model := &prepared.Model{Dataset: d.Dataset, Opened: d.Model, Source: d.Source}
+			answer, from, err := model.Answer(ctx, asked.question, asked.extra, all, d.origin, d.keep)
+			if err != nil || answer != nil {
+				return &answered{answer, asked.query, from}, err
+			}
+		}
+	}
+
+	var asked *asked
+	answer, err := services.From(ctx).Databases.Read(ctx, d.Source, d.origin, d.keep,
 		func(rows *sqlgen.RowScope) (*sqlgen.Query, error) {
 			options.Rows = rows
-			query, err = write(options, values)
+			if asked, err = write(options, values); err != nil {
+				return nil, err
+			}
 
-			return query, err
+			return asked.query, nil
 		})
+	if err != nil {
+		return nil, err
+	}
 
-	return query, answer, err
+	return &answered{Answer: answer, query: asked.query}, nil
 }
 
-func (d *drawer) drawn(data block.Data, columns any, answer *sources.Answer, query *sqlgen.Query) (*Drawing, error) {
+func (d *drawer) drawn(data block.Data, columns any, answer *answered) (*Drawing, error) {
 	display := &d.Spec.Display
 	built, err := block.Build(data, block.Spec{
 		Type: display.Type, Style: display.Style, Map: d.Spec.Map, Goal: d.Spec.Goal, Emit: d.emit,
@@ -364,12 +429,13 @@ func (d *drawer) drawn(data block.Data, columns any, answer *sources.Answer, que
 		return nil, err
 	}
 
-	return &Drawing{Block: built, Columns: columns, Meta: metaOf(answer, query), Emit: d.emit}, nil
+	return &Drawing{Block: built, Columns: columns, Meta: metaOf(answer, d.request.Access.Studio), Emit: d.emit}, nil
 }
 
 const cellsCut = "cells_truncated"
 
-func metaOf(answer *sources.Answer, query *sqlgen.Query) Meta {
+func metaOf(answer *answered, studio bool) Meta {
+	query := answer.query
 	meta := Meta{
 		RowCount: len(answer.Rows), Truncated: answer.Truncated, ExecMS: answer.Took.Milliseconds(),
 		Cache: "miss", GeneratedAt: api.Time(&answer.At), Warnings: []string{},
@@ -381,6 +447,15 @@ func metaOf(answer *sources.Answer, query *sqlgen.Query) Meta {
 		meta.Joins = &Joins{!query.Inflated, append([]string{}, query.Deduplicated...)}
 		if query.Inflated {
 			meta.Warnings = append(meta.Warnings, "fanout")
+		}
+	}
+	if from := answer.from; from != nil {
+		meta.Prepared = &Prepared{DataSource: "materialized", MaterializedAt: api.Time(&from.At)}
+		if from.Rollup != nil {
+			meta.Prepared.DataSource = "rollup"
+			if studio { // whoever wrote its name did not write it for visitors
+				meta.Prepared.Rollup = from.Rollup
+			}
 		}
 	}
 	if answer.Capped {

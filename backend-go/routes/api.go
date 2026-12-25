@@ -9,6 +9,7 @@ import (
 	"app/handlers/accounts"
 	"app/handlers/agents"
 	"app/handlers/browse"
+	"app/handlers/caching"
 	"app/handlers/collections"
 	"app/handlers/dashboards"
 	"app/handlers/datasets"
@@ -107,6 +108,26 @@ func connections(route *routing.Router) {
 		route.Middleware(access.Role{Minimum: models.Admin}).Delete("/{ulid}", datasets.Destroy).Name("destroy")
 		askingEditor.Post("/{ulid}/preview", datasets.Preview).Name("preview")
 		asking.Get("/{ulid}/field-values", datasets.FieldValues).Name("field-values")
+
+		route.Get("/{ulid}/materialization", caching.ShowCopy).Name("materialization.show")
+		editor.Put("/{ulid}/materialization", caching.UpdateCopy).Name("materialization.update")
+		askingEditor.Post("/{ulid}/materialize", caching.MakeCopy).Name("materialize")
+		route.Get("/{ulid}/rollups", caching.Rollups).Name("rollups.index")
+		editor.Post("/{ulid}/rollups", caching.StoreRollup).Name("rollups.store")
+		editor.Put("/{ulid}/rollups/{rollup}", caching.UpdateRollup).Name("rollups.update")
+		editor.Delete("/{ulid}/rollups/{rollup}", caching.DestroyRollup).Name("rollups.destroy")
+		askingEditor.Post("/{ulid}/rollups/{rollup}/refresh", caching.MakeRollup).Name("rollups.refresh")
+	})
+	route.Prefix("/cache").Name("cache.").Group(func(route *routing.Router) {
+		editor := route.Middleware(access.Role{Minimum: models.Editor})
+		route.Get("/organization", caching.ShowOrganization).Name("organization.show")
+		route.Middleware(access.Role{Minimum: models.Admin}).Put("/organization", caching.UpdateOrganization).Name("organization.update")
+		route.Get("/datasources/{ulid}", caching.ShowDataSource).Name("datasources.show")
+		editor.Put("/datasources/{ulid}", caching.UpdateDataSource).Name("datasources.update")
+		route.Get("/dashboards/{ulid}", caching.ShowDashboard).Name("dashboards.show")
+		editor.Put("/dashboards/{ulid}", caching.UpdateDashboard).Name("dashboards.update")
+		route.Middleware(access.ThrottleQueries{}, access.Role{Minimum: models.Editor}).
+			Post("/dashboards/{ulid}/warm", caching.WarmDashboard).Name("dashboards.warm")
 	})
 	route.Prefix("/browse").Name("browse.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Role{Minimum: models.Editor})

@@ -249,7 +249,7 @@ Sem isso não há como saber se o Go está certo.
 | ID | Item | Esforço | Pronto quando |
 |---|---|---|---|
 | GO-030 | **Feito em 25/12/2026.** Widgets, blocos, pivô, formatos, metas. Diferenças do PHP que aparecem na tela: barra e fatia sem rótulo são desenhadas com o valor, e as colunas do pivô saem em ordem | GG | Blocos iguais às referências |
-| GO-031 | Cache, materialização e rollups. As respostas guardadas nasceram no GO-045: a chave é a conexão e a consulta já escrita, com as linhas permitidas, então não há o que invalidar. A validade de cada resposta (do widget, do painel, da fonte ou da organização) e uma só consulta para pedidos iguais ao mesmo tempo vieram com o GO-032. Faltam as rotas da política, as cópias e os resumos. Mudar ou apagar um modelo tem de apagar a tabela da cópia; hoje só o registro dela é limpo | G | Contrato passa; a cópia responde igual à fonte |
+| GO-031 | **Feito em 25/12/2026.** Cache, materialização e rollups. As respostas guardadas nasceram no GO-045: a chave é a conexão e a consulta já escrita, com as linhas permitidas e a tabela que respondeu. Responde o menor resumo que serve, depois a cópia, depois a fonte. As tabelas ficam em um arquivo só delas para cada organização, que nenhuma fonte alcança; fonte com regras por linha nunca é copiada. Falta ligar `semantic.ForgetCopies` à rota que liga as regras de uma fonte, ainda no PHP; até lá, quem apaga a tabela é a varredura de cada hora, e ninguém a lê | G | Contrato passa; a cópia responde igual à fonte |
 | GO-032 | **Feito em 25/12/2026**, menos a medida contra o GO-004. O navegador pede cada cartão, e os pedidos correm em paralelo; perguntas iguais dividem uma consulta, e cada fonte tem o seu limite de conexões | M | Ganho medido contra o GO-004 |
 | GO-033 | **Feito em 25/12/2026**, menos em SQL Server, BigQuery e Snowflake reais, em que só o texto do SQL foi conferido. Filtro de data segue o fuso da organização, como os baldes de dia, semana e mês já seguiam. No PHP o filtro compara em UTC, e a venda das 22h cai num dia no gráfico e em outro no filtro | P | O total filtrado de um dia é igual à barra daquele dia, nos sete bancos |
 
@@ -275,7 +275,7 @@ Pronto quando: contrato e e2e de cada área passam com a rota PHP desligada.
 |---|---|---|
 | GO-050 | ✅ Embed por JWT, link público, SDK React sem mudança. As perguntas ao assistente nesses canais vêm com a GO-061. Diferenças do PHP: um token que trava um nome que nenhum cartão usa é recusado (antes o cliente via tudo), revogar vale no pedido seguinte em todos os servidores, só faz link público quem vê tudo o que ele abre, e sem `MD_EMBED_SECRET` a chave vem do `APP_KEY` | M |
 | GO-051 | ✅ Alertas, resumos, Slack, webhook assinado, e-mail | G |
-| GO-052 | 10 rotinas agendadas, com trava entre servidores | M |
+| GO-052 | ✅ menos a limpeza das demonstrações, que vem com o GO-043. 10 rotinas agendadas, com trava entre servidores | M |
 
 Atenção: enquanto os dois backends existirem, só **um** roda a agenda. Dois rodando mandam alerta e
 resumo em dobro.

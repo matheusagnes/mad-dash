@@ -204,7 +204,7 @@ func (w *world) stream(ctx context.Context, query *sqlgen.Query) iter.Seq2[[]any
 
 func (w *world) make(t *testing.T, name, id string, table table) made {
 	t.Helper()
-	if _, err := w.file.Make(t.Context(), id, table, w.stream, plenty); err != nil {
+	if err := w.file.Make(t.Context(), id, table, w.stream, plenty, anything); err != nil {
 		t.Fatalf("%s: %v", name, err)
 	}
 

@@ -2,7 +2,6 @@ package copies_test
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -14,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -113,14 +113,20 @@ func expect(t *testing.T, file copies.File, name, want string) {
 
 func write(t *testing.T, file copies.File, name string, rows iter.Seq2[[]any, error]) error {
 	t.Helper()
-	_, err := file.Write(t.Context(), name, two, rows, plenty)
 
-	return err
+	return file.Write(t.Context(), name, two, rows, plenty, anything)
 }
+
+func anything(context.Context, copies.Size) error { return nil }
 
 func TestATableIsReplacedAsAWhole(t *testing.T) {
 	file := newFile(t)
-	size, err := file.Write(t.Context(), "mat_a", two, same(1001, 1), plenty)
+	var size copies.Size
+	err := file.Write(t.Context(), "mat_a", two, same(1001, 1), plenty, func(_ context.Context, written copies.Size) error {
+		size = written
+
+		return nil
+	})
 	if want := (copies.Size{Rows: 1001, Bytes: 1001*8 + 10*5 + 90*6 + 900*7 + 1*8}); size != want || err != nil {
 		t.Errorf("got %+v, %v, want %+v", size, err, want)
 	}
@@ -164,7 +170,7 @@ func TestATableTooLargeLeavesTheOneBefore(t *testing.T) {
 				}
 			}
 		}
-		_, err := file.Write(t.Context(), "mat_a", two, counted, test.limits)
+		err := file.Write(t.Context(), "mat_a", two, counted, test.limits, anything)
 		if test.details == "" {
 			if err != nil {
 				t.Error(err)
@@ -240,7 +246,7 @@ func TestMain(m *testing.M) {
 		os.Exit(m.Run())
 	case "write":
 		for number := range 15 {
-			if _, err := file.Write(context.Background(), "mat_b", two, same(2000, number), plenty); err != nil {
+			if err := file.Write(context.Background(), "mat_b", two, same(2000, number), plenty, anything); err != nil {
 				fmt.Fprintln(os.Stderr, err)
 				os.Exit(1)
 			}
@@ -256,7 +262,7 @@ func TestMain(m *testing.M) {
 			_ = process.Kill()
 			select {}
 		}
-		_, _ = file.Write(context.Background(), "mat_a", two, rows, plenty)
+		_ = file.Write(context.Background(), "mat_a", two, rows, plenty, anything)
 	}
 }
 
@@ -305,7 +311,7 @@ func TestAProcessDiesWhileItWrites(t *testing.T) {
 	expect(t, file, "mat_a", "[10 3 3]")
 }
 
-// A slow source does not keep the others, uploads included, from writing.
+// A slow source does not keep the other models from writing.
 func TestTheFileIsFreeWhileTheSourceAnswers(t *testing.T) {
 	file := newFile(t)
 	slow := func(yield func([]any, error) bool) {
@@ -335,54 +341,109 @@ func TestAWriteThatIsCancelled(t *testing.T) {
 			cancel()
 		}
 	}
-	if _, err := file.Write(ctx, "mat_a", two, rows, plenty); !errors.Is(err, context.Canceled) {
+	if err := file.Write(ctx, "mat_a", two, rows, plenty, anything); !errors.Is(err, context.Canceled) {
 		t.Errorf("got %v", err)
 	}
 	expect(t, file, "mat_a", "[5 1 1]")
 }
 
-func TestDroppingTables(t *testing.T) {
+// only wants these tables.
+func only(names ...string) func(context.Context) ([]string, error) {
+	return func(context.Context) ([]string, error) { return names, nil }
+}
+
+func TestKeepingTheTablesInUse(t *testing.T) {
 	file := newFile(t)
-	for name, err := range map[string]error{
-		"drop": file.Drop(t.Context(), "mat_a"),
-		"keep": func() error { _, err := file.Keep(t.Context(), nil); return err }(),
-	} {
-		if err != nil {
-			t.Errorf("%s without a file: %v", name, err)
-		}
+	if dropped, err := file.Keep(t.Context(), only()); dropped != nil || err != nil {
+		t.Errorf("without a file: %v, %v", dropped, err)
 	}
 	if _, err := os.Stat(file.Path); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("asking made the file: %v", err)
 	}
 
 	for _, name := range []string{"mat_a", "mat_b", "rollup_a", "rollup_b"} {
-		if err := write(t, file, name, same(5, 1)); err != nil {
+		if err := write(t, file, name, same(2000, 1)); err != nil {
 			t.Fatal(err)
 		}
 	}
-	db, err := sql.Open("sqlite", "file:"+strings.NewReplacer("%", "%25", "?", "%3f", " ", "%20").Replace(file.Path))
+	failed := errors.New("nobody knows")
+	if _, err := file.Keep(t.Context(), func(context.Context) ([]string, error) { return nil, failed }); !errors.Is(err, failed) {
+		t.Errorf("got %v", err)
+	}
+	if names, err := file.Names(t.Context()); len(names) != 4 || err != nil {
+		t.Errorf("without a list it left %v, %v", names, err)
+	}
+	if dropped, err := file.Keep(t.Context(), only("rollup_b", "rollup_c")); !slices.Equal(dropped, []string{"mat_a", "mat_b", "rollup_a"}) || err != nil {
+		t.Errorf("got %v, %v", dropped, err)
+	}
+	expect(t, file, "rollup_b", "[2000 1 1]")
+
+	if _, err := file.Keep(t.Context(), only()); err != nil {
+		t.Error(err)
+	}
+	for _, part := range []string{"", "-wal"} {
+		content, err := os.ReadFile(file.Path + part)
+		if err != nil && !errors.Is(err, os.ErrNotExist) || strings.Contains(string(content), "row 1999") {
+			t.Errorf("the rows are still in the file%s, %v", part, err)
+		}
+	}
+}
+
+// Until a table is recorded, nothing that cleans the file can see it.
+func TestATableIsRecordedBeforeItCanBeDeleted(t *testing.T) {
+	file := newFile(t)
+	if err := write(t, file, "mat_a", same(5, 1)); err != nil {
+		t.Fatal(err)
+	}
+	var recorded atomic.Pointer[string]
+	recorded.Store(new("mat_a"))
+	var dropped []string
+	var cleaning sync.WaitGroup
+	err := file.Write(t.Context(), "mat_b", two, same(5, 2), plenty, func(context.Context, copies.Size) error {
+		cleaning.Go(func() {
+			var err error
+			dropped, err = file.Keep(t.Context(), func(context.Context) ([]string, error) { return []string{*recorded.Load()}, nil })
+			if err != nil {
+				t.Error(err)
+			}
+		})
+		time.Sleep(100 * time.Millisecond)
+		recorded.Store(new("mat_b"))
+
+		return nil
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
-	for _, name := range []string{"clients", "mat__of__somebody", "materials"} { // that somebody uploaded
-		if _, err := db.Exec("create table " + name + " (a)"); err != nil {
-			t.Fatal(err)
-		}
+	cleaning.Wait()
+	if !slices.Equal(dropped, []string{"mat_a"}) {
+		t.Errorf("it dropped %v", dropped)
 	}
 
-	if err := file.Drop(t.Context(), "mat_a", "mat_never", "clients"); err != nil {
+	replaced := errors.New("the model changed")
+	err = file.Write(t.Context(), "mat_c", two, same(5, 3), plenty, func(context.Context, copies.Size) error { return replaced })
+	if names, _ := file.Names(t.Context()); !errors.Is(err, replaced) || !slices.Equal(names, []string{"mat_b"}) {
+		t.Errorf("got %v and the tables %v", err, names)
+	}
+}
+
+func TestRemovingTheFile(t *testing.T) {
+	file := copies.Of(t.TempDir(), "01ABC")
+	if filepath.Base(file.Path) != "org_01abc.sqlite" {
+		t.Errorf("the file is %s", file.Path)
+	}
+	if err := file.Remove(); err != nil {
+		t.Errorf("without a file: %v", err)
+	}
+	if err := write(t, file, "mat_a", same(5, 1)); err != nil {
+		t.Fatal(err)
+	}
+	expect(t, file, "mat_a", "[5 1 1]")
+	if err := file.Remove(); err != nil {
 		t.Error(err)
 	}
-	if names, err := file.Names(t.Context()); !slices.Equal(names, []string{"mat_b", "rollup_a", "rollup_b"}) || err != nil {
-		t.Errorf("got %v, %v", names, err)
-	}
-	if dropped, err := file.Keep(t.Context(), []string{"rollup_b", "rollup_c"}); !slices.Equal(dropped, []string{"mat_b", "rollup_a"}) || err != nil {
-		t.Errorf("got %v, %v", dropped, err)
-	}
-	var left int
-	if err := db.QueryRow("select count(*) from sqlite_master where type = 'table'").Scan(&left); left != 4 || err != nil {
-		t.Errorf("%d tables left, %v", left, err)
+	if left, err := os.ReadDir(filepath.Dir(file.Path)); len(left) != 0 || err != nil {
+		t.Errorf("it left %v, %v", left, err)
 	}
 }
 
@@ -410,7 +471,7 @@ func TestOnlyNamesOfOurs(t *testing.T) {
 		}
 	}
 	for _, name := range []string{"", `a", "b`, "a b"} {
-		if _, err := file.Write(t.Context(), "mat_a", []rollup.Column{{Name: name}}, same(1, 1), plenty); err == nil {
+		if err := file.Write(t.Context(), "mat_a", []rollup.Column{{Name: name}}, same(1, 1), plenty, anything); err == nil {
 			t.Errorf("wrote a column %q", name)
 		}
 	}

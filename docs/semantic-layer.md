@@ -403,7 +403,7 @@ query against a smaller stored aggregate is a separate mechanism — see
 this one.
 
 The copy is used only when the last run succeeded, it is younger than
-`MD_MATERIALIZE_MAX_AGE_S`, the managed store still exists, the organization timezone
+`MD_MATERIALIZE_MAX_AGE_S`, its table still exists, the organization timezone
 still matches the one it was built under, and the request resolves the model's base
 parameters to their defaults. Every one of those checks fails back to the source, so the
 worst this can do is make a query slow.
@@ -450,15 +450,15 @@ A model may carry up to **10** rollups, each with its own schedule and run state
 }
 ```
 
-**What is stored.** One row per group, in the organization's managed store as
-`rollup_{ulid}` — the same SQLite file materialized tables and CSV uploads use. One
+**What is stored.** One row per group, in the SQLite file with the copies of the models of
+the organization, which no data source may reach. One
 column per dimension (named after the field), the time dimension already truncated to
 its grain, and one column per metric. An `avg` metric stores the **sum and the count**
 it is recoverable from, never the average itself.
 
 **How it is built.** Through the same machinery as everything else: the model's own
 definition, compiled by the same compiler into a `GROUP BY` query, executed through the
-audited read-only runner, written into the managed store inside one transaction. There
+audited read-only runner, written into the file inside one transaction. There
 is no second query engine.
 
 ### How matching decides
@@ -485,6 +485,14 @@ Never answerable from a pre-aggregation, at any grain: **`countDistinct`** (two 
 groups may share the same customer, and no amount of stored aggregate can tell), and by
 extension medians and percentiles if they are ever added.
 
+**Texts.** SQLite orders and compares texts byte by byte. A query that depends on how the
+source does it — sorting by a text, or filtering by one in a database that takes `A` and
+`a` for the same — goes to the source (`text_comparison`).
+
+**Joins.** A rollup made with a join that leaves rows out or repeats them does not answer a
+query that would not make that join (`rows_differ`). In ClickHouse the total of no rows is
+zero and not null, so totals without a dimension go to the source (`empty_total`).
+
 **Fan-out.** A rollup is *refused at creation* when a dimension comes from the to-many
 side of a join whose other side an aggregate has to be deduplicated against: one order
 spanning two product categories would be stored under both, and summing them back would
@@ -492,13 +500,13 @@ double count it (`rollup.invalid`, `details.reason: fanout_dimension`). A model 
 compiler cannot deduplicate at all (a to-many join with no `tables[].key`) is refused
 outright.
 
-**Routing order.** Rollup → materialized table → source. Every step down is silent and
+**Routing order.** The rollup with fewest rows → materialized table → source. Every step down is silent and
 correct; the worst any of them can do is make a query slower.
 
 ### Honesty
 
-A rollup-served render carries `meta.dataSource: "rollup"`, `meta.rollup.name` and
-`meta.materializedAt`, and the studio draws
+A rollup-served render carries `meta.dataSource: "rollup"`, `meta.materializedAt` and, in
+the studio, `meta.rollup.name`, and the studio draws
 `respondido por pré-agregação (dados de HH:MM)` on the builder preview and on the
 dashboard cell. The panel on the model screen shows each rollup's status, row count, last
 run and a "atualizar agora" button — plus a **suggestion** derived from real usage

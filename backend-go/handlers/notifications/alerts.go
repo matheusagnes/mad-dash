@@ -279,7 +279,10 @@ func PreviewAlert(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	drawing, err := card.Draw(r, &boards.Request{Access: dashboard.Access{Studio: true}, Origin: "render", Fresh: asked})
+	drawing, err := card.Draw(r, &boards.Request{
+		Access: dashboard.Access{Studio: true}, Origin: "render",
+		Fresh: asked, Live: row.Aggregation == string(insight.AgeHours),
+	})
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -302,6 +305,9 @@ func PreviewAlert(r *web.Request) *web.Response {
 	}{
 		Metrics: append([]string{}, insight.Metrics(drawing.Block)...), DateMetrics: append([]string{}, insight.Dates(drawing.Block)...),
 		Status: "metrics", EvaluatedAt: api.Time(&now), GeneratedAt: drawing.Meta.GeneratedAt, Truncated: drawing.Meta.Truncated,
+	}
+	if drawing.Meta.Prepared != nil {
+		shown.MaterializedAt = drawing.Meta.MaterializedAt
 	}
 	if !asked {
 		return api.OK(shown)
