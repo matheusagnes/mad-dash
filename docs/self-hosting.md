@@ -294,8 +294,8 @@ connection's read-only switch. Pair that with a read-only warehouse role; see
 
 | Env | Default | Meaning |
 |---|---|---|
-| `MD_MATERIALIZE_ENABLED` | `true` | master switch. Also requires `MD_ALLOW_SQLITE` — materialized tables live in the managed per-organization SQLite file |
-| `MD_MATERIALIZE_MAX_ROWS` | `100000` | hard row cap for one materialized table; over it the run fails (`materialization.too_large`) and the previous table is kept. **This is also the memory bound** — the projection is buffered in PHP by the audited query runner (streaming would mean a PDO handle outside the audit funnel), so raising it needs a matching `memory_limit`: budget roughly rows × columns × 100 bytes |
+| `MD_MATERIALIZE_ENABLED` | `true` | master switch. The tables live in one SQLite file for each organization, `copies/org_{ulid}.sqlite` under `MD_SQLITE_ROOT`; `MD_ALLOW_SQLITE` is about data sources and does not matter here |
+| `MD_MATERIALIZE_MAX_ROWS` | `100000` | hard row cap for one materialized table; over it the run fails (`materialization.too_large`) and the model is answered by its source. **This is also the memory bound**: the rows are in memory until they are written, so budget roughly rows × columns × 100 bytes |
 | `MD_MATERIALIZE_MAX_KB` | `51200` | approximate payload ceiling per run, enforced **while streaming** so a wide dataset is refused before it fills the disk |
 | `MD_MATERIALIZE_MAX_AGE_S` | `86400` | how old a materialized table may be and still be queried. Past it, queries fall back to the source; `0` disables the age check |
 | `MD_MATERIALIZE_MAX_DATASETS` | `10` | datasets one `mad-dash:materialize-datasets` tick may refresh |
@@ -472,7 +472,7 @@ same role that deleting needed — `editor` for a widget, snippet, alert, subscr
 timeline or event, `admin` for a dashboard, model, connection, collection or channel.
 An admin can also destroy a row early. This sweep
 force-deletes whatever is past the window, together with the managed CSV-upload SQLite
-file behind a destroyed connection and the `mat_*` materialized tables inside it. It is
+file behind a destroyed connection and the stored copies of its models. It is
 the one retention job that CASCADES (destroying a connection destroys its models and
 widgets), which is why it runs at a quiet hour. **Without it, nothing is
 ever really deleted** — plan for it if you have a data-retention obligation.
@@ -533,7 +533,7 @@ The three modes:
   wall clock across DST.
 
 `mad-dash:warm-cache` is a **dispatcher**: it finds the due dashboards and queues one
-`WarmDashboardCache` job each, so a slow customer database never stalls the scheduler.
+`dashboards.warm` job each, so a slow customer database never stalls the scheduler.
 Each job renders every cell of the PUBLISHED version with its default parameters, using
 the same pipeline a viewer would. Per-cell failures are isolated and logged — one broken
 connection never costs the other nineteen cells their warm cache — and the watermark
@@ -556,10 +556,10 @@ the analytics.
 
 A dataset with `materialization.mode = table` is **run once on a schedule and written
 into a real table**, and every query over it then compiles against that table instead of
-the source database. The table lives in the organization's managed SQLite file — the
-same `uploads/org_{ulid}.sqlite` the CSV upload feature provisions — under the name
-`mat_{dataset ulid}`, so `MD_ALLOW_SQLITE` and `MD_SQLITE_ROOT` govern it exactly as they
-govern uploads.
+the source database. The table lives in `copies/org_{ulid}.sqlite` under
+`MD_SQLITE_ROOT`, apart from the uploads. **No data source may point at that directory**,
+whatever way the path takes (links, `..`, another case): whoever could would read the rows
+of every copied connection. Creating, editing, testing and opening one are all refused.
 
 Routing is **all or nothing per dataset**: when the copy is usable, every widget over
 that dataset reads it; otherwise every widget reads the source. Query-level routing —
@@ -571,34 +571,32 @@ The copy is used only when **all** of these hold — every check fails back to t
 
 1. the last run succeeded (`status = ok`);
 2. it is not older than `MD_MATERIALIZE_MAX_AGE_S`;
-3. the managed store file still exists;
+3. its table is still in the file;
 4. the organization timezone still matches the one the table was built under (date
    columns are materialized already converted — SQLite has no tzdata);
 5. the request resolves the dataset's base parameters to their defaults (a SQL-based
-   dataset produces a different relation per value, and one table holds one of them).
+   dataset produces a different relation per value, and one table holds one of them);
+6. nobody's rows are restricted: a connection with rules about rows is never copied, and
+   when another connection of the organization has some, only administrators read copies.
 
 Guard rails: a dataset with a **required** parameter is refused outright
 (`materialization.params_required` — a required parameter is per-request by definition);
 runs over `MD_MATERIALIZE_MAX_ROWS` or `MD_MATERIALIZE_MAX_KB` are refused
-(`materialization.too_large`) and the previous table is left intact; the whole write is
-one transaction, so there is no state in which a reader sees half a table. Editing the
-dataset definition drops the table (its columns describe the OLD projection), and
-deleting the dataset prunes it.
+(`materialization.too_large`), and after a run that failed the source answers; the whole
+write is one transaction, so there is no state in which a reader sees half a table. Each
+run writes a table with a new name, so a query is always about the rows it was written for.
 
-The table never outlives what it was a copy of. Deleting a dataset drops it and clears
-the run state, so a restore from the trash comes back querying the source instead of
-pointing at a table that is gone; `mad-dash:prune-trash` drops the tables of every
-dataset a destroyed **connection** takes with it through the FK cascade; and when the
-managed store file itself is destroyed, every materialization recorded against it is
-marked "no table" — the mode and the schedule survive, so the next scheduled run
-rebuilds it.
+The table never outlives what it was a copy of. Editing the definition of a model,
+deleting it, pointing its connection at another database or deleting that connection drops
+the table and clears the run state; the mode and the schedule survive, so the next
+scheduled run rebuilds it. When the file is lost, the source answers until then.
 
-Every successful run mints a new token that is folded into the result-cache key, so a
-refresh can never be answered from an entry built over the previous contents.
+The name of the table is part of the result-cache key, so a refresh can never be answered
+from an entry built over the previous contents.
 
 Freshness is visible everywhere the data is: a badge on the model
 (`Dados de HH:MM`, or `Desatualizado desde …` once the age limit passed), the same badge
-on every widget built from it, the last failure verbatim, and an **Atualizar agora**
+on every widget built from it, the last failure, and an **Atualizar agora**
 button. The sweep works **in process** rather than queueing, because a refresh is one
 query plus one bulk write and the default stack has no queue worker; its two bounds
 (`MD_MATERIALIZE_MAX_DATASETS`, `MD_MATERIALIZE_BUDGET_S`) are what keep that safe, and a
@@ -608,9 +606,9 @@ failing dataset never stops the others or fails the tick.
 
 `mad-dash:refresh-rollups` (hourly, `withoutOverlapping`) rebuilds every pre-aggregation
 whose schedule is due, with the same in-process reasoning and the same kind of bounds
-(`MD_ROLLUP_MAX`, `MD_ROLLUP_BUDGET_S`). Each rollup lives in the same managed store as
-`rollup_{ulid}`, and the sweep also **prunes** the tables no live rollup claims any more
-(a delete that ran while the store was unreachable). Editing a model's definition, or
+(`MD_ROLLUP_MAX`, `MD_ROLLUP_BUDGET_S`). Rollups live in the same file as the copies, and
+the sweep also **prunes** the tables that nothing claims any more (a delete that ran while
+the file was busy). Editing a model's definition, or
 deleting the model, drops every rollup table it owned; the configuration survives so the
 next run rebuilds it. What may and may not be answered from one — and why — is in
 [semantic-layer.md](semantic-layer.md#pre-aggregations).
