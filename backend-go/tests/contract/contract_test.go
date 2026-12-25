@@ -51,6 +51,12 @@ var better = map[string]string{
 	"Feature/ConnectionTestErrorTest/test-a-working-connector-is-unchanged-3a28b1-01":                                       "PHP forgot who tested a connection",
 	"Feature/RowPolicyApiTest/test-preview-combines-direct-and-group-grants-and-explains-empty-and-admin-results-c1a29f-07": "without rows, PHP called every column a text",
 	"Feature/RowPolicyApiTest/test-preview-cannot-grant-resource-access-or-select-foreign-inactive-people-267079-03":        "truncatedCells was 0 instead of false when nothing was read",
+	"Feature/GovernanceTest/test-list-pages-do-not-issue-a-query-per-card-fe848e-17":                                        "of two changed in the same second, the one created last comes first",
+	"Feature/GovernanceTest/test-list-pages-do-not-issue-a-query-per-card-fe848e-18":                                        "of two changed in the same second, the one created last comes first",
+	"Feature/CollectionTest/test-list-endpoints-filter-by-collection-and-default-to-everything-2375ab-17":                   "of two changed in the same second, the one created last comes first",
+	"Feature/DatasetTest/test-definition-edit-bumps-version-and-hash-but-cosmetic-edits-do-not-580f78-04":                   "the model was stored by PHP, with a key for the schema it does not have",
+	"Feature/SqlSnippetTest/test-names-are-unique-per-organization-8e6ff6-02":                                               "the rule did not say in which organization the name is unique",
+	"Feature/SqlSnippetTest/test-names-are-unique-per-organization-8e6ff6-05":                                               "the rule did not say in which organization the name is unique",
 }
 
 func TestPortedRoutesAnswerAsPHPDid(t *testing.T) {

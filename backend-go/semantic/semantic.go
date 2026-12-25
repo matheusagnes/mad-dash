@@ -1,0 +1,125 @@
+// Package semantic keeps the models of an organization: it writes them, checked, and opens
+// them to answer questions.
+package semantic
+
+import (
+	"context"
+	"encoding/json/v2"
+	"fmt"
+	"maps"
+
+	"go.laravel.com/date"
+	"go.laravel.com/db"
+	"go.laravel.com/model"
+
+	"app/content"
+	enginemodel "app/engine/model"
+	"app/engine/phpjson"
+	"app/engine/sqlgen"
+	"app/models"
+	"app/tenant"
+)
+
+// Open reads a stored model.
+func Open(dataset *models.Dataset) (*sqlgen.Model, error) {
+	stored, err := phpjson.Decode([]byte(dataset.Definition))
+	if err != nil {
+		return nil, fmt.Errorf("the model %d: %w", dataset.ID, err)
+	}
+	definition, err := enginemodel.Parse(stored)
+	if err != nil {
+		return nil, err
+	}
+
+	return sqlgen.Prepare(definition)
+}
+
+// Define puts in dataset a definition that somebody sent, after checking that every field
+// and metric of it can be used in the database.
+func Define(dataset *models.Dataset, value any, engine string) error {
+	checked, err := sqlgen.Parse(value, engine)
+	if err != nil {
+		return err
+	}
+	definition, err := json.Marshal(checked.Definition())
+	if err != nil {
+		return err
+	}
+	written, err := phpjson.Decode(definition)
+	if err != nil {
+		return err
+	}
+	dataset.Definition = string(definition)
+	dataset.DefinitionHash, err = phpjson.Hash(written)
+
+	return err
+}
+
+// Create stores a new model. Its address comes from the name and stays when the name
+// changes.
+func Create(ctx context.Context, dataset *models.Dataset) error {
+	dataset.Version, dataset.Status, dataset.CreatedBy = 1, "draft", new(tenant.UserID(ctx))
+	for attempt := 1; ; attempt++ {
+		slug, err := tenant.Slug(ctx, "datasets", dataset.Name, "dataset")
+		if err != nil {
+			return err
+		}
+		dataset.Slug = slug
+		// Somebody else may have taken the slug in the meantime.
+		if err := tenant.Create(ctx, dataset); attempt == 3 || !db.IsUniqueViolation(err) {
+			return err
+		}
+	}
+}
+
+// Save writes what is different in edited. A new definition makes a new version, takes the
+// badge of verified away, and forgets the copy of the rows, which has the old columns.
+func Save(ctx context.Context, dataset, edited *models.Dataset) error {
+	return db.Transaction(ctx, func(ctx context.Context) error {
+		values := db.Values{
+			"name": edited.Name, "description": edited.Description, "collection_id": edited.CollectionID,
+		}
+		if edited.DefinitionHash != dataset.DefinitionHash {
+			var err error
+			if values["materialization"], err = withoutCopy(dataset); err != nil {
+				return err
+			}
+			values["definition"], values["definition_hash"] = edited.Definition, edited.DefinitionHash
+			values["version"] = db.Raw("version + 1")
+
+			badge, err := content.Revoke(ctx, models.DatasetKind, dataset.ID, dataset.Verification, "model_changed")
+			if err != nil {
+				return err
+			}
+			maps.Copy(values, badge)
+		}
+
+		return model.Update(ctx, dataset, values)
+	})
+}
+
+// Delete moves a model to the trash. Its copy does not come back with it: the rows of a
+// customer do not stay after somebody deleted them.
+func Delete(ctx context.Context, dataset *models.Dataset) error {
+	forgotten, err := withoutCopy(dataset)
+	if err != nil {
+		return err
+	}
+
+	return model.Update(ctx, dataset, db.Values{
+		"deleted_at": date.Now(ctx), "deleted_by": tenant.UserID(ctx), "materialization": forgotten,
+	})
+}
+
+func withoutCopy(dataset *models.Dataset) (*string, error) {
+	if dataset.Materialization == nil {
+		return nil, nil
+	}
+	copied, err := dataset.Copy()
+	if err != nil {
+		return nil, err
+	}
+	forgotten, err := json.Marshal(copied.Forgotten())
+
+	return new(string(forgotten)), err
+}

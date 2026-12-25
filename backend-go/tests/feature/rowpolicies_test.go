@@ -163,9 +163,9 @@ func read(t *testing.T, client *laraveltest.Client, person tests.Person, source 
 	membership := person.Membership
 	membership.Organization = &person.Organization
 	ctx := tenant.WithMembership(client.Context(), &membership)
-	answer, err := services.From(ctx).Databases.Read(ctx, &source, func(rows *sqlgen.RowScope) (*sqlgen.Query, error) {
+	answer, err := services.From(ctx).Databases.Read(ctx, &source, sources.Origin{Name: "test"}, 0, func(rows *sqlgen.RowScope) (*sqlgen.Query, error) {
 		return sqlgen.Preview(rows, "orders", source.Engine, 10)
-	}, sources.Origin{Name: "test"})
+	})
 	if err != nil {
 		return nil, err
 	}

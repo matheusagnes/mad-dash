@@ -4,6 +4,7 @@ package grants
 import (
 	"cmp"
 	"context"
+	"maps"
 	"net/http"
 	"slices"
 
@@ -213,7 +214,8 @@ func save(ctx context.Context, of *resource, data input.Data) error {
 // for the one it has.
 func replace[M any](ctx context.Context, of *resource, column string, chosen map[int64]string) error {
 	kept := []int64{}
-	for id, permission := range chosen {
+	for _, id := range slices.Sorted(maps.Keys(chosen)) {
+		permission := chosen[id]
 		kept = append(kept, id)
 		key := db.Values{
 			"organization_id": tenant.Organization(ctx).ID, "subject_type": of.kind, "subject_id": of.id, column: id,

@@ -42,6 +42,7 @@ type Answer struct {
 	Rows      [][]any
 	Truncated bool // there were more rows than the limit
 	Capped    bool // a cell was too long
+	Cached    bool // it was given before
 	Took      time.Duration
 }
 
@@ -65,8 +66,8 @@ func (d *Databases) Ask(ctx context.Context, source *models.DataSource, question
 }
 
 // Read runs a query that the application wrote. Write gets the rows that the member may
-// read, and has to use them.
-func (d *Databases) Read(ctx context.Context, source *models.DataSource, write func(*sqlgen.RowScope) (*sqlgen.Query, error), origin Origin) (*Answer, error) {
+// read, and has to use them. The answer may be given again for as long as keep says.
+func (d *Databases) Read(ctx context.Context, source *models.DataSource, origin Origin, keep time.Duration, write func(*sqlgen.RowScope) (*sqlgen.Query, error)) (*Answer, error) {
 	rows, err := rowaccess.Scope(ctx, source)
 	if err != nil {
 		return nil, err
@@ -81,8 +82,23 @@ func (d *Databases) Read(ctx context.Context, source *models.DataSource, write f
 	if err := guard.Validate(query.SQL, source.Engine); err != nil {
 		return nil, err
 	}
+	if keep <= 0 {
+		return d.answer(ctx, source, query.SQL, query.Args, query.Limit, origin)
+	}
 
-	return d.answer(ctx, source, query.SQL, query.Args, query.Limit, origin)
+	key, err := keepKey(source, query)
+	if err != nil {
+		return nil, err
+	}
+	if answer := again(ctx, key); answer != nil {
+		return answer, nil
+	}
+	answer, err := d.answer(ctx, source, query.SQL, query.Args, query.Limit, origin)
+	if err == nil {
+		keepAnswer(ctx, key, answer, keep)
+	}
+
+	return answer, err
 }
 
 func (d *Databases) answer(ctx context.Context, source *models.DataSource, sql string, args []any, limit int, origin Origin) (*Answer, error) {
@@ -104,7 +120,7 @@ func (d *Databases) answer(ctx context.Context, source *models.DataSource, sql s
 		rows = [][]any{}
 	}
 
-	return &Answer{columns, rows, truncated, capped, found.Took}, nil
+	return &Answer{Columns: columns, Rows: rows, Truncated: truncated, Capped: capped, Took: found.Took}, nil
 }
 
 // run sends SQL with ? for its values, and writes it in the history whatever happens.

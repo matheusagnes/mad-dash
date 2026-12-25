@@ -1,0 +1,262 @@
+package feature_test
+
+import (
+	"database/sql"
+	"net/http"
+	"strings"
+	"testing"
+	"time"
+
+	"go.laravel.com/db"
+	"go.laravel.com/laraveltest"
+	"go.laravel.com/model"
+
+	"app/models"
+	"app/rowaccess"
+	"app/tests"
+)
+
+// sales is a model over the orders of the shop.
+func sales() map[string]any {
+	return map[string]any{
+		"primary": "o",
+		"tables":  []any{map[string]any{"alias": "o", "name": "orders"}},
+		"fields": []any{
+			map[string]any{"name": "region", "type": "string", "table": "o", "column": "region"},
+			map[string]any{"name": "total", "type": "number", "table": "o", "column": "total"},
+		},
+		"metrics": []any{map[string]any{"name": "revenue", "agg": "sum", "field": "total"}},
+	}
+}
+
+// modeled creates a model over the source through the API and returns its URL.
+func modeled(t *testing.T, client *laraveltest.Client, as tests.Person, source models.DataSource, definition any) (string, models.Dataset) {
+	t.Helper()
+	client.WithToken(as.Token).PostJSON("/api/v1/datasets", map[string]any{
+		"name": "Sales", "dataSourceUlid": source.ULID, "definition": definition,
+	}).AssertStatus(http.StatusCreated)
+	dataset, err := model.Query[models.Dataset]().OrderByDesc("id").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return "/api/v1/datasets/" + dataset.ULID, dataset
+}
+
+func contains(t *testing.T, body, want string) {
+	t.Helper()
+	if !strings.Contains(body, want) {
+		t.Errorf("no %s in %s", want, body)
+	}
+}
+
+func TestAModelIsAsHiddenAsWhatItReads(t *testing.T) {
+	client := tests.New(t, nil)
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	eva := tests.Join(t, client, "eva@example.com", models.Editor, &ana.Organization)
+	bia := tests.Join(t, client, "bia@example.com", models.Owner, nil)
+	source := connect(t, client, ana, nil)
+	url, _ := modeled(t, client, ana, source, sales())
+	const missing = "resource.not_found"
+	question := map[string]any{"query": map[string]any{"metrics": []string{"revenue"}}}
+	hidden := func(from tests.Person) {
+		t.Helper()
+		person := client.WithToken(from.Token)
+		contains(t, person.Get("/api/v1/datasets").AssertOK().Body, `"data":[]`)
+		refused(t, person.Get(url), http.StatusNotFound, missing)
+		refused(t, person.PatchJSON(url, map[string]any{"name": "Mine"}), http.StatusNotFound, missing)
+		refused(t, person.PostJSON(url+"/preview", question), http.StatusNotFound, missing)
+		refused(t, person.Get(url+"/field-values?field=region"), http.StatusNotFound, missing)
+		refused(t, person.PostJSON("/api/v1/datasets/probe", map[string]any{
+			"dataSourceUlid": source.ULID, "sql": "SELECT 1",
+		}), http.StatusNotFound, missing)
+		refused(t, person.PostJSON("/api/v1/datasets", map[string]any{
+			"name": "Mine", "dataSourceUlid": source.ULID, "definition": sales(),
+		}), http.StatusNotFound, missing)
+	}
+
+	hidden(bia)
+	refused(t, client.WithToken(bia.Token).Delete(url), http.StatusNotFound, missing)
+
+	editor := client.WithToken(eva.Token)
+	contains(t, editor.PostJSON(url+"/preview", question).AssertOK().Body, `"rows":[[35]]`)
+	client.WithToken(ana.Token).PutJSON("/api/v1/datasources/"+source.ULID+"/access", map[string]any{"restricted": true}).AssertOK()
+	hidden(eva)
+
+	// Deleting the source does not open to everybody what was built over it.
+	client.WithToken(ana.Token).Delete("/api/v1/datasources/" + source.ULID).AssertNoContent()
+	hidden(eva)
+	owner := client.WithToken(ana.Token)
+	contains(t, owner.Get(url).AssertOK().Body, `"dataSource":null`)
+	refused(t, owner.PostJSON(url+"/preview", question), http.StatusUnprocessableEntity, "datasource.invalid")
+	refused(t, owner.PatchJSON(url, map[string]any{"definition": sales()}), http.StatusUnprocessableEntity, "datasource.invalid")
+	owner.PatchJSON(url, map[string]any{"name": "Old sales"}).AssertOK()
+}
+
+func TestFilingAModelTakesTheRightToEditBothPlaces(t *testing.T) {
+	client := tests.New(t, nil)
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	eva := tests.Join(t, client, "eva@example.com", models.Editor, &ana.Organization)
+	url, _ := modeled(t, client, ana, connect(t, client, ana, nil), sales())
+	folder := func(name string) models.Collection {
+		t.Helper()
+		collection := models.Collection{
+			ULID: strings.Repeat("0", 26-len(name)) + name, OrganizationID: ana.Organization.ID, Name: name, Slug: name, Restricted: true,
+		}
+		if err := model.Create(client.Context(), &collection); err != nil {
+			t.Fatal(err)
+		}
+
+		return collection
+	}
+	secret, readable := folder("secret"), folder("readable")
+	grant := func(level string) {
+		t.Helper()
+		client.WithToken(ana.Token).PutJSON("/api/v1/collections/"+readable.ULID+"/access", map[string]any{
+			"restricted": true, "userIds": []string{eva.User.ULID}, "userPermissions": map[string]string{eva.User.ULID: level},
+		}).AssertOK()
+	}
+	file := func(in models.Collection) map[string]any {
+		return map[string]any{"collectionUlid": in.ULID, "name": "Moved"}
+	}
+
+	grant("view")
+	editor := client.WithToken(eva.Token)
+	refused(t, editor.PatchJSON(url, file(secret)), http.StatusNotFound, "resource.not_found")
+	refused(t, editor.PatchJSON(url, file(readable)), http.StatusForbidden, "auth.forbidden")
+	refused(t, editor.Get("/api/v1/datasets?collection="+secret.ULID), http.StatusNotFound, "resource.not_found")
+	contains(t, editor.Get(url).AssertOK().Body, `"name":"Sales"`) // nothing was half done
+
+	grant("edit")
+	contains(t, editor.PatchJSON(url, file(readable)).AssertOK().Body, `"name":"readable"`)
+	grant("view")
+	contains(t, editor.Get(url).AssertOK().Body, `"canEdit":false`)
+	refused(t, editor.PatchJSON(url, map[string]any{"collectionUlid": nil}), http.StatusForbidden, "auth.forbidden")
+}
+
+// The values of a filter are kept for a while. Nobody gets the ones of somebody else.
+func TestKeptAnswersFollowWhatEachOneMayRead(t *testing.T) {
+	client := tests.New(t, nil)
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	eva := tests.Join(t, client, "eva@example.com", models.Editor, &ana.Organization)
+	vic := tests.Join(t, client, "vic@example.com", models.Viewer, &ana.Organization)
+	source := connect(t, client, ana, func(s *models.DataSource) { s.RowSecurityEnabled = true })
+	fingerprint, err := rowaccess.Fingerprint(&source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := model.Update(client.Context(), &source, db.Values{"row_security_connection_hash": fingerprint}); err != nil {
+		t.Fatal(err)
+	}
+	url, _ := modeled(t, client, ana, source, sales())
+	rules := policy{t, client.WithToken(ana.Token), "/api/v1/datasources/" + source.ULID + "/row-policy"}
+	expect := func(person tests.Person, cache, values string) {
+		t.Helper()
+		body := client.WithToken(person.Token).Get(url + "/field-values?field=region").AssertOK().Body
+		contains(t, body, `"values":`+values)
+		contains(t, body, `"cache":"`+cache+`"`)
+	}
+
+	rules.save(only("region", to("user", vic.User.ULID, "south"), to("user", eva.User.ULID, "north")))
+	expect(ana, "miss", `["north","south"]`)
+	expect(vic, "miss", `["south"]`)
+	expect(eva, "miss", `["north"]`)
+	expect(vic, "hit", `["south"]`)
+
+	expect(eva, "hit", `["north"]`)
+
+	// A change in the rules is felt at once, not when the answer expires.
+	if _, err := db.Table("data_source_row_grants").WhereEq("user_id", vic.User.ID).Delete(client.Context()); err != nil {
+		t.Fatal(err)
+	}
+	expect(vic, "miss", `[]`)
+	expect(eva, "hit", `["north"]`)
+	rules.save([]map[string]any{})
+	refused(t, client.WithToken(vic.Token).Get(url+"/field-values?field=region"), http.StatusForbidden, "auth.forbidden")
+
+	// Another definition is another question.
+	definition := sales()
+	definition["fields"].([]any)[0].(map[string]any)["column"] = "total"
+	client.WithToken(ana.Token).PatchJSON(url, map[string]any{"definition": definition}).AssertOK()
+	expect(ana, "miss", `[5,10,20]`)
+}
+
+func TestKeptAnswersAreTheSameAsNewOnesAndExpire(t *testing.T) {
+	client := tests.New(t, nil)
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	source := connect(t, client, ana, nil)
+	file, err := sql.Open("sqlite", *source.Database)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	change := func(statement string) {
+		t.Helper()
+		if _, err := file.Exec(statement); err != nil {
+			t.Fatal(err)
+		}
+	}
+	change(`UPDATE orders SET total = 0.1 WHERE id = 1; UPDATE orders SET total = 3 WHERE id = 2;
+		UPDATE orders SET region = '["a"]' WHERE id = 1; UPDATE orders SET region = 'é "x" <&>' WHERE id = 2`)
+	url, _ := modeled(t, client, ana, source, sales())
+	owner := client.WithToken(ana.Token)
+	values := func(field string) (string, string) {
+		t.Helper()
+		body := owner.Get(url + "/field-values?field=" + field).AssertOK().Body
+		data, meta, _ := strings.Cut(body, `,"meta":`)
+
+		return data, meta
+	}
+
+	for _, field := range []string{"region", "total"} {
+		asked, _ := values(field)
+		kept, meta := values(field)
+		contains(t, meta, `"cache":"hit"`)
+		if asked != kept {
+			t.Errorf("asked %s\nkept  %s", asked, kept)
+		}
+	}
+	change(`UPDATE orders SET region = 'west'`)
+	client.Travel(2 * time.Minute)
+	data, meta := values("region")
+	contains(t, data, `["west"]`)
+	contains(t, meta, `"cache":"miss"`)
+}
+
+func TestProbingUsesTheDefaultsOfTheParameters(t *testing.T) {
+	client := tests.New(t, nil)
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	source := connect(t, client, ana, nil)
+	probe := func(param map[string]any) map[string]any {
+		return map[string]any{
+			"dataSourceUlid": source.ULID, "sql": "SELECT region, total FROM orders WHERE total > :least ORDER BY id", "params": []any{param},
+		}
+	}
+	owner := client.WithToken(ana.Token)
+
+	// As a number: as a text, SQLite puts it after every number.
+	body := owner.PostJSON("/api/v1/datasets/probe", probe(map[string]any{"name": "least", "type": "number", "default": "9"})).AssertOK().Body
+	contains(t, body, `"rows":[["south",10],["south",20]]`)
+	refused(t, owner.PostJSON("/api/v1/datasets/probe", probe(map[string]any{"name": "least", "type": "number", "default": "nine"})),
+		http.StatusUnprocessableEntity, "params.invalid")
+	refused(t, owner.PostJSON("/api/v1/datasets/probe", map[string]any{"dataSourceUlid": source.ULID, "sql": "DELETE FROM orders"}),
+		http.StatusUnprocessableEntity, "sql.forbidden")
+}
+
+func TestModelsWithTheSameNameHaveDifferentAddresses(t *testing.T) {
+	client := tests.New(t, nil)
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	source := connect(t, client, ana, nil)
+	_, first := modeled(t, client, ana, source, sales())
+	url, second := modeled(t, client, ana, source, sales())
+	client.WithToken(ana.Token).Delete(url).AssertNoContent()
+	_, third := modeled(t, client, ana, source, sales())
+	if first.Slug != "sales" || second.Slug != "sales-2" || third.Slug != "sales-3" {
+		t.Error(first.Slug, second.Slug, third.Slug)
+	}
+
+	long := client.WithToken(ana.Token).PostJSON("/api/v1/datasets", map[string]any{
+		"name": strings.Repeat("é", 255), "dataSourceUlid": source.ULID, "definition": sales(),
+	}).AssertStatus(http.StatusCreated).Body
+	contains(t, long, `"slug":"`+strings.Repeat("e", 240)+`"`)
+}

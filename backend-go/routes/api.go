@@ -7,6 +7,7 @@ import (
 
 	"app/access"
 	"app/handlers/accounts"
+	"app/handlers/datasets"
 	"app/handlers/datasources"
 	"app/handlers/grants"
 	"app/handlers/groups"
@@ -15,6 +16,7 @@ import (
 	"app/handlers/members"
 	"app/handlers/organizations"
 	"app/handlers/rowpolicies"
+	"app/handlers/snippets"
 	"app/models"
 	"app/tokens"
 )
@@ -65,6 +67,27 @@ func connections(route *routing.Router) {
 
 		editor.Get("/{ulid}/access", grants.ShowDataSource).Name("access.show")
 		editor.Put("/{ulid}/access", grants.UpdateDataSource).Name("access.update")
+	})
+	route.Prefix("/datasets").Name("datasets.").Group(func(route *routing.Router) {
+		editor := route.Middleware(access.Role{Minimum: models.Editor})
+		asking := route.Middleware(access.ThrottleQueries{})
+		askingEditor := route.Middleware(access.ThrottleQueries{}, access.Role{Minimum: models.Editor})
+		route.Get("/", datasets.Index).Name("index")
+		editor.Post("/", datasets.Store).Name("store")
+		askingEditor.Post("/probe", datasets.Probe).Name("probe")
+		route.Get("/{ulid}", datasets.Show).Name("show")
+		editor.Patch("/{ulid}", datasets.Update).Name("update")
+		route.Middleware(access.Role{Minimum: models.Admin}).Delete("/{ulid}", datasets.Destroy).Name("destroy")
+		askingEditor.Post("/{ulid}/preview", datasets.Preview).Name("preview")
+		asking.Get("/{ulid}/field-values", datasets.FieldValues).Name("field-values")
+	})
+	route.Prefix("/snippets").Name("snippets.").Group(func(route *routing.Router) {
+		editor := route.Middleware(access.Role{Minimum: models.Editor})
+		route.Get("/", snippets.Index).Name("index")
+		route.Get("/{ulid}", snippets.Show).Name("show")
+		editor.Post("/", snippets.Store).Name("store")
+		editor.Patch("/{ulid}", snippets.Update).Name("update")
+		editor.Delete("/{ulid}", snippets.Destroy).Name("destroy")
 	})
 	editor.Get("/collections/{ulid}/access", grants.ShowCollection).Name("collections.access.show")
 	editor.Put("/collections/{ulid}/access", grants.UpdateCollection).Name("collections.access.update")

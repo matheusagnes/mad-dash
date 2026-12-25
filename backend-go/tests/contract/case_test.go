@@ -117,10 +117,13 @@ var (
 	took      = regexp.MustCompile(`"(durationMs|duration_ms|exec_ms|elapsedMs|execMs|latencyMs|ms)":\s*[\d.]+`)
 	encrypted = regexp.MustCompile(`\beyJpdiI6[\w+/]+=*`)
 	// What a database says of itself and of an error is in the words of its driver.
-	spoken  = regexp.MustCompile(`"(driverMessage|error)":\s*"(?:[^"\\]|\\.)*"`)
-	sqlite  = regexp.MustCompile(`\b3\.\d\d\.\d+\b`)
-	wrapped = regexp.MustCompile(`SELECT \* FROM \((.*?)\\n\) AS __md LIMIT (\d+)`)
-	moment  = regexp.MustCompile(`\d{4}-\d\d-\d\d[ T]\d\d:\d\d:\d\d`)
+	spoken = regexp.MustCompile(`"(driverMessage|error)":\s*"(?:[^"\\]|\\.)*"`)
+	sqlite = regexp.MustCompile(`\b3\.\d\d\.\d+\b`)
+	// A table of a model without a schema has no key for it, which gives another hash.
+	hashed   = regexp.MustCompile(`"definition_hash":"\w+"`)
+	noSchema = regexp.MustCompile(`,?\\?"schema\\?":null`)
+	wrapped  = regexp.MustCompile(`SELECT \* FROM \((.*?)\\n\) AS __md LIMIT (\d+)`)
+	moment   = regexp.MustCompile(`\d{4}-\d\d-\d\d[ T]\d\d:\d\d:\d\d`)
 )
 
 // comparable replaces what each run makes anew. What the database had before stays.
@@ -138,6 +141,7 @@ func (c *recorded) comparable(text string) string {
 
 		return "<ulid:" + strconv.Itoa(seen[id]) + ">"
 	})
+	text = hashed.ReplaceAllString(text, `"definition_hash":"<hash>"`)
 	text = generated.ReplaceAllStringFunc(text, func(value string) string {
 		if strings.Contains(known, value) {
 			return value
@@ -162,6 +166,7 @@ func (c *recorded) comparable(text string) string {
 
 		return "<encrypted>"
 	})
+	text = noSchema.ReplaceAllString(text, "")
 	text = spoken.ReplaceAllString(text, `"$1":"<driver>"`)
 	text = sqlite.ReplaceAllString(text, "<sqlite>")
 	// The limit goes in the statement itself: around it, MariaDB forgets the order.
@@ -170,11 +175,14 @@ func (c *recorded) comparable(text string) string {
 	return took.ReplaceAllString(text, `"$1":0`)
 }
 
-// written returns JSON with one spelling for its strings and no spaces. The order of the
-// keys and {} against [] stay: clients see both.
+// written returns JSON with one spelling for its strings and no spaces. In an answer that
+// is not an error the order of the keys does not matter. {} against [] always does.
 func written(text string) string {
 	value := jsontext.Value(text)
-	if err := value.Format(jsontext.AllowInvalidUTF8(true), jsontext.AllowDuplicateNames(true)); err != nil {
+	if err := value.Format(
+		jsontext.AllowInvalidUTF8(true), jsontext.AllowDuplicateNames(true),
+		jsontext.ReorderRawObjects(strings.HasPrefix(text, `{"data"`)),
+	); err != nil {
 		return text
 	}
 

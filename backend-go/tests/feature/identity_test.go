@@ -70,7 +70,7 @@ func TestTokensThatShouldNotWork(t *testing.T) {
 func TestSignUpSignInAndSignOut(t *testing.T) {
 	client := tests.New(t, nil)
 	long := strings.Repeat("ab", 60)
-	body := map[string]any{"name": "Ana", "email": "ana@example.com", "password": long, "organizationName": "Ana & Cia"}
+	body := map[string]any{"name": "Ana", "email": "ana@example.com", "password": long, "organizationName": "Café da Ana"}
 	client.PostJSON("/api/v1/auth/register", body).AssertStatus(http.StatusCreated)
 	refused(t, client.PostJSON("/api/v1/auth/register", body), http.StatusUnprocessableEntity, "validation.failed")
 
@@ -79,7 +79,7 @@ func TestSignUpSignInAndSignOut(t *testing.T) {
 	_, token, _ := strings.Cut(session.Body, `"token":"`)
 	token, _, _ = strings.Cut(token, `"`)
 	signedIn := client.WithToken(token)
-	signedIn.Get("/api/v1/organizations/current").AssertOK()
+	contains(t, signedIn.Get("/api/v1/organizations/current").AssertOK().Body, `"slug":"cafe-da-ana"`)
 	signedIn.PostJSON("/api/v1/auth/logout", nil).AssertStatus(http.StatusNoContent)
 	refused(t, signedIn.Get("/api/v1/auth/me"), http.StatusUnauthorized, "auth.unauthenticated")
 }

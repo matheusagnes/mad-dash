@@ -45,6 +45,8 @@ func fine(r *web.Request) {
 	db.Table("users").Get(r)
 	db.Table("access_groups").WhereEq("organization_id", 1).Get(r)
 }
+
+func checked(r *web.Request) { tenant.Slug(r, "access_groups", "name", "group") }
 `
 	if err := os.WriteFile(filepath.Join(directory, "leaks.go"), []byte(source), 0o600); err != nil {
 		t.Fatal(err)
@@ -104,15 +106,21 @@ func inspect(t *testing.T, directory string, tables, models map[string]bool) []s
 				continue
 			}
 			names := false
+			through := map[ast.Node]bool{} // names of tables given to this package, which adds the organization
 			ast.Inspect(function.Body, func(node ast.Node) bool {
 				if value, ok := text(node); ok && strings.Contains(value, "organization_id") {
 					names = true
+				}
+				if call, ok := node.(*ast.CallExpr); ok && strings.HasPrefix(selector(call.Fun), "tenant.") {
+					for _, argument := range call.Args {
+						through[argument] = true
+					}
 				}
 
 				return true
 			})
 			ast.Inspect(function.Body, func(node ast.Node) bool {
-				if value, ok := text(node); ok && !names && mentions(value, tables) {
+				if value, ok := text(node); ok && !names && !through[node] && mentions(value, tables) {
 					report(node, "reads "+value+" without organization_id")
 				}
 				call, ok := node.(*ast.CallExpr)

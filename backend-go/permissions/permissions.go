@@ -49,6 +49,8 @@ func For(ctx context.Context, user int64, role models.Role) (*Permissions, error
 		return p, nil
 	}
 
+	// What is in the trash counts: the models of a restricted source do not open to
+	// everybody because the source was deleted.
 	organization := tenant.Organization(ctx).ID
 	rows, err := db.Select[struct {
 		Kind       models.Subject
@@ -56,9 +58,9 @@ func For(ctx context.Context, user int64, role models.Role) (*Permissions, error
 		Permission string
 	}](ctx, `
 		SELECT 'datasource' AS kind, id, '' AS permission FROM data_sources
-			WHERE organization_id = ? AND restricted = true AND deleted_at IS NULL
+			WHERE organization_id = ? AND restricted = true
 		UNION ALL SELECT 'collection', id, '' FROM collections
-			WHERE organization_id = ? AND restricted = true AND deleted_at IS NULL
+			WHERE organization_id = ? AND restricted = true
 		UNION ALL SELECT subject_type, subject_id, permission FROM access_grants
 			WHERE organization_id = ? AND user_id = ?
 		UNION ALL SELECT subject_type, subject_id, permission FROM group_access_grants g
