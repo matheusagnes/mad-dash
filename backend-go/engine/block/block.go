@@ -69,6 +69,25 @@ type Bar struct {
 	Title      string        `json:"title,omitzero"`
 	Unit       string        `json:"unit,omitzero"`
 	Format     *model.Format `json:"format,omitzero"`
+	Marks
+}
+
+// Marks are the events of the timelines that happened along a time axis.
+type Marks struct {
+	Events        []Event `json:"events,omitzero"`
+	EventsDropped int     `json:"eventsDropped,omitzero"` // how many more there were
+}
+
+type Event struct {
+	ID          string `json:"id"`
+	X           int    `json:"x"` // the position on the axis
+	Title       string `json:"title"`
+	Date        string `json:"date"` // on the clock of the organization, never without a time
+	AllDay      bool   `json:"allDay"`
+	Color       string `json:"color"`
+	Icon        string `json:"icon"`
+	Timeline    string `json:"timeline"`
+	Description string `json:"description,omitzero"`
 }
 
 type Donut struct {
@@ -120,6 +139,7 @@ type Bars struct {
 	Title      string        `json:"title,omitzero"`
 	Unit       string        `json:"unit,omitzero"`
 	K          []Keys        `json:"k,omitzero"`
+	Marks
 }
 
 type ValueSeries struct {
@@ -137,6 +157,7 @@ type Line struct {
 	Title   string        `json:"title,omitzero"`
 	Unit    string        `json:"unit,omitzero"`
 	K       []Keys        `json:"k,omitzero"`
+	Marks
 }
 
 // PointSeries has nil where the chart gives no such choice.
@@ -157,6 +178,7 @@ type Combo struct {
 	DualAxis   bool          `json:"dualAxis"`
 	Title      string        `json:"title,omitzero"`
 	Unit       string        `json:"unit,omitzero"`
+	Marks
 }
 
 type Gauge struct {
@@ -285,6 +307,7 @@ type Trend struct {
 	Accent        string        `json:"accent,omitzero"`
 	Variant       string        `json:"variant,omitzero"`
 	Spark         string        `json:"spark,omitzero"`
+	Marks
 }
 
 // Pivot is a dense matrix. A line of cells has every measure of the first column group,

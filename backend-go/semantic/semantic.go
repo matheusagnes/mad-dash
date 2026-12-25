@@ -52,6 +52,16 @@ func Unsaved(source *models.DataSource, name string, definition enginemodel.Defi
 	return dataset, store(dataset, definition)
 }
 
+// DefineFrom is Define for a definition that the application wrote.
+func DefineFrom(dataset *models.Dataset, definition enginemodel.Definition, engine string) error {
+	checked, err := sqlgen.Accept(definition, engine)
+	if err != nil {
+		return err
+	}
+
+	return store(dataset, checked.Definition())
+}
+
 // store takes a definition that was checked.
 func store(dataset *models.Dataset, checked enginemodel.Definition) error {
 	definition, err := json.Marshal(checked)

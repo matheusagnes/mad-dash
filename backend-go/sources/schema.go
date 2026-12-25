@@ -145,13 +145,6 @@ func (d *Databases) describe(ctx context.Context, source *models.DataSource, cou
 // catalog replaces what "Explore data" searches, and marks the names and descriptions
 // given to tables and columns that are gone. They come back with them.
 func catalog(ctx context.Context, source *models.DataSource, schema *transport.Schema, now time.Time) error {
-	type column struct {
-		Name      string `json:"name"`
-		Type      string `json:"type"`
-		IsPrimary bool   `json:"isPrimary"`
-		IsForeign bool   `json:"isForeign"`
-		AllowNull bool   `json:"allowNull"`
-	}
 	const most = 500 // columns, in a table
 
 	database := text(source.Database)
@@ -166,11 +159,13 @@ func catalog(ctx context.Context, source *models.DataSource, schema *transport.S
 			continue
 		}
 		exists[[2]string{name}] = true
-		columns, search := []column{}, []string{table.Name}
+		columns, search := []models.TableColumn{}, []string{table.Name}
 		for _, c := range table.Columns {
 			exists[[2]string{name, c.Name}] = true
 			if len(columns) < most {
-				columns, search = append(columns, column{c.Name, c.Type, c.IsPrimary, c.IsForeign, c.AllowNull}), append(search, c.Name)
+				columns, search = append(columns, models.TableColumn{
+					Name: c.Name, Type: c.Type, IsPrimary: c.IsPrimary, IsForeign: c.IsForeign, AllowNull: c.AllowNull,
+				}), append(search, c.Name)
 			}
 		}
 		described, err := json.Marshal(columns)

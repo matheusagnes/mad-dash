@@ -39,6 +39,11 @@ var demoRoutes = []string{
 	"v1.governance.home", "v1.governance.favorites.index", "v1.governance.favorites.store", "v1.governance.favorites.destroy",
 	"v1.governance.recents.index", "v1.governance.pins.index", "v1.governance.verifications.show",
 	"v1.snippets.index", "v1.snippets.show",
+	"v1.timelines.index", "v1.timelines.events.index", "v1.timelines.show",
+	"v1.metadata.show", "v1.metadata.tables", "v1.metadata.columns",
+	"v1.browse.datasources", "v1.browse.tables", "v1.browse.tables.preview", "v1.browse.tables.profile",
+	"v1.browse.models.store", "v1.browse.xray.store", "v1.browse.xray.show", "v1.browse.xray.destroy",
+	"v1.browse.business-kits.fields", "v1.browse.business-kits.preview", "v1.browse.business-kits.store",
 }
 
 // What a visitor may leave behind.

@@ -51,6 +51,13 @@ func (ThrottleSchemas) Handle(r *web.Request, next web.Next) *web.Response {
 		Handle(r, next)
 }
 
+// ThrottleSearches has room for somebody typing.
+type ThrottleSearches struct{}
+
+func (ThrottleSearches) Handle(r *web.Request, next web.Next) *web.Response {
+	return middleware.ThrottlePerMinute(30).WithBucket("md-search").Handle(r, next)
+}
+
 // ThrottleQueries is for what somebody runs by hand.
 type ThrottleQueries struct{}
 

@@ -28,6 +28,11 @@ timeline that applies to it, and an organization that has never created a timeli
 | `archived` | Kept, never drawn. Different from deleted (see [Trash](#trash)). |
 | scope | `org` (the default), or attached to one dashboard, or to one dataset. |
 
+A timeline that is about a dashboard or a model is as private as it is: whoever may not
+open the dashboard, or may not know of the connection of the model, does not see the
+timeline or its events, and whoever only reads it cannot write on its timeline. While the
+dashboard or the model is in the trash, its timelines are out of sight too.
+
 **Scope lives on the timeline, not on the individual event**, because the unit a
 dashboard turns on and off is a timeline:
 
@@ -75,7 +80,8 @@ marker at a date" would cross the wrong axis.
 
 ### Bucket math
 
-Label *i* covers `[t_i, t_i+1)`; the last label is as wide as the step before it. The
+Label *i* covers `[t_i, t_i+1)`; the last label is as wide as the step before it, counted
+in months when the labels are months. The
 boundary rule is therefore unambiguous:
 
 * an event stamped **exactly** at a bucket's start belongs to that bucket;
@@ -156,7 +162,7 @@ forgiving about **shape** and strict about **content**:
 * header names are matched in three languages: `date/data/fecha/when/quando/at/timestamp`,
   `title/titulo/name/nome/event/evento`, `description/descricao/descripcion/notes/notas`;
 * `YYYY-MM-DD`, `YYYY-MM-DD HH:MM[:SS]`, the `T` variants and `dd/mm/yyyy` are read;
-  anything else is **reported with its line number**, never guessed (`strtotime` would
+  anything else, and a day that does not exist, is **reported with its line number**, never guessed (`strtotime` would
   happily read "13/08/2026" as a US date and put the marker four months away);
 * a row that cannot be read is a **result** of the import (`skipped[]`), not a failure of
   the request. Only a file with no usable columns — or one over
@@ -274,7 +280,7 @@ DELETE /api/v1/timelines/events/{ulid}        soft delete                  edito
 POST   /api/v1/timelines/{ulid}/import        CSV bulk import              editor+
 ```
 
-Reading is open to every member: a viewer sees the markers on a dashboard, so hiding the
+Reading is open to every member who may open what the timeline is about: a viewer sees the markers on a dashboard, so hiding the
 list that explains them would only make them unexplainable. Writing is editor+, the same
 bar as building the widget the marker lands on — annotating a chart is authoring, not
 administration.

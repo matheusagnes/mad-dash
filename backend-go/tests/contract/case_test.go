@@ -129,6 +129,8 @@ var (
 	// A table of a model without a schema has no key for it, which gives another hash.
 	hashed   = regexp.MustCompile(`"(definition_hash|specHash|spec_hash|contentHash|content_hash)":"\w+"`)
 	noSchema = regexp.MustCompile(`,?\\?"schema\\?":null`)
+	printed  = regexp.MustCompile(`"fingerprint":"[0-9a-f]+"`) // of the contents, not of when they changed
+	limited  = regexp.MustCompile(`\\nLIMIT (\d+)"`)
 	wrapped  = regexp.MustCompile(`SELECT \* FROM \((.*?)\\n\) AS __md LIMIT (\d+)`)
 	// PHP wrote an object with nothing in it as a list, and kept what a widget does not say.
 	empty    = regexp.MustCompile(`"(readerNotes|datasets)":\[\]`)
@@ -155,6 +157,7 @@ func (c *recorded) comparable(text string) string {
 		return "<ulid:" + strconv.Itoa(seen[id]) + ">"
 	})
 	text = hashed.ReplaceAllString(text, `"$1":"<hash>"`)
+	text = printed.ReplaceAllString(text, `"fingerprint":"<hash>"`)
 	text = generated.ReplaceAllStringFunc(text, func(value string) string {
 		if strings.Contains(known, value) {
 			return value
@@ -189,6 +192,8 @@ func (c *recorded) comparable(text string) string {
 	text = sqlite.ReplaceAllString(text, "<sqlite>")
 	// The limit goes in the statement itself: around it, MariaDB forgets the order.
 	text = wrapped.ReplaceAllString(text, `$1\nLIMIT $2`)
+	// PHP wrote the statements that it reads tables with in two ways.
+	text = strings.ReplaceAll(limited.ReplaceAllString(text, ` limit $1"`), "__md_sample", "md_scope_sample")
 
 	return took.ReplaceAllString(text, `"$1":0`)
 }

@@ -3,13 +3,16 @@ package services
 import (
 	"cmp"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"go.laravel.com/config"
 
+	"app/catalog"
 	"app/engine/block"
+	"app/engine/model"
 	"app/engine/network"
 	"app/oidc"
 	"app/sources"
@@ -40,12 +43,16 @@ type Settings struct {
 	ProbeToken string   // MD_PROBE_TOKEN
 	ReadyQueue string   // MD_READY_QUEUE
 
-	PreviewRows     int           // MD_PREVIEW_ROWS
-	RenderRows      int           // MD_RENDER_ROWS
-	Pivot           block.Limits  // MD_PIVOT_ROWS, MD_PIVOT_COLS, MD_PIVOT_CELLS
-	Currency        string        // MD_DEFAULT_CURRENCY, of the amounts whose currency nobody said
-	FieldValuesRows int           // MD_FIELD_VALUES_ROWS
-	UploadKB        int           // MD_UPLOAD_MAX_KB
+	PreviewRows     int          // MD_PREVIEW_ROWS
+	RenderRows      int          // MD_RENDER_ROWS
+	Pivot           block.Limits // MD_PIVOT_ROWS, MD_PIVOT_COLS, MD_PIVOT_CELLS
+	Currency        string       // MD_DEFAULT_CURRENCY, of the amounts whose currency nobody said
+	FieldValuesRows int          // MD_FIELD_VALUES_ROWS
+	UploadKB        int          // MD_UPLOAD_MAX_KB
+	TimelineEvents  int          // MD_TIMELINES_MAX_EVENTS_PER_BLOCK
+	ImportRows      int          // MD_TIMELINES_IMPORT_MAX_ROWS
+	BrowseRows      int          // MD_BROWSE_PAGE_SIZE, tables in a page of "Explore data"
+	Probe           catalog.Limits
 	CopyAge         time.Duration // MD_MATERIALIZE_MAX_AGE_S, for how long the copy of a model answers
 
 	// For how long an answer is given again when nobody chose, at most, and when there is
@@ -64,6 +71,10 @@ type UsageSettings struct {
 
 func settings(env *config.Env) Settings {
 	address := env.String("APP_URL", "http://localhost")
+	currency := env.String("MD_DEFAULT_CURRENCY")
+	if !slices.Contains(model.Currencies(), currency) {
+		currency = "" // or no model could be made from a table
+	}
 
 	return Settings{
 		Key: env.String("APP_KEY"),
@@ -89,12 +100,26 @@ func settings(env *config.Env) Settings {
 		PreviewRows:     env.Int("MD_PREVIEW_ROWS", 100),
 		FieldValuesRows: env.Int("MD_FIELD_VALUES_ROWS", 200),
 		UploadKB:        env.Int("MD_UPLOAD_MAX_KB", 10240),
-		CopyAge:         seconds(env, "MD_MATERIALIZE_MAX_AGE_S", 86400),
-		RenderRows:      env.Int("MD_RENDER_ROWS", 1000),
+		TimelineEvents:  env.Int("MD_TIMELINES_MAX_EVENTS_PER_BLOCK", 60),
+		ImportRows:      env.Int("MD_TIMELINES_IMPORT_MAX_ROWS", 500),
+		BrowseRows:      env.Int("MD_BROWSE_PAGE_SIZE", 30),
+		Currency:        currency,
+		Probe: catalog.Limits{
+			Rows:           min(env.Int("MD_BROWSE_PREVIEW_ROWS", 50), env.Int("MD_PREVIEW_ROWS", 100)),
+			SampleRows:     env.Int("MD_BROWSE_PROFILE_SAMPLE", 5000),
+			Columns:        env.Int("MD_BROWSE_PROFILE_MAX_COLUMNS", 16),
+			WidestTable:    env.Int("MD_BROWSE_PROFILE_SKIP_OVER_COLUMNS", 60),
+			Slow:           time.Duration(env.Int("MD_BROWSE_PROFILE_BUDGET_MS", 4000)) * time.Millisecond,
+			ProfileAge:     time.Duration(env.Int("MD_BROWSE_PROFILE_TTL", 900)) * time.Second,
+			RetryAfter:     time.Duration(env.Int("MD_BROWSE_PROFILE_FAILURE_TTL", 600)) * time.Second,
+			ForeignValues:  env.Int("MD_METADATA_FK_MAX_VALUES", 200),
+			ForeignTargets: env.Int("MD_METADATA_FK_MAX_TARGETS", 8),
+		},
+		CopyAge:    time.Duration(env.Int("MD_MATERIALIZE_MAX_AGE_S", 86400)) * time.Second,
+		RenderRows: env.Int("MD_RENDER_ROWS", 1000),
 		Pivot: block.Limits{
 			Rows: env.Int("MD_PIVOT_ROWS", 500), Columns: env.Int("MD_PIVOT_COLS", 200), Cells: env.Int("MD_PIVOT_CELLS", 20000),
 		},
-		Currency: env.String("MD_DEFAULT_CURRENCY"),
 
 		CacheAge:          seconds(env, "MD_CACHE_TTL", 60),
 		CacheMaxAge:       seconds(env, "MD_CACHE_MAX_TTL", 3600),

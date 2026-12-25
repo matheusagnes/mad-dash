@@ -256,6 +256,8 @@ PUT /api/v1/metadata/datasources/{ulid}
 ```
 
 Omitted keys are left alone; an explicit `null` clears that one override.
+A new `semanticType` drops the `formatOptions` chosen for the old one, unless the
+same patch brings others.
 Clearing **every** attribute of a column deletes its row rather than storing a
 document full of nulls.
 

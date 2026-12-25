@@ -36,6 +36,9 @@ The rewrite of `../backend` (PHP), in progress. Plan and reasons:
 - `tenant/`: the only door to the rows of an organization.
 - `permissions/`: what a member may do with each data source and collection.
   `rowaccess/`: whether they may read all of its rows.
+- `catalog/`: the tables of the customers as people should see them: names, what is hidden,
+  what each column means.
+- `timelines/`: the events that explain a chart, and who may see them.
 - `oidc/`: signing in at the provider of the whole installation.
 - `saml/`: checking what the provider of an organization signed.
 - `scim/`: the protocol of the identity providers. `directory/`: what one of them may do to

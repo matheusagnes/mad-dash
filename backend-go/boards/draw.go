@@ -103,6 +103,15 @@ func (c *Card) open(spec string) error {
 	return err
 }
 
+// DatasetID is nil when it reads none that is stored.
+func (c *Card) DatasetID() *int64 {
+	if c.Dataset == nil || c.Dataset.ID == 0 {
+		return nil
+	}
+
+	return &c.Dataset.ID
+}
+
 // Request is how somebody asks to see a card.
 type Request struct {
 	Board     dashboard.Board   // empty for a widget by itself
@@ -169,9 +178,7 @@ func (c *Card) Draw(ctx context.Context, request *Request) (*Drawing, error) {
 	if c.Widget.ID != 0 {
 		d.origin.WidgetID = &c.Widget.ID
 	}
-	if c.Dataset != nil && c.Dataset.ID != 0 {
-		d.origin.DatasetID = &c.Dataset.ID
-	}
+	d.origin.DatasetID = c.DatasetID()
 	if request.Dashboard != nil {
 		d.origin.DashboardID = &request.Dashboard.ID
 	}

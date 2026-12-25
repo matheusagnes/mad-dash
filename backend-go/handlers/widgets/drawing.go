@@ -19,6 +19,7 @@ import (
 	"app/models"
 	"app/permissions"
 	"app/tenant"
+	"app/timelines"
 	"app/usage"
 )
 
@@ -102,6 +103,10 @@ func Render(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	drawing.Meta.Warnings = append(drawing.Meta.Warnings, warnings...)
+	// What happened is not kept with the answer: it shows as soon as somebody writes it.
+	if drawing.Block, err = timelines.Annotate(r, drawing.Block, request.Dashboard, card.DatasetID()); err != nil {
+		return web.Fail(err)
+	}
 	notes := widget.ReaderNotes{}
 	if written := card.Spec.Display.Style.ReaderNotes; written != nil {
 		notes = *written

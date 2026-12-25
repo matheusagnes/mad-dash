@@ -7,6 +7,7 @@ import (
 
 	"app/access"
 	"app/handlers/accounts"
+	"app/handlers/browse"
 	"app/handlers/collections"
 	"app/handlers/dashboards"
 	"app/handlers/datasets"
@@ -17,12 +18,14 @@ import (
 	"app/handlers/health"
 	"app/handlers/invitations"
 	"app/handlers/members"
+	"app/handlers/metadata"
 	"app/handlers/organizations"
 	"app/handlers/rowpolicies"
 	"app/handlers/semanticcode"
 	"app/handlers/signon"
 	"app/handlers/snippets"
 	"app/handlers/sso"
+	"app/handlers/timelines"
 	"app/handlers/widgets"
 	"app/models"
 	"app/tokens"
@@ -92,6 +95,29 @@ func connections(route *routing.Router) {
 		askingEditor.Post("/{ulid}/preview", datasets.Preview).Name("preview")
 		asking.Get("/{ulid}/field-values", datasets.FieldValues).Name("field-values")
 	})
+	route.Prefix("/browse").Name("browse.").Group(func(route *routing.Router) {
+		editor := route.Middleware(access.Role{Minimum: models.Editor})
+		queries := route.Middleware(access.ThrottleQueries{})
+		route.Get("/datasources", browse.Sources).Name("datasources")
+		route.Middleware(access.ThrottleSchemas{}).Post("/datasources/{ulid}/sync", browse.Sync).Name("datasources.sync")
+		queries.Get("/tables/preview", browse.Preview).Name("tables.preview")
+		queries.Get("/tables/profile", browse.Profile).Name("tables.profile")
+		route.Middleware(access.ThrottleSearches{}).Get("/tables", browse.Tables).Name("tables")
+		editor.Post("/models", datasets.StoreFromTable).Name("models.store")
+		editor.Get("/business-kits/fields", browse.KitFields).Name("business-kits.fields")
+		editor.Post("/business-kits/preview", browse.PreviewKit).Name("business-kits.preview")
+		route.Get("/xray/{ulid}", browse.Xray).Name("xray.show")
+	})
+	route.Prefix("/metadata/datasources/{ulid}").Name("metadata.").Group(func(route *routing.Router) {
+		admin := route.Middleware(access.Role{Minimum: models.Admin})
+		route.Get("/", metadata.Show).Name("show")
+		admin.Get("/tables", metadata.Tables).Name("tables")
+		admin.Get("/columns", metadata.Columns).Name("columns")
+		admin.Get("/orphans", metadata.Orphans).Name("orphans")
+		admin.Put("/", metadata.Update).Name("update")
+		admin.Delete("/", metadata.Destroy).Name("destroy")
+		admin.Delete("/orphans", metadata.Prune).Name("orphans.prune")
+	})
 	route.Prefix("/semantic-code").Name("semantic-code.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Role{Minimum: models.Editor})
 		editor.Get("/archive", semanticcode.Archive).Name("archive")
@@ -143,6 +169,19 @@ func boards(route *routing.Router) {
 		editor.Post("/{ulid}/versions/{version}/rollback", dashboards.Rollback).Name("versions.rollback")
 		route.Get("/{ulid}/share", dashboards.ShowShare).Name("share.show")
 		editor.Put("/{ulid}/share", dashboards.UpdateShare).Name("share.update")
+	})
+	route.Prefix("/timelines").Name("timelines.").Group(func(route *routing.Router) {
+		editor := route.Middleware(access.Role{Minimum: models.Editor})
+		route.Get("/", timelines.Index).Name("index")
+		editor.Post("/", timelines.Store).Name("store")
+		route.Get("/events", timelines.IndexEvents).Name("events.index")
+		editor.Patch("/events/{ulid}", timelines.UpdateEvent).Name("events.update")
+		editor.Delete("/events/{ulid}", timelines.DestroyEvent).Name("events.destroy")
+		route.Get("/{ulid}", timelines.Show).Name("show")
+		editor.Patch("/{ulid}", timelines.Update).Name("update")
+		editor.Delete("/{ulid}", timelines.Destroy).Name("destroy")
+		editor.Post("/{ulid}/events", timelines.StoreEvent).Name("events.store")
+		route.Middleware(access.ThrottleQueries{}, access.Role{Minimum: models.Editor}).Post("/{ulid}/import", timelines.Import).Name("events.import")
 	})
 	route.Prefix("/governance").Name("governance.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Role{Minimum: models.Editor})

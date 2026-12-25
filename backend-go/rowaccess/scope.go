@@ -7,10 +7,10 @@ import (
 	"errors"
 	"io/fs"
 	"path/filepath"
+	"regexp"
 
 	"go.laravel.com/db"
 
-	"app/engine/model"
 	"app/engine/phpjson"
 	"app/engine/sqlgen"
 	"app/models"
@@ -81,6 +81,13 @@ func Scope(ctx context.Context, source *models.DataSource) (*sqlgen.RowScope, er
 	return scope, nil
 }
 
+// The names an import may give to a table, and the ones of the copies that the product
+// keeps in the same file. A copy with a record of an import is still a copy.
+var (
+	uploadedName = regexp.MustCompile(`^[a-z0-9_]{1,40}$`)
+	copiedName   = regexp.MustCompile(`^(sqlite|mat|rollup)_`)
+)
+
 // Imported lists the tables that came from files, with their last import, when the source
 // is where they are kept. Copies of other sources are there too, and no rule opens them.
 // It is nil for any other source.
@@ -104,7 +111,7 @@ func Imported(ctx context.Context, source *models.DataSource) (map[string]int64,
 		WHERE organization_id = ? AND storage_fingerprint = ? GROUP BY table_name`,
 		tenant.Organization(ctx).ID, hex.EncodeToString(sum[:]))
 	for _, row := range rows {
-		if model.IsIdentifier(row.TableName) {
+		if uploadedName.MatchString(row.TableName) && !copiedName.MatchString(row.TableName) {
 			imported[row.TableName] = row.Revision
 		}
 	}

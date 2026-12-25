@@ -5,7 +5,7 @@ import (
 	"net/http"
 
 	"app/api"
-	enginemodel "app/engine/model"
+	"app/engine/meaning"
 	"app/models"
 	"app/semantic"
 	"app/services"
@@ -28,11 +28,11 @@ func OfTable(ctx context.Context, source *models.DataSource, name string) (*mode
 		if table.Name != name {
 			continue
 		}
-		var columns []enginemodel.TableColumn
+		var columns []meaning.Column
 		for _, column := range table.Columns {
-			columns = append(columns, enginemodel.TableColumn{Name: column.Name, Type: column.Type})
+			columns = append(columns, meaning.Column{Name: column.Name, Native: column.Type})
 		}
-		definition := enginemodel.OfTable(name, columns)
+		definition := meaning.Explore(name, columns)
 		if len(definition.Fields) == 0 {
 			return nil, refuse("has no column that can be explored.", "table_not_explorable")
 		}
