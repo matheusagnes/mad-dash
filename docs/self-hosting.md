@@ -110,7 +110,7 @@ To try the demo content on a fresh install: `php artisan db:seed --class=DemoSee
 three tabs, a materialized model behind a pre-aggregation, a timeline, a verified badge
 and a live public link — add `php artisan db:seed --class=ShowcaseSeeder`.
 
-For the **enterprise** surface — a B2B SaaS warehouse of five tables and ~100k rows over
+For the **enterprise** surface — a B2B SaaS warehouse of five tables and ~70k rows over
 48 months, a five-tab executive dashboard (ARR, NRR, gross revenue churn, pipeline, SLA),
 an ARR bridge that reconciles with the snapshot it explains, and a customer portal scoped
 by a locked embed param — add `php artisan db:seed --class=EnterpriseSeeder`. It builds

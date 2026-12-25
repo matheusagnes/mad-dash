@@ -1,0 +1,2018 @@
+{
+  "format": "mad-dash.solution",
+  "version": 1,
+  "key": "enterprise",
+  "name": "Enterprise",
+  "sources": [
+    {
+      "key": "warehouse",
+      "name": "Acme Cloud — Warehouse (SQLite)",
+      "engine": "sqlite"
+    }
+  ],
+  "models": [
+    {
+      "key": "recurring-revenue",
+      "name": "Recurring revenue",
+      "description": "One row for each subscription and month, with its account. The keys are declared, so the join does not repeat rows and the model can have a pre-aggregation.",
+      "source": "warehouse",
+      "definition": {
+        "primary": "s",
+        "tables": [
+          {
+            "alias": "s",
+            "name": "subscription_months",
+            "key": [
+              "id"
+            ]
+          },
+          {
+            "alias": "a",
+            "name": "accounts",
+            "key": [
+              "id"
+            ]
+          }
+        ],
+        "joins": [
+          {
+            "left": "s",
+            "right": "a",
+            "type": "left",
+            "cardinality": "one",
+            "on": [
+              {
+                "left": "account_id",
+                "right": "id"
+              }
+            ]
+          }
+        ],
+        "fields": [
+          {
+            "name": "month_date",
+            "label": "Month",
+            "type": "date",
+            "table": "s",
+            "column": "month_date"
+          },
+          {
+            "name": "plan",
+            "label": "Plan",
+            "type": "string",
+            "table": "s",
+            "column": "plan"
+          },
+          {
+            "name": "mrr_value",
+            "label": "MRR",
+            "type": "number",
+            "table": "s",
+            "column": "mrr",
+            "semanticType": "currency",
+            "formatOptions": {
+              "currency": "USD"
+            }
+          },
+          {
+            "name": "arr_value",
+            "label": "ARR",
+            "type": "number",
+            "table": "s",
+            "column": "arr",
+            "semanticType": "currency",
+            "formatOptions": {
+              "currency": "USD"
+            }
+          },
+          {
+            "name": "seats",
+            "label": "Seats",
+            "type": "number",
+            "table": "s",
+            "column": "seats"
+          },
+          {
+            "name": "account_name",
+            "label": "Account",
+            "type": "string",
+            "table": "a",
+            "column": "name"
+          },
+          {
+            "name": "segment",
+            "label": "Segment",
+            "type": "string",
+            "table": "a",
+            "column": "segment"
+          },
+          {
+            "name": "region",
+            "label": "Region",
+            "type": "string",
+            "table": "a",
+            "column": "region"
+          },
+          {
+            "name": "industry",
+            "label": "Industry",
+            "type": "string",
+            "table": "a",
+            "column": "industry"
+          },
+          {
+            "name": "account_exec",
+            "label": "Account executive",
+            "type": "string",
+            "table": "a",
+            "column": "account_exec"
+          }
+        ],
+        "metrics": [
+          {
+            "name": "arr",
+            "label": "ARR",
+            "agg": "sum",
+            "field": "arr_value"
+          },
+          {
+            "name": "mrr",
+            "label": "MRR",
+            "agg": "sum",
+            "field": "mrr_value"
+          },
+          {
+            "name": "subscriptions",
+            "label": "Subscriptions",
+            "agg": "count",
+            "field": "*"
+          },
+          {
+            "name": "seats_total",
+            "label": "Seats",
+            "agg": "sum",
+            "field": "seats"
+          }
+        ]
+      },
+      "status": "active"
+    }
+  ],
+  "widgets": [
+    {
+      "key": "arr",
+      "name": "ARR",
+      "description": null,
+      "source": "warehouse",
+      "model": null,
+      "kind": "sql",
+      "spec": {
+        "sql": "SELECT month AS month, ROUND(SUM(arr), 2) AS value\nFROM subscription_months\nWHERE month < (SELECT MAX(month) FROM subscription_months)\nGROUP BY 1 ORDER BY 1",
+        "params": [],
+        "display": {
+          "type": "trend",
+          "style": {
+            "title": "ARR",
+            "variant": "kpi",
+            "spark": "area",
+            "accent": "var(--c-1)",
+            "caption": "vs the previous closed month",
+            "info": "Annual recurring revenue at the end of every closed month.",
+            "invert": false,
+            "format": {
+              "kind": "currency",
+              "currency": "USD",
+              "decimals": 1,
+              "compact": true
+            }
+          }
+        },
+        "map": {
+          "xCol": "month",
+          "valueCol": "value"
+        }
+      }
+    },
+    {
+      "key": "nrr",
+      "name": "NRR (12 months)",
+      "description": null,
+      "source": "warehouse",
+      "model": null,
+      "kind": "sql",
+      "spec": {
+        "sql": "WITH months AS (SELECT DISTINCT month_index i, month m FROM subscription_months)\nSELECT mm.m AS month,\n       ROUND(SUM(COALESCE(today.mrr, 0)) / SUM(base.mrr), 4) AS value\nFROM subscription_months base\nJOIN months mm ON mm.i = base.month_index + 12\nLEFT JOIN subscription_months today\n       ON today.account_id = base.account_id\n      AND today.month_index = base.month_index + 12\nWHERE mm.m < (SELECT MAX(month) FROM subscription_months)\nGROUP BY 1 ORDER BY 1",
+        "params": [],
+        "display": {
+          "type": "trend",
+          "style": {
+            "title": "NRR (12 months)",
+            "variant": "kpi",
+            "spark": "area",
+            "accent": "var(--c-2)",
+            "caption": "vs the previous closed month",
+            "info": "What the accounts that existed 12 months ago pay today, over what they paid then. New logos excluded.",
+            "invert": false,
+            "format": {
+              "kind": "percent",
+              "decimals": 1
+            }
+          }
+        },
+        "map": {
+          "xCol": "month",
+          "valueCol": "value"
+        }
+      }
+    },
+    {
+      "key": "churn",
+      "name": "Gross revenue churn",
+      "description": null,
+      "source": "warehouse",
+      "model": null,
+      "kind": "sql",
+      "spec": {
+        "sql": "WITH base AS (\n   SELECT month_index, SUM(arr) total FROM subscription_months GROUP BY 1\n)\nSELECT m.month AS month,\n       ROUND(-SUM(m.arr_delta) / b.total, 5) AS value\nFROM arr_movements m\nJOIN base b ON b.month_index = m.month_index - 1\nWHERE m.kind = 'churn' AND m.month < (SELECT MAX(month) FROM subscription_months)\nGROUP BY 1 ORDER BY 1",
+        "params": [],
+        "display": {
+          "type": "trend",
+          "style": {
+            "title": "Gross revenue churn",
+            "variant": "kpi",
+            "spark": "area",
+            "accent": "var(--c-5)",
+            "caption": "vs the previous closed month",
+            "info": "ARR lost to cancellation in the month, over opening ARR. Going up is bad.",
+            "invert": true,
+            "format": {
+              "kind": "percent",
+              "decimals": 1
+            }
+          }
+        },
+        "map": {
+          "xCol": "month",
+          "valueCol": "value"
+        }
+      }
+    },
+    {
+      "key": "accounts",
+      "name": "Active accounts",
+      "description": null,
+      "source": "warehouse",
+      "model": null,
+      "kind": "sql",
+      "spec": {
+        "sql": "SELECT month AS month, COUNT(*) AS value\nFROM subscription_months\nWHERE month < (SELECT MAX(month) FROM subscription_months)\nGROUP BY 1 ORDER BY 1",
+        "params": [],
+        "display": {
+          "type": "trend",
+          "style": {
+            "title": "Active accounts",
+            "variant": "kpi",
+            "spark": "area",
+            "accent": "var(--c-4)",
+            "caption": "vs the previous closed month",
+            "info": "Active subscriptions at the end of every closed month.",
+            "invert": false,
+            "format": {
+              "kind": "number",
+              "decimals": 0
+            }
+          }
+        },
+        "map": {
+          "xCol": "month",
+          "valueCol": "value"
+        }
+      }
+    },
+    {
+      "key": "bridge",
+      "name": "ARR bridge — last closed month",
+      "description": null,
+      "source": "warehouse",
+      "model": null,
+      "kind": "sql",
+      "spec": {
+        "sql": "WITH closed AS (\n   SELECT MAX(month_index) i FROM subscription_months WHERE month < (SELECT MAX(month) FROM subscription_months)\n),\nmov AS (\n   SELECT\n     (SELECT COALESCE(SUM(arr), 0) FROM subscription_months, closed\n       WHERE month_index = closed.i - 1) AS opening,\n     (SELECT COALESCE(SUM(arr_delta), 0) FROM arr_movements, closed\n       WHERE month_index = closed.i AND kind = 'new') AS new_arr,\n     (SELECT COALESCE(SUM(arr_delta), 0) FROM arr_movements, closed\n       WHERE month_index = closed.i AND kind = 'expansion') AS expansion,\n     (SELECT COALESCE(SUM(arr_delta), 0) FROM arr_movements, closed\n       WHERE month_index = closed.i AND kind = 'contraction') AS contraction,\n     (SELECT COALESCE(SUM(arr_delta), 0) FROM arr_movements, closed\n       WHERE month_index = closed.i AND kind = 'churn') AS churn\n)\nSELECT stage, value FROM (\n   SELECT 1 AS ord, 'Opening ARR' AS stage,\n          ROUND(opening, 2) AS value FROM mov\n   UNION ALL SELECT 2, '+ New',\n          ROUND(opening + new_arr, 2) FROM mov\n   UNION ALL SELECT 3, '+ Expansion',\n          ROUND(opening + new_arr + expansion, 2) FROM mov\n   UNION ALL SELECT 4, '− Contraction',\n          ROUND(opening + new_arr + expansion + contraction, 2) FROM mov\n   UNION ALL SELECT 5, '− Churn',\n          ROUND(opening + new_arr + expansion + contraction + churn, 2) FROM mov\n   UNION ALL SELECT 6, 'Closing ARR',\n          (SELECT ROUND(SUM(arr), 2) FROM subscription_months, closed\n            WHERE month_index = closed.i)\n) ORDER BY ord",
+        "params": [],
+        "display": {
+          "type": "stages",
+          "style": {
+            "title": "ARR BRIDGE",
+            "widthMode": "ladder",
+            "indentPct": 6,
+            "annotate": [
+              "delta",
+              "delta",
+              "delta",
+              "delta",
+              "delta"
+            ],
+            "stageNotes": [
+              "from new contracts",
+              "from expansion in the base",
+              "from contraction",
+              "lost to cancellation",
+              "in the closed month"
+            ],
+            "format": {
+              "kind": "currency",
+              "currency": "USD",
+              "decimals": 1,
+              "compact": true
+            }
+          }
+        },
+        "map": {
+          "labelCol": "stage",
+          "valueCol": "value"
+        }
+      }
+    },
+    {
+      "key": "segments",
+      "name": "ARR by segment",
+      "description": null,
+      "source": "warehouse",
+      "model": null,
+      "kind": "sql",
+      "spec": {
+        "sql": "WITH closed AS (SELECT MAX(month) m FROM subscription_months WHERE month < (SELECT MAX(month) FROM subscription_months))\nSELECT\n  ROUND(SUM(CASE WHEN a.segment = 'Enterprise' THEN s.arr ELSE 0 END), 2) AS enterprise,\n  ROUND(SUM(CASE WHEN a.segment = 'Mid-Market' THEN s.arr ELSE 0 END), 2) AS mid,\n  ROUND(SUM(CASE WHEN a.segment = 'SMB' THEN s.arr ELSE 0 END), 2) AS smb,\n  ROUND(SUM(s.arr), 2) AS total\nFROM subscription_months s\nJOIN accounts a ON a.id = s.account_id, closed\nWHERE s.month = closed.m",
+        "params": [],
+        "display": {
+          "type": "kpis",
+          "style": {
+            "variant": "boxed",
+            "columns": 1,
+            "colors": [
+              "var(--c-1)",
+              "var(--c-2)",
+              "var(--c-3)",
+              "var(--c-4)"
+            ],
+            "format": {
+              "kind": "currency",
+              "currency": "USD",
+              "decimals": 1,
+              "compact": true
+            }
+          }
+        },
+        "map": {
+          "items": [
+            {
+              "label": "ENTERPRISE",
+              "col": "enterprise"
+            },
+            {
+              "label": "MID-MARKET",
+              "col": "mid"
+            },
+            {
+              "label": "SMB",
+              "col": "smb"
+            },
+            {
+              "label": "TOTAL ARR",
+              "col": "total"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "key": "largest",
+      "name": "Largest accounts by segment",
+      "description": null,
+      "source": "warehouse",
+      "model": null,
+      "kind": "sql",
+      "spec": {
+        "sql": "WITH closed AS (SELECT MAX(month) m FROM subscription_months WHERE month < (SELECT MAX(month) FROM subscription_months))\nSELECT a.segment AS segment, a.name AS account, ROUND(s.arr, 2) AS arr\nFROM subscription_months s\nJOIN accounts a ON a.id = s.account_id, closed\nWHERE s.month = closed.m\nORDER BY a.segment ASC, arr DESC",
+        "params": [],
+        "display": {
+          "type": "table",
+          "style": {
+            "title": "LARGEST ACCOUNTS (by segment)",
+            "groupBy": "segment",
+            "totals": [
+              "arr"
+            ],
+            "align": {
+              "arr": "right"
+            },
+            "format": {
+              "kind": "currency",
+              "currency": "USD",
+              "decimals": 2
+            }
+          }
+        },
+        "map": [],
+        "limit": 30
+      }
+    },
+    {
+      "key": "segment-months",
+      "name": "ARR by segment and month",
+      "description": null,
+      "source": "warehouse",
+      "model": null,
+      "kind": "sql",
+      "spec": {
+        "sql": "SELECT s.month AS month,\n       ROUND(SUM(CASE WHEN a.segment = 'Enterprise' THEN s.arr ELSE 0 END), 2) AS enterprise,\n       ROUND(SUM(CASE WHEN a.segment = 'Mid-Market' THEN s.arr ELSE 0 END), 2) AS mid,\n       ROUND(SUM(CASE WHEN a.segment = 'SMB' THEN s.arr ELSE 0 END), 2) AS smb\nFROM subscription_months s\nJOIN accounts a ON a.id = s.account_id\nWHERE s.month < (SELECT MAX(month) FROM subscription_months)\nGROUP BY 1 ORDER BY 1",
+        "params": [],
+        "display": {
+          "type": "area",
+          "style": {
+            "title": "ARR by segment",
+            "stacked": true,
+            "colors": [
+              "var(--c-1)",
+              "var(--c-2)",
+              "var(--c-3)"
+            ],
+            "format": {
+              "kind": "currency",
+              "currency": "USD",
+              "decimals": 1,
+              "compact": true
+            }
+          }
+        },
+        "map": {
+          "xCol": "month",
+          "series": [
+            {
+              "name": "Enterprise",
+              "col": "enterprise"
+            },
+            {
+              "name": "Mid-Market",
+              "col": "mid"
+            },
+            {
+              "name": "SMB",
+              "col": "smb"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "key": "plans",
+      "name": "ARR mix by plan",
+      "description": null,
+      "source": "warehouse",
+      "model": null,
+      "kind": "sql",
+      "spec": {
+        "sql": "WITH closed AS (SELECT MAX(month) m FROM subscription_months WHERE month < (SELECT MAX(month) FROM subscription_months))\nSELECT s.plan AS plan, ROUND(SUM(s.arr), 2) AS arr\nFROM subscription_months s, closed\nWHERE s.month = closed.m\nGROUP BY 1 ORDER BY 2 DESC",
+        "params": [],
+        "display": {
+          "type": "donut",
+          "style": {
+            "title": "Mix by plan",
+            "colors": [
+              "var(--c-1)",
+              "var(--c-2)",
+              "var(--c-3)"
+            ],
+            "format": {
+              "kind": "currency",
+              "currency": "USD",
+              "decimals": 1,
+              "compact": true
+            }
+          }
+        },
+        "map": {
+          "labelCol": "plan",
+          "valueCol": "arr"
+        }
+      }
+    },
+    {
+      "key": "regions",
+      "name": "ARR by region and segment",
+      "description": null,
+      "source": "warehouse",
+      "model": null,
+      "kind": "sql",
+      "spec": {
+        "sql": "WITH closed AS (SELECT MAX(month) m FROM subscription_months WHERE month < (SELECT MAX(month) FROM subscription_months))\nSELECT a.region AS region,\n       ROUND(SUM(CASE WHEN a.segment = 'Enterprise' THEN s.arr ELSE 0 END), 2) AS enterprise,\n       ROUND(SUM(CASE WHEN a.segment = 'Mid-Market' THEN s.arr ELSE 0 END), 2) AS mid,\n       ROUND(SUM(CASE WHEN a.segment = 'SMB' THEN s.arr ELSE 0 END), 2) AS smb\nFROM subscription_months s\nJOIN accounts a ON a.id = s.account_id, closed\nWHERE s.month = closed.m\nGROUP BY 1 ORDER BY 2 DESC",
+        "params": [],
+        "display": {
+          "type": "bars",
+          "style": {
+            "title": "ARR by region",
+            "stacked": true,
+            "colors": [
+              "var(--c-1)",
+              "var(--c-2)",
+              "var(--c-3)"
+            ],
+            "format": {
+              "kind": "currency",
+              "currency": "USD",
+              "decimals": 1,
+              "compact": true
+            }
+          }
+        },
+        "map": {
+          "labelCol": "region",
+          "series": [
+            {
+              "name": "Enterprise",
+              "col": "enterprise"
+            },
+            {
+              "name": "Mid-Market",
+              "col": "mid"
+            },
+            {
+              "name": "SMB",
+              "col": "smb"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "key": "arr-accounts",
+      "name": "ARR and active accounts by month",
+      "description": null,
+      "source": "warehouse",
+      "model": null,
+      "kind": "sql",
+      "spec": {
+        "sql": "SELECT month AS month, ROUND(SUM(arr), 2) AS arr, COUNT(*) AS accounts\nFROM subscription_months\nWHERE month < (SELECT MAX(month) FROM subscription_months)\nGROUP BY 1 ORDER BY 1",
+        "params": [],
+        "display": {
+          "type": "combo",
+          "style": {
+            "title": "ARR and active accounts",
+            "dualAxis": true,
+            "colors": [
+              "var(--c-1)",
+              "var(--c-4)"
+            ]
+          }
+        },
+        "map": {
+          "labelCol": "month",
+          "series": [
+            {
+              "name": "ARR",
+              "col": "arr",
+              "role": "bar"
+            },
+            {
+              "name": "Accounts",
+              "col": "accounts",
+              "role": "line"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "key": "industries",
+      "name": "ARR by industry",
+      "description": null,
+      "source": "warehouse",
+      "model": null,
+      "kind": "sql",
+      "spec": {
+        "sql": "WITH closed AS (SELECT MAX(month) m FROM subscription_months WHERE month < (SELECT MAX(month) FROM subscription_months))\nSELECT a.industry AS industry, ROUND(SUM(s.arr), 2) AS arr\nFROM subscription_months s\nJOIN accounts a ON a.id = s.account_id, closed\nWHERE s.month = closed.m\nGROUP BY 1 ORDER BY 2 DESC",
+        "params": [],
+        "display": {
+          "type": "bar",
+          "style": {
+            "title": "ARR by industry",
+            "horizontal": true,
+            "colors": [
+              "var(--c-2)"
+            ],
+            "format": {
+              "kind": "currency",
+              "currency": "USD",
+              "decimals": 1,
+              "compact": true
+            }
+          }
+        },
+        "map": {
+          "labelCol": "industry",
+          "valueCol": "arr"
+        }
+      }
+    },
+    {
+      "key": "movements",
+      "name": "ARR movements in the last closed month",
+      "description": null,
+      "source": "warehouse",
+      "model": null,
+      "kind": "sql",
+      "spec": {
+        "sql": "WITH closed AS (SELECT MAX(month) m FROM arr_movements WHERE month < (SELECT MAX(month) FROM subscription_months))\nSELECT m.kind AS movement, a.name AS account, a.segment AS segment,\n       a.account_exec AS rep, ROUND(m.arr_delta, 2) AS arr\nFROM arr_movements m\nJOIN accounts a ON a.id = m.account_id, closed\nWHERE m.month = closed.m\nORDER BY ABS(m.arr_delta) DESC",
+        "params": [],
+        "display": {
+          "type": "table",
+          "style": {
+            "title": "MOVEMENTS IN THE LAST CLOSED MONTH",
+            "groupBy": "movement",
+            "totals": [
+              "arr"
+            ],
+            "align": {
+              "arr": "right"
+            },
+            "format": {
+              "kind": "currency",
+              "currency": "USD",
+              "decimals": 2
+            }
+          }
+        },
+        "map": [],
+        "limit": 40
+      }
+    },
+    {
+      "key": "model-regions",
+      "name": "ARR by region (model)",
+      "description": null,
+      "source": "warehouse",
+      "model": "recurring-revenue",
+      "kind": "model",
+      "spec": {
+        "query": {
+          "dimensions": [
+            {
+              "field": "region"
+            }
+          ],
+          "metrics": [
+            "arr"
+          ],
+          "orderBy": [
+            {
+              "ref": "arr",
+              "dir": "desc"
+            }
+          ]
+        },
+        "params": [],
+        "map": {
+          "labelCol": "region",
+          "valueCol": "arr"
+        },
+        "display": {
+          "type": "bar",
+          "style": {
+            "title": "ARR by region (pre-aggregated)",
+            "colors": [
+              "var(--c-1)"
+            ],
+            "format": {
+              "kind": "currency",
+              "currency": "USD",
+              "decimals": 1,
+              "compact": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "key": "model-quarters",
+      "name": "ARR by segment × quarter",
+      "description": null,
+      "source": "warehouse",
+      "model": "recurring-revenue",
+      "kind": "pivot",
+      "spec": {
+        "pivot": {
+          "rows": [
+            {
+              "field": "segment"
+            }
+          ],
+          "cols": [
+            {
+              "field": "month_date",
+              "bucket": "quarter"
+            }
+          ],
+          "values": [
+            {
+              "metric": "arr"
+            }
+          ],
+          "options": {
+            "rowTotals": true,
+            "colTotals": true,
+            "grandTotal": true
+          }
+        },
+        "params": [],
+        "display": {
+          "type": "pivot",
+          "style": {
+            "title": "ARR by segment × quarter",
+            "format": {
+              "kind": "currency",
+              "currency": "USD",
+              "decimals": 1,
+              "compact": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "key": "cohorts",
+      "name": "Retention by signup cohort",
+      "description": null,
+      "source": "warehouse",
+      "model": null,
+      "kind": "sql",
+      "spec": {
+        "sql": "WITH base AS (\n   SELECT started_month AS cohort, COUNT(*) AS n0 FROM accounts GROUP BY 1\n),\nlife AS (\n   SELECT a.started_month AS cohort, s.tenure_months AS t\n   FROM subscription_months s JOIN accounts a ON a.id = s.account_id\n),\nmature AS (\n   SELECT started_month FROM accounts\n   GROUP BY 1\n   HAVING started_month <= (SELECT MAX(month) FROM subscription_months WHERE month_index <= (SELECT MAX(month_index) - 24 FROM subscription_months))\n)\nSELECT v.cohort,\n       b.n0 AS accounts,\n       ROUND(100.0 * SUM(CASE WHEN v.t = 3  THEN 1 ELSE 0 END) / b.n0, 0) AS m3,\n       ROUND(100.0 * SUM(CASE WHEN v.t = 6  THEN 1 ELSE 0 END) / b.n0, 0) AS m6,\n       ROUND(100.0 * SUM(CASE WHEN v.t = 12 THEN 1 ELSE 0 END) / b.n0, 0) AS m12,\n       ROUND(100.0 * SUM(CASE WHEN v.t = 18 THEN 1 ELSE 0 END) / b.n0, 0) AS m18,\n       ROUND(100.0 * SUM(CASE WHEN v.t = 24 THEN 1 ELSE 0 END) / b.n0, 0) AS m24\nFROM life v\nJOIN base b ON b.cohort = v.cohort\nJOIN mature md ON md.started_month = v.cohort\nGROUP BY 1 ORDER BY 1 DESC",
+        "params": [],
+        "display": {
+          "type": "table",
+          "style": {
+            "title": "LOGO RETENTION — % of the cohort still active (cohorts with 24+ months)",
+            "align": {
+              "accounts": "right",
+              "m3": "right",
+              "m6": "right",
+              "m12": "right",
+              "m18": "right",
+              "m24": "right"
+            },
+            "format": {
+              "kind": "number",
+              "decimals": 0
+            }
+          }
+        },
+        "map": [],
+        "limit": 28
+      }
+    },
+    {
+      "key": "churn-reasons",
+      "name": "Churned ARR by reason",
+      "description": null,
+      "source": "warehouse",
+      "model": null,
+      "kind": "sql",
+      "spec": {
+        "sql": "SELECT a.churn_reason AS reason, ROUND(SUM(-m.arr_delta), 2) AS arr\nFROM arr_movements m\nJOIN accounts a ON a.id = m.account_id\nWHERE m.kind = 'churn' AND a.churn_reason IS NOT NULL\nGROUP BY 1 ORDER BY 2 DESC",
+        "params": [],
+        "display": {
+          "type": "bar",
+          "style": {
+            "title": "Churned ARR by reason (48 months)",
+            "horizontal": true,
+            "colors": [
+              "var(--c-5)"
+            ],
+            "format": {
+              "kind": "currency",
+              "currency": "USD",
+              "decimals": 1,
+              "compact": true
+            }
+          }
+        },
+        "map": {
+          "labelCol": "reason",
+          "valueCol": "arr"
+        }
+      }
+    },
+    {
+      "key": "nrr-gauge",
+      "name": "NRR in the last closed month",
+      "description": null,
+      "source": "warehouse",
+      "model": null,
+      "kind": "sql",
+      "spec": {
+        "sql": "WITH months AS (SELECT DISTINCT month_index i, month m FROM subscription_months),\ntarget AS (SELECT MAX(i) i FROM months WHERE m < (SELECT MAX(month) FROM subscription_months))\nSELECT ROUND(100.0 * SUM(COALESCE(today.mrr, 0)) / SUM(base.mrr), 1) AS nrr\nFROM subscription_months base\nLEFT JOIN subscription_months today\n       ON today.account_id = base.account_id\n      AND today.month_index = base.month_index + 12, target\nWHERE base.month_index = target.i - 12",
+        "params": [],
+        "display": {
+          "type": "gauge",
+          "style": {
+            "title": "NRR (12 months)",
+            "max": 140,
+            "unit": "%",
+            "label": "internal target: 110%",
+            "zones": [
+              {
+                "upTo": 95,
+                "tone": "neg"
+              },
+              {
+                "upTo": 110,
+                "tone": "warn"
+              },
+              {
+                "upTo": 140,
+                "tone": "pos"
+              }
+            ]
+          }
+        },
+        "map": {
+          "valueCol": "nrr"
+        }
+      }
+    },
+    {
+      "key": "at-risk",
+      "name": "Accounts at risk",
+      "description": null,
+      "source": "warehouse",
+      "model": null,
+      "kind": "sql",
+      "spec": {
+        "sql": "WITH closed AS (SELECT MAX(month) m FROM subscription_months WHERE month < (SELECT MAX(month) FROM subscription_months))\nSELECT a.name AS account, a.segment AS segment, a.csm AS csm,\n       a.health_score AS health, ROUND(s.arr, 2) AS arr\nFROM subscription_months s\nJOIN accounts a ON a.id = s.account_id, closed\nWHERE s.month = closed.m AND a.health_score < 55\nORDER BY s.arr DESC",
+        "params": [],
+        "display": {
+          "type": "table",
+          "style": {
+            "title": "ACCOUNTS AT RISK (health < 55), by ARR",
+            "totals": [
+              "arr"
+            ],
+            "align": {
+              "arr": "right",
+              "health": "right"
+            },
+            "format": {
+              "kind": "currency",
+              "currency": "USD",
+              "decimals": 2
+            }
+          }
+        },
+        "map": [],
+        "limit": 18
+      }
+    },
+    {
+      "key": "pipeline",
+      "name": "Pipeline by stage",
+      "description": null,
+      "source": "warehouse",
+      "model": null,
+      "kind": "sql",
+      "spec": {
+        "sql": "SELECT stage, value FROM (\n   SELECT 1 AS ord, 'Qualification' AS stage,\n          (SELECT ROUND(SUM(amount), 2) FROM opportunities WHERE close_month IS NULL) AS value\n   UNION ALL SELECT 2, 'Discovery',\n          (SELECT ROUND(SUM(amount), 2) FROM opportunities WHERE close_month IS NULL\n            AND stage IN ('Discovery', 'Proposal', 'Negotiation'))\n   UNION ALL SELECT 3, 'Proposal',\n          (SELECT ROUND(SUM(amount), 2) FROM opportunities WHERE close_month IS NULL\n            AND stage IN ('Proposal', 'Negotiation'))\n   UNION ALL SELECT 4, 'Negotiation',\n          (SELECT ROUND(SUM(amount), 2) FROM opportunities WHERE close_month IS NULL\n            AND stage = 'Negotiation')\n) ORDER BY ord",
+        "params": [],
+        "display": {
+          "type": "funnel",
+          "style": {
+            "title": "Open pipeline by stage",
+            "format": {
+              "kind": "currency",
+              "currency": "USD",
+              "decimals": 1,
+              "compact": true
+            }
+          }
+        },
+        "map": {
+          "labelCol": "stage",
+          "valueCol": "value"
+        }
+      }
+    },
+    {
+      "key": "win-rate",
+      "name": "Win rate by account executive",
+      "description": null,
+      "source": "warehouse",
+      "model": null,
+      "kind": "sql",
+      "spec": {
+        "sql": "SELECT account_exec AS rep,\n       ROUND(1.0 * SUM(CASE WHEN stage = 'Closed won' THEN 1 ELSE 0 END) / COUNT(*), 4) AS rate\nFROM opportunities\nWHERE close_month IS NOT NULL\nGROUP BY 1 ORDER BY 2 DESC",
+        "params": [],
+        "display": {
+          "type": "bar",
+          "style": {
+            "title": "Win rate by rep",
+            "horizontal": true,
+            "colors": [
+              "var(--c-2)"
+            ],
+            "format": {
+              "kind": "percent",
+              "decimals": 1
+            }
+          }
+        },
+        "map": {
+          "labelCol": "rep",
+          "valueCol": "rate"
+        }
+      }
+    },
+    {
+      "key": "pipeline-numbers",
+      "name": "Pipeline indicators",
+      "description": null,
+      "source": "warehouse",
+      "model": null,
+      "kind": "sql",
+      "spec": {
+        "sql": "SELECT\n(SELECT ROUND(SUM(amount), 2) FROM opportunities WHERE close_month IS NULL) AS open_pipe,\n(SELECT ROUND(SUM(amount), 2) FROM opportunities\n  WHERE close_month IS NULL AND segment = 'Enterprise') AS enterprise,\n(SELECT ROUND(AVG(amount), 2) FROM opportunities WHERE close_month IS NULL) AS avg_deal,\n(SELECT ROUND(MAX(amount), 2) FROM opportunities WHERE close_month IS NULL) AS largest",
+        "params": [],
+        "display": {
+          "type": "kpis",
+          "style": {
+            "variant": "boxed",
+            "columns": 2,
+            "colors": [
+              "var(--c-1)",
+              "var(--c-2)",
+              "var(--c-4)",
+              "var(--c-3)"
+            ],
+            "format": {
+              "kind": "currency",
+              "currency": "USD",
+              "decimals": 1,
+              "compact": true
+            }
+          }
+        },
+        "map": {
+          "items": [
+            {
+              "label": "OPEN PIPELINE",
+              "col": "open_pipe"
+            },
+            {
+              "label": "ENTERPRISE",
+              "col": "enterprise"
+            },
+            {
+              "label": "AVERAGE DEAL",
+              "col": "avg_deal"
+            },
+            {
+              "label": "LARGEST DEAL",
+              "col": "largest"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "key": "open-opportunities",
+      "name": "Open opportunities",
+      "description": null,
+      "source": "warehouse",
+      "model": null,
+      "kind": "sql",
+      "spec": {
+        "sql": "SELECT stage AS stage, name AS opportunity, segment AS segment,\n       region AS region, account_exec AS rep, ROUND(amount, 2) AS amount\nFROM opportunities\nWHERE close_month IS NULL\nORDER BY stage ASC, amount DESC",
+        "params": [],
+        "display": {
+          "type": "table",
+          "style": {
+            "title": "OPEN OPPORTUNITIES (by stage)",
+            "groupBy": "stage",
+            "totals": [
+              "amount"
+            ],
+            "align": {
+              "amount": "right"
+            },
+            "format": {
+              "kind": "currency",
+              "currency": "USD",
+              "decimals": 2
+            }
+          }
+        },
+        "map": [],
+        "limit": 36
+      }
+    },
+    {
+      "key": "response",
+      "name": "First response time and volume",
+      "description": null,
+      "source": "warehouse",
+      "model": null,
+      "kind": "sql",
+      "spec": {
+        "sql": "SELECT opened_month AS month,\n       COUNT(*) AS tickets,\n       ROUND(AVG(first_response_minutes), 1) AS response\nFROM tickets\nWHERE opened_month < (SELECT MAX(month) FROM subscription_months)\nGROUP BY 1 ORDER BY 1",
+        "params": [],
+        "display": {
+          "type": "combo",
+          "style": {
+            "title": "Volume and first response time",
+            "dualAxis": true,
+            "colors": [
+              "var(--c-3)",
+              "var(--c-1)"
+            ]
+          }
+        },
+        "map": {
+          "labelCol": "month",
+          "series": [
+            {
+              "name": "Tickets",
+              "col": "tickets",
+              "role": "bar"
+            },
+            {
+              "name": "First response (min)",
+              "col": "response",
+              "role": "line"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "key": "csat",
+      "name": "CSAT over the last 12 months",
+      "description": null,
+      "source": "warehouse",
+      "model": null,
+      "kind": "sql",
+      "spec": {
+        "sql": "WITH recent AS (SELECT DISTINCT opened_month m FROM tickets\n                 WHERE opened_month < (SELECT MAX(month) FROM subscription_months)\n                 ORDER BY m DESC LIMIT 12)\nSELECT ROUND(AVG(csat), 2) AS csat\nFROM tickets WHERE csat IS NOT NULL AND opened_month IN (SELECT m FROM recent)",
+        "params": [],
+        "display": {
+          "type": "gauge",
+          "style": {
+            "title": "CSAT (12 months)",
+            "max": 5,
+            "label": "average response, 1 to 5",
+            "zones": [
+              {
+                "upTo": 3,
+                "tone": "neg"
+              },
+              {
+                "upTo": 4,
+                "tone": "warn"
+              },
+              {
+                "upTo": 5,
+                "tone": "pos"
+              }
+            ]
+          }
+        },
+        "map": {
+          "valueCol": "csat"
+        }
+      }
+    },
+    {
+      "key": "severity-months",
+      "name": "Tickets by severity and month",
+      "description": null,
+      "source": "warehouse",
+      "model": null,
+      "kind": "sql",
+      "spec": {
+        "sql": "SELECT opened_month AS month,\n       SUM(CASE WHEN severity LIKE 'S1%' THEN 1 ELSE 0 END) AS s1,\n       SUM(CASE WHEN severity LIKE 'S2%' THEN 1 ELSE 0 END) AS s2,\n       SUM(CASE WHEN severity LIKE 'S3%' THEN 1 ELSE 0 END) AS s3,\n       SUM(CASE WHEN severity LIKE 'S4%' THEN 1 ELSE 0 END) AS s4\nFROM tickets\nWHERE opened_month < (SELECT MAX(month) FROM subscription_months)\nGROUP BY 1 ORDER BY 1",
+        "params": [],
+        "display": {
+          "type": "area",
+          "style": {
+            "title": "Tickets by severity",
+            "stacked": true,
+            "colors": [
+              "var(--c-5)",
+              "var(--c-3)",
+              "var(--c-2)",
+              "var(--c-4)"
+            ]
+          }
+        },
+        "map": {
+          "xCol": "month",
+          "series": [
+            {
+              "name": "S1 — Critical",
+              "col": "s1"
+            },
+            {
+              "name": "S2 — High",
+              "col": "s2"
+            },
+            {
+              "name": "S3 — Medium",
+              "col": "s3"
+            },
+            {
+              "name": "S4 — Low",
+              "col": "s4"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "key": "sla",
+      "name": "SLA by severity",
+      "description": null,
+      "source": "warehouse",
+      "model": null,
+      "kind": "sql",
+      "spec": {
+        "sql": "SELECT severity AS severity,\n       COUNT(*) AS tickets,\n       ROUND(AVG(first_response_minutes), 0) AS response_min,\n       ROUND(AVG(resolution_hours), 1) AS resolution_h,\n       ROUND(100.0 * SUM(breached_sla) / COUNT(*), 1) AS sla_breach_pct\nFROM tickets\nWHERE opened_month < (SELECT MAX(month) FROM subscription_months)\nGROUP BY 1 ORDER BY 1",
+        "params": [],
+        "display": {
+          "type": "table",
+          "style": {
+            "title": "SLA BY SEVERITY (48 months)",
+            "align": {
+              "tickets": "right",
+              "response_min": "right",
+              "resolution_h": "right",
+              "sla_breach_pct": "right"
+            },
+            "format": {
+              "kind": "number",
+              "decimals": 1
+            }
+          }
+        },
+        "map": []
+      }
+    },
+    {
+      "key": "portal-summary",
+      "name": "Contract summary — portal",
+      "description": null,
+      "source": "warehouse",
+      "model": null,
+      "kind": "sql",
+      "spec": {
+        "sql": "WITH closed AS (SELECT MAX(month) m FROM subscription_months WHERE month < (SELECT MAX(month) FROM subscription_months))\nSELECT ROUND(SUM(s.mrr), 2) AS invoice,\n       SUM(s.seats) AS seats,\n       MAX(s.tenure_months) AS months,\n       (SELECT COUNT(*) FROM tickets t JOIN accounts a2 ON a2.id = t.account_id\n         WHERE a2.name = :account) AS tickets\nFROM subscription_months s\nJOIN accounts a ON a.id = s.account_id, closed\nWHERE s.month = closed.m AND a.name = :account",
+        "params": [
+          {
+            "name": "account",
+            "label": "Account",
+            "kind": "search",
+            "type": "string",
+            "required": true
+          }
+        ],
+        "display": {
+          "type": "kpis",
+          "style": {
+            "variant": "boxed",
+            "columns": 2,
+            "colors": [
+              "var(--c-1)",
+              "var(--c-2)",
+              "var(--c-4)",
+              "var(--c-3)"
+            ]
+          }
+        },
+        "map": {
+          "items": [
+            {
+              "label": "MONTHLY INVOICE",
+              "col": "invoice"
+            },
+            {
+              "label": "ACTIVE SEATS",
+              "col": "seats"
+            },
+            {
+              "label": "MONTHS UNDER CONTRACT",
+              "col": "months"
+            },
+            {
+              "label": "TICKETS OPENED",
+              "col": "tickets"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "key": "portal-months",
+      "name": "Invoice and seats by month — portal",
+      "description": null,
+      "source": "warehouse",
+      "model": null,
+      "kind": "sql",
+      "spec": {
+        "sql": "SELECT s.month AS month, ROUND(SUM(s.mrr), 2) AS invoice, SUM(s.seats) AS seats\nFROM subscription_months s\nJOIN accounts a ON a.id = s.account_id\nWHERE s.month < (SELECT MAX(month) FROM subscription_months) AND a.name = :account\nGROUP BY 1 ORDER BY 1",
+        "params": [
+          {
+            "name": "account",
+            "label": "Account",
+            "kind": "search",
+            "type": "string",
+            "required": true
+          }
+        ],
+        "display": {
+          "type": "combo",
+          "style": {
+            "title": "Your invoice and your seats, month by month",
+            "dualAxis": true,
+            "colors": [
+              "var(--c-1)",
+              "var(--c-4)"
+            ]
+          }
+        },
+        "map": {
+          "labelCol": "month",
+          "series": [
+            {
+              "name": "Invoice",
+              "col": "invoice",
+              "role": "bar"
+            },
+            {
+              "name": "Seats",
+              "col": "seats",
+              "role": "line"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "key": "portal-tickets",
+      "name": "Tickets by severity — portal",
+      "description": null,
+      "source": "warehouse",
+      "model": null,
+      "kind": "sql",
+      "spec": {
+        "sql": "SELECT t.severity AS severity, COUNT(*) AS tickets\nFROM tickets t JOIN accounts a ON a.id = t.account_id\nWHERE a.name = :account\nGROUP BY 1 ORDER BY 1",
+        "params": [
+          {
+            "name": "account",
+            "label": "Account",
+            "kind": "search",
+            "type": "string",
+            "required": true
+          }
+        ],
+        "display": {
+          "type": "bar",
+          "style": {
+            "title": "Your tickets by severity",
+            "horizontal": true,
+            "colors": [
+              "var(--c-2)"
+            ]
+          }
+        },
+        "map": {
+          "labelCol": "severity",
+          "valueCol": "tickets"
+        }
+      }
+    },
+    {
+      "key": "portal-invoices",
+      "name": "Invoice history — portal",
+      "description": null,
+      "source": "warehouse",
+      "model": null,
+      "kind": "sql",
+      "spec": {
+        "sql": "SELECT s.month AS month, s.plan AS plan, s.seats AS seats,\n       ROUND(s.mrr, 2) AS invoice\nFROM subscription_months s\nJOIN accounts a ON a.id = s.account_id\nWHERE s.month < (SELECT MAX(month) FROM subscription_months) AND a.name = :account\nORDER BY s.month DESC",
+        "params": [
+          {
+            "name": "account",
+            "label": "Account",
+            "kind": "search",
+            "type": "string",
+            "required": true
+          }
+        ],
+        "display": {
+          "type": "table",
+          "style": {
+            "title": "INVOICE HISTORY",
+            "align": {
+              "invoice": "right",
+              "seats": "right"
+            },
+            "format": {
+              "kind": "currency",
+              "currency": "USD",
+              "decimals": 2
+            }
+          }
+        },
+        "map": [],
+        "limit": 12
+      }
+    }
+  ],
+  "dashboards": [
+    {
+      "key": "recurring-revenue",
+      "name": "Recurring Revenue",
+      "description": "Acme Cloud · ARR, NRR, churn, pipeline and SLA over 48 months of the warehouse. Published at the monthly close.",
+      "layout": {
+        "tabs": [
+          {
+            "id": "tab-overview",
+            "title": "Overview",
+            "icon": "layout-dashboard"
+          },
+          {
+            "id": "tab-revenue",
+            "title": "Revenue",
+            "icon": "trending-up"
+          },
+          {
+            "id": "tab-retention",
+            "title": "Retention",
+            "icon": "users"
+          },
+          {
+            "id": "tab-sales",
+            "title": "Sales",
+            "icon": "target"
+          },
+          {
+            "id": "tab-support",
+            "title": "Support",
+            "icon": "user-check"
+          }
+        ],
+        "items": [
+          {
+            "widget": "arr",
+            "x": 0,
+            "y": 0,
+            "w": 3,
+            "h": 3,
+            "bindings": {
+              "segment": {
+                "target": "ignore"
+              },
+              "region": {
+                "target": "ignore"
+              }
+            },
+            "style": {
+              "hideTitle": true
+            },
+            "tabId": "tab-overview"
+          },
+          {
+            "widget": "nrr",
+            "x": 3,
+            "y": 0,
+            "w": 3,
+            "h": 3,
+            "bindings": {
+              "segment": {
+                "target": "ignore"
+              },
+              "region": {
+                "target": "ignore"
+              }
+            },
+            "style": {
+              "hideTitle": true
+            },
+            "tabId": "tab-overview"
+          },
+          {
+            "widget": "churn",
+            "x": 6,
+            "y": 0,
+            "w": 3,
+            "h": 3,
+            "bindings": {
+              "segment": {
+                "target": "ignore"
+              },
+              "region": {
+                "target": "ignore"
+              }
+            },
+            "style": {
+              "hideTitle": true
+            },
+            "tabId": "tab-overview"
+          },
+          {
+            "widget": "accounts",
+            "x": 9,
+            "y": 0,
+            "w": 3,
+            "h": 3,
+            "bindings": {
+              "segment": {
+                "target": "ignore"
+              },
+              "region": {
+                "target": "ignore"
+              }
+            },
+            "style": {
+              "hideTitle": true
+            },
+            "tabId": "tab-overview"
+          },
+          {
+            "kind": "text",
+            "id": "txt-partial",
+            "text": "**The current month is partial** — every KPI, delta and bridge on this page uses closed months only. The ARR bridge is a company-wide statement, so it **ignores the filters** for segment and region.",
+            "variant": "callout",
+            "tone": "warn",
+            "x": 0,
+            "y": 3,
+            "w": 12,
+            "h": 1,
+            "tabId": "tab-overview"
+          },
+          {
+            "kind": "text",
+            "id": "txt-bridge",
+            "text": "ARR BRIDGE — LAST CLOSED MONTH",
+            "variant": "heading",
+            "x": 0,
+            "y": 4,
+            "w": 12,
+            "h": 1,
+            "tabId": "tab-overview"
+          },
+          {
+            "widget": "bridge",
+            "x": 0,
+            "y": 5,
+            "w": 5,
+            "h": 5,
+            "bindings": {
+              "segment": {
+                "target": "ignore"
+              },
+              "region": {
+                "target": "ignore"
+              }
+            },
+            "tabId": "tab-overview"
+          },
+          {
+            "widget": "segments",
+            "x": 5,
+            "y": 5,
+            "w": 3,
+            "h": 5,
+            "bindings": {
+              "segment": {
+                "target": "ignore"
+              },
+              "region": {
+                "target": "ignore"
+              }
+            },
+            "style": {
+              "hideTitle": true
+            },
+            "tabId": "tab-overview"
+          },
+          {
+            "widget": "largest",
+            "x": 8,
+            "y": 5,
+            "w": 4,
+            "h": 5,
+            "bindings": {
+              "segment": {
+                "target": "ignore"
+              },
+              "region": {
+                "target": "ignore"
+              }
+            },
+            "tabId": "tab-overview"
+          },
+          {
+            "kind": "text",
+            "id": "txt-hist",
+            "text": "HISTORY (48 MONTHS)",
+            "variant": "heading",
+            "x": 0,
+            "y": 10,
+            "w": 12,
+            "h": 1,
+            "tabId": "tab-overview"
+          },
+          {
+            "widget": "segment-months",
+            "x": 0,
+            "y": 11,
+            "w": 8,
+            "h": 4,
+            "bindings": {
+              "segment": {
+                "target": "ignore"
+              },
+              "region": {
+                "target": "ignore"
+              }
+            },
+            "tabId": "tab-overview"
+          },
+          {
+            "widget": "plans",
+            "x": 8,
+            "y": 11,
+            "w": 4,
+            "h": 4,
+            "bindings": {
+              "segment": {
+                "target": "ignore"
+              },
+              "region": {
+                "target": "ignore"
+              }
+            },
+            "tabId": "tab-overview"
+          },
+          {
+            "widget": "regions",
+            "x": 0,
+            "y": 0,
+            "w": 7,
+            "h": 4,
+            "bindings": {
+              "segment": {
+                "target": "ignore"
+              },
+              "region": {
+                "target": "ignore"
+              }
+            },
+            "tabId": "tab-revenue"
+          },
+          {
+            "widget": "industries",
+            "x": 7,
+            "y": 0,
+            "w": 5,
+            "h": 4,
+            "bindings": {
+              "segment": {
+                "target": "ignore"
+              },
+              "region": {
+                "target": "ignore"
+              }
+            },
+            "tabId": "tab-revenue"
+          },
+          {
+            "kind": "text",
+            "id": "txt-model",
+            "text": "SEMANTIC MODEL — answered by a pre-aggregation",
+            "variant": "heading",
+            "x": 0,
+            "y": 4,
+            "w": 12,
+            "h": 1,
+            "tabId": "tab-revenue"
+          },
+          {
+            "widget": "model-quarters",
+            "x": 0,
+            "y": 5,
+            "w": 7,
+            "h": 5,
+            "bindings": {
+              "segment": {
+                "target": "field",
+                "field": "segment",
+                "op": "="
+              },
+              "region": {
+                "target": "field",
+                "field": "region",
+                "op": "="
+              }
+            },
+            "tabId": "tab-revenue"
+          },
+          {
+            "widget": "model-regions",
+            "x": 7,
+            "y": 5,
+            "w": 5,
+            "h": 5,
+            "bindings": {
+              "segment": {
+                "target": "field",
+                "field": "segment",
+                "op": "="
+              },
+              "region": {
+                "target": "field",
+                "field": "region",
+                "op": "="
+              }
+            },
+            "tabId": "tab-revenue"
+          },
+          {
+            "kind": "text",
+            "id": "txt-detail",
+            "text": "OPERATIONAL DETAIL",
+            "variant": "heading",
+            "x": 0,
+            "y": 10,
+            "w": 12,
+            "h": 1,
+            "tabId": "tab-revenue"
+          },
+          {
+            "widget": "arr-accounts",
+            "x": 0,
+            "y": 11,
+            "w": 6,
+            "h": 4,
+            "bindings": {
+              "segment": {
+                "target": "ignore"
+              },
+              "region": {
+                "target": "ignore"
+              }
+            },
+            "tabId": "tab-revenue"
+          },
+          {
+            "widget": "movements",
+            "x": 6,
+            "y": 11,
+            "w": 6,
+            "h": 4,
+            "bindings": {
+              "segment": {
+                "target": "ignore"
+              },
+              "region": {
+                "target": "ignore"
+              }
+            },
+            "tabId": "tab-revenue"
+          },
+          {
+            "widget": "cohorts",
+            "x": 0,
+            "y": 0,
+            "w": 8,
+            "h": 6,
+            "bindings": {
+              "segment": {
+                "target": "ignore"
+              },
+              "region": {
+                "target": "ignore"
+              }
+            },
+            "tabId": "tab-retention"
+          },
+          {
+            "widget": "nrr-gauge",
+            "x": 8,
+            "y": 0,
+            "w": 4,
+            "h": 6,
+            "bindings": {
+              "segment": {
+                "target": "ignore"
+              },
+              "region": {
+                "target": "ignore"
+              }
+            },
+            "tabId": "tab-retention"
+          },
+          {
+            "widget": "churn-reasons",
+            "x": 0,
+            "y": 6,
+            "w": 6,
+            "h": 4,
+            "bindings": {
+              "segment": {
+                "target": "ignore"
+              },
+              "region": {
+                "target": "ignore"
+              }
+            },
+            "tabId": "tab-retention"
+          },
+          {
+            "widget": "at-risk",
+            "x": 6,
+            "y": 6,
+            "w": 6,
+            "h": 4,
+            "bindings": {
+              "segment": {
+                "target": "ignore"
+              },
+              "region": {
+                "target": "ignore"
+              }
+            },
+            "tabId": "tab-retention"
+          },
+          {
+            "widget": "pipeline",
+            "x": 0,
+            "y": 0,
+            "w": 5,
+            "h": 4,
+            "bindings": {
+              "segment": {
+                "target": "ignore"
+              },
+              "region": {
+                "target": "ignore"
+              }
+            },
+            "tabId": "tab-sales"
+          },
+          {
+            "widget": "pipeline-numbers",
+            "x": 5,
+            "y": 0,
+            "w": 3,
+            "h": 4,
+            "bindings": {
+              "segment": {
+                "target": "ignore"
+              },
+              "region": {
+                "target": "ignore"
+              }
+            },
+            "style": {
+              "hideTitle": true
+            },
+            "tabId": "tab-sales"
+          },
+          {
+            "widget": "win-rate",
+            "x": 8,
+            "y": 0,
+            "w": 4,
+            "h": 4,
+            "bindings": {
+              "segment": {
+                "target": "ignore"
+              },
+              "region": {
+                "target": "ignore"
+              }
+            },
+            "tabId": "tab-sales"
+          },
+          {
+            "widget": "open-opportunities",
+            "x": 0,
+            "y": 4,
+            "w": 12,
+            "h": 5,
+            "bindings": {
+              "segment": {
+                "target": "ignore"
+              },
+              "region": {
+                "target": "ignore"
+              }
+            },
+            "tabId": "tab-sales"
+          },
+          {
+            "widget": "response",
+            "x": 0,
+            "y": 0,
+            "w": 8,
+            "h": 4,
+            "bindings": {
+              "segment": {
+                "target": "ignore"
+              },
+              "region": {
+                "target": "ignore"
+              }
+            },
+            "tabId": "tab-support"
+          },
+          {
+            "widget": "csat",
+            "x": 8,
+            "y": 0,
+            "w": 4,
+            "h": 4,
+            "bindings": {
+              "segment": {
+                "target": "ignore"
+              },
+              "region": {
+                "target": "ignore"
+              }
+            },
+            "tabId": "tab-support"
+          },
+          {
+            "widget": "severity-months",
+            "x": 0,
+            "y": 4,
+            "w": 7,
+            "h": 4,
+            "bindings": {
+              "segment": {
+                "target": "ignore"
+              },
+              "region": {
+                "target": "ignore"
+              }
+            },
+            "tabId": "tab-support"
+          },
+          {
+            "widget": "sla",
+            "x": 7,
+            "y": 4,
+            "w": 5,
+            "h": 4,
+            "bindings": {
+              "segment": {
+                "target": "ignore"
+              },
+              "region": {
+                "target": "ignore"
+              }
+            },
+            "tabId": "tab-support"
+          }
+        ]
+      },
+      "filters": [
+        {
+          "key": "segment",
+          "label": "Segment",
+          "type": "select",
+          "options": [
+            {
+              "value": "Enterprise",
+              "label": "Enterprise"
+            },
+            {
+              "value": "Mid-Market",
+              "label": "Mid-Market"
+            },
+            {
+              "value": "SMB",
+              "label": "SMB"
+            }
+          ]
+        },
+        {
+          "key": "region",
+          "label": "Region",
+          "type": "select",
+          "options": [
+            {
+              "value": "Brazil",
+              "label": "Brazil"
+            },
+            {
+              "value": "LatAm",
+              "label": "LatAm"
+            },
+            {
+              "value": "North America",
+              "label": "North America"
+            },
+            {
+              "value": "Europe",
+              "label": "Europe"
+            }
+          ]
+        }
+      ],
+      "refreshIntervalS": null
+    },
+    {
+      "key": "customer-portal",
+      "name": "Customer Portal",
+      "description": "What a customer sees inside another product: their own invoice, seats and tickets.",
+      "layout": {
+        "tabs": [],
+        "items": [
+          {
+            "kind": "text",
+            "id": "txt-portal",
+            "text": "YOUR USAGE ON ACME CLOUD",
+            "variant": "heading",
+            "x": 0,
+            "y": 0,
+            "w": 12,
+            "h": 1
+          },
+          {
+            "widget": "portal-summary",
+            "x": 0,
+            "y": 1,
+            "w": 4,
+            "h": 4,
+            "bindings": {
+              "account": {
+                "target": "param",
+                "param": "account"
+              }
+            },
+            "style": {
+              "hideTitle": true
+            }
+          },
+          {
+            "widget": "portal-months",
+            "x": 4,
+            "y": 1,
+            "w": 8,
+            "h": 4,
+            "bindings": {
+              "account": {
+                "target": "param",
+                "param": "account"
+              }
+            }
+          },
+          {
+            "widget": "portal-tickets",
+            "x": 0,
+            "y": 5,
+            "w": 5,
+            "h": 4,
+            "bindings": {
+              "account": {
+                "target": "param",
+                "param": "account"
+              }
+            }
+          },
+          {
+            "widget": "portal-invoices",
+            "x": 5,
+            "y": 5,
+            "w": 7,
+            "h": 4,
+            "bindings": {
+              "account": {
+                "target": "param",
+                "param": "account"
+              }
+            }
+          }
+        ]
+      },
+      "filters": [
+        {
+          "key": "account",
+          "label": "Account",
+          "type": "text",
+          "default": "Aurora Health Group",
+          "required": true
+        }
+      ],
+      "refreshIntervalS": null
+    }
+  ]
+}
