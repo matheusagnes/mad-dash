@@ -4,6 +4,7 @@ import (
 	"context"
 	"maps"
 	"net/http"
+	"slices"
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
@@ -12,6 +13,7 @@ import (
 	"app/engine/block"
 	"app/engine/dashboard"
 	"app/engine/failure"
+	"app/engine/insight"
 	"app/engine/model"
 	"app/engine/pivot"
 	"app/engine/result"
@@ -131,6 +133,11 @@ type Drawing struct {
 	Emit []widget.Emit
 }
 
+// Answer is what an alert or a report may trust of it.
+func (d *Drawing) Answer() insight.Answer {
+	return insight.Answer{Block: d.Block, Truncated: d.Meta.Truncated, CellsCut: slices.Contains(d.Meta.Warnings, cellsCut)}
+}
+
 type Meta struct {
 	RowCount    int      `json:"rowCount"`
 	Truncated   bool     `json:"truncated"`
@@ -214,6 +221,16 @@ func (c *Card) reach() dashboard.Widget {
 	}
 
 	return reached
+}
+
+// Affected gives the values in effect of the filters of a dashboard that reach the card.
+func (c *Card) Affected(request *Request) (map[string]any, error) {
+	applied, err := request.Board.Resolve(c.Widget.ULID, c.reach(), request.Access, request.Sent)
+	if err != nil {
+		return nil, err
+	}
+
+	return applied.Filters, nil
 }
 
 func (d *drawer) rows() int {
@@ -349,6 +366,8 @@ func (d *drawer) drawn(data block.Data, columns any, answer *sources.Answer, que
 	return &Drawing{Block: built, Columns: columns, Meta: metaOf(answer, query), Emit: d.emit}, nil
 }
 
+const cellsCut = "cells_truncated"
+
 func metaOf(answer *sources.Answer, query *sqlgen.Query) Meta {
 	meta := Meta{
 		RowCount: len(answer.Rows), Truncated: answer.Truncated, ExecMS: answer.Took.Milliseconds(),
@@ -364,7 +383,7 @@ func metaOf(answer *sources.Answer, query *sqlgen.Query) Meta {
 		}
 	}
 	if answer.Capped {
-		meta.Warnings = append(meta.Warnings, "cells_truncated")
+		meta.Warnings = append(meta.Warnings, cellsCut)
 	}
 
 	return meta
