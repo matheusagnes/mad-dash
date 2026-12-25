@@ -54,7 +54,7 @@ func TestFilterValues(t *testing.T) {
 		{"revenue", ">", "x", "Value for 'revenue' must be numeric."},
 	} {
 		question := Question{Metrics: []string{"orders"}, Filters: []model.Filter{{Field: test.field, Op: test.op, Value: test.value}}}
-		query, err := Build(shop(t), question, MySQL, Options{MaxRows: 10})
+		query, err := Build(Shop(t), question, MySQL, Options{MaxRows: 10, Rows: EveryRow})
 		var got string
 		if err == nil {
 			got = fmt.Sprint(query.Args)
@@ -69,7 +69,7 @@ func TestFilterValues(t *testing.T) {
 
 func TestBracketIsNotAWildcardInSQLServer(t *testing.T) {
 	question := Question{Metrics: []string{"orders"}, Filters: []model.Filter{{Field: "status", Op: "contains", Value: "[a-z]"}}}
-	query, err := Build(shop(t), question, SQLServer, Options{MaxRows: 10})
+	query, err := Build(Shop(t), question, SQLServer, Options{MaxRows: 10, Rows: EveryRow})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +84,7 @@ func TestNumbersThatPostgresWouldNotCompare(t *testing.T) {
 		int64(9999999999): `("o"."total" = cast(? as bigint))`,
 		10.5:              `("o"."total" = cast(? as numeric))`,
 	} {
-		w := &writer{dialect: dialects[PostgreSQL], model: shop(t), resolved: map[string]operand{}}
+		w := &writer{dialect: dialects[PostgreSQL], model: Shop(t), resolved: map[string]operand{}}
 		got, err := w.where(model.Filter{Field: "total", Op: "=", Value: value})
 		if err != nil || got.sql != want {
 			t.Errorf("%v: got %s, %v", value, got.sql, err)
@@ -122,7 +122,7 @@ func TestRefusedQuestions(t *testing.T) {
 		}
 		q, err := ParseQuestion(value)
 		if err == nil {
-			_, err = Build(shop(t), q, MySQL, Options{MaxRows: 10})
+			_, err = Build(Shop(t), q, MySQL, Options{MaxRows: 10, Rows: EveryRow})
 		}
 		if got := refusal(t, err).Message; got != want {
 			t.Errorf("%s: got %s, want %s", question, got, want)
@@ -137,7 +137,7 @@ func TestLimit(t *testing.T) {
 		`{"metrics":["orders"],"limit":-3}`:   1,
 		`{"metrics":["orders"],"limit":5000}`: 10,
 	} {
-		query, err := Build(shop(t), parse(t, question), MySQL, Options{MaxRows: 10})
+		query, err := Build(Shop(t), ParseText(t, question), MySQL, Options{MaxRows: 10, Rows: EveryRow})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -149,13 +149,13 @@ func TestLimit(t *testing.T) {
 
 func TestCalculatedFieldsThatCannotBeWritten(t *testing.T) {
 	double := func(d *model.Definition) {
-		withField("c0", model.Number, strings.Repeat("total + ", 90)+"total")(d)
-		withField("c1", model.Number, strings.Repeat("c0 + ", 90)+"c0")(d)
+		WithField("c0", model.Number, strings.Repeat("total + ", 90)+"total")(d)
+		WithField("c1", model.Number, strings.Repeat("c0 + ", 90)+"c0")(d)
 	}
 	chain := func(d *model.Definition) {
-		withField("c0", model.Number, "total")(d)
+		WithField("c0", model.Number, "total")(d)
 		for i := range 6 {
-			withField(fmt.Sprintf("c%d", i+1), model.Number, fmt.Sprintf("c%d", i))(d)
+			WithField(fmt.Sprintf("c%d", i+1), model.Number, fmt.Sprintf("c%d", i))(d)
 		}
 	}
 	for _, test := range []struct {
@@ -163,12 +163,12 @@ func TestCalculatedFieldsThatCannotBeWritten(t *testing.T) {
 		field  string
 		want   string
 	}{
-		{withField("a", model.Number, "a + 1"), "a", "Field 'a': circular or too deeply nested calculated-field reference."},
+		{WithField("a", model.Number, "a + 1"), "a", "Field 'a': circular or too deeply nested calculated-field reference."},
 		{chain, "c6", "Field 'c1': circular or too deeply nested calculated-field reference."},
 		{double, "c1", "Field 'c1' is too large once the fields it refers to are written out."},
-		{withField("a", model.Number, "totl"), "a", "Unknown field 'totl'."},
+		{WithField("a", model.Number, "totl"), "a", "Unknown field 'totl'."},
 	} {
-		_, err := Build(shop(t, test.change), Question{Dimensions: []Dimension{{Field: test.field}}}, MySQL, Options{MaxRows: 10})
+		_, err := Build(Shop(t, test.change), Question{Dimensions: []Dimension{{Field: test.field}}}, MySQL, Options{MaxRows: 10, Rows: EveryRow})
 		if got := refusal(t, err).Message; got != test.want {
 			t.Errorf("%s: got %s, want %s", test.field, got, test.want)
 		}
@@ -197,15 +197,15 @@ func TestModelsThatCannotBeRead(t *testing.T) {
 		"metric 'revenue' can only count all rows":    func(d *model.Definition) { d.Metrics[1].Field = model.AllRows },
 		"metric 'revenue' is over the unknown field ": func(d *model.Definition) { d.Metrics[1].Field = "x" },
 	} {
-		definition := shop(t).definition
+		definition := Shop(t).definition
 		change(&definition)
 		_, err := Prepare(definition)
 		if got := refusal(t, err).Message; !strings.Contains(got, want) {
 			t.Errorf("got %s, want %s", got, want)
 		}
 	}
-	definition := shop(t).definition
-	withField("bad", model.Number, "1 +")(&definition)
+	definition := Shop(t).definition
+	WithField("bad", model.Number, "1 +")(&definition)
 	if _, err := Prepare(definition); refusal(t, err).Code != failure.InvalidExpression {
 		t.Errorf("got %v", err)
 	}
@@ -213,7 +213,7 @@ func TestModelsThatCannotBeRead(t *testing.T) {
 
 // A cycle of joins would have two ways to the same table, with different numbers.
 func TestJoinsInACycle(t *testing.T) {
-	definition := shop(t).definition
+	definition := Shop(t).definition
 	definition.Joins = append(definition.Joins, model.Join{
 		Left: "c", Right: "i", Type: model.LeftJoin, On: []model.Pair{{Left: "id", Right: "id"}},
 	})
@@ -233,12 +233,11 @@ func TestMistakesOfTheServer(t *testing.T) {
 	total := Question{Dimensions: []Dimension{{Field: "total"}}}
 	scope := &RowScope{}
 	for name, err := range map[string]error{
-		"engine":   second(Build(shop(t), day, "oracle", Options{})),
-		"zone":     second(Build(shop(t), day, MySQL, Options{Timezone: "Mars/Base') --"})),
-		"windows":  second(Build(shop(t), day, SQLServer, Options{Timezone: "Antarctica/Troll"})),
-		"no bind":  second(Build(overSQL, total, MySQL, Options{})),
+		"engine":   second(Build(Shop(t), day, "oracle", Options{Rows: EveryRow})),
+		"zone":     second(Build(Shop(t), day, MySQL, Options{Rows: EveryRow, Timezone: "Mars/Base') --"})),
+		"windows":  second(Build(Shop(t), day, SQLServer, Options{Rows: EveryRow, Timezone: "Antarctica/Troll"})),
+		"no bind":  second(Build(overSQL, total, MySQL, Options{Rows: EveryRow})),
 		"scope":    second(Build(overSQL, total, MySQL, Options{Rows: scope})),
-		"no scope": second(Preview(nil, "orders", MySQL, 5)),
 		"unlisted": second(Preview(scope, "orders", MySQL, 5)),
 		"profile":  second(Profile(scope, "orders", MySQL, nil, 5)),
 		"labels":   second(Labels(scope, "orders", MySQL, "id", "name", nil)),
@@ -258,6 +257,24 @@ func TestMistakesOfTheServer(t *testing.T) {
 	}
 	if _, err := Labels(open, "orders", MySQL, "a b", "name", nil); err == nil {
 		t.Error("a column that is not a name was read")
+	}
+}
+
+// Whoever forgets the scope must not get the rows of everybody, nor an answer that
+// looks like a mistake of the client.
+func TestAForgottenRowScopeIsAMistakeOfTheServer(t *testing.T) {
+	for name, err := range map[string]error{
+		"build":   second(Build(Shop(t), Question{Metrics: []string{"orders"}}, MySQL, Options{MaxRows: 10})),
+		"preview": second(Preview(nil, "orders", MySQL, 5)),
+		"profile": second(Profile(nil, "orders", MySQL, nil, 5)),
+		"labels":  second(Labels(nil, "orders", MySQL, "id", "name", nil)),
+	} {
+		if !errors.Is(err, errNoScope) {
+			t.Errorf("%s: got %v", name, err)
+		}
+	}
+	if query, err := Preview(EveryRow, "shop.orders", MySQL, 5); err != nil || query.SQL != "select * from `shop`.`orders` limit 6" {
+		t.Errorf("got %v, %v", query, err)
 	}
 }
 

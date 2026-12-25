@@ -30,13 +30,20 @@ type TableRows struct {
 // read. Tables go by their own name, so an alias or a second join does not avoid it.
 type RowScope struct {
 	tables map[[2]string]TableRows
+	every  bool
 }
+
+// EveryRow is the scope of who may read everything. It has to be written out: a scope
+// that somebody forgot is nil, and nil is an error.
+var EveryRow = &RowScope{every: true}
+
+var errNoScope = errors.New("sqlgen: a query needs a row scope, or EveryRow")
 
 func NewRowScope(tables []TableRows) (*RowScope, error) {
 	if len(tables) > maxScopedTables {
 		return nil, fmt.Errorf("sqlgen: a row scope has at most %d tables", maxScopedTables)
 	}
-	scope := &RowScope{map[[2]string]TableRows{}}
+	scope := &RowScope{tables: map[[2]string]TableRows{}}
 	for _, table := range tables {
 		if !model.IsIdentifier(table.Name) || table.Schema != "" && !model.IsIdentifier(table.Schema) {
 			return nil, fmt.Errorf("sqlgen: a row scope cannot name the table %q.%q", table.Schema, table.Name)
@@ -105,11 +112,14 @@ func distinct(values []any) ([]any, error) {
 }
 
 func (s *RowScope) selection(d *dialect, schema, name string) (selection, error) {
+	rows := selection{from: raw(d.path(schema, name))}
+	if s.every {
+		return rows, nil
+	}
 	table, ok := s.tables[[2]string{schema, name}]
 	if !ok {
 		return selection{}, forbidden("The query reads a table without a resolved row scope.", "row_scope_table_missing")
 	}
-	rows := selection{from: raw(d.path(schema, name))}
 	if !table.All {
 		rows.where = []fragment{d.in(table.Column, table.Values)}
 	}

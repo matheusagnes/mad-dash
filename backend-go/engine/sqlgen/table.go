@@ -1,7 +1,6 @@
 package sqlgen
 
 import (
-	"errors"
 	"fmt"
 	"strings"
 
@@ -98,7 +97,7 @@ func visibleRows(rows *RowScope, table, engine string) (*dialect, selection, err
 		schema, name = "", table
 	}
 	if rows == nil {
-		return nil, selection{}, errors.New("sqlgen: a table is only read within a row scope")
+		return nil, selection{}, errNoScope
 	}
 	visible, err := rows.selection(d, schema, name)
 

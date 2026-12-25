@@ -55,8 +55,8 @@ func FuzzExpression(f *testing.F) {
 		f.Add(seed)
 	}
 	f.Fuzz(func(t *testing.T, expression string) {
-		definition := shop(t).definition
-		withField("tested", model.String, expression)(&definition)
+		definition := Shop(t).definition
+		WithField("tested", model.String, expression)(&definition)
 		definition.Metrics = append(definition.Metrics, model.Metric{Name: "tested_sum", Agg: model.Sum, Field: "tested"})
 		m, err := Prepare(definition)
 		if err != nil {
@@ -67,7 +67,7 @@ func FuzzExpression(f *testing.F) {
 			{Dimensions: []Dimension{{Field: "product"}}, Metrics: []string{"tested_sum", "revenue"}},
 		} {
 			for _, engine := range Engines() {
-				if query, err := Build(m, question, engine, Options{MaxRows: 10}); err == nil {
+				if query, err := Build(m, question, engine, Options{MaxRows: 10, Rows: EveryRow}); err == nil {
 					harmless(t, engine, query)
 				}
 			}
@@ -84,7 +84,7 @@ func FuzzQuestion(f *testing.F) {
 	} {
 		f.Add([]byte(seed))
 	}
-	m := shop(f)
+	m := Shop(f)
 	f.Fuzz(func(t *testing.T, data []byte) {
 		value, err := phpjson.Decode(data)
 		if err != nil {
@@ -95,7 +95,7 @@ func FuzzQuestion(f *testing.F) {
 			return
 		}
 		for _, engine := range Engines() {
-			if query, err := Build(m, question, engine, Options{MaxRows: 10, Timezone: "America/Sao_Paulo"}); err == nil {
+			if query, err := Build(m, question, engine, Options{MaxRows: 10, Rows: EveryRow, Timezone: "America/Sao_Paulo"}); err == nil {
 				harmless(t, engine, query)
 			}
 		}

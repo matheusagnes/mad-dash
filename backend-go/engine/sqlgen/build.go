@@ -19,7 +19,7 @@ const (
 type Options struct {
 	// MaxRows limits the rows. The query asks for one more, to tell that there were more.
 	MaxRows int
-	// Rows restricts what the person may read. Nil reads every row.
+	// Rows is what the person may read. It is never nil: EveryRow says all of it.
 	Rows *RowScope
 	// Timezone, when not empty, is where the days of a datetime begin. Now gives its
 	// offset to a MySQL without zone tables.
@@ -41,7 +41,7 @@ type Query struct {
 	// to tell them apart. Deduplicated are the tables where it did.
 	Inflated     bool
 	Deduplicated []string
-	// Rows is the restriction the query was written with.
+	// Rows is the scope the query was written with.
 	Rows *RowScope
 }
 
@@ -66,7 +66,10 @@ func Build(m *Model, question Question, engine string, options Options) (*Query,
 	if err != nil {
 		return nil, err
 	}
-	if m.definition.IsSQL() && options.Rows != nil {
+	if options.Rows == nil {
+		return nil, errNoScope
+	}
+	if m.definition.IsSQL() && !options.Rows.every {
 		return nil, forbidden("A table row scope requires a table-based model.", "row_scope_sql_base")
 	}
 	if len(question.Dimensions) == 0 && len(question.Metrics) == 0 {
@@ -300,7 +303,7 @@ func (w *writer) from(options Options) (fragment, error) {
 
 func (w *writer) table(table *model.Table, rows *RowScope) (fragment, error) {
 	from := raw(w.path(table.Schema, table.Name))
-	if rows != nil {
+	if !rows.every {
 		visible, err := rows.selection(w.dialect, table.Schema, table.Name)
 		if err != nil {
 			return fragment{}, err

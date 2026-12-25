@@ -11,7 +11,7 @@ import (
 )
 
 // Each block has an expression, or a bucket of a field in a time zone, and how each
-// database writes it. MySQL 8.4, PostgreSQL 17 and SQLite gave the same results for them.
+// database writes it. What they answer is in databases_test.go.
 //
 //go:embed testdata/dialects.txt
 var dialectsText string
@@ -19,7 +19,7 @@ var dialectsText string
 func TestEveryDialect(t *testing.T) {
 	for block := range strings.SplitSeq(strings.TrimSpace(dialectsText), "\n\n") {
 		source, lines, _ := strings.Cut(block, "\n")
-		m := shop(t)
+		m := Shop(t)
 		dimension, options := Dimension{Field: "tested"}, Options{Now: time.Date(2025, 7, 1, 0, 0, 0, 0, time.UTC)}
 		if bucket, ok := strings.CutPrefix(source, "bucket "); ok {
 			parts := strings.Fields(bucket)
@@ -28,7 +28,7 @@ func TestEveryDialect(t *testing.T) {
 				options.Timezone = parts[2]
 			}
 		} else {
-			m = shop(t, withField("tested", model.String, source))
+			m = Shop(t, WithField("tested", model.String, source))
 		}
 
 		var got []string

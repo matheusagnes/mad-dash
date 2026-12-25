@@ -129,7 +129,7 @@ func TestAverageBringsItsWeights(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	plan, err := New(m, spec, sqlgen.PostgreSQL, sqlgen.Options{MaxRows: 10})
+	plan, err := New(m, spec, sqlgen.PostgreSQL, sqlgen.Options{MaxRows: 10, Rows: sqlgen.EveryRow})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -147,7 +147,7 @@ func TestAverageBringsItsWeights(t *testing.T) {
 	}
 
 	spec.Values[0].Metric = "status"
-	if _, err := New(m, spec, sqlgen.PostgreSQL, sqlgen.Options{}); err == nil {
+	if _, err := New(m, spec, sqlgen.PostgreSQL, sqlgen.Options{Rows: sqlgen.EveryRow}); err == nil {
 		t.Error("a field was taken as a metric")
 	}
 }
@@ -189,7 +189,7 @@ func scope(t *testing.T, data []byte) *sqlgen.RowScope {
 	}
 	read(t, data, &recorded)
 	if recorded == nil {
-		return nil
+		return sqlgen.EveryRow
 	}
 	var tables []sqlgen.TableRows
 	for _, table := range recorded.Tables {
