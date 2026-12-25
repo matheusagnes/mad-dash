@@ -87,7 +87,7 @@ func (f File) Write(ctx context.Context, name string, columns []rollup.Column, r
 	if !tableName.MatchString(name) || len(columns) == 0 {
 		return fmt.Errorf("copies: cannot write %d columns in %q", len(columns), name)
 	}
-	if err := os.MkdirAll(filepath.Dir(f.Path), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(f.Path), 0o700); err != nil {
 		return err
 	}
 	connection, done, err := f.open(ctx, "rwc")

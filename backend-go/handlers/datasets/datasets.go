@@ -16,7 +16,6 @@ import (
 	"app/rowaccess"
 	"app/semantic"
 	"app/services"
-	"app/tenant"
 )
 
 type summary struct {
@@ -190,11 +189,9 @@ func summaries(ctx context.Context, may *permissions.Permissions, datasets ...mo
 	if err != nil {
 		return nil, err
 	}
-	restricted := false
-	if !tenant.Role(ctx).Includes(models.Admin) {
-		if restricted, err = rowaccess.Enforced(ctx); err != nil {
-			return nil, err
-		}
+	copies, err := rowaccess.MayUseCopies(ctx)
+	if err != nil {
+		return nil, err
 	}
 
 	shown := make([]summary, len(datasets))
@@ -208,7 +205,7 @@ func summaries(ctx context.Context, may *permissions.Permissions, datasets ...mo
 			Definition: jsontext.Value(dataset.Definition), Version: dataset.Version, Status: dataset.Status,
 			Marks: details[i].Marks, Permissions: details[i].Permissions, DataSource: details[i].DataSource,
 			Collection: details[i].Collection, Verification: details[i].Verification,
-			Materialization: copied.Summary(date.Now(ctx), services.From(ctx).Settings.CopyAge, restricted),
+			Materialization: copied.Summary(date.Now(ctx), services.From(ctx).Settings.Copies.Age, !copies),
 			UpdatedAt:       api.Time(&dataset.UpdatedAt),
 		}
 	}

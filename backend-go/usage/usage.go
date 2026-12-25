@@ -120,3 +120,28 @@ func served(ctx context.Context, dashboard *models.Dashboard, cached bool, took 
 
 	return err
 }
+
+// Renders is how many times each of some widgets was drawn since a moment. The history of
+// queries counts too, because an installation may keep only a part of the renders.
+func Renders(ctx context.Context, widgets []int64, since time.Time) (map[int64]int, error) {
+	seen := map[int64]int{}
+	count := func(query *db.Query, id string) error {
+		counts, err := query.WhereEq("organization_id", tenant.Organization(ctx).ID).WhereIn(id, widgets).
+			GroupBy(id).SelectRaw(id + " AS id, COUNT(*) AS total").Get[struct {
+			ID    int64
+			Total int
+		}](ctx)
+		for _, c := range counts {
+			seen[c.ID] = max(seen[c.ID], c.Total)
+		}
+
+		return err
+	}
+	err := count(db.Table("usage_events").WhereEq("kind", "widget_render").WhereEq("subject_type", models.WidgetKind).
+		Where("occurred_at", ">=", since), "subject_id")
+	if err == nil {
+		err = count(db.Table("query_runs").Where("created_at", ">=", since), "widget_id")
+	}
+
+	return seen, err
+}
