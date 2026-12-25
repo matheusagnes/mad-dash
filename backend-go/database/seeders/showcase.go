@@ -10,9 +10,13 @@ import (
 	"go.laravel.com/db"
 
 	"app/content"
+	"app/engine/rollup"
+	"app/engine/schedule"
 	"app/models"
 	"app/outside"
 	"app/permissions"
+	"app/prepared"
+	"app/services"
 	"app/tenant"
 	"app/timelines"
 )
@@ -35,6 +39,11 @@ func showcase(ctx context.Context) error {
 	}
 	board := published[0]
 	if err := explain(ctx, board); err != nil {
+		return err
+	}
+	if err := precompute(ctx, "Vendas (executivo)", "Receita por país e mês", rollup.Definition{
+		Dimensions: []string{"country"}, Time: &rollup.Time{Field: "order_date", Grain: "month"}, Metrics: []string{"revenue", "orders"},
+	}); err != nil {
 		return err
 	}
 	if err := recommend(ctx, board); err != nil {
@@ -72,6 +81,31 @@ func explain(ctx context.Context, board *models.Dashboard) error {
 	}
 
 	return timelines.Changed(ctx)
+}
+
+// precompute gives a model a copy and a rollup, which answer its cards. They are only
+// configured where the installation makes none.
+func precompute(ctx context.Context, dataset, name string, definition rollup.Definition) error {
+	row, err := tenant.Query[models.Dataset](ctx).WhereEq("name", dataset).OrderByDesc("id").First(ctx)
+	if err != nil {
+		return err
+	}
+	if err := prepared.Configure(ctx, &row, &schedule.Schedule{Kind: schedule.Daily, Hour: 4, Timezone: "UTC"}); err != nil {
+		return err
+	}
+	opened, err := prepared.Open(ctx, &row)
+	if err != nil {
+		return err
+	}
+	added, err := opened.AddRollup(ctx, name, definition, schedule.Schedule{Kind: schedule.Daily, Hour: 5, Timezone: "UTC"})
+	if err != nil || !services.From(ctx).Settings.Copies.Enabled {
+		return err
+	}
+	if err := opened.Copy(ctx); err != nil {
+		return err
+	}
+
+	return opened.Rollup(ctx, added)
 }
 
 // recommend gives the dashboard a badge, a star and the first place. The badge is for what

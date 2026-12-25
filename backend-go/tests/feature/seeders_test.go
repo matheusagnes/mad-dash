@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 
@@ -93,11 +94,70 @@ func TestSeedingAgainLeavesWhatPeopleDid(t *testing.T) {
 	seed(client, "demo")
 	for table, count := range map[string]int{
 		"users": 1, "organizations": 1, "data_sources": 1, "datasets": 3, "widgets": 25, "dashboards": 3, "dashboard_versions": 3,
-		"timelines": 1, "timeline_events": 2, "favorites": 1, "pinned_items": 1, "public_links": 1,
+		"dataset_rollups": 1, "timelines": 1, "timeline_events": 2, "favorites": 1, "pinned_items": 1, "public_links": 1,
 	} {
 		left(t, client, table, count)
 	}
 	contains(t, member.Get(dashboards+"/"+board.ULID).AssertOK().Body, `"name":"Mine"`)
+}
+
+func TestTheModelOfTheShowcaseIsPrecomputed(t *testing.T) {
+	client := tests.New(t, map[string]string{"MD_SQLITE_ROOT": t.TempDir()})
+	seed(client, "showcase")
+	precomputed(t, client, "Visão Executiva", "Vendas (executivo)", "Receita por país (pré-agregada)")
+
+	client = tests.New(t, map[string]string{"MD_SQLITE_ROOT": t.TempDir(), "MD_MATERIALIZE_ENABLED": "false"})
+	seed(client, "showcase")
+	left(t, client, "dataset_rollups", 1)
+}
+
+// precomputed checks that the model has a copy and a rollup, and that the rollup answers
+// the card.
+func precomputed(t *testing.T, client *laraveltest.Client, dashboard, dataset, card string) {
+	t.Helper()
+	member := entered(t, client)
+	kept, err := model.Query[models.Dataset]().WhereEq("name", dataset).First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	copied, err := kept.Copy()
+	if err != nil || copied.Mode != "table" || copied.Status != "ok" || copied.LastRowCount == nil || *copied.LastRowCount == 0 {
+		t.Errorf("the copy: %+v, %v", copied, err)
+	}
+	contains(t, member.Get("/api/v1/datasets/"+kept.ULID+"/rollups").AssertOK().Body, `"status":"ok"`)
+	widget, err := model.Query[models.Widget]().WhereEq("name", card).First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	board, err := model.Query[models.Dashboard]().WhereEq("name", dashboard).First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	contains(t, member.Get(rendered(widget.ULID, dashboards+"/"+board.ULID)+"&mode=published").AssertOK().Body, `"dataSource":"rollup"`)
+}
+
+func TestSeedingLeavesADashboardOfTheSameName(t *testing.T) {
+	client := tests.New(t, map[string]string{"MD_SQLITE_ROOT": t.TempDir()})
+	client.PostJSON("/api/v1/auth/register", map[string]any{
+		"name": "Demo", "email": "demo@mad-dash.dev", "password": "mad-dash-demo", "organizationName": "Demo Org",
+	}).AssertStatus(http.StatusCreated)
+	member := entered(t, client)
+	board := ulidOf(t, member.PostJSON(dashboards, map[string]any{"name": "Sales Demo"}).AssertStatus(http.StatusCreated).Body)
+	for _, name := range []string{"demo", "showcase", "showcase"} {
+		seed(client, name)
+	}
+	left(t, client, "dashboards", 2)
+	member.Delete(dashboards + "/" + board)
+	seed(client, "demo")
+	left(t, client, "dashboards", 2)
+
+	client = tests.New(t, map[string]string{"MD_SQLITE_ROOT": t.TempDir()})
+	seed(client, "showcase")
+	if _, err := db.Table("solution_installations").Delete(client.Context()); err != nil {
+		t.Fatal(err)
+	}
+	seed(client, "showcase")
+	left(t, client, "dashboards", 3)
 }
 
 // The password is public, so the account never enters what somebody else made.

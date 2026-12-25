@@ -80,8 +80,7 @@ func install(ctx context.Context, content []byte) ([]*models.Dashboard, error) {
 	if err != nil {
 		return nil, err
 	}
-	installed, err := tenant.Query[models.SolutionInstallation](ctx).WhereEq("key", document.Key).Exists(ctx)
-	if err != nil || installed {
+	if there, err := has(ctx, document); err != nil || there {
 		return nil, err
 	}
 	in := services.From(ctx)
@@ -115,6 +114,20 @@ func install(ctx context.Context, content []byte) ([]*models.Dashboard, error) {
 	}
 
 	return published, nil
+}
+
+// has tells whether the organization has the package, or a dashboard with one of its names.
+func has(ctx context.Context, document *solutions.Document) (bool, error) {
+	installed, err := tenant.Query[models.SolutionInstallation](ctx).WhereEq("key", document.Key).Exists(ctx)
+	if err != nil || installed {
+		return installed, err
+	}
+	slugs := make([]string, len(document.Dashboards))
+	for i, board := range document.Dashboards {
+		slugs[i] = board.Key
+	}
+
+	return tenant.WithTrash[models.Dashboard](ctx).WhereIn("slug", slugs).Exists(ctx)
 }
 
 func sales(ctx context.Context, databases *sources.Databases, name string) (*models.DataSource, error) {
