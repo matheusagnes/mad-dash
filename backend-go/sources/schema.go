@@ -51,6 +51,14 @@ func (d *Databases) Schema(ctx context.Context, source *models.DataSource, refre
 	return d.describe(ctx, source, !restricted)
 }
 
+// Remember reads the tables of a source again, for whoever asks later. Nobody sees them
+// now, so how many rows there are is remembered too: Schema decides who learns it.
+func (d *Databases) Remember(ctx context.Context, source *models.DataSource) error {
+	_, err := d.describe(ctx, source, true)
+
+	return err
+}
+
 func (d *Databases) remembered(ctx context.Context, source *models.DataSource) (*Described, error) {
 	stored, err := model.Query[models.DataSourceSchema]().WhereEq("data_source_id", source.ID).First(ctx)
 	if db.IsNotFound(err) || err == nil && (stored.IntrospectedAt == nil ||

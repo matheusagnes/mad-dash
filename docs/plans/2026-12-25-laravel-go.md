@@ -275,7 +275,7 @@ Pronto quando: contrato e e2e de cada área passam com a rota PHP desligada.
 |---|---|---|
 | GO-050 | ✅ Embed por JWT, link público, SDK React sem mudança. As perguntas ao assistente nesses canais vêm com a GO-061. Diferenças do PHP: um token que trava um nome que nenhum cartão usa é recusado (antes o cliente via tudo), revogar vale no pedido seguinte em todos os servidores, só faz link público quem vê tudo o que ele abre, e sem `MD_EMBED_SECRET` a chave vem do `APP_KEY` | M |
 | GO-051 | ✅ Alertas, resumos, Slack, webhook assinado, e-mail | G |
-| GO-052 | 10 rotinas agendadas, com trava entre servidores | M |
+| GO-052 | ✅ menos a limpeza das demonstrações, que vem com o GO-043. 10 rotinas agendadas, com trava entre servidores | M |
 
 Atenção: enquanto os dois backends existirem, só **um** roda a agenda. Dois rodando mandam alerta e
 resumo em dobro.
