@@ -240,7 +240,7 @@ Sem isso não há como saber se o Go está certo.
 | GO-020 | `sqlgen` com 7 dialetos | GG | SQL igual às referências do GO-003, ou mesmo resultado em banco real, com a diferença anotada |
 | GO-021 | Expressões, métricas, joins, fan-out, fuso horário, parâmetros | GG | Todas as referências semânticas passam |
 | GO-022 | **Feito em 25/12/2026**, menos a rodada em SQL Server real: o código e os testes existem (`MD_TEST_SQLSERVER`), sem servidor para rodar. Transportes: MySQL, Postgres, SQLite, SQL Server, com pool, túnel SSH em Go e descoberta do esquema | G | Consulta, cancelamento, limite de tempo e queda de conexão testados em banco real |
-| GO-023 | ClickHouse, BigQuery e Snowflake por HTTP | G | Mesmos testes simulados do PHP; 1 rodada com conta real de cada |
+| GO-023 | **Feito em 25/12/2026**, menos a rodada com conta real de BigQuery e Snowflake: eles só foram testados contra servidores simulados, escritos a partir da documentação. ClickHouse roda em servidor real, no CI também | G | Mesmos testes simulados do PHP; 1 rodada com conta real de cada |
 | GO-024 | Guardas de leitura e bloqueio de rede privada | M | Todos os casos do PHP passam, ou o Go é mais seguro, e `go test -fuzz` roda sem achar fuga |
 | GO-025 | Normalização de tipos | M | Mesmas células que o PHP por tipo e por banco |
 
@@ -251,6 +251,7 @@ Sem isso não há como saber se o Go está certo.
 | GO-030 | Widgets, blocos, pivô, formatos, metas | GG | Blocos iguais às referências |
 | GO-031 | Cache, materialização e rollups | G | Contrato passa; decidir com o plano do lake o que não portar |
 | GO-032 | Render de dashboard com widgets em paralelo e limite por fonte | M | Ganho medido contra o GO-004 |
+| GO-033 | Filtro de data segue o fuso da organização, como os baldes de dia, semana e mês já seguem. No PHP o filtro compara em UTC, e a venda das 22h cai num dia no gráfico e em outro no filtro | P | O total filtrado de um dia é igual à barra daquele dia, nos sete bancos |
 
 Depois da fase 3, os planos de data lake e de conectores podem andar em paralelo com o resto.
 
