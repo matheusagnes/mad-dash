@@ -8,6 +8,7 @@ import (
 	"crypto/sha1"
 	"encoding/hex"
 	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"io"
@@ -54,6 +55,23 @@ func (m *Map) All() func(yield func(string, any) bool) {
 }
 
 // isList tells whether PHP writes the map as [...]: its keys count up from zero.
+// MarshalJSONTo keeps the order of the keys.
+func (m *Map) MarshalJSONTo(encoder *jsontext.Encoder) error {
+	if err := encoder.WriteToken(jsontext.BeginObject); err != nil {
+		return err
+	}
+	for key, value := range m.All() {
+		if err := encoder.WriteToken(jsontext.String(key)); err != nil {
+			return err
+		}
+		if err := json.MarshalEncode(encoder, value); err != nil {
+			return err
+		}
+	}
+
+	return encoder.WriteToken(jsontext.EndObject)
+}
+
 func (m *Map) isList() bool {
 	for i, key := range m.keys {
 		if key != strconv.Itoa(i) {
@@ -126,6 +144,38 @@ func decode(decoder *jsontext.Decoder) (any, error) {
 	}
 
 	return object.simplify(), nil
+}
+
+// Entries ranges over a map or a list with its keys as PHP numbers them. Any other
+// value has none.
+func Entries(value any) func(yield func(string, any) bool) {
+	switch value := value.(type) {
+	case *Map:
+		return value.All()
+	case []any:
+		return func(yield func(string, any) bool) {
+			for i, item := range value {
+				if !yield(strconv.Itoa(i), item) {
+					return
+				}
+			}
+		}
+	}
+
+	return func(func(string, any) bool) {}
+}
+
+// Simplify turns every map inside value whose keys count up from zero into a list.
+func Simplify(value any) any {
+	m, ok := value.(*Map)
+	if !ok {
+		return value
+	}
+	for key, item := range m.All() {
+		m.Set(key, Simplify(item))
+	}
+
+	return m.simplify()
 }
 
 func (m *Map) simplify() any {

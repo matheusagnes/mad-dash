@@ -19,6 +19,7 @@ export APP_KEY="base64:$(php -r 'echo base64_encode(str_repeat("k", 32));')"
 MD_CONTRACT_DIR="$directory" MD_ENGINE_DIR="$directory" \
   php vendor/bin/phpunit --bootstrap tests/Contract/engine-bootstrap.php
 php tests/Support/contract-coverage.php "$directory"
+php tests/Contract/validation.php "$directory"
 
 shards=4
 php tests/Contract/engine-check.php "$directory" &

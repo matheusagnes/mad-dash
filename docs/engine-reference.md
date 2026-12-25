@@ -36,6 +36,9 @@ used. When all seven refuse a query, the seven errors are the reference.
 
 ## Comparing another backend
 
+`Validator.validate.jsonl` is not a recording of the suite: `tests/Contract/validation.php`
+asks the validator about many values for every rule the API uses.
+
 `backend-go/engine/reference` reads these files in Go tests. They use the recording of
 the last `record.sh` run, or the one in `MD_REFERENCE_DIR`; without a recording they are
 skipped, except in CI, where the `backend-go-parity` job uses the one just made.
