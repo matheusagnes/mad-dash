@@ -51,6 +51,7 @@ var better = map[string]string{
 	"Feature/DataSourceTest/test-test-endpoint-returns-steps-for-sqlite-fixture-88784d-01":                                  "PHP forgot who tested a connection",
 	"Feature/ConnectionTestErrorTest/test-a-working-connector-is-unchanged-3a28b1-01":                                       "PHP forgot who tested a connection",
 	"Feature/RowPolicyApiTest/test-preview-combines-direct-and-group-grants-and-explains-empty-and-admin-results-c1a29f-07": "without rows, PHP called every column a text",
+	"Feature/ScimProvisioningTest/test-deprovisioning-revokes-every-session-and-token-but-keeps-the-content-916afb-02":      "PHP also deleted its cookie sessions, which this server does not have",
 	"Feature/RowPolicyApiTest/test-preview-cannot-grant-resource-access-or-select-foreign-inactive-people-267079-03":        "truncatedCells was 0 instead of false when nothing was read",
 	"Feature/GovernanceTest/test-list-pages-do-not-issue-a-query-per-card-fe848e-17":                                        "of two changed in the same second, the one created last comes first",
 	"Feature/GovernanceTest/test-list-pages-do-not-issue-a-query-per-card-fe848e-18":                                        "of two changed in the same second, the one created last comes first",
@@ -99,7 +100,8 @@ func ported(t *testing.T) map[string]bool {
 	shapes := map[string]bool{}
 	for _, route := range app.Routes() {
 		for _, method := range route.Methods {
-			if method != http.MethodHead && strings.HasPrefix(route.URI, "/api/v1/") {
+			ours := strings.HasPrefix(route.URI, "/api/v1/") || strings.HasPrefix(route.URI, "/scim/v2/")
+			if method != http.MethodHead && ours {
 				shapes[shape(method, route.URI)] = true
 			}
 		}

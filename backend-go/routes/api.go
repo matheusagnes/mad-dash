@@ -18,6 +18,7 @@ import (
 	"app/handlers/rowpolicies"
 	"app/handlers/semanticcode"
 	"app/handlers/snippets"
+	"app/handlers/sso"
 	"app/models"
 	"app/tokens"
 )
@@ -37,6 +38,7 @@ func API(route *routing.Router, cfg *config.Config) {
 		member := signedIn.Middleware(access.Organization{})
 		inside(member)
 		connections(member)
+		identity(member.Middleware(access.Role{Minimum: models.Admin}))
 
 		// Attempts count even when they are refused.
 		invite := route.Middleware(token, access.ThrottleInvitations{}, access.Demo{}, access.Organization{}, access.Role{Minimum: models.Admin})
@@ -98,6 +100,16 @@ func connections(route *routing.Router) {
 	})
 	editor.Get("/collections/{ulid}/access", grants.ShowCollection).Name("collections.access.show")
 	editor.Put("/collections/{ulid}/access", grants.UpdateCollection).Name("collections.access.update")
+}
+
+// identity holds the settings of who may enter at all, which only administrators see.
+func identity(admin *routing.Router) {
+	admin.Prefix("/sso").Name("sso.").Group(func(route *routing.Router) {
+		route.Get("/scim/tokens", sso.IndexTokens).Name("scim.tokens.index")
+		route.Post("/scim/tokens", sso.StoreToken).Name("scim.tokens.store")
+		route.Delete("/scim/tokens/{id}", sso.DestroyToken).Name("scim.tokens.destroy")
+		route.Get("/members", sso.IndexMembers).Name("members")
+	})
 }
 
 // public holds the routes that work without an account, all of them open to guessing.

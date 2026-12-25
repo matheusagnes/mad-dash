@@ -20,7 +20,10 @@ type Settings struct {
 	AuthPerMinute       int  // MD_AUTH_PER_MINUTE
 	Demo                bool // MD_DEMO_MODE
 
+	URL       string // APP_URL
 	StudioURL string // MD_STUDIO_URL
+
+	SCIMPageSize int // MD_SCIM_PAGE_SIZE
 
 	TrustedIPs []string // MD_OBSERVABILITY_TRUSTED_IPS
 	ProbeToken string   // MD_PROBE_TOKEN
@@ -33,6 +36,8 @@ type Settings struct {
 }
 
 func settings(env *config.Env) Settings {
+	address := env.String("APP_URL", "http://localhost")
+
 	return Settings{
 		Key: env.String("APP_KEY"),
 
@@ -40,7 +45,10 @@ func settings(env *config.Env) Settings {
 		AuthPerMinute:       env.Int("MD_AUTH_PER_MINUTE", 5),
 		Demo:                env.Bool("MD_DEMO_MODE", false),
 
-		StudioURL: strings.TrimRight(env.String("MD_STUDIO_URL", env.String("APP_URL", "http://localhost")), "/"),
+		URL:       strings.TrimRight(address, "/"),
+		StudioURL: strings.TrimRight(env.String("MD_STUDIO_URL", address), "/"),
+
+		SCIMPageSize: env.Int("MD_SCIM_PAGE_SIZE", 100),
 
 		TrustedIPs: strings.Split(env.String("MD_OBSERVABILITY_TRUSTED_IPS", "127.0.0.1,::1"), ","),
 		ProbeToken: env.String("MD_PROBE_TOKEN"),

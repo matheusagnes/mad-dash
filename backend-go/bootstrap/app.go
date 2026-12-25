@@ -19,6 +19,7 @@ import (
 	"app/database/migrations"
 	"app/resources"
 	"app/routes"
+	"app/scim"
 	"app/services"
 	"app/smtp"
 )
@@ -53,8 +54,17 @@ func OptionsFrom(installation *config.Env) laravel.Options {
 
 		Commands: commands.All,
 		Services: laravel.BuildServices(services.New),
-		Errors:   web.Errors{Render: api.Render},
+		Errors:   web.Errors{Render: render},
 	}
+}
+
+// render lets each channel write its errors.
+func render(r *web.Request, err error) *web.Response {
+	if response := scim.Render(r, err); response != nil {
+		return response
+	}
+
+	return api.Render(r, err)
 }
 
 func configure(cfg *config.Config, env *config.Env) {

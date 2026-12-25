@@ -49,3 +49,11 @@ type ThrottleQueries struct{}
 func (ThrottleQueries) Handle(r *web.Request, next web.Next) *web.Response {
 	return middleware.ThrottlePerMinute(60).WithBucket("md-query").Handle(r, next)
 }
+
+// ThrottleDirectories has room for a whole directory in a few minutes. It counts before
+// the token is read, so that nobody guesses one.
+type ThrottleDirectories struct{}
+
+func (ThrottleDirectories) Handle(r *web.Request, next web.Next) *web.Response {
+	return middleware.ThrottlePerMinute(600).WithBucket("md-scim").WithKey(r.IPNetwork()).Handle(r, next)
+}

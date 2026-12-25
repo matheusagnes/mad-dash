@@ -18,6 +18,10 @@ type Membership struct {
 	JoinedAt              *time.Time `json:"-"`
 	DeactivatedAt         *time.Time `json:"-"`
 	OperationalMonitoring bool       `json:"-"`
+	MonitoringGrantedAt   *time.Time `json:"-"`
+	MonitoringGrantedBy   *int64     `json:"-"`
+	ProvisionSource       Source     `json:"-" db:",default"`
+	ExternalID            *string    `json:"-"`
 	CreatedAt             time.Time  `json:"-"`
 	UpdatedAt             time.Time  `json:"-"`
 
@@ -28,6 +32,15 @@ type Membership struct {
 func (Membership) TableName() string { return "organization_user" }
 
 func (m *Membership) SetOrganization(id int64) { m.OrganizationID = id }
+
+// Source is who put a member in the organization, and so who decides their role.
+type Source string
+
+const (
+	Local Source = "local" // somebody of the organization
+	SCIM  Source = "scim"
+	SAML  Source = "saml"
+)
 
 // Role is what a member may do. Each one may do all that the ones before it may.
 type Role string
