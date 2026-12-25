@@ -28,5 +28,6 @@ func Schedule(ctx context.Context, s *schedule.Schedule) {
 	// Not all at once, and when few people are around.
 	s.Command((&PruneUsage{}).Name()).DailyAt("00:00").OnOneRunner()
 	s.Command((&PruneQueryRuns{}).Name()).DailyAt("02:40").OnOneRunner()
+	s.Command((&PruneAgentCalls{}).Name()).DailyAt("03:00").OnOneRunner()
 	s.Command((&PruneTrash{}).Name()).DailyAt("03:20").OnOneRunner()
 }

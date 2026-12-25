@@ -36,6 +36,18 @@ func (p *PruneUsage) Run(ctx context.Context, c *console.Console) error {
 	return p.run(ctx, c, services.From(ctx).Settings.Usage.Age, history.Usage, history.CacheDays)
 }
 
+// PruneAgentCalls forgets what the agents asked for long ago.
+type PruneAgentCalls struct{ prune }
+
+func (*PruneAgentCalls) Name() string        { return "mad-dash:prune-agent-calls" }
+func (*PruneAgentCalls) Description() string { return "Forget what the agents asked for long ago" }
+
+func (p *PruneAgentCalls) Flags(flags *flag.FlagSet) { p.flags(flags, "MD_MCP_LOG_RETENTION_DAYS") }
+
+func (p *PruneAgentCalls) Run(ctx context.Context, c *console.Console) error {
+	return p.run(ctx, c, services.From(ctx).Settings.CallsAge, history.Calls)
+}
+
 // prune is what the commands that forget have in common.
 type prune struct {
 	days int

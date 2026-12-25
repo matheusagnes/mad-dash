@@ -128,6 +128,8 @@ error code and a redacted argument summary. Read it in Settings › MCP under
 question it answers is "which widget did it touch", not "replay the session".
 
 Revoking keeps the rows: "which token did this" has to survive the revocation.
+They are forgotten after 90 days, or after `MD_MCP_LOG_RETENTION_DAYS`:
+`mad-dash:prune-agent-calls` runs every day, and takes `--days` and `--dry-run`.
 
 Only administrators and the person who created the token read its log. What an
 agent looked for can name content that others may not see.
