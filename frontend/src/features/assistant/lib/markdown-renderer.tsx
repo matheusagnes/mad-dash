@@ -60,6 +60,10 @@ const COMPONENTS: Components = {
     </a>
   ),
 
+  // Never an <img>: the browser fetches its address without a click, and an answer may
+  // repeat what somebody wrote in the data to send the rest of it to another site.
+  img: ({ alt }) => (alt ? <span>{alt}</span> : null),
+
   hr: () => <hr className="my-2 border-border" />,
 
   code: ({ className, children }) => {

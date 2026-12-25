@@ -14,9 +14,9 @@ import (
 	"app/tests"
 )
 
-// visited has a published dashboard, a token that locks it to the north, and the key of
+// visitorOf has a published dashboard, a token that locks it to the north, and the key of
 // the organization.
-func visited(t *testing.T, client *laraveltest.Client, model *mind) (ana tests.Person, board, widget string, visitor *laraveltest.Client) {
+func visitorOf(t *testing.T, client *laraveltest.Client, model *mind) (ana tests.Person, board, widget string, visitor *laraveltest.Client) {
 	t.Helper()
 	ana = tests.Join(t, client, "ana@example.com", models.Owner, nil)
 	_, dataset := modeled(t, client, ana, connect(t, client, ana, nil), sales())
@@ -34,7 +34,7 @@ func asking(board, question string) string {
 func TestAVisitorAsksOnlyAboutWhatTheySee(t *testing.T) {
 	model := speaks(t)
 	client := assisted(t, model, nil)
-	ana, board, widget, visitor := visited(t, client, model)
+	ana, board, widget, visitor := visitorOf(t, client, model)
 	_, dataset := modeled(t, client, ana, connect(t, client, ana, nil), sales())
 	secret := drawn(t, client, ana, dataset)
 
@@ -95,7 +95,7 @@ func results(t *testing.T, asked string) map[string]string {
 func TestAVisitorComparesWhatTheyMayFilter(t *testing.T) {
 	model := speaks(t)
 	client := assisted(t, model, nil)
-	ana, board, widget, _ := visited(t, client, model)
+	ana, board, widget, _ := visitorOf(t, client, model)
 	token, _ := issued(t, client, ana, board, map[string]any{"allow": []string{"place"}, "ai": true})
 	model.will(calling(using{"a", "compare_periods", map[string]any{
 		"widgetUlid": widget, "current": map[string]string{"place": "south"}, "baseline": map[string]string{"place": "north"},
@@ -108,7 +108,7 @@ func TestAVisitorComparesWhatTheyMayFilter(t *testing.T) {
 func TestTheKeyOfTheOrganizationHasLimits(t *testing.T) {
 	model := speaks(t)
 	client := assisted(t, model, map[string]string{"MD_AI_EMBED_MONTHLY": "2", "MD_AI_EMBED_PER_CREDENTIAL": "3"})
-	ana, board, _, visitor := visited(t, client, model)
+	ana, board, _, visitor := visitorOf(t, client, model)
 
 	// An answer that does not come is not counted, and says nothing of the provider.
 	model.will(func(w http.ResponseWriter, r *http.Request) {
@@ -134,7 +134,7 @@ func TestTheKeyOfTheOrganizationHasLimits(t *testing.T) {
 func TestTheAssistantIsOffForVisitorsUntilSomebodyTurnsItOn(t *testing.T) {
 	model := speaks(t)
 	client := assisted(t, model, nil)
-	ana, board, _, _ := visited(t, client, model)
+	ana, board, _, _ := visitorOf(t, client, model)
 	token, _ := issued(t, client, ana, board, nil)
 	refused(t, client.WithToken(token).Get(asking(board, "hi")), http.StatusForbidden, "ai.embed_disabled")
 }
