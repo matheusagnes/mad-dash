@@ -64,7 +64,7 @@ func Register(r *web.Request) *web.Response {
 		if locale := data.StringOrNil("locale"); locale != nil {
 			user.Locale = *locale
 		}
-		if user.Password, err = hash.Make(ctx, truncated(data.String("password"))); err != nil {
+		if err := user.SetPassword(ctx, data.String("password")); err != nil {
 			return session{}, err
 		}
 		if err := model.Create(ctx, &user); err != nil {
@@ -165,7 +165,3 @@ func start(ctx context.Context, user *models.User) (session, error) {
 
 	return session{token, "Bearer", user}, err
 }
-
-// truncated keeps what bcrypt looks at. PHP accepts longer passwords, and the framework
-// refuses them.
-func truncated(password string) string { return password[:min(len(password), hash.MaxBytes)] }

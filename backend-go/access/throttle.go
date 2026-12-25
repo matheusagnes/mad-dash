@@ -17,3 +17,11 @@ func (ThrottleSignIn) Handle(r *web.Request, next web.Next) *web.Response {
 		WithKey(r.IPNetwork()).
 		Handle(r, next)
 }
+
+// ThrottleInvitations is for the routes where someone from outside chooses who gets an
+// email from this server.
+type ThrottleInvitations struct{}
+
+func (ThrottleInvitations) Handle(r *web.Request, next web.Next) *web.Response {
+	return middleware.ThrottlePerMinute(10).WithBucket("md-invite").Handle(r, next)
+}

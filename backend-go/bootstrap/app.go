@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"net/url"
+	"strings"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
@@ -15,8 +16,10 @@ import (
 	"app/access"
 	"app/api"
 	"app/database/migrations"
+	"app/resources"
 	"app/routes"
 	"app/services"
+	"app/smtp"
 )
 
 func Options() laravel.Options { return OptionsFrom(config.ReadEnv(config.Root())) }
@@ -39,11 +42,13 @@ func OptionsFrom(installation *config.Env) laravel.Options {
 			m.API = web.Stack{access.Private{}, middleware.SecurityHeaders{}, middleware.HandleCORS{}}
 			m.Global = web.Stack{}
 			m.Web = web.Stack{}
+			m.Proxies = proxies(env)
 		},
 
 		Drivers:    []db.Driver{postgres.Driver, sqlite.Driver},
 		Migrations: migrations.All,
-		Mailers:    map[string]mail.Transport{"smtp": unportedMailer{}},
+		Mailers:    map[string]mail.Transport{"smtp": smtp.FromEnv(env)},
+		Views:      resources.Views,
 
 		Services: laravel.BuildServices(services.New),
 		Errors:   web.Errors{Render: api.Render},
@@ -52,6 +57,24 @@ func OptionsFrom(installation *config.Env) laravel.Options {
 
 func configure(cfg *config.Config, env *config.Env) {
 	configureDatabase(&cfg.Database, env)
+	// No variable names these two.
+	cfg.Queue.Batches = config.JobBatches{Table: "go_job_batches", JobsTable: "go_job_batch_jobs"}
+}
+
+// proxies are the addresses allowed to say who a request is really from.
+func proxies(env *config.Env) []string {
+	var trusted []string
+	for address := range strings.SplitSeq(env.String("MD_TRUSTED_PROXIES"), ",") {
+		switch address = strings.TrimSpace(address); address {
+		case "":
+		case "*", "**", "REMOTE_ADDR":
+			return []string{"*"}
+		default:
+			trusted = append(trusted, address)
+		}
+	}
+
+	return trusted
 }
 
 // legacyURL is where PHP answers, or nil once nothing needs it.

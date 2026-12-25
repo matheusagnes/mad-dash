@@ -31,11 +31,14 @@ var variables = map[string]string{
 	"mad-dash.auth.registration_enabled":     "MD_REGISTRATION_ENABLED",
 	"mad-dash.notifications.studio_url":      "MD_STUDIO_URL",
 	"mad-dash.observability.metrics.enabled": "MD_METRICS_ENABLED",
+	"mad-dash.observability.ready.token":     "MD_PROBE_TOKEN",
+	"mad-dash.observability.trusted_ips.0":   "MD_OBSERVABILITY_TRUSTED_IPS",
 	"mad-dash.security.sqlite_root":          "",
 	"mad-dash.sso.button_label":              "",
 	"mad-dash.sso.client_id":                 "",
 	"mad-dash.sso.client_secret":             "",
 	"mad-dash.sso.issuer":                    "",
+	"queue.default":                          "QUEUE_CONNECTION",
 }
 
 func TestPortedRoutesAnswerAsPHPDid(t *testing.T) {
@@ -82,7 +85,7 @@ func ported(t *testing.T) map[string]bool {
 }
 
 func (c *recorded) replay(t *testing.T) {
-	client := tests.New(t, c.environment(t))
+	client := tests.New(t, c.environment(t)).WithIP("127.0.0.1")
 	if err := db.Transaction(client.Context(), c.fill); err != nil {
 		t.Fatal(err)
 	}
@@ -104,6 +107,9 @@ func (c *recorded) replay(t *testing.T) {
 	want := ""
 	if c.Response.Body != nil {
 		want = c.Response.Body.Value
+	}
+	if tests.Server() != "" {
+		want = strings.Replace(want, `"detail":"sqlite"`, `"detail":"pgsql"`, 1) // GET /ready
 	}
 	if c.Response.Status != http.StatusNoContent && (c.Response.Body == nil || c.Response.Body.Kind != "binary") {
 		differ(t, "body", c.comparable(written(want)), c.comparable(written(response.Body)))
