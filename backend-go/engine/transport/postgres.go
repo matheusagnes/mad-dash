@@ -1,0 +1,198 @@
+package transport
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"math"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+type postgres struct {
+	pool      *pgxpool.Pool
+	readOnly  bool
+	statement time.Duration
+	types     *pgtype.Map
+}
+
+func openPostgres(source Source, settings Settings) (engine, error) {
+	address := url.URL{
+		Scheme:   "postgres",
+		User:     url.UserPassword(source.Username, source.Password),
+		Host:     source.address(5432),
+		Path:     "/" + source.Database,
+		RawQuery: url.Values{"sslmode": {"prefer"}, "application_name": {"mad-dash"}}.Encode(),
+	}
+	configuration, err := pgxpool.ParseConfig(address.String())
+	if err != nil {
+		// The message of the driver repeats the address, password included.
+		return nil, errors.New("transport: the address of the PostgreSQL server is not valid")
+	}
+	connection := configuration.ConnConfig
+	// Otherwise an empty one is looked up in the files of whoever runs this server.
+	connection.Password = source.Password
+	connection.ConnectTimeout = settings.Connect
+	connection.DialFunc = pgconn.DialFunc(settings.Dial)
+	// Names are resolved by who dials: the tunnel, or the guard against private addresses.
+	connection.LookupFunc = func(_ context.Context, host string) ([]string, error) { return []string{host}, nil }
+	configuration.MaxConns = int32(settings.Open)
+	configuration.MaxConnIdleTime = settings.Idle
+	pool, err := pgxpool.NewWithConfig(context.Background(), configuration)
+	if err != nil {
+		return nil, err
+	}
+
+	return &postgres{pool, source.ReadOnly, settings.Statement, pgtype.NewMap()}, nil
+}
+
+// run sends the query inside a transaction, all in one trip to the server. That way
+// nothing a query changes in the session, such as with set_config, reaches the next one,
+// and it works behind a PgBouncer that shares sessions.
+func (p *postgres) run(ctx context.Context, query string, args []any) (*Result, error) {
+	values := make([][]byte, len(args))
+	for i, arg := range args {
+		text, err := text(arg)
+		if err != nil {
+			return nil, fmt.Errorf("parameter %d: %w", i+1, err)
+		}
+		values[i] = text
+	}
+	result, lost, err := p.once(ctx, query, values)
+	if lost {
+		// The others of the pool are from the same moment, and probably gone too.
+		p.pool.Reset()
+		result, _, err = p.once(ctx, query, values)
+	}
+
+	return result, err
+}
+
+// once also says whether the connection was lost and the query can be sent again.
+func (p *postgres) once(ctx context.Context, query string, values [][]byte) (result *Result, lost bool, err error) {
+	pooled, err := p.pool.Acquire(ctx)
+	if err != nil {
+		return nil, false, &ConnectError{err}
+	}
+	defer pooled.Release()
+	connection := pooled.Conn().PgConn()
+
+	begin, end := "BEGIN", "COMMIT"
+	if p.readOnly {
+		begin, end = "BEGIN READ ONLY", "ROLLBACK"
+	}
+	batch := &pgconn.Batch{}
+	batch.ExecParams(begin, nil, nil, nil, nil)
+	batch.ExecParams("SET LOCAL statement_timeout = "+strconv.FormatInt(p.statement.Milliseconds(), 10), nil, nil, nil, nil)
+	batch.ExecParams(query, values, nil, nil, nil)
+	batch.ExecParams(end, nil, nil, nil, nil)
+
+	// The server stops the query first, and says why.
+	limited, cancel := context.WithTimeout(ctx, p.statement+time.Second)
+	defer cancel()
+	started := time.Now()
+	result, err = p.read(connection.ExecBatch(limited, batch))
+	if err != nil {
+		lost = connection.IsClosed() && limited.Err() == nil && (p.readOnly || pgconn.SafeToRetry(err))
+		if !connection.IsClosed() {
+			connection.Exec(limited, "ROLLBACK").Close()
+		}
+		canceled := (*pgconn.PgError)(nil)
+		if ctx.Err() == nil && (limited.Err() != nil || errors.As(err, &canceled) && canceled.Code == "57014") {
+			err = fmt.Errorf("%w: %w", ErrTimeout, err)
+		}
+
+		return nil, lost, err
+	}
+	result.Took = time.Since(started)
+
+	return result, false, nil
+}
+
+func (p *postgres) read(results *pgconn.MultiResultReader) (*Result, error) {
+	defer results.Close()
+	result := &Result{}
+	for statement := 0; results.NextResult(); statement++ {
+		reader := results.ResultReader()
+		if statement != 2 {
+			continue
+		}
+		fields := reader.FieldDescriptions()
+		result.Columns = make([]Column, len(fields))
+		for i, field := range fields {
+			result.Columns[i].Name = field.Name
+			if known, ok := p.types.TypeForOID(field.DataTypeOID); ok {
+				result.Columns[i].Type = strings.ToUpper(known.Name)
+			}
+		}
+		for reader.NextRow() {
+			row := make([]any, len(fields))
+			for i, value := range reader.Values() {
+				row[i] = postgresValue(fields[i].DataTypeOID, value)
+			}
+			result.Rows = append(result.Rows, row)
+		}
+	}
+
+	return result, results.Close()
+}
+
+func postgresValue(oid uint32, value []byte) any {
+	if value == nil {
+		return nil
+	}
+	text := string(value)
+	switch oid {
+	case pgtype.BoolOID:
+		return text == "t"
+	case pgtype.Int2OID, pgtype.Int4OID, pgtype.Int8OID, pgtype.OIDOID:
+		if number, err := strconv.ParseInt(text, 10, 64); err == nil {
+			return number
+		}
+	case pgtype.Float4OID, pgtype.Float8OID:
+		if number, err := strconv.ParseFloat(text, 64); err == nil && !math.IsNaN(number) && !math.IsInf(number, 0) {
+			return number
+		}
+	}
+
+	return text
+}
+
+func (p *postgres) version(ctx context.Context) (string, error) {
+	connection, err := p.pool.Acquire(ctx)
+	if err != nil {
+		return "", &ConnectError{err}
+	}
+	defer connection.Release()
+
+	return connection.Conn().PgConn().ParameterStatus("server_version"), connection.Ping(ctx)
+}
+
+func (p *postgres) close() { p.pool.Close() }
+
+// text writes a parameter for the server to read in the type the query gives it, so that
+// "2026-12-25" is a date next to a date.
+func text(value any) ([]byte, error) {
+	switch v := value.(type) {
+	case nil:
+		return nil, nil
+	case string:
+		return []byte(v), nil
+	case bool:
+		return strconv.AppendBool(nil, v), nil
+	case int:
+		return strconv.AppendInt(nil, int64(v), 10), nil
+	case int64:
+		return strconv.AppendInt(nil, v, 10), nil
+	case float64:
+		return strconv.AppendFloat(nil, v, 'g', -1, 64), nil
+	default:
+		return nil, fmt.Errorf("a %T cannot be sent to the database", value)
+	}
+}

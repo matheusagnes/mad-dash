@@ -37,6 +37,8 @@ The rewrite of `../backend` (PHP), in progress. Plan and reasons:
 - `mails/`, `resources/views/mails/`: the emails. `smtp/` delivers them.
 - `input/`, `api/`: what comes in and what goes out, in the shapes of PHP.
 - `engine/`: SQL, semantic layer, transports, guards, charts.
+  - `transport/`: queries on the databases of the customers. One pool and one SSH tunnel
+    for each source, shared by every request.
 - `tests/contract/`: the cases recorded from PHP. `tests/feature/`: tests through HTTP.
 
 ## Commands
@@ -44,6 +46,9 @@ The rewrite of `../backend` (PHP), in progress. Plan and reasons:
 - `go test -race ./...`, `go vet ./...`, `gofmt -w .`
 - `MD_TEST_POSTGRES=postgres://… go test ./tests/...`: the same tests on PostgreSQL. Use
   a throwaway server: each run leaves a template database behind.
+- `MD_TEST_POSTGRES`, `MD_TEST_MYSQL`, `MD_TEST_MARIADB` and `MD_TEST_SQLSERVER`, each
+  `scheme://user:password@host:port/database`, make `go test ./engine/transport` try those
+  databases too. SQLite needs none. CI has the first three.
 - `MD_GO_FRONT=1 ../dev.sh`: the whole product, with this server in front of PHP.
 - `database/record-migrations.sh`: after a PHP migration changes, record it for Go. A
   table only Go uses goes in `database/migrations/own.go`.
