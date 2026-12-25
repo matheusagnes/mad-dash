@@ -2,6 +2,7 @@ package routes
 
 import (
 	"net/url"
+	"path/filepath"
 
 	"go.laravel.com/config"
 	"go.laravel.com/middleware"
@@ -13,17 +14,22 @@ import (
 	"app/handlers/outside"
 	"app/handlers/provisioning"
 	"app/legacy"
+	"app/studio"
 )
 
 // Bare returns the routes that run outside the API: the channels of the directories and of
-// the visitors, and the way to PHP when LEGACY_URL names it.
+// the visitors, the way to PHP when LEGACY_URL names it, and the compiled frontend.
 func Bare(target *url.URL) func(*routing.Router, *config.Config) {
-	return func(route *routing.Router, _ *config.Config) {
+	return func(route *routing.Router, cfg *config.Config) {
 		directories(route)
 		visitors(route)
 		programs(route)
 		if target != nil {
 			legacy.Register(route, target)
+		}
+		// Beside the binary in the image. In development Vite has it.
+		if files := filepath.Join(cfg.App.BasePath, "frontend"); studio.Present(files) {
+			route.Fallback(studio.Handler(files)).Name("studio")
 		}
 	}
 }
@@ -31,7 +37,7 @@ func Bare(target *url.URL) func(*routing.Router, *config.Config) {
 // visitors holds the two channels of people without an account. They are not part of the
 // API: nobody signs in there, and each credential opens one published dashboard.
 func visitors(route *routing.Router) {
-	channel := route.Middleware(access.Counted{}, access.Private{}, middleware.SecurityHeaders{})
+	channel := route.Middleware(access.Counted{}, access.Compressed{}, access.Private{}, middleware.SecurityHeaders{})
 	channel.Prefix("/api/embed/v1").Name("embed.").Group(func(route *routing.Router) {
 		route.Options("/{path...}", outside.Preflight).Name("preflight")
 		visitor := route.Middleware(access.Embed{}, access.ThrottleVisitors{})
@@ -49,7 +55,7 @@ func visitors(route *routing.Router) {
 
 // programs come in through MCP.
 func programs(route *routing.Router) {
-	route.Middleware(access.Counted{}, access.Private{}, middleware.SecurityHeaders{}, access.Agent{}, access.ThrottleAgents{}).
+	route.Middleware(access.Counted{}, access.Compressed{}, access.Private{}, middleware.SecurityHeaders{}, access.Agent{}, access.ThrottleAgents{}).
 		Match(nil, agents.Path, agents.Serve).Name("mcp")
 }
 
@@ -58,7 +64,7 @@ func programs(route *routing.Router) {
 func directories(route *routing.Router) {
 	// A group comes with all its members, which are far more fields than a form has.
 	route.Prefix("/scim/v2").Name("scim.").Limits(web.Limits{Fields: web.NoLimit}).
-		Middleware(access.Counted{}, access.Private{}, middleware.SecurityHeaders{}, access.ThrottleDirectories{}, access.Directory{}).
+		Middleware(access.Counted{}, access.Compressed{}, access.Private{}, middleware.SecurityHeaders{}, access.ThrottleDirectories{}, access.Directory{}).
 		Group(func(route *routing.Router) {
 			route.Get("/Users", provisioning.IndexUsers).Name("users.index")
 			route.Post("/Users", provisioning.StoreUser).Name("users.store")
