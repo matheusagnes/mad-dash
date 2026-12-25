@@ -37,6 +37,7 @@ func API(route *routing.Router, cfg *config.Config) {
 		token := auth.Via(tokens.User)
 		public(route.Middleware(access.ThrottleSignIn{}, token.Optional(), access.Demo{}))
 		route.Get("/auth/sso-config", signon.Options).Name("auth.sso-config")
+		route.Get("/auth/saml/{connection}/metadata", signon.Metadata).Name("auth.saml.metadata")
 		signOn(route.Middleware(access.ThrottleSignOn{}))
 
 		signedIn := route.Middleware(token, access.Demo{})
@@ -164,6 +165,12 @@ func boards(route *routing.Router) {
 // identity holds the settings of who may enter at all, which only administrators see.
 func identity(admin *routing.Router) {
 	admin.Prefix("/sso").Name("sso.").Group(func(route *routing.Router) {
+		route.Get("/connection", sso.ShowConnection).Name("connection.show")
+		route.Put("/connection", sso.UpdateConnection).Name("connection.update")
+		route.Post("/connection/metadata", sso.ReadMetadata).Name("connection.metadata")
+		route.Post("/connection/keypair", sso.RenewKeys).Name("connection.keypair")
+		route.Post("/connection/test", sso.TestConnection).Name("connection.test")
+
 		route.Get("/scim/tokens", sso.IndexTokens).Name("scim.tokens.index")
 		route.Post("/scim/tokens", sso.StoreToken).Name("scim.tokens.store")
 		route.Delete("/scim/tokens/{id}", sso.DestroyToken).Name("scim.tokens.destroy")
@@ -175,6 +182,8 @@ func identity(admin *routing.Router) {
 func signOn(route *routing.Router) {
 	route.Get("/auth/oidc/redirect", signon.Redirect).Name("auth.oidc.redirect")
 	route.Get("/auth/oidc/callback", signon.Callback).Name("auth.oidc.callback")
+	route.Get("/auth/saml/{connection}/login", signon.Login).Name("auth.saml.login")
+	route.Post("/auth/saml/{connection}/acs", signon.Consume).Name("auth.saml.acs")
 }
 
 // public holds the routes that work without an account, all of them open to guessing.

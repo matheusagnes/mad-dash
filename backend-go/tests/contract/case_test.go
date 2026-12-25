@@ -31,7 +31,7 @@ type recorded struct {
 		URI        string                    `json:"uri"`
 		Headers    map[string]any            `json:"headers"`
 		Body       *body                     `json:"body"`
-		Parameters jsontext.Value            `json:"parameters"` // fields of a form with files
+		Parameters jsontext.Value            `json:"parameters"` // fields of a form
 		Files      map[string]jsontext.Value `json:"files"`
 	} `json:"request"`
 	Actor *struct {

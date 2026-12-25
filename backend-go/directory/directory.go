@@ -196,6 +196,9 @@ func Deactivate(ctx context.Context, m *models.Membership) error {
 
 	// Their sessions stop working in this organization on the next request. The ones they
 	// have in other organizations are not for this directory to end.
+	if err := tokens.RevokeIn(ctx, m.UserID, m.OrganizationID); err != nil {
+		return err
+	}
 	elsewhere, err := tenant.Unscoped[models.Membership]("only tells whether the person still works somewhere").
 		WhereEq("user_id", m.UserID).WhereNull("deactivated_at").Exists(ctx)
 	if err != nil || elsewhere {

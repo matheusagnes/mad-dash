@@ -168,18 +168,8 @@ func (b browser) leave() url.Values {
 func (b browser) back(query string) (token, failure string) {
 	b.t.Helper()
 	response := b.visit(installation + "/api/v1/auth/oidc/callback?" + query)
-	response.AssertStatus(http.StatusFound)
-	location := response.Header.Get("Location")
-	fragment, ok := strings.CutPrefix(location, "https://studio.example.test/sso/callback#")
-	if !ok {
-		b.t.Fatalf("the browser went to %s", location)
-	}
-	values, err := url.ParseQuery(fragment)
-	if err != nil {
-		b.t.Fatal(err)
-	}
 
-	return values.Get("token"), values.Get("error")
+	return handed(b.t, response)
 }
 
 func (i *issuer) person(client *laraveltest.Client, asked url.Values, email string) map[string]any {

@@ -1,0 +1,215 @@
+package signon
+
+import (
+	"context"
+	"encoding/json/v2"
+	"errors"
+	"net/http"
+	"time"
+
+	"go.laravel.com/cache"
+	"go.laravel.com/crypt"
+	"go.laravel.com/date"
+	"go.laravel.com/db"
+	"go.laravel.com/model"
+	"go.laravel.com/web"
+
+	"app/api"
+	"app/directory"
+	"app/input"
+	"app/models"
+	"app/saml"
+	"app/services"
+	"app/tenant"
+	"app/tokens"
+)
+
+// Metadata is what the administrator of the provider uploads there.
+func Metadata(r *web.Request) *web.Response {
+	connection, err := byAddress(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if connection == nil {
+		return web.Text("Not found").WithStatus(http.StatusNotFound)
+	}
+	ours := connection.Addresses(services.From(r).Settings.URL)
+	service := saml.Service{
+		EntityID: ours.EntityID, ACS: ours.ACS, NameIDFormat: connection.NameIDFormat,
+		SignsRequests: connection.SignAuthnRequests, WantsSigned: connection.WantAssertionsSigned,
+	}
+	if connection.SPCertificate != nil {
+		if service.Certificate, err = saml.ParseCertificate(*connection.SPCertificate); err != nil {
+			return web.Fail(err)
+		}
+	}
+
+	return web.Text(service.Metadata()).
+		WithHeader("Content-Type", "application/samlmetadata+xml").
+		WithHeader("Content-Disposition", `inline; filename="mad-dash-sp-metadata.xml"`)
+}
+
+// samlHandshake is what the browser keeps while the person is at the provider.
+type samlHandshake struct {
+	Connection string    `json:"connection"`
+	Request    string    `json:"request"`
+	RelayState string    `json:"relayState"`
+	Until      time.Time `json:"until"`
+}
+
+const samlCookie = "md_saml"
+
+// The answer is a form sent from the site of the provider. Browsers only send along the
+// cookies that say so, and only over TLS.
+func samlHandshakeCookie(value string, seconds int) *http.Cookie {
+	return &http.Cookie{
+		Name: samlCookie, Value: value, MaxAge: seconds, Path: "/api/v1/auth/saml",
+		HttpOnly: true, Secure: true, SameSite: http.SameSiteNoneMode,
+	}
+}
+
+// Login sends the browser to the provider of one organization.
+func Login(r *web.Request) *web.Response {
+	connection, err := byAddress(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if connection == nil || !connection.Usable() {
+		return back(r, "error", api.SSODisabled)
+	}
+	settings := services.From(r).Settings
+	ours := connection.Addresses(settings.URL)
+	now := date.Now(r)
+	request := saml.NewRequest(ours.EntityID, ours.ACS, connection.NameIDFormat, *connection.IDPSSOURL, now)
+
+	content, err := json.Marshal(samlHandshake{connection.ULID, request.ID, request.RelayState, now.Add(settings.SAMLHandshake)})
+	if err != nil {
+		return web.Fail(err)
+	}
+	sealed, err := crypt.EncryptString(r, string(content))
+	if err != nil {
+		return web.Fail(err)
+	}
+	cookie := samlHandshakeCookie(sealed, int(settings.SAMLHandshake.Seconds()))
+
+	if connection.RequestBinding == "post" {
+		page, err := request.Page()
+		if err != nil {
+			return web.Fail(err)
+		}
+
+		return web.HTML(page).WithCookie(cookie).WithHeader("Cache-Control", "no-store").WithHeader("X-Frame-Options", "DENY")
+	}
+	trust, err := connection.Trust(r, settings.URL)
+	if err != nil {
+		return failed(r, err)
+	}
+	if !connection.SignAuthnRequests {
+		trust.Key = nil
+	} else if trust.Key == nil {
+		return failed(r, errors.New("the requests have to be signed, and there is no key to do it"))
+	}
+	address, err := request.Address(trust.Key)
+	if err != nil {
+		return failed(r, err)
+	}
+
+	return web.Redirect(address).WithCookie(cookie).WithHeader("Cache-Control", "no-store")
+}
+
+// Consume receives the answer of the provider. It comes from another site, so nothing
+// about the request can be trusted, only what is signed in it.
+func Consume(r *web.Request) *web.Response {
+	connection, err := byAddress(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if connection == nil || !connection.Usable() {
+		return back(r, "error", api.SSODisabled)
+	}
+	forget := samlHandshakeCookie("", -1)
+	data, err := input.Read(r)
+	if err != nil {
+		return failed(r, err).WithCookie(forget)
+	}
+	token, err := enter(r, connection, data.String("SAMLResponse"), started(r, connection, data.String("RelayState")))
+	if err != nil {
+		return failed(r, err).WithCookie(forget)
+	}
+
+	return back(r, "token", token).WithCookie(forget)
+}
+
+// started returns what the answer has to be for. Without a sign-in that this browser
+// started, that is nothing, and only some connections take it.
+func started(r *web.Request, connection *models.SsoConnection, relayState string) saml.Answers {
+	var kept samlHandshake
+	if content, err := crypt.DecryptString(r, r.CookieValue(samlCookie)); err == nil {
+		// One that cannot be read is the same as none.
+		_ = json.Unmarshal([]byte(content), &kept)
+	}
+	if kept.Connection == connection.ULID && kept.RelayState != "" && kept.RelayState == relayState && date.Now(r).Before(kept.Until) {
+		return saml.AnswersTo(kept.Request)
+	}
+	if connection.AllowIDPInitiated {
+		return saml.Unsolicited
+	}
+
+	return func(string) error {
+		return errors.New("this browser did not start signing in, and the connection does not take answers without it")
+	}
+}
+
+func enter(ctx context.Context, connection *models.SsoConnection, response string, answers saml.Answers) (string, error) {
+	trust, err := connection.Trust(ctx, services.From(ctx).Settings.URL)
+	if err != nil {
+		return "", err
+	}
+	now := date.Now(ctx)
+	said, err := trust.Read(response, answers, now)
+	if err != nil {
+		return "", err
+	}
+	// Remembered for as long as it would be accepted.
+	first, err := cache.Add(ctx, "md-dash:saml:"+connection.ULID+":"+said.ID, true, said.Until.Sub(now)+time.Second)
+	if err != nil {
+		return "", err
+	}
+	if !first {
+		return "", errors.New("the assertion was already used")
+	}
+	attributes := connection.Attributes()
+	person := directory.PersonOf(said, attributes)
+	if person.Email == "" {
+		return "", errors.New("the assertion has no email address")
+	}
+
+	ctx = tenant.WithOrganization(ctx, connection.Organization)
+
+	return directory.Change(ctx, func(ctx context.Context) (string, error) {
+		user, err := directory.SignIn(ctx, connection, person, said.Values(attributes.Groups))
+		if err != nil {
+			return "", err
+		}
+		if err := model.Update(ctx, connection, db.Values{"last_login_at": now}); err != nil {
+			return "", err
+		}
+
+		// This provider answers for one organization. If the person is in others too, their
+		// session here does not open those.
+		return tokens.IssueIn(ctx, user, "studio", connection.OrganizationID)
+	})
+}
+
+// byAddress finds the connection named in the address, or nil.
+func byAddress(r *web.Request) (*models.SsoConnection, error) {
+	found, err := tenant.Unscoped[models.SsoConnection]("the address says which one, and nobody is signed in yet").
+		WhereEq("ulid", r.PathValue("connection")).
+		WhereIn("organization_id", db.Table("organizations").WhereNull("deleted_at").Select("id")).
+		With("organization").First(r)
+	if db.IsNotFound(err) {
+		return nil, nil
+	}
+
+	return &found, err
+}
