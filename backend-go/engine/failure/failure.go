@@ -18,6 +18,7 @@ const (
 	InvalidWidget     = "widget.invalid_spec"
 	InvalidParams     = "params.invalid"
 	Forbidden         = "auth.forbidden"
+	SQLForbidden      = "sql.forbidden"
 )
 
 type Error struct {
