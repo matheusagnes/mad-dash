@@ -34,7 +34,7 @@ var (
 
 	// MetricOps apply to numbers that were aggregated, FilterOps to any field.
 	MetricOps = []string{"=", "!=", ">", ">=", "<", "<=", "in", "not_in", "between"}
-	FilterOps = append(slices.Clone(MetricOps), "is_null", "is_not_null", "contains", "starts_with", "ends_with")
+	FilterOps = append(slices.Clone(MetricOps), "is_null", "is_not_null", "contains", "starts_with", "ends_with", "last_days")
 )
 
 // meanings are the semantic types, each with the one type of field it is for.

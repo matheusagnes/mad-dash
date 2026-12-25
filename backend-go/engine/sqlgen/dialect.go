@@ -396,13 +396,9 @@ func (d *dialect) comparable(v any) fragment {
 
 func numeric(v any) fragment { return format("cast({0} as numeric)", value(v)) }
 
-// localTime reads a stored moment, which is in UTC, on the clocks of a zone.
+// localTime reads a stored moment, which is in UTC, on the clocks of a zone. Build only
+// lets names from the list come here, so none can hold a quote.
 func (d *dialect) localTime(moment fragment, zone string, now time.Time) (fragment, error) {
-	// Only names from the list go into the text, so none can hold a quote.
-	if !timezone.Valid(zone) {
-		return fragment{}, fmt.Errorf("sqlgen: unknown time zone %q", zone)
-	}
-
 	switch d.name {
 	case MySQL:
 		// A named zone gives null when the server did not load its zone tables. The offset

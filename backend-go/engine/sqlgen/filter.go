@@ -61,6 +61,22 @@ func (w *writer) compare(left fragment, kind model.FieldType, filter model.Filte
 		return w.comparable(v), nil
 	}
 
+	isDate := kind == model.Date || kind == model.Datetime
+	if op == "last_days" {
+		if !isDate {
+			return fragment{}, refuse(ref, "Op '%s' only applies to date fields ('%s' is %s).", op, ref, kind)
+		}
+		first, last, err := w.lastDays(filter)
+		if err != nil {
+			return fragment{}, err
+		}
+		filter.Op, filter.Value = "between", []any{first, last}
+		op = filter.Op
+	}
+	if kind == model.Datetime && filter.Value != nil && slices.Contains(model.MetricOps, op) {
+		return w.compareMoments(left, filter)
+	}
+
 	switch op {
 	case "is_null":
 		return format("({0} is null)", left), nil
@@ -68,16 +84,12 @@ func (w *writer) compare(left fragment, kind model.FieldType, filter model.Filte
 		return format("({0} is not null)", left), nil
 
 	case "in", "not_in":
-		values, _ := filter.Value.([]any)
-		if len(values) == 0 {
-			return fragment{}, refuse(ref, "Op '%s' on '%s' requires a non-empty list of values.", op, ref)
-		}
-		if len(values) > maxListValues {
-			return fragment{}, refuse(ref, "Op '%s' on '%s' exceeds %d values.", op, ref, maxListValues)
+		values, err := operands(filter)
+		if err != nil {
+			return fragment{}, err
 		}
 		marks := make([]fragment, len(values))
 		for i, v := range values {
-			var err error
 			if marks[i], err = mark(v); err != nil {
 				return fragment{}, err
 			}
@@ -86,9 +98,9 @@ func (w *writer) compare(left fragment, kind model.FieldType, filter model.Filte
 		return format("({0} {1}in ({2}))", left, negation(op == "not_in"), joinAll(marks, ", ")), nil
 
 	case "between":
-		values, _ := filter.Value.([]any)
-		if len(values) != 2 {
-			return fragment{}, refuse(ref, "Op 'between' on '%s' requires a [min, max] pair.", ref)
+		values, err := operands(filter)
+		if err != nil {
+			return fragment{}, err
 		}
 		low, err := mark(values[0])
 		if err != nil {
@@ -126,6 +138,29 @@ func (w *writer) compare(left fragment, kind model.FieldType, filter model.Filte
 	right, err := mark(filter.Value)
 
 	return format("({0} {1} {2})", left, raw(comparisons[op]), right), err
+}
+
+// operands are the values of a filter: a list for in, two for between, one for the others.
+func operands(filter model.Filter) ([]any, error) {
+	ref, op := filter.Field, filter.Op
+	values, _ := filter.Value.([]any)
+	switch op {
+	case "in", "not_in":
+		if len(values) == 0 {
+			return nil, refuse(ref, "Op '%s' on '%s' requires a non-empty list of values.", op, ref)
+		}
+		if len(values) > maxListValues {
+			return nil, refuse(ref, "Op '%s' on '%s' exceeds %d values.", op, ref, maxListValues)
+		}
+	case "between":
+		if len(values) != 2 {
+			return nil, refuse(ref, "Op 'between' on '%s' requires a [min, max] pair.", ref)
+		}
+	default:
+		return []any{filter.Value}, nil
+	}
+
+	return values, nil
 }
 
 func refuse(field, message string, args ...any) error {
