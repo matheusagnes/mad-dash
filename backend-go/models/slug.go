@@ -11,7 +11,7 @@ import (
 
 // OrganizationSlug returns a slug nobody has, not even a deleted organization.
 func OrganizationSlug(ctx context.Context, name string) (string, error) {
-	base := str.Slug(name)
+	base := str.Slug(str.ASCII(name))
 	if base == "" {
 		base = "org"
 	}
