@@ -177,7 +177,7 @@ func (s *Store) file(ctx context.Context) file { return file{s.Databases.OwnFile
 // the tables any more.
 func (s *Store) Apply(ctx context.Context, may *permissions.Permissions, i *Import, check func(*Plan) error) (*models.DataSource, *models.UploadImport, error) {
 	columns := i.Columns()
-	rows, err := s.file(ctx).stage(ctx, columns, i.Review.Cells())
+	rows, err := s.file(ctx).stage(ctx, columns, i.Review.Cells(ctx))
 	if err != nil {
 		return nil, nil, err
 	}

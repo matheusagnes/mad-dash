@@ -211,10 +211,10 @@ func receive(r *web.Request, more ...input.Field) (*upload, error) {
 	_, err = io.Copy(hash, file)
 	if err == nil {
 		u.Hash = hex.EncodeToString(hash.Sum(nil))
-		u.book, err = intake.Open(file, sent.Size, format, settings.Upload)
+		u.book, err = intake.Open(r, file, sent.Size, format, settings.Upload)
 	}
 	if err == nil {
-		u.Review, err = u.book.Review(data.String("sheet"), types)
+		u.Review, err = u.book.Review(r, data.String("sheet"), types)
 	}
 	if err != nil {
 		file.Close()

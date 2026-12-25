@@ -3,6 +3,7 @@ package intake
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"errors"
 	"io"
 	"iter"
@@ -21,13 +22,13 @@ var byteOrderMark = []byte("\ufeff")
 
 // textRows reads a CSV. It takes what spreadsheets and people write: any line ending, and
 // quotes in the middle of a text.
-func textRows(open func() io.Reader) iter.Seq2[line, error] {
+func textRows(ctx context.Context, open func() io.Reader) iter.Seq2[line, error] {
 	return func(yield func(line, error) bool) {
-		in := bufio.NewReader(open())
+		in := bufio.NewReader(whileWanted{ctx, open()})
 		if start, _ := in.Peek(len(byteOrderMark)); bytes.Equal(start, byteOrderMark) {
 			in.Discard(len(byteOrderMark))
 		}
-		delimiter := delimiter(open())
+		delimiter := delimiter(whileWanted{ctx, open()})
 		for number := 1; ; number++ {
 			cells, err := record(in, delimiter)
 			if err == io.EOF {

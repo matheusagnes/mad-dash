@@ -3,12 +3,16 @@ package intake_test
 import (
 	"archive/zip"
 	"bytes"
+	"context"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"io"
+	"math/rand/v2"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"app/engine/block"
 	"app/engine/failure"
@@ -19,18 +23,18 @@ import (
 var limits = intake.Limits{Rows: 1000, Columns: 50, Expanded: 1 << 20}
 
 func review(content []byte, format intake.Format, name string, types ...intake.Type) (*intake.Review, error) {
-	book, err := intake.Open(bytes.NewReader(content), int64(len(content)), format, limits)
+	book, err := intake.Open(context.Background(), bytes.NewReader(content), int64(len(content)), format, limits)
 	if err != nil {
 		return nil, err
 	}
 
-	return book.Review(name, types)
+	return book.Review(context.Background(), name, types)
 }
 
 func cells(t *testing.T, r *intake.Review) [][]any {
 	t.Helper()
 	all := [][]any{}
-	for row, err := range r.Cells() {
+	for row, err := range r.Cells(t.Context()) {
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -238,18 +242,18 @@ func TestTheCellsOfAWorkbook(t *testing.T) {
 
 func TestTheSheetsOfAWorkbook(t *testing.T) {
 	file := packed(t, header+`<row r="3"/><row r="4"><c r="B4"><f>1</f><v>7</v></c></row>`)
-	book, err := intake.Open(bytes.NewReader(file), int64(len(file)), intake.XLSX, limits)
+	book, err := intake.Open(context.Background(), bytes.NewReader(file), int64(len(file)), intake.XLSX, limits)
 	if err != nil || !slices.Equal(book.Sheets(), []string{"One", "Two"}) {
 		t.Fatalf("got %v, %v", book, err)
 	}
-	r, err := book.Review("", nil)
+	r, err := book.Review(context.Background(), "", nil)
 	if err != nil || r.Sheet != "One" || r.Rows != 1 || r.Formulas != 1 || fmt.Sprint(cells(t, r)) != "[[<nil> 7]]" {
 		t.Errorf("got %+v, %v", r, err)
 	}
-	if r, err = book.Review("Two", nil); err != nil || r.Headers[0] != "other" || r.Rows != 0 {
+	if r, err = book.Review(context.Background(), "Two", nil); err != nil || r.Headers[0] != "other" || r.Rows != 0 {
 		t.Errorf("got %+v, %v", r, err)
 	}
-	if _, err := book.Review("Chart", nil); reason(err) != `{"reason":"sheet_missing"}` {
+	if _, err := book.Review(context.Background(), "Chart", nil); reason(err) != `{"reason":"sheet_missing"}` {
 		t.Errorf("a chart: %v", reason(err))
 	}
 }
@@ -289,13 +293,98 @@ func TestWhatAWorkbookIsRefusedFor(t *testing.T) {
 		"twice":             {packed(t, header+`<row><c r="B3"><v>1</v></c><c r="B3"><v>1</v></c></row>`), `{"reason":"invalid_file"}`},
 		"rows out of order": {packed(t, header+`<row r="2"/>`), `{"reason":"invalid_file"}`},
 		"wide":              {packed(t, header+`<row r="3"><c r="C3"><v>1</v></c></row>`), `{"reason":"row_width","row":3}`},
+		"far away":          {packed(t, header+`<row r="3"><c r="AY3" t="str"><v> </v></c></row>`), `{"reason":"too_many_columns","columns":51,"limit":50}`},
+		"not so far":        {packed(t, header+`<row r="3"><c r="AX3" t="str"><v> </v></c></row>`), "<nil>"},
 		"many sheets":       {packed(t, "", "xl/workbook.xml", many), `{"reason":"too_many_sheets"}`},
 		"one text, often": {packed(t, header+strings.Repeat(`<row><c t="s"><v>0</v></c></row>`, 100),
 			"xl/sharedStrings.xml", "<sst><si><t>"+strings.Repeat("a", 20<<10)+"</t></si></sst>"), `{"reason":"archive_too_large"}`},
-		"large": {packed(t, "", "xl/media/a", strings.Repeat("0", 1<<20)), `{"reason":"archive_too_large"}`},
+		"texts linked twice": {packed(t, "", "xl/_rels/workbook.xml.rels", linked("sharedStrings", "sharedStrings.xml")), `{"reason":"invalid_file"}`},
+		"looks linked twice": {packed(t, "", "xl/_rels/workbook.xml.rels", linked("styles", "/xl/styles.xml")), `{"reason":"invalid_file"}`},
+		"large":              {packed(t, "", "xl/media/a", strings.Repeat("0", 1<<20)), `{"reason":"archive_too_large"}`},
 	} {
 		if _, err := review(c.file, intake.XLSX, ""); reason(err) != c.want {
 			t.Errorf("%s: got %s", name, reason(err))
+		}
+	}
+}
+
+func linked(kind, target string) string {
+	return strings.Replace(parts, "</Relationships>", `<Relationship Id="again" Type="x/`+kind+`" Target="`+target+`"/></Relationships>`, 1)
+}
+
+// Styles share a format, and the format can be long.
+func TestAFormatIsReadOnce(t *testing.T) {
+	styles := `<styleSheet><numFmts><numFmt numFmtId="170" formatCode="` + strings.Repeat("0", 300<<10) + `yyyy"/></numFmts><cellXfs>` +
+		strings.Repeat(`<xf numFmtId="170"/>`, 10_000) + `</cellXfs></styleSheet>`
+	file := packed(t, header+`<row r="3"><c r="B3" s="9999"><v>46053</v></c></row>`, "xl/styles.xml", styles)
+	start := time.Now()
+	r, err := review(file, intake.XLSX, "")
+	if err != nil || r.Sample[0][1] != "2026-01-31" {
+		t.Errorf("got %v, %v", r, reason(err))
+	}
+	if took := time.Since(start); took > 5*time.Second {
+		t.Errorf("it took %s", took)
+	}
+}
+
+// leaving is a file whose reader goes away after some reads.
+type leaving struct {
+	io.ReaderAt
+	left  int
+	leave func()
+}
+
+func (l *leaving) ReadAt(p []byte, at int64) (int, error) {
+	if l.left--; l.left == 0 {
+		l.leave()
+	}
+
+	return l.ReaderAt.ReadAt(p, at)
+}
+
+func TestNobodyIsWaiting(t *testing.T) {
+	noise := make([]byte, 200<<10)
+	random := rand.New(rand.NewPCG(1, 1))
+	for i := range noise {
+		noise[i] = 'a' + byte(random.IntN(26))
+	}
+	large := intake.Limits{Rows: 1 << 20, Columns: 50, Expanded: 1 << 24}
+	rows := strings.Repeat(`<row><c t="str"><v>`+string(noise[:100])+`</v></c></row>`, 5000)
+	for name, c := range map[string]struct {
+		file   []byte
+		format intake.Format
+	}{
+		"csv":   {bytes.Repeat([]byte("name,total\n"), 50_000), intake.CSV},
+		"texts": {packed(t, header, "xl/sharedStrings.xml", "<sst><si><t>"+string(noise)+"</t></si></sst>"), intake.XLSX},
+		"sheet": {packed(t, header+rows+"<row><c t=\"str\"><v>"+string(noise)+"</v></c></row>"), intake.XLSX},
+	} {
+		read := func(leaveAfter int) (int, error) {
+			ctx, leave := context.WithCancel(t.Context())
+			defer leave()
+			file := &leaving{bytes.NewReader(c.file), leaveAfter, leave}
+			book, err := intake.Open(ctx, file, int64(len(c.file)), c.format, large)
+			if err != nil {
+				return leaveAfter - file.left, err
+			}
+			r, err := book.Review(ctx, "", nil)
+			if err != nil {
+				return leaveAfter - file.left, err
+			}
+			for _, err = range r.Cells(ctx) {
+			}
+
+			return leaveAfter - file.left, err
+		}
+		all, err := read(1 << 30)
+		if err != nil {
+			t.Fatal(name, err)
+		}
+		for after := 1; after <= all; after += 1 + all/20 {
+			reads, err := read(after)
+			// The archive reads its list of files before anything else.
+			if reads > after+8 || after < all-2 && !errors.Is(err, context.Canceled) {
+				t.Errorf("%s: left after %d of %d reads, went on to %d: %v", name, after, all, reads, err)
+			}
 		}
 	}
 }

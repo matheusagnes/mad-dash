@@ -3,6 +3,7 @@
 package intake
 
 import (
+	"context"
 	"io"
 	"iter"
 	"math"
@@ -44,16 +45,31 @@ type Book struct {
 	workbook *workbook
 }
 
-func Open(file io.ReaderAt, size int64, format Format, limits Limits) (*Book, error) {
+// Open looks at what is in a file. Nothing here goes on after the context is over.
+func Open(ctx context.Context, file io.ReaderAt, size int64, format Format, limits Limits) (*Book, error) {
 	if format == CSV {
 		return &Book{limits: limits, text: func() io.Reader { return io.NewSectionReader(file, 0, size) }}, nil
 	}
-	workbook, err := openWorkbook(file, size, limits.Expanded)
+	workbook, err := openWorkbook(ctx, file, size, limits.Expanded)
 	if err != nil {
 		return nil, err
 	}
 
 	return &Book{limits: limits, workbook: workbook}, nil
+}
+
+// whileWanted reads until the context is over.
+type whileWanted struct {
+	ctx context.Context
+	io.Reader
+}
+
+func (r whileWanted) Read(p []byte) (int, error) {
+	if err := r.ctx.Err(); err != nil {
+		return 0, err
+	}
+
+	return r.Reader.Read(p)
 }
 
 // Sheets are the ones that can be chosen. A CSV has none.
@@ -74,17 +90,17 @@ type Review struct {
 	Rows     int
 	Formulas int
 
-	lines iter.Seq2[line, error]
+	lines func(context.Context) iter.Seq2[line, error]
 }
 
 // Review reads the first sheet when none is named. Without types, they are the ones that
 // every value has.
-func (b *Book) Review(sheet string, types []Type) (*Review, error) {
+func (b *Book) Review(ctx context.Context, sheet string, types []Type) (*Review, error) {
 	const sampled = 10
 
 	r := &Review{Sample: [][]string{}}
 	if b.workbook == nil {
-		r.lines = textRows(b.text)
+		r.lines = func(ctx context.Context) iter.Seq2[line, error] { return textRows(ctx, b.text) }
 	} else {
 		if sheet == "" && len(b.workbook.names) > 0 {
 			sheet = b.workbook.names[0]
@@ -92,11 +108,12 @@ func (b *Book) Review(sheet string, types []Type) (*Review, error) {
 		if !slices.Contains(b.workbook.names, sheet) {
 			return nil, refuse("sheet_missing")
 		}
-		r.Sheet, r.lines = sheet, b.workbook.rows(sheet)
+		r.Sheet = sheet
+		r.lines = func(ctx context.Context) iter.Seq2[line, error] { return b.workbook.rows(ctx, sheet, b.limits.Columns) }
 	}
 
 	size := int64(0) // many cells can share one long text
-	for row, err := range r.lines {
+	for row, err := range r.lines(ctx) {
 		if err != nil {
 			return nil, err
 		}
@@ -172,10 +189,10 @@ func (r *Review) fit(row line) ([]string, error) {
 
 // Cells reads the rows below the headers again, each value with the type of its column, and
 // nil where there is nothing.
-func (r *Review) Cells() iter.Seq2[[]any, error] {
+func (r *Review) Cells(ctx context.Context) iter.Seq2[[]any, error] {
 	return func(yield func([]any, error) bool) {
 		header := true
-		for row, err := range r.lines {
+		for row, err := range r.lines(ctx) {
 			if header && err == nil {
 				header = false
 				continue

@@ -2,6 +2,7 @@ package intake
 
 import (
 	"archive/zip"
+	"context"
 	"encoding/xml"
 	"errors"
 	"fmt"
@@ -46,7 +47,7 @@ const (
 	asTime
 )
 
-func openWorkbook(file io.ReaderAt, size, expanded int64) (*workbook, error) {
+func openWorkbook(ctx context.Context, file io.ReaderAt, size, expanded int64) (*workbook, error) {
 	archive, err := zip.NewReader(file, size)
 	if err != nil {
 		return nil, refuse("invalid_file")
@@ -66,12 +67,12 @@ func openWorkbook(file io.ReaderAt, size, expanded int64) (*workbook, error) {
 
 	w := &workbook{archive: archive, expanded: expanded, parts: map[string]string{}, since: time.Date(1899, 12, 30, 0, 0, 0, 0, time.UTC)}
 
-	return w, w.readParts()
+	return w, w.readParts(ctx)
 }
 
-func (w *workbook) readParts() error {
-	targets, kinds := map[string]string{}, map[string]string{}
-	for token, err := range w.tokens("xl/_rels/workbook.xml.rels") {
+func (w *workbook) readParts(ctx context.Context) error {
+	targets, kinds, once := map[string]string{}, map[string]string{}, map[string]bool{}
+	for token, err := range w.tokens(ctx, "xl/_rels/workbook.xml.rels") {
 		if err != nil {
 			return err
 		}
@@ -82,19 +83,21 @@ func (w *workbook) readParts() error {
 			}
 			id, kind := attribute(start, "Id"), path.Base(attribute(start, "Type"))
 			targets[id], kinds[id] = path.Clean(target)[1:], kind
-			var err error
-			switch kind {
-			case "sharedStrings":
-				err = w.readStrings(targets[id])
-			case "styles":
-				err = w.readStyles(targets[id])
+			read, ok := map[string]func(context.Context, string) error{"sharedStrings": w.readStrings, "styles": w.readStyles}[kind]
+			if !ok {
+				continue
 			}
-			if err != nil {
+			// A small file can point many times to a part that takes long to read.
+			if once[kind] {
+				return refuse("invalid_file")
+			}
+			once[kind] = true
+			if err := read(ctx, targets[id]); err != nil {
 				return err
 			}
 		}
 	}
-	for token, err := range w.tokens("xl/workbook.xml") {
+	for token, err := range w.tokens(ctx, "xl/workbook.xml") {
 		if err != nil {
 			return err
 		}
@@ -119,7 +122,7 @@ func (w *workbook) readParts() error {
 }
 
 // tokens reads a part of the workbook. It does not trust the size that the file says.
-func (w *workbook) tokens(part string) iter.Seq2[xml.Token, error] {
+func (w *workbook) tokens(ctx context.Context, part string) iter.Seq2[xml.Token, error] {
 	return func(yield func(xml.Token, error) bool) {
 		file, err := w.archive.Open(part)
 		if err != nil {
@@ -128,7 +131,7 @@ func (w *workbook) tokens(part string) iter.Seq2[xml.Token, error] {
 			return
 		}
 		defer file.Close()
-		limited := &io.LimitedReader{R: file, N: w.expanded + 1}
+		limited := &io.LimitedReader{R: whileWanted{ctx, file}, N: w.expanded + 1}
 		decoder := xml.NewDecoder(limited)
 		for {
 			token, err := decoder.Token()
@@ -137,6 +140,11 @@ func (w *workbook) tokens(part string) iter.Seq2[xml.Token, error] {
 			}
 			if _, isType := token.(xml.Directive); isType {
 				err = errors.New("a document with a type of its own")
+			}
+			if ctx.Err() != nil {
+				yield(nil, ctx.Err())
+
+				return
 			}
 			if err != nil {
 				reason := "invalid_file"
@@ -213,9 +221,9 @@ func unescape(text string) string {
 	})
 }
 
-func (w *workbook) readStrings(part string) error {
+func (w *workbook) readStrings(ctx context.Context, part string) error {
 	var text content
-	for token, err := range w.tokens(part) {
+	for token, err := range w.tokens(ctx, part) {
 		if err != nil {
 			return err
 		}
@@ -231,10 +239,10 @@ func (w *workbook) readStrings(part string) error {
 	return nil
 }
 
-func (w *workbook) readStyles(part string) error {
-	custom := map[string]string{}
+func (w *workbook) readStyles(ctx context.Context, part string) error {
+	custom := map[string]shown{}
 	inCells := false
-	for token, err := range w.tokens(part) {
+	for token, err := range w.tokens(ctx, part) {
 		if err != nil {
 			return err
 		}
@@ -242,13 +250,17 @@ func (w *workbook) readStyles(part string) error {
 		case xml.StartElement:
 			switch token.Name.Local {
 			case "numFmt":
-				custom[attribute(token, "numFmtId")] = attribute(token, "formatCode")
+				custom[attribute(token, "numFmtId")] = look(attribute(token, "formatCode"))
 			case "cellXfs":
 				inCells = true
 			case "xf":
 				if inCells {
 					id := attribute(token, "numFmtId")
-					w.styles = append(w.styles, look(id, custom[id]))
+					how, ok := custom[id]
+					if !ok {
+						how = builtIn(id)
+					}
+					w.styles = append(w.styles, how)
 				}
 			}
 		case xml.EndElement:
@@ -259,6 +271,18 @@ func (w *workbook) readStyles(part string) error {
 	return nil
 }
 
+// builtIn is how the formats that no file describes look.
+func builtIn(id string) shown {
+	switch n, _ := strconv.Atoi(id); {
+	case n >= 14 && n <= 17, n == 22, n >= 27 && n <= 31, n == 36, n >= 50 && n <= 54, n == 57, n == 58:
+		return asDate
+	case n >= 18 && n <= 21, n >= 32 && n <= 35, n >= 45 && n <= 47, n == 55, n == 56:
+		return asTime
+	}
+
+	return asNumber
+}
+
 // What a format says in quotes, in brackets or after a bar is not about the number, but for
 // the hours that go over a day.
 var (
@@ -267,17 +291,7 @@ var (
 	aside   = regexp.MustCompile(`\[[^\]]*\]`)
 )
 
-func look(id, format string) shown {
-	if format == "" {
-		switch n, _ := strconv.Atoi(id); {
-		case n >= 14 && n <= 17, n == 22, n >= 27 && n <= 31, n == 36, n >= 50 && n <= 54, n == 57, n == 58:
-			return asDate
-		case n >= 18 && n <= 21, n >= 32 && n <= 35, n >= 45 && n <= 47, n == 55, n == 56:
-			return asTime
-		}
-
-		return asNumber
-	}
+func look(format string) shown {
 	format, _, _ = strings.Cut(said.ReplaceAllString(format, ""), ";")
 	format = aside.ReplaceAllString(elapsed.ReplaceAllString(format, "$1"), "")
 	format = strings.ToLower(strings.ReplaceAll(format, "General", ""))
@@ -301,15 +315,17 @@ type cell struct {
 	formula, saved bool
 }
 
-// rows reads a sheet. A blank cell is as if it were not there.
-func (w *workbook) rows(sheet string) iter.Seq2[line, error] {
+// rows reads a sheet. A blank cell is as if it were not there. One after the last of the
+// columns that a table may have is refused at once: a few bytes would ask for thousands of
+// cells before it.
+func (w *workbook) rows(ctx context.Context, sheet string, columns int) iter.Seq2[line, error] {
 	return func(yield func(line, error) bool) {
 		var row line
 		var c cell
 		var inline content
 		inValue := false
 		fail := func(err error) { yield(line{}, err) }
-		for token, err := range w.tokens(w.parts[sheet]) {
+		for token, err := range w.tokens(ctx, w.parts[sheet]) {
 			if err != nil {
 				fail(err)
 
@@ -362,6 +378,11 @@ func (w *workbook) rows(sheet string) iter.Seq2[line, error] {
 					}
 					if c.formula {
 						row.formulas++
+					}
+					if value != "" && c.column >= columns {
+						fail(refuse("too_many_columns", "columns", c.column+1, "limit", columns))
+
+						return
 					}
 					if value != "" {
 						for len(row.cells) <= c.column {
