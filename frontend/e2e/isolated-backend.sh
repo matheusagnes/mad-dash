@@ -35,4 +35,13 @@ php artisan migrate --force
 php tests/fixtures/operational-monitoring.php
 
 # --no-reload: otherwise `serve` drops the variables exported above.
-exec php artisan serve --no-reload --host=127.0.0.1 --port="$port"
+if [ -z "${MD_GO_FRONT:-}" ]; then
+  exec php artisan serve --no-reload --host=127.0.0.1 --port="$port"
+fi
+
+# The Go server in front, PHP behind it on the next hundred.
+php artisan serve --no-reload --host=127.0.0.1 --port="$((port + 100))" &
+trap 'kill $(jobs -p) 2>/dev/null; wait' EXIT
+trap 'exit 0' INT TERM
+../backend-go/front.sh "$port" "http://127.0.0.1:$((port + 100))" &
+wait $!

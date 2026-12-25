@@ -4,6 +4,7 @@
 #
 #   ./dev.sh              studio at http://localhost:8300 (API proxied on :8301)
 #   APP_PORT=9000 ./dev.sh    override ports via env if needed
+#   MD_GO_FRONT=1 ./dev.sh    put the Go backend in front of PHP (needs Go 1.27)
 #
 # What it does, idempotently:
 #   1. installs backend/frontend deps when missing
@@ -17,6 +18,8 @@ set -euo pipefail
 
 APP_PORT="${APP_PORT:-8300}"   # frontend (open this in the browser)
 API_PORT="${API_PORT:-8301}"   # Laravel API (frontend proxies /api here)
+PHP_PORT="$API_PORT"           # where PHP itself listens
+[ -z "${MD_GO_FRONT:-}" ] || PHP_PORT="$((API_PORT + 1))"
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BACKEND="$ROOT/backend"
@@ -35,6 +38,7 @@ require() {
 require php
 require composer
 require npm
+[ -z "${MD_GO_FRONT:-}" ] || require go
 
 free_port() {
   local port="$1"
@@ -94,6 +98,7 @@ fi
 
 # ---------------------------------------------------------------------- servers
 free_port "$API_PORT"
+free_port "$PHP_PORT"
 free_port "$APP_PORT"
 
 PIDS=()
@@ -107,6 +112,7 @@ cleanup() {
   done
   # php artisan serve forks workers; sweep anything left on our ports.
   lsof -ti tcp:"$API_PORT" 2>/dev/null | xargs kill 2>/dev/null || true
+  lsof -ti tcp:"$PHP_PORT" 2>/dev/null | xargs kill 2>/dev/null || true
   lsof -ti tcp:"$APP_PORT" 2>/dev/null | xargs kill 2>/dev/null || true
   ok "stopped"
 }
@@ -119,9 +125,16 @@ info "starting Laravel API on :${API_PORT}..."
 # hands the user a URL nothing serves. Real env vars win over .env
 # (Dotenv is immutable), so this needs no file edit.
 (cd "$BACKEND" && MD_STUDIO_URL="http://localhost:$APP_PORT" \
-  exec php artisan serve --host=127.0.0.1 --port="$API_PORT") \
+  exec php artisan serve --host=127.0.0.1 --port="$PHP_PORT") \
   > "$LOG_DIR/backend.log" 2>&1 &
 PIDS+=("$!")
+
+if [ -n "${MD_GO_FRONT:-}" ]; then
+  info "starting the Go backend on :${API_PORT}, in front of PHP on :${PHP_PORT}..."
+  "$ROOT/backend-go/front.sh" "$API_PORT" "http://127.0.0.1:$PHP_PORT" \
+    > "$LOG_DIR/backend-go.log" 2>&1 &
+  PIDS+=("$!")
+fi
 
 for _ in $(seq 1 30); do
   if curl -sf "http://127.0.0.1:$API_PORT/api/v1/health" >/dev/null 2>&1; then

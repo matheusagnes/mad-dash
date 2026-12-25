@@ -90,13 +90,38 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  backend-go:
+    runs-on: ubuntu-latest
+    defaults:
+      run: { working-directory: backend-go }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: backend-go/go.mod, cache-dependency-path: backend-go/go.sum }
+      - name: Formatting and tidy modules
+        run: |
+          test -z "$(gofmt -l .)" || { gofmt -d .; exit 1; }
+          go mod tidy -diff
+      - run: go vet ./...
+      - run: go test -race ./...
+
   # Playwright against a real stack: seeded backend (sqlite) on :8000 +
   # the Vite dev server on :7410 (booted by playwright.config webServer,
   # which also provides the /api proxy — `vite preview` has none).
+  # Twice: PHP alone, which is what ships, and the Go rewrite in front of it.
   e2e:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        backend: [php, go]
+    env:
+      MD_GO_FRONT: ${{ matrix.backend == 'go' && '1' || '' }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        if: matrix.backend == 'go'
+        with: { go-version-file: backend-go/go.mod, cache-dependency-path: backend-go/go.sum }
       - uses: shivammathur/setup-php@v2
         with:
           php-version: "8.4"
@@ -114,14 +139,20 @@ jobs:
           touch database/database.sqlite
           php artisan migrate --force
           php artisan db:seed --class=DemoSeeder --force
-          MD_AUTH_PER_MINUTE=60 php artisan serve --port=8000 &
+          export MD_AUTH_PER_MINUTE=60
+          if [ -z "$MD_GO_FRONT" ]; then
+            php artisan serve --port=8000 &
+          else
+            php artisan serve --port=8001 &
+            ../backend-go/front.sh 8000 http://127.0.0.1:8001 &
+          fi
       - name: Install frontend deps + Playwright chromium
         working-directory: frontend
         run: |
           npm ci
           npx playwright install --with-deps chromium
       - name: Wait for backend
-        run: curl --retry 30 --retry-delay 1 --retry-connrefused -sf http://localhost:8000/api/v1/health
+        run: curl --retry 60 --retry-delay 1 --retry-all-errors -sf http://localhost:8000/api/v1/health
       - name: Run Playwright suite
         working-directory: frontend
         run: npx playwright test
@@ -132,7 +163,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.backend }}
           path: frontend/playwright-report
           retention-days: 7
 
