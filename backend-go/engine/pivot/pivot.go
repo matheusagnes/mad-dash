@@ -42,6 +42,10 @@ type Totals struct {
 // Plan is the query and what each of its columns is for.
 type Plan struct {
 	Query *sqlgen.Query
+	// Question is what the query answers, and Weights the metrics it has besides the ones
+	// of the model.
+	Question sqlgen.Question
+	Weights  []model.Metric
 	// The first Rows columns of the result go down the table, the next Columns across it.
 	Rows, Columns int
 	Measures      []Measure
@@ -216,12 +220,12 @@ func refuse(field, message string, args ...any) error {
 func New(m *sqlgen.Model, spec Spec, engine string, options sqlgen.Options) (*Plan, error) {
 	dimensions := spec.Dimensions()
 	plan := &Plan{Rows: len(spec.Rows), Columns: len(spec.Columns), Totals: spec.Totals}
-	question := sqlgen.Question{Dimensions: dimensions, Filters: spec.Filters}
+	question := &plan.Question
+	question.Dimensions, question.Filters = dimensions, spec.Filters
 	for _, dimension := range dimensions {
 		question.OrderBy = append(question.OrderBy, sqlgen.Order{Ref: dimension.Field})
 	}
 
-	var weights []model.Metric
 	for i, value := range spec.Values {
 		metric := m.Metric(value.Metric)
 		if metric == nil {
@@ -236,25 +240,25 @@ func New(m *sqlgen.Model, spec Spec, engine string, options sqlgen.Options) (*Pl
 			measure.Label = value.Label
 		}
 		if metric.Agg == model.Avg {
-			at := len(dimensions) + len(spec.Values) + len(weights)
+			at := len(dimensions) + len(spec.Values) + len(plan.Weights)
 			measure.Weights = &Weights{Sum: at, Count: at + 1}
 			// The same field and filter, so that they count the same rows.
 			sum, count := *metric, *metric
 			sum.Name, sum.Label, sum.Agg = free(m, "sum", i), metric.Label+" (sum)", model.Sum
 			count.Name, count.Label, count.Agg = free(m, "count", i), metric.Label+" (count)", model.Count
-			weights = append(weights, sum, count)
+			plan.Weights = append(plan.Weights, sum, count)
 		}
 		plan.Measures = append(plan.Measures, measure)
 	}
-	for _, metric := range weights {
+	for _, metric := range plan.Weights {
 		question.Metrics = append(question.Metrics, metric.Name)
 	}
 
-	m, err := m.With(weights...)
+	m, err := m.With(plan.Weights...)
 	if err != nil {
 		return nil, err
 	}
-	plan.Query, err = sqlgen.Build(m, question, engine, options)
+	plan.Query, err = sqlgen.Build(m, *question, engine, options)
 
 	return plan, err
 }
