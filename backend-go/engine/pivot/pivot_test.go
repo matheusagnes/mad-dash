@@ -6,7 +6,6 @@ import (
 	"errors"
 	"maps"
 	"slices"
-	"strings"
 	"testing"
 
 	"app/engine/failure"
@@ -22,7 +21,7 @@ func TestEveryRecordedPivot(t *testing.T) {
 		var plan *Plan
 		if err == nil {
 			params := maps.Collect(phpjson.Entries(decode(t, c.In["baseParams"])))
-			options := sqlgen.Options{MaxRows: 20000, Rows: scope(t, c.In["rowScope"]), Params: params, Bind: bindCountry}
+			options := sqlgen.Options{MaxRows: 20000, Rows: scope(t, c.In["rowScope"]), Params: params}
 			if limit := c.Config["limits.pivot_cells"]; limit != nil {
 				read(t, limit, &options.MaxRows)
 			}
@@ -169,13 +168,6 @@ func FuzzParse(f *testing.F) {
 			t.Errorf("accepted %s", data)
 		}
 	})
-}
-
-// bindCountry is enough for the recorded pivots: :country is their only parameter.
-func bindCountry(sql, _ string, values map[string]any) (string, []any, error) {
-	args := slices.Repeat([]any{values["country"]}, strings.Count(sql, ":country"))
-
-	return strings.ReplaceAll(sql, ":country", "?"), args, nil
 }
 
 // scope reads the recorded restriction. In these cases it is one number for each table.

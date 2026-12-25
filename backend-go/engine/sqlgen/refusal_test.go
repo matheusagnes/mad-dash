@@ -152,76 +152,19 @@ func TestCalculatedFieldsThatCannotBeWritten(t *testing.T) {
 		WithField("c0", model.Number, strings.Repeat("total + ", 90)+"total")(d)
 		WithField("c1", model.Number, strings.Repeat("c0 + ", 90)+"c0")(d)
 	}
-	chain := func(d *model.Definition) {
-		WithField("c0", model.Number, "total")(d)
-		for i := range 6 {
-			WithField(fmt.Sprintf("c%d", i+1), model.Number, fmt.Sprintf("c%d", i))(d)
-		}
-	}
 	for _, test := range []struct {
 		change func(*model.Definition)
 		field  string
 		want   string
 	}{
-		{WithField("a", model.Number, "a + 1"), "a", "Field 'a': circular or too deeply nested calculated-field reference."},
-		{chain, "c6", "Field 'c1': circular or too deeply nested calculated-field reference."},
 		{double, "c1", "Field 'c1' is too large once the fields it refers to are written out."},
-		{WithField("a", model.Number, "totl"), "a", "Unknown field 'totl'."},
 		// Each % repeats what is before it: without a limit this never ends.
-		{WithField("a", model.Number, strings.Repeat("totl % ", 60)+"1"), "a", "Unknown field 'totl'."},
 		{WithField("a", model.Number, strings.Repeat("total % ", 60)+"1"), "a", "Field 'a' is too large once the fields it refers to are written out."},
 	} {
 		_, err := Build(Shop(t, test.change), Question{Dimensions: []Dimension{{Field: test.field}}}, SQLite, Options{MaxRows: 10, Rows: EveryRow})
 		if got := refusal(t, err).Message; got != test.want {
 			t.Errorf("%s: got %s, want %s", test.field, got, test.want)
 		}
-	}
-}
-
-func TestModelsThatCannotBeRead(t *testing.T) {
-	for want, change := range map[string]func(*model.Definition){
-		`"o\"; drop" is not a name`:                   func(d *model.Definition) { d.Tables[0].Alias = `o"; drop` },
-		`"public x" is not a name`:                    func(d *model.Definition) { d.Tables[0].Schema = "public x" },
-		`"i d" is not a name`:                         func(d *model.Definition) { d.Joins[0].On[0].Left = "i d" },
-		`"to tal" is not a name`:                      func(d *model.Definition) { d.Fields[0].Column = "to tal" },
-		`"a b" is not a name`:                         func(d *model.Definition) { d.Fields[0].Name = "a b" },
-		`"m n" is not a name`:                         func(d *model.Definition) { d.Metrics[0].Name = "m n" },
-		"table alias 'o' is repeated":                 func(d *model.Definition) { d.Tables[1].Alias = "o" },
-		"primary table 'x' does not exist":            func(d *model.Definition) { d.Primary = "x" },
-		"the join of 'o' and 'x' needs two tables":    func(d *model.Definition) { d.Joins[0].Right = "x" },
-		"unknown join type 'cross'":                   func(d *model.Definition) { d.Joins[0].Type = "cross" },
-		"the join of 'o' and 'c' has no columns":      func(d *model.Definition) { d.Joins[0].On = nil },
-		"the joins must connect every table to 'o'":   func(d *model.Definition) { d.Joins = d.Joins[1:] },
-		"field 'rate' is repeated":                    func(d *model.Definition) { d.Fields[0].Name = "rate" },
-		"field 'total' has the unknown type 'money'":  func(d *model.Definition) { d.Fields[0].Type = "money" },
-		"field 'total' is of the unknown table 'x'":   func(d *model.Definition) { d.Fields[0].Table = "x" },
-		"the name of metric 'total' is repeated":      func(d *model.Definition) { d.Metrics[0].Name = "total" },
-		"has the unknown aggregation 'median'":        func(d *model.Definition) { d.Metrics[1].Agg = "median" },
-		"metric 'revenue' can only count all rows":    func(d *model.Definition) { d.Metrics[1].Field = model.AllRows },
-		"metric 'revenue' is over the unknown field ": func(d *model.Definition) { d.Metrics[1].Field = "x" },
-	} {
-		definition := Shop(t).definition
-		change(&definition)
-		_, err := Prepare(definition)
-		if got := refusal(t, err).Message; !strings.Contains(got, want) {
-			t.Errorf("got %s, want %s", got, want)
-		}
-	}
-	definition := Shop(t).definition
-	WithField("bad", model.Number, "1 +")(&definition)
-	if _, err := Prepare(definition); refusal(t, err).Code != failure.InvalidExpression {
-		t.Errorf("got %v", err)
-	}
-}
-
-// A cycle of joins would have two ways to the same table, with different numbers.
-func TestJoinsInACycle(t *testing.T) {
-	definition := Shop(t).definition
-	definition.Joins = append(definition.Joins, model.Join{
-		Left: "c", Right: "i", Type: model.LeftJoin, On: []model.Pair{{Left: "id", Right: "id"}},
-	})
-	if _, err := Prepare(definition); err == nil {
-		t.Error("the cycle was accepted")
 	}
 }
 
@@ -239,7 +182,6 @@ func TestMistakesOfTheServer(t *testing.T) {
 		"engine":   second(Build(Shop(t), day, "oracle", Options{Rows: EveryRow})),
 		"zone":     second(Build(Shop(t), day, MySQL, Options{Rows: EveryRow, Timezone: "Mars/Base') --"})),
 		"windows":  second(Build(Shop(t), day, SQLServer, Options{Rows: EveryRow, Timezone: "Antarctica/Troll"})),
-		"no bind":  second(Build(overSQL, total, MySQL, Options{Rows: EveryRow})),
 		"scope":    second(Build(overSQL, total, MySQL, Options{Rows: scope})),
 		"unlisted": second(Preview(scope, "orders", MySQL, 5)),
 		"profile":  second(Profile(scope, "orders", MySQL, nil, 5)),

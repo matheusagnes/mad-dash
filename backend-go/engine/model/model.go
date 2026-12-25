@@ -112,6 +112,9 @@ type Filter struct {
 	Field string `json:"field"`
 	Op    string `json:"op"`
 	Value any    `json:"value,omitzero"`
+	// Param is where the value will come from, in a chart. Whoever asks the question
+	// replaces it by a value.
+	Param string `json:"param,omitzero"`
 }
 
 // ParseFilter reads a decoded JSON object. What is missing or not a text stays empty and
@@ -121,7 +124,9 @@ func ParseFilter(value any) Filter {
 	if object, ok := value.(*phpjson.Map); ok {
 		filter.Field, _ = text(object, "field")
 		filter.Op, _ = text(object, "op")
-		filter.Value, _ = object.Get("value")
+		if filter.Param, _ = text(object, "param"); filter.Param == "" {
+			filter.Value, _ = object.Get("value")
+		}
 	}
 
 	return filter

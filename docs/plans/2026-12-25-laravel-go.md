@@ -248,7 +248,7 @@ Sem isso não há como saber se o Go está certo.
 
 | ID | Item | Esforço | Pronto quando |
 |---|---|---|---|
-| GO-030 | Widgets, blocos, pivô, formatos, metas | GG | Blocos iguais às referências |
+| GO-030 | **Feito em 25/12/2026.** Widgets, blocos, pivô, formatos, metas. Diferenças do PHP que aparecem na tela: barra e fatia sem rótulo são desenhadas com o valor, e as colunas do pivô saem em ordem | GG | Blocos iguais às referências |
 | GO-031 | Cache, materialização e rollups | G | Contrato passa; decidir com o plano do lake o que não portar |
 | GO-032 | Render de dashboard com widgets em paralelo e limite por fonte | M | Ganho medido contra o GO-004 |
 | GO-033 | Filtro de data segue o fuso da organização, como os baldes de dia, semana e mês já seguem. No PHP o filtro compara em UTC, e a venda das 22h cai num dia no gráfico e em outro no filtro | P | O total filtrado de um dia é igual à barra daquele dia, nos sete bancos |
