@@ -489,6 +489,7 @@ mad-dash/
 | [ERP dashboard · English](docs/erp-dashboard.en.md) / [Português](docs/erp-dashboard.pt-BR.md) | indicator definitions, reconciliation and repeatable customer rollout |
 | [Laravel embed · English](docs/laravel-embed.en.md) / [Português](docs/laravel-embed.pt-BR.md) | session-backed Laravel broker and React integration files |
 | [public-demo](docs/public-demo.md) | dedicated anonymous demo, isolated workspaces, expiration, reset and hosting |
+| [api-contract](docs/api-contract.md) | recording every API request of the test suite as replayable cases, for checking another backend |
 | [onboarding](docs/onboarding.md) | first run, empty states, contextual help, keyboard |
 | [business-kits](docs/business-kits.md) | sales, receivables and operations with explicit field mapping |
 | [sso-saml-scim](docs/sso-saml-scim.md) | SAML and SCIM, per identity provider |
