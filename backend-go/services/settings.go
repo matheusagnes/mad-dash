@@ -31,7 +31,11 @@ type Settings struct {
 
 	RegistrationEnabled bool // MD_REGISTRATION_ENABLED
 	AuthPerMinute       int  // MD_AUTH_PER_MINUTE
-	Demo                bool // MD_DEMO_MODE
+
+	Demo                bool          // MD_DEMO_MODE
+	DemoLasts           time.Duration // MD_DEMO_MINUTES, from 5 to 120
+	DemoSessions        int           // MD_DEMO_MAX_SESSIONS, from 1 to 500, also the ones that are over
+	DemoStartsPerMinute int           // MD_DEMO_STARTS_PER_MINUTE, from 1 to 10
 
 	URL       string // APP_URL
 	StudioURL string // MD_STUDIO_URL
@@ -116,7 +120,11 @@ func settings(env *config.Env) Settings {
 
 		RegistrationEnabled: env.Bool("MD_REGISTRATION_ENABLED", true),
 		AuthPerMinute:       env.Int("MD_AUTH_PER_MINUTE", 5),
+
 		Demo:                env.Bool("MD_DEMO_MODE", false),
+		DemoLasts:           time.Duration(within(env.Int("MD_DEMO_MINUTES", 30), 5, 120)) * time.Minute,
+		DemoSessions:        within(env.Int("MD_DEMO_MAX_SESSIONS", 50), 1, 500),
+		DemoStartsPerMinute: within(env.Int("MD_DEMO_STARTS_PER_MINUTE", 3), 1, 10),
 
 		URL:       strings.TrimRight(address, "/"),
 		StudioURL: strings.TrimRight(env.String("MD_STUDIO_URL", address), "/"),
@@ -260,6 +268,8 @@ func sourceSettings(env *config.Env, database config.Database) sources.Settings 
 
 	return settings
 }
+
+func within(value, least, most int) int { return max(least, min(most, value)) }
 
 // uploads is a whole path: what is stored has to be found from any directory.
 func uploads(env *config.Env) string {

@@ -15,6 +15,7 @@ import (
 func Schedule(_ context.Context, s *schedule.Schedule) {
 	s.Command((&CheckAlerts{}).Name()).EveryFifteenMinutes().OnOneRunner()
 	s.Command((&SendSubscriptions{}).Name()).EveryFifteenMinutes().OnOneRunner()
+	s.Command((&PruneDemos{}).Name()).EveryFiveMinutes().OnOneRunner()
 }
 
 // CheckAlerts puts in the queue the alerts of every organization that are not resting.

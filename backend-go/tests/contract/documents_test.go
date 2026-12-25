@@ -75,18 +75,24 @@ func modern(t *testing.T, table string, row any, encode func(any) ([]byte, error
 
 var escaped = regexp.MustCompile(`\\\\u00[0-9a-f]{2}`)
 
+var authored = regexp.MustCompile(`"created_by":\s*(\d+)`)
+
 // sampled says who made the example, which PHP forgot, and writes its accents as they are.
-func (c *recorded) sampled(table, row string) string {
-	if !strings.HasSuffix(c.Route, "/sample-data") || c.Actor == nil {
+func (c *recorded) sampled(verb, table, row string) string {
+	if verb != "added" || !strings.HasSuffix(c.Route, "/sample-data") && !strings.Contains(c.Route, "/demo/") {
 		return row
+	}
+	author := "0" // the last one, because another example may go away at the same time
+	for _, found := range authored.FindAllStringSubmatch(string(c.Changes), -1) {
+		author = max(author, found[1])
 	}
 	switch table {
 	case "data_sources":
-		return strings.Replace(row, `"created_by":null`, fmt.Sprintf(`"created_by":%d`, c.Actor.ID), 1)
+		return strings.Replace(row, `"created_by":null`, `"created_by":`+author, 1)
 	case "query_runs":
 		row = strings.Replace(row, `"source":"business_sample"`, `"source":"introspect"`, 1)
 
-		return strings.Replace(row, `"user_id":null`, fmt.Sprintf(`"user_id":%d`, c.Actor.ID), 1)
+		return strings.Replace(row, `"user_id":null`, `"user_id":`+author, 1)
 	case "datasets":
 		return escaped.ReplaceAllStringFunc(row, func(letter string) string {
 			code, _ := strconv.ParseUint(letter[len(letter)-4:], 16, 16)

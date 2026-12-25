@@ -15,7 +15,7 @@ const user = { ulid: 'visitor', name: 'Visitante', email: 'visitor@demo.invalid'
 const requests = vi.fn();
 const server = setupTestServer(
   http.get('*/api/v1/demo/config', () =>
-    HttpResponse.json({ data: { enabled: true, runtimeSupported: true, minutes: 30 } }),
+    HttpResponse.json({ data: { enabled: true, minutes: 30 } }),
   ),
   http.post('*/api/v1/demo/sessions', async ({ request }) => {
     requests(await request.json());
@@ -63,10 +63,10 @@ it('explains the temporary example before creating a session, then opens the rea
   expect(sessionStorage.getItem('md.demo.entry')).toBe('1');
 });
 
-it('does not offer a broken start action when the server has no supported demo runtime', async () => {
+it('does not offer a broken start action when the server is not a demonstration', async () => {
   server.use(
     http.get('*/api/v1/demo/config', () =>
-      HttpResponse.json({ data: { enabled: true, runtimeSupported: false, minutes: 30 } }),
+      HttpResponse.json({ data: { enabled: false, minutes: 30 } }),
     ),
   );
   renderWithProviders(<DemoPage />);

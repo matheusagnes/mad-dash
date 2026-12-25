@@ -12,6 +12,7 @@ import (
 	"app/handlers/dashboards"
 	"app/handlers/datasets"
 	"app/handlers/datasources"
+	"app/handlers/demo"
 	"app/handlers/governance"
 	"app/handlers/grants"
 	"app/handlers/groups"
@@ -45,6 +46,9 @@ func API(route *routing.Router, cfg *config.Config) {
 		route.Get("/ready", health.Ready).Name("health.ready")
 
 		token := auth.Via(tokens.User)
+		route.Get("/demo/config", demo.Config).Name("demo.config")
+		route.Middleware(access.ThrottleDemo{}).Post("/demo/sessions", demo.Start).Name("demo.start")
+		route.Middleware(token, access.ThrottleDemo{}, access.Demo{}).Post("/demo/reset", demo.Reset).Name("demo.reset")
 		public(route.Middleware(access.ThrottleSignIn{}, token.Optional(), access.Demo{}))
 		route.Get("/auth/sso-config", signon.Options).Name("auth.sso-config")
 		route.Get("/auth/saml/{connection}/metadata", signon.Metadata).Name("auth.saml.metadata")

@@ -142,17 +142,13 @@ func Me(r *web.Request) *web.Response {
 		organizations[i] = organization{m.Organization.Summary(), m.Role, current != nil && m.ID == current.ID}
 	}
 
-	type demonstration struct {
-		ExpiresAt     *string `json:"expiresAt"`
-		DashboardULID string  `json:"dashboardUlid"`
-	}
 	type account struct {
 		*models.User
-		Demo *demonstration `json:"demo,omitzero"`
+		Demo *models.DemoSummary `json:"demo,omitzero"`
 	}
 	me := account{User: user}
 	if demo := access.DemoSession(r); demo != nil {
-		me.Demo = &demonstration{api.Time(&demo.ExpiresAt), demo.DashboardULID}
+		me.Demo = demo.Summary()
 	}
 
 	return api.OK(struct {

@@ -112,6 +112,8 @@ var better = map[string]string{
 	"Feature/EmbedTest/test-cors-echoes-only-allowed-origins-d62267-02":                                                                  "that somebody just looked is in the cache, which the recording does not have",
 	"Feature/DashboardFieldBindingTest/test-public-link-uses-published-field-filters-and-rejects-values-that-are-not-objects-e64750-03":  "every problem with a parameter is told in the same words",
 	"Feature/DemoSessionTest/test-external-side-effects-and-alternate-authentication-channels-are-refused-6051f2-09":                     "PHP counted what the demonstration refuses",
+	"Feature/DemoSessionTest/test-external-side-effects-and-alternate-authentication-channels-are-refused-6051f2-03":                     "PHP counted what the demonstration refuses",
+	"Feature/DemoSessionTest/test-mode-is-opt-in-and-turning-it-off-does-not-upgrade-temporary-users-to-normal-accounts-05f137-01":       "there is no server where the demonstration cannot run",
 	"Feature/DrillDownTest/test-embed-keeps-filter-mode-but-strips-navigation-modes-6a7c1b-02":                                           "PHP kept the values that a click would send, and there is no click",
 	"Feature/EmbedTest/test-integration-rejects-incomplete-coverage-duplicates-and-stale-publications-96f57f-01":                         "PHP did not say what was wrong",
 	"Feature/EmbedTest/test-integration-rejects-incomplete-coverage-duplicates-and-stale-publications-96f57f-03":                         "PHP did not say what was wrong",
@@ -503,7 +505,7 @@ func (c *recorded) recordedChanges(t *testing.T) string {
 				if table == "personal_access_tokens" && strings.Contains(c.Route, "/saml/") {
 					text = []byte(strings.Replace(string(text), `[\"*\"]`, `[\"organization:1\"]`, 1))
 				}
-				lines = append(lines, c.change(verb, table, c.sampled(table, string(text))))
+				lines = append(lines, c.change(verb, table, c.sampled(verb, table, string(text))))
 			}
 		}
 	}

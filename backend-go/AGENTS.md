@@ -56,6 +56,7 @@ The rewrite of `../backend` (PHP), in progress. Plan and reasons:
 - `mails/`, `resources/views/mails/`: the emails. `smtp/` delivers them.
 - `input/`, `api/`: what comes in and what goes out, in the shapes of PHP.
 - `solutions/`: dashboards in a file, with everything they need, for another organization.
+- `demos/`: the organizations of the public demonstration, one for each visitor.
 - `onboarding/`: the first steps of a member. `samples/`: the example of a small business.
 - `uploads/`: tables made of the spreadsheets that people send, which `engine/intake` reads.
 - `engine/`: SQL, semantic layer, transports, guards, charts.

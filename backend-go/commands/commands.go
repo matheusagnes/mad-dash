@@ -15,7 +15,7 @@ import (
 
 var All = []laravel.Command{
 	&ExportModels{}, &ImportModels{}, &ValidateModels{}, &SetPassword{}, &DisableSSO{}, &PruneTrash{},
-	&CheckAlerts{}, &SendSubscriptions{},
+	&CheckAlerts{}, &SendSubscriptions{}, &PruneDemos{},
 }
 
 // misused is the status of a command that was not told right what to do.
