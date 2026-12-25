@@ -9,6 +9,7 @@ package sqlgen
 import (
 	"fmt"
 	"slices"
+	"time"
 
 	"app/engine/expr"
 	"app/engine/failure"
@@ -62,13 +63,20 @@ func Prepare(definition model.Definition) (*Model, error) {
 	return m, nil
 }
 
-// Parse reads the decoded JSON of a model somebody saves. Each field and each metric is
-// written once for the database it is for, so a model that is accepted can be used.
+// Parse reads the decoded JSON of a model somebody saves.
 func Parse(value any, engine string) (*Model, error) {
 	definition, err := model.Parse(value)
 	if err != nil {
 		return nil, err
 	}
+
+	return Accept(definition, engine)
+}
+
+// Accept prepares a model somebody saves. Each field and each metric is written once for
+// the database it is for, so a model that is accepted can be used. When the engine is not
+// known, and empty, a SELECT has to be harmless in all of them.
+func Accept(definition model.Definition, engine string) (*Model, error) {
 	m, err := Prepare(definition)
 	if err != nil {
 		return nil, err
@@ -80,21 +88,24 @@ func Parse(value any, engine string) (*Model, error) {
 				fmt.Sprintf("params[%d].default %s.", i, problem), failure.Details("param", param.Name))
 		}
 	}
-	over := *m
+	over, options := *m, Options{Rows: EveryRow, Now: time.Unix(0, 0)} // nothing is run
 	if definition.IsSQL() {
 		if err := definition.CheckSQL(engine); err != nil {
 			return nil, err
 		}
 		over.definition.SQL, over.definition.Params = "select 1", nil // checked above, once
 	}
+	if engine == "" {
+		engine = SQLite // for the names and types, which are the same in all of them
+	}
 	for _, field := range definition.Fields {
 		question := Question{Dimensions: []Dimension{{Field: field.Name}}}
-		if _, err := Build(&over, question, engine, Options{Rows: EveryRow}); err != nil {
+		if _, err := Build(&over, question, engine, options); err != nil {
 			return nil, err
 		}
 	}
 	for _, metric := range definition.Metrics {
-		if _, err := Build(&over, Question{Metrics: []string{metric.Name}}, engine, Options{Rows: EveryRow}); err != nil {
+		if _, err := Build(&over, Question{Metrics: []string{metric.Name}}, engine, options); err != nil {
 			if refused, ok := err.(*failure.Error); ok {
 				refused.Message = fmt.Sprintf("Metric '%s': %s", metric.Name, refused.Message)
 				refused.Details.Set("metric", metric.Name)

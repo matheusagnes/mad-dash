@@ -182,6 +182,9 @@ func TestStored(t *testing.T) {
 		{Model, `{"query":{"metrics":["revenue"]},"goal":{"field":"day","from":"2026-01-01","to":"2026-01-31","target":10},"display":{"type":"gauge","style":{"min":5,"max":1}}}`,
 			`{"query":{"dimensions":[],"metrics":["revenue"],"filters":[],"orderBy":[]},"goal":{"field":"day","from":"2026-01-01","to":"2026-01-31","target":10},` +
 				`"params":[],"display":{"type":"gauge","style":{"min":5,"max":1}}}`},
+		{Model, `{"query":{"metrics":["revenue"],"filters":[{"field":"day","op":"last_days","param":"n"}]},"params":[{"name":"n","type":"number","default":7}],"display":{"type":"kpis"}}`,
+			`{"query":{"dimensions":[],"metrics":["revenue"],"filters":[{"field":"day","op":"last_days","param":"n"}],"orderBy":[]},` +
+				`"params":[{"name":"n","type":"number","default":7}],"display":{"type":"kpis","style":{}}}`},
 		{Pivot, `{"pivot":{"rows":["country"],"cols":[{"field":"day","bucket":"month"}],"values":["revenue",{"metric":"orders","label":"N"}],"options":{"rowTotals":false}},
 			"display":{"type":"pivot","drill":{"enabled":true}}}`,
 			`{"pivot":{"rows":[{"field":"country"}],"cols":[{"field":"day","bucket":"month"}],"values":[{"metric":"revenue"},{"metric":"orders","label":"N"}],"filters":[],` +
@@ -243,6 +246,7 @@ func FuzzSpec(f *testing.F) {
 	f.Add("model", []byte(`{"query":{"dimensions":[{"field":"day","bucket":"month"}],"metrics":["revenue"],"filters":[{"field":"country","op":"in","param":"p"}]},"params":[{"name":"p","kind":"select","options":["a",1,2.5]}],"display":{"type":"line","drill":{"enabled":true,"mode":"url","target":{"urlTemplate":"https://a.b/{{day}}"}}}}`))
 	f.Add("model", []byte(`{"query":{"metrics":["revenue"]},"goal":{"field":"day","from":"2026-01-01","to":"2026-01-31","target":1e3},"display":{"type":"gauge"}}`))
 	f.Add("pivot", []byte(`{"pivot":{"rows":["country"],"values":["revenue"]},"display":{"style":{"format":{"kind":"percent"}}}}`))
+	f.Add("sql", []byte(`{"sql":"select 1","map":{"labelCol":null},"display":{"type":"combo"}}`)) // a map that says nothing
 	m := sales(f)
 	f.Fuzz(func(t *testing.T, kind string, data []byte) {
 		value, err := phpjson.Decode(data)

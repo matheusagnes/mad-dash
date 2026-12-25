@@ -41,7 +41,13 @@ func Define(dataset *models.Dataset, value any, engine string) error {
 	if err != nil {
 		return err
 	}
-	definition, err := json.Marshal(checked.Definition())
+
+	return store(dataset, checked.Definition())
+}
+
+// store takes a definition that was checked.
+func store(dataset *models.Dataset, checked enginemodel.Definition) error {
+	definition, err := json.Marshal(checked)
 	if err != nil {
 		return err
 	}
@@ -58,7 +64,7 @@ func Define(dataset *models.Dataset, value any, engine string) error {
 // Create stores a new model. Its address comes from the name and stays when the name
 // changes.
 func Create(ctx context.Context, dataset *models.Dataset) error {
-	dataset.Version, dataset.Status, dataset.CreatedBy = 1, "draft", new(tenant.UserID(ctx))
+	dataset.Status = "draft"
 	for attempt := 1; ; attempt++ {
 		slug, err := tenant.Slug(ctx, "datasets", dataset.Name, "dataset")
 		if err != nil {
@@ -66,10 +72,16 @@ func Create(ctx context.Context, dataset *models.Dataset) error {
 		}
 		dataset.Slug = slug
 		// Somebody else may have taken the slug in the meantime.
-		if err := tenant.Create(ctx, dataset); attempt == 3 || !db.IsUniqueViolation(err) {
+		if err := insert(ctx, dataset); attempt == 3 || !db.IsUniqueViolation(err) {
 			return err
 		}
 	}
+}
+
+func insert(ctx context.Context, dataset *models.Dataset) error {
+	dataset.Version, dataset.CreatedBy = 1, tenant.Author(ctx)
+
+	return tenant.Create(ctx, dataset)
 }
 
 // Save writes what is different in edited. A new definition makes a new version, takes the
@@ -78,10 +90,11 @@ func Save(ctx context.Context, dataset, edited *models.Dataset) error {
 	return db.Transaction(ctx, func(ctx context.Context) error {
 		values := db.Values{
 			"name": edited.Name, "description": edited.Description, "collection_id": edited.CollectionID,
+			"status": edited.Status, "materialization": edited.Materialization,
 		}
 		if edited.DefinitionHash != dataset.DefinitionHash {
 			var err error
-			if values["materialization"], err = withoutCopy(dataset); err != nil {
+			if values["materialization"], err = withoutCopy(edited); err != nil {
 				return err
 			}
 			values["definition"], values["definition_hash"] = edited.Definition, edited.DefinitionHash
@@ -107,7 +120,7 @@ func Delete(ctx context.Context, dataset *models.Dataset) error {
 	}
 
 	return model.Update(ctx, dataset, db.Values{
-		"deleted_at": date.Now(ctx), "deleted_by": tenant.UserID(ctx), "materialization": forgotten,
+		"deleted_at": date.Now(ctx), "deleted_by": tenant.Author(ctx), "materialization": forgotten,
 	})
 }
 

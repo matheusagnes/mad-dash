@@ -278,9 +278,9 @@ export function ModelsAsCodePanel() {
           <h3 className="text-sm font-medium text-foreground">{t('cli.title')}</h3>
           <p className="text-xs text-muted-foreground">{t('cli.help')}</p>
           <pre className="overflow-x-auto rounded-md bg-muted p-3 text-xs text-muted-foreground">
-            {`php artisan mad-dash:export --org=${slug} --out=semantic/
-php artisan mad-dash:validate semantic/
-php artisan mad-dash:import semantic/ --org=${slug} --dry-run`}
+            {`laravel mad-dash:export --org=${slug} --out=semantic/
+laravel mad-dash:validate semantic/
+laravel mad-dash:import semantic/ --org=${slug} --dry-run`}
           </pre>
           <p className="text-xs text-muted-foreground">{t('cli.noGit')}</p>
         </div>

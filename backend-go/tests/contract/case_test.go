@@ -27,11 +27,12 @@ type recorded struct {
 	Before      jsontext.Value            `json:"before"`
 	Route       string                    `json:"route"`
 	Request     struct {
-		Method  string         `json:"method"`
-		URI     string         `json:"uri"`
-		Headers map[string]any `json:"headers"`
-		Body    *body          `json:"body"`
-		Files   jsontext.Value `json:"files"`
+		Method     string                    `json:"method"`
+		URI        string                    `json:"uri"`
+		Headers    map[string]any            `json:"headers"`
+		Body       *body                     `json:"body"`
+		Parameters jsontext.Value            `json:"parameters"` // fields of a form with files
+		Files      map[string]jsontext.Value `json:"files"`
 	} `json:"request"`
 	Actor *struct {
 		ID int64 `json:"id"`
@@ -42,6 +43,12 @@ type recorded struct {
 		Body    *body          `json:"body"`
 	} `json:"response"`
 	Changes jsontext.Value `json:"changes"`
+}
+
+// upload is a file of a form.
+type upload struct {
+	Name     string `json:"name"`
+	Contents []byte `json:"base64"`
 }
 
 type body struct {

@@ -57,6 +57,20 @@ var sales = []any{
 	"2025-03-10 04:30:00", "2025-11-03 04:30:00", "2025-10-26 23:30:00",
 }
 
+// visits are one for each hour, in UTC, around days that do not have 24: in São Paulo when
+// the clocks still changed there, at midnight, and in Lisbon.
+func visits() []time.Time {
+	var out []time.Time
+	for _, first := range []string{"2018-02-17", "2018-11-03", "2025-03-29", "2025-10-25"} {
+		day, _ := time.Parse(time.DateOnly, first)
+		for hour := range 72 {
+			out = append(out, day.Add(time.Duration(hour)*time.Hour))
+		}
+	}
+
+	return out
+}
+
 // stock are the rows of the tables of the shop, always the same.
 func stock() map[string][][]any {
 	orders := [][]any{ // id, customer_id, total, rate, status, paid, day
@@ -72,8 +86,15 @@ func stock() map[string][][]any {
 		orders[i] = append(orders[i], sales[i], sales[i])
 	}
 
+	var hours [][]any
+	for _, visit := range visits() {
+		at := visit.Format(time.DateTime)
+		hours = append(hours, []any{visit.Format(time.DateOnly), at, at})
+	}
+
 	return map[string][][]any{
 		"orders":    orders,
+		"visits":    hours,
 		"customers": {{1, "BR"}, {2, "PT"}, {3, nil}},
 		"items": {
 			{1, 1, "ink", 2}, {2, 1, "pen", 3}, {3, 1, "pen", 5}, {4, 2, "pen", 1}, {5, 5, "pink", 0}, {6, 4, "cap", nil},
@@ -96,7 +117,7 @@ type question struct {
 func TestEveryDatabaseGivesTheSameAnswers(t *testing.T) {
 	prefix := "md" + strconv.FormatInt(time.Now().UnixNano(), 36) + "_"
 	questions := slices.Concat(shopQuestions(t, prefix), expressionQuestions(t, prefix), filterQuestions(t, prefix),
-		calendarQuestions(t, prefix), otherQuestions(t, prefix))
+		calendarQuestions(t, prefix), filteredDays(t, prefix), otherQuestions(t, prefix))
 
 	answers := ask(t, databases[0], prefix, questions)
 	for i, q := range questions {
@@ -200,6 +221,7 @@ func (d database) fill(t *testing.T, pools *transport.Pools, source transport.So
 		"customers": "id integer null, country varchar(20) null",
 		"items":     "id integer null, order_id integer null, product varchar(20) null, qty integer null",
 		"payments":  "order_id integer null, amount integer null",
+		"visits":    "day date null, sold_at " + d.datetime + " null, moment " + d.moment + " null",
 	}
 	for name, rows := range stock() {
 		table := prefix + name
@@ -215,7 +237,7 @@ func (d database) fill(t *testing.T, pools *transport.Pools, source transport.So
 		var args []any
 		for _, row := range rows {
 			args = append(args, row...)
-			if last := len(args) - 1; name == "orders" && d.engine == sqlgen.PostgreSQL && args[last] != nil {
+			if last := len(args) - 1; (name == "orders" || name == "visits") && d.engine == sqlgen.PostgreSQL && args[last] != nil {
 				args[last] = fmt.Sprint(args[last], "+00") // whatever the zone of the session is
 			}
 		}
@@ -514,6 +536,102 @@ func calendarQuestions(t *testing.T, prefix string) []question {
 	return questions
 }
 
+// filteredDays: a filter leaves the same bars that a chart without it shows, no more and
+// no less.
+func filteredDays(t *testing.T, prefix string) []question {
+	field := func(name string, kind model.FieldType) model.Field {
+		return model.Field{Name: name, Label: name, Type: kind, Table: "v", Column: name}
+	}
+	m, err := sqlgen.Prepare(model.Definition{
+		Primary: "v", Tables: []model.Table{{Alias: "v", Name: prefix + "visits"}},
+		Fields:  []model.Field{field("sold_at", model.Datetime), field("moment", model.Datetime), field("day", model.Date)},
+		Metrics: []model.Metric{{Name: "visits", Label: "visits", Agg: model.Count, Field: model.AllRows}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var questions []question
+	for _, zone := range []string{"", "UTC", "America/Sao_Paulo", "Europe/Lisbon", "Asia/Kolkata", "Pacific/Auckland"} {
+		location, err := time.LoadLocation(zone)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Today is the 5th of November in UTC, and still the 4th in São Paulo.
+		now := time.Date(2018, 11, 5, 1, 0, 0, 0, time.UTC)
+		today := func(before int) string { return now.In(location).AddDate(0, 0, -before).Format(time.DateOnly) }
+		for _, filter := range []struct {
+			text string
+			keep func(day string) bool
+		}{
+			{`"op":"=","value":"2018-02-17"`, func(day string) bool { return day == "2018-02-17" }}, // 25 hours in São Paulo
+			{`"op":"=","value":"2018-11-04"`, func(day string) bool { return day == "2018-11-04" }}, // 23
+			{`"op":"=","value":"2025-03-30"`, func(day string) bool { return day == "2025-03-30" }}, // 23 in Lisbon
+			{`"op":"=","value":"2025-10-26"`, func(day string) bool { return day == "2025-10-26" }}, // 25
+			{`"op":"!=","value":"2025-10-26"`, func(day string) bool { return day != "2025-10-26" }},
+			{`"op":"in","value":["2018-02-18","2025-03-31"]`, func(day string) bool { return day == "2018-02-18" || day == "2025-03-31" }},
+			{`"op":"not_in","value":["2018-02-18","2025-03-31"]`, func(day string) bool { return day != "2018-02-18" && day != "2025-03-31" }},
+			{`"op":">","value":"2018-11-04"`, func(day string) bool { return day > "2018-11-04" }},
+			{`"op":">=","value":"2018-11-04"`, func(day string) bool { return day >= "2018-11-04" }},
+			{`"op":"<","value":"2018-11-04"`, func(day string) bool { return day < "2018-11-04" }},
+			{`"op":"<=","value":"2018-11-04"`, func(day string) bool { return day <= "2018-11-04" }},
+			{`"op":"between","value":["2018-10-29","2018-11-04"]`, func(day string) bool { return day >= "2018-10-29" && day <= "2018-11-04" }}, // a week
+			{`"op":"between","value":["2025-03-01","2025-03-31"]`, func(day string) bool { return day[:7] == "2025-03" }},                       // a month
+			{`"op":"last_days","value":1`, func(day string) bool { return day == today(0) }},
+			{`"op":"last_days","value":2`, func(day string) bool { return day == today(0) || day == today(1) }},
+		} {
+			for _, name := range []string{"sold_at", "moment", "day"} {
+				for _, bucket := range []string{"day", "week", "month"} {
+					text := fmt.Sprintf(`{"dimensions":[{"field":"%[1]s","bucket":"%[2]s"}],"metrics":["visits"],"filters":[{"field":"%[1]s",%[3]s}]}`, name, bucket, filter.text)
+					counts := map[string]int{}
+					for _, visit := range visits() {
+						if name != "day" {
+							visit = visit.In(location)
+						}
+						if filter.keep(visit.Format(time.DateOnly)) {
+							counts[period(visit, bucket)]++
+						}
+					}
+					q := question{name: text + " " + zone, want: lines(counts)}
+					q.build = asked(t, m, text, sqlgen.Options{Timezone: zone, Now: now})
+					if name != "day" && location != time.UTC {
+						q.skip = map[string]string{sqlgen.SQLite: "it has no time zones"}
+					}
+					questions = append(questions, q)
+				}
+			}
+		}
+	}
+
+	return questions
+}
+
+func period(moment time.Time, bucket string) string {
+	year, month, day := moment.Date()
+	switch bucket {
+	case "week":
+		day -= (int(moment.Weekday()) + 6) % 7
+	case "month":
+		day = 1
+	case "quarter":
+		month, day = month-(month-1)%3, 1
+	case "year":
+		month, day = 1, 1
+	}
+
+	return time.Date(year, month, day, 0, 0, 0, 0, time.UTC).Format(time.DateOnly)
+}
+
+func lines(counts map[string]int) string {
+	var lines []string
+	for period, count := range counts {
+		lines = append(lines, fmt.Sprintf("%s | %d", period, count))
+	}
+	slices.Sort(lines)
+
+	return "\n" + strings.Join(lines, "\n")
+}
+
 func periods(t *testing.T, bucket, zone string) string {
 	t.Helper()
 	location, err := time.LoadLocation(zone)
@@ -531,26 +649,10 @@ func periods(t *testing.T, bucket, zone string) string {
 		if err != nil {
 			t.Fatal(err)
 		}
-		year, month, day := moment.In(location).Date()
-		switch bucket {
-		case "week":
-			day -= (int(moment.In(location).Weekday()) + 6) % 7
-		case "month":
-			day = 1
-		case "quarter":
-			month, day = month-(month-1)%3, 1
-		case "year":
-			month, day = 1, 1
-		}
-		counts[time.Date(year, month, day, 0, 0, 0, 0, time.UTC).Format(time.DateOnly)]++
+		counts[period(moment.In(location), bucket)]++
 	}
-	var lines []string
-	for period, count := range counts {
-		lines = append(lines, fmt.Sprintf("%s | %d", period, count))
-	}
-	slices.Sort(lines)
 
-	return "\n" + strings.Join(lines, "\n")
+	return lines(counts)
 }
 
 // otherQuestions are the ones that do not come from sqlgen.Build over tables.

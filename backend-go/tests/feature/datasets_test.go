@@ -13,6 +13,8 @@ import (
 
 	"app/models"
 	"app/rowaccess"
+	"app/semantic"
+	"app/tenant"
 	"app/tests"
 )
 
@@ -101,7 +103,7 @@ func TestFilingAModelTakesTheRightToEditBothPlaces(t *testing.T) {
 	folder := func(name string) models.Collection {
 		t.Helper()
 		collection := models.Collection{
-			ULID: strings.Repeat("0", 26-len(name)) + name, OrganizationID: ana.Organization.ID, Name: name, Slug: name, Restricted: true,
+			OrganizationID: ana.Organization.ID, Name: name, Slug: name, Restricted: true,
 		}
 		if err := model.Create(client.Context(), &collection); err != nil {
 			t.Fatal(err)
@@ -259,4 +261,25 @@ func TestModelsWithTheSameNameHaveDifferentAddresses(t *testing.T) {
 		"name": strings.Repeat("é", 255), "dataSourceUlid": source.ULID, "definition": sales(),
 	}).AssertStatus(http.StatusCreated).Body
 	contains(t, long, `"slug":"`+strings.Repeat("e", 240)+`"`)
+}
+
+// A copy is made in the background, and may end while somebody edits the model.
+func TestRenamingAModelLeavesItsCopyAlone(t *testing.T) {
+	client := tests.New(t, nil)
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	_, before := modeled(t, client, ana, connect(t, client, ana, nil), sales())
+	ctx := tenant.WithMembership(client.Context(), &models.Membership{Organization: &ana.Organization, UserID: ana.User.ID, Role: models.Owner})
+	made := `{"mode":"table","status":"ok"}`
+	if _, err := db.Table("datasets").WhereEq("organization_id", ana.Organization.ID).Update(ctx, db.Values{"materialization": made}); err != nil {
+		t.Fatal(err)
+	}
+
+	edited := before
+	edited.Name = "Renamed"
+	if err := semantic.Save(ctx, &before, &edited); err != nil {
+		t.Fatal(err)
+	}
+	if after := client.Find[models.Dataset](before.ID); after.Name != "Renamed" || after.Materialization == nil || *after.Materialization != made {
+		t.Errorf("got %+v", after)
+	}
 }

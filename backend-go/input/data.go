@@ -4,6 +4,8 @@ import (
 	"strconv"
 	"strings"
 
+	"go.laravel.com/web"
+
 	"app/engine/phpjson"
 )
 
@@ -68,6 +70,14 @@ func (d Data) Bool(path string) bool {
 	value, _ := d.Get(path)
 
 	return value == true || value == int64(1) || value == "1"
+}
+
+// File returns nil when no file was sent in the field.
+func (d Data) File(path string) *web.Upload {
+	value, _ := d.Get(path)
+	file, _ := value.(*web.Upload)
+
+	return file
 }
 
 // Strings returns the texts of a list.

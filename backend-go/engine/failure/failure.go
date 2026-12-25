@@ -21,6 +21,8 @@ const (
 	Forbidden         = "auth.forbidden"
 	SQLForbidden      = "sql.forbidden"
 	InvalidDatasource = "datasource.invalid"
+	NotFound          = "resource.not_found"
+	NotPublished      = "dashboard.not_published"
 )
 
 type Error struct {
@@ -32,6 +34,9 @@ type Error struct {
 }
 
 func (e *Error) Error() string { return e.Code + ": " + e.Message }
+
+// StatusCode tells the framework that the client is at fault: only our faults are reported.
+func (e *Error) StatusCode() int { return e.Status }
 
 // New refuses with status 422.
 func New(code, message string, details *phpjson.Map) *Error {

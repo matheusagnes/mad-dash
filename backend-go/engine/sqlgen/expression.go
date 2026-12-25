@@ -13,6 +13,7 @@ import (
 
 // writer writes the parts of one query.
 type writer struct {
+	options Options
 	*dialect
 	model    *Model
 	resolved map[string]operand

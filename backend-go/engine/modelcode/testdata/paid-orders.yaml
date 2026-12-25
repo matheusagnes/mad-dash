@@ -1,0 +1,27 @@
+version: 1
+model: paid-orders
+name: Paid orders (SQL)
+source: demo-sales
+status: active
+base: sql
+sql: |-
+  SELECT o.id AS id, o.total AS total, o.created_at AS created_at, c.country AS country
+  FROM orders o JOIN customers c ON c.id = o.customer_id
+  WHERE o.status = 'paid' AND (:country IS NULL OR c.country = :country)
+params:
+  - name: country
+    type: string
+fields:
+  - name: id
+    label: Order id
+    type: number
+    column: id
+  - name: total
+    label: Total
+    type: number
+    column: total
+metrics:
+  - name: revenue
+    label: Revenue
+    agg: sum
+    field: total

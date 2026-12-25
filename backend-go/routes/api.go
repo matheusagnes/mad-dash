@@ -16,6 +16,7 @@ import (
 	"app/handlers/members"
 	"app/handlers/organizations"
 	"app/handlers/rowpolicies"
+	"app/handlers/semanticcode"
 	"app/handlers/snippets"
 	"app/models"
 	"app/tokens"
@@ -80,6 +81,12 @@ func connections(route *routing.Router) {
 		route.Middleware(access.Role{Minimum: models.Admin}).Delete("/{ulid}", datasets.Destroy).Name("destroy")
 		askingEditor.Post("/{ulid}/preview", datasets.Preview).Name("preview")
 		asking.Get("/{ulid}/field-values", datasets.FieldValues).Name("field-values")
+	})
+	route.Prefix("/semantic-code").Name("semantic-code.").Group(func(route *routing.Router) {
+		editor := route.Middleware(access.Role{Minimum: models.Editor})
+		editor.Get("/archive", semanticcode.Archive).Name("archive")
+		editor.Post("/plan", semanticcode.Plan).Name("plan")
+		route.Middleware(access.Role{Minimum: models.Admin}).Post("/import", semanticcode.Import).Name("import")
 	})
 	route.Prefix("/snippets").Name("snippets.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Role{Minimum: models.Editor})

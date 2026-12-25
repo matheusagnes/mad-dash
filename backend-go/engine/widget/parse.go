@@ -3,6 +3,7 @@ package widget
 import (
 	"fmt"
 	"math"
+	"reflect"
 	"regexp"
 	"strings"
 
@@ -257,7 +258,7 @@ func (n node) annotate() *Annotate {
 
 // columns is the map of a widget. Without a single choice in it there is none.
 func (n node) columns() *Map {
-	if !n.object("must be an object.") || len(n.entries()) == 0 {
+	if !n.object("must be an object.") {
 		return nil
 	}
 	m := Map{
@@ -326,6 +327,10 @@ func (n node) columns() *Map {
 			column.Label = column.Key
 		}
 		m.Columns = append(m.Columns, column)
+	}
+
+	if reflect.ValueOf(m).IsZero() {
+		return nil
 	}
 
 	return &m

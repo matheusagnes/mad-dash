@@ -15,6 +15,7 @@ import (
 
 	"app/access"
 	"app/api"
+	"app/commands"
 	"app/database/migrations"
 	"app/resources"
 	"app/routes"
@@ -50,6 +51,7 @@ func OptionsFrom(installation *config.Env) laravel.Options {
 		Mailers:    map[string]mail.Transport{"smtp": smtp.FromEnv(env)},
 		Views:      resources.Views,
 
+		Commands: commands.All,
 		Services: laravel.BuildServices(services.New),
 		Errors:   web.Errors{Render: api.Render},
 	}

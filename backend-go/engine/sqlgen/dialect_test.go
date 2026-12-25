@@ -27,14 +27,24 @@ func TestEveryDialect(t *testing.T) {
 			if len(parts) == 3 {
 				options.Timezone = parts[2]
 			}
-		} else {
+		} else if !strings.HasPrefix(source, "filter ") {
 			m = Shop(t, WithField("tested", model.String, source))
+		}
+
+		filter, isFilter := strings.CutPrefix(source, "filter ")
+		if isFilter {
+			m = Shop(t)
+			filter, options.Timezone, _ = strings.Cut(filter, "} ")
+			filter += "}"
 		}
 
 		var got []string
 		for _, engine := range Engines() {
-			w := &writer{dialect: dialects[engine], model: m, resolved: map[string]operand{}}
-			out, _, err := w.dimension(dimension, options)
+			w := &writer{options: options, dialect: dialects[engine], model: m, resolved: map[string]operand{}}
+			out, _, err := w.dimension(dimension)
+			if isFilter {
+				out, err = w.where(unmarshal[model.Filter](t, []byte(filter)))
+			}
 			if err != nil {
 				t.Fatalf("%s: %v", source, err)
 			}
