@@ -3,14 +3,22 @@ package models
 import (
 	"cmp"
 	"context"
+	"crypto/sha256"
 	"crypto/x509"
-	"encoding/base64"
+	"crypto/x509/pkix"
+	"encoding/asn1"
+	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
 
+	"go.laravel.com/crypt"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
+
+	"app/api"
+	"app/saml"
 )
 
 // SsoConnection is how an organization trusts its identity provider, through SAML.
@@ -92,7 +100,7 @@ func (c *SsoConnection) Certificates() []*x509.Certificate {
 	}
 	var found []*x509.Certificate
 	for _, stored := range c.IDPCertificates.V {
-		if certificate, err := ParseCertificate(stored); err == nil {
+		if certificate, err := saml.ParseCertificate(stored); err == nil {
 			found = append(found, certificate)
 		}
 	}
@@ -100,17 +108,23 @@ func (c *SsoConnection) Certificates() []*x509.Certificate {
 	return found
 }
 
-// ParseCertificate reads PEM, or only what is inside of it, as metadata has it.
-func ParseCertificate(text string) (*x509.Certificate, error) {
-	for _, line := range []string{"-----BEGIN CERTIFICATE-----", "-----END CERTIFICATE-----"} {
-		text = strings.ReplaceAll(text, line, "")
+// Trust says what an answer of the provider has to be.
+func (c *SsoConnection) Trust(ctx context.Context, server string) (saml.Trust, error) {
+	ours := c.Addresses(server)
+	trust := saml.Trust{
+		EntityID: ours.EntityID, ACS: ours.ACS, Issuer: value(c.IDPEntityID), Certificates: c.Certificates(),
+		NameIDFormat: strings.TrimSpace(c.NameIDFormat), SignedResponse: c.WantResponseSigned, Skew: c.ClockSkew(),
 	}
-	der, err := base64.StdEncoding.DecodeString(strings.Join(strings.Fields(text), ""))
+	if c.SPPrivateKey == nil {
+		return trust, nil
+	}
+	secret, err := crypt.DecryptString(ctx, *c.SPPrivateKey)
 	if err != nil {
-		return nil, err
+		return trust, err
 	}
+	trust.Key, err = saml.ParseKey(secret)
 
-	return x509.ParseCertificate(der)
+	return trust, err
 }
 
 // Attributes fills what was not mapped with the names Microsoft made common.
@@ -169,4 +183,96 @@ func (c *SsoConnection) Addresses(server string) Addresses {
 	root := server + "/api/v1/auth/saml/" + c.ULID
 
 	return Addresses{EntityID: root + "/metadata", ACS: root + "/acs", Metadata: root + "/metadata", Login: root + "/login"}
+}
+
+// CertificateSummary tells which key is trusted.
+type CertificateSummary struct {
+	Fingerprint string  `json:"fingerprint"`
+	NotAfter    *string `json:"notAfter"`
+	Subject     string  `json:"subject"`
+}
+
+func summarize(certificate *x509.Certificate) CertificateSummary {
+	var fingerprint strings.Builder
+	for _, b := range sha256.Sum256(certificate.Raw) {
+		fmt.Fprintf(&fingerprint, "%02X:", b)
+	}
+
+	return CertificateSummary{fingerprint.String(), api.Time(&certificate.NotAfter), subject(certificate)}
+}
+
+// subject writes who a certificate is of as openssl does, which is what people compare.
+func subject(certificate *x509.Certificate) string {
+	var names pkix.RDNSequence
+	if _, err := asn1.Unmarshal(certificate.RawSubject, &names); err != nil {
+		return ""
+	}
+	short := map[string]string{
+		"2.5.4.3": "CN", "2.5.4.6": "C", "2.5.4.7": "L", "2.5.4.8": "ST", "2.5.4.10": "O", "2.5.4.11": "OU",
+		"1.2.840.113549.1.9.1": "emailAddress",
+	}
+	var all strings.Builder
+	for _, set := range names {
+		for _, name := range set {
+			fmt.Fprintf(&all, "/%s=%v", cmp.Or(short[name.Type.String()], name.Type.String()), name.Value)
+		}
+	}
+
+	return all.String()
+}
+
+// SsoConnectionSummary is what the settings show. The private key is not in it.
+type SsoConnectionSummary struct {
+	ULID                 string               `json:"ulid"`
+	Enabled              bool                 `json:"enabled"`
+	Usable               bool                 `json:"usable"`
+	IDPEntityID          *string              `json:"idpEntityId"`
+	IDPSSOURL            *string              `json:"idpSsoUrl"`
+	IDPSLOURL            *string              `json:"idpSloUrl"`
+	Certificates         []CertificateSummary `json:"certificates"`
+	NameIDFormat         string               `json:"nameIdFormat"`
+	RequestBinding       string               `json:"requestBinding"`
+	WantAssertionsSigned bool                 `json:"wantAssertionsSigned"`
+	WantResponseSigned   bool                 `json:"wantResponseSigned"`
+	SignAuthnRequests    bool                 `json:"signAuthnRequests"`
+	HasSPKeypair         bool                 `json:"hasSpKeypair"`
+	AllowIDPInitiated    bool                 `json:"allowIdpInitiated"`
+	ClockSkewS           int64                `json:"clockSkewS"`
+	JITProvisioning      bool                 `json:"jitProvisioning"`
+	AttributeMap         AttributeMap         `json:"attributeMap"`
+	GroupRoleMap         map[string]Role      `json:"groupRoleMap"`
+	DefaultRole          Role                 `json:"defaultRole"`
+	LastLoginAt          *string              `json:"lastLoginAt"`
+	SP                   ServiceSummary       `json:"sp"`
+	SCIM                 struct {
+		BaseURL string `json:"baseUrl"`
+	} `json:"scim"`
+}
+
+// ServiceSummary is what goes in the provider.
+type ServiceSummary struct {
+	Addresses
+	Certificate *string `json:"certificate"`
+}
+
+func (c *SsoConnection) Summary(server string) SsoConnectionSummary {
+	shown := SsoConnectionSummary{
+		ULID: c.ULID, Enabled: c.Enabled, Usable: c.Usable(),
+		IDPEntityID: c.IDPEntityID, IDPSSOURL: c.IDPSSOURL, IDPSLOURL: c.IDPSLOURL,
+		Certificates: []CertificateSummary{}, NameIDFormat: c.NameIDFormat, RequestBinding: c.RequestBinding,
+		WantAssertionsSigned: c.WantAssertionsSigned, WantResponseSigned: c.WantResponseSigned,
+		SignAuthnRequests: c.SignAuthnRequests, HasSPKeypair: value(c.SPCertificate) != "", AllowIDPInitiated: c.AllowIDPInitiated,
+		ClockSkewS: int64(c.ClockSkew().Seconds()), JITProvisioning: c.JITProvisioning,
+		AttributeMap: c.Attributes(), GroupRoleMap: map[string]Role{}, DefaultRole: c.Role(nil),
+		LastLoginAt: api.Time(c.LastLoginAt), SP: ServiceSummary{c.Addresses(server), c.SPCertificate},
+	}
+	for _, certificate := range c.Certificates() {
+		shown.Certificates = append(shown.Certificates, summarize(certificate))
+	}
+	if c.GroupRoleMap != nil {
+		maps.Copy(shown.GroupRoleMap, c.GroupRoleMap.V)
+	}
+	shown.SCIM.BaseURL = server + "/scim/v2"
+
+	return shown
 }

@@ -292,7 +292,7 @@ resumo em dobro.
 | ID | Item | Esforço |
 |---|---|---|
 | GO-070 | **Feito em 25/12/2026**, menos a rodada com provedor real: foi testado contra um provedor de mentira que assina de verdade. O login só termina no navegador que começou. No PHP, o link de volta servia em qualquer um, e quem o abrisse entrava na conta de quem mandou | M |
-| GO-071 | SAML | G |
+| GO-071 | **Feito em 25/12/2026**, menos a rodada com Okta, Entra e Google reais. A assinatura é conferida pelo `goxmldsig`, e só se lê o que foi assinado. A sessão vale só na organização da conexão: no PHP, o administrador de uma organização conseguia entrar nas outras de um membro | G |
 | GO-072 | **Feito em 25/12/2026**, menos a rodada com Entra, Okta e Google reais. Um diretório só decide sobre conta que mais ninguém usa: no PHP ele trocava o e-mail de qualquer membro e adotava conta feita por outra pessoa | M |
 
 SAML exige revisão de segurança separada: validação de assinatura XML é onde esse tipo de código

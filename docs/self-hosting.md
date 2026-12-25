@@ -168,7 +168,7 @@ attributes to paste — are in [docs/sso-saml-scim.md](sso-saml-scim.md).
 > **There is no "SSO only" switch, deliberately.** Password sign-in keeps working
 > whatever state a connection is in, so a mistyped certificate can never lock you out
 > of the screen that holds the certificate field. From a shell,
-> `php artisan mad-dash:sso-disable [--org=slug] [--list]` turns SAML off without the
+> `laravel mad-dash:sso-disable [--org=slug] [--list]` turns SAML off without the
 > studio; it can only ever *remove* a way in.
 
 **OIDC** (one identity provider for the whole instance). The callback URL to register
@@ -195,7 +195,7 @@ per organization. What is left here are two clocks and one privacy switch.
 | Env | Default | Meaning |
 |---|---|---|
 | `MD_SAML_HANDSHAKE_TTL` | `600` | how long an in-flight `AuthnRequest` stays answerable (seconds) |
-| `MD_SAML_REPLAY_TTL` | `86400` | ceiling on how long a consumed assertion `ID` is remembered. The real TTL is the assertion's own validity window — remembering it past that buys nothing |
+| `MD_SAML_REPLAY_TTL` | `86400` | only the PHP backend reads it. The Go backend remembers a consumed assertion `ID` for as long as the assertion would be accepted |
 | `MD_SAML_SHOW_ON_LOGIN` | `true` | list the organizations that have SAML enabled on the login page, so each gets a button. Turn off to keep workspace names off an unauthenticated page; SAML then works IdP-initiated or from a bookmarked sign-in URL |
 
 The URLs an IdP admin needs are per connection and shown in the panel:
