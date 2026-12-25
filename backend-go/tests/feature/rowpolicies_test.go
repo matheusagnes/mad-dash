@@ -163,7 +163,7 @@ func read(t *testing.T, client *laraveltest.Client, person tests.Person, source 
 	membership := person.Membership
 	membership.Organization = &person.Organization
 	ctx := tenant.WithMembership(client.Context(), &membership)
-	answer, err := services.From(ctx).Databases.Read(ctx, &source, sources.Origin{Name: "test"}, 0, func(rows *sqlgen.RowScope) (*sqlgen.Query, error) {
+	answer, err := services.From(ctx).Databases.Read(ctx, &source, sources.Origin{Name: "test"}, sources.Keep{}, func(rows *sqlgen.RowScope) (*sqlgen.Query, error) {
 		return sqlgen.Preview(rows, "orders", source.Engine, 10)
 	})
 	if err != nil {
@@ -248,20 +248,43 @@ func TestAPreviewIsWhatTheMemberWouldRead(t *testing.T) {
 	}
 }
 
-// The file of uploads also keeps copies made from other sources, with every row in them.
-func TestCopiesInTheFileOfUploadsStayClosed(t *testing.T) {
-	client := tests.New(t, nil)
-	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
-	vic := tests.Join(t, client, "vic@example.com", models.Viewer, &ana.Organization)
+// uploads connects the file that the uploads of an organization go to.
+func uploads(t *testing.T, client *laraveltest.Client, of tests.Person, protected bool) models.DataSource {
+	t.Helper()
 	directory := filepath.Join(filepath.Dir(shop(t)), "uploads")
-	file := filepath.Join(directory, "org_"+strings.ToLower(ana.Organization.ULID)+".sqlite")
+	file := filepath.Join(directory, "org_"+strings.ToLower(of.Organization.ULID)+".sqlite")
 	if err := os.Mkdir(directory, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Rename(shop(t), file); err != nil {
 		t.Fatal(err)
 	}
-	source := connect(t, client, ana, func(s *models.DataSource) { s.RowSecurityEnabled, s.Database = true, &file })
+
+	return connect(t, client, of, func(s *models.DataSource) { s.RowSecurityEnabled, s.Database = protected, &file })
+}
+
+// imported records that somebody sent the table of orders.
+func imported(t *testing.T, client *laraveltest.Client, source models.DataSource) {
+	t.Helper()
+	path, err := filepath.EvalSymlinks(*source.Database)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256([]byte(path))
+	if err := db.Table("upload_imports").Insert(client.Context(), db.Values{
+		"ulid": models.NewULID(client.Context()), "organization_id": source.OrganizationID, "table_name": "orders", "file_name": "orders.csv",
+		"file_hash": "x", "mode": "replace", "row_count": 3, "columns": "[]", "storage_fingerprint": hex.EncodeToString(sum[:]),
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// The file of uploads also keeps copies made from other sources, with every row in them.
+func TestCopiesInTheFileOfUploadsStayClosed(t *testing.T) {
+	client := tests.New(t, nil)
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	vic := tests.Join(t, client, "vic@example.com", models.Viewer, &ana.Organization)
+	source := uploads(t, client, ana, true)
 	fingerprint, err := rowaccess.Fingerprint(&source)
 	if err != nil {
 		t.Fatal(err)
@@ -281,13 +304,7 @@ func TestCopiesInTheFileOfUploadsStayClosed(t *testing.T) {
 		t.Error("a table that nobody imported was read")
 	}
 
-	path, err := filepath.EvalSymlinks(file)
-	must(err)
-	sum := sha256.Sum256([]byte(path))
-	must(db.Table("upload_imports").Insert(ctx, db.Values{
-		"ulid": "01hzzzzzzzzzzzzzzzzzzzzzzz", "organization_id": ana.Organization.ID, "table_name": "orders", "file_name": "orders.csv",
-		"file_hash": "x", "mode": "replace", "row_count": 3, "columns": "[]", "storage_fingerprint": hex.EncodeToString(sum[:]),
-	}))
+	imported(t, client, source)
 	if rows, err := read(t, client, vic, source); err != nil || len(rows) != 3 {
 		t.Error(rows, err)
 	}

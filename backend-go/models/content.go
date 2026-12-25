@@ -9,7 +9,17 @@ import (
 // Kind is a kind of content: what people star, pin and verify.
 type Kind string
 
-const DatasetKind Kind = "dataset"
+const (
+	DashboardKind  Kind = "dashboard"
+	WidgetKind     Kind = "widget"
+	DatasetKind    Kind = "dataset"
+	CollectionKind Kind = "collection"
+)
+
+var Kinds = []Kind{DashboardKind, WidgetKind, DatasetKind, CollectionKind}
+
+// Verifiable tells whether content of the kind can have the badge.
+func (k Kind) Verifiable() bool { return k == DashboardKind || k == DatasetKind }
 
 // Verification is the badge an administrator gives to content that can be trusted. It is
 // revoked when the content changes, until somebody looks again.
@@ -37,6 +47,8 @@ type VerificationEvent struct {
 	Note           *string   `json:"-"`
 	ActorID        *int64    `json:"-"`
 	OccurredAt     time.Time `json:"-"`
+
+	Actor *User `json:"-" model:"belongs_to"`
 }
 
 func (v *VerificationEvent) SetOrganization(id int64) { v.OrganizationID = id }

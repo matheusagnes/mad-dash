@@ -76,7 +76,7 @@ func Query(r *web.Request) *web.Response {
 			}
 		}
 	}
-	answer, err := services.From(r).Databases.Ask(r, source, question, sources.Origin{Name: "preview"})
+	answer, err := services.From(r).Databases.Ask(r, source, question, sources.Origin{Name: "preview"}, sources.Keep{})
 	if err != nil {
 		return web.Fail(err)
 	}

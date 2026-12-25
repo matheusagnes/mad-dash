@@ -1,0 +1,168 @@
+package boards
+
+import (
+	"context"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"fmt"
+	"net/http"
+
+	"go.laravel.com/db"
+	"go.laravel.com/model"
+
+	"app/api"
+	"app/engine/dashboard"
+	"app/engine/widget"
+	"app/models"
+	"app/tenant"
+)
+
+// Document is what a dashboard shows: its draft, or one of its versions. The layout, the
+// filters and the widgets all come from the same one.
+type Document struct {
+	dashboard.Board
+	Dashboard *models.Dashboard
+	version   *snapshot // nil for the draft
+}
+
+// snapshot is a dashboard as it was published. The access to a data source is not in it:
+// it is always the one of now.
+type snapshot struct {
+	Schema      int                       `json:"schema"`
+	Dashboard   frozenBoard               `json:"dashboard"`
+	Layout      jsontext.Value            `json:"layout"`
+	Filters     jsontext.Value            `json:"filters"`
+	Widgets     map[string]*frozenWidget  `json:"widgets"` // by ULID, as the others
+	Datasets    map[string]*frozenDataset `json:"datasets"`
+	DataSources map[string]frozenSource   `json:"dataSources"`
+}
+
+type frozenBoard struct {
+	Name        string  `json:"name"`
+	Description *string `json:"description"`
+}
+
+type frozenWidget struct {
+	Name       string         `json:"name"`
+	Kind       string         `json:"kind"`
+	Spec       jsontext.Value `json:"spec,omitzero"`
+	Dataset    *string        `json:"dataset"`
+	DataSource *string        `json:"dataSource"`
+}
+
+type frozenDataset struct {
+	Name       string         `json:"name"`
+	Definition jsontext.Value `json:"definition,omitzero"`
+	Version    int64          `json:"version"`
+}
+
+type frozenSource struct {
+	Name   string `json:"name"`
+	Engine string `json:"engine"`
+}
+
+// Open is what a member of the organization gets of a dashboard: the draft when an editor
+// asks for it or nothing was published, and otherwise what was.
+func Open(ctx context.Context, board *models.Dashboard, draft bool) (*Document, error) {
+	draft, err := dashboard.UsesDraft(tenant.Role(ctx).Includes(models.Editor), draft, board.PublishedVersionID != nil)
+	if err != nil {
+		return nil, err
+	}
+	if draft {
+		return Draft(board)
+	}
+	version, err := Versions(board).WhereEq("id", *board.PublishedVersionID).First(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	return At(board, &version)
+}
+
+// Draft is what the editors of a dashboard work on.
+func Draft(board *models.Dashboard) (*Document, error) {
+	return documentOf(board, nil, board.Layout, board.Filters)
+}
+
+// At is a dashboard at one of its versions.
+func At(board *models.Dashboard, version *models.DashboardVersion) (*Document, error) {
+	var stored snapshot
+	if err := json.Unmarshal([]byte(version.Snapshot), &stored); err != nil {
+		return nil, fmt.Errorf("the version %d of a dashboard: %w", version.ID, err)
+	}
+
+	return documentOf(board, &stored, string(stored.Layout), string(stored.Filters))
+}
+
+func documentOf(board *models.Dashboard, version *snapshot, layout, filters string) (*Document, error) {
+	document := &Document{Dashboard: board, version: version}
+	var err error
+	if document.Layout, err = layoutOf(layout); err != nil {
+		return nil, fmt.Errorf("the layout of the dashboard %d: %w", board.ID, err)
+	}
+	if document.Filters, err = filtersOf(filters); err != nil {
+		return nil, fmt.Errorf("the filters of the dashboard %d: %w", board.ID, err)
+	}
+
+	return document, nil
+}
+
+// Card finds a widget of the document. A widget that was deleted after a version was
+// published is still in it.
+func (d *Document) Card(ctx context.Context, ulid string) (*Card, error) {
+	if d.version == nil {
+		w, err := tenant.Query[models.Widget](ctx).WhereEq("ulid", ulid).First(ctx)
+		if err != nil {
+			return nil, err
+		}
+
+		return Live(ctx, &w)
+	}
+
+	frozen := d.version.Widgets[ulid]
+	if frozen == nil {
+		return nil, api.Fail(http.StatusNotFound, api.ResourceNotFound, "The widget is not part of the published dashboard version.")
+	}
+	w, err := tenant.WithTrash[models.Widget](ctx).WhereEq("ulid", ulid).First(ctx)
+	if err != nil {
+		return nil, err
+	}
+	card := &Card{Widget: &w, Kind: widget.Kind(frozen.Kind), Name: frozen.Name}
+	if frozen.DataSource != nil {
+		source, err := tenant.Query[models.DataSource](ctx).WhereEq("ulid", *frozen.DataSource).First(ctx)
+		if err != nil && !db.IsNotFound(err) {
+			return nil, err
+		}
+		if err == nil {
+			card.Source = &source
+		}
+	}
+	if frozen.Dataset != nil {
+		if card.Dataset, err = d.dataset(ctx, *frozen.Dataset); err != nil {
+			return nil, err
+		}
+	}
+
+	return card, card.open(string(frozen.Spec))
+}
+
+// dataset is a model with the definition it had.
+func (d *Document) dataset(ctx context.Context, ulid string) (*models.Dataset, error) {
+	frozen := d.version.Datasets[ulid]
+	if frozen == nil {
+		return nil, fmt.Errorf("the model %s is not in the version", ulid)
+	}
+	dataset, err := tenant.WithTrash[models.Dataset](ctx).WhereEq("ulid", ulid).First(ctx)
+	if err != nil && !db.IsNotFound(err) {
+		return nil, err
+	}
+	dataset.Definition, dataset.Version = string(frozen.Definition), frozen.Version
+	dataset.DefinitionHash, err = hash(frozen.Definition)
+
+	return &dataset, err
+}
+
+// Versions are the ones of a dashboard, which the caller found in the organization.
+func Versions(board *models.Dashboard) *model.Builder[models.DashboardVersion] {
+	return model.Query[models.DashboardVersion]().WhereEq("dashboard_id", board.ID)
+}

@@ -123,40 +123,63 @@ func (r *reader) field(object *phpjson.Map, at string) Field {
 
 	r.of = failure.Details("field", field.Name)
 	defer func() { r.of = nil }()
-	at += ".formatOptions"
 	value, _ := object.Get("formatOptions")
-	options := r.object(value, at)
-	field.FormatOptions = &FormatOptions{Currency: r.text(options, "currency", at+".currency")}
-	if given(options, "decimals") {
-		decimals, _ := options.Get("decimals")
+	field.FormatOptions = r.formatOptions(value, at+".formatOptions")
+
+	return field
+}
+
+// formatOptions is nil for an empty object.
+func (r *reader) formatOptions(value any, at string) *FormatOptions {
+	object := r.object(value, at)
+	options := &FormatOptions{Currency: r.text(object, "currency", at+".currency")}
+	if given(object, "decimals") {
+		decimals, _ := object.Get("decimals")
 		n, ok := decimals.(int64)
 		if !ok || n < 0 || n > maxDecimals {
 			n = -1 // refused by Check, as any other number out of range
 		}
-		whole := int(n)
-		field.FormatOptions.Decimals = &whole
+		options.Decimals = new(int(n))
 	}
-	if given(options, "compact") {
-		compact := r.flag(options, "compact", at+".compact")
-		field.FormatOptions.Compact = &compact
+	if given(object, "compact") {
+		options.Compact = new(r.flag(object, "compact", at+".compact"))
 	}
 
-	var unknown []any
+	unknown := []any{}
 	var names []string
-	for name := range options.All() {
+	for name := range object.All() {
 		if name != "currency" && name != "decimals" && name != "compact" {
 			unknown = append(unknown, name)
 			names = append(names, name)
 		}
 	}
-	if unknown != nil {
-		r.refuse(failure.Details("field", field.Name, "unknown", unknown), "%s has unknown keys: %s.", at, strings.Join(names, ", "))
+	if names != nil {
+		details := &phpjson.Map{}
+		if r.of != nil {
+			for key, value := range r.of.All() {
+				details.Set(key, value)
+			}
+		}
+		details.Set("unknown", unknown)
+		r.refuse(details, "%s has unknown keys: %s.", at, strings.Join(names, ", "))
 	}
-	if options.Len() == 0 {
-		field.FormatOptions = nil
+	if object.Len() == 0 {
+		return nil
 	}
 
-	return field
+	return options
+}
+
+// ParseFormatOptions reads the options of something that is not a field of a model, and
+// checks them for its semantic type.
+func ParseFormatOptions(value any, semanticType string) (*FormatOptions, error) {
+	r := &reader{}
+	options := r.formatOptions(value, "formatOptions")
+	if r.err != nil || options == nil {
+		return nil, r.err
+	}
+
+	return options, checkOptions(options, semanticType, "formatOptions", nil, nil)
 }
 
 func (r *reader) metric(object *phpjson.Map, at string) Metric {

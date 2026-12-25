@@ -99,6 +99,9 @@ func NewPivot(plan *pivot.Plan, rows [][]any, title string, emit []widget.Emit, 
 	return block, nil, nil
 }
 
+// TooManyCells refuses the answer of a pivot that did not come whole.
+func TooManyCells(limit int) error { return tooLarge("cells", limit+1, limit) }
+
 func tooLarge(axis string, count, limit int) error {
 	return failure.New(failure.PivotTooLarge, "The pivot result exceeds the configured size limits.",
 		failure.Details("axis", axis, "count", count, "max", limit, "hint", "Add a filter or remove a row/column dimension."))

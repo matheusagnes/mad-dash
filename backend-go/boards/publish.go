@@ -1,0 +1,261 @@
+package boards
+
+import (
+	"cmp"
+	"context"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"fmt"
+	"maps"
+	"slices"
+
+	"go.laravel.com/date"
+	"go.laravel.com/db"
+	"go.laravel.com/model"
+
+	"app/content"
+	"app/engine/dashboard"
+	"app/engine/widget"
+	"app/models"
+	"app/tenant"
+)
+
+// Publish makes a version of the draft for everybody to see. When it is the same as the
+// last version, that one is given again.
+func Publish(ctx context.Context, board *models.Dashboard, notes *string) (version *models.DashboardVersion, again bool, err error) {
+	err = alone(ctx, board, func(ctx context.Context, last *models.DashboardVersion) error {
+		stored, err := freeze(ctx, board)
+		if err != nil {
+			return err
+		}
+		sum, err := hash(stored)
+		if err != nil {
+			return err
+		}
+		if last != nil && last.ContentHash == sum {
+			version, again = last, true
+			if board.PublishedVersionID != nil && *board.PublishedVersionID == last.ID {
+				return nil
+			}
+
+			return show(ctx, board, last, nil)
+		}
+		version = &models.DashboardVersion{Snapshot: string(stored), ContentHash: sum, Source: "publish", Notes: notes}
+
+		return add(ctx, board, last, version, nil)
+	})
+
+	return version, again, err
+}
+
+// Rollback publishes an old version again, as a new one, and puts it in the draft.
+func Rollback(ctx context.Context, board *models.Dashboard, number int64) (*models.DashboardVersion, error) {
+	version := &models.DashboardVersion{Source: "rollback"}
+	err := alone(ctx, board, func(ctx context.Context, last *models.DashboardVersion) error {
+		old, err := Versions(board).WhereEq("version", number).First(ctx)
+		if err != nil {
+			return err
+		}
+		document, err := At(board, &old)
+		if err != nil {
+			return err
+		}
+		edited := *board
+		if err := Arrange(&edited, &document.Layout, document.Filters); err != nil {
+			return err
+		}
+		version.Snapshot, version.ContentHash = old.Snapshot, old.ContentHash
+		version.Notes = new(fmt.Sprintf("rollback to v%d", old.Version))
+
+		return add(ctx, board, last, version, db.Values{
+			"layout_json": edited.Layout, "filters_json": edited.Filters, "draft_updated_at": date.Now(ctx),
+		})
+	})
+
+	return version, err
+}
+
+// alone makes the ones who publish a dashboard at the same time wait for each other. Last
+// is nil when there is no version.
+func alone(ctx context.Context, board *models.Dashboard, fn func(ctx context.Context, last *models.DashboardVersion) error) error {
+	return db.Transaction(ctx, func(ctx context.Context) error {
+		now, err := tenant.Query[models.Dashboard](ctx).WhereEq("id", board.ID).LockForUpdate().First(ctx)
+		if err != nil {
+			return err
+		}
+		*board = now
+		last, err := Versions(board).OrderByDesc("version").First(ctx)
+		if db.IsNotFound(err) {
+			return fn(ctx, nil)
+		}
+		if err != nil {
+			return err
+		}
+
+		return fn(ctx, &last)
+	})
+}
+
+func add(ctx context.Context, board *models.Dashboard, last, version *models.DashboardVersion, changes db.Values) error {
+	version.DashboardID, version.Version, version.CreatedBy = board.ID, 1, tenant.Author(ctx)
+	if last != nil {
+		version.Version = last.Version + 1
+	}
+	if err := model.Create(ctx, version); err != nil {
+		return err
+	}
+
+	return show(ctx, board, version, changes)
+}
+
+// show points the dashboard to a version. Whoever gave it the badge of verified looked at
+// another one.
+func show(ctx context.Context, board *models.Dashboard, version *models.DashboardVersion, changes db.Values) error {
+	values, err := content.Revoke(ctx, models.DashboardKind, board.ID, board.Verification, "dashboard_published")
+	if err != nil {
+		return err
+	}
+	if values == nil {
+		values = db.Values{}
+	}
+	maps.Copy(values, changes)
+	values["published_version_id"], values["published_at"] = version.ID, date.Now(ctx)
+
+	return model.Update(ctx, board, values)
+}
+
+// freeze writes the snapshot of the draft, or tells all that is wrong with it.
+func freeze(ctx context.Context, board *models.Dashboard) ([]byte, error) {
+	document, err := Draft(board)
+	if err != nil {
+		return nil, err
+	}
+	frozen := snapshot{
+		Schema: 1, Dashboard: frozenBoard{board.Name, board.Description},
+		Layout: jsontext.Value(board.Layout), Filters: jsontext.Value(board.Filters),
+		Widgets: map[string]*frozenWidget{}, Datasets: map[string]*frozenDataset{}, DataSources: map[string]frozenSource{},
+	}
+	found, err := tenant.Query[models.Widget](ctx).WhereIn("ulid", document.Layout.Widgets()).Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	widgets := map[string]*models.Widget{}
+	for i := range found {
+		widgets[found[i].ULID] = &found[i]
+	}
+
+	var issues []Issue
+	for _, item := range document.Layout.Items {
+		if item.Card == nil {
+			continue
+		}
+		w := widgets[item.Card.Widget]
+		if w == nil {
+			issues = append(issues, unknownWidget(item.Card.Widget))
+
+			continue
+		}
+		card, err := read(ctx, w)
+		if err != nil {
+			return nil, err
+		}
+		wrong, err := problems(document.Filters, item.Card.Bindings, card)
+		if err != nil {
+			return nil, err
+		}
+		issues = append(issues, wrong...)
+		if wrong == nil {
+			frozen.keep(card)
+		}
+	}
+	for i := range document.Filters {
+		filter := &document.Filters[i]
+		if filter.Source == nil {
+			continue
+		}
+		exists, err := tenant.Query[models.Dataset](ctx).WhereEq("ulid", filter.Source.Dataset).Exists(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if !exists {
+			issues = append(issues, Issue{
+				Code: "filter.unknown_options_dataset", Filter: filter.Key, Dataset: filter.Source.Dataset,
+				Message: fmt.Sprintf("Filter `%s` sources options from dataset `%s`, which does not exist.", filter.Key, filter.Source.Dataset),
+			})
+		}
+	}
+	if issues != nil {
+		return nil, refused("The dashboard draft has problems that block publishing.", issues)
+	}
+
+	return json.Marshal(frozen, json.Deterministic(true))
+}
+
+func (s *snapshot) keep(card *Card) {
+	kept := &frozenWidget{
+		Name: card.Name, Kind: string(card.Kind), Spec: jsontext.Value(card.Widget.Spec), DataSource: &card.Source.ULID,
+	}
+	s.DataSources[card.Source.ULID] = frozenSource{card.Source.Name, card.Source.Engine}
+	if dataset := card.Dataset; dataset != nil {
+		kept.Dataset = &dataset.ULID
+		s.Datasets[dataset.ULID] = &frozenDataset{dataset.Name, jsontext.Value(dataset.Definition), dataset.Version}
+	}
+	s.Widgets[card.Widget.ULID] = kept
+}
+
+// problems are what would make a card fail in front of who reads it.
+func problems(filters []dashboard.Filter, bindings map[string]dashboard.Binding, card *Card) ([]Issue, error) {
+	ulid, named := card.Widget.ULID, "`"+card.Name+"`"
+	switch {
+	case card.Dataset == nil && card.Kind != widget.SQL:
+		return []Issue{{Code: "widget.missing_dataset", Widget: ulid, Message: "Widget " + named + " has no dataset — it cannot be published."}}, nil
+	case card.Source == nil:
+		return []Issue{{Code: "widget.missing_data_source", Widget: ulid, Message: "Widget " + named + " has no data source — it cannot be published."}}, nil
+	}
+	if err := card.open(card.Widget.Spec); err != nil {
+		return nil, fmt.Errorf("the widget %d: %w", card.Widget.ID, err)
+	}
+
+	var issues []Issue
+	params := card.reach().Params
+	for _, key := range slices.Sorted(maps.Keys(bindings)) {
+		binding := bindings[key]
+		if !slices.ContainsFunc(filters, func(f dashboard.Filter) bool { return f.Key == key }) {
+			issues = append(issues, Issue{
+				Code: "binding.unknown_filter", Widget: ulid, Filter: key,
+				Message: "Binding references filter `" + key + "`, which is not declared on the dashboard.",
+			})
+		}
+		if binding.Target != dashboard.ToParam {
+			continue
+		}
+		param := cmp.Or(binding.Param, key)
+		if _, declared := params[param]; !declared {
+			issues = append(issues, Issue{
+				Code: "binding.unknown_param", Widget: ulid, Param: param,
+				Message: "Binding targets param `" + param + "`, which widget " + named + " does not declare.",
+			})
+		}
+	}
+
+	return issues, nil
+}
+
+// Summary is what a version tells to who compares it with another one. The definitions of
+// the models are most of its size, and stay out. Only editors read what the widgets ask.
+func Summary(ctx context.Context, version *models.DashboardVersion) (any, error) {
+	var stored snapshot
+	if err := json.Unmarshal([]byte(version.Snapshot), &stored); err != nil {
+		return nil, fmt.Errorf("the version %d of a dashboard: %w", version.ID, err)
+	}
+	for _, dataset := range stored.Datasets {
+		dataset.Definition = nil
+	}
+	if !tenant.Role(ctx).Includes(models.Editor) {
+		for _, w := range stored.Widgets {
+			w.Spec = nil
+		}
+	}
+
+	return stored, nil
+}

@@ -51,11 +51,26 @@ func (ThrottleSchemas) Handle(r *web.Request, next web.Next) *web.Response {
 		Handle(r, next)
 }
 
+// ThrottleSearches has room for somebody typing.
+type ThrottleSearches struct{}
+
+func (ThrottleSearches) Handle(r *web.Request, next web.Next) *web.Response {
+	return middleware.ThrottlePerMinute(30).WithBucket("md-search").Handle(r, next)
+}
+
 // ThrottleQueries is for what somebody runs by hand.
 type ThrottleQueries struct{}
 
 func (ThrottleQueries) Handle(r *web.Request, next web.Next) *web.Response {
 	return middleware.ThrottlePerMinute(60).WithBucket("md-query").Handle(r, next)
+}
+
+// ThrottleRenders has room for opening many dashboards: each card is one request, and most
+// answers were kept.
+type ThrottleRenders struct{}
+
+func (ThrottleRenders) Handle(r *web.Request, next web.Next) *web.Response {
+	return middleware.ThrottlePerMinute(300).WithBucket("md-render").Handle(r, next)
 }
 
 // ThrottleDirectories has room for a whole directory in a few minutes. It counts before

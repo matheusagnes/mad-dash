@@ -207,7 +207,7 @@ func Update(r *web.Request) *web.Response {
 	}
 	err = db.Transaction(r, func(ctx context.Context) error {
 		// Two administrators saving at once, or one saving while people change.
-		if _, err := model.Query[models.Organization]().WhereEq("id", tenant.Organization(ctx).ID).LockForUpdate().First(ctx); err != nil {
+		if err := tenant.Lock(ctx); err != nil {
 			return err
 		}
 		if err := proposed.unchanged(ctx); err != nil {
@@ -305,7 +305,7 @@ func Preview(r *web.Request) *web.Response {
 		if rule.Schema != nil {
 			name = *rule.Schema + "." + name
 		}
-		shown, err = databases.Read(r, proposed.source, sources.Origin{Name: "policy_preview"}, 0,
+		shown, err = databases.Read(r, proposed.source, sources.Origin{Name: "policy_preview"}, sources.Keep{},
 			func(*sqlgen.RowScope) (*sqlgen.Query, error) {
 				return sqlgen.Preview(scope, name, proposed.source.Engine, previewRows)
 			})

@@ -249,8 +249,8 @@ Sem isso não há como saber se o Go está certo.
 | ID | Item | Esforço | Pronto quando |
 |---|---|---|---|
 | GO-030 | **Feito em 25/12/2026.** Widgets, blocos, pivô, formatos, metas. Diferenças do PHP que aparecem na tela: barra e fatia sem rótulo são desenhadas com o valor, e as colunas do pivô saem em ordem | GG | Blocos iguais às referências |
-| GO-031 | Cache, materialização e rollups. As respostas guardadas nasceram no GO-045: a chave é a conexão e a consulta já escrita, com as linhas permitidas, então não há o que invalidar. Faltam a política de validade, uma só consulta para pedidos iguais ao mesmo tempo, as cópias e os resumos. Mudar ou apagar um modelo tem de apagar a tabela da cópia; hoje só o registro dela é limpo | G | Contrato passa; a cópia responde igual à fonte |
-| GO-032 | Render de dashboard com widgets em paralelo e limite por fonte | M | Ganho medido contra o GO-004 |
+| GO-031 | Cache, materialização e rollups. As respostas guardadas nasceram no GO-045: a chave é a conexão e a consulta já escrita, com as linhas permitidas, então não há o que invalidar. A validade de cada resposta (do widget, do painel, da fonte ou da organização) e uma só consulta para pedidos iguais ao mesmo tempo vieram com o GO-032. Faltam as rotas da política, as cópias e os resumos. Mudar ou apagar um modelo tem de apagar a tabela da cópia; hoje só o registro dela é limpo | G | Contrato passa; a cópia responde igual à fonte |
+| GO-032 | **Feito em 25/12/2026**, menos a medida contra o GO-004. O navegador pede cada cartão, e os pedidos correm em paralelo; perguntas iguais dividem uma consulta, e cada fonte tem o seu limite de conexões | M | Ganho medido contra o GO-004 |
 | GO-033 | **Feito em 25/12/2026**, menos em SQL Server, BigQuery e Snowflake reais, em que só o texto do SQL foi conferido. Filtro de data segue o fuso da organização, como os baldes de dia, semana e mês já seguiam. No PHP o filtro compara em UTC, e a venda das 22h cai num dia no gráfico e em outro no filtro | P | O total filtrado de um dia é igual à barra daquele dia, nos sete bancos |
 
 Depois da fase 3, os planos de data lake e de conectores podem andar em paralelo com o resto.
@@ -262,8 +262,8 @@ Depois da fase 3, os planos de data lake e de conectores podem andar em paralelo
 | GO-040 | ✅ Fontes de dados: cadastro, teste de conexão, esquema, consulta digitada, quem tem acesso | G |
 | GO-045 | ✅ Modelos, prévia, valores de campo e trechos de SQL | G |
 | GO-046 | ✅ Modelos como código: rotas, gravação tudo ou nada e os comandos `mad-dash:export`, `import` e `validate`. No PHP, quem não podia ver uma conexão restrita baixava os modelos dela no arquivo | M |
-| GO-041 | Dashboards, rascunho, publicação, versões, coleções, governança, lixeira | G |
-| GO-042 | Browse, X-ray, metadados, busca, linhagem, linhas do tempo | G |
+| GO-041 | Dashboards, rascunho, publicação, versões, coleções, governança e compartilhamento: ✅. Falta a lixeira. No PHP, ler as versões e o compartilhamento de um painel não olhava se a pessoa podia ver a pasta dele, e o detalhe de uma versão mostrava o SQL dos widgets a quem só lê | G |
+| GO-042 | Linhas do tempo, metadados e a parte de browse que não grava: ✅. Faltam X-ray, kits, busca e linhagem | G |
 | GO-043 | Uploads, kits, pacotes de solução, onboarding, demonstração (com o limite de memória das consultas digitadas nela: o de tempo, 3 s, já existe) | G |
 | GO-044 | ✅ Acesso por grupo e por linha, menos o inventário do que cada fonte protegida alcança, que precisa dos painéis (GO-041) | G |
 

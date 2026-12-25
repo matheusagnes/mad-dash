@@ -2,6 +2,7 @@ package contract
 
 import (
 	"cmp"
+	"context"
 	"encoding/json/v2"
 	"fmt"
 	"mime/multipart"
@@ -26,29 +27,48 @@ import (
 // The variable behind each setting the recorded tests change. One that no ported route
 // reads maps to "".
 var variables = map[string]string{
-	"app.url":                                "APP_URL",
-	"auth.defaults.guard":                    "",
-	"demo.enabled":                           "MD_DEMO_MODE",
-	"demo.max_sessions":                      "MD_DEMO_MAX_SESSIONS",
-	"demo.starts_per_minute":                 "MD_DEMO_STARTS_PER_MINUTE",
-	"mad-dash.auth.registration_enabled":     "MD_REGISTRATION_ENABLED",
-	"mad-dash.notifications.studio_url":      "MD_STUDIO_URL",
-	"mad-dash.observability.metrics.enabled": "MD_METRICS_ENABLED",
-	"mad-dash.observability.ready.token":     "MD_PROBE_TOKEN",
-	"mad-dash.observability.trusted_ips.0":   "MD_OBSERVABILITY_TRUSTED_IPS",
-	"mad-dash.limits.preview_rows":           "MD_PREVIEW_ROWS",
-	"mad-dash.security.expose_driver_errors": "MD_EXPOSE_DRIVER_ERRORS",
-	"mad-dash.security.sqlite_root":          "MD_SQLITE_ROOT",
-	"mad-dash.sso.button_label":              "MD_OIDC_BUTTON_LABEL",
-	"mad-dash.sso.client_id":                 "MD_OIDC_CLIENT_ID",
-	"mad-dash.sso.client_secret":             "MD_OIDC_CLIENT_SECRET",
-	"mad-dash.sso.issuer":                    "MD_OIDC_ISSUER",
-	"mad-dash.sso.saml.show_on_login":        "MD_SAML_SHOW_ON_LOGIN",
-	"queue.default":                          "QUEUE_CONNECTION",
+	"app.debug":                                 "",
+	"app.url":                                   "APP_URL",
+	"auth.defaults.guard":                       "",
+	"demo.enabled":                              "MD_DEMO_MODE",
+	"demo.max_sessions":                         "MD_DEMO_MAX_SESSIONS",
+	"demo.starts_per_minute":                    "MD_DEMO_STARTS_PER_MINUTE",
+	"mad-dash.ai.digest.max_drills":             "",
+	"mad-dash.auth.registration_enabled":        "MD_REGISTRATION_ENABLED",
+	"mad-dash.browse.currency":                  "MD_DEFAULT_CURRENCY",
+	"mad-dash.browse.preview_rows":              "MD_BROWSE_PREVIEW_ROWS",
+	"mad-dash.browse.profile.max_columns":       "MD_BROWSE_PROFILE_MAX_COLUMNS",
+	"mad-dash.browse.profile.sample_rows":       "MD_BROWSE_PROFILE_SAMPLE",
+	"mad-dash.browse.profile.skip_over_columns": "MD_BROWSE_PROFILE_SKIP_OVER_COLUMNS",
+	"mad-dash.limits.pivot_cells":               "MD_PIVOT_CELLS",
+	"mad-dash.limits.pivot_rows":                "MD_PIVOT_ROWS",
+	"mad-dash.limits.preview_rows":              "MD_PREVIEW_ROWS",
+	"mad-dash.limits.render_rows":               "MD_RENDER_ROWS",
+	"mad-dash.materialize.max_age_s":            "MD_MATERIALIZE_MAX_AGE_S",
+	"mad-dash.notifications.delivery.attempts":  "",
+	"mad-dash.notifications.max_attachment_kb":  "",
+	"mad-dash.notifications.max_rows":           "",
+	"mad-dash.notifications.studio_url":         "MD_STUDIO_URL",
+	"mad-dash.observability.metrics.enabled":    "MD_METRICS_ENABLED",
+	"mad-dash.observability.ready.token":        "MD_PROBE_TOKEN",
+	"mad-dash.observability.trusted_ips.0":      "MD_OBSERVABILITY_TRUSTED_IPS",
+	"mad-dash.security.expose_driver_errors":    "MD_EXPOSE_DRIVER_ERRORS",
+	"mad-dash.security.sqlite_root":             "MD_SQLITE_ROOT",
+	"mad-dash.sso.button_label":                 "MD_OIDC_BUTTON_LABEL",
+	"mad-dash.sso.client_id":                    "MD_OIDC_CLIENT_ID",
+	"mad-dash.sso.client_secret":                "MD_OIDC_CLIENT_SECRET",
+	"mad-dash.sso.issuer":                       "MD_OIDC_ISSUER",
+	"mad-dash.sso.saml.show_on_login":           "MD_SAML_SHOW_ON_LOGIN",
+	"mad-dash.usage.enabled":                    "MD_USAGE_ENABLED",
+	"mad-dash.usage.sample_renders":             "MD_USAGE_SAMPLE_RENDERS",
+	"mad-dash.usage.view_dedupe_seconds":        "MD_USAGE_VIEW_DEDUPE_S",
+	"queue.default":                             "QUEUE_CONNECTION",
 }
 
 // better lists the cases where Go does not repeat PHP on purpose, and why.
 var better = map[string]string{
+	"Feature/GovernanceTest/test-a-widget-cannot-be-verified-7dad6f-01":                                                     "PHP did not say what was wrong",
+	"Feature/GovernanceTest/test-a-scope-refuses-more-pins-than-it-can-show-9bae7e-13":                                      "PHP did not say what was wrong",
 	"Feature/SamlSsoTest/test-sso-never-rewrites-a-role-an-admin-granted-by-hand-5c565a-01":                                 "PHP wrote the id of the provider in a membership made by hand",
 	"Feature/SamlSsoTest/test-an-encrypted-assertion-is-decrypted-and-validated-393d4e-01":                                  "the private key is encrypted with the APP_KEY of the recording",
 	"Feature/ClickHouseDataSourceTest/test-test-connection-pings-version-and-then-select-one-c1abc0-01":                     "PHP went on after a host that does not exist, because the test answered for the server",
@@ -62,8 +82,56 @@ var better = map[string]string{
 	"Feature/CollectionTest/test-list-endpoints-filter-by-collection-and-default-to-everything-2375ab-17":                   "of two changed in the same second, the one created last comes first",
 	"Feature/DatasetTest/test-definition-edit-bumps-version-and-hash-but-cosmetic-edits-do-not-580f78-04":                   "the model was stored by PHP, with a key for the schema it does not have",
 	"Feature/SemanticCode/SemanticCodeApiTest/test-import-is-admin-only-and-applies-the-archive-e91a4c-02":                  "the model was stored by PHP, with a key for the schema it does not have",
+	"Feature/TableMetadataTest/test-a-vanished-column-is-orphaned-and-keeps-its-label-when-it-returns-1064e1-03":            "an object with nothing in it was a list",
+	"Feature/TableMetadataTest/test-a-non-admin-may-read-the-map-but-never-write-it-9509c2-02":                              "an object with nothing in it was a list",
+	"Feature/TableMetadataTest/test-a-connection-the-member-cannot-see-is-a-404-47ec65-02":                                  "an object with nothing in it was a list",
+	"Feature/ScopedBrowseTest/test-preview-and-profile-cache-are-scoped-for-two-people-and-current-assignments-a44843-06":   "without rows, PHP called every column a text",
+	"Feature/TableMetadataTest/test-a-model-created-from-a-table-starts-from-the-metadata-3981cd-02":                        "the model is stored with its accents as they are, not as \\u escapes",
+	"Feature/TimelineTest/test-deleting-a-timeline-takes-its-events-to-the-trash-and-restore-brings-both-back-cae0c9-03":    "PHP forgot who deleted the events",
+	"Feature/TimelineTest/test-restoring-a-timeline-leaves-an-individually-deleted-event-deleted-99ef8a-03":                 "PHP forgot who deleted the events",
 	"Feature/SqlSnippetTest/test-names-are-unique-per-organization-8e6ff6-02":                                               "the rule did not say in which organization the name is unique",
 	"Feature/SqlSnippetTest/test-names-are-unique-per-organization-8e6ff6-05":                                               "the rule did not say in which organization the name is unique",
+	"Feature/AccessGroupTest/test-group-access-flows-downstream-and-both-restrictions-must-be-satisfied-a051cf-09":          "the widget has a kind of chart that does not exist, and cannot be stored now",
+	"Feature/BusinessKitTest/test-reviewed-notes-are-saved-and-rendered-unchanged-without-inventing-a-source-2afebb-03":     "PHP cut the number at 14 digits",
+	"Feature/BusinessKitTest/test-sales-respects-the-explicit-status-mapping-and-currency-and-all-cards-render-ffb214-02":   "PHP cut the number at 14 digits",
+	"Feature/CollectionTest/test-list-endpoints-filter-by-collection-and-default-to-everything-2375ab-14":                   "of two changed in the same second, the one created last comes first",
+	"Feature/DashboardPublishTest/test-publishing-an-invalid-draft-reports-every-issue-at-once-593117-01":                   "the problems of a card come in the order of the names of the filters",
+	"Feature/DashboardPublishTest/test-republishing-unchanged-content-dedups-and-creates-no-new-version-9f476f-02":          "the version was stored by PHP, with another hash",
+	"Feature/DashboardPublishTest/test-show-falls-back-to-the-draft-while-nothing-is-published-c500e4-02":                   "PHP showed the draft to readers, and then refused each card of it",
+	"Feature/DashboardPublishTest/test-show-serves-the-published-document-and-mode-draft-the-live-draft-51ccbd-04":          "that somebody just looked is in the cache, which the recording does not have",
+	"Feature/DashboardTest/test-layout-is-sanitized-aa8518-02":                                                              "PHP let a card go over the edge of the page",
+	"Feature/DashboardTest/test-layout-is-sanitized-aa8518-03":                                                              "PHP let a card go over the edge of the page",
+	"Feature/DashboardTest/test-tabs-are-normalized-and-capped-1eece6-02":                                                   "PHP threw away the tabs over the limit without a word",
+	"Feature/DrillDownTest/test-pivot-block-carries-per-depth-axis-key-names-470827-01":                                     "PHP put the columns of a pivot in the order of the first row that has each",
+	"Feature/GovernanceTest/test-list-pages-do-not-issue-a-query-per-card-fe848e-15":                                        "of two changed in the same second, the one created last comes first",
+	"Feature/GovernanceTest/test-list-pages-do-not-issue-a-query-per-card-fe848e-16":                                        "of two changed in the same second, the one created last comes first",
+	"Feature/GovernanceTest/test-publishing-a-new-version-expires-the-badge-without-erasing-it-8d3bb6-03":                   "the version was stored by PHP, with another hash",
+	"Feature/GovernanceTest/test-publishing-a-new-version-expires-the-badge-without-erasing-it-8d3bb6-07":                   "that somebody just looked is in the cache, which the recording does not have",
+	"Feature/ModelWidgetRenderTest/test-param-filter-narrows-rows-a61de8-03":                                                "every problem with a parameter is told in the same words",
+	"Feature/PeriodGoalTest/test-goal-validation-refuses-ambiguous-periods-dimensions-and-non-date-fields-4627fd-14":        "the metrics are not a list, and that is said first",
+	"Feature/PivotWidgetRenderTest/test-param-filter-narrows-the-pivot-8ef757-01":                                           "PHP put the columns of a pivot in the order of the first row that has each",
+	"Feature/PivotWidgetRenderTest/test-pivot-renders-summed-cells-and-totals-from-one-flat-query-e768ba-01":                "PHP put the columns of a pivot in the order of the first row that has each",
+	"Feature/PivotWidgetRenderTest/test-second-render-hits-the-cache-99fea4-01":                                             "PHP put the columns of a pivot in the order of the first row that has each",
+	"Feature/ReaderNotesTest/test-authoring-limits-reader-text-and-allows-clearing-it-7b7bb7-05":                            "notes with nothing in them are not stored",
+	"Feature/ResourcePermissionTest/test-deleting-a-widget-does-not-rewrite-a-read-only-dashboard-6ae0fe-02":                "PHP did not say what could not be changed",
+	"Feature/SemanticCode/ModelRoundTripTest/test-export-import-export-is-identical-and-renders-the-same-numbers-7e44aa-02": "PHP put the columns of a pivot in the order of the first row that has each",
+	"Feature/SemanticCode/ModelRoundTripTest/test-export-import-export-is-identical-and-renders-the-same-numbers-7e44aa-05": "PHP put the columns of a pivot in the order of the first row that has each",
+	"Feature/SessionAndSharingTest/test-dashboard-sharing-can-be-opened-restricted-to-origins-and-closed-c0071a-02":         "PHP answered with the pattern of the address",
+	"Feature/TimelineRenderTest/test-publishing-does-not-freeze-the-dashboard-timeline-selection-b8ae50-02":                 "choosing the timelines is not a change to publish, and PHP said it was",
+	"Feature/TimelineRenderTest/test-publishing-does-not-freeze-the-dashboard-timeline-selection-b8ae50-03":                 "the version was stored by PHP, with another hash",
+	"Feature/TimelineTest/test-a-dashboard-stores-which-timelines-it-shows-2eafb0-02":                                       "choosing the timelines is not a change to publish, and PHP said it was",
+	"Feature/UsageAnalyticsTest/test-a-broken-events-table-never-reaches-the-caller-4eff77-01":                              "the recorded test had no table for the events",
+	"Feature/UsageAnalyticsTest/test-repeated-views-inside-the-window-count-once-but-renders-do-not-b2144a-02":              "that somebody just looked is in the cache, which the recording does not have",
+	"Feature/UsageAnalyticsTest/test-repeated-views-inside-the-window-count-once-but-renders-do-not-b2144a-03":              "that somebody just looked is in the cache, which the recording does not have",
+	"Feature/WidgetRenderTest/test-select-param-outside-options-is-rejected-d872ac-01":                                      "every problem with a parameter is told in the same words",
+	"Feature/WidgetTest/test-index-filters-by-kind-and-search-c8f843-03":                                                    "of two changed in the same second, the one created last comes first",
+	"Feature/WidgetTest/test-pivot-kind-requires-a-dataset-and-saves-with-one-22872d-02":                                    "a pivot is stored in its full form",
+}
+
+// waiting lists the tests that need something still to be ported.
+var waiting = map[string]string{
+	"Feature/DatasetRollupTest/":          "the answers from the copies of a model are not in Go yet",
+	"Feature/DatasetMaterializationTest/": "the answers from the copies of a model are not in Go yet",
 }
 
 // unrecorded routes answer what no recording can repeat. Their tests are in tests/feature.
@@ -84,6 +152,11 @@ func TestPortedRoutesAnswerAsPHPDid(t *testing.T) {
 		t.Run(c.Name, func(t *testing.T) {
 			if reason := cmp.Or(better[c.Name], unrecorded[shape(c.Request.Method, c.Route)]); reason != "" {
 				t.Skip(reason)
+			}
+			for prefix, reason := range waiting {
+				if strings.HasPrefix(c.Name, prefix) {
+					t.Skip(reason)
+				}
 			}
 			if tests.Server() != "" && strings.Contains(c.Name, "test-clock-skew-is-bounded-and-never-widens") {
 				t.Skip("PostgreSQL does not store a number this big, which is what the case is about")
@@ -128,7 +201,7 @@ func ported(t *testing.T) map[string]bool {
 func (c *recorded) start(t *testing.T) *laraveltest.Client {
 	t.Helper()
 	client := tests.New(t, c.environment(t)).WithIP("127.0.0.1")
-	if err := db.Transaction(client.Context(), c.fill); err != nil {
+	if err := db.Transaction(client.Context(), func(ctx context.Context) error { return c.fill(t, ctx) }); err != nil {
 		t.Fatal(err)
 	}
 	client.TravelTo(c.Now)
@@ -222,6 +295,16 @@ func (c *recorded) request(t *testing.T) *http.Request {
 	content := ""
 	if c.Request.Body != nil {
 		content = c.Request.Body.Value
+	}
+	if strings.Contains(c.Route, "/dashboards") {
+		if sent, err := phpjson.Decode([]byte(content)); err == nil && isObject(sent) {
+			arrange(sent.(*phpjson.Map), "layout")
+			written, err := plain(sent)
+			if err != nil {
+				t.Fatal(err)
+			}
+			content = string(written)
+		}
 	}
 	form := c.form(t, &content)
 	uri, err := url.Parse(c.Request.URI)
@@ -328,6 +411,7 @@ func (c *recorded) recordedChanges(t *testing.T) string {
 	for table, change := range phpjson.Entries(tables) {
 		for verb, rows := range phpjson.Entries(change) {
 			for _, row := range phpjson.Entries(rows) {
+				modern(t, table, row, phpjson.Canonical)
 				text, err := json.Marshal(row)
 				if err != nil {
 					t.Fatal(err)

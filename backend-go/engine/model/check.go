@@ -46,6 +46,21 @@ var meanings = []struct {
 	{"country", String}, {"url", String}, {"email", String}, {"identifier", String},
 }
 
+// Currencies are the ones an amount may be shown in.
+func Currencies() []string { return slices.Clone(currencies) }
+
+// Meanings are the semantic types a field of the type may have, or all of them for "".
+func Meanings(of FieldType) []string {
+	names := []string{}
+	for _, meaning := range meanings {
+		if of == "" || meaning.of == of {
+			names = append(names, meaning.name)
+		}
+	}
+
+	return names
+}
+
 // Checked is a definition that follows every rule below, with its parts by name.
 type Checked struct {
 	Definition  Definition
@@ -340,20 +355,25 @@ func meaning(i int, field *Field, details *phpjson.Map) error {
 	if options == nil {
 		return nil
 	}
-	if of != Number {
-		return invalid(details, `fields[%d].formatOptions does not apply to semanticType "%s".`, i, field.SemanticType)
+	return checkOptions(options, field.SemanticType, fmt.Sprintf("fields[%d].formatOptions", i), details, failure.Details("field", field.Name))
+}
+
+// checkOptions takes the details of an option that does not go with the type, and of one
+// that is wrong by itself.
+func checkOptions(options *FormatOptions, semanticType, at string, mismatch, wrong *phpjson.Map) error {
+	if !slices.Contains(Meanings(Number), semanticType) {
+		return invalid(mismatch, `%s does not apply to semanticType "%s".`, at, semanticType)
 	}
 	if options.Currency != "" {
-		if field.SemanticType != "currency" {
-			return invalid(details, `fields[%d].formatOptions.currency requires semanticType "currency".`, i)
+		if semanticType != "currency" {
+			return invalid(mismatch, `%s.currency requires semanticType "currency".`, at)
 		}
-		if err := oneOf(currencies, options.Currency, failure.Details("field", field.Name), "fields[%d].formatOptions.currency", i); err != nil {
+		if err := oneOf(currencies, options.Currency, wrong, "%s.currency", at); err != nil {
 			return err
 		}
 	}
 	if options.Decimals != nil && (*options.Decimals < 0 || *options.Decimals > maxDecimals) {
-		return invalid(failure.Details("field", field.Name),
-			"fields[%d].formatOptions.decimals must be an integer between 0 and %d.", i, maxDecimals)
+		return invalid(wrong, "%s.decimals must be an integer between 0 and %d.", at, maxDecimals)
 	}
 
 	return nil

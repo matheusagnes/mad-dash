@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
+	"app/content"
 	"app/engine/failure"
 	"app/engine/model"
 	"app/engine/phpjson"
@@ -54,7 +55,7 @@ func Probe(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	source, err := sourceOf(r, may, data.String("dataSourceUlid"))
+	source, err := content.Find[models.DataSource](r, may, data.String("dataSourceUlid"))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -66,7 +67,7 @@ func Probe(r *web.Request) *web.Response {
 
 	// More rows than are shown, because in SQLite the type of a column comes from them.
 	question := sources.Question{SQL: data.String("sql"), Values: defaults, Limit: services.From(r).Settings.PreviewRows}
-	answer, err := services.From(r).Databases.Ask(r, source, question, sources.Origin{Name: "preview"})
+	answer, err := services.From(r).Databases.Ask(r, source, question, sources.Origin{Name: "preview"}, sources.Keep{})
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -127,7 +128,7 @@ func Preview(r *web.Request) *web.Response {
 		}
 	}
 
-	query, answer, err := ask(r, dataset, question, sent, services.From(r).Settings.PreviewRows, 0)
+	query, answer, err := ask(r, dataset, question, sent, services.From(r).Settings.PreviewRows, sources.Keep{})
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -202,7 +203,7 @@ func FieldValues(r *web.Request) *web.Response {
 		limit = int(min(*n, int64(limit)))
 	}
 
-	_, answer, err := ask(r, dataset, question, nil, limit, fieldValuesAge)
+	_, answer, err := ask(r, dataset, question, nil, limit, sources.Keep{For: fieldValuesAge})
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -227,7 +228,7 @@ func FieldValues(r *web.Request) *web.Response {
 
 // ask answers a question about a model with the rows that the member may read. Sent are
 // the values for the parameters of its SQL.
-func ask(ctx context.Context, dataset *models.Dataset, question sqlgen.Question, sent map[string]any, limit int, keep time.Duration) (query *sqlgen.Query, answer *sources.Answer, err error) {
+func ask(ctx context.Context, dataset *models.Dataset, question sqlgen.Question, sent map[string]any, limit int, keep sources.Keep) (query *sqlgen.Query, answer *sources.Answer, err error) {
 	source, err := readable(ctx, dataset)
 	if err != nil {
 		return nil, nil, err

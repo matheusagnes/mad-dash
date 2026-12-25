@@ -1,0 +1,38 @@
+package models
+
+import (
+	"context"
+	"time"
+
+	"go.laravel.com/model"
+)
+
+// Widget is a question and how its answer is drawn.
+type Widget struct {
+	model.Model
+
+	ID             int64      `json:"-"`
+	ULID           string     `json:"-" db:"ulid"`
+	OrganizationID int64      `json:"-"`
+	CollectionID   *int64     `json:"-"`
+	DatasetID      *int64     `json:"-"`
+	DataSourceID   int64      `json:"-"`
+	Kind           string     `json:"-"` // of widget.Kind
+	Name           string     `json:"-"`
+	Description    *string    `json:"-"`
+	Spec           string     `json:"-"` // JSON
+	SpecHash       string     `json:"-"`
+	CreatedBy      *int64     `json:"-"`
+	CreatedAt      time.Time  `json:"-"`
+	UpdatedAt      time.Time  `json:"-"`
+	DeletedAt      *time.Time `json:"-"`
+	DeletedBy      *int64     `json:"-"`
+}
+
+func (w *Widget) SetOrganization(id int64) { w.OrganizationID = id }
+
+func (w *Widget) Creating(ctx context.Context) error {
+	w.ULID = newULID(ctx)
+
+	return nil
+}

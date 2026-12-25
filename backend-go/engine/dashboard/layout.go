@@ -117,6 +117,14 @@ func (l *Layout) Widgets() []string {
 	return ulids
 }
 
+// Remove takes the card of a widget away, and tells whether there was one.
+func (l *Layout) Remove(ulid string) bool {
+	before := len(l.Items)
+	l.Items = slices.DeleteFunc(l.Items, func(item Item) bool { return item.Card != nil && item.Card.Widget == ulid })
+
+	return len(l.Items) < before
+}
+
 // bindings of a widget. There is at most one card for each.
 func (l *Layout) bindings(ulid string) (bindings map[string]Binding, placed bool) {
 	for _, item := range l.Items {

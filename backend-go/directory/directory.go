@@ -42,8 +42,7 @@ type Person struct {
 // an owner, and leave none.
 func Change[T any](ctx context.Context, fn func(ctx context.Context) (T, error)) (T, error) {
 	return db.TransactionValueWithAttempts(ctx, 3, func(ctx context.Context) (T, error) {
-		_, err := db.Table("organizations").WhereEq("id", tenant.Organization(ctx).ID).LockForUpdate().Value[int64](ctx, "id")
-		if err != nil {
+		if err := tenant.Lock(ctx); err != nil {
 			var none T
 
 			return none, err

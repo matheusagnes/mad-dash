@@ -26,6 +26,9 @@ type Collection struct {
 	DeletedBy      *int64     `json:"-"`
 }
 
+// Colors a collection can have.
+var Colors = []string{"blue", "teal", "amber", "violet", "pink", "green", "red", "slate"}
+
 func (c *Collection) Creating(ctx context.Context) error {
 	c.ULID = newULID(ctx)
 

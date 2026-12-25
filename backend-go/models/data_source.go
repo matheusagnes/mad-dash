@@ -41,6 +41,7 @@ type DataSource struct {
 	Options                   *string    `json:"-"`
 	Status                    string     `json:"-"`
 	ServerVersion             *string    `json:"-"`
+	CachePolicy               *string    `json:"-"` // JSON
 	LastCheckedAt             *time.Time `json:"-"`
 	Restricted                bool       `json:"-"`
 	RowSecurityEnabled        bool       `json:"-"`

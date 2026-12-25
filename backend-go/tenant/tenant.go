@@ -78,6 +78,14 @@ func present[M any]() *model.Builder[M] {
 	return query
 }
 
+// Lock makes changes that would not be right together wait for each other, until the
+// transaction ends. It is for the ones that look at many rows of the organization.
+func Lock(ctx context.Context) error {
+	_, err := model.Query[models.Organization]().WhereEq("id", Organization(ctx).ID).LockForUpdate().First(ctx)
+
+	return err
+}
+
 // Create stores row in the current organization, whatever it said before.
 func Create[M any, P interface {
 	*M

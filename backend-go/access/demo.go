@@ -1,7 +1,9 @@
 package access
 
 import (
+	"bytes"
 	"context"
+	"io"
 	"net/http"
 	"slices"
 	"time"
@@ -22,12 +24,35 @@ import (
 // visitor.
 type Demo struct{}
 
-// Open to a visitor. Before a route that stores something enters, the limits of
-// DemoSessionGuard in PHP have to come with it: body size and rows of each table.
+// Open to a visitor. A new route does not enter by itself.
 var demoRoutes = []string{
 	"v1.auth.me", "v1.auth.logout",
 	"v1.organizations.current", "v1.organizations.timezones",
+	"v1.widgets.index", "v1.widgets.store", "v1.widgets.show", "v1.widgets.update", "v1.widgets.destroy",
+	"v1.widgets.preview", "v1.widgets.render",
+	"v1.datasets.index", "v1.datasets.store", "v1.datasets.show", "v1.datasets.update",
+	"v1.datasets.preview", "v1.datasets.probe", "v1.datasets.field-values",
+	"v1.dashboards.index", "v1.dashboards.store", "v1.dashboards.show", "v1.dashboards.update", "v1.dashboards.publish",
+	"v1.dashboards.versions.index", "v1.dashboards.versions.show", "v1.dashboards.versions.rollback",
+	"v1.datasources.index", "v1.datasources.show", "v1.datasources.schema", "v1.datasources.query",
+	"v1.collections.index", "v1.collections.show", "v1.collections.store", "v1.collections.update",
+	"v1.governance.home", "v1.governance.favorites.index", "v1.governance.favorites.store", "v1.governance.favorites.destroy",
+	"v1.governance.recents.index", "v1.governance.pins.index", "v1.governance.verifications.show",
+	"v1.snippets.index", "v1.snippets.show",
+	"v1.timelines.index", "v1.timelines.events.index", "v1.timelines.show",
+	"v1.metadata.show", "v1.metadata.tables", "v1.metadata.columns",
+	"v1.browse.datasources", "v1.browse.tables", "v1.browse.tables.preview", "v1.browse.tables.profile",
+	"v1.browse.models.store", "v1.browse.xray.store", "v1.browse.xray.show", "v1.browse.xray.destroy",
+	"v1.browse.business-kits.fields", "v1.browse.business-kits.preview", "v1.browse.business-kits.store",
 }
+
+// What a visitor may leave behind.
+const maxDemoBody = 256 << 10
+
+var maxDemoRows = []struct {
+	table string
+	rows  int
+}{{"widgets", 30}, {"datasets", 15}, {"dashboards", 10}, {"collections", 10}, {"dashboard_versions", 30}}
 
 type demoKey struct{}
 
@@ -62,7 +87,55 @@ func (Demo) Handle(r *web.Request, next web.Next) *web.Response {
 			"This action is available in your own installation. The demo uses sample data only.", "demo_action_unavailable")
 	}
 
-	return next(r.WithContext(context.WithValue(r.Context(), demoKey{}, &session)))
+	r = r.WithContext(context.WithValue(r.Context(), demoKey{}, &session))
+	if r.Method == http.MethodGet || r.Method == http.MethodHead || r.Route().Name == "v1.auth.logout" {
+		return next(r)
+	}
+	content, err := io.ReadAll(io.LimitReader(r.Body, maxDemoBody+1))
+	if err != nil {
+		return web.Fail(err)
+	}
+	if len(content) > maxDemoBody {
+		return refuseDemo(http.StatusRequestEntityTooLarge, api.RequestMalformed, "This example is too large for the demonstration.", "demo_limit")
+	}
+	r.Body = io.NopCloser(bytes.NewReader(content))
+
+	return withinDemo(r, &session, next)
+}
+
+// withinDemo undoes what would go over the limits. Two requests of the same visitor wait
+// for each other, so that they cannot go over together.
+func withinDemo(r *web.Request, session *models.DemoSession, next web.Next) *web.Response {
+	var response *web.Response
+	err := db.Transaction(r, func(ctx context.Context) error {
+		if _, err := demoSessions().WhereEq("id", session.ID).LockForUpdate().First(ctx); err != nil {
+			return err
+		}
+		response = next(r.WithContext(ctx))
+		for _, most := range maxDemoRows {
+			query := db.Table(most.table)
+			if most.table == "dashboard_versions" {
+				query = query.WhereIn("dashboard_id", db.Table("dashboards").WhereEq("organization_id", session.OrganizationID).Select("id"))
+			} else {
+				query = query.WhereEq("organization_id", session.OrganizationID)
+			}
+			count, err := query.Count(ctx)
+			if err != nil {
+				return err
+			}
+			if count > most.rows {
+				return demoError(http.StatusUnprocessableEntity, api.RequestMalformed,
+					"This session reached its example limit. Restart the demonstration to continue.", "demo_limit")
+			}
+		}
+
+		return nil
+	})
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return response
 }
 
 func demoSessions() *model.Builder[models.DemoSession] {
@@ -70,5 +143,9 @@ func demoSessions() *model.Builder[models.DemoSession] {
 }
 
 func refuseDemo(status int, code, message, reason string) *web.Response {
-	return web.Fail(api.Fail(status, code, message, map[string]string{"reason": reason}))
+	return web.Fail(demoError(status, code, message, reason))
+}
+
+func demoError(status int, code, message, reason string) error {
+	return api.Fail(status, code, message, map[string]string{"reason": reason})
 }

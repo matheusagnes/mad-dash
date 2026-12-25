@@ -1,0 +1,371 @@
+package boards
+
+import (
+	"context"
+	"maps"
+	"net/http"
+
+	"go.laravel.com/date"
+	"go.laravel.com/db"
+
+	"app/api"
+	"app/engine/block"
+	"app/engine/dashboard"
+	"app/engine/failure"
+	"app/engine/model"
+	"app/engine/pivot"
+	"app/engine/result"
+	"app/engine/sqlgen"
+	"app/engine/widget"
+	"app/models"
+	"app/semantic"
+	"app/services"
+	"app/sources"
+	"app/tenant"
+)
+
+// Card is a widget and what it reads, all of the same moment: now, or when a dashboard was
+// published.
+type Card struct {
+	Widget  *models.Widget // where it is kept; what it asks is in Spec
+	Kind    widget.Kind
+	Name    string
+	Spec    *widget.Spec
+	Dataset *models.Dataset // nil when a SELECT does not read a model
+	Model   *sqlgen.Model   // of the dataset
+	Source  *models.DataSource
+}
+
+// Live is a widget as it is now.
+func Live(ctx context.Context, w *models.Widget) (*Card, error) {
+	card, err := read(ctx, w)
+	if err != nil {
+		return nil, err
+	}
+
+	return card, card.open(w.Spec)
+}
+
+// read finds what the widget reads. What was deleted stays nil.
+func read(ctx context.Context, w *models.Widget) (*Card, error) {
+	card := &Card{Widget: w, Kind: widget.Kind(w.Kind), Name: w.Name}
+	sourceID := w.DataSourceID
+	if w.DatasetID != nil {
+		dataset, err := tenant.Query[models.Dataset](ctx).WhereEq("id", *w.DatasetID).First(ctx)
+		if err != nil && !db.IsNotFound(err) {
+			return nil, err
+		}
+		if err == nil {
+			card.Dataset, sourceID = &dataset, dataset.DataSourceID
+		}
+	}
+	source, err := tenant.Query[models.DataSource](ctx).WhereEq("id", sourceID).First(ctx)
+	if err != nil && !db.IsNotFound(err) {
+		return nil, err
+	}
+	if err == nil {
+		card.Source = &source
+	}
+
+	return card, nil
+}
+
+// Try is a widget that nobody saved yet.
+func Try(kind string, written any, dataset *models.Dataset, source *models.DataSource) (*Card, error) {
+	card := &Card{Widget: &models.Widget{}, Kind: widget.Kind(kind), Dataset: dataset, Source: source}
+	var err error
+	if dataset != nil {
+		if card.Model, err = semantic.Open(dataset); err != nil {
+			return nil, err
+		}
+	}
+	card.Spec, err = widget.ParseFor(card.Kind, written, card.Model, source.Engine)
+
+	return card, err
+}
+
+// open reads what is stored, and tells what is missing to draw it.
+func (c *Card) open(spec string) error {
+	switch {
+	case c.Dataset == nil && c.Kind != widget.SQL:
+		return failure.New(failure.InvalidWidget, "The widget's dataset no longer exists.", failure.Details("reason", "dataset_missing"))
+	case c.Source == nil:
+		return api.Fail(http.StatusUnprocessableEntity, api.DatasourceInvalid, "The widget's data source no longer exists.")
+	}
+	var err error
+	if c.Dataset != nil {
+		if c.Model, err = semantic.Open(c.Dataset); err != nil {
+			return err
+		}
+	}
+	c.Spec, err = specOf(string(c.Kind), spec)
+
+	return err
+}
+
+// DatasetID is nil when it reads none that is stored.
+func (c *Card) DatasetID() *int64 {
+	if c.Dataset == nil || c.Dataset.ID == 0 {
+		return nil
+	}
+
+	return &c.Dataset.ID
+}
+
+// Request is how somebody asks to see a card.
+type Request struct {
+	Board     dashboard.Board   // empty for a widget by itself
+	Dashboard *models.Dashboard // nil for a widget by itself
+	Access    dashboard.Access
+	Sent      dashboard.Sent
+	Origin    string // for the history of queries: render, preview, embed or public
+	Fresh     bool   // with the numbers of now
+}
+
+// Drawing is a card with its numbers.
+type Drawing struct {
+	Block   block.Block
+	Columns any // of the answer, as the studio lists them
+	Meta    Meta
+	// Emit is what a click on it sends.
+	Emit []widget.Emit
+}
+
+type Meta struct {
+	RowCount    int      `json:"rowCount"`
+	Truncated   bool     `json:"truncated"`
+	ExecMS      int64    `json:"execMs"`
+	Cache       string   `json:"cache"`       // hit or miss
+	GeneratedAt *string  `json:"generatedAt"` // when the database answered
+	Warnings    []string `json:"warnings"`
+	*Joins
+}
+
+// Joins are about the query of a model. FanoutSafe: no join repeats what a metric counts.
+// DedupedAliases are the tables where one would, and the repeated rows were left out.
+type Joins struct {
+	FanoutSafe     bool     `json:"fanoutSafe"`
+	DedupedAliases []string `json:"dedupedAliases"`
+}
+
+// drawer holds what the three kinds of widget have in common.
+type drawer struct {
+	*Card
+	request  *Request
+	settings *services.Settings
+	keep     sources.Keep
+	origin   sources.Origin
+	applied  *dashboard.Applied
+	values   map[string]any // of the parameters of the widget
+	emit     []widget.Emit
+}
+
+// Draw asks the data source and draws the answer. A preview shows few rows and is never
+// kept.
+func (c *Card) Draw(ctx context.Context, request *Request) (*Drawing, error) {
+	d := &drawer{Card: c, request: request, settings: &services.From(ctx).Settings, emit: c.Spec.Emit()}
+	var err error
+	if d.applied, err = request.Board.Resolve(c.Widget.ULID, c.reach(), request.Access, request.Sent); err != nil {
+		return nil, err
+	}
+	if d.values, err = c.Spec.Values(d.applied.Params); err != nil {
+		return nil, err
+	}
+	if !request.Access.Studio {
+		d.emit = dashboard.EmitOutside(c.Spec.Display.Drill, d.emit, request.Board.Filters)
+	}
+	d.origin.Name = request.Origin
+	if c.Widget.ID != 0 {
+		d.origin.WidgetID = &c.Widget.ID
+	}
+	d.origin.DatasetID = c.DatasetID()
+	if request.Dashboard != nil {
+		d.origin.DashboardID = &request.Dashboard.ID
+	}
+	if request.Origin != "preview" {
+		d.keep.Fresh = request.Fresh
+		if d.keep.For, err = age(ctx, c.Spec.Display, request.Dashboard, c.Source); err != nil {
+			return nil, err
+		}
+	}
+
+	switch c.Kind {
+	case widget.Model:
+		return d.model(ctx)
+	case widget.Pivot:
+		return d.pivot(ctx)
+	}
+
+	return d.sql(ctx)
+}
+
+// reach is what the filters of a dashboard can touch in the card.
+func (c *Card) reach() dashboard.Widget {
+	reached := dashboard.Widget{Params: map[string]any{}, Model: c.Model}
+	if c.Kind == widget.SQL {
+		reached.Model = nil
+	} else {
+		for _, param := range c.Model.Definition().Params {
+			reached.Params[param.Name] = param.Default
+		}
+	}
+	for _, param := range c.Spec.Params {
+		reached.Params[param.Name] = param.Default
+	}
+
+	return reached
+}
+
+func (d *drawer) rows() int {
+	if d.request.Origin == "preview" {
+		return d.settings.PreviewRows
+	}
+
+	return d.settings.RenderRows
+}
+
+func (d *drawer) sql(ctx context.Context) (*Drawing, error) {
+	limit := d.rows()
+	if d.Spec.Limit > 0 {
+		limit = min(limit, d.Spec.Limit)
+	}
+	answer, err := services.From(ctx).Databases.Ask(ctx, d.Source,
+		sources.Question{SQL: d.Spec.SQL, Values: d.values, Limit: limit}, d.origin, d.keep)
+	if err != nil {
+		return nil, err
+	}
+	data := block.Data{Rows: answer.Rows, Columns: make([]block.Column, len(answer.Columns))}
+	for i, column := range answer.Columns {
+		data.Columns[i] = block.Column{Name: column.Name, Type: column.Type}
+	}
+	data.InferFormats(d.settings.Currency)
+
+	type column struct {
+		Name   string        `json:"name"`
+		Type   result.Type   `json:"type"`
+		Format *model.Format `json:"format,omitzero"`
+	}
+	columns := make([]column, len(data.Columns))
+	for i, c := range data.Columns {
+		columns[i] = column(c)
+	}
+
+	return d.drawn(data, columns, answer, nil)
+}
+
+func (d *drawer) model(ctx context.Context) (*Drawing, error) {
+	question, err := d.Spec.Question(d.Model)
+	if err != nil {
+		return nil, err
+	}
+	query, answer, err := d.ask(ctx, func(options sqlgen.Options, values map[string]any) (*sqlgen.Query, error) {
+		filtered := question
+		filtered.Filters = append(widget.Filled(question.Filters, values), d.applied.Conditions...)
+		options.MaxRows = d.rows()
+
+		return sqlgen.Build(d.Model, filtered, d.Source.Engine, options)
+	})
+	if err != nil {
+		return nil, err
+	}
+	data := block.Data{Rows: answer.Rows, Columns: make([]block.Column, len(query.Columns))}
+	named := map[string]bool{}
+	for i, column := range query.Columns {
+		name := column.Ref
+		if named[name] { // the same field by month and by year
+			name = column.Key
+		}
+		named[name] = true
+		data.Columns[i] = block.Column{Name: name, Type: result.Type(column.Type), Format: column.Format}
+	}
+
+	return d.drawn(data, query.Columns, answer, query)
+}
+
+func (d *drawer) pivot(ctx context.Context) (*Drawing, error) {
+	var plan *pivot.Plan
+	query, answer, err := d.ask(ctx, func(options sqlgen.Options, values map[string]any) (*sqlgen.Query, error) {
+		table := *d.Spec.Pivot
+		table.Filters = append(widget.Filled(table.Filters, values), d.applied.Conditions...)
+		options.MaxRows = d.settings.Pivot.Cells
+		var err error
+		if plan, err = pivot.New(d.Model, table, d.Source.Engine, options); err != nil {
+			return nil, err
+		}
+
+		return plan.Query, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	if answer.Truncated {
+		return nil, block.TooManyCells(query.Limit)
+	}
+	drawn, warnings, err := block.NewPivot(plan, answer.Rows, d.Spec.Display.Style.Title, d.emit, d.settings.Pivot)
+	if err != nil {
+		return nil, err
+	}
+	drawing := &Drawing{
+		Block: drawn, Columns: query.Columns[:plan.Rows+plan.Columns+len(plan.Measures)], Meta: metaOf(answer, query), Emit: d.emit,
+	}
+	drawing.Meta.Warnings = append(drawing.Meta.Warnings, warnings...)
+
+	return drawing, nil
+}
+
+// ask runs the query of a model. The writer gets the values of the parameters of the
+// widget and of the ones in the SQL of the model, which its filters can use.
+func (d *drawer) ask(ctx context.Context, write func(sqlgen.Options, map[string]any) (*sqlgen.Query, error)) (query *sqlgen.Query, answer *sources.Answer, err error) {
+	options := sqlgen.Options{Now: date.Now(ctx)}
+	if options.Params, err = sqlgen.ResolveParams(d.Model, d.applied.Params); err != nil {
+		return nil, nil, err
+	}
+	if chosen := tenant.Organization(ctx).Timezone; chosen != nil {
+		options.Timezone = *chosen
+	}
+	values := maps.Clone(d.values)
+	maps.Copy(values, options.Params)
+
+	answer, err = services.From(ctx).Databases.Read(ctx, d.Source, d.origin, d.keep,
+		func(rows *sqlgen.RowScope) (*sqlgen.Query, error) {
+			options.Rows = rows
+			query, err = write(options, values)
+
+			return query, err
+		})
+
+	return query, answer, err
+}
+
+func (d *drawer) drawn(data block.Data, columns any, answer *sources.Answer, query *sqlgen.Query) (*Drawing, error) {
+	display := &d.Spec.Display
+	built, err := block.Build(data, block.Spec{
+		Type: display.Type, Style: display.Style, Map: d.Spec.Map, Goal: d.Spec.Goal, Emit: d.emit,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return &Drawing{Block: built, Columns: columns, Meta: metaOf(answer, query), Emit: d.emit}, nil
+}
+
+func metaOf(answer *sources.Answer, query *sqlgen.Query) Meta {
+	meta := Meta{
+		RowCount: len(answer.Rows), Truncated: answer.Truncated, ExecMS: answer.Took.Milliseconds(),
+		Cache: "miss", GeneratedAt: api.Time(&answer.At), Warnings: []string{},
+	}
+	if answer.Cached {
+		meta.Cache = "hit"
+	}
+	if query != nil {
+		meta.Joins = &Joins{!query.Inflated, append([]string{}, query.Deduplicated...)}
+		if query.Inflated {
+			meta.Warnings = append(meta.Warnings, "fanout")
+		}
+	}
+	if answer.Capped {
+		meta.Warnings = append(meta.Warnings, "cells_truncated")
+	}
+
+	return meta
+}

@@ -9,6 +9,7 @@ use App\Models\Organization;
 use App\Models\User;
 use App\Models\Widget;
 use App\Services\Dashboards\DashboardPublisher;
+use App\Services\Dashboards\LayoutDoc;
 use App\Services\DatabaseManager\SchemaCache;
 use App\Services\DatabaseManager\SqlitePathGuard;
 use App\Services\Observability\ExceptionSummary;
@@ -590,7 +591,7 @@ class SampleDataInstaller
         // Idempotent layout extension: the model widget joined the sample in
         // M2 and the pivot widget in M4, so an already-installed dashboard
         // gains their cards on a repeat call.
-        $layout = $dashboard->layout_json ?? [];
+        $layout = LayoutDoc::items($dashboard->layout_json);
         $appended = false;
         if (! in_array($widgets['model']->ulid, array_column($layout, 'widget'), true)) {
             $layout[] = ['widget' => $widgets['model']->ulid, 'x' => 0, 'y' => 10, 'w' => 6, 'h' => 4];

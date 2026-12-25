@@ -45,6 +45,23 @@ func Define(dataset *models.Dataset, value any, engine string) error {
 	return store(dataset, checked.Definition())
 }
 
+// Unsaved is a model that somebody only wants to try.
+func Unsaved(source *models.DataSource, name string, definition enginemodel.Definition) (*models.Dataset, error) {
+	dataset := &models.Dataset{Name: name, DataSourceID: source.ID, Version: 1}
+
+	return dataset, store(dataset, definition)
+}
+
+// DefineFrom is Define for a definition that the application wrote.
+func DefineFrom(dataset *models.Dataset, definition enginemodel.Definition, engine string) error {
+	checked, err := sqlgen.Accept(definition, engine)
+	if err != nil {
+		return err
+	}
+
+	return store(dataset, checked.Definition())
+}
+
 // store takes a definition that was checked.
 func store(dataset *models.Dataset, checked enginemodel.Definition) error {
 	definition, err := json.Marshal(checked)
@@ -65,17 +82,12 @@ func store(dataset *models.Dataset, checked enginemodel.Definition) error {
 // changes.
 func Create(ctx context.Context, dataset *models.Dataset) error {
 	dataset.Status = "draft"
-	for attempt := 1; ; attempt++ {
-		slug, err := tenant.Slug(ctx, "datasets", dataset.Name, "dataset")
-		if err != nil {
-			return err
-		}
+
+	return tenant.CreateWithSlug(ctx, "datasets", dataset.Name, "dataset", func(slug string) error {
 		dataset.Slug = slug
-		// Somebody else may have taken the slug in the meantime.
-		if err := insert(ctx, dataset); attempt == 3 || !db.IsUniqueViolation(err) {
-			return err
-		}
-	}
+
+		return insert(ctx, dataset)
+	})
 }
 
 func insert(ctx context.Context, dataset *models.Dataset) error {

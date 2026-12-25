@@ -1,0 +1,116 @@
+package kit
+
+import (
+	"encoding/json/v2"
+	"fmt"
+	"strings"
+	"unicode/utf8"
+
+	"app/engine/model"
+	"app/engine/widget"
+)
+
+type words struct {
+	metrics                 map[model.Aggregation]string
+	group, category         string
+	buckets                 map[string]string
+	include, everything     string
+	largest, latest, filter string
+}
+
+var locales = map[string]words{
+	"en": {
+		metrics: map[model.Aggregation]string{
+			model.Count: "row count after filters",
+			model.Sum:   "sum of non-null values of %s",
+			model.Avg:   "average of non-null values of %s; nulls are excluded from both the sum and count used in the average",
+		},
+		group: "Grouped by %s (%s)", category: "category", buckets: map[string]string{"month": "month", "day": "day"},
+		include: "Include only %s %s %s", everything: "The kit applies no fixed filter.",
+		largest: "Shows up to %d groups with the largest values.", latest: "Shows up to %d days with records, newest first.",
+		filter: "Active filters may restrict the rows. Review this definition if you change the calculation.",
+	},
+	"pt-BR": {
+		metrics: map[model.Aggregation]string{
+			model.Count: "contagem de linhas após os filtros",
+			model.Sum:   "soma dos valores não nulos de %s",
+			model.Avg:   "média dos valores não nulos de %s; valores nulos ficam fora da soma e da contagem usadas na média",
+		},
+		group: "Agrupamento por %s (%s)", category: "categoria", buckets: map[string]string{"month": "mês", "day": "dia"},
+		include: "Incluir somente %s %s %s", everything: "O kit não aplica filtro fixo.",
+		largest: "Exibe até %d grupos com os maiores valores.", latest: "Exibe até %d dias com registros, do mais recente ao mais antigo.",
+		filter: "Filtros ativos podem restringir as linhas. Revise esta definição se alterar o cálculo.",
+	},
+	"es": {
+		metrics: map[model.Aggregation]string{
+			model.Count: "conteo de filas después de los filtros",
+			model.Sum:   "suma de los valores no nulos de %s",
+			model.Avg:   "media de los valores no nulos de %s; los nulos se excluyen de la suma y del conteo usados en la media",
+		},
+		group: "Agrupación por %s (%s)", category: "categoría", buckets: map[string]string{"month": "mes", "day": "día"},
+		include: "Incluir solo %s %s %s", everything: "El kit no aplica un filtro fijo.",
+		largest: "Muestra hasta %d grupos con los mayores valores.", latest: "Muestra hasta %d días con registros, del más reciente al más antiguo.",
+		filter: "Los filtros activos pueden restringir las filas. Revisa esta definición si cambias el cálculo.",
+	},
+}
+
+// Locales are the languages of the notes.
+var Locales = []string{"pt-BR", "en", "es"}
+
+// explain tells the readers of a chart how its numbers are made.
+func explain(spec *widget.Spec, definition *model.Definition, locale string) (string, error) {
+	const longest = 2000
+
+	text, ok := locales[locale]
+	if !ok {
+		text = locales["en"]
+	}
+	labels := map[string]string{}
+	for _, field := range definition.Fields {
+		labels[field.Name] = field.Label
+	}
+
+	var lines []string
+	for _, name := range spec.Query.Metrics {
+		for _, metric := range definition.Metrics {
+			if metric.Name != name {
+				continue
+			}
+			how := text.metrics[metric.Agg]
+			if metric.Agg != model.Count {
+				how = fmt.Sprintf(how, labels[metric.Field])
+			}
+			lines = append(lines, metric.Label+": "+how+".")
+		}
+	}
+	for _, dimension := range spec.Query.Dimensions {
+		by := text.category
+		if dimension.Bucket != "" {
+			by = text.buckets[dimension.Bucket]
+		}
+		lines = append(lines, fmt.Sprintf(text.group, labels[dimension.Field], by)+".")
+	}
+	for _, filter := range spec.Query.Filters {
+		value, err := json.Marshal(filter.Value)
+		if err != nil {
+			return "", err
+		}
+		lines = append(lines, fmt.Sprintf(text.include, labels[filter.Field], filter.Op, value)+".")
+	}
+	if len(spec.Query.Filters) == 0 {
+		lines = append(lines, text.everything)
+	}
+	if limit := spec.Query.Limit; limit > 0 {
+		most := text.latest
+		if spec.Display.Type == widget.Bar {
+			most = text.largest
+		}
+		lines = append(lines, fmt.Sprintf(most, limit))
+	}
+	notes := strings.Join(append(lines, text.filter), "\n")
+	if utf8.RuneCountInString(notes) > longest {
+		return "", refuse("The generated definition is too long. Shorten the metric labels or status value before reviewing the kit.", "readerNotes.definition")
+	}
+
+	return notes, nil
+}

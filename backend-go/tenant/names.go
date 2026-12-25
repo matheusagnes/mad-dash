@@ -38,3 +38,17 @@ func Slug(ctx context.Context, table, name, otherwise string) (string, error) {
 
 	return slug, err
 }
+
+// CreateWithSlug gives create a slug that nobody has, and another one when somebody else
+// takes it in the meantime.
+func CreateWithSlug(ctx context.Context, table, name, otherwise string, create func(slug string) error) error {
+	for attempt := 1; ; attempt++ {
+		slug, err := Slug(ctx, table, name, otherwise)
+		if err != nil {
+			return err
+		}
+		if err := create(slug); attempt == 3 || !db.IsUniqueViolation(err) {
+			return err
+		}
+	}
+}

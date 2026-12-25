@@ -14,16 +14,19 @@ import (
 type Organization struct {
 	model.Model
 
-	ID        int64      `json:"-"`
-	ULID      string     `json:"-" db:"ulid"`
-	Name      string     `json:"-"`
-	Slug      string     `json:"-"`
-	PlanCode  string     `json:"-" db:",default"`
-	Settings  *string    `json:"-"`
-	Timezone  *string    `json:"-"`
-	CreatedAt time.Time  `json:"-"`
-	UpdatedAt time.Time  `json:"-"`
-	DeletedAt *time.Time `json:"-"`
+	ID          int64   `json:"-"`
+	ULID        string  `json:"-" db:"ulid"`
+	Name        string  `json:"-"`
+	Slug        string  `json:"-"`
+	PlanCode    string  `json:"-" db:",default"`
+	Settings    *string `json:"-"`
+	CachePolicy *string `json:"-"` // JSON
+	Timezone    *string `json:"-"`
+	// TimelinesEpoch counts the changes to the timelines. It is nil until the first one.
+	TimelinesEpoch *int64     `json:"-"`
+	CreatedAt      time.Time  `json:"-"`
+	UpdatedAt      time.Time  `json:"-"`
+	DeletedAt      *time.Time `json:"-"`
 }
 
 func (o *Organization) Creating(ctx context.Context) error {
@@ -50,6 +53,15 @@ func (o *Organization) Locale() *string {
 	}
 
 	return nil
+}
+
+// Clock is the time zone of the organization, or UTC when none was chosen.
+func (o *Organization) Clock() (*time.Location, error) {
+	if o.Timezone == nil {
+		return time.UTC, nil
+	}
+
+	return time.LoadLocation(*o.Timezone)
 }
 
 // OrganizationSummary is what the API shows of an organization.
