@@ -2,7 +2,6 @@ package semantic
 
 import (
 	"context"
-	"encoding/json/v2"
 	"fmt"
 	"maps"
 	"net/http"
@@ -111,12 +110,11 @@ func fileOf(dataset *models.Dataset) (*modelcode.File, error) {
 // copying is what somebody chose about the copy of a model, or nil for none.
 func copying(dataset *models.Dataset) (*modelcode.Materialization, error) {
 	copied, err := dataset.Copy()
-	if err != nil || copied.Mode != "table" {
+	if err != nil || copied.Mode != "table" || copied.Schedule == nil {
 		return nil, err
 	}
-	chosen := &modelcode.Materialization{Mode: copied.Mode}
 
-	return chosen, json.Unmarshal(copied.Schedule, &chosen.Schedule)
+	return &modelcode.Materialization{Mode: copied.Mode, Schedule: *copied.Schedule}, nil
 }
 
 // Files writes the models, or only some of them. What a team wrote at the top of the files
@@ -218,13 +216,9 @@ func choose(dataset *models.Dataset, chosen *modelcode.Materialization) error {
 	}
 	copied.Mode, copied.Schedule = "off", nil
 	if chosen != nil {
-		copied.Mode = chosen.Mode
-		if copied.Schedule, err = json.Marshal(chosen.Schedule); err != nil {
-			return err
-		}
+		copied.Mode, copied.Schedule = chosen.Mode, &chosen.Schedule
 	}
-	written, err := json.Marshal(copied)
-	dataset.Materialization = new(string(written))
+	dataset.Materialization, err = copied.Stored()
 
 	return err
 }

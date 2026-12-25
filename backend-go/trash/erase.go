@@ -57,11 +57,15 @@ func erase(ctx context.Context, item *Item) error {
 
 		return k.changed(ctx)
 	})
-	if err != nil || source == nil {
+	if err != nil {
 		return err
 	}
-
 	// Only now, because a file does not come back when a transaction fails.
+	services.From(ctx).Databases.Sweep(ctx)
+	if source == nil {
+		return nil
+	}
+
 	return services.From(ctx).Databases.RemoveUpload(ctx, source)
 }
 

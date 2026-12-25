@@ -15,6 +15,7 @@ import (
 	"app/models"
 	"app/permissions"
 	"app/rowaccess"
+	"app/semantic"
 	"app/services"
 	"app/sources"
 	"app/tenant"
@@ -94,18 +95,37 @@ func Update(r *web.Request) *web.Response {
 	if err := services.From(r).Databases.Check(r, &edited); err != nil {
 		return web.Fail(err)
 	}
-	if err := model.Update(r, source, db.Values{
+	before, err := rowaccess.Fingerprint(source)
+	if err != nil {
+		return web.Fail(err)
+	}
+	err = db.Transaction(r, func(ctx context.Context) error {
+		if err := save(ctx, source, &edited); err != nil {
+			return err
+		}
+		// Other settings are another database, with other rows.
+		if now, err := rowaccess.Fingerprint(source); err != nil || now == before {
+			return err
+		}
+
+		return semantic.ForgetCopies(ctx, source)
+	})
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return api.OK(summary(source, may))
+}
+
+func save(ctx context.Context, source, edited *models.DataSource) error {
+	return model.Update(ctx, source, db.Values{
 		"name": edited.Name, "engine": edited.Engine, "mode": edited.Mode,
 		"host": edited.Host, "port": edited.Port, "database": edited.Database,
 		"username": edited.Username, "password": edited.Password, "credentials": edited.Credentials,
 		"ssh_host": edited.SSHHost, "ssh_port": edited.SSHPort, "ssh_user": edited.SSHUser,
 		"ssh_password": edited.SSHPassword, "ssh_private_key": edited.SSHPrivateKey, "ssh_use_key": edited.SSHUseKey,
 		"read_only": edited.ReadOnly, "options": edited.Options,
-	}); err != nil {
-		return web.Fail(err)
-	}
-
-	return api.OK(summary(source, may))
+	})
 }
 
 // Destroy moves a source to the trash. Who had access does not get it back with the source.
@@ -116,6 +136,9 @@ func Destroy(r *web.Request) *web.Response {
 	}
 	err = db.Transaction(r, func(ctx context.Context) error {
 		if err := permissions.Forget(ctx, models.DataSourceSubject, source.ID); err != nil {
+			return err
+		}
+		if err := semantic.ForgetCopies(ctx, source); err != nil {
 			return err
 		}
 

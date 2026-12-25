@@ -57,7 +57,8 @@ func (d *Databases) kept(ctx context.Context, source *models.DataSource, query a
 // keepKey names an answer by all that decides it: the connection, and the query with its
 // values. The rows that the member may read are in the query, so nobody gets the answer of
 // somebody who reads others. A model that changes writes another query, and a file that is
-// sent again is another revision of its table: there is nothing to erase.
+// sent again is another revision of its table, and a copy made again has another name: there
+// is nothing to erase.
 func keepKey(ctx context.Context, source *models.DataSource, query asked) (string, error) {
 	connection, err := rowaccess.Fingerprint(source)
 	if err != nil {
@@ -67,7 +68,7 @@ func keepKey(ctx context.Context, source *models.DataSource, query asked) (strin
 	if err != nil {
 		return "", err
 	}
-	written, err := json.Marshal([]any{source.ID, connection, imported, query.sql, query.args, query.limit}, json.Deterministic(true))
+	written, err := json.Marshal([]any{source.ID, connection, imported, query.copied != nil, query.sql, query.args, query.limit}, json.Deterministic(true))
 	if err != nil {
 		return "", err
 	}

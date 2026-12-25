@@ -44,7 +44,8 @@ type recorded struct {
 		Headers map[string]any `json:"headers"`
 		Body    *body          `json:"body"`
 	} `json:"response"`
-	Changes jsontext.Value `json:"changes"`
+	Changes jsontext.Value   `json:"changes"`
+	last    map[string]int64 // the last id of each table before the case
 	// Outgoing is what the server asked of others, and what they answered.
 	Outgoing []struct {
 		Method   string `json:"method"`
@@ -209,6 +210,12 @@ func (c *recorded) comparable(text string) string {
 		return "<encrypted>"
 	})
 	text = noSchema.ReplaceAllString(text, "")
+	text = unanswered.ReplaceAllString(text, "")
+	if fromModel.MatchString(text) {
+		// A copy has the rows that the joins repeated, so what is said about them stays
+		// true. PHP said it only when the source answered.
+		text = joins.ReplaceAllString(text, "")
+	}
 	text = discard.ReplaceAllString(text, "")
 	text = explicit.ReplaceAllString(text, "")
 	text = strings.ReplaceAll(text, `\\/`, "/") // in the JSON inside of a column

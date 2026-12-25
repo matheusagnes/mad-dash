@@ -51,7 +51,7 @@ database and ordinary read-only data source, preserving existing analysis links.
 Connections restricted by access grants also restrict import and history access.
 
 Table names cannot start with `sqlite_`, `mat_` or `rollup_`; these names belong to
-database metadata or stored acceleration copies. Filename suggestions adjust
+database metadata or the stored copies of models. Filename suggestions adjust
 these prefixes automatically. The server enforces the same rule for reviewed
 imports and the legacy CSV endpoint.
 

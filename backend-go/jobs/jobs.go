@@ -2,8 +2,9 @@
 package jobs
 
 import (
+	"app/boards"
 	"app/deliveries"
 	"app/metrics"
 )
 
-var All = []any{deliveries.CheckAlert{}, deliveries.SendSubscription{}, metrics.Beat{}}
+var All = []any{deliveries.CheckAlert{}, deliveries.SendSubscription{}, boards.WarmDashboard{}, metrics.Beat{}}

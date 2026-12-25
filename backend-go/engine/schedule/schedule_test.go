@@ -1,9 +1,12 @@
 package schedule
 
 import (
+	"encoding/json/v2"
 	"errors"
 	"testing"
 	"time"
+
+	"app/engine/phpjson"
 )
 
 func at(text string) time.Time {
@@ -163,5 +166,40 @@ func TestCheck(t *testing.T) {
 	s.Weekday = &sunday
 	if err := s.Check(); err != nil || s.Weekday != nil || *s.Monthday != 31 {
 		t.Errorf("got %+v %v", s, err)
+	}
+}
+
+func TestParse(t *testing.T) {
+	for text, want := range map[string]string{
+		`{"kind":"daily","hour":4}`: `{"kind":"daily","hour":4,"weekday":null,"monthday":null,"timezone":"UTC"}`,
+		`{"kind":"daily","hour":4,"weekday":9,"monthday":0,"timezone":null}`:      `{"kind":"daily","hour":4,"weekday":null,"monthday":null,"timezone":"UTC"}`,
+		`{"kind":"weekly","hour":0,"weekday":0,"timezone":"America/Sao_Paulo"}`:   `{"kind":"weekly","hour":0,"weekday":0,"monthday":null,"timezone":"America/Sao_Paulo"}`,
+		`{"kind":"monthly","hour":23,"monthday":31,"weekday":1,"timezone":"UTC"}`: `{"kind":"monthly","hour":23,"weekday":null,"monthday":31,"timezone":"UTC"}`,
+		`null`:                        "schedule",
+		`[]`:                          "schedule",
+		`{}`:                          "schedule",
+		`{"kind":7,"hour":1}`:         "schedule.kind",
+		`{"kind":"daily"}`:            "schedule.hour",
+		`{"kind":"daily","hour":"4"}`: "schedule.hour",
+		`{"kind":"daily","hour":4.5}`: "schedule.hour",
+		`{"kind":"daily","hour":256}`: "schedule.hour",
+		`{"kind":"weekly","hour":4}`:  "schedule.weekday",
+		`{"kind":"monthly","hour":4}`: "schedule.monthday",
+		`{"kind":"daily","hour":4,"timezone":""}`: "schedule.timezone",
+		`{"kind":"daily","hour":4,"timezone":3}`:  "schedule.timezone",
+	} {
+		value, err := phpjson.Decode([]byte(text))
+		if err != nil {
+			t.Fatal(err)
+		}
+		read, err := Parse(value)
+		written, _ := json.Marshal(read)
+		got := string(written)
+		if invalid, ok := errors.AsType[*Invalid](err); ok {
+			got = invalid.In("schedule")
+		}
+		if got != want {
+			t.Errorf("%s gave %s, %v", text, got, err)
+		}
 	}
 }

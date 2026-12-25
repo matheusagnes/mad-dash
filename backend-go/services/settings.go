@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/config"
 
 	"app/catalog"
+	"app/copies"
 	"app/engine/block"
 	"app/engine/insight"
 	"app/engine/kit"
@@ -69,11 +70,13 @@ type Settings struct {
 	HistoryDays     int           // MD_QUERY_RUN_MAX_STATS_DAYS, at most in one summary
 	Xray            kit.XrayLimits
 	Lineage         lineage.Limits
-	CopyAge         time.Duration // MD_MATERIALIZE_MAX_AGE_S, for how long the copy of a model answers
+	Copies          CopySettings
 
 	// For how long an answer is given again when nobody chose, at most, and when there is
 	// a schedule to ask again.
 	CacheAge, CacheMaxAge, CacheScheduledAge time.Duration // MD_CACHE_TTL, MD_CACHE_MAX_TTL, MD_CACHE_SCHEDULED_TTL
+
+	Warm WarmSettings
 
 	Usage UsageSettings
 	Embed EmbedSettings
@@ -82,6 +85,26 @@ type Settings struct {
 	Channels int // MD_NOTIFY_MAX_CHANNELS, of an alert or a subscription
 	Widgets  int // MD_MAIL_MAX_WIDGETS, of a dashboard that is sent
 	Insight  InsightSettings
+}
+
+// CopySettings are for the tables that answer in place of a data source: the copies of the
+// models, and their rollups.
+type CopySettings struct {
+	Enabled      bool          // MD_MATERIALIZE_ENABLED
+	Age          time.Duration // MD_MATERIALIZE_MAX_AGE_S, for how long one answers
+	Limits       copies.Limits // MD_MATERIALIZE_MAX_ROWS and MD_MATERIALIZE_MAX_KB
+	RollupRows   int           // MD_ROLLUP_MAX_ROWS
+	Count        int           // MD_MATERIALIZE_MAX_DATASETS, that are made each time the hour is looked at
+	Budget       time.Duration // MD_MATERIALIZE_BUDGET_S, for all of them
+	RollupCount  int           // MD_ROLLUP_MAX
+	RollupBudget time.Duration // MD_ROLLUP_BUDGET_S
+}
+
+// WarmSettings are about asking for the numbers of a dashboard before people come.
+type WarmSettings struct {
+	Dashboards int           // MD_CACHE_WARM_MAX_DASHBOARDS, each time the hour is looked at
+	Widgets    int           // MD_CACHE_WARM_MAX_WIDGETS, of a dashboard
+	Budget     time.Duration // MD_CACHE_WARM_BUDGET_S, for a dashboard
 }
 
 // InsightSettings are about what is worth telling of a dashboard, and what looking for the
@@ -189,7 +212,16 @@ func settings(env *config.Env) Settings {
 			Nodes:    env.Int("MD_LINEAGE_MAX_NODES", 400),
 			Overview: env.Int("MD_LINEAGE_OVERVIEW_NODES", 800),
 		},
-		CopyAge:    time.Duration(env.Int("MD_MATERIALIZE_MAX_AGE_S", 86400)) * time.Second,
+		Copies: CopySettings{
+			Enabled:      env.Bool("MD_MATERIALIZE_ENABLED", true),
+			Age:          seconds(env, "MD_MATERIALIZE_MAX_AGE_S", 86400),
+			Limits:       copies.Limits{Rows: copyRows(env), Bytes: env.Int("MD_MATERIALIZE_MAX_KB", 51200) << 10},
+			RollupRows:   rollupRows(env),
+			Count:        env.Int("MD_MATERIALIZE_MAX_DATASETS", 10),
+			Budget:       seconds(env, "MD_MATERIALIZE_BUDGET_S", 300),
+			RollupCount:  env.Int("MD_ROLLUP_MAX", 25),
+			RollupBudget: seconds(env, "MD_ROLLUP_BUDGET_S", 300),
+		},
 		RenderRows: env.Int("MD_RENDER_ROWS", 1000),
 		Pivot: block.Limits{
 			Rows: env.Int("MD_PIVOT_ROWS", 500), Columns: env.Int("MD_PIVOT_COLS", 200), Cells: env.Int("MD_PIVOT_CELLS", 20000),
@@ -198,6 +230,11 @@ func settings(env *config.Env) Settings {
 		CacheAge:          seconds(env, "MD_CACHE_TTL", 60),
 		CacheMaxAge:       seconds(env, "MD_CACHE_MAX_TTL", 3600),
 		CacheScheduledAge: seconds(env, "MD_CACHE_SCHEDULED_TTL", 86400),
+		Warm: WarmSettings{
+			Dashboards: env.Int("MD_CACHE_WARM_MAX_DASHBOARDS", 25),
+			Widgets:    env.Int("MD_CACHE_WARM_MAX_WIDGETS", 40),
+			Budget:     seconds(env, "MD_CACHE_WARM_BUDGET_S", 120),
+		},
 
 		Embed: EmbedSettings{
 			Secret: env.String("MD_EMBED_SECRET"), PreviousSecret: env.String("MD_EMBED_PREVIOUS_SECRET"),
@@ -238,6 +275,9 @@ func settings(env *config.Env) Settings {
 		},
 	}
 }
+
+func copyRows(env *config.Env) int   { return env.Int("MD_MATERIALIZE_MAX_ROWS", 100_000) }
+func rollupRows(env *config.Env) int { return env.Int("MD_ROLLUP_MAX_ROWS", 200_000) }
 
 func decimal(env *config.Env, name string, otherwise float64) float64 {
 	return env.Value(name, otherwise, func(text string) (float64, error) { return strconv.ParseFloat(text, 64) })
@@ -282,6 +322,8 @@ func sourceSettings(env *config.Env, database config.Database) sources.Settings 
 		BlockPrivate:       env.Bool("MD_BLOCK_PRIVATE_NETWORKS", false),
 		BigQueryMaxBytes:   int64(env.Int("MD_BIGQUERY_MAX_BYTES_BILLED", 20<<30)),
 		Own:                own(database),
+		Copies:             filepath.Join(cmp.Or(env.String("MD_SQLITE_ROOT"), "storage/app/mad-dash"), "copies"),
+		CopyRows:           max(copyRows(env), rollupRows(env)),
 	}
 	if env.Bool("MD_DEMO_MODE", false) {
 		// Anybody can type SQL there.
