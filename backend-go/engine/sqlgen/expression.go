@@ -124,7 +124,7 @@ func (w *writer) expression(node expr.Node, field func(string) (fragment, error)
 		switch {
 		case node.Op == "/":
 			out = format(w.divide, left, right)
-		case node.Op == "%" && w.modulo != "":
+		case node.Op == "%":
 			out = format(w.modulo, left, right)
 		default:
 			out = format("({0} {1} {2})", left, raw(node.Op), right)

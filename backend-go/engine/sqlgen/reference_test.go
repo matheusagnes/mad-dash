@@ -188,6 +188,7 @@ func compareQuery(t *testing.T, engine string, c reference.Case, query *Query, e
 		return
 	}
 	want := unmarshal[recordedQuery](t, c.Out)
+	want.SQL = withNullsPlaced(engine, want.SQL)
 	if (query.SQL != want.SQL || !slices.Equal(query.Args, []any(want.Bindings))) && !differences.accept(t, engine, query) {
 		t.Errorf("%s\ngot  %s %#v\nwant %s %#v", engine, query.SQL, query.Args, want.SQL, want.Bindings)
 	}
@@ -201,6 +202,18 @@ func compareQuery(t *testing.T, engine string, c reference.Case, query *Query, e
 		!slices.Equal(query.Deduplicated, want.DeduplicatedAliases) {
 		t.Errorf("%s: got %+v, want %+v", engine, query, want)
 	}
+}
+
+// withNullsPlaced is a recorded query with the one difference that is in all of them. PHP
+// left null where each database puts it, so the same "top 10" had other rows in
+// PostgreSQL, Snowflake and ClickHouse.
+func withNullsPlaced(engine, sql string) string {
+	at := strings.LastIndex(sql, " order by ")
+	if at < 0 || !dialects[engine].placeNulls {
+		return sql
+	}
+
+	return sql[:at] + strings.NewReplacer(" asc", " asc nulls first", " desc", " desc nulls last").Replace(sql[at:])
 }
 
 func refusedAsRecorded(t *testing.T, c reference.Case, err error) bool {

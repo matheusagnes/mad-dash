@@ -42,6 +42,7 @@ type dialect struct {
 	diffs map[string]string
 	// divide gives null for a zero divisor, and never cuts the decimals of integers.
 	divide string
+	// modulo also gives null for a zero divisor.
 	modulo string
 	concat string // between the parts, or the function when it ends in (
 	// functions that are not spelled name(arguments).
@@ -52,6 +53,10 @@ type dialect struct {
 	likeEscape string // after the pattern, where a backslash does not escape by itself
 	wildcards  *strings.Replacer
 
+	// placeNulls: the query has to say that null is below every value, as it is in the
+	// others. Otherwise a "top 10" starts with the groups that have nothing.
+	placeNulls bool
+
 	windowOrder string
 }
 
@@ -59,6 +64,8 @@ const guardedDivision = "case when {1} = 0 then null else ({0} / {1}) end"
 
 // Without the 1.0, 1 / 2 is 0 where a division of integers is an integer.
 const guardedIntegerDivision = "case when {1} = 0 then null else ({0} * 1.0 / {1}) end"
+
+const guardedModulo = "case when {1} = 0 then null else ({0} % {1}) end"
 
 var likeWildcards = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
 
@@ -89,6 +96,7 @@ var dialects = map[string]*dialect{
 			"year":  "(extract(year from {0}) - extract(year from {1}))",
 		},
 		divide:     guardedDivision,
+		modulo:     "({0} % {1})",
 		concat:     "concat(",
 		functions:  map[string]string{"length": "char_length({0})"}, // length counts bytes
 		like:       "like",
@@ -106,7 +114,8 @@ var dialects = map[string]*dialect{
 			"quarter": "cast(date_trunc('quarter', {0}) as date)",
 			"year":    "cast(date_trunc('year', {0}) as date)",
 		},
-		casts: map[string]string{"number": "cast({0} as numeric)", "text": "cast({0} as text)", "date": "cast({0} as date)"},
+		casts:   map[string]string{"number": "cast({0} as numeric)", "text": "cast({0} as text)", "date": "cast({0} as date)"},
+		extract: map[string]string{"second": "floor(extract(second from {0}))"}, // it has a fraction
 		// The casts let either side be a text such as '2025-01-01'.
 		diffs: map[string]string{
 			"day": "(cast({0} as date) - cast({1} as date))",
@@ -115,9 +124,11 @@ var dialects = map[string]*dialect{
 			"year": "(extract(year from cast({0} as date)) - extract(year from cast({1} as date)))",
 		},
 		divide:     guardedIntegerDivision,
+		modulo:     guardedModulo,
 		concat:     " || ",
 		like:       "like",
 		ignoreCase: "ilike",
+		placeNulls: true,
 	},
 	SQLite: {
 		name:      SQLite,
@@ -149,6 +160,8 @@ var dialects = map[string]*dialect{
 			"year": "(cast(strftime('%Y', {0}) as integer) - cast(strftime('%Y', {1}) as integer))",
 		},
 		divide: guardedIntegerDivision,
+		// Its % forgets the decimals.
+		modulo: "({0} - {1} * cast({0} / {1} as integer))",
 		concat: " || ",
 		// The functions of these names are optional when SQLite is built.
 		functions: map[string]string{
@@ -175,6 +188,7 @@ var dialects = map[string]*dialect{
 		extract: map[string]string{"": "datepart({1}, {0})"},
 		diffs:   map[string]string{"": "datediff({2}, {1}, {0})"},
 		divide:  guardedIntegerDivision,
+		modulo:  guardedModulo,
 		concat:  " + ", // concat() reads null as an empty text
 		functions: map[string]string{
 			"ceil":    "ceiling({0})",
@@ -209,10 +223,12 @@ var dialects = map[string]*dialect{
 		},
 		diffs:      map[string]string{"": "dateDiff('{2}', {1}, {0})"},
 		divide:     guardedDivision,
+		modulo:     guardedModulo,
 		concat:     "concat(",
 		functions:  map[string]string{"length": "char_length({0})"}, // length counts bytes
 		like:       "like",
 		ignoreCase: "ilike",
+		placeNulls: true,
 	},
 	BigQuery: {
 		name:      BigQuery,
@@ -229,7 +245,7 @@ var dialects = map[string]*dialect{
 		casts:  map[string]string{"number": "cast({0} as numeric)", "text": "cast({0} as string)", "date": "cast({0} as date)"},
 		diffs:  map[string]string{"": "date_diff(date({0}), date({1}), {2})"},
 		divide: "safe_divide({0}, {1})",
-		modulo: "mod({0}, {1})",
+		modulo: "case when {1} = 0 then null else mod({0}, {1}) end",
 		concat: "concat(",
 		like:   "like",
 		// There is no ilike, and lower() on the column would read the whole table where a
@@ -252,10 +268,12 @@ var dialects = map[string]*dialect{
 		casts:      map[string]string{"number": "cast({0} as number(38, 8))", "text": "cast({0} as varchar)", "date": "cast({0} as date)"},
 		diffs:      map[string]string{"": "datediff('{2}', {1}, {0})"},
 		divide:     guardedDivision, // div0 answers 0, not null
+		modulo:     guardedModulo,
 		concat:     "concat(",
 		like:       "like",
 		ignoreCase: "ilike",
 		likeEscape: ` escape '\\'`,
+		placeNulls: true,
 	},
 }
 

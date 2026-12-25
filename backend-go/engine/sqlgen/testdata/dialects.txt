@@ -9,12 +9,12 @@ snowflake: ((("o"."total" + ?) * (-"i"."qty")) - ?) <- [2,1.5]
 
 total % 7
 mysql: (`o`.`total` % ?) <- [7]
-pgsql: ("o"."total" % cast(? as integer)) <- [7]
-sqlite: ("o"."total" % cast(? as numeric)) <- [7]
-sqlsrv: ([o].[total] % ?) <- [7]
-clickhouse: (`o`.`total` % ?) <- [7]
-bigquery: mod(`o`.`total`, ?) <- [7]
-snowflake: ("o"."total" % ?) <- [7]
+pgsql: case when cast(? as integer) = 0 then null else ("o"."total" % cast(? as integer)) end <- [7,7]
+sqlite: ("o"."total" - cast(? as numeric) * cast("o"."total" / cast(? as numeric) as integer)) <- [7,7]
+sqlsrv: case when ? = 0 then null else ([o].[total] % ?) end <- [7,7]
+clickhouse: case when ? = 0 then null else (`o`.`total` % ?) end <- [7,7]
+bigquery: case when ? = 0 then null else mod(`o`.`total`, ?) end <- [7,7]
+snowflake: case when ? = 0 then null else ("o"."total" % ?) end <- [7,7]
 
 total / qty
 mysql: case when `i`.`qty` = 0 then null else (`o`.`total` / `i`.`qty`) end
@@ -171,7 +171,7 @@ snowflake: extract(minute from "o"."sold_at")
 
 extract(second, sold_at)
 mysql: extract(second from `o`.`sold_at`)
-pgsql: extract(second from "o"."sold_at")
+pgsql: floor(extract(second from "o"."sold_at"))
 sqlite: cast(strftime('%S', "o"."sold_at") as integer)
 sqlsrv: datepart(second, [o].[sold_at])
 clickhouse: toSecond(`o`.`sold_at`)

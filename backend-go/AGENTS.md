@@ -48,8 +48,9 @@ The rewrite of `../backend` (PHP), in progress. Plan and reasons:
   a throwaway server: each run leaves a template database behind.
 - `MD_TEST_POSTGRES`, `MD_TEST_MYSQL`, `MD_TEST_MARIADB`, `MD_TEST_CLICKHOUSE` and
   `MD_TEST_SQLSERVER`, each `scheme://user:password@host:port/database`, make
-  `go test ./engine/transport ./engine/sqltext` try those databases too. SQLite needs
-  none. CI has all but the last. BigQuery and Snowflake are servers inside the test.
+  `go test ./engine/transport ./engine/sqltext ./engine/sqlgen` try those databases too.
+  SQLite needs none. CI has all but the last. BigQuery and Snowflake are servers inside the
+  test.
 - `MD_GO_FRONT=1 ../dev.sh`: the whole product, with this server in front of PHP.
 - `database/record-migrations.sh`: after a PHP migration changes, record it for Go. A
   table only Go uses goes in `database/migrations/own.go`.

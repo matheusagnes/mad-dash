@@ -141,7 +141,7 @@ func TestAverageBringsItsWeights(t *testing.T) {
 	}
 	const row = `(case when ("o"."status" = ?) then "o"."total" end)`
 	want := `select "o"."status" as "d0", avg` + row + ` as "m0", sum` + row + ` as "m1", count` + row +
-		` as "m2" from "orders" as "o" group by "o"."status" order by "d0" asc limit 11`
+		` as "m2" from "orders" as "o" group by "o"."status" order by "d0" asc nulls first limit 11`
 	if plan.Query.SQL != want || len(plan.Query.Args) != 3 {
 		t.Errorf("got %s %v", plan.Query.SQL, plan.Query.Args)
 	}

@@ -333,18 +333,21 @@ func (w *writer) join(join *model.Join, table string, rows *RowScope) (fragment,
 }
 
 func (w *writer) order(order Order, question Question) (fragment, error) {
-	direction := raw("asc")
+	direction, nulls := "asc", " nulls first"
 	if order.Descending {
-		direction = raw("desc")
+		direction, nulls = "desc", " nulls last"
+	}
+	if w.placeNulls {
+		direction += nulls
 	}
 	for i, dimension := range question.Dimensions {
 		if dimension.Field == order.Ref {
-			return format("{0} {1}", raw(w.quote(fmt.Sprintf("d%d", i))), direction), nil
+			return format("{0} {1}", raw(w.quote(fmt.Sprintf("d%d", i))), raw(direction)), nil
 		}
 	}
 	for i, metric := range question.Metrics {
 		if metric == order.Ref {
-			return format("{0} {1}", raw(w.quote(fmt.Sprintf("m%d", i))), direction), nil
+			return format("{0} {1}", raw(w.quote(fmt.Sprintf("m%d", i))), raw(direction)), nil
 		}
 	}
 

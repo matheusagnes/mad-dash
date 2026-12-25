@@ -1,7 +1,7 @@
 # SQL Server and Snowflake have no escape character unless the query names one: a search for
 # "50%" looked for a backslash.
 sqlsrv | ["%B%"] | select top 201 [c].[country] as [d0] from [orders] as [o] left join [customers] as [c] on [o].[customer_id] = [c].[id] where ([c].[country] is not null) and ([c].[country] like ? escape '\') group by [c].[country] order by [d0] asc
-snowflake | ["%B%"] | select "c"."country" as "d0" from "orders" as "o" left join "customers" as "c" on "o"."customer_id" = "c"."id" where ("c"."country" is not null) and ("c"."country" ilike ? escape '\\') group by "c"."country" order by "d0" asc limit 201
+snowflake | ["%B%"] | select "c"."country" as "d0" from "orders" as "o" left join "customers" as "c" on "o"."customer_id" = "c"."id" where ("c"."country" is not null) and ("c"."country" ilike ? escape '\\') group by "c"."country" order by "d0" asc nulls first limit 201
 sqlsrv | ["p%"] | select top 1001 [o].[status] as [d0], count(*) as [m0] from [orders] as [o] where ([o].[status] like ? escape '\') group by [o].[status]
 snowflake | ["p%"] | select "o"."status" as "d0", count(*) as "m0" from "orders" as "o" where ("o"."status" ilike ? escape '\\') group by "o"."status" limit 1001
 sqlsrv | ["%afé%"] | select top 1001 count(*) as [m0] from [orders] as [o] left join [order_items] as [i] on [o].[id] = [i].[order_id] where ([i].[product] like ? escape '\')
@@ -44,5 +44,5 @@ bigquery | [1.1,null,null,"paid","paid","BR",100] | select `__md_fan`.`d0` as `d
 snowflake | [1.1,null,null,"paid","paid","BR",100] | select "__md_fan"."d0" as "d0", count("__md_fan"."e0") as "m0" from (select ("__md_base"."total" * ?) as "d0", 1 as "e0", "__md_base"."total" as "e1" from (SELECT o.id AS id, o.order_date AS order_date, o.status AS status, o.total AS total, c.country AS country FROM orders o LEFT JOIN customers c ON c.id = o.customer_id WHERE (? IS NULL OR c.country = ?) AND (? IS NULL OR o.status = ?) ) as "__md_base" where ("__md_base"."country" = ?)) as "__md_fan" group by "__md_fan"."d0" having (sum("__md_fan"."e1") > ?) limit 1001
 
 # PostgreSQL has to be told that a number in an expression is one.
-pgsql | [0,50] | select "o"."status" as "d0", count(*) as "m0" from "orders" as "o" where (coalesce("o"."total", cast(? as integer)) >= ?) group by "o"."status" order by "m0" desc limit 1001
+pgsql | [0,50] | select "o"."status" as "d0", count(*) as "m0" from "orders" as "o" where (coalesce("o"."total", cast(? as integer)) >= ?) group by "o"."status" order by "m0" desc nulls last limit 1001
 pgsql | [1.1,null,null] | select sum(("__md_base"."total" * cast(? as numeric))) as "m0" from (SELECT o.id AS id, o.order_date AS order_date, o.total AS total, c.country AS country FROM orders o LEFT JOIN customers c ON c.id = o.customer_id WHERE o.status = 'paid' AND (? IS NULL OR c.country = ?) ) as "__md_base" limit 101
