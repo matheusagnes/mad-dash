@@ -1,0 +1,221 @@
+// Package params binds values to SQL. A value never becomes part of the text: the only
+// things written into it are markers made here.
+package params
+
+import (
+	"fmt"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"unicode/utf8"
+
+	"app/engine/failure"
+	"app/engine/sqltext"
+)
+
+// Bind turns every :name into ? and returns the values in order. A name without a value
+// gets nil, which is how an optional filter works: (:x IS NULL OR a = :x).
+func Bind(sql, engine string, values map[string]any) (string, []any, error) {
+	bindings := []any{}
+	bound, err := rewrite(sql, engine, func(name string) string {
+		bindings = append(bindings, values[name])
+
+		return "?"
+	}, nil)
+
+	return bound, bindings, err
+}
+
+// Placeholders lists the distinct names in the order they first appear.
+func Placeholders(sql, engine string) ([]string, error) {
+	names := []string{}
+	_, err := rewrite(sql, engine, func(name string) string {
+		if !slices.Contains(names, name) {
+			names = append(names, name)
+		}
+
+		return "?"
+	}, nil)
+
+	return names, err
+}
+
+// Native turns ? into the marker the driver of the engine expects. PostgreSQL has
+// operators with a question mark; they are written ?? here, as in ??| and ??&.
+func Native(sql, engine string, arguments int) (string, error) {
+	marker := func(int) string { return "?" }
+	switch engine {
+	case "pgsql":
+		marker = func(n int) string { return "$" + strconv.Itoa(n) }
+	case "sqlsrv":
+		marker = func(n int) string { return "@p" + strconv.Itoa(n) }
+	case "clickhouse":
+		return "", fmt.Errorf("params: ClickHouse markers have a type, use ClickHouse")
+	}
+
+	count := 0
+	native, err := rewrite(sql, engine, nil, func() string {
+		count++
+
+		return marker(count)
+	})
+	if err != nil {
+		return "", err
+	}
+	if count != arguments {
+		return "", fmt.Errorf("params: the SQL has %d markers for %d values", count, arguments)
+	}
+
+	return native, nil
+}
+
+// ClickHouse turns ? and :name into {name:Type} markers, and values into the text the
+// server reads back with that type.
+func ClickHouse(sql string, positional []any, named map[string]any) (string, map[string]string, error) {
+	const engine = "clickhouse"
+	encoded := map[string]string{}
+	var failed error
+	add := func(name string, value any) string {
+		kind, text, err := clickHouseValue(value)
+		if err != nil {
+			failed = err
+		}
+		encoded[name] = text
+
+		return "{" + name + ":" + kind + "}"
+	}
+
+	count := 0
+	native, err := rewrite(sql, engine,
+		func(name string) string { return add(name, named[name]) },
+		func() string {
+			count++
+			if count > len(positional) {
+				return "?"
+			}
+
+			return add("md_p"+strconv.Itoa(count-1), positional[count-1])
+		})
+	switch {
+	case err != nil:
+		return "", nil, err
+	case failed != nil:
+		return "", nil, failed
+	case count != len(positional):
+		return "", nil, fmt.Errorf("params: the SQL has %d markers for %d values", count, len(positional))
+	}
+
+	return native, encoded, nil
+}
+
+// The server undoes these escapes in the value of a parameter.
+var clickHouseEscapes = strings.NewReplacer(
+	`\`, `\\`, "\t", `\t`, "\n", `\n`, "\r", `\r`, "\b", `\b`, "\f", `\f`, "\x00", `\0`)
+
+func clickHouseValue(value any) (kind, text string, err error) {
+	switch value := value.(type) {
+	case nil:
+		return "Nullable(String)", `\N`, nil
+	case bool:
+		// Bool is an alias of UInt8 that old servers do not know.
+		if value {
+			return "UInt8", "1", nil
+		}
+
+		return "UInt8", "0", nil
+	case int:
+		return "Int64", strconv.Itoa(value), nil
+	case int64:
+		return "Int64", strconv.FormatInt(value, 10), nil
+	case float64:
+		return "Float64", strconv.FormatFloat(value, 'g', -1, 64), nil
+	case string:
+		return "String", clickHouseEscapes.Replace(value), nil
+	}
+
+	return "", "", fmt.Errorf("params: cannot send a %T to ClickHouse", value)
+}
+
+var namePattern = regexp.MustCompile(`^:([A-Za-z_][A-Za-z0-9_]*)`)
+
+// In a::int, "json":field, f(x):field and arr[1]:field the colon is not a parameter's.
+const colonAfter = ":\"'`)]"
+
+// rewrite replaces what is in the code, never in strings, quoted names or comments. A
+// nil function leaves its kind of marker alone.
+func rewrite(sql, engine string, name func(string) string, mark func() string) (string, error) {
+	pieces, err := sqltext.Split(sql, engine)
+	if err != nil {
+		return "", err
+	}
+
+	var out strings.Builder
+	offset := 0
+	for _, piece := range pieces {
+		start, end := offset, offset+len(piece.Text)
+		offset = end
+		if piece.Kind != sqltext.Code {
+			out.WriteString(piece.Text)
+			continue
+		}
+		for i := start; i < end; {
+			previous := byte(' ')
+			if i > 0 {
+				previous = sql[i-1]
+			}
+			var length int
+			var marker string
+			switch {
+			case sql[i] == ':' && name != nil && !isWord(previous) && strings.IndexByte(colonAfter, previous) < 0:
+				if match := namePattern.FindStringSubmatch(sql[i:end]); match != nil {
+					length, marker = len(match[0]), name(match[1])
+					if touches(sql[i+length:]) {
+						return "", failure.New(failure.SQLForbidden, "The parameter :"+match[1]+" needs a space after it.",
+							failure.Details("reason", "ambiguous_parameter"))
+					}
+				}
+			case sql[i] == '?' && mark != nil && engine == "pgsql" && strings.HasPrefix(sql[i:end], "??"):
+				out.WriteByte('?')
+				i += 2
+				continue
+			case sql[i] == '?' && mark != nil:
+				length, marker = 1, mark()
+			}
+			if length == 0 {
+				out.WriteByte(sql[i])
+				i++
+				continue
+			}
+
+			// Next to these, the marker would become part of something else.
+			if joins(previous) {
+				out.WriteByte(' ')
+			}
+			out.WriteString(marker)
+			i += length
+			if i < len(sql) && joins(sql[i]) {
+				out.WriteByte(' ')
+			}
+		}
+	}
+
+	return out.String(), nil
+}
+
+func joins(c byte) bool { return isWord(c) || strings.IndexByte("?$@#", c) >= 0 }
+
+// touches tells whether the name of a parameter is also part of what follows. The guard
+// read the text with the name in it, and in :a$$ or :e'x' a marker in its place would
+// change how the rest is read. A cast may follow: :a::int.
+func touches(rest string) bool {
+	if rest == "" || strings.HasPrefix(rest, "::") {
+		return false
+	}
+
+	return rest[0] >= utf8.RuneSelf || strings.IndexByte("$'\"`[:", rest[0]) >= 0
+}
+
+func isWord(c byte) bool {
+	return 'a' <= c && c <= 'z' || 'A' <= c && c <= 'Z' || '0' <= c && c <= '9' || c == '_' || c >= utf8.RuneSelf
+}
