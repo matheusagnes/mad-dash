@@ -1108,6 +1108,9 @@
       "filter_not_covered": "as consultas filtram por um campo que ela não guarda; inclua esse campo nas dimensões.",
       "rollup_filter_not_applied": "ela foi construída com um filtro fixo que as consultas não repetem, então cobre menos linhas do que elas pedem.",
       "order_by_derived": "as consultas ordenam por uma média, que é reconstruída a partir da soma e da contagem.",
+      "rows_differ": "ela junta tabelas que as consultas não juntam, e isso deixa linhas de fora ou repete linhas.",
+      "text_comparison": "as consultas ordenam ou filtram textos, e o banco de origem pode compará-los de outro jeito.",
+      "empty_total": "o total sem agrupamento só sai certo da origem neste tipo de banco.",
       "unknown": "o servidor recusou por um motivo que esta versão do estúdio ainda não conhece."
     },
     "restricted": "As cópias globais são administradas por proprietários e administradores enquanto as regras de acesso por linha estão em uso. Suas consultas usam a origem e respeitam seu acesso atual."
