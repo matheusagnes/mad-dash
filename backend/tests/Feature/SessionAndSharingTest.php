@@ -42,6 +42,9 @@ class SessionAndSharingTest extends TestCase
 
         $second->users()->updateExistingPivot($user->id, ['deactivated_at' => now()]);
         $this->postJson('/api/v1/organizations/switch', ['organization' => $second->ulid])->assertNotFound();
+        // Leaving the chosen organization is not leaving the others.
+        $this->getJson('/api/v1/organizations/current')->assertOk()
+            ->assertJsonPath('data.ulid', $this->organization->ulid);
     }
 
     public function test_members_are_listed_with_their_role_and_without_deactivated_ones(): void
