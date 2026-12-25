@@ -51,8 +51,9 @@ jobs:
           MD_TEST_PGSQL_PASSWORD: fixture
         run: php artisan test
 
-  # Every request and response of the feature suite, as replayable cases: the
-  # reference another backend is compared against. See docs/api-contract.md.
+  # Every API request and every engine call of the suite, as replayable cases:
+  # the reference another backend is compared against. See docs/api-contract.md
+  # and docs/engine-reference.md.
   contract:
     runs-on: ubuntu-latest
     defaults:
