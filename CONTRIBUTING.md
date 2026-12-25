@@ -37,6 +37,12 @@ working immediately, and embeds break unless `MD_EMBED_ALLOWED_ORIGINS` is confi
 This has bitten twice — if the studio works but a public link does not, check this
 first.
 
+**The Go rewrite.** `backend-go/` is replacing `backend/` route by route
+([plan](docs/plans/2026-12-25-laravel-go.md)); PHP is still what ships. With Go 1.27
+installed, `MD_GO_FRONT=1 ./dev.sh` puts it in front of PHP, which keeps answering
+everything that is not ported. New features go there; `backend/` only takes fixes. Its
+rules are in [`backend-go/AGENTS.md`](backend-go/AGENTS.md).
+
 For the fuller demo surface (three tabs, a materialized model behind a
 pre-aggregation, a timeline, a verified badge, a live public link), add
 `php artisan db:seed --class=ShowcaseSeeder`.
@@ -61,6 +67,11 @@ Run both suites before opening a PR:
 cd backend
 php artisan test               # PHPUnit (app DB = sqlite :memory:)
 ./vendor/bin/pint --test       # code style (CI fails on drift; `pint` fixes)
+
+# backend in Go
+cd backend-go
+gofmt -l . && go vet ./...
+go test -race ./...
 
 # frontend
 cd frontend

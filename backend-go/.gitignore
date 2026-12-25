@@ -1,0 +1,6 @@
+*.log
+.env
+.env.testing
+/app
+/storage/framework/air
+/storage/framework/air-queue

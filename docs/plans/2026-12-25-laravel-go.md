@@ -134,6 +134,8 @@ Versão analisada: `go.laravel.com` v0.5.0 (22/12/2026), MIT, Go 1.27 (a máquin
 | OIDC | Só login social | `coreos/go-oidc` v3 |
 | Ler e gravar XLSX | **Não tem** | `xuri/excelize` v2 |
 | Tracing OTLP | Tem | Usar, mantendo os nomes de métrica atuais |
+| E-mail por SMTP | **Não tem**: só Resend, SES e log | Transporte próprio, já que SMTP é o padrão das instalações atuais |
+| Ler as configurações de uma instalação atual (`.env`) | Recusa alguns valores do PHP, como `LOG_CHANNEL=json` | Traduzir ao iniciar (`backend-go/bootstrap/environment.go`), sem pedir mudança a quem atualiza |
 | Inertia | Tem | **Não usar**: o frontend React separado continua como está |
 
 ### Estabilidade
@@ -217,8 +219,8 @@ Sem isso não há como saber se o Go está certo.
 
 | ID | Item | Esforço | Pronto quando |
 |---|---|---|---|
-| GO-010 | Criar `backend-go/` com as skills oficiais, sem Inertia; CI com `go test -race`, `go vet` e regra de importação | P | CI verde |
-| GO-011 | Go na frente, PHP atrás para rota não portada (só dev e CI) | P | E2E passa pelo Go com zero rota portada |
+| GO-010 | **Feito em 25/12/2026.** Criar `backend-go/` com as skills oficiais, sem Inertia; CI com `go test -race`, `go vet` e regra de importação | P | CI verde |
+| GO-011 | **Feito em 25/12/2026.** Go na frente, PHP atrás para rota não portada (só dev e CI): `MD_GO_FRONT=1 ./dev.sh` | P | As duas suítes de navegador passam pelo Go com zero rota portada, e rodam assim no CI |
 | GO-012 | Pacote `tenant` + analisador que barra `model.Query` direto em tabela com organização | M | Teste de vazamento por model; os 73 usos de `withoutGlobalScope` revisados um a um |
 | GO-013 | JSON canônico e hash iguais aos do PHP | P | Mesmo hash em todos os registros do banco de demonstração e em casos-limite |
 | GO-014 | Envelope de erro, 56 códigos, papéis, tokens, convites, organizações, `/health`, `/ready`, métricas | M | Contrato dessas rotas passa |
