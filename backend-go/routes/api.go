@@ -264,6 +264,8 @@ func inside(route *routing.Router) {
 		admin.Get("/current/invitations", invitations.Index).Name("invitations.index")
 		admin.Delete("/current/invitations/{ulid}", invitations.Destroy).Name("invitations.destroy")
 
+		admin.Get("/current/data-access-inventory", rowpolicies.Inventory).Name("data-access-inventory")
+
 		admin.Get("/current/groups", groups.Index).Name("groups.index")
 		admin.Post("/current/groups", groups.Store).Name("groups.store")
 		admin.Put("/current/groups/{ulid}", groups.Update).Name("groups.update")
