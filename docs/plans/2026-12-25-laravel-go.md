@@ -94,8 +94,22 @@ Depois disso, três rodadas completas seguidas passaram, sem repetição automá
   50 MB (medido, sem redução de símbolos).
 - Um dashboard pode montar seus widgets em paralelo dentro de um único pedido.
 
-Não medi ganho de velocidade. Em BI, a maior parte do tempo costuma estar no banco do cliente, então
-não prometa "N vezes mais rápido" antes da medição da fase 0.
+Linha de base do PHP (`bench/run.sh`, imagem de produção com 4 CPUs, Postgres, dashboard de 12 widgets;
+terceira de três medições, todas em `docs/verification/backend-baseline-2026-12-25.json`):
+
+| Medida | PHP hoje |
+|---|---|
+| Abrir o dashboard, tabela de mil linhas (metade das vezes / 95%) | 130 ms / 233 ms |
+| Abrir o dashboard, tabela de 1 milhão de linhas | 231 ms / 365 ms |
+| Abrir o dashboard com tudo em cache | 84 ms / 99 ms |
+| Conexões abertas no banco do cliente por abertura | 12, uma por widget |
+| 20 pessoas abrindo ao mesmo tempo | 10,5 dashboards por segundo; 1,9 s cada |
+| Memória do web, da fila e da agenda, parados | 50 + 36 + 35 MiB |
+| Partida até responder | 0,5 s |
+| Imagem | 464 MB |
+
+O que dá para ganhar está no custo fixo de cada pedido, que aparece com muita gente ao mesmo tempo, e nas
+conexões. O tempo de consulta no banco do cliente não muda com a linguagem.
 
 ## 3. Laravel Go: o que serve e o que falta
 
@@ -197,7 +211,7 @@ Sem isso não há como saber se o Go está certo.
 | GO-001 | **Feito em 25/12/2026.** Deixar o e2e verde: suíte isolada e trava do SQLite | P | 3 execuções seguidas verdes no `main` |
 | GO-002 | **Feito em 25/12/2026.** Gravar o contrato: cada pedido dos testes de feature vira um caso com o estado do banco, o pedido e a resposta ([como funciona](../api-contract.md)) | M | 255 de 255 rotas com sucesso e erro no CI; 3.481 casos, cerca de 95% reproduzidos só com o arquivo |
 | GO-003 | **Feito em 25/12/2026.** Gravar entrada e saída do motor: SQL nos 7 dialetos, blocos, pivô, validação, guardas e hash canônico ([como funciona](../engine-reference.md)) | M | 10.397 casos em 47 funções, todos reproduzidos só com o arquivo; 435 consultas compiladas para os 7 bancos |
-| GO-004 | Medir a linha de base: tempo de dashboard, conexões abertas, memória, partida | P | Números em `docs/verification/` com o roteiro para repetir |
+| GO-004 | **Feito em 25/12/2026.** Medir a linha de base: tempo de dashboard, conexões abertas, memória, partida | P | Três medições em `docs/verification/`; `bench/run.sh <imagem>` repete com qualquer backend |
 
 ### Fase 1: fundação em Go
 
