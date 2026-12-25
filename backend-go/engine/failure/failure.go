@@ -16,6 +16,7 @@ const (
 	UnknownField      = "dataset.unknown_field"
 	FanoutKeyMissing  = "semantic.fanout_key_missing"
 	InvalidWidget     = "widget.invalid_spec"
+	PivotTooLarge     = "pivot.too_large"
 	InvalidParams     = "params.invalid"
 	Forbidden         = "auth.forbidden"
 	SQLForbidden      = "sql.forbidden"
