@@ -178,13 +178,13 @@ var catalogs = map[string]catalog{
 }
 
 // catalog has the questions with the names of the source in them.
-func (p *Pools) catalog(source Source) (questions catalog, err error) {
+func (p *Pools) catalog(ctx context.Context, source Source) (questions catalog, err error) {
 	questions, ok := catalogs[source.Engine]
 	if !ok {
 		return questions, fmt.Errorf("transport: %q is not a known engine", source.Engine)
 	}
 	names := []string{}
-	err = p.use(source, func(open *pool) error {
+	err = p.use(ctx, source, func(open *pool) error {
 		switch engine := open.engine.(type) {
 		case *bigQuery:
 			// These are only letters, digits, and - _ . and :
@@ -217,7 +217,7 @@ const countUpTo = 1_000_000
 // Schema describes the tables and views of the source's own schema. Rows are only counted
 // when asked.
 func (p *Pools) Schema(ctx context.Context, source Source, counts bool) (*Schema, error) {
-	questions, err := p.catalog(source)
+	questions, err := p.catalog(ctx, source)
 	if err != nil {
 		return nil, err
 	}

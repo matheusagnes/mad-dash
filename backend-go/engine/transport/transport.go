@@ -83,6 +83,8 @@ type Settings struct {
 	Open      int           // connections to each source at the same time
 	Idle      time.Duration // how long a source nobody uses stays connected
 	Dial      DialFunc
+	// Allow is asked before a source is connected, and its error is the answer of the query.
+	Allow func(ctx context.Context, source Source) error
 	// Rows is where ClickHouse, BigQuery and Snowflake stop sending. It is a second limit:
 	// each query has its own.
 	Rows int
@@ -161,7 +163,7 @@ func (p *Pools) Run(ctx context.Context, source Source, query string, args ...an
 
 func (p *Pools) run(ctx context.Context, source Source, query string, args []any, rows int) (*Result, error) {
 	var result *Result
-	err := p.use(source, func(open *pool) (err error) {
+	err := p.use(ctx, source, func(open *pool) (err error) {
 		result, err = open.run(ctx, query, args, rows)
 
 		return err
@@ -182,7 +184,7 @@ func (p *Pools) Explain(ctx context.Context, source Source, query string, args .
 		return p.Run(ctx, source, "EXPLAIN USING TABULAR "+query, args...)
 	case BigQuery:
 		var result *Result
-		err := p.use(source, func(open *pool) (err error) {
+		err := p.use(ctx, source, func(open *pool) (err error) {
 			result, err = open.engine.(*bigQuery).estimate(ctx, query, args)
 
 			return err
@@ -197,7 +199,7 @@ func (p *Pools) Explain(ctx context.Context, source Source, query string, args .
 // Ping enters the database and says which one it is.
 func (p *Pools) Ping(ctx context.Context, source Source) (*Status, error) {
 	status := &Status{}
-	err := p.use(source, func(open *pool) (err error) {
+	err := p.use(ctx, source, func(open *pool) (err error) {
 		started := time.Now()
 		status.Version, err = open.version(ctx)
 		status.Took = time.Since(started)
@@ -224,8 +226,8 @@ func (p *Pools) Close() {
 	}
 }
 
-func (p *Pools) use(source Source, work func(*pool) error) error {
-	key, open, err := p.enter(source)
+func (p *Pools) use(ctx context.Context, source Source, work func(*pool) error) error {
+	key, open, err := p.enter(ctx, source)
 	if err != nil {
 		return err
 	}
@@ -234,13 +236,22 @@ func (p *Pools) use(source Source, work func(*pool) error) error {
 	return work(open)
 }
 
-func (p *Pools) enter(source Source) (key [sha256.Size]byte, open *pool, err error) {
+func (p *Pools) enter(ctx context.Context, source Source) (key [sha256.Size]byte, open *pool, err error) {
 	// Settings that change, a password included, are another source.
 	text, err := json.Marshal(source)
 	if err != nil {
 		return key, nil, err
 	}
 	key = sha256.Sum256(text)
+
+	p.mu.Lock()
+	known := p.open[key] != nil
+	p.mu.Unlock()
+	if !known && p.settings.Allow != nil {
+		if err := p.settings.Allow(ctx, source); err != nil {
+			return key, nil, err
+		}
+	}
 
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -328,6 +339,26 @@ func (p *Pools) connect(source Source) (*pool, error) {
 	return open, err
 }
 
+func (s SSH) address() string { return net.JoinHostPort(s.Host, strconv.Itoa(cmp.Or(s.Port, 22))) }
+
 func (s Source) address(port int) string {
 	return net.JoinHostPort(s.Host, strconv.Itoa(cmp.Or(s.Port, port)))
+}
+
+// Address is the host and port a connection goes to first, or empty for a file.
+func (s Source) Address() string {
+	switch {
+	case s.Engine == SQLite:
+		return ""
+	case s.SSH != nil:
+		return s.SSH.address()
+	case s.Engine == BigQuery:
+		return "bigquery.googleapis.com:443"
+	case s.Engine == Snowflake:
+		return snowflakeAccount(s.Host) + snowflakeSuffix + ":443"
+	case s.Engine == ClickHouse && s.PlainText:
+		return s.address(8123)
+	}
+
+	return s.address(map[string]int{Postgres: 5432, MySQL: 3306, SQLServer: 1433, ClickHouse: 8443}[s.Engine])
 }

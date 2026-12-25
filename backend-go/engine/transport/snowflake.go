@@ -35,8 +35,12 @@ type snowflake struct {
 	statement time.Duration
 }
 
+func snowflakeAccount(host string) string {
+	return strings.TrimSuffix(strings.TrimPrefix(strings.ToLower(strings.TrimRight(host, "/")), "https://"), snowflakeSuffix)
+}
+
 func openSnowflake(source Source, settings Settings) (engine, error) {
-	account := strings.TrimSuffix(strings.TrimPrefix(strings.ToLower(strings.TrimRight(source.Host, "/")), "https://"), snowflakeSuffix)
+	account := snowflakeAccount(source.Host)
 	if !snowflakeHost.MatchString(account) {
 		return nil, &ConnectError{fmt.Errorf("%q is not the name of an account", source.Host)}
 	}
