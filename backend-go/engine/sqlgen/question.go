@@ -1,6 +1,8 @@
 package sqlgen
 
 import (
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"fmt"
 	"strings"
 
@@ -18,24 +20,36 @@ const (
 
 // Question is what to read from a model. A filter on a metric applies after grouping.
 type Question struct {
-	Dimensions []Dimension
-	Metrics    []string
-	Filters    []model.Filter
-	OrderBy    []Order
-	Limit      int // 0 for as many rows as allowed
+	Dimensions []Dimension    `json:"dimensions"`
+	Metrics    []string       `json:"metrics"`
+	Filters    []model.Filter `json:"filters"`
+	OrderBy    []Order        `json:"orderBy"`
+	Limit      int            `json:"limit,omitzero"` // 0 for as many rows as allowed
 }
 
 // Dimension groups by a field, or by the day, week, month, quarter or year of a date.
 type Dimension struct {
-	Field  string
-	Bucket string
-	Label  string // instead of the one of the field
+	Field  string `json:"field"`
+	Bucket string `json:"bucket,omitzero"`
+	Label  string `json:"label,omitzero"` // instead of the one of the field
 }
 
 // Order names a dimension or a metric of the same question.
 type Order struct {
 	Ref        string
 	Descending bool
+}
+
+func (o Order) MarshalJSONTo(encoder *jsontext.Encoder) error {
+	written := struct {
+		Ref string `json:"ref"`
+		Dir string `json:"dir"`
+	}{o.Ref, "asc"}
+	if o.Descending {
+		written.Dir = "desc"
+	}
+
+	return json.MarshalEncode(encoder, written)
 }
 
 // ParseQuestion reads the decoded JSON of a request:

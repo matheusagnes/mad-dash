@@ -18,7 +18,7 @@ func ResolveParams(m *Model, sent map[string]any) (map[string]any, error) {
 		if !ok {
 			v = param.Default
 		}
-		value, problem := paramValue(param.Type, v)
+		value, problem := ParamValue(param.Type, v)
 		if value == nil && param.Required && problem == "" {
 			problem = "is required"
 		}
@@ -32,8 +32,9 @@ func ResolveParams(m *Model, sent map[string]any) (map[string]any, error) {
 	return values, nil
 }
 
-// paramValue also says what is wrong with the value, if anything.
-func paramValue(kind model.FieldType, v any) (value any, problem string) {
+// ParamValue is what a value means for a parameter of a type, nil for no filter. It also
+// says what is wrong with it, if anything.
+func ParamValue(kind model.FieldType, v any) (value any, problem string) {
 	if v == nil || v == "" {
 		return nil, ""
 	}

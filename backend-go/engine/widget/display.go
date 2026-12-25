@@ -243,7 +243,7 @@ type Drill struct {
 // Emit sends the value of a dimension or column to a filter.
 type Emit struct {
 	From string `json:"from"`
-	As   string `json:"as"`
+	As   string `json:"as,omitzero"` // empty for the same name
 }
 
 type DrillTarget struct {
