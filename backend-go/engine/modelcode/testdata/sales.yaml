@@ -1,0 +1,105 @@
+# owned by the revenue team
+version: 1
+model: sales
+name: Sales
+description: |-
+  Orders joined to customers and to their items.
+  Owned by the revenue team.
+source: demo-sales
+collection: revenue
+status: active
+primary: o
+tables:
+  - alias: o
+    table: orders
+    key:
+      - id
+  - alias: c
+    table: customers
+    schema: public
+    key:
+      - id
+  - alias: i
+    table: order_items
+    key:
+      - id
+joins:
+  - left: o
+    right: c
+    type: left
+    cardinality: one
+    'on':
+      - left: customer_id
+        right: id
+  - left: o
+    right: i
+    type: left
+    cardinality: many
+    'on':
+      - left: id
+        right: order_id
+fields:
+  - name: order_date
+    label: Order date
+    type: date
+    table: o
+    column: created_at
+  - name: status
+    type: string
+    table: o
+    column: status
+  - name: total
+    label: Total
+    type: number
+    table: o
+    column: total
+    semantic_type: currency
+    format:
+      currency: BRL
+      decimals: 2
+      compact: false
+  - name: country
+    label: Country
+    type: string
+    table: c
+    column: country
+    semantic_type: country
+  - name: product
+    label: Product
+    type: string
+    table: i
+    column: product
+  - name: total_with_tax
+    label: Total with tax
+    type: number
+    expression: total * 1.1
+  - name: net_total
+    label: Net total
+    type: number
+    expression: round(coalesce(total_with_tax, 0) - 5, 2)
+metrics:
+  - name: revenue
+    label: Revenue
+    agg: sum
+    field: total
+  - name: paid_revenue
+    label: Paid revenue
+    agg: sum
+    field: total
+    filters:
+      - field: status
+        op: '='
+        value: paid
+  - name: orders_count
+    agg: count
+    field: '*'
+  - name: buyers
+    label: Buyers
+    agg: countDistinct
+    field: country
+materialization:
+  mode: table
+  schedule:
+    kind: daily
+    hour: 5
+    timezone: America/Sao_Paulo
