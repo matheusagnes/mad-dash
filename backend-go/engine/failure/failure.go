@@ -21,6 +21,8 @@ const (
 	Forbidden         = "auth.forbidden"
 	SQLForbidden      = "sql.forbidden"
 	InvalidDatasource = "datasource.invalid"
+	NotFound          = "resource.not_found"
+	NotPublished      = "dashboard.not_published"
 )
 
 type Error struct {
