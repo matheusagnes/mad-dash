@@ -235,6 +235,9 @@ func (c *recorded) comparable(text string) string {
 		return value
 	})
 
+	// PHP did not write how long a query that failed took.
+	text = strings.ReplaceAll(text, `"status":"error","row_count":null,"exec_ms":null`, `"status":"error","row_count":null,"exec_ms":0`)
+
 	return took.ReplaceAllString(text, `"$1":0`)
 }
 
