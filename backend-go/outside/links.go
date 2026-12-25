@@ -5,7 +5,6 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"regexp"
-	"strconv"
 	"strings"
 
 	"go.laravel.com/date"
@@ -15,6 +14,7 @@ import (
 	"app/api"
 	"app/models"
 	"app/tenant"
+	"app/usage"
 )
 
 var linkToken = regexp.MustCompile(`\A[0-9a-f]{64}\z`)
@@ -87,6 +87,6 @@ func EnterWithLink(ctx context.Context, token string) (context.Context, error) {
 	}
 
 	return Enter(ctx, organization, &Visit{
-		Channel: models.PublicChannel, Dashboard: board, AI: link.AIEnabled, Visitor: strconv.FormatInt(link.ID, 10),
+		Reader: usage.Reader{Channel: models.PublicChannel, LinkID: link.ID}, Dashboard: board, AI: link.AIEnabled,
 	}), nil
 }

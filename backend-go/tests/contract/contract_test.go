@@ -70,65 +70,78 @@ var variables = map[string]string{
 
 // better lists the cases where Go does not repeat PHP on purpose, and why.
 var better = map[string]string{
-	"Feature/GovernanceTest/test-a-widget-cannot-be-verified-7dad6f-01":                                                     "PHP did not say what was wrong",
-	"Feature/GovernanceTest/test-a-scope-refuses-more-pins-than-it-can-show-9bae7e-13":                                      "PHP did not say what was wrong",
-	"Feature/SamlSsoTest/test-sso-never-rewrites-a-role-an-admin-granted-by-hand-5c565a-01":                                 "PHP wrote the id of the provider in a membership made by hand",
-	"Feature/SamlSsoTest/test-an-encrypted-assertion-is-decrypted-and-validated-393d4e-01":                                  "the private key is encrypted with the APP_KEY of the recording",
-	"Feature/ClickHouseDataSourceTest/test-test-connection-pings-version-and-then-select-one-c1abc0-01":                     "PHP went on after a host that does not exist, because the test answered for the server",
-	"Feature/DataSourceTest/test-test-endpoint-returns-steps-for-sqlite-fixture-88784d-01":                                  "PHP forgot who tested a connection",
-	"Feature/ConnectionTestErrorTest/test-a-working-connector-is-unchanged-3a28b1-01":                                       "PHP forgot who tested a connection",
-	"Feature/RowPolicyApiTest/test-preview-combines-direct-and-group-grants-and-explains-empty-and-admin-results-c1a29f-07": "without rows, PHP called every column a text",
-	"Feature/ScimProvisioningTest/test-deprovisioning-revokes-every-session-and-token-but-keeps-the-content-916afb-02":      "PHP also deleted its cookie sessions, which this server does not have",
-	"Feature/RowPolicyApiTest/test-preview-cannot-grant-resource-access-or-select-foreign-inactive-people-267079-03":        "truncatedCells was 0 instead of false when nothing was read",
-	"Feature/GovernanceTest/test-list-pages-do-not-issue-a-query-per-card-fe848e-17":                                        "of two changed in the same second, the one created last comes first",
-	"Feature/GovernanceTest/test-list-pages-do-not-issue-a-query-per-card-fe848e-18":                                        "of two changed in the same second, the one created last comes first",
-	"Feature/CollectionTest/test-list-endpoints-filter-by-collection-and-default-to-everything-2375ab-17":                   "of two changed in the same second, the one created last comes first",
-	"Feature/DatasetTest/test-definition-edit-bumps-version-and-hash-but-cosmetic-edits-do-not-580f78-04":                   "the model was stored by PHP, with a key for the schema it does not have",
-	"Feature/SemanticCode/SemanticCodeApiTest/test-import-is-admin-only-and-applies-the-archive-e91a4c-02":                  "the model was stored by PHP, with a key for the schema it does not have",
-	"Feature/TableMetadataTest/test-a-vanished-column-is-orphaned-and-keeps-its-label-when-it-returns-1064e1-03":            "an object with nothing in it was a list",
-	"Feature/TableMetadataTest/test-a-non-admin-may-read-the-map-but-never-write-it-9509c2-02":                              "an object with nothing in it was a list",
-	"Feature/TableMetadataTest/test-a-connection-the-member-cannot-see-is-a-404-47ec65-02":                                  "an object with nothing in it was a list",
-	"Feature/ScopedBrowseTest/test-preview-and-profile-cache-are-scoped-for-two-people-and-current-assignments-a44843-06":   "without rows, PHP called every column a text",
-	"Feature/TableMetadataTest/test-a-model-created-from-a-table-starts-from-the-metadata-3981cd-02":                        "the model is stored with its accents as they are, not as \\u escapes",
-	"Feature/TimelineTest/test-deleting-a-timeline-takes-its-events-to-the-trash-and-restore-brings-both-back-cae0c9-03":    "PHP forgot who deleted the events",
-	"Feature/TimelineTest/test-restoring-a-timeline-leaves-an-individually-deleted-event-deleted-99ef8a-03":                 "PHP forgot who deleted the events",
-	"Feature/SqlSnippetTest/test-names-are-unique-per-organization-8e6ff6-02":                                               "the rule did not say in which organization the name is unique",
-	"Feature/SqlSnippetTest/test-names-are-unique-per-organization-8e6ff6-05":                                               "the rule did not say in which organization the name is unique",
-	"Feature/AccessGroupTest/test-group-access-flows-downstream-and-both-restrictions-must-be-satisfied-a051cf-09":          "the widget has a kind of chart that does not exist, and cannot be stored now",
-	"Feature/BusinessKitTest/test-reviewed-notes-are-saved-and-rendered-unchanged-without-inventing-a-source-2afebb-03":     "PHP cut the number at 14 digits",
-	"Feature/BusinessKitTest/test-sales-respects-the-explicit-status-mapping-and-currency-and-all-cards-render-ffb214-02":   "PHP cut the number at 14 digits",
-	"Feature/CollectionTest/test-list-endpoints-filter-by-collection-and-default-to-everything-2375ab-14":                   "of two changed in the same second, the one created last comes first",
-	"Feature/DashboardPublishTest/test-publishing-an-invalid-draft-reports-every-issue-at-once-593117-01":                   "the problems of a card come in the order of the names of the filters",
-	"Feature/DashboardPublishTest/test-republishing-unchanged-content-dedups-and-creates-no-new-version-9f476f-02":          "the version was stored by PHP, with another hash",
-	"Feature/DashboardPublishTest/test-show-falls-back-to-the-draft-while-nothing-is-published-c500e4-02":                   "PHP showed the draft to readers, and then refused each card of it",
-	"Feature/DashboardPublishTest/test-show-serves-the-published-document-and-mode-draft-the-live-draft-51ccbd-04":          "that somebody just looked is in the cache, which the recording does not have",
-	"Feature/DashboardTest/test-layout-is-sanitized-aa8518-02":                                                              "PHP let a card go over the edge of the page",
-	"Feature/DashboardTest/test-layout-is-sanitized-aa8518-03":                                                              "PHP let a card go over the edge of the page",
-	"Feature/DashboardTest/test-tabs-are-normalized-and-capped-1eece6-02":                                                   "PHP threw away the tabs over the limit without a word",
-	"Feature/DrillDownTest/test-pivot-block-carries-per-depth-axis-key-names-470827-01":                                     "PHP put the columns of a pivot in the order of the first row that has each",
-	"Feature/GovernanceTest/test-list-pages-do-not-issue-a-query-per-card-fe848e-15":                                        "of two changed in the same second, the one created last comes first",
-	"Feature/GovernanceTest/test-list-pages-do-not-issue-a-query-per-card-fe848e-16":                                        "of two changed in the same second, the one created last comes first",
-	"Feature/GovernanceTest/test-publishing-a-new-version-expires-the-badge-without-erasing-it-8d3bb6-03":                   "the version was stored by PHP, with another hash",
-	"Feature/GovernanceTest/test-publishing-a-new-version-expires-the-badge-without-erasing-it-8d3bb6-07":                   "that somebody just looked is in the cache, which the recording does not have",
-	"Feature/ModelWidgetRenderTest/test-param-filter-narrows-rows-a61de8-03":                                                "every problem with a parameter is told in the same words",
-	"Feature/PeriodGoalTest/test-goal-validation-refuses-ambiguous-periods-dimensions-and-non-date-fields-4627fd-14":        "the metrics are not a list, and that is said first",
-	"Feature/PivotWidgetRenderTest/test-param-filter-narrows-the-pivot-8ef757-01":                                           "PHP put the columns of a pivot in the order of the first row that has each",
-	"Feature/PivotWidgetRenderTest/test-pivot-renders-summed-cells-and-totals-from-one-flat-query-e768ba-01":                "PHP put the columns of a pivot in the order of the first row that has each",
-	"Feature/PivotWidgetRenderTest/test-second-render-hits-the-cache-99fea4-01":                                             "PHP put the columns of a pivot in the order of the first row that has each",
-	"Feature/ReaderNotesTest/test-authoring-limits-reader-text-and-allows-clearing-it-7b7bb7-05":                            "notes with nothing in them are not stored",
-	"Feature/ResourcePermissionTest/test-deleting-a-widget-does-not-rewrite-a-read-only-dashboard-6ae0fe-02":                "PHP did not say what could not be changed",
-	"Feature/SemanticCode/ModelRoundTripTest/test-export-import-export-is-identical-and-renders-the-same-numbers-7e44aa-02": "PHP put the columns of a pivot in the order of the first row that has each",
-	"Feature/SemanticCode/ModelRoundTripTest/test-export-import-export-is-identical-and-renders-the-same-numbers-7e44aa-05": "PHP put the columns of a pivot in the order of the first row that has each",
-	"Feature/SessionAndSharingTest/test-dashboard-sharing-can-be-opened-restricted-to-origins-and-closed-c0071a-02":         "PHP answered with the pattern of the address",
-	"Feature/TimelineRenderTest/test-publishing-does-not-freeze-the-dashboard-timeline-selection-b8ae50-02":                 "choosing the timelines is not a change to publish, and PHP said it was",
-	"Feature/TimelineRenderTest/test-publishing-does-not-freeze-the-dashboard-timeline-selection-b8ae50-03":                 "the version was stored by PHP, with another hash",
-	"Feature/TimelineTest/test-a-dashboard-stores-which-timelines-it-shows-2eafb0-02":                                       "choosing the timelines is not a change to publish, and PHP said it was",
-	"Feature/UsageAnalyticsTest/test-a-broken-events-table-never-reaches-the-caller-4eff77-01":                              "the recorded test had no table for the events",
-	"Feature/UsageAnalyticsTest/test-repeated-views-inside-the-window-count-once-but-renders-do-not-b2144a-02":              "that somebody just looked is in the cache, which the recording does not have",
-	"Feature/UsageAnalyticsTest/test-repeated-views-inside-the-window-count-once-but-renders-do-not-b2144a-03":              "that somebody just looked is in the cache, which the recording does not have",
-	"Feature/WidgetRenderTest/test-select-param-outside-options-is-rejected-d872ac-01":                                      "every problem with a parameter is told in the same words",
-	"Feature/WidgetTest/test-index-filters-by-kind-and-search-c8f843-03":                                                    "of two changed in the same second, the one created last comes first",
-	"Feature/WidgetTest/test-pivot-kind-requires-a-dataset-and-saves-with-one-22872d-02":                                    "a pivot is stored in its full form",
+	"Feature/EmbedTest/test-cors-echoes-only-allowed-origins-d62267-02":                                                                 "that somebody just looked is in the cache, which the recording does not have",
+	"Feature/DashboardFieldBindingTest/test-public-link-uses-published-field-filters-and-rejects-values-that-are-not-objects-e64750-03": "every problem with a parameter is told in the same words",
+	"Feature/DemoSessionTest/test-external-side-effects-and-alternate-authentication-channels-are-refused-6051f2-09":                    "PHP counted what the demonstration refuses",
+	"Feature/DrillDownTest/test-embed-keeps-filter-mode-but-strips-navigation-modes-6a7c1b-02":                                          "PHP kept the values that a click would send, and there is no click",
+	"Feature/EmbedTest/test-integration-rejects-incomplete-coverage-duplicates-and-stale-publications-96f57f-01":                        "PHP did not say what was wrong",
+	"Feature/EmbedTest/test-integration-rejects-incomplete-coverage-duplicates-and-stale-publications-96f57f-03":                        "PHP did not say what was wrong",
+	"Feature/EmbedTest/test-integration-rejects-incomplete-coverage-duplicates-and-stale-publications-96f57f-05":                        "PHP did not say what was wrong",
+	"Feature/EmbedTest/test-issue-endpoint-then-dashboard-bootstrap-and-frozen-render-c9fb08-03":                                        "that somebody just looked is in the cache, which the recording does not have",
+	"Feature/PublicLinkTest/test-bootstrap-serves-the-published-snapshot-and-sets-the-org-context-00ae8d-03":                            "that somebody just looked is in the cache, which the recording does not have",
+	"Feature/EmbedTest/test-issuing-for-an-unpublished-dashboard-is-a-409-658143-01":                                                    "a dashboard that is not published is told in the same words",
+	"Feature/ExternalRowDelegationTest/test-deleted-sources-refuse-previously-usable-credentials-86c069-04":                             "what the rules about rows do not allow is refused in the same words",
+	"Feature/ExternalRowDelegationTest/test-missing-frozen-widget-entries-fail-closed-instead-of-returning-partial-metadata-fd40f7-03":  "what the rules about rows do not allow is refused in the same words",
+	"Feature/ExternalRowDelegationTest/test-missing-frozen-widget-entries-fail-closed-instead-of-returning-partial-metadata-fd40f7-05":  "what the rules about rows do not allow is refused in the same words",
+	"Feature/GovernanceTest/test-a-widget-cannot-be-verified-7dad6f-01":                                                                 "PHP did not say what was wrong",
+	"Feature/GovernanceTest/test-a-scope-refuses-more-pins-than-it-can-show-9bae7e-13":                                                  "PHP did not say what was wrong",
+	"Feature/SamlSsoTest/test-sso-never-rewrites-a-role-an-admin-granted-by-hand-5c565a-01":                                             "PHP wrote the id of the provider in a membership made by hand",
+	"Feature/SamlSsoTest/test-an-encrypted-assertion-is-decrypted-and-validated-393d4e-01":                                              "the private key is encrypted with the APP_KEY of the recording",
+	"Feature/ClickHouseDataSourceTest/test-test-connection-pings-version-and-then-select-one-c1abc0-01":                                 "PHP went on after a host that does not exist, because the test answered for the server",
+	"Feature/DataSourceTest/test-test-endpoint-returns-steps-for-sqlite-fixture-88784d-01":                                              "PHP forgot who tested a connection",
+	"Feature/ConnectionTestErrorTest/test-a-working-connector-is-unchanged-3a28b1-01":                                                   "PHP forgot who tested a connection",
+	"Feature/RowPolicyApiTest/test-preview-combines-direct-and-group-grants-and-explains-empty-and-admin-results-c1a29f-07":             "without rows, PHP called every column a text",
+	"Feature/ScimProvisioningTest/test-deprovisioning-revokes-every-session-and-token-but-keeps-the-content-916afb-02":                  "PHP also deleted its cookie sessions, which this server does not have",
+	"Feature/RowPolicyApiTest/test-preview-cannot-grant-resource-access-or-select-foreign-inactive-people-267079-03":                    "truncatedCells was 0 instead of false when nothing was read",
+	"Feature/GovernanceTest/test-list-pages-do-not-issue-a-query-per-card-fe848e-17":                                                    "of two changed in the same second, the one created last comes first",
+	"Feature/GovernanceTest/test-list-pages-do-not-issue-a-query-per-card-fe848e-18":                                                    "of two changed in the same second, the one created last comes first",
+	"Feature/CollectionTest/test-list-endpoints-filter-by-collection-and-default-to-everything-2375ab-17":                               "of two changed in the same second, the one created last comes first",
+	"Feature/DatasetTest/test-definition-edit-bumps-version-and-hash-but-cosmetic-edits-do-not-580f78-04":                               "the model was stored by PHP, with a key for the schema it does not have",
+	"Feature/SemanticCode/SemanticCodeApiTest/test-import-is-admin-only-and-applies-the-archive-e91a4c-02":                              "the model was stored by PHP, with a key for the schema it does not have",
+	"Feature/TableMetadataTest/test-a-vanished-column-is-orphaned-and-keeps-its-label-when-it-returns-1064e1-03":                        "an object with nothing in it was a list",
+	"Feature/TableMetadataTest/test-a-non-admin-may-read-the-map-but-never-write-it-9509c2-02":                                          "an object with nothing in it was a list",
+	"Feature/TableMetadataTest/test-a-connection-the-member-cannot-see-is-a-404-47ec65-02":                                              "an object with nothing in it was a list",
+	"Feature/ScopedBrowseTest/test-preview-and-profile-cache-are-scoped-for-two-people-and-current-assignments-a44843-06":               "without rows, PHP called every column a text",
+	"Feature/TableMetadataTest/test-a-model-created-from-a-table-starts-from-the-metadata-3981cd-02":                                    "the model is stored with its accents as they are, not as \\u escapes",
+	"Feature/TimelineTest/test-deleting-a-timeline-takes-its-events-to-the-trash-and-restore-brings-both-back-cae0c9-03":                "PHP forgot who deleted the events",
+	"Feature/TimelineTest/test-restoring-a-timeline-leaves-an-individually-deleted-event-deleted-99ef8a-03":                             "PHP forgot who deleted the events",
+	"Feature/SqlSnippetTest/test-names-are-unique-per-organization-8e6ff6-02":                                                           "the rule did not say in which organization the name is unique",
+	"Feature/SqlSnippetTest/test-names-are-unique-per-organization-8e6ff6-05":                                                           "the rule did not say in which organization the name is unique",
+	"Feature/AccessGroupTest/test-group-access-flows-downstream-and-both-restrictions-must-be-satisfied-a051cf-09":                      "the widget has a kind of chart that does not exist, and cannot be stored now",
+	"Feature/BusinessKitTest/test-reviewed-notes-are-saved-and-rendered-unchanged-without-inventing-a-source-2afebb-03":                 "PHP cut the number at 14 digits",
+	"Feature/BusinessKitTest/test-sales-respects-the-explicit-status-mapping-and-currency-and-all-cards-render-ffb214-02":               "PHP cut the number at 14 digits",
+	"Feature/CollectionTest/test-list-endpoints-filter-by-collection-and-default-to-everything-2375ab-14":                               "of two changed in the same second, the one created last comes first",
+	"Feature/DashboardPublishTest/test-publishing-an-invalid-draft-reports-every-issue-at-once-593117-01":                               "the problems of a card come in the order of the names of the filters",
+	"Feature/DashboardPublishTest/test-republishing-unchanged-content-dedups-and-creates-no-new-version-9f476f-02":                      "the version was stored by PHP, with another hash",
+	"Feature/DashboardPublishTest/test-show-falls-back-to-the-draft-while-nothing-is-published-c500e4-02":                               "PHP showed the draft to readers, and then refused each card of it",
+	"Feature/DashboardPublishTest/test-show-serves-the-published-document-and-mode-draft-the-live-draft-51ccbd-04":                      "that somebody just looked is in the cache, which the recording does not have",
+	"Feature/DashboardTest/test-layout-is-sanitized-aa8518-02":                                                                          "PHP let a card go over the edge of the page",
+	"Feature/DashboardTest/test-layout-is-sanitized-aa8518-03":                                                                          "PHP let a card go over the edge of the page",
+	"Feature/DashboardTest/test-tabs-are-normalized-and-capped-1eece6-02":                                                               "PHP threw away the tabs over the limit without a word",
+	"Feature/DrillDownTest/test-pivot-block-carries-per-depth-axis-key-names-470827-01":                                                 "PHP put the columns of a pivot in the order of the first row that has each",
+	"Feature/GovernanceTest/test-list-pages-do-not-issue-a-query-per-card-fe848e-15":                                                    "of two changed in the same second, the one created last comes first",
+	"Feature/GovernanceTest/test-list-pages-do-not-issue-a-query-per-card-fe848e-16":                                                    "of two changed in the same second, the one created last comes first",
+	"Feature/GovernanceTest/test-publishing-a-new-version-expires-the-badge-without-erasing-it-8d3bb6-03":                               "the version was stored by PHP, with another hash",
+	"Feature/GovernanceTest/test-publishing-a-new-version-expires-the-badge-without-erasing-it-8d3bb6-07":                               "that somebody just looked is in the cache, which the recording does not have",
+	"Feature/ModelWidgetRenderTest/test-param-filter-narrows-rows-a61de8-03":                                                            "every problem with a parameter is told in the same words",
+	"Feature/PeriodGoalTest/test-goal-validation-refuses-ambiguous-periods-dimensions-and-non-date-fields-4627fd-14":                    "the metrics are not a list, and that is said first",
+	"Feature/PivotWidgetRenderTest/test-param-filter-narrows-the-pivot-8ef757-01":                                                       "PHP put the columns of a pivot in the order of the first row that has each",
+	"Feature/PivotWidgetRenderTest/test-pivot-renders-summed-cells-and-totals-from-one-flat-query-e768ba-01":                            "PHP put the columns of a pivot in the order of the first row that has each",
+	"Feature/PivotWidgetRenderTest/test-second-render-hits-the-cache-99fea4-01":                                                         "PHP put the columns of a pivot in the order of the first row that has each",
+	"Feature/ReaderNotesTest/test-authoring-limits-reader-text-and-allows-clearing-it-7b7bb7-05":                                        "notes with nothing in them are not stored",
+	"Feature/ResourcePermissionTest/test-deleting-a-widget-does-not-rewrite-a-read-only-dashboard-6ae0fe-02":                            "PHP did not say what could not be changed",
+	"Feature/SemanticCode/ModelRoundTripTest/test-export-import-export-is-identical-and-renders-the-same-numbers-7e44aa-02":             "PHP put the columns of a pivot in the order of the first row that has each",
+	"Feature/SemanticCode/ModelRoundTripTest/test-export-import-export-is-identical-and-renders-the-same-numbers-7e44aa-05":             "PHP put the columns of a pivot in the order of the first row that has each",
+	"Feature/SessionAndSharingTest/test-dashboard-sharing-can-be-opened-restricted-to-origins-and-closed-c0071a-02":                     "PHP answered with the pattern of the address",
+	"Feature/TimelineRenderTest/test-publishing-does-not-freeze-the-dashboard-timeline-selection-b8ae50-02":                             "choosing the timelines is not a change to publish, and PHP said it was",
+	"Feature/TimelineRenderTest/test-publishing-does-not-freeze-the-dashboard-timeline-selection-b8ae50-03":                             "the version was stored by PHP, with another hash",
+	"Feature/TimelineTest/test-a-dashboard-stores-which-timelines-it-shows-2eafb0-02":                                                   "choosing the timelines is not a change to publish, and PHP said it was",
+	"Feature/UsageAnalyticsTest/test-a-broken-events-table-never-reaches-the-caller-4eff77-01":                                          "the recorded test had no table for the events",
+	"Feature/UsageAnalyticsTest/test-repeated-views-inside-the-window-count-once-but-renders-do-not-b2144a-02":                          "that somebody just looked is in the cache, which the recording does not have",
+	"Feature/UsageAnalyticsTest/test-repeated-views-inside-the-window-count-once-but-renders-do-not-b2144a-03":                          "that somebody just looked is in the cache, which the recording does not have",
+	"Feature/WidgetRenderTest/test-select-param-outside-options-is-rejected-d872ac-01":                                                  "every problem with a parameter is told in the same words",
+	"Feature/WidgetTest/test-index-filters-by-kind-and-search-c8f843-03":                                                                "of two changed in the same second, the one created last comes first",
+	"Feature/WidgetTest/test-pivot-kind-requires-a-dataset-and-saves-with-one-22872d-02":                                                "a pivot is stored in its full form",
 }
 
 // waiting lists the tests that need something still to be ported.
@@ -139,6 +152,7 @@ var waiting = map[string]string{
 
 // unrecorded routes answer what no recording can repeat. Their tests are in tests/feature.
 var unrecorded = map[string]string{
+	"OPTIONS /api/embed/v1/{}":       "no test of PHP asks what a browser asks first",
 	"GET /api/v1/auth/oidc/redirect": "the state and the nonce are other ones each time",
 	"GET /api/v1/auth/saml/{}/login": "the request is another one each time",
 	"GET /api/v1/auth/oidc/callback": "it depends on a provider and on the browser that started",
@@ -190,7 +204,8 @@ func ported(t *testing.T) map[string]bool {
 	shapes := map[string]bool{}
 	for _, route := range app.Routes() {
 		for _, method := range route.Methods {
-			ours := strings.HasPrefix(route.URI, "/api/v1/") || strings.HasPrefix(route.URI, "/scim/v2/")
+			channel, _, _ := strings.Cut(strings.TrimPrefix(route.URI, "/"), "/v1/")
+			ours := slices.Contains([]string{"api", "api/embed", "api/public"}, channel) || strings.HasPrefix(route.URI, "/scim/v2/")
 			if method != http.MethodHead && ours {
 				shapes[shape(method, route.URI)] = true
 			}
@@ -279,7 +294,11 @@ func (c *recorded) compareHeaders(t *testing.T, got http.Header) {
 }
 
 func (c *recorded) environment(t *testing.T) map[string]string {
-	environment := map[string]string{}
+	// The ones that PHP was tested with.
+	environment := map[string]string{
+		"MD_STUDIO_URL":   "http://localhost:8000",
+		"MD_EMBED_SECRET": "470d659fb5dd94f369697a636601e63aeb0250904ebce998d15147a39e2206c7",
+	}
 	for key, value := range c.Config {
 		name, known := variables[key]
 		if !known {
@@ -328,7 +347,9 @@ func (c *recorded) request(t *testing.T) *http.Request {
 	}
 	// PHP allows other origins on every answer, Go only on those to a browser that is on
 	// one, which always says so.
-	request.Header.Set("Origin", "https://elsewhere.example.test")
+	if request.Header.Get("Origin") == "" && !strings.HasPrefix(c.Request.URI, "/api/embed/") {
+		request.Header.Set("Origin", "https://elsewhere.example.test")
+	}
 
 	return request
 }

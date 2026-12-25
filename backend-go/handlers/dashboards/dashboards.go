@@ -109,7 +109,7 @@ func Show(r *web.Request) *web.Response {
 	} else if document, err = boards.Open(r, board, r.URL.Query().Get("mode") == "draft"); err != nil {
 		return web.Fail(err)
 	}
-	usage.Viewed(r, board, models.StudioChannel, "")
+	usage.Viewed(r, board, usage.Studio)
 
 	return show(r, may, document, api.OK)
 }

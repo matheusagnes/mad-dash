@@ -19,33 +19,62 @@ import (
 	"app/tenant"
 )
 
-// Viewed counts somebody who opened a dashboard, once for a while. The visitor tells apart
-// the ones who have no account.
-func Viewed(ctx context.Context, dashboard *models.Dashboard, channel models.Channel, visitor string) {
+// Reader is who looks. The ones without an account are told apart by the embed token or the
+// public link that they came with.
+type Reader struct {
+	Channel  models.Channel
+	EmbedJTI string
+	LinkID   int64
+}
+
+// Studio is a member. The context says which.
+var Studio = Reader{Channel: models.StudioChannel}
+
+// meta is what is known of what they looked at, by the names that it is stored with.
+func (r Reader) meta(dashboard *models.Dashboard) (*string, error) {
+	meta := map[string]any{}
+	if r.EmbedJTI != "" {
+		meta["jti"] = r.EmbedJTI
+	}
+	if r.LinkID != 0 {
+		meta["linkId"] = r.LinkID
+	}
+	if dashboard != nil {
+		meta["dashboardId"] = dashboard.ULID
+	}
+	if len(meta) == 0 {
+		return nil, nil
+	}
+	text, err := json.Marshal(meta, json.Deterministic(true))
+
+	return new(string(text)), err
+}
+
+// Viewed counts somebody who opened a dashboard, once for a while.
+func Viewed(ctx context.Context, dashboard *models.Dashboard, reader Reader) {
 	settings := services.From(ctx).Settings.Usage
 	if !settings.Enabled {
 		return
 	}
 	ctx = context.WithoutCancel(ctx)
 	if settings.Window > 0 {
+		visitor := fmt.Sprint(reader.EmbedJTI, reader.LinkID)
 		if user := tenant.UserID(ctx); user != 0 {
 			visitor = fmt.Sprint("user ", user)
 		}
-		first, err := cache.Add(ctx, fmt.Sprintf("views:%d:%s:%s", dashboard.ID, channel, visitor), true, settings.Window)
+		first, err := cache.Add(ctx, fmt.Sprintf("views:%d:%s:%s", dashboard.ID, reader.Channel, visitor), true, settings.Window)
 		if err != nil {
 			slog.WarnContext(ctx, "A view may be counted twice.", "error", err)
 		} else if !first {
 			return
 		}
 	}
-	record(ctx, models.UsageEvent{
-		Channel: channel, Kind: "dashboard_view", SubjectType: models.DashboardKind, SubjectID: dashboard.ID,
-	})
+	record(ctx, reader, nil, models.UsageEvent{Kind: "dashboard_view", SubjectType: models.DashboardKind, SubjectID: dashboard.ID})
 }
 
 // Rendered counts a widget that was drawn, by itself or on a dashboard, and whether that
 // cost a query.
-func Rendered(ctx context.Context, widget *models.Widget, dashboard *models.Dashboard, channel models.Channel, cached bool, took time.Duration) {
+func Rendered(ctx context.Context, widget *models.Widget, dashboard *models.Dashboard, reader Reader, cached bool, took time.Duration) {
 	settings := services.From(ctx).Settings.Usage
 	if !settings.Enabled {
 		return
@@ -59,22 +88,16 @@ func Rendered(ctx context.Context, widget *models.Widget, dashboard *models.Dash
 	if rand.Float64() >= settings.Renders {
 		return
 	}
-	event := models.UsageEvent{Channel: channel, Kind: "widget_render", SubjectType: models.WidgetKind, SubjectID: widget.ID}
-	if dashboard != nil {
-		meta, err := json.Marshal(map[string]string{"dashboardId": dashboard.ULID})
-		if err != nil {
-			slog.WarnContext(ctx, "A render was not counted.", "error", err)
-
-			return
-		}
-		event.Meta = new(string(meta))
-	}
-	record(ctx, event)
+	record(ctx, reader, dashboard, models.UsageEvent{Kind: "widget_render", SubjectType: models.WidgetKind, SubjectID: widget.ID})
 }
 
-func record(ctx context.Context, event models.UsageEvent) {
-	event.UserID, event.OccurredAt = tenant.Author(ctx), date.Now(ctx)
-	if err := tenant.Create(ctx, &event); err != nil {
+func record(ctx context.Context, reader Reader, on *models.Dashboard, event models.UsageEvent) {
+	event.Channel, event.UserID, event.OccurredAt = reader.Channel, tenant.Author(ctx), date.Now(ctx)
+	var err error
+	if event.Meta, err = reader.meta(on); err == nil {
+		err = tenant.Create(ctx, &event)
+	}
+	if err != nil {
 		slog.WarnContext(ctx, "Something somebody looked at was not counted.", "error", err)
 	}
 }

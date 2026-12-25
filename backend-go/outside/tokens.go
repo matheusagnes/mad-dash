@@ -11,7 +11,6 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"net/http"
-	"slices"
 	"strings"
 	"time"
 
@@ -20,10 +19,12 @@ import (
 	"go.laravel.com/db"
 
 	"app/api"
+	"app/boards"
 	"app/engine/phpjson"
 	"app/models"
 	"app/services"
 	"app/tenant"
+	"app/usage"
 )
 
 const (
@@ -51,11 +52,11 @@ type claims struct {
 
 // Terms are what somebody asks a token to allow.
 type Terms struct {
-	TTL     time.Duration // none is the usual one
-	Subject *string       // who it is for, in the words of the site that embeds
+	TTL     time.Duration  // none is the usual one
+	Subject *string        // who it is for, in the words of the site that embeds
 	Params  map[string]any // values that the visitor cannot change
-	Allow   []string      // filters and parameters that they can
-	Latest  bool          // follow what is published, instead of what is now
+	Allow   []string       // filters and parameters that they can
+	Latest  bool           // follow what is published, instead of what is now
 	AI      bool
 }
 
@@ -66,19 +67,29 @@ type Token struct {
 	ExpiresAt string `json:"expiresAt"`
 }
 
-// Issue makes a token for a dashboard that was already offered.
-func Issue(ctx context.Context, board *models.Dashboard, terms Terms) (*Token, error) {
-	settings := services.From(ctx).Settings.Embed
-	ttl := min(cmp.Or(terms.TTL, settings.TTL), settings.MaxTTL)
-	now := date.Now(ctx).UTC().Truncate(time.Second)
-	params, err := json.Marshal(terms.Params)
+// Issue makes a token for a dashboard that was already offered, as it is published now.
+func Issue(ctx context.Context, document *boards.Document, terms Terms) (*Token, error) {
+	loose, err := unheld(document, terms.Params)
 	if err != nil {
 		return nil, err
 	}
-	allow := slices.Compact(slices.Clone(terms.Allow))
-	if allow == nil {
-		allow = []string{}
+	if len(loose) > 0 {
+		return nil, api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed,
+			"No card of the published dashboard uses these parameters, so locking them would protect nothing.",
+			map[string][]string{"params": loose})
 	}
+	board := document.Dashboard
+	settings := services.From(ctx).Settings.Embed
+	ttl := min(cmp.Or(terms.TTL, settings.TTL), settings.MaxTTL)
+	now := date.Now(ctx).UTC().Truncate(time.Second)
+	if terms.Params == nil {
+		terms.Params = map[string]any{}
+	}
+	params, err := json.Marshal(terms.Params, json.Deterministic(true))
+	if err != nil {
+		return nil, err
+	}
+	allow := append([]string{}, terms.Allow...)
 	row := &models.EmbedToken{
 		JTI: models.NewULID(ctx), DashboardID: board.ID, Subject: terms.Subject, Params: string(params),
 		AIEnabled: terms.AI, IssuedBy: tenant.Author(ctx), ExpiresAt: now.Add(ttl),
@@ -168,7 +179,7 @@ func EnterWithToken(ctx context.Context, token string) (context.Context, error) 
 		return nil, InvalidToken()
 	}
 	visit := &Visit{
-		Channel: models.EmbedChannel, Dashboard: board, AI: c.AI, Visitor: c.ID,
+		Reader: usage.Reader{Channel: models.EmbedChannel, EmbedJTI: c.ID}, Dashboard: board, AI: c.AI,
 		versionID: c.Version, allowed: c.Allow, locked: map[string]any{},
 	}
 	for name, value := range phpjson.Entries(params) {

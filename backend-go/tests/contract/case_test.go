@@ -133,8 +133,10 @@ var (
 	noSchema = regexp.MustCompile(`,?\\?"schema\\?":null`)
 	printed  = regexp.MustCompile(`"fingerprint":"[0-9a-f]+"`) // of the contents, not of when they changed
 	limited  = regexp.MustCompile(`\\nLIMIT (\d+)"`)
-	twice    = regexp.MustCompile(`LIMIT (\d+) limit (\d+)"`)
-	wrapped  = regexp.MustCompile(`SELECT \* FROM \((.*?)\\n\) AS __md LIMIT (\d+)`)
+	// PHP did not tell on which dashboard a visitor saw a card.
+	onBoard = regexp.MustCompile(`\\"dashboardId\\":\\"[^"]*\\",(\\"(?:jti|linkId)\\")`)
+	twice   = regexp.MustCompile(`LIMIT (\d+) limit (\d+)"`)
+	wrapped = regexp.MustCompile(`SELECT \* FROM \((.*?)\\n\) AS __md LIMIT (\d+)`)
 	// PHP wrote an object with nothing in it as a list, and kept what a widget does not say.
 	empty    = regexp.MustCompile(`"(readerNotes|datasets)":\[\]`)
 	unsaid   = regexp.MustCompile(`\\*"(?:default\\*":null|filters\\*":\[\]|orderBy\\*":\[\]|params\\*":\[\]|map\\*":\[\]|compact\\*":false|style\\*":(?:\{\}|\[\])),|,?\\*"(?:default\\*":null|filters\\*":\[\]|orderBy\\*":\[\]|params\\*":\[\]|map\\*":\[\]|compact\\*":false|style\\*":(?:\{\}|\[\]))`)
@@ -190,6 +192,9 @@ func (c *recorded) comparable(text string) string {
 	text = explicit.ReplaceAllString(text, "")
 	text = strings.ReplaceAll(text, `\\/`, "/") // in the JSON inside of a column
 	text = empty.ReplaceAllString(text, `"$1":{}`)
+	text = strings.ReplaceAll(text, `"params_json":"[]"`, `"params_json":"{}"`)
+	text = strings.ReplaceAll(text, `"params":[],"subject"`, `"params":{},"subject"`)
+	text = onBoard.ReplaceAllString(text, `$1`)
 	text = unsaid.ReplaceAllString(text, "")
 	text = unlabeled.ReplaceAllString(text, "")
 	text = spoken.ReplaceAllString(text, `"$1":"<driver>"`)

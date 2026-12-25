@@ -90,7 +90,7 @@ func Render(r *web.Request) *web.Response {
 		Permissions models.Abilities `json:"permissions"`
 	}
 
-	return Answer(r, data, card, &request, models.StudioChannel,
+	return Answer(r, data, card, &request, usage.Studio,
 		shown{named(card), models.Abilities{Edit: may.EditContent(place(card.Widget))}},
 		func(ulid string) (bool, error) {
 			return content.Query[models.Dashboard](r, may).WhereEq("ulid", ulid).WhereNotNull("published_version_id").Exists(r)
@@ -102,13 +102,13 @@ func named(card *boards.Card) boards.PublishedWidget {
 }
 
 // AnswerOutside is Answer to somebody without an account, whom a click takes nowhere.
-func AnswerOutside(r *web.Request, data input.Data, card *boards.Card, request *boards.Request, channel models.Channel) *web.Response {
-	return Answer(r, data, card, request, channel, named(card), func(string) (bool, error) { return false, nil })
+func AnswerOutside(r *web.Request, data input.Data, card *boards.Card, request *boards.Request, reader usage.Reader) *web.Response {
+	return Answer(r, data, card, request, reader, named(card), func(string) (bool, error) { return false, nil })
 }
 
 // Answer draws a card with the values that came in the request. The function open tells
 // whether the person may open another dashboard.
-func Answer(r *web.Request, data input.Data, card *boards.Card, request *boards.Request, channel models.Channel,
+func Answer(r *web.Request, data input.Data, card *boards.Card, request *boards.Request, reader usage.Reader,
 	shown any, open func(ulid string) (bool, error),
 ) *web.Response {
 	began := date.Now(r)
@@ -137,7 +137,7 @@ func Answer(r *web.Request, data input.Data, card *boards.Card, request *boards.
 	if written := card.Spec.Display.Style.ReaderNotes; written != nil {
 		notes = *written
 	}
-	usage.Rendered(r, card.Widget, request.Dashboard, channel, drawing.Meta.Cache == "hit", date.Now(r).Sub(began))
+	usage.Rendered(r, card.Widget, request.Dashboard, reader, drawing.Meta.Cache == "hit", date.Now(r).Sub(began))
 
 	return api.WithMeta(struct {
 		Widget  any         `json:"widget"`

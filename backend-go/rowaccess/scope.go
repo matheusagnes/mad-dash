@@ -67,7 +67,7 @@ func Scope(ctx context.Context, source *models.DataSource) (*sqlgen.RowScope, er
 		decoded, err := phpjson.Decode([]byte(*row.AllowedValues))
 		values, ok := decoded.([]any)
 		if err != nil || !ok {
-			return nil, refuse("row_scope_invalid_policy")
+			return nil, Refused("row_scope_invalid_policy")
 		}
 		table := &tables[len(tables)-1]
 		table.Values = Union(table.Values, values)
@@ -75,7 +75,7 @@ func Scope(ctx context.Context, source *models.DataSource) (*sqlgen.RowScope, er
 	scope, err := sqlgen.NewRowScope(tables)
 	if err != nil {
 		// A group that grew can give somebody more values than a query takes.
-		return nil, errors.Join(refuse("row_scope_invalid_policy"), err)
+		return nil, errors.Join(Refused("row_scope_invalid_policy"), err)
 	}
 
 	return scope, nil

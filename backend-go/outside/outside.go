@@ -5,7 +5,9 @@ package outside
 import (
 	"context"
 	"errors"
+	"maps"
 	"net/http"
+	"slices"
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
@@ -17,15 +19,14 @@ import (
 	"app/permissions"
 	"app/rowaccess"
 	"app/tenant"
+	"app/usage"
 )
 
 // Visit is what a credential allows. Nothing that the visitor sends changes it.
 type Visit struct {
-	Channel   models.Channel
+	usage.Reader
 	Dashboard *models.Dashboard
 	AI        bool // whether they may ask the assistant
-	// Visitor tells one from another in the statistics. It is never the credential.
-	Visitor string
 
 	versionID *int64 // nil follows what is published
 	allowed   []string
@@ -54,7 +55,38 @@ func (v *Visit) Open(ctx context.Context) (*boards.Document, error) {
 		return nil, err
 	}
 
-	return document, mayLeave(ctx, document)
+	if err := mayLeave(ctx, document); err != nil {
+		return nil, err
+	}
+	// What is published now may not have what the token was made to protect.
+	if v.versionID == nil {
+		if loose, err := unheld(document, v.locked); err != nil {
+			return nil, err
+		} else if len(loose) > 0 {
+			return nil, InvalidToken()
+		}
+	}
+
+	return document, nil
+}
+
+// unheld are the names of the locks that hold nothing in a version.
+func unheld(document *boards.Document, locks map[string]any) ([]string, error) {
+	if len(locks) == 0 {
+		return nil, nil
+	}
+	reached, err := document.Reached()
+	if err != nil {
+		return nil, err
+	}
+	var loose []string
+	for _, name := range slices.Sorted(maps.Keys(locks)) {
+		if !document.Holds(name, reached) {
+			loose = append(loose, name)
+		}
+	}
+
+	return loose, nil
 }
 
 // Access is what the visitor may change of the filters. A public link has no owner to ask,
@@ -87,6 +119,19 @@ func open(ctx context.Context, board *models.Dashboard, version *int64) (*boards
 	return boards.At(board, &found)
 }
 
+// MayLeave tells whether what is published now can be shown outside.
+func MayLeave(ctx context.Context, board *models.Dashboard) error {
+	if board.PublishedVersionID == nil {
+		return nil
+	}
+	document, err := open(ctx, board, board.PublishedVersionID)
+	if err != nil {
+		return err
+	}
+
+	return mayLeave(ctx, document)
+}
+
 // mayLeave refuses to show outside what has rules about who reads which rows: a visitor is
 // nobody that a rule could be about.
 func mayLeave(ctx context.Context, document *boards.Document) error {
@@ -94,9 +139,7 @@ func mayLeave(ctx context.Context, document *boards.Document) error {
 	if err != nil || !enforced {
 		return err
 	}
-	refused := api.Fail(http.StatusForbidden, api.AuthForbidden,
-		"This publication cannot delegate external data access under the current row policy.",
-		map[string]string{"reason": "row_scope_delegation_required"})
+	refused := rowaccess.Refused("row_scope_delegation_required")
 	ulids, complete := document.Sources()
 	if !complete {
 		return refused

@@ -2,9 +2,10 @@ package boards
 
 import (
 	"fmt"
+	"slices"
 
 	"app/engine/dashboard"
-	"app/engine/widget"
+	"app/engine/model"
 	"app/models"
 	"app/permissions"
 	"app/semantic"
@@ -38,80 +39,76 @@ func (d *Document) Published() Published {
 }
 
 // Has tells whether a widget is on the dashboard.
-func (d *Document) Has(ulid string) bool {
-	for _, shown := range d.Layout.Widgets() {
-		if shown == ulid {
-			return true
-		}
-	}
-
-	return false
-}
+func (d *Document) Has(ulid string) bool { return slices.Contains(d.Layout.Widgets(), ulid) }
 
 // Sources are the ULIDs of every data source that a version reads. It is not complete when
 // some widget does not say which is its own.
 func (d *Document) Sources() (ulids []string, complete bool) {
-	complete = true
-	seen := map[string]bool{}
+	complete = len(d.Frozen()) == len(d.version.Widgets)
 	for _, ulid := range d.Layout.Widgets() {
 		complete = complete && d.version.Widgets[ulid] != nil
 	}
-	for _, frozen := range d.version.Widgets {
-		if frozen == nil || frozen.DataSource == nil || *frozen.DataSource == "" {
+	for _, frozen := range d.Frozen() {
+		if frozen.Source == nil || *frozen.Source == "" {
 			complete = false
-
-			continue
-		}
-		if !seen[*frozen.DataSource] {
-			seen[*frozen.DataSource] = true
-			ulids = append(ulids, *frozen.DataSource)
+		} else if !slices.Contains(ulids, *frozen.Source) {
+			ulids = append(ulids, *frozen.Source)
 		}
 	}
 
 	return ulids, complete
 }
 
-// Frozen are the widgets of a version as they were written, by ULID. They cannot be drawn:
-// nobody looked for what they read.
-func (d *Document) Frozen() (map[string]*Card, error) {
-	cards := map[string]*Card{}
-	for _, ulid := range d.Layout.Widgets() {
-		frozen := d.version.Widgets[ulid]
-		if frozen == nil {
-			continue
-		}
-		card := &Card{Widget: &models.Widget{ULID: ulid}, Kind: widget.Kind(frozen.Kind), Name: frozen.Name}
-		var err error
-		if frozen.Dataset != nil {
-			dataset := d.version.Datasets[*frozen.Dataset]
-			if dataset == nil {
-				return nil, fmt.Errorf("the model %s is not in the version", *frozen.Dataset)
-			}
-			if card.Model, err = semantic.Open(&models.Dataset{Definition: string(dataset.Definition)}); err != nil {
-				return nil, err
-			}
-		}
-		if card.Spec, err = specOf(frozen.Kind, string(frozen.Spec)); err != nil {
-			return nil, err
-		}
-		cards[ulid] = card
-	}
+// Reached is what the filters of a version can touch in each widget. It looks for nothing
+// that is not in the version.
+func (d *Document) Reached() (map[string]dashboard.Widget, error) {
+	reached := map[string]dashboard.Widget{}
+	err := d.eachCard(func(ulid string, card *Card) { reached[ulid] = card.reach() })
 
-	return cards, nil
+	return reached, err
 }
 
-// ShownFilters are the ones of a version as somebody sees who may not change them all.
-func (d *Document) ShownFilters(access dashboard.Access) ([]dashboard.ShownFilter, error) {
-	cards, err := d.Frozen()
-	if err != nil {
-		return nil, err
-	}
-	reached := map[string]dashboard.Widget{}
-	for ulid, card := range cards {
-		reached[ulid] = card.reach()
+// TextParams are the names of the parameters of each widget that take a text.
+func (d *Document) TextParams() (map[string][]string, error) {
+	names := map[string][]string{}
+	err := d.eachCard(func(ulid string, card *Card) {
+		add := func(name string, kind model.FieldType) {
+			if kind == model.String && !slices.Contains(names[ulid], name) {
+				names[ulid] = append(names[ulid], name)
+			}
+		}
+		for _, param := range card.Spec.Params {
+			add(param.Name, param.Type)
+		}
+		if card.Model != nil {
+			for _, param := range card.Model.Definition().Params {
+				add(param.Name, param.Type)
+			}
+		}
+	})
+
+	return names, err
+}
+
+func (d *Document) eachCard(see func(ulid string, card *Card)) error {
+	for _, frozen := range d.Frozen() {
+		card := Card{Kind: frozen.Kind}
+		var err error
+		if frozen.Dataset != nil {
+			if frozen.Definition == nil {
+				return fmt.Errorf("the model %s is not in the version", *frozen.Dataset)
+			}
+			if card.Model, err = semantic.Open(&models.Dataset{Definition: string(frozen.Definition)}); err != nil {
+				return err
+			}
+		}
+		if card.Spec, err = specOf(string(frozen.Kind), string(d.version.Widgets[frozen.Widget].Spec)); err != nil {
+			return err
+		}
+		see(frozen.Widget, &card)
 	}
 
-	return d.Shown(reached, access)
+	return nil
 }
 
 // Seen tells whether the member may see the widget and the numbers. The source of a

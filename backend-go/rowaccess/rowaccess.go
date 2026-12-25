@@ -50,7 +50,7 @@ func Restricted(ctx context.Context, source *models.DataSource) (bool, error) {
 		return false, nil
 	}
 	if !source.RowSecurityEnabled || !reviewed {
-		return false, refuse("row_scope_connection_review")
+		return false, Refused("row_scope_connection_review")
 	}
 
 	return true, nil
@@ -84,7 +84,7 @@ func Uncounted(ctx context.Context, sources ...models.DataSource) (map[int64]boo
 func MustReadAll(ctx context.Context, source *models.DataSource) error {
 	restricted, err := Restricted(ctx, source)
 	if err == nil && restricted {
-		err = refuse("row_scope_prepared_query_required")
+		err = Refused("row_scope_prepared_query_required")
 	}
 
 	return err
@@ -106,7 +106,8 @@ func MustManageSources(ctx context.Context) error {
 	return err
 }
 
-func refuse(reason string) error {
+// Refused is the answer to who asks for more than the rules let anybody have.
+func Refused(reason string) error {
 	return api.Fail(http.StatusForbidden, api.AuthForbidden,
 		"This operation is not authorized under the current row access policy.", map[string]string{"reason": reason})
 }

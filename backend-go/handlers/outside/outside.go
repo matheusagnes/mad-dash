@@ -53,11 +53,15 @@ func Dashboard(r *web.Request) *web.Response {
 	}{AI: visit.AI && services.From(r).Settings.Embed.AI}
 	if visit.Channel == models.EmbedChannel {
 		answer.ULID, meta.Allow = visit.Dashboard.ULID, &access.Allowed
-		if answer.Filters, err = document.ShownFilters(access); err != nil {
+		reached, err := document.Reached()
+		if err != nil {
+			return web.Fail(err)
+		}
+		if answer.Filters, err = document.Shown(reached, access); err != nil {
 			return web.Fail(err)
 		}
 	}
-	usage.Viewed(r, visit.Dashboard, visit.Channel, visit.Visitor)
+	usage.Viewed(r, visit.Dashboard, visit.Reader)
 
 	return api.WithMeta(answer, meta)
 }
@@ -88,7 +92,8 @@ func Render(r *web.Request) *web.Response {
 
 	return widgets.AnswerOutside(r, data, card, &boards.Request{
 		Board: document.Board, Dashboard: visit.Dashboard, Access: visit.Access(document), Origin: string(visit.Channel),
-	}, visit.Channel)
+		EmbedJTI: visit.EmbedJTI,
+	}, visit.Reader)
 }
 
 // open hides from who has a link the reasons why there is nothing to see.

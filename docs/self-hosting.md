@@ -140,7 +140,7 @@ is not.
 
 | Env | Default | Meaning |
 |---|---|---|
-| `MD_EMBED_SECRET` | — (**required for embeds**) | HS256 signing secret for embed JWTs, independent of `APP_KEY` so it can rotate alone. Generate: `php -r "echo bin2hex(random_bytes(32));"`. Embeds are disabled (fail loud) while unset |
+| `MD_EMBED_SECRET` | derived from `APP_KEY` | HS256 signing secret for embed JWTs. Give it a value of its own to be able to rotate it alone. Generate: `openssl rand -hex 32` |
 | `MD_EMBED_PREVIOUS_SECRET` | — | dual-key rotation window: old tokens keep verifying against this while they drain |
 | `MD_EMBED_TTL` | `600` | default token lifetime (seconds) |
 | `MD_EMBED_MAX_TTL` | `86400` | hard cap on requested lifetimes |

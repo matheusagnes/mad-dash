@@ -263,9 +263,9 @@ Depois da fase 3, os planos de data lake e de conectores podem andar em paralelo
 | GO-045 | ✅ Modelos, prévia, valores de campo e trechos de SQL | G |
 | GO-046 | ✅ Modelos como código: rotas, gravação tudo ou nada e os comandos `mad-dash:export`, `import` e `validate`. No PHP, quem não podia ver uma conexão restrita baixava os modelos dela no arquivo | M |
 | GO-041 | Dashboards, rascunho, publicação, versões, coleções, governança, compartilhamento e lixeira: ✅. No PHP, depois de 30 dias na lixeira um widget sumia também do painel publicado que ainda o mostrava, e uma coleção restrita apagada de vez abria para todos o que estava nela; agora os dois ficam na lixeira enquanto estão em uso. No PHP, ler as versões e o compartilhamento de um painel não olhava se a pessoa podia ver a pasta dele, e o detalhe de uma versão mostrava o SQL dos widgets a quem só lê | G |
-| GO-042 | Linhas do tempo, metadados, exploração dos dados, X-ray e kits: ✅. Faltam busca e linhagem | G |
+| GO-042 | ✅ Linhas do tempo, metadados, exploração dos dados, X-ray, kits, busca e linhagem. No PHP, a busca dizia o nome de um modelo em pasta restrita, e a linhagem mostrava a leitores o que está nos rascunhos e para quem são os tokens de embed | G |
 | GO-043 | Uploads (a lixeira já apaga o arquivo de uma fonte apagada de vez), pacotes de solução, onboarding, demonstração (com o limite de memória das consultas digitadas nela: o de tempo, 3 s, já existe) | G |
-| GO-044 | ✅ Acesso por grupo e por linha, menos o inventário do que cada fonte protegida alcança, que precisa dos painéis (GO-041) | G |
+| GO-044 | ✅ Acesso por grupo e por linha, com o inventário do que cada fonte protegida alcança | G |
 
 Pronto quando: contrato e e2e de cada área passam com a rota PHP desligada.
 
@@ -273,7 +273,7 @@ Pronto quando: contrato e e2e de cada área passam com a rota PHP desligada.
 
 | ID | Item | Esforço |
 |---|---|---|
-| GO-050 | Embed por JWT, link público, SDK React sem mudança | M |
+| GO-050 | ✅ Embed por JWT, link público, SDK React sem mudança. As perguntas ao assistente nesses canais vêm com a GO-061. Diferenças do PHP: um token que trava um nome que nenhum cartão usa é recusado (antes o cliente via tudo), revogar vale no pedido seguinte em todos os servidores, só faz link público quem vê tudo o que ele abre, e sem `MD_EMBED_SECRET` a chave vem do `APP_KEY` | M |
 | GO-051 | Alertas, resumos, Slack, webhook assinado, e-mail | G |
 | GO-052 | 10 rotinas agendadas, com trava entre servidores | M |
 

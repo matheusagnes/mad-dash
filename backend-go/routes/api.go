@@ -184,6 +184,17 @@ func boards(route *routing.Router) {
 		editor.Post("/{ulid}/versions/{version}/rollback", dashboards.Rollback).Name("versions.rollback")
 		route.Get("/{ulid}/share", dashboards.ShowShare).Name("share.show")
 		editor.Put("/{ulid}/share", dashboards.UpdateShare).Name("share.update")
+		route.Get("/{ulid}/public-link", dashboards.ShowLink).Name("public-link.show")
+		editor.Post("/{ulid}/public-link", dashboards.StoreLink).Name("public-link.store")
+		editor.Delete("/{ulid}/public-link", dashboards.DestroyLink).Name("public-link.destroy")
+		editor.Get("/{ulid}/integration", dashboards.ShowIntegration).Name("integration")
+		issuer := route.Middleware(access.ThrottleQueries{}, access.Role{Minimum: models.Editor})
+		issuer.Post("/{ulid}/embed-token", dashboards.StoreToken).Name("embed-token")
+		issuer.Post("/{ulid}/integration-preview", dashboards.StorePreview).Name("integration-preview")
+	})
+	route.Prefix("/embed-tokens").Name("embed-tokens.").Middleware(access.Role{Minimum: models.Editor}).Group(func(route *routing.Router) {
+		route.Get("/", dashboards.IndexTokens).Name("index")
+		route.Delete("/{jti}", dashboards.DestroyToken).Name("destroy")
 	})
 	route.Prefix("/timelines").Name("timelines.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Role{Minimum: models.Editor})
