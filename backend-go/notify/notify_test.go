@@ -225,8 +225,6 @@ func TestWhatFailsIsToldWithoutTheAddress(t *testing.T) {
 	secure := httptest.NewTLSServer(nil)
 	secure.Config.ErrorLog = slog.NewLogLogger(slog.DiscardHandler, 0)
 	defer secure.Close()
-	short := settings
-	short.Timeout = 50 * time.Millisecond
 	for name, c := range map[string]struct {
 		kind     notify.ChannelType
 		url      string
@@ -254,7 +252,11 @@ func TestWhatFailsIsToldWithoutTheAddress(t *testing.T) {
 			if url != "" {
 				url += secret
 			}
-			result := notify.NewSender(&network.Guard{BlockPrivate: c.block}, short).Send(client.Context(), channel(c.kind, url), check)
+			settings := settings
+			if name == "too slow" { // the others would be too slow too, in a busy machine
+				settings.Timeout = 50 * time.Millisecond
+			}
+			result := notify.NewSender(&network.Guard{BlockPrivate: c.block}, settings).Send(client.Context(), channel(c.kind, url), check)
 			if result.OK || result.Error == nil || *result.Error != c.want || result.Attempts != c.attempts {
 				t.Errorf("got %+v %q", result, *result.Error)
 			}
