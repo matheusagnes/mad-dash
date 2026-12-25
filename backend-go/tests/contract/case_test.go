@@ -127,14 +127,16 @@ var (
 	spoken = regexp.MustCompile(`"(driverMessage|error)":\s*"(?:[^"\\]|\\.)*"`)
 	sqlite = regexp.MustCompile(`\b3\.\d\d\.\d+\b`)
 	// A table of a model without a schema has no key for it, which gives another hash.
-	hashed   = regexp.MustCompile(`"(definition_hash|specHash|spec_hash|contentHash|content_hash)":"\w+"`)
+	hashed = regexp.MustCompile(`"(definition_hash|specHash|spec_hash|contentHash|content_hash)":"\w+"`)
+	// News: whether to show the button.
+	discard  = regexp.MustCompile(`"canDiscard":\w+,`)
 	noSchema = regexp.MustCompile(`,?\\?"schema\\?":null`)
 	printed  = regexp.MustCompile(`"fingerprint":"[0-9a-f]+"`) // of the contents, not of when they changed
 	limited  = regexp.MustCompile(`\\nLIMIT (\d+)"`)
 	wrapped  = regexp.MustCompile(`SELECT \* FROM \((.*?)\\n\) AS __md LIMIT (\d+)`)
 	// PHP wrote an object with nothing in it as a list, and kept what a widget does not say.
 	empty    = regexp.MustCompile(`"(readerNotes|datasets)":\[\]`)
-	unsaid   = regexp.MustCompile(`\\*"(?:default\\*":null|filters\\*":\[\]|orderBy\\*":\[\]|params\\*":\[\]|compact\\*":false|style\\*":(?:\{\}|\[\])),|,?\\*"(?:default\\*":null|filters\\*":\[\]|orderBy\\*":\[\]|params\\*":\[\]|compact\\*":false|style\\*":(?:\{\}|\[\]))`)
+	unsaid   = regexp.MustCompile(`\\*"(?:default\\*":null|filters\\*":\[\]|orderBy\\*":\[\]|params\\*":\[\]|map\\*":\[\]|compact\\*":false|style\\*":(?:\{\}|\[\])),|,?\\*"(?:default\\*":null|filters\\*":\[\]|orderBy\\*":\[\]|params\\*":\[\]|map\\*":\[\]|compact\\*":false|style\\*":(?:\{\}|\[\]))`)
 	explicit = regexp.MustCompile(`"kind":"widget",`)
 	// It left out the bars and slices without a label, with their values.
 	unlabeled = regexp.MustCompile(`\{"label":"","value":[^}]*\},|,?\{"label":"","value":[^}]*\}`)
@@ -183,6 +185,7 @@ func (c *recorded) comparable(text string) string {
 		return "<encrypted>"
 	})
 	text = noSchema.ReplaceAllString(text, "")
+	text = discard.ReplaceAllString(text, "")
 	text = explicit.ReplaceAllString(text, "")
 	text = strings.ReplaceAll(text, `\\/`, "/") // in the JSON inside of a column
 	text = empty.ReplaceAllString(text, `"$1":{}`)

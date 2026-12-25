@@ -35,6 +35,7 @@ var variables = map[string]string{
 	"demo.starts_per_minute":                    "MD_DEMO_STARTS_PER_MINUTE",
 	"mad-dash.ai.digest.max_drills":             "",
 	"mad-dash.auth.registration_enabled":        "MD_REGISTRATION_ENABLED",
+	"mad-dash.browse.xray.max_widgets":          "MD_XRAY_MAX_WIDGETS",
 	"mad-dash.browse.currency":                  "MD_DEFAULT_CURRENCY",
 	"mad-dash.browse.preview_rows":              "MD_BROWSE_PREVIEW_ROWS",
 	"mad-dash.browse.profile.max_columns":       "MD_BROWSE_PROFILE_MAX_COLUMNS",

@@ -37,14 +37,9 @@ func StoreFromTable(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	words := catalog.English
-	for name, word := range map[string]*string{
-		"rowCount": &words.RowCount, "sum": &words.Sum, "avg": &words.Avg, "of": &words.Of,
-	} {
-		if sent := data.String("labels." + name); sent != "" {
-			*word = sent
-		}
-	}
+	words := catalog.Words{
+		RowCount: data.String("labels.rowCount"), Sum: data.String("labels.sum"), Avg: data.String("labels.avg"), Of: data.String("labels.of"),
+	}.Or(catalog.English)
 	definition, err := known.Define(table, nil, words, services.From(r).Settings.Currency)
 	if err != nil {
 		return web.Fail(err)

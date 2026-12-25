@@ -1,15 +1,21 @@
-package browse
+package dashboards
 
 import (
+	"context"
+
+	"go.laravel.com/db"
 	"go.laravel.com/web"
 
 	"app/api"
+	"app/boards"
 	"app/catalog"
 	"app/engine/kit"
 	"app/engine/model"
 	"app/engine/widget"
 	"app/input"
+	"app/models"
 	"app/permissions"
+	"app/semantic"
 )
 
 // KitFields are the columns that somebody may choose for a kit.
@@ -22,7 +28,7 @@ func KitFields(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	definition, err := tableModel(r, data)
+	_, _, definition, err := tableModel(r, data)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -41,7 +47,7 @@ func KitFields(r *web.Request) *web.Response {
 
 // PreviewKit tells what a kit would make, and makes nothing.
 func PreviewKit(r *web.Request) *web.Response {
-	plan, err := planKit(r)
+	planned, err := planKit(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -50,17 +56,51 @@ func PreviewKit(r *web.Request) *web.Response {
 		Type        widget.Type         `json:"type"`
 		ReaderNotes *widget.ReaderNotes `json:"readerNotes"`
 	}
-	cards := make([]card, len(plan.Cards))
-	for i, c := range plan.Cards {
+	cards := make([]card, len(planned.plan.Cards))
+	for i, c := range planned.plan.Cards {
 		cards[i] = card{c.Name, c.Spec.Display.Type, c.Spec.Display.Style.ReaderNotes}
 	}
 
 	return api.OK(map[string]any{"cards": cards})
 }
 
+// StoreKit makes the dashboard of a kit, with its model and its widgets.
+func StoreKit(r *web.Request) *web.Response {
+	planned, err := planKit(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	dataset := models.Dataset{DataSourceID: planned.source.ID, Name: planned.name, Description: planned.description}
+	if err := semantic.DefineFrom(&dataset, planned.plan.Definition, planned.source.Engine); err != nil {
+		return web.Fail(err)
+	}
+	board := models.Dashboard{Name: planned.name, Description: planned.description}
+	err = db.Transaction(r, func(ctx context.Context) error {
+		if err := semantic.Create(ctx, &dataset); err != nil {
+			return err
+		}
+		_, err := boards.Build(ctx, &board, planned.plan.Cards, &dataset, planned.source)
+
+		return err
+	})
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return draft(r, planned.may, &board, api.Created)
+}
+
 var address = []input.Field{input.F("datasource", "required|string|max:64"), input.F("table", "required|string|max:191")}
 
-func planKit(r *web.Request) (*kit.Plan, error) {
+type plannedKit struct {
+	plan        *kit.Plan
+	name        string
+	description *string
+	source      *models.DataSource
+	may         *permissions.Permissions
+}
+
+func planKit(r *web.Request) (*plannedKit, error) {
 	data, err := input.Read(r)
 	if err != nil {
 		return nil, err
@@ -84,13 +124,13 @@ func planKit(r *web.Request) (*kit.Plan, error) {
 	if err != nil {
 		return nil, err
 	}
-	definition, err := tableModel(r, data)
+	may, source, definition, err := tableModel(r, data)
 	if err != nil {
 		return nil, err
 	}
 	label := func(name string) string { return data.String("labels." + name) }
 
-	return kit.New(definition, kit.Choices{
+	plan, err := kit.New(definition, kit.Choices{
 		Kit: data.String("kit"), Date: data.String("mapping.date"), Value: data.String("mapping.value"),
 		Group: data.String("mapping.group"), Status: data.String("mapping.status"), StatusValue: data.String("statusValue"),
 		Currency: data.String("currency"), Locale: data.String("locale"), Source: data.String("readerSource"),
@@ -99,17 +139,20 @@ func planKit(r *web.Request) (*kit.Plan, error) {
 			Trend: label("trend"), Breakdown: label("breakdown"), Detail: label("detail"),
 		},
 	})
+
+	return &plannedKit{plan, data.String("name"), data.StringOrNil("description"), source, may}, err
 }
 
-func tableModel(r *web.Request, data input.Data) (*model.Definition, error) {
+func tableModel(r *web.Request, data input.Data) (*permissions.Permissions, *models.DataSource, *model.Definition, error) {
 	may, err := permissions.Of(r)
 	if err != nil {
-		return nil, err
+		return nil, nil, nil, err
 	}
-	_, table, known, err := catalog.Find(r, may, data.String("datasource"), data.String("table"))
+	source, table, known, err := catalog.Find(r, may, data.String("datasource"), data.String("table"))
 	if err != nil {
-		return nil, err
+		return nil, nil, nil, err
 	}
+	definition, err := known.Define(table, nil, catalog.English, "")
 
-	return known.Define(table, nil, catalog.English, "")
+	return may, source, definition, err
 }

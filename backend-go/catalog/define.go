@@ -21,6 +21,11 @@ type Words struct{ RowCount, Sum, Avg, Of string }
 
 var English = Words{"Rows", "Sum", "Avg", "of"}
 
+// Or takes the words of others where these are empty.
+func (w Words) Or(others Words) Words {
+	return Words{cmp.Or(w.RowCount, others.RowCount), cmp.Or(w.Sum, others.Sum), cmp.Or(w.Avg, others.Avg), cmp.Or(w.Of, others.Of)}
+}
+
 const (
 	alias        = "t"
 	mostFields   = 200

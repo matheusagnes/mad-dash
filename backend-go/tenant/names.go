@@ -40,14 +40,16 @@ func Slug(ctx context.Context, table, name, otherwise string) (string, error) {
 }
 
 // CreateWithSlug gives create a slug that nobody has, and another one when somebody else
-// takes it in the meantime.
-func CreateWithSlug(ctx context.Context, table, name, otherwise string, create func(slug string) error) error {
+// takes it in the meantime. Each attempt is a transaction, so that one that fails does not
+// spoil the transaction of the caller.
+func CreateWithSlug(ctx context.Context, table, name, otherwise string, create func(ctx context.Context, slug string) error) error {
 	for attempt := 1; ; attempt++ {
 		slug, err := Slug(ctx, table, name, otherwise)
 		if err != nil {
 			return err
 		}
-		if err := create(slug); attempt == 3 || !db.IsUniqueViolation(err) {
+		err = db.Transaction(ctx, func(ctx context.Context) error { return create(ctx, slug) })
+		if attempt == 3 || !db.IsUniqueViolation(err) {
 			return err
 		}
 	}

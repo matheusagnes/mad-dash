@@ -131,6 +131,8 @@ export interface XrayRunInfo {
   sourceTable: string | null;
   widgets: string[];
   createdAt: string | null;
+  /** Only who made it, or an administrator, may; the PHP server does not say. */
+  canDiscard?: boolean;
 }
 
 export interface XrayResult {

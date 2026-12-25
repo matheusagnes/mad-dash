@@ -249,7 +249,9 @@ Raw rows (`select * from "<table>"`, a plain SQL widget capped at
 `xray.sample_rows` = 50) when X-ray owns the base table. For an existing model it
 falls back to a grouped model table over the model's first few fields — a model
 may sit on joins or a base `SELECT` this service does not own and must not
-reinvent.
+reinvent. The same goes for a table with hidden columns, which the raw rows would
+show, and for a connection with row rules, where people who may read only some
+rows cannot open plain SQL.
 
 ### Degenerate shapes
 
@@ -280,8 +282,10 @@ There is **no "x-ray widget" type and no flag on the dashboard**. The only trace
 is an `xray_runs` provenance row, which exists for two user-visible behaviours:
 the editor banner *"Gerado automaticamente — edite à vontade"* survives a reload,
 and **descartar** trashes exactly what X-ray created — the widgets, the
-dashboard, and the model *only when X-ray minted it too* — in one action.
-Everything lands in the Lixeira, so a mistaken discard is still recoverable.
+dashboard, and the model *only when X-ray minted it too and no other widget reads
+it by now* — in one action. Everything lands in the Lixeira, so a mistaken discard
+is still recoverable. Deleting a dashboard is for administrators, so only they and
+the person who made the X-ray may discard it.
 Deleting the provenance row alone would leave a perfectly normal dashboard
 behind; that is the point.
 

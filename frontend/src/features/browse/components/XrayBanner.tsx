@@ -64,9 +64,11 @@ export function XrayBanner({ dashboardUlid }: { dashboardUlid: string }) {
             : t('banner.fromModel')}
         </p>
       </div>
-      <Button variant="ghost" size="sm" onClick={() => setConfirming(true)}>
-        <Trash2 className="h-4 w-4" /> {t('banner.discard')}
-      </Button>
+      {run.data.canDiscard !== false && (
+        <Button variant="ghost" size="sm" onClick={() => setConfirming(true)}>
+          <Trash2 className="h-4 w-4" /> {t('banner.discard')}
+        </Button>
+      )}
 
       <AlertDialog open={confirming} onOpenChange={setConfirming}>
         <AlertDialogContent>
