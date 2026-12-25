@@ -14,6 +14,7 @@ import (
 	"app/catalog"
 	"app/engine/block"
 	"app/engine/kit"
+	"app/engine/lineage"
 	"app/engine/model"
 	"app/engine/network"
 	"app/oidc"
@@ -57,6 +58,7 @@ type Settings struct {
 	Probe           catalog.Limits
 	TrashAge        time.Duration // MD_TRASH_RETENTION_DAYS, until what was deleted is erased
 	Xray            kit.XrayLimits
+	Lineage         lineage.Limits
 	CopyAge         time.Duration // MD_MATERIALIZE_MAX_AGE_S, for how long the copy of a model answers
 
 	// For how long an answer is given again when nobody chose, at most, and when there is
@@ -128,6 +130,12 @@ func settings(env *config.Env) Settings {
 			BreakdownRows: env.Int("MD_XRAY_BREAKDOWN_ROWS", 10),
 			SampleRows:    env.Int("MD_XRAY_SAMPLE_ROWS", 50),
 			Distinct:      int64(env.Int("MD_XRAY_MAX_DIMENSION_CARDINALITY", 50)),
+		},
+		Lineage: lineage.Limits{
+			Objects:  env.Int("MD_LINEAGE_MAX_OBJECTS", 2000),
+			Depth:    env.Int("MD_LINEAGE_MAX_DEPTH", 8),
+			Nodes:    env.Int("MD_LINEAGE_MAX_NODES", 400),
+			Overview: env.Int("MD_LINEAGE_OVERVIEW_NODES", 800),
 		},
 		CopyAge:    time.Duration(env.Int("MD_MATERIALIZE_MAX_AGE_S", 86400)) * time.Second,
 		RenderRows: env.Int("MD_RENDER_ROWS", 1000),

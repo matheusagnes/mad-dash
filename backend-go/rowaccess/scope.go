@@ -92,7 +92,7 @@ var (
 // is where they are kept. Copies of other sources are there too, and no rule opens them.
 // It is nil for any other source.
 func Imported(ctx context.Context, source *models.DataSource) (map[string]int64, error) {
-	if !holdsCopies(ctx, source) {
+	if !HoldsCopies(ctx, source) {
 		return nil, nil
 	}
 	imported := map[string]int64{}

@@ -46,7 +46,7 @@ func Restricted(ctx context.Context, source *models.DataSource) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	if !source.RowSecurityEnabled && reviewed && !holdsCopies(ctx, source) {
+	if !source.RowSecurityEnabled && reviewed && !HoldsCopies(ctx, source) {
 		return false, nil
 	}
 	if !source.RowSecurityEnabled || !reviewed {
@@ -73,7 +73,7 @@ func Uncounted(ctx context.Context, sources ...models.DataSource) (map[int64]boo
 		if err != nil {
 			return nil, err
 		}
-		uncounted[source.ID] = source.RowSecurityEnabled || !reviewed || holdsCopies(ctx, source)
+		uncounted[source.ID] = source.RowSecurityEnabled || !reviewed || HoldsCopies(ctx, source)
 	}
 
 	return uncounted, nil
@@ -159,9 +159,9 @@ func value[T any](p *T) any {
 	return *p
 }
 
-// holdsCopies recognizes the file of uploads of the organization. Copies of protected
+// HoldsCopies recognizes the file of uploads of the organization. Copies of protected
 // tables are kept there too, and outlive the settings that made them.
-func holdsCopies(ctx context.Context, source *models.DataSource) bool {
+func HoldsCopies(ctx context.Context, source *models.DataSource) bool {
 	if source.Engine != "sqlite" || source.Database == nil {
 		return false
 	}

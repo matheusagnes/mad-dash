@@ -17,10 +17,12 @@ import (
 	"app/handlers/groups"
 	"app/handlers/health"
 	"app/handlers/invitations"
+	"app/handlers/lineage"
 	"app/handlers/members"
 	"app/handlers/metadata"
 	"app/handlers/organizations"
 	"app/handlers/rowpolicies"
+	"app/handlers/search"
 	"app/handlers/semanticcode"
 	"app/handlers/signon"
 	"app/handlers/snippets"
@@ -141,6 +143,14 @@ func connections(route *routing.Router) {
 
 // boards holds the routes about what people look at.
 func boards(route *routing.Router) {
+	route.Middleware(access.ThrottleSearches{}).Get("/search", search.Index).Name("search")
+	route.Prefix("/lineage").Name("lineage.").Group(func(route *routing.Router) {
+		route.Get("/graph", lineage.Show).Name("graph")
+		route.Get("/impact", lineage.Impact).Name("impact")
+		route.Get("/counts", lineage.Counts).Name("counts")
+		route.Get("/overview", lineage.Overview).Name("overview")
+		route.Get("/datasets/{ulid}/usage", lineage.Usage).Name("datasets.usage")
+	})
 	route.Prefix("/collections").Name("collections.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Role{Minimum: models.Editor})
 		route.Get("/", collections.Index).Name("index")
@@ -260,6 +270,8 @@ func inside(route *routing.Router) {
 
 		admin.Get("/current/invitations", invitations.Index).Name("invitations.index")
 		admin.Delete("/current/invitations/{ulid}", invitations.Destroy).Name("invitations.destroy")
+
+		admin.Get("/current/data-access-inventory", rowpolicies.Inventory).Name("data-access-inventory")
 
 		admin.Get("/current/groups", groups.Index).Name("groups.index")
 		admin.Post("/current/groups", groups.Store).Name("groups.store")
