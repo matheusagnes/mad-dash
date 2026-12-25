@@ -8,22 +8,24 @@ the worksheet containing your table; its first non-empty row supplies headers.
 
 The server reads the entire selected sheet before enabling import. The review
 shows ten sample rows, total row count and editable column types: text, integer,
-decimal and ISO date/time. Types are inferred across all rows, including rows
-after the original CSV importer's 500-row sample. Mixed numeric/text columns
-become text, and text identifiers such as `00123` retain their leading zeros.
+decimal and ISO date/time. Types are inferred across all rows, never from a sample.
+Mixed numeric/text columns become text, and text identifiers such as `00123` retain
+their leading zeros. A CSV can have any line ending, and its columns can be divided
+by commas, semicolons or tabs. One with a quotation mark that is never closed is
+refused, because the rows after it would disappear inside of one cell.
 Choosing an incompatible type reports the column and row; **Use detected types**
 recovers the original inference. CSV decimal values use a period. Locale-specific
 decimal strings remain text until corrected in the source file.
 
-XLSX date cells become ISO strings, and boolean cells become `true`/`false` text.
+XLSX date cells become ISO strings, a time or a duration without a date becomes
+`HH:MM:SS`, and boolean cells become `true`/`false` text. Numbers keep the 15 digits
+that a spreadsheet shows. Blank columns after the last name are ignored.
 Formatting, images and macros are not imported. Formula cells use their saved
 results, with a visible count in the preview; nothing executes or recalculates
-formulas. Missing or empty cached formula results and spreadsheet error cells
-are refused. Recalculate and save in Excel, or export a sheet containing values.
-OpenSpout provides the streaming XLSX reader; see its
-[reader documentation](https://github.com/openspout/openspout/blob/4.x/docs/documentation.md).
-The importer checks missing formula caches before OpenSpout can interpret them
-as numeric zero.
+formulas. A formula that was never calculated and spreadsheet error cells are
+refused; one that gives an empty text, such as `=IF(A2="","",A2)`, is a blank cell.
+Recalculate and save in Excel, or export a sheet containing values.
+The reader is `engine/intake`, with no library outside of Go.
 
 ## Update an existing table
 
@@ -36,19 +38,23 @@ is not an append or a merge by key.
 
 The file, worksheet, target, mode, column types, current table schema/count and
 latest import revision are bound into a signed review token. Changing them
-requires a new preview. Imports for an organization share a filesystem lock;
-even the older one-step CSV API advances the revision and invalidates older
-replacement reviews. Table replacement and all inserted rows use one SQLite
-transaction. A failed data load rolls back that table, leaving other tables
-untouched. The source's query cache is invalidated and its schema refreshed after
-a successful load. Independently materialized models retain their own refresh
-schedule and freshness indicators.
+requires a new preview. Imports for an organization wait for each other;
+even the one-step CSV API advances the revision and invalidates older replacement
+reviews. The rows are first written apart, and then take the place of the table in one
+SQLite transaction. A failed load leaves the table as it was, and other tables are
+never touched. The import is recorded only after the table changed: the revision is
+part of the name of every answer that is kept, so no answer of the old table is given
+for the new one. The schema is read again after a successful load. Independently
+materialized models retain their own refresh schedule and freshness indicators.
 
 History records successful imports: filename, worksheet, table, mode, row count,
 columns and time. Original files are not retained, so history is not a file
 backup or an undo mechanism. New imports continue using the same managed SQLite
 database and ordinary read-only data source, preserving existing analysis links.
 Connections restricted by access grants also restrict import and history access.
+A deleted connection leaves the tables in the file. When it was restricted, only an
+administrator can import again, and the connection that this makes is restricted too.
+Nobody can connect to the file of another organization.
 
 Table names cannot start with `sqlite_`, `mat_` or `rollup_`; these names belong to
 database metadata or stored acceleration copies. Filename suggestions adjust
@@ -70,18 +76,17 @@ There is still no supported row-security activation UI or endpoint.
   `reviewToken`. The server revalidates the file and the reviewed destination.
 - `GET /api/v1/uploads/history?page=1`: paginated successful imports, optionally
   filtered by `table`.
-- `POST /api/v1/uploads/csv`: the previous one-step CSV endpoint remains available
-  for existing integrations. It now shares write locking, history and explicit
-  cache invalidation. Use the reviewed endpoint for whole-file type validation.
+- `POST /api/v1/uploads/csv`: one step, without a review, for programs. It reads the
+  file by the same rules and refuses it with the same reasons.
 
 All endpoints require editor or administrator access in the current organization.
 Default limits remain 10 MB uploaded, 200,000 rows and 200 columns, configurable
 through `MD_UPLOAD_MAX_KB`, `MD_UPLOAD_MAX_ROWS` and `MD_UPLOAD_MAX_COLUMNS`.
 XLSX archives additionally have a 100 MB expanded-size cap, 3,000 ZIP-entry cap
-and 100-worksheet cap. PHP needs `zip`, `xmlreader` and `dom`, in addition to the
-existing application requirements. Run Composer install and migrations during
-upgrade; the new `upload_imports` table stores history metadata. Existing imports
-predating the migration have no retrospective history.
+and 100-worksheet cap. The expanded size is measured while reading, not taken from
+what the archive says, and it also limits the table: many cells can share one long
+text. The `upload_imports` table stores history metadata, and the history shown is the
+one of the current connection to the uploads.
 
 ## Google Sheets decision still awaiting pilot evidence
 

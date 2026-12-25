@@ -14,6 +14,7 @@ import (
 	"app/catalog"
 	"app/engine/block"
 	"app/engine/insight"
+	"app/engine/intake"
 	"app/engine/kit"
 	"app/engine/lineage"
 	"app/engine/model"
@@ -48,15 +49,16 @@ type Settings struct {
 	ProbeToken string   // MD_PROBE_TOKEN
 	ReadyQueue string   // MD_READY_QUEUE
 
-	PreviewRows     int          // MD_PREVIEW_ROWS
-	RenderRows      int          // MD_RENDER_ROWS
-	Pivot           block.Limits // MD_PIVOT_ROWS, MD_PIVOT_COLS, MD_PIVOT_CELLS
-	Currency        string       // MD_DEFAULT_CURRENCY, of the amounts whose currency nobody said
-	FieldValuesRows int          // MD_FIELD_VALUES_ROWS
-	UploadKB        int          // MD_UPLOAD_MAX_KB
-	TimelineEvents  int          // MD_TIMELINES_MAX_EVENTS_PER_BLOCK
-	ImportRows      int          // MD_TIMELINES_IMPORT_MAX_ROWS
-	BrowseRows      int          // MD_BROWSE_PAGE_SIZE, tables in a page of "Explore data"
+	PreviewRows     int           // MD_PREVIEW_ROWS
+	RenderRows      int           // MD_RENDER_ROWS
+	Pivot           block.Limits  // MD_PIVOT_ROWS, MD_PIVOT_COLS, MD_PIVOT_CELLS
+	Currency        string        // MD_DEFAULT_CURRENCY, of the amounts whose currency nobody said
+	FieldValuesRows int           // MD_FIELD_VALUES_ROWS
+	UploadKB        int           // MD_UPLOAD_MAX_KB
+	Upload          intake.Limits // MD_UPLOAD_MAX_ROWS, MD_UPLOAD_MAX_COLUMNS
+	TimelineEvents  int           // MD_TIMELINES_MAX_EVENTS_PER_BLOCK
+	ImportRows      int           // MD_TIMELINES_IMPORT_MAX_ROWS
+	BrowseRows      int           // MD_BROWSE_PAGE_SIZE, tables in a page of "Explore data"
 	Probe           catalog.Limits
 	TrashAge        time.Duration // MD_TRASH_RETENTION_DAYS, until what was deleted is erased
 	Xray            kit.XrayLimits
@@ -133,10 +135,13 @@ func settings(env *config.Env) Settings {
 		PreviewRows:     env.Int("MD_PREVIEW_ROWS", 100),
 		FieldValuesRows: env.Int("MD_FIELD_VALUES_ROWS", 200),
 		UploadKB:        env.Int("MD_UPLOAD_MAX_KB", 10240),
-		TimelineEvents:  env.Int("MD_TIMELINES_MAX_EVENTS_PER_BLOCK", 60),
-		ImportRows:      env.Int("MD_TIMELINES_IMPORT_MAX_ROWS", 500),
-		BrowseRows:      env.Int("MD_BROWSE_PAGE_SIZE", 30),
-		Currency:        currency,
+		Upload: intake.Limits{
+			Rows: env.Int("MD_UPLOAD_MAX_ROWS", 200_000), Columns: env.Int("MD_UPLOAD_MAX_COLUMNS", 200), Expanded: 100 << 20,
+		},
+		TimelineEvents: env.Int("MD_TIMELINES_MAX_EVENTS_PER_BLOCK", 60),
+		ImportRows:     env.Int("MD_TIMELINES_IMPORT_MAX_ROWS", 500),
+		BrowseRows:     env.Int("MD_BROWSE_PAGE_SIZE", 30),
+		Currency:       currency,
 		Probe: catalog.Limits{
 			Rows:           min(env.Int("MD_BROWSE_PREVIEW_ROWS", 50), env.Int("MD_PREVIEW_ROWS", 100)),
 			SampleRows:     env.Int("MD_BROWSE_PROFILE_SAMPLE", 5000),
@@ -243,7 +248,7 @@ func sourceSettings(env *config.Env, database config.Database) sources.Settings 
 		ExposeDriverErrors: env.Bool("MD_EXPOSE_DRIVER_ERRORS", true),
 		AllowSQLite:        env.Bool("MD_ALLOW_SQLITE", true),
 		SQLiteRoot:         env.String("MD_SQLITE_ROOT"),
-		Uploads:            filepath.Join(cmp.Or(env.String("MD_SQLITE_ROOT"), "storage/app/mad-dash"), "uploads"),
+		Uploads:            uploads(env),
 		BlockPrivate:       env.Bool("MD_BLOCK_PRIVATE_NETWORKS", false),
 		BigQueryMaxBytes:   int64(env.Int("MD_BIGQUERY_MAX_BYTES_BILLED", 20<<30)),
 		Own:                own(database),
@@ -254,6 +259,16 @@ func sourceSettings(env *config.Env, database config.Database) sources.Settings 
 	}
 
 	return settings
+}
+
+// uploads is a whole path: what is stored has to be found from any directory.
+func uploads(env *config.Env) string {
+	path := filepath.Join(cmp.Or(env.String("MD_SQLITE_ROOT"), "storage/app/mad-dash"), "uploads")
+	if whole, err := filepath.Abs(path); err == nil {
+		return whole
+	}
+
+	return path
 }
 
 // own is where the product keeps its data.

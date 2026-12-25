@@ -1,0 +1,323 @@
+package feature_test
+
+import (
+	"bytes"
+	"database/sql"
+	"encoding/json/v2"
+	"fmt"
+	"mime/multipart"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+
+	"go.laravel.com/db"
+	"go.laravel.com/laraveltest"
+	"go.laravel.com/webtest"
+
+	_ "modernc.org/sqlite"
+
+	"app/models"
+	"app/tests"
+)
+
+const sending = "/api/v1/uploads/"
+
+// sent is what the dialog of the studio sends: a file and its fields.
+type sent struct {
+	name, content, table, mode string
+	fields                     map[string]string
+}
+
+func (s sent) to(t *testing.T, client *laraveltest.Client, as tests.Person, what string) *webtest.Response {
+	t.Helper()
+	var body bytes.Buffer
+	form := multipart.NewWriter(&body)
+	file, err := form.CreateFormFile("file", s.name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	file.Write([]byte(s.content))
+	for name, value := range s.fields {
+		form.WriteField(name, value)
+	}
+	form.WriteField("table", s.table)
+	form.WriteField("mode", s.mode)
+	form.Close()
+	request, err := http.NewRequest(http.MethodPost, sending+what, &body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Header.Set("Content-Type", form.FormDataContentType())
+
+	return client.WithToken(as.Token).Do(request)
+}
+
+// reviewed asks for the preview and gives the same file with its token.
+func (s sent) reviewed(t *testing.T, client *laraveltest.Client, as tests.Person) sent {
+	t.Helper()
+	var preview struct {
+		Data struct {
+			Token string `json:"reviewToken"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal([]byte(s.to(t, client, as, "preview").AssertOK().Body), &preview); err != nil {
+		t.Fatal(err)
+	}
+
+	return s.with("reviewToken", preview.Data.Token)
+}
+
+func (s sent) with(name, value string) sent {
+	fields := map[string]string{name: value}
+	for name, value := range s.fields {
+		if fields[name] == "" {
+			fields[name] = value
+		}
+	}
+	s.fields = fields
+
+	return s
+}
+
+func csv(table, mode, content string) sent {
+	return sent{name: "sales.csv", content: content, table: table, mode: mode}
+}
+
+// inFile runs statements in the file of an organization, as the jobs that make copies do.
+func inFile(t *testing.T, root string, of tests.Person, statements ...string) string {
+	t.Helper()
+	file, err := sql.Open("sqlite", filepath.Join(root, "uploads", "org_"+strings.ToLower(of.Organization.ULID)+".sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	for _, statement := range statements[:len(statements)-1] {
+		if _, err := file.Exec(statement); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var value any
+	if err := file.QueryRow(statements[len(statements)-1]).Scan(&value); err != nil {
+		t.Fatal(err)
+	}
+
+	return fmt.Sprint(value)
+}
+
+func uploadedSource(t *testing.T, client *laraveltest.Client, of tests.Person) string {
+	t.Helper()
+	found, err := db.Table("data_sources").WhereEq("organization_id", of.Organization.ID).WhereEq("name", "Uploads").WhereNull("deleted_at").
+		OrderByDesc("id").Pluck[string](client.Context(), "ulid")
+	if err != nil || len(found) == 0 {
+		t.Fatal("no connection to the uploads", err)
+	}
+
+	return found[0]
+}
+
+func TestAReviewIsOnlyGoodForWhatWasSeen(t *testing.T) {
+	root := t.TempDir()
+	client := tests.New(t, map[string]string{"MD_SQLITE_ROOT": root})
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	bia := tests.Join(t, client, "bia@example.com", models.Owner, nil)
+	stale := func(why string, file sent, as tests.Person) {
+		t.Helper()
+		answer := file.to(t, client, as, "spreadsheet")
+		refused(t, answer, http.StatusUnprocessableEntity, "validation.failed")
+		if !strings.Contains(answer.Body, "stale_review") {
+			t.Errorf("%s: %s", why, answer.Body)
+		}
+	}
+
+	file := csv("sales", "create", "id,total\n1,10\n").reviewed(t, client, ana)
+	if _, err := os.Stat(filepath.Join(root, "uploads")); !os.IsNotExist(err) {
+		t.Error("a preview wrote something:", err)
+	}
+	other := file
+	other.content = "id,total\n1,99\n"
+	stale("another file", other, ana)
+	other = file
+	other.table = "orders"
+	stale("another table", other, ana)
+	stale("other types", file.with("types", `["text","integer"]`), ana)
+	stale("another organization", file, bia)
+	stale("no such review", file.with("reviewToken", strings.Repeat("0", 64)), ana)
+	refused(t, csv("sales", "create", "a\n1\n").to(t, client, ana, "spreadsheet"), http.StatusUnprocessableEntity, "validation.failed")
+	if kept[models.UploadImport](t, client) != 0 {
+		t.Error("something was imported")
+	}
+
+	contains(t, file.to(t, client, ana, "spreadsheet").AssertStatus(http.StatusCreated).Body, `"rowCount":1`)
+	stale("the same again", file, ana)
+	first := csv("sales", "replace", "id,total\n1,20\n").reviewed(t, client, ana)
+	second := csv("sales", "replace", "id,total\n1,30\n").reviewed(t, client, ana)
+	first.to(t, client, ana, "spreadsheet").AssertStatus(http.StatusCreated)
+	stale("after another import with as many rows", second, ana)
+	if got := inFile(t, root, ana, "select total from sales"); got != "20" {
+		t.Errorf("the total is %s", got)
+	}
+}
+
+func TestOfTwoImportsOfTheSameReviewOneIsMade(t *testing.T) {
+	client := tests.New(t, map[string]string{"MD_SQLITE_ROOT": t.TempDir()})
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	file := csv("sales", "create", "id\n1\n").reviewed(t, client, ana)
+	var all sync.WaitGroup
+	statuses := make([]int, 12)
+	for i := range statuses {
+		all.Go(func() { statuses[i] = file.to(t, client, ana, "spreadsheet").Status })
+	}
+	all.Wait()
+	made := 0
+	for _, status := range statuses {
+		if status == http.StatusCreated {
+			made++
+		} else if status != http.StatusUnprocessableEntity {
+			t.Errorf("got %v", statuses)
+		}
+	}
+	if made != 1 || kept[models.UploadImport](t, client) != 1 || kept[models.DataSource](t, client) != 1 {
+		t.Errorf("got %v", statuses)
+	}
+}
+
+func TestWhoSendsSpreadsheets(t *testing.T) {
+	root := t.TempDir()
+	client := tests.New(t, map[string]string{"MD_SQLITE_ROOT": root})
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	eva := tests.Join(t, client, "eva@example.com", models.Editor, &ana.Organization)
+	leo := tests.Join(t, client, "leo@example.com", models.Viewer, &ana.Organization)
+	bia := tests.Join(t, client, "bia@example.com", models.Owner, nil)
+	owner := client.WithToken(ana.Token)
+	file := csv("sales", "create", "customer,total\nQuiet,10\n")
+	for _, what := range []string{"preview", "csv"} {
+		refused(t, file.to(t, client, leo, what), http.StatusForbidden, "auth.forbidden")
+	}
+	file.to(t, client, eva, "csv").AssertStatus(http.StatusCreated)
+	again := csv("sales", "replace", "customer\nOther\n")
+	token := again.reviewed(t, client, eva)
+	source := uploadedSource(t, client, ana)
+
+	nothing := func(as tests.Person, status int, code string) {
+		t.Helper()
+		refused(t, client.WithToken(as.Token).Get(sending+"history"), status, code)
+		for what, file := range map[string]sent{"preview": again, "spreadsheet": token, "csv": again} {
+			refused(t, file.to(t, client, as, what), status, code)
+		}
+		if got := inFile(t, root, ana, "select customer from sales"); got != "Quiet" {
+			t.Errorf("the table was changed: %s", got)
+		}
+	}
+	nothing(leo, http.StatusForbidden, "auth.forbidden")
+
+	// Another organization has its own tables, and does not hear of these.
+	contains(t, again.to(t, client, bia, "preview").AssertOK().Body, `"existing":null,"canImport":false`)
+	contains(t, client.WithToken(bia.Token).Get(sending+"history").AssertOK().Body, `"data":[]`)
+	file.to(t, client, bia, "csv").AssertStatus(http.StatusCreated)
+	theirs := filepath.Join(root, "uploads", "org_"+strings.ToLower(ana.Organization.ULID)+".sqlite")
+	refused(t, client.WithToken(bia.Token).PostJSON("/api/v1/datasources", map[string]any{"name": "x", "engine": "sqlite", "database": theirs}),
+		http.StatusUnprocessableEntity, "datasource.invalid")
+	owner.PostJSON("/api/v1/datasources", map[string]any{"name": "x", "engine": "sqlite", "database": theirs}).AssertStatus(http.StatusCreated)
+
+	owner.PutJSON("/api/v1/datasources/"+source+"/access", map[string]any{"restricted": true}).AssertOK()
+	nothing(eva, http.StatusNotFound, "resource.not_found")
+	owner.PutJSON("/api/v1/datasources/"+source+"/access", map[string]any{
+		"restricted": true, "userIds": []string{eva.User.ULID}, "userPermissions": map[string]string{eva.User.ULID: "view"},
+	}).AssertOK()
+	client.WithToken(eva.Token).Get(sending + "history").AssertOK()
+	refused(t, again.to(t, client, eva, "csv"), http.StatusForbidden, "auth.forbidden")
+}
+
+// The tables stay in the file when their connection goes to the trash. Another connection
+// to them would open what was closed.
+func TestDeletingARestrictedConnectionDoesNotOpenItsTables(t *testing.T) {
+	client := tests.New(t, map[string]string{"MD_SQLITE_ROOT": t.TempDir()})
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	eva := tests.Join(t, client, "eva@example.com", models.Editor, &ana.Organization)
+	owner := client.WithToken(ana.Token)
+	csv("salaries", "create", "name,total\nAna,10\n").to(t, client, ana, "csv").AssertStatus(http.StatusCreated)
+	source := uploadedSource(t, client, ana)
+	owner.PutJSON("/api/v1/datasources/"+source+"/access", map[string]any{"restricted": true}).AssertOK()
+	owner.Delete("/api/v1/datasources/" + source).AssertNoContent()
+
+	refused(t, csv("sales", "create", "a\n1\n").to(t, client, eva, "csv"), http.StatusForbidden, "auth.forbidden")
+	contains(t, client.WithToken(eva.Token).Get(sending+"history").AssertOK().Body, `"data":[]`)
+	contains(t, csv("sales", "create", "a\n1\n").to(t, client, ana, "csv").AssertStatus(http.StatusCreated).Body, `"restricted":true`)
+	contains(t, client.WithToken(eva.Token).Get("/api/v1/datasources").AssertOK().Body, `"data":[]`)
+}
+
+func TestAnImportChangesOnlyItsTable(t *testing.T) {
+	root := t.TempDir()
+	client := tests.New(t, map[string]string{"MD_SQLITE_ROOT": root})
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	owner := client.WithToken(ana.Token)
+	csv("sales", "create", "region,total\nNorth,10\n").to(t, client, ana, "csv").AssertStatus(http.StatusCreated)
+	csv("goals", "create", "goal\n7\n").to(t, client, ana, "csv").AssertStatus(http.StatusCreated)
+	inFile(t, root, ana, "create table mat_x (v)", "insert into mat_x values (5)", "create view looked as select 1 as v", "select 1")
+	widget := ulidOf(t, owner.PostJSON(widgets, map[string]any{
+		"name": "Total", "kind": "sql", "dataSourceUlid": uploadedSource(t, client, ana),
+		"spec": map[string]any{
+			"sql": "select region, total from sales", "map": map[string]any{"labelCol": "region", "valueCol": "total"}, "display": map[string]any{"type": "bar"},
+		},
+	}).AssertStatus(http.StatusCreated).Body)
+	shows := func(total string) {
+		t.Helper()
+		contains(t, owner.Get(widgets+"/"+widget+"/render").AssertOK().Body, `"value":`+total)
+	}
+	shows("10")
+
+	// What cannot be read leaves everything as it was, answers included.
+	for _, broken := range []string{"region,total\nNorth,10,3\n", "region,total\n\"North,10\n", "", "region,total\n\xff,1\n"} {
+		refused(t, csv("sales", "replace", broken).to(t, client, ana, "csv"), http.StatusUnprocessableEntity, "validation.failed")
+	}
+	imports := kept[models.UploadImport](t, client)
+	if status := csv("looked", "replace", "a\n1\n").to(t, client, ana, "csv").Status; status != http.StatusInternalServerError {
+		t.Errorf("a view was replaced: %d", status)
+	}
+	if kept[models.UploadImport](t, client) != imports {
+		t.Error("an import that was not made is in the history")
+	}
+	shows("10")
+
+	// An answer that was kept is of the table of before.
+	csv("sales", "replace", "region,total\nNorth,300\n").to(t, client, ana, "csv").AssertStatus(http.StatusCreated)
+	shows("300")
+	if got := inFile(t, root, ana, "select (select goal from goals) || (select v from mat_x)"); got != "75" {
+		t.Errorf("the other tables have %s", got)
+	}
+}
+
+func TestNothingInAFileIsTakenForSQL(t *testing.T) {
+	root := t.TempDir()
+	client := tests.New(t, map[string]string{"MD_SQLITE_ROOT": root})
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	for _, table := range []string{`a"b`, "a;drop table x", "Sales", "mat_x", "rollup_x", "sqlite_x", "../x", "x\n", "", strings.Repeat("a", 41)} {
+		refused(t, csv(table, "create", "a\n1\n").to(t, client, ana, "csv"), http.StatusUnprocessableEntity, "validation.failed")
+	}
+	body := csv("sales", "create", "\"a\"\"); drop table sales; --\",Ação,Ação,1st,,select\n'); drop table sales; --,2,3,4,5,6\n").
+		to(t, client, ana, "csv").AssertStatus(http.StatusCreated).Body
+	for _, name := range []string{"a_drop_table_sales", "acao", "acao_2", "c_1st", "column_5", "select"} {
+		contains(t, body, `"name":"`+name+`"`)
+	}
+	if got := inFile(t, root, ana, `select a_drop_table_sales || acao_2 || "select" from sales`); got != "'); drop table sales; --36" {
+		t.Errorf("got %s", got)
+	}
+	for _, name := range []string{"sales.png", "sales", "sales.xls"} {
+		file := csv("other", "create", "a\n1\n")
+		file.name = name
+		contains(t, file.to(t, client, ana, "csv").AssertStatus(http.StatusUnprocessableEntity).Body, `"mimes:csv,txt,xlsx"`)
+	}
+}
+
+func TestTheSizeOfAnUpload(t *testing.T) {
+	client := tests.New(t, map[string]string{"MD_SQLITE_ROOT": t.TempDir(), "MD_UPLOAD_MAX_KB": "20480", "MD_UPLOAD_MAX_COLUMNS": "2"})
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	line := strings.Repeat("a", 1<<20) + "\n"
+	csv("large", "create", "a\n"+strings.Repeat(line, 19)).to(t, client, ana, "csv").AssertStatus(http.StatusCreated)
+	contains(t, csv("larger", "create", "a\n"+strings.Repeat(line, 20)).to(t, client, ana, "csv").AssertStatus(http.StatusUnprocessableEntity).Body, `"max:20480"`)
+	csv("largest", "create", "a\n"+strings.Repeat(line, 22)).to(t, client, ana, "csv").AssertStatus(http.StatusRequestEntityTooLarge)
+	contains(t, csv("wide", "create", "a,b,c\n").to(t, client, ana, "csv").AssertStatus(http.StatusUnprocessableEntity).Body, "too_many_columns")
+}

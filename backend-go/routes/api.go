@@ -30,6 +30,7 @@ import (
 	"app/handlers/sso"
 	"app/handlers/timelines"
 	"app/handlers/trash"
+	"app/handlers/uploads"
 	"app/handlers/widgets"
 	"app/models"
 	"app/tokens"
@@ -66,6 +67,13 @@ func API(route *routing.Router, cfg *config.Config) {
 
 // connections holds the routes about data sources, and about who has access to what.
 func connections(route *routing.Router) {
+	route.Prefix("/uploads").Name("uploads.").Group(func(route *routing.Router) {
+		sending := route.Middleware(access.ThrottleQueries{}, access.Role{Minimum: models.Editor}, access.Uploads{})
+		route.Middleware(access.Role{Minimum: models.Editor}).Get("/history", uploads.History).Name("history")
+		sending.Post("/preview", uploads.Preview).Name("preview")
+		sending.Post("/spreadsheet", uploads.Store).Name("spreadsheet")
+		sending.Post("/csv", uploads.StoreCSV).Name("csv")
+	})
 	route.Prefix("/datasources").Name("datasources.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Role{Minimum: models.Editor})
 		route.Get("/", datasources.Index).Name("index")

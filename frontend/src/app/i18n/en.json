@@ -1783,6 +1783,7 @@
         "cell_error": "There is a cell error at row {{row}}. Fix it in Excel before importing.",
         "formula_uncalculated": "The formula at row {{row}} has no saved result. Recalculate and save the file in Excel.",
         "unsupported_cell": "Row {{row}} contains an unsupported cell type. Convert it to text.",
+        "unclosed_quote": "The quotation mark opened at row {{row}} is never closed. Fix the CSV file.",
         "encoding": "Save the CSV using UTF-8 encoding.",
         "stale_review": "The file or table changed since review. Check the new preview and confirm again."
       },

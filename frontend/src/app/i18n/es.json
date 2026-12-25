@@ -1783,6 +1783,7 @@
         "cell_error": "Hay un error de celda en la fila {{row}}. Corrígelo en Excel antes de importar.",
         "formula_uncalculated": "La fórmula de la fila {{row}} no tiene resultado guardado. Recalcula y guarda el archivo en Excel.",
         "unsupported_cell": "La fila {{row}} contiene un tipo de celda no compatible. Conviértelo a texto.",
+        "unclosed_quote": "Las comillas abiertas en la fila {{row}} nunca se cierran. Corrija el archivo CSV.",
         "encoding": "Guarda el CSV con codificación UTF-8.",
         "stale_review": "El archivo o la tabla cambió desde la revisión. Comprueba la nueva vista previa y confirma de nuevo."
       },

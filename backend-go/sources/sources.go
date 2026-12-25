@@ -66,7 +66,11 @@ func (d *Databases) Close() { d.pools.Close() }
 
 // Check refuses a source that would not be connected to, before it is stored.
 func (d *Databases) Check(ctx context.Context, source *models.DataSource) error {
-	return d.allow(ctx, address(source))
+	if err := d.allow(ctx, address(source)); err != nil {
+		return err
+	}
+
+	return d.leaveOthersAlone(ctx, source)
 }
 
 func (d *Databases) allow(ctx context.Context, source transport.Source) error {
