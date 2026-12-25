@@ -20,7 +20,8 @@ did not already return. It is the same writer the digest attachments use
 (`src/shared/export/`), which is why it can live in the Tailwind-free shared bundle.
 
 Delivery for the first two happens on the **queue**, dispatched by the **scheduler** —
-both must be running. See [self-hosting](self-hosting.md#scheduled-tasks).
+both must be running. `mad-dash:check-alerts` and `mad-dash:send-subscriptions` do by
+hand what the scheduler does, and `--dry-run` only lists what they would queue. See [self-hosting](self-hosting.md#scheduled-tasks).
 
 ## Execution access and upgrades
 
@@ -137,21 +138,23 @@ widget names. **Review dashboard** helps investigate content issues, and **Revie
 delivery channels** opens the destination settings. Selected disabled channels stay
 visible in the edit form so they can be removed; they are not offered as new choices.
 
-**Last completed attempt** uses the existing `last_sent_at` scheduler watermark
-(`lastSentAt` in the API). The watermark still advances when channel fan-out returns
-only failures or skips, preserving the existing schedule/retry behavior. It is not
-a delivery receipt. An earlier preparation or inline-mail failure does not advance
-it. **Next scheduled time** is a calendar calculation, not proof that a scheduler
-or worker is healthy; paused schedules are explicitly labelled instead of showing
-that future time. An unpublished dashboard is filtered out by the dispatcher and
-may therefore have no new attempt record at all.
+**Last completed attempt** is `last_sent_at` (`lastSentAt` in the API), the watermark
+of the schedule. It is written *before* the first message leaves, in the transaction
+that also checks that no other worker took the same subscription, so two runs at the
+same time never send twice and a server that stops in the middle does not start over.
+When **nobody** received the message, the watermark is taken back and the next tick
+tries again, for up to two hours after the scheduled time; after that the subscription
+waits for its next date. When at least one destination received it, the others are not
+tried again: the status says `partial`. Alerts work the same way with their cooldown.
 
-An interrupted inline-mail call has unknown partial acceptance: no zero-success
-count is invented, and the existing worker retry can repeat a message already
-accepted. If the completion watermark write fails after fan-out, known acceptance
-counts are retained with reason `completion`. Concurrent queued attempts use a
-shared cache lock (360 seconds, with a 300-second job timeout). This serializes
-execution; it is not an exactly-once guarantee or a historical delivery log.
+A digest is not sent when none of its analyses could be drawn (reason `report`), when
+the dashboard is not published (`unpublished`) or when the person who saved it no
+longer has the access it needs (`access`). Those do not advance the watermark either.
+Access is checked again before each destination. **Next scheduled time** is a calendar
+calculation, not proof that a scheduler or worker is healthy.
+
+A monthly subscription can be on the 29th, 30th or 31st: in a shorter month it goes out
+on the last day.
 
 Saving a subscription clears its last delivery status. Run identifiers and
 configuration fingerprints prevent an older job or a job with changed destinations

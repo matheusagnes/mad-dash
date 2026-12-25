@@ -58,7 +58,7 @@ export interface DashboardSubscription {
   hour: number;
   /** 0 = Sunday … 6 = Saturday. Only set for `weekly`. */
   weekday: number | null;
-  /** 1-28 — the server clamps anything higher so February is never skipped. */
+  /** 1-31. A shorter month uses its last day. */
   monthday: number | null;
   /** IANA identifier the cadence is expressed in. */
   timezone: string;

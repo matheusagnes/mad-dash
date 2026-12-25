@@ -1217,6 +1217,7 @@
       "hourLabel": "Hora",
       "weekdayLabel": "Día de la semana",
       "monthdayLabel": "Día del mes",
+      "shorterMonth": "En los meses más cortos se envía el último día.",
       "timezoneLabel": "Zona horaria",
       "dailyAt": "Todos los días a las {{hour}}",
       "weeklyAt": "Cada {{day}} a las {{hour}}",
