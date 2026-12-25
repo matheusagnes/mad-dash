@@ -295,6 +295,8 @@ func TestAnAnswerCannotTakeAllTheMemory(t *testing.T) {
 		switch source.Engine {
 		case SQLite:
 			one = "SELECT hex(zeroblob(2500000))"
+		case ClickHouse:
+			one = "SELECT repeat(repeat('x', 1000000), 5)" // no more than a million at a time
 		case SQLServer:
 			one = "SELECT REPLICATE(CAST('x' AS VARCHAR(MAX)), 5000000)"
 		}
