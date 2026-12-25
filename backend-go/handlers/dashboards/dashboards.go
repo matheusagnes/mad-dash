@@ -1,0 +1,303 @@
+// Package dashboards manages the dashboards, their versions and who they are shared with.
+package dashboards
+
+import (
+	"context"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"slices"
+
+	"go.laravel.com/date"
+	"go.laravel.com/db"
+	"go.laravel.com/model"
+	"go.laravel.com/web"
+
+	"app/api"
+	"app/boards"
+	"app/content"
+	"app/engine/dashboard"
+	"app/input"
+	"app/models"
+	"app/permissions"
+	"app/tenant"
+	"app/usage"
+)
+
+type summary struct {
+	ULID           string              `json:"ulid"`
+	Permissions    models.Abilities    `json:"permissions"`
+	Name           string              `json:"name"`
+	Slug           string              `json:"slug"`
+	Description    *string             `json:"description"`
+	WidgetsCount   int                 `json:"widgetsCount"`
+	Collection     *content.Collection `json:"collection"`
+	PublishedAt    *string             `json:"publishedAt"`
+	DraftUpdatedAt *string             `json:"draftUpdatedAt"`
+	Verification   *content.Badge      `json:"verification"`
+	UpdatedAt      *string             `json:"updatedAt"`
+	content.Marks
+}
+
+type full struct {
+	ULID             string              `json:"ulid"`
+	Permissions      models.Abilities    `json:"permissions"`
+	Name             string              `json:"name"`
+	Slug             string              `json:"slug"`
+	Description      *string             `json:"description"`
+	Layout           dashboard.Layout    `json:"layout"`
+	Filters          []dashboard.Filter  `json:"filters"`
+	RefreshIntervalS *int64              `json:"refreshIntervalS"`
+	Timelines        jsontext.Value      `json:"timelines"` // null for all that apply
+	Collection       *content.Collection `json:"collection"`
+	PublishedVersion *int64              `json:"publishedVersion"`
+	PublishedAt      *string             `json:"publishedAt"`
+	DraftUpdatedAt   *string             `json:"draftUpdatedAt"`
+	Verification     *content.Badge      `json:"verification"`
+	CreatedAt        *string             `json:"createdAt"`
+	UpdatedAt        *string             `json:"updatedAt"`
+	content.Marks
+}
+
+func Index(r *web.Request) *web.Response {
+	may, err := permissions.Of(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	page, err := content.List(r, may, models.DashboardKind,
+		func(_ input.Data, query *model.Builder[models.Dashboard]) *model.Builder[models.Dashboard] {
+			return query.OrderBy("name").OrderBy("id")
+		})
+	if err != nil {
+		return web.Fail(err)
+	}
+	found := page.Items()
+	items := make([]content.Item, len(found))
+	for i := range found {
+		items[i] = item(&found[i])
+	}
+	details, err := content.Describe(r, may, models.DashboardKind, items...)
+	if err != nil {
+		return web.Fail(err)
+	}
+	shown := make([]summary, len(found))
+	for i := range found {
+		board, more := &found[i], details[i]
+		draft, err := boards.Draft(board)
+		if err != nil {
+			return web.Fail(err)
+		}
+		shown[i] = summary{
+			ULID: board.ULID, Permissions: more.Permissions, Name: board.Name, Slug: board.Slug, Description: board.Description,
+			WidgetsCount: len(draft.Layout.Widgets()), Collection: more.Collection, PublishedAt: api.Time(board.PublishedAt),
+			DraftUpdatedAt: api.Time(board.DraftUpdatedAt), Verification: more.Verification, UpdatedAt: api.Time(&board.UpdatedAt),
+			Marks: more.Marks,
+		}
+	}
+
+	return api.Page(page, shown)
+}
+
+func Show(r *web.Request) *web.Response {
+	board, may, err := find(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	var document *boards.Document
+	if board.PublishedVersionID == nil && !tenant.Role(r).Includes(models.Editor) {
+		// They may know that it exists, and not what is being tried in it.
+		document = &boards.Document{Dashboard: board}
+	} else if document, err = boards.Open(r, board, r.URL.Query().Get("mode") == "draft"); err != nil {
+		return web.Fail(err)
+	}
+	usage.Viewed(r, board, models.StudioChannel, "")
+
+	return show(r, may, document, api.OK)
+}
+
+func Store(r *web.Request) *web.Response {
+	data, may, err := read(r,
+		input.F("name", "required|string|max:255"),
+		input.F("description", "sometimes|nullable|string|max:2000"),
+		input.F("collectionUlid", "sometimes|nullable|string|max:26"),
+	)
+	if err != nil {
+		return web.Fail(err)
+	}
+	board := models.Dashboard{Name: data.String("name"), Description: data.StringOrNil("description")}
+	if board.CollectionID, err = content.Moved(r, may, data, nil); err != nil {
+		return web.Fail(err)
+	}
+	if err := boards.Create(r, &board); err != nil {
+		return web.Fail(err)
+	}
+
+	return draft(r, may, &board, api.Created)
+}
+
+func Update(r *web.Request) *web.Response {
+	board, may, err := editable(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	data, _, err := read(r,
+		input.F("name", "sometimes|string|max:255"),
+		input.F("description", "sometimes|nullable|string|max:2000"),
+		input.F("layout", "sometimes|array"),
+		input.F("filters", "sometimes|array"),
+		// In seconds. Each one asks the databases of the customer again.
+		input.F("refreshIntervalS", "sometimes|nullable|integer", input.In("30", "60", "300", "900", "1800")),
+		input.F("timelines", "sometimes|nullable|array|max:100"),
+		input.F("timelines.*", "string|size:26"),
+		input.F("collectionUlid", "sometimes|nullable|string|max:26"),
+	)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	edited := *board
+	if data.Has("name") {
+		edited.Name = data.String("name")
+	}
+	if data.Has("description") {
+		edited.Description = data.StringOrNil("description")
+	}
+	if data.Has("refreshIntervalS") {
+		edited.RefreshIntervalS = data.IntOrNil("refreshIntervalS")
+	}
+	if value, sent := data.Get("timelines"); sent {
+		edited.Timelines = nil
+		if value != nil {
+			chosen, err := json.Marshal(distinct(data.Strings("timelines")))
+			if err != nil {
+				return web.Fail(err)
+			}
+			edited.Timelines = new(string(chosen))
+		}
+	}
+	if edited.CollectionID, err = content.Moved(r, may, data, board.CollectionID); err != nil {
+		return web.Fail(err)
+	}
+	if value, sent := data.Get("layout"); sent {
+		layout, err := dashboard.ParseLayout(value)
+		if err != nil {
+			return web.Fail(err)
+		}
+		if err := boards.CheckWidgets(r, &layout); err != nil {
+			return web.Fail(err)
+		}
+		if err := boards.Arrange(&edited, &layout, nil); err != nil {
+			return web.Fail(err)
+		}
+	}
+	if value, sent := data.Get("filters"); sent {
+		filters, err := dashboard.ParseFilters(value)
+		if err != nil {
+			return web.Fail(err)
+		}
+		if err := boards.Arrange(&edited, nil, filters); err != nil {
+			return web.Fail(err)
+		}
+	}
+	if err := boards.Save(r, board, &edited); err != nil {
+		return web.Fail(err)
+	}
+
+	return draft(r, may, board, api.OK)
+}
+
+func Destroy(r *web.Request) *web.Response {
+	board, _, err := editable(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := model.Update(r, board, db.Values{"deleted_at": date.Now(r), "deleted_by": tenant.UserID(r)}); err != nil {
+		return web.Fail(err)
+	}
+
+	return web.NoContent()
+}
+
+// distinct keeps the first of each, and is never nil.
+func distinct(values []string) []string {
+	kept := []string{}
+	for _, value := range values {
+		if !slices.Contains(kept, value) {
+			kept = append(kept, value)
+		}
+	}
+
+	return kept
+}
+
+func read(r *web.Request, fields ...input.Field) (input.Data, *permissions.Permissions, error) {
+	data, err := input.Read(r)
+	if err != nil {
+		return data, nil, err
+	}
+	data, err = data.Validate(r, fields...)
+	if err != nil {
+		return data, nil, err
+	}
+	may, err := permissions.Of(r)
+
+	return data, may, err
+}
+
+func find(r *web.Request) (*models.Dashboard, *permissions.Permissions, error) {
+	may, err := permissions.Of(r)
+	if err != nil {
+		return nil, nil, err
+	}
+	board, err := content.Find[models.Dashboard](r, may, r.PathValue("ulid"))
+
+	return board, may, err
+}
+
+func editable(r *web.Request) (*models.Dashboard, *permissions.Permissions, error) {
+	board, may, err := find(r)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	return board, may, may.MustEditContent(permissions.Place{Collection: board.CollectionID})
+}
+
+func item(board *models.Dashboard) content.Item {
+	return content.Item{ID: board.ID, Place: permissions.Place{Collection: board.CollectionID}, Verification: board.Verification}
+}
+
+func draft(ctx context.Context, may *permissions.Permissions, board *models.Dashboard, answer func(any) *web.Response) *web.Response {
+	document, err := boards.Draft(board)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return show(ctx, may, document, answer)
+}
+
+func show(ctx context.Context, may *permissions.Permissions, document *boards.Document, answer func(any) *web.Response) *web.Response {
+	board := document.Dashboard
+	details, err := content.Describe(ctx, may, models.DashboardKind, item(board))
+	if err != nil {
+		return web.Fail(err)
+	}
+	more := details[0]
+	shown := full{
+		ULID: board.ULID, Permissions: more.Permissions, Name: board.Name, Slug: board.Slug, Description: board.Description,
+		Layout: document.Layout, Filters: document.Filters, RefreshIntervalS: board.RefreshIntervalS, Collection: more.Collection,
+		PublishedAt: api.Time(board.PublishedAt), DraftUpdatedAt: api.Time(board.DraftUpdatedAt), Verification: more.Verification,
+		CreatedAt: api.Time(&board.CreatedAt), UpdatedAt: api.Time(&board.UpdatedAt), Marks: more.Marks,
+	}
+	if board.Timelines != nil {
+		shown.Timelines = jsontext.Value(*board.Timelines)
+	}
+	if board.PublishedVersionID != nil {
+		published, err := boards.Versions(board).WhereEq("id", *board.PublishedVersionID).First(ctx)
+		if err != nil {
+			return web.Fail(err)
+		}
+		shown.PublishedVersion = &published.Version
+	}
+
+	return answer(shown)
+}

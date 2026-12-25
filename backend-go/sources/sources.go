@@ -42,6 +42,7 @@ type Databases struct {
 	settings Settings
 	guard    *network.Guard
 	pools    *transport.Pools
+	together flights
 }
 
 func New(settings Settings) *Databases {

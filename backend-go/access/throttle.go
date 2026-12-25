@@ -58,6 +58,14 @@ func (ThrottleQueries) Handle(r *web.Request, next web.Next) *web.Response {
 	return middleware.ThrottlePerMinute(60).WithBucket("md-query").Handle(r, next)
 }
 
+// ThrottleRenders has room for opening many dashboards: each card is one request, and most
+// answers were kept.
+type ThrottleRenders struct{}
+
+func (ThrottleRenders) Handle(r *web.Request, next web.Next) *web.Response {
+	return middleware.ThrottlePerMinute(300).WithBucket("md-render").Handle(r, next)
+}
+
 // ThrottleDirectories has room for a whole directory in a few minutes. It counts before
 // the token is read, so that nobody guesses one.
 type ThrottleDirectories struct{}

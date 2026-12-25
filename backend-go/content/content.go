@@ -25,6 +25,8 @@ func Query[M any](ctx context.Context, may *permissions.Permissions) *model.Buil
 	switch any(row).(type) {
 	case models.Collection:
 		return permissions.Except(query, may, models.CollectionSubject, "id")
+	case models.DataSource:
+		return permissions.Except(query, may, models.DataSourceSubject, "id")
 	case models.Dashboard: // each of its widgets has a data source, checked when it is read
 	default:
 		query = permissions.Except(query, may, models.DataSourceSubject, "data_source_id")
@@ -255,4 +257,22 @@ func Revoke(ctx context.Context, kind models.Kind, id int64, badge models.Verifi
 	})
 
 	return db.Values{"verification_revoked_at": now, "verification_revoked_reason": reason}, err
+}
+
+// Moved is the collection to file something in: the one sent, or none for null, or the one
+// it is in when nothing was sent.
+func Moved(ctx context.Context, may *permissions.Permissions, data input.Data, from *int64) (*int64, error) {
+	if !data.Has("collectionUlid") {
+		return from, nil
+	}
+	ulid := data.String("collectionUlid")
+	if ulid == "" {
+		return nil, nil
+	}
+	collection, err := may.Collection(ctx, ulid)
+	if err != nil {
+		return nil, err
+	}
+
+	return &collection.ID, nil
 }

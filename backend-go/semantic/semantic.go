@@ -45,6 +45,13 @@ func Define(dataset *models.Dataset, value any, engine string) error {
 	return store(dataset, checked.Definition())
 }
 
+// Unsaved is a model that somebody only wants to try.
+func Unsaved(source *models.DataSource, name string, definition enginemodel.Definition) (*models.Dataset, error) {
+	dataset := &models.Dataset{Name: name, DataSourceID: source.ID, Version: 1}
+
+	return dataset, store(dataset, definition)
+}
+
 // store takes a definition that was checked.
 func store(dataset *models.Dataset, checked enginemodel.Definition) error {
 	definition, err := json.Marshal(checked)

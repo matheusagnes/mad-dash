@@ -3,11 +3,13 @@ package services
 import (
 	"cmp"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
 	"go.laravel.com/config"
 
+	"app/engine/block"
 	"app/engine/network"
 	"app/oidc"
 	"app/sources"
@@ -38,9 +40,25 @@ type Settings struct {
 	ReadyQueue string   // MD_READY_QUEUE
 
 	PreviewRows     int           // MD_PREVIEW_ROWS
+	RenderRows      int           // MD_RENDER_ROWS
+	Pivot           block.Limits  // MD_PIVOT_ROWS, MD_PIVOT_COLS, MD_PIVOT_CELLS
+	Currency        string        // MD_DEFAULT_CURRENCY, of the amounts whose currency nobody said
 	FieldValuesRows int           // MD_FIELD_VALUES_ROWS
 	UploadKB        int           // MD_UPLOAD_MAX_KB
 	CopyAge         time.Duration // MD_MATERIALIZE_MAX_AGE_S, for how long the copy of a model answers
+
+	// For how long an answer is given again when nobody chose, at most, and when there is
+	// a schedule to ask again.
+	CacheAge, CacheMaxAge, CacheScheduledAge time.Duration // MD_CACHE_TTL, MD_CACHE_MAX_TTL, MD_CACHE_SCHEDULED_TTL
+
+	Usage UsageSettings
+}
+
+// UsageSettings are about counting what people look at.
+type UsageSettings struct {
+	Enabled bool          // MD_USAGE_ENABLED
+	Renders float64       // MD_USAGE_SAMPLE_RENDERS, the part of the renders that is counted
+	Window  time.Duration // MD_USAGE_VIEW_DEDUPE_S, in which the same person opens a dashboard once
 }
 
 func settings(env *config.Env) Settings {
@@ -69,8 +87,27 @@ func settings(env *config.Env) Settings {
 		PreviewRows:     env.Int("MD_PREVIEW_ROWS", 100),
 		FieldValuesRows: env.Int("MD_FIELD_VALUES_ROWS", 200),
 		UploadKB:        env.Int("MD_UPLOAD_MAX_KB", 10240),
-		CopyAge:         time.Duration(env.Int("MD_MATERIALIZE_MAX_AGE_S", 86400)) * time.Second,
+		CopyAge:         seconds(env, "MD_MATERIALIZE_MAX_AGE_S", 86400),
+		RenderRows:      env.Int("MD_RENDER_ROWS", 1000),
+		Pivot: block.Limits{
+			Rows: env.Int("MD_PIVOT_ROWS", 500), Columns: env.Int("MD_PIVOT_COLS", 200), Cells: env.Int("MD_PIVOT_CELLS", 20000),
+		},
+		Currency: env.String("MD_DEFAULT_CURRENCY"),
+
+		CacheAge:          seconds(env, "MD_CACHE_TTL", 60),
+		CacheMaxAge:       seconds(env, "MD_CACHE_MAX_TTL", 3600),
+		CacheScheduledAge: seconds(env, "MD_CACHE_SCHEDULED_TTL", 86400),
+
+		Usage: UsageSettings{
+			Enabled: env.Bool("MD_USAGE_ENABLED", true),
+			Renders: env.Value("MD_USAGE_SAMPLE_RENDERS", 1.0, func(text string) (float64, error) { return strconv.ParseFloat(text, 64) }),
+			Window:  seconds(env, "MD_USAGE_VIEW_DEDUPE_S", 60),
+		},
 	}
+}
+
+func seconds(env *config.Env, name string, otherwise int) time.Duration {
+	return time.Duration(env.Int(name, otherwise)) * time.Second
 }
 
 func oidcSettings(env *config.Env, address string) oidc.Settings {

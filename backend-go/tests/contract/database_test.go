@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/json/v2"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -43,7 +44,8 @@ func columns(ctx context.Context) ([]column, error) {
 
 // fill writes the rows the database had, in any order, and moves the counters of ids to
 // where they were.
-func (c *recorded) fill(ctx context.Context) error {
+func (c *recorded) fill(t *testing.T, ctx context.Context) error {
+	t.Helper()
 	unordered := "PRAGMA defer_foreign_keys = ON"
 	if tests.Server() != "" {
 		unordered = "SET LOCAL session_replication_role = replica"
@@ -67,6 +69,7 @@ func (c *recorded) fill(ctx context.Context) error {
 	last := c.usedIDs()
 	for table, rows := range phpjson.Entries(tables) {
 		for _, row := range phpjson.Entries(rows) {
+			modern(t, table, row, plain)
 			var names, marks []string
 			var values []any
 			for name, value := range phpjson.Entries(row) {
@@ -181,6 +184,18 @@ func rows(t *testing.T, ctx context.Context) map[string][]string {
 			t.Fatalf("%s: %v", table, err)
 		}
 		for _, text := range texts {
+			if documents[table] != nil {
+				row, err := phpjson.Decode([]byte(text.Row))
+				if err != nil {
+					t.Fatal(err)
+				}
+				modern(t, table, row, phpjson.Canonical)
+				written, err := plain(row)
+				if err != nil {
+					t.Fatal(err)
+				}
+				text.Row = string(written)
+			}
 			found[table] = append(found[table], text.Row)
 		}
 	}
@@ -195,7 +210,8 @@ var placing sync.Map
 // part of what was reviewed by an administrator, so it cannot change.
 func (c *recorded) placeDatabases(t *testing.T) {
 	t.Helper()
-	for path, copied := range c.Databases {
+	for _, path := range slices.Sorted(maps.Keys(c.Databases)) { // in order, or two cases wait for each other
+		copied := c.Databases[path]
 		lock, _ := placing.LoadOrStore(path, &sync.Mutex{})
 		lock.(*sync.Mutex).Lock()
 		t.Cleanup(lock.(*sync.Mutex).Unlock)

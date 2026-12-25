@@ -80,7 +80,7 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	source, err := sourceOf(r, may, data.String("dataSourceUlid"))
+	source, err := content.Find[models.DataSource](r, may, data.String("dataSourceUlid"))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -126,15 +126,8 @@ func Update(r *web.Request) *web.Response {
 	if data.Has("description") {
 		edited.Description = data.StringOrNil("description")
 	}
-	if data.Has("collectionUlid") {
-		edited.CollectionID = nil
-		if ulid := data.String("collectionUlid"); ulid != "" {
-			collection, err := may.Collection(r, ulid)
-			if err != nil {
-				return web.Fail(err)
-			}
-			edited.CollectionID = &collection.ID
-		}
+	if edited.CollectionID, err = content.Moved(r, may, data, dataset.CollectionID); err != nil {
+		return web.Fail(err)
 	}
 	if definition, ok := data.Get("definition"); ok {
 		source, err := readable(r, dataset)
@@ -173,13 +166,6 @@ func find(r *web.Request) (*models.Dataset, *permissions.Permissions, error) {
 	dataset, err := content.Find[models.Dataset](r, may, r.PathValue("ulid"))
 
 	return dataset, may, err
-}
-
-func sourceOf(ctx context.Context, may *permissions.Permissions, ulid string) (*models.DataSource, error) {
-	source, err := permissions.Except(tenant.Query[models.DataSource](ctx), may, models.DataSourceSubject, "id").
-		WhereEq("ulid", ulid).First(ctx)
-
-	return &source, err
 }
 
 func place(dataset *models.Dataset) permissions.Place {

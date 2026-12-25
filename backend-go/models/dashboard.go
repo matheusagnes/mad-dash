@@ -59,6 +59,8 @@ type DashboardVersion struct {
 	Notes       *string   `json:"-"`
 	CreatedBy   *int64    `json:"-"`
 	CreatedAt   time.Time `json:"-"`
+
+	Author *User `json:"-" model:"belongs_to,foreign_key=created_by"`
 }
 
 func (v *DashboardVersion) Creating(ctx context.Context) error {

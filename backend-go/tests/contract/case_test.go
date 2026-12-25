@@ -113,7 +113,7 @@ func read(t *testing.T, path string, into any) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := json.Unmarshal(data, into, jsontext.AllowInvalidUTF8(true), jsontext.AllowDuplicateNames(true)); err != nil {
+	if err := json.Unmarshal(modernOperators(data), into, jsontext.AllowInvalidUTF8(true), jsontext.AllowDuplicateNames(true)); err != nil {
 		t.Fatalf("%s: %v", path, err)
 	}
 }
@@ -121,16 +121,22 @@ func read(t *testing.T, path string, into any) {
 var (
 	ulid      = regexp.MustCompile(`(?i)\b01[0-9a-hjkmnp-tv-z]{24}\b`)
 	generated = regexp.MustCompile(`\b(?:[0-9a-f]{64}|[0-9a-f]{40}|[0-9a-f]{32})\b|\bmd(?:mcp|scim)_[0-9a-f]+|\b\d+\|[A-Za-z0-9]{48}\b|\bey[\w-]+\.[\w-]+\.[\w-]+|\$2[aby]\$\d\d\$[./A-Za-z0-9]{53}`)
-	took      = regexp.MustCompile(`"(durationMs|duration_ms|exec_ms|elapsedMs|execMs|latencyMs|ms)":\s*[\d.]+`)
+	took      = regexp.MustCompile(`"(durationMs|duration_ms|exec_ms|render_ms|elapsedMs|execMs|latencyMs|ms)":\s*[\d.]+`)
 	encrypted = regexp.MustCompile(`\beyJpdiI6[\w+/]+=*`)
 	// What a database says of itself and of an error is in the words of its driver.
 	spoken = regexp.MustCompile(`"(driverMessage|error)":\s*"(?:[^"\\]|\\.)*"`)
 	sqlite = regexp.MustCompile(`\b3\.\d\d\.\d+\b`)
 	// A table of a model without a schema has no key for it, which gives another hash.
-	hashed   = regexp.MustCompile(`"definition_hash":"\w+"`)
+	hashed   = regexp.MustCompile(`"(definition_hash|specHash|spec_hash|contentHash|content_hash)":"\w+"`)
 	noSchema = regexp.MustCompile(`,?\\?"schema\\?":null`)
 	wrapped  = regexp.MustCompile(`SELECT \* FROM \((.*?)\\n\) AS __md LIMIT (\d+)`)
-	moment   = regexp.MustCompile(`\d{4}-\d\d-\d\d[ T]\d\d:\d\d:\d\d`)
+	// PHP wrote an object with nothing in it as a list, and kept what a widget does not say.
+	empty    = regexp.MustCompile(`"(readerNotes|datasets)":\[\]`)
+	unsaid   = regexp.MustCompile(`\\*"(?:default\\*":null|filters\\*":\[\]|orderBy\\*":\[\]|params\\*":\[\]|compact\\*":false|style\\*":(?:\{\}|\[\])),|,?\\*"(?:default\\*":null|filters\\*":\[\]|orderBy\\*":\[\]|params\\*":\[\]|compact\\*":false|style\\*":(?:\{\}|\[\]))`)
+	explicit = regexp.MustCompile(`"kind":"widget",`)
+	// It left out the bars and slices without a label, with their values.
+	unlabeled = regexp.MustCompile(`\{"label":"","value":[^}]*\},|,?\{"label":"","value":[^}]*\}`)
+	moment    = regexp.MustCompile(`\d{4}-\d\d-\d\d[ T]\d\d:\d\d:\d\d`)
 )
 
 // comparable replaces what each run makes anew. What the database had before stays.
@@ -148,7 +154,7 @@ func (c *recorded) comparable(text string) string {
 
 		return "<ulid:" + strconv.Itoa(seen[id]) + ">"
 	})
-	text = hashed.ReplaceAllString(text, `"definition_hash":"<hash>"`)
+	text = hashed.ReplaceAllString(text, `"$1":"<hash>"`)
 	text = generated.ReplaceAllStringFunc(text, func(value string) string {
 		if strings.Contains(known, value) {
 			return value
@@ -174,6 +180,11 @@ func (c *recorded) comparable(text string) string {
 		return "<encrypted>"
 	})
 	text = noSchema.ReplaceAllString(text, "")
+	text = explicit.ReplaceAllString(text, "")
+	text = strings.ReplaceAll(text, `\\/`, "/") // in the JSON inside of a column
+	text = empty.ReplaceAllString(text, `"$1":{}`)
+	text = unsaid.ReplaceAllString(text, "")
+	text = unlabeled.ReplaceAllString(text, "")
 	text = spoken.ReplaceAllString(text, `"$1":"<driver>"`)
 	text = sqlite.ReplaceAllString(text, "<sqlite>")
 	// The limit goes in the statement itself: around it, MariaDB forgets the order.

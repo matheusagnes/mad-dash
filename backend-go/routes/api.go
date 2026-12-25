@@ -8,6 +8,7 @@ import (
 	"app/access"
 	"app/handlers/accounts"
 	"app/handlers/collections"
+	"app/handlers/dashboards"
 	"app/handlers/datasets"
 	"app/handlers/datasources"
 	"app/handlers/governance"
@@ -22,6 +23,7 @@ import (
 	"app/handlers/signon"
 	"app/handlers/snippets"
 	"app/handlers/sso"
+	"app/handlers/widgets"
 	"app/models"
 	"app/tokens"
 )
@@ -116,6 +118,30 @@ func boards(route *routing.Router) {
 		route.Middleware(access.Role{Minimum: models.Admin}).Delete("/{ulid}", collections.Destroy).Name("destroy")
 		editor.Get("/{ulid}/access", grants.ShowCollection).Name("access.show")
 		editor.Put("/{ulid}/access", grants.UpdateCollection).Name("access.update")
+	})
+	route.Prefix("/widgets").Name("widgets.").Group(func(route *routing.Router) {
+		editor := route.Middleware(access.Role{Minimum: models.Editor})
+		route.Get("/", widgets.Index).Name("index")
+		editor.Post("/", widgets.Store).Name("store")
+		route.Middleware(access.ThrottleQueries{}, access.Role{Minimum: models.Editor}).Post("/preview", widgets.Preview).Name("preview")
+		route.Get("/{ulid}", widgets.Show).Name("show")
+		editor.Patch("/{ulid}", widgets.Update).Name("update")
+		editor.Delete("/{ulid}", widgets.Destroy).Name("destroy")
+		route.Middleware(access.ThrottleRenders{}).Get("/{ulid}/render", widgets.Render).Name("render")
+	})
+	route.Prefix("/dashboards").Name("dashboards.").Group(func(route *routing.Router) {
+		editor := route.Middleware(access.Role{Minimum: models.Editor})
+		route.Get("/", dashboards.Index).Name("index")
+		editor.Post("/", dashboards.Store).Name("store")
+		route.Get("/{ulid}", dashboards.Show).Name("show")
+		editor.Patch("/{ulid}", dashboards.Update).Name("update")
+		route.Middleware(access.Role{Minimum: models.Admin}).Delete("/{ulid}", dashboards.Destroy).Name("destroy")
+		editor.Post("/{ulid}/publish", dashboards.Publish).Name("publish")
+		route.Get("/{ulid}/versions", dashboards.IndexVersions).Name("versions.index")
+		route.Get("/{ulid}/versions/{version}", dashboards.ShowVersion).Name("versions.show")
+		editor.Post("/{ulid}/versions/{version}/rollback", dashboards.Rollback).Name("versions.rollback")
+		route.Get("/{ulid}/share", dashboards.ShowShare).Name("share.show")
+		editor.Put("/{ulid}/share", dashboards.UpdateShare).Name("share.update")
 	})
 	route.Prefix("/governance").Name("governance.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Role{Minimum: models.Editor})

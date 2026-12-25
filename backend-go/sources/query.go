@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"go.laravel.com/date"
+
 	"app/engine/guard"
 	"app/engine/params"
 	"app/engine/result"
@@ -44,10 +46,18 @@ type Answer struct {
 	Capped    bool // a cell was too long
 	Cached    bool // it was given before
 	Took      time.Duration
+	At        time.Time // when the database answered
+}
+
+// Keep is for how long an answer may be given again. Its zero value is never.
+type Keep struct {
+	For time.Duration
+	// Fresh leaves aside the one that is kept, for somebody who wants the numbers of now.
+	Fresh bool
 }
 
 // Ask runs SQL that somebody typed, if it only reads and they may read every row.
-func (d *Databases) Ask(ctx context.Context, source *models.DataSource, question Question, origin Origin) (*Answer, error) {
+func (d *Databases) Ask(ctx context.Context, source *models.DataSource, question Question, origin Origin, keep Keep) (*Answer, error) {
 	if err := rowaccess.MustReadAll(ctx, source); err != nil {
 		return nil, err
 	}
@@ -62,12 +72,12 @@ func (d *Databases) Ask(ctx context.Context, source *models.DataSource, question
 		return nil, err
 	}
 
-	return d.answer(ctx, source, sql, args, question.Limit, origin)
+	return d.give(ctx, source, asked{sql, args, question.Limit}, origin, keep)
 }
 
 // Read runs a query that the application wrote. Write gets the rows that the member may
-// read, and has to use them. The answer may be given again for as long as keep says.
-func (d *Databases) Read(ctx context.Context, source *models.DataSource, origin Origin, keep time.Duration, write func(*sqlgen.RowScope) (*sqlgen.Query, error)) (*Answer, error) {
+// read, and has to use them.
+func (d *Databases) Read(ctx context.Context, source *models.DataSource, origin Origin, keep Keep, write func(*sqlgen.RowScope) (*sqlgen.Query, error)) (*Answer, error) {
 	rows, err := rowaccess.Scope(ctx, source)
 	if err != nil {
 		return nil, err
@@ -82,29 +92,30 @@ func (d *Databases) Read(ctx context.Context, source *models.DataSource, origin 
 	if err := guard.Validate(query.SQL, source.Engine); err != nil {
 		return nil, err
 	}
-	if keep <= 0 {
-		return d.answer(ctx, source, query.SQL, query.Args, query.Limit, origin)
-	}
 
-	key, err := keepKey(source, query)
-	if err != nil {
-		return nil, err
-	}
-	if answer := again(ctx, key); answer != nil {
-		return answer, nil
-	}
-	answer, err := d.answer(ctx, source, query.SQL, query.Args, query.Limit, origin)
-	if err == nil {
-		keepAnswer(ctx, key, answer, keep)
-	}
-
-	return answer, err
+	return d.give(ctx, source, asked{query.SQL, query.Args, query.Limit}, origin, keep)
 }
 
-func (d *Databases) answer(ctx context.Context, source *models.DataSource, sql string, args []any, limit int, origin Origin) (*Answer, error) {
-	found, err := d.run(ctx, source, sql, args, origin)
+// asked is a query ready to be sent, with ? for its values.
+type asked struct {
+	sql   string
+	args  []any
+	limit int
+}
+
+func (d *Databases) give(ctx context.Context, source *models.DataSource, query asked, origin Origin, keep Keep) (*Answer, error) {
+	answer, err := d.kept(ctx, source, query, origin, keep)
 	if err != nil {
 		return nil, d.explain(ctx, err)
+	}
+
+	return answer, nil
+}
+
+func (d *Databases) answer(ctx context.Context, source *models.DataSource, query asked, origin Origin) (*Answer, error) {
+	found, err := d.run(ctx, source, query.sql, query.args, origin)
+	if err != nil {
+		return nil, err
 	}
 	kinds := make([]string, len(found.Columns))
 	for i, column := range found.Columns {
@@ -114,13 +125,13 @@ func (d *Databases) answer(ctx context.Context, source *models.DataSource, sql s
 	for i, kind := range result.Normalize(source.Engine, kinds, found.Rows) {
 		columns[i] = Column{found.Columns[i].Name, kind}
 	}
-	rows, truncated := result.Truncate(found.Rows, limit)
+	rows, truncated := result.Truncate(found.Rows, query.limit)
 	capped := result.CapCells(rows, d.settings.CellBytes)
 	if rows == nil {
 		rows = [][]any{}
 	}
 
-	return &Answer{Columns: columns, Rows: rows, Truncated: truncated, Capped: capped, Took: found.Took}, nil
+	return &Answer{Columns: columns, Rows: rows, Truncated: truncated, Capped: capped, Took: found.Took, At: date.Now(ctx)}, nil
 }
 
 // run sends SQL with ? for its values, and writes it in the history whatever happens.
