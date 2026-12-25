@@ -71,13 +71,34 @@ describe('messagesFromConversation', () => {
     expect(message.parts.map((part) => part.kind)).toEqual(['tool', 'text']);
   });
 
-  it('keeps a tool call whose result never landed', () => {
+  it('does not say that something refused or broken was done', () => {
+    const outputs = [{ denied: true }, { error: { message: 'no' } }, { deleted: true }];
+    const [message] = messagesFromConversation(
+      detail([
+        {
+          id: 'm1',
+          role: 'assistant',
+          content: '',
+          toolCalls: outputs.map((_, i) => ({ id: `c${i}`, name: 'delete_widget' })),
+          toolResults: outputs.map((output, i) => ({ id: `c${i}`, output })),
+        },
+      ]),
+    );
+
+    expect(message.parts.map((part) => part.kind === 'tool' && part.status)).toEqual([
+      'denied',
+      'error',
+      'done',
+    ]);
+  });
+
+  it('keeps a tool call that never ran', () => {
     const [message] = messagesFromConversation(
       detail([{ id: 'm1', role: 'assistant', content: '', toolCalls: [{ id: 'c', name: 'x' }] }]),
     );
 
     expect(message.parts).toHaveLength(1);
-    expect(message.parts[0]).toMatchObject({ kind: 'tool', status: 'done', output: undefined });
+    expect(message.parts[0]).toMatchObject({ kind: 'tool', status: 'denied', output: undefined });
   });
 
   it('skips empty rows and non-renderable roles', () => {

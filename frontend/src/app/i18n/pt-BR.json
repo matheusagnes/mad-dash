@@ -3827,17 +3827,9 @@
           "running": "Criando conexão…",
           "done": "Conexão criada"
         },
-        "update_data_source": {
-          "running": "Atualizando conexão…",
-          "done": "Conexão atualizada"
-        },
         "test_data_source": {
           "running": "Testando conexão…",
           "done": "Conexão testada"
-        },
-        "delete_data_source": {
-          "running": "Excluindo conexão…",
-          "done": "Conexão excluída"
         },
         "list_datasets": {
           "running": "Listando modelos…",
@@ -3899,13 +3891,57 @@
           "running": "Criando dashboard…",
           "done": "Dashboard criado"
         },
-        "update_dashboard_doc": {
-          "running": "Atualizando dashboard…",
-          "done": "Dashboard atualizado"
-        },
         "delete_dashboard": {
           "running": "Excluindo dashboard…",
           "done": "Dashboard excluído"
+        },
+        "rename_data_source": {
+          "running": "Renomeando conexão…",
+          "done": "Conexão renomeada"
+        },
+        "run_sql": {
+          "running": "Executando consulta…",
+          "done": "Consulta executada"
+        },
+        "render_widget": {
+          "running": "Lendo dados do widget…",
+          "done": "Dados do widget lidos"
+        },
+        "update_dashboard": {
+          "running": "Atualizando dashboard…",
+          "done": "Dashboard atualizado"
+        },
+        "publish_dashboard": {
+          "running": "Publicando dashboard…",
+          "done": "Dashboard publicado"
+        },
+        "list_dashboard_versions": {
+          "running": "Listando versões…",
+          "done": "Versões listadas"
+        },
+        "rollback_dashboard": {
+          "running": "Restaurando versão do dashboard…",
+          "done": "Versão do dashboard restaurada"
+        },
+        "share_dashboard": {
+          "running": "Criando link público…",
+          "done": "Link público criado"
+        },
+        "revoke_public_link": {
+          "running": "Revogando link público…",
+          "done": "Link público revogado"
+        },
+        "create_embed_token": {
+          "running": "Criando token de incorporação…",
+          "done": "Token de incorporação criado"
+        },
+        "search": {
+          "running": "Pesquisando…",
+          "done": "Pesquisa feita"
+        },
+        "whoami": {
+          "running": "Conferindo seu acesso…",
+          "done": "Acesso conferido"
         }
       }
     },

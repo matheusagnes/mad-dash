@@ -7,7 +7,7 @@
  *
  * Matching is done on RESOURCE SUBSTRINGS of the snake_case tool name rather
  * than on an exhaustive tool list: the backend tool set will keep growing
- * (`create_widget`, `update_dashboard_doc`, `delete_data_source`…) and a map
+ * (`create_widget`, `update_dashboard`, `rename_data_source`…) and a map
  * that has to be edited per tool would silently rot. A tool can touch more
  * than one resource (`add_widget_to_dashboard`) — every match contributes.
  *
@@ -48,6 +48,8 @@ const MUTATING = [
   'save',
   'attach',
   'detach',
+  'share',
+  'revoke',
 ];
 
 /** `create_data_source` → `createdatasource` (separator-insensitive matching). */
@@ -76,7 +78,8 @@ export function resourcesOf(toolName: string): AssistantResource[] {
   // "dataset" never contains "datasource", so the two are unambiguous.
   if (flat.includes('dataset')) found.push('dataset');
   if (flat.includes('widget')) found.push('widget');
-  if (flat.includes('dashboard')) found.push('dashboard');
+  // Links and embed tokens are always of a dashboard.
+  if (/dashboard|publiclink|embedtoken/.test(flat)) found.push('dashboard');
   return found;
 }
 

@@ -22,7 +22,7 @@ const keysOf = (targets: { queryKey: readonly unknown[] }[]) => targets.map((t) 
 describe('resource matching', () => {
   it('maps snake_case tool names onto resources', () => {
     expect(resourcesOf('create_widget')).toEqual(['widget']);
-    expect(resourcesOf('update_dashboard_doc')).toEqual(['dashboard']);
+    expect(resourcesOf('update_dashboard')).toEqual(['dashboard']);
     expect(resourcesOf('create_data_source')).toEqual(['datasource']);
     expect(resourcesOf('probe_dataset_sql')).toEqual(['dataset']);
     expect(resourcesOf('CreateDataset')).toEqual(['dataset']);
@@ -39,7 +39,7 @@ describe('resource matching', () => {
   it('separates write verbs from reads', () => {
     expect(isMutatingTool('create_widget')).toBe(true);
     expect(isMutatingTool('delete_data_source')).toBe(true);
-    expect(isMutatingTool('update_dashboard_doc')).toBe(true);
+    expect(isMutatingTool('update_dashboard')).toBe(true);
     expect(isMutatingTool('list_widgets')).toBe(false);
     expect(isMutatingTool('get_dataset')).toBe(false);
     expect(isMutatingTool('preview_widget')).toBe(false);
@@ -94,7 +94,7 @@ describe('invalidationsFor', () => {
   });
 
   it('invalidates the dashboard list plus the exact view/draft documents', () => {
-    const targets = invalidationsFor('update_dashboard_doc', ULID);
+    const targets = invalidationsFor('update_dashboard', ULID);
     expect(keysOf(targets)).toEqual([
       ['dashboards', 'list'],
       ['dashboards', ULID],
