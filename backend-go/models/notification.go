@@ -1,0 +1,154 @@
+package models
+
+import (
+	"context"
+	"time"
+
+	"go.laravel.com/db"
+	"go.laravel.com/model"
+)
+
+// NotificationChannel is where the organization wants to be told of things. Config holds
+// what is stored, which is encrypted: package deliveries opens it.
+type NotificationChannel struct {
+	model.Model
+
+	ID             int64      `json:"-"`
+	ULID           string     `json:"-" db:"ulid"`
+	OrganizationID int64      `json:"-"`
+	Type           string     `json:"-"` // of notify.ChannelType
+	Name           string     `json:"-"`
+	Config         string     `json:"-"`
+	Enabled        bool       `json:"-"`
+	LastDeliveryAt *time.Time `json:"-"`
+	LastError      *string    `json:"-"`
+	LastErrorAt    *time.Time `json:"-"`
+	CreatedBy      *int64     `json:"-"`
+	CreatedAt      time.Time  `json:"-"`
+	UpdatedAt      time.Time  `json:"-"`
+	DeletedAt      *time.Time `json:"-"`
+	DeletedBy      *int64     `json:"-"`
+}
+
+func (c *NotificationChannel) SetOrganization(id int64) { c.OrganizationID = id }
+
+func (c *NotificationChannel) Creating(ctx context.Context) error {
+	c.ULID = newULID(ctx)
+
+	return nil
+}
+
+// WidgetAlert tells people when a number of a widget goes over a limit. It reads with the
+// access of RunAsUserID, who is the last that saved it.
+type WidgetAlert struct {
+	model.Model
+
+	ID              int64             `json:"-"`
+	ULID            string            `json:"-" db:"ulid"`
+	OrganizationID  int64             `json:"-"`
+	WidgetID        int64             `json:"-"`
+	MetricPath      string            `json:"-"`
+	Operator        string            `json:"-"` // of insight.Operator
+	Threshold       float64           `json:"-"`
+	Aggregation     string            `json:"-"` // of insight.Aggregation
+	Recipients      db.JSON[[]string] `json:"-"` // addresses, beside the channels
+	CooldownMinutes int64             `json:"-"`
+	Enabled         bool              `json:"-"`
+	RunAsUserID     *int64            `json:"-"`
+	ExecutionBound  bool              `json:"-"`
+	LastTriggeredAt *time.Time        `json:"-"`
+	LastValue       *float64          `json:"-"`
+	// LastValueScopeHash is the access LastValue was read with.
+	LastValueScopeHash *string                 `json:"-"`
+	LastEvaluation     *db.JSON[DeliveryState] `json:"-"`
+	CreatedBy          *int64                  `json:"-"`
+	CreatedAt          time.Time               `json:"-"`
+	UpdatedAt          time.Time               `json:"-"`
+	DeletedAt          *time.Time              `json:"-"`
+	DeletedBy          *int64                  `json:"-"`
+}
+
+func (a *WidgetAlert) SetOrganization(id int64) { a.OrganizationID = id }
+
+func (a *WidgetAlert) Creating(ctx context.Context) error {
+	a.ULID = newULID(ctx)
+
+	return nil
+}
+
+// DashboardSubscription sends a dashboard every day, week or month, as RunAsUserID sees it.
+type DashboardSubscription struct {
+	model.Model
+
+	ID             int64                    `json:"-"`
+	ULID           string                   `json:"-" db:"ulid"`
+	OrganizationID int64                    `json:"-"`
+	DashboardID    int64                    `json:"-"`
+	Mode           string                   `json:"-"` // digest, or insight for what is worth telling
+	Insight        *db.JSON[InsightOptions] `json:"-" db:"insight_json"`
+	Recipients     db.JSON[[]string]        `json:"-"`
+	Attachments    *db.JSON[[]string]       `json:"-"` // of sheet.Format
+	ScheduleKind   string                   `json:"-"` // with the next ones, a schedule.Schedule
+	Hour           int64                    `json:"-"`
+	Weekday        *int64                   `json:"-"`
+	Monthday       *int64                   `json:"-"`
+	Timezone       string                   `json:"-"`
+	Enabled        bool                     `json:"-"`
+	RunAsUserID    *int64                   `json:"-"`
+	ExecutionBound bool                     `json:"-"`
+	LastSentAt     *time.Time               `json:"-"`
+	LastDelivery   *db.JSON[DeliveryState]  `json:"-"`
+	CreatedBy      *int64                   `json:"-"`
+	CreatedAt      time.Time                `json:"-"`
+	UpdatedAt      time.Time                `json:"-"`
+	DeletedAt      *time.Time               `json:"-"`
+	DeletedBy      *int64                   `json:"-"`
+}
+
+type InsightOptions struct {
+	// Drill looks for what made each number move, which asks more of the database.
+	Drill bool `json:"drill"`
+}
+
+func (s *DashboardSubscription) SetOrganization(id int64) { s.OrganizationID = id }
+
+func (s *DashboardSubscription) Creating(ctx context.Context) error {
+	s.ULID = newULID(ctx)
+
+	return nil
+}
+
+// DeliveryState is how the last try went. Saving the alert or the subscription clears it.
+type DeliveryState struct {
+	// Run is the try. Only the one that is written here may send.
+	Run string `json:"runId"`
+	// Scope is the access it read with.
+	Scope *string `json:"scopeHash"`
+	DeliveryOutcome
+}
+
+// DeliveryOutcome is the part that the studio shows.
+type DeliveryOutcome struct {
+	Status     string  `json:"status"`    // started, accepted, partial, failed, skipped, quiet or unavailable
+	StartedAt  string  `json:"startedAt"` // as the API writes a moment
+	FinishedAt *string `json:"finishedAt"`
+	Reason     string  `json:"reason,omitzero"`
+	*DeliveryCounts
+	*DeliveryContents
+}
+
+// DeliveryCounts are of the addresses and channels.
+type DeliveryCounts struct {
+	Accepted int `json:"accepted"`
+	Failed   int `json:"failed"`
+	Skipped  int `json:"skipped"`
+}
+
+// DeliveryContents are of the dashboard that was sent.
+type DeliveryContents struct {
+	RenderedWidgets    int   `json:"renderedWidgets"`
+	UnavailableWidgets int   `json:"unavailableWidgets"`
+	OmittedWidgets     int   `json:"omittedWidgets"`
+	AttachmentWarnings int   `json:"attachmentWarnings"`
+	Version            int64 `json:"version"`
+}

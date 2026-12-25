@@ -17,6 +17,7 @@ import (
 	"app/api"
 	"app/commands"
 	"app/database/migrations"
+	"app/jobs"
 	"app/lang"
 	"app/resources"
 	"app/routes"
@@ -56,6 +57,8 @@ func OptionsFrom(installation *config.Env) laravel.Options {
 		Translations: lang.Files,
 
 		Commands: commands.All,
+		Jobs:     jobs.All,
+		Schedule: commands.Schedule,
 		Services: laravel.BuildServices(services.New),
 		Errors:   web.Errors{Render: render},
 	}
