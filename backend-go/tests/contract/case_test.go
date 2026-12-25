@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -155,6 +156,7 @@ var (
 	explicit = regexp.MustCompile(`"kind":"widget",`)
 	// It left out the bars and slices without a label, with their values.
 	unlabeled = regexp.MustCompile(`\{"label":"","value":[^}]*\},|,?\{"label":"","value":[^}]*\}`)
+	placed    = regexp.MustCompile(`"widgets":\[(\{"kind":"\w+","name":"[^"]*","ulid":"\w+"\},?)+\]`)
 	moment    = regexp.MustCompile(`\d{4}-\d\d-\d\d[ T]\d\d:\d\d:\d\d`)
 )
 
@@ -162,6 +164,13 @@ var (
 func (c *recorded) comparable(text string) string {
 	known := string(c.Before)
 	seen := map[string]int{}
+	// PHP gave the widgets of a public page in the order that the database read them.
+	text = placed.ReplaceAllStringFunc(text, func(value string) string {
+		widgets := strings.SplitAfter(strings.TrimSuffix(strings.TrimPrefix(value, `"widgets":[`), "]")+",", "},")
+		slices.Sort(widgets)
+
+		return `"widgets":[` + strings.Join(widgets, "") + "]"
+	})
 	text = ulid.ReplaceAllStringFunc(text, func(id string) string {
 		if strings.Contains(known, id) {
 			return id
