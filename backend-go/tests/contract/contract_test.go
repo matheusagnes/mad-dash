@@ -62,6 +62,8 @@ var better = map[string]string{
 	"Feature/CollectionTest/test-list-endpoints-filter-by-collection-and-default-to-everything-2375ab-17":                   "of two changed in the same second, the one created last comes first",
 	"Feature/DatasetTest/test-definition-edit-bumps-version-and-hash-but-cosmetic-edits-do-not-580f78-04":                   "the model was stored by PHP, with a key for the schema it does not have",
 	"Feature/SemanticCode/SemanticCodeApiTest/test-import-is-admin-only-and-applies-the-archive-e91a4c-02":                  "the model was stored by PHP, with a key for the schema it does not have",
+	"Feature/TimelineTest/test-deleting-a-timeline-takes-its-events-to-the-trash-and-restore-brings-both-back-cae0c9-03":    "PHP forgot who deleted the events",
+	"Feature/TimelineTest/test-restoring-a-timeline-leaves-an-individually-deleted-event-deleted-99ef8a-03":                 "PHP forgot who deleted the events",
 	"Feature/SqlSnippetTest/test-names-are-unique-per-organization-8e6ff6-02":                                               "the rule did not say in which organization the name is unique",
 	"Feature/SqlSnippetTest/test-names-are-unique-per-organization-8e6ff6-05":                                               "the rule did not say in which organization the name is unique",
 }

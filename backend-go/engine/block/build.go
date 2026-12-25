@@ -280,7 +280,7 @@ func (b *builder) items(m *widget.Map) (Block, error) {
 		}, nil
 	}
 
-	return &Bar{b.header, style.Horizontal, items, style.Title, style.Unit, format}, nil
+	return &Bar{Header: b.header, Horizontal: style.Horizontal, Data: items, Title: style.Title, Unit: style.Unit, Format: format}, nil
 }
 
 // gaps measures each step against the one before, here and not in the browser, so that

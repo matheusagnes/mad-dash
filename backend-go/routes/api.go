@@ -22,6 +22,7 @@ import (
 	"app/handlers/signon"
 	"app/handlers/snippets"
 	"app/handlers/sso"
+	"app/handlers/timelines"
 	"app/models"
 	"app/tokens"
 )
@@ -116,6 +117,19 @@ func boards(route *routing.Router) {
 		route.Middleware(access.Role{Minimum: models.Admin}).Delete("/{ulid}", collections.Destroy).Name("destroy")
 		editor.Get("/{ulid}/access", grants.ShowCollection).Name("access.show")
 		editor.Put("/{ulid}/access", grants.UpdateCollection).Name("access.update")
+	})
+	route.Prefix("/timelines").Name("timelines.").Group(func(route *routing.Router) {
+		editor := route.Middleware(access.Role{Minimum: models.Editor})
+		route.Get("/", timelines.Index).Name("index")
+		editor.Post("/", timelines.Store).Name("store")
+		route.Get("/events", timelines.IndexEvents).Name("events.index")
+		editor.Patch("/events/{ulid}", timelines.UpdateEvent).Name("events.update")
+		editor.Delete("/events/{ulid}", timelines.DestroyEvent).Name("events.destroy")
+		route.Get("/{ulid}", timelines.Show).Name("show")
+		editor.Patch("/{ulid}", timelines.Update).Name("update")
+		editor.Delete("/{ulid}", timelines.Destroy).Name("destroy")
+		editor.Post("/{ulid}/events", timelines.StoreEvent).Name("events.store")
+		route.Middleware(access.ThrottleQueries{}, access.Role{Minimum: models.Editor}).Post("/{ulid}/import", timelines.Import).Name("events.import")
 	})
 	route.Prefix("/governance").Name("governance.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Role{Minimum: models.Editor})

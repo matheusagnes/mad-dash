@@ -40,6 +40,8 @@ type Settings struct {
 	PreviewRows     int           // MD_PREVIEW_ROWS
 	FieldValuesRows int           // MD_FIELD_VALUES_ROWS
 	UploadKB        int           // MD_UPLOAD_MAX_KB
+	TimelineEvents  int           // MD_TIMELINES_MAX_EVENTS_PER_BLOCK
+	ImportRows      int           // MD_TIMELINES_IMPORT_MAX_ROWS
 	CopyAge         time.Duration // MD_MATERIALIZE_MAX_AGE_S, for how long the copy of a model answers
 }
 
@@ -69,6 +71,8 @@ func settings(env *config.Env) Settings {
 		PreviewRows:     env.Int("MD_PREVIEW_ROWS", 100),
 		FieldValuesRows: env.Int("MD_FIELD_VALUES_ROWS", 200),
 		UploadKB:        env.Int("MD_UPLOAD_MAX_KB", 10240),
+		TimelineEvents:  env.Int("MD_TIMELINES_MAX_EVENTS_PER_BLOCK", 60),
+		ImportRows:      env.Int("MD_TIMELINES_IMPORT_MAX_ROWS", 500),
 		CopyAge:         time.Duration(env.Int("MD_MATERIALIZE_MAX_AGE_S", 86400)) * time.Second,
 	}
 }
