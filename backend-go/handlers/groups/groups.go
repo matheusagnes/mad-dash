@@ -2,10 +2,7 @@
 package groups
 
 import (
-	"cmp"
 	"context"
-	"net/http"
-	"slices"
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
@@ -14,40 +11,18 @@ import (
 	"app/api"
 	"app/input"
 	"app/models"
+	"app/permissions"
 	"app/tenant"
 )
-
-type person struct {
-	ULID  string `json:"ulid"`
-	Name  string `json:"name"`
-	Email string `json:"email"`
-}
-
-type group struct {
-	ULID        string   `json:"ulid"`
-	Name        string   `json:"name"`
-	Description *string  `json:"description"`
-	Members     []person `json:"members"`
-}
-
-func show(g *models.AccessGroup) group {
-	members := make([]person, len(g.Members))
-	for i, user := range g.Members {
-		members[i] = person{user.ULID, user.Name, user.Email}
-	}
-	slices.SortStableFunc(members, func(a, b person) int { return cmp.Compare(a.Name, b.Name) })
-
-	return group{g.ULID, g.Name, g.Description, members}
-}
 
 func Index(r *web.Request) *web.Response {
 	groups, err := tenant.Query[models.AccessGroup](r).With("members").OrderBy("name").Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}
-	shown := make([]group, len(groups))
+	shown := make([]models.AccessGroupSummary, len(groups))
 	for i := range groups {
-		shown[i] = show(&groups[i])
+		shown[i] = groups[i].Summary()
 	}
 
 	return api.OK(shown)
@@ -59,7 +34,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return api.Created(show(&g))
+	return api.Created(g.Summary())
 }
 
 func Update(r *web.Request) *web.Response {
@@ -71,7 +46,7 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return api.OK(show(&g))
+	return api.OK(g.Summary())
 }
 
 func Destroy(r *web.Request) *web.Response {
@@ -112,7 +87,7 @@ func save(r *web.Request, g *models.AccessGroup) error {
 	name, description := data.String("name"), data.StringOrNil("description")
 
 	return db.Transaction(r, func(ctx context.Context) error {
-		members, err := resolve(ctx, data.Strings("userIds"))
+		members, err := permissions.Members(ctx, data.Strings("userIds"))
 		if err != nil {
 			return err
 		}
@@ -127,8 +102,8 @@ func save(r *web.Request, g *models.AccessGroup) error {
 		}
 
 		links := map[int64]db.Values{}
-		for _, id := range members {
-			links[id] = db.Values{"organization_id": organization}
+		for _, member := range members {
+			links[member.ID] = db.Values{"organization_id": organization}
 		}
 		if _, err := model.SyncWith(ctx, g, "members", links); err != nil {
 			return err
@@ -139,38 +114,3 @@ func save(r *web.Request, g *models.AccessGroup) error {
 }
 
 func same(a, b *string) bool { return a == b || a != nil && b != nil && *a == *b }
-
-// resolve turns the public ids of active members into ids, and refuses the others.
-func resolve(ctx context.Context, ulids []string) ([]int64, error) {
-	memberships, err := tenant.Query[models.Membership](ctx).
-		WhereNull("deactivated_at").
-		WhereIn("user_id", db.Table("users").WhereIn("ulid", ulids).Select("id")).
-		With("user").
-		Get(ctx)
-	if err != nil {
-		return nil, err
-	}
-	ids := map[string]int64{}
-	for _, m := range memberships {
-		ids[m.User.ULID] = m.UserID
-	}
-
-	var found []int64
-	var unknown []string
-	for _, ulid := range ulids {
-		if id, ok := ids[ulid]; ok {
-			found = append(found, id)
-		} else {
-			unknown = append(unknown, ulid)
-		}
-	}
-	if len(unknown) > 0 {
-		return nil, api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed,
-			"Every userId must be a member of this organization.", struct {
-				UserIDs []string `json:"userIds"`
-				Unknown []string `json:"unknown"`
-			}{[]string{"not_a_member"}, unknown})
-	}
-
-	return found, nil
-}

@@ -1,0 +1,206 @@
+package sources
+
+import (
+	"context"
+	"encoding/json/v2"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"go.laravel.com/date"
+	"go.laravel.com/db"
+	"go.laravel.com/model"
+
+	"app/engine/transport"
+	"app/models"
+	"app/rowaccess"
+	"app/tenant"
+)
+
+// Described is what is known of the tables of a source, and since when.
+type Described struct {
+	*transport.Schema
+	At     time.Time
+	Cached bool
+}
+
+// Schema remembers the tables of a source for a while. Refresh reads them again. Whoever
+// may only read some rows does not learn how many there are.
+func (d *Databases) Schema(ctx context.Context, source *models.DataSource, refresh bool) (*Described, error) {
+	restricted, err := rowaccess.Restricted(ctx, source)
+	if err != nil {
+		return nil, err
+	}
+	if !refresh {
+		known, err := d.remembered(ctx, source)
+		if err != nil {
+			return nil, err
+		}
+		if known != nil {
+			if restricted {
+				for i := range known.Tables {
+					known.Tables[i].RowCount = nil
+				}
+			}
+
+			return known, nil
+		}
+	}
+
+	return d.describe(ctx, source, !restricted)
+}
+
+func (d *Databases) remembered(ctx context.Context, source *models.DataSource) (*Described, error) {
+	stored, err := model.Query[models.DataSourceSchema]().WhereEq("data_source_id", source.ID).First(ctx)
+	if db.IsNotFound(err) || err == nil && (stored.IntrospectedAt == nil ||
+		date.Now(ctx).Sub(*stored.IntrospectedAt) >= d.settings.SchemaAge) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	known := &Described{Schema: &transport.Schema{}, At: *stored.IntrospectedAt, Cached: true}
+	if err := json.Unmarshal([]byte(stored.SchemaJSON), known.Schema); err != nil {
+		return nil, nil // read it again
+	}
+
+	return known, nil
+}
+
+func (d *Databases) describe(ctx context.Context, source *models.DataSource, counts bool) (*Described, error) {
+	to, err := d.connection(ctx, source)
+	if err != nil {
+		return nil, err
+	}
+	started := time.Now()
+	schema, err := d.pools.Schema(ctx, to, counts)
+	run := models.QueryRun{SQL: "(introspect)"}
+	if err == nil {
+		run.RowCount, run.ExecMS = new(len(schema.Tables)), new(time.Since(started).Milliseconds())
+	}
+	d.record(ctx, source, run, Origin{Name: "introspect"}, err)
+	if err != nil {
+		return nil, d.explain(ctx, err)
+	}
+
+	now := date.Now(ctx)
+	text, err := json.Marshal(schema)
+	if err != nil {
+		return nil, err
+	}
+	err = db.Transaction(ctx, func(ctx context.Context) error {
+		if _, _, err := model.UpdateOrCreate[models.DataSourceSchema](ctx,
+			db.Values{"data_source_id": source.ID},
+			db.Values{"schema_json": string(text), "tables_count": len(schema.Tables), "introspected_at": now},
+		); err != nil {
+			return err
+		}
+
+		return catalog(ctx, source, schema, now)
+	})
+
+	return &Described{Schema: schema, At: now}, err
+}
+
+// catalog replaces what "Explore data" searches, and marks the names and descriptions
+// given to tables and columns that are gone. They come back with them.
+func catalog(ctx context.Context, source *models.DataSource, schema *transport.Schema, now time.Time) error {
+	type column struct {
+		Name      string `json:"name"`
+		Type      string `json:"type"`
+		IsPrimary bool   `json:"isPrimary"`
+		IsForeign bool   `json:"isForeign"`
+		AllowNull bool   `json:"allowNull"`
+	}
+	const most = 500 // columns, in a table
+
+	database := text(source.Database)
+	if source.Engine == transport.SQLite {
+		database = filepath.Base(database)
+	}
+	tables := make([]models.BrowseTable, 0, len(schema.Tables))
+	exists := map[[2]string]bool{}
+	for _, table := range schema.Tables {
+		name := first(table.Name, 191)
+		if name == "" || exists[[2]string{name}] {
+			continue
+		}
+		exists[[2]string{name}] = true
+		columns, search := []column{}, []string{table.Name}
+		for _, c := range table.Columns {
+			exists[[2]string{name, c.Name}] = true
+			if len(columns) < most {
+				columns, search = append(columns, column{c.Name, c.Type, c.IsPrimary, c.IsForeign, c.AllowNull}), append(search, c.Name)
+			}
+		}
+		described, err := json.Marshal(columns)
+		if err != nil {
+			return err
+		}
+		row := models.BrowseTable{
+			OrganizationID: tenant.Organization(ctx).ID, DataSourceID: source.ID, TableTitle: name, TableType: table.Type,
+			RowEstimate: table.RowCount, ColumnsCount: len(columns), ColumnsJSON: string(described),
+			SearchText: strings.ToLower(strings.Join(search, " ")), SyncedAt: &now,
+		}
+		if database != "" {
+			row.SchemaName = new(first(database, 191))
+		}
+		tables = append(tables, row)
+	}
+
+	if _, err := tenant.Query[models.BrowseTable](ctx).WhereEq("data_source_id", source.ID).Delete(ctx); err != nil {
+		return err
+	}
+	if len(tables) > 0 {
+		if err := model.InsertMany(ctx, tables); err != nil {
+			return err
+		}
+	}
+
+	return markOrphans(ctx, source, exists, now)
+}
+
+func markOrphans(ctx context.Context, source *models.DataSource, exists map[[2]string]bool, now time.Time) error {
+	for table, columns := range map[string]string{
+		"table_metadata": "table_name, '' AS column_name", "column_metadata": "table_name, column_name",
+	} {
+		rows, err := db.Select[struct {
+			ID                    int64
+			TableName, ColumnName string
+			OrphanedAt            *time.Time
+		}](ctx, "SELECT id, orphaned_at, "+columns+" FROM "+table+" WHERE organization_id = ? AND data_source_id = ?",
+			tenant.Organization(ctx).ID, source.ID)
+		if err != nil {
+			return err
+		}
+		var gone, back []int64
+		for _, row := range rows {
+			switch here := exists[[2]string{row.TableName, row.ColumnName}]; {
+			case !here && row.OrphanedAt == nil:
+				gone = append(gone, row.ID)
+			case here && row.OrphanedAt != nil:
+				back = append(back, row.ID)
+			}
+		}
+		for at, ids := range map[*time.Time][]int64{&now: gone, nil: back} {
+			if len(ids) == 0 {
+				continue
+			}
+			if _, err := db.Table(table).WhereEq("organization_id", tenant.Organization(ctx).ID).WhereIn("id", ids).
+				Update(ctx, db.Values{"orphaned_at": at, "updated_at": now}); err != nil {
+				return err
+			}
+		}
+	}
+
+	return nil
+}
+
+// first cuts text to a number of characters.
+func first(text string, characters int) string {
+	if runes := []rune(text); len(runes) > characters {
+		return string(runes[:characters])
+	}
+
+	return text
+}

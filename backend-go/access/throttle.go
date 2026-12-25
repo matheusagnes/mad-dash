@@ -5,6 +5,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/services"
+	"app/tenant"
 )
 
 // ThrottleSignIn slows down whoever guesses passwords or invitations. Sign-up, sign-in
@@ -24,4 +25,27 @@ type ThrottleInvitations struct{}
 
 func (ThrottleInvitations) Handle(r *web.Request, next web.Next) *web.Response {
 	return middleware.ThrottlePerMinute(10).WithBucket("md-invite").Handle(r, next)
+}
+
+// ThrottleConnectionTests counts by person: a test tries a host and a password.
+type ThrottleConnectionTests struct{}
+
+func (ThrottleConnectionTests) Handle(r *web.Request, next web.Next) *web.Response {
+	return middleware.ThrottlePerMinute(10).WithBucket("md-connection-test").Handle(r, next)
+}
+
+// ThrottleSchemas counts by data source, whoever asks: reading a schema weighs on it.
+type ThrottleSchemas struct{}
+
+func (ThrottleSchemas) Handle(r *web.Request, next web.Next) *web.Response {
+	return middleware.ThrottlePerMinute(10).WithBucket("md-introspect").
+		WithKey(tenant.Organization(r).ULID+"/"+r.PathValue("ulid")).
+		Handle(r, next)
+}
+
+// ThrottleQueries is for what somebody runs by hand.
+type ThrottleQueries struct{}
+
+func (ThrottleQueries) Handle(r *web.Request, next web.Next) *web.Response {
+	return middleware.ThrottlePerMinute(60).WithBucket("md-query").Handle(r, next)
 }

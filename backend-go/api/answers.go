@@ -11,7 +11,16 @@ type data struct {
 	Data any `json:"data"`
 }
 
-func OK(value any) *web.Response      { return web.JSON(data{value}) }
+type dataAndMeta struct {
+	Data any `json:"data"`
+	Meta any `json:"meta"`
+}
+
+func OK(value any) *web.Response { return web.JSON(data{value}) }
+
+// WithMeta also says something about the answer itself, such as its age.
+func WithMeta(value, meta any) *web.Response { return web.JSON(dataAndMeta{value, meta}) }
+
 func Created(value any) *web.Response { return OK(value).WithStatus(http.StatusCreated) }
 
 // Time writes a moment as the API does: 2026-12-25T18:03:42+00:00.

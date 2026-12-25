@@ -259,10 +259,11 @@ Depois da fase 3, os planos de data lake e de conectores podem andar em paralelo
 
 | ID | Item | Esforço |
 |---|---|---|
-| GO-040 | Fontes, modelos, prévia, valores de campo, trechos de SQL, modelos como código | G |
+| GO-040 | ✅ Fontes de dados: cadastro, teste de conexão, esquema, consulta digitada, quem tem acesso | G |
+| GO-045 | Modelos, prévia, valores de campo, trechos de SQL, modelos como código | G |
 | GO-041 | Dashboards, rascunho, publicação, versões, coleções, governança, lixeira | G |
 | GO-042 | Browse, X-ray, metadados, busca, linhagem, linhas do tempo | G |
-| GO-043 | Uploads, kits, pacotes de solução, onboarding, demonstração | G |
+| GO-043 | Uploads, kits, pacotes de solução, onboarding, demonstração (com o limite de memória das consultas digitadas nela: o de tempo, 3 s, já existe) | G |
 | GO-044 | Acesso por grupo e por linha | G |
 
 Pronto quando: contrato e e2e de cada área passam com a rota PHP desligada.

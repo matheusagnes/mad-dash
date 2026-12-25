@@ -34,6 +34,10 @@ The rewrite of `../backend` (PHP), in progress. Plan and reasons:
 - `legacy/`: the proxy to PHP. Deleted with it.
 - `access/`: middleware that decides who enters a route.
 - `tenant/`: the only door to the rows of an organization.
+- `permissions/`: what a member may do with each data source and collection.
+  `rowaccess/`: whether they may read all of its rows.
+- `sources/`: the only door to the databases of the customers. It applies the limits, the
+  SQL and network guards, and the history.
 - `mails/`, `resources/views/mails/`: the emails. `smtp/` delivers them.
 - `input/`, `api/`: what comes in and what goes out, in the shapes of PHP.
 - `engine/`: SQL, semantic layer, transports, guards, charts.
