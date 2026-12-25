@@ -40,6 +40,8 @@ func openSQLite(source Source, settings Settings) (engine, error) {
 
 		return connection, rules.RegisterAuthorizer(sqliteRules(source.ReadOnly))
 	})
+	// It reads about them again when one changes, and then the limit is there.
+	opened.db.SetConnMaxLifetime(time.Minute)
 	opened.versionQuery = "SELECT sqlite_version()"
 	opened.value = func(kind string, value any) any {
 		// The driver turns text into moments by the type of the column. A date with no
@@ -63,6 +65,9 @@ func bound(ctx context.Context, connection driver.Conn, size Size) error {
 		return err
 	}
 	defer lent.Close()
+	// The limit of columns is also for the tables that SQLite has not read about yet, and one
+	// wider than it would close the whole file. A file that cannot be read fails in the query.
+	lent.ExecContext(ctx, "SELECT count(*) FROM sqlite_schema")
 	for limit, most := range map[int]int{
 		sqlite3.SQLITE_LIMIT_LENGTH:     size.Value,
 		sqlite3.SQLITE_LIMIT_COLUMN:     size.Columns,

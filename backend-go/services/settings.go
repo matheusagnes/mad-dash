@@ -145,7 +145,7 @@ func settings(env *config.Env) Settings {
 		FieldValuesRows: env.Int("MD_FIELD_VALUES_ROWS", 200),
 		UploadKB:        env.Int("MD_UPLOAD_MAX_KB", 10240),
 		Upload: intake.Limits{
-			Rows: env.Int("MD_UPLOAD_MAX_ROWS", 200_000), Columns: env.Int("MD_UPLOAD_MAX_COLUMNS", 200), Expanded: 100 << 20,
+			Rows: env.Int("MD_UPLOAD_MAX_ROWS", 200_000), Columns: min(env.Int("MD_UPLOAD_MAX_COLUMNS", 200), widest), Expanded: 100 << 20,
 		},
 		TimelineEvents: env.Int("MD_TIMELINES_MAX_EVENTS_PER_BLOCK", 60),
 		ImportRows:     env.Int("MD_TIMELINES_IMPORT_MAX_ROWS", 500),
@@ -252,7 +252,7 @@ func sourceSettings(env *config.Env, database config.Database) sources.Settings 
 		Connect:            time.Duration(env.Int("MD_CONNECT_TIMEOUT_MS", 5000)) * time.Millisecond,
 		Tunnel:             time.Duration(env.Int("MD_SSH_READY_TIMEOUT_S", 10)) * time.Second,
 		Statement:          time.Duration(env.Int("MD_STATEMENT_TIMEOUT_MS", 15000)) * time.Millisecond,
-		Size:               transport.Size{Answer: 64 << 20, Value: 64 << 20, Columns: 2000},
+		Size:               transport.Size{Answer: 64 << 20, Value: 8 << 20, Columns: widest},
 		CellBytes:          env.Int("MD_CELL_BYTES", 4096),
 		SchemaAge:          time.Duration(env.Int("MD_SCHEMA_TTL_HOURS", 24)) * time.Hour,
 		ExposeDriverErrors: env.Bool("MD_EXPOSE_DRIVER_ERRORS", true),
@@ -271,6 +271,10 @@ func sourceSettings(env *config.Env, database config.Database) sources.Settings 
 
 	return settings
 }
+
+// widest is how many columns an answer of SQLite may have, so no table that the product makes
+// has more.
+const widest = 500
 
 func within(value, least, most int) int { return max(least, min(most, value)) }
 

@@ -248,6 +248,39 @@ func texts(engine string, rows int) string {
 	return fmt.Sprintf("WITH %sn(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < %d) SELECT %s FROM n%s", recursive, rows, text, end)
 }
 
+// SQLite counts the columns of the tables too, and refused the whole file.
+func TestAWideTableDoesNotCloseItsFile(t *testing.T) {
+	source := file(t)
+	db, err := sql.Open("sqlite", "file:"+(&url.URL{Path: source.Database}).EscapedPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := db.Exec("CREATE TABLE narrow (id INTEGER); INSERT INTO narrow VALUES (1); CREATE TABLE wide (id INTEGER" + columns(600) + "); INSERT INTO wide (id) VALUES (2)"); err != nil {
+		t.Fatal(err)
+	}
+	settings := quick
+	settings.Columns = 500
+	pools := open(t, settings)
+	for query, want := range map[string]int64{"SELECT id FROM narrow": 1, "SELECT id FROM wide": 2} {
+		if got := run(t, pools, source, query).Rows; !reflect.DeepEqual(got, [][]any{{want}}) {
+			t.Errorf("%s: %v", query, got)
+		}
+	}
+	if _, err := pools.Run(t.Context(), source, "SELECT * FROM wide"); ReasonOf(err) != AnswerTooLarge {
+		t.Errorf("got %v", err)
+	}
+}
+
+func columns(count int) string {
+	var list strings.Builder
+	for i := range count {
+		fmt.Fprintf(&list, ", c%d INTEGER", i)
+	}
+
+	return list.String()
+}
+
 func TestAnAnswerCannotTakeAllTheMemory(t *testing.T) {
 	each(t, func(t *testing.T, source Source) {
 		settings := quick

@@ -159,7 +159,7 @@ var messages = []struct {
 	{UnknownColumn, regexp.MustCompile(`no such column|Unrecognized name`)},
 	{SyntaxError, regexp.MustCompile(`(?i)syntax error`)},
 	{PermissionDenied, regexp.MustCompile(`readonly database|not authorized`)},
-	{AnswerTooLarge, regexp.MustCompile(`string or blob too big`)},
+	{AnswerTooLarge, regexp.MustCompile(`string or blob too big|too many columns in result set`)},
 	{UnknownDatabase, regexp.MustCompile(`unable to open database|Not found: (Project|Dataset)`)},
 }
 

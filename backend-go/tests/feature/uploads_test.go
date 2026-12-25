@@ -15,6 +15,7 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/model"
 	"go.laravel.com/webtest"
 
 	_ "modernc.org/sqlite"
@@ -339,4 +340,20 @@ func TestTheSizeOfAnUpload(t *testing.T) {
 	contains(t, csv("larger", "create", "a\n"+strings.Repeat(line, 20)).to(t, client, ana, "csv").AssertStatus(http.StatusUnprocessableEntity).Body, `"max:20480"`)
 	csv("largest", "create", "a\n"+strings.Repeat(line, 22)).to(t, client, ana, "csv").AssertStatus(http.StatusRequestEntityTooLarge)
 	contains(t, csv("wide", "create", "a,b,c\n").to(t, client, ana, "csv").AssertStatus(http.StatusUnprocessableEntity).Body, "too_many_columns")
+}
+
+// SQLite answers 500 columns, and a table with more would only fail when somebody reads it.
+func TestATableIsNeverWiderThanWhatCanBeRead(t *testing.T) {
+	client := tests.New(t, map[string]string{"MD_SQLITE_ROOT": t.TempDir(), "MD_UPLOAD_MAX_COLUMNS": "2000"})
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	header := strings.TrimSuffix(strings.Repeat("a,", 501), ",")
+	refusal := csv("wide", "create", header+"\n").to(t, client, ana, "csv").AssertStatus(http.StatusUnprocessableEntity).Body
+	contains(t, refusal, "too_many_columns")
+	contains(t, refusal, `"limit":500`)
+	csv("widest", "create", header[2:]+"\n"+header[2:]+"\n").to(t, client, ana, "csv").AssertStatus(http.StatusCreated)
+	source, err := model.Query[models.DataSource]().First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	client.WithToken(ana.Token).PostJSON("/api/v1/datasources/"+source.ULID+"/query", map[string]any{"sql": "SELECT * FROM widest"}).AssertOK()
 }
