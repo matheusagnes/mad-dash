@@ -1209,6 +1209,7 @@
       "ageThreshold": "Age threshold (hours)",
       "latestDate": "Latest date in the result: {{date}}",
       "ageFuture": "The latest date is in the future. Check the selected column and its timezone before testing again.",
+      "resultTruncated": "The result was truncated, so this number could be wrong. Use an analysis that calculates it in the database.",
       "ageTruncated": "The result was truncated, so its latest date may be missing. Use an analysis that returns the maximum date across the intended records, then test again."
     },
     "schedule": {
@@ -1298,6 +1299,7 @@
         "metric_unavailable": "The saved metric is unavailable. Edit the rule, choose a current metric and test it.",
         "numeric_unavailable": "The metric did not produce a valid number. Review the analysis and test the condition.",
         "percent_change_unavailable": "The periods cannot be compared. Check the dates, values and baseline in the preview.",
+        "result_truncated": "The result was truncated, so this number could be wrong. Use an analysis that calculates it in the database.",
         "data_age_unavailable": "The column has no usable date. Check its name, date format and whether the analysis has results.",
         "data_age_future": "The latest date is in the future. Check the column and its timezone.",
         "data_age_truncated": "The result was truncated. Use an analysis that returns the maximum date across the intended records."

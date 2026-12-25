@@ -1209,6 +1209,7 @@
       "ageThreshold": "Limite de idade (horas)",
       "latestDate": "Data mais recente do resultado: {{date}}",
       "ageFuture": "A data mais recente está no futuro. Confira a coluna escolhida e seu fuso horário antes de testar novamente.",
+      "resultTruncated": "O resultado foi truncado, e este número poderia sair errado. Use uma análise que faça o cálculo no banco de dados.",
       "ageTruncated": "O resultado foi truncado e pode não conter a data mais recente. Use uma análise que retorne a data máxima entre os registros desejados e teste novamente."
     },
     "schedule": {
@@ -1298,6 +1299,7 @@
         "metric_unavailable": "A métrica salva não está disponível. Edite a regra, escolha uma métrica atual e teste a condição.",
         "numeric_unavailable": "A métrica não produziu um número válido. Revise a análise e teste a condição.",
         "percent_change_unavailable": "Os períodos não são comparáveis. Confira as datas, valores e período de referência na prévia.",
+        "result_truncated": "O resultado foi truncado, e este número poderia sair errado. Use uma análise que faça o cálculo no banco de dados.",
         "data_age_unavailable": "A coluna não contém uma data utilizável. Confira o nome da coluna, o formato das datas e se há resultados.",
         "data_age_future": "A data mais recente está no futuro. Confira a coluna e seu fuso horário.",
         "data_age_truncated": "O resultado foi truncado. Use uma análise que retorne a data máxima dos registros desejados."

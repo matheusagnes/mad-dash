@@ -574,7 +574,9 @@ export function AlertsModal({
                                     ? 'alerts.percentRequirements'
                                     : preview.reason === 'numeric_unavailable'
                                       ? 'alerts.previewNumeric'
-                                      : 'alerts.missingMetric',
+                                      : preview.reason === 'result_truncated'
+                                        ? 'alerts.resultTruncated'
+                                        : 'alerts.missingMetric',
                           )}
                         </p>
                       </>

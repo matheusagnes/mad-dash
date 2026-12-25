@@ -101,6 +101,7 @@ export interface AlertEvaluation {
     | 'metric_unavailable'
     | 'numeric_unavailable'
     | 'percent_change_unavailable'
+    | 'result_truncated'
     | 'data_age_unavailable'
     | 'data_age_future'
     | 'data_age_truncated';
@@ -160,6 +161,7 @@ export interface AlertPreview {
   reason?:
     | 'metric_unavailable'
     | 'percent_change_unavailable'
+    | 'result_truncated'
     | 'numeric_unavailable'
     | 'data_age_unavailable'
     | 'data_age_future'
