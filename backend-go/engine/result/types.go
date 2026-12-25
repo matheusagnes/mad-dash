@@ -1,0 +1,139 @@
+package result
+
+import (
+	"regexp"
+	"strings"
+)
+
+// Type is how the studio treats the cells of a column.
+type Type string
+
+const (
+	Number   Type = "number"
+	Boolean  Type = "boolean"
+	String   Type = "string"
+	Date     Type = "date"
+	Datetime Type = "datetime"
+	JSON     Type = "json"
+	Bytes    Type = "binary"
+)
+
+func names(byType map[Type]string) map[string]Type {
+	types := map[string]Type{}
+	for t, names := range byType {
+		for _, name := range strings.Fields(names) {
+			types[name] = t
+		}
+	}
+
+	return types
+}
+
+var types = map[string]map[string]Type{
+	"pgsql": names(map[Type]string{
+		Number:   "INT2 INT4 INT8 OID FLOAT4 FLOAT8 NUMERIC",
+		Boolean:  "BOOL",
+		Date:     "DATE",
+		Datetime: "TIMESTAMP TIMESTAMPTZ",
+		JSON:     "JSON JSONB",
+		Bytes:    "BYTEA",
+		String:   "TIME TIMETZ INTERVAL UUID TEXT VARCHAR BPCHAR NAME XML BIT VARBIT",
+	}),
+	"mysql": names(map[Type]string{
+		Number:   "TINYINT SMALLINT MEDIUMINT INT BIGINT YEAR FLOAT DOUBLE DECIMAL",
+		Boolean:  "BIT",
+		Date:     "DATE",
+		Datetime: "DATETIME TIMESTAMP",
+		JSON:     "JSON",
+		Bytes:    "GEOMETRY VECTOR",
+		// Many functions answer with a binary type when they mean a text. The cells that
+		// are not text are found one by one.
+		String: "TIME CHAR VARCHAR TINYTEXT TEXT MEDIUMTEXT LONGTEXT ENUM SET BINARY VARBINARY TINYBLOB BLOB MEDIUMBLOB LONGBLOB",
+	}),
+	"sqlsrv": names(map[Type]string{
+		Number:   "TINYINT SMALLINT INT BIGINT DECIMAL NUMERIC MONEY SMALLMONEY FLOAT REAL",
+		Boolean:  "BIT",
+		Date:     "DATE",
+		Datetime: "DATETIME DATETIME2 SMALLDATETIME DATETIMEOFFSET",
+		Bytes:    "BINARY VARBINARY IMAGE GEOMETRY GEOGRAPHY",
+		String:   "TIME CHAR VARCHAR NCHAR NVARCHAR TEXT NTEXT XML UNIQUEIDENTIFIER",
+	}),
+	// Without the digits at the end: Int64 is INT.
+	"clickhouse": names(map[Type]string{
+		Number:   "INT UINT FLOAT BFLOAT DECIMAL",
+		Boolean:  "BOOL BOOLEAN",
+		Date:     "DATE",
+		Datetime: "DATETIME",
+		JSON:     "JSON OBJECT",
+		String:   "STRING FIXEDSTRING UUID ENUM IPV ARRAY MAP TUPLE NESTED AGGREGATEFUNCTION SIMPLEAGGREGATEFUNCTION",
+	}),
+	// The answers of the API and the catalog use different names for the same types.
+	"bigquery": names(map[Type]string{
+		Number:   "INT64 INTEGER SMALLINT BIGINT TINYINT BYTEINT FLOAT64 FLOAT NUMERIC DECIMAL BIGNUMERIC BIGDECIMAL",
+		Boolean:  "BOOL BOOLEAN",
+		Date:     "DATE",
+		Datetime: "DATETIME TIMESTAMP",
+		JSON:     "JSON STRUCT RECORD",
+		Bytes:    "BYTES",
+		String:   "STRING TIME ARRAY REPEATED GEOGRAPHY INTERVAL RANGE",
+	}),
+	"snowflake": names(map[Type]string{
+		Number:   "FIXED NUMBER NUMERIC DECIMAL INT INTEGER BIGINT SMALLINT TINYINT BYTEINT REAL FLOAT FLOAT4 FLOAT8 DOUBLE",
+		Boolean:  "BOOLEAN BOOL",
+		Date:     "DATE",
+		Datetime: "DATETIME TIMESTAMP TIMESTAMP_NTZ TIMESTAMP_LTZ TIMESTAMP_TZ",
+		JSON:     "VARIANT OBJECT",
+		Bytes:    "BINARY VARBINARY",
+		String:   "TEXT VARCHAR CHAR CHARACTER STRING TIME ARRAY GEOGRAPHY GEOMETRY",
+	}),
+}
+
+var (
+	headPattern = regexp.MustCompile(`^[A-Z_][A-Z0-9_]*`)
+	// Neither of these changes what a cell is.
+	wrapperPattern = regexp.MustCompile(`(?s)^(?:NULLABLE|LOWCARDINALITY)\s*\((.*)\)$`)
+)
+
+// TypeOf understands a type as the database writes it. It is empty for one that is not
+// known.
+func TypeOf(engine, name string) Type {
+	name = strings.ToUpper(strings.TrimSpace(name))
+	switch engine {
+	case "sqlite":
+		return declared(name)
+	case "mysql":
+		name = strings.TrimPrefix(name, "UNSIGNED ")
+	case "clickhouse":
+		for match := []string{name, name}; match != nil; match = wrapperPattern.FindStringSubmatch(name) {
+			name = strings.TrimSpace(match[1])
+		}
+
+		return types[engine][strings.TrimRight(headPattern.FindString(name), "0123456789")]
+	}
+
+	return types[engine][headPattern.FindString(name)]
+}
+
+// SQLite accepts any text as a type, and looks for these in it.
+var affinities = []struct {
+	part string
+	t    Type
+}{
+	{"BOOL", Boolean}, {"INT", Number},
+	{"CHAR", String}, {"CLOB", String}, {"TEXT", String}, {"BLOB", Bytes},
+	{"REAL", Number}, {"FLOA", Number}, {"DOUB", Number}, {"DEC", Number}, {"NUM", Number},
+	{"DATETIME", Datetime}, {"TIMESTAMP", Datetime}, {"DATE", Date}, {"JSON", JSON},
+}
+
+func declared(name string) Type {
+	if name == "" {
+		return ""
+	}
+	for _, affinity := range affinities {
+		if strings.Contains(name, affinity.part) {
+			return affinity.t
+		}
+	}
+
+	return String
+}
