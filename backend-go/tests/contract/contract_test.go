@@ -71,6 +71,8 @@ var variables = map[string]string{
 
 // better lists the cases where Go does not repeat PHP on purpose, and why.
 var better = map[string]string{
+	"Feature/QueryRunHistoryTest/test-the-stored-driver-error-honours-the-expose-switch-2bd82b-01":                                      "why it failed is written with the query, and the recording does not have it",
+	"Feature/QueryRunHistoryTest/test-the-stored-driver-error-honours-the-expose-switch-2bd82b-02":                                      "why it failed is written with the query, and the recording does not have it",
 	"Feature/EmbedTest/test-cors-echoes-only-allowed-origins-d62267-02":                                                                 "that somebody just looked is in the cache, which the recording does not have",
 	"Feature/DashboardFieldBindingTest/test-public-link-uses-published-field-filters-and-rejects-values-that-are-not-objects-e64750-03": "every problem with a parameter is told in the same words",
 	"Feature/DemoSessionTest/test-external-side-effects-and-alternate-authentication-channels-are-refused-6051f2-09":                    "PHP counted what the demonstration refuses",

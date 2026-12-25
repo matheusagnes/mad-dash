@@ -130,6 +130,8 @@ func read(t *testing.T, path string, into any) {
 var (
 	ulid      = regexp.MustCompile(`(?i)\b01[0-9a-hjkmnp-tv-z]{24}\b`)
 	generated = regexp.MustCompile(`\b(?:[0-9a-f]{64}|[0-9a-f]{40}|[0-9a-f]{32})\b|\bmd(?:mcp|scim)_[0-9a-f]+|\b\d+\|[A-Za-z0-9]{48}\b|\bey[\w-]+\.[\w-]+\.[\w-]+|\$2[aby]\$\d\d\$[./A-Za-z0-9]{53}`)
+	// PHP found out why a query failed each time it showed it.
+	reasoned  = regexp.MustCompile(`,"error_code":(null|"[^"]*"),"error_hint":(null|"[^"]*")`)
 	took      = regexp.MustCompile(`"(durationMs|duration_ms|exec_ms|render_ms|elapsedMs|execMs|latencyMs|ms)":\s*[\d.]+`)
 	encrypted = regexp.MustCompile(`\beyJpdiI6[\w+/]+=*`)
 	// What a database says of itself and of an error is in the words of its driver.
@@ -201,7 +203,8 @@ func (c *recorded) comparable(text string) string {
 	text = explicit.ReplaceAllString(text, "")
 	text = strings.ReplaceAll(text, `\\/`, "/") // in the JSON inside of a column
 	text = empty.ReplaceAllString(text, `"$1":{}`)
-	text = strings.ReplaceAll(text, `"params_json":"[]"`, `"params_json":"{}"`)
+	text = strings.NewReplacer(`"params_json":"[]"`, `"params_json":"{}"`, `"settings":"[]"`, `"settings":"{}"`).Replace(text)
+	text = reasoned.ReplaceAllString(text, "")
 	text = strings.ReplaceAll(text, `"params":[],"subject"`, `"params":{},"subject"`)
 	text = onBoard.ReplaceAllString(text, `$1`)
 	text = unsaid.ReplaceAllString(text, "")

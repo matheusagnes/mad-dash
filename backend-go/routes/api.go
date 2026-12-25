@@ -16,10 +16,12 @@ import (
 	"app/handlers/grants"
 	"app/handlers/groups"
 	"app/handlers/health"
+	"app/handlers/history"
 	"app/handlers/invitations"
 	"app/handlers/lineage"
 	"app/handlers/members"
 	"app/handlers/metadata"
+	"app/handlers/monitoring"
 	"app/handlers/notifications"
 	"app/handlers/organizations"
 	"app/handlers/rowpolicies"
@@ -50,6 +52,7 @@ func API(route *routing.Router, cfg *config.Config) {
 		signedIn := route.Middleware(token, access.Demo{})
 		signedIn.Post("/auth/logout", accounts.Logout).Name("auth.logout")
 		signedIn.Get("/auth/me", accounts.Me).Name("auth.me")
+		signedIn.Middleware(access.Active{}).Get("/operations/organizations", monitoring.Index).Name("operations.organizations")
 		member := signedIn.Middleware(access.Organization{})
 		inside(member)
 		connections(member)
@@ -217,6 +220,13 @@ func boards(route *routing.Router) {
 		route.Post("/{type}/{ulid}/restore", trash.Restore).Name("restore")
 		route.Middleware(access.Role{Minimum: models.Admin}).Delete("/{type}/{ulid}", trash.Destroy).Name("destroy")
 	})
+	route.Prefix("/query-runs").Name("query-runs.").Group(func(route *routing.Router) {
+		route.Get("/", history.IndexQueries).Name("index")
+		route.Middleware(access.Role{Minimum: models.Admin}).Get("/stats", history.ShowPerformance).Name("stats")
+		route.Get("/{queryRun}", history.ShowQuery).Name("show")
+	})
+	route.Middleware(access.Role{Minimum: models.Admin}).Get("/usage/summary", history.ShowUsage).Name("usage.summary")
+
 	route.Prefix("/governance").Name("governance.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Role{Minimum: models.Editor})
 		admin := route.Middleware(access.Role{Minimum: models.Admin})
@@ -296,8 +306,7 @@ func public(route *routing.Router) {
 	route.Post("/invitations/{token}/accept", invitations.Accept).Name("invitations.accept")
 }
 
-// inside holds the routes that work in one organization. PATCH organizations/current is
-// still with PHP: a new time zone has to empty the query cache, which is there.
+// inside holds the routes that work in one organization.
 func inside(route *routing.Router) {
 	route.Prefix("/organizations").Name("organizations.").Group(func(route *routing.Router) {
 		route.Get("/current", organizations.Show).Name("current")
@@ -306,9 +315,12 @@ func inside(route *routing.Router) {
 		route.Get("/members", members.Index).Name("members.index")
 
 		admin := route.Middleware(access.Role{Minimum: models.Admin})
+		admin.Patch("/current", organizations.Update).Name("update")
 		admin.Post("/members", members.Store).Name("members.store")
 		admin.Patch("/members/{userUlid}", members.Update).Name("members.update")
 		admin.Delete("/members/{userUlid}", members.Destroy).Name("members.destroy")
+		admin.Put("/members/{userUlid}/operational-monitoring", monitoring.Allow).Name("members.operational-monitoring")
+		route.Get("/current/operational-diagnostics", monitoring.Show).Name("operational-diagnostics")
 
 		admin.Get("/current/invitations", invitations.Index).Name("invitations.index")
 		admin.Delete("/current/invitations/{ulid}", invitations.Destroy).Name("invitations.destroy")

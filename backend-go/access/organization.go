@@ -21,7 +21,7 @@ type Organization struct{}
 func (Organization) Handle(r *web.Request, next web.Next) *web.Response {
 	user := r.User[models.User]()
 	if user.DeactivatedAt != nil {
-		return web.Fail(api.Fail(http.StatusUnauthorized, api.AuthUnauthenticated, "This account is deactivated."))
+		return deactivated()
 	}
 
 	memberships, err := Memberships(user).Get(r)
@@ -34,6 +34,21 @@ func (Organization) Handle(r *web.Request, next web.Next) *web.Response {
 	}
 
 	return next(r.WithContext(tenant.WithMembership(r.Context(), chosen)))
+}
+
+// Active refuses an account that was turned off, where there is no organization to find.
+type Active struct{}
+
+func (Active) Handle(r *web.Request, next web.Next) *web.Response {
+	if r.User[models.User]().DeactivatedAt != nil {
+		return deactivated()
+	}
+
+	return next(r)
+}
+
+func deactivated() *web.Response {
+	return web.Fail(api.Fail(http.StatusUnauthorized, api.AuthUnauthenticated, "This account is deactivated."))
 }
 
 // Memberships reads the organizations a user may enter in this session, each with its role.

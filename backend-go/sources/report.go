@@ -142,7 +142,7 @@ func (d *Databases) failed(ctx context.Context, step Step, err error) Step {
 	if reason := transport.ReasonOf(err); advice[reason] != "" {
 		step.Reason, step.Message = reason, advice[reason]
 	}
-	if d.mayReadErrors(ctx) {
+	if d.MayReadErrors(ctx) {
 		step.DriverMessage = err.Error()
 	}
 

@@ -27,31 +27,15 @@ func (d *Databases) explain(ctx context.Context, err error) error {
 		return invalid("Data source resolves to a private or reserved network address.")
 	}
 
-	reason := transport.ReasonOf(err)
-	_, entering := errors.AsType[*transport.ConnectError](err)
-	// Over HTTP the credentials go with each query.
-	entering = entering || reason == transport.AuthFailed
-	explained := api.Fail(http.StatusUnprocessableEntity, api.QueryFailed, "The query failed to execute.")
-	switch {
-	case entering:
-		explained = api.Fail(http.StatusBadGateway, api.DatasourceUnreachable, "Could not reach the data source.")
-	case reason == transport.TimedOut:
-		explained = api.Fail(http.StatusGatewayTimeout, api.QueryTimeout, "The query exceeded the execution time limit.")
-	case reason == transport.CostLimit:
-		explained = api.Fail(http.StatusUnprocessableEntity, api.QueryCostLimit, "The query would scan more data than this connection allows.")
-	}
-
+	answer := kind(err)
 	details := &phpjson.Map{}
-	if entering {
-		reason = ""
+	if answer.hint != "" {
+		details.Set("hint", answer.hint)
 	}
-	switch reason {
-	case transport.TimedOut, transport.CostLimit, transport.UnknownColumn, transport.PermissionDenied, transport.SyntaxError:
-		details.Set("hint", string(reason))
-	}
-	if d.mayReadErrors(ctx) {
+	if d.MayReadErrors(ctx) {
 		details.Set("driverMessage", err.Error())
 	}
+	explained := api.Fail(answer.status, answer.code, answer.message)
 	if details.Len() > 0 {
 		explained.Details = details
 	}
@@ -59,6 +43,33 @@ func (d *Databases) explain(ctx context.Context, err error) error {
 	return explained
 }
 
-func (d *Databases) mayReadErrors(ctx context.Context) bool {
+type answer struct {
+	status              int
+	code, message, hint string
+}
+
+// kind is what can be told to anybody of the failure of a database.
+func kind(err error) answer {
+	reason := transport.ReasonOf(err)
+	_, entering := errors.AsType[*transport.ConnectError](err)
+	switch {
+	case entering || reason == transport.AuthFailed: // over HTTP the credentials go with each query
+		return answer{http.StatusBadGateway, api.DatasourceUnreachable, "Could not reach the data source.", ""}
+	case reason == transport.TimedOut:
+		return answer{http.StatusGatewayTimeout, api.QueryTimeout, "The query exceeded the execution time limit.", string(reason)}
+	case reason == transport.CostLimit:
+		return answer{http.StatusUnprocessableEntity, api.QueryCostLimit, "The query would scan more data than this connection allows.", string(reason)}
+	}
+	failed := answer{http.StatusUnprocessableEntity, api.QueryFailed, "The query failed to execute.", ""}
+	switch reason {
+	case transport.UnknownColumn, transport.PermissionDenied, transport.SyntaxError:
+		failed.hint = string(reason)
+	}
+
+	return failed
+}
+
+// MayReadErrors tells whether the member may see the words of the databases.
+func (d *Databases) MayReadErrors(ctx context.Context) bool {
 	return d.settings.ExposeDriverErrors && tenant.Role(ctx).Includes(models.Admin)
 }

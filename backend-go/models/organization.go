@@ -2,6 +2,7 @@ package models
 
 import (
 	"context"
+	"encoding/json/v2"
 	"slices"
 	"time"
 
@@ -53,6 +54,29 @@ func (o *Organization) Locale() *string {
 	}
 
 	return nil
+}
+
+// Speak chooses the language, or none with nil. The other settings stay.
+func (o *Organization) Speak(locale *string) error {
+	settings := &phpjson.Map{}
+	if o.Settings != nil {
+		stored, err := phpjson.Decode([]byte(*o.Settings))
+		if err != nil {
+			return err
+		}
+		for key, value := range phpjson.Entries(stored) {
+			if key != "locale" {
+				settings.Set(key, value)
+			}
+		}
+	}
+	if locale != nil {
+		settings.Set("locale", *locale)
+	}
+	text, err := json.Marshal(settings)
+	o.Settings = new(string(text))
+
+	return err
 }
 
 // Clock is the time zone of the organization, or UTC when none was chosen.

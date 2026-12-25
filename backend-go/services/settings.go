@@ -59,6 +59,8 @@ type Settings struct {
 	BrowseRows      int          // MD_BROWSE_PAGE_SIZE, tables in a page of "Explore data"
 	Probe           catalog.Limits
 	TrashAge        time.Duration // MD_TRASH_RETENTION_DAYS, until what was deleted is erased
+	HistoryAge      time.Duration // MD_QUERY_RUN_RETENTION_DAYS, until a query is forgotten
+	HistoryDays     int           // MD_QUERY_RUN_MAX_STATS_DAYS, at most in one summary
 	Xray            kit.XrayLimits
 	Lineage         lineage.Limits
 	CopyAge         time.Duration // MD_MATERIALIZE_MAX_AGE_S, for how long the copy of a model answers
@@ -90,6 +92,7 @@ type UsageSettings struct {
 	Enabled bool          // MD_USAGE_ENABLED
 	Renders float64       // MD_USAGE_SAMPLE_RENDERS, the part of the renders that is counted
 	Window  time.Duration // MD_USAGE_VIEW_DEDUPE_S, in which the same person opens a dashboard once
+	Age     time.Duration // MD_USAGE_RETENTION_DAYS, until it is forgotten
 }
 
 // EmbedSettings are for the dashboards inside of other sites.
@@ -148,7 +151,9 @@ func settings(env *config.Env) Settings {
 			ForeignValues:  env.Int("MD_METADATA_FK_MAX_VALUES", 200),
 			ForeignTargets: env.Int("MD_METADATA_FK_MAX_TARGETS", 8),
 		},
-		TrashAge: time.Duration(max(1, env.Int("MD_TRASH_RETENTION_DAYS", 30))) * 24 * time.Hour,
+		TrashAge:    days(env, "MD_TRASH_RETENTION_DAYS", 30),
+		HistoryAge:  days(env, "MD_QUERY_RUN_RETENTION_DAYS", 90),
+		HistoryDays: max(1, env.Int("MD_QUERY_RUN_MAX_STATS_DAYS", 90)),
 		Xray: kit.XrayLimits{
 			Cards:         env.Int("MD_XRAY_MAX_WIDGETS", 8),
 			Measures:      env.Int("MD_XRAY_MAX_MEASURES", 3),
@@ -184,6 +189,7 @@ func settings(env *config.Env) Settings {
 			Enabled: env.Bool("MD_USAGE_ENABLED", true),
 			Renders: decimal(env, "MD_USAGE_SAMPLE_RENDERS", 1),
 			Window:  seconds(env, "MD_USAGE_VIEW_DEDUPE_S", 60),
+			Age:     days(env, "MD_USAGE_RETENTION_DAYS", 90),
 		},
 
 		Notify: notify.Settings{
@@ -215,6 +221,11 @@ func settings(env *config.Env) Settings {
 
 func decimal(env *config.Env, name string, otherwise float64) float64 {
 	return env.Value(name, otherwise, func(text string) (float64, error) { return strconv.ParseFloat(text, 64) })
+}
+
+// days are at least one: what is kept for no time at all would be lost by a mistake.
+func days(env *config.Env, name string, otherwise int) time.Duration {
+	return time.Duration(max(1, env.Int(name, otherwise))) * 24 * time.Hour
 }
 
 func seconds(env *config.Env, name string, otherwise int) time.Duration {
