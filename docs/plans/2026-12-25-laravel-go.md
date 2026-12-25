@@ -241,8 +241,8 @@ Sem isso não há como saber se o Go está certo.
 | GO-021 | Expressões, métricas, joins, fan-out, fuso horário, parâmetros | GG | Todas as referências semânticas passam |
 | GO-022 | **Feito em 25/12/2026**, menos a rodada em SQL Server real: o código e os testes existem (`MD_TEST_SQLSERVER`), sem servidor para rodar. Transportes: MySQL, Postgres, SQLite, SQL Server, com pool, túnel SSH em Go e descoberta do esquema | G | Consulta, cancelamento, limite de tempo e queda de conexão testados em banco real |
 | GO-023 | **Feito em 25/12/2026**, menos a rodada com conta real de BigQuery e Snowflake: eles só foram testados contra servidores simulados, escritos a partir da documentação. ClickHouse roda em servidor real, no CI também | G | Mesmos testes simulados do PHP; 1 rodada com conta real de cada |
-| GO-024 | Guardas de leitura e bloqueio de rede privada | M | Todos os casos do PHP passam, ou o Go é mais seguro, e `go test -fuzz` roda sem achar fuga |
-| GO-025 | Normalização de tipos | M | Mesmas células que o PHP por tipo e por banco |
+| GO-024 | **Feito em 25/12/2026.** Guardas de leitura e bloqueio de rede privada. O endereço é conferido no momento da conexão, não antes; o limite de linhas vai no próprio comando, porque em volta dele o MariaDB perde a ordem | M | Todos os casos do PHP passam, ou o Go é mais seguro, e `go test -fuzz` roda sem achar fuga |
+| GO-025 | **Feito em 25/12/2026.** Normalização de tipos | M | Mesmas células que o PHP por tipo e por banco |
 
 ### Fase 3: renderização
 
