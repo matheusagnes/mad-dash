@@ -246,6 +246,7 @@ func FuzzSpec(f *testing.F) {
 	f.Add("model", []byte(`{"query":{"dimensions":[{"field":"day","bucket":"month"}],"metrics":["revenue"],"filters":[{"field":"country","op":"in","param":"p"}]},"params":[{"name":"p","kind":"select","options":["a",1,2.5]}],"display":{"type":"line","drill":{"enabled":true,"mode":"url","target":{"urlTemplate":"https://a.b/{{day}}"}}}}`))
 	f.Add("model", []byte(`{"query":{"metrics":["revenue"]},"goal":{"field":"day","from":"2026-01-01","to":"2026-01-31","target":1e3},"display":{"type":"gauge"}}`))
 	f.Add("pivot", []byte(`{"pivot":{"rows":["country"],"values":["revenue"]},"display":{"style":{"format":{"kind":"percent"}}}}`))
+	f.Add("sql", []byte(`{"sql":"select 1","map":{"labelCol":null},"display":{"type":"combo"}}`)) // a map that says nothing
 	m := sales(f)
 	f.Fuzz(func(t *testing.T, kind string, data []byte) {
 		value, err := phpjson.Decode(data)
