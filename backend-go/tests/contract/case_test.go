@@ -168,6 +168,8 @@ var (
 	// It left out the bars and slices without a label, with their values.
 	unlabeled = regexp.MustCompile(`\{"label":"","value":[^}]*\},|,?\{"label":"","value":[^}]*\}`)
 	placed    = regexp.MustCompile(`"widgets":\[(\{"kind":"\w+","name":"[^"]*","ulid":"\w+"\},?)+\]`)
+	// PHP told the moment when a whole day began, which depends on where one is.
+	wholeDay = regexp.MustCompile(`("allDay":true,"at":"[\d-]*","atUtc":)"[^"]*"`)
 	// named are the parts of the stream of the assistant, which PHP named with a ULID.
 	uuid   = regexp.MustCompile(`[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}`)
 	named  = regexp.MustCompile(`"type":"(start|text-start|text-delta|text-end)","(messageId|id)":"[^"]*"`)
@@ -272,6 +274,7 @@ func (c *recorded) comparable(text string) string {
 	text = strings.ReplaceAll(text, `"status":"error","row_count":null,"exec_ms":null`, `"status":"error","row_count":null,"exec_ms":0`)
 
 	text = strings.ReplaceAll(text, `,\"citations\":[]`, "") // of a message of the assistant, which has none
+	text = wholeDay.ReplaceAllString(text, "${1}null")
 	text = named.ReplaceAllString(text, `"type":"$1","$2":"<id>"`)
 
 	return took.ReplaceAllString(text, `"$1":0`)

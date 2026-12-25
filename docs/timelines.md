@@ -50,12 +50,10 @@ dashboard turns on and off is a timeline:
 | `description` | Optional. The context that explains the number. |
 | `icon` / `color` | Per-event overrides; absent means "inherit the timeline". |
 
-Events are stored in **UTC** like every other timestamp in the schema, with an `all_day`
-flag recording whether the author gave a time of day at all. An all-day event is anchored
-at 00:00 of its **local** date, which is what makes "14 de agosto" land on the 14 August
-bucket of a chart bucketed in São Paulo instead of on the 13th. An organization that has
-not chosen a timezone keeps the product-wide "no conversion anywhere" behaviour — the
-same rule date bucketing follows.
+An event with a time is a moment, stored in **UTC** and shown on the clock of the
+organization. One without a time is a **date**: "14 de agosto" is on the 14 August bucket
+in every timezone, and stays there when the organization changes its own. The API gives its
+`at` as `YYYY-MM-DD`, and `atUtc` is null, because a date is not a moment.
 
 ---
 

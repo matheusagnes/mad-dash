@@ -84,6 +84,8 @@ var variables = map[string]string{
 
 // better lists the cases where Go does not repeat PHP on purpose, and why.
 var better = map[string]string{
+	"Feature/TimelineTest/test-creating-an-all-day-event-anchors-it-in-the-organization-timezone-b7547d-01":                              "a whole day is a date, and PHP moved it to another one when the time zone changed",
+	"Feature/TimelineTest/test-an-event-can-be-moved-with-a-full-iso-instant-3d5ea5-01":                                                  "a whole day is a date, and PHP moved it to another one when the time zone changed",
 	"Feature/AccessGroupTest/test-group-access-flows-downstream-and-both-restrictions-must-be-satisfied-a051cf-09":                       "the widget has a kind of chart that does not exist, and cannot be stored now",
 	"Feature/Ai/AiChatStreamTest/test-a-delete-pauses-the-stream-with-an-approval-request-fa69a2-01":                                     "the person reads the name of what goes away, not the words of the model",
 	"Feature/Ai/AiChatStreamTest/test-a-rejection-carries-its-reason-back-to-the-model-41e260-01":                                        "the person reads the name of what goes away, not the words of the model",

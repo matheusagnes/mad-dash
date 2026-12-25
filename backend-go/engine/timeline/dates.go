@@ -14,7 +14,8 @@ import (
 )
 
 // ParseDate reads when something happened: a whole day, a time on the clock of the zone,
-// or a moment with its own offset. The days start at midnight in the zone.
+// or a moment with its own offset. A whole day is a date and not a moment: it is the same
+// one in every zone, and comes as its midnight in UTC.
 func ParseDate(text string, zone *time.Location) (at time.Time, allDay, ok bool) {
 	text = strings.Replace(strings.ToUpper(strings.TrimSpace(text)), " ", "T", 1)
 	for _, layout := range []string{"2006-01-02T15:04Z07:00", "2006-01-02T15:04Z0700", "2006-01-02T15:04:05Z07:00", "2006-01-02T15:04:05Z0700"} {
@@ -27,9 +28,12 @@ func ParseDate(text string, zone *time.Location) (at time.Time, allDay, ok bool)
 		if err != nil {
 			continue
 		}
+		if layout == time.DateOnly {
+			return clock, true, plausible(clock)
+		}
 		at, err := timezone.Start(zone.String(), clock)
 
-		return at, layout == time.DateOnly, err == nil && plausible(clock)
+		return at, false, err == nil && plausible(clock)
 	}
 
 	return time.Time{}, false, false
