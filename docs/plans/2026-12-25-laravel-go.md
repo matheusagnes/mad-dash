@@ -195,8 +195,8 @@ Sem isso não há como saber se o Go está certo.
 | ID | Item | Esforço | Pronto quando |
 |---|---|---|---|
 | GO-001 | **Feito em 25/12/2026.** Deixar o e2e verde: suíte isolada e trava do SQLite | P | 3 execuções seguidas verdes no `main` |
-| GO-002 | **Feito em 25/12/2026.** Gravar o contrato: cada pedido dos testes de feature vira um caso com o estado do banco, o pedido e a resposta ([como funciona](../api-contract.md)) | M | 252 de 252 rotas com sucesso e erro; 3.425 casos, 94,7% reproduzidos só com o arquivo |
-| GO-003 | Gravar o SQL gerado pela camada semântica nos 7 dialetos e os blocos de widget | M | Todos os casos dos testes de `Semantic` e `Widget*` exportados |
+| GO-002 | **Feito em 25/12/2026.** Gravar o contrato: cada pedido dos testes de feature vira um caso com o estado do banco, o pedido e a resposta ([como funciona](../api-contract.md)) | M | 255 de 255 rotas com sucesso e erro no CI; 3.481 casos, cerca de 95% reproduzidos só com o arquivo |
+| GO-003 | **Feito em 25/12/2026.** Gravar entrada e saída do motor: SQL nos 7 dialetos, blocos, pivô, validação, guardas e hash canônico ([como funciona](../engine-reference.md)) | M | 10.397 casos em 47 funções, todos reproduzidos só com o arquivo; 435 consultas compiladas para os 7 bancos |
 | GO-004 | Medir a linha de base: tempo de dashboard, conexões abertas, memória, partida | P | Números em `docs/verification/` com o roteiro para repetir |
 
 ### Fase 1: fundação em Go
