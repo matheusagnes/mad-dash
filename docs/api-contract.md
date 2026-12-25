@@ -49,6 +49,9 @@ cannot carry: a scripted AI agent, a simulated outage, a route a test registers 
 itself, or a warm cache. `replay-*.json` lists each one with the first difference.
 Treat those as documentation, and test them by hand in the new backend.
 
+`backend-go/tests/contract` does the same for every route registered in Go, and also
+compares headers and `changes`. It only runs the cases PHP itself reproduces.
+
 ## Coverage
 
 `tests/Support/contract-coverage.php` fails when a route has no recorded success or

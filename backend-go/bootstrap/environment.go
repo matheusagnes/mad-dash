@@ -49,6 +49,8 @@ func environment(env *config.Env) *config.Env {
 	// The two backends encode cached values differently, so neither may read the
 	// other's.
 	changed["CACHE_PREFIX"] = env.String("CACHE_PREFIX", "mad_dash_") + "go_"
+	changed["DB_CACHE_TABLE"] = "go_cache"
+	changed["DB_CACHE_LOCK_TABLE"] = "go_cache_locks"
 
 	if host := env.String("REDIS_HOST"); host != "" && env.String("REDIS_URL") == "" {
 		changed["REDIS_URL"] = redisURL(env, host)

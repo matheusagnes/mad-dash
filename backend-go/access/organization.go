@@ -1,0 +1,75 @@
+// Package access holds the middleware that decides who enters a route.
+package access
+
+import (
+	"net/http"
+
+	"go.laravel.com/db"
+	"go.laravel.com/model"
+	"go.laravel.com/web"
+
+	"app/api"
+	"app/models"
+	"app/tenant"
+)
+
+// Organization finds the organization a request works in: the one in X-Organization,
+// or else the last one the user chose, or else any of theirs. It runs after the user is
+// known.
+type Organization struct{}
+
+func (Organization) Handle(r *web.Request, next web.Next) *web.Response {
+	user := r.User[models.User]()
+	if user.DeactivatedAt != nil {
+		return web.Fail(api.Fail(http.StatusUnauthorized, api.AuthUnauthenticated, "This account is deactivated."))
+	}
+
+	memberships, err := Memberships(user).Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	chosen := Current(user, memberships, r.Header.Get("X-Organization"))
+	if chosen == nil {
+		return web.Fail(api.Fail(http.StatusNotFound, api.ResourceNotFound, "Organization not found."))
+	}
+
+	return next(r.WithContext(tenant.WithMembership(r.Context(), chosen)))
+}
+
+// Memberships reads the organizations a user may enter, each with its role.
+func Memberships(user *models.User) *model.Builder[models.Membership] {
+	return tenant.Unscoped[models.Membership]("a user sees every organization of theirs").
+		WhereEq("user_id", user.ID).
+		WhereNull("deactivated_at").
+		WhereIn("organization_id", db.Table("organizations").WhereNull("deleted_at").Select("id")).
+		With("organization").
+		OrderBy("organization_id")
+}
+
+// Current picks the organization by its public id, or by the user's last choice when
+// there is none. It returns nil when the user is not a member.
+func Current(user *models.User, memberships []models.Membership, ulid string) *models.Membership {
+	for i, m := range memberships {
+		if ulid != "" && m.Organization.ULID == ulid ||
+			ulid == "" && user.CurrentOrganizationID != nil && m.OrganizationID == *user.CurrentOrganizationID {
+			return &memberships[i]
+		}
+	}
+	if ulid == "" && len(memberships) > 0 {
+		return &memberships[0]
+	}
+
+	return nil
+}
+
+// Role lets in whoever has at least the minimum role in the current organization.
+type Role struct{ Minimum models.Role }
+
+func (m Role) Handle(r *web.Request, next web.Next) *web.Response {
+	if !tenant.Role(r).Includes(m.Minimum) {
+		return web.Fail(api.Fail(http.StatusForbidden, api.AuthForbidden, "Insufficient role.",
+			map[string]models.Role{"requiredRole": m.Minimum}))
+	}
+
+	return next(r)
+}

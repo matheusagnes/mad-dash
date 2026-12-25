@@ -12,13 +12,18 @@ import (
 	"go.laravel.com/middleware"
 	"go.laravel.com/web"
 
+	"app/access"
+	"app/api"
 	"app/database/migrations"
 	"app/routes"
 	"app/services"
 )
 
-func Options() laravel.Options {
-	env := environment(config.ReadEnv(config.Root()))
+func Options() laravel.Options { return OptionsFrom(config.ReadEnv(config.Root())) }
+
+// OptionsFrom takes the variables of an installation of the PHP backend.
+func OptionsFrom(installation *config.Env) laravel.Options {
+	env := environment(installation)
 
 	return laravel.Options{
 		Env:       env,
@@ -28,10 +33,10 @@ func Options() laravel.Options {
 			Bare: routes.Bare(legacyURL(env)),
 		},
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
-			// Requests on their way to PHP must arrive exactly as they were sent,
-			// so what the framework runs for every request runs for the API only.
-			m.API = append(m.Global, m.API...)
-			m.API.Remove(middleware.SpoofMethods{})
+			// Requests on their way to PHP must arrive exactly as they were sent, so
+			// nothing runs for every request. TrustHosts is left out of the API too:
+			// probes and reverse proxies call it by addresses APP_URL does not name.
+			m.API = web.Stack{access.Private{}, middleware.SecurityHeaders{}, middleware.HandleCORS{}}
 			m.Global = web.Stack{}
 			m.Web = web.Stack{}
 		},
@@ -41,6 +46,7 @@ func Options() laravel.Options {
 		Mailers:    map[string]mail.Transport{"smtp": unportedMailer{}},
 
 		Services: laravel.BuildServices(services.New),
+		Errors:   web.Errors{Render: api.Render},
 	}
 }
 

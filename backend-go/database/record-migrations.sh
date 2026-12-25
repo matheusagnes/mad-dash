@@ -51,12 +51,9 @@ go build -o "$work/app" . # it embeds the recordings
 for engine in sqlite pgsql; do
   (cd "$backend" && with "$engine" php php artisan migrate --force --quiet)
   with "$engine" golang "$work/app" migrate --force >/dev/null
-  describe "$engine" php >"$work/$engine-php.txt"
-  describe "$engine" golang | diff "$work/$engine-php.txt" -
-
-  # Go finds nothing to do in a database PHP created.
+  # A database PHP created continues with the migrations only Go has.
   with "$engine" php "$work/app" migrate --force >/dev/null
-  describe "$engine" php | diff "$work/$engine-php.txt" -
+  diff <(describe "$engine" php) <(describe "$engine" golang)
   echo "$engine: $(query "$engine" php 'select count(*) from migrations') migrations, same database"
 done
 

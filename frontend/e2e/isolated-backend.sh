@@ -41,7 +41,16 @@ fi
 
 # The Go server in front, PHP behind it on the next hundred.
 php artisan serve --no-reload --host=127.0.0.1 --port="$((port + 100))" &
-trap 'kill $(jobs -p) 2>/dev/null; wait' EXIT
+# `serve` leaves the web server it started, and its workers, behind when it is stopped.
+stop() {
+  local servers workers
+  servers="$(pgrep -P "$(jobs -p | paste -sd, -)" || true)"
+  workers="$([ -z "$servers" ] || pgrep -P "$(paste -sd, - <<<"$servers")" || true)"
+  # shellcheck disable=SC2046,SC2086
+  kill $(jobs -p) $servers $workers 2>/dev/null || true
+  wait
+}
+trap stop EXIT
 trap 'exit 0' INT TERM
 ../backend-go/front.sh "$port" "http://127.0.0.1:$((port + 100))" &
 wait $!

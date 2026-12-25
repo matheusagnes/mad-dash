@@ -1,0 +1,163 @@
+// Package contract sends the requests recorded from the PHP backend to the ported
+// routes and expects the same answers and the same rows. docs/api-contract.md describes
+// the recording.
+package contract
+
+import (
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+)
+
+type recorded struct {
+	Name        string                    `json:"-"`
+	Test        string                    `json:"test"`
+	Now         time.Time                 `json:"now"`
+	ClockFrozen bool                      `json:"clockFrozen"`
+	Config      map[string]jsontext.Value `json:"config"`
+	Before      jsontext.Value            `json:"before"`
+	Route       string                    `json:"route"`
+	Request     struct {
+		Method  string         `json:"method"`
+		URI     string         `json:"uri"`
+		Headers map[string]any `json:"headers"`
+		Body    *body          `json:"body"`
+		Files   jsontext.Value `json:"files"`
+	} `json:"request"`
+	Actor *struct {
+		ID int64 `json:"id"`
+	} `json:"actor"`
+	Response struct {
+		Status  int            `json:"status"`
+		Headers map[string]any `json:"headers"`
+		Body    *body          `json:"body"`
+	} `json:"response"`
+	Changes jsontext.Value `json:"changes"`
+}
+
+type body struct {
+	Kind  string `json:"kind"`
+	Value string `json:"value"`
+}
+
+var parameter = regexp.MustCompile(`\{[^}]+\}`)
+
+// shape makes routes comparable between routers: parameters have other names.
+func shape(method, uri string) string {
+	return method + " /" + strings.Trim(parameter.ReplaceAllString(uri, "{}"), "/")
+}
+
+// load returns the cases of the routes in shapes that PHP itself can repeat.
+func load(t *testing.T, dir string, shapes map[string]bool) []recorded {
+	t.Helper()
+	repeats := map[string]bool{}
+	summaries, _ := filepath.Glob(filepath.Join(dir, "replay-*.json"))
+	for _, path := range summaries {
+		var summary struct {
+			Cases map[string]string `json:"cases"`
+		}
+		read(t, path, &summary)
+		for name, result := range summary.Cases {
+			repeats[name] = strings.HasPrefix(result, "same")
+		}
+	}
+
+	root := filepath.Join(dir, "cases")
+	var cases []recorded
+	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() || filepath.Ext(path) != ".json" {
+			return err
+		}
+		name, _ := filepath.Rel(root, path)
+		if !repeats[filepath.ToSlash(name)] {
+			return nil
+		}
+		var c recorded
+		read(t, path, &c)
+		if shapes[shape(c.Request.Method, c.Route)] {
+			c.Name = strings.TrimSuffix(filepath.ToSlash(name), ".json")
+			cases = append(cases, c)
+		}
+
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cases) == 0 {
+		t.Fatal("the recording has no case for the ported routes")
+	}
+
+	return cases
+}
+
+func read(t *testing.T, path string, into any) {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(data, into, jsontext.AllowInvalidUTF8(true), jsontext.AllowDuplicateNames(true)); err != nil {
+		t.Fatalf("%s: %v", path, err)
+	}
+}
+
+var (
+	ulid      = regexp.MustCompile(`(?i)\b01[0-9a-hjkmnp-tv-z]{24}\b`)
+	generated = regexp.MustCompile(`\b(?:[0-9a-f]{64}|[0-9a-f]{40}|[0-9a-f]{32})\b|\bmd(?:mcp|scim)_[0-9a-f]+|\b\d+\|[A-Za-z0-9]{48}\b|\bey[\w-]+\.[\w-]+\.[\w-]+|\$2[aby]\$\d\d\$[./A-Za-z0-9]{53}`)
+	took      = regexp.MustCompile(`"(durationMs|duration_ms|elapsedMs|execMs|latencyMs|ms)":\s*[\d.]+`)
+	moment    = regexp.MustCompile(`\d{4}-\d\d-\d\d[ T]\d\d:\d\d:\d\d`)
+)
+
+// comparable replaces what each run makes anew. What the database had before stays.
+func (c *recorded) comparable(text string) string {
+	known := string(c.Before)
+	seen := map[string]int{}
+	text = ulid.ReplaceAllStringFunc(text, func(id string) string {
+		if strings.Contains(known, id) {
+			return id
+		}
+		id = strings.ToLower(id)
+		if seen[id] == 0 {
+			seen[id] = len(seen) + 1
+		}
+
+		return "<ulid:" + strconv.Itoa(seen[id]) + ">"
+	})
+	text = generated.ReplaceAllStringFunc(text, func(value string) string {
+		if strings.Contains(known, value) {
+			return value
+		}
+
+		return "<generated>"
+	})
+	// The clock of the recording moved on between the start of the case and its rows.
+	text = moment.ReplaceAllStringFunc(text, func(value string) string {
+		at, err := time.Parse(time.DateTime, strings.Replace(value, "T", " ", 1))
+		if err == nil && at.Sub(c.Now).Abs() < 3*time.Second {
+			return "<now>"
+		}
+
+		return value
+	})
+
+	return took.ReplaceAllString(text, `"$1":0`)
+}
+
+// written returns JSON with one spelling for its strings and no spaces. The order of the
+// keys and {} against [] stay: clients see both.
+func written(text string) string {
+	value := jsontext.Value(text)
+	if err := value.Format(jsontext.AllowInvalidUTF8(true), jsontext.AllowDuplicateNames(true)); err != nil {
+		return text
+	}
+
+	return string(value)
+}

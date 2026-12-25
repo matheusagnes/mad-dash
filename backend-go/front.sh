@@ -16,4 +16,5 @@ if [ -z "${DB_DATABASE:-}" ] && ! grep -q '^DB_DATABASE=.' .env; then
   export DB_DATABASE="$PWD/../backend/database/database.sqlite"
 fi
 export LEGACY_URL="$legacy"
+./app migrate --force # the tables only Go has; PHP already created the others
 exec ./app serve --host 127.0.0.1 --port "$port"

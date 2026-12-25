@@ -126,6 +126,12 @@ jobs:
   backend-go-parity:
     needs: contract
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env: { POSTGRES_PASSWORD: secret }
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres" --health-interval 2s --health-retries 30
     defaults:
       run: { working-directory: backend-go }
     env:
@@ -137,6 +143,9 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: api-contract, path: recorded }
       - run: go test ./...
+      - run: go test ./tests/...
+        env:
+          MD_TEST_POSTGRES: postgres://postgres:secret@127.0.0.1:5432/postgres?sslmode=disable
 
   # Playwright against a real stack: seeded backend (sqlite) on :8000 +
   # the Vite dev server on :7410 (booted by playwright.config webServer,

@@ -41,7 +41,7 @@ class ResolveOrganization
         if ($ulid = $request->header('X-Organization')) {
             $organization = $query->where('organizations.ulid', $ulid)->first();
         } else {
-            $organization = $query->where('organizations.id', $user->current_organization_id)->first()
+            $organization = (clone $query)->where('organizations.id', $user->current_organization_id)->first()
                 ?? $query->first();
         }
 

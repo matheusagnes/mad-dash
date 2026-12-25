@@ -125,7 +125,7 @@ func TestAStreamedAnswerArrivesWhileItIsWritten(t *testing.T) {
 func TestPHPBeingDownIsABadGateway(t *testing.T) {
 	server := front(t, func(w http.ResponseWriter, r *http.Request) { panic(http.ErrAbortHandler) })
 
-	res, err := http.Get(server.URL + "/api/v1/health")
+	res, err := http.Get(server.URL + "/api/v1/datasources")
 	if err != nil {
 		t.Fatal(err)
 	}
