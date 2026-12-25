@@ -79,16 +79,16 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	seen, err := boards.Seen(r, found)
+	if err != nil {
+		return web.Fail(err)
+	}
 	shown := make([]summary, len(found))
 	for i := range found {
 		board, more := &found[i], details[i]
-		draft, err := boards.Draft(board)
-		if err != nil {
-			return web.Fail(err)
-		}
 		shown[i] = summary{
 			ULID: board.ULID, Permissions: more.Permissions, Name: board.Name, Slug: board.Slug, Description: board.Description,
-			WidgetsCount: len(draft.Layout.Widgets()), Collection: more.Collection, PublishedAt: api.Time(board.PublishedAt),
+			WidgetsCount: len(seen[i].Layout.Widgets()), Collection: more.Collection, PublishedAt: api.Time(board.PublishedAt),
 			DraftUpdatedAt: api.Time(board.DraftUpdatedAt), Verification: more.Verification, UpdatedAt: api.Time(&board.UpdatedAt),
 			Marks: more.Marks,
 		}

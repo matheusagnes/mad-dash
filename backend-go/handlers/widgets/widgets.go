@@ -319,7 +319,8 @@ func summaries(ctx context.Context, may *permissions.Permissions, widgets ...mod
 		if w.DatasetID != nil {
 			of = datasets[*w.DatasetID]
 		}
-		if of != nil {
+		// Somebody may see a widget and not the collection that its model is in.
+		if of != nil && may.SeeContent(permissions.Place{Collection: of.CollectionID, Source: &of.DataSourceID}) {
 			shown[i].Dataset = &dataset{of.ULID, of.Name}
 		}
 		if shown[i].Params, err = boards.Params(w, of); err != nil {

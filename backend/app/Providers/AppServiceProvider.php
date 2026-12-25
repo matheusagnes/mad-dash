@@ -2,6 +2,9 @@
 
 namespace App\Providers;
 
+use App\Models\Dashboard;
+use App\Models\DashboardVersion;
+use App\Services\Dashboards\LayoutDoc;
 use App\Services\Metadata\MetadataRepository;
 use App\Services\Query\CacheStatsRecorder;
 use App\Services\Timelines\TimelineAnnotator;
@@ -58,6 +61,26 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->registerRateLimiters();
+
+        if (config('mad-dash.go_front')) {
+            $this->writeCurrentDocuments();
+        }
+    }
+
+    /** Go reads only today's form of a dashboard, so the older ones are not written. */
+    private function writeCurrentDocuments(): void
+    {
+        Dashboard::saving(function (Dashboard $dashboard): void {
+            $dashboard->layout_json = LayoutDoc::normalize($dashboard->layout_json);
+        });
+        DashboardVersion::creating(function (DashboardVersion $version): void {
+            $snapshot = $version->snapshot;
+            $snapshot['layout'] = LayoutDoc::normalize($snapshot['layout'] ?? null);
+            foreach (['widgets', 'datasets', 'dataSources'] as $part) {
+                $snapshot[$part] = (object) ($snapshot[$part] ?? []); // [] is not an object in JSON
+            }
+            $version->snapshot = $snapshot;
+        });
     }
 
     /**

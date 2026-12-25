@@ -75,6 +75,7 @@ func TestReadersSeeOnlyWhatWasPublished(t *testing.T) {
 
 	// Nothing was published: they know that it exists, and no more.
 	contains(t, reader.Get(board+"?mode=draft").AssertOK().Body, `"layout":{"tabs":[],"items":[]}`)
+	contains(t, reader.Get(dashboards).AssertOK().Body, `"widgetsCount":0`)
 	refused(t, reader.Get(rendered(first, board)), http.StatusConflict, "dashboard.not_published")
 	contains(t, owner.Get(rendered(first, board)).AssertOK().Body, `"type":"bar"`)
 
@@ -83,6 +84,8 @@ func TestReadersSeeOnlyWhatWasPublished(t *testing.T) {
 	owner.PatchJSON(widgets+"/"+first, map[string]any{"name": "New", "spec": bars("donut")}).AssertOK()
 
 	contains(t, reader.Get(board+"?mode=draft").AssertOK().Body, `"items":[{"widget":"`+first+`","x":0,"y":0,"w":6,"h":4}]`)
+	contains(t, reader.Get(dashboards).AssertOK().Body, `"widgetsCount":1`)
+	contains(t, owner.Get(dashboards).AssertOK().Body, `"widgetsCount":2`)
 	seen := reader.Get(rendered(first, board) + "&mode=draft").AssertOK().Body
 	contains(t, seen, `"name":"Revenue"`)
 	contains(t, seen, `"type":"bar"`)
@@ -199,6 +202,13 @@ func TestADashboardIsAsHiddenAsItsCollection(t *testing.T) {
 	// A widget out of the collection is still on a page that they may not change.
 	refused(t, editor.Delete(widgets+"/"+widget), http.StatusForbidden, "auth.forbidden")
 	contains(t, owner.Get(board+"?mode=draft").AssertOK().Body, widget)
+
+	// Nor does a widget name a model that is hidden.
+	contains(t, editor.Get(widgets+"/"+widget).AssertOK().Body, dataset.ULID)
+	owner.PatchJSON("/api/v1/datasets/"+dataset.ULID, map[string]any{"collectionUlid": collection}).AssertOK()
+	allow(map[string]any{})
+	contains(t, editor.Get(widgets+"/"+widget).AssertOK().Body, `"dataset":null`)
+	contains(t, editor.Get(widgets).AssertOK().Body, `"dataset":null`)
 }
 
 // A card on a page that somebody may see is refused, and not missing, when they may not
