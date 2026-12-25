@@ -6,8 +6,8 @@ knowledge visible: **where data comes from**, **what depends on it**, and
 
 There is **no lineage table**. The graph is derived from the definitions that
 already exist (widget specs, dataset definitions, dashboard layouts, the
-distribution rows), rebuilt on demand and cached per organization. Nothing to
-migrate, nothing to keep in sync, nothing to drift.
+distribution rows) on every request, for the person who asks. Nothing to migrate,
+nothing to keep in sync, nothing to drift.
 
 ---
 
@@ -75,11 +75,17 @@ Two qualifiers carry the honesty of the whole feature:
   published one would tell an editor it is safe to delete a widget that
   viewers are still looking at.
 
+The draft edges are only for editors, as the draft itself is. A viewer gets what is
+published.
+
+Public links that were revoked or turned off and embed tokens that expired are not in
+the graph: nothing reaches anybody through them.
+
 ### The conservative SQL reader
 
 `sql`-kind widgets and SQL-based models carry a raw statement. Table names are
-extracted by `App\Services\Lineage\SqlTableExtractor`, a tokenizer built to
-**under-report rather than lie**:
+extracted by `lineage.Tables` (`backend-go/engine/lineage`), over the tokens of the
+database's own dialect. It is built to **under-report rather than lie**:
 
 * comments, string literals, quoted identifiers (`"x"`, `` `x` ``, `[x]` on
   SQL Server) and Postgres dollar quoting are tokenized, so nothing inside
@@ -91,7 +97,10 @@ extracted by `App\Services\Lineage\SqlTableExtractor`, a tokenizer built to
 * `FROM` inside a function call is ignored, which is what keeps
   `EXTRACT(YEAR FROM order_date)` from inventing an `order_date` table — while
   `IN (SELECT … FROM audit)` is still read;
-* a keyword where a name belongs stops the clause instead of guessing.
+* `IS DISTINCT FROM x`, `ARRAY JOIN x` and the repeated columns of BigQuery
+  (`FROM orders o, o.items`) are not tables either;
+* a keyword where a name belongs stops the clause instead of guessing, and so does a
+  name that goes on with something else, such as an unquoted `my-project.sales`.
 
 Missing a table costs one dashed line. Inventing one sends an editor chasing a
 dependency that does not exist, so the trade is deliberate and one-directional.
@@ -166,20 +175,15 @@ impact — they are structure, not something that "breaks".
 
 ## Cost
 
-The whole feature is built on one bounded load per organization.
+The whole feature is built on one bounded load per request.
 
-* `LineageIndexBuilder` issues a **fixed** number of queries (ten), whatever
-  the size of the workspace. There is no per-node lookup anywhere: every
-  relationship is resolved in memory against maps keyed by id/ulid.
-* Each query selects only the columns lineage needs and is capped at
-  `lineage.max_objects` rows. Hitting a cap sets `truncated` on every answer
-  derived from that index.
-* The built index is cached per organization (`LineageCache`). Invalidation is
-  a **version counter**, not a delete sweep: a write anywhere bumps
-  `md:lineage:v:{org}`, the next read misses and rebuilds, and the orphan
-  expires on its own TTL. That keeps invalidation O(1) on the default
-  `database` cache store, which has no tag support. The bumps are wired as
-  model hooks in `LineageServiceProvider`, so no writer has to remember them.
+* A **fixed** number of queries, whatever the size of the workspace. There is no
+  per-node lookup anywhere: every relationship is resolved in memory.
+* Each query is capped at `lineage.max_objects` rows. Hitting a cap sets `truncated`
+  on the answer, and so does a definition that cannot be read: an answer never says
+  that nothing depends on something without having looked at everything.
+* Nothing is cached. An impact notice is read just before something is deleted, and has
+  to be about the workspace of now.
 * Every traversal is a breadth-first walk bounded twice — by `max_depth` and
   by `max_nodes`. A walk that stops at either cap reports `truncated: true`
   and the UI says **"grafo truncado"** rather than drawing a confident-looking
@@ -195,18 +199,21 @@ The whole feature is built on one bounded load per organization.
 | `max_nodes` | `MD_LINEAGE_MAX_NODES` | `400` | nodes one neighbourhood may contain |
 | `max_overview_nodes` | `MD_LINEAGE_OVERVIEW_NODES` | `800` | nodes the whole-workspace map may draw |
 | `max_objects` | `MD_LINEAGE_MAX_OBJECTS` | `2000` | rows loaded per table when the index is built |
-| `cache_ttl` | `MD_LINEAGE_CACHE_TTL` | `300` | how long a built index is served (0 disables the cache) |
 
 ---
 
 ## Permissions
 
-The index is shared by the whole organization; visibility is decided per
-request by `LineageScope`, which reads the two hidden-id lists `AccessPolicy`
-computes. A member who cannot see a restricted connection (or a restricted
-folder) does not see anything downstream of it either — not in the graph, not
-in the impact notice, not in the badge counts, and not in the map. Admins and
-owners see everything, as everywhere else.
+The graph is built from the content that the caller may know of, read with the same
+queries as the lists. What is behind a restricted connection or a restricted folder is
+not taken out of the graph: it is never put in it — not in the impact notice, not in the
+badge counts, and not in the map. Nothing says that something was left out for this
+reason, not even how much: somebody who deletes a model is not told of the hidden
+widgets that use it. Admins and owners see everything, as everywhere else.
+
+A widget that somebody may open can use a model that they may not know of. It is then
+drawn below its connection, without the model. Embed tokens are only for editors, as
+their list is: a subject is a person at a customer.
 
 An edge is only drawn when **both** of its ends survived that filter: a line
 pointing at a hidden node would leak its existence.

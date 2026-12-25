@@ -69,6 +69,9 @@ func WithTrash[M any](ctx context.Context) *model.Builder[M] {
 // the call: why this one cannot leak.
 func Unscoped[M any](reason string) *model.Builder[M] { return present[M]() }
 
+// UnscopedWithTrash is Unscoped with the rows that are in the trash too.
+func UnscopedWithTrash[M any](reason string) *model.Builder[M] { return model.Query[M]() }
+
 func present[M any]() *model.Builder[M] {
 	query := model.Query[M]()
 	if _, softDeletes := reflect.TypeFor[M]().FieldByName("DeletedAt"); softDeletes {

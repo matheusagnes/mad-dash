@@ -9,19 +9,38 @@ import (
 	"go.laravel.com/web"
 
 	"app/access"
+	"app/handlers/outside"
 	"app/handlers/provisioning"
 	"app/legacy"
 )
 
-// Bare returns the routes that run outside the API: the channel of the directories, and
-// the way to PHP when LEGACY_URL names it.
+// Bare returns the routes that run outside the API: the channels of the directories and of
+// the visitors, and the way to PHP when LEGACY_URL names it.
 func Bare(target *url.URL) func(*routing.Router, *config.Config) {
 	return func(route *routing.Router, _ *config.Config) {
 		directories(route)
+		visitors(route)
 		if target != nil {
 			legacy.Register(route, target)
 		}
 	}
+}
+
+// visitors holds the two channels of people without an account. They are not part of the
+// API: nobody signs in there, and each credential opens one published dashboard.
+func visitors(route *routing.Router) {
+	channel := route.Middleware(access.Private{}, middleware.SecurityHeaders{})
+	channel.Prefix("/api/embed/v1").Name("embed.").Group(func(route *routing.Router) {
+		route.Options("/{path...}", outside.Preflight).Name("preflight")
+		visitor := route.Middleware(access.Embed{}, access.ThrottleVisitors{})
+		visitor.Get("/dashboards/{dashboard}", outside.Dashboard).Name("dashboards.show")
+		visitor.Get("/widgets/{ulid}/render", outside.Render).Name("widgets.render")
+	})
+	channel.Prefix("/api/public/v1").Name("public.").Middleware(access.PublicLink{}, access.ThrottleVisitors{}).
+		Group(func(route *routing.Router) {
+			route.Get("/dashboards/{token}", outside.Dashboard).Name("dashboards.show")
+			route.Get("/dashboards/{token}/widgets/{ulid}/render", outside.Render).Name("widgets.render")
+		})
 }
 
 // directories holds SCIM. Identity providers call it, and they expect the shapes of the

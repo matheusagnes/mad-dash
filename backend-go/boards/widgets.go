@@ -78,35 +78,73 @@ func SaveWidget(ctx context.Context, w, edited *models.Widget) error {
 // The published versions keep it.
 func DeleteWidget(ctx context.Context, may *permissions.Permissions, w *models.Widget) error {
 	return db.Transaction(ctx, func(ctx context.Context) error {
-		// A layout holds the ULID as text, so the database can find the few that matter.
-		holding, err := tenant.WithTrash[models.Dashboard](ctx).WhereRaw("CAST(layout_json AS TEXT) LIKE ?", "%"+w.ULID+"%").LockForUpdate().Get(ctx)
+		err := TakeOut(ctx, w.ULID, func(board *models.Dashboard) error {
+			if may.EditContent(permissions.Place{Collection: board.CollectionID}) {
+				return nil
+			}
+
+			return api.Fail(http.StatusForbidden, api.AuthForbidden, "This widget is on a dashboard that you may not change.",
+				map[string]string{"requiredPermission": "edit"})
+		})
 		if err != nil {
 			return err
-		}
-		for i := range holding {
-			board := &holding[i]
-			layout, err := layoutOf(board.Layout)
-			if err != nil {
-				return fmt.Errorf("the dashboard %d: %w", board.ID, err)
-			}
-			if !layout.Remove(w.ULID) {
-				continue
-			}
-			if !may.EditContent(permissions.Place{Collection: board.CollectionID}) {
-				return api.Fail(http.StatusForbidden, api.AuthForbidden, "This widget is on a dashboard that you may not change.",
-					map[string]string{"requiredPermission": "edit"})
-			}
-			stored, err := json.Marshal(layout)
-			if err != nil {
-				return err
-			}
-			if err := model.Update(ctx, board, db.Values{"layout_json": string(stored), "draft_updated_at": date.Now(ctx)}); err != nil {
-				return err
-			}
 		}
 
 		return model.Update(ctx, w, db.Values{"deleted_at": date.Now(ctx), "deleted_by": tenant.Author(ctx)})
 	})
+}
+
+// TakeOut takes a widget out of the drafts, those in the trash too. Allow is asked about
+// each dashboard before it changes, and may be nil. It has to run in a transaction.
+func TakeOut(ctx context.Context, ulid string, allow func(*models.Dashboard) error) error {
+	// A layout holds the ULID as text, so the database can find the few that matter.
+	holding, err := tenant.WithTrash[models.Dashboard](ctx).WhereRaw("CAST(layout_json AS TEXT) LIKE ?", "%"+ulid+"%").LockForUpdate().Get(ctx)
+	if err != nil {
+		return err
+	}
+	for i := range holding {
+		board := &holding[i]
+		layout, err := layoutOf(board.Layout)
+		if err != nil {
+			return fmt.Errorf("the dashboard %d: %w", board.ID, err)
+		}
+		if !layout.Remove(ulid) {
+			continue
+		}
+		if allow != nil {
+			if err := allow(board); err != nil {
+				return err
+			}
+		}
+		stored, err := json.Marshal(layout)
+		if err != nil {
+			return err
+		}
+		if err := model.Update(ctx, board, db.Values{"layout_json": string(stored), "draft_updated_at": date.Now(ctx)}); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// InTrash counts the widgets of a draft that are in the trash. The dashboard may be there
+// too.
+func InTrash(ctx context.Context, dashboard int64) (int, error) {
+	board, err := tenant.WithTrash[models.Dashboard](ctx).WhereEq("id", dashboard).First(ctx)
+	if err != nil {
+		return 0, err
+	}
+	layout, err := layoutOf(board.Layout)
+	if err != nil {
+		return 0, err
+	}
+	shown := layout.Widgets()
+	if len(shown) == 0 {
+		return 0, nil
+	}
+
+	return tenant.WithTrash[models.Widget](ctx).WhereIn("ulid", shown).WhereNotNull("deleted_at").Count(ctx)
 }
 
 func specOf(kind, stored string) (*widget.Spec, error) {

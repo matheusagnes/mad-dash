@@ -119,6 +119,7 @@ type Request struct {
 	Access    dashboard.Access
 	Sent      dashboard.Sent
 	Origin    string // for the history of queries: render, preview, embed or public
+	EmbedJTI  string // for it too
 	Fresh     bool   // with the numbers of now
 }
 
@@ -174,7 +175,7 @@ func (c *Card) Draw(ctx context.Context, request *Request) (*Drawing, error) {
 	if !request.Access.Studio {
 		d.emit = dashboard.EmitOutside(c.Spec.Display.Drill, d.emit, request.Board.Filters)
 	}
-	d.origin.Name = request.Origin
+	d.origin.Name, d.origin.EmbedJTI = request.Origin, request.EmbedJTI
 	if c.Widget.ID != 0 {
 		d.origin.WidgetID = &c.Widget.ID
 	}

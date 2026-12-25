@@ -1,0 +1,119 @@
+package boards
+
+import (
+	"fmt"
+	"slices"
+
+	"app/engine/dashboard"
+	"app/engine/model"
+	"app/models"
+	"app/permissions"
+	"app/semantic"
+)
+
+// Published tells what a version says of itself, with nothing about how its numbers are
+// made. It is for who has no account.
+type Published struct {
+	Name        string
+	Description *string
+	Number      int64
+	Widgets     []PublishedWidget // in the order of the layout
+}
+
+type PublishedWidget struct {
+	ULID string `json:"ulid"`
+	Name string `json:"name"`
+	Kind string `json:"kind"`
+}
+
+// Published is only for a document that is a version.
+func (d *Document) Published() Published {
+	published := Published{d.version.Dashboard.Name, d.version.Dashboard.Description, d.number, []PublishedWidget{}}
+	for _, ulid := range d.Layout.Widgets() {
+		if frozen := d.version.Widgets[ulid]; frozen != nil {
+			published.Widgets = append(published.Widgets, PublishedWidget{ulid, frozen.Name, frozen.Kind})
+		}
+	}
+
+	return published
+}
+
+// Has tells whether a widget is on the dashboard.
+func (d *Document) Has(ulid string) bool { return slices.Contains(d.Layout.Widgets(), ulid) }
+
+// Sources are the ULIDs of every data source that a version reads. It is not complete when
+// some widget does not say which is its own.
+func (d *Document) Sources() (ulids []string, complete bool) {
+	complete = len(d.Frozen()) == len(d.version.Widgets)
+	for _, ulid := range d.Layout.Widgets() {
+		complete = complete && d.version.Widgets[ulid] != nil
+	}
+	for _, frozen := range d.Frozen() {
+		if frozen.Source == nil || *frozen.Source == "" {
+			complete = false
+		} else if !slices.Contains(ulids, *frozen.Source) {
+			ulids = append(ulids, *frozen.Source)
+		}
+	}
+
+	return ulids, complete
+}
+
+// Reached is what the filters of a version can touch in each widget. It looks for nothing
+// that is not in the version.
+func (d *Document) Reached() (map[string]dashboard.Widget, error) {
+	reached := map[string]dashboard.Widget{}
+	err := d.eachCard(func(ulid string, card *Card) { reached[ulid] = card.reach() })
+
+	return reached, err
+}
+
+// TextParams are the names of the parameters of each widget that take a text.
+func (d *Document) TextParams() (map[string][]string, error) {
+	names := map[string][]string{}
+	err := d.eachCard(func(ulid string, card *Card) {
+		add := func(name string, kind model.FieldType) {
+			if kind == model.String && !slices.Contains(names[ulid], name) {
+				names[ulid] = append(names[ulid], name)
+			}
+		}
+		for _, param := range card.Spec.Params {
+			add(param.Name, param.Type)
+		}
+		if card.Model != nil {
+			for _, param := range card.Model.Definition().Params {
+				add(param.Name, param.Type)
+			}
+		}
+	})
+
+	return names, err
+}
+
+func (d *Document) eachCard(see func(ulid string, card *Card)) error {
+	for _, frozen := range d.Frozen() {
+		card := Card{Kind: frozen.Kind}
+		var err error
+		if frozen.Dataset != nil {
+			if frozen.Definition == nil {
+				return fmt.Errorf("the model %s is not in the version", *frozen.Dataset)
+			}
+			if card.Model, err = semantic.Open(&models.Dataset{Definition: string(frozen.Definition)}); err != nil {
+				return err
+			}
+		}
+		if card.Spec, err = specOf(string(frozen.Kind), string(d.version.Widgets[frozen.Widget].Spec)); err != nil {
+			return err
+		}
+		see(frozen.Widget, &card)
+	}
+
+	return nil
+}
+
+// Seen tells whether the member may see the widget and the numbers. The source of a
+// published widget may not be the one it has now.
+func (c *Card) Seen(may *permissions.Permissions) bool {
+	return may.SeeContent(permissions.Place{Collection: c.Widget.CollectionID, Source: &c.Widget.DataSourceID}) &&
+		(c.Source == nil || may.See(models.DataSourceSubject, c.Source.ID))
+}

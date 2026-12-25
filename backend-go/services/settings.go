@@ -3,6 +3,7 @@ package services
 import (
 	"cmp"
 	"net/url"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -12,6 +13,8 @@ import (
 
 	"app/catalog"
 	"app/engine/block"
+	"app/engine/kit"
+	"app/engine/lineage"
 	"app/engine/model"
 	"app/engine/network"
 	"app/oidc"
@@ -53,6 +56,9 @@ type Settings struct {
 	ImportRows      int          // MD_TIMELINES_IMPORT_MAX_ROWS
 	BrowseRows      int          // MD_BROWSE_PAGE_SIZE, tables in a page of "Explore data"
 	Probe           catalog.Limits
+	TrashAge        time.Duration // MD_TRASH_RETENTION_DAYS, until what was deleted is erased
+	Xray            kit.XrayLimits
+	Lineage         lineage.Limits
 	CopyAge         time.Duration // MD_MATERIALIZE_MAX_AGE_S, for how long the copy of a model answers
 
 	// For how long an answer is given again when nobody chose, at most, and when there is
@@ -60,6 +66,7 @@ type Settings struct {
 	CacheAge, CacheMaxAge, CacheScheduledAge time.Duration // MD_CACHE_TTL, MD_CACHE_MAX_TTL, MD_CACHE_SCHEDULED_TTL
 
 	Usage UsageSettings
+	Embed EmbedSettings
 }
 
 // UsageSettings are about counting what people look at.
@@ -67,6 +74,16 @@ type UsageSettings struct {
 	Enabled bool          // MD_USAGE_ENABLED
 	Renders float64       // MD_USAGE_SAMPLE_RENDERS, the part of the renders that is counted
 	Window  time.Duration // MD_USAGE_VIEW_DEDUPE_S, in which the same person opens a dashboard once
+}
+
+// EmbedSettings are for the dashboards inside of other sites.
+type EmbedSettings struct {
+	Secret         string        // MD_EMBED_SECRET, or empty to use one that comes from APP_KEY
+	PreviousSecret string        // MD_EMBED_PREVIOUS_SECRET, which still works while it is being replaced
+	TTL            time.Duration // MD_EMBED_TTL, of a token that does not say how long it lasts
+	MaxTTL         time.Duration // MD_EMBED_MAX_TTL
+	Origins        []string      // MD_EMBED_ALLOWED_ORIGINS, for the dashboards that have none of their own
+	AI             bool          // MD_AI_EMBED_ENABLED
 }
 
 func settings(env *config.Env) Settings {
@@ -115,6 +132,22 @@ func settings(env *config.Env) Settings {
 			ForeignValues:  env.Int("MD_METADATA_FK_MAX_VALUES", 200),
 			ForeignTargets: env.Int("MD_METADATA_FK_MAX_TARGETS", 8),
 		},
+		TrashAge: time.Duration(max(1, env.Int("MD_TRASH_RETENTION_DAYS", 30))) * 24 * time.Hour,
+		Xray: kit.XrayLimits{
+			Cards:         env.Int("MD_XRAY_MAX_WIDGETS", 8),
+			Measures:      env.Int("MD_XRAY_MAX_MEASURES", 3),
+			TimeSeries:    env.Int("MD_XRAY_MAX_TIME_SERIES", 2),
+			Breakdowns:    env.Int("MD_XRAY_MAX_BREAKDOWNS", 3),
+			BreakdownRows: env.Int("MD_XRAY_BREAKDOWN_ROWS", 10),
+			SampleRows:    env.Int("MD_XRAY_SAMPLE_ROWS", 50),
+			Distinct:      int64(env.Int("MD_XRAY_MAX_DIMENSION_CARDINALITY", 50)),
+		},
+		Lineage: lineage.Limits{
+			Objects:  env.Int("MD_LINEAGE_MAX_OBJECTS", 2000),
+			Depth:    env.Int("MD_LINEAGE_MAX_DEPTH", 8),
+			Nodes:    env.Int("MD_LINEAGE_MAX_NODES", 400),
+			Overview: env.Int("MD_LINEAGE_OVERVIEW_NODES", 800),
+		},
 		CopyAge:    time.Duration(env.Int("MD_MATERIALIZE_MAX_AGE_S", 86400)) * time.Second,
 		RenderRows: env.Int("MD_RENDER_ROWS", 1000),
 		Pivot: block.Limits{
@@ -125,6 +158,12 @@ func settings(env *config.Env) Settings {
 		CacheMaxAge:       seconds(env, "MD_CACHE_MAX_TTL", 3600),
 		CacheScheduledAge: seconds(env, "MD_CACHE_SCHEDULED_TTL", 86400),
 
+		Embed: EmbedSettings{
+			Secret: env.String("MD_EMBED_SECRET"), PreviousSecret: env.String("MD_EMBED_PREVIOUS_SECRET"),
+			TTL: seconds(env, "MD_EMBED_TTL", 600), MaxTTL: seconds(env, "MD_EMBED_MAX_TTL", 86400),
+			Origins: strings.FieldsFunc(env.String("MD_EMBED_ALLOWED_ORIGINS"), func(r rune) bool { return r == ',' || r == ' ' }),
+			AI:      env.Bool("MD_AI_EMBED_ENABLED", true),
+		},
 		Usage: UsageSettings{
 			Enabled: env.Bool("MD_USAGE_ENABLED", true),
 			Renders: env.Value("MD_USAGE_SAMPLE_RENDERS", 1.0, func(text string) (float64, error) { return strconv.ParseFloat(text, 64) }),
@@ -159,6 +198,7 @@ func sourceSettings(env *config.Env, database config.Database) sources.Settings 
 		ExposeDriverErrors: env.Bool("MD_EXPOSE_DRIVER_ERRORS", true),
 		AllowSQLite:        env.Bool("MD_ALLOW_SQLITE", true),
 		SQLiteRoot:         env.String("MD_SQLITE_ROOT"),
+		Uploads:            filepath.Join(cmp.Or(env.String("MD_SQLITE_ROOT"), "storage/app/mad-dash"), "uploads"),
 		BlockPrivate:       env.Bool("MD_BLOCK_PRIVATE_NETWORKS", false),
 		BigQueryMaxBytes:   int64(env.Int("MD_BIGQUERY_MAX_BYTES_BILLED", 20<<30)),
 		Own:                own(database),

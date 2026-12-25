@@ -83,7 +83,7 @@ func store(dataset *models.Dataset, checked enginemodel.Definition) error {
 func Create(ctx context.Context, dataset *models.Dataset) error {
 	dataset.Status = "draft"
 
-	return tenant.CreateWithSlug(ctx, "datasets", dataset.Name, "dataset", func(slug string) error {
+	return tenant.CreateWithSlug(ctx, "datasets", dataset.Name, "dataset", func(ctx context.Context, slug string) error {
 		dataset.Slug = slug
 
 		return insert(ctx, dataset)

@@ -24,6 +24,7 @@ import (
 type Origin struct {
 	Name                             string // preview, widget, test…
 	WidgetID, DashboardID, DatasetID *int64
+	EmbedJTI                         string // of the token that a visitor came with
 }
 
 // Question is SQL somebody typed. Its :names take their values from Values, and one
@@ -165,6 +166,9 @@ func (d *Databases) record(ctx context.Context, source *models.DataSource, run m
 	ctx = context.WithoutCancel(ctx) // whoever gave up still ran it
 	run.DataSourceID, run.Source, run.Status = source.ID, origin.Name, "ok"
 	run.WidgetID, run.DashboardID, run.DatasetID = origin.WidgetID, origin.DashboardID, origin.DatasetID
+	if origin.EmbedJTI != "" {
+		run.EmbedJTI = &origin.EmbedJTI
+	}
 	if user := tenant.UserID(ctx); user != 0 {
 		run.UserID = &user
 	}

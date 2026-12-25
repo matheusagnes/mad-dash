@@ -41,6 +41,8 @@ The rewrite of `../backend` (PHP), in progress. Plan and reasons:
 - `boards/`: widgets and dashboards: saving, publishing and drawing them. What a reader gets
   comes from the published version, layout, filters and widgets alike.
 - `content/`: what every kind of content has: lists, collections, stars, pins and badges.
+- `trash/`: what was deleted, bringing it back and erasing it. Something that may be deleted
+  goes in its list of kinds, and what it would break when erased in its notes.
 - `usage/`: counts what people look at.
 - `timelines/`: the events that explain a chart, and who may see them.
 - `oidc/`: signing in at the provider of the whole installation.

@@ -25,7 +25,7 @@ func Create(ctx context.Context, board *models.Dashboard) error {
 		}
 	}
 
-	return tenant.CreateWithSlug(ctx, "dashboards", board.Name, "dashboard", func(slug string) error {
+	return tenant.CreateWithSlug(ctx, "dashboards", board.Name, "dashboard", func(ctx context.Context, slug string) error {
 		board.Slug = slug
 
 		return tenant.Create(ctx, board)

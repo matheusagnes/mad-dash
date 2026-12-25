@@ -17,15 +17,18 @@ import (
 	"app/handlers/groups"
 	"app/handlers/health"
 	"app/handlers/invitations"
+	"app/handlers/lineage"
 	"app/handlers/members"
 	"app/handlers/metadata"
 	"app/handlers/organizations"
 	"app/handlers/rowpolicies"
+	"app/handlers/search"
 	"app/handlers/semanticcode"
 	"app/handlers/signon"
 	"app/handlers/snippets"
 	"app/handlers/sso"
 	"app/handlers/timelines"
+	"app/handlers/trash"
 	"app/handlers/widgets"
 	"app/models"
 	"app/tokens"
@@ -104,9 +107,13 @@ func connections(route *routing.Router) {
 		queries.Get("/tables/profile", browse.Profile).Name("tables.profile")
 		route.Middleware(access.ThrottleSearches{}).Get("/tables", browse.Tables).Name("tables")
 		editor.Post("/models", datasets.StoreFromTable).Name("models.store")
-		editor.Get("/business-kits/fields", browse.KitFields).Name("business-kits.fields")
-		editor.Post("/business-kits/preview", browse.PreviewKit).Name("business-kits.preview")
-		route.Get("/xray/{ulid}", browse.Xray).Name("xray.show")
+		editor.Get("/business-kits/fields", dashboards.KitFields).Name("business-kits.fields")
+		editor.Post("/business-kits/preview", dashboards.PreviewKit).Name("business-kits.preview")
+		builder := route.Middleware(access.ThrottleQueries{}, access.Role{Minimum: models.Editor})
+		builder.Post("/business-kits", dashboards.StoreKit).Name("business-kits.store")
+		builder.Post("/xray", dashboards.StoreXray).Name("xray.store")
+		route.Get("/xray/{ulid}", dashboards.ShowXray).Name("xray.show")
+		editor.Delete("/xray/{ulid}", dashboards.DestroyXray).Name("xray.destroy")
 	})
 	route.Prefix("/metadata/datasources/{ulid}").Name("metadata.").Group(func(route *routing.Router) {
 		admin := route.Middleware(access.Role{Minimum: models.Admin})
@@ -136,6 +143,14 @@ func connections(route *routing.Router) {
 
 // boards holds the routes about what people look at.
 func boards(route *routing.Router) {
+	route.Middleware(access.ThrottleSearches{}).Get("/search", search.Index).Name("search")
+	route.Prefix("/lineage").Name("lineage.").Group(func(route *routing.Router) {
+		route.Get("/graph", lineage.Show).Name("graph")
+		route.Get("/impact", lineage.Impact).Name("impact")
+		route.Get("/counts", lineage.Counts).Name("counts")
+		route.Get("/overview", lineage.Overview).Name("overview")
+		route.Get("/datasets/{ulid}/usage", lineage.Usage).Name("datasets.usage")
+	})
 	route.Prefix("/collections").Name("collections.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Role{Minimum: models.Editor})
 		route.Get("/", collections.Index).Name("index")
@@ -169,6 +184,17 @@ func boards(route *routing.Router) {
 		editor.Post("/{ulid}/versions/{version}/rollback", dashboards.Rollback).Name("versions.rollback")
 		route.Get("/{ulid}/share", dashboards.ShowShare).Name("share.show")
 		editor.Put("/{ulid}/share", dashboards.UpdateShare).Name("share.update")
+		route.Get("/{ulid}/public-link", dashboards.ShowLink).Name("public-link.show")
+		editor.Post("/{ulid}/public-link", dashboards.StoreLink).Name("public-link.store")
+		editor.Delete("/{ulid}/public-link", dashboards.DestroyLink).Name("public-link.destroy")
+		editor.Get("/{ulid}/integration", dashboards.ShowIntegration).Name("integration")
+		issuer := route.Middleware(access.ThrottleQueries{}, access.Role{Minimum: models.Editor})
+		issuer.Post("/{ulid}/embed-token", dashboards.StoreToken).Name("embed-token")
+		issuer.Post("/{ulid}/integration-preview", dashboards.StorePreview).Name("integration-preview")
+	})
+	route.Prefix("/embed-tokens").Name("embed-tokens.").Middleware(access.Role{Minimum: models.Editor}).Group(func(route *routing.Router) {
+		route.Get("/", dashboards.IndexTokens).Name("index")
+		route.Delete("/{jti}", dashboards.DestroyToken).Name("destroy")
 	})
 	route.Prefix("/timelines").Name("timelines.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Role{Minimum: models.Editor})
@@ -182,6 +208,12 @@ func boards(route *routing.Router) {
 		editor.Delete("/{ulid}", timelines.Destroy).Name("destroy")
 		editor.Post("/{ulid}/events", timelines.StoreEvent).Name("events.store")
 		route.Middleware(access.ThrottleQueries{}, access.Role{Minimum: models.Editor}).Post("/{ulid}/import", timelines.Import).Name("events.import")
+	})
+	route.Prefix("/trash").Name("trash.").Group(func(route *routing.Router) {
+		route.Get("/", trash.Index).Name("index")
+		// Each kind takes the role that deleting it does.
+		route.Post("/{type}/{ulid}/restore", trash.Restore).Name("restore")
+		route.Middleware(access.Role{Minimum: models.Admin}).Delete("/{type}/{ulid}", trash.Destroy).Name("destroy")
 	})
 	route.Prefix("/governance").Name("governance.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Role{Minimum: models.Editor})
@@ -249,6 +281,8 @@ func inside(route *routing.Router) {
 
 		admin.Get("/current/invitations", invitations.Index).Name("invitations.index")
 		admin.Delete("/current/invitations/{ulid}", invitations.Destroy).Name("invitations.destroy")
+
+		admin.Get("/current/data-access-inventory", rowpolicies.Inventory).Name("data-access-inventory")
 
 		admin.Get("/current/groups", groups.Index).Name("groups.index")
 		admin.Post("/current/groups", groups.Store).Name("groups.store")

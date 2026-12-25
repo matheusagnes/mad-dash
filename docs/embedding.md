@@ -59,9 +59,9 @@ curl -X POST https://your-mad-dash.example.com/api/v1/dashboards/01j8.../embed-t
 |---|---|
 | `ttl` | Token lifetime in seconds (min 60; default `MD_EMBED_TTL` = 600; clamped to `MD_EMBED_MAX_TTL` = 86400) |
 | `subject` | Free-form audit label (who this token was minted for); lands in the `eu` claim and the token ledger |
-| `params` | **Locked parameters** — key/scalar pairs the iframe cannot override. Every relevant widget must bind the key through a published [dashboard binding](dashboard-filters.md) or declare and use the corresponding query parameter condition. Mapped filter names and SQL destination names are both supported. `{"customer_id": 42}` isolates customer 42 only when the published queries actually use that condition; the token does not restrict a card with no corresponding binding/condition |
+| `params` | **Locked parameters** — key/scalar pairs the iframe cannot override. Every relevant widget must bind the key through a published [dashboard binding](dashboard-filters.md) or declare and use the corresponding query parameter condition. Mapped filter names and SQL destination names are both supported. `{"customer_id": 42}` isolates customer 42 only when the published queries actually use that condition; the token does not restrict a card with no corresponding binding/condition. A name that no published card uses is refused with `422 validation.failed`, because locking it would protect nothing |
 | `allow` | Param keys the embedded viewer *may* set at request time (e.g. an interactive date filter). Anything not listed is read-only in the interface and dropped from requests; locked `params` always win last |
-| `latest` | `false` (default): pin the token to the currently published version — publishing later does **not** move existing embeds. `true`: follow the published pointer |
+| `latest` | `false` (default): pin the token to the currently published version — publishing later does **not** move existing embeds. `true`: follow the published pointer. If a later version stops using one of the locked `params`, the token stops working instead of showing everything |
 | `ai` | `false` (default): the [embedded assistant](#the-embedded-assistant) is off for this token. `true`: this viewer may ask questions about the dashboard, within the same locked `params`. Costs your organization's LLM credits — see the cost section below |
 
 Response (`201`):
@@ -374,11 +374,13 @@ and bindings that failed.
   renders (unless minted with `latest: true`), so published numbers can't change under
   a viewer mid-session.
 - **Revocation** — every token has a `jti` ledger row. `DELETE
-  /api/v1/embed-tokens/{jti}` revokes immediately (verification cache is busted);
-  `GET /api/v1/embed-tokens` lists active tokens. Republishing-sensitive changes can
-  bulk-revoke a dashboard's tokens.
-- **Secret rotation via `kid`** — tokens are signed with `MD_EMBED_SECRET` (its own
-  secret, never `APP_KEY`); a `kid` header identifies the signing key. To rotate: move
+  /api/v1/embed-tokens/{jti}` takes effect in the next request, on every server;
+  `GET /api/v1/embed-tokens` lists the active tokens of the dashboards you can open.
+- **Nobody shares what they cannot see** — a token or a public link is only made by an
+  editor of the dashboard who can open every card in its published version, with the
+  model and the connection behind it.
+- **Secret rotation via `kid`** — tokens are signed with `MD_EMBED_SECRET`, or with a
+  secret derived from `APP_KEY` while it is not set; a `kid` header identifies the signing key. To rotate: move
   the old value to `MD_EMBED_PREVIOUS_SECRET`, set a new `MD_EMBED_SECRET`, and old
   tokens keep verifying while they drain; clear the previous secret afterwards.
 - **Undifferentiated failures** — expired, forged, revoked and unknown tokens all

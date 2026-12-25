@@ -68,7 +68,6 @@ func Preview(r *web.Request) *web.Response {
 // Render draws a widget by itself, or as it is on a dashboard with the values of its
 // filters.
 func Render(r *web.Request) *web.Response {
-	began := date.Now(r)
 	may, err := permissions.Of(r)
 	if err != nil {
 		return web.Fail(err)
@@ -85,20 +84,47 @@ func Render(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+
+	type shown struct {
+		boards.PublishedWidget
+		Permissions models.Abilities `json:"permissions"`
+	}
+
+	return Answer(r, data, card, &request, usage.Studio,
+		shown{named(card), models.Abilities{Edit: may.EditContent(place(card.Widget))}},
+		func(ulid string) (bool, error) {
+			return content.Query[models.Dashboard](r, may).WhereEq("ulid", ulid).WhereNotNull("published_version_id").Exists(r)
+		})
+}
+
+func named(card *boards.Card) boards.PublishedWidget {
+	return boards.PublishedWidget{ULID: card.Widget.ULID, Name: card.Name, Kind: string(card.Kind)}
+}
+
+// AnswerOutside is Answer to somebody without an account, whom a click takes nowhere.
+func AnswerOutside(r *web.Request, data input.Data, card *boards.Card, request *boards.Request, reader usage.Reader) *web.Response {
+	return Answer(r, data, card, request, reader, named(card), func(string) (bool, error) { return false, nil })
+}
+
+// Answer draws a card with the values that came in the request. The function open tells
+// whether the person may open another dashboard.
+func Answer(r *web.Request, data input.Data, card *boards.Card, request *boards.Request, reader usage.Reader,
+	shown any, open func(ulid string) (bool, error),
+) *web.Response {
+	began := date.Now(r)
+	var err error
 	if request.Sent.Params, err = values(data, "params"); err != nil {
 		return web.Fail(err)
 	}
 	if request.Sent.Filters, err = values(data, "filters"); err != nil {
 		return web.Fail(err)
 	}
-	drawing, err := card.Draw(r, &request)
+	drawing, err := card.Draw(r, request)
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	click, warnings, err := dashboard.OnClick(card.Spec.Display.Drill, drawing.Emit, request.Board.Filters, func(ulid string) (bool, error) {
-		return content.Query[models.Dashboard](r, may).WhereEq("ulid", ulid).WhereNotNull("published_version_id").Exists(r)
-	})
+	click, warnings, err := dashboard.OnClick(card.Spec.Display.Drill, drawing.Emit, request.Board.Filters, open)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -111,23 +137,13 @@ func Render(r *web.Request) *web.Response {
 	if written := card.Spec.Display.Style.ReaderNotes; written != nil {
 		notes = *written
 	}
-	usage.Rendered(r, card.Widget, request.Dashboard, models.StudioChannel, drawing.Meta.Cache == "hit", date.Now(r).Sub(began))
-
-	type shown struct {
-		ULID        string           `json:"ulid"`
-		Name        string           `json:"name"`
-		Kind        widget.Kind      `json:"kind"`
-		Permissions models.Abilities `json:"permissions"`
-	}
+	usage.Rendered(r, card.Widget, request.Dashboard, reader, drawing.Meta.Cache == "hit", date.Now(r).Sub(began))
 
 	return api.WithMeta(struct {
-		Widget  shown       `json:"widget"`
+		Widget  any         `json:"widget"`
 		Block   block.Block `json:"block"`
 		Columns any         `json:"columns"`
-	}{
-		shown{card.Widget.ULID, card.Name, card.Kind, models.Abilities{Edit: may.EditContent(place(card.Widget))}},
-		drawing.Block, drawing.Columns,
-	}, struct {
+	}{shown, drawing.Block, drawing.Columns}, struct {
 		boards.Meta
 		Drill       *dashboard.Click   `json:"drill,omitzero"`
 		ReaderNotes widget.ReaderNotes `json:"readerNotes"`
@@ -157,8 +173,7 @@ func placed(ctx context.Context, may *permissions.Permissions, request *boards.R
 	request.Dashboard, request.Board = shown, document.Board
 	card, err := document.Card(ctx, ulid)
 	if card != nil {
-		// The source of a published widget may not be the one it has now.
-		if !may.SeeContent(place(card.Widget)) || card.Source != nil && !may.See(models.DataSourceSubject, card.Source.ID) {
+		if !card.Seen(may) {
 			return nil, api.Fail(http.StatusForbidden, api.AuthForbidden, "You do not have access to this content.")
 		}
 	}

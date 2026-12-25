@@ -1,6 +1,7 @@
 package input
 
 import (
+	"maps"
 	"strconv"
 	"strings"
 
@@ -91,6 +92,13 @@ func (d Data) Strings(path string) []string {
 	}
 
 	return out
+}
+
+// Map returns the values of an object by their names.
+func (d Data) Map(path string) map[string]any {
+	value, _ := d.Get(path)
+
+	return maps.Collect(phpjson.Entries(value))
 }
 
 func step(value any, key string) (any, bool) {

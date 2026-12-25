@@ -40,12 +40,12 @@ func TestPHPReceivesTheRequestAsItWasSent(t *testing.T) {
 	rand.Read(large)
 
 	for name, request := range map[string]struct{ method, path, contentType, body string }{
-		"untrimmed json":  {"POST", "/api/v1/datasources/1/row-policy?x=%2F&x=a+b", "application/json", `{"key":"  spaced ","empty":"","big":1.0e+25}`},
-		"spoofed method":  {"POST", "/api/v1/nowhere", "application/x-www-form-urlencoded", "_method=DELETE&name=+x+"},
-		"encoded path":    {"DELETE", "/api/v1/files/a%2Fb/..%2Fc", "", ""},
-		"embed preflight": {"OPTIONS", "/api/embed/v1/widgets/1", "", ""},
-		"large upload":    {"POST", "/api/v1/uploads/csv", "multipart/form-data; boundary=x", string(large)},
-		"root":            {"GET", "/", "", ""},
+		"untrimmed json": {"POST", "/api/v1/datasources/1/row-policy?x=%2F&x=a+b", "application/json", `{"key":"  spaced ","empty":"","big":1.0e+25}`},
+		"spoofed method": {"POST", "/api/v1/nowhere", "application/x-www-form-urlencoded", "_method=DELETE&name=+x+"},
+		"encoded path":   {"DELETE", "/api/v1/files/a%2Fb/..%2Fc", "", ""},
+		"options":        {"OPTIONS", "/api/v1/nowhere", "", ""},
+		"large upload":   {"POST", "/api/v1/uploads/csv", "multipart/form-data; boundary=x", string(large)},
+		"root":           {"GET", "/", "", ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			server := front(t, func(w http.ResponseWriter, r *http.Request) {

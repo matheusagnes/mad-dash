@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -127,18 +128,23 @@ var (
 	spoken = regexp.MustCompile(`"(driverMessage|error)":\s*"(?:[^"\\]|\\.)*"`)
 	sqlite = regexp.MustCompile(`\b3\.\d\d\.\d+\b`)
 	// A table of a model without a schema has no key for it, which gives another hash.
-	hashed   = regexp.MustCompile(`"(definition_hash|specHash|spec_hash|contentHash|content_hash)":"\w+"`)
+	hashed = regexp.MustCompile(`"(definition_hash|specHash|spec_hash|contentHash|content_hash)":"\w+"`)
+	// News: whether to show the button.
+	discard  = regexp.MustCompile(`"canDiscard":\w+,`)
 	noSchema = regexp.MustCompile(`,?\\?"schema\\?":null`)
 	printed  = regexp.MustCompile(`"fingerprint":"[0-9a-f]+"`) // of the contents, not of when they changed
 	limited  = regexp.MustCompile(`\\nLIMIT (\d+)"`)
-	twice    = regexp.MustCompile(`LIMIT (\d+) limit (\d+)"`)
-	wrapped  = regexp.MustCompile(`SELECT \* FROM \((.*?)\\n\) AS __md LIMIT (\d+)`)
+	// PHP did not tell on which dashboard a visitor saw a card.
+	onBoard = regexp.MustCompile(`\\"dashboardId\\":\\"[^"]*\\",(\\"(?:jti|linkId)\\")`)
+	twice   = regexp.MustCompile(`LIMIT (\d+) limit (\d+)"`)
+	wrapped = regexp.MustCompile(`SELECT \* FROM \((.*?)\\n\) AS __md LIMIT (\d+)`)
 	// PHP wrote an object with nothing in it as a list, and kept what a widget does not say.
 	empty    = regexp.MustCompile(`"(readerNotes|datasets)":\[\]`)
-	unsaid   = regexp.MustCompile(`\\*"(?:default\\*":null|filters\\*":\[\]|orderBy\\*":\[\]|params\\*":\[\]|compact\\*":false|style\\*":(?:\{\}|\[\])),|,?\\*"(?:default\\*":null|filters\\*":\[\]|orderBy\\*":\[\]|params\\*":\[\]|compact\\*":false|style\\*":(?:\{\}|\[\]))`)
+	unsaid   = regexp.MustCompile(`\\*"(?:default\\*":null|filters\\*":\[\]|orderBy\\*":\[\]|params\\*":\[\]|map\\*":\[\]|compact\\*":false|style\\*":(?:\{\}|\[\])),|,?\\*"(?:default\\*":null|filters\\*":\[\]|orderBy\\*":\[\]|params\\*":\[\]|map\\*":\[\]|compact\\*":false|style\\*":(?:\{\}|\[\]))`)
 	explicit = regexp.MustCompile(`"kind":"widget",`)
 	// It left out the bars and slices without a label, with their values.
 	unlabeled = regexp.MustCompile(`\{"label":"","value":[^}]*\},|,?\{"label":"","value":[^}]*\}`)
+	placed    = regexp.MustCompile(`"widgets":\[(\{"kind":"\w+","name":"[^"]*","ulid":"\w+"\},?)+\]`)
 	moment    = regexp.MustCompile(`\d{4}-\d\d-\d\d[ T]\d\d:\d\d:\d\d`)
 )
 
@@ -146,6 +152,13 @@ var (
 func (c *recorded) comparable(text string) string {
 	known := string(c.Before)
 	seen := map[string]int{}
+	// PHP gave the widgets of a public page in the order that the database read them.
+	text = placed.ReplaceAllStringFunc(text, func(value string) string {
+		widgets := strings.SplitAfter(strings.TrimSuffix(strings.TrimPrefix(value, `"widgets":[`), "]")+",", "},")
+		slices.Sort(widgets)
+
+		return `"widgets":[` + strings.Join(widgets, "") + "]"
+	})
 	text = ulid.ReplaceAllStringFunc(text, func(id string) string {
 		if strings.Contains(known, id) {
 			return id
@@ -184,9 +197,13 @@ func (c *recorded) comparable(text string) string {
 		return "<encrypted>"
 	})
 	text = noSchema.ReplaceAllString(text, "")
+	text = discard.ReplaceAllString(text, "")
 	text = explicit.ReplaceAllString(text, "")
 	text = strings.ReplaceAll(text, `\\/`, "/") // in the JSON inside of a column
 	text = empty.ReplaceAllString(text, `"$1":{}`)
+	text = strings.ReplaceAll(text, `"params_json":"[]"`, `"params_json":"{}"`)
+	text = strings.ReplaceAll(text, `"params":[],"subject"`, `"params":{},"subject"`)
+	text = onBoard.ReplaceAllString(text, `$1`)
 	text = unsaid.ReplaceAllString(text, "")
 	text = unlabeled.ReplaceAllString(text, "")
 	text = spoken.ReplaceAllString(text, `"$1":"<driver>"`)

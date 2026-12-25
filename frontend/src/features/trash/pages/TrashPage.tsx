@@ -305,9 +305,11 @@ export function TrashPage() {
                             when: relativeTime(item.deletedAt, i18n.language),
                           })}
                     </p>
-                    <p className="text-xs text-muted-foreground">
-                      {t('expires', { when: relativeTime(item.expiresAt, i18n.language) })}
-                    </p>
+                    {item.expiresAt !== null && (
+                      <p className="text-xs text-muted-foreground">
+                        {t('expires', { when: relativeTime(item.expiresAt, i18n.language) })}
+                      </p>
+                    )}
                     {item.impact.map((note) => (
                       <p key={note.key} className="mt-1 text-xs text-amber-600 dark:text-amber-400">
                         {noteText(t, note)}

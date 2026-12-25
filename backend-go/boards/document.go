@@ -5,7 +5,9 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
+	"maps"
 	"net/http"
+	"slices"
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
@@ -23,6 +25,7 @@ type Document struct {
 	dashboard.Board
 	Dashboard *models.Dashboard
 	version   *snapshot // nil for the draft
+	number    int64     // of the version
 }
 
 // snapshot is a dashboard as it was published. The access to a data source is not in it:
@@ -91,7 +94,13 @@ func At(board *models.Dashboard, version *models.DashboardVersion) (*Document, e
 		return nil, fmt.Errorf("the version %d of a dashboard: %w", version.ID, err)
 	}
 
-	return documentOf(board, &stored, string(stored.Layout), string(stored.Filters))
+	document, err := documentOf(board, &stored, string(stored.Layout), string(stored.Filters))
+	if err != nil {
+		return nil, err
+	}
+	document.number = version.Version
+
+	return document, nil
 }
 
 func documentOf(board *models.Dashboard, version *snapshot, layout, filters string) (*Document, error) {
@@ -160,6 +169,71 @@ func (d *Document) dataset(ctx context.Context, ulid string) (*models.Dataset, e
 	dataset.DefinitionHash, err = hash(frozen.Definition)
 
 	return &dataset, err
+}
+
+// Frozen is what a version keeps of a widget: where it reads, whatever it reads now.
+type Frozen struct {
+	Widget     string
+	Kind       widget.Kind
+	Source     *string        // its ULID
+	Dataset    *string        // its ULID
+	Definition jsontext.Value // of the model, nil when the version does not have it
+}
+
+// Frozen are the widgets of a version. A draft has none.
+func (d *Document) Frozen() []Frozen {
+	if d.version == nil {
+		return nil
+	}
+	frozen := make([]Frozen, 0, len(d.version.Widgets))
+	for _, ulid := range slices.Sorted(maps.Keys(d.version.Widgets)) {
+		w := d.version.Widgets[ulid]
+		if w == nil {
+			continue
+		}
+		one := Frozen{Widget: ulid, Kind: widget.Kind(w.Kind), Source: w.DataSource, Dataset: w.Dataset}
+		if w.Dataset != nil && d.version.Datasets[*w.Dataset] != nil {
+			one.Definition = d.version.Datasets[*w.Dataset].Definition
+		}
+		frozen = append(frozen, one)
+	}
+
+	return frozen
+}
+
+// Seen are the dashboards as the member finds them: editors their drafts, and the others
+// what is published, which is empty when nothing is.
+func Seen(ctx context.Context, found []models.Dashboard) ([]*Document, error) {
+	seen := make([]*Document, len(found))
+	editor := tenant.Role(ctx).Includes(models.Editor)
+	var published []int64
+	for i := range found {
+		board := &found[i]
+		seen[i] = &Document{Dashboard: board}
+		if editor {
+			var err error
+			if seen[i], err = Draft(board); err != nil {
+				return nil, err
+			}
+		} else if board.PublishedVersionID != nil {
+			published = append(published, *board.PublishedVersionID)
+		}
+	}
+	if published == nil {
+		return seen, nil
+	}
+	versions, err := model.Query[models.DashboardVersion]().WhereIn("id", published).Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for i := range versions {
+		at := slices.IndexFunc(found, func(board models.Dashboard) bool { return board.ID == versions[i].DashboardID })
+		if seen[at], err = At(&found[at], &versions[i]); err != nil {
+			return nil, err
+		}
+	}
+
+	return seen, nil
 }
 
 // Versions are the ones of a dashboard, which the caller found in the organization.

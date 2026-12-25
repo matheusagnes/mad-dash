@@ -1,0 +1,129 @@
+// Package outside answers people without an account, who see one published dashboard.
+package outside
+
+import (
+	"errors"
+	"net/http"
+
+	"go.laravel.com/web"
+
+	"app/api"
+	"app/boards"
+	"app/engine/dashboard"
+	"app/handlers/widgets"
+	"app/input"
+	"app/models"
+	"app/outside"
+	"app/services"
+	"app/tenant"
+	"app/usage"
+)
+
+type shown struct {
+	ULID        string                   `json:"ulid,omitzero"` // not to who has a link
+	Name        string                   `json:"name"`
+	Description *string                  `json:"description"`
+	Version     int64                    `json:"version"`
+	Layout      dashboard.Layout         `json:"layout"`
+	Filters     any                      `json:"filters"`
+	Widgets     []boards.PublishedWidget `json:"widgets"`
+	// These two are the ones of now.
+	RefreshIntervalS *int64 `json:"refreshIntervalS"`
+	// Locale is the language of the organization, or null for the one of the visitor.
+	Locale *string `json:"locale"`
+}
+
+// Dashboard is what the page needs before it asks for each card.
+func Dashboard(r *web.Request) *web.Response {
+	visit := outside.Of(r)
+	document, err := open(r, visit)
+	if err != nil {
+		return web.Fail(err)
+	}
+	published := document.Published()
+	answer := shown{
+		Name: published.Name, Description: published.Description, Version: published.Number,
+		Layout: document.Layout, Filters: document.Filters, Widgets: published.Widgets,
+		RefreshIntervalS: visit.Dashboard.RefreshIntervalS, Locale: tenant.Organization(r).Locale(),
+	}
+	access := visit.Access(document)
+	meta := struct {
+		Allow *[]string `json:"allow,omitzero"`
+		AI    bool      `json:"ai"`
+	}{AI: visit.AI && services.From(r).Settings.Embed.AI}
+	if visit.Channel == models.EmbedChannel {
+		answer.ULID, meta.Allow = visit.Dashboard.ULID, &access.Allowed
+		reached, err := document.Reached()
+		if err != nil {
+			return web.Fail(err)
+		}
+		if answer.Filters, err = document.Shown(reached, access); err != nil {
+			return web.Fail(err)
+		}
+	}
+	usage.Viewed(r, visit.Dashboard, visit.Reader)
+
+	return api.WithMeta(answer, meta)
+}
+
+// Render draws one card.
+func Render(r *web.Request) *web.Response {
+	visit := outside.Of(r)
+	document, err := open(r, visit)
+	if err != nil {
+		return web.Fail(err)
+	}
+	ulid := r.PathValue("ulid")
+	if !document.Has(ulid) {
+		if visit.Channel == models.EmbedChannel {
+			return web.Fail(api.Fail(http.StatusForbidden, api.EmbedWidgetOutOfScope, "The widget is not part of the embedded dashboard."))
+		}
+
+		return web.Fail(api.NotFound())
+	}
+	card, err := document.Card(r, ulid)
+	if err != nil {
+		return web.Fail(err)
+	}
+	data, err := input.Read(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return widgets.AnswerOutside(r, data, card, &boards.Request{
+		Board: document.Board, Dashboard: visit.Dashboard, Access: visit.Access(document), Origin: string(visit.Channel),
+		EmbedJTI: visit.EmbedJTI,
+	}, visit.Reader)
+}
+
+// open hides from who has a link the reasons why there is nothing to see.
+func open(r *web.Request, visit *outside.Visit) (*boards.Document, error) {
+	document, err := visit.Open(r)
+	if _, refused := errors.AsType[*api.Error](err); refused && visit.Channel == models.PublicChannel {
+		return nil, api.NotFound()
+	}
+
+	return document, err
+}
+
+// Preflight is what a browser asks before it sends the token from the page of another
+// site.
+func Preflight(r *web.Request) *web.Response {
+	response := web.NoContent().WithHeader("Vary", "Origin")
+	origin := outside.Origin(r.Header.Get("Origin"))
+	if origin == "" {
+		return response
+	}
+	known, err := outside.Known(r, origin)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if !known {
+		return response
+	}
+
+	return response.WithHeader("Access-Control-Allow-Origin", origin).
+		WithHeader("Access-Control-Allow-Methods", "GET, OPTIONS").
+		WithHeader("Access-Control-Allow-Headers", "Authorization, Content-Type").
+		WithHeader("Access-Control-Max-Age", "600")
+}

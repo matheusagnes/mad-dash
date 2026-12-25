@@ -72,10 +72,10 @@ func Store(r *web.Request) *web.Response {
 		Name: data.String("name"), Description: data.StringOrNil("description"), Color: data.StringOrNil("color"),
 		CreatedBy: tenant.Author(r),
 	}
-	err = tenant.CreateWithSlug(r, "collections", collection.Name, "collection", func(slug string) error {
+	err = tenant.CreateWithSlug(r, "collections", collection.Name, "collection", func(ctx context.Context, slug string) error {
 		collection.Slug = slug
 
-		return tenant.Create(r, &collection)
+		return tenant.Create(ctx, &collection)
 	})
 	if err != nil {
 		return web.Fail(err)

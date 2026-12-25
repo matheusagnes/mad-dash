@@ -11,6 +11,7 @@ import (
 var (
 	identifierName = regexp.MustCompile(`(?i)(^id$|_id$|^uuid$|_uuid$|^ulid$|_ulid$|^guid$|_guid$|^code$|_code$|^cpf$|^cnpj$|^zip$|_zip$|^cep$|^postal|^phone|_phone$)`)
 	averageName    = regexp.MustCompile(`(?i)(rate|ratio|percent|pct|score|average|media|média|weight|peso|height|altura|temperature|latitude|longitude|^lat$|^lng$|^lon$)`)
+	measureName    = regexp.MustCompile(`(?i)(total|amount|valor|value|revenue|receita|price|preco|preço|cost|custo|sales|venda|qty|quantity|quantidade|balance|saldo|fee|tax|imposto|discount|desconto|profit|lucro|spend|budget)`)
 	ratioName      = regexp.MustCompile(`(?i)(rate|ratio|percent|pct|taxa|margin|margem|share|conversao|conversão|conversion)`)
 	// The short ones have to be whole words: there is a fee in coffee.
 	moneyName = regexp.MustCompile(`(?i)(total|amount|valor|revenue|receita|faturamento|price|preco|preço|cost|custo|sales|venda|balance|saldo|tarifa|imposto|discount|desconto|profit|lucro|spend|budget|orcamento|orçamento|payment|pagamento|salary|salario|salário)|(^|[^a-z])(tax|fee|mrr|arr|gmv|ticket)([^a-z]|$)`)
@@ -48,6 +49,19 @@ func (c Column) Aggregation() model.Aggregation {
 	}
 
 	return model.Sum
+}
+
+// Weight is higher for the numbers that people look for first: money and volumes, then
+// rates.
+func (c Column) Weight() int {
+	switch {
+	case measureName.MatchString(c.Name):
+		return 2
+	case averageName.MatchString(c.Name):
+		return 1
+	}
+
+	return 0
 }
 
 // Range is the lowest and the highest number seen in a column.

@@ -228,6 +228,27 @@ func (b *Board) held(bindings map[string]Binding, w Widget, access Access) (map[
 	return defaults, nil
 }
 
+// Holds tells whether a lock with a name would hold anything in some card. One that does not
+// protects nothing, and whoever wrote it thinks that it does.
+func (b *Board) Holds(name string, widgets map[string]Widget) bool {
+	filter := find(b.Filters, name)
+	for _, ulid := range b.Layout.Widgets() {
+		if filter == nil {
+			if _, declared := widgets[ulid].Params[name]; declared {
+				return true
+			}
+
+			continue
+		}
+		bindings, _ := b.Layout.bindings(ulid)
+		if destinationOf(filter, bindings, widgets[ulid]).reached {
+			return true
+		}
+	}
+
+	return false
+}
+
 func conflict(key, reason string) error {
 	return failure.New(failure.InvalidParams, "Dashboard filters assign conflicting values to one parameter.",
 		failure.Details("param", key, "reason", reason))

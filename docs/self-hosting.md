@@ -140,7 +140,7 @@ is not.
 
 | Env | Default | Meaning |
 |---|---|---|
-| `MD_EMBED_SECRET` | — (**required for embeds**) | HS256 signing secret for embed JWTs, independent of `APP_KEY` so it can rotate alone. Generate: `php -r "echo bin2hex(random_bytes(32));"`. Embeds are disabled (fail loud) while unset |
+| `MD_EMBED_SECRET` | derived from `APP_KEY` | HS256 signing secret for embed JWTs. Give it a value of its own to be able to rotate it alone. Generate: `openssl rand -hex 32` |
 | `MD_EMBED_PREVIOUS_SECRET` | — | dual-key rotation window: old tokens keep verifying against this while they drain |
 | `MD_EMBED_TTL` | `600` | default token lifetime (seconds) |
 | `MD_EMBED_MAX_TTL` | `86400` | hard cap on requested lifetimes |
@@ -476,6 +476,11 @@ file behind a destroyed connection and the `mat_*` materialized tables inside it
 the one retention job that CASCADES (destroying a connection destroys its models and
 widgets), which is why it runs at a quiet hour. **Without it, nothing is
 ever really deleted** — plan for it if you have a data-retention obligation.
+
+Two things stay in the trash for as long as they are in use, and the trash says so: a
+widget that the published version of a dashboard still shows, and a restricted
+collection with content inside, which would open to everyone without it. Nobody can
+erase them by hand before that either (`trash.purge_blocked`).
 
 `mad-dash:sync-schemas` keeps `data_source_schemas` warm ahead of the
 `MD_SCHEMA_TTL_HOURS` window, so opening the model builder rarely waits on a live
