@@ -1,5 +1,6 @@
-// Package copies keeps the tables of engine/rollup in the SQLite file of an organization.
-// The files that people upload are in it too.
+// Package copies keeps the tables of engine/rollup in a SQLite file for each organization.
+// Nobody connects to it as a data source: whoever could would read there the rows of every
+// other source.
 package copies
 
 import (
@@ -33,16 +34,21 @@ const (
 	lockWait     = 30 * time.Second
 )
 
-// Uploads cannot have these names.
 var tableName = regexp.MustCompile(`\A(mat|rollup)_[a-z0-9]{1,40}\z`)
 
-// CopyName and RollupName are the tables of a model and of a rollup, by their ULID.
-func CopyName(id string) string   { return copyPrefix + strings.ToLower(id) }
-func RollupName(id string) string { return rollupPrefix + strings.ToLower(id) }
+// CopyName and RollupName are the tables of a copy and of a rollup. A table made again has
+// another version, and so another name: a query is always about the rows it was written for.
+func CopyName(version string) string   { return copyPrefix + strings.ToLower(version) }
+func RollupName(version string) string { return rollupPrefix + strings.ToLower(version) }
 
 // File is the database of one organization. It is opened for each operation, so any number
 // of processes can use it.
 type File struct{ Path string }
+
+// Of is the file of an organization, by its ULID, in the directory for all of them.
+func Of(directory, organization string) File {
+	return File{filepath.Join(directory, "org_"+strings.ToLower(organization)+".sqlite")}
+}
 
 type Limits struct{ Rows, Bytes int }
 
@@ -61,28 +67,32 @@ type Table interface {
 // taken for all of it.
 type Source func(context.Context, *sqlgen.Query) iter.Seq2[[]any, error]
 
-// Make writes a table again from its source. Until it ends, and when it fails, the table
-// stays as it was.
-func (f File) Make(ctx context.Context, name string, table Table, source Source, limits Limits) (Size, error) {
+// Make writes a table from its source.
+func (f File) Make(ctx context.Context, name string, table Table, source Source, limits Limits, record Record) error {
 	query, err := table.Fill(limits.Rows, time.Now())
 	if err != nil {
-		return Size{}, err
+		return err
 	}
 
-	return f.Write(ctx, name, table.Columns(), table.Cells(source(ctx, query)), limits)
+	return f.Write(ctx, name, table.Columns(), table.Cells(source(ctx, query)), limits, record)
 }
 
-// Write replaces a table with these rows.
-func (f File) Write(ctx context.Context, name string, columns []rollup.Column, rows iter.Seq2[[]any, error], limits Limits) (Size, error) {
+// Record stores that a table exists. Keep waits for it, so it does not take the table for
+// one that nobody wants, and an error of it leaves no table.
+type Record func(context.Context, Size) error
+
+// Write replaces a table with these rows. Until it ends, and when it fails, the file stays
+// as it was.
+func (f File) Write(ctx context.Context, name string, columns []rollup.Column, rows iter.Seq2[[]any, error], limits Limits, record Record) error {
 	if !tableName.MatchString(name) || len(columns) == 0 {
-		return Size{}, fmt.Errorf("copies: cannot write %d columns in %q", len(columns), name)
+		return fmt.Errorf("copies: cannot write %d columns in %q", len(columns), name)
 	}
 	if err := os.MkdirAll(filepath.Dir(f.Path), 0o755); err != nil {
-		return Size{}, err
+		return err
 	}
 	connection, done, err := f.open(ctx, "rwc")
 	if err != nil {
-		return Size{}, err
+		return err
 	}
 	defer done()
 
@@ -94,20 +104,26 @@ func (f File) Write(ctx context.Context, name string, columns []rollup.Column, r
 	// a temporary table first, which SQLite deletes when the process ends in any way.
 	definition, err := define(columns)
 	if err != nil {
-		return Size{}, err
+		return err
 	}
 	size, err := stage(ctx, connection, definition, len(columns), rows, limits)
 	if err != nil {
-		return Size{}, err
+		return err
 	}
 
-	return size, run(ctx, connection,
+	if err := run(ctx, connection,
 		"begin immediate",
 		`drop table if exists main."`+name+`"`,
 		`create table main."`+name+`" `+definition,
 		`insert into main."`+name+`" select * from temp.staged`,
-		"commit",
-	)
+	); err != nil {
+		return err
+	}
+	if err := record(ctx, size); err != nil {
+		return err
+	}
+
+	return run(ctx, connection, "commit")
 }
 
 func define(columns []rollup.Column) (string, error) {
@@ -195,20 +211,9 @@ func (f File) Names(ctx context.Context) ([]string, error) {
 	return names(ctx, connection)
 }
 
-// Drop deletes tables. It is not an error when one does not exist.
-func (f File) Drop(ctx context.Context, tables ...string) error {
-	_, err := f.drop(ctx, func(name string) bool { return slices.Contains(tables, name) })
-
-	return err
-}
-
-// Keep deletes every copy and rollup but these, which have to be all the ones of the
-// organization: its models share the file. It gives the ones it deleted.
-func (f File) Keep(ctx context.Context, tables []string) ([]string, error) {
-	return f.drop(ctx, func(name string) bool { return !slices.Contains(tables, name) })
-}
-
-func (f File) drop(ctx context.Context, unwanted func(string) bool) ([]string, error) {
+// Keep deletes every table but the ones that wanted lists. No table is written while it
+// works, so the list has to be read then. It gives the ones it deleted.
+func (f File) Keep(ctx context.Context, wanted func(context.Context) ([]string, error)) ([]string, error) {
 	if !f.exists() {
 		return nil, nil
 	}
@@ -217,22 +222,45 @@ func (f File) drop(ctx context.Context, unwanted func(string) bool) ([]string, e
 		return nil, err
 	}
 	defer done()
+	if err := run(ctx, connection, "begin immediate"); err != nil {
+		return nil, err
+	}
 	found, err := names(ctx, connection)
 	if err != nil {
 		return nil, err
 	}
-	var dropped []string
-	for _, name := range found {
-		if !unwanted(name) {
-			continue
+	tables, err := wanted(ctx)
+	if err != nil {
+		return nil, err
+	}
+	dropped := slices.DeleteFunc(found, func(name string) bool { return slices.Contains(tables, name) })
+	for _, name := range dropped {
+		if err := run(ctx, connection, `drop table "`+name+`"`); err != nil {
+			return nil, err
 		}
-		if err := run(ctx, connection, `drop table if exists "`+name+`"`); err != nil {
-			return dropped, err
-		}
-		dropped = append(dropped, name)
 	}
 
+	if err := run(ctx, connection, "commit"); err != nil || len(dropped) == 0 {
+		return nil, err
+	}
+
+	// Only now do the rows leave the disk. Somebody who reads for long leaves it for the
+	// next time.
+	_ = run(ctx, connection, "pragma busy_timeout(500)", "pragma wal_checkpoint(truncate)")
+
 	return dropped, nil
+}
+
+// Remove deletes the file, for an organization that is erased.
+func (f File) Remove() error {
+	var failed error
+	for _, part := range []string{"", "-wal", "-shm", "-journal"} {
+		if err := os.Remove(f.Path + part); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			failed = errors.Join(failed, err)
+		}
+	}
+
+	return failed
 }
 
 func names(ctx context.Context, connection *sql.Conn) ([]string, error) {
@@ -263,7 +291,11 @@ func (f File) exists() bool {
 
 // open gives one connection. Closing it undoes what it did not commit.
 func (f File) open(ctx context.Context, mode string) (*sql.Conn, func(), error) {
-	options := url.Values{"mode": {mode}, "_pragma": {fmt.Sprintf("busy_timeout(%d)", lockWait.Milliseconds())}}
+	options := url.Values{"mode": {mode}, "_pragma": {
+		fmt.Sprintf("busy_timeout(%d)", lockWait.Milliseconds()),
+		// The rows of a table that was deleted leave the file too.
+		"auto_vacuum(full)",
+	}}
 	address := url.URL{Scheme: "file", Opaque: (&url.URL{Path: f.Path}).EscapedPath(), RawQuery: options.Encode()}
 	db, err := sql.Open("sqlite", address.String())
 	if err != nil {
