@@ -1,6 +1,7 @@
 package sources
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/v2"
 	"path/filepath"
@@ -67,7 +68,8 @@ func (d *Databases) remembered(ctx context.Context, source *models.DataSource) (
 	return known, nil
 }
 
-func (d *Databases) describe(ctx context.Context, source *models.DataSource, counts bool) (*Described, error) {
+// Introspect reads the tables of a source as they are now, and remembers nothing.
+func (d *Databases) Introspect(ctx context.Context, source *models.DataSource, counts bool) (*transport.Schema, error) {
 	to, err := d.connection(ctx, source)
 	if err != nil {
 		return nil, err
@@ -81,6 +83,44 @@ func (d *Databases) describe(ctx context.Context, source *models.DataSource, cou
 	d.record(ctx, source, run, Origin{Name: "introspect"}, err)
 	if err != nil {
 		return nil, d.explain(ctx, err)
+	}
+
+	return schema, nil
+}
+
+// DefaultSchema is the one of a table written without a schema, or empty when the
+// database does not tell.
+func (d *Databases) DefaultSchema(ctx context.Context, source *models.DataSource) (string, error) {
+	question := ""
+	switch source.Engine {
+	case transport.SQLite:
+		return "main", nil
+	case transport.BigQuery:
+		return text(source.Database), nil
+	case transport.Snowflake:
+		return cmp.Or(option(source, "schema"), "PUBLIC"), nil
+	case transport.Postgres:
+		question = "SELECT current_schema()"
+	case transport.MySQL:
+		question = "SELECT DATABASE()"
+	case transport.SQLServer:
+		question = "SELECT SCHEMA_NAME()"
+	case transport.ClickHouse:
+		question = "SELECT currentDatabase()"
+	}
+	found, err := d.run(ctx, source, question, nil, Origin{Name: "introspect"})
+	if err != nil {
+		return "", d.explain(ctx, err)
+	}
+	name, _ := found.Rows[0][0].(string)
+
+	return name, nil
+}
+
+func (d *Databases) describe(ctx context.Context, source *models.DataSource, counts bool) (*Described, error) {
+	schema, err := d.Introspect(ctx, source, counts)
+	if err != nil {
+		return nil, err
 	}
 
 	now := date.Now(ctx)

@@ -2,6 +2,7 @@ package sources
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"strings"
 	"time"
@@ -9,6 +10,7 @@ import (
 	"app/engine/guard"
 	"app/engine/params"
 	"app/engine/result"
+	"app/engine/sqlgen"
 	"app/engine/sqltext"
 	"app/engine/transport"
 	"app/models"
@@ -39,6 +41,7 @@ type Answer struct {
 	Columns   []Column
 	Rows      [][]any
 	Truncated bool // there were more rows than the limit
+	Capped    bool // a cell was too long
 	Took      time.Duration
 }
 
@@ -61,6 +64,27 @@ func (d *Databases) Ask(ctx context.Context, source *models.DataSource, question
 	return d.answer(ctx, source, sql, args, question.Limit, origin)
 }
 
+// Read runs a query that the application wrote. Write gets the rows that the member may
+// read, and has to use them.
+func (d *Databases) Read(ctx context.Context, source *models.DataSource, write func(*sqlgen.RowScope) (*sqlgen.Query, error), origin Origin) (*Answer, error) {
+	rows, err := rowaccess.Scope(ctx, source)
+	if err != nil {
+		return nil, err
+	}
+	query, err := write(rows)
+	if err != nil {
+		return nil, err
+	}
+	if rows != sqlgen.EveryRow && query.Rows != rows {
+		return nil, errors.New("sources: the query was written for other rows than the member may read")
+	}
+	if err := guard.Validate(query.SQL, source.Engine); err != nil {
+		return nil, err
+	}
+
+	return d.answer(ctx, source, query.SQL, query.Args, query.Limit, origin)
+}
+
 func (d *Databases) answer(ctx context.Context, source *models.DataSource, sql string, args []any, limit int, origin Origin) (*Answer, error) {
 	found, err := d.run(ctx, source, sql, args, origin)
 	if err != nil {
@@ -75,12 +99,12 @@ func (d *Databases) answer(ctx context.Context, source *models.DataSource, sql s
 		columns[i] = Column{found.Columns[i].Name, kind}
 	}
 	rows, truncated := result.Truncate(found.Rows, limit)
-	result.CapCells(rows, d.settings.CellBytes)
+	capped := result.CapCells(rows, d.settings.CellBytes)
 	if rows == nil {
 		rows = [][]any{}
 	}
 
-	return &Answer{columns, rows, truncated, found.Took}, nil
+	return &Answer{columns, rows, truncated, capped, found.Took}, nil
 }
 
 // run sends SQL with ? for its values, and writes it in the history whatever happens.
