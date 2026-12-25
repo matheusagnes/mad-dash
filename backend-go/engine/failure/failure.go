@@ -25,6 +25,7 @@ const (
 	CopyNeedsParams   = "materialization.params_required"
 	CopyTooLarge      = "materialization.too_large"
 	CopyFailed        = "materialization.failed"
+	MetricUnavailable = "alert.metric_unavailable"
 )
 
 type Error struct {
