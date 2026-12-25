@@ -1919,6 +1919,7 @@
       "sshUserRequired": "Ingresa el usuario SSH",
       "credentialsRequired": "Sube o pega el JSON de la cuenta de servicio",
       "privateKeyRequired": "Sube o pega la clave privada",
+      "secretAgain": "La conexión va a otro servidor. Escríbela de nuevo.",
       "accountRequired": "Ingresa el identificador de la cuenta",
       "maxBytesBilledInvalid": "Ingresa el límite en bytes (solo números)"
     },

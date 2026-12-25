@@ -59,6 +59,8 @@ export interface ConnectionFormProps {
   onSaved?: (dataSource: DataSource) => void;
 }
 
+const SECRETS = ['password', 'credentials', 'sshPassword', 'sshPrivateKey'] as const;
+
 export function ConnectionForm({ dataSource, onSaved }: ConnectionFormProps) {
   const { t } = useTranslation('connections');
   const { t: tErrors } = useTranslation('errors');
@@ -131,6 +133,15 @@ export function ConnectionForm({ dataSource, onSaved }: ConnectionFormProps) {
       }
       onSaved?.(saved);
     } catch (error) {
+      // The server never sends a stored secret to a server it was not typed for.
+      const details = (error instanceof ApiError && error.details) || {};
+      const missing = SECRETS.filter((field) => field in details);
+      if (isEdit && missing.length > 0) {
+        for (const field of missing) {
+          form.setError(field, { message: t('validation.secretAgain') });
+        }
+        return;
+      }
       const code = error instanceof ApiError ? error.code : 'http.unexpected';
       setFormError(tErrors(code, { defaultValue: tErrors('http.unexpected') }));
     }

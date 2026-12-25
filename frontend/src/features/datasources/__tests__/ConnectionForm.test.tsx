@@ -76,6 +76,26 @@ describe('ConnectionForm', () => {
     });
   });
 
+  it('edit: asks for the password again when the connection goes to another server', async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.patch('*/api/v1/datasources/:ulid', () =>
+        HttpResponse.json(
+          { error: { code: 'validation.failed', message: 'x', details: { password: ['required'] } } },
+          { status: 422 },
+        ),
+      ),
+    );
+    renderWithProviders(<ConnectionForm dataSource={makeDatasource({ hasPassword: true })} />);
+    await user.type(screen.getByLabelText('Host'), '.br');
+    await user.click(screen.getByRole('button', { name: 'Salvar alterações' }));
+
+    expect(
+      await screen.findByText('A conexão vai para outro servidor. Digite de novo.'),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('Senha')).toBeInvalid();
+  });
+
   it('edit: a typed password IS sent', async () => {
     const user = userEvent.setup();
     const dataSource = makeDatasource({ hasPassword: true });

@@ -1919,6 +1919,7 @@
       "sshUserRequired": "Informe o usuário SSH",
       "credentialsRequired": "Envie ou cole o JSON da conta de serviço",
       "privateKeyRequired": "Envie ou cole a chave privada",
+      "secretAgain": "A conexão vai para outro servidor. Digite de novo.",
       "accountRequired": "Informe o identificador da conta",
       "maxBytesBilledInvalid": "Informe o limite em bytes (apenas números)"
     },

@@ -1919,6 +1919,7 @@
       "sshUserRequired": "Enter the SSH user",
       "credentialsRequired": "Upload or paste the service-account JSON",
       "privateKeyRequired": "Upload or paste the private key",
+      "secretAgain": "The connection goes to another server. Type it again.",
       "accountRequired": "Enter the account identifier",
       "maxBytesBilledInvalid": "Enter the limit in bytes (digits only)"
     },
