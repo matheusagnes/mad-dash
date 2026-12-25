@@ -3,12 +3,8 @@ package sqlgen_test
 import (
 	"cmp"
 	"context"
-	"database/sql"
 	"fmt"
 	"math"
-	"net/url"
-	"os"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -16,39 +12,13 @@ import (
 	"testing"
 	"time"
 
+	"app/engine/dbtest"
 	"app/engine/model"
 	"app/engine/phpjson"
 	"app/engine/pivot"
 	"app/engine/sqlgen"
 	"app/engine/transport"
 )
-
-// database is one to ask the same questions to.
-type database struct {
-	name, engine, variable string
-	// types of the columns that are not spelled the same everywhere.
-	boolean, datetime, moment string
-	storage                   string // after the columns of a table
-	// tolerance is for divisions and averages only. MySQL gives them four decimals more
-	// than the dividend has, so 2 / 3 is 0.6667.
-	tolerance float64
-}
-
-// databases starts with the one the others are compared to. The variables hold
-// scheme://user:password@host:port/database, and one without its variable is left out.
-var databases = []database{
-	{name: "sqlite", engine: sqlgen.SQLite, boolean: "boolean", datetime: "datetime", moment: "datetime", tolerance: 1e-9},
-	{name: "postgres", engine: sqlgen.PostgreSQL, variable: "MD_TEST_POSTGRES",
-		boolean: "boolean", datetime: "timestamp", moment: "timestamptz", tolerance: 1e-9},
-	{name: "mysql", engine: sqlgen.MySQL, variable: "MD_TEST_MYSQL",
-		boolean: "boolean", datetime: "datetime(6)", moment: "datetime(6)", tolerance: 1e-4},
-	{name: "mariadb", engine: sqlgen.MySQL, variable: "MD_TEST_MARIADB",
-		boolean: "boolean", datetime: "datetime(6)", moment: "datetime(6)", tolerance: 1e-4},
-	{name: "clickhouse", engine: sqlgen.ClickHouse, variable: "MD_TEST_CLICKHOUSE", storage: " engine = Memory",
-		boolean: "boolean", datetime: "DateTime64(6, 'UTC')", moment: "DateTime64(6, 'UTC')", tolerance: 1e-9},
-	{name: "sqlserver", engine: sqlgen.SQLServer, variable: "MD_TEST_SQLSERVER",
-		boolean: "bit", datetime: "datetime2", moment: "datetime2", tolerance: 1e-5},
-}
 
 // sales are the moments of the orders, in UTC. The ones of March, October and November
 // are next to a change of clocks, and on another day in some of the zones below.
@@ -119,14 +89,14 @@ func TestEveryDatabaseGivesTheSameAnswers(t *testing.T) {
 	questions := slices.Concat(shopQuestions(t, prefix), expressionQuestions(t, prefix), filterQuestions(t, prefix),
 		calendarQuestions(t, prefix), filteredDays(t, prefix), otherQuestions(t, prefix))
 
-	answers := ask(t, databases[0], prefix, questions)
+	answers := ask(t, dbtest.All[0], prefix, questions)
 	for i, q := range questions {
 		if q.want == "" {
 			questions[i].want = answers[i]
 		}
 	}
-	for _, d := range databases[1:] {
-		t.Run(d.name, func(t *testing.T) {
+	for _, d := range dbtest.All[1:] {
+		t.Run(d.Name, func(t *testing.T) {
 			t.Parallel()
 			ask(t, d, prefix, questions)
 		})
@@ -134,12 +104,12 @@ func TestEveryDatabaseGivesTheSameAnswers(t *testing.T) {
 }
 
 // ask fills a database, compares its answers with the wanted ones and returns them.
-func ask(t *testing.T, d database, prefix string, questions []question) []string {
+func ask(t *testing.T, d dbtest.Database, prefix string, questions []question) []string {
 	t.Helper()
 	pools := transport.NewPools(transport.Settings{Connect: 10 * time.Second, Statement: 20 * time.Second, Open: 8, Idle: time.Minute})
 	t.Cleanup(pools.Close)
-	source := d.source(t)
-	d.fill(t, pools, source, prefix)
+	source := d.Source(t)
+	fill(t, d, pools, source, prefix)
 
 	answers := make([]string, len(questions))
 	var group sync.WaitGroup
@@ -148,16 +118,16 @@ func ask(t *testing.T, d database, prefix string, questions []question) []string
 		group.Go(func() {
 			for i := range queue {
 				q := questions[i]
-				if q.skip[d.engine] != "" {
+				if q.skip[d.Engine] != "" {
 					continue
 				}
-				query, err := q.build(d.engine)
+				query, err := q.build(d.Engine)
 				if err != nil {
 					t.Errorf("%s: %v", q.name, err)
 
 					continue
 				}
-				sql, args := d.native(query.SQL, query.Args)
+				sql, args := d.Native(query.SQL, query.Args)
 				result, err := pools.Run(t.Context(), source, sql, args...)
 				if err != nil {
 					t.Errorf("%s: %v\n%s\n%v", q.name, err, query.SQL, query.Args)
@@ -166,7 +136,7 @@ func ask(t *testing.T, d database, prefix string, questions []question) []string
 				}
 				tolerance := 0.0
 				if q.divides {
-					tolerance = d.tolerance
+					tolerance = d.Tolerance
 				}
 				answers[i] = answer(query.Columns, result.Rows, q.ordered)
 				if q.want != "" && !same(answers[i], q.want, tolerance) {
@@ -184,44 +154,16 @@ func ask(t *testing.T, d database, prefix string, questions []question) []string
 	return answers
 }
 
-func (d database) source(t *testing.T) transport.Source {
-	t.Helper()
-	if d.variable == "" {
-		path := filepath.Join(t.TempDir(), "shop.sqlite")
-		if err := os.WriteFile(path, nil, 0o600); err != nil {
-			t.Fatal(err)
-		}
-
-		return transport.Source{Engine: d.engine, Database: path}
-	}
-	text := os.Getenv(d.variable)
-	if text == "" {
-		t.Skip("needs " + d.variable)
-	}
-	address, err := url.Parse(text)
-	if err != nil {
-		t.Fatal(err)
-	}
-	port, _ := strconv.Atoi(address.Port())
-	password, _ := address.User.Password()
-
-	return transport.Source{
-		Engine: d.engine, Host: address.Hostname(), Port: port, Database: strings.Trim(address.Path, "/"),
-		Username: address.User.Username(), Password: password,
-		PlainText: address.Scheme == "http", AnyCertificate: d.engine == sqlgen.SQLServer,
-	}
-}
-
-func (d database) fill(t *testing.T, pools *transport.Pools, source transport.Source, prefix string) {
+func fill(t *testing.T, d dbtest.Database, pools *transport.Pools, source transport.Source, prefix string) {
 	t.Helper()
 	// ClickHouse leaves null out of a column that does not ask for it.
 	columns := map[string]string{
 		"orders": "id integer null, customer_id integer null, total numeric(10, 2) null, rate integer null, status varchar(20) null, paid " +
-			d.boolean + " null, day date null, sold_at " + d.datetime + " null, moment " + d.moment + " null",
+			d.Boolean + " null, day date null, sold_at " + d.Datetime + " null, moment " + d.Moment + " null",
 		"customers": "id integer null, country varchar(20) null",
 		"items":     "id integer null, order_id integer null, product varchar(20) null, qty integer null",
 		"payments":  "order_id integer null, amount integer null",
-		"visits":    "day date null, sold_at " + d.datetime + " null, moment " + d.moment + " null",
+		"visits":    "day date null, sold_at " + d.Datetime + " null, moment " + d.Moment + " null",
 	}
 	for name, rows := range stock() {
 		table := prefix + name
@@ -230,56 +172,22 @@ func (d database) fill(t *testing.T, pools *transport.Pools, source transport.So
 				t.Errorf("the table %s stays behind: %v", table, err)
 			}
 		})
-		if _, err := pools.Run(t.Context(), source, "CREATE TABLE "+table+" ("+columns[name]+")"+d.storage); err != nil {
+		if _, err := pools.Run(t.Context(), source, "CREATE TABLE "+table+" ("+columns[name]+")"+d.Storage); err != nil {
 			t.Fatal(err)
 		}
 		marks := "(?" + strings.Repeat(", ?", len(rows[0])-1) + ")"
 		var args []any
 		for _, row := range rows {
 			args = append(args, row...)
-			if last := len(args) - 1; (name == "orders" || name == "visits") && d.engine == sqlgen.PostgreSQL && args[last] != nil {
+			if last := len(args) - 1; (name == "orders" || name == "visits") && d.Engine == sqlgen.PostgreSQL && args[last] != nil {
 				args[last] = fmt.Sprint(args[last], "+00") // whatever the zone of the session is
 			}
 		}
-		insert, args := d.native("INSERT INTO "+table+" VALUES "+marks+strings.Repeat(", "+marks, len(rows)-1), args)
+		insert, args := d.Native("INSERT INTO "+table+" VALUES "+marks+strings.Repeat(", "+marks, len(rows)-1), args)
 		if _, err := pools.Run(t.Context(), source, insert, args...); err != nil {
 			t.Fatal(err)
 		}
 	}
-}
-
-// native writes the ? marks and their values the way the transport wants them.
-func (d database) native(query string, args []any) (string, []any) {
-	parts := strings.Split(query, "?")
-	named := make([]any, len(args))
-	for i, arg := range args {
-		mark := "?"
-		named[i] = arg
-		switch d.engine {
-		case sqlgen.PostgreSQL:
-			mark = fmt.Sprintf("$%d", i+1)
-		case sqlgen.SQLServer:
-			mark = fmt.Sprintf("@p%d", i+1)
-		case sqlgen.ClickHouse:
-			kind, text := "Nullable(String)", fmt.Sprint(arg)
-			switch arg := arg.(type) {
-			case nil:
-				text = `\N`
-			case string:
-				kind, text = "String", strings.ReplaceAll(arg, `\`, `\\`)
-			case bool:
-				kind = "Bool"
-			case int, int64:
-				kind = "Int64"
-			case float64:
-				kind = "Float64"
-			}
-			mark, named[i] = fmt.Sprintf("{p%d:%s}", i+1, kind), sql.Named(fmt.Sprintf("p%d", i+1), text)
-		}
-		parts[i] += mark
-	}
-
-	return strings.Join(parts, ""), named
 }
 
 // answer writes the rows as "a | b" lines, each cell as the type of its column asks:
