@@ -58,6 +58,8 @@ test('a renamed series is tested before saving and an invalid comparison can be 
       .getByRole('button', { name: 'More actions' })
       .click();
     await page.getByRole('menuitem', { name: 'Alerts', exact: true }).click();
+    // A closing menu fades out; axe would measure its contrast mid-animation.
+    await expect(page.locator('[role="menu"]')).toHaveCount(0);
     const modal = page.getByRole('dialog', { name: 'Threshold alerts' });
     await modal.getByRole('button', { name: 'New alert', exact: true }).click();
     await expect(modal.getByLabel('Metric', { exact: true })).toHaveValue('Sales revenue');

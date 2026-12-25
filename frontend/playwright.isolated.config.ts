@@ -1,0 +1,41 @@
+import { defineConfig } from '@playwright/test';
+import base, { isolatedSpecs } from './playwright.config';
+
+const apiUrl = process.env.PLAYWRIGHT_API_URL || 'http://127.0.0.1:18773';
+const studioUrl = process.env.PLAYWRIGHT_BASE_URL || 'http://127.0.0.1:18774';
+
+// The specs read PLAYWRIGHT_API_URL themselves; workers inherit this process's env.
+process.env.PLAYWRIGHT_API_URL = apiUrl;
+
+/**
+ * Specs that need the fictional monitoring organizations instead of the demo
+ * seed (`npm run test:e2e:isolated`). Starts its own disposable backend and its
+ * own Vite server, so nothing has to be running and no local data is touched.
+ *
+ * One worker: these specs share one fixture and change its permissions.
+ */
+export default defineConfig({
+  ...base,
+  globalSetup: undefined,
+  testIgnore: [],
+  testMatch: isolatedSpecs,
+  timeout: 120_000,
+  workers: 1,
+  fullyParallel: false,
+  use: { ...base.use, baseURL: studioUrl, locale: 'pt-BR' },
+  webServer: [
+    {
+      command: `bash e2e/isolated-backend.sh ${new URL(apiUrl).port}`,
+      url: `${apiUrl}/api/v1/health`,
+      reuseExistingServer: false,
+      timeout: 120_000,
+    },
+    {
+      command: `npm run dev -- --host 127.0.0.1 --port ${new URL(studioUrl).port} --strictPort`,
+      url: studioUrl,
+      env: { MD_API_PROXY_TARGET: apiUrl },
+      reuseExistingServer: false,
+      timeout: 60_000,
+    },
+  ],
+});

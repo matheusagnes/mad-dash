@@ -82,6 +82,8 @@ test('delegated portfolio, restricted viewer and tab-local workspace switching',
     .getByRole('button', { name: 'Ambiente atual: Loja Horizonte. Trocar ambiente' })
     .click();
   await page.getByRole('menuitem', { name: 'Clínica Aurora', exact: true }).click();
+  // A closing menu fades out; axe would measure its contrast mid-animation.
+  await expect(page.locator('[role="menu"]')).toHaveCount(0);
   await expect(
     page.getByRole('button', { name: 'Ambiente atual: Clínica Aurora. Trocar ambiente' }),
   ).toBeVisible();

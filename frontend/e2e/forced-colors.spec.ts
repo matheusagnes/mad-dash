@@ -39,7 +39,7 @@ for (const theme of ['light', 'dark'] as const) {
     expect.soft(loginFocus.outline).not.toBe('none');
     expect.soft(loginFocus.width).toBeGreaterThanOrEqual(2);
 
-    const api = 'http://127.0.0.1:18773';
+    const api = process.env.PLAYWRIGHT_API_URL || 'http://127.0.0.1:18773';
     const login = await request.post(`${api}/api/v1/auth/login`, {
       data: { email: 'monitor-owner@example.test', password: 'local-monitoring-demo' },
     });
@@ -138,7 +138,7 @@ test('embedded and public expanded readers retain selected tabs after focus move
   page,
   request,
 }, testInfo) => {
-  const api = 'http://127.0.0.1:18773';
+  const api = process.env.PLAYWRIGHT_API_URL || 'http://127.0.0.1:18773';
   const login = await request.post(`${api}/api/v1/auth/login`, {
     data: { email: 'monitor-owner@example.test', password: 'local-monitoring-demo' },
   });
@@ -196,6 +196,8 @@ test('embedded and public expanded readers retain selected tabs after focus move
       const visual = dialog.getByRole('tab', { name: 'Visualização', exact: true });
       const data = dialog.getByRole('tab', { name: 'Dados', exact: true });
       await expect(dialog.getByRole('button', { name: 'Fechar', exact: true })).toBeFocused();
+      // The data tab only exists once the result has loaded.
+      await expect(data).toBeVisible();
       await visual.focus();
       await expect(visual).toBeFocused();
       await page.keyboard.press('ArrowRight');

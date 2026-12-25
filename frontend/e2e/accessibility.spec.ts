@@ -130,6 +130,8 @@ test('keyboard users skip navigation, scroll results and change the document lan
   }
   await page.getByRole('button', { name: 'Language', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Português (Brasil)', exact: true }).click();
+  // A closing menu fades out; axe would measure its contrast mid-animation.
+  await expect(page.locator('[role="menu"]')).toHaveCount(0);
   await expect(page.locator('html')).toHaveAttribute('lang', 'pt-BR');
   await expect(page.getByRole('link', { name: 'Pular para o conteúdo', exact: true })).toHaveCount(
     1,

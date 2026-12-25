@@ -100,6 +100,10 @@ jobs:
       - name: Run Playwright suite
         working-directory: frontend
         run: npx playwright test
+      # Starts its own backend and Vite server on other ports; see the config.
+      - name: Run Playwright suite (isolated fixture)
+        working-directory: frontend
+        run: npm run test:e2e:isolated
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

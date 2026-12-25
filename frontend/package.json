@@ -12,6 +12,7 @@
     "format": "prettier --write .",
     "test": "vitest --run",
     "test:e2e": "playwright test",
+    "test:e2e:isolated": "playwright test --config playwright.isolated.config.ts",
     "typecheck": "tsc -b"
   },
   "dependencies": {
