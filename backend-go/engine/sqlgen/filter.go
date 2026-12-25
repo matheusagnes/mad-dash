@@ -21,18 +21,13 @@ const (
 
 var comparisons = map[string]string{"=": "=", "!=": "<>", ">": ">", ">=": ">=", "<": "<", "<=": "<="}
 
-var (
-	metricOps = []string{"=", "!=", ">", ">=", "<", "<=", "in", "not_in", "between"}
-	fieldOps  = append(slices.Clone(metricOps), "is_null", "is_not_null", "contains", "starts_with", "ends_with")
-)
-
 // where writes a condition on a field.
 func (w *writer) where(filter model.Filter) (operand, error) {
 	field := w.model.fields[filter.Field]
 	if field == nil {
 		return operand{}, w.unknownField("Filter references unknown field '%s'.", filter.Field, w.model.fieldNames())
 	}
-	if !slices.Contains(fieldOps, filter.Op) {
+	if !slices.Contains(model.FilterOps, filter.Op) {
 		return operand{}, refuse(filter.Field, "Unknown filter op '%s'.", filter.Op)
 	}
 	out, err := w.field(filter.Field)
@@ -46,7 +41,7 @@ func (w *writer) where(filter model.Filter) (operand, error) {
 
 // having writes a condition on the result of a metric.
 func (w *writer) having(aggregated fragment, filter model.Filter) (fragment, error) {
-	if !slices.Contains(metricOps, filter.Op) {
+	if !slices.Contains(model.MetricOps, filter.Op) {
 		return fragment{}, failure.New(failure.Invalid,
 			fmt.Sprintf("Op '%s' cannot apply to metric '%s' (numeric ops only).", filter.Op, filter.Field),
 			failure.Details("metric", filter.Field))

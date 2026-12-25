@@ -19,23 +19,24 @@ const (
 
 // Spec is the pivot of a widget.
 type Spec struct {
-	Rows, Columns []sqlgen.Dimension
-	Values        []Value
-	Filters       []model.Filter
-	Totals        Totals
+	Rows    []sqlgen.Dimension `json:"rows"`
+	Columns []sqlgen.Dimension `json:"cols"`
+	Values  []Value            `json:"values"`
+	Filters []model.Filter     `json:"filters"`
+	Totals  Totals             `json:"options,omitzero"`
 }
 
 type Value struct {
-	Metric string
-	Label  string // instead of the one of the metric
+	Metric string `json:"metric"`
+	Label  string `json:"label,omitzero"` // instead of the one of the metric
 }
 
 // Totals says which ones to show. Nil means nobody chose.
 type Totals struct {
-	Rows      *bool
-	Columns   *bool
-	Grand     *bool
-	Subtotals *bool
+	Rows      *bool `json:"rowTotals,omitzero"`
+	Columns   *bool `json:"colTotals,omitzero"`
+	Grand     *bool `json:"grandTotal,omitzero"`
+	Subtotals *bool `json:"rowSubtotals,omitzero"`
 }
 
 // Plan is the query and what each of its columns is for.
@@ -88,7 +89,7 @@ func Parse(value any) (Spec, error) {
 
 	// The order of the rows is asked by field, so one on both axes would be ambiguous.
 	seen := map[string]bool{}
-	for _, dimension := range spec.dimensions() {
+	for _, dimension := range spec.Dimensions() {
 		if seen[dimension.Field] {
 			return Spec{}, failure.New(failure.InvalidWidget,
 				fmt.Sprintf("Field '%s' appears on both pivot axes; each field may be used once.", dimension.Field),
@@ -100,7 +101,8 @@ func Parse(value any) (Spec, error) {
 	return spec, nil
 }
 
-func (s *Spec) dimensions() []sqlgen.Dimension {
+// Dimensions are the rows, then the columns.
+func (s *Spec) Dimensions() []sqlgen.Dimension {
 	return append(append([]sqlgen.Dimension{}, s.Rows...), s.Columns...)
 }
 
@@ -212,7 +214,7 @@ func refuse(field, message string, args ...any) error {
 
 // New plans the query for one database.
 func New(m *sqlgen.Model, spec Spec, engine string, options sqlgen.Options) (*Plan, error) {
-	dimensions := spec.dimensions()
+	dimensions := spec.Dimensions()
 	plan := &Plan{Rows: len(spec.Rows), Columns: len(spec.Columns), Totals: spec.Totals}
 	question := sqlgen.Question{Dimensions: dimensions, Filters: spec.Filters}
 	for _, dimension := range dimensions {

@@ -32,8 +32,9 @@ func (o *operand) reads(tables ...string) {
 	}
 }
 
-// field writes a field of the model. chain holds the calculated fields being written.
-func (w *writer) field(name string, chain ...string) (operand, error) {
+// field writes a field of the model. A definition was checked, so the calculated ones
+// lead to columns.
+func (w *writer) field(name string) (operand, error) {
 	if done, ok := w.resolved[name]; ok {
 		return done, nil
 	}
@@ -50,14 +51,9 @@ func (w *writer) field(name string, chain ...string) (operand, error) {
 		}
 		out = operand{raw(w.quote(table, field.Column)), []string{table}}
 	} else {
-		if len(chain) == maxReferences || slices.Contains(chain, name) {
-			return operand{}, failure.New(failure.InvalidExpression,
-				fmt.Sprintf("Field '%s': circular or too deeply nested calculated-field reference.", name),
-				failure.Details("field", name))
-		}
 		var err error
 		out.fragment, err = w.expression(node, func(reference string) (fragment, error) {
-			inner, err := w.field(reference, append(slices.Clone(chain), name)...)
+			inner, err := w.field(reference)
 			out.reads(inner.tables...)
 
 			return inner.fragment, err

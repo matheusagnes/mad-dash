@@ -1,0 +1,479 @@
+package widget
+
+import (
+	"fmt"
+	"regexp"
+	"slices"
+	"strings"
+
+	"app/engine/failure"
+	"app/engine/guard"
+	"app/engine/model"
+	"app/engine/params"
+	"app/engine/pivot"
+	"app/engine/sqlgen"
+)
+
+// Kind is where the numbers come from.
+type Kind string
+
+const (
+	SQL   Kind = "sql"   // a SELECT
+	Model Kind = "model" // a question to a model
+	Pivot Kind = "pivot" // the same, folded into a table with two axes
+)
+
+const (
+	maxParams = 20
+	maxEmit   = 8
+	maxSQL    = 100_000
+)
+
+// Spec is what is stored for one widget.
+type Spec struct {
+	Kind Kind `json:"-"`
+
+	SQL   string           `json:"sql,omitzero"`
+	Limit int              `json:"limit,omitzero"` // of the rows of the SELECT, zero for as many as allowed
+	Query *sqlgen.Question `json:"query,omitzero"`
+	Goal  *Goal            `json:"goal,omitzero"`
+	Pivot *pivot.Spec      `json:"pivot,omitzero"`
+
+	Params  []Param `json:"params"`
+	Map     *Map    `json:"map,omitzero"`
+	Display Display `json:"display"`
+}
+
+// Param is a value the reader of a dashboard may choose.
+type Param struct {
+	Name     string          `json:"name"`
+	Label    string          `json:"label,omitzero"`
+	Kind     string          `json:"kind,omitzero"` // search, select
+	Type     model.FieldType `json:"type"`
+	Options  []any           `json:"options,omitzero"`
+	Default  any             `json:"default,omitzero"`
+	Required bool            `json:"required,omitzero"`
+}
+
+var identifier = regexp.MustCompile(`\A[A-Za-z_][A-Za-z0-9_]*\z`)
+
+const identifierRule = "must match /^[A-Za-z_][A-Za-z0-9_]*$/."
+
+// Parse reads the decoded JSON of a spec and checks everything that can be told without
+// the model or the database, which is for Check. Keys it does not know are dropped.
+func Parse(kind Kind, value any) (*Spec, error) {
+	r := &reader{}
+	root := node{r: r, value: value}
+	if !root.isObject() {
+		root.refuse("must be an object.")
+	}
+	spec := &Spec{Kind: kind}
+
+	switch kind {
+	case SQL:
+		spec.SQL = root.sql()
+		if limit := root.at("limit"); limit.given() {
+			n, ok := limit.value.(int64)
+			if !ok || n < 1 {
+				limit.refuse("must be a positive integer.")
+			}
+			spec.Limit = int(n)
+		}
+	case Model:
+		query := root.at("query")
+		if !query.isObject() {
+			query.refuse("must be an object ({dimensions, metrics, …}).")
+		}
+		query.at("filters").paramNames()
+		question, err := sqlgen.ParseQuestion(query.value)
+		r.keep(err)
+		spec.Query = &question
+	case Pivot:
+		table := root.at("pivot")
+		if !table.isObject() {
+			table.refuse("must be an object ({rows, cols, values, …}).")
+		}
+		table.at("filters").paramNames()
+		parsed, err := pivot.Parse(table.value)
+		r.keep(err)
+		spec.Pivot = &parsed
+	default:
+		r.keep(failure.New(failure.InvalidWidget,
+			fmt.Sprintf(`Unknown widget kind "%s".`, kind), failure.Details("kind", string(kind))))
+	}
+
+	spec.Params = root.at("params").params()
+	if kind != Pivot {
+		spec.Map = root.at("map").columns()
+	}
+	spec.Display = root.at("display").display(kind)
+	if goal := root.at("goal"); goal.given() {
+		if kind != Model || spec.Display.Type != Gauge {
+			r.keep(badGoal("Period goals require a model analysis displayed as a gauge."))
+		}
+		var err error
+		spec.Goal, err = ParseGoal(goal.value)
+		r.keep(err)
+	}
+	spec.checkDisplay(root)
+	if r.err != nil {
+		return nil, r.err
+	}
+
+	return spec, nil
+}
+
+func (n node) sql() string {
+	sql := n.at("sql")
+	written, ok := sql.value.(string)
+	if !ok || strings.TrimSpace(written) == "" {
+		sql.refuse("must be a non-empty string.")
+	}
+	if len(written) > maxSQL {
+		sql.refuse(fmt.Sprintf("is too long (max %d bytes).", maxSQL))
+	}
+
+	return written
+}
+
+// paramNames checks what ParseFilters leaves empty: a filter waiting for a parameter
+// that has no name would never get a value.
+func (n node) paramNames() {
+	filters, _ := n.value.([]any)
+	for i, filter := range filters {
+		param := node{n.r, fmt.Sprintf("%s.%d", n.path, i), filter}.at("param")
+		if name, ok := param.value.(string); param.given() && (!ok || !identifier.MatchString(name)) {
+			param.refuse(identifierRule)
+		}
+	}
+}
+
+func (n node) params() []Param {
+	items := n.items("must be an array of param declarations.")
+	if len(items) > maxParams {
+		n.fail(fmt.Sprintf("Too many params declared (max %d).", maxParams))
+	}
+	params := []Param{}
+	seen := map[string]bool{}
+	for _, item := range items {
+		if !item.isObject() {
+			item.refuse("must be an object.")
+		}
+		name, _ := item.at("name").value.(string)
+		if !identifier.MatchString(name) {
+			item.at("name").refuse(identifierRule)
+		}
+		if seen[name] {
+			n.r.keep(failure.New(failure.InvalidWidget, fmt.Sprintf(`Duplicate param "%s".`, name), failure.Details("param", name)))
+		}
+		seen[name] = true
+
+		// The rest is about a parameter that has a name to be called by.
+		of := &reader{}
+		item.r = of
+		param := Param{
+			Name:     name,
+			Label:    item.at("label").text("must be a string."),
+			Kind:     choice(item.at("kind"), "", "search", "select"),
+			Type:     choice(item.at("type"), "", model.String, model.Number, model.Date),
+			Required: item.at("required").flag(),
+		}
+		if param.Type == "" {
+			param.Type = model.String
+		}
+		for _, option := range item.at("options").items("must be a list of scalars.") {
+			if !isScalar(option.value) {
+				item.at("options").refuse("must be a list of scalars.")
+			}
+			param.Options = append(param.Options, option.value)
+		}
+		param.Default = item.at("default").value
+		if param.Default != nil && !isScalar(param.Default) {
+			item.at("default").refuse("must be a scalar or null.")
+		} else if _, problem := sqlgen.ParamValue(param.Type, param.Default); problem != "" {
+			item.at("default").refuse(problem + ".")
+		} else if param.Kind == "select" && !param.offers(param.Default) {
+			item.at("default").refuse("must be one of its options.")
+		}
+		if of.err != nil {
+			refused := of.err.(*failure.Error)
+			n.r.keep(failure.New(refused.Code, refused.Message, failure.Details("param", name)))
+		}
+		params = append(params, param)
+	}
+
+	return params
+}
+
+// offers tells whether a value can be chosen. Without options any value can.
+func (p *Param) offers(value any) bool {
+	if value == nil || value == "" || len(p.Options) == 0 {
+		return true
+	}
+
+	return slices.ContainsFunc(p.Options, func(option any) bool { return fmt.Sprint(option) == fmt.Sprint(value) })
+}
+
+func isScalar(value any) bool {
+	switch value.(type) {
+	case string, bool, int64, float64:
+		return true
+	}
+
+	return false
+}
+
+// checkDisplay is about what each type of chart needs from the question.
+func (s *Spec) checkDisplay(root node) {
+	display := root.at("display")
+	refuse := func(at node, message, reason string, more ...any) {
+		at.fail(message, append([]any{"reason", reason}, more...)...)
+	}
+	// The columns of a SELECT are not known before it runs, unless somebody placed them.
+	metrics := -1
+	if s.Kind == Model {
+		metrics = len(s.Query.Metrics)
+	}
+	style := &s.Display.Style
+
+	switch s.Display.Type {
+	case Gauge:
+		if s.Goal == nil && style.Min != nil && style.Max != nil && *style.Min >= *style.Max {
+			refuse(display.at("style").at("min"),
+				"spec.display.style.min must be lower than spec.display.style.max for a gauge.", "gauge_range")
+		}
+
+	case Combo:
+		if s.Map != nil && s.Map.Series != nil {
+			metrics = len(s.Map.Series)
+		}
+		bars := 0
+		for _, role := range style.ComboRoles {
+			if role == BarRole {
+				bars++
+			}
+		}
+		roles := len(style.ComboRoles)
+		if metrics > 0 && roles >= metrics && (bars == 0 || bars == roles) {
+			refuse(display.at("style").at("comboRoles"),
+				"A combo needs at least one metric drawn as bars and one drawn as a line.", "combo_roles")
+		}
+		if metrics >= 0 && metrics < 2 {
+			refuse(display.at("type"), "A combo display needs at least 2 metrics (one drawn as bars, one as a line).",
+				"combo_metrics", "metrics", metrics)
+		}
+
+	case Scatter:
+		if s.Kind == Model && metrics < 2 {
+			refuse(display.at("type"), "A scatter display needs at least 2 metrics (the x and y axes).",
+				"scatter_metrics", "metrics", metrics)
+		}
+		if s.Kind == SQL && s.Map != nil {
+			for _, axis := range []struct{ key, column string }{{"xCol", s.Map.XCol}, {"yCol", s.Map.YCol}} {
+				if axis.column == "" {
+					refuse(root.at("map").at(axis.key),
+						fmt.Sprintf("spec.map.%s is required for a scatter display.", axis.key), "scatter_axes")
+				}
+			}
+		}
+	}
+
+	drill := s.Display.Drill
+	if drill == nil {
+		return
+	}
+	emit := display.at("drill").at("emit")
+	if s.Kind == SQL {
+		if drill.Enabled && len(drill.Emit) == 0 {
+			emit.refuse("is required for sql widgets (no dimensions to default from).")
+		}
+
+		return
+	}
+	known := s.dimensions()
+	for i, entry := range drill.Emit {
+		if !slices.Contains(known, entry.From) {
+			list := make([]any, len(known))
+			for i, name := range known {
+				list[i] = name
+			}
+			from := node{emit.r, fmt.Sprintf("%s.%d.from", emit.path, i), nil}
+			from.refuse("must reference a dimension of the widget.", "known", list)
+		}
+	}
+}
+
+func (s *Spec) dimensions() []string {
+	var dimensions []sqlgen.Dimension
+	switch {
+	case s.Query != nil:
+		dimensions = s.Query.Dimensions
+	case s.Pivot != nil:
+		dimensions = s.Pivot.Dimensions()
+	}
+	var names []string
+	for _, dimension := range dimensions {
+		names = append(names, dimension.Field)
+	}
+
+	return names
+}
+
+// Emit is what a click sends: the chosen columns, or every dimension. Two values under
+// one name would be ambiguous, so the first one stays.
+func (s *Spec) Emit() []Emit {
+	drill := s.Display.Drill
+	if drill == nil || !drill.Enabled {
+		return nil
+	}
+	chosen := slices.Clone(drill.Emit)
+	if len(chosen) == 0 {
+		for _, name := range s.dimensions() {
+			chosen = append(chosen, Emit{From: name})
+		}
+	}
+	var out []Emit
+	seen := map[string]bool{}
+	for _, entry := range chosen {
+		if entry.As == "" {
+			entry.As = entry.From
+		}
+		if !seen[entry.As] {
+			out = append(out, entry)
+		}
+		seen[entry.As] = true
+	}
+
+	return out
+}
+
+// ParseFor reads a spec that somebody saves, for a database. The model is nil when they
+// chose none, which only a SELECT allows.
+func ParseFor(kind Kind, value any, m *sqlgen.Model, engine string) (*Spec, error) {
+	if required := map[Kind]string{Model: "Model", Pivot: "Pivot"}[kind]; required != "" && m == nil {
+		return nil, failure.New(failure.InvalidWidget, required+" widgets require a dataset (datasetUlid).",
+			failure.Details("field", "datasetUlid", "reason", "dataset_required"))
+	}
+	spec, err := Parse(kind, value)
+	if err != nil {
+		return nil, err
+	}
+
+	return spec, spec.Check(m, engine)
+}
+
+// Check writes the query of the spec for a database, without running it, so that a
+// widget is refused for what would be wrong when somebody looks at it.
+func (s *Spec) Check(m *sqlgen.Model, engine string) error {
+	if s.Kind == SQL {
+		if err := guard.Validate(s.SQL, engine); err != nil {
+			return err
+		}
+		used, err := params.Placeholders(s.SQL, engine)
+		if err != nil {
+			return err
+		}
+
+		return s.checkParams(used, ":placeholders used in the SQL")
+	}
+
+	var filters []model.Filter
+	at := "query"
+	if s.Kind == Pivot {
+		filters, at = s.Pivot.Filters, "pivot"
+	} else {
+		filters = s.Query.Filters
+	}
+	var used []string
+	for _, filter := range filters {
+		// A parameter of the model needs no declaration here.
+		if filter.Param != "" && !declares(m, filter.Param, s.Params) {
+			used = append(used, filter.Param)
+		}
+	}
+	if err := s.checkParams(used, fmt.Sprintf("{param} references used in spec.%s.filters", at)); err != nil {
+		return err
+	}
+
+	options := sqlgen.Options{Rows: sqlgen.EveryRow}
+	if s.Kind == Pivot {
+		table := *s.Pivot
+		table.Filters = withValues(m, table.Filters)
+		_, err := pivot.New(m, table, engine, options)
+
+		return err
+	}
+	question, err := s.Question(m)
+	if err != nil {
+		return err
+	}
+	question.Filters = withValues(m, question.Filters)
+	if _, err := sqlgen.Build(m, question, engine, options); err != nil {
+		return err
+	}
+	if s.Display.Type == Trend && !overTime(m, question.Dimensions) {
+		return failure.New(failure.InvalidWidget,
+			"A trend display needs a temporal dimension (a date/datetime field) to compare periods.",
+			failure.Details("field", "display.type", "reason", "trend_temporal"))
+	}
+
+	return nil
+}
+
+func (s *Spec) checkParams(used []string, where string) error {
+	var declared []string
+	for _, param := range s.Params {
+		declared = append(declared, param.Name)
+	}
+	if details := params.Unmatched(used, declared); details != nil {
+		return failure.New(failure.InvalidWidget, "spec.params must declare exactly the "+where+".", details)
+	}
+
+	return nil
+}
+
+func declares(m *sqlgen.Model, name string, own []Param) bool {
+	if slices.ContainsFunc(own, func(p Param) bool { return p.Name == name }) {
+		return false
+	}
+
+	return slices.ContainsFunc(m.Definition().Params, func(p model.Param) bool { return p.Name == name })
+}
+
+// withValues gives the filters that wait for a parameter a value of the right type, in
+// the form the real one will have.
+func withValues(m *sqlgen.Model, filters []model.Filter) []model.Filter {
+	filters = slices.Clone(filters)
+	for i, filter := range filters {
+		if filter.Param == "" {
+			continue
+		}
+		kind := model.String
+		if field := m.Field(filter.Field); field != nil {
+			kind = field.Type
+		} else if m.Metric(filter.Field) != nil {
+			kind = model.Number
+		}
+		value := map[model.FieldType]any{
+			model.String: "x", model.Number: int64(1), model.Boolean: true, model.Date: "2001-01-01", model.Datetime: "2001-01-01 00:00:00",
+		}[kind]
+		if filter.Op == "in" || filter.Op == "not_in" {
+			value = []any{value}
+		}
+		filters[i].Value = value
+	}
+
+	return filters
+}
+
+func overTime(m *sqlgen.Model, dimensions []sqlgen.Dimension) bool {
+	return slices.ContainsFunc(dimensions, func(dimension sqlgen.Dimension) bool {
+		return isDate(m, dimension.Field)
+	})
+}
+
+func isDate(m *sqlgen.Model, name string) bool {
+	field := m.Field(name)
+
+	return field != nil && (field.Type == model.Date || field.Type == model.Datetime)
+}

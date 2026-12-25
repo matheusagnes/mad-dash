@@ -6,7 +6,6 @@ import (
 	"errors"
 	"maps"
 	"reflect"
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -82,7 +81,6 @@ func buildRecorded(t *testing.T, c reference.Case, engine string) (*Query, error
 		Rows:     recordedScope(t, c.In["rowScope"]),
 		Timezone: in[string](t, c, "timezone"),
 		Params:   entries(decode(t, c.In["baseParams"])),
-		Bind:     BindNames,
 	}
 	if limit, ok := c.Config["limits.render_rows"]; ok {
 		options.MaxRows = unmarshal[int](t, limit)
@@ -148,27 +146,6 @@ func (v *phpValues) UnmarshalJSON(data []byte) error {
 	*v, _ = value.([]any)
 
 	return err
-}
-
-var (
-	names     = regexp.MustCompile(`'[^']*'|::|:([A-Za-z_]\w*)`)
-	semicolon = regexp.MustCompile(`;\s*(--[^\n]*)?\s*$`)
-)
-
-// BindNames is enough for the SELECTs in the recording. The real one knows the comments
-// and quotes of each database.
-func BindNames(sql, _ string, values map[string]any) (string, []any, error) {
-	var args []any
-	sql = names.ReplaceAllStringFunc(semicolon.ReplaceAllString(sql, ""), func(match string) string {
-		if match[0] != ':' || match == "::" {
-			return match
-		}
-		args = append(args, values[match[1:]])
-
-		return "?"
-	})
-
-	return sql, args, nil
 }
 
 type recordedQuery struct {

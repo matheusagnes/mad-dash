@@ -18,9 +18,6 @@ import (
 // baseAlias names the SELECT of a model that has one instead of tables.
 const baseAlias = "__md_base"
 
-// maxReferences is how many calculated fields may refer to one another in a chain.
-const maxReferences = 5
-
 // Model is a definition ready to answer questions. It does not change, so requests can
 // share it.
 type Model struct {
@@ -42,31 +39,67 @@ type edge struct {
 	many, declared bool
 }
 
-// Prepare reads the expressions of a definition and the tree of its joins. A definition
-// is refused here if a query over it could not be written.
+// Prepare checks a definition and finds the way to each of its tables.
 func Prepare(definition model.Definition) (*Model, error) {
+	checked, err := model.Check(definition)
+	if err != nil {
+		return nil, err
+	}
 	m := &Model{
-		definition: definition,
-		tables:     map[string]*model.Table{},
-		fields:     map[string]*model.Field{},
-		nodes:      map[string]expr.Node{},
-		metrics:    map[string]*model.Metric{},
+		definition: checked.Definition,
+		tables:     checked.Tables,
+		fields:     checked.Fields,
+		nodes:      checked.Expressions,
+		metrics:    checked.Metrics,
 		primary:    definition.Primary,
 		parents:    map[string]edge{},
 	}
 	if definition.IsSQL() {
 		m.primary = baseAlias
-	} else if err := m.addTables(); err != nil {
+	}
+	m.walkJoins()
+
+	return m, nil
+}
+
+// Parse reads the decoded JSON of a model somebody saves. Each field and each metric is
+// written once for the database it is for, so a model that is accepted can be used.
+func Parse(value any, engine string) (*Model, error) {
+	definition, err := model.Parse(value)
+	if err != nil {
+		return nil, err
+	}
+	m, err := Prepare(definition)
+	if err != nil {
 		return nil, err
 	}
 
-	for i := range definition.Fields {
-		if err := m.addField(&definition.Fields[i]); err != nil {
+	for i, param := range definition.Params {
+		if _, problem := ParamValue(param.Type, param.Default); problem != "" {
+			return nil, failure.New(failure.Invalid,
+				fmt.Sprintf("params[%d].default %s.", i, problem), failure.Details("param", param.Name))
+		}
+	}
+	over := *m
+	if definition.IsSQL() {
+		if err := definition.CheckSQL(engine); err != nil {
+			return nil, err
+		}
+		over.definition.SQL, over.definition.Params = "select 1", nil // checked above, once
+	}
+	for _, field := range definition.Fields {
+		question := Question{Dimensions: []Dimension{{Field: field.Name}}}
+		if _, err := Build(&over, question, engine, Options{Rows: EveryRow}); err != nil {
 			return nil, err
 		}
 	}
-	for i := range definition.Metrics {
-		if err := m.addMetric(&definition.Metrics[i]); err != nil {
+	for _, metric := range definition.Metrics {
+		if _, err := Build(&over, Question{Metrics: []string{metric.Name}}, engine, Options{Rows: EveryRow}); err != nil {
+			if refused, ok := err.(*failure.Error); ok {
+				refused.Message = fmt.Sprintf("Metric '%s': %s", metric.Name, refused.Message)
+				refused.Details.Set("metric", metric.Name)
+			}
+
 			return nil, err
 		}
 	}
@@ -74,48 +107,8 @@ func Prepare(definition model.Definition) (*Model, error) {
 	return m, nil
 }
 
-func (m *Model) addTables() error {
-	for i := range m.definition.Tables {
-		table := &m.definition.Tables[i]
-		names := append([]string{table.Alias, table.Name}, table.Key...)
-		if table.Schema != "" {
-			names = append(names, table.Schema)
-		}
-		if err := identifiers(names...); err != nil {
-			return err
-		}
-		if m.tables[table.Alias] != nil {
-			return invalid("table alias '%s' is repeated", table.Alias)
-		}
-		m.tables[table.Alias] = table
-	}
-	if m.tables[m.primary] == nil {
-		return invalid("primary table '%s' does not exist", m.primary)
-	}
-
-	for _, join := range m.definition.Joins {
-		if m.tables[join.Left] == nil || m.tables[join.Right] == nil {
-			return invalid("the join of '%s' and '%s' needs two tables of the model", join.Left, join.Right)
-		}
-		if join.Type != model.LeftJoin && join.Type != model.InnerJoin {
-			return invalid("unknown join type '%s'", join.Type)
-		}
-		if len(join.On) == 0 {
-			return invalid("the join of '%s' and '%s' has no columns", join.Left, join.Right)
-		}
-		for _, pair := range join.On {
-			if err := identifiers(pair.Left, pair.Right); err != nil {
-				return err
-			}
-		}
-	}
-	m.walkJoins()
-	if len(m.order) != len(m.tables)-1 || len(m.definition.Joins) != len(m.tables)-1 {
-		return invalid("the joins must connect every table to '%s' in exactly one way", m.primary)
-	}
-
-	return nil
-}
+// Definition is the normal form of the model, the one to store.
+func (m *Model) Definition() model.Definition { return m.definition }
 
 // walkJoins goes out from the primary table, nearest tables first.
 func (m *Model) walkJoins() {
@@ -139,69 +132,6 @@ func (m *Model) walkJoins() {
 			queue = append(queue, next)
 		}
 	}
-}
-
-func (m *Model) addField(field *model.Field) error {
-	if err := identifiers(field.Name); err != nil {
-		return err
-	}
-	if m.fields[field.Name] != nil {
-		return invalid("field '%s' is repeated", field.Name)
-	}
-	switch field.Type {
-	case model.String, model.Number, model.Date, model.Datetime, model.Boolean:
-	default:
-		return invalid("field '%s' has the unknown type '%s'", field.Name, field.Type)
-	}
-	m.fields[field.Name] = field
-
-	if field.Expression != "" {
-		node, err := expr.Parse(field.Expression)
-		m.nodes[field.Name] = node
-
-		return err
-	}
-	if !m.definition.IsSQL() && m.tables[field.Table] == nil {
-		return invalid("field '%s' is of the unknown table '%s'", field.Name, field.Table)
-	}
-
-	return identifiers(field.Column)
-}
-
-func (m *Model) addMetric(metric *model.Metric) error {
-	if err := identifiers(metric.Name); err != nil {
-		return err
-	}
-	if m.metrics[metric.Name] != nil || m.fields[metric.Name] != nil {
-		return invalid("the name of metric '%s' is repeated", metric.Name)
-	}
-	if _, ok := aggregates[metric.Agg]; !ok {
-		return invalid("metric '%s' has the unknown aggregation '%s'", metric.Name, metric.Agg)
-	}
-	if metric.Field == model.AllRows {
-		if metric.Agg != model.Count {
-			return invalid("metric '%s' can only count all rows", metric.Name)
-		}
-	} else if m.fields[metric.Field] == nil {
-		return invalid("metric '%s' is over the unknown field '%s'", metric.Name, metric.Field)
-	}
-	m.metrics[metric.Name] = metric
-
-	return nil
-}
-
-func invalid(message string, args ...any) error {
-	return failure.New(failure.Invalid, "The model is not valid: "+fmt.Sprintf(message, args...)+".", nil)
-}
-
-func identifiers(names ...string) error {
-	for _, name := range names {
-		if !model.IsIdentifier(name) {
-			return invalid("%q is not a name", name)
-		}
-	}
-
-	return nil
 }
 
 // With is the model with more metrics.
