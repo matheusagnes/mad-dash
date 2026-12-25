@@ -1,0 +1,311 @@
+# Backend em Laravel Go: estado atual e plano da reescrita
+
+Data: 25/12/2026. Base: commit `26c7d98`. Tudo marcado como **medido** foi executado nesta data;
+o resto é leitura de código ou de documentação.
+
+## 1. Resumo
+
+- O backend tem 82 mil linhas de PHP e está saudável: 2.553 testes passam, nenhum falha. O CI está
+  vermelho desde 12/09 por causa do e2e; as causas foram corrigidas em 25/12 (seção 2.3).
+- A reescrita é viável. Um protótipo em Go leu o mesmo banco, o mesmo token de login e as mesmas
+  senhas cifradas do PHP, e devolveu JSON igual em uma rota real (seção 4).
+- O Laravel Go cobre bem a borda (HTTP, filas, agenda, models, IA). Não cobre o coração do produto:
+  o compilador de SQL para 7 bancos precisa ser nosso.
+- O maior risco é a idade do framework: beta, 5 versões entre 02/12 e 22/12/2026, quase todas com
+  quebra de API. A resposta do plano é manter os motores em pacotes Go puros, sem importar o
+  framework.
+- Caminho recomendado: Go entra na frente e o PHP responde o que ainda não foi portado, rota a rota,
+  só no desenvolvimento. Quem instala o produto vê uma troca única, no fim.
+
+## 2. Estado atual
+
+### 2.1 Tamanho
+
+| Parte | Medida |
+|---|---|
+| `backend/app` | 557 arquivos, 82.107 linhas |
+| `backend/tests` | 184 arquivos de teste, 53.449 linhas |
+| Rotas | 258 |
+| Tabelas do banco | 63 |
+| Códigos de erro da API | 56 |
+| `frontend/src` | 112.412 linhas |
+
+### 2.2 Backend por módulo
+
+| Módulo | Arquivos | Linhas | Peso na reescrita |
+|---|---|---|---|
+| Camada semântica | 64 | 9.077 | Reescrever: usa por dentro o query builder do Laravel PHP |
+| Controllers | 84 | 9.635 | Portar, mecânico |
+| Widgets, blocos e pivô | 15 | 6.104 | Portar com comparação de resultado |
+| Browse, X-ray, metadados, onboarding, kits, demo | 21 | 5.820 | Portar |
+| Conectores e transportes | 34 | 5.791 | Reescrever com drivers Go nativos |
+| Governança, linhagem, lixeira, coleções, pacotes, uploads | 24 | 5.370 | Portar |
+| Notificações, e-mail, jobs | 33 | 5.357 | Portar |
+| Models | 53 | 4.538 | Reescrever: não há global scope nem soft delete automático |
+| Login, SSO (OIDC/SAML), SCIM | 22 | 4.340 | Portar com revisão de segurança |
+| Materialização e cache | 16 | 4.187 | Portar; parte pode ser trocada pelo data lake |
+| Assistente (IA) | 41 | 3.604 | Reescrever sobre o AI SDK do Laravel Go |
+| Observabilidade, operação, uso | 23 | 3.311 | Portar; buffers precisam aceitar concorrência |
+| Dashboards, embed, link público | 16 | 2.883 | Portar |
+| Núcleo HTTP, tenancy, erros, logs | 33 | 2.731 | Reescrever primeiro |
+| Execução de consulta | 10 | 2.427 | Portar com comparação de resultado |
+| MCP | 36 | 2.317 | Reescrever sobre o SDK oficial de MCP para Go |
+| Acesso por linha e grupo | 13 | 1.851 | Portar com revisão de segurança |
+| Comandos | 16 | 1.643 | Portar |
+| Linhas do tempo | 3 | 1.121 | Portar |
+
+### 2.3 Testes (medido)
+
+| Suíte | Resultado |
+|---|---|
+| PHPUnit | 2.571 testes, 2.553 ok, 18 pulados, código de saída 0, 48 s |
+| Vitest | 1.832 ok, 211 arquivos |
+| `tsc -b` | sem erro |
+| Playwright (e2e), antes das correções | Vermelho: 23 de 74 falhavam aqui, 19 no CI |
+| Playwright (e2e), depois | 55 de 55 na suíte padrão e 16 de 16 na isolada |
+
+Os 18 pulados do PHPUnit pedem banco real (MySQL, Postgres, ClickHouse, BigQuery, Snowflake), Linux ou
+uma variável de benchmark.
+
+O e2e falhava por cinco motivos, todos corrigidos em 25/12/2026:
+
+1. **19 testes no lugar errado.** Eles pedem outra base de dados (usuário `monitor-owner`), mas a config
+   padrão também os incluía. Agora 16 rodam em `npm run test:e2e:isolated`, que sobe o próprio backend, e
+   também no CI. Os 3 que controlam um contêiner Docker continuam manuais.
+2. **`database is locked`.** Com o app em SQLite e pedidos simultâneos, o contador de limite de uso
+   disputa a trava do banco e o widget respondia 500: 25 de 80 pedidos com 6 simultâneos. Resolvido com
+   `busy_timeout` e transação `IMMEDIATE` em `backend/config/database.php`, com teste de concorrência. O
+   compose de produção usa Postgres.
+3. **Foco do teclado voltava ao menu** depois de navegar por ele, em cerca de 1 a cada 6 vezes. Defeito do
+   produto, corrigido em `frontend/src/app/layouts/RouteFocus.tsx`.
+4. **Teste apertava a seta antes de o resultado carregar** no leitor expandido. Defeito do teste.
+5. **Contraste medido durante a animação de fechar o menu**, em 1 a cada 36 vezes. Defeito do teste; seis
+   arquivos agora esperam o menu sumir.
+
+Depois disso, três rodadas completas seguidas passaram, sem repetição automática.
+
+### 2.4 Pontos que a reescrita melhora de verdade
+
+- Cada consulta abre e fecha uma conexão com o banco do cliente, e um túnel SSH quando há túnel
+  (`backend/app/Services/DatabaseManager/QueryRunner.php:39`). Em Go o processo fica vivo:
+  um pool por fonte e um túnel compartilhado.
+- O túnel chama os binários `ssh` e `sshpass`. Em Go vira biblioteca (`golang.org/x/crypto/ssh`).
+- A imagem hoje leva PHP, FrankenPHP e extensões. O esqueleto do Laravel Go compila em um binário de
+  50 MB (medido, sem redução de símbolos).
+- Um dashboard pode montar seus widgets em paralelo dentro de um único pedido.
+
+Não medi ganho de velocidade. Em BI, a maior parte do tempo costuma estar no banco do cliente, então
+não prometa "N vezes mais rápido" antes da medição da fase 0.
+
+## 3. Laravel Go: o que serve e o que falta
+
+Versão analisada: `go.laravel.com` v0.5.0 (22/12/2026), MIT, Go 1.27 (a máquina tem 1.27.3).
+
+| Necessidade do mad-dash | Laravel Go v0.5.0 | Decisão |
+|---|---|---|
+| Rotas, middleware, validação, erros, CORS, limite de uso | Tem | Usar |
+| Prefixo `/api/v1`, handler `net/http` padrão | Tem | Usar |
+| Login por token (Sanctum) | Só o gancho `auth.Via` | Guard próprio que lê `personal_access_tokens` (provado) |
+| Senha bcrypt e colunas cifradas com `APP_KEY` | Compatível com o PHP | Usar (provado) |
+| Banco próprio em SQLite, MySQL, MariaDB, Postgres | Tem | Usar |
+| Global scope por organização | **Não tem** | Pacote `tenant`, que falha fechado (provado) |
+| Soft delete automático | **Não tem** (só a coluna) | Dentro do pacote `tenant` |
+| SQL para SQL Server, ClickHouse, BigQuery, Snowflake | **Não tem**: `db.Dialect` é uma lista fechada de 4 bancos | Compilador de SQL próprio |
+| Filas, tentativas, lotes, agenda, trava de sobreposição | Tem | Usar |
+| Fluxos duráveis | Tem | Usar em ingestão do lake e em sincronização de conectores |
+| Streaming (SSE), WebSocket | Tem | Usar |
+| IA: agentes, ferramentas, aprovação humana, chave por cliente | Tem | Usar; conferir OpenRouter via endpoint compatível com OpenAI |
+| Servidor MCP | **Não tem** | `modelcontextprotocol/go-sdk` v1.9.1 |
+| SAML e SCIM | **Não tem** | Avaliar `crewjam/saml` contra portar o validador atual |
+| OIDC | Só login social | `coreos/go-oidc` v3 |
+| Ler e gravar XLSX | **Não tem** | `xuri/excelize` v2 |
+| Tracing OTLP | Tem | Usar, mantendo os nomes de métrica atuais |
+| Inertia | Tem | **Não usar**: o frontend React separado continua como está |
+
+### Estabilidade
+
+| Versão | Data | Quebra de API |
+|---|---|---|
+| v0.1.0 | 02/12/2026 | primeira |
+| v0.2.0 | 04/12/2026 | sim |
+| v0.3.0 | 08/12/2026 | sim |
+| v0.4.0 | 16/12/2026 | sim (métodos renomeados) |
+| v0.5.0 | 22/12/2026 | sim (assinaturas) |
+
+A própria documentação avisa que versões antes da 1.0 podem quebrar API e configuração.
+
+## 4. O que foi provado
+
+Protótipo fora do repositório, com o banco de demonstração do mad-dash.
+
+| Pergunta | Resultado |
+|---|---|
+| Go decifra senha de conexão gravada pelo PHP (`encrypted`)? | Sim |
+| Go valida senha bcrypt do PHP? | Sim |
+| O login feito no PHP vale no Go? | Sim, lendo o mesmo token |
+| `GET /api/v1/collections` em Go devolve o mesmo JSON do PHP? | Sim, comparação do documento inteiro (permissões, contagens e favoritos fixos no protótipo) |
+| Consulta sem organização no contexto vaza dado? | Não: devolve lista vazia |
+| Coleção de outra organização aparece? | Não |
+| Rota não portada continua no PHP, com o Go na frente? | Sim, inclusive `GET` em Go e `POST` no PHP no mesmo caminho |
+| O frontend atual funciona passando pelo Go? | 54 de 55 testes de navegador. O que falhou é atalho do protótipo (organização e permissões simplificadas em `/collections`); com essa rota no PHP, ele passa |
+| O SQL do query builder sai igual ao do PHP? | Sim em MySQL; em Postgres muda só o marcador (`$1` no lugar de `?`). Uma consulta testada |
+
+O código da prova está em `laravel-go-spike/`. É referência, não base para produção.
+
+Uma diferença que precisa de cuidado: o hash de conteúdo (`definition_hash`, `spec_hash`,
+`content_hash`) é um sha1 do JSON. PHP e Go escrevem alguns valores de forma diferente: `{}` vira
+`[]` no PHP, e `1e25` vira `1.0e+25`. Sem tratar isso, versões iguais pareceriam diferentes
+(item GO-013).
+
+## 5. Desenho
+
+```
+backend-go/
+  engine/          Go puro. PROIBIDO importar go.laravel.com
+    sqlgen/        árvore de consulta -> SQL por dialeto (7 hoje; DuckDB entra com o lake)
+    semantic/      lexer, parser, métricas, joins, fan-out, escopo por linha
+    transport/     drivers, pool por fonte, túnel SSH, HTTP (BigQuery, Snowflake, ClickHouse)
+    guard/         só leitura: SqlGuard, WarehouseReadGuard, limites
+    result/        normalização de tipos, limite de linhas
+    block/         blocos de gráfico, tabela e pivô
+  tenant/          única porta para tabelas com organização
+  models/ handlers/ actions/ jobs/ workflows/ commands/ agents/ policies/
+  mcp/             ferramentas MCP, chamando as mesmas actions dos handlers
+```
+
+Regras:
+
+1. **Motor não conhece o framework.** Um teste de importação no CI garante. Se o Laravel Go quebrar a
+   API, muda a borda, e não as cerca de 23 mil linhas de motor.
+2. **Organização só pelo `context.Context`.** Nunca em variável global. No PHP cada pedido nasce
+   limpo; em Go todos dividem o processo, e um global vira vazamento entre clientes.
+3. **Uma ação, três portas.** Handler HTTP, ferramenta MCP e ferramenta do chat chamam a mesma função
+   em `actions/`, com a mesma checagem de permissão.
+4. **O contrato JSON não muda** durante a reescrita. O frontend não é tocado.
+5. **Recurso novo nasce em Go.** O PHP recebe só correção de erro.
+
+## 6. Plano
+
+Esforço: P (até 1 dia de trabalho de agente), M (2 a 3), G (4 a 7), GG (mais de uma semana).
+
+### Fase 0: rede de segurança (ainda no PHP)
+
+Sem isso não há como saber se o Go está certo.
+
+| ID | Item | Esforço | Pronto quando |
+|---|---|---|---|
+| GO-001 | **Feito em 25/12/2026, falta confirmar no CI.** Deixar o e2e verde: suíte isolada e trava do SQLite | P | 3 execuções seguidas verdes no `main` |
+| GO-002 | Gravar o contrato: cada pedido e resposta JSON dos testes de feature vira arquivo de referência | M | Toda rota de `/api`, `/scim` e `/mcp` tem ao menos um caso de sucesso e um de erro |
+| GO-003 | Gravar o SQL gerado pela camada semântica nos 7 dialetos e os blocos de widget | M | Todos os casos dos testes de `Semantic` e `Widget*` exportados |
+| GO-004 | Medir a linha de base: tempo de dashboard, conexões abertas, memória, partida | P | Números em `docs/verification/` com o roteiro para repetir |
+
+### Fase 1: fundação em Go
+
+| ID | Item | Esforço | Pronto quando |
+|---|---|---|---|
+| GO-010 | Criar `backend-go/` com as skills oficiais, sem Inertia; CI com `go test -race`, `go vet` e regra de importação | P | CI verde |
+| GO-011 | Go na frente, PHP atrás para rota não portada (só dev e CI) | P | E2E passa pelo Go com zero rota portada |
+| GO-012 | Pacote `tenant` + analisador que barra `model.Query` direto em tabela com organização | M | Teste de vazamento por model; os 73 usos de `withoutGlobalScope` revisados um a um |
+| GO-013 | JSON canônico e hash iguais aos do PHP | P | Mesmo hash em todos os registros do banco de demonstração e em casos-limite |
+| GO-014 | Envelope de erro, 56 códigos, papéis, tokens, convites, organizações, `/health`, `/ready`, métricas | M | Contrato dessas rotas passa |
+| GO-015 | Migrations: o PHP segue dono do esquema até o corte; Go recebe um retrato do esquema | M | Banco novo criado pelo Go é idêntico ao do PHP nos 3 bancos |
+
+### Fase 2: motor (o risco técnico)
+
+| ID | Item | Esforço | Pronto quando |
+|---|---|---|---|
+| GO-020 | `sqlgen` com 7 dialetos | GG | SQL igual às referências do GO-003, ou mesmo resultado em banco real |
+| GO-021 | Expressões, métricas, joins, fan-out, fuso horário, parâmetros | GG | Todas as referências semânticas passam |
+| GO-022 | Transportes: MySQL, Postgres, SQLite, SQL Server, com pool e túnel SSH em Go | G | Consulta, cancelamento, limite de tempo e queda de conexão testados em banco real |
+| GO-023 | ClickHouse, BigQuery e Snowflake por HTTP | G | Mesmos testes simulados do PHP; 1 rodada com conta real de cada |
+| GO-024 | Guardas de leitura e bloqueio de rede privada | M | Todos os casos do PHP passam e `go test -fuzz` roda sem achar fuga |
+| GO-025 | Normalização de tipos | M | Mesmas células que o PHP por tipo e por banco |
+
+### Fase 3: renderização
+
+| ID | Item | Esforço | Pronto quando |
+|---|---|---|---|
+| GO-030 | Widgets, blocos, pivô, formatos, metas | GG | Blocos iguais às referências |
+| GO-031 | Cache, materialização e rollups | G | Contrato passa; decidir com o plano do lake o que não portar |
+| GO-032 | Render de dashboard com widgets em paralelo e limite por fonte | M | Ganho medido contra o GO-004 |
+
+Depois da fase 3, os planos de data lake e de conectores podem andar em paralelo com o resto.
+
+### Fase 4: produto
+
+| ID | Item | Esforço |
+|---|---|---|
+| GO-040 | Fontes, modelos, prévia, valores de campo, trechos de SQL, modelos como código | G |
+| GO-041 | Dashboards, rascunho, publicação, versões, coleções, governança, lixeira | G |
+| GO-042 | Browse, X-ray, metadados, busca, linhagem, linhas do tempo | G |
+| GO-043 | Uploads, kits, pacotes de solução, onboarding, demonstração | G |
+| GO-044 | Acesso por grupo e por linha | G |
+
+Pronto quando: contrato e e2e de cada área passam com a rota PHP desligada.
+
+### Fase 5: canais e segundo plano
+
+| ID | Item | Esforço |
+|---|---|---|
+| GO-050 | Embed por JWT, link público, SDK React sem mudança | M |
+| GO-051 | Alertas, resumos, Slack, webhook assinado, e-mail | G |
+| GO-052 | 10 rotinas agendadas, com trava entre servidores | M |
+
+Atenção: enquanto os dois backends existirem, só **um** roda a agenda. Dois rodando mandam alerta e
+resumo em dobro.
+
+### Fase 6: IA e MCP
+
+| ID | Item | Esforço |
+|---|---|---|
+| GO-060 | Servidor MCP com os mesmos nomes de ferramenta e as mesmas permissões por token | G |
+| GO-061 | Assistente sobre o AI SDK, com chave do cliente e aprovação humana para ação destrutiva | G |
+
+Os nomes de ferramenta ficam gravados na lista de permissões de cada token: mudar um nome revoga
+permissão sem avisar.
+
+### Fase 7: identidade corporativa
+
+| ID | Item | Esforço |
+|---|---|---|
+| GO-070 | OIDC | M |
+| GO-071 | SAML | G |
+| GO-072 | SCIM | M |
+
+SAML exige revisão de segurança separada: validação de assinatura XML é onde esse tipo de código
+costuma falhar.
+
+### Fase 8: corte
+
+| ID | Item | Esforço | Pronto quando |
+|---|---|---|---|
+| GO-080 | Imagem única em Go, compose, Helm, `dev.sh`, documentação | M | Instalação nova e atualização funcionam pelo guia |
+| GO-081 | Ensaio de atualização com cópia de banco real | M | Banco antigo sobe no Go; voltar atrás funciona |
+| GO-082 | Remover `backend/` | P | Contrato, e2e e suíte Go verdes sem PHP na máquina |
+
+**Trava do corte:** só lançar com o framework na 1.0, ou com duas versões seguidas sem quebra no que
+usamos.
+
+## 7. Riscos
+
+| Risco | Resposta |
+|---|---|
+| Framework muda a API de novo | Versão fixada, atualização em PR próprio com a skill `upgrading-laravel-go`, motor isolado |
+| Vazamento entre organizações | Pacote `tenant` que falha fechado, analisador no CI, teste por model |
+| Número diferente do PHP sem ninguém notar | Referências do GO-002 e GO-003; em dev, comparar a resposta dos dois |
+| Escrita repetida | A v0.5.0 refaz a consulta quando a conexão cai, inclusive gravação. Índice único no que não pode repetir |
+| Projeto parado meses só em reescrita | Recurso novo entra em Go a partir da fase 3 |
+| Código `engine/` copiar estrutura do PHP | Portar pelo comportamento das referências, não linha a linha |
+
+## 8. Skills instaladas
+
+As 9 skills oficiais (de `github.com/laravel/go`, commit `c849ba1`) estão em `.claude/skills/`, pasta
+que o git ignora: `writing-laravel-go-apps`, `database-and-models`, `validation-and-input`,
+`auth-and-authorization`, `queues-and-workflows`, `ai-sdk`, `testing-laravel-go-apps`,
+`inertia-frontend`, `upgrading-laravel-go`.
+
+A única mudança foi no `docs-path.sh`, que agora acha a documentação mesmo sem projeto Go na pasta. A
+documentação da v0.5.0 fica em `$(go env GOMODCACHE)/go.laravel.com@v0.5.0/docs`.
+
+A CLI `laravel` não foi instalada: o instalador altera o `PATH` do shell. Tudo do plano funciona com
+`go run . <comando>`.
