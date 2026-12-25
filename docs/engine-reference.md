@@ -34,6 +34,12 @@ array type, so an empty map is written `[]`.
 builds and compiles it for **all seven engines**, including the ones its test never
 used. When all seven refuse a query, the seven errors are the reference.
 
+## Comparing another backend
+
+`backend-go/engine/reference` reads these files in Go tests. They use the recording of
+the last `record.sh` run, or the one in `MD_REFERENCE_DIR`; without a recording they are
+skipped, except in CI, where the `backend-go-parity` job uses the one just made.
+
 ## How it works
 
 `tests/Contract/engine-bootstrap.php` registers an autoloader ahead of Composer's.

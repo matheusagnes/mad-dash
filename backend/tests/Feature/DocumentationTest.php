@@ -108,6 +108,10 @@ class DocumentationTest extends TestCase
             // The dev stack: ./dev.sh and the Vite config read their own knobs.
             $root.'/dev.sh',
             $root.'/frontend/vite.config.ts',
+            // The Go backend, and the tests that compare it with this one.
+            $root.'/backend-go/front.sh',
+            ...glob($root.'/backend-go/*/*.go'),
+            ...glob($root.'/backend-go/*/*/*.go'),
         ];
 
         $text = '';

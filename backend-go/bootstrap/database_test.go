@@ -21,7 +21,6 @@ func TestTheDatabaseComesFromTheVariablesPHPUses(t *testing.T) {
 			map[string]string{"DB_CONNECTION": "pgsql", "DB_HOST": "db", "DB_PORT": "6432", "DB_DATABASE": "d", "DB_USERNAME": "u", "DB_SSLMODE": "verify-full"},
 			"postgres://u:@db:6432/d?sslmode=verify-full",
 		},
-		"mysql":        {map[string]string{"DB_CONNECTION": "mysql", "DB_USERNAME": "u", "DB_PASSWORD": "p"}, "mysql://u:p@127.0.0.1:3306/laravel"},
 		"DB_URL":       {map[string]string{"DB_CONNECTION": "pgsql", "DB_HOST": "ignored", "DB_URL": "postgres://u@h/d"}, "postgres://u@h/d"},
 		"DATABASE_URL": {map[string]string{"DB_CONNECTION": "pgsql", "DATABASE_URL": "sqlite::memory:"}, "sqlite::memory:"},
 	} {

@@ -25,7 +25,7 @@ This file is long because it is three documents that share a reader. Jump:
 | ClickHouse | no extension | ClickHouse speaks **HTTP** (port 8123, or 8443 with the `secure` option), so there is nothing to install: mad-dash talks to it with the framework's HTTP client |
 | Composer | 2.x | |
 | Node.js | **22+** | build-time only — the frontend deploys as static files |
-| App database | SQLite, MySQL or PostgreSQL | mad-dash's own storage (users, dashboards, specs). SQLite is fine for small teams |
+| App database | SQLite or PostgreSQL | mad-dash's own storage (users, dashboards, specs). SQLite is fine for small teams. MySQL works as a data source, not here |
 | `ssh` + `sshpass` binaries | — | only if you use SSH-tunnel connections (the tunnel transport spawns the system `ssh`) |
 
 The data sources you *analyze* are separate — mad-dash connects to them read-only at

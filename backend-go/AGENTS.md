@@ -30,6 +30,7 @@ The rewrite of `../backend` (PHP), in progress. Plan and reasons:
 
 - `go test -race ./...`, `go vet ./...`, `gofmt -w .`
 - `MD_GO_FRONT=1 ../dev.sh`: the whole product, with this server in front of PHP.
+- `database/record-migrations.sh`: after a PHP migration changes, record it for Go.
 - `./front.sh <port> <php-url>`: only this server, in front of a running PHP.
 
 ## Conventions

@@ -105,6 +105,39 @@ jobs:
       - run: go vet ./...
       - run: go test -race ./...
 
+  # Both backends must create the same database, in SQLite and PostgreSQL.
+  schema:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: pdo_pgsql, pdo_sqlite, zip, xmlreader, dom
+          coverage: none
+      - uses: actions/setup-go@v5
+        with: { go-version-file: backend-go/go.mod, cache-dependency-path: backend-go/go.sum }
+      - run: composer install --no-interaction --prefer-dist
+        working-directory: backend
+      - run: backend-go/database/record-migrations.sh --check
+
+  # What the PHP backend answered, recorded by the contract job just before,
+  # against what the Go backend answers.
+  backend-go-parity:
+    needs: contract
+    runs-on: ubuntu-latest
+    defaults:
+      run: { working-directory: backend-go }
+    env:
+      MD_REFERENCE_DIR: ${{ github.workspace }}/recorded
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: backend-go/go.mod, cache-dependency-path: backend-go/go.sum }
+      - uses: actions/download-artifact@v4
+        with: { name: api-contract, path: recorded }
+      - run: go test ./...
+
   # Playwright against a real stack: seeded backend (sqlite) on :8000 +
   # the Vite dev server on :7410 (booted by playwright.config webServer,
   # which also provides the /api proxy — `vite preview` has none).
