@@ -1,0 +1,376 @@
+// Package block turns the rows of an answer into what the studio draws. The names and
+// the shapes in JSON are the ones of frontend/src/shared/blocks/types.ts.
+package block
+
+import (
+	"encoding/json/jsontext"
+	"math"
+
+	"app/engine/model"
+	"app/engine/widget"
+)
+
+// The types nobody chooses: a pivot has its own spec, and a callout says why there is
+// nothing to draw.
+const (
+	PivotType   widget.Type = "pivot"
+	CalloutType widget.Type = "callout"
+)
+
+// Block is a pointer to one of the structs that have a Header.
+type Block interface{ header() Header }
+
+type Header struct {
+	Type widget.Type `json:"type"`
+}
+
+func (h Header) header() Header { return h }
+
+// Callout is a message in place of a chart.
+type Callout struct {
+	Header
+	Intent string `json:"intent"`
+	Text   string `json:"text"`
+}
+
+type KPIs struct {
+	Header
+	Items     []KPI  `json:"items"`
+	Variant   string `json:"variant,omitzero"`
+	EmptyText string `json:"emptyText,omitzero"`
+	Columns   int    `json:"columns,omitzero"`
+}
+
+// KPI is one number, as text. An empty Value is drawn as missing.
+type KPI struct {
+	Label  string        `json:"label"`
+	Value  string        `json:"value"`
+	Sub    string        `json:"sub,omitzero"`
+	Delta  string        `json:"delta,omitzero"`
+	Dir    string        `json:"dir,omitzero"`
+	Tone   widget.Tone   `json:"tone,omitzero"`
+	Format *model.Format `json:"format,omitzero"`
+	Info   string        `json:"info,omitzero"`
+	Color  string        `json:"color,omitzero"`
+}
+
+// Item is one labeled number: a bar, a slice or a step.
+type Item struct {
+	Label string  `json:"label"`
+	Value float64 `json:"value"`
+	Color string  `json:"color,omitzero"`
+	K     Keys    `json:"k,omitzero"`
+}
+
+type Bar struct {
+	Header
+	Horizontal bool          `json:"horizontal"`
+	Data       []Item        `json:"data"`
+	Title      string        `json:"title,omitzero"`
+	Unit       string        `json:"unit,omitzero"`
+	Format     *model.Format `json:"format,omitzero"`
+}
+
+type Donut struct {
+	Header
+	Data        []Item        `json:"data"`
+	Title       string        `json:"title,omitzero"`
+	Format      *model.Format `json:"format,omitzero"`
+	CenterValue string        `json:"centerValue,omitzero"`
+	CenterLabel string        `json:"centerLabel,omitzero"`
+}
+
+type Funnel struct {
+	Header
+	Steps  []Item        `json:"steps"`
+	Title  string        `json:"title,omitzero"`
+	Unit   string        `json:"unit,omitzero"`
+	Format *model.Format `json:"format,omitzero"`
+}
+
+type Stages struct {
+	Header
+	Steps       []Item        `json:"steps"`
+	Title       string        `json:"title,omitzero"`
+	Unit        string        `json:"unit,omitzero"`
+	Format      *model.Format `json:"format,omitzero"`
+	WidthMode   string        `json:"widthMode,omitzero"`
+	IndentPct   *int          `json:"indentPct,omitzero"`
+	Annotations []Gap         `json:"annotations,omitzero"`
+}
+
+// Gap is what is written between a step and the next one.
+type Gap struct {
+	After  int               `json:"after"`
+	Kind   widget.Annotation `json:"kind"`
+	Value  float64           `json:"value"`
+	Note   string            `json:"note,omitzero"`
+	Dir    string            `json:"dir,omitzero"`
+	Tone   widget.Tone       `json:"tone,omitzero"`
+	Format *model.Format     `json:"format,omitzero"`
+}
+
+// Bars has a value of each series for each category.
+type Bars struct {
+	Header
+	Categories []string      `json:"categories"`
+	Series     []ValueSeries `json:"series"`
+	Stacked    bool          `json:"stacked,omitzero"`
+	Horizontal bool          `json:"horizontal,omitzero"`
+	Title      string        `json:"title,omitzero"`
+	Unit       string        `json:"unit,omitzero"`
+	K          []Keys        `json:"k,omitzero"`
+}
+
+type ValueSeries struct {
+	Name   string        `json:"name"`
+	Color  string        `json:"color"`
+	Values []float64     `json:"values"`
+	Format *model.Format `json:"format,omitzero"`
+}
+
+// Line is a line or an area chart.
+type Line struct {
+	Header
+	XLabels []string      `json:"xLabels"`
+	Series  []PointSeries `json:"series"`
+	Title   string        `json:"title,omitzero"`
+	Unit    string        `json:"unit,omitzero"`
+	K       []Keys        `json:"k,omitzero"`
+}
+
+// PointSeries has nil where the chart gives no such choice.
+type PointSeries struct {
+	Name   string        `json:"name"`
+	Color  string        `json:"color"`
+	Points []float64     `json:"points"`
+	Dashed *bool         `json:"dashed,omitzero"`
+	Area   *bool         `json:"area,omitzero"`
+	Format *model.Format `json:"format,omitzero"`
+}
+
+type Combo struct {
+	Header
+	Categories []string      `json:"categories"`
+	Bars       []ValueSeries `json:"bars"`
+	Lines      []PointSeries `json:"lines"`
+	DualAxis   bool          `json:"dualAxis"`
+	Title      string        `json:"title,omitzero"`
+	Unit       string        `json:"unit,omitzero"`
+}
+
+type Gauge struct {
+	Header
+	Value  float64       `json:"value"`
+	Max    float64       `json:"max"`
+	Title  string        `json:"title,omitzero"`
+	Min    *float64      `json:"min,omitzero"`
+	Unit   string        `json:"unit,omitzero"`
+	Label  string        `json:"label,omitzero"`
+	Format *model.Format `json:"format,omitzero"`
+	Zones  []widget.Zone `json:"zones,omitzero"`
+	Goal   *widget.Goal  `json:"goal,omitzero"`
+}
+
+type Table struct {
+	Header
+	Columns    []widget.Column `json:"columns"`
+	Rows       TableRows       `json:"rows"`
+	Title      string          `json:"title,omitzero"`
+	Note       string          `json:"note,omitzero"`
+	K          []Keys          `json:"k,omitzero"`
+	GroupBy    string          `json:"groupBy,omitzero"`
+	Totals     []string        `json:"totals,omitzero"`
+	GrandTotal *bool           `json:"grandTotal,omitzero"`
+}
+
+// TableRows has the cells in the order of the columns of the table: string, int64 or
+// float64. In JSON each row is an object.
+type TableRows struct {
+	Cells [][]any
+	keys  []string
+}
+
+func (r TableRows) MarshalJSONTo(encoder *jsontext.Encoder) error {
+	names := make([]jsontext.Token, len(r.keys))
+	seen := map[string]bool{}
+	for i, key := range r.keys {
+		if !seen[key] {
+			names[i] = jsontext.String(key)
+		}
+		seen[key] = true
+	}
+
+	if err := encoder.WriteToken(jsontext.BeginArray); err != nil {
+		return err
+	}
+	for _, cells := range r.Cells {
+		if err := encoder.WriteToken(jsontext.BeginObject); err != nil {
+			return err
+		}
+		for i, name := range names {
+			if name.Kind() != '"' {
+				continue // the same column again
+			}
+			if err := write(encoder, name, scalar(cells[i])); err != nil {
+				return err
+			}
+		}
+		if err := encoder.WriteToken(jsontext.EndObject); err != nil {
+			return err
+		}
+	}
+
+	return encoder.WriteToken(jsontext.EndArray)
+}
+
+type List struct {
+	Header
+	Items []ListItem `json:"items"`
+	Title string     `json:"title,omitzero"`
+}
+
+type ListItem struct {
+	Title string `json:"title"`
+	Sub   string `json:"sub,omitzero"`
+	Right string `json:"right,omitzero"`
+}
+
+type Progress struct {
+	Header
+	Items  []ProgressItem `json:"items"`
+	Title  string         `json:"title,omitzero"`
+	Format *model.Format  `json:"format,omitzero"`
+}
+
+type ProgressItem struct {
+	Label string   `json:"label"`
+	Value float64  `json:"value"`
+	Max   *float64 `json:"max,omitzero"`
+	Sub   string   `json:"sub,omitzero"`
+}
+
+type Scatter struct {
+	Header
+	Points    []Point  `json:"points"`
+	Title     string   `json:"title,omitzero"`
+	XLabel    string   `json:"xLabel,omitzero"`
+	YLabel    string   `json:"yLabel,omitzero"`
+	PointSize *float64 `json:"pointSize,omitzero"`
+}
+
+type Point struct {
+	X     float64  `json:"x"`
+	Y     float64  `json:"y"`
+	Label string   `json:"label,omitzero"`
+	Size  *float64 `json:"size,omitzero"`
+	Color string   `json:"color,omitzero"`
+}
+
+// Trend is the last value of a series next to the one before it.
+type Trend struct {
+	Header
+	Value         float64       `json:"value"`
+	Points        []float64     `json:"points"`
+	Invert        bool          `json:"invert"`
+	Title         string        `json:"title,omitzero"`
+	Label         string        `json:"label,omitzero"`
+	Unit          string        `json:"unit,omitzero"`
+	Format        *model.Format `json:"format,omitzero"`
+	PreviousValue *float64      `json:"previousValue,omitzero"`
+	DeltaPct      *float64      `json:"deltaPct,omitzero"`
+	XLabels       []string      `json:"xLabels,omitzero"`
+	Info          string        `json:"info,omitzero"`
+	Caption       string        `json:"caption,omitzero"`
+	Accent        string        `json:"accent,omitzero"`
+	Variant       string        `json:"variant,omitzero"`
+	Spark         string        `json:"spark,omitzero"`
+}
+
+// Pivot is a dense matrix. A line of cells has every measure of the first column group,
+// then every one of the second, and so on.
+type Pivot struct {
+	Header
+	RowFields  []string   `json:"rowFields"`
+	ColFields  []string   `json:"colFields"`
+	RowHeaders [][]string `json:"rowHeaders"`
+	ColHeaders [][]string `json:"colHeaders"`
+	Measures   []Measure  `json:"measures"`
+	Cells      [][]Cell   `json:"cells"`
+	Title      string     `json:"title,omitzero"`
+	// The filter a click on a header fills, nil for none.
+	KRowKeys     []*string  `json:"kRowKeys,omitzero"`
+	KColKeys     []*string  `json:"kColKeys,omitzero"`
+	RowTotals    [][]Cell   `json:"rowTotals,omitzero"`
+	ColTotals    []Cell     `json:"colTotals,omitzero"`
+	GrandTotal   []Cell     `json:"grandTotal,omitzero"`
+	RowSubtotals []Subtotal `json:"rowSubtotals,omitzero"`
+}
+
+type Measure struct {
+	Key    string        `json:"key"`
+	Label  string        `json:"label"`
+	Format *model.Format `json:"format,omitzero"`
+}
+
+// Subtotal is of the rows whose headers start with Path.
+type Subtotal struct {
+	Path  []string `json:"path"`
+	Cells []Cell   `json:"cells"`
+	Total []Cell   `json:"total"`
+}
+
+// Cell is a number, or NaN where there is nothing.
+type Cell float64
+
+func (c Cell) MarshalJSONTo(encoder *jsontext.Encoder) error {
+	if math.IsNaN(float64(c)) {
+		return encoder.WriteToken(jsontext.Null)
+	}
+
+	return encoder.WriteToken(jsontext.Float(float64(c)))
+}
+
+// Keys are the values a click sends to the filters. It is an object in JSON.
+type Keys []Key
+
+type Key struct {
+	Name  string
+	Value any // bool, int64, float64 or string
+}
+
+func (k Keys) MarshalJSONTo(encoder *jsontext.Encoder) error {
+	if err := encoder.WriteToken(jsontext.BeginObject); err != nil {
+		return err
+	}
+	for _, key := range k {
+		if err := write(encoder, jsontext.String(key.Name), scalar(key.Value)); err != nil {
+			return err
+		}
+	}
+
+	return encoder.WriteToken(jsontext.EndObject)
+}
+
+func write(encoder *jsontext.Encoder, name, value jsontext.Token) error {
+	if err := encoder.WriteToken(name); err != nil {
+		return err
+	}
+
+	return encoder.WriteToken(value)
+}
+
+func scalar(value any) jsontext.Token {
+	switch value := value.(type) {
+	case string:
+		return jsontext.String(value)
+	case int64:
+		return jsontext.Int(value)
+	case float64:
+		return jsontext.Float(value)
+	case bool:
+		return jsontext.Bool(value)
+	}
+
+	return jsontext.Null
+}
