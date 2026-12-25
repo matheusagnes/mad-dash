@@ -84,8 +84,9 @@ The rewrite of `../backend` (PHP), in progress. Plan and reasons:
 - `database/record-migrations.sh`: after a PHP migration changes, record it for Go. A
   table only Go uses goes in `database/migrations/own.go`.
 - `./app.sh <command>`: a command of the application, on the database of `../backend/.env`.
-  `db:seed demo` makes what the browser tests expect, and `db:seed showcase` the dashboard
-  to show the product with. Their password is public.
+  `db:seed demo` makes what the browser tests expect, `db:seed showcase` the dashboard to
+  show the product with, and `db:seed enterprise` the ones of the images in the
+  documentation. Their password is public.
 - `./front.sh <port> <php-url>`: only this server, in front of a running PHP.
 
 ## Conventions

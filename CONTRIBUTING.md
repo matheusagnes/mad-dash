@@ -48,15 +48,15 @@ both create the same database.
 For the fuller demo surface (three tabs, a semantic model, a timeline, a verified badge, a
 live public link), add `backend-go/app.sh db:seed showcase`.
 
-For the enterprise surface — five tables and ~100k rows of a B2B SaaS warehouse, a
-five-tab executive dashboard and a customer portal scoped by a locked embed param — add
-`php artisan db:seed --class=EnterpriseSeeder`. It is the workspace the screenshots in
-`docs/screenshots/` are taken on, which is why `EnterpriseSeederTest` pins its shape: a screenshot
-that cannot be re-taken is a screenshot that rots.
+For the enterprise surface — five tables and ~70k rows of a B2B SaaS warehouse, a
+five-tab executive dashboard and a customer portal that shows one customer at a time — add
+`backend-go/app.sh db:seed enterprise`. It is the workspace the screenshots in
+`docs/screenshots/` are taken on, which is why a test draws every card of it: a screenshot
+that cannot be re-taken is a screenshot that rots. It is in English, and the first time it
+switches the demo account and its organization to English too.
 
-Run them as often as you like: the ones in Go leave what is already there as it is. That one
-is still in PHP and brings its own `DemoSeeder`, whose dashboards the Go server does not
-open, so use it on a database without the Go ones.
+Run them as often as you like: what is already there stays as it is, and so does a dashboard
+of yours with the same name.
 
 Optional: `docker compose -f docker/compose.yml up -d` provides a PostgreSQL app DB
 plus MySQL/PostgreSQL/ClickHouse **fixture** databases used by the connector tests.
