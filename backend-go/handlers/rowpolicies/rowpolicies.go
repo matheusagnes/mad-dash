@@ -305,9 +305,10 @@ func Preview(r *web.Request) *web.Response {
 		if rule.Schema != nil {
 			name = *rule.Schema + "." + name
 		}
-		shown, err = databases.Read(r, proposed.source, func(*sqlgen.RowScope) (*sqlgen.Query, error) {
-			return sqlgen.Preview(scope, name, proposed.source.Engine, previewRows)
-		}, sources.Origin{Name: "policy_preview"})
+		shown, err = databases.Read(r, proposed.source, sources.Origin{Name: "policy_preview"}, 0,
+			func(*sqlgen.RowScope) (*sqlgen.Query, error) {
+				return sqlgen.Preview(scope, name, proposed.source.Engine, previewRows)
+			})
 		if err != nil {
 			return web.Fail(err)
 		}

@@ -76,7 +76,7 @@ func save(r *web.Request, g *models.AccessGroup) error {
 		except = &g.ID
 	}
 	data, err = data.Validate(r,
-		input.F("name", "required|string|max:160", input.Unique("access_groups", "name", &organization, except)),
+		input.F("name", "required|string|max:160", tenant.Unique(r, "access_groups", "name", except)),
 		input.F("description", "nullable|string|max:1000"),
 		input.F("userIds", "present|array|max:1000"),
 		input.F("userIds.*", "required|string|size:26|distinct"),

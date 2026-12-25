@@ -1,8 +1,10 @@
 package contract
 
 import (
+	"bytes"
 	"cmp"
 	"context"
+	"crypto/sha256"
 	"encoding/json/v2"
 	"fmt"
 	"os"
@@ -20,6 +22,8 @@ import (
 
 // The cases were recorded on SQLite. PostgreSQL has types SQLite lacks, so there each
 // value is written and read as SQLite would show it.
+
+func fingerprint(path string) []byte { return fmt.Appendf(nil, "%x", sha256.Sum256([]byte(path))) }
 
 type column struct{ Table, Name, Type string }
 
@@ -206,5 +210,11 @@ func (c *recorded) placeDatabases(t *testing.T) {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { os.Remove(path) })
+		// On a Mac /tmp is a link, and an import is known by the real path of its file.
+		real, err := filepath.EvalSymlinks(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c.Before = bytes.ReplaceAll(c.Before, fingerprint(path), fingerprint(real))
 	}
 }

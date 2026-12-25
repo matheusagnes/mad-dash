@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"time"
 
+	"go.laravel.com/pagination"
 	"go.laravel.com/web"
 )
 
@@ -20,6 +21,15 @@ func OK(value any) *web.Response { return web.JSON(data{value}) }
 
 // WithMeta also says something about the answer itself, such as its age.
 func WithMeta(value, meta any) *web.Response { return web.JSON(dataAndMeta{value, meta}) }
+
+// Page is a part of a list that the client asks for page by page.
+func Page[T, U any](page *pagination.Paginator[T], items []U) *web.Response {
+	return WithMeta(items, struct {
+		Page    int `json:"page"`
+		PerPage int `json:"perPage"`
+		Total   int `json:"total"`
+	}{page.CurrentPage(), page.PerPage(), page.Total()})
+}
 
 func Created(value any) *web.Response { return OK(value).WithStatus(http.StatusCreated) }
 

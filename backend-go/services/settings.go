@@ -26,7 +26,9 @@ type Settings struct {
 	ProbeToken string   // MD_PROBE_TOKEN
 	ReadyQueue string   // MD_READY_QUEUE
 
-	PreviewRows int // MD_PREVIEW_ROWS
+	PreviewRows     int           // MD_PREVIEW_ROWS
+	FieldValuesRows int           // MD_FIELD_VALUES_ROWS
+	CopyAge         time.Duration // MD_MATERIALIZE_MAX_AGE_S, for how long the copy of a model answers
 }
 
 func settings(env *config.Env) Settings {
@@ -43,7 +45,9 @@ func settings(env *config.Env) Settings {
 		ProbeToken: env.String("MD_PROBE_TOKEN"),
 		ReadyQueue: env.String("MD_READY_QUEUE", "default"),
 
-		PreviewRows: env.Int("MD_PREVIEW_ROWS", 100),
+		PreviewRows:     env.Int("MD_PREVIEW_ROWS", 100),
+		FieldValuesRows: env.Int("MD_FIELD_VALUES_ROWS", 200),
+		CopyAge:         time.Duration(env.Int("MD_MATERIALIZE_MAX_AGE_S", 86400)) * time.Second,
 	}
 }
 
