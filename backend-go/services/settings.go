@@ -64,6 +64,7 @@ type Settings struct {
 	CacheAge, CacheMaxAge, CacheScheduledAge time.Duration // MD_CACHE_TTL, MD_CACHE_MAX_TTL, MD_CACHE_SCHEDULED_TTL
 
 	Usage UsageSettings
+	Embed EmbedSettings
 }
 
 // UsageSettings are about counting what people look at.
@@ -71,6 +72,16 @@ type UsageSettings struct {
 	Enabled bool          // MD_USAGE_ENABLED
 	Renders float64       // MD_USAGE_SAMPLE_RENDERS, the part of the renders that is counted
 	Window  time.Duration // MD_USAGE_VIEW_DEDUPE_S, in which the same person opens a dashboard once
+}
+
+// EmbedSettings are for the dashboards inside of other sites.
+type EmbedSettings struct {
+	Secret         string        // MD_EMBED_SECRET, or empty to use one that comes from APP_KEY
+	PreviousSecret string        // MD_EMBED_PREVIOUS_SECRET, which still works while it is being replaced
+	TTL            time.Duration // MD_EMBED_TTL, of a token that does not say how long it lasts
+	MaxTTL         time.Duration // MD_EMBED_MAX_TTL
+	Origins        []string      // MD_EMBED_ALLOWED_ORIGINS, for the dashboards that have none of their own
+	AI             bool          // MD_AI_EMBED_ENABLED
 }
 
 func settings(env *config.Env) Settings {
@@ -139,6 +150,12 @@ func settings(env *config.Env) Settings {
 		CacheMaxAge:       seconds(env, "MD_CACHE_MAX_TTL", 3600),
 		CacheScheduledAge: seconds(env, "MD_CACHE_SCHEDULED_TTL", 86400),
 
+		Embed: EmbedSettings{
+			Secret: env.String("MD_EMBED_SECRET"), PreviousSecret: env.String("MD_EMBED_PREVIOUS_SECRET"),
+			TTL: seconds(env, "MD_EMBED_TTL", 600), MaxTTL: seconds(env, "MD_EMBED_MAX_TTL", 86400),
+			Origins: strings.FieldsFunc(env.String("MD_EMBED_ALLOWED_ORIGINS"), func(r rune) bool { return r == ',' || r == ' ' }),
+			AI:      env.Bool("MD_AI_EMBED_ENABLED", true),
+		},
 		Usage: UsageSettings{
 			Enabled: env.Bool("MD_USAGE_ENABLED", true),
 			Renders: env.Value("MD_USAGE_SAMPLE_RENDERS", 1.0, func(text string) (float64, error) { return strconv.ParseFloat(text, 64) }),

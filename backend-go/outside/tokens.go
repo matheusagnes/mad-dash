@@ -1,0 +1,220 @@
+package outside
+
+import (
+	"cmp"
+	"context"
+	"crypto/hmac"
+	"crypto/sha1"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"errors"
+	"net/http"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/go-jose/go-jose/v4"
+	"go.laravel.com/date"
+	"go.laravel.com/db"
+
+	"app/api"
+	"app/engine/phpjson"
+	"app/models"
+	"app/services"
+	"app/tenant"
+)
+
+const (
+	issuer   = "mad-dash"
+	audience = "embed"
+	subject  = "embed:" // and the dashboard
+)
+
+// claims are what a token says. The server signs it, so it is true.
+type claims struct {
+	Issuer       string         `json:"iss"`
+	Audience     string         `json:"aud"`
+	Subject      string         `json:"sub"`
+	ID           string         `json:"jti"`
+	Organization string         `json:"org"`
+	Dashboard    string         `json:"dash"`
+	Version      *int64         `json:"ver"`
+	Params       jsontext.Value `json:"params"`
+	Allow        []string       `json:"allow"`
+	AI           bool           `json:"ai"`
+	EndUser      *string        `json:"eu"`
+	IssuedAt     int64          `json:"iat"`
+	Expires      int64          `json:"exp"`
+}
+
+// Terms are what somebody asks a token to allow.
+type Terms struct {
+	TTL     time.Duration // none is the usual one
+	Subject *string       // who it is for, in the words of the site that embeds
+	Params  map[string]any // values that the visitor cannot change
+	Allow   []string      // filters and parameters that they can
+	Latest  bool          // follow what is published, instead of what is now
+	AI      bool
+}
+
+type Token struct {
+	Token     string `json:"token"`
+	JTI       string `json:"jti"`
+	ExpiresIn int    `json:"expiresIn"`
+	ExpiresAt string `json:"expiresAt"`
+}
+
+// Issue makes a token for a dashboard that was already offered.
+func Issue(ctx context.Context, board *models.Dashboard, terms Terms) (*Token, error) {
+	settings := services.From(ctx).Settings.Embed
+	ttl := min(cmp.Or(terms.TTL, settings.TTL), settings.MaxTTL)
+	now := date.Now(ctx).UTC().Truncate(time.Second)
+	params, err := json.Marshal(terms.Params)
+	if err != nil {
+		return nil, err
+	}
+	allow := slices.Compact(slices.Clone(terms.Allow))
+	if allow == nil {
+		allow = []string{}
+	}
+	row := &models.EmbedToken{
+		JTI: models.NewULID(ctx), DashboardID: board.ID, Subject: terms.Subject, Params: string(params),
+		AIEnabled: terms.AI, IssuedBy: tenant.Author(ctx), ExpiresAt: now.Add(ttl),
+	}
+	if !terms.Latest {
+		row.DashboardVersionID = board.PublishedVersionID
+	}
+	allowed, err := json.Marshal(allow)
+	if err != nil {
+		return nil, err
+	}
+	row.Allow = string(allowed)
+
+	payload, err := json.Marshal(claims{
+		Issuer: issuer, Audience: audience, Subject: subject + board.ULID, ID: row.JTI,
+		Organization: tenant.Organization(ctx).ULID, Dashboard: board.ULID, Version: row.DashboardVersionID,
+		Params: params, Allow: allow, AI: terms.AI, EndUser: terms.Subject,
+		IssuedAt: now.Unix(), Expires: row.ExpiresAt.Unix(),
+	})
+	if err != nil {
+		return nil, err
+	}
+	secret := secrets(ctx)[0]
+	options := (&jose.SignerOptions{}).WithType("JWT").WithHeader("kid", fingerprint(secret))
+	signer, err := jose.NewSigner(jose.SigningKey{Algorithm: jose.HS256, Key: secret}, options)
+	if err != nil {
+		return nil, err
+	}
+	signed, err := signer.Sign(payload)
+	if err != nil {
+		return nil, err
+	}
+	token, err := signed.CompactSerialize()
+	if err != nil {
+		return nil, err
+	}
+
+	return &Token{token, row.JTI, int(ttl.Seconds()), *api.Time(&row.ExpiresAt)}, tenant.Create(ctx, row)
+}
+
+// secrets are the ones that a token may be signed with, the one in use first. Without one
+// of its own, it comes from the key of the application.
+func secrets(ctx context.Context) [][]byte {
+	settings := services.From(ctx).Settings
+	if settings.Embed.Secret == "" {
+		derived := hmac.New(sha256.New, []byte(settings.Key))
+		derived.Write([]byte("mad-dash embed tokens"))
+
+		return [][]byte{derived.Sum(nil)}
+	}
+	all := [][]byte{[]byte(settings.Embed.Secret)}
+	if settings.Embed.PreviousSecret != "" {
+		all = append(all, []byte(settings.Embed.PreviousSecret))
+	}
+
+	return all
+}
+
+func fingerprint(secret []byte) string {
+	sum := sha1.Sum(secret)
+
+	return hex.EncodeToString(sum[:])[:8]
+}
+
+// InvalidToken is all that is said of a token that does not work.
+func InvalidToken() error {
+	return api.Fail(http.StatusUnauthorized, api.EmbedInvalidToken, "Invalid embed token.")
+}
+
+var errInvalid = errors.New("the token was not made here, or is over")
+
+// EnterWithToken returns the context of the visit that a token allows.
+func EnterWithToken(ctx context.Context, token string) (context.Context, error) {
+	c, err := read(ctx, token)
+	if err != nil {
+		return nil, InvalidToken()
+	}
+	organization, board, err := find(ctx, c.Organization, "ulid", c.Dashboard, "ulid")
+	if db.IsNotFound(err) {
+		return nil, InvalidToken()
+	}
+	if err != nil {
+		return nil, err
+	}
+	params, err := phpjson.Decode(c.Params)
+	if err != nil {
+		return nil, InvalidToken()
+	}
+	visit := &Visit{
+		Channel: models.EmbedChannel, Dashboard: board, AI: c.AI, Visitor: c.ID,
+		versionID: c.Version, allowed: c.Allow, locked: map[string]any{},
+	}
+	for name, value := range phpjson.Entries(params) {
+		visit.locked[name] = value
+	}
+	ctx = Enter(ctx, organization, visit)
+
+	now := date.Now(ctx)
+	row, err := tenant.Query[models.EmbedToken](ctx).WhereEq("jti", c.ID).WhereNull("revoked_at").Where("expires_at", ">", now).First(ctx)
+	if db.IsNotFound(err) || err == nil && row.DashboardID != board.ID {
+		return nil, InvalidToken()
+	}
+	if err != nil {
+		return nil, err
+	}
+	if row.LastUsedAt == nil || row.LastUsedAt.Before(now.Add(-time.Minute)) {
+		if _, err := tenant.Query[models.EmbedToken](ctx).WhereEq("id", row.ID).Update(ctx, db.Values{"last_used_at": now}); err != nil {
+			return nil, err
+		}
+	}
+
+	return ctx, nil
+}
+
+func read(ctx context.Context, token string) (*claims, error) {
+	signed, err := jose.ParseSignedCompact(token, []jose.SignatureAlgorithm{jose.HS256})
+	if err != nil {
+		return nil, err
+	}
+	for _, secret := range secrets(ctx) {
+		payload, err := signed.Verify(secret)
+		if err != nil {
+			continue
+		}
+		var c claims
+		if err := json.Unmarshal(payload, &c); err != nil {
+			return nil, err
+		}
+		if c.Issuer != issuer || c.Audience != audience || c.Subject != subject+c.Dashboard ||
+			!time.Unix(c.Expires, 0).After(date.Now(ctx)) {
+			return nil, errInvalid
+		}
+		c.Dashboard = strings.ToLower(c.Dashboard)
+
+		return &c, nil
+	}
+
+	return nil, errInvalid
+}

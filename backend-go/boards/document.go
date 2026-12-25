@@ -23,6 +23,7 @@ type Document struct {
 	dashboard.Board
 	Dashboard *models.Dashboard
 	version   *snapshot // nil for the draft
+	number    int64     // of the version
 }
 
 // snapshot is a dashboard as it was published. The access to a data source is not in it:
@@ -91,7 +92,13 @@ func At(board *models.Dashboard, version *models.DashboardVersion) (*Document, e
 		return nil, fmt.Errorf("the version %d of a dashboard: %w", version.ID, err)
 	}
 
-	return documentOf(board, &stored, string(stored.Layout), string(stored.Filters))
+	document, err := documentOf(board, &stored, string(stored.Layout), string(stored.Filters))
+	if err != nil {
+		return nil, err
+	}
+	document.number = version.Version
+
+	return document, nil
 }
 
 func documentOf(board *models.Dashboard, version *snapshot, layout, filters string) (*Document, error) {

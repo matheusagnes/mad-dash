@@ -1,0 +1,179 @@
+// Package outside shows one published dashboard to people without an account: inside the
+// site of a customer, with a token that its server asked for, or through a public link.
+package outside
+
+import (
+	"context"
+	"errors"
+	"net/http"
+
+	"go.laravel.com/db"
+	"go.laravel.com/model"
+
+	"app/api"
+	"app/boards"
+	"app/engine/dashboard"
+	"app/models"
+	"app/permissions"
+	"app/rowaccess"
+	"app/tenant"
+)
+
+// Visit is what a credential allows. Nothing that the visitor sends changes it.
+type Visit struct {
+	Channel   models.Channel
+	Dashboard *models.Dashboard
+	AI        bool // whether they may ask the assistant
+	// Visitor tells one from another in the statistics. It is never the credential.
+	Visitor string
+
+	versionID *int64 // nil follows what is published
+	allowed   []string
+	locked    map[string]any
+}
+
+type key struct{}
+
+// Enter returns the context of the visit, which has the organization of the dashboard and
+// no role in it.
+func Enter(ctx context.Context, organization *models.Organization, visit *Visit) context.Context {
+	return context.WithValue(tenant.WithOrganization(ctx, organization), key{}, visit)
+}
+
+// Of panics out of the routes for visitors.
+func Of(ctx context.Context) *Visit { return ctx.Value(key{}).(*Visit) }
+
+// Open is the version that the visitor sees.
+func (v *Visit) Open(ctx context.Context) (*boards.Document, error) {
+	id := v.versionID
+	if id == nil {
+		id = v.Dashboard.PublishedVersionID
+	}
+	document, err := open(ctx, v.Dashboard, id)
+	if err != nil {
+		return nil, err
+	}
+
+	return document, mayLeave(ctx, document)
+}
+
+// Access is what the visitor may change of the filters. A public link has no owner to ask,
+// so it is all that the dashboard shows.
+func (v *Visit) Access(document *boards.Document) dashboard.Access {
+	if v.Channel == models.EmbedChannel {
+		return dashboard.Access{Allowed: v.allowed, Locked: v.locked}
+	}
+	access := dashboard.Access{}
+	for i := range document.Filters {
+		access.Allowed = append(access.Allowed, document.Filters[i].Key)
+	}
+
+	return access
+}
+
+func open(ctx context.Context, board *models.Dashboard, version *int64) (*boards.Document, error) {
+	unpublished := api.Fail(http.StatusConflict, api.DashboardNotPublished, "This dashboard has no published version.")
+	if version == nil {
+		return nil, unpublished
+	}
+	found, err := boards.Versions(board).WhereEq("id", *version).First(ctx)
+	if db.IsNotFound(err) {
+		return nil, unpublished
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	return boards.At(board, &found)
+}
+
+// mayLeave refuses to show outside what has rules about who reads which rows: a visitor is
+// nobody that a rule could be about.
+func mayLeave(ctx context.Context, document *boards.Document) error {
+	enforced, err := rowaccess.Enforced(ctx)
+	if err != nil || !enforced {
+		return err
+	}
+	refused := api.Fail(http.StatusForbidden, api.AuthForbidden,
+		"This publication cannot delegate external data access under the current row policy.",
+		map[string]string{"reason": "row_scope_delegation_required"})
+	ulids, complete := document.Sources()
+	if !complete {
+		return refused
+	}
+	if len(ulids) == 0 {
+		return nil
+	}
+	// Whoever asks may be an administrator, and the visitors are not.
+	ctx = tenant.WithOrganization(ctx, tenant.Organization(ctx))
+	sources, err := tenant.Query[models.DataSource](ctx).WhereIn("ulid", ulids).Get(ctx)
+	if err != nil {
+		return err
+	}
+	if len(sources) != len(ulids) {
+		return refused
+	}
+	for i := range sources {
+		restricted, err := rowaccess.Restricted(ctx, &sources[i])
+		if _, refusal := errors.AsType[*api.Error](err); restricted || refusal {
+			return refused
+		}
+		if err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// Offer checks that the member may show outside what is published of a dashboard, and
+// returns it: nobody opens to others what they cannot see.
+func Offer(ctx context.Context, may *permissions.Permissions, board *models.Dashboard) (*boards.Document, error) {
+	document, err := open(ctx, board, board.PublishedVersionID)
+	if err != nil {
+		return nil, err
+	}
+	if err := mayLeave(ctx, document); err != nil {
+		return nil, err
+	}
+	for _, ulid := range document.Layout.Widgets() {
+		card, err := document.Card(ctx, ulid)
+		if card != nil {
+			seen := card.Seen(may)
+			if model := card.Dataset; seen && card.DatasetID() != nil {
+				seen = may.SeeContent(permissions.Place{Collection: model.CollectionID, Source: &model.DataSourceID})
+			}
+			if !seen {
+				return nil, api.NotFound()
+			}
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	return document, nil
+}
+
+// find reads the dashboard of a credential, and its organization.
+func find(ctx context.Context, organization any, column string, dashboard any, by string) (*models.Organization, *models.Dashboard, error) {
+	home, err := model.Query[models.Organization]().WhereEq(column, organization).WhereNull("deleted_at").First(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	ctx = tenant.WithOrganization(ctx, &home)
+	board, err := tenant.Query[models.Dashboard](ctx).WhereEq(by, dashboard).First(ctx)
+
+	return &home, &board, err
+}
+
+// alone makes the ones who change how a dashboard is shared wait for each other.
+func alone(ctx context.Context, board *models.Dashboard, change func(context.Context) error) error {
+	return db.Transaction(ctx, func(ctx context.Context) error {
+		if _, err := tenant.Query[models.Dashboard](ctx).WhereEq("id", board.ID).LockForUpdate().First(ctx); err != nil {
+			return err
+		}
+
+		return change(ctx)
+	})
+}
