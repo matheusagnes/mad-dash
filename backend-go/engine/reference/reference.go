@@ -28,6 +28,13 @@ type Case struct {
 	Config map[string]jsontext.Value `json:"config"`
 	Now    string                    `json:"now"`
 	Engine string                    `json:"engine"`
+	// Engines is the outcome in each database, in place of Out and Error.
+	Engines map[string]Outcome `json:"engines"`
+}
+
+type Outcome struct {
+	Out   jsontext.Value `json:"out"`
+	Error *Error         `json:"error"`
 }
 
 // Error is the exception a call ended in.

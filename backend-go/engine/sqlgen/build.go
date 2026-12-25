@@ -1,0 +1,369 @@
+package sqlgen
+
+import (
+	"errors"
+	"fmt"
+	"net/http"
+	"time"
+
+	"app/engine/failure"
+	"app/engine/model"
+)
+
+const (
+	derivedAlias    = "__md_fan"
+	rowNumberPrefix = "__md_rn_"
+)
+
+// Options are what the server decides about a query. None comes from the request.
+type Options struct {
+	// MaxRows limits the rows. The query asks for one more, to tell that there were more.
+	MaxRows int
+	// Rows is what the person may read. It is never nil: EveryRow says all of it.
+	Rows *RowScope
+	// Timezone, when not empty, is where the days of a datetime begin. Now gives its
+	// offset to a MySQL without zone tables.
+	Timezone string
+	Now      time.Time
+	// Params are the values of the :names in the SQL of a model, checked by ResolveParams.
+	Params map[string]any
+	// Bind replaces the :names of a SELECT by ? marks and lists their values.
+	Bind func(sql, engine string, values map[string]any) (string, []any, error)
+}
+
+// Query is ready to run: Args are the values of the ? marks, in order.
+type Query struct {
+	SQL     string
+	Args    []any
+	Columns []Column
+	Limit   int // without the extra row
+	// Inflated: a join repeats rows that a metric counts, and the model does not say how
+	// to tell them apart. Deduplicated are the tables where it did.
+	Inflated     bool
+	Deduplicated []string
+	// Rows is the scope the query was written with.
+	Rows *RowScope
+}
+
+// Column describes one column of the result, in order.
+type Column struct {
+	Key    string          `json:"key"` // d0, d1... then m0, m1...
+	Ref    string          `json:"ref"`
+	Label  string          `json:"label"`
+	Type   model.FieldType `json:"type"`
+	Bucket string          `json:"bucket,omitzero"`
+	Format *model.Format   `json:"format,omitzero"`
+}
+
+type condition struct {
+	measure *measure
+	filter  model.Filter
+}
+
+// Build writes the query that answers a question for one database.
+func Build(m *Model, question Question, engine string, options Options) (*Query, error) {
+	d, err := dialectOf(engine)
+	if err != nil {
+		return nil, err
+	}
+	if options.Rows == nil {
+		return nil, errNoScope
+	}
+	if m.definition.IsSQL() && !options.Rows.every {
+		return nil, forbidden("A table row scope requires a table-based model.", "row_scope_sql_base")
+	}
+	if len(question.Dimensions) == 0 && len(question.Metrics) == 0 {
+		return nil, failure.New(failure.Invalid, "Query must have at least one dimension or metric.", nil)
+	}
+
+	w := &writer{dialect: d, model: m, resolved: map[string]operand{}}
+	query := &Query{Rows: options.Rows}
+	var used operand // for its tables
+
+	var dims []fragment
+	for i, dimension := range question.Dimensions {
+		dim, column, err := w.dimension(dimension, options)
+		if err != nil {
+			return nil, err
+		}
+		column.Key = fmt.Sprintf("d%d", i)
+		query.Columns = append(query.Columns, column)
+		dims = append(dims, dim.fragment)
+		used.reads(dim.tables...)
+	}
+
+	var measures []*measure
+	byName := map[string]*measure{}
+	measureOf := func(name string) (*measure, error) {
+		if known := byName[name]; known != nil {
+			return known, nil
+		}
+		measure, err := w.measure(m.metrics[name])
+		if err != nil {
+			return nil, err
+		}
+		byName[name] = measure
+		measures = append(measures, measure)
+		used.reads(measure.value.tables...)
+		used.reads(measure.condition.tables...)
+
+		return measure, nil
+	}
+
+	var selected []*measure
+	for i, name := range question.Metrics {
+		metric := m.metrics[name]
+		if metric == nil {
+			return nil, m.UnknownMetric(name)
+		}
+		measure, err := measureOf(name)
+		if err != nil {
+			return nil, err
+		}
+		selected = append(selected, measure)
+		query.Columns = append(query.Columns, Column{
+			Key: fmt.Sprintf("m%d", i), Ref: name, Label: metric.Label, Type: model.Number,
+			Format: metric.Format(m.fields[metric.Field]),
+		})
+	}
+
+	var wheres []fragment
+	var havings []condition
+	for _, filter := range question.Filters {
+		if m.metrics[filter.Field] == nil {
+			where, err := w.where(filter)
+			if err != nil {
+				return nil, err
+			}
+			wheres = append(wheres, where.fragment)
+			used.reads(where.tables...)
+
+			continue
+		}
+		measure, err := measureOf(filter.Field)
+		if err != nil {
+			return nil, err
+		}
+		havings = append(havings, condition{measure, filter})
+	}
+
+	p := m.plan(used.tables)
+	windows, err := w.windows(p, dims, measures)
+	if err != nil {
+		return nil, err
+	}
+	query.Inflated, query.Deduplicated = windows.inflated, windows.deduplicated
+
+	rows := selection{where: wheres}
+	if rows.from, err = w.from(options); err != nil {
+		return nil, err
+	}
+	for _, table := range p.joined {
+		join, err := w.join(m.parents[table].join, table, options.Rows)
+		if err != nil {
+			return nil, err
+		}
+		rows.joins = append(rows.joins, join)
+	}
+
+	// A database only accepts "group by a || ?" for a selected "a || ?" when it knows both
+	// values to be the same, and it does not. Grouping by a column of a subquery works.
+	derived := len(windows.columns) > 0
+	for _, dim := range dims {
+		derived = derived || len(dim.args) > 0
+	}
+	aggregated := (*measure).direct
+	if derived {
+		rows, aggregated = w.derive(rows, dims, measures, windows.columns)
+	}
+
+	for i, dim := range dims {
+		if derived {
+			dim = raw(w.quote(derivedAlias, fmt.Sprintf("d%d", i)))
+		}
+		rows.columns = append(rows.columns, w.as(dim, "d", i))
+		rows.group = append(rows.group, dim)
+	}
+	for i, measure := range selected {
+		rows.columns = append(rows.columns, w.as(aggregated(measure), "m", i))
+	}
+	for _, having := range havings {
+		condition, err := w.having(aggregated(having.measure), having.filter)
+		if err != nil {
+			return nil, err
+		}
+		rows.having = append(rows.having, condition)
+	}
+	for _, order := range question.OrderBy {
+		by, err := w.order(order, question)
+		if err != nil {
+			return nil, err
+		}
+		rows.order = append(rows.order, by)
+	}
+
+	query.Limit = max(1, options.MaxRows)
+	if question.Limit > 0 {
+		query.Limit = min(query.Limit, question.Limit)
+	}
+	rows.limit = query.Limit + 1
+	sql := w.selection(rows)
+	query.SQL, query.Args = sql.sql, sql.args
+
+	return query, nil
+}
+
+func (w *writer) as(column fragment, prefix string, i int) fragment {
+	return format("{0} as {1}", column, raw(w.quote(fmt.Sprintf("%s%d", prefix, i))))
+}
+
+// derive moves the joined rows into a subquery with the groups, what each metric reads
+// and the numbers of the copies, and gives how to aggregate over it.
+func (w *writer) derive(rows selection, dims []fragment, measures []*measure, windows []fragment) (selection, func(*measure) fragment) {
+	for i, dim := range dims {
+		rows.columns = append(rows.columns, w.as(dim, "d", i))
+	}
+	columns := map[*measure]string{}
+	for i, measure := range measures {
+		rows.columns = append(rows.columns, w.as(measure.row(), "e", i))
+		columns[measure] = fmt.Sprintf("e%d", i)
+	}
+	rows.columns = append(rows.columns, windows...)
+
+	outer := selection{from: format("({0}) as {1}", w.selection(rows), raw(w.quote(derivedAlias)))}
+
+	return outer, func(measure *measure) fragment {
+		value := raw(w.quote(derivedAlias, columns[measure]))
+		if measure.window != "" {
+			value = format("case when {0} = 1 then {1} end", raw(w.quote(derivedAlias, measure.window)), value)
+		}
+
+		return measure.aggregate(value)
+	}
+}
+
+func (w *writer) dimension(dimension Dimension, options Options) (operand, Column, error) {
+	name := dimension.Field
+	field := w.model.fields[name]
+	switch {
+	case w.model.metrics[name] != nil:
+		return operand{}, Column{}, refuse(name, `'%s' is a metric; list it under "metrics", not "dimensions".`, name)
+	case field == nil:
+		return operand{}, Column{}, w.unknownField("Unknown field '%s'.", name, append(w.model.fieldNames(), w.model.metricNames()...))
+	}
+
+	column := Column{Ref: name, Label: field.Label, Type: field.Type}
+	if dimension.Label != "" {
+		column.Label = dimension.Label
+	}
+	out, err := w.field(name)
+	if err != nil {
+		return operand{}, Column{}, err
+	}
+	if dimension.Bucket == "" {
+		column.Format = field.Format()
+
+		return out, column, nil
+	}
+
+	template, ok := w.buckets[dimension.Bucket]
+	if !ok {
+		return operand{}, Column{}, refuse(name, "Unknown bucket '%s' (use: day, week, month, quarter, year).", dimension.Bucket)
+	}
+	switch field.Type {
+	case model.Date:
+		// A calendar date is the same day in every zone.
+	case model.Datetime:
+		if options.Timezone != "" {
+			if out.fragment, err = w.localTime(out.fragment, options.Timezone, options.Now); err != nil {
+				return operand{}, Column{}, err
+			}
+		}
+	default:
+		return operand{}, Column{}, refuse(name, "Bucket requires a date field ('%s' is %s).", name, field.Type)
+	}
+	out.fragment = format(template, out.fragment)
+	column.Type, column.Bucket = model.Date, dimension.Bucket
+
+	return out, column, nil
+}
+
+func (w *writer) from(options Options) (fragment, error) {
+	if !w.model.definition.IsSQL() {
+		return w.table(w.model.tables[w.model.primary], options.Rows)
+	}
+	if options.Bind == nil {
+		return fragment{}, errors.New("sqlgen: a model with its own SQL needs Options.Bind")
+	}
+	sql, args, err := options.Bind(w.model.definition.SQL, w.name, options.Params)
+
+	// The line break ends a comment on the last line of the SELECT.
+	return format("({0}\n) as {1}", fragment{sql, args}, raw(w.quote(baseAlias))), err
+}
+
+func (w *writer) table(table *model.Table, rows *RowScope) (fragment, error) {
+	from := raw(w.path(table.Schema, table.Name))
+	if !rows.every {
+		visible, err := rows.selection(w.dialect, table.Schema, table.Name)
+		if err != nil {
+			return fragment{}, err
+		}
+		// Filtered before any join: a condition outside would come too late for a left one.
+		from = format("({0})", w.selection(visible))
+	}
+
+	return format("{0} as {1}", from, raw(w.quote(table.Alias))), nil
+}
+
+func (w *writer) join(join *model.Join, table string, rows *RowScope) (fragment, error) {
+	right, err := w.table(w.model.tables[table], rows)
+	if err != nil {
+		return fragment{}, err
+	}
+	var on []fragment
+	for _, pair := range join.On {
+		on = append(on, raw(w.quote(join.Left, pair.Left)+" = "+w.quote(join.Right, pair.Right)))
+	}
+	template := "left join {0} on {1}"
+	if join.Type == model.InnerJoin {
+		template = "inner join {0} on {1}"
+	}
+
+	return format(template, right, joinAll(on, " and ")), nil
+}
+
+func (w *writer) order(order Order, question Question) (fragment, error) {
+	direction, nulls := "asc", " nulls first"
+	if order.Descending {
+		direction, nulls = "desc", " nulls last"
+	}
+	if w.placeNulls {
+		direction += nulls
+	}
+	for i, dimension := range question.Dimensions {
+		if dimension.Field == order.Ref {
+			return format("{0} {1}", raw(w.quote(fmt.Sprintf("d%d", i))), raw(direction)), nil
+		}
+	}
+	for i, metric := range question.Metrics {
+		if metric == order.Ref {
+			return format("{0} {1}", raw(w.quote(fmt.Sprintf("m%d", i))), raw(direction)), nil
+		}
+	}
+
+	ref := order.Ref
+	if w.model.fields[ref] != nil || w.model.metrics[ref] != nil {
+		return fragment{}, failure.New(failure.Invalid,
+			fmt.Sprintf("orderBy ref '%s' must be one of the queried dimensions or metrics.", ref), failure.Details("ref", ref))
+	}
+
+	return fragment{}, failure.New(failure.UnknownField, fmt.Sprintf("Unknown orderBy ref '%s'.", ref), failure.Details(
+		"ref", ref, "suggestion", model.Suggest(ref, append(w.model.fieldNames(), w.model.metricNames()...))))
+}
+
+func forbidden(message, reason string) error {
+	return &failure.Error{
+		Status: http.StatusForbidden, Code: failure.Forbidden, Message: message,
+		Details: failure.Details("reason", reason),
+	}
+}

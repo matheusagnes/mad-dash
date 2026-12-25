@@ -63,7 +63,7 @@ func TestALimitedStatementGivesTheSameFirstRows(t *testing.T) {
 		{all, "WITH z AS (SELECT a, b FROM T WHERE a > 2) SELECT b, a FROM z ORDER BY b DESC, a"},
 		{all, "SELECT a, b FROM (SELECT a, b FROM T) z ORDER BY b DESC, a -- LIMIT 1"},
 		{all, "SELECT a, sum(b) OVER (ORDER BY a) AS s FROM T ORDER BY s DESC, a"},
-		{all, "SELECT 1 AS a UNION ALL SELECT 2"},
+		{all, "SELECT 1 AS a UNION ALL SELECT 1"}, // the two in any order
 		{"sqlite postgres mysql mariadb sqlserver", "SELECT a FROM T WHERE a < 5 UNION SELECT a + 20 FROM T ORDER BY a DESC"},
 		{"clickhouse", "SELECT a FROM (SELECT a FROM T WHERE a < 5 UNION ALL SELECT a + 20 FROM T) ORDER BY a DESC"},
 		{"sqlite postgres mysql mariadb", "SELECT a, sum(b) OVER w AS s FROM T WINDOW w AS (ORDER BY a) ORDER BY s DESC, a"},

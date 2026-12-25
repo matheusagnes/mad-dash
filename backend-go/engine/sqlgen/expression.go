@@ -1,0 +1,232 @@
+package sqlgen
+
+import (
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+
+	"app/engine/expr"
+	"app/engine/failure"
+	"app/engine/model"
+)
+
+// writer writes the parts of one query.
+type writer struct {
+	*dialect
+	model    *Model
+	resolved map[string]operand
+}
+
+// operand is a value and the tables it is read from.
+type operand struct {
+	fragment
+	tables []string
+}
+
+func (o *operand) reads(tables ...string) {
+	for _, table := range tables {
+		if !slices.Contains(o.tables, table) {
+			o.tables = append(o.tables, table)
+		}
+	}
+}
+
+// field writes a field of the model. chain holds the calculated fields being written.
+func (w *writer) field(name string, chain ...string) (operand, error) {
+	if done, ok := w.resolved[name]; ok {
+		return done, nil
+	}
+	field := w.model.fields[name]
+	if field == nil {
+		return operand{}, w.unknownField("Unknown field '%s'.", name, w.model.fieldNames())
+	}
+
+	var out operand
+	if node := w.model.nodes[name]; node == nil {
+		table := field.Table
+		if table == "" {
+			table = baseAlias
+		}
+		out = operand{raw(w.quote(table, field.Column)), []string{table}}
+	} else {
+		if len(chain) == maxReferences || slices.Contains(chain, name) {
+			return operand{}, failure.New(failure.InvalidExpression,
+				fmt.Sprintf("Field '%s': circular or too deeply nested calculated-field reference.", name),
+				failure.Details("field", name))
+		}
+		var err error
+		out.fragment, err = w.expression(node, func(reference string) (fragment, error) {
+			inner, err := w.field(reference, append(slices.Clone(chain), name)...)
+			out.reads(inner.tables...)
+
+			return inner.fragment, err
+		})
+		if errors.Is(err, errTooLarge) {
+			err = failure.New(failure.InvalidExpression,
+				fmt.Sprintf("Field '%s' is too large once the fields it refers to are written out.", name),
+				failure.Details("field", name))
+		}
+		if err != nil {
+			return operand{}, err
+		}
+	}
+	w.resolved[name] = out
+
+	return out, nil
+}
+
+func (w *writer) unknownField(message, name string, candidates []string) error {
+	return failure.New(failure.UnknownField, fmt.Sprintf(message, name),
+		failure.Details("field", name, "suggestion", model.Suggest(name, candidates)))
+}
+
+func (w *writer) expression(node expr.Node, field func(string) (fragment, error)) (fragment, error) {
+	// The first error is kept, so that the cases below can write their operands in place.
+	var failed error
+	write := func(node expr.Node) fragment {
+		if failed != nil {
+			return fragment{}
+		}
+		var out fragment
+		out, failed = w.expression(node, field)
+
+		return out
+	}
+	list := func(nodes []expr.Node) []fragment {
+		parts := make([]fragment, len(nodes))
+		for i, node := range nodes {
+			parts[i] = write(node)
+		}
+
+		return parts
+	}
+
+	var out fragment
+	switch node := node.(type) {
+	case *expr.Number:
+		out = w.literal(node.Value)
+	case *expr.Text:
+		out = w.literal(node.Value)
+	case *expr.Bool:
+		out = w.literal(node.Value)
+	case *expr.Null:
+		out = raw("null")
+	case *expr.Field:
+		out, failed = field(node.Name)
+	case *expr.Unary:
+		if node.Op == "not" {
+			out = format("(not {0})", write(node.Operand))
+		} else {
+			out = format("(-{0})", write(node.Operand))
+		}
+	case *expr.Binary:
+		left, right := write(node.Left), write(node.Right)
+		switch {
+		case node.Op == "/":
+			out = format(w.divide, left, right)
+		case node.Op == "%":
+			out = format(w.modulo, left, right)
+		default:
+			out = format("({0} {1} {2})", left, raw(node.Op), right)
+		}
+	case *expr.IsNull:
+		out = format("({0} is {1}null)", write(node.Operand), negation(node.Negated))
+	case *expr.In:
+		operand := write(node.Operand)
+		out = format("({0} {1}in ({2}))", operand, negation(node.Negated), joinAll(list(node.Items), ", "))
+	case *expr.Like:
+		out = format("({0} {1}{2} {3})", write(node.Operand), negation(node.Negated), raw(w.like), write(node.Pattern))
+	case *expr.Case:
+		number := w.strictBranches && w.model.isNumber(node)
+		out = raw("(case")
+		for _, when := range node.Whens {
+			out = format("{0} when {1} then {2}", out, write(when.Condition), w.branch(write(when.Result), number))
+		}
+		if node.Else != nil {
+			out = format("{0} else {1}", out, w.branch(write(node.Else), number))
+		}
+		out = format("{0} end)", out)
+	case *expr.Cast:
+		out = format(w.casts[node.Type], write(node.Operand))
+	case *expr.Extract:
+		out = w.extractUnit(node.Unit, write(node.Operand))
+	case *expr.DateDiff:
+		out = w.diff(node.Unit, write(node.End), write(node.Start))
+	case *expr.Call:
+		args := list(node.Args)
+		switch {
+		case node.Name == "concat":
+			out = w.concatenate(args)
+		case node.Name == "coalesce" && w.strictBranches && w.model.isNumber(node):
+			for i := range args {
+				args[i] = w.branch(args[i], true)
+			}
+			out = w.call(node.Name, args)
+		case node.Name == "round" && len(args) == 2:
+			// PostgreSQL only rounds a numeric to a number of decimals.
+			out = format("round({0}, {1})", format(w.casts["number"], args[0]), args[1])
+		default:
+			out = w.call(node.Name, args)
+		}
+	default:
+		failed = fmt.Errorf("sqlgen: no SQL for a %T", node)
+	}
+
+	if failed == nil && len(out.sql) > maxFragment {
+		failed = errTooLarge
+	}
+	if failed != nil {
+		// Whoever holds this operand repeats it, and its own size is not checked any more.
+		return fragment{}, failed
+	}
+
+	return out, nil
+}
+
+// branch is one of the results a case or a coalesce chooses from.
+func (w *writer) branch(result fragment, number bool) fragment {
+	if number {
+		return format(w.casts["number"], result)
+	}
+
+	return result
+}
+
+// isNumber tells whether an expression gives a number, as far as its text says.
+func (m *Model) isNumber(node expr.Node) bool {
+	switch node := node.(type) {
+	case *expr.Number, *expr.Extract, *expr.DateDiff:
+		return true
+	case *expr.Field:
+		field := m.fields[node.Name]
+
+		return field != nil && field.Type == model.Number
+	case *expr.Unary:
+		return node.Op == "-"
+	case *expr.Binary:
+		return strings.Contains("+-*/%", node.Op)
+	case *expr.Cast:
+		return node.Type == "number"
+	case *expr.Case:
+		return slices.ContainsFunc(node.Whens, func(when expr.When) bool { return m.isNumber(when.Result) }) ||
+			node.Else != nil && m.isNumber(node.Else)
+	case *expr.Call:
+		switch node.Name {
+		case "abs", "ceil", "floor", "length", "round":
+			return true
+		case "coalesce", "nullif":
+			return slices.ContainsFunc(node.Args, m.isNumber)
+		}
+	}
+
+	return false
+}
+
+func negation(negated bool) fragment {
+	if negated {
+		return raw("not ")
+	}
+
+	return fragment{}
+}

@@ -1,0 +1,219 @@
+package sqlgen
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+
+	"app/engine/failure"
+	"app/engine/model"
+)
+
+var aggregates = map[model.Aggregation]string{
+	model.Sum: "sum({0})", model.Avg: "avg({0})", model.Min: "min({0})", model.Max: "max({0})",
+	model.Count: "count({0})", model.CountDistinct: "count(distinct {0})",
+}
+
+// measure is a metric of the query, selected or only filtered on.
+type measure struct {
+	metric *model.Metric
+	// value is what each row adds, and the tables it is read from. A count of all rows has
+	// no value and, like a constant, belongs to the rows of the primary table.
+	value operand
+	// condition leaves rows out of this metric only. It may be empty.
+	condition operand
+	// window is the column that numbers the copies of a row, when there are any.
+	window string
+}
+
+func (w *writer) measure(metric *model.Metric) (*measure, error) {
+	m := &measure{metric: metric}
+	var conditions []fragment
+	for _, filter := range metric.Filter {
+		condition, err := w.where(filter)
+		if err != nil {
+			return nil, err
+		}
+		conditions = append(conditions, condition.fragment)
+		m.condition.reads(condition.tables...)
+	}
+	m.condition.fragment = joinAll(conditions, " and ")
+
+	if metric.Field != model.AllRows {
+		var err error
+		if m.value, err = w.field(metric.Field); err != nil {
+			return nil, err
+		}
+	}
+	if len(m.value.tables) == 0 {
+		m.value.reads(w.model.primary)
+	}
+
+	return m, nil
+}
+
+// row is what a row adds, null when the condition leaves it out.
+func (m *measure) row() fragment {
+	value := m.value.fragment
+	if value.sql == "" {
+		value = raw("1")
+	}
+	if m.condition.sql == "" {
+		return value
+	}
+
+	return format("case when {0} then {1} end", m.condition.fragment, value)
+}
+
+func (m *measure) aggregate(argument fragment) fragment {
+	return format(aggregates[m.metric.Agg], argument)
+}
+
+// direct is the metric over the joined rows as they are.
+func (m *measure) direct() fragment {
+	if m.value.sql == "" && m.condition.sql == "" {
+		return m.aggregate(raw("*"))
+	}
+
+	return m.aggregate(m.row())
+}
+
+// plan is the part of the join tree that a query needs.
+type plan struct {
+	joined []string // tables after the primary one
+	many   []string // those of them that can repeat the rows before
+}
+
+func (m *Model) plan(tables []string) plan {
+	needed := map[string]bool{}
+	for _, table := range tables {
+		for ; table != m.primary && !needed[table]; table = m.parents[table].parent {
+			needed[table] = true
+		}
+	}
+
+	var p plan
+	for _, table := range m.order {
+		if !needed[table] {
+			continue
+		}
+		p.joined = append(p.joined, table)
+		if m.parents[table].many {
+			p.many = append(p.many, table)
+		}
+	}
+
+	return p
+}
+
+// copies are the tables that repeat what a metric reads. An order joined to its items
+// appears once for each, so a sum of orders.total would count it as many times. The same
+// does not happen to items.quantity * orders.rate, which has one value for each item.
+func (m *Model) copies(p plan, read []string) []string {
+	var copies []string
+	for _, table := range p.many {
+		if !slices.ContainsFunc(read, func(other string) bool { return m.leadsTo(table, other) }) {
+			copies = append(copies, table)
+		}
+	}
+
+	return copies
+}
+
+// windows number the copies of the rows that metrics read, for each metric to count only
+// the first. dims are the groups of the query: an order belongs once to each of them.
+type windows struct {
+	columns      []fragment
+	deduplicated []string
+	// inflated: a metric counts copies, because the model does not say what identifies a
+	// row and nobody declared the join that repeats it.
+	inflated bool
+}
+
+func (w *writer) windows(p plan, dims []fragment, measures []*measure) (windows, error) {
+	var out windows
+	names := map[string]string{}
+	if w.windowsByAlias {
+		dims = slices.Clone(dims)
+		for i, dim := range dims {
+			if len(dim.args) > 0 {
+				dims[i] = raw(w.quote(fmt.Sprintf("d%d", i)))
+			}
+		}
+	}
+	for i, measure := range measures {
+		switch measure.metric.Agg {
+		case model.Sum, model.Avg, model.Count:
+		default:
+			continue // the same whatever the number of copies
+		}
+		copies := w.model.copies(p, measure.value.tables)
+		if copies == nil {
+			continue
+		}
+
+		tables := slices.Sorted(slices.Values(measure.value.tables))
+		partition := slices.Clone(dims)
+		keyed := true
+		for _, table := range tables {
+			key := w.model.tables[table].Key
+			if key == nil {
+				if err := w.missingKey(table, copies); err != nil {
+					return windows{}, err
+				}
+				keyed = false
+			}
+			for _, column := range key {
+				partition = append(partition, raw(w.quote(table, column)))
+			}
+		}
+		if !keyed {
+			out.inflated = true
+
+			continue
+		}
+
+		// When the condition differs among the copies, as "orders with item X" does, the
+		// copies it accepts are numbered apart, or the first could be one it leaves out.
+		if both := slices.Concat(measure.value.tables, measure.condition.tables); len(w.model.copies(p, both)) < len(copies) {
+			accepted := format("case when {0} then 1 else 0 end", measure.condition.fragment)
+			if w.windowsByAlias {
+				accepted = raw(w.quote(fmt.Sprintf("e%d", i)) + " is not null")
+			}
+			partition = append(partition, accepted)
+		}
+
+		window := format("row_number() over (partition by {0}{1})", joinAll(partition, ", "), raw(w.windowOrder))
+		identity := fmt.Sprintf("%s %q", window.sql, window.args)
+		if names[identity] == "" {
+			names[identity] = fmt.Sprintf("%s%d", rowNumberPrefix, len(names))
+			out.columns = append(out.columns, format("{0} as {1}", window, raw(w.quote(names[identity]))))
+		}
+		measure.window = names[identity]
+		for _, table := range tables {
+			if !slices.Contains(out.deduplicated, table) {
+				out.deduplicated = append(out.deduplicated, table)
+			}
+		}
+	}
+
+	return out, nil
+}
+
+// missingKey refuses a wrong number when the model does say that the rows are repeated.
+func (w *writer) missingKey(table string, copies []string) error {
+	declared := slices.DeleteFunc(slices.Clone(copies), func(copy string) bool { return !w.model.parents[copy].declared })
+	if len(declared) == 0 {
+		return nil
+	}
+	by := make([]any, len(declared))
+	for i, name := range declared {
+		by[i] = name
+	}
+
+	return failure.New(failure.FanoutKeyMissing, fmt.Sprintf(
+		"Table alias '%[1]s' needs a key to be aggregated safely: the join to '%[2]s' repeats its rows. "+
+			"Declare tables[].key on '%[1]s' (the column, or columns, that uniquely identify one of its rows).",
+		table, strings.Join(declared, "', '")),
+		failure.Details("alias", table, "table", w.model.tables[table].Name, "fannedBy", by))
+}
