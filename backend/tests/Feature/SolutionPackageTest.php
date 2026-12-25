@@ -91,6 +91,17 @@ class SolutionPackageTest extends ClientDatabaseTestCase
         return $this->post(self::URL.'/apply', $this->upload($doc, $mapping, ['reviewToken' => $plan['reviewToken']]))->assertOk()->json('data');
     }
 
+    public function test_inspect_summarizes_the_file_before_anything_is_mapped(): void
+    {
+        $doc = $this->package();
+
+        $this->post(self::URL.'/inspect', ['file' => $this->upload($doc, [])['file']])
+            ->assertOk()
+            ->assertJsonPath('data.key', $doc['key'])
+            ->assertJsonPath('data.counts.dashboards', count($doc['dashboards']))
+            ->assertJsonPath('data.counts.widgets', count($doc['widgets']));
+    }
+
     public function test_complete_graph_round_trip_renders_in_a_different_organization_and_is_idempotent(): void
     {
         $doc = $this->package();

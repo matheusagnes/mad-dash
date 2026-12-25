@@ -595,6 +595,10 @@ class ScimProvisioningTest extends TestCase
             ->assertJsonPath('totalResults', 1)
             ->assertJsonPath('Resources.0.id', $group);
 
+        $this->scim('GET', '/Groups/'.$group)->assertOk()
+            ->assertJsonPath('displayName', 'BI-Admins')
+            ->assertJsonPath('members.0.value', $userId);
+
         $this->scim('PUT', '/Groups/'.$group, [
             'schemas' => ['urn:ietf:params:scim:schemas:core:2.0:Group'],
             'displayName' => 'BI-Admins',
