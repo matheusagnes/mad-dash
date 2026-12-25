@@ -53,3 +53,33 @@ func Offset(name string, at time.Time) (string, error) {
 
 	return at.In(location).Format("-07:00"), nil
 }
+
+// Start is the moment the clocks of a zone reach a time, given as if it were in UTC. It
+// is the one after which they never show an earlier time: midnight may not exist, or come
+// twice, when the clocks change.
+func Start(name string, clock time.Time) (time.Time, error) {
+	location, err := time.LoadLocation(name)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("timezone: %w", err)
+	}
+
+	// No zone is a day away from UTC. In each period with one offset, the moments before
+	// clock-offset show an earlier time.
+	last := clock.Add(24 * time.Hour)
+	var start time.Time
+	for at := clock.Add(-24 * time.Hour); ; {
+		_, offset := at.In(location).Zone()
+		begin, end := at.In(location).ZoneBounds()
+		reached := clock.Add(-time.Duration(offset) * time.Second)
+		if begin.IsZero() || begin.Before(reached) {
+			start = reached
+			if !end.IsZero() && end.Before(reached) {
+				start = end
+			}
+		}
+		if end.IsZero() || end.After(last) {
+			return start.UTC(), nil
+		}
+		at = end
+	}
+}

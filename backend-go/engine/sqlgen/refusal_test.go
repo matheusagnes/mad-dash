@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"app/engine/failure"
 	"app/engine/model"
@@ -46,6 +47,20 @@ func TestFilterValues(t *testing.T) {
 		{"day", "=", "2025-01-31T10:20", "[2025-01-31]"},
 		{"sold_at", "=", "2025-01-31T10:20", "[2025-01-31 10:20:00]"},
 		{"sold_at", "=", "2025-01-31 10:20:30", "[2025-01-31 10:20:30]"},
+		{"sold_at", "between", []any{"2025-01-31"}, "Op 'between' on 'sold_at' requires a [min, max] pair."},
+		{"sold_at", "in", []any{}, "Op 'in' on 'sold_at' requires a non-empty list of values."},
+		{"sold_at", "=", []any{"2025-01-31"}, "Value for 'sold_at' must be an ISO date string."},
+		{"sold_at", ">", nil, "Op '>' on 'sold_at' requires a value."},
+		{"sold_at", ">", "2025-01-31 10:20", "[2025-01-31 10:20:00]"},
+		{"sold_at", "<=", "2025-01-31 10:20", "[2025-01-31 10:20:00]"},
+		{"sold_at", "<=", "9999-12-31", "[9999-12-31 23:59:59]"},
+		{"sold_at", "last_days", "7", "[2025-12-26 2026-01-02]"},
+		{"day", "last_days", int64(1), "[2026-01-01 2026-01-01]"},
+		{"day", "last_days", int64(0), "Op 'last_days' on 'day' requires a number of days between 1 and 3660."},
+		{"day", "last_days", 1.5, "Op 'last_days' on 'day' requires a number of days between 1 and 3660."},
+		{"day", "last_days", nil, "Op 'last_days' on 'day' requires a number of days between 1 and 3660."},
+		{"total", "last_days", int64(7), "Op 'last_days' only applies to date fields ('total' is number)."},
+		{"revenue", "last_days", int64(7), "Op 'last_days' cannot apply to metric 'revenue' (numeric ops only)."},
 		{"day", "=", "2025-02-30", "Value for 'day' is not a valid calendar date."},
 		{"day", "=", "2025-01-31 25:00", "Value for 'day' must be an ISO date (YYYY-MM-DD[ HH:MM[:SS]])."},
 		{"day", "=", int64(20250131), "Value for 'day' must be an ISO date string."},
@@ -54,7 +69,7 @@ func TestFilterValues(t *testing.T) {
 		{"revenue", ">", "x", "Value for 'revenue' must be numeric."},
 	} {
 		question := Question{Metrics: []string{"orders"}, Filters: []model.Filter{{Field: test.field, Op: test.op, Value: test.value}}}
-		query, err := Build(Shop(t), question, MySQL, Options{MaxRows: 10, Rows: EveryRow})
+		query, err := Build(Shop(t), question, MySQL, Options{MaxRows: 10, Rows: EveryRow, Now: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)})
 		var got string
 		if err == nil {
 			got = fmt.Sprint(query.Args)
@@ -179,9 +194,11 @@ func TestMistakesOfTheServer(t *testing.T) {
 	total := Question{Dimensions: []Dimension{{Field: "total"}}}
 	scope := &RowScope{}
 	for name, err := range map[string]error{
-		"engine":   second(Build(Shop(t), day, "oracle", Options{Rows: EveryRow})),
-		"zone":     second(Build(Shop(t), day, MySQL, Options{Rows: EveryRow, Timezone: "Mars/Base') --"})),
-		"windows":  second(Build(Shop(t), day, SQLServer, Options{Rows: EveryRow, Timezone: "Antarctica/Troll"})),
+		"engine":  second(Build(Shop(t), day, "oracle", Options{Rows: EveryRow})),
+		"zone":    second(Build(Shop(t), day, MySQL, Options{Rows: EveryRow, Timezone: "Mars/Base') --"})),
+		"windows": second(Build(Shop(t), day, SQLServer, Options{Rows: EveryRow, Timezone: "Antarctica/Troll"})),
+		"no now": second(Build(Shop(t), Question{Metrics: []string{"orders"}, Filters: []model.Filter{
+			{Field: "day", Op: "last_days", Value: int64(7)}}}, MySQL, Options{Rows: EveryRow})),
 		"scope":    second(Build(overSQL, total, MySQL, Options{Rows: scope})),
 		"unlisted": second(Preview(scope, "orders", MySQL, 5)),
 		"profile":  second(Profile(scope, "orders", MySQL, nil, 5)),

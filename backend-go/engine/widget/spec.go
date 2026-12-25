@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"app/engine/failure"
 	"app/engine/guard"
@@ -395,7 +396,7 @@ func (s *Spec) Check(m *sqlgen.Model, engine string) error {
 		return err
 	}
 
-	options := sqlgen.Options{Rows: sqlgen.EveryRow}
+	options := sqlgen.Options{Rows: sqlgen.EveryRow, Now: time.Unix(0, 0)} // nothing is run
 	if s.Kind == Pivot {
 		table := *s.Pivot
 		table.Filters = withValues(m, table.Filters)
@@ -457,6 +458,9 @@ func withValues(m *sqlgen.Model, filters []model.Filter) []model.Filter {
 		value := map[model.FieldType]any{
 			model.String: "x", model.Number: int64(1), model.Boolean: true, model.Date: "2001-01-01", model.Datetime: "2001-01-01 00:00:00",
 		}[kind]
+		if filter.Op == "last_days" {
+			value = int64(1)
+		}
 		if filter.Op == "in" || filter.Op == "not_in" {
 			value = []any{value}
 		}

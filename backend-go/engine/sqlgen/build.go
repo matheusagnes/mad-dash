@@ -9,6 +9,7 @@ import (
 	"app/engine/model"
 	"app/engine/params"
 	"app/engine/sqltext"
+	"app/engine/timezone"
 )
 
 const (
@@ -22,8 +23,9 @@ type Options struct {
 	MaxRows int
 	// Rows is what the person may read. It is never nil: EveryRow says all of it.
 	Rows *RowScope
-	// Timezone, when not empty, is where the days of a datetime begin. Now gives its
-	// offset to a MySQL without zone tables.
+	// Timezone, when not empty, is where the days of a datetime begin, in groups and in
+	// filters. Now is the moment the last days count back from, and gives the offset to a
+	// MySQL without zone tables.
 	Timezone string
 	Now      time.Time
 	// Params are the values of the :names in the SQL of a model, checked by ResolveParams.
@@ -68,6 +70,9 @@ func Build(m *Model, question Question, engine string, options Options) (*Query,
 	if options.Rows == nil {
 		return nil, errNoScope
 	}
+	if options.Timezone != "" && !timezone.Valid(options.Timezone) {
+		return nil, fmt.Errorf("sqlgen: unknown time zone %q", options.Timezone)
+	}
 	if m.definition.IsSQL() && !options.Rows.every {
 		return nil, forbidden("A table row scope requires a table-based model.", "row_scope_sql_base")
 	}
@@ -75,13 +80,13 @@ func Build(m *Model, question Question, engine string, options Options) (*Query,
 		return nil, failure.New(failure.Invalid, "Query must have at least one dimension or metric.", nil)
 	}
 
-	w := &writer{dialect: d, model: m, resolved: map[string]operand{}}
+	w := &writer{options: options, dialect: d, model: m, resolved: map[string]operand{}}
 	query := &Query{Rows: options.Rows}
 	var used operand // for its tables
 
 	var dims []fragment
 	for i, dimension := range question.Dimensions {
-		dim, column, err := w.dimension(dimension, options)
+		dim, column, err := w.dimension(dimension)
 		if err != nil {
 			return nil, err
 		}
@@ -154,7 +159,7 @@ func Build(m *Model, question Question, engine string, options Options) (*Query,
 	query.Inflated, query.Deduplicated = windows.inflated, windows.deduplicated
 
 	rows := selection{where: wheres}
-	if rows.from, err = w.from(options); err != nil {
+	if rows.from, err = w.from(); err != nil {
 		return nil, err
 	}
 	for _, table := range p.joined {
@@ -241,7 +246,7 @@ func (w *writer) derive(rows selection, dims []fragment, measures []*measure, wi
 	}
 }
 
-func (w *writer) dimension(dimension Dimension, options Options) (operand, Column, error) {
+func (w *writer) dimension(dimension Dimension) (operand, Column, error) {
 	name := dimension.Field
 	field := w.model.fields[name]
 	switch {
@@ -273,8 +278,8 @@ func (w *writer) dimension(dimension Dimension, options Options) (operand, Colum
 	case model.Date:
 		// A calendar date is the same day in every zone.
 	case model.Datetime:
-		if options.Timezone != "" {
-			if out.fragment, err = w.localTime(out.fragment, options.Timezone, options.Now); err != nil {
+		if w.options.Timezone != "" {
+			if out.fragment, err = w.localTime(out.fragment, w.options.Timezone, w.options.Now); err != nil {
 				return operand{}, Column{}, err
 			}
 		}
@@ -287,9 +292,9 @@ func (w *writer) dimension(dimension Dimension, options Options) (operand, Colum
 	return out, column, nil
 }
 
-func (w *writer) from(options Options) (fragment, error) {
+func (w *writer) from() (fragment, error) {
 	if !w.model.definition.IsSQL() {
-		return w.table(w.model.tables[w.model.primary], options.Rows)
+		return w.table(w.model.tables[w.model.primary], w.options.Rows)
 	}
 	// Checked on every query: a SELECT that was stored is still something somebody wrote.
 	if err := w.model.definition.CheckSQL(w.name); err != nil {
@@ -299,7 +304,7 @@ func (w *writer) from(options Options) (fragment, error) {
 	if err != nil {
 		return fragment{}, err
 	}
-	sql, args, err := params.Bind(sql, w.name, options.Params)
+	sql, args, err := params.Bind(sql, w.name, w.options.Params)
 
 	// The line break ends a comment on the last line of the SELECT.
 	return format("({0}\n) as {1}", fragment{sql, args}, raw(w.quote(baseAlias))), err

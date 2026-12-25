@@ -9,6 +9,7 @@ package sqlgen
 import (
 	"fmt"
 	"slices"
+	"time"
 
 	"app/engine/expr"
 	"app/engine/failure"
@@ -80,7 +81,7 @@ func Parse(value any, engine string) (*Model, error) {
 				fmt.Sprintf("params[%d].default %s.", i, problem), failure.Details("param", param.Name))
 		}
 	}
-	over := *m
+	over, options := *m, Options{Rows: EveryRow, Now: time.Unix(0, 0)} // nothing is run
 	if definition.IsSQL() {
 		if err := definition.CheckSQL(engine); err != nil {
 			return nil, err
@@ -89,12 +90,12 @@ func Parse(value any, engine string) (*Model, error) {
 	}
 	for _, field := range definition.Fields {
 		question := Question{Dimensions: []Dimension{{Field: field.Name}}}
-		if _, err := Build(&over, question, engine, Options{Rows: EveryRow}); err != nil {
+		if _, err := Build(&over, question, engine, options); err != nil {
 			return nil, err
 		}
 	}
 	for _, metric := range definition.Metrics {
-		if _, err := Build(&over, Question{Metrics: []string{metric.Name}}, engine, Options{Rows: EveryRow}); err != nil {
+		if _, err := Build(&over, Question{Metrics: []string{metric.Name}}, engine, options); err != nil {
 			if refused, ok := err.(*failure.Error); ok {
 				refused.Message = fmt.Sprintf("Metric '%s': %s", metric.Name, refused.Message)
 				refused.Details.Set("metric", metric.Name)

@@ -182,6 +182,9 @@ func TestStored(t *testing.T) {
 		{Model, `{"query":{"metrics":["revenue"]},"goal":{"field":"day","from":"2026-01-01","to":"2026-01-31","target":10},"display":{"type":"gauge","style":{"min":5,"max":1}}}`,
 			`{"query":{"dimensions":[],"metrics":["revenue"],"filters":[],"orderBy":[]},"goal":{"field":"day","from":"2026-01-01","to":"2026-01-31","target":10},` +
 				`"params":[],"display":{"type":"gauge","style":{"min":5,"max":1}}}`},
+		{Model, `{"query":{"metrics":["revenue"],"filters":[{"field":"day","op":"last_days","param":"n"}]},"params":[{"name":"n","type":"number","default":7}],"display":{"type":"kpis"}}`,
+			`{"query":{"dimensions":[],"metrics":["revenue"],"filters":[{"field":"day","op":"last_days","param":"n"}],"orderBy":[]},` +
+				`"params":[{"name":"n","type":"number","default":7}],"display":{"type":"kpis","style":{}}}`},
 		{Pivot, `{"pivot":{"rows":["country"],"cols":[{"field":"day","bucket":"month"}],"values":["revenue",{"metric":"orders","label":"N"}],"options":{"rowTotals":false}},
 			"display":{"type":"pivot","drill":{"enabled":true}}}`,
 			`{"pivot":{"rows":[{"field":"country"}],"cols":[{"field":"day","bucket":"month"}],"values":[{"metric":"revenue"},{"metric":"orders","label":"N"}],"filters":[],` +
