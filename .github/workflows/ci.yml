@@ -51,31 +51,6 @@ jobs:
           MD_TEST_PGSQL_PASSWORD: fixture
         run: php artisan test
 
-  # Every API request and every engine call of the suite, as replayable cases:
-  # the reference another backend is compared against. See docs/api-contract.md
-  # and docs/engine-reference.md.
-  contract:
-    runs-on: ubuntu-latest
-    defaults:
-      run: { working-directory: backend }
-    steps:
-      - uses: actions/checkout@v4
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: "8.4"
-          extensions: pdo_sqlite, zip, xmlreader, dom
-          coverage: none
-      - run: composer install --no-interaction --prefer-dist
-      - run: cp .env.example .env
-      - name: Record, check coverage and replay
-        run: tests/Contract/record.sh contract
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: api-contract
-          path: backend/contract
-          retention-days: 30
-
   frontend:
     runs-on: ubuntu-latest
     defaults:
@@ -92,6 +67,12 @@ jobs:
 
   backend-go:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env: { POSTGRES_PASSWORD: secret }
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres" --health-interval 2s --health-retries 30
     defaults:
       run: { working-directory: backend-go }
     steps:
@@ -104,6 +85,9 @@ jobs:
           go mod tidy -diff
       - run: go vet ./...
       - run: go test -race ./...
+      - run: go test ./tests/...
+        env:
+          MD_TEST_POSTGRES: postgres://postgres:secret@127.0.0.1:5432/postgres?sslmode=disable
 
   # Both backends must create the same database, in SQLite and PostgreSQL.
   schema:
@@ -121,48 +105,17 @@ jobs:
         working-directory: backend
       - run: backend-go/database/record-migrations.sh --check
 
-  # What the PHP backend answered, recorded by the contract job just before,
-  # against what the Go backend answers.
-  backend-go-parity:
-    needs: contract
-    runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:17-alpine
-        env: { POSTGRES_PASSWORD: secret }
-        ports: ['5432:5432']
-        options: --health-cmd "pg_isready -U postgres" --health-interval 2s --health-retries 30
-    defaults:
-      run: { working-directory: backend-go }
-    env:
-      MD_REFERENCE_DIR: ${{ github.workspace }}/recorded
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with: { go-version-file: backend-go/go.mod, cache-dependency-path: backend-go/go.sum }
-      - uses: actions/download-artifact@v4
-        with: { name: api-contract, path: recorded }
-      - run: go test ./...
-      - run: go test ./tests/...
-        env:
-          MD_TEST_POSTGRES: postgres://postgres:secret@127.0.0.1:5432/postgres?sslmode=disable
-
   # Playwright against a real stack: seeded backend (sqlite) on :8000 +
   # the Vite dev server on :7410 (booted by playwright.config webServer,
   # which also provides the /api proxy — `vite preview` has none).
-  # Twice: PHP alone, which is what ships, and the Go rewrite in front of it.
+  # Go answers, and PHP what is not ported yet.
   e2e:
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        backend: [php, go]
     env:
-      MD_GO_FRONT: ${{ matrix.backend == 'go' && '1' || '' }}
+      MD_GO_FRONT: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
-        if: matrix.backend == 'go'
         with: { go-version-file: backend-go/go.mod, cache-dependency-path: backend-go/go.sum }
       - uses: shivammathur/setup-php@v2
         with:
@@ -182,12 +135,8 @@ jobs:
           php artisan migrate --force
           php artisan db:seed --class=DemoSeeder --force
           export MD_AUTH_PER_MINUTE=60
-          if [ -z "$MD_GO_FRONT" ]; then
-            php artisan serve --port=8000 &
-          else
-            php artisan serve --port=8001 &
-            ../backend-go/front.sh 8000 http://127.0.0.1:8001 &
-          fi
+          php artisan serve --port=8001 &
+          ../backend-go/front.sh 8000 http://127.0.0.1:8001 &
       - name: Install frontend deps + Playwright chromium
         working-directory: frontend
         run: |
@@ -205,7 +154,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-report-${{ matrix.backend }}
+          name: playwright-report
           path: frontend/playwright-report
           retention-days: 7
 

@@ -14,8 +14,9 @@ o resto é leitura de código ou de documentação.
 - O maior risco é a idade do framework: beta, 5 versões entre 02/12 e 22/12/2026, quase todas com
   quebra de API. A resposta do plano é manter os motores em pacotes Go puros, sem importar o
   framework.
-- Caminho recomendado: Go entra na frente e o PHP responde o que ainda não foi portado, rota a rota,
-  só no desenvolvimento. Quem instala o produto vê uma troca única, no fim.
+- **O destino é só Go.** O produto está em desenvolvimento e ninguém o usa ainda: não há atualização,
+  dado antigo nem configuração antiga para preservar. O PHP serve só para comparar respostas e para
+  atender, no desenvolvimento, as rotas que faltam. No fim, `backend/` é apagado (GO-082).
 
 ## 2. Estado atual
 
@@ -134,8 +135,8 @@ Versão analisada: `go.laravel.com` v0.5.0 (22/12/2026), MIT, Go 1.27 (a máquin
 | OIDC | Só login social | `coreos/go-oidc` v3 |
 | Ler e gravar XLSX | **Não tem** | `xuri/excelize` v2 |
 | Tracing OTLP | Tem | Usar, mantendo os nomes de métrica atuais |
-| E-mail por SMTP | **Não tem**: só Resend, SES e log | Transporte próprio, já que SMTP é o padrão das instalações atuais |
-| Ler as configurações de uma instalação atual (`.env`) | Recusa alguns valores do PHP, como `LOG_CHANNEL=json` | Traduzir ao iniciar (`backend-go/bootstrap/environment.go`), sem pedir mudança a quem atualiza |
+| E-mail por SMTP | **Não tem**: só Resend, SES e log | Transporte próprio, já que SMTP é o que todo servidor de e-mail aceita |
+| Ler o `.env` do PHP, enquanto os dois rodam juntos no desenvolvimento | Recusa alguns valores do PHP, como `LOG_CHANNEL=json` | Traduzir ao iniciar (`backend-go/bootstrap/environment.go`); sai com o PHP |
 | Inertia | Tem | **Não usar**: o frontend React separado continua como está |
 
 ### Estabilidade
@@ -197,8 +198,12 @@ Regras:
    limpo; em Go todos dividem o processo, e um global vira vazamento entre clientes.
 3. **Uma ação, três portas.** Handler HTTP, ferramenta MCP e ferramenta do chat chamam a mesma função
    em `actions/`, com a mesma checagem de permissão.
-4. **O contrato JSON não muda** durante a reescrita. O frontend não é tocado.
-5. **Recurso novo nasce em Go.** O PHP recebe só correção de erro.
+4. **O contrato JSON só muda por um bom motivo.** Mantê-lo deixa o frontend como está e faz das gravações
+   a prova de que o Go está certo. Onde o PHP erra, o Go faz certo: o caso entra numa lista com o motivo
+   e, se o frontend lê aquilo, muda no mesmo PR.
+5. **Recurso novo nasce em Go.** O PHP não recebe mais nada, salvo o que impedir a comparação.
+6. **Nada de código de transição.** O que só existe porque os dois backends dividem o banco e o `.env` do
+   desenvolvimento está na lista do GO-082 e sai junto com o PHP.
 
 ## 6. Plano
 
@@ -226,17 +231,17 @@ Sem isso não há como saber se o Go está certo.
 | GO-014 | **Feito em 25/12/2026.** Envelope de erro, 56 códigos, validação com os nomes de regra do PHP, papéis, tokens, cadastro, login, organizações, membros, grupos, `/health` e o executor que compara cada rota portada com o PHP | M | 101 casos gravados iguais em resposta, cabeçalhos e linhas do banco, em SQLite e PostgreSQL; token emitido por um vale no outro |
 | GO-016 | **Feito em 25/12/2026.** Convites, envio por SMTP (`backend-go/smtp`), fila em tabelas próprias, `/ready` e `MD_TRUSTED_PROXIES` | M | 149 casos gravados iguais em 23 rotas, em SQLite e PostgreSQL; um convite real sai da fila por um servidor SMTP com o mesmo HTML do PHP |
 | GO-017 | Métricas (os contadores nascem nas consultas, então junto do GO-032) e a edição da organização (precisa do cache de consultas) | M | Contrato dessas rotas passa |
-| GO-015 | **Feito em 25/12/2026.** Migrations: o PHP segue dono do esquema até o corte; o Go repete, com os mesmos nomes, os comandos que cada migration do PHP executa (`backend-go/database/record-migrations.sh`) | M | Banco novo criado pelo Go é idêntico ao do PHP em SQLite e PostgreSQL, e um banco do PHP não tem nada pendente. O CI compara a cada PR |
+| GO-015 | **Feito em 25/12/2026.** Migrations: enquanto os dois dividem o banco, o Go repete, com os mesmos nomes, os comandos que cada migration do PHP executa (`backend-go/database/record-migrations.sh`) | M | Banco novo criado pelo Go é idêntico ao do PHP em SQLite e PostgreSQL, e um banco do PHP não tem nada pendente. O CI compara a cada PR |
 
 ### Fase 2: motor (o risco técnico)
 
 | ID | Item | Esforço | Pronto quando |
 |---|---|---|---|
-| GO-020 | `sqlgen` com 7 dialetos | GG | SQL igual às referências do GO-003, ou mesmo resultado em banco real |
+| GO-020 | `sqlgen` com 7 dialetos | GG | SQL igual às referências do GO-003, ou mesmo resultado em banco real, com a diferença anotada |
 | GO-021 | Expressões, métricas, joins, fan-out, fuso horário, parâmetros | GG | Todas as referências semânticas passam |
 | GO-022 | Transportes: MySQL, Postgres, SQLite, SQL Server, com pool e túnel SSH em Go | G | Consulta, cancelamento, limite de tempo e queda de conexão testados em banco real |
 | GO-023 | ClickHouse, BigQuery e Snowflake por HTTP | G | Mesmos testes simulados do PHP; 1 rodada com conta real de cada |
-| GO-024 | Guardas de leitura e bloqueio de rede privada | M | Todos os casos do PHP passam e `go test -fuzz` roda sem achar fuga |
+| GO-024 | Guardas de leitura e bloqueio de rede privada | M | Todos os casos do PHP passam, ou o Go é mais seguro, e `go test -fuzz` roda sem achar fuga |
 | GO-025 | Normalização de tipos | M | Mesmas células que o PHP por tipo e por banco |
 
 ### Fase 3: renderização
@@ -276,11 +281,8 @@ resumo em dobro.
 
 | ID | Item | Esforço |
 |---|---|---|
-| GO-060 | Servidor MCP com os mesmos nomes de ferramenta e as mesmas permissões por token | G |
+| GO-060 | Servidor MCP com as mesmas ferramentas e permissão por token | G |
 | GO-061 | Assistente sobre o AI SDK, com chave do cliente e aprovação humana para ação destrutiva | G |
-
-Os nomes de ferramenta ficam gravados na lista de permissões de cada token: mudar um nome revoga
-permissão sem avisar.
 
 ### Fase 7: identidade corporativa
 
@@ -293,16 +295,26 @@ permissão sem avisar.
 SAML exige revisão de segurança separada: validação de assinatura XML é onde esse tipo de código
 costuma falhar.
 
-### Fase 8: corte
+### Fase 8: só Go
 
 | ID | Item | Esforço | Pronto quando |
 |---|---|---|---|
-| GO-080 | Imagem única em Go, compose, Helm, `dev.sh`, documentação | M | Instalação nova e atualização funcionam pelo guia |
-| GO-081 | Ensaio de atualização com cópia de banco real. O Go não lê a fila do PHP: esvaziar `jobs` antes de trocar | M | Banco antigo sobe no Go; voltar atrás funciona |
-| GO-082 | Remover `backend/` | P | Contrato, e2e e suíte Go verdes sem PHP na máquina |
+| GO-080 | Imagem única em Go, compose, Helm, `dev.sh`, documentação | M | Instalação nova funciona pelo guia |
+| GO-081 | **Feito em 25/12/2026.** Congelar as gravações do PHP no repositório (45 MB, 2,8 MB comprimidas), para os testes de contrato e do motor continuarem sem ele | P | Os testes em Go passam numa máquina sem PHP |
+| GO-082 | Apagar `backend/` e o que só existia por causa dele | M | Contrato, e2e e suíte Go verdes; nenhum arquivo PHP no repositório |
 
-**Trava do corte:** só lançar com o framework na 1.0, ou com duas versões seguidas sem quebra no que
-usamos.
+O GO-082 apaga ou simplifica:
+
+- `backend/`, os jobs de PHP no CI, `backend-go/legacy/`, `front.sh` e `MD_GO_FRONT`; `backend-go/` passa a
+  ser `backend/`.
+- As migrations gravadas viram um esquema só, escrito em Go, sem as tabelas de cache e fila do PHP; as do Go
+  perdem o prefixo `go_`.
+- A tradução de variáveis em `bootstrap/environment.go`: ficam os nomes e valores do framework.
+- Formatos copiados do PHP sem uso para o produto: `App\Models\User` nos tokens, números como `1.0e+25` no
+  hash, nomes de cache como `array`.
+
+Apagar o PHP não espera a versão 1.0 do framework: basta o Go cobrir tudo. **A espera vale para o primeiro
+lançamento a clientes:** framework na 1.0, ou duas versões seguidas sem quebra no que usamos.
 
 ## 7. Riscos
 
