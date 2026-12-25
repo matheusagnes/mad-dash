@@ -1,0 +1,174 @@
+package locale
+
+import (
+	"testing"
+	"time"
+
+	"app/engine/model"
+)
+
+// The texts are the ones of Intl.NumberFormat with the options the studio gives it.
+func TestNumbersAreWrittenAsInTheStudio(t *testing.T) {
+	for _, c := range []struct {
+		format     *model.Format
+		value      float64
+		pt, en, es string
+	}{
+		{nil, 0, "0", "0", "0"},
+		{nil, 5, "5", "5", "5"},
+		{nil, -5, "-5", "-5", "-5"},
+		{nil, 1234.5, "1.234,50", "1,234.50", "1234,50"},
+		{nil, 12345.678, "12.345,68", "12,345.68", "12.345,68"},
+		{nil, -1234567.891, "-1.234.567,89", "-1,234,567.89", "-1.234.567,89"},
+		{nil, 0.125, "0,13", "0.13", "0,13"},
+		{nil, 1.005, "1,01", "1.01", "1,01"},
+		{nil, 0.4267, "0,43", "0.43", "0,43"},
+		{nil, 999.995, "1.000,00", "1,000.00", "1000,00"},
+		{nil, 1e-07, "0,00", "0.00", "0,00"},
+		{&model.Format{Kind: "currency", FormatOptions: model.FormatOptions{Currency: "BRL"}}, 0, "R$\u00a00,00", "R$0.00", "0,00\u00a0BRL"},
+		{&model.Format{Kind: "currency", FormatOptions: model.FormatOptions{Currency: "BRL"}}, 5, "R$\u00a05,00", "R$5.00", "5,00\u00a0BRL"},
+		{&model.Format{Kind: "currency", FormatOptions: model.FormatOptions{Currency: "BRL"}}, -5, "-R$\u00a05,00", "-R$5.00", "-5,00\u00a0BRL"},
+		{&model.Format{Kind: "currency", FormatOptions: model.FormatOptions{Currency: "BRL"}}, 1234.5, "R$\u00a01.234,50", "R$1,234.50", "1234,50\u00a0BRL"},
+		{&model.Format{Kind: "currency", FormatOptions: model.FormatOptions{Currency: "BRL"}}, 12345.678, "R$\u00a012.345,68", "R$12,345.68", "12.345,68\u00a0BRL"},
+		{&model.Format{Kind: "currency", FormatOptions: model.FormatOptions{Currency: "BRL"}}, -1234567.891, "-R$\u00a01.234.567,89", "-R$1,234,567.89", "-1.234.567,89\u00a0BRL"},
+		{&model.Format{Kind: "currency", FormatOptions: model.FormatOptions{Currency: "BRL"}}, 0.125, "R$\u00a00,13", "R$0.13", "0,13\u00a0BRL"},
+		{&model.Format{Kind: "currency", FormatOptions: model.FormatOptions{Currency: "BRL"}}, 1.005, "R$\u00a01,01", "R$1.01", "1,01\u00a0BRL"},
+		{&model.Format{Kind: "currency", FormatOptions: model.FormatOptions{Currency: "BRL"}}, 0.4267, "R$\u00a00,43", "R$0.43", "0,43\u00a0BRL"},
+		{&model.Format{Kind: "currency", FormatOptions: model.FormatOptions{Currency: "BRL"}}, 999.995, "R$\u00a01.000,00", "R$1,000.00", "1000,00\u00a0BRL"},
+		{&model.Format{Kind: "currency", FormatOptions: model.FormatOptions{Currency: "BRL"}}, 1e-07, "R$\u00a00,00", "R$0.00", "0,00\u00a0BRL"},
+		{&model.Format{Kind: "currency", FormatOptions: model.FormatOptions{Currency: "USD"}}, 0, "US$\u00a00,00", "$0.00", "0,00\u00a0US$"},
+		{&model.Format{Kind: "currency", FormatOptions: model.FormatOptions{Currency: "USD"}}, 5, "US$\u00a05,00", "$5.00", "5,00\u00a0US$"},
+		{&model.Format{Kind: "currency", FormatOptions: model.FormatOptions{Currency: "USD"}}, -5, "-US$\u00a05,00", "-$5.00", "-5,00\u00a0US$"},
+		{&model.Format{Kind: "currency", FormatOptions: model.FormatOptions{Currency: "USD"}}, 1234.5, "US$\u00a01.234,50", "$1,234.50", "1234,50\u00a0US$"},
+		{&model.Format{Kind: "currency", FormatOptions: model.FormatOptions{Currency: "USD"}}, 12345.678, "US$\u00a012.345,68", "$12,345.68", "12.345,68\u00a0US$"},
+		{&model.Format{Kind: "currency", FormatOptions: model.FormatOptions{Currency: "USD"}}, -1234567.891, "-US$\u00a01.234.567,89", "-$1,234,567.89", "-1.234.567,89\u00a0US$"},
+		{&model.Format{Kind: "currency", FormatOptions: model.FormatOptions{Currency: "USD"}}, 0.125, "US$\u00a00,13", "$0.13", "0,13\u00a0US$"},
+		{&model.Format{Kind: "currency", FormatOptions: model.FormatOptions{Currency: "USD"}}, 1.005, "US$\u00a01,01", "$1.01", "1,01\u00a0US$"},
+		{&model.Format{Kind: "currency", FormatOptions: model.FormatOptions{Currency: "USD"}}, 0.4267, "US$\u00a00,43", "$0.43", "0,43\u00a0US$"},
+		{&model.Format{Kind: "currency", FormatOptions: model.FormatOptions{Currency: "USD"}}, 999.995, "US$\u00a01.000,00", "$1,000.00", "1000,00\u00a0US$"},
+		{&model.Format{Kind: "currency", FormatOptions: model.FormatOptions{Currency: "USD"}}, 1e-07, "US$\u00a00,00", "$0.00", "0,00\u00a0US$"},
+		{&model.Format{Kind: "currency", FormatOptions: model.FormatOptions{Currency: "EUR"}}, 0, "€\u00a00,00", "€0.00", "0,00\u00a0€"},
+		{&model.Format{Kind: "currency", FormatOptions: model.FormatOptions{Currency: "EUR"}}, 5, "€\u00a05,00", "€5.00", "5,00\u00a0€"},
+		{&model.Format{Kind: "currency", FormatOptions: model.FormatOptions{Currency: "EUR"}}, -5, "-€\u00a05,00", "-€5.00", "-5,00\u00a0€"},
+		{&model.Format{Kind: "currency", FormatOptions: model.FormatOptions{Currency: "EUR"}}, 1234.5, "€\u00a01.234,50", "€1,234.50", "1234,50\u00a0€"},
+		{&model.Format{Kind: "currency", FormatOptions: model.FormatOptions{Currency: "EUR"}}, 12345.678, "€\u00a012.345,68", "€12,345.68", "12.345,68\u00a0€"},
+		{&model.Format{Kind: "currency", FormatOptions: model.FormatOptions{Currency: "EUR"}}, -1234567.891, "-€\u00a01.234.567,89", "-€1,234,567.89", "-1.234.567,89\u00a0€"},
+		{&model.Format{Kind: "currency", FormatOptions: model.FormatOptions{Currency: "EUR"}}, 0.125, "€\u00a00,13", "€0.13", "0,13\u00a0€"},
+		{&model.Format{Kind: "currency", FormatOptions: model.FormatOptions{Currency: "EUR"}}, 1.005, "€\u00a01,01", "€1.01", "1,01\u00a0€"},
+		{&model.Format{Kind: "currency", FormatOptions: model.FormatOptions{Currency: "EUR"}}, 0.4267, "€\u00a00,43", "€0.43", "0,43\u00a0€"},
+		{&model.Format{Kind: "currency", FormatOptions: model.FormatOptions{Currency: "EUR"}}, 999.995, "€\u00a01.000,00", "€1,000.00", "1000,00\u00a0€"},
+		{&model.Format{Kind: "currency", FormatOptions: model.FormatOptions{Currency: "EUR"}}, 1e-07, "€\u00a00,00", "€0.00", "0,00\u00a0€"},
+		{&model.Format{Kind: "currency", FormatOptions: model.FormatOptions{Currency: "JPY"}}, 0, "JP¥\u00a00", "¥0", "0\u00a0JPY"},
+		{&model.Format{Kind: "currency", FormatOptions: model.FormatOptions{Currency: "JPY"}}, 5, "JP¥\u00a05", "¥5", "5\u00a0JPY"},
+		{&model.Format{Kind: "currency", FormatOptions: model.FormatOptions{Currency: "JPY"}}, -5, "-JP¥\u00a05", "-¥5", "-5\u00a0JPY"},
+		{&model.Format{Kind: "currency", FormatOptions: model.FormatOptions{Currency: "JPY"}}, 1234.5, "JP¥\u00a01.235", "¥1,235", "1235\u00a0JPY"},
+		{&model.Format{Kind: "currency", FormatOptions: model.FormatOptions{Currency: "JPY"}}, 12345.678, "JP¥\u00a012.346", "¥12,346", "12.346\u00a0JPY"},
+		{&model.Format{Kind: "currency", FormatOptions: model.FormatOptions{Currency: "JPY"}}, -1234567.891, "-JP¥\u00a01.234.568", "-¥1,234,568", "-1.234.568\u00a0JPY"},
+		{&model.Format{Kind: "currency", FormatOptions: model.FormatOptions{Currency: "JPY"}}, 0.125, "JP¥\u00a00", "¥0", "0\u00a0JPY"},
+		{&model.Format{Kind: "currency", FormatOptions: model.FormatOptions{Currency: "JPY"}}, 1.005, "JP¥\u00a01", "¥1", "1\u00a0JPY"},
+		{&model.Format{Kind: "currency", FormatOptions: model.FormatOptions{Currency: "JPY"}}, 0.4267, "JP¥\u00a00", "¥0", "0\u00a0JPY"},
+		{&model.Format{Kind: "currency", FormatOptions: model.FormatOptions{Currency: "JPY"}}, 999.995, "JP¥\u00a01.000", "¥1,000", "1000\u00a0JPY"},
+		{&model.Format{Kind: "currency", FormatOptions: model.FormatOptions{Currency: "JPY"}}, 1e-07, "JP¥\u00a00", "¥0", "0\u00a0JPY"},
+		{&model.Format{Kind: "currency", FormatOptions: model.FormatOptions{Currency: "CHF"}}, 0, "CHF\u00a00,00", "CHF\u00a00.00", "0,00\u00a0CHF"},
+		{&model.Format{Kind: "currency", FormatOptions: model.FormatOptions{Currency: "CHF"}}, 5, "CHF\u00a05,00", "CHF\u00a05.00", "5,00\u00a0CHF"},
+		{&model.Format{Kind: "currency", FormatOptions: model.FormatOptions{Currency: "CHF"}}, -5, "-CHF\u00a05,00", "-CHF\u00a05.00", "-5,00\u00a0CHF"},
+		{&model.Format{Kind: "currency", FormatOptions: model.FormatOptions{Currency: "CHF"}}, 1234.5, "CHF\u00a01.234,50", "CHF\u00a01,234.50", "1234,50\u00a0CHF"},
+		{&model.Format{Kind: "currency", FormatOptions: model.FormatOptions{Currency: "CHF"}}, 12345.678, "CHF\u00a012.345,68", "CHF\u00a012,345.68", "12.345,68\u00a0CHF"},
+		{&model.Format{Kind: "currency", FormatOptions: model.FormatOptions{Currency: "CHF"}}, -1234567.891, "-CHF\u00a01.234.567,89", "-CHF\u00a01,234,567.89", "-1.234.567,89\u00a0CHF"},
+		{&model.Format{Kind: "currency", FormatOptions: model.FormatOptions{Currency: "CHF"}}, 0.125, "CHF\u00a00,13", "CHF\u00a00.13", "0,13\u00a0CHF"},
+		{&model.Format{Kind: "currency", FormatOptions: model.FormatOptions{Currency: "CHF"}}, 1.005, "CHF\u00a01,01", "CHF\u00a01.01", "1,01\u00a0CHF"},
+		{&model.Format{Kind: "currency", FormatOptions: model.FormatOptions{Currency: "CHF"}}, 0.4267, "CHF\u00a00,43", "CHF\u00a00.43", "0,43\u00a0CHF"},
+		{&model.Format{Kind: "currency", FormatOptions: model.FormatOptions{Currency: "CHF"}}, 999.995, "CHF\u00a01.000,00", "CHF\u00a01,000.00", "1000,00\u00a0CHF"},
+		{&model.Format{Kind: "currency", FormatOptions: model.FormatOptions{Currency: "CHF"}}, 1e-07, "CHF\u00a00,00", "CHF\u00a00.00", "0,00\u00a0CHF"},
+		{&model.Format{Kind: "percent"}, 0, "0%", "0%", "0\u00a0%"},
+		{&model.Format{Kind: "percent"}, 5, "500%", "500%", "500\u00a0%"},
+		{&model.Format{Kind: "percent"}, -5, "-500%", "-500%", "-500\u00a0%"},
+		{&model.Format{Kind: "percent"}, 1234.5, "123.450%", "123,450%", "123.450\u00a0%"},
+		{&model.Format{Kind: "percent"}, 12345.678, "1.234.567,8%", "1,234,567.8%", "1.234.567,8\u00a0%"},
+		{&model.Format{Kind: "percent"}, -1234567.891, "-123.456.789,1%", "-123,456,789.1%", "-123.456.789,1\u00a0%"},
+		{&model.Format{Kind: "percent"}, 0.125, "12,5%", "12.5%", "12,5\u00a0%"},
+		{&model.Format{Kind: "percent"}, 1.005, "100,5%", "100.5%", "100,5\u00a0%"},
+		{&model.Format{Kind: "percent"}, 0.4267, "42,7%", "42.7%", "42,7\u00a0%"},
+		{&model.Format{Kind: "percent"}, 999.995, "99.999,5%", "99,999.5%", "99.999,5\u00a0%"},
+		{&model.Format{Kind: "percent"}, 1e-07, "0%", "0%", "0\u00a0%"},
+		{&model.Format{Kind: "number", FormatOptions: model.FormatOptions{Decimals: new(3)}}, 0, "0,000", "0.000", "0,000"},
+		{&model.Format{Kind: "number", FormatOptions: model.FormatOptions{Decimals: new(3)}}, 5, "5,000", "5.000", "5,000"},
+		{&model.Format{Kind: "number", FormatOptions: model.FormatOptions{Decimals: new(3)}}, -5, "-5,000", "-5.000", "-5,000"},
+		{&model.Format{Kind: "number", FormatOptions: model.FormatOptions{Decimals: new(3)}}, 1234.5, "1.234,500", "1,234.500", "1234,500"},
+		{&model.Format{Kind: "number", FormatOptions: model.FormatOptions{Decimals: new(3)}}, 12345.678, "12.345,678", "12,345.678", "12.345,678"},
+		{&model.Format{Kind: "number", FormatOptions: model.FormatOptions{Decimals: new(3)}}, -1234567.891, "-1.234.567,891", "-1,234,567.891", "-1.234.567,891"},
+		{&model.Format{Kind: "number", FormatOptions: model.FormatOptions{Decimals: new(3)}}, 0.125, "0,125", "0.125", "0,125"},
+		{&model.Format{Kind: "number", FormatOptions: model.FormatOptions{Decimals: new(3)}}, 1.005, "1,005", "1.005", "1,005"},
+		{&model.Format{Kind: "number", FormatOptions: model.FormatOptions{Decimals: new(3)}}, 0.4267, "0,427", "0.427", "0,427"},
+		{&model.Format{Kind: "number", FormatOptions: model.FormatOptions{Decimals: new(3)}}, 999.995, "999,995", "999.995", "999,995"},
+		{&model.Format{Kind: "number", FormatOptions: model.FormatOptions{Decimals: new(3)}}, 1e-07, "0,000", "0.000", "0,000"},
+		{&model.Format{Kind: "currency"}, 0, "0", "0", "0"},
+		{&model.Format{Kind: "currency"}, 5, "5", "5", "5"},
+		{&model.Format{Kind: "currency"}, -5, "-5", "-5", "-5"},
+		{&model.Format{Kind: "currency"}, 1234.5, "1.234,50", "1,234.50", "1234,50"},
+		{&model.Format{Kind: "currency"}, 12345.678, "12.345,68", "12,345.68", "12.345,68"},
+		{&model.Format{Kind: "currency"}, -1234567.891, "-1.234.567,89", "-1,234,567.89", "-1.234.567,89"},
+		{&model.Format{Kind: "currency"}, 0.125, "0,13", "0.13", "0,13"},
+		{&model.Format{Kind: "currency"}, 1.005, "1,01", "1.01", "1,01"},
+		{&model.Format{Kind: "currency"}, 0.4267, "0,43", "0.43", "0,43"},
+		{&model.Format{Kind: "currency"}, 999.995, "1.000,00", "1,000.00", "1000,00"},
+		{&model.Format{Kind: "currency"}, 1e-07, "0,00", "0.00", "0,00"},
+		{&model.Format{Kind: "percent", FormatOptions: model.FormatOptions{Decimals: new(0)}}, 0, "0%", "0%", "0\u00a0%"},
+		{&model.Format{Kind: "percent", FormatOptions: model.FormatOptions{Decimals: new(0)}}, 5, "500%", "500%", "500\u00a0%"},
+		{&model.Format{Kind: "percent", FormatOptions: model.FormatOptions{Decimals: new(0)}}, -5, "-500%", "-500%", "-500\u00a0%"},
+		{&model.Format{Kind: "percent", FormatOptions: model.FormatOptions{Decimals: new(0)}}, 1234.5, "123.450%", "123,450%", "123.450\u00a0%"},
+		{&model.Format{Kind: "percent", FormatOptions: model.FormatOptions{Decimals: new(0)}}, 12345.678, "1.234.568%", "1,234,568%", "1.234.568\u00a0%"},
+		{&model.Format{Kind: "percent", FormatOptions: model.FormatOptions{Decimals: new(0)}}, -1234567.891, "-123.456.789%", "-123,456,789%", "-123.456.789\u00a0%"},
+		{&model.Format{Kind: "percent", FormatOptions: model.FormatOptions{Decimals: new(0)}}, 0.125, "13%", "13%", "13\u00a0%"},
+		{&model.Format{Kind: "percent", FormatOptions: model.FormatOptions{Decimals: new(0)}}, 1.005, "101%", "101%", "101\u00a0%"},
+		{&model.Format{Kind: "percent", FormatOptions: model.FormatOptions{Decimals: new(0)}}, 0.4267, "43%", "43%", "43\u00a0%"},
+		{&model.Format{Kind: "percent", FormatOptions: model.FormatOptions{Decimals: new(0)}}, 999.995, "100.000%", "100,000%", "100.000\u00a0%"},
+		{&model.Format{Kind: "percent", FormatOptions: model.FormatOptions{Decimals: new(0)}}, 1e-07, "0%", "0%", "0\u00a0%"},
+	} {
+		for language, want := range map[string]string{"pt-BR": c.pt, "pt_BR": c.pt, "en": c.en, "": c.en, "es": c.es} {
+			if got := Of(language).Number(c.value, c.format); got != want {
+				t.Errorf("%v as %+v in %q: got %q instead of %q", c.value, c.format, language, got, want)
+			}
+		}
+	}
+}
+
+func TestExact(t *testing.T) {
+	for value, want := range map[float64]string{
+		1500: "1.500", 12.5: "12,5", 99.996: "99,996", 0.0000004: "0", -0.1234567: "-0,123457", 999.9999999: "1.000", 1e14: "100.000.000.000.000",
+	} {
+		if got := Of("pt-BR").Exact(value); got != want {
+			t.Errorf("%v: got %q", value, got)
+		}
+	}
+	if got := Of("pt-BR").Percent(-31.666); got != "-31,67%" {
+		t.Errorf("got %q", got)
+	}
+	if got := Of("es").Percent(25); got != "25\u00a0%" {
+		t.Errorf("got %q", got)
+	}
+}
+
+func TestDates(t *testing.T) {
+	saoPaulo, err := time.LoadLocation("America/Sao_Paulo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := time.Date(2026, 12, 25, 18, 57, 31, 0, time.UTC)
+	for got, want := range map[string]string{
+		Of("en").Moment(at):                       "Fri, Dec 25, 2026 6:57 PM UTC",
+		Of("pt-BR").Moment(at.In(saoPaulo)):       "25/12/2026 15:57 UTC-03",
+		Of("es").Date("2026-07-21"):               "21/07/2026",
+		Of("en").Date("2026-07-21"):               "Jul 21, 2026",
+		Of("en").Date("2026-07"):                  "Jul 2026",
+		Of("pt-BR").Date("2026-07-21 00:00:00"):   "21/07/2026",
+		Of("pt-BR").Date("2026-07-21T10:30:00Z"):  "21/07/2026 10:30:00Z",
+		Of("pt-BR").Date("2026-02-30"):            "2026-02-30",
+		Of("pt-BR").Date("2026-07-21 and before"): "2026-07-21 and before",
+		Of("pt-BR").Date("Norte"):                 "Norte",
+	} {
+		if got != want {
+			t.Errorf("got %q instead of %q", got, want)
+		}
+	}
+}
