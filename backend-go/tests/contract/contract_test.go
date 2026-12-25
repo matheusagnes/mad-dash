@@ -81,6 +81,14 @@ var variables = map[string]string{
 
 // better lists the cases where Go does not repeat PHP on purpose, and why.
 var better = map[string]string{
+	"Feature/Ai/EmbedAssistantEndpointTest/test-a-token-for-another-dashboard-cannot-ask-this-one-01823d-01":                            "a token that was tried at another dashboard was used, and whoever made it can see that",
+	"Feature/Ai/AiChatStreamTest/test-a-delete-pauses-the-stream-with-an-approval-request-fa69a2-01":                                    "the person reads the name of what goes away, not the words of the model",
+	"Feature/Ai/AiChatStreamTest/test-approving-a-pending-call-resumes-the-same-conversation-830e91-01":                                 "the person reads the name of what goes away, not the words of the model",
+	"Feature/Ai/AiChatStreamTest/test-a-rejection-carries-its-reason-back-to-the-model-41e260-01":                                       "the person reads the name of what goes away, not the words of the model",
+	"Feature/Ai/AiChatStreamTest/test-approving-a-pending-call-resumes-the-same-conversation-830e91-02":                                 "what waits for the person is stored in another way",
+	"Feature/Ai/AiChatStreamTest/test-a-rejection-carries-its-reason-back-to-the-model-41e260-02":                                       "what waits for the person is stored in another way",
+	"Feature/Ai/AiChatStreamTest/test-a-tool-call-streams-its-name-input-and-output-3534cf-01":                                          "what a tool gives is an object, where the studio finds what changed, and each answer of the model is a message",
+	"Feature/Ai/AiChatStreamTest/test-a-tool-result-carries-the-affected-ulid-feaa16-01":                                                "what a tool gives is an object, where the studio finds what changed, and each answer of the model is a message",
 	"Feature/Mcp/McpGatewayTest/test-a-granted-destructive-tool-is-reachable-d2bf76-01":                                                 "an agent is told that it may also be something this person does not see",
 	"Feature/Mcp/McpGatewayTest/test-a-token-cannot-see-another-organizations-resources-0eb0c1-01":                                      "an agent is told that it may also be something this person does not see",
 	"Feature/Mcp/McpGatewayTest/test-a-destructive-tool-still-needs-the-confirm-flag-c7b791-01":                                         "the same words for every tool that takes something away",

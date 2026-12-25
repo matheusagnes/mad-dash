@@ -89,3 +89,11 @@ type ThrottleAgents struct{}
 func (ThrottleAgents) Handle(r *web.Request, next web.Next) *web.Response {
 	return middleware.ThrottlePerMinute(300).WithBucket("md-mcp").WithKey(strconv.FormatInt(AgentToken(r).ID, 10)).Handle(r, next)
 }
+
+// ThrottleAssistant counts by person: each message may be many requests to a model and to
+// the databases.
+type ThrottleAssistant struct{}
+
+func (ThrottleAssistant) Handle(r *web.Request, next web.Next) *web.Response {
+	return middleware.ThrottlePerMinute(20).WithBucket("md-ai").Handle(r, next)
+}

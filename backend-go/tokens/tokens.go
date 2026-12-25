@@ -23,9 +23,6 @@ import (
 	"app/models"
 )
 
-// owner is how PHP names the user model in the table.
-const owner = `App\Models\User`
-
 // User returns who sent the request, or nil for a token that does not exist, expired
 // or belongs to someone who is gone.
 func User(r *web.Request) (*models.User, error) {
@@ -33,7 +30,7 @@ func User(r *web.Request) (*models.User, error) {
 	if token == nil || err != nil {
 		return nil, err
 	}
-	if token.TokenableType != owner || token.ExpiresAt != nil && !token.ExpiresAt.After(date.Now(r)) {
+	if token.TokenableType != models.UserType || token.ExpiresAt != nil && !token.ExpiresAt.After(date.Now(r)) {
 		return nil, nil
 	}
 	user, err := model.Find[models.User](r, token.TokenableID)
@@ -72,7 +69,7 @@ func issue(ctx context.Context, user *models.User, name, abilities string) (stri
 	secret += fmt.Sprintf("%08x", crc32.ChecksumIEEE([]byte(secret)))
 
 	token := models.AccessToken{
-		TokenableType: owner,
+		TokenableType: models.UserType,
 		TokenableID:   user.ID,
 		Name:          name,
 		Token:         digest(secret),

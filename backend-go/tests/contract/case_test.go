@@ -8,6 +8,7 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"io/fs"
+	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -75,7 +76,8 @@ func shape(method, uri string) string {
 	return method + " /" + strings.Trim(parameter.ReplaceAllString(uri, "{}"), "/")
 }
 
-// load returns the cases of the routes in shapes that PHP itself can repeat.
+// load returns the cases of the routes in shapes that PHP itself can repeat, and the ones
+// where only a language model was missing for it.
 func load(t *testing.T, dir string, shapes map[string]bool) []recorded {
 	t.Helper()
 	repeats := map[string]bool{}
@@ -97,10 +99,16 @@ func load(t *testing.T, dir string, shapes map[string]bool) []recorded {
 			return err
 		}
 		name, _ := filepath.Rel(root, path)
-		if !repeats[filepath.ToSlash(name)] {
-			return nil
-		}
 		var c recorded
+		if !repeats[filepath.ToSlash(name)] {
+			if !modelled.MatchString(filepath.ToSlash(name)) {
+				return nil
+			}
+			read(t, path, &c)
+			if !c.asksModel() || c.Response.Status != http.StatusOK {
+				return nil
+			}
+		}
 		read(t, path, &c)
 		if shapes[shape(c.Request.Method, c.Route)] {
 			c.Name = strings.TrimSuffix(filepath.ToSlash(name), ".json")
@@ -158,7 +166,10 @@ var (
 	// It left out the bars and slices without a label, with their values.
 	unlabeled = regexp.MustCompile(`\{"label":"","value":[^}]*\},|,?\{"label":"","value":[^}]*\}`)
 	placed    = regexp.MustCompile(`"widgets":\[(\{"kind":"\w+","name":"[^"]*","ulid":"\w+"\},?)+\]`)
-	moment    = regexp.MustCompile(`\d{4}-\d\d-\d\d[ T]\d\d:\d\d:\d\d`)
+	// named are the parts of the stream of the assistant, which PHP named with a ULID.
+	uuid   = regexp.MustCompile(`[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}`)
+	named  = regexp.MustCompile(`"type":"(start|text-start|text-delta|text-end)","(messageId|id)":"[^"]*"`)
+	moment = regexp.MustCompile(`\d{4}-\d\d-\d\d[ T]\d\d:\d\d:\d\d`)
 )
 
 // comparable replaces what each run makes anew. What the database had before stays.
@@ -182,6 +193,16 @@ func (c *recorded) comparable(text string) string {
 		}
 
 		return "<ulid:" + strconv.Itoa(seen[id]) + ">"
+	})
+	text = uuid.ReplaceAllStringFunc(text, func(id string) string {
+		if strings.Contains(known, id) {
+			return id
+		}
+		if seen[id] == 0 {
+			seen[id] = len(seen) + 1
+		}
+
+		return "<uuid:" + strconv.Itoa(seen[id]) + ">"
 	})
 	text = hashed.ReplaceAllString(text, `"$1":"<hash>"`)
 	text = printed.ReplaceAllString(text, `"fingerprint":"<hash>"`)
@@ -246,6 +267,9 @@ func (c *recorded) comparable(text string) string {
 	// PHP did not write how long a query that failed took.
 	text = strings.ReplaceAll(text, `"status":"error","row_count":null,"exec_ms":null`, `"status":"error","row_count":null,"exec_ms":0`)
 
+	text = strings.ReplaceAll(text, `,\"citations\":[]`, "") // of a message of the assistant, which has none
+	text = named.ReplaceAllString(text, `"type":"$1","$2":"<id>"`)
+
 	return took.ReplaceAllString(text, `"$1":0`)
 }
 
@@ -270,6 +294,15 @@ func told(text string) string {
 // written returns JSON with one spelling for its strings and no spaces. In an answer that
 // is not an error the order of the keys does not matter. {} against [] always does.
 func written(text string) string {
+	if strings.HasPrefix(text, "data: ") { // a stream has one in each event
+		var events strings.Builder
+		for line := range strings.Lines(text) {
+			data, _ := strings.CutPrefix(line, "data: ")
+			events.WriteString(written(strings.TrimSpace(data)) + "\n")
+		}
+
+		return events.String()
+	}
 	value := jsontext.Value(text)
 	if err := value.Format(
 		jsontext.AllowInvalidUTF8(true), jsontext.AllowDuplicateNames(true),

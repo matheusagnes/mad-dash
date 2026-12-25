@@ -84,6 +84,11 @@ func talks(signedIn, member *routing.Router) {
 	own.Delete("/{provider}", assistant.DestroyPersonalKey).Name("destroy")
 	own.Get("/{provider}/models", assistant.IndexModels).Name("models")
 
+	member.Middleware(access.ThrottleAssistant{}, access.Role{Minimum: models.Editor}).Post("/ai/chat", assistant.Chat).Name("ai.chat")
+	member.Prefix("/ai/conversations").Name("ai.conversations.").Middleware(access.Role{Minimum: models.Editor}).Group(func(route *routing.Router) {
+		route.Get("/", assistant.IndexConversations).Name("index")
+		route.Get("/{conversation}", assistant.ShowConversation).Name("show")
+	})
 	member.Prefix("/ai/org-keys").Name("ai.org-keys.").Middleware(access.Role{Minimum: models.Admin}).Group(func(route *routing.Router) {
 		route.Get("/", assistant.IndexKeys).Name("index")
 		route.Put("/{provider}", assistant.UpdateKey).Name("update")

@@ -79,8 +79,8 @@ type ConversationMessage struct {
 
 	ID              string    `json:"-"`
 	ConversationID  string    `json:"-"`
-	ParticipantType string    `json:"-"`
-	ParticipantID   int64     `json:"-"`
+	ParticipantType *string   `json:"-"`
+	ParticipantID   *int64    `json:"-"`
 	Agent           string    `json:"-"`
 	Role            string    `json:"-"`
 	Content         string    `json:"-"`

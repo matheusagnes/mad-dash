@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -47,6 +48,13 @@ func (c *recorded) sealKeys(t *testing.T) {
 			c.Changes = bytes.ReplaceAll(c.Changes, []byte(written), []byte(sealed))
 		}
 	}
+}
+
+// modelled are the tests of PHP that had a model that was not there.
+var modelled = regexp.MustCompile(`/(AiChatTest|AiChatStreamTest|EmbedAssistantEndpointTest)/`)
+
+func (c *recorded) asksModel() bool {
+	return strings.HasSuffix(c.Route, "ai/chat") || strings.HasSuffix(c.Route, "/assistant")
 }
 
 // answerAsModel says again what the model said to PHP, which is in the answer: PHP was
