@@ -101,6 +101,11 @@ class SamlSsoTest extends TestCase
         $this->assertStringContainsString('urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST', $xml);
     }
 
+    public function test_metadata_of_an_unknown_connection_is_not_found(): void
+    {
+        $this->get('/api/v1/auth/saml/01hzzzzzzzzzzzzzzzzzzzzzzz/metadata')->assertNotFound();
+    }
+
     public function test_sp_initiated_login_redirects_to_the_idp_with_a_deflated_authn_request(): void
     {
         $response = $this->get('/api/v1/auth/saml/'.$this->connection->ulid.'/login');

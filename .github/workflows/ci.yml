@@ -51,6 +51,30 @@ jobs:
           MD_TEST_PGSQL_PASSWORD: fixture
         run: php artisan test
 
+  # Every request and response of the feature suite, as replayable cases: the
+  # reference another backend is compared against. See docs/api-contract.md.
+  contract:
+    runs-on: ubuntu-latest
+    defaults:
+      run: { working-directory: backend }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: pdo_sqlite, zip, xmlreader, dom
+          coverage: none
+      - run: composer install --no-interaction --prefer-dist
+      - run: cp .env.example .env
+      - name: Record, check coverage and replay
+        run: tests/Contract/record.sh contract
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: api-contract
+          path: backend/contract
+          retention-days: 30
+
   frontend:
     runs-on: ubuntu-latest
     defaults:

@@ -9,12 +9,31 @@ use App\Services\Embed\EmbedTokenService;
 use App\Support\TenantContext;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Laravel\Sanctum\Sanctum;
+use Tests\Support\ContractRecorder;
 
 abstract class TestCase extends BaseTestCase
 {
     protected ?Organization $organization = null;
 
     protected ?User $user = null;
+
+    private ?ContractRecorder $contract = null;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->contract = ContractRecorder::forTest(static::class, $this->nameWithDataSet(), $this->app);
+    }
+
+    /** Every getJson()/postJson()/... goes through here. */
+    public function call($method, $uri, $parameters = [], $cookies = [], $files = [], $server = [], $content = null)
+    {
+        $send = fn () => parent::call($method, $uri, $parameters, $cookies, $files, $server, $content);
+
+        return $this->contract?->record($method, (string) $uri, $parameters, $files, array_replace($this->serverVariables, $server), $content, $send)
+            ?? $send();
+    }
 
     /**
      * Creates an organization + member with the given role, authenticates via

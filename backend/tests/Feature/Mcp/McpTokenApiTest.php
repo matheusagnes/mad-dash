@@ -101,6 +101,18 @@ class McpTokenApiTest extends TestCase
         $this->assertNotNull(McpAccessToken::withoutGlobalScopes()->find($id)->revoked_at);
     }
 
+    public function test_a_token_can_be_renamed_without_showing_its_secret_again(): void
+    {
+        $this->actingAsOrgUser('admin');
+        $id = $this->postJson('/api/v1/mcp/tokens', ['name' => 'temp'])->json('data.id');
+
+        $response = $this->patchJson("/api/v1/mcp/tokens/{$id}", ['name' => 'reporting'])->assertOk();
+
+        $this->assertStringContainsString('"reporting"', $response->getContent());
+        $this->assertStringNotContainsString('plain', strtolower($response->getContent()));
+        $this->assertDatabaseHas('mcp_access_tokens', ['id' => $id, 'name' => 'reporting']);
+    }
+
     public function test_a_revoked_token_cannot_be_edited_back_to_life(): void
     {
         $this->actingAsOrgUser('admin');
