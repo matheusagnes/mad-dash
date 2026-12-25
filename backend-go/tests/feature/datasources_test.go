@@ -1,0 +1,387 @@
+package feature_test
+
+import (
+	"database/sql"
+	"net"
+	"net/http"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"go.laravel.com/crypt"
+	"go.laravel.com/db"
+	"go.laravel.com/laraveltest"
+	"go.laravel.com/model"
+
+	"app/models"
+	"app/rowaccess"
+	"app/tests"
+)
+
+// shop is the database of a customer.
+func shop(t *testing.T) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "shop.sqlite")
+	file, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	if _, err := file.Exec(`CREATE TABLE orders (id INTEGER PRIMARY KEY, region TEXT, total REAL);
+		INSERT INTO orders (region, total) VALUES ('south', 10), ('south', 20), ('north', 5)`); err != nil {
+		t.Fatal(err)
+	}
+
+	return path
+}
+
+func connect(t *testing.T, client *laraveltest.Client, of tests.Person, change func(*models.DataSource)) models.DataSource {
+	t.Helper()
+	source := models.DataSource{
+		OrganizationID: of.Organization.ID, Name: "Shop", Engine: "sqlite", Mode: "direct", Database: new(shop(t)),
+		ReadOnly: true, Status: "unknown",
+	}
+	if change != nil {
+		change(&source)
+	}
+	if err := model.Create(client.Context(), &source); err != nil {
+		t.Fatal(err)
+	}
+
+	return source
+}
+
+func reload(t *testing.T, client *laraveltest.Client, source models.DataSource) models.DataSource {
+	t.Helper()
+
+	return client.Find[models.DataSource](source.ID)
+}
+
+func TestADataSourceDoesNotExistForAnotherOrganization(t *testing.T) {
+	client := tests.New(t, nil)
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	bia := tests.Join(t, client, "bia@example.com", models.Owner, nil)
+	url := "/api/v1/datasources/" + connect(t, client, ana, nil).ULID
+
+	stranger := client.WithToken(bia.Token)
+	if body := stranger.Get("/api/v1/datasources").AssertOK().Body; body != `{"data":[]}` {
+		t.Error(body)
+	}
+	const missing = "resource.not_found"
+	refused(t, stranger.Get(url), http.StatusNotFound, missing)
+	refused(t, stranger.PatchJSON(url, map[string]any{"name": "Mine"}), http.StatusNotFound, missing)
+	refused(t, stranger.Delete(url), http.StatusNotFound, missing)
+	refused(t, stranger.PostJSON(url+"/test", nil), http.StatusNotFound, missing)
+	refused(t, stranger.Get(url+"/schema"), http.StatusNotFound, missing)
+	refused(t, stranger.PostJSON(url+"/query", map[string]any{"sql": "SELECT 1"}), http.StatusNotFound, missing)
+	refused(t, stranger.Get(url+"/access"), http.StatusNotFound, missing)
+	refused(t, stranger.PutJSON(url+"/access", map[string]any{"restricted": false}), http.StatusNotFound, missing)
+	client.WithToken(ana.Token).Get(url).AssertOK()
+}
+
+func TestSecretsOfADataSource(t *testing.T) {
+	client := tests.New(t, nil)
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	owner := client.WithToken(ana.Token)
+	created := owner.PostJSON("/api/v1/datasources", map[string]any{
+		"name": "Warehouse", "engine": "pgsql", "host": "db.customer.example", "database": "sales", "username": "reader",
+		"password": "s3cret-password", "mode": "ssh", "sshHost": "jump.customer.example", "sshUser": "tunnel",
+		"sshPassword": " s3cret with spaces ", "sshPrivateKey": "s3cret-key",
+	}).AssertStatus(http.StatusCreated)
+
+	source, err := model.Query[models.DataSource]().First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	url := "/api/v1/datasources/" + source.ULID
+	for _, body := range []string{created.Body, owner.Get(url).Body, owner.Get("/api/v1/datasources").Body} {
+		if strings.Contains(body, "s3cret") || strings.Contains(body, *source.Password) {
+			t.Error("a secret went out:", body)
+		}
+	}
+	for want, stored := range map[string]*string{
+		"s3cret-password": source.Password, " s3cret with spaces ": source.SSHPassword, "s3cret-key": source.SSHPrivateKey,
+	} {
+		if strings.Contains(*stored, "s3cret") {
+			t.Error("stored in the clear:", *stored)
+		}
+		if got, err := crypt.DecryptString(client.Context(), *stored); err != nil || got != want {
+			t.Errorf("stored %q, %v", got, err)
+		}
+	}
+
+	// Saving the form without touching the password is not a change to review.
+	before, _ := rowaccess.Fingerprint(&source)
+	owner.PatchJSON(url, map[string]any{"name": "Renamed", "password": "s3cret-password"}).AssertOK()
+	renamed := reload(t, client, source)
+	if after, _ := rowaccess.Fingerprint(&renamed); after != before || renamed.Name != "Renamed" {
+		t.Error("the settings look changed")
+	}
+	owner.PatchJSON(url, map[string]any{"password": "another", "sshPrivateKey": nil}).AssertOK()
+	changed := reload(t, client, source)
+	if after, _ := rowaccess.Fingerprint(&changed); after == before || changed.SSHPrivateKey != nil || changed.SSHPassword == nil {
+		t.Error("the change was lost")
+	}
+
+	// A stored secret of another key says what to do.
+	if err := model.Update(client.Context(), &changed, db.Values{"password": "eyJub3QiOiJvdXJzIn0="}); err != nil {
+		t.Fatal(err)
+	}
+	if body := owner.PostJSON(url+"/test", nil).AssertOK().Body; !strings.Contains(body, "Type it again") {
+		t.Error(body)
+	}
+}
+
+func TestQueriesOnlyRead(t *testing.T) {
+	client := tests.New(t, nil)
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	owner := client.WithToken(ana.Token)
+	source := connect(t, client, ana, nil)
+	url := "/api/v1/datasources/" + source.ULID + "/query"
+
+	for _, sql := range []string{
+		"DELETE FROM orders", "DROP TABLE orders", "SELECT 1; DELETE FROM orders", "ATTACH 'x.sqlite' AS x",
+		"WITH gone AS (DELETE FROM orders RETURNING id) SELECT * FROM gone", "PRAGMA writable_schema = 1",
+		"SELECT load_extension('x')",
+	} {
+		refused(t, owner.PostJSON(url, map[string]any{"sql": sql}), http.StatusUnprocessableEntity, "sql.forbidden")
+	}
+	body := owner.PostJSON(url, map[string]any{
+		"sql":    "SELECT region, SUM(total) AS total FROM orders WHERE :region IS NULL OR region = :region GROUP BY region ORDER BY region",
+		"params": map[string]any{"region": "south"},
+	}).AssertOK().Body
+	if !strings.Contains(body, `"rows":[["south",30]],"rowCount":1`) {
+		t.Error(body)
+	}
+	// An empty text is what an empty field of a form sends.
+	body = owner.PostJSON(url, map[string]any{
+		"sql": "SELECT COUNT(*) AS n FROM orders WHERE :region IS NULL OR region = :region", "params": map[string]any{"region": ""},
+	}).AssertOK().Body
+	if !strings.Contains(body, `"rows":[[3]]`) {
+		t.Error(body)
+	}
+
+	runs, err := model.Query[models.QueryRun]().Get(client.Context())
+	if err != nil || len(runs) != 2 {
+		t.Fatal(len(runs), err)
+	}
+	if run := runs[0]; *run.UserID != ana.User.ID || run.OrganizationID != ana.Organization.ID || run.BindingsCount != 2 ||
+		strings.Contains(run.SQL, "south") {
+		t.Errorf("%+v", run)
+	}
+}
+
+func TestOnlyAdministratorsReadTheWordsOfTheDatabase(t *testing.T) {
+	const secret = "missing_column"
+	question := map[string]any{"sql": "SELECT " + secret + " FROM orders"}
+	for _, exposed := range []string{"true", "false"} {
+		client := tests.New(t, map[string]string{"MD_EXPOSE_DRIVER_ERRORS": exposed})
+		ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+		eva := tests.Join(t, client, "eva@example.com", models.Editor, &ana.Organization)
+		url := "/api/v1/datasources/" + connect(t, client, ana, nil).ULID + "/query"
+
+		owner := client.WithToken(ana.Token).PostJSON(url, question)
+		refused(t, owner, http.StatusUnprocessableEntity, "query.failed")
+		if strings.Contains(owner.Body, secret) != (exposed == "true") {
+			t.Error(owner.Body)
+		}
+		editor := client.WithToken(eva.Token).PostJSON(url, question)
+		if strings.Contains(editor.Body, secret) || !strings.Contains(editor.Body, `"hint":"unknown_column"`) {
+			t.Error(editor.Body)
+		}
+	}
+}
+
+func TestWhatEachRoleDoesWithDataSources(t *testing.T) {
+	client := tests.New(t, nil)
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	eva := tests.Join(t, client, "eva@example.com", models.Editor, &ana.Organization)
+	vic := tests.Join(t, client, "vic@example.com", models.Viewer, &ana.Organization)
+	url := "/api/v1/datasources/" + connect(t, client, ana, nil).ULID
+	question := map[string]any{"sql": "SELECT 1"}
+
+	viewer, editor := client.WithToken(vic.Token), client.WithToken(eva.Token)
+	viewer.Get(url).AssertOK()
+	viewer.Get(url + "/schema").AssertOK()
+	const forbidden = "auth.forbidden"
+	refused(t, viewer.PostJSON(url+"/query", question), http.StatusForbidden, forbidden)
+	refused(t, viewer.PostJSON(url+"/test", nil), http.StatusForbidden, forbidden)
+	refused(t, viewer.PatchJSON(url, map[string]any{"name": "x"}), http.StatusForbidden, forbidden)
+	refused(t, viewer.PostJSON("/api/v1/datasources", map[string]any{}), http.StatusForbidden, forbidden)
+	refused(t, viewer.Get(url+"/access"), http.StatusForbidden, forbidden)
+	editor.PostJSON(url+"/query", question).AssertOK()
+	editor.PatchJSON(url, map[string]any{"name": "x"}).AssertOK()
+	refused(t, editor.Delete(url), http.StatusForbidden, forbidden)
+	refused(t, editor.Get(url+"/access"), http.StatusForbidden, forbidden)
+	client.WithToken(ana.Token).Delete(url).AssertStatus(http.StatusNoContent)
+	refused(t, client.WithToken(ana.Token).Get(url), http.StatusNotFound, "resource.not_found")
+}
+
+func TestAGrantOpensARestrictedDataSource(t *testing.T) {
+	client := tests.New(t, nil)
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	eva := tests.Join(t, client, "eva@example.com", models.Editor, &ana.Organization)
+	other := tests.Join(t, client, "bia@example.com", models.Owner, nil)
+	url := "/api/v1/datasources/" + connect(t, client, ana, nil).ULID
+	owner, editor := client.WithToken(ana.Token), client.WithToken(eva.Token)
+	question := map[string]any{"sql": "SELECT 1"}
+	give := func(level string) {
+		t.Helper()
+		owner.PutJSON(url+"/access", map[string]any{
+			"restricted": true, "userIds": []string{eva.User.ULID}, "userPermissions": map[string]string{eva.User.ULID: level},
+		}).AssertOK()
+	}
+
+	owner.PutJSON(url+"/access", map[string]any{"restricted": true}).AssertOK()
+	refused(t, editor.Get(url), http.StatusNotFound, "resource.not_found")
+	refused(t, editor.PostJSON(url+"/query", question), http.StatusNotFound, "resource.not_found")
+	if body := editor.Get("/api/v1/datasources").Body; body != `{"data":[]}` {
+		t.Error(body)
+	}
+
+	give("view")
+	editor.PostJSON(url+"/query", question).AssertOK()
+	refused(t, editor.PatchJSON(url, map[string]any{"name": "x"}), http.StatusForbidden, "auth.forbidden")
+	give("edit")
+	editor.PatchJSON(url, map[string]any{"name": "x"}).AssertOK()
+	refused(t, editor.Get(url+"/access"), http.StatusForbidden, "auth.forbidden")
+	give("manage")
+	editor.Get(url + "/access").AssertOK()
+
+	// Someone of another organization is refused, and nothing changes.
+	refused(t, owner.PutJSON(url+"/access", map[string]any{"restricted": false, "userIds": []string{other.User.ULID}}),
+		http.StatusUnprocessableEntity, "validation.failed")
+	if body := owner.Get(url + "/access").Body; !strings.Contains(body, `"restricted":true`) || !strings.Contains(body, eva.User.ULID) {
+		t.Error(body)
+	}
+
+	// Leaving out the members takes the access away, and so does the trash.
+	owner.PutJSON(url+"/access", map[string]any{"restricted": true, "userIds": []string{}}).AssertOK()
+	refused(t, editor.Get(url), http.StatusNotFound, "resource.not_found")
+	give("manage")
+	owner.Delete(url).AssertStatus(http.StatusNoContent)
+	if left, err := model.Query[models.AccessGrant]().Count(client.Context()); left != 0 || err != nil {
+		t.Error(left, err)
+	}
+}
+
+func TestProtectedRowsCloseEveryUnreviewedDataSource(t *testing.T) {
+	client := tests.New(t, nil)
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	eva := tests.Join(t, client, "eva@example.com", models.Editor, &ana.Organization)
+	protected := connect(t, client, ana, func(s *models.DataSource) { s.RowSecurityEnabled = true })
+	other := connect(t, client, ana, nil)
+	review := func(source models.DataSource) {
+		t.Helper()
+		fingerprint, err := rowaccess.Fingerprint(&source)
+		if err == nil {
+			err = model.Update(client.Context(), &source, db.Values{"row_security_connection_hash": fingerprint})
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	editor, owner := client.WithToken(eva.Token), client.WithToken(ana.Token)
+	query := func(source models.DataSource) string {
+		return editor.PostJSON("/api/v1/datasources/"+source.ULID+"/query", map[string]any{"sql": "SELECT 1"}).Body
+	}
+
+	for _, source := range []models.DataSource{protected, other} {
+		if body := query(source); !strings.Contains(body, "row_scope_connection_review") {
+			t.Error(body)
+		}
+	}
+	review(protected)
+	review(other)
+	if body := query(protected); !strings.Contains(body, "row_scope_prepared_query_required") {
+		t.Error(body)
+	}
+	if body := query(other); !strings.Contains(body, `"rows":[[1]]`) {
+		t.Error(body)
+	}
+
+	// The number of rows would tell what the member cannot read, cached or not.
+	url := "/api/v1/datasources/" + protected.ULID + "/schema"
+	if body := editor.Get(url).AssertOK().Body; strings.Contains(body, `"rowCount":3`) {
+		t.Error(body)
+	}
+	if body := owner.Get(url + "?refresh=1").AssertOK().Body; !strings.Contains(body, `"rowCount":3`) {
+		t.Error(body)
+	}
+	if body := editor.Get(url).AssertOK().Body; strings.Contains(body, `"rowCount":3`) || !strings.Contains(body, `"cached":true`) {
+		t.Error(body)
+	}
+
+	// Pointing a reviewed source to somewhere else would go around the review.
+	refused(t, editor.PatchJSON("/api/v1/datasources/"+other.ULID, map[string]any{"name": "x"}), http.StatusForbidden, "auth.forbidden")
+	owner.PatchJSON("/api/v1/datasources/"+other.ULID, map[string]any{"database": *protected.Database}).AssertOK()
+	if body := query(other); !strings.Contains(body, "row_scope_connection_review") {
+		t.Error(body)
+	}
+}
+
+func TestADataSourceCannotReachTheServerItself(t *testing.T) {
+	root := t.TempDir()
+	client := tests.New(t, map[string]string{"MD_BLOCK_PRIVATE_NETWORKS": "true", "MD_SQLITE_ROOT": root})
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	owner := client.WithToken(ana.Token)
+
+	for name, body := range map[string]map[string]any{
+		"this machine":      {"engine": "pgsql", "host": "127.0.0.1", "database": "x"},
+		"its short name":    {"engine": "mysql", "host": "localhost", "database": "x"},
+		"cloud metadata":    {"engine": "clickhouse", "host": "169.254.169.254", "database": "x"},
+		"behind a tunnel":   {"engine": "pgsql", "host": "127.0.0.1", "database": "x", "mode": "ssh", "sshHost": "10.0.0.1", "sshUser": "x"},
+		"a file outside":    {"engine": "sqlite", "database": shop(t)},
+		"climbing out":      {"engine": "sqlite", "database": root + "/../../etc/passwd"},
+		"the root itself":   {"engine": "sqlite", "database": root},
+		"a file that is no": {"engine": "sqlite", "database": root + "/missing.sqlite"},
+	} {
+		body["name"] = name
+		response := owner.PostJSON("/api/v1/datasources", body)
+		if response.Status != http.StatusUnprocessableEntity {
+			t.Errorf("%s: %d %s", name, response.Status, response.Body)
+		}
+	}
+
+	// One stored before the rule tells nothing of the ports of this machine.
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	port := int64(listener.Addr().(*net.TCPAddr).Port)
+	source := connect(t, client, ana, func(s *models.DataSource) {
+		s.Engine, s.Host, s.Port, s.Database = "pgsql", new("127.0.0.1"), &port, new("x")
+	})
+	body := owner.PostJSON("/api/v1/datasources/"+source.ULID+"/test", nil).AssertOK().Body
+	if !strings.Contains(body, `"ok":false`) || strings.Contains(body, "open") || strings.Contains(body, `"step":"tcp"`) {
+		t.Error(body)
+	}
+}
+
+func TestTheConnectionTestStopsAtWhatHasToBeFixed(t *testing.T) {
+	client := tests.New(t, map[string]string{"MD_CONNECT_TIMEOUT_MS": "1000"})
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	owner := client.WithToken(ana.Token)
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := int64(listener.Addr().(*net.TCPAddr).Port)
+	listener.Close()
+
+	closed := connect(t, client, ana, func(s *models.DataSource) {
+		s.Engine, s.Host, s.Port, s.Database = "pgsql", new("127.0.0.1"), &port, new("x")
+	})
+	body := owner.PostJSON("/api/v1/datasources/"+closed.ULID+"/test", nil).AssertOK().Body
+	if !strings.Contains(body, `"step":"tcp","ok":false`) || !strings.Contains(body, `"reason":"connection_refused"`) ||
+		strings.Contains(body, `"step":"connect"`) || reload(t, client, closed).Status != "offline" {
+		t.Error(body)
+	}
+
+	working := connect(t, client, ana, nil)
+	body = owner.PostJSON("/api/v1/datasources/"+working.ULID+"/test", nil).AssertOK().Body
+	if stored := reload(t, client, working); !strings.Contains(body, `"ok":true`) || stored.Status != "online" || stored.ServerVersion == nil {
+		t.Error(body)
+	}
+}

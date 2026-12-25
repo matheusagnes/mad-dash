@@ -1,12 +1,10 @@
 package transport
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"net"
-	"strconv"
 	"sync"
 	"time"
 
@@ -61,7 +59,7 @@ func (t *tunnel) enter(ctx context.Context) (client *ssh.Client, reused bool, er
 
 	ctx, cancel := context.WithTimeout(ctx, t.timeout)
 	defer cancel()
-	address := net.JoinHostPort(t.server.Host, strconv.Itoa(cmp.Or(t.server.Port, 22)))
+	address := t.server.address()
 	connection, err := t.dial(ctx, "tcp", address)
 	if err != nil {
 		return nil, false, err

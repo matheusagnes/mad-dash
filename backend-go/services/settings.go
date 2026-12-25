@@ -1,9 +1,14 @@
 package services
 
 import (
+	"net/url"
 	"strings"
+	"time"
 
 	"go.laravel.com/config"
+
+	"app/engine/network"
+	"app/sources"
 )
 
 // Settings are the MD_* variables of an installation, with the names and defaults of
@@ -18,6 +23,8 @@ type Settings struct {
 	TrustedIPs []string // MD_OBSERVABILITY_TRUSTED_IPS
 	ProbeToken string   // MD_PROBE_TOKEN
 	ReadyQueue string   // MD_READY_QUEUE
+
+	PreviewRows int // MD_PREVIEW_ROWS
 }
 
 func settings(env *config.Env) Settings {
@@ -31,5 +38,48 @@ func settings(env *config.Env) Settings {
 		TrustedIPs: strings.Split(env.String("MD_OBSERVABILITY_TRUSTED_IPS", "127.0.0.1,::1"), ","),
 		ProbeToken: env.String("MD_PROBE_TOKEN"),
 		ReadyQueue: env.String("MD_READY_QUEUE", "default"),
+
+		PreviewRows: env.Int("MD_PREVIEW_ROWS", 100),
 	}
+}
+
+func sourceSettings(env *config.Env, database config.Database) sources.Settings {
+	settings := sources.Settings{
+		Connect:            time.Duration(env.Int("MD_CONNECT_TIMEOUT_MS", 5000)) * time.Millisecond,
+		Tunnel:             time.Duration(env.Int("MD_SSH_READY_TIMEOUT_S", 10)) * time.Second,
+		Statement:          time.Duration(env.Int("MD_STATEMENT_TIMEOUT_MS", 15000)) * time.Millisecond,
+		CellBytes:          env.Int("MD_CELL_BYTES", 4096),
+		SchemaAge:          time.Duration(env.Int("MD_SCHEMA_TTL_HOURS", 24)) * time.Hour,
+		ExposeDriverErrors: env.Bool("MD_EXPOSE_DRIVER_ERRORS", true),
+		AllowSQLite:        env.Bool("MD_ALLOW_SQLITE", true),
+		SQLiteRoot:         env.String("MD_SQLITE_ROOT"),
+		BlockPrivate:       env.Bool("MD_BLOCK_PRIVATE_NETWORKS", false),
+		BigQueryMaxBytes:   int64(env.Int("MD_BIGQUERY_MAX_BYTES_BILLED", 20<<30)),
+		Own:                own(database),
+	}
+	if env.Bool("MD_DEMO_MODE", false) {
+		// Anybody can type SQL there.
+		settings.Statement = min(settings.Statement, 3*time.Second)
+	}
+
+	return settings
+}
+
+// own is where the product keeps its data.
+func own(database config.Database) []network.Source {
+	address := database.URL
+	if database.Default != "" {
+		address = database.Connections[database.Default].URL
+	}
+	if path, ok := strings.CutPrefix(address, "sqlite:"); ok {
+		path, _, _ = strings.Cut(path, "?")
+
+		return []network.Source{{Engine: "sqlite", Database: strings.TrimPrefix(path, "//")}}
+	}
+	server, err := url.Parse(address)
+	if err != nil || address == "" {
+		return nil
+	}
+
+	return []network.Source{{Engine: "pgsql", Host: server.Hostname(), Database: strings.Trim(server.Path, "/")}}
 }

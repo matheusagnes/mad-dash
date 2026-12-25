@@ -1,11 +1,15 @@
 package contract
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/v2"
 	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"go.laravel.com/db"
@@ -124,10 +128,13 @@ func (c *recorded) usedIDs() map[string]int64 {
 		return last // [] when nothing changed.
 	}
 	for table, change := range changes {
-		for _, row := range change.Added {
-			if row.ID > 1 && !slices.Contains(change.Removed, row) && (last[table] == 0 || row.ID <= last[table]) {
-				last[table] = row.ID - 1
-			}
+		added := slices.DeleteFunc(change.Added, func(r row) bool { return slices.Contains(change.Removed, r) })
+		if len(added) == 0 {
+			continue
+		}
+		first := slices.MinFunc(added, func(a, b row) int { return cmp.Compare(a.ID, b.ID) })
+		if first.ID > 1 {
+			last[table] = first.ID - 1
 		}
 	}
 
@@ -175,4 +182,29 @@ func rows(t *testing.T, ctx context.Context) map[string][]string {
 	}
 
 	return found
+}
+
+// placing has a lock for each file: the cases of one recorded test share it.
+var placing sync.Map
+
+// placeDatabases puts the files of customers where they were when recorded. The path is
+// part of what was reviewed by an administrator, so it cannot change.
+func (c *recorded) placeDatabases(t *testing.T) {
+	t.Helper()
+	for path, copied := range c.Databases {
+		lock, _ := placing.LoadOrStore(path, &sync.Mutex{})
+		lock.(*sync.Mutex).Lock()
+		t.Cleanup(lock.(*sync.Mutex).Unlock)
+		content, err := os.ReadFile(filepath.Join(c.dir, filepath.FromSlash(copied)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Skip("recorded in a folder that only the CI has:", err)
+		}
+		if err := os.WriteFile(path, content, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { os.Remove(path) })
+	}
 }

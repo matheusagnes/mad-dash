@@ -109,7 +109,7 @@ func (b *bigQuery) exchange(ctx context.Context, assertion string) (string, time
 		Description string `json:"error_description"`
 	}
 	if err := json.Unmarshal(body, &answer); err != nil || status != http.StatusOK || answer.Token == "" {
-		return "", 0, &ConnectError{&ServerError{status, answer.Error, cmp.Or(answer.Description, "Google gave no token")}}
+		return "", 0, &ConnectError{&ServerError{BigQuery, status, answer.Error, cmp.Or(answer.Description, "Google gave no token")}}
 	}
 
 	return answer.Token, time.Duration(answer.Lasts) * time.Second, nil
@@ -307,7 +307,7 @@ func (b *bigQuery) call(ctx context.Context, method, path string, query url.Valu
 		answer := &bigQueryAnswer{}
 		if status == http.StatusOK {
 			if err := json.Unmarshal(body, answer); err != nil {
-				return nil, &ServerError{status, "", "this is not an answer of BigQuery"}
+				return nil, &ServerError{BigQuery, status, "", "this is not an answer of BigQuery"}
 			}
 			if len(answer.Errors) > 0 && !answer.Complete || len(answer.Errors) > 0 && answer.Schema.Fields == nil {
 				return nil, bigQueryFailure(status, answer.Errors[0])
@@ -332,7 +332,7 @@ func (b *bigQuery) call(ctx context.Context, method, path string, query url.Valu
 }
 
 func bigQueryFailure(status int, failure bigQueryError) error {
-	var err error = &ServerError{status, failure.Reason, failure.Message}
+	var err error = &ServerError{BigQuery, status, failure.Reason, failure.Message}
 	switch {
 	case failure.Reason == "stopped" || failure.Reason == "timeout":
 		err = fmt.Errorf("%w: %w", ErrTimeout, err)

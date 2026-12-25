@@ -53,6 +53,23 @@ func (d Data) StringOrNil(path string) *string {
 	return nil
 }
 
+// IntOrNil returns nil when the field is missing or null. The integer rule accepts text.
+func (d Data) IntOrNil(path string) *int64 {
+	value, _ := d.Get(path)
+	if n, err := strconv.ParseInt(Text(value), 10, 64); err == nil && value != nil {
+		return &n
+	}
+
+	return nil
+}
+
+// Bool reads what the boolean rule accepts.
+func (d Data) Bool(path string) bool {
+	value, _ := d.Get(path)
+
+	return value == true || value == int64(1) || value == "1"
+}
+
 // Strings returns the texts of a list.
 func (d Data) Strings(path string) []string {
 	value, _ := d.Get(path)

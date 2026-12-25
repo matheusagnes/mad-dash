@@ -1,0 +1,232 @@
+// Package datasources manages the connections to the databases of the customers.
+package datasources
+
+import (
+	"context"
+	"encoding/json/v2"
+
+	"go.laravel.com/date"
+	"go.laravel.com/db"
+	"go.laravel.com/model"
+	"go.laravel.com/web"
+
+	"app/api"
+	"app/input"
+	"app/models"
+	"app/permissions"
+	"app/rowaccess"
+	"app/services"
+	"app/sources"
+	"app/tenant"
+)
+
+func Index(r *web.Request) *web.Response {
+	may, err := permissions.Of(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	found, err := visible(r, may).OrderBy("name").Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	shown := make([]models.DataSourceSummary, len(found))
+	for i := range found {
+		shown[i] = summary(&found[i], may)
+	}
+
+	return api.OK(shown)
+}
+
+func Show(r *web.Request) *web.Response {
+	source, may, err := find(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return api.OK(summary(source, may))
+}
+
+func Store(r *web.Request) *web.Response {
+	data, err := read(r, "required")
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := rowaccess.MustManageSources(r); err != nil {
+		return web.Fail(err)
+	}
+	may, err := permissions.Of(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	source := models.DataSource{Mode: "direct", ReadOnly: true, Status: "unknown", CreatedBy: new(tenant.UserID(r))}
+	if err := fill(r, &source, data); err != nil {
+		return web.Fail(err)
+	}
+	if err := services.From(r).Databases.Check(r, &source); err != nil {
+		return web.Fail(err)
+	}
+	if err := tenant.Create(r, &source); err != nil {
+		return web.Fail(err)
+	}
+
+	return api.Created(summary(&source, may))
+}
+
+func Update(r *web.Request) *web.Response {
+	source, may, err := find(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	data, err := read(r, "sometimes")
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := rowaccess.MustManageSources(r); err != nil {
+		return web.Fail(err)
+	}
+	if err := may.MustEdit(models.DataSourceSubject, source.ID); err != nil {
+		return web.Fail(err)
+	}
+	edited := *source
+	if err := fill(r, &edited, data); err != nil {
+		return web.Fail(err)
+	}
+	if err := services.From(r).Databases.Check(r, &edited); err != nil {
+		return web.Fail(err)
+	}
+	if err := model.Update(r, source, db.Values{
+		"name": edited.Name, "engine": edited.Engine, "mode": edited.Mode,
+		"host": edited.Host, "port": edited.Port, "database": edited.Database,
+		"username": edited.Username, "password": edited.Password, "credentials": edited.Credentials,
+		"ssh_host": edited.SSHHost, "ssh_port": edited.SSHPort, "ssh_user": edited.SSHUser,
+		"ssh_password": edited.SSHPassword, "ssh_private_key": edited.SSHPrivateKey, "ssh_use_key": edited.SSHUseKey,
+		"read_only": edited.ReadOnly, "options": edited.Options,
+	}); err != nil {
+		return web.Fail(err)
+	}
+
+	return api.OK(summary(source, may))
+}
+
+// Destroy moves a source to the trash. Who had access does not get it back with the source.
+func Destroy(r *web.Request) *web.Response {
+	source, _, err := find(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	err = db.Transaction(r, func(ctx context.Context) error {
+		if err := permissions.Forget(ctx, models.DataSourceSubject, source.ID); err != nil {
+			return err
+		}
+
+		return model.Update(ctx, source, db.Values{"deleted_at": date.Now(ctx), "deleted_by": tenant.UserID(ctx)})
+	})
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return web.NoContent()
+}
+
+func summary(source *models.DataSource, may *permissions.Permissions) models.DataSourceSummary {
+	return source.Summary(may.Abilities(models.DataSourceSubject, source.ID))
+}
+
+// visible leaves out the sources that the member may not know of.
+func visible(ctx context.Context, may *permissions.Permissions) *model.Builder[models.DataSource] {
+	query := tenant.Query[models.DataSource](ctx)
+	if hidden := may.Hidden(models.DataSourceSubject); len(hidden) > 0 {
+		query = query.WhereNotIn("id", hidden)
+	}
+
+	return query
+}
+
+func find(r *web.Request) (*models.DataSource, *permissions.Permissions, error) {
+	may, err := permissions.Of(r)
+	if err != nil {
+		return nil, nil, err
+	}
+	source, err := visible(r, may).WhereEq("ulid", r.PathValue("ulid")).First(r)
+
+	return &source, may, err
+}
+
+// read validates the fields. Need is for the ones a new source cannot go without.
+func read(r *web.Request, need string) (input.Data, error) {
+	data, err := input.Read(r)
+	if err != nil {
+		return data, err
+	}
+
+	return data.Validate(r,
+		input.F("name", need+"|string|max:255"),
+		input.F("engine", need+"|string", input.In(models.Engines...)),
+		input.F("mode", "sometimes|string", input.In("direct", "ssh")),
+		input.F("host", "sometimes|nullable|string|max:255"),
+		input.F("port", "sometimes|nullable|integer|between:1,65535"),
+		input.F("database", need+"|string|max:255"),
+		input.F("username", "sometimes|nullable|string|max:255"),
+		input.F("password", "sometimes|nullable|string"),
+		input.F("credentials", "sometimes|nullable|string|max:65535"),
+		input.F("sshHost", "sometimes|nullable|string|max:255"),
+		input.F("sshPort", "sometimes|nullable|integer|between:1,65535"),
+		input.F("sshUser", "sometimes|nullable|string|max:255"),
+		input.F("sshPassword", "sometimes|nullable|string"),
+		input.F("sshPrivateKey", "sometimes|nullable|string"),
+		input.F("sshUseKey", "sometimes|boolean"),
+		input.F("readOnly", "sometimes|boolean"),
+		input.F("options", "sometimes|nullable|array"),
+	)
+}
+
+// fill changes only what was sent. A secret that was not sent stays, and null erases it.
+func fill(ctx context.Context, source *models.DataSource, data input.Data) error {
+	for field, into := range map[string]*string{"name": &source.Name, "engine": &source.Engine, "mode": &source.Mode} {
+		if data.Has(field) {
+			*into = data.String(field)
+		}
+	}
+	for field, into := range map[string]**string{
+		"host": &source.Host, "database": &source.Database, "username": &source.Username,
+		"sshHost": &source.SSHHost, "sshUser": &source.SSHUser,
+	} {
+		if data.Has(field) {
+			*into = data.StringOrNil(field)
+		}
+	}
+	for field, into := range map[string]**int64{"port": &source.Port, "sshPort": &source.SSHPort} {
+		if data.Has(field) {
+			*into = data.IntOrNil(field)
+		}
+	}
+	for field, into := range map[string]*bool{"sshUseKey": &source.SSHUseKey, "readOnly": &source.ReadOnly} {
+		if data.Has(field) {
+			*into = data.Bool(field)
+		}
+	}
+	for field, into := range map[string]**string{
+		"password": &source.Password, "credentials": &source.Credentials,
+		"sshPassword": &source.SSHPassword, "sshPrivateKey": &source.SSHPrivateKey,
+	} {
+		if data.Has(field) {
+			sealed, err := sources.Seal(ctx, data.StringOrNil(field), *into)
+			if err != nil {
+				return err
+			}
+			*into = sealed
+		}
+	}
+	if value, ok := data.Get("options"); ok {
+		source.Options = nil
+		if value != nil {
+			options, err := json.Marshal(value)
+			if err != nil {
+				return err
+			}
+			source.Options = new(string(options))
+		}
+	}
+
+	return nil
+}

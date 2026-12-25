@@ -17,11 +17,13 @@ import (
 )
 
 type recorded struct {
+	dir         string
 	Name        string                    `json:"-"`
 	Test        string                    `json:"test"`
 	Now         time.Time                 `json:"now"`
 	ClockFrozen bool                      `json:"clockFrozen"`
 	Config      map[string]jsontext.Value `json:"config"`
+	Databases   map[string]string         `json:"databases"` // files of customers, and where they are recorded
 	Before      jsontext.Value            `json:"before"`
 	Route       string                    `json:"route"`
 	Request     struct {
@@ -112,8 +114,13 @@ func read(t *testing.T, path string, into any) {
 var (
 	ulid      = regexp.MustCompile(`(?i)\b01[0-9a-hjkmnp-tv-z]{24}\b`)
 	generated = regexp.MustCompile(`\b(?:[0-9a-f]{64}|[0-9a-f]{40}|[0-9a-f]{32})\b|\bmd(?:mcp|scim)_[0-9a-f]+|\b\d+\|[A-Za-z0-9]{48}\b|\bey[\w-]+\.[\w-]+\.[\w-]+|\$2[aby]\$\d\d\$[./A-Za-z0-9]{53}`)
-	took      = regexp.MustCompile(`"(durationMs|duration_ms|elapsedMs|execMs|latencyMs|ms)":\s*[\d.]+`)
-	moment    = regexp.MustCompile(`\d{4}-\d\d-\d\d[ T]\d\d:\d\d:\d\d`)
+	took      = regexp.MustCompile(`"(durationMs|duration_ms|exec_ms|elapsedMs|execMs|latencyMs|ms)":\s*[\d.]+`)
+	encrypted = regexp.MustCompile(`\beyJpdiI6[\w+/]+=*`)
+	// What a database says of itself and of an error is in the words of its driver.
+	spoken  = regexp.MustCompile(`"(driverMessage|error)":\s*"(?:[^"\\]|\\.)*"`)
+	sqlite  = regexp.MustCompile(`\b3\.\d\d\.\d+\b`)
+	wrapped = regexp.MustCompile(`SELECT \* FROM \((.*?)\\n\) AS __md LIMIT (\d+)`)
+	moment  = regexp.MustCompile(`\d{4}-\d\d-\d\d[ T]\d\d:\d\d:\d\d`)
 )
 
 // comparable replaces what each run makes anew. What the database had before stays.
@@ -147,6 +154,18 @@ func (c *recorded) comparable(text string) string {
 
 		return value
 	})
+
+	text = encrypted.ReplaceAllStringFunc(text, func(value string) string {
+		if strings.Contains(known, value) {
+			return value
+		}
+
+		return "<encrypted>"
+	})
+	text = spoken.ReplaceAllString(text, `"$1":"<driver>"`)
+	text = sqlite.ReplaceAllString(text, "<sqlite>")
+	// The limit goes in the statement itself: around it, MariaDB forgets the order.
+	text = wrapped.ReplaceAllString(text, `$1\nLIMIT $2`)
 
 	return took.ReplaceAllString(text, `"$1":0`)
 }

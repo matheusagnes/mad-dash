@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/web"
 
+	"app/engine/failure"
 	"app/engine/phpjson"
 )
 
@@ -59,6 +60,14 @@ func Render(r *web.Request, err error) *web.Response {
 	}
 	if known, ok := errors.AsType[*Error](err); ok {
 		return known.response()
+	}
+	if refused, ok := errors.AsType[*failure.Error](err); ok {
+		answer := Error{Status: refused.Status, Code: refused.Code, Message: refused.Message}
+		if refused.Details != nil {
+			answer.Details = refused.Details
+		}
+
+		return answer.response()
 	}
 
 	status := web.StatusOf(err)

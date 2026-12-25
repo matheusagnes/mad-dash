@@ -28,6 +28,9 @@ func Organization(ctx context.Context) *models.Organization {
 // Role is what the member may do in the current organization.
 func Role(ctx context.Context) models.Role { return membership(ctx).Role }
 
+// UserID is who the member is.
+func UserID(ctx context.Context) int64 { return membership(ctx).UserID }
+
 func membership(ctx context.Context) *models.Membership {
 	membership, _ := ctx.Value(key{}).(*models.Membership)
 	if membership == nil || membership.Organization == nil {

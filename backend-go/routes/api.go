@@ -7,6 +7,8 @@ import (
 
 	"app/access"
 	"app/handlers/accounts"
+	"app/handlers/datasources"
+	"app/handlers/grants"
 	"app/handlers/groups"
 	"app/handlers/health"
 	"app/handlers/invitations"
@@ -28,13 +30,37 @@ func API(route *routing.Router, cfg *config.Config) {
 		signedIn := route.Middleware(token, access.Demo{})
 		signedIn.Post("/auth/logout", accounts.Logout).Name("auth.logout")
 		signedIn.Get("/auth/me", accounts.Me).Name("auth.me")
-		inside(signedIn.Middleware(access.Organization{}))
+		member := signedIn.Middleware(access.Organization{})
+		inside(member)
+		connections(member)
 
 		// Attempts count even when they are refused.
 		invite := route.Middleware(token, access.ThrottleInvitations{}, access.Demo{}, access.Organization{}, access.Role{Minimum: models.Admin})
 		invite.Post("/organizations/current/invitations", invitations.Store).Name("organizations.invitations.store")
 		invite.Post("/organizations/current/invitations/{ulid}/resend", invitations.Resend).Name("organizations.invitations.resend")
 	})
+}
+
+// connections holds the routes about data sources, and about who has access to what.
+func connections(route *routing.Router) {
+	editor := route.Middleware(access.Role{Minimum: models.Editor})
+	route.Prefix("/datasources").Name("datasources.").Group(func(route *routing.Router) {
+		editor := route.Middleware(access.Role{Minimum: models.Editor})
+		route.Get("/", datasources.Index).Name("index")
+		route.Get("/{ulid}", datasources.Show).Name("show")
+		editor.Post("/", datasources.Store).Name("store")
+		editor.Patch("/{ulid}", datasources.Update).Name("update")
+		route.Middleware(access.Role{Minimum: models.Admin}).Delete("/{ulid}", datasources.Destroy).Name("destroy")
+
+		route.Middleware(access.ThrottleConnectionTests{}, access.Role{Minimum: models.Editor}).Post("/{ulid}/test", datasources.Test).Name("test")
+		route.Middleware(access.ThrottleSchemas{}).Get("/{ulid}/schema", datasources.Schema).Name("schema")
+		route.Middleware(access.ThrottleQueries{}, access.Role{Minimum: models.Editor}).Post("/{ulid}/query", datasources.Query).Name("query")
+
+		editor.Get("/{ulid}/access", grants.ShowDataSource).Name("access.show")
+		editor.Put("/{ulid}/access", grants.UpdateDataSource).Name("access.update")
+	})
+	editor.Get("/collections/{ulid}/access", grants.ShowCollection).Name("collections.access.show")
+	editor.Put("/collections/{ulid}/access", grants.UpdateCollection).Name("collections.access.update")
 }
 
 // public holds the routes that work without an account, all of them open to guessing.

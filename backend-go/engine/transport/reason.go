@@ -1,0 +1,169 @@
+package transport
+
+import (
+	"context"
+	"crypto/tls"
+	"crypto/x509"
+	"errors"
+	"net"
+	"os"
+	"regexp"
+	"slices"
+	"strconv"
+	"syscall"
+
+	"github.com/go-sql-driver/mysql"
+	"github.com/jackc/pgx/v5/pgconn"
+	mssql "github.com/microsoft/go-mssqldb"
+)
+
+// Reason is why something failed, in words that the studio knows and that say nothing of
+// the server.
+type Reason string
+
+// Why a query failed.
+const (
+	TimedOut         Reason = "timeout"
+	CostLimit        Reason = "cost_limit"
+	UnknownColumn    Reason = "unknown_column"
+	PermissionDenied Reason = "permission_denied" // to enter, too
+	SyntaxError      Reason = "syntax_error"
+)
+
+// Why a source could not be entered.
+const (
+	AuthFailed        Reason = "auth_failed"
+	TLSFailed         Reason = "tls_failed"
+	HostUnresolved    Reason = "host_unresolved"
+	ConnectTimedOut   Reason = "timed_out"
+	ConnectionRefused Reason = "connection_refused"
+	UnknownDatabase   Reason = "unknown_database"
+)
+
+// ReasonOf is empty when nothing better than "it failed" can be said.
+func ReasonOf(err error) Reason {
+	if err == nil {
+		return ""
+	}
+	entering := (*ConnectError)(nil)
+	if errors.As(err, &entering) {
+		return whyNotEntered(entering.Err)
+	}
+	if errors.Is(err, ErrTimeout) {
+		return TimedOut
+	}
+
+	return known(err)
+}
+
+func whyNotEntered(err error) Reason {
+	if reason := known(err); reason != "" {
+		return reason
+	}
+	var (
+		name      *net.DNSError
+		untrusted *tls.CertificateVerificationError
+		authority x509.UnknownAuthorityError
+		host      x509.HostnameError
+		record    tls.RecordHeaderError
+		alert     tls.AlertError
+		timeout   net.Error
+	)
+	switch {
+	case errors.As(err, &name) && !name.IsTimeout:
+		return HostUnresolved
+	case errors.As(err, &untrusted), errors.As(err, &authority), errors.As(err, &host), errors.As(err, &record), errors.As(err, &alert):
+		return TLSFailed
+	case errors.Is(err, context.DeadlineExceeded), errors.Is(err, os.ErrDeadlineExceeded),
+		errors.Is(err, syscall.ETIMEDOUT), errors.As(err, &timeout) && timeout.Timeout():
+		return ConnectTimedOut
+	case errors.Is(err, syscall.ECONNREFUSED), errors.Is(err, syscall.EHOSTUNREACH), errors.Is(err, syscall.ENETUNREACH):
+		return ConnectionRefused
+	}
+
+	return ""
+}
+
+// codes are how each database calls the reasons. Its messages change with the language of
+// the server.
+var codes = map[string]map[Reason][]string{
+	Postgres: {
+		UnknownColumn: {"42703"}, SyntaxError: {"42601"}, PermissionDenied: {"42501", "25006"},
+		AuthFailed: {"28P01", "28000"}, UnknownDatabase: {"3D000"},
+	},
+	MySQL: {
+		UnknownColumn: {"1054"}, SyntaxError: {"1064"}, AuthFailed: {"1045", "1698"}, UnknownDatabase: {"1049"},
+		PermissionDenied: {"1044", "1142", "1143", "1227", "1290", "1370", "1792"},
+	},
+	SQLServer: {
+		UnknownColumn: {"207"}, SyntaxError: {"102", "156", "170"}, PermissionDenied: {"229", "230", "262", "297", "300", "916"},
+		AuthFailed: {"18452", "18456"}, UnknownDatabase: {"911", "4060"},
+	},
+	ClickHouse: {
+		UnknownColumn: {"16", "47"}, SyntaxError: {"46", "62"}, PermissionDenied: {"164", "497"},
+		AuthFailed: {"192", "193", "194", "516"}, UnknownDatabase: {"81"},
+	},
+	BigQuery: {
+		PermissionDenied: {"accessDenied"}, CostLimit: {"bytesBilledLimitExceeded"},
+		AuthFailed: {"invalid_grant", "invalid_client", "authError"},
+	},
+	Snowflake: {
+		UnknownColumn: {"000904"}, SyntaxError: {"001003"}, PermissionDenied: {"003001"},
+		AuthFailed: {"390144", "390100", "394300", "394304"}, UnknownDatabase: {"390201"},
+	},
+}
+
+func known(err error) Reason {
+	var (
+		postgres  *pgconn.PgError
+		ofMySQL   *mysql.MySQLError
+		sqlServer mssql.Error
+		server    *ServerError
+	)
+	switch {
+	case errors.As(err, &postgres):
+		return named(Postgres, postgres.Code)
+	case errors.As(err, &ofMySQL):
+		return named(MySQL, strconv.Itoa(int(ofMySQL.Number)))
+	case errors.As(err, &sqlServer):
+		return named(SQLServer, strconv.Itoa(int(sqlServer.Number)))
+	case errors.As(err, &server):
+		if reason := named(server.Engine, server.Code); reason != "" {
+			return reason
+		}
+	}
+
+	return written(err)
+}
+
+func named(engine, code string) Reason {
+	for reason, list := range codes[engine] {
+		if slices.Contains(list, code) {
+			return reason
+		}
+	}
+
+	return ""
+}
+
+// messages are for SQLite and BigQuery, which have one code for all of these and always
+// write in English.
+var messages = []struct {
+	reason  Reason
+	pattern *regexp.Regexp
+}{
+	{UnknownColumn, regexp.MustCompile(`no such column|Unrecognized name`)},
+	{SyntaxError, regexp.MustCompile(`(?i)syntax error`)},
+	{PermissionDenied, regexp.MustCompile(`readonly database|not authorized`)},
+	{UnknownDatabase, regexp.MustCompile(`unable to open database|Not found: (Project|Dataset)`)},
+}
+
+func written(err error) Reason {
+	for _, message := range messages {
+		if message.pattern.MatchString(err.Error()) {
+			return message.reason
+		}
+	}
+
+	return ""
+}
