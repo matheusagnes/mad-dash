@@ -18,7 +18,6 @@ import (
 
 	"app/api"
 	"app/models"
-	"app/tenant"
 	"app/usage"
 )
 
@@ -29,7 +28,9 @@ type Tool struct {
 	Minimum     models.Role
 	// Destructive is for what takes something away. Nobody gets it without asking.
 	Destructive bool
-	Arguments   []Argument
+	// Exposes is for what lets others see more, or changes what they see.
+	Exposes   bool
+	Arguments []Argument
 
 	run func(*call) (any, error)
 }
@@ -109,10 +110,8 @@ func (t *Tool) Run(r *web.Request, arguments jsontext.Value) (result Result) {
 		}
 	}()
 
-	if !tenant.Role(r).Includes(t.Minimum) {
-		return Refuse(r, api.Fail(http.StatusForbidden, api.AuthForbidden,
-			fmt.Sprintf("This action requires the %s role; tell the user to ask an administrator.", t.Minimum),
-			map[string]models.Role{"requiredRole": t.Minimum, "role": tenant.Role(r)}))
+	if refused := t.beyond(r); refused != nil {
+		return *refused
 	}
 	read, err := t.read(arguments)
 	if err != nil {
