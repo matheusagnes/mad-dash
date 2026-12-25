@@ -585,7 +585,8 @@ func otherQuestions(t *testing.T, prefix string) []question {
 		m, err := sqlgen.Prepare(model.Definition{
 			Base: "sql",
 			SQL: "select o.id, o.status, o.total, c.country from " + prefix + "orders o join " + prefix +
-				"customers c on c.id = o.customer_id where " + condition + " -- the end",
+				"customers c on c.id = o.customer_id where " + condition + "; -- the end",
+			Params: []model.Param{{Name: "country", Type: model.String}},
 			Fields: []model.Field{
 				{Name: "country", Type: model.String, Column: "country"}, {Name: "total", Type: model.Number, Column: "total"},
 				{Name: "double", Type: model.Number, Expression: "total * 2"},
@@ -601,9 +602,9 @@ func otherQuestions(t *testing.T, prefix string) []question {
 	const byCountry = `{"dimensions":["country","double"],"metrics":["all"],"filters":[{"field":"total","op":">","value":5}]}`
 	questions = append(questions,
 		question{name: "a model with its own SQL", want: "\nPT | 15 | 15\nPT | 40 | 40",
-			build: asked(t, overSQL("c.country = :country"), byCountry, sqlgen.Options{Params: map[string]any{"country": "PT"}, Bind: sqlgen.BindNames})},
+			build: asked(t, overSQL("c.country = :country"), byCountry, sqlgen.Options{Params: map[string]any{"country": "PT"}})},
 		question{name: "a parameter without a value", want: "\nBR | 200 | 200\nPT | 15 | 15\nPT | 40 | 40\nnull | 100 | 100",
-			build: asked(t, overSQL("(:country is null or c.country = :country)"), byCountry, sqlgen.Options{Params: map[string]any{"country": nil}, Bind: sqlgen.BindNames})})
+			build: asked(t, overSQL("(:country is null or c.country = :country)"), byCountry, sqlgen.Options{Params: map[string]any{"country": nil}})})
 
 	// These queries do not describe their columns.
 	described := func(query *sqlgen.Query, err error, kinds ...model.FieldType) (*sqlgen.Query, error) {

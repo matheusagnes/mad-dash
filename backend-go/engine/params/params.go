@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"app/engine/failure"
+	"app/engine/phpjson"
 	"app/engine/sqltext"
 )
 
@@ -40,6 +41,29 @@ func Placeholders(sql, engine string) ([]string, error) {
 	}, nil)
 
 	return names, err
+}
+
+// Unmatched details the names that are used and not declared, which would silently be
+// null, and those declared and not used, which would be filters that do nothing. It is
+// nil when there are none.
+func Unmatched(used, declared []string) *phpjson.Map {
+	undeclared, missing := without(used, declared), without(declared, used)
+	if len(undeclared)+len(missing) == 0 {
+		return nil
+	}
+
+	return failure.Details("undeclared", undeclared, "missing", missing)
+}
+
+func without(names, others []string) []any {
+	left := []any{}
+	for _, name := range names {
+		if !slices.Contains(others, name) {
+			left = append(left, name)
+		}
+	}
+
+	return left
 }
 
 // Native turns ? into the marker the driver of the engine expects. PostgreSQL has
