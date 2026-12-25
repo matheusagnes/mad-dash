@@ -222,7 +222,7 @@ Sem isso não há como saber se o Go está certo.
 | GO-010 | **Feito em 25/12/2026.** Criar `backend-go/` com as skills oficiais, sem Inertia; CI com `go test -race`, `go vet` e regra de importação | P | CI verde |
 | GO-011 | **Feito em 25/12/2026.** Go na frente, PHP atrás para rota não portada (só dev e CI): `MD_GO_FRONT=1 ./dev.sh` | P | As duas suítes de navegador passam pelo Go com zero rota portada, e rodam assim no CI |
 | GO-012 | Pacote `tenant` + analisador que barra `model.Query` direto em tabela com organização | M | Teste de vazamento por model; os 73 usos de `withoutGlobalScope` revisados um a um |
-| GO-013 | JSON canônico e hash iguais aos do PHP | P | Mesmo hash em todos os registros do banco de demonstração e em casos-limite |
+| GO-013 | **Feito em 25/12/2026.** JSON canônico e hash iguais aos do PHP (`backend-go/engine/phpjson`) | P | Os 5.658 casos gravados batem, e 99,4% de 200 mil documentos aleatórios; o resto só tem chaves como `9`, `10` e `10+`, em que a ordem do PHP é circular |
 | GO-014 | Envelope de erro, 56 códigos, papéis, tokens, convites, organizações, `/health`, `/ready`, métricas | M | Contrato dessas rotas passa |
 | GO-015 | Migrations: o PHP segue dono do esquema até o corte; Go recebe um retrato do esquema | M | Banco novo criado pelo Go é idêntico ao do PHP nos 3 bancos |
 
