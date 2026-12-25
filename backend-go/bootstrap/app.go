@@ -6,13 +6,13 @@ import (
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
 	"go.laravel.com/db"
-	"go.laravel.com/db/mysql"
 	"go.laravel.com/db/postgres"
 	"go.laravel.com/db/sqlite"
 	"go.laravel.com/mail"
 	"go.laravel.com/middleware"
 	"go.laravel.com/web"
 
+	"app/database/migrations"
 	"app/routes"
 	"app/services"
 )
@@ -36,8 +36,9 @@ func Options() laravel.Options {
 			m.Web = web.Stack{}
 		},
 
-		Drivers: []db.Driver{postgres.Driver, mysql.Driver, sqlite.Driver},
-		Mailers: map[string]mail.Transport{"smtp": unportedMailer{}},
+		Drivers:    []db.Driver{postgres.Driver, sqlite.Driver},
+		Migrations: migrations.All,
+		Mailers:    map[string]mail.Transport{"smtp": unportedMailer{}},
 
 		Services: laravel.BuildServices(services.New),
 	}

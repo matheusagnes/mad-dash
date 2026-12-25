@@ -41,7 +41,9 @@ first.
 ([plan](docs/plans/2026-12-25-laravel-go.md)); PHP is still what ships. With Go 1.27
 installed, `MD_GO_FRONT=1 ./dev.sh` puts it in front of PHP, which keeps answering
 everything that is not ported. New features go there; `backend/` only takes fixes. Its
-rules are in [`backend-go/AGENTS.md`](backend-go/AGENTS.md).
+rules are in [`backend-go/AGENTS.md`](backend-go/AGENTS.md). After adding a PHP migration,
+run `backend-go/database/record-migrations.sh`: it hands the change to Go and checks that
+both create the same database.
 
 For the fuller demo surface (three tabs, a materialized model behind a
 pre-aggregation, a timeline, a verified badge, a live public link), add

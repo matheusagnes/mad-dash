@@ -121,7 +121,7 @@ Versão analisada: `go.laravel.com` v0.5.0 (22/12/2026), MIT, Go 1.27 (a máquin
 | Prefixo `/api/v1`, handler `net/http` padrão | Tem | Usar |
 | Login por token (Sanctum) | Só o gancho `auth.Via` | Guard próprio que lê `personal_access_tokens` (provado) |
 | Senha bcrypt e colunas cifradas com `APP_KEY` | Compatível com o PHP | Usar (provado) |
-| Banco próprio em SQLite, MySQL, MariaDB, Postgres | Tem | Usar |
+| Banco próprio em SQLite e Postgres | Tem | Usar. MySQL e MariaDB ficam de fora: o PHP nunca conseguiu instalar neles (padrão em coluna JSON e nome de chave com 65 letras) |
 | Global scope por organização | **Não tem** | Pacote `tenant`, que falha fechado (provado) |
 | Soft delete automático | **Não tem** (só a coluna) | Dentro do pacote `tenant` |
 | SQL para SQL Server, ClickHouse, BigQuery, Snowflake | **Não tem**: `db.Dialect` é uma lista fechada de 4 bancos | Compilador de SQL próprio |
@@ -224,7 +224,7 @@ Sem isso não há como saber se o Go está certo.
 | GO-012 | Pacote `tenant` + analisador que barra `model.Query` direto em tabela com organização | M | Teste de vazamento por model; os 73 usos de `withoutGlobalScope` revisados um a um |
 | GO-013 | **Feito em 25/12/2026.** JSON canônico e hash iguais aos do PHP (`backend-go/engine/phpjson`) | P | Os 5.658 casos gravados batem, e 99,4% de 200 mil documentos aleatórios; o resto só tem chaves como `9`, `10` e `10+`, em que a ordem do PHP é circular |
 | GO-014 | Envelope de erro, 56 códigos, papéis, tokens, convites, organizações, `/health`, `/ready`, métricas | M | Contrato dessas rotas passa |
-| GO-015 | Migrations: o PHP segue dono do esquema até o corte; Go recebe um retrato do esquema | M | Banco novo criado pelo Go é idêntico ao do PHP nos 3 bancos |
+| GO-015 | **Feito em 25/12/2026.** Migrations: o PHP segue dono do esquema até o corte; o Go repete, com os mesmos nomes, os comandos que cada migration do PHP executa (`backend-go/database/record-migrations.sh`) | M | Banco novo criado pelo Go é idêntico ao do PHP em SQLite e PostgreSQL, e um banco do PHP não tem nada pendente. O CI compara a cada PR |
 
 ### Fase 2: motor (o risco técnico)
 
