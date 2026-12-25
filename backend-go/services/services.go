@@ -6,6 +6,7 @@ import (
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
 
+	"app/oidc"
 	"app/sources"
 )
 
@@ -15,6 +16,8 @@ type Services struct {
 	CacheStore string
 	// Databases are the ones of the customers.
 	Databases *sources.Databases
+	// OIDC is the identity provider of the installation.
+	OIDC *oidc.Client
 }
 
 func New(env *config.Env, app *laravel.App) Services {
@@ -23,10 +26,13 @@ func New(env *config.Env, app *laravel.App) Services {
 		store = "array"
 	}
 
+	read := settings(env)
+
 	return Services{
-		Settings:   settings(env),
+		Settings:   read,
 		CacheStore: store,
 		Databases:  sources.New(sourceSettings(env, app.Config().Database)),
+		OIDC:       oidc.New(oidcSettings(env, read.URL)),
 	}
 }
 

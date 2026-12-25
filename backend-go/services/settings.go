@@ -1,6 +1,7 @@
 package services
 
 import (
+	"cmp"
 	"net/url"
 	"strings"
 	"time"
@@ -8,6 +9,7 @@ import (
 	"go.laravel.com/config"
 
 	"app/engine/network"
+	"app/oidc"
 	"app/sources"
 )
 
@@ -24,6 +26,12 @@ type Settings struct {
 	StudioURL string // MD_STUDIO_URL
 
 	SCIMPageSize int // MD_SCIM_PAGE_SIZE
+
+	OIDCLabel     string        // MD_OIDC_BUTTON_LABEL
+	OIDCHandshake time.Duration // MD_OIDC_HANDSHAKE_TTL
+	// SAMLOnLogin shows the names of the organizations that have SAML to whoever opens
+	// the sign-in page.
+	SAMLOnLogin bool // MD_SAML_SHOW_ON_LOGIN
 
 	TrustedIPs []string // MD_OBSERVABILITY_TRUSTED_IPS
 	ProbeToken string   // MD_PROBE_TOKEN
@@ -50,6 +58,10 @@ func settings(env *config.Env) Settings {
 
 		SCIMPageSize: env.Int("MD_SCIM_PAGE_SIZE", 100),
 
+		OIDCLabel:     cmp.Or(strings.TrimSpace(env.String("MD_OIDC_BUTTON_LABEL")), "SSO"),
+		OIDCHandshake: time.Duration(env.Int("MD_OIDC_HANDSHAKE_TTL", 600)) * time.Second,
+		SAMLOnLogin:   env.Bool("MD_SAML_SHOW_ON_LOGIN", true),
+
 		TrustedIPs: strings.Split(env.String("MD_OBSERVABILITY_TRUSTED_IPS", "127.0.0.1,::1"), ","),
 		ProbeToken: env.String("MD_PROBE_TOKEN"),
 		ReadyQueue: env.String("MD_READY_QUEUE", "default"),
@@ -58,6 +70,18 @@ func settings(env *config.Env) Settings {
 		FieldValuesRows: env.Int("MD_FIELD_VALUES_ROWS", 200),
 		UploadKB:        env.Int("MD_UPLOAD_MAX_KB", 10240),
 		CopyAge:         time.Duration(env.Int("MD_MATERIALIZE_MAX_AGE_S", 86400)) * time.Second,
+	}
+}
+
+func oidcSettings(env *config.Env, address string) oidc.Settings {
+	return oidc.Settings{
+		Issuer:       strings.TrimSpace(env.String("MD_OIDC_ISSUER")),
+		ClientID:     strings.TrimSpace(env.String("MD_OIDC_CLIENT_ID")),
+		ClientSecret: strings.TrimSpace(env.String("MD_OIDC_CLIENT_SECRET")),
+		Scopes:       strings.Fields(env.String("MD_OIDC_SCOPES", "openid email profile")),
+		Callback:     address + "/api/v1/auth/oidc/callback",
+		DiscoveryAge: time.Duration(env.Int("MD_OIDC_DISCOVERY_TTL", 3600)) * time.Second,
+		Timeout:      time.Duration(env.Int("MD_OIDC_HTTP_TIMEOUT", 10)) * time.Second,
 	}
 }
 

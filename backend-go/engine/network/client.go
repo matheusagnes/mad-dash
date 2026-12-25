@@ -1,0 +1,56 @@
+package network
+
+import (
+	"errors"
+	"io"
+	"net/http"
+	"time"
+)
+
+// MaxAnswer is how much of an answer is read.
+const MaxAnswer = 1 << 20
+
+var errTooLong = errors.New("the answer is too long")
+
+// Client makes requests to the addresses the guard allows. It does not follow redirects,
+// which could take a secret somewhere else, nor use the proxy of the machine, behind which
+// the guard would not see where the connection ends.
+func Client(guard *Guard, timeout time.Duration) *http.Client {
+	return &http.Client{
+		Timeout: timeout,
+		Transport: limited{&http.Transport{
+			DialContext: guard.DialContext, ForceAttemptHTTP2: true, TLSHandshakeTimeout: timeout,
+			MaxIdleConnsPerHost: 2, IdleConnTimeout: time.Minute, MaxResponseHeaderBytes: 64 << 10,
+		}},
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
+}
+
+type limited struct{ next http.RoundTripper }
+
+func (l limited) RoundTrip(r *http.Request) (*http.Response, error) {
+	response, err := l.next.RoundTrip(r)
+	if err == nil {
+		response.Body = &capped{response.Body, MaxAnswer}
+	}
+
+	return response, err
+}
+
+type capped struct {
+	io.ReadCloser
+	left int64
+}
+
+func (c *capped) Read(p []byte) (int, error) {
+	if c.left < 0 {
+		return 0, errTooLong
+	}
+	// One byte more tells an answer that ends at the limit from one that goes on.
+	n, err := c.ReadCloser.Read(p[:min(int64(len(p)), c.left+1)])
+	if c.left -= int64(n); c.left < 0 {
+		return n - 1, errTooLong
+	}
+
+	return n, err
+}

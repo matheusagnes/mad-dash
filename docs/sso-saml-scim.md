@@ -18,6 +18,18 @@ auditor writes down.
 > in, so a mistyped certificate cannot lock you out of the screen that holds
 > the certificate field. See [Escape hatches](#9-escape-hatches).
 
+### OIDC: what an address gives
+
+The provider in `MD_OIDC_ISSUER` answers for the whole installation: whoever it says owns
+an address signs in to the account of that address. So use a provider where people cannot
+choose any address they like. An `email_verified` that is not true is refused; a provider
+that does not send it is trusted to have checked.
+
+Signing up with a password does not check the address. For that reason, the first time the
+provider confirms the address of an existing account, its password and its sessions stop
+working: somebody else could have created it. The person signs in through the provider from
+then on.
+
 ---
 
 ## 1. What you paste where

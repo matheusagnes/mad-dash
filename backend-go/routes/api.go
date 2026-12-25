@@ -17,6 +17,7 @@ import (
 	"app/handlers/organizations"
 	"app/handlers/rowpolicies"
 	"app/handlers/semanticcode"
+	"app/handlers/signon"
 	"app/handlers/snippets"
 	"app/handlers/sso"
 	"app/models"
@@ -31,6 +32,8 @@ func API(route *routing.Router, cfg *config.Config) {
 
 		token := auth.Via(tokens.User)
 		public(route.Middleware(access.ThrottleSignIn{}, token.Optional(), access.Demo{}))
+		route.Get("/auth/sso-config", signon.Options).Name("auth.sso-config")
+		signOn(route.Middleware(access.ThrottleSignOn{}))
 
 		signedIn := route.Middleware(token, access.Demo{})
 		signedIn.Post("/auth/logout", accounts.Logout).Name("auth.logout")
@@ -110,6 +113,12 @@ func identity(admin *routing.Router) {
 		route.Delete("/scim/tokens/{id}", sso.DestroyToken).Name("scim.tokens.destroy")
 		route.Get("/members", sso.IndexMembers).Name("members")
 	})
+}
+
+// signOn has what a browser opens to sign in at an identity provider.
+func signOn(route *routing.Router) {
+	route.Get("/auth/oidc/redirect", signon.Redirect).Name("auth.oidc.redirect")
+	route.Get("/auth/oidc/callback", signon.Callback).Name("auth.oidc.callback")
 }
 
 // public holds the routes that work without an account, all of them open to guessing.

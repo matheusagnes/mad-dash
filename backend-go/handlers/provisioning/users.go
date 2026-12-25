@@ -92,7 +92,7 @@ func StoreUser(r *web.Request) *web.Response {
 		if err != nil {
 			return nil, err
 		}
-		member, err := directory.Add(ctx, person(wanted), directory.Role(&connection, nil), models.SCIM)
+		member, err := directory.Add(ctx, person(wanted), connection.Role(nil), models.SCIM)
 		if err != nil {
 			return nil, err
 		}

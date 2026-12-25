@@ -9,7 +9,6 @@ package directory
 import (
 	"cmp"
 	"context"
-	"crypto/rand"
 	"errors"
 	"slices"
 	"strings"
@@ -20,6 +19,7 @@ import (
 
 	"app/models"
 	"app/tenant"
+	"app/tokens"
 )
 
 var (
@@ -93,7 +93,7 @@ func adopt(ctx context.Context, person Person) (*models.User, error) {
 
 	organization := tenant.Organization(ctx).ID
 	user := models.User{Name: person.Name, Email: person.Email, Locale: "en", CurrentOrganizationID: &organization}
-	if err := user.SetPassword(ctx, rand.Text()+rand.Text()); err != nil {
+	if err := user.SetNoPassword(ctx); err != nil {
 		return nil, err
 	}
 	if len(existing) == 0 {
@@ -104,7 +104,7 @@ func adopt(ctx context.Context, person Person) (*models.User, error) {
 
 		return &user, err
 	}
-	if err := signOut(ctx, existing[0].ID); err != nil {
+	if err := tokens.RevokeAll(ctx, existing[0].ID); err != nil {
 		return nil, err
 	}
 
@@ -202,7 +202,7 @@ func Deactivate(ctx context.Context, m *models.Membership) error {
 	if err != nil || elsewhere {
 		return err
 	}
-	if err := signOut(ctx, m.UserID); err != nil {
+	if err := tokens.RevokeAll(ctx, m.UserID); err != nil {
 		return err
 	}
 
@@ -221,12 +221,6 @@ func Reactivate(ctx context.Context, m *models.Membership) error {
 	return model.Update(ctx, m.User, db.Values{"deactivated_at": nil})
 }
 
-func signOut(ctx context.Context, user int64) error {
-	_, err := model.Query[models.AccessToken]().WhereEq("tokenable_id", user).Delete(ctx)
-
-	return err
-}
-
 func same(a, b *string) bool { return a == b || a != nil && b != nil && *a == *b }
 
 // Connection is how the organization trusts its provider, or an empty one.
@@ -237,40 +231,6 @@ func Connection(ctx context.Context) (models.SsoConnection, error) {
 	}
 
 	return connection, err
-}
-
-// Role is what the groups of a person give. The highest one wins, so that it does not
-// depend on any order, and no group gives the ownership.
-func Role(connection *models.SsoConnection, groups []string) models.Role {
-	roles := map[string]models.Role{}
-	if connection.GroupRoleMap != nil {
-		for group, role := range connection.GroupRoleMap.V {
-			group = key(group)
-			if assignable(role) && !roles[group].Includes(role) {
-				roles[group] = role
-			}
-		}
-	}
-	var best models.Role
-	for _, group := range groups {
-		if role := roles[key(group)]; role != "" && !best.Includes(role) {
-			best = role
-		}
-	}
-	if best != "" {
-		return best
-	}
-	if assignable(connection.DefaultRole) {
-		return connection.DefaultRole
-	}
-
-	return models.Viewer
-}
-
-func key(group string) string { return strings.ToLower(strings.TrimSpace(group)) }
-
-func assignable(role models.Role) bool {
-	return slices.Contains([]models.Role{models.Admin, models.Editor, models.Viewer}, role)
 }
 
 // GroupsOf reads the groups of the directory each person is in.
@@ -329,7 +289,7 @@ func ApplyRoles(ctx context.Context, users []int64) error {
 		for _, group := range groups[members[i].UserID] {
 			names = append(names, group.DisplayName)
 		}
-		if role := Role(&connection, names); role != members[i].Role {
+		if role := connection.Role(names); role != members[i].Role {
 			if err := model.Update(ctx, &members[i], db.Values{"role": role}); err != nil {
 				return err
 			}

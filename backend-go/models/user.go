@@ -2,6 +2,7 @@ package models
 
 import (
 	"context"
+	"crypto/rand"
 	"strconv"
 	"time"
 
@@ -40,6 +41,11 @@ func (u *User) SetPassword(ctx context.Context, password string) (err error) {
 	u.Password, err = hash.Make(ctx, password[:min(len(password), hash.MaxBytes)])
 
 	return err
+}
+
+// SetNoPassword leaves one that nobody knows, for whoever signs in some other way.
+func (u *User) SetNoPassword(ctx context.Context) error {
+	return u.SetPassword(ctx, rand.Text()+rand.Text())
 }
 
 func (u *User) Creating(ctx context.Context) error {

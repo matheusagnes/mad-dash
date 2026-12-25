@@ -1,6 +1,7 @@
 package contract
 
 import (
+	"cmp"
 	"encoding/json/v2"
 	"fmt"
 	"mime/multipart"
@@ -38,10 +39,11 @@ var variables = map[string]string{
 	"mad-dash.limits.preview_rows":           "MD_PREVIEW_ROWS",
 	"mad-dash.security.expose_driver_errors": "MD_EXPOSE_DRIVER_ERRORS",
 	"mad-dash.security.sqlite_root":          "MD_SQLITE_ROOT",
-	"mad-dash.sso.button_label":              "",
-	"mad-dash.sso.client_id":                 "",
-	"mad-dash.sso.client_secret":             "",
-	"mad-dash.sso.issuer":                    "",
+	"mad-dash.sso.button_label":              "MD_OIDC_BUTTON_LABEL",
+	"mad-dash.sso.client_id":                 "MD_OIDC_CLIENT_ID",
+	"mad-dash.sso.client_secret":             "MD_OIDC_CLIENT_SECRET",
+	"mad-dash.sso.issuer":                    "MD_OIDC_ISSUER",
+	"mad-dash.sso.saml.show_on_login":        "MD_SAML_SHOW_ON_LOGIN",
 	"queue.default":                          "QUEUE_CONNECTION",
 }
 
@@ -62,6 +64,12 @@ var better = map[string]string{
 	"Feature/SqlSnippetTest/test-names-are-unique-per-organization-8e6ff6-05":                                               "the rule did not say in which organization the name is unique",
 }
 
+// unrecorded routes answer what no recording can repeat. Their tests are in tests/feature.
+var unrecorded = map[string]string{
+	"GET /api/v1/auth/oidc/redirect": "the state and the nonce are other ones each time",
+	"GET /api/v1/auth/oidc/callback": "it depends on a provider and on the browser that started",
+}
+
 func TestPortedRoutesAnswerAsPHPDid(t *testing.T) {
 	dir := reference.Dir(t)
 	shapes := ported(t)
@@ -71,7 +79,7 @@ func TestPortedRoutesAnswerAsPHPDid(t *testing.T) {
 	for _, c := range cases {
 		covered[shape(c.Request.Method, c.Route)]++
 		t.Run(c.Name, func(t *testing.T) {
-			if reason := better[c.Name]; reason != "" {
+			if reason := cmp.Or(better[c.Name], unrecorded[shape(c.Request.Method, c.Route)]); reason != "" {
 				t.Skip(reason)
 			}
 			t.Parallel()

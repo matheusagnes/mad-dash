@@ -4,7 +4,6 @@ import (
 	"context"
 	"time"
 
-	"go.laravel.com/db"
 	"go.laravel.com/model"
 
 	"app/api"
@@ -93,24 +92,3 @@ type ScimGroupMember struct {
 }
 
 func (ScimGroupMember) TableName() string { return "scim_group_user" }
-
-// SsoConnection is how an organization trusts its identity provider.
-type SsoConnection struct {
-	model.Model
-
-	ID             int64                     `json:"-"`
-	OrganizationID int64                     `json:"-"`
-	ULID           string                    `json:"-" db:"ulid"`
-	GroupRoleMap   *db.JSON[map[string]Role] `json:"-"`
-	DefaultRole    Role                      `json:"-" db:",default"`
-	CreatedAt      time.Time                 `json:"-"`
-	UpdatedAt      time.Time                 `json:"-"`
-}
-
-func (c *SsoConnection) SetOrganization(id int64) { c.OrganizationID = id }
-
-func (c *SsoConnection) Creating(ctx context.Context) error {
-	c.ULID = newULID(ctx)
-
-	return nil
-}

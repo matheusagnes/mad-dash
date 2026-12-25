@@ -19,6 +19,14 @@ func (ThrottleSignIn) Handle(r *web.Request, next web.Next) *web.Response {
 		Handle(r, next)
 }
 
+// ThrottleSignOn is for signing in at a provider, where nobody guesses anything here. Each
+// sign-in takes two requests, and a whole office comes from one network.
+type ThrottleSignOn struct{}
+
+func (ThrottleSignOn) Handle(r *web.Request, next web.Next) *web.Response {
+	return middleware.ThrottlePerMinute(120).WithBucket("md-sso").WithKey(r.IPNetwork()).Handle(r, next)
+}
+
 // ThrottleInvitations is for the routes where someone from outside chooses who gets an
 // email from this server.
 type ThrottleInvitations struct{}
