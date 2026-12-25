@@ -255,8 +255,8 @@ func (b *builder) items(m *widget.Map) (Block, error) {
 		if !ok {
 			continue
 		}
-		item := Item{Label: text(row[label]), Value: n, Color: text(at(row, color))}
-		if item.Color == "" || !safeColor.MatchString(item.Color) {
+		item := Item{Label: text(row[label]), Value: n, Color: widget.SafeColor(text(at(row, color)))}
+		if item.Color == "" {
 			item.Color = b.color(i)
 		}
 		if keys := b.keys(row); len(keys) > 0 {

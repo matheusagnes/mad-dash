@@ -2,7 +2,6 @@ package block
 
 import (
 	"math"
-	"regexp"
 	"strconv"
 	"strings"
 
@@ -73,7 +72,3 @@ func colorOf(name string) string {
 
 	return "var(--c-" + strconv.Itoa(int(hash%6)+1) + ")"
 }
-
-// safeColor matches what cannot carry anything but a color into a style. It is also
-// written in frontend/src/shared/blocks/contract/validate.ts.
-var safeColor = regexp.MustCompile(`(?i)^(#[0-9a-f]{3,8}|var\(--[a-z0-9-]+\)|(rgb|hsl)a?\(\s*[0-9.,%/\sdegar]+\s*\)|[a-z]{3,20})$`)
