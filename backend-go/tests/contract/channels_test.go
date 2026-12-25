@@ -84,25 +84,26 @@ func (c *recorded) sealChannels(t *testing.T) {
 
 // answerOutside gives the answers that others gave to PHP, and refuses any other request.
 func (c *recorded) answerOutside(t *testing.T, client *laraveltest.Client) {
-	asked := 0
 	in := services.From(client.Context())
 	in.Sender = in.Sender.Through(func(http.RoundTripper) http.RoundTripper {
-		return outside(func(r *http.Request) (*http.Response, error) {
-			if asked >= len(c.Outgoing) || c.Outgoing[asked].Method != r.Method || c.Outgoing[asked].URL != r.URL.String() {
-				t.Errorf("PHP did not ask for %s %s", r.Method, r.URL)
-
-				return nil, http.ErrServerClosed
-			}
-			answer := c.Outgoing[asked].Response
-			asked++
-			text := ""
-			if answer.Body != nil {
-				text = answer.Body.Value
-			}
-
-			return &http.Response{StatusCode: answer.Status, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(text)), Request: r}, nil
-		})
+		return outside(func(r *http.Request) (*http.Response, error) { return c.outside(t, r) })
 	})
+}
+
+func (c *recorded) outside(t *testing.T, r *http.Request) (*http.Response, error) {
+	if len(c.Outgoing) == 0 || c.Outgoing[0].Method != r.Method || c.Outgoing[0].URL != r.URL.String() {
+		t.Errorf("PHP did not ask for %s %s", r.Method, r.URL)
+
+		return nil, http.ErrServerClosed
+	}
+	answer := c.Outgoing[0].Response
+	c.Outgoing = c.Outgoing[1:]
+	text := ""
+	if answer.Body != nil {
+		text = answer.Body.Value
+	}
+
+	return &http.Response{StatusCode: answer.Status, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(text)), Request: r}, nil
 }
 
 type outside func(*http.Request) (*http.Response, error)

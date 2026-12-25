@@ -8,6 +8,7 @@ import (
 	"app/access"
 	"app/handlers/accounts"
 	"app/handlers/agents"
+	"app/handlers/assistant"
 	"app/handlers/browse"
 	"app/handlers/caching"
 	"app/handlers/collections"
@@ -64,12 +65,29 @@ func API(route *routing.Router, cfg *config.Config) {
 		boards(member)
 		notices(member)
 		tokensOfAgents(member)
+		talks(signedIn, member)
 		identity(member.Middleware(access.Role{Minimum: models.Admin}))
 
 		// Attempts count even when they are refused.
 		invite := route.Middleware(token, access.ThrottleInvitations{}, access.Demo{}, access.Organization{}, access.Role{Minimum: models.Admin})
 		invite.Post("/organizations/current/invitations", invitations.Store).Name("organizations.invitations.store")
 		invite.Post("/organizations/current/invitations/{ulid}/resend", invitations.Resend).Name("organizations.invitations.resend")
+	})
+}
+
+// talks holds the routes of the assistant. The keys of a person go with them to any
+// organization.
+func talks(signedIn, member *routing.Router) {
+	own := signedIn.Prefix("/me/llm-keys").Name("me.llm-keys.")
+	own.Get("/", assistant.IndexPersonalKeys).Name("index")
+	own.Put("/{provider}", assistant.UpdatePersonalKey).Name("update")
+	own.Delete("/{provider}", assistant.DestroyPersonalKey).Name("destroy")
+	own.Get("/{provider}/models", assistant.IndexModels).Name("models")
+
+	member.Prefix("/ai/org-keys").Name("ai.org-keys.").Middleware(access.Role{Minimum: models.Admin}).Group(func(route *routing.Router) {
+		route.Get("/", assistant.IndexKeys).Name("index")
+		route.Put("/{provider}", assistant.UpdateKey).Name("update")
+		route.Delete("/{provider}", assistant.DestroyKey).Name("destroy")
 	})
 }
 

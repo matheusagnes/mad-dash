@@ -16,22 +16,30 @@ var errTooLong = errors.New("the answer is too long")
 // which could take a secret somewhere else, nor use the proxy of the machine, behind which
 // the guard would not see where the connection ends.
 func Client(guard *Guard, timeout time.Duration) *http.Client {
+	return ClientFor(guard, timeout, MaxAnswer)
+}
+
+// ClientFor is a client with room for longer answers.
+func ClientFor(guard *Guard, timeout time.Duration, most int64) *http.Client {
 	return &http.Client{
 		Timeout: timeout,
 		Transport: limited{&http.Transport{
 			DialContext: guard.DialContext, ForceAttemptHTTP2: true, TLSHandshakeTimeout: timeout,
 			MaxIdleConnsPerHost: 2, IdleConnTimeout: time.Minute, MaxResponseHeaderBytes: 64 << 10,
-		}},
+		}, most},
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
 }
 
-type limited struct{ next http.RoundTripper }
+type limited struct {
+	next http.RoundTripper
+	most int64
+}
 
 func (l limited) RoundTrip(r *http.Request) (*http.Response, error) {
 	response, err := l.next.RoundTrip(r)
 	if err == nil {
-		response.Body = &capped{response.Body, MaxAnswer}
+		response.Body = &capped{response.Body, l.most}
 	}
 
 	return response, err

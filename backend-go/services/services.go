@@ -2,10 +2,12 @@ package services
 
 import (
 	"context"
+	"strings"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
 
+	"app/engine/llm"
 	"app/engine/network"
 	"app/metrics"
 	"app/notify"
@@ -24,6 +26,9 @@ type Services struct {
 	// Guard decides which addresses the server may call, and Sender delivers messages.
 	Guard  *network.Guard
 	Sender *notify.Sender
+	// Models are asked with the key of a person or of an organization.
+	Models    *llm.Client
+	Providers []llm.Provider
 	// Metrics is nil when nobody wants them.
 	Metrics *metrics.Metrics
 }
@@ -50,7 +55,12 @@ func New(env *config.Env, app *laravel.App) Services {
 		OIDC:       oidc.New(oidcSettings(env, read.URL)),
 		Guard:      guard,
 		Sender:     notify.NewSender(guard, read.Notify),
-		Metrics:    counts,
+		Models:     &llm.Client{HTTP: network.ClientFor(guard, 0, llm.MaxStream), Timeout: read.AI.Timeout},
+		Providers: llm.Providers(
+			strings.TrimRight(env.String("OPENROUTER_URL", "https://openrouter.ai/api/v1"), "/"),
+			strings.TrimRight(env.String("MINIMAX_URL", "https://api.minimax.io/v1"), "/"),
+		),
+		Metrics: counts,
 	}
 }
 
