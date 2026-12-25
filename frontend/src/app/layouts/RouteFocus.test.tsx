@@ -90,6 +90,43 @@ describe('RouteFocus', () => {
     await waitFor(() => expect(screen.getByRole('main')).toHaveFocus());
   });
 
+  it('takes focus back once when a closed overlay returns it to its trigger afterwards', async () => {
+    const user = setup();
+    const trigger = screen.getByRole('button', { name: 'Menu navigation' });
+    await user.click(trigger);
+    act(() => screen.getByRole('button', { name: 'Close menu' }).click());
+    await waitFor(() => expect(screen.getByRole('main')).toHaveFocus());
+    // Radix returns focus from a timer, which may run after our frame.
+    act(() => trigger.focus());
+    expect(screen.getByRole('main')).toHaveFocus();
+    // Anything after that return is deliberate, e.g. a screen reader moving focus.
+    act(() => trigger.focus());
+    await nextFrame();
+    expect(trigger).toHaveFocus();
+  });
+
+  it('does not hold focus when the overlay already returned it, or none was open', async () => {
+    const user = setup();
+    const trigger = screen.getByRole('button', { name: 'Menu navigation' });
+    await user.click(trigger);
+    act(() => {
+      const close = screen.getByRole('button', { name: 'Close menu' });
+      close.focus(); // an open overlay holds focus
+      close.click();
+    });
+    act(() => trigger.focus());
+    await waitFor(() => expect(screen.getByRole('main')).toHaveFocus());
+    act(() => trigger.focus());
+    await nextFrame();
+    expect(trigger).toHaveFocus();
+
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    await waitFor(() => expect(screen.getByRole('main')).toHaveFocus());
+    act(() => trigger.focus());
+    await nextFrame();
+    expect(trigger).toHaveFocus();
+  });
+
   it('cancels pending focus when the person starts a new keyboard action', async () => {
     const user = setup();
     await user.click(screen.getByRole('button', { name: 'Menu navigation' }));
