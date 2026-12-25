@@ -73,6 +73,11 @@ var variables = map[string]string{
 
 // better lists the cases where Go does not repeat PHP on purpose, and why.
 var better = map[string]string{
+	"Feature/Mcp/McpGatewayTest/test-a-granted-destructive-tool-is-reachable-d2bf76-01":                                                 "an agent is told that it may also be something this person does not see",
+	"Feature/Mcp/McpGatewayTest/test-a-token-cannot-see-another-organizations-resources-0eb0c1-01":                                      "an agent is told that it may also be something this person does not see",
+	"Feature/Mcp/McpGatewayTest/test-a-destructive-tool-still-needs-the-confirm-flag-c7b791-01":                                         "the same words for every tool that takes something away",
+	"Feature/Mcp/McpTokenApiTest/test-the-config-endpoint-describes-the-connection-87aac3-01":                                           "the recording ran at another address",
+	"Feature/Mcp/McpTokenApiTest/test-the-tool-catalog-marks-what-is-grantable-by-default-62ca3c-01":                                    "the descriptions say what the tools do here",
 	"Feature/OperationalMonitoringTest/test-deleted-organizations-and-inactive-accounts-cannot-monitor-357bbc-03":                       "every route says it with the same words",
 	"Feature/MetricsEndpointTest/test-a-configured-token-is-the-only-way-in-a2f15c-01":                                                  "nothing of the metrics is kept by anybody on the way, not even a refusal",
 	"Feature/MetricsEndpointTest/test-a-configured-token-is-the-only-way-in-a2f15c-02":                                                  "nothing of the metrics is kept by anybody on the way, not even a refusal",
@@ -224,6 +229,7 @@ func ported(t *testing.T) map[string]bool {
 	defer app.Close()
 
 	shapes := map[string]bool{}
+	shapes[shape(http.MethodPost, "/mcp/v1")] = true // it answers every method
 	for _, route := range app.Routes() {
 		for _, method := range route.Methods {
 			channel, _, _ := strings.Cut(strings.TrimPrefix(route.URI, "/"), "/v1/")
@@ -284,7 +290,7 @@ func (c *recorded) replay(t *testing.T) {
 		want = strings.Replace(want, `"detail":"sqlite"`, `"detail":"pgsql"`, 1) // GET /ready
 	}
 	if c.Response.Status != http.StatusNoContent && (c.Response.Body == nil || c.Response.Body.Kind != "binary") {
-		differ(t, "body", c.comparable(written(want)), c.comparable(written(response.Body)))
+		differ(t, "body", c.comparable(written(told(want))), c.comparable(written(told(response.Body))))
 	}
 	differ(t, "rows", c.recordedChanges(t), c.changes(before, rows(t, client.Context())))
 }
@@ -341,6 +347,8 @@ func (c *recorded) request(t *testing.T) *http.Request {
 	content := ""
 	if c.Request.Body != nil {
 		content = c.Request.Body.Value
+		// The test of PHP wrote an empty object as a list, which the protocol does not allow.
+		content = strings.Replace(content, `clientCapabilities":[]`, `clientCapabilities":{}`, 1)
 	}
 	if strings.Contains(c.Route, "/dashboards") {
 		if sent, err := phpjson.Decode([]byte(content)); err == nil && isObject(sent) {

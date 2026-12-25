@@ -1,16 +1,13 @@
 # MCP Gateway — letting an agent drive mad-dash
 
-> Built on [laravel/mcp](https://github.com/laravel/mcp), pinned to **0.9.4**.
-> The 1.0 betas implement a draft protocol (`2026-07-28`) that drops the
-> `initialize` handshake, which current MCP clients — Claude Code included —
-> cannot negotiate: they connect and then see zero tools. 0.9.4 speaks the
-> standard `2025-06-18` / `2025-11-25` versions. Verify with `claude mcp list`
-> AND an actual tool call; "✔ Connected" alone does not prove tools registered.
+> Built on the official [Go SDK](https://github.com/modelcontextprotocol/go-sdk).
+> It speaks every version of the protocol from `2025-03-26` to `2026-07-28`, with
+> and without the `initialize` handshake, and keeps no session: any replica can
+> answer the next request. "✔ Connected" alone does not prove that tools
+> registered, so verify with an actual tool call.
 >
-> This is the channel for
-> **external** agents — Claude Code, an IDE, a script. The chat dock inside the
-> studio is a different thing entirely (`routes/api/ai.php`); this is
-> `routes/ai.php`.
+> This is the channel for **external** agents: Claude Code, an IDE, a script. The
+> chat dock inside the studio is a different thing.
 
 An MCP client connected here can explore a database, write and validate widget
 specs, assemble a dashboard, publish it and hand back a shareable link — the same
@@ -24,7 +21,8 @@ Settings › **MCP**, as an organization admin.
 A token is **bound to one organization**, so the client never has to say which
 one it means. It also runs **as the person who created it**: the same access
 grants, the same role. A token can never do something its owner could not, and it
-stops working the moment that person leaves the organization.
+stops working the moment that person leaves the organization or their account is
+deactivated.
 
 The secret is shown **exactly once**. The server keeps only its SHA-256, so a
 lost token is re-minted, never recovered.
@@ -42,7 +40,10 @@ one it was not granted gets a plain refusal:
 ```
 
 Deletes also require an explicit `confirm: true` argument on top of the
-allowlist. Two locks, because an agent that misunderstands is not rare.
+allowlist. Two locks, because an agent that misunderstands is not rare. What it
+deletes goes to the trash, where a person can bring it back.
+
+The agent only sees the tools that both the token and the role of its owner allow.
 
 ## 2. Connect the client
 
@@ -98,11 +99,11 @@ do not travel through an agent. Set connections up once in the UI.
 
 ### Resources
 
-Served at handshake so the model does not have to guess:
+Listed for the client, so the model does not have to guess:
 
 - `mad-dash://reference/widget-spec` — kinds, per-type `map`, the visualization
-  catalog, the `display.style` keys. Generated from `BlockBuilder::TYPES`, with a
-  test that fails if a visualization is added and left undocumented.
+  catalog, the `display.style` keys. A test fails if a visualization is added and
+  left undocumented.
 - `mad-dash://reference/dashboard-layout` — `{tabs, items}`, geometry, caps, text
   cards, per-card style, filters.
 - `mad-dash://reference/errors` — the stable error catalog and what to do about
@@ -111,7 +112,7 @@ Served at handshake so the model does not have to guess:
 ### Prompt
 
 `build_dashboard` — a guided run: explore → `run_sql` → preview until valid →
-create → lay out → publish → share.
+create → lay out → publish. It shares only when the brief asks for a link.
 
 > **Dev note.** `share_dashboard` builds its URL from `MD_STUDIO_URL` (falling
 > back to `APP_URL`), which is where a HUMAN opens the page. Under `dev.sh` the
@@ -128,6 +129,12 @@ question it answers is "which widget did it touch", not "replay the session".
 
 Revoking keeps the rows: "which token did this" has to survive the revocation.
 
+Only administrators and the person who created the token read its log. What an
+agent looked for can name content that others may not see.
+
+What an agent reads does not count as a visit to a dashboard. Its queries do
+count in the history and in the limits of the person.
+
 ## Security model
 
 - The token is the credential **and** the tenant. There is no `X-Organization`
@@ -135,10 +142,10 @@ Revoking keeps the rows: "which token did this" has to survive the revocation.
 - Every failure to authenticate is the same undifferentiated 401 — unknown,
   revoked and expired are indistinguishable, so the endpoint is not an oracle for
   probing token validity.
-- Tools run through the same `AccessPolicy` as the HTTP API: a restricted data
+- Each tool calls the handler of the HTTP API, as the person: a restricted data
   source is **absent**, not forbidden, so a by-ulid probe returns the ordinary
   `resource.not_found`.
-- `run_sql` goes through `SqlGuard` like every other query path — one read-only
+- `run_sql` goes through the same guard as every other query path — one read-only
   statement, no DML, no DDL. Prompt injection cannot turn it into a write channel.
 - Rate limited by token (`md-mcp`, 300/min) — a runaway-loop backstop, not a
   pacing mechanism.

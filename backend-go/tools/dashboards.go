@@ -1,0 +1,270 @@
+package tools
+
+import (
+	"context"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"net/url"
+	"strconv"
+
+	"go.laravel.com/web"
+
+	"app/access"
+	"app/api"
+	"app/boards"
+	"app/content"
+	"app/handlers/dashboards"
+	"app/models"
+	"app/outside"
+	"app/permissions"
+	"app/tenant"
+)
+
+var board = Argument{Name: "dashboardUlid", Type: text, Required: true}
+
+var dashboardTools = []Tool{{
+	Name:        "list_dashboards",
+	Description: "List dashboards with how many widgets each has and when it was published.",
+	Minimum:     models.Viewer,
+	Arguments:   paged,
+	run: func(c *call) (any, error) {
+		return c.index("dashboards", dashboards.Index, nil,
+			pick("ulid", "name", "description", "widgetsCount", "collection", "publishedAt", "draftUpdatedAt", "updatedAt"))
+	},
+}, {
+	Name: "get_dashboard",
+	Description: "One dashboard: layout {tabs, items}, filters, refresh and the widgets it places. An editor gets the draft. " +
+		"ALWAYS read this before update_dashboard: the layout is replaced whole, not merged.",
+	Minimum:   models.Viewer,
+	Arguments: []Argument{board},
+	run: func(c *call) (any, error) {
+		found, err := c.draft(c)
+
+		return found.Data, err
+	},
+}, {
+	Name:        "create_dashboard",
+	Description: "Create an empty dashboard. Nobody but the editors sees it until publish_dashboard.",
+	Minimum:     models.Editor,
+	Arguments:   []Argument{{Name: "name", Type: text, Required: true}, description},
+	run: func(c *call) (any, error) {
+		return c.saved(request{handler: dashboards.Store, body: c.only("name", "description")}, "dashboard")
+	},
+}, {
+	Name: "update_dashboard",
+	Description: "Update the draft of a dashboard. `layout` and `filters` REPLACE the whole document: read it with get_dashboard first. " +
+		"To only place one widget, pass addWidgetUlid instead: it goes under everything in the first tab, two in each row. " +
+		"See mad-dash://reference/dashboard-layout.",
+	Minimum: models.Editor,
+	Arguments: []Argument{
+		board, {Name: "name", Type: text}, description,
+		{Name: "addWidgetUlid", Type: text, Description: "Place this widget, unless it is already there. Not together with `layout`."},
+		{Name: "layout", Type: object, Description: "The whole new {tabs, items}."},
+		{Name: "filters", Type: list, Description: "The whole new list of filters."},
+		{Name: "refreshIntervalS", Type: integer, Description: "How often an open dashboard reads the data again: 30, 60, 300, 900 or 1800 seconds. 0 turns it off."},
+	},
+	run: updateDashboard,
+}, {
+	Name: "publish_dashboard",
+	Description: "Publish the draft as a version that does not change, which is what readers, embeds and public links get. " +
+		"Publishing the same thing again makes no new version, so this is safe to repeat.",
+	Minimum:   models.Editor,
+	Arguments: []Argument{board, {Name: "notes", Type: text, Description: "A short note about what changed."}},
+	run: func(c *call) (any, error) {
+		return c.version(request{handler: dashboards.Publish, path: at(c.text("dashboardUlid")), body: c.only("notes")})
+	},
+}, {
+	Name:        "list_dashboard_versions",
+	Description: "The last published versions of a dashboard, newest first. rollback_dashboard takes their numbers.",
+	Minimum:     models.Viewer,
+	Arguments:   []Argument{board},
+	run: func(c *call) (any, error) {
+		found, err := c.send(c, request{
+			handler: dashboards.IndexVersions, path: at(c.text("dashboardUlid")), query: url.Values{"perPage": {"20"}},
+		})
+
+		return map[string]any{"versions": found.Data}, err
+	},
+}, {
+	Name: "rollback_dashboard",
+	Description: "Go back to an earlier version of a dashboard. It publishes a NEW version equal to that one, " +
+		"so the history is never rewritten.",
+	Minimum:   models.Editor,
+	Arguments: []Argument{board, {Name: "version", Type: integer, Description: "A number from list_dashboard_versions.", Required: true}},
+	run: func(c *call) (any, error) {
+		path, number := at(c.text("dashboardUlid")), 0.0
+		number, _ = c.number("version")
+		path["version"] = strconv.FormatFloat(number, 'f', -1, 64)
+
+		return c.version(request{handler: dashboards.Rollback, path: path})
+	},
+}, {
+	Name: "delete_dashboard",
+	Description: "Move a dashboard to the trash. Its widgets stay. Its embeds and links stop working, " +
+		"and a person can bring it back for some weeks.",
+	Minimum:     models.Admin,
+	Destructive: true,
+	Arguments:   []Argument{board, confirm},
+	run: func(c *call) (any, error) {
+		return c.deleted(dashboards.Destroy, c.text("dashboardUlid"))
+	},
+}}
+
+var sharing = []Tool{{
+	Name: "share_dashboard",
+	Description: `Get an address that opens a dashboard without an account: this is the "send me a link" tool. ` +
+		"It publishes first when the dashboard was never published. The address NEVER expires, and is the same one each time, " +
+		"until revoke_public_link. ANYONE who has it sees the data.",
+	Minimum: models.Editor,
+	Arguments: []Argument{
+		board, {Name: "publishIfNeeded", Type: boolean, Description: "Publish the draft when nothing was ever published. True by default."},
+	},
+	run: share,
+}, {
+	Name:        "revoke_public_link",
+	Description: "Make the public address of a dashboard stop working at once. share_dashboard makes a DIFFERENT one after this.",
+	Minimum:     models.Editor,
+	Arguments:   []Argument{board},
+	run: func(c *call) (any, error) {
+		_, err := c.send(c, request{handler: dashboards.DestroyLink, path: at(c.text("dashboardUlid"))})
+
+		return map[string]bool{"revoked": true}, err
+	},
+}, {
+	Name: "create_embed_token",
+	Description: "Make a token that shows a dashboard inside another product for a short time. It is shown only once. " +
+		"`params` locks the values of filters for that viewer. " +
+		`For a plain "open this in a browser" use share_dashboard instead.`,
+	Minimum: models.Editor,
+	Arguments: []Argument{
+		board,
+		{Name: "ttl", Type: integer, Description: "How many seconds it lasts, at least 60."},
+		{Name: "subject", Type: text, Description: "Who it is for, to tell the tokens apart later."},
+		{Name: "params", Type: object, Description: "Values that the viewer cannot change, by the key of the filter."},
+		{Name: "allow", Type: list, Description: "Keys of the filters that the viewer MAY change."},
+	},
+	run: func(c *call) (any, error) {
+		given, err := c.send(c, request{
+			handler: dashboards.StoreToken, limits: []web.Middleware{access.ThrottleQueries{}},
+			path: at(c.text("dashboardUlid")), body: c.only("ttl", "subject", "params", "allow"),
+		})
+
+		return given.Data, err
+	},
+}}
+
+// board is the dashboard the agent names, when the person may see it.
+func (c *call) board(ctx context.Context) (*models.Dashboard, error) {
+	may, err := permissions.Of(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	return content.Find[models.Dashboard](ctx, may, c.text("dashboardUlid"))
+}
+
+// draft is what the person edits, or what they read when they do not edit.
+func (c *call) draft(ctx context.Context) (answer, error) {
+	query := url.Values{}
+	if tenant.Role(c).Includes(models.Editor) {
+		query.Set("mode", "draft")
+	}
+
+	return c.send(ctx, request{handler: dashboards.Show, path: at(c.text("dashboardUlid")), query: query})
+}
+
+func (c *call) version(asked request) (any, error) {
+	given, err := c.send(c, asked)
+	if err != nil {
+		return nil, err
+	}
+	brief, err := pick("version", "notes", "createdAt")(given.Data)
+
+	return struct {
+		Published jsontext.Value `json:"published"`
+		Meta      jsontext.Value `json:"meta,omitzero"` // whether it is the one there was
+	}{brief, given.Meta}, err
+}
+
+func updateDashboard(c *call) (any, error) {
+	path, body := at(c.text("dashboardUlid")), c.only("name", "description", "layout", "filters", "refreshIntervalS")
+	if seconds, sent := c.number("refreshIntervalS"); sent && seconds == 0 {
+		body["refreshIntervalS"] = jsontext.Value("null")
+	}
+	widget := c.text("addWidgetUlid")
+	if widget == "" {
+		return c.saved(request{handler: dashboards.Update, path: path, body: body}, "dashboard")
+	}
+	if body["layout"] != nil {
+		return nil, refused("addWidgetUlid", "Send either `layout` or `addWidgetUlid`.")
+	}
+
+	place, err := c.board(c)
+	if err != nil {
+		return nil, err
+	}
+	var saved any
+	// An agent places several at the same time, and each one has to see the others.
+	err = boards.Alone(c, place, func(ctx context.Context) error {
+		draft, err := boards.Draft(place)
+		if err != nil {
+			return err
+		}
+		draft.Layout.Append(widget)
+		if body["layout"], err = json.Marshal(draft.Layout); err != nil {
+			return err
+		}
+		given, err := c.send(ctx, request{handler: dashboards.Update, path: path, body: body})
+		if err != nil {
+			return err
+		}
+		saved, err = pick("ulid", "name", "layout", "updatedAt")(given.Data)
+
+		return err
+	})
+
+	return map[string]any{"dashboard": saved}, err
+}
+
+func share(c *call) (any, error) {
+	link := request{handler: dashboards.StoreLink, path: at(c.text("dashboardUlid"))}
+	published := false
+	given, err := c.send(c, link)
+	if err != nil && api.Envelope(err).Code == api.DashboardNotPublished && string(c.sent["publishIfNeeded"]) != "false" {
+		if err := c.mayShare(); err != nil {
+			return nil, err
+		}
+		if _, err := c.send(c, request{handler: dashboards.Publish, path: link.path}); err != nil {
+			return nil, err
+		}
+		published = true
+		given, err = c.send(c, link)
+	}
+	if err != nil {
+		return nil, err
+	}
+	address, err := pick("url", "createdAt")(given.Data)
+
+	return struct {
+		Link         jsontext.Value `json:"link"`
+		PublishedNow bool           `json:"publishedNow"`
+	}{address, published}, err
+}
+
+// mayShare looks before anything is published for a link that would be refused.
+func (c *call) mayShare() error {
+	may, err := permissions.Of(c)
+	if err != nil {
+		return err
+	}
+	place, err := c.board(c)
+	if err != nil {
+		return err
+	}
+	draft, err := boards.Draft(place)
+	if err != nil {
+		return err
+	}
+
+	return outside.MayOffer(c, may, draft)
+}

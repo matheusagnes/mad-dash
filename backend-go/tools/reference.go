@@ -1,0 +1,67 @@
+package tools
+
+import (
+	"embed"
+	"fmt"
+	"strings"
+	"text/template"
+
+	"app/engine/dashboard"
+	"app/engine/model"
+	"app/engine/widget"
+)
+
+//go:embed reference
+var files embed.FS
+
+var pages = template.Must(template.ParseFS(files, "reference/*.md"))
+
+// Reference is a document that an agent reads before it writes one of ours. The lists in
+// it come from the code that checks them.
+type Reference struct{ Name, Description string }
+
+func (r Reference) URI() string { return "mad-dash://reference/" + r.Name }
+
+var References = []Reference{
+	{"widget-spec", "How to write the spec of a widget: kinds, types of chart, columns and style."},
+	{"dashboard-layout", "The layout of a dashboard: tabs, grid, notes, the style of a card and filters."},
+	{"errors", "The errors a tool may return, and what to do about each one."},
+}
+
+func (r Reference) Text() string {
+	return written(r.Name, map[string]any{
+		"Kinds": joined([]widget.Kind{widget.SQL, widget.Model, widget.Pivot}), "Types": joined(widget.Types),
+		"Ops": joined(model.FilterOps), "MetricOps": joined(model.MetricOps), "Icons": joined(dashboard.Icons),
+		"FilterTypes": joined([]dashboard.FilterType{
+			dashboard.Text, dashboard.Number, dashboard.Date, dashboard.DateRange, dashboard.Select, dashboard.Boolean,
+		}),
+		"MaxItems": dashboard.MaxItems, "MaxTabs": dashboard.MaxTabs, "MaxFilters": dashboard.MaxFilters, "MaxNote": dashboard.MaxNote,
+	})
+}
+
+// Instructions are for an agent that has just arrived.
+func Instructions() string { return written("instructions", nil) }
+
+// BuildDashboard is what a person asks when they want a whole dashboard. The source may be
+// empty.
+func BuildDashboard(brief, source string) string {
+	return written("build-dashboard", map[string]string{"Brief": brief, "Source": source})
+}
+
+func written(page string, values any) string {
+	var out strings.Builder
+	if err := pages.ExecuteTemplate(&out, page+".md", values); err != nil {
+		panic(err) // the pages are part of the program
+	}
+
+	return out.String()
+}
+
+func joined[T ~string](values []T) string {
+	quoted := make([]string, len(values))
+	for i, value := range values {
+		quoted[i] = fmt.Sprintf("`%s`", string(value))
+	}
+
+	return strings.Join(quoted, ", ")
+}

@@ -1,0 +1,210 @@
+// Package agents is where the programs of a customer come in, through MCP, and the screen
+// where an administrator gives them a token.
+package agents
+
+import (
+	"slices"
+
+	"go.laravel.com/date"
+	"go.laravel.com/db"
+	"go.laravel.com/model"
+	"go.laravel.com/web"
+
+	"app/api"
+	"app/input"
+	"app/models"
+	"app/services"
+	"app/tenant"
+	"app/tokens"
+	"app/tools"
+)
+
+// Path is where MCP answers.
+const Path = "/mcp/v1"
+
+// ShowConfig has what a client needs to connect, but for the secret.
+func ShowConfig(r *web.Request) *web.Response {
+	type organization struct {
+		ULID string `json:"ulid"`
+		Name string `json:"name"`
+	}
+	home := tenant.Organization(r)
+
+	return api.OK(struct {
+		URL          string       `json:"url"`
+		Organization organization `json:"organization"`
+		Transport    string       `json:"transport"`
+	}{services.From(r).Settings.AgentsURL + Path, organization{home.ULID, home.Name}, "http"})
+}
+
+// IndexTools lists what a token may allow.
+func IndexTools(*web.Request) *web.Response {
+	type tool struct {
+		Name        string      `json:"name"`
+		Description string      `json:"description"`
+		Minimum     models.Role `json:"minimumRole"`
+		Destructive bool        `json:"destructive"`
+	}
+	all := make([]tool, len(tools.All))
+	for i, t := range tools.All {
+		all[i] = tool{t.Name, t.Description, t.Minimum, t.Destructive}
+	}
+
+	return api.OK(struct {
+		Tools    []tool   `json:"tools"`
+		Defaults []string `json:"defaultAllowed"`
+	}{all, tools.Defaults()})
+}
+
+func IndexTokens(r *web.Request) *web.Response {
+	found, err := tenant.Query[models.AgentToken](r).WhereNull("revoked_at").With("creator").OrderByDesc("id").Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	shown := make([]models.AgentTokenSummary, len(found))
+	for i := range found {
+		shown[i] = found[i].Summary()
+	}
+
+	return api.OK(shown)
+}
+
+func names() input.Rule {
+	all := make([]string, len(tools.All))
+	for i, tool := range tools.All {
+		all[i] = tool.Name
+	}
+
+	return input.In(all...)
+}
+
+// allowed is nil for the default ones.
+func allowed(data input.Data) *db.JSON[[]string] {
+	if value, _ := data.Get("allowedTools"); value == nil {
+		return nil
+	}
+	chosen := []string{}
+	for _, name := range data.Strings("allowedTools") {
+		if !slices.Contains(chosen, name) {
+			chosen = append(chosen, name)
+		}
+	}
+
+	return new(db.NewJSON(chosen))
+}
+
+// StoreToken is the only answer with the secret.
+func StoreToken(r *web.Request) *web.Response {
+	data, err := input.Read(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	data, err = data.Validate(r,
+		input.F("name", "required|string|max:80"),
+		input.F("allowedTools", "sometimes|nullable|array"),
+		input.F("allowedTools.*", "string", names()),
+		input.F("ttlDays", "sometimes|nullable|integer|min:1|max:3650"),
+	)
+	if err != nil {
+		return web.Fail(err)
+	}
+	token, secret, err := tokens.IssueAgent(r, data.String("name"), allowed(data), data.IntOrNil("ttlDays"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	token.Creator = r.User[models.User]()
+
+	return api.Created(struct {
+		models.AgentTokenSummary
+		Token string `json:"token"`
+	}{token.Summary(), secret})
+}
+
+func UpdateToken(r *web.Request) *web.Response {
+	token, err := find(r, true)
+	if err != nil {
+		return web.Fail(err)
+	}
+	data, err := input.Read(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	data, err = data.Validate(r,
+		input.F("name", "sometimes|string|max:80"),
+		input.F("allowedTools", "sometimes|nullable|array"),
+		input.F("allowedTools.*", "string", names()),
+	)
+	if err != nil {
+		return web.Fail(err)
+	}
+	changes := db.Values{}
+	if data.Has("name") {
+		changes["name"] = data.String("name")
+	}
+	if data.Has("allowedTools") {
+		changes["allowed_tools"] = allowed(data)
+	}
+	if len(changes) > 0 {
+		if err := model.Update(r, token, changes); err != nil {
+			return web.Fail(err)
+		}
+	}
+
+	return api.OK(token.Summary())
+}
+
+func DestroyToken(r *web.Request) *web.Response {
+	token, err := find(r, true)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := model.Update(r, token, db.Values{"revoked_at": date.Now(r)}); err != nil {
+		return web.Fail(err)
+	}
+
+	return web.NoContent()
+}
+
+// IndexCalls is what was done with a token, also after it was revoked. What the agent asked
+// may name content that not everybody sees, so it is only for administrators and for who
+// made the token.
+func IndexCalls(r *web.Request) *web.Response {
+	token, err := find(r, false)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if mine := token.CreatedBy != nil && *token.CreatedBy == tenant.UserID(r); !mine && !tenant.Role(r).Includes(models.Admin) {
+		return web.Fail(api.NotFound())
+	}
+	calls, err := tenant.Query[models.AgentCall](r).WhereEq("token_id", token.ID).OrderByDesc("id").Limit(50).Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	type call struct {
+		models.AgentCall
+		CreatedAt *string `json:"createdAt"`
+	}
+	shown := make([]call, len(calls))
+	for i := range calls {
+		shown[i] = call{calls[i], api.Time(&calls[i].CreatedAt)}
+	}
+
+	return api.OK(shown)
+}
+
+func find(r *web.Request, working bool) (*models.AgentToken, error) {
+	id, err := r.PathInt("id")
+	if err != nil {
+		return nil, api.NotFound()
+	}
+	query := tenant.Query[models.AgentToken](r).WhereEq("id", id)
+	if working {
+		query = query.WhereNull("revoked_at")
+	}
+	token, err := query.With("creator").First(r)
+	if db.IsNotFound(err) {
+		return nil, api.NotFound()
+	}
+
+	return &token, err
+}

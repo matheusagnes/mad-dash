@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/model"
 
 	"app/api"
+	"app/boards"
 	"app/models"
 	"app/tenant"
 	"app/usage"
@@ -37,7 +38,7 @@ func working(links *model.Builder[models.PublicLink]) *model.Builder[models.Publ
 // new. There is only one: another address would break the copies that people have. AI is
 // nil to leave the assistant as it is.
 func Publicize(ctx context.Context, board *models.Dashboard, ai *bool) (link *models.PublicLink, created bool, err error) {
-	err = alone(ctx, board, func(ctx context.Context) error {
+	err = boards.Alone(ctx, board, func(ctx context.Context) error {
 		if link, err = Link(ctx, board); err != nil {
 			return err
 		}
