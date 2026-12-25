@@ -203,6 +203,27 @@ func TestADateInSQLiteStaysAsItWasWritten(t *testing.T) {
 	}
 }
 
+func TestAValueInSQLiteCannotTakeAllTheMemory(t *testing.T) {
+	source, pools := file(t), open(t, Settings{Connect: 5 * time.Second, Statement: 30 * time.Second, Open: 1})
+	for _, large := range []string{
+		"SELECT length(randomblob(67108865))",
+		"SELECT length(replace(hex(zeroblob(1000000)), '00', hex(zeroblob(1000))))",
+		"SELECT '" + strings.Repeat("a", 4<<20) + "'",
+	} {
+		_, err := pools.Run(t.Context(), source, large)
+		if err == nil || !strings.Contains(err.Error(), "too big") && !strings.Contains(err.Error(), "too long") && !strings.Contains(err.Error(), "too large") {
+			t.Errorf("%.80s: %v", large, err)
+		}
+		if _, entering := errors.AsType[*ConnectError](err); entering {
+			t.Errorf("%.80s: the connection is to blame", large)
+		}
+		// The only connection there is goes on.
+		if got := run(t, pools, source, "SELECT length(randomblob(1000000))").Rows; !reflect.DeepEqual(got, [][]any{{int64(1000000)}}) {
+			t.Errorf("then it answered %v", got)
+		}
+	}
+}
+
 func TestParametersAreValuesAndNeverSQL(t *testing.T) {
 	each(t, func(t *testing.T, source Source) {
 		pools := open(t, quick)

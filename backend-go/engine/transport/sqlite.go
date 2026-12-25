@@ -2,6 +2,7 @@ package transport
 
 import (
 	"context"
+	"database/sql"
 	"database/sql/driver"
 	"errors"
 	"net/url"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"modernc.org/sqlite"
+	sqlite3 "modernc.org/sqlite/lib"
 )
 
 func openSQLite(source Source, settings Settings) (engine, error) {
@@ -26,10 +28,14 @@ func openSQLite(source Source, settings Settings) (engine, error) {
 		return nil, err
 	}
 
-	opened := openStandard(connector, settings, func(_ context.Context, connection driver.Conn) (driver.Conn, error) {
+	opened := openStandard(connector, settings, func(ctx context.Context, connection driver.Conn) (driver.Conn, error) {
 		rules, ok := connection.(sqlite.AuthorizerRegisterer)
 		if !ok {
 			return nil, errors.New("the SQLite driver takes no rules")
+		}
+
+		if err := bound(ctx, connection); err != nil {
+			return nil, err
 		}
 
 		return connection, rules.RegisterAuthorizer(sqliteRules(source.ReadOnly))
@@ -47,6 +53,38 @@ func openSQLite(source Source, settings Settings) (engine, error) {
 
 	return opened, nil
 }
+
+// SQLite runs inside this server, where one value of a query may ask for all of the memory.
+var sqliteLimits = map[int]int{
+	sqlite3.SQLITE_LIMIT_LENGTH:     64 << 20, // of a value or a row
+	sqlite3.SQLITE_LIMIT_SQL_LENGTH: 4 << 20,
+}
+
+// bound sets the limits through database/sql, the only way that the driver offers.
+func bound(ctx context.Context, connection driver.Conn) error {
+	db := sql.OpenDB(only{connection})
+	defer db.Close()
+	lent, err := db.Conn(ctx)
+	if err != nil {
+		return err
+	}
+	defer lent.Close()
+	for limit, most := range sqliteLimits {
+		if _, err := sqlite.Limit(lent, limit, most); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// only lends a connection, and leaves it open.
+type only struct{ driver.Conn }
+
+func (o only) Connect(context.Context) (driver.Conn, error) { return o, nil }
+func (o only) Driver() driver.Driver                        { return nil }
+func (o only) Unwrap() driver.Conn                          { return o.Conn }
+func (o only) Close() error                                 { return nil }
 
 var sqliteReads = []sqlite.AuthorizerActionCode{sqlite.AuthSelect, sqlite.AuthRead, sqlite.AuthFunction, sqlite.AuthRecursive}
 
