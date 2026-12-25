@@ -10,8 +10,7 @@ cd backend
 tests/Contract/record.sh          # writes storage/framework/testing/contract/engine
 ```
 
-CI runs the same script and keeps the result in the `api-contract` artifact. The
-files are generated, not committed.
+The last recording is committed together with [the one of the API](api-contract.md).
 
 ## Files
 
@@ -39,9 +38,7 @@ used. When all seven refuse a query, the seven errors are the reference.
 `Validator.validate.jsonl` is not a recording of the suite: `tests/Contract/validation.php`
 asks the validator about many values for every rule the API uses.
 
-`backend-go/engine/reference` reads these files in Go tests. They use the recording of
-the last `record.sh` run, or the one in `MD_REFERENCE_DIR`; without a recording they are
-skipped, except in CI, where the `backend-go-parity` job uses the one just made.
+`backend-go/engine/reference` gives these cases to the Go tests.
 
 ## How it works
 

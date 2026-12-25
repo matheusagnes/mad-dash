@@ -1,16 +1,22 @@
-// Package reference reads what the PHP engine answered, recorded by
-// backend/tests/Contract/record.sh, for tests to compare with. The format is
-// described in docs/engine-reference.md.
+// Package reference holds what the PHP backend answered, for tests to compare with. The
+// format is described in docs/engine-reference.md and docs/api-contract.md.
 package reference
 
 import (
+	"archive/tar"
 	"bufio"
+	"bytes"
+	"compress/gzip"
+	"crypto/sha256"
+	_ "embed"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
-	"io/fs"
+	"fmt"
+	"io"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 )
 
@@ -32,29 +38,80 @@ type Error struct {
 	Details jsontext.Value `json:"details"`
 }
 
-// Dir is where the recording is: MD_REFERENCE_DIR, or where record.sh writes it. A
-// machine without one skips the comparison, except in CI, which sets the variable.
+//go:embed php.tar.gz
+var archive []byte
+
+// Dir is where the recording was unpacked. That happens once for each machine, in the
+// user's cache: systems remove old files from the temporary directory one by one, and
+// tests would quietly run fewer cases.
 func Dir(t testing.TB) string {
 	t.Helper()
-	if dir := os.Getenv("MD_REFERENCE_DIR"); dir != "" {
-		return dir
-	}
-
-	dir, err := os.Getwd()
+	dir, err := unpacked()
 	if err != nil {
 		t.Fatal(err)
 	}
-	for ; dir != filepath.Dir(dir); dir = filepath.Dir(dir) {
-		if _, err := os.Stat(filepath.Join(dir, "go.mod")); err == nil {
-			break
-		}
-	}
-	dir = filepath.Join(dir, "../backend/storage/framework/testing/contract")
-	if _, err := os.Stat(dir); errors.Is(err, fs.ErrNotExist) {
-		t.Skip("no recording of the PHP backend: run backend/tests/Contract/record.sh")
-	}
 
 	return dir
+}
+
+var unpacked = sync.OnceValues(func() (string, error) {
+	cache, err := os.UserCacheDir()
+	if err != nil {
+		return "", err
+	}
+	cache = filepath.Join(cache, "mad-dash")
+	dir := filepath.Join(cache, fmt.Sprintf("php-%x", sha256.Sum256(archive))[:20])
+	if _, err := os.Stat(dir); err == nil {
+		return dir, nil
+	}
+
+	if err := os.MkdirAll(cache, 0o755); err != nil {
+		return "", err
+	}
+	temporary, err := os.MkdirTemp(cache, "unpacking-")
+	if err != nil {
+		return "", err
+	}
+	defer os.RemoveAll(temporary)
+	if err := unpack(temporary); err != nil {
+		return "", err
+	}
+	// Packages are tested at the same time, and another one may have finished first.
+	if err := os.Rename(temporary, dir); err != nil {
+		if _, missing := os.Stat(dir); missing != nil {
+			return "", err
+		}
+	}
+
+	return dir, nil
+})
+
+func unpack(dir string) error {
+	compressed, err := gzip.NewReader(bytes.NewReader(archive))
+	if err != nil {
+		return err
+	}
+	files := tar.NewReader(compressed)
+	for {
+		header, err := files.Next()
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		content, err := io.ReadAll(files)
+		if err != nil {
+			return err
+		}
+		path := filepath.Join(dir, header.Name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			return err
+		}
+		if err := os.WriteFile(path, content, 0o444); err != nil {
+			return err
+		}
+	}
 }
 
 // Each runs check for every recorded call of a function, such as "Json.hash".
