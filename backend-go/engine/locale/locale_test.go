@@ -141,7 +141,7 @@ func TestExact(t *testing.T) {
 			t.Errorf("%v: got %q", value, got)
 		}
 	}
-	if got := Of("pt-BR").Percent(-31.666); got != "-31,67%" {
+	if got := Of("pt-BR").Percent(-31.666); got != "-31,666%" {
 		t.Errorf("got %q", got)
 	}
 	if got := Of("es").Percent(25); got != "25\u00a0%" {

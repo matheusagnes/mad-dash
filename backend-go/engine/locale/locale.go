@@ -115,8 +115,8 @@ func (l Locale) Number(value float64, f *model.Format) string {
 	return short + number
 }
 
-// Percent has the value already in percent: 25 for 25%.
-func (l Locale) Percent(value float64) string { return l.sign(l.write(value, 0, 0, 2)) }
+// Percent is Exact for a value already in percent: 25 for 25%.
+func (l Locale) Percent(value float64) string { return l.sign(l.Exact(value)) }
 
 func (l Locale) sign(number string) string {
 	if l.after {
