@@ -113,6 +113,7 @@ func TestDiagnosticsNameOnlyWhatTheMemberSees(t *testing.T) {
 		contains(t, shown(w.eva), `"code":"`+codes[1]+`"`)
 	}
 
+	was("failed", 1)
 	restrict(t, client, w.ana, collection, "view")
 	contains(t, shown(w.eva), `"data":[]`)
 	contains(t, shown(w.ana), `"code":"delivery_failed"`)
