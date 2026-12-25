@@ -43,7 +43,9 @@ The rewrite of `../backend` (PHP), in progress. Plan and reasons:
 
 ## Commands
 
-- `go test -race ./...`, `go vet ./...`, `gofmt -w .`
+- `nice go test -p 2 ./engine/<package>`, `go vet ./...`, `gofmt -w .`: while working, test
+  only what changed. CI runs everything with `-race` and on the real databases; fuzzing is
+  for when a parser changes, and briefly.
 - `MD_TEST_POSTGRES=postgres://… go test ./tests/...`: the same tests on PostgreSQL. Use
   a throwaway server: each run leaves a template database behind.
 - `MD_TEST_POSTGRES`, `MD_TEST_MYSQL`, `MD_TEST_MARIADB`, `MD_TEST_CLICKHOUSE` and

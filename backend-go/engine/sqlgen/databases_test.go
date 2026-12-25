@@ -603,8 +603,7 @@ func otherQuestions(t *testing.T, prefix string) []question {
 		question{name: "a model with its own SQL", want: "\nPT | 15 | 15\nPT | 40 | 40",
 			build: asked(t, overSQL("c.country = :country"), byCountry, sqlgen.Options{Params: map[string]any{"country": "PT"}, Bind: sqlgen.BindNames})},
 		question{name: "a parameter without a value", want: "\nBR | 200 | 200\nPT | 15 | 15\nPT | 40 | 40\nnull | 100 | 100",
-			build: asked(t, overSQL("(:country is null or c.country = :country)"), byCountry, sqlgen.Options{Params: map[string]any{"country": nil}, Bind: sqlgen.BindNames}),
-			skip:  map[string]string{sqlgen.PostgreSQL: "it cannot tell the type of the first mark until the transport names one"}})
+			build: asked(t, overSQL("(:country is null or c.country = :country)"), byCountry, sqlgen.Options{Params: map[string]any{"country": nil}, Bind: sqlgen.BindNames})})
 
 	// These queries do not describe their columns.
 	described := func(query *sqlgen.Query, err error, kinds ...model.FieldType) (*sqlgen.Query, error) {
