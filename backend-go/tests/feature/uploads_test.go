@@ -282,6 +282,25 @@ func TestAnImportChangesOnlyItsTable(t *testing.T) {
 	}
 	shows("10")
 
+	// Neither does an import that cannot be recorded.
+	never := []string{"CREATE TRIGGER never BEFORE INSERT ON upload_imports BEGIN SELECT RAISE(ABORT, 'no'); END", "DROP TRIGGER never"}
+	if tests.Server() != "" {
+		never = []string{"ALTER TABLE upload_imports ADD CONSTRAINT never CHECK (false) NOT VALID", "ALTER TABLE upload_imports DROP CONSTRAINT never"}
+	}
+	if _, err := db.Exec(client.Context(), never[0]); err != nil {
+		t.Fatal(err)
+	}
+	if status := csv("sales", "replace", "region,total\nNorth,200\n").to(t, client, ana, "csv").Status; status != http.StatusInternalServerError {
+		t.Errorf("got %d", status)
+	}
+	if _, err := db.Exec(client.Context(), never[1]); err != nil {
+		t.Fatal(err)
+	}
+	if got := inFile(t, root, ana, "select total from sales"); got != "10" {
+		t.Errorf("the table has %s", got)
+	}
+	shows("10")
+
 	// An answer that was kept is of the table of before.
 	csv("sales", "replace", "region,total\nNorth,300\n").to(t, client, ana, "csv").AssertStatus(http.StatusCreated)
 	shows("300")

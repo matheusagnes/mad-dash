@@ -133,7 +133,8 @@ func (f file) stage(ctx context.Context, columns []Column, rows iter.Seq2[[]any,
 	return s, nil
 }
 
-// swap puts the rows in the place of the table, at once. Nothing else in the file changes.
+// swap puts the rows in the place of the table. Nothing else in the file changes, and nobody
+// sees it before the commit.
 func (s *staged) swap(ctx context.Context, table string) error {
 	if !rowaccess.CanImport(table) {
 		return fmt.Errorf("uploads: the table %q is not of an import", table)
@@ -146,9 +147,10 @@ func (s *staged) swap(ctx context.Context, table string) error {
 		"drop table if exists main."+quoted(table),
 		"create table main."+quoted(table)+" "+s.definition,
 		"insert into main."+quoted(table)+" select * from temp.staged",
-		"commit",
 	)
 }
+
+func (s *staged) commit(ctx context.Context) error { return run(ctx, s.connection, "commit") }
 
 func define(columns []Column) string {
 	types := map[intake.Type]string{intake.Integer: "INTEGER", intake.Real: "REAL", intake.Date: "DATE", intake.Text: "TEXT"}

@@ -209,15 +209,19 @@ func (s *Store) Apply(ctx context.Context, may *permissions.Permissions, i *Impo
 		if err := rows.swap(ctx, i.Table); err != nil {
 			return err
 		}
-		// The answers that are kept are named by the last import: only now may there be
-		// another one, or one of the table of before would be taken for one of this.
 		storage, err := rowaccess.Storage(s.Databases.OwnFile(ctx))
 		if err != nil {
 			return err
 		}
 		record.DataSourceID, record.StorageFingerprint = &source.ID, &storage
+		if err := tenant.Create(ctx, record); err != nil {
+			return err
+		}
 
-		return tenant.Create(ctx, record)
+		// Last of all, so that what goes wrong before leaves the table as it was. Others see
+		// the import only after this: the answers that are kept are named by the last one,
+		// and an answer of the table of before must not be taken for one of this.
+		return rows.commit(ctx)
 	})
 	if err != nil {
 		return nil, nil, err

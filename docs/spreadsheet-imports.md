@@ -41,9 +41,9 @@ latest import revision are bound into a signed review token. Changing them
 requires a new preview. Imports for an organization wait for each other;
 even the one-step CSV API advances the revision and invalidates older replacement
 reviews. The rows are first written apart, and then take the place of the table in one
-SQLite transaction. A failed load leaves the table as it was, and other tables are
-never touched. The import is recorded only after the table changed: the revision is
-part of the name of every answer that is kept, so no answer of the old table is given
+SQLite transaction. A failed load leaves the table as it was, and so does an import that
+cannot be recorded. Other tables are never touched. The record of an import is seen
+only after the table changed: the revision is part of the name of every answer that is kept, so no answer of the old table is given
 for the new one. The schema is read again after a successful load. Independently
 materialized models retain their own refresh schedule and freshness indicators.
 
