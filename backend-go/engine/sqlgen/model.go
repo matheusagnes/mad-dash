@@ -63,13 +63,20 @@ func Prepare(definition model.Definition) (*Model, error) {
 	return m, nil
 }
 
-// Parse reads the decoded JSON of a model somebody saves. Each field and each metric is
-// written once for the database it is for, so a model that is accepted can be used.
+// Parse reads the decoded JSON of a model somebody saves.
 func Parse(value any, engine string) (*Model, error) {
 	definition, err := model.Parse(value)
 	if err != nil {
 		return nil, err
 	}
+
+	return Accept(definition, engine)
+}
+
+// Accept prepares a model somebody saves. Each field and each metric is written once for
+// the database it is for, so a model that is accepted can be used. When the engine is not
+// known, and empty, a SELECT has to be harmless in all of them.
+func Accept(definition model.Definition, engine string) (*Model, error) {
 	m, err := Prepare(definition)
 	if err != nil {
 		return nil, err
@@ -87,6 +94,9 @@ func Parse(value any, engine string) (*Model, error) {
 			return nil, err
 		}
 		over.definition.SQL, over.definition.Params = "select 1", nil // checked above, once
+	}
+	if engine == "" {
+		engine = SQLite // for the names and types, which are the same in all of them
 	}
 	for _, field := range definition.Fields {
 		question := Question{Dimensions: []Dimension{{Field: field.Name}}}
