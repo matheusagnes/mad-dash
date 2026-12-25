@@ -62,6 +62,7 @@ func compare(t *testing.T, c reference.Case, check func(sql, engine string) erro
 
 func TestAccepted(t *testing.T) {
 	for _, c := range []struct{ engine, sql string }{
+		{"mysql", `SELECT 'it\'s', "a\"b"`},
 		{"mysql", "SELECT REPLACE(a, 'x', 'y'), TRUNCATE(b, 2), INSERT(c, 1, 2, 'z') FROM t"},
 		{"bigquery", "SELECT * REPLACE (a / 2 AS a) FROM t"},
 		{"pgsql", `SELECT "delete", "into", t.into FROM t`},
@@ -145,6 +146,12 @@ func FuzzValidate(f *testing.F) {
 		for _, engine := range []string{"mysql", "pgsql", "sqlite", "sqlsrv", "clickhouse", "bigquery", "snowflake", ""} {
 			if Validate(sql, engine) != nil {
 				continue
+			}
+			if limited, err := sqltext.Limited(sql, engine, 10); err != nil {
+				t.Fatalf("%s accepted %q, which cannot be limited: %v", engine, sql, err)
+			} else if err := Validate(limited, engine); err != nil && engine != "" && engine != "sqlsrv" {
+				// SQL Server gets a SET before it, and an unknown engine has many ways to read.
+				t.Fatalf("%s accepted %q, but not %q: %v", engine, sql, limited, err)
 			}
 			for _, dialect := range sqltext.Dialects(engine) {
 				pieces, err := dialect.Split(sql)

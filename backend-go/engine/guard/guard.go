@@ -120,11 +120,11 @@ func refuse(reason, keyword, message string, arguments ...any) error {
 
 func inspect(sql, engine string) error {
 	for _, dialect := range sqltext.Dialects(engine) {
-		pieces, err := dialect.Split(sql)
+		tokens, err := dialect.Tokens(sql)
 		if err != nil {
 			return err
 		}
-		if err := inspectTokens(tokenize(pieces), engine); err != nil {
+		if err := inspectTokens(tokens, engine); err != nil {
 			return err
 		}
 	}
@@ -132,21 +132,21 @@ func inspect(sql, engine string) error {
 	return nil
 }
 
-func inspectTokens(tokens []token, engine string) error {
-	if len(tokens) > 0 && tokens[len(tokens)-1].is(";") {
+func inspectTokens(tokens []sqltext.Token, engine string) error {
+	if len(tokens) > 0 && tokens[len(tokens)-1].Is(";") {
 		tokens = tokens[:len(tokens)-1]
 	}
 	if len(tokens) == 0 {
 		return refuse("empty", "", "SQL statement contains no executable code.")
 	}
-	if slices.ContainsFunc(tokens, func(t token) bool { return t.is(";") }) {
+	if slices.ContainsFunc(tokens, func(t sqltext.Token) bool { return t.Is(";") }) {
 		return refuse("multiple_statements", "", "Only a single SQL statement is allowed.")
 	}
 	first := tokens[0]
-	if first.kind == word && statements[first.lower] {
-		return refuse("forbidden_keyword", first.lower, "Statement %q is not allowed.", first.text)
+	if first.Kind == sqltext.Word && statements[first.Lower] {
+		return refuse("forbidden_keyword", first.Lower, "Statement %q is not allowed.", first.Text)
 	}
-	if !first.is("select") && !first.is("with") {
+	if !first.Is("select") && !first.Is("with") {
 		return refuse("not_select", "", "Only SELECT (or WITH … SELECT) queries are allowed.")
 	}
 
@@ -156,9 +156,9 @@ func inspectTokens(tokens []token, engine string) error {
 			return err
 		}
 		switch {
-		case tokens[i].is("("):
+		case tokens[i].Is("("):
 			depth++
-		case tokens[i].is(")"):
+		case tokens[i].Is(")"):
 			depth--
 		}
 		// Closing what is not open would end the query this one is put into.
@@ -170,45 +170,45 @@ func inspectTokens(tokens []token, engine string) error {
 	return nil
 }
 
-func inspectToken(tokens []token, i int, engine string) error {
+func inspectToken(tokens []sqltext.Token, i int, engine string) error {
 	t := tokens[i]
-	at := func(offset int) token {
+	at := func(offset int) sqltext.Token {
 		if i+offset < 0 || i+offset >= len(tokens) {
-			return token{}
+			return sqltext.Token{}
 		}
 
 		return tokens[i+offset]
 	}
-	called := at(1).is("(")
+	called := at(1).Is("(")
 
-	if t.kind != word {
-		if t.kind == quoted && called && forbiddenFunction(t.lower, engine) {
-			return refuse("forbidden_keyword", t.lower, "Keyword %q is not allowed.", t.lower)
+	if t.Kind != sqltext.Word {
+		if t.Kind == sqltext.Quoted && called && forbiddenFunction(t.Lower, engine) {
+			return refuse("forbidden_keyword", t.Lower, "Keyword %q is not allowed.", t.Lower)
 		}
 
 		return nil
 	}
 
 	switch {
-	case at(-1).is("(") && at(-2).is("as") && (t.is("insert") || t.is("update") || t.is("delete") || t.is("merge")):
-		return refuse("dml_in_cte", t.lower, "Data-modifying CTE (%q) is not allowed.", t.text)
-	case verbs[t.lower] && !(called && verbsAndFunctions[t.lower]),
-		engineVerbs[engine][t.lower],
-		called && forbiddenFunction(t.lower, engine),
+	case at(-1).Is("(") && at(-2).Is("as") && (t.Is("insert") || t.Is("update") || t.Is("delete") || t.Is("merge")):
+		return refuse("dml_in_cte", t.Lower, "Data-modifying CTE (%q) is not allowed.", t.Text)
+	case verbs[t.Lower] && !(called && verbsAndFunctions[t.Lower]),
+		engineVerbs[engine][t.Lower],
+		called && forbiddenFunction(t.Lower, engine),
 		// Snowflake: SYSTEM$ABORT_SESSION(...)
-		t.is("system") && at(1).is("$"):
-		return refuse("forbidden_keyword", t.lower, "Keyword %q is not allowed.", t.lower)
-	case t.is("into") && (at(1).is("outfile") || at(1).is("dumpfile")):
-		return refuse("forbidden_pattern", "into "+at(1).lower, "\"INTO %s\" is not allowed.", at(1).text)
-	case t.is("into") && !(at(-1).is(".") && at(-2).kind != number):
+		t.Is("system") && at(1).Is("$"):
+		return refuse("forbidden_keyword", t.Lower, "Keyword %q is not allowed.", t.Lower)
+	case t.Is("into") && (at(1).Is("outfile") || at(1).Is("dumpfile")):
+		return refuse("forbidden_pattern", "into "+at(1).Lower, "\"INTO %s\" is not allowed.", at(1).Text)
+	case t.Is("into") && !(at(-1).Is(".") && at(-2).Kind != sqltext.Number):
 		return refuse("forbidden_pattern", "into", "\"INTO\" is not allowed.")
-	case t.is("u") && at(1).is("&") && at(2).kind == quoted && at(2).text[0] == '"' && (engine == "pgsql" || engine == ""):
+	case t.Is("u") && at(1).Is("&") && at(2).Kind == sqltext.Quoted && at(2).Text[0] == '"' && (engine == "pgsql" || engine == ""):
 		return refuse("forbidden_pattern", "u&", "Names written as U&\"...\" are not allowed.")
-	case t.is("format") && engine == "clickhouse" && (at(1).kind == word || at(1).kind == quoted) &&
-		(at(2).kind == none || at(2).is("settings")):
+	case t.Is("format") && engine == "clickhouse" && (at(1).Kind == sqltext.Word || at(1).Kind == sqltext.Quoted) &&
+		(at(2).Kind == 0 || at(2).Is("settings")):
 		// The transport reads the format it asked for.
 		return refuse("forbidden_pattern", "format",
-			"\"FORMAT %s\" is not allowed; the response format is fixed by mad-dash.", at(1).text)
+			"\"FORMAT %s\" is not allowed; the response format is fixed by mad-dash.", at(1).Text)
 	}
 
 	return nil

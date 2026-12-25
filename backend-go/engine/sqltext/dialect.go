@@ -80,34 +80,22 @@ var (
 	}
 )
 
-// The sql_mode of a MySQL server can take the meaning of the backslash away from every
-// quote, or from the double one only.
-func (d Dialect) withBackslashIn(quotes string) Dialect {
-	d.backslash = quotes
-
-	return d
+var dialects = map[string]Dialect{
+	"mysql":      mysql,
+	"pgsql":      postgres,
+	"sqlite":     sqlite,
+	"sqlsrv":     sqlServer,
+	"clickhouse": clickHouse,
+	"bigquery":   bigQuery,
+	"snowflake":  snowflake,
 }
 
-var dialects = map[string][]Dialect{
-	"mysql":      {mysql, mysql.withBackslashIn(""), mysql.withBackslashIn("'")},
-	"pgsql":      {postgres},
-	"sqlite":     {sqlite},
-	"sqlsrv":     {sqlServer},
-	"clickhouse": {clickHouse},
-	"bigquery":   {bigQuery},
-	"snowflake":  {snowflake},
-}
-
-// Dialects are all the ways a server of the engine may read a text, the usual one
-// first. An engine that is not known may be any of them.
+// Dialects are all the ways a server of the engine may read a text. An engine that is not
+// known may be any of them.
 func Dialects(engine string) []Dialect {
 	if known, ok := dialects[engine]; ok {
-		return known
-	}
-	all := []Dialect{portable}
-	for _, name := range []string{"mysql", "pgsql", "sqlite", "sqlsrv", "clickhouse", "bigquery", "snowflake"} {
-		all = append(all, dialects[name]...)
+		return []Dialect{known}
 	}
 
-	return all
+	return []Dialect{portable, mysql, postgres, sqlite, sqlServer, clickHouse, bigQuery, snowflake}
 }

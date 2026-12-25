@@ -1,75 +1,71 @@
-package guard
+package sqltext
 
 import (
 	"regexp"
 	"strings"
 	"unicode"
 	"unicode/utf8"
-
-	"app/engine/sqltext"
 )
 
-type kind int
-
-const (
-	none kind = iota
-	word
-	number
-	quoted
-	symbol
-)
-
-type token struct {
-	kind kind
-	text string
-	// lower is how the word compares, and what the quotes hold.
-	lower string
+// Token is a word, a number, a symbol, or something quoted.
+type Token struct {
+	Kind Kind
+	Text string
+	// Lower is how a word compares, and what the quotes hold.
+	Lower string
+	// Offset is where it starts in the text.
+	Offset int
 }
 
-func (t token) is(text string) bool {
-	return (t.kind == word || t.kind == symbol) && t.lower == text
+// Is tells whether the token is this word or symbol, in lower case and not quoted.
+func (t Token) Is(text string) bool {
+	return (t.Kind == Word || t.Kind == Symbol) && t.Lower == text
 }
 
-func tokenize(pieces []sqltext.Piece) []token {
-	var tokens []token
+// Tokens leaves blanks and comments out.
+func (d Dialect) Tokens(sql string) ([]Token, error) {
+	pieces, err := d.Split(sql)
+	if err != nil {
+		return nil, err
+	}
+	var tokens []Token
+	offset := 0
 	for _, piece := range pieces {
 		switch piece.Kind {
-		case sqltext.Quoted:
-			tokens = append(tokens, token{quoted, piece.Text, strings.ToLower(strings.Trim(piece.Text, "\"`'[]"))})
-		case sqltext.Code:
-			tokens = appendCode(tokens, piece.Text)
+		case Quoted:
+			tokens = append(tokens, Token{Quoted, piece.Text, strings.ToLower(strings.Trim(piece.Text, "\"`'[]")), offset})
+		case Code:
+			tokens = appendCode(tokens, piece.Text, offset)
 		}
+		offset += len(piece.Text)
 	}
 
-	return tokens
+	return tokens, nil
 }
 
 // Some servers need no space after a number: SELECT 1into t.
 var numberPattern = regexp.MustCompile(`^(0[xX][0-9a-fA-F]*|[0-9]+(\.[0-9]*)?([eE][+-]?[0-9]+)?|\.[0-9]+([eE][+-]?[0-9]+)?)`)
 
-func appendCode(tokens []token, code string) []token {
+func appendCode(tokens []Token, code string, offset int) []Token {
 	for code != "" {
-		if end := len(numberPattern.FindString(code)); end > 0 {
-			tokens = append(tokens, token{number, code[:end], code[:end]})
-			code = code[end:]
-			continue
-		}
-
-		end := strings.IndexFunc(code, func(r rune) bool { return !isWord(fold(r)) })
-		if end < 0 {
-			end = len(code)
-		}
+		kind := Symbol
+		end := len(numberPattern.FindString(code))
 		if end > 0 {
-			tokens = append(tokens, token{word, code[:end], strings.Map(fold, code[:end])})
-			code = code[end:]
-			continue
+			kind = Number
+		} else if end = strings.IndexFunc(code, func(r rune) bool { return !isWord(fold(r)) }); end != 0 {
+			kind = Word
+			if end < 0 {
+				end = len(code)
+			}
+		} else {
+			_, end = utf8.DecodeRuneInString(code)
 		}
 
-		r, size := utf8.DecodeRuneInString(code)
-		if !unicode.IsSpace(r) {
-			tokens = append(tokens, token{symbol, code[:size], code[:size]})
+		if text := code[:end]; strings.TrimSpace(text) != "" {
+			tokens = append(tokens, Token{kind, text, strings.Map(fold, text), offset})
 		}
-		code = code[size:]
+		code = code[end:]
+		offset += end
 	}
 
 	return tokens

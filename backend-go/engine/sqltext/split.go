@@ -9,10 +9,15 @@ import (
 
 type Kind int
 
+// The kinds of a Piece, and the ones of a Token.
 const (
-	Code Kind = iota
+	Code Kind = iota + 1
 	Quoted
 	Comment
+
+	Word
+	Number
+	Symbol
 )
 
 // Piece is a stretch of SQL. The pieces of a text, put together, are the text.
