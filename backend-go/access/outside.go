@@ -2,7 +2,6 @@ package access
 
 import (
 	"context"
-	"fmt"
 	"net/http"
 
 	"go.laravel.com/middleware"
@@ -88,7 +87,7 @@ type ThrottleVisitors struct{}
 
 func (ThrottleVisitors) Handle(r *web.Request, next web.Next) *web.Response {
 	visit := outside.Of(r)
-	who := fmt.Sprint(visit.Channel, " ", visit.EmbedJTI, visit.LinkID)
+	who := visit.Credential()
 	if visit.Channel == models.PublicChannel {
 		who += " " + r.IPNetwork()
 	}
