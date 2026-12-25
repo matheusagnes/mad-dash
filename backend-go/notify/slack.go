@@ -95,7 +95,7 @@ func (w writer) slack(m Message) slackMessage {
 		}
 	}
 	if failed != nil {
-		blocks = append(blocks, small(escape(w.text("Could not be shown: :widgets", "widgets", line(strings.Join(failed, ", "))), 1900)))
+		blocks = append(blocks, small(escape(w.text("Could not be shown: :names", "names", line(strings.Join(failed, ", "))), 1900)))
 	}
 	about := escape(w.Moment(m.At), 200)
 	if c := m.Condition; c != nil {

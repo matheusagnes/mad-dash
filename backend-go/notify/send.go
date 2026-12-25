@@ -47,6 +47,15 @@ func NewSender(guard *network.Guard, settings Settings) *Sender {
 	}}
 }
 
+// Through gives a sender whose requests to Slack and to webhooks go another way, such as
+// one that a test watches.
+func (s *Sender) Through(way func(http.RoundTripper) http.RoundTripper) *Sender {
+	client := *s.client
+	client.Transport = way(client.Transport)
+
+	return &Sender{s.settings, &client}
+}
+
 // Result is what became of a message in a channel. Error can be shown and stored: it has
 // no address, and nothing that the other side wrote.
 type Result struct {

@@ -133,7 +133,7 @@ func (w writer) notes(m Message) []string {
 			"file", file.Name, "size", w.bytes(file.Size), "limit", w.bytes(m.Limit), "url", m.URL))
 	}
 	if len(m.Cut) > 0 && len(m.Files) > 0 {
-		notes = append(notes, w.text("The files do not have all the rows of: :widgets", "widgets", line(strings.Join(m.Cut, ", "))))
+		notes = append(notes, w.text("The files do not have all the rows of: :names", "names", line(strings.Join(m.Cut, ", "))))
 	}
 
 	return notes

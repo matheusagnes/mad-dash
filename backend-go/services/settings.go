@@ -12,8 +12,10 @@ import (
 
 	"app/catalog"
 	"app/engine/block"
+	"app/engine/insight"
 	"app/engine/model"
 	"app/engine/network"
+	"app/notify"
 	"app/oidc"
 	"app/sources"
 )
@@ -60,6 +62,20 @@ type Settings struct {
 	CacheAge, CacheMaxAge, CacheScheduledAge time.Duration // MD_CACHE_TTL, MD_CACHE_MAX_TTL, MD_CACHE_SCHEDULED_TTL
 
 	Usage UsageSettings
+
+	Notify   notify.Settings
+	Channels int // MD_NOTIFY_MAX_CHANNELS, of an alert or a subscription
+	Widgets  int // MD_MAIL_MAX_WIDGETS, of a dashboard that is sent
+	Insight  InsightSettings
+}
+
+// InsightSettings are about what is worth telling of a dashboard, and what looking for the
+// reasons may cost.
+type InsightSettings struct {
+	// MD_AI_DIGEST_POP_THRESHOLD, MD_AI_DIGEST_Z_THRESHOLD, MD_AI_DIGEST_MIN_POINTS and
+	// MD_AI_DIGEST_MAX_FINDINGS
+	Limits insight.Limits
+	Budget insight.Budget // MD_AI_DIGEST_MAX_DRILLS and MD_AI_DIGEST_DRILL_BUDGET
 }
 
 // UsageSettings are about counting what people look at.
@@ -127,10 +143,39 @@ func settings(env *config.Env) Settings {
 
 		Usage: UsageSettings{
 			Enabled: env.Bool("MD_USAGE_ENABLED", true),
-			Renders: env.Value("MD_USAGE_SAMPLE_RENDERS", 1.0, func(text string) (float64, error) { return strconv.ParseFloat(text, 64) }),
+			Renders: decimal(env, "MD_USAGE_SAMPLE_RENDERS", 1),
 			Window:  seconds(env, "MD_USAGE_VIEW_DEDUPE_S", 60),
 		},
+
+		Notify: notify.Settings{
+			Recipients:    env.Int("MD_MAIL_MAX_RECIPIENTS", 20),
+			Rows:          env.Int("MD_MAIL_MAX_ROWS", 20),
+			FileRows:      env.Int("MD_MAIL_ATTACHMENT_ROWS", 5000),
+			FileBytes:     env.Int("MD_MAIL_MAX_ATTACHMENT_KB", 5120) << 10,
+			HeadlineCount: 6,
+			Attempts:      env.Int("MD_NOTIFY_ATTEMPTS", 3),
+			Backoff:       time.Duration(env.Int("MD_NOTIFY_BACKOFF_MS", 500)) * time.Millisecond,
+			Timeout:       seconds(env, "MD_NOTIFY_TIMEOUT", 10),
+		},
+		Channels: env.Int("MD_NOTIFY_MAX_CHANNELS", 10),
+		Widgets:  env.Int("MD_MAIL_MAX_WIDGETS", 12),
+		Insight: InsightSettings{
+			Limits: insight.Limits{
+				Change:    decimal(env, "MD_AI_DIGEST_POP_THRESHOLD", 0.25),
+				Deviation: decimal(env, "MD_AI_DIGEST_Z_THRESHOLD", 3.5),
+				History:   env.Int("MD_AI_DIGEST_MIN_POINTS", 6),
+				Findings:  env.Int("MD_AI_DIGEST_MAX_FINDINGS", 8),
+			},
+			Budget: insight.Budget{
+				Questions: env.Int("MD_AI_DIGEST_MAX_DRILLS", 4),
+				Time:      seconds(env, "MD_AI_DIGEST_DRILL_BUDGET", 20),
+			},
+		},
 	}
+}
+
+func decimal(env *config.Env, name string, otherwise float64) float64 {
+	return env.Value(name, otherwise, func(text string) (float64, error) { return strconv.ParseFloat(text, 64) })
 }
 
 func seconds(env *config.Env, name string, otherwise int) time.Duration {
