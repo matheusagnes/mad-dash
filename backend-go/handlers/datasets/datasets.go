@@ -4,6 +4,7 @@ package datasets
 import (
 	"context"
 	"encoding/json/jsontext"
+	"net/http"
 
 	"go.laravel.com/date"
 	"go.laravel.com/web"
@@ -16,6 +17,7 @@ import (
 	"app/rowaccess"
 	"app/semantic"
 	"app/services"
+	"app/tenant"
 )
 
 type summary struct {
@@ -27,6 +29,7 @@ type summary struct {
 	Version     int64          `json:"version"`
 	Status      string         `json:"status"`
 	content.Marks
+	Unreadable      bool                          `json:"unreadable,omitzero"` // with no definition
 	Permissions     models.Abilities              `json:"permissions"`
 	DataSource      *content.Source               `json:"dataSource"`
 	Collection      *content.Collection           `json:"collection"`
@@ -177,6 +180,10 @@ func show(r *web.Request, may *permissions.Permissions, dataset *models.Dataset,
 		return web.Fail(err)
 	}
 
+	if shown[0].Unreadable {
+		return web.Fail(api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "What is stored of this model cannot be read.", nil))
+	}
+
 	return answer(shown[0])
 }
 
@@ -198,7 +205,8 @@ func summaries(ctx context.Context, may *permissions.Permissions, datasets ...mo
 	for i, dataset := range datasets {
 		copied, err := dataset.Copy()
 		if err != nil {
-			return nil, err
+			tenant.Unreadable(ctx, "materialization", dataset.ID, err)
+			copied = models.Materialization{Mode: "off", Status: "error"}
 		}
 		shown[i] = summary{
 			ULID: dataset.ULID, Name: dataset.Name, Slug: dataset.Slug, Description: dataset.Description,
@@ -207,6 +215,10 @@ func summaries(ctx context.Context, may *permissions.Permissions, datasets ...mo
 			Collection: details[i].Collection, Verification: details[i].Verification,
 			Materialization: copied.Summary(date.Now(ctx), services.From(ctx).Settings.Copies.Age, !copies),
 			UpdatedAt:       api.Time(&dataset.UpdatedAt),
+		}
+		if _, err := semantic.Open(&dataset); err != nil {
+			tenant.Unreadable(ctx, "model", dataset.ID, err)
+			shown[i].Definition, shown[i].Unreadable = nil, true
 		}
 	}
 

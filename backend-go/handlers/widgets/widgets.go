@@ -34,6 +34,8 @@ type summary struct {
 	CreatedAt   *string             `json:"createdAt"`
 	UpdatedAt   *string             `json:"updatedAt"`
 	content.Marks
+	// Unreadable is for a widget that cannot be read, or whose model cannot.
+	Unreadable bool `json:"unreadable,omitzero"`
 	// Spec holds the SQL, which only editors read. It is not in the lists.
 	Spec jsontext.Value `json:"spec,omitzero"`
 }
@@ -276,6 +278,9 @@ func show(ctx context.Context, may *permissions.Permissions, w *models.Widget, a
 	if err != nil {
 		return web.Fail(err)
 	}
+	if shown[0].Unreadable {
+		return web.Fail(api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "What is stored of this widget, or of its model, cannot be read.", nil))
+	}
 	if tenant.Role(ctx).Includes(models.Editor) {
 		shown[0].Spec = jsontext.Value(w.Spec)
 	}
@@ -324,7 +329,8 @@ func summaries(ctx context.Context, may *permissions.Permissions, widgets ...mod
 			shown[i].Dataset = &dataset{of.ULID, of.Name}
 		}
 		if shown[i].Params, err = boards.Params(w, of); err != nil {
-			return nil, err
+			tenant.Unreadable(ctx, "widget", w.ID, err)
+			shown[i].Params, shown[i].Unreadable = []boards.Param{}, true
 		}
 	}
 

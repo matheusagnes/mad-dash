@@ -74,6 +74,9 @@ func (e *ExportModels) Run(ctx context.Context, c *console.Console) error {
 		}
 		c.Line(name)
 	}
+	for _, slug := range code.Unreadable {
+		c.Warnf("%s was not written: what is stored of it cannot be read.", slug)
+	}
 	if e.only == nil {
 		for _, name := range slices.Sorted(maps.Keys(existing)) {
 			if _, written := files[name]; !written {

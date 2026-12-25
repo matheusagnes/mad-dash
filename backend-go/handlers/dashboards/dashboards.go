@@ -35,6 +35,8 @@ type summary struct {
 	DraftUpdatedAt *string             `json:"draftUpdatedAt"`
 	Verification   *content.Badge      `json:"verification"`
 	UpdatedAt      *string             `json:"updatedAt"`
+	// Unreadable is for a dashboard whose layout, filters or version cannot be read.
+	Unreadable bool `json:"unreadable,omitzero"`
 	content.Marks
 }
 
@@ -88,9 +90,14 @@ func Index(r *web.Request) *web.Response {
 		board, more := &found[i], details[i]
 		shown[i] = summary{
 			ULID: board.ULID, Permissions: more.Permissions, Name: board.Name, Slug: board.Slug, Description: board.Description,
-			WidgetsCount: len(seen[i].Layout.Widgets()), Collection: more.Collection, PublishedAt: api.Time(board.PublishedAt),
+			Collection: more.Collection, PublishedAt: api.Time(board.PublishedAt),
 			DraftUpdatedAt: api.Time(board.DraftUpdatedAt), Verification: more.Verification, UpdatedAt: api.Time(&board.UpdatedAt),
 			Marks: more.Marks,
+		}
+		if seen[i] == nil {
+			shown[i].Unreadable = true
+		} else {
+			shown[i].WidgetsCount = len(seen[i].Layout.Widgets())
 		}
 	}
 

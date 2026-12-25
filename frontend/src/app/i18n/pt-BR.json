@@ -1410,6 +1410,7 @@
     }
   },
   "common": {
+    "unreadable": "Não dá para ler. Um administrador encontra o motivo no log.",
     "appName": "mad-dash",
     "loading": "Carregando…",
     "save": "Salvar",
@@ -2252,7 +2253,8 @@
       "issue": {
         "missing_publication": "Há destinos ativos, mas nenhum conteúdo publicado.",
         "missing_version": "Uma incorporação aponta para uma versão indisponível.",
-        "missing_dependency": "Falta uma conexão, análise ou definição na publicação."
+        "missing_dependency": "Falta uma conexão, análise ou definição na publicação.",
+        "unreadable": "O conteúdo não pode ser lido. O motivo está no log."
       },
       "unavailable": "{{count}} destinos ativos apontam para dashboards indisponíveis. Revise a lixeira e as incorporações existentes.",
       "empty": "Nenhuma conexão cadastrada. Adicione uma conexão para começar a revisão.",

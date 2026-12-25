@@ -113,6 +113,8 @@ export interface DashboardFilterDef {
 // ---- dashboards ----
 
 export interface DashboardSummary {
+  /** The layout, the filters or the version cannot be read. */
+  unreadable?: boolean;
   permissions?: ResourcePermissions;
   ulid: string;
   name: string;

@@ -16,7 +16,7 @@ import { FavoriteStar } from '@/features/governance/components/FavoriteStar';
 import { GovernanceFilters } from '@/features/governance/components/GovernanceFilters';
 import { GovernanceMenuItems } from '@/features/governance/components/GovernanceMenuItems';
 import { useCurrentRole } from '@/features/organizations/queries';
-import { useDatasets } from '@/features/datasets/queries';
+import { useReadableDatasets } from '@/features/datasets/queries';
 import { useDatasources } from '@/features/datasources/queries';
 import { HelpHint } from '@/features/help/components/HelpHint';
 import { ImpactNotice } from '@/features/lineage/components/ImpactNotice';
@@ -63,7 +63,7 @@ export function KindChooserDialog({
   const { t } = useTranslation('builder');
   const navigate = useNavigate();
   const datasources = useDatasources();
-  const datasets = useDatasets();
+  const datasets = useReadableDatasets();
   const [kind, setKind] = useState<WidgetKind | 'visual'>('visual');
   const [dataSource, setDataSource] = useState<string>('');
   const [dataset, setDataset] = useState<string>('');
@@ -198,6 +198,9 @@ function WidgetCard({
             />
             <span className="truncate">{widget.collection.name}</span>
           </span>
+        )}
+        {widget.unreadable && (
+          <span className="basis-full text-destructive">{tCommon('unreadable')}</span>
         )}
         <LineageBadge type="widget" ulid={widget.ulid} />
         <FavoriteStar

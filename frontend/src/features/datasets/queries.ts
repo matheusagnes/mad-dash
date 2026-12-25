@@ -51,6 +51,15 @@ export function useDatasets(
   });
 }
 
+/** The models that something can be built on. A broken one is only in the list of models. */
+export function useReadableDatasets() {
+  return useQuery({
+    queryKey: datasetKeys.list(),
+    queryFn: () => datasetsApi.list('', {}),
+    select: (datasets) => datasets.filter((dataset) => !dataset.unreadable),
+  });
+}
+
 export function useDataset(ulid: string | undefined) {
   return useQuery({
     queryKey: datasetKeys.detail(ulid ?? ''),

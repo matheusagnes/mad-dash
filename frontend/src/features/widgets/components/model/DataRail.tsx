@@ -17,7 +17,7 @@ import { Calendar, Check, ChevronsUpDown, Database, Hash, ToggleLeft, Type } fro
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import type { Dataset } from '@/features/datasets/types';
-import { useDatasets } from '@/features/datasets/queries';
+import { useReadableDatasets } from '@/features/datasets/queries';
 import { cn } from '@/lib/cn';
 import { Button } from '@/shared/ui/button';
 import {
@@ -169,7 +169,7 @@ export function DataRail({
   onAdd: (item: CatalogItem, well: WellId) => void;
 }) {
   const { t } = useTranslation('builder');
-  const datasets = useDatasets();
+  const datasets = useReadableDatasets();
   const [search, setSearch] = useState('');
   const searchRef = useRef<HTMLInputElement | null>(null);
   const kind = useBuilderStore((s) => s.kind);

@@ -62,6 +62,23 @@ describe('DatasetListPage', () => {
     expect(screen.queryByRole('button', { name: /Excluir/ })).not.toBeInTheDocument();
   });
 
+  it('shows a model that cannot be read beside the others', async () => {
+    const broken = {
+      ...makeDataset(),
+      ulid: 'broken',
+      name: 'Quebrado',
+      definition: null,
+      unreadable: true,
+    };
+    server.use(
+      http.get('*/api/v1/datasets', () => HttpResponse.json({ data: [broken, makeDataset()] })),
+    );
+    renderList();
+    expect(await screen.findByRole('link', { name: 'Quebrado' })).toBeVisible();
+    expect(screen.getByRole('link', { name: makeDataset().name })).toBeVisible();
+    expect(screen.getAllByText(/Não dá para ler/)).toHaveLength(1);
+  });
+
   it('does not offer model creation in an empty reader library', async () => {
     server.use(
       http.get('*/api/v1/auth/me', () => HttpResponse.json({ data: membership('viewer') })),

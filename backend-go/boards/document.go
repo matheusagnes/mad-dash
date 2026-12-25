@@ -207,7 +207,7 @@ func (d *Document) Frozen() []Frozen {
 }
 
 // Seen are the dashboards as the member finds them: editors their drafts, and the others
-// what is published, which is empty when nothing is.
+// what is published, which is empty when nothing is. One that cannot be read is nil.
 func Seen(ctx context.Context, found []models.Dashboard) ([]*Document, error) {
 	seen := make([]*Document, len(found))
 	editor := tenant.Role(ctx).Includes(models.Editor)
@@ -218,7 +218,7 @@ func Seen(ctx context.Context, found []models.Dashboard) ([]*Document, error) {
 		if editor {
 			var err error
 			if seen[i], err = Draft(board); err != nil {
-				return nil, err
+				tenant.Unreadable(ctx, "dashboard", board.ID, err)
 			}
 		} else if board.PublishedVersionID != nil {
 			published = append(published, *board.PublishedVersionID)
@@ -234,7 +234,7 @@ func Seen(ctx context.Context, found []models.Dashboard) ([]*Document, error) {
 	for i := range versions {
 		at := slices.IndexFunc(found, func(board models.Dashboard) bool { return board.ID == versions[i].DashboardID })
 		if seen[at], err = At(&found[at], &versions[i]); err != nil {
-			return nil, err
+			tenant.Unreadable(ctx, "dashboard", found[at].ID, err)
 		}
 	}
 

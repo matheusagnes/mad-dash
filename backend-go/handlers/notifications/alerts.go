@@ -90,7 +90,7 @@ func IndexAlerts(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	rows, err := tenant.Query[models.WidgetAlert](r).WhereEq("widget_id", w.ID).OrderByDesc("created_at").OrderByDesc("id").Get(r)
+	rows, err := tenant.Readable(r, tenant.Query[models.WidgetAlert](r).WhereEq("widget_id", w.ID).OrderByDesc("created_at").OrderByDesc("id"))
 	if err != nil {
 		return web.Fail(err)
 	}

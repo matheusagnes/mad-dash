@@ -11,6 +11,7 @@ import { RowPolicyEditor } from './RowPolicyEditor';
 /** Dependency inventory and reviewed rule preparation; activation is separate. */
 export function DataAccessInventoryPanel() {
   const { t, i18n } = useTranslation('settings');
+  const { t: tCommon } = useTranslation('common');
   const query = useDataAccessInventory();
   const [search, setSearch] = useState('');
   const [editing, setEditing] = useState<string | null>(null);
@@ -154,9 +155,11 @@ export function DataAccessInventoryPanel() {
                             {model.name}
                           </Link>
                           <p className="mt-0.5 text-xs text-muted-foreground">
-                            {model.sqlBased
-                              ? t('dataAccess.sqlBlocked')
-                              : model.tables.join(', ') || t('dataAccess.noTables')}
+                            {model.unreadable
+                              ? tCommon('unreadable')
+                              : model.sqlBased
+                                ? t('dataAccess.sqlBlocked')
+                                : model.tables.join(', ') || t('dataAccess.noTables')}
                           </p>
                         </li>
                       ))}
