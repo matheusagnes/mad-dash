@@ -39,11 +39,12 @@ class DocumentationTest extends TestCase
 
     /**
      * `mad-dash:<word>` is also the shape of the container image tag, which the
-     * deployment docs print a lot. These are images, not commands.
+     * deployment docs print a lot. These are images, not commands. The others are
+     * commands of the server in Go, which artisan does not have.
      *
      * @var list<string>
      */
-    private const NOT_COMMANDS = ['mad-dash:latest'];
+    private const NOT_COMMANDS = ['mad-dash:latest', 'mad-dash:password'];
 
     private function repoRoot(): string
     {

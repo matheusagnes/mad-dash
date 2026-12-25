@@ -18,6 +18,12 @@ func WithMembership(ctx context.Context, membership *models.Membership) context.
 	return context.WithValue(ctx, key{}, membership)
 }
 
+// WithOrganization is for what works for an organization without being one of its members,
+// as its directory. It has no role, so whatever asks for one refuses it.
+func WithOrganization(ctx context.Context, organization *models.Organization) context.Context {
+	return WithMembership(ctx, &models.Membership{OrganizationID: organization.ID, Organization: organization})
+}
+
 // Organization panics without an organization in the context. That is a route missing
 // its middleware, or a job that did not say who it works for: going on would mix the
 // data of two clients.

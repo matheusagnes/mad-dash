@@ -1,6 +1,7 @@
 package contract
 
 import (
+	"cmp"
 	"encoding/json/v2"
 	"fmt"
 	"mime/multipart"
@@ -38,10 +39,11 @@ var variables = map[string]string{
 	"mad-dash.limits.preview_rows":           "MD_PREVIEW_ROWS",
 	"mad-dash.security.expose_driver_errors": "MD_EXPOSE_DRIVER_ERRORS",
 	"mad-dash.security.sqlite_root":          "MD_SQLITE_ROOT",
-	"mad-dash.sso.button_label":              "",
-	"mad-dash.sso.client_id":                 "",
-	"mad-dash.sso.client_secret":             "",
-	"mad-dash.sso.issuer":                    "",
+	"mad-dash.sso.button_label":              "MD_OIDC_BUTTON_LABEL",
+	"mad-dash.sso.client_id":                 "MD_OIDC_CLIENT_ID",
+	"mad-dash.sso.client_secret":             "MD_OIDC_CLIENT_SECRET",
+	"mad-dash.sso.issuer":                    "MD_OIDC_ISSUER",
+	"mad-dash.sso.saml.show_on_login":        "MD_SAML_SHOW_ON_LOGIN",
 	"queue.default":                          "QUEUE_CONNECTION",
 }
 
@@ -51,6 +53,7 @@ var better = map[string]string{
 	"Feature/DataSourceTest/test-test-endpoint-returns-steps-for-sqlite-fixture-88784d-01":                                  "PHP forgot who tested a connection",
 	"Feature/ConnectionTestErrorTest/test-a-working-connector-is-unchanged-3a28b1-01":                                       "PHP forgot who tested a connection",
 	"Feature/RowPolicyApiTest/test-preview-combines-direct-and-group-grants-and-explains-empty-and-admin-results-c1a29f-07": "without rows, PHP called every column a text",
+	"Feature/ScimProvisioningTest/test-deprovisioning-revokes-every-session-and-token-but-keeps-the-content-916afb-02":      "PHP also deleted its cookie sessions, which this server does not have",
 	"Feature/RowPolicyApiTest/test-preview-cannot-grant-resource-access-or-select-foreign-inactive-people-267079-03":        "truncatedCells was 0 instead of false when nothing was read",
 	"Feature/GovernanceTest/test-list-pages-do-not-issue-a-query-per-card-fe848e-17":                                        "of two changed in the same second, the one created last comes first",
 	"Feature/GovernanceTest/test-list-pages-do-not-issue-a-query-per-card-fe848e-18":                                        "of two changed in the same second, the one created last comes first",
@@ -59,6 +62,12 @@ var better = map[string]string{
 	"Feature/SemanticCode/SemanticCodeApiTest/test-import-is-admin-only-and-applies-the-archive-e91a4c-02":                  "the model was stored by PHP, with a key for the schema it does not have",
 	"Feature/SqlSnippetTest/test-names-are-unique-per-organization-8e6ff6-02":                                               "the rule did not say in which organization the name is unique",
 	"Feature/SqlSnippetTest/test-names-are-unique-per-organization-8e6ff6-05":                                               "the rule did not say in which organization the name is unique",
+}
+
+// unrecorded routes answer what no recording can repeat. Their tests are in tests/feature.
+var unrecorded = map[string]string{
+	"GET /api/v1/auth/oidc/redirect": "the state and the nonce are other ones each time",
+	"GET /api/v1/auth/oidc/callback": "it depends on a provider and on the browser that started",
 }
 
 func TestPortedRoutesAnswerAsPHPDid(t *testing.T) {
@@ -70,7 +79,7 @@ func TestPortedRoutesAnswerAsPHPDid(t *testing.T) {
 	for _, c := range cases {
 		covered[shape(c.Request.Method, c.Route)]++
 		t.Run(c.Name, func(t *testing.T) {
-			if reason := better[c.Name]; reason != "" {
+			if reason := cmp.Or(better[c.Name], unrecorded[shape(c.Request.Method, c.Route)]); reason != "" {
 				t.Skip(reason)
 			}
 			t.Parallel()
@@ -99,7 +108,8 @@ func ported(t *testing.T) map[string]bool {
 	shapes := map[string]bool{}
 	for _, route := range app.Routes() {
 		for _, method := range route.Methods {
-			if method != http.MethodHead && strings.HasPrefix(route.URI, "/api/v1/") {
+			ours := strings.HasPrefix(route.URI, "/api/v1/") || strings.HasPrefix(route.URI, "/scim/v2/")
+			if method != http.MethodHead && ours {
 				shapes[shape(method, route.URI)] = true
 			}
 		}

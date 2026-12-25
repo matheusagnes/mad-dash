@@ -69,7 +69,7 @@ func Accept(r *web.Request) *web.Response {
 		return web.Fail(api.Fail(http.StatusUnprocessableEntity, api.InvitationEmailMismatch,
 			"This invitation was issued to a different email address.", map[string]string{"email": found.Email}))
 	}
-	if err := accept(r, &found, user); err != nil {
+	if err := Join(r, &found, user); err != nil {
 		return web.Fail(err)
 	}
 
@@ -108,7 +108,7 @@ func signUp(r *web.Request, found *models.OrganizationInvitation) *web.Response 
 		if err := model.Create(ctx, &user); err != nil {
 			return joined{}, err
 		}
-		if err := accept(ctx, found, &user); err != nil {
+		if err := Join(ctx, found, &user); err != nil {
 			return joined{}, err
 		}
 		token, err := tokens.Issue(ctx, &user, "studio")
@@ -122,10 +122,27 @@ func signUp(r *web.Request, found *models.OrganizationInvitation) *web.Response 
 	return api.Created(result)
 }
 
-// accept closes the invitation and every other one of the same address to the same
-// organization: a second link could give back a role that was taken away. Who is already
-// a member keeps the role they have.
-func accept(ctx context.Context, found *models.OrganizationInvitation, user *models.User) error {
+// Pending is the last invitation an address can still accept, or nil.
+func Pending(ctx context.Context, email string) (*models.OrganizationInvitation, error) {
+	found, err := tenant.Unscoped[models.OrganizationInvitation]("limited to who the address belongs to").
+		WhereRaw("LOWER(email) = ?", lower(email)).
+		WhereNull("accepted_at").
+		Where("expires_at", ">", date.Now(ctx)).
+		WhereIn("organization_id", db.Table("organizations").WhereNull("deleted_at").Select("id")).
+		With("organization").
+		OrderByDesc("id").
+		First(ctx)
+	if db.IsNotFound(err) {
+		return nil, nil
+	}
+
+	return &found, err
+}
+
+// Join puts a person in the organization that invited them. It closes the invitation and
+// every other one of the same address to the same organization: a second link could give
+// back a role that was taken away. Who is already a member keeps the role they have.
+func Join(ctx context.Context, found *models.OrganizationInvitation, user *models.User) error {
 	return db.Transaction(ctx, func(ctx context.Context) error {
 		now := date.Now(ctx)
 		member, err := belongs(ctx, found, user)

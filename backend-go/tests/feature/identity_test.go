@@ -213,3 +213,27 @@ func TestAVisitorOfTheDemonstrationStaysInside(t *testing.T) {
 		t.Error(response.Body)
 	}
 }
+
+func TestTheServerGivesANewPassword(t *testing.T) {
+	client := tests.New(t, nil)
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	bia := tests.Join(t, client, "bia@example.com", models.Owner, nil)
+	signIn := func(email, password string) int {
+		return client.PostJSON("/api/v1/auth/login", map[string]any{"email": email, "password": password}).Status
+	}
+
+	client.CommandArgs([]string{"mad-dash:password", "nobody@example.com"}).AssertExitCode(2)
+	client.CommandArgs([]string{"mad-dash:password", "Ana@Example.com"}, laraveltest.Answer("New password", "another horse")).AssertSuccessful()
+
+	if got := signIn("ana@example.com", tests.Password); got != http.StatusUnauthorized {
+		t.Errorf("the old password got %d", got)
+	}
+	if got := signIn("ana@example.com", "another horse"); got != http.StatusOK {
+		t.Errorf("the new password got %d", got)
+	}
+	refused(t, client.WithToken(ana.Token).Get("/api/v1/auth/me"), http.StatusUnauthorized, "auth.unauthenticated")
+	client.WithToken(bia.Token).Get("/api/v1/auth/me").AssertOK()
+	if got := signIn("bia@example.com", tests.Password); got != http.StatusOK {
+		t.Errorf("somebody else got %d", got)
+	}
+}

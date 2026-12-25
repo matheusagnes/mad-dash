@@ -46,33 +46,15 @@ func Register(r *web.Request) *web.Response {
 	}
 
 	created, err := db.TransactionValue(r, func(ctx context.Context) (session, error) {
-		name := data.String("organizationName")
-		slug, err := models.OrganizationSlug(ctx, name)
-		if err != nil {
-			return session{}, err
-		}
-		organization := models.Organization{Name: name, Slug: slug}
-		if err := model.Create(ctx, &organization); err != nil {
-			return session{}, err
-		}
-		user := models.User{
-			Name:                  data.String("name"),
-			Email:                 data.String("email"),
-			Locale:                "en",
-			CurrentOrganizationID: &organization.ID,
-		}
+		user := models.User{Name: data.String("name"), Email: data.String("email"), Locale: "en"}
 		if locale := data.StringOrNil("locale"); locale != nil {
 			user.Locale = *locale
 		}
 		if err := user.SetPassword(ctx, data.String("password")); err != nil {
 			return session{}, err
 		}
-		if err := model.Create(ctx, &user); err != nil {
-			return session{}, err
-		}
-		now := date.Now(ctx)
-		membership := models.Membership{OrganizationID: organization.ID, UserID: user.ID, Role: models.Owner, JoinedAt: &now}
-		if err := model.Create(ctx, &membership); err != nil {
+		name := data.String("organizationName")
+		if err := Open(ctx, &user, name, name); err != nil {
 			return session{}, err
 		}
 
@@ -83,6 +65,25 @@ func Register(r *web.Request) *web.Response {
 	}
 
 	return api.Created(created)
+}
+
+// Open creates an account and an organization that it owns.
+func Open(ctx context.Context, user *models.User, organizationName, slug string) error {
+	slug, err := models.OrganizationSlug(ctx, slug)
+	if err != nil {
+		return err
+	}
+	organization := models.Organization{Name: organizationName, Slug: slug}
+	if err := model.Create(ctx, &organization); err != nil {
+		return err
+	}
+	user.CurrentOrganizationID = &organization.ID
+	if err := model.Create(ctx, user); err != nil {
+		return err
+	}
+	now := date.Now(ctx)
+
+	return model.Create(ctx, &models.Membership{OrganizationID: organization.ID, UserID: user.ID, Role: models.Owner, JoinedAt: &now})
 }
 
 func Login(r *web.Request) *web.Response {

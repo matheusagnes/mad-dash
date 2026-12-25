@@ -36,6 +36,9 @@ The rewrite of `../backend` (PHP), in progress. Plan and reasons:
 - `tenant/`: the only door to the rows of an organization.
 - `permissions/`: what a member may do with each data source and collection.
   `rowaccess/`: whether they may read all of its rows.
+- `oidc/`: signing in at the provider of the whole installation.
+- `scim/`: the protocol of the identity providers. `directory/`: what one of them may do to
+  the people of an organization, and the only way it changes them.
 - `sources/`: the only door to the databases of the customers. It applies the limits, the
   SQL and network guards, and the history.
 - `mails/`, `resources/views/mails/`: the emails. `smtp/` delivers them.

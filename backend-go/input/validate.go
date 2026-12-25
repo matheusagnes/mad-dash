@@ -199,7 +199,7 @@ func (a attribute) passes(rule Rule, value any, present bool) bool {
 	case "email":
 		text, ok := value.(string)
 
-		return ok && isEmail(text)
+		return ok && IsEmail(text)
 	case "min", "max", "size", "between":
 		return a.compareSize(rule, value)
 	case "file":
@@ -442,8 +442,8 @@ func looselyEqual(a, b string) bool {
 	return m.Cmp(n) == 0
 }
 
-// isEmail follows the RFC as PHP's validator does: a domain needs no dot.
-func isEmail(text string) bool {
+// IsEmail follows the RFC as PHP's validator does: a domain needs no dot.
+func IsEmail(text string) bool {
 	at := strings.LastIndexByte(text, '@')
 	if at < 1 || strings.ContainsAny(text, "\r\n") || !utf8.ValidString(text) {
 		return false

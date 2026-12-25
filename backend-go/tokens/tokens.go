@@ -74,6 +74,13 @@ func Revoke(r *web.Request) error {
 	return model.Delete(r, token)
 }
 
+// RevokeAll ends every session of a person.
+func RevokeAll(ctx context.Context, user int64) error {
+	_, err := model.Query[models.AccessToken]().WhereEq("tokenable_id", user).Delete(ctx)
+
+	return err
+}
+
 func find(r *web.Request) (*models.AccessToken, error) {
 	id, secret, numbered := strings.Cut(r.BearerToken(), "|")
 	query := model.Query[models.AccessToken]()

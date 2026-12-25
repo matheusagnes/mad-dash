@@ -18,6 +18,19 @@ auditor writes down.
 > in, so a mistyped certificate cannot lock you out of the screen that holds
 > the certificate field. See [Escape hatches](#9-escape-hatches).
 
+### OIDC: what an address gives
+
+The provider in `MD_OIDC_ISSUER` answers for the whole installation: whoever it says owns
+an address signs in to the account of that address. So use a provider where people cannot
+choose any address they like. An `email_verified` that is not true is refused; a provider
+that does not send it is trusted to have checked.
+
+Signing up with a password does not check the address. For that reason, the first time the
+provider confirms the address of an existing account, its password and its sessions stop
+working: somebody else could have created it. The person signs in through the provider from
+then on. An administrator of the server can give them a password again
+([Escape hatches](#9-escape-hatches)), and that one stays.
+
 ---
 
 ## 1. What you paste where
@@ -201,6 +214,19 @@ The rules, in order:
 The Settings › SSO member table shows the source of every membership, which is
 how you answer "why does this person have editor?".
 
+### Which accounts a directory may change
+
+An account is one for the whole installation, and a directory answers for one
+organization. So:
+
+- `POST /Users` with the address of somebody who already has an account in another
+  organization is refused with `409 uniqueness`. Whoever made that account knows its
+  password, and may not be the owner of the address. Invite the person: once they
+  accept, the directory can put them in groups and take their access away.
+- The name and the address of an account only follow the directory that created it, and
+  only while no other organization has the person. Otherwise a new name is ignored and a
+  new address is refused with `400 mutability`.
+
 ---
 
 ## 6. Deprovisioning
@@ -209,19 +235,20 @@ how you answer "why does this person have editor?".
 
 - stamp the **membership** as deprovisioned, so `roleIn()` answers null and
   every organization-scoped route stops resolving;
-- **delete every API token** the person holds — the studio tab they left open
-  stops working on its next request, not at the end of some TTL;
-- delete their server-side sessions;
+- take away the permissions given to the person and their place in access groups, which
+  do not come back with a reactivation;
 - set the account-wide deactivation flag once no live membership is left
-  anywhere, so password login and any SSO callback refuse them too.
+  anywhere, so password login and any SSO callback refuse them too, and **delete every
+  API token** they hold. A person who still works in another organization stays signed in
+  there, and only there.
 
 They **never** touch what the person created. Dashboards, models, collections,
 subscriptions and saved questions belong to the ORGANIZATION and survive
 untouched — HR closing a payroll record is not a reason for a quarterly report
 to disappear. `ScimProvisioningTest` pins exactly that.
 
-Reactivating (`PATCH {"active": true}`) restores the membership. The revoked
-credentials are not restored — the person signs in again.
+Reactivating (`PATCH {"active": true}`) restores the membership. A `PUT` without `active`
+does not. The revoked credentials are not restored — the person signs in again.
 
 **The one refusal:** the last live **owner** of an organization cannot be
 deprovisioned (`400 mutability`). A directory that deactivates every account
@@ -255,7 +282,8 @@ would otherwise leave a workspace nobody can administer.
   `co`, `sw`, `ew`, `pr`.
 - `PATCH` in all three shapes real clients send: `{op, path, value}`,
   `{op, value: {...}}` (Entra sends no path), and
-  `members[value eq "…"]` value paths for group membership.
+  `members[value eq "…"]` value paths for group membership. The paths Entra sends by
+  default, such as `emails[type eq "work"].value`, work too.
 - Bearer-token auth, per organization, hashed at rest, revocable.
 
 ### Deliberately not implemented
@@ -267,7 +295,7 @@ would otherwise leave a workspace nobody can administer.
 | Complex filters (`and`, `or`, `not`, grouping, value paths in `filter`) | Answered with `400 invalidFilter`. A filter evaluated *wrongly* during a deprovisioning sync deactivates the wrong people; refusing is the safe failure. |
 | `changePassword` | mad-dash never holds a password for a federated identity. |
 | `/Me` | Not part of a provisioning flow. |
-| Enterprise User extension | mad-dash stores no manager, department or cost centre. |
+| Enterprise User extension | mad-dash stores no manager, department or cost centre. Those attributes are accepted and ignored. |
 | SCIM **import** (reading users out of mad-dash into the IdP) | The endpoints exist and work; Okta's "Import Users" flow additionally expects sorting and complex filters, so leave import off. |
 
 ### Documented deviation
@@ -343,6 +371,13 @@ caller, and exactly the ones SAML deployments get wrong.
 
    The command only ever **removes** a way in — it cannot create a login or
    change a role.
+
+   Whoever has no password that works, because they lost it or because they always
+   came through the provider, gets a new one there too:
+
+   ```bash
+   laravel mad-dash:password ana@example.com
+   ```
 3. **The last owner cannot be deprovisioned**, by SCIM or by anything else.
 
 `SsoAdminTest` pins 1 and 2; `ScimProvisioningTest` pins 3.
