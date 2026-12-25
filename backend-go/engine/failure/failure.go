@@ -19,6 +19,7 @@ const (
 	InvalidParams     = "params.invalid"
 	Forbidden         = "auth.forbidden"
 	SQLForbidden      = "sql.forbidden"
+	InvalidDatasource = "datasource.invalid"
 )
 
 type Error struct {
