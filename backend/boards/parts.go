@@ -51,16 +51,23 @@ func PartsOf(ctx context.Context, cards ...string) (customers.Parts, error) {
 			if found[i].DatasetID != nil {
 				own = append(own, *found[i].DatasetID)
 			}
-			read, err := Reads(&found[i])
+			spec, err := specOf(found[i].Kind, found[i].Spec)
 			if err != nil {
 				continue // nobody can draw it
 			}
-			for _, source := range read {
-				switch {
-				case source.Model != "":
+			others := []string{}
+			for _, line := range spec.Display.Style.Goals {
+				others = append(others, line.Card)
+			}
+			for _, source := range spec.Sources() {
+				others = append(others, source.Widget)
+				if source.Model != "" {
 					parts.Models = append(parts.Models, source.Model)
-				case source.Widget != "" && !slices.Contains(parts.Cards, source.Widget) && !slices.Contains(waiting, source.Widget):
-					waiting = append(waiting, source.Widget)
+				}
+			}
+			for _, ulid := range others {
+				if ulid != "" && !slices.Contains(parts.Cards, ulid) && !slices.Contains(waiting, ulid) {
+					waiting = append(waiting, ulid)
 				}
 			}
 		}

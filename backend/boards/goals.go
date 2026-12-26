@@ -205,7 +205,9 @@ func (d *drawer) beside(ctx context.Context, ulid string) (*Card, *Request, erro
 		request := *d.request
 		request.Table = nil
 		card, err := d.document.Card(ctx, ulid)
-		if err != nil || !isStudio {
+		// What a visitor may open was decided for the whole dashboard. A member may not see all of
+		// it, and the people of a customer are members.
+		if err != nil || !isStudio && !tenant.External(ctx) {
 			return card, &request, err
 		}
 		may, err := permissions.Of(ctx)
