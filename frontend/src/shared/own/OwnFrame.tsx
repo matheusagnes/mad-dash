@@ -92,10 +92,6 @@ function Running({
   }, [told]);
 
   useEffect(() => {
-    if (port.current) frame.current?.contentWindow?.postMessage({ theme: told.theme }, '*');
-  }, [told.theme]);
-
-  useEffect(() => {
     const change = () => setLook({ theme: themeOf(), colors: frameColors() });
     const watcher = new MutationObserver(change);
     watcher.observe(document.documentElement, {
@@ -146,10 +142,7 @@ function Running({
       else filter?.(data.filter, valueOf(data.value));
     };
     // Its origin has no name to say here.
-    const { told: first } = now.current;
-    frame.current?.contentWindow?.postMessage({ code, state: first, theme: first.theme }, '*', [
-      port2,
-    ]);
+    frame.current?.contentWindow?.postMessage({ code, state: now.current.told }, '*', [port2]);
   };
 
   return (

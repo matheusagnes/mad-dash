@@ -132,7 +132,7 @@
         const dress = () => {
           const root = document.documentElement;
           root.lang = state.language;
-          root.style.colorScheme = state.theme;
+          root.style.setProperty('--theme', state.theme);
           for (const [name, color] of Object.entries(state.colors))
             root.style.setProperty(name, color);
         };
@@ -176,7 +176,9 @@
           );
           write(
             '<!doctype html><html><head><style>html,body{margin:0;height:100%;color:var(--ink);' +
-              'font:14px system-ui,sans-serif;background:transparent}*{box-sizing:border-box}</style>',
+              'font:14px system-ui,sans-serif;background:transparent}*{box-sizing:border-box}' +
+              // With the theme on the whole page, the browser paints a background behind the card.
+              'html{scrollbar-color:var(--line) transparent}body{color-scheme:var(--theme)}</style>',
           );
           dress();
           write('<body>' + data.code);

@@ -365,6 +365,9 @@ test('the code of a card reaches nothing but its own data', async ({ page, baseU
       expect(await good.getAttribute('sandbox')).toBe('allow-scripts');
       await expect(inside('good').getByText(/^drawn in (light|dark)$/)).toBeVisible();
       await expect(inside('reads').getByText('read 0')).toBeVisible();
+      // A page that says it is dark, in a frame that does not, has a background that covers the card.
+      for (const frame of [whole.frameLocator('iframe[title="good"]'), inside('good')])
+        await expect(frame.locator('html')).toHaveCSS('color-scheme', 'normal');
       // The card that went away is told to whoever reads, and the page stays.
       await expect(whole.getByText('This card stopped answering.').first()).toBeVisible({
         timeout: 20_000,
