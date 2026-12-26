@@ -176,6 +176,8 @@ func unreadable(what string, board *models.Dashboard, err error) error {
 	return fmt.Errorf("the %s of the dashboard %d: %v", what, board.ID, err)
 }
 
+var errNotPlaced = api.Fail(http.StatusNotFound, api.ResourceNotFound, "The widget is not part of the published dashboard version.")
+
 // Card finds a widget of the document. A widget that was deleted after a version was
 // published is still in it.
 func (d *Document) Card(ctx context.Context, ulid string) (*Card, error) {
@@ -195,7 +197,7 @@ func (d *Document) Card(ctx context.Context, ulid string) (*Card, error) {
 
 	frozen := d.version.Widgets[ulid]
 	if frozen == nil {
-		return nil, api.Fail(http.StatusNotFound, api.ResourceNotFound, "The widget is not part of the published dashboard version.")
+		return nil, errNotPlaced
 	}
 	w, err := tenant.WithTrash[models.Widget](ctx).WhereEq("ulid", ulid).First(ctx)
 	if err != nil {

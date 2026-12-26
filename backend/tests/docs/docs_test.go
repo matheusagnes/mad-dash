@@ -29,6 +29,7 @@ var (
 var outside = []string{
 	"MD_IMAGE", "MD_VERSION", "MD_HTTP_PORT", "MD_MEMORY", "MD_WORKER_REPLICAS", "MD_INSTALL_DIR",
 	"MD_DEMO_IMAGE", "MD_DEMO_PORT", "MD_API_PROXY_TARGET",
+	"MD_LAKE_IMAGE", "MD_LAKE_MEMORY", "MD_LAKE_DISK_MB",
 }
 
 // images have the shape of a command.

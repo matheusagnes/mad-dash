@@ -5,6 +5,8 @@
 {{template "small" (__ "The published version, on :date." "date" .At)}}
 {{with .Filters}}{{template "small" (__ "Filters: :filters" "filters" .)}}{{end}}
 
+{{with .Summary}}{{template "summary" .}}{{end}}
+
 {{with .Insights}}
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:16px 0 0;border-radius:8px;border:1px solid #e5e7eb;background:#f9fafb;">
     <tr>
@@ -27,12 +29,7 @@
 
 {{range .Tables}}{{template "table" .}}{{else}}{{template "small" (__ "This dashboard has no analyses.")}}{{end}}
 
-{{with .Files}}
-<p style="margin:16px 0 0;">{{__ "Attached:"}} {{range $i, $file := .}}{{if $i}}, {{end}}<strong>{{$file.Name}}</strong>{{end}}</p>
-{{end}}
-{{range .Notes}}
-<p style="margin:12px 0 0;padding:10px 12px;border-radius:6px;background:#fffbeb;border:1px solid #fde68a;font:400 13px/1.5 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#78350f;">{{.}}</p>
-{{end}}
+{{template "files" .}}
 
 {{template "button" (list .URL (__ "Open the dashboard") .Brand)}}
 {{template "footer" (__ "You receive this because your address is in a subscription of this dashboard. It can be changed there, in Subscriptions.")}}

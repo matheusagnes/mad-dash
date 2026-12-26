@@ -12,6 +12,8 @@
  * does not survive.
  */
 
+import type { ReadAs } from '@/features/datasets/lib/readings';
+
 /**
  * The presentation intent of a column, on top of its storage type. Same
  * vocabulary as a dataset field (engine/model) — there is
@@ -30,6 +32,17 @@ export type SemanticType = (typeof SEMANTIC_TYPES)[number];
 
 /** Semantic types that only pair with a `number` column. */
 export const NUMERIC_SEMANTIC_TYPES: readonly SemanticType[] = ['currency', 'percent', 'quantity'];
+
+/** What the rows of a table are. */
+export const TABLE_KINDS = [
+  'person',
+  'product',
+  'transaction',
+  'event',
+  'place',
+  'reference',
+] as const;
+export type TableKind = (typeof TABLE_KINDS)[number];
 
 /** ISO 4217 subset the formatter offers. */
 export const CURRENCIES = ['BRL', 'USD', 'EUR'] as const;
@@ -124,6 +137,8 @@ export interface MetadataColumnRow {
   hidden: boolean;
   semanticType: SemanticType | null;
   formatOptions: FormatOptions | null;
+  /** Another type for the values, when the one of the column does not tell what they are. */
+  readAs?: ReadAs | null;
   fk: ForeignKeyTarget | null;
 }
 
@@ -137,6 +152,10 @@ export interface MetadataColumnsPayload {
     description: string | null;
     hidden: boolean;
     labelColumn: string | null;
+    internal: boolean;
+    library: boolean;
+    kind: TableKind | null;
+    owner: { ulid: string; name: string } | null;
   };
   columns: MetadataColumnRow[];
 }
@@ -163,6 +182,7 @@ export interface ColumnPatch {
   hidden?: boolean;
   semanticType?: SemanticType | null;
   formatOptions?: FormatOptions | null;
+  readAs?: ReadAs | null;
   fk?: { table: string; keyColumn: string; labelColumn?: string | null } | null;
 }
 
@@ -171,6 +191,10 @@ export interface TablePatch {
   description?: string | null;
   hidden?: boolean;
   labelColumn?: string | null;
+  internal?: boolean;
+  library?: boolean;
+  kind?: TableKind | null;
+  ownerUlid?: string | null;
 }
 
 export interface MetadataUpdate {

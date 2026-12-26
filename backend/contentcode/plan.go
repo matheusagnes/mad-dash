@@ -64,6 +64,7 @@ type item struct {
 var written = map[Kind][]string{
 	Collections: {"collection", "name", "description", "color", "parent", "official", "restricted"},
 	Themes:      {"name", "look"},
+	Maps:        {"name", "drawing"},
 	Snippets:    {"name", "description", "collection", "sql"},
 	Glossary:    {"term", "definition"},
 	Timelines:   {"timeline", "name", "description", "icon", "color", "archived", "dashboard", "model", "events"},
@@ -144,6 +145,9 @@ func prepare(ctx context.Context, may *permissions.Permissions, files modelcode.
 		return nil, err
 	}
 	if err := compare(w, w.themes, func(it item, now *models.Theme) (*models.Theme, error) { return readTheme(ctx, it, now) }); err != nil {
+		return nil, err
+	}
+	if err := compare(w, w.maps, func(it item, now *models.RegionMap) (*models.RegionMap, error) { return w.readMap(ctx, it, now) }); err != nil {
 		return nil, err
 	}
 	if err := w.compareModels(ctx); err != nil {
@@ -247,7 +251,7 @@ func (it *item) identify() {
 	value, _ := it.document.Get(identity)
 	key, _ := value.(string)
 	switch it.kind {
-	case Themes, Snippets, Glossary:
+	case Themes, Maps, Snippets, Glossary:
 		if key == "" {
 			it.err = refuse(fmt.Sprintf("%q is required.", identity), "field", identity)
 
@@ -272,6 +276,9 @@ func (w *work) name() {
 			ulid := fmt.Sprintf("%026d", n)
 			ulids[slug], slugs[ulid] = ulid, slug
 		}
+	}
+	for _, it := range w.items[Maps] {
+		place(w.slugs.Maps, w.ulids.Maps, ofMap+it.key)
 	}
 	for _, it := range w.items[Cards] {
 		place(w.slugs.Widgets, w.ulids.Widgets, it.key)

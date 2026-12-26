@@ -33,6 +33,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { useInsightActions } from '@/features/assistant/insights';
+import { SearchFieldPicker } from '../components/SearchFieldPicker';
 import { ModelMenu } from '@/features/history/SavedContentMenu';
 import { useDatasetSaveGuard } from '@/features/lineage/components/DatasetSaveGuard';
 import { LineagePanel } from '@/features/lineage/components/LineagePanel';
@@ -479,6 +480,7 @@ export function DatasetBuilderPage() {
             )
           )}
         </div>
+        {datasetQuery.data && <SearchFieldPicker dataset={datasetQuery.data} />}
       </header>
 
       {clientIssues.length > 0 && (

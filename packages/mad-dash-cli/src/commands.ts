@@ -24,7 +24,7 @@ const HELP = `mad-dash: content as files, reports and the public API
   mad-dash propose -m TEXT            send the content to a new branch of the repository
       --branch NAME
   mad-dash report dashboard|card ULID make a file and save it
-      --format pdf|xlsx|csv|html|json, of a card
+      --format pdf|xlsx|csv|html|ods|rtf|xls|json, of a card
       --param NAME=VALUE              the value of a filter, as many times as needed
       --out FILE
   mad-dash api METHOD PATH [JSON]     ask anything to the public API, such as: api GET /dashboards

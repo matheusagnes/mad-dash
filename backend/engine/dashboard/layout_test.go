@@ -328,6 +328,9 @@ func TestACardWritesOnlyWhereItSays(t *testing.T) {
 			t.Errorf("%s: accepted", name)
 		}
 	}
+	if _, err := parseLayout(t, `{"form":"document","items":[{"kind":"text","id":"w","variant":"action","write":"`+first+`"}]}`); err == nil {
+		t.Error("a document writes")
+	}
 	if layout, err := parse(`"variant":"text","text":"x","write":"` + first + `"`); err != nil || len(layout.Writes()) != 0 {
 		t.Errorf("a text writes in %v: %v", layout.Writes(), err)
 	}
@@ -339,6 +342,11 @@ func TestACardWritesOnlyWhereItSays(t *testing.T) {
 	if note := layout.Items[0].Note; !slices.Equal(layout.Writes(), []string{first}) || note.Limits["place"] != "region" {
 		t.Fatalf("got %+v", note)
 	}
+	file := layout
+	file.WithoutWrites()
+	if file.PicturesOf(&layout); !slices.Equal(file.Writes(), []string{first}) {
+		t.Error("what writes is lost when the texts come from a file")
+	}
 	seen, copied := layout, layout
 	seen.CloseWrites(func(string) bool { return false })
 	if note := seen.Items[0].Note; !note.Closed || note.Write != "" || note.Limits != nil || note.Heading != "" {
@@ -347,5 +355,100 @@ func TestACardWritesOnlyWhereItSays(t *testing.T) {
 	copied.WithoutWrites()
 	if len(copied.Items) != 0 || len(layout.Writes()) != 1 {
 		t.Errorf("got %+v, from %+v", copied.Items, layout.Items)
+	}
+}
+
+func TestADocumentIsOneColumnInItsOwnOrder(t *testing.T) {
+	layout, err := parseLayout(t, `{"form":"document","tabs":[{"id":"a","title":"A"}],"items":[
+		{"kind":"text","id":"t1","text":"`+strings.Repeat("é", 5000)+`","x":3,"y":9,"w":2,"h":2,"tabId":"a"},
+		{"widget":"`+first+`","x":6,"y":0,"w":6,"h":5},
+		{"kind":"text","id":"t2","text":"End","y":1,"h":1}]}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(layout.Tabs) != 0 || len([]rune(layout.Items[0].Text)) != 5000 {
+		t.Errorf("it has %d tabs, and a text of %d", len(layout.Tabs), len([]rune(layout.Items[0].Text)))
+	}
+	layout.Append(second)
+	places := ""
+	for _, item := range layout.Items {
+		places += fmt.Sprint(item.X, item.Y, item.W, item.H, item.TabID, "|")
+	}
+	if want := "0 0 12 2|0 2 12 5|0 7 12 1|0 8 12 4|"; places != want {
+		t.Errorf("got %q, want %q", places, want)
+	}
+	cards := make([]string, dashboard.MaxItems+1)
+	for i := range cards {
+		cards[i] = fmt.Sprintf(`{"widget":"01maq91dv3qtzvje5ax84x%04d"}`, i)
+	}
+	if _, err := parseLayout(t, `{"form":"document","items":[`+strings.Join(cards, ",")+`]}`); err == nil {
+		t.Error("it has more cards than a dashboard")
+	}
+}
+
+func TestTheQuestionsOfTheTexts(t *testing.T) {
+	written := `{"items":[{"widget":"` + first + `","bindings":{"uf":{"target":"ignore"}}},
+		{"kind":"text","id":"t","variant":"callout","title":"{{ sales.s1.max }}","text":"{{sales.s1.total}} {{sales.s1.total}} {{uf}} {{ghost.s1.total}}"}],
+		"figures":[%s]}`
+	layout, err := parseLayout(t, fmt.Sprintf(written, `{"key":"sales","widget":"`+strings.ToUpper(second)+`","bindings":{"uf":{"target":"param","param":"state"}}},{"key":"idle","widget":"`+first+`"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(layout.Figures) != 1 || layout.Figures[0].Widget != second {
+		t.Fatalf("got %+v, and no text names the other one", layout.Figures)
+	}
+	if got := layout.Cited(); !reflect.DeepEqual(got, map[string][]string{"sales": {"s1.max", "s1.total"}, "ghost": {"s1.total"}}) {
+		t.Errorf("the texts tell %v", got)
+	}
+	// Whoever checks the access asks for both, and only one is drawn.
+	if got, drawn := layout.Widgets(), layout.Cards(); len(got) != 2 || len(drawn) != 1 || drawn[0] != first {
+		t.Errorf("it reads %v and draws %v", got, drawn)
+	}
+	if got := layout.Bindings(second)["uf"].Param; got != "state" {
+		t.Errorf("the filter goes to %q", got)
+	}
+	other := layout.Showing(map[string]string{second: "copy"})
+	if other.Figures[0].Widget != "copy" || layout.Figures[0].Widget != second {
+		t.Error("the copy reads the question of the other one")
+	}
+	alone := layout
+	if !alone.Only(first) || len(alone.Widgets()) != 1 {
+		t.Errorf("one card by itself still reads %v", alone.Widgets())
+	}
+	if !layout.Remove(second) || len(layout.Widgets()) != 1 {
+		t.Errorf("a deleted question is still read: %v", layout.Widgets())
+	}
+
+	for name, figures := range map[string]string{
+		"without a widget": `{"key":"sales"}`, "with a dot": `{"key":"sales.s1","widget":"` + first + `"}`,
+		"twice the key":    `{"key":"sales","widget":"` + first + `"},{"key":"sales","widget":"` + second + `"}`,
+		"twice the widget": `{"key":"sales","widget":"` + first + `"},{"key":"ghost","widget":"` + first + `"}`,
+	} {
+		if _, err := parseLayout(t, fmt.Sprintf(written, figures)); err == nil {
+			t.Errorf("a figure %s was accepted", name)
+		}
+	}
+}
+
+func TestPicturesStayWhereTheyWereInADocument(t *testing.T) {
+	parse := func(items string) dashboard.Layout {
+		layout, err := parseLayout(t, `{"form":"document","items":[`+items+`]}`)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return layout
+	}
+	note := func(id string) string { return `{"kind":"text","id":"` + id + `","text":"x","h":1}` }
+	picture := `{"kind":"text","id":"p","variant":"image","picture":"` + first + `","text":"x","h":3}`
+	before := parse(note("a") + "," + picture + "," + note("b"))
+	after := parse(note("a") + "," + note("new") + "," + note("b"))
+	after.PicturesOf(&before)
+	order := ""
+	for _, item := range after.Items {
+		order += fmt.Sprint(item.ID, item.Y, " ")
+	}
+	if want := "a0 p1 new4 b5 "; order != want {
+		t.Errorf("got %q, want %q", order, want)
 	}
 }

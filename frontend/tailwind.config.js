@@ -9,6 +9,7 @@ export default {
     './index.html',
     './src/app/**/*.{ts,tsx}',
     './src/features/**/*.{ts,tsx}',
+    './src/inside/**/*.{ts,tsx}',
     './src/lib/**/*.{ts,tsx}',
     './src/shared/ui/**/*.{ts,tsx}',
     './src/shared/bridge/**/*.{ts,tsx}',

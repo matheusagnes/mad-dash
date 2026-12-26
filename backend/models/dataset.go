@@ -27,6 +27,7 @@ type Dataset struct {
 	Version         int64      `json:"-"`
 	Status          string     `json:"-"`
 	Materialization *string    `json:"-"` // JSON
+	SearchField     *string    `json:"-"` // whose values the search of the studio finds, nil for none
 	CreatedBy       *int64     `json:"-"`
 	OwnerID         *int64     `json:"-"` // who answers for it
 	CreatedAt       time.Time  `json:"-"`

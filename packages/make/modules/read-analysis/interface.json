@@ -1,0 +1,24 @@
+[
+  {
+    "name": "block",
+    "label": "Numbers",
+    "type": "collection"
+  },
+  {
+    "name": "widget",
+    "label": "Analysis",
+    "type": "collection",
+    "spec": [
+      {
+        "name": "ulid",
+        "label": "ID",
+        "type": "text"
+      },
+      {
+        "name": "name",
+        "label": "Name",
+        "type": "text"
+      }
+    ]
+  }
+]

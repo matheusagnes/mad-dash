@@ -1,9 +1,12 @@
 package kit_test
 
 import (
+	"database/sql"
 	"encoding/json/v2"
 	"strings"
 	"testing"
+
+	_ "modernc.org/sqlite"
 
 	"app/engine/kit"
 	"app/engine/model"
@@ -58,10 +61,47 @@ func TestEveryKitCanBeSaved(t *testing.T) {
 			if !strings.Contains(notes.Definition, `Incluir solo STATUS = "\"open\"".`) || notes.Source != "ERP" {
 				t.Errorf("%s, %s: the notes are %+v", name, card.Name, notes)
 			}
-			if paid := strings.Contains(query.SQL, " > "); paid != (name == kit.Receivables) {
+			if paid := strings.Contains(query.SQL, " > "); name != kit.Cash && paid != (name == kit.Receivables || name == kit.Payables) {
 				t.Errorf("%s, %s: %s", name, card.Name, query.SQL)
 			}
 		}
+	}
+}
+
+// What goes out is written below zero, and people read it without the sign.
+func TestCashIsWhatComesInAndWhatGoesOut(t *testing.T) {
+	plan, err := kit.New(orders(), kit.Choices{Kit: kit.Cash, Date: "at", Value: "total", Group: "region", Currency: "BRL", Labels: kit.Labels{In: "Came in", Out: "Went out"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := sqlgen.Accept(plan.Definition, "sqlite")
+	if err != nil {
+		t.Fatal(err)
+	}
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	if _, err := db.Exec("CREATE TABLE orders (at DATE, total NUMERIC, region TEXT, status TEXT); " +
+		"INSERT INTO orders VALUES ('2026-01-05', 100, 'sales', ''), ('2026-01-20', -30, 'rent', ''), ('2026-01-21', -12.5, 'tax', ''), ('2026-01-22', NULL, 'tax', '')"); err != nil {
+		t.Fatal(err)
+	}
+	query, err := sqlgen.Build(m, *plan.Cards[0].Spec.Query, "sqlite", sqlgen.Options{Rows: sqlgen.EveryRow})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var in, out, left float64
+	if err := db.QueryRow(query.SQL, query.Args...).Scan(&in, &out, &left); err != nil || in != 100 || out != 42.5 || left != 57.5 {
+		t.Error(in, out, left, err)
+	}
+	notes := plan.Cards[1].Spec.Display.Style.ReaderNotes.Definition
+	if !strings.Contains(notes, "Came in: sum of the values of TOTAL above zero.") || !strings.Contains(notes, "Went out: sum of the values of TOTAL below zero, shown without the sign.") {
+		t.Error(notes)
+	}
+	if notes := plan.Cards[3].Spec.Display.Style.ReaderNotes.Definition; !strings.Contains(notes, "up to 24 months") {
+		t.Error(notes)
 	}
 }
 

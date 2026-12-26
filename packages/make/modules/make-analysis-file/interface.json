@@ -1,0 +1,27 @@
+[
+  {
+    "name": "ulid",
+    "label": "ID of the file",
+    "type": "text"
+  },
+  {
+    "name": "name",
+    "label": "Name",
+    "type": "text"
+  },
+  {
+    "name": "format",
+    "label": "Format",
+    "type": "text"
+  },
+  {
+    "name": "status",
+    "label": "Status",
+    "type": "text"
+  },
+  {
+    "name": "expiresAt",
+    "label": "Kept until",
+    "type": "date"
+  }
+]

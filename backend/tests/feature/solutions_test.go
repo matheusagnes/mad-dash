@@ -244,6 +244,18 @@ func TestASolutionWorksInAnotherOrganization(t *testing.T) {
 	}
 }
 
+func TestTheBarOfTheFiltersGoesInAPackage(t *testing.T) {
+	s := agency(t)
+	layout := showing(s.chart)
+	layout["width"], layout["filterBar"], layout["manualFilters"] = "fixed", "side", true
+	s.client.WithToken(s.agency.Token).PatchJSON(s.main, map[string]any{"layout": layout}).AssertOK()
+	made := s.install(s.export())
+	board := s.client.WithToken(s.customer.Token).Get(dashboards + "/" + made.Data.Dashboards[0].ULID).AssertOK().Body
+	for _, want := range []string{`"width":"fixed"`, `"filterBar":"side"`, `"manualFilters":true`} {
+		contains(t, board, want)
+	}
+}
+
 func TestTheNextVersionOfASolution(t *testing.T) {
 	s := agency(t)
 	first := s.export()

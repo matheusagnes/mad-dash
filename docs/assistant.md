@@ -124,6 +124,36 @@ An `editor` or above, 20 messages each minute. Every tool runs as the person who
 signed in, through the same handler as the HTTP route, so what they may not do there they
 may not do here. A tool that the role does not allow is not offered to the model.
 
+## Asking from another program
+
+`POST /api/v1/ai/ask` takes a `question` and gives the whole answer at once:
+
+```bash
+curl -s --max-time 600 "$API/ai/ask" -H "$KEY" -H 'Content-Type: application/json' \
+  -d '{ "question": "How much did we sell yesterday?" }'
+```
+
+```json
+{ "data": {
+  "answer": "You sold **R$ 1,204.00** yesterday.",
+  "conversationId": "019b…",
+  "steps": [{ "tool": "run_sql", "input": {}, "output": {} }]
+} }
+```
+
+- Send `conversationId` to go on with a conversation. It is only of the key, or of the person, that
+  began it.
+- `steps` are the [tools](mcp.md) that the model used and what they gave, for a program that wants to
+  show the rows or check the number.
+- **It only reads.** The model has no tool that creates, changes, shares or deletes, because nobody is
+  there to approve. That is done in the studio, or by the program itself with the rest of the API.
+- An [API key](api-keys.md) needs the role of `editor` and `assistant:write`. It asks with the account of
+  the organization, once **People without an account of their own use this one** is on, and counts in the
+  limits of the month. Access and row rules are the ones of the key.
+- An answer may take minutes, and a proxy may give up before. Closing the request stops the model.
+
+An agent that thinks by itself does not need this: it uses the tools through the [MCP Gateway](mcp.md).
+
 ## What it can do
 
 The tools are the ones of the [MCP Gateway](mcp.md), and three more that agents from

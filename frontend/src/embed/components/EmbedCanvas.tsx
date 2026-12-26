@@ -12,7 +12,7 @@
 //
 // Draws the items of ONE tab (widget cells and markdown text cards); tab
 // selection lives in EmbedApp above it.
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { hasNoRows } from '@/shared/blocks/card-style';
 import { StaticGrid } from '@/shared/layout/StaticGrid';
@@ -31,7 +31,10 @@ interface Props {
 }
 
 export function EmbedCanvas({ doc, tabId }: Props) {
-  const { t } = useTranslation('embed');
+  const { t, i18n } = useTranslation('embed');
+  const filterValues = useEmbedStore((s) => s.filterValues);
+  const tellFigures = useEmbedStore((s) => s.tellFigures);
+  useEffect(() => void tellFigures(i18n.language), [doc, filterValues, i18n.language, tellFigures]);
   // ⚠️ the measured element must exist on EVERY render (empty tab included):
   // the ResizeObserver attaches on mount, so a ref that is null then would
   // never observe anything and the grid would stay stuck at the initial width.
@@ -42,7 +45,12 @@ export function EmbedCanvas({ doc, tabId }: Props) {
         const cell = s.cells[widget];
         // Without the card, nobody could change the filter that emptied it.
         const holds = s.dashboard?.filters.some((def) => def.in === widget);
-        return style?.hideEmpty && !holds && cell?.status !== 'error' && hasNoRows(cell?.meta, cell?.reading);
+        return (
+          style?.hideEmpty &&
+          !holds &&
+          cell?.status !== 'error' &&
+          hasNoRows(cell?.meta, cell?.reading)
+        );
       })
       .map((item) => item.widget)
       .join(),
@@ -72,6 +80,7 @@ export function EmbedCanvas({ doc, tabId }: Props) {
           cells={cells}
           keyOf={itemKey}
           columns={layout.breakpoint === 'sm' ? undefined : columns}
+          isDocument={layout.isDocument}
         >
           {(item) =>
             isTextItem(item) ? <EmbedTextCell item={item} /> : <EmbedWidgetCell item={item} />
