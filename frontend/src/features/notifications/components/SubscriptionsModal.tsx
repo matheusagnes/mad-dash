@@ -36,26 +36,21 @@ import {
   useUpdateSubscription,
 } from '../queries';
 import {
-  SCHEDULE_KINDS,
   SUBSCRIPTION_MODES,
   type AttachmentFormat,
   type DashboardSubscription,
-  type ScheduleKind,
   type SubscriptionMode,
   type SubscriptionPayload,
 } from '../types';
 import { AttachmentPicker } from './AttachmentPicker';
 import { ChannelPicker } from './ChannelPicker';
 import { RecipientsInput } from './RecipientsInput';
+import { ScheduleFields } from './ScheduleFields';
+import { type Schedule, schedulePayload, scheduleOf } from '../schedule';
 import { SubscriptionDeliveryStatus } from './SubscriptionDeliveryStatus';
 import { SubscriptionFilters } from './SubscriptionFilters';
 
 const MAX_RECIPIENTS = 20;
-
-/** A shorter month uses its last day. */
-const MONTH_DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
-const HOURS = Array.from({ length: 24 }, (_, i) => i);
-const WEEKDAYS = [0, 1, 2, 3, 4, 5, 6];
 
 const inputCls =
   'h-8 rounded-md border border-input bg-background px-2 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
@@ -66,7 +61,7 @@ interface Props {
   dashboardUlid: string;
 }
 
-interface FormState {
+interface FormState extends Schedule {
   customer: string;
   mode: SubscriptionMode;
   drill: boolean;
@@ -78,20 +73,7 @@ interface FormState {
   onlyWithRows: boolean;
   subject: string;
   replyTo: string;
-  scheduleKind: ScheduleKind;
-  hour: number;
-  weekday: number;
-  monthday: number;
-  timezone: string;
   enabled: boolean;
-}
-
-function browserTimezone(): string {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-  } catch {
-    return 'UTC';
-  }
 }
 
 function seed(subscription: DashboardSubscription | null): FormState {
@@ -107,11 +89,7 @@ function seed(subscription: DashboardSubscription | null): FormState {
     onlyWithRows: subscription?.onlyWithRows ?? false,
     subject: subscription?.subject ?? '',
     replyTo: subscription?.replyTo ?? '',
-    scheduleKind: subscription?.scheduleKind ?? 'daily',
-    hour: subscription?.hour ?? 8,
-    weekday: subscription?.weekday ?? 1,
-    monthday: subscription?.monthday ?? 1,
-    timezone: subscription?.timezone ?? browserTimezone(),
+    ...scheduleOf(subscription),
     enabled: subscription?.enabled ?? true,
   };
 }
@@ -131,12 +109,7 @@ function toPayload(form: FormState, perCustomer: boolean): SubscriptionPayload {
     onlyWithRows: form.onlyWithRows,
     subject: form.subject.trim() || null,
     replyTo: form.replyTo.trim() || null,
-    scheduleKind: form.scheduleKind,
-    hour: form.hour,
-    // Only the part that belongs to the kind is sent; the server nulls the rest.
-    weekday: form.scheduleKind === 'weekly' ? form.weekday : null,
-    monthday: form.scheduleKind === 'monthly' ? form.monthday : null,
-    timezone: form.timezone,
+    ...schedulePayload(form),
     enabled: form.enabled,
   };
 }
@@ -228,16 +201,14 @@ export function SubscriptionsModal({ open, onOpenChange, dashboardUlid }: Props)
   const remove = (subscription: DashboardSubscription) => {
     deleteMutation.mutate(subscription.ulid, {
       onSuccess: () => toast.success(t('subscriptions.deleted')),
-      onError: (error) =>
-        toast.error(errorText(error, t('errors.saveFailed'))),
+      onError: (error) => toast.error(errorText(error, t('errors.saveFailed'))),
     });
   };
 
   const sendNow = (subscription: DashboardSubscription) => {
     sendMutation.mutate(subscription.ulid, {
       onSuccess: () => toast.success(t('subscriptions.sending')),
-      onError: (error) =>
-        toast.error(errorText(error, t('errors.saveFailed'))),
+      onError: (error) => toast.error(errorText(error, t('errors.saveFailed'))),
     });
   };
 
@@ -513,102 +484,11 @@ export function SubscriptionsModal({ open, onOpenChange, dashboardUlid }: Props)
                 </div>
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-1">
-                  <Label htmlFor="subscription-kind" className="text-xs">
-                    {t('schedule.kindLabel')}
-                  </Label>
-                  <select
-                    id="subscription-kind"
-                    className={`${inputCls} w-full`}
-                    value={form.scheduleKind}
-                    onChange={(e) =>
-                      setForm((f) => ({ ...f, scheduleKind: e.target.value as ScheduleKind }))
-                    }
-                  >
-                    {SCHEDULE_KINDS.map((kind) => (
-                      <option key={kind} value={kind}>
-                        {t(`schedule.kind.${kind}`)}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {form.scheduleKind !== 'hourly' && (
-                  <div className="space-y-1">
-                    <Label htmlFor="subscription-hour" className="text-xs">
-                      {t('schedule.hourLabel')}
-                    </Label>
-                    <select
-                      id="subscription-hour"
-                      className={`${inputCls} w-full`}
-                      value={form.hour}
-                      onChange={(e) => setForm((f) => ({ ...f, hour: Number(e.target.value) }))}
-                    >
-                      {HOURS.map((hour) => (
-                        <option key={hour} value={hour}>
-                          {String(hour).padStart(2, '0')}:00
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-
-                {form.scheduleKind === 'weekly' && (
-                  <div className="space-y-1">
-                    <Label htmlFor="subscription-weekday" className="text-xs">
-                      {t('schedule.weekdayLabel')}
-                    </Label>
-                    <select
-                      id="subscription-weekday"
-                      className={`${inputCls} w-full`}
-                      value={form.weekday}
-                      onChange={(e) => setForm((f) => ({ ...f, weekday: Number(e.target.value) }))}
-                    >
-                      {WEEKDAYS.map((day) => (
-                        <option key={day} value={day}>
-                          {t(`weekday.${day}`)}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-
-                {form.scheduleKind === 'monthly' && (
-                  <div className="space-y-1">
-                    <Label htmlFor="subscription-monthday" className="text-xs">
-                      {t('schedule.monthdayLabel')}
-                    </Label>
-                    <select
-                      id="subscription-monthday"
-                      className={`${inputCls} w-full`}
-                      value={form.monthday}
-                      onChange={(e) => setForm((f) => ({ ...f, monthday: Number(e.target.value) }))}
-                    >
-                      {MONTH_DAYS.map((day) => (
-                        <option key={day} value={day}>
-                          {day}
-                        </option>
-                      ))}
-                    </select>
-                    {form.monthday > 28 && (
-                      <p className="text-xs text-muted-foreground">{t('schedule.shorterMonth')}</p>
-                    )}
-                  </div>
-                )}
-
-                <div className="space-y-1">
-                  <Label htmlFor="subscription-timezone" className="text-xs">
-                    {t('schedule.timezoneLabel')}
-                  </Label>
-                  <Input
-                    id="subscription-timezone"
-                    className="h-8 font-mono text-xs"
-                    value={form.timezone}
-                    onChange={(e) => setForm((f) => ({ ...f, timezone: e.target.value }))}
-                  />
-                </div>
-              </div>
+              <ScheduleFields
+                idPrefix="subscription"
+                value={form}
+                onChange={(changed) => setForm((f) => ({ ...f, ...changed }))}
+              />
 
               <label className="flex items-center gap-2 text-xs">
                 <Switch

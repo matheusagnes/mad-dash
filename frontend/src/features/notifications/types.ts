@@ -206,6 +206,53 @@ export interface AlertPreview {
     | 'data_age_truncated';
 }
 
+// ---- what a reader asked for themselves -----------------------------------
+
+/** A dashboard that comes to the email of who asked, and to nobody else. */
+export interface Following {
+  attachments: AttachmentFormat[];
+  filters: Record<string, string>;
+  onlyWithRows: boolean;
+  scheduleKind: ScheduleKind;
+  hour: number;
+  weekday: number | null;
+  monthday: number | null;
+  timezone: string;
+  enabled: boolean;
+  lastSentAt: string | null;
+  delivery: SubscriptionDelivery | null;
+}
+
+export type FollowingPayload = Omit<Following, 'lastSentAt' | 'delivery'>;
+
+export interface OwnAlert {
+  ulid: string;
+  widget: string;
+  widgetName: string;
+  metricPath: string;
+  operator: AlertOperator;
+  threshold: number;
+  aggregation: AlertAggregation;
+  cooldownMinutes: number;
+  enabled: boolean;
+  lastTriggeredAt: string | null;
+  evaluation: AlertEvaluation | null;
+}
+
+export type OwnAlertPayload = Pick<
+  OwnAlert,
+  'widget' | 'metricPath' | 'operator' | 'threshold' | 'aggregation' | 'cooldownMinutes'
+>;
+
+export interface Notices {
+  /** The only address that they go to. */
+  email: string;
+  subscription: Following | null;
+  alerts: OwnAlert[];
+  /** Of the files that the person may have with it. */
+  formats: AttachmentFormat[];
+}
+
 // ---- notification channels -------------------------------------------------
 
 export type ChannelType = 'email' | 'slack' | 'webhook';

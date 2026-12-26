@@ -11,13 +11,14 @@ import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DuplicateDialog } from '../components/DuplicateDialog';
 import { errorText } from '@/lib/error-text';
-import { useCurrentRole } from '@/features/organizations/queries';
+import { useCurrentRole, useReach } from '@/features/organizations/queries';
 import { useShortcutAction } from '@/features/shortcuts/useShortcuts';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { useOpenCustomer } from '@/features/customers/open-customer';
 import { ReaderChoice } from '@/features/customers/ReaderChoice';
 import { useSeenAs } from '@/features/customers/seen-as';
 import { PresentDialog } from '@/features/studies/PresentDialog';
+import { NoticesDialog } from '@/features/notifications/components/NoticesDialog';
 import { SubscriptionsModal } from '@/features/notifications/components/SubscriptionsModal';
 import { useSessionStore } from '@/features/auth/session-store';
 import { useDashboardPdf } from '@/features/exports/useDashboardPdf';
@@ -37,7 +38,7 @@ import { useAskedTheme } from '@/app/ui-store';
 import { TvDialog } from '@/features/tv/TvDialog';
 import { useCopy } from '@/lib/clipboard';
 import { readAddress, writeAddress } from '@/shared/filters/address';
-import { inBar } from '@/shared/filters/filters';
+import { defaultValueOf, inBar } from '@/shared/filters/filters';
 import { EmbedModal } from '../components/EmbedModal';
 import { FilterBar } from '../components/FilterBar';
 import { FullscreenWidget } from '../components/FullscreenWidget';
@@ -76,6 +77,7 @@ import type { LayoutItem, WidgetRenderResult } from '../types';
 export function DashboardViewPage() {
   const { role } = useCurrentRole();
   const { external } = useOpenCustomer();
+  const { inside } = useReach();
   const mayDownload = useMayDownload();
   const demo = useSessionStore((state) => state.user?.demo);
   const person = useSessionStore((state) => state.user?.ulid);
@@ -92,6 +94,8 @@ export function DashboardViewPage() {
   const [shareOpen, setShareOpen] = useState(false);
   const [embedOpen, setEmbedOpen] = useState(false);
   const [subscriptionsOpen, setSubscriptionsOpen] = useState(false);
+  /** Open, and the card that it starts from. */
+  const [noticesOf, setNoticesOf] = useState<{ card?: string } | null>(null);
   /** Read-only tab selection (null = the document's first/implicit tab). */
   const [activeTabId, setActiveTabId] = useState<string | null>(null);
   const [reader, setReader] = useSeenAs();
@@ -310,6 +314,22 @@ export function DashboardViewPage() {
   }
 
   const published = dashboard.publishedAt !== null;
+  const mayAsk = published && !demo && (inside === null || inside.includes('notices'));
+  /** The ones that have been drawn, which are the ones with a name. */
+  const drawnCards = () =>
+    allWidgetItems.flatMap(({ widget }) => {
+      const [drawn] = queryClient
+        .getQueriesData<WidgetRenderResult>({ queryKey: widgetKeys.renders(widget) })
+        .flatMap(([, data]) => data ?? []);
+      return drawn ? [{ ulid: widget, name: drawn.widget.name }] : [];
+    });
+  const chosenFilters = () =>
+    Object.fromEntries(
+      defs.flatMap((def) => {
+        const value = filterValues[def.key];
+        return value === undefined || value === defaultValueOf(def) ? [] : [[def.key, value]];
+      }),
+    );
 
   return (
     <div className={presenting || doc.width !== 'fixed' ? undefined : 'mx-auto max-w-6xl'}>
@@ -343,17 +363,19 @@ export function DashboardViewPage() {
             </h1>
             <div className="flex shrink-0 items-center gap-1">
               <VerifiedBadge type="dashboard" ulid={ulid} verification={dashboard.verification} />
-              <FavoriteStar
-                type="dashboard"
-                ulid={ulid}
-                name={dashboard.name}
-                favorite={Boolean(dashboard.favorite)}
-                always
-              />
+              {(inside === null || inside.includes('browse')) && (
+                <FavoriteStar
+                  type="dashboard"
+                  ulid={ulid}
+                  name={dashboard.name}
+                  favorite={Boolean(dashboard.favorite)}
+                  always
+                />
+              )}
             </div>
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-2">
-            {dashboard.perCustomer && (
+            {dashboard.perCustomer && inside === null && (
               <ReaderChoice
                 id="seen-as"
                 bare
@@ -370,7 +392,7 @@ export function DashboardViewPage() {
               canEdit={canEdit}
               canDistribute={!demo}
               canDownload={mayDownload}
-              hasVersions={!external}
+              hasVersions={!external && inside === null}
               template={hasCustomers ? (dashboard?.template ?? false) : undefined}
               onMakeTemplate={() =>
                 choose.mutate(true, {
@@ -388,9 +410,10 @@ export function DashboardViewPage() {
               onEmbed={() => setEmbedOpen(true)}
               onExportXlsx={() => void exportXlsx().catch(() => toast.error(t('exportFailed')))}
               onExportPdf={() => void pdf.start(filterValues)}
-              onPresent={start}
-              onTv={() => setTvOpen(true)}
-              onCopyAddress={() => void copyAddress()}
+              onPresent={inside === null ? start : undefined}
+              onTv={inside === null ? () => setTvOpen(true) : undefined}
+              onCopyAddress={inside === null ? () => void copyAddress() : undefined}
+              onNotices={mayAsk ? () => setNoticesOf({}) : undefined}
               onTell={canEdit && published && !demo ? () => setTelling(true) : undefined}
               onDuplicate={mayCreate ? () => setDuplicating(true) : undefined}
               onRefresh={() => void refresh()}
@@ -460,7 +483,17 @@ export function DashboardViewPage() {
           dashboardName={dashboard.name}
           item={fullscreenItem}
           filterDefs={defs}
+          onNotices={mayAsk ? () => setNoticesOf({ card: fullscreenItem.widget }) : undefined}
           onClose={closeExpand}
+        />
+      )}
+      {noticesOf && (
+        <NoticesDialog
+          dashboard={ulid}
+          cards={drawnCards()}
+          card={noticesOf.card}
+          filters={chosenFilters()}
+          onClose={() => setNoticesOf(null)}
         />
       )}
 
