@@ -36,7 +36,7 @@ var gone = map[string][]string{
 var news = map[string][]string{
 	"sign_ins": nil, "password_links": nil, "api_keys": nil, "second_factors": nil, "recovery_codes": nil, "social_accounts": nil, "passkeys": nil,
 	"member_attributes": nil, "data_source_hidden_columns": nil, "data_source_hidden_column_groups": nil, "audit_events": nil,
-	"content_versions": nil, "glossary_terms": nil, "themes": nil, "attachments": nil, "letterheads": nil, "closed_reports": nil, "metric_goals": nil, "goal_targets": nil, "metric_details": nil, "ai_member_usage": nil, "oauth_clients": nil, "oauth_grants": nil, "studies": nil,
+	"content_versions": nil, "glossary_terms": nil, "themes": nil, "attachments": nil, "letterheads": nil, "region_maps": nil, "closed_reports": nil, "metric_goals": nil, "goal_targets": nil, "metric_details": nil, "ai_member_usage": nil, "oauth_clients": nil, "oauth_grants": nil, "studies": nil,
 
 	"dashboard_subscriptions":     {"filters", "charts", "only_with_rows", "subject", "reply_to"},
 	"data_source_row_rules":       {"column_type", "attribute_name", "known_columns"},

@@ -450,9 +450,9 @@ var curated = regexp.MustCompile(`"internal":false,"kind":null,|"library":false,
 
 // more are the lists that have grown.
 var more = strings.NewReplacer(
-	"trend, stages, pie, waterfall, heatmap, calendar, map_br, radar, treemap, sunburst, sankey, boxplot, gantt.", "trend, stages.",
+	"trend, stages, pie, waterfall, heatmap, calendar, map_br, map_points, radar, treemap, sunburst, sankey, boxplot, gantt.", "trend, stages.",
 	"quantity, duration,", "quantity,", `"quantity","duration"`, `"quantity"`,
-	`"snippet","term","goal","letterhead"`, `"snippet"`, "snippet,term,goal,letterhead,", "snippet,",
+	`"snippet","term","goal","letterhead","region"`, `"snippet"`, "snippet,term,goal,letterhead,region,", "snippet,",
 	"get_glossary,list_goals,get_goal_progress,get_dataset_usage,list_versions,restore_version,", "", "list_customers,compare_customers,", "", "list_metrics,", "", "search_records,", "",
 )
 

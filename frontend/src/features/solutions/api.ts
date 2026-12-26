@@ -12,7 +12,7 @@ export interface SolutionPlan {
   canApply: boolean;
   reviewToken: string;
   entries: {
-    kind: 'models' | 'widgets' | 'dashboards';
+    kind: 'maps' | 'models' | 'widgets' | 'dashboards';
     key: string;
     name: string;
     status: 'created' | 'updated' | 'unchanged' | 'conflict' | 'unmanaged';

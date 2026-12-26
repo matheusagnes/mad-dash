@@ -3,6 +3,7 @@ package block
 import (
 	"cmp"
 	"slices"
+	"strings"
 
 	"app/engine/result"
 	"app/engine/widget"
@@ -32,6 +33,8 @@ func AutoMap(t widget.Type, columns []Column) *widget.Map {
 	x := first(dates, texts, names)
 
 	switch t {
+	case widget.PointsMap:
+		return located(columns, texts, numbers)
 	case widget.Heatmap, widget.Calendar, widget.Treemap, widget.Sunburst, widget.Sankey, widget.BoxPlot, widget.Gantt, widget.Brazil:
 		return grouped(t, columns)
 	case widget.Bar, widget.Histogram, widget.Donut, widget.Funnel, widget.Progress, widget.Stages, widget.Pie, widget.Waterfall:
@@ -118,6 +121,7 @@ func Shows(columns []Column, spec Spec) []string {
 	}
 	add(m.LabelCol, m.XCol, m.YCol, m.ToCol, m.TitleCol, m.SubCol, m.RightCol, m.StartCol, m.EndCol, m.SplitCol)
 	add(m.Levels...)
+	add(m.LatCol, m.LngCol, m.PostalCol)
 	add(m.ValueCol)
 	for _, series := range m.Series {
 		add(series.Col)
@@ -127,6 +131,39 @@ func Shows(columns []Column, spec Spec) []string {
 	}
 
 	return names
+}
+
+// located finds where the points are by the names of the columns, or takes the first numbers.
+func located(columns []Column, texts, numbers []string) *widget.Map {
+	named := func(beginnings ...string) string {
+		for _, column := range columns {
+			for _, beginning := range beginnings {
+				if strings.HasPrefix(strings.ToLower(column.Name), beginning) {
+					return column.Name
+				}
+			}
+		}
+
+		return ""
+	}
+	m := &widget.Map{LatCol: named("lat"), LngCol: named("lng", "lon")}
+	if m.LatCol == "" || m.LngCol == "" {
+		m.LatCol, m.LngCol = "", ""
+		if m.PostalCol = named("cep", "postal", "zip"); m.PostalCol == "" && len(numbers) > 1 {
+			m.LatCol, m.LngCol = numbers[0], numbers[1]
+		}
+	}
+	isFree := func(name string) bool { return name != m.LatCol && name != m.LngCol && name != m.PostalCol }
+	if at := slices.IndexFunc(texts, isFree); at >= 0 {
+		m.LabelCol = texts[at]
+	} else {
+		m.LabelCol = m.PostalCol
+	}
+	if at := slices.IndexFunc(numbers, isFree); at >= 0 {
+		m.ValueCol = numbers[at]
+	}
+
+	return m
 }
 
 // grouped maps the charts that need more than one group, or where a number may be one: the

@@ -5,6 +5,8 @@
 // Keep it stable; server emitter and runtime validator depend on it
 // byte-for-byte.
 
+import type { OutlineFile } from './brazil-map';
+
 export type Tone = 'pos' | 'warn' | 'neg' | 'neutral';
 
 /**
@@ -849,10 +851,10 @@ export interface TrendBlock extends BlockMeta {
   look?: Look;
 }
 
-// ---- map_br (the states of Brazil, or the municipalities of one, colored by value) ----
+// ---- map_br (the states of Brazil, or the places of another region, colored by value) ----
 export interface MapBrDatum {
-  uf: string;
-  /** Of a municipality, at IBGE. */
+  uf?: string;
+  /** Of what is not a state, as in the drawing. */
   code?: string;
   name?: string;
   value: number;
@@ -861,12 +863,38 @@ export interface MapBrDatum {
 }
 export interface MapBrBlock extends BlockMeta {
   type: 'map_br';
-  /** The UF, for a map of its municipalities. */
+  /** Without one it has the states of Brazil. */
   region?: string;
+  /** Of a map that the organization made. The others are loaded apart. */
+  drawing?: OutlineFile;
   title?: string;
   unit?: string;
   format?: BlockFormat;
   data: MapBrDatum[];
+}
+
+// ---- map_points (pins, or squares with the ones that are close) ----
+export interface MapPinDatum {
+  /** In the units of the drawing: the middle of a pin, or the corner of a square. */
+  x: number;
+  y: number;
+  label: string;
+  value?: number;
+  /** How many rows are in the square. */
+  count?: number;
+  shade?: Look;
+  k?: DrillKeyRecord;
+}
+export interface MapPointsBlock extends BlockMeta {
+  type: 'map_points';
+  region?: string;
+  drawing?: OutlineFile;
+  pins: MapPinDatum[];
+  /** Of the squares. Without it they are pins. */
+  side?: number;
+  title?: string;
+  unit?: string;
+  format?: BlockFormat;
 }
 
 // ---- dashboard (composite block: widget grid + search/filters) ----
@@ -980,6 +1008,7 @@ export type Block =
   | ComboBlock
   | TrendBlock
   | MapBrBlock
+  | MapPointsBlock
   | TableBlock
   | ListBlock
   | BadgesBlock

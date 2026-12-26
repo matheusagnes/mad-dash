@@ -7611,13 +7611,22 @@
           "labelCol": {
             "type": "string"
           },
+          "latCol": {
+            "type": "string"
+          },
           "levels": {
             "items": {
               "type": "string"
             },
             "type": "array"
           },
+          "lngCol": {
+            "type": "string"
+          },
           "maxCol": {
+            "type": "string"
+          },
+          "postalCol": {
             "type": "string"
           },
           "rightCol": {
@@ -10334,6 +10343,32 @@
         ],
         "type": "object"
       },
+      "RegionMapSummary": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "places": {
+            "type": "integer"
+          },
+          "ulid": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "places",
+          "ulid",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
       "Report": {
         "properties": {
           "latencyMs": {
@@ -12085,6 +12120,9 @@
           },
           "caption": {
             "type": "string"
+          },
+          "cells": {
+            "type": "integer"
           },
           "centerLabel": {
             "type": "string"
@@ -32612,6 +32650,219 @@
         ],
         "x-role": "viewer",
         "x-scope": "models:read"
+      }
+    },
+    "/api/v1/regions": {
+      "get": {
+        "operationId": "regionsIndex",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/RegionMapSummary"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "List: regions",
+        "tags": [
+          "regions"
+        ],
+        "x-role": "editor"
+      },
+      "post": {
+        "operationId": "regionsStore",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "maxLength": 5242880,
+                    "type": "string"
+                  },
+                  "name": {
+                    "maxLength": 80,
+                    "type": "string"
+                  },
+                  "property": {
+                    "maxLength": 200,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "property",
+                  "file"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/RegionMapSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Create: regions",
+        "tags": [
+          "regions"
+        ],
+        "x-role": "editor"
+      }
+    },
+    "/api/v1/regions/{ulid}": {
+      "delete": {
+        "description": "Destroy leaves the cards of the map without it, until it comes back from the trash.",
+        "operationId": "regionsDestroy",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Delete: regions",
+        "tags": [
+          "regions"
+        ],
+        "x-role": "editor"
+      },
+      "patch": {
+        "operationId": "regionsUpdate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "name": {
+                    "maxLength": 80,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/RegionMapSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Change: regions",
+        "tags": [
+          "regions"
+        ],
+        "x-role": "editor"
       }
     },
     "/api/v1/recipient-groups": {

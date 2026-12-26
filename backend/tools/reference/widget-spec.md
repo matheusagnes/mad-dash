@@ -197,6 +197,7 @@ country. With SQL that is `splitCol`, the column whose values are the series.
 | heatmap | `{xCol, yCol, valueCol}` |
 | calendar | `{xCol, valueCol}`, where xCol is a day |
 | map_br | `{labelCol, valueCol}`, where labelCol is a state of Brazil: SP, São Paulo or 35. With `style.region: "SP"` it is a municipality of that state: Campinas, Campinas - SP or 3509502 |
+| map_points | `{latCol, lngCol, labelCol?, valueCol?}`, in degrees, or `{postalCol, labelCol?, valueCol?}` with a CEP, when the installation has a table of them |
 | treemap, sunburst | `{levels: [col, …], valueCol}`, from the largest group to the smallest |
 | sankey | `{labelCol, toCol, valueCol}`: from, to and how much |
 | boxplot | `{labelCol, valueCol}`. Each row is one number: group by something else too, such as the order |
@@ -243,8 +244,12 @@ is for one column each.
 - **bars, area**: `percent: true` makes 100% of each category.
 - **waterfall**: `order: [label, …]`, `totalLabel`, `invert` (going up is bad). `order` works in every
   chart with labels.
-- **map_br**: `region`, the abbreviation of a state, shows its municipalities in place of the states.
-- **heatmap, calendar, map_br**: `scale: intensity|good_bad`, `middle`, `min`, `max`, `invert`.
+- **map_br, map_points**: `region` is the abbreviation of a state for its municipalities, `SP-micro` for
+  its microregions, `BR-micro` for the ones of the country, `world` for the countries, or the ULID of a map of the organization. Without it the map has the states of
+  Brazil, and one of points shows the world when some point is out of Brazil.
+- **map_points**: `cells`, from 10 to 100, puts the points together in that many squares across the
+  map, with the sum of their numbers or how many they are.
+- **heatmap, calendar, map_br, map_points**: `scale: intensity|good_bad`, `middle`, `min`, `max`, `invert`.
 - `legend: auto|bottom|right|off` and `showValues`.
 
 - **trend**: `variant: "kpi"` (a card with the last value, how much it moved and a small

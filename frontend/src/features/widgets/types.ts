@@ -48,6 +48,7 @@ export const BLOCK_TYPES = [
   'heatmap',
   'calendar',
   'map_br',
+  'map_points',
   'radar',
   'treemap',
   'sunburst',
@@ -198,9 +199,11 @@ export interface DisplayStyle {
   order?: string[];
   /** waterfall: the name of the last bar. */
   totalLabel?: string;
-  /** map_br: the UF, for its municipalities in place of the states. */
+  /** map_br/map_points: which map, or the ULID of one of the organization. The states without it. */
   region?: string;
-  /** heatmap/calendar/map_br: what the colors say. */
+  /** map_points: how many squares go across, in place of a pin for each point. */
+  cells?: number;
+  /** heatmap/calendar/map_br/map_points: what the colors say. */
   scale?: ScaleKind;
   middle?: number;
   /** gauge: color thresholds, ascending by `upTo`. */

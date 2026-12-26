@@ -14,6 +14,7 @@ import (
 
 	"app/engine/failure"
 	"app/engine/ordered"
+	"app/engine/places"
 	"app/engine/widget"
 	"app/input"
 )
@@ -34,6 +35,7 @@ const (
 	maxBoards    = 30
 	maxTabs      = 10
 	maxItems     = 60
+	maxMaps      = 50
 	longestName  = 255
 	longestAbout = 2000
 )
@@ -46,6 +48,7 @@ const (
 	modelKind  Kind = "models"
 	widgetKind Kind = "widgets"
 	boardKind  Kind = "dashboards"
+	mapKind    Kind = "maps"
 )
 
 // Document is a package. What it has inside is known by keys of its own, never by the
@@ -59,6 +62,7 @@ type Document struct {
 	Models     []Model  `json:"models"`
 	Widgets    []Widget `json:"widgets"`
 	Dashboards []Board  `json:"dashboards"`
+	Maps       []Map    `json:"maps,omitzero"`
 
 	// themes are the ones of the dashboards, by key, while the document stays in its organization.
 	themes map[string]*int64
@@ -99,6 +103,13 @@ type Board struct {
 	RefreshIntervalS *int64         `json:"refreshIntervalS"`
 }
 
+// Map is one that the organization drew. It goes along, because its cards are nothing without it.
+type Map struct {
+	Key     string         `json:"key"`
+	Name    string         `json:"name"`
+	Drawing jsontext.Value `json:"drawing"` // as places.Region has it
+}
+
 var (
 	key    = regexp.MustCompile(`\A[a-z0-9][a-z0-9-]{0,79}\z`)
 	status = regexp.MustCompile(`\A[a-z_]{1,16}\z`)
@@ -128,7 +139,7 @@ func Read(ctx context.Context, contents []byte) (*Document, error) {
 	if written, _ := object.Get("version"); written != int64(Version) {
 		return nil, refuse("unsupported_version", "")
 	}
-	parts := []string{"format", "version", "key", "name", string(sourceKind), string(modelKind), string(widgetKind), string(boardKind)}
+	parts := []string{"format", "version", "key", "name", string(sourceKind), string(modelKind), string(widgetKind), string(boardKind), string(mapKind)}
 	for name := range object.All() {
 		if !slices.Contains(parts, name) {
 			return nil, refuse("unknown_keys", "")
@@ -162,7 +173,7 @@ func fields() []input.Field {
 		input.F("widgets.*.spec", "required|array"),
 		input.F("widgets.*.model", "nullable", isKey),
 		input.F("dashboards.*", "array:key,name,description,layout,filters,refreshIntervalS"),
-		input.F("dashboards.*.layout", "present|array:tabs,items"),
+		input.F("dashboards.*.layout", "present|array:tabs,items,manualFilters,width,filterBar"),
 		input.F("dashboards.*.layout.tabs", fmt.Sprintf("present|array|max:%d", maxTabs)),
 		input.F("dashboards.*.layout.tabs.*", "array"),
 		input.F("dashboards.*.layout.items", fmt.Sprintf("present|array|max:%d", maxItems)),
@@ -171,6 +182,13 @@ func fields() []input.Field {
 		input.F("dashboards.*.filters.*", "array"),
 		input.F("dashboards.*.refreshIntervalS", "nullable|integer", input.In("30", "60", "300", "900", "1800")),
 	}
+	fields = append(fields,
+		input.F("maps", fmt.Sprintf("sometimes|array|max:%d", maxMaps)),
+		input.F("maps.*", "array:key,name,drawing"),
+		input.F("maps.*.key", "required", isKey, "distinct:strict"),
+		input.F("maps.*.name", "required|string|max:80", "distinct:strict"),
+		input.F("maps.*.drawing", "required|array"),
+	)
 	for kind, most := range map[Kind]int{sourceKind: maxSources, modelKind: maxModels, widgetKind: maxWidgets, boardKind: maxBoards} {
 		list := string(kind)
 		fields = append(fields,
@@ -205,7 +223,10 @@ func (d *Document) canonical() ([]byte, error) {
 
 // checkReferences refuses a package that would lose a card or a filter on the way.
 func (d *Document) checkReferences() error {
-	keys := References{Sources: map[string]string{}, Models: map[string]string{}, Widgets: map[string]string{}, Boards: map[string]string{}}
+	keys := References{Sources: map[string]string{}, Models: map[string]string{}, Widgets: map[string]string{}, Boards: map[string]string{}, Maps: map[string]string{}}
+	for _, drawn := range d.Maps {
+		keys.Maps[drawn.Key] = drawn.Key
+	}
 	for _, source := range d.Sources {
 		keys.Sources[source.Key] = source.Key
 	}
@@ -257,6 +278,8 @@ func (d *Document) checkReferences() error {
 // SQL or in a text.
 type References struct {
 	Sources, Models, Widgets, Boards map[string]string
+	// Maps are the ones that the organization drew. The others have the same name everywhere.
+	Maps map[string]string
 	// Goals are the ones of the organization. A nil one leaves them out: their numbers are its
 	// own business.
 	Goals map[string]string
@@ -281,6 +304,12 @@ func (r References) Spec(written jsontext.Value) (any, error) {
 	cards := mix(tree)
 	for name := range ordered.Entries(cards) {
 		if err := change(cards, name, r.Widgets, "mix"); err != nil {
+			return nil, err
+		}
+	}
+	style := inside(inside(tree, "display"), "style")
+	if region, _ := inside(style, "region").(string); places.IsOwn(region) {
+		if err := change(style, "region", r.Maps, "region"); err != nil {
 			return nil, err
 		}
 	}
@@ -380,6 +409,15 @@ func CardsRead(spec any) (answers, goals []string) {
 	}
 
 	return answers, goals
+}
+
+// ownMap is the ULID of the map of the organization that a spec draws, or empty.
+func ownMap(spec any) string {
+	if region, _ := inside(inside(inside(spec, "display"), "style"), "region").(string); places.IsOwn(region) {
+		return region
+	}
+
+	return ""
 }
 
 // targets are where the clicks on a widget go: the one of the chart, and the ones of the

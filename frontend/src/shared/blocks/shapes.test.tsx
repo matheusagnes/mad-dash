@@ -289,6 +289,101 @@ describe('the map of Brazil and the plan', () => {
     expect(screen.getByText('Ainda sem lugar no desenho: <img src=x> 7')).toBeTruthy();
     vi.unstubAllGlobals();
   });
+  it('draws countries in the language of the reader, and comes closer', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          view: '0 0 2000 972',
+          places: [['BR', 'Brasil', 'M0 0l1 0 0 1z', 'Brazil', 'Brasil', 'BRA']],
+        }),
+      }),
+    );
+    const { container } = render(
+      <BlockRenderer
+        block={valid({
+          type: 'map_br',
+          region: 'world',
+          data: [{ code: 'BR', name: 'BRA', value: 3 }],
+        })}
+      />,
+    );
+    expect(await screen.findByLabelText('Brasil: 3')).toBeTruthy();
+    const box = () => container.querySelector('svg')!.getAttribute('viewBox');
+    expect(box()).toBe('0 0 2000 972');
+    fireEvent.click(screen.getByRole('button', { name: 'Aproximar' }));
+    expect(box()).toBe('375 182.25 1250 607.5');
+    fireEvent.keyDown(container.querySelector('svg')!, { key: 'ArrowLeft' });
+    expect(box()).toBe('125 182.25 1250 607.5');
+    fireEvent.click(screen.getByRole('button', { name: 'Mapa inteiro' }));
+    expect(box()).toBe('0 0 2000 972');
+    vi.unstubAllGlobals();
+  });
+  it('draws the map of the organization that came with the answer, and nothing else that is in it', () => {
+    const { container } = render(
+      <BlockRenderer
+        block={valid({
+          type: 'map_br',
+          region: '01kabc',
+          drawing: {
+            view: '0 0 10 10" onload="alert(1)',
+            places: [
+              ['s1', '<img src=x onerror=alert(1)>', 'M0 0l1 0 0 1z'],
+              ['s2', 'B', '"/><script>alert(1)</script>'],
+            ],
+          },
+          data: [
+            { code: 's1', name: '<img src=x onerror=alert(1)>', value: 3 },
+            { code: 's2', name: 'B', value: 4 },
+          ],
+        })}
+      />,
+    );
+    expect(screen.getByLabelText('<img src=x onerror=alert(1)>: 3')).toBeTruthy();
+    expect(container.querySelector('img, script')).toBeNull();
+    expect(container.querySelector('svg')!.getAttribute('viewBox')).toBe('0 0 600 630');
+    expect(container.querySelectorAll('path')).toHaveLength(1);
+  });
+  it('has a pin for each point, larger with its number, and squares for the ones that are close', () => {
+    const onClick = vi.fn();
+    const pins = [
+      { x: 10, y: 20, label: 'Rio', value: 4, k: { cidade: 'Rio' } },
+      { x: 30, y: 40, label: 'Itu', value: 1 },
+    ];
+    const block = valid({ type: 'map_points', pins });
+    const { container, rerender } = render(<BlockRenderer block={block} onDataClick={onClick} />);
+    const [large, small] = [...container.querySelectorAll('circle')].map((c) =>
+      Number(c.getAttribute('r')),
+    );
+    expect(large).toBeGreaterThan(small!);
+    fireEvent.keyDown(screen.getByRole('button', { name: /Rio: 4/ }), { key: 'Enter' });
+    expect(chartHit(block, onClick.mock.calls[0]![0])).toEqual({ cidade: 'Rio' });
+    expect(screen.getByLabelText('Itu: 1')).toBeTruthy();
+    rerender(
+      <BlockRenderer
+        block={valid({
+          type: 'map_points',
+          side: 20,
+          pins: [{ x: 0, y: 20, label: '-23, -46', count: 7, shade: { strength: 1 } }],
+        })}
+      />,
+    );
+    expect(screen.getByLabelText('-23, -46: 7 pontos')).toBeTruthy();
+    expect(container.querySelectorAll('rect')).toHaveLength(1);
+  });
+  it('says why there is no point at all', () => {
+    render(
+      <BlockRenderer
+        block={valid({
+          type: 'map_points',
+          pins: [],
+          notices: [{ reason: 'no_postal_codes', count: 2 }],
+        })}
+      />,
+    );
+    expect(screen.getByText(/2 linhas só têm CEP/)).toBeTruthy();
+  });
   it('filters by a state with the keyboard', () => {
     const block = valid(map);
     const onClick = vi.fn();
