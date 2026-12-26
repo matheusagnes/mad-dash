@@ -82,7 +82,7 @@ jobs:
           cd ../frontend && npm ci && npm run build:charts
       # The recorded answers of PHP go one request at a time and are thousands, so the race
       # detector would only make them slow.
-      - run: go test -timeout 20m ${{ !github.event.pull_request.draft && '-race' || '' }} ./tests/feature
+      - run: go test -race $(go list ./... | grep -v /tests/contract)
         if: matrix.database == 'sqlite'
       - run: go test ./tests/contract
         if: matrix.database == 'sqlite'
