@@ -4242,6 +4242,12 @@
       "sending": "Sending…",
       "text": "What the picture shows",
       "textHint": "Read to who cannot see the picture. Leave it empty when it is only decoration."
+    },
+    "xray": {
+      "title": "X-ray of {{point}}",
+      "hint": "{{name}}: what is in this point, and how it differs from everything else.",
+      "inside": "What is in this point",
+      "compared": "This point and the rest"
     }
   },
   "embed": {

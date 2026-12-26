@@ -1,14 +1,27 @@
-/**
- * How somebody reads a table. The server applies it to all its rows, and
- * answers with a page and with what there is to choose (TableMeta).
- */
 export interface Condition {
   column: string;
   op: string;
   value?: string | number | boolean | string[];
 }
 
+/** A click on a point of a card, and what it opened. */
+export interface Step {
+  /** The value of each group of the point, as "@0", and its metric as "#". */
+  at: Record<string, string | number | boolean | null>;
+  by?: { field: string; bucket?: string };
+  records?: string;
+  rest?: { field: string; bucket?: string };
+  /** What the reader sees of it in the way back. The server is not told. */
+  title?: string;
+}
+
+/**
+ * How somebody reads a card. The server applies it to all the rows of a table, and
+ * answers with a page and with what there is to choose (TableMeta).
+ */
 export interface Reading {
+  /** The clicks that lead from the card to what is on the screen. */
+  path?: Step[];
   page?: number;
   size?: number;
   sort?: { column: string; dir: 'asc' | 'desc' };
@@ -71,6 +84,26 @@ export function filtered(reading: Reading, column: string, next: Condition | und
 
 export function turned(reading: Reading, page: number): Reading {
   return { ...reading, page: page > 1 ? page : undefined };
+}
+
+/** The same reading with other filters: the first page, of the card that nobody clicked on. */
+export function carried(reading: Reading): Reading {
+  return reading.path ? {} : turned(reading, 1);
+}
+
+/** What the card shows after one more click. The order and the page were of another table. */
+export function opened(reading: Reading, step: Step): Reading {
+  return { path: [...(reading.path ?? []), step] };
+}
+
+/** The card as it was after so many clicks. */
+export function backTo(reading: Reading, clicks: number): Reading {
+  return clicks > 0 ? { path: reading.path?.slice(0, clicks) } : {};
+}
+
+/** What the server is told of a reading. */
+export function written(reading: Reading): string {
+  return JSON.stringify(reading, (key, value: unknown) => (key === 'title' ? undefined : value));
 }
 
 /** Whether the table has more rows than the ones that came. */

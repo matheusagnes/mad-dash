@@ -213,3 +213,29 @@ it('offers external drill controls only for a filter emitted into an adjustable 
     filterDrillForKeys({ ...filterMeta, mode: 'dashboard', href: '/dashboards/d1' }, ['country']),
   ).toBeNull();
 });
+
+it('reads what each column of a table does, and leaves a visitor only the filters', () => {
+  const raw = {
+    mode: 'none',
+    emit: [],
+    columns: {
+      site: { mode: 'url', emit: [{ as: 'country' }], urlTemplate: 'https://a.test/{{country}}' },
+      total: { mode: 'filter', emit: [{ as: 'country' }] },
+      odd: { mode: 'other', emit: [{ as: 'country' }] },
+    },
+  };
+  const drill = drillMetaOf({ drill: raw })!;
+  expect(Object.keys(drill.columns!)).toEqual(['site', 'total']);
+  expect(resolveDrill(drill, { country: 'BR' }, ['country'])).toBeNull();
+  expect(Object.keys(filterDrillForKeys(drill, ['country'])!.columns!)).toEqual(['total']);
+  expect(filterDrillForKeys(drill, ['other'])).toBeNull();
+  expect(drillMetaOf({ drill: { mode: 'none', emit: [] } })).toBeNull();
+});
+
+it('does not take what tells points apart for the values of a click', () => {
+  const block: Block = {
+    type: 'bar',
+    data: [{ label: 'BR', value: 1, k: { country: 'BR', '@0': 'BR', '#': 'revenue' } }],
+  };
+  expect(chartHit(block, { dataIndex: 0 })).toEqual({ country: 'BR' });
+});

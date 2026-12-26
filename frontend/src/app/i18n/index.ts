@@ -12,6 +12,7 @@ import { setBlockLocale } from '@/shared/blocks/format';
 import { setEventMarkerStrings } from '@/shared/blocks/annotations';
 import { addFilterTexts } from '@/shared/filters/texts';
 import { addPeriodTexts } from '@/shared/period/texts';
+import { addPointTexts } from '@/shared/points/texts';
 import { addTableTexts } from '@/shared/table/texts';
 import en from './en.json';
 import es from './es.json';
@@ -134,6 +135,7 @@ void i18n
   });
 addPeriodTexts(i18n);
 addTableTexts(i18n);
+addPointTexts(i18n);
 addFilterTexts(i18n);
 
 /*

@@ -114,7 +114,10 @@ function fromPivot(spec: PivotWidgetSpec, datasetUlid: string, id: () => string)
 }
 
 /** The question behind a saved widget, or null when it has no semantic query. */
-export function questionFromWidget(widget: Widget, makeId: () => string): ExploreQuestion | null {
+export function questionFromWidget(
+  widget: { dataset?: { ulid: string } | null; spec?: Widget['spec'] },
+  makeId: () => string,
+): ExploreQuestion | null {
   const datasetUlid = widget.dataset?.ulid ?? null;
   if (datasetUlid === null) return null;
   // GET /widgets/{ulid} only carries the spec for an editor (it IS the SQL),

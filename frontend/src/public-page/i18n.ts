@@ -28,6 +28,7 @@ import { initReactI18next } from 'react-i18next';
 import { addPdfTexts } from '@/shared/export/pdf-texts';
 import { addFilterTexts } from '@/shared/filters/texts';
 import { addPeriodTexts } from '@/shared/period/texts';
+import { addPointTexts } from '@/shared/points/texts';
 import { addTableTexts } from '@/shared/table/texts';
 import { setEventMarkerStrings } from '@/shared/blocks/annotations';
 import { setBlockLocale } from '@/shared/blocks/format';
@@ -354,6 +355,7 @@ void publicI18n.use(initReactI18next).init({
 });
 addPeriodTexts(publicI18n);
 addTableTexts(publicI18n);
+addPointTexts(publicI18n);
 addFilterTexts(publicI18n);
 addPdfTexts(publicI18n);
 

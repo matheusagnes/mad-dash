@@ -4242,6 +4242,12 @@
       "sending": "Enviando…",
       "text": "O que a imagem mostra",
       "textHint": "Lido para quem não enxerga a imagem. Se ela for só enfeite, deixe vazio."
+    },
+    "xray": {
+      "title": "Raio-x de {{point}}",
+      "hint": "{{name}}: o que há neste ponto, e no que ele é diferente de todo o resto.",
+      "inside": "O que há neste ponto",
+      "compared": "Este ponto e o resto"
     }
   },
   "embed": {

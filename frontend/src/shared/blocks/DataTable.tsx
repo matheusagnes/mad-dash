@@ -87,13 +87,16 @@ function TotalRow({
 export function DataTable({
   block,
   onRowClick,
+  actions = [],
   reader,
 }: {
   block: TableBlock;
   /** Without it the table is only what `rows` has. */
   reader?: TableReader;
   /** Fired with the ORIGINAL row index (aligned with block.rows / block.k) — feeds drill-down. */
-  onRowClick?: (rowIndex: number) => void;
+  onRowClick?: (rowIndex: number, column: string) => void;
+  /** Columns that do something else, which need a button of their own. */
+  actions?: string[];
 }) {
   const meta = reader?.meta;
   const partial = isPart(meta);
@@ -129,19 +132,18 @@ export function DataTable({
     <tr
       key={key}
       className={onRowClick ? 'tbl-click' : undefined}
-      onClick={onRowClick ? () => onRowClick(index) : undefined}
     >
       {cols.map((c, ci) => {
         const v = row[c.key];
         const isLink = c.format?.kind === 'url' || c.format?.kind === 'email';
         const look = looks.get(c.key)?.[index];
         const { cls, style } = lookProps(look);
-        const action = ci === 0 && onRowClick ? (
+        const action = (ci === 0 || actions.includes(c.key)) && onRowClick ? (
           <button
             type="button"
             className="data-action"
             aria-label={dataActionLabel([grouped ? String(row[block.groupBy!] ?? '') : '', c.label, written(v, c)], index + 1)}
-            onClick={(event) => { event.stopPropagation(); onRowClick(index); }}
+            onClick={(event) => { event.stopPropagation(); onRowClick(index, c.key); }}
           >
             {isLink ? <Icon name="search" size={14} /> : <Cell c={c} v={v} />}
           </button>
@@ -152,6 +154,7 @@ export function DataTable({
             className={cellCls(c) + cls}
             style={style}
             data-value={typeof v === 'number' ? v : undefined}
+            onClick={onRowClick ? () => onRowClick(index, c.key) : undefined}
           >
             <Looked look={look}>
               {action && !isLink ? action : <><Cell c={c} v={v} />{action}</>}

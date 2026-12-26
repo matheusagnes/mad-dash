@@ -118,6 +118,8 @@ type Points struct {
 	Parts bool `json:"parts,omitzero"`
 	// Records are the metrics with rows to show.
 	Records []Number `json:"records,omitzero"`
+	// Metrics are the ones that the card shows.
+	Metrics []string `json:"metrics,omitzero"`
 	By      []Group  `json:"by,omitzero"`
 	// Level is where a click goes straight to.
 	Level *Group `json:"level,omitzero"`
@@ -126,8 +128,7 @@ type Points struct {
 	// Explore: the card can be opened as a question of the person.
 	Explore bool `json:"explore,omitzero"`
 
-	metrics []string           // the ones that the card shows
-	by      []sqlgen.Dimension // as in By, with the widths of the ranges
+	by []sqlgen.Dimension // as in By, with the widths of the ranges
 }
 
 // find gives the group that somebody chose from By.
@@ -146,8 +147,9 @@ func same(one, other sqlgen.Dimension) bool {
 
 type PointGroup struct {
 	Bucket string `json:"bucket,omitzero"`
-	// Zoom is the shorter period that it opens into.
-	Zoom string `json:"zoom,omitzero"`
+	// Zoom is the shorter period that it opens into, of Field.
+	Zoom  string `json:"zoom,omitzero"`
+	Field string `json:"field,omitzero"`
 	// Filter is the one of the dashboard that the value goes into.
 	Filter string `json:"filter,omitzero"`
 }
@@ -191,8 +193,8 @@ func (d *drawer) opened(ctx context.Context) (*Points, error) {
 		shows = func(name string) bool { return slices.Contains(shown, name) }
 	}
 	for _, name := range metrics {
-		if shows(name) && !slices.Contains(p.metrics, name) {
-			p.metrics = append(p.metrics, name)
+		if shows(name) && !slices.Contains(p.Metrics, name) {
+			p.Metrics = append(p.Metrics, name)
 		}
 	}
 	for i, dimension := range dimensions {
@@ -203,7 +205,9 @@ func (d *drawer) opened(ctx context.Context) (*Points, error) {
 		}
 		group := PointGroup{Bucket: dimension.Bucket}
 		if d.opens(widget.OpenZoom) && display.Type != widget.Calendar {
-			group.Zoom = shorter(dimension, field)
+			if group.Zoom = shorter(dimension, field); group.Zoom != "" {
+				group.Field = dimension.Field
+			}
 		}
 		if d.opens(widget.OpenFilter) && d.request.Dashboard != nil {
 			group.Filter = d.request.Board.FilterOn(d.Widget.ULID, d.reach(), d.request.Access, dimension.Field, dimension.Bucket)
@@ -217,7 +221,7 @@ func (d *drawer) opened(ctx context.Context) (*Points, error) {
 		}
 	}
 
-	if len(p.metrics) > 0 {
+	if len(p.Metrics) > 0 {
 		if levels := d.levels(); len(levels) > 0 {
 			p.Level = &d.labeled(levels[:1])[0]
 		}
@@ -226,7 +230,7 @@ func (d *drawer) opened(ctx context.Context) (*Points, error) {
 			p.By = d.labeled(p.by)
 		}
 	}
-	for _, name := range p.metrics {
+	for _, name := range p.Metrics {
 		if len(d.recordFields(name, free)) > 0 {
 			p.Records = append(p.Records, Number{Metric: name, Label: d.Model.Metric(name).Label})
 		}
@@ -450,7 +454,7 @@ func (d *drawer) follow(ctx context.Context) error {
 func (d *drawer) pin(points *Points, at map[string]any) ([]model.Filter, error) {
 	for name, value := range at {
 		if name == "#" {
-			if metric, _ := value.(string); !slices.Contains(points.metrics, metric) {
+			if metric, _ := value.(string); !slices.Contains(points.Metrics, metric) {
 				return nil, noPoint()
 			}
 
@@ -598,7 +602,7 @@ func (d *drawer) step(ctx context.Context, points *Points, step Step, point []mo
 	if err != nil {
 		return err
 	}
-	metrics := slices.Clone(points.metrics)
+	metrics := slices.Clone(points.Metrics)
 	if clicked, _ := step.At["#"].(string); clicked != "" {
 		metrics = append([]string{clicked}, slices.DeleteFunc(metrics, func(name string) bool { return name == clicked })...)
 	}

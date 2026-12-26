@@ -4242,6 +4242,12 @@
       "sending": "Enviando…",
       "text": "Qué muestra la imagen",
       "textHint": "Se lee a quien no puede ver la imagen. Si es solo decoración, déjelo vacío."
+    },
+    "xray": {
+      "title": "Radiografía de {{point}}",
+      "hint": "{{name}}: qué hay en este punto, y en qué se diferencia de todo lo demás.",
+      "inside": "Qué hay en este punto",
+      "compared": "Este punto y el resto"
     }
   },
   "embed": {
