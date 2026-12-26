@@ -2,8 +2,7 @@ apiVersion: v2
 name: mad-dash
 description: >-
   mad-dash — open-source BI: dashboards, a semantic layer, embedding and a
-  studio. One image serves the SPA and the API; the chart splits it into a web
-  Deployment, a queue worker, a single scheduler and a migration Job.
+  studio. One image in three roles: the server, the worker and the scheduler.
 type: application
 
 # Chart version — bump on every chart change.
@@ -26,6 +25,4 @@ maintainers:
   - name: mad-dash contributors
 
 annotations:
-  # Read before upgrading: the chart runs migrations as a pre-upgrade Job, so
-  # the rollout order is migrate → web → worker → scheduler.
   artifacthub.io/containsSecurityUpdates: "false"

@@ -7,20 +7,14 @@ metadata:
     {{- include "mad-dash.labels" . | nindent 4 }}
     app.kubernetes.io/component: scheduler
 spec:
-  # EXACTLY ONE, and there is deliberately no value to change it with. Two
-  # schedulers means two copies of every digest, two evaluations of every
-  # alert per window, and two cache warm-ups fighting each other. The app's
-  # `withoutOverlapping()` guards a slow run against ITSELF, not against a
-  # second process.
+  # More would not send anything twice, because a lock lets only one run each task. They would
+  # do nothing either.
   replicas: 1
   selector:
     matchLabels:
       {{- include "mad-dash.selectorLabels" . | nindent 6 }}
       app.kubernetes.io/component: scheduler
   strategy:
-    # Recreate, not RollingUpdate: a rolling update runs the old and the new
-    # scheduler side by side for a few seconds, which is all it takes to send
-    # a digest twice.
     type: Recreate
   template:
     metadata:
@@ -40,11 +34,14 @@ spec:
       {{- end }}
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      # Tasks that are running end first, as in the worker.
+      terminationGracePeriodSeconds: {{ .Values.worker.terminationGracePeriodSeconds }}
+      {{- include "mad-dash.migrate" . | nindent 6 }}
       containers:
         - name: scheduler
           image: {{ include "mad-dash.image" . }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
-          args: ["scheduler"]
+          args: ["schedule:work"]
           securityContext:
             {{- toYaml .Values.securityContext | nindent 12 }}
           env:
@@ -53,13 +50,8 @@ spec:
           envFrom:
             {{- toYaml . | nindent 12 }}
           {{- end }}
-          livenessProbe:
-            exec:
-              command: ["sh", "-c", "pgrep -f 'artisan schedule:work' >/dev/null"]
-            initialDelaySeconds: 20
-            periodSeconds: 30
-            timeoutSeconds: 5
-            failureThreshold: 3
+          # Without a port there is nothing to ask: when it fails, the process ends, and
+          # Kubernetes starts it again.
           resources:
             {{- toYaml .Values.scheduler.resources | nindent 12 }}
           volumeMounts:
