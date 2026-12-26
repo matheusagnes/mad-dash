@@ -7024,7 +7024,14 @@
       "pipedrive": "Deals, pipelines and people",
       "hubspot": "Deals, pipelines and contacts",
       "kommo": "Leads, pipelines and contacts",
-      "gohighlevel": "Opportunities, pipelines and contacts of a location"
+      "gohighlevel": "Opportunities, pipelines and contacts of a location",
+      "rd_marketing": "Emails, funnel and conversion pages",
+      "activecampaign": "Emails, automations and deals",
+      "mailchimp": "Emails sent and the size of the lists",
+      "egoi": "Emails sent and their results",
+      "klaviyo": "Emails, automations and the revenue they brought",
+      "hubspot_marketing": "Emails sent and their results",
+      "airtable": "A table of a base"
     },
     "steps": {
       "connect": "Connection",
@@ -7112,7 +7119,9 @@
       "paging": "Pages",
       "param": "Parameter of the page",
       "next": "Where the next page is",
-      "sinceParam": "Parameter of \"changed since\""
+      "sinceParam": "Parameter of \"changed since\"",
+      "base": "Address of the base",
+      "table": "Table"
     },
     "whereHints": {
       "spreadsheet": "Copy it from the browser, with the spreadsheet open.",
@@ -7122,7 +7131,8 @@
       "query": "One in each line. Example: status=paid. Do not put keys here.",
       "param": "The name that the API gives. Example: page",
       "next": "The field of the answer. Example: paging.next",
-      "sinceParam": "If the API has one, only what changed is asked each time. Example: updated_after"
+      "sinceParam": "If the API has one, only what changed is asked each time. Example: updated_after",
+      "base": "Copy it from the address bar, with the table open."
     },
     "paging": {
       "none": "All in one answer",
@@ -7324,6 +7334,15 @@
           "Paste the return address below in the callback address.",
           "Copy the client ID and the secret here. The account of the CRM has to be Basic, Pro or Advanced."
         ]
+      },
+      "rd_marketing": {
+        "name": "RD Station Marketing",
+        "steps": [
+          "In appstore.rdstation.com, in the area of publishers, create an app for RD Station Marketing. One of RD Station CRM does not work.",
+          "Paste the return address below in the field of callback URLs.",
+          "Copy the Client ID and the Client Secret here.",
+          "The statistics need the Pro or the Advanced plan in the account that will be read."
+        ]
       }
     },
     "callback": {
@@ -7375,6 +7394,34 @@
         "In the location, open Settings > Private integrations and create one.",
         "Tick only the scopes to read opportunities, contacts, users and locations.",
         "Copy the token here, and the ID of the location, which is in Settings > Business profile."
+      ],
+      "activecampaign": [
+        "In ActiveCampaign, open Settings → Developer.",
+        "Copy the API URL and the key here.",
+        "Only the campaigns that the owner of the key can see are read: use the one of an administrator."
+      ],
+      "mailchimp": [
+        "In Mailchimp, open Account & billing → Extras → API keys.",
+        "Create a key and paste all of it here, with the end after the dash, like -us21."
+      ],
+      "egoi": [
+        "In E-goi, open the settings of the account and look for Apikey, with the integrations.",
+        "Copy the key here."
+      ],
+      "klaviyo": [
+        "In Klaviyo, open Settings → API keys → Create Private API Key.",
+        "Allow only reading of Accounts, Campaigns, Flows and Metrics.",
+        "Copy the key, which starts with pk_, here."
+      ],
+      "hubspot_marketing": [
+        "In HubSpot, open the settings → Integrations → Private apps and create one.",
+        "In the scopes, check content, only to read.",
+        "Copy the access token here. It can be the same app as for the CRM, with one more scope."
+      ],
+      "airtable": [
+        "In airtable.com/create/tokens, create a token.",
+        "In the scopes, add data.records:read and schema.bases:read.",
+        "In the access, choose the bases that can be read, and copy the token here."
       ]
     },
     "documentation": "Documentation of the service",

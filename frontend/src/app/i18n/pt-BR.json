@@ -7024,7 +7024,14 @@
       "pipedrive": "Negociações, funis e pessoas",
       "hubspot": "Negociações, funis e contatos",
       "kommo": "Leads, funis e contatos",
-      "gohighlevel": "Oportunidades, funis e contatos de uma subconta"
+      "gohighlevel": "Oportunidades, funis e contatos de uma subconta",
+      "rd_marketing": "E-mails, funil e páginas de conversão",
+      "activecampaign": "E-mails, automações e negociações",
+      "mailchimp": "E-mails enviados e tamanho das listas",
+      "egoi": "E-mails enviados e seus resultados",
+      "klaviyo": "E-mails, automações e receita que trouxeram",
+      "hubspot_marketing": "E-mails enviados e seus resultados",
+      "airtable": "Uma tabela de uma base"
     },
     "steps": {
       "connect": "Conexão",
@@ -7112,7 +7119,9 @@
       "paging": "Páginas",
       "param": "Parâmetro da página",
       "next": "Onde vem a próxima página",
-      "sinceParam": "Parâmetro de \"alterado desde\""
+      "sinceParam": "Parâmetro de \"alterado desde\"",
+      "base": "Endereço da base",
+      "table": "Tabela"
     },
     "whereHints": {
       "spreadsheet": "Copie da barra do navegador, com a planilha aberta.",
@@ -7122,7 +7131,8 @@
       "query": "Um por linha. Exemplo: status=pago. Não coloque chaves aqui.",
       "param": "O nome que a API dá. Exemplo: page",
       "next": "O campo da resposta. Exemplo: paging.next",
-      "sinceParam": "Se a API tiver um, só o que mudou é pedido a cada vez. Exemplo: updated_after"
+      "sinceParam": "Se a API tiver um, só o que mudou é pedido a cada vez. Exemplo: updated_after",
+      "base": "Copie da barra do navegador, com a tabela aberta."
     },
     "paging": {
       "none": "Tudo em uma resposta",
@@ -7324,6 +7334,15 @@
           "Cole o endereço de retorno abaixo na URL de callback.",
           "Copie para cá o client ID e o segredo. A conta do CRM precisa ser Basic, Pro ou Advanced."
         ]
+      },
+      "rd_marketing": {
+        "name": "RD Station Marketing",
+        "steps": [
+          "Em appstore.rdstation.com, na área de publicadores, crie um aplicativo para o RD Station Marketing. O do RD Station CRM não serve.",
+          "Cole o endereço de retorno abaixo no campo de URLs de callback.",
+          "Copie o Client ID e o Client Secret para cá.",
+          "As estatísticas precisam do plano Pro ou Advanced na conta que vai ser lida."
+        ]
       }
     },
     "callback": {
@@ -7375,6 +7394,34 @@
         "Na subconta, abra Settings > Private Integrations e crie uma.",
         "Marque só os escopos de leitura de oportunidades, contatos, usuários e subcontas.",
         "Copie para cá o token e o ID da subconta, que fica em Settings > Business Profile."
+      ],
+      "activecampaign": [
+        "No ActiveCampaign, abra Configurações → Desenvolvedor.",
+        "Copie a URL da API e a chave para cá.",
+        "São lidas só as campanhas que o dono da chave pode ver: use a de um administrador."
+      ],
+      "mailchimp": [
+        "No Mailchimp, abra Account & billing → Extras → API keys.",
+        "Crie uma chave e cole aqui inteira, com o final depois do traço, como -us21."
+      ],
+      "egoi": [
+        "Na E-goi, abra as configurações da conta e procure Apikey, na parte de integrações.",
+        "Copie a chave para cá."
+      ],
+      "klaviyo": [
+        "No Klaviyo, abra Settings → API keys → Create Private API Key.",
+        "Dê só leitura em Accounts, Campaigns, Flows e Metrics.",
+        "Copie a chave, que começa com pk_, para cá."
+      ],
+      "hubspot_marketing": [
+        "No HubSpot, abra as configurações → Integrações → Aplicativos privados e crie um.",
+        "Em escopos, marque content, só leitura.",
+        "Copie o token de acesso para cá. Pode ser o mesmo aplicativo do CRM, com o escopo a mais."
+      ],
+      "airtable": [
+        "Em airtable.com/create/tokens, crie um token.",
+        "Em escopos, marque data.records:read e schema.bases:read.",
+        "Em acesso, escolha as bases que podem ser lidas e copie o token para cá."
       ]
     },
     "documentation": "Documentação do serviço",

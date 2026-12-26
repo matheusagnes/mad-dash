@@ -17,6 +17,7 @@ import { selectClass } from './Fields';
 
 /** What is typed about where the rows are, as text. */
 interface Where {
+  base: string;
   spreadsheet: string;
   sheet: string;
   header: string;
@@ -38,6 +39,7 @@ function whereOf(options: Partial<TableOptions> | null): Where {
     ? (options.query as { name: string; value: string }[])
     : [];
   return {
+    base: text(options?.base),
     spreadsheet: text(options?.spreadsheet),
     sheet: text(options?.sheet),
     header: text(options?.header) || '1',
@@ -55,6 +57,7 @@ function optionsOf(connector: string, where: Where): Record<string, unknown> {
   if (connector === 'google_sheets') {
     return { spreadsheet: where.spreadsheet.trim(), sheet: where.sheet, header: where.header };
   }
+  if (connector === 'airtable') return { base: where.base.trim(), sheet: where.sheet };
   if (connector === 'file') return { sheet: where.sheet };
   return {
     path: where.path.trim(),
@@ -158,7 +161,7 @@ export function TableChooser({
   );
 
   const places = preview?.places ?? [];
-  const isSheet = connector === 'google_sheets' || connector === 'file';
+  const isSheet = ['google_sheets', 'airtable', 'file'].includes(connector);
   const chosen = rows.filter((row) => taken.includes(row.from));
   const update = (from: string, part: Partial<Column>) =>
     setRows(rows.map((row) => (row.from === from ? { ...row, ...part } : row)));
@@ -178,6 +181,7 @@ export function TableChooser({
             {text('header', { type: 'number' })}
           </div>
         )}
+        {connector === 'airtable' && text('base', { required: true })}
         {options === null && samples.length > 0 && (
           <div className="flex flex-col gap-2">
             <Label htmlFor={`${id}-sample`}>{t('sample')}</Label>
@@ -264,7 +268,9 @@ export function TableChooser({
 
       {places.length > (isSheet ? 1 : 0) && (
         <div className="flex flex-col gap-2">
-          <Label htmlFor={`${id}-place`}>{t(isSheet ? 'where.sheet' : 'foundLists')}</Label>
+          <Label htmlFor={`${id}-place`}>
+            {t(connector === 'airtable' ? 'where.table' : isSheet ? 'where.sheet' : 'foundLists')}
+          </Label>
           <select
             id={`${id}-place`}
             className={selectClass}

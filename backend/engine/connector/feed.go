@@ -25,6 +25,8 @@ type feed struct {
 	calls   func(s *Session, r *Request) []*Call
 	records string
 	paging  Paging
+	// complete puts in a request what has to be asked for before it.
+	complete func(ctx context.Context, s *Session, call *Call) error
 	// changes takes the place of calls and paging in a list that is read by when its records changed.
 	changes *changes
 	// items gives the rows that are inside of a record. Without it, the record is the row.
@@ -137,6 +139,11 @@ func (f *feed) read(ctx context.Context, s *Session, r *Request, row func([]any)
 	}
 	next := ""
 	for _, call := range f.calls(s, r) {
+		if f.complete != nil {
+			if err := f.complete(ctx, s, call); err != nil {
+				return nil, err
+			}
+		}
 		pages := 0
 		at, err := s.Each(ctx, call, f.records, f.paging, r.Page, func(_ any, records []any) (bool, error) {
 			for _, record := range records {

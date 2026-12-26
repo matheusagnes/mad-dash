@@ -7,7 +7,8 @@ var All = []Connector{
 	metaAds{}, googleAds{}, instagram{}, facebookPages{}, analytics{}, searchConsole{},
 	hotmart, kiwify, eduzz, shopify, woocommerce, nuvemshop, olist, magazord,
 	rdCRM, pipedrive, hubspot, kommo, highlevel,
-	googleSheets{}, file{}, rest{},
+	rdMarketing, activeCampaign, mailchimp, egoi, klaviyo, hubspotMarketing,
+	googleSheets{}, airtable{}, file{}, rest{},
 }
 
 // Find gives nil when there is none with the name.

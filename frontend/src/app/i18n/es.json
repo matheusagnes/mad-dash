@@ -7024,7 +7024,14 @@
       "pipedrive": "Negocios, embudos y personas",
       "hubspot": "Negocios, embudos y contactos",
       "kommo": "Leads, embudos y contactos",
-      "gohighlevel": "Oportunidades, embudos y contactos de una subcuenta"
+      "gohighlevel": "Oportunidades, embudos y contactos de una subcuenta",
+      "rd_marketing": "Correos, embudo y páginas de conversión",
+      "activecampaign": "Correos, automatizaciones y negocios",
+      "mailchimp": "Correos enviados y tamaño de las listas",
+      "egoi": "Correos enviados y sus resultados",
+      "klaviyo": "Correos, automatizaciones y los ingresos que trajeron",
+      "hubspot_marketing": "Correos enviados y sus resultados",
+      "airtable": "Una tabla de una base"
     },
     "steps": {
       "connect": "Conexión",
@@ -7112,7 +7119,9 @@
       "paging": "Páginas",
       "param": "Parámetro de la página",
       "next": "Dónde viene la próxima página",
-      "sinceParam": "Parámetro de \"modificado desde\""
+      "sinceParam": "Parámetro de \"modificado desde\"",
+      "base": "Dirección de la base",
+      "table": "Tabla"
     },
     "whereHints": {
       "spreadsheet": "Cópiela del navegador, con la planilla abierta.",
@@ -7122,7 +7131,8 @@
       "query": "Uno por línea. Ejemplo: status=pagado. No ponga claves aquí.",
       "param": "El nombre que da la API. Ejemplo: page",
       "next": "El campo de la respuesta. Ejemplo: paging.next",
-      "sinceParam": "Si la API tiene uno, cada vez se pide solo lo que cambió. Ejemplo: updated_after"
+      "sinceParam": "Si la API tiene uno, cada vez se pide solo lo que cambió. Ejemplo: updated_after",
+      "base": "Cópiela de la barra del navegador, con la tabla abierta."
     },
     "paging": {
       "none": "Todo en una respuesta",
@@ -7324,6 +7334,15 @@
           "Pegue la dirección de retorno de abajo en la URL de callback.",
           "Copie aquí el client ID y el secreto. La cuenta del CRM tiene que ser Basic, Pro o Advanced."
         ]
+      },
+      "rd_marketing": {
+        "name": "RD Station Marketing",
+        "steps": [
+          "En appstore.rdstation.com, en el área de publicadores, cree una aplicación para RD Station Marketing. La de RD Station CRM no sirve.",
+          "Pegue la dirección de retorno de abajo en el campo de URLs de callback.",
+          "Copie aquí el Client ID y el Client Secret.",
+          "Las estadísticas necesitan el plan Pro o Advanced en la cuenta que se va a leer."
+        ]
       }
     },
     "callback": {
@@ -7375,6 +7394,34 @@
         "En la subcuenta, abra Settings > Private Integrations y cree una.",
         "Marque solo los permisos de lectura de oportunidades, contactos, usuarios y subcuentas.",
         "Copie aquí el token y el ID de la subcuenta, que está en Settings > Business Profile."
+      ],
+      "activecampaign": [
+        "En ActiveCampaign, abra Configuración → Desarrollador.",
+        "Copie aquí la URL de la API y la clave.",
+        "Solo se leen las campañas que el dueño de la clave puede ver: use la de un administrador."
+      ],
+      "mailchimp": [
+        "En Mailchimp, abra Account & billing → Extras → API keys.",
+        "Cree una clave y péguela aquí entera, con el final después del guion, como -us21."
+      ],
+      "egoi": [
+        "En E-goi, abra la configuración de la cuenta y busque Apikey, en la parte de integraciones.",
+        "Copie la clave aquí."
+      ],
+      "klaviyo": [
+        "En Klaviyo, abra Settings → API keys → Create Private API Key.",
+        "Permita solo lectura en Accounts, Campaigns, Flows y Metrics.",
+        "Copie aquí la clave, que empieza con pk_."
+      ],
+      "hubspot_marketing": [
+        "En HubSpot, abra la configuración → Integraciones → Aplicaciones privadas y cree una.",
+        "En los permisos, marque content, solo lectura.",
+        "Copie aquí el token de acceso. Puede ser la misma aplicación del CRM, con un permiso más."
+      ],
+      "airtable": [
+        "En airtable.com/create/tokens, cree un token.",
+        "En los permisos, marque data.records:read y schema.bases:read.",
+        "En el acceso, elija las bases que se pueden leer y copie el token aquí."
       ]
     },
     "documentation": "Documentación del servicio",
