@@ -2592,3 +2592,15 @@ body {
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
+.block-goal-context span {
+  display: block;
+}
+.block-goal-context .tone-pos {
+  color: var(--pos);
+}
+.block-goal-context .tone-warn {
+  color: var(--warn);
+}
+.block-goal-context .tone-neg {
+  color: var(--neg);
+}

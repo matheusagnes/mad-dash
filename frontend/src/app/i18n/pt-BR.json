@@ -738,7 +738,8 @@
       "limitRows": "Quantas linhas (máx. {{cap}})",
       "addCalculation": "Calcular",
       "segment": "Segmento",
-      "filterAfter": "Depois de resumir"
+      "filterAfter": "Depois de resumir",
+      "addColumn": "Coluna"
     },
     "trail": {
       "label": "Passos da pergunta",
@@ -749,7 +750,8 @@
       "keepUntilHere": "Manter só até aqui",
       "groupBy": "Por {{field}}",
       "groupByBucket": "Por {{field}} ({{bucket}})",
-      "limit": "Top {{n}}"
+      "limit": "Top {{n}}",
+      "param": "O valor vem de um filtro do dashboard."
     },
     "viz": {
       "label": "Visualização",
@@ -802,7 +804,9 @@
       "failed": "Não foi possível salvar.",
       "defaultName": "Pergunta sobre {{source}}",
       "tableUnavailable": "A tabela não está mais disponível nesta conexão.",
-      "noDataset": "Esta pergunta não tem modelo para salvar."
+      "noDataset": "Esta pergunta não tem modelo para salvar.",
+      "over": "Atualizar “{{name}}”",
+      "overHint": "Troca a pergunta e mantém a aparência. Desligue para salvar uma análise nova."
     },
     "fromWidget": {
       "unsupported": "Este widget usa SQL — abra-o no editor completo.",
@@ -863,6 +867,53 @@
         "total": "Mostrar {{metric}} sem agrupamento.",
         "trend": "Mostrar {{metric}} por {{field}}, agrupado em {{bucket}}, em ordem cronológica. Até 100 períodos.",
         "ranking": "Mostrar os 10 maiores valores de {{metric}}, agrupados por {{field}}. Empates seguem a ordem do grupo."
+      }
+    },
+    "stage": {
+      "name": "Etapa {{n}}",
+      "steps": "Passos da etapa {{n}}",
+      "next": "Nova etapa",
+      "nextHint": "Continuar a pergunta a partir deste resultado: filtrar o resumo, resumir de novo…",
+      "nextNeeds": "Primeiro agrupe ou resuma: a nova etapa parte desse resultado.",
+      "choose": "Adicionar os próximos passos nesta etapa",
+      "empty": "Usa o resultado da etapa anterior. Filtre, crie uma coluna ou resuma de novo.",
+      "preview": "Prévia da etapa {{n}}",
+      "previewHint": "Até {{rows}} linhas do que esta etapa entrega.",
+      "remove": "Remover a etapa {{n}}",
+      "removeHint": "Remove esta etapa e as seguintes",
+      "onlyKept_one": "Considera só a {{count}} linha que a etapa {{step}} mantém, não todas.",
+      "onlyKept_other": "Considera só as {{count}} linhas que a etapa {{step}} mantém, não todas."
+    },
+    "column": {
+      "label": "Nome da coluna",
+      "type": "Tipo",
+      "expression": "Fórmula",
+      "placeholder": "ex.: total * 0.1",
+      "fields": "Inserir um campo na fórmula"
+    },
+    "measure": {
+      "other": "Outro cálculo…",
+      "of": "Resumir",
+      "function": "Como",
+      "rows": "Quantidade de linhas",
+      "loose": "Este número já é uma média ou contagem distinta de cada grupo: somá-lo daria um valor errado.",
+      "functions": {
+        "sum": "Soma",
+        "avg": "Média",
+        "median": "Mediana",
+        "min": "Menor",
+        "max": "Maior",
+        "count": "Quantidade",
+        "countDistinct": "Valores diferentes"
+      },
+      "labels": {
+        "sum": "Soma de {{field}}",
+        "avg": "Média de {{field}}",
+        "median": "Mediana de {{field}}",
+        "min": "Menor {{field}}",
+        "max": "Maior {{field}}",
+        "count": "Quantidade de {{field}}",
+        "countDistinct": "{{field}} (valores diferentes)"
       }
     }
   },
@@ -1255,7 +1306,10 @@
       "ageTruncated": "O resultado foi truncado e pode não conter a data mais recente. Use uma análise que retorne a data máxima entre os registros desejados e teste novamente.",
       "anyRow": "Quando houver resultado",
       "rowsAre": "Linhas {{condition}}",
-      "rowsHint": "Avisa pela quantidade de linhas do resultado. Com “maior que 0”, avisa quando houver qualquer resultado."
+      "rowsHint": "Avisa pela quantidade de linhas do resultado. Com “maior que 0”, avisa quando houver qualquer resultado.",
+      "goalChanges": "Quando a situação da meta mudar",
+      "goalHint": "Avisa uma vez a cada mudança: abaixo do ritmo, meta atingida, limite que vai passar ou passou. Num período novo, só avisa se algo estiver ruim.",
+      "goalUnavailable": "Use uma análise de medidor com meta por período. O período de hoje precisa ter um valor."
     },
     "schedule": {
       "kindLabel": "Frequência",
@@ -1298,7 +1352,8 @@
       "sum": "soma",
       "percent_change": "Variação percentual",
       "age_hours": "Tempo desde a última data (horas)",
-      "rows": "número de linhas"
+      "rows": "número de linhas",
+      "goal": "situação da meta"
     },
     "recipients": {
       "label": "Destinatários",
@@ -1352,7 +1407,8 @@
         "sum_unavailable": "Os números desta métrica não podem ser somados, como médias e divisões. Escolha o primeiro valor, o maior ou o menor.",
         "data_age_unavailable": "A coluna não contém uma data utilizável. Confira o nome da coluna, o formato das datas e se há resultados.",
         "data_age_future": "A data mais recente está no futuro. Confira a coluna e seu fuso horário.",
-        "data_age_truncated": "O resultado foi truncado. Use uma análise que retorne a data máxima dos registros desejados."
+        "data_age_truncated": "O resultado foi truncado. Use uma análise que retorne a data máxima dos registros desejados.",
+        "goal_unavailable": "Use uma análise de medidor com meta por período. O período de hoje precisa ter um valor."
       }
     },
     "deliveryHealth": {
@@ -3650,7 +3706,23 @@
       "datesHint": "O último dia está incluído. São datas fixas, conforme os valores da fonte; não mudam automaticamente no próximo mês. Outros filtros continuam valendo.",
       "apply": "Aplicar meta",
       "remove": "Remover meta e período",
-      "locked": "Remova a meta por período antes de trocar a visualização."
+      "locked": "Remova a meta por período antes de trocar a visualização.",
+      "source": "De onde vem a meta",
+      "typed": "Datas e valor digitados aqui",
+      "unit": "Período",
+      "units": {
+        "year": "Ano atual",
+        "month": "Mês atual",
+        "day": "Hoje"
+      },
+      "movingHint": "O período acompanha o calendário, e o valor vem da tela Metas.",
+      "kind": "O que se quer",
+      "kinds": {
+        "reach": "Alcançar o valor",
+        "limit": "Não passar do valor",
+        "minimum": "Não ficar abaixo do valor"
+      },
+      "unknown": "Meta que não existe mais"
     },
     "format": {
       "kinds": {
@@ -3754,7 +3826,9 @@
       "fixed": "Um número fixo",
       "value": "Valor da meta",
       "label": "Nome",
-      "labelPlaceholder": "Meta"
+      "labelPlaceholder": "Meta",
+      "sets": "Metas da organização",
+      "setHint": "Cada período usa o valor da tela Metas."
     },
     "guides": {
       "percent": "Empilhado até 100%",
@@ -3774,8 +3848,17 @@
       "ticks": "Número de marcas",
       "zero": "Começar do zero",
       "zeroHint": "Sem o zero, diferenças pequenas parecem grandes.",
-      "log": "Escala logarítmica",
-      "logHint": "Para números de tamanhos muito diferentes. Não aceita zero nem negativos."
+      "scale": "Escala dos números",
+      "scales": {
+        "even": "Comum",
+        "power": "De potência",
+        "log": "Logarítmica"
+      },
+      "scaleHints": {
+        "even": "Cada passo do eixo vale o mesmo.",
+        "power": "Dá mais espaço aos números pequenos. Aceita zero e negativos.",
+        "log": "Para números de tamanhos muito diferentes. Não aceita zero nem negativos."
+      }
     },
     "order": {
       "title": "Ordem dos itens",
@@ -3853,6 +3936,11 @@
       "badLogo": "Use uma imagem PNG, JPEG ou SVG de até 200 KB.",
       "top": "No alto de cada página",
       "bottom": "No pé de cada página"
+    },
+    "steps": {
+      "title": "Pergunta com etapas ou cálculos próprios",
+      "description": "Aqui você muda a aparência e as interações. Os passos da pergunta são editados no Explorar.",
+      "edit": "Editar no Explorar"
     }
   },
   "dash": {
@@ -4217,7 +4305,9 @@
       "warningPassword": "Quem tiver o link e a senha vê a versão publicada.",
       "noVisits": "Nenhuma visita ainda",
       "visits_one": "{{count}} visita · última em {{date}}",
-      "visits_other": "{{count}} visitas · última em {{date}}"
+      "visits_other": "{{count}} visitas · última em {{date}}",
+      "goals": "Metas da organização",
+      "goalsHint": "Os gráficos mostram as metas que usam. Desligado, quem está de fora não vê nem fica sabendo delas."
     },
     "embedModal": {
       "title": "Incorporar dashboard",
@@ -4510,7 +4600,8 @@
       "closed": "Estes dados ainda não foram liberados para você. Fale com quem administra a organização.",
       "sql": "Consultas escritas em SQL não funcionam com as regras de acesso aos dados. Use um modelo ou fale com quem administra.",
       "hiddenParts": "Parte disto está escondida de você. Só quem vê tudo pode salvar ou exportar.",
-      "administrators": "Com as regras de acesso ligadas, só quem administra a organização pode mudar isto."
+      "administrators": "Com as regras de acesso ligadas, só quem administra a organização pode mudar isto.",
+      "summarizedTwice": "Este número não pode ser somado nem ter a média calculada de novo: já é uma média ou contagem distinta de cada grupo. Calcule-o na primeira etapa, com grupos maiores, ou use menor, maior ou mediana."
     },
     "download": {
       "forbidden": "Baixar resultados está desligado para você. Fale com quem administra a organização."
@@ -4832,6 +4923,14 @@
           "running": "Lendo o glossário…",
           "done": "Glossário lido"
         },
+        "list_goals": {
+          "running": "Lendo as metas…",
+          "done": "Metas lidas"
+        },
+        "get_goal_progress": {
+          "running": "Vendo como está a meta…",
+          "done": "Meta conferida"
+        },
         "get_dataset_usage": {
           "running": "Vendo o que usa o modelo…",
           "done": "Uso do modelo conferido"
@@ -4961,7 +5060,8 @@
       "timeline": "Linhas do tempo",
       "event": "Eventos",
       "term": "Glossário",
-      "letterhead": "Papéis timbrados"
+      "letterhead": "Papéis timbrados",
+      "goal": "Metas"
     },
     "deletedBy": "Excluído por {{name}} · {{when}}",
     "deletedUnknown": "Excluído {{when}}",
@@ -5041,6 +5141,10 @@
       },
       "letterhead": {
         "reports": "Os relatórios que o usavam ficam com o cabeçalho e o rodapé comuns enquanto ele não volta."
+      },
+      "goal": {
+        "cards": "Os gráficos que a usavam ficam sem a meta enquanto ela não volta.",
+        "back": "Os gráficos que a usavam voltam a mostrar a meta."
       }
     },
     "empty": {
@@ -6076,6 +6180,89 @@
     "remove": "Mover {{name}} para a lixeira",
     "removed": "{{name}} está na lixeira."
   },
+  "goals": {
+    "nav": "Metas",
+    "description": "O que se quer de cada número, por ano, mês ou dia. Os gráficos usam estas metas e mostram o ritmo.",
+    "add": "Nova meta",
+    "editTitle": "Editar meta",
+    "formHint": "Diga qual número a meta acompanha. Os valores de cada período vêm depois.",
+    "name": "Nome",
+    "namePlaceholder": "Vendas do time",
+    "model": "Modelo",
+    "metric": "Número",
+    "field": "Data",
+    "choose": "Escolha",
+    "noModels": "Uma meta precisa de um modelo com uma data e pelo menos uma métrica. Crie um em Modelos.",
+    "kind": "O que se quer",
+    "kinds": {
+      "reach": "Alcançar",
+      "limit": "Não passar",
+      "minimum": "Não ficar abaixo"
+    },
+    "kindHints": {
+      "reach": "Vendas, clientes novos: quanto mais, melhor.",
+      "limit": "Gastos: avisa quando o ritmo vai passar do limite.",
+      "minimum": "Estoque, caixa, nota: o número nunca deve ficar abaixo."
+    },
+    "empty": "Nenhuma meta ainda",
+    "emptyHint": "Comece pelo número que o time acompanha todo mês.",
+    "emptyReader": "Um editor pode criar as primeiras.",
+    "back": "Voltar para as metas",
+    "edit": "Editar",
+    "remove": "Mover {{name}} para a lixeira",
+    "removed": "{{name}} está na lixeira.",
+    "unit": "Período",
+    "units": {
+      "year": "Ano",
+      "month": "Mês",
+      "day": "Dia"
+    },
+    "unitHints": {
+      "year": "Sem um valor aqui, a meta do ano é a soma dos meses, quando os doze existem.",
+      "month": "Sem um valor aqui, a meta do mês é a soma dos dias, quando todos existem.",
+      "day": "Cada dia com o seu valor."
+    },
+    "before": "Anterior",
+    "after": "Próximo",
+    "saveMany_one": "Salvar {{count}} valor",
+    "saveMany_other": "Salvar {{count}} valores",
+    "saved": "Metas salvas.",
+    "discard": "Desfazer",
+    "fill": "Pôr {{value}} nos vazios",
+    "import": "Trazer de uma planilha",
+    "reading": "Lendo…",
+    "importHint": "Planilha .xlsx ou .csv com um cabeçalho, o período na primeira coluna e o valor na segunda. Os valores entram como {{unit}} e só valem depois de salvar.",
+    "found_one": "{{count}} valor encontrado. Confira e salve.",
+    "found_other": "{{count}} valores encontrados. Confira e salve.",
+    "foundNothing": "Nenhum valor encontrado nesta planilha.",
+    "skipped_one": "{{count}} linha ficou de fora:",
+    "skipped_other": "{{count}} linhas ficaram de fora:",
+    "reasons": {
+      "period": "não é um período",
+      "number": "não é um valor, ou é negativo",
+      "repeated": "o período já apareceu antes"
+    },
+    "leave": {
+      "title": "Sair sem salvar?",
+      "text_one": "{{count}} valor ainda não foi salvo.",
+      "text_other": "{{count}} valores ainda não foram salvos.",
+      "stay": "Continuar aqui",
+      "go": "Sair sem salvar"
+    },
+    "now": {
+      "units": {
+        "month": "Este mês",
+        "year": "Este ano",
+        "day": "Hoje"
+      },
+      "value": "Valor",
+      "target": "Alvo",
+      "expected": "Esperado até hoje",
+      "projection": "Neste ritmo, no fim",
+      "none": "Sem valor para o período de agora.",
+      "failed": "Não foi possível calcular agora."
+    }
+  },
   "audit": {
     "title": "Trilha de auditoria",
     "hint": "Quem entrou, viu, baixou, publicou e mudou o acesso. Ninguém edita nem apaga uma linha.",
@@ -6162,6 +6349,7 @@
       "rows": "linhas",
       "members": "pessoas",
       "downloads": "pode baixar",
+      "goals": "metas",
       "ai": "assistente",
       "version": "versão",
       "method": "como",

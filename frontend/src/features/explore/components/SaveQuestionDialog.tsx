@@ -16,9 +16,10 @@ import { useCreateDataset } from '@/features/datasets/queries';
 import { dashboardsApi } from '@/features/dashboards/api';
 import { useDashboardList } from '@/features/dashboards/queries';
 import { appendWidget, normalizeDoc } from '@/features/dashboards/lib/layout';
-import { useCreateWidget } from '@/features/widgets/queries';
+import { useCreateWidget, useUpdateWidget, useWidget } from '@/features/widgets/queries';
+import type { Widget, WidgetSpec } from '@/features/widgets/types';
+import { cn } from '@/lib/cn';
 import { errorText } from '@/lib/error-text';
-import { ApiError } from '@/lib/http';
 import { Button } from '@/shared/ui/button';
 import {
   Dialog,
@@ -31,7 +32,9 @@ import {
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
+import { Switch } from '@/shared/ui/switch';
 import { useExploreSchema } from '../queries';
+import { questionKind, replacingSpec } from '../lib/question-spec';
 import { adhocDefinition, widgetPayloadFor } from '../lib/save';
 import type { ExploreQuestion } from '../types';
 
@@ -62,6 +65,25 @@ export function SaveQuestionDialog({
   );
 
   const promoting = question.source.kind === 'table';
+  const original = useWidget(question.widget).data;
+  const replaceable =
+    original?.spec && original.kind === questionKind(question) ? original : undefined;
+  const [replacing, setReplacing] = useState(true);
+  const updateWidget = useUpdateWidget(question.widget ?? '');
+
+  const replace = async (widget: Widget, spec: WidgetSpec) => {
+    setSaving(true);
+    try {
+      await updateWidget.mutateAsync({ spec: replacingSpec(question, spec) });
+      toast.success(t('save.saved'));
+      onOpenChange(false);
+      await navigate(`/widgets/${widget.ulid}/edit`);
+    } catch (error) {
+      toast.error(errorText(error, t('save.failed')));
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const save = async () => {
     setSaving(true);
@@ -73,7 +95,8 @@ export function SaveQuestionDialog({
           (entry) => entry.name === question.source.table,
         );
         if (!table || question.source.dataSourceUlid === null) {
-          throw new ApiError(0, 'explore.table_unavailable', t('save.tableUnavailable'));
+          toast.error(t('save.tableUnavailable'));
+          return;
         }
         const created = await createDataset.mutateAsync({
           name: table.name,
@@ -83,7 +106,10 @@ export function SaveQuestionDialog({
         datasetUlid = created.ulid;
       }
 
-      if (datasetUlid === null) throw new ApiError(0, 'explore.no_dataset', t('save.noDataset'));
+      if (datasetUlid === null) {
+        toast.error(t('save.noDataset'));
+        return;
+      }
 
       const widget = await createWidget.mutateAsync(
         widgetPayloadFor(question, name.trim() || defaultName, datasetUlid),
@@ -119,7 +145,18 @@ export function SaveQuestionDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex flex-col gap-4">
+        {replaceable && (
+          <div className="flex items-start gap-2">
+            <Switch id="explore-save-over" checked={replacing} onCheckedChange={setReplacing} />
+            <Label htmlFor="explore-save-over" className="leading-snug">
+              {t('save.over', { name: replaceable.name })}
+              <span className="block text-xs font-normal text-muted-foreground">
+                {t('save.overHint')}
+              </span>
+            </Label>
+          </div>
+        )}
+        <div className={cn('flex flex-col gap-4', replaceable && replacing && 'hidden')}>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="explore-save-name">{t('save.name')}</Label>
             <Input
@@ -152,7 +189,15 @@ export function SaveQuestionDialog({
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
             {t('save.cancel')}
           </Button>
-          <Button type="button" onClick={() => void save()} disabled={saving}>
+          <Button
+            type="button"
+            onClick={() =>
+              void (replaceable?.spec && replacing
+                ? replace(replaceable, replaceable.spec)
+                : save())
+            }
+            disabled={saving}
+          >
             {saving ? t('save.saving') : t('save.action')}
           </Button>
         </DialogFooter>

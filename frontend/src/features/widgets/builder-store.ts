@@ -449,7 +449,11 @@ export const useBuilderStore = create<BuilderState>()((set, get) => ({
             display: {
               ...draft.display,
               type: 'gauge' as const,
-              style: { ...draft.display.style, min: 0, max: goal.target },
+              style: {
+                ...draft.display.style,
+                min: 0,
+                ...('target' in goal ? { max: goal.target } : {}),
+              },
             },
             typeLocked: true,
           }

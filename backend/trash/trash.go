@@ -62,6 +62,9 @@ var kinds = []kind{
 	{"collection", models.Admin, "collections", nil, "t.name", "t.id", nobody, nothing},
 	{"snippet", models.Editor, "sql_snippets", nil, "t.name", nobody, nobody, nothing},
 	{"term", models.Editor, "glossary_terms", nil, "t.name", nobody, nobody, nothing},
+	{"goal", models.Editor, "metric_goals", func(q *db.Query) *db.Query {
+		return q.Join("datasets as p", "p.id", "=", "t.dataset_id")
+	}, "t.name", "p.collection_id", "p.data_source_id", "CASE WHEN p.deleted_at IS NOT NULL THEN 'dataset' END"},
 	{"letterhead", models.Editor, "letterheads", nil, "t.name", nobody, nobody, nothing},
 	{"alert", models.Editor, "widget_alerts", func(q *db.Query) *db.Query {
 		return q.Join("widgets as p", "p.id", "=", "t.widget_id")

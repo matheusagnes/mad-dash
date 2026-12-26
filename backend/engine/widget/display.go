@@ -7,6 +7,7 @@ import (
 	"encoding/json/v2"
 
 	"app/engine/model"
+	"app/engine/target"
 )
 
 // Type is how the answer is drawn.
@@ -182,24 +183,33 @@ const (
 // RuleOps are how a rule may compare.
 var RuleOps = []string{"=", "!=", ">", ">=", "<", "<=", "between", "contains", "is_null", "is_not_null"}
 
-// GoalLine is a number to reach: a fixed one, or the one of a column, which is then not
-// drawn as one more series.
+// GoalLine is a number to reach: a fixed one, the one of a column, which is then not drawn as
+// one more series, or the one that a goal of the organization has for each period.
 type GoalLine struct {
 	Value *float64 `json:"value,omitzero"`
 	Col   string   `json:"col,omitzero"`
+	Set   string   `json:"set,omitzero"` // the ULID of the goal
 	Label string   `json:"label,omitzero"`
 	Of    string   `json:"of,omitzero"` // the number it is for, where there are many
 }
 
+// AxisScale is how far apart two numbers are. Without one, twice the number is twice as far.
+type AxisScale string
+
+const (
+	Logarithm AxisScale = "log"
+	Power     AxisScale = "power" // the square root, which also takes zero and negatives
+)
+
 // Axes are how the numbers of a chart are measured.
 type Axes struct {
-	X     string   `json:"x,omitzero"` // titles
-	Y     string   `json:"y,omitzero"`
-	Min   *float64 `json:"min,omitzero"`
-	Max   *float64 `json:"max,omitzero"`
-	Zero  *bool    `json:"zero,omitzero"` // false to begin near the least number
-	Log   bool     `json:"log,omitzero"`
-	Ticks int      `json:"ticks,omitzero"` // about how many marks
+	X     string    `json:"x,omitzero"` // titles
+	Y     string    `json:"y,omitzero"`
+	Min   *float64  `json:"min,omitzero"`
+	Max   *float64  `json:"max,omitzero"`
+	Zero  *bool     `json:"zero,omitzero"` // false to begin near the least number
+	Scale AxisScale `json:"scale,omitzero"`
+	Ticks int       `json:"ticks,omitzero"` // about how many marks
 }
 
 // ReaderNotes tell the reader of a dashboard what a number means.
@@ -332,12 +342,17 @@ type Column struct {
 	Format *model.Format `json:"format,omitzero"`
 }
 
-// Goal is a target for a period of whole days, both included.
+// Goal is a target for a period of whole days, both included. Instead of all that, it may be
+// the one that a goal of the organization has for the period of today.
 type Goal struct {
-	Field  string  `json:"field"`
-	From   string  `json:"from"` // YYYY-MM-DD
-	To     string  `json:"to"`
-	Target float64 `json:"target"`
+	Field  string      `json:"field,omitzero"`
+	From   string      `json:"from,omitzero"` // YYYY-MM-DD
+	To     string      `json:"to,omitzero"`
+	Target float64     `json:"target,omitzero"`
+	Kind   target.Kind `json:"kind,omitzero"` // empty to reach it
+
+	Set  string `json:"set,omitzero"`  // the ULID of the goal
+	Unit string `json:"unit,omitzero"` // of target.Units
 }
 
 // Drill is what a click on the chart does.

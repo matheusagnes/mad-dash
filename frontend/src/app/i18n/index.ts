@@ -40,6 +40,7 @@ void i18n
       'brand',
       'common',
       'glossary',
+      'goals',
       'history',
       'operations',
       'account',

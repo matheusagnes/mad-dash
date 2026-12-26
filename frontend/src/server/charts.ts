@@ -91,4 +91,9 @@ function draw(asked: Asked): Drawn {
 }
 
 host.drawCard = (asked) => JSON.stringify(draw(JSON.parse(asked) as Asked));
-host.boardWords = (asked) => JSON.stringify(boardWords(JSON.parse(asked) as AskedWords));
+host.boardWords = (json) => {
+  const asked = JSON.parse(json) as AskedWords & Pick<Asked, 'theme'>;
+  // The engine draws for many organizations: the colors are always the ones of who asks.
+  setThemeVariables(asked.theme);
+  return JSON.stringify(boardWords(asked));
+};
