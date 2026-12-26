@@ -12,12 +12,14 @@ message is delivered to; the last two are client-side and instant.
 | Alerts | a widget → **Alertas** | a message when one number crosses a threshold |
 | PDF export | a dashboard → **Exportar PDF** | a multi-page PDF, right now, in your browser |
 | CSV / XLSX | a widget → fullscreen → **Exportar** | that widget's table, right now, in your browser |
+| Every row of a table | a widget → fullscreen → **Exportar todas as linhas** | a file that the queue makes, see [reading a table](analysis-editor.md#all-the-rows-in-a-file) |
 
 The **CSV/XLSX widget download is available in Studio and the embed iframe**. The
-public expanded reader has no CSV/XLSX actions. Downloads write exactly the block
-the viewer is already looking at: whatever rows were loaded, no extra query, and nothing the render
-did not already return. It is the same writer the digest attachments use
-(`src/shared/export/`), which is why it can live in the Tailwind-free shared bundle.
+public expanded reader has no CSV/XLSX actions. Downloads write the block
+that the viewer is already looking at, and nothing that they could not see. In an embed, a
+table of many pages asks for its other rows, up to `MD_RENDER_ROWS`. It is the same writer
+the digest attachments use (`src/shared/export/`), which is why it can live in the
+Tailwind-free shared bundle.
 
 Delivery for the first two happens on the **queue**, dispatched by the **scheduler** —
 both must be running. `mad-dash:check-alerts` and `mad-dash:send-subscriptions` do by

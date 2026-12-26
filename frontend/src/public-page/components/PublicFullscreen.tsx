@@ -1,6 +1,7 @@
 // Public reading uses the existing returned block. It supplies no download
 // action and imports no spreadsheet writer into the anonymous entry.
 import { ResultFullscreen } from '@/shared/layout/ResultFullscreen';
+import { useTableReader } from '../lib/reader';
 import { usePublicStore } from '../store';
 import { PIcon } from './icons';
 
@@ -9,6 +10,7 @@ export function PublicFullscreen({ widgetUlid }: { widgetUlid: string }) {
   const dashboardName = usePublicStore((s) => s.dashboard?.name ?? '');
   const renderCell = usePublicStore((s) => s.renderCell);
   const close = usePublicStore((s) => s.closeFullscreen);
+  const table = useTableReader(widgetUlid);
   return (
     <ResultFullscreen
       key={widgetUlid}
@@ -17,6 +19,7 @@ export function PublicFullscreen({ widgetUlid }: { widgetUlid: string }) {
       dashboardName={dashboardName}
       refresh={() => void renderCell(widgetUlid)}
       close={close}
+      table={table}
       icons={{ refresh: <PIcon name="refresh" />, close: <PIcon name="close" /> }}
     />
   );

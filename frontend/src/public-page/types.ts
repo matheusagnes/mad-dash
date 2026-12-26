@@ -10,6 +10,7 @@
 // Two deliberate absences versus the embed twin: there is no `locked` flag on
 // filters (a public link pins nothing — every published filter is adjustable)
 // and no dashboard ulid (the page addresses everything by token).
+import type { TableMeta } from '@/shared/table/reading';
 import type { CardStyle } from '@/shared/blocks/card-style';
 import type { Block } from '@/shared/blocks/types';
 
@@ -127,15 +128,11 @@ export interface PublicDashboard {
   aiEnabled?: boolean;
 }
 
-export interface PublicRenderColumn {
-  name: string;
-  type?: string;
-  [key: string]: unknown;
-}
-
 export interface PublicRenderMeta {
   rowCount?: number;
   truncated?: boolean;
+  /** The page of a table, and what may be asked of its columns. */
+  table?: TableMeta;
   execMs?: number;
   [key: string]: unknown;
 }
@@ -144,6 +141,5 @@ export interface PublicRenderMeta {
 export interface PublicRenderResult {
   widget: { ulid: string; name: string; kind: string };
   block: Block;
-  columns: PublicRenderColumn[];
   meta: PublicRenderMeta;
 }

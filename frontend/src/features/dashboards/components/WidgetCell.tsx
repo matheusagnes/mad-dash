@@ -68,7 +68,7 @@ import {
   dashboardFiltersForWidget,
   renderParamsKey,
 } from '../lib/params';
-import { useWidgetRender } from '../queries';
+import { useDashboardWidget } from '../lib/reader';
 import type { Block, PivotBlock, TableBlock } from '@/shared/blocks/types';
 import type { DashboardFilterDef, LayoutItem } from '../types';
 
@@ -237,14 +237,14 @@ export function WidgetCell({
   // is drawn and then 404s ("not part of the published dashboard version").
   // View mode sends no mode: there the server resolves the document and the
   // render from the same source (published when published, draft otherwise).
-  const query = useWidgetRender(
-    item.widget,
+  const { query, table, retry } = useDashboardWidget({
+    widget: item.widget,
     params,
-    renderParamsKey(params, dashboardFilters),
+    paramsKey: renderParamsKey(params, dashboardFilters),
     dashUlid,
-    editMode ? 'draft' : undefined,
-    dashboardFilters,
-  );
+    mode: editMode ? 'draft' : undefined,
+    filters: dashboardFilters,
+  });
 
   // Drill wiring (view mode only — edit mode clicks belong to the grid).
   // meta.drill comes from the server; a click resolves against the CURRENT
@@ -257,7 +257,7 @@ export function WidgetCell({
   // rowCount (a payload shape that does not report one) deliberately falls
   // through to the ordinary render rather than claiming emptiness.
   const emptyReason: 'noData' | 'filtered' | null =
-    query.data !== undefined && query.data.meta.rowCount === 0
+    query.data !== undefined && query.data.meta.rowCount === 0 && !table.reading.where?.length
       ? activeFilterKeysForWidget(filterDefs, filterValues, item).length > 0
         ? 'filtered'
         : 'noData'
@@ -536,7 +536,7 @@ export function WidgetCell({
             <p className="text-xs text-muted-foreground">{cellErrorMessage(query.error, t)}</p>
             {/* Retrying a permission problem can only fail again. */}
             {!isForbidden(query.error) && (
-              <Button variant="outline" size="sm" onClick={() => void query.refetch()}>
+              <Button variant="outline" size="sm" onClick={retry}>
                 {t('widget.retry')}
               </Button>
             )}
@@ -577,6 +577,7 @@ export function WidgetCell({
               hideTitle ? query.data.block : withoutTitle(query.data.block),
               item.style,
             )}
+            table={editMode ? undefined : table}
             {...clickHandlers}
           />
         )}

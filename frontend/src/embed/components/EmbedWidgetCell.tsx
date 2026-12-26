@@ -20,6 +20,7 @@ import {
   type DrillHit,
 } from '@/shared/blocks/drill';
 import type { Block, PivotBlock, TableBlock } from '@/shared/blocks/types';
+import { useTableReader } from '../lib/reader';
 import { useEmbedStore } from '../store';
 import type { EmbedLayoutItem } from '../types';
 import { EIcon } from './icons';
@@ -41,6 +42,8 @@ export function EmbedWidgetCell({ item }: { item: EmbedLayoutItem }) {
   const fallbackName = useEmbedStore(
     (s) => s.dashboard?.widgets.find((w) => w.ulid === item.widget)?.name ?? '',
   );
+
+  const table = useTableReader(item.widget);
 
   const applyFilter = useEmbedStore((s) => s.applyFilter);
   const filterDefs = useEmbedStore((s) => s.dashboard?.filters);
@@ -128,6 +131,7 @@ export function EmbedWidgetCell({ item }: { item: EmbedLayoutItem }) {
         {cell?.block && cell.status !== 'error' && (
           <BlockRenderer
             block={applyCardStyle(hideTitle ? cell.block : withoutTitle(cell.block), item.style)}
+            table={table}
             {...clickHandlers}
           />
         )}

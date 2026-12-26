@@ -68,7 +68,7 @@ func openPostgres(source Source, settings Settings) (engine, error) {
 // run sends the query inside a transaction, all in one trip to the server. That way
 // nothing a query changes in the session, such as with set_config, reaches the next one,
 // and it works behind a PgBouncer that shares sessions.
-func (p *postgres) run(ctx context.Context, query string, args []any, _ int) (*Result, error) {
+func (p *postgres) run(ctx context.Context, query string, args []any, _ int, to *sink) (*Result, error) {
 	values := make([][]byte, len(args))
 	for i, arg := range args {
 		text, err := text(arg)
@@ -79,11 +79,11 @@ func (p *postgres) run(ctx context.Context, query string, args []any, _ int) (*R
 	}
 	types := make([]uint32, len(args)) // zero lets the query give the type
 	for {
-		result, lost, err := p.once(ctx, query, values, types)
+		result, lost, err := p.once(ctx, query, values, types, to)
 		if lost {
 			// The others of the pool are from the same moment, and probably gone too.
 			p.pool.Reset()
-			result, _, err = p.once(ctx, query, values, types)
+			result, _, err = p.once(ctx, query, values, types, to)
 		}
 		if !untyped(err, types) {
 			return result, err
@@ -114,7 +114,7 @@ func untyped(err error, types []uint32) bool {
 }
 
 // once also says whether the connection was lost and the query can be sent again.
-func (p *postgres) once(ctx context.Context, query string, values [][]byte, types []uint32) (result *Result, lost bool, err error) {
+func (p *postgres) once(ctx context.Context, query string, values [][]byte, types []uint32, to *sink) (result *Result, lost bool, err error) {
 	pooled, err := p.pool.Acquire(ctx)
 	if err != nil {
 		return nil, false, &ConnectError{err}
@@ -138,8 +138,8 @@ func (p *postgres) once(ctx context.Context, query string, values [][]byte, type
 	limited, cancel := context.WithTimeout(ctx, p.statement+time.Second)
 	defer cancel()
 	started := time.Now()
-	result, err = p.read(cancel, connection.ExecBatch(limited, batch))
-	if errors.Is(err, ErrTooLarge) {
+	result, err = p.read(cancel, connection.ExecBatch(limited, batch), to)
+	if gaveUp(err) {
 		return nil, false, err
 	}
 	if err != nil {
@@ -160,9 +160,9 @@ func (p *postgres) once(ctx context.Context, query string, values [][]byte, type
 }
 
 // read cancels a query that it gives up on: closing the results would wait for all of them.
-func (p *postgres) read(cancel func(), results *pgconn.MultiResultReader) (*Result, error) {
+func (p *postgres) read(cancel func(), results *pgconn.MultiResultReader, to *sink) (*Result, error) {
 	defer results.Close()
-	result := &Result{}
+	result := &Result{to: to}
 	for statement := 0; results.NextResult(); statement++ {
 		reader := results.ResultReader()
 		if statement != 3 {

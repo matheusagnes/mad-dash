@@ -4,9 +4,13 @@ package jobs
 import (
 	"app/boards"
 	"app/deliveries"
+	"app/exports"
 	"app/metrics"
 	"app/passwords"
 	"app/schemas"
 )
 
-var All = []any{deliveries.CheckAlert{}, deliveries.SendSubscription{}, boards.WarmDashboard{}, schemas.Sync{}, metrics.Beat{}, passwords.SendLink{}}
+var All = []any{
+	deliveries.CheckAlert{}, deliveries.SendSubscription{}, boards.WarmDashboard{}, exports.Write{},
+	schemas.Sync{}, metrics.Beat{}, passwords.SendLink{},
+}

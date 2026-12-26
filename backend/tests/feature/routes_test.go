@@ -85,7 +85,7 @@ func TestTheRoutesOfTheDemonstration(t *testing.T) {
 	visited := strings.Fields(`
 		auth/me organizations/current organizations/timezones onboarding search
 		collections collections/{ulid} timelines timelines/{ulid} timelines/events snippets snippets/{ulid}
-		widgets widgets/{ulid} widgets/{ulid}/render
+		widgets widgets/{ulid} widgets/{ulid}/render widgets/{ulid}/summary
 		dashboards dashboards/{ulid} dashboards/{ulid}/versions dashboards/{ulid}/versions/{version}
 		datasets datasets/{ulid} datasets/{ulid}/materialization datasets/{ulid}/rollups datasets/{ulid}/field-values
 		datasources datasources/{ulid} datasources/{ulid}/schema
@@ -124,6 +124,7 @@ var theirs = []string{
 	"POST /api/v1/onboarding/skip", "POST /api/v1/onboarding/reset",
 	"PUT /api/v1/governance/favorites/{type}/{ulid}", "DELETE /api/v1/governance/favorites/{type}/{ulid}",
 	"POST /api/v1/trash/{type}/{ulid}/restore", "POST /api/v1/browse/datasources/{ulid}/sync",
+	"POST /api/v1/widgets/{ulid}/exports", "DELETE /api/v1/exports/{ulid}",
 }
 
 func TestAReaderOnlyWritesWhatIsTheirs(t *testing.T) {

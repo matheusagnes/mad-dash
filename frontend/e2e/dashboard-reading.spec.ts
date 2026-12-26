@@ -42,7 +42,7 @@ test('reading separates layout publication from results and refreshes with curre
     await expect(heading).toBeVisible();
     await expect(header.getByText(/Layout published on/)).toBeVisible();
     await expect(page.getByText('Revenue by month', { exact: true })).toBeVisible();
-    await page.getByLabel('Country').selectOption('BR');
+    await page.getByLabel('Country', { exact: true }).selectOption('BR');
     await expect(
       header.getByRole('button', { name: 'Refresh results', exact: true }),
     ).toBeEnabled();

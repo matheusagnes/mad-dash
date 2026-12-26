@@ -11,6 +11,7 @@
 // The layout the editor RECEIVES may be either stored shape (legacy list or
 // {tabs, items}); enterEdit normalizes once and the store speaks the current
 // document from then on. Filters and the drill stack stay GLOBAL across tabs.
+import type { KeptReading } from './lib/reader';
 import { create } from 'zustand';
 import { onSessionReset } from '@/lib/session-lifecycle';
 import { geometryError, sameGeometry, type CardGeometry, type GeometryError } from './lib/geometry';
@@ -63,6 +64,9 @@ interface EditorState {
 
   /** Applied dashboard filter values (key → value). Session-only, cross-tab. */
   filterValues: Record<string, string>;
+
+  /** How the person reads each table of this dashboard, by widget. */
+  readings: Record<string, KeptReading>;
 
   /** Filters applied by drill-down clicks, in click order (breadcrumb chips). */
   drillStack: DrillCrumb[];
@@ -130,6 +134,7 @@ interface EditorState {
   /** Remove every chip and clear their filters ("All" crumb). */
   clearDrill: () => void;
 
+  readTable: (widgetUlid: string, kept: KeptReading) => void;
   openFullscreen: (widgetUlid: string) => void;
   closeFullscreen: () => void;
 }
@@ -168,6 +173,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
     saving: false,
     lastSavedAt: null,
     filterValues: {},
+    readings: {},
     drillStack: [],
     fullscreenId: null,
 
@@ -187,6 +193,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
         saving: false,
         lastSavedAt: null,
         filterValues: {},
+        readings: {},
         drillStack: [],
         fullscreenId: null,
       });
@@ -470,6 +477,8 @@ export const useEditorStore = create<EditorState>((set, get) => {
         return { filterValues, drillStack: [] };
       }),
 
+    readTable: (widgetUlid, kept) =>
+      set((s) => ({ readings: { ...s.readings, [widgetUlid]: kept } })),
     openFullscreen: (widgetUlid) => set({ fullscreenId: widgetUlid }),
     closeFullscreen: () => set({ fullscreenId: null }),
   };

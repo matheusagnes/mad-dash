@@ -69,6 +69,10 @@ func openFor(ctx context.Context, dataset *models.Dataset, source *models.DataSo
 		return nil, err
 	}
 
+	if err := m.Closed(known[source.ID]); err != nil {
+		return nil, err
+	}
+
 	return m.For(known[source.ID]), nil
 }
 

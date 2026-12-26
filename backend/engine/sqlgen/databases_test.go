@@ -91,7 +91,7 @@ type question struct {
 func TestEveryDatabaseGivesTheSameAnswers(t *testing.T) {
 	prefix := "md" + strconv.FormatInt(time.Now().UnixNano(), 36) + "_"
 	questions := slices.Concat(shopQuestions(t, prefix), madeOfOthers(t, prefix), statistics(t, prefix), expressionQuestions(t, prefix), filterQuestions(t, prefix),
-		calendarQuestions(t, prefix), filteredDays(t, prefix), otherQuestions(t, prefix))
+		calendarQuestions(t, prefix), filteredDays(t, prefix), otherQuestions(t, prefix), listings(t, prefix))
 
 	answers := ask(t, dbtest.All[0], prefix, questions)
 	for i, q := range questions {

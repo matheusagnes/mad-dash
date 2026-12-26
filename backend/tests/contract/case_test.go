@@ -311,9 +311,15 @@ var newFields = map[string][]string{
 	"api/public/v1/dashboards/{token}":    {"timezone"},
 }
 
-func (c *recorded) withoutNew(t *testing.T, text string) string {
+// goneFields are the ones in data that PHP answered and Go does not, by the route.
+var goneFields = map[string][]string{
+	// They had the names of what the author leaves out of a card, and no page used them.
+	"GET /api/embed/v1/widgets/{}/render":                {"columns"},
+	"GET /api/public/v1/dashboards/{}/widgets/{}/render": {"columns"},
+}
+
+func without(t *testing.T, fields []string, text string) string {
 	t.Helper()
-	fields := newFields[c.Route]
 	if fields == nil || !strings.HasPrefix(text, `{"data"`) {
 		return text
 	}

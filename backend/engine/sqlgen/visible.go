@@ -43,6 +43,17 @@ func (m *Model) Under(rows *RowScope) *Model {
 	return known
 }
 
+// Closed is the refusal of a model whose main table a person cannot read. It comes before
+// any name of the question is looked at, which could tell what the model has.
+func (m *Model) Closed(rows *RowScope) error {
+	base := m.tables[m.primary]
+	if base == nil || rows.Visible(base.Schema, base.Name) {
+		return nil
+	}
+
+	return errNoTable()
+}
+
 // Hidden are the names of the fields and metrics that read a column hidden from a person.
 func (m *Model) Hidden(rows *RowScope) []string {
 	if rows.every {

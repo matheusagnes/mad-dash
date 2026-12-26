@@ -1,6 +1,7 @@
 package transport
 
 import (
+	"bytes"
 	"compress/gzip"
 	"context"
 	"crypto"
@@ -294,12 +295,12 @@ func TestTheRowsOfClickHouseAreReadOneAtATime(t *testing.T) {
 		return []byte(`{"meta": [{"name": "a", "type": "Int8"}, {"name": "b", "type": "Array(Int8)"}],
 			"data": [` + strings.Repeat(`[1, [2, 3]],`, rows) + `[1, [2, 3]]], "rows": 1, "exception": ""}`)
 	}
-	result, err := clickHouseResult(body(3), 2, 100)
+	result, err := readClickHouse(body(3), 2, 100)
 	if err != nil {
 		t.Fatal(err)
 	}
 	same(t, "rows", result.Rows, [][]any{{int64(1), "[2,3]"}, {int64(1), "[2,3]"}})
-	if _, err := clickHouseResult(body(10), 0, 100); !errors.Is(err, ErrTooLarge) {
+	if _, err := readClickHouse(body(10), 0, 100); !errors.Is(err, ErrTooLarge) {
 		t.Errorf("got %v", err)
 	}
 	for _, wrong := range []string{
@@ -308,7 +309,7 @@ func TestTheRowsOfClickHouseAreReadOneAtATime(t *testing.T) {
 		`{"meta": [{"name": "a", "type": "Int8"}], "data": [[]]}`,
 		`{"meta": [{"name": "a", "type": "Int8"}], "data": 1}`,
 	} {
-		if _, err := clickHouseResult([]byte(wrong), 0, 0); err == nil || errors.Is(err, ErrTooLarge) {
+		if _, err := readClickHouse([]byte(wrong), 0, 0); err == nil || errors.Is(err, ErrTooLarge) {
 			t.Errorf("%s: %v", wrong, err)
 		}
 	}
@@ -718,4 +719,10 @@ func TestACloudThatIsNotThere(t *testing.T) {
 			t.Errorf("%s gave %v", source.Engine, err)
 		}
 	}
+}
+
+func readClickHouse(body []byte, rows, most int) (*Result, error) {
+	result := &Result{}
+
+	return result, result.readClickHouse(bytes.NewReader(body), rows, most)
 }

@@ -3374,6 +3374,7 @@
       "description": "Versões publicadas e embeds deixarão de funcionar."
     },
     "exportEmpty": "Nenhum widget carregado para exportar.",
+    "exportFailed": "A exportação falhou. Tente de novo.",
     "pdf": {
       "button": "Exportar PDF",
       "progress": "Gerando PDF… {{done}} de {{total}}",
@@ -3823,7 +3824,9 @@
       "unknown_field": "Campo desconhecido no modelo."
     },
     "query": {
-      "cost_limit": "A consulta leria mais dados do que o limite desta conexão permite. Filtre a consulta ou aumente o limite na conexão."
+      "cost_limit": "A consulta leria mais dados do que o limite desta conexão permite. Filtre a consulta ou aumente o limite na conexão.",
+      "failed": "O banco de dados recusou a consulta.",
+      "timeout": "A consulta demorou mais do que o tempo permitido. Filtre a tabela e tente de novo."
     },
     "sql": {
       "forbidden": "Apenas consultas de leitura são permitidas."
@@ -3894,6 +3897,9 @@
     },
     "rate_limit": {
       "exceeded": "Muitas requisições. Aguarde um instante."
+    },
+    "export": {
+      "too_many": "Você já tem três arquivos sendo feitos. Espere um terminar ou cancele um."
     }
   },
   "assistant": {
@@ -5260,5 +5266,36 @@
     "openedTokens_other": "{{count}} tokens de embed gerados por ela ainda valem, o último até {{at}}.",
     "withdraw": "Encerrar também o que ela abriu",
     "withdrawHint": "Marque se a chave pode ter caído em mãos erradas. Se só vai trocá-la por outra, deixe como está: os dashboards abertos nos portais parariam."
+  },
+  "exports": {
+    "open": "Exportar todas as linhas…",
+    "title": "Exportar todas as linhas",
+    "description": "O arquivo traz a tabela inteira, com os filtros e a ordem que você está vendo. Ele é feito em segundo plano: pode fechar esta janela e voltar depois.",
+    "format": "Formato",
+    "formats": {
+      "xlsx": "Excel",
+      "csv": "CSV",
+      "json": "JSON"
+    },
+    "numbers": "Números",
+    "shown": "Como na tela",
+    "shownHint": "R$ 1.234,50 e 42,7%. No Excel continuam sendo números.",
+    "raw": "Sem formato",
+    "rawHint": "1234.5 e 0.427, para outro sistema ler.",
+    "start": "Criar arquivo",
+    "files": "Seus arquivos",
+    "empty": "Nenhum arquivo ainda. Só você vê os que pedir.",
+    "waiting": "Na fila",
+    "running": "{{rows}} linhas até agora",
+    "runningOf": "{{rows}} de {{total}} linhas",
+    "progress": "Andamento de {{name}}",
+    "ready_one": "{{rows}} linha · disponível até {{until}}",
+    "ready_other": "{{rows}} linhas · disponível até {{until}}",
+    "truncated": "A tabela tem mais linhas do que cabe em um arquivo. Filtre para exportar o resto.",
+    "download": "Baixar",
+    "downloadNamed": "Baixar {{name}}",
+    "cancelNamed": "Cancelar {{name}}",
+    "deleteNamed": "Excluir {{name}}",
+    "failed": "O arquivo não pôde ser feito. Tente de novo."
   }
 }

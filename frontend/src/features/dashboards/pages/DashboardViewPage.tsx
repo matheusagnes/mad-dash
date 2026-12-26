@@ -20,6 +20,7 @@ import { blockToRows } from '@/shared/blocks/blockToRows';
 import { downloadXlsx, type XlsxSheet } from '@/shared/export/xlsx';
 import { sayingIn, sayWithDates } from '@/shared/period/describe';
 import { todayIn } from '@/shared/period/period';
+import { isPart, wholeOf } from '@/shared/table/reading';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Skeleton } from '@/shared/ui/skeleton';
@@ -37,6 +38,7 @@ import { TabBar } from '../components/TabBar';
 import { useEditorStore } from '../editor-store';
 import { useAutoRefresh } from '../hooks/useAutoRefresh';
 import { useDashboardRefresh } from '../hooks/useDashboardRefresh';
+import { dashboardsApi } from '../api';
 import { parseDrillLanding } from '../lib/drill';
 import { xlsxSheetName } from '../lib/export';
 import { isWidgetItem, itemsForTab, normalizeDoc, widgetItems } from '../lib/layout';
@@ -47,8 +49,9 @@ import {
   dashboardFiltersForWidget,
   renderParamsKey,
 } from '../lib/params';
+import { readingOf } from '../lib/reader';
 import { useDashboard, widgetKeys } from '../queries';
-import type { WidgetRenderResult } from '../types';
+import type { LayoutItem, WidgetRenderResult } from '../types';
 
 export function DashboardViewPage() {
   const { role } = useCurrentRole();
@@ -82,6 +85,7 @@ export function DashboardViewPage() {
   const openFullscreen = useEditorStore((s) => s.openFullscreen);
   const closeFullscreen = useEditorStore((s) => s.closeFullscreen);
   const filterValues = useEditorStore((s) => s.filterValues);
+  const readings = useEditorStore((s) => s.readings);
   const pushDrill = useEditorStore((s) => s.pushDrill);
 
   // Fresh session state (filters, fullscreen) when the dashboard changes.
@@ -159,22 +163,30 @@ export function DashboardViewPage() {
       { replace: true },
     );
 
-  /** Every LOADED cell becomes a worksheet (no extra requests). */
-  const exportXlsx = () => {
+  /**
+   * What a cell shows, or undefined while it has not loaded. Of a table that
+   * is seen by pages it gets the other rows too, in the order of the reader.
+   */
+  const loaded = async (item: LayoutItem) => {
+    const params = paramsForWidget(defs, filterValues, item);
+    const filters = dashboardFiltersForWidget(defs, filterValues, item);
+    const key = renderParamsKey(params, filters);
+    const reading = readingOf(readings[item.widget], key);
+    const data = queryClient.getQueryData<WidgetRenderResult>(
+      widgetKeys.render(item.widget, key, ulid, undefined, reading),
+    );
+    if (!data || !isPart(data.meta.table)) return data;
+    return dashboardsApi.render(item.widget, params, ulid, undefined, filters, wholeOf(reading));
+  };
+
+  /** Every LOADED cell becomes a worksheet. */
+  const exportXlsx = async () => {
     if (!dashboard) return;
     const used = new Set<string>();
     const sheets: XlsxSheet[] = [];
     // Every tab's cells, not only the visible one — an export of "the
     // dashboard" that silently omitted the other tabs would be a lie.
-    for (const item of allWidgetItems) {
-      const params = paramsForWidget(defs, filterValues, item);
-      const data = queryClient.getQueryData<WidgetRenderResult>(
-        widgetKeys.render(
-          item.widget,
-          renderParamsKey(params, dashboardFiltersForWidget(defs, filterValues, item)),
-          ulid,
-        ),
-      );
+    for (const data of await Promise.all(allWidgetItems.map(loaded))) {
       if (!data) continue;
       const rows = blockToRows(data.block);
       if (!rows) continue;
@@ -197,43 +209,45 @@ export function DashboardViewPage() {
    * nodes to snapshot — the others still export, as searchable tables, which
    * beats both silently dropping them and forcing a tab tour on the user.
    */
-  const pdfSections = () => {
+  const pdfSections = async () => {
     const tabs: Array<{ id: string | null; title: string | null }> =
       doc.tabs.length > 0
         ? doc.tabs.map((tab) => ({ id: tab.id, title: tab.title }))
         : [{ id: null, title: null }];
 
-    return tabs
-      .map(({ id, title }) => ({
-        title,
-        widgets: itemsForTab(doc, id)
-          .filter(isWidgetItem)
-          .flatMap((item) => {
-            const params = paramsForWidget(defs, filterValues, item);
-            const data = queryClient.getQueryData<WidgetRenderResult>(
-              widgetKeys.render(
-                item.widget,
-                renderParamsKey(params, dashboardFiltersForWidget(defs, filterValues, item)),
-                ulid,
-              ),
-            );
-            if (!data) return [];
-            return [
-              {
-                name: data.widget.name,
-                element: document.querySelector<HTMLElement>(`[data-widget="${item.widget}"]`),
-                table: blockToRows(data.block),
-              },
-            ];
-          }),
-      }))
-      .filter((section) => section.widgets.length > 0);
+    const sections = await Promise.all(
+      tabs.map(async ({ id, title }) => {
+        const items = itemsForTab(doc, id).filter(isWidgetItem);
+        const found = await Promise.all(items.map(loaded));
+        return {
+          title,
+          widgets: found.flatMap((data, i) =>
+            data
+              ? [
+                  {
+                    name: data.widget.name,
+                    element: document.querySelector<HTMLElement>(
+                      `[data-widget="${items[i].widget}"]`,
+                    ),
+                    table: blockToRows(data.block),
+                  },
+                ]
+              : [],
+          ),
+        };
+      }),
+    );
+    return sections.filter((section) => section.widgets.length > 0);
   };
 
   const exportPdf = async () => {
     if (!dashboard || pdfProgress !== null) return;
 
-    const sections = pdfSections();
+    const sections = await pdfSections().catch(() => null);
+    if (!sections) {
+      toast.error(t('pdf.failed'));
+      return;
+    }
     if (sections.length === 0) {
       toast.info(t('exportEmpty'));
       return;
@@ -355,7 +369,7 @@ export function DashboardViewPage() {
               onShare={() => setShareOpen(true)}
               onSubscribe={() => setSubscriptionsOpen(true)}
               onEmbed={() => setEmbedOpen(true)}
-              onExportXlsx={exportXlsx}
+              onExportXlsx={() => void exportXlsx().catch(() => toast.error(t('exportFailed')))}
               onExportPdf={() => void exportPdf()}
               onRefresh={() => void refresh()}
               refreshing={refreshing}

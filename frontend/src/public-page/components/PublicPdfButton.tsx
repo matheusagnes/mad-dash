@@ -27,6 +27,8 @@ export function PublicPdfButton() {
   const cells = usePublicStore((s) => s.cells);
   const filterValues = usePublicStore((s) => s.filterValues);
 
+  const wholeBlock = usePublicStore((s) => s.wholeBlock);
+
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const abort = useRef<AbortController | null>(null);
@@ -38,14 +40,14 @@ export function PublicPdfButton() {
    * table, and the cells mounted right now (the visible tab) also contribute a
    * chart image. Off-screen tabs still export — as searchable tables.
    */
-  const collect = () => {
+  const collect = async () => {
     const doc = normalizeDoc(dashboard.layout);
     const tabs: Array<{ id: string | null; title: string | null }> =
       doc.tabs.length > 0
         ? doc.tabs.map((tab) => ({ id: tab.id, title: tab.title }))
         : [{ id: null, title: null }];
 
-    return tabs
+    const sections = tabs
       .map(({ id, title }) => ({
         title,
         widgets: itemsForTab(doc, id)
@@ -57,25 +59,36 @@ export function PublicPdfButton() {
               {
                 name: cell.name ?? item.widget,
                 element: document.querySelector<HTMLElement>(`[data-widget="${item.widget}"]`),
-                table: blockToRows(cell.block),
+                widget: item.widget,
               },
             ];
           }),
       }))
       .filter((section) => section.widgets.length > 0);
+
+    const withRows = async ({ widget, ...one }: (typeof sections)[number]['widgets'][number]) => {
+      const block = await wholeBlock(widget);
+      return { ...one, table: block ? blockToRows(block) : null };
+    };
+    return Promise.all(
+      sections.map(async (section) => ({
+        ...section,
+        widgets: await Promise.all(section.widgets.map(withRows)),
+      })),
+    );
   };
 
   const run = async () => {
     if (progress !== null) return;
-    const sections = collect();
-    if (sections.length === 0) return;
-
     const controller = new AbortController();
     abort.current = controller;
     setFailed(null);
-    setProgress({ done: 0, total: sections.reduce((n, section) => n + section.widgets.length, 0) });
+    const total = Object.values(cells).filter((cell) => cell.block).length;
+    if (total === 0) return;
+    setProgress({ done: 0, total });
 
     try {
+      const sections = await collect();
       const pdf = await import('@/pdf/export');
       const locale = formattingLocale(window.location.search, navigator.language ?? '');
 

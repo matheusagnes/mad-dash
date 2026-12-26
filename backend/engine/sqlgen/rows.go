@@ -169,6 +169,10 @@ func errHidden() error {
 	return forbidden("This needs a permission that you do not have.", "column_hidden")
 }
 
+func errNoTable() error {
+	return forbidden("The query reads a table without a resolved row scope.", "row_scope_table_missing")
+}
+
 func (s *RowScope) selection(d *dialect, schema, name string) (selection, error) {
 	rows := selection{from: raw(d.path(schema, name))}
 	if s.every {
@@ -176,7 +180,7 @@ func (s *RowScope) selection(d *dialect, schema, name string) (selection, error)
 	}
 	table, ok := s.tables[[2]string{schema, name}]
 	if !ok {
-		return selection{}, forbidden("The query reads a table without a resolved row scope.", "row_scope_table_missing")
+		return selection{}, errNoTable()
 	}
 	if !table.All {
 		rows.where = []fragment{d.in(table.Column, table.Values)}

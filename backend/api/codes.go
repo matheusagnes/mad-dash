@@ -69,6 +69,8 @@ const (
 	RollupInvalid                 = "rollup.invalid"
 	TimelineImportInvalid         = "timeline.import_invalid"
 	RateLimitExceeded             = "rate_limit.exceeded"
+	ExportTooMany                 = "export.too_many"
+	ExportOutdated                = "export.outdated"
 	AIEmbedLimitReached           = "ai.embed_limit_reached"
 	InternalError                 = "internal.error"
 	InternalUnexpected            = "internal.unexpected"

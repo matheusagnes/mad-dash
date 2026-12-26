@@ -1,6 +1,7 @@
 package transport
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"database/sql"
@@ -8,6 +9,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"io"
 	"math"
 	"net/http"
 	"net/url"
@@ -34,7 +36,7 @@ func openClickHouse(source Source, settings Settings) (engine, error) {
 	return &clickHouse{newClient(settings), source, address.String(), settings.Statement, settings.Answer}, nil
 }
 
-func (c *clickHouse) run(ctx context.Context, query string, args []any, rows int) (*Result, error) {
+func (c *clickHouse) run(ctx context.Context, query string, args []any, rows int, to *sink) (*Result, error) {
 	options, err := c.options(args, rows)
 	if err != nil {
 		return nil, err
@@ -49,24 +51,45 @@ func (c *clickHouse) run(ctx context.Context, query string, args []any, rows int
 	request.SetBasicAuth(cmp.Or(c.source.Username, "default"), c.source.Password)
 
 	started := time.Now()
-	status, header, body, err := send(c.client, request, c.answer)
+	result, err := c.collect(request, rows, to)
 	if err != nil {
-		if ctx.Err() == nil && limited.Err() != nil {
+		if ctx.Err() == nil && limited.Err() != nil && !gaveUp(err) {
 			err = fmt.Errorf("%w: %w", ErrTimeout, err)
 		}
 
 		return nil, err
 	}
-	if status != http.StatusOK {
-		return nil, clickHouseError(status, header.Get("X-ClickHouse-Exception-Code"), string(body))
-	}
-	result, err := clickHouseResult(body, rows, c.answer)
-	if err != nil {
-		return nil, err
-	}
 	result.Took = time.Since(started)
 
 	return result, nil
+}
+
+func (c *clickHouse) collect(request *http.Request, rows int, to *sink) (*Result, error) {
+	result := &Result{to: to}
+	if to == nil {
+		status, header, body, err := send(c.client, request, c.answer)
+		if err != nil {
+			return nil, err
+		}
+		if status != http.StatusOK {
+			return nil, clickHouseError(status, header.Get("X-ClickHouse-Exception-Code"), string(body))
+		}
+
+		return result, result.readClickHouse(bytes.NewReader(body), rows, c.answer)
+	}
+
+	response, err := answered(c.client, request)
+	if err != nil {
+		return nil, err
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		body, err := io.ReadAll(io.LimitReader(response.Body, 1<<20))
+
+		return nil, cmp.Or(err, clickHouseError(response.StatusCode, response.Header.Get("X-ClickHouse-Exception-Code"), string(body)))
+	}
+
+	return result, result.readClickHouse(response.Body, rows, c.answer)
 }
 
 // options are in the order the server applies them: nothing can be set after readonly.
@@ -128,11 +151,13 @@ func clickHouseError(status int, code, message string) error {
 	return err
 }
 
-func clickHouseResult(body []byte, rows, most int) (*Result, error) {
-	result := &Result{}
+func (r *Result) readClickHouse(body io.Reader, rows, most int) error {
+	decoder := jsontext.NewDecoder(body)
 	// A query without rows to give, such as an INSERT, has an empty answer.
-	if len(strings.TrimSpace(string(body))) == 0 {
-		return result, nil
+	if decoder.PeekKind() == 0 {
+		if _, err := decoder.ReadToken(); errors.Is(err, io.EOF) {
+			return nil
+		}
 	}
 	var answer struct {
 		Meta []Column       `json:"meta"` // the server writes it first
@@ -140,21 +165,20 @@ func clickHouseResult(body []byte, rows, most int) (*Result, error) {
 		// Exception is there when the query failed after it had begun to answer.
 		Exception string `json:"exception"`
 	}
-	answer.Data = clickHouseRows{result: result, columns: &answer.Meta, rows: rows, most: most}
-	err := json.Unmarshal(body, &answer, json.MatchCaseInsensitiveNames(true))
-	if errors.Is(err, ErrTooLarge) {
-		return nil, err
+	answer.Data = clickHouseRows{result: r, columns: &answer.Meta, rows: rows, most: most}
+	err := json.UnmarshalDecode(decoder, &answer, json.MatchCaseInsensitiveNames(true))
+	if gaveUp(err) {
+		return err
 	}
 	if err != nil || answer.Meta == nil {
-		return nil, &ServerError{ClickHouse, http.StatusOK, "", "this is not an answer of ClickHouse"}
+		return &ServerError{ClickHouse, http.StatusOK, "", "this is not an answer of ClickHouse"}
 	}
 	if answer.Exception != "" {
-		return nil, &ServerError{ClickHouse, http.StatusOK, "", answer.Exception}
+		return &ServerError{ClickHouse, http.StatusOK, "", answer.Exception}
 	}
+	r.Columns = answer.Meta
 
-	result.Columns = answer.Meta
-
-	return result, nil
+	return nil
 }
 
 // clickHouseRows reads one row at a time: a cell of two bytes takes many more in memory.
@@ -172,6 +196,7 @@ func (c *clickHouseRows) UnmarshalJSONFrom(from *jsontext.Decoder) error {
 	if err := enter(from); err != nil {
 		return err
 	}
+	c.result.Columns = *c.columns
 	for from.PeekKind() != ']' {
 		if c.rows > 0 && len(c.result.Rows) == c.rows {
 			if err := from.SkipValue(); err != nil {
@@ -268,7 +293,7 @@ func clickHouseValue(kind string, cell jsontext.Value) (any, error) {
 }
 
 func (c *clickHouse) version(ctx context.Context) (string, error) {
-	result, err := c.run(ctx, "SELECT version()", nil, 0)
+	result, err := c.run(ctx, "SELECT version()", nil, 0, nil)
 	if err != nil || len(result.Rows) == 0 {
 		return "", err
 	}

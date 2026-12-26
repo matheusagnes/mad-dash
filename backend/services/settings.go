@@ -73,8 +73,9 @@ type Settings struct {
 	MetricsQueues []string // MD_METRICS_QUEUES
 	Recovery      RecoverySettings
 
-	PreviewRows     int           // MD_PREVIEW_ROWS
-	RenderRows      int           // MD_RENDER_ROWS
+	PreviewRows     int // MD_PREVIEW_ROWS
+	RenderRows      int // MD_RENDER_ROWS
+	Exports         ExportSettings
 	Pivot           block.Limits  // MD_PIVOT_ROWS, MD_PIVOT_COLS, MD_PIVOT_CELLS
 	Currency        string        // MD_DEFAULT_CURRENCY, of the amounts whose currency nobody said
 	FieldValuesRows int           // MD_FIELD_VALUES_ROWS
@@ -315,6 +316,12 @@ func settings(env *config.Env) Settings {
 			RollupBudget: seconds(env, "MD_ROLLUP_BUDGET_S", 300),
 		},
 		RenderRows: env.Int("MD_RENDER_ROWS", 1000),
+		Exports: ExportSettings{
+			Directory: kept(env, "files"),
+			Rows:      env.Int("MD_EXPORT_MAX_ROWS", 1_000_000),
+			Bytes:     int64(env.Int("MD_EXPORT_MAX_MB", 500)) << 20,
+			Age:       time.Duration(env.Int("MD_EXPORT_HOURS", 24)) * time.Hour,
+		},
 		Pivot: block.Limits{
 			Rows: env.Int("MD_PIVOT_ROWS", 500), Columns: env.Int("MD_PIVOT_COLS", 200), Cells: env.Int("MD_PIVOT_CELLS", 20000),
 		},
@@ -479,6 +486,7 @@ func sourceSettings(env *config.Env, database config.Database) sources.Settings 
 		Own:                own(database),
 		Copies:             kept(env, "copies"),
 		CopyRows:           max(copyRows(env), rollupRows(env)),
+		Export:             min(seconds(env, "MD_EXPORT_TIMEOUT_S", 540), ExportJob-30*time.Second),
 	}
 	if env.Bool("MD_DEMO_MODE", false) {
 		// Anybody can type SQL there.
@@ -488,6 +496,17 @@ func sourceSettings(env *config.Env, database config.Database) sources.Settings 
 
 	return settings
 }
+
+// ExportSettings are about the files with all the rows of a table.
+type ExportSettings struct {
+	Directory string
+	Rows      int           // MD_EXPORT_MAX_ROWS
+	Bytes     int64         // MD_EXPORT_MAX_MB
+	Age       time.Duration // MD_EXPORT_HOURS, for how long a file is there
+}
+
+// ExportJob is how long making a file may take. The query of one stops before.
+const ExportJob = 10 * time.Minute
 
 // widest is how many columns an answer of SQLite may have, so no table that the product makes
 // has more.

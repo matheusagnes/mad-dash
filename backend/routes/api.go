@@ -18,6 +18,7 @@ import (
 	"app/handlers/datasets"
 	"app/handlers/datasources"
 	"app/handlers/demo"
+	"app/handlers/exports"
 	"app/handlers/governance"
 	"app/handlers/grants"
 	"app/handlers/groups"
@@ -254,6 +255,12 @@ func boards(route *routing.Router) {
 		editor.Get("/{ulid}/access", grants.ShowCollection).Name("access.show")
 		editor.Put("/{ulid}/access", grants.UpdateCollection).Name("access.update")
 	})
+	route.Prefix("/exports").Name("exports.").Group(func(route *routing.Router) {
+		route.Get("/", exports.Index).Name("index")
+		route.Get("/{ulid}", exports.Show).Name("show")
+		route.Get("/{ulid}/file", exports.File).Name("file")
+		route.Delete("/{ulid}", exports.Destroy).Name("destroy")
+	})
 	route.Prefix("/widgets").Name("widgets.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Role{Minimum: models.Editor})
 		route.Get("/", widgets.Index).Name("index")
@@ -263,6 +270,8 @@ func boards(route *routing.Router) {
 		editor.Patch("/{ulid}", widgets.Update).Name("update")
 		editor.Delete("/{ulid}", widgets.Destroy).Name("destroy")
 		route.Middleware(access.ThrottleRenders{}).Get("/{ulid}/render", widgets.Render).Name("render")
+		route.Middleware(access.ThrottleRenders{}).Get("/{ulid}/summary", widgets.Summary).Name("summary")
+		route.Middleware(access.ThrottleQueries{}).Post("/{ulid}/exports", exports.Store).Name("exports.store")
 	})
 	route.Prefix("/dashboards").Name("dashboards.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Role{Minimum: models.Editor})

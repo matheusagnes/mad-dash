@@ -114,12 +114,41 @@ type Result struct {
 	Rows    [][]any
 	Took    time.Duration
 
-	size int
+	size  int
+	to    *sink // when the rows are not for memory
+	begun bool
+}
+
+// sink takes the rows of an answer one at a time.
+type sink struct {
+	row   func(columns []Column, row []any) error
+	begun bool
+}
+
+// stopped is the error of whoever was taking the rows, and not of the database.
+type stopped struct{ err error }
+
+func (s *stopped) Error() string { return s.err.Error() }
+func (s *stopped) Unwrap() error { return s.err }
+
+var errInterrupted = errors.New("the connection was lost before the last row")
+
+// gaveUp tells whether this side ended the query.
+func gaveUp(err error) bool {
+	_, ok := errors.AsType[*stopped](err)
+
+	return ok || errors.Is(err, ErrTooLarge)
 }
 
 // add refuses the row that makes an answer larger than most. Half of an answer would be
 // a wrong one, so there is none.
 func (r *Result) add(row []any, most int) error {
+	if r.to != nil {
+		if r.size = 0; r.to.begun && !r.begun {
+			return &stopped{errInterrupted} // the query was sent again
+		}
+		r.begun, r.to.begun = true, true
+	}
 	r.size += 8 * len(row)
 	for _, value := range row {
 		if text, ok := value.(string); ok {
@@ -128,6 +157,13 @@ func (r *Result) add(row []any, most int) error {
 	}
 	if most > 0 && r.size > most {
 		return ErrTooLarge
+	}
+	if r.to != nil {
+		if err := r.to.row(r.Columns, row); err != nil {
+			return &stopped{err}
+		}
+
+		return nil
 	}
 	r.Rows = append(r.Rows, row)
 
@@ -156,8 +192,9 @@ var ErrTooLarge = errors.New("the answer is too large")
 
 // engine is one open source. Its methods may be called at the same time.
 type engine interface {
-	// run may stop at a number of rows, when it is not zero.
-	run(ctx context.Context, query string, args []any, rows int) (*Result, error)
+	// run may stop at a number of rows, when it is not zero. The rows go to the sink when
+	// there is one, and are not in the result.
+	run(ctx context.Context, query string, args []any, rows int, to *sink) (*Result, error)
 	version(ctx context.Context) (string, error)
 	close()
 }
@@ -193,10 +230,27 @@ func (p *Pools) Run(ctx context.Context, source Source, query string, args ...an
 	return p.run(ctx, source, query, args, p.settings.Rows)
 }
 
+// Stream is Run for an answer that does not fit in memory: it gives each row and forgets
+// it. An error of row ends the query and is the one returned. The query has to say how
+// many rows it wants.
+func (p *Pools) Stream(ctx context.Context, source Source, query string, args []any, row func(columns []Column, row []any) error) (*Result, error) {
+	var result *Result
+	err := p.use(ctx, source, func(open *pool) (err error) {
+		result, err = open.run(ctx, query, args, 0, &sink{row: row})
+
+		return err
+	})
+	if stopped, ok := errors.AsType[*stopped](err); ok {
+		err = stopped.err
+	}
+
+	return result, err
+}
+
 func (p *Pools) run(ctx context.Context, source Source, query string, args []any, rows int) (*Result, error) {
 	var result *Result
 	err := p.use(ctx, source, func(open *pool) (err error) {
-		result, err = open.run(ctx, query, args, rows)
+		result, err = open.run(ctx, query, args, rows, nil)
 
 		return err
 	})

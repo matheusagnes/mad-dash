@@ -216,6 +216,9 @@ func FieldValues(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if err := m.Closed(scopes[dataset.DataSourceID]); err != nil {
+		return web.Fail(err)
+	}
 	m = m.For(scopes[dataset.DataSourceID])
 
 	name := data.String("field")
@@ -271,6 +274,9 @@ func ask(ctx context.Context, dataset *models.Dataset, question sqlgen.Question,
 		return nil, nil, err
 	}
 	// A name that is hidden from them does not exist.
+	if err := m.Closed(scope); err != nil {
+		return nil, nil, err
+	}
 	m = m.For(scope)
 	today, err := tenant.Today(ctx)
 	if err != nil {

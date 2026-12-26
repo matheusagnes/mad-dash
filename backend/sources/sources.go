@@ -28,10 +28,11 @@ type Settings struct {
 	SchemaAge                  time.Duration // how long the tables of a source are remembered
 	ExposeDriverErrors         bool          // to administrators only
 	AllowSQLite                bool
-	SQLiteRoot                 string // where the files have to be, or empty for anywhere
-	Uploads                    string // where the product keeps the files it made
-	Copies                     string // where it keeps the copies of the rows of a source
-	CopyRows                   int    // the most of one
+	SQLiteRoot                 string        // where the files have to be, or empty for anywhere
+	Uploads                    string        // where the product keeps the files it made
+	Copies                     string        // where it keeps the copies of the rows of a source
+	CopyRows                   int           // the most of one
+	Export                     time.Duration // how long the query of a file may take
 	BlockPrivate               bool
 	BigQueryMaxBytes           int64
 	Own                        []network.Source // the databases of the product itself
@@ -50,6 +51,7 @@ type Databases struct {
 	guard    *network.Guard
 	pools    *transport.Pools
 	ours     *transport.Pools // for the files of the copies, which no source may be in
+	files    *transport.Pools // for the queries of the files, which take longer
 	rows     int              // where some databases stop
 	together flights
 }
@@ -70,6 +72,8 @@ func New(settings Settings) *Databases {
 	d.ours = transport.NewPools(limits)
 	limits.Dial, limits.Allow = d.guard.DialContext, d.allow
 	d.pools = transport.NewPools(limits)
+	limits.Statement, limits.Open = settings.Export, 2
+	d.files = transport.NewPools(limits)
 
 	return d
 }
@@ -78,6 +82,7 @@ func New(settings Settings) *Databases {
 func (d *Databases) Close() {
 	d.pools.Close()
 	d.ours.Close()
+	d.files.Close()
 }
 
 // Check refuses a source that would not be connected to, before it is stored.

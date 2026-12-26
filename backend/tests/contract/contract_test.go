@@ -316,6 +316,15 @@ var unrecorded = map[string]string{
 	"DELETE /api/v1/organizations/current/api-keys/{}":      since,
 	"DELETE /api/v1/organizations/members/{}/sessions":      since,
 	"DELETE /api/v1/organizations/members/{}/sessions/{}":   since,
+
+	"GET /api/v1/widgets/{}/summary":                      since,
+	"GET /api/embed/v1/widgets/{}/summary":                since,
+	"GET /api/public/v1/dashboards/{}/widgets/{}/summary": since,
+	"POST /api/v1/widgets/{}/exports":                     since,
+	"GET /api/v1/exports":                                 since,
+	"GET /api/v1/exports/{}":                              since,
+	"GET /api/v1/exports/{}/file":                         since,
+	"DELETE /api/v1/exports/{}":                           since,
 }
 
 func TestPortedRoutesAnswerAsPHPDid(t *testing.T) {
@@ -422,7 +431,7 @@ func (c *recorded) replay(t *testing.T) {
 		}
 	}
 	if c.Response.Status != http.StatusNoContent && (c.Response.Body == nil || c.Response.Body.Kind != "binary") {
-		want, got := alike(written(told(want)), written(c.withoutNew(t, told(response.Body))))
+		want, got := alike(written(without(t, goneFields[shape(c.Request.Method, c.Route)], told(want))), written(without(t, newFields[c.Route], told(response.Body))))
 		differ(t, "body", c.comparable(want), c.comparable(got))
 	}
 	differ(t, "rows", c.recordedChanges(t, client.Context()), c.changes(before, rows(t, client.Context())))

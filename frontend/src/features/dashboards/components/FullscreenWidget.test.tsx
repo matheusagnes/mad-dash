@@ -106,6 +106,27 @@ it('downloads the displayed values and keeps Escape in the actions menu', async 
   );
 });
 
+it('leaves the rows of the other pages to a file of the server', async () => {
+  server.use(
+    http.get('*/api/v1/widgets/w1/render', () =>
+      HttpResponse.json({
+        ...reply,
+        meta: { ...reply.meta, table: { page: 1, size: 100, more: true, rows: 2500, columns: [] } },
+      }),
+    ),
+    http.get('*/api/v1/exports', () => HttpResponse.json({ data: [] })),
+  );
+  const { user, dialog } = await open();
+  const actions = within(dialog).getByRole('button', { name: 'Mais ações' });
+  await user.click(actions);
+  expect(screen.queryByRole('menuitem', { name: 'Exportar CSV' })).not.toBeInTheDocument();
+  await user.click(screen.getByRole('menuitem', { name: 'Exportar todas as linhas…' }));
+  expect(await screen.findByRole('dialog', { name: 'Exportar todas as linhas' })).toBeVisible();
+  await user.keyboard('{Escape}');
+  await waitFor(() => expect(screen.getByRole('dialog')).toBe(dialog));
+  expect(actions).toHaveFocus();
+});
+
 it('closes a nested alert window without closing fullscreen and restores its menu control', async () => {
   const { user, dialog } = await open(true);
   const actions = within(dialog).getByRole('button', { name: 'Mais ações' });
