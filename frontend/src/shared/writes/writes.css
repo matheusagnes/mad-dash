@@ -134,6 +134,10 @@
   align-items: center;
   gap: 8px;
 }
+/* The button of the comments is over the corner of every card. */
+.wr-records .wr-foot {
+  padding-right: 28px;
+}
 .wr-scroll {
   min-height: 80px;
   flex: 1;
