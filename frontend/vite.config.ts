@@ -65,7 +65,8 @@ function embedElement(): Plugin {
 function closedFrame(): Plugin {
   const policy =
     "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; " +
-    "img-src data: blob:; font-src data:; media-src data: blob:; base-uri 'none'; form-action 'none'";
+    "img-src data: blob:; font-src data:; media-src data: blob:; base-uri 'none'; form-action 'none'; " +
+    "require-trusted-types-for 'script'; trusted-types default";
   return {
     name: 'md-closed-frame',
     configureServer(server) {

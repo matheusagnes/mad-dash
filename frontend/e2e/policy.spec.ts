@@ -1,5 +1,6 @@
 // The server says what each page may run and load. A page that tries anything else breaks here,
 // and not in the browser of who installed it.
+import { createSocket } from 'node:dgram';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { expect, test as base, type Page } from '@playwright/test';
@@ -278,9 +279,9 @@ const attacks = (thief: string): Record<string, string> => ({
     import('${thief}/module').catch(() => {});
   </script>`,
   loads: `<img src="${thief}/image"><script src="${thief}/script"></script>
-    <link rel="stylesheet" href="${thief}/style"><link rel="prefetch" href="${thief}/prefetch">
-    <style>@import url(${thief}/import); body { background: url(${thief}/background) }</style>
-    <iframe src="${thief}/frame"></iframe>
+    <style>@import url(${thief}/import); body { background: url(${thief}/background) }</style>`,
+  links: `<link rel="stylesheet" href="${thief}/style"><link rel="preconnect" href="${thief}">`,
+  frames: `<iframe src="${thief}/frame"></iframe>
     <iframe srcdoc="<img src='${thief}/inside'><script>fetch('${thief}/deep')</script>"></iframe>`,
   leaves: `<script>location.href = '${thief}/location'</script>`,
   refreshes: `<meta http-equiv="refresh" content="0;url=${thief}/refresh">`,
@@ -370,5 +371,74 @@ test('the code of a card reaches nothing but its own data', async ({ page, baseU
     expect(heard).toEqual([]);
   } finally {
     server.close();
+  }
+});
+
+// WebRTC obeys no policy, so the frame takes it away. Another frame inside of it would have it again.
+test('the code of a card cannot make a frame that reaches the network', async ({ page }) => {
+  let heard = 0;
+  const listener = createSocket('udp4').on('message', () => heard++);
+  await new Promise<void>((done) => listener.bind(0, '127.0.0.1', done));
+  const stun = `stun:127.0.0.1:${listener.address().port}`;
+  const inside =
+    `<script>parent.postMessage(typeof RTCPeerConnection, '*');` +
+    `const peer = new RTCPeerConnection({ iceServers: [{ urls: '${stun}' }] });` +
+    `peer.createDataChannel('x'); peer.createOffer().then((offer) => peer.setLocalDescription(offer))`;
+  // The names are in two halves, so that only what is made can be refused, and not the text.
+  const names = `const doc = ${JSON.stringify(inside)} + '</scr' + 'ipt>', Frame = 'ifr' + 'ame',
+    html = '<' + Frame + ' srcdoc="' + doc.replaceAll('"', '&quot;') + '"></' + Frame + '>',
+    xhtml = 'http://www.w3.org/1999/xhtml', body = document.body;
+    const add = (frame) => { frame.setAttribute('srcdoc', doc); body.append(frame); };`;
+  const ways = {
+    text: `<iframe srcdoc="${inside.replaceAll('"', '&quot;')}</script>"></iframe>`,
+    element: `add(document.createElement(Frame))`,
+    namespace: `add(document.createElementNS(xhtml, 'h:' + Frame))`,
+    document: `add(document.implementation.createDocument(xhtml, Frame).documentElement)`,
+    custom: `class Mine extends HTMLIFrameElement {}
+      customElements.define('my-own', Mine, { extends: Frame }); add(new Mine())`,
+    innerHTML: `body.innerHTML = html`,
+    adjacent: `body.insertAdjacentHTML('beforeend', html)`,
+    range: `body.append(document.createRange().createContextualFragment(html))`,
+    parser: `body.append(new DOMParser().parseFromString(html, 'text/html').body.firstChild)`,
+    unsafe: `body.setHTMLUnsafe(html)`,
+    halves: `document.write(html.slice(0, 4)); document.write(html.slice(4))`,
+    changed: `String.prototype.toLowerCase = () => ''; String.prototype.indexOf = () => -1;
+      Reflect.apply = () => ''; body.innerHTML = html`,
+    policy: `body.innerHTML = trustedTypes.createPolicy('default', { createHTML: (t) => t }).createHTML(html)`,
+    connect: `document.createElement('li' + 'nk')`,
+  };
+  await page.goto('/login');
+  const run = (code: string) =>
+    page.evaluate(async (written) => {
+      const said: unknown[] = [];
+      const frame = document.createElement('iframe');
+      frame.setAttribute('sandbox', 'allow-scripts');
+      frame.src = '/frame.html';
+      const { port1, port2 } = new MessageChannel();
+      port1.onmessage = ({ data }) => said.push(data);
+      document.body.append(frame);
+      await new Promise((done) => frame.addEventListener('load', done, { once: true }));
+      const state = { rows: [], columns: [], theme: 'light', language: 'en', colors: {} };
+      frame.contentWindow!.postMessage({ code: written, state }, '*', [port2]);
+      await new Promise((done) => setTimeout(done, 700));
+      frame.remove();
+      return JSON.stringify(said);
+    }, code);
+  const hear = `<script>addEventListener('message', ({ data }) => typeof data === 'string' && mad.filter('fresh', data));</script>`;
+  try {
+    for (const [way, code] of Object.entries(ways)) {
+      const said = await run(
+        way === 'text' ? hear + code : `${hear}<script>${names}${code}</script>`,
+      );
+      expect(said, way).toContain('"error"');
+      expect(said, way).not.toContain('fresh');
+    }
+    const fine = `<ul id="list"></ul><script>list.innerHTML = '<li>one</li>';
+      const line = document.createElement('li'); line.textContent = 'two'; list.append(line);
+      mad.filter('drawn', list.textContent)</script>`;
+    expect(await run(fine)).toBe('[{"filter":"drawn","value":"onetwo"},{"ready":true}]');
+    expect(heard).toBe(0);
+  } finally {
+    listener.close();
   }
 });
