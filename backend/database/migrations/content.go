@@ -221,7 +221,7 @@ func contentTables(ctx context.Context) error {
 			table.Unique("organization_id", "name")
 			table.Index("organization_id", "deleted_at")
 		}},
-		table{"goals", func(table *schema.Blueprint) {
+		table{"metric_goals", func(table *schema.Blueprint) {
 			table.ID()
 			table.ULID("ulid").Unique()
 			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
@@ -240,7 +240,7 @@ func contentTables(ctx context.Context) error {
 		table{"goal_targets", func(table *schema.Blueprint) {
 			table.ID()
 			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
-			table.ForeignID("goal_id").Constrained().CascadeOnDelete()
+			table.ForeignID("goal_id").References("metric_goals").CascadeOnDelete()
 			table.String("unit").Length(5)
 			table.String("starts_on").Length(10)
 			table.Decimal("value", 20, 6)

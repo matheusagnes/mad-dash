@@ -80,6 +80,34 @@ func TestEveryCardOfTheSeededDashboardsHasNumbers(t *testing.T) {
 	}
 }
 
+// A card that fails only leaves a warning in the file, which nobody would see here.
+func TestEveryCardOfTheSeededDashboardsIsInTheirPages(t *testing.T) {
+	settings, seen := printer(t)
+	settings["MD_SQLITE_ROOT"] = t.TempDir()
+	client := tests.New(t, settings)
+	seed(client, "showcase")
+	seed(client, "enterprise")
+	member := entered(t, client)
+	found, err := model.Query[models.Dashboard]().OrderBy("id").Get(client.Context())
+	if err != nil || len(found) != 6 {
+		t.Fatal(len(found), err)
+	}
+	for _, board := range found {
+		body := member.PostJSON(dashboards+"/"+board.ULID+"/exports", map[string]any{"locale": "en"}).AssertStatus(http.StatusAccepted).Body
+		if made := summaryOf(t, body); made.Status != models.ExportReady {
+			t.Errorf("%s: %s", board.Name, body)
+			continue
+		}
+		page := seen()
+		contains(t, page, `"title":"`+board.Name+`"`)
+		for _, wrong := range []string{"This card could not be drawn.", "You do not have access to this card.", "too many points"} {
+			if n := strings.Count(page, wrong); n > 0 {
+				t.Errorf("%s: %d cards say %q", board.Name, n, wrong)
+			}
+		}
+	}
+}
+
 func TestSeedingAgainLeavesWhatPeopleDid(t *testing.T) {
 	client := tests.New(t, map[string]string{"MD_SQLITE_ROOT": t.TempDir()})
 	seed(client, "showcase")

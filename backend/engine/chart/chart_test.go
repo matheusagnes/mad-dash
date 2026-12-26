@@ -224,7 +224,7 @@ func TestEachOneHasTheirOwnColorsAndFont(t *testing.T) {
 		t.Fatal(err)
 	}
 	theirs := Dress{Font: letters, Palette: []string{"#123456"}}
-	image, err := p.image(t.Context(), of("bar", charts["bar"].body), Look{Width: 640, Locale: "en", Dress: theirs})
+	image, err := p.image(t.Context(), of("line", charts["line"].body), Look{Width: 640, Locale: "en", Dress: theirs})
 	if err != nil {
 		t.Fatal(err)
 	}

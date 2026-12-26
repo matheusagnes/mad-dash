@@ -29,6 +29,10 @@ type Goal struct {
 	Dataset *Dataset `json:"-" model:"belongs_to"`
 }
 
+// TableName is not a word of the API, or the test of the organizations would take each "goals"
+// of an answer for a query.
+func (Goal) TableName() string { return "metric_goals" }
+
 func (g *Goal) SetOrganization(id int64) { g.OrganizationID = id }
 
 func (g *Goal) Creating(ctx context.Context) error {
