@@ -8555,7 +8555,41 @@
     },
     "documentation": "Documentation of the service",
     "sample": "List to begin from",
-    "otherTable": "Another one"
+    "otherTable": "Another one",
+    "health": {
+      "open": "Health",
+      "title": "Account health",
+      "of": "Health of {{name}}",
+      "hint": "Fixed rules look at the last 28 days of the account, and show the numbers behind each thing that they find.",
+      "score": "Score",
+      "none": "No score yet",
+      "noneHint": "It takes at least 14 days read, with ads in the last 28.",
+      "period": "{{from}} to {{to}}",
+      "grades": {
+        "good": "Good",
+        "fair": "Needs attention",
+        "poor": "Poor"
+      },
+      "findings": "What to look at",
+      "allWell": "Nothing to look at",
+      "allWellHint": "No rule found anything wrong.",
+      "campaign": "Campaign: {{name}}",
+      "severities": {
+        "high": "High",
+        "medium": "Medium",
+        "low": "Low"
+      },
+      "points_one": "−{{count}} point",
+      "points_other": "−{{count}} points",
+      "rules": "How the score is made",
+      "rulesHint": "It begins at 100. High takes 25 points away, medium 12 and low 5, up to 30 for each rule. A result is a conversion, or a lead or purchase when the network counts no conversions.",
+      "results": {
+        "found": "Found",
+        "passed": "All well",
+        "not_given": "The network does not say, or it is not read",
+        "few_data": "Too little to compare"
+      }
+    }
   },
   "webhooks": {
     "title": "Webhooks",

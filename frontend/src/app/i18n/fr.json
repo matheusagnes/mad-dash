@@ -8555,7 +8555,41 @@
     },
     "documentation": "Documentation du service",
     "sample": "Liste pour commencer",
-    "otherTable": "Autre"
+    "otherTable": "Autre",
+    "health": {
+      "open": "Santé",
+      "title": "Santé du compte",
+      "of": "Santé de {{name}}",
+      "hint": "Des règles fixes examinent les 28 derniers jours du compte et montrent les chiffres derrière chaque constat.",
+      "score": "Note",
+      "none": "Pas encore de note",
+      "noneHint": "Il faut au moins 14 jours lus, avec des annonces dans les 28 derniers.",
+      "period": "{{from}} au {{to}}",
+      "grades": {
+        "good": "Bonne",
+        "fair": "À surveiller",
+        "poor": "Mauvaise"
+      },
+      "findings": "À vérifier",
+      "allWell": "Rien à vérifier",
+      "allWellHint": "Aucune règle n’a trouvé de problème.",
+      "campaign": "Campagne : {{name}}",
+      "severities": {
+        "high": "Haute",
+        "medium": "Moyenne",
+        "low": "Basse"
+      },
+      "points_one": "−{{count}} point",
+      "points_other": "−{{count}} points",
+      "rules": "Comment la note est calculée",
+      "rulesHint": "Elle commence à 100. Haute retire 25 points, moyenne 12 et basse 5, jusqu’à 30 par règle. Un résultat est une conversion, ou un prospect ou un achat quand le réseau ne compte pas de conversions.",
+      "results": {
+        "found": "Trouvé",
+        "passed": "Tout va bien",
+        "not_given": "Le réseau ne le dit pas, ou ce n’est pas lu",
+        "few_data": "Trop peu pour comparer"
+      }
+    }
   },
   "webhooks": {
     "title": "Webhooks",

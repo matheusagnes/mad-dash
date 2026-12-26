@@ -8555,7 +8555,41 @@
     },
     "documentation": "Documentação do serviço",
     "sample": "Lista para começar",
-    "otherTable": "Outra"
+    "otherTable": "Outra",
+    "health": {
+      "open": "Saúde",
+      "title": "Saúde da conta",
+      "of": "Saúde de {{name}}",
+      "hint": "Regras fixas olham os últimos 28 dias da conta e mostram os números por trás de cada achado.",
+      "score": "Nota",
+      "none": "Ainda sem nota",
+      "noneHint": "São necessários pelo menos 14 dias lidos, com anúncios nos últimos 28.",
+      "period": "{{from}} a {{to}}",
+      "grades": {
+        "good": "Boa",
+        "fair": "Pede atenção",
+        "poor": "Ruim"
+      },
+      "findings": "O que olhar",
+      "allWell": "Nada para olhar",
+      "allWellHint": "Nenhuma regra encontrou problema.",
+      "campaign": "Campanha: {{name}}",
+      "severities": {
+        "high": "Alta",
+        "medium": "Média",
+        "low": "Baixa"
+      },
+      "points_one": "−{{count}} ponto",
+      "points_other": "−{{count}} pontos",
+      "rules": "Como a nota é feita",
+      "rulesHint": "Ela começa em 100. Alta tira 25 pontos, média 12 e baixa 5, até 30 por regra. Um resultado é uma conversão, ou um lead ou compra quando a rede não conta conversões.",
+      "results": {
+        "found": "Encontrado",
+        "passed": "Tudo certo",
+        "not_given": "A rede não informa, ou não é lido",
+        "few_data": "Pouco para comparar"
+      }
+    }
   },
   "webhooks": {
     "title": "Webhooks",

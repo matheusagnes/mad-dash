@@ -408,6 +408,12 @@ export const router = createBrowserRouter([
                 }),
               },
               {
+                path: '/connectors/:ulid/health',
+                lazy: async () => ({
+                  Component: (await import('@/features/connectors/HealthPage')).HealthPage,
+                }),
+              },
+              {
                 path: '/connectors/new',
                 lazy: async () => ({
                   Component: (await import('@/features/connectors/NewAccountPage')).NewAccountPage,
