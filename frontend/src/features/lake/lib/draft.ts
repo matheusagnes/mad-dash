@@ -17,6 +17,8 @@ export interface Draft {
   columns: LakeColumn[];
   left: string[];
   key: string[];
+  keyChoices: string[];
+  charge: Offer['charge'];
   marks: string[];
   notes: Offer['notes'];
   mode: Mode;
@@ -44,6 +46,8 @@ export function draftOf(offer: Offer): Draft {
     columns: offer.columns,
     left: offer.left,
     key: offer.key,
+    keyChoices: offer.keyChoices,
+    charge: offer.charge,
     marks: offer.marks,
     notes: offer.notes,
     mode: offer.key.length > 0 && changed ? 'changed' : 'whole',
@@ -62,6 +66,7 @@ export function draftFrom(table: LakeTable, offer: Offer): Draft {
   return {
     ...draftOf(offer),
     label: table.label,
+    key: offer.keyChoices.length > 0 ? table.key : offer.key,
     columns: offer.columns.map((column) => {
       const chosen = before.get(column.name);
       return chosen
@@ -156,6 +161,7 @@ export function wishOf(draft: Draft, schedule: Rhythm | null): Wish {
     })),
     mode: changedColumn ? 'changed' : 'whole',
     changedColumn,
+    key: draft.keyChoices.length > 0 ? key : null,
     checks,
     schedule,
   };

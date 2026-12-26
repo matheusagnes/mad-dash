@@ -55,7 +55,7 @@ func openSnowflake(source Source, settings Settings) (engine, error) {
 	}
 
 	s := &snowflake{
-		client: newClient(settings), address: "https://" + account + snowflakeSuffix + "/api/v2/statements",
+		client: newClient(settings), address: settings.base("https://"+account+snowflakeSuffix) + "/api/v2/statements",
 		context: map[string]string{}, statement: settings.Statement, answer: settings.Answer,
 	}
 	for part, name := range map[string]string{
@@ -135,7 +135,8 @@ func (s *snowflake) run(ctx context.Context, query string, args []any, rows int,
 	return result, nil
 }
 
-func (s *snowflake) collect(ctx context.Context, query string, args []any, rows int, to *sink) (*Result, error) {
+// statementOf is a query as Snowflake takes it.
+func (s *snowflake) statementOf(query string, args []any, rows int) (map[string]any, error) {
 	body := map[string]any{"statement": query, "timeout": int64(math.Ceil(s.statement.Seconds()))}
 	parameters := map[string]string{"multi_statement_count": "1", "timezone": "UTC", "binary_output_format": "HEX"}
 	if rows > 0 {
@@ -168,6 +169,14 @@ func (s *snowflake) collect(ctx context.Context, query string, args []any, rows 
 		body["bindings"] = values
 	}
 
+	return body, nil
+}
+
+func (s *snowflake) collect(ctx context.Context, query string, args []any, rows int, to *sink) (*Result, error) {
+	body, err := s.statementOf(query, args, rows)
+	if err != nil {
+		return nil, err
+	}
 	answer, running, err := s.call(ctx, http.MethodPost, "", body)
 	handle := ""
 	for wait := 100 * time.Millisecond; err == nil && running; wait = min(2*wait, 2*time.Second) {
@@ -188,25 +197,14 @@ func (s *snowflake) collect(ctx context.Context, query string, args []any, rows 
 	}
 
 	result := &Result{Columns: make([]Column, len(answer.Meta.Columns)), to: to}
-	kinds := make([]string, len(answer.Meta.Columns))
 	for i, column := range answer.Meta.Columns {
 		result.Columns[i] = Column{column.Name, strings.ToUpper(column.Type)}
-		if kinds[i] = result.Columns[i].Type; kinds[i] == "FIXED" && column.Scale == 0 {
-			kinds[i] = "INTEGER"
-		}
 	}
+	kinds := answer.kinds()
 	handle = answer.Handle
 	for part := 1; ; part++ {
-		for _, cells := range answer.Data {
-			row := make([]any, len(kinds))
-			for i := range min(len(kinds), len(cells)) {
-				if cells[i] != nil {
-					row[i] = snowflakeValue(kinds[i], *cells[i])
-				}
-			}
-			if err := result.add(row, s.answer); err != nil {
-				return nil, err
-			}
+		if err := result.addSnowflake(kinds, answer.Data, s.answer); err != nil {
+			return nil, err
 		}
 		if part >= len(answer.Meta.Partitions) || rows > 0 && len(result.Rows) >= rows {
 			return result, nil
@@ -217,6 +215,34 @@ func (s *snowflake) collect(ctx context.Context, query string, args []any, rows 
 		}
 		answer.Data = next.Data
 	}
+}
+
+// kinds are the types of the columns, where a whole number has one of its own.
+func (a *snowflakeAnswer) kinds() []string {
+	kinds := make([]string, len(a.Meta.Columns))
+	for i, column := range a.Meta.Columns {
+		if kinds[i] = strings.ToUpper(column.Type); kinds[i] == "FIXED" && column.Scale == 0 {
+			kinds[i] = "INTEGER"
+		}
+	}
+
+	return kinds
+}
+
+func (r *Result) addSnowflake(kinds []string, data [][]*string, most int) error {
+	for _, cells := range data {
+		row := make([]any, len(kinds))
+		for i := range min(len(kinds), len(cells)) {
+			if cells[i] != nil {
+				row[i] = snowflakeValue(kinds[i], *cells[i])
+			}
+		}
+		if err := r.add(row, most); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 // call asks once more with a new token when the one it had is not taken.

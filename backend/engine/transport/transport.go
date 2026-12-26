@@ -126,6 +126,8 @@ type Settings struct {
 	// Documents is how many of a collection of MongoDB a question may read.
 	Documents int
 	Size
+	// Bases are other addresses for the services of the clouds, in a test.
+	Bases map[string]string
 
 	certificates *tls.Config // of the servers of the tests
 }
@@ -138,6 +140,9 @@ type Size struct {
 	Value   int // bytes in one value
 	Columns int
 }
+
+// base is where a service is.
+func (s Settings) base(address string) string { return cmp.Or(s.Bases[address], address) }
 
 type Column struct {
 	Name string

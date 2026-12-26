@@ -50,7 +50,7 @@ func (m Mark) Value() any {
 
 // Back is a mark from before, to read again what was being written while the last copy read.
 func (m Mark) Back(by time.Duration) Mark {
-	for _, layout := range []string{"2006-01-02 15:04:05.999999999-07", "2006-01-02 15:04:05.999999999-07:00", "2006-01-02 15:04:05.999999999 -07:00", "2006-01-02 15:04:05.999999999"} {
+	for _, layout := range []string{"2006-01-02 15:04:05.999999999-07", "2006-01-02 15:04:05.999999999-07:00", "2006-01-02 15:04:05.999999999 -07:00", "2006-01-02 15:04:05.999999999", "2006-01-02T15:04:05.999999999"} {
 		if at, err := time.Parse(layout, m.Text); err == nil {
 			m.Text = at.Add(-by).Format(layout)
 
@@ -84,6 +84,15 @@ type Table struct {
 	Key     []string
 	// Changed is the column that says when a row was written for the last time.
 	Changed string
+	Reading
+}
+
+// Reading is what a database says about how a table is best read, where its key is not enforced.
+type Reading struct {
+	// Order are the columns that the rows are stored by. Many rows may have the same values there.
+	Order []string `json:"order,omitzero"`
+	// Final is for a table that has the old versions of a row too, until the database merges them.
+	Final bool `json:"final,omitzero"`
 }
 
 // Range is the part of a table to read. Its limits are fixed before it begins: a table that is
@@ -91,16 +100,22 @@ type Table struct {
 type Range struct {
 	// KeysOnly is to find out which rows are not there any more.
 	KeysOnly bool `json:"keysOnly"`
+	// Dated is for the keys to come with their date of change.
+	Dated bool `json:"dated,omitzero"`
 	// Since and Until are of the column that says what changed, both included. Without them it is
 	// the whole table.
 	Since *Mark `json:"since"`
 	Until *Mark `json:"until"`
 }
 
-// order is how the rows come. No row has the same values as another one there.
+// order is how the rows come. No row has the same values as another one there, unless the key is free:
+// then a page has all of the ones that are alike.
 func (t *Table) order(r Range) []string {
 	if r.Since != nil && !slices.Contains(t.Key, t.Changed) {
 		return append([]string{t.Changed}, t.Key...)
+	}
+	if r.Since == nil && len(t.Order) > 0 {
+		return t.Order
 	}
 
 	return t.Key
@@ -110,7 +125,7 @@ func (t *Table) order(r Range) []string {
 func (t *Table) Copied(r Range) []Column {
 	var copied []Column
 	for _, column := range t.Columns {
-		if column.Treatment != LeaveOut && (!r.KeysOnly || slices.Contains(t.Key, column.Name)) {
+		if column.Treatment != LeaveOut && (!r.KeysOnly || slices.Contains(t.Key, column.Name) || r.Dated && column.Name == t.Changed) {
 			copied = append(copied, column)
 		}
 	}
@@ -125,7 +140,7 @@ func (t *Table) Page(r Range, after []Mark, limit int) (query string, args []any
 	order := t.order(r)
 	var columns, by, where []string
 	for _, name := range order {
-		columns = append(columns, quoted(t.Engine, name))
+		columns = append(columns, t.mark(name))
 		by = append(by, quoted(t.Engine, name))
 	}
 	for _, column := range t.Copied(r) {
@@ -153,7 +168,8 @@ func (t *Table) Page(r Range, after []Mark, limit int) (query string, args []any
 		}
 		where = append(where, "("+strings.Join(steps, " OR ")+")")
 	}
-	query = "SELECT " + strings.Join(columns, ", ") + " FROM " + quoted(t.Engine, t.Name)
+	first, last := t.limit(limit, len(by) > 0)
+	query = "SELECT " + first + strings.Join(columns, ", ") + " FROM " + t.from()
 	if len(where) > 0 {
 		query += " WHERE " + strings.Join(where, " AND ")
 	}
@@ -163,11 +179,8 @@ func (t *Table) Page(r Range, after []Mark, limit int) (query string, args []any
 		from := quoted(t.Engine, t.Name) + "."
 		query += " ORDER BY " + from + strings.Join(by, ", "+from)
 	}
-	if limit > 0 {
-		query += " LIMIT " + strconv.Itoa(limit)
-	}
 
-	return query, args
+	return query + last, args
 }
 
 // param is where the value of a column goes in a query. MySQL compares a number with a text as
@@ -175,6 +188,9 @@ func (t *Table) Page(r Range, after []Mark, limit int) (query string, args []any
 // casts to an integer for a signed one, unless it is a text first.
 func (t *Table) param(name string) string {
 	column := t.column(name)
+	if own := dialects[t.Engine]; own != nil {
+		return own.param(nativeOf(t.Engine, column.Native))
+	}
 	switch {
 	case t.Engine != transport.MySQL || !strings.HasPrefix(column.Type, "DECIMAL"):
 		return "?"
@@ -195,6 +211,19 @@ func (t *Table) column(name string) Column {
 	return Column{Name: name}
 }
 
+// All is a query for all the rows, from a database that keeps the answer while it is read. The
+// cells are the ones of Copied.
+func (t *Table) All(r Range) (query string, args []any) {
+	whole := *t
+	whole.Key, whole.Order = nil, nil
+	if r.KeysOnly {
+		whole.Columns = t.Copied(r)
+		r.KeysOnly = false
+	}
+
+	return whole.Page(r, nil, 0)
+}
+
 // Rows is a query for the rows of some keys. The cells are the ones of Copied.
 func (t *Table) Rows(keys [][]Mark) (query string, args []any) {
 	var columns, where []string
@@ -204,13 +233,13 @@ func (t *Table) Rows(keys [][]Mark) (query string, args []any) {
 	for _, key := range keys {
 		same := make([]string, len(key))
 		for i, mark := range key {
-			same[i] = quoted(t.Engine, t.Key[i]) + " = " + t.param(t.Key[i])
+			same[i] = quoted(t.Engine, t.Key[i]) + " = " + t.copied(t.Key[i])
 			args = append(args, mark.Value())
 		}
 		where = append(where, "("+strings.Join(same, " AND ")+")")
 	}
 
-	return "SELECT " + strings.Join(columns, ", ") + " FROM " + quoted(t.Engine, t.Name) + " WHERE " + strings.Join(where, " OR "), args
+	return "SELECT " + strings.Join(columns, ", ") + " FROM " + t.from() + " WHERE " + strings.Join(where, " OR "), args
 }
 
 // Marks are how many cells of a row of Page come before the ones that are copied.
@@ -258,5 +287,9 @@ func (w *Walk) To(marks []Mark) bool {
 
 // Latest is the query for the last change of the table.
 func (t *Table) Latest() string {
+	if own := dialects[t.Engine]; own != nil {
+		return own.latest(nativeOf(t.Engine, t.column(t.Changed).Native), quoted(t.Engine, t.Changed), quoted(t.Engine, t.Name))
+	}
+
 	return "SELECT MAX(" + quoted(t.Engine, t.Changed) + ") FROM " + quoted(t.Engine, t.Name)
 }

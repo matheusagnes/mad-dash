@@ -91,7 +91,14 @@ export function RunNotice({ table, isAdmin }: { table: LakeTable; isAdmin: boole
           </Button>
         )}
         {!trying &&
-          ['lake.source_changed', 'lake.types_changed', 'lake.no_key'].includes(run.error) && (
+          [
+            'lake.source_changed',
+            'lake.types_changed',
+            'lake.no_key',
+            'lake.too_alike',
+            'lake.key_repeated',
+            'lake.too_costly',
+          ].includes(run.error) && (
             <Button asChild size="sm" variant="outline">
               <Link to={`/lake/${table.ulid}/edit`}>{t('run.review')}</Link>
             </Button>

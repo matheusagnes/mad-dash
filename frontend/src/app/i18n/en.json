@@ -5859,6 +5859,7 @@
         "columns": "Review the columns: at least one has to be copied, and some cannot be copied as you chose.",
         "mode": "To copy only what changed, copy the columns that tell the rows apart too.",
         "changedColumn": "Choose a date that is copied as it is.",
+        "key": "Choose columns of the table that can tell its rows apart.",
         "checks": "A check uses a column that is not copied.",
         "schedule": "Review when to update.",
         "hours": "Review the hours.",
@@ -5873,6 +5874,10 @@
       "too_long": "The copy took longer than it may and stopped.",
       "no_space": "There is no room to copy this table.",
       "out_of_order": "The database gave the rows out of order, and the copy stopped so as not to be wrong.",
+      "too_alike": "Too many rows have the same values in the columns that the table is sorted by. Choose what tells one row from another.",
+      "key_repeated": "Two rows have the same values in the columns that should tell them apart, or one of them is empty. Choose other columns.",
+      "too_costly": "This copy would read more than its limit, and the database charges for it.",
+      "answer_expired": "The database did not keep the answer until all of it was read.",
       "types_changed": "The columns changed and no longer fit in the table that was copied.",
       "engine_off": "The engine of the lake did not answer. Try again in a few minutes.",
       "engine_memory": "The engine of the lake had too little memory for this copy.",
@@ -10327,6 +10332,19 @@
       "saysHours_one": "every hour",
       "saysHours_other": "every {{count}} hours"
     },
+    "key": {
+      "title": "What tells one row from another",
+      "choose": "Choose a column",
+      "another": "Add another column",
+      "remove": "Take {{column}} out",
+      "hint": "This database does not say. Choose the columns that never have the same values in two rows, and the copy checks it. Without them the whole table is copied each time."
+    },
+    "charge": {
+      "reads": "This database charges for what is read. A whole copy reads about {{size}}.",
+      "most": "The most that one copy may read",
+      "same": "The limit of the connection",
+      "hint": "A copy that would read more does not begin, so nothing is charged."
+    },
     "mode": {
       "only": "Copy only what changed",
       "column": "The column that says when a row changed",
@@ -10463,6 +10481,10 @@
         "too_long": "The copy took longer than it may. Read faster, or copy only what changed.",
         "no_space": "The lake has no space left. Stop copying a table, or ask whoever runs the server for more.",
         "out_of_order": "The database gave the rows out of order, so we stopped not to lose any.",
+        "too_alike": "Too many rows have the same values in the columns that the table is sorted by. Choose what tells one row from another.",
+        "key_repeated": "Two rows have the same values in the columns that should tell them apart, or one of them is empty. Choose other columns.",
+        "too_costly": "This copy would read more than its limit, and the database charges for it, so it did not begin. Leave columns out, copy only what changed or raise the limit.",
+        "answer_expired": "The database did not keep the answer until all of it was read. Copy the table again.",
         "types_changed": "A column has another type at the origin and does not fit in the copy any more. Review the columns to copy everything again.",
         "engine_off": "The service of the lake did not answer.",
         "engine_memory": "The service of the lake ran out of memory.",

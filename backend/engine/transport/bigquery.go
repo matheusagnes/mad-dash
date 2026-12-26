@@ -47,6 +47,8 @@ type serviceAccount struct {
 
 type bigQuery struct {
 	client    *http.Client
+	base      string
+	tokens    string // where they come from
 	source    Source // with the project of the key file when it has none
 	email     string
 	token     *bearer
@@ -105,7 +107,10 @@ func openBigQuery(source Source, settings Settings) (engine, error) {
 		return nil, errors.New("transport: BigQuery needs a limit of bytes for each query")
 	}
 
-	b := &bigQuery{client: newClient(settings), source: source, email: account.Email, statement: settings.Statement, answer: settings.Answer}
+	b := &bigQuery{
+		client: newClient(settings), base: settings.base(bigQueryAddress), tokens: settings.base(googleTokens),
+		source: source, email: account.Email, statement: settings.Statement, answer: settings.Answer,
+	}
 	b.token = &bearer{mint: func(ctx context.Context) (string, time.Duration, error) {
 		if source.Identity != "" {
 			return settings.Enter(ctx, source)
@@ -124,7 +129,7 @@ func openBigQuery(source Source, settings Settings) (engine, error) {
 // exchange gives a signed assertion for a token.
 func (b *bigQuery) exchange(ctx context.Context, assertion string) (string, time.Duration, error) {
 	form := url.Values{"grant_type": {"urn:ietf:params:oauth:grant-type:jwt-bearer"}, "assertion": {assertion}}
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, googleTokens, strings.NewReader(form.Encode()))
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, b.tokens, strings.NewReader(form.Encode()))
 	if err != nil {
 		return "", 0, err
 	}
@@ -315,7 +320,7 @@ func (b *bigQuery) call(ctx context.Context, method, path string, query url.Valu
 			return nil, err
 		}
 	}
-	address := bigQueryAddress + url.PathEscape(b.source.Project) + path + "?" + query.Encode()
+	address := b.base + url.PathEscape(b.source.Project) + path + "?" + query.Encode()
 	for again := false; ; again = true {
 		token, err := b.token.get(ctx)
 		if err != nil {

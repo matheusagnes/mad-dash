@@ -21,6 +21,9 @@ import (
 // ErrChanged is when the rows that came do not fit in the table that is published.
 var ErrChanged = errors.New("the columns do not fit in the published table")
 
+// ErrRepeated is when a delivery that is Strict has rows that its key does not tell apart.
+var ErrRepeated = errors.New("the key is not of one row")
+
 // Lake is the folder of one organization. The published tables are in Published, which is all
 // that a reader is given, and what is on the way in Arrivals.
 type Lake struct{ Folder string }
@@ -55,8 +58,12 @@ type Delivery struct {
 	Files []string `json:"files"`
 	Key   []string `json:"key"`
 	// Newest is the column that says which of two rows with the same key is the current one. A
-	// row never takes the place of a newer one. Without it, the last one of the files is.
+	// row never takes the place of a newer one. Without it, the last one of the files is. For
+	// Keep, a key that is newer than the table is not missing: it did not come yet.
 	Newest string `json:"newest"`
+	// Strict is for a key that somebody chose, and that no database enforces: two rows with the
+	// same one, or a row without it, refuse the delivery.
+	Strict bool `json:"strict"`
 	// Period is for Window: the rows with From <= Column < To. All that come have to be in it.
 	Period *Period `json:"period"`
 	// Of is whose rows these are, by column, in a table that has the ones of others too. All that
@@ -375,6 +382,9 @@ func (t *target) write(ctx context.Context) (*Receipt, error) {
 	if receipt.Older, err = t.repeated(ctx, receipt.Arrived); err != nil {
 		return nil, err
 	}
+	if t.Strict && receipt.Older > 0 {
+		return nil, fmt.Errorf("%w: %d rows have the one of another", ErrRepeated, receipt.Older)
+	}
 
 	switch {
 	case t.Mode == Keep && len(before) == 0:
@@ -595,8 +605,13 @@ func (t *target) missing(ctx context.Context) (int64, error) {
 		keys[i] = "CAST(new." + identifier(name) + " AS VARCHAR) AS " + identifier(name)
 	}
 
+	late := ""
+	if t.Newest != "" {
+		late = " AND (new." + identifier(t.Newest) + " > (SELECT max(" + identifier(t.Newest) + ") FROM " + t.name + ")) IS NOT TRUE"
+	}
+
 	return t.count(ctx, "COPY (SELECT "+strings.Join(keys, ", ")+" FROM "+t.files()+" AS new WHERE NOT EXISTS (SELECT 1 FROM "+t.name+" AS old WHERE "+t.sameKey()+
-		")) TO "+quoted(filepath.Join(folder, MissingFile))+" (FORMAT json, COMPRESSION gzip)")
+		")"+late+") TO "+quoted(filepath.Join(folder, MissingFile))+" (FORMAT json, COMPRESSION gzip)")
 }
 
 // repeated is how many rows have a key that another one has too.
@@ -611,6 +626,9 @@ func (t *target) repeated(ctx context.Context, arrived int64) (int64, error) {
 	empty, err := t.count(ctx, "SELECT count(*) FROM "+t.files()+" WHERE "+strings.Join(missing, " OR "))
 	if err != nil {
 		return 0, err
+	}
+	if empty > 0 && t.Strict {
+		return 0, fmt.Errorf("%w: %d rows have none", ErrRepeated, empty)
 	}
 	if empty > 0 {
 		return 0, refuse("%d rows have no value in the key.", empty)

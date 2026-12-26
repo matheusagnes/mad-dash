@@ -79,7 +79,7 @@ export function NewLakePage() {
     rhythm === undefined
       ? { kind: 'daily', hour: 6, weekday: null, monthday: null, timezone }
       : rhythm;
-  const limits = pace ?? known.data ?? { rowsPerSecond: 0, hours: null };
+  const limits = pace ?? known.data ?? { rowsPerSecond: 0, maxBytes: 0, hours: null };
   const ready = [
     source !== null,
     names.length > 0 && names.every((name) => copiedOf(drafts[name]).length > 0),
@@ -179,7 +179,14 @@ export function NewLakePage() {
               />
             )}
           />
-          {known.isSuccess && <PaceFields value={limits} timezone={timezone} onChange={setPace} />}
+          {known.isSuccess && (
+            <PaceFields
+              value={limits}
+              timezone={timezone}
+              charges={Object.values(drafts).some((draft) => draft.charge !== null)}
+              onChange={setPace}
+            />
+          )}
         </>
       )}
       {step === 3 && source && (

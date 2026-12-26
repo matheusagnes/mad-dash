@@ -52,7 +52,10 @@ Until it works, **Data › Lake** says to an administrator which of these is mis
 | Database | Copied | Key |
 |---|---|---|
 | MySQL, MariaDB, PostgreSQL | tables and views | the primary key, or a unique index without empty values |
-| spreadsheets and SQLite | tables | the same, or none |
+| SQL Server | tables and views | the same. Not a text of another code page, nor a `datetime2(7)` |
+| ClickHouse | tables and views | none is enforced, so you choose it. For tables that keep the last row of each key, it is their sorting key |
+| BigQuery, Snowflake | tables and views | none is enforced, so you choose it |
+| spreadsheets and SQLite | tables | the same as the first ones, or none |
 
 - **All of it** each time, or **only what changed**: the rows whose date of change is newer than the
   last one copied. That needs a key, and a column that says when a row changed. A little of what
@@ -62,6 +65,12 @@ Until it works, **Data › Lake** says to an administrator which of these is mis
   says how many there were.
 - A table without a key is copied whole, up to a million rows. A key with an `ENUM`, `SET`, `BIT`
   or `TIME` of MySQL is as none, because MySQL orders those in another way than it compares them.
+- **A key that you choose is proved by the copy**: when two rows have the same one, or a row has none, it
+  stops with `lake.key_repeated`, and what was published stays. Without a key the table can only be
+  copied whole.
+- ClickHouse is read in the order of the table. When more than a million rows have the same values
+  in the columns that it is sorted by, they do not fit in a part, and the copy stops with
+  `lake.too_alike`. A `rowversion` of SQL Server says what changed better than any date.
 - Files, images and shapes are not copied. Times of the day, lists and documents are texts. A date
   that does not exist, as `0000-00-00`, is empty. A `numeric` of PostgreSQL that says no size keeps 28
   digits before the point and 10 after it, and a `decimal` with more than 38 digits keeps about 15
@@ -69,6 +78,22 @@ Until it works, **Data › Lake** says to an administrator which of these is mis
 - A new column in your table is not copied until somebody chooses it. One that goes away stays in
   the lake, empty in the rows that come from then on. When the table, its key or its date of change
   goes away, the copy stops with `lake.source_changed`, and what was there stays.
+
+### Databases that charge for what is read
+
+BigQuery and Snowflake are asked **once for each copy**. They keep the answer for a day, and it is read from
+there in parts, so nothing is charged again when the server stops in the middle, and all the rows are of the
+same moment. Snowflake charges for the time that its warehouse is on, and that one stays with you.
+
+BigQuery charges for the bytes. Before a copy begins it says how many there will be, and a copy above the limit
+does not begin: it stops with `lake.too_costly`, and nothing is charged. The limit is the one of
+the [connection](configuration.md), or another one for the copies, which the studio asks for with the hours of
+reading. To make each copy cheaper, leave columns out, and choose *only what changed* with the column that
+the table is partitioned by. Once a week the keys are read, which is charged as those columns. A row that was
+written without a date of change makes the whole table be copied then.
+
+These two are tested against programs that answer as their documentation says. **No copy was made yet from a real
+account** of BigQuery or Snowflake. SQL Server and ClickHouse are tested with the real ones.
 
 ## Your database comes first
 

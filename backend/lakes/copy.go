@@ -159,6 +159,9 @@ func (j *job) fail(err error) error {
 	if j.ctx.Err() != nil {
 		return err
 	}
+	if errors.Is(err, transport.ErrExpired) {
+		return j.expired()
+	}
 	// The person sees why it is taking long.
 	if _, saveErr := j.running().Update(j.ctx, db.Values{"error": codeOf(err)}); saveErr != nil {
 		return errors.Join(err, saveErr)
@@ -282,8 +285,12 @@ func (j *job) plan(progress *models.LakeProgress) error {
 			}
 		}
 	}
+	if err := j.reads(progress); err != nil {
+		return err
+	}
 	if j.run.Kind == models.LakeKeys {
 		progress.Range.KeysOnly = true
+		progress.Range.Dated = lake.KeyIsFree(j.source.Engine) && j.table.ChangedColumn != nil
 
 		return nil
 	}
@@ -400,7 +407,7 @@ func (j *job) needed() []string {
 }
 
 func (j *job) reading(columns []lake.Column) *lake.Table {
-	table := &lake.Table{Engine: j.source.Engine, Name: j.table.SourceTable, Columns: columns, Key: j.table.Key.V}
+	table := &lake.Table{Engine: j.source.Engine, Name: j.table.SourceTable, Columns: columns, Key: j.table.Key.V, Reading: j.run.Progress.V.Reading}
 	if j.table.ChangedColumn != nil {
 		table.Changed = *j.table.ChangedColumn
 	}
@@ -442,8 +449,11 @@ func (j *job) part(progress *models.LakeProgress) (next, error) {
 
 	started := time.Now()
 	read := j.pages
-	if progress.Missing > 0 {
+	switch {
+	case progress.Missing > 0:
 		read = j.missing
+	case transport.Keeps(j.source.Engine):
+		read = j.kept
 	}
 	at, done, err := read(table, *progress, file, &lake.Pace{PerSecond: int(pace.RowsPerSecond)})
 	if err != nil {
@@ -502,7 +512,9 @@ func (j *job) pages(table *lake.Table, at models.LakeProgress, file *lake.File, 
 		count := 0
 		var last []lake.Mark
 		err := databases.Extract(j.ctx, j.source, query, args, func(row []any) error {
-			count++
+			if count++; count > limit+keylessRows {
+				return problem(api.LakeTooAlike)
+			}
 			var ok bool
 			if last, ok = table.MarksOf(at.Range, row); !ok {
 				return problem(api.LakeNoKey)
@@ -535,7 +547,10 @@ func (j *job) pages(table *lake.Table, at models.LakeProgress, file *lake.File, 
 	}
 }
 
-const missingRows = 500 // by one query, which says the key of each one
+const (
+	missingRows = 500  // by one query, which says the key of each one
+	mostValues  = 2000 // SQL Server takes no more than 2100 parameters
+)
 
 // missing brings the rows of the keys that the lake did not have.
 func (j *job) missing(table *lake.Table, at models.LakeProgress, file *lake.File, pace *lake.Pace) (_ models.LakeProgress, done bool, err error) {
@@ -549,7 +564,7 @@ func (j *job) missing(table *lake.Table, at models.LakeProgress, file *lake.File
 	}
 	databases, partRows := services.From(j.ctx).Databases, services.From(j.ctx).Settings.Lake.PartRows
 	for started := time.Now(); ; {
-		some, err := keys.Next(min(missingRows, partRows))
+		some, err := keys.Next(min(missingRows, partRows, mostValues/len(table.Key)))
 		if err != nil || len(some) == 0 {
 			return at, true, err
 		}
@@ -615,6 +630,8 @@ func (j *job) publish() (next, error) {
 			return nothing, problem(api.LakeTypesChanged)
 		case lake.Memory:
 			return nothing, problem(api.LakeEngineMemory)
+		case lake.Repeated:
+			return nothing, problem(api.LakeKeyRepeated)
 		}
 
 		return nothing, problem(api.LakeEngineFailed)
@@ -629,7 +646,7 @@ func (j *job) publish() (next, error) {
 	if !receipt.Published {
 		return nothing, end(j.ctx, j.run, models.LakeHeld, db.Values{"receipt": stored, "error": nil})
 	}
-	if receipt.Missing > 0 && progress.Missing == 0 && !j.coded() {
+	if receipt.Missing > 0 && progress.Missing == 0 && !j.coded() && !j.keeps() {
 		return readMore, j.fetch(receipt.Missing)
 	}
 
@@ -731,9 +748,13 @@ func field(column lake.Column) lake.Field {
 func (j *job) delivery(progress *models.LakeProgress) *lake.Delivery {
 	delivery := &lake.Delivery{
 		Run: j.name(), Table: j.table.Name, Mode: lake.ModeReplace, Files: progress.Files, Key: j.table.Key.V,
-		Checks: j.table.Checks.V, Anyway: j.run.Anyway,
+		Checks: j.table.Checks.V, Anyway: j.run.Anyway, Strict: progress.Strict,
 	}
-	for _, column := range (&lake.Table{Columns: progress.Columns, Key: j.table.Key.V}).Copied(progress.Range) {
+	of := &lake.Table{Columns: progress.Columns, Key: j.table.Key.V}
+	if j.table.ChangedColumn != nil {
+		of.Changed = *j.table.ChangedColumn
+	}
+	for _, column := range of.Copied(progress.Range) {
 		delivery.Columns = append(delivery.Columns, field(column))
 	}
 	switch j.run.Kind {
@@ -745,7 +766,7 @@ func (j *job) delivery(progress *models.LakeProgress) *lake.Delivery {
 			delivery.Mode, delivery.Missing = lake.ModeUpdate, ""
 		}
 	}
-	if j.table.ChangedColumn != nil && delivery.Mode != lake.ModeKeep {
+	if j.table.ChangedColumn != nil && (delivery.Mode != lake.ModeKeep || progress.Range.Dated) {
 		delivery.Newest = *j.table.ChangedColumn
 	}
 

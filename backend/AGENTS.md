@@ -169,7 +169,7 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
   `MD_TEST_FIREBIRD`, `MD_TEST_FIREBIRD5`, `MD_TEST_REDSHIFT`, `MD_TEST_TRINO`,
   `MD_TEST_DRUID`, `MD_TEST_VERTICA`, `MD_TEST_SYBASE`, `MD_TEST_SPARK` and `MD_TEST_MONGODB`, each `scheme://user:password@host:port/database`, make
   `go test ./engine/transport ./engine/sqltext ./engine/sqlgen` try those databases too.
-  SQLite needs none. CI has all but SQL Server. BigQuery, Snowflake, Athena, Databricks and
+  SQLite needs none. CI has all of them, SQL Server only in the copies of the lake. BigQuery, Snowflake, Athena, Databricks and
   MotherDuck are servers inside the test.
 - `./typst.sh DIRECTORY` brings Typst, and `npm run build:charts` in `../frontend` the code of
   the charts. Without them their tests are skipped. `MD_TEST_TYPST=DIRECTORY/typst` and
