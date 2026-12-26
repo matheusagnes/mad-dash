@@ -52,6 +52,20 @@ func Tick(ctx context.Context) error {
 		}
 	}
 
+	left, err := tenant.Unscoped[models.LakeErasure]("each one goes on in its organization").WhereEq("status", models.LakeErasing).Get(ctx)
+	if err != nil {
+		failed = append(failed, err)
+	}
+	for i := range left {
+		ctx, err := within(ctx, left[i].OrganizationID)
+		if err == nil {
+			err = erasing(ctx, &left[i])
+		}
+		if ignoreMissing(err) != nil {
+			failed = append(failed, err)
+		}
+	}
+
 	return errors.Join(append(failed, StartWaiting(ctx))...)
 }
 

@@ -35,15 +35,16 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
 
 ### Connect
 
-- **Nine engines** — MySQL/MariaDB, PostgreSQL, SQLite, SQL Server, ClickHouse,
-  **BigQuery**, **Snowflake**, **Oracle** and **Firebird**. All but the clouds and SQLite also
-  connect through an **SSH tunnel**; SQLite is a local file, and the two cloud
-  warehouses are reached over their own REST APIs with no host to tunnel to.
+- **Sixteen engines** — MySQL/MariaDB, PostgreSQL, SQLite, SQL Server, ClickHouse,
+  **BigQuery**, **Snowflake**, **Oracle**, **Firebird**, **Redshift**, **Trino**, **Athena**,
+  **Databricks**, **Spark**, **MongoDB** and **MotherDuck**. All but the clouds and SQLite also
+  connect through an **SSH tunnel**; SQLite is a local file, and BigQuery, Snowflake, Athena,
+  Databricks and MotherDuck are services that need none.
 - **Read-only by design.** Every session is hardened as far as the engine allows
-  (`READ ONLY` transactions on MySQL, PostgreSQL, Oracle and Firebird, `readonly=1` plus per-request
+  (`READ ONLY` transactions on MySQL, PostgreSQL, Redshift, Oracle and Firebird, `readonly=1` plus per-request
   budgets on ClickHouse, `PRAGMA query_only` on SQLite, statement timeouts everywhere),
   every statement passes a fail-closed SQL guard, and every execution lands in an audit
-  log. The two warehouses have no server-side read-only mode, so there the guard runs on
+  log. The five clouds, Trino and Spark have no server-side read-only mode, so there the guard runs on
   *every* statement — including the ones mad-dash generates — and the setup guide walks
   through the read-only role that backs it up.
 - **BigQuery costs are capped, not monitored.** Every job carries a
@@ -127,6 +128,8 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
 - **Reports on pages** — any table becomes a document: groups inside of groups with their
   subtotals, a cover, a header and a footer with "page X of Y", in PDF, Excel, CSV or HTML.
   [Reference →](docs/reports.md)
+- **Document templates and labels.** A file of Word filled in with the rows, and sheets of labels with QR codes and
+  barcodes. [Reference →](docs/document-templates.md)
 - **Period goals** — compare one metric with a target over fixed inclusive dates,
   preserving filters and showing the period in shared dashboards and exports.
   [Reference →](docs/analysis-editor.md#period-goals)
@@ -207,7 +210,8 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
   **scoped JWTs**, **locked parameters as row-level security** (mint per customer; they
   can only ever see their rows), per-dashboard origin allowlists, instant revocation and
   key rotation. The embedded page receives rendered blocks only — never SQL, schemas or
-  credentials. [Host guide →](docs/embedding.md)
+  credentials. [Host guide →](docs/embedding.md) · [With Next.js →](docs/nextjs-embed.md) ·
+  [With the login of your system →](docs/host-login.md)
 - **Public links** — an anonymous `/p/{token}` page of a dashboard or of one card, serving
   the published snapshot and nothing else, with a password and a last day if you want, and a
   count of visits. Revocable in one click; re-enabling mints a different token.
@@ -466,6 +470,7 @@ mad-dash/
 | [guided recovery](docs/recovery.md) | consistent Compose backups, isolated restore and migration rehearsals, recovery checklist |
 | [connectors](docs/connectors.md) | per-engine setup, the read-only guarantee, BigQuery & Snowflake in depth |
 | [social posts](docs/social-posts.md) | a calendar of posts for eight networks, which a person confirms before they go out |
+| [writing-a-connector](docs/writing-a-connector.md) | what a new database needs to be one of the engines |
 | [connected accounts](docs/connected-accounts.md) | spreadsheets, APIs and other services, read on a schedule into tables |
 | [semantic-layer](docs/semantic-layer.md) | models, joins & fan-out, expressions, metrics, materialization, pre-aggregations |
 | [content-as-code](docs/content-as-code.md) | dashboards, cards and the rest as files, git, the command line, a setup file, replacing a connection |
@@ -479,6 +484,8 @@ mad-dash/
 | [goals](docs/goals.md) | what is wanted of each number by year, month or day, the pace, spreadsheets, alerts |
 | [analysis-editor](docs/analysis-editor.md) | focused editors, saved-analysis reading, data freshness and role-aware actions |
 | [dashboard-filters](docs/dashboard-filters.md) | field/SQL parameter bindings, defaults, published versions and external filter scope |
+| [documents](docs/documents.md) | long texts with live charts, and numbers inside of a sentence |
+| [comments](docs/comments.md) | conversations about a dashboard, its cards and its texts, and who is told of them |
 | [tv-mode](docs/tv-mode.md) | dashboards on a screen that nobody touches: rotation, refresh and what happens without a network |
 | [clicking on a number](docs/clicks.md) | records, other groups, levels and what a visitor may open |
 | [tables and pivots](docs/tables.md) | what a reader arranges for themselves, the layout of the author, links and pictures in cells |
@@ -490,16 +497,25 @@ mad-dash/
 | [operational-monitoring](docs/operational-monitoring.md) | explicitly authorized partner portfolio, recorded health signals and customer switching per tab |
 | [api-keys](docs/api-keys.md) | keys for the servers of a customer: roles, expiry, what a key may not do |
 | [api](docs/api.md) | the public API: its OpenAPI description, clients, a report ready to send |
+| [accounts API](docs/accounts-api.md) | the customers of another system connect their accounts of other services with a link, and it reads the rows |
 | [webhooks](docs/webhooks.md) | tells other systems what happens: events, signature, attempts |
+| [automation](docs/automation.md) | the connectors of Zapier, Make and n8n |
 | [public links](docs/public-links.md) | dashboards and cards for anyone with the address: password, last day, visits |
 | [customers](docs/customers.md) | clients, branches or projects with their own connections, dashboards, people and logo |
 | [templates](docs/templates.md) | one dashboard copied for each customer, and brought up to date |
 | [brand and themes](docs/brand-and-themes.md) | name, logo, icon, color, font, saved themes and pictures in dashboards |
 | [embedding](docs/embedding.md) | iframe embeds, scoped JWTs, locked params, the embedded assistant |
+| [nextjs-embed](docs/nextjs-embed.md) | the same in an application made with Next.js |
+| [host-login](docs/host-login.md) | people who enter with the login of your own system, in a page of it or in the studio |
 | [assistant](docs/assistant.md) | the Studio assistant: BYOK keys, its tools, its limits |
+| [assistant in Slack](docs/slack.md) | asking about the data from Slack: the app, who asks, where it answers |
 | [mcp](docs/mcp.md) | the MCP Gateway for external agents |
 | [notifications](docs/notifications.md) | channels, subscriptions, alerts, insight digests, PDF export |
 | [governance](docs/governance.md) | collections, favorites, pins, recents, verified content |
+| [metrics](docs/metrics.md) | the page of a metric, comparing, the library, the dictionary, records in the search |
+| [spreadsheets in a dashboard](docs/sheets.md) | a small spreadsheet of numbers that are not in the database: cells, formulas and functions |
+| [quotes and weather](docs/live-cards.md) | cards with numbers of the Central Bank of Brazil and the weather of a city |
+| [campaign links and calculators](docs/tools.md) | links with UTM and the math of who buys ads |
 | [timelines](docs/timelines.md) | timelines and events on time charts |
 | [lineage](docs/lineage.md) | the dependency graph and impact analysis |
 | [tutorial recordings](docs/tutorial-recordings.md) | reproduce the guided videos, captions and website trial entry |
@@ -507,6 +523,7 @@ mad-dash/
 | [customer embed · English](docs/customer-embed.en.md) / [Português](docs/customer-embed.pt-BR.md) | two-customer fixture, integration walkthrough and recording |
 | [ERP dashboard · English](docs/erp-dashboard.en.md) / [Português](docs/erp-dashboard.pt-BR.md) | indicator definitions, reconciliation and repeatable customer rollout |
 | [Laravel embed · English](docs/laravel-embed.en.md) / [Português](docs/laravel-embed.pt-BR.md) | session-backed Laravel broker and React integration files |
+| [referrals](docs/referrals.md) | the link of an organization that brings others, and the list of who came |
 | [public-demo](docs/public-demo.md) | dedicated anonymous demo, isolated workspaces, expiration, reset and hosting |
 | [api-contract](docs/api-contract.md) | recording every API request of the test suite as replayable cases, for checking another backend |
 | [engine-reference](docs/engine-reference.md) | input and output of the SQL compiler, blocks and guards for all seven engines, for checking another backend |
@@ -532,8 +549,7 @@ Honest gaps, not a wish list.
   [rules for the rows and columns](docs/studio-row-security.md) that each member reads.
   Per-model grants and a separate curation role are not implemented. The
   `hidden` flag in table metadata is presentation, never a query-time control.
-- **More warehouses.** Redshift, Databricks, Trino/Presto, Athena, Oracle and MongoDB
-  are not started.
+- **More databases.** MongoDB, Sybase, Vertica and Druid are not started.
 - **Richer alerting and delivery.** Alerts are threshold comparisons on one series of one
   widget, including percentage change between consecutive dated periods and a
   condition preview before saving. Date-column age alerts detect when the latest

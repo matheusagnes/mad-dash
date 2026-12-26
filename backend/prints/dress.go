@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"app/appearance"
+	"app/customers"
 	"app/engine/chart"
 	"app/engine/paper"
 	"app/models"
@@ -42,4 +43,37 @@ func dressed(ctx context.Context, customer *models.Customer, themes ...*int64) (
 	}
 
 	return d, nil
+}
+
+// sign puts the logo, for the files that people take as documents.
+func (d *dress) sign(ctx context.Context) error {
+	logo, err := appearance.Logo(ctx, d.of)
+	if err == nil && logo != nil {
+		d.Logo = logo.Content
+	}
+
+	return err
+}
+
+// Dress is how a file looks that is not a dashboard on pages. It looks like the dashboard that it
+// is about, or like the organization with nil.
+func Dress(ctx context.Context, about *models.Dashboard) (paper.Brand, chart.Dress, error) {
+	var customer *models.Customer
+	var themes []*int64
+	if about != nil {
+		var err error
+		if customer, err = customers.Of(ctx, about.CollectionID); err != nil {
+			return paper.Brand{}, chart.Dress{}, err
+		}
+		themes = append(themes, about.ThemeID)
+	}
+	d, err := dressed(ctx, customer, themes...)
+	if err != nil {
+		return paper.Brand{}, chart.Dress{}, err
+	}
+	if err := d.sign(ctx); err != nil {
+		return paper.Brand{}, chart.Dress{}, err
+	}
+
+	return d.Brand, d.charts, nil
 }

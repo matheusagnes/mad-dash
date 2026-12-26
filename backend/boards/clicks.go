@@ -19,6 +19,7 @@ import (
 	"app/engine/model"
 	"app/engine/ordered"
 	"app/engine/period"
+	"app/engine/places"
 	"app/engine/result"
 	"app/engine/sqlgen"
 	"app/engine/widget"
@@ -237,7 +238,7 @@ func (d *drawer) opened(ctx context.Context) (*Points, error) {
 	}
 	p.Rest = free && len(p.By) > 0
 	d.points = p
-	if free && d.Widget.ID != 0 && d.explorable() {
+	if d.request.Access.Studio && free && d.Widget.ID != 0 && d.explorable() {
 		hidden, err := d.hidden(ctx)
 		if err != nil {
 			return nil, err
@@ -281,14 +282,14 @@ func (d *drawer) expected() ([]block.Column, error) {
 func (d *drawer) opens(what widget.Opening) bool {
 	points := d.Spec.Display.Points
 
-	return d.request.Access.Studio || points != nil && slices.Contains(points.Outside, what)
+	return d.request.Access.Studio || d.trusted && d.request.Access.Points || points != nil && slices.Contains(points.Outside, what)
 }
 
-// free tells whether the person may ask the model for anything. The others get the fields
-// that the author chose for them.
+// free tells whether the person may break the numbers by any field of the model. The others get
+// the ones that the author chose for them.
 func (d *drawer) free(ctx context.Context) (bool, error) {
 	if !d.request.Access.Studio || d.Dataset == nil {
-		return false, nil
+		return d.trusted && d.request.Access.Points, nil
 	}
 	if d.Dataset.ID == 0 {
 		return true, nil // a table, which they chose by themselves
@@ -386,7 +387,7 @@ func (d *drawer) offered(free bool) []sqlgen.Dimension {
 		}
 	}
 	chosen = slices.DeleteFunc(slices.Clone(chosen), func(dimension sqlgen.Dimension) bool {
-		return d.Model.Field(dimension.Field) == nil || slices.Contains(d.pinned, dimension.Field) ||
+		return d.Model.Field(dimension.Field) == nil || slices.Contains(d.pinned, dimension.Field) || slices.Contains(d.locks, dimension.Field) ||
 			slices.ContainsFunc(d.Spec.Dimensions(), func(own sqlgen.Dimension) bool { return own.Field == dimension.Field })
 	})
 
@@ -406,6 +407,7 @@ func (d *drawer) recordFields(name string, free bool) []string {
 	if !free {
 		return nil
 	}
+	behind = slices.DeleteFunc(behind, func(name string) bool { return slices.Contains(d.locks, name) })
 	// The number first, for the rows to say what they add to it.
 	if of := d.Model.Metric(name).Field; slices.Contains(behind, of) {
 		behind = append([]string{of}, slices.DeleteFunc(behind, func(name string) bool { return name == of })...)
@@ -430,6 +432,11 @@ func (d *drawer) explorable() bool {
 func (d *drawer) follow(ctx context.Context) error {
 	if d.request.Table == nil {
 		return nil
+	}
+	if asked := d.request.Table.Ask; asked != nil {
+		if err := d.askInstead(ctx, asked); err != nil {
+			return err
+		}
 	}
 	for i, step := range d.request.Table.Path {
 		points, err := d.opened(ctx)
@@ -609,6 +616,11 @@ func (d *drawer) step(ctx context.Context, points *Points, step Step, point []mo
 	if err != nil {
 		return err
 	}
+	inside, isInside := "", false
+	if d.Spec.Display.Type == widget.Brazil {
+		inside, isInside = places.Into(d.Spec.Display.Style.Region, fmt.Sprint(step.At[place(0)]))
+	}
+	d.isGuess = false
 	metrics := slices.Clone(points.Metrics)
 	if clicked, _ := step.At["#"].(string); clicked != "" {
 		metrics = append([]string{clicked}, slices.DeleteFunc(metrics, func(name string) bool { return name == clicked })...)
@@ -652,6 +664,9 @@ func (d *drawer) step(ctx context.Context, points *Points, step Step, point []mo
 			d.breakBy(by, metrics, filters)
 		default:
 			return noPoint()
+		}
+		if display := &d.Spec.Display; isInside && display.Type == widget.Bar && by.Bucket == "" {
+			display.Type, display.Style.Region, d.isGuess = widget.Brazil, inside, true
 		}
 
 		return d.regroup(ctx) // for a range without a width

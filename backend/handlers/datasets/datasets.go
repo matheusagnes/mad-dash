@@ -40,6 +40,7 @@ type summary struct {
 	Owner           *content.Person               `json:"owner"`
 	Verification    *content.Badge                `json:"verification"`
 	Materialization models.MaterializationSummary `json:"materialization"`
+	SearchField     *string                       `json:"searchField"` // whose values the search of the studio finds
 	UpdatedAt       *string                       `json:"updatedAt"`
 }
 
@@ -124,6 +125,7 @@ func Update(r *web.Request) *web.Response {
 		input.F("description", "sometimes|nullable|string|max:2000"),
 		input.F("definition", "sometimes|array"),
 		input.F("ownerUlid", "sometimes|nullable|string|max:26"),
+		input.F("searchField", "sometimes|nullable|string|max:64"),
 		input.F("anyway", "sometimes|boolean"),
 	)...)
 	if err != nil {
@@ -142,7 +144,7 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	edited.CollectionID = move.To
-	if edited.OwnerID, err = content.Owned(r, data, dataset.OwnerID); err != nil {
+	if edited.OwnerID, err = tenant.Owner(r, data, dataset.OwnerID); err != nil {
 		return web.Fail(err)
 	}
 	if definition, ok := data.Get("definition"); ok {
@@ -163,6 +165,13 @@ func Update(r *web.Request) *web.Response {
 				return web.Fail(err)
 			}
 			if err := lineage.MustKeep(r, may, dataset, next.Definition()); err != nil {
+				return web.Fail(err)
+			}
+		}
+	}
+	if data.Has("searchField") {
+		if edited.SearchField = data.StringOrNil("searchField"); edited.SearchField != nil {
+			if err := mustBeText(r, &edited); err != nil {
 				return web.Fail(err)
 			}
 		}
@@ -252,7 +261,15 @@ func summaries(ctx context.Context, may *permissions.Permissions, datasets ...mo
 
 			continue
 		}
-		if known, whole := semantic.Known(m, scopes[dataset.DataSourceID]); !whole {
+		scope := scopes[dataset.DataSourceID]
+		if searched(m, scope, &dataset) != nil {
+			shown[i].SearchField = dataset.SearchField
+		}
+		known, whole := semantic.Known(m, scope)
+		if tenant.InPage(ctx) {
+			known, whole = semantic.Names(known), false
+		}
+		if !whole {
 			shown[i].Withheld = true
 			if shown[i].Definition, err = json.Marshal(known); err != nil {
 				return nil, err

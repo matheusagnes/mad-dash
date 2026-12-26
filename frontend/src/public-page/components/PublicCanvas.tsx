@@ -8,7 +8,7 @@
 //
 // Draws the items of ONE tab (widget cells and markdown text cards); tab
 // selection lives in PublicApp above it.
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { hasNoRows } from '@/shared/blocks/card-style';
 import { StaticGrid } from '@/shared/layout/StaticGrid';
@@ -27,7 +27,10 @@ interface Props {
 }
 
 export function PublicCanvas({ doc, tabId }: Props) {
-  const { t } = useTranslation('pub');
+  const { t, i18n } = useTranslation('pub');
+  const filterValues = usePublicStore((s) => s.filterValues);
+  const tellFigures = usePublicStore((s) => s.tellFigures);
+  useEffect(() => void tellFigures(i18n.language), [doc, filterValues, i18n.language, tellFigures]);
   // ⚠️ the measured element must exist on EVERY render (empty tab included) —
   // see the note in EmbedCanvas.
   // As one text, so that only a card that comes or goes draws the page again.
@@ -37,7 +40,12 @@ export function PublicCanvas({ doc, tabId }: Props) {
         const cell = s.cells[widget];
         // Without the card, nobody could change the filter that emptied it.
         const holds = s.dashboard?.filters.some((def) => def.in === widget);
-        return style?.hideEmpty && !holds && cell?.status !== 'error' && hasNoRows(cell?.meta, cell?.reading);
+        return (
+          style?.hideEmpty &&
+          !holds &&
+          cell?.status !== 'error' &&
+          hasNoRows(cell?.meta, cell?.reading)
+        );
       })
       .map((item) => item.widget)
       .join(),
@@ -66,6 +74,7 @@ export function PublicCanvas({ doc, tabId }: Props) {
           cells={cells}
           keyOf={itemKey}
           columns={layout.breakpoint === 'sm' ? undefined : columns}
+          isDocument={layout.isDocument}
         >
           {(item) =>
             isTextItem(item) ? <PublicTextCell item={item} /> : <PublicWidgetCell item={item} />

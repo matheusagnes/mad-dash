@@ -2,6 +2,7 @@ package feature_test
 
 import (
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -9,7 +10,10 @@ import (
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 
+	"app/catalog"
+	engine "app/engine/model"
 	"app/models"
+	"app/tenant"
 	"app/tests"
 )
 
@@ -117,6 +121,54 @@ func TestEditingTheMetadataOfATable(t *testing.T) {
 	if stored() != 0 {
 		t.Error("an empty row was kept")
 	}
+}
+
+func TestAColumnIsReadAsWhatItHolds(t *testing.T) {
+	client := tests.New(t, nil)
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	owner := client.WithToken(ana.Token)
+	source, url := known(t, client, ana)
+	put := func(column map[string]any) string {
+		t.Helper()
+
+		return owner.PutJSON(url, map[string]any{"table": "orders", "columns": []any{column}}).Body
+	}
+	read := func(column string, as any) string {
+		t.Helper()
+
+		return put(map[string]any{"column": column, "readAs": as})
+	}
+
+	contains(t, put(map[string]any{"column": "total", "semanticType": "percent"}), `"semanticType":"percent"`)
+	contains(t, read("total", map[string]any{"type": "datetime", "read": "epoch"}), `"semanticType":null,"formatOptions":null,"readAs":{"type":"datetime","read":"epoch"}`)
+	contains(t, owner.Get(url+"/columns?table=orders").AssertOK().Body, `"readAs":{"type":"datetime","read":"epoch"}`)
+
+	stored, err := model.Query[models.BrowseTable]().WhereEq("data_source_id", source.ID).WhereEq("table_name", "orders").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := tenant.WithOrganization(client.Context(), &ana.Organization)
+	said, err := catalog.Of(ctx, source.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	definition, err := said[source.ID].Define(&stored, nil, catalog.English, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := slices.IndexFunc(definition.Fields, func(f engine.Field) bool { return f.Name == "total" })
+	if at < 0 || definition.Fields[at].Type != engine.Datetime || definition.Fields[at].Read != engine.Seconds {
+		t.Errorf("a model made from the table has %+v", definition.Fields)
+	}
+
+	for column, as := range map[string]map[string]any{
+		"total":  {"type": "number", "read": "dmy"},
+		"region": {"type": "string", "read": "iso"},
+		"id":     {"type": "date"},
+	} {
+		contains(t, read(column, as), `"reason":"invalid_reading"`)
+	}
+	contains(t, read("total", nil), `"columns":[]`)
 }
 
 func TestNamesThatCouldChangeAQueryAreRefused(t *testing.T) {

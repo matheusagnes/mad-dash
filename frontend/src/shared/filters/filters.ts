@@ -202,11 +202,12 @@ export const namedOptions = (def: FilterLike, i18n: I18n) =>
     label: def.type === 'period' ? i18n.t(`unit_${option.value}`, { ns: 'filters' }) : option.label,
   }));
 
-const MARK = /\{\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}\}/g;
+/** A filter by its key, or with a dot a number of a question: {{revenue.s1.total}}. */
+const MARK = /\{\{\s*([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z0-9_.]+)?)\s*\}\}/g;
 
-/** The mark of a filter at the beginning of a text, which no style of it may cut. */
+/** The mark of a filter or of a number at the beginning of a text, which no style of it may cut. */
 export const markAt = (text: string): string | null =>
-  /^\{\{\s*[A-Za-z_][A-Za-z0-9_]*\s*\}\}/.exec(text)?.[0] ?? null;
+  /^\{\{\s*[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z0-9_.]+)?\s*\}\}/.exec(text)?.[0] ?? null;
 
 /**
  * An address with the values of the filters, or nothing when it is not one of a site. A value is
@@ -224,7 +225,10 @@ export function fillAddress(address: string, defs: FilterLike[], values: FilterV
   );
 }
 
-/** Fills the {{filters}} of a text. It gives plain text, for a text node. */
+/** The numbers that the texts tell, by the name that they have there. */
+export type Figures = Record<string, string>;
+
+/** Fills the {{filters}} and the {{numbers}} of a text. It gives plain text, for a text node. */
 export type Fill = (text: string) => string;
 
 export function fillWith(
@@ -233,9 +237,12 @@ export function fillWith(
   i18n: I18n,
   /** The day it is where the days of the organization begin. */
   today: string,
+  /** Undefined while they are on their way. One that is missing has no number for the reader. */
+  figures?: Figures,
 ): Fill {
   return (text) =>
     text.replace(MARK, (mark, key: string) => {
+      if (key.includes('.')) return figures ? (figures[key] ?? '—') : '…';
       const def = defs.find((one) => one.key === key);
       return def ? sayFilter(def, valueIn(values, def), i18n, today) : mark;
     });

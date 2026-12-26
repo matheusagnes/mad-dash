@@ -23,6 +23,7 @@ import (
 	"app/engine/sheet"
 	"app/outside"
 	"app/services"
+	"app/sources"
 	"app/tenant"
 )
 
@@ -107,6 +108,7 @@ func (s *sent) UnmarshalJSONFrom(decoder *jsontext.Decoder) error {
 }
 
 func (r *reader) run(ctx context.Context, call llm.Call) llm.Result {
+	ctx = sources.WithoutPersonal(ctx)
 	answer, err := r.answer(ctx, call)
 	if err == nil {
 		var written []byte

@@ -57,4 +57,36 @@ describe('registration availability', () => {
     await userEvent.setup().click(screen.getByRole('button', { name: 'Tentar novamente' }));
     expect(await screen.findByLabelText('Nome', { exact: true })).toBeInTheDocument();
   });
+
+  it('sends who brought the person, also after a look at another page', async () => {
+    const sent: unknown[] = [];
+    server.use(
+      http.get('*/api/v1/auth/sso-config', () =>
+        HttpResponse.json({
+          data: { enabled: false, label: 'SSO', saml: [], registrationEnabled: true },
+        }),
+      ),
+      http.post('*/api/v1/auth/register', async ({ request }) => {
+        sent.push(await request.json());
+        return HttpResponse.json(
+          { error: { code: 'http.unexpected', message: 'x' } },
+          { status: 500 },
+        );
+      }),
+    );
+    window.history.replaceState(null, '', '/register?ref=abc');
+    renderWithProviders(<RegisterPage />).unmount();
+    window.history.replaceState(null, '', '/register');
+    renderWithProviders(<RegisterPage />);
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText('Nome', { exact: true }), 'Rui');
+    await user.type(screen.getByLabelText(/organização/i), 'Padaria');
+    await user.type(screen.getByLabelText('E-mail'), 'rui@example.com');
+    await user.type(screen.getByLabelText('Senha', { exact: true }), 'uma senha boa');
+    await user.type(screen.getByLabelText(/^(Confirm|Repita)/), 'uma senha boa');
+    await user.click(screen.getByRole('button', { name: /Criar/ }));
+    await waitFor(() => expect(sent).toEqual([expect.objectContaining({ referral: 'abc' })]));
+    sessionStorage.clear();
+    window.history.replaceState(null, '', '/');
+  });
 });

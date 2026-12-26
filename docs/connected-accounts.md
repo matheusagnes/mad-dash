@@ -62,7 +62,8 @@ testing only takes the people that it lists, and its access ends after seven day
 
 ## Who may do what
 
-- Only a person connects. A key of the API or a token of an agent cannot.
+- Only a person connects. A key of the API or a token of an agent cannot. A key may ask somebody
+  outside to do it, with a [link](accounts-api.md).
 - A connection is seen by who made it and by administrators. Nobody else chooses what is read
   through it: an editor of the tables renames an account, changes how often it is read, pauses
   it, stops reading personal columns and removes it, and cannot point it at another

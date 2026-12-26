@@ -11,7 +11,8 @@
 import type { Formats } from '@/shared/formats';
 import type { TableMeta } from '@/shared/table/reading';
 import type { CardStyle } from '@/shared/blocks/card-style';
-import type { Block } from '@/shared/blocks/types';
+import type { Askable } from '@/shared/points/AskPanel';
+import type { Block, TableBlock } from '@/shared/blocks/types';
 import type { Place } from '@/shared/filters/places';
 import type { AssistantFace, Brand, Look } from '@/shared/look';
 
@@ -48,7 +49,9 @@ export interface EmbedTextItem extends EmbedGeometry {
   kind: 'text';
   id: string;
   text: string;
-  variant: 'text' | 'heading' | 'callout' | 'link' | 'image';
+  variant: 'text' | 'heading' | 'callout' | 'link' | 'image' | 'sheet' | 'live';
+  /** sheet only: the results, without the formulas. */
+  block?: TableBlock;
   /** image only: the file, asked for with the dashboard. */
   picture?: string;
   /** callout only. Absent in snapshots frozen before callout cards existed. */
@@ -77,6 +80,10 @@ export interface EmbedLayoutDoc {
   width?: 'fixed';
   /** Where the filters are, when not in a bar over the cards. */
   filterBar?: 'side' | 'floating';
+  /** A text with cards in it, in one column. */
+  form?: 'document';
+  /** The questions that the texts have numbers of. */
+  figures?: Array<{ key: string; widget: string }>;
 }
 
 /**
@@ -159,6 +166,8 @@ export interface EmbedDashboard {
   aiEnabled?: boolean;
   /** Whether this token lets results leave in a file (`meta.downloads`). */
   downloads?: boolean;
+  /** What else this token was given (`meta.can`). */
+  can?: string[];
 }
 
 export interface EmbedRenderMeta {
@@ -167,6 +176,8 @@ export interface EmbedRenderMeta {
   /** The page of a table, and what may be asked of its columns. */
   table?: TableMeta;
   execMs?: number;
+  /** What the visitor may ask in place of what the card does. */
+  ask?: Askable;
   [key: string]: unknown;
 }
 

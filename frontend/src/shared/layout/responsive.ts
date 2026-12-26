@@ -193,6 +193,8 @@ export interface LayoutTabLike {
 export interface LayoutDocLike<I, T> {
   tabs?: T[];
   items?: I[];
+  /** A document is one column of text and cards, at every width. */
+  form?: 'document';
 }
 
 export type LayoutSourceLike<I, T> = LayoutDocLike<I, T> | I[] | null | undefined;
@@ -219,6 +221,7 @@ export interface ResolvedLayout<I, T> {
   columns: number;
   /** Tabs in document order; always at least one entry. */
   tabs: ResolvedTab<I, T>[];
+  isDocument: boolean;
 }
 
 /** Which breakpoint a viewport (or container) width falls into. */
@@ -480,12 +483,13 @@ export function resolveItems<I extends LayoutGeometry>(
 /** Either stored shape → `{tabs, items}`. Never mutates the input. */
 export function normalizeSource<I extends LayoutGeometry, T extends LayoutTabLike>(
   source: LayoutSourceLike<I, T>,
-): { tabs: T[]; items: I[] } {
+): { tabs: T[]; items: I[]; form?: 'document' } {
   if (Array.isArray(source)) return { tabs: [], items: source };
   if (!source || typeof source !== 'object') return { tabs: [], items: [] };
   return {
     tabs: Array.isArray(source.tabs) ? source.tabs : [],
     items: Array.isArray(source.items) ? source.items : [],
+    ...(source.form ? { form: source.form } : {}),
   };
 }
 
@@ -521,16 +525,21 @@ export function resolveLayoutDoc<I extends LayoutGeometry, T extends LayoutTabLi
   width: number,
 ): ResolvedLayout<I, T> {
   const breakpoint = breakpointForWidth(width);
-  const { tabs, items } = normalizeSource<I, T>(source);
+  const { tabs, items, form } = normalizeSource<I, T>(source);
+  const isDocument = form === 'document';
   const ids: Array<T | null> = tabs.length === 0 ? [null] : tabs;
 
   return {
     breakpoint,
+    isDocument,
     columns: columnsForBreakpoint(breakpoint),
     tabs: ids.map((tab) => ({
       tab,
       id: tab === null ? null : tab.id,
-      items: resolveItems(selectTabItems(tabs, items, tab === null ? null : tab.id), breakpoint),
+      items: resolveItems(
+        selectTabItems(tabs, items, tab === null ? null : tab.id),
+        isDocument ? 'lg' : breakpoint,
+      ),
     })),
   };
 }
@@ -552,10 +561,10 @@ export function resolvedTabItems<I extends LayoutGeometry, T extends LayoutTabLi
  * close, and the other empty rows, which the author left, stay.
  */
 export function withoutCards<I extends LayoutGeometry, T extends LayoutTabLike>(
-  doc: { tabs: T[]; items: I[] },
+  doc: { tabs: T[]; items: I[]; form?: 'document' },
   keyOf: (item: I) => string,
   gone: ReadonlySet<string>,
-): { tabs: T[]; items: I[] } {
+): { tabs: T[]; items: I[]; form?: 'document' } {
   if (gone.size === 0) return doc;
   const ids = doc.tabs.length === 0 ? [null] : doc.tabs.map((tab) => tab.id);
   const items = ids.flatMap((id) => {
@@ -570,7 +579,7 @@ export function withoutCards<I extends LayoutGeometry, T extends LayoutTabLike>(
       y: item.y - closed.filter((row) => row < item.y).length,
     }));
   });
-  return { tabs: doc.tabs, items };
+  return { ...doc, items };
 }
 
 /** Pixel height of a cell spanning `rows` grid rows (RGL's own arithmetic). */

@@ -61,9 +61,7 @@ describe('ChannelsPanel', () => {
   });
 
   it('shows an empty state when nothing is configured', async () => {
-    server.use(
-      http.get('*/api/v1/notification-channels', () => HttpResponse.json({ data: [] })),
-    );
+    server.use(http.get('*/api/v1/notification-channels', () => HttpResponse.json({ data: [] })));
 
     renderWithProviders(<ChannelsPanel />);
 
@@ -71,7 +69,9 @@ describe('ChannelsPanel', () => {
     // The empty state has to do three jobs: say what is missing, say why
     // anyone would want one, and offer the one action that fixes it.
     expect(
-      screen.getByText(/Crie um para mandar alertas ao Slack, por e-mail ou para um sistema seu\./),
+      screen.getByText(
+        /Crie um para mandar alertas ao Slack, ao Telegram, ao Discord, por e-mail ou para um sistema seu\./,
+      ),
     ).toBeInTheDocument();
     expect(screen.getByText(/Um canal é para onde vão os alertas/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Novo canal' })).toBeInTheDocument();
@@ -325,5 +325,49 @@ describe('ChannelsPanel', () => {
     // … but nothing that writes is.
     expect(screen.queryByRole('button', { name: 'Novo canal' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Enviar teste/ })).not.toBeInTheDocument();
+  });
+
+  it('takes the token of a bot, and never shows it again', async () => {
+    const bot = makeChannel({
+      type: 'telegram',
+      name: 'Diretoria',
+      summary: '-1001234567890',
+      chat: '-1001234567890',
+    });
+    const sent: unknown[] = [];
+    server.use(
+      http.get('*/api/v1/notification-channels', () => HttpResponse.json({ data: [bot] })),
+      http.patch('*/api/v1/notification-channels/:ulid', async ({ request }) => {
+        sent.push(await request.json());
+        if (sent.length === 1) return HttpResponse.json({ data: bot });
+
+        return HttpResponse.json(
+          {
+            error: {
+              code: 'notification.channel_invalid',
+              message: 'A Telegram chat is a number.',
+              details: { field: 'chat' },
+            },
+          },
+          { status: 422 },
+        );
+      }),
+    );
+    renderWithProviders(<ChannelsPanel />);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Editar canal Diretoria' }));
+    expect(screen.getByLabelText('Token do robô')).toHaveValue('');
+    expect(screen.getByLabelText('Chat')).toHaveValue('-1001234567890');
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    // Nobody typed another token, so the stored one stays.
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]).toMatchObject({ config: { chat: '-1001234567890' } });
+    expect(sent[0]).not.toHaveProperty('config.token');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Editar canal Diretoria' }));
+    await userEvent.clear(screen.getByLabelText('Chat'));
+    await userEvent.type(screen.getByLabelText('Chat'), 'vendas');
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('O chat é um número');
   });
 });

@@ -73,11 +73,18 @@ func Summaries(ctx context.Context, sources ...models.DataSource) (map[int64]Kno
 	return found, nil
 }
 
-// visible leaves out the tables that an administrator hid.
+// visible leaves out the tables that an administrator hid from everybody, or from who only reads.
 func visible(ctx context.Context, tables *model.Builder[models.BrowseTable]) *model.Builder[models.BrowseTable] {
-	return tables.WhereNotExists(db.Table("table_metadata").
-		WhereEq("table_metadata.organization_id", tenant.Organization(ctx).ID).
-		WhereEq("table_metadata.is_hidden", true).
+	hidden := db.Table("table_metadata").WhereEq("table_metadata.organization_id", tenant.Organization(ctx).ID)
+	if tenant.Role(ctx).Includes(models.Editor) {
+		hidden = hidden.WhereEq("table_metadata.is_hidden", true)
+	} else {
+		hidden = hidden.WhereGroup(func(q *db.Query) *db.Query {
+			return q.WhereEq("table_metadata.is_hidden", true).OrWhereEq("table_metadata.is_internal", true)
+		})
+	}
+
+	return tables.WhereNotExists(hidden.
 		WhereColumn("table_metadata.data_source_id", "=", "browse_tables.data_source_id").
 		WhereColumn("table_metadata.table_name", "=", "browse_tables.table_name"))
 }
@@ -179,6 +186,30 @@ func (m *Metadata) Narrow(scope *sqlgen.RowScope) {
 	}
 }
 
+// InLibrary leaves only the tables that the organization chose to show first.
+func InLibrary(ctx context.Context, tables *model.Builder[models.BrowseTable]) *model.Builder[models.BrowseTable] {
+	return tables.WhereExists(db.Table("table_metadata").
+		WhereEq("table_metadata.organization_id", tenant.Organization(ctx).ID).
+		WhereEq("table_metadata.in_library", true).
+		WhereColumn("table_metadata.data_source_id", "=", "browse_tables.data_source_id").
+		WhereColumn("table_metadata.table_name", "=", "browse_tables.table_name"))
+}
+
+// ForReaders leaves out what was said of the tables that are only for who edits content, unless
+// the member does.
+func (m *Metadata) ForReaders(ctx context.Context) {
+	if tenant.Role(ctx).Includes(models.Editor) {
+		return
+	}
+	maps.DeleteFunc(m.Tables, func(name string, table *models.TableMetadata) bool {
+		if table.Internal {
+			delete(m.Columns, name)
+		}
+
+		return table.Internal
+	})
+}
+
 // Matching gives the first columns of the table that a search found, by the names they are
 // shown with.
 func (m *Metadata) Matching(table *models.BrowseTable, term string) ([]string, error) {
@@ -234,6 +265,9 @@ func Find(ctx context.Context, may *permissions.Permissions, source, name string
 		return nil, nil, nil, err
 	}
 	known[in.ID].Narrow(shown)
+	if known[in.ID].Table(name).Internal && !tenant.Role(ctx).Includes(models.Editor) {
+		return nil, nil, nil, api.NotFound()
+	}
 
 	return &in, &table, known[in.ID], nil
 }
