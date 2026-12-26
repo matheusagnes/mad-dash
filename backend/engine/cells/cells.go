@@ -62,6 +62,9 @@ func Parse(value any, field string) (*Sheet, error) {
 	sheet := &Sheet{Columns: make([]Column, len(columns)), Rows: make([][]any, len(rows))}
 	for i, value := range columns {
 		column, isColumn := value.(*ordered.Map)
+		if list, isList := value.([]any); isList && len(list) == 0 {
+			column, isColumn = &ordered.Map{}, true // an empty object is read as a list
+		}
 		if !isColumn {
 			return nil, refuse("A column of a sheet is an object ({label, format}).")
 		}

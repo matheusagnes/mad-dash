@@ -12,7 +12,7 @@ import (
 	"app/tests"
 )
 
-func goals(id string) map[string]any {
+func sheetOf(id string) map[string]any {
 	return map[string]any{
 		"kind": "text", "id": id, "variant": "sheet", "title": "Goals", "x": 0, "y": 20, "w": 6, "h": 4,
 		"sheet": map[string]any{
@@ -31,7 +31,7 @@ func TestEverybodySeesTheResultsOfASheetAndOnlyItsEditorsTheFormulas(t *testing.
 	board, card, _ := twoCards(t, client, ana)
 	address := dashboards + "/" + board
 	layout := showing(card)
-	layout["items"] = append(layout["items"].([]any), goals("s1"))
+	layout["items"] = append(layout["items"].([]any), sheetOf("s1"))
 	const results, formula = `{"A":"Total","B":30}`, "=SUM(B1:B2)"
 	written := owner.PatchJSON(address, map[string]any{"layout": layout}).AssertOK().Body
 	contains(t, written, results)
@@ -59,13 +59,13 @@ func TestEverybodySeesTheResultsOfASheetAndOnlyItsEditorsTheFormulas(t *testing.
 	}
 	client.WithToken(bia.Token).Get(address).AssertNotFound()
 
-	wrong := goals("s2")
+	wrong := sheetOf("s2")
 	wrong["sheet"] = map[string]any{"columns": []any{}, "rows": []any{}}
 	layout["items"] = append(layout["items"].([]any), wrong)
 	owner.PatchJSON(address, map[string]any{"layout": layout}).AssertStatus(http.StatusUnprocessableEntity)
 	layout = showing(card)
 	for i := range 11 {
-		layout["items"] = append(layout["items"].([]any), goals("s"+strings.Repeat("x", i+1)))
+		layout["items"] = append(layout["items"].([]any), sheetOf("s"+strings.Repeat("x", i+1)))
 	}
 	owner.PatchJSON(address, map[string]any{"layout": layout}).AssertStatus(http.StatusUnprocessableEntity)
 }
@@ -75,7 +75,7 @@ func TestASheetIsCalculatedWhileSomebodyWritesIt(t *testing.T) {
 	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
 	leo := tests.Join(t, client, "leo@example.com", models.Viewer, &ana.Organization)
 	const address = "/api/v1/sheets/calculate"
-	sent := map[string]any{"sheet": goals("s")["sheet"]}
+	sent := map[string]any{"sheet": sheetOf("s")["sheet"]}
 	contains(t, client.WithToken(ana.Token).PostJSON(address, sent).AssertOK().Body, `{"A":"North","B":20}`)
 	client.WithToken(ana.Token).PostJSON(address, nil).AssertStatus(http.StatusUnprocessableEntity)
 	client.WithToken(leo.Token).PostJSON(address, sent).AssertForbidden()
@@ -87,7 +87,7 @@ func TestASheetIsInTheFileOfItsDashboard(t *testing.T) {
 	w := tell(t, settings)
 	owner := w.client.WithToken(w.ana.Token)
 	layout := showing(w.widget)
-	layout["items"] = append(layout["items"].([]any), goals("s1"))
+	layout["items"] = append(layout["items"].([]any), sheetOf("s1"))
 	owner.PatchJSON(w.board, map[string]any{"layout": layout}).AssertOK()
 	owner.PostJSON(w.board+"/publish", nil).AssertOK()
 	owner.PostJSON(w.board+"/exports", nil).AssertStatus(http.StatusAccepted)
