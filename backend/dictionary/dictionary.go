@@ -184,7 +184,10 @@ func words(value any, say func(text string) string) any {
 func cells(rows any, say func(text string) string) any {
 	list, _ := rows.([]any)
 	for _, row := range list {
-		object, _ := row.(*ordered.Map)
+		object, ok := row.(*ordered.Map)
+		if !ok {
+			continue
+		}
 		for name, value := range ordered.Entries(object) {
 			if text, isText := value.(string); isText && text != "" {
 				object.Set(name, say(text))
