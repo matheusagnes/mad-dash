@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"log/slog"
 	"net/http"
 	"slices"
 	"strings"
@@ -17,6 +18,7 @@ import (
 
 	"app/api"
 	"app/engine/dashboard"
+	"app/engine/font"
 	"app/engine/look"
 	"app/engine/media"
 	"app/mails"
@@ -124,7 +126,7 @@ func Mail(ctx context.Context, organization *models.Organization) (mails.Brand, 
 		all, _ := brand.Colors().Resolve()
 		shown.Accent, shown.OnAccent = all.Light.Accent, all.Light.OnAccent
 	}
-	logo, err := Logo(ctx, organization)
+	logo, err := Logo(ctx, brand)
 	// Mail clients draw no SVG.
 	if err == nil && logo != nil && logo.Type != media.SVG && len(logo.Content) <= maxMailLogo {
 		shown.Logo, shown.LogoType = logo.Content, logo.Type
@@ -134,19 +136,44 @@ func Mail(ctx context.Context, organization *models.Organization) (mails.Brand, 
 	return shown, err
 }
 
-// Logo is the file of the one of an organization, or nil.
-func Logo(ctx context.Context, organization *models.Organization) (*models.Attachment, error) {
-	chosen := organization.Brand().Logo
+// Logo is the file of the one of a brand, or nil.
+func Logo(ctx context.Context, brand models.Brand) (*models.Attachment, error) {
+	return fileOf(ctx, brand.Logo)
+}
+
+// Font is what the files with a brand are written with. It is nil for the one of the
+// product, also when the one that was chosen cannot be used: the file matters more.
+func Font(ctx context.Context, brand models.Brand) (*font.Font, error) {
+	stored, err := fileOf(ctx, brand.Font)
+	if err != nil || stored == nil {
+		return nil, err
+	}
+	press := services.From(ctx).Paper
+	if press == nil {
+		return nil, nil
+	}
+	read, err := press.Font(ctx, stored.Content)
+	if err != nil && ctx.Err() == nil {
+		slog.WarnContext(ctx, "the font of a brand was not used in a file", "file", stored.ULID, "error", err)
+
+		return nil, nil
+	}
+
+	return read, err
+}
+
+func fileOf(ctx context.Context, chosen *models.BrandFile) (*models.Attachment, error) {
 	if chosen == nil {
 		return nil, nil
 	}
-	logo, err := tenant.Unscoped[models.Attachment]("the organization is in the query").WhereEq("organization_id", organization.ID).
-		WhereEq("purpose", models.ForBrand).WhereEq("ulid", chosen.ULID).First(ctx)
+	// The emails of a page where nobody signed in have a brand too.
+	file, err := tenant.Unscoped[models.Attachment]("a brand is for everybody to see").WhereEq("purpose", models.ForBrand).
+		WhereEq("ulid", chosen.ULID).First(ctx)
 	if db.IsNotFound(err) {
 		return nil, nil
 	}
 
-	return &logo, err
+	return &file, err
 }
 
 // fitted is the size of a logo on the top of an email.
@@ -212,6 +239,32 @@ func Attach(ctx context.Context, purpose string, file *media.File) (*models.Atta
 	return kept, err
 }
 
+// File is one that somebody sent for the brand, or nil when there is no name of one. The error is
+// about the field that has it. Only the font may be a font.
+func File(ctx context.Context, field, ulid string) (*models.BrandFile, error) {
+	if ulid == "" {
+		return nil, nil
+	}
+	file, err := tenant.Query[models.Attachment](ctx).WhereEq("purpose", models.ForBrand).WhereEq("ulid", ulid).First(ctx)
+	if db.IsNotFound(err) || err == nil && (file.Family != nil) != (field == "font") {
+		return nil, Missing(field)
+	}
+	if err != nil {
+		return nil, err
+	}
+	found := &models.BrandFile{ULID: file.ULID, Width: int(file.Width), Height: int(file.Height)}
+	if file.Family != nil {
+		found.Family = *file.Family
+	}
+
+	return found, nil
+}
+
+// Missing is the error of a field with what does not exist here.
+func Missing(field string) error {
+	return api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "There is no such one.", map[string][]string{field: {"exists"}})
+}
+
 // Picture is one that the layout shows, or that the member sent and did not place yet.
 func Picture(ctx context.Context, layout *dashboard.Layout, ulid string) (*models.Attachment, error) {
 	query := tenant.Query[models.Attachment](ctx).WhereEq("purpose", models.ForCard).WhereEq("ulid", ulid)
@@ -247,8 +300,20 @@ func CheckPictures(ctx context.Context, before, after *dashboard.Layout) error {
 	return nil
 }
 
-// Dress changes the brand, and deletes the files that no brand has any more.
+// Dress changes the brand of the organization.
 func Dress(ctx context.Context, change func(ctx context.Context, brand *models.Brand) error) (*models.Organization, error) {
+	return Change(ctx, func(ctx context.Context, organization *models.Organization) error {
+		brand := organization.Brand()
+		if err := change(ctx, &brand); err != nil {
+			return err
+		}
+
+		return organization.Dress(brand)
+	})
+}
+
+// Change makes a change to an organization, and deletes the files that it does not show any more.
+func Change(ctx context.Context, change func(ctx context.Context, organization *models.Organization) error) (*models.Organization, error) {
 	var organization models.Organization
 	err := db.Transaction(ctx, func(ctx context.Context) error {
 		if err := tenant.Lock(ctx); err != nil {
@@ -259,19 +324,15 @@ func Dress(ctx context.Context, change func(ctx context.Context, brand *models.B
 		if err != nil {
 			return err
 		}
-		before := organization.Brand()
-		brand := before
-		if err := change(ctx, &brand); err != nil {
-			return err
-		}
-		if err := organization.Dress(brand); err != nil {
+		before := organization.Files()
+		if err := change(ctx, &organization); err != nil {
 			return err
 		}
 		if err := model.Save(ctx, &organization); err != nil {
 			return err
 		}
-		used := brand.Files()
-		left := slices.DeleteFunc(before.Files(), func(ulid string) bool { return slices.Contains(used, ulid) })
+		used := organization.Files()
+		left := slices.DeleteFunc(before, func(ulid string) bool { return slices.Contains(used, ulid) })
 		// One that was just sent may be of a form that somebody still has open.
 		unused := tenant.Query[models.Attachment](ctx).WhereEq("purpose", models.ForBrand).WhereNotIn("ulid", used).
 			WhereGroup(func(q *model.Builder[models.Attachment]) *model.Builder[models.Attachment] {

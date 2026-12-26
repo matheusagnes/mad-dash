@@ -84,6 +84,24 @@ var formatKinds = map[string]string{
 	"email":    "email",
 }
 
+// Meaning is the semantic type of a field with values that are written like this, and the
+// options that go with it. It is empty for the ones that no field has.
+func (f *Format) Meaning() (semanticType string, options *FormatOptions) {
+	if f == nil {
+		return "", nil
+	}
+	for name, kind := range formatKinds {
+		if kind == f.Kind {
+			semanticType = name
+		}
+	}
+	if semanticType != "" && f.FormatOptions != (FormatOptions{}) {
+		options = &f.FormatOptions
+	}
+
+	return semanticType, options
+}
+
 // Format is nil when the meaning of the field asks for no special presentation.
 func (f *Field) Format() *Format { return formatOf(f.SemanticType, f.FormatOptions) }
 

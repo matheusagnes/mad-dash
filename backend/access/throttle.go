@@ -131,6 +131,14 @@ func (ThrottleAgents) Handle(r *web.Request, next web.Next) *web.Response {
 	return middleware.ThrottlePerMinute(300).WithBucket("md-mcp").WithKey(strconv.FormatInt(AgentToken(r).ID, 10)).Handle(r, next)
 }
 
+// ThrottleConnections is for the programs that register and that ask for a token, which come
+// without an account.
+type ThrottleConnections struct{}
+
+func (ThrottleConnections) Handle(r *web.Request, next web.Next) *web.Response {
+	return middleware.ThrottlePerMinute(60).WithBucket("md-oauth").WithKey(r.IPNetwork()).Handle(r, next)
+}
+
 // ThrottleAssistant counts by person: each message may be many requests to a model and to
 // the databases.
 type ThrottleAssistant struct{}

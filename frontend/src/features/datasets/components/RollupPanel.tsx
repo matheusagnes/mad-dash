@@ -292,7 +292,7 @@ function RollupRow({
             disabled={refresh.isPending}
             onClick={() =>
               refresh.mutate(rollup.ulid, {
-                onSuccess: (next) => toast.success(t('refreshed', { rows: next.rowCount ?? 0 })),
+                onSuccess: (next) => toast.success(t('refreshed', { count: next.rowCount ?? 0 })),
                 onError: failure,
               })
             }
@@ -329,7 +329,7 @@ function RollupRow({
         {rollup.lastRunAt === null
           ? t('neverRun')
           : t('lastRun', {
-              rows: rollup.rowCount ?? 0,
+              count: rollup.rowCount ?? 0,
               at: new Date(rollup.lastRunAt).toLocaleString(i18n.language),
             })}
       </p>

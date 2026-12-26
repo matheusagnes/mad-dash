@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/cn';
 import type { ChatMessage } from '../chat-store';
 import { renderMarkdown } from '../lib/markdown';
+import { RatingButtons } from './RatingButtons';
 import { ToolActivityChip } from './ToolActivityChip';
 import { TypingIndicator } from './TypingIndicator';
 
@@ -97,7 +98,12 @@ export function MessageBubble({
         )
       )}
       {streaming && !isUser && message.parts.length === 0 && <TypingIndicator />}
-      {!isUser && !streaming && text !== '' && <CopyButton text={text} />}
+      {!isUser && !streaming && text !== '' && (
+        <div className="flex flex-wrap items-center gap-1">
+          <CopyButton text={text} />
+          {message.answerId !== undefined && <RatingButtons message={message} />}
+        </div>
+      )}
     </div>
   );
 }

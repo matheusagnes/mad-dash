@@ -15,7 +15,7 @@
 //                        ancestor header cells keep spanning)
 //   footer rows        = column totals + grand total, when provided
 
-import { formatLabel } from './format';
+import { columnFormat, formatLabel } from './format';
 import type { BlockFormat, Look, PivotBlock } from './types';
 
 export type PivotCellKind =
@@ -61,6 +61,24 @@ export interface PivotModel {
   stickyCols: number;
   /** Total physical column count of the table. */
   colCount: number;
+}
+
+/** How each measure is written, by key: the same way in all the cells and totals. */
+export function measureFormats(block: PivotBlock): Map<string, BlockFormat | undefined> {
+  const rows = [
+    ...block.cells,
+    ...(block.rowTotals ?? []),
+    ...(block.rowSubtotals ?? []).flatMap((s) => [s.cells, s.total ?? []]),
+    block.colTotals ?? [],
+    block.grandTotal ?? [],
+  ];
+  const M = block.measures.length;
+  return new Map(
+    block.measures.map((m, i) => [
+      m.key,
+      columnFormat(rows.flatMap((row) => row.filter((_, at) => at % M === i)), m.format),
+    ]),
+  );
 }
 
 const cell = (c: Partial<PivotModelCell> & { kind: PivotCellKind }): PivotModelCell => ({

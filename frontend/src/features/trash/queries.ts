@@ -17,6 +17,7 @@ import { dashboardKeys } from '@/features/dashboards/queries';
 import { datasetKeys } from '@/features/datasets/queries';
 import { datasourceKeys } from '@/features/datasources/queries';
 import { glossaryKeys } from '@/features/glossary/api';
+import { goalKeys } from '@/features/goals/api';
 import { channelKeys } from '@/features/notifications/queries';
 import { snippetKeys } from '@/features/snippets/queries';
 import { timelineKeys } from '@/features/timelines/queries';
@@ -41,6 +42,7 @@ const DOMAIN_KEYS: Record<TrashType, () => readonly unknown[]> = {
   collection: () => collectionKeys.all,
   snippet: () => snippetKeys.all,
   term: () => glossaryKeys,
+  goal: () => goalKeys.all,
   letterhead: () => letterheadKeys,
   // An alert and a subscription are edited inside their dashboard/widget, so
   // the screens that show them are refreshed through those domains.

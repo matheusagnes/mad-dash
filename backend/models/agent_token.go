@@ -21,11 +21,13 @@ type AgentToken struct {
 	TokenPrefix    string             `json:"-"`
 	TokenHash      string             `json:"-"`
 	AllowedTools   *db.JSON[[]string] `json:"-"` // nil for the ones that take nothing away
-	LastUsedAt     *time.Time         `json:"-"`
-	RevokedAt      *time.Time         `json:"-"`
-	ExpiresAt      *time.Time         `json:"-"`
-	CreatedAt      time.Time          `json:"-"`
-	UpdatedAt      time.Time          `json:"-"`
+	// Scopes are for a program that a person connected, in place of a list of tools.
+	Scopes     *db.JSON[[]string] `json:"-"`
+	LastUsedAt *time.Time         `json:"-"`
+	RevokedAt  *time.Time         `json:"-"`
+	ExpiresAt  *time.Time         `json:"-"`
+	CreatedAt  time.Time          `json:"-"`
+	UpdatedAt  time.Time          `json:"-"`
 
 	Organization *Organization `json:"-" model:"belongs_to"`
 	Creator      *User         `json:"-" model:"belongs_to,foreign_key=created_by"`
@@ -41,21 +43,29 @@ type AgentTokenSummary struct {
 	Name         string    `json:"name"`
 	TokenPrefix  string    `json:"tokenPrefix"`
 	AllowedTools *[]string `json:"allowedTools"`
-	LastUsedAt   *string   `json:"lastUsedAt"`
-	ExpiresAt    *string   `json:"expiresAt"`
-	RevokedAt    *string   `json:"revokedAt"`
-	CreatedAt    *string   `json:"createdAt"`
-	CreatedBy    *string   `json:"createdBy"`
+	// Scopes is null for a token that somebody copied into a program.
+	Scopes     *[]string `json:"scopes"`
+	LastUsedAt *string   `json:"lastUsedAt"`
+	ExpiresAt  *string   `json:"expiresAt"`
+	RevokedAt  *string   `json:"revokedAt"`
+	CreatedAt  *string   `json:"createdAt"`
+	CreatedBy  *string   `json:"createdBy"`
+	// Mine tells the reader that it acts as them.
+	Mine bool `json:"mine"`
 }
 
 // Summary needs the creator loaded.
-func (t *AgentToken) Summary() AgentTokenSummary {
+func (t *AgentToken) Summary(reader int64) AgentTokenSummary {
 	summary := AgentTokenSummary{
 		ID: t.ID, Name: t.Name, TokenPrefix: t.TokenPrefix, LastUsedAt: api.Time(t.LastUsedAt),
 		ExpiresAt: api.Time(t.ExpiresAt), RevokedAt: api.Time(t.RevokedAt), CreatedAt: api.Time(&t.CreatedAt),
+		Mine: t.CreatedBy != nil && *t.CreatedBy == reader,
 	}
 	if t.AllowedTools != nil {
 		summary.AllowedTools = &t.AllowedTools.V
+	}
+	if t.Scopes != nil {
+		summary.Scopes, summary.ExpiresAt = &t.Scopes.V, nil // the program renews it
 	}
 	if t.Creator != nil {
 		summary.CreatedBy = &t.Creator.Name

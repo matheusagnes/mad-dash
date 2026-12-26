@@ -29,7 +29,7 @@ func IssueKey(ctx context.Context, name string, role models.Role, scopes []strin
 	account := &models.User{
 		Name: name, Email: "key-" + strings.ToLower(rand.Text()) + "@keys.invalid", Service: true, CurrentOrganizationID: &home.ID, Locale: "en",
 	}
-	key := &models.APIKey{CreatedBy: tenant.Author(ctx), Prefix: secret[:14], Hash: digest(secret)}
+	key := &models.APIKey{CreatedBy: tenant.Author(ctx), Prefix: secret[:14], Hash: Digest(secret)}
 	if scopes != nil {
 		key.Scopes = new(db.NewJSON(scopes))
 	}
@@ -82,7 +82,7 @@ func RevokeKey(ctx context.Context, key *models.APIKey) error {
 func byKey(r *web.Request, secret string) (*models.User, error) {
 	now := date.Now(r)
 	key, err := tenant.Unscoped[models.APIKey]("the key is what tells the organization").
-		WhereEq("hash", digest(secret)).
+		WhereEq("hash", Digest(secret)).
 		WhereNull("revoked_at").
 		WhereRaw("(expires_at IS NULL OR expires_at > ?)", now).
 		With("user").

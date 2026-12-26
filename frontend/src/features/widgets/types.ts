@@ -1,3 +1,4 @@
+import type { GoalUnit } from '@/features/goals/api';
 import type { Owner } from '@/features/history/types';
 import type { Calculation } from './lib/calculations';
 import type { Grouping } from './lib/grouping';
@@ -18,7 +19,8 @@ import type { ResourcePermissions } from '@/features/access/permissions';
  * The backend is canonical; nothing here invents shape.
  */
 import type { CollectionRef } from '@/features/collections/types';
-import type { Axes, Block, BlockFormat, Tone } from '@/shared/blocks/types';
+import type { CalculatedField, NamedMetric } from '@/features/datasets/types';
+import type { Axes, Block, BlockFormat, GoalKind, Tone } from '@/shared/blocks/types';
 
 export const WIDGET_KINDS = ['model', 'sql', 'pivot'] as const;
 export type WidgetKind = (typeof WIDGET_KINDS)[number];
@@ -143,6 +145,8 @@ export type ScaleKind = 'intensity' | 'good_bad';
 export interface GoalLine {
   value?: number;
   col?: string;
+  /** A goal of the organization, with the value of each period. */
+  set?: string;
   label?: string;
   of?: string;
 }
@@ -240,7 +244,7 @@ export interface DisplayStyle {
 
 // ---- display.drill (drill-down interaction; validated server-side) ----
 
-export const DRILL_MODES = ['filter', 'dashboard', 'url'] as const;
+export const DRILL_MODES = ['filter', 'dashboard', 'url', 'levels', 'none'] as const;
 export type DrillConfigMode = (typeof DRILL_MODES)[number];
 
 /** One emitted drill key: `from` a dimension ref (model/pivot) or result
@@ -270,6 +274,27 @@ export interface DrillConfig {
   mode?: DrillConfigMode;
   emit?: DrillEmitEntry[];
   target?: DrillTarget;
+  /** mode=levels: each click goes to the next one. */
+  levels?: PointGroup[];
+  /** What a click on one column of a table does in place of it. */
+  columns?: Record<string, DrillConfig>;
+}
+
+export interface PointGroup extends Grouping {
+  field: string;
+}
+
+export const OPENINGS = ['filter', 'records', 'by', 'zoom'] as const;
+export type Opening = (typeof OPENINGS)[number];
+
+/** spec.display.points: what the menu of a number has. Without it, only members have one. */
+export interface PointsConfig {
+  /** The fields of the records behind a number. */
+  records?: string[];
+  /** What a number can be broken down by. */
+  by?: PointGroup[];
+  /** What somebody without an account may do too. */
+  outside?: Opening[];
 }
 
 /** One level of a report: the rows with the same value of a field are together. */
@@ -310,6 +335,7 @@ export interface WidgetDisplay {
   style: DisplayStyle;
   drill?: DrillConfig;
   report?: ReportSettings;
+  points?: PointsConfig;
 }
 
 /**
@@ -406,14 +432,31 @@ export interface ModelQuery {
   orderBy: ModelOrderBy[];
   limit?: number;
   calculations?: Calculation[];
+  /** Fields and metrics that only this question has. */
+  columns?: CalculatedField[];
+  measures?: NamedMetric[];
+  /** More questions, each about the answer to the one before. */
+  steps?: ModelStep[];
 }
 
-export interface PeriodGoal {
+export type ModelStep = Partial<Omit<ModelQuery, 'steps'>>;
+
+export interface FixedGoal {
   field: string;
   from: string;
   to: string;
   target: number;
+  /** Without one, the goal is to be reached. */
+  kind?: GoalKind;
 }
+
+/** A goal of the organization, in the period that today is in. */
+export interface MovingGoal {
+  set: string;
+  unit: GoalUnit;
+}
+
+export type PeriodGoal = FixedGoal | MovingGoal;
 
 /** Canonical widgets.spec for kind=model. No map: the server auto-maps d0/m0. */
 export interface ModelWidgetSpec {
@@ -463,6 +506,10 @@ export interface PivotQuery {
   filters?: ModelFilterSpec[];
   /** Shown after the values. */
   calculations?: Calculation[];
+  /** The question whose answer the table is made from. Absent: the rows of the model. */
+  from?: Partial<ModelQuery>;
+  columns?: CalculatedField[];
+  measures?: NamedMetric[];
 }
 
 /** Canonical widgets.spec for kind=pivot. display carries no type (the block
@@ -471,7 +518,7 @@ export interface PivotQuery {
 export interface PivotWidgetSpec {
   pivot: PivotQuery;
   params?: WidgetParam[];
-  display?: { style?: DisplayStyle; drill?: DrillConfig };
+  display?: { style?: DisplayStyle; drill?: DrillConfig; points?: PointsConfig };
 }
 
 export type WidgetSpec = SqlWidgetSpec | ModelWidgetSpec | PivotWidgetSpec;

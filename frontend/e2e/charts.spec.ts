@@ -44,7 +44,10 @@ test('a goal and a color reach the public page as the author made them', async (
     const looked = page.locator('.look-neg');
     await expect(looked.first()).toContainText('Too few');
 
-    await page.getByText('Goals', { exact: true }).click();
+    await page
+      .getByRole('tabpanel', { name: 'Visual' })
+      .getByText('Goals', { exact: true })
+      .click();
     await page.getByRole('button', { name: 'Add goal' }).click();
     const goal = page.getByRole('group', { name: 'Goal 1' });
     await goal.getByLabel('Goal value').fill('100000');

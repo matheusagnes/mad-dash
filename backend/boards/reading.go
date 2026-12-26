@@ -31,6 +31,8 @@ type Reading struct {
 	Where []model.Filter // Field is a column of the table
 	Page  int            // from 1
 	Size  int
+	// Path are the clicks that lead from the card to the table, or to another chart.
+	Path []Step
 }
 
 type Sorted struct {
@@ -41,8 +43,9 @@ type Sorted struct {
 // FirstPage is what a table shows before anybody touches it.
 func FirstPage() *Reading { return &Reading{Page: 1, Size: TableRows} }
 
-// ParseReading reads {sort?: {column, dir}, where?: [{column, op, value}], page?, size?},
-// as it came in JSON. Without anything it is the first page.
+// ParseReading reads {sort?: {column, dir}, where?: [{column, op, value}], page?, size?,
+// path?: [{at, by? | records? | rest?}]}, as it came in JSON. Without anything it is the first
+// page.
 func ParseReading(written map[string]any) (*Reading, error) {
 	refuse := func(message string) error {
 		return failure.New(failure.InvalidParams, message, failure.Details("reason", "table"))
@@ -87,8 +90,10 @@ func ParseReading(written map[string]any) (*Reading, error) {
 		}
 		reading.Where = append(reading.Where, model.Filter{Field: name, Op: operator, Value: value})
 	}
+	var err error
+	reading.Path, err = parsePath(written["path"])
 
-	return reading, nil
+	return reading, err
 }
 
 // Read tells where a page is in its table.
@@ -446,11 +451,11 @@ func (d *drawer) sums(ctx context.Context, totals []sqlgen.Total) ([]any, error)
 
 // begin gets ready to read the card as a table.
 func (c *Card) begin(ctx context.Context, request *Request) (*drawer, error) {
-	if err := c.MustBeTable(); err != nil {
-		return nil, err
-	}
 	d, err := c.drawer(ctx, request)
 	if err != nil {
+		return nil, err
+	}
+	if err := d.MustBeTable(); err != nil {
 		return nil, err
 	}
 	if err := d.prepare(ctx); err != nil {
@@ -513,7 +518,7 @@ func (d *drawer) every(ctx context.Context, listing *sqlgen.Listing, most int, g
 			columns = data.Columns
 		}
 		data.Columns = columns
-		built, err := d.build(data, nil)
+		built, err := d.build(ctx, data, nil)
 		if err != nil {
 			return err
 		}
