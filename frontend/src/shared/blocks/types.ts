@@ -201,6 +201,8 @@ export interface BlockMeta {
    * the days of the week as numbers.
    */
   labelFormat?: BlockFormat;
+  /** The same for the names of the series, up to their " · ". */
+  seriesFormat?: BlockFormat;
   notices?: Notice[];
 }
 
@@ -254,7 +256,12 @@ export interface KpisBlock extends BlockMeta {
   emptyText?: string;
 }
 
-export interface BarDatum { label: string; value: number; color?: string; k?: DrillKeyRecord; }
+export interface BarDatum {
+  label: string;
+  value: number;
+  color?: string;
+  k?: DrillKeyRecord;
+}
 export interface BarBlock extends BlockMeta, ChartGuides {
   type: 'bar';
   title?: string;
@@ -287,7 +294,12 @@ export interface LineBlock extends BlockMeta, ChartGuides {
   k?: DrillKeyRecord[];
 }
 
-export interface DonutDatum { label: string; value: number; color?: string; k?: DrillKeyRecord; }
+export interface DonutDatum {
+  label: string;
+  value: number;
+  color?: string;
+  k?: DrillKeyRecord;
+}
 export interface DonutBlock extends BlockMeta, Shown {
   type: 'donut' | 'pie';
   title?: string;
@@ -298,7 +310,10 @@ export interface DonutBlock extends BlockMeta, Shown {
   data: DonutDatum[];
 }
 
-export interface BadgeItem { label: string; tone?: Tone; }
+export interface BadgeItem {
+  label: string;
+  tone?: Tone;
+}
 
 export interface TableColumn {
   key: string;
@@ -345,11 +360,21 @@ export interface ListItem {
   right?: string;
   badge?: BadgeItem;
 }
-export interface ListBlock extends BlockMeta { type: 'list'; title?: string; items: ListItem[]; }
+export interface ListBlock extends BlockMeta {
+  type: 'list';
+  title?: string;
+  items: ListItem[];
+}
 
-export interface BadgesBlock { type: 'badges'; items: BadgeItem[]; }
+export interface BadgesBlock {
+  type: 'badges';
+  items: BadgeItem[];
+}
 
-export interface ConfirmField { k: string; v: string; }
+export interface ConfirmField {
+  k: string;
+  v: string;
+}
 export interface ConfirmBlock {
   type: 'confirm';
   /** Stable id used to route the follow-up turn on confirmation. */
@@ -363,7 +388,14 @@ export interface ConfirmBlock {
 }
 
 // ---- area (stacked area over time) ----
-export interface AreaSeries { name: string; color: string; points: number[]; /** As in LineSeries. */ missing?: number[]; /** Of the whole of each label, from 0 to 1. */ shares?: number[]; format?: BlockFormat; }
+export interface AreaSeries {
+  name: string;
+  color: string;
+  points: number[];
+  /** As in LineSeries. */ missing?: number[];
+  /** Of the whole of each label, from 0 to 1. */ shares?: number[];
+  format?: BlockFormat;
+}
 export interface AreaBlock extends BlockMeta, ChartGuides {
   type: 'area';
   /** The chart draws the `shares` of the series. */
@@ -377,7 +409,10 @@ export interface AreaBlock extends BlockMeta, ChartGuides {
 }
 
 // ---- gauge (radial/semicircle: value vs max, optional threshold zones) ----
-export interface GaugeZone { upTo: number; tone: Tone; }
+export interface GaugeZone {
+  upTo: number;
+  tone: Tone;
+}
 export interface GaugeBlock extends BlockMeta {
   goal?: { field: string; from: string; to: string; target: number };
   type: 'gauge';
@@ -393,8 +428,19 @@ export interface GaugeBlock extends BlockMeta {
 }
 
 // ---- funnel (stages with conversion) ----
-export interface FunnelStep { label: string; value: number; color?: string; k?: DrillKeyRecord; }
-export interface FunnelBlock extends BlockMeta, Shown { type: 'funnel'; title?: string; unit?: string; format?: BlockFormat; steps: FunnelStep[]; }
+export interface FunnelStep {
+  label: string;
+  value: number;
+  color?: string;
+  k?: DrillKeyRecord;
+}
+export interface FunnelBlock extends BlockMeta, Shown {
+  type: 'funnel';
+  title?: string;
+  unit?: string;
+  format?: BlockFormat;
+  steps: FunnelStep[];
+}
 
 // ---- stages (indented descending bars + between-step annotations) ----
 //
@@ -461,23 +507,63 @@ export interface StagesBlock extends BlockMeta {
 }
 
 // ---- progress (labeled linear bars: value/max) ----
-export interface ProgressItem { label: string; value: number; max?: number; sub?: string; tone?: Tone; }
-export interface ProgressBlock extends BlockMeta { type: 'progress'; title?: string; format?: BlockFormat; items: ProgressItem[]; }
+export interface ProgressItem {
+  label: string;
+  value: number;
+  max?: number;
+  sub?: string;
+  tone?: Tone;
+}
+export interface ProgressBlock extends BlockMeta {
+  type: 'progress';
+  title?: string;
+  format?: BlockFormat;
+  items: ProgressItem[];
+}
 
 // ---- timeline (vertical event feed) ----
-export interface TimelineItem { title: string; time?: string; sub?: string; tone?: Tone; }
-export interface TimelineBlock extends BlockMeta { type: 'timeline'; title?: string; items: TimelineItem[]; }
+export interface TimelineItem {
+  title: string;
+  time?: string;
+  sub?: string;
+  tone?: Tone;
+}
+export interface TimelineBlock extends BlockMeta {
+  type: 'timeline';
+  title?: string;
+  items: TimelineItem[];
+}
 
 // ---- callout (highlighted insight / alert box) ----
 export type CalloutIntent = 'info' | 'pos' | 'warn' | 'neg';
-export interface CalloutBlock { type: 'callout'; intent?: CalloutIntent; title?: string; text: string; }
+export interface CalloutBlock {
+  type: 'callout';
+  intent?: CalloutIntent;
+  title?: string;
+  text: string;
+}
 
 // ---- detail (key-value record card for a single entity) ----
-export interface DetailItem { label: string; value: string; tone?: Tone; }
-export interface DetailBlock extends BlockMeta { type: 'detail'; title?: string; items: DetailItem[]; }
+export interface DetailItem {
+  label: string;
+  value: string;
+  tone?: Tone;
+}
+export interface DetailBlock extends BlockMeta {
+  type: 'detail';
+  title?: string;
+  items: DetailItem[];
+}
 
 // ---- bars (multi-series per category: grouped or stacked) ----
-export interface BarsSeries { name: string; color: string; values: number[]; /** As in LineSeries. */ missing?: number[]; /** Of the whole of each category, from 0 to 1. */ shares?: number[]; format?: BlockFormat; }
+export interface BarsSeries {
+  name: string;
+  color: string;
+  values: number[];
+  /** As in LineSeries. */ missing?: number[];
+  /** Of the whole of each category, from 0 to 1. */ shares?: number[];
+  format?: BlockFormat;
+}
 export interface BarsBlock extends BlockMeta, ChartGuides {
   type: 'bars';
   /** The chart draws the `shares` of the series. */
@@ -537,7 +623,12 @@ export interface HeatmapBlock extends BlockMeta, Shown {
 }
 
 // ---- calendar (one square for each day) ----
-export interface CalendarDay { date: string; value: number; shade?: Look; k?: DrillKeyRecord; }
+export interface CalendarDay {
+  date: string;
+  value: number;
+  shade?: Look;
+  k?: DrillKeyRecord;
+}
 export interface CalendarBlock extends BlockMeta {
   type: 'calendar';
   title?: string;
@@ -547,7 +638,14 @@ export interface CalendarBlock extends BlockMeta {
 }
 
 // ---- waterfall (each step begins where the one before ended) ----
-export interface WaterfallStep { label: string; value: number; from: number; to: number; tone: Tone; k?: DrillKeyRecord; }
+export interface WaterfallStep {
+  label: string;
+  value: number;
+  from: number;
+  to: number;
+  tone: Tone;
+  k?: DrillKeyRecord;
+}
 export interface WaterfallBlock extends BlockMeta, Shown {
   type: 'waterfall';
   title?: string;
@@ -571,7 +669,13 @@ export interface RadarBlock extends BlockMeta, Shown {
 }
 
 // ---- treemap, sunburst (groups inside groups) ----
-export interface TreeNode { label: string; value: number; color?: string; children?: TreeNode[]; k?: DrillKeyRecord; }
+export interface TreeNode {
+  label: string;
+  value: number;
+  color?: string;
+  children?: TreeNode[];
+  k?: DrillKeyRecord;
+}
 export interface TreeBlock extends BlockMeta, Shown {
   type: 'treemap' | 'sunburst';
   title?: string;
@@ -583,7 +687,12 @@ export interface TreeBlock extends BlockMeta, Shown {
 }
 
 // ---- sankey (how much goes from one thing to another) ----
-export interface SankeyLink { from: string; to: string; value: number; k?: DrillKeyRecord; }
+export interface SankeyLink {
+  from: string;
+  to: string;
+  value: number;
+  k?: DrillKeyRecord;
+}
 export interface SankeyBlock extends BlockMeta {
   type: 'sankey';
   title?: string;
@@ -616,7 +725,14 @@ export interface BoxplotBlock extends BlockMeta {
 }
 
 // ---- gantt (what happens from one day to another) ----
-export interface GanttTask { label: string; start: string; /** Absent → it has not ended. */ end?: string; group?: string; color?: string; k?: DrillKeyRecord; }
+export interface GanttTask {
+  label: string;
+  start: string;
+  /** Absent → it has not ended. */ end?: string;
+  group?: string;
+  color?: string;
+  k?: DrillKeyRecord;
+}
 export interface GanttBlock extends BlockMeta {
   type: 'gantt';
   title?: string;
@@ -684,7 +800,12 @@ export interface TrendBlock extends BlockMeta {
 }
 
 // ---- map_br (the 27 states of Brazil, colored by value) ----
-export interface MapBrDatum { uf: string; value: number; shade?: Look; k?: DrillKeyRecord; }
+export interface MapBrDatum {
+  uf: string;
+  value: number;
+  shade?: Look;
+  k?: DrillKeyRecord;
+}
 export interface MapBrBlock extends BlockMeta {
   type: 'map_br';
   title?: string;

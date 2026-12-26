@@ -304,6 +304,8 @@ export interface WidgetMap {
   targetCol?: string;
   /** sankey: where the flow goes to. */
   toCol?: string;
+  /** bars, line, area, radar: each value of it is a series. */
+  splitCol?: string;
   startCol?: string;
   endCol?: string;
   /** treemap/sunburst: from the largest group to the smallest. */

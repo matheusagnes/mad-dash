@@ -1,6 +1,7 @@
 import { afterEach, expect, it } from 'vitest';
 import { blockToRows } from './blockToRows';
 import { validateBlock } from './contract/validate';
+import { blockToOption, type EChartableBlock } from './echarts/options';
 import { formatNumber, setBlockLocale } from './format';
 import { labeled, named } from './names';
 import type { Block } from './types';
@@ -126,4 +127,19 @@ it('writes the dates for a reader and leaves them as they are in a file', () => 
   });
   expect(labeled(list)).toMatchObject({ items: [{ title: 'Mar 2026' }] });
   expect(named(list)).toMatchObject({ items: [{ title: '2026-03-01' }] });
+});
+
+it('writes the series that a group makes, and not what follows their name', () => {
+  setBlockLocale('en');
+  const bars = read({
+    type: 'bars',
+    categories: ['BR'],
+    seriesFormat: { kind: 'weekday' },
+    series: [
+      { name: '1 · Orders', values: [3] },
+      { name: '—', values: [1] },
+    ],
+  });
+  expect(named(bars)).toMatchObject({ series: [{ name: 'Monday · Orders' }, { name: '—' }] });
+  expect(JSON.stringify(blockToOption(bars as EChartableBlock))).toContain('"Monday · Orders"');
 });

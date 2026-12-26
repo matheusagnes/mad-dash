@@ -38,7 +38,7 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `auth.reset_invalid` | 422 | The link to choose a new password was already used, is older than one hour, or never existed. Ask for another. |
 | `ai.key_required` | 422 | The AI assistant needs an api key for this provider and the signed-in user has not stored one (BYOK). Add it under the assistant settings. |
 | `ai.provider_invalid` | 422 | The requested AI provider is not one mad-dash supports; `details.supported` lists the valid names. |
-| `alert.metric_unavailable` | 422 | The widget render exposes no numeric metric under the alert's `metricPath`; `details.available` lists the names it does expose (result columns for sql/model widgets, series or KPI labels otherwise). |
+| `alert.metric_unavailable` | 422 | The widget render exposes no numeric metric under the alert's `metricPath`; `details.available` lists the names it does expose (the columns of a table, and the labels of the series or KPIs of a chart, where the name of the column works too). |
 | `cache.policy_invalid` | 422 | The cache policy payload is unusable: `mode` must be `off`, `ttl` or `scheduled`, a `scheduled` policy needs a complete cadence, and `ttlS` must be a non-negative number of seconds. `details.field` names the offending path. |
 | `dashboard.invalid_draft` | 422 | The dashboard draft has problems that block publishing. All issues are reported at once in `details`, not just the first. |
 | `dataset.invalid_expression` | 422 | A calculated-field expression failed to parse or breaks a grammar rule (unknown function, aggregate outside a metric, over the size caps); `details` carries `line`, `col` and the offending `token`. |

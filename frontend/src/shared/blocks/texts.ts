@@ -50,6 +50,10 @@ const pt = {
         : `${n} ligações voltam ao começo e ficaram fora`,
     log_scale: () =>
       'A escala logarítmica não aceita zero nem negativos: o gráfico usa a escala comum',
+    many_series: (n: number) =>
+      n === 1
+        ? '1 série menor ficou fora: o gráfico mostra as 50 maiores'
+        : `${n} séries menores ficaram fora: o gráfico mostra as 50 maiores`,
     other_period: () =>
       'Metas e limites escritos para outro período não valem neste agrupamento e ficaram fora',
   } as Record<string, (n: number) => string>,
@@ -103,6 +107,10 @@ const en: Texts = {
         : `${n} links go back to the start and were left out`,
     log_scale: () =>
       'A logarithmic scale takes no zero nor negatives: the chart uses the common scale',
+    many_series: (n) =>
+      n === 1
+        ? '1 smaller series was left out: the chart shows the 50 largest'
+        : `${n} smaller series were left out: the chart shows the 50 largest`,
     other_period: () =>
       'Goals and limits written for another period do not fit this one and are out',
   },
@@ -154,6 +162,10 @@ const es: Texts = {
         : `${n} enlaces vuelven al inicio y quedaron fuera`,
     log_scale: () =>
       'La escala logarítmica no acepta cero ni negativos: el gráfico usa la escala común',
+    many_series: (n) =>
+      n === 1
+        ? '1 serie menor quedó fuera: el gráfico muestra las 50 mayores'
+        : `${n} series menores quedaron fuera: el gráfico muestra las 50 mayores`,
     other_period: () =>
       'Las metas y los límites escritos para otro período no valen en esta agrupación y quedaron fuera',
   },

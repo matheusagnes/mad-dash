@@ -31,6 +31,7 @@ export function deriveMap(type: BlockType, mapping: WellMapping): WidgetMap | un
   const values = mapping.valueCols;
   const groups = groupsOf(mapping);
   const series = values.map((col) => ({ name: col, col }));
+  const split = groups[1] ? { splitCol: groups[1] } : {};
 
   switch (type) {
     case 'bar':
@@ -47,11 +48,11 @@ export function deriveMap(type: BlockType, mapping: WellMapping): WidgetMap | un
     case 'bars':
     case 'radar':
       if (!label || values.length === 0) return undefined;
-      return { labelCol: label, series };
+      return { labelCol: label, ...split, series };
     case 'line':
     case 'area':
       if (!label || values.length === 0) return undefined;
-      return { xCol: label, series };
+      return { xCol: label, ...split, series };
     case 'kpis':
       if (values.length === 0) return undefined;
       return { items: values.map((col) => ({ label: col, col })) };
@@ -134,7 +135,7 @@ export function mappingFromSpec(spec: SqlWidgetSpec): WellMapping {
   else if (Array.isArray(map.items)) valueCols = map.items.map((i) => i.col).filter(Boolean);
   else if (typeof map.valueCol === 'string') valueCols = [map.valueCol];
   else if (typeof map.rightCol === 'string') valueCols = [map.rightCol];
-  return { labelCol, valueCols };
+  return { labelCol, ...(map.splitCol ? { groupCols: [map.splitCol] } : {}), valueCols };
 }
 
 /** Whether the current mapping is enough for the server to build this type. */

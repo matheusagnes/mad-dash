@@ -142,14 +142,16 @@ Needs `datasetUlid`. 1 to 3 rows, up to 2 columns, 1 to 5 values. `calculations`
 
 Leave `map` out to let the server choose from the columns of the result. A model gives a chart
 its groups in the order of `dimensions`: a heatmap and a sankey need two, a gantt a name and
-two dates.
+two dates. In bars, line, area and radar a second dimension makes the series: a line for each
+country. With SQL that is `splitCol`, the column whose values are the series.
 
 | type | map |
 |---|---|
 | bar, donut, pie, funnel, progress, stages, waterfall | `{labelCol, valueCol, colorCol?}` |
 | histogram | none: only a dataset with ONE number field in `range` and one metric |
-| bars, combo, radar | `{labelCol, series: [{name, col}]}` |
-| line, area | `{xCol, series: [{name, col}]}` |
+| bars, radar | `{labelCol, splitCol?, series: [{name, col}]}` |
+| combo | `{labelCol, series: [{name, col}]}` |
+| line, area | `{xCol, splitCol?, series: [{name, col}]}` |
 | trend | `{xCol, valueCol, comparisons?: [{col, label?}]}`, where xCol is a date |
 | kpis | `{items: [{label, col, subCol?, deltaCol?, invert?, comparisons?: [{col, label?}]}]}` |
 | gauge | `{valueCol, maxCol?}` |
