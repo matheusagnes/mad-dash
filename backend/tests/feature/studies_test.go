@@ -247,7 +247,7 @@ func TestAStudyHasOnlyWhatThePersonMayRead(t *testing.T) {
 	}
 	stored.Pages.V = append(stored.Pages.V, stored.Pages.V[0])
 	stored.Pages.V[1].Title, stored.Pages.V[1].Scope = "The north leads", "of other rows"
-	if err := model.Update(a.client.Context(), &stored, db.Values{"pages": stored.Pages}); err != nil {
+	if _, err := model.Query[models.Study]().WhereEq("id", stored.ID).Update(a.client.Context(), db.Values{"pages": stored.Pages}); err != nil {
 		t.Fatal(err)
 	}
 	half := studyOf(t, eva.as.Get(studied+"/"+done.ULID).AssertOK().Body)
