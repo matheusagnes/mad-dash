@@ -55,7 +55,8 @@ const (
 	LeavesNames = "leaves_names"
 )
 
-// Problem is a model or a card that would stop working, or a table that would show too much. Missing has no SQL, only names.
+// Problem is a model or a card that would stop working, or a table that would show too much.
+// Missing has no SQL, only names.
 type Problem struct {
 	Kind    models.Kind `json:"kind"`
 	ULID    string      `json:"ulid"`
@@ -108,6 +109,21 @@ func schemaOf(ctx context.Context, source *models.DataSource) (*transport.Schema
 	}
 
 	return described.Schema, nil
+}
+
+// Reads is what asks something of a connection.
+type Reads struct {
+	Datasets []models.Dataset
+	Widgets  []models.Widget
+}
+
+// Broken are the ones of the models and cards that a connection with this schema cannot
+// answer. What is in the trash does not count.
+func Broken(ctx context.Context, source *models.DataSource, schema *transport.Schema, reads *Reads) ([]Problem, error) {
+	w := &work{to: source, plan: &Plan{}, datasets: reads.Datasets, widgets: reads.Widgets, schema: schema, tables: columnsOf(schema)}
+	err := w.look(ctx)
+
+	return w.plan.Problems, err
 }
 
 // columnsOf has the columns of each table, in lower case.

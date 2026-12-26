@@ -18,6 +18,18 @@ const snapshot = z.object({
   scheduler: signal,
   workersRequired: z.boolean(),
   workers: z.array(signal.extend({ queue: z.string() })),
+  tasks: z.array(
+    z.object({
+      command: z.string(),
+      nextAt: z.string().nullable(),
+      lastAt: z.string().nullable(),
+      tookMs: z.number().nullable(),
+      failed: z.boolean(),
+    }),
+  ),
+  failedJobs: z.array(
+    z.object({ job: z.string(), queue: z.string(), failedAt: z.string().nullable() }),
+  ),
 });
 type Snapshot = z.infer<typeof snapshot>;
 
@@ -179,6 +191,59 @@ export function ProcessActivityPage() {
           {!data.workersRequired && (
             <p className="rounded-lg bg-muted p-4 text-sm">{t('runtime.sync')}</p>
           )}
+          <section aria-labelledby="runtime-tasks" className="space-y-2">
+            <h2 id="runtime-tasks" className="font-semibold">
+              {t('runtime.tasks')}
+            </h2>
+            <ul className="divide-y divide-border rounded-xl border border-border text-sm">
+              {data.tasks.map((task) => (
+                <li key={task.command} className="px-4 py-2">
+                  <span className="flex flex-wrap items-baseline justify-between gap-2">
+                    <span className="break-all font-mono text-xs">{task.command}</span>
+                    {task.failed && (
+                      <span className="text-xs font-medium text-destructive">
+                        {t('runtime.taskFailed')}
+                      </span>
+                    )}
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    {[
+                      task.lastAt
+                        ? t('runtime.taskLast', { date: date(task.lastAt), ms: task.tookMs })
+                        : t('runtime.taskNever'),
+                      task.nextAt && t('runtime.taskNext', { date: date(task.nextAt) }),
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+          <section aria-labelledby="runtime-failed" className="space-y-2">
+            <h2 id="runtime-failed" className="font-semibold">
+              {t('runtime.failedJobs')}
+            </h2>
+            {data.failedJobs.length === 0 ? (
+              <p className="text-sm text-muted-foreground">{t('runtime.noFailedJobs')}</p>
+            ) : (
+              <>
+                <p className="text-sm text-muted-foreground">{t('runtime.failedJobsHelp')}</p>
+                <ul className="divide-y divide-border rounded-xl border border-border text-sm">
+                  {data.failedJobs.map((job, at) => (
+                    <li key={at} className="flex flex-wrap justify-between gap-2 px-4 py-2">
+                      <span className="break-all font-mono text-xs">
+                        {job.job} · {job.queue}
+                      </span>
+                      <span className="text-xs text-muted-foreground">
+                        {job.failedAt && date(job.failedAt)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </section>
           <RecoveryStatusPanel value={data.recovery} />
         </section>
       )}

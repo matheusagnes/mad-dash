@@ -37,6 +37,7 @@ func sourceTables(ctx context.Context) error {
 			table.ForeignID("customer_id").Nullable().Index().Constrained()
 			table.Boolean("per_customer").Default(false)
 			table.JSON("cache_policy").Nullable()
+			table.Timestamp("cache_cleared_at").Nullable()
 			table.Text("credentials").Nullable()
 			table.Boolean("row_security_enabled").Default(false)
 			table.Char("row_security_connection_hash").Length(64).Nullable()

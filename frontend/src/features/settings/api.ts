@@ -47,6 +47,9 @@ export const cacheApi = {
   updateDashboard: (ulid: string, payload: CachePolicyPayload) =>
     api.put<CachePolicyState>(`${CACHE}/dashboards/${ulid}`, payload),
 
+  /** Leaves aside every kept answer: of the organization, one connection or one dashboard. */
+  clear: (of: string) => api.post<{ clearedAt: string }>(`${CACHE}/${of}/clear`),
+
   /** Runs inline and answers with the counts. */
   warmDashboard: (ulid: string) => api.post<WarmResult>(`${CACHE}/dashboards/${ulid}/warm`),
 };

@@ -13,20 +13,22 @@ type Dashboard struct {
 	model.Model
 	Verification
 
-	ID                 int64      `json:"-"`
-	ULID               string     `json:"-" db:"ulid"`
-	OrganizationID     int64      `json:"-"`
-	CollectionID       *int64     `json:"-"`
-	Name               string     `json:"-"`
-	Slug               string     `json:"-"`
-	Description        *string    `json:"-"`
-	Layout             string     `json:"-" db:"layout_json"`
-	Filters            string     `json:"-" db:"filters_json"`
-	Timelines          *string    `json:"-" db:"timelines_json"`
-	RefreshIntervalS   *int64     `json:"-"`
-	Template           bool       `json:"-"` // copies of it are made for the customers
-	ThemeID            *int64     `json:"-"` // nil for the one of the brand
-	CachePolicy        *string    `json:"-"` // JSON
+	ID               int64   `json:"-"`
+	ULID             string  `json:"-" db:"ulid"`
+	OrganizationID   int64   `json:"-"`
+	CollectionID     *int64  `json:"-"`
+	Name             string  `json:"-"`
+	Slug             string  `json:"-"`
+	Description      *string `json:"-"`
+	Layout           string  `json:"-" db:"layout_json"`
+	Filters          string  `json:"-" db:"filters_json"`
+	Timelines        *string `json:"-" db:"timelines_json"`
+	RefreshIntervalS *int64  `json:"-"`
+	Template         bool    `json:"-"` // copies of it are made for the customers
+	ThemeID          *int64  `json:"-"` // nil for the one of the brand
+	CachePolicy      *string `json:"-"` // JSON
+	// CacheClearedAt is when somebody asked for numbers of now: older answers are not given again.
+	CacheClearedAt     *time.Time `json:"-"`
 	CacheWarmedAt      *time.Time `json:"-"`
 	PublishedVersionID *int64     `json:"-"`
 	PublishedAt        *time.Time `json:"-"`

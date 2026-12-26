@@ -150,6 +150,24 @@ export function OperationsPage() {
           {t('refresh')}
         </Button>
       </header>
+      {isAdmin && (
+        <nav aria-label={t('center.title')} className="grid gap-3 sm:grid-cols-3">
+          {[
+            { to: '/operations/content', key: 'content' },
+            { to: '/operations/work', key: 'work' },
+            { to: '/settings/security', key: 'security' },
+          ].map(({ to, key }) => (
+            <Link
+              key={key}
+              to={to}
+              className="rounded-xl border border-border bg-card p-4 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <span className="block text-sm font-semibold">{t(`${key}.title`)}</span>
+              <span className="mt-1 block text-xs text-muted-foreground">{t(`${key}.card`)}</span>
+            </Link>
+          ))}
+        </nav>
+      )}
       <details className="text-sm">
         <summary className="min-h-11 cursor-pointer py-3 font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
           {t('interpret')}

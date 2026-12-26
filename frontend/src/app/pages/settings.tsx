@@ -25,6 +25,7 @@ import { EmbedIntegrationPanel } from '@/features/integrations/EmbedIntegrationP
 import { SolutionPackagesPanel } from '@/features/solutions/SolutionPackagesPanel';
 import { OrganizationPanel } from '@/features/settings/components/OrganizationPanel';
 import { QueryPerformancePanel } from '@/features/query-history/components/QueryPerformancePanel';
+import { SecurityCenterPanel } from '@/features/operations/center/SecurityCenterPanel';
 import { UsagePanel } from '@/features/usage/components/UsagePanel';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { Skeleton } from '@/shared/ui/skeleton';
@@ -91,6 +92,7 @@ const GROUPS: { id: string; pages: Page[] }[] = [
         who: 'admin',
         panels: (
           <>
+            <SecurityCenterPanel />
             <SignInRulesPanel />
             <SignInsPanel team />
           </>

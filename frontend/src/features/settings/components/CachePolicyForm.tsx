@@ -83,6 +83,7 @@ export function CachePolicyForm({
   // elsewhere can never wipe what is being typed.
   const [mode, setMode] = useState<FormMode>(policy?.mode ?? INHERIT);
   const [ttl, setTtl] = useState(String(policy?.ttlS ?? effective.ttlS));
+  const [times, setTimes] = useState(String(policy?.times ?? 60));
   const [schedule, setSchedule] = useState<CacheSchedule>(policy?.schedule ?? DEFAULT_SCHEDULE);
 
   const submit = () => {
@@ -92,6 +93,11 @@ export function CachePolicyForm({
     }
     if (mode === 'off') {
       onSave({ policy: { mode: 'off' } });
+      return;
+    }
+
+    if (mode === 'adaptive') {
+      onSave({ policy: { mode, times: Math.max(1, Number.parseInt(times, 10) || 1) } });
       return;
     }
 
@@ -127,6 +133,7 @@ export function CachePolicyForm({
           <option value={INHERIT}>{t('mode.inherit')}</option>
           <option value="off">{t('mode.off')}</option>
           <option value="ttl">{t('mode.ttl')}</option>
+          <option value="adaptive">{t('mode.adaptive')}</option>
           <option value="scheduled">{t('mode.scheduled')}</option>
         </select>
         <p className="text-xs text-muted-foreground">
@@ -152,6 +159,26 @@ export function CachePolicyForm({
           />
           <p className="text-xs text-muted-foreground">
             {mode === 'scheduled' ? t('ttl.scheduledHelp') : t('ttl.help')}
+          </p>
+        </div>
+      )}
+
+      {mode === 'adaptive' && (
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="cache-times">{t('times.label')}</Label>
+          <Input
+            id="cache-times"
+            type="number"
+            min={1}
+            max={10000}
+            inputMode="numeric"
+            className="w-40"
+            value={times}
+            disabled={disabled}
+            onChange={(event) => setTimes(event.target.value)}
+          />
+          <p className="text-xs text-muted-foreground">
+            {t('times.help', { count: Math.round(((Number.parseInt(times, 10) || 1) / 6) * 10) / 10 })}
           </p>
         </div>
       )}
@@ -297,7 +324,9 @@ export function EffectiveBadge({
       ? t('summary.off')
       : effective.mode === 'scheduled'
         ? t('summary.scheduled')
-        : t('summary.ttl', { seconds: effective.ttlS });
+        : effective.mode === 'adaptive'
+          ? t('summary.adaptive', { times: effective.times })
+          : t('summary.ttl', { seconds: effective.ttlS });
 
   return (
     <div

@@ -144,6 +144,7 @@ func (j SendSubscription) Handle(ctx context.Context) error {
 	if err := t.finish(ctx, values); err != nil {
 		return err
 	}
+	t.note(ctx, models.ReportsTask, models.DashboardKind, subscription.DashboardID)
 
 	return t.warn(ctx, subscription.RunAsUserID, func() (name, path string, err error) {
 		board, err := tenant.Query[models.Dashboard](ctx).WhereEq("id", subscription.DashboardID).First(ctx)

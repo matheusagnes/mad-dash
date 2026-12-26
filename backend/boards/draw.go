@@ -435,10 +435,10 @@ func (c *Card) drawer(ctx context.Context, request *Request) (*drawer, error) {
 		d.origin.DashboardID = &request.Dashboard.ID
 	}
 	if request.Origin != "preview" {
-		d.keep.Fresh = request.Fresh
-		if d.keep.For, err = age(ctx, c.Spec.Display, request.Dashboard, c.Source); err != nil {
+		if d.keep, err = keepFor(ctx, c.Spec.Display, request.Dashboard, c.Source); err != nil {
 			return nil, err
 		}
+		d.keep.Fresh = request.Fresh
 	}
 
 	d.options.Now = date.Now(ctx)

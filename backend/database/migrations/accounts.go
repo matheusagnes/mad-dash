@@ -18,6 +18,7 @@ func accountTables(ctx context.Context) error {
 			table.JSON("settings").Nullable()
 			table.String("timezone").Length(64).Nullable()
 			table.JSON("cache_policy").Nullable()
+			table.Timestamp("cache_cleared_at").Nullable()
 			table.BigInteger("timelines_epoch").Nullable()
 			table.Boolean("row_security_enforced").Default(false)
 			table.Boolean("requires_second_factor").Default(false)

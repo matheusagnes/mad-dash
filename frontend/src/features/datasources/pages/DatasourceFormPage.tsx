@@ -42,6 +42,7 @@ import { toast } from '@/shared/ui/sonner';
 import { ConnectionForm } from '../components/ConnectionForm';
 import { CustomerDatabasesSection } from '../components/CustomerDatabasesSection';
 import { ReplaceConnectionDialog } from '../components/ReplaceConnectionDialog';
+import { SchemaDiagram } from '../components/SchemaDiagram';
 import { SchemaTree } from '../components/SchemaTree';
 import { TestConnectionPanel } from '../components/TestConnectionPanel';
 import { useDatasource, useDeleteDatasource } from '../queries';
@@ -174,7 +175,18 @@ function DatasourceDetail({ canEdit: canAuthor, isAdmin }: { canEdit: boolean; i
             </Badge>
             <p className="w-full text-sm text-muted-foreground">{t('form.viewerDescription')}</p>
           </div>
-          <SchemaTree ulid={detail.data.ulid} name={detail.data.name} allowInsights={false} />
+          <Tabs defaultValue="schema">
+            <TabsList>
+              <TabsTrigger value="schema">{t('tabs.schema')}</TabsTrigger>
+              <TabsTrigger value="diagram">{t('tabs.diagram')}</TabsTrigger>
+            </TabsList>
+            <TabsContent value="schema" className="mt-4">
+              <SchemaTree ulid={detail.data.ulid} name={detail.data.name} allowInsights={false} />
+            </TabsContent>
+            <TabsContent value="diagram" className="mt-4">
+              <SchemaDiagram ulid={detail.data.ulid} />
+            </TabsContent>
+          </Tabs>
           <LineagePanel node={`datasource:${detail.data.ulid}`} />
         </>
       )}
@@ -184,6 +196,7 @@ function DatasourceDetail({ canEdit: canAuthor, isAdmin }: { canEdit: boolean; i
           <TabsList>
             <TabsTrigger value="connection">{t('tabs.connection')}</TabsTrigger>
             <TabsTrigger value="schema">{t('tabs.schema')}</TabsTrigger>
+            <TabsTrigger value="diagram">{t('tabs.diagram')}</TabsTrigger>
           </TabsList>
           <TabsContent value="connection" className="mt-4 flex flex-col gap-6">
             {detail.data.engine === 'lake' ? (
@@ -212,6 +225,9 @@ function DatasourceDetail({ canEdit: canAuthor, isAdmin }: { canEdit: boolean; i
           </TabsContent>
           <TabsContent value="schema" className="mt-4">
             <SchemaTree ulid={detail.data.ulid} name={detail.data.name} />
+          </TabsContent>
+          <TabsContent value="diagram" className="mt-4">
+            <SchemaDiagram ulid={detail.data.ulid} />
           </TabsContent>
         </Tabs>
       )}

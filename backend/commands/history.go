@@ -52,6 +52,18 @@ func (p *PruneWebhooks) Run(ctx context.Context, c *console.Console) error {
 	return p.run(ctx, c, services.From(ctx).Settings.WebhooksAge, history.Webhooks)
 }
 
+// PruneTasks forgets how the background tasks went.
+type PruneTasks struct{ prune }
+
+func (*PruneTasks) Name() string        { return "mad-dash:prune-tasks" }
+func (*PruneTasks) Description() string { return "Forget how the background tasks went long ago" }
+
+func (p *PruneTasks) Flags(flags *flag.FlagSet) { p.flags(flags, "MD_TASK_RETENTION_DAYS") }
+
+func (p *PruneTasks) Run(ctx context.Context, c *console.Console) error {
+	return p.run(ctx, c, services.From(ctx).Settings.TasksAge, history.Tasks, history.Commands)
+}
+
 // PruneAgentCalls forgets what the agents asked for long ago, and the connections that
 // are over.
 type PruneAgentCalls struct{ prune }

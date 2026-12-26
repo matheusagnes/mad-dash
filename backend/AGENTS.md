@@ -61,6 +61,8 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
   queue for one person or one public link, and the closed reports: the ones that were kept as
   they were. `prints/`: a dashboard on pages, as its reader
   sees it.
+- `background/`: remembers how the work that nobody waits for went. `monitoring/`: what an
+  administrator should look at: content, deliveries, what comes next, what is open.
 - `usage/`: counts what people look at.
 - `logs/`: hides secrets and addresses in every line of the log.
 - `timelines/`: the events that explain a chart, and who may see them.

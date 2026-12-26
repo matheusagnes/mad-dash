@@ -937,7 +937,9 @@
       "inheritHelp": "Usa a política do nível acima. Nada é decidido aqui.",
       "offHelp": "Toda visita executa a consulta no banco. Números sempre atuais, resposta sempre mais lenta.",
       "ttlHelp": "A primeira visita executa a consulta e guarda o resultado. As seguintes leem o que está guardado até o tempo acabar — quem chegar depois disso paga a consulta de novo.",
-      "scheduledHelp": "O resultado guardado é servido até o aquecimento agendado substituí-lo. É o único modo em que ninguém espera por uma consulta fria."
+      "scheduledHelp": "O resultado guardado é servido até o aquecimento agendado substituí-lo. É o único modo em que ninguém espera por uma consulta fria.",
+      "adaptive": "Conforme o custo",
+      "adaptiveHelp": "Uma consulta demorada fica guardada por mais tempo, e uma rápida é sempre refeita."
     },
     "ttl": {
       "label": "Validade (segundos)",
@@ -983,7 +985,8 @@
     "summary": {
       "off": "sem cache",
       "ttl": "guardar por {{seconds}}s",
-      "scheduled": "agendado (aquecimento periódico)"
+      "scheduled": "agendado (aquecimento periódico)",
+      "adaptive": "guardar por {{times}} vezes o que demorou"
     },
     "save": "Salvar",
     "saving": "Salvando…",
@@ -1031,6 +1034,16 @@
       "renders": "Do cache: {{hits}} · executadas: {{misses}}",
       "hitRate": "{{percent}}% do cache",
       "avgRender": "{{ms}} ms/célula"
+    },
+    "times": {
+      "label": "Quantas vezes o que demorou",
+      "help_one": "Com este número, uma consulta de 10 segundos fica guardada por {{count}} minuto.",
+      "help_other": "Com este número, uma consulta de 10 segundos fica guardada por {{count}} minutos."
+    },
+    "clear": {
+      "button": "Limpar agora",
+      "help": "A próxima pessoa a abrir cada número espera o banco e vê como ele está agora.",
+      "done": "As respostas guardadas foram limpas."
     }
   },
   "datasets": {
@@ -1691,6 +1704,7 @@
         "kept_one": "O histórico de uso guarda só {{count}} dia.",
         "kept_other": "O histórico de uso guarda só {{count}} dias.",
         "empty": "Tudo aqui está em uso",
+        "countedSince": "O uso é contado desde {{at}}.",
         "notCounting": "O registro de uso está desligado nesta instalação, então não dá para saber o que ninguém abre.",
         "more": "Há mais itens. Resolva estes para ver os outros."
       }
@@ -1777,7 +1791,8 @@
         "datasets": "Modelos",
         "datasources": "Conexões",
         "collections": "Coleções"
-      }
+      },
+      "withFilters": "Buscar com filtros"
     },
     "settings": {
       "title": "Configurações",
@@ -2131,7 +2146,8 @@
     },
     "tabs": {
       "connection": "Conexão",
-      "schema": "Esquema"
+      "schema": "Esquema",
+      "diagram": "Diagrama"
     },
     "form": {
       "createTitle": "Nova conexão",
@@ -2295,6 +2311,17 @@
         "more_columns": "Algumas pessoas passariam a ver colunas que hoje não veem: {{names}}",
         "stops": "Ajuste as regras da outra conexão antes de trocar."
       }
+    },
+    "diagram": {
+      "title": "Diagrama das tabelas",
+      "help": "As relações que o próprio banco declara. Escolha uma tabela para ver as linhas dela.",
+      "around": "Em volta da tabela",
+      "all": "Todas as tabelas com relações",
+      "pointsTo": "aponta para {{table}}.{{column}}",
+      "more_one": "e mais {{count}} coluna",
+      "more_other": "e mais {{count}} colunas",
+      "empty": "Sem relações",
+      "emptyHelp": "Este banco não declara chaves estrangeiras. Os modelos ainda podem juntar as tabelas."
     },
     "perCustomer": {
       "title": "Um banco para cada cliente",
@@ -2588,7 +2615,27 @@
         "empty": "Nenhuma visualização identificada neste período.",
         "unknown": "Usuário removido"
       },
-      "footnote": "Os dias são agrupados em UTC. Leituras por link público e incorporado são anônimas e não contam como usuários ativos."
+      "footnote": "Os dias são agrupados em UTC. Leituras por link público e incorporado são anônimas e não contam como usuários ativos.",
+      "file": "Salvar em CSV",
+      "filters": {
+        "dashboard": "Dashboard",
+        "user": "Pessoa",
+        "channel": "Canal",
+        "all": "Todos"
+      },
+      "widgets": {
+        "title": "Análises mais mostradas",
+        "empty": "Nenhuma análise foi mostrada neste período.",
+        "unknown": "Análise removida",
+        "count_one": "{{count}} vez",
+        "count_other": "{{count}} vezes"
+      },
+      "quiet": {
+        "title": "Quem não abriu nada",
+        "none": "Todos os membros abriram algo neste período.",
+        "some_one": "{{count}} membro não abriu nada neste período.",
+        "some_other": "{{count}} membros não abriram nada neste período."
+      }
     },
     "mcp": {
       "title": "MCP: programas de IA",
@@ -5977,7 +6024,8 @@
       "query": "Consulta",
       "materialize": "Materialização",
       "publish": "Publicação",
-      "rollback": "Rollback"
+      "rollback": "Rollback",
+      "warm": "Preparo do cache"
     },
     "hints": {
       "unknown_column": "Coluna desconhecida",
@@ -6510,7 +6558,9 @@
         "delivery_quiet": "A última avaliação terminou sem precisar enviar. Isso não comprova o estado atual do agendador.",
         "delivery_unverified": "Não há resultado válido visível para você. Pode não existir execução ou as permissões de dados podem impedir sua exibição.",
         "alert_overdue": "A avaliação está atrasada em mais de 30 minutos, considerando o intervalo configurado entre alertas. Revise o agendador e a fila; o atraso não identifica qual processo parou.",
-        "report_overdue": "Passaram mais de 30 minutos do horário previsto sem registro de envio correspondente. Revise o agendador, a fila e a configuração da rotina antes de repetir."
+        "report_overdue": "Passaram mais de 30 minutos do horário previsto sem registro de envio correspondente. Revise o agendador, a fila e a configuração da rotina antes de repetir.",
+        "delivery_paused": "Está pausado, então nada é enviado.",
+        "delivery_ownerless": "O dono saiu, então nada é enviado. Assuma para voltar a funcionar."
       }
     },
     "runtime": {
@@ -6544,7 +6594,15 @@
         "disabled": "As métricas não estão disponíveis nesta instalação. Peça ao responsável para habilitar MD_METRICS_ENABLED na aplicação, no agendador e nos workers.",
         "unauthorized": "Acesso não autorizado. Confira a chave de métricas ou a autorização do seu endereço de rede e tente novamente.",
         "failed": "Não foi possível consultar os processos. Confira a conexão e tente novamente. Os resultados anteriores e a chave foram removidos."
-      }
+      },
+      "tasks": "O que o agendador faz",
+      "taskFailed": "Falhou na última vez",
+      "taskLast": "Última: {{date}} ({{ms}} ms)",
+      "taskNever": "Ainda não visto",
+      "taskNext": "próxima: {{date}}",
+      "failedJobs": "Trabalhos que falharam de vez",
+      "noFailedJobs": "Nenhum.",
+      "failedJobsHelp": "Os últimos. O motivo de cada um está no log do servidor."
     },
     "recovery": {
       "title": "Backup e restauração",
@@ -6581,7 +6639,215 @@
       "limits": "Esta tela lê um relatório publicado pelo operador. Não verifica se a cópia ainda existe, não monitora armazenamento remoto e não substitui backups de bancos de clientes externos. Uma cópia recente e uma restauração testada são evidências diferentes."
     },
     "emptyHelpAdmin": "Aqui aparecem as falhas de conexões, atualizações, alertas e relatórios das organizações que você acompanha. Comece por esta. As outras pessoas são escolhidas em Configurações › Equipe.",
-    "follow": "Acompanhar esta organização"
+    "follow": "Acompanhar esta organização",
+    "center": {
+      "title": "Central de operação",
+      "adminOnly": "Só administradores veem isto.",
+      "noSubject": "Apagado",
+      "deleted": "(na lixeira)"
+    },
+    "content": {
+      "title": "Conteúdo que precisa de cuidado",
+      "card": "O que falha, está quebrado ou repetido, e todos os alertas e relatórios.",
+      "subtitle": "Tudo o que há na organização, seja de quem for. O que você manda para a lixeira pode voltar.",
+      "views": {
+        "failing": "Com erro",
+        "broken": "Quebrado",
+        "duplicated": "Repetido",
+        "deliveries": "Alertas e relatórios"
+      },
+      "help": {
+        "failing": "Análises cuja última consulta ao banco falhou, nos últimos {{days}} dias. Saem da lista quando voltam a funcionar.",
+        "broken": "O que usa uma tabela, coluna, modelo ou conexão que não existe mais.",
+        "duplicated": "Os de cada grupo perguntam a mesma coisa do mesmo jeito. Fique com um.",
+        "deliveries": "Todos, inclusive os que outras pessoas fizeram. Cada um é enviado com o acesso do dono."
+      },
+      "empty": {
+        "failing": "Nada está falhando.",
+        "broken": "Nada está quebrado.",
+        "duplicated": "Nada está repetido."
+      },
+      "reasons": {
+        "missing_card": "Um cartão que ele lê foi apagado",
+        "missing_model": "O modelo dela foi excluído",
+        "missing_connection": "A conexão dela foi excluída",
+        "missing_fields": "Campos que o modelo não tem mais:",
+        "missing_tables": "Tabelas que não existem mais:",
+        "missing_columns": "Colunas que não existem mais:"
+      },
+      "failures_one": "{{count}} falha",
+      "failures_other": "{{count}} falhas",
+      "people_one": "{{count}} pessoa afetada",
+      "people_other": "{{count}} pessoas afetadas",
+      "lastFailure": "a última em {{at}}",
+      "createdAt": "Criado em {{at}}",
+      "choose": "Escolher {{name}}",
+      "chosen_one": "{{count}} escolhido",
+      "chosen_other": "{{count}} escolhidos",
+      "trash": "Mandar para a lixeira",
+      "trashTitle_one": "Mandar {{count}} item para a lixeira?",
+      "trashTitle_other": "Mandar {{count}} itens para a lixeira?",
+      "trashHelp": "Quem abrir não vai mais encontrar. Você pode trazer de volta pela lixeira.",
+      "first": "Mostrando os primeiros {{shown}} de {{total}}.",
+      "sameAs": "Igual a {{names}}"
+    },
+    "deliveries": {
+      "kind": "Tipo",
+      "kinds": {
+        "all": "Alertas e relatórios",
+        "alert": "Alerta",
+        "report": "Relatório"
+      },
+      "show": "Mostrar",
+      "shows": {
+        "all": "Todos",
+        "attention": "Precisam de atenção",
+        "ownerless": "Sem dono",
+        "paused": "Pausados"
+      },
+      "search": "Buscar pelo nome",
+      "empty": "Nenhum alerta ou relatório aqui.",
+      "paused": "Pausado",
+      "ownerless": "Sem dono",
+      "owner": "Dono: {{name}}",
+      "recipients_one": "{{count}} destino",
+      "recipients_other": "{{count}} destinos",
+      "lastSent": "último envio em {{at}}",
+      "neverSent": "nunca enviado",
+      "pause": "Pausar",
+      "pauseNamed": "Pausar o de {{name}}",
+      "resume": "Ligar",
+      "resumeNamed": "Ligar o de {{name}}",
+      "own": "Assumir",
+      "ownNamed": "Assumir o de {{name}}",
+      "ownTitle": "Virar dono do que é de {{name}}?",
+      "ownHelp": "A partir de agora ele é enviado com o seu acesso: quem recebe vê os números que você pode ver.",
+      "deleteNamed": "Excluir o de {{name}}",
+      "deleteTitle": "Excluir o de {{name}}?",
+      "deleteHelp": "Ninguém recebe mais. Você pode trazer de volta pela lixeira."
+    },
+    "work": {
+      "title": "Trabalho em segundo plano",
+      "card": "O que foi feito sem ninguém esperar, como foi e o que vem a seguir.",
+      "subtitle": "Alertas, relatórios, arquivos, cópias e aquecimentos desta organização.",
+      "next": "O que vem a seguir",
+      "nextEmpty": "Nada tem hora marcada.",
+      "done": "O que foi feito",
+      "empty": "Nada foi feito ainda.",
+      "last": "Última vez: {{at}}",
+      "never": "Ainda não foi feito",
+      "showAll": "Mostrar todos os {{count}}",
+      "showLess": "Mostrar menos",
+      "task": "Trabalho",
+      "status": "Resultado",
+      "all": "Todos",
+      "tasks": {
+        "alerts": "Alerta",
+        "reports": "Relatório",
+        "files": "Arquivo",
+        "copies": "Cópia de um modelo",
+        "rollups": "Resumo preparado",
+        "warming": "Aquecimento",
+        "tables": "Leitura das tabelas"
+      },
+      "statuses": {
+        "done": "Feito",
+        "quiet": "Nada a avisar",
+        "failed": "Falhou"
+      },
+      "fileOfAPerson": "Um arquivo que alguém pediu",
+      "kept": "Fica guardado por alguns dias e depois é apagado."
+    },
+    "security": {
+      "title": "Central de segurança",
+      "card": "O que está aberto e quais proteções ninguém ligou.",
+      "subtitle": "O que vale olhar, começando pelo que está aberto agora.",
+      "allGood": "Está tudo certo.",
+      "review": "Revisar",
+      "count_one": "{{count}} para revisar",
+      "count_other": "{{count}} para revisar",
+      "more_one": "e mais {{count}}",
+      "more_other": "e mais {{count}}",
+      "risks": {
+        "open": "Para revisar",
+        "off": "Desligado",
+        "guarded": "Certo"
+      },
+      "checks": {
+        "admins_without_second_factor": {
+          "title": "Administradores com segundo passo para entrar",
+          "help": "Quem descobrir a senha de um deles pode fazer tudo."
+        },
+        "idle_members": {
+          "title": "Membros que ainda entram",
+          "help": "Não entram há muito tempo. Remova quem não precisa mais."
+        },
+        "second_owner": {
+          "title": "Mais de um dono",
+          "help": "Se o único dono perder a conta, ninguém pode ficar no lugar."
+        },
+        "links_without_password": {
+          "title": "Links públicos com senha",
+          "help": "Qualquer pessoa com o endereço vê o dashboard."
+        },
+        "links_without_end": {
+          "title": "Links públicos com data para acabar",
+          "help": "Estes ficam abertos até alguém fechar."
+        },
+        "links_without_visits": {
+          "title": "Links públicos em uso",
+          "help": "Ninguém abre há muito tempo. Feche os que não precisam mais."
+        },
+        "reports_to_strangers": {
+          "title": "Alertas e relatórios só para membros",
+          "help": "Vão para e-mails que não são de ninguém daqui."
+        },
+        "keys_without_limits": {
+          "title": "Chaves de API que só podem o necessário",
+          "help": "Estas podem fazer tudo o que o papel delas permite."
+        },
+        "keys_without_end": {
+          "title": "Chaves de API com data para acabar",
+          "help": "Uma chave que vaza vale para sempre se não tiver fim."
+        },
+        "keys_not_used": {
+          "title": "Chaves de API em uso",
+          "help": "Ninguém usa há muito tempo. Exclua."
+        },
+        "writable_connections": {
+          "title": "Conexões só de leitura",
+          "help": "Estas podem escrever no banco. Use uma conta que só lê."
+        },
+        "connections_not_encrypted": {
+          "title": "Conexões com criptografia",
+          "help": "O que passa entre aqui e o banco pode ser lido no caminho."
+        },
+        "second_factor_required": {
+          "title": "Todos precisam de um segundo passo para entrar",
+          "help": "Ligue nas regras de entrada, abaixo."
+        },
+        "allowed_networks": {
+          "title": "Só de redes conhecidas",
+          "help": "Diga nas regras abaixo de quais endereços se pode entrar."
+        },
+        "passwords_refused": {
+          "title": "Só pelo seu provedor de entrada",
+          "help": "Há um provedor, e as senhas ainda valem ao lado dele."
+        },
+        "private_networks_blocked": {
+          "title": "As conexões não alcançam a rede do servidor",
+          "help": "Só quem cuida do servidor liga, com a variável MD_BLOCK_PRIVATE_NETWORKS. Serve quando os bancos ficam fora da rede dele."
+        },
+        "registration_closed": {
+          "title": "Ninguém se cadastra sozinho",
+          "help": "Qualquer um que chegue ao endereço pode criar uma conta. Só quem cuida do servidor fecha, com a variável MD_REGISTRATION_ENABLED."
+        },
+        "encrypted_address": {
+          "title": "O endereço usa HTTPS",
+          "help": "Senhas e números podem ser lidos no caminho. Só quem cuida do servidor põe HTTPS na frente, e o endereço em APP_URL."
+        }
+      }
+    }
   },
   "account": {
     "password": {
@@ -8763,6 +9029,27 @@
     "proposed_other": "{{count}} arquivos no branch {{branch}}",
     "cliTitle": "Pela linha de comando",
     "cliHint": "Para uma automação, ou para um agente que trabalha com os arquivos. Usa uma chave de API de administrador."
+  },
+  "search": {
+    "title": "Buscar",
+    "term": "Palavras do nome ou da descrição",
+    "termInSQL": "Palavras do SQL",
+    "type": "Tipo",
+    "all": "Todos",
+    "author": "Criado por",
+    "anybody": "Qualquer pessoa",
+    "from": "Alterado desde",
+    "to": "Alterado até",
+    "verified": "Só verificados",
+    "inSQL": "Procurar no SQL",
+    "clear": "Limpar",
+    "start": "Escreva algo ou escolha um filtro.",
+    "startInSQL": "Escreva uma palavra do SQL, como o nome de uma tabela.",
+    "nothing": "Nada encontrado.",
+    "total_one": "{{count}} resultado",
+    "total_other": "{{count}} resultados",
+    "changed": "alterado em {{at}}",
+    "first": "Só os primeiros deste tipo. Escreva mais para afinar."
   },
   "templates": {
     "title": "Modelos",
