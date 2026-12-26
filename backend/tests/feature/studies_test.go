@@ -93,7 +93,15 @@ func reporting(text string, findings ...int) http.HandlerFunc {
 func (a *analyst) asks(question string) study {
 	a.t.Helper()
 
-	return studyOf(a.t, a.as.PostJSON(studied, map[string]any{"question": question, "locale": "en"}).AssertStatus(http.StatusAccepted).Body)
+	return made(a.t, a.as, map[string]any{"question": question, "locale": "en"})
+}
+
+// made begins a study, and reads it again after the queue worked on it.
+func made(t *testing.T, as *laraveltest.Client, body map[string]any) study {
+	t.Helper()
+	begun := studyOf(t, as.PostJSON(studied, body).AssertStatus(http.StatusAccepted).Body)
+
+	return studyOf(t, as.Get(studied+"/"+begun.ULID).AssertOK().Body)
 }
 
 func (a *analyst) starts(of study) study {
@@ -260,8 +268,7 @@ func TestAPresentationHasTheNumbersOfItsDashboard(t *testing.T) {
 		}}})
 	}
 	a.mind.will(slides("It was 5 in all."), slides("{{s1.value}} in all."))
-	made := studyOf(t, a.as.PostJSON(studied, map[string]any{"dashboard": ulid, "filters": map[string]string{"place": "north"}, "locale": "en"}).
-		AssertStatus(http.StatusAccepted).Body)
+	made := made(t, a.as, map[string]any{"dashboard": ulid, "filters": map[string]string{"place": "north"}, "locale": "en"})
 	if made.Status != models.StudyReady || made.Kind != models.Presentation || len(made.Found) != 1 || made.Found[0].Text != "5 in all." || made.Calls != 1 {
 		t.Fatalf("got %+v", made)
 	}

@@ -925,7 +925,7 @@ func (m *market) assistant(t *testing.T) {
 func (m *market) researches(t *testing.T, person *tests.Person) {
 	as, before := m.client.WithToken(person.Token), len(m.model.asked)
 	m.model.will(calling(using{"g1", "get_dataset", map[string]any{"datasetUlid": m.dataset}}), planning("Who buys?"))
-	planned := studyOf(t, as.PostJSON(studied, map[string]any{"question": "Who buys?"}).AssertStatus(http.StatusAccepted).Body)
+	planned := made(t, as, map[string]any{"question": "Who buys?"})
 	m.model.will(calling(
 		using{"d1", "draw_chart", map[string]any{"widget": m.cards["open"]}},
 		using{"d2", "draw_chart", map[string]any{"widget": m.cards["persons"]}},
