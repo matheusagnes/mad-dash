@@ -62,7 +62,7 @@ the member or turns on the rule in the page of each one.
 It looks at administrators without a second step, members who stopped coming, a single owner,
 public links without a password, without an end or without visits, alerts and reports for
 addresses that are of no member, API keys that may do everything, that do not end or that
-nobody uses, connections that may write or that are not encrypted, the rules for signing in,
+nobody uses, [systems that open the studio](host-login.md), connections that may write or that are not encrypted, the rules for signing in,
 and three settings of the server.
 
 ## What people open

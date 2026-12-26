@@ -4,10 +4,13 @@ import (
 	"context"
 	"time"
 
+	"go.laravel.com/db"
 	"go.laravel.com/model"
 
 	"app/api"
+	"app/engine/lake"
 	"app/engine/ordered"
+	"app/engine/schedule"
 )
 
 // LakeEngine is the one of the data source with the copies of the organization. Nobody chooses it:
@@ -15,7 +18,7 @@ import (
 const LakeEngine = "lake"
 
 // Engines are the databases that somebody can connect a data source to.
-var Engines = []string{"mysql", "pgsql", "sqlite", "sqlsrv", "clickhouse", "bigquery", "snowflake", "oracle", "firebird"}
+var Engines = []string{"mysql", "pgsql", "sqlite", "sqlsrv", "clickhouse", "bigquery", "snowflake", "oracle", "firebird", "redshift", "trino", "athena", "databricks", "spark", "mongodb", "motherduck"}
 
 // DataSource is a database of a customer. Password, WritePassword, Credentials, SSHPassword and
 // SSHPrivateKey hold what is stored, which is encrypted: package sources opens them, and
@@ -50,13 +53,16 @@ type DataSource struct {
 	ServerVersion *string `json:"-"`
 	CachePolicy   *string `json:"-"` // JSON
 	// CacheClearedAt is when somebody asked for numbers of now: older answers are not given again.
-	CacheClearedAt            *time.Time `json:"-"`
-	LastCheckedAt             *time.Time `json:"-"`
-	Restricted                bool       `json:"-"`
-	CustomerID                *int64     `json:"-"` // restricted, when there is one
-	PerCustomer               bool       `json:"-"` // each customer reads its own database in place of it
-	RowSecurityEnabled        bool       `json:"-"` // whoever turns it on calls semantic.ForgetCopies
-	RowSecurityConnectionHash *string    `json:"-"`
+	CacheClearedAt            *time.Time            `json:"-"`
+	LastCheckedAt             *time.Time            `json:"-"`
+	SyncRhythm                *db.JSON[lake.Rhythm] `json:"-"` // when its tables are read again, or nil for EverySixHours
+	TableFilter               *db.JSON[TableFilter] `json:"-"` // or nil for every table
+	SyncAt                    *time.Time            `json:"-"` // the next time, or nil for as soon as possible
+	Restricted                bool                  `json:"-"`
+	CustomerID                *int64                `json:"-"` // restricted, when there is one
+	PerCustomer               bool                  `json:"-"` // each customer reads its own database in place of it
+	RowSecurityEnabled        bool                  `json:"-"` // whoever turns it on calls semantic.ForgetCopies
+	RowSecurityConnectionHash *string               `json:"-"`
 	// RoleAttribute says which attribute of a member has their role in the database. With it, the
 	// database decides what each one reads, and the rules here are not used.
 	RoleAttribute *string    `json:"-"`
@@ -65,6 +71,32 @@ type DataSource struct {
 	UpdatedAt     time.Time  `json:"-"`
 	DeletedAt     *time.Time `json:"-"`
 	DeletedBy     *int64     `json:"-"`
+}
+
+// Manual is the kind of a rhythm that never comes: the tables are only read when somebody asks.
+const Manual schedule.Kind = "manual"
+
+// EverySixHours is for whom nobody chose another.
+var EverySixHours = lake.Rhythm{Schedule: schedule.Schedule{Kind: lake.Interval, Timezone: "UTC"}, Minutes: 6 * 60}
+
+// Rhythm is when the tables of the source are read again.
+func (d *DataSource) Rhythm() lake.Rhythm {
+	if d.SyncRhythm == nil {
+		return EverySixHours
+	}
+
+	return d.SyncRhythm.V
+}
+
+// Filter is of what people see of its tables.
+func (d *DataSource) Filter() TableFilter {
+	filter := TableFilter{Only: []string{}, Except: []string{}}
+	if d.TableFilter != nil {
+		filter.Only = append(filter.Only, d.TableFilter.V.Only...)
+		filter.Except = append(filter.Except, d.TableFilter.V.Except...)
+	}
+
+	return filter
 }
 
 // ByRole tells whether each member reads with a role of the database.
@@ -114,30 +146,33 @@ type Abilities struct {
 // DataSourceSummary is what the API shows of a data source. It says which secrets are
 // stored and never what they are.
 type DataSourceSummary struct {
-	ULID           string    `json:"ulid"`
-	Permissions    Abilities `json:"permissions"`
-	Name           string    `json:"name"`
-	Engine         string    `json:"engine"`
-	Mode           string    `json:"mode"`
-	Host           *string   `json:"host"`
-	Port           *int64    `json:"port"`
-	Database       *string   `json:"database"`
-	Username       *string   `json:"username"`
-	SSHHost        *string   `json:"sshHost"`
-	SSHPort        *int64    `json:"sshPort"`
-	SSHUser        *string   `json:"sshUser"`
-	SSHUseKey      bool      `json:"sshUseKey"`
-	ReadOnly       bool      `json:"readOnly"`
-	Restricted     bool      `json:"restricted"`
-	Options        any       `json:"options"`
-	Status         string    `json:"status"`
-	ServerVersion  *string   `json:"serverVersion"`
-	LastCheckedAt  *string   `json:"lastCheckedAt"`
-	HasPassword    bool      `json:"hasPassword"`
-	HasCredentials bool      `json:"hasCredentials"`
-	HasSSHKey      bool      `json:"hasSshKey"`
-	CreatedAt      *string   `json:"createdAt"`
-	UpdatedAt      *string   `json:"updatedAt"`
+	ULID           string      `json:"ulid"`
+	Permissions    Abilities   `json:"permissions"`
+	Name           string      `json:"name"`
+	Engine         string      `json:"engine"`
+	Mode           string      `json:"mode"`
+	Host           *string     `json:"host"`
+	Port           *int64      `json:"port"`
+	Database       *string     `json:"database"`
+	Username       *string     `json:"username"`
+	SSHHost        *string     `json:"sshHost"`
+	SSHPort        *int64      `json:"sshPort"`
+	SSHUser        *string     `json:"sshUser"`
+	SSHUseKey      bool        `json:"sshUseKey"`
+	ReadOnly       bool        `json:"readOnly"`
+	Restricted     bool        `json:"restricted"`
+	Options        any         `json:"options"`
+	Status         string      `json:"status"`
+	ServerVersion  *string     `json:"serverVersion"`
+	LastCheckedAt  *string     `json:"lastCheckedAt"`
+	Sync           lake.Rhythm `json:"sync"`
+	SyncAt         *string     `json:"syncAt"`
+	Tables         TableFilter `json:"tables"`
+	HasPassword    bool        `json:"hasPassword"`
+	HasCredentials bool        `json:"hasCredentials"`
+	HasSSHKey      bool        `json:"hasSshKey"`
+	CreatedAt      *string     `json:"createdAt"`
+	UpdatedAt      *string     `json:"updatedAt"`
 }
 
 func (d *DataSource) Summary(may Abilities) DataSourceSummary {
@@ -149,6 +184,7 @@ func (d *DataSource) Summary(may Abilities) DataSourceSummary {
 		SSHHost: d.SSHHost, SSHPort: d.SSHPort, SSHUser: d.SSHUser, SSHUseKey: d.SSHUseKey,
 		ReadOnly: d.ReadOnly, Restricted: d.Restricted, Options: d.options(),
 		Status: d.Status, ServerVersion: d.ServerVersion, LastCheckedAt: api.Time(d.LastCheckedAt),
+		Sync: d.Rhythm(), SyncAt: api.Time(d.SyncAt), Tables: d.Filter(),
 		HasPassword: stored(d.Password), HasCredentials: stored(d.Credentials), HasSSHKey: stored(d.SSHPrivateKey),
 		CreatedAt: api.Time(&d.CreatedAt), UpdatedAt: api.Time(&d.UpdatedAt),
 	}

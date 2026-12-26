@@ -1,7 +1,12 @@
 package commands
 
 import (
+	"bytes"
 	"context"
+	"encoding/json/v2"
+	"flag"
+	"fmt"
+	"os"
 
 	"go.laravel.com/console"
 
@@ -41,4 +46,77 @@ func (*TidyLakes) Run(ctx context.Context, c *console.Console) error {
 	}
 
 	return lakes.Tidy(ctx)
+}
+
+// ListErasures writes who was erased from the lakes, as codes.
+type ListErasures struct{}
+
+func (*ListErasures) Name() string { return "mad-dash:lake-erasures" }
+func (*ListErasures) Description() string {
+	return "Write the people who were erased from the lakes, as codes, to keep away from the backups"
+}
+
+func (*ListErasures) Run(ctx context.Context, c *console.Console) error {
+	return lakes.Everybody(ctx, func(gone lakes.Gone) error {
+		line, err := json.Marshal(gone)
+		if err != nil {
+			return err
+		}
+		c.Line(string(line))
+
+		return nil
+	})
+}
+
+// RepeatErasures is for a lake that came from a backup, which may have people who were erased since.
+type RepeatErasures struct {
+	list string
+}
+
+func (*RepeatErasures) Name() string { return "mad-dash:lake-erase-again" }
+func (*RepeatErasures) Description() string {
+	return "Erase again, from lakes that came from a backup, everybody who was erased"
+}
+
+func (r *RepeatErasures) Flags(flags *flag.FlagSet) {
+	flags.StringVar(&r.list, "list", "", "The `file` that mad-dash:lake-erasures wrote last, for whoever was erased after the backup")
+}
+
+func (r *RepeatErasures) Run(ctx context.Context, c *console.Console) error {
+	if services.From(ctx).Lake == nil {
+		c.Success("This installation has no lake (MD_LAKE_SOCKET is empty).")
+
+		return nil
+	}
+	if r.list != "" {
+		text, err := os.ReadFile(r.list)
+		if err != nil {
+			return err
+		}
+		added := 0
+		for line := range bytes.Lines(text) {
+			var gone lakes.Gone
+			if len(bytes.TrimSpace(line)) == 0 {
+				continue
+			}
+			if err := json.Unmarshal(line, &gone); err != nil {
+				return fmt.Errorf("%s: %w", r.list, err)
+			}
+			took, err := lakes.Remember(ctx, gone)
+			if err != nil {
+				return err
+			}
+			if took {
+				added++
+			}
+		}
+		c.Success(fmt.Sprintf("%d people were erased after this backup.", added))
+	}
+	count, err := lakes.Repeat(ctx)
+	if err != nil {
+		return err
+	}
+	c.Success(fmt.Sprintf("%d people were erased again.", count))
+
+	return nil
 }

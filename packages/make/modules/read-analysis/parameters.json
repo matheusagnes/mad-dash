@@ -1,0 +1,9 @@
+[
+  {
+    "name": "ulid",
+    "label": "Analysis",
+    "type": "select",
+    "required": true,
+    "options": "rpc://listAnalyses"
+  }
+]

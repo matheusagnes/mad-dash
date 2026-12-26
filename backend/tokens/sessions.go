@@ -88,6 +88,10 @@ func EndIn(ctx context.Context, user int64, sessions []models.AccessToken) error
 					ended = append(ended, token.EndedIn.V...)
 				}
 				err = model.Update(ctx, &token, db.Values{"ended_in": db.NewJSON(ended)})
+				// Its browser asks for notices again when the person opens the studio in it.
+				if err == nil {
+					_, err = model.Query[models.PushDevice]().WhereEq("token_id", token.ID).Delete(ctx)
+				}
 			}
 			if err != nil {
 				return err
@@ -99,12 +103,22 @@ func EndIn(ctx context.Context, user int64, sessions []models.AccessToken) error
 }
 
 // Prune forgets the sessions that are over. They do not work any more, so this is only to
-// not keep where people were.
+// not keep where people were. The notices of their devices go on: they are for whoever does not
+// open the studio.
 func Prune(ctx context.Context) error {
 	now, lasts := date.Now(ctx), services.From(ctx).Settings.Sessions
-	_, err := model.Query[models.AccessToken]().
-		WhereRaw("(expires_at <= ? OR created_at <= ? OR COALESCE(last_used_at, created_at) <= ?)", now, now.Add(-lasts.Age), now.Add(-lasts.Idle)).
-		Delete(ctx)
+	const over = "(expires_at <= ? OR created_at <= ? OR COALESCE(last_used_at, created_at) <= ?)"
+	limits := []any{now, now.Add(-lasts.Age), now.Add(-lasts.Idle)}
 
-	return err
+	return db.Transaction(ctx, func(ctx context.Context) error {
+		_, err := model.Query[models.PushDevice]().
+			WhereIn("token_id", db.Table("personal_access_tokens").WhereRaw(over, limits...).Select("id")).
+			Update(ctx, db.Values{"token_id": nil})
+		if err != nil {
+			return err
+		}
+		_, err = model.Query[models.AccessToken]().WhereRaw(over, limits...).Delete(ctx)
+
+		return err
+	})
 }

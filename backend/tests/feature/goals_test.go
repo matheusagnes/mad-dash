@@ -308,7 +308,7 @@ func TestAnAlertTellsWhenAGoalChanges(t *testing.T) {
 	w.run()
 	told := w.hook.count()
 	w.hook.set(http.StatusOK, nil)
-	w.client.Travel(10 * time.Minute)
+	w.client.Travel(15 * time.Minute) // what a failure waits
 	w.run()
 	w.expect(0, told+1)
 	contains(t, w.hook.messages[told], `"state":"behind"`)

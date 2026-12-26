@@ -92,7 +92,7 @@ func Summaries(ctx context.Context, may *permissions.Permissions, accounts []mod
 	for i := range accounts {
 		account := &accounts[i]
 		one := models.ConnectorAccountSummary{
-			ULID: account.ULID, Connector: account.Connector, Name: account.Name, Reference: account.Reference, Currency: account.Currency, Timezone: account.Timezone,
+			ULID: account.ULID, Connector: account.Connector, Name: account.Name, Reference: account.Reference, ExternalID: account.ExternalID, Currency: account.Currency, Timezone: account.Timezone,
 			EveryHours: account.EveryHours, Enabled: account.Enabled, NextAt: api.Time(account.NextAt),
 			Titles: map[string]string{}, Tables: []models.ConnectorTableSummary{}, CanEdit: may.Edit(models.DataSourceSubject, account.DataSourceID),
 		}

@@ -78,7 +78,7 @@ func cleared(answer *Answer, moments ...*time.Time) bool {
 // somebody who reads others. A model that changes writes another query, and a file that is
 // sent again is another revision of its table, what comes from an account changes its file, a copy
 // made again has another name, and a table of the lake has the time of its version: there is nothing
-// to erase.
+// to erase. A language model has answers of its own.
 func (d *Databases) keepKey(ctx context.Context, source *models.DataSource, query asked) (string, error) {
 	connection, err := rowaccess.Fingerprint(source)
 	if err != nil {
@@ -96,7 +96,7 @@ func (d *Databases) keepKey(ctx context.Context, source *models.DataSource, quer
 	if err != nil {
 		return "", err
 	}
-	written, err := json.Marshal([]any{source.ID, role, connection, imported, d.written(ctx, source), versions, query.copied, query.sql, query.args, query.limit}, json.Deterministic(true))
+	written, err := json.Marshal([]any{source.ID, role, connection, imported, d.written(ctx, source), versions, ForAModel(ctx), query.copied, query.sql, query.args, query.limit}, json.Deterministic(true))
 	if err != nil {
 		return "", err
 	}

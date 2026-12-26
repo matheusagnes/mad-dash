@@ -14,7 +14,7 @@ func Moved(before, after *models.DataSource) (server, tunnel bool) {
 	tunnel = text(before.SSHHost) != text(after.SSHHost) ||
 		cmp.Or(number(before.SSHPort), 22) != cmp.Or(number(after.SSHPort), 22)
 	server = from.Engine != to.Engine || from.Host != to.Host || port(from) != port(to) ||
-		from.PlainText != to.PlainText || from.AnyCertificate != to.AnyCertificate || to.TLS.WeakerThan(from.TLS) ||
+		from.PlainText != to.PlainText || from.SRV != to.SRV || from.AnyCertificate != to.AnyCertificate || to.TLS.WeakerThan(from.TLS) ||
 		(from.SSH == nil) != (to.SSH == nil) || to.SSH != nil && tunnel
 
 	return server, tunnel

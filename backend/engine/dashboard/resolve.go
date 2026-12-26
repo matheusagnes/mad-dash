@@ -45,6 +45,9 @@ type Access struct {
 	Locked map[string]any
 	// Goals lets a visitor see the goals of the organization in the cards that have them.
 	Goals bool
+	// Points opens to a visitor what a click opens to a member, whatever the author of the card
+	// marked. Asks lets them ask the model of a card something else.
+	Points, Asks bool
 }
 
 // Sent is what came in the URL. Nothing in it is trusted.
@@ -315,6 +318,36 @@ func (b *Board) Chooses(name, ulid string, w Widget) bool {
 	to := destinationOf(filter, bindings, w)
 
 	return to.reached && to.binding.Target == ToField && slices.Contains([]string{"", "=", "in", "between"}, to.binding.Op)
+}
+
+// Hold tells how the locks choose the rows of one widget: by which fields, and by which of its
+// parameters. It is not ok when one of them does not, as in a card that compares with everybody.
+func (b *Board) Hold(ulid string, w Widget, access Access) (fields, params []string, ok bool) {
+	bindings, _ := b.Layout.bindings(ulid)
+	for name := range access.Locked {
+		filter := find(b.Filters, name)
+		if filter == nil {
+			if _, declared := w.Params[name]; !declared {
+				return nil, nil, false
+			}
+			params = append(params, name)
+
+			continue
+		}
+		to := destinationOf(filter, bindings, w)
+		switch {
+		case !to.reached:
+			return nil, nil, false
+		case to.param != "":
+			params = append(params, to.param)
+		case !b.Chooses(name, ulid, w):
+			return nil, nil, false
+		default:
+			fields = append(fields, to.binding.Field)
+		}
+	}
+
+	return fields, params, true
 }
 
 func conflict(key, reason string) error {

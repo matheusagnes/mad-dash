@@ -15,6 +15,7 @@ import (
 	"app/engine/dashboard"
 	"app/engine/failure"
 	"app/engine/ordered"
+	"app/engine/places"
 	"app/engine/widget"
 	"app/input"
 	"app/models"
@@ -145,6 +146,28 @@ func readTheme(ctx context.Context, it item, now *models.Theme) (*models.Theme, 
 	}
 	next := starting(now)
 	next.Name, next.Body = it.key, string(body)
+
+	return next, nil
+}
+
+func (w *work) readMap(ctx context.Context, it item, now *models.RegionMap) (*models.RegionMap, error) {
+	if _, err := check(ctx, it, input.F("name", "required|string|max:80"), input.F("drawing", "required|array")); err != nil {
+		return nil, err
+	}
+	drawing, _ := it.document.Get("drawing")
+	sent, err := json.Marshal(drawing)
+	if err != nil {
+		return nil, err
+	}
+	drawn, err := places.Drawn(sent)
+	if err != nil {
+		return nil, err
+	}
+	if now == nil && len(w.maps.stored)+len(w.maps.next) >= models.MaxRegionMaps {
+		return nil, refuse("There are too many maps.", "reason", "too_many_maps", "max", models.MaxRegionMaps)
+	}
+	next := starting(now)
+	next.Name, next.Drawing, next.Places = it.key, string(drawn.File), drawn.Count()
 
 	return next, nil
 }
@@ -427,7 +450,9 @@ func (w *work) layout(home string, data input.Data, now *board) (*dashboard.Layo
 	}
 	items, _ := input.NewData(whole).Get("items")
 	list, _ := items.([]any)
-	for _, one := range list {
+	written, _ := input.NewData(whole).Get("figures")
+	figures, _ := written.([]any)
+	for _, one := range slices.Concat(list, figures) {
 		slug := input.NewData(one).String("widget")
 		if slug != "" && w.cards.stored[slug] == nil && !w.has(Cards, slug) {
 			return nil, unknown("card", slug)
@@ -437,19 +462,22 @@ func (w *work) layout(home string, data input.Data, now *board) (*dashboard.Layo
 			return nil, refuse(fmt.Sprintf("The card %q is only for the dashboard %q.", slug, shown.dashboard), "field", "layout", "reason", "only_on_dashboard")
 		}
 	}
-	written, err := lead(whole, w.ulids.Layout)
+	leading, err := lead(whole, w.ulids.Layout)
 	if err != nil {
 		return nil, err
 	}
-	layout, err := dashboard.ParseLayout(written)
+	layout, err := dashboard.ParseLayout(leading)
 	if err != nil {
 		return nil, err
 	}
-	if len(layout.Items) != len(list) {
+	if len(layout.Items) != len(list) || len(layout.Figures) != len(figures) {
 		return nil, lost("layout")
 	}
 	if layout.Writes() != nil {
 		return nil, refuse("A file does not say what writes in a database. Put it on the dashboard in the studio.", "reason", "write_in_file", "field", "layout")
+	}
+	if keys := layout.Unnamed(); len(keys) > 0 {
+		return nil, refuse(fmt.Sprintf("A text has a number of %q, which is not in the figures of the layout.", keys[0]), "reason", "unknown_figure", "field", "layout", "value", keys[0])
 	}
 	if now == nil {
 		if slices.ContainsFunc(layout.Items, func(item dashboard.Item) bool { return item.Note != nil && item.Picture != "" }) {
@@ -466,15 +494,7 @@ func (w *work) layout(home string, data input.Data, now *board) (*dashboard.Layo
 	if err != nil {
 		return nil, err
 	}
-	for _, item := range before.Items {
-		if item.Note == nil || item.Picture == "" && item.Write == "" {
-			continue
-		}
-		if !slices.ContainsFunc(layout.Tabs, func(tab dashboard.Tab) bool { return tab.ID == item.TabID }) {
-			item.TabID = ""
-		}
-		layout.Items = append(layout.Items, item)
-	}
+	layout.PicturesOf(&before)
 
 	return &layout, nil
 }

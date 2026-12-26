@@ -5,7 +5,6 @@
  * (lib/spec-hash.ts tells which is which).
  */
 import { useTranslation } from 'react-i18next';
-import { BRAZIL_STATES } from '@/shared/blocks/brazil-states';
 import type { Block } from '@/shared/blocks/types';
 import { Checkbox } from '@/shared/ui/checkbox';
 import { Input } from '@/shared/ui/input';
@@ -20,8 +19,9 @@ import { ReaderNotesFields } from './ReaderNotesFields';
 import { OwnCodeFields } from '@/features/owncode/OwnCodeFields';
 import { ColorField } from './ColorField';
 import { ConditionsEditor, ScaleRange } from './ConditionsEditor';
-import { ChoiceField, NumberField } from './fields';
+import { NumberField } from './fields';
 import { GridFields } from './GridFields';
+import { RegionField } from './RegionField';
 import { ColumnFormats, FormatFields } from './FormatFields';
 import { GoalsEditor, GuideFields } from './GuideFields';
 import { MixEditor } from './MixEditor';
@@ -41,6 +41,7 @@ const CHART_TYPES = [
   'heatmap',
   'calendar',
   'map_br',
+  'map_points',
   'radar',
   'treemap',
   'sunburst',
@@ -50,7 +51,7 @@ const CHART_TYPES = [
 const LEGEND_TYPES = ['bars', 'line', 'area', 'donut', 'pie', 'combo', 'radar'];
 /** The numbers that a rule may color, and the charts whose colors say how much there is. */
 const CONDITION_TYPES = ['table', 'kpis', 'trend'];
-const SCALE_TYPES = ['heatmap', 'calendar', 'map_br'];
+const SCALE_TYPES = ['heatmap', 'calendar', 'map_br', 'map_points'];
 /** showValues is meaningless where the renderer draws no per-point label. */
 const VALUE_LABEL_TYPES = [
   'bar',
@@ -582,18 +583,12 @@ export function PreferencesPanel({
       )}
       {type === 'kpis' && <MixEditor columns={shown} />}
       <GoalsEditor columns={shown} />
-      {type === 'map_br' && (
-        <ChoiceField
-          label={t('region.title')}
-          hint={t(style.region ? 'region.cityHint' : 'region.stateHint')}
-          value={style.region ?? ''}
-          onChange={(region) => store.patchStyle({ region: region || undefined })}
-          options={[
-            { value: '', label: t('region.states') },
-            ...Object.keys(BRAZIL_STATES)
-              .sort()
-              .map((uf) => ({ value: uf, label: t('region.cities', { uf }) })),
-          ]}
+      {(type === 'map_br' || type === 'map_points') && (
+        <RegionField
+          isPoints={type === 'map_points'}
+          region={style.region}
+          cells={style.cells}
+          onChange={(change) => store.patchStyle(change, 'region')}
         />
       )}
       {SCALE_TYPES.includes(type) && (

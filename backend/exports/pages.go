@@ -4,12 +4,10 @@ import (
 	"context"
 	"errors"
 	"io"
-	"net/http"
 	"time"
 
 	"go.laravel.com/date"
 
-	"app/api"
 	"app/engine/locale"
 	"app/engine/paper"
 	"app/engine/sheet"
@@ -205,11 +203,7 @@ func (p *pages) Close() error {
 	for {
 		select {
 		case err := <-p.done:
-			if errors.Is(err, paper.ErrTooLarge) || errors.Is(err, paper.ErrTooLong) {
-				err = errors.Join(err, api.Fail(http.StatusUnprocessableEntity, api.ExportTooLarge, "The table is too large for a PDF file."))
-			}
-
-			return errors.Join(failed, err)
+			return errors.Join(failed, told(err))
 		case <-each.C:
 			if err := p.still(); err != nil {
 				p.stop()

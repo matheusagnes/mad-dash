@@ -21,14 +21,19 @@ import (
 
 type postgres struct {
 	pool      *pgxpool.Pool
-	as        string // the role of each query
 	readOnly  bool
+	engine    string
+	before    []string // statements of the transaction, that come before the query
+	end       string
 	statement time.Duration
 	answer    int
 	types     *pgtype.Map
 }
 
 func openPostgres(source Source, settings Settings) (engine, error) {
+	if source.Engine == MotherDuck { // it has one user, and is only on the internet
+		source.Username, source.TLS.Mode = "postgres", VerifyFull
+	}
 	encryption, err := source.Encryption()
 	if err != nil {
 		return nil, err
@@ -41,7 +46,7 @@ func openPostgres(source Source, settings Settings) (engine, error) {
 	address := url.URL{
 		Scheme:   "postgres",
 		User:     url.UserPassword(source.Username, source.Password),
-		Host:     source.address(5432),
+		Host:     source.address(Ports[source.Engine]),
 		Path:     "/" + source.Database,
 		RawQuery: url.Values{"sslmode": {mode}, "application_name": {"mad-dash"}}.Encode(),
 	}
@@ -67,6 +72,30 @@ func openPostgres(source Source, settings Settings) (engine, error) {
 			return frontend
 		}
 	}
+	timeout := "SET LOCAL statement_timeout = " + strconv.FormatInt(settings.Statement.Milliseconds(), 10)
+	opened := &postgres{
+		readOnly: source.ReadOnly, engine: source.Engine, end: "COMMIT",
+		// The guard reads the query before the server does, and both must see the same strings.
+		before:    []string{"BEGIN", timeout, "SET LOCAL standard_conforming_strings = on"},
+		statement: settings.Statement, answer: settings.Answer, types: pgtype.NewMap(),
+	}
+	if source.ReadOnly {
+		opened.before[0], opened.end = "BEGIN READ ONLY", "ROLLBACK"
+	}
+	if source.Schema != "" && source.Engine != MotherDuck {
+		opened.before = append(opened.before, `SET LOCAL search_path = "`+strings.ReplaceAll(source.Schema, `"`, `""`)+`"`)
+	}
+	switch source.Engine {
+	case Redshift: // it has no such setting, and the guard has dialects for both ways to read them
+		opened.before[2] = "SET LOCAL timezone = 'UTC'"
+	case MotherDuck:
+		// DuckDB answers there, and takes no settings. What a query writes is undone.
+		opened.before = []string{"BEGIN"}
+		connection.RuntimeParams["options"] = "--attach_mode=single"
+	}
+	if source.As != "" {
+		opened.before = append(opened.before, "SET LOCAL ROLE "+doubleQuoted(source.As))
+	}
 	if source.Identity != "" {
 		configuration.BeforeConnect = func(ctx context.Context, each *pgx.ConnConfig) (err error) {
 			each.Password, _, err = settings.Enter(ctx, source)
@@ -76,12 +105,11 @@ func openPostgres(source Source, settings Settings) (engine, error) {
 	}
 	configuration.MaxConns = int32(settings.Open)
 	configuration.MaxConnIdleTime = settings.Idle
-	pool, err := pgxpool.NewWithConfig(context.Background(), configuration)
-	if err != nil {
+	if opened.pool, err = pgxpool.NewWithConfig(context.Background(), configuration); err != nil {
 		return nil, err
 	}
 
-	return &postgres{pool, source.As, source.ReadOnly, settings.Statement, settings.Answer, pgtype.NewMap()}, nil
+	return opened, nil
 }
 
 // run sends the query inside a transaction, all in one trip to the server. That way
@@ -97,6 +125,11 @@ func (p *postgres) run(ctx context.Context, query string, args []any, _ int, to 
 		values[i] = text
 	}
 	types := make([]uint32, len(args)) // zero lets the query give the type
+	if p.engine == MotherDuck {
+		for i, arg := range args {
+			types[i] = duckType(arg)
+		}
+	}
 	for {
 		result, lost, err := p.once(ctx, query, values, types, to)
 		if lost {
@@ -141,20 +174,12 @@ func (p *postgres) once(ctx context.Context, query string, values [][]byte, type
 	defer pooled.Release()
 	connection := pooled.Conn().PgConn()
 
-	begin, end := "BEGIN", "COMMIT"
-	if p.readOnly {
-		begin, end = "BEGIN READ ONLY", "ROLLBACK"
-	}
 	batch := &pgconn.Batch{}
-	batch.ExecParams(begin, nil, nil, nil, nil)
-	batch.ExecParams("SET LOCAL statement_timeout = "+strconv.FormatInt(p.statement.Milliseconds(), 10), nil, nil, nil, nil)
-	// The guard reads the query before the server does, and both must see the same strings.
-	batch.ExecParams("SET LOCAL standard_conforming_strings = on", nil, nil, nil, nil)
-	if p.as != "" {
-		batch.ExecParams("SET LOCAL ROLE "+doubleQuoted(p.as), nil, nil, nil, nil)
+	for _, statement := range p.before {
+		batch.ExecParams(statement, nil, nil, nil, nil)
 	}
 	batch.ExecParams(query, values, types, nil, nil)
-	batch.ExecParams(end, nil, nil, nil, nil)
+	batch.ExecParams(p.end, nil, nil, nil, nil)
 
 	// The server stops the query first, and says why.
 	limited, cancel := context.WithTimeout(ctx, p.statement+time.Second)
@@ -181,22 +206,13 @@ func (p *postgres) once(ctx context.Context, query string, values [][]byte, type
 	return result, false, nil
 }
 
-// before is how many statements once sends before the query.
-func (p *postgres) before() int {
-	if p.as != "" {
-		return 4
-	}
-
-	return 3
-}
-
 // read cancels a query that it gives up on: closing the results would wait for all of them.
 func (p *postgres) read(cancel func(), results *pgconn.MultiResultReader, to *sink) (*Result, error) {
 	defer results.Close()
 	result := &Result{to: to}
 	for statement := 0; results.NextResult(); statement++ {
 		reader := results.ResultReader()
-		if statement != p.before() {
+		if statement != len(p.before) {
 			continue
 		}
 		fields := reader.FieldDescriptions()
@@ -221,6 +237,9 @@ func (p *postgres) header(fields []pgconn.FieldDescription) *Result {
 	result := &Result{Columns: make([]Column, len(fields))}
 	for i, field := range fields {
 		result.Columns[i].Name = field.Name
+		if p.engine == Redshift && field.DataTypeOID == superOID {
+			result.Columns[i].Type = "SUPER"
+		}
 		if known, ok := p.types.TypeForOID(field.DataTypeOID); ok {
 			result.Columns[i].Type = strings.ToUpper(known.Name)
 		}
@@ -237,6 +256,23 @@ func postgresRow(fields []pgconn.FieldDescription, values [][]byte) []any {
 
 	return row
 }
+
+// duckType is for a query that does not give one to its parameters.
+func duckType(arg any) uint32 {
+	switch arg.(type) {
+	case bool:
+		return pgtype.BoolOID
+	case int, int64:
+		return pgtype.Int8OID
+	case float64:
+		return pgtype.Float8OID
+	}
+
+	return pgtype.TextOID
+}
+
+// superOID is the type of Redshift for JSON.
+const superOID = 4000
 
 func postgresValue(oid uint32, value []byte) any {
 	if value == nil {
@@ -260,6 +296,18 @@ func postgresValue(oid uint32, value []byte) any {
 }
 
 func (p *postgres) version(ctx context.Context) (string, error) {
+	if p.engine != Postgres { // the version that they announce is the one of a PostgreSQL
+		result, err := p.run(ctx, "SELECT version()", nil, 0, nil)
+		if err != nil {
+			return "", err
+		}
+		text := fmt.Sprint(result.Rows[0][0])
+		if _, own, found := strings.Cut(text, "Redshift "); found {
+			text = own
+		}
+
+		return text, nil
+	}
 	connection, err := p.pool.Acquire(ctx)
 	if err != nil {
 		return "", &ConnectError{err}

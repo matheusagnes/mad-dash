@@ -300,7 +300,7 @@ function Values({ goal }: { goal: OpenGoal }) {
             ref={file}
             type="file"
             hidden
-            accept=".csv,.txt,.xlsx"
+            accept=".csv,.txt,.xlsx,.xls,.ods"
             aria-label={t('import')}
             onChange={(event) => {
               const chosen = event.target.files?.[0];

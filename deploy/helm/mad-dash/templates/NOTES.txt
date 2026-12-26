@@ -42,6 +42,13 @@ No ingress. Expose the Service yourself, or set ingress.enabled=true.
   class, or pin the pods to one node.
 {{- end }}
 
+{{- if .Values.lake.enabled }}
+
+The lake is on. Every pod runs in the node of {{ include "mad-dash.fullname" . }}-lake, because they
+share a socket. Its volume {{ include "mad-dash.lakePvcName" . }} is part of a backup: stop the pods, or
+take the snapshots of both volumes and the dump of the database in the same moment.
+{{- end }}
+
 {{- if .Values.observability.metrics.enabled }}
 
 Metrics: /api/v1/metrics on the web Service

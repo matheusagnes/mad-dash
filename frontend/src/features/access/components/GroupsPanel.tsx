@@ -81,7 +81,7 @@ export function GroupsPanel() {
                 key={group.ulid}
                 className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4"
               >
-                <div className="min-w-0 flex-1">
+                <div className="min-w-48 flex-1">
                   <h3 className="break-words font-medium">{group.name}</h3>
                   {group.description && (
                     <p className="break-words text-sm text-muted-foreground">{group.description}</p>

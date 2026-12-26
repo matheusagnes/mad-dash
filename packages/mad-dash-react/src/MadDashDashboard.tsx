@@ -2,9 +2,10 @@
  * <MadDashDashboard /> — a dashboard, or one card, of mad-dash in an iframe. EmbedHost does the
  * talking.
  */
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useContext, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { EmbedHost, embedUrl, type HostOptions, type MadDashError } from './host';
-import type { MadDashFilters, MadDashTheme } from './protocol';
+import type { MadDashClick, MadDashFilters, MadDashHooks, MadDashTheme } from './protocol';
+import { standIn } from './stand-in';
 import type { MadDashTokenProvider } from './token';
 
 export type { MadDashError };
@@ -41,6 +42,13 @@ export interface MadDashDashboardProps {
    * locked filter is refused, with `onError` and the code `filter.refused`.
    */
   filters?: MadDashFilters;
+  /**
+   * What your page does in place of the iframe: hear the clicks, open the links, and what a card
+   * without rows shows. The token has to be made with `can: ['hooks']`.
+   */
+  hooks?: MadDashHooks;
+  /** Fired when somebody clicks on a point, with `hooks.clicks`. */
+  onClick?: (point: MadDashClick) => void;
   /** UI language for the embed, e.g. `'en'` or `'pt-BR'`. Init-time only. */
   locale?: string;
   /** Fired once the iframe has booted and the handshake has been answered. */
@@ -73,7 +81,13 @@ export interface MadDashDashboardProps {
   sandbox?: string;
 }
 
-export function MadDashDashboard({
+export function MadDashDashboard(props: MadDashDashboardProps) {
+  // Only the tests of a page have one.
+  const StandIn = useContext(standIn());
+  return StandIn ? <StandIn {...props} /> : <Frame {...props} />;
+}
+
+function Frame({
   autoResize = true,
   minHeight = 480,
   className,
