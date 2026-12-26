@@ -212,7 +212,8 @@ func TestDeletingACollectionDoesNotOpenWhatWasInIt(t *testing.T) {
 		if restricted {
 			owner.PutJSON("/api/v1/collections/"+collection+"/access", map[string]any{"restricted": true}).AssertOK()
 		}
-		owner.PatchJSON(url, map[string]any{"collectionUlid": collection}).AssertOK()
+		// The second one opens what the first left closed, so it has to be confirmed.
+		owner.PatchJSON(url, map[string]any{"collectionUlid": collection, "confirmAccess": !restricted}).AssertOK()
 		contains(t, owner.Get("/api/v1/collections/"+collection).AssertOK().Body, `"datasets":1`)
 		owner.Delete("/api/v1/collections/" + collection).AssertNoContent()
 

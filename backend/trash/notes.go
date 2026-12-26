@@ -234,13 +234,15 @@ func (d *describer) widgets() {
 	}
 }
 
-// collections: what was in one is out of any, unless it was restricted. Then it stayed
-// inside, and would open to everybody without the collection.
+// collections: what was in one is in the one around it, or out of any, unless it was restricted.
+// Then it stayed inside, and would open to more people without the collection.
 func (d *describer) collections() {
 	inside := map[int64]int{}
-	for _, table := range []string{"dashboards", "widgets", "datasets"} {
-		found := d.counts(db.Table(table).WhereEq("organization_id", tenant.Organization(d.ctx).ID).WhereIn("collection_id", d.ids).
-			Select("collection_id as id").SelectRaw("COUNT(*) as amount").GroupBy("collection_id"))
+	for table, column := range map[string]string{
+		"dashboards": "collection_id", "widgets": "collection_id", "datasets": "collection_id", "collections": "parent_id",
+	} {
+		found := d.counts(db.Table(table).WhereEq("organization_id", tenant.Organization(d.ctx).ID).WhereIn(column, d.ids).
+			Select(column + " as id").SelectRaw("COUNT(*) as amount").GroupBy(column))
 		for id, amount := range found {
 			inside[id] += amount
 		}

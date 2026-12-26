@@ -81,6 +81,7 @@ func Update(r *web.Request) *web.Response {
 		input.F("locale", "sometimes|nullable|string", input.In(models.Locales...)),
 		input.F("palette", "sometimes|nullable|array|max:6"),
 		input.F("palette.*", "string", input.Matching(hexColor.MatchString)),
+		input.F("homeDashboardUlid", "sometimes|nullable|string|max:26"),
 	)
 	if err != nil {
 		return web.Fail(err)
@@ -99,6 +100,17 @@ func Update(r *web.Request) *web.Response {
 	}
 	if data.Has("palette") {
 		if err := organization.Paint(data.Strings("palette")); err != nil {
+			return web.Fail(err)
+		}
+	}
+	if data.Has("homeDashboardUlid") {
+		ulid := data.String("homeDashboardUlid")
+		if ulid != "" {
+			if _, err := tenant.Query[models.Dashboard](r).WhereEq("ulid", ulid).First(r); err != nil {
+				return web.Fail(err)
+			}
+		}
+		if err := organization.OpenWith(ulid); err != nil {
 			return web.Fail(err)
 		}
 	}

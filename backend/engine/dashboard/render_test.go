@@ -525,7 +525,7 @@ func asJSON(t *testing.T, value any) any {
 
 func written(t *testing.T, value any) string {
 	t.Helper()
-	out, err := json.Marshal(value)
+	out, err := json.Marshal(value, json.Deterministic(true))
 	if err != nil {
 		t.Fatal(err)
 	}

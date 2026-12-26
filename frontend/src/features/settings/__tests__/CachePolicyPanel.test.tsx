@@ -36,10 +36,7 @@ function state(overrides: Partial<CachePolicyState> = {}): CachePolicyState {
   return { policy: null, effective: policy(), ...overrides };
 }
 
-function baseHandlers({
-  role = 'admin' as 'admin' | 'viewer',
-  current = state(),
-} = {}) {
+function baseHandlers({ role = 'admin' as 'admin' | 'viewer', current = state() } = {}) {
   server.use(
     http.get(ME, () => HttpResponse.json({ data: makeMembership(role) })),
     http.get(ORGANIZATION, () => HttpResponse.json({ data: current })),
@@ -219,9 +216,7 @@ describe('DashboardCacheModal', () => {
       ),
     );
 
-    renderWithProviders(
-      <DashboardCacheModal open onOpenChange={() => {}} dashboardUlid={DASH} />,
-    );
+    renderWithProviders(<DashboardCacheModal open onOpenChange={() => {}} dashboardUlid={DASH} />);
 
     expect(await screen.findByText('Ainda não foi aquecido.')).toBeInTheDocument();
 

@@ -21,7 +21,7 @@ export interface CsvUploadResult {
   rowCount: number;
 }
 
-export type UploadMode = 'create' | 'replace';
+export type UploadMode = 'create' | 'replace' | 'append';
 
 export interface CsvUploadPayload {
   file: File;
@@ -41,6 +41,11 @@ export interface SpreadsheetPreview {
   formulaCount: number;
   reviewToken: string;
   canImport: boolean;
+  /** The columns that keep the rows from being added to the table. */
+  missingColumns?: string[];
+  extraColumns?: string[];
+  /** This file went to this table before. */
+  repeated?: boolean;
   existing: { rowCount: number; columns: { name: string; type: string }[] } | null;
 }
 

@@ -32,6 +32,9 @@
  */
 
 /** Columns a dashboard document is authored against. */
+/** The widest that a dashboard of fixed width gets, in pixels. */
+export const PAGE_WIDTH = 1152;
+
 export const DESKTOP_COLUMNS = 12;
 
 /** Row height and gutter, in px — the arithmetic every channel mirrors. */
