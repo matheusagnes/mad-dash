@@ -28,7 +28,7 @@ func isDenied(err error) bool {
 		return true
 	}
 	if refused, ok := errors.AsType[*api.Error](err); ok {
-		return refused.Code == api.AuthForbidden
+		return refused.Code == api.AuthForbidden || refused.Code == api.LakeOtherCustomer
 	}
 	refused, ok := errors.AsType[*failure.Error](err)
 

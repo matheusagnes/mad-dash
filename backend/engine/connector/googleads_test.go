@@ -75,6 +75,7 @@ func TestGoogleAds(t *testing.T) {
 			}
 		}
 	})
+	s.Lock(googleAds{}.Spec())
 	accounts, err := googleAds{}.Accounts(t.Context(), s)
 	if err != nil || len(accounts) != 1 || accounts[0].ID != "111" || accounts[0].Details["login"] != "900" || accounts[0].Currency != "BRL" {
 		t.Fatal(accounts, err)

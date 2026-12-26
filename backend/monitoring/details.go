@@ -9,7 +9,6 @@ import (
 	"app/deliveries"
 	"app/models"
 	"app/permissions"
-	"app/rowaccess"
 	"app/services"
 	"app/tenant"
 )
@@ -71,7 +70,7 @@ func localUpdates(ctx context.Context, may *permissions.Permissions) ([]Detail, 
 }
 
 func alerts(ctx context.Context, may *permissions.Permissions) ([]Detail, error) {
-	enforced, err := rowaccess.Guarded(ctx)
+	guard, err := deliveries.GuardOf(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -94,7 +93,8 @@ func alerts(ctx context.Context, may *permissions.Permissions) ([]Detail, error)
 			continue
 		}
 		signal := ofDelivery(nil, date.Now(ctx))
-		if shown := deliveries.ShowAlert(ctx, enforced, a).State; !withheld(ctx, enforced, a.RunAsUserID, a.LastEvaluation != nil, shown) {
+		closed := guard.Alert(w)
+		if shown := deliveries.ShowAlert(ctx, closed, a).State; !withheld(ctx, closed, a.RunAsUserID, a.LastEvaluation != nil, shown) {
 			signal = ofAlert(a, shown, date.Now(ctx))
 		}
 		all = append(all, Detail{a.ULID, w.ULID, w.Name, may.EditContent(at), signal})
@@ -104,7 +104,7 @@ func alerts(ctx context.Context, may *permissions.Permissions) ([]Detail, error)
 }
 
 func reports(ctx context.Context, may *permissions.Permissions) ([]Detail, error) {
-	enforced, err := rowaccess.Guarded(ctx)
+	guard, err := deliveries.GuardOf(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -126,8 +126,12 @@ func reports(ctx context.Context, may *permissions.Permissions) ([]Detail, error
 		if !may.SeeContent(at) {
 			continue
 		}
+		closed, err := guard.Subscription(ctx, board)
+		if err != nil {
+			return nil, err
+		}
 		signal := ofDelivery(nil, date.Now(ctx))
-		if shown := deliveries.ShowSubscription(ctx, enforced, s); !withheld(ctx, enforced, s.RunAsUserID, s.LastDelivery != nil, shown) {
+		if shown := deliveries.ShowSubscription(ctx, closed, s); !withheld(ctx, closed, s.RunAsUserID, s.LastDelivery != nil, shown) {
 			signal = ofReport(s, shown, date.Now(ctx))
 		}
 		all = append(all, Detail{s.ULID, board.ULID, board.Name, may.EditContent(at), signal})
@@ -138,8 +142,8 @@ func reports(ctx context.Context, may *permissions.Permissions) ([]Detail, error
 
 // withheld tells whether the member may not know how a delivery went. Then nothing is said
 // of it, not even that it is late.
-func withheld(ctx context.Context, enforced bool, owner *int64, went bool, shown *models.DeliveryOutcome) bool {
-	return shown == nil && (went || enforced && (owner == nil || *owner != tenant.UserID(ctx)))
+func withheld(ctx context.Context, closed bool, owner *int64, went bool, shown *models.DeliveryOutcome) bool {
+	return shown == nil && (went || closed && (owner == nil || *owner != tenant.UserID(ctx)))
 }
 
 func byID[T, M any](ctx context.Context, of []T, wanted func(*T) int64, id func(*M) int64) (map[int64]*M, error) {

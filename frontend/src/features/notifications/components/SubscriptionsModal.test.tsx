@@ -13,6 +13,7 @@ import {
   makeSubscription,
   renderWithProviders,
 } from '../__tests__/test-utils';
+import { Toaster } from '@/shared/ui/sonner';
 import type { SubscriptionPayload } from '../types';
 import { SubscriptionsModal } from './SubscriptionsModal';
 
@@ -52,6 +53,32 @@ describe('SubscriptionsModal', () => {
     await waitFor(() =>
       expect(screen.queryByText(/Envios aguardando revisão de acesso/)).not.toBeInTheDocument(),
     );
+  });
+
+  it('says in the language of the person why it will not send', async () => {
+    server.use(
+      http.get('*/api/v1/dashboards/:ulid/subscriptions', () =>
+        HttpResponse.json({ data: [makeSubscription()] }),
+      ),
+      http.patch('*/api/v1/dashboards/:dashboard/subscriptions/:subscription', () =>
+        HttpResponse.json(
+          { error: { code: 'lake.other_customer', message: 'It has something of another.' } },
+          { status: 422 },
+        ),
+      ),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(
+      <>
+        <SubscriptionsModal open onOpenChange={vi.fn()} dashboardUlid={DASH_ULID} />
+        <Toaster />
+      </>,
+    );
+    await user.click(await screen.findByRole('button', { name: /Editar assinatura/ }));
+    await user.click(screen.getByRole('button', { name: 'Salvar' }));
+    expect(
+      await screen.findByText(/Eles só podem sair em painéis desse cliente/),
+    ).toBeInTheDocument();
   });
 
   it('lists existing subscriptions with their cadence and next run', async () => {

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCurrentRole } from '@/features/organizations/queries';
 import { Button } from '@/shared/ui/button';
+import { Checkbox } from '@/shared/ui/checkbox';
 import {
   problem,
   useConnect,
@@ -27,6 +28,7 @@ export function ConnectStep({
   const login = useStartLogin();
   const [values, setValues] = useState(() => startingValues(service.fields));
   const [setting, setSetting] = useState(false);
+  const [understood, setUnderstood] = useState(false);
   const byPage = service.app !== null;
   const failure = connect.error ?? login.error;
   const busy = connect.isPending || login.isPending || login.isSuccess;
@@ -61,8 +63,20 @@ export function ConnectStep({
           />
           {byPage && (
             <p className="text-sm text-muted-foreground">
-              {t('loginHint', { service: service.title })}
+              {t(service.writesToo ? 'loginHintWrites' : 'loginHint', { service: service.title })}
             </p>
+          )}
+          {service.writesToo && (
+            <div className="flex flex-col gap-3 rounded-lg border p-4 text-sm">
+              <p>{t(`writesToo.${service.category === 'ads' ? 'ads' : 'other'}`)}</p>
+              <label className="flex items-center gap-2 font-medium">
+                <Checkbox
+                  checked={understood}
+                  onCheckedChange={(checked) => setUnderstood(checked === true)}
+                />
+                {t('writesToo.understood')}
+              </label>
+            </div>
           )}
           {failure !== null && (
             <p role="alert" className="text-sm font-medium text-destructive">
@@ -70,7 +84,7 @@ export function ConnectStep({
             </p>
           )}
           <div>
-            <Button type="submit" disabled={busy}>
+            <Button type="submit" disabled={busy || (service.writesToo && !understood)}>
               {byPage ? t('login', { service: service.title }) : t(busy ? 'connecting' : 'connect')}
             </Button>
           </div>
