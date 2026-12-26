@@ -7718,7 +7718,10 @@
       "post_resolved": "Said whether a post is out",
       "post_reviewed": "Reviewed a post",
       "post_account_changed": "Changed a publishing account",
-      "post_profile_changed": "Changed a publishing page"
+      "post_profile_changed": "Changed a publishing page",
+      "post_link_opened": "Opened an approval link",
+      "post_link_changed": "Changed an approval link",
+      "post_link_closed": "Ended an approval link"
     },
     "subjects": {
       "dashboard": "dashboard",
@@ -7734,7 +7737,8 @@
       "customer": "customer",
       "study": "research",
       "post": "post",
-      "post_profile": "publishing page"
+      "post_profile": "publishing page",
+      "post_link": "approval link"
     },
     "details": {
       "role": "role",
@@ -9911,7 +9915,10 @@
       "comment": "Comment",
       "ask": "Ask for a review",
       "approve": "Approve the content",
-      "change": "Ask for a change"
+      "change": "Ask for a change",
+      "viaLink": "through the link",
+      "wasShared": "the customer reads it too",
+      "share": "Show this message to who has the link too"
     },
     "caption": {
       "open": "Suggest a caption",
@@ -10112,6 +10119,50 @@
           "Copy the client ID and the secret here."
         ]
       }
+    },
+    "links": {
+      "nav": "Approval links",
+      "title": "Approval links",
+      "hint": "Whoever has the link sees the chosen posts, and approves, asks for a change or comments, without an account. Approving does not publish: the team confirms.",
+      "empty": "No links yet.",
+      "new": "New link",
+      "editing": "Change {{name}}",
+      "name": "Name",
+      "nameHint": "The customer reads this name at the top of the page.",
+      "usualName": "Posts to approve",
+      "customer": "Customer",
+      "house": "Of the organization",
+      "posts": "Posts",
+      "postsHint": "The ones in the calendar now that are not out yet. Change the period to choose others.",
+      "noPosts": "There is no post in this period that is not out yet.",
+      "others_one": "{{count}} more, outside of this period, stays in the link.",
+      "others_other": "{{count}} more, outside of this period, stay in the link.",
+      "lastDay": "Works until",
+      "lastDayHint": "Empty: until somebody ends it.",
+      "password": "Password (optional)",
+      "passwordHint": "At least 6 letters. Send it in another way.",
+      "passwordKept": "This link has a password. Type another one to change it.",
+      "dropPassword": "Take the password away",
+      "create": "Create link",
+      "save": "Save",
+      "back": "Back",
+      "failed": "Could not save the link.",
+      "copy": "Copy the address of {{name}}",
+      "copied": "Address copied.",
+      "copyFailed": "Could not copy. Select the address and copy it.",
+      "edit": "Change {{name}}",
+      "end": "End {{name}}",
+      "endTitle": "End this link?",
+      "endHint": "Whoever has the address opens nothing any more. The answers that came stay in the conversation.",
+      "endYes": "End it",
+      "cancel": "Cancel",
+      "count_one": "{{count}} post",
+      "count_other": "{{count}} posts",
+      "until": "until {{day}}",
+      "locked": "with a password",
+      "ended": "is over",
+      "closed": "closed: it has something of another customer. Choose its posts again.",
+      "send": "Send to the customer"
     }
   }
 }

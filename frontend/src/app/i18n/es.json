@@ -7718,7 +7718,10 @@
       "post_resolved": "Dijo si la publicación salió",
       "post_reviewed": "Revisó una publicación",
       "post_account_changed": "Cambió una cuenta de publicación",
-      "post_profile_changed": "Cambió una página de publicación"
+      "post_profile_changed": "Cambió una página de publicación",
+      "post_link_opened": "Abrió un enlace de aprobación",
+      "post_link_changed": "Cambió un enlace de aprobación",
+      "post_link_closed": "Cerró un enlace de aprobación"
     },
     "subjects": {
       "dashboard": "dashboard",
@@ -7734,7 +7737,8 @@
       "customer": "cliente",
       "study": "investigación",
       "post": "publicación",
-      "post_profile": "página de publicación"
+      "post_profile": "página de publicación",
+      "post_link": "enlace de aprobación"
     },
     "details": {
       "role": "rol",
@@ -9911,7 +9915,10 @@
       "comment": "Comentar",
       "ask": "Pedir revisión",
       "approve": "Aprobar el contenido",
-      "change": "Pedir un cambio"
+      "change": "Pedir un cambio",
+      "viaLink": "por el enlace",
+      "wasShared": "el cliente también lo lee",
+      "share": "Mostrar este mensaje también a quien tiene el enlace"
     },
     "caption": {
       "open": "Sugerir texto",
@@ -10112,6 +10119,50 @@
           "Copia aquí el ID y el secreto del cliente."
         ]
       }
+    },
+    "links": {
+      "nav": "Enlaces de aprobación",
+      "title": "Enlaces de aprobación",
+      "hint": "Quien tiene el enlace ve las publicaciones elegidas, aprueba, pide un cambio o comenta, sin cuenta. Aprobar no publica: confirma el equipo.",
+      "empty": "Aún no hay enlaces.",
+      "new": "Nuevo enlace",
+      "editing": "Cambiar {{name}}",
+      "name": "Nombre",
+      "nameHint": "El cliente lee este nombre en lo alto de la página.",
+      "usualName": "Publicaciones para aprobar",
+      "customer": "Cliente",
+      "house": "De la organización",
+      "posts": "Publicaciones",
+      "postsHint": "Las que están ahora en el calendario y aún no salieron. Cambia el período para elegir otras.",
+      "noPosts": "No hay publicaciones de este período que aún no hayan salido.",
+      "others_one": "{{count}} más, fuera de este período, sigue en el enlace.",
+      "others_other": "{{count}} más, fuera de este período, siguen en el enlace.",
+      "lastDay": "Vale hasta",
+      "lastDayHint": "Vacío: hasta que alguien lo cierre.",
+      "password": "Contraseña (opcional)",
+      "passwordHint": "Al menos 6 letras. Envíala por otro medio.",
+      "passwordKept": "Este enlace tiene contraseña. Escribe otra para cambiarla.",
+      "dropPassword": "Quitar la contraseña",
+      "create": "Crear enlace",
+      "save": "Guardar",
+      "back": "Volver",
+      "failed": "No se pudo guardar el enlace.",
+      "copy": "Copiar la dirección de {{name}}",
+      "copied": "Dirección copiada.",
+      "copyFailed": "No se pudo copiar. Selecciona la dirección y cópiala.",
+      "edit": "Cambiar {{name}}",
+      "end": "Cerrar {{name}}",
+      "endTitle": "¿Cerrar este enlace?",
+      "endHint": "Quien tiene la dirección ya no abre nada. Las respuestas que llegaron siguen en la conversación.",
+      "endYes": "Cerrar",
+      "cancel": "Cancelar",
+      "count_one": "{{count}} publicación",
+      "count_other": "{{count}} publicaciones",
+      "until": "hasta {{day}}",
+      "locked": "con contraseña",
+      "ended": "venció",
+      "closed": "cerrado: tiene algo de otro cliente. Elige las publicaciones de nuevo.",
+      "send": "Enviar al cliente"
     }
   }
 }

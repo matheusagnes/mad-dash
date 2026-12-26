@@ -19,7 +19,7 @@ import { teamsHere } from '@/shared/team-browser';
 import type { Block } from '@/shared/blocks/types';
 import { setFormats } from '@/shared/formats';
 import { applyPalette } from '@/shared/blocks/palette';
-import { fontCss, lookCss, showIcon, writeStyle } from '@/shared/look';
+import { wear } from './lib/wear';
 import { PublicApi, PublicApiError } from './api';
 import { normalizeDoc, widgetItems } from './lib/layout';
 import {
@@ -202,12 +202,7 @@ export const usePublicStore = create<PublicState>((set, get) => {
         }
         const { look, brand } = dashboard;
         const base = get().apiBase.replace(/\/api\/public\/v1\/?$/, '');
-        writeStyle('look', look ? lookCss(look) : '');
-        writeStyle('font', fontCss(brand, base));
-        showIcon(brand, base);
-        if (look && look.mode !== 'auto') {
-          document.documentElement.setAttribute('data-theme', look.mode);
-        }
+        wear(look, brand, base);
         if (asked.theme) document.documentElement.setAttribute('data-theme', asked.theme);
         applyPalette(look?.palette ?? dashboard.palette);
         setFormats(dashboard.formats);

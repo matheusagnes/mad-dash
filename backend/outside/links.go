@@ -35,8 +35,8 @@ func NewToken() string {
 	return hex.EncodeToString(secret)
 }
 
-// Token is one as it is kept, or nothing when it cannot be of a link.
-func Token(typed string) string {
+// LinkToken is one as it is kept, or nothing when it cannot be of a link.
+func LinkToken(typed string) string {
 	if typed = strings.ToLower(typed); !linkToken.MatchString(typed) {
 		return ""
 	}
@@ -307,7 +307,7 @@ func AgainWithLink(ctx context.Context, id int64) (context.Context, error) {
 }
 
 func byToken(ctx context.Context, token string) (context.Context, *models.PublicLink, error) {
-	if token = Token(token); token == "" {
+	if token = LinkToken(token); token == "" {
 		return nil, nil, api.NotFound()
 	}
 

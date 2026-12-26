@@ -144,7 +144,7 @@ type visitKey struct{}
 func LinkOf(ctx context.Context) *models.PostLink { return ctx.Value(visitKey{}).(*models.PostLink) }
 
 func byToken(ctx context.Context, token string) (context.Context, *models.PostLink, error) {
-	if token = outside.Token(token); token == "" {
+	if token = outside.LinkToken(token); token == "" {
 		return nil, nil, api.NotFound()
 	}
 	link, err := tenant.Unscoped[models.PostLink]("the link says which organization it is of").WhereEq("token", token).WhereNull("revoked_at").First(ctx)

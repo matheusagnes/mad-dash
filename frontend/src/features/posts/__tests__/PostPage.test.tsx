@@ -192,7 +192,16 @@ it('counts the text as it is typed and shows words from outside as words', async
   open({
     places: [{ ...place, profileName: mean }],
     notes: [
-      { ulid: 'n1', author: mean, kind: 'comment', text: mean, current: true, createdAt: null },
+      {
+        ulid: 'n1',
+        author: mean,
+        kind: 'comment',
+        text: mean,
+        current: true,
+        viaLink: true,
+        shared: false,
+        createdAt: null,
+      },
     ],
   });
   fireEvent.change(await screen.findByLabelText('Texto'), { target: { value: mean } });

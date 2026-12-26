@@ -37,7 +37,7 @@ func policyOf(r *http.Request, name string) (string, error) {
 		"script-src " + scripts,
 		"style-src " + styles,
 		"img-src " + pictures,
-		"media-src blob:", // the videos of the posts, which only open with the session
+		"media-src 'self' blob:", // the videos of the posts
 		"font-src 'self'",
 		"connect-src " + connections,
 		"worker-src 'self'",

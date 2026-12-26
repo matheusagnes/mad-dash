@@ -7718,7 +7718,10 @@
       "post_resolved": "Disse se o post saiu",
       "post_reviewed": "Revisou um post",
       "post_account_changed": "Mudou uma conta de publicação",
-      "post_profile_changed": "Mudou uma página de publicação"
+      "post_profile_changed": "Mudou uma página de publicação",
+      "post_link_opened": "Abriu um link de aprovação",
+      "post_link_changed": "Mudou um link de aprovação",
+      "post_link_closed": "Encerrou um link de aprovação"
     },
     "subjects": {
       "dashboard": "dashboard",
@@ -7734,7 +7737,8 @@
       "customer": "cliente",
       "study": "pesquisa",
       "post": "post",
-      "post_profile": "página de publicação"
+      "post_profile": "página de publicação",
+      "post_link": "link de aprovação"
     },
     "details": {
       "role": "papel",
@@ -9911,7 +9915,10 @@
       "comment": "Comentar",
       "ask": "Pedir revisão",
       "approve": "Aprovar conteúdo",
-      "change": "Pedir ajuste"
+      "change": "Pedir ajuste",
+      "viaLink": "pelo link",
+      "wasShared": "o cliente também lê",
+      "share": "Mostrar esta mensagem também a quem tem o link"
     },
     "caption": {
       "open": "Sugerir legenda",
@@ -10112,6 +10119,50 @@
           "Copie o ID e o segredo do cliente para cá."
         ]
       }
+    },
+    "links": {
+      "nav": "Links de aprovação",
+      "title": "Links de aprovação",
+      "hint": "Quem tem o link vê as publicações escolhidas, aprova, pede ajuste ou comenta, sem conta. Aprovar não publica: quem confirma é a equipe.",
+      "empty": "Nenhum link ainda.",
+      "new": "Novo link",
+      "editing": "Mudar {{name}}",
+      "name": "Nome",
+      "nameHint": "O cliente lê este nome no alto da página.",
+      "usualName": "Publicações para aprovar",
+      "customer": "Cliente",
+      "house": "Da organização",
+      "posts": "Publicações",
+      "postsHint": "As que estão no calendário agora e ainda não saíram. Mude o período para escolher outras.",
+      "noPosts": "Não há publicação neste período que ainda não saiu.",
+      "others_one": "Mais {{count}} de fora deste período continua no link.",
+      "others_other": "Mais {{count}} de fora deste período continuam no link.",
+      "lastDay": "Vale até",
+      "lastDayHint": "Vazio: até alguém encerrar.",
+      "password": "Senha (opcional)",
+      "passwordHint": "Pelo menos 6 letras. Mande por outro caminho.",
+      "passwordKept": "Este link tem senha. Digite outra para trocar.",
+      "dropPassword": "Tirar a senha",
+      "create": "Criar link",
+      "save": "Salvar",
+      "back": "Voltar",
+      "failed": "Não foi possível salvar o link.",
+      "copy": "Copiar endereço de {{name}}",
+      "copied": "Endereço copiado.",
+      "copyFailed": "Não foi possível copiar. Selecione o endereço e copie.",
+      "edit": "Mudar {{name}}",
+      "end": "Encerrar {{name}}",
+      "endTitle": "Encerrar este link?",
+      "endHint": "Quem tem o endereço não abre mais nada. As respostas que já vieram ficam na conversa.",
+      "endYes": "Encerrar",
+      "cancel": "Cancelar",
+      "count_one": "{{count}} publicação",
+      "count_other": "{{count}} publicações",
+      "until": "até {{day}}",
+      "locked": "com senha",
+      "ended": "venceu",
+      "closed": "fechado: tem algo de outro cliente. Escolha as publicações de novo.",
+      "send": "Enviar para o cliente"
     }
   }
 }
