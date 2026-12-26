@@ -4,14 +4,18 @@
 package catalog
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json/v2"
 	"fmt"
+	"slices"
 
 	"go.laravel.com/model"
 
+	"app/engine/meaning"
+	"app/engine/transport"
 	"app/models"
 	"app/permissions"
 	"app/tenant"
@@ -33,6 +37,31 @@ type Metadata struct {
 	Columns map[string]map[string]*models.ColumnMetadata // by table
 	// Fingerprint is another one after any change.
 	Fingerprint string
+}
+
+// Meaning is what a column is, by what somebody said of its values, or else by what they were found
+// to be.
+func (m *Metadata) Meaning(table string, column *models.TableColumn) meaning.Column {
+	of := column.Meaning()
+	of.ReadAs = cmp.Or(m.Column(table, column.Name).ReadAs(), of.ReadAs)
+
+	return of
+}
+
+// Said is the schema with what somebody said of the values of its columns.
+func (m *Metadata) Said(schema *transport.Schema) *transport.Schema {
+	said := *schema
+	said.Tables = slices.Clone(schema.Tables)
+	for i := range said.Tables {
+		table := &said.Tables[i]
+		table.Columns = slices.Clone(table.Columns)
+		for j := range table.Columns {
+			column := &table.Columns[j]
+			column.ReadAs = cmp.Or(m.Column(table.Name, column.Name).ReadAs(), column.ReadAs)
+		}
+	}
+
+	return &said
 }
 
 // Of reads the metadata of the sources given, with two queries for all of them.

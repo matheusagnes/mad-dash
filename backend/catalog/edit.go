@@ -245,10 +245,16 @@ func readAs(row *models.ColumnMetadata, native string, data input.Data) error {
 
 		return nil
 	}
+	// It is a text after all, whatever its values were found to be.
+	if kind != nil && *kind == string(engine.String) && reading == nil && meaning.Type(native) == engine.String {
+		row.ReadType, row.Reading = kind, new("")
+
+		return nil
+	}
 	if kind == nil || reading == nil || !slices.Contains(engine.Readings(engine.FieldType(*kind)), engine.Reading(*reading)) {
 		return refuse("readAs must have a type and a way to read it that go together.", "invalid_reading", "column", row.Column)
 	}
-	if of := meaning.Type(native, row.Column); of != engine.String && of != engine.Number {
+	if of := meaning.Type(native); of != engine.String && of != engine.Number {
 		return refuse(fmt.Sprintf("'%s' is already %s: only a text or a number can be read as something else.", row.Column, of),
 			"invalid_reading", "column", row.Column)
 	}
@@ -270,7 +276,7 @@ func mean(row *models.ColumnMetadata, native string, data input.Data) error {
 	if row.SemanticType == nil {
 		return nil
 	}
-	name, of := *row.SemanticType, meaning.Type(native, row.Column)
+	name, of := *row.SemanticType, meaning.Type(native)
 	if all := engine.Meanings(""); !slices.Contains(all, name) {
 		return refuse("semanticType must be one of: "+strings.Join(all, ", ")+".", "invalid_semantic_type", "column", row.Column)
 	}

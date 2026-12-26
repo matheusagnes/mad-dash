@@ -270,7 +270,7 @@ func catalog(ctx context.Context, source *models.DataSource, schema *transport.S
 			exists[[2]string{name, c.Name}] = true
 			if len(columns) < most {
 				columns, search = append(columns, models.TableColumn{
-					Name: c.Name, Type: c.Type, IsPrimary: c.IsPrimary, IsForeign: c.IsForeign, AllowNull: c.AllowNull,
+					Name: c.Name, Type: c.Type, IsPrimary: c.IsPrimary, IsForeign: c.IsForeign, AllowNull: c.AllowNull, ReadAs: c.ReadAs,
 				}), append(search, c.Name)
 			}
 		}

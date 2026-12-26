@@ -337,6 +337,7 @@ func connections(route *routing.Router) {
 		route.Middleware(access.ThrottleSchemas{}, access.Role{Minimum: models.Admin}).Post("/{ulid}/replacement/plan", datasources.PlanReplacement).Name("replacement.plan")
 		route.Middleware(access.ThrottleSchemas{}, access.Role{Minimum: models.Admin}).Post("/{ulid}/replacement", datasources.Replace).Name("replacement.store")
 
+		route.Middleware(access.ThrottleConnectionTests{}, access.Role{Minimum: models.Editor}).Post("/test", datasources.Try).Name("try")
 		route.Middleware(access.ThrottleConnectionTests{}, access.Role{Minimum: models.Editor}).Post("/{ulid}/test", datasources.Test).Name("test")
 		route.Middleware(access.ThrottleSchemas{}).Get("/{ulid}/schema", datasources.Schema).Name("schema")
 		route.Middleware(access.ThrottleQueries{}, access.Role{Minimum: models.Editor}).Post("/{ulid}/query", datasources.Query).Name("query")

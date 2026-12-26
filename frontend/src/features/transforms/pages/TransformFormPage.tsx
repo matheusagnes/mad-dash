@@ -109,15 +109,6 @@ function chosenIn(made: Transform | null): Known[] {
   ];
 }
 
-/** What a code may take, in backend/transforms/python.go. */
-const CODE_MINUTES = 5;
-
-const exampleOf = (reads: string[]) =>
-  FIRST_CODE.replace('(TABLE)', `(${reads.join(', ') || 'TABLE'})`).replaceAll(
-    'TABLE',
-    reads[0] ?? 'TABLE',
-  );
-
 function Views({
   view,
   onChange,
@@ -151,6 +142,15 @@ function Views({
     </div>
   );
 }
+
+/** What a code may take, in backend/transforms/python.go. */
+const CODE_MINUTES = 5;
+
+const exampleOf = (reads: string[]) =>
+  FIRST_CODE.replace('(TABLE)', `(${reads.join(', ') || 'TABLE'})`).replaceAll(
+    'TABLE',
+    reads[0] ?? 'TABLE',
+  );
 
 function Form({
   source,

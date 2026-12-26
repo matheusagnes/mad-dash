@@ -7,6 +7,9 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+
+	"app/engine/meaning"
+	"app/engine/model"
 )
 
 type Schema struct {
@@ -30,6 +33,8 @@ type Field struct {
 	IsForeign  bool       `json:"isForeign"`
 	AllowNull  bool       `json:"allowNull"`
 	References *Reference `json:"references"`
+	// ReadAs is what the values of a text are, in SQLite.
+	ReadAs *model.ReadAs `json:"readAs,omitzero"`
 }
 
 type Reference struct {
@@ -449,8 +454,43 @@ func (p *Pools) Schema(ctx context.Context, source Source, counts bool) (*Schema
 	if counts {
 		p.count(ctx, source, questions, schema.Tables, estimates)
 	}
+	if source.Engine == SQLite {
+		p.findDates(ctx, source, questions, schema.Tables)
+	}
 
 	return schema, ctx.Err()
+}
+
+// findDates looks at the first rows of the tables, because SQLite has no type for dates and keeps them
+// as texts. A view is left out: it may read all of its tables before its first row.
+func (p *Pools) findDates(ctx context.Context, source Source, questions catalog, tables []Table) {
+	const rows = "1000"
+
+	for _, table := range tables {
+		var texts []*Field
+		var pieces []string
+		for i := range table.Columns {
+			if column := &table.Columns[i]; table.Type != "view" && meaning.Type(column.Type) == model.String {
+				texts = append(texts, column)
+				// Longer than any date, and not the whole of a document.
+				pieces = append(pieces, "substr("+questions.identifier(column.Name)+", 1, 40)")
+			}
+		}
+		if texts == nil {
+			continue
+		}
+		result, err := p.Run(ctx, source, "SELECT "+strings.Join(pieces, ", ")+" FROM "+questions.identifier(table.Name)+" LIMIT "+rows)
+		if err != nil { // they stay texts
+			continue
+		}
+		values := make([]any, len(result.Rows))
+		for i, column := range texts {
+			for j, row := range result.Rows {
+				values[j] = row[i]
+			}
+			column.ReadAs = meaning.Written(values)
+		}
+	}
 }
 
 // names are the tables and their columns, in the order of the questions of a catalog.

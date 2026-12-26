@@ -25,7 +25,7 @@ type columnOverride struct {
 	Hidden        bool                  `json:"hidden"`
 	SemanticType  *string               `json:"semanticType"`
 	FormatOptions *engine.FormatOptions `json:"formatOptions"`
-	ReadAs        *models.ReadAs        `json:"readAs,omitzero"`
+	ReadAs        *engine.ReadAs        `json:"readAs,omitzero"`
 	FKTable       *string               `json:"fkTable"`
 	FKKeyColumn   *string               `json:"fkKeyColumn"`
 	FKLabelColumn *string               `json:"fkLabelColumn"`
@@ -196,16 +196,17 @@ func Columns(r *web.Request) *web.Response {
 		Hidden              bool                  `json:"hidden"`
 		SemanticType        *string               `json:"semanticType"`
 		FormatOptions       *engine.FormatOptions `json:"formatOptions"`
-		ReadAs              *models.ReadAs        `json:"readAs,omitzero"`
+		ReadAs              *engine.ReadAs        `json:"readAs,omitzero"`
+		Found               *engine.ReadAs        `json:"found,omitzero"` // what its values are, which readAs changes
 		FK                  *models.ForeignKey    `json:"fk"`
 		NotAdditive         bool                  `json:"notAdditive,omitzero"`
 	}
 	shown := make([]column, len(columns))
 	for i, c := range columns {
-		said, of := known.Column(t.TableTitle, c.Name), meaning.Type(c.Type, c.Name)
+		said, of := known.Column(t.TableTitle, c.Name), meaning.Type(c.Type)
 		shown[i] = column{
 			c.Name, c.Type, of, c.IsPrimary, c.IsForeign, engine.Meanings(of),
-			said.DisplayName, said.Description, said.Hidden, said.SemanticType, said.Options(), said.ReadAs(), said.ForeignKey(), said.NotAdditive,
+			said.DisplayName, said.Description, said.Hidden, said.SemanticType, said.Options(), said.ReadAs(), c.ReadAs, said.ForeignKey(), said.NotAdditive,
 		}
 	}
 

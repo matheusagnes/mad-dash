@@ -89,7 +89,7 @@ func (w *Wish) ofCode(ctx context.Context, source *models.DataSource, made *mode
 	if slices.Contains(reads, made.Name) {
 		return refused("reads", "cycle", "This table would be made of itself.")
 	}
-	_, err := inputs(ctx, source, reads, 1)
+	_, err := inputs(ctx, source, reads, 1, false)
 	if err != nil {
 		return err
 	}
@@ -100,8 +100,9 @@ func (w *Wish) ofCode(ctx context.Context, source *models.DataSource, made *mode
 }
 
 // inputs are the tables that a code gets, without what is hidden or says something of a person. The code
-// does not choose them: another one that it asks for is not there.
-func inputs(ctx context.Context, source *models.DataSource, names []string, rows int) ([]runner.Input, error) {
+// does not choose them: another one that it asks for is not there. Whole is to fail when a table has more
+// rows than that.
+func inputs(ctx context.Context, source *models.DataSource, names []string, rows int, whole bool) ([]runner.Input, error) {
 	if len(names) == 0 || len(names) > mostInputs {
 		return nil, refused("reads", "reads", fmt.Sprintf("Choose from 1 to %d tables for the code.", mostInputs))
 	}
@@ -142,7 +143,7 @@ func inputs(ctx context.Context, source *models.DataSource, names []string, rows
 			_, more, err := services.From(ctx).Databases.Produce(sources.WithoutPersonal(ctx), source, question, sources.Origin{Name: origin}, func(_ []transport.Column, row []any) error {
 				return give(row)
 			})
-			if err == nil && more && rows > Tried {
+			if err == nil && more && whole {
 				err = lakes.Problem(api.TransformTooManyRows)
 			}
 
@@ -183,7 +184,7 @@ func Try(ctx context.Context, source *models.DataSource, code string, reads []st
 	if err := rowaccess.MustReadAll(ctx, source); err != nil {
 		return nil, err
 	}
-	given, err := inputs(ctx, source, reads, Tried)
+	given, err := inputs(ctx, source, reads, Tried, false)
 	if err != nil {
 		return nil, err
 	}
@@ -236,7 +237,7 @@ func (j *job) python(take func(columns []transport.Column, row []any) error) ([]
 		return nil, lakes.Problem(api.TransformCodeOff)
 	}
 	most := int(services.From(j.ctx).Settings.Lake.Rows)
-	given, err := inputs(j.ctx, j.source, j.made.Reads.V, most)
+	given, err := inputs(j.ctx, j.source, j.made.Reads.V, most, true)
 	if err != nil {
 		return nil, err
 	}

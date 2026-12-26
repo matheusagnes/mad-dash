@@ -9,20 +9,40 @@ import (
 
 func TestTypes(t *testing.T) {
 	for _, c := range []struct {
-		native, name string
-		want         model.FieldType
+		native string
+		want   model.FieldType
 	}{
-		{"INTEGER", "id", model.Number}, {"int(10) unsigned", "x", model.Number}, {"double precision", "x", model.Number},
-		{"NUMBER(38,0)", "x", model.Number}, {"NUMERIC(10,2)", "x", model.Number}, {"Nullable(Decimal(10, 2))", "x", model.Number}, {"LowCardinality(Nullable(String))", "x", model.String},
-		{"timestamp without time zone", "x", model.Datetime}, {"DateTime64(3)", "x", model.Datetime}, {"Nullable(Date)", "x", model.Date},
-		{"boolean", "x", model.Boolean}, {"varchar(20)", "order_date", model.String},
-		{"TEXT", "order_date", model.Date}, {"", "data", model.Date}, {"TEXT", "created_at", model.Datetime}, {"TEXT", "name", model.String}, {"", "", model.String},
+		{"INTEGER", model.Number}, {"int(10) unsigned", model.Number}, {"double precision", model.Number},
+		{"NUMBER(38,0)", model.Number}, {"NUMERIC(10,2)", model.Number}, {"Nullable(Decimal(10, 2))", model.Number}, {"LowCardinality(Nullable(String))", model.String},
+		{"timestamp without time zone", model.Datetime}, {"DateTime64(3)", model.Datetime}, {"Nullable(Date)", model.Date},
+		{"boolean", model.Boolean}, {"TEXT", model.String}, {"", model.String},
 		// Not numbers, though their names have an INT, and not dates.
-		{"interval", "x", model.String}, {"point", "x", model.String}, {"int4range", "x", model.String}, {"daterange", "x", model.String},
-		{"integer[]", "x", model.String}, {"Array(Int64)", "x", model.String}, {"enum('DATE','INT')", "x", model.String},
+		{"interval", model.String}, {"point", model.String}, {"int4range", model.String}, {"daterange", model.String},
+		{"integer[]", model.String}, {"Array(Int64)", model.String}, {"enum('DATE','INT')", model.String},
 	} {
-		if got := meaning.Type(c.native, c.name); got != c.want {
-			t.Errorf("%s %s is %s, want %s", c.native, c.name, got, c.want)
+		if got := meaning.Type(c.native); got != c.want {
+			t.Errorf("%s is %s, want %s", c.native, got, c.want)
+		}
+	}
+}
+
+func TestTextsThatAreAllDates(t *testing.T) {
+	for want, texts := range map[model.FieldType][][]any{
+		model.Date:     {{"2026-01-31"}, {nil, "2026-01-31", nil, "2024-02-29"}},
+		model.Datetime: {{"2026-01-31 10:00:00"}, {"2026-01-31", "2026-01-31T10:00"}, {"2026-01-31T10:00:00.250Z"}},
+		"": {
+			nil, {nil, nil}, {""}, {"2026-01-31", ""}, {"2026-01-31", "soon"}, {"31/01/2026"}, {"2026-02-30"}, {"2026-1-31"}, {"20260131"},
+			{"2026"}, {int64(2026)}, {"2026-01-31 25:00"}, {"2026-01-31T10:00:00+03:00"}, {" 2026-01-31"}, {"2026-01-31 and more"},
+		},
+	} {
+		for _, values := range texts {
+			got := meaning.Written(values)
+			switch {
+			case want == "" && got != nil:
+				t.Errorf("%v is %+v", values, got)
+			case want != "" && (got == nil || got.Type != want || got.Read != model.ISO):
+				t.Errorf("%v is %+v, want %s", values, got, want)
+			}
 		}
 	}
 }

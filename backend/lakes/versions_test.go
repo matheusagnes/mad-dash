@@ -12,6 +12,7 @@ import (
 
 	"app/engine/lake"
 	"app/models"
+	"app/services"
 	"app/tests"
 )
 
@@ -106,7 +107,7 @@ func TestWhatIsGoneFromThePastDoesNotComeBack(t *testing.T) {
 		},
 		"the versions are old": func(s *shop, _ models.LakeTableSummary) { s.client.Travel(31 * 24 * time.Hour) },
 		"another key makes the codes": func(s *shop, _ models.LakeTableSummary) {
-			settingsOf(s).Key = "another one"
+			services.From(s.client.Context()).Settings.Key = "another one"
 		},
 	} {
 		s := open(t, nil)
