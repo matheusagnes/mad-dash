@@ -54,6 +54,9 @@ type engine struct {
 	refuse []lake.Failure
 	// during is what happens while the next delivery is on its way.
 	during func()
+
+	questions int
+	broken    string // what a question that fails has in its text
 }
 
 func start(t *testing.T) (*engine, map[string]string) {

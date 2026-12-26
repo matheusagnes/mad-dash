@@ -459,7 +459,7 @@ var quiet = strings.Fields(`
 	/api/v1/collections/{ulid} /api/v1/collections/{ulid}/access /api/v1/customers/{ulid} /api/v1/templates/{ulid} /api/v1/governance/verifications/{type}/{ulid}
 	/api/v1/dashboards/{ulid}/pictures/{picture} /api/v1/dashboards/{ulid}/live/{item}
 	/api/v1/browse/xray/{ulid} /api/v1/timelines/{ulid} /api/v1/snippets/{ulid}
-	/api/v1/transforms/{ulid} /api/v1/transforms/{ulid}/runs
+	/api/v1/transforms/{ulid} /api/v1/transforms/{ulid}/runs /api/v1/transforms/{ulid}/inspection
 	/api/v1/timelines/{ulid}/public-links
 	/api/v1/writes/{ulid} /api/v1/writes/{ulid}/records /api/v1/writes/{ulid}/changes
 	/api/v1/connectors/accounts/{account}/health /api/v1/campaigns/changes/{change} /api/v1/campaigns/accounts/{account}/campaigns /api/v1/campaigns/accounts/{account}/creatives /api/v1/campaigns/logins/{login}/accounts
