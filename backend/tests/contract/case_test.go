@@ -445,12 +445,15 @@ var dates = regexp.MustCompile(`"(labelFormat|format)":\{("date":"\w+",)?"kind":
 // owned is who answers for a model or a widget, with the segments of a model. PHP had neither.
 var owned = regexp.MustCompile(`"owner":(?:null|\{"\w+":"[^"]*","\w+":"[^"]*"\}),|"segments":(?:\[\]|\{\}),|,"segments":(?:\[\]|\{\})`)
 
+// curated is what a table and a model have for whoever looks for data.
+var curated = regexp.MustCompile(`"internal":false,"kind":null,|"library":false,|"searchField":null,`)
+
 // more are the lists that have grown.
 var more = strings.NewReplacer(
 	"trend, stages, pie, waterfall, heatmap, calendar, map_br, radar, treemap, sunburst, sankey, boxplot, gantt.", "trend, stages.",
 	"quantity, duration,", "quantity,", `"quantity","duration"`, `"quantity"`,
 	`"snippet","term","goal","letterhead"`, `"snippet"`, "snippet,term,goal,letterhead,", "snippet,",
-	"get_glossary,list_goals,get_goal_progress,get_dataset_usage,list_versions,restore_version,", "", "list_customers,", "",
+	"get_glossary,list_goals,get_goal_progress,get_dataset_usage,list_versions,restore_version,", "", "list_customers,", "", "list_metrics,", "", "search_records,", "",
 )
 
 // alike leaves out that the numbers of a column do not add up, which PHP did not say: it
@@ -461,6 +464,7 @@ func alike(want, got string) (string, string) {
 		got = added.ReplaceAllString(got, "")
 	}
 	got = finished.ReplaceAllString(owned.ReplaceAllString(more.Replace(got), ""), "$1")
+	got = curated.ReplaceAllString(got, "")
 	want = strings.ReplaceAll(want, `"activationAvailable":false,`, "")
 	if dates.MatchString(got) {
 		got = strings.ReplaceAll(dates.ReplaceAllString(got, ""), ",}", "}")
