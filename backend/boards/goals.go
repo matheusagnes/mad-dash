@@ -118,7 +118,7 @@ func (d *drawer) fromZero(ctx context.Context, question sqlgen.Question, data *b
 	if metric == nil || metric.Agg != model.Sum {
 		return nil
 	}
-	rows := model.Metric{Name: "md_rows", Label: "rows", Agg: model.Count, Filter: metric.Filter}
+	rows := model.Metric{Name: "md_rows", Label: "rows", Agg: model.Count, Field: model.AllRows, Filter: metric.Filter}
 	reads, err := d.Model.With(rows)
 	if err != nil {
 		return err

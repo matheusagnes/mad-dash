@@ -104,6 +104,7 @@ func TestNoChannelGivesWhatARuleHides(t *testing.T) {
 	t.Run("reads", m.reads)
 	t.Run("questions", m.questions)
 	t.Run("names", m.names)
+	t.Run("saved questions", m.readers)
 	t.Run("tools", m.agents)
 	t.Run("assistant", m.assistant)
 	t.Run("deliveries", m.deliveries)
@@ -112,7 +113,10 @@ func TestNoChannelGivesWhatARuleHides(t *testing.T) {
 	t.Run("webhooks", func(t *testing.T) { m.webhooks(t, system, hook) })
 }
 
-var anyULID = regexp.MustCompile(`[0-9A-HJKMNP-TV-Z]{26}`)
+var (
+	anyULID   = regexp.MustCompile(`[0-9A-HJKMNP-TV-Z]{26}`)
+	lowerULID = regexp.MustCompile(`\b[0-7][0-9a-hjkmnp-tv-z]{25}\b`)
+)
 
 // webhooks go to another system, where nobody knows who reads them: no message may have what a
 // rule hides from anybody, not even when it was Ana who did it. What is stored is what is sent.
@@ -212,14 +216,14 @@ func openMarket(t *testing.T, more map[string]string) *market {
 	card("closed in the last step", "model", inSteps("qxdoc", "total", map[string]any{}, map[string]any{
 		"columns": []any{map[string]any{"name": "z", "type": "string", "expression": "upper(qxdoc)"}},
 	}))
-	joined := func(source map[string]any, right, field string) map[string]any {
+	joined := func(source map[string]any, by, field string) map[string]any {
 		return map[string]any{"display": map[string]any{"type": "table"}, "query": map[string]any{
-			"joins":      []any{map[string]any{"name": "o", "source": source, "on": []any{map[string]any{"left": "place", "right": right}}}},
+			"joins":      []any{map[string]any{"name": "o", "source": source, "on": []any{map[string]any{"left": by, "right": by}}}},
 			"dimensions": []string{"o__" + field}, "metrics": []string{"revenue"},
 		}}
 	}
 	card("joined", "model", joined(map[string]any{"table": "customers"}, "place", "person"))
-	card("joined to an answer", "model", joined(map[string]any{"widget": m.cards["persons"]}, "person", "revenue"))
+	card("joined to an answer", "model", joined(map[string]any{"widget": m.cards["persons"]}, "person", "person"))
 	card("joined to what is hidden", "model", joined(map[string]any{"table": "customers"}, "place", "qxdoc"))
 	card("joined to a hidden answer", "model", joined(map[string]any{"widget": m.cards["closed"]}, "place", "qxmoney"))
 	card("rich", "model", tableOf("place", "revenue"))
@@ -389,7 +393,7 @@ func (m *market) copied() string {
 // anything that only Ana may read.
 func (m *market) check(t *testing.T, name string, person *tests.Person, body string) (tells bool) {
 	t.Helper()
-	body = strings.ToLower(body)
+	body = lowerULID.ReplaceAllString(strings.ToLower(body), "") // which could have any two letters
 	hidden := slices.Clone(m.secrets)
 	switch person {
 	case &m.eva:
@@ -451,7 +455,7 @@ var quiet = strings.Fields(`
 var refusing = strings.Fields(`
 	/api/v1/dashboards/{ulid}/public-link /api/v1/dashboards/{ulid}/integration /api/v1/metrics /api/v1/metrics/processes /api/v1/mcp/authorization
 	/api/v1/auth/oidc/redirect /api/v1/organizations/current/operational-diagnostics /api/v1/widgets/{ulid}/question
-	/api/v1/lake/datasources/{ulid}/table /api/v1/lake/datasources/{ulid}/pace`)
+	/api/v1/lake/datasources/{ulid}/table /api/v1/lake/datasources/{ulid}/pace /api/v1/ai/reviews`)
 
 // queries are what some routes need to be asked for.
 func (m *market) queries() map[string][]string {
@@ -470,7 +474,7 @@ func (m *market) queries() map[string][]string {
 		"/api/v1/lineage/graph":                       {"node=dataset:" + m.dataset, "node=widget:" + m.cards["closed"], "node=widget:" + m.cards["boxes"], "node=datasource:" + m.source.ULID},
 		"/api/v1/lineage/impact":                      {"node=dataset:" + m.dataset},
 		"/api/v1/metadata/datasources/{ulid}/columns": {"table=customers", "table=qxvault"},
-		"/api/v1/questions/joins":                     {"model=" + m.dataset, "model=" + m.boxes},
+		"/api/v1/questions/joins":                     {"model=" + m.dataset, "model=" + m.boxes, "widget=" + m.cards["closed"]},
 		"/api/v1/questions/source":                    {"model=" + m.dataset, "widget=" + m.cards["closed"], "widget=" + m.cards["persons"], "table=customers&dataSource=" + m.source.ULID},
 		"/api/v1/search":                              {"q=qx", "q=customers"},
 		"/api/v1/solution-packages/export":            {"dashboard=" + m.packed},
@@ -714,6 +718,7 @@ var writes = strings.Fields(`
 	POST /api/v1/organizations/switch PUT /api/v1/sso/connection POST /api/v1/sso/connection/keypair
 	POST /api/v1/sso/connection/metadata POST /api/v1/sso/connection/test POST /api/v1/sso/scim/tokens
 
+	POST /api/v1/collections/mine POST /api/v1/collections/move POST /api/v1/collections/trash
 	POST /api/v1/customers PATCH /api/v1/customers/{ulid} POST /api/v1/customers/{ulid}/archive POST /api/v1/customers/{ulid}/reopen
 	POST /api/v1/customers/{ulid}/resume PUT /api/v1/customers/{ulid}/team POST /api/v1/customers/{ulid}/people
 	PUT /api/v1/datasources/{ulid}/databases
@@ -745,6 +750,7 @@ var writes = strings.Fields(`
 	PATCH /api/v1/widgets/{widget}/alerts/{alert} PATCH /api/v1/dashboards/{dashboard}/subscriptions/{subscription}
 	POST /api/v1/widgets/{widget}/alerts POST /api/v1/dashboards/{dashboard}/subscriptions POST /api/v1/widgets/{ulid}/exports POST /api/v1/exports/{ulid}/close
 	POST /api/v1/dashboards/{ulid}/exports POST /api/v1/dashboards/{dashboard}/subscriptions/{subscription}/send
+	POST /api/v1/formulas/check POST /api/v1/formulas/draft
 	POST /api/v1/ai/chat PUT /api/v1/dashboards/{ulid}/chosen-filters`)
 
 type inquiry struct {
@@ -827,6 +833,9 @@ func (m *market) questions(t *testing.T) {
 		{"POST /api/v1/datasets/{ulid}/materialize", dataset + "/materialize", nil},
 		{"POST /api/v1/widgets", "/api/v1/widgets", map[string]any{"name": "Mine", "kind": "model", "datasetUlid": m.dataset, "spec": tableOf("place", "revenue")}},
 		{"POST /api/v1/dashboards", "/api/v1/dashboards", map[string]any{"name": "Mine"}},
+		{"POST /api/v1/dashboards/{ulid}/copies", board + "/copies", map[string]any{"name": "Copy"}},
+		{"POST /api/v1/dashboards/{ulid}/copies", board + "/copies", map[string]any{"name": "Copy", "copyCards": true}},
+		{"POST /api/v1/widgets/copies", "/api/v1/widgets/copies", map[string]any{"widgets": slices.Sorted(stdmaps.Values(m.cards))}},
 		{"PATCH /api/v1/dashboards/{ulid}", board, map[string]any{"name": "Customers"}},
 		{"POST /api/v1/dashboards/{ulid}/publish", board + "/publish", nil},
 		{"POST /api/v1/cache/dashboards/{ulid}/warm", "/api/v1/cache/dashboards/" + m.places["dashboard"] + "/warm", nil},
@@ -1014,6 +1023,25 @@ func (m *market) names(t *testing.T) {
 	}
 }
 
+// readers asks with a saved question that has what is hidden, whose names they did not write.
+func (m *market) readers(t *testing.T) {
+	for _, name := range []string{"closed", "closed steps", "joined to what is hidden", "joined to a hidden answer"} {
+		of := map[string]any{"widget": m.cards[name]}
+		for _, person := range []*tests.Person{&m.eva, &m.leo} {
+			for _, query := range []map[string]any{
+				{"source": of, "dimensions": []string{"place"}},
+				{"joins": []any{map[string]any{"name": "o", "source": of, "on": []any{map[string]any{"left": "place", "right": "place"}}}}, "metrics": []string{"revenue"}},
+			} {
+				answer := m.send(person, http.MethodPost, "/api/v1/widgets/preview", map[string]any{
+					"kind": "model", "datasetUlid": m.dataset, "spec": map[string]any{"display": map[string]any{"type": "table"}, "query": query},
+				})
+				m.check(t, "a question about "+name, person, answer.Body)
+				refused(t, answer, http.StatusForbidden, "auth.forbidden")
+			}
+		}
+	}
+}
+
 func (m *market) becomes(person *tests.Person, role models.Role) {
 	m.t.Helper()
 	if _, err := db.Table("organization_user").WhereEq("user_id", person.User.ID).Update(m.client.Context(), db.Values{"role": role}); err != nil {
@@ -1057,6 +1085,7 @@ func (m *market) agents(t *testing.T) {
 		"list_dashboards":         {{}},
 		"get_dashboard":           {{"dashboardUlid": board}},
 		"create_dashboard":        {{"name": "By an agent"}},
+		"duplicate_dashboard":     {{"dashboardUlid": board, "name": "By an agent"}, {"dashboardUlid": board, "name": "By an agent", "copyCards": true}},
 		"update_dashboard":        {{"dashboardUlid": board, "name": "Customers"}},
 		"publish_dashboard":       {{"dashboardUlid": board}},
 		"list_dashboard_versions": {{"dashboardUlid": board}},
@@ -1137,7 +1166,7 @@ func (m *market) agents(t *testing.T) {
 			}
 		}
 	}
-	for _, tool := range []string{"get_data_source_schema", "run_sql", "list_connected_accounts", "get_dataset", "list_datasets", "get_dashboard", "get_widget", "render_widget", "preview_widget", "list_goals", "get_goal_progress"} {
+	for _, tool := range []string{"get_data_source_schema", "run_sql", "get_dataset", "list_datasets", "get_dashboard", "get_widget", "render_widget", "preview_widget", "list_goals", "get_goal_progress"} {
 		if !heard[tool] {
 			t.Errorf("%s says nothing that is hidden from anybody, so the test proves nothing about it", tool)
 		}

@@ -135,7 +135,7 @@ A field and a metric of a model may have them for every widget at once: see
 
 ## The colors of the organization
 
-**Settings › Organization › Chart colors** has up to six colors, which take the place of the first
+**Settings › Preferences › Chart colors** has up to six colors, which take the place of the first
 ones of the product in the studio, in embedded dashboards and in public links. Only owners and
 admins change them (`PATCH /api/v1/organizations/current` with `palette`, a list of `#rrggbb`, or
 `null` for the ones of the product). The screen warns about a color that is hard to see over the

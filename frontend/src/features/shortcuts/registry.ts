@@ -73,15 +73,15 @@ export const SHORTCUTS: ShortcutDef[] = [
     href: '/explore',
   },
   { id: 'goBrowse', group: 'navigate', kind: 'sequence', keys: ['g', 'b'], href: '/browse' },
-  { id: 'goLineage', group: 'navigate', kind: 'sequence', keys: ['g', 'l'], href: '/linhagem' },
-  { id: 'goTrash', group: 'navigate', kind: 'sequence', keys: ['g', 't'], href: '/lixeira' },
+  { id: 'goLineage', group: 'navigate', kind: 'sequence', keys: ['g', 'l'], href: '/lineage' },
+  { id: 'goTrash', group: 'navigate', kind: 'sequence', keys: ['g', 't'], href: '/trash' },
   { id: 'goSettings', group: 'navigate', kind: 'sequence', keys: ['g', 's'], href: '/settings' },
   {
     id: 'goSetup',
     group: 'navigate',
     kind: 'sequence',
     keys: ['g', 'p'],
-    href: '/primeiros-passos',
+    href: '/getting-started',
     requiresEditor: true,
   },
 

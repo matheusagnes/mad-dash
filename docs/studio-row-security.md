@@ -64,7 +64,7 @@ They have a name in small letters, and up to 1,000 values. They come from:
 
 | Origin | Set in | Arrives |
 |---|---|---|
-| the screen | Settings → Team and access → **Attributes** of the member | when saved |
+| the screen | Settings → Team → **Attributes** of the member | when saved |
 | SCIM | the provider, see [SCIM](sso-saml-scim.md#attributes-for-the-data-access-rules) | when the provider sends a change |
 | SAML | the SAML form, **Attributes for the data access rules** | at each sign-in |
 | LDAP | `MD_LDAP_ATTRIBUTES` | at each sign-in |

@@ -234,6 +234,9 @@ func allowAlert(ctx context.Context, alert *models.WidgetAlert) (*permit, *board
 	} else if closed {
 		return nil, nil, nil, errDenied
 	}
+	if err := stillOf(ctx, w.CollectionID, parts, alert.Customers.V); err != nil {
+		return nil, nil, nil, err
+	}
 	seen, err := owner.sees(ctx, nil, card)
 	if err != nil {
 		return nil, nil, nil, err

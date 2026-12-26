@@ -21,7 +21,7 @@ export function LocationProbe() {
 
 export function renderWithProviders(
   ui: ReactElement,
-  { route = '/primeiros-passos' }: { route?: string } = {},
+  { route = '/getting-started' }: { route?: string } = {},
 ) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },

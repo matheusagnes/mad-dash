@@ -86,7 +86,7 @@ describe('DashboardVersionsPage', () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: /#2/ }));
     expect(await screen.findByTestId('change-list')).toHaveTextContent(
-      'Widget adicionado: Clientes',
+      'Análise adicionada: Clientes',
     );
     expect(screen.queryByRole('button', { name: 'Restaurar' })).not.toBeInTheDocument();
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
@@ -123,7 +123,7 @@ describe('DashboardVersionsPage', () => {
     expect(screen.getByText('em relação à versão #1')).toBeInTheDocument();
 
     const list = await screen.findByTestId('change-list');
-    expect(list).toHaveTextContent('Widget adicionado: Clientes');
+    expect(list).toHaveTextContent('Análise adicionada: Clientes');
 
     // ghost mini-canvas: one layout-only card per widget, with names
     const cards = screen.getAllByTestId('ghost-card');

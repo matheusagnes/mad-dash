@@ -33,7 +33,7 @@ func TestAnInvitationArrivesByEmailAndLetsItsReaderIn(t *testing.T) {
 			strings.Contains(email.HTML, `href="`+link+`"`) && strings.Contains(email.Text, link) &&
 			strings.Contains(email.HTML, "Ana &lt;b&gt;") && strings.Contains(email.HTML, "<strong>editor</strong>")
 	})
-	token, ok := strings.CutPrefix(link, "https://bi.example.com/convite/")
+	token, ok := strings.CutPrefix(link, "https://bi.example.com/invitations/")
 	if !ok || len(token) != 64 {
 		t.Fatalf("the link is %q", link)
 	}

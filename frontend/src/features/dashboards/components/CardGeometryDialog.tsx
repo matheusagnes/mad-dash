@@ -43,6 +43,9 @@ export function CardGeometryDialog({
     width: String(item.w),
     height: String(item.h),
   });
+  const here = tabs.find((tab) => tab.id === item.tabId)?.id ?? tabs[0]?.id;
+  const [tab, setTab] = useState(here);
+  const goesAway = tab !== here;
   const [failure, setFailure] = useState<GeometryError | null>(null);
   const geometry = {
     x: Number(fields.column) - 1,
@@ -81,6 +84,11 @@ export function CardGeometryDialog({
   );
   const apply = (event: React.FormEvent) => {
     event.preventDefault();
+    if (goesAway) {
+      useEditorStore.getState().moveToTab(key, tab!);
+      onClose();
+      return;
+    }
     const error = useEditorStore.getState().updateItemGeometry(key, geometry, { session, item });
     if (error) setFailure(error);
     else onClose();
@@ -107,107 +115,127 @@ export function CardGeometryDialog({
           <DialogDescription>{t('geometry.description')}</DialogDescription>
         </DialogHeader>
         <form onSubmit={apply} noValidate className="flex flex-col gap-4">
-          <div
-            className="flex flex-wrap items-center gap-2"
-            role="group"
-            aria-label={t('geometry.presets')}
-          >
-            <Button type="button" variant="outline" size="sm" onClick={() => preset(12)}>
-              {t('geometry.full')}
-            </Button>
-            <Button type="button" variant="outline" size="sm" onClick={() => preset(6)}>
-              {t('geometry.half')}
-            </Button>
-            <Button type="button" variant="outline" size="sm" onClick={() => preset(4)}>
-              {t('geometry.third')}
-            </Button>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            {(['column', 'row', 'width', 'height'] as const).map((name) => (
-              <div key={name} className="flex flex-col gap-1">
-                <Label htmlFor={`${id}-${name}`}>{t(`geometry.${name}`)}</Label>
-                <Input
-                  id={`${id}-${name}`}
-                  type="number"
-                  inputMode="numeric"
-                  min={1}
-                  max={name === 'height' ? 40 : name === 'row' ? undefined : 12}
-                  step={1}
-                  value={fields[name]}
-                  onChange={(event) => update(name, event.target.value)}
-                  aria-describedby={`${id}-units`}
-                />
-              </div>
-            ))}
-          </div>
-          <p id={`${id}-units`} className="text-xs text-muted-foreground">
-            {t('geometry.units')}
-          </p>
-          <div className="flex flex-wrap gap-2" role="group" aria-label={t('geometry.move')}>
-            {(
-              [
-                { field: 'column', delta: -1, name: 'left', Icon: ArrowLeft },
-                { field: 'column', delta: 1, name: 'right', Icon: ArrowRight },
-                { field: 'row', delta: -1, name: 'up', Icon: ArrowUp },
-                { field: 'row', delta: 1, name: 'down', Icon: ArrowDown },
-              ] as const
-            ).map(({ field, delta, name, Icon }) => (
-              <Button
-                key={name}
-                type="button"
-                size="icon"
-                variant="outline"
-                disabled={
-                  !valid ||
-                  Number(fields[field]) + delta < 1 ||
-                  (field === 'column' && geometry.x + delta + geometry.w > 12)
-                }
-                aria-label={t(`geometry.${name}`)}
-                onClick={() => update(field, String(Number(fields[field]) + delta))}
+          {tabs.length > 1 && (
+            <div className="flex flex-col gap-1">
+              <Label htmlFor={`${id}-tab`}>{t('geometry.tab')}</Label>
+              <select
+                id={`${id}-tab`}
+                className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+                value={tab}
+                onChange={(event) => setTab(event.target.value)}
               >
-                <Icon aria-hidden className="h-4 w-4" />
-              </Button>
-            ))}
-            <Button type="button" variant="outline" onClick={end}>
-              {t('geometry.end')}
-            </Button>
-          </div>
-          <div
-            aria-hidden
-            className="relative h-36 overflow-hidden rounded-md border border-border bg-muted/30"
-          >
-            {siblings.map((other) => {
-              const selected = itemKey(other) === key;
-              const shape = selected && valid ? geometry : other;
-              return (
-                <div
-                  key={itemKey(other)}
-                  className={`absolute rounded-sm border-2 ${selected ? (collision ? 'border-destructive bg-destructive/20' : 'border-primary bg-primary/30') : 'border-border bg-muted'}`}
-                  style={{
-                    left: `${(shape.x / 12) * 100}%`,
-                    top: `${(shape.y / rows) * 100}%`,
-                    width: `${(shape.w / 12) * 100}%`,
-                    height: `${(shape.h / rows) * 100}%`,
-                  }}
-                />
-              );
-            })}
-          </div>
-          <p className="text-xs text-muted-foreground">{t('geometry.previewHint')}</p>
-          {failure ? (
-            <p
-              role="alert"
-              tabIndex={-1}
-              ref={(element) => element?.focus()}
-              className="text-sm text-destructive"
+                {tabs.map(({ id: ulid, title }, index) => (
+                  <option key={ulid} value={ulid}>
+                    {title.trim() || t('tabs.fallback', { index: index + 1 })}
+                  </option>
+                ))}
+              </select>
+              {goesAway && <p className="text-xs text-muted-foreground">{t('geometry.tabHint')}</p>}
+            </div>
+          )}
+          <fieldset disabled={goesAway} className="contents">
+            <div
+              className="flex flex-wrap items-center gap-2"
+              role="group"
+              aria-label={t('geometry.presets')}
             >
-              {t(`geometry.errors.${failure}`)}
+              <Button type="button" variant="outline" size="sm" onClick={() => preset(12)}>
+                {t('geometry.full')}
+              </Button>
+              <Button type="button" variant="outline" size="sm" onClick={() => preset(6)}>
+                {t('geometry.half')}
+              </Button>
+              <Button type="button" variant="outline" size="sm" onClick={() => preset(4)}>
+                {t('geometry.third')}
+              </Button>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              {(['column', 'row', 'width', 'height'] as const).map((name) => (
+                <div key={name} className="flex flex-col gap-1">
+                  <Label htmlFor={`${id}-${name}`}>{t(`geometry.${name}`)}</Label>
+                  <Input
+                    id={`${id}-${name}`}
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={name === 'height' ? 40 : name === 'row' ? undefined : 12}
+                    step={1}
+                    value={fields[name]}
+                    onChange={(event) => update(name, event.target.value)}
+                    aria-describedby={`${id}-units`}
+                  />
+                </div>
+              ))}
+            </div>
+            <p id={`${id}-units`} className="text-xs text-muted-foreground">
+              {t('geometry.units')}
             </p>
-          ) : collision ? (
-            <p role="status" className="text-sm text-destructive">
-              {t('geometry.errors.collision')}
-            </p>
-          ) : null}
+            <div className="flex flex-wrap gap-2" role="group" aria-label={t('geometry.move')}>
+              {(
+                [
+                  { field: 'column', delta: -1, name: 'left', Icon: ArrowLeft },
+                  { field: 'column', delta: 1, name: 'right', Icon: ArrowRight },
+                  { field: 'row', delta: -1, name: 'up', Icon: ArrowUp },
+                  { field: 'row', delta: 1, name: 'down', Icon: ArrowDown },
+                ] as const
+              ).map(({ field, delta, name, Icon }) => (
+                <Button
+                  key={name}
+                  type="button"
+                  size="icon"
+                  variant="outline"
+                  disabled={
+                    !valid ||
+                    Number(fields[field]) + delta < 1 ||
+                    (field === 'column' && geometry.x + delta + geometry.w > 12)
+                  }
+                  aria-label={t(`geometry.${name}`)}
+                  onClick={() => update(field, String(Number(fields[field]) + delta))}
+                >
+                  <Icon aria-hidden className="h-4 w-4" />
+                </Button>
+              ))}
+              <Button type="button" variant="outline" onClick={end}>
+                {t('geometry.end')}
+              </Button>
+            </div>
+            <div
+              aria-hidden
+              className="relative h-36 overflow-hidden rounded-md border border-border bg-muted/30"
+            >
+              {siblings.map((other) => {
+                const selected = itemKey(other) === key;
+                const shape = selected && valid ? geometry : other;
+                return (
+                  <div
+                    key={itemKey(other)}
+                    className={`absolute rounded-sm border-2 ${selected ? (collision ? 'border-destructive bg-destructive/20' : 'border-primary bg-primary/30') : 'border-border bg-muted'}`}
+                    style={{
+                      left: `${(shape.x / 12) * 100}%`,
+                      top: `${(shape.y / rows) * 100}%`,
+                      width: `${(shape.w / 12) * 100}%`,
+                      height: `${(shape.h / rows) * 100}%`,
+                    }}
+                  />
+                );
+              })}
+            </div>
+            <p className="text-xs text-muted-foreground">{t('geometry.previewHint')}</p>
+            {failure ? (
+              <p
+                role="alert"
+                tabIndex={-1}
+                ref={(element) => element?.focus()}
+                className="text-sm text-destructive"
+              >
+                {t(`geometry.errors.${failure}`)}
+              </p>
+            ) : collision ? (
+              <p role="status" className="text-sm text-destructive">
+                {t('geometry.errors.collision')}
+              </p>
+            ) : null}
+          </fieldset>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
               {t('common:cancel')}

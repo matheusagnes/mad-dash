@@ -1,5 +1,5 @@
 /**
- * /convite/:token — one suite per state the page can land in. The session
+ * /invitations/:token — one suite per state the page can land in. The session
  * store is real (it is what decides between the one-click and the sign-up
  * path), so each test sets it explicitly and resets it afterwards.
  */
@@ -25,8 +25,8 @@ afterEach(() => {
 
 function renderPage() {
   return renderWithProviders(<AcceptInvitationPage />, {
-    route: `/convite/${INVITE_TOKEN}`,
-    path: '/convite/:token',
+    route: `/invitations/${INVITE_TOKEN}`,
+    path: '/invitations/:token',
   });
 }
 
@@ -101,7 +101,9 @@ describe('AcceptInvitationPage', () => {
     renderPage();
 
     // Case-insensitive: mailboxes are not case sensitive in practice.
-    expect(await screen.findByRole('button', { name: 'Entrar na organização' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: 'Entrar na organização' }),
+    ).toBeInTheDocument();
     expect(screen.queryByLabelText('Senha')).not.toBeInTheDocument();
   });
 

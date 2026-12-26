@@ -277,7 +277,10 @@ export function ModelsAsCodePanel() {
         <div className="flex flex-col gap-2 border-t border-border pt-6">
           <h3 className="text-sm font-medium text-foreground">{t('cli.title')}</h3>
           <p className="text-xs text-muted-foreground">{t('cli.help')}</p>
-          <pre className="overflow-x-auto rounded-md bg-muted p-3 text-xs text-muted-foreground">
+          <pre
+            tabIndex={0}
+            className="overflow-x-auto rounded-md bg-muted p-3 text-xs text-muted-foreground"
+          >
             {`mad-dash mad-dash:export --org=${slug} --out=semantic/
 mad-dash mad-dash:validate semantic/
 mad-dash mad-dash:import semantic/ --org=${slug} --dry-run`}

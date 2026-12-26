@@ -75,7 +75,7 @@ async function end() {
 }
 try {
   let page = await begin('first-dashboard', 'pt-BR');
-  await page.goto(`${studio}/primeiros-passos`);
+  await page.goto(`${studio}/getting-started`);
   await expect(page.getByRole('button', { name: 'Enviar planilha CSV ou XLSX' })).toBeVisible();
   await cue(
     'Comece com uma planilha de vendas. Este exemplo contém apenas dados fictícios.',
@@ -185,7 +185,7 @@ try {
   });
   await call('post', `/api/v1/dashboards/${dashboard.ulid}/publish`, { headers });
   page = await begin('customer-embed-center', 'en');
-  await page.goto(`${studio}/settings/integrations`);
+  await page.goto(`${studio}/settings/embed`);
   await expect(page.getByLabel('Find dashboard')).toBeVisible();
   await cue(
     'Parta de um painel publicado que filtre cada consulta pelo cliente.',

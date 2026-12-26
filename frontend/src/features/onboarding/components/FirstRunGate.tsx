@@ -1,5 +1,5 @@
 /**
- * Sends a brand-new member to /primeiros-passos exactly once.
+ * Sends a brand-new member to /getting-started exactly once.
  *
  * "Exactly once" is enforced SERVER-side (`startedAt` on the onboarding row),
  * not by a localStorage flag: a flag would re-nag on another browser, and
@@ -32,7 +32,7 @@ export function FirstRunGate() {
   useEffect(() => {
     if (redirected.current || !shouldPrompt || !onLanding) return;
     redirected.current = true;
-    void navigate('/primeiros-passos', { replace: true });
+    void navigate('/getting-started', { replace: true });
   }, [navigate, onLanding, shouldPrompt]);
 
   return null;

@@ -38,6 +38,18 @@ function baseHandlers({
 } = {}) {
   server.use(
     http.get(ME, () => HttpResponse.json({ data: makeMembership(role) })),
+    http.get('*/api/v1/governance/home', () =>
+      HttpResponse.json({ data: { pinned: [], favorites: [], recents: [], dashboard: 'begin' } }),
+    ),
+    http.get('*/api/v1/dashboards', () =>
+      HttpResponse.json({
+        data: [
+          { ulid: 'begin', name: 'Resumo', publishedAt: '2026-01-01' },
+          { ulid: 'draft', name: 'Rascunho', publishedAt: null },
+        ],
+        meta: { total: 2 },
+      }),
+    ),
     http.get(TIMEZONES, () => HttpResponse.json({ data: ZONES })),
     http.get(CURRENT, () => HttpResponse.json({ data: makeOrganization({ timezone, locale }) })),
   );
@@ -163,6 +175,25 @@ describe('OrganizationPanel', () => {
     await user.click(await screen.findByText('Sem fuso horário (sem conversão)'));
 
     expect(await screen.findByRole('alert')).toBeInTheDocument();
+  });
+});
+
+describe('OrganizationPanel — home page', () => {
+  it('offers the published dashboards, and goes back to the usual home', async () => {
+    baseHandlers();
+    const sent: unknown[] = [];
+    server.use(
+      http.patch(CURRENT, async ({ request }) => {
+        sent.push(await request.json());
+        return HttpResponse.json({ data: makeOrganization({}) });
+      }),
+    );
+    renderWithProviders(<OrganizationPanel />);
+    const select = await screen.findByLabelText('Página inicial');
+    expect(select).toHaveValue('begin');
+    expect(screen.queryByRole('option', { name: 'Rascunho' })).not.toBeInTheDocument();
+    await userEvent.selectOptions(select, 'A página inicial de sempre');
+    await waitFor(() => expect(sent).toEqual([{ homeDashboardUlid: null }]));
   });
 });
 

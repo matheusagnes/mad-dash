@@ -226,7 +226,7 @@ func send(r *web.Request, i *models.OrganizationInvitation) error {
 
 	return mail.To(mail.Addr(i.Email)).Queue(r, mails.OrganizationInvitation{
 		Organization: i.To(tenant.Organization(r)),
-		AcceptURL:    services.From(r).Settings.StudioURL + "/convite/" + i.Token,
+		AcceptURL:    services.From(r).Settings.StudioURL + "/invitations/" + i.Token,
 		Role:         i.Role,
 		Inviter:      r.User[models.User]().Name,
 		ExpiresAt:    i.ExpiresAt.UTC().Format("Mon, Jan 2, 2006 3:04 PM") + " UTC",

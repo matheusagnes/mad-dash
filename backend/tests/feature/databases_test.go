@@ -36,12 +36,12 @@ func openTemplate(t *testing.T, settings map[string]string) *template {
 	groups := []string{a.group(a.kilo, "people").ULID, a.group(a.zulu, "people").ULID, a.group(a.kilo, "team").ULID, a.group(a.zulu, "team").ULID}
 	a.owner.PutJSON("/api/v1/collections/"+c.shelf+"/access", map[string]any{"restricted": true, "groupIds": groups}).AssertOK()
 	_, dataset := modeled(t, a.client, a.ana, source, sales())
-	a.owner.PatchJSON("/api/v1/datasets/"+dataset.ULID, map[string]any{"collectionUlid": c.shelf}).AssertOK()
+	a.owner.PatchJSON("/api/v1/datasets/"+dataset.ULID, map[string]any{"collectionUlid": c.shelf, "confirmAccess": true}).AssertOK()
 	c.card = a.made(widgets, map[string]any{
 		"name": "Everybody's card", "kind": "model", "datasetUlid": dataset.ULID, "collectionUlid": c.shelf, "spec": tableOf("region", "revenue"),
 	})
 	c.board = arranged(t, a.client, a.ana, "Everybody's board", c.card)
-	a.owner.PatchJSON(c.board, map[string]any{"collectionUlid": c.shelf, "filters": []any{
+	a.owner.PatchJSON(c.board, map[string]any{"collectionUlid": c.shelf, "confirmAccess": true, "filters": []any{
 		map[string]any{"key": "place", "label": "Place", "type": "select", "optionsSource": map[string]any{"dataset": dataset.ULID, "field": "region", "limit": 9}},
 	}}).AssertOK()
 	layout := showing(c.card)
@@ -217,7 +217,7 @@ func TestALinkOrATokenReadsTheDatabaseOfItsCustomer(t *testing.T) {
 
 	// A dashboard that goes to one customer closes what was opened to the others.
 	token := embedded(map[string]any{"customerUlid": c.zulu.ulid})
-	c.owner.PatchJSON(c.board, map[string]any{"collectionUlid": c.kilo.collection}).AssertOK()
+	c.owner.PatchJSON(c.board, map[string]any{"collectionUlid": c.kilo.collection, "confirmAccess": true}).AssertOK()
 	refused(t, c.client.Get(public+zulu), http.StatusNotFound, "resource.not_found")
 	refused(t, token.Get(address), http.StatusUnauthorized, "embed.invalid_token")
 	refused(t, c.owner.PostJSON(c.board+"/public-link", map[string]any{"customerUlid": c.zulu.ulid}), http.StatusUnprocessableEntity, "validation.failed")

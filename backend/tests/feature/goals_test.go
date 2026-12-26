@@ -413,7 +413,7 @@ func TestAGoalIsTheNumberOfAnotherCard(t *testing.T) {
 	contains(t, owner.Get(plain(typed)).AssertOK().Body, goal)
 
 	// One point of the chart is not compared with the number of all the rows.
-	point := into(owner, bar, going(map[string]any{"at": map[string]any{"@0": "2027-01-01"}})).AssertOK().Body
+	point := into(owner, widgets+"/"+bar, going(map[string]any{"at": map[string]any{"@0": "2027-01-01"}})).AssertOK().Body
 	contains(t, point, `"type":"bar"`)
 	lacks(t, point, `"goals"`)
 
@@ -464,7 +464,7 @@ func TestAGoalOfACardThatTheReaderDoesNotSee(t *testing.T) {
 
 	private := filed(t, w.client, w.ana, "Private")
 	owner.PutJSON("/api/v1/collections/"+private+"/access", map[string]any{"restricted": true}).AssertOK()
-	owner.PatchJSON(widgets+"/"+wanted, map[string]any{"collectionUlid": private}).AssertOK()
+	owner.PatchJSON(widgets+"/"+wanted, map[string]any{"collectionUlid": private, "confirmAccess": true}).AssertOK()
 	reader.Get(plain(wanted)).AssertNotFound()
 	lacks(t, reader.Get(plain(bar)).AssertOK().Body, `"Wanted"`)
 	contains(t, owner.Get(plain(bar)).AssertOK().Body, `"Wanted"`)
@@ -574,7 +574,7 @@ func TestADigestHasTheGoalWhileItsOwnerSeesTheOtherCard(t *testing.T) {
 	// Eva, who made it, does not see the other card any more. Ana, who sends it now, still does.
 	private := filed(t, w.client, w.ana, "Private")
 	owner.PutJSON("/api/v1/collections/"+private+"/access", map[string]any{"restricted": true}).AssertOK()
-	owner.PatchJSON(widgets+"/"+wanted, map[string]any{"collectionUlid": private}).AssertOK()
+	owner.PatchJSON(widgets+"/"+wanted, map[string]any{"collectionUlid": private, "confirmAccess": true}).AssertOK()
 	left := send()
 	contains(t, left, "south")
 	lacks(t, left, "Wanted")

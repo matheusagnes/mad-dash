@@ -97,6 +97,13 @@ func Issue(ctx context.Context, document *boards.Document, terms Terms) (*Token,
 				"Connect every locked filter to a field of the card, or keep only the rows of the question in the join.",
 			map[string][]string{"cards": open})
 	}
+	if err := agree(ctx, document); err != nil {
+		return nil, err
+	}
+	theirs, err := whose(ctx, document)
+	if err != nil {
+		return nil, err
+	}
 	board := document.Dashboard
 	settings := services.From(ctx).Settings.Embed
 	ttl := min(cmp.Or(terms.TTL, settings.TTL), settings.MaxTTL)
@@ -112,6 +119,7 @@ func Issue(ctx context.Context, document *boards.Document, terms Terms) (*Token,
 	row := &models.EmbedToken{
 		JTI: models.NewULID(ctx), DashboardID: board.ID, Subject: terms.Subject, Params: string(params),
 		AIEnabled: terms.AI, DownloadsEnabled: terms.Downloads, GoalsShown: terms.Goals, WidgetULID: optional(document.Single()), ThemeID: terms.ThemeID, IssuedBy: tenant.Author(ctx), ExpiresAt: now.Add(ttl),
+		Customers: db.JSON[[]int64]{V: theirs},
 	}
 	if terms.Customer != nil {
 		row.CustomerID = &terms.Customer.ID
@@ -217,7 +225,7 @@ func EnterWithToken(ctx context.Context, token string) (context.Context, error) 
 	if err != nil {
 		return nil, err
 	}
-	visit.TokenID, visit.ThemeID, visit.CustomerID = row.ID, row.ThemeID, row.CustomerID
+	visit.TokenID, visit.ThemeID, visit.CustomerID, visit.agreed = row.ID, row.ThemeID, row.CustomerID, row.Customers.V
 	ctx = Enter(ctx, organization, visit)
 	if row.LastUsedAt == nil || row.LastUsedAt.Before(now.Add(-time.Minute)) {
 		if _, err := tenant.Query[models.EmbedToken](ctx).WhereEq("id", row.ID).Update(ctx, db.Values{"last_used_at": now}); err != nil {
@@ -247,7 +255,7 @@ func AgainWithToken(ctx context.Context, id int64) (context.Context, error) {
 	if err != nil {
 		return nil, err
 	}
-	visit.TokenID, visit.ThemeID, visit.CustomerID = row.ID, row.ThemeID, row.CustomerID
+	visit.TokenID, visit.ThemeID, visit.CustomerID, visit.agreed = row.ID, row.ThemeID, row.CustomerID, row.Customers.V
 
 	return Enter(ctx, organization, visit), nil
 }

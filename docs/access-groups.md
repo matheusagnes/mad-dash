@@ -1,6 +1,6 @@
 # Access groups
 
-Administrators and owners can manage groups under **Settings → Team and access**.
+Administrators and owners can manage groups under **Settings → Access groups**.
 Create a group such as Finance, select existing organization members, then select
 that group in the **Access** section of a connection or collection. The same group
 can be assigned to several resources; membership changes apply to all of them on
@@ -154,7 +154,9 @@ access panels. Capabilities are batched within a response, so list query counts
 stay independent of card count. They are never an authorization cache: every
 write checks the current server policy. HTTP writes and agent tools share that
 policy. Moving an item checks both its current collection and its destination
-before any partial update. Deleting a widget that would modify an inaccessible or
+before any partial update, and asks for a yes when
+[more people would see it there](governance.md#moving). A collection inside of others needs
+access to [all of them](governance.md#who-sees-a-folder). Deleting a widget that would modify an inaccessible or
 read-only dashboard draft is refused atomically. Trash restoration respects the
 current collection permission as well.
 

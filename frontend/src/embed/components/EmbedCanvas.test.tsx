@@ -136,7 +136,7 @@ describe('EmbedCanvas — layout shapes', () => {
 
   it('shows the empty state for an empty tab', () => {
     renderTab({ tabs: [{ id: 'a', title: 'A' }], items: [] }, 'a');
-    expect(screen.getByText('Este dashboard ainda não tem widgets.')).toBeInTheDocument();
+    expect(screen.getByText('Este dashboard ainda não tem análises.')).toBeInTheDocument();
   });
 
   it('never interprets raw HTML inside a text card', () => {

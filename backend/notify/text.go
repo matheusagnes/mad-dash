@@ -42,6 +42,8 @@ func (w writer) subject(m Message) string {
 		return title + " — " + w.summary(m.Report)
 	case Digest:
 		return title + " — " + w.text("dashboard digest")
+	case LinkClosed:
+		return w.text("Closed to visitors: :name", "name", title)
 	case Stopped:
 		return w.text("Not sent any more: :name", "name", title)
 	}
