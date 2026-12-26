@@ -1,21 +1,95 @@
 # The engine of the copies of the data
 
-`mad-lake` answers queries about the published tables of **one organization**. It reads
-Parquet files with DuckDB, through the DuckLake format. The server does not use it yet, and an
-installation without it has everything that it had.
+`mad-lake` keeps copies of the data of each organization, and answers queries about them. The
+copies are Parquet files that DuckDB writes and reads, with the DuckLake format. The server does
+not use it yet, and an installation without it has everything that it had.
 
 ```
 docker build -t mad-lake:latest lake
-docker run --network none --read-only --tmpfs /tmp -v <data>:/data mad-lake \
-  -folder /data/<organization>/published -socket /data/<organization>/engine.sock
+docker run --network none --read-only --tmpfs /tmp -v <data>:/data mad-lake
 ```
 
-It answers on a socket, so it needs no network at all, and it is given no secret:
+It needs no network, and is given no secret. It has three roles:
 
-- `POST /query` with `{"sql", "params", "limit"}` gives `{"columns", "rows", "truncated"}`, or
-  `{"code", "message"}`, where the code is `refused`, `failed`, `memory`, `timeout`, `too_large`
-  or `busy`. Closing the request stops the query.
+- `mad-lake serve` is the one that an installation runs. It answers on `/data/lake/engine.sock`,
+  and starts the other two.
+- `mad-lake read` answers about the published tables of one organization. It starts with the first
+  question, and ends when nobody has asked for five minutes.
+- `mad-lake write` does one order in the lake of one organization, and ends.
+
+Whoever can open the socket can ask:
+
+- `POST /lakes/{lake}/query` with `{"sql", "params", "limit"}` gives `{"columns", "rows",
+  "truncated"}`. Closing the request stops the query.
+- `POST /lakes/{lake}/order` with one of `{"deliver"}`, `{"tidy"}` and `{"drop"}`.
 - `GET /healthy` gives 204.
+
+What was not done gives `{"code", "message"}`:
+
+| Code | What happened |
+| --- | --- |
+| `refused` | It asked for something that is not allowed |
+| `failed` | DuckDB could not do it |
+| `changed` | The columns of a delivery do not fit in the published table |
+| `memory` | It needed more memory, or more temporary disk, than one engine may use |
+| `timeout`, `too_large` | It took too long, or the answer is too large |
+| `busy` | Every engine is in use |
+| `empty` | Nothing was published yet |
+| `stopped` | The process ended in the middle |
+
+## A delivery
+
+The rows of a table come in files, and a delivery publishes them:
+
+```
+/data/lake/<lake>/arrivals/<run>/<name>.json.gz    whoever delivers writes these first
+/data/lake/<lake>/published/                       and only the engine writes these
+```
+
+```json
+{"deliver": {
+  "run": "01KDC0…", "table": "orders", "mode": "update", "key": ["id"], "newest": "updated_at",
+  "columns": [{"name": "id", "type": "BIGINT"}, {"name": "total", "type": "DECIMAL(12,2)"}, {"name": "updated_at", "type": "TIMESTAMP"}],
+  "files": ["1.json.gz", "2.json.gz"],
+  "checks": [{"id": "key", "kind": "unique", "columns": ["id"], "holds": true}, {"id": "size", "kind": "drop", "limit": 50, "holds": true}]
+}}
+```
+
+Each line of a file is a JSON object with the names of the columns, and the file is compressed
+with gzip. A number that has to be exact, a date and a time are texts. Any language writes this
+without a library for Parquet, and nothing is lost in it.
+
+What a delivery promises:
+
+- **All or nothing.** It is one transaction. Until it ends, everybody reads the version from
+  before, and so they do after an error, a `kill -9` or a check that failed.
+- **Once.** The name of the run is written in the same transaction. Asking again for the same run
+  changes nothing, and gives the receipt of the first time with `"repeated": true`. So whoever got
+  no answer just asks again.
+- **`mode`** says what becomes of the rows that are there: `replace` puts these in their place,
+  `append` adds these, `update` changes the ones with the same `key` and adds the others, `window`
+  changes the ones of a `period`, and `keep` takes away the ones whose key did not come.
+- **Out of order is fine.** With `newest`, a row never takes the place of a newer one, in the
+  files or in the table.
+- **A new column does not break who reads.** It is added, and is empty in the rows from before.
+  One that did not come stays. A type may only become a wider one, such as `INTEGER` a `BIGINT`.
+  Any other change is `changed`, and a `replace` is the way to accept it.
+- **Checks** look at the table as it would be. One that `holds` keeps the version from before,
+  and the receipt says what it found. The files stay, and the same run with `"anyway": true`
+  publishes them. Otherwise they are deleted.
+
+## Versions and space
+
+`{"tidy": {"versions": …, "grace": …}}`, in nanoseconds, joins small files, forgets old versions
+and deletes the files that no version has. `grace` is how long a file waits after that, because a
+query that is running may still read it.
+
+`-disk` is how many megabytes all the engines may write in the temporary folder. Each one has the
+same part of it, `disk / (readers + writers)`, so together they cannot go over it. A query that
+needs more gives `memory`.
+
+The folder of a lake can be copied to another place or machine, and opens there. Copy it while
+nobody writes, with `catalog.sqlite-wal` if it is there.
 
 ## Why it is a module and a process of its own
 
@@ -46,11 +120,14 @@ rows that were deleted since. The views are needed because a list of forbidden n
 enough: `USING`, `NATURAL JOIN` and the `GROUP BY` of a `PIVOT` reach a column without
 mentioning it as one, and a `NATURAL JOIN` can even compute its name.
 
+A writer runs no SQL that somebody typed. It is given names and types, which it checks and
+quotes, and it may only open files in the folder of its organization.
+
 ## Reading while somebody writes
 
 A query reads one version from beginning to end: the transaction of its views is also the one of
-the catalog. Whoever makes the catalog has to turn on the write-ahead log of SQLite. Without it
-a query that is running makes the next publication fail with `database is locked`.
+the catalog. The writer turns on the write-ahead log of SQLite. Without it a query that is running
+makes the next publication fail with `database is locked`.
 
 ## Another version of DuckDB
 
@@ -62,10 +139,12 @@ until somebody adds it to `engine/names.go`.
 
 ```
 go run ./extensions /tmp/duckdb
-MD_LAKE_EXTENSIONS=/tmp/duckdb go test ./engine
+MD_LAKE_EXTENSIONS=/tmp/duckdb go test ./...
 ```
 
 `.github/workflows/lake.yml` runs them inside the image, without a network, on amd64 and arm64,
 and looks for a query that escapes for ten minutes. The fuzz tests do not trust the guard:
 `EXPLAIN` tells what DuckDB is going to read, and the rows are searched for a text that only the
 forbidden files have.
+
+`gh workflow run lake.yml` also tries a table with 50 million rows, as it does each week.
