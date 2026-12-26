@@ -3,6 +3,9 @@
 Data: 25/12/2026. Base: commit `26c7d98`. Tudo marcado como **medido** foi executado nesta data;
 o resto é leitura de código ou de documentação.
 
+O PHP já foi apagado, e o que este plano chama de `backend-go/` é hoje `backend/`. Onde ele diz
+`backend/`, fala do PHP.
+
 ## 1. Resumo
 
 - O backend tem 82 mil linhas de PHP e está saudável: 2.553 testes passam, nenhum falha. O CI está
@@ -304,9 +307,9 @@ costuma falhar.
 |---|---|---|---|
 | GO-080 | **Feito em 25/12/2026.** Imagem única em Go, compose, Helm, `dev.sh`, documentação | M | Instalação nova funciona pelo guia |
 | GO-081 | **Feito em 25/12/2026.** Congelar as gravações do PHP no repositório (45 MB, 2,8 MB comprimidas), para os testes de contrato e do motor continuarem sem ele | P | Os testes em Go passam numa máquina sem PHP |
-| GO-082 | **Em andamento.** Apagar `backend/` e o que só existia por causa dele | M | Contrato, e2e e suíte Go verdes; nenhum arquivo PHP no repositório |
+| GO-082 | **Feito em 25/12/2026.** Apagar `backend/` e o que só existia por causa dele | M | Contrato, e2e e suíte Go verdes; nenhum arquivo PHP no repositório, fora o exemplo de integração |
 
-O GO-082 apaga ou simplifica:
+O GO-082 apagou ou simplificou ([o esquema](../verification/schema-2026-12-25.md)):
 
 - `backend/`, os jobs de PHP no CI, `backend-go/legacy/` e `LEGACY_URL`; `backend-go/` passa a
   ser `backend/`.
