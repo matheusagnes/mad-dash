@@ -158,9 +158,8 @@ describe('DatasetBuilderPage', () => {
     });
 
     // Auto-included column fields, with the duplicate `id` renamed.
-    const definition = (
-      createBody as unknown as { definition: { fields: Array<{ name: string }> } }
-    ).definition;
+    const definition = (createBody as unknown as { definition: { fields: Array<{ name: string }> } })
+      .definition;
     expect(definition.fields.map((field) => field.name)).toEqual([
       'id',
       'customer_id',
@@ -320,17 +319,21 @@ describe('DatasetBuilderPage', () => {
 
     // number field → only the numeric semantics; string field → only the textual ones.
     const numberSelect = screen.getByLabelText('Tipo semântico de total');
-    expect(
-      within(numberSelect)
-        .getAllByRole('option')
-        .map((o) => o.textContent),
-    ).toEqual(['Sem tipo semântico', 'moeda', 'percentual', 'quantidade', 'duração']);
+    expect(within(numberSelect).getAllByRole('option').map((o) => o.textContent)).toEqual([
+      'Sem tipo semântico',
+      'moeda',
+      'percentual',
+      'quantidade',
+      'duração',
+    ]);
     const textSelect = screen.getByLabelText('Tipo semântico de country');
-    expect(
-      within(textSelect)
-        .getAllByRole('option')
-        .map((o) => o.textContent),
-    ).toEqual(['Sem tipo semântico', 'país', 'URL', 'e-mail', 'identificador']);
+    expect(within(textSelect).getAllByRole('option').map((o) => o.textContent)).toEqual([
+      'Sem tipo semântico',
+      'país',
+      'URL',
+      'e-mail',
+      'identificador',
+    ]);
     // datetime carries no semantics in the contract — no picker at all.
     expect(screen.queryByLabelText('Tipo semântico de created_at')).not.toBeInTheDocument();
 
