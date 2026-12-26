@@ -202,8 +202,10 @@ func saveAlert(r *web.Request, w *models.Widget, row *models.WidgetAlert, to des
 			return web.Fail(unfollowed(err, "schedule"))
 		}
 		if !reflect.DeepEqual(when, row.Schedule.V) {
-			// The hours of the other schedule were not missed.
-			row.Schedule.V, row.CheckedAt = when, new(date.Now(r))
+			row.Schedule.V = when
+			if row.ID != 0 { // the hours of the other schedule were not missed
+				row.CheckedAt = new(date.Now(r))
+			}
 		}
 	}
 	if data.Has("attachments") {
