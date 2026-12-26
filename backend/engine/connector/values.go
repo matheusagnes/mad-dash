@@ -279,6 +279,9 @@ func (m *Mapper) cells(find func(Column) any) ([]any, error) {
 		if !ok {
 			return nil, fail(Values, column.Name)
 		}
+		if number, ok := cell.(float64); ok && column.Divide != 0 {
+			cell = number / column.Divide
+		}
 		row[i] = cell
 	}
 

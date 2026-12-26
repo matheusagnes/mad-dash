@@ -3,7 +3,10 @@ package connector
 import "slices"
 
 // All are the connectors, in the order of the screen.
-var All = []Connector{metaAds{}, instagram{}, facebookPages{}, googleSheets{}, file{}, rest{}}
+var All = []Connector{
+	metaAds{}, googleAds{}, instagram{}, facebookPages{}, analytics{}, searchConsole{},
+	googleSheets{}, file{}, rest{},
+}
 
 // Find gives nil when there is none with the name.
 func Find(name string) Connector {

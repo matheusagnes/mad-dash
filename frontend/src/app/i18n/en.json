@@ -4432,7 +4432,8 @@
       "private": "This address is of the internal network, and this installation does not allow it.",
       "not_yours": "Only who made the connection, or an administrator, changes what is read through it.",
       "page": "The page of the service is not a file. Use the address of publication or download.",
-      "currency": "This data connection already has accounts in another currency. Keep this one in a new one, so the amounts are not added."
+      "currency": "This data connection already has accounts in another currency. Keep this one in a new one, so the amounts are not added.",
+      "scope": "One of the permissions was left out at the page of the service. Connect again, and allow all of them."
     }
   },
   "assistant": {
@@ -6170,7 +6171,8 @@
     "categories": {
       "files": "Sheets and APIs",
       "ads": "Ads",
-      "social": "Social networks"
+      "social": "Social networks",
+      "analytics": "Site and search"
     },
     "services": {
       "rest": "Any address that answers with JSON",
@@ -6178,7 +6180,10 @@
       "google_sheets": "A sheet of a Google spreadsheet",
       "meta_ads": "Spend, results and campaigns of Facebook and Instagram",
       "instagram": "Reach, followers, posts and stories of a professional profile",
-      "facebook_pages": "Reach, followers and posts of a page"
+      "facebook_pages": "Reach, followers and posts of a page",
+      "google_ads": "Spend and conversions by campaign, group and keyword",
+      "google_analytics": "Visits, channels, pages and events of a site (GA4)",
+      "google_search_console": "What people searched for at Google before coming to the site"
     },
     "steps": {
       "connect": "Connection",
@@ -6413,7 +6418,8 @@
         "name": "Google",
         "steps": [
           "At console.cloud.google.com, create a project or choose one.",
-          "In \"APIs & Services\", enable the Google Sheets API.",
+          "In \"APIs & Services\", enable the ones that you will use: Google Sheets API, Google Ads API, Google Analytics Data API with the Google Analytics Admin API, or Google Search Console API.",
+          "For Google Ads, ask in the console for the production access of the project. Without it, Google only shows test accounts.",
           "In \"Google Auth Platform\", fill in the name of the app and the audience. With an external audience in testing, only the addresses that you list can sign in, and the access ends in 7 days.",
           "In \"Clients\", create one of the type \"Web application\" and paste the return address below in \"Authorized redirect URIs\".",
           "Copy the ID and the secret of the client to here."

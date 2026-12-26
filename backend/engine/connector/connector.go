@@ -28,6 +28,13 @@ type Explorer interface {
 	Explore(ctx context.Context, s *Session, options map[string]any) (*Preview, error)
 }
 
+// Detailer is a connector whose list of accounts does not say all that is known of one.
+type Detailer interface {
+	Connector
+	// Detail fills in the currency and the time zone of an account that somebody chose.
+	Detail(ctx context.Context, s *Session, account *Account) error
+}
+
 // Spec is what is known of a service before anybody connects.
 type Spec struct {
 	Name     string // stored with each connection, so it cannot change
@@ -173,6 +180,8 @@ type Column struct {
 	// Money and Percent say how to write a number.
 	Money   bool `json:"money"`
 	Percent bool `json:"percent"`
+	// Divide is for the amounts that come in cents, or in millionths.
+	Divide float64 `json:"-"`
 	// Comma is for a text where the decimals come after a comma.
 	Comma bool `json:"comma"`
 	// Personal is about somebody. It is only read when a person turns it on.

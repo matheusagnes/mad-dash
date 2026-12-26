@@ -229,6 +229,9 @@ func want(ctx context.Context, service connector.Connector, connection *models.C
 				return nil, api.Fail(http.StatusUnprocessableEntity, api.ConnectorMissing, "The connection does not open this account.")
 			}
 			w.account = listed[at]
+			if err := detail(ctx, service, connection, &w.account); err != nil {
+				return nil, err
+			}
 			if w.chosen.Options, err = chosenOf(service.Spec(), one.Options); err != nil {
 				return nil, err
 			}
@@ -256,6 +259,22 @@ func want(ctx context.Context, service connector.Connector, connection *models.C
 	}
 
 	return all, nil
+}
+
+func detail(ctx context.Context, service connector.Connector, connection *models.ConnectorConnection, account *connector.Account) error {
+	detailer, ok := service.(connector.Detailer)
+	if !ok {
+		return nil
+	}
+	_, s, err := open(ctx, connection, account.ID)
+	if err == nil {
+		err = detailer.Detail(ctx, s, account)
+	}
+	if err := problem(ctx, connection, err); err != nil {
+		return err
+	}
+
+	return Explain(err)
 }
 
 // chosenOf are the options that the service has, with what nobody said as it usually is.

@@ -340,6 +340,28 @@ func (s *Session) ask(ctx context.Context, call *Call) (any, *Answer, error) {
 	return decoded, answer, nil
 }
 
+// accepted are the names that a service still takes, each one tried alone. When it takes none,
+// the names are not what is wrong.
+func accepted(names []string, try func(name string) error, isRefusal func(error) bool) ([]string, error) {
+	var taken []string
+	var refusal error
+	for _, name := range names {
+		switch err := try(name); {
+		case err == nil:
+			taken = append(taken, name)
+		case isRefusal(err):
+			refusal = err
+		default:
+			return nil, err
+		}
+	}
+	if len(taken) == 0 {
+		return nil, refusal
+	}
+
+	return taken, nil
+}
+
 // Base is where a service is.
 func (s *Session) Base(address string) string {
 	if to, ok := s.Bases[address]; ok {

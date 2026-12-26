@@ -133,7 +133,7 @@ func metaIdentity(ctx context.Context, s *Session, scopes []string) (*Identity, 
 	}
 	for _, scope := range scopes {
 		if !granted[scope] {
-			return nil, fail(Forbidden, scope)
+			return nil, fail(Forbidden, "scope")
 		}
 	}
 
@@ -390,20 +390,11 @@ func metaFields(columns []Column) []string {
 
 // still are the fields that the network accepts, each one asked for alone.
 func (a metaAds) still(ctx context.Context, s *Session, r *Request, fields []string) ([]string, error) {
-	var accepted []string
-	for _, field := range fields {
+	return accepted(fields, func(field string) error {
 		_, err := a.insights(ctx, s, r, []string{field}, r.Until.AddDate(0, 0, -1), r.Until)
-		if err == nil {
-			accepted = append(accepted, field)
-		} else if !invalidOfMeta(err) {
-			return nil, err
-		}
-	}
-	if len(accepted) == 0 {
-		return nil, fail(Rejected, "100")
-	}
 
-	return accepted, nil
+		return err
+	}, invalidOfMeta)
 }
 
 // insights keeps the rows of a period until it has them all: when it is too much for one

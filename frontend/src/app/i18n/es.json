@@ -4432,7 +4432,8 @@
       "private": "Esta dirección es de la red interna, y esta instalación no lo permite.",
       "not_yours": "Solo quien hizo la conexión, o un administrador, cambia lo que se lee por ella.",
       "page": "La página del servicio no es un archivo. Use la dirección de publicación o de descarga.",
-      "currency": "Esta conexión de datos ya tiene cuentas en otra moneda. Guarde esta en una nueva, para que los importes no se sumen."
+      "currency": "Esta conexión de datos ya tiene cuentas en otra moneda. Guarde esta en una nueva, para que los importes no se sumen.",
+      "scope": "Uno de los permisos quedó sin marcar en la página del servicio. Conecte de nuevo y deje todos marcados."
     }
   },
   "assistant": {
@@ -6170,7 +6171,8 @@
     "categories": {
       "files": "Planillas y API",
       "ads": "Anuncios",
-      "social": "Redes sociales"
+      "social": "Redes sociales",
+      "analytics": "Sitio y búsquedas"
     },
     "services": {
       "rest": "Cualquier dirección que responda en JSON",
@@ -6178,7 +6180,10 @@
       "google_sheets": "Una hoja de una planilla de Google",
       "meta_ads": "Inversión, resultados y campañas de Facebook e Instagram",
       "instagram": "Alcance, seguidores, publicaciones e historias de un perfil profesional",
-      "facebook_pages": "Alcance, seguidores y publicaciones de una página"
+      "facebook_pages": "Alcance, seguidores y publicaciones de una página",
+      "google_ads": "Inversión y conversiones por campaña, grupo y palabra clave",
+      "google_analytics": "Visitas, canales, páginas y eventos de un sitio (GA4)",
+      "google_search_console": "Lo que la gente buscó en Google antes de llegar al sitio"
     },
     "steps": {
       "connect": "Conexión",
@@ -6413,7 +6418,8 @@
         "name": "Google",
         "steps": [
           "En console.cloud.google.com, cree un proyecto o elija uno.",
-          "En \"API y servicios\", habilite la Google Sheets API.",
+          "En \"API y servicios\", active las que vaya a usar: Google Sheets API, Google Ads API, Google Analytics Data API con la Google Analytics Admin API, o Google Search Console API.",
+          "Para Google Ads, pida en la consola el acceso de producción del proyecto. Sin él, Google solo muestra cuentas de prueba.",
           "En \"Google Auth Platform\", complete el nombre de la aplicación y el público. Con público externo en prueba, solo entran las direcciones que usted liste, y el acceso vence en 7 días.",
           "En \"Clientes\", cree uno del tipo \"Aplicación web\" y pegue la dirección de retorno de abajo en \"URI de redireccionamiento autorizados\".",
           "Copie aquí el ID y el secreto del cliente."

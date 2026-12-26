@@ -309,6 +309,7 @@ const REASONS: Record<string, string> = {
   private: 'connector.private',
   connection: 'connector.not_yours',
   page: 'connector.page',
+  scope: 'connector.scope',
 };
 
 export function explain(code: string, reason: unknown, t: TFunction): string {
