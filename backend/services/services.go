@@ -53,6 +53,8 @@ func New(env *config.Env, app *laravel.App) Services {
 	guard := &network.Guard{BlockPrivate: env.Bool("MD_BLOCK_PRIVATE_NETWORKS", false)}
 	press, _ := paper.Find(read.Paper.Program, read.Paper.Limits) // who asks for a PDF is told
 
+	address := func(name, usual string) string { return strings.TrimRight(env.String(name, usual), "/") }
+
 	return Services{
 		Settings:   read,
 		CacheStore: app.Config().Cache.Store,
@@ -63,10 +65,14 @@ func New(env *config.Env, app *laravel.App) Services {
 		Guard:      guard,
 		Sender:     notify.NewSender(guard, read.Notify),
 		Models:     &llm.Client{HTTP: network.ClientFor(guard, 0, llm.MaxStream), Timeout: read.AI.Timeout},
-		Providers: llm.Providers(
-			strings.TrimRight(env.String("OPENROUTER_URL", "https://openrouter.ai/api/v1"), "/"),
-			strings.TrimRight(env.String("MINIMAX_URL", "https://api.minimax.io/v1"), "/"),
-		),
+		Providers: llm.Providers(llm.Addresses{
+			OpenRouter: address("OPENROUTER_URL", "https://openrouter.ai/api/v1"),
+			MiniMax:    address("MINIMAX_URL", "https://api.minimax.io/v1"),
+			Anthropic:  address("ANTHROPIC_URL", "https://api.anthropic.com/v1"),
+			OpenAI:     address("OPENAI_URL", "https://api.openai.com/v1"),
+			Gemini:     address("GEMINI_URL", "https://generativelanguage.googleapis.com/v1beta/openai"),
+			Bedrock:    address("BEDROCK_URL", "https://bedrock-runtime.{region}.amazonaws.com"),
+		}),
 		Metrics: counts,
 		Paper:   press,
 	}

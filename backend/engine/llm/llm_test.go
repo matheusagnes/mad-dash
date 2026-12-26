@@ -38,7 +38,7 @@ func fake(t *testing.T, bodies ...string) (*Client, Question, *[]string) {
 		fmt.Fprint(w, bodies[len(*asked)-1])
 	}))
 	t.Cleanup(server.Close)
-	provider := &Provider{Name: "openrouter", Address: server.URL}
+	provider := &Provider{Name: "openrouter", Address: server.URL, speaks: completions{}}
 
 	return &Client{HTTP: server.Client(), Timeout: 5 * time.Second}, Question{Provider: provider, Key: secret, Model: "m"}, asked
 }
