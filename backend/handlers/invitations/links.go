@@ -186,7 +186,15 @@ func Join(ctx context.Context, found *models.OrganizationInvitation, user *model
 			if err := model.Create(ctx, membership); err != nil {
 				return err
 			}
-			err := audit.Record(tenant.WithMembership(ctx, membership), models.MemberAdded, audit.OfUser(user), audit.Details{"role": found.Role, "by": "invitation"})
+			details := audit.Details{"role": found.Role, "by": "invitation"}
+			if found.CustomerID != nil {
+				customer, err := tenant.Query[models.Customer](tenant.WithMembership(ctx, membership)).WhereEq("id", *found.CustomerID).First(ctx)
+				if err != nil {
+					return err
+				}
+				details["customer"] = customer.Name
+			}
+			err := audit.Record(tenant.WithMembership(ctx, membership), models.MemberAdded, audit.OfUser(user), details)
 			if err != nil {
 				return err
 			}

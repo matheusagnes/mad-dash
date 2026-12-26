@@ -83,8 +83,13 @@ func Handler(reader asker, timeout time.Duration, stuck func()) http.Handler {
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), most)
 		defer cancel()
-		// Whoever does not take the lines would look like a query that does not stop.
-		http.NewResponseController(w).SetWriteDeadline(time.Now().Add(most + patience/2))
+		// Whoever does not take the lines would look like a query that does not stop. The others hear
+		// that one did not, which is said after the patience is over.
+		last := most + 2*patience
+		if asked.Lines {
+			last = most + patience/2
+		}
+		http.NewResponseController(w).SetWriteDeadline(time.Now().Add(last))
 		var answer *Answer
 		var err error
 		var sent *lines

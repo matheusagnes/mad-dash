@@ -66,7 +66,7 @@ function DatasetCard({ dataset }: { dataset: Dataset }) {
     <Card className="flex flex-col">
       <CardHeader className="pb-2">
         <div className="flex items-start justify-between gap-2">
-          <CardTitle className="text-base">
+          <CardTitle as="h2" className="text-base">
             <Link to={`/models/${dataset.ulid}`} className="hover:underline">
               {dataset.name}
             </Link>
@@ -100,14 +100,6 @@ function DatasetCard({ dataset }: { dataset: Dataset }) {
         </p>
       </CardContent>
       <CardFooter className="items-center justify-end gap-1 pt-0">
-        <LineageBadge type="dataset" ulid={dataset.ulid} />
-        <FavoriteStar
-          type="dataset"
-          ulid={dataset.ulid}
-          name={dataset.name}
-          favorite={Boolean(dataset.favorite)}
-          always
-        />
         {dataset.collection && (
           <span className="mr-auto flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
             <span
@@ -118,6 +110,14 @@ function DatasetCard({ dataset }: { dataset: Dataset }) {
             <span className="truncate">{dataset.collection.name}</span>
           </span>
         )}
+        <LineageBadge type="dataset" ulid={dataset.ulid} />
+        <FavoriteStar
+          type="dataset"
+          ulid={dataset.ulid}
+          name={dataset.name}
+          favorite={Boolean(dataset.favorite)}
+          always
+        />
         {/*
           The card's actions menu. It exists because of "Analisar com IA": the
           collections submenu used to carry its own ⋯ trigger (MoveToCollection

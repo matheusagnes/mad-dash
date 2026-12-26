@@ -115,7 +115,7 @@ describe('CommandPalette', () => {
     expect(await screen.findByText('Dashboards')).toBeInTheDocument();
     expect(screen.getByText('Receita mensal')).toBeInTheDocument();
     expect(screen.getByText('Visão do CFO')).toBeInTheDocument();
-    expect(screen.getByText('Widgets')).toBeInTheDocument();
+    expect(screen.getByText('Análises')).toBeInTheDocument();
     expect(screen.getByText('Receita por país')).toBeInTheDocument();
     // No description → the group's metadata is the secondary line.
     expect(screen.getByText('sql')).toBeInTheDocument();

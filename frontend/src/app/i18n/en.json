@@ -99,7 +99,7 @@
     "hiddenColumns_other": "{{count}} columns hidden by table metadata.",
     "title": "Table metadata",
     "subtitle": "Make a raw database presentable: rename columns, hide the junk ones, say what is money, and show the customer's name instead of an id.",
-    "advisory": "Everything here is presentation: it changes what people read in Browse data, in previews and in the model builder's pickers. No saved widget starts answering anything different.",
+    "advisory": "Everything here is presentation: it changes what people read in Browse data, in previews and in the model builder's pickers. No saved analysis starts answering anything different.",
     "pick": "Pick a table on the left to edit its metadata.",
     "save": "Save changes",
     "saved": "Metadata saved.",
@@ -144,7 +144,7 @@
       "labelColumnNone": "None",
       "labelColumnHint": "Used when another table points here through a foreign key.",
       "hidden": "Hide this table",
-      "hiddenHint": "Disappears from lists and pickers; existing widgets keep working unchanged."
+      "hiddenHint": "Disappears from lists and pickers; existing analyses keep working unchanged."
     },
     "bulk": {
       "title": "Bulk actions",
@@ -207,7 +207,7 @@
   "governance": {
     "subjects": {
       "dashboard": "Dashboard",
-      "widget": "Widget",
+      "widget": "Analysis",
       "dataset": "Model",
       "collection": "Collection"
     },
@@ -366,8 +366,8 @@
     "docPath": "More detail in",
     "concepts": {
       "modelVsWidget": {
-        "title": "Model or widget?",
-        "body": "A model describes your data once: which tables are involved, how they join, which fields exist and which metrics are official. A widget is a question asked of a model (or of raw SQL) plus the chart that answers it.\n\nChange the model and every widget built on it follows. Change the widget and only that card moves."
+        "title": "Model or analysis?",
+        "body": "A model describes your data once: which tables are involved, how they join, which fields exist and which metrics are official. An analysis is a question asked of a model (or of raw SQL) plus the chart that answers it.\n\nChange the model and every analysis built on it follows. Change the analysis and only that card moves."
       },
       "draftVsPublished": {
         "title": "Draft or published?",
@@ -399,17 +399,17 @@
         "description": "Check the spelling or try a shorter word. The search looks at names and descriptions."
       },
       "dashboards": {
-        "hint": "A dashboard gathers several widgets on one screen, with filters that apply to all of them and a link to share with whoever needs to see it."
+        "hint": "A dashboard gathers several analyses on one screen, with filters that apply to all of them and a link to share with whoever needs to see it."
       },
       "widgets": {
-        "hint": "A widget is one question and the chart that answers it. It lives on its own and can appear on as many dashboards as you like."
+        "hint": "An analysis is one question and the chart that answers it. It lives on its own and can appear on as many dashboards as you like."
       },
       "models": {
-        "hint": "A model describes your data once — tables, joins, fields and official metrics — so every widget starts from the same definition.",
+        "hint": "A model describes your data once — tables, joins, fields and official metrics — so every analysis starts from the same definition.",
         "fromTable": "Create from a table"
       },
       "collections": {
-        "hint": "Collections are folders for dashboards, widgets and models — and the place where access to a group of content is restricted."
+        "hint": "Collections are folders for dashboards, analyses and models — and the place where access to a group of content is restricted."
       },
       "snippets": {
         "hint": "Snippets are reusable pieces of SQL for the editors. Plain text, never executed on their own."
@@ -427,11 +427,11 @@
         "noResultsDescription": "No deleted item matches that filter. Items stay here for the retention window before they are gone for good."
       },
       "canvas": {
-        "hint": "Start by adding a widget you already saved, or a text card to give the reader some context."
+        "hint": "Start by adding an analysis you already saved, or a text card to give the reader some context."
       },
       "palette": {
         "title": "Search everything",
-        "description": "Dashboards, widgets, models, connections and collections — by name or by description."
+        "description": "Dashboards, analyses, models, connections and collections — by name or by description."
       },
       "widgetRows": {
         "noData": "No data",
@@ -458,7 +458,7 @@
     },
     "items": {
       "goDashboards": "Dashboards",
-      "goWidgets": "Widgets",
+      "goWidgets": "Analyses",
       "goModels": "Models",
       "goConnections": "Connections",
       "goExplore": "Explore without saving",
@@ -578,8 +578,8 @@
     },
     "discardConfirm": {
       "title": "Discard what was generated?",
-      "description_one": "This moves the dashboard and {{count}} widget to the trash{{model}}.",
-      "description_other": "This moves the dashboard and {{count}} widgets to the trash{{model}}.",
+      "description_one": "This moves the dashboard and {{count}} analysis to the trash{{model}}.",
+      "description_other": "This moves the dashboard and {{count}} analyses to the trash{{model}}.",
       "withModel": ", along with the model it created",
       "cancel": "Cancel",
       "confirm": "Discard"
@@ -627,7 +627,7 @@
       "headline_other": "{{count}} objects depend on this"
     },
     "saveGuard": {
-      "title": "This affects widgets",
+      "title": "This affects analyses",
       "description_one": "1 part in use goes away or changes with this edit:",
       "description_other": "{{count}} parts in use go away or change with this edit:",
       "field": "Field “{{name}}”",
@@ -641,11 +641,18 @@
       "hidden_other": "{{count}} more that you cannot see"
     },
     "graph": {
-      "zoomIn": "Zoom in",
-      "zoomOut": "Zoom out",
       "noMatches": "No object matches the search.",
-      "ariaLabel_one": "Lineage graph with 1 object",
-      "ariaLabel_other": "Lineage graph with {{count}} objects"
+      "as": "See as",
+      "map": "Map",
+      "list": "List",
+      "loose": "Analyses out of dashboards",
+      "inside_one": "What is in {{name}}: {{count}} object",
+      "inside_other": "What is in {{name}}: {{count}} objects",
+      "showAll": "Show everything",
+      "closeAll": "Close everything",
+      "total_one": "{{count}} object. Choose one to see its path.",
+      "total_other": "{{count}} objects. Choose one to see its path.",
+      "openObject": "Open"
     },
     "layers": {
       "source": "Source",
@@ -664,8 +671,8 @@
       "field_other": "Fields",
       "metric_one": "Metric",
       "metric_other": "Metrics",
-      "widget_one": "Widget",
-      "widget_other": "Widgets",
+      "widget_one": "Analysis",
+      "widget_other": "Analyses",
       "dashboard_one": "Dashboard",
       "dashboard_other": "Dashboards",
       "subscription_one": "Subscription",
@@ -795,8 +802,8 @@
       "onlyThereHint": "It is not in the list of analyses. You can put it in the library later."
     },
     "fromWidget": {
-      "unsupported": "This widget is SQL-based — open it in the full editor.",
-      "action": "Explore from this widget"
+      "unsupported": "This analysis is SQL-based — open it in the full editor.",
+      "action": "Explore from this analysis"
     },
     "fromModel": {
       "action": "Explore this model"
@@ -1012,7 +1019,7 @@
       "setHere": "set here"
     },
     "levels": {
-      "widget": "from the widget",
+      "widget": "from the analysis",
       "dashboard": "from the dashboard",
       "datasource": "from the connection",
       "organization": "from the organization",
@@ -1032,7 +1039,7 @@
       "hint": "Applies to the whole organization.",
       "adminOnly": "Only admins can change the organization default.",
       "notes": {
-        "precedence": "The most specific level wins: widget, then dashboard, then connection, then organization.",
+        "precedence": "The most specific level wins: analysis, then dashboard, then connection, then organization.",
         "scheduler": "Scheduled mode needs the scheduler and a queue worker running.",
         "ceiling": "The server has a lifetime ceiling (MD_CACHE_MAX_TTL) that no policy exceeds."
       }
@@ -1040,14 +1047,14 @@
     "datasource": {
       "title": "Cache",
       "subtitle": "Applies to every dashboard reading from this connection that has no policy of its own.",
-      "hint": "Inherited by every widget on this connection.",
+      "hint": "Inherited by every analysis on this connection.",
       "unsaved": "Save the connection to set a cache policy."
     },
     "dashboard": {
       "button": "Cache",
       "title": "Cache for this dashboard",
       "subtitle": "How long this dashboard’s results may be reused — and when to warm them up.",
-      "hint": "Applies to every widget on this dashboard."
+      "hint": "Applies to every analysis on this dashboard."
     },
     "warm": {
       "title": "Warm-up",
@@ -1120,7 +1127,7 @@
         "stale": "Stale since {{at}}"
       },
       "notes": {
-        "routing": "While the data is fresh, every widget on this model reads the materialized table.",
+        "routing": "While the data is fresh, every analysis on this model reads the materialized table.",
         "fallback": "If a refresh fails or the data passes the age limit, queries fall back to the source automatically.",
         "params": "Models with a required parameter cannot be materialized: each value describes a different slice."
       },
@@ -1176,8 +1183,8 @@
       "6": "Saturday"
     },
     "suggestion": {
-      "sentence_one": "{{count}} widget asks for {{metrics}} by {{dimensions}}; create this pre-aggregation",
-      "sentence_other": "{{count}} widgets ask for {{metrics}} by {{dimensions}}; create this pre-aggregation",
+      "sentence_one": "{{count}} analysis asks for {{metrics}} by {{dimensions}}; create this pre-aggregation",
+      "sentence_other": "{{count}} analyses ask for {{metrics}} by {{dimensions}}; create this pre-aggregation",
       "accept": "Create"
     },
     "form": {
@@ -1296,7 +1303,7 @@
     "alerts": {
       "button": "Alerts",
       "title": "Threshold alerts",
-      "description": "Get an email when this widget crosses a value.",
+      "description": "Get an email when this analysis crosses a value.",
       "descriptionFor": "Get an email when “{{widget}}” crosses a value.",
       "empty": "No alerts yet.",
       "new": "New alert",
@@ -1548,7 +1555,7 @@
     },
     "picker": {
       "label": "Channels",
-      "none": "No channels configured. Create one under Settings › Notifications.",
+      "none": "No channels configured. Create one under Settings › Delivery channels.",
       "loadFailed": "Could not load the channels.",
       "delivery": "Slack and webhooks get the headline numbers and a link; attachments go by email only.",
       "count_one": "{{count}} channel",
@@ -1558,8 +1565,8 @@
     "attachments": {
       "label": "Attachments",
       "pdf": "PDF — the whole dashboard, as on the screen",
-      "csv": "CSV — one file per widget",
-      "xlsx": "XLSX — one workbook with a sheet per widget",
+      "csv": "CSV — one file per analysis",
+      "xlsx": "XLSX — one workbook with a sheet per analysis",
       "hint": "Generated server-side and attached to the email deliveries only. Anything over the size limit is replaced by a link to the dashboard, and the email says so.",
       "denied": "You may not download results, so the message goes without files."
     }
@@ -1618,9 +1625,9 @@
       "dashboardView": "Dashboard",
       "dashboardEdit": "Edit dashboard",
       "dashboardVersions": "Dashboard versions",
-      "widgets": "Widgets",
-      "widgetNew": "New widget",
-      "widgetEdit": "Edit widget",
+      "widgets": "Analyses",
+      "widgetNew": "New analysis",
+      "widgetEdit": "Edit analysis",
       "models": "Models",
       "modelNew": "New model",
       "modelView": "Model",
@@ -1644,7 +1651,7 @@
       "empty": "No collections yet",
       "create": {
         "title": "New collection",
-        "description": "Collections group dashboards, widgets and models. An item belongs to one collection at a time.",
+        "description": "Collections group dashboards, analyses and models. An item belongs to one collection at a time.",
         "name": "Name",
         "namePlaceholder": "e.g. Finance",
         "color": "Color",
@@ -1793,12 +1800,12 @@
       "title": "Search",
       "open": "Search",
       "shortcut": "⌘K",
-      "placeholder": "Search dashboards, widgets, models…",
+      "placeholder": "Search dashboards, analyses, models…",
       "hint": "Type at least {{count}} characters.",
       "empty": "No results found.",
       "groups": {
         "dashboards": "Dashboards",
-        "widgets": "Widgets",
+        "widgets": "Analyses",
         "datasets": "Models",
         "datasources": "Connections",
         "collections": "Collections"
@@ -2124,7 +2131,7 @@
     "refreshSchema": "Refresh schema",
     "deleteConfirm": {
       "title": "Delete connection?",
-      "description": "Widgets using this connection will stop working."
+      "description": "Analyses using this connection will stop working."
     },
     "engines": {
       "mysql": "MySQL",
@@ -2509,7 +2516,7 @@
       },
       "tiles": {
         "views": "Dashboard views",
-        "renders": "Widget renders",
+        "renders": "Analysis renders",
         "activeUsers": "Active users"
       },
       "chart": {
@@ -2631,22 +2638,31 @@
       }
     },
     "navigation": "Settings sections",
-    "navigationHint": "Find your team preferences, integrations and operations in one place.",
+    "navigationHint": "The account, the organization, the people, the data and the integrations.",
     "sectionUnavailable": "Section unavailable",
-    "sectionUnavailableHint": "Choose an available section above or contact your administrator.",
+    "sectionUnavailableHint": "Choose an available section in the menu or contact your administrator.",
     "sections": {
-      "team": "Team and access",
-      "workspace": "Workspace",
-      "delivery": "Delivery",
-      "integrations": "Integrations",
-      "operations": "Operations",
-      "metadata": "Metadata",
-      "data-access": "Data access",
-      "account": "My account",
-      "security": "Security",
-      "audit": "Audit",
+      "account": "Account and sign-in",
+      "workspace": "Preferences",
       "appearance": "Appearance",
-      "assistant": "Assistant"
+      "assistant": "Assistant",
+      "delivery": "Delivery channels",
+      "team": "Team",
+      "groups": "Access groups",
+      "security": "Security",
+      "sso": "Single sign-on (SSO)",
+      "audit": "Audit",
+      "data-access": "Data access",
+      "metadata": "Metadata",
+      "models-as-code": "Models as code",
+      "embed": "Embed in your product",
+      "api-keys": "API keys",
+      "webhooks": "Webhooks",
+      "mcp": "AI agents (MCP)",
+      "packages": "Solution packages",
+      "cache": "Cache",
+      "usage": "Usage",
+      "performance": "Query performance"
     },
     "dataAccess": {
       "description": "Decide which rows and columns each person sees, and check what depends on each connection before you change it.",
@@ -2804,7 +2820,7 @@
       },
       "attribute": "Attribute of the person (optional)",
       "attributePlaceholder": "E.g. seller_code",
-      "attributeHint": "Each person sees the rows where the column has the value of their attribute. Whoever does not have the attribute sees none. Attributes are in Team and access, next to each person.",
+      "attributeHint": "Each person sees the rows where the column has the value of their attribute. Whoever does not have the attribute sees none. Attributes are in Team, next to each person.",
       "attributeSummary": "The value of each person's {{name}} attribute. Whoever does not have it sees no rows.",
       "every": "Sees every row",
       "hidden": {
@@ -2896,7 +2912,16 @@
       "failed": "It could not be saved. Check the names and values.",
       "save": "Save attributes",
       "saved": "Attributes saved."
-    }
+    },
+    "groups": {
+      "me": "My account",
+      "organization": "Organization",
+      "people": "People and security",
+      "data": "Data",
+      "integrations": "Integrations",
+      "operation": "Operation"
+    },
+    "choose": "Choose a section"
   },
   "models": {
     "title": "Models",
@@ -2904,7 +2929,7 @@
     "new": "New model",
     "empty": {
       "title": "No models",
-      "description": "Model tables, joins and metrics once; reuse them in every widget.",
+      "description": "Model tables, joins and metrics once; reuse them in every analysis.",
       "action": "Create model"
     },
     "tabs": {
@@ -2933,7 +2958,7 @@
     "preview": "Preview",
     "deleteConfirm": {
       "title": "Delete model?",
-      "description": "Widgets based on this model will break."
+      "description": "Analyses based on this model will break."
     },
     "card": {
       "tables_one": "{{count}} table",
@@ -2944,7 +2969,7 @@
       "metrics_other": "{{count}} metrics",
       "updated": "Updated {{date}}",
       "delete": "Delete {{name}}",
-      "sqlBase": "SQL"
+      "sqlBase": "SQL query"
     },
     "builder": {
       "back": "Back to models",
@@ -3283,9 +3308,9 @@
     "back": "Back to analyses",
     "nameLabel": "Analysis name",
     "empty": {
-      "title": "No widgets",
+      "title": "No analyses",
       "description": "Build visualizations from a model, raw SQL or a pivot.",
-      "action": "Create widget"
+      "action": "Create analysis"
     },
     "kinds": {
       "model": "Model",
@@ -3295,7 +3320,9 @@
     },
     "list": {
       "delete": "Delete {{name}}",
-      "noResults": "No widget matches your search."
+      "noResults": "No analysis matches your search.",
+      "fromSql": "SQL query on {{source}}",
+      "fromModel": "Model {{model}}"
     },
     "chooser": {
       "title": "Create analysis",
@@ -3368,7 +3395,7 @@
       "unit": "Unit",
       "date": "Date that defines the period",
       "dateFiltered": "The one that is filtered",
-      "numberHint": "The period is the one of the date filter of the widget or dashboard. Without that filter there is nothing to compare with.",
+      "numberHint": "The period is the one of the date filter of the analysis or dashboard. Without that filter there is nothing to compare with.",
       "restart": "Go back to zero",
       "restartOptions": {
         "never": "Never",
@@ -3502,11 +3529,11 @@
     },
     "preview": {
       "emptyTitle": "No preview yet",
-      "emptyDescription": "Run the SQL and map the columns to see the widget.",
+      "emptyDescription": "Run the SQL and map the columns to see the analysis.",
       "goToSql": "Go to SQL",
       "loading": "Loading preview…",
       "noData": "Nothing to tabulate yet.",
-      "modelEmptyDescription": "Add fields to Dimensions or Metrics to see the widget.",
+      "modelEmptyDescription": "Add fields to Dimensions or Metrics to see the analysis.",
       "pivotEmptyDescription": "Use Add in Rows and Values to choose what this table should calculate.",
       "testValue": "Value of {{param}} for the preview",
       "testValueUse": "See with this value",
@@ -3518,18 +3545,18 @@
       "limit": "limit {{limit}}",
       "params_one": "{{count}} parameter",
       "params_other": "{{count}} parameters",
-      "notReady": "Run the SQL and map the columns to build the widget.",
+      "notReady": "Run the SQL and map the columns to build the analysis.",
       "aggOf": "{{agg}} of {{metric}}",
       "byDimensionOnly": "by {{dimension}}",
       "topN": "top {{n}}",
       "filters_one": "{{count}} filter",
       "filters_other": "{{count}} filters",
-      "modelNotReady": "Add dimensions or metrics to build the widget.",
+      "modelNotReady": "Add dimensions or metrics to build the analysis.",
       "pivotNotReady": "Add a field to Rows and a metric to Values."
     },
     "prefs": {
       "title": "Title",
-      "titlePlaceholder": "Widget title",
+      "titlePlaceholder": "Analysis title",
       "unit": "Unit",
       "showValues": "Show values",
       "legend": "Legend",
@@ -3675,7 +3702,7 @@
     "save": {
       "action": "Save",
       "saving": "Saving…",
-      "saved": "Widget saved",
+      "saved": "Analysis saved",
       "failed": "Could not save.",
       "unsaved": "Unsaved changes",
       "runFirst": "Run the SQL before saving.",
@@ -3686,7 +3713,7 @@
     },
     "leave": {
       "title": "Discard changes?",
-      "description": "This widget has unsaved changes.",
+      "description": "This analysis has unsaved changes.",
       "stay": "Keep editing",
       "discard": "Discard and leave"
     },
@@ -3697,7 +3724,7 @@
     "undo": "Undo",
     "redo": "Redo",
     "deleteConfirm": {
-      "title": "Delete widget?",
+      "title": "Delete analysis?",
       "description": "It will be removed from dashboards that use it."
     },
     "dataRail": {
@@ -4189,7 +4216,7 @@
     "new": "New dashboard",
     "empty": {
       "title": "No dashboards",
-      "description": "Combine widgets into a publishable board.",
+      "description": "Combine analyses into a publishable board.",
       "action": "Create dashboard"
     },
     "edit": "Edit",
@@ -4213,7 +4240,7 @@
       "title": "Delete dashboard?",
       "description": "Published versions and embeds will stop working."
     },
-    "exportEmpty": "No loaded widgets to export.",
+    "exportEmpty": "No loaded analyses to export.",
     "exportFailed": "The export failed. Try again.",
     "pdf": {
       "button": "Export PDF",
@@ -4227,14 +4254,14 @@
     "list": {
       "searchPlaceholder": "Search dashboards…",
       "errorTitle": "Could not load dashboards",
-      "widgets_one": "{{count}} widget",
-      "widgets_other": "{{count}} widgets",
+      "widgets_one": "{{count}} analysis",
+      "widgets_other": "{{count}} analyses",
       "published": "Published",
       "draft": "Draft"
     },
     "create": {
       "title": "New dashboard",
-      "description": "Name the board; you add widgets next.",
+      "description": "Name the board; you add analyses next.",
       "name": "Name",
       "namePlaceholder": "E.g. Monthly sales",
       "descriptionLabel": "Description (optional)",
@@ -4319,13 +4346,13 @@
     },
     "canvas": {
       "emptyTitle": "Empty board",
-      "emptyDescription": "Add saved widgets to build the board."
+      "emptyDescription": "Add saved analyses to build the board."
     },
     "widget": {
       "refresh": "Refresh",
       "expand": "Expand",
       "remove": "Remove from board",
-      "error": "Failed to render the widget.",
+      "error": "Failed to render the analysis.",
       "retry": "Try again",
       "truncated": "partial",
       "dataFrom": "Data from {{at}}",
@@ -4359,7 +4386,7 @@
     },
     "editor": {
       "subtitle": "Edit mode — arrange cards by dragging or using Position and size",
-      "addWidget": "Add widget",
+      "addWidget": "Add analysis",
       "addText": "Add text",
       "done": "Done",
       "savedAt": "Saved {{time}}",
@@ -4377,10 +4404,10 @@
       "publishSaveFailed": "The draft could not be saved. Nothing was published. Try publishing again to retry saving."
     },
     "modal": {
-      "title": "Add saved widget",
-      "subtitle": "Pick widgets from the library to add to the board.",
-      "searchPlaceholder": "Search widgets…",
-      "empty": "No widgets in the library yet.",
+      "title": "Add saved analysis",
+      "subtitle": "Pick analyses from the library to add to the board.",
+      "searchPlaceholder": "Search analyses…",
+      "empty": "No analyses in the library yet.",
       "inUse": "already on the board",
       "selected_one": "{{count}} selected",
       "selected_other": "{{count}} selected",
@@ -4396,10 +4423,10 @@
       "diffUnavailable": "Could not compare with the published version."
     },
     "changes": {
-      "widget_added": "Widget added: {{name}}",
-      "widget_removed": "Widget removed: {{name}}",
-      "widget_moved": "Widget moved: {{name}}",
-      "widget_resized": "Widget resized: {{name}}",
+      "widget_added": "Analysis added: {{name}}",
+      "widget_removed": "Analysis removed: {{name}}",
+      "widget_moved": "Analysis moved: {{name}}",
+      "widget_resized": "Analysis resized: {{name}}",
       "text_added": "Text added: {{title}}",
       "text_added_untitled": "Text added",
       "text_removed": "Text removed: {{title}}",
@@ -4448,7 +4475,7 @@
     },
     "gfm": {
       "title": "Global filters",
-      "description": "Define the board's filters and how each one reaches each widget.",
+      "description": "Define the board's filters and how each one reaches each analysis.",
       "newFilterLabel": "New filter",
       "emptyForm": "Add a filter to configure it.",
       "label": "Label",
@@ -4476,8 +4503,8 @@
       "sourceDataset": "Model",
       "sourceField": "Field",
       "sourceLimit": "Limit",
-      "matrixTitle": "Bindings per widget",
-      "matrixWidget": "Widget",
+      "matrixTitle": "Bindings per analysis",
+      "matrixWidget": "Analysis",
       "bindingAuto": "Auto",
       "bindingFieldGroup": "Model field",
       "bindingParamGroup": "Parameter",
@@ -4608,7 +4635,7 @@
       "title": "Card style",
       "hideTitle": "Hide header",
       "variant": "Variant",
-      "variantDefault": "Widget default",
+      "variantDefault": "Analysis default",
       "variantKpi": "KPI card",
       "variantBoxed": "Boxed",
       "accent": "Accent color",
@@ -4617,7 +4644,7 @@
       "sparkArea": "Area",
       "sparkNone": "None",
       "columns": "Columns",
-      "hint": "Applies to this placement only — the widget itself is unchanged.",
+      "hint": "Applies to this placement only — the analysis itself is unchanged.",
       "hideEmpty": "Hide without results",
       "hideEmptyHint": "Readers do not see it while the query has no rows, and it comes back by itself. An error always shows."
     },
@@ -4801,7 +4828,7 @@
       "optional_piece": "An optional piece starts with [[ and ends with ]], and does not go inside another one."
     },
     "widget": {
-      "not_found": "Widget not found.",
+      "not_found": "Analysis not found.",
       "invalid_spec": "The analysis cannot be made like this yet. Check the fields and the options.",
       "param_not_bindable": "This parameter takes no filter of the dashboard."
     },
@@ -4913,6 +4940,7 @@
       "forbidden": "Downloading results is turned off for you. Talk to whoever manages the organization."
     },
     "report": {
+      "borrows": "This table shows the number of another card as its goal, which not everybody may see. Take that goal out, or type its number, to keep the report.",
       "closed_full": "The closed reports already take all the room that they have ({{maxMegabytes}} MB). Delete some, or ask whoever runs the installation for more."
     },
     "link": {
@@ -5048,7 +5076,7 @@
     "newConversation": "New conversation",
     "empty": {
       "title": "How can I help?",
-      "description": "Ask me to create connections, models, widgets and dashboards — or to explain the data you already have."
+      "description": "Ask me to create connections, models, analyses and dashboards — or to explain the data you already have."
     },
     "noKey": {
       "description": "Add an AI account to talk to the assistant.",
@@ -5118,20 +5146,20 @@
         "done": "Models read"
       },
       "create_widget": {
-        "running": "Creating widget…",
-        "done": "Widget created"
+        "running": "Creating analysis…",
+        "done": "Analysis created"
       },
       "update_widget": {
-        "running": "Updating widget…",
-        "done": "Widget updated"
+        "running": "Updating analysis…",
+        "done": "Analysis updated"
       },
       "delete_widget": {
-        "running": "Deleting widget…",
-        "done": "Widget deleted"
+        "running": "Deleting analysis…",
+        "done": "Analysis deleted"
       },
       "read_widget": {
-        "running": "Reading widgets…",
-        "done": "Widgets read"
+        "running": "Reading analyses…",
+        "done": "Analyses read"
       },
       "create_dashboard": {
         "running": "Creating dashboard…",
@@ -5211,28 +5239,28 @@
           "done": "Model deleted"
         },
         "list_widgets": {
-          "running": "Listing widgets…",
-          "done": "Widgets listed"
+          "running": "Listing analyses…",
+          "done": "Analyses listed"
         },
         "get_widget": {
-          "running": "Reading widget…",
-          "done": "Widget read"
+          "running": "Reading analysis…",
+          "done": "Analysis read"
         },
         "create_widget": {
-          "running": "Creating widget…",
-          "done": "Widget created"
+          "running": "Creating analysis…",
+          "done": "Analysis created"
         },
         "update_widget": {
-          "running": "Updating widget…",
-          "done": "Widget updated"
+          "running": "Updating analysis…",
+          "done": "Analysis updated"
         },
         "preview_widget": {
           "running": "Generating preview…",
           "done": "Preview generated"
         },
         "delete_widget": {
-          "running": "Deleting widget…",
-          "done": "Widget deleted"
+          "running": "Deleting analysis…",
+          "done": "Analysis deleted"
         },
         "list_dashboards": {
           "running": "Listing dashboards…",
@@ -5259,8 +5287,8 @@
           "done": "Query run"
         },
         "render_widget": {
-          "running": "Reading widget data…",
-          "done": "Widget data read"
+          "running": "Reading analysis data…",
+          "done": "Analysis data read"
         },
         "update_dashboard": {
           "running": "Updating dashboard…",
@@ -5345,10 +5373,10 @@
       "label": "Current context",
       "dashboard": "Dashboard: {{name}}",
       "dataset": "Model: {{name}}",
-      "widget": "Widget: {{name}}",
+      "widget": "Analysis: {{name}}",
       "pages": {
         "dashboards": "Dashboards",
-        "widgets": "Widgets",
+        "widgets": "Analyses",
         "models": "Models",
         "connections": "Connections",
         "settings": "Settings",
@@ -5361,7 +5389,7 @@
     },
     "suggestions": {
       "connectors": "Which connectors do we have?",
-      "widget": "Create a widget for me",
+      "widget": "Create an analysis for me",
       "summarize": "Summarize this dashboard"
     },
     "message": {
@@ -5372,9 +5400,9 @@
       "retry": "Try again"
     },
     "widgetActions": {
-      "edit": "Edit widget",
+      "edit": "Edit analysis",
       "ask": "Ask the assistant",
-      "prefill": "About the widget \"{{name}}\": "
+      "prefill": "About the analysis \"{{name}}\": "
     },
     "insights": {
       "dataset": "Analyze with AI",
@@ -5384,9 +5412,9 @@
       "firstDashboard": "Build my first dashboard with AI",
       "busy": "The assistant is still answering…",
       "prompts": {
-        "dataset": "Analyze the {{name}} model ({{ulid}}): explore its fields and metrics, run previews to understand how the data is distributed, and create a dashboard named 'Insights: {{name}}' with 4 to 6 widgets covering the main angles (a time trend if there is a date field, top categories, KPIs for the totals). Finish with a summary of the insights.",
-        "table": "Analyze the {{table}} table of the {{datasource}} connection ({{ulid}}): inspect that table's schema and, if no semantic model covers it yet, create one first. Then run previews to understand how the data is distributed and create a dashboard named 'Insights: {{table}}' with 4 to 6 widgets covering the main angles (a time trend if there is a date field, top categories, KPIs for the totals). Finish with a summary of the insights.",
-        "firstDashboard": "I have no dashboards yet. List the available models and connections, pick the most relevant dataset, and create my first dashboard named 'Insights: <model name>' with 4 to 6 widgets covering the main angles (a time trend if there is a date field, top categories, KPIs for the totals). Finish with a summary of the insights."
+        "dataset": "Analyze the {{name}} model ({{ulid}}): explore its fields and metrics, run previews to understand how the data is distributed, and create a dashboard named 'Insights: {{name}}' with 4 to 6 analyses covering the main angles (a time trend if there is a date field, top categories, KPIs for the totals). Finish with a summary of the insights.",
+        "table": "Analyze the {{table}} table of the {{datasource}} connection ({{ulid}}): inspect that table's schema and, if no semantic model covers it yet, create one first. Then run previews to understand how the data is distributed and create a dashboard named 'Insights: {{table}}' with 4 to 6 analyses covering the main angles (a time trend if there is a date field, top categories, KPIs for the totals). Finish with a summary of the insights.",
+        "firstDashboard": "I have no dashboards yet. List the available models and connections, pick the most relevant dataset, and create my first dashboard named 'Insights: <model name>' with 4 to 6 analyses covering the main angles (a time trend if there is a date field, top categories, KPIs for the totals). Finish with a summary of the insights."
       }
     },
     "account": {
@@ -5666,7 +5694,7 @@
     },
     "types": {
       "dashboard": "Dashboards",
-      "widget": "Widgets",
+      "widget": "Analyses",
       "dataset": "Models",
       "datasource": "Connections",
       "collection": "Collections",
@@ -5696,45 +5724,45 @@
     "purge": {
       "title": "Delete permanently?",
       "description": "“{{name}}” will be erased for good. This cannot be undone.",
-      "cascade": "“{{name}}” will be erased for good, together with the models and widgets that read from this connection. This cannot be undone.",
+      "cascade": "“{{name}}” will be erased for good, together with the models and analyses that read from this connection. This cannot be undone.",
       "confirmLabel": "Type {{name}} to confirm",
       "action": "Delete permanently"
     },
     "impact": {
       "widget": {
-        "published_one": "It is still on the published version of {{count}} dashboard. It can only be erased for good after that dashboard is published again without this widget.",
-        "published_other": "It is still on the published version of {{count}} dashboards. It can only be erased for good after they are published again without this widget.",
-        "reattach": "Restoring brings the widget back to the library — but it has to be added to the dashboard again.",
+        "published_one": "It is still on the published version of {{count}} dashboard. It can only be erased for good after that dashboard is published again without this analysis.",
+        "published_other": "It is still on the published version of {{count}} dashboards. It can only be erased for good after they are published again without this analysis.",
+        "reattach": "Restoring brings the analysis back to the library — but it has to be added to the dashboard again.",
         "returns_one": "It goes straight back to {{count}} dashboard that still references it.",
         "returns_other": "It goes straight back to {{count}} dashboards that still reference it.",
-        "closedReports_one": "There is {{count}} closed report in this widget. It can only be erased for good after that one is deleted: restore it and open “Export all rows”.",
-        "closedReports_other": "There are {{count}} closed reports in this widget. It can only be erased for good after they are deleted: restore it and open “Export all rows”.",
-        "parentTrashed": "This widget is only for a dashboard that is in the trash. Restore the dashboard first.",
+        "closedReports_one": "There is {{count}} closed report in this analysis. It can only be erased for good after that one is deleted: restore it and open “Export all rows”.",
+        "closedReports_other": "There are {{count}} closed reports in this analysis. It can only be erased for good after they are deleted: restore it and open “Export all rows”.",
+        "parentTrashed": "This analysis is only for a dashboard that is in the trash. Restore the dashboard first.",
         "sources_one": "{{count}} saved question reads this one and has no data.",
         "sources_other": "{{count}} saved questions read this one and have no data.",
         "sourcesBack_one": "{{count}} saved question that reads this one works again.",
         "sourcesBack_other": "{{count}} saved questions that read this one work again."
       },
       "dataset": {
-        "widgets_one": "{{count}} widget depends on this model and has no data.",
-        "widgets_other": "{{count}} widgets depend on this model and have no data.",
-        "reenabled_one": "{{count}} widget works again.",
-        "reenabled_other": "{{count}} widgets work again.",
+        "widgets_one": "{{count}} analysis depends on this model and has no data.",
+        "widgets_other": "{{count}} analyses depend on this model and have no data.",
+        "reenabled_one": "{{count}} analysis works again.",
+        "reenabled_other": "{{count}} analyses work again.",
         "sources_one": "{{count}} saved question joins this model and has no data.",
         "sources_other": "{{count}} saved questions join this model and have no data.",
         "sourcesBack_one": "{{count}} saved question that joins this model works again.",
         "sourcesBack_other": "{{count}} saved questions that join this model work again."
       },
       "datasource": {
-        "widgets_one": "{{count}} widget reads from this connection.",
-        "widgets_other": "{{count}} widgets read from this connection.",
+        "widgets_one": "{{count}} analysis reads from this connection.",
+        "widgets_other": "{{count}} analyses read from this connection.",
         "datasets_one": "{{count}} model reads from this connection.",
         "datasets_other": "{{count}} models read from this connection.",
-        "reenabled_one": "{{count}} widget works again.",
-        "reenabled_other": "{{count}} widgets work again.",
+        "reenabled_one": "{{count}} analysis works again.",
+        "reenabled_other": "{{count}} analyses work again.",
         "grantsLost": "The connection was restricted: its access grants were dropped on deletion and have to be set again.",
-        "closedReports_one": "There is {{count}} closed report in the widgets of this connection. It can only be erased for good after that one is deleted: restore it and open “Export all rows”.",
-        "closedReports_other": "There are {{count}} closed reports in the widgets of this connection. It can only be erased for good after they are deleted: restore it and open “Export all rows”."
+        "closedReports_one": "There is {{count}} closed report in the analyses of this connection. It can only be erased for good after that one is deleted: restore it and open “Export all rows”.",
+        "closedReports_other": "There are {{count}} closed reports in the analyses of this connection. It can only be erased for good after they are deleted: restore it and open “Export all rows”."
       },
       "collection": {
         "holds_one": "{{count}} item is still inside. A restricted collection can only be erased for good once it is empty: without it, the item would open to everyone.",
@@ -5745,11 +5773,11 @@
         "uncollected": "The collection comes back empty: what was in it went to the collection around it, or is in none."
       },
       "dashboard": {
-        "trashedWidgets_one": "{{count}} widget of this dashboard is still in the trash.",
-        "trashedWidgets_other": "{{count}} widgets of this dashboard are still in the trash."
+        "trashedWidgets_one": "{{count}} analysis of this dashboard is still in the trash.",
+        "trashedWidgets_other": "{{count}} analyses of this dashboard are still in the trash."
       },
       "alert": {
-        "parentTrashed": "This alert's widget is in the trash. Restore the widget first."
+        "parentTrashed": "This alert's analysis is in the trash. Restore the analysis first."
       },
       "subscription": {
         "parentTrashed": "This digest's dashboard is in the trash. Restore the dashboard first."
@@ -5853,7 +5881,7 @@
       "cache": "Cache",
       "cacheHit": "Served from cache",
       "cacheMiss": "Executed on the database",
-      "widget": "Widget",
+      "widget": "Analysis",
       "statement": "Executed statement",
       "statementHidden": "You are not allowed to see the SQL of this run.",
       "driverMessage": "Database message",
@@ -6287,7 +6315,7 @@
     "noMatches": "No organizations found",
     "searchHelp": "Adjust the search. Only organizations with active authorization appear.",
     "emptyTitle": "No authorized workspaces yet",
-    "emptyHelp": "An administrator must enable Operational monitoring for your membership in Settings → Team. Authorization is separate for each organization, including for administrators.",
+    "emptyHelp": "An administrator must enable monitoring for your membership, in Settings › Team. The authorization is for one organization.",
     "total": "{{count}} authorized organizations",
     "pagination": "Monitoring pages",
     "previous": "Previous",
@@ -6432,7 +6460,9 @@
         "failed": "Review the private rehearsal report, address the cause and repeat verification before relying on this recovery."
       },
       "limits": "This screen reads a report published by the operator. It does not check whether the copy still exists, monitor remote storage, or replace backups of external customer databases. A recent copy and a tested restore are different evidence."
-    }
+    },
+    "emptyHelpAdmin": "Failures of connections, updates, alerts and reports show up here, for the organizations that you follow. Start with this one. Other people are chosen in Settings › Team.",
+    "follow": "Follow this organization"
   },
   "account": {
     "password": {
@@ -6565,7 +6595,7 @@
       "saved": "Rules saved.",
       "passwords": "Only sign in through the company",
       "passwordsHint": "Turns off passwords, passkeys, Google, Microsoft and GitHub for members, who then only sign in with SSO. Owners still sign in with a password, to fix the provider if it stops.",
-      "noSignOn": "Set up SSO first, in Integrations.",
+      "noSignOn": "Set up single sign-on (SSO) first.",
       "ownSession": "You signed in without SSO and would be left out. Sign in through the company and turn it on again.",
       "networks": "Allowed networks",
       "networksHint": "The organization only opens from these addresses, also for API keys and agents (MCP). Embedded dashboards, public links and subscriptions keep working anywhere.",
@@ -6656,7 +6686,7 @@
       "365": "1 year",
       "never": "Never"
     },
-    "groupsHint": "To limit the data it sees, put the key in a group, in Team and access.",
+    "groupsHint": "To limit the data it sees, put the key in a group, in Access groups.",
     "secretTitle": "Copy the key now",
     "secretHint": "It is not shown again: the server only keeps a hash. Put it in your server's configuration, never in the browser or the repository.",
     "secret": "Key",
@@ -6767,7 +6797,7 @@
       "close": "Keep",
       "closeNamed": "Keep {{name}} as it is",
       "name": "Name of the closed report",
-      "hint": "The file is kept as it is, for as long as you want, and does not change when the data does. Whoever sees this widget and may read the same rows finds it here too.",
+      "hint": "The file is kept as it is, for as long as you want, and does not change when the data does. Whoever sees this analysis and may read the same rows finds it here too.",
       "keep": "Keep",
       "title": "Closed reports",
       "by_one": "{{count}} row · closed by {{who}} on {{when}}",
@@ -7268,7 +7298,7 @@
     "keepIn": "Keep in",
     "newSource": "A new data connection",
     "sourceName": "Name of the data connection",
-    "sourceNameHint": "The tables show up under this name when somebody builds a widget.",
+    "sourceNameHint": "The tables show up under this name when somebody builds an analysis.",
     "restricted": "Only for whom I allow",
     "restrictedHint": "Without this, all of the organization can use the tables.",
     "rhythm": "Update",
@@ -7438,7 +7468,7 @@
     "noHistory": "No readings yet.",
     "remove": "Remove",
     "removeNamed": "Remove {{name}}?",
-    "removeHint": "The rows of this account are deleted from here, and the widgets that use them become empty. Nothing changes at the service.",
+    "removeHint": "The rows of this account are deleted from here, and the analyses that use them become empty. Nothing changes at the service.",
     "connections": "Connections",
     "connectionsAll": "The sign-in or key that each service is read with.",
     "connectionsMine": "The ones that you made. Nobody else chooses what is read through them, except for an administrator.",
@@ -8035,7 +8065,7 @@
     "remove": {
       "button": "Stop copying",
       "title": "Stop copying “{{table}}”?",
-      "description": "The copy leaves the lake, and the models and widgets that use it stop working. Your database does not change.",
+      "description": "The copy leaves the lake, and the models and analyses that use it stop working. Your database does not change.",
       "done": "The copy left the lake."
     },
     "edit": {

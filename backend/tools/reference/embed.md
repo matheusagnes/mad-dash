@@ -31,7 +31,7 @@ and tell the person: until there is a filter by customer, every customer would s
 
 ## 2. The key
 
-The person makes it in the studio, in Settings › Integrations › API keys, with the role
+The person makes it in the studio, in Settings › API keys, with the role
 Editor. It goes in the environment of the server as `MAD_DASH_API_KEY`, beside
 `MAD_DASH_URL`, the address of the installation.
 

@@ -3,9 +3,9 @@
         "one": ":count mudança encontrada.",
         "other": ":count mudanças encontradas."
     },
-    ":count widgets": {
-        "one": ":count widget",
-        "other": ":count widgets"
+    ":count analyses": {
+        "one": ":count análise",
+        "other": ":count análises"
     },
     ":file (:size) is over the limit of :limit and was not attached. It is in the dashboard: :url": ":file (:size) passa do limite de :limit e não foi anexado. Está no painel: :url",
     ":name :value, from no data": ":name :value, antes sem dados",
@@ -41,7 +41,7 @@
     "No rows.": "Nenhuma linha.",
     "Open :name": "Abrir o :name",
     "Open the dashboard": "Abrir o painel",
-    "Open the widget": "Abrir o widget",
+    "Open the analysis": "Abrir a análise",
     "Scheduled digest of :link.": "Resumo programado de :link.",
     "See my sessions": "Ver minhas sessões",
     "Showing :shown of :total rows.": "Mostrando :shown de :total linhas.",
@@ -54,8 +54,8 @@
     "The first :shown rows. There are more in the dashboard.": "As primeiras :shown linhas. Há mais no painel.",
     "The link works once, for :minutes minutes. If you did not ask for it, ignore this email: your password stays the same.": "O link funciona uma vez, por :minutes minutos. Se você não pediu, ignore este e-mail: a sua senha continua a mesma.",
     "The published version, on :date.": "A versão publicada, em :date.",
-    "This dashboard has no widgets.": "Este painel não tem widgets.",
-    "This widget could not be shown.": "Não foi possível mostrar este widget.",
+    "This dashboard has no analyses.": "Este painel não tem análises.",
+    "This analysis could not be shown.": "Não foi possível mostrar esta análise.",
     "Two-step sign-in is on": "A verificação em duas etapas está ligada",
     "Two-step sign-in was turned off": "A verificação em duas etapas foi desligada",
     "Unknown device": "Aparelho desconhecido",

@@ -190,6 +190,7 @@ type received struct {
 	ID, Event string
 	By        *struct{ Kind, Name string }
 	Subject   struct{ Kind, ULID, Name, URL string }
+	Customer  *struct{ ULID, Name string }
 	Details   map[string]any
 	header    http.Header
 	body      string

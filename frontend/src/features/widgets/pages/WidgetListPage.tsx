@@ -35,7 +35,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/shared/ui/alert-dialog';
-import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
 import {
@@ -50,8 +49,10 @@ import { EmptyState } from '@/shared/ui/empty-state';
 import { Input } from '@/shared/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
 import { Skeleton } from '@/shared/ui/skeleton';
+import { ChartSketch, hasSketch } from '../components/ChartSketch';
 import { useDeleteWidget, useWidgets } from '../queries';
 import type { WidgetKind, WidgetSummary } from '../types';
+import { VIZ_REGISTRY } from '../viz-registry';
 
 export function KindChooserDialog({
   open,
@@ -160,6 +161,22 @@ export function KindChooserDialog({
   );
 }
 
+/** What an analysis looks like, before its name. */
+function Picture({ type }: { type: string }) {
+  const Icon = VIZ_REGISTRY.find((viz) => viz.id === type)?.icon ?? ChartColumn;
+  return (
+    <span className="relative flex shrink-0 items-center justify-center rounded-md bg-primary/5">
+      {hasSketch(type) ? (
+        <ChartSketch type={type} />
+      ) : (
+        <span className="flex h-12 w-[72px] items-center justify-center text-primary">
+          <Icon aria-hidden className="h-7 w-7" />
+        </span>
+      )}
+    </span>
+  );
+}
+
 function WidgetCard({
   widget,
   canEdit,
@@ -171,6 +188,14 @@ function WidgetCard({
 }) {
   const { t } = useTranslation('builder');
   const { t: tCommon } = useTranslation('common');
+  const chart = widget.chart ?? '';
+  const name = t([chart === 'pivot' ? 'kinds.pivot' : `viz.${chart}`, `kinds.${widget.kind}`]);
+  const from =
+    widget.kind === 'sql'
+      ? widget.dataSource && t('list.fromSql', { source: widget.dataSource.name })
+      : widget.dataset
+        ? t('list.fromModel', { model: widget.dataset.name })
+        : widget.dataSource?.name;
   return (
     <Card className="group relative min-w-0 transition-shadow hover:shadow-md">
       <Link
@@ -178,17 +203,19 @@ function WidgetCard({
         className="absolute inset-0"
         aria-label={widget.name}
       />
-      <CardHeader className="flex flex-row items-start justify-between gap-2 space-y-0 pb-2">
-        <CardTitle className="min-w-0 flex-1 break-words text-base">{widget.name}</CardTitle>
-        <Badge variant="secondary" className="shrink-0">
-          {t(`kinds.${widget.kind}`)}
-        </Badge>
+      <CardHeader className="flex flex-row items-start gap-3 space-y-0 pb-3">
+        <Picture type={chart} />
+        <div className="min-w-0 flex-1">
+          <CardTitle as="h2" className="break-words text-base leading-snug">
+            {widget.name}
+          </CardTitle>
+          <p className="mt-1 truncate text-xs text-muted-foreground">
+            {name}
+            {from && ` · ${from}`}
+          </p>
+        </div>
       </CardHeader>
       <CardContent className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-        <span className="flex min-w-0 basis-full items-center gap-1">
-          <Database aria-hidden className="h-3 w-3 shrink-0" />
-          <span className="truncate">{widget.dataSource?.name ?? '—'}</span>
-        </span>
         {widget.collection && (
           <span className="flex min-w-0 items-center gap-1">
             <span
@@ -202,24 +229,14 @@ function WidgetCard({
         {widget.unreadable && (
           <span className="basis-full text-destructive">{tCommon('unreadable')}</span>
         )}
-        <LineageBadge type="widget" ulid={widget.ulid} />
+        <LineageBadge type="widget" ulid={widget.ulid} className="relative z-10" />
+        <span className="ml-auto" />
         <FavoriteStar
           type="widget"
           ulid={widget.ulid}
           name={widget.name}
           favorite={Boolean(widget.favorite)}
         />
-        {canEdit && (
-          <MoveToCollectionMenu
-            kind="widgets"
-            ulid={widget.ulid}
-            name={widget.name}
-            current={widget.collection}
-            label={tCommon('actions')}
-          >
-            <GovernanceMenuItems type="widget" ulid={widget.ulid} pinned={Boolean(widget.pinned)} />
-          </MoveToCollectionMenu>
-        )}
         {canEdit && (
           <Button
             variant="ghost"
@@ -233,6 +250,17 @@ function WidgetCard({
           >
             <Trash2 aria-hidden className="h-3.5 w-3.5" />
           </Button>
+        )}
+        {canEdit && (
+          <MoveToCollectionMenu
+            kind="widgets"
+            ulid={widget.ulid}
+            name={widget.name}
+            current={widget.collection}
+            label={tCommon('actions')}
+          >
+            <GovernanceMenuItems type="widget" ulid={widget.ulid} pinned={Boolean(widget.pinned)} />
+          </MoveToCollectionMenu>
         )}
       </CardContent>
     </Card>

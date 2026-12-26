@@ -272,7 +272,7 @@ export function DashboardListPage() {
             sampleDashboard === null ? (
               canEdit && (
                 <Button variant="ghost" asChild>
-                  <Link to="/primeiros-passos">
+                  <Link to="/getting-started">
                     <Rocket className="h-4 w-4" /> {tOnboarding('nav')}
                   </Link>
                 </Button>

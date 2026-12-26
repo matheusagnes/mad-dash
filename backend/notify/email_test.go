@@ -54,12 +54,12 @@ func TestEmailsAreInTheLanguageOfTheirReader(t *testing.T) {
 		{"pt_BR", "Notificação de teste do mad-dash", check, []string{"Se você está lendo isto", "25/12/2026 18:57 UTC", `lang="pt-BR"`}},
 		{"es", "Notificación de prueba de mad-dash", check, []string{"Si puedes leer esto", `lang="es"`}},
 		{"pt_BR", "Alerta: Sales <!channel> & co -31,5% < -20% (14/07/2026: 300 → 21/07/2026: 205,5)", alert(t), []string{
-			"Sales &lt;!channel&gt; &amp; co chegou a -31,5%", "variação em relação ao período anterior", "R$\u00a01.234,50", "Mostrando 2 de 3 linhas.", "Abrir o widget",
+			"Sales &lt;!channel&gt; &amp; co chegou a -31,5%", "variação em relação ao período anterior", "R$\u00a01.234,50", "Mostrando 2 de 3 linhas.", "Abrir a análise",
 		}},
 		{"pt_BR", "Vendas Bcc: x@x.com — 4 mudanças encontradas.", report, []string{
 			"Diário · vendas: 2 períodos sem dados, o último em 21/07/2026", "Diário · vendas: 1.500 &gt; 1.000 no momento deste resumo",
 			"quando o habitual é 1.000", "para esse dia da semana é 1.000", "Diário · vendas por Região: Sul -95 (66,7% da variação), Norte 50, antes sem dados, Leste sem dados, antes 20",
-			"Caiu &lt;i&gt;muito&lt;/i&gt;", "Um modelo de IA escreveu", "Países &lt;b&gt;", "1.234,50", "Mostrando 1 de 1.200 linhas", "Não foi possível mostrar este widget.", "Nenhuma linha.",
+			"Caiu &lt;i&gt;muito&lt;/i&gt;", "Um modelo de IA escreveu", "Países &lt;b&gt;", "1.234,50", "Mostrando 1 de 1.200 linhas", "Não foi possível mostrar esta análise.", "Nenhuma linha.",
 			"vendas.csv", "vendas.xlsx (6 MB) passa do limite de 5 MB", "Os arquivos não têm todas as linhas de: Países",
 		}},
 	} {

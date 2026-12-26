@@ -51,7 +51,7 @@ func (w writer) slack(m Message) slackMessage {
 	var header, intro, button string
 	switch m.Kind {
 	case Alert:
-		header, button = "🚨 "+line(m.Title), w.text("Open the widget")
+		header, button = "🚨 "+line(m.Title), w.text("Open the analysis")
 		intro = w.text("Alert on :link: :condition", "link", link, "condition", "*"+escape(w.condition(*m.Condition), 500)+"*")
 	case Insights:
 		header, button = "🔎 "+line(m.Title), w.text("Open the dashboard")
@@ -115,7 +115,7 @@ func (w writer) slack(m Message) slackMessage {
 	if c := m.Condition; c != nil {
 		about = "`" + escape(strings.ReplaceAll(line(w.watched(c.Rule)), "`", "'"), 300) + "` (" + w.aggregation(c.Rule.Aggregation) + ")  ·  " + about
 	} else if len(m.Tables) > 0 {
-		about = lang.Choice(w.ctx, len(m.Tables), ":count widget", ":count widgets") + "  ·  " + about
+		about = lang.Choice(w.ctx, len(m.Tables), ":count analysis", ":count analyses") + "  ·  " + about
 	}
 	blocks = append(blocks, small(about))
 	if m.URL != "" {
