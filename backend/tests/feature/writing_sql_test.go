@@ -114,6 +114,12 @@ func TestTheResultOfSQLIsExplored(t *testing.T) {
 	contains(t, reader.PostJSON(widgets+"/preview", asks).AssertOK().Body, `south`)
 	query["measures"], query["metrics"] = []any{map[string]any{"name": "sum_many", "agg": "sum", "field": "many"}}, []string{"sum_many"}
 	reader.PostJSON(widgets+"/preview", asks).AssertOK()
+	// The SELECT may read a model by a name.
+	citingModel := ulidOf(t, r.owner.PostJSON(widgets, r.sql("Bosses", citing("SELECT boss FROM :bosses", []any{map[string]any{"name": "bosses", "model": r.regions.ULID}},
+		map[string]any{"columns": []any{map[string]any{"name": "boss", "type": "string"}}}))).AssertStatus(http.StatusCreated).Body)
+	contains(t, reader.PostJSON(widgets+"/preview", map[string]any{"kind": "model", "dataSourceUlid": r.source.ULID, "spec": map[string]any{
+		"display": map[string]any{"type": "table"}, "query": map[string]any{"source": map[string]any{"widget": citingModel}, "dimensions": []string{"boss"}},
+	}}).AssertOK().Body, "Nina")
 	r.restrict()
 	r.owner.PatchJSON(widgets+"/"+card, map[string]any{"collectionUlid": r.collection}).AssertOK()
 	refused(t, reader.PostJSON(widgets+"/preview", asks), http.StatusForbidden, "auth.forbidden")
