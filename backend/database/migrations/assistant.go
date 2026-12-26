@@ -16,7 +16,9 @@ func assistantTables(ctx context.Context) error {
 			table.String("provider").Length(32)
 			table.Text("encrypted_key").Nullable()
 			table.String("key_suffix").Length(8).Default("")
-			table.String("default_model").Length(120).Nullable()
+			table.String("default_model").Length(200).Nullable()
+			table.String("small_model").Length(200).Nullable()
+			table.String("place").Length(300).Default("")
 			table.Timestamps()
 
 			table.Unique("user_id", "provider")
@@ -27,7 +29,9 @@ func assistantTables(ctx context.Context) error {
 			table.String("provider").Length(32)
 			table.Text("encrypted_key").Nullable()
 			table.String("key_suffix").Length(8).Default("")
-			table.String("default_model").Length(120).Nullable()
+			table.String("default_model").Length(200).Nullable()
+			table.String("small_model").Length(200).Nullable()
+			table.String("place").Length(300).Default("")
 			table.ForeignID("updated_by").Nullable().References("users").NullOnDelete()
 			table.Timestamps()
 
@@ -44,6 +48,18 @@ func assistantTables(ctx context.Context) error {
 			table.Timestamps()
 
 			table.Unique("organization_id", "period", "surface")
+		}},
+		table{"ai_member_usage", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.ForeignID("user_id").Constrained().CascadeOnDelete()
+			table.String("period").Length(7)
+			table.Integer("questions").Default(0)
+			table.BigInteger("input_tokens").Default(0)
+			table.BigInteger("output_tokens").Default(0)
+			table.Timestamps()
+
+			table.Unique("organization_id", "period", "user_id")
 		}},
 		table{"agent_conversations", func(table *schema.Blueprint) {
 			table.String("id").Length(36).Primary()
@@ -65,6 +81,8 @@ func assistantTables(ctx context.Context) error {
 			table.Text("usage")
 			table.Text("meta")
 			table.Text("approval_state").Nullable()
+			table.String("rating").Length(8).Nullable()
+			table.String("remark").Length(1000).Nullable()
 			table.Timestamps()
 		}},
 		table{"mcp_access_tokens", func(table *schema.Blueprint) {

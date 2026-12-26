@@ -81,6 +81,7 @@ const (
 	ExportNoPDF                   = "export.no_pdf"
 	ExportOutdated                = "export.outdated"
 	DownloadForbidden             = "download.forbidden"
+	AILimitReached                = "ai.limit_reached"
 	AIEmbedLimitReached           = "ai.embed_limit_reached"
 	InternalError                 = "internal.error"
 	InternalUnexpected            = "internal.unexpected"

@@ -20,20 +20,25 @@ type AccessGroup struct {
 	Description    *string `json:"-"`
 	// BlocksDownloads keeps its people from taking results out in a file, whatever their
 	// other groups say.
-	BlocksDownloads bool      `json:"-"`
-	CreatedAt       time.Time `json:"-"`
-	UpdatedAt       time.Time `json:"-"`
+	BlocksDownloads bool `json:"-"`
+	// AssistantMonthly is how many questions each of its people may ask the assistant in a month,
+	// or nil when the group does not say.
+	AssistantMonthly *int64    `json:"-"`
+	CreatedAt        time.Time `json:"-"`
+	UpdatedAt        time.Time `json:"-"`
 
 	Members []User `json:"-" model:"belongs_to_many,table=access_group_members,parent_column=access_group_id,related_column=user_id"`
 }
 
 // AccessGroupSummary is what the API shows of a group.
 type AccessGroupSummary struct {
-	ULID        string        `json:"ulid"`
-	Name        string        `json:"name"`
-	Description *string       `json:"description"`
-	Downloads   bool          `json:"downloads"`
-	Members     []GroupMember `json:"members"`
+	ULID        string  `json:"ulid"`
+	Name        string  `json:"name"`
+	Description *string `json:"description"`
+	Downloads   bool    `json:"downloads"`
+	// AssistantMonthly is null when the group does not limit the questions to the assistant.
+	AssistantMonthly *int64        `json:"assistantMonthly"`
+	Members          []GroupMember `json:"members"`
 }
 
 type GroupMember struct {
@@ -50,7 +55,7 @@ func (g *AccessGroup) Summary() AccessGroupSummary {
 	}
 	slices.SortStableFunc(members, func(a, b GroupMember) int { return cmp.Compare(a.Name, b.Name) })
 
-	return AccessGroupSummary{g.ULID, g.Name, g.Description, !g.BlocksDownloads, members}
+	return AccessGroupSummary{g.ULID, g.Name, g.Description, !g.BlocksDownloads, g.AssistantMonthly, members}
 }
 
 func (g *AccessGroup) SetOrganization(id int64) { g.OrganizationID = id }

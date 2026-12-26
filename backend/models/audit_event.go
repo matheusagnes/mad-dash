@@ -50,6 +50,9 @@ const (
 	ThemeChanged AuditAction = "theme_changed"
 	ThemeDeleted AuditAction = "theme_deleted"
 
+	AssistantChanged AuditAction = "assistant_changed"
+	ConversationRead AuditAction = "conversation_read"
+
 	KeyCreated AuditAction = "key_created"
 	KeyChanged AuditAction = "key_changed"
 	KeyRevoked AuditAction = "key_revoked"
@@ -62,6 +65,7 @@ var AuditActions = []AuditAction{
 	MemberInvited, InviteCancelled, MemberAdded, MemberRole, MemberRemoved, MemberAttributed, MemberMonitoring, SessionsEnded, FactorWasReset,
 	GroupCreated, GroupChanged, GroupDeleted, AccessChanged, DataRulesChanged, ProtectionChanged, SignInRulesChanged, SignOnChanged,
 	BrandChanged, ThemeCreated, ThemeChanged, ThemeDeleted,
+	AssistantChanged, ConversationRead,
 	KeyCreated, KeyChanged, KeyRevoked,
 }
 

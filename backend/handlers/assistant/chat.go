@@ -1,6 +1,7 @@
 package assistant
 
 import (
+	"errors"
 	"net/http"
 
 	"go.laravel.com/web"
@@ -8,8 +9,9 @@ import (
 	"app/aikeys"
 	"app/api"
 	"app/conversations"
+	"app/engine/failure"
+	"app/engine/llm"
 	"app/input"
-	"app/models"
 )
 
 // conversationHeader tells the studio which conversation a first message began.
@@ -37,17 +39,16 @@ func Chat(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	chosen, err := aikeys.Personal(r, r.User[models.User]().ID, data.String("provider"), data.String("model"))
+	chosen, err := aikeys.ForMember(r, data.String("provider"), data.String("model"))
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	turn := &conversations.Turn{Chosen: chosen}
 	id := data.String("conversationId")
-	message := data.String("message")
-	switch {
-	case data.Has("decisions"):
-		decisions := decisionsOf(data)
+	turn := &conversations.Turn{Chosen: chosen, Reserved: aikeys.Continue(r, aikeys.Studio)}
+	var decisions map[string]conversations.Decision
+	if data.Has("decisions") {
+		decisions = decisionsOf(data)
 		if len(decisions) == 0 {
 			return web.Fail(api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "No usable approval decisions were sent.",
 				map[string]string{"field": "decisions"}))
@@ -56,34 +57,60 @@ func Chat(r *web.Request) *web.Response {
 			return web.Fail(api.Fail(http.StatusNotFound, api.AIConversationNotFound,
 				"Approval decisions must be sent with the conversationId they belong to."))
 		}
+	}
+	if id != "" {
 		if turn.Conversation, err = conversations.Find(r, id); err != nil {
 			return web.Fail(err)
 		}
-		turn.Decided, err = conversations.Decide(r, turn.Conversation, decisions)
-	case id != "":
-		if turn.Conversation, err = conversations.Find(r, id); err != nil {
-			return web.Fail(err)
-		}
-		err = conversations.Ask(r, turn.Conversation, message)
-	default:
-		if turn.Conversation, err = conversations.Start(r, message); err != nil {
-			return web.Fail(err)
-		}
-		err = conversations.Ask(r, turn.Conversation, message)
 	}
-	if err != nil {
-		return web.Fail(err)
+	if decisions == nil {
+		// What a person decides goes on with a question that was counted.
+		if turn.Reserved, err = aikeys.Reserve(r, aikeys.Studio); err != nil {
+			return web.Fail(limited(err))
+		}
 	}
-	turn.Page, err = conversations.PageOf(r, data.String("context.route"), data.String("context.dashboardUlid"),
-		data.String("context.datasetUlid"), data.String("context.widgetUlid"))
-	if err != nil {
-		return web.Fail(err)
+	if err := prepare(r, turn, data, decisions); err != nil {
+		return web.Fail(errors.Join(err, turn.Reserved.Settle(r, llm.Usage{}, false)))
 	}
 
 	return stream(r, turn).WithHeader(conversationHeader, turn.Conversation.ID).
 		WithHeader("Access-Control-Expose-Headers", conversationHeader).
 		WithHeader("Cache-Control", "no-cache, no-transform, private").
 		WithHeader("X-Accel-Buffering", "no") // a proxy would keep the text to itself
+}
+
+// limited tells who asks which of the limits ended.
+func limited(err error) error {
+	over, ok := errors.AsType[*aikeys.Exhausted](err)
+	if !ok {
+		return err
+	}
+
+	return api.Fail(http.StatusTooManyRequests, api.AILimitReached, "The questions of this month are used up.",
+		failure.Details("limit", over.Quota.Limit, "period", over.Period, "whose", over.Whose))
+}
+
+// prepare stores what the person said.
+func prepare(r *web.Request, turn *conversations.Turn, data input.Data, decisions map[string]conversations.Decision) (err error) {
+	message := data.String("message")
+	switch {
+	case decisions != nil:
+		turn.Decided, err = conversations.Decide(r, turn.Conversation, decisions)
+	case turn.Conversation == nil:
+		turn.Opening = message
+		if turn.Conversation, err = conversations.Start(r, message); err == nil {
+			err = conversations.Ask(r, turn.Conversation, message)
+		}
+	default:
+		err = conversations.Ask(r, turn.Conversation, message)
+	}
+	if err != nil {
+		return err
+	}
+	turn.Page, err = conversations.PageOf(r, data.String("context.route"), data.String("context.dashboardUlid"),
+		data.String("context.datasetUlid"), data.String("context.widgetUlid"))
+
+	return err
 }
 
 func stream(r *web.Request, turn *conversations.Turn) *web.Response {
@@ -101,6 +128,7 @@ func stream(r *web.Request, turn *conversations.Turn) *web.Response {
 		if err := turn.Emit(conversations.Frame{Type: "finish"}); err != nil {
 			return err
 		}
+		turn.Name(r)
 
 		return send(web.Event{OmitName: true, Data: "[DONE]"})
 	}}.Response()

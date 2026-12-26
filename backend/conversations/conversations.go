@@ -30,10 +30,14 @@ func Mine(ctx context.Context) *model.Builder[models.Conversation] {
 func Find(ctx context.Context, id string) (*models.Conversation, error) {
 	found, err := Mine(ctx).WhereEq("id", id).First(ctx)
 	if db.IsNotFound(err) {
-		return nil, api.Fail(http.StatusNotFound, api.AIConversationNotFound, "Conversation not found.", map[string]string{"conversationId": id})
+		return nil, NotFound(id)
 	}
 
 	return &found, err
+}
+
+func NotFound(id string) error {
+	return api.Fail(http.StatusNotFound, api.AIConversationNotFound, "Conversation not found.", map[string]string{"conversationId": id})
 }
 
 // Start makes one that has the first message for a title.

@@ -47,6 +47,8 @@ type shown struct {
 	// Brand and Look are left out when the organization chose nothing.
 	Brand *models.BrandSummary `json:"brand,omitzero"`
 	Look  *look.Look           `json:"look,omitzero"`
+	// Assistant is who answers the questions, where they can be asked and it has a face.
+	Assistant models.AssistantFace `json:"assistant,omitzero"`
 }
 
 // Dashboard is what the page needs before it asks for each card.
@@ -101,6 +103,10 @@ func Dashboard(r *web.Request) *web.Response {
 		if answer.Filters, err = document.Shown(reached, access); err != nil {
 			return web.Fail(err)
 		}
+	}
+	if meta.AI {
+		of := tenant.Organization(r).Assistant()
+		answer.Assistant = of.Face()
 	}
 	usage.Viewed(r, visit.Dashboard, visit.Reader)
 	audit.Viewed(r, audit.OfDashboard(visit.Dashboard), visit.Credential())

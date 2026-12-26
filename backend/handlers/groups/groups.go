@@ -102,6 +102,7 @@ func save(r *web.Request, g *models.AccessGroup) error {
 		input.F("name", "required|string|max:160", tenant.Unique(r, "access_groups", "name", except)),
 		input.F("description", "nullable|string|max:1000"),
 		input.F("downloads", "sometimes|boolean"),
+		input.F("assistantMonthly", "sometimes|nullable|integer|min:0|max:1000000"),
 		input.F("userIds", "present|array|max:1000"),
 		input.F("userIds.*", "required|string|size:26|distinct"),
 	)
@@ -112,6 +113,10 @@ func save(r *web.Request, g *models.AccessGroup) error {
 	if data.Has("downloads") {
 		blocks = !data.Bool("downloads")
 	}
+	questions := g.AssistantMonthly
+	if data.Has("assistantMonthly") {
+		questions = data.IntOrNil("assistantMonthly")
+	}
 
 	return db.Transaction(r, func(ctx context.Context) error {
 		members, err := permissions.Members(ctx, data.Strings("userIds"))
@@ -121,10 +126,10 @@ func save(r *web.Request, g *models.AccessGroup) error {
 		action := models.GroupChanged
 		if g.ID == 0 {
 			action = models.GroupCreated
-			g.Name, g.Description, g.BlocksDownloads = name, description, blocks
+			g.Name, g.Description, g.BlocksDownloads, g.AssistantMonthly = name, description, blocks, questions
 			err = tenant.Create(ctx, g)
-		} else if g.Name != name || !same(g.Description, description) || g.BlocksDownloads != blocks {
-			err = model.Update(ctx, g, db.Values{"name": name, "description": description, "blocks_downloads": blocks})
+		} else if g.Name != name || !same(g.Description, description) || g.BlocksDownloads != blocks || !same(g.AssistantMonthly, questions) {
+			err = model.Update(ctx, g, db.Values{"name": name, "description": description, "blocks_downloads": blocks, "assistant_monthly": questions})
 		}
 		if err != nil {
 			return err
@@ -142,8 +147,13 @@ func save(r *web.Request, g *models.AccessGroup) error {
 			return err
 		}
 
-		return audit.Record(ctx, action, audit.OfGroup(g), audit.Details{"members": len(members), "downloads": !blocks})
+		details := audit.Details{"members": len(members), "downloads": !blocks}
+		if questions != nil {
+			details["questions"] = *questions
+		}
+
+		return audit.Record(ctx, action, audit.OfGroup(g), details)
 	})
 }
 
-func same(a, b *string) bool { return a == b || a != nil && b != nil && *a == *b }
+func same[T comparable](a, b *T) bool { return a == b || a != nil && b != nil && *a == *b }

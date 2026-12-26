@@ -70,9 +70,10 @@ func (a *answer) Write(text []byte) (int, error) {
 // server is what one token can use, for one request.
 func server(r *web.Request) *mcp.Server {
 	token := access.AgentToken(r)
+	of := tenant.Organization(r).Assistant()
 
 	s := mcp.NewServer(&mcp.Implementation{Name: "mad-dash", Version: "1.0.0"}, &mcp.ServerOptions{
-		Instructions: tools.Instructions(),
+		Instructions: of.Guide(tools.Instructions(), of.Instructions),
 		Capabilities: &mcp.ServerCapabilities{
 			Tools: &mcp.ToolCapabilities{}, Resources: &mcp.ResourceCapabilities{}, Prompts: &mcp.PromptCapabilities{},
 		},

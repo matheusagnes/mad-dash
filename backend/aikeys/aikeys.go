@@ -6,8 +6,11 @@ package aikeys
 import (
 	"cmp"
 	"context"
+	"errors"
 	"log/slog"
 	"net/http"
+	"net/url"
+	"slices"
 
 	"go.laravel.com/crypt"
 	"go.laravel.com/date"
@@ -26,6 +29,8 @@ import (
 type Chosen struct {
 	Provider   *llm.Provider
 	Key, Model string
+	// Small is the model for simple work, or empty for the same one.
+	Small string
 }
 
 // Question starts one to the model.
@@ -33,16 +38,36 @@ func (c *Chosen) Question() llm.Question {
 	return llm.Question{Provider: c.Provider, Key: c.Key, Model: c.Model}
 }
 
-// Personal is the account of a person. Provider and model are the ones they asked for, or
-// empty for the ones they left chosen.
+// Simple starts one that needs no great model: to give a name, or to put in words what is
+// already known.
+func (c *Chosen) Simple() llm.Question {
+	question := c.Question()
+	question.Model = cmp.Or(c.Small, c.Model)
+
+	return question
+}
+
+// ForMember is what somebody asks with in the studio: their own account, or else the one of the
+// organization, when it shares it. Provider and model are the ones they asked for, or empty for
+// the ones they left chosen. With the account of the organization they choose nothing.
+func ForMember(ctx context.Context, provider, name string) (*Chosen, error) {
+	chosen, err := Personal(ctx, tenant.UserID(ctx), provider, name)
+	if missing, ok := errors.AsType[*api.Error](err); !ok || missing.Code != api.AIKeyRequired || !tenant.Organization(ctx).Assistant().SharesKey {
+		return chosen, err
+	}
+	shared, failed := OfOrganization(ctx)
+	if failed != nil || shared != nil {
+		return shared, failed
+	}
+
+	return nil, err
+}
+
+// Personal is the account of a person.
 func Personal(ctx context.Context, userID int64, provider, name string) (*Chosen, error) {
-	rows, err := personal(userID).Get(ctx)
+	found, err := ofPerson(ctx, userID)
 	if err != nil {
 		return nil, err
-	}
-	found := make([]models.ModelKey, len(rows))
-	for i := range rows {
-		found[i] = rows[i].ModelKey
 	}
 	chosen := choose(ctx, found, provider)
 	if chosen == nil {
@@ -55,21 +80,40 @@ func Personal(ctx context.Context, userID int64, provider, name string) (*Chosen
 	return chosen, nil
 }
 
-// OfOrganization is the account of the current organization, or nil when it has none.
-func OfOrganization(ctx context.Context) (*Chosen, error) {
-	rows, err := tenant.Query[models.OrganizationModelKey](ctx).Get(ctx)
-	if err != nil {
-		return nil, err
-	}
+func ofPerson(ctx context.Context, userID int64) ([]models.ModelKey, error) {
+	rows, err := personal(userID).Get(ctx)
 	found := make([]models.ModelKey, len(rows))
 	for i := range rows {
 		found[i] = rows[i].ModelKey
 	}
 
-	return choose(ctx, found, ""), nil
+	return found, err
 }
 
-// choose takes the first provider with a key that opens.
+func ofOrganization(ctx context.Context) ([]models.ModelKey, error) {
+	rows, err := tenant.Query[models.OrganizationModelKey](ctx).Get(ctx)
+	found := make([]models.ModelKey, len(rows))
+	for i := range rows {
+		found[i] = rows[i].ModelKey
+	}
+
+	return found, err
+}
+
+// OfOrganization is the account of the current organization, or nil when it has none.
+func OfOrganization(ctx context.Context) (*Chosen, error) { return OrganizationAt(ctx, "") }
+
+// OrganizationAt is its account at one provider, or nil.
+func OrganizationAt(ctx context.Context, provider string) (*Chosen, error) {
+	found, err := ofOrganization(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	return choose(ctx, found, provider), nil
+}
+
+// choose takes the first provider with an account that opens.
 func choose(ctx context.Context, rows []models.ModelKey, only string) *Chosen {
 	in := services.From(ctx)
 	for i := range in.Providers {
@@ -81,14 +125,28 @@ func choose(ctx context.Context, rows []models.ModelKey, only string) *Chosen {
 			if row.Provider != provider.Name {
 				continue
 			}
-			if key := open(ctx, &row); key != "" {
-				name := in.Settings.AI.Model
-				if row.DefaultModel != nil && *row.DefaultModel != "" {
-					name = *row.DefaultModel
-				}
-
-				return &Chosen{provider, key, provider.Fitting(name)}
+			there, ok := provider.At(row.Place)
+			if !ok {
+				continue
 			}
+			key := open(ctx, &row)
+			if key == "" && (!provider.Keyless || row.EncryptedKey != nil) {
+				continue
+			}
+			name := ""
+			if provider.Name == in.Settings.AI.Provider || provider.Name == llm.OpenRouter {
+				name = in.Settings.AI.Model
+			}
+			chosen := &Chosen{Provider: there, Key: key}
+			if row.DefaultModel != nil && *row.DefaultModel != "" {
+				name = *row.DefaultModel
+			}
+			if row.SmallModel != nil {
+				chosen.Small = *row.SmallModel
+			}
+			chosen.Model = provider.Fitting(name)
+
+			return chosen
 		}
 	}
 
@@ -140,12 +198,18 @@ func Names(ctx context.Context) []string {
 // Change is what somebody typed. Nil stays as it is.
 type Change struct {
 	Key *string
-	// Model is empty to choose none.
-	Model *string
+	// Model and Small are empty to choose none.
+	Model, Small *string
+	// Place moves the account. The key stays behind: whoever may change the place would get it
+	// sent to a server of theirs.
+	Place *string
 }
 
-func (c Change) values(ctx context.Context) (db.Values, error) {
+func (c Change) values(ctx context.Context, before *models.ModelKey) (db.Values, error) {
 	values := db.Values{"updated_at": date.Now(ctx)}
+	if c.Place != nil && *c.Place != before.Place {
+		values["place"], values["encrypted_key"], values["key_suffix"] = *c.Place, nil, ""
+	}
 	if c.Key != nil {
 		sealed, err := crypt.EncryptString(ctx, *c.Key)
 		if err != nil {
@@ -153,14 +217,48 @@ func (c Change) values(ctx context.Context) (db.Values, error) {
 		}
 		values["encrypted_key"], values["key_suffix"] = sealed, (*c.Key)[max(0, len(*c.Key)-4):]
 	}
-	if c.Model != nil {
-		values["default_model"] = nil
-		if *c.Model != "" {
-			values["default_model"] = *c.Model
+	for column, name := range map[string]*string{"default_model": c.Model, "small_model": c.Small} {
+		if name != nil {
+			values[column] = nil
+			if *name != "" {
+				values[column] = *name
+			}
 		}
 	}
 
 	return values, nil
+}
+
+// Check refuses a place that the provider cannot be at, or that this server may not reach.
+func (c Change) Check(ctx context.Context, provider *llm.Provider) error {
+	if c.Place == nil {
+		return nil
+	}
+	there, ok := provider.At(*c.Place)
+	if !ok {
+		return api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "The provider cannot be there.", map[string][]string{"place": {string(provider.Place)}})
+	}
+	if provider.Place != llm.Site {
+		return nil
+	}
+	site, err := url.Parse(there.Address)
+	if err != nil {
+		return err
+	}
+	if services.From(ctx).Guard.CheckHost(ctx, site.Hostname()) != nil {
+		return api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "The address is private or reserved, and this installation does not call those.",
+			map[string][]string{"place": {"private"}})
+	}
+
+	return nil
+}
+
+func in(rows []models.ModelKey, provider string) *models.ModelKey {
+	if i := slices.IndexFunc(rows, func(k models.ModelKey) bool { return k.Provider == provider }); i >= 0 {
+		return &rows[i]
+	}
+
+	return &models.ModelKey{}
 }
 
 func save(ctx context.Context, table, owner string, id int64, provider string, values db.Values) error {
@@ -177,21 +275,32 @@ func personal(userID int64) *model.Builder[models.PersonalModelKey] {
 	return model.Query[models.PersonalModelKey]().WhereEq("user_id", userID)
 }
 
-func SavePersonal(ctx context.Context, userID int64, provider string, change Change) (models.ModelKeySummary, error) {
-	values, err := change.values(ctx)
+func SavePersonal(ctx context.Context, userID int64, provider string, change Change) (Account, error) {
+	before, err := ofPerson(ctx, userID)
+	if err != nil {
+		return Account{}, err
+	}
+	values, err := change.values(ctx, in(before, provider))
 	if err == nil {
 		err = save(ctx, "user_llm_keys", "user_id", userID, provider, values)
 	}
 	if err != nil {
-		return models.ModelKeySummary{}, err
+		return Account{}, err
 	}
-	row, err := personal(userID).WhereEq("provider", provider).First(ctx)
+	all, err := PersonalAccounts(ctx, userID)
+	if err != nil {
+		return Account{}, err
+	}
 
-	return row.Summary(), err
+	return all[slices.IndexFunc(all, func(a Account) bool { return a.Provider == provider })], nil
 }
 
 func SaveOrganization(ctx context.Context, provider string, change Change) error {
-	values, err := change.values(ctx)
+	before, err := ofOrganization(ctx)
+	if err != nil {
+		return err
+	}
+	values, err := change.values(ctx, in(before, provider))
 	if err != nil {
 		return err
 	}
@@ -212,41 +321,53 @@ func ForgetOrganization(ctx context.Context, provider string) error {
 	return err
 }
 
-// PersonalSummaries has every provider, also the ones without a key.
-func PersonalSummaries(ctx context.Context, userID int64) ([]models.ModelKeySummary, error) {
-	rows, err := personal(userID).Get(ctx)
+// Account is what somebody may know of one, and of what its provider asks for.
+type Account struct {
+	models.ModelKeySummary
+	// Asks is what to type about where the account is, or empty.
+	Asks llm.Place `json:"asks"`
+	// Keyless is for a server that may work without a key.
+	Keyless bool `json:"keyless"`
+	// Lists is false when the name of the model has to be typed.
+	Lists bool `json:"listsModels"`
+	// Ready tells whether it can be asked.
+	Ready bool `json:"ready"`
+}
+
+// PersonalAccounts has every provider, also the ones without an account.
+func PersonalAccounts(ctx context.Context, userID int64) ([]Account, error) {
+	rows, err := ofPerson(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
-	stored := map[string]models.ModelKeySummary{}
-	for i := range rows {
-		stored[rows[i].Provider] = rows[i].Summary()
-	}
 
-	return summaries(ctx, stored), nil
+	return accounts(ctx, rows), nil
 }
 
-func OrganizationSummaries(ctx context.Context) ([]models.ModelKeySummary, error) {
-	rows, err := tenant.Query[models.OrganizationModelKey](ctx).Get(ctx)
+func OrganizationAccounts(ctx context.Context) ([]Account, error) {
+	rows, err := ofOrganization(ctx)
 	if err != nil {
 		return nil, err
 	}
-	stored := map[string]models.ModelKeySummary{}
-	for i := range rows {
-		stored[rows[i].Provider] = rows[i].Summary()
-	}
 
-	return summaries(ctx, stored), nil
+	return accounts(ctx, rows), nil
 }
 
-func summaries(ctx context.Context, stored map[string]models.ModelKeySummary) []models.ModelKeySummary {
-	var all []models.ModelKeySummary
-	for _, name := range Names(ctx) {
-		summary, ok := stored[name]
-		if !ok {
-			summary = models.ModelKeySummary{Provider: name}
+func accounts(ctx context.Context, rows []models.ModelKey) []Account {
+	providers := services.From(ctx).Providers
+	all := make([]Account, len(providers))
+	for i := range providers {
+		provider := &providers[i]
+		one := Account{
+			ModelKeySummary: models.ModelKeySummary{Provider: provider.Name},
+			Asks:            provider.Place, Keyless: provider.Keyless, Lists: !provider.Typed,
 		}
-		all = append(all, summary)
+		if row := in(rows, provider.Name); row.Provider != "" {
+			one.ModelKeySummary = row.Summary()
+		}
+		_, placed := provider.At(one.Place)
+		one.Ready = placed && (one.HasKey || provider.Keyless)
+		all[i] = one
 	}
 
 	return all
