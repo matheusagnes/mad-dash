@@ -578,7 +578,7 @@ func (c *Change) Apply(ctx context.Context, account *models.ConnectorAccount) er
 		kept := db.Values{"personal": db.NewJSON(personal), "enabled": enabled}
 		if changed {
 			// The rows from before do not have what is new.
-			kept["mark"], kept["whole_at"] = nil, nil
+			kept["mark"], kept["whole_at"], kept["version"] = nil, nil, nil
 			again = append(again, *table)
 		}
 		if err := model.Update(ctx, table, kept); err != nil {

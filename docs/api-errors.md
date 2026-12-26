@@ -118,16 +118,17 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `export.too_large` | - | The `error` of a PDF that would have too many pages or bytes, or take too long. Use filters, or ask for the tables in another format. |
 | `repository.invalid` | 422 | The git repository of the [content](content-as-code.md#a-git-repository) cannot be used like this, or there is nothing to propose. `details.field` or `details.reason` says why. |
 | `connector.unknown` | 422 | There is no service with this name. |
-| `connector.unauthorized` | 422 | The service refused the credential. Connect again, or check the key. |
+| `connector.unauthorized` | 422 | The service refused the credential. Connect again, or check the key. `details.reason` is `host_key` when an SFTP server is not the one of the first time, and `private_key` for a key that cannot be read. |
 | `connector.forbidden` | 422 | The credential works, and may not read what was asked for. |
 | `connector.limited` | 422 | The service asked to wait. A reading goes on later by itself. |
 | `connector.unavailable` | 422 | The service did not answer. A reading tries again by itself. |
-| `connector.address` | 422 | The address cannot be called. `details.reason` is `private` for one of the internal network, and `insecure` for a key that would go without `https`. |
+| `connector.address` | 422 | The address cannot be called. `details.reason` is `private` for one of the internal network, `insecure` for a key that would go without encryption, and `certificate` for a server of files whose certificate is not valid. |
 | `connector.rejected` | 422 | The service did not accept the request. `details.reason` is the code that it gives. |
 | `connector.missing` | 422 | The service does not have what was asked for, or the connection does not reach it. |
 | `connector.unexpected` | 422 | The answer of the service is not as its documentation says. |
 | `connector.too_large` | 422 | The file or the answer of the service is above the limit. |
 | `connector.values` | 422 | A value does not fit in the type of its column, which is in `details.reason`. |
+| `connector.columns` | 422 | The file does not have a column that is read from it, which is in `details.reason`. The table stays as it was until somebody confirms the columns. |
 | `connector.no_app` | 422 | Nobody [registered an app](connected-accounts.md#connect-one) at the service. `details.app` says which. |
 | `connector.needs_login` | 422 | The service is connected through its own page, and not with a key. |
 | `connector.needs_key` | 422 | The service is connected with a key, and not through a page. |

@@ -10,13 +10,30 @@ export const selectClass =
 export const startingValues = (fields: Field[]) =>
   Object.fromEntries(fields.map((field) => [field.name, field.default]));
 
+/** The ways in that a server of files has. The others are for an address of the web. */
+const WAYS: Record<string, string[]> = {
+  'sftp:': ['basic', 'sshKey'],
+  'ftps:': ['none', 'basic'],
+  'ftp:': ['none', 'basic'],
+};
+
+const schemeOf = (address = '') => /^\s*(\w+:)/.exec(address)?.[1]?.toLowerCase() ?? '';
+
+function choicesOf(field: Field, values: Record<string, string>): string[] {
+  if (field.name !== 'auth') return field.choices;
+  const ways = WAYS[schemeOf(values.url)];
+  return field.choices.filter((choice) => (ways ? ways.includes(choice) : choice !== 'sshKey'));
+}
+
 /** What the way to send the key asks for. The other fields would only confuse. */
 function isNeeded(field: Field, values: Record<string, string>): boolean {
   const auth = values.auth;
   if (auth === undefined) return true;
   if (field.name === 'keyName') return auth === 'header' || auth === 'query';
-  if (field.name === 'username') return auth === 'basic';
-  if (field.name === 'key') return auth !== 'none' && auth !== '';
+  if (field.name === 'username') return auth === 'basic' || auth === 'sshKey';
+  if (field.name === 'key') return !['none', 'sshKey', ''].includes(auth);
+  if (field.name === 'privateKey') return auth === 'sshKey';
+  if (field.name === 'hostKey') return schemeOf(values.url) === 'sftp:';
   return true;
 }
 
@@ -48,7 +65,15 @@ export function Fields({
             'aria-invalid': bad || undefined,
             'aria-describedby': `${id}-${field.name}-hint`,
           };
-          const change = (value: string) => onChange({ ...values, [field.name]: value });
+          const change = (value: string) => {
+            const next = { ...values, [field.name]: value };
+            const auth = fields.find((one) => one.name === 'auth');
+            const ways = auth ? choicesOf(auth, next) : [];
+            // Another kind of address may not have the way in that was chosen.
+            onChange(
+              ways[0] && !ways.includes(next.auth ?? '') ? { ...next, auth: ways[0] } : next,
+            );
+          };
           return (
             <div key={field.name} className="flex flex-col gap-2">
               <Label htmlFor={shared.id}>{t(`fields.${field.name}`)}</Label>
@@ -58,12 +83,24 @@ export function Fields({
                   className={selectClass}
                   onChange={(event) => change(event.target.value)}
                 >
-                  {field.choices.map((choice) => (
+                  {choicesOf(field, values).map((choice) => (
                     <option key={choice} value={choice}>
                       {t(`choices.${field.name}.${choice}`)}
                     </option>
                   ))}
                 </select>
+              ) : field.long ? (
+                <textarea
+                  {...shared}
+                  className={`${selectClass} h-24 py-2 font-mono text-xs`}
+                  autoComplete="off"
+                  spellCheck={false}
+                  required={field.required}
+                  placeholder={
+                    kept ? t('keptSecret') : t(`placeholders.${field.name}`, { defaultValue: '' })
+                  }
+                  onChange={(event) => change(event.target.value)}
+                />
               ) : (
                 <Input
                   {...shared}

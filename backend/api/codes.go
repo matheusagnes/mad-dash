@@ -90,6 +90,7 @@ const (
 	ConnectorUnexpected           = "connector.unexpected"
 	ConnectorTooLarge             = "connector.too_large"
 	ConnectorValues               = "connector.values"
+	ConnectorColumns              = "connector.columns"
 	ConnectorNoApp                = "connector.no_app"
 	ConnectorNeedsLogin           = "connector.needs_login"
 	ConnectorNeedsKey             = "connector.needs_key"

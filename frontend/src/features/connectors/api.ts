@@ -9,9 +9,10 @@ export interface Field {
   required: boolean;
   choices: string[];
   default: string;
+  /** It has many lines, as a file does. */
+  long: boolean;
 }
 
-/** A service that can be connected. */
 /** Where one of the lists of a service is, to begin from. */
 export interface Sample {
   name: string;
@@ -19,6 +20,7 @@ export interface Sample {
   options: Partial<TableOptions>;
 }
 
+/** A service that can be connected. */
 export interface Service {
   name: string;
   title: string;
@@ -83,7 +85,7 @@ export interface Run {
   startedAt: string | null;
   finishedAt: string | null;
   /** Why the rows may not add up to what the service shows. */
-  notes: ('grouped' | 'hidden' | 'sampled')[];
+  notes: ('grouped' | 'hidden' | 'sampled' | 'same')[];
 }
 
 export interface AccountTable {
@@ -337,11 +339,18 @@ const REASONS: Record<string, string> = {
   connection: 'connector.not_yours',
   page: 'connector.page',
   scope: 'connector.scope',
+  host_key: 'connector.host_key',
+  private_key: 'connector.private_key',
+  certificate: 'connector.certificate',
+  empty: 'connector.empty',
 };
 
 export function explain(code: string, reason: unknown, t: TFunction): string {
   const known = typeof reason === 'string' ? REASONS[reason] : undefined;
-  return t(`errors:${known ?? code}`, { defaultValue: t('errors:http.unexpected') });
+  return t(`errors:${known ?? code}`, {
+    defaultValue: t('errors:http.unexpected'),
+    column: typeof reason === 'string' ? reason.replaceAll('_', ' ') : '',
+  });
 }
 
 export function problem(error: unknown, t: TFunction): string {

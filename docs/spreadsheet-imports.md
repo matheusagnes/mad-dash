@@ -4,6 +4,9 @@ Open **Connections → Upload spreadsheet**, or use the first-run spreadsheet
 action. The same dialog accepts UTF-8 CSV and XLSX files. For a workbook, select
 the worksheet containing your table; its first non-empty row supplies headers.
 
+A file that stays at an address (a site, FTP, FTPS or SFTP) can be read by itself from time to time: see
+[connected accounts](connected-accounts.md#a-spreadsheet-at-an-address).
+
 ## Review before importing
 
 The server reads the entire selected sheet before enabling import. The review

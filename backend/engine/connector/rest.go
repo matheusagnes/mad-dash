@@ -75,10 +75,10 @@ func Valid(spec *Spec, fields map[string]string) string {
 			return field.Name
 		case value != "" && field.Address:
 			address, err := url.Parse(value)
-			if err != nil || address.Host == "" || address.User != nil || address.Scheme != "https" && address.Scheme != "http" {
+			if err != nil || address.Host == "" || address.User != nil || !slices.Contains(field.schemes(), address.Scheme) {
 				return field.Name
 			}
-		case strings.ContainsAny(value, "\r\n\x00"):
+		case strings.ContainsAny(value, "\r\n\x00") && !field.Long:
 			return field.Name
 		}
 	}
@@ -88,11 +88,19 @@ func Valid(spec *Spec, fields map[string]string) string {
 			return "keyName"
 		}
 	}
-	if auth := fields["auth"]; auth != "" && auth != NoKey && fields["key"] == "" {
+	if auth := fields["auth"]; auth != "" && auth != NoKey && auth != SSHKey && fields["key"] == "" {
 		return "key"
 	}
 
-	return ""
+	return wrongAccess(fields)
+}
+
+func (f *Field) schemes() []string {
+	if f.Schemes == nil {
+		return []string{"https", "http"}
+	}
+
+	return f.Schemes
 }
 
 func headerName(name string) bool {

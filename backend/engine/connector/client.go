@@ -3,6 +3,7 @@ package connector
 import (
 	"bytes"
 	"context"
+	"crypto/x509"
 	"encoding/json/v2"
 	"errors"
 	"io"
@@ -25,6 +26,8 @@ type Session struct {
 	// Secrets is the same for a request with a credential, which only goes without encryption
 	// inside the network of the installation.
 	Secrets *http.Client
+	// Guard is the network of both, for what does not go over HTTP.
+	Guard *network.Guard
 	// Fields are what the person typed, with the secrets.
 	Fields map[string]string
 	// Token is the one of OAuth.
@@ -48,6 +51,8 @@ type Session struct {
 	Renew func(context.Context) (string, error)
 	// asks are what Lock keeps the session to.
 	asks []Ask
+	// roots are who signs the certificates of a server of files, in the tests.
+	roots *x509.CertPool
 }
 
 // Call is a request. It has either a form or a JSON body, or none.

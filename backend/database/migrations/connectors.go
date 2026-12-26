@@ -95,6 +95,10 @@ func connectorTables(ctx context.Context) error {
 			table.Timestamp("whole_at").Nullable()
 			table.JSON("missing")
 			table.JSON("fresh")
+			// What was read the last time, for the services that say when nothing changed.
+			table.Text("version").Nullable()
+			// When somebody was told that it is not being read. It is empty while it is.
+			table.Timestamp("told_at").Nullable()
 			table.BigInteger("rows").Nullable()
 			table.Timestamp("synced_at").Nullable()
 			table.BigInteger("last_run_id").Nullable()

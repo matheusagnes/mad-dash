@@ -2147,7 +2147,9 @@
       "missingColumns": "Not in the file",
       "extraColumns": "Not in the table",
       "repeated": "This same file went to this table before. If you send it again, its rows will be there twice.",
-      "appendReview": "The table has {{before}} rows. With {{more}} more, it will have {{after}}."
+      "appendReview": "The table has {{before}} rows. With {{more}} more, it will have {{after}}.",
+      "atAddress": "Is the file at a site, FTP or SFTP?",
+      "readAddress": "Read it from its address, from time to time"
     },
     "empty": {
       "title": "No connections",
@@ -5285,7 +5287,7 @@
       "missing": "This is not at the service any more, or the connection does not reach it.",
       "unexpected": "The answer of the service was not as expected.",
       "too_large": "The file or the answer is too large.",
-      "values": "A value does not match the type of its column.",
+      "values": "A value of the column “{{column}}” does not match its type.",
       "no_app": "This installation is not registered at the service yet.",
       "needs_login": "This service is connected through its own page.",
       "needs_key": "This service is connected with a key.",
@@ -5300,13 +5302,18 @@
       "running": "This account is being read already.",
       "no_source": "The data connection of this account was deleted.",
       "no_space": "The space for connected accounts is over.",
-      "insecure": "A key is only sent through https.",
+      "insecure": "A key or a password is only sent encrypted: https, SFTP or FTPS.",
       "private": "This address is of the internal network, and this installation does not allow it.",
       "not_yours": "Only who made the connection, or an administrator, changes what is read through it.",
       "page": "The page of the service is not a file. Use the address of publication or download.",
       "currency": "This data connection already has accounts in another currency. Keep this one in a new one, so the amounts are not added.",
       "dashboard_hidden": "There is a dashboard for this service already, and you have no access to it. Ask whoever takes care of the dashboards.",
-      "scope": "One of the permissions was left out at the page of the service. Connect again, and allow all of them."
+      "scope": "One of the permissions was left out at the page of the service. Connect again, and allow all of them.",
+      "columns": "The file does not have the column “{{column}}” any more. What was read before is still here. Check the columns to read it again.",
+      "host_key": "The server showed another key, and not the one that was kept. Ask whoever takes care of it before you take the new one.",
+      "private_key": "This private key could not be read. Paste the whole key, without a password of its own.",
+      "certificate": "The certificate of the server is not valid.",
+      "empty": "The file came without rows. What was read before is still here. If it really should be empty, use “Read a period again”."
     },
     "question": {
       "sourceMissing": "What this question reads is not there any more.",
@@ -7895,7 +7902,7 @@
     },
     "services": {
       "rest": "Any address that answers with JSON",
-      "file": "A CSV or XLSX file published at an address",
+      "file": "A CSV or XLSX file at a site, FTP, FTPS or SFTP",
       "google_sheets": "A sheet of a Google spreadsheet",
       "meta_ads": "Spend, results and campaigns of Facebook and Instagram",
       "instagram": "Reach, followers, posts and stories of a professional profile",
@@ -8008,12 +8015,15 @@
       "developerToken": "Developer token",
       "refreshToken": "Refresh token",
       "corpId": "Company ID (corp ID)",
-      "agentId": "Agency ID (agent ID)"
+      "agentId": "Agency ID (agent ID)",
+      "privateKey": "Private key",
+      "hostKey": "Key of the server (fingerprint)"
     },
     "placeholders": {
       "url": "https://",
       "shop": "minha-loja.myshopify.com",
-      "workspace": "minha-empresa.kommo.com"
+      "workspace": "minha-empresa.kommo.com",
+      "hostKey": "SHA256:…"
     },
     "hints": {
       "url": "To change it to another server, the key is asked again.",
@@ -8022,7 +8032,9 @@
       "clientSecret": "It is encrypted and not shown again, not even to you.",
       "consumerSecret": "It is encrypted and not shown again, not even to you.",
       "token": "It is encrypted and not shown again, not even to you.",
-      "keySecret": "It is encrypted and not shown again, not even to you."
+      "keySecret": "It is encrypted and not shown again, not even to you.",
+      "privateKey": "Paste the whole key, in the OpenSSH or PEM format and without a password of its own. It is encrypted and never shown again.",
+      "hostKey": "Leave it empty to keep the one that the server shows now. If it changes one day, the reading stops. Erase it to take the new one."
     },
     "choices": {
       "auth": {
@@ -8030,7 +8042,8 @@
         "bearer": "Access key (Bearer)",
         "header": "Key in a header",
         "query": "Key in the address",
-        "basic": "User and password"
+        "basic": "User and password",
+        "sshKey": "User and private key (SSH)"
       },
       "attribution": {
         "account": "As the ad account does",
@@ -8122,7 +8135,8 @@
     "runNotes": {
       "grouped": "The service put the smallest groups together as “(other)”, so a detailed table may have fewer groups than it.",
       "hidden": "The service may have left out rows with few people. Their sum can be lower than the total.",
-      "sampled": "The service estimated these numbers from a part of the events."
+      "sampled": "The service estimated these numbers from a part of the events.",
+      "same": "The file did not change since the last reading, so nothing was written."
     },
     "kinds": {
       "scheduled": "Automatic",
@@ -8501,11 +8515,17 @@
         "Ask the support of the service for access to its API: the address, the key and the lists that it has. It does not publish them.",
         "Type the address and choose the kind of access that they told you.",
         "Then add a table for each list, with the address that the service gave."
+      ],
+      "file": [
+        "Paste the address of the file: https://, sftp://, ftps:// or ftp://, with the path to it.",
+        "In FTP and FTPS the path begins at the folder of the user. In SFTP it begins at the root of the server, or at /~/ for the folder of the user.",
+        "Choose how to sign in. A password is only sent encrypted, so plain FTP is for open files."
       ]
     },
     "documentation": "Documentation of the service",
     "sample": "List to begin from",
-    "otherTable": "Another one"
+    "otherTable": "Another one",
+    "reviewColumns": "Check the columns"
   },
   "webhooks": {
     "title": "Webhooks",

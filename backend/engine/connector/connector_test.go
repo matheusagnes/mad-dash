@@ -406,10 +406,10 @@ func TestASheetAtAnAddress(t *testing.T) {
 	if want := "São Paulo 1234.5 2025-12-31|Recife 20 2026-01-01"; err != nil || strings.Join(rows, "|") != want {
 		t.Errorf("%q %v", rows, err)
 	}
-	// Somebody moves the columns, takes one away and puts another one.
-	body = "Valor,Vendedor,Cidade\n\"5,00\",Ana,Natal\n"
+	// Somebody moves the columns, and puts another one.
+	body = "Data,Valor,Vendedor,Cidade\n,\"5,00\",Ana,Natal\n"
 	rows, next, err := read(t, file{}, s, options, nil)
-	if err != nil || strings.Join(rows, "|") != "Natal 5 <nil>" || !slices.Equal(next.Missing, []string{"data"}) || !slices.Equal(next.New, []string{"Vendedor"}) {
+	if err != nil || strings.Join(rows, "|") != "Natal 5 <nil>" || len(next.Missing) != 0 || !slices.Equal(next.New, []string{"Vendedor"}) {
 		t.Errorf("%q %+v %v", rows, next, err)
 	}
 	for text, code := range map[string]string{

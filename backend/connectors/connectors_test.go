@@ -23,6 +23,7 @@ import (
 	"go.laravel.com/console"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/mail"
 	"go.laravel.com/mailtest"
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
@@ -812,3 +813,65 @@ func run(t *testing.T, client *laraveltest.Client, command string) {
 }
 
 func at(address string) *httptest.Server { return &httptest.Server{URL: address} }
+
+func TestASpreadsheetAtAnAddress(t *testing.T) {
+	a := open(t, nil)
+	emails := mailtest.New(a.client)
+	body := "Cidade,Valor\nRecife,20\nNatal,30\n"
+	server := start(t)
+	server.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, body) })
+	connection := data[models.ConnectorConnectionSummary](t, a.as(a.eva).PostJSON(connections, map[string]any{
+		"connector": "file", "fields": map[string]any{"url": server.URL + "/sales.csv"},
+	}).AssertStatus(http.StatusCreated))
+	column := func(name, from, is string) map[string]any {
+		return map[string]any{"name": name, "from": from, "type": is}
+	}
+	options := map[string]any{"table": "sales", "columns": []any{column("city", "Cidade", "text"), column("amount", "Valor", "integer")}}
+	account := a.add(a.eva, connection.ULID, map[string]any{"accounts": []any{map[string]any{"name": "Sales", "options": options}}})[0]
+	last := func() string {
+		run := a.show(account.ULID).Tables[0].LastRun
+		text := run.Status + " " + strings.Join(run.Notes, ",")
+		if run.Error != nil {
+			text += *run.Error + " " + *run.ErrorReason
+		}
+
+		return text + ": " + rows(t, a.shelf(account), "SELECT * FROM sales ORDER BY amount")
+	}
+	if got := last(); got != "done : Recife/20 Natal/30" {
+		t.Fatal(got)
+	}
+	a.tick(24 * time.Hour)
+	if got := last(); got != "done same: Recife/20 Natal/30" {
+		t.Error(got)
+	}
+
+	// A column is gone, and what there is stays until somebody confirms the ones that are there.
+	body = "Cidade,Total\nRecife,21\n"
+	for range 3 {
+		a.tick(24 * time.Hour)
+	}
+	if got := last(); got != "failed connector.columns amount: Recife/20 Natal/30" {
+		t.Error(got)
+	}
+	emails.AssertQueuedTimes[mails.Account](2) // Eva, who connected it, and Ana, who is the owner
+	emails.AssertQueued(func(m mails.Account, email mail.QueuedEmail) bool {
+		return email.HasTo("eva@example.com") && m.Subject == "Not updated: Sales" && len(m.Text) == 2
+	})
+	options["columns"] = []any{column("city", "Cidade", "text"), column("total", "Total", "integer")}
+	a.as(a.eva).PatchJSON(accounts+"/"+account.ULID, map[string]any{"options": options}).AssertOK()
+	if got := rows(t, a.shelf(account), "SELECT * FROM sales"); got != "Recife/21" {
+		t.Error(got)
+	}
+
+	// It is said again when it stops another time.
+	a.tick(24 * time.Hour)
+	body = "Cidade,Total\nRecife,many\n"
+	a.tick(24 * time.Hour)
+	emails.AssertQueuedTimes[mails.Account](4)
+	if got := rows(t, a.shelf(account), "SELECT * FROM sales"); got != "Recife/21" {
+		t.Error(got)
+	}
+
+	refused(t, a.as(a.bia).PatchJSON(accounts+"/"+account.ULID, map[string]any{"options": options}), http.StatusNotFound, "resource.not_found")
+	refused(t, a.as(a.leo).PostJSON(connections, map[string]any{"connector": "file", "fields": map[string]any{"url": server.URL}}), http.StatusForbidden, "auth.forbidden")
+}
