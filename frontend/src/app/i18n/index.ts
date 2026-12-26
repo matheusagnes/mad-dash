@@ -45,6 +45,9 @@ void i18n
       'customers',
       'glossary',
       'goals',
+      // Each number on its own, the library, and where whoever looks after the data begins.
+      'metrics',
+      'data',
       'history',
       'operations',
       'account',

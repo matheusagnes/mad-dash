@@ -203,6 +203,42 @@ export const router = createBrowserRouter([
             }),
           },
           {
+            path: '/data',
+            lazy: async () => ({
+              Component: (await import('@/features/data/DataPage')).DataPage,
+            }),
+          },
+          {
+            path: '/dictionary',
+            lazy: async () => ({
+              Component: (await import('@/features/browse/DictionaryPage')).DictionaryPage,
+            }),
+          },
+          {
+            path: '/library',
+            lazy: async () => ({
+              Component: (await import('@/features/metrics/LibraryPage')).LibraryPage,
+            }),
+          },
+          {
+            path: '/metrics',
+            lazy: async () => ({
+              Component: (await import('@/features/metrics/MetricsPage')).MetricsPage,
+            }),
+          },
+          {
+            path: '/metrics/compare',
+            lazy: async () => ({
+              Component: (await import('@/features/metrics/ComparePage')).ComparePage,
+            }),
+          },
+          {
+            path: '/metrics/:dataset/:metric',
+            lazy: async () => ({
+              Component: (await import('@/features/metrics/MetricPage')).MetricPage,
+            }),
+          },
+          {
             path: '/models',
             lazy: async () => ({ Component: (await import('@/app/pages/models')).ModelListPage }),
           },

@@ -144,7 +144,14 @@
       "labelColumnNone": "None",
       "labelColumnHint": "Used when another table points here through a foreign key.",
       "hidden": "Hide this table",
-      "hiddenHint": "Disappears from lists and pickers; existing analyses keep working unchanged."
+      "hiddenHint": "Disappears from lists and pickers; existing analyses keep working unchanged.",
+      "kind": "What the rows are",
+      "kindNone": "Not said",
+      "owner": "Owner",
+      "library": "In the library",
+      "libraryHint": "It is among the tables that the organization recommends.",
+      "internal": "Only for creators",
+      "internalHint": "Readers do not find it. Existing analyses stay the same."
     },
     "bulk": {
       "title": "Bulk actions",
@@ -202,7 +209,15 @@
       "email": "Email",
       "identifier": "Identifier"
     },
-    "physicalName": "Name in the database: {{name}}"
+    "physicalName": "Name in the database: {{name}}",
+    "kinds": {
+      "person": "People",
+      "product": "Products",
+      "transaction": "Transactions",
+      "event": "Events",
+      "place": "Places",
+      "reference": "Reference"
+    }
   },
   "governance": {
     "subjects": {
@@ -561,6 +576,22 @@
     },
     "palette": {
       "hint": "See tables and generate a dashboard"
+    },
+    "dictionary": {
+      "nav": "Dictionary",
+      "columns": "Columns",
+      "owner": "Owner: {{name}}",
+      "key": "Key of the table",
+      "notAdditive": "Not to be summed",
+      "pointsTo": "Points to {{table}}",
+      "questions": "Ready questions",
+      "ready": {
+        "total": "How many rows are there?",
+        "trend": "How many rows per month of {{by}}?",
+        "ranking": "Which {{by}} have the most rows?",
+        "sum": "What is the sum of {{of}} per month of {{by}}?",
+        "sumBy": "Which {{by}} add up to the most {{of}}?"
+      }
     }
   },
   "xray": {
@@ -1809,7 +1840,9 @@
         "datasets": "Models",
         "datasources": "Connections",
         "collections": "Collections"
-      }
+      },
+      "records": "Records",
+      "recordsPartly": "Some models took too long and were left out."
     },
     "settings": {
       "title": "Settings",
@@ -3298,6 +3331,12 @@
       "conditionsHint": "All the conditions have to be true.",
       "submitCreate": "Create segment",
       "submitSave": "Save segment"
+    },
+    "searchField": {
+      "label": "Find records in the search",
+      "none": "Do not look in this model",
+      "hint": "The general search looks at this field and shows only what each person may see.",
+      "saved": "Search saved."
     }
   },
   "builder": {
@@ -5357,6 +5396,14 @@
         "duplicate_dashboard": {
           "running": "Duplicating dashboard…",
           "done": "Dashboard duplicated"
+        },
+        "list_metrics": {
+          "running": "Listing metrics…",
+          "done": "Metrics listed"
+        },
+        "search_records": {
+          "running": "Looking for records…",
+          "done": "Looked for records"
         }
       }
     },
@@ -8324,5 +8371,81 @@
       "date_alone": "The first or the last date has to be the whole formula, as in max(date)."
     },
     "names": "Fields and metrics"
+  },
+  "metrics": {
+    "nav": "Metrics",
+    "description": "The numbers of the models, with what each one means and who answers for it.",
+    "palette": "See, compare and understand the numbers",
+    "search": "Search metrics",
+    "empty": "No metrics yet",
+    "emptyHint": "Metrics are created inside a model.",
+    "noMatches": "No metric with that name.",
+    "more": "Showing {{shown}} of {{total}}. Search by name to find the others.",
+    "owner": "Owner: {{name}}",
+    "back": "Back to metrics",
+    "explore": "Explore",
+    "calculated": "How it is calculated",
+    "noView": "This metric cannot be seen this way: it has no date, or not the chosen field.",
+    "view": {
+      "by": "See by",
+      "time": "Time",
+      "groups": "Fields",
+      "period": "Period"
+    },
+    "compare": {
+      "nav": "Compare",
+      "title": "Compare metrics",
+      "description": "Several metrics in the same period and by the same field, even from different models.",
+      "choose": "Choose {{name}} to compare",
+      "go_one": "Compare {{count}} metric",
+      "go_other": "Compare {{count}} metrics",
+      "add": "Add a metric",
+      "pick": "Choose the metric",
+      "remove": "Remove {{name}}",
+      "together": "In the same chart",
+      "noGroups": "These metrics have no field in common, so they can only be compared over time."
+    },
+    "settings": {
+      "title": "Set up",
+      "description": "It applies to everybody who opens this metric.",
+      "date": "Date",
+      "dateOfModel": "The first date of the model",
+      "dimensions": "See by these fields",
+      "dimensionsHint": "The ones that make sense for this metric. With none marked, all of the model apply.",
+      "library": "In the library",
+      "libraryHint": "It comes first in the list and in the library of the organization.",
+      "saved": "Metric saved."
+    },
+    "library": {
+      "nav": "Library",
+      "description": "The metrics and tables that the organization recommends.",
+      "empty": "The library is empty",
+      "emptyHint": "An administrator puts a metric here, in Set up, or a table, in the metadata of its connection.",
+      "tables": "Tables"
+    }
+  },
+  "data": {
+    "nav": "Overview",
+    "title": "Data",
+    "description": "What data the organization has, what each thing means and who answers for it.",
+    "about": {
+      "metrics": "The numbers and how they are calculated",
+      "library": "What the organization recommends",
+      "tables": "Each table and its columns",
+      "models": "Fields and metrics ready to use",
+      "relations": "What uses what",
+      "glossary": "The words of the company",
+      "goals": "What is wanted of each number",
+      "connections": "Where the data comes from"
+    },
+    "models": "Models",
+    "noModels": "No models yet.",
+    "owner": "Owner: {{name}}",
+    "noOwner": "No owner",
+    "changed": "Changed on {{date}}",
+    "relations": "Relations",
+    "relationsOf": "Relations of {{name}}",
+    "history": "History",
+    "historyOf": "History of {{name}}"
   }
 }

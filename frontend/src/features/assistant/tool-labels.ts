@@ -55,6 +55,8 @@ export const NAMED_TOOLS: ReadonlySet<string> = new Set([
   'get_dataset',
   'create_dataset',
   'update_dataset',
+  'list_metrics',
+  'search_records',
   'probe_dataset_sql',
   'delete_dataset',
   'get_dataset_usage',

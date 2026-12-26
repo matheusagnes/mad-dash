@@ -20,7 +20,9 @@ import {
   Database,
   Folder,
   LayoutDashboard,
+  LibraryBig,
   Search,
+  Sigma,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -41,6 +43,7 @@ import {
 } from '@/shared/ui/command';
 import { Dialog, DialogContent, DialogTitle } from '@/shared/ui/dialog';
 import { useGlobalSearch } from '../queries';
+import { RecordHits, useRecords } from './RecordHits';
 import { SEARCH_GROUPS, SEARCH_MIN_LENGTH, type SearchGroup, type SearchHit } from '../types';
 
 const GROUP_ICONS: Record<SearchGroup, typeof Search> = {
@@ -101,6 +104,13 @@ const CUSTOMER_GROUPS: SearchGroup[] = ['dashboards', 'collections'];
 const ACTIONS = [
   { href: '/explore', labelKey: 'explore:nav', hintKey: 'explore:palette.hint', icon: Compass },
   { href: '/browse', labelKey: 'browse:nav', hintKey: 'browse:palette.hint', icon: Database },
+  { href: '/metrics', labelKey: 'metrics:nav', hintKey: 'metrics:palette', icon: Sigma },
+  {
+    href: '/library',
+    labelKey: 'metrics:library.nav',
+    hintKey: 'metrics:library.description',
+    icon: LibraryBig,
+  },
 ] as const;
 
 /**
@@ -172,6 +182,7 @@ function PaletteBody({ onNavigate }: { onNavigate: (href: string) => void }) {
 
   const search = useGlobalSearch(term);
   const results = search.data;
+  const records = useRecords(term, !external);
 
   // One small read when the palette opens — favorites and recents at once.
   const governance = usePaletteGovernance(true);
@@ -266,9 +277,10 @@ function PaletteBody({ onNavigate }: { onNavigate: (href: string) => void }) {
           </CommandEmpty>
         ) : (
           !tooShort &&
-          groups.length === 0 && (
+          groups.length === 0 &&
+          !records.data?.records.length && (
             <CommandEmpty>
-              {search.isFetching ? (
+              {search.isFetching || records.isFetching ? (
                 t('loading')
               ) : (
                 <>
@@ -319,6 +331,7 @@ function PaletteBody({ onNavigate }: { onNavigate: (href: string) => void }) {
               </CommandGroup>
             );
           })}
+        {!tooShort && <RecordHits records={records} onNavigate={onNavigate} />}
       </CommandList>
     </Command>
   );

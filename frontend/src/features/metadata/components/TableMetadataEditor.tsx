@@ -27,6 +27,8 @@ import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Checkbox } from '@/shared/ui/checkbox';
 import { Input } from '@/shared/ui/input';
+import { OwnerMenu } from '@/features/history/SavedContentMenu';
+import type { Owner } from '@/features/history/types';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { toast } from '@/shared/ui/sonner';
 import { useMetadataColumns, useUpdateMetadata } from '../queries';
@@ -36,7 +38,9 @@ import {
   type Currency,
   type MetadataColumnRow,
   type SemanticType,
+  type TableKind,
   type TablePatch,
+  TABLE_KINDS,
 } from '../types';
 
 /** Columns whose name ends in `_id` / is `id` — the classic "hide these" set. */
@@ -60,6 +64,10 @@ interface TableDraft {
   description: string;
   hidden: boolean;
   labelColumn: string;
+  internal: boolean;
+  library: boolean;
+  kind: TableKind | '';
+  owner: Owner | null;
 }
 
 const EMPTY_COLUMN_DRAFT: ColumnDraft = {
@@ -159,6 +167,10 @@ export function TableMetadataEditor({ ulid, table }: { ulid: string; table: stri
       description: query.data.table.description ?? '',
       hidden: query.data.table.hidden,
       labelColumn: query.data.table.labelColumn ?? '',
+      internal: query.data.table.internal,
+      library: query.data.table.library,
+      kind: query.data.table.kind ?? '',
+      owner: query.data.table.owner,
     };
 
     setBaseline({ table: next, columns });
@@ -206,6 +218,10 @@ export function TableMetadataEditor({ ulid, table }: { ulid: string; table: stri
       description: tableDraft.description.trim() === '' ? null : tableDraft.description.trim(),
       hidden: tableDraft.hidden,
       labelColumn: tableDraft.labelColumn === '' ? null : tableDraft.labelColumn,
+      internal: tableDraft.internal,
+      library: tableDraft.library,
+      kind: tableDraft.kind === '' ? null : tableDraft.kind,
+      ownerUlid: tableDraft.owner?.ulid ?? null,
     };
 
     update.mutate(
@@ -278,6 +294,46 @@ export function TableMetadataEditor({ ulid, table }: { ulid: string; table: stri
             }
           />
         </label>
+
+        <label className="flex flex-col gap-1">
+          <span className="text-xs font-medium text-foreground">{t('table.kind')}</span>
+          <NativeSelect
+            value={tableDraft.kind}
+            aria-label={t('table.kind')}
+            onChange={(event) =>
+              setTableDraft({ ...tableDraft, kind: event.target.value as TableKind | '' })
+            }
+          >
+            <option value="">{t('table.kindNone')}</option>
+            {TABLE_KINDS.map((kind) => (
+              <option key={kind} value={kind}>
+                {t(`kinds.${kind}`)}
+              </option>
+            ))}
+          </NativeSelect>
+        </label>
+
+        <div className="flex flex-col items-start gap-1">
+          <span className="text-xs font-medium text-foreground">{t('table.owner')}</span>
+          <OwnerMenu
+            owner={tableDraft.owner}
+            onChange={(_, owner) => setTableDraft({ ...tableDraft, owner })}
+          />
+        </div>
+
+        {(['library', 'internal'] as const).map((name) => (
+          <label key={name} className="flex flex-wrap items-center gap-2 sm:col-span-2">
+            <Checkbox
+              checked={tableDraft[name]}
+              aria-label={t(`table.${name}`)}
+              onCheckedChange={(checked) =>
+                setTableDraft({ ...tableDraft, [name]: checked === true })
+              }
+            />
+            <span className="text-sm text-foreground">{t(`table.${name}`)}</span>
+            <span className="text-xs text-muted-foreground">{t(`table.${name}Hint`)}</span>
+          </label>
+        ))}
 
         <label className="flex items-center gap-2 sm:col-span-2">
           <Checkbox
