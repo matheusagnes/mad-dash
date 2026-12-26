@@ -1,6 +1,7 @@
 package connectors_test
 
 import (
+	"context"
 	"encoding/json/v2"
 	"fmt"
 	"net/http"
@@ -36,7 +37,10 @@ func network(t *testing.T, a *agency, name string, answer http.HandlerFunc) mode
 			answer(w, r)
 		}
 	})
-	services.From(a.client.Context()).Accounts.Bases = map[string]string{graph: server.URL, graph + "/oauth/access_token": server.URL + "/oauth/access_token"}
+	in := services.From(a.client.Context()).Accounts
+	// A year of days is more than fits in a minute, so the wait has to move the clock.
+	in.Sleep = func(_ context.Context, d time.Duration) error { a.client.Travel(d); return nil }
+	in.Bases = map[string]string{graph: server.URL, graph + "/oauth/access_token": server.URL + "/oauth/access_token"}
 	a.as(a.ana).PutJSON(base+"/apps/meta", map[string]any{"clientId": "1", "clientSecret": appSecret}).AssertOK()
 	address, err := url.Parse(data[struct {
 		URL string `json:"url"`

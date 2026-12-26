@@ -420,7 +420,7 @@ func TestASheetAtAnAddress(t *testing.T) {
 			t.Errorf("%q: %v", text, err)
 		}
 	}
-	s.FileBytes = 10
+	s.FileBytes, body = 10, "Cidade,Valor,Data\n"
 	if _, _, err := read(t, file{}, s, options, nil); !Is(err, TooLarge) {
 		t.Error(err)
 	}
