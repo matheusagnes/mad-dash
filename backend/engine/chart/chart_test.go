@@ -288,9 +288,41 @@ func BenchmarkDraw(b *testing.B) {
 					b.Fatal(err)
 				}
 			}
-			var memory runtime.MemStats
-			runtime.ReadMemStats(&memory)
-			b.ReportMetric(float64(memory.HeapInuse>>20), "MB-heap")
+			b.ReportMetric(inUse(), "MB-heap")
 		})
+	}
+	// A dashboard with one of each, by the same engine.
+	b.Run("every-type", func(b *testing.B) {
+		most := 0.0
+		for b.Loop() {
+			for kind, chart := range charts {
+				if _, err := p.image(b.Context(), of(kind, chart.body), Look{Width: 640, Locale: "pt-BR"}); err != nil {
+					b.Fatal(err)
+				}
+				most = max(most, inUse())
+			}
+		}
+		b.ReportMetric(most, "MB-heap")
+		runtime.GC()
+		b.ReportMetric(inUse(), "MB-after")
+	})
+}
+
+func inUse() float64 {
+	var memory runtime.MemStats
+	runtime.ReadMemStats(&memory)
+
+	return float64(memory.HeapInuse >> 20)
+}
+
+func TestOnlyColorsGoIntoADrawing(t *testing.T) {
+	p, bar := open(t, usual), of("bar", charts["bar"].body)
+	image, err := p.image(t.Context(), bar, Look{Width: 640, Locale: "en", Palette: []string{`#123456"/><script>`, "url(//evil.example)", "red"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain, err := p.image(t.Context(), bar, Look{Width: 640, Locale: "en"})
+	if err != nil || *image != *plain {
+		t.Errorf("%v\n%v", err, image)
 	}
 }
