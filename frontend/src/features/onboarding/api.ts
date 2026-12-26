@@ -28,7 +28,6 @@ export const onboardingApi = {
   /** Idempotent server-side: a second call answers with the same ulids. */
   sampleData: () =>
     api.post<SampleDataResult>(`${BASE}/sample-data`, {
-      profile: 'business',
       locale: i18n.resolvedLanguage ?? 'en',
     }),
 };

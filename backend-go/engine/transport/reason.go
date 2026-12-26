@@ -28,6 +28,7 @@ const (
 	UnknownColumn    Reason = "unknown_column"
 	PermissionDenied Reason = "permission_denied" // to enter, too
 	SyntaxError      Reason = "syntax_error"
+	AnswerTooLarge   Reason = "answer_too_large"
 )
 
 // Why a source could not be entered.
@@ -51,6 +52,9 @@ func ReasonOf(err error) Reason {
 	}
 	if errors.Is(err, ErrTimeout) {
 		return TimedOut
+	}
+	if errors.Is(err, ErrTooLarge) {
+		return AnswerTooLarge
 	}
 
 	return known(err)
@@ -155,6 +159,7 @@ var messages = []struct {
 	{UnknownColumn, regexp.MustCompile(`no such column|Unrecognized name`)},
 	{SyntaxError, regexp.MustCompile(`(?i)syntax error`)},
 	{PermissionDenied, regexp.MustCompile(`readonly database|not authorized`)},
+	{AnswerTooLarge, regexp.MustCompile(`string or blob too big|too many columns in result set`)},
 	{UnknownDatabase, regexp.MustCompile(`unable to open database|Not found: (Project|Dataset)`)},
 }
 

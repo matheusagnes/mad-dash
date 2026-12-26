@@ -212,18 +212,37 @@ func rows(t *testing.T, ctx context.Context) map[string][]string {
 	return found
 }
 
-// placing has a lock for each file: the cases of one recorded test share it.
+// placing has a lock for each folder: the cases of one recorded test share it.
 var placing sync.Map
 
 // placeDatabases puts the files of customers where they were when recorded. The path is
 // part of what was reviewed by an administrator, so it cannot change.
 func (c *recorded) placeDatabases(t *testing.T) {
 	t.Helper()
-	for _, path := range slices.Sorted(maps.Keys(c.Databases)) { // in order, or two cases wait for each other
-		copied := c.Databases[path]
+	root := strings.Trim(string(c.Config["mad-dash.security.sqlite_root"]), `"`)
+	homes := map[string]bool{} // each recorded test had a folder for itself
+	for path := range c.Databases {
+		homes[home(path)] = true
+	}
+	if root != "" {
+		homes[home(root)] = true
+	}
+	for _, path := range slices.Sorted(maps.Keys(homes)) { // in order, or two cases wait for each other
 		lock, _ := placing.LoadOrStore(path, &sync.Mutex{})
 		lock.(*sync.Mutex).Lock()
 		t.Cleanup(lock.(*sync.Mutex).Unlock)
+	}
+	if strings.HasPrefix(root, "/tmp/md-") {
+		// What people send is kept there.
+		clear := func() {
+			os.RemoveAll(filepath.Join(root, "uploads"))
+			os.RemoveAll(filepath.Join(root, "samples"))
+		}
+		clear()
+		t.Cleanup(clear)
+	}
+	for _, path := range slices.Sorted(maps.Keys(c.Databases)) {
+		copied := c.Databases[path]
 		content, err := os.ReadFile(filepath.Join(c.dir, filepath.FromSlash(copied)))
 		if err != nil {
 			t.Fatal(err)
@@ -241,5 +260,14 @@ func (c *recorded) placeDatabases(t *testing.T) {
 			t.Fatal(err)
 		}
 		c.Before = bytes.ReplaceAll(c.Before, fingerprint(path), fingerprint(real))
+		c.Changes = bytes.ReplaceAll(c.Changes, fingerprint(path), fingerprint(real))
 	}
+}
+
+func home(path string) string {
+	if parts := strings.SplitN(path, "/", 4); len(parts) > 3 && strings.HasPrefix(path, "/tmp/md-") {
+		return strings.Join(parts[:3], "/")
+	}
+
+	return path
 }

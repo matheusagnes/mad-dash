@@ -264,7 +264,7 @@ Depois da fase 3, os planos de data lake e de conectores podem andar em paralelo
 | GO-046 | ✅ Modelos como código: rotas, gravação tudo ou nada e os comandos `mad-dash:export`, `import` e `validate`. No PHP, quem não podia ver uma conexão restrita baixava os modelos dela no arquivo | M |
 | GO-041 | Dashboards, rascunho, publicação, versões, coleções, governança, compartilhamento e lixeira: ✅. No PHP, depois de 30 dias na lixeira um widget sumia também do painel publicado que ainda o mostrava, e uma coleção restrita apagada de vez abria para todos o que estava nela; agora os dois ficam na lixeira enquanto estão em uso. No PHP, ler as versões e o compartilhamento de um painel não olhava se a pessoa podia ver a pasta dele, e o detalhe de uma versão mostrava o SQL dos widgets a quem só lê | G |
 | GO-042 | ✅ Linhas do tempo, metadados, exploração dos dados, X-ray, kits, busca e linhagem. No PHP, a busca dizia o nome de um modelo em pasta restrita, e a linhagem mostrava a leitores o que está nos rascunhos e para quem são os tokens de embed | G |
-| GO-043 | Uploads (a lixeira já apaga o arquivo de uma fonte apagada de vez), pacotes de solução, onboarding, demonstração (com o limite de memória das consultas digitadas nela: o de tempo, 3 s, já existe) | G |
+| GO-043 | Uploads: ✅. No PHP, o envio em um passo olhava só 500 linhas para escolher o tipo das colunas, jogava fora sem avisar o que passava do cabeçalho e tirava os zeros de um código como 00123. Pacotes de solução: ✅. No PHP, guardar o painel em uma coleção ou atualizar a cópia de um modelo travava a próxima versão do pacote. Onboarding e a amostra de negócio: ✅ (o exemplo clássico não veio: o estúdio não o usa, só o seeder do PHP). Demonstração e a limpeza dela: ✅, em qualquer sistema. A resposta de uma consulta tem no máximo 64 MiB (8 na demonstração), em todos os bancos; acima disso a consulta falha e diz o que fazer. Seeders `demo` e `showcase` em Go: ✅, usados pelo `dev.sh` e pelo e2e do CI; o `EnterpriseSeeder`, dos screenshots da documentação, ainda é do PHP | G |
 | GO-044 | ✅ Acesso por grupo e por linha, com o inventário do que cada fonte protegida alcança | G |
 
 Pronto quando: contrato e e2e de cada área passam com a rota PHP desligada.
@@ -275,7 +275,7 @@ Pronto quando: contrato e e2e de cada área passam com a rota PHP desligada.
 |---|---|---|
 | GO-050 | ✅ Embed por JWT, link público, SDK React sem mudança. As perguntas ao assistente nesses canais vêm com a GO-061. Diferenças do PHP: um token que trava um nome que nenhum cartão usa é recusado (antes o cliente via tudo), revogar vale no pedido seguinte em todos os servidores, só faz link público quem vê tudo o que ele abre, e sem `MD_EMBED_SECRET` a chave vem do `APP_KEY` | M |
 | GO-051 | ✅ Alertas, resumos, Slack, webhook assinado, e-mail | G |
-| GO-052 | ✅ menos a limpeza das demonstrações, que vem com o GO-043. 10 rotinas agendadas, com trava entre servidores | M |
+| GO-052 | ✅ 10 rotinas agendadas, com trava entre servidores | M |
 
 Atenção: enquanto os dois backends existirem, só **um** roda a agenda. Dois rodando mandam alerta e
 resumo em dobro.

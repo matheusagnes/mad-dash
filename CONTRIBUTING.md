@@ -16,7 +16,8 @@ composer install
 cp .env.example .env && php artisan key:generate
 php -r 'echo "MD_EMBED_SECRET=".bin2hex(random_bytes(32)).PHP_EOL;' >> .env
 php artisan migrate
-php artisan db:seed --class=DemoSeeder     # demo login: demo@mad-dash.dev / mad-dash-demo
+../backend-go/app.sh migrate --force
+../backend-go/app.sh db:seed demo          # demo login: demo@mad-dash.dev / mad-dash-demo (needs Go 1.27)
 php artisan serve
 
 # frontend — http://localhost:7410 (dev server proxies /api to :8000)
@@ -38,16 +39,14 @@ This has bitten twice — if the studio works but a public link does not, check 
 first.
 
 **The Go rewrite.** `backend-go/` is replacing `backend/` route by route
-([plan](docs/plans/2026-12-25-laravel-go.md)); PHP is still what ships. With Go 1.27
-installed, `MD_GO_FRONT=1 ./dev.sh` puts it in front of PHP, which keeps answering
+([plan](docs/plans/2026-12-25-laravel-go.md)); PHP is still what ships. `MD_GO_FRONT=1 ./dev.sh` puts it in front of PHP, which keeps answering
 everything that is not ported. New features go there; `backend/` only takes fixes. Its
 rules are in [`backend-go/AGENTS.md`](backend-go/AGENTS.md). After adding a PHP migration,
 run `backend-go/database/record-migrations.sh`: it hands the change to Go and checks that
 both create the same database.
 
-For the fuller demo surface (three tabs, a materialized model behind a
-pre-aggregation, a timeline, a verified badge, a live public link), add
-`php artisan db:seed --class=ShowcaseSeeder`.
+For the fuller demo surface (three tabs, a semantic model, a timeline, a verified badge, a
+live public link), add `backend-go/app.sh db:seed showcase`.
 
 For the enterprise surface — five tables and ~100k rows of a B2B SaaS warehouse, a
 five-tab executive dashboard and a customer portal scoped by a locked embed param — add
@@ -55,7 +54,9 @@ five-tab executive dashboard and a customer portal scoped by a locked embed para
 `docs/screenshots/` are taken on, which is why `EnterpriseSeederTest` pins its shape: a screenshot
 that cannot be re-taken is a screenshot that rots.
 
-All three call `DemoSeeder`, are idempotent and survive `migrate:fresh`.
+Run them as often as you like: the ones in Go leave what is already there as it is. That one
+is still in PHP and brings its own `DemoSeeder`, whose dashboards the Go server does not
+open, so use it on a database without the Go ones.
 
 Optional: `docker compose -f docker/compose.yml up -d` provides a PostgreSQL app DB
 plus MySQL/PostgreSQL/ClickHouse **fixture** databases used by the connector tests.
@@ -86,8 +87,8 @@ npm run test:e2e:isolated      # Playwright — starts its own disposable backen
 ```
 
 End-to-end tests (`frontend/e2e/`) run against a live stack: backend on `:8000`,
-migrated and seeded with `DemoSeeder` (`php artisan migrate:fresh --force && php
-artisan db:seed --class=DemoSeeder`). Playwright starts the Vite dev server itself.
+migrated and seeded (in `backend/`: `php artisan migrate:fresh --force &&
+../backend-go/app.sh migrate --force && ../backend-go/app.sh db:seed demo`). Playwright starts the Vite dev server itself.
 
 Start the isolated E2E backend with `MD_AUTH_PER_MINUTE=60 php artisan serve`:
 the suite now includes a real CSV-first registration journey in addition to the

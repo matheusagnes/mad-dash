@@ -1,8 +1,13 @@
 package contract
 
 import (
+	"cmp"
 	"encoding/json/v2"
+	"fmt"
 	"regexp"
+	"slices"
+	"strconv"
+	"strings"
 	"testing"
 
 	"app/engine/phpjson"
@@ -16,7 +21,13 @@ var documents = map[string][]string{
 	"dashboards":         {"layout_json", "filters_json"},
 	"dashboard_versions": {"snapshot"},
 	"widgets":            {"spec"},
+
+	"solution_installations": {"resources"},
+	"onboarding_states":      {"steps"},
 }
+
+// What an installation remembers of a resource is a hash, of other things than in PHP.
+var remembered = regexp.MustCompile(`(?:\\"inputHash\\":\\"[0-9a-f]{40}\\",)?\\"(?:stateHash|state)\\":\\"[0-9a-f]{40}\\"`)
 
 // At any depth of JSON inside of JSON.
 var equals = regexp.MustCompile(`("op\\*":\s*\\*")eq(\\*")`)
@@ -48,6 +59,9 @@ func modern(t *testing.T, table string, row any, encode func(any) ([]byte, error
 				}
 			}
 		}
+		if none, isList := document.([]any); isList && len(none) == 0 && column == "steps" {
+			document = &phpjson.Map{}
+		}
 		if column == "layout_json" {
 			document = layout(document)
 		}
@@ -57,6 +71,130 @@ func modern(t *testing.T, table string, row any, encode func(any) ([]byte, error
 		}
 		object.Set(column, string(written))
 	}
+}
+
+var escaped = regexp.MustCompile(`\\\\u00[0-9a-f]{2}`)
+
+var authored = regexp.MustCompile(`"created_by":\s*(\d+)`)
+
+// sampled says who made the example, which PHP forgot, and writes its accents as they are.
+func (c *recorded) sampled(verb, table, row string) string {
+	if verb != "added" || !strings.HasSuffix(c.Route, "/sample-data") && !strings.Contains(c.Route, "/demo/") {
+		return row
+	}
+	author := "0" // the last one, because another example may go away at the same time
+	for _, found := range authored.FindAllStringSubmatch(string(c.Changes), -1) {
+		author = max(author, found[1])
+	}
+	switch table {
+	case "data_sources":
+		return strings.Replace(row, `"created_by":null`, `"created_by":`+author, 1)
+	case "query_runs":
+		row = strings.Replace(row, `"source":"business_sample"`, `"source":"introspect"`, 1)
+
+		return strings.Replace(row, `"user_id":null`, `"user_id":`+author, 1)
+	case "datasets":
+		return escaped.ReplaceAllStringFunc(row, func(letter string) string {
+			code, _ := strconv.ParseUint(letter[len(letter)-4:], 16, 16)
+
+			return string(rune(code))
+		})
+	}
+
+	return row
+}
+
+// inOrder puts what was published in the order of its names. It has the order of the ulids,
+// and the ones made in the same millisecond are in any order.
+func inOrder(row string) string {
+	decoded, err := phpjson.Decode([]byte(row))
+	version, _ := decoded.(*phpjson.Map)
+	if err != nil || version == nil {
+		return row
+	}
+	text, _ := version.Get("snapshot")
+	written, _ := text.(string)
+	document, err := phpjson.Decode([]byte(written))
+	snapshot, _ := document.(*phpjson.Map)
+	if err != nil || snapshot == nil {
+		return row
+	}
+	for _, part := range []string{"widgets", "datasets"} {
+		value, _ := snapshot.Get(part)
+		found, ok := value.(*phpjson.Map)
+		if !ok {
+			continue
+		}
+		name := func(ulid string) string {
+			one, _ := found.Get(ulid)
+			object, _ := one.(*phpjson.Map)
+			if object == nil {
+				return ""
+			}
+			name, _ := object.Get("name")
+
+			return fmt.Sprint(name)
+		}
+		var ulids []string
+		for ulid := range found.All() {
+			ulids = append(ulids, ulid)
+		}
+		slices.SortStableFunc(ulids, func(a, b string) int { return cmp.Compare(name(a), name(b)) })
+		ordered := &phpjson.Map{}
+		for _, ulid := range ulids {
+			one, _ := found.Get(ulid)
+			ordered.Set(ulid, one)
+		}
+		snapshot.Set(part, ordered)
+	}
+	sorted, err := json.Marshal(snapshot)
+	if err != nil {
+		return row
+	}
+	version.Set("snapshot", string(sorted))
+	if sorted, err = json.Marshal(version); err != nil {
+		return row
+	}
+
+	return string(sorted)
+}
+
+// fullPivot writes the short forms of a pivot in full, in a row that PHP stored.
+func fullPivot(t *testing.T, row any) {
+	t.Helper()
+	of, _ := row.(*phpjson.Map)
+	stored, _ := of.Get("spec")
+	text, _ := stored.(string)
+	spec, err := phpjson.Decode([]byte(text))
+	object, _ := spec.(*phpjson.Map)
+	if err != nil || object == nil {
+		return
+	}
+	pivot, _ := object.Get("pivot")
+	if !isObject(pivot) {
+		return
+	}
+	for part, name := range map[string]string{"rows": "field", "cols": "field", "values": "metric"} {
+		written, _ := pivot.(*phpjson.Map).Get(part)
+		items, _ := written.([]any)
+		for i, item := range items {
+			if _, short := item.(string); short {
+				full := &phpjson.Map{}
+				full.Set(name, item)
+				items[i] = full
+			}
+		}
+	}
+	sorted := &phpjson.Map{}
+	sorted.Set("display", &phpjson.Map{})
+	for name, value := range object.All() {
+		sorted.Set(name, value)
+	}
+	written, err := json.Marshal(sorted)
+	if err != nil {
+		t.Fatal(err)
+	}
+	of.Set("spec", string(written))
 }
 
 // arrange gives the layout in a field of an object the form of today.

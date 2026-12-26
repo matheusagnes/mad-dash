@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"app/copies"
+	"app/engine/failure"
 	"app/engine/guard"
 	"app/engine/rollup"
 	"app/engine/sqlgen"
@@ -63,6 +64,11 @@ func (d *Databases) runCopy(query *rollup.Answer) func(context.Context, *models.
 func (d *Databases) Everything(ctx context.Context, source *models.DataSource, query *sqlgen.Query, origin Origin) iter.Seq2[[]any, error] {
 	return func(yield func([]any, error) bool) {
 		found, err := d.everything(ctx, source, query, origin)
+		if errors.Is(err, transport.ErrTooLarge) {
+			yield(nil, failure.New(failure.CopyTooLarge, "The dataset has more data than this server can read at once.", failure.Details("axis", "bytes")))
+
+			return
+		}
 		if err != nil {
 			yield(nil, d.explain(ctx, err))
 
@@ -133,19 +139,13 @@ func wanted(ctx context.Context) ([]string, error) {
 	return names, err
 }
 
-// holdsCopies recognizes a path to the files of the copies, however it is written.
-func (d *Databases) holdsCopies(path string) bool {
-	if d.settings.Copies == "" {
+// holds recognizes a path into a directory, however it is written, and before there is
+// anything there.
+func holds(directory, path string) bool {
+	if directory == "" {
 		return false
 	}
-	directory, err := filepath.Abs(d.settings.Copies)
-	if err != nil {
-		return true
-	}
-	path, err = filepath.Abs(path)
-	if err != nil {
-		return true
-	}
+	directory, path = resolved(directory), resolved(path)
 	if under(directory, path) {
 		return true
 	}
@@ -153,9 +153,6 @@ func (d *Databases) holdsCopies(path string) bool {
 	ours, err := os.Stat(directory)
 	if err != nil {
 		return false // there is none yet
-	}
-	if actual, err := filepath.EvalSymlinks(path); err == nil {
-		path = actual
 	}
 	for {
 		if found, err := os.Stat(path); err == nil && os.SameFile(found, ours) {
@@ -166,6 +163,23 @@ func (d *Databases) holdsCopies(path string) bool {
 			return false
 		}
 		path = parent
+	}
+}
+
+// resolved is a whole path without links, as far as it exists.
+func resolved(path string) string {
+	if whole, err := filepath.Abs(path); err == nil {
+		path = whole
+	}
+	missing := ""
+	for at := path; ; at = filepath.Dir(at) {
+		if actual, err := filepath.EvalSymlinks(at); err == nil {
+			return filepath.Join(actual, missing)
+		}
+		if at == filepath.Dir(at) {
+			return path
+		}
+		missing = filepath.Join(filepath.Base(at), missing)
 	}
 }
 

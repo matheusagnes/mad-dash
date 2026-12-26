@@ -1786,6 +1786,7 @@
         "cell_error": "Hay un error de celda en la fila {{row}}. Corrígelo en Excel antes de importar.",
         "formula_uncalculated": "La fórmula de la fila {{row}} no tiene resultado guardado. Recalcula y guarda el archivo en Excel.",
         "unsupported_cell": "La fila {{row}} contiene un tipo de celda no compatible. Conviértelo a texto.",
+        "unclosed_quote": "Las comillas abiertas en la fila {{row}} nunca se cierran. Corrija el archivo CSV.",
         "encoding": "Guarda el CSV con codificación UTF-8.",
         "stale_review": "El archivo o la tabla cambió desde la revisión. Comprueba la nueva vista previa y confirma de nuevo."
       },
@@ -4159,6 +4160,7 @@
       "unknown_column": "Columna desconocida",
       "permission_denied": "Permiso denegado",
       "syntax_error": "Error de sintaxis",
+      "answer_too_large": "Respuesta demasiado grande",
       "timeout": "Tiempo agotado"
     },
     "detail": {
@@ -4468,6 +4470,7 @@
     },
     "reasons": {
       "local_changes": "Este contenido cambió en el destino desde la última importación. Tus cambios se conservarán.",
+      "read_only": "Solo puedes ver este contenido. Pide acceso de edición o usa otro identificador para instalar una copia independiente.",
       "missing_resource": "El contenido instalado se eliminó o no está accesible. Restáuralo antes de actualizar.",
       "invalid_definition": "Una definición o referencia no es válida. Revisa el paquete.",
       "invalid_layout": "El diseño contiene una configuración no válida. Revisa el paquete.",

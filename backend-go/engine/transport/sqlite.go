@@ -2,6 +2,7 @@ package transport
 
 import (
 	"context"
+	"database/sql"
 	"database/sql/driver"
 	"errors"
 	"net/url"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"modernc.org/sqlite"
+	sqlite3 "modernc.org/sqlite/lib"
 )
 
 func openSQLite(source Source, settings Settings) (engine, error) {
@@ -26,14 +28,20 @@ func openSQLite(source Source, settings Settings) (engine, error) {
 		return nil, err
 	}
 
-	opened := openStandard(connector, settings, func(_ context.Context, connection driver.Conn) (driver.Conn, error) {
+	opened := openStandard(connector, settings, func(ctx context.Context, connection driver.Conn) (driver.Conn, error) {
 		rules, ok := connection.(sqlite.AuthorizerRegisterer)
 		if !ok {
 			return nil, errors.New("the SQLite driver takes no rules")
 		}
 
+		if err := bound(ctx, connection, settings.Size); err != nil {
+			return nil, err
+		}
+
 		return connection, rules.RegisterAuthorizer(sqliteRules(source.ReadOnly))
 	})
+	// It reads about them again when one changes, and then the limit is there.
+	opened.db.SetConnMaxLifetime(time.Minute)
 	opened.versionQuery = "SELECT sqlite_version()"
 	opened.value = func(kind string, value any) any {
 		// The driver turns text into moments by the type of the column. A date with no
@@ -47,6 +55,42 @@ func openSQLite(source Source, settings Settings) (engine, error) {
 
 	return opened, nil
 }
+
+// bound sets the limits through database/sql, the only way that the driver offers.
+func bound(ctx context.Context, connection driver.Conn, size Size) error {
+	db := sql.OpenDB(only{connection})
+	defer db.Close()
+	lent, err := db.Conn(ctx)
+	if err != nil {
+		return err
+	}
+	defer lent.Close()
+	// The limit of columns is also for the tables that SQLite has not read about yet, and one
+	// wider than it would close the whole file. A file that cannot be read fails in the query.
+	lent.ExecContext(ctx, "SELECT count(*) FROM sqlite_schema")
+	for limit, most := range map[int]int{
+		sqlite3.SQLITE_LIMIT_LENGTH:     size.Value,
+		sqlite3.SQLITE_LIMIT_COLUMN:     size.Columns,
+		sqlite3.SQLITE_LIMIT_SQL_LENGTH: 4 << 20,
+	} {
+		if most == 0 {
+			continue
+		}
+		if _, err := sqlite.Limit(lent, limit, most); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// only lends a connection, and leaves it open.
+type only struct{ driver.Conn }
+
+func (o only) Connect(context.Context) (driver.Conn, error) { return o, nil }
+func (o only) Driver() driver.Driver                        { return nil }
+func (o only) Unwrap() driver.Conn                          { return o.Conn }
+func (o only) Close() error                                 { return nil }
 
 var sqliteReads = []sqlite.AuthorizerActionCode{sqlite.AuthSelect, sqlite.AuthRead, sqlite.AuthFunction, sqlite.AuthRecursive}
 

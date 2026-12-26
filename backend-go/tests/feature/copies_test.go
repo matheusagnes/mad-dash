@@ -3,6 +3,7 @@ package feature_test
 import (
 	"database/sql"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -15,8 +16,13 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 
+	"app/engine/failure"
+	"app/engine/sqlgen"
+	"app/engine/transport"
 	"app/models"
 	"app/services"
+	"app/sources"
+	"app/tenant"
 	"app/tests"
 )
 
@@ -693,4 +699,28 @@ func TestWhoChangesHowAnswersAreKept(t *testing.T) {
 	contains(t, s.owner.Get(rendered(o.widget, dashboards+"/"+o.board)).AssertOK().Body, `"cache":"miss"`)
 	s.mid.PutJSON(board, map[string]any{"policy": nil}).AssertOK()
 	contains(t, s.owner.Get(rendered(o.widget, dashboards+"/"+o.board)).AssertOK().Body, `"cache":"hit"`)
+}
+
+func TestACopyWithTooMuchDataSaysSo(t *testing.T) {
+	client := tests.New(t, nil)
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	source := connect(t, client, ana, nil)
+	ctx := tenant.WithMembership(client.Context(), &models.Membership{Organization: &ana.Organization, UserID: ana.User.ID, Role: models.Owner})
+	databases := sources.New(sources.Settings{AllowSQLite: true, Connect: time.Minute, Statement: time.Minute, CopyRows: 10, Size: transport.Size{Answer: 100}})
+	defer databases.Close()
+
+	for size, code := range map[int]string{10: "", 200: failure.CopyTooLarge} {
+		query := &sqlgen.Query{SQL: "SELECT '" + strings.Repeat("a", size) + "'", Limit: 1}
+		got := ""
+		for _, err := range databases.Everything(ctx, &source, query, sources.Origin{Name: "materialize"}) {
+			if refused, ok := errors.AsType[*failure.Error](err); ok {
+				got = refused.Code
+			} else if err != nil {
+				t.Fatal(err)
+			}
+		}
+		if got != code {
+			t.Errorf("%d bytes: got %q", size, got)
+		}
+	}
 }

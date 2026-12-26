@@ -4,11 +4,12 @@
 #
 #   ./dev.sh              studio at http://localhost:8300 (API proxied on :8301)
 #   APP_PORT=9000 ./dev.sh    override ports via env if needed
-#   MD_GO_FRONT=1 ./dev.sh    put the Go backend in front of PHP (needs Go 1.27)
+#   MD_GO_FRONT=1 ./dev.sh    put the Go backend in front of PHP
 #
 # What it does, idempotently:
 #   1. installs backend/frontend deps when missing
 #   2. prepares backend/.env (APP_KEY + MD_EMBED_SECRET), migrates, seeds the demo
+#      (the seeder is in backend-go, so it needs Go 1.27)
 #   3. starts Laravel (API_PORT) + Vite (APP_PORT) and streams both logs
 #   4. Ctrl+C stops everything
 #
@@ -38,7 +39,7 @@ require() {
 require php
 require composer
 require npm
-[ -z "${MD_GO_FRONT:-}" ] || require go
+require go
 
 free_port() {
   local port="$1"
@@ -82,9 +83,10 @@ info "running migrations…"
 php artisan migrate --force --no-interaction >/dev/null
 ok "database migrated"
 
-# Idempotent: firstOrCreate everywhere, safe to run on every boot.
+# Safe to run on every boot: what is already there stays as it is.
 info "seeding demo data…"
-php artisan db:seed --class=DemoSeeder --force >/dev/null
+"$ROOT/backend-go/app.sh" migrate --force >/dev/null # the tables only Go has
+"$ROOT/backend-go/app.sh" db:seed demo --force >/dev/null
 ok "demo ready (demo@mad-dash.dev / mad-dash-demo)"
 
 # --------------------------------------------------------------- frontend setup
@@ -122,9 +124,10 @@ info "starting Laravel API on :${API_PORT}..."
 # MD_STUDIO_URL is the base every shareable link is built from (public links,
 # invitation and subscription emails). The browser talks to the STUDIO origin,
 # not to this API port, so it has to be the Vite one — otherwise "copiar link"
-# hands the user a URL nothing serves. Real env vars win over .env
-# (Dotenv is immutable), so this needs no file edit.
-(cd "$BACKEND" && MD_STUDIO_URL="http://localhost:$APP_PORT" \
+# hands the user a URL nothing serves. Agents (MCP) go straight to the API. Real
+# env vars win over .env (Dotenv is immutable), so this needs no file edit.
+export MD_STUDIO_URL="http://localhost:$APP_PORT" MD_MCP_URL="http://localhost:$API_PORT"
+(cd "$BACKEND" && \
   exec php artisan serve --host=127.0.0.1 --port="$PHP_PORT") \
   > "$LOG_DIR/backend.log" 2>&1 &
 PIDS+=("$!")

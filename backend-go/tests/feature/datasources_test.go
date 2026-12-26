@@ -192,6 +192,20 @@ func TestOnlyAdministratorsReadTheWordsOfTheDatabase(t *testing.T) {
 	}
 }
 
+func TestAnAnswerThatIsTooLargeSaysWhatToDo(t *testing.T) {
+	client := tests.New(t, nil)
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	eva := tests.Join(t, client, "eva@example.com", models.Editor, &ana.Organization)
+	url := "/api/v1/datasources/" + connect(t, client, ana, nil).ULID + "/query"
+	editor := client.WithToken(eva.Token)
+
+	answer := editor.PostJSON(url, map[string]any{"sql": "SELECT zeroblob(8000000) AS a" + strings.Repeat(", zeroblob(8000000)", 8)})
+	refused(t, answer, http.StatusUnprocessableEntity, "query.failed")
+	contains(t, answer.Body, `"hint":"answer_too_large"`)
+	contains(t, answer.Body, "fewer columns or rows")
+	editor.PostJSON(url, map[string]any{"sql": "SELECT zeroblob(8000000) AS a, id FROM orders LIMIT 1"}).AssertOK()
+}
+
 func TestWhatEachRoleDoesWithDataSources(t *testing.T) {
 	client := tests.New(t, nil)
 	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)

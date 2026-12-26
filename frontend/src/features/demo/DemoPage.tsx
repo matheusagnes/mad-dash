@@ -67,7 +67,7 @@ export function DemoPage() {
             {t('retry')}
           </Button>
         </div>
-      ) : !config.data?.enabled || !config.data.runtimeSupported ? (
+      ) : !config.data?.enabled ? (
         <p role="status">{t('unavailable')}</p>
       ) : canResume ? (
         <Button asChild className="w-full">

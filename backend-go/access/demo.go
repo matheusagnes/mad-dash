@@ -24,9 +24,11 @@ import (
 // visitor.
 type Demo struct{}
 
+const resetDemo = "v1.demo.reset"
+
 // Open to a visitor. A new route does not enter by itself.
 var demoRoutes = []string{
-	"v1.auth.me", "v1.auth.logout",
+	"v1.auth.me", "v1.auth.logout", resetDemo,
 	"v1.organizations.current", "v1.organizations.timezones",
 	"v1.widgets.index", "v1.widgets.store", "v1.widgets.show", "v1.widgets.update", "v1.widgets.destroy",
 	"v1.widgets.preview", "v1.widgets.render",
@@ -71,7 +73,7 @@ func (Demo) Handle(r *web.Request, next web.Next) *web.Response {
 	}
 
 	over := func(moment time.Time) bool { return moment.Before(date.Now(r)) }
-	expired := refuseDemo(http.StatusUnauthorized, api.AuthUnauthenticated, "Start a new demonstration session.", "demo_expired")
+	expired := web.Fail(demoExpired())
 	if !enabled || user == nil || user.DemoExpiresAt == nil || over(*user.DemoExpiresAt) {
 		return expired
 	}
@@ -88,7 +90,8 @@ func (Demo) Handle(r *web.Request, next web.Next) *web.Response {
 	}
 
 	r = r.WithContext(context.WithValue(r.Context(), demoKey{}, &session))
-	if r.Method == http.MethodGet || r.Method == http.MethodHead || r.Route().Name == "v1.auth.logout" {
+	if r.Method == http.MethodGet || r.Method == http.MethodHead ||
+		r.Route().Name == "v1.auth.logout" || r.Route().Name == resetDemo {
 		return next(r)
 	}
 	content, err := io.ReadAll(io.LimitReader(r.Body, maxDemoBody+1))
@@ -108,8 +111,12 @@ func (Demo) Handle(r *web.Request, next web.Next) *web.Response {
 func withinDemo(r *web.Request, session *models.DemoSession, next web.Next) *web.Response {
 	var response *web.Response
 	err := db.Transaction(r, func(ctx context.Context) error {
-		if _, err := demoSessions().WhereEq("id", session.ID).LockForUpdate().First(ctx); err != nil {
+		now, err := demoSessions().WhereEq("id", session.ID).LockForUpdate().First(ctx)
+		if err != nil {
 			return err
+		}
+		if now.ExpiresAt.Before(date.Now(ctx)) { // it was started again meanwhile
+			return demoExpired()
 		}
 		response = next(r.WithContext(ctx))
 		for _, most := range maxDemoRows {
@@ -140,6 +147,10 @@ func withinDemo(r *web.Request, session *models.DemoSession, next web.Next) *web
 
 func demoSessions() *model.Builder[models.DemoSession] {
 	return tenant.Unscoped[models.DemoSession]("looked up by the visitor, before their organization is known")
+}
+
+func demoExpired() error {
+	return demoError(http.StatusUnauthorized, api.AuthUnauthenticated, "Start a new demonstration session.", "demo_expired")
 }
 
 func refuseDemo(status int, code, message, reason string) *web.Response {

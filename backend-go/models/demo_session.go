@@ -4,6 +4,8 @@ import (
 	"time"
 
 	"go.laravel.com/model"
+
+	"app/api"
 )
 
 // DemoSession is one visitor of the public demonstration, with an organization of
@@ -19,4 +21,14 @@ type DemoSession struct {
 	ExpiresAt      time.Time `json:"-"`
 	CreatedAt      time.Time `json:"-"`
 	UpdatedAt      time.Time `json:"-"`
+}
+
+// DemoSummary is what the studio needs to show how long a visitor still has.
+type DemoSummary struct {
+	ExpiresAt     *string `json:"expiresAt"`
+	DashboardULID string  `json:"dashboardUlid"`
+}
+
+func (d *DemoSession) Summary() *DemoSummary {
+	return &DemoSummary{api.Time(&d.ExpiresAt), d.DashboardULID}
 }

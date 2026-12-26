@@ -45,7 +45,7 @@ export interface QueryRun {
   createdAt: string | null;
   /** Stable ErrorCodes value, derived server-side; doubles as an i18n key. */
   errorCode: string | null;
-  /** unknown_column | permission_denied | syntax_error | timeout | null */
+  /** unknown_column | permission_denied | syntax_error | answer_too_large | timeout | null */
   errorHint: string | null;
   dataSource: QueryRunSubject | null;
   user: { ulid: string; name: string } | null;

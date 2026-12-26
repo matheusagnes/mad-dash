@@ -44,7 +44,7 @@ func TestPHPReceivesTheRequestAsItWasSent(t *testing.T) {
 		"spoofed method": {"POST", "/api/v1/nowhere", "application/x-www-form-urlencoded", "_method=DELETE&name=+x+"},
 		"encoded path":   {"DELETE", "/api/v1/files/a%2Fb/..%2Fc", "", ""},
 		"options":        {"OPTIONS", "/api/v1/nowhere", "", ""},
-		"large upload":   {"POST", "/api/v1/uploads/csv", "multipart/form-data; boundary=x", string(large)},
+		"large upload":   {"POST", "/api/v1/nowhere/files", "multipart/form-data; boundary=x", string(large)},
 		"root":           {"GET", "/", "", ""},
 	} {
 		t.Run(name, func(t *testing.T) {

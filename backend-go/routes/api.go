@@ -14,6 +14,7 @@ import (
 	"app/handlers/dashboards"
 	"app/handlers/datasets"
 	"app/handlers/datasources"
+	"app/handlers/demo"
 	"app/handlers/governance"
 	"app/handlers/grants"
 	"app/handlers/groups"
@@ -25,15 +26,18 @@ import (
 	"app/handlers/metadata"
 	"app/handlers/monitoring"
 	"app/handlers/notifications"
+	"app/handlers/onboarding"
 	"app/handlers/organizations"
 	"app/handlers/rowpolicies"
 	"app/handlers/search"
 	"app/handlers/semanticcode"
 	"app/handlers/signon"
 	"app/handlers/snippets"
+	"app/handlers/solutions"
 	"app/handlers/sso"
 	"app/handlers/timelines"
 	"app/handlers/trash"
+	"app/handlers/uploads"
 	"app/handlers/widgets"
 	"app/models"
 	"app/tokens"
@@ -49,6 +53,9 @@ func API(route *routing.Router, cfg *config.Config) {
 		watched.Get("/metrics/processes", health.Processes).Name("health.processes")
 
 		token := auth.Via(tokens.User)
+		route.Get("/demo/config", demo.Config).Name("demo.config")
+		route.Middleware(access.ThrottleDemo{}).Post("/demo/sessions", demo.Start).Name("demo.start")
+		route.Middleware(token, access.ThrottleDemo{}, access.Demo{}).Post("/demo/reset", demo.Reset).Name("demo.reset")
 		public(route.Middleware(access.ThrottleSignIn{}, token.Optional(), access.Demo{}))
 		route.Get("/auth/sso-config", signon.Options).Name("auth.sso-config")
 		route.Get("/auth/saml/{connection}/metadata", signon.Metadata).Name("auth.saml.metadata")
@@ -75,6 +82,13 @@ func API(route *routing.Router, cfg *config.Config) {
 
 // connections holds the routes about data sources, and about who has access to what.
 func connections(route *routing.Router) {
+	route.Prefix("/uploads").Name("uploads.").Group(func(route *routing.Router) {
+		sending := route.Middleware(access.ThrottleQueries{}, access.Role{Minimum: models.Editor}, access.Uploads{})
+		route.Middleware(access.Role{Minimum: models.Editor}).Get("/history", uploads.History).Name("history")
+		sending.Post("/preview", uploads.Preview).Name("preview")
+		sending.Post("/spreadsheet", uploads.Store).Name("spreadsheet")
+		sending.Post("/csv", uploads.StoreCSV).Name("csv")
+	})
 	route.Prefix("/datasources").Name("datasources.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Role{Minimum: models.Editor})
 		route.Get("/", datasources.Index).Name("index")
@@ -161,6 +175,23 @@ func connections(route *routing.Router) {
 		editor.Get("/archive", semanticcode.Archive).Name("archive")
 		editor.Post("/plan", semanticcode.Plan).Name("plan")
 		route.Middleware(access.Role{Minimum: models.Admin}).Post("/import", semanticcode.Import).Name("import")
+	})
+	route.Prefix("/onboarding").Name("onboarding.").Group(func(route *routing.Router) {
+		route.Get("/", onboarding.Show).Name("show")
+		route.Post("/start", onboarding.Start).Name("start")
+		route.Post("/intent", onboarding.Intend).Name("intent")
+		route.Post("/steps/{step}", onboarding.Finish).Name("step")
+		route.Post("/skip", onboarding.Skip).Name("skip")
+		route.Post("/reset", onboarding.Reset).Name("reset")
+		route.Middleware(access.ThrottleSchemas{}, access.Role{Minimum: models.Editor}).
+			Post("/sample-data", onboarding.LoadSample).Name("sample-data")
+	})
+	route.Prefix("/solution-packages").Name("solution-packages.").Group(func(route *routing.Router) {
+		editor := route.Middleware(access.Role{Minimum: models.Editor})
+		editor.Get("/export", solutions.Export).Name("export")
+		editor.Post("/inspect", solutions.Inspect).Name("inspect")
+		editor.Post("/plan", solutions.Plan).Name("plan")
+		route.Middleware(access.Role{Minimum: models.Admin}).Post("/apply", solutions.Apply).Name("apply")
 	})
 	route.Prefix("/snippets").Name("snippets.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Role{Minimum: models.Editor})

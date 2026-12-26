@@ -36,6 +36,16 @@ func (ThrottleInvitations) Handle(r *web.Request, next web.Next) *web.Response {
 	return middleware.ThrottlePerMinute(10).WithBucket("md-invite").Handle(r, next)
 }
 
+// ThrottleDemo is for starting a demonstration, which makes a whole organization.
+type ThrottleDemo struct{}
+
+func (ThrottleDemo) Handle(r *web.Request, next web.Next) *web.Response {
+	return middleware.ThrottlePerMinute(services.From(r).Settings.DemoStartsPerMinute).
+		WithBucket("md-demo").
+		WithKey(r.IPNetwork()).
+		Handle(r, next)
+}
+
 // ThrottleConnectionTests counts by person: a test tries a host and a password.
 type ThrottleConnectionTests struct{}
 

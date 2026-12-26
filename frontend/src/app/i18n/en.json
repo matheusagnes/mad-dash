@@ -1786,6 +1786,7 @@
         "cell_error": "There is a cell error at row {{row}}. Fix it in Excel before importing.",
         "formula_uncalculated": "The formula at row {{row}} has no saved result. Recalculate and save the file in Excel.",
         "unsupported_cell": "Row {{row}} contains an unsupported cell type. Convert it to text.",
+        "unclosed_quote": "The quotation mark opened at row {{row}} is never closed. Fix the CSV file.",
         "encoding": "Save the CSV using UTF-8 encoding.",
         "stale_review": "The file or table changed since review. Check the new preview and confirm again."
       },
@@ -4159,6 +4160,7 @@
       "unknown_column": "Unknown column",
       "permission_denied": "Permission denied",
       "syntax_error": "Syntax error",
+      "answer_too_large": "Answer too large",
       "timeout": "Timed out"
     },
     "detail": {
@@ -4468,6 +4470,7 @@
     },
     "reasons": {
       "local_changes": "This content changed at the destination after the last import. Your edits will be preserved.",
+      "read_only": "You may only view this content. Ask for edit access, or use another identifier to install an independent copy.",
       "missing_resource": "Installed content was removed or is inaccessible. Restore it before updating.",
       "invalid_definition": "A definition or reference is invalid. Review the package.",
       "invalid_layout": "The layout contains an invalid setting. Review the package.",

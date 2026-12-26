@@ -141,11 +141,11 @@ func New(table *model.Definition, choices Choices) (*Plan, error) {
 		sqlgen.Question{Dimensions: by(date, "day"), Metrics: numbers, OrderBy: first(date), Limit: 50}, nil)
 
 	for _, card := range plan.Cards {
-		notes, err := explain(card.Spec, &definition, choices.Locale)
+		notes, err := Explain(card.Spec, &definition, choices.Locale, choices.Source)
 		if err != nil {
 			return nil, err
 		}
-		card.Spec.Display.Style.ReaderNotes = &widget.ReaderNotes{Definition: notes, Source: strings.TrimSpace(choices.Source)}
+		card.Spec.Display.Style.ReaderNotes = notes
 	}
 
 	return plan, nil

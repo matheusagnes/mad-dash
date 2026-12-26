@@ -21,6 +21,7 @@ func Schedule(ctx context.Context, s *schedule.Schedule) {
 	s.Command((&CheckAlerts{}).Name()).EveryFifteenMinutes().OnOneRunner()
 	s.Command((&SendSubscriptions{}).Name()).EveryFifteenMinutes().OnOneRunner()
 	answersAhead(s)
+	s.Command((&PruneDemos{}).Name()).EveryFiveMinutes().OnOneRunner()
 	// What is remembered of a source lasts longer than this.
 	s.Command((&SyncSchemas{}).Name()).EverySixHours().OnOneRunner()
 

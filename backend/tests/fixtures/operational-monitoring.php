@@ -27,7 +27,7 @@ foreach (['Loja Horizonte', 'Clínica Aurora'] as $index => $name) {
     }
     Auth::setUser($owner);
     $app->make(BusinessSampleInstaller::class)->install($org, $owner, 'pt-BR');
-    OnboardingState::create(['organization_id' => $org->id, 'user_id' => $owner->id, 'started_at' => now(), 'steps' => []]);
+    OnboardingState::create(['organization_id' => $org->id, 'user_id' => $owner->id, 'started_at' => now(), 'steps' => new stdClass]);
     // An existing failed/old check supplies the historical status under review.
     DataSource::query()->update(['status' => $index === 0 ? 'offline' : 'online', 'last_checked_at' => now()->subDays(2), 'restricted' => true]);
 }
