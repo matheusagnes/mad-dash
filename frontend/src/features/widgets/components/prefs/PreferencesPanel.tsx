@@ -150,7 +150,9 @@ function GaugeZones() {
   const zones = Array.isArray(style.zones) ? style.zones : [];
   const warnAt = typeof zones[0]?.upTo === 'number' ? zones[0].upTo : '';
   const goodAt = typeof zones[1]?.upTo === 'number' ? zones[1].upTo : '';
-  const max = store.draft.model.goal?.target ?? (typeof style.max === 'number' ? style.max : 100);
+  const goal = store.draft.model.goal;
+  const max =
+    goal && 'target' in goal ? goal.target : typeof style.max === 'number' ? style.max : 100;
 
   const setBand = (which: 'warn' | 'good', raw: string) => {
     const value = raw === '' ? undefined : Number(raw);
@@ -930,7 +932,8 @@ export function PreferencesPanel({
 
           {SERIES_COLOR_TYPES.includes(type) && <SeriesColors preview={preview} />}
 
-          {type === 'gauge' && <GaugeZones />}
+          {/* The bands are fixed numbers: they would be wrong in the next period. */}
+          {type === 'gauge' && !(periodGoal && 'set' in periodGoal) && <GaugeZones />}
 
           {type === 'stages' && <StagePrefs preview={preview} />}
 

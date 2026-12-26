@@ -1249,7 +1249,10 @@
       "ageTruncated": "El resultado se truncó y podría faltar la fecha más reciente. Usa un análisis que devuelva la fecha máxima entre los registros deseados y vuelve a probar.",
       "anyRow": "Cuando haya resultados",
       "rowsAre": "Filas {{condition}}",
-      "rowsHint": "Avisa por la cantidad de filas del resultado. Con “mayor que 0”, avisa cuando haya cualquier resultado."
+      "rowsHint": "Avisa por la cantidad de filas del resultado. Con “mayor que 0”, avisa cuando haya cualquier resultado.",
+      "goalChanges": "Cuando cambie la situación de la meta",
+      "goalHint": "Avisa una vez por cada cambio: por debajo del ritmo, meta alcanzada, límite que va a pasar o pasó. En un período nuevo, solo avisa si algo está mal.",
+      "goalUnavailable": "Use un medidor con meta por período. El período de hoy necesita un valor."
     },
     "schedule": {
       "kindLabel": "Frecuencia",
@@ -1292,7 +1295,8 @@
       "sum": "suma",
       "percent_change": "Variación porcentual",
       "age_hours": "Tiempo desde la última fecha (horas)",
-      "rows": "número de filas"
+      "rows": "número de filas",
+      "goal": "situación de la meta"
     },
     "recipients": {
       "label": "Destinatarios",
@@ -1346,7 +1350,8 @@
         "sum_unavailable": "Los números de esta métrica no se pueden sumar, como los promedios y las divisiones. Elige el primer valor, el mayor o el menor.",
         "data_age_unavailable": "La columna no contiene una fecha utilizable. Revisa su nombre, el formato de fecha y si hay resultados.",
         "data_age_future": "La fecha más reciente está en el futuro. Revisa la columna y su zona horaria.",
-        "data_age_truncated": "El resultado se truncó. Usa un análisis que devuelva la fecha máxima de los registros deseados."
+        "data_age_truncated": "El resultado se truncó. Usa un análisis que devuelva la fecha máxima de los registros deseados.",
+        "goal_unavailable": "Use un medidor con meta por período. El período de hoy necesita un valor."
       }
     },
     "deliveryHealth": {
@@ -3611,7 +3616,23 @@
       "datesHint": "El último día está incluido. Son fechas fijas según los valores de la fuente; no cambian automáticamente el próximo mes. Los demás filtros siguen vigentes.",
       "apply": "Aplicar meta",
       "remove": "Quitar meta y período",
-      "locked": "Quita la meta por período antes de cambiar la visualización."
+      "locked": "Quita la meta por período antes de cambiar la visualización.",
+      "source": "De dónde viene la meta",
+      "typed": "Fechas y valor escritos aquí",
+      "unit": "Período",
+      "units": {
+        "year": "Año actual",
+        "month": "Mes actual",
+        "day": "Hoy"
+      },
+      "movingHint": "El período sigue el calendario, y el valor viene de la pantalla Metas.",
+      "kind": "Lo que se quiere",
+      "kinds": {
+        "reach": "Alcanzar el valor",
+        "limit": "No pasar el valor",
+        "minimum": "No quedar por debajo del valor"
+      },
+      "unknown": "Una meta que ya no existe"
     },
     "format": {
       "kinds": {
@@ -3715,7 +3736,9 @@
       "fixed": "Un número fijo",
       "value": "Valor de la meta",
       "label": "Nombre",
-      "labelPlaceholder": "Meta"
+      "labelPlaceholder": "Meta",
+      "sets": "Metas de la organización",
+      "setHint": "Cada período usa el valor de la pantalla Metas."
     },
     "guides": {
       "percent": "Apilado al 100%",
@@ -4178,7 +4201,9 @@
       "warningPassword": "Quien tenga el enlace y la contraseña ve la versión publicada.",
       "noVisits": "Ninguna visita todavía",
       "visits_one": "{{count}} visita · última el {{date}}",
-      "visits_other": "{{count}} visitas · última el {{date}}"
+      "visits_other": "{{count}} visitas · última el {{date}}",
+      "goals": "Metas de la organización",
+      "goalsHint": "Los gráficos muestran las metas que usan. Apagado, quien está fuera no las ve ni se entera de ellas."
     },
     "embedModal": {
       "title": "Incrustar dashboard",
@@ -4734,6 +4759,10 @@
           "running": "Leyendo el glosario…",
           "done": "Glosario leído"
         },
+        "list_goals": {
+          "running": "Leyendo las metas…",
+          "done": "Metas leídas"
+        },
         "get_dataset_usage": {
           "running": "Revisando qué usa el modelo…",
           "done": "Uso del modelo revisado"
@@ -4863,7 +4892,8 @@
       "timeline": "Líneas de tiempo",
       "event": "Eventos",
       "term": "Glosario",
-      "letterhead": "Membretes"
+      "letterhead": "Membretes",
+      "goal": "Metas"
     },
     "deletedBy": "Eliminado por {{name}} · {{when}}",
     "deletedUnknown": "Eliminado {{when}}",
@@ -4943,6 +4973,10 @@
       },
       "letterhead": {
         "reports": "Los informes que lo usaban tienen el encabezado y el pie habituales hasta que vuelva."
+      },
+      "goal": {
+        "cards": "Los gráficos que la usaban quedan sin la meta mientras no vuelve.",
+        "back": "Los gráficos que la usaban vuelven a mostrar la meta."
       }
     },
     "empty": {
@@ -5972,6 +6006,76 @@
     "remove": "Mover {{name}} a la papelera",
     "removed": "{{name}} está en la papelera."
   },
+  "goals": {
+    "nav": "Metas",
+    "description": "Lo que se quiere de cada número, por año, mes o día. Los gráficos usan estas metas y muestran el ritmo.",
+    "add": "Nueva meta",
+    "editTitle": "Editar meta",
+    "formHint": "Diga qué número sigue la meta. Los valores de cada período vienen después.",
+    "name": "Nombre",
+    "namePlaceholder": "Ventas del equipo",
+    "model": "Modelo",
+    "metric": "Número",
+    "field": "Fecha",
+    "choose": "Elija",
+    "noModels": "Una meta necesita un modelo con una fecha y al menos una métrica. Cree uno en Modelos.",
+    "kind": "Lo que se quiere",
+    "kinds": {
+      "reach": "Alcanzar",
+      "limit": "No pasar",
+      "minimum": "No quedar por debajo"
+    },
+    "kindHints": {
+      "reach": "Ventas, clientes nuevos: cuanto más, mejor.",
+      "limit": "Gastos: avisa cuando el ritmo va a pasar el límite.",
+      "minimum": "Existencias, caja, nota: el número nunca debe quedar por debajo."
+    },
+    "empty": "Aún no hay metas",
+    "emptyHint": "Empiece por el número que el equipo sigue cada mes.",
+    "emptyReader": "Un editor puede crear las primeras.",
+    "back": "Volver a las metas",
+    "edit": "Editar",
+    "remove": "Mover {{name}} a la papelera",
+    "removed": "{{name}} está en la papelera.",
+    "unit": "Período",
+    "units": {
+      "year": "Año",
+      "month": "Mes",
+      "day": "Día"
+    },
+    "unitHints": {
+      "year": "Sin un valor aquí, la meta del año es la suma de los meses, cuando existen los doce.",
+      "month": "Sin un valor aquí, la meta del mes es la suma de los días, cuando existen todos.",
+      "day": "Cada día con su valor."
+    },
+    "before": "Anterior",
+    "after": "Siguiente",
+    "saveMany_one": "Guardar {{count}} valor",
+    "saveMany_other": "Guardar {{count}} valores",
+    "saved": "Metas guardadas.",
+    "discard": "Deshacer",
+    "fill": "Poner {{value}} en los vacíos",
+    "import": "Traer de una planilla",
+    "reading": "Leyendo…",
+    "importHint": "Planilla .xlsx o .csv con un encabezado, el período en la primera columna y el valor en la segunda. Los valores entran como {{unit}} y solo valen después de guardar.",
+    "found_one": "{{count}} valor encontrado. Revíselo y guarde.",
+    "found_other": "{{count}} valores encontrados. Revíselos y guarde.",
+    "foundNothing": "No se encontró ningún valor en esta planilla.",
+    "skipped_one": "{{count}} fila quedó fuera:",
+    "skipped_other": "{{count}} filas quedaron fuera:",
+    "reasons": {
+      "period": "no es un período",
+      "number": "no es un valor, o es negativo",
+      "repeated": "el período ya apareció antes"
+    },
+    "leave": {
+      "title": "¿Salir sin guardar?",
+      "text_one": "{{count}} valor aún no se guardó.",
+      "text_other": "{{count}} valores aún no se guardaron.",
+      "stay": "Seguir aquí",
+      "go": "Salir sin guardar"
+    }
+  },
   "audit": {
     "title": "Registro de auditoría",
     "hint": "Quién entró, vio, descargó, publicó y cambió el acceso. Nadie edita ni borra una línea.",
@@ -6053,6 +6157,7 @@
       "rows": "filas",
       "members": "personas",
       "downloads": "puede descargar",
+      "goals": "metas",
       "ai": "asistente",
       "version": "versión",
       "method": "cómo",

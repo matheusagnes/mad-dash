@@ -1,3 +1,4 @@
+import type { GoalUnit } from '@/features/goals/api';
 import type { Owner } from '@/features/history/types';
 import type { Calculation } from './lib/calculations';
 import type { Grouping } from './lib/grouping';
@@ -18,7 +19,7 @@ import type { ResourcePermissions } from '@/features/access/permissions';
  * The backend is canonical; nothing here invents shape.
  */
 import type { CollectionRef } from '@/features/collections/types';
-import type { Axes, Block, BlockFormat, Tone } from '@/shared/blocks/types';
+import type { Axes, Block, BlockFormat, GoalKind, Tone } from '@/shared/blocks/types';
 
 export const WIDGET_KINDS = ['model', 'sql', 'pivot'] as const;
 export type WidgetKind = (typeof WIDGET_KINDS)[number];
@@ -143,6 +144,8 @@ export type ScaleKind = 'intensity' | 'good_bad';
 export interface GoalLine {
   value?: number;
   col?: string;
+  /** A goal of the organization, with the value of each period. */
+  set?: string;
   label?: string;
   of?: string;
 }
@@ -408,12 +411,22 @@ export interface ModelQuery {
   calculations?: Calculation[];
 }
 
-export interface PeriodGoal {
+export interface FixedGoal {
   field: string;
   from: string;
   to: string;
   target: number;
+  /** Without one, the goal is to be reached. */
+  kind?: GoalKind;
 }
+
+/** A goal of the organization, in the period that today is in. */
+export interface MovingGoal {
+  set: string;
+  unit: GoalUnit;
+}
+
+export type PeriodGoal = FixedGoal | MovingGoal;
 
 /** Canonical widgets.spec for kind=model. No map: the server auto-maps d0/m0. */
 export interface ModelWidgetSpec {

@@ -1,12 +1,30 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '@/app/i18n';
+import type { Goal } from '@/features/goals/api';
 import type { Block } from '@/shared/blocks/types';
 import { draftSpec, useBuilderStore } from '../../builder-store';
 import type { BlockType, ResultColumn } from '../../types';
 import { PivotPreferences } from '../pivot/PivotPreferences';
 import { PreferencesPanel } from './PreferencesPanel';
+
+const goals = vi.hoisted((): Goal[] => [
+  {
+    ulid: 'g1',
+    name: 'Meta do time',
+    metric: 'revenue',
+    field: 'paid_at',
+    kind: 'reach',
+    dataset: { ulid: 'sales', name: 'Vendas' },
+    canEdit: true,
+    updatedAt: null,
+  },
+]);
+vi.mock('@/features/goals/api', async (original) => ({
+  ...(await original<typeof import('@/features/goals/api')>()),
+  useGoals: () => ({ data: goals }),
+}));
 
 const columns: ResultColumn[] = [
   { name: 'region', type: 'string', label: 'Região' },
@@ -74,6 +92,21 @@ describe('preferences that the server draws with', () => {
     expect(style().goals).toEqual([{ value: 100, label: 'Meta' }]);
     await user.selectOptions(screen.getByLabelText('De onde vem a meta'), 'Alvo');
     expect(JSON.parse(JSON.stringify(style().goals))).toEqual([{ col: 'target', label: 'Meta' }]);
+  });
+
+  it('takes a goal of the organization, for the number that it is of', async () => {
+    const user = userEvent.setup();
+    useBuilderStore.getState().init({ kind: 'model', datasetUlid: 'sales' });
+    useBuilderStore.getState().addModelMetric('revenue');
+    open('line');
+    await user.click(screen.getByText('Metas'));
+    await user.click(screen.getByRole('button', { name: 'Adicionar meta' }));
+    const from = 'De onde vem a meta';
+    await user.selectOptions(screen.getByLabelText(from), 'Metas da organização: Meta do time');
+    expect(JSON.parse(JSON.stringify(style().goals))).toEqual([{ set: 'g1', label: 'Meta' }]);
+    expect(screen.queryByLabelText('Valor da meta')).not.toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText(from), 'Um número fixo');
+    expect(JSON.parse(JSON.stringify(style().goals))).toEqual([{ value: 0, label: 'Meta' }]);
   });
 
   it('forgets of a format what the next kind does not take', async () => {

@@ -260,7 +260,7 @@ export function hydrateModelDraft(
       : {};
   if (spec.goal) {
     style.min = 0;
-    style.max = spec.goal.target;
+    if ('target' in spec.goal) style.max = spec.goal.target;
   }
   delete style.labels; // rebuilt from dimension rows at spec time
 

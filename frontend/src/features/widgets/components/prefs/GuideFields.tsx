@@ -1,6 +1,7 @@
 /** What a chart is read against: goals, a trend line, the axes and the order of the labels. */
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useGoals } from '@/features/goals/api';
 import type { Axes, Block } from '@/shared/blocks/types';
 import { Button } from '@/shared/ui/button';
 import { useBuilderStore } from '../../builder-store';
@@ -13,6 +14,15 @@ const GOALS: BlockType[] = [...LINES, 'kpis', 'trend', 'gauge', 'progress', 'tab
 const TRENDS: BlockType[] = ['bar', 'bars', 'line', 'area', 'combo', 'scatter'];
 const ORDERED: BlockType[] = ['bar', 'donut', 'pie', 'funnel', 'progress', 'stages', 'waterfall'];
 const FIXED = '__fixed';
+const SET = '__set:';
+
+/** A goal of the organization already says which number it is of. */
+const sourceOf = (from: string, of?: string): GoalLine =>
+  from === FIXED
+    ? { value: 0, of }
+    : from.startsWith(SET)
+      ? { set: from.slice(SET.length) }
+      : { col: from, of };
 
 export function GoalsEditor({ columns }: { columns: ShownColumn[] }) {
   const { t } = useTranslation('builder');
@@ -20,10 +30,15 @@ export function GoalsEditor({ columns }: { columns: ShownColumn[] }) {
   const endCoalesce = useBuilderStore((s) => s.endCoalesce);
   const type = useBuilderStore((s) => s.draft.display.type);
   const goals = useBuilderStore((s) => s.draft.display.style.goals) ?? [];
+  const dataset = useBuilderStore((s) => (s.kind === 'model' ? s.draft.model.datasetUlid : null));
+  const { data: allSets = [] } = useGoals();
   const hasPeriodGoal = useBuilderStore((s) => s.kind === 'model' && s.draft.model.goal);
   if (!GOALS.includes(type) || hasPeriodGoal) return null;
 
   const numbers = columns.filter((column) => column.isNumber);
+  const sets = allSets.filter(
+    (set) => set.dataset.ulid === dataset && numbers.some(({ name }) => name === set.metric),
+  );
   const save = (next: GoalLine[], coalesce?: string) =>
     patchStyle({ goals: next.length ? next : undefined }, coalesce);
   // Each number of a scorecard, and each column of a table, may have its own.
@@ -61,7 +76,7 @@ export function GoalsEditor({ columns }: { columns: ShownColumn[] }) {
                 <Trash2 aria-hidden className="h-4 w-4" />
               </Button>
             </div>
-            {hasMany && numbers.length > 1 && (
+            {hasMany && numbers.length > 1 && !goal.set && (
               <ChoiceField
                 label={t('goals.of')}
                 value={goal.of ?? numbers[0].name}
@@ -71,27 +86,28 @@ export function GoalsEditor({ columns }: { columns: ShownColumn[] }) {
                   .map((c) => ({ value: c.name, label: c.label }))}
               />
             )}
-            {numbers.length > 1 && (
+            {(numbers.length > 1 || sets.length > 0 || goal.set) && (
               <ChoiceField
                 label={t('goals.from')}
-                hint={t('goals.fromHint')}
-                value={goal.col ?? FIXED}
-                onChange={(col) =>
-                  change(
-                    col === FIXED
-                      ? { ...goal, value: 0, col: undefined }
-                      : { ...goal, value: undefined, col },
-                  )
-                }
+                hint={t(goal.set ? 'goals.setHint' : 'goals.fromHint')}
+                value={goal.set ? SET + goal.set : (goal.col ?? FIXED)}
+                onChange={(from) => change({ label: goal.label, ...sourceOf(from, goal.of) })}
                 options={[
                   { value: FIXED, label: t('goals.fixed') },
-                  ...numbers
+                  ...(numbers.length > 1 ? numbers : [])
                     .filter((c) => c.name !== goal.of)
                     .map((c) => ({ value: c.name, label: c.label })),
+                  ...sets.map(({ ulid, name }) => ({
+                    value: SET + ulid,
+                    label: `${t('goals.sets')}: ${name}`,
+                  })),
+                  ...(goal.set && !sets.some(({ ulid }) => ulid === goal.set)
+                    ? [{ value: SET + goal.set, label: t('goal.unknown') }]
+                    : []),
                 ]}
               />
             )}
-            {goal.col === undefined && (
+            {goal.col === undefined && !goal.set && (
               <NumberField
                 label={t('goals.value')}
                 value={goal.value}

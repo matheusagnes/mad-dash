@@ -37,6 +37,7 @@ void i18n
     ns: [
       'common',
       'glossary',
+      'goals',
       'history',
       'operations',
       'account',

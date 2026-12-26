@@ -1,10 +1,28 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '@/app/i18n';
 import type { Dataset } from '@/features/datasets/types';
+import type { Goal } from '@/features/goals/api';
 import { draftSpec, isModelRunnable, useBuilderStore } from '../../builder-store';
 import { querySpecHash } from '../../lib/spec-hash';
 import { PeriodGoalPanel } from './PeriodGoalPanel';
+
+const goals = vi.hoisted((): Goal[] => [
+  {
+    ulid: 'g1',
+    name: 'Meta do time',
+    metric: 'revenue',
+    field: 'paid_at',
+    kind: 'reach',
+    dataset: { ulid: 'sales', name: 'Vendas' },
+    canEdit: true,
+    updatedAt: null,
+  },
+]);
+vi.mock('@/features/goals/api', async (original) => ({
+  ...(await original<typeof import('@/features/goals/api')>()),
+  useGoals: () => ({ data: goals }),
+}));
 
 const store = () => useBuilderStore.getState();
 const goal = { field: 'paid_at', from: '2026-08-01', to: '2026-08-31', target: 250 };
@@ -49,6 +67,21 @@ describe('period goal workflow', () => {
     act(() => store().undo());
     expect(screen.getByLabelText('Goal end')).toHaveValue(goal.to);
     expect(store().draft.model.goal).toEqual(goal);
+  });
+
+  it('follows the calendar with a goal of the organization', () => {
+    render(<PeriodGoalPanel dataset={dataset} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Set a period goal' }));
+    fireEvent.change(screen.getByLabelText('Where the goal comes from'), {
+      target: { value: 'g1' },
+    });
+    expect(screen.queryByLabelText('Goal amount')).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Period'), { target: { value: 'year' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply goal' }));
+    const spec = draftSpec(store().draft, 'model');
+    expect(spec.goal).toEqual({ set: 'g1', unit: 'year' });
+    act(() => store().init({ kind: 'model', datasetUlid: 'sales', spec, widgetUlid: 'saved' }));
+    expect(screen.getByLabelText('Period')).toHaveValue('year');
   });
 
   it('invalidates preview when grouped and clears an old goal when selecting another model, with undo', () => {
