@@ -124,7 +124,7 @@ func openSybase(source Source, settings Settings) (engine, error) {
 	}
 	if source.ReadOnly {
 		opened.undo = true
-		opened.lost = func(err error) bool { return errors.Is(err, io.EOF) || errors.Is(err, net.ErrClosed) }
+		opened.lost = func(err error) bool { return errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, net.ErrClosed) }
 	}
 
 	return opened, nil
@@ -423,7 +423,7 @@ func (c *sybaseConnection) next() (sybaseToken, error) {
 		}
 	}
 
-	return token, r.err
+	return token, unfinished(r.err)
 }
 
 func (c *sybaseConnection) changed(body []byte) {
@@ -451,6 +451,9 @@ func (c *sybaseConnection) notice(body []byte) error {
 	r.take(int(r.byte()))
 	r.take(3)
 	text := c.text(string(r.take(int(r.short()))))
+	if r.err != nil {
+		return errSybase
+	}
 	if severity <= 10 { // it only tells something
 		return nil
 	}
@@ -890,9 +893,14 @@ func (c *sybaseConnection) cells(columns []sybaseColumn) []any {
 		if r.err != nil {
 			return nil
 		}
-		if size > 0 {
-			cells[i] = c.cell(column, r.take(size))
+		if size == 0 {
+			continue
 		}
+		raw := r.take(size)
+		if r.err != nil {
+			return nil
+		}
+		cells[i] = c.cell(column, raw)
 	}
 
 	return cells
