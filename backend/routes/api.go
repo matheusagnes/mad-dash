@@ -645,7 +645,7 @@ func notices(route *routing.Router) {
 		keeper.Post("/", notifications.StoreChannel).Name("store")
 		keeper.Patch("/{channel}", notifications.UpdateChannel).Name("update")
 		keeper.Delete("/{channel}", notifications.DestroyChannel).Name("destroy")
-		keeper.Middleware(access.ThrottleConnectionTests{}).
+		route.Middleware(access.ThrottleConnectionTests{}, access.Ability{Of: models.DeliveriesAbility}).
 			Post("/{channel}/test", notifications.TestChannel).Name("test")
 		keeper.Get("/{channel}/whatsapp", notifications.ShowWhatsApp).Name("whatsapp")
 		keeper.Middleware(access.ThrottleConnectionTests{}).
