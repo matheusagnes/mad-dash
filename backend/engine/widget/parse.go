@@ -120,8 +120,15 @@ func (n node) style() Style {
 	for _, condition := range n.at("conditions").items("must be a list of conditions.") {
 		style.Conditions = append(style.Conditions, condition.condition())
 	}
-	for _, goal := range n.at("goals").items("must be a list of {value, label}, {col, label} or {set, label}.") {
+	borrowed := 0
+	for _, goal := range n.at("goals").items("must be a list of {value, label}, {col, label}, {set, label} or {card, label}.") {
 		style.Goals = append(style.Goals, goal.goalLine())
+		if style.Goals[len(style.Goals)-1].Card != "" {
+			borrowed++
+		}
+	}
+	if borrowed > maxBorrowed {
+		n.at("goals").refuse(fmt.Sprintf("may take the numbers of at most %d other cards.", maxBorrowed))
 	}
 	if style.Axes != nil && style.Axes.Scale != "" && (style.Stacked || style.Percent) {
 		n.at("axes").at("scale").refuse("does not go with a stack: its heights would not add up.")

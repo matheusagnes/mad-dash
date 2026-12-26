@@ -213,7 +213,7 @@ is for one column each.
   each year, month or day of the query gets its own number. It is for the metric that the goal is
   of, and is left out when the query is not by one of those periods.
 - `{card: ulid, label}` is the number of another widget, a kpis or a gauge, as each reader sees it there.
-  Visitors only get it when that widget is on the same published dashboard.
+  Visitors only get it when that widget is on the same published dashboard. At most 5 for each widget.
 - A **gauge** of one metric and no dimensions takes `goal` beside `query`: `{set, unit: year|month|day}`
   for the period of today, or `{field, from, to, target, kind?: reach|limit|minimum}` for fixed
   dates. It says how much was expected by now, and where the pace leads.

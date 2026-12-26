@@ -18,6 +18,8 @@ const ORDERED: BlockType[] = ['bar', 'donut', 'pie', 'funnel', 'progress', 'stag
 const FIXED = '__fixed';
 const SET = '__set:';
 const CARD = '__card';
+/** engine/widget: how many goals may be the numbers of other cards. */
+const MOST_BORROWED = 5;
 
 /** A goal of the organization already says which number it is of. */
 const sourceOf = (from: string, of?: string): GoalLine =>
@@ -80,6 +82,7 @@ export function GoalsEditor({ columns }: { columns: ShownColumn[] }) {
   const sets = allSets.filter(
     (set) => set.dataset.ulid === dataset && numbers.some(({ name }) => name === set.metric),
   );
+  const canBorrow = goals.filter((goal) => goal.card).length < MOST_BORROWED;
   const save = (next: GoalLine[], coalesce?: string) =>
     patchStyle({ goals: next.length ? next : undefined }, coalesce);
   // Each number of a scorecard, and each column of a table, may have its own.
@@ -152,7 +155,7 @@ export function GoalsEditor({ columns }: { columns: ShownColumn[] }) {
                 ...(numbers.length > 1 ? numbers : [])
                   .filter((c) => c.name !== goal.of)
                   .map((c) => ({ value: c.name, label: c.label })),
-                { value: CARD, label: t('goals.cardSource') },
+                ...(isCard || canBorrow ? [{ value: CARD, label: t('goals.cardSource') }] : []),
                 ...sets.map(({ ulid, name }) => ({
                   value: SET + ulid,
                   label: `${t('goals.sets')}: ${name}`,

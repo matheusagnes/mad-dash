@@ -70,7 +70,7 @@ series. The axis always has room for it. In a scorecard and in a trend it shows 
 in a gauge and in a progress bar it is the end; and **a table gets a column with how much of the
 goal each row reached**.
 
-A goal may also be **the number of another card**: a scorecard, of which it is the first number, or a
+A goal may also be **the number of another card**, for up to five goals of a chart: a scorecard, of which it is the first number, or a
 gauge. It works in a query in SQL too, so the target may be in another database. Each person gets the
 number that they see in that card, with the filters of the dashboard when it is on the same one, and
 no goal when they may not see it. In a public link and in an embed the other card has to be on the

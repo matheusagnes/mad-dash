@@ -99,6 +99,7 @@ func TestRules(t *testing.T) {
 		{SQL, bar(`"formats":{"a":{"kind":"money"}}`), "display.style.formats.a.kind", "spec.display.style.formats.a.kind must be one of: number, currency, percent, duration, date, url, email."},
 		{SQL, bar(`"goals":[{"label":"a"}]`), "display.style.goals.0", "spec.display.style.goals[0] must have one of value, col, set and card."},
 		{SQL, bar(`"goals":[{"card":"../1"}]`), "display.style.goals.0.card", "spec.display.style.goals[0].card must be a widget."},
+		{SQL, bar(`"goals":[` + strings.Repeat(`{"card":"01mc79hv20dmwkwf8hnnq2v1eb"},`, 5) + `{"card":"01mc79hv20dmwkwf8hnnq2v1eb"}]`), "display.style.goals", "spec.display.style.goals may take the numbers of at most 5 other cards."},
 		{SQL, bar(`"goals":[{"value":1,"col":"a"}]`), "display.style.goals.0", "spec.display.style.goals[0] must have one of value, col, set and card."},
 		{SQL, bar(`"goals":[{"set":"01ARZ3NDEKTSV4RRFFQ69G5FAV"}]`), "display.style.goals", "A goal of the organization needs an analysis of a model."},
 		{SQL, bar(`"axes":{"min":2,"max":2}`), "display.style.axes.max", "spec.display.style.axes.max must be more than min."},
