@@ -71,7 +71,7 @@ func WishOf(table *models.LakeTable) *Wish {
 }
 
 func wishOf(choice *models.LakeChoice) *Wish {
-	wish := &Wish{Label: choice.Label, Mode: choice.Mode, Checks: choice.Checks, Rhythm: choice.Rhythm, Treatments: map[string]lake.Treatment{}}
+	wish := &Wish{Label: choice.Label, Mode: choice.Mode, Key: choice.Key, Checks: choice.Checks, Rhythm: choice.Rhythm, Treatments: map[string]lake.Treatment{}}
 	if choice.ChangedColumn != nil {
 		wish.ChangedColumn = *choice.ChangedColumn
 	}

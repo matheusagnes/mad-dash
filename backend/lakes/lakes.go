@@ -130,7 +130,7 @@ func Of(ctx context.Context, source int64) (*models.LakeSource, error) {
 }
 
 // SaveSource changes how a database may be read. A run that is going on sees it in its next part.
-func SaveSource(ctx context.Context, source int64, perSecond int64, hours *lake.Window) (*models.LakeSource, error) {
+func SaveSource(ctx context.Context, source, perSecond, maxBytes int64, hours *lake.Window) (*models.LakeSource, error) {
 	var stored *db.JSON[lake.Window]
 	if hours != nil {
 		stored = new(db.NewJSON(*hours))
@@ -140,12 +140,12 @@ func SaveSource(ctx context.Context, source int64, perSecond int64, hours *lake.
 			return err
 		}
 		count, err := tenant.Query[models.LakeSource](ctx).WhereEq("data_source_id", source).
-			Update(ctx, db.Values{"rows_per_second": perSecond, "hours": stored})
+			Update(ctx, db.Values{"rows_per_second": perSecond, "max_bytes": maxBytes, "hours": stored})
 		if err != nil || count > 0 {
 			return err
 		}
 
-		return tenant.Create(ctx, &models.LakeSource{DataSourceID: source, RowsPerSecond: perSecond, Hours: stored})
+		return tenant.Create(ctx, &models.LakeSource{DataSourceID: source, RowsPerSecond: perSecond, MaxBytes: maxBytes, Hours: stored})
 	})
 	if err != nil {
 		return nil, err

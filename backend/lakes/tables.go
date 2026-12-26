@@ -1,6 +1,7 @@
 package lakes
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -33,10 +34,21 @@ type Offer struct {
 	Left []string `json:"left"`
 	// Key is empty for a table without one, which can only be copied whole.
 	Key []string `json:"key"`
+	// KeyChoices are for a database that enforces no key: Key is a guess, and somebody may make
+	// another of these.
+	KeyChoices []string `json:"keyChoices"`
+	// Charge is for a database that charges for what it reads.
+	Charge *Charge `json:"charge"`
 	// Marks are the columns that can say what changed, the likely ones first.
 	Marks []string `json:"marks"`
 	// Notes are what to know about a column before choosing it.
 	Notes map[string][]Note `json:"notes"`
+}
+
+// Charge is how many bytes a whole copy reads, and how many it may.
+type Charge struct {
+	Bytes int64 `json:"bytes"`
+	Most  int64 `json:"most"`
 }
 
 type Note string
@@ -56,7 +68,7 @@ func Look(ctx context.Context, source *models.DataSource, name string) (*Offer, 
 	if err != nil {
 		return nil, err
 	}
-	offer := &Offer{Table: name, Rows: table.RowCount, Columns: []lake.Column{}, Left: []string{}, Key: []string{}, Marks: []string{}, Notes: map[string][]Note{}}
+	offer := &Offer{Table: name, Rows: table.RowCount, Columns: []lake.Column{}, Left: []string{}, Key: []string{}, KeyChoices: []string{}, Marks: []string{}, Notes: map[string][]Note{}}
 	for _, field := range table.Columns {
 		kind, ok := lake.TypeOf(source.Engine, field.Type)
 		if !ok {
@@ -70,17 +82,22 @@ func Look(ctx context.Context, source *models.DataSource, name string) (*Offer, 
 		return nil, refused("columns", "This table has no column that can be copied.")
 	}
 	offer.Key = keyOf(source.Engine, table, offer.Columns)
-
-	sample := make([][]any, len(offer.Columns))
-	reading := lake.Table{Engine: source.Engine, Name: name, Columns: offer.Columns}
-	query, args := reading.Page(lake.Range{}, nil, sampleRows)
-	err = services.From(ctx).Databases.Extract(ctx, source, query, args, func(row []any) error {
-		for i := range sample {
-			sample[i] = append(sample[i], row[i])
+	if lake.KeyIsFree(source.Engine) {
+		offer.Key = []string{}
+		if table.Merges {
+			offer.Key = append(offer.Key, readingOf(source.Engine, table).Order...)
 		}
+		for _, column := range offer.Columns {
+			if lake.CanOrder(source.Engine, column) {
+				offer.KeyChoices = append(offer.KeyChoices, column.Name)
+			}
+		}
+	}
+	if offer.Charge, err = chargeOf(ctx, source, name, offer.Columns); err != nil {
+		return nil, err
+	}
 
-		return nil
-	})
+	sample, err := sampleOf(ctx, source, table, offer.Columns)
 	if err != nil {
 		return nil, err
 	}
@@ -101,6 +118,49 @@ func Look(ctx context.Context, source *models.DataSource, name string) (*Offer, 
 	slices.SortStableFunc(offer.Marks, func(a, b string) int { return likely(a) - likely(b) })
 
 	return offer, nil
+}
+
+// sampleOf are some values of each column.
+func sampleOf(ctx context.Context, source *models.DataSource, table *transport.Table, columns []lake.Column) ([][]any, error) {
+	sample := make([][]any, len(columns))
+	add := func(row []any) error {
+		for i := range sample {
+			sample[i] = append(sample[i], row[i])
+		}
+
+		return nil
+	}
+	databases := services.From(ctx).Databases
+	if source.Engine == transport.BigQuery && table.Type != "view" {
+		names := make([]string, len(columns))
+		for i, column := range columns {
+			names[i] = column.Name
+		}
+		rows, err := databases.Peek(ctx, source, table.Name, names, sampleRows)
+		for _, row := range rows {
+			add(row)
+		}
+
+		return sample, err
+	}
+	reading := lake.Table{Engine: source.Engine, Name: table.Name, Columns: columns}
+	query, args := reading.Page(lake.Range{}, nil, sampleRows)
+
+	return sample, databases.Extract(ctx, source, query, args, add)
+}
+
+func chargeOf(ctx context.Context, source *models.DataSource, name string, columns []lake.Column) (*Charge, error) {
+	query, args := (&lake.Table{Engine: source.Engine, Name: name, Columns: columns}).All(lake.Range{})
+	bytes, most, err := services.From(ctx).Databases.Charge(ctx, source, query, args)
+	if err != nil || most == 0 {
+		return nil, err
+	}
+	limits, err := Of(ctx, source.ID)
+	if err != nil {
+		return nil, err
+	}
+
+	return &Charge{Bytes: bytes, Most: cmp.Or(limits.MaxBytes, most)}, nil
 }
 
 // likely is lower for the names that usually say when a row changed.
@@ -200,7 +260,10 @@ type Wish struct {
 	Personal      map[string]lake.Personal
 	Mode          string
 	ChangedColumn string
-	Checks        []lake.Check
+	// Key is what tells one row from another, where the database does not enforce it. Without one it
+	// is the one that the table has, or a guess.
+	Key    []string
+	Checks []lake.Check
 	// More are checks that go with the others, chosen or not.
 	More   []lake.Check
 	Rhythm *lake.Rhythm
@@ -449,7 +512,10 @@ func (w *Wish) on(ctx context.Context, source *models.DataSource, table *models.
 		return columns[slices.IndexFunc(columns, func(column lake.Column) bool { return column.Name == name })].Treatment
 	}
 	// A mask is the same for many rows, and nothing can be told apart by it.
-	key := offer.Key
+	key, err := w.key(source.Engine, offer, table)
+	if err != nil {
+		return err
+	}
 	if slices.ContainsFunc(key, func(name string) bool { return treatment(name) == lake.LeaveOut || treatment(name) == lake.Mask }) {
 		key = []string{}
 	}
@@ -484,6 +550,24 @@ func (w *Wish) on(ctx context.Context, source *models.DataSource, table *models.
 	}
 
 	return nil
+}
+
+func (w *Wish) key(engine string, offer *Offer, table *models.LakeTable) ([]string, error) {
+	switch {
+	case !lake.KeyIsFree(engine):
+		return offer.Key, nil
+	case w.Key == nil && table.ID == 0:
+		return offer.Key, nil
+	case w.Key == nil:
+		return table.Key.V, nil
+	}
+	for i, name := range w.Key {
+		if !slices.Contains(offer.KeyChoices, name) || slices.Contains(w.Key[:i], name) {
+			return nil, refused("key", fmt.Sprintf("The column %q cannot be a part of the key.", name))
+		}
+	}
+
+	return w.Key, nil
 }
 
 // checks are the ones that somebody chose, or the ones that catch the worst.

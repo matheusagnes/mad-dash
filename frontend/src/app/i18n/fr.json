@@ -5904,6 +5904,7 @@
         "columns": "Revoyez les colonnes : au moins une doit être copiée, et certaines ne peuvent pas être copiées comme vous l’avez choisi.",
         "mode": "Pour ne copier que ce qui a changé, copiez aussi les colonnes qui distinguent les lignes.",
         "changedColumn": "Choisissez une date copiée telle quelle.",
+        "key": "Choisissez des colonnes de la table qui peuvent distinguer ses lignes.",
         "checks": "Une vérification utilise une colonne qui n’est pas copiée.",
         "schedule": "Revoyez le moment des mises à jour.",
         "hours": "Revoyez les heures.",
@@ -5923,6 +5924,10 @@
       "too_long": "La copie a dépassé le temps autorisé et s’est arrêtée.",
       "no_space": "Il n’y a pas de place pour copier cette table.",
       "out_of_order": "La base de données a renvoyé les lignes dans le désordre, et la copie s’est arrêtée pour ne pas être fausse.",
+      "too_alike": "Trop de lignes ont les mêmes valeurs dans les colonnes qui trient la table. Choisissez ce qui distingue une ligne d’une autre.",
+      "key_repeated": "Deux lignes ont les mêmes valeurs dans les colonnes qui devraient les distinguer, ou l’une d’elles est vide. Choisissez d’autres colonnes.",
+      "too_costly": "Cette copie lirait plus que sa limite, et la base le facture.",
+      "answer_expired": "La base n’a pas gardé la réponse jusqu’à ce qu’elle soit entièrement lue.",
       "types_changed": "Les colonnes ont changé et n’entrent plus dans la table copiée.",
       "engine_off": "Le moteur du Lake n’a pas répondu. Réessayez dans quelques minutes.",
       "engine_memory": "Le moteur du Lake avait trop peu de mémoire pour cette copie.",
@@ -10427,6 +10432,19 @@
       "saysHours_one": "toutes les heures",
       "saysHours_other": "toutes les {{count}} heures"
     },
+    "key": {
+      "title": "Ce qui distingue une ligne d’une autre",
+      "choose": "Choisissez une colonne",
+      "another": "Ajouter une autre colonne",
+      "remove": "Retirer {{column}}",
+      "hint": "Cette base ne le dit pas. Choisissez les colonnes qui n’ont jamais les mêmes valeurs dans deux lignes, et la copie le vérifie. Sans elles, toute la table est copiée à chaque fois."
+    },
+    "charge": {
+      "reads": "Cette base facture ce qui est lu. Une copie entière lit environ {{size}}.",
+      "most": "Le maximum qu’une copie peut lire",
+      "same": "La limite de la connexion",
+      "hint": "Une copie qui lirait davantage ne commence pas, et rien n’est facturé."
+    },
     "mode": {
       "only": "Copier seulement ce qui a changé",
       "column": "La colonne qui indique quand une ligne a changé",
@@ -10639,6 +10657,10 @@
         "too_long": "La copie a dépassé la durée permise. Lisez plus vite, ou copiez seulement les changements.",
         "no_space": "Le lake n’a plus d’espace. Arrêtez de copier une table, ou demandez-en plus à la personne qui gère le serveur.",
         "out_of_order": "La base a renvoyé les lignes dans le désordre ; nous nous sommes arrêtés pour n’en perdre aucune.",
+        "too_alike": "Trop de lignes ont les mêmes valeurs dans les colonnes qui trient la table. Choisissez ce qui distingue une ligne d’une autre.",
+        "key_repeated": "Deux lignes ont les mêmes valeurs dans les colonnes qui devraient les distinguer, ou l’une d’elles est vide. Choisissez d’autres colonnes.",
+        "too_costly": "Cette copie lirait plus que sa limite, et la base le facture : elle n’a donc pas commencé. Laissez des colonnes de côté, ne copiez que ce qui a changé ou augmentez la limite.",
+        "answer_expired": "La base n’a pas gardé la réponse jusqu’à ce qu’elle soit entièrement lue. Copiez de nouveau la table.",
         "types_changed": "Une colonne a changé de type à l’origine et ne rentre plus dans la copie. Revoyez les colonnes pour tout recopier.",
         "engine_off": "Le service du lake n’a pas répondu.",
         "engine_memory": "Le service du lake a manqué de mémoire.",

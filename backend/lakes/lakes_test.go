@@ -143,7 +143,12 @@ func (e *engine) order(w http.ResponseWriter, r *http.Request) {
 			answer = lake.Failure{Code: lake.Gone, Message: "it is gone"}
 		}
 	default:
-		answer = e.deliver(home, order.Deliver)
+		if receipt := e.deliver(home, order.Deliver); receipt != nil {
+			answer = receipt
+		} else {
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			answer = lake.Failure{Code: lake.Repeated}
+		}
 	}
 	json.MarshalWrite(w, answer)
 }
@@ -208,6 +213,15 @@ func (e *engine) deliver(home string, d *lake.Delivery) *lake.Receipt {
 		}
 
 		return text
+	}
+	if d.Strict {
+		seen := map[string]bool{}
+		for _, row := range arrived {
+			if seen[keyOf(row)] || slices.ContainsFunc(d.Key, func(name string) bool { return row[name] == nil }) {
+				return nil
+			}
+			seen[keyOf(row)] = true
+		}
 	}
 	at := home + "/" + d.Table
 	had, now := e.tables[at], arrived
@@ -283,9 +297,12 @@ func (e *engine) deliver(home string, d *lake.Delivery) *lake.Receipt {
 // has are the values of a column of a published table, in order.
 // missing leaves the keys that are not in the table, as the real one does.
 func (e *engine) missing(home string, d *lake.Delivery, had, arrived []map[string]any, keyOf func(map[string]any) string) (count int64) {
-	there := map[string]bool{}
+	there, newest := map[string]bool{}, ""
 	for _, row := range had {
 		there[keyOf(row)] = true
+		if at, ok := row[d.Newest].(string); ok {
+			newest = max(newest, at)
+		}
 	}
 	folder := filepath.Join(e.root, home, "arrivals", d.Missing)
 	if err := os.MkdirAll(folder, 0o700); err != nil {
@@ -299,7 +316,7 @@ func (e *engine) missing(home string, d *lake.Delivery, had, arrived []map[strin
 	lines := gzip.NewWriter(file)
 	defer lines.Close()
 	for _, row := range arrived {
-		if there[keyOf(row)] {
+		if at, ok := row[d.Newest].(string); there[keyOf(row)] || ok && at > newest {
 			continue
 		}
 		count++

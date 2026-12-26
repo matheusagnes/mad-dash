@@ -88,6 +88,17 @@ it('suggests the tables of the business, and not the ones of the system', () => 
   expect(isSuggested(table('vazia', 0))).toBe(false);
 });
 
+it('sends the key only where somebody chooses it', () => {
+  expect(wishOf(draftOf(makeOffer('a')), null).key).toBeNull();
+  const offer = makeOffer('a', { key: [], keyChoices: ['id', 'email'] });
+  expect(wishOf(draftOf(offer), null)).toMatchObject({ key: [], mode: 'whole' });
+  // The one that the table has stays, and not what would be guessed today.
+  expect(wishOf(draftFrom(makeTable({ key: ['id'] }), offer), null)).toMatchObject({
+    key: ['id'],
+    mode: 'changed',
+  });
+});
+
 describe('columns that are another at the origin', () => {
   const offer = makeOffer('clientes', {
     columns: [

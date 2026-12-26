@@ -5904,6 +5904,7 @@
         "columns": "Revisa las columnas: al menos una debe copiarse, y algunas no pueden copiarse como elegiste.",
         "mode": "Para copiar solo lo que cambió, copia también las columnas que identifican cada fila.",
         "changedColumn": "Elige una fecha que se copie tal como está.",
+        "key": "Elige columnas de la tabla que puedan distinguir sus filas.",
         "checks": "Una revisión usa una columna que no se copia.",
         "schedule": "Revisa cuándo actualizar.",
         "hours": "Revisa los horarios.",
@@ -5923,6 +5924,10 @@
       "too_long": "La copia tardó más de lo permitido y se detuvo.",
       "no_space": "No hay espacio para copiar esta tabla.",
       "out_of_order": "La base devolvió las filas fuera de orden, y la copia se detuvo para no quedar mal.",
+      "too_alike": "Demasiadas filas tienen los mismos valores en las columnas que ordenan la tabla. Elige qué distingue una fila de otra.",
+      "key_repeated": "Dos filas tienen los mismos valores en las columnas que deberían distinguirlas, o una de ellas está vacía. Elige otras columnas.",
+      "too_costly": "Esta copia leería más que su límite, y la base de datos cobra por ello.",
+      "answer_expired": "La base de datos no guardó la respuesta hasta leerla entera.",
       "types_changed": "Las columnas cambiaron y ya no caben en la tabla que se copió.",
       "engine_off": "El motor del lake no respondió. Inténtalo de nuevo en unos minutos.",
       "engine_memory": "Al motor del lake le faltó memoria para esta copia.",
@@ -10427,6 +10432,19 @@
       "saysHours_one": "cada hora",
       "saysHours_other": "cada {{count}} horas"
     },
+    "key": {
+      "title": "Qué distingue una fila de otra",
+      "choose": "Elige una columna",
+      "another": "Añadir otra columna",
+      "remove": "Quitar {{column}}",
+      "hint": "Esta base de datos no lo dice. Elige las columnas que nunca tienen los mismos valores en dos filas, y la copia lo comprueba. Sin ellas se copia la tabla entera cada vez."
+    },
+    "charge": {
+      "reads": "Esta base de datos cobra por lo que se lee. Una copia entera lee unos {{size}}.",
+      "most": "Lo máximo que puede leer una copia",
+      "same": "El límite de la conexión",
+      "hint": "Una copia que leería más no empieza, así que no se cobra nada."
+    },
     "mode": {
       "only": "Copiar solo lo que cambió",
       "column": "La columna que dice cuándo cambió la fila",
@@ -10639,6 +10657,10 @@
         "too_long": "La copia pasó del tiempo permitido. Aumenta la velocidad de lectura, o copia solo lo que cambió.",
         "no_space": "Se acabó el espacio del lake. Deja de copiar una tabla, o pide más espacio a quien administra el servidor.",
         "out_of_order": "La base de datos devolvió las filas fuera de orden, así que paramos para no perder ninguna.",
+        "too_alike": "Demasiadas filas tienen los mismos valores en las columnas que ordenan la tabla. Elige qué distingue una fila de otra.",
+        "key_repeated": "Dos filas tienen los mismos valores en las columnas que deberían distinguirlas, o una de ellas está vacía. Elige otras columnas.",
+        "too_costly": "Esta copia leería más que su límite, y la base de datos cobra por ello, así que no empezó. Deja columnas fuera, copia solo lo que cambió o sube el límite.",
+        "answer_expired": "La base de datos no guardó la respuesta hasta leerla entera. Copia la tabla de nuevo.",
         "types_changed": "Una columna cambió de tipo en el origen y ya no cabe en la copia. Revisa las columnas para copiar todo de nuevo.",
         "engine_off": "El servicio del lake no respondió.",
         "engine_memory": "Al servicio del lake le faltó memoria.",
