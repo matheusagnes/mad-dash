@@ -306,7 +306,7 @@
     "finish": "Ir a los paneles",
     "register": {
       "organizationHint": "Es el espacio de trabajo de tu equipo. Puedes renombrarlo luego en Configuración.",
-      "passwordHint": "Al menos 8 caracteres."
+      "passwordHint": "Al menos {{min}} caracteres."
     },
     "afterSave": {
       "useInDashboard": "Usarlo en un panel"
@@ -1455,7 +1455,8 @@
     },
     "user": {
       "profile": "Perfil",
-      "logout": "Cerrar sesión"
+      "logout": "Cerrar sesión",
+      "account": "Mi cuenta"
     },
     "routes": {
       "dashboards": "Dashboards",
@@ -1661,7 +1662,8 @@
       "registerLink": "Crear cuenta",
       "or": "o",
       "ssoSubmit": "Iniciar sesión con {{label}}",
-      "samlSubmit": "Iniciar sesión con {{name}}"
+      "samlSubmit": "Iniciar sesión con {{name}}",
+      "forgot": "Olvidé mi contraseña"
     },
     "register": {
       "title": "Crear cuenta",
@@ -1684,8 +1686,11 @@
       "nameRequired": "Ingresa tu nombre",
       "organizationRequired": "Ingresa el nombre de la organización",
       "emailInvalid": "Ingresa un correo electrónico válido",
-      "passwordMin": "La contraseña necesita al menos 8 caracteres",
-      "passwordMismatch": "Las contraseñas no coinciden"
+      "passwordMin": "La contraseña necesita al menos {{min}} caracteres",
+      "passwordMismatch": "Las contraseñas no coinciden",
+      "passwordRequired": "Ingresa la contraseña",
+      "passwordCommon": "Esta contraseña es una de las primeras que alguien probaría. Elige otra.",
+      "passwordWrong": "La contraseña actual no coincide"
     },
     "sessionExpired": "Tu sesión expiró. Inicia sesión de nuevo.",
     "sso": {
@@ -1722,6 +1727,28 @@
         "editor": "editor",
         "viewer": "lector"
       }
+    },
+    "forgot": {
+      "title": "Olvidé mi contraseña",
+      "subtitle": "Dinos tu correo y te enviamos un enlace para elegir otra.",
+      "submit": "Enviar el enlace",
+      "submitting": "Enviando…",
+      "sentTitle": "Revisa tu correo",
+      "sentHint": "Si {{email}} tiene una cuenta con contraseña, el enlace llega en unos minutos y vale durante una hora. Quien entra con su empresa (SSO) no tiene contraseña aquí: usa el botón de la empresa en la pantalla de inicio de sesión.",
+      "unavailableHint": "Este servidor no envía correos. Pide una nueva contraseña a quien administra mad-dash en tu empresa.",
+      "back": "Volver al inicio de sesión"
+    },
+    "reset": {
+      "title": "Elige una nueva contraseña",
+      "subtitle": "Al guardar, se cierran las sesiones abiertas en otros dispositivos.",
+      "password": "Nueva contraseña",
+      "confirmation": "Repite la nueva contraseña",
+      "submit": "Guardar la nueva contraseña",
+      "submitting": "Guardando…",
+      "invalidTitle": "Este enlace ya no sirve",
+      "invalidHint": "Ya se usó o tiene más de una hora. Pide otro.",
+      "again": "Pedir otro enlace",
+      "done": "Contraseña cambiada. Inicia sesión con la nueva."
     }
   },
   "connections": {
@@ -2238,7 +2265,9 @@
       "integrations": "Integraciones",
       "operations": "Operación",
       "metadata": "Metadatos",
-      "data-access": "Acceso a los datos"
+      "data-access": "Acceso a los datos",
+      "account": "Mi cuenta",
+      "security": "Seguridad"
     },
     "dataAccess": {
       "description": "Revise qué modelos, análisis y publicaciones dependen de cada conexión antes de planificar restricciones por persona o grupo.",
@@ -3601,7 +3630,10 @@
       "forbidden": "No tienes permiso para hacer eso.",
       "email_taken": "Este correo electrónico ya está en uso.",
       "unauthenticated": "Inicia sesión para continuar.",
-      "registration_closed": "El registro público está desactivado. Pide una invitación al administrador."
+      "registration_closed": "El registro público está desactivado. Pide una invitación al administrador.",
+      "too_many_attempts": "Demasiados intentos. Prueba de nuevo en {{minutes}} min, o usa “Olvidé mi contraseña”.",
+      "reset_unavailable": "Este servidor no envía correos. Pide una nueva contraseña al administrador.",
+      "reset_invalid": "Este enlace ya se usó o venció. Pide otro."
     },
     "validation": {
       "failed": "Revisa los campos destacados."
@@ -3676,6 +3708,9 @@
     },
     "service": {
       "not_ready": "El servicio aún no está listo: una dependencia (base de datos, caché o cola) no respondió."
+    },
+    "rate_limit": {
+      "exceeded": "Demasiadas solicitudes. Espera un momento."
     }
   },
   "assistant": {
@@ -4792,5 +4827,57 @@
       },
       "limits": "Esta pantalla lee un informe publicado por el operador. No comprueba si la copia aún existe, no supervisa almacenamiento remoto ni sustituye los backups de bases de datos externas de clientes. Una copia reciente y una restauración probada son evidencias diferentes."
     }
+  },
+  "account": {
+    "password": {
+      "title": "Contraseña",
+      "hint": "Cambiarla cierra tus sesiones en los otros dispositivos.",
+      "current": "Contraseña actual",
+      "submit": "Cambiar la contraseña",
+      "changed": "Contraseña cambiada. Se cerraron las demás sesiones.",
+      "none": "Entras con tu empresa (SSO) y no tienes contraseña aquí. De ella se encarga el proveedor de la empresa.",
+      "elsewhere": "Entraste con tu empresa (SSO) en esta sesión. Para cambiar la contraseña, sal y entra con ella."
+    },
+    "sessions": {
+      "title": "Sesiones abiertas",
+      "hint": "Dónde está abierta tu cuenta ahora. Si no reconoces una, ciérrala y cambia la contraseña.",
+      "current": "Esta sesión",
+      "unknown": "Dispositivo desconocido",
+      "used": "Último uso {{at}}",
+      "since": "Entró {{at}}",
+      "end": "Cerrar",
+      "endNamed": "Cerrar la sesión en {{device}}",
+      "endOthers": "Cerrar todas las demás",
+      "ended": "Sesión cerrada.",
+      "othersEnded": "Se cerraron las demás sesiones.",
+      "empty": "Ninguna sesión abierta.",
+      "manage": "Sesiones",
+      "manageNamed": "Sesiones de {{name}}",
+      "memberHint": "Cerrar aquí solo cierra esta organización. Si la persona también trabaja en otra, la sesión sigue allí.",
+      "endAll": "Cerrar todas",
+      "allEnded": "Se cerraron las sesiones."
+    },
+    "signIns": {
+      "title": "Historial de accesos",
+      "hint": "Los accesos a tu cuenta y los intentos fallidos.",
+      "teamHint": "Quién entró en la organización, desde dónde, y los intentos fallidos.",
+      "empty": "Aún no hay accesos.",
+      "only": "Solo los fallidos",
+      "outcomes": {
+        "ok": "Entró",
+        "wrong_password": "Contraseña incorrecta",
+        "too_many": "Bloqueado por demasiados intentos"
+      },
+      "methods": {
+        "password": "contraseña",
+        "oidc": "SSO",
+        "saml": "SAML",
+        "demo": "demostración"
+      },
+      "previous": "Más recientes",
+      "next": "Más antiguos",
+      "page": "Página {{page}} de {{pages}}"
+    },
+    "failed": "No se pudo cargar."
   }
 }

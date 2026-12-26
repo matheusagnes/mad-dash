@@ -4,6 +4,7 @@ import {
   CircleHelp,
   Keyboard,
   Languages,
+  CircleUser,
   LogOut,
   Menu,
   Monitor,
@@ -231,6 +232,12 @@ export function Topbar() {
               <span className="block truncate text-xs text-muted-foreground">{user?.email}</span>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
+            {!user?.demo && (
+              <DropdownMenuItem onSelect={() => void navigate('/settings/account')}>
+                <CircleUser className="h-4 w-4" />
+                {t('common:user.account')}
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem onSelect={() => void handleLogout()}>
               <LogOut className="h-4 w-4" />
               {t('common:user.logout')}

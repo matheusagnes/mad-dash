@@ -38,6 +38,10 @@ export interface SamlLoginOption {
 export interface SsoConfig {
   /** Optional for compatibility with servers predating registration controls. */
   registrationEnabled?: boolean;
+  /** False when the server has no email to send the link in. */
+  passwordReset?: boolean;
+  /** Characters a new password needs. */
+  passwordMin?: number;
   enabled: boolean;
   label: string;
   saml: SamlLoginOption[];
@@ -46,6 +50,9 @@ export interface SsoConfig {
 export const authApi = {
   login: (payload: LoginPayload) => api.post<AuthSession>('/api/v1/auth/login', payload),
   register: (payload: RegisterPayload) => api.post<AuthSession>('/api/v1/auth/register', payload),
+  forgotPassword: (email: string) => api.post<null>('/api/v1/auth/password/forgot', { email }),
+  resetPassword: (token: string, password: string) =>
+    api.post<null>('/api/v1/auth/password/reset', { token, password }),
   logout: () => api.post<null>('/api/v1/auth/logout'),
   // NOTE: `/auth/me` is deliberately NOT here. It has two consumers (the
   // session store and useCurrentRole), so it lives behind ONE cached query —

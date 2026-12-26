@@ -306,7 +306,7 @@
     "finish": "Go to dashboards",
     "register": {
       "organizationHint": "This is your team's workspace. You can rename it later in Settings.",
-      "passwordHint": "At least 8 characters."
+      "passwordHint": "At least {{min}} characters."
     },
     "afterSave": {
       "useInDashboard": "Use it on a dashboard"
@@ -1455,7 +1455,8 @@
     },
     "user": {
       "profile": "Profile",
-      "logout": "Sign out"
+      "logout": "Sign out",
+      "account": "My account"
     },
     "routes": {
       "dashboards": "Dashboards",
@@ -1661,7 +1662,8 @@
       "registerLink": "Create account",
       "or": "or",
       "ssoSubmit": "Sign in with {{label}}",
-      "samlSubmit": "Sign in with {{name}}"
+      "samlSubmit": "Sign in with {{name}}",
+      "forgot": "Forgot your password?"
     },
     "register": {
       "title": "Create account",
@@ -1684,8 +1686,11 @@
       "nameRequired": "Enter your name",
       "organizationRequired": "Enter the organization name",
       "emailInvalid": "Enter a valid email",
-      "passwordMin": "Password needs at least 8 characters",
-      "passwordMismatch": "Passwords do not match"
+      "passwordMin": "Password needs at least {{min}} characters",
+      "passwordMismatch": "Passwords do not match",
+      "passwordRequired": "Enter the password",
+      "passwordCommon": "This password is one of the first somebody would try. Choose another.",
+      "passwordWrong": "The current password is wrong"
     },
     "sessionExpired": "Your session expired. Sign in again.",
     "sso": {
@@ -1722,6 +1727,28 @@
         "editor": "editor",
         "viewer": "viewer"
       }
+    },
+    "forgot": {
+      "title": "Forgot your password?",
+      "subtitle": "Tell us your email and we send you a link to choose another.",
+      "submit": "Send the link",
+      "submitting": "Sending…",
+      "sentTitle": "Check your email",
+      "sentHint": "If {{email}} has an account with a password, the link arrives in a few minutes and works for one hour. Whoever signs in through their company (SSO) has no password here: use the company button on the sign-in page.",
+      "unavailableHint": "This server does not send emails. Ask whoever runs mad-dash in your company for a new password.",
+      "back": "Back to sign in"
+    },
+    "reset": {
+      "title": "Choose a new password",
+      "subtitle": "When you save it, the sessions open on other devices end.",
+      "password": "New password",
+      "confirmation": "Repeat the new password",
+      "submit": "Save the new password",
+      "submitting": "Saving…",
+      "invalidTitle": "This link no longer works",
+      "invalidHint": "It was already used or is more than one hour old. Ask for another.",
+      "again": "Ask for another link",
+      "done": "Password changed. Sign in with the new one."
     }
   },
   "connections": {
@@ -2238,7 +2265,9 @@
       "integrations": "Integrations",
       "operations": "Operations",
       "metadata": "Metadata",
-      "data-access": "Data access"
+      "data-access": "Data access",
+      "account": "My account",
+      "security": "Security"
     },
     "dataAccess": {
       "description": "Review the models, analyses and publications that depend on each connection before planning restrictions for people or groups.",
@@ -3601,7 +3630,10 @@
       "forbidden": "You do not have permission to do that.",
       "email_taken": "This email is already in use.",
       "unauthenticated": "Sign in to continue.",
-      "registration_closed": "Public registration is disabled. Ask an administrator for an invitation."
+      "registration_closed": "Public registration is disabled. Ask an administrator for an invitation.",
+      "too_many_attempts": "Too many attempts. Try again in {{minutes}} min, or use “Forgot your password?”.",
+      "reset_unavailable": "This server does not send emails. Ask an administrator for a new password.",
+      "reset_invalid": "This link was used or expired. Ask for another."
     },
     "validation": {
       "failed": "Check the highlighted fields."
@@ -3676,6 +3708,9 @@
     },
     "service": {
       "not_ready": "The service is not ready yet: a dependency (database, cache or queue) did not answer."
+    },
+    "rate_limit": {
+      "exceeded": "Too many requests. Wait a moment."
     }
   },
   "assistant": {
@@ -4792,5 +4827,57 @@
       },
       "limits": "This screen reads a report published by the operator. It does not check whether the copy still exists, monitor remote storage, or replace backups of external customer databases. A recent copy and a tested restore are different evidence."
     }
+  },
+  "account": {
+    "password": {
+      "title": "Password",
+      "hint": "Changing it ends your sessions on the other devices.",
+      "current": "Current password",
+      "submit": "Change password",
+      "changed": "Password changed. The other sessions were ended.",
+      "none": "You sign in through your company (SSO) and have no password here. The company's provider takes care of it.",
+      "elsewhere": "You signed in through your company (SSO) in this session. To change your password, sign out and sign in with it."
+    },
+    "sessions": {
+      "title": "Open sessions",
+      "hint": "Where your account is open now. If you do not recognize one, end it and change your password.",
+      "current": "This session",
+      "unknown": "Unknown device",
+      "used": "Last used {{at}}",
+      "since": "Signed in {{at}}",
+      "end": "End",
+      "endNamed": "End the session on {{device}}",
+      "endOthers": "End all the others",
+      "ended": "Session ended.",
+      "othersEnded": "The other sessions were ended.",
+      "empty": "No open session.",
+      "manage": "Sessions",
+      "manageNamed": "Sessions of {{name}}",
+      "memberHint": "Ending one here only closes this organization. If the person also works in another, the session goes on there.",
+      "endAll": "End all",
+      "allEnded": "The sessions were ended."
+    },
+    "signIns": {
+      "title": "Sign-in history",
+      "hint": "The sign-ins to your account and the attempts that failed.",
+      "teamHint": "Who signed in to the organization, from where, and the attempts that failed.",
+      "empty": "No sign-ins yet.",
+      "only": "Only the ones that failed",
+      "outcomes": {
+        "ok": "Signed in",
+        "wrong_password": "Wrong password",
+        "too_many": "Blocked after too many attempts"
+      },
+      "methods": {
+        "password": "password",
+        "oidc": "SSO",
+        "saml": "SAML",
+        "demo": "demonstration"
+      },
+      "previous": "Newer",
+      "next": "Older",
+      "page": "Page {{page}} of {{pages}}"
+    },
+    "failed": "Could not load this."
   }
 }

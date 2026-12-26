@@ -306,7 +306,7 @@
     "finish": "Ir para os dashboards",
     "register": {
       "organizationHint": "É o espaço de trabalho do seu time. Dá para renomear depois em Configurações.",
-      "passwordHint": "Pelo menos 8 caracteres."
+      "passwordHint": "Pelo menos {{min}} caracteres."
     },
     "afterSave": {
       "useInDashboard": "Usar em um dashboard"
@@ -1455,7 +1455,8 @@
     },
     "user": {
       "profile": "Perfil",
-      "logout": "Sair"
+      "logout": "Sair",
+      "account": "Minha conta"
     },
     "routes": {
       "dashboards": "Dashboards",
@@ -1661,7 +1662,8 @@
       "registerLink": "Criar conta",
       "or": "ou",
       "ssoSubmit": "Entrar com {{label}}",
-      "samlSubmit": "Entrar com {{name}}"
+      "samlSubmit": "Entrar com {{name}}",
+      "forgot": "Esqueci a senha"
     },
     "register": {
       "title": "Criar conta",
@@ -1684,8 +1686,11 @@
       "nameRequired": "Informe seu nome",
       "organizationRequired": "Informe o nome da organização",
       "emailInvalid": "Informe um e-mail válido",
-      "passwordMin": "A senha precisa de pelo menos 8 caracteres",
-      "passwordMismatch": "As senhas não coincidem"
+      "passwordMin": "A senha precisa de pelo menos {{min}} caracteres",
+      "passwordMismatch": "As senhas não coincidem",
+      "passwordRequired": "Informe a senha",
+      "passwordCommon": "Esta senha é uma das primeiras que alguém tentaria. Escolha outra.",
+      "passwordWrong": "A senha atual não confere"
     },
     "sessionExpired": "Sua sessão expirou. Entre novamente.",
     "sso": {
@@ -1722,6 +1727,28 @@
         "editor": "editor",
         "viewer": "leitor"
       }
+    },
+    "forgot": {
+      "title": "Esqueci a senha",
+      "subtitle": "Diga o seu e-mail e enviamos um link para você escolher outra.",
+      "submit": "Enviar o link",
+      "submitting": "Enviando…",
+      "sentTitle": "Confira o seu e-mail",
+      "sentHint": "Se {{email}} tem uma conta com senha, o link chega em alguns minutos e vale por uma hora. Quem entra pela empresa (SSO) não tem senha aqui: use o botão da empresa na tela de entrada.",
+      "unavailableHint": "Este servidor não envia e-mails. Peça uma nova senha a quem administra o mad-dash na sua empresa.",
+      "back": "Voltar para a entrada"
+    },
+    "reset": {
+      "title": "Escolha uma nova senha",
+      "subtitle": "Ao salvar, as sessões abertas em outros aparelhos são encerradas.",
+      "password": "Nova senha",
+      "confirmation": "Repita a nova senha",
+      "submit": "Salvar a nova senha",
+      "submitting": "Salvando…",
+      "invalidTitle": "Este link não vale mais",
+      "invalidHint": "Ele já foi usado ou passou de uma hora. Peça outro.",
+      "again": "Pedir outro link",
+      "done": "Senha trocada. Entre com a nova."
     }
   },
   "connections": {
@@ -2238,7 +2265,9 @@
       "integrations": "Integrações",
       "operations": "Operação",
       "metadata": "Metadados",
-      "data-access": "Acesso aos dados"
+      "data-access": "Acesso aos dados",
+      "account": "Minha conta",
+      "security": "Segurança"
     },
     "dataAccess": {
       "description": "Veja quais modelos, análises e publicações dependem de cada conexão antes de planejar restrições por pessoa ou grupo.",
@@ -3601,7 +3630,10 @@
       "forbidden": "Você não tem permissão para isso.",
       "email_taken": "Este e-mail já está em uso.",
       "unauthenticated": "Entre para continuar.",
-      "registration_closed": "O cadastro público está desativado. Peça um convite ao administrador."
+      "registration_closed": "O cadastro público está desativado. Peça um convite ao administrador.",
+      "too_many_attempts": "Muitas tentativas. Tente de novo em {{minutes}} min, ou use “Esqueci a senha”.",
+      "reset_unavailable": "Este servidor não envia e-mails. Peça uma nova senha ao administrador.",
+      "reset_invalid": "Este link já foi usado ou venceu. Peça outro."
     },
     "validation": {
       "failed": "Verifique os campos destacados."
@@ -3676,6 +3708,9 @@
     },
     "service": {
       "not_ready": "O serviço ainda não está pronto: uma dependência (banco, cache ou fila) não respondeu."
+    },
+    "rate_limit": {
+      "exceeded": "Muitas requisições. Aguarde um instante."
     }
   },
   "assistant": {
@@ -4792,5 +4827,57 @@
       },
       "limits": "Esta tela lê um relatório publicado pelo operador. Não verifica se a cópia ainda existe, não monitora armazenamento remoto e não substitui backups de bancos de clientes externos. Uma cópia recente e uma restauração testada são evidências diferentes."
     }
+  },
+  "account": {
+    "password": {
+      "title": "Senha",
+      "hint": "Trocar a senha encerra as suas sessões nos outros aparelhos.",
+      "current": "Senha atual",
+      "submit": "Trocar a senha",
+      "changed": "Senha trocada. As outras sessões foram encerradas.",
+      "none": "Você entra pela sua empresa (SSO) e não tem senha aqui. Quem cuida dela é o provedor da empresa.",
+      "elsewhere": "Você entrou pela sua empresa (SSO) nesta sessão. Para trocar a senha, saia e entre com ela."
+    },
+    "sessions": {
+      "title": "Sessões abertas",
+      "hint": "Onde a sua conta está aberta agora. Se não reconhecer uma, encerre e troque a senha.",
+      "current": "Esta sessão",
+      "unknown": "Aparelho desconhecido",
+      "used": "Último uso {{at}}",
+      "since": "Entrou {{at}}",
+      "end": "Encerrar",
+      "endNamed": "Encerrar a sessão em {{device}}",
+      "endOthers": "Encerrar todas as outras",
+      "ended": "Sessão encerrada.",
+      "othersEnded": "As outras sessões foram encerradas.",
+      "empty": "Nenhuma sessão aberta.",
+      "manage": "Sessões",
+      "manageNamed": "Sessões de {{name}}",
+      "memberHint": "Encerrar aqui fecha só esta organização. Se a pessoa também trabalha em outra, a sessão continua lá.",
+      "endAll": "Encerrar todas",
+      "allEnded": "As sessões foram encerradas."
+    },
+    "signIns": {
+      "title": "Histórico de entradas",
+      "hint": "As entradas na sua conta e as tentativas que falharam.",
+      "teamHint": "Quem entrou na organização, de onde, e as tentativas que falharam.",
+      "empty": "Nenhuma entrada ainda.",
+      "only": "Só as que falharam",
+      "outcomes": {
+        "ok": "Entrou",
+        "wrong_password": "Senha errada",
+        "too_many": "Bloqueada por excesso de tentativas"
+      },
+      "methods": {
+        "password": "senha",
+        "oidc": "SSO",
+        "saml": "SAML",
+        "demo": "demonstração"
+      },
+      "previous": "Mais recentes",
+      "next": "Mais antigas",
+      "page": "Página {{page}} de {{pages}}"
+    },
+    "failed": "Não foi possível carregar."
   }
 }

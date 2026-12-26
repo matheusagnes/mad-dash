@@ -19,20 +19,18 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
+import { authProblem, passwordProblem, usePasswordMin } from '@/features/auth/password';
 import { useSessionStore } from '@/features/auth/session-store';
-import { ApiError } from '@/lib/http';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { invitationLinkApi } from '../api';
 
-const PASSWORD_MIN = 8;
-
 export function AcceptInvitationPage() {
   const { token = '' } = useParams();
   const { t } = useTranslation('auth');
-  const { t: tErrors } = useTranslation('errors');
+  const passwordMin = usePasswordMin();
   const navigate = useNavigate();
 
   const sessionUser = useSessionStore((state) => state.user);
@@ -52,7 +50,7 @@ export function AcceptInvitationPage() {
   const joinMutation = useMutation({
     mutationFn: () => invitationLinkApi.acceptAsCurrentUser(token),
     onSuccess: () => navigate('/dashboards', { replace: true }),
-    onError: (failure) => setFormError(errorKey(failure)),
+    onError: (failure) => setFormError(authProblem(failure, t)),
   });
 
   const createMutation = useMutation({
@@ -61,12 +59,8 @@ export function AcceptInvitationPage() {
       setSession(session.user, session.token);
       navigate('/dashboards', { replace: true });
     },
-    onError: (failure) => setFormError(errorKey(failure)),
+    onError: (failure) => setFormError(passwordProblem(failure, t) ?? authProblem(failure, t)),
   });
-
-  function errorKey(failure: unknown): string {
-    return failure instanceof ApiError ? failure.code : 'http.unexpected';
-  }
 
   const shell = (title: string, description: string, body: ReactNode) => (
     <Card className="w-full max-w-sm">
@@ -135,7 +129,7 @@ export function AcceptInvitationPage() {
       <>
         {formError !== null && (
           <p role="alert" className="text-sm font-medium text-destructive">
-            {tErrors(formError, { defaultValue: tErrors('http.unexpected') })}
+            {formError}
           </p>
         )}
         <Button disabled={joinMutation.isPending} onClick={() => joinMutation.mutate()}>
@@ -157,7 +151,7 @@ export function AcceptInvitationPage() {
     );
   }
 
-  const canSubmit = name.trim() !== '' && password.length >= PASSWORD_MIN;
+  const canSubmit = name.trim() !== '' && password.length >= passwordMin;
 
   return shell(
     t('invite.title', { organization }),
@@ -198,12 +192,14 @@ export function AcceptInvitationPage() {
           value={password}
           onChange={(event) => setPassword(event.target.value)}
         />
-        <p className="text-xs text-muted-foreground">{t('validation.passwordMin')}</p>
+        <p className="text-xs text-muted-foreground">
+          {t('validation.passwordMin', { min: passwordMin })}
+        </p>
       </div>
 
       {formError !== null && (
         <p role="alert" className="text-sm font-medium text-destructive">
-          {tErrors(formError, { defaultValue: tErrors('http.unexpected') })}
+          {formError}
         </p>
       )}
 
