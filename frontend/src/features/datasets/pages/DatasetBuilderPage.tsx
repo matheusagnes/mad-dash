@@ -229,7 +229,6 @@ export function DatasetBuilderPage() {
   const metadataMap = useMetadataMap(dataSourceUlid ?? undefined).data?.map;
   const createMutation = useCreateDataset();
   const updateMutation = useUpdateDataset(ulid ?? '');
-  const saveGuard = useDatasetSaveGuard(ulid, datasetQuery.data?.definition);
 
   const [clientIssues, setClientIssues] = useState<string[]>([]);
   const [serverError, setServerError] = useState<ApiError | null>(null);
@@ -271,14 +270,37 @@ export function DatasetBuilderPage() {
 
   const saving = createMutation.isPending || updateMutation.isPending;
 
+  const payload = () => ({
+    name: name.trim(),
+    description: description.trim() === '' ? null : description.trim(),
+    definition: toWireDefinition(definition, mode),
+  });
+  // Widgets that would lose something or have other numbers are confirmed first.
+  const saveGuard = useDatasetSaveGuard();
+  function update(anyway: boolean) {
+    updateMutation.mutate(
+      { ...payload(), anyway },
+      {
+        onSuccess: () => {
+          markSaved();
+          toast.success(t('builder.saved'));
+        },
+        onError: (error) => {
+          if (saveGuard.catches(error, () => update(true))) return;
+          if (error instanceof ApiError) setServerError(error);
+        },
+      },
+    );
+  }
+
   const handleSave = () => {
     const issues: string[] = [];
     if (name.trim() === '') issues.push(t('validation.nameRequired'));
     if (!ulid && !dataSourceUlid) issues.push(t('builder.pickDatasource'));
-    const wireDefinition = toWireDefinition(definition, mode);
+    const wire = payload();
     const parsed = (
       mode === 'sql' ? sqlDatasetDefinitionSchema(t, engine) : datasetDefinitionSchema(t)
-    ).safeParse(wireDefinition);
+    ).safeParse(wire.definition);
     if (!parsed.success) {
       issues.push(
         ...parsed.error.issues.map((issue) =>
@@ -290,36 +312,20 @@ export function DatasetBuilderPage() {
     if (issues.length > 0) return;
     setServerError(null);
 
-    const shared = {
-      name: name.trim(),
-      description: description.trim() === '' ? null : description.trim(),
-      definition: wireDefinition,
-    };
-    const onError = (error: unknown) => {
-      if (error instanceof ApiError) setServerError(error);
-    };
     if (ulid) {
-      // Dropping or renaming a field/metric a widget still reads is confirmed
-      // first (and never blocked) — see useDatasetSaveGuard.
-      saveGuard.run(wireDefinition, () =>
-        updateMutation.mutate(shared, {
-          onSuccess: () => {
-            markSaved();
-            toast.success(t('builder.saved'));
-          },
-          onError,
-        }),
-      );
+      update(false);
     } else {
       createMutation.mutate(
-        { ...shared, dataSourceUlid: dataSourceUlid as string },
+        { ...wire, dataSourceUlid: dataSourceUlid as string },
         {
           onSuccess: (dataset) => {
             markSaved();
             toast.success(t('builder.created'));
             void navigate(`/models/${dataset.ulid}`, { replace: true });
           },
-          onError,
+          onError: (error) => {
+            if (error instanceof ApiError) setServerError(error);
+          },
         },
       );
     }

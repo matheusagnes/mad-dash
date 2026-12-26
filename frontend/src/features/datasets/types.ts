@@ -351,6 +351,8 @@ export interface DatasetUpdatePayload {
   name?: string;
   description?: string | null;
   definition?: AnyDatasetDefinition;
+  /** `false` asks first, with `version.breaks`, when widgets would change. */
+  anyway?: boolean;
   /** `null` is nobody. */
   ownerUlid?: string | null;
 }

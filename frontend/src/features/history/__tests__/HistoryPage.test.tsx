@@ -46,7 +46,9 @@ function open(asked: string[], restores: unknown[], breaks = false) {
       restores.push(body);
       if (breaks && !body.anyway) {
         const usedBy = [{ id: 'widget:w', type: 'widget', name: 'Vendas', href: null, meta: {} }];
-        const consequences = [{ kind: 'segment', name: 'active', change: 'changed', usedBy }];
+        const consequences = [
+          { kind: 'segment', name: 'active', change: 'changed', usedBy, hidden: 2 },
+        ];
         const error = { code: 'version.breaks', message: 'x', details: { consequences } };
         return HttpResponse.json({ error }, { status: 409 });
       }
@@ -97,6 +99,7 @@ it('shows what going back would break, and only does it when asked again', async
   await user.click(screen.getByRole('button', { name: 'Voltar' }));
   expect(await screen.findByText(/Segmento “active”/)).toHaveTextContent('outros números');
   expect(screen.getByText('Vendas')).toBeInTheDocument();
+  expect(screen.getByText(/mais 2 que você não pode ver/)).toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: 'Voltar mesmo assim' }));
   expect(await screen.findByText('editor')).toBeInTheDocument();
   expect(restores).toEqual([{}, { anyway: true }]);

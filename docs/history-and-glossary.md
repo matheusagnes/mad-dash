@@ -21,15 +21,28 @@ see it.
 and you can go back again. With the history of one metric open, only that metric goes back,
 and the rest of the model stays as it is.
 
-Going back goes through the same check as saving. When widgets use something that the
-version does not have, or a [segment](semantic-layer.md#segments) that has other rows in it,
-the studio lists what changes and who uses it, and asks again.
+### What asks first
+
+Going back and saving a model in the studio go through the same check, on the server. It asks
+again when widgets would lose something or have other numbers:
+
+- a field, a metric or a segment that they use is **removed**;
+- it is **calculated in another way**: the aggregation, field, percentile, expression or
+  conditions of a metric, the column, expression or type of a field, the conditions of a
+  segment. Whatever is made of it counts too: a metric made of a metric, or a field of a field;
+- **the rows come from somewhere else**: another SELECT, table, join or parameter. That is one
+  notice for the whole model.
+
+A label, a description or a format does not ask, and neither does something new, nor a change
+that reaches no widget. The list names the widgets that the person may see, and only counts the
+others. A dashboard that is published keeps its numbers until it is published again.
 
 | Endpoint | What it does |
 |---|---|
 | `GET /api/v1/datasets/{ulid}/versions` | The versions, newest first. `name` keeps the ones that touched a metric, a segment or a field; `page` and `perPage` turn the pages |
 | `GET /api/v1/datasets/{ulid}/versions/{version}` | One of them, with its content |
 | `POST /api/v1/datasets/{ulid}/versions/{version}/restore` | Goes back. `name` brings only that part; `anyway` accepts what it breaks. Without it the answer is `409 version.breaks`, with `details.consequences` |
+| `PATCH /api/v1/datasets/{ulid}` | Saves at once, unless `anyway` is `false`: then it asks in the same way |
 
 Widgets have the same three under `/api/v1/widgets/{ulid}/versions`, without `name`.
 

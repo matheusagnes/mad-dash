@@ -16,6 +16,9 @@ type Change struct {
 	Changed []string `json:"changed,omitempty"`
 }
 
+// Order is what changed in a section that has the same parts in another order.
+const Order = "(order)"
+
 // Compare takes what is stored and what a checked file says.
 func Compare(stored, incoming *File) []Change {
 	var changes []Change
@@ -77,7 +80,7 @@ func compare[T any](section string, stored, incoming []T, name func(T) string) [
 		if slices.EqualFunc(stored, incoming, func(a, b T) bool { return name(a) == name(b) }) {
 			return nil
 		}
-		change.Changed = []string{"(order)"} // the columns of a preview follow it
+		change.Changed = []string{Order} // the columns of a preview follow it
 	}
 
 	return []Change{change}

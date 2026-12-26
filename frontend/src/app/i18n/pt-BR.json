@@ -655,7 +655,10 @@
       "cancel": "Cancelar",
       "confirm": "Salvar mesmo assim",
       "segment": "Segmento “{{name}}”",
-      "changed": "outras linhas, então outros números"
+      "changed": "outros números",
+      "dataset": "Todo o modelo “{{name}}”",
+      "hidden_one": "mais 1 que você não pode ver",
+      "hidden_other": "mais {{count}} que você não pode ver"
     },
     "graph": {
       "zoomIn": "Aproximar",

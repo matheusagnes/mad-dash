@@ -53,7 +53,7 @@ var meaning = []Tool{{
 }, {
 	Name: "restore_version",
 	Description: "Bring back what a semantic model or a widget was in a version. It is saved as a new version, and nothing is lost. " +
-		"It is refused when widgets use something that the version does not have: only a person can go on then, in the studio.",
+		"It is refused when widgets would lose something or have other numbers: only a person can go on then, in the studio.",
 	Minimum: models.Editor,
 	Arguments: []Argument{
 		{Name: "datasetUlid", Type: text}, {Name: "widgetUlid", Type: text},

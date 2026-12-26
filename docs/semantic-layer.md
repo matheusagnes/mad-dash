@@ -319,7 +319,7 @@ them have to be true. They are about fields, not about metrics nor other segment
 has up to 50.
 
 Changing the conditions of a segment changes every metric and widget that uses it. Before
-saving, the editor lists them and asks. Another label or description changes no number, so
+saving, the editor [lists them and asks](history-and-glossary.md#what-asks-first). Another label or description changes no number, so
 it does not ask. In the API, `GET /api/v1/lineage/datasets/{ulid}/usage` answers who uses
 each one. Removing a segment removes the metrics made with it too, with the same warning.
 

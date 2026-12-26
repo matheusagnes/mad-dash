@@ -140,7 +140,7 @@ func Restore(kind models.Kind) web.Handler {
 			if err != nil {
 				return web.Fail(err)
 			}
-		} else if err := of.restoreModel(r, found, data.String("name"), data.Bool("anyway")); err != nil {
+		} else if err := of.restoreModel(r, may, found, data.String("name"), data.Bool("anyway")); err != nil {
 			return web.Fail(err)
 		}
 		last, err := versions.Of(r, kind, of.id).With("author").OrderByDesc("version").First(r)
@@ -153,7 +153,7 @@ func Restore(kind models.Kind) web.Handler {
 	}
 }
 
-func (s *subject) restoreModel(r *web.Request, found *models.ContentVersion, part string, anyway bool) error {
+func (s *subject) restoreModel(r *web.Request, may *permissions.Permissions, found *models.ContentVersion, part string, anyway bool) error {
 	edited := *s.dataset
 	stored, err := ordered.Decode([]byte(found.Body))
 	if err != nil {
@@ -184,13 +184,8 @@ func (s *subject) restoreModel(r *web.Request, found *models.ContentVersion, par
 		return err
 	}
 	if !anyway {
-		breaks, err := lineage.Consequences(r, s.dataset, definition)
-		if err != nil {
+		if err := lineage.MustKeep(r, may, s.dataset, definition); err != nil {
 			return err
-		}
-		if len(breaks) > 0 {
-			return api.Fail(http.StatusConflict, api.VersionBreaks, "Something uses what this version does not have, or has in another way.",
-				map[string]any{"consequences": breaks})
 		}
 	}
 

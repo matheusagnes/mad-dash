@@ -10,6 +10,7 @@ import (
 
 	"app/api"
 	"app/content"
+	"app/handlers/lineage"
 	"app/input"
 	"app/models"
 	"app/permissions"
@@ -117,6 +118,7 @@ func Update(r *web.Request) *web.Response {
 		input.F("definition", "sometimes|array"),
 		input.F("collectionUlid", "sometimes|nullable|string|max:26"),
 		input.F("ownerUlid", "sometimes|nullable|string|max:26"),
+		input.F("anyway", "sometimes|boolean"),
 	)
 	if err != nil {
 		return web.Fail(err)
@@ -142,6 +144,16 @@ func Update(r *web.Request) *web.Response {
 		}
 		if err := semantic.Define(&edited, definition, source.Engine); err != nil {
 			return web.Fail(err)
+		}
+		// The studio wants to be asked first. Whoever says nothing knows what they do.
+		if data.Has("anyway") && !data.Bool("anyway") {
+			next, err := semantic.Open(&edited)
+			if err != nil {
+				return web.Fail(err)
+			}
+			if err := lineage.MustKeep(r, may, dataset, next.Definition()); err != nil {
+				return web.Fail(err)
+			}
 		}
 	}
 	if err := semantic.Save(r, dataset, &edited); err != nil {

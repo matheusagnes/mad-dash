@@ -3,9 +3,11 @@ package feature_test
 import (
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/model"
 
 	"app/models"
 	"app/tests"
@@ -123,6 +125,159 @@ func TestAVersionThatBreaksAWidgetAsksFirst(t *testing.T) {
 	labeled["segments"].([]any)[0].(map[string]any)["label"] = "Large order"
 	owner.PatchJSON(url, map[string]any{"definition": labeled}).AssertOK()
 	owner.PostJSON(url+"/versions/3/restore", nil).AssertOK()
+}
+
+// calculated has a field, a metric and a segment that others are made of.
+func calculated(edit func(field, metric func(name string) map[string]any, definition map[string]any)) map[string]any {
+	field := func(name, key, value string) map[string]any {
+		return map[string]any{"name": name, "label": name, "type": "number", key: value}
+	}
+	d := segmented(10)
+	total := field("total", "column", "total")
+	total["table"] = "o"
+	d["fields"] = []any{d["fields"].([]any)[0], total, field("double", "expression", "total * 2")}
+	d["metrics"] = append(d["metrics"].([]any),
+		map[string]any{"name": "doubled", "agg": "percentile", "percentile": 50, "field": "double"},
+		map[string]any{"name": "ratio", "expression": "revenue / doubled"},
+	)
+	if edit != nil {
+		part := func(section string) func(string) map[string]any {
+			return func(name string) map[string]any {
+				for _, one := range d[section].([]any) {
+					if one := one.(map[string]any); one["name"] == name {
+						return one
+					}
+				}
+
+				return nil
+			}
+		}
+		edit(part("fields"), part("metrics"), d)
+	}
+
+	return d
+}
+
+func TestAnotherCalculationAsksFirst(t *testing.T) {
+	client := tests.New(t, nil)
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	url, dataset := modeled(t, client, ana, connect(t, client, ana, nil), calculated(nil))
+	owner := client.WithToken(ana.Token)
+	charting(t, client, ana, dataset, "Ratio by region", "ratio")
+	type parts = func(string) map[string]any
+	asks := func(definition any) map[string]any { return map[string]any{"definition": definition, "anyway": false} }
+
+	for name, of := range map[string]struct {
+		kind, part string
+		edit       func(field, metric parts, d map[string]any)
+	}{
+		"aggregation": {"metric", "revenue", func(_, metric parts, _ map[string]any) { metric("revenue")["agg"] = "avg" }},
+		"field":       {"metric", "revenue", func(_, metric parts, _ map[string]any) { metric("revenue")["field"] = "double" }},
+		"percentile":  {"metric", "doubled", func(_, metric parts, _ map[string]any) { metric("doubled")["percentile"] = 90 }},
+		"expression":  {"metric", "ratio", func(_, metric parts, _ map[string]any) { metric("ratio")["expression"] = "doubled / revenue" }},
+		"conditions": {"metric", "revenue", func(_, metric parts, _ map[string]any) {
+			metric("revenue")["filter"] = []any{map[string]any{"segment": "big_order"}}
+		}},
+		"formula": {"field", "double", func(field, _ parts, _ map[string]any) { field("double")["expression"] = "total * 3" }},
+		"column":  {"field", "total", func(field, _ parts, _ map[string]any) { field("total")["column"] = "id" }},
+		"type":    {"field", "region", func(field, _ parts, _ map[string]any) { field("region")["type"] = "date" }},
+		"key of table": {"dataset", "Sales", func(_, _ parts, d map[string]any) {
+			d["tables"] = []any{map[string]any{"alias": "o", "name": "orders", "key": "id"}}
+		}},
+		"rows": {"dataset", "Sales", func(field, _ parts, d map[string]any) {
+			delete(d, "primary")
+			delete(d, "tables")
+			d["base"], d["sql"] = "sql", "select region, total from orders"
+			delete(field("region"), "table")
+			delete(field("total"), "table")
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			next := calculated(of.edit)
+			said := fmt.Sprintf(`"consequences":[{"kind":%q,"name":%q,"change":"changed","usedBy":[`, of.kind, of.part)
+			response := owner.PatchJSON(url, asks(next))
+			refused(t, response, http.StatusConflict, "version.breaks")
+			contains(t, response.Body, said)
+			contains(t, response.Body, "Ratio by region")
+			if count := strings.Count(response.Body, `"change"`); count != 1 {
+				t.Errorf("%d parts for one change: %s", count, response.Body)
+			}
+
+			// Going back says the same of the way back.
+			owner.PatchJSON(url, map[string]any{"definition": next}).AssertOK()
+			last, err := model.Query[models.ContentVersion]().Where("subject_type", "=", models.DatasetKind).Max[int64](client.Context(), "version")
+			if err != nil {
+				t.Fatal(err)
+			}
+			before := fmt.Sprintf("%s/versions/%d/restore", url, last-1)
+			response = owner.PostJSON(before, nil)
+			refused(t, response, http.StatusConflict, "version.breaks")
+			contains(t, response.Body, said)
+			owner.PostJSON(before, map[string]any{"anyway": true}).AssertOK()
+		})
+	}
+
+	// What changes no number of a widget is saved at once.
+	for name, edit := range map[string]func(field, metric parts, d map[string]any){
+		"nothing": nil,
+		"words and looks": func(field, metric parts, _ map[string]any) {
+			field("total")["label"], field("total")["description"] = "Value", "With taxes"
+			revenue := metric("revenue")
+			revenue["label"], revenue["description"], revenue["semanticType"] = "Income", "Paid", "currency"
+			revenue["formatOptions"] = map[string]any{"currency": "BRL"}
+		},
+		"no widget": func(_, metric parts, _ map[string]any) { metric("big_revenue")["agg"] = "avg" },
+		"one more": func(_, _ parts, d map[string]any) {
+			d["metrics"] = append(d["metrics"].([]any), map[string]any{"name": "orders", "agg": "count", "field": "*"})
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			owner.PatchJSON(url, map[string]any{"definition": calculated(nil)}).AssertOK()
+			owner.PatchJSON(url, asks(calculated(edit))).AssertOK()
+		})
+	}
+}
+
+func TestTheWidgetsThatSomebodyDoesNotSeeAreCounted(t *testing.T) {
+	client := tests.New(t, nil)
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	eva := tests.Join(t, client, "eva@example.com", models.Editor, &ana.Organization)
+	url, dataset := modeled(t, client, ana, connect(t, client, ana, nil), sales())
+	owner, editor := client.WithToken(ana.Token), client.WithToken(eva.Token)
+	folder := makes(t, client, ana, "/api/v1/collections", map[string]any{"name": "Quiet folder"}).Data.ULID
+	secret := charting(t, client, ana, dataset, "Quiet chart", "revenue")
+	owner.PatchJSON(widgets+"/"+secret, map[string]any{"collectionUlid": folder}).AssertOK()
+	owner.PutJSON("/api/v1/collections/"+folder+"/access", map[string]any{"restricted": true}).AssertOK()
+
+	average := sales()
+	average["metrics"] = []any{map[string]any{"name": "revenue", "agg": "avg", "field": "total"}}
+	counted := func(body, want string) {
+		t.Helper()
+		contains(t, body, want)
+		for _, one := range []string{"Quiet", secret, folder} {
+			if strings.Contains(body, one) {
+				t.Errorf("tells of %q: %s", one, body)
+			}
+		}
+	}
+	for _, to := range []any{average, map[string]any{"primary": "o", "tables": sales()["tables"], "fields": sales()["fields"], "metrics": []any{}}} {
+		response := editor.PatchJSON(url, map[string]any{"definition": to, "anyway": false})
+		refused(t, response, http.StatusConflict, "version.breaks")
+		counted(response.Body, `"usedBy":[],"hidden":1`)
+	}
+	editor.PatchJSON(url, map[string]any{"definition": average}).AssertOK()
+	charting(t, client, ana, dataset, "Loud chart", "revenue")
+	response := editor.PostJSON(url+"/versions/1/restore", nil)
+	refused(t, response, http.StatusConflict, "version.breaks")
+	counted(response.Body, `"hidden":1`)
+	contains(t, response.Body, "Loud chart")
+
+	// Who sees both has none hidden. An agent is refused as a person is, and cannot insist.
+	contains(t, owner.PostJSON(url+"/versions/1/restore", nil).Body, `"hidden":0`)
+	claude := connected(t, client, ana, "restore_version")
+	contains(t, claude.fails("version.breaks", "restore_version", map[string]any{"datasetUlid": dataset.ULID, "version": 1, "name": "revenue"}), "Loud chart")
+	claude.fails("validation.failed", "restore_version", map[string]any{"datasetUlid": dataset.ULID, "version": 1, "anyway": true})
+	contains(t, owner.Get(url).AssertOK().Body, `"agg":"avg"`)
 }
 
 func TestAWidgetGoesBackToWhatItWas(t *testing.T) {

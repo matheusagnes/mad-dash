@@ -11,7 +11,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { relativeTime } from '@/features/dashboards/lib/time';
 import { useModelStore } from '@/features/datasets/model-store';
 import { useDataset } from '@/features/datasets/queries';
-import { BrokenRefs, type BrokenRef } from '@/features/lineage/components/BrokenRefs';
+import { BrokenRefs, brokenRefsOf } from '@/features/lineage/components/BrokenRefs';
 import { useBuilderStore } from '@/features/widgets/builder-store';
 import { useWidget } from '@/features/widgets/queries';
 import { ApiError } from '@/lib/http';
@@ -106,8 +106,7 @@ function RestoreDialog({
   const navigate = useNavigate();
   const restore = useRestoreVersion(of, ulid);
   const error = restore.error instanceof ApiError ? restore.error : null;
-  const breaks =
-    error?.code === 'version.breaks' ? (error.details?.consequences as BrokenRef[]) : null;
+  const breaks = brokenRefsOf(error);
 
   const confirm = () =>
     restore.mutate(
