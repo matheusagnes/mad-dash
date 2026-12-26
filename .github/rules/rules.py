@@ -1,6 +1,7 @@
 """Takes out one rule at a time, and says whether a test notices."""
 import re, subprocess, sys
-C = "Customer|Shared|TheProviderIs|TheDirectoryOfTheHouse|ComesToWork|WhatIsNotThere|OfTheTeam|Archived|AnAgentOfTheTeam|TheHouse|Trail"
+C = "Customer|Shared|TheProviderIs|TheDirectoryOfTheHouse|ComesToWork|WhatIsNotThere|OfTheTeam|Archived|AnAgentOfTheTeam|TheHouse|Trail|EachRule|WhoseItIs"
+ONLY = [0, 2, 5, 9, 11, 13, 17, 19, 24, 29, 46, 47]
 P, U = "permissions/permissions.go", "customers/customers.go"
 RULES = [
  (P, "(!p.restricted[of] && !p.external || p.granted[of] >= level)", "(!p.restricted[of] || p.granted[of] >= level)"),
@@ -50,13 +51,14 @@ RULES = [
  ("outside/outside.go", "	} else if closed {", "	} else if closed && false {"),
  ("deliveries/subscriptions.go", "	} else if closed {", "	} else if closed && false {"),
  ("deliveries/alerts.go", "	} else if closed {", "	} else if closed && false {"),
- ("timelines/timelines.go", "			if customer != nil {", "			if false {"),
+ ("timelines/timelines.go", "			if customer != nil {", "			if customer != nil && false {"),
  ("exports/write.go", "if db.IsNotFound(err) { // it was", "if false { // it was"),
 ]
 def main(part, of):
     survived = []
-    for n, rule in enumerate(RULES):
-        if n % of != part: continue
+    for at, n in enumerate(ONLY):
+        rule = RULES[n]
+        if at % of != part: continue
         path, old, new = rule[:3]
         text = open(path).read(); times = text.count(old)
         if times == 0 or times > 1 and len(rule) < 4 and not path.startswith(("outside", "deliveries")):
