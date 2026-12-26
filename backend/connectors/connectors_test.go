@@ -839,9 +839,11 @@ func (a *agency) killedAt(t *testing.T, first string, account models.ConnectorAc
 		t.Fatal(err)
 	}
 
+	// Who is killed cleans nothing up.
+	left := t.TempDir()
 	child := exec.Command(os.Args[0], "-test.run=^TestTheOneThatIsKilled$", "-test.v")
 	child.Env = append(slices.DeleteFunc(os.Environ(), func(one string) bool { return strings.HasPrefix(one, "MD_") }),
-		"MD_TEST_KILLED="+path, "MD_TEST_SERVICE="+a.service.URL, fmt.Sprint("MD_TEST_STEP=", step))
+		"MD_TEST_KILLED="+path, "MD_TEST_SERVICE="+a.service.URL, fmt.Sprint("MD_TEST_STEP=", step), "TMPDIR="+left)
 	output, err := child.CombinedOutput()
 	_, where, stopped := strings.Cut(string(output), "killed at ")
 	where, _, _ = strings.Cut(where, "\n")
