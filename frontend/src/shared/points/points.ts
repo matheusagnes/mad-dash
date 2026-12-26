@@ -2,6 +2,7 @@
  * The points of a card: what somebody clicks on, and what the server says that it opens. The
  * studio, an embed and a public link do the same with them.
  */
+import { placeName } from '../blocks/brazil-map';
 import { formatLabel } from '../blocks/format';
 import { labeled } from '../blocks/names';
 import type { Block, DrillKeyRecord, PivotBlock, TableBlock } from '../blocks/types';
@@ -117,6 +118,8 @@ function keysOf(block: Block, target: Target): DrillKeyRecord | undefined {
     case 'pie':
     case 'map_br':
       return block.data[index]?.k;
+    case 'map_points':
+      return block.pins[index]?.k;
     case 'funnel':
     case 'waterfall':
       return block.steps[index]?.k;
@@ -186,8 +189,12 @@ function labelOf(sent: Block, target: Target): string {
     case 'donut':
     case 'pie':
       return block.data[index]?.label ?? '';
-    case 'map_br':
-      return block.data[index]?.uf ?? '';
+    case 'map_br': {
+      const place = block.data[index];
+      return place ? placeName(place) : '';
+    }
+    case 'map_points':
+      return block.pins[index]?.label ?? '';
     case 'funnel':
     case 'waterfall':
       return block.steps[index]?.label ?? '';
@@ -242,6 +249,8 @@ export function listed(block: Block, points: PointsMeta): Point[] {
       case 'pie':
       case 'map_br':
         return items(block.data.length);
+      case 'map_points':
+        return items(block.pins.length);
       case 'funnel':
       case 'waterfall':
         return items(block.steps.length);

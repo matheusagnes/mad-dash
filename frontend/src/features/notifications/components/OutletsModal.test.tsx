@@ -157,7 +157,7 @@ it('comes back to this page from the one of Google', async () => {
   await waitFor(() =>
     expect(goTo).toHaveBeenCalledWith(
       'https://accounts.google.com/?state=s',
-      expect.stringContaining('outlets=1'),
+      { back: expect.stringContaining('outlets=1') },
     ),
   );
 });

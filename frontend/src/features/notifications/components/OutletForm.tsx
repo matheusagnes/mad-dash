@@ -19,7 +19,12 @@ import { Skeleton } from '@/shared/ui/skeleton';
 import { toast } from '@/shared/ui/sonner';
 import { useAlertMetrics } from '../queries';
 import { useSaveOutlet, type Outlet } from '../outlets';
-import { ScheduleFields, scheduleToSend, smallSelect, startingSchedule } from './ScheduleFields';
+import { scheduleOf, subscriptionSchedule } from '../schedule';
+import { SCHEDULE_KINDS } from '../types';
+import { ScheduleFields } from './ScheduleFields';
+
+const smallSelect =
+  'h-8 rounded-md border border-input bg-background px-2 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
 /** A name that BigQuery takes, made of what the card is called. */
 export const tableFrom = (name: string) =>
@@ -92,7 +97,7 @@ function Ready({
   const [startOver, setStartOver] = useState(false);
   const [customer, setCustomer] = useState(outlet?.customer?.ulid ?? '');
   const perCustomer = card.data?.perCustomer === true || customer !== '';
-  const [schedule, setSchedule] = useState(() => startingSchedule(outlet));
+  const [schedule, setSchedule] = useState(() => scheduleOf(outlet));
 
   const service = services.find((one) => one.name === serviceName);
   const mine = usable.filter((one) => one.connector === serviceName);
@@ -109,7 +114,7 @@ function Ready({
         name: name.trim(),
         ...(hasTable ? { table: table.trim() } : {}),
         ...(startOver ? { startOver } : {}),
-        ...scheduleToSend(schedule),
+        ...subscriptionSchedule(schedule),
         enabled: outlet?.enabled ?? true,
         ...(perCustomer ? { customerUlid: customer || null } : {}),
       },
@@ -268,6 +273,8 @@ function Ready({
           )}
 
           <ScheduleFields
+            idPrefix={id}
+            kinds={SCHEDULE_KINDS}
             value={schedule}
             onChange={(change) => setSchedule((now) => ({ ...now, ...change }))}
           />

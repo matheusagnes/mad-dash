@@ -67,6 +67,11 @@ func (d *dialect) selection(s selection) fragment {
 	skip := raw(strconv.Itoa(s.skip))
 	switch {
 	case d.name == Firebird: // at the start
+	case s.limit > 0 && d.name == Trino:
+		if s.skip > 0 {
+			parts = append(parts, format("offset {0}", skip))
+		}
+		parts = append(parts, format("limit {0}", limit))
 	case s.limit > 0 && d.name != SQLServer:
 		parts = append(parts, format("limit {0}", limit))
 		if s.skip > 0 {

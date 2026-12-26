@@ -4,6 +4,7 @@ package accounts
 import (
 	"context"
 	"net/http"
+	"slices"
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
@@ -19,6 +20,7 @@ import (
 	"app/models"
 	"app/passwords"
 	"app/permissions"
+	"app/referrals"
 	"app/services"
 	"app/signins"
 	"app/tenant"
@@ -46,6 +48,7 @@ func Register(r *web.Request) *web.Response {
 		input.F("password", passwords.Rules(r)...),
 		input.F("organizationName", "required|string|max:255"),
 		input.F("locale", "sometimes|string|max:8"),
+		input.F("referral", "sometimes|nullable|string|max:64"),
 		captchaField,
 	)
 	if err != nil {
@@ -64,7 +67,7 @@ func Register(r *web.Request) *web.Response {
 			return session{}, err
 		}
 		name := data.String("organizationName")
-		if err := Open(ctx, &user, name, name); err != nil {
+		if err := Open(ctx, &user, name, name, data.String("referral")); err != nil {
 			return session{}, err
 		}
 
@@ -77,8 +80,9 @@ func Register(r *web.Request) *web.Response {
 	return api.Created(created)
 }
 
-// Open creates an account and an organization that it owns.
-func Open(ctx context.Context, user *models.User, organizationName, slug string) error {
+// Open creates an account and an organization that it owns. The referral is the code of the link
+// that the person came with, or nothing.
+func Open(ctx context.Context, user *models.User, organizationName, slug, referral string) error {
 	slug, err := models.OrganizationSlug(ctx, slug)
 	if err != nil {
 		return err
@@ -92,8 +96,11 @@ func Open(ctx context.Context, user *models.User, organizationName, slug string)
 		return err
 	}
 	now := date.Now(ctx)
+	if err := model.Create(ctx, &models.Membership{OrganizationID: organization.ID, UserID: user.ID, Role: models.Owner, JoinedAt: &now}); err != nil {
+		return err
+	}
 
-	return model.Create(ctx, &models.Membership{OrganizationID: organization.ID, UserID: user.ID, Role: models.Owner, JoinedAt: &now})
+	return referrals.Record(ctx, referral, organization.ID)
 }
 
 func Login(r *web.Request) *web.Response {
@@ -233,9 +240,17 @@ func Me(r *web.Request) *web.Response {
 		// External is for the people of the customers, and Customers are theirs.
 		External  bool             `json:"external,omitzero"`
 		Customers []customers.Open `json:"customers,omitzero"`
+		// Can is what a session in the page of another system was given.
+		Can []string `json:"can,omitzero"`
 	}
 	organizations := make([]organization, len(memberships))
 	for i, m := range memberships {
+		ctx := r.Context()
+		var can []string
+		if user.Inside != nil {
+			can, m.Role = user.Inside.Given(&m), user.Inside.Role(&m)
+			ctx = tenant.WithCustomer(ctx, user.Inside.Customer)
+		}
 		refusal, err := access.Refusal(r, user, &m)
 		if err != nil {
 			return web.Fail(err)
@@ -244,16 +259,18 @@ func Me(r *web.Request) *web.Response {
 		if missing {
 			refusal = ""
 		}
-		door, mine, err := customers.Door(r, &m)
+		door, mine, err := customers.Door(ctx, &m)
 		if err != nil {
 			return web.Fail(err)
 		}
-		downloads, err := permissions.MayDownload(tenant.WithMembership(r, &m))
+		downloads, err := permissions.MayDownload(tenant.WithMembership(ctx, &m))
 		if err != nil {
 			return web.Fail(err)
 		}
-		if err := access.Lend(r, &m); err != nil {
-			return web.Fail(err)
+		if user.Inside == nil {
+			if err := access.Lend(r, &m); err != nil {
+				return web.Fail(err)
+			}
 		}
 		abilities := []models.Ability{}
 		for _, ability := range models.LentAbilities {
@@ -264,6 +281,10 @@ func Me(r *web.Request) *web.Response {
 		organizations[i] = organization{
 			OrganizationSummary: door, Role: m.Role, Current: current != nil && m.ID == current.ID, Downloads: downloads, Abilities: abilities,
 			SecondFactorMissing: missing, RefusedBy: refusal, External: m.External, Customers: mine,
+		}
+		if user.Inside != nil {
+			organizations[i].Can = can
+			organizations[i].Downloads = downloads && slices.Contains(can, models.CanDownload)
 		}
 	}
 

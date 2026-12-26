@@ -37,27 +37,29 @@ import {
   useUpdateSubscription,
 } from '../queries';
 import {
+  SCHEDULE_KINDS,
   SUBSCRIPTION_MODES,
   type AttachmentFormat,
   type DashboardSubscription,
+  type Schedule,
   type SubscriptionMode,
   type SubscriptionPayload,
 } from '../types';
+import { subscriptionsApi } from '../api';
+import { scheduleLabel, scheduleOf, subscriptionSchedule } from '../schedule';
 import { AttachmentPicker } from './AttachmentPicker';
 import { ChannelPicker } from './ChannelPicker';
+import { GroupPicker } from './GroupPicker';
 import { RecipientsInput } from './RecipientsInput';
-import {
-  ScheduleFields,
-  cadence,
-  scheduleToSend,
-  smallSelect,
-  startingSchedule,
-  type Schedule,
-} from './ScheduleFields';
+import { ScheduleFields } from './ScheduleFields';
 import { SubscriptionDeliveryStatus } from './SubscriptionDeliveryStatus';
 import { SubscriptionFilters } from './SubscriptionFilters';
+import { SummaryField } from './SummaryField';
 
 const MAX_RECIPIENTS = 20;
+
+const inputCls =
+  'h-8 rounded-md border border-input bg-background px-2 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
 interface Props {
   open: boolean;
@@ -65,18 +67,21 @@ interface Props {
   dashboardUlid: string;
 }
 
-interface FormState extends Schedule {
+interface FormState {
   customer: string;
   mode: SubscriptionMode;
   drill: boolean;
   recipients: string[];
   channels: string[];
+  groups: string[];
   attachments: AttachmentFormat[];
   filters: Record<string, string>;
   charts: boolean;
   onlyWithRows: boolean;
   subject: string;
   replyTo: string;
+  summary: string;
+  schedule: Schedule;
   enabled: boolean;
 }
 
@@ -87,13 +92,15 @@ function seed(subscription: DashboardSubscription | null): FormState {
     drill: subscription?.insight?.drill ?? true,
     recipients: subscription?.recipients ?? [],
     channels: subscription?.channels ?? [],
+    groups: subscription?.groups ?? [],
     attachments: subscription?.attachments ?? [],
     filters: subscription?.filters ?? {},
     charts: subscription?.charts ?? true,
     onlyWithRows: subscription?.onlyWithRows ?? false,
     subject: subscription?.subject ?? '',
     replyTo: subscription?.replyTo ?? '',
-    ...startingSchedule(subscription),
+    summary: subscription?.summary ?? '',
+    schedule: scheduleOf(subscription),
     enabled: subscription?.enabled ?? true,
   };
 }
@@ -107,13 +114,15 @@ function toPayload(form: FormState, perCustomer: boolean): SubscriptionPayload {
     insight: { drill: form.drill },
     recipients: form.recipients,
     channels: form.channels,
+    groups: form.groups,
     attachments: form.attachments,
     filters: form.filters,
     charts: form.charts,
     onlyWithRows: form.onlyWithRows,
     subject: form.subject.trim() || null,
     replyTo: form.replyTo.trim() || null,
-    ...scheduleToSend(form),
+    summary: form.summary.trim() || null,
+    ...subscriptionSchedule(form.schedule),
     enabled: form.enabled,
   };
 }
@@ -146,7 +155,8 @@ export function SubscriptionsModal({ open, onOpenChange, dashboardUlid }: Props)
       ? new Date(iso).toLocaleString(i18n.language, { dateStyle: 'short', timeStyle: 'short' })
       : '—';
 
-  const cadenceLabel = (subscription: DashboardSubscription) => cadence(subscription, t);
+  const cadenceLabel = (subscription: DashboardSubscription) =>
+    scheduleLabel(scheduleOf(subscription), t);
 
   /**
    * Where this one actually goes, in one line: addresses, channel count and
@@ -159,6 +169,9 @@ export function SubscriptionsModal({ open, onOpenChange, dashboardUlid }: Props)
     if (subscription.channels.length > 0) {
       parts.push(t('channels:picker.count', { count: subscription.channels.length }));
     }
+    if (subscription.groups.length > 0) {
+      parts.push(t('groups.count', { count: subscription.groups.length }));
+    }
     if (subscription.attachments.length > 0) {
       parts.push(subscription.attachments.map((format) => format.toUpperCase()).join(' + '));
     }
@@ -170,7 +183,7 @@ export function SubscriptionsModal({ open, onOpenChange, dashboardUlid }: Props)
   const submit = () => {
     // Either destination satisfies the requirement — a subscription may go to
     // Slack only, with no mailbox involved at all.
-    if (form.recipients.length === 0 && form.channels.length === 0) {
+    if (form.recipients.length + form.channels.length + form.groups.length === 0) {
       toast.error(t('errors.noDestination'));
       return;
     }
@@ -341,7 +354,7 @@ export function SubscriptionsModal({ open, onOpenChange, dashboardUlid }: Props)
                 </Label>
                 <select
                   id="subscription-mode"
-                  className={`${smallSelect} w-full`}
+                  className={`${inputCls} w-full`}
                   value={form.mode}
                   onChange={(e) =>
                     setForm((f) => ({ ...f, mode: e.target.value as SubscriptionMode }))
@@ -397,6 +410,12 @@ export function SubscriptionsModal({ open, onOpenChange, dashboardUlid }: Props)
                 max={MAX_RECIPIENTS}
                 value={form.recipients}
                 onChange={(recipients) => setForm((f) => ({ ...f, recipients }))}
+              />
+
+              <GroupPicker
+                idPrefix="subscription"
+                value={form.groups}
+                onChange={(groups) => setForm((f) => ({ ...f, groups }))}
               />
 
               <ChannelPicker
@@ -478,9 +497,26 @@ export function SubscriptionsModal({ open, onOpenChange, dashboardUlid }: Props)
                 </div>
               </div>
 
+              <SummaryField
+                idPrefix="subscription"
+                value={form.summary}
+                onChange={(summary) => setForm((f) => ({ ...f, summary }))}
+                preview={(summary) =>
+                  subscriptionsApi.summary(dashboardUlid, {
+                    ...(form.customer === '' ? {} : { customerUlid: form.customer }),
+                    summary,
+                    filters: form.filters,
+                  })
+                }
+              />
+
               <ScheduleFields
-                value={form}
-                onChange={(change) => setForm((f) => ({ ...f, ...change }))}
+                idPrefix="subscription"
+                kinds={SCHEDULE_KINDS}
+                value={form.schedule}
+                onChange={(change) =>
+                  setForm((f) => ({ ...f, schedule: { ...f.schedule, ...change } }))
+                }
               />
 
               <label className="flex items-center gap-2 text-xs">

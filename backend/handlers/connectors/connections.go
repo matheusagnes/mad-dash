@@ -2,6 +2,7 @@
 package connectors
 
 import (
+	"context"
 	"net/http"
 	"slices"
 
@@ -48,13 +49,21 @@ type sample struct {
 
 // Index lists what can be connected.
 func Index(r *web.Request) *web.Response {
-	language, err := connectors.Language(r)
+	shown, err := offer(r, connector.Every())
 	if err != nil {
 		return web.Fail(err)
 	}
-	all := connector.Every()
-	shown := make([]offered, len(all))
-	for i, service := range all {
+
+	return api.OK(shown)
+}
+
+func offer(ctx context.Context, services []connector.Connector) ([]offered, error) {
+	language, err := connectors.Language(ctx)
+	if err != nil {
+		return nil, err
+	}
+	shown := make([]offered, len(services))
+	for i, service := range services {
 		spec := service.Spec()
 		one := offered{
 			Name: spec.Name, Title: spec.Title, Category: spec.Category, Docs: spec.Docs, Ready: true, Board: ready.Has(spec.Name), Fields: fields(spec.Auth.Fields), Options: fields(spec.Options),
@@ -70,16 +79,16 @@ func Index(r *web.Request) *web.Response {
 			one.Ends = &spec.Ends
 		}
 		if login := spec.Auth.OAuth; login != nil {
-			state, err := connectors.StateOf(r, login)
+			state, err := connectors.StateOf(ctx, login)
 			if err != nil {
-				return web.Fail(err)
+				return nil, err
 			}
 			one.App, one.Ready, one.WritesToo = &login.App, state.From != "", login.WritesToo
 		}
 		shown[i] = one
 	}
 
-	return api.OK(shown)
+	return shown, nil
 }
 
 func fields(list []connector.Field) []connector.Field {
@@ -209,7 +218,7 @@ func StoreConnection(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	connection, err := connectors.Connect(r, service, data.String("name"), typed(data, service.Spec()))
+	connection, err := connectors.Connect(r, nil, service, data.String("name"), typed(data, service.Spec()))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -251,7 +260,7 @@ func StartLogin(r *web.Request) *web.Response {
 			return web.Fail(api.NotFound())
 		}
 	}
-	address, err := connectors.Begin(r, service, again, data.String("name"), typed(data, service.Spec()))
+	address, err := connectors.Begin(r, nil, service, again, data.String("name"), typed(data, service.Spec()))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -270,7 +279,7 @@ func FinishLogin(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	connection, err := connectors.Finish(r, data.String("state"), data.String("code"))
+	connection, err := connectors.Finish(r, nil, data.String("state"), data.String("code"))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -330,6 +339,22 @@ func CheckConnection(r *web.Request) *web.Response {
 	return one(r, connection, http.StatusOK)
 }
 
+type account struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Currency string `json:"currency"`
+	Timezone string `json:"timezone"`
+}
+
+func shownAccounts(found []connector.Account) []account {
+	shown := make([]account, len(found))
+	for i, one := range found {
+		shown[i] = account{one.ID, one.Name, one.Currency, one.Timezone}
+	}
+
+	return shown
+}
+
 // Available lists the accounts that a connection opens.
 func Available(r *web.Request) *web.Response {
 	connection, err := connectors.FindConnection(r, r.PathValue("connection"))
@@ -340,18 +365,8 @@ func Available(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	type account struct {
-		ID       string `json:"id"`
-		Name     string `json:"name"`
-		Currency string `json:"currency"`
-		Timezone string `json:"timezone"`
-	}
-	shown := make([]account, len(found))
-	for i, one := range found {
-		shown[i] = account{one.ID, one.Name, one.Currency, one.Timezone}
-	}
 
-	return api.OK(shown)
+	return api.OK(shownAccounts(found))
 }
 
 // Explore shows the beginning of what somebody points at, for them to choose the columns.

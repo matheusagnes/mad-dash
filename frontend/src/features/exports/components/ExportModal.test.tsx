@@ -37,7 +37,12 @@ const asked = {
 
 const shelf = '*/api/v1/widgets/w1/closed-reports';
 beforeEach(() => {
-  server.use(http.get(shelf, () => HttpResponse.json({ data: { reports: [], mayClose: false } })));
+  server.use(
+    http.get(shelf, () => HttpResponse.json({ data: { reports: [], mayClose: false } })),
+    http.get('*/api/v1/widgets/w1/documents', () =>
+      HttpResponse.json({ data: { documents: [], mayEdit: false, asPdf: false } }),
+    ),
+  );
 });
 beforeAll(async () => {
   await i18n.changeLanguage('pt-BR');

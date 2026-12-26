@@ -17,17 +17,18 @@ func Schedule(ctx context.Context, s *schedule.Schedule) {
 		s.Call("beat", func(ctx context.Context) error { return metrics.SendBeats(ctx, in.Settings.MetricsQueues) }).
 			EveryMinute().OnOneRunner()
 	}
-	// A schedule says the hour, so a quarter of an hour is often enough, and one that was
-	// missed is caught up.
-	s.Command((&CheckAlerts{}).Name()).EveryFifteenMinutes().OnOneRunner()
+	// Each alert says how often it is looked at.
+	s.Command((&CheckAlerts{}).Name()).EveryMinute().OnOneRunner()
+	// The schedule of a subscription says the hour, so a quarter of an hour is often enough, and
+	// one that was missed is caught up.
 	s.Command((&SendSubscriptions{}).Name()).EveryFifteenMinutes().OnOneRunner()
 	s.Command((&SendOutlets{}).Name()).EveryFifteenMinutes().OnOneRunner()
 	answersAhead(s)
 	s.Command((&SendWebhooks{}).Name()).EveryMinute().OnOneRunner()
+	s.Command((&TellComments{}).Name()).EveryMinute().OnOneRunner()
 	s.Command((&PruneDemos{}).Name()).EveryFiveMinutes().OnOneRunner()
 	s.Command((&PruneExports{}).Name()).Hourly().OnOneRunner()
-	// What is remembered of a source lasts longer than this.
-	s.Command((&SyncSchemas{}).Name()).EverySixHours().OnOneRunner()
+	s.Command((&SyncSchemas{}).Name() + " --due").EveryFifteenMinutes().OnOneRunner()
 
 	// Not all at once, and when few people are around.
 	s.Command((&PruneUsage{}).Name()).DailyAt("00:00").OnOneRunner()

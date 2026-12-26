@@ -11,6 +11,7 @@ import type {
   BrowsePageMeta,
   BrowseTableRow,
   ModelLabels,
+  TableDictionary,
   TablePreview,
   TableProfile,
   XrayLabels,
@@ -40,12 +41,14 @@ export const browseApi = {
   tables: async (filters: {
     datasource?: string;
     q?: string;
+    library?: boolean;
     page?: number;
     perPage?: number;
   }): Promise<{ tables: BrowseTableRow[]; meta: BrowsePageMeta }> => {
     const params = new URLSearchParams();
     if (filters.datasource) params.set('datasource', filters.datasource);
     if (filters.q) params.set('q', filters.q);
+    if (filters.library) params.set('library', '1');
     if (filters.page) params.set('page', String(filters.page));
     if (filters.perPage) params.set('perPage', String(filters.perPage));
 
@@ -58,6 +61,9 @@ export const browseApi = {
       meta: (envelope.meta ?? { page: 1, perPage: 0, total: 0 }) as unknown as BrowsePageMeta,
     };
   },
+
+  dictionary: (address: TableAddress) =>
+    api.get<TableDictionary>(`${BASE}/tables/dictionary?${tableQuery(address)}`),
 
   preview: async (address: TableAddress): Promise<TablePreview> => {
     const envelope = await http<Omit<TablePreview, 'meta'>>(

@@ -71,6 +71,25 @@ func ofCopy(dataset *models.Dataset, now time.Time, age time.Duration) *Signal {
 	return &Signal{Fine, "local_ok", at}
 }
 
+// ofLake takes how the copy of a table is from the lake, which says the same in its own screen.
+func ofLake(table *models.LakeTable, last *models.LakeRun, now time.Time) Signal {
+	state := table.State(last, now)
+	signal := Signal{Attention, "lake_" + string(state), api.Time(table.PublishedAt)}
+	if state == models.LakeBroken && last.Error != nil && *last.Error == api.LakeKeyUnknown {
+		signal.Code = "lake_key_unknown"
+	}
+	switch state {
+	case models.LakeOK:
+		signal.State = Fine
+	case models.LakeRunning:
+		signal.State = Running
+	case models.LakeEmpty:
+		signal.State = Unverified
+	}
+
+	return signal
+}
+
 func ofDelivery(outcome *models.DeliveryOutcome, now time.Time) Signal {
 	if outcome == nil {
 		return Signal{Unverified, "delivery_unverified", nil}
@@ -118,7 +137,9 @@ func ofAlert(alert *models.WidgetAlert, outcome *models.DeliveryOutcome, now tim
 			since = rested
 		}
 	}
-	if since.Before(now.Add(-grace)) {
+	// One that is looked at often always has a time that just came: the one before the grace counts.
+	due, err := alert.Schedule.V.Last(now.Add(-grace))
+	if err != nil || due.After(since) {
 		return Signal{Attention, "alert_overdue", signal.CheckedAt}
 	}
 

@@ -9,7 +9,7 @@ metadata lets an admin fix that once, per connection:
 
 | Level | What can be set |
 |---|---|
-| Table | display name, description, hidden, **primary label column** |
+| Table | display name, description, hidden, **primary label column**, owner, what its rows are, only for creators, in the [library](metrics.md#the-library) |
 | Column | display name, description, hidden, **semantic type**, format options, **FK display target** |
 
 It is the layer between "a connection exists" and "somebody built a semantic
@@ -60,6 +60,19 @@ The **physical name is never lost**: every payload keeps `name` (the client
 still needs it to address the column), and the UI shows it beside the label
 whenever the two differ.
 
+### Who finds a table
+
+| | List, search and pickers | Dictionary, preview and profile |
+|---|---|---|
+| **Hidden** | nobody | whoever has its address |
+| **Only for creators** | editors and administrators | editors and administrators; it does not exist for a reader |
+
+Neither is a rule of access to the data: saved analyses over the table keep answering to
+everybody who may open them. To close data, use [the access rules](studio-row-security.md).
+
+**What its rows are** (people, products, transactions, events, places or reference) and the
+**owner** only tell readers what they are looking at.
+
 ---
 
 ## 3. Semantic types — one vocabulary
@@ -80,6 +93,14 @@ intent that is accepted here is an intent the generated model can save.
 
 Attempting `currency` on a text column answers `422 validation.failed` with
 `details.reason = semantic_type_mismatch`.
+
+### Reading a column as another type
+
+`readAs` says that the values of a column of text or numbers are of another type: a day written as
+`31/12/2026`, seconds since 1970, a number with a decimal comma. It has a `type` and a `read`, with the
+words of [the models](semantic-layer.md#reading-a-column), and every model made from the table starts
+with it. The models that exist do not change. It takes the place of the semantic type, which was for
+the type of the column.
 
 ---
 
@@ -237,6 +258,7 @@ PUT /api/v1/metadata/datasources/{ulid}
     { "column": "customer_id",
       "displayName": "Cliente",
       "fk": { "table": "customers", "keyColumn": "id", "labelColumn": "name" } },
+    { "column": "due", "readAs": { "type": "date", "read": "dmy" } },
     { "column": "is_del", "hidden": true }
   ]
 }
@@ -250,7 +272,7 @@ document full of nulls.
 
 Refusals are `422 validation.failed` with `details.reason` one of
 `unknown_table`, `unknown_column`, `invalid_semantic_type`,
-`semantic_type_mismatch`, `invalid_format_options`, `invalid_fk`,
+`semantic_type_mismatch`, `invalid_format_options`, `invalid_reading`, `invalid_fk`,
 `unsupported_identifier`, `invalid_value`.
 
 ---

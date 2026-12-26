@@ -49,6 +49,9 @@ func Awake(ctx context.Context, sources *model.Builder[models.DataSource]) *mode
 // Visible are the ones that the member works for or is of. Administrators see all.
 func Visible(ctx context.Context) *model.Builder[models.Customer] {
 	query := tenant.Query[models.Customer](ctx)
+	if one := tenant.Customer(ctx); one != 0 {
+		query = query.WhereEq("id", one)
+	}
 	if tenant.Role(ctx).Includes(models.Admin) {
 		return query
 	}
@@ -63,6 +66,11 @@ func with(ctx context.Context, user int64) *db.Query {
 	return db.Table("access_groups").WhereEq("organization_id", organization).WhereNotNull("customer_id").
 		WhereIn("id", db.Table("access_group_members").WhereEq("organization_id", organization).WhereEq("user_id", user).Select("access_group_id")).
 		Select("customer_id")
+}
+
+// Has tells whether somebody is of the customer, or works for it.
+func Has(ctx context.Context, customer, user int64) (bool, error) {
+	return with(ctx, user).WhereEq("customer_id", customer).Exists(ctx)
 }
 
 // OpenTo are the organizations where somebody is of a customer that is not archived.
@@ -297,6 +305,13 @@ func Dismiss(ctx context.Context, c *models.Customer, user string) error {
 		if err != nil {
 			return err
 		}
+		// What they asked to be told of would start again if they came back.
+		if _, err := tenant.Query[models.WidgetAlert](ctx).WhereEq("personal", true).WhereEq("run_as_user_id", member.UserID).WhereEq("customer_id", c.ID).Delete(ctx); err != nil {
+			return err
+		}
+		if _, err := tenant.Query[models.DashboardSubscription](ctx).WhereEq("personal", true).WhereEq("run_as_user_id", member.UserID).WhereEq("customer_id", c.ID).Delete(ctx); err != nil {
+			return err
+		}
 		if err := audit.Record(ctx, models.CustomerPersonRemoved, audit.OfUser(member.User), audit.Details{"customer": c.Name}); err != nil {
 			return err
 		}
@@ -363,6 +378,10 @@ func Archive(ctx context.Context, c *models.Customer) error {
 				return err
 			}
 			paused = append(paused, stopped...)
+		}
+		// The sessions in the page of another system are of one customer.
+		if _, err := model.Query[models.AccessToken]().WhereEq("customer_id", c.ID).Delete(ctx); err != nil {
+			return err
 		}
 		c.ArchivedAt, c.Paused.V = new(date.Now(ctx)), paused
 

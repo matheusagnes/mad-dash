@@ -77,17 +77,52 @@ func All(ctx context.Context, only string) ([]models.DataSource, error) {
 	return query.OrderBy("id").Get(ctx)
 }
 
-// Queue puts them in the queue: one that is slow does not make the others wait.
-func Queue(ctx context.Context, only string) (int, error) {
-	sources, err := All(ctx, only)
+// Due are the ones whose time has come. It writes down when the next one is, so that two
+// servers do not read the same database.
+func Due(ctx context.Context) ([]models.DataSource, error) {
+	now := date.Now(ctx)
+	organizations := db.Table("organizations").WhereNull("deleted_at").Select("id")
+	waiting, err := tenant.Unscoped[models.DataSource]("the schedule is for every organization").WhereIn("organization_id", organizations).
+		WhereGroup(func(q *model.Builder[models.DataSource]) *model.Builder[models.DataSource] {
+			return q.WhereNull("sync_at").OrWhere("sync_at", "<=", now)
+		}).OrderBy("id").Get(ctx)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
+	var due []models.DataSource
+	for _, source := range waiting {
+		rhythm := source.Rhythm()
+		if rhythm.Kind == models.Manual || source.Engine == models.LakeEngine {
+			continue
+		}
+		next, err := rhythm.Next(now)
+		if err != nil {
+			tenant.Unreadable(ctx, "sync_rhythm", source.ID, err)
+			next = now.Add(24 * time.Hour)
+		}
+		mine := tenant.Unscoped[models.DataSource]("the schedule is for every organization").WhereEq("id", source.ID)
+		if source.SyncAt == nil {
+			mine = mine.WhereNull("sync_at")
+		} else {
+			mine = mine.WhereEq("sync_at", source.SyncAt)
+		}
+		if count, err := mine.Update(ctx, db.Values{"sync_at": next}); err != nil {
+			return nil, err
+		} else if count > 0 {
+			due = append(due, source)
+		}
+	}
+
+	return due, nil
+}
+
+// Queue puts them in the queue: one that is slow does not make the others wait.
+func Queue(ctx context.Context, sources []models.DataSource) error {
 	var failures []error
 	for _, source := range sources {
 		_, err := queue.Dispatch(ctx, Sync{source.ID})
 		failures = append(failures, err)
 	}
 
-	return len(sources), errors.Join(failures...)
+	return errors.Join(failures...)
 }

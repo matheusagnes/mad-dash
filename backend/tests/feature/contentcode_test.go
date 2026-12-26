@@ -539,6 +539,8 @@ func TestCardsThatLeadToOthersGoTogether(t *testing.T) {
 	if plan := planFiles(t, r.client, r.bia, map[string]any{"files": stranger}); plan.CanApply {
 		t.Error("a dashboard shows the card that is only for another")
 	}
+	stranger["dashboards/another.yaml"] = "version: 1\ndashboard: another\nname: Another\nlayout:\n  items:\n    - {kind: text, id: a, text: 'It was {{tables.s1.total}}'}\n  figures:\n    - {key: tables, widget: tables}\n"
+	contains(t, r.client.WithToken(r.bia.Token).PostJSON(contentCode+"import", map[string]any{"files": stranger}).AssertStatus(http.StatusUnprocessableEntity).Body, "only_on_dashboard")
 	circle := map[string]string{"cards/zones.yaml": strings.NewReplacer("card: a-question-of-a-question", "card: zones", "widget: revenue", "widget: zones").Replace(files["cards/a-question-of-a-question.yaml"])}
 	if plan := planFiles(t, r.client, r.bia, map[string]any{"files": circle}); plan.CanApply {
 		t.Error("a card reads its own answer")

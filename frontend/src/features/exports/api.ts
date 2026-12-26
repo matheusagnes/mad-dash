@@ -4,8 +4,9 @@ import { api, getBlob } from '@/lib/http';
 import type { FileInTheMaking } from '@/shared/export/follow';
 import type { FilterValues } from '@/shared/filters/filters';
 
-export const EXPORT_FORMATS = ['xlsx', 'csv', 'json', 'pdf', 'html'] as const;
-export type ExportFormat = (typeof EXPORT_FORMATS)[number];
+export const EXPORT_FORMATS = ['xlsx', 'csv', 'pdf', 'html', 'ods', 'rtf', 'xls', 'json'] as const;
+/** A file of Word only comes out of a template. */
+export type ExportFormat = (typeof EXPORT_FORMATS)[number] | 'docx';
 
 export interface ExportedFile extends FileInTheMaking {
   /** Null for a whole dashboard. */
@@ -41,12 +42,60 @@ export interface NewExport {
   format: ExportFormat;
   raw: boolean;
   locale: string;
+  /** The template to fill. */
+  document?: string;
 }
 
 export const isUnfinished = ({ status }: ExportedFile) =>
   status === 'waiting' || status === 'running';
 
+/** Sheets of labels. Sizes are in millimeters, and the one of the letters in points. */
+export interface Labels {
+  paper: 'a4' | 'letter' | 'roll';
+  columns: number;
+  rows: number;
+  width: number;
+  height: number;
+  top: number;
+  left: number;
+  gapX: number;
+  gapY: number;
+  size: number;
+  center: boolean;
+  border: boolean;
+  lines: string[];
+  code?: 'qr' | 'barcode';
+  /** The column that the code has, and the one that says how many of each. */
+  of?: string;
+  copies?: string;
+}
+
+/** Makes documents from the rows of a table: a file of Word, or labels. */
+export interface DocumentTemplate {
+  ulid: string;
+  name: string;
+  kind: 'word' | 'labels';
+  /** Only for who may change them. */
+  labels?: Labels;
+}
+
+export interface NewTemplate {
+  ulid?: string;
+  name: string;
+  file?: File;
+  labels?: Labels;
+}
+
 const root = '/api/v1/exports';
+const templates = (widget: string) => `/api/v1/widgets/${widget}/documents`;
+
+function templateBody({ name, file, labels }: NewTemplate) {
+  if (!file) return labels ? { name, labels } : { name };
+  const form = new FormData();
+  form.append('name', name);
+  form.append('file', file);
+  return form;
+}
 const shelf = (widget: string) => `/api/v1/widgets/${widget}/closed-reports`;
 
 export const exportsApi = {
@@ -65,5 +114,17 @@ export const exportsApi = {
   closed: (widget: string) =>
     api.get<{ reports: ClosedReport[]; mayClose: boolean }>(shelf(widget)),
   closedFile: (widget: string, ulid: string) => getBlob(`${shelf(widget)}/${ulid}/file`),
+  templates: (widget: string) =>
+    api.get<{ documents: DocumentTemplate[]; mayEdit: boolean; asPdf: boolean }>(templates(widget)),
+  templateFields: (widget: string) => api.get<string[]>(`${templates(widget)}/fields`),
+  saveTemplate: (widget: string, { ulid, ...template }: NewTemplate) =>
+    ulid
+      ? api.patch<DocumentTemplate>(`${templates(widget)}/${ulid}`, templateBody(template))
+      : api.post<DocumentTemplate>(templates(widget), templateBody(template)),
+  starter: (widget: string, locale: string) =>
+    getBlob(`${templates(widget)}/starter?locale=${encodeURIComponent(locale)}`),
+  templateFile: (widget: string, ulid: string) => getBlob(`${templates(widget)}/${ulid}/file`),
+  deleteTemplate: (widget: string, ulid: string) =>
+    api.delete<void>(`${templates(widget)}/${ulid}`),
   deleteClosed: (widget: string, ulid: string) => api.delete<void>(`${shelf(widget)}/${ulid}`),
 };

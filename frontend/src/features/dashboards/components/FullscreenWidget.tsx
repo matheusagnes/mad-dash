@@ -19,6 +19,7 @@ import { useTranslation } from 'react-i18next';
 import { useSessionStore } from '@/features/auth/session-store';
 import { download, useMayDownload } from '@/features/downloads/api';
 import { ExportModal } from '@/features/exports/components/ExportModal';
+import { useReach } from '@/features/organizations/queries';
 import { AlertsModal } from '@/features/notifications/components/AlertsModal';
 import { OUTLETS_OPEN, OutletsModal } from '@/features/notifications/components/OutletsModal';
 import { ResultFreshness } from '@/features/widgets/components/ResultFreshness';
@@ -53,6 +54,8 @@ interface Props {
   dashUlid: string;
   dashboardName: string;
   canEdit?: boolean;
+  /** The person asks to be told of a number of it. */
+  onNotices?: () => void;
   item: LayoutItem;
   filterDefs: DashboardFilterDef[];
   onClose: () => void;
@@ -65,6 +68,7 @@ export function FullscreenWidget({
   filterDefs,
   onClose,
   canEdit: canAuthor = false,
+  onNotices,
 }: Props) {
   const { t } = useTranslation('dash');
   const filterValues = useEditorStore((s) => s.filterValues);
@@ -99,6 +103,7 @@ export function FullscreenWidget({
   const read = tab === 'data' && block ? readRows(block) : null;
   const canRead = query.data !== undefined && !query.isError;
   const mayDownload = useMayDownload();
+  const { isClosed } = useReach();
   const canDownload = canRead && !query.isFetching;
   const canEdit = canAuthor && canRead && query.data?.widget.permissions?.canEdit !== false;
   // The rows of the other pages are on the server, which makes the file of all of them.
@@ -248,7 +253,13 @@ export function FullscreenWidget({
                     {t('notifications:outlets.button')}
                   </DropdownMenuItem>
                 )}
-                {!canExportShown && !canExportAll && !canExportPng && !canEdit && (
+                {onNotices && canRead && (
+                  <DropdownMenuItem onSelect={onNotices}>
+                    <BellRing aria-hidden className="h-4 w-4" />
+                    {t('notifications:own.button')}
+                  </DropdownMenuItem>
+                )}
+                {!canExportShown && !canExportAll && !canExportPng && !canEdit && !onNotices && (
                   <DropdownMenuItem disabled>{t('fs.noActions')}</DropdownMenuItem>
                 )}
               </DropdownMenuContent>
@@ -326,7 +337,7 @@ export function FullscreenWidget({
                     drill={null}
                     filters={filterDefs}
                     onFilter={setFilters}
-                    onExplore={(point) => void openInExplorer(point)}
+                    onExplore={isClosed ? undefined : (point) => void openInExplorer(point)}
                   />
                 )}
               </div>

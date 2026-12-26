@@ -21,6 +21,7 @@ type Dashboard struct {
 	Slug             string  `json:"-"`
 	Description      *string `json:"-"`
 	Layout           string  `json:"-" db:"layout_json"`
+	Form             string  `json:"-"` // the one of the layout: empty, or document
 	Filters          string  `json:"-" db:"filters_json"`
 	Timelines        *string `json:"-" db:"timelines_json"`
 	RefreshIntervalS *int64  `json:"-"`

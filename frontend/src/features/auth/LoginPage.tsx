@@ -17,6 +17,7 @@ import { LoginCodeForm } from './LoginCodeForm';
 import { enterWithPasskey, passkeyProblem, passkeysWork } from './passkey';
 import { authProblem, useAuthOptions } from './password';
 import { useRenewal } from './renewal';
+import { referralQuery } from './referral';
 import { useSessionStore } from './session-store';
 
 const names = { google: 'Google', microsoft: 'Microsoft', github: 'GitHub' };
@@ -218,7 +219,9 @@ export function LoginPage() {
                   variant="outline"
                   className="w-full"
                   onClick={() => {
-                    window.location.href = apiUrl(`/api/v1/auth/social/${provider}/redirect`);
+                    window.location.href = apiUrl(
+                      `/api/v1/auth/social/${provider}/redirect${referralQuery()}`,
+                    );
                   }}
                 >
                   {t('login.ssoSubmit', { label: names[provider] })}

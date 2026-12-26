@@ -121,6 +121,15 @@ func listed(b block.Block) []series {
 		}
 
 		return items(places, b.Partial || len(b.Notices) > 0, b.Format)
+	case *block.PointsMap:
+		var pins []block.Item
+		for _, pin := range b.Pins {
+			if pin.Value != nil {
+				pins = append(pins, block.Item{Label: pin.Label, Value: *pin.Value})
+			}
+		}
+
+		return items(pins, b.Partial || len(b.Notices) > 0, b.Format)
 	case *block.Calendar:
 		days := series{name: "value", ordered: true, format: b.Format}
 		for _, day := range b.Days {

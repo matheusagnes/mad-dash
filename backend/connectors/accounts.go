@@ -24,6 +24,7 @@ import (
 	"app/services"
 	"app/tenant"
 	"app/uploads"
+	"app/webhooks"
 )
 
 // Rhythms are how often an account can be read, in hours. Some things are only known on the
@@ -48,6 +49,8 @@ type Adding struct {
 	Customer   *int64 // whose the new one is, or nil
 	Hours      int
 	Accounts   []Chosen
+	// ExternalID is who the accounts are of in another system, or empty.
+	ExternalID string
 }
 
 // Accounts are the ones whose data source the member may open. Rules of access hide them from
@@ -171,57 +174,80 @@ type wanted struct {
 // Add begins to read accounts. Their tables go to one data source, which is what people have
 // access to.
 func Add(ctx context.Context, may *permissions.Permissions, connection *models.ConnectorConnection, adding *Adding) ([]models.ConnectorAccount, error) {
-	if err := rowaccess.MustManageSources(ctx); err != nil {
-		return nil, err
-	}
-	if !services.From(ctx).Databases.AllowsFiles() {
-		return nil, api.Fail(http.StatusUnprocessableEntity, api.UploadsDisabled, "Connected accounts are disabled because SQLite data sources are turned off on this server.")
-	}
-	service, err := Of(connection.Connector)
+	service, err := mayRead(ctx, connection.Connector, adding.Hours)
 	if err != nil {
 		return nil, err
-	}
-	if _, takes := service.(connector.Destination); takes {
-		return nil, api.Fail(http.StatusUnprocessableEntity, api.ConnectorNotSource, "This service takes rows, and gives none.")
-	}
-	if !slices.Contains(Rhythms, adding.Hours) || adding.Hours < service.Spec().Hours {
-		return nil, api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "This service cannot be read so often.", map[string][]string{"hours": {"in"}})
 	}
 	all, err := want(ctx, service, connection, adding.Accounts)
 	if err != nil {
 		return nil, err
 	}
 	var accounts []models.ConnectorAccount
-	err = db.Transaction(ctx, func(ctx context.Context) error {
+	err = db.Transaction(ctx, func(ctx context.Context) (err error) {
 		if err := tenant.Lock(ctx); err != nil {
 			return err
 		}
-		source, err := shelf(ctx, may, adding)
-		if err != nil {
-			return err
-		}
-		if err := sameCurrency(ctx, source, service, all); err != nil {
-			return err
-		}
-		accounts = accounts[:0]
-		for i := range all {
-			account, err := write(ctx, source, connection, service, &all[i], adding.Hours)
-			if err != nil {
-				return err
-			}
-			accounts = append(accounts, *account)
-		}
+		accounts, err = place(ctx, may, service, connection, adding, all)
 
-		return nil
+		return err
 	})
-	if db.IsUniqueViolation(err) {
-		return nil, api.Fail(http.StatusConflict, api.ConnectorDuplicate, "This account is already read into this data source.")
-	}
 	if err != nil {
-		return nil, err
+		return nil, twice(err)
 	}
 
 	return accounts, StartWaiting(ctx)
+}
+
+// mayRead gives a service whose accounts the member may read here, that often.
+func mayRead(ctx context.Context, name string, hours int) (connector.Connector, error) {
+	if err := rowaccess.MustManageSources(ctx); err != nil {
+		return nil, err
+	}
+	if !services.From(ctx).Databases.AllowsFiles() {
+		return nil, api.Fail(http.StatusUnprocessableEntity, api.UploadsDisabled, "Connected accounts are disabled because SQLite data sources are turned off on this server.")
+	}
+	service, err := Of(name)
+	if err != nil {
+		return nil, err
+	}
+	if _, takes := service.(connector.Destination); takes {
+		return nil, api.Fail(http.StatusUnprocessableEntity, api.ConnectorNotSource, "This service takes rows, and gives none.")
+	}
+	if !slices.Contains(Rhythms, hours) || hours < service.Spec().Hours {
+		return nil, api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "This service cannot be read so often.", map[string][]string{"hours": {"in"}})
+	}
+
+	return service, nil
+}
+
+// place writes accounts in one data source, inside of a transaction.
+func place(ctx context.Context, may *permissions.Permissions, service connector.Connector, connection *models.ConnectorConnection, adding *Adding, all []wanted) ([]models.ConnectorAccount, error) {
+	source, err := shelf(ctx, may, adding)
+	if err != nil {
+		return nil, err
+	}
+	if err := sameCurrency(ctx, source, service, all); err != nil {
+		return nil, err
+	}
+	accounts := make([]models.ConnectorAccount, len(all))
+	for i := range all {
+		account, err := write(ctx, source, connection, service, &all[i], adding)
+		if err != nil {
+			return nil, err
+		}
+		accounts[i] = *account
+	}
+
+	return accounts, nil
+}
+
+// twice says that an account was there already.
+func twice(err error) error {
+	if db.IsUniqueViolation(err) {
+		return api.Fail(http.StatusConflict, api.ConnectorDuplicate, "This account is already read into this data source.")
+	}
+
+	return err
 }
 
 // sameCurrency keeps amounts that cannot be added out of the same table.
@@ -336,13 +362,14 @@ func checkPersonal(table *connector.Table, names []string) error {
 	return nil
 }
 
-func write(ctx context.Context, source *models.DataSource, connection *models.ConnectorConnection, service connector.Connector, w *wanted, hours int) (*models.ConnectorAccount, error) {
+func write(ctx context.Context, source *models.DataSource, connection *models.ConnectorConnection, service connector.Connector, w *wanted, adding *Adding) (*models.ConnectorAccount, error) {
 	now := date.Now(ctx)
-	next := after(now, now, hours)
+	next := after(now, now, adding.Hours)
 	account := &models.ConnectorAccount{
 		ConnectorConnectionID: connection.ID, DataSourceID: source.ID, Connector: service.Spec().Name, Reference: w.account.ID,
 		Name: short(cmpOr(w.chosen.Name, w.account.Name, w.account.ID), 255), Currency: nullable(w.account.Currency), Timezone: nullable(w.account.Timezone),
-		Details: db.NewJSON(orEmpty(w.account.Details)), Options: db.NewJSON(orEmpty(w.chosen.Options)), EveryHours: hours, Enabled: true, NextAt: &next, CreatedBy: tenant.Author(ctx),
+		Details: db.NewJSON(orEmpty(w.account.Details)), Options: db.NewJSON(orEmpty(w.chosen.Options)), EveryHours: adding.Hours, Enabled: true, NextAt: &next, CreatedBy: tenant.Author(ctx),
+		ExternalID: nullable(adding.ExternalID),
 	}
 	if err := tenant.Create(ctx, account); err != nil {
 		return nil, err
@@ -368,6 +395,8 @@ func write(ctx context.Context, source *models.DataSource, connection *models.Co
 			return nil, err
 		}
 	}
+	webhooks.Emit(ctx, webhooks.AccountConnected, webhooks.Subject{Kind: "account", ULID: account.ULID, Name: account.Name, URL: webhooks.Page(ctx, "/connectors")},
+		map[string]any{"connector": account.Connector, "externalId": account.ExternalID})
 
 	return account, nil
 }

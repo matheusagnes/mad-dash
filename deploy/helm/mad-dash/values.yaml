@@ -200,6 +200,27 @@ persistence:
   storageClass: ""
   existingClaim: ""
 
+# ----------------------------------------------------------------------- lake
+# Copies of whole tables, kept by a second program (docs/lake.md). It talks to the server through
+# a socket in the volume, so every pod of this chart goes to the node where it runs, and the volume
+# has to be a block one: SQLite and sockets do not work well in NFS.
+lake:
+  enabled: false
+  image:
+    repository: mad-lake
+    tag: ""          # the one of image.tag
+  persistence:
+    size: 50Gi
+    storageClass: ""
+    existingClaim: ""
+  # What large questions may write for a moment, in the disk of the node.
+  temporaryMegabytes: 16384
+  resources:
+    requests: { cpu: 250m, memory: 1Gi }
+    limits: { memory: 3Gi }
+  nodeSelector: {}
+  tolerations: []
+
 # -------------------------------------------------------------------- service
 service:
   type: ClusterIP

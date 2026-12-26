@@ -1,0 +1,21 @@
+{
+  "name": "n8n-nodes-mad-dash",
+  "version": "0.1.0",
+  "private": true,
+  "description": "mad-dash in n8n: starts a workflow when something happens, and makes files of reports and dashboards.",
+  "license": "AGPL-3.0-or-later",
+  "keywords": ["n8n-community-node-package"],
+  "files": ["credentials", "nodes"],
+  "scripts": {
+    "test": "node --test"
+  },
+  "n8n": {
+    "n8nNodesApiVersion": 1,
+    "credentials": ["credentials/MadDashApi.credentials.js"],
+    "nodes": ["nodes/MadDash/MadDash.node.js", "nodes/MadDash/MadDashTrigger.node.js"]
+  },
+  "peerDependencies": {
+    "n8n-workflow": "*"
+  },
+  "engines": { "node": ">=20" }
+}

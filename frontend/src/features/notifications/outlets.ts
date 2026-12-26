@@ -1,6 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/http';
-import type { Scheduled } from './components/ScheduleFields';
+import type { DashboardSubscription } from './types';
+
+type Scheduled = Pick<
+  DashboardSubscription,
+  'scheduleKind' | 'hour' | 'weekday' | 'monthday' | 'timezone'
+>;
 
 /** Where all the rows of a card are kept at another service, always as they are now. */
 export interface Outlet extends Scheduled {

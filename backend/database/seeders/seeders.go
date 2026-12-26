@@ -70,7 +70,7 @@ func enter(ctx context.Context) (context.Context, error) {
 		if err := user.SetPassword(ctx, password); err != nil {
 			return nil, err
 		}
-		err = accounts.Open(ctx, &user, "Demo Org", "demo")
+		err = accounts.Open(ctx, &user, "Demo Org", "demo", "")
 	}
 	if err != nil {
 		return nil, err

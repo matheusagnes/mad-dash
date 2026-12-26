@@ -94,6 +94,17 @@ func data[T any](t *testing.T, response *webtest.Response) T {
 	return body.Data
 }
 
+// whole is the answer with its meta.
+func whole[T any](t *testing.T, response *webtest.Response) T {
+	t.Helper()
+	var body T
+	if err := json.Unmarshal([]byte(response.Body), &body, json.MatchCaseInsensitiveNames(true)); err != nil {
+		t.Fatalf("%v: %s", err, response.Body)
+	}
+
+	return body
+}
+
 func refused(t *testing.T, response *webtest.Response, status int, code string) {
 	t.Helper()
 	if response.Status != status || !strings.Contains(response.Body, `"`+code+`"`) {

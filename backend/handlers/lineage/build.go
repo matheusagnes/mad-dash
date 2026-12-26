@@ -443,7 +443,7 @@ func (b *builder) addSubscriptions() error {
 		ScheduleKind string
 		Enabled      bool
 		Recipients   string
-	}](b, db.Table("dashboard_subscriptions").WhereEq("organization_id", tenant.Organization(b.ctx).ID).WhereNull("deleted_at").
+	}](b, db.Table("dashboard_subscriptions").WhereEq("organization_id", tenant.Organization(b.ctx).ID).WhereEq("personal", false).WhereNull("deleted_at").
 		Select("id", "ulid", "dashboard_id", "schedule_kind", "enabled", "recipients"), "dashboard_id", b.dashboards)
 	for _, one := range found {
 		var recipients []jsontext.Value
@@ -463,7 +463,7 @@ func (b *builder) addAlerts() error {
 		WidgetID   int64
 		MetricPath string
 		Enabled    bool
-	}](b, db.Table("widget_alerts").WhereEq("organization_id", tenant.Organization(b.ctx).ID).WhereNull("deleted_at").
+	}](b, db.Table("widget_alerts").WhereEq("organization_id", tenant.Organization(b.ctx).ID).WhereEq("personal", false).WhereNull("deleted_at").
 		Select("ulid", "widget_id", "metric_path", "enabled"), "widget_id", b.widgets)
 	for _, one := range found {
 		w := b.widgets[one.WidgetID]

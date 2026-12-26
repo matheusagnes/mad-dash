@@ -21,8 +21,8 @@ import {
   useToggleOutlet,
   type Outlet,
 } from '../outlets';
+import { scheduleLabel, scheduleOf } from '../schedule';
 import { OutletForm } from './OutletForm';
-import { cadence } from './ScheduleFields';
 
 /** The part of the address that opens this dialog. */
 export const OUTLETS_OPEN = 'outlets';
@@ -136,7 +136,7 @@ export function OutletsModal({
                         outlet.service,
                         outlet.table,
                         outlet.customer?.name,
-                        outlet.enabled ? cadence(outlet, t) : t('outlets.paused'),
+                        outlet.enabled ? scheduleLabel(scheduleOf(outlet), t) : t('outlets.paused'),
                       ]
                         .filter(Boolean)
                         .join(' · ')}

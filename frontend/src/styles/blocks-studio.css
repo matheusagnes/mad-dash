@@ -480,10 +480,10 @@
 .md-blocks .trend.tone-neg .trend-spark-area {
   fill: var(--neg);
 }
-.md-blocks .trend-accented .trend-spark-line {
+.md-blocks .trend.trend-accented .trend-spark-line {
   stroke: var(--blk-accent);
 }
-.md-blocks .trend-accented .trend-spark-area {
+.md-blocks .trend.trend-accented .trend-spark-area {
   fill: var(--blk-accent);
 }
 

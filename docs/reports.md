@@ -112,7 +112,8 @@ column that cannot be a group and `report_rows` when no column is left for the r
 
 ```http
 POST /api/v1/widgets/preview/report       the body of a preview; {"pages":["data:image/png;base64,…"]}
-POST /api/v1/widgets/{widget}/exports     {"format":"pdf"}, or "xlsx", "csv", "html", "json"
+POST /api/v1/widgets/{widget}/exports     {"format":"pdf"}, or "xlsx", "csv", "html", "ods", "rtf", "xls", "json"
+                                          "docx" and "pdf" with "document": a template, see document-templates.md
 ```
 
 ```http
