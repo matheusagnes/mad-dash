@@ -27,6 +27,8 @@ line, and the application refuses to do either.
 | `customer_team_changed`, `customer_person_added`, `customer_person_removed` | who works for a customer, and who is of it |
 | `customer_databases_changed` | which database [each customer reads](customers.md#one-database-for-each-customer) in place of a connection, and how many read the base again |
 | `template_chosen` | whether a dashboard is a [template](templates.md) |
+| `translations_changed` | the language and how many texts it has in the [dictionary](embedding.md#in-the-language-of-your-page) |
+| `comment_shared` | a conversation about a [dashboard](comments.md) that the customer reads now, or does not any more. Not what it says |
 | `customer_overview_changed` | the names of the indicators of the [overview](customers.md#side-by-side) |
 | `template_applied` | the customer, the template, and whether the copy was made or updated |
 | `customer_content_changed` | a collection or a connection is of another customer now, or of none |

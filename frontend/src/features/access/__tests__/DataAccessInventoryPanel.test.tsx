@@ -83,9 +83,7 @@ describe('data access planning inventory', () => {
       '/dashboards/dashboard/versions',
     );
     expect(screen.getByText(/Versão fixada em incorporação/)).toBeInTheDocument();
-    expect(
-      screen.getByText(/0 link público · 2 incorporações · 0 assinatura/),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/0 link público · 2 incorporações · 0 assinatura/)).toBeInTheDocument();
     expect(screen.getByText(/SQL: indisponível/)).toBeInTheDocument();
     await user.clear(screen.getByRole('textbox', { name: /Buscar conexão/ }));
     await user.type(screen.getByRole('textbox', { name: /Buscar conexão/ }), 'history.orders');

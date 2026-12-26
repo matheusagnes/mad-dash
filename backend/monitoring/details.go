@@ -98,7 +98,7 @@ func alerts(ctx context.Context, may *permissions.Permissions) ([]Detail, error)
 	if err != nil {
 		return nil, err
 	}
-	found, err := tenant.Readable(ctx, customers.Known(ctx, tenant.Query[models.WidgetAlert](ctx)).WhereEq("enabled", true).OrderBy("id"))
+	found, err := tenant.Readable(ctx, customers.Known(ctx, tenant.Query[models.WidgetAlert](ctx)).WhereEq("enabled", true).WhereEq("personal", false).OrderBy("id"))
 	if err != nil {
 		return nil, err
 	}
@@ -132,7 +132,7 @@ func reports(ctx context.Context, may *permissions.Permissions) ([]Detail, error
 	if err != nil {
 		return nil, err
 	}
-	found, err := tenant.Readable(ctx, customers.Known(ctx, tenant.Query[models.DashboardSubscription](ctx)).WhereEq("enabled", true).OrderBy("id"))
+	found, err := tenant.Readable(ctx, customers.Known(ctx, tenant.Query[models.DashboardSubscription](ctx)).WhereEq("enabled", true).WhereEq("personal", false).OrderBy("id"))
 	if err != nil {
 		return nil, err
 	}

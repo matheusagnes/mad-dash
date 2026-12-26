@@ -39,26 +39,27 @@ const (
 type ConnectorConnection struct {
 	model.Model
 
-	ID             int64                      `json:"-"`
-	ULID           string                     `json:"-" db:"ulid"`
-	OrganizationID int64                      `json:"-"`
-	Connector      string                     `json:"-"`
-	Name           string                     `json:"-"`
-	Identity       *string                    `json:"-"` // whose it is, at the service
-	IdentityRef    *string                    `json:"-"`
-	Fields         db.JSON[map[string]string] `json:"-"` // the ones that are not secret
-	Secret         string                     `json:"-"`
-	OwnApp         bool                       `json:"-"`
-	ClientID       *string                    `json:"-"` // of the app that it was made with
-	Status         string                     `json:"-"`
-	Error          *string                    `json:"-"` // a code
-	ErrorReason    *string                    `json:"-"`
-	AccessUntil    *time.Time                 `json:"-"`
-	RenewUntil     *time.Time                 `json:"-"`
-	RenewedAt      *time.Time                 `json:"-"`
-	CreatedBy      *int64                     `json:"-"`
-	CreatedAt      time.Time                  `json:"-"`
-	UpdatedAt      time.Time                  `json:"-"`
+	ID              int64                      `json:"-"`
+	ULID            string                     `json:"-" db:"ulid"`
+	OrganizationID  int64                      `json:"-"`
+	Connector       string                     `json:"-"`
+	Name            string                     `json:"-"`
+	Identity        *string                    `json:"-"` // whose it is, at the service
+	IdentityRef     *string                    `json:"-"`
+	Fields          db.JSON[map[string]string] `json:"-"` // the ones that are not secret
+	Secret          string                     `json:"-"`
+	OwnApp          bool                       `json:"-"`
+	ClientID        *string                    `json:"-"` // of the app that it was made with
+	Status          string                     `json:"-"`
+	Error           *string                    `json:"-"` // a code
+	ErrorReason     *string                    `json:"-"`
+	AccessUntil     *time.Time                 `json:"-"`
+	RenewUntil      *time.Time                 `json:"-"`
+	RenewedAt       *time.Time                 `json:"-"`
+	CreatedBy       *int64                     `json:"-"`
+	ConnectorLinkID *int64                     `json:"-"` // that it was made with
+	CreatedAt       time.Time                  `json:"-"`
+	UpdatedAt       time.Time                  `json:"-"`
 }
 
 func (c *ConnectorConnection) SetOrganization(id int64) { c.OrganizationID = id }
@@ -80,6 +81,7 @@ type ConnectorHandshake struct {
 	StateHash             string    `json:"-"`
 	Connector             string    `json:"-"`
 	ConnectorConnectionID *int64    `json:"-"` // that is connected again, or nil for a new one
+	ConnectorLinkID       *int64    `json:"-"` // that they came with, or nil for a member
 	Secret                string    `json:"-"`
 	ExpiresAt             time.Time `json:"-"`
 	CreatedAt             time.Time `json:"-"`
@@ -108,6 +110,7 @@ type ConnectorAccount struct {
 	EveryHours            int                        `json:"-"`
 	Enabled               bool                       `json:"-"`
 	NextAt                *time.Time                 `json:"-"`
+	ExternalID            *string                    `json:"-"` // who it is of in another system
 	CreatedBy             *int64                     `json:"-"`
 	CreatedAt             time.Time                  `json:"-"`
 	UpdatedAt             time.Time                  `json:"-"`
@@ -247,10 +250,12 @@ func (c *ConnectorConnection) Summary(accounts int) ConnectorConnectionSummary {
 
 // ConnectorAccountSummary is what the API shows of an account.
 type ConnectorAccountSummary struct {
-	ULID       string         `json:"ulid"`
-	Connector  string         `json:"connector"`
-	Name       string         `json:"name"`
-	Reference  string         `json:"reference"`
+	ULID      string `json:"ulid"`
+	Connector string `json:"connector"`
+	Name      string `json:"name"`
+	Reference string `json:"reference"`
+	// ExternalID is who it is of in the system that asked for it, or null.
+	ExternalID *string        `json:"externalId"`
 	Currency   *string        `json:"currency"`
 	Timezone   *string        `json:"timezone"`
 	Options    map[string]any `json:"options"` // only for who can change them

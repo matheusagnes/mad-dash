@@ -60,7 +60,7 @@ COPY --from=server /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 COPY --from=server /out/app/ /app/
 COPY --from=frontend /build/frontend/dist/ /app/frontend/
 COPY --from=typst /out/typst/ /app/typst/
-COPY backend/engine/font/Inter-LICENSE.txt backend/DRIVER-LICENSES.txt /app/
+COPY backend/engine/font/Inter-LICENSE.txt backend/engine/font/Manrope-LICENSE.txt backend/DRIVER-LICENSES.txt /app/
 # Nothing is written outside of these two, /data and /tmp, so the root may be read-only.
 COPY --from=server --chown=10001:10001 /out/writable/ /
 

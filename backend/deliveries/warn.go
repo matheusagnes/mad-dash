@@ -5,6 +5,7 @@ import (
 	"log/slog"
 
 	"app/appearance"
+	"app/devices"
 	"app/mailroom"
 	"app/models"
 	"app/notify"
@@ -65,6 +66,7 @@ func TellStopped(ctx context.Context, kind notify.Kind, saved *int64, name, path
 			slog.WarnContext(ctx, "nobody was told that something stopped", "kind", kind, "of", path)
 		}
 	}
+	devices.Tell(ctx, author, message)
 
 	return nil
 }

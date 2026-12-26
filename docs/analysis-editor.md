@@ -378,6 +378,10 @@ columns the pages are wide. It has at most 50,000 rows, and says on the last pag
 are more. The paper, the groups with their subtotals and the texts of each page are chosen in
 the **Pages** tab of the editor: see [Reports on pages](reports.md).
 
+There are also **ODS**, for LibreOffice, **RTF**, for a word processor, with up to 63 columns, and
+the **XLS** of Excel 97 to 2003, with up to 256 columns and 65,536 lines. A contract, a letter or a
+sheet of labels made of the rows is a [document](document-templates.md).
+
 The **HTML** is one page that opens in any browser without a connection, also always as on the
 screen.
 

@@ -19,9 +19,9 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `request.malformed` | 400 | The request could not be understood: unparseable body, or an HTTP method the endpoint does not support (e.g. anything but GET on the embed channel). |
 | `auth.unauthenticated` | 401 | No valid authentication — the bearer token is missing, expired or revoked. Log in again. |
 | `auth.sign_in_again` | 403 | The person has no password here to prove who they are, and signed in more than ten minutes ago. Sign out and in again to change the second factor. |
-| `embed.invalid_token` | 401 | The embed token was rejected. Expired, forged, revoked and unknown tokens are deliberately indistinguishable from outside. |
+| `embed.invalid_token` | 401 | The embed token was rejected. Expired, forged, revoked and unknown tokens are deliberately indistinguishable from outside. The same for what [an own system signed](host-login.md) for a page. |
 | `link.password_required` | 401 | The [public link](public-links.md) has a password, and the request has no key for it, or has one that is over. |
-| `sso.failed` | 401 | The OIDC single sign-on handshake failed: unusable `state`, mismatched `nonce`, an id_token that failed signature/issuer/audience validation, or no verified email claim. The identity provider is never told which check failed. |
+| `sso.failed` | 401 | The OIDC single sign-on handshake failed: unusable `state`, mismatched `nonce`, an id_token that failed signature/issuer/audience validation, or no verified email claim. The identity provider is never told which check failed. Also what [an own system signed](host-login.md) and was refused for the studio. |
 | `ai.embed_disabled` | 403 | The embedded assistant is switched off for this credential. It is off by default and is enabled per embed token (`ai: true` when minting) or per public link, and can also be disabled install-wide with `MD_AI_EMBED_ENABLED=false`. |
 | `auth.forbidden` | 403 | The authenticated user's role in the current organization does not allow this action. |
 | `auth.registration_closed` | 403 | Public registration is disabled on this instance. An administrator can still invite users to an existing organization. |
@@ -44,6 +44,8 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `connector.duplicate` | 409 | The account is already read into this data source. |
 | `connector.currency` | 409 | The data source already has accounts of this service in another currency, and the amounts would be added. `details.currencies` has them. |
 | `connector.dashboard_hidden` | 409 | The accounts of this service in the data source have a dashboard already, and whoever asked has no access to it. |
+| `connector.link_over` | 404 | A [link to connect accounts](accounts-api.md) expired, was closed, or whoever made it cannot make it any more. |
+| `connector.link_full` | 409 | Too many accounts were connected with one link. |
 | `connector.table_taken` | 409 | The data source has a table with this name, of another account. |
 | `connector.paused` | 409 | The account is paused. |
 | `connector.running` | 409 | The account is being read already, or nothing of it can be read again. |
@@ -66,13 +68,14 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `materialization.disabled` | 422 | Dataset materialization is switched off on this instance (`MD_MATERIALIZE_ENABLED=false`). |
 | `materialization.params_required` | 422 | The dataset declares a REQUIRED parameter, so it cannot be materialized: a required parameter is per-request by definition, and a single stored table could only ever hold one of its answers. Give the parameter a default (making it optional) or leave the dataset live. |
 | `materialization.too_large` | 422 | The materialization run exceeded a guard rail — more rows than `MD_MATERIALIZE_MAX_ROWS` or more data than `MD_MATERIALIZE_MAX_KB`. The model is answered by its source; narrow the dataset or raise the cap. |
-| `notification.channel_invalid` | 422 | The notification channel configuration is unusable for its type: an email channel with no valid recipient, a Slack channel whose URL is not a `https://hooks.slack.com/…` incoming webhook, or a webhook channel whose target is not a valid http(s) URL (https and a public host are required when `MD_BLOCK_PRIVATE_NETWORKS` is on). `details.field` names the offending key. |
+| `notification.channel_invalid` | 422 | The notification channel configuration is unusable for its type: an email channel with no valid recipient, a Slack channel whose URL is not a `https://hooks.slack.com/…` incoming webhook, a Telegram channel or a Slack app whose token or chat is not one, a Discord channel whose URL is not a webhook of Discord, a WhatsApp channel without a template that says how to stop or with somebody who has no consent, or a webhook channel whose target is not a valid http(s) URL (https and a public host are required when `MD_BLOCK_PRIVATE_NETWORKS` is on). `details.field` names the offending key. |
+| `notification.service_failed` | 502 | The service of a channel (today, WhatsApp) refused what was asked while somebody set the channel up. The message says what to look at there, with the number of its error. |
 | `notification.no_destination` | 422 | The subscription or alert would have nowhere to deliver: it lists neither email recipients nor notification channels. Add at least one of the two. |
 | `params.invalid` | 422 | A supplied parameter value is undeclared, has the wrong type, or is otherwise unusable; `details.param` names it. |
 | `pivot.too_large` | 422 | The pivot result exceeds the configured cell/column/row caps — add filters or reduce granularity. |
 | `query.cost_limit` | 422 | The query would scan more data than the connection's cost cap allows and was refused BEFORE running, so nothing was billed. Only the pay-per-scan warehouses can raise it — today that is BigQuery, whose `maximumBytesBilled` is set from `options.max_bytes_billed` on the connection or `MD_BIGQUERY_MAX_BYTES_BILLED` on the instance. Narrow the query (a partition filter is usually what is missing) or raise the cap. |
 | `query.engine_too_old` | 422 | The calculation needs a newer version of the database than the one of the connection. `details` has the `engine`, its `version` and the one that it `needs`. |
-| `query.failed` | 422 | The data source rejected the query. `details.hint` suggests a likely cause (`answer_too_large`: more than 64 MiB, so ask for fewer columns or rows); the raw driver message appears only for owners/admins (`MD_EXPOSE_DRIVER_ERRORS`). |
+| `query.failed` | 422 | The data source rejected the query. `details.hint` suggests a likely cause (`answer_too_large`: more than 64 MiB, so ask for fewer columns or rows; `too_many_documents`: a collection of MongoDB with more of them than `MD_MONGODB_MAX_DOCUMENTS`); the raw driver message appears only for owners/admins (`MD_EXPOSE_DRIVER_ERRORS`). |
 | `rollup.invalid` | 422 | The pre-aggregation cannot be built as described: an unknown field or metric, a time dimension that is not a date, a metric whose value at one grain says nothing about its value at another (`countDistinct`), or a dimension taken from the to-many side of a join, whose stored groups repeat rows other aggregates deduplicate. `details.reason` names which, and `details.field` the offending key. |
 | `semantic.fanout_key_missing` | 422 | A model declares a to-many join (`joins[].cardinality: "many"`) that repeats the rows of a table, but that table declares no `tables[].key`, so the compiler cannot aggregate over deduplicated rows without double counting; `details.alias` names the table alias that needs the key and `details.fannedBy` the joins that multiply it. |
 | `semantic.invalid_calculation` | 422 | A calculation over the answer of a question cannot be made: `details.reason` is `shape`, `name`, `needs_date`, `not_additive`, `unit`, `within` or `date`, explained in [Calculations over time](semantic-layer.md#calculations-over-the-answer), or `summarized_twice`, `not_last` or `nothing_together`, explained in [Questions in steps](semantic-layer.md#questions-in-steps). |
@@ -98,6 +101,11 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `auth.sso_required` | 403 | The organization only takes people who signed in through the company. See [accounts](accounts.md#only-through-the-company). |
 | `auth.captcha_refused` | 422 | The installation asks for a captcha, and `captcha` is missing, was already used or is wrong. |
 | `auth.passkey_refused` | 422 | The passkey is not one of here, or its answer was late, used before, or from a device that did not check the person. With 404, the address of the studio has no name, so browsers offer no passkeys. |
+| `live.off` | 404 | The installation does not bring quotes nor the weather (`MD_LIVE_DATA=false`). |
+| `live.unavailable` | 502 | The source of the quotes or of the weather did not answer, and there is no earlier answer to show. |
+| `account.device_unknown` | 422 | What the browser gave is not of a service of notices that is known here: Chrome, Edge, Firefox or Safari. |
+| `account.devices_full` | 409 | The person already has 10 devices with notices. |
+| `account.device_silent` | 502 | The notice to try did not get to the device. Its service did not answer, or the browser does not want notices any more, and then the device leaves the list. |
 | `auth.captcha_unavailable` | 503 | The service of the captcha did not answer, or refused the keys of the installation. The log of the server says which. |
 | `auth.directory_unavailable` | 503 | The password is not one of here, and the LDAP directory could not be asked. The log of the server says why. |
 | `auth.too_many_attempts` | 429 | Too many wrong passwords for this address from this network, or too many wrong codes of its second factor. `details.retryAfterSeconds` says how long to wait. See [accounts](accounts.md#wrong-passwords). |
@@ -116,6 +124,11 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `report.closed_full` | 422 | The organization has no more room for closed reports; `details.maxMegabytes` is how much it has. Delete some, or raise `MD_CLOSED_REPORTS_MAX_MB`. |
 | `export.no_pdf` | 422 | A PDF was asked for, and the server does not have Typst, the program that makes them, or for a dashboard the compiled code of the charts. The image has both. See [configuration](configuration.md#files-with-all-the-rows-of-a-table). |
 | `export.too_large` | - | The `error` of a PDF that would have too many pages or bytes, or take too long. Use filters, or ask for the tables in another format. |
+| `export.empty` | - | The `error` of a document made of a [template](document-templates.md) when the table has no rows with these filters. |
+| `export.template` | - | The `error` of a document whose template asks for columns that the table does not have, or that are hidden from who asked. |
+| `export.no_converter` | 422 | A PDF of a file of Word was asked for, and this installation has [no converter](document-templates.md#a-pdf-of-a-file-of-word). |
+| `export.converter_failed` | - | The `error` when the converter did not answer or refused the document. The file of Word can still be made. |
+| `export.too_wide` | - | The `error` of a file in RTF, which may have 63 columns, or in the format of Excel 97, which may have 256. Ask for the table in another format. |
 | `repository.invalid` | 422 | The git repository of the [content](content-as-code.md#a-git-repository) cannot be used like this, or there is nothing to propose. `details.field` or `details.reason` says why. |
 | `connector.unknown` | 422 | There is no service with this name. |
 | `connector.unauthorized` | 422 | The service refused the credential. Connect again, or check the key. |
@@ -140,7 +153,8 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `internal.error` | 500 | Unexpected server-side failure — nothing actionable in the request itself. Check the server logs. |
 | `internal.unexpected` | 500 | An exception no endpoint anticipated. Unlike `internal.error` (which a service raised deliberately) this one means a bug: the API answers the standard envelope with no detail, and the real exception is in the server log under the request's `X-Request-Id`. Raw driver text is added as `details.driverMessage` only for an owner/admin caller while `MD_EXPOSE_DRIVER_ERRORS` is on. |
 | `materialization.failed` | 500 | The materialization run could not complete — the source query failed, or the managed store could not be written. The dataset falls back to querying the source; `details.reason` carries the stage that failed. |
-| `ai.unavailable` | 502 | The AI provider did not answer, or refused the key; `details.provider` says which. |
+| `ai.slack_refused` | 422 | Slack did not take the token of the app. `details.reason` is its own code, or `not_a_bot`. |
+| `ai.unavailable` | 502 | The AI provider did not answer, or refused the key; `details.provider` says which. In `POST /ai/ask`, `details.reason` says why. |
 | `ai.no_sql` | 422 | No SELECT that only reads came out of what was asked. Nothing was changed. |
 | `ai.no_formula` | 422 | No formula that the language takes came out of what was asked. Nothing was changed. |
 | `ai.catalog_unavailable` | 502 | The AI provider could not be reached (or rejected the key) while listing its models; `details.reason` carries the upstream status. |

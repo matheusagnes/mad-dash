@@ -20,7 +20,7 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 async function placed(html: string) {
   document.body.innerHTML = html;
-  const element = document.querySelector('mad-dash') as MadDashElement;
+  const element = document.querySelector('mad-dash, mad-dash-pages') as MadDashElement;
   const iframe = element.shadowRoot!.querySelector('iframe')!;
   const sent: Array<Record<string, unknown>> = [];
   // jsdom opens no iframe inside a shadow root.
@@ -113,5 +113,38 @@ describe('<mad-dash>', () => {
     element.remove();
     await answer({ type: 'embed:ready', capabilities: [] });
     expect(sent).toEqual([]);
+  });
+});
+
+describe('<mad-dash-pages>', () => {
+  it('asks the server of the page who the person is, each time that it is needed', async () => {
+    document.head.innerHTML = '<meta name="csrf-token" content="csrf-1">';
+    fetched
+      .mockResolvedValueOnce(Response.json({ jwt: 'signed-1' }))
+      .mockResolvedValueOnce(Response.json({ jwt: 'signed-2' }));
+    const { iframe, sent, answer } = await placed(
+      `<mad-dash-pages base-url="${BASE}" sign-in-url="/analytics/sign-in" dashboard="D1" mode="dark" height="600"></mad-dash-pages>`,
+    );
+    expect(iframe.src).toBe(
+      `${BASE}/inside.html?host=${encodeURIComponent(window.location.origin)}`,
+    );
+    expect(iframe.style.height).toBe('600px');
+    await answer({ type: 'embed:ready', capabilities: ['pages'] }, 'https://evil.example');
+    expect(fetched).not.toHaveBeenCalled();
+    await answer({ type: 'embed:ready', capabilities: ['pages'] });
+    const [address, request] = fetched.mock.calls[0] as [URL, RequestInit];
+    expect(address.pathname).toBe('/analytics/sign-in');
+    expect(request.headers).toMatchObject({ 'X-CSRF-TOKEN': 'csrf-1' });
+    await answer({ type: 'embed:renew' });
+    expect(sent).toEqual([
+      expect.objectContaining({
+        type: 'host:enter',
+        jwt: 'signed-1',
+        dashboard: 'D1',
+        theme: { mode: 'dark' },
+      }),
+      expect.objectContaining({ type: 'host:enter', jwt: 'signed-2' }),
+    ]);
+    expect(document.documentElement.outerHTML).not.toContain('signed-');
   });
 });

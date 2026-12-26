@@ -94,6 +94,9 @@ func (w *writer) compare(left fragment, kind model.FieldType, filter model.Filte
 	ref, op := filter.Field, filter.Op
 	mark := func(v any) (fragment, error) {
 		v, err := checkValue(v, kind, ref)
+		if err == nil && kind == model.Date {
+			return w.dated(value(v)), nil
+		}
 		if err != nil || (kind != model.Number && kind != model.Boolean) {
 			return value(v), err
 		}

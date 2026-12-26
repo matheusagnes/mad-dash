@@ -250,6 +250,12 @@ func openMarket(t *testing.T, more map[string]string) *market {
 	}})
 	card("boxes", "model", by("qxcode", "boxes"))
 	m.boxes, m.dataset = m.dataset, dataset.ULID
+	// The search finds names that not everybody reads, and codes that are hidden.
+	for ulid, field := range map[string]string{m.dataset: "person", m.boxes: "qxcode"} {
+		owner.PatchJSON("/api/v1/datasets/"+ulid, map[string]any{"searchField": field}).AssertOK()
+	}
+	owner.PatchJSON("/api/v1/datasets/"+m.dataset+"/metrics/revenue", map[string]any{"dimensions": []string{"qxdoc", "place"}, "library": true}).AssertOK()
+	owner.PatchJSON("/api/v1/datasets/"+m.dataset+"/metrics/qxmoney", map[string]any{"library": true}).AssertOK()
 	// The label of a hidden column would head the table, and its values would name the series.
 	split := func(second string) map[string]any {
 		spec := by("place", "revenue")
@@ -424,6 +430,7 @@ var loud = strings.Fields(`
 	/api/v1/browse/tables /api/v1/browse/tables/preview /api/v1/browse/tables/profile /api/v1/browse/business-kits/fields
 	/api/v1/dashboards/{ulid} /api/v1/dashboards/{ulid}/versions/{version} /api/v1/datasets /api/v1/datasets/{ulid}
 	/api/v1/datasets/{ulid}/versions /api/v1/datasets/{ulid}/versions/{version} /api/v1/lineage/datasets/{ulid}/usage
+	/api/v1/datasets/metrics /api/v1/datasets/{ulid}/metrics/{metric} /api/v1/browse/tables/dictionary /api/v1/search/records
 	/api/v1/widgets/{ulid}/versions/{version} /api/v1/datasets/{ulid}/field-values /api/v1/datasets/{ulid}/rollups /api/v1/datasources/{ulid}/schema
 	/api/v1/lineage/graph /api/v1/questions/source /api/v1/metadata/datasources/{ulid}/tables /api/v1/metadata/datasources/{ulid}/columns
 	/api/v1/connectors/accounts /api/v1/connectors/accounts/{account} /api/v1/query-runs/{queryRun} /api/v1/semantic-code/archive /api/v1/solution-packages/export /api/v1/widgets/{ulid}
@@ -436,15 +443,17 @@ var loud = strings.Fields(`
 // connection, a model, a card or a dashboard. Any other fails the test until it is here.
 var quiet = strings.Fields(`
 	/api/v1/ai/conversations/{conversation} /api/v1/ai/reviews/{conversation} /api/v1/ai/studies/{ulid} /api/v1/ai/studies/{ulid}/file
-	/api/v1/exports/{ulid} /api/v1/exports/{ulid}/file
+	/api/v1/exports/{ulid} /api/v1/exports/{ulid}/file /api/v1/live
 	/api/v1/widgets/{widget}/closed-reports /api/v1/widgets/{widget}/closed-reports/{report}/file
+	/api/v1/widgets/{widget}/documents /api/v1/widgets/{widget}/documents/fields /api/v1/widgets/{widget}/documents/starter
+	/api/v1/widgets/{widget}/documents/{document}/file
 
 	/api/v1/auth/saml/{connection}/login /api/v1/auth/saml/{connection}/metadata /api/v1/auth/saml/{connection}/logout
 	/api/v1/auth/social/{provider}/callback /api/v1/auth/social/{provider}/redirect /api/v1/invitations/{token}
 	/api/v1/me/llm-keys/{provider}/models /api/v1/mcp/tokens/{id}/logs /api/v1/organizations/current/api-keys/{id}/opened
 	/api/v1/organizations/current/api-keys/{id}/usage /api/v1/webhooks/{ulid} /api/v1/webhooks/{ulid}/deliveries
 	/api/v1/organizations/members/{userUlid}/attributes /api/v1/organizations/members/{userUlid}/second-factor
-	/api/v1/organizations/members/{userUlid}/sessions
+	/api/v1/organizations/members/{userUlid}/sessions /api/v1/organizations/current/translations/{locale}
 	/api/v1/collections/{ulid} /api/v1/collections/{ulid}/access /api/v1/customers/{ulid} /api/v1/templates/{ulid} /api/v1/governance/verifications/{type}/{ulid}
 	/api/v1/dashboards/{ulid}/pictures/{picture}
 	/api/v1/browse/xray/{ulid} /api/v1/timelines/{ulid} /api/v1/snippets/{ulid}
@@ -456,7 +465,7 @@ var quiet = strings.Fields(`
 var refusing = strings.Fields(`
 	/api/v1/dashboards/{ulid}/public-link /api/v1/dashboards/{ulid}/integration /api/v1/metrics /api/v1/metrics/processes /api/v1/mcp/authorization
 	/api/v1/auth/oidc/redirect /api/v1/organizations/current/operational-diagnostics /api/v1/widgets/{ulid}/question
-	/api/v1/lake/datasources/{ulid}/table /api/v1/lake/datasources/{ulid}/pace /api/v1/ai/reviews`)
+	/api/v1/lake/datasources/{ulid}/table /api/v1/lake/datasources/{ulid}/pace /api/v1/ai/reviews /api/v1/referrals`)
 
 // queries are what some routes need to be asked for.
 func (m *market) queries() map[string][]string {
@@ -468,6 +477,8 @@ func (m *market) queries() map[string][]string {
 		"/api/v1/browse/tables":                       {"datasource=" + m.source.ULID},
 		"/api/v1/browse/tables/preview":               {table + "customers", table + "qxvault"},
 		"/api/v1/browse/tables/profile":               {table + "customers", table + "qxvault"},
+		"/api/v1/browse/tables/dictionary":            {table + "customers", table + "qxvault"},
+		"/api/v1/search/records":                      {"q=ern", "q=paper"},
 		"/api/v1/dashboards/{ulid}":                   {"", "mode=draft"},
 		"/api/v1/datasets/{ulid}/field-values":        {"field=place", "field=person", "field=place&search=side"},
 		"/api/v1/lake/datasources/{ulid}/table":       {"table=customers", "table=qxvault"},
@@ -530,6 +541,17 @@ func (m *market) fill(uri string) []string {
 	if !strings.Contains(uri, "{") {
 		return []string{uri}
 	}
+	if strings.Contains(uri, "{metric}") {
+		return m.metrics(uri)
+	}
+	if of, isOfCard := strings.CutSuffix(uri, "/notices/cards/{widget}"); isOfCard {
+		var filled []string
+		for _, card := range slices.Sorted(stdmaps.Values(m.cards)) {
+			filled = append(filled, m.fill(of)[0]+"/notices/cards/"+card)
+		}
+
+		return filled
+	}
 	for before, values := range about {
 		at := strings.Index(uri, before)
 		if at < 0 {
@@ -541,7 +563,7 @@ func (m *market) fill(uri string) []string {
 				continue
 			}
 			address := uri[:at] + toFill.ReplaceAllString(uri[at:at+strings.Index(uri[at:], "}")+1], value) + uri[at+strings.Index(uri[at:], "}")+1:]
-			address = strings.ReplaceAll(address, "{version}", "1")
+			address = strings.NewReplacer("{version}", "1", "/{table}/rows", "/sales/rows").Replace(address)
 			for _, filter := range []string{"where", "paper", "spots"} {
 				if one := strings.ReplaceAll(address, "{key}", filter); !slices.Contains(filled, one) {
 					filled = append(filled, one)
@@ -553,6 +575,30 @@ func (m *market) fill(uri string) []string {
 	}
 
 	return nil
+}
+
+// metrics gives the address of each metric of each model.
+func (m *market) metrics(uri string) []string {
+	datasets, err := model.Query[models.Dataset]().WhereIn("ulid", []string{m.dataset, m.boxes, m.raw}).Get(m.client.Context())
+	if err != nil {
+		m.t.Fatal(err)
+	}
+	addresses := []string{}
+	for i := range datasets {
+		var definition struct {
+			Metrics []struct {
+				Name string `json:"name"`
+			} `json:"metrics"`
+		}
+		if err := json.Unmarshal([]byte(datasets[i].Definition), &definition); err != nil {
+			m.t.Fatal(err)
+		}
+		for _, metric := range definition.Metrics {
+			addresses = append(addresses, strings.NewReplacer("{ulid}", datasets[i].ULID, "{metric}", metric.Name).Replace(uri))
+		}
+	}
+
+	return addresses
 }
 
 func (m *market) runs() []string {
@@ -699,16 +745,19 @@ func unpacked(t *testing.T, answer *webtest.Response) string {
 var writes = strings.Fields(`
 	POST /api/v1/auth/login POST /api/v1/auth/login/code POST /api/v1/auth/logout POST /api/v1/auth/passkey
 	POST /api/v1/auth/passkey/question POST /api/v1/auth/password/forgot POST /api/v1/auth/password/reset
-	POST /api/v1/auth/register POST /api/v1/auth/saml/{connection}/acs POST /api/v1/auth/saml/{connection}/logout POST /api/v1/invitations/{token}/accept
+	POST /api/v1/auth/register POST /api/v1/auth/saml/{connection}/acs POST /api/v1/auth/saml/{connection}/logout
+	POST /api/v1/invitations/{token}/accept
+	POST /api/v1/auth/host POST /api/v1/sso/host-logins PUT /api/v1/sso/host-logins/{ulid}
 	POST /api/v1/demo/reset POST /api/v1/demo/sessions
-	PUT /api/v1/ai/settings PUT /api/v1/ai/conversations/{conversation}/messages/{message}/rating
+	PUT /api/v1/ai/settings PUT /api/v1/ai/slack POST /api/v1/ai/slack/me/code POST /api/v1/referrals PUT /api/v1/ai/conversations/{conversation}/messages/{message}/rating
 	POST /api/v1/ai/org-keys/{provider}/test POST /api/v1/me/llm-keys/{provider}/test
 	POST /api/v1/ai/studies POST /api/v1/ai/studies/{ulid}/start POST /api/v1/ai/studies/{ulid}/stop
 	PUT /api/v1/ai/org-keys/{provider} PUT /api/v1/me/llm-keys/{provider} POST /api/v1/mcp/tokens PATCH /api/v1/mcp/tokens/{id}
 	PUT /api/v1/mcp/config POST /api/v1/mcp/authorization
-	POST /api/v1/me/passkeys POST /api/v1/me/passkeys/question PUT /api/v1/me/password POST /api/v1/me/second-factor
+	POST /api/v1/me/passkeys POST /api/v1/me/passkeys/question PUT /api/v1/me/password PUT /api/v1/me/emails POST /api/v1/me/second-factor
 	POST /api/v1/me/second-factor/confirm POST /api/v1/me/second-factor/recovery-codes POST /api/v1/me/second-factor/remove
 	POST /api/v1/onboarding/intent POST /api/v1/onboarding/reset POST /api/v1/onboarding/sample-data POST /api/v1/onboarding/skip
+	POST /api/v1/browse/business-kits/example
 	POST /api/v1/onboarding/start POST /api/v1/onboarding/steps/{step}
 	PATCH /api/v1/organizations/current POST /api/v1/organizations/current/api-keys POST /api/v1/organizations/current/groups
 	PUT /api/v1/organizations/current/groups/{ulid} PUT /api/v1/organizations/current/groups/{ulid}/members POST /api/v1/organizations/current/invitations
@@ -730,18 +779,20 @@ var writes = strings.Fields(`
 	PUT /api/v1/governance/favorites/{type}/{ulid} PUT /api/v1/governance/pins/{type}/{ulid} POST /api/v1/governance/pins/order
 	PUT /api/v1/governance/verifications/{type}/{ulid} POST /api/v1/trash/{type}/{ulid}/restore
 	POST /api/v1/glossary PATCH /api/v1/glossary/{ulid} POST /api/v1/goals POST /api/v1/goals/spreadsheet PATCH /api/v1/goals/{goal} PUT /api/v1/goals/{goal}/values
-	POST /api/v1/letterheads PATCH /api/v1/letterheads/{ulid} POST /api/v1/snippets PATCH /api/v1/snippets/{ulid} POST /api/v1/snippets/{ulid}/write POST /api/v1/timelines PATCH /api/v1/timelines/{ulid}
+	POST /api/v1/regions PATCH /api/v1/regions/{ulid} POST /api/v1/letterheads PATCH /api/v1/letterheads/{ulid} POST /api/v1/snippets PATCH /api/v1/snippets/{ulid} POST /api/v1/snippets/{ulid}/write POST /api/v1/timelines PATCH /api/v1/timelines/{ulid}
 	POST /api/v1/timelines/{ulid}/events POST /api/v1/timelines/{ulid}/import PATCH /api/v1/timelines/events/{ulid}
+	POST /api/v1/notification-channels/whatsapp/templates
 	POST /api/v1/notification-channels PATCH /api/v1/notification-channels/{channel} POST /api/v1/notification-channels/{channel}/test
+	POST /api/v1/me/devices PUT /api/v1/me/devices/{id} POST /api/v1/me/devices/{id}/test POST /api/v1/sheets/calculate
 	POST /api/v1/uploads/csv POST /api/v1/uploads/preview POST /api/v1/uploads/spreadsheet
 
-	PUT /api/v1/connectors/apps/{app} POST /api/v1/connectors/connections POST /api/v1/connectors/logins POST /api/v1/connectors/logins/finish
+	PUT /api/v1/connectors/apps/{app} POST /api/v1/connectors/links POST /api/v1/connectors/connections POST /api/v1/connectors/logins POST /api/v1/connectors/logins/finish
 	PUT /api/v1/lake/datasources/{ulid}/pace POST /api/v1/lake/tables PUT /api/v1/lake/tables/{ulid} POST /api/v1/lake/tables/{ulid}/runs
 	POST /api/v1/lake/tables/{ulid}/runs/{run}/cancel POST /api/v1/lake/tables/{ulid}/runs/{run}/publish
 	POST /api/v1/lake/tables/{ulid}/runs/{run}/discard
 	POST /api/v1/transforms PUT /api/v1/transforms/{ulid} POST /api/v1/transforms/{ulid}/runs POST /api/v1/transforms/{ulid}/runs/{run}/cancel
 	POST /api/v1/datasources PATCH /api/v1/datasources/{ulid} PUT /api/v1/datasources/{ulid}/access
-	POST /api/v1/organizations/current/pictures PUT /api/v1/organizations/current/brand
+	POST /api/v1/organizations/current/pictures PUT /api/v1/organizations/current/brand PUT /api/v1/organizations/current/translations/{locale}
 	POST /api/v1/organizations/current/brand/files POST /api/v1/organizations/current/themes
 	POST /api/v1/organizations/current/themes/check PUT /api/v1/organizations/current/themes/{theme}
 	PUT /api/v1/datasources/{ulid}/row-policy POST /api/v1/datasources/{ulid}/row-policy/preview
@@ -749,7 +800,7 @@ var writes = strings.Fields(`
 	PUT /api/v1/metadata/datasources/{ulid} PUT /api/v1/cache/dashboards/{ulid} PUT /api/v1/cache/datasources/{ulid}
 	PUT /api/v1/cache/organization POST /api/v1/cache/organization/clear POST /api/v1/cache/datasources/{ulid}/clear
 	POST /api/v1/cache/dashboards/{ulid}/clear PUT /api/v1/dashboards/{ulid}/share POST /api/v1/dashboards/{ulid}/versions/{version}/rollback
-	PUT /api/v1/datasets/{ulid}/rollups/{rollup}
+	PUT /api/v1/datasets/{ulid}/rollups/{rollup} PATCH /api/v1/datasets/{ulid}/metrics/{metric} PUT /api/v1/datasets/{ulid}/metrics/{metric}/verification
 	POST /api/v1/datasets/{ulid}/rollups/{rollup}/refresh POST /api/v1/semantic-code/import POST /api/v1/semantic-code/plan
 	POST /api/v1/datasources/{ulid}/replacement POST /api/v1/datasources/{ulid}/replacement/plan
 	POST /api/v1/content-code/plan POST /api/v1/content-code/import PUT /api/v1/content-code/repository
@@ -757,10 +808,13 @@ var writes = strings.Fields(`
 	POST /api/v1/solution-packages/apply POST /api/v1/solution-packages/inspect POST /api/v1/solution-packages/plan
 
 	PATCH /api/v1/widgets/{widget}/alerts/{alert} PATCH /api/v1/dashboards/{dashboard}/subscriptions/{subscription}
+	PUT /api/v1/dashboards/{dashboard}/notices/subscription POST /api/v1/dashboards/{dashboard}/notices/alerts PATCH /api/v1/dashboards/{dashboard}/notices/alerts/{alert}
 	POST /api/v1/widgets/{widget}/alerts POST /api/v1/dashboards/{dashboard}/subscriptions POST /api/v1/widgets/{ulid}/exports POST /api/v1/exports/{ulid}/close
+	POST /api/v1/widgets/{widget}/documents PATCH /api/v1/widgets/{widget}/documents/{document}
 	POST /api/v1/dashboards/{ulid}/exports POST /api/v1/dashboards/{dashboard}/subscriptions/{subscription}/send
 	POST /api/v1/formulas/check POST /api/v1/formulas/draft
-	POST /api/v1/ai/chat PUT /api/v1/dashboards/{ulid}/chosen-filters`)
+	POST /api/v1/dashboards/{ulid}/comments PATCH /api/v1/dashboards/{ulid}/comments/{comment}
+	POST /api/v1/ai/chat POST /api/v1/ai/ask PUT /api/v1/dashboards/{ulid}/chosen-filters`)
 
 type inquiry struct {
 	route, address string
@@ -866,6 +920,7 @@ func (m *market) questions(t *testing.T) {
 		{"POST /api/v1/downloads", "/api/v1/downloads", map[string]any{"dashboard": m.places["dashboard"], "widget": m.cards["closed"], "format": "csv"}},
 		{"POST /api/v1/downloads", "/api/v1/downloads", map[string]any{"widget": m.cards["raw"], "format": "csv"}},
 		{"POST /api/v1/dashboards/{ulid}/integration-preview", board + "/integration-preview", nil},
+		{"POST /api/v1/dashboards/{dashboard}/subscriptions/summary", board + "/subscriptions/summary", map[string]any{"summary": "{{revenue}} {{dashboard}}"}},
 	}
 	through, read := connecting+"/connections/"+m.connection, connecting+"/accounts/"+m.account
 	asked = append(asked,
@@ -1006,6 +1061,11 @@ func (m *market) names(t *testing.T) {
 		{"GET", "/api/v1/browse/tables/preview?datasource=" + source + "&table=" + name, nil, tables},
 		{"GET", "/api/v1/browse/tables/profile?datasource=" + source + "&table=" + name, nil, tables},
 		{"GET", "/api/v1/browse/tables?datasource=" + source + "&q=" + name, nil, append(columns, tables...)},
+		{"GET", "/api/v1/browse/tables/dictionary?datasource=" + source + "&table=" + name, nil, tables},
+		{"GET", dataset + "/metrics/" + name, nil, []string{"qxmoney", "qxpaid"}},
+		{"GET", "/api/v1/datasets/metrics?search=" + name, nil, []string{"qxmoney", "qxpaid"}},
+		{"PATCH", dataset + "/metrics/revenue", map[string]any{"dimensions": []string{name}}, columns},
+		{"PATCH", dataset, map[string]any{"searchField": name}, columns},
 		{"GET", "/api/v1/browse/business-kits/fields?datasource=" + source + "&table=" + name, nil, tables},
 		{"GET", "/api/v1/metadata/datasources/" + source + "/columns?table=" + name, nil, tables},
 		{"POST", "/api/v1/browse/xray", map[string]any{"datasource": source, "table": name}, tables},
@@ -1118,7 +1178,12 @@ func (m *market) agents(t *testing.T) {
 		"create_embed_token":      {{"dashboardUlid": board}},
 		"list_datasets":           {{}},
 		"get_glossary":            {{}, {"search": "a"}},
+		"list_comments":           {{"dashboardUlid": board}, {"dashboardUlid": board, "widgetUlid": m.cards["open"]}},
+		"add_comment":             {{"dashboardUlid": board, "text": "Look at this"}, {"dashboardUlid": board, "text": "Look at this", "widgetUlid": m.cards["open"]}},
+		"list_figures":            {{"widgetUlid": m.cards["persons"]}},
 		"list_goals":              {{}},
+		"list_metrics":            {{}, {"search": "qx"}},
+		"search_records":          {{"q": "ern"}, {"q": "paper"}},
 		"get_goal":                {{"goalUlid": m.places["goal"]}},
 		"get_goal_progress":       {{"goalUlid": m.places["goal"]}},
 		"create_goal":             {{"datasetUlid": m.dataset, "name": "By an agent", "metric": "revenue", "field": "day"}},
@@ -1155,11 +1220,13 @@ func (m *market) agents(t *testing.T) {
 		"create_event":            {{"timelineUlid": timeline, "title": "Another", "at": "2026-01-04"}},
 		"update_event":            {{"eventUlid": event, "title": "The store"}},
 
-		"list_notification_channels": {{}},
-		"update_alert":               {{"widgetUlid": m.cards["open"], "alertUlid": alert, "threshold": 2}},
-		"list_subscriptions":         {{"dashboardUlid": board}},
-		"create_subscription":        {{"dashboardUlid": board, "scheduleKind": "daily", "hour": 11, "recipients": []string{"ops@example.com"}}},
-		"update_subscription":        {{"dashboardUlid": board, "subscriptionUlid": subscription, "hour": 12}},
+		"list_notification_channels":   {{}},
+		"list_recipient_groups":        {{}},
+		"update_alert":                 {{"widgetUlid": m.cards["open"], "alertUlid": alert, "threshold": 2}},
+		"list_subscriptions":           {{"dashboardUlid": board}},
+		"preview_subscription_summary": {{"dashboardUlid": board}, {"dashboardUlid": board, "summary": "{{revenue}}"}},
+		"create_subscription":          {{"dashboardUlid": board, "scheduleKind": "daily", "hour": 11, "recipients": []string{"ops@example.com"}}},
+		"update_subscription":          {{"dashboardUlid": board, "subscriptionUlid": subscription, "hour": 12}},
 
 		"create_widget": {{"name": "Agent", "kind": "model", "datasetUlid": m.dataset, "spec": sheet}},
 	}

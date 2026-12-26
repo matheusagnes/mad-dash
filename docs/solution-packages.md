@@ -52,6 +52,10 @@ which text looks like a reference. Review those when adapting a solution.
 The [goals of the organization](goals.md) stay behind, and a card comes without the ones that it
 used: a gauge that followed one shows only its number. Goals written in the card go with it.
 
+A card over a [map of the organization](charts.md#maps-of-the-organization) brings the map: its name
+and its outlines. When the destination has a map with that name, the card uses that one, and nothing of it
+changes. A map that nobody has there is created, up to the 50 of an organization.
+
 A card that opens another dashboard brings that dashboard, with its analyses, in the file.
 
 Export, inspect and plan require **editor or above**. Apply requires **admin or

@@ -14,6 +14,8 @@ The reliable way to build something:
 5. `create_dashboard`, then `update_dashboard` to place the widgets. `layout` REPLACES the
    whole document, so read the dashboard with `get_dashboard` first, or cards get lost. To
    only add a widget, pass `addWidgetUlid`.
+   A report that people read from the top is a document: `create_dashboard` with
+   `form: "document"`. A number inside of a sentence comes from `list_figures`.
 6. `share_dashboard` to get a link that anybody can open, when the person asked for one.
 
 `get_glossary` says what the words of this organization mean, and the segments of a dataset

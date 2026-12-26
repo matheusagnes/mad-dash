@@ -96,7 +96,8 @@ jobs:
           PART: ${{ matrix.part }}
           RACE: ${{ !github.event.pull_request.draft && '-race' || '' }}
         run: |
-          mine=$(go test $RACE -list . ./tests/feature | grep '^Test' | awk -v n="${PART#sqlite }" 'NR % 3 == n - 1' | paste -sd'|' -)
+          go test $RACE -list . ./tests/feature > "$RUNNER_TEMP/tests" || { cat "$RUNNER_TEMP/tests"; exit 1; }
+          mine=$(grep '^Test' "$RUNNER_TEMP/tests" | awk -v n="${PART#sqlite }" 'NR % 3 == n - 1' | paste -sd'|' -)
           test -n "$mine"
           go test -timeout 20m $RACE -run "^($mine)\$" ./tests/feature
       - name: How long charts and pages take
@@ -216,9 +217,14 @@ jobs:
       - name: Verify the command line
         working-directory: packages/mad-dash-cli
         run: npm ci && npm test && npm run typecheck && npm run build && node dist/cli.js --help
+      - name: Verify the connectors of Zapier, Make and n8n
+        run: node --test packages/zapier/test/*.test.js packages/make/test/*.test.js packages/n8n-nodes-mad-dash/test/*.test.js
       - name: Verify customer portal example
         working-directory: examples/customer-portal
         run: npm ci && npm test && npm run build
+      - name: Verify the example of a site with its own login
+        working-directory: examples/own-login
+        run: node --check server.mjs && node --test
 
   # The example for who has a system in Laravel, copied into a new application as its guide says.
   example-laravel:

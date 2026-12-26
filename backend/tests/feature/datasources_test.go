@@ -407,6 +407,29 @@ func TestProtectedRowsCloseEveryUnreviewedDataSource(t *testing.T) {
 	}
 }
 
+// A rule is about the tables of one catalog, and what a person writes can name the ones of all.
+func TestAnotherCatalogOfTrinoIsNotReadAroundTheRules(t *testing.T) {
+	client := tests.New(t, nil)
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	eva := tests.Join(t, client, "eva@example.com", models.Editor, &ana.Organization)
+	source := connect(t, client, ana, func(s *models.DataSource) {
+		s.Engine, s.Host, s.Database, s.RowSecurityEnabled = "trino", new("trino.example.com"), new("shop"), true
+	})
+	fingerprint, err := rowaccess.Fingerprint(&source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := model.Update(client.Context(), &source, db.Values{"row_security_connection_hash": fingerprint}); err != nil {
+		t.Fatal(err)
+	}
+	for _, sql := range []string{"SELECT * FROM other.sales.orders", "SELECT * FROM orders"} {
+		body := client.WithToken(eva.Token).PostJSON("/api/v1/datasources/"+source.ULID+"/query", map[string]any{"sql": sql}).Body
+		if !strings.Contains(body, "row_scope_prepared_query_required") {
+			t.Errorf("%s: %s", sql, body)
+		}
+	}
+}
+
 func TestTheEngineIsAKnownOne(t *testing.T) {
 	client := tests.New(t, nil)
 	owner := client.WithToken(tests.Join(t, client, "ana@example.com", models.Owner, nil).Token)

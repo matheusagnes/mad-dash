@@ -60,7 +60,8 @@ func (s *Sender) Through(way func(http.RoundTripper) http.RoundTripper) *Sender 
 }
 
 // Result is what became of a message in a channel. Error can be shown and stored: it has
-// no address, and nothing that the other side wrote.
+// no address, and of what the other side wrote only the words of a service that we know. With OK
+// it says what is missing from a message that arrived.
 type Result struct {
 	Channel  string  `json:"channel"`
 	OK       bool    `json:"ok"`
@@ -77,6 +78,10 @@ type failure struct {
 	retry bool
 	// missing are the addresses of an email that were not served.
 	missing int
+	// after is how long the service asked to be left alone.
+	after time.Duration
+	// arrived is for a message that is there, without something of it.
+	arrived bool
 }
 
 // Send tries a few times. The language is the one of the context.
@@ -85,16 +90,15 @@ func (s *Sender) Send(ctx context.Context, channel Channel, m Message) Result {
 		return Result{Channel: channel.ULID, Skipped: true, Error: new("Channel is disabled.")}
 	}
 
-	return s.send(ctx, channel, m, s.settings.Attempts)
+	return s.send(ctx, channel, s.attempt(ctx, channel, m, false), s.settings.Attempts)
 }
 
 // Check tries once, for who is waiting to see whether the channel works, on or off.
 func (s *Sender) Check(ctx context.Context, channel Channel, m Message) Result {
-	return s.send(ctx, channel, m, 1)
+	return s.send(ctx, channel, s.attempt(ctx, channel, m, true), 1)
 }
 
-func (s *Sender) send(ctx context.Context, channel Channel, m Message, attempts int) Result {
-	try := s.attempt(ctx, channel, m)
+func (s *Sender) send(ctx context.Context, channel Channel, try func() *failure, attempts int) Result {
 	result := Result{Channel: channel.ULID}
 	for wait := s.settings.Backoff; ; wait *= 2 {
 		result.Attempts++
@@ -105,7 +109,9 @@ func (s *Sender) send(ctx context.Context, channel Channel, m Message, attempts 
 			return result
 		}
 		result.Error, result.Missing = &failed.text, failed.missing
-		if !failed.retry || result.Attempts >= attempts || !sleep(ctx, wait) {
+		if !failed.retry || result.Attempts >= attempts || !sleep(ctx, max(wait, failed.after)) {
+			result.OK = failed.arrived
+
 			break
 		}
 	}
@@ -125,7 +131,7 @@ func sleep(ctx context.Context, wait time.Duration) bool {
 
 // attempt gives what is done each time. What it keeps from one to the next is who has
 // already received an email, and the id a webhook uses to know a message that came twice.
-func (s *Sender) attempt(ctx context.Context, channel Channel, m Message) func() *failure {
+func (s *Sender) attempt(ctx context.Context, channel Channel, m Message, trying bool) func() *failure {
 	w := write(ctx)
 	switch channel.Type {
 	case Email:
@@ -154,6 +160,14 @@ func (s *Sender) attempt(ctx context.Context, channel Channel, m Message) func()
 
 			return s.post(ctx, channel, body, http.Header{})
 		}
+	case Telegram:
+		return s.telegram(ctx, channel, w, m)
+	case Discord:
+		return s.discord(ctx, channel, w, m)
+	case SlackApp:
+		return s.slackApp(ctx, channel, w, m)
+	case WhatsApp:
+		return s.tell(ctx, channel, w, m, trying)
 	case Webhook:
 		id := strings.ToLower(rand.Text())
 

@@ -60,6 +60,34 @@ func TestShapes(t *testing.T) {
 			`{"type":"map_br","notices":[{"reason":"unknown_city","count":1,"examples":["Niterói"]}],"region":"SP",` +
 				`"data":[{"uf":"SP","code":"3509502","name":"Campinas","value":3,"shade":{"strength":1}},{"uf":"SP","code":"3548500","name":"Santos","value":0}]}`,
 		},
+		"countries": {
+			answer("country:string n", []any{"Brasil", 1.0}, []any{"USA", 2.0}, []any{"Atlantis", 9.0}),
+			Spec{Type: widget.Brazil, Style: widget.Style{Region: "world"}},
+			`{"type":"map_br","notices":[{"reason":"unknown_place","count":1,"examples":["Atlantis"]}],"region":"world",` +
+				`"data":[{"code":"BR","name":"Brasil","value":1},{"code":"US","name":"USA","value":2,"shade":{"strength":1}}]}`,
+		},
+		"pins, the largest first": {
+			answer("lat lng name:string n", []any{-23.55, -46.63, "Sé", 1.0}, []any{-22.9, -43.2, "Rio", 5.0}, []any{0.0, 0.0, "Nowhere", 1.0}, []any{nil, 1.0, "Lost", 1.0}),
+			Spec{Type: widget.PointsMap, Map: &widget.Map{LatCol: "lat", LngCol: "lng", LabelCol: "name", ValueCol: "n"}},
+			`{"type":"map_points","notices":[{"reason":"no_place","count":2}],"pins":[` +
+				`{"x":471.4,"y":433,"label":"Rio","value":5,"shade":{"strength":1}},{"x":418.9,"y":443,"label":"Sé","value":1}]}`,
+		},
+		"a point out of Brazil shows the world": {
+			answer("lat lng", []any{38.72, -9.14}, []any{-23.55, -46.63}),
+			Spec{Type: widget.PointsMap, Map: &widget.Map{LatCol: "lat", LngCol: "lng"}},
+			`{"type":"map_points","region":"world","pins":[{"x":949.2,"y":314.4,"label":"38.7200, -9.1400"},{"x":740.9,"y":746.9,"label":"-23.5500, -46.6300"}]}`,
+		},
+		"squares of the ones that are close": {
+			answer("lat lng n", []any{-23.55, -46.63, 1.0}, []any{-23.56, -46.64, 2.0}, []any{-3.1, -60.0, 4.0}),
+			Spec{Type: widget.PointsMap, Map: &widget.Map{LatCol: "lat", LngCol: "lng", ValueCol: "n"}, Style: widget.Style{Cells: 30}},
+			`{"type":"map_points","pins":[{"x":400,"y":440,"label":"-24.00, -47.21","value":3,"count":2},` +
+				`{"x":200,"y":120,"label":"-3.20, -60.28","value":4,"count":1,"shade":{"strength":1}}],"side":20}`,
+		},
+		"postal codes without a table": {
+			answer("cep:string n", []any{"01001-000", 1.0}),
+			Spec{Type: widget.PointsMap, Map: &widget.Map{PostalCol: "cep"}},
+			`{"type":"map_points","notices":[{"reason":"no_postal_codes","count":1}],"pins":[]}`,
+		},
 		"averages of one state are not added": {
 			averages, Spec{Type: widget.Brazil},
 			`{"type":"map_br","notices":[{"reason":"repeated_state","count":1,"examples":["São Paulo"]}],` +

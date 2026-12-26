@@ -1,6 +1,7 @@
 // Reading prioritizes refresh and sharing. Distribution, exports and history
 // use one keyboard-accessible menu at every viewport width.
 import {
+  BellRing,
   Code2,
   Copy,
   Download,
@@ -47,10 +48,13 @@ interface Props {
   onEmbed: () => void;
   onExportXlsx: () => void;
   onExportPdf: () => void;
-  onPresent: () => void;
-  onTv: () => void;
+  /** These three have no place in the page of another system. */
+  onPresent?: () => void;
+  onTv?: () => void;
   /** The address of the dashboard as it is on the screen. */
-  onCopyAddress: () => void;
+  onCopyAddress?: () => void;
+  /** What the person wants to be told of, by email. */
+  onNotices?: () => void;
   /** Asks the assistant for a presentation. Absent where there is no assistant. */
   onTell?: () => void;
   onDuplicate?: () => void;
@@ -77,6 +81,7 @@ export function ViewActions({
   onPresent,
   onTv,
   onCopyAddress,
+  onNotices,
   onTell,
   onDuplicate,
   onRefresh,
@@ -86,6 +91,7 @@ export function ViewActions({
 }: Props) {
   const { t } = useTranslation('dash');
   const isPhone = useMediaQuery(PHONE);
+  const hasMenu = canEdit || canDownload || hasVersions || onCopyAddress || onTv || onDuplicate;
   return (
     <>
       <Button
@@ -98,113 +104,132 @@ export function ViewActions({
       >
         <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} aria-hidden />
       </Button>
-      <Button
-        variant="outline"
-        size="icon"
-        onClick={onPresent}
-        aria-label={t('present.start')}
-        title={t('present.start')}
-      >
-        <Maximize2 className="h-4 w-4" aria-hidden />
-      </Button>
+      {onPresent && (
+        <Button
+          variant="outline"
+          size="icon"
+          onClick={onPresent}
+          aria-label={t('present.start')}
+          title={t('present.start')}
+        >
+          <Maximize2 className="h-4 w-4" aria-hidden />
+        </Button>
+      )}
+      {onNotices && (
+        <Button
+          variant="outline"
+          size="icon"
+          onClick={onNotices}
+          aria-label={t('notifications:own.button')}
+          title={t('notifications:own.button')}
+        >
+          <BellRing className="h-4 w-4" aria-hidden />
+        </Button>
+      )}
       {canEdit && canDistribute && (
         <Button variant="outline" onClick={onShare}>
           <Share2 className="h-4 w-4" aria-hidden /> {t('share')}
         </Button>
       )}
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="outline" size="icon" aria-label={t('view.moreActions')}>
-            <MoreHorizontal className="h-4 w-4" aria-hidden />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          {canEdit && isPhone && (
-            <>
-              <DropdownMenuItem asChild>
-                <Link to={`/dashboards/${dashboardUlid}/edit`}>
-                  <Pencil className="h-4 w-4" />
-                  {t('edit')}
-                </Link>
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-            </>
-          )}
-          {canEdit && canDistribute && (
-            <>
-              <DropdownMenuLabel>{t('view.distribution')}</DropdownMenuLabel>
-              <DropdownMenuItem onSelect={onSubscribe}>
-                <Mail className="h-4 w-4" />
-                {t('notifications:subscriptions.button')}
-              </DropdownMenuItem>
-              {published && (
-                <DropdownMenuItem onSelect={onEmbed}>
-                  <Code2 className="h-4 w-4" />
-                  {t('embed')}
+      {hasMenu && (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" size="icon" aria-label={t('view.moreActions')}>
+              <MoreHorizontal className="h-4 w-4" aria-hidden />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {canEdit && isPhone && (
+              <>
+                <DropdownMenuItem asChild>
+                  <Link to={`/dashboards/${dashboardUlid}/edit`}>
+                    <Pencil className="h-4 w-4" />
+                    {t('edit')}
+                  </Link>
                 </DropdownMenuItem>
-              )}
-              <DropdownMenuSeparator />
-            </>
-          )}
-          {canDownload && (
-            <>
-              <DropdownMenuLabel>{t('view.downloads')}</DropdownMenuLabel>
-              <DropdownMenuItem onSelect={onExportXlsx}>
-                <Download className="h-4 w-4" />
-                {t('view.exportXlsx')}
+                <DropdownMenuSeparator />
+              </>
+            )}
+            {canEdit && canDistribute && (
+              <>
+                <DropdownMenuLabel>{t('view.distribution')}</DropdownMenuLabel>
+                <DropdownMenuItem onSelect={onSubscribe}>
+                  <Mail className="h-4 w-4" />
+                  {t('notifications:subscriptions.button')}
+                </DropdownMenuItem>
+                {published && (
+                  <DropdownMenuItem onSelect={onEmbed}>
+                    <Code2 className="h-4 w-4" />
+                    {t('embed')}
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuSeparator />
+              </>
+            )}
+            {canDownload && (
+              <>
+                <DropdownMenuLabel>{t('view.downloads')}</DropdownMenuLabel>
+                <DropdownMenuItem onSelect={onExportXlsx}>
+                  <Download className="h-4 w-4" />
+                  {t('view.exportXlsx')}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={onExportPdf} disabled={pdfProgress !== null}>
+                  <FileText className="h-4 w-4" />
+                  {t('pdf.button')}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+              </>
+            )}
+            {onCopyAddress && (
+              <DropdownMenuItem onSelect={onCopyAddress}>
+                <Link2 className="h-4 w-4" />
+                {t('view.copyAddress')}
               </DropdownMenuItem>
-              <DropdownMenuItem onSelect={onExportPdf} disabled={pdfProgress !== null}>
-                <FileText className="h-4 w-4" />
-                {t('pdf.button')}
+            )}
+            {onTv && (
+              <DropdownMenuItem onSelect={onTv}>
+                <MonitorPlay className="h-4 w-4" />
+                {t('tv:title')}
               </DropdownMenuItem>
-              <DropdownMenuSeparator />
-            </>
-          )}
-          <DropdownMenuItem onSelect={onCopyAddress}>
-            <Link2 className="h-4 w-4" />
-            {t('view.copyAddress')}
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={onTv}>
-            <MonitorPlay className="h-4 w-4" />
-            {t('tv:title')}
-          </DropdownMenuItem>
-          {onTell && (
-            <DropdownMenuItem onSelect={onTell}>
-              <Presentation className="h-4 w-4" />
-              {t('studies:presenting.button')}
-            </DropdownMenuItem>
-          )}
-          {onDuplicate && (
-            <DropdownMenuItem onSelect={onDuplicate}>
-              <Copy className="h-4 w-4" />
-              {t('duplicate.action')}
-            </DropdownMenuItem>
-          )}
-          {hasVersions && (
-            <DropdownMenuItem asChild>
-              <Link to={`/dashboards/${dashboardUlid}/versions`}>
-                <History className="h-4 w-4" />
-                {t('versions')}
-              </Link>
-            </DropdownMenuItem>
-          )}
-          {canEdit &&
-            template !== undefined &&
-            (template ? (
+            )}
+            {onTell && (
+              <DropdownMenuItem onSelect={onTell}>
+                <Presentation className="h-4 w-4" />
+                {t('studies:presenting.button')}
+              </DropdownMenuItem>
+            )}
+            {onDuplicate && (
+              <DropdownMenuItem onSelect={onDuplicate}>
+                <Copy className="h-4 w-4" />
+                {t('duplicate.action')}
+              </DropdownMenuItem>
+            )}
+            {hasVersions && (
               <DropdownMenuItem asChild>
-                <Link to={`/customers/templates/${dashboardUlid}`}>
-                  <LayoutTemplate className="h-4 w-4" />
-                  {t('templates:copiesOf')}
+                <Link to={`/dashboards/${dashboardUlid}/versions`}>
+                  <History className="h-4 w-4" />
+                  {t('versions')}
                 </Link>
               </DropdownMenuItem>
-            ) : (
-              <DropdownMenuItem onSelect={onMakeTemplate}>
-                <LayoutTemplate className="h-4 w-4" />
-                {t('templates:makeOne')}
-              </DropdownMenuItem>
-            ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
+            )}
+            {canEdit &&
+              template !== undefined &&
+              (template ? (
+                <DropdownMenuItem asChild>
+                  <Link to={`/customers/templates/${dashboardUlid}`}>
+                    <LayoutTemplate className="h-4 w-4" />
+                    {t('templates:copiesOf')}
+                  </Link>
+                </DropdownMenuItem>
+              ) : (
+                <DropdownMenuItem onSelect={onMakeTemplate}>
+                  <LayoutTemplate className="h-4 w-4" />
+                  {t('templates:makeOne')}
+                </DropdownMenuItem>
+              ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
       {canEdit && !isPhone && (
         <Button asChild variant="ghost">
           <Link to={`/dashboards/${dashboardUlid}/edit`}>

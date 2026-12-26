@@ -11,6 +11,7 @@ import (
 
 	"app/models"
 	"app/notify"
+	"app/phones"
 	"app/tenant"
 )
 
@@ -18,6 +19,9 @@ import (
 // the key of the installation changed, is as if nobody had typed them.
 func OpenChannel(ctx context.Context, stored *models.NotificationChannel) notify.Channel {
 	channel := notify.Channel{ULID: stored.ULID, Name: stored.Name, Type: notify.ChannelType(stored.Type), Enabled: stored.Enabled}
+	if channel.Type == notify.WhatsApp {
+		channel.Ledger = phones.Ledger{Channel: stored}
+	}
 	text, err := crypt.DecryptString(ctx, stored.Config)
 	if err == nil {
 		err = json.Unmarshal([]byte(text), &channel.Config)
@@ -52,6 +56,8 @@ func Stamp(ctx context.Context, channel *models.NotificationChannel, result noti
 	case !result.OK:
 		text := []rune(*result.Error)
 		values = db.Values{"last_error": string(text[:min(len(text), maxError)]), "last_error_at": now}
+	case result.Error != nil:
+		values["last_error"], values["last_error_at"] = *result.Error, now
 	}
 	_, err := tenant.Query[models.NotificationChannel](ctx).WhereEq("id", channel.ID).Update(ctx, values)
 

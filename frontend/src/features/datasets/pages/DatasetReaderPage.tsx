@@ -13,7 +13,7 @@ import { Skeleton } from '@/shared/ui/skeleton';
 import { useDataset } from '../queries';
 import { definitionOf, FILTER_OP_LABELS, isCalculatedMetric, type MetricCondition } from '../types';
 
-function Conditions({
+export function Conditions({
   rows,
   labelFor,
 }: {

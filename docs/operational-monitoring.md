@@ -87,9 +87,8 @@ without either open **All statuses**.
 
 ### Expected repeat and grace period
 
-The bundled dispatcher evaluates eligible alerts every 15 minutes. The overview
-allows 30 minutes after the latest completed evaluation before flagging a missing
-repeat. When an alert has triggered, its configured cooldown postpones the next
+Each alert says [how often it is looked at](notifications.md#when-the-number-is-looked-at). The
+overview allows 30 minutes after a time that it should have been looked at before flagging it. When an alert has triggered, its configured cooldown postpones the next
 eligible evaluation: the grace period starts after the later of the last result
 and `last_triggered_at + cooldown_minutes`. A configured quiet interval therefore
 does not become a false overdue warning. Without a result, the latest configuration

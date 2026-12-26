@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"go.laravel.com/config"
@@ -26,6 +27,7 @@ import (
 	"app/engine/model"
 	"app/engine/network"
 	"app/engine/paper"
+	"app/engine/places"
 	"app/engine/transport"
 	"app/ldap"
 	"app/models"
@@ -47,6 +49,7 @@ type Settings struct {
 	Sessions            SessionSettings
 	Passwords           PasswordSettings
 	SignInAge           time.Duration // MD_SIGN_IN_RETENTION_DAYS, until a sign-in is forgotten
+	Referrals           bool          // MD_REFERRALS, whether organizations have a link to bring others
 	SocialSignUp        bool          // MD_SOCIAL_SIGN_UP, an account for whoever comes from Google, Microsoft or GitHub
 	Captcha             captcha.Settings
 	BehindProxy         bool // MD_TRUSTED_PROXIES has some
@@ -72,6 +75,7 @@ type Settings struct {
 	OIDCLabel     string        // MD_OIDC_BUTTON_LABEL
 	OIDCHandshake time.Duration // MD_OIDC_HANDSHAKE_TTL
 	SAMLHandshake time.Duration // MD_SAML_HANDSHAKE_TTL
+	HostSession   time.Duration // MD_HOST_SESSION_TTL
 	// SAMLOnLogin shows the names of the organizations that have SAML to whoever opens
 	// the sign-in page.
 	SAMLOnLogin bool // MD_SAML_SHOW_ON_LOGIN
@@ -89,6 +93,7 @@ type Settings struct {
 	RenderRows      int // MD_RENDER_ROWS
 	Exports         ExportSettings
 	Paper           PaperSettings
+	Converter       string // MD_CONVERTER_URL: a Gotenberg, or nothing
 	Charts          ChartSettings
 	Pictures        PictureSettings
 	Pivot           block.Limits  // MD_PIVOT_ROWS, MD_PIVOT_COLS, MD_PIVOT_CELLS
@@ -124,11 +129,16 @@ type Settings struct {
 	Embed EmbedSettings
 	// Sites are the ones whose pictures may be in a table, as https://name: MD_ALLOWED_SITES.
 	Sites []string
+	// Postal has where each postal code is, of the file in MD_POSTAL_CODES. It is nil without one,
+	// and read by the first map that asks.
+	Postal func() (*places.Postal, error)
 
 	Notify   notify.Settings
 	Channels int // MD_NOTIFY_MAX_CHANNELS, of an alert or a subscription
 	Widgets  int // MD_MAIL_MAX_WIDGETS, of a dashboard that is sent
-	Insight  InsightSettings
+
+	WhatsAppDaily int // MD_WHATSAPP_DAILY, messages of an organization in one day, for each one is paid
+	Insight       InsightSettings
 
 	AI AISettings
 }
@@ -167,6 +177,8 @@ type AISettings struct {
 	Tokens int64         // MD_AI_MAX_TOKENS, for all of them and what was read for them
 	Answer int           // MD_AI_MAX_OUTPUT_TOKENS, for each one
 	Turn   time.Duration // MD_AI_TURN_TIMEOUT
+
+	Slack string // SLACK_URL, of its API
 
 	Studies  StudySettings
 	Visitors VisitorSettings
@@ -288,6 +300,7 @@ func settings(env *config.Env) Settings {
 			MaxAge:       time.Duration(max(0, env.Int("MD_PASSWORD_MAX_DAYS", 0))) * 24 * time.Hour,
 		},
 		SocialSignUp: env.Bool("MD_SOCIAL_SIGN_UP", false),
+		Referrals:    env.Bool("MD_REFERRALS", false),
 		Captcha:      captchaSettings(env),
 		BehindProxy:  strings.TrimSpace(env.String("MD_TRUSTED_PROXIES")) != "",
 		SignInAge:    days(env, "MD_SIGN_IN_RETENTION_DAYS", 90),
@@ -311,9 +324,11 @@ func settings(env *config.Env) Settings {
 		OIDCLabel:     cmp.Or(strings.TrimSpace(env.String("MD_OIDC_BUTTON_LABEL")), "SSO"),
 		OIDCHandshake: time.Duration(env.Int("MD_OIDC_HANDSHAKE_TTL", 600)) * time.Second,
 		SAMLHandshake: time.Duration(env.Int("MD_SAML_HANDSHAKE_TTL", 600)) * time.Second,
+		HostSession:   time.Duration(env.Int("MD_HOST_SESSION_TTL", 3600)) * time.Second,
 		SAMLOnLogin:   env.Bool("MD_SAML_SHOW_ON_LOGIN", true),
 
-		Sites: sites(env.String("MD_ALLOWED_SITES")),
+		Sites:  sites(env.String("MD_ALLOWED_SITES")),
+		Postal: sync.OnceValues(func() (*places.Postal, error) { return places.OpenPostal(env.String("MD_POSTAL_CODES")) }),
 
 		TrustedIPs: strings.Split(env.String("MD_OBSERVABILITY_TRUSTED_IPS", "127.0.0.1,::1"), ","),
 		ProbeToken: env.String("MD_PROBE_TOKEN"),
@@ -407,6 +422,7 @@ func settings(env *config.Env) Settings {
 				Time: min(seconds(env, "MD_PDF_TIMEOUT_S", 300), ExportJob-30*time.Second), Memory: uint64(env.Int("MD_PDF_MEMORY_MB", 1024)) << 20, AtOnce: max(env.Int("MD_PDF_AT_ONCE", 2), 1),
 			},
 		},
+		Converter: strings.TrimRight(env.String("MD_CONVERTER_URL"), "/"),
 		Pictures: PictureSettings{
 			Directory: kept(env, "pictures"),
 			Age:       time.Duration(env.Int("MD_PICTURE_HOURS", 24)) * time.Hour,
@@ -455,6 +471,8 @@ func settings(env *config.Env) Settings {
 		},
 		Channels: env.Int("MD_NOTIFY_MAX_CHANNELS", 10),
 		Widgets:  env.Int("MD_MAIL_MAX_WIDGETS", 12),
+
+		WhatsAppDaily: env.Int("MD_WHATSAPP_DAILY", 200),
 		Insight: InsightSettings{
 			Limits: insight.Limits{
 				Change:    decimal(env, "MD_AI_DIGEST_POP_THRESHOLD", 0.25),
@@ -476,6 +494,7 @@ func settings(env *config.Env) Settings {
 			Tokens:   int64(env.Int("MD_AI_MAX_TOKENS", 1_000_000)),
 			Answer:   env.Int("MD_AI_MAX_OUTPUT_TOKENS", 16_384),
 			Turn:     seconds(env, "MD_AI_TURN_TIMEOUT", 600),
+			Slack:    strings.TrimRight(env.String("SLACK_URL", "https://slack.com/api"), "/"),
 			Studies: StudySettings{
 				Queries: max(1, env.Int("MD_AI_STUDY_MAX_QUERIES", 40)),
 				Tokens:  int64(max(1, env.Int("MD_AI_STUDY_MAX_TOKENS", 600_000))),
@@ -592,6 +611,7 @@ func sourceSettings(env *config.Env, database config.Database) sources.Settings 
 		Lake:               lakeRoot(env),
 		LakeSocket:         env.String("MD_LAKE_SOCKET"),
 		CopyRows:           max(copyRows(env), rollupRows(env)),
+		Documents:          env.Int("MD_MONGODB_MAX_DOCUMENTS", 200_000),
 		Export:             min(seconds(env, "MD_EXPORT_TIMEOUT_S", 540), ExportJob-30*time.Second),
 	}
 	if env.Bool("MD_DEMO_MODE", false) {

@@ -136,7 +136,9 @@ func ofAlert(alert *models.WidgetAlert, outcome *models.DeliveryOutcome, now tim
 			since = rested
 		}
 	}
-	if since.Before(now.Add(-grace)) {
+	// One that is looked at often always has a time that just came: the one before the grace counts.
+	due, err := alert.Schedule.V.Last(now.Add(-grace))
+	if err != nil || due.After(since) {
 		return Signal{Attention, "alert_overdue", signal.CheckedAt}
 	}
 

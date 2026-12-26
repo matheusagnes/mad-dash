@@ -303,16 +303,16 @@ the customers only put jobs in the queue, for the workers.
 | Command | Cadence | What it does |
 |---|---|---|
 | `mad-dash:send-subscriptions` | every 15 min | queues due dashboard digests (email, Slack, webhooks) |
-| `mad-dash:check-alerts` | every 15 min | queues due widget alert evaluations |
+| `mad-dash:check-alerts` | every minute | queues the alerts whose [frequency](notifications.md#when-the-number-is-looked-at) says that it is time |
 | `mad-dash:sync-accounts` | every minute | queues the tables of the [connected accounts](connected-accounts.md) that are due, and renews the connections about to end |
 | `mad-dash:make-tables` | every minute | goes on with the [generated tables](lake.md#tables-made-of-others) that wait for their turn |
-| `mad-dash:sync-schemas` | every 6 hours | queues one schema introspection per data source |
+| `mad-dash:sync-schemas --due` | every 15 min | queues a schema introspection for each data source whose [time has come](connectors.md#which-tables-are-shown-and-when-the-list-is-read): every 6 hours, or what its connection says. By hand and without `--due`, for all of them |
 | `mad-dash:warm-cache` | every 15 min | queues a cache warm-up for every published dashboard whose policy is `scheduled` and whose window has passed |
 | `mad-dash:materialize-datasets` | hourly | refreshes every dataset whose materialization schedule is due |
 | `mad-dash:refresh-rollups` | hourly | rebuilds every pre-aggregation whose schedule is due, and erases the stored tables that no pre-aggregation has |
 | `mad-dash:prune-usage` | daily | deletes `usage_events` and `dashboard_cache_stats` older than `MD_USAGE_RETENTION_DAYS` |
 | `mad-dash:prune-query-runs` | daily | deletes `query_runs` older than `MD_QUERY_RUN_RETENTION_DAYS` |
-| `mad-dash:prune-readings` | daily, 03:50 | deletes the history of the readings of the connected accounts, after as long as `query_runs` |
+| `mad-dash:prune-readings` | daily, 03:50 | deletes the history of the readings of the connected accounts, after as long as `query_runs`, and the connections of [links](accounts-api.md) that are over and that no account uses |
 | `mad-dash:prune-tables` | daily, 03:55 | deletes the history of the generated tables, after as long as `query_runs` |
 | `mad-dash:prune-agent-calls` | daily, 03:00 | deletes what each agent token called (`mcp_access_logs`) longer ago than `MD_MCP_LOG_RETENTION_DAYS` |
 | `mad-dash:prune-audit` | daily, 03:30 | deletes lines of the [audit trail](audit.md) older than `MD_AUDIT_RETENTION_DAYS` |
@@ -322,6 +322,7 @@ the customers only put jobs in the queue, for the workers.
 | `mad-dash:tidy-lakes` | daily, 04:00, with `MD_LAKE_SOCKET` | joins the small files of the lakes, and deletes old versions and what no copy needs |
 | `mad-dash:prune-pictures` | daily, 03:40 | deletes the pictures that no version of a [dashboard](brand-and-themes.md#pictures-in-a-dashboard) has, a day after they were sent |
 | `mad-dash:send-webhooks` | every minute | sends again the messages of [webhooks](webhooks.md) that did not arrive |
+| `mad-dash:tell-comments` | every minute | sends the emails about [comments](comments.md) that waited for the pause between two of them |
 | `mad-dash:prune-webhooks` | daily, 03:15 | deletes the messages of webhooks older than `MD_WEBHOOK_RETENTION_DAYS` |
 | `mad-dash:prune-trash` | daily, 03:20 | permanently deletes objects trashed longer ago than `MD_TRASH_RETENTION_DAYS` |
 
