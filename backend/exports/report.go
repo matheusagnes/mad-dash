@@ -197,14 +197,14 @@ func (m *making) report(ctx context.Context) (more bool, err error) {
 	case sheet.HTML:
 		to = &browsed{layout: layout, to: m.size}
 	default:
-		to = &flat{layout, sheet.NewWriter(m.size, sheet.Format(m.export.Format), m.export.Title, layout.reader)}
+		to = &flat{layout, m.begin(layout.reader)}
 	}
 	blank := false
 	steady := &steady[outline.Line]{cells: func(one outline.Line) []sheet.Cell { return one.Cells }, write: to.line}
 	more, err = m.card.Report(ctx, m.request, m.most(ctx), layout.reader, func(paged boards.Paged) error {
 		layout.Paged = paged
 
-		return to.begin()
+		return errors.Join(m.fits(paged.Headers), to.begin())
 	}, func(lines []outline.Line) error {
 		rows := 0
 		for _, one := range lines {
@@ -265,7 +265,7 @@ func bookOf(to sheet.Writer) book {
 	return found
 }
 
-// flat is for CSV and Excel, where the names of the groups and of the totals are rows too.
+// flat is for the files with only cells, where the names of the groups and of the totals are rows too.
 type flat struct {
 	*layout
 	to sheet.Writer

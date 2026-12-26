@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
-	_ "embed"
+	"embed"
 	"encoding/csv"
 	"os"
 	"path/filepath"
@@ -13,28 +13,22 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-// One row for each order, some of them not paid.
+// Nothing in them is of a real business or person.
 //
-//go:embed orders.csv
-var orders []byte
+//go:embed *.csv
+var files embed.FS
 
-// The balance is what is left after partial payments.
-//
-//go:embed receivables.csv
-var receivables []byte
-
-var tables = []struct {
-	create, insert string
-	rows           []byte
-}{
-	{
-		"CREATE TABLE orders (order_id TEXT PRIMARY KEY, order_date DATE, seller TEXT, channel TEXT, status TEXT, total NUMERIC)",
-		"INSERT INTO orders VALUES ", orders,
-	},
-	{
-		"CREATE TABLE receivables (invoice_id TEXT PRIMARY KEY, due_date DATE, customer TEXT, balance NUMERIC)",
-		"INSERT INTO receivables VALUES ", receivables,
-	},
+// tables have the columns of each file, whose first one is the key. An empty value is a null.
+var tables = []struct{ name, columns string }{
+	{"orders", "order_id TEXT PRIMARY KEY, order_date DATE, seller TEXT, channel TEXT, status TEXT, total NUMERIC"},
+	// The balance is what is left after partial payments.
+	{"receivables", "invoice_id TEXT PRIMARY KEY, due_date DATE, customer TEXT, balance NUMERIC"},
+	{"invoices", "invoice_id TEXT PRIMARY KEY, issue_date DATE, customer TEXT, category TEXT, status TEXT, amount NUMERIC"},
+	{"bills", "bill_id TEXT PRIMARY KEY, due_date DATE, supplier TEXT, category TEXT, balance NUMERIC"},
+	{"movements", "movement_id TEXT PRIMARY KEY, movement_date DATE, category TEXT, amount NUMERIC"},
+	{"jobs", "job_id TEXT PRIMARY KEY, job_date DATE, team TEXT, status TEXT, hours NUMERIC"},
+	{"tickets", "ticket_id TEXT PRIMARY KEY, opened_on DATE, topic TEXT, priority TEXT, status TEXT, hours_to_solve NUMERIC"},
+	{"people", "person_id TEXT PRIMARY KEY, hired_on DATE, department TEXT, status TEXT, salary NUMERIC"},
 }
 
 // Write makes a database of SQLite. Nobody finds half of one: it gets its name when it is
@@ -79,19 +73,25 @@ func filled(ctx context.Context, path string, fill func(context.Context, *sql.Tx
 
 func example(ctx context.Context, tx *sql.Tx) error {
 	for _, table := range tables {
-		if _, err := tx.ExecContext(ctx, table.create); err != nil {
+		if _, err := tx.ExecContext(ctx, "CREATE TABLE "+table.name+" ("+table.columns+")"); err != nil {
 			return err
 		}
-		rows, err := csv.NewReader(bytes.NewReader(table.rows)).ReadAll()
+		file, err := files.ReadFile(table.name + ".csv")
+		if err != nil {
+			return err
+		}
+		rows, err := csv.NewReader(bytes.NewReader(file)).ReadAll()
 		if err != nil {
 			return err
 		}
 		for _, row := range rows[1:] {
 			values := make([]any, len(row))
 			for i, value := range row {
-				values[i] = value
+				if value != "" {
+					values[i] = value
+				}
 			}
-			if _, err := tx.ExecContext(ctx, table.insert+"(?"+strings.Repeat(", ?", len(row)-1)+")", values...); err != nil {
+			if _, err := tx.ExecContext(ctx, "INSERT INTO "+table.name+" VALUES (?"+strings.Repeat(", ?", len(row)-1)+")", values...); err != nil {
 				return err
 			}
 		}

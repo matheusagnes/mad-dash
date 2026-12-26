@@ -59,7 +59,7 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
 - `explainer/`: the assistant of visitors, who only read the dashboard that they see.
 - `aikeys/`: the keys of the language models, of people and organizations, and what the
   ones of an organization are spent on.
-- `exports/`: the files with all the rows of a table, or with a whole dashboard, made in the
+- `exports/`: the files with all the rows of a table, the documents that templates make of them, or with a whole dashboard, made in the
   queue for one person or one public link, and the closed reports: the ones that were kept as
   they were. `prints/`: a dashboard on pages, as its reader
   sees it.
@@ -125,6 +125,8 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
   - `llm/`: talks to language models. Its errors have its own words, because a provider may
     repeat the key.
   - `outline/`: the rows of a table in groups, with the total of each one.
+  - `document/`: fills files of Word and sheets of labels. The file comes from outside: what is not in a
+    list of parts is refused.
   - `chart/`: the charts of the studio as SVG, from the code of the frontend itself
     (`frontend/src/server`). `paper/`: PDF files, with Typst. `font/`: the letters of both.
   - `lake/`: reads a table in parts, hides what is personal and talks to the engine of `../lake`.

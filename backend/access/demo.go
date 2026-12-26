@@ -54,7 +54,7 @@ var demoRoutes = []string{
 	"v1.metadata.show", "v1.metadata.tables", "v1.metadata.columns",
 	"v1.browse.datasources", "v1.browse.tables", "v1.browse.tables.preview", "v1.browse.tables.profile",
 	"v1.browse.models.store", "v1.browse.xray.store", "v1.browse.xray.show", "v1.browse.xray.destroy",
-	"v1.browse.business-kits.fields", "v1.browse.business-kits.preview", "v1.browse.business-kits.store",
+	"v1.browse.business-kits.fields", "v1.browse.business-kits.preview", "v1.browse.business-kits.store", "v1.browse.business-kits.example",
 }
 
 // What a visitor may leave behind.

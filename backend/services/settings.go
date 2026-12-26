@@ -86,6 +86,7 @@ type Settings struct {
 	RenderRows      int // MD_RENDER_ROWS
 	Exports         ExportSettings
 	Paper           PaperSettings
+	Converter       string // MD_CONVERTER_URL: a Gotenberg, or nothing
 	Charts          ChartSettings
 	Pictures        PictureSettings
 	Pivot           block.Limits  // MD_PIVOT_ROWS, MD_PIVOT_COLS, MD_PIVOT_CELLS
@@ -404,6 +405,7 @@ func settings(env *config.Env) Settings {
 				Time: min(seconds(env, "MD_PDF_TIMEOUT_S", 300), ExportJob-30*time.Second), Memory: uint64(env.Int("MD_PDF_MEMORY_MB", 1024)) << 20, AtOnce: max(env.Int("MD_PDF_AT_ONCE", 2), 1),
 			},
 		},
+		Converter: strings.TrimRight(env.String("MD_CONVERTER_URL"), "/"),
 		Pictures: PictureSettings{
 			Directory: kept(env, "pictures"),
 			Age:       time.Duration(env.Int("MD_PICTURE_HOURS", 24)) * time.Hour,
