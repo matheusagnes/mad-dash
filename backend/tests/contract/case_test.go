@@ -436,6 +436,9 @@ var downloads = regexp.MustCompile(`,"downloads":(true|false)`)
 // for the person to say what they thought of it.
 var asked = regexp.MustCompile(`"rating":null,|"assistantMonthly":null,|"agentTools":null,`)
 
+// logouts are where a provider of SAML tells that somebody left everywhere.
+var logouts = regexp.MustCompile(`\s*<md:SingleLogoutService [^>]*/>`)
+
 var finished = regexp.MustCompile(`("type":"finish"),"messageId":"[^"]+"`)
 
 // dates are how the labels, the headers and the columns with dates are written, which PHP
@@ -451,6 +454,7 @@ var curated = regexp.MustCompile(`"internal":false,"kind":null,|"library":false,
 // more are the lists that have grown.
 var more = strings.NewReplacer(
 	"trend, stages, pie, waterfall, heatmap, calendar, map_br, map_points, radar, treemap, sunburst, sankey, boxplot, gantt.", "trend, stages.",
+	"in:pt-BR,en,es,fr", "in:pt-BR,en,es",
 	"quantity, duration,", "quantity,", `"quantity","duration"`, `"quantity"`,
 	`"snippet","term","goal","letterhead","region"`, `"snippet"`, "snippet,term,goal,letterhead,region,", "snippet,",
 	"get_glossary,list_goals,get_goal_progress,get_dataset_usage,list_versions,restore_version,", "", "list_customers,compare_customers,", "", "list_metrics,", "", "search_records,", "",
@@ -460,7 +464,7 @@ var more = strings.NewReplacer(
 // added averages up in the total of a table.
 func alike(want, got string) (string, string) {
 	const said = `,"noSum":true`
-	for _, added := range []*regexp.Regexp{downloads, missing, pace, seal, asked} {
+	for _, added := range []*regexp.Regexp{downloads, missing, pace, seal, asked, logouts} {
 		got = added.ReplaceAllString(got, "")
 	}
 	got = finished.ReplaceAllString(owned.ReplaceAllString(more.Replace(got), ""), "$1")

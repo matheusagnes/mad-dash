@@ -339,7 +339,7 @@ func (w *Word) Write(to io.Writer, table Table, limit int64) error {
 		return err
 	}
 	archive := zip.NewWriter(to)
-	pictures := &pictures{names: map[[sha256.Size]byte]string{}}
+	pictures := &pictures{names: map[[sha256.Size]byte]string{}, taken: w.drawn()}
 	links := map[string]string{} // what to add to the relations of each part
 	out := &bounded{left: limit}
 	add := func(name string, write func()) error {
@@ -389,7 +389,7 @@ func (w *Word) Write(to io.Writer, table Table, limit int64) error {
 		}
 	}
 	for i, content := range pictures.contents {
-		if err := add("word/media/"+pictureName(i), func() { out.write(string(content)) }); err != nil {
+		if err := add("word/media/"+pictures.at(i), func() { out.write(string(content)) }); err != nil {
 			return err
 		}
 	}
@@ -434,15 +434,39 @@ func (b *bounded) write(text string) {
 type pictures struct {
 	contents [][]byte
 	names    map[[sha256.Size]byte]string
+	taken    int // how many the template came with, from having been filled before
 }
 
-func pictureName(i int) string { return "made" + strconv.Itoa(i+1) + ".png" }
+func (p *pictures) at(i int) string { return "made" + strconv.Itoa(p.taken+i+1) + ".png" }
+
+var drawnBefore = regexp.MustCompile(`(?i)made([0-9]{1,6})`)
+
+// drawn is the last number of a picture that is in the template. Somebody may use as a template what
+// was filled before, and two parts of the same name are a document that does not open.
+func (w *Word) drawn() int {
+	last := 0
+	look := func(text []byte) {
+		for _, found := range drawnBefore.FindAllSubmatch(text, -1) {
+			if number, err := strconv.Atoi(string(found[1])); err == nil {
+				last = max(last, number)
+			}
+		}
+	}
+	for _, one := range w.parts {
+		look([]byte(one.name))
+		if strings.HasSuffix(one.name, ".rels") {
+			look(one.content)
+		}
+	}
+
+	return last
+}
 
 func (p *pictures) name(content []byte) string {
 	sum := sha256.Sum256(content)
 	name, isKnown := p.names[sum]
 	if !isKnown {
-		name = pictureName(len(p.contents))
+		name = p.at(len(p.contents))
 		p.contents = append(p.contents, content)
 		p.names[sum] = name
 	}

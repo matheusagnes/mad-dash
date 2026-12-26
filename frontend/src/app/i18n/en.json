@@ -5620,7 +5620,8 @@
     "not_found": "Resource not found.",
     "notification": {
       "channel_invalid": "This channel configuration cannot work. Check the field reported below.",
-      "no_destination": "Choose at least one recipient or one channel."
+      "no_destination": "Choose at least one recipient or one channel.",
+      "service_failed": "The service did not answer as it should. Try again, and check the token and the account of the channel."
     },
     "invitation": {
       "invalid": "This invitation link is no longer valid.",
