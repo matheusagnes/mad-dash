@@ -42,7 +42,9 @@ export function OwnFrame({ code, ...props }: Props) {
   const { t } = useTranslation('own');
   const [run, setRun] = useState(0);
   const [stopped, setStopped] = useState<string | null>(null);
+  const [old, setOld] = useState(false);
   const key = `${run}:${code}`;
+  if (old) return <p className="own-stopped">{t('old')}</p>;
   if (stopped === key) {
     return (
       <div className="own-stopped" role="alert">
@@ -53,7 +55,15 @@ export function OwnFrame({ code, ...props }: Props) {
       </div>
     );
   }
-  return <Running key={key} code={code} {...props} onStop={() => setStopped(key)} />;
+  return (
+    <Running
+      key={key}
+      code={code}
+      {...props}
+      onStop={() => setStopped(key)}
+      onOld={() => setOld(true)}
+    />
+  );
 }
 
 function Running({
@@ -63,17 +73,18 @@ function Running({
   onFilter,
   onError,
   onStop,
-}: Props & { onStop: () => void }) {
+  onOld,
+}: Props & { onStop: () => void; onOld: () => void }) {
   const { i18n } = useTranslation();
   const frame = useRef<HTMLIFrameElement>(null);
   const port = useRef<MessagePort>(null);
   const [look, setLook] = useState(() => ({ theme: themeOf(), colors: frameColors() }));
   const language = i18n.language;
   const told = useMemo(() => ({ ...state, ...look, language }), [state, look, language]);
-  const now = useRef({ told, onFilter, onError, onStop });
+  const now = useRef({ told, onFilter, onError, onStop, onOld });
 
   useEffect(() => {
-    now.current = { told, onFilter, onError, onStop };
+    now.current = { told, onFilter, onError, onStop, onOld };
   });
 
   useEffect(() => {
@@ -123,6 +134,7 @@ function Running({
     port1.onmessage = ({ data }: MessageEvent<Record<string, unknown>>) => {
       const { onError: fail, onFilter: filter, onStop: stop } = now.current;
       frame.current?.dispatchEvent(new Event('md:alive'));
+      if (data?.old === true) return now.current.onOld();
       if (typeof data?.error === 'string') fail?.(data.error.slice(0, 500));
       if (typeof data?.filter !== 'string') return;
       changes = [...changes.filter((at) => at > Date.now() - CHANGES_IN), Date.now()];
