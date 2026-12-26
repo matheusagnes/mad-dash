@@ -90,7 +90,7 @@ func TestAReportGoesToATelegramChat(t *testing.T) {
 	refused(t, w.client.WithToken(bia.Token).PostJSON(channels+"/"+ulid+"/test", nil), http.StatusNotFound, "resource.not_found")
 
 	service.requests = nil
-	url := w.subscription(map[string]any{"summary": "Now {{Revenue}} <b>", "channels": []string{ulid}, "attachments": []string{"csv"}})
+	url := w.subscription(map[string]any{"summary": "Now {{Revenue · north}} <b>", "channels": []string{ulid}, "attachments": []string{"csv"}})
 	w.client.Travel(time.Hour)
 	w.run()
 	if len(service.requests) < 2 {
