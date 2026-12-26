@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/pdfcpu/pdfcpu/pkg/api"
+	"golang.org/x/image/font/gofont/gomono"
 )
 
 const evil = `<img src=x onerror=alert(1)> #strong[a] $x$ \\u{41}`
@@ -73,5 +74,37 @@ func TestABoard(t *testing.T) {
 	small.Bytes = 100
 	if _, err := press(t, small).Board(t.Context(), boardOf(3), &few); !errors.Is(err, ErrTooLarge) {
 		t.Errorf("too many bytes: %v", err)
+	}
+}
+
+func TestABoardOfABrand(t *testing.T) {
+	p := press(t, usual)
+	letters, err := p.Font(t.Context(), gomono.TTF)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if letters.Family != "Go Mono" {
+		t.Errorf("the program knows it as %q", letters.Family)
+	}
+	if _, err := p.Font(t.Context(), []byte("\x00\x01\x00\x00 no font")); !errors.Is(err, ErrFont) {
+		t.Errorf("a broken font: %v", err)
+	}
+
+	var plain, branded bytes.Buffer
+	board := boardOf(3)
+	if _, err := p.Board(t.Context(), board, &plain); err != nil {
+		t.Fatal(err)
+	}
+	drawing := []byte(`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="20"><rect width="400" height="20" fill="#0f766e"/></svg>`)
+	board.Brand = Brand{Font: letters, Logo: drawing, Accent: "#c2410c", Strong: "#9a3412"}
+	board.Files = map[string][]byte{"picture-1": drawing}
+	board.Sections = append(board.Sections, Section{Place: Place{Kind: Rows, Parts: []Place{
+		{Kind: Image, File: "picture-1", Title: evil, URL: "https://example.com", Width: 400}, {Kind: Image, File: "picture-1", Width: 9000},
+	}}})
+	if _, err := p.Board(t.Context(), board, &branded); err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(plain.Bytes(), []byte("GoMono")) || !bytes.Contains(branded.Bytes(), []byte("GoMono")) {
+		t.Error("the font is not the one of the brand")
 	}
 }
