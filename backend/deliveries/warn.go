@@ -40,7 +40,7 @@ func (t *try[M]) warn(ctx context.Context, saved *int64, what func() (name, path
 	if err != nil {
 		return ignoreMissing(err)
 	}
-	brand, err := appearance.Mail(ctx, tenant.Organization(ctx))
+	brand, err := appearance.Mail(ctx, tenant.Organization(ctx), nil)
 	if err != nil {
 		return err
 	}

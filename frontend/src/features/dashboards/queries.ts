@@ -40,6 +40,7 @@ export const dashboardKeys = {
 export const widgetKeys = {
   library: (search: string) => ['widgets', 'library', search] as const,
   named: (ulids: string) => ['widgets', 'named', ulids] as const,
+  own: (dashboard: string, search: string) => ['widgets', 'library', search, dashboard] as const,
   /**
    * `mode` is part of the key: the draft and the published render of the same
    * widget are DIFFERENT documents and must never share a cache entry.
@@ -309,6 +310,16 @@ export function useWidgetLibrary(search: string, enabled: boolean) {
   return useQuery({
     queryKey: widgetKeys.library(search),
     queryFn: () => dashboardsApi.widgets({ search: search || undefined }),
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+}
+
+/** The widgets that are only for one dashboard, which may have left its layout. */
+export function useOwnWidgets(dashboard: string, search: string, enabled: boolean) {
+  return useQuery({
+    queryKey: widgetKeys.own(dashboard, search),
+    queryFn: () => dashboardsApi.widgets({ search: search || undefined, dashboard }),
     placeholderData: keepPreviousData,
     enabled,
   });

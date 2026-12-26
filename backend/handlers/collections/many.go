@@ -40,16 +40,13 @@ func MoveMany(r *web.Request) *web.Response {
 			map[string]string{"field": "collectionUlid"}))
 	}
 	folder, confirmed := data.String("collectionUlid"), data.Bool("confirmAccess")
-	var widest *permissions.Opening
+	var opens *content.Opening
 	move := func(ctx context.Context, item *content.Subject) error {
 		err := moveOne(ctx, may, item, folder, confirmed)
 		// Somebody says yes once, to all that opens.
 		if failure, ok := errors.AsType[*api.Error](err); ok && failure.Code == api.AccessOpens {
-			opens, _ := failure.Details.(*permissions.Opening)
-			if widest == nil {
-				widest = &permissions.Opening{}
-			}
-			widest.Everybody, widest.People = widest.Everybody || opens.Everybody, max(widest.People, opens.People)
+			more, _ := failure.Details.(*content.Opening)
+			opens = opens.And(more)
 
 			return nil
 		}
@@ -57,13 +54,7 @@ func MoveMany(r *web.Request) *web.Response {
 		return err
 	}
 
-	return all(r, data, may, move, func() error {
-		if widest != nil {
-			return content.MustConfirm(widest)
-		}
-
-		return nil
-	})
+	return all(r, data, may, move, func() error { return content.MustConfirm(opens, confirmed) })
 }
 
 func moveOne(ctx context.Context, may *permissions.Permissions, item *content.Subject, folder string, confirmed bool) error {
@@ -81,16 +72,40 @@ func moveOne(ctx context.Context, may *permissions.Permissions, item *content.Su
 	if err := may.MustEditContent(item.Place); err != nil {
 		return err
 	}
-	move, err := content.Into(ctx, may, folder, item.Collection, confirmed)
+	move, err := content.Into(ctx, may, folder, item.Kind, item.ID, item.Collection)
 	if err != nil {
+		return err
+	}
+	if err := content.MustConfirm(move.Opens, confirmed); err != nil {
 		return err
 	}
 
 	return move.Write(ctx, audit.Subject{Kind: string(item.Kind), Ref: item.ULID, Name: item.Name}, func(ctx context.Context) error {
-		_, err := db.Table(string(item.Kind)+"s").WhereEq("organization_id", tenant.Organization(ctx).ID).WhereEq("id", item.ID).
-			Update(ctx, db.Values{"collection_id": move.To, "updated_at": date.Now(ctx)})
+		switch item.Kind {
+		case models.DashboardKind:
+			board, err := tenant.Query[models.Dashboard](ctx).WhereEq("id", item.ID).First(ctx)
+			if err != nil {
+				return err
+			}
+			edited := board
+			edited.CollectionID = move.To
 
-		return err
+			return boards.Save(ctx, &board, &edited)
+		case models.WidgetKind:
+			w, err := tenant.Query[models.Widget](ctx).WhereEq("id", item.ID).First(ctx)
+			if err != nil {
+				return err
+			}
+			if w.DashboardID != nil {
+				return boards.OnlyThere()
+			}
+
+			return model.Update(ctx, &w, db.Values{"collection_id": move.To})
+		default:
+			_, err := tenant.Query[models.Dataset](ctx).WhereEq("id", item.ID).Update(ctx, db.Values{"collection_id": move.To, "updated_at": date.Now(ctx)})
+
+			return err
+		}
 	})
 }
 
@@ -127,7 +142,7 @@ func trashOne(ctx context.Context, may *permissions.Permissions, item *content.S
 			return err
 		}
 
-		return model.Update(ctx, &board, db.Values{"deleted_at": date.Now(ctx), "deleted_by": tenant.Author(ctx)})
+		return boards.Delete(ctx, &board)
 	case models.WidgetKind:
 		w, err := tenant.Query[models.Widget](ctx).WhereEq("id", item.ID).First(ctx)
 		if err != nil {

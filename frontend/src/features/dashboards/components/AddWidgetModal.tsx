@@ -16,24 +16,29 @@ import {
 } from '@/shared/ui/dialog';
 import { Input } from '@/shared/ui/input';
 import { Skeleton } from '@/shared/ui/skeleton';
-import { useWidgetLibrary } from '../queries';
+import { useOwnWidgets, useWidgetLibrary } from '../queries';
 import type { LayoutItem } from '../types';
 
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  dashboard: string;
   layout: LayoutItem[];
   onAdd: (widgetUlids: string[]) => void;
 }
 
-export function AddWidgetModal({ open, onOpenChange, layout, onAdd }: Props) {
+export function AddWidgetModal({ open, onOpenChange, dashboard, layout, onAdd }: Props) {
   const { t } = useTranslation('dash');
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const query = useWidgetLibrary(search, open);
+  const own = useOwnWidgets(dashboard, search, open);
 
   const inLayout = new Set(layout.map((c) => c.widget));
-  const widgets = query.data ?? [];
+  const widgets = [
+    ...(own.data ?? []).map((widget) => ({ ...widget, own: true })),
+    ...(query.data ?? []).map((widget) => ({ ...widget, own: false })),
+  ];
 
   const toggle = (ulid: string) => {
     if (inLayout.has(ulid)) return;
@@ -102,6 +107,7 @@ export function AddWidgetModal({ open, onOpenChange, layout, onAdd }: Props) {
                 </span>
                 <span className="text-xs text-muted-foreground">
                   {w.kind}
+                  {w.own ? ` · ${t('modal.own')}` : ''}
                   {used ? ` · ${t('modal.inUse')}` : ''}
                 </span>
               </button>

@@ -24,6 +24,8 @@ type Collection struct {
 	// are gone.
 	PersonID   *int64 `json:"-"`
 	Restricted bool   `json:"-"`
+	// CustomerID is the one of the folder around it too. A folder that has one is restricted.
+	CustomerID *int64 `json:"-"`
 	// Official is for the folder with what the organization goes by. An administrator says so.
 	Official  bool       `json:"-"`
 	CreatedBy *int64     `json:"-"`

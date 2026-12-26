@@ -9,6 +9,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AccessSection } from '@/features/access/components/AccessSection';
+import { CustomerField } from '@/features/customers/CustomerField';
 import { useCurrentRole } from '@/features/organizations/queries';
 import { useErrorText } from '@/lib/error-text';
 import { Button } from '@/shared/ui/button';
@@ -34,11 +35,13 @@ const NAME_MAX = 120;
 function CollectionForm({
   collection,
   parent,
+  customer,
   onDone,
   onCreated,
 }: {
   collection: Collection | null;
   parent?: Collection;
+  customer: string;
   onDone: () => void;
   onCreated?: (collection: Collection) => void;
 }) {
@@ -47,6 +50,7 @@ function CollectionForm({
   const updateMutation = useUpdateCollection();
 
   const [name, setName] = useState(collection?.name ?? '');
+  const [customerUlid, setCustomerUlid] = useState(collection?.customer?.ulid ?? customer);
   const [color, setColor] = useState<CollectionColor>(collection?.color ?? 'blue');
   const [isOfficial, setOfficial] = useState(collection?.official ?? false);
   const { isAdmin } = useCurrentRole();
@@ -66,12 +70,24 @@ function CollectionForm({
     };
 
     if (collection) {
-      updateMutation.mutate({ ulid: collection.ulid, ...chosen }, { onSuccess: onDone, onError });
+      updateMutation.mutate(
+        {
+          ulid: collection.ulid,
+          ...chosen,
+          ...(customerUlid === (collection.customer?.ulid ?? '')
+            ? {}
+            : { customerUlid: customerUlid || null }),
+        },
+        { onSuccess: onDone, onError },
+      );
       return;
     }
 
     createMutation.mutate(
-      { ...chosen, ...(parent ? { parentUlid: parent.ulid } : {}) },
+      {
+        ...chosen,
+        ...(parent ? { parentUlid: parent.ulid } : customerUlid ? { customerUlid } : {}),
+      },
       {
         onSuccess: (created) => {
           onDone();
@@ -132,6 +148,16 @@ function CollectionForm({
           </span>
         </label>
       )}
+      {/* One inside of another is of the customer of that one. */}
+      {!parent && !collection?.parentUlid && !collection?.person && (
+        <CustomerField
+          value={customerUlid}
+          now={collection?.customer}
+          isNew={!collection}
+          disabled={pending}
+          onChange={setCustomerUlid}
+        />
+      )}
 
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onDone}>
@@ -150,6 +176,7 @@ export function CollectionDialog({
   onOpenChange,
   collection = null,
   parent,
+  customer = '',
   onCreated,
 }: {
   open: boolean;
@@ -158,6 +185,8 @@ export function CollectionDialog({
   collection?: Collection | null;
   /** The folder that a new one goes in. */
   parent?: Collection;
+  /** The customer that a new one begins with. */
+  customer?: string;
   onCreated?: (collection: Collection) => void;
 }) {
   const { t } = useTranslation('common');
@@ -180,6 +209,7 @@ export function CollectionDialog({
           key={collection?.ulid ?? 'new'}
           collection={collection}
           parent={parent}
+          customer={customer}
           onDone={() => onOpenChange(false)}
           onCreated={onCreated}
         />

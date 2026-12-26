@@ -13,6 +13,7 @@ import (
 	"app/api"
 	"app/audit"
 	"app/content"
+	"app/customers"
 	"app/input"
 	"app/models"
 	"app/permissions"
@@ -31,10 +32,11 @@ type summary struct {
 	ParentULID *string `json:"parentUlid"`
 	Official   bool    `json:"official"`
 	// Person is whose folder it is, for the ones that are of somebody.
-	Person    *person `json:"person,omitzero"`
-	Counts    counts  `json:"counts"`
-	CreatedAt *string `json:"createdAt"`
-	UpdatedAt *string `json:"updatedAt"`
+	Person    *person         `json:"person,omitzero"`
+	Customer  *customers.Name `json:"customer,omitzero"`
+	Counts    counts          `json:"counts"`
+	CreatedAt *string         `json:"createdAt"`
+	UpdatedAt *string         `json:"updatedAt"`
 	content.Marks
 }
 
@@ -92,12 +94,15 @@ func Store(r *web.Request) *web.Response {
 	if err := mustDeclare(r, data, false); err != nil {
 		return web.Fail(err)
 	}
+	var around *models.Collection
 	if ulid := data.String("parentUlid"); ulid != "" {
-		parent, err := may.Collection(r, ulid)
-		if err != nil {
+		if around, err = may.Collection(r, ulid); err != nil {
 			return web.Fail(err)
 		}
-		collection.ParentID = &parent.ID
+		collection.ParentID = &around.ID
+	}
+	if collection.CustomerID, err = customers.ChosenIn(r, data, around, nil, true); err != nil {
+		return web.Fail(err)
 	}
 	if err := create(r, &collection); err != nil {
 		return web.Fail(err)
@@ -120,11 +125,16 @@ func create(ctx context.Context, collection *models.Collection) error {
 				return err
 			}
 		}
+		customer := collection.CustomerID
+		collection.Restricted = collection.Restricted || customer != nil
 
 		return tenant.CreateWithSlug(ctx, "collections", collection.Name, "collection", func(ctx context.Context, slug string) error {
-			collection.Slug = slug
+			collection.Slug, collection.ID = slug, 0
+			if err := tenant.Create(ctx, collection); err != nil {
+				return err
+			}
 
-			return tenant.Create(ctx, collection)
+			return customers.Moved(ctx, models.CollectionSubject, collection.ID, audit.OfCollection(collection), nil, customer, db.Values{})
 		})
 	})
 }
@@ -186,6 +196,11 @@ func Update(r *web.Request) *web.Response {
 				return err
 			}
 		}
+		if data.Has(customers.Field) {
+			if err := ofCustomer(ctx, collection, data); err != nil {
+				return err
+			}
+		}
 
 		return model.Update(ctx, collection, changes)
 	})
@@ -208,19 +223,56 @@ func moveFolder(ctx context.Context, may *permissions.Permissions, collection *m
 	if err := tenant.Lock(ctx); err != nil {
 		return err
 	}
-	move, err := content.Into(ctx, may, parent, collection.ParentID, confirmed)
+	move, err := content.Into(ctx, may, parent, models.CollectionKind, collection.ID, collection.ParentID)
 	if err != nil {
 		return err
 	}
+	customer := collection.CustomerID // it is still theirs when it is in no other
 	if move.To != nil {
 		if err := permissions.MustFit(ctx, collection.ID, *move.To); err != nil {
 			return err
 		}
+		around, err := tenant.Query[models.Collection](ctx).WhereEq("id", *move.To).First(ctx)
+		if err != nil {
+			return err
+		}
+		customer = around.CustomerID
+	}
+	if err := content.MustConfirm(move.Opens, confirmed); err != nil {
+		return err
 	}
 
 	return move.Write(ctx, audit.OfCollection(collection), func(ctx context.Context) error {
+		if err := customers.Rehome(ctx, collection, customer); err != nil {
+			return err
+		}
+
 		return model.Update(ctx, collection, db.Values{"parent_id": move.To})
 	})
+}
+
+// ofCustomer changes whose a folder is, and the ones in it. It runs in a transaction.
+func ofCustomer(ctx context.Context, collection *models.Collection, data input.Data) error {
+	if collection.PersonID != nil {
+		return ofSomebody()
+	}
+	if err := tenant.Lock(ctx); err != nil {
+		return err
+	}
+	var around *models.Collection
+	if collection.ParentID != nil {
+		found, err := tenant.WithTrash[models.Collection](ctx).WhereEq("id", *collection.ParentID).First(ctx)
+		if err != nil {
+			return err
+		}
+		around = &found
+	}
+	customer, err := customers.ChosenIn(ctx, data, around, collection.CustomerID, false)
+	if err != nil {
+		return err
+	}
+
+	return customers.Rehome(ctx, collection, customer)
 }
 
 func ofSomebody() error {
@@ -283,6 +335,7 @@ func read(r *web.Request, name string) (input.Data, error) {
 		input.F("parentUlid", "sometimes|nullable|string|max:26"),
 		input.F("official", "sometimes|boolean"),
 		input.F("confirmAccess", "sometimes|boolean"),
+		input.F(customers.Field, "sometimes|nullable|string|max:26"),
 	)
 }
 
@@ -332,6 +385,15 @@ func summaries(ctx context.Context, may *permissions.Permissions, collections ..
 		return nil, err
 	}
 
+	of := make([]*int64, len(collections))
+	for i := range collections {
+		of[i] = collections[i].CustomerID
+	}
+	names, err := customers.Names(ctx, of)
+	if err != nil {
+		return nil, err
+	}
+
 	shown := make([]summary, len(collections))
 	for i := range collections {
 		c := &collections[i]
@@ -347,6 +409,9 @@ func summaries(ctx context.Context, may *permissions.Permissions, collections ..
 		}
 		if c.PersonID != nil {
 			shown[i].Person = people[*c.PersonID]
+		}
+		if c.CustomerID != nil {
+			shown[i].Customer = names[*c.CustomerID]
 		}
 	}
 

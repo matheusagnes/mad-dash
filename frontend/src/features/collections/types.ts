@@ -53,6 +53,8 @@ export interface Collection extends CollectionRef {
   official: boolean;
   /** Whose personal folder it is. */
   person?: { ulid: string; name: string; you: boolean } | null;
+  /** Whose it is, when it is of a customer. It is the one of the folder around it too. */
+  customer?: { ulid: string; name: string } | null;
   counts: CollectionCounts;
   createdAt: string | null;
   updatedAt: string | null;
@@ -68,6 +70,8 @@ export interface CollectionPayload {
   color?: CollectionColor | null;
   parentUlid?: string | null;
   official?: boolean;
+  /** Null is of no customer. */
+  customerUlid?: string | null;
 }
 
 /** What goes together to a folder or to the trash. */
@@ -79,8 +83,13 @@ export interface FiledItem {
 
 /** Who else sees something where it goes. */
 export interface Opening {
-  everybody: boolean;
+  everybody?: boolean;
+  /** Of the organization. */
   people: number;
+  /** Of customers. Without a name, of the ones that this member does not know of. */
+  customers?: { name?: string; people: number }[];
+  /** What the people of customers would read every row of. */
+  shared?: { dataSource: { name: string }; customer: { name: string } }[];
 }
 
 export interface Unused {

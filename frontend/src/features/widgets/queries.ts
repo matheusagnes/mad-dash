@@ -16,6 +16,7 @@ import { dashboardKeys } from '@/features/dashboards/queries';
 import { datasourcesApi } from '@/features/datasources/api';
 import { datasourceKeys } from '@/features/datasources/queries';
 import { widgetsApi } from './api';
+import { scopeUlid, type WidgetScope } from './lib/scope';
 import { hashString } from './lib/spec-hash';
 import type {
   SqlRunResult,
@@ -103,30 +104,20 @@ export function useDeleteWidget() {
 /**
  * Tier A preview. `queryHash` MUST be the (debounced) querySpecHash of `spec`
  * — the caller owns the debounce so undo/redo can hit the cache instantly.
- * The cache scope is the source of truth for the spec: dataSourceUlid for the
- * SQL kind, datasetUlid for the model and pivot kinds.
+ * The scope is what the spec is about: null while nobody chose it.
  */
 export function useWidgetPreview(input: {
   kind: WidgetKind;
-  dataSourceUlid?: string | null;
-  datasetUlid?: string | null;
+  scope: WidgetScope | null;
   spec: WidgetSpec;
   queryHash: string;
   enabled: boolean;
 }) {
-  const { kind, dataSourceUlid, datasetUlid, spec, queryHash, enabled } = input;
-  const scopeUlid = (kind === 'sql' ? dataSourceUlid : datasetUlid) ?? null;
+  const { kind, scope, spec, queryHash, enabled } = input;
   return useQuery({
-    queryKey: widgetKeys.preview(scopeUlid ?? '', queryHash),
-    queryFn: () =>
-      widgetsApi.preview({
-        ...(kind === 'sql'
-          ? { dataSourceUlid: scopeUlid as string }
-          : { datasetUlid: scopeUlid as string }),
-        kind,
-        spec,
-      }),
-    enabled: enabled && scopeUlid !== null,
+    queryKey: widgetKeys.preview(scopeUlid(scope), queryHash),
+    queryFn: () => widgetsApi.preview({ ...scope, kind, spec }),
+    enabled: enabled && scope !== null,
     placeholderData: keepPreviousData,
     staleTime: 5 * 60_000,
     gcTime: 30 * 60_000,

@@ -3,6 +3,7 @@ package widget
 import (
 	"maps"
 	"slices"
+	"strings"
 
 	"app/engine/expr"
 	"app/engine/model"
@@ -14,7 +15,7 @@ import (
 func (s *Spec) Refs() []string {
 	var refs []string
 	questions := s.Questions()
-	if len(questions) > 0 {
+	if len(questions) > 0 && questions[0].Source == nil {
 		refs = refsOf(questions[0])
 	}
 	if s.Goal != nil && s.Goal.Field != "" && !slices.Contains(refs, s.Goal.Field) {
@@ -29,7 +30,43 @@ func (s *Spec) Refs() []string {
 	return refs
 }
 
+// RefsTo are the names of a source that the joins of the spec use.
+func (s *Spec) RefsTo(source sqlgen.Source) []string {
+	var refs []string
+	add := func(name string) {
+		if !slices.Contains(refs, name) {
+			refs = append(refs, name)
+		}
+	}
+	for _, question := range s.Questions() {
+		for _, join := range question.Joins {
+			if join.Source != source {
+				continue
+			}
+			for _, name := range named(question) {
+				if field, ok := strings.CutPrefix(name, join.Name+sqlgen.JoinedBy); ok {
+					add(field)
+				}
+			}
+			for _, pair := range join.On {
+				if node, err := expr.Parse(pair.Right); err == nil {
+					for _, field := range expr.Fields(node) {
+						add(field)
+					}
+				}
+			}
+		}
+	}
+
+	return refs
+}
+
 func refsOf(question sqlgen.Question) []string {
+	return slices.DeleteFunc(named(question), func(name string) bool { return joins(question, name) })
+}
+
+// named are the names that a question uses and does not make, of its model and of its joins.
+func named(question sqlgen.Question) []string {
 	var refs []string
 	own := map[string]bool{"": true, model.AllRows: true} // what the question itself makes, and no name
 	for _, column := range question.Columns {
@@ -66,6 +103,13 @@ func refsOf(question sqlgen.Question) []string {
 			add(expr.Fields(node)...)
 		}
 	}
+	for _, join := range question.Joins {
+		for _, pair := range join.On {
+			if node, err := expr.Parse(pair.Left); err == nil {
+				add(expr.Fields(node)...)
+			}
+		}
+	}
 	for _, measure := range question.Measures {
 		add(measure.Field)
 		for _, filter := range measure.Filter {
@@ -79,6 +123,11 @@ func refsOf(question sqlgen.Question) []string {
 	}
 
 	return refs
+}
+
+// joins tells whether a name is of a field that some join of the question brings.
+func joins(question sqlgen.Question, name string) bool {
+	return slices.ContainsFunc(question.Joins, func(join sqlgen.Join) bool { return strings.HasPrefix(name, join.Name+sqlgen.JoinedBy) })
 }
 
 // opened are the fields that a click on a number leads to.
@@ -118,7 +167,7 @@ func (s *Spec) Columns() []string {
 // Segments are the names of the ones of the model that the spec filters by.
 func (s *Spec) Segments() []string {
 	questions := s.Questions()
-	if len(questions) == 0 {
+	if len(questions) == 0 || questions[0].Source != nil {
 		return nil
 	}
 	filters := slices.Clone(questions[0].Filters)

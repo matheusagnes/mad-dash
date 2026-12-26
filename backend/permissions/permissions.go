@@ -1,6 +1,10 @@
 // Package permissions tells what a member may do with the data sources and collections of
 // the organization. The role is the ceiling: a grant never gives an ability that the role
 // does not have. Administrators are above grants, which they manage.
+//
+// What is of a customer opens to the team of the customer and to its people, and to nobody else
+// without a grant. For the people of a customer everything is closed that nobody opened to them:
+// what is of another customer stays closed even with a grant.
 package permissions
 
 import (
@@ -35,9 +39,12 @@ type subject struct {
 // Permissions are the ones of a member.
 type Permissions struct {
 	role       models.Role
+	external   bool
 	restricted map[subject]bool
 	granted    map[subject]int
-	parents    map[int64]int64 // of the folders, zero for the ones that are in no other
+	// closed is above any grant.
+	closed  map[subject]bool
+	parents map[int64]int64 // of the folders, zero for the ones that are in no other
 }
 
 func Of(ctx context.Context) (*Permissions, error) {
@@ -46,7 +53,9 @@ func Of(ctx context.Context) (*Permissions, error) {
 
 // For are the permissions of another member of the organization.
 func For(ctx context.Context, user int64, role models.Role) (*Permissions, error) {
-	p := &Permissions{role: role, restricted: map[subject]bool{}, granted: map[subject]int{}, parents: map[int64]int64{}}
+	p := &Permissions{
+		role: role, restricted: map[subject]bool{}, granted: map[subject]int{}, closed: map[subject]bool{}, parents: map[int64]int64{},
+	}
 	if p.all() {
 		return p, nil
 	}
@@ -54,31 +63,56 @@ func For(ctx context.Context, user int64, role models.Role) (*Permissions, error
 	// What is in the trash counts: the models of a restricted source do not open to
 	// everybody because the source was deleted.
 	organization := tenant.Organization(ctx).ID
+	// In a list of one customer, the others of the person are closed as if they were not theirs.
+	one, only := "", []any{}
+	if customer := tenant.Customer(ctx); customer != 0 && user == tenant.UserID(ctx) {
+		one, only = "AND g.customer_id = ?", []any{customer}
+	}
+	values := append([]any{organization, user, organization, organization, organization, user}, only...)
+	values = append(values, organization, organization, user, organization, user, organization, user)
 	rows, err := db.Select[struct {
 		Kind       models.Subject
 		ID         int64
 		Permission string
 	}](ctx, `
-		SELECT 'datasource' AS kind, id, '' AS permission FROM data_sources
-			WHERE organization_id = ? AND restricted = true
-		UNION ALL SELECT 'collection', id, '' FROM collections
-			WHERE organization_id = ? AND restricted = true
-		UNION ALL SELECT 'collection', id, 'edit' FROM collections
-			WHERE organization_id = ? AND person_id = ?
+		WITH me AS (SELECT external FROM organization_user WHERE organization_id = ? AND user_id = ? AND external = true),
+		things AS (
+			SELECT 'datasource' AS kind, id, restricted, customer_id, deleted_at FROM data_sources WHERE organization_id = ?
+			UNION ALL SELECT 'collection', id, restricted, customer_id, deleted_at FROM collections WHERE organization_id = ?
+		),
+		mine AS (
+			SELECT g.customer_id, g.customer_part FROM access_groups g
+				JOIN access_group_members m ON m.organization_id = g.organization_id AND m.access_group_id = g.id
+				WHERE g.organization_id = ? AND m.user_id = ? AND g.customer_id IS NOT NULL `+one+`
+		)
+		SELECT '' AS kind, 0 AS id, 'external' AS permission FROM me
+		UNION ALL SELECT kind, id, 'restricted' FROM things
+			WHERE restricted = true OR customer_id IS NOT NULL OR kind = 'datasource' AND EXISTS (SELECT 1 FROM me)
+		UNION ALL SELECT kind, id, 'closed' FROM things
+			WHERE customer_id IN (SELECT id FROM customers WHERE organization_id = ? AND archived_at IS NOT NULL)
+				OR customer_id IS NOT NULL AND EXISTS (SELECT 1 FROM me) AND customer_id NOT IN (SELECT customer_id FROM mine)
+		UNION ALL SELECT t.kind, t.id, CASE WHEN mine.customer_part = 'team' THEN 'edit' ELSE 'view' END
+			FROM things t JOIN mine ON mine.customer_id = t.customer_id WHERE t.deleted_at IS NULL
+		UNION ALL SELECT 'collection', id, 'edit' FROM collections WHERE organization_id = ? AND person_id = ?
 		UNION ALL SELECT subject_type, subject_id, permission FROM access_grants
 			WHERE organization_id = ? AND user_id = ?
 		UNION ALL SELECT subject_type, subject_id, permission FROM group_access_grants g
 			JOIN access_group_members m ON m.organization_id = g.organization_id AND m.access_group_id = g.access_group_id
 			WHERE g.organization_id = ? AND m.user_id = ?`,
-		organization, organization, organization, user, organization, user, organization, user)
+		values...)
 	if err != nil {
 		return nil, err
 	}
 	for _, row := range rows {
 		of := subject{row.Kind, row.ID}
-		if row.Permission == "" {
+		switch row.Permission {
+		case "external":
+			p.external, p.role = true, models.Viewer
+		case "restricted":
 			p.restricted[of] = true
-		} else {
+		case "closed":
+			p.closed[of] = true
+		default:
 			p.granted[of] = max(p.granted[of], levels[row.Permission])
 		}
 	}
@@ -97,15 +131,22 @@ func For(ctx context.Context, user int64, role models.Role) (*Permissions, error
 func (p *Permissions) all() bool { return p.role.Includes(models.Admin) }
 
 // reaches tells whether the member has a level in the resource and in every folder that it is
-// in. A folder says less than the one around it, and never more.
+// in. A folder says less than the one around it, and never more. To the people of a customer
+// one of them was given, because nothing is open to them by itself.
 func (p *Permissions) reaches(kind models.Subject, id int64, level int) bool {
+	given := !p.external
 	for of := range p.within(kind, id) {
-		if p.restricted[of] && p.granted[of] < level {
+		switch {
+		case p.closed[of]:
+			return false
+		case p.granted[of] >= level:
+			given = true
+		case p.restricted[of]:
 			return false
 		}
 	}
 
-	return true
+	return given
 }
 
 // within gives the resource, and then the folders around it.
@@ -119,6 +160,9 @@ func (p *Permissions) within(kind models.Subject, id int64) iter.Seq[subject] {
 		}
 	}
 }
+
+// External tells whether they are of a customer, and not of the organization.
+func (p *Permissions) External() bool { return p.external }
 
 func (p *Permissions) See(kind models.Subject, id int64) bool {
 	return p.all() || p.reaches(kind, id, view)

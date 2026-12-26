@@ -20,6 +20,11 @@ type key struct{}
 
 // WithMembership returns the context of a member working in an organization.
 func WithMembership(ctx context.Context, membership *models.Membership) context.Context {
+	if membership.External && membership.Role != models.Viewer {
+		// Whatever was written down, people of the customers only read.
+		reader := *membership
+		reader.Role, membership = models.Viewer, &reader
+	}
 	if membership.Organization != nil {
 		ctx = log.With(ctx, "organization", membership.Organization.ULID)
 	}
@@ -55,6 +60,23 @@ func Today(ctx context.Context) (time.Time, error) {
 
 // Role is what the member may do in the current organization.
 func Role(ctx context.Context) models.Role { return membership(ctx).Role }
+
+// External tells whether the member is of a customer, and not of the organization.
+func External(ctx context.Context) bool { return membership(ctx).External }
+
+type customerKey struct{}
+
+// WithCustomer leaves only one of the customers of the member, for a list. It only takes away.
+func WithCustomer(ctx context.Context, customer int64) context.Context {
+	return context.WithValue(ctx, customerKey{}, customer)
+}
+
+// Customer is the one of WithCustomer, or 0.
+func Customer(ctx context.Context) int64 {
+	customer, _ := ctx.Value(customerKey{}).(int64)
+
+	return customer
+}
 
 // UserID is who the member is.
 func UserID(ctx context.Context) int64 { return membership(ctx).UserID }

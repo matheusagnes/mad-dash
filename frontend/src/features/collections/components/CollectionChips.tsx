@@ -7,6 +7,7 @@
  * the whole tree, with things of every kind.
  */
 import { FolderPlus, Lock, Pencil, Trash2 } from 'lucide-react';
+import { useOpenCustomer } from '@/features/customers/open-customer';
 import { useCurrentRole } from '@/features/organizations/queries';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -97,6 +98,7 @@ export function CollectionChips({
   const { t } = useTranslation('common');
   const { role, isAdmin } = useCurrentRole();
   const canEdit = role !== null && role !== 'viewer';
+  const { external } = useOpenCustomer();
   const { t: tHelp } = useTranslation('help');
   const collections = useCollections();
   const deleteMutation = useDeleteCollection();
@@ -121,11 +123,13 @@ export function CollectionChips({
         onClick={() => onChange(COLLECTION_FILTER_ALL)}
         label={t('collections.all')}
       />
-      <Chip
-        active={value === COLLECTION_FILTER_NONE}
-        onClick={() => onChange(COLLECTION_FILTER_NONE)}
-        label={t('collections.none')}
-      />
+      {!external && (
+        <Chip
+          active={value === COLLECTION_FILTER_NONE}
+          onClick={() => onChange(COLLECTION_FILTER_NONE)}
+          label={t('collections.none')}
+        />
+      )}
 
       {collections.isPending && <Skeleton className="h-6 w-24 rounded-full" />}
 
@@ -137,7 +141,11 @@ export function CollectionChips({
           color={collectionColorVar(collection.color)}
           label={(depth > 0 ? '› ' : '') + nameOf(collection, t)}
           count={collection.counts[kind]}
-          restrictedLabel={collection.restricted ? t('access.restrictedBadge') : undefined}
+          restrictedLabel={
+            collection.restricted && !external
+              ? (collection.customer?.name ?? t('access.restrictedBadge'))
+              : undefined
+          }
         />
       ))}
 

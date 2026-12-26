@@ -1,8 +1,11 @@
 package models
 
 import (
+	"slices"
+	"strings"
 	"time"
 
+	"go.laravel.com/db"
 	"go.laravel.com/model"
 
 	"app/api"
@@ -20,6 +23,7 @@ type APIKey struct {
 	CreatedBy      *int64
 	Prefix         string
 	Hash           string
+	Scopes         *db.JSON[[]string] // nil for all that the role may do
 	LastUsedAt     *time.Time
 	ExpiresAt      *time.Time
 	RevokedAt      *time.Time
@@ -34,18 +38,64 @@ func (APIKey) TableName() string { return "api_keys" }
 
 func (k *APIKey) SetOrganization(id int64) { k.OrganizationID = id }
 
+// The parts of the API that a key may be limited to. Package access has the routes of each.
+const (
+	DashboardsResource   = "dashboards"
+	WidgetsResource      = "widgets"
+	ModelsResource       = "models"
+	SourcesResource      = "sources"
+	ContentResource      = "content" // what is about every kind: collections, search, the trash
+	SharingResource      = "sharing"
+	FilesResource        = "files"
+	DeliveriesResource   = "deliveries"
+	WebhooksResource     = "webhooks"
+	OrganizationResource = "organization"
+	AssistantResource    = "assistant"
+	OperationResource    = "operation"
+)
+
+const (
+	ReadsScope  = ":read"
+	WritesScope = ":write"
+)
+
+// KeyScopes are what a key may be given, such as dashboards:read. Writing includes reading.
+var KeyScopes = scopesOf(
+	DashboardsResource, WidgetsResource, ModelsResource, SourcesResource, ContentResource, SharingResource, FilesResource,
+	DeliveriesResource, WebhooksResource, OrganizationResource, AssistantResource, OperationResource,
+)
+
+func scopesOf(resources ...string) []string {
+	var all []string
+	for _, resource := range resources {
+		all = append(all, resource+ReadsScope, resource+WritesScope)
+	}
+
+	return all
+}
+
+// MayUse tells whether the key of a request was given for a scope.
+func (u *User) MayUse(scope string) bool {
+	resource, reads := strings.CutSuffix(scope, ReadsScope)
+
+	return u.Scopes == nil || slices.Contains(u.Scopes, scope) || reads && slices.Contains(u.Scopes, resource+WritesScope)
+}
+
 // APIKeySummary is what the API shows of a key.
 type APIKeySummary struct {
 	ID int64 `json:"id"`
 	// Account is how the key is named where members are, such as in a group.
-	Account    string  `json:"account"`
-	Name       string  `json:"name"`
-	Role       Role    `json:"role"`
-	Prefix     string  `json:"prefix"`
-	LastUsedAt *string `json:"lastUsedAt"`
-	ExpiresAt  *string `json:"expiresAt"`
-	CreatedAt  *string `json:"createdAt"`
-	CreatedBy  *string `json:"createdBy"`
+	Account string `json:"account"`
+	Name    string `json:"name"`
+	Role    Role   `json:"role"`
+	// Scopes is null for a key that may do all that its role does.
+	Scopes     *[]string `json:"scopes"`
+	Prefix     string    `json:"prefix"`
+	LastUsedAt *string   `json:"lastUsedAt"`
+	Requests   int       `json:"requests"` // of the last 30 days
+	ExpiresAt  *string   `json:"expiresAt"`
+	CreatedAt  *string   `json:"createdAt"`
+	CreatedBy  *string   `json:"createdBy"`
 }
 
 // Summary needs the account and the creator loaded.
@@ -53,6 +103,9 @@ func (k *APIKey) Summary(role Role) APIKeySummary {
 	summary := APIKeySummary{
 		ID: k.ID, Account: k.User.ULID, Name: k.User.Name, Role: role, Prefix: k.Prefix,
 		LastUsedAt: api.Time(k.LastUsedAt), ExpiresAt: api.Time(k.ExpiresAt), CreatedAt: api.Time(&k.CreatedAt),
+	}
+	if k.Scopes != nil {
+		summary.Scopes = &k.Scopes.V
 	}
 	if k.Creator != nil {
 		summary.CreatedBy = &k.Creator.Name

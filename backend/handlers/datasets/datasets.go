@@ -137,7 +137,7 @@ func Update(r *web.Request) *web.Response {
 	if data.Has("description") {
 		edited.Description = data.StringOrNil("description")
 	}
-	move, err := content.Moved(r, may, data, dataset.CollectionID)
+	move, err := content.Moved(r, may, data, models.DatasetKind, dataset.ID, dataset.CollectionID)
 	if err != nil {
 		return web.Fail(err)
 	}

@@ -33,6 +33,7 @@ export class ApiError extends Error {
 }
 
 const REFUSALS: Record<string, string> = {
+  customer: 'refused.customers',
   column_hidden: 'refused.permission',
   summarized_twice: 'refused.summarizedTwice',
   row_scope_table_missing: 'refused.closed',
@@ -48,9 +49,19 @@ const REFUSALS: Record<string, string> = {
   circle: 'refused.circle',
   depth: 'refused.depth',
   personal_folder: 'refused.personalFolder',
+  source_missing: 'question.sourceMissing',
+  source_cycle: 'question.sourceCycle',
+  source_kind: 'question.sourceKind',
+  source_depth: 'question.sourceDepth',
+  source_private: 'question.sourcePrivate',
+  source_hidden: 'question.sourceHidden',
+  join_name: 'question.joinName',
+  join_types: 'question.joinTypes',
+  join_equality: 'question.joinEquality',
+  join_twice: 'question.joinTwice',
 };
 
-/** The text of an error in the `errors` namespace. The rules of data access have their own. */
+/** The text of an error in the `errors` namespace. Some reasons have their own. */
 export function errorKey(error: ApiError): string {
   const reason = error.details?.reason;
   return (typeof reason === 'string' && REFUSALS[reason]) || error.code;
@@ -65,6 +76,7 @@ type TokenGetter = () => string | null;
 
 let getToken: TokenGetter = () => null;
 let getOrganization: TokenGetter = () => null;
+let getCustomer: TokenGetter = () => null;
 
 /** Wired once by the session store; keeps http.ts free of store imports. */
 export function setTokenGetter(getter: TokenGetter): void {
@@ -75,14 +87,21 @@ export function setOrganizationGetter(getter: TokenGetter): void {
   getOrganization = getter;
 }
 
+/** The customer that a person of more than one has open. */
+export function setCustomerGetter(getter: TokenGetter): void {
+  getCustomer = getter;
+}
+
 /** Shared by JSON, downloads and streaming Studio requests. Never used by embed. */
 export function studioHeaders(): Record<string, string> {
   const token = getToken();
   const organization = getOrganization();
+  const customer = getCustomer();
   return token
     ? {
         Authorization: `Bearer ${token}`,
         ...(organization ? { 'X-Organization': organization } : {}),
+        ...(customer ? { 'X-Customer': customer } : {}),
       }
     : {};
 }

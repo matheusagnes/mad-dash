@@ -244,10 +244,10 @@ export const dashboardsApi = {
       .post<{ copies: Record<string, string> }>('/api/v1/widgets/copies', { widgets, ...how })
       .then((made) => made.copies),
 
-  /** Org widget library (AddWidgetModal). Paginated upstream; one page is
-   *  plenty for the M1 picker. */
+  /** Org widget library (AddWidgetModal), or with `dashboard` the widgets that are only for it.
+   *  Paginated upstream; one page is plenty for the M1 picker. */
   widgets: async (
-    params: { search?: string; kind?: string; ulids?: string } = {},
+    params: { search?: string; kind?: string; ulids?: string; dashboard?: string } = {},
   ): Promise<WidgetSummary[]> => {
     const envelope = await http<WidgetSummary[]>(
       `/api/v1/widgets${query({ ...params, perPage: 100 })}`,

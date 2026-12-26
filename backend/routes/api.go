@@ -17,6 +17,7 @@ import (
 	"app/handlers/caching"
 	"app/handlers/collections"
 	"app/handlers/connectors"
+	"app/handlers/customers"
 	"app/handlers/dashboards"
 	"app/handlers/datasets"
 	"app/handlers/datasources"
@@ -41,6 +42,8 @@ import (
 	"app/handlers/oauth"
 	"app/handlers/onboarding"
 	"app/handlers/organizations"
+	"app/handlers/questions"
+	"app/handlers/reference"
 	"app/handlers/rowpolicies"
 	"app/handlers/search"
 	"app/handlers/semanticcode"
@@ -52,6 +55,7 @@ import (
 	"app/handlers/trash"
 	"app/handlers/uploads"
 	"app/handlers/versions"
+	"app/handlers/webhooks"
 	"app/handlers/widgets"
 	"app/models"
 	"app/tokens"
@@ -62,6 +66,7 @@ func API(route *routing.Router, cfg *config.Config) {
 	route.Middleware(access.Channel{Name: models.StudioChannel}).Prefix("/v1").Name("v1.").Group(func(route *routing.Router) {
 		route.Get("/health", health.Show).Name("health")
 		route.Get("/ready", health.Ready).Name("health.ready")
+		route.Get("/openapi.json", reference.Show).Name("openapi")
 		watched := route.Middleware(health.Watched{})
 		watched.Get("/metrics", health.Metrics).Name("health.metrics")
 		watched.Get("/metrics/processes", health.Processes).Name("health.processes")
@@ -90,6 +95,7 @@ func API(route *routing.Router, cfg *config.Config) {
 		boards(member)
 		notices(member)
 		tokensOfAgents(member)
+		clients(member)
 		talks(signedIn, member)
 		identity(member.Middleware(access.Person{}, access.Role{Minimum: models.Admin}))
 
@@ -97,6 +103,25 @@ func API(route *routing.Router, cfg *config.Config) {
 		invite := route.Middleware(token, access.ThrottleInvitations{}, access.Demo{}, access.Organization{}, access.Person{}, access.Role{Minimum: models.Admin})
 		invite.Post("/organizations/current/invitations", invitations.Store).Name("organizations.invitations.store")
 		invite.Post("/organizations/current/invitations/{ulid}/resend", invitations.Resend).Name("organizations.invitations.resend")
+		invite.Post("/customers/{ulid}/people", invitations.StorePerson).Name("customers.people.store")
+	})
+}
+
+// clients holds the routes about the customers of the organization. Whoever works for one sees it,
+// and administrators change them.
+func clients(member *routing.Router) {
+	member.Prefix("/customers").Name("customers.").Group(func(route *routing.Router) {
+		admin := route.Middleware(access.Person{}, access.Role{Minimum: models.Admin})
+		route.Get("/", customers.Index).Name("index")
+		route.Get("/{ulid}", customers.Show).Name("show")
+		admin.Post("/", customers.Store).Name("store")
+		admin.Patch("/{ulid}", customers.Update).Name("update")
+		admin.Delete("/{ulid}", customers.Destroy).Name("destroy")
+		admin.Post("/{ulid}/archive", customers.Archive).Name("archive")
+		admin.Post("/{ulid}/reopen", customers.Reopen).Name("reopen")
+		admin.Post("/{ulid}/resume", customers.Resume).Name("resume")
+		admin.Put("/{ulid}/team", customers.UpdateTeam).Name("team")
+		admin.Delete("/{ulid}/people/{userUlid}", customers.DestroyPerson).Name("people.destroy")
 	})
 }
 
@@ -374,6 +399,10 @@ func boards(route *routing.Router) {
 		route.Delete("/{ulid}", exports.Destroy).Name("destroy")
 		route.Middleware(access.Role{Minimum: models.Editor}).Post("/{ulid}/close", exports.Close).Name("close")
 	})
+	route.Prefix("/questions").Name("questions.").Group(func(route *routing.Router) {
+		route.Get("/source", questions.Source).Name("source")
+		route.Get("/joins", questions.Joins).Name("joins")
+	})
 	route.Prefix("/widgets").Name("widgets.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Role{Minimum: models.Editor})
 		route.Get("/", widgets.Index).Name("index")
@@ -478,6 +507,19 @@ func notices(route *routing.Router) {
 		admin.Delete("/{channel}", notifications.DestroyChannel).Name("destroy")
 		route.Middleware(access.ThrottleConnectionTests{}, access.Role{Minimum: models.Admin}).
 			Post("/{channel}/test", notifications.TestChannel).Name("test")
+	})
+	// Its messages say what everybody does, so only administrators have them. A key may be one:
+	// the connectors of other products make a webhook by themselves.
+	route.Prefix("/webhooks").Name("webhooks.").Middleware(access.Role{Minimum: models.Admin}).Group(func(route *routing.Router) {
+		route.Get("/", webhooks.Index).Name("index")
+		route.Post("/", webhooks.Store).Name("store")
+		route.Get("/{ulid}", webhooks.Show).Name("show")
+		route.Patch("/{ulid}", webhooks.Update).Name("update")
+		route.Delete("/{ulid}", webhooks.Destroy).Name("destroy")
+		route.Post("/{ulid}/secret", webhooks.Renew).Name("secret")
+		route.Middleware(access.ThrottleConnectionTests{}).Post("/{ulid}/test", webhooks.Test).Name("test")
+		route.Get("/{ulid}/deliveries", webhooks.IndexDeliveries).Name("deliveries.index")
+		route.Middleware(access.ThrottleConnectionTests{}).Post("/{ulid}/deliveries/{delivery}/resend", webhooks.Resend).Name("deliveries.resend")
 	})
 	route.Prefix("/widgets/{widget}/alerts").Name("widgets.alerts.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Person{}, access.Role{Minimum: models.Editor})
@@ -622,6 +664,7 @@ func inside(route *routing.Router) {
 		people.Get("/current/api-keys", apikeys.Index).Name("api-keys.index")
 		people.Post("/current/api-keys", apikeys.Store).Name("api-keys.store")
 		people.Get("/current/api-keys/{id}/opened", apikeys.Opened).Name("api-keys.opened")
+		people.Get("/current/api-keys/{id}/usage", apikeys.Usage).Name("api-keys.usage")
 		people.Delete("/current/api-keys/{id}", apikeys.Destroy).Name("api-keys.destroy")
 
 		people.Get("/current/groups", groups.Index).Name("groups.index")

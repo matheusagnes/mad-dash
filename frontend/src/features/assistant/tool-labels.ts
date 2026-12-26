@@ -70,6 +70,7 @@ export const NAMED_TOOLS: ReadonlySet<string> = new Set([
   'render_widget',
   'delete_widget',
   // Dashboards
+  'list_customers',
   'list_dashboards',
   'get_dashboard',
   'create_dashboard',

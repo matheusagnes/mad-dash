@@ -33,33 +33,21 @@ import (
 // Define puts in the widget a spec that somebody sent, after checking that it can be asked
 // to the database. The model is nil for a SELECT of its own.
 func Define(ctx context.Context, w *models.Widget, kind string, written any, dataset *models.Dataset, source *models.DataSource) error {
-	spec, err := check(ctx, kind, written, dataset, source)
+	card, err := compose(ctx, w, kind, written, dataset, source)
 	if err != nil {
 		return err
 	}
-	stored, err := json.Marshal(spec)
+	stored, err := json.Marshal(card.Spec)
 	if err != nil {
 		return err
 	}
 	w.Kind, w.Spec, w.DataSourceID, w.DatasetID = kind, string(stored), source.ID, nil
-	if dataset != nil {
-		w.DatasetID = &dataset.ID
+	if card.Dataset != nil {
+		w.DatasetID = &card.Dataset.ID
 	}
 	w.SpecHash, err = hash(stored)
 
 	return err
-}
-
-func check(ctx context.Context, kind string, written any, dataset *models.Dataset, source *models.DataSource) (*widget.Spec, error) {
-	var m *sqlgen.Model
-	if dataset != nil {
-		var err error
-		if m, err = openFor(ctx, dataset, source); err != nil {
-			return nil, err
-		}
-	}
-
-	return widget.ParseFor(widget.Kind(kind), written, m, source.Engine)
 }
 
 // openFor opens a model for somebody who writes with it: the names that are hidden from them
@@ -90,6 +78,12 @@ func hash(stored []byte) (string, error) {
 	return ordered.Hash(value)
 }
 
+// OnlyThere refuses to file a widget that is only for one dashboard, and goes where it goes.
+func OnlyThere() error {
+	return api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "This widget is only for one dashboard, and goes where it goes.",
+		map[string]string{"field": "collectionUlid", "reason": "only_on_dashboard"})
+}
+
 // CreateWidget stores a new widget.
 func CreateWidget(ctx context.Context, w *models.Widget) error {
 	w.CreatedBy, w.OwnerID = tenant.Author(ctx), tenant.Author(ctx)
@@ -117,7 +111,8 @@ func saveWidget(ctx context.Context, w, edited *models.Widget, restored *int64) 
 	return db.Transaction(ctx, func(ctx context.Context) error {
 		if err := model.Update(ctx, w, db.Values{
 			"name": edited.Name, "description": edited.Description, "collection_id": edited.CollectionID, "owner_id": edited.OwnerID,
-			"kind": edited.Kind, "spec": edited.Spec, "spec_hash": edited.SpecHash,
+			"dashboard_id": edited.DashboardID,
+			"kind":         edited.Kind, "spec": edited.Spec, "spec_hash": edited.SpecHash,
 			"dataset_id": edited.DatasetID, "data_source_id": edited.DataSourceID,
 		}); err != nil || changes == nil {
 			return err

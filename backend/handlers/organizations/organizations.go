@@ -9,6 +9,7 @@ import (
 
 	"app/access"
 	"app/api"
+	"app/customers"
 	"app/engine/timezone"
 	"app/input"
 	"app/models"
@@ -19,7 +20,21 @@ import (
 var hexColor = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 
 func Show(r *web.Request) *web.Response {
-	return api.OK(tenant.Organization(r).Summary())
+	m, err := access.Memberships(r.User[models.User]()).WhereEq("organization_id", tenant.Organization(r).ID).First(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return door(r, &m)
+}
+
+func door(r *web.Request, m *models.Membership) *web.Response {
+	shown, _, err := customers.Door(r, m)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return api.OK(shown)
 }
 
 func Timezones(r *web.Request) *web.Response {
@@ -50,7 +65,7 @@ func Switch(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return api.OK(chosen.Organization.Summary())
+	return door(r, chosen)
 }
 
 // Update does not touch the answers that were kept: the time zone is part of what they are
