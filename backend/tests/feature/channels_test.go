@@ -1098,6 +1098,7 @@ func (m *market) agents(t *testing.T) {
 	folder, term := made("/api/v1/collections", map[string]any{"name": "Agents"}), made("/api/v1/glossary", map[string]any{"name": "Spot", "definition": "Where we sell."})
 	timeline := made("/api/v1/timelines", map[string]any{"name": "Agents"})
 	event := made("/api/v1/timelines/"+timeline+"/events", map[string]any{"title": "New store", "at": "2026-01-03"})
+	webhook := made(hooks, map[string]any{"name": "Agents", "url": "http://127.0.0.1:9/", "events": []string{"member.added"}})
 	condition := func(more map[string]any) map[string]any {
 		stdmaps.Copy(more, map[string]any{"metricPath": "revenue", "operator": "gt", "threshold": 1, "aggregation": "sum"})
 
@@ -1130,7 +1131,15 @@ func (m *market) agents(t *testing.T) {
 		"list_goals":              {{}},
 		"list_metrics":            {{}, {"search": "qx"}},
 		"search_records":          {{"q": "ern"}, {"q": "paper"}},
+		"get_goal":                {{"goalUlid": m.places["goal"]}},
 		"get_goal_progress":       {{"goalUlid": m.places["goal"]}},
+		"create_goal":             {{"datasetUlid": m.dataset, "name": "By an agent", "metric": "revenue", "field": "day"}},
+		"update_goal":             {{"goalUlid": m.places["goal"], "name": "Wanted"}},
+		"set_goal_values":         {{"goalUlid": m.places["goal"], "values": []any{}}},
+		"list_webhooks":           {{}},
+		"create_webhook":          {{"name": "By an agent", "url": "http://127.0.0.1:9/", "events": []string{"member.added"}}},
+		"update_webhook":          {{"webhookUlid": webhook, "enabled": false}},
+		"test_webhook":            {{"webhookUlid": webhook}},
 		"get_dataset_usage":       {{"datasetUlid": m.dataset}},
 		"list_versions":           {{"datasetUlid": m.dataset}, {"datasetUlid": m.dataset, "name": "qxpay"}, {"widgetUlid": m.cards["changed"]}},
 		"restore_version":         {{"datasetUlid": m.dataset, "version": 1}, {"widgetUlid": m.cards["persons"], "version": 1}},
@@ -1179,6 +1188,7 @@ func (m *market) agents(t *testing.T) {
 	silent := []string{
 		"delete_dashboard", "delete_dataset", "delete_widget", "revoke_public_link",
 		"delete_term", "delete_collection", "delete_event", "delete_alert", "delete_subscription",
+		"delete_goal", "delete_webhook",
 	}
 	heard := map[string]bool{}
 	for _, person := range m.people() {

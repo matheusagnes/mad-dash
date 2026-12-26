@@ -278,7 +278,7 @@ func (g *graph) document(root string) (*Document, error) {
 	for _, board := range oldest(g.boards, func(d *models.Dashboard) int64 { return d.ID }) {
 		draft := g.documents[board.ULID]
 		if g.inside {
-			document.themes[keys.boards[board.ULID]] = board.ThemeID
+			document.themes[keys.Boards[board.ULID]] = board.ThemeID
 		} else {
 			// A package is a text to read and compare, so the pictures stay.
 			draft.Layout.WithoutPictures()

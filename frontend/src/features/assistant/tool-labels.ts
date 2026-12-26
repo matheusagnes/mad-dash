@@ -62,7 +62,18 @@ export const NAMED_TOOLS: ReadonlySet<string> = new Set([
   'get_dataset_usage',
   'get_glossary',
   'list_goals',
+  'get_goal',
   'get_goal_progress',
+  'create_goal',
+  'update_goal',
+  'set_goal_values',
+  'delete_goal',
+  // Other systems
+  'list_webhooks',
+  'create_webhook',
+  'update_webhook',
+  'test_webhook',
+  'delete_webhook',
   // Widgets
   'list_widgets',
   'get_widget',

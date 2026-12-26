@@ -5515,6 +5515,46 @@
           "running": "Checking how the goal is doing…",
           "done": "Goal checked"
         },
+        "get_goal": {
+          "running": "Reading the goal…",
+          "done": "Goal read"
+        },
+        "create_goal": {
+          "running": "Creating the goal…",
+          "done": "Goal created"
+        },
+        "update_goal": {
+          "running": "Changing the goal…",
+          "done": "Goal changed"
+        },
+        "set_goal_values": {
+          "running": "Writing the numbers of the goal…",
+          "done": "Numbers of the goal written"
+        },
+        "delete_goal": {
+          "running": "Deleting the goal…",
+          "done": "Goal deleted"
+        },
+        "list_webhooks": {
+          "running": "Reading the webhooks…",
+          "done": "Webhooks read"
+        },
+        "create_webhook": {
+          "running": "Creating the webhook…",
+          "done": "Webhook created"
+        },
+        "update_webhook": {
+          "running": "Changing the webhook…",
+          "done": "Webhook changed"
+        },
+        "test_webhook": {
+          "running": "Testing the webhook…",
+          "done": "Webhook tested"
+        },
+        "delete_webhook": {
+          "running": "Deleting the webhook…",
+          "done": "Webhook deleted"
+        },
         "get_dataset_usage": {
           "running": "Checking what uses the model…",
           "done": "Use of the model checked"

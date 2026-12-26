@@ -16,6 +16,7 @@ export function PublicFullscreen({ widgetUlid }: { widgetUlid: string }) {
   return (
     <ResultFullscreen
       key={widgetUlid}
+      card={widgetUlid}
       namespace="pub"
       result={cell}
       dashboardName={dashboardName}
