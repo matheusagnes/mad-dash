@@ -37,6 +37,7 @@ export function TvPage() {
   if (dashboards.length === 0) {
     return (
       <main className="grid min-h-screen place-items-center">
+        <h1 className="sr-only">{t('title')}</h1>
         <EmptyState icon={MonitorPlay} title={t('nothing')} description={t('nothingHint')} />
       </main>
     );
@@ -156,7 +157,11 @@ function Screen({ ulid, isPaused, onPause, onTurn, place }: ScreenProps) {
         <h1 className="min-w-0 truncate text-lg font-bold">{dashboard?.name}</h1>
         {tab && <span className="min-w-0 truncate text-muted-foreground">{tab.title}</span>}
         <span className="flex-1" />
-        {place && <span className="whitespace-nowrap text-xs text-muted-foreground">{t('place', { ...place })}</span>}
+        {place && (
+          <span className="whitespace-nowrap text-xs text-muted-foreground">
+            {t('place', { ...place })}
+          </span>
+        )}
         {(place || doc.tabs.length > 1) && (
           <>
             {button(t('back'), <ChevronLeft aria-hidden className="h-4 w-4" />, back)}

@@ -379,6 +379,7 @@ export function DatasetBuilderPage() {
         </p>
       )}
       <header className="flex flex-col gap-4">
+        <h1 className="sr-only">{name || t('new')}</h1>
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="ghost" size="sm" asChild>
             <Link to="/models">
