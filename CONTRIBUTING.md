@@ -84,6 +84,7 @@ npm test                       # vitest
 npm run build                  # tsc -b + vite build (three entries)
 npm run test:e2e               # Playwright — needs the backend running & seeded (see below)
 npm run test:e2e:isolated      # Playwright — starts its own disposable backend (see below)
+npm run test:e2e:assistant     # Playwright — the chat, with the Go server alone and a scripted model
 ```
 
 End-to-end tests (`frontend/e2e/`) run against a live stack: backend on `:8000`,
