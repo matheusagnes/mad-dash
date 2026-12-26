@@ -27,7 +27,8 @@ import (
 // did not tell from the others.
 var places = regexp.MustCompile(`,"missing":\[[0-9,]+\]`)
 
-// plain is the format of a number that nobody chose one for, which PHP did not send.
+// plain is the format of a number that nobody chose one for, which PHP only sent when the
+// model had it.
 var plain = regexp.MustCompile(`,"format":\{"kind":"number"\}`)
 
 // dates are the formats of labels and columns with dates, which PHP left as the database
@@ -49,7 +50,7 @@ func TestEveryRecordedBlock(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		equal(t, jsontext.Value(dates.ReplaceAll(plain.ReplaceAll(places.ReplaceAll(marshal(t, asPHP(block)), nil), nil), nil)), c.Out)
+		equal(t, jsontext.Value(dates.ReplaceAll(plain.ReplaceAll(places.ReplaceAll(marshal(t, asPHP(block)), nil), nil), nil)), jsontext.Value(plain.ReplaceAll(c.Out, nil)))
 	})
 }
 
