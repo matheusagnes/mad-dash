@@ -5360,7 +5360,9 @@
       "page": "La page du service n’est pas un fichier. Utilisez l’adresse de publication ou de téléchargement.",
       "currency": "Cette connexion de données a déjà des comptes dans une autre devise. Placez celui-ci dans une nouvelle, pour que les montants ne soient pas additionnés.",
       "dashboard_hidden": "Il existe déjà un tableau de bord pour ce service, et vous n’y avez pas accès. Demandez à la personne qui s’occupe des tableaux de bord.",
-      "scope": "L’une des autorisations a été écartée sur la page du service. Reconnectez-vous et autorisez-les toutes."
+      "scope": "L’une des autorisations a été écartée sur la page du service. Reconnectez-vous et autorisez-les toutes.",
+      "link_over": "Ce lien ne fonctionne plus. Demandez-en un autre à la personne qui l’a envoyé.",
+      "link_full": "Ce lien a déjà connecté trop de comptes. Demandez-en un autre."
     },
     "question": {
       "sourceMissing": "Ce que lit cette question n’existe plus.",
@@ -8591,7 +8593,23 @@
     },
     "documentation": "Documentation du service",
     "sample": "Liste pour commencer",
-    "otherTable": "Autre"
+    "otherTable": "Autre",
+    "invited": {
+      "title": "Connecter vos comptes",
+      "who": "{{organization}} lira les données des comptes que vous choisissez ici. Rien n’y est publié ni modifié, et vous pouvez retirer l’accès dans le service lui-même quand vous le souhaitez.",
+      "choose": "Que voulez-vous connecter ?",
+      "another": "Connecter un autre compte",
+      "connected": "Comptes connectés",
+      "back": "Revenir",
+      "close": "C’est fait. Vous pouvez fermer cette page.",
+      "accounts": "Vous êtes connecté en tant que {{identity}}. Choisissez les comptes qui peuvent être lus.",
+      "again": "Choisir à nouveau",
+      "notReady": "{{organization}} n’a pas encore préparé ce service. Prévenez la personne qui vous a envoyé le lien.",
+      "over": "Ce lien ne fonctionne plus",
+      "overHint": "Il a expiré ou a été fermé. Demandez-en un autre à la personne qui l’a envoyé.",
+      "failed": "La page n’a pas pu être chargée",
+      "failedHint": "Vérifiez votre connexion et rouvrez le lien."
+    }
   },
   "webhooks": {
     "title": "Webhooks",
@@ -8619,6 +8637,7 @@
       "file_downloaded": "Fichier téléchargé",
       "subscription_sent": "Envoi programmé effectué",
       "alert_triggered": "Alerte déclenchée",
+      "account_connected": "Compte connecté",
       "member_added": "Personne arrivée",
       "member_removed": "Personne partie"
     },

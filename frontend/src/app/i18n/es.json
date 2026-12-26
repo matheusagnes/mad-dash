@@ -5360,7 +5360,9 @@
       "page": "La página del servicio no es un archivo. Use la dirección de publicación o de descarga.",
       "currency": "Esta conexión de datos ya tiene cuentas en otra moneda. Guarde esta en una nueva, para que los importes no se sumen.",
       "dashboard_hidden": "Ya existe un panel de este servicio y usted no tiene acceso a él. Pídalo a quien cuida de los paneles.",
-      "scope": "Uno de los permisos quedó sin marcar en la página del servicio. Conecte de nuevo y deje todos marcados."
+      "scope": "Uno de los permisos quedó sin marcar en la página del servicio. Conecte de nuevo y deje todos marcados.",
+      "link_over": "Este enlace ya no funciona. Pida otro a quien se lo envió.",
+      "link_full": "Este enlace ya conectó demasiadas cuentas. Pida otro."
     },
     "question": {
       "sourceMissing": "Lo que esta pregunta lee ya no existe.",
@@ -8591,7 +8593,23 @@
     },
     "documentation": "Documentación del servicio",
     "sample": "Lista para empezar",
-    "otherTable": "Otra"
+    "otherTable": "Otra",
+    "invited": {
+      "title": "Conectar sus cuentas",
+      "who": "{{organization}} va a leer los datos de las cuentas que usted elija aquí. No se publica ni se cambia nada en ellas, y puede retirar el acceso en el propio servicio cuando quiera.",
+      "choose": "¿Qué quiere conectar?",
+      "another": "Conectar otra cuenta",
+      "connected": "Cuentas conectadas",
+      "back": "Volver",
+      "close": "Todo listo. Ya puede cerrar esta página.",
+      "accounts": "Usted entró como {{identity}}. Elija las cuentas que se pueden leer.",
+      "again": "Elegir otra vez",
+      "notReady": "{{organization}} todavía no preparó este servicio. Avise a quien le envió el enlace.",
+      "over": "Este enlace ya no funciona",
+      "overHint": "Venció o fue cerrado. Pida otro a quien se lo envió.",
+      "failed": "La página no cargó",
+      "failedHint": "Revise su conexión y abra el enlace de nuevo."
+    }
   },
   "webhooks": {
     "title": "Webhooks",
@@ -8619,6 +8637,7 @@
       "file_downloaded": "Archivo descargado",
       "subscription_sent": "Suscripción enviada",
       "alert_triggered": "Saltó una alerta",
+      "account_connected": "Cuenta conectada",
       "member_added": "Entró una persona",
       "member_removed": "Salió una persona"
     },

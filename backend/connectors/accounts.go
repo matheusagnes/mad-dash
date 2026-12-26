@@ -24,6 +24,7 @@ import (
 	"app/services"
 	"app/tenant"
 	"app/uploads"
+	"app/webhooks"
 )
 
 // Rhythms are how often an account can be read, in hours. Some things are only known on the
@@ -48,6 +49,8 @@ type Adding struct {
 	Customer   *int64 // whose the new one is, or nil
 	Hours      int
 	Accounts   []Chosen
+	// ExternalID is who the accounts are of in another system, or empty.
+	ExternalID string
 }
 
 // Accounts are the ones whose data source the member may open. Rules of access hide them from
@@ -202,7 +205,7 @@ func Add(ctx context.Context, may *permissions.Permissions, connection *models.C
 		}
 		accounts = accounts[:0]
 		for i := range all {
-			account, err := write(ctx, source, connection, service, &all[i], adding.Hours)
+			account, err := write(ctx, source, connection, service, &all[i], adding)
 			if err != nil {
 				return err
 			}
@@ -333,13 +336,14 @@ func checkPersonal(table *connector.Table, names []string) error {
 	return nil
 }
 
-func write(ctx context.Context, source *models.DataSource, connection *models.ConnectorConnection, service connector.Connector, w *wanted, hours int) (*models.ConnectorAccount, error) {
+func write(ctx context.Context, source *models.DataSource, connection *models.ConnectorConnection, service connector.Connector, w *wanted, adding *Adding) (*models.ConnectorAccount, error) {
 	now := date.Now(ctx)
-	next := after(now, now, hours)
+	next := after(now, now, adding.Hours)
 	account := &models.ConnectorAccount{
 		ConnectorConnectionID: connection.ID, DataSourceID: source.ID, Connector: service.Spec().Name, Reference: w.account.ID,
 		Name: short(cmpOr(w.chosen.Name, w.account.Name, w.account.ID), 255), Currency: nullable(w.account.Currency), Timezone: nullable(w.account.Timezone),
-		Details: db.NewJSON(orEmpty(w.account.Details)), Options: db.NewJSON(orEmpty(w.chosen.Options)), EveryHours: hours, Enabled: true, NextAt: &next, CreatedBy: tenant.Author(ctx),
+		Details: db.NewJSON(orEmpty(w.account.Details)), Options: db.NewJSON(orEmpty(w.chosen.Options)), EveryHours: adding.Hours, Enabled: true, NextAt: &next, CreatedBy: tenant.Author(ctx),
+		ExternalID: nullable(adding.ExternalID),
 	}
 	if err := tenant.Create(ctx, account); err != nil {
 		return nil, err
@@ -365,6 +369,8 @@ func write(ctx context.Context, source *models.DataSource, connection *models.Co
 			return nil, err
 		}
 	}
+	webhooks.Emit(ctx, webhooks.AccountConnected, webhooks.Subject{Kind: "account", ULID: account.ULID, Name: account.Name, URL: webhooks.Page(ctx, "/connectors")},
+		map[string]any{"connector": account.Connector, "externalId": account.ExternalID})
 
 	return account, nil
 }

@@ -104,6 +104,8 @@ const (
 	ConnectorInUse                = "connector.in_use"
 	ConnectorDuplicate            = "connector.duplicate"
 	ConnectorCurrency             = "connector.currency"
+	ConnectorLinkOver             = "connector.link_over"
+	ConnectorLinkFull             = "connector.link_full"
 	ConnectorTableTaken           = "connector.table_taken"
 	ConnectorDashboardHidden      = "connector.dashboard_hidden"
 	ConnectorNotShelf             = "connector.not_shelf"

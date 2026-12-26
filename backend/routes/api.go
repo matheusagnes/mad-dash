@@ -211,7 +211,13 @@ func accountsOfOthers(route *routing.Router) {
 	calling.Post("/logins", connectors.StartLogin).Name("logins.store")
 	calling.Post("/logins/finish", connectors.FinishLogin).Name("logins.finish")
 
+	admin := route.Middleware(access.Role{Minimum: models.Admin}).Prefix("/links").Name("links.")
+	admin.Get("/", connectors.IndexLinks).Name("index")
+	admin.Post("/", connectors.StoreLink).Name("store")
+	admin.Delete("/{link}", connectors.DestroyLink).Name("destroy")
+
 	route.Get("/accounts", connectors.IndexAccounts).Name("accounts.index")
+	route.Middleware(access.ThrottleQueries{}).Get("/accounts/{account}/tables/{table}/rows", connectors.Rows).Name("accounts.rows")
 	route.Get("/accounts/{account}", connectors.ShowAccount).Name("accounts.show")
 	calling.Post("/accounts", connectors.StoreAccounts).Name("accounts.store")
 	editor.Patch("/accounts/{account}", connectors.UpdateAccount).Name("accounts.update")

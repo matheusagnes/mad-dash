@@ -5360,7 +5360,9 @@
       "page": "The page of the service is not a file. Use the address of publication or download.",
       "currency": "This data connection already has accounts in another currency. Keep this one in a new one, so the amounts are not added.",
       "dashboard_hidden": "There is a dashboard for this service already, and you have no access to it. Ask whoever takes care of the dashboards.",
-      "scope": "One of the permissions was left out at the page of the service. Connect again, and allow all of them."
+      "scope": "One of the permissions was left out at the page of the service. Connect again, and allow all of them.",
+      "link_over": "This link does not work any more. Ask whoever sent it for another one.",
+      "link_full": "This link connected too many accounts already. Ask for another one."
     },
     "question": {
       "sourceMissing": "What this question reads is not there any more.",
@@ -8591,7 +8593,23 @@
     },
     "documentation": "Documentation of the service",
     "sample": "List to begin from",
-    "otherTable": "Another one"
+    "otherTable": "Another one",
+    "invited": {
+      "title": "Connect your accounts",
+      "who": "{{organization}} will read the data of the accounts that you choose here. Nothing in them is published or changed, and you can take the access away at the service itself whenever you want.",
+      "choose": "What do you want to connect?",
+      "another": "Connect one more account",
+      "connected": "Connected accounts",
+      "back": "Go back",
+      "close": "All done. You can close this page.",
+      "accounts": "You signed in as {{identity}}. Choose the accounts that may be read.",
+      "again": "Choose again",
+      "notReady": "{{organization}} has not prepared this service yet. Tell whoever sent you the link.",
+      "over": "This link does not work any more",
+      "overHint": "It expired or was closed. Ask whoever sent it for another one.",
+      "failed": "The page did not load",
+      "failedHint": "Check your connection and open the link again."
+    }
   },
   "webhooks": {
     "title": "Webhooks",
@@ -8619,6 +8637,7 @@
       "file_downloaded": "File downloaded",
       "subscription_sent": "Subscription sent",
       "alert_triggered": "Alert went off",
+      "account_connected": "Account connected",
       "member_added": "Person joined",
       "member_removed": "Person left"
     },

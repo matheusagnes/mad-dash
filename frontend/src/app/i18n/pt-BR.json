@@ -5360,7 +5360,9 @@
       "page": "A página do serviço não é um arquivo. Use o endereço de publicação ou de download.",
       "currency": "Esta conexão de dados já tem contas em outra moeda. Guarde esta em uma nova, para os valores não se somarem.",
       "dashboard_hidden": "Já existe um painel deste serviço, e você não tem acesso a ele. Peça a quem cuida dos painéis.",
-      "scope": "Uma das permissões ficou desmarcada na página do serviço. Conecte de novo e deixe todas marcadas."
+      "scope": "Uma das permissões ficou desmarcada na página do serviço. Conecte de novo e deixe todas marcadas.",
+      "link_over": "Este link não funciona mais. Peça outro a quem o mandou.",
+      "link_full": "Este link já conectou contas demais. Peça outro."
     },
     "question": {
       "sourceMissing": "O que esta pergunta lê não existe mais.",
@@ -8591,7 +8593,23 @@
     },
     "documentation": "Documentação do serviço",
     "sample": "Lista para começar",
-    "otherTable": "Outra"
+    "otherTable": "Outra",
+    "invited": {
+      "title": "Conectar suas contas",
+      "who": "{{organization}} vai ler os dados das contas que você escolher aqui. Nada é publicado nem alterado nelas, e você pode retirar o acesso no próprio serviço quando quiser.",
+      "choose": "O que você quer conectar?",
+      "another": "Conectar mais uma conta",
+      "connected": "Contas conectadas",
+      "back": "Voltar",
+      "close": "Tudo certo. Você já pode fechar esta página.",
+      "accounts": "Você entrou como {{identity}}. Escolha as contas que podem ser lidas.",
+      "again": "Escolher outra vez",
+      "notReady": "Este serviço ainda não foi preparado por {{organization}}. Avise quem mandou o link.",
+      "over": "Este link não funciona mais",
+      "overHint": "Ele venceu ou foi encerrado. Peça outro a quem mandou este.",
+      "failed": "A página não carregou",
+      "failedHint": "Confira a sua conexão e abra o link de novo."
+    }
   },
   "webhooks": {
     "title": "Webhooks",
@@ -8619,6 +8637,7 @@
       "file_downloaded": "Arquivo baixado",
       "subscription_sent": "Assinatura enviada",
       "alert_triggered": "Alerta disparado",
+      "account_connected": "Conta conectada",
       "member_added": "Pessoa entrou",
       "member_removed": "Pessoa saiu"
     },

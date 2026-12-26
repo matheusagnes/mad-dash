@@ -4,6 +4,7 @@ import { AuthLayout } from '@/app/layouts/AuthLayout';
 import { RouteFallback } from '@/app/layouts/RouteFallback';
 import { StudioLayout } from '@/app/layouts/StudioLayout';
 import { RequireAuth } from '@/features/auth/RequireAuth';
+import { WithLinkOrMember } from '@/features/connectors/WithLinkOrMember';
 import { OrganizationGate } from '@/features/second-factor/OrganizationGate';
 import { RequireEditor } from '@/features/organizations/RequireEditor';
 
@@ -76,6 +77,13 @@ export const router = createBrowserRouter([
             .AcceptInvitationPage,
         }),
       },
+      {
+        // Somebody without an account here connects their accounts of other services.
+        path: '/connect-account/:token',
+        lazy: async () => ({
+          Component: (await import('@/features/connectors/InvitedPage')).InvitedPage,
+        }),
+      },
       { path: '/esqueci-senha', element: <Moved to="/forgot-password" /> },
       { path: '/redefinir-senha', element: <Moved to="/reset-password" /> },
       { path: '/convite/:token', element: <Moved to="/invitations" /> },
@@ -86,6 +94,35 @@ export const router = createBrowserRouter([
         lazy: async () => ({
           Component: (await import('@/features/auth/SsoCallbackPage')).SsoCallbackPage,
         }),
+      },
+    ],
+  },
+  {
+    // Where a service sends the browser back to. It is written in the app of each customer at
+    // that service, so it cannot change. Who comes back may be a member, or have a link.
+    path: '/connectors/callback',
+    element: <WithLinkOrMember />,
+    HydrateFallback: RouteFallback,
+    children: [
+      {
+        element: <RequireAuth />,
+        children: [
+          {
+            element: (
+              <OrganizationGate>
+                <AuthLayout />
+              </OrganizationGate>
+            ),
+            children: [
+              {
+                index: true,
+                lazy: async () => ({
+                  Component: (await import('@/features/connectors/CallbackPage')).CallbackPage,
+                }),
+              },
+            ],
+          },
+        ],
       },
     ],
   },
@@ -318,14 +355,6 @@ export const router = createBrowserRouter([
             path: '/connectors',
             lazy: async () => ({
               Component: (await import('@/features/connectors/AccountsPage')).AccountsPage,
-            }),
-          },
-          {
-            // Where a service sends the browser back to. It is written in the app of each
-            // customer at that service, so it cannot change.
-            path: '/connectors/callback',
-            lazy: async () => ({
-              Component: (await import('@/features/connectors/CallbackPage')).CallbackPage,
             }),
           },
           {
