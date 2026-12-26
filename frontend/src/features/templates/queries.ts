@@ -5,6 +5,7 @@ export const templateKeys = {
   all: ['templates'] as const,
   list: () => [...templateKeys.all, 'list'] as const,
   detail: (ulid: string) => [...templateKeys.all, 'detail', ulid] as const,
+  plan: (ulid: string, orders: CopyOrder[]) => ['template-plan', ulid, orders] as const,
 };
 
 export const useTemplates = () =>
@@ -30,7 +31,8 @@ export function useMakeCopies(ulid: string) {
   return useMutation({
     mutationFn: ({ orders, publish }: { orders: CopyOrder[]; publish: boolean }) =>
       templatesApi.apply(ulid, orders, publish),
-    // Also after a failure, because some may have been made. They are in every list.
-    onSettled: () => client.invalidateQueries(),
+    // Also after a failure, because some may have been made. They are in every list. The plan is over.
+    onSettled: () =>
+      client.invalidateQueries({ predicate: ({ queryKey }) => queryKey[0] !== 'template-plan' }),
   });
 }

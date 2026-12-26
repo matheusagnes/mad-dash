@@ -52,6 +52,8 @@ The **people of a customer** see less than any member:
 Somebody can be of more than one customer. They choose which one is open, and the lists, the logo and
 the color are the ones of it. Nobody is of the team and of the customer in the same organization.
 
+The same dashboard for each customer, with a copy of its own, is in [templates](templates.md).
+
 ### A connection that everybody shares
 
 When one database has the rows of all the customers:

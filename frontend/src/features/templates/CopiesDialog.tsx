@@ -31,11 +31,10 @@ export function CopiesDialog({
   const [publish, setPublish] = useState(true);
   const make = useMakeCopies(template.ulid);
   const plan = useQuery({
-    queryKey: [...templateKeys.detail(template.ulid), 'plan', orders],
+    queryKey: templateKeys.plan(template.ulid, orders),
     queryFn: () => templatesApi.plan(template.ulid, orders),
     staleTime: Number.POSITIVE_INFINITY,
     gcTime: 0,
-    enabled: make.isIdle, // everything is asked for again after making them, and this is over
   });
   const writes = (plan.data ?? []).filter(
     ({ status }) => status === 'created' || status === 'updated',
