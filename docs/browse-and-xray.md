@@ -28,8 +28,8 @@ session and writes the `query_runs` audit row.
 ### Where the table list comes from
 
 Listing tables never touches a customer database. `data_source_schemas` already
-holds the introspection that `mad-dash:sync-schemas` refreshes every six hours,
-but as one JSON blob per connection — fine to render a tree, useless to search:
+holds the introspection that `mad-dash:sync-schemas` refreshes, every six hours or
+when the connection says, but as one JSON blob per connection — fine to render a tree, useless to search:
 answering *"which table or column mentions `pedido`?"* over it means decoding
 every blob on every keystroke.
 

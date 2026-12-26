@@ -145,10 +145,11 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
   a throwaway server: each run leaves a template database behind.
 - `MD_TEST_POSTGRES`, `MD_TEST_MYSQL`, `MD_TEST_MARIADB`, `MD_TEST_CLICKHOUSE` and
   `MD_TEST_SQLSERVER`, or `MD_TEST_ORACLE`, `MD_TEST_ORACLE23`, `MD_TEST_FIREBIRD25`,
-  `MD_TEST_FIREBIRD` and `MD_TEST_FIREBIRD5`, each `scheme://user:password@host:port/database`, make
+  `MD_TEST_FIREBIRD`, `MD_TEST_FIREBIRD5`, `MD_TEST_REDSHIFT`, `MD_TEST_TRINO`,
+  `MD_TEST_SPARK` and `MD_TEST_MONGODB`, each `scheme://user:password@host:port/database`, make
   `go test ./engine/transport ./engine/sqltext ./engine/sqlgen` try those databases too.
-  SQLite needs none. CI has all but SQL Server. BigQuery and Snowflake are servers inside the
-  test.
+  SQLite needs none. CI has all but SQL Server. BigQuery, Snowflake, Athena, Databricks and
+  MotherDuck are servers inside the test.
 - `./typst.sh DIRECTORY` brings Typst, and `npm run build:charts` in `../frontend` the code of
   the charts. Without them their tests are skipped. `MD_TEST_TYPST=DIRECTORY/typst` and
   `MD_TEST_CHARTS=1` make them fail instead, as in CI.

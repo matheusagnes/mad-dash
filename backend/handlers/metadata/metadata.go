@@ -24,6 +24,7 @@ type columnOverride struct {
 	Hidden        bool                  `json:"hidden"`
 	SemanticType  *string               `json:"semanticType"`
 	FormatOptions *engine.FormatOptions `json:"formatOptions"`
+	ReadAs        *models.ReadAs        `json:"readAs,omitzero"`
 	FKTable       *string               `json:"fkTable"`
 	FKKeyColumn   *string               `json:"fkKeyColumn"`
 	FKLabelColumn *string               `json:"fkLabelColumn"`
@@ -55,7 +56,7 @@ func Show(r *web.Request) *web.Response {
 		columns[table] = map[string]columnOverride{}
 		for name, c := range all {
 			columns[table][name] = columnOverride{
-				c.DisplayName, c.Description, c.Hidden, c.SemanticType, c.Options(),
+				c.DisplayName, c.Description, c.Hidden, c.SemanticType, c.Options(), c.ReadAs(),
 				c.FKTable, c.FKKeyColumn, c.FKLabelColumn, api.Time(c.OrphanedAt),
 			}
 			if c.OrphanedAt != nil {
@@ -179,6 +180,7 @@ func Columns(r *web.Request) *web.Response {
 		Hidden              bool                  `json:"hidden"`
 		SemanticType        *string               `json:"semanticType"`
 		FormatOptions       *engine.FormatOptions `json:"formatOptions"`
+		ReadAs              *models.ReadAs        `json:"readAs,omitzero"`
 		FK                  *models.ForeignKey    `json:"fk"`
 		NotAdditive         bool                  `json:"notAdditive,omitzero"`
 	}
@@ -187,7 +189,7 @@ func Columns(r *web.Request) *web.Response {
 		said, of := known.Column(t.TableTitle, c.Name), meaning.Type(c.Type, c.Name)
 		shown[i] = column{
 			c.Name, c.Type, of, c.IsPrimary, c.IsForeign, engine.Meanings(of),
-			said.DisplayName, said.Description, said.Hidden, said.SemanticType, said.Options(), said.ForeignKey(), said.NotAdditive,
+			said.DisplayName, said.Description, said.Hidden, said.SemanticType, said.Options(), said.ReadAs(), said.ForeignKey(), said.NotAdditive,
 		}
 	}
 
@@ -250,6 +252,9 @@ func Update(r *web.Request) *web.Response {
 		input.F("columns.*.notAdditive", "sometimes|boolean"),
 		input.F("columns.*.semanticType", "sometimes|nullable|string|max:32"),
 		input.F("columns.*.formatOptions", "sometimes|nullable|array"),
+		input.F("columns.*.readAs", "sometimes|nullable|array"),
+		input.F("columns.*.readAs.type", "sometimes|nullable|string|max:16"),
+		input.F("columns.*.readAs.read", "sometimes|nullable|string|max:16"),
 		input.F("columns.*.fk", "sometimes|nullable|array"),
 		input.F("columns.*.fk.table", name),
 		input.F("columns.*.fk.keyColumn", name),

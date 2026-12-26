@@ -143,7 +143,9 @@
       "fkLabel": "Displayed column",
       "fkLabelPlaceholder": "name",
       "fkLabelFor": "Displayed column for {{column}}",
-      "fkHint": "Left empty, the target table's label column is used. With no label at all, the id is shown."
+      "fkHint": "Left empty, the target table's label column is used. With no label at all, the id is shown.",
+      "readAs": "Read as",
+      "readAsFor": "Read {{column}} as"
     },
     "preview": {
       "title": "Live preview",
@@ -2057,6 +2059,23 @@
     }
   },
   "connections": {
+    "tables": {
+      "section": "Tables: which to show and when to update the list",
+      "tablesOnly": "Show only these",
+      "tablesOnlyExample": "sales_*\ncustomers",
+      "tablesExcept": "Hide these",
+      "tablesExceptExample": "*_tmp\nlog_*",
+      "hint": "One name in each line. The * stands for any text. Empty shows all of them. This is for order, not for protection: whoever writes SQL still reads the hidden ones.",
+      "when": "When to read the list of tables again",
+      "manualHint": "No set time: the list is read when somebody opens the connection, at most once a day, or when they ask to update it."
+    },
+    "connectionString": {
+      "label": "Paste the connection string",
+      "hint": "Optional. It fills in the fields below and goes away: the string is neither kept nor sent.",
+      "fill": "Fill in",
+      "filled": "The fields are filled in. Check them before you save.",
+      "unknown": "This string could not be understood. Fill in the fields below."
+    },
     "title": "Connections",
     "subtitle": "Databases connected to your organization",
     "new": "New connection",
@@ -2190,7 +2209,20 @@
       "sslKey": "Client private key",
       "nameType": "Kind of name",
       "firebirdPath": "Path or alias of the database",
-      "charset": "Characters"
+      "charset": "Characters",
+      "addressType": "Kind of address",
+      "authDatabase": "Database of the user",
+      "catalog": "Catalog",
+      "region": "AWS region",
+      "workgroup": "Workgroup",
+      "results": "S3 folder for results",
+      "accessKey": "Access key ID",
+      "secretKey": "Secret access key",
+      "workspace": "Workspace address",
+      "sqlWarehouse": "SQL warehouse ID",
+      "clientId": "Client ID",
+      "token": "Token or secret",
+      "tls": "Use TLS"
     },
     "test": "Test connection",
     "testing": "Testing…",
@@ -2212,6 +2244,13 @@
       "snowflake": "Snowflake",
       "oracle": "Oracle",
       "firebird": "Firebird",
+      "redshift": "Amazon Redshift",
+      "trino": "Trino / Starburst",
+      "athena": "Amazon Athena",
+      "databricks": "Databricks",
+      "spark": "Apache Spark",
+      "mongodb": "MongoDB",
+      "motherduck": "MotherDuck",
       "lake": "Lake"
     },
     "status": {
@@ -2279,11 +2318,26 @@
       "oracleService": "Service name",
       "oracleSid": "SID",
       "nameTypeHint": "Old databases usually have a SID.",
+      "postgresSchemaHint": "Optional. Empty uses the default schema of the user, which is often public.",
       "oracleSchemaHint": "Who owns the tables. When blank, the schema of the user itself.",
       "firebirdPathHint": "As the Firebird server sees the file, or its alias in databases.conf (aliases.conf in 2.5).",
       "firebirdRoleHint": "Only if the right to read comes from a role. When blank, none.",
       "charsetAuto": "Automatic",
-      "charsetHint": "Automatic asks the database. Choose Windows-1252 if letters with accents look wrong."
+      "charsetHint": "Automatic asks the database. Choose Windows-1252 if letters with accents look wrong.",
+      "addressServer": "One server",
+      "addressTypeHint": "Choose mongodb+srv if the address you were given begins like that, as in MongoDB Atlas.",
+      "authDatabaseHint": "The database where the user was created. It is admin when blank.",
+      "trinoSchemaHint": "Where the tables are. When blank, the schema named default.",
+      "trinoOptionsHint": "Trino and Starburst are reached over HTTP, and only get a password with HTTPS. Turn it off only in a network that you trust, for a user without a password.",
+      "workgroupHint": "It limits how much data each query reads. Blank uses primary.",
+      "resultsHint": "Only needed when the workgroup has none.",
+      "athenaHint": "Athena charges for the data that each query reads. Set a limit per query in the workgroup. mad-dash only sends queries that read.",
+      "sqlWarehouseHint": "It is in the connection details of the warehouse, at the end of the HTTP path.",
+      "clientIdHint": "Only for a service principal. Blank means that the token is of a person.",
+      "databricksHint": "It needs Unity Catalog and a SQL warehouse, which starts when somebody asks. mad-dash only sends queries that read.",
+      "motherduckHint": "MotherDuck has no session that only reads. mad-dash undoes what a query writes and only sends SELECT, but prefer the token of a user that only reads.",
+      "motherduckTokenHint": "In Settings › Access Tokens, in MotherDuck.",
+      "sparkOptionsHint": "Without TLS, the user and the password cross the network unprotected. Use it only in a network that you trust or through an SSH tunnel."
     },
     "validation": {
       "nameRequired": "Enter a name",
@@ -2308,7 +2362,13 @@
       "ssl_key_misplaced": "There is a private key in the field of a certificate. It has a field of its own, where it is never shown again.",
       "ssl_key_missing": "Give the private key of the certificate.",
       "ssl_key_password": "This key has a password. Remove it from the key and send it again.",
-      "ssl_pair": "The client certificate and this key are not a pair in PEM format."
+      "ssl_pair": "The client certificate and this key are not a pair in PEM format.",
+      "regionRequired": "Type the region",
+      "accessKeyRequired": "Type the access key ID",
+      "secretRequired": "Type the secret access key",
+      "workspaceRequired": "Type the address of the workspace",
+      "warehouseRequired": "Type the ID of the SQL warehouse",
+      "tokenRequired": "Type the token"
     },
     "testHint": "Runs DNS, TCP, handshake and a trivial query against the database.",
     "testSteps": {
@@ -3519,6 +3579,33 @@
       "conditionsHint": "All the conditions have to be true.",
       "submitCreate": "Create segment",
       "submitSave": "Save segment"
+    },
+    "readings": {
+      "title": "How to read the values of this column",
+      "for": "How to read {{name}}",
+      "open": "JSON: open into fields…",
+      "notRead": "Not read: {{some}} of the first {{all}} values, such as {{example}}. They stay empty. If they are many, try another way.",
+      "epoch": "seconds since 1970",
+      "epoch_ms": "milliseconds since 1970",
+      "iso": "2026-12-31",
+      "dmy": "31/12/2026",
+      "mdy": "12/31/2026",
+      "ymd": "20261231",
+      "decimal_point": "1234.56",
+      "decimal_comma": "1.234,56"
+    },
+    "documents": {
+      "title": "Fields inside {{name}}",
+      "description": "Choose what is inside the JSON of this column. Each choice becomes a field of the model.",
+      "reading": "Reading some values of the column…",
+      "saveFirst": "Save the model to see which fields there are, or write the path of one.",
+      "empty": "No field was found in the values that were read. Write the path of one, if you know it.",
+      "path": "Path of the field",
+      "type": "Type of the field",
+      "pathHint": "For a field that is not in the list. A dot separates the levels.",
+      "pathWrong": "Write the names with a dot between them, like address.city. Up to 6 levels.",
+      "add": "Add fields",
+      "fields": "Fields inside the JSON"
     }
   },
   "builder": {
@@ -5354,7 +5441,8 @@
       "unknown_column": "A column of the query does not exist. Check the names.",
       "permission_denied": "The user of the connection may not read one of the tables.",
       "syntax_error": "The database did not understand the SQL. Check how it is written.",
-      "answer_too_large": "The answer is too large. Ask for fewer columns or rows."
+      "answer_too_large": "The answer is too large. Ask for fewer columns or rows.",
+      "too_many_documents": "The question reads more documents of MongoDB than this server allows. Read a view with fewer documents, or ask whoever runs the server to raise the limit."
     }
   },
   "assistant": {
@@ -6229,6 +6317,7 @@
       "permission_denied": "Permission denied",
       "syntax_error": "Syntax error",
       "answer_too_large": "Answer too large",
+      "too_many_documents": "Too many documents",
       "timeout": "Timed out"
     },
     "detail": {

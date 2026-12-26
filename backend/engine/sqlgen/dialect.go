@@ -22,12 +22,19 @@ const (
 	Snowflake  = "snowflake"
 	Oracle     = "oracle"
 	Firebird   = "firebird"
+	Redshift   = "redshift"
+	Trino      = "trino"
+	Athena     = "athena"
+	Databricks = "databricks"
+	Spark      = "spark"
+	MongoDB    = "mongodb"
+	MotherDuck = "motherduck"
 	Lake       = "lake" // DuckDB, with the copies that the product keeps
 )
 
 // Engines lists the databases a query can be written for.
 func Engines() []string {
-	return []string{MySQL, PostgreSQL, SQLite, SQLServer, ClickHouse, BigQuery, Snowflake, Oracle, Firebird, Lake}
+	return []string{MySQL, PostgreSQL, SQLite, SQLServer, ClickHouse, BigQuery, Snowflake, Oracle, Firebird, Redshift, Trino, Athena, Databricks, Spark, MongoDB, MotherDuck, Lake}
 }
 
 // dialect is how one database spells what the others spell differently. In the templates
@@ -98,6 +105,8 @@ type dialect struct {
 	bareAlias bool
 	// dayText writes a day as a text where a cast would add the time.
 	dayText string
+	// typedDates: a text next to a date is not read as one.
+	typedDates bool
 	// float is the type of those results among metrics, where a decimal would cut an average.
 	float string
 }
@@ -568,6 +577,126 @@ var dialects = map[string]*dialect{
 		truth:      []fragment{value(true), value(false)},
 		likeEscape: ` escape '\'`,
 	},
+	// It came from PostgreSQL 8, and has the functions for dates of SQL Server.
+	Redshift: {
+		name:      Redshift,
+		wildcards: likeWildcards,
+		quotes:    doubleQuotes,
+		escape:    strings.NewReplacer(`"`, `""`),
+		buckets: map[string]string{
+			"day":     "cast({0} as date)",
+			"week":    "cast(date_trunc('week', {0}) as date)",
+			"month":   "cast(date_trunc('month', {0}) as date)",
+			"quarter": "cast(date_trunc('quarter', {0}) as date)",
+			"year":    "cast(date_trunc('year', {0}) as date)",
+			"hour":    "cast(date_trunc('hour', {0}) as timestamp)",
+			DayOfWeek: "(mod(cast(extract(dow from {0}) as integer) + 6, 7) + 1)",
+		},
+		// A decimal without precision has no decimals, and a text without a size has 256 letters.
+		casts: map[string]string{"number": "cast({0} as decimal(38, 8))", "text": "cast({0} as varchar(65535))", "date": "cast({0} as date)"},
+		extract: map[string]string{
+			"second": "floor(extract(second from {0}))", "week": "extract(week from {0})",
+			"weekday": "(mod(cast(extract(dow from {0}) as integer) + 6, 7) + 1)",
+		},
+		diffs:    map[string]string{"": "datediff('{2}', cast({1} as date), cast({0} as date))"},
+		adds:     map[string]string{"": "cast(dateadd('{2}', cast({1} as integer), {0}) as date)"},
+		position: "strpos({0}, {1})",
+		functions: map[string]string{
+			"left": "left({0}, cast({1} as integer))", "right": "right({0}, cast({1} as integer))",
+			"log10": "case when {0} > 0 then log({0}) end",
+		},
+		// The average of whole numbers is one too.
+		aggregates: map[model.Aggregation]string{model.Avg: "avg(cast({0} as double precision))"},
+		divide:     "case when {1} = 0 then null else (cast({0} as double precision) / {1}) end",
+		modulo:     fmt.Sprintf(guardedModulo, "decimal(38, 8)"),
+		concat:     " || ",
+		like:       "like",
+		ignoreCase: "ilike",
+		placeNulls: true,
+	},
+	Spark: {
+		name:      Spark,
+		wildcards: likeWildcards,
+		quotes:    backticks,
+		escape:    strings.NewReplacer("`", "``"),
+		buckets: map[string]string{
+			"day":     "cast({0} as date)",
+			"week":    "cast(date_trunc('week', {0}) as date)",
+			"month":   "cast(date_trunc('month', {0}) as date)",
+			"quarter": "cast(date_trunc('quarter', {0}) as date)",
+			"year":    "cast(date_trunc('year', {0}) as date)",
+			"hour":    "date_trunc('hour', {0})",
+			DayOfWeek: "(weekday({0}) + 1)",
+		},
+		// The decimals of a product are the ones of its two numbers, and more than 38 are cut.
+		casts: map[string]string{"number": "cast({0} as double)", "text": "cast({0} as string)", "date": "cast({0} as date)"},
+		extract: map[string]string{
+			"second":  "second({0})", // the other one has the fractions
+			"weekday": "(weekday({0}) + 1)",
+		},
+		// timestampdiff counts whole months, and not the changes of month.
+		diffs:    map[string]string{"": "timestampdiff({2}, date_trunc('{2}', cast({1} as date)), date_trunc('{2}', cast({0} as date)))"},
+		adds:     map[string]string{"": "cast(timestampadd({2}, cast(round({1}) as int), {0}) as date)"},
+		position: "instr({0}, {1})",
+		// An average and a division have the decimals of their numbers, and few more.
+		aggregates: map[model.Aggregation]string{model.Avg: "avg(cast({0} as double))"},
+		quantile:   "percentile({0}, {1})",
+		divide:     "case when {1} = 0 then null else (cast({0} as double) / {1}) end",
+		modulo:     fmt.Sprintf(guardedModulo, "decimal(38, 8)"),
+		concat:     "concat(",
+		like:       "like",
+		ignoreCase: "ilike",
+		typedDates: true,
+		// A window without an order is refused, and any will do.
+		windowOrder: " order by null",
+	},
+	Trino: {
+		name:      Trino,
+		wildcards: likeWildcards,
+		quotes:    doubleQuotes,
+		escape:    strings.NewReplacer(`"`, `""`),
+		buckets: map[string]string{
+			"day":     "cast({0} as date)",
+			"week":    "cast(date_trunc('week', {0}) as date)",
+			"month":   "cast(date_trunc('month', {0}) as date)",
+			"quarter": "cast(date_trunc('quarter', {0}) as date)",
+			"year":    "cast(date_trunc('year', {0}) as date)",
+			"hour":    "cast(date_trunc('hour', {0}) as timestamp)",
+			DayOfWeek: "day_of_week({0})",
+		},
+		// The decimals of a product are the ones of its two numbers, and more than 38 are an error.
+		casts:   map[string]string{"number": "cast({0} as double)", "text": "cast({0} as varchar)", "date": "cast({0} as date)"},
+		extract: map[string]string{"weekday": "day_of_week({0})"},
+		// date_diff counts whole months, and not the changes of month.
+		diffs:    map[string]string{"": "date_diff('{2}', date_trunc('{2}', cast({1} as date)), date_trunc('{2}', cast({0} as date)))"},
+		adds:     map[string]string{"": "cast(date_add('{2}', cast(round({1}) as bigint), {0}) as date)"},
+		position: "strpos({0}, {1})",
+		functions: map[string]string{
+			"left": "substr({0}, 1, {1})", "right": "substr({0}, greatest(length({0}) - {1}, 0) + 1)",
+		},
+		// An average and a division have the decimals of their numbers, and are rounded to them.
+		aggregates: map[model.Aggregation]string{model.Avg: "avg(cast({0} as double))"},
+		divide:     "case when {1} = 0 then null else (cast({0} as double) / {1}) end",
+		modulo:     fmt.Sprintf(guardedModulo, "decimal(38, 8)"),
+		concat:     " || ",
+		like:       "like",
+		ignoreCase: "like",
+		lowered:    true,
+		likeEscape: ` escape '\'`,
+		placeNulls: true,
+		typedDates: true,
+	},
+}
+
+// These serve the SQL of the others: Trino, Spark, and the DuckDB of the lake.
+func init() {
+	dialects[MotherDuck] = dialects[Lake]
+	dialects[Athena], dialects[Databricks] = dialects[Trino], dialects[Spark]
+	// SQLite answers about the documents of MongoDB. Its moments are all in UTC, which in a file
+	// of SQLite nobody knows.
+	documents := *dialects[SQLite]
+	documents.name = MongoDB
+	dialects[MongoDB] = &documents
 }
 
 // oracleMonths moves the first day of the month, and then goes to the same day or to the last
@@ -630,6 +759,11 @@ func (d *dialect) concatenate(parts []fragment) fragment {
 		return format("{0}{1})", raw(d.concat), joinAll(parts, ", "))
 	}
 
+	if d.name == Trino { // it only joins texts
+		for i, part := range parts {
+			parts[i] = format(d.casts["text"], part)
+		}
+	}
 	whole := format("({0})", joinAll(parts, d.concat))
 	if !d.emptyText {
 		return whole
@@ -675,11 +809,11 @@ func (d *dialect) call(function string, args []fragment) fragment {
 // literal is a value written in an expression.
 func (d *dialect) literal(v any) fragment {
 	switch d.name {
-	case SQLite:
+	case SQLite, MongoDB:
 		if _, text := v.(string); !text {
 			return numeric(v)
 		}
-	case PostgreSQL:
+	case PostgreSQL, Redshift:
 		// The type of a mark comes from its surroundings, and in "case when … then ? end"
 		// there is nothing to tell: it would be a text, which cannot be summed.
 		switch n := v.(type) {
@@ -690,7 +824,7 @@ func (d *dialect) literal(v any) fragment {
 
 			return format("cast({0} as bigint)", value(v))
 		case float64:
-			return numeric(v)
+			return format(d.casts["number"], value(v))
 		}
 	}
 
@@ -700,10 +834,10 @@ func (d *dialect) literal(v any) fragment {
 // comparable is a value to compare with a number or a boolean.
 func (d *dialect) comparable(v any) fragment {
 	switch d.name {
-	case SQLite:
+	case SQLite, MongoDB:
 		// It compares texts with numbers by type, so 9 would come before "10".
 		return numeric(v)
-	case PostgreSQL:
+	case PostgreSQL, Redshift:
 		// The mark takes the type of the column, and an integer one refuses 10.5.
 		switch n := v.(type) {
 		case int64:
@@ -711,7 +845,7 @@ func (d *dialect) comparable(v any) fragment {
 				return format("cast({0} as bigint)", value(v))
 			}
 		case float64:
-			return numeric(v)
+			return format(d.casts["number"], value(v))
 		}
 	}
 
@@ -753,11 +887,19 @@ func (d *dialect) localTime(moment fragment, zone string, now time.Time) (fragme
 		return format("datetime(timestamp({0}), '{1}')", moment, raw(zone)), nil
 	case Snowflake:
 		return format("convert_timezone('UTC', '{1}', to_timestamp_ntz({0}))", moment, raw(zone)), nil
+	case Redshift:
+		return format("convert_timezone('UTC', '{1}', cast({0} as timestamp))", moment, raw(zone)), nil
+	case Trino:
+		return format("cast(cast({0} as timestamp with time zone) at time zone '{1}' as timestamp)", moment, raw(zone)), nil
+	case Spark:
+		return format("from_utc_timestamp({0}, '{1}')", moment, raw(zone)), nil
 	case Oracle:
 		// The session is in UTC, so that is what a moment without a zone is in.
-		return changesOfClocks(moment, "(cast(sys_extract_utc(cast({0} as timestamp with time zone)) as date) + ({1}) / 1440)", zone, now)
+		return changesOfClocks(moment, "(cast(sys_extract_utc(cast({0} as timestamp with time zone)) as date) + ({1}) / 1440)", "timestamp '?'", zone, now)
 	case Firebird:
-		return changesOfClocks(moment, "dateadd(minute, {1}, cast({0} as timestamp))", zone, now)
+		return changesOfClocks(moment, "dateadd(minute, {1}, cast({0} as timestamp))", "timestamp '?'", zone, now)
+	case MongoDB:
+		return changesOfClocks(moment, "datetime({0}, ({1}) || ' minutes')", "'?'", zone, now)
 	case Lake:
 		// Through the epoch it does not matter whether the column has a zone.
 		return format("timezone('{1}', to_timestamp(epoch({0})))", moment, raw(zone)), nil

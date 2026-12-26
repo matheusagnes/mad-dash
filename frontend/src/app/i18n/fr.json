@@ -143,7 +143,9 @@
       "fkLabel": "Colonne affichée",
       "fkLabelPlaceholder": "nom",
       "fkLabelFor": "Colonne affichée pour {{column}}",
-      "fkHint": "Si vide, la colonne de libellé de la table cible est utilisée. Sans aucun libellé, l’identifiant est affiché."
+      "fkHint": "Si vide, la colonne de libellé de la table cible est utilisée. Sans aucun libellé, l’identifiant est affiché.",
+      "readAs": "Lire comme",
+      "readAsFor": "Lire {{column}} comme"
     },
     "preview": {
       "title": "Aperçu en direct",
@@ -2057,6 +2059,23 @@
     }
   },
   "connections": {
+    "tables": {
+      "section": "Tables : lesquelles afficher et quand mettre la liste à jour",
+      "tablesOnly": "Afficher seulement celles-ci",
+      "tablesOnlyExample": "ventes_*\nclients",
+      "tablesExcept": "Masquer celles-ci",
+      "tablesExceptExample": "*_tmp\nlog_*",
+      "hint": "Un nom par ligne. L’astérisque (*) remplace n’importe quel texte. Vide, toutes sont affichées. C’est pour l’ordre, pas pour la protection : qui écrit du SQL lit encore les tables masquées.",
+      "when": "Quand relire la liste des tables",
+      "manualHint": "Sans heure fixe : la liste est lue quand quelqu’un ouvre la connexion, une fois par jour au plus, ou quand on demande de la mettre à jour."
+    },
+    "connectionString": {
+      "label": "Coller la chaîne de connexion",
+      "hint": "Facultatif. Elle remplit les champs ci-dessous puis disparaît : la chaîne n’est ni conservée ni envoyée.",
+      "fill": "Remplir",
+      "filled": "Les champs sont remplis. Vérifiez-les avant d’enregistrer.",
+      "unknown": "Cette chaîne n’a pas pu être comprise. Remplissez les champs ci-dessous."
+    },
     "title": "Connexions",
     "subtitle": "Bases de données connectées à votre organisation",
     "new": "Nouvelle connexion",
@@ -2190,7 +2209,20 @@
       "sslKey": "Clé privée du client",
       "nameType": "Type de nom",
       "firebirdPath": "Chemin ou alias de la base",
-      "charset": "Jeu de caractères"
+      "charset": "Jeu de caractères",
+      "addressType": "Type d’adresse",
+      "authDatabase": "Base de l’utilisateur",
+      "catalog": "Catalogue",
+      "region": "Région AWS",
+      "workgroup": "Groupe de travail",
+      "results": "Dossier S3 des résultats",
+      "accessKey": "ID de la clé d’accès",
+      "secretKey": "Clé d’accès secrète",
+      "workspace": "Adresse de l’espace de travail",
+      "sqlWarehouse": "ID du SQL warehouse",
+      "clientId": "ID client",
+      "token": "Jeton ou secret",
+      "tls": "Utiliser TLS"
     },
     "test": "Tester la connexion",
     "testing": "Test en cours…",
@@ -2212,6 +2244,13 @@
       "snowflake": "Snowflake",
       "oracle": "Oracle",
       "firebird": "Firebird",
+      "redshift": "Amazon Redshift",
+      "trino": "Trino / Starburst",
+      "athena": "Amazon Athena",
+      "databricks": "Databricks",
+      "spark": "Apache Spark",
+      "mongodb": "MongoDB",
+      "motherduck": "MotherDuck",
       "lake": "Lake"
     },
     "status": {
@@ -2279,11 +2318,26 @@
       "oracleService": "Service (service name)",
       "oracleSid": "SID",
       "nameTypeHint": "Les bases anciennes utilisent souvent un SID.",
+      "postgresSchemaHint": "Facultatif. Vide, c’est le schéma par défaut de l’utilisateur, souvent public.",
       "oracleSchemaHint": "À qui appartiennent les tables. Vide, c’est le schéma de l’utilisateur lui-même.",
       "firebirdPathHint": "Le fichier tel que le serveur Firebird le voit, ou son alias dans databases.conf (aliases.conf en 2.5).",
       "firebirdRoleHint": "Seulement si les droits de lecture viennent d’un rôle (ROLE). Vide, aucun.",
       "charsetAuto": "Automatique",
-      "charsetHint": "Automatique le demande à la base. Choisissez Windows-1252 si les accents sont remplacés par d’autres caractères."
+      "charsetHint": "Automatique le demande à la base. Choisissez Windows-1252 si les accents sont remplacés par d’autres caractères.",
+      "addressServer": "Un seul serveur",
+      "addressTypeHint": "Choisissez mongodb+srv si l’adresse que vous avez reçue commence ainsi, comme dans MongoDB Atlas.",
+      "authDatabaseHint": "La base où l’utilisateur a été créé. Vide, c’est admin.",
+      "trinoSchemaHint": "Là où se trouvent les tables. Vide, c’est le schéma nommé default.",
+      "trinoOptionsHint": "Trino et Starburst répondent en HTTP et ne reçoivent un mot de passe qu’avec HTTPS. Ne le désactivez que dans un réseau de confiance, pour un utilisateur sans mot de passe.",
+      "workgroupHint": "Il limite la quantité de données que chaque requête lit. Vide, c’est primary.",
+      "resultsHint": "Nécessaire seulement si le groupe de travail n’en a pas.",
+      "athenaHint": "Athena facture les données que chaque requête lit. Fixez une limite par requête dans le groupe de travail. mad-dash n’envoie que des requêtes de lecture.",
+      "sqlWarehouseHint": "Il est dans les détails de connexion du warehouse, à la fin du chemin HTTP.",
+      "clientIdHint": "Seulement pour un principal de service. Vide, le jeton est celui d’une personne.",
+      "databricksHint": "Il faut Unity Catalog et un SQL warehouse, qui démarre quand quelqu’un interroge. mad-dash n’envoie que des requêtes de lecture.",
+      "motherduckHint": "MotherDuck n’a pas de session en lecture seule. mad-dash annule ce qu’une requête écrit et n’envoie que des SELECT, mais préférez le jeton d’un utilisateur qui ne fait que lire.",
+      "motherduckTokenHint": "Dans Settings › Access Tokens, dans MotherDuck.",
+      "sparkOptionsHint": "Sans TLS, l’utilisateur et le mot de passe traversent le réseau sans protection. À n’utiliser que dans un réseau de confiance ou par un tunnel SSH."
     },
     "validation": {
       "nameRequired": "Saisissez un nom",
@@ -2308,7 +2362,13 @@
       "ssl_key_misplaced": "Il y a une clé privée dans le champ d’un certificat. Elle a son propre champ, où elle n’est plus jamais affichée.",
       "ssl_key_missing": "Indiquez la clé privée du certificat.",
       "ssl_key_password": "Cette clé a un mot de passe. Retirez-le de la clé et envoyez-la à nouveau.",
-      "ssl_pair": "Le certificat client et cette clé ne forment pas une paire au format PEM."
+      "ssl_pair": "Le certificat client et cette clé ne forment pas une paire au format PEM.",
+      "regionRequired": "Saisissez la région",
+      "accessKeyRequired": "Saisissez l’ID de la clé d’accès",
+      "secretRequired": "Saisissez la clé d’accès secrète",
+      "workspaceRequired": "Saisissez l’adresse de l’espace de travail",
+      "warehouseRequired": "Saisissez l’ID du SQL warehouse",
+      "tokenRequired": "Saisissez le jeton"
     },
     "testHint": "Exécute DNS, TCP, la négociation et une requête simple sur la base.",
     "testSteps": {
@@ -3519,6 +3579,33 @@
       "conditionsHint": "Toutes les conditions doivent être vraies.",
       "submitCreate": "Créer le segment",
       "submitSave": "Enregistrer le segment"
+    },
+    "readings": {
+      "title": "Comment lire les valeurs de cette colonne",
+      "for": "Comment lire {{name}}",
+      "open": "JSON : ouvrir en champs…",
+      "notRead": "Non lues : {{some}} des {{all}} premières valeurs, comme {{example}}. Elles restent vides. S’il y en a beaucoup, essayez une autre lecture.",
+      "epoch": "secondes depuis 1970",
+      "epoch_ms": "millisecondes depuis 1970",
+      "iso": "2026-12-31",
+      "dmy": "31/12/2026",
+      "mdy": "12/31/2026",
+      "ymd": "20261231",
+      "decimal_point": "1234.56",
+      "decimal_comma": "1.234,56"
+    },
+    "documents": {
+      "title": "Champs dans {{name}}",
+      "description": "Choisissez ce qui se trouve dans le JSON de cette colonne. Chaque choix devient un champ du modèle.",
+      "reading": "Lecture de quelques valeurs de la colonne…",
+      "saveFirst": "Enregistrez le modèle pour voir les champs disponibles, ou écrivez le chemin de l’un d’eux.",
+      "empty": "Aucun champ trouvé dans les valeurs lues. Écrivez le chemin de l’un d’eux, si vous le connaissez.",
+      "path": "Chemin du champ",
+      "type": "Type du champ",
+      "pathHint": "Pour un champ qui n’est pas dans la liste. Un point sépare les niveaux.",
+      "pathWrong": "Écrivez les noms séparés par un point, comme adresse.ville. 6 niveaux au plus.",
+      "add": "Ajouter les champs",
+      "fields": "Champs dans le JSON"
     }
   },
   "builder": {
@@ -5354,7 +5441,8 @@
       "unknown_column": "Une colonne de la requête n’existe pas. Vérifiez les noms.",
       "permission_denied": "L’utilisateur de la connexion n’a pas le droit de lire l’une des tables.",
       "syntax_error": "La base de données n’a pas compris le SQL. Vérifiez son écriture.",
-      "answer_too_large": "La réponse est trop volumineuse. Demandez moins de colonnes ou de lignes."
+      "answer_too_large": "La réponse est trop volumineuse. Demandez moins de colonnes ou de lignes.",
+      "too_many_documents": "La question lit plus de documents de MongoDB que ce serveur ne le permet. Lisez une vue avec moins de documents, ou demandez à qui gère le serveur d’augmenter la limite."
     }
   },
   "assistant": {
@@ -6229,6 +6317,7 @@
       "permission_denied": "Accès refusé",
       "syntax_error": "Erreur de syntaxe",
       "answer_too_large": "Réponse trop volumineuse",
+      "too_many_documents": "Trop de documents",
       "timeout": "Délai dépassé"
     },
     "detail": {

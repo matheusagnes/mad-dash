@@ -20,6 +20,7 @@
 import { ChevronRight, Loader2, RotateCcw, Save } from 'lucide-react';
 import { Fragment, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ReadingOptions, readAsOf } from '@/features/datasets/components/ReadingControls';
 import { NativeSelect } from '@/features/datasets/components/NativeSelect';
 import { errorText } from '@/lib/error-text';
 import { cn } from '@/lib/cn';
@@ -50,6 +51,8 @@ interface ColumnDraft {
   currency: Currency | '';
   decimals: string;
   compact: boolean;
+  /** `type|read`, or nothing for the type of the column. */
+  readAs: string;
   fkTable: string;
   fkKeyColumn: string;
   fkLabelColumn: string;
@@ -70,6 +73,7 @@ const EMPTY_COLUMN_DRAFT: ColumnDraft = {
   currency: '',
   decimals: '',
   compact: false,
+  readAs: '',
   fkTable: '',
   fkKeyColumn: '',
   fkLabelColumn: '',
@@ -84,6 +88,7 @@ function columnDraftOf(row: MetadataColumnRow): ColumnDraft {
     currency: row.formatOptions?.currency ?? '',
     decimals: row.formatOptions?.decimals === undefined ? '' : String(row.formatOptions.decimals),
     compact: row.formatOptions?.compact ?? false,
+    readAs: row.readAs ? `${row.readAs.type}|${row.readAs.read}` : '',
     fkTable: row.fk?.table ?? '',
     fkKeyColumn: row.fk?.keyColumn ?? '',
     fkLabelColumn: row.fk?.labelColumn ?? '',
@@ -119,6 +124,7 @@ function columnPatch(column: string, draft: ColumnDraft): ColumnPatch {
     hidden: draft.hidden,
     semanticType: draft.semanticType === '' ? null : draft.semanticType,
     formatOptions: Object.keys(formatOptions).length > 0 ? formatOptions : null,
+    readAs: readAsOf(draft.readAs),
     fk:
       draft.fkTable !== '' && draft.fkKeyColumn !== ''
         ? {
@@ -454,7 +460,7 @@ export function TableMetadataEditor({ ulid, table }: { ulid: string; table: stri
                       <div className="flex items-center gap-1">
                         <NativeSelect
                           value={draft.semanticType}
-                          disabled={row.semanticTypeOptions.length === 0}
+                          disabled={row.semanticTypeOptions.length === 0 || draft.readAs !== ''}
                           aria-label={t('columns.semanticTypeFor', { column: row.name })}
                           className="h-8"
                           onChange={(event) => {
@@ -535,6 +541,31 @@ export function TableMetadataEditor({ ulid, table }: { ulid: string; table: stri
                               }
                             />
                           </label>
+
+                          {(row.type === 'string' || row.type === 'number') && (
+                            <label className="flex flex-col gap-1 sm:col-span-2">
+                              <span className="text-[11px] font-medium text-foreground">
+                                {t('columns.readAs')}
+                              </span>
+                              <NativeSelect
+                                value={draft.readAs}
+                                className="h-8"
+                                aria-label={t('columns.readAsFor', { column: row.name })}
+                                onChange={(event) =>
+                                  patch(row.name, {
+                                    readAs: event.target.value,
+                                    // What it means was chosen for the other type.
+                                    ...(event.target.value === ''
+                                      ? {}
+                                      : { semanticType: '', currency: '' }),
+                                  })
+                                }
+                              >
+                                <option value="">{t(`models:types.${row.type}`)}</option>
+                                <ReadingOptions native={row.type} />
+                              </NativeSelect>
+                            </label>
+                          )}
 
                           <label className="flex flex-col gap-1">
                             <span className="text-[11px] font-medium text-foreground">
