@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"app/models"
 	"app/tests"
@@ -146,6 +147,8 @@ func TestAReaderOnlyWritesWhatIsTheirs(t *testing.T) {
 			t.Errorf("%s answers %d to a reader: %.200s", name, answer.Status, answer.Body)
 		}
 	})
+	// So many requests are not of one person.
+	client.Travel(61 * time.Second)
 	refused(t, leo.PostJSON("/api/v1/me/llm-keys/openrouter/test", nil), http.StatusUnprocessableEntity, "ai.key_required") // of nobody else
 }
 
