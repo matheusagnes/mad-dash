@@ -36,6 +36,13 @@ without `tabId` is in the first tab. `icon` is one of: {{.Icons}}.
   another one) or `url` (an address with https). The `text` is what it says below.
 - `variant: "image"`: a `picture` that a person sent in the studio. You cannot send one: keep
   its ULID. The `text` says what is in it, and `dashboard` or `url` may be where it leads.
+- `variant: "sheet"`: a small spreadsheet, with a `title` and
+  `sheet: {"columns": [{"label": "Branch"}, {"label": "Goal", "format": {"kind": "currency", "currency": "BRL"}}],
+  "rows": [["South", 1000], ["Total", "=SUM(B1:B1)"]]}`. The format is number, currency or percent,
+  with `decimals`; 0.1 is written as 10%. The first row is 1 and the names of the columns are not
+  a row. A formula has + - * / ^ & %, comparisons, and {{.Formulas}}. It only reads cells of its own
+  sheet: for numbers of the data make a widget. The `block` in the answers has the results, and is
+  ignored when you send it.
 
 `{{"{{"}}key{{"}}"}}` in a text, in a title too, becomes the value of the filter with that key.
 
@@ -64,4 +71,5 @@ With `manualFilters: true` in the layout nothing changes until the reader presse
 
 ## Limits
 
-{{.MaxItems}} items, {{.MaxTabs}} tabs, {{.MaxFilters}} filters, and {{.MaxNote}} characters in a note.
+{{.MaxItems}} items, {{.MaxTabs}} tabs, {{.MaxFilters}} filters, and {{.MaxNote}} characters in a note. A sheet has {{.MaxColumns}} columns and
+{{.MaxRows}} rows, and a dashboard has {{.MaxSheets}} of them.

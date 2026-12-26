@@ -173,13 +173,22 @@ export function appendWidget(
   ];
 }
 
+const SIZES: Record<TextItem['variant'], { w: number; h: number }> = {
+  text: { w: 12, h: 2 },
+  heading: { w: 12, h: 1 },
+  callout: { w: 12, h: 2 },
+  link: { w: 4, h: 1 },
+  image: { w: 4, h: 3 },
+  sheet: { w: 6, h: 4 },
+};
+
 /** Full-width text/heading/callout card appended at the bottom of the active tab. */
 export function appendTextItem(
   doc: LayoutDoc,
   variant: TextItem['variant'],
   text: string,
   tabId?: string | null,
-  more: Pick<TextItem, 'tone' | 'title' | 'dashboard' | 'url' | 'picture'> = {},
+  more: Pick<TextItem, 'tone' | 'title' | 'dashboard' | 'url' | 'picture' | 'sheet' | 'block'> = {},
 ): AnyLayoutItem[] {
   const onTab = itemsForTab(doc, tabId ?? null);
   const { tone = 'info', ...rest } = more;
@@ -196,8 +205,7 @@ export function appendTextItem(
       ...rest,
       x: 0,
       y: nextY(onTab),
-      w: variant === 'link' || variant === 'image' ? 4 : 12,
-      h: variant === 'heading' || variant === 'link' ? 1 : variant === 'image' ? 3 : 2,
+      ...SIZES[variant],
       ...(tabId ? { tabId } : {}),
     },
   ];

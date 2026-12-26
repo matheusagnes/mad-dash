@@ -12,7 +12,7 @@
 // and no dashboard ulid (the page addresses everything by token).
 import type { TableMeta } from '@/shared/table/reading';
 import type { CardStyle } from '@/shared/blocks/card-style';
-import type { Block } from '@/shared/blocks/types';
+import type { Block, TableBlock } from '@/shared/blocks/types';
 import type { AssistantFace, Brand, Look } from '@/shared/look';
 
 /** Explicit filter→widget binding stored on a layout item. */
@@ -48,7 +48,9 @@ export interface PublicTextItem extends PublicGeometry {
   kind: 'text';
   id: string;
   text: string;
-  variant: 'text' | 'heading' | 'callout' | 'link' | 'image';
+  variant: 'text' | 'heading' | 'callout' | 'link' | 'image' | 'sheet';
+  /** sheet only: the results, without the formulas. */
+  block?: TableBlock;
   /** image only: the file, asked for with the dashboard. */
   picture?: string;
   /** callout only. Absent in snapshots frozen before callout cards existed. */

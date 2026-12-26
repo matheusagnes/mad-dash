@@ -4434,7 +4434,8 @@
       "link": "Link",
       "insertFilter": "Inserir filtro",
       "insertFilterHint": "Mostra no texto o valor atual do filtro",
-      "image": "Imagem"
+      "image": "Imagem",
+      "sheet": "Planilha"
     },
     "tabs": {
       "label": "Abas do dashboard",
@@ -4889,6 +4890,36 @@
     "width": {
       "full": "Largura toda",
       "hint": "Ligado, o dashboard ocupa a tela inteira. Desligado, fica na largura de uma página."
+    },
+    "sheet": {
+      "new": "Nova planilha",
+      "edit": "Editar planilha",
+      "description": "Metas, orçamentos e contas que não estão no banco de dados. Você também pode colar células de outra planilha.",
+      "title": "Título",
+      "cells": "Células",
+      "columnName": "Nome da coluna",
+      "nameOf": "Nome da coluna {{name}}",
+      "formatOf": "Formato da coluna {{name}}",
+      "formulaIn": "{{name}}, fórmula {{formula}}",
+      "formats": {
+        "plain": "Como foi escrito",
+        "number": "Número com 2 decimais",
+        "percent": "Porcentagem",
+        "currency": "Dinheiro ({{code}})"
+      },
+      "rows_one": "{{count}} linha",
+      "rows_other": "{{count}} linhas",
+      "columns_one": "{{count}} coluna",
+      "columns_other": "{{count}} colunas",
+      "fewer": {
+        "rows": "Tirar a última linha",
+        "columns": "Tirar a última coluna"
+      },
+      "more": {
+        "rows": "Mais uma linha",
+        "columns": "Mais uma coluna"
+      },
+      "help": "Uma fórmula começa com =, como =SOMA(B1:B3) ou =B1*1.1, com ponto nos decimais. Há também MÉDIA, MÍNIMO, MÁXIMO, CONTAR, SE, ARRED e ABS. Quem só vê o painel recebe os resultados, sem as fórmulas."
     }
   },
   "embed": {

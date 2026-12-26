@@ -22,6 +22,7 @@ import { Callout } from '@/shared/blocks/Callout';
 import type { Fill } from '@/shared/filters/filters';
 import { LinkCard } from '@/shared/layout/LinkCard';
 import { PictureCard } from '@/shared/layout/PictureCard';
+import { SheetCard } from '@/shared/layout/SheetCard';
 import { Markdown } from '@/shared/notes/Markdown';
 import { Button } from '@/shared/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
@@ -70,7 +71,7 @@ export function TextCell({
   const isEditing = editing && editMode;
 
   const open = () => {
-    if (item.variant === 'link' || item.variant === 'image') {
+    if (['link', 'image', 'sheet'].includes(item.variant)) {
       onLinkEdit?.(item);
       return;
     }
@@ -157,6 +158,12 @@ export function TextCell({
         url={item.url}
         inside={item.dashboard ? { href, open: () => void navigate(href) } : undefined}
       />
+    </div>
+  );
+
+  const sheet = item.block && (
+    <div className="cell-block md-blocks h-full" inert={editMode || onArrange !== undefined}>
+      <SheetCard title={fill(item.title ?? '')} block={item.block} />
     </div>
   );
 
@@ -320,7 +327,7 @@ export function TextCell({
           !editMode && bare && 'pt-1',
           // Beside the cards that it names, and not beside the ones before.
           item.variant === 'heading' && 'flex flex-col justify-end pb-0',
-          !editMode && (item.variant === 'link' || item.variant === 'image') && 'p-0',
+          !editMode && ['link', 'image', 'sheet'].includes(item.variant) && 'p-0',
         )}
       >
         {item.variant === 'callout'
@@ -329,7 +336,9 @@ export function TextCell({
             ? link
             : item.variant === 'image'
               ? picture
-              : prose}
+              : item.variant === 'sheet'
+                ? sheet
+                : prose}
       </div>
     </div>
   );

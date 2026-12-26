@@ -9,7 +9,7 @@ import type { CardStyle } from '@/shared/blocks/card-style';
 import type { TabIcon } from '@/shared/icons/tab-icons';
 import type { CollectionRef } from '@/features/collections/types';
 import type { Verification } from '@/features/governance/types';
-import type { Block } from '@/shared/blocks/types';
+import type { Block, TableBlock } from '@/shared/blocks/types';
 
 // ---- layout (layout_json) ----
 
@@ -54,18 +54,36 @@ export interface TextItem extends LayoutGeometry {
   id: string;
   /** Markdown source, capped at 4000 chars by the server. */
   text: string;
-  variant: 'text' | 'heading' | 'callout' | 'link' | 'image';
+  variant: 'text' | 'heading' | 'callout' | 'link' | 'image' | 'sheet';
+  /** sheet only: what somebody wrote. Whoever may not change the dashboard does not receive it. */
+  sheet?: Sheet;
+  /** sheet only: the results, calculated by the server. */
+  block?: TableBlock;
   /** image only: the file, which who sees the dashboard may ask for. */
   picture?: string;
   /** callout only — defaulted to 'info' server-side, absent on other variants. */
   tone?: TextTone;
-  /** callout: an optional bold lead line. link: its name. Capped at 120 chars. */
+  /** callout: an optional bold lead line. link and sheet: its name. Capped at 120 chars. */
   title?: string;
   /** link only: the dashboard that it opens, or an https address. */
   dashboard?: string;
   url?: string;
   /** link only: the reader may not see where it goes. Never in the draft. */
   closed?: boolean;
+}
+
+/** A number, a text, or a formula that starts with =. */
+export type SheetCell = string | number | null;
+
+export interface SheetFormat {
+  kind: 'number' | 'currency' | 'percent';
+  decimals?: number;
+  currency?: string;
+}
+
+export interface Sheet {
+  columns: Array<{ label: string; format?: SheetFormat }>;
+  rows: SheetCell[][];
 }
 
 export type AnyLayoutItem = LayoutItem | TextItem;

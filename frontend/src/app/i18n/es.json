@@ -4434,7 +4434,8 @@
       "link": "Enlace",
       "insertFilter": "Insertar filtro",
       "insertFilterHint": "Muestra en el texto el valor actual del filtro",
-      "image": "Imagen"
+      "image": "Imagen",
+      "sheet": "Hoja de cálculo"
     },
     "tabs": {
       "label": "Pestañas del dashboard",
@@ -4889,6 +4890,36 @@
     "width": {
       "full": "Ancho completo",
       "hint": "Activado, el dashboard ocupa toda la pantalla. Desactivado, queda del ancho de una página."
+    },
+    "sheet": {
+      "new": "Nueva hoja de cálculo",
+      "edit": "Editar hoja de cálculo",
+      "description": "Metas, presupuestos y cuentas que no están en la base de datos. También puedes pegar celdas de otra hoja de cálculo.",
+      "title": "Título",
+      "cells": "Celdas",
+      "columnName": "Nombre de la columna",
+      "nameOf": "Nombre de la columna {{name}}",
+      "formatOf": "Formato de la columna {{name}}",
+      "formulaIn": "{{name}}, fórmula {{formula}}",
+      "formats": {
+        "plain": "Como se escribió",
+        "number": "Número con 2 decimales",
+        "percent": "Porcentaje",
+        "currency": "Dinero ({{code}})"
+      },
+      "rows_one": "{{count}} fila",
+      "rows_other": "{{count}} filas",
+      "columns_one": "{{count}} columna",
+      "columns_other": "{{count}} columnas",
+      "fewer": {
+        "rows": "Quitar la última fila",
+        "columns": "Quitar la última columna"
+      },
+      "more": {
+        "rows": "Una fila más",
+        "columns": "Una columna más"
+      },
+      "help": "Una fórmula empieza con =, como =SUMA(B1:B3) o =B1*1.1, con punto en los decimales. También hay PROMEDIO, MIN, MAX, CONTAR, SI, REDONDEAR y ABS. Quien solo ve el panel recibe los resultados, sin las fórmulas."
     }
   },
   "embed": {

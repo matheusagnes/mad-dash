@@ -69,7 +69,7 @@ func Dashboard(r *web.Request) *web.Response {
 	published := document.Published()
 	answer := shown{
 		Name: published.Name, Description: published.Description, Version: published.Number, Single: document.Single() != "",
-		Layout: document.Layout, Filters: document.Filters, Widgets: published.Widgets,
+		Layout: document.Layout.Calculated(false), Filters: document.Filters, Widgets: published.Widgets,
 		RefreshIntervalS: visit.Dashboard.RefreshIntervalS, Locale: tenant.Organization(r).Locale(),
 		Timezone: tenant.Organization(r).Timezone, Palette: tenant.Organization(r).Palette(),
 	}

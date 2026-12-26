@@ -51,7 +51,7 @@ export type DashboardChange =
 
 /** First non-empty markdown line, unmarked and shortened — the card's name. */
 export function textTitle(item: TextItem): string {
-  const line = item.text
+  const line = (item.variant === 'sheet' ? (item.title ?? '') : item.text)
     .split('\n')
     .map((l) => l.replace(/^\s*(#{1,6}|[-*>]|\d+[.)])\s*/, '').trim())
     .find((l) => l !== '');

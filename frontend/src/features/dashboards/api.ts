@@ -12,6 +12,7 @@ import {
   type FilterValues,
 } from '@/shared/filters/filters';
 import { validateBlock } from '@/shared/blocks/contract/validate';
+import type { TableBlock } from '@/shared/blocks/types';
 import type {
   Dashboard,
   DashboardFilterDef,
@@ -26,6 +27,7 @@ import type {
   LayoutSource,
   PublicLink,
   PublicLinkPayload,
+  Sheet,
   WidgetRenderMeta,
   WidgetRenderResult,
   WidgetSummary,
@@ -235,6 +237,9 @@ export const dashboardsApi = {
   revokeEmbedToken: (jti: string) => api.delete<null>(`/api/v1/embed-tokens/${jti}`),
 
   /** A draft like this one, without its links, subscriptions and versions. */
+  /** Of a sheet that somebody is writing. The server keeps nothing. */
+  calculateSheet: (sheet: Sheet) => api.post<TableBlock>('/api/v1/sheets/calculate', { sheet }),
+
   duplicate: (ulid: string, how: CopyPayload) =>
     api.post<Dashboard>(`/api/v1/dashboards/${ulid}/copies`, how),
 

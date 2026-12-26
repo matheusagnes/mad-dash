@@ -4,6 +4,7 @@ import { Callout } from '@/shared/blocks/Callout';
 import { fillWith } from '@/shared/filters/filters';
 import { LinkCard } from '@/shared/layout/LinkCard';
 import { PictureCard } from '@/shared/layout/PictureCard';
+import { SheetCard } from '@/shared/layout/SheetCard';
 import { Markdown } from '@/shared/notes/Markdown';
 import { todayIn } from '@/shared/period/period';
 import { usePublicStore } from '../store';
@@ -29,6 +30,16 @@ export function PublicTextCell({ item }: { item: PublicTextItem }) {
         load={loadPicture}
         url={item.url}
       />
+    );
+  }
+
+  if (item.variant === 'sheet' && item.block) {
+    return (
+      <div className="ecell">
+        <div className="ecell-body cell-block">
+          <SheetCard title={fill(item.title ?? '')} block={item.block} />
+        </div>
+      </div>
     );
   }
 

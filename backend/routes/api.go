@@ -474,6 +474,7 @@ func boards(route *routing.Router) {
 		route.Get("/{widget}/closed-reports/{report}/file", exports.FileClosed).Name("closed-reports.file")
 		editor.Delete("/{widget}/closed-reports/{report}", exports.DestroyClosed).Name("closed-reports.destroy")
 	})
+	route.Middleware(access.Role{Minimum: models.Editor}).Post("/sheets/calculate", dashboards.Calculate).Name("sheets.calculate")
 	route.Prefix("/dashboards").Name("dashboards.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Role{Minimum: models.Editor})
 		route.Get("/", dashboards.Index).Name("index")

@@ -4434,7 +4434,8 @@
       "link": "Link",
       "insertFilter": "Insert filter",
       "insertFilterHint": "Shows the current value of the filter in the text",
-      "image": "Picture"
+      "image": "Picture",
+      "sheet": "Spreadsheet"
     },
     "tabs": {
       "label": "Dashboard tabs",
@@ -4889,6 +4890,36 @@
     "width": {
       "full": "Full width",
       "hint": "When on, the dashboard takes the whole screen. When off, it is as wide as a page."
+    },
+    "sheet": {
+      "new": "New spreadsheet",
+      "edit": "Edit spreadsheet",
+      "description": "Goals, budgets and sums that are not in the database. You can also paste cells from another spreadsheet.",
+      "title": "Title",
+      "cells": "Cells",
+      "columnName": "Name of the column",
+      "nameOf": "Name of the column {{name}}",
+      "formatOf": "Format of the column {{name}}",
+      "formulaIn": "{{name}}, formula {{formula}}",
+      "formats": {
+        "plain": "As it was written",
+        "number": "Number with 2 decimals",
+        "percent": "Percent",
+        "currency": "Money ({{code}})"
+      },
+      "rows_one": "{{count}} row",
+      "rows_other": "{{count}} rows",
+      "columns_one": "{{count}} column",
+      "columns_other": "{{count}} columns",
+      "fewer": {
+        "rows": "Remove the last row",
+        "columns": "Remove the last column"
+      },
+      "more": {
+        "rows": "One more row",
+        "columns": "One more column"
+      },
+      "help": "A formula starts with =, such as =SUM(B1:B3) or =B1*1.1. There are also AVERAGE, MIN, MAX, COUNT, IF, ROUND and ABS. Whoever only sees the dashboard receives the results, without the formulas."
     }
   },
   "embed": {

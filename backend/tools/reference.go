@@ -6,6 +6,7 @@ import (
 	"strings"
 	"text/template"
 
+	"app/engine/cells"
 	"app/engine/dashboard"
 	"app/engine/model"
 	"app/engine/widget"
@@ -38,6 +39,7 @@ func (r Reference) Text() string {
 			dashboard.Text, dashboard.Number, dashboard.Date, dashboard.DateRange, dashboard.Select, dashboard.Boolean, dashboard.Period,
 		}),
 		"MaxItems": dashboard.MaxItems, "MaxTabs": dashboard.MaxTabs, "MaxFilters": dashboard.MaxFilters, "MaxNote": dashboard.MaxNote,
+		"MaxColumns": cells.MaxColumns, "MaxRows": cells.MaxRows, "MaxSheets": cells.MaxSheets, "Formulas": strings.Join(cells.Functions(), ", "),
 	})
 }
 
