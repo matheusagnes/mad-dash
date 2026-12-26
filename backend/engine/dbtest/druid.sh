@@ -13,8 +13,9 @@ mkdir -p "$home/log" "$home/var/tmp"
 # The second one is how the tests write.
 sed -i 's/^druid.extensions.loadList=.*/druid.extensions.loadList=["druid-datasketches", "druid-multi-stage-query"]/' \
 	"$home/conf/druid/auto/_common/common.runtime.properties"
-# One for each level of a query with groups inside of groups. There are only two in a small machine.
-echo 'druid.processing.numMergeBuffers=4' >> "$home/conf/druid/auto/_common/common.runtime.properties"
+# One for each level of a query with groups inside of groups. There are only two in a small machine, of
+# a size that leaves no memory for four.
+printf 'druid.processing.numMergeBuffers=4\ndruid.processing.buffer.sizeBytes=32MiB\n' >> "$home/conf/druid/auto/_common/common.runtime.properties"
 
 cd "$home"
 JAVA_HOME="$JAVA_HOME_25_X64" DRUID_SKIP_JAVA_CHECK=1 DRUID_SKIP_PORT_CHECK=1 \
