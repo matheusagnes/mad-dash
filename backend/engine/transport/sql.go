@@ -25,8 +25,14 @@ type standard struct {
 	// statement, for a driver that cannot ask.
 	transaction sql.TxOptions
 	opening     string
-	// refuse says what may not even be sent, for a database that would do some of it.
-	refuse func(query string) error
+	// accept says what may not even be sent, for a database that would do some of it, and how to
+	// write the rest.
+	accept func(query string) (string, error)
+	// lost recognizes a connection that is gone where the driver does not say so. A query of a
+	// source that only reads is then sent again.
+	lost func(error) bool
+	// lingers: what stops a query may still arrive after it, and stop the next one.
+	lingers bool
 	// expired recognizes the database's own way to say that a query took too long.
 	expired func(error) bool
 	// reads recognizes a query that changes nothing in its session. The connection of any
@@ -87,8 +93,9 @@ func (p *prepared) Connect(ctx context.Context) (driver.Conn, error) {
 }
 
 func (s *standard) run(ctx context.Context, query string, args []any, _ int, to *sink) (*Result, error) {
-	if s.refuse != nil {
-		if err := s.refuse(query); err != nil {
+	if s.accept != nil {
+		var err error
+		if query, err = s.accept(query); err != nil {
 			return nil, err
 		}
 	}
@@ -122,6 +129,12 @@ func (s *standard) once(ctx context.Context, query string, args []any, to *sink)
 	if err != nil {
 		if s.stop != nil && limited.Err() != nil {
 			s.stop(behind)
+		}
+		if s.lost != nil && limited.Err() == nil && s.lost(err) {
+			err = fmt.Errorf("%w: %w", driver.ErrBadConn, err)
+		}
+		if s.lingers && limited.Err() != nil || errors.Is(err, driver.ErrBadConn) {
+			connection.Raw(func(any) error { return driver.ErrBadConn })
 		}
 		if ctx.Err() == nil && !gaveUp(err) && (limited.Err() != nil || s.expired(err)) {
 			err = fmt.Errorf("%w: %w", ErrTimeout, err)
@@ -168,7 +181,8 @@ func (s *standard) read(ctx context.Context, cancel func(), connection *sql.Conn
 
 	result := &Result{Columns: make([]Column, len(types)), to: to}
 	for i, t := range types {
-		result.Columns[i] = Column{t.Name(), cmp.Or(s.kinds[t.DatabaseTypeName()], t.DatabaseTypeName())}
+		name, _ := s.value("", t.Name()).(string) // which may be in the characters of the texts
+		result.Columns[i] = Column{name, cmp.Or(s.kinds[t.DatabaseTypeName()], t.DatabaseTypeName())}
 	}
 	if last := len(types) - 1; s.counter != "" && last >= 0 && result.Columns[last].Name == s.counter {
 		result.Columns = result.Columns[:last]

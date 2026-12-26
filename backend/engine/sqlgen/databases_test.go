@@ -133,7 +133,13 @@ func ask(t *testing.T, d dbtest.Database, prefix string, questions []question) [
 
 					continue
 				}
-				sql, args := d.Native(query.SQL, query.Args)
+				written, err := d.Handwritten(query.SQL)
+				if err != nil {
+					t.Errorf("%s: %v", q.name, err)
+
+					continue
+				}
+				sql, args := d.Native(written, query.Args)
 				result, err := pools.Run(t.Context(), source, sql, args...)
 				if refused, ok := errors.AsType[*failure.Error](err); ok && d.Old && refused.Code == failure.EngineTooOld &&
 					(strings.Contains(query.SQL, "over (") || strings.Contains(query.SQL, "_samp(")) {

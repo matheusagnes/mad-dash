@@ -7,8 +7,11 @@ import (
 	"database/sql/driver"
 	"errors"
 	"fmt"
+	"io"
+	"net"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	ora "github.com/sijms/go-ora/v2"
@@ -62,8 +65,18 @@ func openOracle(source Source, settings Settings) (engine, error) {
 	if source.ReadOnly {
 		opened.undo, opened.opening = true, "SET TRANSACTION READ ONLY"
 		// Creating or dropping a table ends the transaction first, and is done.
-		opened.refuse = func(query string) error { return guard.Validate(query, Oracle) }
+		opened.accept = func(query string) (string, error) {
+			if err := guard.Validate(query, Oracle); err != nil {
+				return "", err
+			}
+
+			return sqltext.TrimSemicolon(query, Oracle)
+		}
+		opened.lost = func(err error) bool {
+			return errors.Is(err, io.EOF) || errors.Is(err, net.ErrClosed) || errors.Is(err, syscall.ECONNRESET) || errors.Is(err, syscall.EPIPE)
+		}
 	}
+	opened.lingers = true
 	opened.expired = func(err error) bool {
 		canceled := oracleCode(err)
 
@@ -83,7 +96,7 @@ func openOracle(source Source, settings Settings) (engine, error) {
 	opened.kinds = map[string]string{
 		"NCHAR": "VARCHAR2", "TimeStampDTY": "TIMESTAMP", "TimeStampTZ_DTY": "TIMESTAMP WITH TIME ZONE",
 		"TimeStampLTZ_DTY": "TIMESTAMP WITH LOCAL TIME ZONE", "IBFloat": "BINARY_FLOAT", "IBDouble": "BINARY_DOUBLE",
-		"OCIClobLocator": "CLOB", "OCIBlobLocator": "BLOB", "OCIFileLocator": "BFILE", "OCIXMLType": "XMLTYPE",
+		"OCIClobLocator": "CLOB", "OCIBlobLocator": "BLOB", "LongVarChar": "CLOB", "LongRaw": "BLOB", "OCIFileLocator": "BFILE", "OCIXMLType": "XMLTYPE",
 		"IntervalYM_DTY": "INTERVAL YEAR TO MONTH", "IntervalDS_DTY": "INTERVAL DAY TO SECOND",
 	}
 	opened.counter = sqltext.PageRow

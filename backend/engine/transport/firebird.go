@@ -78,8 +78,8 @@ func openFirebird(source Source, settings Settings) (engine, error) {
 	}}, nil
 }
 
-// server asks which version it is and what its texts are in. A database without a character
-// set has the bytes that the programs of Windows wrote, and gives them as they are.
+// server asks which version it is and what its texts are in, and talks to it in the same. A
+// database without a character set has the bytes that the programs of Windows wrote.
 func (f *firebird) server(ctx context.Context) (*firebirdServer, error) {
 	f.mu.Lock()
 	known := f.known
@@ -102,10 +102,21 @@ func (f *firebird) server(ctx context.Context) (*firebirdServer, error) {
 	major, _, _ := strings.Cut(version, ".")
 	number, _ := strconv.Atoi(major)
 	server := &firebirdServer{first, version, number < 3}
-	if written, _ := found.Rows[0][1].(string); f.charset == "" && slices.Contains([]string{"", "NONE", "ASCII", "OCTETS"}, written) {
-		first.close()
-		if server.standard, err = f.open(windowsCharset); err != nil {
-			return nil, err
+	if written, _ := found.Rows[0][1].(string); f.charset == "" {
+		// Columns without a character set have bytes of the same programs as the rest, and are
+		// only compared with a text in those bytes.
+		charset := unicodeCharset
+		switch {
+		case slices.Contains([]string{"", "NONE", "ASCII", "OCTETS"}, written):
+			charset = windowsCharset
+		case slices.Contains(FirebirdCharsets, written):
+			charset = written
+		}
+		if charset != unicodeCharset {
+			first.close()
+			if server.standard, err = f.open(charset); err != nil {
+				return nil, err
+			}
 		}
 	}
 

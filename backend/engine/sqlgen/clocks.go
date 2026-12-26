@@ -6,8 +6,8 @@ import (
 	"time"
 )
 
-// clockYears is how far back the changes of the clocks are written. Before them, a moment has
-// the offset that the zone had then.
+// clockYears is how far back and ahead the changes of the clocks are written, because a
+// moment may also be when something is due. The ones outside of it have the offset of its ends.
 const clockYears = 10
 
 // changesOfClocks moves a moment in UTC to the clocks of a zone, for a database that knows no
@@ -23,7 +23,7 @@ func changesOfClocks(moment fragment, zone string, now time.Time) (fragment, err
 		return strconv.Itoa(offset / 60)
 	}
 	var changes strings.Builder
-	at, last := now.UTC().AddDate(-clockYears, 0, 0), now.UTC().AddDate(2, 0, 0)
+	at, last := now.UTC().AddDate(-clockYears, 0, 0), now.UTC().AddDate(clockYears, 0, 0)
 	for {
 		_, next := at.In(place).ZoneBounds()
 		if next.IsZero() || next.After(last) {

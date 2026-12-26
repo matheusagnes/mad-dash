@@ -7,12 +7,14 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
 
 	"app/engine/sqlgen"
+	"app/engine/sqltext"
 	"app/engine/transport"
 )
 
@@ -117,6 +119,9 @@ func (d Database) Insert(table string, rows [][]any) (statements []string, args 
 	if d.Engine == sqlgen.Oracle || d.Engine == sqlgen.Firebird {
 		for _, row := range rows {
 			statement, values := d.Native("INSERT INTO "+d.Table(table)+" VALUES (?"+strings.Repeat(", ?", len(row)-1)+")", row)
+			if d.Engine == sqlgen.Oracle { // its driver takes the values of the bare statement for lists of them
+				statement = "BEGIN " + statement + "; END;"
+			}
 			statements, args = append(statements, statement), append(args, values)
 		}
 
@@ -127,6 +132,29 @@ func (d Database) Insert(table string, rows [][]any) (statements []string, args 
 
 	return []string{statement}, [][]any{values}
 }
+
+// Handwritten quotes the names of a statement that a person wrote, because the tables of the
+// tests have names in lower case where nobody would have them.
+func (d Database) Handwritten(query string) (string, error) {
+	if d.Engine != sqlgen.Oracle && d.Engine != sqlgen.Firebird {
+		return query, nil
+	}
+	pieces, err := sqltext.Split(query, d.Engine)
+	if err != nil {
+		return "", err
+	}
+	var written strings.Builder
+	for _, piece := range pieces {
+		if piece.Kind == sqltext.Code {
+			piece.Text = names.ReplaceAllString(piece.Text, `$1"$2"`)
+		}
+		written.WriteString(piece.Text)
+	}
+
+	return written.String(), nil
+}
+
+var names = regexp.MustCompile(`(\b[a-z]\.)?\b(md[0-9a-z]+_[a-z]+|id|status|total|country|customer_id|day|sold_at)\b`)
 
 // Drop is the statement that deletes a table. Only some can say that it may not be there.
 func (d Database) Drop(table string) string {

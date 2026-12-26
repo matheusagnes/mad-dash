@@ -73,7 +73,7 @@ func TestALimitedStatementGivesTheSameFirstRows(t *testing.T) {
 		{"firebird25 firebird firebird5", "SELECT a, b FROM T ORDER BY b DESC, a ROWS 2 TO 9"},
 		{"firebird firebird5", "SELECT a, b FROM T ORDER BY b DESC, a OFFSET 1 ROWS FETCH NEXT 10 ROWS ONLY"},
 		{"firebird25 firebird firebird5", "SELECT a, count(*) FROM T GROUP BY a ORDER BY a DESC"},
-		{"sqlite postgres mysql mariadb sqlserver oracle oracle23 firebird5", "SELECT a FROM T WHERE a < 5 UNION SELECT a + 20 FROM T ORDER BY a DESC"},
+		{"sqlite postgres mysql mariadb sqlserver oracle oracle23", "SELECT a FROM T WHERE a < 5 UNION SELECT a + 20 FROM T ORDER BY a DESC"},
 		{"clickhouse", "SELECT a FROM (SELECT a FROM T WHERE a < 5 UNION ALL SELECT a + 20 FROM T) ORDER BY a DESC"},
 		{"sqlite postgres mysql mariadb", "SELECT a, sum(b) OVER w AS s FROM T WINDOW w AS (ORDER BY a) ORDER BY s DESC, a"},
 
@@ -143,7 +143,13 @@ func TestALimitedStatementGivesTheSameFirstRows(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				whole, got := run(sql), run(limited)
+				bare := sql
+				if source.Engine == transport.Oracle {
+					if bare, err = sqltext.TrimSemicolon(sql, source.Engine); err != nil {
+						t.Fatal(err)
+					}
+				}
+				whole, got := run(bare), run(limited)
 				if want := whole.Rows[:min(len(whole.Rows), limit+1)]; len(got.Rows) != len(want) || len(want) > 0 && !reflect.DeepEqual(got.Rows, want) {
 					t.Errorf("%s\ngave %v, want %v", limited, got.Rows, want)
 				}

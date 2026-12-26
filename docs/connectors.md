@@ -376,7 +376,7 @@ too. Generators are out of transactions, so the guard refuses `GEN_ID` and `NEXT
 ### Known divergences
 
 - **Time zones.** Firebird only knows them since version 4, so mad-dash writes the changes of the
-  clocks in the query, for the last ten years and the next two. An older moment has the offset
+  clocks in the query, for the last ten years and the next ten. An older moment has the offset
   of ten years ago, which may be one hour off where the clocks changed.
 - A value in a question has up to 8,191 letters.
 - In a database without a character set, looking for a text without minding the case only works for

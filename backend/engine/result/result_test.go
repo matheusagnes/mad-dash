@@ -235,7 +235,7 @@ func TestTypes(t *testing.T) {
 		{"clickhouse", "LowCardinality(Nullable(DateTime64(3, 'UTC')))", Datetime}, {"clickhouse", "Date32", Date}, {"clickhouse", "IntervalDay", ""},
 		{"clickhouse", "Decimal128(3)", Number}, {"clickhouse", "Enum16('a' = 1)", String}, {"clickhouse", "BFloat16", Number},
 		{"bigquery", "ARRAY<STRUCT<a INT64>>", String}, {"snowflake", "number(38,0)", Number},
-		{"sqlsrv", "DATETIMEOFFSET", Datetime}, {"mysql", "UNSIGNED INT", Number}, {"oracle", "NUMBER", ""},
+		{"sqlsrv", "DATETIMEOFFSET", Datetime}, {"mysql", "UNSIGNED INT", Number}, {"oracle", "NUMBER", Number}, {"db2", "NUMBER", ""},
 	} {
 		if got := TypeOf(c.engine, c.name); got != c.want {
 			t.Errorf("%s %s: got %q, want %q", c.engine, c.name, got, c.want)

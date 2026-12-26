@@ -124,7 +124,7 @@ var codes = map[string]map[Reason][]string{
 		AuthFailed: {"192", "193", "194", "516"}, UnknownDatabase: {"81"},
 	},
 	Oracle: {
-		UnknownColumn: {"904"}, SyntaxError: {"900", "923", "933", "936"}, PermissionDenied: {"942", "1031", "1456"},
+		UnknownColumn: {"904"}, SyntaxError: {"900", "903", "907", "911", "921", "923", "933", "936"}, PermissionDenied: {"942", "1031", "1456"},
 		AuthFailed: {"1005", "1017", "28000", "28001"}, UnknownDatabase: {"12505", "12514"},
 	},
 	// Its SQLSTATE says one thing for a column that is not there and a mistake in the text.

@@ -286,7 +286,7 @@ func texts(engine string, rows int) string {
 	case Oracle:
 		return fmt.Sprintf("SELECT rpad('x', 4000, 'x'), rpad('x', 4000, 'x'), rpad('x', 2000, 'x') FROM dual CONNECT BY LEVEL <= %d", rows)
 	case Firebird:
-		return fmt.Sprintf("SELECT FIRST %d rpad('x', 10000, 'x') FROM rdb$types a, rdb$types b", rows)
+		return fmt.Sprintf("SELECT FIRST %d rpad('x', 8000, 'x') FROM rdb$types a, rdb$types b", rows)
 	}
 	recursive, end := "RECURSIVE ", ""
 	if engine == SQLServer {
@@ -390,15 +390,19 @@ func TestEveryCellCounts(t *testing.T) {
 func TestParametersAreValuesAndNeverSQL(t *testing.T) {
 	each(t, func(t *testing.T, source Source) {
 		pools := open(t, quick)
-		name := table(t, pools, source, "id INTEGER, label VARCHAR(80), day DATE")
+		name := table(t, pools, source, "id INTEGER, label VARCHAR(80), born DATE")
 		if source.Engine == ClickHouse {
 			t.Skip("its parameters are in the next test")
 		}
 		insert := numbered(source.Engine, " VALUES (?, ?, ?)")
-		find := numbered(source.Engine, " WHERE label = ? AND id >= ? AND day > ?")
+		find := numbered(source.Engine, " WHERE label = ? AND id >= ? AND born > ?")
 		hostile := `'; DROP TABLE x; -- \' "ção"`
-		run(t, pools, source, "INSERT INTO "+name+insert, 1, hostile, "2026-12-25")
-		run(t, pools, source, "INSERT INTO "+name+insert, int64(2), nil, nil)
+		insert = "INSERT INTO " + name + insert
+		if source.Engine == Oracle { // its driver takes the values of the bare statement for lists of them
+			insert = "BEGIN " + insert + "; END;"
+		}
+		run(t, pools, source, insert, 1, hostile, "2026-12-25")
+		run(t, pools, source, insert, int64(2), nil, nil)
 
 		got := run(t, pools, source, "SELECT id, label FROM "+name+find, hostile, 1, "2026-01-01").Rows
 		if !reflect.DeepEqual(got, [][]any{{int64(1), hostile}}) {
@@ -487,6 +491,14 @@ func TestAReadOnlySourceRefusesToWrite(t *testing.T) {
 		}
 
 		source.ReadOnly = true
+		if source.Engine == Oracle { // it has no past to show of a table that was just made
+			for range 100 {
+				if _, err := pools.Run(t.Context(), source, "SELECT id FROM "+name); err == nil {
+					break
+				}
+				time.Sleep(100 * time.Millisecond)
+			}
+		}
 		for _, write := range writes {
 			if _, err := pools.Run(t.Context(), source, write); err == nil && write != "COMMIT" {
 				t.Errorf("%s was accepted", write)

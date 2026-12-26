@@ -134,10 +134,20 @@ func (w *writer) bucket(read fragment, field *model.Field, dimension Dimension) 
 // three times 0.05 is not 0.15 for a database that keeps no decimals.
 func (w *writer) rangeOf(number fragment, step float64) fragment {
 	if parts := math.Round(1 / step); step < 1 && math.Abs(parts*step-1) < 1e-9 {
-		return format("({0} / {1})", w.call("floor", []fragment{format("({0} * {1})", number, w.fixed(parts))}), w.fixed(parts))
+		return format("({0} / {1})", w.call("floor", []fragment{format("({0} * {1})", number, w.fixed(parts))}), w.divisor(parts))
 	}
 
-	return format("({0} * {1})", w.call("floor", []fragment{format("({0} / {1})", number, w.fixed(step))}), w.fixed(step))
+	return format("({0} * {1})", w.call("floor", []fragment{format("({0} / {1})", number, w.divisor(step))}), w.fixed(step))
+}
+
+// divisor is fixed for what divides. Where a division has no more decimals than its numbers, it
+// is not a decimal.
+func (w *writer) divisor(number float64) fragment {
+	if w.name == Firebird {
+		return format("{0}e0", w.fixed(number))
+	}
+
+	return w.fixed(number)
 }
 
 // fixed writes a number that is ours as it is, and never as an integer: those would divide

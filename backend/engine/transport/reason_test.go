@@ -58,8 +58,12 @@ func TestWhyASourceCannotBeEntered(t *testing.T) {
 	defer silent.Close()
 	settings := quick
 	settings.Connect = 300 * time.Millisecond
-	pools := open(t, settings)
 	each(t, func(t *testing.T, source Source) {
+		settings := settings
+		if source.Engine == Oracle { // it takes its time to say no to a wrong password
+			settings.Connect = 3 * time.Second
+		}
+		pools := open(t, settings)
 		changes := map[Reason]func(*Source){
 			AuthFailed:        func(s *Source) { s.Password = "wrong" },
 			UnknownDatabase:   func(s *Source) { s.Database = "there_is_none" },
