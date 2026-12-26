@@ -2,7 +2,7 @@ package feature_test
 
 import (
 	"crypto/rand"
-	"maps"
+	stdmaps "maps"
 	"net/http"
 	"net/http/cgi"
 	"net/http/httptest"
@@ -54,7 +54,7 @@ func asFiles(t *testing.T, client *laraveltest.Client, as tests.Person) modelcod
 	return data[struct{ Files modelcode.Files }](t, client.WithToken(as.Token).Get(contentCode+"files").AssertOK()).Files
 }
 
-func planned(t *testing.T, client *laraveltest.Client, as tests.Person, body map[string]any) contentPlan {
+func planFiles(t *testing.T, client *laraveltest.Client, as tests.Person, body map[string]any) contentPlan {
 	t.Helper()
 
 	return data[contentPlan](t, client.WithToken(as.Token).PostJSON(contentCode+"plan", body).AssertOK())
@@ -74,27 +74,27 @@ func TestTheContentGoesToAnotherOrganization(t *testing.T) {
 		"cards/revenue.yaml", "dashboards/sales.yaml",
 	} {
 		if files[name] == "" {
-			t.Errorf("there is no %s in %v", name, slices.Sorted(maps.Keys(files)))
+			t.Errorf("there is no %s in %v", name, slices.Sorted(stdmaps.Keys(files)))
 		}
 	}
-	whole := strings.Join(slices.Collect(maps.Values(files)), "\n")
+	whole := strings.Join(slices.Collect(stdmaps.Values(files)), "\n")
 	for _, secret := range []string{password, *source.Database, source.ULID, "ana@example.com"} {
 		if strings.Contains(whole, secret) {
 			t.Errorf("the files have %q", secret)
 		}
 	}
-	if again := asFiles(t, client, ana); !maps.Equal(again, files) {
+	if again := asFiles(t, client, ana); !stdmaps.Equal(again, files) {
 		t.Error("two exports with nothing changed are not the same")
 	}
 	archive := client.WithToken(ana.Token).Get(contentCode + "archive").AssertOK()
-	if inside, err := contentcode.Set.Unpack([]byte(archive.Body)); err != nil || !maps.Equal(inside, files) {
+	if inside, err := contentcode.Set.Unpack([]byte(archive.Body)); err != nil || !stdmaps.Equal(inside, files) {
 		t.Errorf("the archive has other files (%v)", err)
 	}
-	if plan := planned(t, client, ana, map[string]any{"files": files}); plan.Counts["unchanged"] != len(plan.Entries) || !plan.CanApply {
+	if plan := planFiles(t, client, ana, map[string]any{"files": files}); plan.Counts["unchanged"] != len(plan.Entries) || !plan.CanApply {
 		t.Errorf("a plan of the same files says %+v", plan.Counts)
 	}
 
-	plan := planned(t, client, bia, map[string]any{"files": files})
+	plan := planFiles(t, client, bia, map[string]any{"files": files})
 	if plan.Counts["created"] != len(plan.Entries) || !plan.CanApply {
 		t.Fatalf("got %+v", plan.Counts)
 	}
@@ -103,7 +103,7 @@ func TestTheContentGoesToAnotherOrganization(t *testing.T) {
 	if !applied.Applied || applied.Published != 1 {
 		t.Errorf("got %+v", applied.Plan)
 	}
-	if copied := asFiles(t, client, bia); !maps.Equal(copied, files) {
+	if copied := asFiles(t, client, bia); !stdmaps.Equal(copied, files) {
 		for name := range files {
 			if copied[name] != files[name] {
 				t.Errorf("%s is\n%s\nand was\n%s", name, copied[name], files[name])
@@ -135,7 +135,7 @@ func TestAChangeInAFileIsOneChangeInAPlan(t *testing.T) {
 
 	// Only what is sent is looked at, and what it names may be here already.
 	renamed := modelcode.Files{"cards/revenue.yaml": strings.Replace(files["cards/revenue.yaml"], "name: Revenue", "name: Income", 1)}
-	plan := planned(t, client, ana, map[string]any{"files": renamed})
+	plan := planFiles(t, client, ana, map[string]any{"files": renamed})
 	if plan.Counts["updated"] != 1 || plan.Counts["unmanaged"] == 0 || plan.Counts["removed"] != 0 {
 		t.Errorf("got %+v", plan.Counts)
 	}
@@ -149,9 +149,9 @@ func TestAChangeInAFileIsOneChangeInAPlan(t *testing.T) {
 	refused(t, stale, http.StatusConflict, "version.conflict")
 
 	// One wrong file stops them all.
-	broken := maps.Clone(renamed)
+	broken := stdmaps.Clone(renamed)
 	broken["cards/lost.yaml"] = "version: 1\ncard: lost\nname: Lost\nkind: model\nmodel: nobody\nspec: {}\n"
-	plan = planned(t, client, ana, map[string]any{"files": broken})
+	plan = planFiles(t, client, ana, map[string]any{"files": broken})
 	if plan.CanApply || plan.Counts["conflict"] != 1 {
 		t.Errorf("got %+v", plan.Counts)
 	}
@@ -205,13 +205,13 @@ func TestFilesOfSomebodyElseAreOnlyText(t *testing.T) {
 		"a key nobody knows":  "version: 1\ncollection: a\nname: A\nowner: ana\n",
 		"no slug":             "version: 1\ncollection: ../a\nname: A\n",
 	} {
-		plan := planned(t, client, ana, map[string]any{"files": modelcode.Files{"collections/a.yaml": body}})
+		plan := planFiles(t, client, ana, map[string]any{"files": modelcode.Files{"collections/a.yaml": body}})
 		if plan.CanApply {
 			t.Errorf("%s is applied: %+v", name, plan.Counts)
 		}
 	}
 	// Whatever is not in the folders of the content is not even read.
-	plan := planned(t, client, ana, map[string]any{"files": map[string]string{"../../etc/passwd": "x", "hooks/post.sh": "x", "README.md": "x"}})
+	plan := planFiles(t, client, ana, map[string]any{"files": map[string]string{"../../etc/passwd": "x", "hooks/post.sh": "x", "README.md": "x"}})
 	if len(plan.Entries) != 0 {
 		t.Errorf("got %+v", plan.Entries)
 	}
@@ -302,7 +302,7 @@ func TestTheContentOfARepository(t *testing.T) {
 	repository := contentCode + "repository"
 	settings := func(change map[string]any) map[string]any {
 		all := map[string]any{"url": server.url, "branch": "main", "folder": "bi", "token": "right"}
-		maps.Copy(all, change)
+		stdmaps.Copy(all, change)
 
 		return all
 	}
