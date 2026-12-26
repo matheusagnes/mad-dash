@@ -210,7 +210,8 @@ it('writes the largest municipalities, which nobody can point at', () => {
       ['3', 'Itu', 'M4 4l1 0 0 1z'],
     ] as Array<[string, string, string]>,
   };
-  const pieces = describe({ type: 'map_br', region: 'SP', data }, outlines);
+  const room = { cells: 5000, rest: 0 };
+  const pieces = describeIn({ type: 'map_br', region: 'SP', data }, room, outlines);
   const [map] = pieces;
   if (map.kind !== 'image') throw new Error(map.kind);
   expect([map.width, map.height, map.svg.match(/<path/g)?.length]).toEqual([10, 20, 3]);
