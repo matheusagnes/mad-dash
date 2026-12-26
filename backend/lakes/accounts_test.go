@@ -51,7 +51,7 @@ func (s *shop) leaves(account string) {
 	}
 }
 
-func (s *shop) arrivals(want int64) {
+func (s *shop) arrivals(want int) {
 	s.t.Helper()
 	if count, err := model.Query[models.LakeArrival]().Count(s.client.Context()); err != nil || count != want {
 		s.t.Errorf("%d arrivals wait, and not %d (%v)", count, want, err)
