@@ -50,6 +50,7 @@ type following struct {
 type ownAlert struct {
 	ULID            string                  `json:"ulid"`
 	Widget          string                  `json:"widget"`
+	WidgetName      string                  `json:"widgetName"`
 	MetricPath      string                  `json:"metricPath"`
 	Operator        string                  `json:"operator"`
 	Threshold       float64                 `json:"threshold"`
@@ -119,24 +120,26 @@ func IndexNotices(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	for i := range alerts {
-		shown.Alerts = append(shown.Alerts, presentOwn(&alerts[i], cards[alerts[i].WidgetID]))
+		if card := cards[alerts[i].WidgetID]; card != nil { // it goes with the alert when it is deleted
+			shown.Alerts = append(shown.Alerts, presentOwn(&alerts[i], card))
+		}
 	}
 
 	return api.OK(shown)
 }
 
-func cardsOf(ctx context.Context, alerts []models.WidgetAlert) (map[int64]string, error) {
+func cardsOf(ctx context.Context, alerts []models.WidgetAlert) (map[int64]*models.Widget, error) {
 	ids := make([]int64, len(alerts))
 	for i := range alerts {
 		ids[i] = alerts[i].WidgetID
 	}
 	found, err := tenant.Query[models.Widget](ctx).WhereIn("id", ids).Get(ctx)
-	ulids := map[int64]string{}
+	cards := map[int64]*models.Widget{}
 	for i := range found {
-		ulids[found[i].ID] = found[i].ULID
+		cards[found[i].ID] = &found[i]
 	}
 
-	return ulids, err
+	return cards, err
 }
 
 func presentFollowing(row *models.DashboardSubscription) *following {
@@ -152,9 +155,10 @@ func presentFollowing(row *models.DashboardSubscription) *following {
 	return shown
 }
 
-func presentOwn(row *models.WidgetAlert, widget string) ownAlert {
+func presentOwn(row *models.WidgetAlert, card *models.Widget) ownAlert {
 	shown := ownAlert{
-		ULID: row.ULID, Widget: widget, MetricPath: row.MetricPath, Operator: row.Operator, Threshold: row.Threshold, Aggregation: row.Aggregation,
+		ULID: row.ULID, Widget: card.ULID, WidgetName: card.Name, MetricPath: row.MetricPath,
+		Operator: row.Operator, Threshold: row.Threshold, Aggregation: row.Aggregation,
 		CooldownMinutes: row.CooldownMinutes, Enabled: row.Enabled, LastTriggeredAt: api.Time(row.LastTriggeredAt),
 	}
 	if row.LastEvaluation != nil {
@@ -369,13 +373,16 @@ func saveNotice(r *web.Request, may *permissions.Permissions, board *models.Dash
 	if err != nil {
 		return web.Fail(err)
 	}
-	widget := data.String("widget")
+	card := &models.Widget{ULID: data.String("widget")}
 	if row.ID != 0 {
 		cards, err := cardsOf(r, []models.WidgetAlert{*row})
+		if err == nil && cards[row.WidgetID] == nil {
+			err = api.NotFound()
+		}
 		if err != nil {
 			return web.Fail(err)
 		}
-		widget = cards[row.WidgetID]
+		card = cards[row.WidgetID]
 	}
 	before := deliveries.RuleOf(row)
 	if err := changeRule(data, row); err != nil {
@@ -389,14 +396,14 @@ func saveNotice(r *web.Request, may *permissions.Permissions, board *models.Dash
 	}
 	rule := deliveries.RuleOf(row)
 	if row.ID == 0 || rule != before {
-		drawing, w, err := drawn(r, may, board, widget)
+		drawing, w, err := drawn(r, may, board, card.ULID)
 		if err != nil {
 			return web.Fail(err)
 		}
 		if err := shows(drawing, rule); err != nil {
 			return web.Fail(err)
 		}
-		row.WidgetID = w.ID
+		card, row.WidgetID = w, w.ID
 		row.LastValue, row.LastValueScopeHash, row.LastTriggeredAt, row.LastState = nil, nil, nil, nil
 	}
 	if row.CustomerID, err = openCustomer(r, board); err != nil {
@@ -419,10 +426,10 @@ func saveNotice(r *web.Request, may *permissions.Permissions, board *models.Dash
 		return web.Fail(err)
 	}
 	if created {
-		return api.Created(presentOwn(row, widget))
+		return api.Created(presentOwn(row, card))
 	}
 
-	return api.OK(presentOwn(row, widget))
+	return api.OK(presentOwn(row, card))
 }
 
 // shows refuses a number that the card does not show to the person, in the same words whether the
