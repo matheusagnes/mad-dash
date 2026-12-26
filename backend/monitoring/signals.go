@@ -117,7 +117,8 @@ func ofAlert(alert *models.WidgetAlert, outcome *models.DeliveryOutcome, now tim
 			since = rested
 		}
 	}
-	if since.Before(now.Add(-grace)) {
+	due, err := alert.Schedule.V.Last(now)
+	if err != nil || due.After(since) && due.Before(now.Add(-grace)) {
 		return Signal{Attention, "alert_overdue", signal.CheckedAt}
 	}
 

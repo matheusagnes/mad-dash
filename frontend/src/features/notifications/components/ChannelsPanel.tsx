@@ -196,7 +196,7 @@ export function ChannelsPanel() {
             <div key={channel.ulid} className="flex flex-col gap-2 rounded-lg border bg-card p-3">
               <div className="flex flex-wrap items-center gap-3">
                 <Icon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                <div className="min-w-0 flex-1">
+                <div className="min-w-48 flex-1">
                   <p className="truncate text-sm font-medium">
                     {channel.name}{' '}
                     <span className="text-[11px] font-normal text-muted-foreground">
@@ -206,7 +206,7 @@ export function ChannelsPanel() {
                   <p className="truncate font-mono text-[11px] text-muted-foreground">
                     {channel.summary}
                   </p>
-                  <p className="truncate text-[11px] text-muted-foreground">{health(channel)}</p>
+                  <p className="break-words text-[11px] text-muted-foreground">{health(channel)}</p>
                 </div>
 
                 {allowed && (

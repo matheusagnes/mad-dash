@@ -60,7 +60,8 @@ func (s *Sender) Through(way func(http.RoundTripper) http.RoundTripper) *Sender 
 }
 
 // Result is what became of a message in a channel. Error can be shown and stored: it has
-// no address, and nothing that the other side wrote.
+// no address, and of what the other side wrote only the words of a service that we know. With OK
+// it says what is missing from a message that arrived.
 type Result struct {
 	Channel  string  `json:"channel"`
 	OK       bool    `json:"ok"`
@@ -77,6 +78,10 @@ type failure struct {
 	retry bool
 	// missing are the addresses of an email that were not served.
 	missing int
+	// after is how long the service asked to be left alone.
+	after time.Duration
+	// arrived is for a message that is there, without something of it.
+	arrived bool
 }
 
 // Send tries a few times. The language is the one of the context.
@@ -105,7 +110,9 @@ func (s *Sender) send(ctx context.Context, channel Channel, m Message, attempts 
 			return result
 		}
 		result.Error, result.Missing = &failed.text, failed.missing
-		if !failed.retry || result.Attempts >= attempts || !sleep(ctx, wait) {
+		if !failed.retry || result.Attempts >= attempts || !sleep(ctx, max(wait, failed.after)) {
+			result.OK = failed.arrived
+
 			break
 		}
 	}
@@ -154,6 +161,12 @@ func (s *Sender) attempt(ctx context.Context, channel Channel, m Message) func()
 
 			return s.post(ctx, channel, body, http.Header{})
 		}
+	case Telegram:
+		return s.telegram(ctx, channel, w, m)
+	case Discord:
+		return s.discord(ctx, channel, w, m)
+	case SlackApp:
+		return s.slackApp(ctx, channel, w, m)
 	case Webhook:
 		id := strings.ToLower(rand.Text())
 

@@ -20,17 +20,18 @@ import { toast } from '@/shared/ui/sonner';
 import { Switch } from '@/shared/ui/switch';
 import { noticesApi } from '../api';
 import { useNoticeChange, useNoticeMetrics, useNotices } from '../queries';
-import { schedulePayload, scheduleOf } from '../schedule';
+import { scheduleOf, subscriptionSchedule } from '../schedule';
 import {
   ALERT_OPERATORS,
   type AlertOperator,
   type Following,
   type Notices,
   type OwnAlert,
+  type ScheduleKind,
 } from '../types';
 import { ScheduleFields } from './ScheduleFields';
 
-const KINDS = ['daily', 'weekly', 'monthly'] as const;
+const KINDS: ScheduleKind[] = ['daily', 'weekly', 'monthly'];
 /** In minutes. The server sends nothing more often than once an hour. */
 const PAUSES = [60, 1440, 10080] as const;
 
@@ -113,7 +114,7 @@ function ByEmail({
   const [filters, setFilters] = useState(subscription?.filters ?? {});
   const save = useNoticeChange(dashboard, () =>
     noticesApi.follow(dashboard, {
-      ...schedulePayload(schedule),
+      ...subscriptionSchedule(schedule),
       enabled,
       onlyWithRows,
       attachments,

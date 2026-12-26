@@ -7,7 +7,7 @@ Everything that a server may do with an [API key](api-keys.md) is described in O
 
 For JavaScript there is a client with types, [`@mad-dash/api`](../packages/mad-dash-api/README.md),
 which is installed from the repository for now: it is not on npm yet.
-For another language, make one from the description:
+For Zapier, Make and n8n there are [connectors](automation.md). For another language, make one from the description:
 
 ```bash
 npx openapi-typescript https://your-mad-dash.example.com/api/v1/openapi.json -o mad-dash.d.ts

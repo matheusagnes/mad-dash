@@ -2,7 +2,6 @@ package notifications
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"slices"
 
@@ -36,6 +35,7 @@ type subscription struct {
 	Mode              string                  `json:"mode"`
 	Insight           models.InsightOptions   `json:"insight"`
 	Recipients        []string                `json:"recipients"`
+	Groups            []string                `json:"groups"`
 	Channels          []string                `json:"channels"`
 	Attachments       []string                `json:"attachments"`
 	Filters           map[string]string       `json:"filters"`
@@ -43,6 +43,7 @@ type subscription struct {
 	OnlyWithRows      bool                    `json:"onlyWithRows"`
 	Subject           *string                 `json:"subject"`
 	ReplyTo           *string                 `json:"replyTo"`
+	Summary           *string                 `json:"summary"`
 	ScheduleKind      string                  `json:"scheduleKind"`
 	Hour              int64                   `json:"hour"`
 	Weekday           *int64                  `json:"weekday"`
@@ -66,7 +67,7 @@ func presentSubscriptions(ctx context.Context, board *models.Dashboard, rows ...
 			people = append(people, *user)
 		}
 	}
-	channels, err := subscriptionChannels.of(ctx, ids...)
+	sentTo, err := ofSubscriptions.of(ctx, ids...)
 	if err != nil {
 		return nil, err
 	}
@@ -93,15 +94,15 @@ func presentSubscriptions(ctx context.Context, board *models.Dashboard, rows ...
 	shown := make([]subscription, len(rows))
 	for i := range rows {
 		row := &rows[i]
-		to := destinations{channels: channels[row.ID]}
+		to := sentTo[row.ID]
 		next, err := deliveries.ScheduleOf(row).Next(date.Now(ctx))
 		if err != nil {
 			return nil, err
 		}
 		shown[i] = subscription{
 			ULID: row.ULID, Mode: row.Mode, Insight: insightOf(row),
-			Recipients: append([]string{}, row.Recipients.V...), Channels: to.ulids(), Attachments: attachmentsOf(row),
-			Filters: filtersOf(row), Charts: row.Charts, OnlyWithRows: row.OnlyWithRows, Subject: row.Subject, ReplyTo: row.ReplyTo,
+			Recipients: append([]string{}, row.Recipients.V...), Groups: to.groupULIDs(), Channels: to.channelULIDs(), Attachments: attachmentsOf(row),
+			Filters: filtersOf(row), Charts: row.Charts, OnlyWithRows: row.OnlyWithRows, Subject: row.Subject, ReplyTo: row.ReplyTo, Summary: row.Summary,
 			ScheduleKind: row.ScheduleKind, Hour: row.Hour, Weekday: row.Weekday, Monthday: row.Monthday, Timezone: row.Timezone,
 			Enabled: row.Enabled, NeedsAccessReview: orphan(owners, row.RunAsUserID, row.ExecutionBound),
 			LastSentAt: api.Time(row.LastSentAt), Delivery: deliveries.ShowSubscription(ctx, closed, row), NextRunAt: api.Time(&next),
@@ -174,12 +175,14 @@ func UpdateSubscription(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	channels, err := subscriptionChannels.of(r, row.ID)
+	sentTo, err := ofSubscriptions.of(r, row.ID)
 	if err != nil {
 		return web.Fail(err)
 	}
+	to := sentTo[row.ID]
+	to.recipients = row.Recipients.V
 
-	return saveSubscription(r, board, row, destinations{row.Recipients.V, channels[row.ID]}, "sometimes", api.OK)
+	return saveSubscription(r, board, row, to, "sometimes", api.OK)
 }
 
 // SendSubscription sends it now, with everything as the schedule would.
@@ -201,6 +204,38 @@ func SendSubscription(r *web.Request) *web.Response {
 	}
 
 	return api.OK(shown[0]).WithStatus(http.StatusAccepted)
+}
+
+// PreviewSummary writes the summary of a subscription as it would go now, and tells which
+// numbers it may have. Nothing is stored or sent.
+func PreviewSummary(r *web.Request) *web.Response {
+	board, err := editableDashboard(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	data, err := read(r, summaryField, input.F("filters", "sometimes|nullable|array"), input.F("filters.*", "present|nullable|string|max:1000"),
+		input.F(customers.Field, "sometimes|nullable|string|max:26"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	row := models.DashboardSubscription{DashboardID: board.ID, RunAsUserID: tenant.Author(r), ExecutionBound: true, Summary: data.StringOrNil("summary")}
+	if data.Has("filters") {
+		if err := filter(r, board, &row, data); err != nil {
+			return web.Fail(err)
+		}
+	}
+	if row.CustomerID, err = reader(r, data, nil, board.CollectionID); err != nil {
+		return web.Fail(err)
+	}
+	if row.Customers.V, err = deliveries.SubscriptionIsOf(r, board); err != nil {
+		return web.Fail(err)
+	}
+	said, err := deliveries.SummaryOf(r, &row)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return api.OK(said)
 }
 
 func DestroySubscription(r *web.Request) *web.Response {
@@ -244,6 +279,7 @@ func saveSubscription(r *web.Request, board *models.Dashboard, row *models.Dashb
 		input.F("onlyWithRows", "sometimes|boolean"),
 		input.F("subject", "sometimes|nullable|string|max:200"),
 		input.F("replyTo", "sometimes|nullable|email:rfc|max:255"),
+		summaryField,
 	)...)
 	if err != nil {
 		return web.Fail(err)
@@ -252,7 +288,7 @@ func saveSubscription(r *web.Request, board *models.Dashboard, row *models.Dashb
 		return web.Fail(err)
 	}
 	row.Recipients.V = to.recipients
-	if err := attach(r, data, row); err != nil {
+	if err := attachAll(r, data, row); err != nil {
 		return web.Fail(err)
 	}
 	if data.Has("filters") {
@@ -274,6 +310,9 @@ func saveSubscription(r *web.Request, board *models.Dashboard, row *models.Dashb
 	}
 	if data.Has("replyTo") {
 		row.ReplyTo = data.StringOrNil("replyTo")
+	}
+	if data.Has("summary") {
+		row.Summary = data.StringOrNil("summary")
 	}
 	if data.Has("mode") {
 		row.Mode = data.String("mode")
@@ -305,7 +344,7 @@ func saveSubscription(r *web.Request, board *models.Dashboard, row *models.Dashb
 			return err
 		}
 
-		return subscriptionChannels.store(ctx, row.ID, to.channels)
+		return ofSubscriptions.store(ctx, row.ID, to)
 	})
 	if err != nil {
 		return web.Fail(err)
@@ -318,21 +357,14 @@ func saveSubscription(r *web.Request, board *models.Dashboard, row *models.Dashb
 	return answer(shown[0])
 }
 
-// attach chooses the files that go with a dashboard.
-func attach(ctx context.Context, data input.Data, row *models.DashboardSubscription) error {
+// attachAll chooses the files that go with a dashboard.
+func attachAll(ctx context.Context, data input.Data, row *models.DashboardSubscription) error {
 	if !data.Has("attachments") {
 		return nil
 	}
-	sent, chosen := data.Strings("attachments"), []string{}
-	for _, format := range formats {
-		if slices.Contains(sent, string(format)) {
-			chosen = append(chosen, string(format))
-		}
-	}
-	if len(chosen) > 0 {
-		if err := permissions.MustDownload(ctx); err != nil {
-			return err
-		}
+	chosen, err := attach(ctx, data, formats)
+	if err != nil {
+		return err
 	}
 	row.Attachments = &db.JSON[[]string]{V: chosen}
 	if slices.Contains(chosen, string(sheet.PDF)) && prints.Missing(ctx) {
@@ -405,11 +437,7 @@ func follow(data input.Data, row *models.DashboardSubscription) error {
 	}
 	when := deliveries.ScheduleOf(row)
 	if err := when.Check(); err != nil {
-		if wrong, ok := errors.AsType[*schedule.Invalid](err); ok {
-			return api.Fail(http.StatusUnprocessableEntity, api.SubscriptionScheduleInvalid, wrong.Message, map[string]string{"field": wrong.Field})
-		}
-
-		return err
+		return unfollowed(err, "")
 	}
 	if when.Weekday == nil {
 		row.Weekday = nil

@@ -55,7 +55,12 @@ func deliveryTables(ctx context.Context) error {
 			table.Decimal("threshold", 20, 6)
 			table.String("aggregation").Length(20).Default("first")
 			table.JSON("recipients")
+			table.Text("schedule_json").Default(`{"kind":"minutes","hour":0,"weekday":null,"monthday":null,"timezone":"UTC","every":15}`)
+			table.Timestamp("checked_at").Nullable()
 			table.SmallInteger("cooldown_minutes").Default(60)
+			table.Boolean("only_once").Default(false)
+			table.Text("attachments").Default("[]")
+			table.Text("summary").Nullable()
 			table.Boolean("enabled").Default(true).Index()
 			table.Timestamp("last_triggered_at").Nullable()
 			table.Decimal("last_value", 20, 6).Nullable()
@@ -82,6 +87,13 @@ func deliveryTables(ctx context.Context) error {
 
 			table.Unique("widget_alert_id", "notification_channel_id")
 		}},
+		table{"widget_alert_groups", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("widget_alert_id").Constrained().CascadeOnDelete()
+			table.ForeignID("access_group_id").Index().Constrained().CascadeOnDelete()
+
+			table.Unique("widget_alert_id", "access_group_id")
+		}},
 		table{"dashboard_subscriptions", func(table *schema.Blueprint) {
 			table.ID()
 			table.ULID("ulid").Unique()
@@ -102,6 +114,7 @@ func deliveryTables(ctx context.Context) error {
 			table.Boolean("only_with_rows").Default(false)
 			table.String("subject").Length(200).Nullable()
 			table.String("reply_to").Nullable()
+			table.Text("summary").Nullable()
 			table.String("mode").Length(16).Default("digest")
 			table.JSON("insight_json").Nullable()
 			table.ForeignID("customer_id").Nullable().Index().Constrained().CascadeOnDelete()
@@ -124,6 +137,13 @@ func deliveryTables(ctx context.Context) error {
 			table.ForeignID("notification_channel_id").Index().Constrained().CascadeOnDelete()
 
 			table.Unique("dashboard_subscription_id", "notification_channel_id")
+		}},
+		table{"dashboard_subscription_groups", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("dashboard_subscription_id").Constrained().CascadeOnDelete()
+			table.ForeignID("access_group_id").Index().Constrained().CascadeOnDelete()
+
+			table.Unique("dashboard_subscription_id", "access_group_id")
 		}},
 	)
 }
