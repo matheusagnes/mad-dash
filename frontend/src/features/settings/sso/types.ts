@@ -136,7 +136,7 @@ export interface ScimTokenCreated extends ScimToken {
   token: string;
 }
 
-export type ProvisionSource = 'local' | 'saml' | 'scim';
+export type ProvisionSource = 'local' | 'saml' | 'scim' | 'host';
 
 export interface ProvisionedMember {
   ulid: string;

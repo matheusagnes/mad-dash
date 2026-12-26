@@ -76,6 +76,8 @@ void i18n
       'exports',
       'audit',
       'embed',
+      // The systems of the organization that say who somebody is.
+      'hostLogins',
       'errors',
       'assistant',
       // What the assistant does by itself: researches and presentations.
