@@ -1,0 +1,33 @@
+/* Quotes and the weather in a dashboard, the same in the three bundles. */
+.livec {
+  display: flex;
+  box-sizing: border-box;
+  height: 100%;
+  min-height: 0;
+  flex-direction: column;
+  overflow: auto;
+}
+.livec > .block-pad {
+  flex: 1;
+}
+.livec-note,
+.livec-from {
+  margin: 0;
+  padding: 0 16px 10px;
+  color: var(--muted);
+  font: 11px/1.4 var(--font-sans);
+}
+.livec-note {
+  padding-top: 12px;
+  font-size: 12px;
+}
+.livec a,
+.livec-note button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}

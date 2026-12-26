@@ -11,6 +11,7 @@
 import { type Asked, askedParams, type Choices, choicesFrom } from '@/shared/filters/filters';
 import type { FileInTheMaking } from '@/shared/export/follow';
 import { type ColumnSummary, type Reading, written } from '@/shared/table/reading';
+import type { LiveShown } from '@/shared/layout/LiveCard';
 import { validateBlock } from '@/shared/blocks/contract/validate';
 import type { PublicDashboard, PublicRenderResult } from './types';
 
@@ -92,6 +93,11 @@ export class PublicApi {
     );
     if (!response.ok) throw new PublicApiError(response.status, 'http.unexpected', 'No picture');
     return response.blob();
+  }
+
+  async live(item: string, locale: string): Promise<LiveShown> {
+    const path = `/live/${encodeURIComponent(item)}?locale=${encodeURIComponent(locale)}`;
+    return (await this.get<LiveShown>(path)).data;
   }
 
   /** Says that somebody opened the page, and the teams that use this browser. */

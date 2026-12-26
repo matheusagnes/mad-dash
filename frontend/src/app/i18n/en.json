@@ -4561,7 +4561,9 @@
       "link": "Link",
       "insertFilter": "Insert filter",
       "insertFilterHint": "Shows the current value of the filter in the text",
-      "image": "Picture"
+      "image": "Picture",
+      "sheet": "Spreadsheet",
+      "live": "Quotes and weather"
     },
     "tabs": {
       "label": "Dashboard tabs",
@@ -5040,6 +5042,64 @@
     "width": {
       "full": "Full width",
       "hint": "When on, the dashboard takes the whole screen. When off, it is as wide as a page."
+    },
+    "sheet": {
+      "new": "New spreadsheet",
+      "edit": "Edit spreadsheet",
+      "description": "Goals, budgets and sums that are not in the database. You can also paste cells from another spreadsheet.",
+      "title": "Title",
+      "cells": "Cells",
+      "columnName": "Name of the column",
+      "nameOf": "Name of the column {{name}}",
+      "formatOf": "Format of the column {{name}}",
+      "formulaIn": "{{name}}, formula {{formula}}",
+      "formats": {
+        "plain": "As it was written",
+        "number": "Number with 2 decimals",
+        "percent": "Percent",
+        "currency": "Money ({{code}})"
+      },
+      "rows_one": "{{count}} row",
+      "rows_other": "{{count}} rows",
+      "columns_one": "{{count}} column",
+      "columns_other": "{{count}} columns",
+      "fewer": {
+        "rows": "Remove the last row",
+        "columns": "Remove the last column"
+      },
+      "more": {
+        "rows": "One more row",
+        "columns": "One more column"
+      },
+      "help": "A formula starts with =, such as =SUM(B1:B3) or =B1*1.1. There are also AVERAGE, MIN, MAX, COUNT, IF, ROUND and ABS. Whoever only sees the dashboard receives the results, without the formulas."
+    },
+    "live": {
+      "new": "New quotes and weather",
+      "edit": "Edit quotes and weather",
+      "description": "Public numbers, brought from who publishes them. The card shows the source and the date of each one.",
+      "title": "Title (optional)",
+      "kind": "What to show",
+      "quotes": "Quotes and rates",
+      "weather": "Weather in a city",
+      "which": "Which ones",
+      "state": "State",
+      "chooseState": "Choose the state",
+      "city": "City",
+      "cityChosen": "City: {{city}}",
+      "citySearch": "Search for a city…",
+      "cityNone": "No city with this name.",
+      "citiesLoading": "Loading the cities…",
+      "citiesFailed": "The cities did not load.",
+      "quote": {
+        "usd": "US dollar",
+        "eur": "Euro",
+        "gbp": "Pound",
+        "selic": "Selic (target)",
+        "cdi": "CDI",
+        "ipca": "IPCA in the month",
+        "ipca12": "IPCA in 12 months",
+        "igpm": "IGP-M in the month"
+      }
     }
   },
   "embed": {
@@ -5355,6 +5415,15 @@
       "permission_denied": "The user of the connection may not read one of the tables.",
       "syntax_error": "The database did not understand the SQL. Check how it is written.",
       "answer_too_large": "The answer is too large. Ask for fewer columns or rows."
+    },
+    "account": {
+      "device_unknown": "This browser has no way to receive notices.",
+      "devices_full": "You already have 10 devices. Remove one before turning on another.",
+      "device_silent": "The notice did not get to the device. See whether it is online, or turn the notices on in it again."
+    },
+    "live": {
+      "off": "This installation does not bring quotes nor the weather.",
+      "unavailable": "The source of these numbers did not answer. Try again in a few minutes."
     }
   },
   "assistant": {
@@ -7240,6 +7309,29 @@
       "removed": "Passkey removed.",
       "already": "This device already has a passkey of your account.",
       "stopped": "Nothing was confirmed on the device. Try again, or use another way if it has no passkey of this site."
+    },
+    "devices": {
+      "title": "App and notices in this device",
+      "hint": "The alerts and the digests that you receive by email also show on the screen of your phone or computer, even with the studio closed. A notice shows the number, so whoever sees your screen can read it.",
+      "apple": "On an iPhone or iPad, first put the studio on the home screen: in Safari, tap Share and then Add to Home Screen. Then open it from there and come back here to turn the notices on.",
+      "unsupported": "This browser does not show notices, or this page does not use https.",
+      "add": "Notify this device",
+      "install": "Install the app",
+      "waiting": "Waiting for your permission…",
+      "done": "Notices will show in this device.",
+      "blocked": "The browser did not allow it. Allow notifications of this address in the settings of the browser, and try again.",
+      "failed": "The notices could not be turned on in this device. Try again.",
+      "here": "{{name}} (this device)",
+      "unnamed": "Device without a name",
+      "added": "Turned on {{at}}",
+      "sent": "Last notice {{at}}",
+      "lastFailed": "The last notice did not arrive",
+      "test": "Test",
+      "testOne": "Test the notices in {{name}}",
+      "tested": "Notice sent. It shows in a few seconds.",
+      "remove": "Remove",
+      "removeOne": "Remove {{name}}",
+      "removed": "This device does not receive notices any more."
     }
   },
   "apiKeys": {
@@ -9624,6 +9716,116 @@
       "more_one": "{{count}} more account",
       "more_other": "{{count}} more accounts",
       "nothing": "No service has this name."
+    }
+  },
+  "tools": {
+    "nav": "Tools",
+    "title": "Tools",
+    "subtitle": "Campaign links and the math of who buys ads. It all happens in your browser: nothing that you write is kept or sent.",
+    "wrong": "Write a number from zero on.",
+    "percent": "{{name}} (%)",
+    "units": {
+      "times": "{{value}}x",
+      "months": "{{value}} months"
+    },
+    "utm": {
+      "title": "Link with UTM",
+      "hint": "The marks tell your analytics where each visit came from. Always use the same words: for the analytics, \"Instagram\" and \"instagram\" are two sources.",
+      "addresses": "Addresses, one in each line",
+      "wrong": "Not the address of a site: {{addresses}}",
+      "source": "Source",
+      "medium": "Medium",
+      "campaign": "Campaign",
+      "term": "Term",
+      "content": "Content",
+      "optional": "{{name}} (optional)",
+      "hints": {
+        "source": "Where the person was: google, instagram, newsletter.",
+        "medium": "The kind of traffic: cpc, email, social.",
+        "campaign": "The name of the action: christmas-2026. The marks that the ad fills in, such as {{open}}campaign.name{{close}}, stay as they are.",
+        "term": "The word that was bought, in a search ad.",
+        "content": "What tells two ads of the same campaign apart."
+      },
+      "tidy": "Make them alike: small letters, no accents, and a hyphen in the place of a space",
+      "links": "Links that are ready",
+      "copy_one": "Copy link",
+      "copy_other": "Copy {{count}} links",
+      "copied": "Copied",
+      "notCopied": "The browser did not allow it. Select the text and copy it.",
+      "waiting": "Fill in an address, the source, the medium and the campaign to see the link."
+    },
+    "ads": {
+      "title": "Results of ads",
+      "hint": "Write what you have. Each result shows as soon as the numbers that it needs are there."
+    },
+    "customer": {
+      "title": "Value of a customer",
+      "hint": "What it costs to bring a customer, and what they leave while they buy from you."
+    },
+    "funnel": {
+      "title": "Funnel backwards",
+      "hint": "From the revenue that you want to the budget, with your own rates."
+    },
+    "limit": {
+      "title": "Limit for a sale",
+      "hint": "The most that you can spend for each sale without losing money on it."
+    },
+    "fields": {
+      "spend": "Amount spent",
+      "impressions": "Impressions",
+      "clicks": "Clicks",
+      "conversions": "Conversions",
+      "revenue": "Revenue",
+      "investment": "Investment in marketing and sales",
+      "customers": "New customers",
+      "ticket": "Average sale",
+      "purchases": "Purchases in a month",
+      "stay": "Months that a customer stays",
+      "margin": "Margin",
+      "target": "Revenue that you want",
+      "closing": "Leads that become a sale",
+      "leadRate": "Visits that become a lead",
+      "clickCost": "Cost of a click"
+    },
+    "results": {
+      "cpm": "CPM",
+      "ctr": "CTR",
+      "cpc": "CPC",
+      "conversionRate": "Conversion rate",
+      "cpa": "CPA",
+      "roas": "ROAS",
+      "roi": "ROI",
+      "cac": "CAC",
+      "ltv": "LTV",
+      "ratio": "LTV over CAC",
+      "payback": "Payback of the CAC",
+      "sales": "Sales",
+      "leads": "Leads",
+      "visits": "Visits",
+      "budget": "Budget",
+      "expectedRoas": "Expected ROAS",
+      "maxCpa": "Highest CPA",
+      "minRoas": "Lowest ROAS"
+    },
+    "meanings": {
+      "cpm": "Cost of a thousand impressions",
+      "ctr": "Impressions that became a click",
+      "cpc": "Cost of each click",
+      "conversionRate": "Clicks that became a conversion",
+      "cpa": "Cost of each conversion",
+      "roas": "Revenue for each 1 spent",
+      "roi": "Gain over what was spent, with only the ads as a cost",
+      "cac": "Cost of bringing a customer",
+      "ltv": "Margin that a customer leaves",
+      "ratio": "How many times a customer pays what they cost",
+      "payback": "Time until a customer pays what they cost",
+      "sales": "To get to the revenue",
+      "leads": "To get to the sales",
+      "visits": "To get to the leads",
+      "budget": "To pay for the visits",
+      "expectedRoas": "Revenue for each 1 of budget",
+      "maxCpa": "Above it, each sale loses money",
+      "minRoas": "Below it, the ad loses money"
     }
   }
 }

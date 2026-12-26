@@ -10,7 +10,10 @@ import (
 	"slices"
 	"strings"
 
+	"app/engine/block"
+	"app/engine/cells"
 	"app/engine/failure"
+	"app/engine/live"
 	"app/engine/model"
 	"app/engine/ordered"
 	"app/engine/widget"
@@ -32,6 +35,10 @@ const (
 	LinkNote = "link"
 	// PictureNote shows a picture, which may take the reader somewhere too.
 	PictureNote = "image"
+	// SheetNote is a small spreadsheet that somebody writes in the dashboard.
+	SheetNote = "sheet"
+	// LiveNote shows quotes or the weather, which come from who publishes them.
+	LiveNote = "live"
 )
 
 // Layout is where the cards of a dashboard go. No tabs means a single one, without a bar.
@@ -77,9 +84,9 @@ type Note struct {
 	Kind    string `json:"kind"` // always text
 	ID      string `json:"id"`
 	Text    string `json:"text"`
-	Variant string `json:"variant"`        // text, heading, callout, link, image
+	Variant string `json:"variant"`        // text, heading, callout, link, image, sheet, live
 	Tone    string `json:"tone,omitzero"`  // of a callout: info, pos, warn, neg
-	Heading string `json:"title,omitzero"` // of a callout or a link
+	Heading string `json:"title,omitzero"` // of a callout, a link, a sheet or a live card
 	// Picture is the ULID of an attachment. The text says what is in it to who cannot see it.
 	Picture string `json:"picture,omitzero"`
 	// A link goes to another dashboard of the organization or to an https address.
@@ -87,6 +94,10 @@ type Note struct {
 	URL       string `json:"url,omitzero"`
 	// Closed is for a link to a dashboard that the reader cannot open. It is never stored.
 	Closed bool `json:"closed,omitzero"`
+	// Sheet is what somebody wrote. Whoever only looks has the Block, which is never stored.
+	Sheet *cells.Sheet `json:"sheet,omitzero"`
+	Block *block.Table `json:"block,omitzero"`
+	Live  *live.Card   `json:"live,omitzero"`
 }
 
 // Binding says what a filter does to one card. Without one, the filter gives its value to
@@ -256,7 +267,7 @@ func ParseLayout(value any) (Layout, error) {
 	if err != nil {
 		return layout, err
 	}
-	seen := map[string]bool{}
+	seen, sheets := map[string]bool{}, 0
 	for _, value := range items {
 		item, name, err := parseItem(value)
 		if err != nil {
@@ -266,6 +277,11 @@ func ParseLayout(value any) (Layout, error) {
 			continue
 		}
 		seen[name] = true
+		if item.Note != nil && item.Sheet != nil {
+			if sheets++; sheets > cells.MaxSheets {
+				return layout, tooMany("sheets", "layout.items", cells.MaxSheets)
+			}
+		}
 		if !layout.hasTab(item.TabID) {
 			item.TabID = "" // an unknown tab would hide the card
 		}
@@ -336,7 +352,7 @@ func parseNote(object *ordered.Map) (*Note, error) {
 		Kind:    "text",
 		ID:      get[string](object, "id"),
 		Text:    cut(get[string](object, "text"), MaxNote),
-		Variant: oneOf(get[string](object, "variant"), "text", "heading", "callout", LinkNote, PictureNote),
+		Variant: oneOf(get[string](object, "variant"), "text", "heading", "callout", LinkNote, PictureNote, SheetNote, LiveNote),
 	}
 	switch note.Variant {
 	case "":
@@ -356,6 +372,20 @@ func parseNote(object *ordered.Map) (*Note, error) {
 			return nil, failure.New(failure.Invalid,
 				"A picture leads to a dashboard or to an address that begins with https://.", failure.Details("field", "layout.items.url"))
 		}
+	case SheetNote:
+		note.Heading = cut(strings.TrimSpace(get[string](object, "title")), maxLabel)
+		written, _ := object.Get("sheet")
+		var err error
+		if note.Sheet, err = cells.Parse(written, "layout.items.sheet"); err != nil {
+			return nil, err
+		}
+	case LiveNote:
+		note.Heading = cut(strings.TrimSpace(get[string](object, "title")), maxLabel)
+		written, _ := object.Get("live")
+		var err error
+		if note.Live, err = live.Parse(written, "layout.items.live"); err != nil {
+			return nil, err
+		}
 	case LinkNote:
 		note.Heading = cut(strings.TrimSpace(get[string](object, "title")), maxLabel)
 		note.lead(object)
@@ -374,6 +404,26 @@ func (n *Note) lead(object *ordered.Map) {
 
 func (n *Note) leadsWell() bool {
 	return (n.Dashboard == "" || ulid.MatchString(n.Dashboard)) && (n.URL == "" || isSecure(n.URL))
+}
+
+// Calculated is the layout with the results of its sheets. Whoever cannot change it does not
+// receive the formulas.
+func (l *Layout) Calculated(mayChange bool) Layout {
+	shown := *l
+	shown.Items = slices.Clone(l.Items)
+	for i, item := range shown.Items {
+		if item.Note == nil || item.Sheet == nil {
+			continue
+		}
+		note := *item.Note
+		note.Block = note.Sheet.Table()
+		if !mayChange {
+			note.Sheet = nil
+		}
+		shown.Items[i].Note = &note
+	}
+
+	return shown
 }
 
 // Pictures are the ones that its notes show.

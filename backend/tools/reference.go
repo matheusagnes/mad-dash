@@ -3,10 +3,14 @@ package tools
 import (
 	"embed"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 	"text/template"
 
+	"app/engine/cells"
 	"app/engine/dashboard"
+	"app/engine/live"
 	"app/engine/model"
 	"app/engine/widget"
 )
@@ -39,6 +43,8 @@ func (r Reference) Text() string {
 			dashboard.Location, dashboard.ID,
 		}),
 		"MaxItems": dashboard.MaxItems, "MaxTabs": dashboard.MaxTabs, "MaxFilters": dashboard.MaxFilters, "MaxNote": dashboard.MaxNote,
+		"MaxColumns": cells.MaxColumns, "MaxRows": cells.MaxRows, "MaxSheets": cells.MaxSheets, "Formulas": strings.Join(cells.Functions(), ", "),
+		"Quotes": `"` + strings.Join(slices.Sorted(maps.Keys(live.Quotes)), `", "`) + `"`,
 	})
 }
 

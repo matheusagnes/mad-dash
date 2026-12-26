@@ -98,6 +98,11 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `auth.sso_required` | 403 | The organization only takes people who signed in through the company. See [accounts](accounts.md#only-through-the-company). |
 | `auth.captcha_refused` | 422 | The installation asks for a captcha, and `captcha` is missing, was already used or is wrong. |
 | `auth.passkey_refused` | 422 | The passkey is not one of here, or its answer was late, used before, or from a device that did not check the person. With 404, the address of the studio has no name, so browsers offer no passkeys. |
+| `live.off` | 404 | The installation does not bring quotes nor the weather (`MD_LIVE_DATA=false`). |
+| `live.unavailable` | 502 | The source of the quotes or of the weather did not answer, and there is no earlier answer to show. |
+| `account.device_unknown` | 422 | What the browser gave is not of a service of notices that is known here: Chrome, Edge, Firefox or Safari. |
+| `account.devices_full` | 409 | The person already has 10 devices with notices. |
+| `account.device_silent` | 502 | The notice to try did not get to the device. Its service did not answer, or the browser does not want notices any more, and then the device leaves the list. |
 | `auth.captcha_unavailable` | 503 | The service of the captcha did not answer, or refused the keys of the installation. The log of the server says which. |
 | `auth.directory_unavailable` | 503 | The password is not one of here, and the LDAP directory could not be asked. The log of the server says why. |
 | `auth.too_many_attempts` | 429 | Too many wrong passwords for this address from this network, or too many wrong codes of its second factor. `details.retryAfterSeconds` says how long to wait. See [accounts](accounts.md#wrong-passwords). |

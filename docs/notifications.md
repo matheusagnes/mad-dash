@@ -98,6 +98,18 @@ Secrets never reach the logs. Stored errors and log lines pass through a redacto
 strips URL paths and opaque tokens, so a log file (the file people paste into issues)
 keeps `https://hooks.slack.com/[redacted]`.
 
+### On the phone
+
+Whoever receives a message by email also sees it in the [devices](accounts.md#the-app-and-its-notices)
+where they asked for notices. There is no list to keep: the address has to be in the recipients of the
+alert or of the subscription, or in an enabled `email` channel of it, and to belong to an active member
+of the organization. A notice has the name, the number and the limit of an alert, or the first three
+numbers of a digest, and opens the page in the studio, which asks for access like always.
+
+A lock screen shows the notice to whoever looks at it. A notice that fails is not tried again and does
+not count in the health of the delivery: the email is the one that counts. The device shows the failure
+in the account of the person, and one that does not want notices any more is removed.
+
 ---
 
 ## Emails of the organization

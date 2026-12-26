@@ -1,6 +1,8 @@
 import { CardGeometryDialog } from '../components/CardGeometryDialog';
 import { LinkCardDialog } from '../components/LinkCardDialog';
+import { LiveCardDialog } from '../components/LiveCardDialog';
 import { PictureCardDialog } from '../components/PictureCardDialog';
+import { SheetCardDialog } from '../components/SheetCardDialog';
 import { errorText } from '@/lib/error-text';
 import { useDashboardLook } from '@/features/brand/studio-look';
 import { ThemeSelect } from '@/features/brand/ThemeSelect';
@@ -91,8 +93,8 @@ function DashboardEditor() {
   const [subscriptionsOpen, setSubscriptionsOpen] = useState(false);
   const [cacheOpen, setCacheOpen] = useState(false);
   const [arranging, setArranging] = useState<AnyLayoutItem | null>(null);
-  /** The link or the picture in the dialog. */
-  const [link, setLink] = useState<TextItem | 'new' | 'picture' | null>(null);
+  /** The link, the picture, the sheet or the live card in the dialog. */
+  const [link, setLink] = useState<TextItem | 'new' | 'picture' | 'sheet' | 'live' | null>(null);
   /** Device preview — narrows the canvas so the author sees the reflow. */
   const [previewViewport, setPreviewViewport] = useState<PreviewViewport>('desktop');
   const toggleAssistant = useUiStore((s) => s.toggleAssistant);
@@ -286,6 +288,10 @@ function DashboardEditor() {
               <DropdownMenuItem onClick={() => setLink('picture')}>
                 {t('text.image')}
               </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setLink('sheet')}>
+                {t('text.sheet')}
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setLink('live')}>{t('text.live')}</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
           <Button variant="outline" onClick={() => setFiltersOpen(true)}>
@@ -363,7 +369,25 @@ function DashboardEditor() {
           dashboard feeds, and what it reads from. */}
         <LineagePanel node={`dashboard:${ulid}`} className="mt-6" />
 
-        {link !== null && (link === 'picture' || (link !== 'new' && link.variant === 'image')) && (
+        {(link === 'sheet' || (typeof link === 'object' && link?.variant === 'sheet')) && (
+          <SheetCardDialog
+            item={link === 'sheet' ? undefined : link}
+            onSave={(fields) =>
+              link === 'sheet' ? addTextItem('sheet', '', fields) : updateTextItem(link.id, fields)
+            }
+            onClose={() => setLink(null)}
+          />
+        )}
+        {(link === 'live' || (typeof link === 'object' && link?.variant === 'live')) && (
+          <LiveCardDialog
+            item={link === 'live' ? undefined : link}
+            onSave={(fields) =>
+              link === 'live' ? addTextItem('live', '', fields) : updateTextItem(link.id, fields)
+            }
+            onClose={() => setLink(null)}
+          />
+        )}
+        {(link === 'picture' || (typeof link === 'object' && link?.variant === 'image')) && (
           <PictureCardDialog
             dashUlid={ulid}
             item={link === 'picture' ? undefined : link}
@@ -376,7 +400,7 @@ function DashboardEditor() {
             onClose={() => setLink(null)}
           />
         )}
-        {link !== null && link !== 'picture' && (link === 'new' || link.variant === 'link') && (
+        {(link === 'new' || (typeof link === 'object' && link?.variant === 'link')) && (
           <LinkCardDialog
             dashUlid={ulid}
             item={link === 'new' ? undefined : link}

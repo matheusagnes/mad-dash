@@ -53,6 +53,7 @@
     "The files do not have all the rows of: :names": "Les fichiers ne contiennent pas toutes les lignes de : :names",
     "The first :shown rows. There are more in the dashboard.": "Les :shown premières lignes. Il y en a d’autres dans le tableau de bord.",
     "The link works once, for :minutes minutes. If you did not ask for it, ignore this email: your password stays the same.": "Le lien fonctionne une seule fois, pendant :minutes minutes. Si vous ne l’avez pas demandé, ignorez cet e-mail : votre mot de passe ne change pas.",
+    "The notices of this device work.": "Les notifications de cet appareil fonctionnent.",
     "The published version, on :date.": "La version publiée, le :date.",
     "This dashboard has no analyses.": "Ce tableau de bord n’a aucune analyse.",
     "This analysis could not be shown.": "Impossible d’afficher cette analyse.",
