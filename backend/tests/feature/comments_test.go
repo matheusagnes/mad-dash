@@ -50,8 +50,8 @@ func said(t *testing.T, by *laraveltest.Client, board string, sent map[string]an
 	return created[conversation](t, by.PostJSON(board+"/comments", sent))
 }
 
-// heard are the texts of the conversations that somebody reads, the newest first.
-func heard(t *testing.T, by *laraveltest.Client, address string) []string {
+// conversed are the texts of the conversations that somebody reads, the newest first.
+func conversed(t *testing.T, by *laraveltest.Client, address string) []string {
 	t.Helper()
 	texts := []string{}
 	for _, one := range data[[]conversation](t, by.Get(address).AssertOK()) {
@@ -88,10 +88,10 @@ func TestPeopleTalkAboutADashboard(t *testing.T) {
 	if again := said(t, other, board, map[string]any{"text": "Thank you", "replyTo": reply}); len(again.Replies) != 2 {
 		t.Errorf("an answer to an answer: %+v", again)
 	}
-	same(t, heard(t, other, board+"/comments"), "About all of it", first.Text)
-	same(t, heard(t, other, board+"/comments?about="+widget), first.Text)
-	same(t, heard(t, other, board+"/comments?about="), "About all of it")
-	same(t, heard(t, other, board+"/comments?comment="+reply), first.Text)
+	same(t, conversed(t, other, board+"/comments"), "About all of it", first.Text)
+	same(t, conversed(t, other, board+"/comments?about="+widget), first.Text)
+	same(t, conversed(t, other, board+"/comments?about="), "About all of it")
+	same(t, conversed(t, other, board+"/comments?comment="+reply), first.Text)
 	contains(t, reader.Get(board+"/comments").Body, `"open":{"":1,"`+widget+`":1}`)
 
 	one := board + "/comments/" + first.ULID
@@ -103,10 +103,10 @@ func TestPeopleTalkAboutADashboard(t *testing.T) {
 	refused(t, owner.PatchJSON(one, map[string]any{"shared": true}), http.StatusForbidden, "auth.forbidden") // of no customer
 	contains(t, reader.PatchJSON(one, map[string]any{"text": "Is it?"}).AssertOK().Body, `"text":"Is it?"`)
 	reader.PatchJSON(one, map[string]any{"resolved": true}).AssertOK()
-	same(t, heard(t, other, board+"/comments"), "About all of it")
-	same(t, heard(t, other, board+"/comments?resolved=1"), "Is it?")
+	same(t, conversed(t, other, board+"/comments"), "About all of it")
+	same(t, conversed(t, other, board+"/comments?resolved=1"), "Is it?")
 	owner.PatchJSON(one, map[string]any{"resolved": false}).AssertOK()
-	same(t, heard(t, other, board+"/comments"), "About all of it", "Is it?")
+	same(t, conversed(t, other, board+"/comments"), "About all of it", "Is it?")
 
 	// What it is about has to be there.
 	refused(t, reader.PostJSON(board+"/comments", map[string]any{"text": "?", "about": "nothing"}), http.StatusUnprocessableEntity, "validation.failed")
@@ -146,7 +146,7 @@ func TestPeopleTalkAboutADashboard(t *testing.T) {
 
 	// With the first one go its answers.
 	owner.Delete(one).AssertNoContent()
-	same(t, heard(t, reader, board+"/comments"), "About all of it")
+	same(t, conversed(t, reader, board+"/comments"), "About all of it")
 	left(t, client, "comments", 1)
 }
 
@@ -163,7 +163,7 @@ func TestACommentIsAsHiddenAsItsCard(t *testing.T) {
 	owner.PostJSON(board+"/publish", nil).AssertOK()
 	secret := said(t, owner, board, map[string]any{"text": "Margin is bad", "about": widget})
 	said(t, owner, board, map[string]any{"text": "Good morning"})
-	same(t, heard(t, reader, board+"/comments"), "Good morning", "Margin is bad")
+	same(t, conversed(t, reader, board+"/comments"), "Good morning", "Margin is bad")
 
 	owner.PutJSON("/api/v1/datasources/"+source.ULID+"/access", map[string]any{"restricted": true}).AssertOK()
 	for who, person := range map[string]*laraveltest.Client{"a reader": reader, "an editor": editor} {
@@ -185,11 +185,11 @@ func TestACommentIsAsHiddenAsItsCard(t *testing.T) {
 	// the card was theirs to see.
 	owner.PatchJSON(board, map[string]any{"layout": showing()}).AssertOK()
 	owner.PostJSON(board+"/publish", nil).AssertOK()
-	same(t, heard(t, editor, board+"/comments"), "Good morning")
+	same(t, conversed(t, editor, board+"/comments"), "Good morning")
 	contains(t, owner.Get(board+"/comments").AssertOK().Body, `"gone":true`)
 	owner.PutJSON("/api/v1/datasources/"+source.ULID+"/access", map[string]any{"restricted": false}).AssertOK()
-	same(t, heard(t, reader, board+"/comments"), "Good morning")
-	same(t, heard(t, editor, board+"/comments"), "Good morning", "Margin is bad")
+	same(t, conversed(t, reader, board+"/comments"), "Good morning")
+	same(t, conversed(t, editor, board+"/comments"), "Good morning", "Margin is bad")
 
 	// Without the card nobody knows who may read them.
 	owner.Delete(widgets + "/" + widget).AssertNoContent()
@@ -410,10 +410,10 @@ func TestACustomerReadsOnlyWhatIsSharedWithThem(t *testing.T) {
 		t.Errorf("shared: %t, %t and %t", shared.Shared, theirs.Shared, inside.Shared)
 	}
 	said(t, eva, board, map[string]any{"text": "Of course", "replyTo": theirs.ULID})
-	same(t, heard(t, eva, board+"/comments"), "Can we have it by day?", "What do you think?", "They pay late")
+	same(t, conversed(t, eva, board+"/comments"), "Can we have it by day?", "What do you think?", "They pay late")
 
 	body := pia.Get(board + "/comments").AssertOK().Body
-	same(t, heard(t, pia, board+"/comments"), "Can we have it by day?", "What do you think?")
+	same(t, conversed(t, pia, board+"/comments"), "Can we have it by day?", "What do you think?")
 	contains(t, body, "Of course")
 	contains(t, body, `"open":{"":1,"`+a.kilo.card+`":1}`)
 	contains(t, body, `"customer":null`)
@@ -451,6 +451,6 @@ func TestACustomerReadsOnlyWhatIsSharedWithThem(t *testing.T) {
 
 	// A dashboard that goes to another customer does not take there what was told to the first.
 	a.owner.PatchJSON(board, map[string]any{"collectionUlid": a.zulu.collection, "confirmAccess": true}).AssertOK()
-	same(t, heard(t, quin, board+"/comments?resolved=1"))
-	same(t, heard(t, quin, board+"/comments"))
+	same(t, conversed(t, quin, board+"/comments?resolved=1"))
+	same(t, conversed(t, quin, board+"/comments"))
 }

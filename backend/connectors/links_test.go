@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -255,25 +256,26 @@ func TestOnlyAdministratorsAndTheirKeysMakeLinks(t *testing.T) {
 	sends["connectors"] = []string{"bigquery"} // it has nothing to read
 	a.as(a.ana).PostJSON(links, sends).AssertStatus(http.StatusUnprocessableEntity)
 
-	key := func(more map[string]any) (ulid, secret string) {
+	const keys = "/api/v1/organizations/current/api-keys"
+	key := func(more map[string]any) (address, secret string) {
 		t.Helper()
 		sent := map[string]any{"name": "CRM", "role": "admin"}
 		maps.Copy(sent, more)
 		made := data[struct {
-			ULID string `json:"ulid"`
-			Key  string `json:"key"`
-		}](t, a.as(a.ana).PostJSON("/api/v1/api-keys", sent).AssertStatus(http.StatusCreated))
+			ID  int64  `json:"id"`
+			Key string `json:"key"`
+		}](t, a.as(a.ana).PostJSON(keys, sent).AssertStatus(http.StatusCreated))
 
-		return made.ULID, made.Key
+		return keys + "/" + strconv.FormatInt(made.ID, 10), made.Key
 	}
 	_, reads := key(map[string]any{"scopes": []string{"sources:read"}})
 	a.client.WithToken(reads).PostJSON(links, body).AssertForbidden()
-	ulid, secret := key(map[string]any{"scopes": []string{"sources:write"}})
+	address, secret := key(map[string]any{"scopes": []string{"sources:write"}})
 	made := data[madeLink](t, a.client.WithToken(secret).PostJSON(links, body).AssertStatus(http.StatusCreated))
 	at := "/api/public/v1/connect" + made.URL[strings.LastIndex(made.URL, "/"):]
 	a.visitor().Get(at).AssertOK()
 	// The link has the access of the key, and ends with it.
-	a.as(a.ana).Delete("/api/v1/api-keys/" + ulid).AssertNoContent()
+	a.as(a.ana).Delete(address).AssertNoContent()
 	refused(t, a.visitor().Get(at), http.StatusNotFound, "connector.link_over")
 }
 
@@ -298,10 +300,9 @@ func TestTheRowsOfAnAccountAreGivenInParts(t *testing.T) {
 
 		return whole[page](t, a.as(a.ana).Get(rows+query).AssertOK())
 	}
-	if before := read(""); len(before.Data.Rows) != 0 || before.Meta.SyncedAt != nil {
-		t.Errorf("%+v", before)
+	if whole := read(""); len(whole.Data.Rows) != 6 || whole.Meta.SyncedAt == nil || whole.Meta.Next != nil {
+		t.Errorf("%+v", whole)
 	}
-	a.tick(0)
 
 	seen, after, parts := map[string]bool{}, "", 0
 	for {
@@ -324,7 +325,7 @@ func TestTheRowsOfAnAccountAreGivenInParts(t *testing.T) {
 		}
 		after = *part.Meta.Next
 	}
-	if len(seen) != 5 || parts != 3 {
+	if len(seen) != 6 || parts != 3 {
 		t.Errorf("%v in %d parts", seen, parts)
 	}
 	if some := read("?from=2026-01-07&to=2026-01-08"); len(some.Data.Rows) != 2 {
