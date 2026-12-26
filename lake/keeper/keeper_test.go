@@ -289,8 +289,12 @@ func TestEnginesEndWithTheProgram(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, path := range []string{socket, i.lake(one).Published(), filepath.Join(i.lake(one).Published(), "catalog.sqlite")} {
-		if info, err := os.Stat(path); err != nil || info.Mode().Perm()&0o077 != 0 {
-			t.Errorf("others may open %s: %v, %v", filepath.Base(path), info.Mode(), err)
+		info, err := os.Stat(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if info.Mode().Perm()&0o077 != 0 {
+			t.Errorf("others may open %s: %v", filepath.Base(path), info.Mode())
 		}
 	}
 	// The image has no ps.
