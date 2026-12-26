@@ -138,7 +138,7 @@ func ConcealsAt(ctx context.Context, w *models.Widget, version *models.ContentVe
 		return false, err
 	}
 	if card.Source == nil {
-		return rowaccess.Guarded(ctx) // what it read is gone, and its rules too
+		return rowaccess.Ruled(ctx) // what it read is gone, and its rules too
 	}
 	known, err := rowaccess.Known(ctx, *card.Source)
 	if err != nil {

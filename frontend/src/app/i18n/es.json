@@ -4919,6 +4919,34 @@
       "borrows": "Esta tabla muestra como meta el número de otra tarjeta, que no todos pueden ver. Quita esa meta, o escribe su número, para guardar el informe.",
       "closed_full": "Los informes cerrados ya ocupan todo el espacio que tienen ({{maxMegabytes}} MB). Elimina alguno, o pide más espacio a quien cuida la instalación."
     },
+    "lake": {
+      "off": "El lake no está activado en este servidor.",
+      "invalid": "Alguna elección no es posible. Revisa las columnas e inténtalo de nuevo.",
+      "running": "Esta tabla se está copiando. Espera a que termine, o cancela la actualización.",
+      "fields": {
+        "sourceTable": "Esta tabla ya no existe en el origen.",
+        "columns": "Revisa las columnas: al menos una debe copiarse, y algunas no pueden copiarse como elegiste.",
+        "mode": "Para copiar solo lo que cambió, copia también las columnas que identifican cada fila.",
+        "changedColumn": "Elige una fecha que se copie tal como está.",
+        "checks": "Una revisión usa una columna que no se copia.",
+        "schedule": "Revisa cuándo actualizar.",
+        "hours": "Revisa los horarios.",
+        "dataSourceUlid": "Todavía no se puede copiar de este tipo de base de datos.",
+        "engine": "El lake no tiene conexión que cambiar. Para eliminarlo, deja antes de copiar las tablas."
+      },
+      "no_source": "La conexión está en la papelera, o sus filas no se pueden copiar.",
+      "source_changed": "La tabla, su clave o su fecha de modificación ya no existe en la base.",
+      "no_key": "Una tabla sin clave solo se puede copiar con menos filas. Elige una clave.",
+      "too_many_rows": "La tabla tiene más filas de las que se pueden copiar.",
+      "too_long": "La copia tardó más de lo permitido y se detuvo.",
+      "no_space": "No hay espacio para copiar esta tabla.",
+      "out_of_order": "La base devolvió las filas fuera de orden, y la copia se detuvo para no quedar mal.",
+      "types_changed": "Las columnas cambiaron y ya no caben en la tabla que se copió.",
+      "engine_off": "El motor del lake no respondió. Inténtalo de nuevo en unos minutos.",
+      "engine_memory": "Al motor del lake le faltó memoria para esta copia.",
+      "engine_failed": "El motor del lake no pudo terminar la copia.",
+      "other_customer": "Aquí hay datos que vinieron de otro cliente por el lake. Solo pueden salir en paneles de ese cliente."
+    },
     "link": {
       "password_required": "Este enlace tiene contraseña.",
       "password_wrong": "Esa no es la contraseña del enlace."
@@ -5014,33 +5042,6 @@
       "permission_denied": "El usuario de la conexión no puede leer una de las tablas.",
       "syntax_error": "La base no entendió el SQL. Revisa cómo está escrito.",
       "answer_too_large": "La respuesta es demasiado grande. Pide menos columnas o filas."
-    },
-    "lake": {
-      "off": "El lake no está activado en este servidor.",
-      "invalid": "Alguna elección no es posible. Revisa las columnas e inténtalo de nuevo.",
-      "running": "Esta tabla se está copiando. Espera a que termine, o cancela la actualización.",
-      "fields": {
-        "sourceTable": "Esta tabla ya no existe en el origen.",
-        "columns": "Revisa las columnas: al menos una debe copiarse, y algunas no pueden copiarse como elegiste.",
-        "mode": "Para copiar solo lo que cambió, copia también las columnas que identifican cada fila.",
-        "changedColumn": "Elige una fecha que se copie tal como está.",
-        "checks": "Una revisión usa una columna que no se copia.",
-        "schedule": "Revisa cuándo actualizar.",
-        "hours": "Revisa los horarios.",
-        "dataSourceUlid": "Todavía no se puede copiar de este tipo de base de datos.",
-        "engine": "El lake no tiene conexión que cambiar. Para eliminarlo, deja antes de copiar las tablas."
-      },
-      "no_source": "La conexión está en la papelera, o sus filas no se pueden copiar.",
-      "source_changed": "La tabla, su clave o su fecha de modificación ya no existe en la base.",
-      "no_key": "Una tabla sin clave solo se puede copiar con menos filas. Elige una clave.",
-      "too_many_rows": "La tabla tiene más filas de las que se pueden copiar.",
-      "too_long": "La copia tardó más de lo permitido y se detuvo.",
-      "no_space": "No hay espacio para copiar esta tabla.",
-      "out_of_order": "La base devolvió las filas fuera de orden, y la copia se detuvo para no quedar mal.",
-      "types_changed": "Las columnas cambiaron y ya no caben en la tabla que se copió.",
-      "engine_off": "El motor del lake no respondió. Inténtalo de nuevo en unos minutos.",
-      "engine_memory": "Al motor del lake le faltó memoria para esta copia.",
-      "engine_failed": "El motor del lake no pudo terminar la copia."
     }
   },
   "assistant": {
