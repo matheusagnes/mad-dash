@@ -66,7 +66,7 @@ short version, roughly in the order you would read them:
 
 **Using it** — [Browse & X-ray](browse-and-xray.md) · [Explore](explore.md) ·
 [Onboarding, empty states & keyboard](onboarding.md) ·
-[Documents](documents.md) ·
+[Documents](documents.md) · [Comments](comments.md) ·
 [Organizing & trusting content](governance.md) · [Timelines](timelines.md) ·
 [Lineage](lineage.md)
 

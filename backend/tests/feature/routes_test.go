@@ -91,7 +91,7 @@ func TestTheRoutesOfTheDemonstration(t *testing.T) {
 		collections collections/{ulid} collections/unused timelines timelines/{ulid} timelines/events snippets snippets/{ulid} glossary goals
 		widgets widgets/{ulid} widgets/{ulid}/render widgets/{ulid}/summary widgets/{ulid}/question questions/source questions/joins formulas/functions
 		widgets/{ulid}/versions widgets/{ulid}/versions/{version} datasets/{ulid}/versions datasets/{ulid}/versions/{version}
-		dashboards dashboards/{ulid} dashboards/{ulid}/filters/{key}/options dashboards/{ulid}/pictures/{picture} dashboards/{ulid}/figures widgets/{ulid}/figures dashboards/{ulid}/versions dashboards/{ulid}/versions/{version}
+		dashboards dashboards/{ulid} dashboards/{ulid}/filters/{key}/options dashboards/{ulid}/pictures/{picture} dashboards/{ulid}/figures widgets/{ulid}/figures dashboards/{ulid}/comments dashboards/{ulid}/comments/people dashboards/{ulid}/versions dashboards/{ulid}/versions/{version}
 		datasets datasets/{ulid} datasets/{ulid}/materialization datasets/{ulid}/rollups datasets/{ulid}/field-values
 		datasources datasources/{ulid} datasources/{ulid}/schema
 		browse/datasources browse/tables browse/tables/preview browse/tables/profile browse/business-kits/fields browse/xray/{ulid}
@@ -132,6 +132,7 @@ var theirs = []string{
 	"POST /api/v1/trash/{type}/{ulid}/restore", "POST /api/v1/browse/datasources/{ulid}/sync",
 	"POST /api/v1/datasets/{ulid}/preview", "POST /api/v1/widgets/preview", "POST /api/v1/formulas/check",
 	"PUT /api/v1/dashboards/{ulid}/chosen-filters", "DELETE /api/v1/dashboards/{ulid}/chosen-filters",
+	"POST /api/v1/dashboards/{ulid}/comments", "PATCH /api/v1/dashboards/{ulid}/comments/{comment}", "DELETE /api/v1/dashboards/{ulid}/comments/{comment}",
 	"POST /api/v1/downloads", "POST /api/v1/widgets/{ulid}/exports", "POST /api/v1/dashboards/{ulid}/exports", "DELETE /api/v1/exports/{ulid}",
 }
 
