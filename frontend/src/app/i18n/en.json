@@ -7045,7 +7045,11 @@
       "egoi": "Emails sent and their results",
       "klaviyo": "Emails, automations and the revenue they brought",
       "hubspot_marketing": "Emails sent and their results",
-      "airtable": "A table of a base"
+      "airtable": "A table of a base",
+      "phonetrack": "The lists that its API gives you",
+      "greatpages": "The lists that its API gives you",
+      "namtab": "The lists that its API gives you",
+      "leaper": "The lists that its API gives you"
     },
     "steps": {
       "connect": "Connection",
@@ -7101,7 +7105,11 @@
       "workspace": "Workspace address",
       "location": "Location ID",
       "keySid": "SID of the API key",
-      "keySecret": "Secret of the API key"
+      "keySecret": "Secret of the API key",
+      "developerToken": "Developer token",
+      "refreshToken": "Refresh token",
+      "corpId": "Company ID (corp ID)",
+      "agentId": "Agency ID (agent ID)"
     },
     "placeholders": {
       "url": "https://",
@@ -7522,6 +7530,26 @@
       "keyword_com": [
         "In Keyword.com, open Settings → Account and copy the API token.",
         "Paste it here. This service has no token only to read; mad-dash only asks for the positions."
+      ],
+      "phonetrack": [
+        "Ask the support of the service for access to its API: the address, the key and the lists that it has. It does not publish them.",
+        "Type the address and choose the kind of access that they told you.",
+        "Then add a table for each list, with the address that the service gave."
+      ],
+      "greatpages": [
+        "Ask the support of the service for access to its API: the address, the key and the lists that it has. It does not publish them.",
+        "Type the address and choose the kind of access that they told you.",
+        "Then add a table for each list, with the address that the service gave."
+      ],
+      "namtab": [
+        "Ask the support of the service for access to its API: the address, the key and the lists that it has. It does not publish them.",
+        "Type the address and choose the kind of access that they told you.",
+        "Then add a table for each list, with the address that the service gave."
+      ],
+      "leaper": [
+        "Ask the support of the service for access to its API: the address, the key and the lists that it has. It does not publish them.",
+        "Type the address and choose the kind of access that they told you.",
+        "Then add a table for each list, with the address that the service gave."
       ]
     },
     "documentation": "Documentation of the service",

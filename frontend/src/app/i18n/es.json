@@ -7045,7 +7045,11 @@
       "egoi": "Correos enviados y sus resultados",
       "klaviyo": "Correos, automatizaciones y los ingresos que trajeron",
       "hubspot_marketing": "Correos enviados y sus resultados",
-      "airtable": "Una tabla de una base"
+      "airtable": "Una tabla de una base",
+      "phonetrack": "Las listas que le dé su API",
+      "greatpages": "Las listas que le dé su API",
+      "namtab": "Las listas que le dé su API",
+      "leaper": "Las listas que le dé su API"
     },
     "steps": {
       "connect": "Conexión",
@@ -7101,7 +7105,11 @@
       "workspace": "Dirección de la cuenta",
       "location": "ID de la subcuenta",
       "keySid": "SID de la clave de API",
-      "keySecret": "Secreto de la clave de API"
+      "keySecret": "Secreto de la clave de API",
+      "developerToken": "Token de desarrollador",
+      "refreshToken": "Refresh token",
+      "corpId": "ID de la empresa (corp ID)",
+      "agentId": "ID de la agencia (agent ID)"
     },
     "placeholders": {
       "url": "https://",
@@ -7522,6 +7530,26 @@
       "keyword_com": [
         "En Keyword.com, abra Settings → Account y copie el token de la API.",
         "Péguelo aquí. Este servicio no tiene un token de solo lectura; mad-dash solo pregunta las posiciones."
+      ],
+      "phonetrack": [
+        "Pida al soporte del servicio el acceso a su API: la dirección, la clave y las listas que tiene. No lo publica.",
+        "Escriba la dirección y elija el tipo de acceso que le indicaron.",
+        "Luego añada una tabla para cada lista, con la dirección que le dio el servicio."
+      ],
+      "greatpages": [
+        "Pida al soporte del servicio el acceso a su API: la dirección, la clave y las listas que tiene. No lo publica.",
+        "Escriba la dirección y elija el tipo de acceso que le indicaron.",
+        "Luego añada una tabla para cada lista, con la dirección que le dio el servicio."
+      ],
+      "namtab": [
+        "Pida al soporte del servicio el acceso a su API: la dirección, la clave y las listas que tiene. No lo publica.",
+        "Escriba la dirección y elija el tipo de acceso que le indicaron.",
+        "Luego añada una tabla para cada lista, con la dirección que le dio el servicio."
+      ],
+      "leaper": [
+        "Pida al soporte del servicio el acceso a su API: la dirección, la clave y las listas que tiene. No lo publica.",
+        "Escriba la dirección y elija el tipo de acceso que le indicaron.",
+        "Luego añada una tabla para cada lista, con la dirección que le dio el servicio."
       ]
     },
     "documentation": "Documentación del servicio",

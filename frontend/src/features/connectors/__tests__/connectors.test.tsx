@@ -150,6 +150,7 @@ function given(role: OrganizationRole, accounts: Account[], connections: Connect
             clientId: '',
             fields: [],
             callback: 'https://bi.example/connectors/callback',
+            public: false,
             connections: 0,
           },
         ],
@@ -452,7 +453,7 @@ it('says that a permission also writes, and waits for a yes before the login', a
     http.get(base, () => HttpResponse.json({ data: [ads] })),
     http.post(`${base}/logins`, () => {
       asked += 1;
-      return HttpResponse.json({ data: { url: '#' } });
+      return HttpResponse.json({ data: { url: `${window.location.origin}/#entered` } });
     }),
   );
   renderWithProviders(<NewAccountPage />, { route: '/connectors/new?service=google_ads' });

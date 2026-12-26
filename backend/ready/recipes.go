@@ -192,11 +192,12 @@ var recipes = map[string][]card{
 	"tiktok": {
 		summary("posts", "views", "likes", "comments", "shares"),
 		each("followers", 6, "followers"), daily("posts", 6, "views"),
+		top("posts", "post", 6, "views"), top("posts", "post", 6, "likes"),
 		list("posts", []string{day, "post"}, "views", "likes", "comments", "shares"),
 	},
 	"pinterest": {
 		summary("days", "impressions", "engagement", "clicks", "link_clicks"),
-		each("followers", 6, "followers"), daily("days", 6, "impressions"), daily("days", 12, "saves"),
+		each("followers", 6, "followers"), daily("days", 6, "impressions"), daily("days", 6, "saves"), daily("days", 6, "link_clicks"),
 		list("posts", []string{day, "post"}, "impressions", "clicks", "link_clicks", "reactions"),
 	},
 	"tiktok_ads": campaigns(
@@ -226,6 +227,7 @@ var recipes = map[string][]card{
 	},
 	"twilio": {
 		summary("totals", "spend"), daily("totals", 8, "spend"), share("usage", "service", 4, "spend"),
+		split("usage", "service", 6, "spend"), top("usage", "service", 6, "spend"),
 		list("usage", []string{"service"}, "uses", "spend"),
 	},
 	"ahrefs": {
@@ -234,7 +236,9 @@ var recipes = map[string][]card{
 		list("keywords", []string{day}, "average_rank", "ranked"), list("mobile_keywords", []string{day}, "average_rank", "ranked"),
 	},
 	"keyword_com": {
-		list("keywords", []string{day}, "average_rank", "ranked"), list("keywords", []string{"keyword", "location"}, "average_rank"),
+		tile("keywords", 6, "average_rank"), tile("keywords", 6, "ranked"),
+		split("keywords", account, 6, "average_rank"), daily("keywords", 6, "ranked"),
+		top("keywords", "page", 12, "ranked"), list("keywords", []string{"keyword", "location"}, "average_rank"),
 	},
 	"shopify":     shop(share("orders", "sales_channel", 6, "total").when("is_paid"), top("order_items", "product", 6, "quantity").when("is_paid")),
 	"woocommerce": shop(),
@@ -309,6 +313,7 @@ var ratios = []ratio{
 	{name: "people_click_rate", part: "unique_clicks", whole: "delivered", is: "percent", titles: [3]string{"Click rate", "Taxa de cliques", "Tasa de clics"}},
 	{name: "unsubscribe_rate", part: "unsubscribes", whole: "delivered", is: "percent", lower: true, titles: [3]string{"Unsubscribe rate", "Taxa de descadastro", "Tasa de bajas"}},
 	{name: "visit_conversion", part: "conversions", whole: "visits", is: "percent", titles: [3]string{"Conversion rate", "Taxa de conversão", "Tasa de conversión"}},
+	{name: "revenue_per_order", part: "revenue", whole: "orders", is: "currency", titles: [3]string{"Average order", "Ticket médio", "Valor medio del pedido"}},
 	{name: "average_rank", part: "rank", whole: "ranked", weigh: true, is: "quantity", lower: true, titles: [3]string{"Average position", "Posição média", "Posición media"}},
 	{name: "average_position", part: "position", whole: "impressions", weigh: true, is: "quantity", lower: true, titles: [3]string{"Average position", "Posição média", "Posición media"}},
 }

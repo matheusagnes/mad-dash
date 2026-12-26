@@ -270,12 +270,16 @@ func TestAirtable(t *testing.T) {
 
 				return
 			}
+			field := "fldValue"
+			if gone {
+				field = "fldNew"
+			}
 			if r.FormValue("offset") == "" {
-				fmt.Fprint(w, `{"records": [{"id": "rec1", "createdTime": "2026-01-05T10:00:00.000Z", "fields": {"fldValue": 10.5, "fldDay": "2026-01-05", "fldPaid": true, "fldWho": {"id": "usr1", "email": "a@example.com", "name": "Ana"}, "fldSum": {"error": "#ERROR!"}, "fldTags": ["x", "y"]}}], "offset": "o/2"}`)
+				fmt.Fprint(w, `{"records": [{"id": "rec1", "createdTime": "2026-01-05T10:00:00.000Z", "fields": {"`+field+`": 10.5, "fldDay": "2026-01-05", "fldPaid": true, "fldWho": {"id": "usr1", "email": "a@example.com", "name": "Ana"}, "fldSum": {"error": "#ERROR!"}, "fldTags": ["x", "y"]}}], "offset": "o/2"}`)
 
 				return
 			}
-			fmt.Fprint(w, `{"records": [{"id": "rec2", "createdTime": "2026-01-05T10:00:00.000Z", "fields": {"fldValue": 7}}]}`)
+			fmt.Fprint(w, `{"records": [{"id": "rec2", "createdTime": "2026-01-05T10:00:00.000Z", "fields": {"`+field+`": 7}}]}`)
 		}
 	})
 	s := f.session(map[string]string{"token": secret})

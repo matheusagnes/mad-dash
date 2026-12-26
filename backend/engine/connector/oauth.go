@@ -52,10 +52,11 @@ type OAuth struct {
 	Trade func(ctx context.Context, s *Session, app *App, code string, now time.Time) (*Tokens, error)
 	// ClientName is what the service calls the client in a request, when it is not client_id.
 	ClientName string
+	// Public is for a service whose apps have no secret: the exchange is proved by PKCE alone.
+	Public bool
 	// WritesToo is for a service that has no permission only to read. The person is told so before
-	// the login, and nothing leaves but what is in Asks.
+	// the login, and a test asks for the list of the Auth.
 	WritesToo bool
-	Asks      []Ask
 }
 
 func (o *OAuth) clientName() string { return cmp.Or(o.ClientName, "client_id") }
@@ -174,7 +175,9 @@ func (o *OAuth) trade(ctx context.Context, s *Session, app *App, form url.Values
 		}
 	} else {
 		call.Form.Set(o.clientName(), app.ClientID)
-		call.Form.Set("client_secret", app.ClientSecret)
+		if !o.Public {
+			call.Form.Set("client_secret", app.ClientSecret)
+		}
 	}
 	if o.JSON {
 		body := map[string]any{}
@@ -219,6 +222,10 @@ func (o *OAuth) trade(ctx context.Context, s *Session, app *App, form url.Values
 // TokensFrom reads the answer that the standard describes.
 func TokensFrom(answer any, lasts time.Duration, now time.Time) (*Tokens, error) {
 	tokens := &Tokens{Access: plain(At(answer, "access_token")), Refresh: plain(At(answer, "refresh_token"))}
+	expires := "expires_in"
+	if tokens.Access == "" {
+		tokens.Access, expires = plain(At(answer, "accessToken")), "expiresIn"
+	}
 	if tokens.Access == "" {
 		return nil, fail(Unexpected, "access_token")
 	}
@@ -230,7 +237,7 @@ func TokensFrom(answer any, lasts time.Duration, now time.Time) (*Tokens, error)
 
 		return now.Add(time.Duration(seconds) * time.Second)
 	}
-	tokens.Until, tokens.RefreshUntil = until("expires_in"), until("refresh_token_expires_in")
+	tokens.Until, tokens.RefreshUntil = until(expires), until("refresh_token_expires_in")
 	if tokens.RefreshUntil.IsZero() {
 		tokens.RefreshUntil = until("refresh_expires_in")
 	}
@@ -244,7 +251,7 @@ func TokensFrom(answer any, lasts time.Duration, now time.Time) (*Tokens, error)
 
 // Withdraw tells the service that nobody needs the access any more. A service without a way
 // to say it keeps it until the person takes it away there.
-func (o *OAuth) Withdraw(ctx context.Context, s *Session, tokens *Tokens) error {
+func (o *OAuth) Withdraw(ctx context.Context, s *Session, clientID string, tokens *Tokens) error {
 	if o.Revoke == "" {
 		return nil
 	}
@@ -252,9 +259,13 @@ func (o *OAuth) Withdraw(ctx context.Context, s *Session, tokens *Tokens) error 
 	if token == "" {
 		token = tokens.Access
 	}
+	form := url.Values{"token": {token}}
+	if o.Public {
+		form.Set(o.clientName(), clientID)
+	}
 	plainly := *s
 	plainly.Renew = nil
-	_, err := plainly.Do(ctx, &Call{URL: s.Base(o.Revoke), Form: url.Values{"token": {token}}})
+	_, err := plainly.Do(ctx, &Call{URL: s.Base(o.Revoke), Form: form})
 
 	return err
 }

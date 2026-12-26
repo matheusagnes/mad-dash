@@ -42,7 +42,7 @@ func (linkedinAds) Spec() *Spec {
 	}
 }
 
-var linkedinPages = Paging{Kind: ByCursor, Param: "pageToken", SizeParam: "pageSize", Size: 1000, Next: "metadata.nextPageToken"}
+var linkedinCursor = Paging{Kind: ByCursor, Param: "pageToken", SizeParam: "pageSize", Size: 1000, Next: "metadata.nextPageToken"}
 
 func (l linkedinAds) Check(ctx context.Context, s *Session) (*Identity, error) {
 	// The permission to read the ads does not say who the person is.
@@ -59,7 +59,7 @@ func (l linkedinAds) Check(ctx context.Context, s *Session) (*Identity, error) {
 
 func (linkedinAds) Accounts(ctx context.Context, s *Session) ([]Account, error) {
 	var accounts []Account
-	_, err := s.Each(ctx, linkedinCall(s, "/adAccounts", "q=search"), "elements", linkedinPages, "", func(_ any, records []any) (bool, error) {
+	_, err := s.Each(ctx, linkedinCall(s, "/adAccounts", "q=search"), "elements", linkedinCursor, "", func(_ any, records []any) (bool, error) {
 		for _, one := range records {
 			if At(one, "test") != true {
 				accounts = append(accounts, Account{ID: plain(At(one, "id")), Name: plain(At(one, "name")), Currency: plain(At(one, "currency"))})
@@ -97,7 +97,7 @@ func (l linkedinAds) Read(ctx context.Context, s *Session, r *Request, row func(
 	names := map[string]any{}
 	if r.Table.Name != "totals" {
 		call := linkedinCall(s, "/adAccounts/"+url.PathEscape(r.Account.ID)+"/adCampaigns", "q=search")
-		_, err := s.Each(ctx, call, "elements", linkedinPages, "", func(_ any, campaigns []any) (bool, error) {
+		_, err := s.Each(ctx, call, "elements", linkedinCursor, "", func(_ any, campaigns []any) (bool, error) {
 			if r.Table.Name == "campaigns" {
 				return true, mapper.each(campaigns, row)
 			}
@@ -120,7 +120,7 @@ func (l linkedinAds) Read(ctx context.Context, s *Session, r *Request, row func(
 		cells, err := mapper.RowOf(func(c Column) any {
 			switch c.Name {
 			case "date":
-				return linkedinDay(At(record, c.From))
+				return dayOf(At(record, c.From))
 			case "campaign_id":
 				return campaign
 			case "campaign":
@@ -181,7 +181,8 @@ func (l linkedinAds) analytics(ctx context.Context, s *Session, r *Request, sinc
 	return append(first, second...), err
 }
 
-func linkedinDay(date any) any {
+// dayOf reads a date that comes in three numbers.
+func dayOf(date any) any {
 	var parts [3]int64
 	for i, name := range []string{"year", "month", "day"} {
 		part, ok := At(date, name).(int64)

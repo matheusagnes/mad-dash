@@ -30,7 +30,7 @@ func (tiktokAds) Spec() *Spec {
 			App: "tiktok_ads", Authorize: "https://business-api.tiktok.com/portal/auth", Token: tiktokAdsAPI + "/oauth2/access_token/", ClientName: "app_id",
 			// The token does not end, and only comes with the accounts that it opens.
 			Trade: func(ctx context.Context, s *Session, app *App, code string, _ time.Time) (*Tokens, error) {
-				answer, err := s.Ask(ctx, &Call{URL: s.Base(tiktokAdsAPI) + "/oauth2/access_token/", Judge: judgeTikTokAds, JSON: map[string]any{
+				answer, err := s.Ask(ctx, &Call{URL: s.Base(tiktokAdsAPI + "/oauth2/access_token/"), Judge: judgeTikTokAds, JSON: map[string]any{
 					"app_id": app.ClientID, "secret": app.ClientSecret, "auth_code": code,
 				}})
 				if err != nil {
@@ -48,6 +48,9 @@ func (tiktokAds) Spec() *Spec {
 
 				return &Tokens{Access: token, Kept: map[string]string{advertisers: strings.Join(ids, ",")}}, nil
 			},
+		}, Asks: []Ask{
+			// What the app may do is chosen when it is registered.
+			{http.MethodGet, tiktokAdsAPI, "/advertiser/info/"}, {http.MethodGet, tiktokAdsAPI, "/report/integrated/get/"}, {http.MethodGet, tiktokAdsAPI, "/campaign/get/"},
 		}},
 		Limits: []Limit{{Requests: 60, Per: time.Minute}}, Hours: 3,
 	}

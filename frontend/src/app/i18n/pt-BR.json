@@ -7045,7 +7045,11 @@
       "egoi": "E-mails enviados e seus resultados",
       "klaviyo": "E-mails, automações e receita que trouxeram",
       "hubspot_marketing": "E-mails enviados e seus resultados",
-      "airtable": "Uma tabela de uma base"
+      "airtable": "Uma tabela de uma base",
+      "phonetrack": "As listas que a API liberar para você",
+      "greatpages": "As listas que a API liberar para você",
+      "namtab": "As listas que a API liberar para você",
+      "leaper": "As listas que a API liberar para você"
     },
     "steps": {
       "connect": "Conexão",
@@ -7101,7 +7105,11 @@
       "workspace": "Endereço da conta",
       "location": "ID da subconta",
       "keySid": "SID da chave de API",
-      "keySecret": "Segredo da chave de API"
+      "keySecret": "Segredo da chave de API",
+      "developerToken": "Token de desenvolvedor",
+      "refreshToken": "Refresh token",
+      "corpId": "ID da empresa (corp ID)",
+      "agentId": "ID da agência (agent ID)"
     },
     "placeholders": {
       "url": "https://",
@@ -7522,6 +7530,26 @@
       "keyword_com": [
         "No Keyword.com, abra Settings → Account e copie o token da API.",
         "Cole-o aqui. Este serviço não tem token só de leitura; o mad-dash só pergunta as posições."
+      ],
+      "phonetrack": [
+        "Peça ao suporte do serviço o acesso à API: o endereço, a chave e as listas que ela tem. Ele não publica isso.",
+        "Preencha o endereço e escolha o tipo de acesso que informaram.",
+        "Depois adicione uma tabela para cada lista, com o endereço que o serviço passou."
+      ],
+      "greatpages": [
+        "Peça ao suporte do serviço o acesso à API: o endereço, a chave e as listas que ela tem. Ele não publica isso.",
+        "Preencha o endereço e escolha o tipo de acesso que informaram.",
+        "Depois adicione uma tabela para cada lista, com o endereço que o serviço passou."
+      ],
+      "namtab": [
+        "Peça ao suporte do serviço o acesso à API: o endereço, a chave e as listas que ela tem. Ele não publica isso.",
+        "Preencha o endereço e escolha o tipo de acesso que informaram.",
+        "Depois adicione uma tabela para cada lista, com o endereço que o serviço passou."
+      ],
+      "leaper": [
+        "Peça ao suporte do serviço o acesso à API: o endereço, a chave e as listas que ela tem. Ele não publica isso.",
+        "Preencha o endereço e escolha o tipo de acesso que informaram.",
+        "Depois adicione uma tabela para cada lista, com o endereço que o serviço passou."
       ]
     },
     "documentation": "Documentação do serviço",

@@ -3,6 +3,7 @@ package connector
 import (
 	"fmt"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"testing"
@@ -33,10 +34,10 @@ func TestAPermissionThatWritesIsDeclared(t *testing.T) {
 		if writes != login.WritesToo {
 			t.Errorf("%s asks for %q, and WritesToo is %t", spec.Name, login.Scopes, login.WritesToo)
 		}
-		if login.WritesToo != (len(login.Asks) > 0) {
-			t.Errorf("%s has no list of what may be asked, or has one for nothing", spec.Name)
+		if (login.WritesToo || slices.Contains(chosenThere, spec.Name)) && len(spec.Auth.Asks) == 0 {
+			t.Errorf("%s has no list of what may be asked", spec.Name)
 		}
-		for _, ask := range login.Asks {
+		for _, ask := range spec.Auth.Asks {
 			if ask.Method != http.MethodGet && ask.Method != http.MethodPost || !strings.HasPrefix(ask.Base, "https://") {
 				t.Errorf("%s: %+v", spec.Name, ask)
 			}
@@ -85,5 +86,48 @@ func TestNothingIsWrittenAtGoogleAds(t *testing.T) {
 	reached, away = 0, true
 	if _, err := s.Do(t.Context(), &Call{URL: f.URL + "/ads:listAccessibleCustomers"}); !Is(err, Refused) || reached != 1 {
 		t.Error(err, reached)
+	}
+}
+
+func TestNothingLeavesButWhatIsInTheList(t *testing.T) {
+	locked := 0
+	for _, service := range All {
+		spec := service.Spec()
+		if spec.Auth.Asks == nil {
+			continue
+		}
+		locked++
+		s := &Session{}
+		s.Lock(spec)
+		for _, ask := range spec.Auth.Asks {
+			address := ask.Base + strings.ReplaceAll(ask.Path, "*", "7")
+			to := func(address string) *url.URL {
+				parsed, err := url.Parse(address)
+				if err != nil {
+					t.Fatal(err)
+				}
+
+				return parsed
+			}
+			if !s.allows(ask.Method, to(address)) {
+				t.Errorf("%s may not do %s %s", spec.Name, ask.Method, address)
+			}
+			for _, method := range []string{http.MethodPut, http.MethodPatch, http.MethodDelete} {
+				if s.allows(method, to(address)) {
+					t.Errorf("%s may do %s %s", spec.Name, method, address)
+				}
+			}
+			if ask.Method == http.MethodGet && s.allows(http.MethodPost, to(address)) {
+				t.Errorf("%s may write at %s", spec.Name, address)
+			}
+			for _, more := range []string{"/7/more", ":mutate"} {
+				if s.allows(ask.Method, to(address+more)) && !strings.HasSuffix(ask.Path, "*") {
+					t.Errorf("%s may do %s %s", spec.Name, ask.Method, address+more)
+				}
+			}
+		}
+	}
+	if locked == 0 {
+		t.Error("no service is kept to a list")
 	}
 }

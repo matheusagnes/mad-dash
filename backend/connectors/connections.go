@@ -83,6 +83,7 @@ func Connect(ctx context.Context, service connector.Connector, name string, fiel
 	if err != nil {
 		return nil, err
 	}
+	shown, hidden = split(spec, whole)
 	sealed, err := (&secret{Fields: hidden, Access: tokens.Access}).seal(ctx)
 	if err != nil {
 		return nil, err
@@ -216,8 +217,12 @@ func withdraw(ctx context.Context, connection *models.ConnectorConnection) {
 		return
 	}
 	kept, err := unseal(ctx, connection.Secret)
+	client := ""
+	if connection.ClientID != nil {
+		client = *connection.ClientID
+	}
 	if err == nil {
-		err = service.Spec().Auth.OAuth.Withdraw(ctx, session(ctx, service.Spec(), connection.Fields.V), &connector.Tokens{Access: kept.Access, Refresh: kept.Refresh})
+		err = service.Spec().Auth.OAuth.Withdraw(ctx, session(ctx, service.Spec(), connection.Fields.V), client, &connector.Tokens{Access: kept.Access, Refresh: kept.Refresh})
 	}
 	if err != nil {
 		slog.InfoContext(ctx, "A service was not told that a connection is over.", "connection", connection.ULID, "reason", err.Error())

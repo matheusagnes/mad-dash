@@ -404,7 +404,8 @@ func TestTheLoginOfTikTokAds(t *testing.T) {
 		fmt.Fprint(w, answer)
 	})
 	s, login, app := f.session(nil), tiktokAds{}.Spec().Auth.OAuth, &App{ClientID: "1", ClientSecret: "2"}
-	s.Bases = map[string]string{tiktokAdsAPI: f.URL}
+	s.Bases = map[string]string{tiktokAdsAPI: f.URL, login.Token: f.URL}
+	s.Lock(tiktokAds{}.Spec())
 	tokens, err := login.Finish(t.Context(), s, app, "https://bi.example/connectors/callback", "c", "", time.Now())
 	if err != nil || tokens.Access != "forever" || tokens.Kept[advertisers] != "10,11" || !tokens.Until.IsZero() {
 		t.Fatalf("%+v %v", tokens, err)
