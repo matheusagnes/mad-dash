@@ -88,8 +88,10 @@ Facebook and Pinterest.
 
 Pictures and videos come from the computer, from Google Drive or from Canva, where each person signs in
 and sees only their own files. A copy is kept here, so changing the file there does not change a post.
-Pictures become JPEG, without the place and the camera that they had. A file that is in no post is
-deleted after sixty days.
+Pictures become JPEG, without the place and the camera that they had. Videos keep their sound, pictures
+and subtitles as they came, and lose the place, the camera and the other tracks that a phone or a drone
+writes. A file that is in no post is deleted after sixty days, and the ones of a customer that is deleted
+leave the disk in the next night.
 
 ### Words that repeat
 

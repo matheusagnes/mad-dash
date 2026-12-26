@@ -10,9 +10,9 @@
  * paint immediately and a slow or unprofilable table degrades to a sentence
  * instead of an empty screen.
  */
-import { Boxes, Loader2, Sparkles, Table2 } from 'lucide-react';
+import { BookOpen, Boxes, Loader2, Sparkles, Table2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { useCurrentRole } from '@/features/organizations/queries';
 import { errorText } from '@/lib/error-text';
 import { ApiError } from '@/lib/http';
@@ -29,6 +29,7 @@ import {
   useTablePreview,
   useTableProfile,
 } from '../queries';
+import { dictionaryHref } from '../DictionaryPage';
 import { ColumnProfile } from './ColumnProfile';
 
 /** A cell as text: the API sends typed JSON, the table shows strings. */
@@ -157,6 +158,12 @@ export function TableDetail({ address }: { address: TableAddress }) {
           )}
         </div>
         <span className="flex-1" />
+        <Button variant="outline" asChild>
+          <Link to={dictionaryHref(address.datasource, address.table)}>
+            <BookOpen aria-hidden className="h-4 w-4" />
+            {t('dictionary.nav')}
+          </Link>
+        </Button>
         {canEdit && (
           <Button variant="outline" disabled={busy} onClick={onCreateModel}>
             {createModel.isPending ? (

@@ -48,22 +48,11 @@ func small(text string) slackBlock {
 // one text is over its limit.
 func (w writer) slack(m Message) slackMessage {
 	link := "<" + escape(m.URL, 2000) + "|" + escape(strings.ReplaceAll(line(m.Title), "|", "/"), 300) + ">"
-	var header, intro, button string
-	switch m.Kind {
-	case Alert:
-		header, button = "🚨 "+line(m.Title), w.text("Open the analysis")
-		intro = w.text("Alert on :link: :condition", "link", link, "condition", "*"+escape(w.condition(*m.Condition), 500)+"*")
-	case Insights:
-		header, button = "🔎 "+line(m.Title), w.text("Open the dashboard")
-		intro = w.text("What changed in :link.", "link", link)
-	case Digest:
-		header, button = "📊 "+line(m.Title), w.text("Open the dashboard")
-		intro = w.text("Scheduled digest of :link.", "link", link)
-	default:
-		header, button = "✅ "+w.subject(m), w.text("Open :name", "name", m.Brand.Title())
-		intro = w.text("If you can read this, the channel is configured correctly.")
-	}
+	header, intro, button := w.opening(m, link, func(text string) string { return "*" + escape(text, 500) + "*" })
 	blocks := []slackBlock{{Type: "header", Text: &slackText{"plain_text", escape(header, 150), true}}, section(intro)}
+	if m.Summary != "" {
+		blocks = append(blocks, section(escape(m.Summary, 2800)))
+	}
 
 	if m.Report != nil {
 		blocks = append(blocks, section("*"+escape(w.summary(m.Report), 200)+"*"))

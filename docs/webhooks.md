@@ -5,8 +5,9 @@ published, a file is ready, an alert went off. Administrators make them in **Set
 Webhooks**, and so may an [API key](api-keys.md) with the role of administrator.
 
 This is not the webhook of a [notification channel](notifications.md), which receives the
-numbers of an alert or of a subscription. The messages here have names and never a value of
-the data.
+numbers of an alert or of a subscription. For Zapier, Make and n8n there are
+[connectors](automation.md), which make the webhook by themselves. The messages
+here have names and never a value of the data.
 
 ## Events
 
@@ -26,6 +27,7 @@ the data.
 | `post.scheduled` | a person confirmed that it goes out. `details.at` is null when it goes at once |
 | `post.published` | it is out in one network, with its `url` |
 | `post.failed` | it did not go out in one network, or nobody knows whether it did: `details.status` is then `unknown` |
+| `account.connected` | an account of another service began to be read. `details` has `connector` and `externalId` |
 | `member.added`, `member.removed` | a person joined or left |
 
 ## The message
@@ -104,6 +106,7 @@ everything.
 | `dashboard.link_*` | `sharing:read` |
 | `file.*` | `files:read` |
 | `subscription.sent`, `alert.triggered` | `deliveries:read` |
+| `account.connected` | `sources:read` |
 | `member.*` | `organization:read` |
 
 The webhooks that a key made end when it is revoked.

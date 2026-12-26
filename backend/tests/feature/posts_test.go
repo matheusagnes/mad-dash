@@ -11,7 +11,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -143,7 +146,7 @@ type newsroom struct {
 
 func openNewsroom(t *testing.T, more map[string]string) *newsroom {
 	t.Helper()
-	settings := map[string]string{"MD_CONNECTORS_PRIVATE_NETWORKS": "true", "MD_STUDIO_URL": "https://bi.example.com", "MD_SESSION_IDLE_MINUTES": "1000000", "MD_SESSION_MAX_HOURS": "100000"}
+	settings := map[string]string{"MD_SQLITE_ROOT": t.TempDir(), "MD_CONNECTORS_PRIVATE_NETWORKS": "true", "MD_STUDIO_URL": "https://bi.example.com", "MD_SESSION_IDLE_MINUTES": "1000000", "MD_SESSION_MAX_HOURS": "100000"}
 	for name, value := range more {
 		settings[name] = value
 	}
@@ -731,7 +734,7 @@ func TestOnlyAPersonPublishes(t *testing.T) {
 	shown := data[article](t, n.as(n.eva).PatchJSON(posts+"/"+waiting.ULID, map[string]any{"publishAt": nil}).AssertOK())
 	seen := func() map[string]string { return map[string]string{shown.Places[0].ULID: shown.Places[0].Digest} }
 	for what, ctx := range map[string]context.Context{
-		"the server": inside, "the assistant": audit.ByAssistant(audit.From(inside, models.StudioChannel, "")), "a program": audit.From(inside, models.MCPChannel, ""), "a key": audit.From(inside, models.APIChannel, ""),
+		"the server": inside, "the assistant": audit.ByAssistant(audit.From(inside, models.StudioChannel, "")), "a program": audit.From(inside, models.AgentChannel, ""), "a key": audit.From(inside, models.KeyChannel, ""),
 	} {
 		if _, err := posting.Confirm(ctx, &post, seen()); err == nil || !strings.Contains(err.Error(), "Only a person") {
 			t.Errorf("%s confirmed: %v", what, err)
@@ -884,4 +887,50 @@ func TestTheFilesOfThePosts(t *testing.T) {
 	if len(inside.Places[0].Problems) != 1 || inside.Places[0].Problems[0].Code != "not_reachable" {
 		t.Error(inside.Places[0].Problems)
 	}
+}
+
+func TestTheFilesOfWhoLeftGoAway(t *testing.T) {
+	n := openNewsroom(t, nil)
+	ctx := n.client.Context()
+	customer := ulidOf(t, n.as(n.ana).PostJSON("/api/v1/customers", map[string]any{"name": "Bakery"}).AssertStatus(http.StatusCreated).Body)
+	send := func(person tests.Person, of string) string {
+		return ulidOf(t, n.as(person).Upload(posts+"/files", url.Values{"customerUlid": {of}}, webtest.File{Field: "file", Name: "a.png", Content: picture(t, 400)}).AssertStatus(http.StatusCreated).Body)
+	}
+	theirs, ours, another := send(n.ana, customer), send(n.ana, ""), send(n.bia, "")
+	directory := services.From(ctx).Settings.Posts.Directory
+	arriving := filepath.Join(directory, "arriving")
+	if err := os.WriteFile(arriving, []byte("half of a video"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	kept := func(wanted ...string) {
+		t.Helper()
+		n.client.Travel(48 * time.Hour)
+		now := n.client.Now()
+		if err := os.Chtimes(arriving, now, now); err != nil {
+			t.Fatal(err)
+		}
+		if err := services.From(ctx).Run(n.client.Context(), console.New(strings.NewReader(""), io.Discard, io.Discard), "mad-dash:prune-post-files"); err != nil {
+			t.Fatal(err)
+		}
+		entries, err := os.ReadDir(directory)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, entry := range entries {
+			got = append(got, entry.Name())
+		}
+		wanted = append(wanted, "arriving")
+		slices.Sort(wanted)
+		if !slices.Equal(got, wanted) {
+			t.Errorf("the disk has %q, and not %q", got, wanted)
+		}
+	}
+	kept(theirs, ours, another)
+	n.as(n.ana).Delete("/api/v1/customers/" + customer).AssertStatus(http.StatusNoContent)
+	kept(ours, another)
+	if _, err := model.Query[models.Organization]().WhereEq("id", n.ana.Organization.ID).Delete(ctx); err != nil {
+		t.Fatal(err)
+	}
+	kept(another)
 }

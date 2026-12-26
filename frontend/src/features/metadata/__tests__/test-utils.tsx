@@ -107,6 +107,10 @@ export function makeColumnsPayload(
       description: null,
       hidden: false,
       labelColumn: null,
+      internal: false,
+      library: false,
+      kind: null,
+      owner: null,
     },
     columns: [
       makeColumn({ name: 'id', type: 'number', nativeType: 'bigint', isPrimary: true }),

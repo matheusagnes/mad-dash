@@ -1,9 +1,10 @@
-// Package schedule says when something that repeats every hour, day, week or month is due.
+// Package schedule says when something that repeats is due: every few minutes, every hour, day, week or month, or as a cron expression says.
 package schedule
 
 import (
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"app/engine/ordered"
@@ -13,23 +14,36 @@ import (
 type Kind string
 
 const (
+	Minutes Kind = "minutes"
 	Hourly  Kind = "hourly"
 	Daily   Kind = "daily"
 	Weekly  Kind = "weekly"
 	Monthly Kind = "monthly"
+	Cron    Kind = "cron"
 )
+
+// Kinds are all of them, from the most frequent.
+var Kinds = []Kind{Minutes, Hourly, Daily, Weekly, Monthly, Cron}
+
+// Steps are the minutes that may go by between two times, so that they are the same in every hour.
+var Steps = []int{1, 2, 5, 10, 15, 20, 30}
 
 // Schedule is an hour on the clocks of a time zone. The clocks may skip it or show it
 // twice: it then happens once, when they first show that hour or a later one.
 type Schedule struct {
 	Kind Kind `json:"kind"`
-	// Hour is not of an hourly one, which happens when the clocks show a new hour.
+	// Hour is of the ones that happen once in a day. An hourly one happens when the clocks show a
+	// new hour.
 	Hour int `json:"hour"`
 	// Weekday is of a weekly one.
 	Weekday *time.Weekday `json:"weekday"`
 	// Monthday is of a monthly one. A shorter month uses its last day.
 	Monthday *int   `json:"monthday"`
 	Timezone string `json:"timezone"`
+	// Every is of the one that counts minutes, one of Steps.
+	Every int `json:"every,omitzero"`
+	// Cron is the expression of the kind with its name.
+	Cron string `json:"cron,omitzero"`
 }
 
 // Invalid names what is wrong. Who asked has an error code of their own for it.
@@ -46,8 +60,13 @@ func (e *Invalid) In(name string) string {
 	return name + "." + e.Field
 }
 
-// Parse reads the decoded JSON of a schedule. UTC is the zone of one that does not say it.
-func Parse(value any) (Schedule, error) {
+// Parse reads the decoded JSON of a schedule of one of the kinds. UTC is the zone of one that
+// does not say it. Without kinds it is for what reads whole tables again, which is too much for
+// every hour.
+func Parse(value any, kinds ...Kind) (Schedule, error) {
+	if kinds == nil {
+		kinds = []Kind{Daily, Weekly, Monthly}
+	}
 	object, ok := value.(*ordered.Map)
 	if !ok {
 		return Schedule{}, &Invalid{"", "A schedule is required."}
@@ -63,13 +82,18 @@ func Parse(value any) (Schedule, error) {
 
 	kind, _ := object.Get("kind")
 	written, _ := kind.(string)
-	// What is written like this reads whole tables again, which is too much for every hour.
-	if !slices.Contains([]Kind{Daily, Weekly, Monthly}, Kind(written)) {
-		return Schedule{}, &Invalid{"kind", "The schedule kind must be one of: daily, weekly, monthly."}
+	if !slices.Contains(kinds, Kind(written)) {
+		return Schedule{}, unknown(kinds)
 	}
 	s := Schedule{Kind: Kind(written), Hour: -1, Monthday: number("monthday"), Timezone: "UTC"}
 	if hour := number("hour"); hour != nil {
 		s.Hour = *hour
+	}
+	if every := number("every"); every != nil {
+		s.Every = *every
+	}
+	if expression, _ := object.Get("cron"); expression != nil {
+		s.Cron, _ = expression.(string)
 	}
 	if day := number("weekday"); day != nil {
 		s.Weekday = new(time.Weekday(*day))
@@ -79,6 +103,15 @@ func Parse(value any) (Schedule, error) {
 	}
 
 	return s, s.Check()
+}
+
+func unknown(kinds []Kind) error {
+	names := make([]string, len(kinds))
+	for i, kind := range kinds {
+		names[i] = string(kind)
+	}
+
+	return &Invalid{"kind", "The schedule kind must be one of: " + strings.Join(names, ", ") + "."}
 }
 
 // Check refuses a schedule that cannot be followed, and drops the day that its kind does
@@ -91,13 +124,21 @@ func (s *Schedule) Check() error {
 		s.Monthday = nil
 	}
 
-	if s.Kind == Hourly {
+	if s.Kind != Minutes {
+		s.Every = 0
+	}
+	if s.Kind != Cron {
+		s.Cron = ""
+	}
+	if s.Kind == Minutes || s.Kind == Hourly || s.Kind == Cron {
 		s.Hour = 0
 	}
 
 	switch {
-	case s.Kind != Hourly && s.Kind != Daily && s.Kind != Weekly && s.Kind != Monthly:
-		return &Invalid{"kind", "The schedule kind must be one of: hourly, daily, weekly, monthly."}
+	case !slices.Contains(Kinds, s.Kind):
+		return unknown(Kinds)
+	case s.Kind == Minutes && !slices.Contains(Steps, s.Every):
+		return &Invalid{"every", "It may be looked at every 1, 2, 5, 10, 15, 20 or 30 minutes."}
 	case s.Hour < 0 || s.Hour > 23:
 		return &Invalid{"hour", "The schedule hour must be between 0 and 23."}
 	case s.Kind == Weekly && (s.Weekday == nil || *s.Weekday < time.Sunday || *s.Weekday > time.Saturday):
@@ -109,6 +150,11 @@ func (s *Schedule) Check() error {
 	// The empty name and Local are for Go the zone of the server.
 	if _, err := time.LoadLocation(s.Timezone); err != nil || s.Timezone == "" || s.Timezone == "Local" {
 		return &Invalid{"timezone", fmt.Sprintf("%q is not a time zone.", s.Timezone)}
+	}
+	if s.Kind == Cron {
+		_, err := parseCron(s.Cron)
+
+		return err
 	}
 
 	return nil
@@ -141,14 +187,26 @@ func (s Schedule) find(now time.Time, step int, wanted func(time.Time) bool) (ti
 	if err != nil {
 		return time.Time{}, err
 	}
-	if s.Kind == Hourly {
+	if s.Kind == Hourly || s.Kind == Minutes {
+		every := 60
+		if s.Kind == Minutes {
+			every = s.Every
+		}
 		_, minute, second := now.In(location).Clock()
-		at := now.Add(-time.Duration(minute)*time.Minute - time.Duration(second)*time.Second).Truncate(time.Second)
+		at := now.Add(-time.Duration(minute%every)*time.Minute - time.Duration(second)*time.Second).Truncate(time.Second)
 		if !wanted(at) {
-			at = at.Add(time.Hour)
+			at = at.Add(time.Duration(every) * time.Minute)
 		}
 
 		return at, nil
+	}
+	if s.Kind == Cron {
+		c, err := parseCron(s.Cron)
+		if err != nil {
+			return time.Time{}, err
+		}
+
+		return c.find(s.Timezone, now.In(location), step, wanted)
 	}
 
 	year, month, day := now.In(location).Date()

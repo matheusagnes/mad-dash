@@ -1,9 +1,10 @@
 /** Who answers for a saved model or widget, and the way to its history. */
+import { useQueryClient } from '@tanstack/react-query';
 import { History, Library, UserRound } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { useSessionStore } from '@/features/auth/session-store';
-import { useMembers } from '@/features/organization/queries';
+import { memberKeys, useMembers } from '@/features/organization/queries';
 import { useUpdateDataset } from '@/features/datasets/queries';
 import { useUpdateWidget, useWidget } from '@/features/widgets/queries';
 import type { Widget } from '@/features/widgets/types';
@@ -41,14 +42,15 @@ function Members() {
   ));
 }
 
-function OwnerMenu({
+export function OwnerMenu({
   owner,
   onChange,
 }: {
   owner: Owner | null | undefined;
-  onChange: (ulid: string | null) => void;
+  onChange: (ulid: string | null, owner: Owner | null) => void;
 }) {
   const { t } = useTranslation('history');
+  const queries = useQueryClient();
   // Whoever tries the demonstration is alone in it.
   if (useSessionStore((state) => state.user?.demo)) return null;
   return (
@@ -68,7 +70,13 @@ function OwnerMenu({
         <DropdownMenuLabel>{t('owner.title')}</DropdownMenuLabel>
         <DropdownMenuRadioGroup
           value={owner?.ulid ?? ''}
-          onValueChange={(ulid) => onChange(ulid || null)}
+          onValueChange={(ulid) =>
+            onChange(
+              ulid || null,
+              queries.getQueryData<Owner[]>(memberKeys.all)?.find((one) => one.ulid === ulid) ??
+                null,
+            )
+          }
         >
           <DropdownMenuRadioItem value="">{t('owner.nobody')}</DropdownMenuRadioItem>
           <Members />

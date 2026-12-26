@@ -37,6 +37,14 @@ func (ThrottleBrand) Handle(r *web.Request, next web.Next) *web.Response {
 	return middleware.ThrottlePerMinute(600).WithBucket("md-brand").WithKey(r.IPNetwork()).Handle(r, next)
 }
 
+// ThrottleTold is for a service that tells what happened, which it does many times at once. It tells again
+// what was refused.
+type ThrottleTold struct{}
+
+func (ThrottleTold) Handle(r *web.Request, next web.Next) *web.Response {
+	return middleware.ThrottlePerMinute(3000).WithBucket("md-told").WithKey(r.IPNetwork()).Handle(r, next)
+}
+
 // ThrottleInvitations is for the routes where someone from outside chooses who gets an
 // email from this server.
 type ThrottleInvitations struct{}
@@ -100,6 +108,13 @@ type ThrottleFormulas struct{}
 
 func (ThrottleFormulas) Handle(r *web.Request, next web.Next) *web.Response {
 	return middleware.ThrottlePerMinute(120).WithBucket("md-formula").Handle(r, next)
+}
+
+// ThrottleComments has room for a conversation, and not for filling the mailboxes of the others.
+type ThrottleComments struct{}
+
+func (ThrottleComments) Handle(r *web.Request, next web.Next) *web.Response {
+	return middleware.ThrottlePerMinute(20).WithBucket("md-comment").Handle(r, next)
 }
 
 // ThrottleQueries is for what somebody runs by hand.

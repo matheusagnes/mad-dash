@@ -236,6 +236,7 @@ func TestTypes(t *testing.T) {
 		{"clickhouse", "Decimal128(3)", Number}, {"clickhouse", "Enum16('a' = 1)", String}, {"clickhouse", "BFloat16", Number},
 		{"bigquery", "ARRAY<STRUCT<a INT64>>", String}, {"snowflake", "number(38,0)", Number},
 		{"sqlsrv", "DATETIMEOFFSET", Datetime}, {"mysql", "UNSIGNED INT", Number}, {"oracle", "NUMBER", Number}, {"db2", "NUMBER", ""},
+		{"athena", "DECIMAL(10,2)", Number}, {"databricks", "STRUCT<A:INT>", JSON}, {"databricks", "TIMESTAMP_NTZ", Datetime}, {"spark", "INTERVAL_DAY_TIME", String},
 	} {
 		if got := TypeOf(c.engine, c.name); got != c.want {
 			t.Errorf("%s %s: got %q, want %q", c.engine, c.name, got, c.want)

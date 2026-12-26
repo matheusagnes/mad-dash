@@ -27,6 +27,7 @@ func databases(t *testing.T) map[string]transport.Source {
 	for name, engine := range map[string]string{
 		"postgres": transport.Postgres, "mysql": transport.MySQL, "mariadb": transport.MySQL,
 		"clickhouse": transport.ClickHouse, "sqlserver": transport.SQLServer,
+		"redshift": transport.Redshift, "trino": transport.Trino, "spark": transport.Spark,
 		"oracle": transport.Oracle, "oracle23": transport.Oracle, "firebird25": transport.Firebird, "firebird": transport.Firebird, "firebird5": transport.Firebird,
 	} {
 		address, err := url.Parse(os.Getenv("MD_TEST_" + strings.ToUpper(name)))
@@ -50,7 +51,7 @@ func databases(t *testing.T) map[string]transport.Source {
 
 func TestALimitedStatementGivesTheSameFirstRows(t *testing.T) {
 	const limit = 3
-	const many = "sqlite postgres mysql mariadb clickhouse sqlserver"
+	const many = "sqlite postgres redshift trino spark mysql mariadb clickhouse sqlserver"
 	const all = many + " oracle oracle23 firebird25 firebird firebird5"
 	// In the table, a is 1 to 12, b repeats every 5 and is in no order, and c every 3.
 	statements := []struct{ databases, sql string }{
@@ -73,20 +74,20 @@ func TestALimitedStatementGivesTheSameFirstRows(t *testing.T) {
 		{"firebird25 firebird firebird5", "SELECT a, b FROM T ORDER BY b DESC, a ROWS 2 TO 9"},
 		{"firebird firebird5", "SELECT a, b FROM T ORDER BY b DESC, a OFFSET 1 ROWS FETCH NEXT 10 ROWS ONLY"},
 		{"firebird25 firebird firebird5", "SELECT a, count(*) FROM T GROUP BY a ORDER BY a DESC"},
-		{"sqlite postgres mysql mariadb sqlserver oracle oracle23", "SELECT a FROM T WHERE a < 5 UNION SELECT a + 20 FROM T ORDER BY a DESC"},
+		{"sqlite postgres redshift trino spark mysql mariadb sqlserver oracle oracle23", "SELECT a FROM T WHERE a < 5 UNION SELECT a + 20 FROM T ORDER BY a DESC"},
 		{"clickhouse", "SELECT a FROM (SELECT a FROM T WHERE a < 5 UNION ALL SELECT a + 20 FROM T) ORDER BY a DESC"},
-		{"sqlite postgres mysql mariadb", "SELECT a, sum(b) OVER w AS s FROM T WINDOW w AS (ORDER BY a) ORDER BY s DESC, a"},
+		{"sqlite postgres trino spark mysql mariadb", "SELECT a, sum(b) OVER w AS s FROM T WINDOW w AS (ORDER BY a) ORDER BY s DESC, a"},
 
-		{"sqlite postgres mysql mariadb clickhouse", "SELECT a, b FROM T ORDER BY b DESC, a LIMIT 2"},
-		{"sqlite postgres mysql mariadb clickhouse", "SELECT a, b FROM T ORDER BY b DESC, a LIMIT 10"},
-		{"sqlite postgres mysql mariadb clickhouse", "SELECT a, b FROM T ORDER BY b DESC, a LIMIT 10 OFFSET 2"},
-		{"sqlite postgres mysql mariadb clickhouse", "SELECT x.a, y.a FROM T x JOIN T y ON x.a = y.a ORDER BY x.b DESC, x.a LIMIT 10"},
+		{"sqlite postgres redshift trino spark mysql mariadb clickhouse", "SELECT a, b FROM T ORDER BY b DESC, a LIMIT 2"},
+		{"sqlite postgres redshift trino spark mysql mariadb clickhouse", "SELECT a, b FROM T ORDER BY b DESC, a LIMIT 10"},
+		{"sqlite postgres spark mysql mariadb clickhouse", "SELECT a, b FROM T ORDER BY b DESC, a LIMIT 10 OFFSET 2"},
+		{"sqlite postgres spark mysql mariadb clickhouse", "SELECT x.a, y.a FROM T x JOIN T y ON x.a = y.a ORDER BY x.b DESC, x.a LIMIT 10"},
 		{"sqlite mysql mariadb clickhouse", "SELECT a, b FROM T ORDER BY b DESC, a LIMIT 2, 10"},
 		{"postgres clickhouse", "SELECT a, b FROM T ORDER BY b DESC, a OFFSET 2"},
-		{"postgres", "SELECT a, b FROM T ORDER BY b DESC, a OFFSET 2 LIMIT 10"},
-		{"postgres mariadb", "SELECT a, b FROM T ORDER BY b DESC, a FETCH FIRST 10 ROWS ONLY"},
+		{"postgres redshift trino", "SELECT a, b FROM T ORDER BY b DESC, a OFFSET 2 LIMIT 10"},
+		{"postgres mariadb trino", "SELECT a, b FROM T ORDER BY b DESC, a FETCH FIRST 10 ROWS ONLY"},
 		{"postgres mariadb", "SELECT a, b FROM T ORDER BY b DESC, a OFFSET 1 ROWS FETCH NEXT 10 ROWS ONLY"},
-		{"sqlite postgres clickhouse", "SELECT a, b FROM T ORDER BY b DESC, a LIMIT (4 + 4)"},
+		{"sqlite postgres spark clickhouse", "SELECT a, b FROM T ORDER BY b DESC, a LIMIT (4 + 4)"},
 		{"postgres mysql", "SELECT a, b FROM T ORDER BY b DESC, a FOR SHARE"},
 		{"mysql mariadb", "SELECT a, b FROM T ORDER BY b DESC, a LOCK IN SHARE MODE"},
 		{"mysql mariadb", "SELECT a, b FROM T ORDER BY b DESC, a LIMIT 10 LOCK IN SHARE MODE"},

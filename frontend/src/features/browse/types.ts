@@ -6,6 +6,8 @@
  * does not survive.
  */
 
+import type { TableKind } from '@/features/metadata/types';
+
 export interface BrowseDataSource {
   ulid: string;
   name: string;
@@ -36,6 +38,30 @@ export interface BrowseTableRef {
   description?: string | null;
   /** Columns an admin hid — dropped from the preview payload. */
   hiddenColumns?: number;
+  /** What its rows are. */
+  kind?: TableKind | null;
+  /** Only for who makes content: readers do not find it. */
+  internal?: boolean;
+  library?: boolean;
+}
+
+export interface DictionaryColumn {
+  name: string;
+  label: string;
+  description: string | null;
+  nativeType: string;
+  type: 'string' | 'number' | 'date' | 'datetime' | 'boolean';
+  semanticType: string | null;
+  isPrimary: boolean;
+  /** A sum of it means nothing. */
+  notAdditive: boolean;
+  fk: { table: string } | null;
+}
+
+export interface TableDictionary {
+  table: BrowseTableRef;
+  owner: { ulid: string; name: string } | null;
+  columns: DictionaryColumn[];
 }
 
 export interface BrowseTableRow extends BrowseTableRef {

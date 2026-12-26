@@ -29,13 +29,14 @@ func (m Account) queue(ctx context.Context, user *models.User) error {
 	return mail.To(mail.Address{Name: user.Name, Email: user.Email}).Queue(ctx, m)
 }
 
-func speaking(ctx context.Context, user *models.User) context.Context {
+// Speaking gives the context where messages are in the language of the person.
+func Speaking(ctx context.Context, user *models.User) context.Context {
 	return lang.WithLocale(ctx, strings.ReplaceAll(user.Locale, "-", "_"))
 }
 
 // ChoosePassword sends the link that lets its reader choose a new password.
 func ChoosePassword(ctx context.Context, from Brand, user *models.User, link string, lasts time.Duration) error {
-	ctx = speaking(ctx, user)
+	ctx = Speaking(ctx, user)
 
 	return Account{
 		Subject: lang.Get(ctx, "Choose a new password"),
@@ -48,7 +49,7 @@ func ChoosePassword(ctx context.Context, from Brand, user *models.User, link str
 
 // PasswordChanged warns about a new password that might not be of who has the account.
 func PasswordChanged(ctx context.Context, from Brand, user *models.User, studio string) error {
-	ctx = speaking(ctx, user)
+	ctx = Speaking(ctx, user)
 
 	return Account{
 		Subject: lang.Get(ctx, "Your password was changed"),
@@ -61,7 +62,7 @@ func PasswordChanged(ctx context.Context, from Brand, user *models.User, studio 
 
 // SecondFactor warns about a change in the second step of signing in.
 func SecondFactor(ctx context.Context, from Brand, user *models.User, what models.Outcome, studio string) error {
-	ctx = speaking(ctx, user)
+	ctx = Speaking(ctx, user)
 	subject := lang.Get(ctx, "Two-step sign-in was turned off")
 	text := lang.Get(ctx, "Your account now opens with only the password.")
 	switch what {
@@ -82,7 +83,7 @@ func SecondFactor(ctx context.Context, from Brand, user *models.User, what model
 
 // Passkey warns about a key that was added to an account, or taken away.
 func Passkey(ctx context.Context, from Brand, user *models.User, added bool, name string, at time.Time, studio string) error {
-	ctx = speaking(ctx, user)
+	ctx = Speaking(ctx, user)
 	subject := lang.Get(ctx, "A passkey was removed from your account")
 	text := lang.Get(ctx, "It does not open your account any more:")
 	if added {
@@ -100,7 +101,7 @@ func Passkey(ctx context.Context, from Brand, user *models.User, added bool, nam
 
 // NewSignIn tells about a sign-in somewhere new.
 func NewSignIn(ctx context.Context, from Brand, user *models.User, device, ip string, at time.Time, studio string) error {
-	ctx = speaking(ctx, user)
+	ctx = Speaking(ctx, user)
 	if device == "" {
 		device = lang.Get(ctx, "Unknown device")
 	}
@@ -120,7 +121,7 @@ func NewSignIn(ctx context.Context, from Brand, user *models.User, device, ip st
 // ConnectionNeedsYou tells that an account of another service has to be connected again. The
 // brand is the one of the organization, whose name is in the text.
 func ConnectionNeedsYou(ctx context.Context, from Brand, user *models.User, organization string, connection *models.ConnectorConnection, studio string) error {
-	ctx = speaking(ctx, user)
+	ctx = Speaking(ctx, user)
 	subject := lang.Get(ctx, "Connect again: :name", "name", connection.Name)
 	text := lang.Get(ctx, "This connection of :organization does not work any more, so its numbers stopped being updated. What was already read is still there.", "organization", organization)
 	if connection.Status == models.ConnectionExpiring {
@@ -138,7 +139,7 @@ func ConnectionNeedsYou(ctx context.Context, from Brand, user *models.User, orga
 
 // PostAccountNeedsYou tells that an account where the organization publishes has to be connected again.
 func PostAccountNeedsYou(ctx context.Context, from Brand, user *models.User, organization, account string, isEnding bool, studio string) error {
-	ctx = speaking(ctx, user)
+	ctx = Speaking(ctx, user)
 	subject := lang.Get(ctx, "Connect again: :name", "name", account)
 	text := lang.Get(ctx, "This account of :organization does not work any more, so nothing is published through it until somebody connects it again.", "organization", organization)
 	if isEnding {
@@ -156,7 +157,7 @@ func PostAccountNeedsYou(ctx context.Context, from Brand, user *models.User, org
 
 // PostNeedsYou tells that a post did not go out, or that nobody knows whether it did.
 func PostNeedsYou(ctx context.Context, from Brand, user *models.User, post, profile string, inDoubt bool, address string) error {
-	ctx = speaking(ctx, user)
+	ctx = Speaking(ctx, user)
 	subject := lang.Get(ctx, "This post was not published: :name", "name", post)
 	text := lang.Get(ctx, "The post for :profile did not go out. Open it to see why, and confirm it again if you still want it.", "profile", profile)
 	if inDoubt {
@@ -174,7 +175,7 @@ func PostNeedsYou(ctx context.Context, from Brand, user *models.User, post, prof
 
 // AdsNeedYou tells that a change of the ads was not made, or that nobody knows whether it was.
 func AdsNeedYou(ctx context.Context, from Brand, user *models.User, name, account string, inDoubt bool, address string) error {
-	ctx = speaking(ctx, user)
+	ctx = Speaking(ctx, user)
 	subject := lang.Get(ctx, "The ads were not changed: :name", "name", name)
 	text := lang.Get(ctx, "What you confirmed in :account was not done. Open it to see why, and confirm it again if you still want it.", "account", account)
 	if inDoubt {

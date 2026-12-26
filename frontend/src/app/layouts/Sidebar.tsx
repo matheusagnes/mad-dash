@@ -12,21 +12,25 @@ import {
   Boxes,
   Cable,
   BriefcaseBusiness,
+  Calculator,
   CalendarClock,
   CalendarDays,
   ChevronDown,
   Folder,
   CircleUser,
   House,
+  Layers,
   Database,
   FileSearch,
   LayoutDashboard,
   Megaphone,
+  LibraryBig,
   Network,
   PanelLeft,
   PanelLeftClose,
   Plug,
   Settings,
+  Sigma,
   Target,
   Trash2,
   Waves,
@@ -69,6 +73,9 @@ const CUSTOMERS: NavigationItem = {
 /** All that there is for the people of a customer, with their account. */
 const CUSTOMER_ITEMS = MAIN_ITEMS.slice(0, 2);
 const DATA_ITEMS: NavigationItem[] = [
+  { to: '/data', labelKey: 'data:nav', icon: Layers },
+  { to: '/library', labelKey: 'metrics:library.nav', icon: LibraryBig },
+  { to: '/metrics', labelKey: 'metrics:nav', icon: Sigma },
   { to: '/browse', labelKey: 'browse:nav', icon: Database },
   { to: '/models', labelKey: 'common:nav.models', icon: Boxes },
   { to: '/connections', labelKey: 'common:nav.connections', icon: Cable },
@@ -92,6 +99,7 @@ const CLOSED_IN_DEMO = new Set([
 const FOR_EDITORS = new Set(['/studies', '/lake', '/posts', '/campaigns']);
 const MORE_ITEMS: NavigationItem[] = [
   { to: '/timelines', labelKey: 'timelines:nav', icon: CalendarClock },
+  { to: '/tools', labelKey: 'tools:nav', icon: Calculator },
   { to: '/trash', labelKey: 'trash:nav', icon: Trash2 },
 ];
 

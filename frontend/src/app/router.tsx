@@ -4,6 +4,7 @@ import { AuthLayout } from '@/app/layouts/AuthLayout';
 import { RouteFallback } from '@/app/layouts/RouteFallback';
 import { StudioLayout } from '@/app/layouts/StudioLayout';
 import { RequireAuth } from '@/features/auth/RequireAuth';
+import { WithLinkOrMember } from '@/features/connectors/WithLinkOrMember';
 import { OrganizationGate } from '@/features/second-factor/OrganizationGate';
 import { RequireEditor } from '@/features/organizations/RequireEditor';
 
@@ -76,6 +77,13 @@ export const router = createBrowserRouter([
             .AcceptInvitationPage,
         }),
       },
+      {
+        // Somebody without an account here connects their accounts of other services.
+        path: '/connect-account/:token',
+        lazy: async () => ({
+          Component: (await import('@/features/connectors/InvitedPage')).InvitedPage,
+        }),
+      },
       { path: '/esqueci-senha', element: <Moved to="/forgot-password" /> },
       { path: '/redefinir-senha', element: <Moved to="/reset-password" /> },
       { path: '/convite/:token', element: <Moved to="/invitations" /> },
@@ -86,6 +94,35 @@ export const router = createBrowserRouter([
         lazy: async () => ({
           Component: (await import('@/features/auth/SsoCallbackPage')).SsoCallbackPage,
         }),
+      },
+    ],
+  },
+  {
+    // Where a service sends the browser back to. It is written in the app of each customer at
+    // that service, so it cannot change. Who comes back may be a member, or have a link.
+    path: '/connectors/callback',
+    element: <WithLinkOrMember />,
+    HydrateFallback: RouteFallback,
+    children: [
+      {
+        element: <RequireAuth />,
+        children: [
+          {
+            element: (
+              <OrganizationGate>
+                <AuthLayout />
+              </OrganizationGate>
+            ),
+            children: [
+              {
+                index: true,
+                lazy: async () => ({
+                  Component: (await import('@/features/connectors/CallbackPage')).CallbackPage,
+                }),
+              },
+            ],
+          },
+        ],
       },
     ],
   },
@@ -255,6 +292,42 @@ export const router = createBrowserRouter([
             }),
           },
           {
+            path: '/data',
+            lazy: async () => ({
+              Component: (await import('@/features/data/DataPage')).DataPage,
+            }),
+          },
+          {
+            path: '/dictionary',
+            lazy: async () => ({
+              Component: (await import('@/features/browse/DictionaryPage')).DictionaryPage,
+            }),
+          },
+          {
+            path: '/library',
+            lazy: async () => ({
+              Component: (await import('@/features/metrics/LibraryPage')).LibraryPage,
+            }),
+          },
+          {
+            path: '/metrics',
+            lazy: async () => ({
+              Component: (await import('@/features/metrics/MetricsPage')).MetricsPage,
+            }),
+          },
+          {
+            path: '/metrics/compare',
+            lazy: async () => ({
+              Component: (await import('@/features/metrics/ComparePage')).ComparePage,
+            }),
+          },
+          {
+            path: '/metrics/:dataset/:metric',
+            lazy: async () => ({
+              Component: (await import('@/features/metrics/MetricPage')).MetricPage,
+            }),
+          },
+          {
             path: '/models',
             lazy: async () => ({ Component: (await import('@/app/pages/models')).ModelListPage }),
           },
@@ -321,19 +394,17 @@ export const router = createBrowserRouter([
             }),
           },
           {
-            // Where a service sends the browser back to. It is written in the app of each
-            // customer at that service, so it cannot change.
-            path: '/connectors/callback',
-            lazy: async () => ({
-              Component: (await import('@/features/connectors/CallbackPage')).CallbackPage,
-            }),
-          },
-          {
             // Timelines & events — the commentary layer on time charts. A
             // Portuguese path like every other user-facing destination.
             path: '/timelines',
             lazy: async () => ({
               Component: (await import('@/features/timelines/pages/TimelinesPage')).TimelinesPage,
+            }),
+          },
+          {
+            path: '/tools',
+            lazy: async () => ({
+              Component: (await import('@/features/calculators/ToolsPage')).ToolsPage,
             }),
           },
           {
@@ -465,6 +536,19 @@ export const router = createBrowserRouter([
                 path: '/lake/new',
                 lazy: async () => ({
                   Component: (await import('@/features/lake/pages/NewLakePage')).NewLakePage,
+                }),
+              },
+              {
+                path: '/lake/people',
+                lazy: async () => ({
+                  Component: (await import('@/features/lake/pages/ErasePersonPage'))
+                    .ErasePersonPage,
+                }),
+              },
+              {
+                path: '/lake/plans/:ulid',
+                lazy: async () => ({
+                  Component: (await import('@/features/lake/pages/LakePlanPage')).LakePlanPage,
                 }),
               },
               {

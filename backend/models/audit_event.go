@@ -71,8 +71,12 @@ const (
 	ThemeChanged AuditAction = "theme_changed"
 	ThemeDeleted AuditAction = "theme_deleted"
 
+	TranslationsChanged AuditAction = "translations_changed"
+
 	TemplateChosen  AuditAction = "template_chosen"
 	TemplateApplied AuditAction = "template_applied"
+
+	CommentShared AuditAction = "comment_shared"
 
 	AssistantChanged AuditAction = "assistant_changed"
 	ConversationRead AuditAction = "conversation_read"
@@ -82,6 +86,11 @@ const (
 	LakeRemoved    AuditAction = "lake_table_removed"
 	LakeLetIn      AuditAction = "lake_copy_published" // although a check held it
 	LakeTurnedAway AuditAction = "lake_copy_discarded"
+	LakePersonGone AuditAction = "lake_person_erased"
+
+	LakePlanned     AuditAction = "lake_plan_proposed"
+	LakePlanLetIn   AuditAction = "lake_plan_approved"
+	LakePlanDropped AuditAction = "lake_plan_refused"
 
 	// A post goes from PostConfirmed, by a person, to one of the other three.
 	PostConfirmed     AuditAction = "post_confirmed"
@@ -118,11 +127,11 @@ var AuditActions = []AuditAction{
 	GroupCreated, GroupChanged, GroupDeleted, AccessChanged, DataRulesChanged, ProtectionChanged, SignInRulesChanged, MailChanged, SignOnChanged,
 	CustomerCreated, CustomerChanged, CustomerArchived, CustomerReopened, CustomerResumed, CustomerDeleted,
 	CustomerTeamChanged, CustomerPersonAdded, CustomerPersonRemoved, CustomerContent, CustomerDatabases, OverviewChanged,
-	BrandChanged, ThemeCreated, ThemeChanged, ThemeDeleted,
-	TemplateChosen, TemplateApplied,
+	BrandChanged, ThemeCreated, ThemeChanged, ThemeDeleted, TranslationsChanged,
+	TemplateChosen, TemplateApplied, CommentShared,
 	AssistantChanged, ConversationRead,
-	LakeAdded, LakeEdited, LakeRemoved, LakeLetIn, LakeTurnedAway,
-	PostConfirmed, PostCancelled, PostWentOut, PostDidNot, PostInDoubt, PostResolved, PostReviewed, PostLoginChanged, PostProfileChange,
+	LakeAdded, LakeEdited, LakeRemoved, LakeLetIn, LakeTurnedAway, LakePersonGone,
+	LakePlanned, LakePlanLetIn, LakePlanDropped, PostConfirmed, PostCancelled, PostWentOut, PostDidNot, PostInDoubt, PostResolved, PostReviewed, PostLoginChanged, PostProfileChange,
 	AdProposed, AdConfirmed, AdDiscarded, AdChanged, AdNotChanged, AdInDoubt, AdResolved, AdAccountChanged,
 	KeyCreated, KeyChanged, KeyRevoked, AgentActed,
 	ContentApplied, ContentProposed, RepositoryChanged, SourceReplaced,

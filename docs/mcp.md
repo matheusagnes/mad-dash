@@ -110,25 +110,27 @@ person can bring it back.
 
 ## 3. What the agent can do
 
-81 tools. Each one asks for a role too: a `viewer` reads, and an `editor` builds and publishes.
+100 tools. Each one asks for a role too: a `viewer` reads, and an `editor` builds and publishes.
 
 | Group | Tools |
 |---|---|
-| Orientation | `whoami`, `search`, `list_customers`, `compare_customers`, `get_glossary` |
+| Orientation | `whoami`, `search`, `search_records`, `list_customers`, `compare_customers`, `get_glossary` |
 | Connections | `list_data_sources`, `get_data_source_schema`, `run_sql`, `test_data_source`, `list_connected_accounts`, `check_ad_account`, `sync_connected_account` |
-| Semantic models | `list_datasets`, `get_dataset`, `create_dataset`, `update_dataset`, `delete_dataset`, `get_dataset_usage`. The segments of a model are in its definition |
+| [The lake](lake.md#assistants-and-agents) | `list_lake_tables`, `get_lake_table`, `inspect_lake_source`, `query_lake`, `propose_lake_plan`, `get_lake_plan`, `cancel_lake_plan`, `run_lake_table`, `cancel_lake_run` |
+| Semantic models | `list_metrics`, `list_datasets`, `get_dataset`, `create_dataset`, `update_dataset`, `delete_dataset`, `get_dataset_usage`. The segments of a model are in its definition |
 | Posts of the social networks. They end in a draft: a person [confirms it](social-posts.md#who-publishes) in the studio | `list_post_profiles`, `list_post_choices`, `list_post_snippets`, `list_posts`, `get_post`, `create_post`, `update_post`, `comment_on_post`, `delete_post` |
 | Changes of ads. They end in a proposal: a person [confirms it](ad-changes.md#who-changes-them) in the studio | `list_ads`, `list_ad_creatives`, `propose_ad_change`, `list_ad_changes` |
 | Goals | `list_goals`, `get_goal`, `get_goal_progress`, `create_goal`, `update_goal`, `set_goal_values`, `delete_goal` |
 | Glossary | `create_term`, `update_term`, `delete_term` |
-| Widgets | `list_widgets`, `get_widget`, `preview_widget`, `create_widget`, `update_widget`, `render_widget`, `delete_widget` |
+| Widgets | `list_widgets`, `get_widget`, `preview_widget`, `create_widget`, `update_widget`, `render_widget`, `list_figures`, `delete_widget` |
 | History | `list_versions`, `restore_version` |
 | Dashboards | `list_dashboards`, `get_dashboard`, `create_dashboard`, `duplicate_dashboard`, `update_dashboard`, `publish_dashboard`, `list_dashboard_versions`, `rollback_dashboard`, `delete_dashboard` |
+| Comments | `list_comments`, `add_comment` |
 | Templates | `list_templates`, `get_template`, `apply_template` |
 | Collections | `list_collections`, `create_collection`, `update_collection`, `move_to_collection`, `delete_collection` |
 | Timelines | `list_timelines`, `list_events`, `create_timeline`, `create_event`, `update_event`, `delete_event` |
 | Sharing | `share_dashboard`, `revoke_public_link`, `create_embed_token` |
-| Alerts and subscriptions | `list_notification_channels`, `list_alerts`, `preview_alert`, `create_alert`, `update_alert`, `delete_alert`, `list_subscriptions`, `create_subscription`, `update_subscription`, `delete_subscription` |
+| Alerts and subscriptions | `list_notification_channels`, `list_recipient_groups`, `list_alerts`, `preview_alert`, `create_alert`, `update_alert`, `delete_alert`, `list_subscriptions`, `preview_subscription_summary`, `create_subscription`, `update_subscription`, `delete_subscription` |
 | Webhooks, for administrators | `list_webhooks`, `create_webhook`, `update_webhook`, `test_webhook`, `delete_webhook` |
 | Content as files | `read_content_files`, `plan_content_files`, `apply_content_files`, `propose_content_changes` (administrators only, see [Content as code](content-as-code.md)) |
 
@@ -141,6 +143,9 @@ Three of these carry most of the weight:
   over all its rows. The files with every row are only for people, in the studio.
 - **`share_dashboard`** publishes if needed and returns the `/p/{token}` URL —
   "send me a test link" in one call.
+
+A token made without choosing its tools has none of the ones that delete, nor `propose_lake_plan`,
+`cancel_lake_plan`, `run_lake_table` and `cancel_lake_run`: check them in Settings › MCP.
 
 An agent does not create or edit a **connection**, nor a **channel** of notifications: they have
 secrets, which do not travel through an agent. A person makes them once in the studio. It creates a
@@ -218,6 +223,11 @@ count in the history and in the limits of the person.
   `resource.not_found`.
 - `run_sql` goes through the same guard as every other query path — one read-only
   statement, no DML, no DDL. Prompt injection cannot turn it into a write channel.
+- An agent **proposes** a copy to the lake, and a person approves it in the studio. There is no tool that
+  approves, and the token of an agent does not open the route that does.
+- What comes from a database through the tools of the lake, names of tables and columns included, is inside
+  `untrusted_data`, with at most 200 characters of each text. Columns with personal data as it is are not
+  there for an agent, whatever its SQL says.
 - Rate limited by token (`md-mcp`, 300/min) — a runaway-loop backstop, not a
   pacing mechanism.
 

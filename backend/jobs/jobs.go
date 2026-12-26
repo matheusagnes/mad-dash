@@ -3,6 +3,7 @@ package jobs
 
 import (
 	"app/boards"
+	"app/comments"
 	"app/connectors"
 	"app/deliveries"
 	"app/exports"
@@ -12,14 +13,15 @@ import (
 	"app/passwords"
 	"app/posting"
 	"app/schemas"
+	"app/slack"
 	"app/studies"
 	"app/webhooks"
 )
 
 var All = []any{
 	deliveries.CheckAlert{}, deliveries.SendSubscription{}, boards.WarmDashboard{}, exports.Write{}, studies.Work{},
-	schemas.Sync{}, metrics.Beat{}, passwords.SendLink{}, webhooks.Deliver{}, outside.TellClosed{}, posting.Publish{},
+	schemas.Sync{}, metrics.Beat{}, passwords.SendLink{}, webhooks.Deliver{}, outside.TellClosed{}, comments.Tell{}, slack.Answer{}, posting.Publish{},
 }
 
 // Workflows are what goes on for hours, in many short jobs.
-var Workflows = []any{connectors.Sync{}, lakes.Copy{}}
+var Workflows = []any{connectors.Sync{}, lakes.Copy{}, lakes.EraseOne{}}

@@ -195,6 +195,40 @@ test('a table that changed at the origin says what to review', async ({ page }) 
   await workUntil(page.getByText('up to date'));
 });
 
+test('an assistant writes a plan, and nothing is copied until a person approves it', async ({
+  page,
+  request,
+}) => {
+  const [shopSource] = (
+    await call<{ ulid: string; name: string }[]>(request, 'GET', '/datasources')
+  ).filter((source) => source.name === 'Shop');
+  const program = await call<{ token: string }>(request, 'POST', '/mcp/tokens', {
+    name: 'Program',
+    allowedTools: ['propose_lake_plan'],
+  });
+  const answer = await request.post(`${api}/mcp/v1`, {
+    headers: { Authorization: `Bearer ${program.token}` },
+    data: {
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/call',
+      params: {
+        name: 'propose_lake_plan',
+        arguments: { dataSourceUlid: shopSource?.ulid, sourceTable: 'access_log' },
+      },
+    },
+  });
+  expect(await answer.text()).toContain('/lake/plans/');
+
+  await page.goto('/lake');
+  await press(page, page.getByRole('link', { name: 'Copy the table access_log' }));
+  await expect(page.getByText('id, page', { exact: true })).toBeVisible();
+  await press(page, button(page, 'Approve and copy'));
+  await expect(page.getByText('approved', { exact: true })).toBeVisible();
+  await press(page, page.getByRole('link', { name: 'See the copy' }));
+  await workUntil(page.getByText('up to date'));
+});
+
 test('a lake that is stopped says what to do', async ({ page }) => {
   const { PLAYWRIGHT_LAKE_STOP: stop, PLAYWRIGHT_LAKE_START: start } = process.env;
   test.skip(!stop || !start, 'nobody said how to stop the engine');

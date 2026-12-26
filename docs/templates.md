@@ -34,7 +34,7 @@ behind, and brings them up to date. For each customer it says one of these:
 | Cannot be made | Why, like a connection that is missing |
 
 Filing a copy in another collection, or giving it another theme, is not a change. The pictures and the theme of the
-template go with the first copy.
+template go with the first copy. The copies use the same [maps of the organization](charts.md#maps-of-the-organization) as the template.
 
 A copy that was deleted can be made again. The cards and models of the old one stay where they were. A dashboard that is no
 longer a template leaves its copies as they are.

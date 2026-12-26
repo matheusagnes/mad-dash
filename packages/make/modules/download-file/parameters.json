@@ -1,0 +1,9 @@
+[
+  {
+    "name": "ulid",
+    "label": "ID of the file",
+    "type": "text",
+    "required": true,
+    "help": "The ID of the subject of the event “A file is ready”."
+  }
+]

@@ -1,0 +1,32 @@
+[
+  {
+    "name": "ulid",
+    "label": "Dashboard",
+    "type": "select",
+    "required": true,
+    "options": "rpc://listDashboards"
+  },
+  {
+    "name": "locale",
+    "label": "Language",
+    "type": "select",
+    "options": [
+      {
+        "label": "English",
+        "value": "en"
+      },
+      {
+        "label": "Español",
+        "value": "es"
+      },
+      {
+        "label": "Français",
+        "value": "fr"
+      },
+      {
+        "label": "Português (Brasil)",
+        "value": "pt-BR"
+      }
+    ]
+  }
+]

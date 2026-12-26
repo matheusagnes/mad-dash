@@ -18,10 +18,17 @@ type Ability struct{ Of models.Ability }
 func (m Ability) Handle(r *web.Request, next web.Next) *web.Response {
 	if !tenant.Can(r, m.Of) {
 		return web.Fail(api.Fail(http.StatusForbidden, api.AuthForbidden, "Insufficient role.",
-			map[string]string{"requiredRole": string(models.Admin), "requiredAbility": string(m.Of)}))
+			lacking{models.Admin, m.Of}))
 	}
 
 	return next(r)
+}
+
+// lacking is not a map, whose names come in another order each time: two refusals have to be the same,
+// or one of them tells something.
+type lacking struct {
+	Role models.Role    `json:"requiredRole"`
+	Of   models.Ability `json:"requiredAbility"`
 }
 
 // Lend reads what the groups of a member add to their role. Administrators need none, and

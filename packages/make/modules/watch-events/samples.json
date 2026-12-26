@@ -1,0 +1,22 @@
+{
+  "id": "01jg0000000000000000000000",
+  "event": "file.ready",
+  "createdAt": "2026-12-26T12:00:00Z",
+  "organization": {
+    "ulid": "01jf0000000000000000000000",
+    "name": "Acme"
+  },
+  "by": {
+    "kind": "key",
+    "ulid": "01jf0000000000000000000001",
+    "name": "Make"
+  },
+  "subject": {
+    "kind": "file",
+    "ulid": "01jf0000000000000000000003",
+    "name": "Sales",
+    "url": "https://analytics.example.com/api/v1/exports/01jf0000000000000000000003/file"
+  },
+  "customer": null,
+  "details": {}
+}

@@ -443,7 +443,7 @@ func (c *Card) feed(ctx context.Context, may *permissions.Permissions, unsaved U
 		if named.Table == "" {
 			return find(named)
 		}
-		if !tenant.Role(ctx).Includes(models.Editor) {
+		if !tenant.Role(ctx).Includes(models.Editor) || tenant.InPage(ctx) {
 			return nil, api.Fail(http.StatusForbidden, api.AuthForbidden, "Insufficient role.", map[string]models.Role{"requiredRole": models.Editor})
 		}
 		dataset, err := OfTable(ctx, c.Source, named.Table)
