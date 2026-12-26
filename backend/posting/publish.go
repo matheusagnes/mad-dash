@@ -437,6 +437,12 @@ func (w *work) look(ctx context.Context) error {
 
 // ask stops here: only a person can say it.
 func (w *work) ask(ctx context.Context) error {
+	if w.target.Looks == len(looks) { // LookAgain, and it is as it was: everybody was told before
+		_, err := w.mine(ctx).Update(ctx, db.Values{"stage": "", "next_at": nil})
+
+		return err
+	}
+
 	return w.settle(ctx, models.PostUnknown, db.Values{"error": NoAnswer, "error_reason": nil})
 }
 
@@ -532,7 +538,7 @@ func (w *work) warn(ctx context.Context, inDoubt bool) error {
 // LookAgain asks the network once more, because a person wants to know.
 func LookAgain(ctx context.Context, post *models.Post, ulid string) error {
 	count, err := tenant.Query[models.PostTarget](ctx).WhereEq("post_id", post.ID).WhereEq("ulid", ulid).WhereEq("status", models.PostUnknown).WhereNull("next_at").
-		Update(ctx, db.Values{"stage": models.StageLooking, "looks": len(looks) - 1, "next_at": date.Now(ctx)})
+		Update(ctx, db.Values{"stage": models.StageLooking, "looks": len(looks), "next_at": date.Now(ctx)})
 	if err != nil {
 		return err
 	}

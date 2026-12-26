@@ -454,7 +454,10 @@ func TestALostAnswerIsNeverSentAgain(t *testing.T) {
 
 		place := posts + "/" + made.ULID + "/places/" + shown.Places[0].ULID
 		n.as(n.eva).PostJSON(place+"/look", nil).AssertOK()
-		n.is(made.ULID, "unknown unknown:no_answer")
+		if n.is(made.ULID, "unknown unknown:no_answer").Places[0].Asking {
+			t.Error("it asks for ever")
+		}
+		n.mails.AssertQueuedTimes[mails.Account](1)
 		n.as(n.eva).PostJSON(place+"/resolve", map[string]any{"isOut": false}).AssertOK()
 		shown = n.is(made.ULID, "failed failed:not_sent")
 		n.trail(models.PostInDoubt, 1)
