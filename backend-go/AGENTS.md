@@ -53,6 +53,7 @@ The rewrite of `../backend` (PHP), in progress. Plan and reasons:
 - `aikeys/`: the keys of the language models, of people and organizations, and what the
   ones of an organization are spent on.
 - `usage/`: counts what people look at.
+- `logs/`: hides secrets and addresses in every line of the log.
 - `timelines/`: the events that explain a chart, and who may see them.
 - `oidc/`: signing in at the provider of the whole installation.
 - `saml/`: checking what the provider of an organization signed.

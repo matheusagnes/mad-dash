@@ -6,6 +6,7 @@ import (
 	"context"
 	"reflect"
 
+	"go.laravel.com/log"
 	"go.laravel.com/model"
 
 	"app/models"
@@ -15,6 +16,13 @@ type key struct{}
 
 // WithMembership returns the context of a member working in an organization.
 func WithMembership(ctx context.Context, membership *models.Membership) context.Context {
+	if membership.Organization != nil {
+		ctx = log.With(ctx, "organization", membership.Organization.ULID)
+	}
+	if membership.UserID != 0 {
+		ctx = log.With(ctx, "user", membership.UserID)
+	}
+
 	return context.WithValue(ctx, key{}, membership)
 }
 

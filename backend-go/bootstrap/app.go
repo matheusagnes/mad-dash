@@ -25,6 +25,7 @@ import (
 	"app/jobs"
 	"app/lang"
 	"app/listeners"
+	"app/logs"
 	"app/resources"
 	"app/routes"
 	"app/scim"
@@ -46,9 +47,10 @@ func OptionsFrom(installation *config.Env) laravel.Options {
 	env := environment(installation)
 
 	return laravel.Options{
-		Env:       env,
-		Configure: configure,
-		Register:  mayRun,
+		Env:        env,
+		LogHandler: logs.Private,
+		Configure:  configure,
+		Register:   mayRun,
 		Routes: laravel.Routes{
 			API:  routes.API,
 			Bare: routes.Bare(legacyURL(env)),
