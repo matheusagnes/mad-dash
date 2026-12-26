@@ -312,7 +312,8 @@ export function draftIdentityHash(state: Pick<BuilderState, 'draft' | 'kind'>): 
 }
 
 export function isDirty(state: Pick<BuilderState, 'draft' | 'kind' | 'savedHash'>): boolean {
-  return state.savedHash !== draftIdentityHash(state);
+  // Without it nothing is open: the store was emptied, which is not a change to lose.
+  return state.savedHash !== null && state.savedHash !== draftIdentityHash(state);
 }
 
 /** A histogram is over ranges, so its field gets them when it has none. */
