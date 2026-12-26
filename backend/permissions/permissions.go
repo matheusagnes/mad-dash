@@ -52,9 +52,7 @@ type Permissions struct {
 	closed  map[subject]bool
 	parents map[int64]int64 // of the folders, zero for the ones that are in no other
 	// asks is what the grants of each connection let the member ask it by themselves.
-	asks    map[int64]int
-	closed  map[subject]bool
-	parents map[int64]int64 // of the folders, zero for the ones that are in no other
+	asks map[int64]int
 }
 
 func Of(ctx context.Context) (*Permissions, error) {
