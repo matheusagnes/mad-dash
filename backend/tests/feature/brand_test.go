@@ -394,7 +394,7 @@ func TestAPictureThatNoDashboardHasIsDeleted(t *testing.T) {
 	}
 	letterhead := func(name string) (ulid, address string) {
 		t.Helper()
-		body := map[string]any{"name": name, "logo": "data:image/png;base64," + base64.StdEncoding.EncodeToString(photo(t, len(name)))}
+		body := map[string]any{"name": name, "logo": "data:image/png;base64," + base64.StdEncoding.EncodeToString(photo(t, uint8(len(name))))}
 		address = letterheads + "/" + ulidOf(t, owner.PostJSON(letterheads, body).AssertStatus(http.StatusCreated).Body)
 		found, err := tenant.Unscoped[models.Attachment]("a test").WhereEq("purpose", models.ForLetterhead).OrderByDesc("id").First(client.Context())
 		if err != nil {
