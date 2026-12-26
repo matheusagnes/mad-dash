@@ -235,7 +235,8 @@ test('a table is made of blocks, and each one says how many rows go through it',
   await page.goto('/transforms/new');
   await page.getByLabel('What people will call it').fill('Large orders');
   await page.getByLabel('Bring a table').selectOption('orders');
-  await press(page, button(page, 'Add a step after orders'));
+  const steps = page.getByRole('list', { name: 'Steps of the table' });
+  await press(page, steps.getByRole('button', { name: 'Add a step after orders' }));
   await page.getByRole('menuitem', { name: 'Filter' }).press('Enter');
   await page.getByLabel('Column of condition 1').selectOption('total');
   await page.getByLabel('Comparison of condition 1').selectOption('>');
@@ -243,16 +244,14 @@ test('a table is made of blocks, and each one says how many rows go through it',
 
   await press(page, button(page, 'See the rows and count them'));
   const filter = page.getByRole('region', { name: 'Block filtered' });
-  await expect(filter.getByText('500 rows')).toBeVisible();
-  await expect(filter.getByText('300 rows')).toBeVisible();
+  await expect(filter.getByRole('definition')).toHaveText(['500 rows', '300 rows']);
   await expect(filter.getByText('Customer 201', { exact: true })).toBeVisible();
 
   // What is saved is a query, and the blocks come back from it.
-  await press(page, button(page, 'Create and make it now'));
+  await button(page, 'Create and make it now').press('Enter');
   await expect(page).toHaveURL(/\/transforms\/\w{26}$/);
   await workUntil(page.getByText('Fine', { exact: true }));
   await page.goto(`${page.url()}/edit`);
-  const steps = page.getByRole('list', { name: 'Steps of the table' });
   await expect(steps.getByText('Keeps the rows where total is more than 300')).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole('group', { name: 'Drawing of the table' })).toHaveCount(0);
@@ -287,6 +286,7 @@ test('an assistant only proposes a table, and a person approves it', async ({ pa
 
   await page.goto('/lake');
   await press(page, page.getByRole('link', { name: 'Make the table Count of orders' }));
+  await press(page, page.locator('summary').filter({ hasText: 'Query' }));
   await expect(page.getByText('SELECT count(*) AS how_many FROM orders')).toBeVisible();
   await press(page, button(page, 'Approve and make'));
   await expect(page.getByText('approved', { exact: true })).toBeVisible();
