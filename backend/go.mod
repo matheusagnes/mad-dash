@@ -106,3 +106,6 @@ require (
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.12.1 // indirect
 )
+
+// Without the files of another license: see its README.
+replace github.com/nakagami/firebirdsql => ./third_party/firebirdsql
