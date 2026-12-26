@@ -9,6 +9,9 @@ the MCP resource.
 
 Emails and chat messages have numbers and not charts, so the colors do not reach them.
 
+The files with the rows of a table have the column of the goal and the numbers as they are written on
+the screen, and no colors: a file is for working with the numbers.
+
 ## Which chart needs what
 
 | Chart | Groups | Numbers | |
@@ -39,6 +42,9 @@ In a table, a pivot, a scorecard and a trend. Each one is about a column:
 - **The size of the number** (table and pivot) goes from little to a lot, or from bad to good around
   a neutral point.
 - **A bar in the cell** (table and pivot) goes from zero, to both sides when there are negatives.
+
+The last two are about all the rows of a table, and not about the ones of a page, so a number looks
+the same on every page.
 
 A color never comes alone. A rule has a sign and the words of what it means, which screen readers
 say too, and texts keep a contrast of at least 4.5 over it with the palettes of the product, in the
