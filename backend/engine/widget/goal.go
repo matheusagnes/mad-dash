@@ -72,11 +72,14 @@ func (s *Spec) Question(m *sqlgen.Model) (sqlgen.Question, error) {
 	if s.Goal == nil {
 		return question, nil
 	}
-	if !isDate(m, s.Goal.Field) {
+	if s.Goal.Set == "" && !isDate(m, s.Goal.Field) {
 		return question, badGoal("Choose a date or datetime field from this model.")
 	}
 	if len(question.Dimensions) > 0 || len(question.Metrics) != 1 {
 		return question, badGoal("A period goal needs one metric and no grouping.")
+	}
+	if s.Goal.Set != "" {
+		return question, nil // the field and the dates are in the goal, which is read before drawing
 	}
 	after, err := days(s.Goal.From, s.Goal.To)
 	question.Filters = append(slices.Clone(question.Filters),
