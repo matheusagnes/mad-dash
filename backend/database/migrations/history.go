@@ -61,10 +61,30 @@ func historyTables(ctx context.Context) error {
 			table.Boolean("truncated").Default(false)
 			table.String("error").Length(60).Nullable()
 			table.Char("scope").Length(64).Nullable()
+			table.JSON("filters").Nullable() // in words
 			table.Timestamp("expires_at").Index()
 			table.Timestamps()
 
 			table.Index("organization_id", "user_id")
+		}},
+		table{"closed_reports", func(table *schema.Blueprint) {
+			table.ID()
+			table.ULID("ulid").Unique() // the one of the export, which is the name of the file
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.ForeignID("widget_id").Constrained().CascadeOnDelete()
+			table.ForeignID("data_source_id").Nullable().Index().Constrained().NullOnDelete()
+			table.String("name").Length(200)
+			table.String("format").Length(8)
+			table.Integer("row_count")
+			table.BigInteger("bytes")
+			table.Boolean("truncated")
+			table.Char("scope").Length(64)
+			table.JSON("filters").Nullable()
+			table.ForeignID("closed_by").Nullable().References("users").NullOnDelete()
+			table.Timestamps()
+
+			table.Index("widget_id", "id")
+			table.Index("organization_id", "id")
 		}},
 		table{"usage_events", func(table *schema.Blueprint) {
 			table.ID()

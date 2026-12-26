@@ -23,7 +23,8 @@ import {
 } from '@/features/widgets/lib/calculations';
 import { groupingOf } from '@/features/widgets/lib/grouping';
 import type { CatalogItem } from '@/features/widgets/lib/model-fields';
-import { compileFilter } from '@/features/widgets/lib/model-spec';
+import { clicksOf, compileFilter } from '@/features/widgets/lib/model-spec';
+import { writtenInPivot, writtenOf } from '@/features/widgets/lib/steps';
 import { PIVOT_OPTION_DEFAULTS } from '@/features/widgets/types';
 import { isModelSpec, isPivotSpec } from '@/features/widgets/types';
 import type {
@@ -32,6 +33,7 @@ import type {
   ModelQuery,
   ModelWidgetSpec,
   PivotWidgetSpec,
+  WidgetDisplay,
   WidgetKind,
   WidgetParam,
   WidgetSpec,
@@ -300,6 +302,13 @@ export function stageSpec(question: ExploreQuestion, stage: number): ModelWidget
   };
 }
 
+const withClicks = <T extends Partial<WidgetDisplay>>(display: T, isInSteps: boolean): T => ({
+  ...display,
+  drill: undefined,
+  points: undefined,
+  ...clicksOf(display, isInSteps),
+});
+
 /**
  * The question saved over the widget that it came from, which keeps how it was drawn, and all
  * of its rows: the ceiling of the screen is not a choice of anybody.
@@ -312,7 +321,9 @@ export function replacingSpec(question: ExploreQuestion, original: WidgetSpec): 
     return {
       ...spec,
       pivot: { ...spec.pivot, ...(options ? { options } : {}) },
-      ...(display ? { display } : {}),
+      ...(display
+        ? { display: withClicks(display, writtenInPivot(spec.pivot) !== undefined) }
+        : {}),
     };
   }
   if (!isModelSpec(spec) || !isModelSpec(original)) return spec;
@@ -329,7 +340,9 @@ export function replacingSpec(question: ExploreQuestion, original: WidgetSpec): 
     ...(original.goal && rest.length === 0 ? { goal: original.goal } : {}),
     query: { ...query, ...(rest.length > 0 ? { steps: rest } : {}) },
     ...(spec.params ? { params: spec.params } : {}),
-    display: same ? original.display : spec.display,
+    display: same
+      ? withClicks(original.display, writtenOf(spec.query) !== undefined)
+      : spec.display,
   };
 }
 

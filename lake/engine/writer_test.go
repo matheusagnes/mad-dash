@@ -2,16 +2,19 @@ package engine
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"math/rand/v2"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -567,6 +570,48 @@ func TestDropTakesATableAway(t *testing.T) {
 	}
 	if _, err := open(t, func(o *Options) { o.Folder = lake.Published() }).Query(t.Context(), "SELECT * FROM other", nil, 1); err == nil {
 		t.Error("there is still a table after all of them went away")
+	}
+}
+
+func TestTheKeysThatTheTableDoesNotHaveAreTold(t *testing.T) {
+	lake := lakeOf(t)
+	columns := []Field{{"Id", "DECIMAL(20,0)"}, {"kind", "VARCHAR"}, {"v", "VARCHAR"}}
+	key := []string{"kind", "Id"}
+	send := func(d Delivery, rows string) *Receipt {
+		t.Helper()
+		d.Table, d.Key, d.Files = "t", key, []string{"1.json.gz"}
+		arrive(t, lake, d.Run, "1.json.gz", "SELECT * FROM (VALUES "+rows+`) v("Id", kind, v)`)
+		receipt, err := deliver(t, lake, d)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return receipt
+	}
+	send(Delivery{Run: "all", Mode: Replace, Columns: columns}, "('1', 'a', 'x'), ('2', 'a', 'y')")
+	for range 2 {
+		receipt := send(Delivery{Run: "keys", Mode: Keep, Columns: columns[:2], Missing: "rows"}, "('1', 'a', ''), ('1', 'b', ''), ('18446744073709551615', 'a', '')")
+		if receipt.Missing != 2 || receipt.Removed != 1 {
+			t.Errorf("%+v", receipt)
+		}
+	}
+	file, err := os.Open(filepath.Join(lake.Arrivals("rows"), MissingFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	plain, err := gzip.NewReader(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text, err := io.ReadAll(plain)
+	lines := strings.Split(strings.TrimSpace(string(text)), "\n")
+	slices.Sort(lines)
+	if want := []string{`{"kind":"a","Id":"18446744073709551615"}`, `{"kind":"b","Id":"1"}`}; err != nil || !slices.Equal(lines, want) {
+		t.Errorf("the keys are %q (%v)", lines, err)
+	}
+	if _, err := deliver(t, lake, Delivery{Run: "x", Table: "t", Mode: Update, Key: key, Columns: columns, Missing: "rows"}); err == nil {
+		t.Error("only a delivery of keys knows which ones are missing")
 	}
 }
 

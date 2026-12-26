@@ -6,6 +6,7 @@ package paper
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"embed"
 	"encoding/json/v2"
 	"errors"
@@ -14,7 +15,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/pdfcpu/pdfcpu/pkg/api"
@@ -48,6 +51,8 @@ type Press struct {
 	places  chan struct{}
 	// partLines is how many lines the program has in its memory at a time.
 	partLines int
+	// families are the names of the fonts, by what is in them.
+	families sync.Map
 }
 
 //go:embed *.typ
@@ -104,6 +109,74 @@ func (p *Press) at(ctx context.Context, work func(context.Context, *desk) error)
 	return nil
 }
 
+// ErrFont is for a font that the program cannot read, or whose name cannot be written.
+var ErrFont = errors.New("paper: the font cannot be used")
+
+var plainName = regexp.MustCompile(`^[\p{L}\p{N}][\p{L}\p{N} _.-]*$`)
+
+// Font reads the file of an organization. The program takes "Bold" and the like from the names
+// of the fonts, so it is asked how it knows this one.
+func (p *Press) Font(ctx context.Context, content []byte) (*font.Font, error) {
+	sum := sha256.Sum256(content)
+	name, isKnown := p.families.Load(sum)
+	if !isKnown {
+		err := p.at(ctx, func(ctx context.Context, d *desk) error {
+			if err := os.Mkdir(d.file("one"), 0o700); err != nil {
+				return fmt.Errorf("paper: %w", err)
+			}
+			if err := d.keep("one/font"+fontEnding, content); err != nil {
+				return err
+			}
+			said, err := d.call(ctx, "fonts", "--font-path", d.file("one"), "--ignore-system-fonts", "--ignore-embedded-fonts")
+			name = strings.TrimSpace(string(said))
+
+			return err
+		})
+		if err != nil {
+			return nil, err
+		}
+		p.families.Store(sum, name)
+	}
+	if !plainName.MatchString(name.(string)) {
+		return nil, ErrFont
+	}
+	read, err := font.Read(name.(string), content)
+	if err != nil {
+		return nil, errors.Join(ErrFont, err)
+	}
+
+	return read, nil
+}
+
+// fontEnding is what the program looks for: it reads what is in the file, of either kind.
+const fontEnding = ".ttf"
+
+// letters puts the font in the desk.
+func (d *desk) letters(chosen *font.Font) error {
+	if chosen == nil || chosen.Content == nil {
+		return nil
+	}
+
+	return d.keep("font"+fontEnding, chosen.Content)
+}
+
+// names are the fonts to ask for: Inter has the letters that the other one does not.
+func names(chosen *font.Font) []string {
+	if chosen == nil || chosen.Content == nil {
+		return []string{font.Family}
+	}
+
+	return []string{chosen.Family, font.Family}
+}
+
+func (d *desk) keep(name string, content []byte) error {
+	if err := os.WriteFile(d.file(name), content, 0o600); err != nil {
+		return fmt.Errorf("paper: %w", err)
+	}
+
+	return nil
+}
+
 func (d *desk) file(name string) string { return filepath.Join(d.path, name) }
 
 func (d *desk) write(name string, value any) error {
@@ -121,10 +194,14 @@ func (d *desk) write(name string, value any) error {
 // run calls the program, which sees no variable of the application, no other font, and no
 // directory but this one. The templates import no package, so it never needs the network.
 func (d *desk) run(ctx context.Context, command string, arguments ...string) ([]byte, error) {
-	cmd := exec.CommandContext(ctx, d.press.program, append([]string{
+	return d.call(ctx, append([]string{
 		command, "--root", d.path, "--font-path", d.path, "--ignore-system-fonts",
 		"--package-path", d.file("none"), "--package-cache-path", d.file("none"), "--jobs", "2",
 	}, arguments...)...)
+}
+
+func (d *desk) call(ctx context.Context, arguments ...string) ([]byte, error) {
+	cmd := exec.CommandContext(ctx, d.press.program, arguments...)
 	cmd.Dir, cmd.Env, cmd.WaitDelay = d.path, []string{}, time.Second
 	var said, failed bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &said, &failed

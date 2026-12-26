@@ -8,6 +8,8 @@ export interface McpConfig {
   url: string;
   organization: { ulid: string; name: string } | null;
   transport: 'http';
+  /** Whether who is not an administrator may connect programs too. */
+  everyone: boolean;
 }
 
 /** One grantable tool, as the allowlist checkboxes render it. */
@@ -17,6 +19,20 @@ export interface McpTool {
   minimumRole: 'viewer' | 'editor' | 'admin' | 'owner';
   /** Off the default allowlist — granting it is a deliberate tick. */
   destructive: boolean;
+  scope: McpScope;
+}
+
+/** What a person lets a program do. */
+export type McpScope = 'read' | 'write' | 'share' | 'delete';
+
+/** What a program asks for, as the person reads it before agreeing. */
+export interface McpAuthorization {
+  /** As it calls itself. */
+  program: string;
+  /** Who gets the answer. */
+  goesTo: string;
+  connects: boolean;
+  scopes: { name: McpScope; asked: boolean; tools: string[] }[];
 }
 
 export interface McpToolCatalog {
@@ -31,11 +47,14 @@ export interface McpToken {
   tokenPrefix: string;
   /** null = the default set (everything non-destructive). */
   allowedTools: string[] | null;
+  /** Of a program that the person connected, or null for a token that somebody copied. */
+  scopes: McpScope[] | null;
   lastUsedAt: string | null;
   expiresAt: string | null;
   revokedAt: string | null;
   createdAt: string | null;
   createdBy: string | null;
+  mine: boolean;
 }
 
 /** The mint response — the ONLY time `token` is ever present. */

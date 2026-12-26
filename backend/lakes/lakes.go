@@ -1,0 +1,170 @@
+// Package lakes copies tables of the customers to the lake of the organization: which ones,
+// when, and how each copy goes. ../../lake keeps them.
+package lakes
+
+import (
+	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"net/http"
+
+	"go.laravel.com/db"
+	"go.laravel.com/model"
+
+	"app/api"
+	"app/engine/lake"
+	"app/models"
+	"app/permissions"
+	"app/rowaccess"
+	"app/services"
+	"app/tenant"
+)
+
+// Must gives the engine, or tells what is missing in this installation.
+func Must(ctx context.Context) (*lake.Client, error) {
+	if engine := services.From(ctx).Lake; engine != nil {
+		return engine, nil
+	}
+
+	return nil, api.Fail(http.StatusServiceUnavailable, api.LakeOff, "This installation has no lake. Whoever runs it can turn it on with MD_LAKE_SOCKET.")
+}
+
+// Source gives a data source that may be copied by the member. A copy has every row, so nobody
+// whose rows are restricted makes one, and a source with rules for its rows has none.
+func Source(ctx context.Context, may *permissions.Permissions, ulid string) (*models.DataSource, error) {
+	source, err := tenant.Query[models.DataSource](ctx).WhereEq("ulid", ulid).First(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := may.MustEdit(models.DataSourceSubject, source.ID); err != nil {
+		return nil, err
+	}
+	if source.RowSecurityEnabled {
+		return nil, rowaccess.Refused("row_scope_not_copied")
+	}
+	if err := rowaccess.MustReadAll(ctx, &source); err != nil {
+		return nil, err
+	}
+
+	return &source, nil
+}
+
+// Tables are the ones that the member may know of: the ones of the sources that they see, and
+// none when their rows are restricted.
+func Tables(ctx context.Context, may *permissions.Permissions) (*model.Builder[models.LakeTable], error) {
+	allowed, err := rowaccess.MayUseCopies(ctx)
+	if err != nil {
+		return nil, err
+	}
+	query := tenant.Query[models.LakeTable](ctx)
+	if !allowed {
+		return query.WhereNull("id"), nil
+	}
+
+	return permissions.Except(query, may, models.DataSourceSubject, "data_source_id"), nil
+}
+
+// Find gives a table to who may see it.
+func Find(ctx context.Context, may *permissions.Permissions, ulid string) (*models.LakeTable, error) {
+	query, err := Tables(ctx, may)
+	if err != nil {
+		return nil, err
+	}
+	table, err := query.WhereEq("ulid", ulid).First(ctx)
+
+	return &table, err
+}
+
+// Change is Find for who is going to change it.
+func Change(ctx context.Context, may *permissions.Permissions, ulid string) (*models.LakeTable, error) {
+	table, err := Find(ctx, may, ulid)
+	if err != nil {
+		return nil, err
+	}
+
+	return table, may.MustEdit(models.DataSourceSubject, table.DataSourceID)
+}
+
+// Of is how a database may be read. One that nobody changed may be read at any hour.
+func Of(ctx context.Context, source int64) (*models.LakeSource, error) {
+	found, err := tenant.Query[models.LakeSource](ctx).WhereEq("data_source_id", source).First(ctx)
+	if db.IsNotFound(err) {
+		return &models.LakeSource{DataSourceID: source}, nil
+	}
+
+	return &found, err
+}
+
+// SaveSource changes how a database may be read. A run that is going on sees it in its next part.
+func SaveSource(ctx context.Context, source int64, perSecond int64, hours *lake.Window) (*models.LakeSource, error) {
+	var stored *db.JSON[lake.Window]
+	if hours != nil {
+		stored = new(db.NewJSON(*hours))
+	}
+	err := db.Transaction(ctx, func(ctx context.Context) error {
+		if err := tenant.Lock(ctx); err != nil {
+			return err
+		}
+		count, err := tenant.Query[models.LakeSource](ctx).WhereEq("data_source_id", source).
+			Update(ctx, db.Values{"rows_per_second": perSecond, "hours": stored})
+		if err != nil || count > 0 {
+			return err
+		}
+
+		return tenant.Create(ctx, &models.LakeSource{DataSourceID: source, RowsPerSecond: perSecond, Hours: stored})
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return Of(ctx, source)
+}
+
+// hider treats what is personal with a key that only this organization has.
+func hider(ctx context.Context) *lake.Hider {
+	key := hmac.New(sha256.New, []byte(services.From(ctx).Settings.Key))
+	key.Write([]byte("the codes of the lake of " + tenant.Organization(ctx).ULID))
+
+	return &lake.Hider{Key: key.Sum(nil)}
+}
+
+// Forget is for a source that is not the same database any more, or whose rows nobody may
+// copy: the next copy of its tables is a whole one.
+func Forget(ctx context.Context, source *models.DataSource) error {
+	values := db.Values{"mark": nil}
+	if source.RowSecurityEnabled {
+		// The next tidying deletes the tables that were never published.
+		values["published_at"], values["rows"], values["bytes"] = nil, nil, nil
+	}
+	_, err := tenant.Query[models.LakeTable](ctx).WhereEq("data_source_id", source.ID).Update(ctx, values)
+
+	return err
+}
+
+// Around gives the last run of each table, and the ULID of each source.
+func Around(ctx context.Context, tables []models.LakeTable) (last map[int64]*models.LakeRun, sources map[int64]string, err error) {
+	last, sources = map[int64]*models.LakeRun{}, map[int64]string{}
+	if len(tables) == 0 {
+		return last, sources, nil
+	}
+	var ids, from []int64
+	for i := range tables {
+		from = append(from, tables[i].DataSourceID)
+		if tables[i].LastRunID != nil {
+			ids = append(ids, *tables[i].LastRunID)
+		}
+	}
+	runs, err := tenant.Query[models.LakeRun](ctx).WhereIn("id", ids).Get(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	for i := range runs {
+		last[runs[i].LakeTableID] = &runs[i]
+	}
+	found, err := tenant.WithTrash[models.DataSource](ctx).WhereIn("id", from).Get(ctx)
+	for i := range found {
+		sources[found[i].ID] = found[i].ULID
+	}
+
+	return last, sources, err
+}

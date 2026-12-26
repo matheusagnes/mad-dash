@@ -1,5 +1,5 @@
 import { categoryColor } from '../category-color';
-import { parsePeriodGoal } from '../period-goal';
+import { parsePace, parsePeriodGoal } from '../period-goal';
 // Runtime block validation (no deps).
 //
 // Guards the rich-block contract so a malformed block from the server is
@@ -165,7 +165,7 @@ function axes(x: unknown): Axes | undefined {
     min: num(x.min),
     max: num(x.max),
     zero: x.zero === false ? false : undefined,
-    log: x.log === true ? true : undefined,
+    scale: x.scale === 'log' || x.scale === 'power' ? x.scale : undefined,
     ticks: num(x.ticks),
   };
 }
@@ -283,6 +283,7 @@ function barsSeries(x: unknown): BarsSeries[] {
         missing: places(s.missing, values.length),
         shares: numbers(s.shares, values.length),
         format: blockFormat(s.format),
+        k: key(s.k),
       },
     ];
   });
@@ -329,13 +330,15 @@ function badge(x: unknown): BadgeItem | undefined {
 }
 
 /** One drill-key record: string keys → scalar values, everything else dropped.
- *  Mirror of engine/block. */
+ *  Mirror of engine/block. Only the place of a point ("@0") may be without a value. */
 function drillKeyRecord(x: unknown): DrillKeyRecord {
   if (!isObj(x)) return {};
   const out: DrillKeyRecord = {};
   for (const [key, value] of Object.entries(x)) {
     if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
       out[key] = value;
+    } else if (value === null && key.startsWith('@')) {
+      out[key] = null;
     }
   }
   return out;
@@ -609,6 +612,7 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
             color: cssColor(it.color),
             comparisons: comparisons(it.comparisons),
             look: look(it.look) ?? undefined,
+            k: key(it.k),
           };
         })
         .filter((x): x is Kpi => x !== null);
@@ -668,6 +672,7 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
             dashed: s.dashed === true,
             area: s.area === true,
             format: blockFormat(s.format),
+            k: key(s.k),
           };
         })
         .filter((x): x is LineSeries => x !== null);
@@ -781,7 +786,7 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
           return { title, sub: str(it.sub), right: str(it.right), badge: badge(it.badge) };
         })
         .filter((x): x is ListItem => x !== null);
-      return items.length ? { type: 'list', title: str(raw.title), items } : null;
+      return items.length ? { type: 'list', title: str(raw.title), items, format: blockFormat(raw.format) } : null;
     }
 
     case 'badges': {
@@ -836,6 +841,7 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
             missing: places(s.missing, points.length),
             shares: numbers(s.shares, points.length),
             format: blockFormat(s.format),
+            k: key(s.k),
           };
         })
         .filter((x): x is AreaSeries => x !== null);
@@ -855,6 +861,7 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
 
     case 'gauge': {
       const goal = raw.goal === undefined ? undefined : parsePeriodGoal(raw.goal);
+      const pace = goal ? parsePace(raw.pace) : undefined;
       if (goal === null) return null;
       const value = num(raw.value);
       const max = num(raw.max);
@@ -871,6 +878,7 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
       return {
         type: 'gauge',
         ...(goal ? { goal } : {}),
+        ...(pace ? { pace } : {}),
         title: str(raw.title),
         value,
         max: goal?.target ?? max,
@@ -1079,6 +1087,8 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
             yFormat: blockFormat(raw.yFormat),
             xKey: str(raw.xKey),
             yKey: str(raw.yKey),
+            xPoint: str(raw.xPoint),
+            yPoint: str(raw.yPoint),
             xLabels,
             yLabels,
             values,
@@ -1274,6 +1284,7 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
             missing: places(s.missing, points.length),
             dashed: s.dashed === true,
             format: blockFormat(s.format),
+            k: key(s.k),
           };
         })
         .filter((x): x is LineSeries => x !== null);
@@ -1287,6 +1298,7 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
             bars,
             lines,
             dualAxis: raw.dualAxis === true,
+            k: drillKeyList(raw.k, categories.length),
           }
         : null;
     }

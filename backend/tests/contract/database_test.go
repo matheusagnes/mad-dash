@@ -167,7 +167,7 @@ func rows(t *testing.T, ctx context.Context) map[string][]string {
 	}
 	selected := map[string][]string{}
 	for _, c := range all {
-		if isNew(c) {
+		if isNew(c) || isMore(t, c) {
 			continue
 		}
 		value := `"` + c.Name + `"`

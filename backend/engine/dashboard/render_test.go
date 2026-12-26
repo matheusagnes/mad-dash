@@ -460,11 +460,13 @@ func TestRecordedAnswers(t *testing.T) {
 		}
 		compared[string(spec.Kind)]++
 
-		emit := spec.Emit()
+		emit, drill := spec.Emit(), spec.Display.Drill
 		if a.outside {
-			emit = dashboard.EmitOutside(spec.Display.Drill, emit, a.board.Filters)
+			if drill = dashboard.Outside(drill, emit, a.board.Filters); drill != nil {
+				emit = drill.Emit
+			}
 		}
-		click, _, err := dashboard.OnClick(spec.Display.Drill, emit, a.board.Filters, func(string) (bool, error) { return true, nil })
+		click, _, err := dashboard.OnClick(drill, emit, a.board.Filters, func(string) (bool, error) { return true, nil })
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -523,7 +525,7 @@ func asJSON(t *testing.T, value any) any {
 
 func written(t *testing.T, value any) string {
 	t.Helper()
-	out, err := json.Marshal(value)
+	out, err := json.Marshal(value, json.Deterministic(true))
 	if err != nil {
 		t.Fatal(err)
 	}
