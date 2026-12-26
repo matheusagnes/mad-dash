@@ -182,7 +182,7 @@ type PostAnswers struct {
 }
 
 func (a PostAnswers) Send(ctx context.Context, from Brand, user *models.User) error {
-	ctx = speaking(ctx, user)
+	ctx = Speaking(ctx, user)
 	var text []string
 	for _, one := range []struct {
 		count int
@@ -203,7 +203,7 @@ func (a PostAnswers) Send(ctx context.Context, from Brand, user *models.User) er
 
 // PostLinkStopped tells once that a link to posts opens nothing now.
 func PostLinkStopped(ctx context.Context, from Brand, user *models.User, name, address string) error {
-	ctx = speaking(ctx, user)
+	ctx = Speaking(ctx, user)
 
 	return Account{
 		Subject: lang.Get(ctx, "This link to posts is closed: :name", "name", name),
