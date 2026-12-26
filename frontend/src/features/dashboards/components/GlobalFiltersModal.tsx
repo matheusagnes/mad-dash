@@ -462,6 +462,7 @@ export function GlobalFiltersModal({ open, onOpenChange, dashboard, doc }: Props
           layout: {
             tabs: doc.tabs,
             items: nextLayout,
+            ...(doc.width ? { width: doc.width } : {}),
             ...(isManual ? { manualFilters: true } : {}),
           },
         },

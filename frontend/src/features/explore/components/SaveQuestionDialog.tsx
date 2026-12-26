@@ -115,7 +115,7 @@ export function SaveQuestionDialog({
         const doc = await dashboardsApi.get(dashboard, 'draft');
         const layout = normalizeDoc(doc.layout);
         await dashboardsApi.update(dashboard, {
-          layout: { tabs: layout.tabs, items: appendWidget(layout, widget.ulid) },
+          layout: { ...layout, items: appendWidget(layout, widget.ulid) },
         });
       }
 

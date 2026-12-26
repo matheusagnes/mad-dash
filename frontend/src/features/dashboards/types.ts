@@ -86,6 +86,8 @@ export interface LayoutDoc {
   items: AnyLayoutItem[];
   /** The reader applies the filters with a button. */
   manualFilters?: boolean;
+  /** Not wider than a page. Without it, as wide as the screen. */
+  width?: 'fixed';
 }
 
 /**

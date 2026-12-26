@@ -2,6 +2,7 @@
 // use one keyboard-accessible menu at every viewport width.
 import {
   Code2,
+  Copy,
   Download,
   FileText,
   History,
@@ -38,6 +39,7 @@ interface Props {
   onExportXlsx: () => void;
   onExportPdf: () => void;
   onPresent: () => void;
+  onDuplicate?: () => void;
   onRefresh: () => void;
   refreshing: boolean;
   pdfProgress: PdfProgress | null;
@@ -56,6 +58,7 @@ export function ViewActions({
   onExportXlsx,
   onExportPdf,
   onPresent,
+  onDuplicate,
   onRefresh,
   refreshing,
   pdfProgress,
@@ -124,6 +127,12 @@ export function ViewActions({
               </DropdownMenuItem>
               <DropdownMenuSeparator />
             </>
+          )}
+          {onDuplicate && (
+            <DropdownMenuItem onSelect={onDuplicate}>
+              <Copy className="h-4 w-4" />
+              {t('duplicate.action')}
+            </DropdownMenuItem>
           )}
           <DropdownMenuItem asChild>
             <Link to={`/dashboards/${dashboardUlid}/versions`}>

@@ -6,7 +6,7 @@ import { type Reading, readingKey } from '@/shared/table/reading';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { isWidgetItem, normalizeDoc } from './lib/layout';
-import { dashboardsApi, type DashboardUpdatePayload } from './api';
+import { type CopyPayload, dashboardsApi, type DashboardUpdatePayload } from './api';
 import type {
   Dashboard,
   DashboardShare,
@@ -278,6 +278,17 @@ export function useDeleteDashboard() {
     onSuccess: (_data, ulid) => {
       queryClient.removeQueries({ queryKey: dashboardKeys.one(ulid) });
       void queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
+    },
+  });
+}
+
+export function useDuplicateDashboard(ulid: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (how: CopyPayload) => dashboardsApi.duplicate(ulid, how),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: dashboardKeys.lists() });
+      void queryClient.invalidateQueries({ queryKey: ['collections'] });
     },
   });
 }

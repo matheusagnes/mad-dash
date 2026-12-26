@@ -36,6 +36,14 @@ export interface DashboardListResult {
   meta: { page: number; perPage: number; total: number };
 }
 
+export interface CopyPayload {
+  name: string;
+  /** Each copied card is a new one, that changes by itself. */
+  copyCards: boolean;
+  collectionUlid: string | null;
+  confirmAccess?: boolean;
+}
+
 export interface DashboardUpdatePayload {
   name?: string;
   description?: string | null;
@@ -225,6 +233,16 @@ export const dashboardsApi = {
     api.get<EmbedTokenSummary[]>(`/api/v1/embed-tokens${query({ dash: dashUlid })}`),
 
   revokeEmbedToken: (jti: string) => api.delete<null>(`/api/v1/embed-tokens/${jti}`),
+
+  /** A draft like this one, without its links, subscriptions and versions. */
+  duplicate: (ulid: string, how: CopyPayload) =>
+    api.post<Dashboard>(`/api/v1/dashboards/${ulid}/copies`, how),
+
+  /** New cards like these. It gives the new ones by the old. */
+  copyWidgets: (widgets: string[], how: Pick<CopyPayload, 'collectionUlid' | 'confirmAccess'>) =>
+    api
+      .post<{ widgets: Record<string, string> }>('/api/v1/widgets/copies', { widgets, ...how })
+      .then((made) => made.widgets),
 
   /** Org widget library (AddWidgetModal). Paginated upstream; one page is
    *  plenty for the M1 picker. */
