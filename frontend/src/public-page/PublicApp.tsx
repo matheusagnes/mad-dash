@@ -120,7 +120,14 @@ export function PublicApp() {
     return <BootScreen label={t('loading')} />;
   }
 
-  if (status === 'locked') return <PublicPassword />;
+  if (status === 'locked') {
+    return (
+      <PublicPassword
+        unlock={usePublicStore.getState().unlock}
+        onGone={() => usePublicStore.setState({ status: 'gone' })}
+      />
+    );
+  }
 
   // Terminal: revoked, disabled, unknown or unpublished — all one 404 by
   // design, so there is deliberately nothing to retry and nothing to infer.

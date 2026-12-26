@@ -132,6 +132,7 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
   a person confirms one, and what spends is checked against the most of the month. `engine/advertising` has the networks.
 - `posting/`: the posts for the social networks. Only `Confirm` lets one go out, and only a person in the
   studio may call it; only `publish.go` sends one, once. A lost answer is asked about, never sent again.
+  `links.go` lets a customer review some of them without an account.
   `engine/social` has one file for each network, and its logins are not the ones of `connectors/`.
 - `ready/`: the dashboard that each service has, as a package of `solutions/`. `engine/connector/guides.go`
   is what the assistants know of how each one counts.

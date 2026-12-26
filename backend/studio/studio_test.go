@@ -87,7 +87,7 @@ func TestEachAddressGetsItsPage(t *testing.T) {
 	_, server := built(t)
 	for path, want := range map[string]string{
 		"/": "the studio", "/index.html": "the studio", "/dashboards/12/edit": "the studio", "/p": "the studio",
-		"/embed.html": "the embed", "/inside.html": "the pages", "/p/a-token": "the link", "/p/a-token/": "the link", "/public.html": "the link",
+		"/embed.html": "the embed", "/inside.html": "the pages", "/p/a-token": "the link", "/p/a-token/": "the link", "/p/posts/a-token": "the link", "/public.html": "the link",
 		"/favicon.svg": "<svg/>", "/assets/app-1.js": script,
 		"/../secret.txt": "the studio", "/%2e%2e/secret.txt": "the studio", "/assets/..%2f..%2fsecret.txt": "the studio",
 	} {

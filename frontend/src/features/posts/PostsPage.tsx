@@ -1,4 +1,4 @@
-import { CalendarDays, ChevronLeft, ChevronRight, Hash, Plus, Share2 } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, Hash, Link2, Plus, Share2 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
@@ -12,6 +12,7 @@ import { Skeleton } from '@/shared/ui/skeleton';
 import { Tabs, TabsList, TabsTrigger } from '@/shared/ui/tabs';
 import { POST_STATUSES, useNetworks, usePosts, useProfiles } from './api';
 import { List, Month, Week, type View } from './Calendar';
+import { LinksDialog } from './LinksDialog';
 import { SnippetsDialog } from './SnippetsDialog';
 import { addDays, addMonths, momentOf, sayDay, useZone, wallOf, weekOf, weeksOf } from './zone';
 
@@ -26,6 +27,7 @@ export function PostsPage() {
   const isPhone = useMediaQuery(PHONE);
   const [query, setQuery] = useSearchParams();
   const [isWriting, setIsWriting] = useState(false);
+  const [isLinking, setIsLinking] = useState(false);
   const today = wallOf(new Date(), zone).slice(0, 10);
   const asked = query.get('view');
   const usual: View = isPhone ? 'list' : 'month';
@@ -87,6 +89,10 @@ export function PostsPage() {
           <Button variant="outline" onClick={() => setIsWriting(true)}>
             <Hash aria-hidden className="h-4 w-4" />
             {t('snippets.title')}
+          </Button>
+          <Button variant="outline" onClick={() => setIsLinking(true)}>
+            <Link2 aria-hidden className="h-4 w-4" />
+            {t('links.nav')}
           </Button>
           <Button variant="outline" asChild>
             <Link to="/posts/accounts">
@@ -229,6 +235,9 @@ export function PostsPage() {
       <p className="text-xs text-muted-foreground">
         {t('zone', { zone: zone.replace(/_/g, ' ') })}
       </p>
+      {isLinking && (
+        <LinksDialog posts={posts.data ?? []} zone={zone} onClose={() => setIsLinking(false)} />
+      )}
       {isWriting && <SnippetsDialog onClose={() => setIsWriting(false)} />}
     </div>
   );

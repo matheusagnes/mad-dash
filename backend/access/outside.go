@@ -11,6 +11,7 @@ import (
 	"app/connectors"
 	"app/models"
 	"app/outside"
+	"app/posting"
 	"app/services"
 )
 
@@ -102,6 +103,35 @@ func (ThrottleUnlocks) Handle(r *web.Request, next web.Next) *web.Response {
 	}
 
 	return middleware.ThrottlePerMinute(30).WithBucket("md-unlock").WithKey(r.IPNetwork()).Handle(r, next)
+}
+
+// PostLink lets in who has the address of a link to posts, and its password when it has one.
+type PostLink struct{}
+
+func (PostLink) Handle(r *web.Request, next web.Next) *web.Response {
+	if services.From(r).Settings.Demo {
+		return closed()
+	}
+	visit, err := posting.EnterWithLink(r.Context(), r.PathValue("token"), r.Header.Get(LinkKey))
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return next(r.WithContext(visit))
+}
+
+// ThrottleReviews and ThrottleAnswers go before the link is looked for, so they also slow down whoever
+// guesses addresses.
+type ThrottleReviews struct{}
+
+func (ThrottleReviews) Handle(r *web.Request, next web.Next) *web.Response {
+	return middleware.ThrottlePerMinute(60).WithBucket("md-post-links").WithKey(r.IPNetwork()).Handle(r, next)
+}
+
+type ThrottleAnswers struct{}
+
+func (ThrottleAnswers) Handle(r *web.Request, next web.Next) *web.Response {
+	return middleware.ThrottlePerMinute(30).WithBucket("md-post-answers").WithKey(r.IPNetwork()).Handle(r, next)
 }
 
 func closed() *web.Response {

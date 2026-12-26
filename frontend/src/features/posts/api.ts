@@ -144,6 +144,25 @@ export interface PostNote {
   kind: 'asked' | 'approved' | 'changes' | 'comment';
   text: string;
   current: boolean;
+  /** Somebody without an account wrote it, with the name that they typed. */
+  viaLink: boolean;
+  /** Who has a link reads it too. */
+  shared: boolean;
+  createdAt: string | null;
+}
+
+/** An address where a customer looks at some posts and answers, without an account. */
+export interface PostLink {
+  ulid: string;
+  name: string;
+  url: string;
+  customer: CustomerName | null;
+  posts: string[];
+  hasPassword: boolean;
+  lastDay: string | null;
+  ended: boolean;
+  /** It has something of another customer, and opens nothing until somebody saves it. */
+  closed: boolean;
   createdAt: string | null;
 }
 
@@ -357,8 +376,9 @@ export const useConfirmPost = (ulid: string) =>
 export const useCancelPost = (ulid: string) =>
   usePostChange(() => api.post<Post>(`${base}/${ulid}/cancel`));
 export const useNotePost = (ulid: string) =>
-  usePostChange((body: { kind: PostNote['kind']; text?: string; digest?: string }) =>
-    api.post<Post>(`${base}/${ulid}/notes`, body),
+  usePostChange(
+    (body: { kind: PostNote['kind']; text?: string; digest?: string; shared?: boolean }) =>
+      api.post<Post>(`${base}/${ulid}/notes`, body),
   );
 export const useLookAgain = (ulid: string) =>
   usePostChange((place: string) => api.post<Post>(`${base}/${ulid}/places/${place}/look`));
@@ -366,6 +386,28 @@ export const useResolve = (ulid: string) =>
   usePostChange(({ place, isOut }: { place: string; isOut: boolean }) =>
     api.post<Post>(`${base}/${ulid}/places/${place}/resolve`, { isOut }),
   );
+export const usePostLinks = () =>
+  useQuery({ queryKey: [...key, 'links'], queryFn: () => api.get<PostLink[]>(`${base}/links`) });
+export const useSavePostLink = () =>
+  useChange(
+    ({
+      ulid,
+      ...body
+    }: {
+      ulid?: string;
+      name: string;
+      posts: string[];
+      lastDay: string | null;
+      /** Left out to keep the one that it has, and null for none. */
+      password?: string | null;
+    }) =>
+      ulid
+        ? api.patch<PostLink>(`${base}/links/${ulid}`, body)
+        : api.post<PostLink>(`${base}/links`, body),
+  );
+export const useEndPostLink = () =>
+  useChange((ulid: string) => api.delete(`${base}/links/${ulid}`));
+
 export const useDeletePost = () => useChange((ulid: string) => api.delete(`${base}/${ulid}`));
 
 export const useCaptions = () =>

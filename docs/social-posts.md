@@ -26,6 +26,33 @@ with another app and another permission. A page that was added begins **off**, a
 posts in a day until an administrator chooses another number. The network may have a smaller limit of
 its own.
 
+## Ask a customer to approve
+
+**Posts → Approval links** makes an address for some posts of one customer, or some of the organization.
+Whoever has it opens `/p/posts/…` without an account, sees each post with its pictures, words, pages and
+time, and approves it, asks for a change or comments. It works on a phone, in the language of the
+organization and with its brand or the one of the customer.
+
+- **An answer never publishes, schedules or cancels.** It is a note in the post, with the name that the
+  person typed and the mark *through the link*. Who made the link is told by email, with the answers of a
+  few minutes together. A scheduled post goes out at its time although a customer asked for a change,
+  so whoever reads the email decides.
+- An approval is of the content that was on the screen. If it changed meanwhile the page shows it again,
+  and a change after the approval ends it.
+- The page does not have the title of the post, what the team says to each other, who confirmed it, nor
+  what is wrong with it. A comment has a box to show it to who has the link. The answers of one link are
+  not in another.
+- A link has a last day, which begins as thirty days from now, and may have a password. Ending it is at
+  once and for good. Pictures and videos open with signed addresses that last one hour, also after that.
+- A link has posts of one customer only. When one of them becomes of another customer, or the customer is
+  archived, it opens nothing, whoever made it is told once, and it stays closed until a person chooses
+  its posts again.
+- Search engines are told not to keep the page, and requests are limited for each network: 60 readings
+  and 30 answers in a minute, and the same limits of passwords as a [public link](public-links.md).
+
+Editors and administrators who work for the customer make links, signed in to the studio. API keys, MCP
+and the assistant do not. The demonstration opens none.
+
 ## What became of a post
 
 Each page of a post has its own state, so one that failed does not touch the others.
@@ -112,6 +139,8 @@ changes it, or leaves it.
 | `POST /api/v1/posts/{post}/notes` | comments, asks for a review, approves or asks for a change |
 | `POST /api/v1/posts/{post}/cancel` | takes the confirmation back |
 | `POST /api/v1/posts/{post}/confirm` | only for a person |
+| `GET`, `POST /api/v1/posts/links` | the approval links, only for a person: `name`, `posts`, `lastDay`, `password` |
+| `PATCH`, `DELETE /api/v1/posts/links/{link}` | changes or ends one |
 | `GET /api/v1/posts/networks` | what each network takes |
 | `GET /api/v1/posts/profiles` | the pages |
 | `GET`, `POST /api/v1/posts/files` | the pictures and videos |

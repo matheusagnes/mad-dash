@@ -29,6 +29,7 @@ import {
 import { CaptionDialog } from './CaptionDialog';
 import { StatusDot } from './Mark';
 import { MediaField } from './MediaField';
+import { LinksDialog } from './LinksDialog';
 import { Notes } from './Notes';
 import { PlaceCard, type DraftPlace } from './PlaceCard';
 import { PlacesField } from './PlacesField';
@@ -131,7 +132,7 @@ function Editor({
   const [saved, setSaved] = useState(() => draftOf(post, day, zone));
   const [draft, setDraft] = useState(saved);
   const [files, setFiles] = useState<MediaFile[]>(post?.media ?? []);
-  const [open, setOpen] = useState<'caption' | 'delete' | null>(null);
+  const [open, setOpen] = useState<'caption' | 'delete' | 'links' | null>(null);
   // As the server has it, which is what a person confirms.
   const [confirming, setConfirming] = useState<Post | null>(null);
   const text = useRef<HTMLTextAreaElement>(null);
@@ -404,6 +405,21 @@ function Editor({
         </section>
       </div>
       {post && <Notes post={post} isDirty={isDirty} zone={zone} />}
+      {post && !isOut && (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="self-start"
+          disabled={isDirty}
+          onClick={() => setOpen('links')}
+        >
+          {t('links.send')}
+        </Button>
+      )}
+      {post && open === 'links' && (
+        <LinksDialog posts={[post]} only={post.ulid} zone={zone} onClose={() => setOpen(null)} />
+      )}
 
       {open === 'caption' && (
         <CaptionDialog

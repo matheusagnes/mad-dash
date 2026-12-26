@@ -106,6 +106,11 @@ func visitors(route *routing.Router) {
 			route.Post("/dashboards/{token}/visits", outside.Visited).Name("visits.store")
 			route.Post("/dashboards/{token}/downloads", outside.Download).Name("downloads.store")
 		})
+	// Whoever a customer chose looks at the posts, and says what they think.
+	review := channel.Prefix("/api/public/v1/post-links").Name("public.posts.").Middleware(access.Channel{Name: models.PublicChannel})
+	review.Middleware(access.ThrottleUnlocks{}).Post("/{token}/unlock", posts.UnlockLink).Name("unlock")
+	review.Middleware(access.ThrottleReviews{}, access.PostLink{}).Get("/{token}", posts.Review).Name("show")
+	review.Middleware(access.ThrottleAnswers{}, access.PostLink{}).Post("/{token}/posts/{post}/notes", posts.Answer).Name("notes.store")
 	// The networks come for the pictures and videos of a post, with an address that ends.
 	channel.Get(posting.FilesPath+"{name}", posts.Fetch).Name("posts.files")
 	told := channel.Middleware(access.ThrottleTold{})

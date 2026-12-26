@@ -160,6 +160,7 @@ const (
 	Profile    = "post_profile"
 	AdAccount  = "ad_account"
 	AdChange   = "ad_change"
+	PostLink   = "post_link"
 	LakePlan   = "lake_plan"
 	Transform  = "transform"
 	Home       = "organization"

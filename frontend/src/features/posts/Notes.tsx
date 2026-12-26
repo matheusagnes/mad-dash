@@ -13,9 +13,13 @@ export function Notes({ post, isDirty, zone }: { post: Post; isDirty: boolean; z
   const { t, i18n } = useTranslation('posts');
   const note = useNotePost(post.ulid);
   const [text, setText] = useState('');
+  const [isShared, setIsShared] = useState(false);
   const id = useId();
   const say = (kind: PostNote['kind']) =>
-    note.mutate({ kind, text: text.trim(), digest: post.digest }, { onSuccess: () => setText('') });
+    note.mutate(
+      { kind, text: text.trim(), digest: post.digest, shared: isShared },
+      { onSuccess: () => setText('') },
+    );
   const isEmpty = text.trim() === '';
   const busy = note.isPending || isDirty;
 
@@ -37,6 +41,8 @@ export function Notes({ post, isDirty, zone }: { post: Post; isDirty: boolean; z
                 {one.kind !== 'comment' && (
                   <Badge variant="outline">{t(`notes.kinds.${one.kind}`)}</Badge>
                 )}
+                {one.viaLink && <Badge variant="secondary">{t('notes.viaLink')}</Badge>}
+                {one.shared && <span>{t('notes.wasShared')}</span>}
                 {!one.current && <span>{t('notes.before')}</span>}
               </p>
               {one.text !== '' && (
@@ -56,6 +62,14 @@ export function Notes({ post, isDirty, zone }: { post: Post; isDirty: boolean; z
           value={text}
           onChange={(event) => setText(event.target.value)}
         />
+        <label className="flex items-center gap-2 text-xs text-muted-foreground">
+          <input
+            type="checkbox"
+            checked={isShared}
+            onChange={(event) => setIsShared(event.target.checked)}
+          />
+          {t('notes.share')}
+        </label>
       </div>
       {isDirty && <p className="text-xs text-muted-foreground">{t('notes.saveFirst')}</p>}
       {note.isError && (

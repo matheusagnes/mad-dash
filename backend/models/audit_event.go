@@ -123,6 +123,9 @@ const (
 	PostReviewed      AuditAction = "post_reviewed"
 	PostLoginChanged  AuditAction = "post_account_changed"
 	PostProfileChange AuditAction = "post_profile_changed"
+	PostLinkOpened    AuditAction = "post_link_opened"
+	PostLinkChanged   AuditAction = "post_link_changed"
+	PostLinkClosed    AuditAction = "post_link_closed"
 
 	// A change of the ads goes from AdConfirmed, by a person, to one of the next three.
 	AdConfirmed      AuditAction = "ad_change_confirmed"
@@ -156,7 +159,7 @@ var AuditActions = []AuditAction{
 	LakeAdded, LakeEdited, LakeRemoved, LakeLetIn, LakeTurnedAway, LakePersonGone,
 	LakePlanned, LakePlanLetIn, LakePlanDropped,
 	TransformAdded, TransformEdited, TransformRemoved,
-	PostConfirmed, PostCancelled, PostWentOut, PostDidNot, PostInDoubt, PostResolved, PostReviewed, PostLoginChanged, PostProfileChange,
+	PostConfirmed, PostCancelled, PostWentOut, PostDidNot, PostInDoubt, PostResolved, PostReviewed, PostLoginChanged, PostProfileChange, PostLinkOpened, PostLinkChanged, PostLinkClosed,
 	TransformOpened, TransformClosed, TimesChanged,
 	AdProposed, AdConfirmed, AdDiscarded, AdChanged, AdNotChanged, AdInDoubt, AdResolved, AdAccountChanged,
 	KeyCreated, KeyChanged, KeyRevoked, AgentActed,
