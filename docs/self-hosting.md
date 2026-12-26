@@ -305,7 +305,7 @@ the customers only put jobs in the queue, for the workers.
 | `mad-dash:send-subscriptions` | every 15 min | queues due dashboard digests (email, Slack, webhooks) |
 | `mad-dash:check-alerts` | every minute | queues the alerts whose [frequency](notifications.md#when-the-number-is-looked-at) says that it is time |
 | `mad-dash:sync-accounts` | every minute | queues the tables of the [connected accounts](connected-accounts.md) that are due, and renews the connections about to end |
-| `mad-dash:sync-schemas` | every 6 hours | queues one schema introspection per data source |
+| `mad-dash:sync-schemas --due` | every 15 min | queues a schema introspection for each data source whose [time has come](connectors.md#which-tables-are-shown-and-when-the-list-is-read): every 6 hours, or what its connection says. By hand and without `--due`, for all of them |
 | `mad-dash:warm-cache` | every 15 min | queues a cache warm-up for every published dashboard whose policy is `scheduled` and whose window has passed |
 | `mad-dash:materialize-datasets` | hourly | refreshes every dataset whose materialization schedule is due |
 | `mad-dash:refresh-rollups` | hourly | rebuilds every pre-aggregation whose schedule is due, and erases the stored tables that no pre-aggregation has |

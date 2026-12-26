@@ -71,7 +71,11 @@ func (w *writer) field(name string) (operand, error) {
 		} else if from := w.model.tables[table]; w.options.Rows.hidesOf(from.Schema, from.Name, field.Column) {
 			return operand{}, ErrHidden
 		}
-		out = operand{raw(w.quote(table, field.Column)), []string{table}}
+		read, err := w.reading(field, raw(w.quote(table, field.Column)))
+		if err != nil {
+			return operand{}, err
+		}
+		out = operand{read, []string{table}}
 	} else {
 		var err error
 		out, err = w.over(node)

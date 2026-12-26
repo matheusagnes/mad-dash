@@ -308,6 +308,18 @@ func (c *Checked) source(i int, field *Field, details *ordered.Map) error {
 		return invalid(details, "fields[%d] must have either %s or an expression, not both.", i, places)
 	}
 
+	if field.Column == "" && (field.Read != "" || field.Path != "") {
+		return invalid(details, "fields[%d] has only the value of its expression: read and path are for a column.", i)
+	}
+	if field.Read != "" {
+		if err := oneOf(Readings(field.Type), field.Read, details, "fields[%d].read", i); err != nil {
+			return err
+		}
+	}
+	if field.Path != "" && Keys(field.Path) == nil {
+		return invalid(details, "fields[%d].path must be the names of the keys, as in address.city.", i)
+	}
+
 	if field.Expression != "" {
 		node, err := expr.Parse(field.Expression)
 		c.Expressions[field.Name] = node

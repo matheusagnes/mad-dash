@@ -186,7 +186,23 @@ export interface ColumnField extends FieldSemantics {
   type: FieldType;
   table: string;
   column: string;
+  /** How the values are written, when they are not of `type` in the database. */
+  read?: Reading;
+  /** Where the value is inside of the JSON document of the column, as `address.city`. */
+  path?: string;
 }
+
+export const READINGS = [
+  'epoch',
+  'epoch_ms',
+  'iso',
+  'dmy',
+  'mdy',
+  'ymd',
+  'decimal_point',
+  'decimal_comma',
+] as const;
+export type Reading = (typeof READINGS)[number];
 
 export interface CalculatedField extends FieldSemantics {
   name: string;
@@ -204,6 +220,8 @@ export interface SqlColumnField extends FieldSemantics {
   label: string;
   type: FieldType;
   column: string;
+  read?: Reading;
+  path?: string;
 }
 
 export type SqlDatasetField = SqlColumnField | CalculatedField;

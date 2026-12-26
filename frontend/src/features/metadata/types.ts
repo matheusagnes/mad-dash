@@ -12,6 +12,8 @@
  * does not survive.
  */
 
+import type { ReadAs } from '@/features/datasets/lib/readings';
+
 /**
  * The presentation intent of a column, on top of its storage type. Same
  * vocabulary as a dataset field (engine/model) — there is
@@ -135,6 +137,8 @@ export interface MetadataColumnRow {
   hidden: boolean;
   semanticType: SemanticType | null;
   formatOptions: FormatOptions | null;
+  /** Another type for the values, when the one of the column does not tell what they are. */
+  readAs?: ReadAs | null;
   fk: ForeignKeyTarget | null;
 }
 
@@ -178,6 +182,7 @@ export interface ColumnPatch {
   hidden?: boolean;
   semanticType?: SemanticType | null;
   formatOptions?: FormatOptions | null;
+  readAs?: ReadAs | null;
   fk?: { table: string; keyColumn: string; labelColumn?: string | null } | null;
 }
 

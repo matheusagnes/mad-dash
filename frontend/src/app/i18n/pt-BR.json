@@ -150,7 +150,9 @@
       "fkLabel": "Coluna exibida",
       "fkLabelPlaceholder": "nome",
       "fkLabelFor": "Coluna exibida de {{column}}",
-      "fkHint": "Em branco, usa a coluna de rótulo da tabela de destino. Se não houver rótulo, mostramos o id."
+      "fkHint": "Em branco, usa a coluna de rótulo da tabela de destino. Se não houver rótulo, mostramos o id.",
+      "readAs": "Ler como",
+      "readAsFor": "Ler {{column}} como"
     },
     "preview": {
       "title": "Prévia do efeito",
@@ -2164,6 +2166,23 @@
     }
   },
   "connections": {
+    "tables": {
+      "section": "Tabelas: quais mostrar e quando atualizar a lista",
+      "tablesOnly": "Mostrar só estas",
+      "tablesOnlyExample": "vendas_*\nclientes",
+      "tablesExcept": "Esconder estas",
+      "tablesExceptExample": "*_tmp\nlog_*",
+      "hint": "Um nome por linha. O * vale por qualquer texto. Vazio mostra todas. Serve para organizar, não para proteger: quem escreve SQL ainda lê as escondidas.",
+      "when": "Quando ler a lista de tabelas de novo",
+      "manualHint": "Sem horário: a lista é lida quando alguém abre a conexão, no máximo uma vez por dia, ou quando clicam em atualizar."
+    },
+    "connectionString": {
+      "label": "Colar a string de conexão",
+      "hint": "Opcional. Preenche os campos abaixo e some daqui: a string não é guardada nem enviada.",
+      "fill": "Preencher",
+      "filled": "Campos preenchidos. Confira antes de salvar.",
+      "unknown": "Não entendi essa string. Preencha os campos abaixo."
+    },
     "title": "Conexões",
     "subtitle": "Bancos de dados conectados à sua organização",
     "new": "Nova conexão",
@@ -2406,6 +2425,7 @@
       "oracleService": "Serviço (service name)",
       "oracleSid": "SID",
       "nameTypeHint": "Bancos antigos costumam usar SID.",
+      "postgresSchemaHint": "Opcional. Vazio usa o esquema padrão do usuário, que costuma ser public.",
       "oracleSchemaHint": "De quem são as tabelas. Em branco, vale o esquema do próprio usuário.",
       "firebirdPathHint": "Como o servidor do Firebird enxerga o arquivo, ou o apelido dele em databases.conf (aliases.conf no 2.5).",
       "firebirdRoleHint": "Só se as permissões de leitura vêm de um papel (ROLE). Em branco, nenhum.",
@@ -3667,6 +3687,32 @@
       "conditionsHint": "Todas as condições precisam ser verdadeiras.",
       "submitCreate": "Criar segmento",
       "submitSave": "Salvar segmento"
+    },
+    "readings": {
+      "title": "Como ler os valores desta coluna",
+      "for": "Como ler {{name}}",
+      "open": "JSON: abrir em campos…",
+      "epoch": "segundos desde 1970",
+      "epoch_ms": "milissegundos desde 1970",
+      "iso": "2026-12-31",
+      "dmy": "31/12/2026",
+      "mdy": "12/31/2026",
+      "ymd": "20261231",
+      "decimal_point": "1234.56",
+      "decimal_comma": "1.234,56"
+    },
+    "documents": {
+      "title": "Campos dentro de {{name}}",
+      "description": "Escolha o que está dentro do JSON desta coluna. Cada escolha vira um campo do modelo.",
+      "reading": "Lendo alguns valores da coluna…",
+      "saveFirst": "Salve o modelo para ver os campos que existem, ou escreva o caminho de um.",
+      "empty": "Nenhum campo foi encontrado nos valores lidos. Escreva o caminho de um, se souber.",
+      "path": "Caminho do campo",
+      "type": "Tipo do campo",
+      "pathHint": "Para um campo que não está na lista. O ponto separa os níveis.",
+      "pathWrong": "Escreva os nomes separados por ponto, como address.city. São até 6 níveis.",
+      "add": "Adicionar campos",
+      "fields": "Campos de dentro do JSON"
     },
     "searchField": {
       "label": "Achar registros na busca",

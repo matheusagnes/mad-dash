@@ -94,6 +94,14 @@ intent that is accepted here is an intent the generated model can save.
 Attempting `currency` on a text column answers `422 validation.failed` with
 `details.reason = semantic_type_mismatch`.
 
+### Reading a column as another type
+
+`readAs` says that the values of a column of text or numbers are of another type: a day written as
+`31/12/2026`, seconds since 1970, a number with a decimal comma. It has a `type` and a `read`, with the
+words of [the models](semantic-layer.md#reading-a-column), and every model made from the table starts
+with it. The models that exist do not change. It takes the place of the semantic type, which was for
+the type of the column.
+
 ---
 
 ## 4. FK display remapping
@@ -250,6 +258,7 @@ PUT /api/v1/metadata/datasources/{ulid}
     { "column": "customer_id",
       "displayName": "Cliente",
       "fk": { "table": "customers", "keyColumn": "id", "labelColumn": "name" } },
+    { "column": "due", "readAs": { "type": "date", "read": "dmy" } },
     { "column": "is_del", "hidden": true }
   ]
 }
@@ -263,7 +272,7 @@ document full of nulls.
 
 Refusals are `422 validation.failed` with `details.reason` one of
 `unknown_table`, `unknown_column`, `invalid_semantic_type`,
-`semantic_type_mismatch`, `invalid_format_options`, `invalid_fk`,
+`semantic_type_mismatch`, `invalid_format_options`, `invalid_reading`, `invalid_fk`,
 `unsupported_identifier`, `invalid_value`.
 
 ---
