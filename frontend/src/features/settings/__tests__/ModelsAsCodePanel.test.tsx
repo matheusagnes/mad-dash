@@ -35,7 +35,12 @@ function plan(overrides: Partial<ModelPlan> = {}): ModelPlan {
     counts: { created: 1, updated: 1, unchanged: 4, conflict: 0, removed: 0, unmanaged: 0 },
     conflicts: 0,
     entries: [
-      { status: 'created', model: 'assinaturas', name: 'Assinaturas', file: 'models/assinaturas.yaml' },
+      {
+        status: 'created',
+        model: 'assinaturas',
+        name: 'Assinaturas',
+        file: 'models/assinaturas.yaml',
+      },
       {
         status: 'updated',
         model: 'vendas',
@@ -214,11 +219,11 @@ describe('ModelsAsCodePanel', () => {
     URL.revokeObjectURL = vi.fn();
 
     let downloaded: string | null = null;
-    const click = vi
-      .spyOn(HTMLAnchorElement.prototype, 'click')
-      .mockImplementation(function saved(this: HTMLAnchorElement) {
-        downloaded = this.download;
-      });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function saved(
+      this: HTMLAnchorElement,
+    ) {
+      downloaded = this.download;
+    });
 
     try {
       const user = userEvent.setup();
@@ -240,10 +245,10 @@ describe('ModelsAsCodePanel', () => {
 
     renderWithProviders(<ModelsAsCodePanel />);
 
-    expect(await screen.findByRole('button', { name: 'Baixar modelos (.zip)' })).toBeInTheDocument();
     expect(
-      screen.getByText(/Só administradores podem aplicar uma importação/),
+      await screen.findByRole('button', { name: 'Baixar modelos (.zip)' }),
     ).toBeInTheDocument();
+    expect(screen.getByText(/Só administradores podem aplicar uma importação/)).toBeInTheDocument();
     expect(screen.queryByLabelText('Escolher arquivo')).not.toBeInTheDocument();
   });
 

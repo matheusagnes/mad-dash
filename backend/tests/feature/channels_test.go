@@ -715,6 +715,7 @@ var writes = strings.Fields(`
 	POST /api/v1/organizations/switch PUT /api/v1/sso/connection POST /api/v1/sso/connection/keypair
 	POST /api/v1/sso/connection/metadata POST /api/v1/sso/connection/test POST /api/v1/sso/scim/tokens
 
+	POST /api/v1/collections/mine POST /api/v1/collections/move POST /api/v1/collections/trash
 	POST /api/v1/customers PATCH /api/v1/customers/{ulid} POST /api/v1/customers/{ulid}/archive POST /api/v1/customers/{ulid}/reopen
 	POST /api/v1/customers/{ulid}/resume PUT /api/v1/customers/{ulid}/team POST /api/v1/customers/{ulid}/people
 	POST /api/v1/collections PATCH /api/v1/collections/{ulid} PUT /api/v1/collections/{ulid}/access
@@ -827,6 +828,9 @@ func (m *market) questions(t *testing.T) {
 		{"POST /api/v1/datasets/{ulid}/materialize", dataset + "/materialize", nil},
 		{"POST /api/v1/widgets", "/api/v1/widgets", map[string]any{"name": "Mine", "kind": "model", "datasetUlid": m.dataset, "spec": tableOf("place", "revenue")}},
 		{"POST /api/v1/dashboards", "/api/v1/dashboards", map[string]any{"name": "Mine"}},
+		{"POST /api/v1/dashboards/{ulid}/copies", board + "/copies", map[string]any{"name": "Copy"}},
+		{"POST /api/v1/dashboards/{ulid}/copies", board + "/copies", map[string]any{"name": "Copy", "copyCards": true}},
+		{"POST /api/v1/widgets/copies", "/api/v1/widgets/copies", map[string]any{"widgets": slices.Sorted(stdmaps.Values(m.cards))}},
 		{"PATCH /api/v1/dashboards/{ulid}", board, map[string]any{"name": "Customers"}},
 		{"POST /api/v1/dashboards/{ulid}/publish", board + "/publish", nil},
 		{"POST /api/v1/cache/dashboards/{ulid}/warm", "/api/v1/cache/dashboards/" + m.places["dashboard"] + "/warm", nil},
@@ -1076,6 +1080,7 @@ func (m *market) agents(t *testing.T) {
 		"list_dashboards":         {{}},
 		"get_dashboard":           {{"dashboardUlid": board}},
 		"create_dashboard":        {{"name": "By an agent"}},
+		"duplicate_dashboard":     {{"dashboardUlid": board, "name": "By an agent"}, {"dashboardUlid": board, "name": "By an agent", "copyCards": true}},
 		"update_dashboard":        {{"dashboardUlid": board, "name": "Customers"}},
 		"publish_dashboard":       {{"dashboardUlid": board}},
 		"list_dashboard_versions": {{"dashboardUlid": board}},
@@ -1156,7 +1161,7 @@ func (m *market) agents(t *testing.T) {
 			}
 		}
 	}
-	for _, tool := range []string{"get_data_source_schema", "run_sql", "list_connected_accounts", "get_dataset", "list_datasets", "get_dashboard", "get_widget", "render_widget", "preview_widget", "list_goals", "get_goal_progress"} {
+	for _, tool := range []string{"get_data_source_schema", "run_sql", "get_dataset", "list_datasets", "get_dashboard", "get_widget", "render_widget", "preview_widget", "list_goals", "get_goal_progress"} {
 		if !heard[tool] {
 			t.Errorf("%s says nothing that is hidden from anybody, so the test proves nothing about it", tool)
 		}

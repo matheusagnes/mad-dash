@@ -18,13 +18,19 @@ func contentTables(ctx context.Context) error {
 			table.Text("description").Nullable()
 			table.String("color").Length(16).Nullable()
 			table.ForeignID("created_by").Nullable().References("users").NullOnDelete()
+			// A folder in another one is seen and changed by who sees and changes that one too.
+			table.ForeignID("parent_id").Nullable().Index().References("collections").NullOnDelete()
+			// The folder of one person, which nobody else but the administrators sees.
+			table.ForeignID("person_id").Nullable().References("users").NullOnDelete()
 			table.Boolean("restricted").Default(false)
+			table.Boolean("official").Default(false)
 			table.ForeignID("customer_id").Nullable().Index().Constrained()
 			table.Timestamps()
 			table.SoftDeletes()
 			table.BigInteger("deleted_by").Nullable()
 
 			table.Unique("organization_id", "slug")
+			table.Unique("organization_id", "person_id")
 			table.Index("organization_id", "name")
 			table.Index("organization_id", "deleted_at")
 		}},

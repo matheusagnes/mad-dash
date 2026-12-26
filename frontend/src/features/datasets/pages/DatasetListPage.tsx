@@ -157,6 +157,7 @@ function DatasetCard({ dataset }: { dataset: Dataset }) {
               <MoveToCollectionItems
                 kind="datasets"
                 ulid={dataset.ulid}
+                name={dataset.name}
                 current={dataset.collection}
               />
               <GovernanceMenuItems
