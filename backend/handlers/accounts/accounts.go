@@ -13,7 +13,6 @@ import (
 
 	"app/access"
 	"app/api"
-	"app/factors"
 	"app/input"
 	"app/models"
 	"app/passwords"
@@ -43,8 +42,12 @@ func Register(r *web.Request) *web.Response {
 		input.F("password", passwords.Rules(r)...),
 		input.F("organizationName", "required|string|max:255"),
 		input.F("locale", "sometimes|string|max:8"),
+		captchaField,
 	)
 	if err != nil {
+		return web.Fail(err)
+	}
+	if err := person(r, data); err != nil {
 		return web.Fail(err)
 	}
 
@@ -61,7 +64,7 @@ func Register(r *web.Request) *web.Response {
 			return session{}, err
 		}
 
-		return start(r.WithContext(ctx), &user)
+		return start(r.WithContext(ctx), &user, models.ByPassword)
 	})
 	if err != nil {
 		return web.Fail(err)
@@ -94,8 +97,11 @@ func Login(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	data, err = data.Validate(r, input.F("email", "required|email"), input.F("password", "required|string"))
+	data, err = data.Validate(r, input.F("email", "required|email"), input.F("password", "required|string"), captchaField)
 	if err != nil {
+		return web.Fail(err)
+	}
+	if err := person(r, data); err != nil {
 		return web.Fail(err)
 	}
 
@@ -117,7 +123,14 @@ func Login(r *web.Request) *web.Response {
 		return web.Fail(blocked)
 	}
 	// Takes the same time with and without an account, and answers the same.
+	found, method := &user, models.ByPassword
 	if !hash.From(r).CheckLogin(data.String("password"), user.Password) || user.DeactivatedAt != nil || user.Service {
+		method = models.ByLDAP
+		if found, err = inDirectory(r, data.String("email"), data.String("password")); err != nil {
+			return web.Fail(err)
+		}
+	}
+	if found == nil {
 		if err := signins.Record(r, known, models.ByPassword, models.WrongPassword, nil); err != nil {
 			return web.Fail(err)
 		}
@@ -125,30 +138,38 @@ func Login(r *web.Request) *web.Response {
 		return web.Fail(api.Fail(http.StatusUnauthorized, api.AuthUnauthenticated, "Invalid credentials."))
 	}
 
-	factor, err := factors.Of(r, user.ID)
+	challenge, err := Challenge(r, found, method)
 	if err != nil {
 		return web.Fail(err)
 	}
-	if factor != nil {
+	if challenge != "" {
 		if err := guard.Forget(); err != nil {
 			return web.Fail(err)
 		}
 
-		return askCode(r, &user)
+		return api.OK(map[string]string{"challenge": challenge})
 	}
 
-	return enter(r, guard, &user)
+	return enter(r, guard, found, method)
 }
 
-func enter(r *web.Request, guard signins.Guard, user *models.User) *web.Response {
+func enter(r *web.Request, guard signins.Guard, user *models.User, method models.Method) *web.Response {
 	if err := guard.Forget(); err != nil {
 		return web.Fail(err)
+	}
+	if method == models.ByPassword && passwords.Expired(r, user) {
+		renewal, err := passwords.Renewal(r, user)
+		if err != nil {
+			return web.Fail(err)
+		}
+
+		return api.OK(map[string]string{"renewal": renewal})
 	}
 	unusual, err := signins.Unusual(r, guard, user)
 	if err != nil {
 		return web.Fail(err)
 	}
-	started, err := start(r, user)
+	started, err := start(r, user, method)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -195,14 +216,20 @@ func Me(r *web.Request) *web.Response {
 		Current bool        `json:"current"`
 		// The person has to turn on a second factor before entering.
 		SecondFactorMissing bool `json:"secondFactorMissing,omitzero"`
+		// Another rule of the organization keeps the person out now, by its code.
+		RefusedBy string `json:"refusedBy,omitzero"`
 	}
 	organizations := make([]organization, len(memberships))
 	for i, m := range memberships {
-		missing, err := factors.Missing(r, user, m.Organization)
+		refusal, err := access.Refusal(r, user, &m)
 		if err != nil {
 			return web.Fail(err)
 		}
-		organizations[i] = organization{m.Organization.Summary(), m.Role, current != nil && m.ID == current.ID, missing}
+		missing := refusal == api.AuthSecondFactorRequired
+		if missing {
+			refusal = ""
+		}
+		organizations[i] = organization{m.Organization.Summary(), m.Role, current != nil && m.ID == current.ID, missing, refusal}
 	}
 
 	type account struct {
@@ -220,8 +247,8 @@ func Me(r *web.Request) *web.Response {
 	}{me, organizations})
 }
 
-func start(r *web.Request, user *models.User) (session, error) {
-	token, err := signins.Start(r, user, models.ByPassword, nil)
+func start(r *web.Request, user *models.User, method models.Method) (session, error) {
+	token, err := signins.Start(r, user, method, nil)
 
 	return session{token, "Bearer", user}, err
 }

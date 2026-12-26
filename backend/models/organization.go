@@ -6,6 +6,7 @@ import (
 	"slices"
 	"time"
 
+	"go.laravel.com/db"
 	"go.laravel.com/model"
 
 	"app/api"
@@ -26,10 +27,16 @@ type Organization struct {
 	// TimelinesEpoch counts the changes to the timelines. It is nil until the first one.
 	TimelinesEpoch *int64 `json:"-"`
 	// RequiresSecondFactor keeps out whoever signs in with only a password.
-	RequiresSecondFactor bool       `json:"-"`
-	CreatedAt            time.Time  `json:"-"`
-	UpdatedAt            time.Time  `json:"-"`
-	DeletedAt            *time.Time `json:"-"`
+	RequiresSecondFactor bool `json:"-"`
+	// AllowedIPs are the networks that it opens from, or nil for any.
+	AllowedIPs *db.JSON[[]string] `json:"-" db:"allowed_ips"`
+	// OpenHours are when it opens for who is not an owner, or nil for always.
+	OpenHours *db.JSON[[]Hours] `json:"-"`
+	// RefusesPasswords only lets owners in with a password of here, while there is another way.
+	RefusesPasswords bool       `json:"-"`
+	CreatedAt        time.Time  `json:"-"`
+	UpdatedAt        time.Time  `json:"-"`
+	DeletedAt        *time.Time `json:"-"`
 }
 
 func (o *Organization) Creating(ctx context.Context) error {

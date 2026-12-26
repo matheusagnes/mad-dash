@@ -34,7 +34,7 @@ variable that the server reads is in no document, or the other way around.
 | `REDIS_URL` | — | `redis://user:password@host:6379/0`, or `rediss://` with TLS |
 | `SERVER_HOST` / `SERVER_PORT` | every address, `8080` in the image | where the server listens |
 | `SERVER_SHUTDOWN_TIMEOUT` | `20` | how many seconds the requests that are running have to end when the server stops |
-| `MD_TRUSTED_PROXIES` | — | addresses or networks of the proxies in front, separated by commas, which may say who a request is from. `*` trusts whoever connects: only for a port that nobody else reaches |
+| `MD_TRUSTED_PROXIES` | — | addresses or networks of the proxies in front, separated by commas, which may say who a request is from. Limits of attempts and the [allowed networks](accounts.md#networks) of an organization go by it. `*` trusts whoever connects: only for a port that nobody else reaches |
 | `GOMEMLIMIT` | — | from where the server is careful with memory, about 80% of the limit of the container |
 | `MAIL_MAILER` | `log` | `smtp` sends emails; `log` only writes them in the log |
 | `MAIL_HOST` / `MAIL_PORT` / `MAIL_USERNAME` / `MAIL_PASSWORD` | — | the SMTP server |
@@ -71,9 +71,8 @@ must not take every workspace down with it.
 Full walkthroughs for Okta, Entra ID and Google Workspace — with the exact URLs and
 attributes to paste — are in [docs/sso-saml-scim.md](sso-saml-scim.md).
 
-> **There is no "SSO only" switch, deliberately.** Password sign-in keeps working
-> whatever state a connection is in, so a mistyped certificate can never lock you out
-> of the screen that holds the certificate field. From a shell,
+> **Owners always sign in with a password**, whatever state SAML is in, so a mistyped
+> certificate cannot lock an organization out of the screen that holds the certificate field. From a shell,
 > `mad-dash mad-dash:sso-disable [--org=slug] [--list]` turns SAML off without the
 > studio; it can only ever *remove* a way in.
 
@@ -92,6 +91,38 @@ needs no redeploy.
 | `MD_OIDC_DISCOVERY_TTL` | `3600` | discovery + JWKS cache lifetime (seconds) |
 | `MD_OIDC_HANDSHAKE_TTL` | `600` | how long an in-flight authorization request stays resumable |
 | `MD_OIDC_HTTP_TIMEOUT` | `10` | outbound timeout for discovery / JWKS / token exchange |
+
+**Google, Microsoft and GitHub**, for the whole instance. What to register, and who gets an
+account: [sign-in providers](sign-in-providers.md).
+
+| Env | Default | Meaning |
+|---|---|---|
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | — | both turn on the button |
+| `MICROSOFT_CLIENT_ID` / `MICROSOFT_CLIENT_SECRET` | — | both turn on the button |
+| `MICROSOFT_TENANT` | `common` | the id of a tenant, to only take its people |
+| `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | — | both turn on the button |
+| `GITHUB_URL` | — | a GitHub Enterprise Server |
+| `MD_SOCIAL_SIGN_UP` | `false` | give an account and an organization of their own to people who are not here and were not invited |
+
+**LDAP**, for the whole instance: [how it decides who enters](sign-in-providers.md#ldap-and-active-directory).
+
+| Env | Default | Meaning |
+|---|---|---|
+| `MD_LDAP_URL` | — | `ldaps://host` turns it on. `ldap://host` needs `MD_LDAP_STARTTLS` |
+| `MD_LDAP_STARTTLS` | `false` | encrypt an `ldap://` connection before anything else |
+| `MD_LDAP_ALLOW_PLAINTEXT` | `false` | let passwords travel in the clear. Only for a network that is encrypted by other means |
+| `MD_LDAP_CA_FILE` | — | certificates (PEM) to trust instead of the ones of the system |
+| `MD_LDAP_TIMEOUT` | `5` | seconds to wait for each answer, from 1 to 60 |
+| `MD_LDAP_BIND_DN` / `MD_LDAP_BIND_PASSWORD` | — | an account that may read, to look for people. Without it, the search is anonymous |
+| `MD_LDAP_BASE_DN` | — | where the people are |
+| `MD_LDAP_USER_FILTER` | `(&(objectClass=person)(mail={login}))` | finds one person by what was typed |
+| `MD_LDAP_EMAIL_ATTRIBUTE` / `MD_LDAP_NAME_ATTRIBUTE` | `mail` / `displayName` | what is read about them |
+| `MD_LDAP_GROUP_ATTRIBUTE` | `memberOf` | the groups, in the entry of the person |
+| `MD_LDAP_GROUP_BASE_DN` | — | search for groups here too |
+| `MD_LDAP_GROUP_FILTER` | `(\|(member={dn})(uniqueMember={dn}))` | finds the groups of the person |
+| `MD_LDAP_ORGANIZATION` | — | the slug of the organization that they enter |
+| `MD_LDAP_GROUP_ROLES` | — | like `BI Admins=admin; Sales=viewer`. Roles: admin, editor, viewer |
+| `MD_LDAP_DEFAULT_ROLE` | — | the role without any of those groups. Empty means that they do not enter |
 
 **SAML 2.0.** Nothing per-provider lives in env — the IdP entity id, sign-on URL,
 signing certificates (a *list*, so a rotation is not an outage), NameID format,
@@ -156,6 +187,9 @@ SQLite disabled the endpoint answers `422 uploads.disabled`.
 | `MD_SESSION_MAX_HOURS` | `720` | a session ends this long after signing in, however busy it is (30 days) |
 | `MD_PASSWORD_MIN` | `8` | characters a new password needs, from 8 to 64. Passwords that already exist keep working |
 | `MD_PASSWORD_REFUSE_COMMON` | `true` | refuse new passwords that are among the first somebody would try |
+| `MD_PASSWORD_MAX_DAYS` | `0` | days until a password has to be changed at the next sign-in. `0` is never, and [why](accounts.md#passwords-that-expire) |
+| `MD_CAPTCHA_PROVIDER` | — | `turnstile` or `hcaptcha`, for the forms of people who have not signed in. Empty is off, and [why](accounts.md#a-captcha) |
+| `MD_CAPTCHA_SITE_KEY` / `MD_CAPTCHA_SECRET` | — | the keys of that service. Both are needed |
 
 ### Timeouts
 

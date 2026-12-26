@@ -408,6 +408,17 @@ func TestParametersHaveToBeTheOnesOfTheTable(t *testing.T) {
 		}
 	}
 
+	// The days since an order are other ones tomorrow.
+	aging := shop(t, func(d *model.Definition) {
+		d.Fields = append(d.Fields, model.Field{Name: "age", Type: model.Number, Expression: "date_diff(day, today(), sold_at)"})
+	})
+	aging.Today = moving.Today
+	made = newCopy(t, aging).Fingerprint()
+	aging.Today = moving.Today.AddDate(0, 0, 1)
+	if newCopy(t, aging).Fingerprint() == made {
+		t.Error("a copy with the age of an order serves on another day")
+	}
+
 	_, err = rollup.NewCopy(sql(true))
 	check(t, err, failure.CopyNeedsParams, `{"params":["year"]}`)
 }

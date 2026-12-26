@@ -238,8 +238,22 @@ comment syntax — subqueries and multi-statement payloads are unrepresentable.
 | `concat(a, b, …)` | 2–32 | `NULL` in → `NULL` out on every engine |
 | `substr(s, start [, len])` | 2–3 | |
 | `cast(expr as type)` | — | `type` ∈ `number`, `text`, `date` |
-| `extract(unit, expr)` | — | `unit` ∈ `year`, `quarter`, `month`, `day`, `hour`, `minute`, `second` (integer result) |
+| `replace(s, from, to)` | 3 | |
+| `left(s, n)` / `right(s, n)` | 2 | |
+| `contains(s, part)` / `starts_with(s, part)` / `ends_with(s, part)` | 2 | `true` or `false`; upper and lower case are the same |
+| `sign(x)` / `sqrt(x)` / `exp(x)` / `ln(x)` / `log10(x)` | 1 | `NULL` where there is no answer, as in `sqrt(-1)` and `ln(0)` |
+| `power(x, y)` | 2 | |
+| `greatest(a, b, …)` / `least(a, b, …)` | 2–32 | `NULL` in → `NULL` out on every engine |
+| `extract(unit, expr)` | — | `unit` ∈ `year`, `quarter`, `month`, `week` (ISO), `day`, `weekday` (1 is Monday), `hour`, `minute`, `second` (integer result) |
 | `date_diff(unit, a, b)` | — | `unit` ∈ `day`, `month`, `year`; calendar boundaries crossed — identical semantics across engines |
+| `date_trunc(unit, d)` | — | the first day of the `week`, `month`, `quarter` or `year`; weeks begin on Monday |
+| `date_add(unit, n, d)` | — | a date; a month after January 31 is the last day of February |
+| `today()` | 0 | the day it is in the time zone of the organization |
+
+A field with date and time that is written directly inside one of the functions of dates is
+read in the time zone of the organization, as in [Date bucketing](#date-bucketing). SQLite
+has no time zones, so there it is read in UTC. A copy or rollup of a model that uses
+`today()` answers only on the day it was made.
 
 Anything else is rejected at the exact position (`line`/`col`). Aggregates
 (`sum`, `avg`, `count`, `median`, `string_agg`, …) are rejected with a message telling
@@ -264,6 +278,17 @@ A metric is `agg(field)`. With a `filter`, it compiles to the portable condition
 aggregation `AGG(CASE WHEN cond THEN expr END)` (not `FILTER (WHERE …)`, which SQLite
 and MySQL lack) — so "revenue in Brazil" and "revenue total" can live side by side in
 one query.
+
+| `agg` | What it is |
+|---|---|
+| `sum`, `avg`, `min`, `max` | |
+| `count`, `countDistinct` | `count` also takes `*`, for the rows |
+| `median` | the value in the middle, or halfway between the two in the middle |
+| `percentile` | with `percentile`, a number between 0 and 100: `90` is the value that 90% of the others do not pass, in proportion between the two nearest |
+| `stddev`, `variance` | of a sample (divided by n − 1); empty with one value only |
+
+All of them are exact on the seven engines. Where an engine has no function for one, or
+only an approximate one, the query puts the values in order and calculates it.
 
 In the studio this is the section "Only the rows where…" of the metric editor: *sum if*
 and *count if* are a sum or a count with a condition.
@@ -299,6 +324,71 @@ metrics, by name, after each of them was put together:
 `POST /api/v1/datasets/{ulid}/preview` takes a `definition` with the `query`, and answers as
 the model will be once it is saved. The metric editor uses it to show the value while
 somebody writes. It needs the right to edit the model.
+
+### Calculations over the answer
+
+`calculations`, inside `query` or `pivot`, adds columns that are made from the answer:
+
+```json
+{
+  "dimensions": [{ "field": "ordered_at", "bucket": "month" }],
+  "metrics": ["revenue"],
+  "calculations": [
+    { "name": "last_year", "label": "Last year", "metric": "revenue", "kind": "previous", "back": 1, "unit": "year" },
+    { "name": "so_far", "label": "So far this year", "metric": "revenue", "kind": "running_total", "restart": "year" }
+  ]
+}
+```
+
+| `kind` | What it is | Options |
+|---|---|---|
+| `previous` | The value of a period before | `back` (1 to 1000) with `unit` (`day` to `year`); neither is the period just before |
+| `change`, `change_percent` | How much it changed since then. The percentage is a fraction: `0.12` is 12% | the same |
+| `running_total` | Accumulated along the date | `restart`: back to zero in each `week`, `month`, `quarter` or `year` |
+| `moving_average` | Of the period and the ones before it | `periods`, 2 or more |
+| `share` | A part of the total | `within`: some of the dimensions, to be a part of each of their groups |
+| `rank` | The position. Equal values have the same one, and the next is skipped | `within`; `ascending: true` puts the lowest first |
+
+- They are the same on every engine: the database answers one or more questions with groups,
+  and the server puts them together by date.
+- **The dates are the ones of the calendar.** A month without data is compared as empty, and
+  never with the one next to it. In an average it is a zero for a metric that adds up, and
+  left out for any other.
+- **What the filters leave out still counts** where it has to: the first month of a chart is
+  compared with the one before it, and what is accumulated in the year begins in January.
+- The last days of a longer month are compared with the last one of a shorter month. Weeks
+  are compared with 4, 13 or 52 weeks before, so that they begin on the same day.
+- **Without a dimension with a date** the comparison is of the whole number, and the filter
+  on a date moves: `month-to-date` against the same days of the month before, `last-7-days`
+  against the 7 before them, whole months against as many. `date` says which one, when there
+  are filters on more than one date. Without any, the comparison is empty and the answer has
+  the warning `comparison_without_period`. A period inside the SQL of a model does not move.
+- Conditions on a metric and the limit leave rows out of the answer, and not out of the
+  total of a share nor out of the ranking.
+- `orderBy` takes the name of a calculation. Totals and subtotals are calculated again, and
+  are empty where there is nothing to say, as the total of the positions.
+- **In a table that is read by pages**, every group is calculated before the reader's order
+  and conditions apply, so the numbers of a row are the same on any page and in a file. A
+  condition of the reader hides rows, and the shares and positions are still of all of them.
+  Then the total row leaves out what does not add up.
+- At most 20 in a question, over at most `MD_PIVOT_CELLS` groups.
+
+A refusal is `semantic.invalid_calculation`, with `details.reason`:
+
+| `reason` | Why |
+|---|---|
+| `shape` | Something is missing, unknown or does not go with the kind |
+| `name` | Not a name, or already taken by a field or metric |
+| `needs_date` | It goes along time, and no dimension has a date |
+| `not_additive` | An average or a distinct count cannot be accumulated nor shared out |
+| `unit` | Months cannot be compared with some days before |
+| `within` | It is not a dimension of the question |
+| `date` | There are filters on several dates, and `date` does not say which one |
+
+**Numbers.** In `kpis` and `trend` each calculation goes under its number, in
+`comparisons: [{label, value, format, dir?, tone?}]`. `dir` and `tone` come with the changes;
+`style.invert` is for numbers where going up is bad. An alert may be on one of them, by the
+name `<number>: <comparison>`.
 
 ### Totals of what does not add up
 

@@ -1,5 +1,7 @@
 # SAML 2.0 single sign-on and SCIM 2.0 provisioning
 
+For Google, Microsoft, GitHub and LDAP, see [sign-in providers](sign-in-providers.md).
+
 mad-dash speaks three identity protocols:
 
 | Protocol | Scope | Configured in | What it does |
@@ -13,10 +15,10 @@ work here". Above roughly 200 seats you want both, and you want the second one
 more: an account that keeps working after somebody leaves is the finding an
 auditor writes down.
 
-> **You can never be locked out.** mad-dash has no "SSO only" switch, on
-> purpose. Password sign-in keeps working whatever state a SAML connection is
-> in, so a mistyped certificate cannot lock you out of the screen that holds
-> the certificate field. See [Escape hatches](#9-escape-hatches).
+> **You can never be locked out.** Owners sign in with a password whatever state
+> a SAML connection is in, so a mistyped certificate cannot lock you out of the
+> screen that holds the certificate field. That stays true when an organization
+> [only takes members through the company](accounts.md#only-through-the-company). See [Escape hatches](#9-escape-hatches).
 
 ### OIDC: what an address gives
 
@@ -363,8 +365,9 @@ is trusted, which algorithms are accepted, which dates are enforced.
 
 ## 9. Escape hatches
 
-1. **Password sign-in is never disabled.** There is no setting for it. An admin
-   with a local password can always reach `/login`, whatever state SSO is in.
+1. **Password sign-in is never disabled for owners**, whatever state SSO is in. An
+   organization may [turn it off](accounts.md#only-through-the-company) for its other
+   members, and that stops as soon as it has no provider that works.
 2. **From a shell**, when the studio itself is unreachable:
 
    ```bash

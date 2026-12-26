@@ -725,7 +725,8 @@
       "sortDir": "Direction",
       "desc": "Highest first",
       "asc": "Lowest first",
-      "limitRows": "How many rows (max {{cap}})"
+      "limitRows": "How many rows (max {{cap}})",
+      "addCalculation": "Calculate"
     },
     "trail": {
       "label": "Question steps",
@@ -1692,7 +1693,8 @@
       "passwordMismatch": "Passwords do not match",
       "passwordRequired": "Enter the password",
       "passwordCommon": "This password is one of the first somebody would try. Choose another.",
-      "passwordWrong": "The current password is wrong"
+      "passwordWrong": "The current password is wrong",
+      "passwordDifferent": "Choose a password other than the current one"
     },
     "sessionExpired": "Your session expired. Sign in again.",
     "sso": {
@@ -1750,7 +1752,11 @@
       "invalidTitle": "This link no longer works",
       "invalidHint": "It was already used or is more than one hour old. Ask for another.",
       "again": "Ask for another link",
-      "done": "Password changed. Sign in with the new one."
+      "done": "Password changed. Sign in with the new one.",
+      "expired": "Your password is older than this installation allows."
+    },
+    "captcha": {
+      "failed": "The check that you are not a robot did not load. See whether a blocker stopped it."
     }
   },
   "connections": {
@@ -2546,10 +2552,17 @@
       "editTitle": "Edit calculated field",
       "description": "Combine model fields with a safe expression.",
       "expressionPlaceholder": "price * quantity",
-      "expressionHint": "Reference model fields by name. Functions: coalesce, round, concat, case/when…",
+      "expressionHint": "Reference the fields of the model by name.",
       "issueAt": "line {{line}}, column {{col}} —",
       "submitCreate": "Add field",
-      "submitSave": "Save field"
+      "submitSave": "Save field",
+      "functions": {
+        "title": "Available functions",
+        "dates": "Dates",
+        "texts": "Texts",
+        "numbers": "Numbers",
+        "empty": "Empty values, conditions and conversion"
+      }
     },
     "metricsTab": {
       "empty": "No metrics yet. Named metrics are reusable aggregations.",
@@ -2581,7 +2594,11 @@
         "count": "Count",
         "min": "Minimum",
         "max": "Maximum",
-        "countDistinct": "Count distinct"
+        "countDistinct": "Count distinct",
+        "median": "Median",
+        "percentile": "Percentile",
+        "stddev": "Standard deviation",
+        "variance": "Variance"
       },
       "ops": {
         "eq": "=",
@@ -2641,7 +2658,9 @@
       "circular": "The metric leads back to itself: {{path}}.",
       "unknownMetric": "There is no metric called “{{name}}”.",
       "didYouMean": "Did you mean “{{name}}”?",
-      "expressionWrong": "Line {{line}}, position {{col}}: {{message}}"
+      "expressionWrong": "Line {{line}}, position {{col}}: {{message}}",
+      "percentile": "Percentile",
+      "percentileHelp": "{{value}}% of the values are up to this one."
     },
     "previewTab": {
       "saveFirst": "Save the model to run a preview.",
@@ -2704,7 +2723,8 @@
       "currencyNeedsCurrencyType": "The currency can only be set when the semantic type is currency",
       "keyRequired": "Pick at least one column for the key",
       "keyTooWide": "A key may have at most 8 columns",
-      "keyDuplicate": "A key must not repeat columns"
+      "keyDuplicate": "A key must not repeat columns",
+      "percentile": "Enter a number between 0 and 100."
     },
     "modeChooser": {
       "title": "How do you want to build the model?",
@@ -2814,6 +2834,100 @@
       "emptyModel": {
         "dimension": "Drag fields here to group by them.",
         "metric": "Drag metrics or numeric fields here."
+      }
+    },
+    "calculations": {
+      "title": "Calculations",
+      "addOne": "Add calculation",
+      "empty": "Compare with before, accumulate, see the share or the position.",
+      "needsMetric": "Choose a metric to calculate from.",
+      "metric": "Metric",
+      "kind": "What to calculate",
+      "kinds": {
+        "previous": "Value before",
+        "change": "How much it changed",
+        "change_percent": "How much it changed, in %",
+        "running_total": "Accumulated",
+        "moving_average": "Moving average",
+        "share": "Share of the total",
+        "rank": "Position in the ranking"
+      },
+      "compareWith": "Compare with",
+      "beforeOptions": {
+        "period": "The previous period",
+        "month": "The same period of the previous month",
+        "quarter": "The same period of the previous quarter",
+        "year": "The same period of the previous year",
+        "many": "Another time ago…"
+      },
+      "howMany": "How many",
+      "unit": "Unit",
+      "date": "Date that defines the period",
+      "dateFiltered": "The one that is filtered",
+      "numberHint": "The period is the one of the date filter of the widget or dashboard. Without that filter there is nothing to compare with.",
+      "restart": "Go back to zero",
+      "restartOptions": {
+        "never": "Never",
+        "week": "Every week",
+        "month": "Every month",
+        "quarter": "Every quarter",
+        "year": "Every year"
+      },
+      "periods": "How many periods are in the average",
+      "periodsHint": "The current period and the ones before it.",
+      "shareOf": "Share of",
+      "rankAmong": "Position among",
+      "wholes": {
+        "all": "All",
+        "row": "Each row",
+        "column": "Each column",
+        "group": "Each {{group}}"
+      },
+      "first": "Which one is first",
+      "firstOptions": {
+        "highest": "The highest value",
+        "lowest": "The lowest value"
+      },
+      "label": "Name",
+      "add": "Add calculation",
+      "save": "Save",
+      "problems": {
+        "metric": "The metric of this calculation is no longer in the question.",
+        "needsDate": "Group by a date to calculate over time.",
+        "notAdditive": "This only works with metrics that add up, like sums and counts.",
+        "within": "The group of this calculation is no longer in the question.",
+        "unit": "The date groups are longer than the time of this calculation."
+      },
+      "before": {
+        "period": "previous period",
+        "day": "previous day",
+        "week": "previous week",
+        "month": "previous month",
+        "quarter": "previous quarter",
+        "year": "previous year",
+        "many": "{{count}} {{unit}} before"
+      },
+      "units": {
+        "day_one": "day",
+        "day_other": "days",
+        "week_one": "week",
+        "week_other": "weeks",
+        "month_one": "month",
+        "month_other": "months",
+        "quarter_one": "quarter",
+        "quarter_other": "quarters",
+        "year_one": "year",
+        "year_other": "years"
+      },
+      "names": {
+        "previous": "{{before}}",
+        "change": "difference to {{before}}",
+        "change_percent": "% over {{before}}",
+        "running_total": "accumulated",
+        "running_total_in": "accumulated by {{unit}}",
+        "moving_average": "average of {{count}} periods",
+        "share": "% of total",
+        "rank": "position"
       }
     },
     "mapper": {
@@ -3085,6 +3199,10 @@
         "min": "Minimum",
         "max": "Maximum",
         "countDistinct": "Distinct count",
+        "median": "Median",
+        "percentile": "Percentile",
+        "stddev": "Standard deviation",
+        "variance": "Variance",
         "calculated": "Calculation"
       }
     },
@@ -3201,7 +3319,11 @@
     "freshness": {
       "calculated": "Result calculated at {{at}}",
       "stored": "Stored data from {{at}}",
-      "cached": "Cached result"
+      "cached": "Cached result",
+      "warnings": {
+        "comparison_without_period": "Without a date filter, the comparison with the previous period is empty.",
+        "totals_unavailable": "With a filter on a metric, some totals are empty."
+      }
     },
     "goal": {
       "title": "Period goal",
@@ -3679,7 +3801,14 @@
       "too_many_attempts": "Too many attempts. Try again in {{minutes}} min, or use “Forgot your password?”.",
       "reset_unavailable": "This server does not send emails. Ask an administrator for a new password.",
       "reset_invalid": "This link was used or expired. Ask for another.",
-      "second_factor_required": "This organization requires two-step sign-in. Turn yours on to continue."
+      "second_factor_required": "This organization requires two-step sign-in. Turn yours on to continue.",
+      "network_refused": "This organization does not open from this network.",
+      "outside_hours": "This organization is closed at this hour.",
+      "sso_required": "This organization asks you to sign in through the company (SSO).",
+      "sign_in_again": "You signed in more than ten minutes ago. Sign out, sign in again and come back here.",
+      "captcha_refused": "Confirm that you are not a robot and try again.",
+      "captcha_unavailable": "The robot check did not answer. Try again in a moment.",
+      "directory_unavailable": "The directory of the company did not answer. Try again in a moment, or tell support."
     },
     "validation": {
       "failed": "Check the highlighted fields."
@@ -3746,10 +3875,16 @@
     "sso": {
       "failed": "Single sign-on could not be completed. Try again.",
       "disabled": "Single sign-on is not enabled on this instance.",
-      "metadata_invalid": "The identity-provider metadata could not be read. Check that it is the full XML document your provider publishes."
+      "metadata_invalid": "The identity-provider metadata could not be read. Check that it is the full XML document your provider publishes.",
+      "cancelled": "You cancelled signing in at the provider.",
+      "no_account": "Nobody here uses this email address. Ask an administrator for an invitation.",
+      "email_unverified": "The provider does not confirm that this email address is yours. Confirm it there, or sign in another way.",
+      "use_organization": "Your company decides how you sign in. Use its button."
     },
     "semantic": {
-      "fanout_key_missing": "Set the table key so sums do not duplicate across to-many joins."
+      "fanout_key_missing": "Set the table key so sums do not duplicate across to-many joins.",
+      "invalid_calculation": "This calculation cannot be made with this question. Check the metric, the date and the groups.",
+      "too_many_groups": "There are too many groups to calculate over. Add a filter or group by something larger."
     },
     "rollup": {
       "invalid": "This pre-aggregation cannot be built as described."
@@ -4889,8 +5024,8 @@
       "current": "Current password",
       "submit": "Change password",
       "changed": "Password changed. The other sessions were ended.",
-      "none": "You sign in through your company (SSO) and have no password here. The company's provider takes care of it.",
-      "elsewhere": "You signed in through your company (SSO) in this session. To change your password, sign out and sign in with it."
+      "none": "You have no password here: the company or the provider where you signed in checks who you are.",
+      "elsewhere": "You did not sign in with the password in this session. To change it, sign out and sign in with it."
     },
     "sessions": {
       "title": "Open sessions",
@@ -4932,7 +5067,11 @@
         "saml": "SAML",
         "demo": "demonstration",
         "administrator": "administrator",
-        "server": "in the server"
+        "server": "in the server",
+        "ldap": "company directory",
+        "google": "Google",
+        "microsoft": "Microsoft",
+        "github": "GitHub"
       },
       "previous": "Newer",
       "next": "Older",
@@ -4990,19 +5129,63 @@
       "reset": "Reset two-step sign-in",
       "resetHint": "Use it when the person lost the phone and the codes. Check with them first: the account will open with only the password. They are told, and the history says it was you.",
       "resetConfirm": "Reset",
-      "resetDone": "Two-step sign-in was reset."
+      "resetDone": "Two-step sign-in was reset.",
+      "justSignedIn": "You have no password here, so this only works in the ten minutes after signing in."
     },
     "rules": {
       "title": "Sign-in rules",
       "factor": "Require two-step sign-in",
-      "factorHint": "Whoever signs in with a password has to turn theirs on to use the organization. Whoever signs in through the company (SSO) is left out: ask for it in the provider.",
+      "factorHint": "Whoever signs in with a password, the company directory, or Google, Microsoft or GitHub has to turn theirs on to use the organization. Whoever signs in with the SSO of the company does not: ask for it in the provider.",
       "without_one": "{{count}} member has not turned it on yet.",
       "without_other": "{{count}} members have not turned it on yet.",
       "confirmTitle": "Require it from everybody now?",
       "confirmHint_one": "{{count}} member has not turned it on yet. If it is you, the next page is the one to turn yours on. Embedded dashboards, public links and deliveries go on working.",
       "confirmHint_other": "{{count}} members have not turned it on yet, and will only see the page to do it until they do. Embedded dashboards, public links and deliveries go on working.",
       "confirm": "Require",
-      "saved": "Rules saved."
+      "saved": "Rules saved.",
+      "passwords": "Only sign in through the company",
+      "passwordsHint": "Turns off passwords, Google, Microsoft and GitHub for members, who then only sign in with SSO. Owners still sign in with a password, to fix the provider if it stops.",
+      "noSignOn": "Set up SSO first, in Integrations.",
+      "ownSession": "You signed in without SSO and would be left out. Sign in through the company and turn it on again.",
+      "networks": "Allowed networks",
+      "networksHint": "The organization only opens from these addresses, also for API keys and agents (MCP). Embedded dashboards, public links and subscriptions keep working anywhere.",
+      "anyNetwork": "It opens from any network.",
+      "network": "Address or network",
+      "addNetwork": "Add",
+      "addMine": "Add my network",
+      "removeNetwork": "Remove {{network}}",
+      "yours": "yours",
+      "you": "You are at {{address}}.",
+      "mineGoesToo": "Your network goes in together with the first one.",
+      "ownAddress": "The list needs the network where you are ({{address}}), or you would be left out.",
+      "badNetwork": "Use an address, like 203.0.113.7, or a network, like 203.0.113.0/24.",
+      "proxyUnknown": "This is an internal address. If the server is behind a proxy, everybody shows up with the address of the proxy and the list tells nobody apart: before using it, ask whoever runs the server to set MD_TRUSTED_PROXIES.",
+      "hours": "Access hours",
+      "hoursHint": "Outside of them, only owners and API keys enter. They follow the time zone of the organization: {{zone}}.",
+      "always": "It opens at any hour.",
+      "limitHours": "Set hours",
+      "addPeriod": "Another period",
+      "removePeriod": "Remove the period",
+      "period": "Period {{number}}",
+      "from": "From",
+      "to": "To",
+      "nextDay": "It ends on the next day.",
+      "saveHours": "Save the hours"
+    },
+    "refused": {
+      "network": {
+        "title": "This network is not allowed",
+        "hint": "{{name}} only opens from the networks that its administrators chose. Use the network of the company or its VPN, or talk to an administrator."
+      },
+      "hours": {
+        "title": "Closed at this hour",
+        "hint": "{{name}} has access hours, and this is outside of them. If you need to enter, talk to an owner of the organization."
+      },
+      "sso": {
+        "title": "Sign in through the company",
+        "hint": "{{name}} only accepts who signs in with the SSO of the company. Sign out and use its button on the sign-in page.",
+        "action": "Sign out and use the company's"
+      }
     }
   },
   "apiKeys": {

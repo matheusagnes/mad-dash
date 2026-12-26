@@ -4,6 +4,7 @@
 // needs a string (table render) converts at the edge.
 // Types without an obvious tabular form (callout/badges/confirm/dashboard) → null.
 
+import { gaps } from './gaps';
 import type { BadgeItem, Block, PivotBlock } from './types';
 
 export type Cell = string | number;
@@ -64,7 +65,10 @@ export function blockToRows(block: Block): { headers: string[]; rows: Cell[][] }
     case 'kpis':
       return {
         headers: ['', ''],
-        rows: block.items.map((k) => [k.label, k.value + (k.delta ? ` (${k.delta})` : '')]),
+        rows: block.items.flatMap((k) => [
+          [k.label, k.value + (k.delta ? ` (${k.delta})` : '')],
+          ...(k.comparisons ?? []).map((c) => [`${k.label}: ${c.label}`, c.value]),
+        ]),
       };
     case 'bar':
     case 'donut':
@@ -76,20 +80,20 @@ export function blockToRows(block: Block): { headers: string[]; rows: Cell[][] }
     case 'area':
       return {
         headers: ['', ...block.series.map((sr) => sr.name)],
-        rows: block.xLabels.map((x, i) => [x, ...block.series.map((sr) => s(sr.points[i]))]),
+        rows: block.xLabels.map((x, i) => [x, ...block.series.map((sr) => s(gaps(sr.points, sr.missing)[i]))]),
       };
     case 'bars':
       return {
         headers: ['', ...block.series.map((sr) => sr.name)],
-        rows: block.categories.map((c, i) => [c, ...block.series.map((sr) => s(sr.values[i]))]),
+        rows: block.categories.map((c, i) => [c, ...block.series.map((sr) => s(gaps(sr.values, sr.missing)[i]))]),
       };
     case 'combo':
       return {
         headers: ['', ...block.bars.map((b) => b.name), ...block.lines.map((l) => l.name)],
         rows: block.categories.map((c, i) => [
           c,
-          ...block.bars.map((b) => s(b.values[i])),
-          ...block.lines.map((l) => s(l.points[i])),
+          ...block.bars.map((b) => s(gaps(b.values, b.missing)[i])),
+          ...block.lines.map((l) => s(gaps(l.points, l.missing)[i])),
         ]),
       };
     case 'scatter':
@@ -145,7 +149,10 @@ export function blockToRows(block: Block): { headers: string[]; rows: Cell[][] }
       // bucket labels when they exist, positional indexes otherwise.
       return {
         headers: ['', block.unit ?? ''],
-        rows: block.points.map((p, i) => [block.xLabels?.[i] ?? `#${i + 1}`, p]),
+        rows: gaps(block.points, block.missing).map((p, i) => [
+          block.xLabels?.[i] ?? `#${i + 1}`,
+          s(p),
+        ]),
       };
     case 'list':
       return {

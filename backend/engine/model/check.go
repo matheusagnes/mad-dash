@@ -30,7 +30,7 @@ var (
 	paramTypes   = []FieldType{String, Number, Date, DateRange}
 	joinTypes    = []JoinType{LeftJoin, InnerJoin}
 	cardinality  = []Cardinality{One, Many}
-	aggregations = []Aggregation{Sum, Avg, Count, Min, Max, CountDistinct}
+	aggregations = []Aggregation{Sum, Avg, Count, Min, Max, CountDistinct, Median, Percentile, StdDev, Variance}
 	currencies   = []string{"BRL", "USD", "EUR"}
 
 	// MetricOps apply to numbers that were aggregated, FilterOps to any field.
@@ -428,6 +428,9 @@ func (c *Checked) metrics() error {
 		if err := oneOf(aggregations, metric.Agg, details, "%s.agg", at); err != nil {
 			return err
 		}
+		if (metric.Agg == Percentile) != (metric.Percentile != 0) || metric.Percentile < 0 || metric.Percentile >= 100 {
+			return invalid(details, `%s.percentile must be a number above 0 and below 100, with agg "percentile" and no other.`, at)
+		}
 		if metric.Field == AllRows {
 			if metric.Agg != Count {
 				return invalid(details, `Metric '%s': field "*" is only valid with agg "count".`, metric.Name)
@@ -435,6 +438,8 @@ func (c *Checked) metrics() error {
 		} else if c.Fields[metric.Field] == nil {
 			return c.unknown(fmt.Sprintf("Metric '%s' references unknown field '%s'.", metric.Name, metric.Field),
 				metric.Field, "metric", metric.Name, "field", metric.Field)
+		} else if metric.Agg.measures() && c.Fields[metric.Field].Type != Number {
+			return invalid(details, `Metric '%s': agg "%s" needs a field of numbers.`, metric.Name, metric.Agg)
 		}
 
 		for j, filter := range metric.Filter {

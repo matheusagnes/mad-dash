@@ -109,7 +109,7 @@ func TestRules(t *testing.T) {
 		{orders, `{"name":"revenue"`, many(`{"name":"m%d","agg":"count","field":"*"}`, 100) + `,{"name":"revenue"`, "Too many metrics (101, max 100)."},
 		{orders, `"name":"revenue"`, `"name":"total"`, "Metric 'total' collides with a field of the same name."},
 		{orders, `{"name":"revenue"`, `{"name":"revenue","agg":"count","field":"*"},{"name":"revenue"`, "Duplicate metric name 'revenue'."},
-		{orders, `"agg":"sum"`, `"agg":"median"`, "metrics[0].agg must be one of: sum, avg, count, min, max, countDistinct."},
+		{orders, `"agg":"sum"`, `"agg":"mode"`, "metrics[0].agg must be one of: sum, avg, count, min, max, countDistinct, median, percentile, stddev, variance."},
 		{orders, `"agg":"sum","field":"total"`, `"agg":"sum","field":"*"`, `Metric 'revenue': field "*" is only valid with agg "count".`},
 		{orders, `"agg":"sum","field":"total"`, `"agg":"sum","field":"totl"`, "Metric 'revenue' references unknown field 'totl'."},
 		{orders, `"filter":[{"field":"total"`, `"filter":[{"field":"totl"`, "Metric 'revenue': filter references unknown field 'totl'."},

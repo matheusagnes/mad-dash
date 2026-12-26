@@ -1,13 +1,18 @@
 package feature_test
 
 import (
+	"cmp"
+	csvfile "encoding/csv"
 	"encoding/json/v2"
 	"fmt"
+	"math"
 	"net/http"
 	"net/url"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
@@ -167,14 +172,20 @@ func TestAColumnThatIsNotShownIsNotRead(t *testing.T) {
 	_, stored := modeled(t, w.client, w.ana, w.source, ticketModel())
 	owner := w.client.WithToken(w.ana.Token)
 	cards := map[string]string{}
-	for kind, body := range ticketTables(w.source.ULID, stored.ULID) {
+	hidden := map[string]string{"sql": "revenue", "model": "revenue", "calculated": "place"}
+	tables := ticketTables(w.source.ULID, stored.ULID)
+	tables["calculated"] = ticketTables(w.source.ULID, stored.ULID)["model"]
+	tables["calculated"]["spec"].(map[string]any)["query"].(map[string]any)["calculations"] = []any{
+		map[string]any{"name": "place", "metric": "revenue", "kind": "rank"},
+	}
+	for kind, body := range tables {
 		spec := body["spec"].(map[string]any)
 		spec["map"] = map[string]any{"columns": []any{
 			map[string]any{"key": "id", "label": "Id"}, map[string]any{"key": "state", "label": "State"},
 		}}
 		cards[kind] = w.make(body)
 	}
-	owner.PatchJSON(w.board, map[string]any{"layout": showing(cards["sql"], cards["model"])}).AssertOK()
+	owner.PatchJSON(w.board, map[string]any{"layout": showing(cards["sql"], cards["model"], cards["calculated"])}).AssertOK()
 	owner.PostJSON(w.board+"/publish", nil).AssertOK()
 	board := strings.TrimPrefix(w.board, dashboards+"/")
 	var shared struct {
@@ -187,8 +198,9 @@ func TestAColumnThatIsNotShownIsNotRead(t *testing.T) {
 	token, _ := issued(t, w.client, w.ana, board, map[string]any{"ttl": 3600})
 	claude := connected(t, w.client, w.ana)
 
-	const byHidden = `{"where":[{"column":"revenue","op":">","value":2501}]}`
 	for kind, card := range cards {
+		hidden := hidden[kind]
+		byHidden := `{"where":[{"column":"` + hidden + `","op":">","value":2400}]}`
 		for name, channel := range map[string]struct {
 			client *laraveltest.Client
 			url    string
@@ -201,17 +213,17 @@ func TestAColumnThatIsNotShownIsNotRead(t *testing.T) {
 				get := func(action, reading, more string) *webtest.Response {
 					return channel.client.Get(channel.url + "/" + action + "?reading=" + url.QueryEscape(reading) + more)
 				}
-				if page := get("render", `{}`, "").AssertOK().Body; name != "studio" && strings.Contains(page, "revenue") {
+				if page := get("render", `{}`, "").AssertOK().Body; name != "studio" && strings.Contains(page, hidden) {
 					t.Error("a visitor gets the name of the column")
 				}
 				get("render", `{"sort":{"column":"state","dir":"asc"},"where":[{"column":"id","op":"<","value":9}]}`, "").AssertOK()
 				get("summary", `{}`, "&column=id").AssertOK()
 
-				missing := strings.ReplaceAll(get("render", `{"sort":{"column":"nothing","dir":"asc"}}`, "").Body, "nothing", "revenue")
+				missing := strings.ReplaceAll(get("render", `{"sort":{"column":"nothing","dir":"asc"}}`, "").Body, "nothing", hidden)
 				for what, response := range map[string]*webtest.Response{
-					"sort":             get("render", `{"sort":{"column":"revenue","dir":"desc"}}`, ""),
+					"sort":             get("render", `{"sort":{"column":"`+hidden+`","dir":"desc"}}`, ""),
 					"where":            get("render", byHidden, ""),
-					"summary":          get("summary", `{}`, "&column=revenue"),
+					"summary":          get("summary", `{}`, "&column="+hidden),
 					"where in summary": get("summary", byHidden, "&column=id"),
 				} {
 					refused(t, response, http.StatusUnprocessableEntity, "dataset.unknown_field")
@@ -232,7 +244,7 @@ func TestAColumnThatIsNotShownIsNotRead(t *testing.T) {
 			t.Errorf("%s: a file of what is hidden is %+v", kind, made)
 		}
 		made = (&clerk{told: w, card: card}).ask(w.ana, map[string]any{"format": "csv"})
-		if file := owner.Get(files + "/" + made.ULID + "/file").AssertOK().Body; strings.Contains(file, "revenue") {
+		if file := owner.Get(files + "/" + made.ULID + "/file").AssertOK().Body; strings.Contains(file, hidden) {
 			t.Errorf("%s: the file has the column", kind)
 		}
 	}
@@ -312,4 +324,191 @@ func TestTheTotalOfAnAverageIsOfEveryPage(t *testing.T) {
 			t.Errorf("%s: got %s, want %s", reading, got, want)
 		}
 	}
+}
+
+// A calculation is about every row. So each page, order, condition and file of a table shows
+// the numbers that the whole table has.
+func TestATableWithCalculationsIsReadByPages(t *testing.T) {
+	w := tell(t, map[string]string{"MD_SQLITE_ROOT": filepath.Dir(t.TempDir())})
+	w.exec(`CREATE TABLE sales (day TEXT, total INTEGER);
+		WITH RECURSIVE n(id) AS (SELECT 0 UNION ALL SELECT id + 1 FROM n WHERE id < 299)
+		INSERT INTO sales SELECT date('2026-01-01', '+' || id || ' days'), id * 37 % 307 + 1 FROM n`)
+	_, stored := modeled(t, w.client, w.ana, w.source, map[string]any{
+		"primary": "s", "tables": []any{map[string]any{"alias": "s", "name": "sales"}},
+		"fields": []any{
+			map[string]any{"name": "day", "type": "date", "table": "s", "column": "day"},
+			map[string]any{"name": "total", "type": "number", "table": "s", "column": "total"},
+		},
+		"metrics": []any{map[string]any{"name": "revenue", "agg": "sum", "field": "total"}},
+	})
+	made := func(change func(query map[string]any)) string {
+		query := map[string]any{
+			"dimensions": []any{map[string]any{"field": "day"}}, "metrics": []string{"revenue"},
+			"orderBy": []any{map[string]any{"ref": "day", "dir": "asc"}},
+			"calculations": []any{
+				map[string]any{"name": "sofar", "metric": "revenue", "kind": "running_total"},
+				map[string]any{"name": "change", "metric": "revenue", "kind": "change", "back": 1, "unit": "day"},
+				map[string]any{"name": "place", "metric": "revenue", "kind": "rank"},
+				map[string]any{"name": "part", "metric": "revenue", "kind": "share"},
+			},
+		}
+		change(query)
+
+		return w.make(map[string]any{"name": "Sales", "kind": "model", "datasetUlid": stored.ULID, "spec": map[string]any{
+			"query": query, "display": map[string]any{"type": "table", "style": map[string]any{"totals": []string{"revenue", "sofar", "part"}}},
+		}})
+	}
+
+	type sale struct {
+		Day                         string
+		Revenue, SoFar, Place, Part float64
+		Change                      any // empty on the first day
+	}
+	type page struct {
+		Data struct {
+			Block struct {
+				Rows           []sale
+				Sums, TotalRow map[string]float64
+			}
+		}
+		Meta struct {
+			Table *struct {
+				More bool
+				Rows *int
+			}
+		}
+	}
+	first := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	whole := make([]sale, 300)
+	sum := 0.0
+	for i := range whole {
+		whole[i] = sale{Day: first.AddDate(0, 0, i).Format(time.DateOnly), Revenue: float64(i*37%307 + 1), Change: ""}
+		sum += whole[i].Revenue
+		if whole[i].SoFar = sum; i > 0 {
+			whole[i].Change = whole[i].Revenue - whole[i-1].Revenue
+		}
+	}
+	for i := range whole {
+		whole[i].Part, whole[i].Place = whole[i].Revenue/sum, 1
+		for _, other := range whole {
+			if other.Revenue > whole[i].Revenue {
+				whole[i].Place++
+			}
+		}
+	}
+	by := func(compare func(a, b sale) int) []sale {
+		return slices.SortedStableFunc(slices.Values(whole), compare)
+	}
+	byChange := by(func(a, b sale) int {
+		x, isX := a.Change.(float64)
+		y, isY := b.Change.(float64)
+		if !isX || !isY { // nothing is the last one when the largest is the first
+			return cmp.Compare(len(fmt.Sprint(b.Change)), 0) - cmp.Compare(len(fmt.Sprint(a.Change)), 0)
+		}
+
+		return cmp.Compare(y, x)
+	})
+	large := slices.DeleteFunc(slices.Clone(whole), func(s sale) bool { return s.SoFar <= 40000 })
+	inMarch := slices.DeleteFunc(slices.Clone(whole), func(s sale) bool { return !strings.HasPrefix(s.Day, "2026-03") })
+
+	owner := w.client.WithToken(w.ana.Token)
+	read := func(card, action, reading string) (got page) {
+		t.Helper()
+		body := owner.Get(widgets + "/" + card + "/" + action + "reading=" + url.QueryEscape(reading)).AssertOK().Body
+		if err := json.Unmarshal([]byte(body), &got, json.MatchCaseInsensitiveNames(true)); err != nil {
+			t.Fatal(err)
+		}
+
+		return got
+	}
+	same := func(what string, got, want []sale) {
+		t.Helper()
+		if len(got) != len(want) {
+			t.Errorf("%s: %d rows and not %d", what, len(got), len(want))
+
+			return
+		}
+		for i := range got {
+			if math.Abs(got[i].Part-want[i].Part) > 1e-9 {
+				t.Errorf("%s: row %d has %v and not %v", what, i, got[i], want[i])
+			}
+			got[i].Part = want[i].Part
+			if got[i] != want[i] {
+				t.Errorf("%s: row %d is %v and not %v", what, i, got[i], want[i])
+			}
+		}
+	}
+	card := made(func(map[string]any) {})
+	for reading, want := range map[string]struct {
+		rows []sale
+		all  int
+	}{
+		`{"page":2}`: {whole[100:200], 300},
+		`{"page":2,"size":40,"sort":{"column":"place","dir":"asc"}}`:                                                              {by(func(a, b sale) int { return cmp.Compare(a.Place, b.Place) })[40:80], 300},
+		`{"page":6,"size":50,"sort":{"column":"change","dir":"desc"}}`:                                                            {byChange[250:], 300},
+		`{"page":2,"size":10,"sort":{"column":"day","dir":"desc"}}`:                                                               {by(func(a, b sale) int { return cmp.Compare(b.Day, a.Day) })[10:20], 300},
+		`{"size":5,"where":[{"column":"sofar","op":">","value":40000}]}`:                                                          {large[:5], len(large)},
+		`{"page":2,"size":7,"where":[{"column":"day","op":"between","value":["2026-03-01","2026-03-31"]}]}`:                       {inMarch[7:14], 31},
+		`{"where":[{"column":"day","op":">=","value":"2026-03-01"},{"column":"change","op":"is_null"}]}`:                          {nil, 0},
+		`{"size":3,"where":[{"column":"day","op":"in","value":["2026-03-02","2026-03-01"]}],"sort":{"column":"day","dir":"asc"}}`: {inMarch[:2], 2},
+		`{"where":[{"column":"place","op":"=","value":1}]}`:                                                                       {by(func(a, b sale) int { return cmp.Compare(a.Place, b.Place) })[:1], 1},
+	} {
+		got := read(card, "render?", reading)
+		same(reading, got.Data.Block.Rows, want.rows)
+		if m := got.Meta.Table; m == nil || m.Rows == nil || *m.Rows != want.all {
+			t.Errorf("%s: %+v", reading, m)
+		}
+	}
+	second := read(card, "render?", `{"page":2}`).Data.Block
+	if second.Sums["revenue"] != sum || len(second.Sums) != 1 || second.TotalRow["part"] != 1 || second.TotalRow["sofar"] != 0 {
+		t.Errorf("the totals are %v and %v", second.Sums, second.TotalRow)
+	}
+	// The share of the rows that are left is not all of it, and there is no way to say it.
+	if total := read(card, "render?", `{"where":[{"column":"day","op":"<","value":"2026-03-01"}]}`).Data.Block.TotalRow; total["part"] != 0 {
+		t.Errorf("a part of the rows has a share of %v", total)
+	}
+	contains(t, owner.Get(widgets+"/"+card+"/summary?reading={}&column=place").AssertOK().Body, `"rows":300,"filled":300,"distinct":300,"min":1,"max":300`)
+	contains(t, owner.Get(widgets+"/"+card+"/summary?reading={}&column=change").AssertOK().Body, `"rows":300,"filled":299`)
+
+	// The first rows of a question are the table, also when a calculation says which ones.
+	top := made(func(query map[string]any) {
+		query["orderBy"], query["limit"] = []any{map[string]any{"ref": "place", "dir": "asc"}}, 20
+	})
+	best := by(func(a, b sale) int { return cmp.Compare(a.Place, b.Place) })[:20]
+	slices.SortFunc(best, func(a, b sale) int { return cmp.Compare(a.Day, b.Day) })
+	got := read(top, "render?", `{"page":2,"size":8,"sort":{"column":"day","dir":"asc"}}`)
+	same("the first 20", got.Data.Block.Rows, best[8:16])
+	if *got.Meta.Table.Rows != 20 {
+		t.Errorf("the first 20 are %d", *got.Meta.Table.Rows)
+	}
+
+	c := &clerk{told: w, card: card}
+	reading := map[string]any{"page": 2, "size": 10, "sort": map[string]any{"column": "change", "dir": "desc"}}
+	file := c.ask(w.ana, map[string]any{"format": "csv", "raw": true, "reading": reading})
+	if file.Status != models.ExportReady || file.Rows != 300 || file.Total == nil || *file.Total != 300 || file.Truncated {
+		t.Fatalf("got %+v", file)
+	}
+	lines, err := csvfile.NewReader(strings.NewReader(strings.TrimPrefix(owner.Get(files+"/"+file.ULID+"/file").AssertOK().Body, "\ufeff"))).ReadAll()
+	if err != nil || len(lines) != 301 {
+		t.Fatalf("the file has %d lines: %v", len(lines), err)
+	}
+	for i, line := range lines[1:] {
+		if want := byChange[i]; line[0] != want.Day || line[2] != fmt.Sprint(int(want.SoFar)) || line[3] != fmt.Sprint(want.Change) || line[4] != fmt.Sprint(want.Place) {
+			t.Errorf("line %d is %v and not %v", i, line, want)
+		}
+	}
+	file = c.ask(w.ana, map[string]any{"format": "csv", "locale": "en", "reading": reading})
+	contains(t, owner.Get(files+"/"+file.ULID+"/file").AssertOK().Body, `Total,"46,158",,,,100.0%`)
+}
+
+func TestATableThatCannotBeCalculatedWholeIsRefused(t *testing.T) {
+	w := tell(t, map[string]string{"MD_PIVOT_CELLS": "2000"})
+	w.exec(tickets)
+	_, stored := modeled(t, w.client, w.ana, w.source, ticketModel())
+	body := ticketTables("", stored.ULID)["model"]
+	body["spec"].(map[string]any)["query"].(map[string]any)["calculations"] = []any{
+		map[string]any{"name": "place", "metric": "revenue", "kind": "rank"},
+	}
+	card := w.make(body)
+	refused(t, w.client.WithToken(w.ana.Token).Get(widgets+"/"+card+"/render?reading={}"), http.StatusUnprocessableEntity, "semantic.too_many_groups")
 }

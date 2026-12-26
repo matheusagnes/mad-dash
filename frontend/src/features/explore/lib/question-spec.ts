@@ -13,6 +13,12 @@
  * - saveSpec() omits it: a saved widget's drill behaviour is a decision its
  *   author makes in the builder, not a side effect of having explored.
  */
+import {
+  calculationContext,
+  type Calculation,
+  type CalculationContext,
+} from '@/features/widgets/lib/calculations';
+import type { CatalogItem } from '@/features/widgets/lib/model-fields';
 import { compileFilter } from '@/features/widgets/lib/model-spec';
 import { PIVOT_OPTION_DEFAULTS } from '@/features/widgets/types';
 import type {
@@ -25,11 +31,13 @@ import type {
 } from '@/features/widgets/types';
 import {
   isAggregateStep,
+  isCalculateStep,
   isFilterStep,
   isGroupStep,
   isLimitStep,
   isSortStep,
   isSourceReady,
+  type ExploreGroupStep,
   type ExploreQuestion,
   type ExploreStep,
 } from '../types';
@@ -69,11 +77,40 @@ export function questionFilters(steps: ExploreStep[]): ModelFilterSpec[] {
     .filter((f): f is ModelFilterSpec => f !== null);
 }
 
-/** The refs a sort step may address: grouped fields + aggregated metrics. */
+/** The calculations of metrics that are still in the question. */
+export function questionCalculations(steps: ExploreStep[]): Calculation[] {
+  const metrics = steps.filter(isAggregateStep).map((s) => s.metric);
+  return steps
+    .filter(isCalculateStep)
+    .map((s) => s.calculation)
+    .filter((c) => metrics.includes(c.metric));
+}
+
+/** What the calculations of a question may be about. */
+export function questionContext(
+  question: ExploreQuestion,
+  catalog: CatalogItem[],
+): CalculationContext {
+  const groups = question.steps.filter(isGroupStep);
+  const { rows, cols } = pivotSides(groups);
+  const context = calculationContext(
+    catalog,
+    question.steps.filter(isAggregateStep).map((s) => s.metric),
+    groups,
+    question.viz === 'pivot'
+      ? { rows: rows.map((s) => s.field), cols: cols.map((s) => s.field) }
+      : undefined,
+  );
+  const names = question.steps.filter(isCalculateStep).map((s) => s.calculation.name);
+  return { ...context, taken: [...context.taken, ...names] };
+}
+
+/** The refs a sort step may address: grouped fields, metrics and calculations. */
 export function declaredRefs(steps: ExploreStep[]): string[] {
   return [
     ...steps.filter(isGroupStep).map((s) => s.field),
     ...steps.filter(isAggregateStep).map((s) => s.metric),
+    ...questionCalculations(steps).map((c) => c.name),
   ];
 }
 
@@ -97,6 +134,11 @@ export function isQuestionRunnable(question: ExploreQuestion): boolean {
   return groups > 0 || metrics > 0;
 }
 
+function calculationsOf(steps: ExploreStep[]): { calculations?: Calculation[] } {
+  const calculations = questionCalculations(steps);
+  return calculations.length > 0 ? { calculations } : {};
+}
+
 function modelSpec(question: ExploreQuestion): ModelWidgetSpec {
   const refs = declaredRefs(question.steps);
   return {
@@ -113,17 +155,23 @@ function modelSpec(question: ExploreQuestion): ModelWidgetSpec {
         .filter((s) => refs.includes(s.ref))
         .map((s) => ({ ref: s.ref, dir: s.dir })),
       limit: questionLimit(question.steps),
+      ...calculationsOf(question.steps),
     },
     display: { type: vizBlockType(question.viz), style: {} },
   };
 }
 
-function pivotSpec(question: ExploreQuestion): PivotWidgetSpec {
-  const groups = question.steps.filter(isGroupStep);
+function pivotSides(groups: ExploreGroupStep[]) {
   // The LAST grouping becomes the column axis as soon as there are two: that
   // is the shape a user means by "break this down by … and by …".
   const cols = groups.length >= 2 ? groups.slice(-1) : [];
   const rows = (groups.length >= 2 ? groups.slice(0, -1) : groups).slice(0, PIVOT_CAPS.rows);
+  return { rows, cols: cols.slice(0, PIVOT_CAPS.cols) };
+}
+
+function pivotSpec(question: ExploreQuestion): PivotWidgetSpec {
+  const groups = question.steps.filter(isGroupStep);
+  const { rows, cols } = pivotSides(groups);
   const axis = (entries: typeof groups) =>
     entries.map((s) => ({
       field: s.field,
@@ -133,13 +181,14 @@ function pivotSpec(question: ExploreQuestion): PivotWidgetSpec {
   return {
     pivot: {
       rows: axis(rows),
-      cols: axis(cols.slice(0, PIVOT_CAPS.cols)),
+      cols: axis(cols),
       values: question.steps
         .filter(isAggregateStep)
         .slice(0, PIVOT_CAPS.values)
         .map((s) => ({ metric: s.metric })),
       options: { ...PIVOT_OPTION_DEFAULTS },
       filters: questionFilters(question.steps),
+      ...calculationsOf(question.steps),
     },
     display: { style: {} },
   };

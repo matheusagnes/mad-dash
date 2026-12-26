@@ -13,6 +13,7 @@
  */
 import { vizMeta } from '@/features/widgets/viz-registry';
 import type { ResultColumn, WellMapping } from '@/features/widgets/types';
+import { questionCalculations } from './question-spec';
 import { isAggregateStep, isGroupStep, type ExploreQuestion, type ExploreViz } from '../types';
 
 export type VizAccept = { ok: true } | { ok: false; reasonKey: string };
@@ -25,6 +26,7 @@ export function questionMapping(question: ExploreQuestion): WellMapping {
   return {
     labelCol: question.steps.find(isGroupStep)?.field ?? null,
     valueCols: question.steps.filter(isAggregateStep).map((step) => step.metric),
+    calculations: questionCalculations(question.steps).map((calculation) => calculation.name),
   };
 }
 

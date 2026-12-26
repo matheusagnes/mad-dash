@@ -11,6 +11,7 @@ func (s *Spec) Refs() []string {
 			refs = append(refs, name)
 		}
 	}
+	made := map[string]bool{} // by the question itself
 	if s.Query != nil {
 		for _, dimension := range s.Query.Dimensions {
 			add(dimension.Field)
@@ -18,11 +19,18 @@ func (s *Spec) Refs() []string {
 		for _, metric := range s.Query.Metrics {
 			add(metric)
 		}
+		for _, calculation := range s.Query.Calculations {
+			add(calculation.Metric)
+			add(calculation.Date)
+			made[calculation.Name] = true
+		}
 		for _, filter := range s.Query.Filters {
 			add(filter.Field)
 		}
 		for _, order := range s.Query.OrderBy {
-			add(order.Ref)
+			if !made[order.Ref] {
+				add(order.Ref)
+			}
 		}
 	}
 	if s.Goal != nil {
@@ -37,6 +45,10 @@ func (s *Spec) Refs() []string {
 		}
 		for _, value := range s.Pivot.Values {
 			add(value.Metric)
+		}
+		for _, calculation := range s.Pivot.Calculations {
+			add(calculation.Metric)
+			add(calculation.Date)
 		}
 		for _, filter := range s.Pivot.Filters {
 			add(filter.Field)

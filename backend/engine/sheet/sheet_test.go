@@ -55,6 +55,7 @@ func TestTabulate(t *testing.T) {
 	}{
 		"table":    {draw(t, widget.Table, "country:string n", []any{"BR", 200.5}, []any{"JP", nil}), "country,n\r\nBR,200.5\r\nJP,\r\n"},
 		"kpis":     {draw(t, widget.KPIs, "a b", []any{int64(1200), nil}), "a,1200\r\nb,\r\n"},
+		"compared": {&block.KPIs{Items: []block.KPI{{Label: "a", Value: "3", Comparisons: []block.Comparison{{Label: "last", Value: "2"}, {Label: "none"}}}}}, "a,3\r\na: last,2\r\na: none,\r\n"},
 		"bar":      {draw(t, widget.Bar, "c:string n", []any{"BR", int64(1)}), "BR,1\r\n"},
 		"donut":    {draw(t, widget.Donut, "c:string n", []any{"BR", int64(1)}), "BR,1\r\n"},
 		"stages":   {draw(t, widget.Stages, "c:string n", []any{"BR", int64(1)}), "BR,1\r\n"},

@@ -369,10 +369,15 @@ func written(text string) string {
 // plainNumber is a format that says nothing. PHP left it out of an average.
 var plainNumber = regexp.MustCompile(`"format":\{"kind":"number"\},|,"format":\{"kind":"number"\}`)
 
+// missing are the places of a series that are zero because there was no number. PHP did not
+// tell them from the ones that are zero.
+var missing = regexp.MustCompile(`,"missing":\[[0-9,]+\]`)
+
 // alike leaves out that the numbers of a column do not add up, which PHP did not say: it
 // added averages up in the total of a table.
 func alike(want, got string) (string, string) {
 	const said = `,"noSum":true`
+	got = missing.ReplaceAllString(got, "")
 	if !strings.Contains(got, said) {
 		return want, got
 	}

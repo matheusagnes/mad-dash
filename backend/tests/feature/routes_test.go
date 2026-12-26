@@ -18,6 +18,7 @@ var open = []string{
 	"POST /api/v1/auth/password/forgot", "POST /api/v1/auth/password/reset",
 	"POST /api/v1/auth/login", "POST /api/v1/auth/login/code", "POST /api/v1/auth/register", "GET /api/v1/auth/sso-config",
 	"GET /api/v1/auth/oidc/redirect", "GET /api/v1/auth/oidc/callback",
+	"GET /api/v1/auth/social/{provider}/redirect", "GET /api/v1/auth/social/{provider}/callback",
 	"GET /api/v1/auth/saml/{connection}/login", "GET /api/v1/auth/saml/{connection}/metadata", "POST /api/v1/auth/saml/{connection}/acs",
 	// Whoever has the address was invited.
 	"GET /api/v1/invitations/{token}", "POST /api/v1/invitations/{token}/accept",

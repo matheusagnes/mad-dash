@@ -63,7 +63,7 @@ var (
 	}
 	fieldKeys = append(names("name", "label", "type", "column", "expression"),
 		key{name: "semantic_type", stored: "semanticType"}, key{name: "format", stored: "formatOptions"})
-	metricKeys = append(names("name", "label", "agg", "field", "expression"),
+	metricKeys = append(names("name", "label", "agg", "percentile", "field", "expression"),
 		key{name: "semantic_type", stored: "semanticType"}, key{name: "format", stored: "formatOptions"},
 		key{name: "filters", stored: "filter", each: names("field", "op", "value")})
 	materializationKeys = names("mode", "schedule")
@@ -181,7 +181,7 @@ func (f *File) Write(header string) (string, error) {
 				"column", f.Column, "expression", f.Expression, "semantic_type", f.SemanticType, "format", format(f.FormatOptions))
 		}),
 		"metrics", list(d.Metrics, func(m model.Metric) *yaml.Node {
-			return mapping("name", m.Name, "label", unless(m.Name, m.Label), "agg", string(m.Agg), "field", m.Field,
+			return mapping("name", m.Name, "label", unless(m.Name, m.Label), "agg", string(m.Agg), "percentile", m.Percentile, "field", m.Field,
 				"expression", m.Expression, "semantic_type", m.SemanticType, "format", format(m.FormatOptions),
 				"filters", list(m.Filter, func(f model.Filter) *yaml.Node {
 					return mapping("field", f.Field, "op", f.Op, "value", exact(f.Value))

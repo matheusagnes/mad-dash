@@ -2,6 +2,7 @@ package services
 
 import (
 	"cmp"
+	"errors"
 	"net/url"
 	"path/filepath"
 	"slices"
@@ -11,6 +12,7 @@ import (
 
 	"go.laravel.com/config"
 
+	"app/captcha"
 	"app/catalog"
 	"app/copies"
 	"app/engine/block"
@@ -22,6 +24,8 @@ import (
 	"app/engine/model"
 	"app/engine/network"
 	"app/engine/transport"
+	"app/ldap"
+	"app/models"
 	"app/notify"
 	"app/oidc"
 	"app/sources"
@@ -37,7 +41,10 @@ type Settings struct {
 	Sessions            SessionSettings
 	Passwords           PasswordSettings
 	SignInAge           time.Duration // MD_SIGN_IN_RETENTION_DAYS, until a sign-in is forgotten
-	SendsEmail          bool          // MAIL_MAILER, unless it only writes them in the log
+	SocialSignUp        bool          // MD_SOCIAL_SIGN_UP, an account for whoever comes from Google, Microsoft or GitHub
+	Captcha             captcha.Settings
+	BehindProxy         bool // MD_TRUSTED_PROXIES has some
+	SendsEmail          bool // MAIL_MAILER, unless it only writes them in the log
 
 	Demo                bool          // MD_DEMO_MODE
 	DemoLasts           time.Duration // MD_DEMO_MINUTES, from 5 to 120
@@ -113,6 +120,8 @@ type SessionSettings struct {
 type PasswordSettings struct {
 	Min          int  // MD_PASSWORD_MIN, in characters
 	RefuseCommon bool // MD_PASSWORD_REFUSE_COMMON
+	// MaxAge is until a password has to be changed, or zero.
+	MaxAge time.Duration // MD_PASSWORD_MAX_DAYS
 }
 
 // AISettings are about the language models, which people use with keys of their own.
@@ -221,9 +230,13 @@ func settings(env *config.Env) Settings {
 		Passwords: PasswordSettings{
 			Min:          within(env.Int("MD_PASSWORD_MIN", 8), 8, 64),
 			RefuseCommon: env.Bool("MD_PASSWORD_REFUSE_COMMON", true),
+			MaxAge:       time.Duration(max(0, env.Int("MD_PASSWORD_MAX_DAYS", 0))) * 24 * time.Hour,
 		},
-		SignInAge:  days(env, "MD_SIGN_IN_RETENTION_DAYS", 90),
-		SendsEmail: env.String("MAIL_MAILER", "log") != "log",
+		SocialSignUp: env.Bool("MD_SOCIAL_SIGN_UP", false),
+		Captcha:      captchaSettings(env),
+		BehindProxy:  strings.TrimSpace(env.String("MD_TRUSTED_PROXIES")) != "",
+		SignInAge:    days(env, "MD_SIGN_IN_RETENTION_DAYS", 90),
+		SendsEmail:   env.String("MAIL_MAILER", "log") != "log",
 
 		Demo:                env.Bool("MD_DEMO_MODE", false),
 		DemoLasts:           time.Duration(within(env.Int("MD_DEMO_MINUTES", 30), 5, 120)) * time.Minute,
@@ -416,6 +429,42 @@ func oidcSettings(env *config.Env, address string) oidc.Settings {
 		DiscoveryAge: time.Duration(env.Int("MD_OIDC_DISCOVERY_TTL", 3600)) * time.Second,
 		Timeout:      time.Duration(env.Int("MD_OIDC_HTTP_TIMEOUT", 10)) * time.Second,
 	}
+}
+
+func captchaSettings(env *config.Env) captcha.Settings {
+	return captcha.Settings{
+		Provider: strings.ToLower(strings.TrimSpace(env.String("MD_CAPTCHA_PROVIDER"))),
+		SiteKey:  strings.TrimSpace(env.String("MD_CAPTCHA_SITE_KEY")),
+		Secret:   strings.TrimSpace(env.String("MD_CAPTCHA_SECRET")),
+	}
+}
+
+func ldapSettings(env *config.Env) ldap.Settings {
+	return ldap.Settings{
+		URL:            strings.TrimSpace(env.String("MD_LDAP_URL")),
+		StartTLS:       env.Bool("MD_LDAP_STARTTLS", false),
+		AllowPlaintext: env.Bool("MD_LDAP_ALLOW_PLAINTEXT", false),
+		CAFile:         env.String("MD_LDAP_CA_FILE"),
+		Timeout:        time.Duration(within(env.Int("MD_LDAP_TIMEOUT", 5), 1, 60)) * time.Second,
+		BindDN:         env.String("MD_LDAP_BIND_DN"),
+		BindPassword:   env.String("MD_LDAP_BIND_PASSWORD"),
+		BaseDN:         env.String("MD_LDAP_BASE_DN"),
+		UserFilter:     env.String("MD_LDAP_USER_FILTER", "(&(objectClass=person)(mail={login}))"),
+		Email:          env.String("MD_LDAP_EMAIL_ATTRIBUTE", "mail"),
+		Name:           env.String("MD_LDAP_NAME_ATTRIBUTE", "displayName"),
+		Groups:         env.String("MD_LDAP_GROUP_ATTRIBUTE", "memberOf"),
+		GroupBaseDN:    env.String("MD_LDAP_GROUP_BASE_DN"),
+		GroupFilter:    env.String("MD_LDAP_GROUP_FILTER", "(|(member={dn})(uniqueMember={dn}))"),
+		Organization:   strings.TrimSpace(env.String("MD_LDAP_ORGANIZATION")),
+		Roles:          env.String("MD_LDAP_GROUP_ROLES"),
+		DefaultRole:    models.Role(strings.TrimSpace(env.String("MD_LDAP_DEFAULT_ROLE"))),
+	}
+}
+
+// Problem is what is wrong in the settings about who signs in, which should not wait for
+// somebody to try.
+func Problem(env *config.Env) error {
+	return errors.Join(captchaSettings(env).Problem(), ldapSettings(env).Problem())
 }
 
 func sourceSettings(env *config.Env, database config.Database) sources.Settings {

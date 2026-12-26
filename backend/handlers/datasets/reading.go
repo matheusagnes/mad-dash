@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"slices"
 	"time"
 
 	"go.laravel.com/date"
@@ -12,6 +13,7 @@ import (
 
 	"app/api"
 	"app/content"
+	"app/engine/calculation"
 	"app/engine/failure"
 	"app/engine/model"
 	"app/engine/ordered"
@@ -262,21 +264,55 @@ func ask(ctx context.Context, dataset *models.Dataset, question sqlgen.Question,
 	if err != nil {
 		return nil, nil, err
 	}
-	zone := ""
+	options := sqlgen.Options{MaxRows: limit, Now: date.Now(ctx), Params: values}
 	if chosen := tenant.Organization(ctx).Timezone; chosen != nil {
-		zone = *chosen
+		options.Timezone = *chosen
 	}
+	read := func(question sqlgen.Question, limit int) (query *sqlgen.Query, answer *sources.Answer, err error) {
+		answer, err = services.From(ctx).Databases.Read(ctx, source, sources.Origin{Name: "preview", DatasetID: &dataset.ID}, keep,
+			func(rows *sqlgen.RowScope) (*sqlgen.Query, error) {
+				options := options
+				options.MaxRows, options.Rows = limit, rows
+				query, err = sqlgen.Build(m, question, source.Engine, options)
 
-	answer, err = services.From(ctx).Databases.Read(ctx, source, sources.Origin{Name: "preview", DatasetID: &dataset.ID}, keep,
-		func(rows *sqlgen.RowScope) (*sqlgen.Query, error) {
-			query, err = sqlgen.Build(m, question, source.Engine, sqlgen.Options{
-				MaxRows: limit, Rows: rows, Timezone: zone, Now: date.Now(ctx), Params: values,
+				return query, err
 			})
 
-			return query, err
-		})
+		return query, answer, err
+	}
+	if len(question.Calculations) == 0 {
+		return read(question, limit)
+	}
 
-	return query, answer, err
+	plan, err := calculation.New(m, question, options)
+	if err != nil {
+		return nil, nil, err
+	}
+	most := services.From(ctx).Settings.Pivot.Cells
+	answers := make([][][]any, len(plan.Questions))
+	for i, part := range plan.Questions {
+		asked, given, err := read(part, most)
+		if err != nil {
+			return nil, nil, err
+		}
+		if given.Truncated && plan.Whole[i] {
+			return nil, nil, calculation.TooManyGroups(most)
+		}
+		answers[i] = given.Rows
+		if i == 0 {
+			query, answer = asked, given
+		}
+	}
+	calculated := *answer
+	rows, cut := plan.Rows(answers)
+	calculated.Rows, calculated.Truncated = rows[:min(limit, len(rows))], answer.Truncated || cut || len(rows) > limit
+	query.Columns = plan.Columns(query.Columns)
+	calculated.Columns = slices.Clone(answer.Columns[:len(query.Columns)-len(question.Calculations)])
+	for _, column := range question.Calculations {
+		calculated.Columns = append(calculated.Columns, sources.Column{Name: column.Name, Type: result.Number})
+	}
+
+	return query, &calculated, nil
 }
 
 // readable is the data source of a model, which may have been deleted.

@@ -17,7 +17,7 @@ export function MemberFactor({ ulid }: { ulid: string }) {
 
   if (factor.isPending) return <Skeleton className="h-16 w-full" />;
   if (factor.isError) return <LoadFailed retry={() => void factor.refetch()} />;
-  const { on, hasPassword, since, kept } = factor.data;
+  const { on, mine, since, kept } = factor.data;
 
   return (
     <section className="flex flex-col gap-3 rounded-lg border p-4 text-sm">
@@ -26,7 +26,7 @@ export function MemberFactor({ ulid }: { ulid: string }) {
         <p className="text-muted-foreground">
           {on
             ? since !== null && t('factor.since', { at: when(since, i18n.language) })
-            : t(hasPassword ? 'factor.memberOff' : 'factor.memberProvider')}
+            : t(mine ? 'factor.memberOff' : 'factor.memberProvider')}
           {on && kept !== null && ` ${t(`factor.keptBecause.${kept}`)}`}
         </p>
       </div>

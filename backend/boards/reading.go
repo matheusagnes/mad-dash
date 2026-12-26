@@ -16,9 +16,6 @@ import (
 	"app/engine/widget"
 	"app/services"
 	"app/sources"
-	"app/tenant"
-
-	"go.laravel.com/date"
 )
 
 // TableRows is a page of a table when nobody says how many rows they want.
@@ -126,6 +123,7 @@ type table struct {
 	columns []sqlgen.Listed // with the names that they have in the answer
 	chosen  []widget.Column // the ones that the author shows, or none for all of them
 	limit   int             // of the widget, or zero
+	made    *answered       // every row, when they have calculations
 }
 
 func (t *table) find(name string) (int, error) {
@@ -247,6 +245,9 @@ func (d *drawer) prepare(ctx context.Context) error {
 	for _, name := range question.Metrics {
 		d.table.columns = append(d.table.columns, sqlgen.Listed{Name: name, Type: model.Number})
 	}
+	for _, c := range question.Calculations {
+		d.table.columns = append(d.table.columns, sqlgen.Listed{Name: c.Name, Type: model.Number})
+	}
 
 	return nil
 }
@@ -302,8 +303,8 @@ func (d *drawer) sqlOfTable() (string, error) {
 	return sqltext.First(d.Spec.SQL, d.Source.Engine, d.table.limit)
 }
 
-// read asks for a page of a SELECT, or for its totals.
-func (d *drawer) read(ctx context.Context, listing *sqlgen.Listing) (*sources.Answer, error) {
+// page asks for one of a SELECT, or for its totals.
+func (d *drawer) page(ctx context.Context, listing *sqlgen.Listing) (*sources.Answer, error) {
 	question, err := d.selected(ctx, d.rows(), listing)
 	if err != nil {
 		return nil, err
@@ -317,10 +318,8 @@ func (d *drawer) selected(ctx context.Context, most int, listing *sqlgen.Listing
 	if err != nil {
 		return sources.Question{}, err
 	}
-	page := &sources.Page{Columns: d.table.columns, Options: sqlgen.Options{MaxRows: most, Now: date.Now(ctx), Listing: listing}}
-	if chosen := tenant.Organization(ctx).Timezone; chosen != nil {
-		page.Timezone = *chosen
-	}
+	page := &sources.Page{Columns: d.table.columns, Options: d.options}
+	page.MaxRows, page.Listing = most, listing
 
 	return sources.Question{SQL: sql, Values: d.values, Page: page}, nil
 }
@@ -384,10 +383,14 @@ func (d *drawer) sums(ctx context.Context, totals []sqlgen.Total) ([]any, error)
 	listing.Sort, listing.Skip, listing.Size, listing.Totals = nil, 0, 1, append([]sqlgen.Total{}, totals...)
 	var answer *sources.Answer
 	if d.Kind == widget.SQL {
-		answer, err = d.read(ctx, listing)
+		answer, err = d.page(ctx, listing)
 	} else {
+		var question sqlgen.Question
+		if question, err = d.question(); err != nil {
+			return nil, err
+		}
 		var asked *answered
-		if asked, err = d.askModel(ctx, listing); err == nil {
+		if asked, err = d.askModel(ctx, question, listing); err == nil {
 			answer = asked.Answer
 		}
 	}
@@ -485,27 +488,30 @@ func (c *Card) Every(ctx context.Context, request *Request, most int, give func(
 		})
 	}
 
-	question, err := d.Spec.Question(d.Model)
+	question, err := d.question()
 	if err != nil {
 		return false, err
 	}
-	options, values, err := d.options(ctx, most, listing)
-	if err != nil {
-		return false, err
+	if len(question.Calculations) > 0 {
+		page, err := d.calculatedPage(ctx, most, question, listing)
+		if err != nil {
+			return false, err
+		}
+
+		return page.Truncated, draw(modeled(page.query, page.Rows, question.Calculations))
 	}
-	write := d.question(d.inOrder(question, listing))
+	question = d.inOrder(question, listing)
+	options := d.options
+	options.MaxRows, options.Listing = most, listing
 	var query *sqlgen.Query
 
 	return databases.ReadEach(ctx, d.Source, d.origin, func(rows *sqlgen.RowScope) (*sqlgen.Query, error) {
 		options.Rows = rows
-		asked, err := write(options, values)
-		if err != nil {
-			return nil, err
-		}
-		query = asked.query
+		var err error
+		query, err = sqlgen.Build(d.Model, question, d.Source.Engine, options)
 
-		return query, nil
-	}, func(_ []sources.Column, rows [][]any) error { return draw(modeled(query, rows)) })
+		return query, err
+	}, func(_ []sources.Column, rows [][]any) error { return draw(modeled(query, rows, nil)) })
 }
 
 // Summarize sums up one column of a table, over all the rows that the person reads in it.

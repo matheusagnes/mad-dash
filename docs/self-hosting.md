@@ -115,6 +115,7 @@ The command says what it does:
 | `mad-dash:healthy` | whether the server of this container answers, which Docker asks |
 | `mad-dash:password EMAIL` | gives an account another password |
 | `mad-dash:reset-second-factor EMAIL` | lets a person who lost their phone sign in with only the password |
+| `mad-dash:allow-any-address --org acme` | lets an organization open from any network again, when its list left everybody out |
 | `mad-dash:sso-disable` | turns off SAML, when a mistake in it leaves people out |
 | `mad-dash:check-recovery /data` | whether a restored copy can be read. [recovery.md](recovery.md) uses it |
 
@@ -130,7 +131,8 @@ ten minutes, so the files here give 11 before the container is killed.
   `APP_URL` to the address with https. The server already sends everything from one origin:
   the proxy needs one rule, and has to allow bodies of 64 MB for the spreadsheets.
 - **Say who the proxy is**, in `MD_TRUSTED_PROXIES`. Without it, everybody behind the proxy
-  shares one limit of attempts to sign in. `*` trusts whoever connects, and is only for a
+  shares one limit of attempts to sign in, and an organization cannot choose which networks
+  it opens from. `*` trusts whoever connects, and is only for a
   port that nobody but the proxy reaches.
 - **Data sources in your network.** The files here set `MD_BLOCK_PRIVATE_NETWORKS=true`,
   because whoever may create a connection could otherwise reach what the server reaches.

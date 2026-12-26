@@ -34,7 +34,7 @@ export function SecondFactorPanel() {
     void client.invalidateQueries({ queryKey: ['account', 'sessions'] });
   };
   const factor = account.data?.secondFactor;
-  const byProvider = account.data?.method === 'oidc' || account.data?.method === 'saml';
+  const byProvider = factor !== undefined && !factor.mine;
 
   return (
     <section className="flex flex-col gap-4">
@@ -50,7 +50,7 @@ export function SecondFactorPanel() {
       {byProvider && (
         <p className="max-w-prose text-sm text-muted-foreground">{t('factor.provider')}</p>
       )}
-      {account.data?.canChangePassword && factor && (
+      {factor?.mine && (
         <>
           {doing === null && !factor.on && (
             <Button className="self-start" onClick={() => setDoing('turning-on')}>
@@ -92,6 +92,7 @@ export function SecondFactorPanel() {
               <RecoveryCodes codes={renew.data.recoveryCodes} onDone={finish} />
             ) : (
               <ProofForm
+                hasPassword={account.data?.hasPassword ?? true}
                 hint={t('factor.renewHint')}
                 action={t('factor.renew')}
                 pending={renew.isPending}
@@ -105,6 +106,7 @@ export function SecondFactorPanel() {
             ))}
           {doing === 'removing' && (
             <ProofForm
+              hasPassword={account.data?.hasPassword ?? true}
               hint={t('factor.turnOffHint')}
               action={t('factor.turnOff')}
               pending={remove.isPending}
@@ -131,6 +133,7 @@ export function SecondFactorPanel() {
 }
 
 function ProofForm({
+  hasPassword,
   hint,
   action,
   pending,
@@ -138,6 +141,7 @@ function ProofForm({
   onSubmit,
   onCancel,
 }: {
+  hasPassword: boolean;
   hint: string;
   action: string;
   pending: boolean;
@@ -150,36 +154,38 @@ function ProofForm({
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const wrong = passwordProblem(error, t, 'currentPassword');
-  const ready = password !== '' && code !== '' && !pending;
+  const ready = (password !== '' || !hasPassword) && code !== '' && !pending;
 
   return (
     <form
       className="flex max-w-sm flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
-        if (ready) onSubmit({ currentPassword: password, code });
+        if (ready) onSubmit(hasPassword ? { currentPassword: password, code } : { code });
       }}
     >
       <p className="text-sm">{hint}</p>
-      <div className="flex flex-col gap-2">
-        <Label htmlFor={id}>{t('password.current')}</Label>
-        <Input
-          id={id}
-          autoFocus
-          type="password"
-          autoComplete="current-password"
-          aria-invalid={wrong !== null}
-          aria-describedby={wrong === null ? undefined : `${id}-wrong`}
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-        />
-        {wrong !== null && (
-          <p id={`${id}-wrong`} role="alert" className="text-sm font-medium text-destructive">
-            {wrong}
-          </p>
-        )}
-      </div>
-      <CodeField value={code} onChange={setCode} error={error} />
+      {hasPassword && (
+        <div className="flex flex-col gap-2">
+          <Label htmlFor={id}>{t('password.current')}</Label>
+          <Input
+            id={id}
+            autoFocus
+            type="password"
+            autoComplete="current-password"
+            aria-invalid={wrong !== null}
+            aria-describedby={wrong === null ? undefined : `${id}-wrong`}
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+          />
+          {wrong !== null && (
+            <p id={`${id}-wrong`} role="alert" className="text-sm font-medium text-destructive">
+              {wrong}
+            </p>
+          )}
+        </div>
+      )}
+      <CodeField autoFocus={!hasPassword} value={code} onChange={setCode} error={error} />
       {error !== null && wrong === null && brokenRule(error, 'code') === null && (
         <p role="alert" className="text-sm font-medium text-destructive">
           {authProblem(error, t)}

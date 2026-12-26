@@ -15,7 +15,11 @@ export function PeriodGoalPanel({ dataset }: { dataset: Dataset | null }) {
   const fields = (dataset?.definition.fields ?? []).filter((field) =>
     ['date', 'datetime'].includes(field.type),
   );
-  const eligible = model.metrics.length === 1 && model.dimensions.length === 0 && fields.length > 0;
+  const eligible =
+    model.metrics.length === 1 &&
+    model.dimensions.length === 0 &&
+    model.calculations.length === 0 &&
+    fields.length > 0;
   return (
     <section aria-label={t('goal.title')} className="space-y-2 rounded-md border p-3">
       <p className="text-sm font-semibold">{t('goal.title')}</p>

@@ -1,6 +1,7 @@
 import { useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { encode } from 'uqr';
+import { useAccount } from '@/features/account/api';
 import { authProblem, brokenRule, passwordProblem } from '@/features/auth/password';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
@@ -19,6 +20,7 @@ export function SecondFactorSetup({
 }) {
   const { t } = useTranslation('account');
   const id = useId();
+  const hasPassword = useAccount().data?.hasPassword ?? true;
   const begin = useBeginFactor();
   const confirm = useConfirmFactor();
   const [password, setPassword] = useState('');
@@ -34,26 +36,33 @@ export function SecondFactorSetup({
 
   if (!begin.data) {
     const wrong = passwordProblem(begin.error, t, 'currentPassword');
+    const ready = (password !== '' || !hasPassword) && !begin.isPending;
     return (
       <form
         className="flex max-w-sm flex-col gap-4"
         onSubmit={(event) => {
           event.preventDefault();
-          if (password !== '' && !begin.isPending) begin.mutate(password);
+          if (ready) begin.mutate(hasPassword ? password : undefined);
         }}
       >
         <div className="flex flex-col gap-2">
-          <Label htmlFor={id}>{t('password.current')}</Label>
-          <Input
-            id={id}
-            autoFocus
-            type="password"
-            autoComplete="current-password"
-            aria-invalid={wrong !== null}
-            aria-describedby={wrong === null ? undefined : `${id}-wrong`}
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-          />
+          {hasPassword ? (
+            <>
+              <Label htmlFor={id}>{t('password.current')}</Label>
+              <Input
+                id={id}
+                autoFocus
+                type="password"
+                autoComplete="current-password"
+                aria-invalid={wrong !== null}
+                aria-describedby={wrong === null ? undefined : `${id}-wrong`}
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+              />
+            </>
+          ) : (
+            <p className="text-sm">{t('factor.justSignedIn')}</p>
+          )}
           {begin.isError && (
             <p id={`${id}-wrong`} role="alert" className="text-sm font-medium text-destructive">
               {wrong ?? authProblem(begin.error, t)}
@@ -61,7 +70,7 @@ export function SecondFactorSetup({
           )}
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button type="submit" disabled={password === '' || begin.isPending}>
+          <Button type="submit" disabled={!ready}>
             {t('factor.continue')}
           </Button>
           {cancel}

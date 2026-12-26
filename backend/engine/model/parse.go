@@ -195,6 +195,16 @@ func (r *reader) metric(object *ordered.Map, at string) Metric {
 		Expression:   r.text(object, "expression", at+".expression"),
 		SemanticType: r.text(object, "semanticType", at+".semanticType"),
 	}
+	if value, _ := object.Get("percentile"); value != nil {
+		switch n := value.(type) {
+		case int64:
+			metric.Percentile = float64(n)
+		case float64:
+			metric.Percentile = n
+		default:
+			metric.Percentile = -1 // refused by Check, as any other number out of range
+		}
+	}
 	metric.Label = label(object, metric.Name)
 	metric.FormatOptions = r.optionsOf(object, at, "metric", metric.Name)
 	filters, _ := object.Get("filter")

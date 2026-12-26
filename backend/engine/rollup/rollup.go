@@ -155,11 +155,11 @@ func (r *Rollup) measure() error {
 	return err
 }
 
-// partsOf is empty for a count of distinct values, which cannot be put together again.
+// partsOf is empty for what cannot be put together again, as a count of distinct values.
 func partsOf(metric model.Metric) ([]part, error) {
 	var aggregations []model.Aggregation
 	switch metric.Agg {
-	case model.CountDistinct:
+	case model.CountDistinct, model.Median, model.Percentile, model.StdDev, model.Variance:
 		return nil, nil
 	case model.Avg:
 		aggregations = []model.Aggregation{model.Sum, model.Count}

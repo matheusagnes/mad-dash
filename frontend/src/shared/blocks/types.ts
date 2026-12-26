@@ -31,6 +31,18 @@ export interface BlockFormat {
   compact?: boolean;
   /** The numbers do not add up (averages, ratios): a total comes from the server or is blank. */
   noSum?: boolean;
+  /** A difference: its sign is always written. */
+  signed?: boolean;
+}
+
+/** How much a number was before, or how much it changed. */
+export interface Comparison {
+  label: string;
+  /** Canonical, as Kpi.value; '' when there is nothing to compare with. */
+  value: string;
+  format?: BlockFormat;
+  dir?: 'up' | 'down';
+  tone?: Tone;
 }
 export type Mode = 'light' | 'dark';
 
@@ -121,6 +133,7 @@ export interface Kpi {
   /** Per-item accent: the value's color, and the box border in the boxed
    *  variant. A CSS color or, preferably, `var(--c-N)` so dark mode follows. */
   color?: string;
+  comparisons?: Comparison[];
 }
 export interface KpisBlock extends BlockMeta {
   type: 'kpis';
@@ -148,6 +161,8 @@ export interface LineSeries {
   name: string;
   color: string;
   points: number[];
+  /** Places of `points` that had no number: they are 0 there, and a gap in the chart. */
+  missing?: number[];
   dashed?: boolean;
   area?: boolean;
   /** Per series, not per block: a combo of BRL against % has two intents. */
@@ -237,7 +252,7 @@ export interface ConfirmBlock {
 }
 
 // ---- area (stacked area over time) ----
-export interface AreaSeries { name: string; color: string; points: number[]; format?: BlockFormat; }
+export interface AreaSeries { name: string; color: string; points: number[]; /** As in LineSeries. */ missing?: number[]; format?: BlockFormat; }
 export interface AreaBlock extends BlockMeta {
   type: 'area';
   title?: string;
@@ -349,7 +364,7 @@ export interface DetailItem { label: string; value: string; tone?: Tone; }
 export interface DetailBlock extends BlockMeta { type: 'detail'; title?: string; items: DetailItem[]; }
 
 // ---- bars (multi-series per category: grouped or stacked) ----
-export interface BarsSeries { name: string; color: string; values: number[]; format?: BlockFormat; }
+export interface BarsSeries { name: string; color: string; values: number[]; /** As in LineSeries. */ missing?: number[]; format?: BlockFormat; }
 export interface BarsBlock extends BlockMeta {
   type: 'bars';
   title?: string;
@@ -426,6 +441,8 @@ export interface TrendBlock extends BlockMeta {
   deltaPct?: number;
   /** Full series feeding the sparkline, oldest → newest. */
   points: number[];
+  /** As in LineSeries. */
+  missing?: number[];
   /** Bucket labels aligned 1:1 with points (dropped when misaligned). */
   xLabels?: string[];
   /** true → a RISE is bad (churn, cost): the delta tone flips. */
@@ -445,6 +462,7 @@ export interface TrendBlock extends BlockMeta {
   /** Sparkline shape. 'line' (default) = stroke only; 'area' adds a gradient
    *  fill down to the baseline; 'none' hides it. */
   spark?: 'line' | 'area' | 'none';
+  comparisons?: Comparison[];
 }
 
 // ---- map_br (grid cartogram of the 27 BR states, choropleth by value) ----

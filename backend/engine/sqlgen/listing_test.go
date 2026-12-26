@@ -2,14 +2,17 @@ package sqlgen_test
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
 
+	"app/engine/dbtest"
 	"app/engine/failure"
 	"app/engine/model"
 	"app/engine/ordered"
 	"app/engine/sqlgen"
+	"app/engine/transport"
 )
 
 // listings read answers a page at a time. In the answer of the model, the revenue of the
@@ -120,4 +123,114 @@ func TestNamesAndValuesOfAListingAreNeverSQL(t *testing.T) {
 	if sql != want || len(args) != 1 || args[0] != "x' OR '1'='1" {
 		t.Errorf("got %s\n%v", sql, args)
 	}
+}
+
+// Rows that no query gives are read as a database reads the others.
+func TestRowsAreListedAsInADatabase(t *testing.T) {
+	columns := []sqlgen.Listed{
+		{Name: "id", Type: model.Number}, {Name: "name", Type: model.String}, {Name: "at", Type: model.Datetime},
+		{Name: "day", Type: model.Date}, {Name: "paid", Type: model.Boolean}, {Name: "value", Type: model.Number},
+	}
+	rows := [][]any{
+		{int64(1), "Ana", "2026-01-31 23:59:59", "2026-01-31", true, 10.5},
+		{int64(2), "bia", "2026-02-01 00:00:00", "2026-02-01", false, nil},
+		{int64(3), nil, nil, nil, nil, int64(-3)},
+		{int64(4), "ANABEL", "2026-02-28 12:00:00", "2026-02-28", true, "10.5"},
+		{int64(5), "50%", "2026-03-01 08:30:00", "2026-03-01", false, int64(100)},
+	}
+	pools := transport.NewPools(transport.Settings{Connect: 10 * time.Second, Statement: 20 * time.Second, Open: 1, Idle: time.Minute})
+	t.Cleanup(pools.Close)
+	source := dbtest.All[0].Source(t)
+	const statement = `SELECT * FROM (
+		SELECT 1 AS id, 'Ana' AS name, '2026-01-31 23:59:59' AS at, '2026-01-31' AS day, 1 AS paid, 10.5 AS value
+		UNION ALL SELECT 2, 'bia', '2026-02-01 00:00:00', '2026-02-01', 0, NULL
+		UNION ALL SELECT 3, NULL, NULL, NULL, NULL, -3
+		UNION ALL SELECT 4, 'ANABEL', '2026-02-28 12:00:00', '2026-02-28', 1, 10.5
+		UNION ALL SELECT 5, '50%', '2026-03-01 08:30:00', '2026-03-01', 0, 100) ORDER BY id`
+
+	conditions := []sqlgen.Condition{}
+	add := func(column int, value any, ops ...string) {
+		for _, op := range ops {
+			conditions = append(conditions, sqlgen.Condition{Column: column, Filter: model.Filter{Field: columns[column].Name, Op: op, Value: value}})
+		}
+	}
+	each := []string{"=", "!=", ">", ">=", "<", "<="}
+	for column := range columns {
+		add(column, nil, "is_null", "is_not_null", "=")
+	}
+	add(0, int64(3), each...)
+	add(0, []any{int64(1), "4"}, "in", "not_in", "between")
+	add(0, []any{}, "in")
+	add(0, "many", "=")
+	add(5, 10.5, each...)
+	add(1, "ana", "contains", "starts_with", "ends_with")
+	add(1, "%", "contains")
+	add(1, "bia", each...)
+	add(1, []any{"bia", "Ana"}, "in", "not_in")
+	for _, moment := range []string{"2026-02-01", "2026-02-28 12:00", "this-month", "yesterday"} {
+		add(2, moment, each...)
+		add(3, moment, each...)
+	}
+	add(2, []any{"2026-02-01", "2026-02-28"}, "between", "in", "not_in")
+	add(3, []any{"last-2-months", "2026-02-28"}, "between")
+	add(3, "2026", "contains")
+	add(4, true, "=", "!=", ">")
+
+	listings := []sqlgen.Listing{{Skip: 9}, {Skip: 1, Size: 3}}
+	for _, condition := range conditions {
+		listings = append(listings, sqlgen.Listing{Where: []sqlgen.Condition{condition}})
+	}
+	for column := range columns {
+		listings = append(listings,
+			sqlgen.Listing{Sort: []sqlgen.Sort{{Column: column}}, Size: 4},
+			sqlgen.Listing{Sort: []sqlgen.Sort{{Column: column, Descending: true}, {Column: 0}}, Skip: 2, Size: 2},
+			sqlgen.Listing{Totals: []sqlgen.Total{{Column: column, Aggregation: model.Count}, {Column: column, Aggregation: model.CountDistinct},
+				{Column: column, Aggregation: model.Min}, {Column: column, Aggregation: model.Max}}})
+	}
+	listings = append(listings,
+		sqlgen.Listing{Totals: []sqlgen.Total{{Column: 5, Aggregation: model.Sum}}},
+		sqlgen.Listing{Where: conditions[:1], Totals: []sqlgen.Total{{Column: 5, Aggregation: model.Sum}}})
+
+	for _, listing := range listings {
+		options := sqlgen.Options{MaxRows: 1000, Listing: &listing, Now: time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC)}
+		got, more, err := options.List(rows, columns)
+		sql, args, refused := sqlgen.List(statement, nil, columns, sqlgen.SQLite, options)
+		if (err == nil) != (refused == nil) {
+			t.Errorf("%+v: got %v, and a database %v", listing, err, refused)
+		}
+		if err != nil || refused != nil {
+			continue
+		}
+		wanted, err := pools.Run(t.Context(), source, sql, args...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := wanted.Rows
+		if listing.Totals == nil && len(want) > options.Size() {
+			if want = want[:options.Size()]; !more {
+				t.Errorf("%+v: there are more", listing)
+			}
+		} else if more {
+			t.Errorf("%+v: there are no more", listing)
+		}
+		if a, b := plainly(got), plainly(want); a != b {
+			t.Errorf("%+v\ngot  %s\nwant %s", listing, a, b)
+		}
+	}
+}
+
+// plainly writes rows without the type that a database gave to each number.
+func plainly(rows [][]any) string {
+	var out strings.Builder
+	for _, row := range rows {
+		for _, cell := range row {
+			if cell == true || cell == false {
+				cell = map[any]int{true: 1, false: 0}[cell]
+			}
+			fmt.Fprintf(&out, "%v | ", cell)
+		}
+		out.WriteString("\n")
+	}
+
+	return out.String()
 }

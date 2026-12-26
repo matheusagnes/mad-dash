@@ -8,6 +8,7 @@ import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { authApi } from './api';
+import { useCaptcha } from './Captcha';
 import { authProblem, useAuthOptions } from './password';
 
 /**
@@ -18,7 +19,11 @@ export function ForgotPasswordPage() {
   const { t } = useTranslation('auth');
   const options = useAuthOptions();
   const [email, setEmail] = useState('');
-  const send = useMutation({ mutationFn: () => authApi.forgotPassword(email.trim()) });
+  const captcha = useCaptcha();
+  const send = useMutation({
+    mutationFn: () => authApi.forgotPassword({ email: email.trim(), ...captcha.answer }),
+    onError: captcha.again,
+  });
 
   if (options.isPending) return <Skeleton className="h-56 w-full max-w-sm" />;
 
@@ -56,12 +61,13 @@ export function ForgotPasswordPage() {
                 onChange={(event) => setEmail(event.target.value)}
               />
             </div>
+            {captcha.field}
             {send.isError && (
               <p role="alert" className="text-sm font-medium text-destructive">
                 {authProblem(send.error, t)}
               </p>
             )}
-            <Button type="submit" disabled={send.isPending}>
+            <Button type="submit" disabled={send.isPending || captcha.waiting}>
               {t(send.isPending ? 'forgot.submitting' : 'forgot.submit')}
             </Button>
           </form>

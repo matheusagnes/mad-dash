@@ -773,7 +773,7 @@ export function PreferencesPanel({
             </>
           )}
 
-          {type === 'trend' && (
+          {(type === 'trend' || type === 'kpis') && (
             <div className="flex items-center justify-between gap-2">
               <div className="flex flex-col">
                 <Label htmlFor="wb-pref-invert">{t('prefs.invert')}</Label>

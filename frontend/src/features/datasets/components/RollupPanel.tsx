@@ -68,7 +68,13 @@ const WEEKDAYS = [0, 1, 2, 3, 4, 5, 6];
 const MONTH_DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
 
 /** Aggregations a rollup cannot store; the picker says why rather than hiding them. */
-const UNSUPPORTED_AGGS: MetricAgg[] = ['countDistinct'];
+const UNSUPPORTED_AGGS: MetricAgg[] = [
+  'countDistinct',
+  'median',
+  'percentile',
+  'stddev',
+  'variance',
+];
 
 interface Props {
   /** Empty while the model has not been saved yet. */

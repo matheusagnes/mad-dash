@@ -264,6 +264,8 @@ var unrecorded = map[string]string{
 	"DELETE /api/v1/organizations/members/{}/second-factor": since,
 	"GET /api/v1/organizations/current/sign-in-rules":       since,
 	"PUT /api/v1/organizations/current/sign-in-rules":       since,
+	"GET /api/v1/auth/social/{}/redirect":                   since,
+	"GET /api/v1/auth/social/{}/callback":                   since,
 	"POST /api/v1/auth/password/forgot":                     since,
 	"POST /api/v1/auth/password/reset":                      since,
 	"GET /api/v1/me/account":                                since,
