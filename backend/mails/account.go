@@ -29,7 +29,7 @@ func (m Account) queue(ctx context.Context, user *models.User) error {
 	return mail.To(mail.Address{Name: user.Name, Email: user.Email}).Queue(ctx, m)
 }
 
-func speaking(ctx context.Context, user *models.User) context.Context {
+func Speaking(ctx context.Context, user *models.User) context.Context {
 	return lang.WithLocale(ctx, strings.ReplaceAll(user.Locale, "-", "_"))
 }
 
