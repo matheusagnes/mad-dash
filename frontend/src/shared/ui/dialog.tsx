@@ -98,3 +98,23 @@ export const DialogDescription = React.forwardRef<
   />
 ));
 DialogDescription.displayName = DialogPrimitive.Description.displayName;
+
+/** What is written in a dialog, which Enter sends with its button of type `submit`. */
+export function DialogForm({
+  onSubmit,
+  ...props
+}: { onSubmit: () => void } & Omit<React.ComponentPropsWithoutRef<'form'>, 'onSubmit'>) {
+  return (
+    <form
+      className="contents"
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        // React takes it to the form that opened the dialog, too.
+        event.stopPropagation();
+        onSubmit();
+      }}
+      {...props}
+    />
+  );
+}
