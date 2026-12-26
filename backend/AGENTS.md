@@ -92,6 +92,8 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
   - `chart/`: the charts of the studio as SVG, from the code of the frontend itself
     (`frontend/src/server`). `paper/`: PDF files, with Typst. `font/`: the letters of both.
   - `dbtest/`: the real databases of the tests that compare answers.
+- `third_party/`: libraries that we had to change, each with the reason in its README. The notices
+  of the drivers are in `DRIVER-LICENSES.txt`, which goes in the image.
 - `tests/contract/`: the cases recorded from PHP. `tests/feature/`: tests through HTTP.
   `tests/docs/`: what the documents promise. `tests/browser/`: does what the browser
   tests cannot wait for, like the hour of an alert.

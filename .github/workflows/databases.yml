@@ -17,6 +17,7 @@ on:
       - backend/engine/guard/**
       - backend/engine/dbtest/**
       - backend/copies/**
+      - backend/third_party/**
       - backend/go.mod
       - .github/workflows/databases.yml
 
