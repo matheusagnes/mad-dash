@@ -180,6 +180,7 @@ func TestInstructionsOpenNothing(t *testing.T) {
 func toolsIn(t *testing.T, asked string) string {
 	t.Helper()
 	var names []string
+	_, asked, _ = strings.Cut(asked, `"tools":[`) // the calls of before have names too
 	for _, piece := range strings.Split(asked, `"function":{`)[1:] {
 		if _, name, ok := strings.Cut(piece, `"name":"`); ok {
 			name, _, _ = strings.Cut(name, `"`)
