@@ -10,8 +10,8 @@ import (
 )
 
 // Person keeps the keys of the API out of what decides who enters: other keys, sessions,
-// passwords, members and single sign-on. Whoever steals one must not be able to stay after
-// it is revoked.
+// passwords, members and single sign-on. Whoever steals one must not be able to make another
+// way in for themselves. A public link that it made is another matter: see outside.MadeBy.
 type Person struct{}
 
 func (Person) Handle(r *web.Request, next web.Next) *web.Response {

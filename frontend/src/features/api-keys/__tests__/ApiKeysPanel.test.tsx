@@ -58,10 +58,48 @@ it('shows the secret once and forgets it', async () => {
   expect(document.body.innerHTML).not.toContain('mdkey_secret');
 });
 
+const opened = (publicLinks: unknown[] = [], embedTokens = 0) =>
+  http.get(`${path}/:id/opened`, () =>
+    HttpResponse.json({
+      data: {
+        publicLinks,
+        embedTokens,
+        embedTokensUntil: embedTokens > 0 ? '2026-12-27T10:00:00+00:00' : null,
+      },
+    }),
+  );
+
+it('shows what the key opened, and ends it only when asked to', async () => {
+  const asked: string[] = [];
+  server.use(
+    http.get(path, () => HttpResponse.json({ data: [key(1)] })),
+    opened([{ dashboard: 'D', name: 'Vendas', createdAt: '2026-12-02T10:00:00+00:00' }], 2),
+    http.delete(`${path}/:id`, ({ request }) => {
+      asked.push(new URL(request.url).search);
+      return new HttpResponse(null, { status: 204 });
+    }),
+  );
+  const user = userEvent.setup();
+  renderWithProviders(<ApiKeysPanel />);
+  for (const withdraw of [false, true]) {
+    await user.click(await screen.findByRole('button', { name: 'Revogar a chave Portal' }));
+    const question = within(await screen.findByRole('alertdialog'));
+    expect(await question.findByText('Vendas')).toBeInTheDocument();
+    expect(question.getByText(/2 tokens de embed/)).toBeInTheDocument();
+    const also = question.getByRole('checkbox', { name: /Encerrar também/ });
+    expect(also).not.toBeChecked();
+    if (withdraw) await user.click(also);
+    await user.click(question.getByRole('button', { name: 'Revogar' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+  }
+  expect(asked).toEqual(['', '?withdraw=1']);
+});
+
 it('tells an expired key, and revokes one only after a question', async () => {
   let keys = [key(1), key(2, { name: 'Old', expiresAt: '2020-01-01T00:00:00+00:00' })];
   server.use(
     http.get(path, () => HttpResponse.json({ data: keys })),
+    opened(),
     http.delete(`${path}/:id`, ({ params }) => {
       keys = keys.filter((one) => one.id !== Number(params.id));
       return new HttpResponse(null, { status: 204 });
@@ -73,6 +111,7 @@ it('tells an expired key, and revokes one only after a question', async () => {
   await user.click(screen.getByRole('button', { name: 'Revogar a chave Old' }));
   const question = within(await screen.findByRole('alertdialog'));
   expect(keys).toHaveLength(2);
+  await question.findByText(/não abriu nada/);
   await user.click(question.getByRole('button', { name: 'Revogar' }));
   await waitFor(() => expect(screen.queryByText('Old')).not.toBeInTheDocument());
   expect(screen.getByText('Portal')).toBeInTheDocument();

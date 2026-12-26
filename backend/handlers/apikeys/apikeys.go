@@ -2,6 +2,8 @@
 package apikeys
 
 import (
+	"context"
+
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
@@ -9,6 +11,7 @@ import (
 	"app/api"
 	"app/input"
 	"app/models"
+	"app/outside"
 	"app/tenant"
 	"app/tokens"
 )
@@ -69,19 +72,48 @@ func Store(r *web.Request) *web.Response {
 	}{key.Summary(role), secret})
 }
 
-func Destroy(r *web.Request) *web.Response {
+// byRoute is the working key in the route.
+func byRoute(r *web.Request) (models.APIKey, error) {
 	id, err := r.PathInt("id")
 	if err != nil {
-		return web.Fail(api.NotFound())
+		return models.APIKey{}, api.NotFound()
 	}
 	key, err := working(r).WhereEq("id", id).First(r)
 	if db.IsNotFound(err) {
-		return web.Fail(api.NotFound())
+		err = api.NotFound()
 	}
+
+	return key, err
+}
+
+// Opened is what a key opened to people outside, which goes on without it.
+func Opened(r *web.Request) *web.Response {
+	key, err := byRoute(r)
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := tokens.RevokeKey(r, &key); err != nil {
+	made, err := outside.MadeBy(r, key.UserID)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return api.OK(made)
+}
+
+// Destroy ends what the key opened too when it is asked to.
+func Destroy(r *web.Request) *web.Response {
+	key, err := byRoute(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	err = db.Transaction(r, func(ctx context.Context) error {
+		if err := tokens.RevokeKey(ctx, &key); err != nil || r.URL.Query().Get("withdraw") != "1" {
+			return err
+		}
+
+		return outside.WithdrawBy(ctx, key.UserID)
+	})
+	if err != nil {
 		return web.Fail(err)
 	}
 

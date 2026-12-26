@@ -5039,8 +5039,15 @@
     "by": "Creada por {{name}}",
     "revoke": "Revocar",
     "revokeNamed": "Revocar la clave {{name}}",
-    "revokeHint": "Deja de funcionar al instante, y también lo que la usa. Lo que creó permanece.",
+    "revokeHint": "Deja de funcionar al instante, y también lo que la usa. El contenido que creó permanece.",
     "revoked": "Clave revocada.",
-    "account": "Clave de API"
+    "account": "Clave de API",
+    "openedNothing": "No abrió nada que siga disponible.",
+    "openedLinks_one": "{{count}} enlace público creado por ella sigue disponible:",
+    "openedLinks_other": "{{count}} enlaces públicos creados por ella siguen disponibles:",
+    "openedTokens_one": "{{count}} token de embed generado por ella vale hasta el {{at}}.",
+    "openedTokens_other": "{{count}} tokens de embed generados por ella todavía valen, el último hasta el {{at}}.",
+    "withdraw": "Cerrar también lo que abrió",
+    "withdrawHint": "Márcalo si la clave puede estar en manos equivocadas. Si solo vas a reemplazarla, déjalo así: los dashboards abiertos en los portales se detendrían."
   }
 }

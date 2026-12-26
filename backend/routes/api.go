@@ -451,6 +451,7 @@ func inside(route *routing.Router) {
 
 		people.Get("/current/api-keys", apikeys.Index).Name("api-keys.index")
 		people.Post("/current/api-keys", apikeys.Store).Name("api-keys.store")
+		people.Get("/current/api-keys/{id}/opened", apikeys.Opened).Name("api-keys.opened")
 		people.Delete("/current/api-keys/{id}", apikeys.Destroy).Name("api-keys.destroy")
 
 		people.Get("/current/groups", groups.Index).Name("groups.index")

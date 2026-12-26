@@ -5039,8 +5039,15 @@
     "by": "Criada por {{name}}",
     "revoke": "Revogar",
     "revokeNamed": "Revogar a chave {{name}}",
-    "revokeHint": "Ela para de funcionar na hora, e o que a usa também. O que ela criou continua aqui.",
+    "revokeHint": "Ela para de funcionar na hora, e o que a usa também. O conteúdo que ela criou continua aqui.",
     "revoked": "Chave revogada.",
-    "account": "Chave de API"
+    "account": "Chave de API",
+    "openedNothing": "Ela não abriu nada que continue no ar.",
+    "openedLinks_one": "{{count}} link público criado por ela continua no ar:",
+    "openedLinks_other": "{{count}} links públicos criados por ela continuam no ar:",
+    "openedTokens_one": "{{count}} token de embed gerado por ela vale até {{at}}.",
+    "openedTokens_other": "{{count}} tokens de embed gerados por ela ainda valem, o último até {{at}}.",
+    "withdraw": "Encerrar também o que ela abriu",
+    "withdrawHint": "Marque se a chave pode ter caído em mãos erradas. Se só vai trocá-la por outra, deixe como está: os dashboards abertos nos portais parariam."
   }
 }

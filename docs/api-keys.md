@@ -51,7 +51,26 @@ These answer `403 auth.forbidden` with `details.reason` `api_key`, whatever the 
 - creating or changing alerts and subscriptions: they go on being sent with the access of
   whoever saved them, and that has to be somebody.
 
-So whoever steals a key cannot stay after it is revoked.
+So whoever steals a key cannot give themselves an account or another key.
+
+## What stays after revoking one
+
+The key stops at once, but not what it opened to people outside while it worked:
+
+- a **public link** that it created stays on the air until somebody ends it;
+- an **embed token** that it issued works until it expires;
+- the content and the settings that it changed stay as it left them.
+
+The confirmation to revoke lists the public links that the key created and counts its embed
+tokens. **End them too** closes all of them together. Choose it when the key may be in the
+wrong hands. Leave it out when only replacing a key, or the dashboards open in the portal
+stop until the page asks for another token.
+
+The list has what the key created. It could also read the address of a link that was already
+there: if that matters, end the link in the dashboard and create another.
+
+Over the API, `GET /api/v1/organizations/current/api-keys/{id}/opened` lists it, and
+`DELETE /api/v1/organizations/current/api-keys/{id}?withdraw=1` ends it with the key.
 
 ## Limits
 

@@ -35,10 +35,27 @@ export function useCreateApiKey() {
   });
 }
 
+export interface OpenedByKey {
+  publicLinks: { dashboard: string; name: string; createdAt: string }[];
+  embedTokens: number;
+  embedTokensUntil: string | null;
+}
+
+/** Read again each time: it decides what the person is about to end. */
+export function useOpenedByKey(id: number) {
+  return useQuery({
+    queryKey: [...apiKeysKey, id, 'opened'],
+    queryFn: () => api.get<OpenedByKey>(`${path}/${id}/opened`),
+    staleTime: 0,
+    gcTime: 0,
+  });
+}
+
 export function useRevokeApiKey() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (id: number) => api.delete<null>(`${path}/${id}`),
+    mutationFn: ({ id, withdraw }: { id: number; withdraw: boolean }) =>
+      api.delete<null>(`${path}/${id}${withdraw ? '?withdraw=1' : ''}`),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: apiKeysKey });
       void client.invalidateQueries({ queryKey: ['access-groups'] });

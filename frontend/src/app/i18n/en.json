@@ -5039,8 +5039,15 @@
     "by": "Created by {{name}}",
     "revoke": "Revoke",
     "revokeNamed": "Revoke the key {{name}}",
-    "revokeHint": "It stops working at once, and so does whatever uses it. What it created stays.",
+    "revokeHint": "It stops working at once, and so does whatever uses it. The content it created stays.",
     "revoked": "Key revoked.",
-    "account": "API key"
+    "account": "API key",
+    "openedNothing": "It opened nothing that stays on the air.",
+    "openedLinks_one": "{{count}} public link that it created stays on the air:",
+    "openedLinks_other": "{{count}} public links that it created stay on the air:",
+    "openedTokens_one": "{{count}} embed token that it issued works until {{at}}.",
+    "openedTokens_other": "{{count}} embed tokens that it issued still work, the last one until {{at}}.",
+    "withdraw": "End them too",
+    "withdrawHint": "Choose it when the key may be in the wrong hands. If you are only replacing it, leave it as it is: the dashboards open in the portals would stop."
   }
 }
