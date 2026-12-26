@@ -26,6 +26,10 @@ const (
 	maxLabel   = 120
 	maxTab     = 60
 	MaxNote    = 4000
+	// A document has more texts than a dashboard, and longer ones. Its cards are as many.
+	MaxParts   = 300
+	MaxPassage = 20000
+	MaxFigures = 40
 	maxAddress = 2000
 
 	// LinkNote is the variant of a note that takes the reader somewhere else.
@@ -43,6 +47,21 @@ type Layout struct {
 	// Width is fixed for a dashboard that does not get wider than a page, and empty for one that
 	// takes the whole screen.
 	Width string `json:"width,omitzero"`
+	// Form is DocumentForm for a text with cards in it, one under the other.
+	Form string `json:"form,omitzero"`
+	// Figures are the questions that the texts take numbers from.
+	Figures []Figure `json:"figures,omitzero"`
+}
+
+// DocumentForm is the form of a layout that reads as a page.
+const DocumentForm = "document"
+
+// Figure gives a name to a question, for the texts to tell its numbers: {{revenue.s1.total}}.
+type Figure struct {
+	Key    string `json:"key"`
+	Widget string `json:"widget"`
+	// Bindings are as in a card. The ones of the card are used when the question has one too.
+	Bindings map[string]Binding `json:"bindings,omitzero"`
 }
 
 type Tab struct {
@@ -126,8 +145,21 @@ var (
 	clientID = regexp.MustCompile(`\A[A-Za-z0-9_-]{1,64}\z`)
 )
 
-// Widgets are the widgets of the layout, each one once.
+// Widgets are all the ones that the layout reads, each one once: the cards, and the ones that a
+// text has a number of. Whatever decides who may read the dashboard asks for these.
 func (l *Layout) Widgets() []string {
+	ulids := l.Cards()
+	for _, figure := range l.Figures {
+		if !slices.Contains(ulids, figure.Widget) {
+			ulids = append(ulids, figure.Widget)
+		}
+	}
+
+	return ulids
+}
+
+// Cards are the widgets that are drawn, each one once.
+func (l *Layout) Cards() []string {
 	var ulids []string
 	for _, item := range l.Items {
 		if item.Card != nil {
@@ -152,6 +184,12 @@ func (l *Layout) Showing(others map[string]string) Layout {
 			changed.Items[i].Card = &card
 		}
 	}
+	changed.Figures = slices.Clone(l.Figures)
+	for i, figure := range changed.Figures {
+		if other := others[figure.Widget]; other != "" {
+			changed.Figures[i].Widget = other
+		}
+	}
 
 	return changed
 }
@@ -165,10 +203,16 @@ const (
 // Append puts a widget under what is in the first tab, or at its right when there is room,
 // and tells whether it was not there yet.
 func (l *Layout) Append(ulid string) bool {
-	if slices.Contains(l.Widgets(), ulid) {
+	if slices.Contains(l.Cards(), ulid) {
 		return false
 	}
 	card := Item{Card: &Card{Widget: ulid}, W: halfWidth, H: halfHeight}
+	if l.Form == DocumentForm {
+		l.Items = append(l.Items, card)
+		l.flow()
+
+		return true
+	}
 	if len(l.Tabs) > 0 {
 		card.TabID = l.Tabs[0].ID
 	}
@@ -189,12 +233,43 @@ func (l *Layout) Append(ulid string) bool {
 	return true
 }
 
-// Remove takes the card of a widget away, and tells whether there was one.
+// Remove takes a widget away, from the texts too, and tells whether it was there.
 func (l *Layout) Remove(ulid string) bool {
-	before := len(l.Items)
+	before := len(l.Items) + len(l.Figures)
 	l.Items = slices.DeleteFunc(l.Items, func(item Item) bool { return item.Card != nil && item.Card.Widget == ulid })
+	l.Figures = slices.DeleteFunc(l.Figures, func(figure Figure) bool { return figure.Widget == ulid })
 
-	return len(l.Items) < before
+	return len(l.Items)+len(l.Figures) < before
+}
+
+// flow puts the items of a document one under the other, in the order that they have.
+func (l *Layout) flow() {
+	top := 0
+	for i := range l.Items {
+		item := &l.Items[i]
+		item.X, item.Y, item.W, item.TabID = 0, top, columns, ""
+		top += item.H
+	}
+}
+
+// cited finds the number that a text asks for: the name of a question, and which of its numbers.
+var cited = regexp.MustCompile(`\{\{\s*([A-Za-z_][A-Za-z0-9_]*)\.([A-Za-z0-9_.]+)\s*\}\}`)
+
+// Cited are the numbers that the texts tell, by the key of the question.
+func (l *Layout) Cited() map[string][]string {
+	names := map[string][]string{}
+	for _, item := range l.Items {
+		if item.Note == nil {
+			continue
+		}
+		for _, found := range cited.FindAllStringSubmatch(item.Heading+"\n"+item.Text, -1) {
+			if !slices.Contains(names[found[1]], found[2]) {
+				names[found[1]] = append(names[found[1]], found[2])
+			}
+		}
+	}
+
+	return names
 }
 
 // Only leaves the card of a widget, in the whole width, and tells whether there is one.
@@ -205,7 +280,7 @@ func (l *Layout) Only(ulid string) bool {
 	}
 	item := l.Items[at]
 	item.X, item.Y, item.W, item.TabID = 0, 0, columns, ""
-	l.Tabs, l.Items = []Tab{}, []Item{item}
+	l.Tabs, l.Items, l.Figures, l.Form = []Tab{}, []Item{item}, nil, ""
 
 	return true
 }
@@ -217,11 +292,23 @@ func (l *Layout) HidesEmpty(ulid string) bool {
 	})
 }
 
-// bindings of a widget. There is at most one card for each.
+// Bindings are what the filters do to a widget.
+func (l *Layout) Bindings(ulid string) map[string]Binding {
+	bindings, _ := l.bindings(ulid)
+
+	return bindings
+}
+
+// bindings of a widget. There is at most one card for each, and one figure.
 func (l *Layout) bindings(ulid string) (bindings map[string]Binding, placed bool) {
 	for _, item := range l.Items {
 		if item.Card != nil && item.Card.Widget == ulid {
 			return item.Card.Bindings, true
+		}
+	}
+	for _, figure := range l.Figures {
+		if figure.Widget == ulid {
+			return figure.Bindings, true
 		}
 	}
 
@@ -233,14 +320,22 @@ func (l *Layout) bindings(ulid string) (bindings map[string]Binding, placed bool
 // much: whoever wrote it has to know.
 func ParseLayout(value any) (Layout, error) {
 	object, ok := asObject(value)
-	layout := Layout{Tabs: []Tab{}, Items: []Item{}, ManualFilters: get[bool](object, "manualFilters"), Width: oneOf(get[string](object, "width"), "fixed")}
+	layout := Layout{Tabs: []Tab{}, Items: []Item{}, ManualFilters: get[bool](object, "manualFilters"), Width: oneOf(get[string](object, "width"), "fixed"),
+		Form: oneOf(get[string](object, "form"), DocumentForm)}
 	if !ok {
 		return layout, failure.New(failure.Invalid, "The layout must be an object ({tabs, items}).", failure.Details("field", "layout"))
 	}
 
+	most, longest := MaxItems, MaxNote
+	if layout.Form == DocumentForm {
+		most, longest = MaxParts, MaxPassage
+	}
 	tabs, err := list(object, "layout", "tabs", MaxTabs)
 	if err != nil {
 		return layout, err
+	}
+	if layout.Form == DocumentForm {
+		tabs = nil
 	}
 	for _, value := range tabs {
 		tab, ok := parseTab(value)
@@ -249,13 +344,13 @@ func ParseLayout(value any) (Layout, error) {
 		}
 	}
 
-	items, err := list(object, "layout", "items", MaxItems)
+	items, err := list(object, "layout", "items", most)
 	if err != nil {
 		return layout, err
 	}
 	seen := map[string]bool{}
 	for _, value := range items {
-		item, name, err := parseItem(value)
+		item, name, err := parseItem(value, longest)
 		if err != nil {
 			return layout, err
 		}
@@ -268,8 +363,44 @@ func ParseLayout(value any) (Layout, error) {
 		}
 		layout.Items = append(layout.Items, item)
 	}
+	if layout.Form == DocumentForm {
+		if len(layout.Cards()) > MaxItems {
+			return layout, tooMany("cards", "layout.items", MaxItems)
+		}
+		layout.flow()
+	}
 
-	return layout, nil
+	return layout, layout.parseFigures(object)
+}
+
+// parseFigures leaves out the questions that no text names: whoever may not read one of them
+// would lose the dashboard for nothing.
+func (l *Layout) parseFigures(layout *ordered.Map) error {
+	figures, err := list(layout, "layout", "figures", MaxFigures)
+	if err != nil {
+		return err
+	}
+	cited := l.Cited()
+	keys, widgets := map[string]bool{}, map[string]bool{}
+	for _, value := range figures {
+		object, _ := asObject(value)
+		figure := Figure{Key: identifier(object, "key"), Widget: strings.ToLower(get[string](object, "widget"))}
+		if figure.Key == "" || !ulid.MatchString(figure.Widget) {
+			return failure.New(failure.Invalid, "A figure needs a key and the widget that has its numbers.", failure.Details("field", "layout.figures"))
+		}
+		if keys[figure.Key] || widgets[figure.Widget] {
+			return failure.New(failure.Invalid, fmt.Sprintf("The figure `%s` repeats a key or a widget.", figure.Key), failure.Details("field", "layout.figures"))
+		}
+		keys[figure.Key], widgets[figure.Widget] = true, true
+		if figure.Bindings, err = parseBindings(object); err != nil {
+			return err
+		}
+		if cited[figure.Key] != nil {
+			l.Figures = append(l.Figures, figure)
+		}
+	}
+
+	return nil
 }
 
 func (l *Layout) hasTab(id string) bool {
@@ -288,12 +419,12 @@ func parseTab(value any) (Tab, bool) {
 }
 
 // parseItem also gives what no other item may repeat, empty when there is nothing to show.
-func parseItem(value any) (item Item, name string, err error) {
+func parseItem(value any, longest int) (item Item, name string, err error) {
 	object, _ := asObject(value)
 	w := between(object, "w", columns/3, 1, columns)
 	item = Item{
 		X:     between(object, "x", 0, 0, columns-w),
-		Y:     between(object, "y", 0, 0, MaxItems*maxHeight),
+		Y:     between(object, "y", 0, 0, MaxParts*maxHeight),
 		W:     w,
 		H:     between(object, "h", 4, 1, maxHeight),
 		TabID: get[string](object, "tabId"),
@@ -312,7 +443,7 @@ func parseItem(value any) (item Item, name string, err error) {
 		return item, "widget " + card.Widget, err
 
 	case "text":
-		note, err := parseNote(object)
+		note, err := parseNote(object, longest)
 		if err != nil {
 			return item, "", err
 		}
@@ -328,11 +459,11 @@ func parseItem(value any) (item Item, name string, err error) {
 	return item, "", nil
 }
 
-func parseNote(object *ordered.Map) (*Note, error) {
+func parseNote(object *ordered.Map, longest int) (*Note, error) {
 	note := &Note{
 		Kind:    "text",
 		ID:      get[string](object, "id"),
-		Text:    cut(get[string](object, "text"), MaxNote),
+		Text:    cut(get[string](object, "text"), longest),
 		Variant: oneOf(get[string](object, "variant"), "text", "heading", "callout", LinkNote, PictureNote),
 	}
 	switch note.Variant {
