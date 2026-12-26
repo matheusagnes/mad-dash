@@ -176,7 +176,7 @@ func newViewer(ctx context.Context) (*viewer, error) {
 	if v.all {
 		return v, nil
 	}
-	enforced, err := rowaccess.Enforced(ctx)
+	enforced, err := rowaccess.Guarded(ctx)
 	if err != nil || !enforced {
 		return v, err
 	}

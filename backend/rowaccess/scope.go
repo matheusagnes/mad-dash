@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"path/filepath"
 	"regexp"
+	"slices"
 
 	"go.laravel.com/db"
 
@@ -33,6 +34,19 @@ func Scope(ctx context.Context, source *models.DataSource) (*sqlgen.RowScope, er
 		return nil, err
 	}
 
+	hidden, err := ofLake(ctx, source)
+	if err != nil {
+		return nil, err
+	}
+	if !source.RowSecurityEnabled {
+		tables, err := lakeRows(ctx, hidden)
+		if err != nil {
+			return nil, err
+		}
+
+		return sqlgen.NewRowScope(tables)
+	}
+
 	who, err := reader(ctx)
 	if err != nil {
 		return nil, err
@@ -43,6 +57,9 @@ func Scope(ctx context.Context, source *models.DataSource) (*sqlgen.RowScope, er
 	}
 	var tables []sqlgen.TableRows
 	for i := range rules {
+		if slices.Contains(hidden, rules[i].Name) {
+			continue
+		}
 		rule := &rules[i]
 		if _, ok := imported[rule.Name]; imported != nil && (!ok || rule.Schema != nil && *rule.Schema != "main") {
 			continue

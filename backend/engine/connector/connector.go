@@ -28,6 +28,13 @@ type Explorer interface {
 	Explore(ctx context.Context, s *Session, options map[string]any) (*Preview, error)
 }
 
+// Detailer is a connector whose list of accounts does not say all that is known of one.
+type Detailer interface {
+	Connector
+	// Detail fills in the currency and the time zone of an account that somebody chose.
+	Detail(ctx context.Context, s *Session, account *Account) error
+}
+
 // Spec is what is known of a service before anybody connects.
 type Spec struct {
 	Name     string // stored with each connection, so it cannot change
@@ -116,6 +123,9 @@ const (
 // last time. A row that a whole reading does not bring is not at the service any more.
 const ReadAt = "read_at"
 
+// IsComplete is a column of the tables whose last days are not whole yet.
+const IsComplete = "is_complete"
+
 // Table is what can be read of an account.
 type Table struct {
 	Name    string
@@ -132,6 +142,8 @@ type Table struct {
 	// Settles is how many days it takes for the numbers to be whole. The rows of the days
 	// before that say so in the column "is_complete".
 	Settles int
+	// Keeps is for a table of changes whose rows leave the service, and stay here.
+	Keeps bool
 }
 
 func (t *Table) Column(name string) *Column {
@@ -168,6 +180,8 @@ type Column struct {
 	// Money and Percent say how to write a number.
 	Money   bool `json:"money"`
 	Percent bool `json:"percent"`
+	// Divide is for the amounts that come in cents, or in millionths.
+	Divide float64 `json:"-"`
 	// Comma is for a text where the decimals come after a comma.
 	Comma bool `json:"comma"`
 	// Personal is about somebody. It is only read when a person turns it on.
@@ -202,7 +216,15 @@ type Next struct {
 	Missing []string
 	// New are the names of what the service gives now and nobody asked for.
 	New []string
+	// Notes say why the rows may not add up to what the service shows.
+	Notes []string
 }
+
+const (
+	Grouped = "grouped" // the smallest groups came as one, called "(other)"
+	Hidden  = "hidden"  // rows with few people may have been left out
+	Sampled = "sampled" // the numbers were estimated from a part of the events
+)
 
 // Preview is the beginning of a table, for a person to say what each column is.
 type Preview struct {

@@ -26,6 +26,7 @@ import {
   getSchemaSuggestions,
   type SqlSuggestionKind,
 } from '@/features/widgets/components/sql/sql-complete';
+import { QueryError } from '@/features/widgets/components/QueryError';
 import { ApiError } from '@/lib/http';
 import { Button } from '@/shared/ui/button';
 import { Skeleton } from '@/shared/ui/skeleton';
@@ -65,7 +66,6 @@ export function SqlModelEditor({
   schema,
 }: SqlModelEditorProps) {
   const { t } = useTranslation('models');
-  const { t: tErrors } = useTranslation('errors');
   const theme = useUiStore((s) => s.theme);
   const dark =
     theme === 'dark' ||
@@ -142,9 +142,6 @@ export function SqlModelEditor({
   };
 
   const apiError = error instanceof ApiError ? error : null;
-  const hint = typeof apiError?.details?.hint === 'string' ? apiError.details.hint : null;
-  const driverMessage =
-    typeof apiError?.details?.driverMessage === 'string' ? apiError.details.driverMessage : null;
 
   return (
     <div className="flex min-h-0 flex-col gap-2">
@@ -195,20 +192,7 @@ export function SqlModelEditor({
         />
       </div>
 
-      {apiError !== null && (
-        <div
-          role="alert"
-          className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm"
-        >
-          <p className="font-medium text-destructive">
-            {tErrors(apiError.code, { defaultValue: apiError.message })}
-          </p>
-          {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
-          {driverMessage && (
-            <p className="mt-1 font-mono text-xs text-muted-foreground">{driverMessage}</p>
-          )}
-        </div>
-      )}
+      {apiError !== null && <QueryError error={apiError} />}
     </div>
   );
 }

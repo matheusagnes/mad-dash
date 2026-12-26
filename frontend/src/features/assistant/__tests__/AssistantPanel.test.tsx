@@ -16,6 +16,7 @@ const SETTINGS: AssistantSettings = {
   instructions: '',
   visitorInstructions: '',
   sharesKey: false,
+  onlyVerified: false,
   readable: false,
   readableSince: null,
   limits: { studio: 100 },

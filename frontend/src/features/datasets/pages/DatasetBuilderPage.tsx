@@ -36,7 +36,8 @@ import { useInsightActions } from '@/features/assistant/insights';
 import { ModelMenu } from '@/features/history/SavedContentMenu';
 import { useDatasetSaveGuard } from '@/features/lineage/components/DatasetSaveGuard';
 import { LineagePanel } from '@/features/lineage/components/LineagePanel';
-import { ApiError, errorKey } from '@/lib/http';
+import { errorText } from '@/lib/error-text';
+import { ApiError } from '@/lib/http';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
@@ -74,7 +75,6 @@ function stringArray(value: unknown): string[] {
 
 function ServerErrorPanel({ error }: { error: ApiError }) {
   const { t } = useTranslation('models');
-  const { t: tErrors } = useTranslation('errors');
   const details = error.details ?? {};
   const line = typeof details.line === 'number' ? details.line : undefined;
   const col = typeof details.col === 'number' ? details.col : undefined;
@@ -85,7 +85,7 @@ function ServerErrorPanel({ error }: { error: ApiError }) {
       className="flex flex-col gap-2 rounded-lg border border-destructive/50 bg-destructive/5 p-4 text-sm"
     >
       <p className="font-medium text-destructive">{t('builder.serverErrorTitle')}</p>
-      <p className="text-foreground">{tErrors(errorKey(error), { defaultValue: error.message })}</p>
+      <p className="text-foreground">{errorText(error)}</p>
       <p className="font-mono text-xs text-muted-foreground">
         {error.code}
         {line !== undefined && ` · ${t('builder.expressionAt', { line, col: col ?? 1 })}`}
@@ -279,6 +279,8 @@ export function DatasetBuilderPage() {
     ? (datasetQuery.data?.dataSource.engine ?? null)
     : ((datasourcesQuery.data ?? []).find((entry) => entry.ulid === dataSourceUlid)?.engine ??
       null);
+  // What a model of the lake reads is a copy already.
+  const isOfTheLake = engine === 'lake';
 
   const withheld = Boolean(ulid && datasetQuery.data?.withheld);
   const saving = createMutation.isPending || updateMutation.isPending;
@@ -549,12 +551,12 @@ export function DatasetBuilderPage() {
 
       {/* Persistence sits BELOW the builder tabs rather than inside them: it
           is a property of the saved model, not another step in defining it. */}
-      <MaterializationPanel datasetUlid={ulid ?? ''} />
+      {!isOfTheLake && <MaterializationPanel datasetUlid={ulid ?? ''} />}
 
       {/* Pre-aggregations sit right below persistence: same idea (store the
           answer instead of recomputing it), one level finer — and the panel
           leads with what the dashboards actually ask for. */}
-      <RollupPanel datasetUlid={ulid ?? ''} />
+      {!isOfTheLake && <RollupPanel datasetUlid={ulid ?? ''} />}
 
       {/* Governance: who reads this model today, before you change it. */}
       {ulid && <LineagePanel node={`dataset:${ulid}`} />}

@@ -2,6 +2,7 @@
 import { Pencil, Plus } from 'lucide-react';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { errorText } from '@/lib/error-text';
 import { ApiError } from '@/lib/http';
 import { Button } from '@/shared/ui/button';
 import {
@@ -135,7 +136,7 @@ function LetterheadForm({
       : details?.logo !== undefined
         ? t('report.badLogo')
         : failed instanceof ApiError
-          ? tErrors(failed.code, { defaultValue: failed.message })
+          ? errorText(failed)
           : tErrors('http.unexpected');
 
   const choose = (file: File | undefined) => {

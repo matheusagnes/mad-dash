@@ -9,7 +9,6 @@ import (
 	"app/aikeys"
 	"app/api"
 	"app/conversations"
-	"app/engine/failure"
 	"app/engine/llm"
 	"app/input"
 	"app/tenant"
@@ -34,6 +33,7 @@ func Chat(r *web.Request) *web.Response {
 		input.F("context.dashboardUlid", "sometimes|nullable|string|max:26"),
 		input.F("context.datasetUlid", "sometimes|nullable|string|max:26"),
 		input.F("context.widgetUlid", "sometimes|nullable|string|max:26"),
+		input.F("channel", "sometimes|nullable|string", input.In(conversations.Channels...)),
 		input.F("provider", "sometimes|nullable|string", input.In(aikeys.Names(r)...)),
 		input.F("model", "sometimes|nullable|string|max:120"),
 		input.F("told", "sometimes|boolean"),
@@ -72,7 +72,7 @@ func Chat(r *web.Request) *web.Response {
 	if decisions == nil {
 		// What a person decides goes on with a question that was counted.
 		if turn.Reserved, err = aikeys.Reserve(r, chosen.Surface()); err != nil {
-			return web.Fail(limited(err))
+			return web.Fail(aikeys.Refused(err))
 		}
 	}
 	if err := prepare(r, turn, data, decisions); err != nil {
@@ -85,17 +85,6 @@ func Chat(r *web.Request) *web.Response {
 		WithHeader("X-Accel-Buffering", "no") // a proxy would keep the text to itself
 }
 
-// limited tells who asks which of the limits ended.
-func limited(err error) error {
-	over, ok := errors.AsType[*aikeys.Exhausted](err)
-	if !ok {
-		return err
-	}
-
-	return api.Fail(http.StatusTooManyRequests, api.AILimitReached, "The questions of this month are used up.",
-		failure.Details("limit", over.Quota.Limit, "period", over.Period, "whose", over.Whose))
-}
-
 // prepare stores what the person said.
 func prepare(r *web.Request, turn *conversations.Turn, data input.Data, decisions map[string]conversations.Decision) (err error) {
 	message := data.String("message")
@@ -104,7 +93,7 @@ func prepare(r *web.Request, turn *conversations.Turn, data input.Data, decision
 		turn.Decided, err = conversations.Decide(r, turn.Conversation, decisions)
 	case turn.Conversation == nil:
 		turn.Opening = message
-		if turn.Conversation, err = conversations.Start(r, message, turn.Told); err == nil {
+		if turn.Conversation, err = conversations.Start(r, message, data.String("channel"), turn.Told); err == nil {
 			err = conversations.Ask(r, turn.Conversation, message, turn.Told)
 		}
 	default:

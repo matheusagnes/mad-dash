@@ -12,7 +12,7 @@
 import { Check, FolderInput, MoreHorizontal } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ApiError } from '@/lib/http';
+import { errorText } from '@/lib/error-text';
 import { Button } from '@/shared/ui/button';
 import {
   DropdownMenu,
@@ -50,7 +50,7 @@ export function MoveToCollectionItems({ kind, ulid, current }: MoveProps) {
               ? t('collections.removed')
               : t('collections.moved', { name: name ?? '' }),
           ),
-        onError: (error) => toast.error(error instanceof ApiError ? error.message : String(error)),
+        onError: (error) => toast.error(errorText(error)),
       },
     );
   };

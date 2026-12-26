@@ -33,6 +33,18 @@ func Dial(root, socket string) *Client {
 	}}}
 }
 
+// MayWrite tells whether this server can leave files for the engine. It cannot when they do not
+// run as the same user, or do not have the same folder.
+func (c *Client) MayWrite() bool {
+	file, err := os.CreateTemp(c.Root, ".try-")
+	if err != nil {
+		return false
+	}
+	file.Close()
+
+	return os.Remove(file.Name()) == nil
+}
+
 // Arrivals is the folder for the files of a delivery.
 func (c *Client) Arrivals(lake, run string) string {
 	return filepath.Join(c.Root, lake, "arrivals", run)
@@ -187,18 +199,34 @@ func (c *Client) Drop(ctx context.Context, lake, table string) error {
 	return c.ask(ctx, lake, order{Drop: table}, nil)
 }
 
-// Healthy tells whether the engine answers.
-func (c *Client) Healthy(ctx context.Context) error {
+// Room is what the engine has for large queries to write on the disk, in megabytes.
+type Room struct {
+	Limit  int64 `json:"limit"`
+	Free   int64 `json:"free"`
+	Enough bool  `json:"enough"`
+}
+
+// Healthy fails when the engine does not answer.
+func (c *Client) Healthy(ctx context.Context) (*Room, error) {
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://lake/healthy", nil)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	response, err := c.http.Do(request)
 	if err != nil {
-		return &Failure{Off, err.Error()}
+		return nil, &Failure{Off, err.Error()}
+	}
+	defer response.Body.Close()
+	var health struct {
+		Temporary *Room `json:"temporary"`
+	}
+	if err := json.UnmarshalRead(response.Body, &health); err != nil || response.StatusCode != http.StatusOK {
+		return nil, &Failure{Off, fmt.Sprintf("it answered %d", response.StatusCode)}
 	}
 
-	return response.Body.Close()
+	return health.Temporary, nil
 }
 
 const maxAnswer = 1 << 20

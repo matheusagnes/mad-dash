@@ -109,6 +109,7 @@ type Style struct {
 	TotalLabel string   `json:"totalLabel,omitzero"` // of a waterfall
 	Scale      Scale    `json:"scale,omitzero"`      // of a heat map, a calendar or a map
 	Middle     *float64 `json:"middle,omitzero"`     // of a Scale with two sides
+	Region     string   `json:"region,omitzero"`     // the UF of a map of municipalities
 
 	Horizontal  bool            `json:"horizontal,omitzero"`
 	Stacked     bool            `json:"stacked,omitzero"`
@@ -187,11 +188,13 @@ const (
 var RuleOps = []string{"=", "!=", ">", ">=", "<", "<=", "between", "contains", "is_null", "is_not_null"}
 
 // GoalLine is a number to reach: a fixed one, the one of a column, which is then not drawn as
-// one more series, or the one that a goal of the organization has for each period.
+// one more series, the one that a goal of the organization has for each period, or the one that
+// another card shows.
 type GoalLine struct {
 	Value *float64 `json:"value,omitzero"`
 	Col   string   `json:"col,omitzero"`
-	Set   string   `json:"set,omitzero"` // the ULID of the goal
+	Set   string   `json:"set,omitzero"`  // the ULID of the goal
+	Card  string   `json:"card,omitzero"` // the ULID of the other widget
 	Label string   `json:"label,omitzero"`
 	Of    string   `json:"of,omitzero"` // the number it is for, where there are many
 }

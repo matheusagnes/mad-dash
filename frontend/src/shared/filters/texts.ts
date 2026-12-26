@@ -23,6 +23,9 @@ const ptBR = {
   waiting_other: '{{count}} filtros ainda não aplicados',
   undo: 'Desfazer',
   checking: 'Conferindo os outros filtros…',
+  boardFailed: 'Tente de novo. Se continuar, avise quem publicou o dashboard.',
+  tooMany: 'Muitos pedidos seguidos. Espere um instante e tente de novo.',
+  badValue: 'Falta o valor de um filtro, ou ele não serve para esta análise.',
   nothingLeft: 'Nenhum cartão tem resultado com estes filtros.',
   linkClosed: 'Este link abre um painel que você não pode ver.',
   newTab: '(abre em outra aba)',
@@ -53,6 +56,9 @@ const en: typeof ptBR = {
   waiting_other: '{{count}} filters not applied yet',
   undo: 'Undo',
   checking: 'Checking the other filters…',
+  boardFailed: 'Try again. If it goes on, tell whoever published the dashboard.',
+  tooMany: 'Too many requests in a row. Wait a moment and try again.',
+  badValue: 'The value of a filter is missing, or it does not suit this analysis.',
   nothingLeft: 'No card has results with these filters.',
   linkClosed: 'This link opens a dashboard that you may not see.',
   newTab: '(opens in another tab)',
@@ -83,6 +89,9 @@ const es: typeof ptBR = {
   waiting_other: '{{count}} filtros aún sin aplicar',
   undo: 'Deshacer',
   checking: 'Comprobando los otros filtros…',
+  boardFailed: 'Inténtalo de nuevo. Si continúa, avisa a quien publicó el dashboard.',
+  tooMany: 'Demasiadas solicitudes seguidas. Espera un momento e inténtalo de nuevo.',
+  badValue: 'Falta el valor de un filtro, o no sirve para este análisis.',
   nothingLeft: 'Ninguna tarjeta tiene resultados con estos filtros.',
   linkClosed: 'Este enlace abre un tablero que usted no puede ver.',
   newTab: '(se abre en otra pestaña)',
@@ -95,4 +104,10 @@ export function addFilterTexts(i18n: I18n): void {
   for (const [language, texts] of Object.entries({ 'pt-BR': ptBR, en, es })) {
     i18n.addResourceBundle(language, 'filters', texts);
   }
+}
+
+/** Why a card has no result. The message of the server is for who writes programs. */
+export function cardFailure(code: string | undefined): string | undefined {
+  if (code === 'rate_limit.exceeded') return 'filters:tooMany';
+  return code === 'params.invalid' ? 'filters:badValue' : undefined;
 }

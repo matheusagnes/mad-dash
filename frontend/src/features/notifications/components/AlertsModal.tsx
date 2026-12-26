@@ -3,6 +3,7 @@ import { BellRing, Loader2, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ReaderChoice } from '@/features/customers/ReaderChoice';
+import { errorText } from '@/lib/error-text';
 import { Button } from '@/shared/ui/button';
 import {
   Dialog,
@@ -209,7 +210,7 @@ export function AlertsModal({
         setEditing(null);
       },
       onError: (error: unknown) => {
-        toast.error(error instanceof Error ? error.message : t('errors.saveFailed'));
+        toast.error(errorText(error, t('errors.saveFailed')));
       },
     };
 

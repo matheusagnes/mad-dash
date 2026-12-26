@@ -220,19 +220,41 @@ func (m *Mapper) Row(record any) ([]any, error) {
 	if m.seen == nil {
 		m.seen = map[string]bool{}
 	}
-	m.records++
 	for name := range ordered.Entries(record) {
 		if len(m.seen) < 1000 {
 			m.seen[name] = true
 		}
 	}
-	return m.cells(func(column Column) any {
+
+	return m.RowOf(func(column Column) any {
 		if column.From == "" {
 			return At(record, column.Name)
 		}
 
 		return At(record, column.From)
 	})
+}
+
+// RowOf is for a record whose values are not at the end of a path.
+func (m *Mapper) RowOf(find func(Column) any) ([]any, error) {
+	m.records++
+
+	return m.cells(find)
+}
+
+// each gives the rows of many records.
+func (m *Mapper) each(records []any, row func([]any) error) error {
+	for _, record := range records {
+		cells, err := m.Row(record)
+		if err == nil {
+			err = row(cells)
+		}
+		if err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 func (m *Mapper) cells(find func(Column) any) ([]any, error) {
@@ -256,6 +278,9 @@ func (m *Mapper) cells(find func(Column) any) ([]any, error) {
 		cell, ok := Cast(value, column.Type, m.zone())
 		if !ok {
 			return nil, fail(Values, column.Name)
+		}
+		if number, ok := cell.(float64); ok && column.Divide != 0 {
+			cell = number / column.Divide
 		}
 		row[i] = cell
 	}

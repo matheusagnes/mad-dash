@@ -102,7 +102,8 @@ export interface DataSource {
   permissions?: ResourcePermissions;
   ulid: string;
   name: string;
-  engine: Engine;
+  /** The lake is a connection that nobody makes: it comes with the first table of /lake. */
+  engine: Engine | 'lake';
   mode: Mode;
   host: string | null;
   port: number | null;

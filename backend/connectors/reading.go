@@ -224,6 +224,10 @@ func (j *job) part() (more bool, err error) {
 		delivery.Columns = append(delivery.Columns, uploads.Field{Name: connector.ReadAt, Type: stored[connector.Moment]})
 	}
 
+	if table.Settles > 0 {
+		delivery.Columns = append(delivery.Columns, uploads.Field{Name: connector.IsComplete, Type: stored[connector.Boolean]})
+	}
+
 	next, receipt, err := j.deliver(service, session, request, delivery)
 	if err != nil {
 		return false, err
@@ -234,6 +238,11 @@ func (j *job) part() (more bool, err error) {
 	progress.Tries, progress.Page, progress.At = 0, next.Page, request.Until
 	if receipt.Arrived > 0 {
 		see(progress, next)
+	}
+	for _, note := range next.Notes {
+		if !slices.Contains(progress.Notes, note) {
+			progress.Notes = append(progress.Notes, note)
+		}
 	}
 	if err := j.keep(receipt.Arrived); err != nil {
 		return false, err
@@ -364,9 +373,15 @@ func (j *job) deliver(service connector.Connector, session *connector.Session, r
 		}
 	}
 	progress := &j.run.Progress.V
-	var stamp []any // of a table of changes
-	if request.Table.Mode == connector.Changed {
-		stamp = []any{progress.Until.UTC().Format(time.DateTime)}
+	stamp := func([]any) []any { return nil }
+	readAt := progress.Until.UTC().Format(time.DateTime)
+	switch {
+	case request.Table.Mode == connector.Changed:
+		stamp = func([]any) []any { return []any{readAt} }
+	case request.Table.Settles > 0:
+		day := slices.IndexFunc(request.Columns, func(c connector.Column) bool { return c.Name == request.Table.Date })
+		settled := connector.Day(request.Now.AddDate(0, 0, -request.Table.Settles))
+		stamp = func(row []any) []any { return []any{row[day].(string) <= settled} }
 	}
 	arrived := j.run.RowsRead
 	var next *connector.Next
@@ -377,7 +392,7 @@ func (j *job) deliver(service connector.Connector, session *connector.Session, r
 					return &connector.Failure{Code: connector.Unexpected, Reason: request.Columns[i].Name}
 				}
 			}
-			if !yield(slices.Concat(prefix, row, stamp), nil) {
+			if !yield(slices.Concat(prefix, row, stamp(row)), nil) {
 				return errStop
 			}
 			arrived++
@@ -388,8 +403,8 @@ func (j *job) deliver(service connector.Connector, session *connector.Session, r
 			yield(nil, err)
 		}
 		// An empty answer is more likely a service that is not well than one without anything.
-		if err == nil && progress.Whole && next.Page == "" && arrived > 0 {
-			delivery.Stale = &uploads.Stale{Column: connector.ReadAt, Before: stamp[0].(string)}
+		if err == nil && progress.Whole && !request.Table.Keeps && next.Page == "" && arrived > 0 {
+			delivery.Stale = &uploads.Stale{Column: connector.ReadAt, Before: readAt}
 		}
 		reached("read")
 	}

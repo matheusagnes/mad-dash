@@ -35,7 +35,7 @@ import { TrashNotice } from '@/features/trash/components/TrashNotice';
 import { useShortcutAction } from '@/features/shortcuts/useShortcuts';
 import { toast } from '@/shared/ui/sonner';
 import { cn } from '@/lib/cn';
-import { ApiError } from '@/lib/http';
+import { errorText } from '@/lib/error-text';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -133,7 +133,7 @@ export function DashboardListPage() {
           void navigate(`/dashboards/${dashboard.ulid}/edit`);
         },
         onError: (error) => {
-          toast.error(error instanceof ApiError ? error.message : String(error));
+          toast.error(errorText(error));
         },
       },
     );
@@ -188,7 +188,7 @@ export function DashboardListPage() {
         <EmptyState
           icon={LayoutDashboard}
           title={t('list.errorTitle')}
-          description={list.error instanceof Error ? list.error.message : undefined}
+          description={list.error ? errorText(list.error) : undefined}
           action={
             <Button variant="outline" onClick={() => void list.refetch()}>
               {t('common:retry')}

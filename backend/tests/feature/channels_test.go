@@ -28,6 +28,7 @@ import (
 	"app/exports"
 	"app/models"
 	"app/tests"
+	"app/webhooks"
 )
 
 // The customers of the test. The names that start with qx are for nobody but Ana. Eva reads
@@ -89,12 +90,16 @@ type market struct {
 	cards         map[string]string
 	board         string
 	hook          *receiver
-	connection    string // to another service, which Ana made
-	account       string // what is read through it
+	secrets       []string // what is only for Ana
+	connection    string   // to another service, which Ana made
+	account       string   // what is read through it
 }
 
 func TestNoChannelGivesWhatARuleHides(t *testing.T) {
 	m := openMarket(t, nil)
+	// It hears of all that the other parts do.
+	system := listen(t)
+	hook := system.tell(t, m.client, m.ana.Token, webhooks.Events...)
 
 	t.Run("reads", m.reads)
 	t.Run("questions", m.questions)
@@ -104,11 +109,56 @@ func TestNoChannelGivesWhatARuleHides(t *testing.T) {
 	t.Run("deliveries", m.deliveries)
 	t.Run("files", m.files)
 	t.Run("outside", m.outside)
+	t.Run("webhooks", func(t *testing.T) { m.webhooks(t, system, hook) })
+}
+
+var anyULID = regexp.MustCompile(`[0-9A-HJKMNP-TV-Z]{26}`)
+
+// webhooks go to another system, where nobody knows who reads them: no message may have what a
+// rule hides from anybody, not even when it was Ana who did it. What is stored is what is sent.
+func (m *market) webhooks(t *testing.T, system *listener, hook madeHook) {
+	hidden := slices.Concat(secrets, ofSouth, ofNorth)
+	clean := func(what, body string) {
+		t.Helper()
+		body = strings.ToLower(anyULID.ReplaceAllString(body, "")) // which could have any number
+		for _, word := range hidden {
+			if at := strings.Index(body, word); at >= 0 {
+				t.Errorf("%s has %q: …%s…", what, word, body[max(0, at-160):min(len(body), at+80)])
+
+				return
+			}
+		}
+	}
+	heard := map[string]bool{}
+	for _, one := range system.all() {
+		heard[one.Event] = true
+		clean("a message about "+one.Event, one.body)
+	}
+	stored, err := model.Query[models.WebhookDelivery]().Get(m.client.Context())
+	if err != nil || len(stored) == 0 {
+		t.Fatalf("%d messages are stored (%v)", len(stored), err)
+	}
+	for i := range stored {
+		clean("the stored message about "+stored[i].Event, stored[i].Body)
+	}
+	for _, event := range []string{
+		webhooks.DashboardPublished, webhooks.DashboardViewed, webhooks.FileReady, webhooks.FileDownloaded, webhooks.SubscriptionSent, webhooks.AlertTriggered,
+	} {
+		if !heard[event] {
+			t.Errorf("nothing was told of %s, so the test proves nothing about it", event)
+		}
+	}
+	for _, address := range []string{hooks + "/" + hook.ULID, hooks + "/" + hook.ULID + "/deliveries"} {
+		clean(address, m.client.WithToken(m.ana.Token).Get(address).AssertOK().Body)
+		for _, person := range []tests.Person{m.eva, m.leo} {
+			refused(t, m.client.WithToken(person.Token).Get(address), http.StatusForbidden, "auth.forbidden")
+		}
+	}
 }
 
 func openMarket(t *testing.T, more map[string]string) *market {
 	t.Helper()
-	m := &market{t: t, model: speaks(t), hook: receive(t), cards: map[string]string{}}
+	m := &market{t: t, model: speaks(t), hook: receive(t), cards: map[string]string{}, secrets: secrets}
 	settings := map[string]string{"MD_NOTIFY_BACKOFF_MS": "1", "MD_NOTIFY_ATTEMPTS": "1", "MD_SQLITE_ROOT": filepath.Dir(t.TempDir()), "MD_CONNECTORS_PRIVATE_NETWORKS": "true"}
 	stdmaps.Copy(settings, more)
 	m.client = assisted(t, m.model, settings)
@@ -340,7 +390,7 @@ func (m *market) copied() string {
 func (m *market) check(t *testing.T, name string, person *tests.Person, body string) (tells bool) {
 	t.Helper()
 	body = strings.ToLower(body)
-	hidden := slices.Clone(secrets)
+	hidden := slices.Clone(m.secrets)
 	switch person {
 	case &m.eva:
 		hidden = append(hidden, ofNorth...)
@@ -381,12 +431,14 @@ var loud = strings.Fields(`
 // another part of the test looks at. A new route is tried by itself when it is about a
 // connection, a model, a card or a dashboard. Any other fails the test until it is here.
 var quiet = strings.Fields(`
-	/api/v1/ai/conversations/{conversation} /api/v1/ai/reviews/{conversation} /api/v1/exports/{ulid} /api/v1/exports/{ulid}/file
+	/api/v1/ai/conversations/{conversation} /api/v1/ai/reviews/{conversation} /api/v1/ai/studies/{ulid} /api/v1/ai/studies/{ulid}/file
+	/api/v1/exports/{ulid} /api/v1/exports/{ulid}/file
 	/api/v1/widgets/{widget}/closed-reports /api/v1/widgets/{widget}/closed-reports/{report}/file
 
 	/api/v1/auth/saml/{connection}/login /api/v1/auth/saml/{connection}/metadata
 	/api/v1/auth/social/{provider}/callback /api/v1/auth/social/{provider}/redirect /api/v1/invitations/{token}
 	/api/v1/me/llm-keys/{provider}/models /api/v1/mcp/tokens/{id}/logs /api/v1/organizations/current/api-keys/{id}/opened
+	/api/v1/organizations/current/api-keys/{id}/usage /api/v1/webhooks/{ulid} /api/v1/webhooks/{ulid}/deliveries
 	/api/v1/organizations/members/{userUlid}/attributes /api/v1/organizations/members/{userUlid}/second-factor
 	/api/v1/organizations/members/{userUlid}/sessions
 	/api/v1/collections/{ulid} /api/v1/collections/{ulid}/access /api/v1/customers/{ulid} /api/v1/governance/verifications/{type}/{ulid}
@@ -477,8 +529,11 @@ func (m *market) fill(uri string) []string {
 		if at < 0 {
 			continue
 		}
-		var filled []string
+		filled := []string{}
 		for _, value := range values {
+			if value == "" { // this market has none
+				continue
+			}
 			address := uri[:at] + toFill.ReplaceAllString(uri[at:at+strings.Index(uri[at:], "}")+1], value) + uri[at+strings.Index(uri[at:], "}")+1:]
 			address = strings.ReplaceAll(address, "{version}", "1")
 			for _, filter := range []string{"where", "paper", "spots"} {
@@ -546,7 +601,12 @@ func (m *market) reads(t *testing.T) {
 			m.check(t, "a click", person, body)
 		}
 	}
-	queries := m.queries()
+	m.everywhere(t, m.queries(), loud)
+}
+
+// everywhere asks each one with every route that reads.
+func (m *market) everywhere(t *testing.T, queries map[string][]string, loud []string) {
+	t.Helper()
 	heard := map[string]bool{}
 	eachRoute(t, "/api/v1/", func(name, _, _ string) {
 		uri, isRead := strings.CutPrefix(name, "GET ")
@@ -554,7 +614,7 @@ func (m *market) reads(t *testing.T) {
 			return
 		}
 		addresses := m.fill(uri)
-		if addresses == nil || strings.Contains(addresses[0], "{") {
+		if addresses == nil || len(addresses) > 0 && strings.Contains(addresses[0], "{") {
 			t.Errorf("%s is a new way to read: say in the test how, or that it has nothing of the customers", uri)
 		}
 		asked, isAsked := queries[uri]
@@ -569,7 +629,14 @@ func (m *market) reads(t *testing.T) {
 					if person == &m.ana && answer.Status >= 400 && !slices.Contains(refusing, uri) && !strings.Contains(query, "column=") && !strings.HasPrefix(query, "field=") {
 						t.Errorf("%s?%s answers %d to an owner: %s", address, query, answer.Status, answer.Body)
 					}
-					if m.check(t, address+"?"+query, person, unpacked(t, answer)) {
+					body := unpacked(t, answer)
+					if answer.Status >= 400 {
+						// The error of a name that is not there repeats what was asked, and says nothing else.
+						for _, values := range parsed(t, query) {
+							body = strings.ReplaceAll(body, values[0], "")
+						}
+					}
+					if m.check(t, address+"?"+query, person, body) {
 						heard[uri] = true
 					}
 				}
@@ -581,6 +648,16 @@ func (m *market) reads(t *testing.T) {
 			t.Errorf("%s says nothing that is hidden from anybody, so the test proves nothing about it", uri)
 		}
 	}
+}
+
+func parsed(t *testing.T, query string) url.Values {
+	t.Helper()
+	values, err := url.ParseQuery(query)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return values
 }
 
 // unpacked is the text of an answer, even of the files inside a ZIP.
@@ -620,6 +697,7 @@ var writes = strings.Fields(`
 	POST /api/v1/demo/reset POST /api/v1/demo/sessions
 	PUT /api/v1/ai/settings PUT /api/v1/ai/conversations/{conversation}/messages/{message}/rating
 	POST /api/v1/ai/org-keys/{provider}/test POST /api/v1/me/llm-keys/{provider}/test
+	POST /api/v1/ai/studies POST /api/v1/ai/studies/{ulid}/start POST /api/v1/ai/studies/{ulid}/stop
 	PUT /api/v1/ai/org-keys/{provider} PUT /api/v1/me/llm-keys/{provider} POST /api/v1/mcp/tokens PATCH /api/v1/mcp/tokens/{id}
 	PUT /api/v1/mcp/config POST /api/v1/mcp/authorization
 	POST /api/v1/me/passkeys POST /api/v1/me/passkeys/question PUT /api/v1/me/password POST /api/v1/me/second-factor
@@ -631,6 +709,8 @@ var writes = strings.Fields(`
 	POST /api/v1/organizations/current/invitations/{ulid}/resend PUT /api/v1/organizations/current/sign-in-rules
 	POST /api/v1/organizations/members PATCH /api/v1/organizations/members/{userUlid}
 	PUT /api/v1/organizations/members/{userUlid}/attributes PUT /api/v1/organizations/members/{userUlid}/operational-monitoring
+	POST /api/v1/webhooks PATCH /api/v1/webhooks/{ulid} POST /api/v1/webhooks/{ulid}/secret POST /api/v1/webhooks/{ulid}/test
+	POST /api/v1/webhooks/{ulid}/deliveries/{delivery}/resend
 	POST /api/v1/organizations/switch PUT /api/v1/sso/connection POST /api/v1/sso/connection/keypair
 	POST /api/v1/sso/connection/metadata POST /api/v1/sso/connection/test POST /api/v1/sso/scim/tokens
 
@@ -765,6 +845,7 @@ func (m *market) questions(t *testing.T) {
 			"connection": m.connection, "hours": 24, "dataSourceName": "Mine", "accounts": []any{map[string]any{"name": "Mine", "options": linkedTable}},
 		}},
 		inquiry{"PATCH /api/v1/connectors/accounts/{account}", read, map[string]any{"hours": 12}},
+		inquiry{"POST /api/v1/connectors/accounts/{account}/dashboard", read + "/dashboard", nil},
 		inquiry{"POST /api/v1/connectors/accounts/{account}/sync", read + "/sync", nil},
 		inquiry{"POST /api/v1/connectors/accounts/{account}/redo", read + "/redo", map[string]any{"from": "2026-01-01", "to": "2026-01-02"}},
 		inquiry{"POST /api/v1/connectors/accounts/{account}/cancel", read + "/cancel", nil},
@@ -1094,6 +1175,37 @@ func (m *market) assistant(t *testing.T) {
 		contains(t, review, `"render_widget"`)
 		m.check(t, "a conversation that an administrator reads", &m.eva, review)
 		m.check(t, "a conversation that an administrator reads", &m.leo, review)
+		m.researches(t, person)
+	}
+}
+
+// researches looks at what a model that works by itself is given, and at what it leaves.
+func (m *market) researches(t *testing.T, person *tests.Person) {
+	as, before := m.client.WithToken(person.Token), len(m.model.asked)
+	m.model.will(calling(using{"g1", "get_dataset", map[string]any{"datasetUlid": m.dataset}}), planning("Who buys?"))
+	planned := worked(t, as, map[string]any{"question": "Who buys?"})
+	m.model.will(calling(
+		using{"d1", "draw_chart", map[string]any{"widget": m.cards["open"]}},
+		using{"d2", "draw_chart", map[string]any{"widget": m.cards["persons"]}},
+		using{"d3", "draw_chart", map[string]any{"widget": m.cards["closed"]}},
+		using{"d4", "draw_chart", map[string]any{"dataset": m.dataset, "kind": "model", "spec": tableOf("person", "revenue")}},
+		using{"d5", "draw_chart", map[string]any{"widget": m.cards["styled"]}},
+	), calling(
+		using{"k1", "save_finding", map[string]any{"chart": "c1", "title": "All of it", "text": "It is here.", "score": 5, "why": "It answers."}},
+	), saying("Enough."), reporting("It is here.", 1))
+	as.PostJSON(studied+"/"+planned.ULID+"/start", map[string]any{"plan": planned.Plan}).AssertOK()
+	body := as.Get(studied + "/" + planned.ULID).AssertOK().Body
+	if done := studyOf(t, body); len(done.Found) != 1 {
+		t.Fatalf("%s found %s", person.User.Name, body)
+	}
+	m.check(t, "a research", person, body)
+	given := strings.Join(m.model.asked[before:], "")
+	if tells := m.check(t, "what a research is given", person, given); person == &m.ana && !tells {
+		t.Error("the research of Ana was given nothing of the customers")
+	}
+	// Its colors name a column, and a page keeps all of a chart.
+	if drew := strings.Contains(given, `"name\":\"styled`); drew != (person == &m.ana) {
+		t.Errorf("%s drew the card with a hidden column in its colors: %t", person.User.Name, drew)
 	}
 }
 

@@ -47,6 +47,20 @@ beforeEach(() => {
   useBuilderStore.getState().init({ kind: 'sql', dataSourceUlid: 'source' });
 });
 
+vi.mock('../../queries', () => ({
+  useWidgets: ({ search }: { search?: string }) => ({
+    data: {
+      widgets: [
+        { ulid: 'c1', name: 'Vendas do ano' },
+        { ulid: 'c2', name: 'Meta do ano' },
+      ].filter(({ name }) => name.includes(search ?? '')),
+    },
+  }),
+  useWidget: (ulid?: string) => ({
+    data: ulid === 'c2' ? { ulid, name: 'Meta do ano' } : undefined,
+  }),
+}));
+
 describe('preferences that the server draws with', () => {
   it('writes a rule that the server takes', async () => {
     const user = open('table');
@@ -93,6 +107,24 @@ describe('preferences that the server draws with', () => {
     expect(style().goals).toEqual([{ value: 100, label: 'Meta' }]);
     await user.selectOptions(screen.getByLabelText('De onde vem a meta'), 'Alvo');
     expect(JSON.parse(JSON.stringify(style().goals))).toEqual([{ col: 'target', label: 'Meta' }]);
+  });
+
+  it('takes the number of another card, once somebody chose it', async () => {
+    const user = open('bars');
+    await user.click(screen.getByText('Metas'));
+    await user.click(screen.getByRole('button', { name: 'Adicionar meta' }));
+    await user.selectOptions(
+      screen.getByLabelText('De onde vem a meta'),
+      'O número de outro cartão',
+    );
+    expect(style().goals).toEqual([{ value: 100, label: 'Meta' }]);
+    await user.type(screen.getByLabelText('Procurar cartão'), 'Meta');
+    await user.selectOptions(await screen.findByLabelText('Cartão'), 'Meta do ano');
+    expect(JSON.parse(JSON.stringify(style().goals))).toEqual([{ card: 'c2', label: 'Meta' }]);
+    expect(screen.getByLabelText('Cartão')).toHaveValue('c2');
+    expect(screen.queryByLabelText('Valor da meta')).not.toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('De onde vem a meta'), 'Um número fixo');
+    expect(JSON.parse(JSON.stringify(style().goals))).toEqual([{ value: 0, label: 'Meta' }]);
   });
 
   it('takes a goal of the organization, for the number that it is of', async () => {
