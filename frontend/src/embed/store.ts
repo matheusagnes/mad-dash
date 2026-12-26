@@ -10,13 +10,14 @@
 // Filter changes re-render ONLY the cells whose resolved params actually
 // changed (paramsKey comparison — the embed's cache-key analogue).
 import { create } from 'zustand';
-import type { HostFilterValues, HostInit } from '@/shared/bridge/protocol';
+import type { HostFilterValues, HostHooks, HostInit } from '@/shared/bridge/protocol';
 import type { OutboundInput } from '@/shared/bridge/protocol';
 import type { Asked, Choices, Figures } from '@/shared/filters/filters';
 import { carried, type ColumnSummary, isPart, type Reading, wholeOf } from '@/shared/table/reading';
 import { type FileInTheMaking, makePdf } from '@/shared/export/follow';
 import type { LiveShown } from '@/shared/layout/LiveCard';
 import type { Block, ThemeConfig } from '@/shared/blocks/types';
+import type { Point } from '@/shared/points/points';
 import { setFormats } from '@/shared/formats';
 import { applyPalette } from '@/shared/blocks/palette';
 import { figureParams, lastOnly, type Told } from '@/shared/notes/figures';
@@ -62,11 +63,18 @@ interface EmbedState {
   figures?: Figures;
   fullscreenId: string | null;
   error: { code: string; message: string } | null;
+  /** What the page asked to do in place of this. It counts only with a token that says so. */
+  hooks: HostHooks;
 
   /** Site is the origin of the page that shows the iframe, when it is not ours. */
   applyInit(msg: HostInit, site?: string): void;
   applyTheme(theme: ThemeConfig): void;
   applyToken(token: string): void;
+  applyHooks(hooks: HostHooks): void;
+  /** Tells the page what was clicked. True when the card has nothing else to do. */
+  tellClick(widgetUlid: string, point: Point): boolean;
+  /** Tells the page where a link goes, when it is the one that opens them. */
+  tellLink(url: string): boolean;
   loadDashboard(): Promise<void>;
   renderCell(widgetUlid: string): Promise<void>;
   /** Brings the numbers in the texts, for the filters as they are. */
@@ -118,6 +126,13 @@ export function bindBridge(send: (msg: OutboundInput) => void): void {
 /** Test seam: swap the API instance (store.test.ts binds a fake). */
 export function bindApi(instance: EmbedApi | null): void {
   api = instance;
+}
+
+const NOTHING: HostHooks = {};
+
+/** What the page does in place of this, which is nothing without the token for it. */
+export function hooksOf({ dashboard, hooks }: Pick<EmbedState, 'dashboard' | 'hooks'>): HostHooks {
+  return dashboard?.can?.includes('hooks') ? hooks : NOTHING;
 }
 
 /** A value as the controls of the page write it. */
@@ -209,6 +224,7 @@ export const useEmbedStore = create<EmbedState>((set, get) => {
     filterValues: {},
     fullscreenId: null,
     error: null,
+    hooks: {},
 
     applyInit(msg, site) {
       sessionEpoch += 1;
@@ -229,8 +245,13 @@ export const useEmbedStore = create<EmbedState>((set, get) => {
         dashboardUlid,
         token: session.token ?? null,
         locale: msg.locale ?? get().locale,
+        hooks: msg.hooks ?? {},
       });
-      api = new EmbedApi(apiBase, () => useEmbedStore.getState().token);
+      api = new EmbedApi(
+        apiBase,
+        () => useEmbedStore.getState().token,
+        () => useEmbedStore.getState().locale,
+      );
       if (msg.theme) get().applyTheme(msg.theme);
     },
 
@@ -254,6 +275,32 @@ export const useEmbedStore = create<EmbedState>((set, get) => {
         applyPalette(dashboard?.look?.palette ?? dashboard?.palette, 1);
         root.style.removeProperty('--c-1');
       }
+    },
+
+    applyHooks(hooks) {
+      set({ hooks });
+    },
+
+    tellClick(widgetUlid, { at, label }) {
+      const { clicks } = hooksOf(get());
+      if (!clicks) return false;
+      const { '#': metric, ...places } = at;
+      emit({
+        type: 'embed:click',
+        card: { ulid: widgetUlid, name: get().cells[widgetUlid]?.name ?? '' },
+        label,
+        values: Object.keys(places)
+          .sort((one, other) => Number(one.slice(1)) - Number(other.slice(1)))
+          .map((place) => places[place] ?? null),
+        ...(typeof metric === 'string' ? { metric } : {}),
+      });
+      return clicks === 'only';
+    },
+
+    tellLink(url) {
+      if (hooksOf(get()).links !== true) return false;
+      emit({ type: 'embed:navigate', target: { url } });
+      return true;
     },
 
     applyToken(token) {

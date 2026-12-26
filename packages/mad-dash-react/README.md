@@ -108,7 +108,7 @@ mount  ──▶  <iframe src="{baseUrl}/embed.html?host={your origin}">     ←
               │
    iframe ──▶ { v:1, type:'embed:ready', capabilities }
               │
-     SDK  ──▶ { v:1, type:'host:init', session:{apiBase, dashboardUlid, token, ttl}, theme, locale, filters }
+     SDK  ──▶ { v:1, type:'host:init', session:{apiBase, dashboardUlid, token, ttl}, theme, locale, filters, hooks }
               │
    iframe ──▶ GET {apiBase}/…  with  Authorization: Bearer <token>
               │
@@ -121,12 +121,13 @@ After the handshake the SDK keeps the session alive:
 |---|---|
 | `theme` prop changed | `host:theme` |
 | `filters` prop changed | `host:filters` |
+| `hooks` prop changed | `host:hooks` |
 | 80% of the token ttl elapsed | `host:token` |
 | iframe reported `embed:error` code `token.expired` | `host:token` (immediate recovery) |
 | `dashboard` or `params` prop changed | `host:init` (re-mints, reloads in place) |
 
-And listens for `embed:loaded`, `embed:resize` (auto-height), `embed:error`, `embed:filter` and
-`embed:navigate`.
+And listens for `embed:loaded`, `embed:resize` (auto-height), `embed:error`, `embed:filter`,
+`embed:navigate` and `embed:click`.
 
 The ttl is taken from your provider's `expiresIn` / `ttl` / `expiresAt`, and
 falls back to reading the JWT's own `exp` claim — so scheduling works even if
@@ -141,13 +142,15 @@ you only return a raw token string.
 | `token` | `string \| (ctx) => Promise<string \| TokenResult>` | — | **Required.** A minted embed JWT, or a provider called for every mint. A provider is strongly preferred — it is the only form that can be rotated. |
 | `params` | `Record<string, string>` | — | Locked parameters for this viewer. Passed to the token provider so they are minted **into** the token; changing them re-mints and re-initializes. |
 | `filters` | `Record<string, unknown>` | — | Values for the filters of the dashboard that the token allows (`allow`). Changing them does not load the iframe again. A key that leaves, or is `null`, goes back to what was published. A refused key comes back as `filter.refused`. |
+| `hooks` | `{ clicks?: 'also' \| 'only', links?: boolean, noData?: { image?, text? } }` | — | What your page does in place of the iframe. The token has to be made with `can: ['hooks']`. |
 | `theme` | `{ mode?: 'light' \| 'dark', accent?: string }` | — | Pushed on init, re-pushed live on change. |
 | `locale` | `string` | — | `'en'`, `'pt-BR'`, `'es'` or `'fr'`. Init-time only. |
 | `onReady` | `() => void` | — | Fired once the iframe booted and the handshake was answered. |
 | `onLoad` | `(dashboard: { name }) => void` | — | The dashboard is on the screen. |
 | `onError` | `(e: {code, message}) => void` | — | `embed:error` payloads plus SDK-side failures (`sdk.*`). |
 | `onFilterChange` | `(filters) => void` | — | `embed:filter` — filters currently applied inside the embed. |
-| `onNavigate` | `(target) => void` | — | `embed:navigate` — a drill-down wants another dashboard. You decide. |
+| `onNavigate` | `(target) => void` | — | `embed:navigate` — a drill-down wants another dashboard, or a link was clicked with `hooks.links`. You decide. |
+| `onClick` | `(point: { card, label, values, metric? }) => void` | — | Somebody clicked on a point, with `hooks.clicks`. |
 | `autoResize` | `boolean` | `true` | Follow `embed:resize` and size the iframe to its content. |
 | `minHeight` | `number` | `480` | Height before the first resize, and the floor after. |
 | `className` / `style` | — | — | Applied to the iframe. `style` wins over the defaults. |
@@ -175,6 +178,35 @@ verbatim from the embed.
 Wraps your minting call into a stable, caching provider. It keeps a token until
 80% of its lifetime has elapsed, re-mints when the dashboard or params change,
 and coalesces concurrent calls into a single request. Failures are never cached.
+
+## Testing your page
+
+jsdom does not load the iframe. `@mad-dash/react/testing` puts an element in its place, asks your
+page for a token as the real one does, and lets the test say what happens inside:
+
+```tsx
+import { MadDashTestProvider, mockMadDash } from '@mad-dash/react/testing';
+
+const madDash = mockMadDash();
+render(
+  <MadDashTestProvider mock={madDash}>
+    <Report />
+  </MadDashTestProvider>,
+);
+
+const embed = await madDash.loaded('01J8…'); // the page gave it a token
+expect(embed.props.params).toEqual({ customer_id: '42' });
+act(() => embed.click({ label: 'SP', values: ['SP'] }));
+act(() => embed.fail('token.expired'));
+```
+
+`embed` also has `filter(filters)` and `navigate(target)`. `madDash.embeds()` has all the ones on the
+page.
+
+## Next.js
+
+The package says by itself that it runs in the browser, so a server component may render
+`<MadDashDashboard>` when its props are plain values. See [the guide](../../docs/nextjs-embed.md).
 
 ## Security notes
 

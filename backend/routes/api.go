@@ -23,6 +23,7 @@ import (
 	"app/handlers/datasets"
 	"app/handlers/datasources"
 	"app/handlers/demo"
+	"app/handlers/dictionary"
 	"app/handlers/downloads"
 	"app/handlers/exports"
 	"app/handlers/formulas"
@@ -767,6 +768,10 @@ func inside(route *routing.Router) {
 		settings.Post("/current/themes/check", appearance.CheckTheme).Name("themes.check")
 		settings.Put("/current/themes/{theme}", appearance.UpdateTheme).Name("themes.update")
 		settings.Delete("/current/themes/{theme}", appearance.DestroyTheme).Name("themes.destroy")
+		// They have the words of every dashboard, and values of the data.
+		admin.Get("/current/translations", dictionary.Index).Name("translations.index")
+		admin.Get("/current/translations/{locale}", dictionary.Show).Name("translations.show")
+		admin.Put("/current/translations/{locale}", dictionary.Update).Name("translations.update")
 		people.Get("/current/sign-ins", members.IndexSignIns).Name("sign-ins")
 		people.Get("/current/mail", notifications.ShowMail).Name("mail.show")
 		people.Put("/current/mail", notifications.UpdateMail).Name("mail.update")

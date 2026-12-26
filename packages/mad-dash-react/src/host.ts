@@ -13,7 +13,9 @@ import {
   PROTOCOL_VERSION,
   TOKEN_EXPIRED_CODE,
   parseInbound,
+  type MadDashClick,
   type MadDashFilters,
+  type MadDashHooks,
   type MadDashTheme,
   type OutboundInput,
   type OutboundMessage,
@@ -33,6 +35,7 @@ export interface HostOptions {
   theme?: MadDashTheme;
   locale?: string;
   filters?: MadDashFilters;
+  hooks?: MadDashHooks;
   onReady?: () => void;
   onLoad?: (loaded: { name: string }) => void;
   onError?: (error: MadDashError) => void;
@@ -42,6 +45,7 @@ export interface HostOptions {
     url?: string;
     params?: Record<string, unknown>;
   }) => void;
+  onClick?: (point: MadDashClick) => void;
   onHeight?: (height: number) => void;
 }
 
@@ -119,12 +123,18 @@ export class EmbedHost {
     if (options.theme && textOf(before.theme) !== textOf(options.theme)) {
       this.post({ type: 'host:theme', theme: options.theme });
     }
+    if (textOf(before.hooks) !== textOf(options.hooks)) {
+      this.post({ type: 'host:hooks', hooks: options.hooks ?? {} });
+    }
     if (textOf(before.filters) !== textOf(options.filters)) {
       // One that is no longer said goes back to what was published.
       const gone = Object.keys(before.filters ?? {}).map((key) => [key, null]);
       this.post({
         type: 'host:filters',
-        filters: { ...(Object.fromEntries(gone) as MadDashFilters), ...options.filters },
+        filters: {
+          ...(Object.fromEntries(gone) as MadDashFilters),
+          ...options.filters,
+        },
       });
     }
     if (typeof options.token === 'string' && before.token !== options.token) void this.rotate();
@@ -140,7 +150,10 @@ export class EmbedHost {
   private await(): void {
     this.forget();
     if (!originOf(this.options.baseUrl)) {
-      this.report('sdk.invalid_base_url', `baseUrl is not an absolute URL: ${this.options.baseUrl}`);
+      this.report(
+        'sdk.invalid_base_url',
+        `baseUrl is not an absolute URL: ${this.options.baseUrl}`,
+      );
       return;
     }
     this.answer = setTimeout(
@@ -172,7 +185,8 @@ export class EmbedHost {
     clearTimeout(this.refresh);
     const { token: provider, dashboard, params } = this.options;
     try {
-      const made = typeof provider === 'function' ? await provider({ dashboard, params }) : provider;
+      const made =
+        typeof provider === 'function' ? await provider({ dashboard, params }) : provider;
       if (asked !== this.asked) return false;
       if (!made || (typeof made !== 'string' && !made.token)) {
         throw new Error('Token provider returned no token');
@@ -186,7 +200,10 @@ export class EmbedHost {
       return true;
     } catch (error) {
       if (asked === this.asked) {
-        this.report(code, error instanceof Error ? error.message : 'Failed to obtain an embed token');
+        this.report(
+          code,
+          error instanceof Error ? error.message : 'Failed to obtain an embed token',
+        );
       }
       return false;
     }
@@ -194,7 +211,7 @@ export class EmbedHost {
 
   private init(): Promise<boolean> {
     return this.mint('sdk.token_failed', (token, ttl) => {
-      const { baseUrl, dashboard, theme, locale, filters } = this.options;
+      const { baseUrl, dashboard, theme, locale, filters, hooks } = this.options;
       this.post({
         type: 'host:init',
         session: {
@@ -207,6 +224,7 @@ export class EmbedHost {
         ...(theme ? { theme } : {}),
         ...(locale ? { locale } : {}),
         ...(filters ? { filters } : {}),
+        ...(hooks ? { hooks } : {}),
       });
     });
   }
@@ -254,6 +272,16 @@ export class EmbedHost {
       case 'embed:navigate':
         this.options.onNavigate?.(message.target);
         break;
+      case 'embed:click': {
+        const { card, label, values, metric } = message;
+        this.options.onClick?.({
+          card,
+          label,
+          values,
+          ...(metric ? { metric } : {}),
+        });
+        break;
+      }
     }
   };
 }

@@ -392,6 +392,8 @@ export interface EmbedTokenSummary {
   /** Whether this token may use the embedded assistant. */
   ai?: boolean;
   downloads?: boolean;
+  /** What else it was given. */
+  can?: EmbedAbility[];
 }
 
 /** POST /dashboards/{ulid}/embed-token body. */
@@ -417,7 +419,12 @@ export interface EmbedTokenPayload {
   downloads?: boolean;
   /** Show the goals of the organization in the charts. */
   goals?: boolean;
+  /** What else it lets the viewer or the page do. Nothing unless asked for. */
+  can?: EmbedAbility[];
 }
+
+export const EMBED_ABILITIES = ['drill', 'explore', 'hooks', 'translations'] as const;
+export type EmbedAbility = (typeof EMBED_ABILITIES)[number];
 
 export interface EmbedTokenCreated {
   token: string;

@@ -247,8 +247,9 @@ type Meta struct {
 	Warnings    []string `json:"warnings"`
 	*Joins
 	*Prepared
-	Table  *Read   `json:"table,omitzero"`
-	Points *Points `json:"points,omitzero"`
+	Table  *Read    `json:"table,omitzero"`
+	Points *Points  `json:"points,omitzero"`
+	Ask    *Askable `json:"ask,omitzero"`
 }
 
 // Prepared is about a table that answered in place of the data source.
@@ -348,6 +349,11 @@ type drawer struct {
 	isOther, over bool
 	listed        bool // the rows behind a number, one by one
 	isGuess       bool // the map inside of the place that was clicked may not be about the answer
+
+	// trusted: the credential of a visitor opens the model of this card, for all of the locks
+	// choose its rows. Of locks, by which fields.
+	trusted bool
+	locks   []string
 }
 
 // Draw asks the data source and draws the answer. A preview shows few rows and is never
@@ -389,6 +395,7 @@ func (c *Card) Draw(ctx context.Context, request *Request) (*Drawing, error) {
 		d.witness(ctx)
 	}
 	if request.Points {
+		drawing.Meta.Ask = d.askable()
 		drawing.Meta.Points, err = d.opened(ctx)
 	}
 
@@ -454,7 +461,7 @@ func (c *Card) drawer(ctx context.Context, request *Request) (*drawer, error) {
 	clock := sources.Clock(ctx)
 	d.options.Now, d.options.Timezone, d.options.Week = clock.Now, clock.Timezone, clock.Week
 	if c.Kind == widget.SQL {
-		if request.Table != nil && request.Table.Path != nil {
+		if request.Table != nil && (request.Table.Path != nil || request.Table.Ask != nil) {
 			return nil, noPoint()
 		}
 
@@ -486,6 +493,7 @@ func (c *Card) drawer(ctx context.Context, request *Request) (*drawer, error) {
 		return nil, err
 	}
 
+	d.trust()
 	if err := d.follow(ctx); err != nil {
 		return nil, err
 	}

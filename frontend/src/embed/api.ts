@@ -46,9 +46,22 @@ export class EmbedApi {
   private readonly apiBase: string;
   private readonly getToken: () => string | null;
 
-  constructor(apiBase: string, getToken: () => string | null) {
+  private readonly getLocale: () => string | null;
+
+  constructor(
+    apiBase: string,
+    getToken: () => string | null,
+    getLocale: () => string | null = () => null,
+  ) {
     this.apiBase = apiBase.replace(/\/+$/, '');
     this.getToken = getToken;
+    this.getLocale = getLocale;
+  }
+
+  /** The language that the page chose, for what the organization wrote in it. */
+  private speak(search: URLSearchParams): void {
+    const locale = this.getLocale();
+    if (locale) search.set('locale', locale);
   }
 
   private get<T>(path: string): Promise<Envelope<T>> {
@@ -132,10 +145,17 @@ export class EmbedApi {
    * chunk at all (see EmbedApp's lazy import).
    */
   async getDashboard(ulid: string, host?: string): Promise<EmbedDashboard> {
+    const search = new URLSearchParams(host ? { host } : {});
+    this.speak(search);
     const { data, meta } = await this.get<EmbedDashboard>(
-      `/dashboards/${encodeURIComponent(ulid)}${host ? `?host=${encodeURIComponent(host)}` : ''}`,
+      `/dashboards/${encodeURIComponent(ulid)}?${search}`,
     );
-    return { ...data, aiEnabled: meta?.ai === true, downloads: meta?.downloads === true };
+    return {
+      ...data,
+      aiEnabled: meta?.ai === true,
+      downloads: meta?.downloads === true,
+      can: Array.isArray(meta?.can) ? (meta.can as string[]) : [],
+    };
   }
 
   /**
@@ -173,6 +193,7 @@ export class EmbedApi {
   /** The options of a filter that are read from the data, for the values of the others. */
   async choices(dashboard: string, key: string, asked: Asked): Promise<Choices> {
     const search = new URLSearchParams(askedParams(asked));
+    this.speak(search);
     return choicesFrom(
       await this.get<{ values: unknown[] }>(
         `/dashboards/${encodeURIComponent(dashboard)}/filters/${encodeURIComponent(key)}/options?${search}`,
@@ -211,6 +232,7 @@ export class EmbedApi {
     reading: Reading,
   ): URLSearchParams {
     const search = new URLSearchParams();
+    this.speak(search);
     if (Object.keys(params).length) search.set('params', JSON.stringify(params));
     if (Object.keys(filters).length) search.set('filters', JSON.stringify(filters));
     // Even empty: it asks for the first page of a table, and not for all that fits.

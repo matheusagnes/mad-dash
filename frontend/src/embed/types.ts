@@ -11,6 +11,7 @@
 import type { Formats } from '@/shared/formats';
 import type { TableMeta } from '@/shared/table/reading';
 import type { CardStyle } from '@/shared/blocks/card-style';
+import type { Askable } from '@/shared/points/AskPanel';
 import type { Block, TableBlock } from '@/shared/blocks/types';
 import type { Place } from '@/shared/filters/places';
 import type { AssistantFace, Brand, Look } from '@/shared/look';
@@ -165,6 +166,8 @@ export interface EmbedDashboard {
   aiEnabled?: boolean;
   /** Whether this token lets results leave in a file (`meta.downloads`). */
   downloads?: boolean;
+  /** What else this token was given (`meta.can`). */
+  can?: string[];
 }
 
 export interface EmbedRenderMeta {
@@ -173,6 +176,8 @@ export interface EmbedRenderMeta {
   /** The page of a table, and what may be asked of its columns. */
   table?: TableMeta;
   execMs?: number;
+  /** What the visitor may ask in place of what the card does. */
+  ask?: Askable;
   [key: string]: unknown;
 }
 

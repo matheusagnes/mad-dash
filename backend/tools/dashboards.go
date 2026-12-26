@@ -224,11 +224,13 @@ var sharing = []Tool{{
 		{Name: "downloads", Type: boolean, Description: "Whether who sees it may download the results. On by default, unless this person may not download."},
 		showsGoals,
 		{Name: "theme", Type: text, Description: "The name of a saved theme, in place of the one of the dashboard."},
+		{Name: "can", Type: list, Description: "What else the viewer or the page may do, only when the person asks for it: drill (the whole menu of a click), " +
+			"explore (ask the model of a card something else), hooks (the page hears the clicks and opens the links), translations (texts in the language of the page)."},
 	},
 	run: func(c *call) (any, error) {
 		given, err := c.send(c, request{
 			handler: dashboards.StoreToken, limits: []web.Middleware{access.ThrottleQueries{}},
-			path: at(c.text("dashboardUlid")), body: c.outside("ttl", "subject", "params", "allow", "downloads", "goals", "theme"),
+			path: at(c.text("dashboardUlid")), body: c.outside("ttl", "subject", "params", "allow", "downloads", "goals", "theme", "can"),
 		})
 
 		return given.Data, err

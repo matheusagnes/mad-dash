@@ -50,7 +50,7 @@ var elsewhere = append([]models.AuditAction{
 	models.SentAction, models.ConversationRead, models.AgentActed,
 	models.LakeAdded, models.LakeEdited, models.LakeRemoved, models.LakeLetIn, models.LakeTurnedAway, models.LakePersonGone,
 	models.LakePlanned, models.LakePlanLetIn, models.LakePlanDropped,
-	models.TemplateChosen, models.TemplateApplied,
+	models.TemplateChosen, models.TemplateApplied, models.TranslationsChanged,
 	models.ContentApplied, models.ContentProposed, models.RepositoryChanged, models.SourceReplaced, models.MailChanged,
 }, aboutCustomers...)
 
@@ -534,7 +534,7 @@ var (
 	PUT /api/v1/sso/connection POST /api/v1/sso/connection/keypair POST /api/v1/sso/scim/tokens DELETE /api/v1/sso/scim/tokens/{id}
 	POST /api/v1/customers PATCH /api/v1/customers/{ulid} DELETE /api/v1/customers/{ulid} PUT /api/v1/customers/{ulid}/team
 	POST /api/v1/customers/{ulid}/archive POST /api/v1/customers/{ulid}/reopen POST /api/v1/customers/{ulid}/resume
-	PUT /api/v1/customers/overview/indicators
+	PUT /api/v1/customers/overview/indicators PUT /api/v1/organizations/current/translations/{locale}
 	POST /api/v1/customers/{ulid}/people DELETE /api/v1/customers/{ulid}/people/{userUlid}
 	PUT /api/v1/templates/{ulid} POST /api/v1/templates/{ulid}/copies
 	PUT /api/v1/collections/{ulid}/access PUT /api/v1/datasources/{ulid}/access

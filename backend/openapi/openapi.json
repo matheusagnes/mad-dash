@@ -542,6 +542,75 @@
         ],
         "type": "object"
       },
+      "AskField": {
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "label",
+          "type"
+        ],
+        "type": "object"
+      },
+      "Askable": {
+        "properties": {
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/AskField"
+            },
+            "type": "array"
+          },
+          "metrics": {
+            "items": {
+              "$ref": "#/components/schemas/Number"
+            },
+            "type": "array"
+          },
+          "now": {
+            "$ref": "#/components/schemas/AskedNow"
+          }
+        },
+        "required": [
+          "fields",
+          "metrics",
+          "now"
+        ],
+        "type": "object"
+      },
+      "AskedNow": {
+        "properties": {
+          "by": {
+            "items": {
+              "$ref": "#/components/schemas/Dimension"
+            },
+            "type": "array"
+          },
+          "metrics": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "by",
+          "metrics",
+          "type"
+        ],
+        "type": "object"
+      },
       "AssistantMessage": {
         "properties": {
           "content": {
@@ -3986,6 +4055,12 @@
             "type": "boolean"
           },
           "allow": {},
+          "can": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "createdAt": {
             "type": [
               "string",
@@ -4049,6 +4124,7 @@
         "required": [
           "ai",
           "allow",
+          "can",
           "createdAt",
           "dashboard",
           "downloads",
@@ -4939,6 +5015,36 @@
           "resourceUlid",
           "state",
           "ulid"
+        ],
+        "type": "object"
+      },
+      "DictionaryEntry": {
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "text"
+        ],
+        "type": "object"
+      },
+      "DictionaryLanguage": {
+        "properties": {
+          "locale": {
+            "type": "string"
+          },
+          "texts": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "locale",
+          "texts"
         ],
         "type": "object"
       },
@@ -7995,6 +8101,16 @@
       },
       "Meta": {
         "properties": {
+          "ask": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Askable"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "cache": {
             "type": "string"
           },
@@ -19826,6 +19942,18 @@
                       "type": "string"
                     },
                     "maxItems": 20,
+                    "type": "array"
+                  },
+                  "can": {
+                    "items": {
+                      "enum": [
+                        "drill",
+                        "explore",
+                        "hooks",
+                        "translations"
+                      ],
+                      "type": "string"
+                    },
                     "type": "array"
                   },
                   "customerUlid": {
@@ -32819,6 +32947,171 @@
         "x-scope": "organization:write"
       }
     },
+    "/api/v1/organizations/current/translations": {
+      "get": {
+        "description": "Index lists the languages that have something written.",
+        "operationId": "organizationsTranslationsIndex",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/DictionaryLanguage"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "List: organizations, translations",
+        "tags": [
+          "organizations"
+        ],
+        "x-role": "admin",
+        "x-scope": "organization:read"
+      }
+    },
+    "/api/v1/organizations/current/translations/{locale}": {
+      "get": {
+        "operationId": "organizationsTranslationsShow",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "locale",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/DictionaryEntry"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Read: organizations, translations",
+        "tags": [
+          "organizations"
+        ],
+        "x-role": "admin",
+        "x-scope": "organization:read"
+      },
+      "put": {
+        "description": "Update writes all the texts of a language at once. An empty list takes the language out.",
+        "operationId": "organizationsTranslationsUpdate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "locale",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "texts": {}
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/DictionaryEntry"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Change: organizations, translations",
+        "tags": [
+          "organizations"
+        ],
+        "x-role": "admin",
+        "x-scope": "organization:write"
+      }
+    },
     "/api/v1/organizations/members": {
       "get": {
         "operationId": "organizationsMembersIndex",
@@ -38409,6 +38702,16 @@
                     },
                     "meta": {
                       "properties": {
+                        "ask": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/components/schemas/Askable"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "cache": {
                           "type": "string"
                         },

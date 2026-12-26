@@ -2998,6 +2998,7 @@
       "metadata": "Metadatos",
       "content-as-code": "Contenido como código",
       "embed": "Integrar en tu producto",
+      "translations": "Traducciones",
       "api-keys": "Claves de API",
       "webhooks": "Webhooks",
       "mcp": "Agentes de IA (MCP)",
@@ -5092,7 +5093,18 @@
       "downloads": "Quien lo ve puede descargar",
       "downloadsHint": "Hoja de cálculo y CSV de lo que está en pantalla. Si está desactivado, los botones desaparecen y la API lo rechaza.",
       "noDownloads": "sin descargas",
-      "readsOthers": "Los valores bloqueados no filtran las otras fuentes que estas tarjetas unen o leen: {{cards}}. Comprueba que no aparezca ninguna fila de otro cliente, o une también por el cliente."
+      "readsOthers": "Los valores bloqueados no filtran las otras fuentes que estas tarjetas unen o leen: {{cards}}. Comprueba que no aparezca ninguna fila de otro cliente, o une también por el cliente.",
+      "can": {
+        "title": "Qué más puede hacer la página",
+        "drill": "Detallar cualquier punto",
+        "drillHint": "Un clic abre los registros, otros grupos y la comparación con el resto, también donde el autor no lo permitió. Solo en las tarjetas cuyas filas eligen los valores fijados.",
+        "explore": "Hacer otra pregunta",
+        "exploreHint": "Quien ve elige otros números, grupos y condiciones del mismo modelo. Solo en las tarjetas cuyas filas eligen los valores fijados.",
+        "hooks": "Avisar a la página de los clics y enlaces",
+        "hooksHint": "Su página recibe cada clic, abre los enlaces y elige qué mostrar en tarjetas sin datos.",
+        "translations": "Mostrar las traducciones",
+        "translationsHint": "Los textos salen en el idioma de la página, como se escribieron en Configuración › Traducciones."
+      }
     },
     "drill": {
       "trail": "Ruta de drill-down",
@@ -7990,6 +8002,7 @@
       "theme_created": "Creó un tema",
       "theme_changed": "Cambió un tema",
       "theme_deleted": "Eliminó un tema",
+      "translations_changed": "Cambió las traducciones del contenido",
       "lake_table_added": "Empezó a copiar una tabla al lake",
       "lake_table_changed": "Cambió lo que se copia al lake",
       "lake_table_removed": "Dejó de copiar una tabla al lake",
@@ -10052,6 +10065,27 @@
       "more_other": "{{count}} cuentas más",
       "nothing": "Ningún servicio tiene este nombre."
     }
+  },
+  "translations": {
+    "title": "Traducciones del contenido",
+    "hint": "Cómo aparecen en otro idioma los nombres de paneles, tarjetas, filtros y valores en los paneles incorporados en una página. El token tiene que permitirlo. En el estudio, en enlaces públicos y en PDF el texto queda como se escribió.",
+    "failed": "No se pudieron leer las traducciones.",
+    "language": "Código del idioma",
+    "open": "Abrir idioma",
+    "fromDashboard": "Traer los textos de un panel",
+    "chooseDashboard": "Elija un panel",
+    "bring": "Traer textos",
+    "empty": "Todavía no hay textos en este idioma. Traiga los de un panel o escriba uno abajo.",
+    "translationOf": "Traducción de {{text}}",
+    "remove": "Quitar {{text}}",
+    "newText": "Texto como está en el panel, o un valor de los datos",
+    "add": "Agregar",
+    "fromSheet": "Pegar desde una hoja de cálculo",
+    "sheetHint": "Dos columnas: el texto original y su traducción.",
+    "saved": "Traducciones guardadas.",
+    "notSaved": "No se pudieron guardar las traducciones.",
+    "missing_one": "{{count}} texto sin traducción no se guardará y aparece como se escribió.",
+    "missing_other": "{{count}} textos sin traducción no se guardarán y aparecen como se escribieron."
   },
   "documents": {
     "subtitle": "Modo de edición: escriba y ponga gráficos, tablas y números en medio del texto",
