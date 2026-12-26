@@ -43,6 +43,12 @@
       },
       "AccessGroupSummary": {
         "properties": {
+          "abilities": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "agentTools": {
             "items": {
               "type": "string"
@@ -87,6 +93,7 @@
           }
         },
         "required": [
+          "abilities",
           "agentTools",
           "assistantMonthly",
           "description",
@@ -126,6 +133,12 @@
       },
       "AccountsOrganization": {
         "properties": {
+          "abilities": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "brand": {
             "anyOf": [
               {
@@ -156,6 +169,9 @@
           },
           "external": {
             "type": "boolean"
+          },
+          "formats": {
+            "$ref": "#/components/schemas/Formats"
           },
           "locale": {
             "type": [
@@ -198,6 +214,7 @@
           }
         },
         "required": [
+          "abilities",
           "createdAt",
           "current",
           "downloads",
@@ -5462,6 +5479,9 @@
               "null"
             ]
           },
+          "first": {
+            "type": "integer"
+          },
           "kind": {
             "type": "string"
           },
@@ -5528,6 +5548,23 @@
             "type": "string"
           },
           "unit": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "Formats": {
+        "properties": {
+          "dates": {
+            "type": "string"
+          },
+          "firstWeekday": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "numbers": {
             "type": "string"
           }
         },
@@ -5958,6 +5995,9 @@
           "email": {
             "type": "string"
           },
+          "manages": {
+            "type": "boolean"
+          },
           "name": {
             "type": "string"
           },
@@ -5973,6 +6013,7 @@
         },
         "required": [
           "email",
+          "manages",
           "name",
           "permission",
           "ulid"
@@ -6039,6 +6080,9 @@
           "email": {
             "type": "string"
           },
+          "manages": {
+            "type": "boolean"
+          },
           "name": {
             "type": "string"
           },
@@ -6048,6 +6092,7 @@
         },
         "required": [
           "email",
+          "manages",
           "name",
           "ulid"
         ],
@@ -7434,13 +7479,22 @@
           "labelCol": {
             "type": "string"
           },
+          "latCol": {
+            "type": "string"
+          },
           "levels": {
             "items": {
               "type": "string"
             },
             "type": "array"
           },
+          "lngCol": {
+            "type": "string"
+          },
           "maxCol": {
+            "type": "string"
+          },
+          "postalCol": {
             "type": "string"
           },
           "rightCol": {
@@ -8943,6 +8997,9 @@
               "null"
             ]
           },
+          "formats": {
+            "$ref": "#/components/schemas/Formats"
+          },
           "locale": {
             "type": [
               "string",
@@ -9785,6 +9842,32 @@
         ],
         "type": "object"
       },
+      "RegionMapSummary": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "places": {
+            "type": "integer"
+          },
+          "ulid": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "places",
+          "ulid",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
       "Report": {
         "properties": {
           "latencyMs": {
@@ -10188,6 +10271,9 @@
           "email": {
             "type": "string"
           },
+          "manages": {
+            "type": "boolean"
+          },
           "name": {
             "type": "string"
           },
@@ -10201,6 +10287,7 @@
         "required": [
           "active",
           "email",
+          "manages",
           "name",
           "role",
           "ulid"
@@ -10407,6 +10494,19 @@
       },
       "SQLSnippetSummary": {
         "properties": {
+          "canEdit": {
+            "type": "boolean"
+          },
+          "collection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SnippetFolder"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "createdAt": {
             "type": [
               "string",
@@ -10437,6 +10537,8 @@
           }
         },
         "required": [
+          "canEdit",
+          "collection",
           "createdAt",
           "description",
           "name",
@@ -10771,6 +10873,21 @@
           "skippedAt",
           "startedAt",
           "steps"
+        ],
+        "type": "object"
+      },
+      "SnippetFolder": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "ulid": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "ulid"
         ],
         "type": "object"
       },
@@ -11465,6 +11582,9 @@
           },
           "caption": {
             "type": "string"
+          },
+          "cells": {
+            "type": "integer"
           },
           "centerLabel": {
             "type": "string"
@@ -13664,12 +13784,6 @@
                   },
                   "filters": {},
                   "locale": {
-                    "enum": [
-                      "pt-BR",
-                      "en",
-                      "es",
-                      null
-                    ],
                     "type": [
                       "string",
                       "null"
@@ -14081,7 +14195,8 @@
                     "enum": [
                       "pt-BR",
                       "en",
-                      "es"
+                      "es",
+                      "fr"
                     ],
                     "type": "string"
                   },
@@ -14270,7 +14385,8 @@
                     "enum": [
                       "pt-BR",
                       "en",
-                      "es"
+                      "es",
+                      "fr"
                     ],
                     "type": "string"
                   },
@@ -18840,12 +18956,6 @@
                 "properties": {
                   "filters": {},
                   "locale": {
-                    "enum": [
-                      "pt-BR",
-                      "en",
-                      "es",
-                      null
-                    ],
                     "type": [
                       "string",
                       "null"
@@ -21541,6 +21651,59 @@
         ],
         "x-role": "editor",
         "x-scope": "sources:write"
+      }
+    },
+    "/api/v1/datasources/identity": {
+      "get": {
+        "description": "ShowIdentity says which servers the organization may enter with the identity that the cloud gives to this one.",
+        "operationId": "datasourcesIdentity",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "hosts": {
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "required": [
+                        "hosts"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Datasources, identity",
+        "tags": [
+          "datasources"
+        ],
+        "x-role": "admin",
+        "x-scope": "sources:read"
       }
     },
     "/api/v1/datasources/{ulid}": {
@@ -24291,6 +24454,7 @@
                       "pt-BR",
                       "en",
                       "es",
+                      "fr",
                       null
                     ],
                     "type": [
@@ -27640,7 +27804,7 @@
         "tags": [
           "metadata"
         ],
-        "x-role": "admin",
+        "x-role": "editor",
         "x-scope": "sources:write"
       },
       "get": {
@@ -27888,7 +28052,7 @@
         "tags": [
           "metadata"
         ],
-        "x-role": "admin",
+        "x-role": "editor",
         "x-scope": "sources:write"
       }
     },
@@ -27968,7 +28132,7 @@
         "tags": [
           "metadata"
         ],
-        "x-role": "admin",
+        "x-role": "editor",
         "x-scope": "sources:read"
       }
     },
@@ -28019,7 +28183,7 @@
         "tags": [
           "metadata"
         ],
-        "x-role": "admin",
+        "x-role": "editor",
         "x-scope": "sources:write"
       },
       "get": {
@@ -28090,7 +28254,7 @@
         "tags": [
           "metadata"
         ],
-        "x-role": "admin",
+        "x-role": "editor",
         "x-scope": "sources:read"
       }
     },
@@ -28207,7 +28371,7 @@
         "tags": [
           "metadata"
         ],
-        "x-role": "admin",
+        "x-role": "editor",
         "x-scope": "sources:read"
       }
     },
@@ -28685,7 +28849,8 @@
                     "enum": [
                       "pt-BR",
                       "en",
-                      "es"
+                      "es",
+                      "fr"
                     ],
                     "type": "string"
                   }
@@ -29401,6 +29566,48 @@
             "application/json": {
               "schema": {
                 "properties": {
+                  "formats": {
+                    "$ref": "#/components/schemas/Formats",
+                    "properties": {
+                      "dates": {
+                        "enum": [
+                          "dmy",
+                          "mdy",
+                          "ymd",
+                          "dmy-dots",
+                          null
+                        ],
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "firstWeekday": {
+                        "maximum": 6,
+                        "minimum": 0,
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      },
+                      "numbers": {
+                        "enum": [
+                          "point",
+                          "comma",
+                          "space",
+                          null
+                        ],
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "type": [
+                      "object",
+                      "null"
+                    ]
+                  },
                   "homeDashboardUlid": {
                     "maxLength": 26,
                     "type": [
@@ -29413,6 +29620,7 @@
                       "pt-BR",
                       "en",
                       "es",
+                      "fr",
                       null
                     ],
                     "type": [
@@ -31281,6 +31489,219 @@
         "x-scope": "models:read"
       }
     },
+    "/api/v1/regions": {
+      "get": {
+        "operationId": "regionsIndex",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/RegionMapSummary"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "List: regions",
+        "tags": [
+          "regions"
+        ],
+        "x-role": "editor"
+      },
+      "post": {
+        "operationId": "regionsStore",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "maxLength": 5242880,
+                    "type": "string"
+                  },
+                  "name": {
+                    "maxLength": 80,
+                    "type": "string"
+                  },
+                  "property": {
+                    "maxLength": 200,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "property",
+                  "file"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/RegionMapSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Create: regions",
+        "tags": [
+          "regions"
+        ],
+        "x-role": "editor"
+      }
+    },
+    "/api/v1/regions/{ulid}": {
+      "delete": {
+        "description": "Destroy leaves the cards of the map without it, until it comes back from the trash.",
+        "operationId": "regionsDestroy",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Delete: regions",
+        "tags": [
+          "regions"
+        ],
+        "x-role": "editor"
+      },
+      "patch": {
+        "operationId": "regionsUpdate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "name": {
+                    "maxLength": 80,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/RegionMapSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Change: regions",
+        "tags": [
+          "regions"
+        ],
+        "x-role": "editor"
+      }
+    },
     "/api/v1/search": {
       "get": {
         "description": "Index looks in what the member may know of. Nothing in an answer tells that there is more.",
@@ -31566,6 +31987,7 @@
     },
     "/api/v1/snippets": {
       "get": {
+        "description": "Index leaves out what is in a folder that the member may not see.",
         "operationId": "snippetsIndex",
         "responses": {
           "200": {
@@ -34247,7 +34669,7 @@
     },
     "/api/v1/usage/summary": {
       "get": {
-        "description": "ShowUsage tells administrators what people looked at in the last days, which are the ones of UTC.",
+        "description": "ShowUsage tells what people looked at in the last days, which are the ones of UTC.",
         "operationId": "usageSummary",
         "parameters": [
           {
@@ -35245,12 +35667,6 @@
                     "type": "string"
                   },
                   "locale": {
-                    "enum": [
-                      "pt-BR",
-                      "en",
-                      "es",
-                      null
-                    ],
                     "type": [
                       "string",
                       "null"
@@ -35361,12 +35777,6 @@
                     "type": "string"
                   },
                   "locale": {
-                    "enum": [
-                      "pt-BR",
-                      "en",
-                      "es",
-                      null
-                    ],
                     "type": [
                       "string",
                       "null"
@@ -35474,12 +35884,6 @@
                     "type": "string"
                   },
                   "locale": {
-                    "enum": [
-                      "pt-BR",
-                      "en",
-                      "es",
-                      null
-                    ],
                     "type": [
                       "string",
                       "null"
@@ -35783,12 +36187,6 @@
                     "type": "string"
                   },
                   "locale": {
-                    "enum": [
-                      "pt-BR",
-                      "en",
-                      "es",
-                      null
-                    ],
                     "type": [
                       "string",
                       "null"
