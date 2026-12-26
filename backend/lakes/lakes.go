@@ -58,7 +58,7 @@ func Tables(ctx context.Context, may *permissions.Permissions) (*model.Builder[m
 	if err != nil {
 		return nil, err
 	}
-	query := tenant.Query[models.LakeTable](ctx)
+	query := tenant.Query[models.LakeTable](ctx).WhereEq("generated", false)
 	if !allowed {
 		return query.WhereNull("id"), nil
 	}

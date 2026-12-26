@@ -155,6 +155,40 @@ published stays. Give the key back in `APP_PREVIOUS_KEYS`. If it is lost for goo
 connections: a new connection to the same database begins without the erasures, and each person has to be
 erased again there.
 
+## Tables made of others
+
+**Data › Generated tables** keeps tables that are made of a query over the others: joined, cleaned or summed up
+once, for as many dashboards as you want. Write a `SELECT`, or open the SQL of a question in **Explore** and
+choose **Save as a table**: that one follows the model when it changes.
+
+- Each column of the result has a name of its own, and the query has no `:parameters`, because nobody is there to
+  fill them in.
+- **All of the table** makes every row again. **Only what changed** needs a column with a date or a number that only
+  grows, and the ones that tell a row apart. It reads from the last change on, and as much before it as you say, to
+  catch what arrived late; a row with the same key takes the place of the old one. What is gone from the result
+  stays until somebody makes all of it again. When the query or its model changes, all of it is made again by itself.
+- The new rows are published all at once. While it works, and when it fails, everybody reads the ones from before.
+- One time may bring as many rows as a copy (`MD_LAKE_MAX_ROWS`), and the query may take as long as the one of a file
+  (`MD_EXPORT_TIMEOUT_S`). Over that it fails, and never publishes a part.
+- A table may be made of other generated ones, but not of itself. One that others are made of is not deleted. An
+  organization makes one at a time, in the order in which they were asked for.
+- They count in the space of the organization, and in how many tables a lake may have.
+
+**Who may make them** is a permission of its own, besides the role: administrators have it, and lend it to
+editors through a [group](access-groups.md). They also need to be able to edit the data source of the lake and to see
+every table in it.
+
+**Who sees one** is only who sees everything that it is made of. The connections that its rows came from are kept
+with the table: whoever does not see one of them does not see the table, in any way of asking, and it only goes
+out in a dashboard of a [customer](#customers) when all of it is of that customer. The same is true when the rules
+for the rows of one of the connections were made later: from then on, the table is only for administrators.
+
+**Personal data** is followed. A column that comes from one with personal data as it is, whatever the query calls it,
+does not exist for a language model either. When a column stops being copied, and when a person is
+[erased](#erasing-a-person), the generated tables with rows of that connection are emptied first and made again, so
+they have no data for some minutes. Taking a table out of the lake does **not** take away what was made of it: delete
+that too.
+
 ## Assistants and agents
 
 The assistant of the studio and the programs that connect through [MCP](mcp.md) look at the copies, ask
@@ -174,6 +208,8 @@ with at most 10 of them at a time.
   with `SELECT *`, and not in a condition. The engine takes it away from the question. A mask or a code is
   there, as for everybody. This is also so in researches and for the assistant of the visitors of a dashboard: a card
   that shows such a column has no answer for them.
+- With the permission to make them, an agent can also make a [generated table](#tables-made-of-others) and make it
+  again. It cannot change its query nor delete it. The chat asks a person first.
 - Everything that comes from a database, names included, goes to the model marked as data that is not to be
   obeyed, with at most 200 characters of each text.
 

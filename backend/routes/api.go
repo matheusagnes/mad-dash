@@ -61,6 +61,7 @@ import (
 	"app/handlers/studies"
 	"app/handlers/templates"
 	"app/handlers/timelines"
+	"app/handlers/transforms"
 	"app/handlers/trash"
 	"app/handlers/uploads"
 	"app/handlers/versions"
@@ -319,6 +320,18 @@ func connections(route *routing.Router) {
 		people.Get("/erasures", lakes.Erasures).Name("erasures.index")
 		people.Post("/erasures", lakes.Erase).Name("erasures.store")
 		people.Post("/erasures/{ulid}/again", lakes.EraseAgain).Name("erasures.again")
+	})
+	route.Middleware(access.Ability{Of: models.TransformsAbility}).Prefix("/transforms").Name("transforms.").Group(func(route *routing.Router) {
+		asking := route.Middleware(access.ThrottleQueries{})
+		route.Get("/", transforms.Index).Name("index")
+		route.Get("/limits", transforms.Limits).Name("limits")
+		asking.Post("/", transforms.Store).Name("store")
+		route.Get("/{ulid}", transforms.Show).Name("show")
+		asking.Put("/{ulid}", transforms.Update).Name("update")
+		route.Delete("/{ulid}", transforms.Destroy).Name("destroy")
+		route.Get("/{ulid}/runs", transforms.Runs).Name("runs.index")
+		route.Post("/{ulid}/runs", transforms.Start).Name("runs.store")
+		route.Post("/{ulid}/runs/{run}/cancel", transforms.Cancel).Name("runs.cancel")
 	})
 	route.Prefix("/datasets").Name("datasets.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Role{Minimum: models.Editor})

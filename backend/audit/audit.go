@@ -149,6 +149,7 @@ const (
 	Customer   = "customer"
 	LakeTable  = "lake_table"
 	LakePlan   = "lake_plan"
+	Transform  = "transform"
 	Home       = "organization"
 	Study      = "study"
 	Snippet    = "snippet"
@@ -166,6 +167,8 @@ func OfCustomer(c *models.Customer) Subject     { return Subject{Customer, c.ULI
 func OfTheme(t *models.Theme) Subject           { return Subject{Theme, t.ULID, t.Name} }
 func OfLakeTable(t *models.LakeTable) Subject   { return Subject{LakeTable, t.ULID, t.Label} }
 func OfLakePlan(p *models.LakePlan) Subject     { return Subject{LakePlan, p.ULID, p.Choice.V.Label} }
+
+func OfTransform(t *models.Transform) Subject { return Subject{Transform, t.ULID, t.Label} }
 
 func OfOrganization(ctx context.Context) Subject {
 	home := tenant.Organization(ctx)

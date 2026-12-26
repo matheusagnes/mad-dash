@@ -504,6 +504,34 @@ export const router = createBrowserRouter([
                 }),
               },
               {
+                path: '/transforms',
+                lazy: async () => ({
+                  Component: (await import('@/features/transforms/pages/TransformsPage'))
+                    .TransformsPage,
+                }),
+              },
+              {
+                path: '/transforms/new',
+                lazy: async () => ({
+                  Component: (await import('@/features/transforms/pages/TransformFormPage'))
+                    .NewTransformPage,
+                }),
+              },
+              {
+                path: '/transforms/:ulid',
+                lazy: async () => ({
+                  Component: (await import('@/features/transforms/pages/TransformPage'))
+                    .TransformPage,
+                }),
+              },
+              {
+                path: '/transforms/:ulid/edit',
+                lazy: async () => ({
+                  Component: (await import('@/features/transforms/pages/TransformFormPage'))
+                    .EditTransformPage,
+                }),
+              },
+              {
                 path: '/widgets/new',
                 lazy: async () => ({
                   Component: (await import('@/app/pages/widgets')).WidgetNewPage,

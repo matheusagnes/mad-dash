@@ -156,6 +156,18 @@ const (
 	LakePlanOver                  = "lake.plan_over"
 	LakePlanChanged               = "lake.plan_changed"
 
+	TransformInvalid = "transform.invalid"
+	TransformRunning = "transform.running"
+	TransformInUse   = "transform.in_use" // another one is made of it
+
+	// Why the table of a transform was not made. The others are the ones of the query.
+	TransformNoSource      = "transform.no_source"      // it is in the trash, or its rows are not for everybody
+	TransformTooManyRows   = "transform.too_many_rows"  // for one time
+	TransformColumnMissing = "transform.column_missing" // the key or the date of change is not in the answer
+	TransformColumnMark    = "transform.column_mark"    // what tells the new rows is not a date nor a whole number
+	TransformColumnType    = "transform.column_type"    // of a kind that is not kept
+	TransformNoSpace       = "transform.no_space"
+
 	// Why a copy to the lake failed.
 	LakeNoSource          = "lake.no_source"      // it is in the trash, or its rows may not be copied
 	LakeSourceChanged     = "lake.source_changed" // the table, its key or its date of change is gone

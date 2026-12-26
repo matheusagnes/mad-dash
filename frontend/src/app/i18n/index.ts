@@ -63,6 +63,8 @@ void i18n
       'connections',
       // Copies of whole tables: /lake and its assistant.
       'lake',
+      // The tables of it that are made of a query.
+      'transforms',
       // The accounts of other services that are read on a schedule.
       'connectors',
       'models',
