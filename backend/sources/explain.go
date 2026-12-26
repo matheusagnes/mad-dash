@@ -64,6 +64,8 @@ func kind(err error) answer {
 	switch reason {
 	case transport.AnswerTooLarge:
 		failed.message, failed.hint = "The answer is too large to show. Ask for fewer columns or rows.", string(reason)
+	case transport.TooManyDocuments:
+		failed.message, failed.hint = "The question reads more documents of MongoDB than this server allows.", string(reason)
 	case transport.UnknownColumn, transport.PermissionDenied, transport.SyntaxError:
 		failed.hint = string(reason)
 	}

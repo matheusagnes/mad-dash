@@ -143,7 +143,9 @@
       "fkLabel": "Colonne affichée",
       "fkLabelPlaceholder": "nom",
       "fkLabelFor": "Colonne affichée pour {{column}}",
-      "fkHint": "Si vide, la colonne de libellé de la table cible est utilisée. Sans aucun libellé, l’identifiant est affiché."
+      "fkHint": "Si vide, la colonne de libellé de la table cible est utilisée. Sans aucun libellé, l’identifiant est affiché.",
+      "readAs": "Lire comme",
+      "readAsFor": "Lire {{column}} comme"
     },
     "preview": {
       "title": "Aperçu en direct",
@@ -264,7 +266,7 @@
         "sampleDone": "Votre tableau de bord d’exemple est prêt.",
         "sampleAlready": "Ouverture de votre tableau de bord d’exemple.",
         "sampleFailed": "Impossible de charger les données d’exemple.",
-        "csv": "Importer une feuille CSV ou XLSX"
+        "csv": "Importer un classeur : Excel, ODS ou CSV"
       },
       "dashboard": {
         "title": "Créez votre premier tableau de bord",
@@ -2057,6 +2059,23 @@
     }
   },
   "connections": {
+    "tables": {
+      "section": "Tables : lesquelles afficher et quand mettre la liste à jour",
+      "tablesOnly": "Afficher seulement celles-ci",
+      "tablesOnlyExample": "ventes_*\nclients",
+      "tablesExcept": "Masquer celles-ci",
+      "tablesExceptExample": "*_tmp\nlog_*",
+      "hint": "Un nom par ligne. L’astérisque (*) remplace n’importe quel texte. Vide, toutes sont affichées. C’est pour l’ordre, pas pour la protection : qui écrit du SQL lit encore les tables masquées.",
+      "when": "Quand relire la liste des tables",
+      "manualHint": "Sans heure fixe : la liste est lue quand quelqu’un ouvre la connexion, une fois par jour au plus, ou quand on demande de la mettre à jour."
+    },
+    "connectionString": {
+      "label": "Coller la chaîne de connexion",
+      "hint": "Facultatif. Elle remplit les champs ci-dessous puis disparaît : la chaîne n’est ni conservée ni envoyée.",
+      "fill": "Remplir",
+      "filled": "Les champs sont remplis. Vérifiez-les avant d’enregistrer.",
+      "unknown": "Cette chaîne n’a pas pu être comprise. Remplissez les champs ci-dessous."
+    },
     "title": "Connexions",
     "subtitle": "Bases de données connectées à votre organisation",
     "new": "Nouvelle connexion",
@@ -2066,8 +2085,8 @@
       "description": "Transformez un tableur en table interrogeable. Le fichier est placé dans la base « Uploads » de votre organisation.",
       "dropzone": "Déposez le fichier ici ou choisissez-le ci-dessous",
       "choose": "Choisir un fichier",
-      "fileLabel": "Fichier CSV ou XLSX",
-      "limits": "CSV ou XLSX jusqu’à 10 MB, 200 000 lignes et 200 colonnes.",
+      "fileLabel": "Fichier du classeur",
+      "limits": "Excel (.xlsx ou .xls), ODS ou CSV jusqu’à 10 Mo, 200 000 lignes et 200 colonnes.",
       "tooBig": "Fichier de plus de 10 MB. Divisez-le ou utilisez une connexion.",
       "tableLabel": "Nom de la table",
       "tableHint": "Lettres minuscules, chiffres et _ (40 caractères maximum).",
@@ -2109,7 +2128,9 @@
       "formulas_one": "{{count}} formule : le résultat enregistré dans Excel sera importé. La formule n’est pas recalculée.",
       "formulas_other": "{{count}} formules : les résultats enregistrés dans Excel seront importés. Les formules ne sont pas recalculées.",
       "reasons": {
-        "invalid_file": "Impossible de lire le fichier. Utilisez un fichier CSV en UTF-8 ou XLSX valide.",
+        "invalid_file": "Le fichier n’a pas pu être lu. Utilisez un classeur Excel ou LibreOffice, ou un CSV en UTF-8.",
+        "password": "Le classeur a un mot de passe. Enregistrez-le sans mot de passe et renvoyez-le.",
+        "old_version": "Ce classeur date d’avant Excel 97. Ouvrez-le dans un programme actuel et enregistrez-le en .xlsx.",
         "empty": "La feuille de calcul est vide.",
         "sheet_missing": "La feuille sélectionnée n’existe plus. Choisissez-en une autre.",
         "too_many_sheets": "Le classeur compte plus de 100 feuilles.",
@@ -2190,7 +2211,20 @@
       "sslKey": "Clé privée du client",
       "nameType": "Type de nom",
       "firebirdPath": "Chemin ou alias de la base",
-      "charset": "Jeu de caractères"
+      "charset": "Jeu de caractères",
+      "addressType": "Type d’adresse",
+      "authDatabase": "Base de l’utilisateur",
+      "catalog": "Catalogue",
+      "region": "Région AWS",
+      "workgroup": "Groupe de travail",
+      "results": "Dossier S3 des résultats",
+      "accessKey": "ID de la clé d’accès",
+      "secretKey": "Clé d’accès secrète",
+      "workspace": "Adresse de l’espace de travail",
+      "sqlWarehouse": "ID du SQL warehouse",
+      "clientId": "ID client",
+      "token": "Jeton ou secret",
+      "tls": "Utiliser TLS"
     },
     "test": "Tester la connexion",
     "testing": "Test en cours…",
@@ -2212,6 +2246,13 @@
       "snowflake": "Snowflake",
       "oracle": "Oracle",
       "firebird": "Firebird",
+      "redshift": "Amazon Redshift",
+      "trino": "Trino / Starburst",
+      "athena": "Amazon Athena",
+      "databricks": "Databricks",
+      "spark": "Apache Spark",
+      "mongodb": "MongoDB",
+      "motherduck": "MotherDuck",
       "lake": "Lake"
     },
     "status": {
@@ -2279,11 +2320,26 @@
       "oracleService": "Service (service name)",
       "oracleSid": "SID",
       "nameTypeHint": "Les bases anciennes utilisent souvent un SID.",
+      "postgresSchemaHint": "Facultatif. Vide, c’est le schéma par défaut de l’utilisateur, souvent public.",
       "oracleSchemaHint": "À qui appartiennent les tables. Vide, c’est le schéma de l’utilisateur lui-même.",
       "firebirdPathHint": "Le fichier tel que le serveur Firebird le voit, ou son alias dans databases.conf (aliases.conf en 2.5).",
       "firebirdRoleHint": "Seulement si les droits de lecture viennent d’un rôle (ROLE). Vide, aucun.",
       "charsetAuto": "Automatique",
-      "charsetHint": "Automatique le demande à la base. Choisissez Windows-1252 si les accents sont remplacés par d’autres caractères."
+      "charsetHint": "Automatique le demande à la base. Choisissez Windows-1252 si les accents sont remplacés par d’autres caractères.",
+      "addressServer": "Un seul serveur",
+      "addressTypeHint": "Choisissez mongodb+srv si l’adresse que vous avez reçue commence ainsi, comme dans MongoDB Atlas.",
+      "authDatabaseHint": "La base où l’utilisateur a été créé. Vide, c’est admin.",
+      "trinoSchemaHint": "Là où se trouvent les tables. Vide, c’est le schéma nommé default.",
+      "trinoOptionsHint": "Trino et Starburst répondent en HTTP et ne reçoivent un mot de passe qu’avec HTTPS. Ne le désactivez que dans un réseau de confiance, pour un utilisateur sans mot de passe.",
+      "workgroupHint": "Il limite la quantité de données que chaque requête lit. Vide, c’est primary.",
+      "resultsHint": "Nécessaire seulement si le groupe de travail n’en a pas.",
+      "athenaHint": "Athena facture les données que chaque requête lit. Fixez une limite par requête dans le groupe de travail. mad-dash n’envoie que des requêtes de lecture.",
+      "sqlWarehouseHint": "Il est dans les détails de connexion du warehouse, à la fin du chemin HTTP.",
+      "clientIdHint": "Seulement pour un principal de service. Vide, le jeton est celui d’une personne.",
+      "databricksHint": "Il faut Unity Catalog et un SQL warehouse, qui démarre quand quelqu’un interroge. mad-dash n’envoie que des requêtes de lecture.",
+      "motherduckHint": "MotherDuck n’a pas de session en lecture seule. mad-dash annule ce qu’une requête écrit et n’envoie que des SELECT, mais préférez le jeton d’un utilisateur qui ne fait que lire.",
+      "motherduckTokenHint": "Dans Settings › Access Tokens, dans MotherDuck.",
+      "sparkOptionsHint": "Sans TLS, l’utilisateur et le mot de passe traversent le réseau sans protection. À n’utiliser que dans un réseau de confiance ou par un tunnel SSH."
     },
     "validation": {
       "nameRequired": "Saisissez un nom",
@@ -2308,7 +2364,13 @@
       "ssl_key_misplaced": "Il y a une clé privée dans le champ d’un certificat. Elle a son propre champ, où elle n’est plus jamais affichée.",
       "ssl_key_missing": "Indiquez la clé privée du certificat.",
       "ssl_key_password": "Cette clé a un mot de passe. Retirez-le de la clé et envoyez-la à nouveau.",
-      "ssl_pair": "Le certificat client et cette clé ne forment pas une paire au format PEM."
+      "ssl_pair": "Le certificat client et cette clé ne forment pas une paire au format PEM.",
+      "regionRequired": "Saisissez la région",
+      "accessKeyRequired": "Saisissez l’ID de la clé d’accès",
+      "secretRequired": "Saisissez la clé d’accès secrète",
+      "workspaceRequired": "Saisissez l’adresse de l’espace de travail",
+      "warehouseRequired": "Saisissez l’ID du SQL warehouse",
+      "tokenRequired": "Saisissez le jeton"
     },
     "testHint": "Exécute DNS, TCP, la négociation et une requête simple sur la base.",
     "testSteps": {
@@ -3519,6 +3581,33 @@
       "conditionsHint": "Toutes les conditions doivent être vraies.",
       "submitCreate": "Créer le segment",
       "submitSave": "Enregistrer le segment"
+    },
+    "readings": {
+      "title": "Comment lire les valeurs de cette colonne",
+      "for": "Comment lire {{name}}",
+      "open": "JSON : ouvrir en champs…",
+      "notRead": "Non lues : {{some}} des {{all}} premières valeurs, comme {{example}}. Elles restent vides. S’il y en a beaucoup, essayez une autre lecture.",
+      "epoch": "secondes depuis 1970",
+      "epoch_ms": "millisecondes depuis 1970",
+      "iso": "2026-12-31",
+      "dmy": "31/12/2026",
+      "mdy": "12/31/2026",
+      "ymd": "20261231",
+      "decimal_point": "1234.56",
+      "decimal_comma": "1.234,56"
+    },
+    "documents": {
+      "title": "Champs dans {{name}}",
+      "description": "Choisissez ce qui se trouve dans le JSON de cette colonne. Chaque choix devient un champ du modèle.",
+      "reading": "Lecture de quelques valeurs de la colonne…",
+      "saveFirst": "Enregistrez le modèle pour voir les champs disponibles, ou écrivez le chemin de l’un d’eux.",
+      "empty": "Aucun champ trouvé dans les valeurs lues. Écrivez le chemin de l’un d’eux, si vous le connaissez.",
+      "path": "Chemin du champ",
+      "type": "Type du champ",
+      "pathHint": "Pour un champ qui n’est pas dans la liste. Un point sépare les niveaux.",
+      "pathWrong": "Écrivez les noms séparés par un point, comme adresse.ville. 6 niveaux au plus.",
+      "add": "Ajouter les champs",
+      "fields": "Champs dans le JSON"
     }
   },
   "builder": {
@@ -5197,8 +5286,13 @@
     "export": {
       "too_many": "Trois fichiers sont déjà en cours de création. Attendez qu’un se termine, ou annulez-en un.",
       "too_large": "C’est trop volumineux pour un PDF. Utilisez des filtres, ou exportez les tableaux en Excel ou CSV.",
+      "too_wide": "Ce tableau a plus de colonnes que ce type de fichier ne peut en avoir. Choisissez Excel ou CSV.",
       "no_pdf": "Cette installation ne peut pas créer de fichiers PDF : le programme Typst manque sur le serveur. Choisissez un autre format, ou demandez à la personne qui gère l’installation.",
-      "outdated": "Ce que vous pouvez voir a changé depuis la création de ce fichier. Exportez-le de nouveau."
+      "outdated": "Ce que vous pouvez voir a changé depuis la création de ce fichier. Exportez-le de nouveau.",
+      "empty": "Aucune ligne pour créer le document. Changez les filtres.",
+      "no_converter": "Cette installation ne crée pas de PDF à partir de documents Word. Demandez le fichier Word, ou demandez le convertisseur à qui gère le serveur.",
+      "converter_failed": "Le PDF du document n’a pas pu être créé. Demandez le fichier Word.",
+      "template": "Le modèle demande des colonnes que ce tableau n’a pas ou que vous ne pouvez pas voir. La personne qui modifie le tableau peut le corriger."
     },
     "version": {
       "breaks": "Quelque chose utilise ce que cette version n’a pas.",
@@ -5354,7 +5448,8 @@
       "unknown_column": "Une colonne de la requête n’existe pas. Vérifiez les noms.",
       "permission_denied": "L’utilisateur de la connexion n’a pas le droit de lire l’une des tables.",
       "syntax_error": "La base de données n’a pas compris le SQL. Vérifiez son écriture.",
-      "answer_too_large": "La réponse est trop volumineuse. Demandez moins de colonnes ou de lignes."
+      "answer_too_large": "La réponse est trop volumineuse. Demandez moins de colonnes ou de lignes.",
+      "too_many_documents": "La question lit plus de documents de MongoDB que ce serveur ne le permet. Lisez une vue avec moins de documents, ou demandez à qui gère le serveur d’augmenter la limite."
     }
   },
   "assistant": {
@@ -6229,6 +6324,7 @@
       "permission_denied": "Accès refusé",
       "syntax_error": "Erreur de syntaxe",
       "answer_too_large": "Réponse trop volumineuse",
+      "too_many_documents": "Trop de documents",
       "timeout": "Délai dépassé"
     },
     "detail": {
@@ -6493,7 +6589,104 @@
     "readerSource": "Source pour les lecteurs (facultatif)",
     "readerSourceExample": "Ex. : ventes de l’ERP de l’entreprise",
     "readerNotesHint": "Les définitions générées et cette source apparaîtront dans les analyses, y compris les intégrations et les liens publics quand vous les partagez. Vérifiez les textes ci-dessous avant de créer.",
-    "readerSourceMissing": "Pas encore indiquée par l’auteur"
+    "readerSourceMissing": "Pas encore indiquée par l’auteur",
+    "invoicing": {
+      "title": "Facturation",
+      "summary": "Factures émises, montant facturé et meilleurs clients.",
+      "grain": "Utilisez une ligne par facture émise. Pour exclure les annulées, réglez le filtre de statut.",
+      "date": "Date d’émission",
+      "value": "Montant de la facture",
+      "group": "Client, produit ou catégorie",
+      "definition": "Factures = nombre de lignes. Montant facturé = somme de la colonne de montant. Montant moyen = moyenne par facture. Facturé ne veut pas dire encaissé, et les taxes et retours ne sont pas déduits.",
+      "labels": {
+        "count": "Factures",
+        "sum": "Montant facturé",
+        "avg": "Montant moyen par facture",
+        "kpis": "Indicateurs de facturation",
+        "trend": "Montant facturé par mois",
+        "breakdown": "Montant facturé par groupe",
+        "detail": "Résumé mensuel de la facturation"
+      }
+    },
+    "payables": {
+      "title": "Comptes à payer",
+      "summary": "Ce qui reste à payer, à qui et quand.",
+      "grain": "Utilisez une ligne par facture reçue et une colonne avec le solde restant à payer, paiements déduits.",
+      "date": "Date d’échéance",
+      "value": "Solde à payer",
+      "group": "Fournisseur ou catégorie",
+      "definition": "Seules les lignes au solde supérieur à zéro comptent. Factures ouvertes = nombre de ces lignes. Solde à payer = somme des soldes. L’échéancier regroupe par échéance et n’indique pas les retards.",
+      "labels": {
+        "count": "Factures ouvertes",
+        "sum": "Solde à payer",
+        "avg": "Solde moyen",
+        "kpis": "Indicateurs des comptes à payer",
+        "trend": "Solde par mois d’échéance",
+        "breakdown": "Solde par groupe",
+        "detail": "Échéancier"
+      }
+    },
+    "cash": {
+      "title": "Trésorerie",
+      "summary": "Entrées, sorties et ce qui reste chaque mois.",
+      "grain": "Utilisez une ligne par mouvement, avec les sorties en valeurs négatives. Si la source a une colonne de type, mettez d’abord le signe.",
+      "date": "Date du mouvement",
+      "value": "Montant du mouvement, avec son signe",
+      "group": "Catégorie ou compte",
+      "definition": "Entrées = somme des valeurs supérieures à zéro. Sorties = somme des valeurs inférieures à zéro, affichée sans le signe. Solde de la période = entrées moins sorties. Il ne comprend pas ce qu’il y avait avant le premier mouvement.",
+      "labels": {
+        "count": "Mouvements",
+        "sum": "Solde de la période",
+        "avg": "Mouvement moyen",
+        "in": "Entrées",
+        "out": "Sorties",
+        "kpis": "Indicateurs de trésorerie",
+        "trend": "Entrées et sorties par mois",
+        "breakdown": "Sorties par catégorie",
+        "detail": "Résumé mensuel de trésorerie"
+      }
+    },
+    "tickets": {
+      "title": "Tickets d’assistance",
+      "summary": "Combien arrivent, à quel sujet et en combien de temps.",
+      "grain": "Utilisez une ligne par ticket et le temps de résolution dans une seule unité, par exemple en heures. Laissez vide le temps des tickets ouverts.",
+      "date": "Date d’ouverture",
+      "value": "Temps de résolution",
+      "group": "Sujet, équipe ou priorité",
+      "definition": "Tickets = nombre de lignes, à la date d’ouverture. Temps moyen = moyenne des temps renseignés, dans l’unité de la source : les tickets ouverts comptent dans le nombre et pas dans le temps.",
+      "labels": {
+        "count": "Tickets",
+        "sum": "Temps total",
+        "avg": "Temps moyen de résolution",
+        "kpis": "Indicateurs des tickets",
+        "trend": "Tickets ouverts par mois",
+        "breakdown": "Tickets par groupe",
+        "detail": "Résumé quotidien des tickets"
+      }
+    },
+    "people": {
+      "title": "Personnel",
+      "summary": "Combien de personnes, dans quels services, et la masse salariale.",
+      "grain": "Utilisez une ligne par personne. Pour ne compter que les personnes en poste, réglez le filtre de statut.",
+      "date": "Date d’embauche",
+      "value": "Salaire",
+      "group": "Service, poste ou site",
+      "definition": "Personnes = nombre de lignes. Masse salariale = somme des salaires, sans charges ni avantages. Salaire moyen = moyenne des valeurs renseignées. La tendance compte les embauches, pas l’effectif de chaque mois. Les salaires sont des données personnelles : vérifiez qui peut voir le tableau de bord.",
+      "labels": {
+        "count": "Personnes",
+        "sum": "Masse salariale",
+        "avg": "Salaire moyen",
+        "kpis": "Indicateurs du personnel",
+        "trend": "Embauches par mois",
+        "breakdown": "Personnes par groupe",
+        "detail": "Embauches et salaires par mois"
+      }
+    },
+    "limitsMonthly": "Tout l’historique disponible est utilisé. La tendance et le tableau regroupent par mois, avec 24 mois au plus dans le tableau ; le classement affiche 10 groupes au plus. Les moyennes et les sommes ignorent les valeurs nulles.",
+    "example": "Voir un exemple prêt",
+    "exampleHint": "Un tableau de bord de ce kit avec des données inventées, à ouvrir et à modifier librement.",
+    "exampleName": "{{kit}} · exemple",
+    "exampleSource": "Données inventées"
   },
   "solutions": {
     "title": "Paquets de solution",
@@ -7348,7 +7541,10 @@
       "csv": "CSV",
       "json": "JSON",
       "pdf": "PDF",
-      "html": "Page web"
+      "html": "Page web",
+      "ods": "OpenDocument (LibreOffice)",
+      "rtf": "Word (RTF)",
+      "xls": "Excel 97–2003"
     },
     "numbers": "Nombres",
     "shown": "Comme à l’écran",
@@ -7394,6 +7590,108 @@
       "deleteText": "Plus personne ne pourra télécharger ce rapport, et il ne va pas dans la corbeille. Un rapport fait aujourd’hui peut avoir d’autres chiffres.",
       "saved": "« {{name}} » a été conservé.",
       "filters": "Seulement avec les filtres : {{filters}}"
+    },
+    "templates": {
+      "title": "Modèles de document",
+      "description": "Un contrat, une proposition ou des étiquettes, remplis avec les lignes de ce tableau.",
+      "from": "À partir d’un modèle",
+      "isWord": "Document Word",
+      "isLabels": "Étiquettes en PDF",
+      "asPdf": "Fournir en PDF",
+      "newWord": "Nouveau modèle Word",
+      "newLabels": "Nouveau modèle d’étiquette",
+      "editNamed": "Modifier {{name}}",
+      "deleteText": "Ceux qui voient ce tableau ne pourront plus utiliser ce modèle. Les fichiers déjà créés restent.",
+      "name": "Nom du modèle",
+      "nameExample": "Proposition commerciale",
+      "save": "Enregistrer",
+      "file": "Fichier Word (.docx)",
+      "newFile": "Remplacer le fichier (.docx)",
+      "fileHint": "Dans Word, écrivez le nom du champ entre doubles accolades à la place de la donnée. 5 Mo au plus, sans macros.",
+      "starter": "Télécharger un exemple avec les champs de ce tableau",
+      "starterName": "modele",
+      "copyFields": "Cliquez sur un champ pour le copier et collez-le dans Word",
+      "copied": "{{text}} copié. Collez-le dans le document.",
+      "fields": "Champs du tableau",
+      "noFields": "Les champs n’ont pas pu être lus. Écrivez leurs noms entre doubles accolades.",
+      "how": {
+        "row": {
+          "write": "<<chaque>> … <<fin>>",
+          "is": "se répète pour chaque ligne. Dans un tableau, dans la première et la dernière cellule de la ligne"
+        },
+        "group": {
+          "write": "<<chaque: Commande>> … <<fin>>",
+          "is": "se répète pour chaque commande, avec ses lignes. Avec « page » à la place de « chaque », une par page"
+        },
+        "sum": {
+          "write": "<<somme: Total>>, <<moyenne: Total>>, <<nombre>>",
+          "is": "des calculs sur les lignes"
+        },
+        "code": {
+          "write": "<<qr: Code>>, <<code-barres: Code>>",
+          "is": "un dessin à la place de la valeur"
+        },
+        "all": {
+          "write": "<<date>>, <<organisation>>, <<logo>>, <<numéro>>",
+          "is": "en dehors du tableau"
+        }
+      },
+      "sheet": "Feuille",
+      "sheets": {
+        "a4_24": "A4, 3 × 8 (63,5 × 33,9 mm)",
+        "a4_14": "A4, 2 × 7 (99,1 × 38,1 mm)",
+        "a4_65": "A4, 5 × 13 (38,1 × 21,2 mm)",
+        "letter_30": "Lettre, 3 × 10 (66,7 × 25,4 mm)",
+        "letter_10": "Lettre, 2 × 5 (101,6 × 50,8 mm)",
+        "roll_50": "Rouleau de 50 × 30 mm",
+        "roll_100": "Rouleau de 100 × 50 mm",
+        "custom": "Autres mesures"
+      },
+      "measures": "Mesures",
+      "paper": "Papier",
+      "papers": {
+        "a4": "A4",
+        "letter": "Lettre",
+        "roll": "Rouleau : une étiquette par page"
+      },
+      "sizes": {
+        "columns": "Colonnes",
+        "rows": "Lignes",
+        "width": "Largeur (mm)",
+        "height": "Hauteur (mm)",
+        "top": "Marge du haut",
+        "left": "Marge de gauche",
+        "gapX": "Espace entre colonnes",
+        "gapY": "Espace entre lignes"
+      },
+      "lines": "Ce qui est écrit",
+      "linesHint": "Une ligne de l’étiquette par ligne. La première est en gras.",
+      "code": "Code",
+      "codes": {
+        "none": "Aucun",
+        "qr": "Code QR",
+        "barcode": "Code-barres"
+      },
+      "of": "Valeur du code",
+      "copies": "Combien de chaque",
+      "oneCopy": "Une",
+      "size": "Taille des lettres",
+      "center": "Centrer le texte",
+      "border": "Contour à découper",
+      "reasons": {
+        "unknown_places": "Ce tableau n’a pas : {{places}}. Vérifiez les noms des champs.",
+        "block": "Une partie qui se répète n’a pas de début ou pas de fin. Chaque <<chaque>> a besoin d’un <<fin>>.",
+        "not_word": "Ce fichier n’est pas un document Word lisible. Enregistrez-le de nouveau en .docx.",
+        "macro": "Le document contient des macros. Enregistrez-le en .docx, sans macros.",
+        "foreign_part": "Le document contient autre chose que du texte et des images, comme un classeur ou un graphique. Remplacez-le par une image.",
+        "external_link": "Le document cherche quelque chose en dehors de lui, comme une image sur internet ou sur un autre ordinateur. Insérez l’image dans le fichier.",
+        "field": "Le document contient un champ automatique de Word qui n’est pas accepté : {{field}}.",
+        "too_large": "Le document est trop lourd. Réduisez ses images.",
+        "does_not_fit": "Les étiquettes ne tiennent pas sur la feuille avec ces mesures.",
+        "name_unique": "Ce tableau a déjà un modèle de ce nom.",
+        "file_mimes": "Envoyez un fichier .docx.",
+        "file_max": "Le fichier dépasse 5 Mo."
+      }
     }
   },
   "history": {

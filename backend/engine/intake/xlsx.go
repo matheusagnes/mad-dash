@@ -27,16 +27,26 @@ const (
 	lastColumn  = 16384 // XFD
 )
 
-// workbook is what is needed of an XLSX to read its sheets.
-type workbook struct {
+// packed is a file made of parts in XML.
+type packed struct {
 	archive  *zip.Reader
 	expanded int64 // the bytes that a part of it may have
-	names    []string
-	parts    map[string]string // by the name of the sheet
-	since    time.Time         // the day 0 of its dates
-	strings  []string
-	styles   []shown // by the style of a cell
 }
+
+// workbook is what is needed of an XLSX to read its sheets.
+type workbook struct {
+	*packed
+	names   []string
+	parts   map[string]string // by the name of the sheet
+	since   time.Time         // the day 0 of its dates
+	strings []string
+	styles  []shown // by the style of a cell
+}
+
+// excelBegins is the day 0 of the dates of most workbooks.
+var excelBegins = time.Date(1899, 12, 30, 0, 0, 0, 0, time.UTC)
+
+func (w *workbook) sheets() []string { return w.names }
 
 // shown is how a number is seen.
 type shown int
@@ -47,7 +57,7 @@ const (
 	asTime
 )
 
-func openWorkbook(ctx context.Context, file io.ReaderAt, size, expanded int64) (*workbook, error) {
+func unpack(file io.ReaderAt, size, expanded int64) (*packed, error) {
 	archive, err := zip.NewReader(file, size)
 	if err != nil {
 		return nil, refuse("invalid_file")
@@ -65,7 +75,15 @@ func openWorkbook(ctx context.Context, file io.ReaderAt, size, expanded int64) (
 		return nil, refuse("archive_too_large")
 	}
 
-	w := &workbook{archive: archive, expanded: expanded, parts: map[string]string{}, since: time.Date(1899, 12, 30, 0, 0, 0, 0, time.UTC)}
+	return &packed{archive, expanded}, nil
+}
+
+func openWorkbook(ctx context.Context, file io.ReaderAt, size, expanded int64) (*workbook, error) {
+	parts, err := unpack(file, size, expanded)
+	if err != nil {
+		return nil, err
+	}
+	w := &workbook{packed: parts, parts: map[string]string{}, since: excelBegins}
 
 	return w, w.readParts(ctx)
 }
@@ -121,17 +139,17 @@ func (w *workbook) readParts(ctx context.Context) error {
 	return nil
 }
 
-// tokens reads a part of the workbook. It does not trust the size that the file says.
-func (w *workbook) tokens(ctx context.Context, part string) iter.Seq2[xml.Token, error] {
+// tokens reads a part. It does not trust the size that the file says.
+func (p *packed) tokens(ctx context.Context, part string) iter.Seq2[xml.Token, error] {
 	return func(yield func(xml.Token, error) bool) {
-		file, err := w.archive.Open(part)
+		file, err := p.archive.Open(part)
 		if err != nil {
 			yield(nil, refuse("invalid_file"))
 
 			return
 		}
 		defer file.Close()
-		limited := &io.LimitedReader{R: whileWanted{ctx, file}, N: w.expanded + 1}
+		limited := &io.LimitedReader{R: whileWanted{ctx, file}, N: p.expanded + 1}
 		decoder := xml.NewDecoder(limited)
 		for {
 			token, err := decoder.Token()
@@ -461,7 +479,10 @@ func (w *workbook) value(c cell, inline *content) (value, reason string) {
 	return "", "unsupported_cell"
 }
 
-func (w *workbook) write(number float64, how shown) string {
+func (w *workbook) write(number float64, how shown) string { return written(number, how, w.since) }
+
+// written is a number as its cell shows it. Since is the day 0 of the dates.
+func written(number float64, how shown, since time.Time) string {
 	const lastDay = 2958466 // the first one of the year 10000
 
 	if how == asNumber || number < 0 || number >= lastDay {
@@ -477,7 +498,6 @@ func (w *workbook) write(number float64, how shown) string {
 	if how == asTime {
 		return fmt.Sprintf("%02d:%02d:%02d", seconds/3600, seconds/60%60, seconds%60)
 	}
-	since := w.since
 	if since.Year() == 1899 && number < 60 {
 		since = since.AddDate(0, 0, 1) // Excel has a February 29 in 1900
 	}

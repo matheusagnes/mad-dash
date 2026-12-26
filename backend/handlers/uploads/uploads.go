@@ -10,9 +10,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"path/filepath"
 	"slices"
-	"strings"
 
 	"go.laravel.com/web"
 
@@ -178,10 +176,13 @@ func receive(r *web.Request, more ...input.Field) (*upload, error) {
 	if err != nil {
 		return nil, err
 	}
-	extensions := input.Rule{Name: "mimes", Parameters: []string{"csv", "txt", "xlsx"}, Check: func(_ context.Context, value any) (bool, error) {
+	extensions := input.Rule{Name: "mimes", Parameters: intake.Extensions, Check: func(_ context.Context, value any) (bool, error) {
 		file, ok := value.(*web.Upload)
+		if ok {
+			_, ok = intake.Named(file.Name)
+		}
 
-		return ok && slices.Contains([]string{"csv", "txt", "xlsx"}, extension(file)), nil
+		return ok, nil
 	}}
 	data, err = data.Validate(r, append(more,
 		input.F("file", fmt.Sprintf("required|file|max:%d", settings.UploadKB), extensions),
@@ -212,10 +213,7 @@ func receive(r *web.Request, more ...input.Field) (*upload, error) {
 	}
 	u := &upload{may: may, token: data.String("reviewToken"), close: file.Close}
 	u.Table, u.Mode, u.FileName = data.String("table"), uploads.Mode(data.String("mode")), sent.Name
-	format := intake.CSV
-	if extension(sent) == "xlsx" {
-		format = intake.XLSX
-	}
+	format, _ := intake.Named(sent.Name)
 	hash := sha256.New()
 	_, err = io.Copy(hash, file)
 	if err == nil {
@@ -238,10 +236,6 @@ func receive(r *web.Request, more ...input.Field) (*upload, error) {
 	}
 
 	return u, nil
-}
-
-func extension(file *web.Upload) string {
-	return strings.TrimPrefix(strings.ToLower(filepath.Ext(file.Name)), ".")
 }
 
 func typesIn(text string) ([]intake.Type, error) {

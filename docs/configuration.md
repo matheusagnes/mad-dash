@@ -16,7 +16,7 @@ variable that the server reads is in no document, or the other way around.
 ## Contents
 
 [The server](#the-server) · [Embed](#embed) · [Security](#security) ·
-[Single sign-on](#single-sign-on-oidc-saml-scim) · [Uploads](#spreadsheet-uploads-csv-and-xlsx) · [Connected accounts](#connected-accounts) ·
+[Single sign-on](#single-sign-on-oidc-saml-scim) · [Uploads](#spreadsheet-uploads) · [Connected accounts](#connected-accounts) ·
 [Limits](#limits) · [Timeouts](#timeouts) · [Warehouses](#cloud-warehouses-bigquery--snowflake) ·
 [Cache](#cache) · [Copies](#dataset-materialization-and-pre-aggregations) ·
 [Retention](#retention) · [Notifications](#notifications--delivery-channels) ·
@@ -158,7 +158,7 @@ The channel has its own throttle bucket (`md-scim`, 600/min per IP, sized so a
 first import of a few thousand seats completes rather than half-provisioning the
 company) and answers RFC 7644's error envelope rather than mad-dash's.
 
-### Spreadsheet uploads (CSV and XLSX)
+### Spreadsheet uploads
 
 The [spreadsheet import guide](spreadsheet-imports.md) describes whole-file preview,
 worksheet selection and recurring updates through import history.
@@ -172,7 +172,7 @@ SQLite disabled the endpoint answers `422 uploads.disabled`.
 
 | Env | Default | Meaning |
 |---|---|---|
-| `MD_UPLOAD_MAX_KB` | `10240` | largest accepted CSV/XLSX upload (KB). |
+| `MD_UPLOAD_MAX_KB` | `10240` | largest spreadsheet accepted (KB). |
 | `MD_UPLOAD_MAX_ROWS` | `200000` | data-row cap per file; over it the whole import rolls back with `422 uploads.too_large` |
 | `MD_UPLOAD_MAX_COLUMNS` | `200` | column cap per table; 500 at most |
 
@@ -212,6 +212,7 @@ warehouse-side roles, key generation, how the read-only guarantee works — is i
 
 | Env | Default | Meaning |
 |---|---|---|
+| `MD_MONGODB_MAX_DOCUMENTS` | `200000` | how many documents of a collection of MongoDB one question may read. They are in the memory of this server while it is answered and for a minute after, and a question that needs more is refused with the hint `too_many_documents` |
 | `MD_BIGQUERY_MAX_BYTES_BILLED` | `21474836480` (20 GiB) | **Hard per-query cost ceiling**, sent as the job's `maximumBytesBilled`. BigQuery bills what a query SCANS, so a job whose own estimate exceeds this is REFUSED before it runs and nothing is billed. A connection may override it (`options.max_bytes_billed`, editable in the connection form). Refusals surface as the `query.cost_limit` API error |
 
 Both connectors reuse `MD_STATEMENT_TIMEOUT_MS`: BigQuery gets it as the job's
@@ -250,6 +251,7 @@ every hour.
 | `MD_CLOSED_REPORTS_MAX_MB` | `2048` | how much the [closed reports](reports.md#closed-reports) of one organization may weigh, all of them. They stay until somebody deletes them |
 | `MD_EXPORT_TIMEOUT_S` | `540` | for how long the query of a file may run, in place of `MD_STATEMENT_TIMEOUT_MS`; 570 at most |
 | `MD_TYPST_PATH` | `typst` | the program that makes the PDF files, [Typst](https://github.com/typst/typst): a path, or a name in `PATH`. The image has it. From the source, `backend/typst.sh DIRECTORY` brings the version that is tested. Without it everything else works, and who asks for a PDF is told |
+| `MD_CONVERTER_URL` | none | the address of a [Gotenberg](https://gotenberg.dev), as `http://converter:3000`, that makes a PDF of the [documents made of a file of Word](document-templates.md#a-pdf-of-a-file-of-word). Keep it in a network without a way out. Without it those documents are only files of Word |
 | `MD_PDF_MAX_ROWS` | `50000` | the most lines of a PDF. A table with more gives the first ones, and says so |
 | `MD_PDF_MAX_PAGES` | `2000` | the most pages of a PDF. One with more is not made |
 | `MD_PDF_MAX_MB` | `100` | the most a PDF may weigh. A heavier one is not made |

@@ -35,15 +35,16 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
 
 ### Connect
 
-- **Nine engines** — MySQL/MariaDB, PostgreSQL, SQLite, SQL Server, ClickHouse,
-  **BigQuery**, **Snowflake**, **Oracle** and **Firebird**. All but the clouds and SQLite also
-  connect through an **SSH tunnel**; SQLite is a local file, and the two cloud
-  warehouses are reached over their own REST APIs with no host to tunnel to.
+- **Sixteen engines** — MySQL/MariaDB, PostgreSQL, SQLite, SQL Server, ClickHouse,
+  **BigQuery**, **Snowflake**, **Oracle**, **Firebird**, **Redshift**, **Trino**, **Athena**,
+  **Databricks**, **Spark**, **MongoDB** and **MotherDuck**. All but the clouds and SQLite also
+  connect through an **SSH tunnel**; SQLite is a local file, and BigQuery, Snowflake, Athena,
+  Databricks and MotherDuck are services that need none.
 - **Read-only by design.** Every session is hardened as far as the engine allows
-  (`READ ONLY` transactions on MySQL, PostgreSQL, Oracle and Firebird, `readonly=1` plus per-request
+  (`READ ONLY` transactions on MySQL, PostgreSQL, Redshift, Oracle and Firebird, `readonly=1` plus per-request
   budgets on ClickHouse, `PRAGMA query_only` on SQLite, statement timeouts everywhere),
   every statement passes a fail-closed SQL guard, and every execution lands in an audit
-  log. The two warehouses have no server-side read-only mode, so there the guard runs on
+  log. The five clouds, Trino and Spark have no server-side read-only mode, so there the guard runs on
   *every* statement — including the ones mad-dash generates — and the setup guide walks
   through the read-only role that backs it up.
 - **BigQuery costs are capped, not monitored.** Every job carries a
@@ -127,6 +128,8 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
 - **Reports on pages** — any table becomes a document: groups inside of groups with their
   subtotals, a cover, a header and a footer with "page X of Y", in PDF, Excel, CSV or HTML.
   [Reference →](docs/reports.md)
+- **Document templates and labels.** A file of Word filled in with the rows, and sheets of labels with QR codes and
+  barcodes. [Reference →](docs/document-templates.md)
 - **Period goals** — compare one metric with a target over fixed inclusive dates,
   preserving filters and showing the period in shared dashboards and exports.
   [Reference →](docs/analysis-editor.md#period-goals)
@@ -465,6 +468,7 @@ mad-dash/
 | [caching](docs/caching.md) | cache policies, copies of models and pre-aggregations |
 | [guided recovery](docs/recovery.md) | consistent Compose backups, isolated restore and migration rehearsals, recovery checklist |
 | [connectors](docs/connectors.md) | per-engine setup, the read-only guarantee, BigQuery & Snowflake in depth |
+| [writing-a-connector](docs/writing-a-connector.md) | what a new database needs to be one of the engines |
 | [connected accounts](docs/connected-accounts.md) | spreadsheets, APIs and other services, read on a schedule into tables |
 | [semantic-layer](docs/semantic-layer.md) | models, joins & fan-out, expressions, metrics, materialization, pre-aggregations |
 | [content-as-code](docs/content-as-code.md) | dashboards, cards and the rest as files, git, the command line, a setup file, replacing a connection |
@@ -531,8 +535,7 @@ Honest gaps, not a wish list.
   [rules for the rows and columns](docs/studio-row-security.md) that each member reads.
   Per-model grants and a separate curation role are not implemented. The
   `hidden` flag in table metadata is presentation, never a query-time control.
-- **More warehouses.** Redshift, Databricks, Trino/Presto, Athena, Oracle and MongoDB
-  are not started.
+- **More databases.** MongoDB, Sybase, Vertica and Druid are not started.
 - **Richer alerting and delivery.** Alerts are threshold comparisons on one series of one
   widget, including percentage change between consecutive dated periods and a
   condition preview before saving. Date-column age alerts detect when the latest

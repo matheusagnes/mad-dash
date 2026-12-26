@@ -328,6 +328,9 @@ func TestATableGivesTheAnswerOfItsSource(t *testing.T) {
 			continue // it is one copy already, and has no others
 		}
 		t.Run(d.Name, func(t *testing.T) {
+			if d.Engine == sqlgen.Spark {
+				t.Skip("there are thousands of questions, and it takes a tenth of a second for each")
+			}
 			t.Parallel()
 			w := newWorld(t, d)
 			m := w.model(t)

@@ -112,7 +112,7 @@ func ParseParam(object *ordered.Map) (Param, error) {
 func ParseColumn(value any, at string) (Field, error) {
 	r := &reader{}
 	field := r.field(r.object(value, at), at)
-	if field.Expression == "" || field.Table != "" || field.Column != "" {
+	if field.Expression == "" || field.Table != "" || field.Column != "" || field.Read != "" || field.Path != "" {
 		r.refuse(failure.Details("field", field.Name), "%s must have an expression, and no table or column.", at)
 	}
 
@@ -152,6 +152,8 @@ func (r *reader) field(object *ordered.Map, at string) Field {
 		SemanticType: r.text(object, "semanticType", at+".semanticType"),
 		Table:        r.text(object, "table", at+".table"),
 		Column:       r.text(object, "column", at+".column"),
+		Read:         Reading(r.text(object, "read", at+".read")),
+		Path:         r.text(object, "path", at+".path"),
 		Expression:   r.text(object, "expression", at+".expression"),
 	}
 	field.Label = label(object, field.Name)

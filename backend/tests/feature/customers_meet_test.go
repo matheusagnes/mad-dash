@@ -105,6 +105,7 @@ func (d *derived) with(c *customer) []string {
 	return []string{
 		goals, goals + "/" + d.goal, goals + "/" + d.goal + "/now", widgets + "/" + d.gauge, rendered(d.gauge, c.board),
 		widgets + "/" + c.card + "/closed-reports", widgets + "/" + c.card + "/closed-reports/" + report + "/file", widgets + "/" + c.card + "/question",
+		widgets + "/" + c.card + "/documents", widgets + "/" + c.card + "/documents/fields",
 		"/api/v1/lake", "/api/v1/lake/tables", "/api/v1/lake/tables/" + d.table, "/api/v1/lake/tables/" + d.table + "/runs",
 		"/api/v1/lake/datasources/" + c.source.ULID + "/table?table=orders", "/api/v1/lake/datasources/" + c.source.ULID + "/pace",
 		connecting, connecting + "/connections", connecting + "/connections/" + d.connection + "/accounts",

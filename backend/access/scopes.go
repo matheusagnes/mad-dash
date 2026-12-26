@@ -50,6 +50,7 @@ var resources = map[string]string{
 	"letterheads":                           models.FilesResource,
 	"widgets.exports":                       models.FilesResource,
 	"widgets.closed-reports":                models.FilesResource,
+	"widgets.documents":                     models.FilesResource,
 	"dashboards.exports":                    models.FilesResource,
 	"notification-channels":                 models.DeliveriesResource,
 	"widgets.alerts":                        models.DeliveriesResource,

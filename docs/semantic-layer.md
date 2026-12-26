@@ -41,6 +41,9 @@ expression language.
       "description": "Where the order was delivered" },         // for people and the assistant
     { "name": "amount", "type": "number", "table": "o", "column": "amount",
       "semanticType": "currency", "formatOptions": { "currency": "BRL" } },
+    // a day in a text as 31/12/2026, and a value inside of a JSON column
+    { "name": "due_day", "type": "date", "table": "o", "column": "due", "read": "dmy" },
+    { "name": "city", "type": "string", "table": "o", "column": "address", "path": "delivery.city" },
     // calculated field (expression references other FIELDS, never raw columns)
     { "name": "amount_net", "type": "number",
       "expression": "amount - coalesce(discount, 0)" }
@@ -85,6 +88,7 @@ expression language.
 - **Field types**: `string`, `number`, `date`, `datetime`, `boolean`.
 - A field is either column-backed (`table` + `column`) or calculated (`expression`) —
   never both.
+- A column may hold something else than its type says: see [Reading a column](#reading-a-column).
 - **Semantic types** (optional, presentation only — they never change the SQL):
   `currency`, `percent`, `quantity`, `duration` over a `number` field; `country`, `url`, `email`,
   `identifier` over a `string` field. The pairing is enforced: `currency` on a string
@@ -96,6 +100,39 @@ expression language.
   aggregate function inside a field expression is rejected with a pointer to metrics.
 - Unknown references fail with `dataset.unknown_field` and a "did you mean" suggestion
   (Levenshtein distance ≤ 3).
+
+### Reading a column
+
+`read` is how the values of the column are written, for a field of another type than the column:
+
+| `read` | For | Written as |
+|---|---|---|
+| `epoch`, `epoch_ms` | `date`, `datetime` | seconds or milliseconds since 1970, in UTC |
+| `iso` | `date`, `datetime` | `2026-12-31`, or `2026-12-31 23:59:59`, with a `T` or a `Z` too |
+| `dmy` | `date`, `datetime` | `31/12/2026`, with any separator, and `31/12/2026 23:59:59` |
+| `mdy` | `date`, `datetime` | `12/31/2026` |
+| `ymd` | `date`, `datetime` | `20261231` |
+| `decimal_point` | `number` | `1234.56` |
+| `decimal_comma` | `number` | `1.234,56` |
+
+- What is not written like that is null in every database, and never the end of the question: an empty
+  text, `00/00/0000`, a day that does not exist as `31/02/2026`, an hour as `25:61:00`, `N/D` or
+  `1.2.3` in a number, and a document that is not JSON. The editor tells how many of the first
+  values it could not read, which is how to notice that days and months were changed for each other.
+- A date may have no time, or hours and minutes without the seconds. ClickHouse has no days before
+  1900 nor after 2299, and gives null for them.
+- PostgreSQL checks a document in a column of text at every reading, up to 8 levels inside of each
+  other. Keep large ones in a `jsonb`.
+- An `iso` moment with the difference of another zone (`+03:00`) is null, and not another moment.
+- A filter on such a field reads every row, because the indexes of the database are on the text.
+
+`path` leads to a value inside of a JSON document, with a dot between the keys and at most 6 of them.
+The type of the field says what is there: a text, a number, a boolean, or a date as `iso` unless `read`
+says another. The column may be of a JSON type or a text. A list has no path inside of it. Firebird
+has no functions for JSON, and says so.
+
+In the studio both are in the list of fields of a model: the type of a column of text or numbers is a
+menu, and its last choice opens the document and shows what is inside of the first values.
 
 ### Query-time behavior
 
@@ -582,14 +619,15 @@ formatting ("mar/2026" vs "Mar 2026") is the client's job.
 
 | Engine | Implementation sketch |
 |---|---|
-| PostgreSQL | `cast(date_trunc('<unit>', expr) as date)` |
+| PostgreSQL, MotherDuck | `cast(date_trunc('<unit>', expr) as date)` |
 | MySQL/MariaDB | `DATE()` / `DATE_SUB(…, INTERVAL WEEKDAY(expr) DAY)` / `MAKEDATE()` + `QUARTER()` |
 | SQL Server | `DATEFROMPARTS()`; the week shift avoids `@@DATEFIRST` by counting days from 1900-01-01 (a Monday) |
-| SQLite | `date(expr, 'start of month')`, `strftime('%w')`-based Monday shift, etc. |
+| SQLite, MongoDB | `date(expr, 'start of month')`, `strftime('%w')`-based Monday shift, etc. |
 | ClickHouse | `toDate()` / `toStartOfWeek(expr, 1)` / `toStartOfMonth|Quarter|Year()`. Mode `1` is the Monday-start week (the default mode starts on Sunday); `toDate()` rather than `toStartOfDay()`, which would return a DateTime at midnight instead of a Date. |
 | BigQuery | `date_trunc(date(expr), <unit>)`, with `week(monday)` for the week |
 | Snowflake | `to_date(date_trunc('<unit>', expr))` — except the week, computed with `DAYOFWEEKISO` arithmetic rather than `date_trunc('week', …)`, because that one obeys the account-level `WEEK_START` parameter and a bucket must not move because a DBA changed a setting |
 | Oracle | `trunc(expr, 'IW')`, `'MM'`, `'Q'` and `'YYYY'` |
+| Redshift, Trino, Athena, Databricks, Spark | `cast(date_trunc('<unit>', expr) as date)` |
 | Firebird | `dateadd()` back to the first day, with `extract(weekday from expr)` for the week |
 
 ### Organization timezone
@@ -629,7 +667,12 @@ is before the decimals). Send them together: one left out follows the language.
 | BigQuery | `datetime(timestamp(expr), '<IANA>')` | DST-correct with no setup — BigQuery carries its own tzdata and accepts IANA ids directly. `timestamp()` pins the UTC-storage assumption for `DATETIME` columns. |
 | Snowflake | `convert_timezone('UTC', '<IANA>', to_timestamp_ntz(expr))` | DST-correct, IANA ids accepted natively. The `to_timestamp_ntz()` wrapper keeps the source and target zones explicit rather than depending on the session's `TIMEZONE` parameter. |
 | Oracle | `cast(sys_extract_utc(expr) as date) + case when expr < <change of clocks> then … end / 1440` | The zones of a server are the ones of when it was installed: an Oracle 11 still gives Brazil a summer time. So the changes of the clocks are written in the query, from ten years ago until ten from now. |
+| Redshift | `convert_timezone('UTC', '<IANA>', cast(expr as timestamp))` | DST-correct, no server setup. |
+| Trino, Athena | `cast(cast(expr as timestamp with time zone) at time zone '<IANA>' as timestamp)` | As right as the zones of the server, in sessions that are always in UTC. |
+| Databricks, Spark | `from_utc_timestamp(expr, '<IANA>')` | As right as the zones of the server, in sessions that are always in UTC. |
 | Firebird | `dateadd(minute, case when expr < <change of clocks> then … end, expr)` | It has no zones before version 4, so the changes of the clocks are written in the query, from ten years ago until ten from now. |
+| MotherDuck | `timezone('<IANA>', to_timestamp(epoch(expr)))` | DST-correct, no setup. |
+| MongoDB | `datetime(expr, (case when expr < <change of clocks> then … end) \|\| ' minutes')` | Its dates are moments in UTC. The questions are answered by SQLite, so the changes of the clocks are written in the query, as for Firebird. |
 | SQLite | **not supported — documented no-op** | SQLite ships no timezone database; `datetime(x,'localtime')` would silently use the *server's* zone, not the organization's, and is wrong for historical dates. Buckets on a SQLite source always use the values as stored, whatever the organization's timezone is. |
 
 Changing the timezone re-keys the query cache (the effective zone is part of every
