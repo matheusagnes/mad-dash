@@ -118,6 +118,7 @@ const account = (change: Partial<Account> = {}): Account => ({
   nextAt: null,
   dataSource: { ulid: 'D1', name: 'Loja' },
   connection: { ulid: null, name: 'Loja', status: 'active' },
+  titles: {},
   tables: [table()],
   canEdit: true,
   canChange: false,

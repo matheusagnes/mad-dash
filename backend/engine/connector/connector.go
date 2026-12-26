@@ -116,6 +116,9 @@ const (
 // last time. A row that a whole reading does not bring is not at the service any more.
 const ReadAt = "read_at"
 
+// IsComplete is a column of the tables whose last days are not whole yet.
+const IsComplete = "is_complete"
+
 // Table is what can be read of an account.
 type Table struct {
 	Name    string
@@ -132,6 +135,8 @@ type Table struct {
 	// Settles is how many days it takes for the numbers to be whole. The rows of the days
 	// before that say so in the column "is_complete".
 	Settles int
+	// Keeps is for a table of changes whose rows leave the service, and stay here.
+	Keeps bool
 }
 
 func (t *Table) Column(name string) *Column {

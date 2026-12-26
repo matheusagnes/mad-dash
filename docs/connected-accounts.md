@@ -9,6 +9,9 @@ use those tables like any others. This is about services; for databases, see
 |---|---|---|
 | API (JSON) | an address, with or without a key | where the list is, the columns, the pages |
 | CSV and XLSX at an address | an address, with or without a key | the sheet and the columns |
+| Meta Ads | signing in to Facebook, only to read | the ad accounts, and how purchases and leads are counted |
+| Instagram | signing in to Facebook, only to read | the professional profiles of the pages of the person |
+| Facebook | signing in to Facebook, only to read | the pages |
 | Google Sheets | signing in to Google, only to read | the spreadsheet, the sheet and the columns |
 
 It is all tested against servers that imitate each service, with the answers of its own
@@ -62,6 +65,21 @@ credential, the account shows **Needs to reconnect**, who connected it and the a
 get one email, and the rows that were read stay.
 
 An account that is removed takes its rows with it.
+
+## Advertising and social networks
+
+- **The last days change.** A network goes on counting purchases of an ad for weeks, so the last
+  28 days of the ads are read again each time, and the last days of a page or a profile too. `is_complete` is false
+  in the days whose numbers are not whole yet: leave them out of a comparison.
+- **A purchase is of one network.** The person chooses in how many days after the click or the view it still
+  counts. Two networks may count the same purchase, so their sum is not the sales of the shop.
+- **Reach is not added.** The same person is in two rows. `totals` has the reach of each day, and `performance` the one of each ad.
+- **What the network does not give back is kept.** The followers of each day and the stories, which are gone from the
+  network after a day, are read once a day or more: what happens while the account is paused is lost.
+- **One currency for each data source.** Accounts in another one go to a data source of their own.
+- **A number that the network took away is empty**, and not zero. The others go on, and the screen says which one is missing.
+- The days of a page and of a profile begin at midnight in Los Angeles, as at Meta. The ones of an ad account
+  are in its own time zone.
 
 ## Credentials and network
 

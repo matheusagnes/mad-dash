@@ -245,20 +245,22 @@ func (c *ConnectorConnection) Summary(accounts int) ConnectorConnectionSummary {
 
 // ConnectorAccountSummary is what the API shows of an account.
 type ConnectorAccountSummary struct {
-	ULID       string                  `json:"ulid"`
-	Connector  string                  `json:"connector"`
-	Name       string                  `json:"name"`
-	Reference  string                  `json:"reference"`
-	Currency   *string                 `json:"currency"`
-	Timezone   *string                 `json:"timezone"`
-	Options    map[string]any          `json:"options"` // only for who can change them
-	EveryHours int                     `json:"everyHours"`
-	Enabled    bool                    `json:"enabled"`
-	NextAt     *string                 `json:"nextAt"`
-	DataSource ConnectorPlace          `json:"dataSource"`
-	Connection ConnectorWay            `json:"connection"`
-	Tables     []ConnectorTableSummary `json:"tables"`
-	CanEdit    bool                    `json:"canEdit"`
+	ULID       string         `json:"ulid"`
+	Connector  string         `json:"connector"`
+	Name       string         `json:"name"`
+	Reference  string         `json:"reference"`
+	Currency   *string        `json:"currency"`
+	Timezone   *string        `json:"timezone"`
+	Options    map[string]any `json:"options"` // only for who can change them
+	EveryHours int            `json:"everyHours"`
+	Enabled    bool           `json:"enabled"`
+	NextAt     *string        `json:"nextAt"`
+	DataSource ConnectorPlace `json:"dataSource"`
+	Connection ConnectorWay   `json:"connection"`
+	// Titles are the names of its tables and columns in the language of who asks.
+	Titles  map[string]string       `json:"titles"`
+	Tables  []ConnectorTableSummary `json:"tables"`
+	CanEdit bool                    `json:"canEdit"`
 	// CanChange is whether the member may choose what is read: it needs the connection too.
 	CanChange      bool `json:"canChange"`
 	PersonalChoice bool `json:"personalChoice"` // whether personal columns can be turned on

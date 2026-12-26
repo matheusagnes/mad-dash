@@ -60,8 +60,9 @@ func Summaries(ctx context.Context, may *permissions.Permissions, accounts []mod
 	}
 	all := tenant.Role(ctx).Includes(models.Admin)
 
-	person, err := model.Query[models.User]().WhereEq("id", tenant.UserID(ctx)).WhereEq("service", false).Exists(ctx)
-	if err != nil {
+	reader, err := model.Query[models.User]().WhereEq("id", tenant.UserID(ctx)).WhereEq("service", false).First(ctx)
+	person := err == nil
+	if ignoreMissing(err) != nil {
 		return nil, err
 	}
 
@@ -70,7 +71,7 @@ func Summaries(ctx context.Context, may *permissions.Permissions, accounts []mod
 		one := models.ConnectorAccountSummary{
 			ULID: account.ULID, Connector: account.Connector, Name: account.Name, Reference: account.Reference, Currency: account.Currency, Timezone: account.Timezone,
 			EveryHours: account.EveryHours, Enabled: account.Enabled, NextAt: api.Time(account.NextAt),
-			Tables: []models.ConnectorTableSummary{}, CanEdit: may.Edit(models.DataSourceSubject, account.DataSourceID),
+			Titles: map[string]string{}, Tables: []models.ConnectorTableSummary{}, CanEdit: may.Edit(models.DataSourceSubject, account.DataSourceID),
 		}
 		for n := range sources {
 			if sources[n].ID == account.DataSourceID {
@@ -109,6 +110,11 @@ func Summaries(ctx context.Context, may *permissions.Permissions, accounts []mod
 			for _, column := range known.Columns {
 				if column.Personal {
 					personal = append(personal, column.Name)
+				}
+			}
+			for _, name := range slices.Concat([]string{table.Stream}, personal, table.Missing.V) {
+				if title := connector.Title(name, cmpOr(reader.Locale, "en")); title != "" {
+					one.Titles[name] = title
 				}
 			}
 			one.Tables = append(one.Tables, table.Summary(string(known.Mode), personal, run))

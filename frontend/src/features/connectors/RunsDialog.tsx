@@ -33,7 +33,7 @@ export function RunsDialog({ account, onClose }: { account: Account; onClose: ()
             <li key={run.ulid} className="flex flex-col gap-1 py-3 text-sm">
               <span className="flex flex-wrap justify-between gap-x-3">
                 <span className="font-medium">
-                  {titleOf(stream(run.table), t)} · {t(`runStates.${run.status}`)}
+                  {titleOf(stream(run.table), account)} · {t(`runStates.${run.status}`)}
                 </span>
                 <time
                   className="text-xs leading-5 text-muted-foreground"

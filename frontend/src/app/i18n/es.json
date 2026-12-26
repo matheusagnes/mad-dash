@@ -4431,7 +4431,8 @@
       "insecure": "Una clave solo se envía por https.",
       "private": "Esta dirección es de la red interna, y esta instalación no lo permite.",
       "not_yours": "Solo quien hizo la conexión, o un administrador, cambia lo que se lee por ella.",
-      "page": "La página del servicio no es un archivo. Use la dirección de publicación o de descarga."
+      "page": "La página del servicio no es un archivo. Use la dirección de publicación o de descarga.",
+      "currency": "Esta conexión de datos ya tiene cuentas en otra moneda. Guarde esta en una nueva, para que los importes no se sumen."
     }
   },
   "assistant": {
@@ -6167,12 +6168,17 @@
     "searchAccount": "Buscar cuenta",
     "noAvailable": "Esta conexión no da acceso a ninguna cuenta.",
     "categories": {
-      "files": "Planillas y API"
+      "files": "Planillas y API",
+      "ads": "Anuncios",
+      "social": "Redes sociales"
     },
     "services": {
       "rest": "Cualquier dirección que responda en JSON",
       "file": "Un archivo CSV o XLSX publicado en una dirección",
-      "google_sheets": "Una hoja de una planilla de Google"
+      "google_sheets": "Una hoja de una planilla de Google",
+      "meta_ads": "Inversión, resultados y campañas de Facebook e Instagram",
+      "instagram": "Alcance, seguidores, publicaciones e historias de un perfil profesional",
+      "facebook_pages": "Alcance, seguidores y publicaciones de una página"
     },
     "steps": {
       "connect": "Conexión",
@@ -6210,14 +6216,16 @@
       "auth": "Acceso",
       "keyName": "Nombre del encabezado o del parámetro",
       "username": "Usuario",
-      "key": "Clave o contraseña"
+      "key": "Clave o contraseña",
+      "attribution": "Cómo contar compras y leads"
     },
     "placeholders": {
       "url": "https://"
     },
     "hints": {
       "url": "Para cambiarla a otro servidor, se pide la clave de nuevo.",
-      "key": "Queda cifrada y no vuelve a mostrarse, ni siquiera a usted."
+      "key": "Queda cifrada y no vuelve a mostrarse, ni siquiera a usted.",
+      "attribution": "Cuánto tiempo después del anuncio cuenta un resultado. Cambiarlo después vuelve a leer todo."
     },
     "choices": {
       "auth": {
@@ -6226,6 +6234,12 @@
         "header": "Clave en un encabezado",
         "query": "Clave en la dirección",
         "basic": "Usuario y contraseña"
+      },
+      "attribution": {
+        "account": "Como está en la cuenta publicitaria",
+        "7d_click": "Hasta 7 días después del clic",
+        "1d_click": "Hasta 1 día después del clic",
+        "7d_click_1d_view": "Hasta 7 días después del clic o 1 día después de verlo"
       }
     },
     "where": {
@@ -6403,6 +6417,16 @@
           "En \"Google Auth Platform\", complete el nombre de la aplicación y el público. Con público externo en prueba, solo entran las direcciones que usted liste, y el acceso vence en 7 días.",
           "En \"Clientes\", cree uno del tipo \"Aplicación web\" y pegue la dirección de retorno de abajo en \"URI de redireccionamiento autorizados\".",
           "Copie aquí el ID y el secreto del cliente."
+        ]
+      },
+      "meta": {
+        "name": "Meta",
+        "steps": [
+          "En developers.facebook.com, cree una aplicación del tipo \"Empresa\".",
+          "Agregue \"Inicio de sesión con Facebook\" y, para anuncios, la \"API de marketing\".",
+          "En la configuración del inicio de sesión, pegue la dirección de abajo en \"URI de redireccionamiento de OAuth válidos\".",
+          "Mientras la aplicación está en desarrollo, solo entran las personas registradas en ella. Para las demás, Meta pide la revisión de la aplicación.",
+          "En \"Configuración de la app\" > \"Básica\", copie el ID y la clave secreta aquí."
         ]
       }
     },

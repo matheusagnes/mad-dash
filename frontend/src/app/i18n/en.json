@@ -4431,7 +4431,8 @@
       "insecure": "A key is only sent through https.",
       "private": "This address is of the internal network, and this installation does not allow it.",
       "not_yours": "Only who made the connection, or an administrator, changes what is read through it.",
-      "page": "The page of the service is not a file. Use the address of publication or download."
+      "page": "The page of the service is not a file. Use the address of publication or download.",
+      "currency": "This data connection already has accounts in another currency. Keep this one in a new one, so the amounts are not added."
     }
   },
   "assistant": {
@@ -6167,12 +6168,17 @@
     "searchAccount": "Search accounts",
     "noAvailable": "This connection gives access to no account.",
     "categories": {
-      "files": "Sheets and APIs"
+      "files": "Sheets and APIs",
+      "ads": "Ads",
+      "social": "Social networks"
     },
     "services": {
       "rest": "Any address that answers with JSON",
       "file": "A CSV or XLSX file published at an address",
-      "google_sheets": "A sheet of a Google spreadsheet"
+      "google_sheets": "A sheet of a Google spreadsheet",
+      "meta_ads": "Spend, results and campaigns of Facebook and Instagram",
+      "instagram": "Reach, followers, posts and stories of a professional profile",
+      "facebook_pages": "Reach, followers and posts of a page"
     },
     "steps": {
       "connect": "Connection",
@@ -6210,14 +6216,16 @@
       "auth": "Access",
       "keyName": "Name of the header or parameter",
       "username": "User",
-      "key": "Key or password"
+      "key": "Key or password",
+      "attribution": "How to count purchases and leads"
     },
     "placeholders": {
       "url": "https://"
     },
     "hints": {
       "url": "To change it to another server, the key is asked again.",
-      "key": "It is encrypted and never shown again, not even to you."
+      "key": "It is encrypted and never shown again, not even to you.",
+      "attribution": "How long after the ad a result still counts. Changing it later reads everything again."
     },
     "choices": {
       "auth": {
@@ -6226,6 +6234,12 @@
         "header": "Key in a header",
         "query": "Key in the address",
         "basic": "User and password"
+      },
+      "attribution": {
+        "account": "As the ad account does",
+        "7d_click": "Up to 7 days after the click",
+        "1d_click": "Up to 1 day after the click",
+        "7d_click_1d_view": "Up to 7 days after the click, or 1 day after seeing it"
       }
     },
     "where": {
@@ -6403,6 +6417,16 @@
           "In \"Google Auth Platform\", fill in the name of the app and the audience. With an external audience in testing, only the addresses that you list can sign in, and the access ends in 7 days.",
           "In \"Clients\", create one of the type \"Web application\" and paste the return address below in \"Authorized redirect URIs\".",
           "Copy the ID and the secret of the client to here."
+        ]
+      },
+      "meta": {
+        "name": "Meta",
+        "steps": [
+          "At developers.facebook.com, create an app of the type \"Business\".",
+          "Add \"Facebook Login\" and, for ads, the \"Marketing API\".",
+          "In the settings of the login, paste the address below into \"Valid OAuth Redirect URIs\".",
+          "While the app is in development, only the people registered in it can sign in. For others, Meta asks for the review of the app.",
+          "In \"App settings\" > \"Basic\", copy the ID and the secret here."
         ]
       }
     },

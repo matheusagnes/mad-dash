@@ -29,6 +29,8 @@ type Session struct {
 	Fields map[string]string
 	// Token is the one of OAuth.
 	Token string
+	// Prove signs a token with the secret of the app, which stays with who opened the session.
+	Prove func(token string) string
 	// App has the fields of the app that are not the client, such as a developer token.
 	App map[string]string
 	// Wait holds a request until the limits of the service let it go.
@@ -55,6 +57,9 @@ type Call struct {
 	// Sign puts the credential in the request. It is not called for another host that a
 	// redirect leads to.
 	Sign func(*http.Request)
+	// Judge is for a service whose errors do not follow the status. It gives nil when there is
+	// none.
+	Judge func(*Answer) error
 }
 
 type Answer struct {
@@ -97,7 +102,7 @@ func (s *Session) Do(ctx context.Context, call *Call) (*Answer, error) {
 		}
 		answer, err := s.once(ctx, call)
 		if err == nil {
-			err = judge(answer)
+			err = call.judge(answer)
 		}
 		if err == nil {
 			return answer, nil
@@ -242,6 +247,14 @@ func unreachable(ctx context.Context, err error) error {
 	}
 
 	return fail(Unavailable, "")
+}
+
+func (c *Call) judge(answer *Answer) error {
+	if c.Judge != nil {
+		return c.Judge(answer)
+	}
+
+	return judge(answer)
 }
 
 // judge tells what a status means, with the code that the service gives, if any.

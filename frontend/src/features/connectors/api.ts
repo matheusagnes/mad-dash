@@ -100,12 +100,14 @@ export interface Account {
   reference: string;
   currency: string | null;
   timezone: string | null;
-  options: TableOptions | null;
+  options: Partial<TableOptions> | null;
   everyHours: number;
   enabled: boolean;
   nextAt: string | null;
   dataSource: { ulid: string; name: string };
   connection: { ulid: string | null; name: string; status: ConnectionStatus };
+  /** The names of its tables and columns, by the ones that they are stored with. */
+  titles: Record<string, string>;
   tables: AccountTable[];
   canEdit: boolean;
   /** Whether the person may choose what is read, which needs the connection too. */
@@ -277,7 +279,7 @@ export interface AccountChange {
   name?: string;
   hours?: number;
   enabled?: boolean;
-  options?: TableOptions;
+  options?: Record<string, unknown>;
   tables?: Record<string, boolean>;
   personal?: Record<string, string[]>;
 }

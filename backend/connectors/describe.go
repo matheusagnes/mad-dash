@@ -53,6 +53,9 @@ func (j *job) describe(service connector.Connector, table *connector.Table) erro
 	if table.Mode == connector.Changed {
 		columns = append(columns, connector.Column{Name: connector.ReadAt})
 	}
+	if table.Settles > 0 {
+		columns = append(columns, connector.Column{Name: connector.IsComplete})
+	}
 	var patches []any
 	for _, column := range columns {
 		if !slices.Contains(seen, column.Name) || of.Column(j.table.Name, column.Name).ID != 0 {
