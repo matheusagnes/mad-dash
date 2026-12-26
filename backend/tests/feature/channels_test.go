@@ -762,7 +762,7 @@ var writes = strings.Fields(`
 	POST /api/v1/ai/studies POST /api/v1/ai/studies/{ulid}/start POST /api/v1/ai/studies/{ulid}/stop
 	PUT /api/v1/ai/org-keys/{provider} PUT /api/v1/me/llm-keys/{provider} POST /api/v1/mcp/tokens PATCH /api/v1/mcp/tokens/{id}
 	PUT /api/v1/mcp/config POST /api/v1/mcp/authorization
-	POST /api/v1/me/passkeys POST /api/v1/me/passkeys/question POST /api/v1/me/providers/{provider} PUT /api/v1/me/password PUT /api/v1/me/emails POST /api/v1/me/second-factor
+	POST /api/v1/me/passkeys POST /api/v1/me/passkeys/question POST /api/v1/me/providers/{provider} PUT /api/v1/me/password PUT /api/v1/me/emails PUT /api/v1/me/language POST /api/v1/me/second-factor
 	POST /api/v1/me/second-factor/confirm POST /api/v1/me/second-factor/recovery-codes POST /api/v1/me/second-factor/remove
 	POST /api/v1/onboarding/intent POST /api/v1/onboarding/reset POST /api/v1/onboarding/sample-data POST /api/v1/onboarding/skip
 	POST /api/v1/browse/business-kits/example

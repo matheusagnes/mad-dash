@@ -63,6 +63,23 @@ func UpdateEmails(r *web.Request) *web.Response {
 	return web.NoContent()
 }
 
+// UpdateLanguage keeps the language that the person chose in the studio, for what is written here: emails,
+// names and advice.
+func UpdateLanguage(r *web.Request) *web.Response {
+	data, err := input.Read(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if data, err = data.Validate(r, input.F("locale", "required|string", input.In(models.Locales...))); err != nil {
+		return web.Fail(err)
+	}
+	if err := model.Update(r, r.User[models.User](), db.Values{"locale": data.String("locale")}); err != nil {
+		return web.Fail(err)
+	}
+
+	return web.NoContent()
+}
+
 func IndexSessions(r *web.Request) *web.Response {
 	user := r.User[models.User]()
 	open, err := tokens.Mine(r, user)
