@@ -437,7 +437,7 @@ func (d Database) deliver(t *testing.T, source transport.Source, name, columns s
 	root := filepath.Dir(source.Host)
 	client := lake.Dial(root, source.Host)
 	t.Cleanup(func() {
-		if err := client.Delete(source.Database); err != nil {
+		if err := client.Delete(context.WithoutCancel(t.Context()), source.Database); err != nil {
 			t.Errorf("the lake of %s stays behind: %v", name, err)
 		}
 	})
