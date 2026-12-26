@@ -149,7 +149,7 @@ func beginArrival(ctx context.Context, id int64) error {
 			run.Kind, run.Account = models.LakeWhole, nil
 		}
 		if arrival.Gone {
-			run.Kind = models.LakeLeft
+			run.Kind = models.LakeForget
 		}
 
 		return addRun(ctx, &table, run)
@@ -181,7 +181,7 @@ func settle(ctx context.Context, run *models.LakeRun, status string) error {
 // emptied tells whether the table that a run takes rows from is not there any more, so there is nothing
 // to read.
 func (j *job) emptied() (bool, error) {
-	if j.run.Kind != models.LakeLeft {
+	if j.run.Kind != models.LakeForget {
 		return false, nil
 	}
 	if j.source == nil {

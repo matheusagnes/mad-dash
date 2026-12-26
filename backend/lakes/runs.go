@@ -64,7 +64,7 @@ func addRun(ctx context.Context, table *models.LakeTable, run *models.LakeRun) e
 
 	if otherCodes(ctx, table) {
 		// The rows that stay have codes of a key that is gone.
-		if run.Account = nil; run.Kind != models.LakeLeft {
+		if run.Account = nil; run.Kind != models.LakeForget {
 			run.Kind = models.LakeWhole
 		}
 	}
