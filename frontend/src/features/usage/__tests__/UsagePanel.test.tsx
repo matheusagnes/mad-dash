@@ -109,7 +109,7 @@ describe('UsagePanel', () => {
     expect(await screen.findByText('412')).toBeInTheDocument();
     expect(screen.getByText('Visualizações de painéis')).toBeInTheDocument();
     expect(screen.getByText('3180')).toBeInTheDocument();
-    expect(screen.getByText('Renderizações de widgets')).toBeInTheDocument();
+    expect(screen.getByText('Renderizações de análises')).toBeInTheDocument();
     expect(screen.getByText('9')).toBeInTheDocument();
     expect(screen.getByText('Usuários ativos')).toBeInTheDocument();
 

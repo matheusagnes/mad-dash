@@ -3,11 +3,14 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import { useSessionStore } from '@/features/auth/session-store';
+import { useUpdateMonitoring } from '@/features/organization/queries';
 import { useCurrentRole } from '@/features/organizations/queries';
+import { errorText } from '@/lib/error-text';
 import { ApiError } from '@/lib/http';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { Skeleton } from '@/shared/ui/skeleton';
+import { toast } from '@/shared/ui/sonner';
 import { useOperationalHealth, type OperationalHealth } from './api';
 
 function HealthCard({
@@ -108,6 +111,8 @@ export function OperationsPage() {
   const [failure, setFailure] = useState<string | null>(null);
   const query = useOperationalHealth(search, page);
   const { isAdmin } = useCurrentRole();
+  const user = useSessionStore((state) => state.user);
+  const monitoring = useUpdateMonitoring();
   const navigate = useNavigate();
   const open = async (ulid: string, path: string) => {
     setSwitching(true);
@@ -217,8 +222,22 @@ export function OperationsPage() {
         <div className="rounded-xl border border-dashed border-border p-8">
           <h2 className="font-semibold">{t(search ? 'noMatches' : 'emptyTitle')}</h2>
           <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-            {t(search ? 'searchHelp' : 'emptyHelp')}
+            {t(search ? 'searchHelp' : isAdmin ? 'emptyHelpAdmin' : 'emptyHelp')}
           </p>
+          {isAdmin && !search && user && (
+            <Button
+              className="mt-4"
+              disabled={monitoring.isPending}
+              onClick={() =>
+                monitoring.mutate(
+                  { ulid: user.ulid, enabled: true },
+                  { onError: (error) => toast.error(errorText(error)) },
+                )
+              }
+            >
+              {t('follow')}
+            </Button>
+          )}
         </div>
       ) : (
         <>

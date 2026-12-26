@@ -99,7 +99,7 @@ export function hrefOf(subject: Subject): string | null {
     case 'member':
       return '/settings/team';
     case 'key':
-      return '/settings/integrations';
+      return '/settings/api-keys';
     default:
       return null;
   }

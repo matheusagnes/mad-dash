@@ -222,7 +222,7 @@ describe('RollupPanel', () => {
     renderPanel(<RollupPanel datasetUlid={ULID} />);
 
     expect(
-      await screen.findByText(/3 widgets consultam Revenue por Criado em \(mês\), Country/),
+      await screen.findByText(/3 análises consultam Revenue por Criado em \(mês\), Country/),
     ).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Criar' }));

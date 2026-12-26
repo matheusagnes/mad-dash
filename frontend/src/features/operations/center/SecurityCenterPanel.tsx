@@ -13,9 +13,9 @@ const PLACES: Record<string, string> = {
   admins_without_second_factor: '/settings/team',
   idle_members: '/settings/team',
   second_owner: '/settings/team',
-  keys_without_limits: '/settings/integrations',
-  keys_without_end: '/settings/integrations',
-  keys_not_used: '/settings/integrations',
+  keys_without_limits: '/settings/api-keys',
+  keys_without_end: '/settings/api-keys',
+  keys_not_used: '/settings/api-keys',
   reports_to_strangers: '/operations/content?view=deliveries',
 };
 

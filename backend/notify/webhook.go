@@ -78,7 +78,7 @@ func (w writer) webhook(channel Channel, m Message, id string, now time.Time) ([
 	for _, table := range m.Tables {
 		one := webhookTable{Name: table.Name, Headers: table.Headers, Total: table.Total, Truncated: table.Partial || table.Total > len(table.Rows)}
 		if table.Failed {
-			one.Error = new(w.text("This widget could not be shown."))
+			one.Error = new(w.text("This analysis could not be shown."))
 		}
 		for _, row := range table.Rows {
 			one.Rows = append(one.Rows, values(row))

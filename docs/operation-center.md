@@ -14,7 +14,7 @@ totals, and may be given to anybody.
 | **Operations › Content that needs a hand** (`/operations/content`) | cards that fail, broken and repeated content, alerts and reports | `GET /api/v1/operations/content`, `GET /api/v1/operations/deliveries` |
 | **Operations › Background work** (`/operations/work`) | what was done with nobody waiting, and what comes next | `GET /api/v1/operations/runs`, `GET /api/v1/operations/scheduled` |
 | **Settings › Security** | the security center | `GET /api/v1/operations/security` |
-| **Settings › Operations** | what people open, and a file with it | `GET /api/v1/usage/summary`, `GET /api/v1/usage/file` |
+| **Settings › Usage** | what people open, and a file with it | `GET /api/v1/usage/summary`, `GET /api/v1/usage/file` |
 | `/operations/runtime` | the scheduler, the workers and the work that failed for good, for who runs the server | `GET /api/v1/metrics/processes`, with the [key of the metrics](self-hosting.md#process-activity-and-task-completion) |
 
 ## Content that needs a hand

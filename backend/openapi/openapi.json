@@ -16,28 +16,6 @@
         ],
         "type": "object"
       },
-      "Access": {
-        "properties": {
-          "change": {
-            "type": "string"
-          },
-          "columns": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "table": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "change",
-          "columns",
-          "table"
-        ],
-        "type": "object"
-      },
       "AccessGroupSummary": {
         "properties": {
           "agentTools": {
@@ -72,6 +50,12 @@
           },
           "name": {
             "type": "string"
+          },
+          "part": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "ulid": {
             "type": "string"
@@ -136,7 +120,16 @@
           "current": {
             "type": "boolean"
           },
+          "customers": {
+            "items": {
+              "$ref": "#/components/schemas/Open"
+            },
+            "type": "array"
+          },
           "downloads": {
+            "type": "boolean"
+          },
+          "external": {
             "type": "boolean"
           },
           "locale": {
@@ -554,6 +547,9 @@
       },
       "AssistantSummary": {
         "properties": {
+          "channel": {
+            "type": "string"
+          },
           "id": {
             "type": "string"
           },
@@ -1654,6 +1650,9 @@
           "name": {
             "type": "string"
           },
+          "official": {
+            "type": "boolean"
+          },
           "permissions": {
             "$ref": "#/components/schemas/Abilities"
           },
@@ -1688,6 +1687,36 @@
         ],
         "type": "object"
       },
+      "CollectionsDone": {
+        "properties": {
+          "count": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count"
+        ],
+        "type": "object"
+      },
+      "CollectionsPerson": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "ulid": {
+            "type": "string"
+          },
+          "you": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "ulid",
+          "you"
+        ],
+        "type": "object"
+      },
       "CollectionsSummary": {
         "properties": {
           "color": {
@@ -1705,6 +1734,16 @@
               "null"
             ]
           },
+          "customer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Name"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "description": {
             "type": [
               "string",
@@ -1717,8 +1756,27 @@
           "name": {
             "type": "string"
           },
+          "official": {
+            "type": "boolean"
+          },
+          "parentUlid": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "permissions": {
             "$ref": "#/components/schemas/Abilities"
+          },
+          "person": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CollectionsPerson"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "pinned": {
             "type": "boolean"
@@ -1746,12 +1804,40 @@
           "description",
           "favorite",
           "name",
+          "official",
+          "parentUlid",
           "permissions",
           "pinned",
           "restricted",
           "slug",
           "ulid",
           "updatedAt"
+        ],
+        "type": "object"
+      },
+      "CollectionsUnused": {
+        "properties": {
+          "counting": {
+            "type": "boolean"
+          },
+          "days": {
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Card"
+            },
+            "type": "array"
+          },
+          "more": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "counting",
+          "days",
+          "items",
+          "more"
         ],
         "type": "object"
       },
@@ -1829,6 +1915,9 @@
             ]
           },
           "hidden": {
+            "type": "boolean"
+          },
+          "notAdditive": {
             "type": "boolean"
           },
           "orphanedAt": {
@@ -1971,6 +2060,26 @@
               "null"
             ]
           },
+          "customer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConnectorPlace"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dashboard": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConnectorPlace"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "dataSource": {
             "$ref": "#/components/schemas/ConnectorPlace"
           },
@@ -1996,6 +2105,9 @@
           "personalChoice": {
             "type": "boolean"
           },
+          "ready": {
+            "type": "boolean"
+          },
           "reference": {
             "type": "string"
           },
@@ -2012,6 +2124,12 @@
               "null"
             ]
           },
+          "titles": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
           "ulid": {
             "type": "string"
           }
@@ -2022,6 +2140,8 @@
           "connection",
           "connector",
           "currency",
+          "customer",
+          "dashboard",
           "dataSource",
           "enabled",
           "everyHours",
@@ -2029,9 +2149,11 @@
           "nextAt",
           "options",
           "personalChoice",
+          "ready",
           "reference",
           "tables",
           "timezone",
+          "titles",
           "ulid"
         ],
         "type": "object"
@@ -2189,6 +2311,12 @@
           "kind": {
             "type": "string"
           },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "parts": {
             "type": "integer"
           },
@@ -2230,6 +2358,7 @@
           "finishedAt",
           "from",
           "kind",
+          "notes",
           "parts",
           "readyAt",
           "rows",
@@ -2412,165 +2541,6 @@
         ],
         "type": "object"
       },
-      "ContentRepositorySummary": {
-        "properties": {
-          "appliedAt": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "appliedCommit": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "branch": {
-            "type": "string"
-          },
-          "folder": {
-            "type": "string"
-          },
-          "hasToken": {
-            "type": "boolean"
-          },
-          "url": {
-            "type": "string"
-          },
-          "username": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "appliedAt",
-          "appliedCommit",
-          "branch",
-          "folder",
-          "hasToken",
-          "url",
-          "username"
-        ],
-        "type": "object"
-      },
-      "ContentcodePlan": {
-        "properties": {
-          "applied": {
-            "type": "boolean"
-          },
-          "canApply": {
-            "type": "boolean"
-          },
-          "counts": {
-            "additionalProperties": {
-              "type": "integer"
-            },
-            "type": "object"
-          },
-          "entries": {
-            "items": {
-              "anyOf": [
-                {
-                  "$ref": "#/components/schemas/Entry"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            },
-            "type": "array"
-          },
-          "published": {
-            "type": "integer"
-          },
-          "review": {
-            "type": "string"
-          },
-          "warnings": {
-            "items": {
-              "$ref": "#/components/schemas/Notice"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "applied",
-          "canApply",
-          "counts",
-          "entries",
-          "published",
-          "review",
-          "warnings"
-        ],
-        "type": "object"
-      },
-      "ContentcodeProposed": {
-        "properties": {
-          "branch": {
-            "type": "string"
-          },
-          "commit": {
-            "type": "string"
-          },
-          "files": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "branch",
-          "commit",
-          "files"
-        ],
-        "type": "object"
-      },
-      "ContentcodePulled": {
-        "properties": {
-          "applied": {
-            "type": "boolean"
-          },
-          "canApply": {
-            "type": "boolean"
-          },
-          "commit": {
-            "type": "string"
-          },
-          "counts": {
-            "additionalProperties": {
-              "type": "integer"
-            },
-            "type": "object"
-          },
-          "entries": {
-            "items": {
-              "anyOf": [
-                {
-                  "$ref": "#/components/schemas/Entry"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            },
-            "type": "array"
-          },
-          "published": {
-            "type": "integer"
-          },
-          "review": {
-            "type": "string"
-          },
-          "warnings": {
-            "items": {
-              "$ref": "#/components/schemas/Notice"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "commit"
-        ],
-        "type": "object"
-      },
       "Copies": {
         "properties": {
           "failed": {
@@ -2606,6 +2576,232 @@
         "required": [
           "downstream",
           "upstream"
+        ],
+        "type": "object"
+      },
+      "CustomersCounts": {
+        "properties": {
+          "collections": {
+            "type": "integer"
+          },
+          "dashboards": {
+            "type": "integer"
+          },
+          "dataSources": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "collections",
+          "dashboards",
+          "dataSources"
+        ],
+        "type": "object"
+      },
+      "CustomersFull": {
+        "properties": {
+          "archivedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "brand": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BrandSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "collections": {
+            "items": {
+              "$ref": "#/components/schemas/Name"
+            },
+            "type": "array"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/CustomersCounts"
+          },
+          "createdAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dataSources": {
+            "items": {
+              "$ref": "#/components/schemas/Name"
+            },
+            "type": "array"
+          },
+          "downloads": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "own": {
+            "properties": {
+              "accent": {
+                "type": "string"
+              },
+              "logo": {
+                "type": "string"
+              },
+              "logoDark": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "accent",
+              "logo",
+              "logoDark"
+            ],
+            "type": "object"
+          },
+          "paused": {
+            "items": {
+              "$ref": "#/components/schemas/CustomersPaused"
+            },
+            "type": "array"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/CustomersPerson"
+            },
+            "type": "array"
+          },
+          "team": {
+            "items": {
+              "$ref": "#/components/schemas/CustomersPerson"
+            },
+            "type": "array"
+          },
+          "ulid": {
+            "type": "string"
+          },
+          "waiting": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "archivedAt",
+          "brand",
+          "collections",
+          "counts",
+          "createdAt",
+          "dataSources",
+          "downloads",
+          "name",
+          "own",
+          "paused",
+          "people",
+          "team",
+          "ulid",
+          "waiting"
+        ],
+        "type": "object"
+      },
+      "CustomersPaused": {
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "ulid": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "ulid"
+        ],
+        "type": "object"
+      },
+      "CustomersPerson": {
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "ulid": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "name",
+          "ulid"
+        ],
+        "type": "object"
+      },
+      "CustomersSummary": {
+        "properties": {
+          "archivedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "brand": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BrandSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "counts": {
+            "$ref": "#/components/schemas/CustomersCounts"
+          },
+          "createdAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/CustomersPerson"
+            },
+            "type": "array"
+          },
+          "team": {
+            "items": {
+              "$ref": "#/components/schemas/CustomersPerson"
+            },
+            "type": "array"
+          },
+          "ulid": {
+            "type": "string"
+          },
+          "waiting": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "archivedAt",
+          "brand",
+          "counts",
+          "createdAt",
+          "name",
+          "people",
+          "team",
+          "ulid",
+          "waiting"
         ],
         "type": "object"
       },
@@ -2727,6 +2923,16 @@
             "type": [
               "string",
               "null"
+            ]
+          },
+          "customer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Name"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "description": {
@@ -3716,6 +3922,150 @@
         ],
         "type": "object"
       },
+      "DatasourcesSummary": {
+        "properties": {
+          "createdAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "customer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Name"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "database": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "engine": {
+            "type": "string"
+          },
+          "hasCredentials": {
+            "type": "boolean"
+          },
+          "hasPassword": {
+            "type": "boolean"
+          },
+          "hasSshKey": {
+            "type": "boolean"
+          },
+          "host": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lastCheckedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mode": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "options": {},
+          "permissions": {
+            "$ref": "#/components/schemas/Abilities"
+          },
+          "port": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "readOnly": {
+            "type": "boolean"
+          },
+          "restricted": {
+            "type": "boolean"
+          },
+          "serverVersion": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sshHost": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sshPort": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "sshUseKey": {
+            "type": "boolean"
+          },
+          "sshUser": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "ulid": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "username": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "createdAt",
+          "database",
+          "engine",
+          "hasCredentials",
+          "hasPassword",
+          "hasSshKey",
+          "host",
+          "lastCheckedAt",
+          "mode",
+          "name",
+          "options",
+          "permissions",
+          "port",
+          "readOnly",
+          "restricted",
+          "serverVersion",
+          "sshHost",
+          "sshPort",
+          "sshUseKey",
+          "sshUser",
+          "status",
+          "ulid",
+          "updatedAt",
+          "username"
+        ],
+        "type": "object"
+      },
       "Definition": {
         "properties": {
           "dimensions": {
@@ -4114,18 +4464,11 @@
             },
             "type": "array"
           },
-          "error": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Notice"
-              },
-              {
-                "type": "null"
-              }
+          "errorCode": {
+            "type": [
+              "string",
+              "null"
             ]
-          },
-          "file": {
-            "type": "string"
           },
           "key": {
             "type": "string"
@@ -4136,15 +4479,23 @@
           "name": {
             "type": "string"
           },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "status": {
             "type": "string"
           }
         },
         "required": [
           "changes",
+          "errorCode",
           "key",
           "kind",
           "name",
+          "reason",
           "status"
         ],
         "type": "object"
@@ -4589,6 +4940,89 @@
         },
         "type": "object"
       },
+      "FormulasChecked": {
+        "properties": {
+          "problem": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FormulasProblem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "type": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "problem",
+          "text",
+          "type"
+        ],
+        "type": "object"
+      },
+      "FormulasFunction": {
+        "properties": {
+          "arguments": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "gives": {
+            "type": "string"
+          },
+          "group": {
+            "type": "string"
+          },
+          "in": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "units": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "in"
+        ],
+        "type": "object"
+      },
+      "FormulasProblem": {
+        "properties": {
+          "details": {
+            "additionalProperties": true,
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "details",
+          "message"
+        ],
+        "type": "object"
+      },
       "GlossaryTermSummary": {
         "properties": {
           "definition": {
@@ -4643,6 +5077,9 @@
       },
       "GoalLine": {
         "properties": {
+          "card": {
+            "type": "string"
+          },
           "col": {
             "type": "string"
           },
@@ -4860,6 +5297,9 @@
               "$ref": "#/components/schemas/GrantsMember"
             },
             "type": "array"
+          },
+          "ofCustomer": {
+            "type": "boolean"
           },
           "restricted": {
             "type": "boolean"
@@ -5702,6 +6142,35 @@
         ],
         "type": "object"
       },
+      "Join": {
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "on": {
+            "items": {
+              "$ref": "#/components/schemas/Match"
+            },
+            "type": "array"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SqlgenSource"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "on",
+          "source",
+          "type"
+        ],
+        "type": "object"
+      },
       "KPI": {
         "properties": {
           "col": {
@@ -5940,6 +6409,9 @@
           "sourceTable": {
             "type": "string"
           },
+          "state": {
+            "type": "string"
+          },
           "ulid": {
             "type": "string"
           },
@@ -5967,6 +6439,7 @@
           "rows",
           "schedule",
           "sourceTable",
+          "state",
           "ulid",
           "updatedAt"
         ],
@@ -6002,8 +6475,20 @@
               "null"
             ]
           },
+          "dataSourceUlid": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "enabled": {
             "type": "boolean"
+          },
+          "folder": {
+            "type": [
+              "boolean",
+              "null"
+            ]
           },
           "maxBytes": {
             "type": "integer"
@@ -6011,15 +6496,28 @@
           "shortestMinutes": {
             "type": "integer"
           },
+          "temporary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Room"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "working": {
             "type": "boolean"
           }
         },
         "required": [
           "bytes",
+          "dataSourceUlid",
           "enabled",
+          "folder",
           "maxBytes",
           "shortestMinutes",
+          "temporary",
           "working"
         ],
         "type": "object"
@@ -6040,6 +6538,9 @@
               "$ref": "#/components/schemas/Tab"
             },
             "type": "array"
+          },
+          "width": {
+            "type": "string"
           }
         },
         "required": [
@@ -6236,6 +6737,25 @@
         },
         "type": "object"
       },
+      "Match": {
+        "properties": {
+          "left": {
+            "type": "string"
+          },
+          "op": {
+            "type": "string"
+          },
+          "right": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "left",
+          "op",
+          "right"
+        ],
+        "type": "object"
+      },
       "MaterializationSummary": {
         "properties": {
           "detailsRestricted": {
@@ -6299,6 +6819,9 @@
         "properties": {
           "email": {
             "type": "string"
+          },
+          "external": {
+            "type": "boolean"
           },
           "joinedAt": {
             "type": [
@@ -6462,6 +6985,9 @@
           },
           "nativeType": {
             "type": "string"
+          },
+          "notAdditive": {
+            "type": "boolean"
           },
           "semanticType": {
             "type": [
@@ -6869,21 +7395,9 @@
         ],
         "type": "object"
       },
-      "MovingProblem": {
+      "Name": {
         "properties": {
-          "kind": {
-            "type": "string"
-          },
-          "missing": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
           "name": {
-            "type": "string"
-          },
-          "reason": {
             "type": "string"
           },
           "ulid": {
@@ -6891,10 +7405,7 @@
           }
         },
         "required": [
-          "kind",
-          "missing",
           "name",
-          "reason",
           "ulid"
         ],
         "type": "object"
@@ -7001,29 +7512,6 @@
         },
         "required": [
           "key"
-        ],
-        "type": "object"
-      },
-      "Notice": {
-        "properties": {
-          "code": {
-            "type": "string"
-          },
-          "details": {
-            "additionalProperties": true,
-            "type": [
-              "object",
-              "null"
-            ]
-          },
-          "message": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "code",
-          "details",
-          "message"
         ],
         "type": "object"
       },
@@ -7412,6 +7900,31 @@
         ],
         "type": "object"
       },
+      "Open": {
+        "properties": {
+          "brand": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BrandSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "ulid": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "ulid"
+        ],
+        "type": "object"
+      },
       "Opened": {
         "properties": {
           "name": {
@@ -7641,6 +8154,12 @@
               }
             ]
           },
+          "joins": {
+            "items": {
+              "$ref": "#/components/schemas/Join"
+            },
+            "type": "array"
+          },
           "measures": {
             "items": {
               "$ref": "#/components/schemas/Metric"
@@ -7655,6 +8174,16 @@
               "$ref": "#/components/schemas/Dimension"
             },
             "type": "array"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SqlgenSource"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "values": {
             "items": {
@@ -7673,45 +8202,38 @@
       },
       "Plan": {
         "properties": {
-          "access": {
+          "canApply": {
+            "type": "boolean"
+          },
+          "entries": {
             "items": {
-              "$ref": "#/components/schemas/Access"
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Entry"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "type": "array"
           },
-          "cards": {
-            "type": "integer"
-          },
-          "dashboards": {
-            "type": "integer"
-          },
-          "models": {
-            "type": "integer"
-          },
-          "problems": {
-            "items": {
-              "$ref": "#/components/schemas/MovingProblem"
-            },
-            "type": "array"
-          },
-          "review": {
+          "key": {
             "type": "string"
           },
-          "warnings": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
+          "name": {
+            "type": "string"
+          },
+          "reviewToken": {
+            "type": "string"
           }
         },
         "required": [
-          "access",
-          "cards",
-          "dashboards",
-          "models",
-          "problems",
-          "review",
-          "warnings"
+          "canApply",
+          "entries",
+          "key",
+          "name",
+          "reviewToken"
         ],
         "type": "object"
       },
@@ -7952,6 +8474,12 @@
             },
             "type": "array"
           },
+          "joins": {
+            "items": {
+              "$ref": "#/components/schemas/Join"
+            },
+            "type": "array"
+          },
           "limit": {
             "type": "integer"
           },
@@ -7971,6 +8499,16 @@
             "items": {},
             "type": "array"
           },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SqlgenSource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "steps": {
             "items": {
               "$ref": "#/components/schemas/Question"
@@ -7983,6 +8521,76 @@
           "filters",
           "metrics",
           "orderBy"
+        ],
+        "type": "object"
+      },
+      "QuestionsDescribed": {
+        "properties": {
+          "dataSource": {
+            "type": "string"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/QuestionsField"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "dataSource",
+          "fields",
+          "name"
+        ],
+        "type": "object"
+      },
+      "QuestionsField": {
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "loose": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "name",
+          "type"
+        ],
+        "type": "object"
+      },
+      "QuestionsSuggestion": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "on": {
+            "items": {
+              "$ref": "#/components/schemas/Match"
+            },
+            "type": "array"
+          },
+          "repeats": {
+            "type": "boolean"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SqlgenSource"
+          }
+        },
+        "required": [
+          "name",
+          "on",
+          "repeats",
+          "source"
         ],
         "type": "object"
       },
@@ -8236,7 +8844,7 @@
             "items": {
               "anyOf": [
                 {
-                  "$ref": "#/components/schemas/SolutionsEntry"
+                  "$ref": "#/components/schemas/Entry"
                 },
                 {
                   "type": "null"
@@ -8295,6 +8903,25 @@
           "monthday",
           "timezone",
           "weekday"
+        ],
+        "type": "object"
+      },
+      "Room": {
+        "properties": {
+          "enough": {
+            "type": "boolean"
+          },
+          "free": {
+            "type": "integer"
+          },
+          "limit": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "enough",
+          "free",
+          "limit"
         ],
         "type": "object"
       },
@@ -8500,6 +9127,12 @@
         "properties": {
           "name": {
             "type": "string"
+          },
+          "part": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "ulid": {
             "type": "string"
@@ -9094,87 +9727,6 @@
         ],
         "type": "object"
       },
-      "SolutionsEntry": {
-        "properties": {
-          "changes": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "errorCode": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "key": {
-            "type": "string"
-          },
-          "kind": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "reason": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "status": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "changes",
-          "errorCode",
-          "key",
-          "kind",
-          "name",
-          "reason",
-          "status"
-        ],
-        "type": "object"
-      },
-      "SolutionsPlan": {
-        "properties": {
-          "canApply": {
-            "type": "boolean"
-          },
-          "entries": {
-            "items": {
-              "anyOf": [
-                {
-                  "$ref": "#/components/schemas/SolutionsEntry"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            },
-            "type": "array"
-          },
-          "key": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "reviewToken": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "canApply",
-          "entries",
-          "key",
-          "name",
-          "reviewToken"
-        ],
-        "type": "object"
-      },
       "SolutionsSource": {
         "properties": {
           "engine": {
@@ -9292,6 +9844,20 @@
         ],
         "type": "object"
       },
+      "SqlgenSource": {
+        "properties": {
+          "model": {
+            "type": "string"
+          },
+          "table": {
+            "type": "string"
+          },
+          "widget": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "Standing": {
         "properties": {
           "expected": {
@@ -9359,6 +9925,285 @@
           "ms",
           "ok",
           "step"
+        ],
+        "type": "object"
+      },
+      "StudiesLimits": {
+        "properties": {
+          "queries": {
+            "type": "integer"
+          },
+          "seconds": {
+            "type": "integer"
+          },
+          "tokens": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "queries",
+          "seconds",
+          "tokens"
+        ],
+        "type": "object"
+      },
+      "StudiesPage": {
+        "properties": {
+          "block": {},
+          "generatedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "incomplete": {
+            "type": "boolean"
+          },
+          "rows": {
+            "type": "integer"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "score": {
+            "type": "integer"
+          },
+          "source": {
+            "$ref": "#/components/schemas/StudySource"
+          },
+          "text": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "block",
+          "generatedAt",
+          "rows",
+          "source",
+          "text",
+          "title"
+        ],
+        "type": "object"
+      },
+      "StudiesSummary": {
+        "properties": {
+          "createdAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cut": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dashboard": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "type": "string"
+          },
+          "pages": {
+            "type": "integer"
+          },
+          "question": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "stopping": {
+            "type": "boolean"
+          },
+          "title": {
+            "type": "string"
+          },
+          "ulid": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "createdAt",
+          "cut",
+          "dashboard",
+          "error",
+          "kind",
+          "pages",
+          "question",
+          "status",
+          "stopping",
+          "title",
+          "ulid"
+        ],
+        "type": "object"
+      },
+      "StudiesWhole": {
+        "properties": {
+          "calls": {
+            "type": "integer"
+          },
+          "createdAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cut": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dashboard": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "found": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/StudiesPage"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/StudiesLimits"
+          },
+          "pages": {
+            "type": "integer"
+          },
+          "plan": {
+            "items": {
+              "maxLength": 200,
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "queries": {
+            "type": "integer"
+          },
+          "question": {
+            "type": "string"
+          },
+          "report": {
+            "items": {
+              "$ref": "#/components/schemas/StudyParagraph"
+            },
+            "type": "array"
+          },
+          "status": {
+            "type": "string"
+          },
+          "stopping": {
+            "type": "boolean"
+          },
+          "title": {
+            "type": "string"
+          },
+          "tokens": {
+            "type": "integer"
+          },
+          "ulid": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "calls",
+          "createdAt",
+          "cut",
+          "dashboard",
+          "error",
+          "found",
+          "kind",
+          "limits",
+          "pages",
+          "plan",
+          "queries",
+          "question",
+          "report",
+          "status",
+          "stopping",
+          "title",
+          "tokens",
+          "ulid"
+        ],
+        "type": "object"
+      },
+      "StudyParagraph": {
+        "properties": {
+          "pages": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "pages",
+          "text"
+        ],
+        "type": "object"
+      },
+      "StudySource": {
+        "properties": {
+          "dashboard": {
+            "type": "string"
+          },
+          "dataset": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "spec": {},
+          "verified": {
+            "type": "boolean"
+          },
+          "widget": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
         ],
         "type": "object"
       },
@@ -9533,6 +10378,9 @@
                 "type": "null"
               }
             ]
+          },
+          "region": {
+            "type": "string"
           },
           "scale": {
             "type": "string"
@@ -10159,8 +11007,23 @@
               }
             ]
           },
+          "extraColumns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "formulaCount": {
             "type": "integer"
+          },
+          "missingColumns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "repeated": {
+            "type": "boolean"
           },
           "reviewToken": {
             "type": "string"
@@ -10736,8 +11599,26 @@
         ],
         "type": "object"
       },
+      "WidgetsHome": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "ulid": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "ulid"
+        ],
+        "type": "object"
+      },
       "WidgetsSummary": {
         "properties": {
+          "chart": {
+            "type": "string"
+          },
           "collection": {
             "anyOf": [
               {
@@ -10752,6 +11633,16 @@
             "type": [
               "string",
               "null"
+            ]
+          },
+          "dashboard": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WidgetsHome"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "dataSource": {
@@ -10834,6 +11725,7 @@
         "required": [
           "collection",
           "createdAt",
+          "dashboard",
           "dataSource",
           "dataset",
           "description",
@@ -10894,7 +11786,7 @@
     }
   },
   "info": {
-    "description": "Dashboards, models and data sources of an organization. Every request has an API key, which an administrator makes in Settings › Integrations. x-scope is what a key with limits needs, and x-role the smallest role that may do it.",
+    "description": "Dashboards, models and data sources of an organization. Every request has an API key, which an administrator makes in Settings › API keys. x-scope is what a key with limits needs, and x-role the smallest role that may do it.",
     "license": {
       "identifier": "AGPL-3.0-or-later",
       "name": "AGPL-3.0-or-later"
@@ -11051,6 +11943,9 @@
                   "properties": {
                     "data": {
                       "properties": {
+                        "channel": {
+                          "type": "string"
+                        },
                         "id": {
                           "type": "string"
                         },
@@ -11181,6 +12076,388 @@
           }
         },
         "summary": "Ai, conversations, rate",
+        "tags": [
+          "ai"
+        ],
+        "x-role": "editor",
+        "x-scope": "assistant:write"
+      }
+    },
+    "/api/v1/ai/studies": {
+      "get": {
+        "description": "Index has the ones of the person, the last one first.",
+        "operationId": "aiStudiesIndex",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/StudiesSummary"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "List: ai, studies",
+        "tags": [
+          "ai"
+        ],
+        "x-role": "editor",
+        "x-scope": "assistant:read"
+      },
+      "post": {
+        "description": "Store begins a research with a question, or a presentation of a dashboard.",
+        "operationId": "aiStudiesStore",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "dashboard": {
+                    "maxLength": 26,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "filters": {},
+                  "locale": {
+                    "enum": [
+                      "pt-BR",
+                      "en",
+                      "es",
+                      null
+                    ],
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "question": {
+                    "maxLength": 2000,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/StudiesWhole"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Create: ai, studies",
+        "tags": [
+          "ai"
+        ],
+        "x-role": "editor",
+        "x-scope": "assistant:write"
+      }
+    },
+    "/api/v1/ai/studies/{ulid}": {
+      "delete": {
+        "operationId": "aiStudiesDestroy",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Delete: ai, studies",
+        "tags": [
+          "ai"
+        ],
+        "x-role": "editor",
+        "x-scope": "assistant:write"
+      },
+      "get": {
+        "operationId": "aiStudiesShow",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/StudiesWhole"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Read: ai, studies",
+        "tags": [
+          "ai"
+        ],
+        "x-role": "editor",
+        "x-scope": "assistant:read"
+      }
+    },
+    "/api/v1/ai/studies/{ulid}/file": {
+      "get": {
+        "description": "File is all of it in PDF.",
+        "operationId": "aiStudiesFile",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The file."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Ai, studies, file",
+        "tags": [
+          "ai"
+        ],
+        "x-role": "editor",
+        "x-scope": "assistant:read"
+      }
+    },
+    "/api/v1/ai/studies/{ulid}/start": {
+      "post": {
+        "description": "Start does what is in the plan, which the person may have changed.",
+        "operationId": "aiStudiesStart",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "plan": {
+                    "items": {
+                      "maxLength": 200,
+                      "type": "string"
+                    },
+                    "maxItems": 8,
+                    "minItems": 1,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "plan"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/StudiesWhole"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Ai, studies, start",
+        "tags": [
+          "ai"
+        ],
+        "x-role": "editor",
+        "x-scope": "assistant:write"
+      }
+    },
+    "/api/v1/ai/studies/{ulid}/stop": {
+      "post": {
+        "description": "Stop ends it. What was found until then stays.",
+        "operationId": "aiStudiesStop",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/StudiesWhole"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Ai, studies, stop",
         "tags": [
           "ai"
         ],
@@ -12923,6 +14200,16 @@
                       "null"
                     ]
                   },
+                  "confirmAccess": {
+                    "type": "boolean"
+                  },
+                  "customerUlid": {
+                    "maxLength": 26,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "description": {
                     "maxLength": 2000,
                     "type": [
@@ -12933,6 +14220,16 @@
                   "name": {
                     "maxLength": 120,
                     "type": "string"
+                  },
+                  "official": {
+                    "type": "boolean"
+                  },
+                  "parentUlid": {
+                    "maxLength": 26,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   }
                 },
                 "required": [
@@ -12982,9 +14279,271 @@
         "x-scope": "content:write"
       }
     },
+    "/api/v1/collections/mine": {
+      "post": {
+        "description": "StoreMine gives the folder of who asks, and makes it the first time.",
+        "operationId": "collectionsMine",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CollectionsSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Collections, mine",
+        "tags": [
+          "collections"
+        ],
+        "x-role": "editor",
+        "x-scope": "content:write"
+      }
+    },
+    "/api/v1/collections/move": {
+      "post": {
+        "description": "MoveMany files several things in a folder, or in none.",
+        "operationId": "collectionsMove",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "items": {
+                    "items": {
+                      "properties": {
+                        "type": {
+                          "enum": [
+                            "dashboard",
+                            "widget",
+                            "dataset",
+                            "collection"
+                          ],
+                          "type": "string"
+                        },
+                        "ulid": {
+                          "maxLength": 26,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "ulid"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 200,
+                    "minItems": 1,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "items"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CollectionsDone"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Collections, move",
+        "tags": [
+          "collections"
+        ],
+        "x-role": "editor",
+        "x-scope": "content:write"
+      }
+    },
+    "/api/v1/collections/trash": {
+      "post": {
+        "description": "TrashMany moves several things to the trash.",
+        "operationId": "collectionsTrash",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "items": {
+                    "items": {
+                      "properties": {
+                        "type": {
+                          "enum": [
+                            "dashboard",
+                            "widget",
+                            "dataset",
+                            "collection"
+                          ],
+                          "type": "string"
+                        },
+                        "ulid": {
+                          "maxLength": 26,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "ulid"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 200,
+                    "minItems": 1,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "items"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CollectionsDone"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Collections, trash",
+        "tags": [
+          "collections"
+        ],
+        "x-role": "editor",
+        "x-scope": "content:write"
+      }
+    },
+    "/api/v1/collections/unused": {
+      "get": {
+        "description": "Unused lists what nobody opened for a while and nothing else needs: dashboards without visits, cards that are on no dashboard and models without cards. What was changed in that time is not old enough to tell.",
+        "operationId": "collectionsUnused",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "schema": {
+              "maximum": 365,
+              "minimum": 30,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CollectionsUnused"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Collections, unused",
+        "tags": [
+          "collections"
+        ],
+        "x-role": "editor",
+        "x-scope": "content:read"
+      }
+    },
     "/api/v1/collections/{ulid}": {
       "delete": {
-        "description": "Destroy leaves what is in the folder out of any, unless it is restricted: then it would open to everybody. It stays where it is, and only administrators see it, until one of them files it somewhere else or restores the folder.",
         "operationId": "collectionsDestroy",
         "parameters": [
           {
@@ -13101,6 +14660,16 @@
                       "null"
                     ]
                   },
+                  "confirmAccess": {
+                    "type": "boolean"
+                  },
+                  "customerUlid": {
+                    "maxLength": 26,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "description": {
                     "maxLength": 2000,
                     "type": [
@@ -13111,6 +14680,16 @@
                   "name": {
                     "maxLength": 120,
                     "type": "string"
+                  },
+                  "official": {
+                    "type": "boolean"
+                  },
+                  "parentUlid": {
+                    "maxLength": 26,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   }
                 },
                 "type": "object"
@@ -13231,6 +14810,9 @@
             "application/json": {
               "schema": {
                 "properties": {
+                  "confirmShared": {
+                    "type": "boolean"
+                  },
                   "groupIds": {
                     "items": {
                       "maxLength": 26,
@@ -13638,6 +15220,65 @@
         "x-scope": "sources:write"
       }
     },
+    "/api/v1/connectors/accounts/{account}/dashboard": {
+      "post": {
+        "description": "StoreDashboard gives the ready dashboard of the service of an account, which is made the first time.",
+        "operationId": "connectorsAccountsDashboard",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/Opened"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Connectors, accounts, dashboard",
+        "tags": [
+          "connectors"
+        ],
+        "x-role": "editor",
+        "x-scope": "dashboards:write"
+      }
+    },
     "/api/v1/connectors/accounts/{account}/redo": {
       "post": {
         "description": "Redo asks for a period again.",
@@ -13864,45 +15505,10 @@
         "x-scope": "sources:read"
       }
     },
-    "/api/v1/content-code/archive": {
+    "/api/v1/customers": {
       "get": {
-        "description": "Archive has the same bytes for the same content.",
-        "operationId": "contentCodeArchive",
-        "responses": {
-          "200": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "format": "binary",
-                  "type": "string"
-                }
-              }
-            },
-            "description": "The file."
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "What went wrong."
-          }
-        },
-        "summary": "Content code, archive",
-        "tags": [
-          "content-code"
-        ],
-        "x-role": "admin",
-        "x-scope": "code:read"
-      }
-    },
-    "/api/v1/content-code/files": {
-      "get": {
-        "description": "Files is Archive for a program: the text of each file, by its path.",
-        "operationId": "contentCodeFiles",
+        "description": "Index has the ones that the member works for, or all of them for administrators.",
+        "operationId": "customersIndex",
         "responses": {
           "200": {
             "content": {
@@ -13910,25 +15516,10 @@
                 "schema": {
                   "properties": {
                     "data": {
-                      "properties": {
-                        "files": {
-                          "additionalProperties": {
-                            "type": "string"
-                          },
-                          "type": "object"
-                        },
-                        "unreadable": {
-                          "items": {
-                            "type": "string"
-                          },
-                          "type": "array"
-                        }
+                      "items": {
+                        "$ref": "#/components/schemas/CustomersSummary"
                       },
-                      "required": [
-                        "files",
-                        "unreadable"
-                      ],
-                      "type": "object"
+                      "type": "array"
                     }
                   },
                   "required": [
@@ -13951,195 +15542,27 @@
             "description": "What went wrong."
           }
         },
-        "summary": "Content code, files",
+        "summary": "List: customers",
         "tags": [
-          "content-code"
+          "customers"
         ],
-        "x-role": "admin",
-        "x-scope": "code:read"
+        "x-role": "viewer",
+        "x-scope": "organization:read"
       }
     },
-    "/api/v1/content-code/import": {
-      "post": {
-        "description": "Import makes the plan again, for the content may have changed since somebody read it. With the review of the one that was read, it stops when it is not the same.",
-        "operationId": "contentCodeImport",
-        "requestBody": {
-          "content": {
-            "multipart/form-data": {
-              "schema": {
-                "properties": {
-                  "file": {},
-                  "files": {},
-                  "prune": {
-                    "type": "boolean"
-                  },
-                  "publish": {
-                    "type": "boolean"
-                  },
-                  "review": {
-                    "maxLength": 64,
-                    "minLength": 64,
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  }
-                },
-                "type": "object"
-              }
-            }
-          },
-          "required": false
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "data": {
-                      "anyOf": [
-                        {
-                          "$ref": "#/components/schemas/ContentcodePlan"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    }
-                  },
-                  "required": [
-                    "data"
-                  ],
-                  "type": "object"
-                }
-              }
-            },
-            "description": "The answer."
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "What went wrong."
-          }
-        },
-        "summary": "Content code, import",
-        "tags": [
-          "content-code"
-        ],
-        "x-role": "admin",
-        "x-scope": "code:write"
-      }
-    },
-    "/api/v1/content-code/plan": {
-      "post": {
-        "description": "Plan writes nothing, not even the files: they are sent again to be applied.",
-        "operationId": "contentCodePlan",
-        "requestBody": {
-          "content": {
-            "multipart/form-data": {
-              "schema": {
-                "properties": {
-                  "file": {},
-                  "files": {},
-                  "prune": {
-                    "type": "boolean"
-                  },
-                  "publish": {
-                    "type": "boolean"
-                  },
-                  "review": {
-                    "maxLength": 64,
-                    "minLength": 64,
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  }
-                },
-                "type": "object"
-              }
-            }
-          },
-          "required": false
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "data": {
-                      "anyOf": [
-                        {
-                          "$ref": "#/components/schemas/ContentcodePlan"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    }
-                  },
-                  "required": [
-                    "data"
-                  ],
-                  "type": "object"
-                }
-              }
-            },
-            "description": "The answer."
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "What went wrong."
-          }
-        },
-        "summary": "Content code, plan",
-        "tags": [
-          "content-code"
-        ],
-        "x-role": "admin",
-        "x-scope": "code:read"
-      }
-    },
-    "/api/v1/content-code/repository": {
-      "delete": {
-        "operationId": "contentCodeRepositoryDestroy",
-        "responses": {
-          "204": {
-            "description": "Done."
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "What went wrong."
-          }
-        },
-        "summary": "Delete: content code, repository",
-        "tags": [
-          "content-code"
-        ],
-        "x-role": "admin",
-        "x-scope": "code:write"
-      },
+    "/api/v1/customers/{ulid}": {
       "get": {
-        "operationId": "contentCodeRepositoryShow",
+        "operationId": "customersShow",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -14147,14 +15570,7 @@
                 "schema": {
                   "properties": {
                     "data": {
-                      "anyOf": [
-                        {
-                          "$ref": "#/components/schemas/ContentRepositorySummary"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
+                      "$ref": "#/components/schemas/CustomersFull"
                     }
                   },
                   "required": [
@@ -14177,302 +15593,12 @@
             "description": "What went wrong."
           }
         },
-        "summary": "Read: content code, repository",
+        "summary": "Read: customers",
         "tags": [
-          "content-code"
+          "customers"
         ],
-        "x-role": "admin",
-        "x-scope": "code:read"
-      },
-      "put": {
-        "description": "SaveRepository reads the repository before it keeps the address, so that a wrong token is known now. Without a token in the request, the one of before stays, but only for the same server.",
-        "operationId": "contentCodeRepositoryUpdate",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "properties": {
-                  "branch": {
-                    "type": "string"
-                  },
-                  "folder": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "token": {
-                    "maxLength": 2000,
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "url": {
-                    "maxLength": 2048,
-                    "type": "string"
-                  },
-                  "username": {
-                    "maxLength": 255,
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  }
-                },
-                "required": [
-                  "url",
-                  "branch"
-                ],
-                "type": "object"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "data": {
-                      "anyOf": [
-                        {
-                          "$ref": "#/components/schemas/ContentRepositorySummary"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    }
-                  },
-                  "required": [
-                    "data"
-                  ],
-                  "type": "object"
-                }
-              }
-            },
-            "description": "The answer."
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "What went wrong."
-          }
-        },
-        "summary": "Change: content code, repository",
-        "tags": [
-          "content-code"
-        ],
-        "x-role": "admin",
-        "x-scope": "code:write"
-      }
-    },
-    "/api/v1/content-code/repository/import": {
-      "post": {
-        "description": "ImportRepository applies the commit that somebody reviewed, and no other.",
-        "operationId": "contentCodeRepositoryImport",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "properties": {
-                  "commit": {
-                    "maxLength": 40,
-                    "minLength": 40,
-                    "type": "string"
-                  },
-                  "prune": {
-                    "type": "boolean"
-                  },
-                  "publish": {
-                    "type": "boolean"
-                  },
-                  "review": {
-                    "maxLength": 64,
-                    "minLength": 64,
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  }
-                },
-                "required": [
-                  "commit"
-                ],
-                "type": "object"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/ContentcodePulled"
-                    }
-                  },
-                  "required": [
-                    "data"
-                  ],
-                  "type": "object"
-                }
-              }
-            },
-            "description": "The answer."
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "What went wrong."
-          }
-        },
-        "summary": "Content code, repository, import",
-        "tags": [
-          "content-code"
-        ],
-        "x-role": "admin",
-        "x-scope": "code:write"
-      }
-    },
-    "/api/v1/content-code/repository/plan": {
-      "post": {
-        "description": "PlanRepository tells what the last commit of the branch would change here.",
-        "operationId": "contentCodeRepositoryPlan",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "properties": {
-                  "prune": {
-                    "type": "boolean"
-                  }
-                },
-                "type": "object"
-              }
-            }
-          },
-          "required": false
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/ContentcodePulled"
-                    }
-                  },
-                  "required": [
-                    "data"
-                  ],
-                  "type": "object"
-                }
-              }
-            },
-            "description": "The answer."
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "What went wrong."
-          }
-        },
-        "summary": "Content code, repository, plan",
-        "tags": [
-          "content-code"
-        ],
-        "x-role": "admin",
-        "x-scope": "code:read"
-      }
-    },
-    "/api/v1/content-code/repository/propose": {
-      "post": {
-        "description": "Propose writes what there is here to a new branch of the repository. The branch that is read only changes there, by who reviews and merges.",
-        "operationId": "contentCodeRepositoryPropose",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "properties": {
-                  "branch": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "message": {
-                    "maxLength": 500,
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "message"
-                ],
-                "type": "object"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/ContentcodeProposed"
-                    }
-                  },
-                  "required": [
-                    "data"
-                  ],
-                  "type": "object"
-                }
-              }
-            },
-            "description": "The answer."
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "What went wrong."
-          }
-        },
-        "summary": "Content code, repository, propose",
-        "tags": [
-          "content-code"
-        ],
-        "x-role": "admin",
-        "x-scope": "code:write"
+        "x-role": "viewer",
+        "x-scope": "organization:read"
       }
     },
     "/api/v1/dashboards": {
@@ -14820,13 +15946,6 @@
             "application/json": {
               "schema": {
                 "properties": {
-                  "collectionUlid": {
-                    "maxLength": 26,
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
                   "description": {
                     "maxLength": 2000,
                     "type": [
@@ -15015,6 +16134,80 @@
         "x-scope": "dashboards:write"
       }
     },
+    "/api/v1/dashboards/{ulid}/copies": {
+      "post": {
+        "description": "Duplicate makes a draft like it, without its links, tokens, subscriptions and versions.",
+        "operationId": "dashboardsCopies",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "copyCards": {
+                    "type": "boolean"
+                  },
+                  "name": {
+                    "maxLength": 255,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/DashboardsFull"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Dashboards, copies",
+        "tags": [
+          "dashboards"
+        ],
+        "x-role": "editor",
+        "x-scope": "dashboards:write"
+      }
+    },
     "/api/v1/dashboards/{ulid}/embed-token": {
       "post": {
         "description": "StoreToken is what the server of a customer calls before it shows a dashboard to somebody.",
@@ -15109,6 +16302,12 @@
                         },
                         "jti": {
                           "type": "string"
+                        },
+                        "readsOthers": {
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
                         },
                         "token": {
                           "type": "string"
@@ -16621,13 +17820,6 @@
                   "anyway": {
                     "type": "boolean"
                   },
-                  "collectionUlid": {
-                    "maxLength": 26,
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
                   "definition": {},
                   "description": {
                     "maxLength": 2000,
@@ -17657,7 +18849,7 @@
                   "properties": {
                     "data": {
                       "items": {
-                        "$ref": "#/components/schemas/DataSourceSummary"
+                        "$ref": "#/components/schemas/DatasourcesSummary"
                       },
                       "type": "array"
                     }
@@ -17698,6 +18890,13 @@
                 "properties": {
                   "credentials": {
                     "maxLength": 65535,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "customerUlid": {
+                    "maxLength": 26,
                     "type": [
                       "string",
                       "null"
@@ -17818,7 +19017,7 @@
                 "schema": {
                   "properties": {
                     "data": {
-                      "$ref": "#/components/schemas/DataSourceSummary"
+                      "$ref": "#/components/schemas/DatasourcesSummary"
                     }
                   },
                   "required": [
@@ -17904,7 +19103,7 @@
                 "schema": {
                   "properties": {
                     "data": {
-                      "$ref": "#/components/schemas/DataSourceSummary"
+                      "$ref": "#/components/schemas/DatasourcesSummary"
                     }
                   },
                   "required": [
@@ -17953,6 +19152,13 @@
                 "properties": {
                   "credentials": {
                     "maxLength": 65535,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "customerUlid": {
+                    "maxLength": 26,
                     "type": [
                       "string",
                       "null"
@@ -18068,7 +19274,7 @@
                 "schema": {
                   "properties": {
                     "data": {
-                      "$ref": "#/components/schemas/DataSourceSummary"
+                      "$ref": "#/components/schemas/DatasourcesSummary"
                     }
                   },
                   "required": [
@@ -18173,6 +19379,9 @@
             "application/json": {
               "schema": {
                 "properties": {
+                  "confirmShared": {
+                    "type": "boolean"
+                  },
                   "groupIds": {
                     "items": {
                       "maxLength": 26,
@@ -18374,173 +19583,6 @@
         "x-scope": "sources:read"
       }
     },
-    "/api/v1/datasources/{ulid}/replacement": {
-      "post": {
-        "description": "Replace makes everything that reads a connection read another one.",
-        "operationId": "datasourcesReplacementStore",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "ulid",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "properties": {
-                  "allowBroken": {
-                    "type": "boolean"
-                  },
-                  "review": {
-                    "maxLength": 64,
-                    "minLength": 64,
-                    "type": "string"
-                  },
-                  "to": {
-                    "maxLength": 26,
-                    "minLength": 26,
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "to",
-                  "review"
-                ],
-                "type": "object"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "data": {
-                      "anyOf": [
-                        {
-                          "$ref": "#/components/schemas/Plan"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    }
-                  },
-                  "required": [
-                    "data"
-                  ],
-                  "type": "object"
-                }
-              }
-            },
-            "description": "The answer."
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "What went wrong."
-          }
-        },
-        "summary": "Create: datasources, replacement",
-        "tags": [
-          "datasources"
-        ],
-        "x-role": "admin",
-        "x-scope": "sources:write"
-      }
-    },
-    "/api/v1/datasources/{ulid}/replacement/plan": {
-      "post": {
-        "description": "PlanReplacement tells what would stop working if everything read another connection.",
-        "operationId": "datasourcesReplacementPlan",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "ulid",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "properties": {
-                  "to": {
-                    "maxLength": 26,
-                    "minLength": 26,
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "to"
-                ],
-                "type": "object"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "data": {
-                      "anyOf": [
-                        {
-                          "$ref": "#/components/schemas/Plan"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    }
-                  },
-                  "required": [
-                    "data"
-                  ],
-                  "type": "object"
-                }
-              }
-            },
-            "description": "The answer."
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "What went wrong."
-          }
-        },
-        "summary": "Datasources, replacement, plan",
-        "tags": [
-          "datasources"
-        ],
-        "x-role": "admin",
-        "x-scope": "sources:read"
-      }
-    },
     "/api/v1/datasources/{ulid}/row-policy": {
       "get": {
         "description": "Show also works when the database of the customer does not answer: an administrator has to be able to take an access away then too.",
@@ -18675,6 +19717,9 @@
                 "properties": {
                   "baseline": {
                     "type": "string"
+                  },
+                  "confirmShared": {
+                    "type": "boolean"
                   },
                   "rules": {
                     "items": {
@@ -19813,6 +20858,279 @@
         "x-scope": "files:read"
       }
     },
+    "/api/v1/formulas/check": {
+      "post": {
+        "description": "Check answers with what is wrong, and where. That is not an error of the request.",
+        "operationId": "formulasCheck",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "field",
+                      "metric",
+                      "summary"
+                    ],
+                    "type": "string"
+                  },
+                  "names": {
+                    "items": {
+                      "properties": {
+                        "label": {
+                          "maxLength": 255,
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "metric": {
+                          "type": "boolean"
+                        },
+                        "name": {
+                          "maxLength": 200,
+                          "type": "string"
+                        },
+                        "type": {
+                          "enum": [
+                            "string",
+                            "number",
+                            "date",
+                            "datetime",
+                            "boolean"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "type"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 1000,
+                    "type": "array"
+                  },
+                  "text": {
+                    "maxLength": 20000,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/FormulasChecked"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Formulas, check",
+        "tags": [
+          "formulas"
+        ],
+        "x-role": "viewer"
+      }
+    },
+    "/api/v1/formulas/draft": {
+      "post": {
+        "description": "Draft writes a formula from words, with the key of the person. Only one that the parser takes comes out, and it goes nowhere until the person accepts it.",
+        "operationId": "formulasDraft",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "ask": {
+                    "maxLength": 1000,
+                    "type": "string"
+                  },
+                  "kind": {
+                    "enum": [
+                      "field",
+                      "metric",
+                      "summary"
+                    ],
+                    "type": "string"
+                  },
+                  "names": {
+                    "items": {
+                      "properties": {
+                        "label": {
+                          "maxLength": 255,
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "metric": {
+                          "type": "boolean"
+                        },
+                        "name": {
+                          "maxLength": 200,
+                          "type": "string"
+                        },
+                        "type": {
+                          "enum": [
+                            "string",
+                            "number",
+                            "date",
+                            "datetime",
+                            "boolean"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "type"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 1000,
+                    "type": "array"
+                  },
+                  "text": {
+                    "maxLength": 2000,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "ask"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "text": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "text"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Formulas, draft",
+        "tags": [
+          "formulas"
+        ],
+        "x-role": "editor"
+      }
+    },
+    "/api/v1/formulas/functions": {
+      "get": {
+        "description": "Index lists the functions that an expression of each kind may use.",
+        "operationId": "formulasFunctions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/FormulasFunction"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Formulas, functions",
+        "tags": [
+          "formulas"
+        ],
+        "x-role": "viewer"
+      }
+    },
     "/api/v1/glossary": {
       "get": {
         "operationId": "glossaryIndex",
@@ -20787,6 +22105,12 @@
                   "properties": {
                     "data": {
                       "properties": {
+                        "dashboard": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "favorites": {
                           "items": {
                             "$ref": "#/components/schemas/Card"
@@ -23672,6 +24996,9 @@
                         "hidden": {
                           "type": "boolean"
                         },
+                        "notAdditive": {
+                          "type": "boolean"
+                        },
                         "semanticType": {
                           "maxLength": 32,
                           "type": [
@@ -24871,6 +26198,13 @@
             "application/json": {
               "schema": {
                 "properties": {
+                  "homeDashboardUlid": {
+                    "maxLength": 26,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "locale": {
                     "enum": [
                       "pt-BR",
@@ -26589,6 +27923,161 @@
         "x-scope": "operation:read"
       }
     },
+    "/api/v1/questions/joins": {
+      "get": {
+        "description": "Joins suggests what to join to a model or a table, from the foreign keys of the database and from the joins of the models. A saved question answers with columns of its own, which no relation is about.",
+        "operationId": "questionsJoins",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "dataSource",
+            "schema": {
+              "maxLength": 26,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "model",
+            "schema": {
+              "maxLength": 26,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "table",
+            "schema": {
+              "maxLength": 128,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "widget",
+            "schema": {
+              "maxLength": 26,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/QuestionsSuggestion"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Questions, joins",
+        "tags": [
+          "questions"
+        ],
+        "x-role": "viewer",
+        "x-scope": "models:read"
+      }
+    },
+    "/api/v1/questions/source": {
+      "get": {
+        "description": "Source has the fields of a model, of a saved question or of a table, for a question to read.",
+        "operationId": "questionsSource",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "dataSource",
+            "schema": {
+              "maxLength": 26,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "model",
+            "schema": {
+              "maxLength": 26,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "table",
+            "schema": {
+              "maxLength": 128,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "widget",
+            "schema": {
+              "maxLength": 26,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/QuestionsDescribed"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Questions, source",
+        "tags": [
+          "questions"
+        ],
+        "x-role": "viewer",
+        "x-scope": "models:read"
+      }
+    },
     "/api/v1/search": {
       "get": {
         "description": "Index looks in what the member may know of. Nothing in an answer tells that there is more.",
@@ -26601,6 +28090,13 @@
               "maxLength": 120,
               "minLength": 2,
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "verified",
+            "schema": {
+              "type": "boolean"
             }
           }
         ],
@@ -27321,7 +28817,7 @@
                     "data": {
                       "anyOf": [
                         {
-                          "$ref": "#/components/schemas/SolutionsPlan"
+                          "$ref": "#/components/schemas/Plan"
                         },
                         {
                           "type": "null"
@@ -28447,7 +29943,8 @@
                   "mode": {
                     "enum": [
                       "create",
-                      "replace"
+                      "replace",
+                      "append"
                     ],
                     "type": "string"
                   },
@@ -28606,7 +30103,8 @@
                   "mode": {
                     "enum": [
                       "create",
-                      "replace"
+                      "replace",
+                      "append"
                     ],
                     "type": "string"
                   },
@@ -28690,7 +30188,8 @@
                   "mode": {
                     "enum": [
                       "create",
-                      "replace"
+                      "replace",
+                      "append"
                     ],
                     "type": "string"
                   },
@@ -29411,6 +30910,14 @@
           },
           {
             "in": "query",
+            "name": "dashboard",
+            "schema": {
+              "maxLength": 26,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "favorite",
             "schema": {
               "type": "boolean"
@@ -29437,6 +30944,17 @@
             "name": "search",
             "schema": {
               "maxLength": 255,
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "ulids",
+            "schema": {
+              "maxLength": 2700,
               "type": [
                 "string",
                 "null"
@@ -29525,6 +31043,13 @@
                       "null"
                     ]
                   },
+                  "dashboardUlid": {
+                    "maxLength": 26,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "dataSourceUlid": {
                     "maxLength": 26,
                     "type": "string"
@@ -29594,6 +31119,73 @@
           }
         },
         "summary": "Create: widgets",
+        "tags": [
+          "widgets"
+        ],
+        "x-role": "editor",
+        "x-scope": "widgets:write"
+      }
+    },
+    "/api/v1/widgets/copies": {
+      "post": {
+        "description": "Duplicate makes new cards like several, to put them in another tab of a dashboard that shows them already. It gives the new ones by the old.",
+        "operationId": "widgetsCopies",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "widgets": {
+                    "items": {
+                      "maxLength": 26,
+                      "type": "string"
+                    },
+                    "maxItems": 60,
+                    "minItems": 1,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "widgets"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "additionalProperties": {},
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Widgets, copies",
         "tags": [
           "widgets"
         ],
@@ -29931,8 +31523,8 @@
             "application/json": {
               "schema": {
                 "properties": {
-                  "collectionUlid": {
-                    "maxLength": 26,
+                  "dashboardUlid": {
+                    "maxLength": 0,
                     "type": [
                       "string",
                       "null"

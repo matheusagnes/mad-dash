@@ -3,7 +3,7 @@
  * models lists: "All" · "Uncollected" · one chip per collection (dot + name +
  * this kind's item count) · "New collection".
  *
- * The folders inside of the chosen one come after it. The page of folders (/colecoes) has
+ * The folders inside of the chosen one come after it. The page of folders (/collections) has
  * the whole tree, with things of every kind.
  */
 import { FolderPlus, Lock, Pencil, Trash2 } from 'lucide-react';
@@ -166,7 +166,7 @@ export function CollectionChips({
 
       {items.length > 0 && (
         <Link
-          to={selected ? `/colecoes/${selected.ulid}` : '/colecoes'}
+          to={selected ? `/collections/${selected.ulid}` : '/collections'}
           className="px-2 text-xs text-muted-foreground hover:underline"
         >
           {t('collections.seeAll')}

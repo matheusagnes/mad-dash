@@ -102,6 +102,15 @@ func MayUseCopies(ctx context.Context) (bool, error) {
 	return err == nil && !enforced, err
 }
 
+// Ruled tells whether the member is somebody that the rules of the organization could be about.
+func Ruled(ctx context.Context) (bool, error) {
+	if tenant.Role(ctx).Includes(models.Admin) {
+		return false, nil
+	}
+
+	return Enforced(ctx)
+}
+
 // Limited tells whether something may be hidden from the member: they are somebody that rules
 // could be about, in an organization that has them, or the lake has tables for others.
 func Limited(ctx context.Context) (bool, error) {

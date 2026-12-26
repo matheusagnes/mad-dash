@@ -18,7 +18,7 @@ test('a new small business opens real sample results in one click and reopens it
   await page.getByLabel('Senha', { exact: true }).fill('Product-review-2026!');
   await page.getByLabel('Confirmar senha').fill('Product-review-2026!');
   await page.getByRole('button', { name: 'Criar conta', exact: true }).click();
-  await expect(page).toHaveURL(/primeiros-passos/);
+  await expect(page).toHaveURL(/getting-started/);
   await expect(page.getByText(/Dados fictícios de junho a agosto de 2026/)).toBeVisible();
   const response = page.waitForResponse(
     (response) =>
@@ -75,7 +75,7 @@ test('a new small business opens real sample results in one click and reopens it
     data: { name: 'Minha loja · versão editada' },
   });
   expect(edited.ok()).toBe(true);
-  await page.goto('/primeiros-passos');
+  await page.goto('/getting-started');
   await page.getByTestId('setup-step-1').getByRole('button', { name: 'Fazer de novo' }).click();
   const reopenedResponse = page.waitForResponse(
     (response) =>

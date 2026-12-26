@@ -1,5 +1,5 @@
 /**
- * /colecoes and /colecoes/:ulid: what is in a folder, of every kind, and the folders in it.
+ * /collections and /collections/:ulid: what is in a folder, of every kind, and the folders in it.
  * Several things can be chosen to move or to delete together. `?unused` lists what nobody
  * opens, with the same two actions.
  */
@@ -89,7 +89,7 @@ export function CollectionsPage() {
         title={collections.isError ? errorText(collections.error) : t('collections.notFound')}
         action={
           <Button variant="outline" asChild>
-            <Link to="/colecoes" onClick={() => void collections.refetch()}>
+            <Link to="/collections" onClick={() => void collections.refetch()}>
               {t('collections.label')}
             </Link>
           </Button>
@@ -106,7 +106,7 @@ export function CollectionsPage() {
         {canEdit && !isUnused && (
           <>
             <Button variant="ghost" asChild>
-              <Link to="/colecoes?unused">
+              <Link to="/collections?unused">
                 <History aria-hidden className="h-4 w-4" />
                 {t('collections.unused.action')}
               </Link>
@@ -116,7 +116,7 @@ export function CollectionsPage() {
               disabled={mine.isPending}
               onClick={() =>
                 mine.mutate(undefined, {
-                  onSuccess: (folder) => void navigate(`/colecoes/${folder.ulid}`),
+                  onSuccess: (folder) => void navigate(`/collections/${folder.ulid}`),
                   onError: (error) => toast.error(errorText(error)),
                 })
               }
@@ -249,7 +249,7 @@ function Contents({
         onOpenChange={(open) => !open && edit(null)}
         collection={editing === 'this' ? here : null}
         parent={here}
-        onCreated={(created) => void navigate(`/colecoes/${created.ulid}`)}
+        onCreated={(created) => void navigate(`/collections/${created.ulid}`)}
       />
       {here && (
         <DeleteDialog
@@ -257,7 +257,7 @@ function Contents({
           onClose={() => setDeleting(false)}
           items={[{ type: 'collection', ulid: here.ulid, name: here.name }]}
           onDone={() =>
-            void navigate(here.parentUlid ? `/colecoes/${here.parentUlid}` : '/colecoes')
+            void navigate(here.parentUlid ? `/collections/${here.parentUlid}` : '/collections')
           }
         />
       )}
@@ -273,7 +273,7 @@ function Path({ all, here }: { all: Collection[]; here?: Collection }) {
       <ol className="flex flex-wrap items-center gap-1 text-sm">
         <li>
           {here ? (
-            <Link to="/colecoes" className="text-muted-foreground hover:underline">
+            <Link to="/collections" className="text-muted-foreground hover:underline">
               {t('collections.all')}
             </Link>
           ) : (
@@ -288,7 +288,10 @@ function Path({ all, here }: { all: Collection[]; here?: Collection }) {
                 {nameOf(one, t)}
               </span>
             ) : (
-              <Link to={`/colecoes/${one.ulid}`} className="text-muted-foreground hover:underline">
+              <Link
+                to={`/collections/${one.ulid}`}
+                className="text-muted-foreground hover:underline"
+              >
                 {nameOf(one, t)}
               </Link>
             )}
@@ -506,7 +509,7 @@ function UnusedThings() {
   return (
     <>
       <div className="flex flex-wrap items-center gap-3">
-        <Link to="/colecoes" className="text-sm text-muted-foreground hover:underline">
+        <Link to="/collections" className="text-sm text-muted-foreground hover:underline">
           {t('collections.label')}
         </Link>
         <span className="flex-1" />

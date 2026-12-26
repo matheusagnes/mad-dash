@@ -1,5 +1,5 @@
 /**
- * /linhas-do-tempo — manage timelines and their events.
+ * /timelines — manage timelines and their events.
  *
  * The screen is a list of timelines, each expandable into its events, because
  * that is the shape of the object: a timeline is a label and the events are
@@ -202,7 +202,7 @@ export function TimelinesPage() {
             search === '' ? (
               canEdit && (
                 <Button variant="ghost" asChild>
-                  <Link to="/primeiros-passos">{tOnboarding('nav')}</Link>
+                  <Link to="/getting-started">{tOnboarding('nav')}</Link>
                 </Button>
               )
             ) : (

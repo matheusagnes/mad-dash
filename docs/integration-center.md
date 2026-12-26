@@ -1,6 +1,6 @@
 # Integration center
 
-**Settings → Integrations → Integrate into your product** guides editors and
+**Settings → Embed in your product** guides editors and
 administrators through embedding a published dashboard in a customer portal.
 
 1. Search the paginated dashboard list and select a published dashboard.

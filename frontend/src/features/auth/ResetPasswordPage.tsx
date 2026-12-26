@@ -48,7 +48,7 @@ export function ResetPasswordPage() {
         </CardHeader>
         <CardContent>
           <Button asChild className="w-full">
-            <Link to="/esqueci-senha">{t('reset.again')}</Link>
+            <Link to="/forgot-password">{t('reset.again')}</Link>
           </Button>
         </CardContent>
       </Card>

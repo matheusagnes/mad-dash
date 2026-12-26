@@ -5,11 +5,13 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"slices"
 
 	"go.laravel.com/db"
 
 	"app/api"
 	"app/boards"
+	"app/customers"
 	"app/engine/failure"
 	"app/engine/ordered"
 	"app/models"
@@ -81,6 +83,50 @@ func become(ctx context.Context, user *int64, bound bool) (*permit, error) {
 	p.may, err = permissions.Of(p.as(ctx))
 
 	return p, err
+}
+
+// AlertIsOf are the customers that an alert on a card has something of.
+func AlertIsOf(ctx context.Context, w *models.Widget) ([]int64, error) {
+	parts, err := boards.PartsOf(ctx, w.ULID)
+	if err != nil {
+		return nil, err
+	}
+
+	return customers.Whose(ctx, w.CollectionID, parts)
+}
+
+// SubscriptionIsOf are the customers that a dashboard has something of, as it is sent.
+func SubscriptionIsOf(ctx context.Context, board *models.Dashboard) ([]int64, error) {
+	document, err := boards.Draft(board)
+	if board.PublishedVersionID != nil {
+		var version models.DashboardVersion
+		if version, err = boards.Versions(board).WhereEq("id", *board.PublishedVersionID).First(ctx); err == nil {
+			document, err = boards.At(board, &version)
+		}
+	}
+	if err != nil {
+		return nil, err
+	}
+	parts, err := document.Parts(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	return customers.Whose(ctx, board.CollectionID, parts)
+}
+
+// stillOf refuses what has something of a customer that it did not have when somebody last chose
+// who receives it: they never agreed to send that.
+func stillOf(ctx context.Context, collection *int64, parts customers.Parts, agreed []int64) error {
+	whose, err := customers.Whose(ctx, collection, parts)
+	if err != nil {
+		return err
+	}
+	if slices.ContainsFunc(whose, func(id int64) bool { return !slices.Contains(agreed, id) }) {
+		return errDenied
+	}
+
+	return nil
 }
 
 // seal closes the permit over what it was given for.

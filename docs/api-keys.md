@@ -2,7 +2,7 @@
 
 A key lets a server use the API of mad-dash, such as the backend of a portal that shows
 dashboards to its customers. Administrators create and revoke them in **Settings ›
-Integrations › API keys**.
+API keys**.
 
 ```bash
 curl https://your-mad-dash.example.com/api/v1/dashboards \
