@@ -74,6 +74,7 @@ func OptionsFrom(env *config.Env) laravel.Options {
 
 		Commands:  commands.All,
 		Jobs:      jobs.All,
+		Workflows: jobs.Workflows,
 		Schedule:  commands.Schedule,
 		Listeners: listeners.All,
 		Services:  laravel.BuildServices(services.New),

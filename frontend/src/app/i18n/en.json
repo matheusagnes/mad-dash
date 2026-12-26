@@ -4585,6 +4585,7 @@
       "sql": "Queries written in SQL do not work with the data access rules. Use a model, or talk to an administrator.",
       "hiddenParts": "Part of this is hidden from you. Only someone who sees all of it can save or export it.",
       "administrators": "While the data access rules are on, only an administrator can change this.",
+      "connectedAccounts": "While the data access rules are on, only an administrator sees the connected accounts.",
       "summarizedTwice": "This number cannot be added up or averaged again: it is already an average or a distinct count of each group. Calculate it in the first step, with larger groups, or use the lowest, the highest or the median."
     },
     "download": {
@@ -4599,6 +4600,37 @@
     },
     "theme": {
       "unreadable": "People could not read what is written with these colors."
+    },
+    "connector": {
+      "unknown": "This service does not exist here.",
+      "unauthorized": "The service refused the access. Reconnect, or check the key.",
+      "forbidden": "Whoever connected may not read this at the service.",
+      "limited": "The service asked to wait.",
+      "unavailable": "The service did not answer. We try again by ourselves.",
+      "address": "This address cannot be used.",
+      "rejected": "The service did not accept the request. Check the options.",
+      "missing": "This is not at the service any more, or the connection does not reach it.",
+      "unexpected": "The answer of the service was not as expected.",
+      "too_large": "The file or the answer is too large.",
+      "values": "A value does not match the type of its column.",
+      "no_app": "This installation is not registered at the service yet.",
+      "needs_login": "This service is connected through its own page.",
+      "needs_key": "This service is connected with a key.",
+      "login_expired": "This sign-in ended, or somebody else began it. Begin again.",
+      "login_refused": "The service did not give the access.",
+      "other_person": "You signed in as somebody else at the service. Use the same one as before.",
+      "in_use": "First remove the accounts that are read through this connection.",
+      "duplicate": "This account is already read in this data connection.",
+      "table_taken": "There is a table with this name here. Choose another one.",
+      "not_shelf": "This data connection does not keep accounts of services.",
+      "paused": "The account is paused.",
+      "running": "This account is being read already.",
+      "no_source": "The data connection of this account was deleted.",
+      "no_space": "The space for connected accounts is over.",
+      "insecure": "A key is only sent through https.",
+      "private": "This address is of the internal network, and this installation does not allow it.",
+      "not_yours": "Only who made the connection, or an administrator, changes what is read through it.",
+      "page": "The page of the service is not a file. Use the address of publication or download."
     }
   },
   "assistant": {
@@ -6439,6 +6471,266 @@
       "ofDashboard": "Theme of the dashboard",
       "usual": "Usual theme",
       "none": "Only the color of the brand"
+    }
+  },
+  "connectors": {
+    "nav": "Connected accounts",
+    "title": "Connected accounts",
+    "subtitle": "Sheets, APIs and other services read from time to time. The data stays in tables of yours, ready for dashboards.",
+    "new": "Connect an account",
+    "newOf": "Connect: {{service}}",
+    "changeService": "Choose another service",
+    "emptyTitle": "No connected accounts",
+    "emptyHint": "Connect the first one, and choose what to read and how often.",
+    "emptyViewer": "Ask somebody who edits the connections to connect an account.",
+    "searchService": "Search services",
+    "noService": "No service with that name.",
+    "searchAccount": "Search accounts",
+    "noAvailable": "This connection gives access to no account.",
+    "categories": {
+      "files": "Sheets and APIs"
+    },
+    "services": {
+      "rest": "Any address that answers with JSON",
+      "file": "A CSV or XLSX file published at an address",
+      "google_sheets": "A sheet of a Google spreadsheet"
+    },
+    "steps": {
+      "connect": "Connection",
+      "accounts": "Accounts",
+      "table": "What to read",
+      "keep": "Where to keep it, and how often"
+    },
+    "through": "Through the connection {{name}}",
+    "use": "Use",
+    "useNamed": "Use {{name}}",
+    "connectAnother": "Use another connection",
+    "connect": "Connect",
+    "connecting": "Connecting…",
+    "login": "Sign in to {{service}}",
+    "loginHint": "You go to the page of {{service}} and come back here. We only ask to read, and your password never goes through here.",
+    "next": "Continue",
+    "chosenAccounts_one": "{{count}} account chosen",
+    "chosenAccounts_other": "{{count}} accounts chosen",
+    "keepIn": "Keep in",
+    "newSource": "A new data connection",
+    "sourceName": "Name of the data connection",
+    "sourceNameHint": "The tables show up under this name when somebody builds a widget.",
+    "restricted": "Only for whom I allow",
+    "restrictedHint": "Without this, all of the organization can use the tables.",
+    "rhythm": "Update",
+    "every_one": "every hour",
+    "every_other": "every {{count}} hours",
+    "start": "Start reading",
+    "starting": "Starting…",
+    "started": "Account connected. The first reading has begun.",
+    "keptSecret": "Stored. Type only to change it.",
+    "wrongField": "Check this field.",
+    "fields": {
+      "url": "Address",
+      "auth": "Access",
+      "keyName": "Name of the header or parameter",
+      "username": "User",
+      "key": "Key or password"
+    },
+    "placeholders": {
+      "url": "https://"
+    },
+    "hints": {
+      "url": "To change it to another server, the key is asked again.",
+      "key": "It is encrypted and never shown again, not even to you."
+    },
+    "choices": {
+      "auth": {
+        "none": "Open, without a key",
+        "bearer": "Access key (Bearer)",
+        "header": "Key in a header",
+        "query": "Key in the address",
+        "basic": "User and password"
+      }
+    },
+    "where": {
+      "spreadsheet": "Address of the spreadsheet",
+      "sheet": "Sheet",
+      "header": "Row of the titles",
+      "path": "Path",
+      "records": "Where the list is",
+      "query": "Parameters",
+      "paging": "Pages",
+      "param": "Parameter of the page",
+      "next": "Where the next page is",
+      "sinceParam": "Parameter of \"changed since\""
+    },
+    "whereHints": {
+      "spreadsheet": "Copy it from the browser, with the spreadsheet open.",
+      "header": "Almost always 1.",
+      "path": "What comes after the address of the connection. Example: orders",
+      "records": "Empty when the answer is the list. Example: data.items",
+      "query": "One in each line. Example: status=paid. Do not put keys here.",
+      "param": "The name that the API gives. Example: page",
+      "next": "The field of the answer. Example: paging.next",
+      "sinceParam": "If the API has one, only what changed is asked each time. Example: updated_after"
+    },
+    "paging": {
+      "none": "All in one answer",
+      "page": "By the number of the page",
+      "offset": "By position",
+      "cursor": "By a code of the next page",
+      "link": "By an address of the next page"
+    },
+    "more": "Parameters, pages and only what changed",
+    "look": "See the data",
+    "looking": "Reading…",
+    "foundLists": "Lists found in the answer",
+    "chooseList": "Choose one",
+    "nothingThere": "There are no rows here. Check where the list is.",
+    "tableName": "Name of the table",
+    "tableNameHint": "Begin with a letter. Example: Orders",
+    "tableNameAs": "In the database: {{name}}",
+    "columns": "Columns",
+    "columnHead": {
+      "read": "Read",
+      "title": "Title",
+      "type": "Type",
+      "example": "Example",
+      "identifies": "Identifies the row"
+    },
+    "readColumn": "Read {{name}}",
+    "titleOf": "Title of {{name}}",
+    "typeOf": "Type of {{name}}",
+    "identifiesRow": "{{name}} identifies the row",
+    "personal": "Personal",
+    "types": {
+      "text": "Text",
+      "integer": "Whole number",
+      "number": "Number",
+      "date": "Date",
+      "moment": "Date and time",
+      "boolean": "Yes or no"
+    },
+    "wholeHint": "At each reading all of the table is replaced by what is there.",
+    "changedHint": "Only what changed is read each time, so mark the column that identifies the row. What is deleted there only leaves here at the complete reading, once a week.",
+    "states": {
+      "paused": "Paused",
+      "reconnect": "Needs to reconnect",
+      "reading": "Reading",
+      "waiting": "Waiting",
+      "failed": "Failed",
+      "ok": "Up to date",
+      "none": "Not read yet"
+    },
+    "runStates": {
+      "waiting": "Waiting",
+      "reading": "Reading",
+      "done": "Done",
+      "failed": "Failed",
+      "cancelled": "Stopped"
+    },
+    "kinds": {
+      "scheduled": "Automatic",
+      "asked": "Asked by somebody",
+      "again": "Period read again"
+    },
+    "rows_one": "{{count, number}} row",
+    "rows_other": "{{count, number}} rows",
+    "neverUpdated": "No complete data yet",
+    "updated": "Updated at {{at}}",
+    "goesOn": "It goes on at {{at}}.",
+    "missingColumns": "The service stopped sending: {{names}}. It is without a value, and not zero.",
+    "freshColumns": "The service began to send: {{names}}.",
+    "readNow": "Update now",
+    "readNowNamed": "Update {{name}} now",
+    "stop": "Stop",
+    "stopNamed": "Stop reading {{name}}",
+    "moreOf": "More options of {{name}}",
+    "settings": "Settings",
+    "settingsOf": "Settings of {{name}}",
+    "settingsHint": "What is read of this account, and how often.",
+    "accountName": "Name",
+    "keepReading": "Keep updating",
+    "tables": "Tables",
+    "personalTitle": "Personal data",
+    "personalHint": "They are only read if you check them. To uncheck one deletes what was read.",
+    "personalLocked": "You may stop reading them. To begin, ask who made the connection or an administrator.",
+    "changeTable": "Change what is read",
+    "reconnectFirst": "Reconnect before you change what is read.",
+    "period": "Read a period again",
+    "periodTitle": "Read again: {{name}}",
+    "periodHint": "The numbers of the period are replaced by the ones that the service gives now.",
+    "periodDaily": "What the service only shows on the day, such as followers, does not change.",
+    "from": "From",
+    "to": "To",
+    "readAgain": "Read again",
+    "asked": "Reading asked.",
+    "history": "History of readings",
+    "historyOf": "Readings of {{name}}",
+    "historyHint": "The last 100.",
+    "noHistory": "No readings yet.",
+    "remove": "Remove",
+    "removeNamed": "Remove {{name}}?",
+    "removeHint": "The rows of this account are deleted from here, and the widgets that use them become empty. Nothing changes at the service.",
+    "connections": "Connections",
+    "connectionsAll": "The sign-in or key that each service is read with.",
+    "connectionsMine": "The ones that you made. Nobody else chooses what is read through them, except for an administrator.",
+    "noConnections": "No connections yet.",
+    "accountCount_one": "{{count}} account",
+    "accountCount_other": "{{count}} accounts",
+    "connectionStates": {
+      "active": "Working",
+      "expiring": "About to end",
+      "reconnect": "Needs to reconnect"
+    },
+    "ends": "ends at {{at}}",
+    "reconnect": "Reconnect",
+    "reconnectNamed": "Reconnect {{name}}",
+    "changeKey": "Change access",
+    "changeNamed": "Change the access of {{name}}",
+    "changeKeyHint": "We test it before it is stored. If it does not work, the access of today stays.",
+    "check": "Test",
+    "checkNamed": "Test {{name}}",
+    "works": "The connection works.",
+    "disconnect": "Disconnect",
+    "disconnectNamed": "Disconnect {{name}}",
+    "disconnectHint": "The access is deleted from here. First, remove the accounts that are read through it.",
+    "appsTitle": "Apps at the services",
+    "appsHint": "To sign in with the page of a service, this installation has to be registered there. It is done once.",
+    "appStates": {
+      "organization": "Registered by you",
+      "installation": "Of the installation",
+      "none": "Not registered"
+    },
+    "setNamed": "Set up {{app}}",
+    "app": {
+      "set": "Set up",
+      "title": "Registration at {{app}}",
+      "hint": "Do it once. The secret is encrypted and never shown again.",
+      "callback": "Return address",
+      "copy": "Copy",
+      "copied": "Copied",
+      "clientId": "Client ID",
+      "clientSecret": "Client secret",
+      "fromInstallation": "This installation is already registered. Fill this in only to use your own.",
+      "inUse": "First disconnect the connections that use this registration.",
+      "forget": "Delete the registration",
+      "needed": "This installation is not registered at {{service}} yet. It is done once, step by step.",
+      "neededAsk": "This installation is not registered at {{service}} yet. Ask an administrator."
+    },
+    "apps": {
+      "google": {
+        "name": "Google",
+        "steps": [
+          "At console.cloud.google.com, create a project or choose one.",
+          "In \"APIs & Services\", enable the Google Sheets API.",
+          "In \"Google Auth Platform\", fill in the name of the app and the audience. With an external audience in testing, only the addresses that you list can sign in, and the access ends in 7 days.",
+          "In \"Clients\", create one of the type \"Web application\" and paste the return address below in \"Authorized redirect URIs\".",
+          "Copy the ID and the secret of the client to here."
+        ]
+      }
+    },
+    "callback": {
+      "finishing": "Finishing the connection…",
+      "failed": "The connection was not made",
+      "again": "Try again"
     }
   }
 }

@@ -17,6 +17,7 @@ import (
 	"app/copies"
 	"app/engine/block"
 	"app/engine/chart"
+	"app/engine/connector"
 	"app/engine/insight"
 	"app/engine/intake"
 	"app/engine/kit"
@@ -103,6 +104,7 @@ type Settings struct {
 	Xray            kit.XrayLimits
 	Lineage         lineage.Limits
 	Copies          CopySettings
+	Connectors      ConnectorSettings
 
 	// For how long an answer is given again when nobody chose, at most, and when there is
 	// a schedule to ask again.
@@ -119,6 +121,15 @@ type Settings struct {
 	Insight  InsightSettings
 
 	AI AISettings
+}
+
+// ConnectorSettings are about the accounts of other services that are read here.
+type ConnectorSettings struct {
+	// Apps are the ones that the installation registered, for the organizations without one of
+	// their own. The names are MD_CONNECTOR_<app>_CLIENT_ID and MD_CONNECTOR_<app>_CLIENT_SECRET.
+	Apps   map[string]*connector.App
+	AtOnce int   // MD_CONNECTORS_AT_ONCE, tables being read in the whole installation
+	Space  int64 // MD_CONNECTORS_MAX_MB, of the tables of a data source
 }
 
 // SessionSettings say when a session ends by itself.
@@ -330,6 +341,7 @@ func settings(env *config.Env) Settings {
 			RollupCount:  env.Int("MD_ROLLUP_MAX", 25),
 			RollupBudget: seconds(env, "MD_ROLLUP_BUDGET_S", 300),
 		},
+		Connectors: connectorSettings(env),
 		RenderRows: env.Int("MD_RENDER_ROWS", 1000),
 		Exports: ExportSettings{
 			Directory: kept(env, "files"),
@@ -594,4 +606,18 @@ func own(database config.Database) []network.Source {
 	}
 
 	return []network.Source{{Engine: "pgsql", Host: server.Hostname(), Database: strings.Trim(server.Path, "/")}}
+}
+
+func connectorSettings(env *config.Env) ConnectorSettings {
+	app := func(id, secret string) *connector.App {
+		return &connector.App{ClientID: strings.TrimSpace(env.String(id)), ClientSecret: strings.TrimSpace(env.String(secret)), Fields: map[string]string{}}
+	}
+
+	return ConnectorSettings{
+		Apps: map[string]*connector.App{
+			"google": app("MD_CONNECTOR_GOOGLE_CLIENT_ID", "MD_CONNECTOR_GOOGLE_CLIENT_SECRET"),
+		},
+		AtOnce: max(1, env.Int("MD_CONNECTORS_AT_ONCE", 3)),
+		Space:  int64(max(1, env.Int("MD_CONNECTORS_MAX_MB", 2048))) << 20,
+	}
 }

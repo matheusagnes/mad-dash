@@ -37,6 +37,12 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `uploads.table_exists` | 409 | A CSV upload with `mode=create` targets a table that already exists in the organization's Uploads database. Pick another name, or resend with `mode=replace` to drop and rebuild that one table. |
 | `version.breaks` | 409 | Widgets would lose something or have other numbers, when a model goes back to a version or is saved with `anyway: false`. `details.consequences` lists each part with `kind` (`field`, `metric`, `segment`, or `dataset` for all of the model), `name`, `change` (`removed` or `changed`), `usedBy`, and `hidden`, the number of widgets that you may not see. Send `anyway: true` to go on. |
 | `version.conflict` | 409 | The dashboard changed since it was read — reload the latest state and retry the operation. |
+| `connector.in_use` | 409 | Accounts are still read through the connection. Remove them first. |
+| `connector.duplicate` | 409 | The account is already read into this data source. |
+| `connector.table_taken` | 409 | The data source has a table with this name, of another account. |
+| `connector.paused` | 409 | The account is paused. |
+| `connector.running` | 409 | The account is being read already, or nothing of it can be read again. |
+| `connector.no_source` | 409 | The data source of the account was deleted. |
 | `auth.reset_invalid` | 422 | The link to choose a new password was already used, is older than one hour, or never existed. Ask for another. |
 | `ai.key_required` | 422 | The AI assistant needs an api key for this provider and the signed-in user has not stored one (BYOK). Add it under the assistant settings. |
 | `ai.provider_invalid` | 422 | The requested AI provider is not one mad-dash supports; `details.supported` lists the valid names. |
@@ -93,6 +99,25 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `report.closed_full` | 422 | The organization has no more room for closed reports; `details.maxMegabytes` is how much it has. Delete some, or raise `MD_CLOSED_REPORTS_MAX_MB`. |
 | `export.no_pdf` | 422 | A PDF was asked for, and the server does not have Typst, the program that makes them, or for a dashboard the compiled code of the charts. The image has both. See [configuration](configuration.md#files-with-all-the-rows-of-a-table). |
 | `export.too_large` | - | The `error` of a PDF that would have too many pages or bytes, or take too long. Use filters, or ask for the tables in another format. |
+| `connector.unknown` | 422 | There is no service with this name. |
+| `connector.unauthorized` | 422 | The service refused the credential. Connect again, or check the key. |
+| `connector.forbidden` | 422 | The credential works, and may not read what was asked for. |
+| `connector.limited` | 422 | The service asked to wait. A reading goes on later by itself. |
+| `connector.unavailable` | 422 | The service did not answer. A reading tries again by itself. |
+| `connector.address` | 422 | The address cannot be called. `details.reason` is `private` for one of the internal network, and `insecure` for a key that would go without `https`. |
+| `connector.rejected` | 422 | The service did not accept the request. `details.reason` is the code that it gives. |
+| `connector.missing` | 422 | The service does not have what was asked for, or the connection does not reach it. |
+| `connector.unexpected` | 422 | The answer of the service is not as its documentation says. |
+| `connector.too_large` | 422 | The file or the answer of the service is above the limit. |
+| `connector.values` | 422 | A value does not fit in the type of its column, which is in `details.reason`. |
+| `connector.no_app` | 422 | Nobody [registered an app](connected-accounts.md#connect-one) at the service. `details.app` says which. |
+| `connector.needs_login` | 422 | The service is connected through its own page, and not with a key. |
+| `connector.needs_key` | 422 | The service is connected with a key, and not through a page. |
+| `connector.login_expired` | 422 | The `state` of a sign-in is unknown, was used, is older than fifteen minutes, or is of another person or organization. All are reported identically. |
+| `connector.login_refused` | 422 | The service did not give the access, or the person said no. |
+| `connector.other_person` | 422 | A connection was made again with another account of the service. |
+| `connector.not_shelf` | 422 | The data source does not keep connected accounts. |
+| `connector.no_space` | 422 | The tables of the data source reached `MD_CONNECTORS_MAX_MB`. It is the reason of a reading that failed. |
 | `rate_limit.exceeded` | 429 | Too many requests against a rate-limited operation; retry after the window resets (`Retry-After` header). |
 | `internal.error` | 500 | Unexpected server-side failure — nothing actionable in the request itself. Check the server logs. |
 | `internal.unexpected` | 500 | An exception no endpoint anticipated. Unlike `internal.error` (which a service raised deliberately) this one means a bug: the API answers the standard envelope with no detail, and the real exception is in the server log under the request's `X-Request-Id`. Raw driver text is added as `details.driverMessage` only for an owner/admin caller while `MD_EXPOSE_DRIVER_ERRORS` is on. |

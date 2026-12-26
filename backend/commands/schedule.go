@@ -2,6 +2,7 @@ package commands
 
 import (
 	"context"
+	"time"
 
 	"go.laravel.com/schedule"
 
@@ -33,5 +34,10 @@ func Schedule(ctx context.Context, s *schedule.Schedule) {
 	s.Command((&PruneSignIns{}).Name()).DailyAt("03:10").OnOneRunner()
 	s.Command((&PruneAudit{}).Name()).DailyAt("03:30").OnOneRunner()
 	s.Command((&PruneTrash{}).Name()).DailyAt("03:20").OnOneRunner()
+
+	s.Command((&SyncAccounts{}).Name()).EveryMinute().OnOneRunner().WithoutOverlappingFor(10 * time.Minute)
+	s.Command((&PruneReadings{}).Name()).DailyAt("03:50").OnOneRunner()
+	s.Command("workflow:recover").EveryFiveMinutes().OnOneRunner()
+	s.Command("workflow:prune").DailyAt("03:40").OnOneRunner()
 	s.Command((&PrunePictures{}).Name()).DailyAt("03:40").OnOneRunner()
 }

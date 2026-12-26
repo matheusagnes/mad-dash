@@ -80,7 +80,7 @@ whose owner is an `editor` can build and publish.
 | Group | Tools |
 |---|---|
 | Orientation | `whoami`, `search`, `get_glossary`, `list_goals`, `get_goal_progress` |
-| Connections | `list_data_sources`, `get_data_source_schema`, `run_sql`, `test_data_source` |
+| Connections | `list_data_sources`, `get_data_source_schema`, `run_sql`, `test_data_source`, `list_connected_accounts`, `sync_connected_account` |
 | Semantic models | `list_datasets`, `get_dataset`, `create_dataset`, `update_dataset`, `delete_dataset`, `get_dataset_usage` |
 | Widgets | `list_widgets`, `get_widget`, `preview_widget`, `create_widget`, `update_widget`, `render_widget`, `delete_widget` |
 | History | `list_versions`, `restore_version` |
