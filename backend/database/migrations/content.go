@@ -144,6 +144,7 @@ func contentTables(ctx context.Context) error {
 			table.ForeignID("theme_id").Nullable().Constrained().NullOnDelete()
 			table.ForeignID("collection_id").Nullable().Constrained().NullOnDelete()
 			table.JSON("cache_policy").Nullable()
+			table.Timestamp("cache_cleared_at").Nullable()
 			table.Timestamp("cache_warmed_at").Nullable()
 			table.JSON("timelines_json").Nullable()
 			table.Timestamp("verified_at").Nullable()

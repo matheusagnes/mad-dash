@@ -393,6 +393,16 @@ var unrecorded = map[string]string{
 	"POST /api/v1/datasources/{}/replacement":      since,
 	"POST /api/v1/datasources/{}/replacement/plan": since,
 
+	"GET /api/v1/operations/runs":             since,
+	"GET /api/v1/operations/scheduled":        since,
+	"GET /api/v1/operations/content":          since,
+	"GET /api/v1/operations/deliveries":       since,
+	"GET /api/v1/operations/security":         since,
+	"GET /api/v1/usage/file":                  since,
+	"POST /api/v1/cache/organization/clear":   since,
+	"POST /api/v1/cache/datasources/{}/clear": since,
+	"POST /api/v1/cache/dashboards/{}/clear":  since,
+
 	"GET /api/v1/glossary":          since,
 	"GET /api/v1/letterheads":       since,
 	"POST /api/v1/letterheads":      since,

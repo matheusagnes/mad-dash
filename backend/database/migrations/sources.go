@@ -35,6 +35,7 @@ func sourceTables(ctx context.Context) error {
 			table.ForeignID("created_by").Nullable().References("users").NullOnDelete()
 			table.Boolean("restricted").Default(false)
 			table.JSON("cache_policy").Nullable()
+			table.Timestamp("cache_cleared_at").Nullable()
 			table.Text("credentials").Nullable()
 			table.Boolean("row_security_enabled").Default(false)
 			table.Char("row_security_connection_hash").Length(64).Nullable()

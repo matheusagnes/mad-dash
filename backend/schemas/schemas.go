@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/queue"
 
 	"app/api"
+	"app/background"
 	"app/models"
 	"app/services"
 	"app/tenant"
@@ -49,8 +50,10 @@ func (j Sync) Handle(ctx context.Context) error {
 	}
 	ctx = tenant.WithOrganization(ctx, &organization)
 
+	run := background.Run{Task: models.TablesTask, Kind: models.SourceKind, SubjectID: source.ID, Began: date.Now(ctx)}
 	status := "online"
-	if err := services.From(ctx).Databases.Remember(ctx, &source); err != nil {
+	err = services.From(ctx).Databases.Remember(ctx, &source)
+	if err != nil {
 		if errors.Is(ctx.Err(), context.Canceled) {
 			return err // it is this server that stops
 		}
@@ -58,6 +61,7 @@ func (j Sync) Handle(ctx context.Context) error {
 		// Without the words of the database, which tell the user and the address.
 		slog.WarnContext(ctx, "The tables of a data source could not be read.", "source", source.ULID, "reason", api.Envelope(err).Code)
 	}
+	background.Ended(ctx, run, err)
 
 	return model.Update(context.WithoutCancel(ctx), &source, db.Values{"status": status, "last_checked_at": date.Now(ctx)})
 }

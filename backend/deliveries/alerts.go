@@ -100,6 +100,7 @@ func (j CheckAlert) Handle(ctx context.Context) error {
 	if err := t.finish(ctx, values); err != nil {
 		return err
 	}
+	t.note(ctx, models.AlertsTask, models.WidgetKind, alert.WidgetID)
 
 	return t.warn(ctx, alert.RunAsUserID, func() (name, path string, err error) {
 		w, err := tenant.Query[models.Widget](ctx).WhereEq("id", alert.WidgetID).First(ctx)

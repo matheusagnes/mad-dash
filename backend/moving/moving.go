@@ -22,6 +22,7 @@ import (
 	enginemodel "app/engine/model"
 	"app/engine/ordered"
 	"app/engine/sqlgen"
+	"app/engine/transport"
 	"app/engine/widget"
 	"app/models"
 	"app/semantic"
@@ -85,6 +86,34 @@ func NewPlan(ctx context.Context, from, to *models.DataSource) (*Plan, error) {
 	return w.plan, nil
 }
 
+// Reads is what asks something of a connection.
+type Reads struct {
+	Datasets []models.Dataset
+	Widgets  []models.Widget
+}
+
+// Broken are the ones of the models and cards that a connection with this schema cannot
+// answer. What is in the trash does not count.
+func Broken(source *models.DataSource, schema *transport.Schema, reads *Reads) ([]Problem, error) {
+	w := &work{to: source, plan: &Plan{}, datasets: reads.Datasets, widgets: reads.Widgets, tables: columnsOf(schema)}
+	err := w.look()
+
+	return w.plan.Problems, err
+}
+
+func columnsOf(schema *transport.Schema) map[string]map[string]bool {
+	tables := map[string]map[string]bool{}
+	for _, table := range schema.Tables {
+		columns := map[string]bool{}
+		for _, column := range table.Columns {
+			columns[strings.ToLower(column.Name)] = true
+		}
+		tables[strings.ToLower(table.Name)] = columns
+	}
+
+	return tables
+}
+
 func refuse(reason, message string) error {
 	return api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, message, map[string]any{"reason": reason})
 }
@@ -102,14 +131,7 @@ func prepare(ctx context.Context, from, to *models.DataSource) (*work, error) {
 	if err != nil {
 		return nil, err
 	}
-	w.tables = map[string]map[string]bool{}
-	for _, table := range described.Tables {
-		columns := map[string]bool{}
-		for _, column := range table.Columns {
-			columns[strings.ToLower(column.Name)] = true
-		}
-		w.tables[strings.ToLower(table.Name)] = columns
-	}
+	w.tables = columnsOf(described.Schema)
 	// What is in the trash moves too: it may come back.
 	if w.datasets, err = tenant.WithTrash[models.Dataset](ctx).WhereEq("data_source_id", from.ID).OrderBy("id").Get(ctx); err != nil {
 		return nil, err

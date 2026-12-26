@@ -323,7 +323,8 @@ func (m *market) queries() map[string][]string {
 		"/api/v1/lineage/graph":                       {"node=dataset:" + m.dataset, "node=widget:" + m.cards["closed"], "node=widget:" + m.cards["boxes"], "node=datasource:" + m.source.ULID},
 		"/api/v1/lineage/impact":                      {"node=dataset:" + m.dataset},
 		"/api/v1/metadata/datasources/{ulid}/columns": {"table=customers", "table=qxvault"},
-		"/api/v1/search":                              {"q=qx", "q=customers"},
+		"/api/v1/operations/content":                  {"problem=failing", "problem=unused", "problem=duplicated", "problem=broken"},
+		"/api/v1/search":                              {"q=qx", "q=customers", "q=qx&limit=50", "types=widgets&verified=0"},
 		"/api/v1/solution-packages/export":            {"dashboard=" + m.places["dashboard"]},
 		"/api/v1/widgets/{ulid}/render":               {"", board, board + "&reading=" + url.QueryEscape(`{"size":1}`), board + "&filters=" + url.QueryEscape(`{"spots":"westside,northside"}`)},
 		"/api/v1/widgets/{ulid}/summary":              {"reading={}&column=revenue", board + "&reading={}&column=place", "reading={}&column=person"},
@@ -530,7 +531,8 @@ var writes = strings.Fields(`
 	PUT /api/v1/datasources/{ulid}/row-policy POST /api/v1/datasources/{ulid}/row-policy/preview
 	PUT /api/v1/datasources/{ulid}/row-policy/protection POST /api/v1/datasources/{ulid}/row-policy/review
 	PUT /api/v1/metadata/datasources/{ulid} PUT /api/v1/cache/dashboards/{ulid} PUT /api/v1/cache/datasources/{ulid}
-	PUT /api/v1/cache/organization PUT /api/v1/dashboards/{ulid}/share POST /api/v1/dashboards/{ulid}/versions/{version}/rollback
+	PUT /api/v1/cache/organization POST /api/v1/cache/organization/clear POST /api/v1/cache/datasources/{ulid}/clear
+	POST /api/v1/cache/dashboards/{ulid}/clear PUT /api/v1/dashboards/{ulid}/share POST /api/v1/dashboards/{ulid}/versions/{version}/rollback
 	PUT /api/v1/datasets/{ulid}/rollups/{rollup}
 	POST /api/v1/datasets/{ulid}/rollups/{rollup}/refresh POST /api/v1/semantic-code/import POST /api/v1/semantic-code/plan
 	POST /api/v1/datasources/{ulid}/replacement POST /api/v1/datasources/{ulid}/replacement/plan

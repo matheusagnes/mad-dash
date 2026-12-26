@@ -84,6 +84,13 @@ func API(route *routing.Router, cfg *config.Config) {
 		signedIn.Get("/auth/me", accounts.Me).Name("auth.me")
 		signedIn.Middleware(access.Active{}).Get("/operations/organizations", monitoring.Index).Name("operations.organizations")
 		member := signedIn.Middleware(access.Organization{})
+		member.Middleware(access.Role{Minimum: models.Admin}).Prefix("/operations").Name("operations.").Group(func(route *routing.Router) {
+			route.Get("/runs", monitoring.IndexRuns).Name("runs")
+			route.Get("/scheduled", monitoring.IndexScheduled).Name("scheduled")
+			route.Get("/content", monitoring.ShowContent).Name("content")
+			route.Get("/deliveries", monitoring.IndexDeliveries).Name("deliveries")
+			route.Get("/security", monitoring.ShowSecurity).Name("security")
+		})
 		inside(member)
 		own(signedIn.Middleware(access.Active{}, access.Person{}).Prefix("/me").Name("me."))
 		connections(member)
@@ -189,6 +196,9 @@ func connections(route *routing.Router) {
 		editor := route.Middleware(access.Role{Minimum: models.Editor})
 		route.Get("/organization", caching.ShowOrganization).Name("organization.show")
 		route.Middleware(access.Role{Minimum: models.Admin}).Put("/organization", caching.UpdateOrganization).Name("organization.update")
+		route.Middleware(access.Role{Minimum: models.Admin}).Post("/organization/clear", caching.ClearOrganization).Name("organization.clear")
+		editor.Post("/datasources/{ulid}/clear", caching.ClearDataSource).Name("datasources.clear")
+		editor.Post("/dashboards/{ulid}/clear", caching.ClearDashboard).Name("dashboards.clear")
 		route.Get("/datasources/{ulid}", caching.ShowDataSource).Name("datasources.show")
 		editor.Put("/datasources/{ulid}", caching.UpdateDataSource).Name("datasources.update")
 		route.Get("/dashboards/{ulid}", caching.ShowDashboard).Name("dashboards.show")
@@ -384,6 +394,7 @@ func boards(route *routing.Router) {
 		route.Get("/{queryRun}", history.ShowQuery).Name("show")
 	})
 	route.Middleware(access.Role{Minimum: models.Admin}).Get("/usage/summary", history.ShowUsage).Name("usage.summary")
+	route.Middleware(access.Role{Minimum: models.Admin}, access.ThrottleQueries{}).Get("/usage/file", history.UsageFile).Name("usage.file")
 
 	route.Prefix("/governance").Name("governance.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Role{Minimum: models.Editor})

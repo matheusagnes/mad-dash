@@ -23,7 +23,9 @@ type Organization struct {
 	PlanCode    string  `json:"-" db:",default"`
 	Settings    *string `json:"-"`
 	CachePolicy *string `json:"-"` // JSON
-	Timezone    *string `json:"-"`
+	// CacheClearedAt is when somebody asked for numbers of now: older answers are not given again.
+	CacheClearedAt *time.Time `json:"-"`
+	Timezone       *string    `json:"-"`
 	// TimelinesEpoch counts the changes to the timelines. It is nil until the first one.
 	TimelinesEpoch *int64 `json:"-"`
 	// RequiresSecondFactor keeps out whoever signs in with only a password.

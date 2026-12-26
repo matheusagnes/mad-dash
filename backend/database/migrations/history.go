@@ -86,6 +86,29 @@ func historyTables(ctx context.Context) error {
 			table.Index("widget_id", "id")
 			table.Index("organization_id", "id")
 		}},
+		table{"background_runs", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.String("task").Length(24)
+			table.String("subject_type").Length(16).Nullable()
+			table.BigInteger("subject_id").Nullable()
+			table.String("status").Length(12)
+			table.String("reason").Length(64).Nullable()
+			table.BigInteger("took_ms")
+			table.Timestamp("created_at").Index()
+
+			table.Index("organization_id", "id")
+			table.Index("organization_id", "task", "id")
+		}},
+		table{"scheduled_runs", func(table *schema.Blueprint) {
+			table.ID()
+			table.String("command")
+			table.BigInteger("exit_code")
+			table.BigInteger("took_ms")
+			table.Timestamp("created_at").Index()
+
+			table.Index("command", "id")
+		}},
 		table{"usage_events", func(table *schema.Blueprint) {
 			table.ID()
 			table.ForeignID("organization_id").Constrained().CascadeOnDelete()

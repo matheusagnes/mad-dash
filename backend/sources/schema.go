@@ -87,6 +87,11 @@ func (d *Databases) Remember(ctx context.Context, source *models.DataSource) err
 	return err
 }
 
+// Known is what is remembered of the tables, or nil. It asks nothing of the source.
+func (d *Databases) Known(ctx context.Context, source *models.DataSource) (*Described, error) {
+	return d.remembered(ctx, source)
+}
+
 func (d *Databases) remembered(ctx context.Context, source *models.DataSource) (*Described, error) {
 	stored, err := model.Query[models.DataSourceSchema]().WhereEq("data_source_id", source.ID).First(ctx)
 	if db.IsNotFound(err) || err == nil && (stored.IntrospectedAt == nil ||

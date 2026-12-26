@@ -17,6 +17,7 @@ import (
 	"go.laravel.com/queue"
 
 	"app/api"
+	"app/background"
 	"app/boards"
 	"app/engine/block"
 	"app/engine/failure"
@@ -128,7 +129,7 @@ func ignoreMissing(err error) error {
 }
 
 func write(ctx context.Context, owner Owner, export *models.Export) error {
-	path := where(ctx, export.ULID)
+	path, run := where(ctx, export.ULID), background.Run{Task: models.FilesTask, Began: date.Now(ctx)}
 	var values db.Values
 	var err error
 	if export.DashboardULID != nil {
@@ -148,6 +149,7 @@ func write(ctx context.Context, owner Owner, export *models.Export) error {
 		slog.WarnContext(ctx, "An export was not made.", "export", export.ULID, "reason", code)
 		values = db.Values{"error": code, "status": models.ExportFailed}
 	}
+	background.Ended(ctx, run, err)
 	err = tell(ctx, export, values)
 	if errors.Is(err, errDeleted) {
 		return discard(path)
