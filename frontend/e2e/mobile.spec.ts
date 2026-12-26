@@ -222,8 +222,7 @@ test.describe('touch', () => {
   test.use({ hasTouch: true, isMobile: true });
 
   test('a widget cell parks ONE action button on touch, clear of the title', async ({ page }) => {
-    await page.goto('/dashboards');
-    await page.locator('a[href^="/dashboards/"]').first().click();
+    await openSalesDemo(page);
     await expect(page.locator('[data-widget]').first()).toBeVisible({ timeout: 20_000 });
     await expect(page.locator('.wcell-actions').first()).toBeVisible();
     await page.waitForTimeout(3000);
