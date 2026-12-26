@@ -368,7 +368,7 @@ func ParseLayout(value any) (Layout, error) {
 	}
 	seen := map[string]bool{}
 	for _, value := range items {
-		item, name, err := parseItem(value, longest)
+		item, name, err := parseItem(value, longest, most*maxHeight)
 		if err != nil {
 			return layout, err
 		}
@@ -435,12 +435,12 @@ func parseTab(value any) (Tab, bool) {
 }
 
 // parseItem also gives what no other item may repeat, empty when there is nothing to show.
-func parseItem(value any, longest int) (item Item, name string, err error) {
+func parseItem(value any, longest, lowest int) (item Item, name string, err error) {
 	object, _ := asObject(value)
 	w := between(object, "w", columns/3, 1, columns)
 	item = Item{
 		X:     between(object, "x", 0, 0, columns-w),
-		Y:     between(object, "y", 0, 0, MaxParts*maxHeight),
+		Y:     between(object, "y", 0, 0, lowest),
 		W:     w,
 		H:     between(object, "h", 4, 1, maxHeight),
 		TabID: get[string](object, "tabId"),

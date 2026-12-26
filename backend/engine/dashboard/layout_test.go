@@ -324,7 +324,7 @@ func TestADocumentIsOneColumnInItsOwnOrder(t *testing.T) {
 	for _, item := range layout.Items {
 		places += fmt.Sprint(item.X, item.Y, item.W, item.H, item.TabID, "|")
 	}
-	if want := "0 0 12 2 |0 2 12 5 |0 7 12 1 |0 8 12 4 |"; places != want {
+	if want := "0 0 12 2|0 2 12 5|0 7 12 1|0 8 12 4|"; places != want {
 		t.Errorf("got %q, want %q", places, want)
 	}
 	cards := make([]string, dashboard.MaxItems+1)
