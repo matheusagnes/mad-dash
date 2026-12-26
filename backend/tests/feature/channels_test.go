@@ -529,6 +529,14 @@ func (m *market) fill(uri string) []string {
 	if !strings.Contains(uri, "{") {
 		return []string{uri}
 	}
+	if of, isOfCard := strings.CutSuffix(uri, "/notices/cards/{widget}"); isOfCard {
+		var filled []string
+		for _, card := range slices.Sorted(stdmaps.Values(m.cards)) {
+			filled = append(filled, m.fill(of)[0]+"/notices/cards/"+card)
+		}
+
+		return filled
+	}
 	for before, values := range about {
 		at := strings.Index(uri, before)
 		if at < 0 {
