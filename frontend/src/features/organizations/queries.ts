@@ -7,7 +7,7 @@
  */
 import { useQuery } from '@tanstack/react-query';
 import { organizationsApi } from './api';
-import { ADMIN_ROLES, type OrganizationRole } from './types';
+import { ADMIN_ROLES, type InsideAbility, type OrganizationRole } from './types';
 
 const STALE_MS = 5 * 60_000;
 
@@ -57,4 +57,19 @@ export function useCurrentRole(): {
     isAdmin: role !== null && ADMIN_ROLES.includes(role),
     isPending: query.isPending,
   };
+}
+
+/**
+ * People of a customer, and whoever is in the page of another system, have a closed list of
+ * routes. The assistant, the questions of their own and the events are not in it.
+ */
+export function useReach(): { inside: InsideAbility[] | null; isClosed: boolean } {
+  const query = useQuery({
+    queryKey: organizationKeys.membership(),
+    queryFn: () => organizationsApi.membership(),
+    staleTime: STALE_MS,
+  });
+  const current = query.data?.organizations.find((organization) => organization.current);
+  const inside = current?.can ?? null;
+  return { inside, isClosed: inside !== null || current?.external === true };
 }

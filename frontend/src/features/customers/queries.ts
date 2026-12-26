@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCurrentRole } from '@/features/organizations/queries';
+import { useCurrentRole, useReach } from '@/features/organizations/queries';
 import { type CustomerDetail, type CustomerPayload, customersApi } from './api';
-import { useOpenCustomer } from './open-customer';
 
 export const customerKeys = {
   all: ['customers'] as const,
@@ -23,8 +22,8 @@ export const useCustomer = (ulid: string) =>
 /** Whether there is a page of customers: administrators make them, others may work for one. */
 export function useHasCustomers(): boolean {
   const { role, isAdmin } = useCurrentRole();
-  const { external } = useOpenCustomer();
-  const list = useCustomers(role !== null && !isAdmin && !external);
+  const { isClosed } = useReach();
+  const list = useCustomers(role !== null && !isAdmin && !isClosed);
   return isAdmin || (list.data?.length ?? 0) > 0;
 }
 

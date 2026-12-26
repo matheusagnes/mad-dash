@@ -47,6 +47,7 @@ export const widgetKeys = {
    * It is appended LAST so `['widgets', ulid, 'render']` stays a valid prefix
    * for the assistant's invalidation (features/assistant/invalidation.ts).
    */
+  renders: (ulid: string) => ['widgets', ulid, 'render'] as const,
   render: (ulid: string, paramsKey: string, dashUlid?: string, mode?: 'draft', reading?: Reading) =>
     [
       'widgets',

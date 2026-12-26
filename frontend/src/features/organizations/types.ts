@@ -27,6 +27,10 @@ export interface OrganizationMember {
   external?: boolean;
 }
 
+/** Of a session in the page of another system, which only reads whatever it was given. */
+export const INSIDE_ABILITIES = ['browse', 'downloads', 'notices'] as const;
+export type InsideAbility = (typeof INSIDE_ABILITIES)[number];
+
 /** One of the customers of the person, with the brand that they see. */
 export interface OpenCustomer {
   ulid: string;
@@ -44,6 +48,8 @@ export interface OrganizationSummary {
   current: boolean;
   /** False when a group of theirs keeps results from leaving in a file. */
   downloads?: boolean;
+  /** What the page of another system was given, when the session is in one. Null in the studio. */
+  can?: InsideAbility[] | null;
   /** Nothing in it opens until the person turns on a second factor. */
   secondFactorMissing?: boolean;
   /** They are of the customers below, and see nothing else of the organization. */
