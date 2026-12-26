@@ -78,7 +78,6 @@ func ruledCopies(t *testing.T) *market {
 		owner.PatchJSON("/api/v1/datasets/"+ulid, map[string]any{"searchField": field}).AssertOK()
 	}
 	m.raw = m.dataset
-	owner.PatchJSON("/api/v1/datasets/"+m.dataset, map[string]any{"searchField": "person"}).AssertOK()
 	card := func(name, dataset, dimension, metric string) {
 		m.cards[name] = made(widgets, map[string]any{"name": name, "kind": "model", "datasetUlid": dataset, "spec": tableOf(dimension, metric)})
 	}
