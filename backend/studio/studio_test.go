@@ -128,6 +128,7 @@ func TestTheCodeOfACardStaysInItsFrame(t *testing.T) {
 	response, body := get(t, server, "/frame.html")
 	policy := response.Header.Get("Content-Security-Policy")
 	if body != "the frame" || !strings.HasPrefix(policy, "sandbox allow-scripts; default-src 'none'; ") || strings.Contains(policy, "allow-same-origin") ||
+		!strings.Contains(policy, "require-trusted-types-for 'script'; trusted-types default") ||
 		strings.Contains(policy, "http") || strings.Contains(policy, "'self'") {
 		t.Errorf("got %q with %s", body, policy)
 	}

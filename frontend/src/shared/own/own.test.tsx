@@ -47,6 +47,16 @@ it('gives the rows of a table to its code, in a frame that is nobody', () => {
   expect(post).toHaveBeenCalledTimes(1);
 });
 
+it('says that the browser is too old when the frame cannot be closed in it', async () => {
+  render(
+    <OwnCard item={{ html: '<b>', title: 'Mine' }} cards={{}} filters={{}} onFilter={vi.fn()} />,
+  );
+  inside().port.postMessage({ old: true });
+  await arrive();
+  expect(screen.getByText(/browser is too old/)).toBeInTheDocument();
+  expect(document.querySelector('iframe')).toBeNull();
+});
+
 it('draws the table while the server sends no code', () => {
   render(<BlockRenderer block={table} />);
   expect(document.querySelector('iframe')).toBeNull();
