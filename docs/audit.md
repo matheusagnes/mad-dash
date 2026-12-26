@@ -22,6 +22,7 @@ line, and the application refuses to do either.
 | `group_created`, `group_changed`, `group_deleted`, `access_changed` | [groups and access](access-groups.md) |
 | `data_rules_changed`, `data_protection_changed` | [data access rules](studio-row-security.md) |
 | `sign_in_rules_changed`, `sign_on_changed` | how people enter |
+| `content_applied`, `content_proposed`, `repository_changed`, `source_replaced` | the [content as files](content-as-code.md): how many things changed, the branch of a proposal, the server of the repository, and the connection that took the place of another |
 | `customer_created`, `customer_changed`, `customer_archived`, `customer_reopened`, `customer_deliveries_resumed`, `customer_deleted` | a [customer](customers.md), what changed of it, and how many deliveries went on |
 | `customer_team_changed`, `customer_person_added`, `customer_person_removed` | who works for a customer, and who is of it |
 | `customer_databases_changed` | which database [each customer reads](customers.md#one-database-for-each-customer) in place of a connection, and how many read the base again |

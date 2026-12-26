@@ -1,16 +1,14 @@
-import { api, getBlob } from '@/lib/http';
+import { api } from '@/lib/http';
 import type {
   CachePolicyPayload,
   CachePolicyState,
   CurrentOrganization,
-  ModelPlan,
   OrganizationPayload,
   WarmResult,
 } from './types';
 
 const BASE = '/api/v1/organizations';
 const CACHE = '/api/v1/cache';
-const SEMANTIC_CODE = '/api/v1/semantic-code';
 
 export const settingsApi = {
   /** The organization the caller is currently working in. */
@@ -51,32 +49,4 @@ export const cacheApi = {
 
   /** Runs inline and answers with the counts. */
   warmDashboard: (ulid: string) => api.post<WarmResult>(`${CACHE}/dashboards/${ulid}/warm`),
-};
-
-function archiveForm(file: File, prune: boolean): FormData {
-  const form = new FormData();
-  form.append('file', file);
-  if (prune) form.append('prune', '1');
-
-  return form;
-}
-
-/**
- * Models as code. The archive is the SAME bytes `mad-dash:export` writes, so a
- * file downloaded here can be committed to a repository unchanged, and one
- * pulled out of a repository can be uploaded back.
- *
- * `plan` is a dry run and stores nothing server-side, which is why `apply`
- * sends the file again rather than referring to a staged upload: a staging
- * area would be a whole lifecycle (expiry, quotas, cleanup) bought for one
- * saved upload of a few kilobytes.
- */
-export const semanticCodeApi = {
-  archive: () => getBlob(`${SEMANTIC_CODE}/archive`),
-
-  plan: (file: File, prune: boolean) =>
-    api.post<ModelPlan>(`${SEMANTIC_CODE}/plan`, archiveForm(file, prune)),
-
-  apply: (file: File, prune: boolean) =>
-    api.post<ModelPlan>(`${SEMANTIC_CODE}/import`, archiveForm(file, prune)),
 };

@@ -265,3 +265,23 @@ export interface SchemaResult {
   schema: DataSourceSchemaPayload;
   meta: SchemaMeta;
 }
+
+/** What would stop working if everything read another connection. */
+export interface ReplacementPlan {
+  models: number;
+  cards: number;
+  /** Published ones, which change for who reads them. */
+  dashboards: number;
+  problems: {
+    /** A table has no ulid. */
+    kind: 'dataset' | 'widget' | 'table';
+    ulid: string;
+    name: string;
+    reason: 'missing_tables' | 'missing_columns' | 'other_sql' | 'unreadable' | 'shows_hidden';
+    missing: string[];
+  }[];
+  warnings: ('opens_content' | 'closes_content' | 'leaves_names')[];
+  /** The tables that the rules about rows open to other people there. Only `closed` may go on. */
+  access: { table: string; change: 'closed' | 'more_rows' | 'more_columns'; columns: string[] }[];
+  review: string;
+}

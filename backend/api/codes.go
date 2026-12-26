@@ -122,6 +122,8 @@ const (
 	AILimitReached                = "ai.limit_reached"
 	ConnectionInvalid             = "mcp.connection_invalid"
 	AIEmbedLimitReached           = "ai.embed_limit_reached"
+	RepositoryInvalid             = "repository.invalid"
+	RepositoryUnavailable         = "repository.unavailable"
 	InternalError                 = "internal.error"
 	InternalUnexpected            = "internal.unexpected"
 	DatasourceUnreachable         = "datasource.unreachable"

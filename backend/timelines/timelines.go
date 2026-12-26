@@ -20,6 +20,19 @@ import (
 	"app/tenant"
 )
 
+// Create stores a new timeline. Without a slug, it gets one of its name.
+func Create(ctx context.Context, t *models.Timeline) error {
+	if t.Slug != "" {
+		return tenant.Create(ctx, t)
+	}
+
+	return tenant.CreateWithSlug(ctx, "timelines", t.Name, "timeline", func(ctx context.Context, slug string) error {
+		t.Slug = slug
+
+		return tenant.Create(ctx, t)
+	})
+}
+
 // Query reads the timelines that the member may know of. One that is about a dashboard or
 // a model is as secret as it is, and waits in the dark while that is in the trash.
 func Query(ctx context.Context, may *permissions.Permissions) *model.Builder[models.Timeline] {

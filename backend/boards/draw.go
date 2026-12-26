@@ -89,12 +89,12 @@ func read(ctx context.Context, w *models.Widget) (*Card, error) {
 
 // Try is a widget that nobody saved yet.
 func Try(ctx context.Context, kind string, written any, dataset *models.Dataset, source *models.DataSource) (*Card, error) {
-	return compose(ctx, &models.Widget{}, kind, written, dataset, source)
+	return compose(ctx, &models.Widget{}, kind, written, dataset, source, nil)
 }
 
 // compose is a card with a spec that somebody sent, after checking that it can be asked to the
 // database.
-func compose(ctx context.Context, w *models.Widget, kind string, written any, dataset *models.Dataset, source *models.DataSource) (*Card, error) {
+func compose(ctx context.Context, w *models.Widget, kind string, written any, dataset *models.Dataset, source *models.DataSource, unsaved Unsaved) (*Card, error) {
 	card := &Card{Widget: w, Kind: widget.Kind(kind), Name: w.Name, Dataset: dataset, Source: source}
 	var err error
 	if dataset != nil {
@@ -114,7 +114,7 @@ func compose(ctx context.Context, w *models.Widget, kind string, written any, da
 		if err != nil {
 			return nil, err
 		}
-		if err := card.feed(ctx, may); err != nil {
+		if err := card.feed(ctx, may, unsaved); err != nil {
 			return nil, err
 		}
 	}

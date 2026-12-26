@@ -746,6 +746,9 @@ var writes = strings.Fields(`
 	PUT /api/v1/cache/organization PUT /api/v1/dashboards/{ulid}/share POST /api/v1/dashboards/{ulid}/versions/{version}/rollback
 	PUT /api/v1/datasets/{ulid}/rollups/{rollup}
 	POST /api/v1/datasets/{ulid}/rollups/{rollup}/refresh POST /api/v1/semantic-code/import POST /api/v1/semantic-code/plan
+	POST /api/v1/datasources/{ulid}/replacement POST /api/v1/datasources/{ulid}/replacement/plan
+	POST /api/v1/content-code/plan POST /api/v1/content-code/import PUT /api/v1/content-code/repository
+	POST /api/v1/content-code/repository/plan POST /api/v1/content-code/repository/import POST /api/v1/content-code/repository/propose
 	POST /api/v1/solution-packages/apply POST /api/v1/solution-packages/inspect POST /api/v1/solution-packages/plan
 
 	PATCH /api/v1/widgets/{widget}/alerts/{alert} PATCH /api/v1/dashboards/{dashboard}/subscriptions/{subscription}
@@ -1117,6 +1120,10 @@ func (m *market) agents(t *testing.T) {
 		"create_dataset":          {{"name": "Agent", "dataSourceUlid": source, "definition": visible}},
 		"update_dataset":          {{"datasetUlid": m.dataset, "name": "Customers"}},
 		"list_widgets":            {{}},
+		"read_content_files":      {{}, {"paths": []string{"models/"}}},
+		"plan_content_files":      {{"files": map[string]string{"collections/agent.yaml": "version: 1\ncollection: agent\nname: Agent\n"}}},
+		"apply_content_files":     {{"files": map[string]string{"collections/agent.yaml": "version: 1\ncollection: agent\nname: Agent\n"}, "review": strings.Repeat("0", 64)}},
+		"propose_content_changes": {{"message": "By an agent"}},
 		"preview_widget":          {{"kind": "model", "datasetUlid": m.dataset, "spec": sheet}, {"kind": "model", "datasetUlid": m.dataset, "spec": tableOf("qxpay", "revenue")}},
 		"create_term":             {{"name": "By an agent", "definition": "Something."}},
 		"update_term":             {{"termUlid": term, "definition": "Where they sell."}},

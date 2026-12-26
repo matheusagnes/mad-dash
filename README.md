@@ -86,8 +86,10 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
   metrics that moved — and applies in a single transaction, and `mad-dash:validate`
   fails a pull request that breaks an expression or points a metric at a field that does
   not exist, **on a bare runner with no database and no credentials** (there is a test
-  that proves it runs zero queries). Files carry slugs, never ULIDs; Settings does the
-  same round trip through a downloadable archive. [Reference →](docs/models-as-code.md)
+  that proves it runs zero queries). Files carry slugs, never ULIDs. [Reference →](docs/models-as-code.md)
+- **Content as code** — dashboards, cards, themes, timelines and the rest as files too, with a
+  plan before anything changes. Connect a git repository to bring in a branch and to propose
+  changes in others, or use the command line in a pipeline. [Reference →](docs/content-as-code.md)
 - **Portable solution packages** — export a dashboard with its models, analyses,
   filter sources and drill destinations, then map connections in another customer
   workspace. Review the diff before applying; repeat imports update the installation
@@ -448,7 +450,8 @@ draws.
 mad-dash/
 ├── backend/    the server in Go — semantic compiler, transports, publish/versions, embed JWTs
 ├── frontend/   React 19 + Vite — studio SPA + isolated embed and public-link entries
-├── packages/   mad-dash-react — the embed SDK published to hosts
+├── packages/   mad-dash-api and mad-dash-cli — the client and the command line of the API
+│               mad-dash-react — the embed SDK published to hosts
 ├── docker/     the compose files to install with, and databases to develop with
 ├── deploy/     installer for one server, Helm chart, backup and restoration
 └── docs/       see below
@@ -464,6 +467,7 @@ mad-dash/
 | [connectors](docs/connectors.md) | per-engine setup, the read-only guarantee, BigQuery & Snowflake in depth |
 | [connected accounts](docs/connected-accounts.md) | spreadsheets, APIs and other services, read on a schedule into tables |
 | [semantic-layer](docs/semantic-layer.md) | models, joins & fan-out, expressions, metrics, materialization, pre-aggregations |
+| [content-as-code](docs/content-as-code.md) | dashboards, cards and the rest as files, git, the command line, a setup file, replacing a connection |
 | [models-as-code](docs/models-as-code.md) | the YAML format, export/import/validate, CI |
 | [solution-packages](docs/solution-packages.md) | portable dashboard solutions, connection mapping, reviewed imports and updates |
 | [table-metadata](docs/table-metadata.md) | display names, hidden columns, semantic types, FK labels |

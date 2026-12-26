@@ -116,6 +116,7 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `report.closed_full` | 422 | The organization has no more room for closed reports; `details.maxMegabytes` is how much it has. Delete some, or raise `MD_CLOSED_REPORTS_MAX_MB`. |
 | `export.no_pdf` | 422 | A PDF was asked for, and the server does not have Typst, the program that makes them, or for a dashboard the compiled code of the charts. The image has both. See [configuration](configuration.md#files-with-all-the-rows-of-a-table). |
 | `export.too_large` | - | The `error` of a PDF that would have too many pages or bytes, or take too long. Use filters, or ask for the tables in another format. |
+| `repository.invalid` | 422 | The git repository of the [content](content-as-code.md#a-git-repository) cannot be used like this, or there is nothing to propose. `details.field` or `details.reason` says why. |
 | `connector.unknown` | 422 | There is no service with this name. |
 | `connector.unauthorized` | 422 | The service refused the credential. Connect again, or check the key. |
 | `connector.forbidden` | 422 | The credential works, and may not read what was asked for. |
@@ -143,6 +144,7 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `ai.no_sql` | 422 | No SELECT that only reads came out of what was asked. Nothing was changed. |
 | `ai.no_formula` | 422 | No formula that the language takes came out of what was asked. Nothing was changed. |
 | `ai.catalog_unavailable` | 502 | The AI provider could not be reached (or rejected the key) while listing its models; `details.reason` carries the upstream status. |
+| `repository.unavailable` | 502 | The git repository did not answer as one. `details.reason` is `unreachable`, `refused` (the token), `not_found`, `empty`, `no_branch` or `timeout`. |
 | `datasource.unreachable` | 502 | mad-dash could not reach the data source: connection refused, DNS failure, or SSH tunnel down. |
 | `ai.embed_unavailable` | 503 | The embedded assistant is enabled but cannot answer: the organization has no LLM key configured (embedded assistants spend the ORGANIZATION's key, never the viewer's), or the provider call failed. Deliberately undifferentiated — the viewer is the host's customer and must not learn anything about the host's AI configuration. |
 | `service.not_ready` | 503 | Returned by `GET /api/v1/ready` when a required dependency (the app database, the cache store or the queue connection) is unavailable. Load balancers and Kubernetes readiness probes should take the instance out of rotation; `/api/v1/health` stays 200 because the process itself is alive. The per-check breakdown appears in `details.checks` only for loopback callers or a request carrying `MD_PROBE_TOKEN`. |

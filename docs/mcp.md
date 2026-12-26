@@ -110,7 +110,7 @@ person can bring it back.
 
 ## 3. What the agent can do
 
-65 tools. Each one asks for a role too: a `viewer` reads, and an `editor` builds and publishes.
+69 tools. Each one asks for a role too: a `viewer` reads, and an `editor` builds and publishes.
 
 | Group | Tools |
 |---|---|
@@ -126,6 +126,7 @@ person can bring it back.
 | Timelines | `list_timelines`, `list_events`, `create_timeline`, `create_event`, `update_event`, `delete_event` |
 | Sharing | `share_dashboard`, `revoke_public_link`, `create_embed_token` |
 | Alerts and subscriptions | `list_notification_channels`, `list_alerts`, `preview_alert`, `create_alert`, `update_alert`, `delete_alert`, `list_subscriptions`, `create_subscription`, `update_subscription`, `delete_subscription` |
+| Content as files | `read_content_files`, `plan_content_files`, `apply_content_files`, `propose_content_changes` (administrators only, see [Content as code](content-as-code.md)) |
 
 Three of these carry most of the weight:
 

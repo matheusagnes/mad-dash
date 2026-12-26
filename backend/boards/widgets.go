@@ -33,7 +33,12 @@ import (
 // Define puts in the widget a spec that somebody sent, after checking that it can be asked
 // to the database. The model is nil for a SELECT of its own.
 func Define(ctx context.Context, w *models.Widget, kind string, written any, dataset *models.Dataset, source *models.DataSource) error {
-	card, err := compose(ctx, w, kind, written, dataset, source)
+	return DefineAmong(ctx, w, kind, written, dataset, source, nil)
+}
+
+// DefineAmong is for a card that is about to be saved with others that it may read.
+func DefineAmong(ctx context.Context, w *models.Widget, kind string, written any, dataset *models.Dataset, source *models.DataSource, unsaved Unsaved) error {
+	card, err := compose(ctx, w, kind, written, dataset, source, unsaved)
 	if err != nil {
 		return err
 	}
@@ -84,13 +89,24 @@ func OnlyThere() error {
 		map[string]string{"field": "collectionUlid", "reason": "only_on_dashboard"})
 }
 
-// CreateWidget stores a new widget.
+// CreateWidget stores a new widget. Without a slug, it gets one of its name.
 func CreateWidget(ctx context.Context, w *models.Widget) error {
 	w.CreatedBy, w.OwnerID = tenant.Author(ctx), tenant.Author(ctx)
 	if err := permissions.MayAsk(ctx, w.DataSourceID, w.Kind == string(widget.SQL)); err != nil {
 		return err
 	}
+	if w.Slug != "" {
+		return insertWidget(ctx, w)
+	}
 
+	return tenant.CreateWithSlug(ctx, "widgets", w.Name, "card", func(ctx context.Context, slug string) error {
+		w.Slug = slug
+
+		return insertWidget(ctx, w)
+	})
+}
+
+func insertWidget(ctx context.Context, w *models.Widget) error {
 	return db.Transaction(ctx, func(ctx context.Context) error {
 		if err := tenant.Create(ctx, w); err != nil {
 			return err
@@ -117,12 +133,16 @@ func saveWidget(ctx context.Context, w, edited *models.Widget, restored *int64) 
 	}
 
 	return db.Transaction(ctx, func(ctx context.Context) error {
-		if err := model.Update(ctx, w, db.Values{
+		values := db.Values{
 			"name": edited.Name, "description": edited.Description, "collection_id": edited.CollectionID, "owner_id": edited.OwnerID,
 			"dashboard_id": edited.DashboardID,
-			"kind":         edited.Kind, "spec": edited.Spec, "spec_hash": edited.SpecHash,
-			"dataset_id": edited.DatasetID, "data_source_id": edited.DataSourceID,
-		}); err != nil || changes == nil {
+			"kind":         edited.Kind, "spec": edited.Spec, "spec_hash": edited.SpecHash, "dataset_id": edited.DatasetID,
+		}
+		if edited.DataSourceID != w.DataSourceID {
+			// Only then: everything may have moved to another connection since the card was read.
+			values["data_source_id"] = edited.DataSourceID
+		}
+		if err := model.Update(ctx, w, values); err != nil || changes == nil {
 			return err
 		}
 

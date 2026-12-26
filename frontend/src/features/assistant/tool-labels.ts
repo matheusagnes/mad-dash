@@ -89,6 +89,11 @@ export const NAMED_TOOLS: ReadonlySet<string> = new Set([
   // Models and widgets
   'list_versions',
   'restore_version',
+  // The content as files
+  'read_content_files',
+  'plan_content_files',
+  'apply_content_files',
+  'propose_content_changes',
   // Everything
   'search',
   'whoami',

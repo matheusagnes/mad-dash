@@ -1,39 +1,5 @@
 {
   "semanticCode": {
-    "title": "Modelos como código",
-    "subtitle": "Descarga la capa semántica de la organización en YAML, versiónala en git y vuelve a aplicarla — aquí o desde la línea de comandos.",
-    "export": {
-      "title": "Exportar",
-      "help": "Un archivo por modelo, más un índice. Son exactamente los bytes que escribe mad-dash:export: exportar dos veces sin cambiar nada produce archivos idénticos, así que el diff de git solo muestra lo que alguien cambió de verdad.",
-      "action": "Descargar modelos (.zip)",
-      "failed": "No se pudieron descargar los modelos."
-    },
-    "import": {
-      "title": "Importar",
-      "help": "Sube un .zip con los archivos YAML. No se escribe nada hasta que revises qué cambia.",
-      "adminOnly": "Solo los administradores pueden aplicar una importación: un paquete puede reescribir todos los modelos de la organización.",
-      "dropzone": "Arrastra el .zip aquí o elige un archivo",
-      "pick": "Elegir archivo",
-      "tooBig": "El archivo supera los 10 MB. Un paquete de modelos pesa unos pocos kilobytes; comprueba que sea el .zip correcto.",
-      "prune": "Eliminar lo que no está en el paquete.",
-      "pruneHelp": "Los modelos que existen aquí y no tienen archivo van a la papelera, desde donde se pueden restaurar. Sin esta opción quedan intactos.",
-      "review": "Revisar cambios",
-      "apply": "Aplicar",
-      "reviewFailed": "No se pudo leer el paquete.",
-      "applyFailed": "La importación no se aplicó.",
-      "applied": "Importado. Creados: {{created}}. Actualizados: {{updated}}. En la papelera: {{removed}}."
-    },
-    "status": {
-      "created": "nuevos",
-      "updated": "actualizados",
-      "unchanged": "sin cambios",
-      "conflict": "con conflicto",
-      "removed": "a la papelera",
-      "unmanaged": "fuera del paquete"
-    },
-    "diff": {
-      "noChanges": "El paquete describe exactamente lo que ya existe aquí. Nada que aplicar."
-    },
     "sections": {
       "name": "nombre",
       "description": "descripción",
@@ -50,17 +16,6 @@
       "params": "parámetros",
       "materialization": "persistencia",
       "segments": "segmentos"
-    },
-    "warnings": {
-      "index_drift": "index.yaml lista un conjunto de modelos distinto al del paquete. Vuelve a generarlo con mad-dash:export.",
-      "index_unreadable": "No se pudo leer index.yaml. Es informativo: la importación usa los propios archivos de modelo.",
-      "file_name_mismatch": "Un archivo tiene un nombre distinto del modelo que declara. La exportación nombra cada archivo según su modelo.",
-      "no_models": "No hay archivos de modelo en el paquete (se esperaba models/*.yaml)."
-    },
-    "cli": {
-      "title": "Desde la línea de comandos",
-      "help": "El flujo completo — incluida la comprobación de pull request — se ejecuta con comandos del servidor. mad-dash:validate lee solo los archivos, sin base de datos ni conexión, así que funciona en un runner de CI.",
-      "noGit": "mad-dash no habla con git: no hay remoto que configurar, ni credencial que guardar, ni webhook que recibir. Tu repositorio se encarga del versionado, la revisión y el merge; mad-dash lee y escribe los archivos."
     }
   },
   "embedAssistant": {
@@ -2298,6 +2253,49 @@
       "description": "Esta es la conexión con las copias del lake. No tiene dirección ni contraseña que configurar.",
       "open": "Abrir el lake"
     },
+    "replace": {
+      "open": "Reemplazar",
+      "title": "Leer de otra conexión",
+      "hint": "Todos los modelos y tarjetas que leen {{name}} pasan a otra conexión, como la misma base en un servidor nuevo. Nada cambia hasta que veas qué se rompería.",
+      "to": "Leer de",
+      "choose": "Elige una conexión",
+      "noOther": "Todavía no hay otra conexión. Crea primero la nueva.",
+      "check": "Comprobar",
+      "action": "Reemplazar",
+      "moves": "Cambia {{models}} modelos, {{cards}} tarjetas y {{dashboards}} paneles publicados.",
+      "nothingBreaks": "La otra conexión tiene todas las tablas y columnas que usan.",
+      "breaks_one": "{{count}} problema",
+      "breaks_other": "{{count}} problemas",
+      "known": "Vi los problemas y quiero reemplazarla de todos modos",
+      "doneTitle": "Conexión reemplazada",
+      "done": "Lo que leía {{from}} ahora lee {{to}}. La conexión anterior sigue ahí y puedes borrarla.",
+      "problems": {
+        "missing_tables": "Tablas que no están: {{names}}",
+        "missing_columns": "Columnas que no están: {{names}}",
+        "other_sql": "Está escrito para el otro tipo de base de datos",
+        "unreadable": "Lo que está guardado no se puede leer",
+        "shows_hidden": "Columnas ocultas aquí y visibles allí: {{names}}",
+        "shows_hidden_whole": "La tabla está oculta aquí y visible allí"
+      },
+      "warnings": {
+        "opens_content": "Esta conexión es solo para algunas personas y la otra es para todos: más personas leerán estos números.",
+        "closes_content": "La otra conexión es solo para algunas personas: las demás dejan de ver estos números.",
+        "leaves_names": "Los nombres de las tablas y columnas quedan en la conexión anterior. Vuelve a ponerlos en la otra."
+      },
+      "reasons": {
+        "same_source": "Ya lee de esta conexión.",
+        "other_customer": "La otra conexión es de un cliente, y esta no es suya: quien ve los paneles leería los números de otra persona.",
+        "unprotected": "En la otra conexión las personas leerían más de lo permitido. Cambia primero sus reglas de filas.",
+        "review_stale": "Algo cambió desde que comprobaste. Comprueba de nuevo."
+      },
+      "access": {
+        "title": "Las reglas de filas de la otra conexión no son las mismas:",
+        "closed": "No tiene regla allí: solo los administradores leerán esta tabla.",
+        "more_rows": "Algunas personas verían filas que hoy no ven.",
+        "more_columns": "Algunas personas verían columnas que hoy no ven: {{names}}",
+        "stops": "Cambia las reglas de la otra conexión antes de reemplazar esta."
+      }
+    },
     "perCustomer": {
       "title": "Una base para cada cliente",
       "hint": "Los modelos y dashboards de esta conexión sirven a todos, y cada cliente lee su propia base. Las tablas deben tener los mismos nombres y columnas.",
@@ -2700,7 +2698,7 @@
       "audit": "Auditoría",
       "data-access": "Acceso a los datos",
       "metadata": "Metadatos",
-      "models-as-code": "Modelos como código",
+      "content-as-code": "Contenido como código",
       "embed": "Integrar en tu producto",
       "api-keys": "Claves de API",
       "webhooks": "Webhooks",
@@ -5058,6 +5056,10 @@
       "engine_failed": "El motor del lake no pudo terminar la copia.",
       "other_customer": "Aquí hay datos que vinieron de otro cliente por el lake. Solo pueden salir en paneles de ese cliente."
     },
+    "repository": {
+      "invalid": "El repositorio no se puede usar así.",
+      "unavailable": "El repositorio no respondió como se esperaba."
+    },
     "link": {
       "password_required": "Este enlace tiene contraseña.",
       "password_wrong": "Esa no es la contraseña del enlace."
@@ -5446,6 +5448,22 @@
         "duplicate_dashboard": {
           "running": "Duplicando dashboard…",
           "done": "Dashboard duplicado"
+        },
+        "read_content_files": {
+          "running": "Leyendo los archivos…",
+          "done": "Archivos leídos"
+        },
+        "plan_content_files": {
+          "running": "Comprobando qué cambiaría…",
+          "done": "Cambios comprobados"
+        },
+        "apply_content_files": {
+          "running": "Aplicando los archivos…",
+          "done": "Archivos aplicados"
+        },
+        "propose_content_changes": {
+          "running": "Enviando la propuesta a git…",
+          "done": "Propuesta enviada"
         },
         "list_templates": {
           "running": "Listando modelos de dashboard…",
@@ -6834,7 +6852,8 @@
       "webhooks": "Webhooks",
       "organization": "Ajustes de la organización",
       "assistant": "Asistente",
-      "operation": "Uso, historial y caché"
+      "operation": "Uso, historial y caché",
+      "code": "Contenido como archivos"
     },
     "requests_one": "{{count}} petición en 30 días",
     "requests_other": "{{count}} peticiones en 30 días",
@@ -6852,7 +6871,9 @@
       "refused": "Rechazadas",
       "failed": "Con fallo"
     },
-    "scopeReadsSQL": "Leer, y consultar con SQL"
+    "scopeReadsSQL": "Leer, y consultar con SQL",
+    "usageCommand": "Comando",
+    "usageCommands": "Por comando de la línea de comandos"
   },
   "exports": {
     "open": "Exportar todas las filas…",
@@ -7172,6 +7193,10 @@
       "customer_person_added": "Dio acceso a alguien de un cliente",
       "customer_person_removed": "Quitó a alguien de un cliente",
       "customer_content_changed": "Cambió de qué cliente es",
+      "content_applied": "Aplicó contenido desde archivos",
+      "content_proposed": "Propuso contenido en git",
+      "repository_changed": "Cambió el repositorio git",
+      "source_replaced": "Reemplazó una conexión en el contenido",
       "customer_databases_changed": "Cambió las bases de los clientes",
       "template_chosen": "Eligió un dashboard como modelo, o dejó de usarlo",
       "template_applied": "Aplicó un modelo a un cliente"
@@ -8616,6 +8641,128 @@
       "date_alone": "La primera o la última fecha tiene que ser toda la fórmula, como en max(fecha)."
     },
     "names": "Campos y métricas"
+  },
+  "contentCode": {
+    "title": "Contenido como código",
+    "subtitle": "Paneles, tarjetas, modelos y el resto de lo que creaste, en archivos de texto. Guárdalos en git, revisa los cambios y llévalos a otra organización.",
+    "exportTitle": "Exportar",
+    "exportHint": "Un archivo por cada cosa. Si nada cambió, los archivos son iguales. No incluyen contraseñas, personas ni permisos.",
+    "download": "Descargar los archivos (.zip)",
+    "importTitle": "Importar",
+    "importHint": "Ves qué cambiaría antes de que se guarde nada.",
+    "pick": "Elegir un .zip",
+    "prune": "Mover a la papelera lo que no está en los archivos",
+    "pruneHint": "Sin esto, lo que solo existe aquí queda como está. Las colecciones y los temas siempre quedan.",
+    "publish": "Publicar los paneles marcados como publicados",
+    "publishHint": "Sin esto, los cambios quedan en los borradores.",
+    "review": "Ver qué cambia",
+    "apply": "Aplicar",
+    "applied": "Aplicado. Creados: {{created}}. Cambiados: {{updated}}. En la papelera: {{removed}}.",
+    "noChanges": "Los archivos tienen exactamente lo que ya está aquí.",
+    "status": {
+      "conflict": "{{count}} con un problema",
+      "removed": "{{count}} a la papelera",
+      "created": "{{count}} nuevos",
+      "updated": "{{count}} cambiados",
+      "unmanaged": "{{count}} solo aquí",
+      "unchanged": "{{count}} iguales"
+    },
+    "does": {
+      "conflict": "Problema",
+      "removed": "A la papelera",
+      "created": "Nuevo",
+      "updated": "Cambia"
+    },
+    "kinds": {
+      "collections": "colección",
+      "themes": "tema",
+      "models": "modelo",
+      "snippets": "fragmento SQL",
+      "glossary": "término del glosario",
+      "timelines": "línea de tiempo",
+      "cards": "tarjeta",
+      "dashboards": "panel"
+    },
+    "parts": {
+      "color": "color",
+      "restricted": "acceso",
+      "look": "aspecto",
+      "sql": "SQL",
+      "definition": "definición",
+      "icon": "icono",
+      "archived": "archivada",
+      "dashboard": "panel",
+      "model": "modelo",
+      "events": "eventos",
+      "kind": "tipo",
+      "spec": "contenido",
+      "theme": "tema",
+      "refresh": "intervalo de actualización",
+      "timelines": "líneas de tiempo",
+      "filters": "filtros",
+      "layout": "disposición",
+      "parent": "colección que la contiene",
+      "official": "oficial"
+    },
+    "reasons": {
+      "review_stale": "Algo cambió desde que miraste. Revisa los cambios de nuevo.",
+      "conflicts": "Algunos archivos tienen un problema. No se guardó nada.",
+      "duplicate_key": "Dos archivos tienen el mismo nombre dentro.",
+      "slug_in_trash": "Está en la papelera. Restáuralo o bórralo, e inténtalo de nuevo.",
+      "theme_unreadable": "Nadie podría leer el texto con estos colores.",
+      "unknown_reference": "Apunta a algo que no existe aquí ni en los archivos: {{field}} {{value}}",
+      "picture_in_file": "Las imágenes no van en los archivos. Ponlas en el panel, en su editor.",
+      "invalid_layout": "Algo en este archivo no está escrito como debería: {{field}}",
+      "no_files": "No hay archivos de contenido ahí.",
+      "access_kept": "Quién ve una colección no cambia por un archivo. Cámbialo en la colección.",
+      "access_opens": "{{file}}: más personas verán esto en el lugar al que lo lleva el archivo.",
+      "too_deep": "Las colecciones llegan a 8 niveles, y nunca dentro de sí mismas.",
+      "nothing_to_propose": "El repositorio ya tiene todo como está aquí.",
+      "unreachable": "El repositorio no respondió. Revisa la dirección.",
+      "refused": "El repositorio rechazó el token.",
+      "not_found": "No hay un repositorio en esta dirección, o el token no lo abre.",
+      "empty": "El repositorio está vacío. Haz allí el primer commit.",
+      "no_branch": "El repositorio no tiene esta rama.",
+      "timeout": "El repositorio tardó demasiado en responder.",
+      "only_on_dashboard": "Esta tarjeta es solo de un dashboard: no va a otro ni tiene colección propia.",
+      "source_private": "Esta tarjeta lee otra que es solo de un dashboard. Lleve esa a la biblioteca.",
+      "source_missing": "El modelo, la tarjeta o la tabla que esta tarjeta lee no está en esta conexión.",
+      "source_cycle": "Esta tarjeta acaba leyendo su propia respuesta.",
+      "other": "El contenido del archivo no es válido: {{message}}"
+    },
+    "invalid": {
+      "url": "Esta dirección no se puede usar. Empieza con https://, no lleva usuario ni contraseña y no es de una red interna.",
+      "folder": "Un archivo de esta carpeta es demasiado grande para ser contenido.",
+      "token": "El token ya no se puede leer. Escríbelo de nuevo.",
+      "branch": "Elige otro nombre para la rama."
+    },
+    "repositoryTitle": "Repositorio git",
+    "repositoryHint": "mad-dash lee una rama y propone cambios en ramas nuevas. Nunca escribe en la rama que lee ni ejecuta nada de lo que hay ahí.",
+    "repositoryFailed": "No se pudo cargar el repositorio.",
+    "reads": "Rama {{branch}}, carpeta {{folder}}",
+    "neverApplied": "Todavía no se aplicó nada de él.",
+    "lastApplied": "Se aplicó {{commit}}, {{at}}",
+    "forget": "Desconectar",
+    "connect": "Conectar",
+    "url": "Dirección del repositorio",
+    "branch": "Rama que se lee",
+    "branchHint": "Normalmente main. Quien aprueba allí decide qué entra.",
+    "folder": "Carpeta",
+    "folderHint": "Vacío para la raíz del repositorio.",
+    "username": "Usuario",
+    "usernameHint": "Solo si tu servicio de git lo pide junto al token.",
+    "token": "Token de acceso",
+    "tokenHint": "Dale acceso solo a este repositorio. Se guarda cifrado y no se vuelve a mostrar.",
+    "tokenKept": "Déjalo vacío para mantener el que está. Otro servidor necesita el suyo.",
+    "pullTitle": "Traer lo que hay en la rama",
+    "proposeTitle": "Proponer lo que hay aquí",
+    "proposeHint": "Va a una rama nueva, para que alguien la revise y la apruebe allí.",
+    "message": "Qué cambió",
+    "propose": "Enviar propuesta",
+    "proposed_one": "{{count}} archivo en la rama {{branch}}",
+    "proposed_other": "{{count}} archivos en la rama {{branch}}",
+    "cliTitle": "Desde la línea de comandos",
+    "cliHint": "Para una automatización, o para un agente que trabaja con los archivos. Usa una clave de API de administrador."
   },
   "templates": {
     "title": "Modelos",

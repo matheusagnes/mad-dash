@@ -37,6 +37,7 @@ var resources = map[string]string{
 	"governance":                            models.ContentResource,
 	"trash":                                 models.ContentResource,
 	"solution-packages":                     models.ContentResource,
+	"content-code":                          models.CodeResource,
 	"dashboards.share":                      models.SharingResource,
 	"dashboards.public-link":                models.SharingResource,
 	"dashboards.integration":                models.SharingResource,
@@ -74,9 +75,9 @@ var resources = map[string]string{
 // asks are the routes that change nothing although their method says so: what they need does
 // not fit in an address. A key that only reads may call them, if its role may.
 var asks = []string{
-	"widgets.preview", "datasets.preview", "datasets.probe", "datasources.query",
+	"widgets.preview", "datasets.preview", "datasets.probe", "datasources.query", "datasources.replacement.plan",
 	"downloads.store", "widgets.exports.store", "dashboards.exports.store",
-	"browse.business-kits.preview", "semantic-code.plan", "goals.spreadsheet", "formulas.check", "widgets.sql", "snippets.write", "solution-packages.inspect", "solution-packages.plan",
+	"browse.business-kits.preview", "semantic-code.plan", "goals.spreadsheet", "formulas.check", "content-code.plan", "content-code.repository.plan", "widgets.sql", "snippets.write", "solution-packages.inspect", "solution-packages.plan",
 }
 
 // ScopeOf is what a key needs to have for a route, by the name and the method of it, or "" when

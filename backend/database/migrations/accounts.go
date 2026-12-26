@@ -167,12 +167,25 @@ func accountTables(ctx context.Context) error {
 			table.ForeignID("api_key_id").Constrained().CascadeOnDelete()
 			table.Date("day")
 			table.String("scope").Length(32)
+			table.String("command").Length(16).Default("")
 			table.BigInteger("requests")
 			table.BigInteger("refused")
 			table.BigInteger("failed")
 
-			table.Unique("api_key_id", "day", "scope")
+			table.Unique("api_key_id", "day", "scope", "command")
 			table.Index("day")
+		}},
+		table{"content_repositories", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("organization_id").Unique().Constrained().CascadeOnDelete()
+			table.Text("url")
+			table.String("branch")
+			table.String("folder").Default("")
+			table.String("username").Default("")
+			table.Text("token").Nullable()
+			table.String("applied_commit").Length(40).Nullable()
+			table.Timestamp("applied_at").Nullable()
+			table.Timestamps()
 		}},
 		table{"webhooks", func(table *schema.Blueprint) {
 			table.ID()
