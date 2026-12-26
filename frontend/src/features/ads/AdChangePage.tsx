@@ -282,15 +282,17 @@ function Decision({
           <RefreshCw aria-hidden className="h-4 w-4" />
           {t('refresh')}
         </Button>
-        <Button
-          variant="ghost"
-          disabled={isBusy}
-          onClick={() =>
-            discard.mutate(change.ulid, { ...failed, onSuccess: () => navigate('/campaigns') })
-          }
-        >
-          {t('discard')}
-        </Button>
+        {change.status === 'draft' && (
+          <Button
+            variant="ghost"
+            disabled={isBusy}
+            onClick={() =>
+              discard.mutate(change.ulid, { ...failed, onSuccess: () => navigate('/campaigns') })
+            }
+          >
+            {t('discard')}
+          </Button>
+        )}
       </div>
       {change.readAt && (
         <p className="text-xs text-muted-foreground">
