@@ -42,7 +42,7 @@ func built(t *testing.T) (directory string, server *httptest.Server) {
 		}
 	}
 	app, err := laravel.New(laravel.Options{
-		Env:      config.NewEnv(map[string]string{"APP_KEY": "base64:" + strings.Repeat("A", 43) + "=", "MD_ALLOWED_SITES": "cdn.example.com"}),
+		Env:      config.NewEnv(map[string]string{"APP_KEY": "base64:" + strings.Repeat("A", 43) + "=", "APP_URL": "http://localhost:8000", "MD_ALLOWED_SITES": "cdn.example.com"}),
 		Services: laravel.BuildServices(services.New),
 		Routes: laravel.Routes{Bare: func(route *routing.Router, _ *config.Config) {
 			route.Fallback(studio.Handler(directory))

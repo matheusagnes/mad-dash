@@ -83,7 +83,7 @@ func TestEachPersonReadsWithTheirRoleOfTheDatabase(t *testing.T) {
 		}
 	}
 	refused(t, l.client.WithToken(people["none"].Token).Get(rendered(card, board)), http.StatusForbidden, "auth.forbidden")
-	l.owner.PutJSON("/api/v1/organizations/members/"+people["sue"].User.ULID+"/attributes", map[string]any{"attributes": map[string]any{"db_role": []string{`postgres"; RESET ROLE; --`}}}).AssertOK()
+	l.owner.PutJSON("/api/v1/organizations/members/"+people["sue"].User.ULID+"/attributes", map[string]any{"attributes": []any{map[string]any{"name": "db_role", "values": []string{`postgres"; RESET ROLE; --`}}}}).AssertOK()
 	if answer := l.client.WithToken(people["sue"].Token).PostJSON("/api/v1/datasources/"+l.source.ULID+"/query", question); answer.Status < 400 {
 		t.Errorf("a role that is not there got %s", answer.Body)
 	}
