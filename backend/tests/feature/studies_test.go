@@ -138,7 +138,7 @@ func TestAStudyIsOnlyOfItsAuthor(t *testing.T) {
 	a.mind.will(planning("One?"))
 	made := a.asks("What?")
 	bia := tests.Join(t, a.client, "bia@example.com", models.Owner, nil)
-	for _, other := range []tests.Person{a.eva, bia} {
+	for i, other := range []tests.Person{a.eva, bia} { // of the same organization, and of another
 		as := a.client.WithToken(other.Token)
 		as.Get(studied + "/" + made.ULID).AssertStatus(http.StatusNotFound)
 		as.Get(studied + "/" + made.ULID + "/file").AssertStatus(http.StatusNotFound)
@@ -147,7 +147,7 @@ func TestAStudyIsOnlyOfItsAuthor(t *testing.T) {
 		as.Delete(studied + "/" + made.ULID).AssertStatus(http.StatusNotFound)
 		lacks(t, as.Get(studied).AssertOK().Body, made.ULID)
 		as.PostJSON(studied, map[string]any{"dashboard": strings.TrimPrefix(a.board, dashboards+"/")}).
-			AssertStatus(map[bool]int{true: http.StatusNotFound, false: http.StatusUnprocessableEntity}[other == bia])
+			AssertStatus([]int{http.StatusUnprocessableEntity, http.StatusNotFound}[i])
 	}
 	leo := a.client.WithToken(tests.Join(t, a.client, "leo@example.com", models.Viewer, &a.ana.Organization).Token)
 	refused(t, leo.PostJSON(studied, map[string]any{"question": "What?"}), http.StatusForbidden, "auth.forbidden")
@@ -294,18 +294,17 @@ func TestTheAssistantMayKeepToWhatIsVerified(t *testing.T) {
 	a.as.PutJSON(assistantSettings, map[string]any{"onlyVerified": true}).AssertOK()
 	contains(t, a.as.Get(assistantSettings).AssertOK().Body, `"onlyVerified":true`)
 	board := strings.TrimPrefix(a.board, dashboards+"/")
+	// What the model is told of a tool, also when it is refused.
 	used := func(tool string, arguments map[string]any) string {
 		t.Helper()
 		a.mind.will(calling(using{"u1", tool, arguments}), saying("Done."))
-		frames, _ := heard(t, says(a.client, a.ana, "Look."))
-		for _, one := range frames {
-			if one.Type == "tool-output-available" {
-				return string(one.Output)
-			}
+		heard(t, says(a.client, a.ana, "Look."))
+		_, gave, ok := strings.Cut(a.mind.last(), `"role":"tool"`)
+		if !ok {
+			t.Fatalf("%s gave nothing: %s", tool, a.mind.last())
 		}
-		t.Fatalf("%s gave nothing: %+v", tool, frames)
 
-		return ""
+		return strings.ReplaceAll(gave, `\"`, `"`)
 	}
 	counts := map[string]map[string]any{
 		"render_widget":  {"widgetUlid": a.widget},
