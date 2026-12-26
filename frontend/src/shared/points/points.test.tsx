@@ -12,7 +12,15 @@ import { backTo, carried, opened, written } from '../table/reading';
 import { addTableTexts } from '../table/texts';
 import { PointedBlock } from './PointedBlock';
 import { PointPath } from './PointPath';
-import { filtersOf, hasMenu, listed, pointOf, pointsOf, type PointsMeta } from './points';
+import {
+  filtersOf,
+  hasMenu,
+  listed,
+  pointOf,
+  pointsOf,
+  type PointsMeta,
+  type Target,
+} from './points';
 import { addPointTexts } from './texts';
 
 const i18n = createInstance();
@@ -44,7 +52,7 @@ const table: TableBlock = {
   ],
   rows: [
     { state: 'SP', revenue: 10, ticket: 5 },
-    { state: null, revenue: 2, ticket: 1 },
+    { state: '', revenue: 2, ticket: 1 },
   ],
   k: [{ '@0': 'SP' }, { '@0': null }],
 };
@@ -97,12 +105,12 @@ describe('the point that was clicked', () => {
       cells: [[1]],
     };
     const three = { ...points, groups: [{}, {}, {}] };
-    const cell = {
+    const cell: Target = {
       kind: 'cell',
       rowPath: ['SP', '∅'],
       colPath: ['2026'],
       measure: 'revenue',
-    } as const;
+    };
     expect(pointOf(pivot, cell, three)?.at).toEqual({
       '@0': 'SP',
       '@1': null,
@@ -258,7 +266,7 @@ describe('the menu', () => {
 
   it('does what the author chose for the card, and for one column', async () => {
     const onNavigate = vi.fn();
-    const block = { ...table, k: [{ '@0': 'SP', state: 'SP' }, { '@0': null }] };
+    const block: TableBlock = { ...table, k: [{ '@0': 'SP', state: 'SP' }, { '@0': null }] };
     const { onFilter, onRead } = show({
       block,
       onNavigate,

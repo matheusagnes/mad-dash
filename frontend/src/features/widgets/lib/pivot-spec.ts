@@ -16,8 +16,7 @@
 import { groupingOf, type Grouping } from './grouping';
 import {
   PIVOT_OPTION_DEFAULTS,
-  type DisplayStyle,
-  type DrillConfig,
+  type WidgetDisplay,
   type PivotOptions,
   type PivotWidgetSpec,
   type PivotAxisFieldSpec,
@@ -87,7 +86,7 @@ export function isPivotRunnable(pivot: PivotDraft): boolean {
  *  The style and the drill are the ones of the shared draft.display. */
 export function pivotDraftSpec(
   pivot: PivotDraft,
-  { style = {}, drill }: { style?: DisplayStyle; drill?: DrillConfig } = {},
+  { style = {}, drill, points }: Partial<WidgetDisplay> = {},
 ): PivotWidgetSpec {
   const hasStyle = Object.values(style).some((choice) => choice !== undefined);
   const params = paramsFromFilterDrafts(pivot.filters);
@@ -107,8 +106,14 @@ export function pivotDraftSpec(
       ...(pivot.calculations.length > 0 ? { calculations: pivot.calculations } : {}),
     },
     ...(params.length > 0 ? { params } : {}),
-    ...(hasStyle || drill !== undefined
-      ? { display: { ...(hasStyle ? { style } : {}), ...(drill !== undefined ? { drill } : {}) } }
+    ...(hasStyle || drill !== undefined || points !== undefined
+      ? {
+          display: {
+            ...(hasStyle ? { style } : {}),
+            ...(drill !== undefined ? { drill } : {}),
+            ...(points !== undefined ? { points } : {}),
+          },
+        }
       : {}),
   };
 }

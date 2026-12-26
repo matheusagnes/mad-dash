@@ -365,6 +365,7 @@ export function PivotBuilderShell() {
               <InteractionsSection
                 kind="pivot"
                 dimensionRefs={[...draft.pivot.rows, ...draft.pivot.cols].map((e) => e.field)}
+                catalog={catalog}
               />
             }
           />

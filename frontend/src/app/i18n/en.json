@@ -3557,7 +3557,8 @@
       "preview": {
         "filter": "Clicking a data point filters the dashboard by {{keys}}.",
         "dashboard": "Clicking a data point opens another dashboard with {{keys}} applied.",
-        "url": "Clicking a data point opens an external URL built from the clicked values."
+        "url": "Clicking a data point opens an external URL built from the clicked values.",
+        "levels": "Each click on a point opens its next level."
       },
       "noDims": "Add at least one dimension to enable drill-down.",
       "emitTitle": "Emitted columns",
@@ -3572,7 +3573,33 @@
       "paramKeyFor": "Target filter key for {{token}}",
       "urlTemplate": "URL template",
       "insertToken": "Insert value token",
-      "newTab": "Open in a new tab"
+      "newTab": "Open in a new tab",
+      "levels": "Go down level by level",
+      "levelsTitle": "Levels",
+      "levelsHint": "The first click opens the first of the list, the next one opens the second. The way back is at the top of the card.",
+      "periodOf": "Period of {{field}}",
+      "moveUp": "Move {{field}} up",
+      "removeField": "Remove {{field}}",
+      "addField": "Add to {{list}}",
+      "chooseField": "Choose a field…",
+      "columnsTitle": "Click on each column",
+      "columnsHint": "A column can lead somewhere else than the rest of the table.",
+      "clickOn": "Click on {{column}}",
+      "asTheCard": "As the card",
+      "pointsHint": "Whoever clicks on a number also finds a menu, when the click does nothing else above.",
+      "byTitle": "Break down by",
+      "byHint": "Without a choice, your team sees the text and date fields of the model.",
+      "recordsTitle": "Fields of the records",
+      "recordsHint": "Columns of the list of records behind a number. Without a choice, your team sees the first ones of the model.",
+      "outsideTitle": "For who sees it by a public link or an embed",
+      "outsideHint": "With nothing marked, the click of these people opens nothing.",
+      "chooseFirst": "Choose the fields above: only those show up for these people.",
+      "opens": {
+        "filter": "Filter the dashboard by the value",
+        "records": "See the records",
+        "by": "Break down by another field",
+        "zoom": "Zoom in time"
+      }
     },
     "inspector": {
       "label": "Configure analysis",

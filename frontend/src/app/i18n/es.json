@@ -3557,7 +3557,8 @@
       "preview": {
         "filter": "Hacer clic en un punto filtra el dashboard por {{keys}}.",
         "dashboard": "Hacer clic en un punto abre otro dashboard con {{keys}} aplicado.",
-        "url": "Hacer clic en un punto abre una URL externa construida con los valores del clic."
+        "url": "Hacer clic en un punto abre una URL externa construida con los valores del clic.",
+        "levels": "Cada clic en un punto abre su próximo nivel."
       },
       "noDims": "Agrega al menos una dimensión para habilitar el drill-down.",
       "emitTitle": "Columnas emitidas",
@@ -3572,7 +3573,33 @@
       "paramKeyFor": "Clave de filtro del destino para {{token}}",
       "urlTemplate": "Plantilla de URL",
       "insertToken": "Insertar token de valor",
-      "newTab": "Abrir en una pestaña nueva"
+      "newTab": "Abrir en una pestaña nueva",
+      "levels": "Bajar nivel por nivel",
+      "levelsTitle": "Niveles",
+      "levelsHint": "El primer clic abre el primero de la lista, el siguiente abre el próximo. El camino de vuelta queda arriba de la tarjeta.",
+      "periodOf": "Período de {{field}}",
+      "moveUp": "Subir {{field}}",
+      "removeField": "Quitar {{field}}",
+      "addField": "Agregar en {{list}}",
+      "chooseField": "Elegir un campo…",
+      "columnsTitle": "Clic en cada columna",
+      "columnsHint": "Una columna puede llevar a otro lugar, distinto del resto de la tabla.",
+      "clickOn": "Clic en {{column}}",
+      "asTheCard": "Como la tarjeta",
+      "pointsHint": "Quien hace clic en un número también encuentra un menú, cuando el clic no tiene otra función arriba.",
+      "byTitle": "Desglosar por",
+      "byHint": "Sin elegir, el equipo ve los campos de texto y de fecha del modelo.",
+      "recordsTitle": "Campos de los registros",
+      "recordsHint": "Columnas de la lista de registros detrás de un número. Sin elegir, el equipo ve los primeros del modelo.",
+      "outsideTitle": "Para quien lo ve por enlace público o incrustado",
+      "outsideHint": "Sin marcar nada, el clic de esas personas no abre nada.",
+      "chooseFirst": "Elija arriba qué campos: solo esos aparecen para esas personas.",
+      "opens": {
+        "filter": "Filtrar el panel por el valor",
+        "records": "Ver los registros",
+        "by": "Desglosar por otro campo",
+        "zoom": "Acercar en el tiempo"
+      }
     },
     "inspector": {
       "label": "Configurar análisis",

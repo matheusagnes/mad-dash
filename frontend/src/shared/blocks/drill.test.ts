@@ -12,7 +12,7 @@ import {
   tableRowHit,
   type DrillMeta,
 } from './drill';
-import type { BarBlock, LineBlock, PivotBlock, TableBlock } from './types';
+import type { BarBlock, Block, LineBlock, PivotBlock, TableBlock } from './types';
 
 const barBlock: BarBlock = {
   type: 'bar',

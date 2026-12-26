@@ -43,6 +43,8 @@ import {
   type BlockType,
   type DisplayStyle,
   type DrillConfig,
+  type PointsConfig,
+  type WidgetDisplay,
   type ModelOrderBy,
   type ModelWidgetSpec,
   type PivotOptions,
@@ -92,7 +94,7 @@ export interface BuilderDraft {
   pivot: PivotDraft;
   /** Drill config rides here for EVERY kind (pivot has no display.type/style
    *  of its own — the spec emitters place it correctly per kind). */
-  display: { type: BlockType; style: DisplayStyle; drill?: DrillConfig };
+  display: WidgetDisplay;
   params: WidgetParam[];
   /** Row limit — SQL spec.limit / model query.limit (top-N shares it). */
   limit: number | null;
@@ -151,6 +153,8 @@ export interface BuilderState {
   patchStyle: (patch: Partial<DisplayStyle>, coalesce?: string) => void;
   /** display.drill (Tier B — never refetches). undefined removes the config. */
   setDrill: (drill: DrillConfig | undefined, coalesce?: string) => void;
+  /** display.points, as setDrill. */
+  setPoints: (points: PointsConfig | undefined) => void;
   setLimit: (limit: number | null) => void;
   setParams: (params: WidgetParam[], coalesce?: string) => void;
   markSaved: (hash: string) => void;
@@ -282,6 +286,18 @@ function withRanges(model: ModelDraft): ModelDraft {
   };
 }
 
+/** Another chart of the same numbers opens the same with a click. */
+function displayAs(type: BlockType, { style, drill, points }: WidgetDisplay): WidgetDisplay {
+  const click = drill && { ...drill };
+  if (type !== 'table') delete click?.columns; // only a table has them
+  return {
+    type,
+    style: { ...vizMeta(type).defaults, ...style },
+    ...(click ? { drill: click } : {}),
+    ...(points ? { points } : {}),
+  };
+}
+
 export const useBuilderStore = create<BuilderState>()((set, get) => ({
   kind: 'sql',
   widgetUlid: null,
@@ -302,6 +318,7 @@ export const useBuilderStore = create<BuilderState>()((set, get) => ({
     if (args.spec && isPivotSpec(args.spec)) {
       draft.pivot = hydratePivotDraft(args.spec, draft.pivot.datasetUlid);
       if (args.spec.display?.drill) draft.display.drill = args.spec.display.drill;
+      if (args.spec.display?.points) draft.display.points = args.spec.display.points;
       draft.display.style = args.spec.display?.style ?? {};
     } else if (args.spec && isModelSpec(args.spec)) {
       const hydrated = hydrateModelDraft(args.spec, draft.model.datasetUlid);
@@ -455,7 +472,7 @@ export const useBuilderStore = create<BuilderState>()((set, get) => ({
       draft.model.goal && type !== 'gauge'
         ? {}
         : {
-            display: { type, style: { ...vizMeta(type).defaults, ...draft.display.style } },
+            display: displayAs(type, draft.display),
             typeLocked: true,
             ...(type === 'histogram' ? { model: withRanges(draft.model) } : {}),
           },
@@ -466,7 +483,7 @@ export const useBuilderStore = create<BuilderState>()((set, get) => ({
     const { draft } = get();
     if (draft.typeLocked || draft.display.type === type) return;
     get().commit((current) => ({
-      display: { type, style: { ...vizMeta(type).defaults, ...current.display.style } },
+      display: displayAs(type, current.display),
     }));
   },
 
@@ -488,6 +505,8 @@ export const useBuilderStore = create<BuilderState>()((set, get) => ({
       },
       coalesce ? { coalesce: `drill.${coalesce}` } : {},
     ),
+
+  setPoints: (points) => get().commit((draft) => ({ display: { ...draft.display, points } })),
 
   setLimit: (limit) => get().commit({ limit }, { coalesce: 'limit' }),
 

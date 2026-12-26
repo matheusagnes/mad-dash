@@ -358,6 +358,8 @@ export function ModelBuilderShell() {
               <InteractionsSection
                 kind="model"
                 dimensionRefs={draft.model.dimensions.map((d) => d.field)}
+                metricRefs={draft.model.metrics.map((m) => m.ref)}
+                catalog={catalog}
               />
             }
           />

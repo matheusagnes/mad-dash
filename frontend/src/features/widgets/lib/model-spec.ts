@@ -14,8 +14,7 @@ import type { Calculation } from './calculations';
 import { groupingOf, type Grouping } from './grouping';
 import type {
   BlockType,
-  DisplayStyle,
-  DrillConfig,
+  WidgetDisplay,
   FieldFilterSpec,
   ModelFilterOp,
   ModelFilterSpec,
@@ -153,7 +152,7 @@ export function paramsFromFilterDrafts(filters: ModelFilterDraft[]): WidgetParam
 /** The canonical kind=model spec derived from the draft pieces. */
 export function modelDraftSpec(
   model: ModelDraft,
-  display: { type: BlockType; style: DisplayStyle; drill?: DrillConfig },
+  display: WidgetDisplay,
   limit: number | null,
 ): ModelWidgetSpec {
   const declaredRefs = new Set([
@@ -190,6 +189,7 @@ export function modelDraftSpec(
         ...(Object.keys(labels).length > 0 ? { labels } : {}),
       },
       ...(display.drill !== undefined ? { drill: display.drill } : {}),
+      ...(display.points !== undefined ? { points: display.points } : {}),
     },
   };
 }
@@ -231,7 +231,7 @@ export function hydrateFilterDraft(filter: ModelFilterSpec): ModelFilterDraft {
 
 export interface HydratedModelDraft {
   model: ModelDraft;
-  display: { type: BlockType; style: DisplayStyle; drill?: DrillConfig };
+  display: WidgetDisplay;
   limit: number | null;
   params: WidgetParam[];
 }
@@ -276,6 +276,7 @@ export function hydrateModelDraft(
       type: display.type,
       style,
       ...(display.drill !== undefined ? { drill: display.drill } : {}),
+      ...(display.points !== undefined ? { points: display.points } : {}),
     },
     limit: query.limit ?? null,
     params: spec.params ?? [],
