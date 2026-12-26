@@ -144,14 +144,14 @@ func TestWhoTakesCareOfAGroup(t *testing.T) {
 	contains(t, eva.PutJSON(members, without).AssertStatus(http.StatusUnprocessableEntity).Body, "group_restricts")
 	owner.PutJSON(members, without).AssertOK()
 
-	contains(t, owner.Get("/api/v1/audit?action=group_changed").AssertOK().Body, `"managers":2`)
+	contains(t, owner.Get(trail+"?action=group_changed").AssertOK().Body, `"managers":2`)
 }
 
 func TestWhoDescribesTheTablesOfOneConnection(t *testing.T) {
 	w := tell(t, nil)
 	owner, eva := w.client.WithToken(w.ana.Token), w.client.WithToken(w.eva.Token)
 	url := "/api/v1/metadata/datasources/" + w.source.ULID
-	named := map[string]any{"tableName": "orders", "displayName": "Sales"}
+	named := map[string]any{"table": "orders", "attributes": map[string]any{"description": "What was sold"}}
 	refused(t, eva.PutJSON(url, named), http.StatusForbidden, "auth.forbidden")
 	owner.PutJSON("/api/v1/datasources/"+w.source.ULID+"/access", map[string]any{
 		"restricted": false, "userIds": []string{w.eva.User.ULID}, "userPermissions": map[string]string{w.eva.User.ULID: "manage"},
@@ -217,7 +217,7 @@ func TestWhoMonitorsSeesNoNameOfWhatIsHiddenFromThem(t *testing.T) {
 	owner.Get(w.board).AssertOK()
 	folder := ulidOf(t, owner.PostJSON("/api/v1/collections", map[string]any{"name": "Board of directors"}).AssertStatus(http.StatusCreated).Body)
 	board := strings.TrimPrefix(w.board, dashboards+"/")
-	addresses := []string{center + "runs", center + "scheduled", center + "deliveries", center + "content?problem=unused", "/api/v1/usage/summary", "/api/v1/query-runs/stats"}
+	addresses := []string{center + "runs", center + "scheduled", center + "deliveries", center + "content?problem=broken", "/api/v1/collections/unused", "/api/v1/usage/summary", "/api/v1/query-runs/stats"}
 	w.run()
 	seen := false
 	for _, address := range addresses {

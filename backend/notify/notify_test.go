@@ -107,7 +107,7 @@ func alert(t *testing.T) notify.Message {
 func TestSlackGetsWhatPHPSentIt(t *testing.T) {
 	client, slack := tests.New(t, nil), receive(t, "ok", 200)
 	sender := notify.NewSender(&network.Guard{}, settings)
-	if result := sender.Check(client.Context(), channel(notify.Slack, slack.URL), check); !result.OK || result.Attempts != 1 || result.Error != nil {
+	if result := sender.Check(within(client), channel(notify.Slack, slack.URL), check); !result.OK || result.Attempts != 1 || result.Error != nil {
 		t.Fatalf("got %+v", result)
 	}
 
@@ -138,7 +138,7 @@ func TestSlackGetsWhatPHPSentIt(t *testing.T) {
 
 func TestSlackDoesNotReadANameAsACommand(t *testing.T) {
 	client, slack := tests.New(t, nil), receive(t, "ok", 200)
-	ctx := lang.WithLocale(client.Context(), "pt_BR")
+	ctx := lang.WithLocale(within(client), "pt_BR")
 	sender := notify.NewSender(&network.Guard{}, settings)
 	message := alert(t)
 	message.Title += strings.Repeat("&", 400)
@@ -166,7 +166,7 @@ func TestAWebhookCanTrustWhatItGets(t *testing.T) {
 	client, webhook := tests.New(t, nil), receive(t, "secret of the inside", 500, 429, 204)
 	sender := notify.NewSender(&network.Guard{}, settings)
 	target := channel(notify.Webhook, webhook.URL)
-	if result := sender.Send(client.Context(), target, alert(t)); !result.OK || result.Attempts != 3 {
+	if result := sender.Send(within(client), target, alert(t)); !result.OK || result.Attempts != 3 {
 		t.Fatalf("got %+v", result)
 	}
 
@@ -256,7 +256,7 @@ func TestWhatFailsIsToldWithoutTheAddress(t *testing.T) {
 			if name == "too slow" { // the others would be too slow too, in a busy machine
 				settings.Timeout = 50 * time.Millisecond
 			}
-			result := notify.NewSender(&network.Guard{BlockPrivate: c.block}, settings).Send(client.Context(), channel(c.kind, url), check)
+			result := notify.NewSender(&network.Guard{BlockPrivate: c.block}, settings).Send(within(client), channel(c.kind, url), check)
 			if result.OK || result.Error == nil || *result.Error != c.want || result.Attempts != c.attempts {
 				t.Errorf("got %+v %q", result, *result.Error)
 			}
@@ -273,7 +273,7 @@ func TestWhatFailsIsToldWithoutTheAddress(t *testing.T) {
 
 func TestARedirectIsNotFollowed(t *testing.T) {
 	client, webhook := tests.New(t, nil), receive(t, "", http.StatusFound)
-	result := notify.NewSender(&network.Guard{}, settings).Send(client.Context(), channel(notify.Webhook, webhook.URL), check)
+	result := notify.NewSender(&network.Guard{}, settings).Send(within(client), channel(notify.Webhook, webhook.URL), check)
 	// PHP went where it was told, with the body.
 	if result.OK || *result.Error != "HTTP 302" || len(webhook.bodies) != 1 {
 		t.Errorf("got %+v after %d requests", result, len(webhook.bodies))
@@ -285,10 +285,10 @@ func TestAChannelThatIsOff(t *testing.T) {
 	sender := notify.NewSender(&network.Guard{}, settings)
 	off := channel(notify.Slack, slack.URL)
 	off.Enabled = false
-	if result := sender.Send(client.Context(), off, check); !result.Skipped || result.OK || result.Attempts != 0 || len(slack.bodies) != 0 {
+	if result := sender.Send(within(client), off, check); !result.Skipped || result.OK || result.Attempts != 0 || len(slack.bodies) != 0 {
 		t.Errorf("got %+v", result)
 	}
-	if result := sender.Check(client.Context(), off, check); !result.OK {
+	if result := sender.Check(within(client), off, check); !result.OK {
 		t.Errorf("got %+v", result)
 	}
 }
@@ -311,7 +311,7 @@ func TestADigest(t *testing.T) {
 	}
 	sender := notify.NewSender(&network.Guard{}, settings)
 	for _, target := range []notify.Channel{channel(notify.Slack, slack.URL), channel(notify.Webhook, webhook.URL)} {
-		if result := sender.Send(client.Context(), target, message); !result.OK {
+		if result := sender.Send(within(client), target, message); !result.OK {
 			t.Fatalf("got %+v", result)
 		}
 	}
