@@ -29,10 +29,14 @@ function Chart({ values, name }: { values: Values; name: string }) {
     return values.fetchStatus === 'idle' ? (
       <p className="text-sm text-muted-foreground">{t('noView')}</p>
     ) : (
-      <Skeleton className="h-64 w-full" />
+      <Skeleton className="h-24 w-full" />
     );
   const { block } = values.data;
-  return <BlockRenderer block={joined([block], [name]) ?? block} />;
+  return (
+    <div className={`cell-block md-blocks min-w-0 ${block.type === 'kpis' ? '' : 'h-72'}`}>
+      <BlockRenderer block={joined([block], [name]) ?? block} />
+    </div>
+  );
 }
 
 export function MetricExplorer({ metrics }: { metrics: Metric[] }) {
@@ -75,7 +79,7 @@ export function MetricExplorer({ metrics }: { metrics: Metric[] }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-end gap-3">
+      <div className="flex flex-wrap items-start gap-3">
         <label className="flex flex-col gap-1 text-xs font-medium">
           {t('view.by')}
           <NativeSelect
@@ -115,7 +119,7 @@ export function MetricExplorer({ metrics }: { metrics: Metric[] }) {
           />
         </div>
         {canJoin && (
-          <label className="flex h-9 items-center gap-2 text-sm">
+          <label className="flex h-9 items-center gap-2 text-sm sm:mt-5">
             <Checkbox
               checked={isTogether}
               onCheckedChange={(checked) => setIsTogether(checked === true)}
@@ -130,14 +134,10 @@ export function MetricExplorer({ metrics }: { metrics: Metric[] }) {
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {metrics.map((metric, index) => (
-          <section
-            key={idOf(metric)}
-            aria-label={metric.label}
-            className="min-w-0 rounded-lg border border-border p-4"
-          >
+          <section key={idOf(metric)} aria-label={metric.label} className="min-w-0">
             <Chart values={totals[index]} name={metric.label} />
             {metrics.length > 1 && (
-              <p className="mt-1 break-words text-xs text-muted-foreground">
+              <p className="break-words px-3 text-xs text-muted-foreground">
                 {metric.dataset.name}
               </p>
             )}
@@ -147,7 +147,9 @@ export function MetricExplorer({ metrics }: { metrics: Metric[] }) {
 
       {one ? (
         <section aria-label={t('compare.title')} className="rounded-lg border border-border p-4">
-          <BlockRenderer block={one} />
+          <div className="cell-block md-blocks h-80 min-w-0">
+            <BlockRenderer block={one} />
+          </div>
         </section>
       ) : (
         <div className={metrics.length > 1 ? 'grid gap-4 lg:grid-cols-2' : 'grid gap-4'}>
