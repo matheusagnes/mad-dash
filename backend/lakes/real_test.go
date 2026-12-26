@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -134,16 +135,25 @@ func (p *place) show(table models.LakeTableSummary) models.LakeTableSummary {
 // query asks the engine, as the lake will be read.
 func (p *place) query(sql string) string {
 	p.t.Helper()
+	answer, err := p.ask(sql)
+	if err != nil {
+		p.t.Fatal(err)
+	}
+
+	return answer
+}
+
+func (p *place) ask(sql string) (string, error) {
 	client := &http.Client{Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 		return new(net.Dialer).DialContext(ctx, "unix", filepath.Join(os.Getenv("MD_TEST_LAKE"), "engine.sock"))
 	}}}
 	body, err := json.Marshal(map[string]any{"sql": sql, "params": []any{}, "limit": 1000})
 	if err != nil {
-		p.t.Fatal(err)
+		return "", err
 	}
 	response, err := client.Post("http://lake/lakes/"+p.ana.Organization.ULID+"/query", "application/json", bytes.NewReader(body))
 	if err != nil {
-		p.t.Fatal(err)
+		return "", err
 	}
 	defer response.Body.Close()
 	var answer struct {
@@ -151,10 +161,10 @@ func (p *place) query(sql string) string {
 		Message string             `json:"message"`
 	}
 	if err := json.UnmarshalRead(response.Body, &answer); err != nil {
-		p.t.Fatal(err)
+		return "", err
 	}
 	if response.StatusCode != http.StatusOK {
-		return "refused: " + answer.Message
+		return "refused: " + answer.Message, nil
 	}
 	var lines []string
 	for _, row := range answer.Rows {
@@ -165,7 +175,7 @@ func (p *place) query(sql string) string {
 				cells[i] = "<nil>"
 			case '"':
 				if err := json.Unmarshal(cell, &cells[i]); err != nil {
-					p.t.Fatal(err)
+					return "", err
 				}
 			default:
 				cells[i] = string(cell) // a number with all of its digits
@@ -174,7 +184,7 @@ func (p *place) query(sql string) string {
 		lines = append(lines, strings.Join(cells, "|"))
 	}
 
-	return strings.Join(lines, "\n")
+	return strings.Join(lines, "\n"), nil
 }
 
 func (p *place) copy(table models.LakeTableSummary, body map[string]any) models.LakeTableSummary {
@@ -371,7 +381,7 @@ func TestKillingAnythingLosesAndRepeatsNothing(t *testing.T) {
 	}
 	for _, d := range databases(t) {
 		t.Run(d.name, func(t *testing.T) {
-			d.grow(t, "lake_many", rows)
+			d.grow(t, "lake_many", 1000)
 			root := os.Getenv("MD_TEST_LAKE")
 			settings := map[string]string{
 				"DATABASE_URL": "sqlite:" + filepath.Join(t.TempDir(), "app.sqlite"), "QUEUE_CONNECTION": "database", "WORKFLOW_STORE": "database",
@@ -393,7 +403,7 @@ func TestKillingAnythingLosesAndRepeatsNothing(t *testing.T) {
 				t.Fatalf("%v\n%s", err, log)
 			}
 			p := settle(t, d, settings)
-			p.make("lake_many", map[string]any{"mode": "changed", "changedColumn": "updated_at"})
+			table := p.make("lake_many", nil)
 
 			most := int64(0)
 			kills := map[string]int{}
@@ -422,6 +432,34 @@ func TestKillingAnythingLosesAndRepeatsNothing(t *testing.T) {
 					time.Sleep(20 * time.Millisecond)
 				}
 			}
+			published := func(run *models.LakeRun) bool {
+				if run.Status == models.LakeFailed {
+					t.Fatalf("it failed: %s\n%s", *run.Error, log)
+				}
+
+				return run.Status == models.LakePublished
+			}
+			work(published)
+			before := p.query(sums + "lake_many")
+			d.grow(t, "lake_many", rows)
+			after := d.sums(t, "lake_many")
+			p.as().PostJSON(tables+"/"+table.ULID+"/runs", nil).AssertOK()
+
+			// Somebody looks all the time, and only sees one version or the other.
+			seen, stop, looking := map[string]int{}, make(chan struct{}), sync.WaitGroup{}
+			looking.Go(func() {
+				for {
+					select {
+					case <-stop:
+						return
+					case <-time.After(50 * time.Millisecond):
+					}
+					// While the engine is dead nobody answers, or the one that starts says so.
+					if got, err := p.ask(sums + "lake_many"); err == nil && !strings.HasPrefix(got, "refused: The engine") {
+						seen[got]++
+					}
+				}
+			})
 			// What a killed worker had is taken again after a minute.
 			for _, at := range []int64{0, int64(rows / 10), int64(rows / 2)} {
 				work(func(run *models.LakeRun) bool { return run.Status == models.LakeReading && run.RowsRead >= at })
@@ -444,15 +482,20 @@ func TestKillingAnythingLosesAndRepeatsNothing(t *testing.T) {
 			if err := command("workflow:recover").Run(); err != nil {
 				t.Fatalf("%v\n%s", err, log)
 			}
-			work(func(run *models.LakeRun) bool {
-				if run.Status == models.LakeFailed {
-					t.Fatalf("it failed: %s\n%s", *run.Error, log)
+			work(published)
+			if got := p.query(sums + "lake_many"); got != after {
+				t.Errorf("got %s, and not %s", got, after)
+			}
+			close(stop)
+			looking.Wait()
+			t.Logf("whoever looked saw the old version %d times", seen[before])
+			for got, times := range seen {
+				if got != before && got != after {
+					t.Errorf("%d times it was neither the old version nor the new one: %s", times, got)
 				}
-
-				return run.Status == models.LakePublished
-			})
-			if got, want := p.query(sums+"lake_many"), d.sums(t, "lake_many"); got != want {
-				t.Errorf("got %s, and not %s", got, want)
+			}
+			if seen[before] == 0 {
+				t.Error("nobody saw the old version, so this proves nothing")
 			}
 			if left, _ := filepath.Glob(filepath.Join(root, p.ana.Organization.ULID, "arrivals", "*", "*")); len(left) > 0 {
 				t.Errorf("there are files left: %v", left)
