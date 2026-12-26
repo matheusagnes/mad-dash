@@ -41,8 +41,11 @@ func Sent(ctx context.Context, written jsontext.Value, locale string) ([]byte, e
 		return nil, nil
 	}
 
-	return picture(ctx, sent{text: written}, nil, locale)
+	return picture(ctx, Written(written), nil, locale)
 }
+
+// Written is a block as it was sent to somebody, to draw it again.
+func Written(text jsontext.Value) block.Block { return sent{text: text} }
 
 type sent struct {
 	block.Header

@@ -135,6 +135,7 @@ const (
 	Trail      = "audit"
 	Theme      = "theme"
 	Home       = "organization"
+	Study      = "study"
 )
 
 func OfDashboard(d *models.Dashboard) Subject   { return Subject{Dashboard, d.ULID, d.Name} }

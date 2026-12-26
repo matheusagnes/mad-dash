@@ -8,9 +8,10 @@ import (
 	"app/metrics"
 	"app/passwords"
 	"app/schemas"
+	"app/studies"
 )
 
 var All = []any{
-	deliveries.CheckAlert{}, deliveries.SendSubscription{}, boards.WarmDashboard{}, exports.Write{},
+	deliveries.CheckAlert{}, deliveries.SendSubscription{}, boards.WarmDashboard{}, exports.Write{}, studies.Work{},
 	schemas.Sync{}, metrics.Beat{}, passwords.SendLink{},
 }
