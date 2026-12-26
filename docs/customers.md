@@ -91,7 +91,7 @@ The names, the [data access rules](studio-row-security.md) and the SQL are the o
 Just before the query runs, the connection changes to the one of the customer. The answers that are kept, the
 history, the limits and the pool are the ones of that connection, so two customers never share an answer.
 [Copies and rollups](caching.md) are made of the base, and never answer for a customer.
-The [goals](goals.md) are of the rows of the base too, so they are not on a card with the numbers of a customer.
+The [goals](goals.md#a-goal-for-each-one) are of the rows of the base too, so a card with the numbers of a customer only has a goal that was written for that customer.
 
 Whose database it is comes from who asks, and never from something that the browser may choose for
 itself:
