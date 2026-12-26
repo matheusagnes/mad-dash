@@ -87,6 +87,21 @@ func (c *SsoConnection) Usable() bool {
 	return c.Enabled && value(c.IDPEntityID) != "" && value(c.IDPSSOURL) != "" && len(c.Certificates()) > 0
 }
 
+// Farewell is where to send the browser of somebody who left here, so that the provider ends
+// their session too. It is empty when the provider has no such address, or when this server has
+// no key to sign with, which providers ask for.
+func (c *SsoConnection) Farewell(ctx context.Context, server string, subject saml.Subject, now time.Time) (string, error) {
+	if !c.Usable() || value(c.IDPSLOURL) == "" || c.SPPrivateKey == nil {
+		return "", nil
+	}
+	trust, err := c.Trust(ctx, server)
+	if err != nil {
+		return "", err
+	}
+
+	return saml.NewLogout(trust.EntityID, value(c.IDPSLOURL), subject, now).Address(trust.Key)
+}
+
 func value(text *string) string {
 	if text == nil {
 		return ""
@@ -114,7 +129,7 @@ func (c *SsoConnection) Certificates() []*x509.Certificate {
 func (c *SsoConnection) Trust(ctx context.Context, server string) (saml.Trust, error) {
 	ours := c.Addresses(server)
 	trust := saml.Trust{
-		EntityID: ours.EntityID, ACS: ours.ACS, Issuer: value(c.IDPEntityID), Certificates: c.Certificates(),
+		EntityID: ours.EntityID, ACS: ours.ACS, Logout: ours.Logout, Issuer: value(c.IDPEntityID), Certificates: c.Certificates(),
 		NameIDFormat: strings.TrimSpace(c.NameIDFormat), SignedResponse: c.WantResponseSigned, Skew: c.ClockSkew(),
 	}
 	if c.SPPrivateKey == nil {
@@ -180,12 +195,13 @@ type Addresses struct {
 	ACS      string `json:"acsUrl"`
 	Metadata string `json:"metadataUrl"`
 	Login    string `json:"loginUrl"`
+	Logout   string `json:"logoutUrl"`
 }
 
 func (c *SsoConnection) Addresses(server string) Addresses {
 	root := server + "/api/v1/auth/saml/" + c.ULID
 
-	return Addresses{EntityID: root + "/metadata", ACS: root + "/acs", Metadata: root + "/metadata", Login: root + "/login"}
+	return Addresses{EntityID: root + "/metadata", ACS: root + "/acs", Metadata: root + "/metadata", Login: root + "/login", Logout: root + "/logout"}
 }
 
 // CertificateSummary tells which key is trusted.

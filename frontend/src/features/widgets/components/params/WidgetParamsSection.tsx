@@ -15,10 +15,22 @@ import { useBuilderStore } from '../../builder-store';
 import { extractPlaceholders, paramDiff, paramNames, suggestedParams } from '../../lib/sql-params';
 import { PARAM_KINDS, PARAM_TYPES, type ParamType, type WidgetParam } from '../../types';
 import { LinesInput, ParamUse, retyped } from './ParamUse';
+import { TableOptions } from './TableOptions';
 
 export interface ParamsServerError {
   missing: string[];
   undeclared: string[];
+}
+
+/** A table is always chosen from a list, and compares nothing. */
+function asType(type: ParamType, before: WidgetParam): Partial<WidgetParam> {
+  if (type === 'table') {
+    return { ...retyped('string'), type, kind: 'select', options: [], column: undefined };
+  }
+  return {
+    ...retyped(type),
+    ...(before.type === 'table' ? { kind: 'search', options: undefined } : {}),
+  };
 }
 
 export function WidgetParamsSection({
@@ -31,11 +43,15 @@ export function WidgetParamsSection({
   const { t } = useTranslation('builder');
   const store = useBuilderStore();
   const params = useBuilderStore((s) => s.draft.params);
-  const sqlText = useBuilderStore((s) => s.draft.sql.text);
+  const { text, reads } = useBuilderStore((s) => s.draft.sql);
+  const dataSourceUlid = useBuilderStore((s) => s.draft.dataSourceUlid);
 
-  const placeholders = extractPlaceholders(sqlText, engine);
+  const read = new Set(reads.map(({ name }) => name));
+  const placeholders = extractPlaceholders(text, engine).filter((name) => !read.has(name));
   const diff = paramDiff(placeholders, params);
-  const undeclared = [...new Set([...diff.undeclared, ...(serverError?.undeclared ?? [])])];
+  const undeclared = [...new Set([...diff.undeclared, ...(serverError?.undeclared ?? [])])].filter(
+    (name) => !read.has(name),
+  );
   const missing = new Set([...diff.missing, ...(serverError?.missing ?? [])]);
 
   const updateParam = (index: number, patch: Partial<WidgetParam>, coalesce?: string) => {
@@ -109,6 +125,7 @@ export function WidgetParamsSection({
             <div className="grid grid-cols-2 gap-2">
               <Select
                 value={param.kind ?? 'search'}
+                disabled={param.type === 'table'}
                 onValueChange={(kind) => updateParam(index, { kind: kind as WidgetParam['kind'] })}
               >
                 <SelectTrigger aria-label={t('params.kind')}>
@@ -124,7 +141,7 @@ export function WidgetParamsSection({
               </Select>
               <Select
                 value={param.type ?? 'string'}
-                onValueChange={(type) => updateParam(index, retyped(type as ParamType))}
+                onValueChange={(type) => updateParam(index, asType(type as ParamType, param))}
               >
                 <SelectTrigger aria-label={t('params.type')}>
                   <SelectValue />
@@ -138,7 +155,7 @@ export function WidgetParamsSection({
                 </SelectContent>
               </Select>
             </div>
-            {param.kind === 'select' && (
+            {param.kind === 'select' && param.type !== 'table' && (
               <LinesInput
                 label={t('params.options')}
                 value={param.options ?? []}
@@ -146,11 +163,19 @@ export function WidgetParamsSection({
                 onBlur={() => store.endCoalesce()}
               />
             )}
-            <ParamUse
-              param={param}
-              onChange={(patch, typing) => updateParam(index, patch, typing)}
-              onBlur={() => store.endCoalesce()}
-            />
+            {param.type === 'table' ? (
+              <TableOptions
+                param={param}
+                dataSourceUlid={dataSourceUlid}
+                onChange={(patch) => updateParam(index, patch)}
+              />
+            ) : (
+              <ParamUse
+                param={{ ...param, type: param.type }}
+                onChange={(patch, typing) => updateParam(index, patch, typing)}
+                onBlur={() => store.endCoalesce()}
+              />
+            )}
           </div>
         );
       })}

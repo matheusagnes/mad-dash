@@ -17,9 +17,11 @@ import { SUPPORTED_LOCALES } from '@/app/i18n';
 import { useCurrentRole } from '@/features/organizations/queries';
 import { ApiError } from '@/lib/http';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
+import type { Formats } from '@/shared/formats';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { toast } from '@/shared/ui/sonner';
 import { useCurrentOrganization, useUpdateOrganization } from '../queries';
+import { FormatsEditor } from './FormatsEditor';
 import { HomePageSelect } from './HomePageSelect';
 import { PaletteEditor } from './PaletteEditor';
 import { TimezoneSelect } from './TimezoneSelect';
@@ -30,7 +32,8 @@ const UNSET = '__unset';
 export function OrganizationPanel() {
   const { t } = useTranslation('settings');
   const { t: tErrors } = useTranslation('errors');
-  const { isAdmin } = useCurrentRole();
+  const { can } = useCurrentRole();
+  const allowed = can('settings');
   const organization = useCurrentOrganization();
   const update = useUpdateOrganization();
 
@@ -89,6 +92,12 @@ export function OrganizationPanel() {
       },
     );
 
+  const saveFormats = (formats: Formats) =>
+    update.mutate(
+      { formats },
+      { onSuccess: () => toast.success(t('organization.formats.saved')), onError: failed },
+    );
+
   const errorMessage = update.error
     ? update.error instanceof ApiError
       ? tErrors(update.error.code, { defaultValue: tErrors('http.unexpected') })
@@ -124,7 +133,7 @@ export function OrganizationPanel() {
           </p>
         )}
 
-        {isAdmin ? (
+        {allowed ? (
           <TimezoneSelect
             value={timezone}
             disabled={organization.isPending || update.isPending}
@@ -172,7 +181,7 @@ export function OrganizationPanel() {
           </p>
         )}
 
-        {isAdmin ? (
+        {allowed ? (
           <Select
             value={locale ?? UNSET}
             disabled={organization.isPending || update.isPending}
@@ -201,7 +210,15 @@ export function OrganizationPanel() {
         </ul>
       </div>
 
-      {isAdmin && <HomePageSelect />}
+      {organization.data && (
+        <FormatsEditor
+          formats={organization.data.formats ?? {}}
+          disabled={!allowed || update.isPending}
+          isReadOnly={!allowed}
+          onChange={saveFormats}
+        />
+      )}
+      {allowed && <HomePageSelect />}
 
       <div className="flex flex-col gap-3 rounded-lg border border-border p-4">
         <div>
@@ -210,7 +227,7 @@ export function OrganizationPanel() {
         </div>
         {organization.isPending ? (
           <Skeleton className="h-10 w-full" />
-        ) : isAdmin ? (
+        ) : allowed ? (
           <PaletteEditor
             key={palette.join()}
             palette={palette}

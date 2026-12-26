@@ -7,12 +7,12 @@ import (
 	"slices"
 	"time"
 
-	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"golang.org/x/sync/errgroup"
 
 	"app/api"
 	"app/content"
+	"app/customers"
 	"app/engine/block"
 	"app/engine/calculation"
 	"app/engine/dashboard"
@@ -20,6 +20,7 @@ import (
 	"app/engine/insight"
 	"app/engine/model"
 	"app/engine/ordered"
+	"app/engine/period"
 	"app/engine/pivot"
 	"app/engine/result"
 	"app/engine/rollup"
@@ -88,12 +89,12 @@ func read(ctx context.Context, w *models.Widget) (*Card, error) {
 
 // Try is a widget that nobody saved yet.
 func Try(ctx context.Context, kind string, written any, dataset *models.Dataset, source *models.DataSource) (*Card, error) {
-	return compose(ctx, &models.Widget{}, kind, written, dataset, source)
+	return compose(ctx, &models.Widget{}, kind, written, dataset, source, nil)
 }
 
 // compose is a card with a spec that somebody sent, after checking that it can be asked to the
 // database.
-func compose(ctx context.Context, w *models.Widget, kind string, written any, dataset *models.Dataset, source *models.DataSource) (*Card, error) {
+func compose(ctx context.Context, w *models.Widget, kind string, written any, dataset *models.Dataset, source *models.DataSource, unsaved Unsaved) (*Card, error) {
 	card := &Card{Widget: w, Kind: widget.Kind(kind), Name: w.Name, Dataset: dataset, Source: source}
 	var err error
 	if dataset != nil {
@@ -113,7 +114,7 @@ func compose(ctx context.Context, w *models.Widget, kind string, written any, da
 		if err != nil {
 			return nil, err
 		}
-		if err := card.feed(ctx, may); err != nil {
+		if err := card.feed(ctx, may, unsaved); err != nil {
 			return nil, err
 		}
 	}
@@ -145,7 +146,7 @@ func (c *Card) open(spec string, find finder) error {
 		return err
 	}
 	// Only its fields matter until somebody asks, and no day changes them.
-	c.Model, err = c.view(time.Unix(0, 0), func(m *sqlgen.Model) *sqlgen.Model { return m })
+	c.Model, err = c.view(period.Day{Time: time.Unix(0, 0)}, func(m *sqlgen.Model) *sqlgen.Model { return m })
 
 	return err
 }
@@ -322,13 +323,14 @@ type drawer struct {
 	applied  *dashboard.Applied
 	values   map[string]any // of the parameters of the widget, and of the SQL of its model
 	options  sqlgen.Options // but for the rows, which depend on who answers
-	today    time.Time
+	today    period.Day
 	emit     []widget.Emit
 	drill    *widget.Drill
 	table    *table // when it is read as one
 	own      bool   // the model has something that is only in the question, so no copy of it answers
 	notices  []block.Notice
 	everyRow bool // whether the reader may see all the rows
+	scope    *sqlgen.RowScope
 	goals    map[string]*goal
 
 	// These are about the clicks of the reader: what the next one opens, or nil while nobody
@@ -344,6 +346,10 @@ type drawer struct {
 // Draw asks the data source and draws the answer. A preview shows few rows and is never
 // kept.
 func (c *Card) Draw(ctx context.Context, request *Request) (*Drawing, error) {
+	ctx, err := c.reading(ctx, request.Dashboard)
+	if err != nil {
+		return nil, err
+	}
 	d, err := c.drawer(ctx, request)
 	if err != nil {
 		return nil, err
@@ -362,6 +368,9 @@ func (c *Card) Draw(ctx context.Context, request *Request) (*Drawing, error) {
 	default:
 		drawing, err = d.sql(ctx)
 	}
+	if err == nil {
+		err = d.mix(ctx, drawing)
+	}
 	if err == nil && d.table != nil {
 		err = d.finish(ctx, drawing)
 	}
@@ -377,6 +386,30 @@ func (c *Card) Draw(ctx context.Context, request *Request) (*Drawing, error) {
 	}
 
 	return drawing, err
+}
+
+// Reads is the data source that answers to whoever reads the card on a dashboard, or by itself
+// with nil.
+func (c *Card) Reads(ctx context.Context, board *models.Dashboard) (*models.DataSource, error) {
+	ctx, err := c.reading(ctx, board)
+	if err != nil {
+		return nil, err
+	}
+
+	return sources.Answering(ctx, c.Source)
+}
+
+// reading is the context to ask the data source in, which may be another one for each customer.
+func (c *Card) reading(ctx context.Context, board *models.Dashboard) (context.Context, error) {
+	places := []*int64{c.Widget.CollectionID}
+	if board != nil {
+		places = []*int64{board.CollectionID, c.Widget.CollectionID}
+	}
+	if c.Dataset != nil {
+		places = append(places, c.Dataset.CollectionID)
+	}
+
+	return customers.ReadAs(ctx, c.Source, places...)
 }
 
 func (c *Card) drawer(ctx context.Context, request *Request) (*drawer, error) {
@@ -405,21 +438,22 @@ func (c *Card) drawer(ctx context.Context, request *Request) (*drawer, error) {
 		d.origin.DashboardID = &request.Dashboard.ID
 	}
 	if request.Origin != "preview" {
-		d.keep.Fresh = request.Fresh
-		if d.keep.For, err = age(ctx, c.Spec.Display, request.Dashboard, c.Source); err != nil {
+		if d.keep, err = keepFor(ctx, c.Spec.Display, request.Dashboard, c.Source); err != nil {
 			return nil, err
 		}
+		d.keep.Fresh = request.Fresh
 	}
 
-	d.options.Now = date.Now(ctx)
-	if chosen := tenant.Organization(ctx).Timezone; chosen != nil {
-		d.options.Timezone = *chosen
-	}
+	clock := sources.Clock(ctx)
+	d.options.Now, d.options.Timezone, d.options.Week = clock.Now, clock.Timezone, clock.Week
 	if c.Kind == widget.SQL {
 		if request.Table != nil && request.Table.Path != nil {
 			return nil, noPoint()
 		}
 
+		if err := c.cite(d.values, d.today); err != nil {
+			return nil, err
+		}
 		if err := d.period(ctx); err != nil {
 			return nil, err
 		}
@@ -441,6 +475,9 @@ func (c *Card) drawer(ctx context.Context, request *Request) (*drawer, error) {
 	if err := d.period(ctx); err != nil {
 		return nil, err
 	}
+	if err := d.arrange(); err != nil {
+		return nil, err
+	}
 
 	if err := d.follow(ctx); err != nil {
 		return nil, err
@@ -457,7 +494,7 @@ func (d *drawer) veil(ctx context.Context) error {
 		return err
 	}
 	known := (*sqlgen.Model).Under
-	d.everyRow = rows == sqlgen.EveryRow
+	d.everyRow, d.scope = rows == sqlgen.EveryRow, rows
 	d.unveiled = d.Model
 	if d.Widget.ID == 0 {
 		known = (*sqlgen.Model).For
@@ -681,7 +718,7 @@ func (d *drawer) model(ctx context.Context) (*Drawing, error) {
 		return nil, err
 	}
 
-	if err := d.lines(question, &data); err != nil {
+	if err := d.lines(ctx, question, &data); err != nil {
 		return nil, err
 	}
 
@@ -991,7 +1028,7 @@ func (d *drawer) read(ctx context.Context, rows int, listing *sqlgen.Listing, wr
 func (d *drawer) build(ctx context.Context, data block.Data, totals *block.Totals) (block.Block, error) {
 	display := &d.Spec.Display
 	spec := block.Spec{
-		Type: display.Type, Style: display.Style, Map: d.Spec.Map, Goal: d.Spec.Goal, Today: d.today, Emit: d.emit, Totals: totals, Notices: d.notices,
+		Type: display.Type, Style: display.Style, Map: d.Spec.Map, Goal: d.Spec.Goal, Today: d.today.Time, Emit: d.emit, Totals: totals, Notices: d.notices,
 	}
 	if d.drill != nil && d.drill.Columns != nil {
 		// A column that the table does not show is nobody's to click, or to know of.
@@ -1029,6 +1066,9 @@ func (d *drawer) drawn(ctx context.Context, data block.Data, columns any, answer
 		if err := d.ranged(ctx); err != nil {
 			return nil, err
 		}
+	}
+	if !answer.Truncated && (d.table == nil || d.table.reading.Page <= 1) {
+		data.FirstDay()
 	}
 	built, err := d.build(ctx, data, totals)
 	if err != nil {

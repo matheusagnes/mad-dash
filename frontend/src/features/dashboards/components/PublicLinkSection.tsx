@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ReaderChoice } from '@/features/customers/ReaderChoice';
 import { useMayDownload } from '@/features/downloads/api';
 import { ApiError, errorKey } from '@/lib/http';
 import {
@@ -34,6 +35,7 @@ import { Skeleton } from '@/shared/ui/skeleton';
 import { toast } from '@/shared/ui/sonner';
 import { Switch } from '@/shared/ui/switch';
 import {
+  isLinkOf,
   usePublicLinks,
   usePublishedCards,
   useRevokePublicLink,
@@ -49,14 +51,18 @@ interface Props {
   dashboardUlid: string;
   /** The published version, or null: a public link shows nothing else. */
   version: number | null;
+  /** Each customer has its own numbers, so each one has its own link. */
+  perCustomer?: boolean;
 }
 
-export function PublicLinkSection({ dashboardUlid, version }: Props) {
+export function PublicLinkSection({ dashboardUlid, version, perCustomer }: Props) {
   const { t } = useTranslation('dash');
   const { data: links, isPending, isError, refetch } = usePublicLinks(dashboardUlid);
   const cards = usePublishedCards(dashboardUlid, version);
   const [card, setCard] = useState<string | null>(null);
-  const link = links?.find((one) => one.widget === card) ?? null;
+  const [customer, setCustomer] = useState('');
+  const ofCustomer = links?.filter((one) => (one.customer?.ulid ?? '') === customer) ?? [];
+  const link = links?.find((one) => isLinkOf(one, { widget: card, customer })) ?? null;
 
   return (
     <div className="space-y-2 rounded-md border p-3">
@@ -77,19 +83,30 @@ export function PublicLinkSection({ dashboardUlid, version }: Props) {
       )}
       {links && (
         <>
-          {(cards.length > 0 || links.some((one) => one.widget !== null)) && (
+          {(perCustomer || links.some((one) => one.customer)) && (
+            <ReaderChoice
+              id="public-link-customer"
+              value={customer}
+              none={t('customers:reader.nobody')}
+              label={t('customers:reader.for')}
+              hint={t(customer ? 'customers:reader.linkHint' : 'customers:reader.nobodyHint')}
+              onChange={setCustomer}
+            />
+          )}
+          {(cards.length > 0 || ofCustomer.some((one) => one.widget !== null)) && (
             <CardChoice
               id="public-link-card"
               cards={cards}
               value={card}
               onChange={setCard}
-              marked={new Set(links.map((one) => one.widget))}
+              marked={new Set(ofCustomer.map((one) => one.widget))}
             />
           )}
           <LinkPanel
-            key={`${card} ${link !== null}`}
+            key={`${customer} ${card} ${link !== null}`}
             dashboardUlid={dashboardUlid}
             card={card}
+            customer={customer}
             link={link}
             published={version !== null}
           />
@@ -102,11 +119,12 @@ export function PublicLinkSection({ dashboardUlid, version }: Props) {
 interface PanelProps {
   dashboardUlid: string;
   card: string | null;
+  customer: string;
   link: PublicLink | null;
   published: boolean;
 }
 
-function LinkPanel({ dashboardUlid, card, link, published }: PanelProps) {
+function LinkPanel({ dashboardUlid, card, customer, link, published }: PanelProps) {
   const { t, i18n } = useTranslation('dash');
   const { t: tErrors } = useTranslation('errors');
   const { t: tAi } = useTranslation('embedAssistant');
@@ -133,7 +151,11 @@ function LinkPanel({ dashboardUlid, card, link, published }: PanelProps) {
     );
   const send = (terms: PublicLinkPayload, after?: () => void) =>
     save.mutate(
-      { ...(card === null ? {} : { widget: card }), ...terms },
+      {
+        ...(card === null ? {} : { widget: card }),
+        ...(customer === '' ? {} : { customerUlid: customer }),
+        ...terms,
+      },
       { onError: fail, onSuccess: after },
     );
   const change = (terms: { ai?: boolean; downloads?: boolean; goals?: boolean }) =>
@@ -291,9 +313,16 @@ function LinkPanel({ dashboardUlid, card, link, published }: PanelProps) {
   return (
     <div className="space-y-2">
       {link.closed ? (
-        <p role="status" className="text-xs">
-          {t('publicLink.closed')}
-        </p>
+        <div className="space-y-2">
+          <p role="status" className="text-xs">
+            {t(link.waits ? 'publicLink.waits' : 'publicLink.closed')}
+          </p>
+          {link.waits && (
+            <Button size="sm" variant="outline" disabled={busy} onClick={() => send({})}>
+              {t('publicLink.open')}
+            </Button>
+          )}
+        </div>
       ) : (
         <>
           <div className="flex items-center gap-1">
@@ -364,10 +393,13 @@ function LinkPanel({ dashboardUlid, card, link, published }: PanelProps) {
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               onClick={() =>
-                revoke.mutate(card, {
-                  onSuccess: () => toast.success(t('publicLink.revoked')),
-                  onError: fail,
-                })
+                revoke.mutate(
+                  { widget: card, customer },
+                  {
+                    onSuccess: () => toast.success(t('publicLink.revoked')),
+                    onError: fail,
+                  },
+                )
               }
             >
               {t('publicLink.revoke')}

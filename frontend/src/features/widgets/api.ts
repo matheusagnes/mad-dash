@@ -8,6 +8,7 @@ import type {
   PageMeta,
   PreviewMeta,
   PreviewResult,
+  SqlRead,
   SqlRunResult,
   Widget,
   WidgetKind,
@@ -19,6 +20,12 @@ import type {
 } from './types';
 
 const BASE = '/api/v1/widgets';
+
+export interface SqlRun {
+  sql: string;
+  params?: WidgetParam[];
+  reads?: SqlRead[];
+}
 
 export const widgetsApi = {
   list: async (
@@ -73,13 +80,16 @@ export const widgetsApi = {
   /** The cover, if there is one, and the first page of a report that was not saved, as images. */
   previewReport: (
     input: { kind: WidgetKind; spec: WidgetSpec; name: string; locale: string } & (
-      | { dataSourceUlid: string }
-      | { datasetUlid: string }
+      { dataSourceUlid: string } | { datasetUlid: string }
     ),
     signal?: AbortSignal,
   ) => http<{ pages: string[] }>(`${BASE}/preview/report`, { method: 'POST', body: input, signal }),
 
   /** POST /datasources/{ulid}/query — the explicit "Run" of the SQL tab, with the defaults. */
-  runQuery: (dataSourceUlid: string, sql: string, params?: WidgetParam[]) =>
-    api.post<SqlRunResult>(`/api/v1/datasources/${dataSourceUlid}/query`, { sql, params }),
+  runQuery: (dataSourceUlid: string, asked: SqlRun) =>
+    api.post<SqlRunResult>(`/api/v1/datasources/${dataSourceUlid}/query`, asked),
+
+  /** The assistant writes a SELECT, or corrects the one that is there. It runs nothing. */
+  draftSql: (dataSourceUlid: string, asked: { ask?: string; sql: string; error?: string }) =>
+    api.post<{ sql: string }>(`/api/v1/datasources/${dataSourceUlid}/draft`, asked),
 };

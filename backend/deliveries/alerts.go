@@ -101,6 +101,7 @@ func (j CheckAlert) Handle(ctx context.Context) error {
 	if err := t.finish(ctx, values); err != nil {
 		return err
 	}
+	t.note(ctx, models.AlertsTask, models.WidgetKind, alert.WidgetID)
 
 	return t.warn(ctx, alert.RunAsUserID, func() (name, path string, err error) {
 		w, err := tenant.Query[models.Widget](ctx).WhereEq("id", alert.WidgetID).First(ctx)
@@ -185,7 +186,7 @@ func check(ctx context.Context, t *try[models.WidgetAlert], alert *models.Widget
 			Alert:        &notify.Thing{ULID: alert.ULID},
 			Organization: &notify.Thing{ULID: organization.ULID, Name: organization.Name},
 		}, settings.Notify, readerOf(ctx))
-	customer, err := customers.Of(ctx, card.Widget.CollectionID)
+	customer, err := owner.look(ctx, card.Widget.CollectionID)
 	if err != nil {
 		return nil, err
 	}
@@ -215,6 +216,9 @@ func allowAlert(ctx context.Context, alert *models.WidgetAlert) (*permit, *board
 	if !owner.may.EditContent(place(&w)) {
 		return nil, nil, nil, errDenied
 	}
+	if err := owner.attend(ctx, alert.CustomerID, w.CollectionID); err != nil {
+		return nil, nil, nil, err
+	}
 	card, err := boards.Live(ctx, &w)
 	if err != nil {
 		return nil, nil, nil, err
@@ -241,7 +245,7 @@ func allowAlert(ctx context.Context, alert *models.WidgetAlert) (*permit, *board
 	if err := card.MayGoTo(ctx, customer); err != nil {
 		return nil, nil, nil, err
 	}
-	seen, err := owner.sees(ctx, card)
+	seen, err := owner.sees(ctx, nil, card)
 	if err != nil {
 		return nil, nil, nil, err
 	}

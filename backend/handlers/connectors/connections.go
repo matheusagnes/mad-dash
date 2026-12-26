@@ -12,6 +12,7 @@ import (
 	"app/engine/connector"
 	"app/input"
 	"app/models"
+	"app/ready"
 )
 
 type offered struct {
@@ -23,26 +24,44 @@ type offered struct {
 	// App is what has to be registered at the service, or null for a service with a key.
 	App *string `json:"app"`
 	// Ready is whether somebody can connect now.
-	Ready   bool              `json:"ready"`
+	Ready bool `json:"ready"`
+	// Board is whether there is a dashboard to make for its accounts.
+	Board   bool              `json:"board"`
 	Fields  []connector.Field `json:"fields"`
 	Options []connector.Field `json:"options"`
 	// Explores is whether the person says what the tables are.
-	Explores bool `json:"explores"`
+	Explores bool     `json:"explores"`
+	Samples  []sample `json:"samples"`
 	// WritesToo is whether its permission also lets somebody change things there.
 	WritesToo bool  `json:"writesToo"`
 	Rhythms   []int `json:"rhythms"`
 }
 
+// sample is where one of the lists of a service is, to begin from.
+type sample struct {
+	Name    string         `json:"name"`
+	Title   string         `json:"title"`
+	Options map[string]any `json:"options"`
+}
+
 // Index lists what can be connected.
 func Index(r *web.Request) *web.Response {
+	language, err := connectors.Language(r)
+	if err != nil {
+		return web.Fail(err)
+	}
 	shown := make([]offered, len(connector.All))
 	for i, service := range connector.All {
 		spec := service.Spec()
 		one := offered{
-			Name: spec.Name, Title: spec.Title, Category: spec.Category, Docs: spec.Docs, Ready: true, Fields: fields(spec.Auth.Fields), Options: fields(spec.Options),
+			Name: spec.Name, Title: spec.Title, Category: spec.Category, Docs: spec.Docs, Ready: true, Board: ready.Has(spec.Name), Fields: fields(spec.Auth.Fields), Options: fields(spec.Options),
 			Rhythms: slices.DeleteFunc(slices.Clone(connectors.Rhythms), func(hours int) bool { return hours < spec.Hours }),
 		}
 		_, one.Explores = service.(connector.Explorer)
+		one.Samples = make([]sample, len(spec.Samples))
+		for i, given := range spec.Samples {
+			one.Samples[i] = sample{given.Name, connector.Title(given.Name, language), given.Options}
+		}
 		if spec.Ends != "" {
 			one.Ends = &spec.Ends
 		}

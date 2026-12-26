@@ -11,6 +11,7 @@ import (
 
 	"app/api"
 	"app/input"
+	"app/mailroom"
 	"app/models"
 	"app/services"
 	"app/tenant"
@@ -44,7 +45,14 @@ func destinationFields(r *web.Request) []input.Field {
 // change takes what was sent, and keeps the rest as it was.
 func (d *destinations) change(ctx context.Context, data input.Data, what string) error {
 	if data.Has("recipients") {
+		// The ones that were there already stay: who changes the hour of an old delivery is not
+		// stopped by a rule that came later. They do not get it any more.
+		before := d.recipients
 		d.recipients = distinct(data.Strings("recipients"))
+		added := slices.DeleteFunc(slices.Clone(d.recipients), func(one string) bool { return slices.Contains(before, one) })
+		if err := mailroom.MustApprove(ctx, added); err != nil {
+			return err
+		}
 	}
 	ulids := distinct(data.Strings("channels"))
 	left := len(ulids)

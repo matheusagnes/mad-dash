@@ -75,7 +75,7 @@ func TestAStreamEndsWithWhoeverReadsIt(t *testing.T) {
 				t.Fatalf("%d rows, and the error was %v", read, err)
 			}
 		}
-		if result := run(t, pools, source, "SELECT 1"); len(result.Rows) != 1 {
+		if result := run(t, pools, source, one(source.Engine)); len(result.Rows) != 1 {
 			t.Error("the connection was not free after it")
 		}
 	})

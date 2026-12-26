@@ -20,11 +20,7 @@ export function ReportPages({ enabled }: { enabled: boolean }) {
         role="alert"
         className="flex flex-wrap items-center gap-3 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm"
       >
-        <span>
-          {error instanceof ApiError
-            ? errorText(error)
-            : t('errors:http.unexpected')}
-        </span>
+        <span>{error instanceof ApiError ? errorText(error) : t('errors:http.unexpected')}</span>
         <Button variant="outline" size="sm" onClick={() => void pages.refetch()}>
           {t('common:retry')}
         </Button>

@@ -1,3 +1,4 @@
+import type { Ability } from '@/features/organizations/types';
 /**
  * Frontend mirror of the granular-permissions contract:
  *
@@ -19,8 +20,12 @@ export type AccessSubject = (typeof ACCESS_SUBJECTS)[number];
 
 export type AccessPermission = 'view' | 'edit' | 'manage';
 
+/** What somebody may ask a connection by themselves. */
+export type AccessQueries = 'none' | 'builder' | 'sql';
+
 export interface AccessMember {
   permission?: AccessPermission;
+  queries?: AccessQueries;
   ulid: string;
   name: string;
   email: string;
@@ -31,7 +36,10 @@ export interface AccessState {
   /** Of a customer: its team and its people have it whatever is chosen here. */
   ofCustomer?: boolean;
   members: AccessMember[];
-  groups?: (Pick<AccessGroup, 'ulid' | 'name'> & { permission?: AccessPermission })[];
+  groups?: (Pick<AccessGroup, 'ulid' | 'name'> & {
+    permission?: AccessPermission;
+    queries?: AccessQueries;
+  })[];
   availableGroups?: AccessGroup[];
 }
 
@@ -41,6 +49,8 @@ export interface AccessPayload {
   groupIds?: string[];
   userPermissions?: Record<string, AccessPermission>;
   groupPermissions?: Record<string, AccessPermission>;
+  userQueries?: Record<string, AccessQueries>;
+  groupQueries?: Record<string, AccessQueries>;
   /** Somebody saw what the people of a customer would read of a shared connection. */
   confirmShared?: boolean;
 }
@@ -50,19 +60,23 @@ export interface AccessGroup {
   name: string;
   description: string | null;
   downloads?: boolean;
+  /** What it lends to its editors of the work of an administrator. */
+  abilities?: Ability[];
   /** Questions to the assistant for each person in a month, or null when the group does not say. */
   assistantMonthly?: number | null;
   /** The tools that programs of its people may use, or null when the group does not say. */
   agentTools?: string[] | null;
   /** In the groups of a customer, which change with it. */
   part?: 'team' | 'people';
-  members: AccessMember[];
+  members: (AccessMember & { manages?: boolean })[];
 }
 
 export interface GroupPayload {
   name: string;
   description: string | null;
   downloads: boolean;
+  abilities: Ability[];
+  managerIds: string[];
   assistantMonthly: number | null;
   agentTools: string[] | null;
   userIds: string[];

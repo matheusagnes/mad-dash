@@ -46,11 +46,11 @@ func (c *Card) Stands() bool {
 	})
 }
 
-func (c *Card) borrows() bool { return slices.ContainsFunc(c.Spec.Display.Style.Goals, fromCard) }
+func (c *Card) borrows() bool { return len(c.Spec.Display.Style.Borrowed()) > 0 }
 
 func fromCard(line widget.GoalLine) bool { return line.Card != "" }
 
-// ByItself takes out the goals that are the number of another card, for who keeps what was drawn
+// ByItself takes out what is made with the number of another card, for who keeps what was drawn
 // and only knows how to ask again for the access to this one.
 func (c *Card) ByItself() {
 	if !c.borrows() {
@@ -58,6 +58,10 @@ func (c *Card) ByItself() {
 	}
 	spec := *c.Spec
 	spec.Display.Style.Goals = slices.DeleteFunc(slices.Clone(spec.Display.Style.Goals), fromCard)
+	if mix := spec.Display.Style.Mix; mix != nil {
+		// Without the others there is no result, and the number of this card alone is not it.
+		spec.Display.Style.Mix = &widget.Mix{Formula: "null", Label: mix.Label, Format: mix.Format}
+	}
 	c.Spec = &spec
 }
 

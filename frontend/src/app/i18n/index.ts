@@ -1,7 +1,7 @@
 /**
  * Studio i18n — static bundles (no lazy HTTP loading; each locale is ~25KB).
- * pt-BR is the product default; en and es are fallback-complete mirrors
- * enforced by scripts/check-i18n.mjs (identical key sets across all three).
+ * pt-BR is the product default; the others are fallback-complete mirrors
+ * enforced by scripts/check-i18n.mjs (the same keys in all of them).
  * The embed entry has its OWN instance in src/embed/i18n.ts and must never
  * import this module.
  */
@@ -17,15 +17,17 @@ import { addPointTexts } from '@/shared/points/texts';
 import { addTableTexts } from '@/shared/table/texts';
 import en from './en.json';
 import es from './es.json';
+import fr from './fr.json';
 import ptBR from './pt-BR.json';
 
-export const SUPPORTED_LOCALES = ['pt-BR', 'en', 'es'] as const;
+export const SUPPORTED_LOCALES = ['pt-BR', 'en', 'es', 'fr'] as const;
 export type Locale = (typeof SUPPORTED_LOCALES)[number];
 
 export const resources = {
   'pt-BR': ptBR,
   en,
   es,
+  fr,
 } as const;
 
 void i18n
@@ -43,6 +45,7 @@ void i18n
       'common',
       // Whose the content is: the page of each customer, its team and its people.
       'customers',
+      'templates',
       'glossary',
       'goals',
       'history',
@@ -113,9 +116,10 @@ void i18n
       // usage-derived suggestions, and the "respondido por pré-agregação"
       // badge the builder and the dashboard cells draw.
       'rollups',
-      // Models as code: the export/import panel in Settings that turns the
-      // semantic layer into reviewable YAML.
+      // The names of the parts of a model, for lists of what changed.
       'semanticCode',
+      // The content as files, and its git repository (Settings › Integrations).
+      'contentCode',
       // Table metadata admin: display names, hidden columns, semantic types
       // and FK label remapping over a RAW connection (Settings › Metadados).
       'metadata',

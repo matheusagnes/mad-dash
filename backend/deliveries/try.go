@@ -7,12 +7,14 @@
 package deliveries
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"errors"
 	"fmt"
 	"log/slog"
 	"maps"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -25,8 +27,10 @@ import (
 
 	"app/api"
 	"app/appearance"
+	"app/background"
 	"app/engine/failure"
 	"app/engine/locale"
+	"app/mailroom"
 	"app/models"
 	"app/notify"
 	"app/services"
@@ -90,6 +94,7 @@ type try[M delivery] struct {
 	of     func(*M) *db.JSON[models.DeliveryState]
 	state  models.DeliveryState
 	before string // the reason of the one before
+	began  time.Time
 }
 
 // begin takes a delivery that is ready, or returns nil. Two servers that get here together
@@ -115,7 +120,7 @@ func (t *try[M]) begin(ctx context.Context, ready func(*M) (bool, error)) (*M, e
 		}
 		t.state = models.DeliveryState{Run: rand.Text()}
 		t.state.Status, t.state.StartedAt = "started", *api.Time(&now)
-		taken = row
+		taken, t.began = row, now
 
 		return t.write(ctx, nil)
 	})
@@ -179,6 +184,20 @@ func (t *try[M]) still(ctx context.Context) error {
 	return t.mine(&row)
 }
 
+// note keeps how it ended after the next try writes over the state.
+func (t *try[M]) note(ctx context.Context, task models.Task, kind models.Kind, id int64) {
+	run := background.Run{Task: task, Kind: kind, SubjectID: id, Began: t.began, Status: background.Failed, Reason: t.state.Reason}
+	switch t.state.Status {
+	case "accepted":
+		run.Status = background.Done
+	case "quiet":
+		run.Status = background.Quiet
+	default:
+		run.Reason = cmp.Or(run.Reason, t.state.Status)
+	}
+	background.Note(ctx, run)
+}
+
 // finish writes how it ended, even when there is no time left for anything else.
 func (t *try[M]) finish(ctx context.Context, values db.Values) error {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
@@ -224,18 +243,22 @@ func deliver(ctx context.Context, m notify.Message, customer *models.Customer, r
 	if m.Brand, err = appearance.Mail(ctx, tenant.Organization(ctx), customer); err != nil {
 		return models.DeliveryCounts{}, err
 	}
+	if m.Envelope, err = mailroom.Envelope(ctx); err != nil {
+		return models.DeliveryCounts{}, err
+	}
 	type target struct {
 		channel notify.Channel
 		stored  *models.NotificationChannel
+		people  int
 	}
 	var targets []target
-	for _, recipient := range recipients {
+	for group := range slices.Chunk(recipients, groupOf(m.Envelope, recipients)) {
 		targets = append(targets, target{channel: notify.Channel{
-			Type: notify.Email, Enabled: true, Config: notify.Config{Recipients: []string{recipient}},
-		}})
+			Type: notify.Email, Enabled: true, Config: notify.Config{Recipients: group},
+		}, people: len(group)})
 	}
 	for i := range channels {
-		targets = append(targets, target{OpenChannel(ctx, &channels[i]), &channels[i]})
+		targets = append(targets, target{OpenChannel(ctx, &channels[i]), &channels[i], 1})
 	}
 
 	results, stopped := make([]notify.Result, len(targets)), make([]error, len(targets))
@@ -262,16 +285,32 @@ func deliver(ctx context.Context, m notify.Message, customer *models.Customer, r
 	var counts models.DeliveryCounts
 	for i, result := range results {
 		switch {
-		case stopped[i] != nil || !result.OK && !result.Skipped:
-			counts.Failed++
+		case stopped[i] != nil:
+			counts.Failed += targets[i].people
+		case !result.OK && !result.Skipped:
+			failed := targets[i].people
+			if targets[i].stored == nil {
+				failed = result.Missing
+			}
+			counts.Failed += failed
+			counts.Accepted += targets[i].people - failed
 		case result.Skipped:
 			counts.Skipped++
 		default:
-			counts.Accepted++
+			counts.Accepted += targets[i].people
 		}
 	}
 
 	return counts, errors.Join(stopped...)
+}
+
+// groupOf is how many addresses go in one email.
+func groupOf(envelope notify.Envelope, recipients []string) int {
+	if envelope.Style == models.SeeEach || envelope.Style == models.HideOther {
+		return max(1, len(recipients))
+	}
+
+	return 1
 }
 
 // sent says how it went from who received it. Incomplete is for a message that had less
@@ -301,4 +340,4 @@ func (t *try[M]) sent(counts models.DeliveryCounts, stopped error, incomplete bo
 }
 
 // readerOf writes numbers and dates for whom the messages are for.
-func readerOf(ctx context.Context) *locale.Locale { return new(locale.Of(lang.Locale(ctx))) }
+func readerOf(ctx context.Context) *locale.Locale { return new(tenant.Reader(ctx, lang.Locale(ctx))) }

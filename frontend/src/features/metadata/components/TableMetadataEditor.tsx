@@ -194,7 +194,13 @@ export function TableMetadataEditor({ ulid, table }: { ulid: string; table: stri
     });
 
   const changedColumns = rows
-    .filter((row) => !same(columnDrafts[row.name] ?? EMPTY_COLUMN_DRAFT, baseline.columns[row.name] ?? EMPTY_COLUMN_DRAFT))
+    .filter(
+      (row) =>
+        !same(
+          columnDrafts[row.name] ?? EMPTY_COLUMN_DRAFT,
+          baseline.columns[row.name] ?? EMPTY_COLUMN_DRAFT,
+        ),
+    )
     .map((row) => row.name);
 
   const tableChanged = JSON.stringify(tableDraft) !== JSON.stringify(baseline.table);
@@ -222,10 +228,7 @@ export function TableMetadataEditor({ ulid, table }: { ulid: string; table: stri
           setSelection([]);
           toast.success(t('saved'));
         },
-        onError: (error) =>
-          toast.error(
-            errorText(error, t('saveError')),
-          ),
+        onError: (error) => toast.error(errorText(error, t('saveError'))),
       },
     );
   };
@@ -243,9 +246,7 @@ export function TableMetadataEditor({ ulid, table }: { ulid: string; table: stri
             value={tableDraft.displayName}
             placeholder={table}
             aria-label={t('table.displayName')}
-            onChange={(event) =>
-              setTableDraft({ ...tableDraft, displayName: event.target.value })
-            }
+            onChange={(event) => setTableDraft({ ...tableDraft, displayName: event.target.value })}
           />
         </label>
 
@@ -254,9 +255,7 @@ export function TableMetadataEditor({ ulid, table }: { ulid: string; table: stri
           <NativeSelect
             value={tableDraft.labelColumn}
             aria-label={t('table.labelColumn')}
-            onChange={(event) =>
-              setTableDraft({ ...tableDraft, labelColumn: event.target.value })
-            }
+            onChange={(event) => setTableDraft({ ...tableDraft, labelColumn: event.target.value })}
           >
             <option value="">{t('table.labelColumnNone')}</option>
             {rows.map((row) => (
@@ -273,9 +272,7 @@ export function TableMetadataEditor({ ulid, table }: { ulid: string; table: stri
           <Input
             value={tableDraft.description}
             aria-label={t('table.description')}
-            onChange={(event) =>
-              setTableDraft({ ...tableDraft, description: event.target.value })
-            }
+            onChange={(event) => setTableDraft({ ...tableDraft, description: event.target.value })}
           />
         </label>
 
@@ -337,13 +334,13 @@ export function TableMetadataEditor({ ulid, table }: { ulid: string; table: stri
           onChange={(event) => setBulkSemanticType(event.target.value as SemanticType | '')}
         >
           <option value="">{t('columns.semanticTypeNone')}</option>
-          {(['currency', 'percent', 'quantity', 'country', 'url', 'email', 'identifier'] as const).map(
-            (option) => (
-              <option key={option} value={option}>
-                {t(`semanticTypes.${option}`)}
-              </option>
-            ),
-          )}
+          {(
+            ['currency', 'percent', 'quantity', 'country', 'url', 'email', 'identifier'] as const
+          ).map((option) => (
+            <option key={option} value={option}>
+              {t(`semanticTypes.${option}`)}
+            </option>
+          ))}
         </NativeSelect>
 
         <Button
@@ -368,7 +365,10 @@ export function TableMetadataEditor({ ulid, table }: { ulid: string; table: stri
             });
 
             toast.success(
-              t('bulk.applied', { count: eligible.length, skipped: selection.length - eligible.length }),
+              t('bulk.applied', {
+                count: eligible.length,
+                skipped: selection.length - eligible.length,
+              }),
             );
           }}
         >
@@ -447,9 +447,7 @@ export function TableMetadataEditor({ ulid, table }: { ulid: string; table: stri
                       <Checkbox
                         checked={draft.hidden}
                         aria-label={t('columns.hideColumn', { column: row.name })}
-                        onCheckedChange={(checked) =>
-                          patch(row.name, { hidden: checked === true })
-                        }
+                        onCheckedChange={(checked) => patch(row.name, { hidden: checked === true })}
                       />
                     </td>
                     <td className="px-2 py-1.5">

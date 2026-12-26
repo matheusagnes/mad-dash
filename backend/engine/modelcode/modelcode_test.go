@@ -348,7 +348,7 @@ func TestWhatAZipMayHold(t *testing.T) {
 		"[models/a.yaml]":    {"models/a.yaml"},
 		"[c.yaml]":           {"../a.yaml", "/b.yaml", "c.yaml", "x/../d.yaml", `..\e.yaml`},
 		"duplicate_file":     {"a.yaml", "a.yaml"},
-		"too_many_files":     strings.Split(strings.Repeat("a", maxFiles+1), ""),
+		"too_many_files":     strings.Split(strings.Repeat("a", onlyModels.Most+1), ""),
 		"entry_too_large":    nil,
 		"archive_too_large":  nil,
 		"unreadable_archive": nil,
@@ -364,7 +364,7 @@ func TestWhatAZipMayHold(t *testing.T) {
 			files := Files{"a.yaml": strings.Repeat("x", maxFile+1)}
 			if want == "archive_too_large" {
 				files = Files{}
-				for i := range maxTotal/maxFile + 1 {
+				for i := range onlyModels.Bytes/maxFile + 1 {
 					files[fmt.Sprintf("%d.yaml", i)] = strings.Repeat("x", maxFile)
 				}
 			}
@@ -480,7 +480,7 @@ func TestPlan(t *testing.T) {
 	}
 
 	broken := organization()
-	broken.Sources[0].Engine = "oracle"
+	broken.Sources[0].Engine = "db2"
 	if _, err := NewPlan(Files{"a.yaml": sales}, broken, false); err == nil {
 		t.Error("a fault of ours was blamed on the file")
 	}
@@ -521,7 +521,7 @@ func TestLint(t *testing.T) {
 			t.Errorf("got %v (ok: %v), want %s", got, report.OK, test.want)
 		}
 	}
-	if _, err := Lint(Files{"paid-orders.yaml": sql}, "oracle"); err == nil {
+	if _, err := Lint(Files{"paid-orders.yaml": sql}, "db2"); err == nil {
 		t.Error("an unknown engine was accepted")
 	}
 }

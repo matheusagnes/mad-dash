@@ -16,6 +16,14 @@ export type UsagePeriod = (typeof USAGE_PERIODS)[number];
 export const USAGE_CHANNELS = ['studio', 'embed', 'public'] as const;
 export type UsageChannel = (typeof USAGE_CHANNELS)[number];
 
+/** What the summary is about. An empty text is everything. */
+export interface UsageFilters {
+  days: UsagePeriod;
+  dashboard: string;
+  user: string;
+  channel: UsageChannel | '';
+}
+
 export interface UsageTotals {
   dashboardViews: number;
   widgetRenders: number;
@@ -50,6 +58,15 @@ export interface UsageUser {
   views: number;
 }
 
+/** A card, by how many times it was drawn. `people` are the ones with an account. */
+export interface UsageWidget {
+  ulid: string | null;
+  name: string | null;
+  renders: number;
+  people: number;
+  deleted: boolean;
+}
+
 /**
  * Cache health for one dashboard over the window.
  *
@@ -74,6 +91,9 @@ export interface UsageSummary {
   byDay: UsageDay[];
   topDashboards: UsageDashboard[];
   topUsers: UsageUser[];
+  topWidgets: UsageWidget[];
+  /** Members who opened nothing in the period, whatever the other filters. */
+  quietMembers: { total: number; items: { ulid: string; name: string }[] };
   channels: Record<UsageChannel, number>;
   cacheHealth: UsageCacheHealth[];
 }

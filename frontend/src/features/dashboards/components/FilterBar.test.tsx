@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import '@/app/i18n';
@@ -66,5 +66,32 @@ describe('FilterBar', () => {
     const buttons = screen.getAllByRole('button');
     await user.click(buttons[buttons.length - 1]);
     expect(useEditorStore.getState().filterValues).toEqual({});
+  });
+
+  it('puts filters under the name of their group, and takes several codes at once', async () => {
+    const user = userEvent.setup();
+    const ids: DashboardFilterDef = {
+      ...searchDef,
+      type: 'id',
+      multiple: true,
+      group: 'Orders',
+    };
+    render(<FilterBar dashUlid="d1" defs={[selectDef(['BR']), ids]} />);
+    const group = screen.getByRole('group', { name: 'Orders' });
+    const input = within(group).getByRole('textbox', { name: 'Search name' });
+    await user.type(input, '10 11;10{Enter}');
+    expect(useEditorStore.getState().filterValues).toEqual({ q: '10,11' });
+  });
+
+  it('stays behind a button, with the filters of the cards out of it', () => {
+    useEditorStore.setState({ filterValues: { q: 'acme' } });
+    const country = selectDef(['BR']);
+    render(
+      <FilterBar dashUlid="d1" defs={[country, searchDef]} shown={[searchDef]} place="side" />,
+    );
+    expect(document.querySelector('.mdf-open')).toHaveTextContent('1');
+    const drawer = within(document.querySelector<HTMLElement>('dialog')!);
+    expect(drawer.getByRole('textbox', { name: 'Search name', hidden: true })).toHaveValue('acme');
+    expect(drawer.queryByRole('group', { name: 'Country', hidden: true })).toBeNull();
   });
 });

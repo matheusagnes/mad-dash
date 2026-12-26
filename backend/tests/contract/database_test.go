@@ -75,8 +75,15 @@ func (c *recorded) fill(t *testing.T, ctx context.Context) error {
 				continue
 			}
 			modern(t, table, row, plain)
-			if table == "personal_access_tokens" {
+			switch table {
+			case "personal_access_tokens":
 				row.(*ordered.Map).Set("method", string(models.ByPassword))
+			case "sql_snippets":
+				row.(*ordered.Map).Set("params_json", "[]")
+			case "widgets", "timelines":
+				// Their name in files, which is the ULID until somebody gives another.
+				ulid, _ := row.(*ordered.Map).Get("ulid")
+				row.(*ordered.Map).Set("slug", ulid)
 			}
 			var names, marks []string
 			var values []any

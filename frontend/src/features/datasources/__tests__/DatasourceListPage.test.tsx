@@ -11,7 +11,12 @@ import { useCurrentRole } from '@/features/organizations/queries';
 vi.mock('@/features/organizations/queries', () => ({ useCurrentRole: vi.fn() }));
 
 beforeEach(() => {
-  vi.mocked(useCurrentRole).mockReturnValue({ role: 'editor', isAdmin: false, isPending: false });
+  vi.mocked(useCurrentRole).mockReturnValue({
+    role: 'editor',
+    isAdmin: false,
+    can: () => false,
+    isPending: false,
+  });
 });
 
 const server = setupTestServer();
@@ -22,7 +27,12 @@ beforeAll(async () => {
 
 describe('DatasourceListPage', () => {
   it('keeps the viewer empty state free of actions that require an editor', async () => {
-    vi.mocked(useCurrentRole).mockReturnValue({ role: 'viewer', isAdmin: false, isPending: false });
+    vi.mocked(useCurrentRole).mockReturnValue({
+      role: 'viewer',
+      isAdmin: false,
+      can: () => false,
+      isPending: false,
+    });
     server.use(http.get('*/api/v1/datasources', () => HttpResponse.json({ data: [] })));
     renderWithProviders(<DatasourceListPage />);
     expect(await screen.findByText('Nenhuma conexão')).toBeInTheDocument();
@@ -34,7 +44,12 @@ describe('DatasourceListPage', () => {
   });
 
   it('keeps allowed connections reachable for readers', async () => {
-    vi.mocked(useCurrentRole).mockReturnValue({ role: 'viewer', isAdmin: false, isPending: false });
+    vi.mocked(useCurrentRole).mockReturnValue({
+      role: 'viewer',
+      isAdmin: false,
+      can: () => false,
+      isPending: false,
+    });
     server.use(
       http.get('*/api/v1/datasources', () => HttpResponse.json({ data: [makeDatasource()] })),
     );

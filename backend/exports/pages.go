@@ -62,6 +62,8 @@ var said = map[string]words{
 		"Os totais em branco não são a soma das linhas, e não dá para calculá-los desta tabela."},
 	"es": {"Página {page} de {pages}", "La tabla tiene más filas de las que caben en este archivo.", "Total de ", "(vacío)", "Filtros: ",
 		"Los totales en blanco no son la suma de las filas, y no se pueden calcular en esta tabla."},
+	"fr": {"Page {page} sur {pages}", "Le tableau a plus de lignes que ce fichier ne peut en contenir.", "Total de ", "(vide)", "Filtres : ",
+		"Les totaux vides ne sont pas la somme des lignes, et ne peuvent pas être calculés à partir de ce tableau."},
 	"en": {"Page {page} of {pages}", "The table has more rows than this file can have.", "Total of ", "(empty)", "Filters: ",
 		"The totals that are blank are not the sum of the rows, and cannot be worked out for this table."},
 }
@@ -74,7 +76,7 @@ func (m *making) pages(ctx context.Context) (*pages, error) {
 	language := language(ctx, m.export)
 	p := &pages{press: press, to: m.size, reader: m.reader, words: said[language], still: func() error { return m.tell(ctx) }}
 	if p.reader == nil {
-		p.reader = new(locale.Of(language))
+		p.reader = new(tenant.Reader(ctx, language))
 	}
 	p.ctx, p.stop = context.WithCancel(ctx)
 	p.table = paper.Table{Title: m.export.Title, Note: now(ctx, p.reader), About: m.about(p.words), Lang: language[:2], Page: p.words.page}

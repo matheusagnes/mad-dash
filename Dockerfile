@@ -35,6 +35,7 @@ ARG GOMAXPROCS=
 WORKDIR /build
 
 COPY backend/go.mod backend/go.sum ./
+COPY backend/third_party/ ./third_party/
 RUN --mount=type=cache,target=/go/pkg/mod go mod download
 
 COPY backend/ ./
@@ -59,7 +60,7 @@ COPY --from=server /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 COPY --from=server /out/app/ /app/
 COPY --from=frontend /build/frontend/dist/ /app/frontend/
 COPY --from=typst /out/typst/ /app/typst/
-COPY backend/engine/font/Inter-LICENSE.txt /app/
+COPY backend/engine/font/Inter-LICENSE.txt backend/DRIVER-LICENSES.txt /app/
 # Nothing is written outside of these two, /data and /tmp, so the root may be read-only.
 COPY --from=server --chown=10001:10001 /out/writable/ /
 

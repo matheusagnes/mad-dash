@@ -53,7 +53,9 @@ beforeAll(() => i18n.changeLanguage('en'));
 
 function open(what = <PlanCard ulid={ulid} />) {
   const { container } = render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
       <MemoryRouter>{what}</MemoryRouter>
     </QueryClientProvider>,
   );
@@ -75,7 +77,12 @@ it('approves the plan that is on the screen, and reads it again when it changed'
           { status: 409 },
         );
       }
-      now = plan({ status: 'approved', decidedBy: 'Bia', decidedAt: '2026-12-26T10:00:00Z', tableUlid: 'T' });
+      now = plan({
+        status: 'approved',
+        decidedBy: 'Bia',
+        decidedAt: '2026-12-26T10:00:00Z',
+        tableUlid: 'T',
+      });
       return HttpResponse.json({ data: now });
     }),
   );
@@ -89,16 +96,22 @@ it('approves the plan that is on the screen, and reads it again when it changed'
   await user.click(screen.getByRole('button', { name: 'Approve and copy' }));
   expect(await screen.findByText(/1,300/)).toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: 'Approve and copy' }));
-  expect(await screen.findByRole('link', { name: 'See the copy' })).toHaveAttribute('href', '/lake/T');
+  expect(await screen.findByRole('link', { name: 'See the copy' })).toHaveAttribute(
+    'href',
+    '/lake/T',
+  );
   expect(seals).toEqual(['one', 'two']);
   expect(screen.queryByRole('button')).toBeNull();
 });
 
 it('says what each thing is now when the plan changes a table', async () => {
-  const before = { ...plan().choice, label: 'Sales', mode: 'changed' as const, changedColumn: 'at' };
-  server.use(
-    http.get(at, () => HttpResponse.json({ data: plan({ changes: true, before }) })),
-  );
+  const before = {
+    ...plan().choice,
+    label: 'Sales',
+    mode: 'changed' as const,
+    changedColumn: 'at',
+  };
+  server.use(http.get(at, () => HttpResponse.json({ data: plan({ changes: true, before }) })));
   open();
   expect(await screen.findByText('now: Sales')).toBeInTheDocument();
   expect(screen.getByText(/now: .*only what changed \(at\)/)).toBeInTheDocument();
@@ -117,7 +130,11 @@ it('is in the chat below the tool that wrote it, and not for another tool', asyn
   });
   open(
     <MessageBubble
-      message={{ id: 'm', role: 'assistant', parts: [part('propose_lake_plan', 'a'), part('get_lake_plan', 'b')] }}
+      message={{
+        id: 'm',
+        role: 'assistant',
+        parts: [part('propose_lake_plan', 'a'), part('get_lake_plan', 'b')],
+      }}
     />,
   );
   expect(await screen.findAllByRole('button', { name: 'Approve and copy' })).toHaveLength(1);

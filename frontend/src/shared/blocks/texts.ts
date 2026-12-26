@@ -92,6 +92,11 @@ const pt = {
       n === 1
         ? '1 série menor ficou fora: o gráfico mostra as 50 maiores'
         : `${n} séries menores ficaram fora: o gráfico mostra as 50 maiores`,
+    missing_cards: (n: number) =>
+      n === 1
+        ? 'O número de 1 outro cartão não pôde ser lido e não entrou na conta'
+        : `Os números de ${n} outros cartões não puderam ser lidos e não entraram na conta`,
+    currencies: () => 'Há mais de uma moeda na conta: moedas diferentes não se somam',
     no_goal: () =>
       'Uma meta deste cartão não vale para o que está na tela, ou não tem valor neste período',
     other_period: () =>
@@ -191,6 +196,11 @@ const en: Texts = {
       n === 1
         ? '1 smaller series was left out: the chart shows the 50 largest'
         : `${n} smaller series were left out: the chart shows the 50 largest`,
+    missing_cards: (n) =>
+      n === 1
+        ? 'The number of 1 other card could not be read, and is not in the calculation'
+        : `The numbers of ${n} other cards could not be read, and are not in the calculation`,
+    currencies: () => 'There is more than one currency in the calculation: they are not added up',
     no_goal: () =>
       'A goal of this card is not about what is on the screen, or has no value for this period',
     other_period: () =>
@@ -288,6 +298,11 @@ const es: Texts = {
       n === 1
         ? '1 serie menor quedó fuera: el gráfico muestra las 50 mayores'
         : `${n} series menores quedaron fuera: el gráfico muestra las 50 mayores`,
+    missing_cards: (n) =>
+      n === 1
+        ? 'El número de 1 otra tarjeta no se pudo leer y no entró en la cuenta'
+        : `Los números de ${n} otras tarjetas no se pudieron leer y no entraron en la cuenta`,
+    currencies: () => 'Hay más de una moneda en la cuenta: monedas distintas no se suman',
     no_goal: () =>
       'Una meta de esta tarjeta no vale para lo que está en pantalla, o no tiene valor en este período',
     other_period: () =>
@@ -297,9 +312,118 @@ const es: Texts = {
   },
 };
 
+const fr: Texts = {
+  goal: 'Objectif',
+  reached: 'de l’objectif',
+  goalPeriod: (from, to) => `Période de l’objectif\u00a0: du ${from} au ${to}`,
+  goalProgress: (value, target, percent, kind) =>
+    `${value} sur ${target} · ${percent} ${{ reach: "de l'objectif", limit: 'de la limite', minimum: 'du minimum' }[kind]}`,
+  goalExpected: (value) => `attendu à ce jour\u00a0: ${value}`,
+  goalProjection: (value) => `à ce rythme\u00a0: ${value} à la fin`,
+  goalStates: {
+    not_started: 'Pas encore commencé',
+    reached: 'Objectif atteint',
+    on_pace: 'Dans le rythme',
+    behind: 'En retard sur le rythme',
+    missed: 'Objectif manqué',
+    within: 'Sous la limite',
+    at_risk: 'Va dépasser la limite',
+    exceeded: 'Limite dépassée',
+    above: 'Au minimum ou au-dessus',
+    below: 'Sous le minimum',
+  },
+  trend: 'Tendance',
+  trendOf: (name) => `Tendance de ${name}`,
+  total: 'Total',
+  noData: 'Aucune donnée',
+  mapLoading: 'Chargement de la carte…',
+  mapFailed: 'Impossible de charger la carte.',
+  retry: 'Réessayer',
+  offMap: 'Pas encore placés sur le dessin :',
+  largest: 'Les plus grands :',
+  moreRows: (n) =>
+    n === null
+      ? 'Il y a d’autres lignes, qui ne tiennent pas ici'
+      : n === 1
+        ? 'Il y a 1 ligne de plus, qui ne tient pas ici'
+        : `Il y a ${formatNumber(n)} lignes de plus, qui ne tiennent pas ici`,
+  tooWide: (n) =>
+    `Le tableau a ${n} colonnes et ne tient pas dans la page\u00a0: exportez-le vers Excel pour tout voir`,
+  others: 'Autres valeurs',
+  openEnd: 'en cours',
+  from: 'de',
+  to: 'à',
+  rows: 'Lignes',
+  high: 'Maximum hors extrêmes',
+  q3: '75 % vont jusqu’à',
+  median: 'La moitié va jusqu’à',
+  q1: '25 % vont jusqu’à',
+  low: 'Minimum hors extrêmes',
+  outlier: 'Valeur extrême',
+  tones: { pos: 'Bon', warn: 'Attention', neg: 'Mauvais', neutral: 'Neutre' },
+  notices: {
+    unknown_state: (n) =>
+      n === 1
+        ? '1 ligne n’est pas un État du Brésil et a été écartée'
+        : `${n} lignes ne sont pas des États du Brésil et ont été écartées`,
+    repeated_state: (n) =>
+      n === 1
+        ? '1 ligne répète un État et a été écartée'
+        : `${n} lignes répètent un État et ont été écartées`,
+    unknown_city: (n) =>
+      n === 1
+        ? '1 ligne n’est pas une commune de cet État et a été écartée'
+        : `${n} lignes ne sont pas des communes de cet État et ont été écartées`,
+    repeated_city: (n) =>
+      n === 1
+        ? '1 ligne répète une commune et a été écartée'
+        : `${n} lignes répètent une commune et ont été écartées`,
+    no_number: (n) =>
+      n === 1
+        ? '1 ligne n’a pas de nombre et a été écartée'
+        : `${n} lignes n’ont pas de nombre et ont été écartées`,
+    not_positive: (n) =>
+      n === 1
+        ? '1 valeur est négative et n’apparaît pas dans ce graphique'
+        : `${n} valeurs sont négatives et n’apparaissent pas dans ce graphique`,
+    no_dates: (n) =>
+      n === 1
+        ? '1 ligne n’a pas de dates valides et a été écartée'
+        : `${n} lignes n’ont pas de dates valides et ont été écartées`,
+    loop: (n) =>
+      n === 1
+        ? '1 lien revient au début et a été écarté'
+        : `${n} liens reviennent au début et ont été écartés`,
+    log_scale: () =>
+      'Une échelle logarithmique n’accepte ni zéro ni négatifs : le graphique utilise l’échelle normale',
+    many_series: (n) =>
+      n === 1
+        ? '1 série plus petite a été écartée : le graphique montre les 50 plus grandes'
+        : `${n} séries plus petites ont été écartées\u00a0: le graphique montre les 50 plus grandes`,
+    no_goal: () =>
+      'Un objectif de cette carte ne concerne pas ce qui est à l’écran, ou n’a pas de valeur pour cette période',
+    other_period: () =>
+      'Les objectifs et limites écrits pour une autre période ne valent pas pour ce regroupement et ont été écartés',
+    missing_cards: (n) =>
+      n === 1
+        ? 'Le nombre d’une autre carte n’a pas pu être lu et n’entre pas dans le calcul'
+        : `Les nombres de ${n} autres cartes n’ont pas pu être lus et n’entrent pas dans le calcul`,
+    currencies: () =>
+      'Il y a plusieurs devises dans le calcul\u00a0: des devises différentes ne s’additionnent pas',
+    cut_before: () =>
+      'Les étapes précédentes ne laissent qu’une partie des périodes : les comparaisons sans la période précédente sont vides, et les moyennes et cumuls commencent à la première période restante',
+  },
+};
+
 export function blockTexts(): Texts {
   const locale = getBlockLocale();
-  return locale.startsWith('en') ? en : locale.startsWith('es') ? es : pt;
+  return locale.startsWith('en')
+    ? en
+    : locale.startsWith('es')
+      ? es
+      : locale.startsWith('fr')
+        ? fr
+        : pt;
 }
 
 export function noticeText(notice: Notice): string | null {

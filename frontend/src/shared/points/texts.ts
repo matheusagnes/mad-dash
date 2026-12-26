@@ -108,7 +108,42 @@ const es: Texts = {
   'period.year': 'año',
 };
 
-const pointTexts = { 'pt-BR': ptBR, en, es };
+const fr: Texts = {
+  open: 'Explorer les chiffres de cette carte',
+  menu: 'Que faire avec {{point}}',
+  whole: 'La carte entière',
+  filter: 'Filtrer le tableau de bord sur cette valeur',
+  records: 'Voir les enregistrements',
+  recordsOf: 'Voir les enregistrements de {{metric}}',
+  zoom: 'Voir par {{period}}',
+  down: 'Descendre vers {{group}}',
+  by: 'Ventiler par…',
+  rest: 'Comparer avec le reste par…',
+  xray: 'Radiographie de ce point',
+  explore: 'Ouvrir dans l’exploration',
+  choose: 'Choisir un point…',
+  back: 'Retour',
+  search: 'Rechercher',
+  none: 'Aucun résultat',
+  path: 'Chemin jusqu’ici',
+  start: 'Début',
+  didRecords: 'enregistrements',
+  didBy: 'par {{group}}',
+  didRest: 'comparé par {{group}}',
+  thisPoint: 'Ce point',
+  theRest: 'Le reste',
+  thisPart: 'Ce point (% de son total)',
+  theRestPart: 'Le reste (% de son total)',
+  groupBy: '{{group}} par {{period}}',
+  'period.hour': 'heure',
+  'period.day': 'jour',
+  'period.week': 'semaine',
+  'period.month': 'mois',
+  'period.quarter': 'trimestre',
+  'period.year': 'année',
+};
+
+const pointTexts = { 'pt-BR': ptBR, en, es, fr };
 
 /** Each bundle calls this on its own instance, right after `init`. */
 export function addPointTexts(i18n: I18n): void {

@@ -26,6 +26,9 @@ type Paged struct {
 func (c *Card) Report(ctx context.Context, request *Request, most int, reader *locale.Locale, begin func(Paged) error, give func([]outline.Line) error) (more bool, err error) {
 	live := *request
 	live.Live, live.Fresh = true, true
+	if ctx, err = c.reading(ctx, request.Dashboard); err != nil {
+		return false, err
+	}
 	d, err := c.begin(ctx, &live)
 	if err != nil {
 		return false, err

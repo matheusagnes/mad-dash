@@ -31,9 +31,9 @@ allow it only when you were connecting it.
 | It may | Tools |
 |---|---|
 | Read | Always there |
-| Create and change | Dashboards, cards, models, collections, timelines and the glossary. Also reading a connected account again |
-| Publish and send | Publishing, links, embeds, what each collection holds, alerts and subscriptions |
-| Delete | To the trash |
+| Create and change | Dashboards, cards, models, collections, timelines, goals and the glossary. Also reading a connected account again |
+| Publish and send | Publishing, links, embeds, what each collection holds, alerts, subscriptions and webhooks |
+| Delete | To the trash. A [webhook](webhooks.md) is deleted for good |
 
 The program asks for the first two. The person may take the second away or add the others, and
 none of them gives more than their role does. When a program calls a tool that was not allowed, it
@@ -110,22 +110,26 @@ person can bring it back.
 
 ## 3. What the agent can do
 
-71 tools. Each one asks for a role too: a `viewer` reads, and an `editor` builds and publishes.
+90 tools. Each one asks for a role too: a `viewer` reads, and an `editor` builds and publishes.
 
 | Group | Tools |
 |---|---|
-| Orientation | `whoami`, `search`, `list_customers`, `get_glossary`, `list_goals`, `get_goal_progress` |
+| Orientation | `whoami`, `search`, `list_customers`, `compare_customers`, `get_glossary` |
 | Connections | `list_data_sources`, `get_data_source_schema`, `run_sql`, `test_data_source`, `list_connected_accounts`, `sync_connected_account` |
 | [The lake](lake.md#assistants-and-agents) | `list_lake_tables`, `get_lake_table`, `inspect_lake_source`, `query_lake`, `propose_lake_plan`, `get_lake_plan`, `cancel_lake_plan`, `run_lake_table`, `cancel_lake_run` |
 | Semantic models | `list_datasets`, `get_dataset`, `create_dataset`, `update_dataset`, `delete_dataset`, `get_dataset_usage`. The segments of a model are in its definition |
+| Goals | `list_goals`, `get_goal`, `get_goal_progress`, `create_goal`, `update_goal`, `set_goal_values`, `delete_goal` |
 | Glossary | `create_term`, `update_term`, `delete_term` |
 | Widgets | `list_widgets`, `get_widget`, `preview_widget`, `create_widget`, `update_widget`, `render_widget`, `delete_widget` |
 | History | `list_versions`, `restore_version` |
 | Dashboards | `list_dashboards`, `get_dashboard`, `create_dashboard`, `duplicate_dashboard`, `update_dashboard`, `publish_dashboard`, `list_dashboard_versions`, `rollback_dashboard`, `delete_dashboard` |
+| Templates | `list_templates`, `get_template`, `apply_template` |
 | Collections | `list_collections`, `create_collection`, `update_collection`, `move_to_collection`, `delete_collection` |
 | Timelines | `list_timelines`, `list_events`, `create_timeline`, `create_event`, `update_event`, `delete_event` |
 | Sharing | `share_dashboard`, `revoke_public_link`, `create_embed_token` |
 | Alerts and subscriptions | `list_notification_channels`, `list_alerts`, `preview_alert`, `create_alert`, `update_alert`, `delete_alert`, `list_subscriptions`, `create_subscription`, `update_subscription`, `delete_subscription` |
+| Webhooks, for administrators | `list_webhooks`, `create_webhook`, `update_webhook`, `test_webhook`, `delete_webhook` |
+| Content as files | `read_content_files`, `plan_content_files`, `apply_content_files`, `propose_content_changes` (administrators only, see [Content as code](content-as-code.md)) |
 
 Three of these carry most of the weight:
 
@@ -141,7 +145,9 @@ A token made without choosing its tools has none of the ones that delete, nor `p
 `cancel_lake_plan`, `run_lake_table` and `cancel_lake_run`: check them in Settings › MCP.
 
 An agent does not create or edit a **connection**, nor a **channel** of notifications: they have
-secrets, which do not travel through an agent. A person makes them once in the studio.
+secrets, which do not travel through an agent. A person makes them once in the studio. It creates a
+webhook without seeing its secret: an administrator makes one in **Settings › Webhooks**, to check the
+signature with.
 
 ### Charts inside the program
 

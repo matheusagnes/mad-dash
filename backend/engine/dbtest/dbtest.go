@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -16,6 +17,7 @@ import (
 
 	"app/engine/lake"
 	"app/engine/sqlgen"
+	"app/engine/sqltext"
 	"app/engine/transport"
 )
 
@@ -28,6 +30,8 @@ type Database struct {
 	// Tolerance is for divisions and averages only. MySQL gives them four decimals more
 	// than the dividend has, so 2 / 3 is 0.6667.
 	Tolerance float64
+	// Old: its version has no windows, nor statistics.
+	Old bool
 }
 
 // All starts with the one the others are compared to. The variables hold
@@ -44,6 +48,17 @@ var All = []Database{
 		Boolean: "boolean", Datetime: "DateTime64(6, 'UTC')", Moment: "DateTime64(6, 'UTC')", Tolerance: 1e-9},
 	{Name: "sqlserver", Engine: sqlgen.SQLServer, Variable: "MD_TEST_SQLSERVER",
 		Boolean: "bit", Datetime: "datetime2", Moment: "datetime2", Tolerance: 1e-5},
+	// The oldest and the newest of each, because an ERP stays for many years in the one it has.
+	{Name: "oracle", Engine: sqlgen.Oracle, Variable: "MD_TEST_ORACLE",
+		Boolean: "number(1)", Datetime: "timestamp", Moment: "timestamp with time zone", Tolerance: 1e-9},
+	{Name: "oracle23", Engine: sqlgen.Oracle, Variable: "MD_TEST_ORACLE23",
+		Boolean: "number(1)", Datetime: "date", Moment: "timestamp with time zone", Tolerance: 1e-9},
+	{Name: "firebird25", Engine: sqlgen.Firebird, Variable: "MD_TEST_FIREBIRD25",
+		Boolean: "smallint", Datetime: "timestamp", Moment: "timestamp", Tolerance: 1e-9, Old: true},
+	{Name: "firebird", Engine: sqlgen.Firebird, Variable: "MD_TEST_FIREBIRD",
+		Boolean: "boolean", Datetime: "timestamp", Moment: "timestamp", Tolerance: 1e-9},
+	{Name: "firebird5", Engine: sqlgen.Firebird, Variable: "MD_TEST_FIREBIRD5",
+		Boolean: "boolean", Datetime: "timestamp", Moment: "timestamp with time zone", Tolerance: 1e-9},
 	// The variable has the folder of an engine that is running, with its socket in engine.sock.
 	{Name: "lake", Engine: sqlgen.Lake, Variable: "MD_TEST_LAKE",
 		Boolean: "boolean", Datetime: "timestamp", Moment: "timestamptz", Tolerance: 1e-9},
@@ -75,7 +90,7 @@ func (d Database) Source(t *testing.T) transport.Source {
 	password, _ := address.User.Password()
 
 	return transport.Source{
-		Engine: d.Engine, Host: address.Hostname(), Port: port, Database: strings.Trim(address.Path, "/"),
+		Engine: d.Engine, Host: address.Hostname(), Port: port, Database: strings.TrimPrefix(address.Path, "/"),
 		Username: address.User.Username(), Password: password,
 		PlainText: address.Scheme == "http", AnyCertificate: d.Engine == sqlgen.SQLServer,
 	}
@@ -106,13 +121,37 @@ func (d Database) Table(t *testing.T, pools *transport.Pools, source transport.S
 			t.Fatalf("%v\n%s\n%v", err, query, args)
 		}
 	}
+	drop := "DROP TABLE IF EXISTS " + name
+	if d.upper() {
+		drop = `DROP TABLE "` + name + `"`
+	}
 	t.Cleanup(func() {
-		if _, err := pools.Run(context.Background(), source, "DROP TABLE IF EXISTS "+name); err != nil {
+		if _, err := pools.Run(context.Background(), source, drop); err != nil {
 			t.Errorf("the table %s stays behind: %v", name, err)
 		}
 	})
-	run(t.Context(), "CREATE TABLE "+name+" ("+columns+")"+d.Storage)
 	marks := "(?" + strings.Repeat(", ?", len(rows[0])-1) + ")"
+	if d.upper() {
+		// Every column takes null there, and a statement has the values of one row.
+		names := columnNames(columns)
+		for i, kind := range types {
+			names[i] = `"` + names[i] + `" ` + kind
+		}
+		run(t.Context(), `CREATE TABLE "`+name+`" (`+strings.Join(names, ", ")+")")
+		insert := `INSERT INTO "` + name + `" VALUES ` + marks
+		if d.Engine == sqlgen.Oracle { // its driver takes the values of the bare statement for lists of them
+			insert = "BEGIN " + insert + "; END;"
+		}
+		for _, row := range rows {
+			if d.Datetime == "date" {
+				row = withoutFractions(row)
+			}
+			run(t.Context(), insert, row...)
+		}
+
+		return
+	}
+	run(t.Context(), "CREATE TABLE "+name+" ("+columns+")"+d.Storage)
 	for part := range slices.Chunk(rows, 50) {
 		run(t.Context(), "INSERT INTO "+name+" VALUES "+marks+strings.Repeat(", "+marks, len(part)-1), slices.Concat(part...)...)
 	}
@@ -126,6 +165,57 @@ func (d Database) types(columns string) []string {
 
 	return types
 }
+
+func columnNames(columns string) []string {
+	names := strings.Split(strings.TrimSuffix(columns, " null"), " null, ")
+	for i, column := range names {
+		names[i], _, _ = strings.Cut(column, " ")
+	}
+
+	return names
+}
+
+// upper: names are kept in upper case, so the ones of the tests are in quotes to stay as the
+// models have them.
+func (d Database) upper() bool { return d.Engine == sqlgen.Oracle || d.Engine == sqlgen.Firebird }
+
+// withoutFractions is a row for the DATE of Oracle, which has whole seconds.
+func withoutFractions(row []any) []any {
+	row = slices.Clone(row)
+	for i, value := range row {
+		if text, ok := value.(string); ok {
+			if at, err := time.Parse(time.DateTime, text); err == nil {
+				row[i] = at.Format(time.DateTime)
+			}
+		}
+	}
+
+	return row
+}
+
+// Handwritten quotes the names of a statement that a person wrote, because the tables of the
+// tests have names in lower case where nobody would have them.
+func (d Database) Handwritten(query string) (string, error) {
+	if !d.upper() {
+		return query, nil
+	}
+	pieces, err := sqltext.Split(query, d.Engine)
+	if err != nil {
+		return "", err
+	}
+	var written strings.Builder
+	for _, piece := range pieces {
+		if piece.Kind == sqltext.Code {
+			// After a parenthesis it is the unit of a function.
+			piece.Text = strings.ReplaceAll(names.ReplaceAllString(piece.Text, `$1"$2"`), `("day"`, "(day")
+		}
+		written.WriteString(piece.Text)
+	}
+
+	return written.String(), nil
+}
+
+var names = regexp.MustCompile(`(\b[a-z]\.)?\b(md[0-9a-z]+_[a-z]+|id|status|total|country|customer_id|day|sold_at)\b`)
 
 // deliver is for the lake, where no query can write.
 func (d Database) deliver(t *testing.T, source transport.Source, name, columns string, rows [][]any) {
@@ -143,13 +233,12 @@ func (d Database) deliver(t *testing.T, source transport.Source, name, columns s
 		t.Fatal(err)
 	}
 	delivery := &lake.Delivery{Run: run + name, Table: name, Mode: lake.ModeReplace, Files: []string{part}, Key: []string{}, Checks: []lake.Check{}}
-	names := strings.Split(columns, " null")
+	names := columnNames(columns)
 	var kept []lake.Column
 	for i, native := range d.types(columns) {
 		kind, _ := lake.TypeOf(transport.Postgres, native)
-		column, _, _ := strings.Cut(strings.TrimPrefix(names[i], ", "), " ")
-		kept = append(kept, lake.Column{Name: column, Type: kind, Treatment: lake.Keep})
-		delivery.Columns = append(delivery.Columns, lake.Field{Name: column, Type: kind})
+		kept = append(kept, lake.Column{Name: names[i], Type: kind, Treatment: lake.Keep})
+		delivery.Columns = append(delivery.Columns, lake.Field{Name: names[i], Type: kind})
 	}
 	file, err := lake.Create(filepath.Join(folder, part), kept, &lake.Hider{})
 	if err != nil {
@@ -186,6 +275,8 @@ func (d Database) Native(query string, args []any) (string, []any) {
 			mark = fmt.Sprintf("$%d", i+1)
 		case sqlgen.SQLServer:
 			mark = fmt.Sprintf("@p%d", i+1)
+		case sqlgen.Oracle:
+			mark = fmt.Sprintf(":%d", i+1)
 		case sqlgen.ClickHouse:
 			kind, text := "Nullable(String)", fmt.Sprint(arg)
 			switch arg := arg.(type) {

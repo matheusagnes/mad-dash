@@ -6,7 +6,7 @@
  */
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { searchApi } from './api';
-import { SEARCH_MIN_LENGTH } from './types';
+import { SEARCH_MIN_LENGTH, type SearchFilters } from './types';
 
 export const searchKeys = {
   all: ['search'] as const,
@@ -21,6 +21,16 @@ export function useGlobalSearch(term: string, enabled = true) {
     queryFn: () => searchApi.query(trimmed),
     enabled: enabled && trimmed.length >= SEARCH_MIN_LENGTH,
     // Results stay on screen while the next term loads — no flash of empty.
+    placeholderData: keepPreviousData,
+    staleTime: 30_000,
+  });
+}
+
+export function useFilteredSearch(filters: SearchFilters, enabled: boolean) {
+  return useQuery({
+    queryKey: [...searchKeys.all, 'filtered', filters],
+    queryFn: () => searchApi.filtered(filters),
+    enabled,
     placeholderData: keepPreviousData,
     staleTime: 30_000,
   });

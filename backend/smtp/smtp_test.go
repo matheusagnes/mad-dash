@@ -10,6 +10,7 @@ import (
 	"encoding/base64"
 	"math/big"
 	"net"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -225,7 +226,7 @@ func TestTheServerComesFromTheVariablesPHPUses(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			if got := FromEnv(config.NewEnv(c.variables)); got != c.want {
+			if got := FromEnv(config.NewEnv(c.variables)); !reflect.DeepEqual(got, c.want) {
 				t.Errorf("got  %+v\nwant %+v", got, c.want)
 			}
 		})

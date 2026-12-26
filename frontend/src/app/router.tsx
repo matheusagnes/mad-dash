@@ -109,6 +109,20 @@ export const router = createBrowserRouter([
         ],
       },
       {
+        // The whole screen, without the menus of the studio.
+        path: '/tv',
+        lazy: async () => {
+          const { TvPage } = await import('@/features/tv/TvPage');
+          return {
+            element: (
+              <OrganizationGate>
+                <TvPage />
+              </OrganizationGate>
+            ),
+          };
+        },
+      },
+      {
         element: (
           <OrganizationGate>
             <StudioLayout />
@@ -127,6 +141,26 @@ export const router = createBrowserRouter([
             lazy: async () => ({
               Component: (await import('@/features/operations/OperationalDiagnosticsPage'))
                 .OperationalDiagnosticsPage,
+            }),
+          },
+          {
+            path: '/operations/content',
+            lazy: async () => ({
+              Component: (await import('@/features/operations/center/ContentHealthPage'))
+                .ContentHealthPage,
+            }),
+          },
+          {
+            path: '/operations/work',
+            lazy: async () => ({
+              Component: (await import('@/features/operations/center/BackgroundWorkPage'))
+                .BackgroundWorkPage,
+            }),
+          },
+          {
+            path: '/search',
+            lazy: async () => ({
+              Component: (await import('@/features/search/SearchPage')).SearchPage,
             }),
           },
 
@@ -169,6 +203,24 @@ export const router = createBrowserRouter([
             path: '/customers',
             lazy: async () => ({
               Component: (await import('@/features/customers/CustomersPage')).CustomersPage,
+            }),
+          },
+          {
+            path: '/customers/overview',
+            lazy: async () => ({
+              Component: (await import('@/features/customers/OverviewPage')).OverviewPage,
+            }),
+          },
+          {
+            path: '/customers/templates',
+            lazy: async () => ({
+              Component: (await import('@/features/templates/TemplatesPage')).TemplatesPage,
+            }),
+          },
+          {
+            path: '/customers/templates/:ulid',
+            lazy: async () => ({
+              Component: (await import('@/features/templates/TemplatePage')).TemplatePage,
             }),
           },
           {

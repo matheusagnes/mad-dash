@@ -183,7 +183,9 @@ func readTable(t *testing.T, c Connector, s *Session, account *Account, table st
 	}
 	at := slices.IndexFunc(tables, func(one Table) bool { return one.Name == table })
 
-	return read(t, c, s, nil, func(r *Request) {
+	s.Lock(c.Spec())
+
+	return read(t, c, s, account.Options, func(r *Request) {
 		r.Account, r.Table, r.Columns = account, &tables[at], nil
 		for _, name := range columns {
 			r.Columns = append(r.Columns, *r.Table.Column(name))

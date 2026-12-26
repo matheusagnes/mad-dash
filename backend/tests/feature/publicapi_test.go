@@ -96,6 +96,10 @@ func TestTheScopesOfAKey(t *testing.T) {
 	server.Get(address).AssertOK()
 	server.Get(widgets).AssertOK()
 	refused(t, server.PostJSON(widgets, nil), http.StatusForbidden, "auth.forbidden")
+	// To write SQL without keeping it changes nothing.
+	refused(t, server.PostJSON(widgets+"/sql", nil), http.StatusUnprocessableEntity, "validation.failed")
+	reader := client.WithToken(limited(t, client, ana, models.Editor, "models:read").Key)
+	refused(t, reader.PostJSON("/api/v1/snippets/nobody/write", nil), http.StatusNotFound, "resource.not_found")
 	// What opens a dashboard to others is a scope of its own.
 	refused(t, server.PostJSON(address+"/public-link", nil), http.StatusForbidden, "auth.forbidden")
 	refused(t, server.PostJSON(address+"/embed-token", nil), http.StatusForbidden, "auth.forbidden")

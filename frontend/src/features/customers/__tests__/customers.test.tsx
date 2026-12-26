@@ -20,6 +20,7 @@ import { chooseCustomer, isOpenToCustomers } from '../open-customer';
 const kilo: CustomerDetail = {
   ulid: 'kilo',
   name: 'Kilo',
+  code: null,
   archivedAt: null,
   brand: { name: 'Kilo' },
   counts: { dashboards: 2, collections: 1, dataSources: 1 },

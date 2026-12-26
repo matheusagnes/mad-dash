@@ -70,7 +70,10 @@ describe('ConnectionForm — ClickHouse', () => {
     server.use(
       http.post('*/api/v1/datasources', async ({ request }) => {
         body = (await request.json()) as Record<string, unknown>;
-        return HttpResponse.json({ data: makeDatasource({ engine: 'clickhouse' }) }, { status: 201 });
+        return HttpResponse.json(
+          { data: makeDatasource({ engine: 'clickhouse' }) },
+          { status: 201 },
+        );
       }),
     );
 

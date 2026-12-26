@@ -204,12 +204,22 @@ export function usePublicLinks(ulid: string) {
   });
 }
 
+/** There is one link for each card, and for each customer where they have their own databases. */
+export interface LinkOf {
+  widget: string | null;
+  /** Its ulid, or empty for nobody in particular. */
+  customer: string;
+}
+
+export const isLinkOf = (link: PublicLink, of: LinkOf): boolean =>
+  link.widget === of.widget && (link.customer?.ulid ?? '') === of.customer;
+
 /** What the server answers is all that changed, so it goes to the list without asking again. */
 function usePutLink(ulid: string) {
   const queryClient = useQueryClient();
-  return (widget: string | null, link: PublicLink | null) =>
+  return (of: LinkOf, link: PublicLink | null) =>
     queryClient.setQueryData<PublicLink[]>(dashboardKeys.publicLinks(ulid), (links = []) => [
-      ...links.filter((one) => one.widget !== widget),
+      ...links.filter((one) => !isLinkOf(one, of)),
       ...(link === null ? [] : [link]),
     ]);
 }
@@ -219,15 +229,17 @@ export function useSavePublicLink(ulid: string) {
   const put = usePutLink(ulid);
   return useMutation({
     mutationFn: (payload: PublicLinkPayload) => dashboardsApi.createPublicLink(ulid, payload),
-    onSuccess: (link) => void put(link.widget, link),
+    onSuccess: (link) =>
+      void put({ widget: link.widget, customer: link.customer?.ulid ?? '' }, link),
   });
 }
 
 export function useRevokePublicLink(ulid: string) {
   const put = usePutLink(ulid);
   return useMutation({
-    mutationFn: (widget: string | null) => dashboardsApi.revokePublicLink(ulid, widget),
-    onSuccess: (_, widget) => void put(widget, null),
+    mutationFn: ({ widget, customer }: LinkOf) =>
+      dashboardsApi.revokePublicLink(ulid, widget, customer || undefined),
+    onSuccess: (_, of) => void put(of, null),
   });
 }
 

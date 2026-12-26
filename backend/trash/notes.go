@@ -239,7 +239,7 @@ func (d *describer) widgets() {
 func (d *describer) collections() {
 	inside := map[int64]int{}
 	for table, column := range map[string]string{
-		"dashboards": "collection_id", "widgets": "collection_id", "datasets": "collection_id", "collections": "parent_id",
+		"dashboards": "collection_id", "widgets": "collection_id", "datasets": "collection_id", "collections": "parent_id", "sql_snippets": "collection_id",
 	} {
 		found := d.counts(db.Table(table).WhereEq("organization_id", tenant.Organization(d.ctx).ID).WhereIn(column, d.ids).
 			Select(column + " as id").SelectRaw("COUNT(*) as amount").GroupBy(column))

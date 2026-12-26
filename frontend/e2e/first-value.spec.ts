@@ -62,7 +62,9 @@ test('a new workspace goes from CSV to a real dashboard without SQL or manual sc
   await expect(page).toHaveURL(/\/settings\/team$/);
   await page.getByRole('link', { name: 'Cache', exact: true }).click();
   await expect(page).toHaveURL(/\/settings\/cache$/);
-  await expect(page.getByRole('heading', { name: 'Cache de resultados', exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Cache de resultados', exact: true }),
+  ).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Membros', exact: true })).not.toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('settings.png'), fullPage: true });
 

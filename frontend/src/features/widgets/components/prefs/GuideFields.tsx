@@ -30,7 +30,13 @@ const sourceOf = (from: string, of?: string): GoalLine =>
       : { col: from, of };
 
 /** Another card, whose number is the goal. */
-function CardPicker({ value, onChange }: { value?: string; onChange: (ulid: string) => void }) {
+export function CardPicker({
+  value,
+  onChange,
+}: {
+  value?: string;
+  onChange: (ulid: string, name: string) => void;
+}) {
   const { t } = useTranslation('builder');
   const [search, setSearch] = useState('');
   const { data, isError } = useWidgets({ search: useDeferredValue(search), perPage: 20 });
@@ -50,7 +56,9 @@ function CardPicker({ value, onChange }: { value?: string; onChange: (ulid: stri
         label={t('goals.card')}
         hint={t(isError ? 'goals.cardFailed' : 'goals.cardHint')}
         value={value ?? ''}
-        onChange={(ulid) => ulid && onChange(ulid)}
+        onChange={(ulid) =>
+          ulid && onChange(ulid, found.find((card) => card.ulid === ulid)?.name ?? '')
+        }
         options={[
           value
             ? { value, label: chosen?.name ?? t('goals.cardUnknown') }
@@ -74,7 +82,8 @@ export function GoalsEditor({ columns }: { columns: ShownColumn[] }) {
   const hasPeriodGoal = useBuilderStore((s) => s.kind === 'model' && s.draft.model.goal);
   // Nothing changes in the goal until somebody chooses the card.
   const [picking, setPicking] = useState<number | null>(null);
-  const isShown = GOALS.includes(type) && !hasPeriodGoal;
+  const isMade = useBuilderStore((s) => s.draft.display.style.mix !== undefined);
+  const isShown = GOALS.includes(type) && !hasPeriodGoal && !isMade;
   const { data: allSets = [] } = useGoals(isShown && dataset !== null);
   if (!isShown) return null;
 

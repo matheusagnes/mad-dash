@@ -15,7 +15,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { dashboardKeys } from '@/features/dashboards/queries';
 import { datasourcesApi } from '@/features/datasources/api';
 import { datasourceKeys } from '@/features/datasources/queries';
-import { widgetsApi } from './api';
+import { widgetsApi, type SqlRun } from './api';
 import { scopeUlid, type WidgetScope } from './lib/scope';
 import { hashString } from './lib/spec-hash';
 import type {
@@ -23,7 +23,6 @@ import type {
   Widget,
   WidgetKind,
   WidgetListFilters,
-  WidgetParam,
   WidgetPayload,
   WidgetSpec,
 } from './types';
@@ -149,8 +148,7 @@ export function useBuilderSchema(dataSourceUlid: string | null) {
 export function useRunSql(dataSourceUlid: string | null) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: { sql: string; params?: WidgetParam[] }) =>
-      widgetsApi.runQuery(dataSourceUlid as string, input.sql, input.params),
+    mutationFn: (input: SqlRun) => widgetsApi.runQuery(dataSourceUlid as string, input),
     onSuccess: (result: SqlRunResult, input) => {
       queryClient.setQueryData(
         widgetKeys.sqlRun(dataSourceUlid ?? '', hashString(input.sql)),
@@ -160,6 +158,18 @@ export function useRunSql(dataSourceUlid: string | null) {
   });
 }
 
+/** One part of the SQL, whose answer is only looked at. */
+export const useRunPart = (dataSourceUlid: string | null) =>
+  useMutation({
+    mutationFn: (input: SqlRun) => widgetsApi.runQuery(dataSourceUlid as string, input),
+  });
+
+export const useSqlDraft = (dataSourceUlid: string) =>
+  useMutation({
+    mutationFn: (asked: { ask?: string; sql: string; error?: string }) =>
+      widgetsApi.draftSql(dataSourceUlid, asked),
+  });
+
 /** Subscribes to the cached result of the last successful run (no fetching). */
 export function useSqlRunResult(dataSourceUlid: string | null, lastRunText: string | null) {
   return useQuery({
@@ -168,7 +178,7 @@ export function useSqlRunResult(dataSourceUlid: string | null, lastRunText: stri
       lastRunText === null ? '' : hashString(lastRunText),
     ),
     // Manual-only: reached exclusively via refetch() (re-run of the SAME text).
-    queryFn: () => widgetsApi.runQuery(dataSourceUlid as string, lastRunText as string),
+    queryFn: () => widgetsApi.runQuery(dataSourceUlid as string, { sql: lastRunText as string }),
     enabled: false,
     staleTime: Infinity,
     gcTime: 60 * 60_000,

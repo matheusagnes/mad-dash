@@ -10,12 +10,14 @@ import {
   useExplore,
   type Column,
   type Preview,
+  type Sample,
   type TableOptions,
 } from './api';
 import { selectClass } from './Fields';
 
 /** What is typed about where the rows are, as text. */
 interface Where {
+  base: string;
   spreadsheet: string;
   sheet: string;
   header: string;
@@ -37,6 +39,7 @@ function whereOf(options: Partial<TableOptions> | null): Where {
     ? (options.query as { name: string; value: string }[])
     : [];
   return {
+    base: text(options?.base),
     spreadsheet: text(options?.spreadsheet),
     sheet: text(options?.sheet),
     header: text(options?.header) || '1',
@@ -54,6 +57,7 @@ function optionsOf(connector: string, where: Where): Record<string, unknown> {
   if (connector === 'google_sheets') {
     return { spreadsheet: where.spreadsheet.trim(), sheet: where.sheet, header: where.header };
   }
+  if (connector === 'airtable') return { base: where.base.trim(), sheet: where.sheet };
   if (connector === 'file') return { sheet: where.sheet };
   return {
     path: where.path.trim(),
@@ -86,6 +90,7 @@ export function TableChooser({
   connector,
   connection,
   options,
+  samples = [],
   saving,
   submit,
   onSubmit,
@@ -94,6 +99,8 @@ export function TableChooser({
   connection: string;
   /** What was chosen before. Its table keeps the name. */
   options: Partial<TableOptions> | null;
+  /** Lists of the service that are already described. */
+  samples?: Sample[];
   saving: boolean;
   submit: string;
   onSubmit: (options: TableOptions, name: string) => void;
@@ -154,7 +161,7 @@ export function TableChooser({
   );
 
   const places = preview?.places ?? [];
-  const isSheet = connector !== 'rest';
+  const isSheet = ['google_sheets', 'airtable', 'file'].includes(connector);
   const chosen = rows.filter((row) => taken.includes(row.from));
   const update = (from: string, part: Partial<Column>) =>
     setRows(rows.map((row) => (row.from === from ? { ...row, ...part } : row)));
@@ -172,6 +179,30 @@ export function TableChooser({
           <div className="grid gap-4 sm:grid-cols-[1fr_8rem]">
             {text('spreadsheet', { required: true })}
             {text('header', { type: 'number' })}
+          </div>
+        )}
+        {connector === 'airtable' && text('base', { required: true })}
+        {options === null && samples.length > 0 && (
+          <div className="flex flex-col gap-2">
+            <Label htmlFor={`${id}-sample`}>{t('sample')}</Label>
+            <select
+              id={`${id}-sample`}
+              className={selectClass}
+              defaultValue=""
+              onChange={(event) => {
+                const sample = samples.find((one) => one.name === event.target.value);
+                setWhere(whereOf(sample?.options ?? null));
+                setName(sample?.title ?? '');
+                setPreview(null);
+              }}
+            >
+              <option value="">{t('otherTable')}</option>
+              {samples.map((sample) => (
+                <option key={sample.name} value={sample.name}>
+                  {sample.title}
+                </option>
+              ))}
+            </select>
           </div>
         )}
         {!isSheet && (
@@ -237,7 +268,9 @@ export function TableChooser({
 
       {places.length > (isSheet ? 1 : 0) && (
         <div className="flex flex-col gap-2">
-          <Label htmlFor={`${id}-place`}>{t(isSheet ? 'where.sheet' : 'foundLists')}</Label>
+          <Label htmlFor={`${id}-place`}>
+            {t(connector === 'airtable' ? 'where.table' : isSheet ? 'where.sheet' : 'foundLists')}
+          </Label>
           <select
             id={`${id}-place`}
             className={selectClass}

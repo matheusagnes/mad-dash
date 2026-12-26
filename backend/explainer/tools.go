@@ -19,12 +19,12 @@ import (
 	"app/engine/failure"
 	"app/engine/insight"
 	"app/engine/llm"
-	"app/engine/locale"
 	"app/engine/ordered"
 	"app/engine/sheet"
 	"app/outside"
 	"app/services"
 	"app/sources"
+	"app/tenant"
 )
 
 var (
@@ -256,7 +256,7 @@ func (r *reader) read(ctx context.Context, ulid string, sent sent) (*reading, er
 		Rows: drawing.Meta.RowCount, Incomplete: answer.Truncated || answer.CellsCut,
 	}
 	read.Series, read.MoreSeries = insight.Read(drawing.Block, r.limits.Series, r.limits.Points)
-	if tabulated, ok := sheet.Tabulate(drawing.Block, new(locale.Of(lang.Locale(ctx)))); ok {
+	if tabulated, ok := sheet.Tabulate(drawing.Block, new(tenant.Reader(ctx, lang.Locale(ctx)))); ok {
 		read.Table = r.table(&tabulated)
 	}
 

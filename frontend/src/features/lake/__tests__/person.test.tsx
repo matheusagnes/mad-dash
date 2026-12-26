@@ -35,7 +35,12 @@ const trace: Trace = {
 
 beforeAll(() => i18n.changeLanguage('en'));
 beforeEach(() => {
-  vi.mocked(useCurrentRole).mockReturnValue({ role: 'admin', isAdmin: true, isPending: false });
+  vi.mocked(useCurrentRole).mockReturnValue({
+    role: 'admin',
+    isAdmin: true,
+    can: () => true,
+    isPending: false,
+  });
   server.use(http.get(erasures, () => HttpResponse.json({ data: [] })));
 });
 
@@ -118,7 +123,12 @@ it('asks again for one that did not end', async () => {
 });
 
 it('is only for administrators', async () => {
-  vi.mocked(useCurrentRole).mockReturnValue({ role: 'editor', isAdmin: false, isPending: false });
+  vi.mocked(useCurrentRole).mockReturnValue({
+    role: 'editor',
+    isAdmin: false,
+    can: () => false,
+    isPending: false,
+  });
   open();
   expect(await screen.findByText('Only an administrator can erase a person.')).toBeVisible();
   expect(screen.queryByLabelText('What identifies the person')).not.toBeInTheDocument();

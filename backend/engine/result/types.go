@@ -86,6 +86,23 @@ var types = map[string]map[string]Type{
 		Bytes:    "BINARY VARBINARY",
 		String:   "TEXT VARCHAR CHAR CHARACTER STRING TIME ARRAY GEOGRAPHY GEOMETRY",
 	}),
+	// Its DATE has a time.
+	"oracle": names(map[Type]string{
+		Number:   "NUMBER FLOAT BINARY_FLOAT BINARY_DOUBLE",
+		Boolean:  "BOOLEAN",
+		Datetime: "DATE TIMESTAMP",
+		JSON:     "JSON",
+		Bytes:    "RAW LONG_RAW BLOB BFILE VECTOR",
+		String:   "VARCHAR2 NVARCHAR2 CHAR NCHAR CLOB NCLOB LONG ROWID UROWID INTERVAL XMLTYPE",
+	}),
+	"firebird": names(map[Type]string{
+		Number:   "SMALLINT INTEGER BIGINT INT128 NUMERIC DECIMAL DECFLOAT DECFIXED FLOAT DOUBLE",
+		Boolean:  "BOOLEAN",
+		Date:     "DATE",
+		Datetime: "TIMESTAMP",
+		// A text without a limit is a BLOB too. The cells that are not text are found one by one.
+		String: "CHAR VARCHAR TIME BLOB",
+	}),
 	"lake": names(map[Type]string{
 		Number:   "TINYINT SMALLINT INTEGER BIGINT HUGEINT UTINYINT USMALLINT UINTEGER UBIGINT UHUGEINT FLOAT DOUBLE DECIMAL",
 		Boolean:  "BOOLEAN",

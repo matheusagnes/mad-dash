@@ -5,6 +5,8 @@ import (
 	"strings"
 	"time"
 
+	"go.laravel.com/mail"
+
 	"app/engine/insight"
 	"app/engine/locale"
 	"app/engine/sheet"
@@ -34,6 +36,9 @@ const (
 	Check    Kind = "test"
 	// Stopped tells whoever saved a delivery that it cannot be sent any more.
 	Stopped Kind = "stopped"
+	// LinkClosed tells whoever made a public link, or the embed tokens of a dashboard, that it opens
+	// nothing until somebody looks at it.
+	LinkClosed Kind = "link_closed"
 )
 
 // Message is what there is to tell, before it is written for a language and a channel.
@@ -62,6 +67,18 @@ type Message struct {
 	PDFFailed bool
 	About     About
 	Brand     mails.Brand // of the emails
+	Envelope  Envelope
+}
+
+// Envelope is how the organization sends its emails. The empty one is of the installation.
+type Envelope struct {
+	Name, ReplyTo string
+	Style         string // of models.MailStyles
+	// Refuses tells the addresses that may not receive. Nil refuses none.
+	Refuses func(address string) bool
+	// Server and Address go together: nil is for the server and the address of the installation.
+	Server  mail.Transport
+	Address string
 }
 
 // Condition is an alert that is met.

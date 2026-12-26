@@ -70,7 +70,18 @@ export const NAMED_TOOLS: ReadonlySet<string> = new Set([
   'get_dataset_usage',
   'get_glossary',
   'list_goals',
+  'get_goal',
   'get_goal_progress',
+  'create_goal',
+  'update_goal',
+  'set_goal_values',
+  'delete_goal',
+  // Other systems
+  'list_webhooks',
+  'create_webhook',
+  'update_webhook',
+  'test_webhook',
+  'delete_webhook',
   // Widgets
   'list_widgets',
   'get_widget',
@@ -81,6 +92,7 @@ export const NAMED_TOOLS: ReadonlySet<string> = new Set([
   'delete_widget',
   // Dashboards
   'list_customers',
+  'compare_customers',
   'list_dashboards',
   'get_dashboard',
   'create_dashboard',
@@ -89,6 +101,9 @@ export const NAMED_TOOLS: ReadonlySet<string> = new Set([
   'delete_dashboard',
   'publish_dashboard',
   'list_dashboard_versions',
+  'list_templates',
+  'get_template',
+  'apply_template',
   'rollback_dashboard',
   'share_dashboard',
   'revoke_public_link',
@@ -96,6 +111,11 @@ export const NAMED_TOOLS: ReadonlySet<string> = new Set([
   // Models and widgets
   'list_versions',
   'restore_version',
+  // The content as files
+  'read_content_files',
+  'plan_content_files',
+  'apply_content_files',
+  'propose_content_changes',
   // Everything
   'search',
   'whoami',

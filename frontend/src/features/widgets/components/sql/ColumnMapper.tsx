@@ -53,7 +53,7 @@ function SourceChip({ column, mapped }: { column: ResultColumn; mapped: boolean 
       )}
       title={column.type}
     >
-      <span className="truncate">{column.name}</span>
+      <span className="truncate">{column.label ?? column.name}</span>
       <span className="text-[10px] text-muted-foreground">{column.type}</span>
     </button>
   );
@@ -89,7 +89,11 @@ export function ColumnMapper({ columns }: { columns: ResultColumn[] }) {
 
   const onDragStart = (event: DragStartEvent) => {
     const id = String(event.active.id);
-    const name = id.startsWith('col:') ? id.slice(4) : id.startsWith('chip:') ? id.split(':')[2] : null;
+    const name = id.startsWith('col:')
+      ? id.slice(4)
+      : id.startsWith('chip:')
+        ? id.split(':')[2]
+        : null;
     setActive(columns.find((c) => c.name === name) ?? null);
   };
 
@@ -124,10 +128,7 @@ export function ColumnMapper({ columns }: { columns: ResultColumn[] }) {
     add(well, col.name);
   };
 
-  const mappedNames = new Set([
-    ...groupsOf(mapping),
-    ...mapping.valueCols,
-  ]);
+  const mappedNames = new Set([...groupsOf(mapping), ...mapping.valueCols]);
 
   return (
     <DndContext
@@ -164,7 +165,7 @@ export function ColumnMapper({ columns }: { columns: ResultColumn[] }) {
       <DragOverlay>
         {active && (
           <span className="rounded-full border border-primary bg-background px-2.5 py-0.5 text-xs shadow">
-            {active.name}
+            {active.label ?? active.name}
           </span>
         )}
       </DragOverlay>

@@ -39,6 +39,7 @@ type Plan struct {
 	every    []int             // the places of all of them
 	time     int               // the dimension with the dates, or -1
 	bucket   string
+	week     period.Week
 	parts    []part
 	sorted   bool // here, by a calculation
 }
@@ -225,7 +226,7 @@ func fits(bucket, unit string) bool {
 }
 
 func plan(m *sqlgen.Model, question sqlgen.Question, options sqlgen.Options) (*Plan, error) {
-	p := &Plan{question: question}
+	p := &Plan{question: question, week: options.Week}
 	p.time, p.bucket = dates(m, question.Dimensions)
 	for i, dimension := range question.Dimensions {
 		kind := model.String
@@ -281,7 +282,7 @@ func plan(m *sqlgen.Model, question sqlgen.Question, options sqlgen.Options) (*P
 			if c.Restart != "" {
 				var err error
 				if filters, err = since(conditions, question.Dimensions[p.time].Field, options, func(day time.Time) time.Time {
-					return period.Start(day, c.Restart)
+					return options.Week.Start(day, c.Restart)
 				}); err != nil {
 					return nil, err
 				}
@@ -294,7 +295,7 @@ func plan(m *sqlgen.Model, question sqlgen.Question, options sqlgen.Options) (*P
 				break
 			}
 			filters, err := since(conditions, question.Dimensions[p.time].Field, options, func(day time.Time) time.Time {
-				return period.Add(period.Start(day, p.bucket), p.bucket, 1-c.Periods)
+				return period.Add(options.Week.Start(day, p.bucket), p.bucket, 1-c.Periods)
 			})
 			if err != nil {
 				return nil, err
@@ -527,7 +528,7 @@ func (p *Plan) accumulate(part *part, answers [][][]any) map[string]any {
 			}
 			since := time.Time{}
 			if part.Restart != "" {
-				since = period.Start(day, part.Restart)
+				since = p.week.Start(day, part.Restart)
 			}
 			series := p.series(row)
 			current := runs[series]

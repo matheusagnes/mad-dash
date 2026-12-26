@@ -19,7 +19,7 @@ var Types = []Type{KPIs, Bar, Bars, Line, Area, Donut, Gauge, Funnel, Table, Lis
 
 var (
 	tones       = []Tone{Positive, Warning, Negative, Neutral}
-	formatKinds = []string{"number", "currency", "percent", "duration", "date", "url", "email"}
+	formatKinds = []string{"number", "currency", "percent", "duration", "date", "url", "email", "image"}
 	annotations = []Annotation{Ratio, Pct, Delta, Off}
 	webAddress  = regexp.MustCompile(`(?i)\Ahttps?://`)
 )
@@ -124,6 +124,7 @@ func (n node) style() Style {
 		style.Conditions = append(style.Conditions, condition.condition())
 	}
 	borrowed := 0
+	style.Mix = n.at("mix").mix()
 	for _, goal := range n.at("goals").items("must be a list of {value, label}, {col, label}, {set, label} or {card, label}.") {
 		style.Goals = append(style.Goals, goal.goalLine())
 		if style.Goals[len(style.Goals)-1].Card != "" {
@@ -203,6 +204,7 @@ func (n node) style() Style {
 		shown := grand.flag()
 		style.GrandTotal = &shown
 	}
+	style.Grid = n.at("grid").grid()
 	align := n.at("align")
 	const sides = "must map column names to left or right."
 	style.Align = each(align, sides, func(side node) Side {
@@ -215,6 +217,24 @@ func (n node) style() Style {
 	})
 
 	return style
+}
+
+func (n node) grid() *Grid {
+	if !n.object("must be an object.") {
+		return nil
+	}
+	grid := &Grid{Stripes: n.at("stripes").flag(), Numbers: n.at("numbers").flag(), Wrap: n.at("wrap").flag(), List: n.at("list").flag()}
+	if freeze := n.at("freeze"); freeze.given() {
+		grid.Freeze = new(freeze.whole(0, maxFrozen, "must be a whole number between 0 and 5."))
+	}
+	grid.Widths = each(n.at("widths"), "must map column names to pixels.", func(width node) int {
+		return width.whole(minWidth, maxWidth, "must be a whole number between 48 and 800.")
+	})
+	if grid.Freeze == nil && !grid.Stripes && !grid.Numbers && !grid.Wrap && !grid.List && len(grid.Widths) == 0 {
+		return nil
+	}
+
+	return grid
 }
 
 func (n node) condition() Condition {

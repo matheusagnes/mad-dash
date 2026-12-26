@@ -12,19 +12,22 @@ import (
 type Goal struct {
 	model.Model
 
-	ID             int64      `json:"-"`
-	ULID           string     `json:"-" db:"ulid"`
-	OrganizationID int64      `json:"-"`
-	DatasetID      int64      `json:"-"`
-	Name           string     `json:"-"`
-	Metric         string     `json:"-"` // of the dataset
-	Field          string     `json:"-"` // the date that says which period a row is in
-	Kind           string     `json:"-"` // of target.Kinds
-	CreatedBy      *int64     `json:"-"`
-	CreatedAt      time.Time  `json:"-"`
-	UpdatedAt      time.Time  `json:"-"`
-	DeletedAt      *time.Time `json:"-"`
-	DeletedBy      *int64     `json:"-"`
+	ID             int64  `json:"-"`
+	ULID           string `json:"-" db:"ulid"`
+	OrganizationID int64  `json:"-"`
+	DatasetID      int64  `json:"-"`
+	Name           string `json:"-"`
+	Metric         string `json:"-"` // of the dataset
+	Field          string `json:"-"` // the date that says which period a row is in
+	Kind           string `json:"-"` // of target.Kinds
+	// By is the field that says which part a row is of, as a branch or somebody who sells, or
+	// boards.EachCustomer. Nil is for goals of the whole.
+	By        *string    `json:"-"`
+	CreatedBy *int64     `json:"-"`
+	CreatedAt time.Time  `json:"-"`
+	UpdatedAt time.Time  `json:"-"`
+	DeletedAt *time.Time `json:"-"`
+	DeletedBy *int64     `json:"-"`
 
 	Dataset *Dataset `json:"-" model:"belongs_to"`
 }
@@ -48,6 +51,7 @@ type GoalTarget struct {
 	ID             int64   `json:"-"`
 	OrganizationID int64   `json:"-"`
 	GoalID         int64   `json:"-"`
+	Part           string  `json:"-"` // a value of the field of By, or empty for the whole
 	Unit           string  `json:"-"` // of target.Units
 	StartsOn       string  `json:"-"` // the first day of the period, as 2026-12-01
 	Value          float64 `json:"-"`

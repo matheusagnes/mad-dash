@@ -102,7 +102,7 @@ func textFilter(filter model.Filter, engine string) bool {
 // dayFilter tells whether a condition on a date keeps or leaves each period of a grain as
 // a whole. A day in a filter is all of it, so the end of what "until the 31st" keeps is
 // the start of the next day.
-func dayFilter(filter model.Filter, grain string) bool {
+func dayFilter(filter model.Filter, grain string, week period.Week) bool {
 	whole := func(value any, midnightToo bool, after int) bool {
 		text, _ := value.(string)
 		if _, ok := period.Parse(text); ok {
@@ -117,7 +117,9 @@ func dayFilter(filter model.Filter, grain string) bool {
 			return false
 		}
 
-		return starts(at.AddDate(0, 0, after), grain)
+		day := at.AddDate(0, 0, after)
+
+		return week.Start(day, grain).Equal(day)
 	}
 
 	switch filter.Op {
@@ -138,21 +140,6 @@ func dayFilter(filter model.Filter, grain string) bool {
 	}
 
 	return grain == "day" && whole(filter.Value, false, 0)
-}
-
-func starts(day time.Time, grain string) bool {
-	switch grain {
-	case "week":
-		return day.Weekday() == time.Monday
-	case "month":
-		return day.Day() == 1
-	case "quarter":
-		return day.Day() == 1 && (day.Month()-1)%3 == 0
-	case "year":
-		return day.YearDay() == 1
-	}
-
-	return true
 }
 
 // textual tells whether the values of a field are compared as texts.

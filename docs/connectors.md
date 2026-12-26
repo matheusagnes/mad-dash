@@ -1,17 +1,19 @@
 # Connectors
 
-mad-dash connects to seven engines. Four speak a PDO wire protocol and share one
-transport; the other three (ClickHouse, BigQuery, Snowflake) have no PDO driver at
-all and are reached over HTTP by transports of their own. Everything above the transport —
+mad-dash connects to nine engines. ClickHouse, BigQuery and Snowflake are reached over HTTP;
+the others speak the protocol of their database, with drivers written in Go: there is no
+client of the database to install. Everything above the transport —
 the semantic layer, the SQL guard, the row caps, the audit log — is identical for
 all of them.
 
 | Engine | Reached over | Tunnel (SSH) | Read-only enforced by |
 |---|---|---|---|
-| MySQL / MariaDB | PDO | yes | `SET TRANSACTION READ ONLY` + statement guard |
-| PostgreSQL | PDO | yes | `SET TRANSACTION READ ONLY` + statement guard |
-| SQLite | PDO (local file) | — | `PRAGMA query_only` + statement guard |
-| SQL Server | PDO | yes | statement guard + `SQLSRV_ATTR_QUERY_TIMEOUT` |
+| MySQL / MariaDB | its protocol | yes | `SET TRANSACTION READ ONLY` + statement guard |
+| PostgreSQL | its protocol | yes | `SET TRANSACTION READ ONLY` + statement guard |
+| SQLite | a local file | — | `PRAGMA query_only` + statement guard |
+| SQL Server | its protocol | yes | statement guard + every query in a transaction that is undone |
+| Oracle | its protocol | yes | `SET TRANSACTION READ ONLY` + statement guard |
+| Firebird | its protocol | yes | a read-only transaction + statement guard |
 | ClickHouse | HTTP interface | yes | `readonly=1` on every request + statement guard |
 | **BigQuery** | REST (Jobs API) | — | **statement guard only** + your IAM roles |
 | **Snowflake** | SQL REST API v2 | — | **statement guard only** + your Snowflake role |
@@ -303,7 +305,90 @@ quoted.
 
 ---
 
-## PostgreSQL and MySQL: SSL
+## Oracle
+
+From version 11g. No Oracle client is needed.
+
+### Connection fields
+
+| Field | Maps to | Notes |
+|---|---|---|
+| Banco de dados | `database` | the service name, or the SID |
+| Tipo do nome | `options.name_type` | `service` (default) or `sid`. Old databases usually have a SID |
+| Schema | `options.schema` | whose tables to read. Blank is the schema of the user itself |
+| SSL | `options.ssl_mode`, `ssl_ca`, `ssl_cert` | as in PostgreSQL, except `prefer`: Oracle encrypts on another port (TCPS, often 2484), so the port has to be that one |
+
+### A user that only reads
+
+```sql
+CREATE USER mad_dash IDENTIFIED BY "…";
+GRANT CREATE SESSION TO mad_dash;
+GRANT SELECT ON erp.orders TO mad_dash;     -- one for each table
+```
+
+The transaction of every query is read-only, which refuses to change rows. It does not refuse
+to create or drop a table, so the statement guard is asked about every statement of a read-only
+connection too. The guard also refuses what reaches outside of the database: links (`@other`),
+the `UTL_`, `DBMS_` (except `DBMS_LOB`) and `APEX_` packages, `HTTPURITYPE` and the like, and
+sequences.
+
+### Known divergences
+
+- **An empty text is null**, because it is for Oracle. A filter for an empty text looks for null.
+- **Two columns with the same name** in a SQL widget are refused by Oracle
+  (`ORA-00918`), since the limit of rows goes around the statement. Give one of them another name.
+- **`DATE` has a time.** It is shown when it is not midnight.
+- Names that were created without quotes are in upper case, and are shown so. Give them labels
+  in the model.
+- Strings written as `q'[…]'` are refused. Write the quote twice.
+- The zones of a server are the ones of when it was installed, and an 11g still gives Brazil a
+  summer time. So the changes of the clocks go in the query, for the last ten years and the next
+  ten. An older moment has the offset of ten years ago, which may be one hour off.
+- There is no query plan: Oracle writes it in a table.
+
+---
+
+## Firebird
+
+From version 2.5. Before version 3 there are no window functions, statistics nor booleans. Tables,
+groups, filters, pages, comparisons with other periods and running totals work all the same, and a
+flag is a number that is 0 or 1. What needs a window is refused with `query.engine_too_old`: the
+median and the percentiles, the deviation and the variance, and the sums of a table that a join
+repeats.
+
+### Connection fields
+
+| Field | Maps to | Notes |
+|---|---|---|
+| Caminho ou apelido do banco | `database` | as the **server** sees the file, such as `/data/erp.fdb` or `C:\erp\erp.fdb`, or its alias. The path to another server (`host:path`) is refused |
+| Caracteres | `options.charset` | what the texts are in: `UTF8`, `WIN1252` or `ISO8859_1`. Blank asks the database. One that says nothing (`NONE`) has the bytes that the programs of Windows wrote, and is read as `WIN1252` |
+| Role | `options.role` | only when the right to read comes from a role |
+
+### A user that only reads
+
+```sql
+CREATE USER mad_dash PASSWORD '…';
+GRANT SELECT ON TABLE orders TO USER mad_dash;   -- one for each table
+```
+
+Every query runs in a read-only transaction, where the server refuses to write, in procedures
+too. Generators are out of transactions, so the guard refuses `GEN_ID` and `NEXT VALUE FOR`.
+
+### Known divergences
+
+- **Time zones.** Firebird only knows them since version 4, so mad-dash writes the changes of the
+  clocks in the query, for the last ten years and the next ten. An older moment has the offset
+  of ten years ago, which may be one hour off where the clocks changed.
+- A value in a question has up to 8,191 letters.
+- In a database without a character set, looking for a text without minding the case only works for
+  letters without an accent.
+- A calculated number is a double, with 15 digits: until version 4 its decimals only had 18.
+- Names that were created without quotes are in upper case, and are shown so.
+- There is no schema and no query plan.
+
+---
+
+## PostgreSQL, MySQL and Oracle: SSL
 
 The **SSL** field of the connection says how much the network between mad-dash and the
 database is trusted. The names are the ones of PostgreSQL, in `options.ssl_mode`:
@@ -342,6 +427,44 @@ When the connection test fails for one of these, its `reason` says which:
 `tls_failed` for the rest.
 
 ---
+
+## The identity of the server in a cloud
+
+A server that runs in AWS, Google Cloud or Azure can enter a database as itself, with a token that
+lasts minutes. There is no password to keep, to leak or to change.
+
+| Cloud | Databases | Who the server is |
+|---|---|---|
+| AWS | PostgreSQL and MySQL in RDS and Aurora | the role of the machine (EC2), of the task (ECS), of the pod (EKS), or the keys in `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` |
+| Google Cloud | PostgreSQL and MySQL in Cloud SQL, and BigQuery | the service account of the machine, of the service or of the pod, or the key file of `GOOGLE_APPLICATION_CREDENTIALS` |
+| Azure | PostgreSQL, MySQL and Azure SQL | the managed identity of the machine or of the app, or the workload identity of the pod. `AZURE_CLIENT_ID` says which one when there are several |
+
+1. In the cloud, let that identity enter the database: `rds-db:connect` and a user with `rds_iam` in
+   RDS, `roles/cloudsql.instanceUser` and a user of the type IAM in Cloud SQL, `roles/bigquery.jobUser`
+   and `roles/bigquery.dataViewer` in BigQuery, a user made from the Entra identity in Azure. Give it
+   only the right to read.
+2. In the server, name the databases in `MD_CLOUD_IDENTITY_HOSTS`, each one with the organization that
+   may enter it: `01JD…/shop.abc.eu-west-1.rds.amazonaws.com`. Without it nothing changes.
+3. In the connection, an administrator chooses **How it enters**. The user is the one that the
+   database knows the identity by, and BigQuery needs the project that pays.
+
+> The identity opens whatever the server may open, and every administrator of the organization can
+> use it for the databases that the list gives to it. A database with no organization in the list is
+> for an installation that has only one. When a second organization is made, it closes for both,
+> with the connections that were there, until the list says whose it is.
+
+So that nobody else gets the token:
+
+- it only goes to the names in the list, and the list is read again at each query;
+- the certificate of the server is always checked: *verify-full*, or *verify-ca* with the authority
+  of that server in the connection (Cloud SQL has one for each instance). RDS needs the
+  [certificates of AWS](https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem) as the
+  authority;
+- it does not go through an SSH tunnel;
+- only administrators choose it, or change the server, the user or the database of a connection
+  that has it.
+
+Files of the type `external_account` are not read in `GOOGLE_APPLICATION_CREDENTIALS`.
 
 ## Troubleshooting
 

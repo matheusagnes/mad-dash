@@ -24,6 +24,16 @@ const data = {
       thresholdSeconds: 600,
     },
   ],
+  tasks: [
+    {
+      command: 'mad-dash:check-alerts',
+      nextAt: '2026-09-09T12:01:00+00:00',
+      lastAt: '2026-09-09T11:59:00+00:00',
+      tookMs: 40,
+      failed: true,
+    },
+  ],
+  failedJobs: [{ job: 'export.write', queue: 'reports', failedAt: '2026-09-09T11:40:00+00:00' }],
 };
 const response = () => Response.json({ data });
 const show = () =>

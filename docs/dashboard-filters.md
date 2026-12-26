@@ -145,6 +145,54 @@ cards like these, visitors get all the values of the field, so choose one that t
 know, or write the options. Filters on metrics, as in "more than 5 orders", are not
 considered.
 
+## Places and codes
+
+A `location` filter is about a country, a state, a city or a postal code (`place`). It works like
+a select, with fixed options or the ones of a model, and shows `SP` as São Paulo and `BR` as
+Brasil. The value that goes to the query is the one in the data. The names of states are the
+Brazilian ones; another code stays as it is. The PDF writes countries by their code.
+
+An `id` filter looks for the whole code, and has no options. With **Multiple** it takes a list
+pasted from a spreadsheet: lines, spaces, commas and semicolons separate the codes.
+
+## Where the filters are
+
+`filterBar`, in the layout, puts the filters in a drawer at the side (`side`) or behind a button
+that stays in sight while the page scrolls (`floating`). Without it they are in a bar over the
+cards. `group` is a name that some of them are shown under.
+
+`in` takes a filter out of the bar and puts it inside of a card, or of a text or a title, by the
+ULID of the widget or the id of the note. It still changes every card that it reaches. When the
+card is gone the filter goes back to the bar. A card with a filter in it does not hide without
+results, or nobody could undo the filter. Where a filter is changes nothing about who may
+change it: one that is locked shows its value and no control.
+
+## The same choice in several dashboards
+
+With `session`, the choice goes along to the other dashboards that have a filter with the same
+key which is also marked. It stays in the tab of the browser, for that person in that
+organization, until the tab is closed, and never goes to the server by itself. A value that is
+not an option in the next dashboard is left out. This is only in the studio: a visitor of an
+embed or of a public link has one dashboard.
+
+## A dashboard set up by its address
+
+```text
+/dashboards/{dashboard}?state=SP&city=Santos,Campinas&tab=Stores&theme=dark
+/p/{token}?state=SP&tab=Stores
+```
+
+Each filter is a parameter with its key, `tab` is the title or the id of a tab, and `theme` is
+`light` or `dark`. A filter whose key is one of the names that the page uses, such as `tab`, goes
+in `filters`, as JSON. **Copy link with the filters**, in the menu of a dashboard, writes the
+address of what is on the screen. The filters come in this order: the address, what was chosen in
+another dashboard, what the person left the last time and the default of the author. Opening an
+address is not remembered as a choice.
+
+The page leaves out a filter that the dashboard does not have, a value that is not one of the
+fixed options, and every locked filter. The server checks all of that again. In an embed, the
+filters and the theme come from the page around it.
+
 ## Applying with a button, and coming back
 
 **Apply the filters with a button**, in the filter manager, is for dashboards with slow
@@ -175,6 +223,11 @@ Give the parameter a default, for whoever chooses nothing.
 In a text card, `{{state}}` is the current value of the filter with that key, as the
 filter bar shows it. It is always plain text: what somebody types in a filter cannot become
 formatting, a link or HTML. A mark that is no filter stays as it was written.
+
+The address of a link card or of a picture takes marks too, after the site:
+`https://erp.example/orders?state={{state}}`. The value is escaped, so it is always one piece of the
+address, and a mark in the name of the site is refused. It works in embeds, public links and the
+PDF.
 
 ## Cards that hide without results
 

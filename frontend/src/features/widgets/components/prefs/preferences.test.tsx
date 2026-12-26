@@ -17,6 +17,7 @@ const goals = vi.hoisted((): Goal[] => [
     metricLabel: 'Revenue',
     field: 'paid_at',
     kind: 'reach',
+    by: null,
     dataset: { ulid: 'sales', name: 'Vendas' },
     canEdit: true,
     updatedAt: null,
