@@ -28,6 +28,13 @@ export interface Reading {
   size?: number;
   sort?: { column: string; dir: 'asc' | 'desc' };
   where?: Condition[];
+  /** Where the fields of a pivot are, each by its place in the pivot of the author. */
+  pivot?: PivotOrder;
+}
+
+export interface PivotOrder {
+  rows: number[];
+  cols: number[];
 }
 
 /** What a visitor asks in place of what the card does, when their credential lets them. */
@@ -62,6 +69,8 @@ export interface ColumnSummary {
 
 /** What a table needs to be read over all its rows. */
 export interface TableReader {
+  /** The card, whose columns each reader may arrange. */
+  widget?: string;
   reading: Reading;
   meta: TableMeta | undefined;
   busy: boolean;
@@ -98,25 +107,24 @@ export function turned(reading: Reading, page: number): Reading {
 
 /** The same reading with other filters: the first page, of the card that nobody clicked on. */
 export function carried(reading: Reading): Reading {
-  return reading.path ? asking(reading) : turned(reading, 1);
+  return reading.path ? base(reading) : turned(reading, 1);
 }
 
 /** What the card shows after one more click. The order and the page were of another table. */
 export function opened(reading: Reading, step: Step): Reading {
-  return { ...asking(reading), path: [...(reading.path ?? []), step] };
+  return { ...base(reading), path: [...(reading.path ?? []), step] };
 }
 
 /** The card as it was after so many clicks. */
 export function backTo(reading: Reading, clicks: number): Reading {
-  return clicks > 0
-    ? { ...asking(reading), path: reading.path?.slice(0, clicks) }
-    : asking(reading);
+  return clicks > 0 ? { ...base(reading), path: reading.path?.slice(0, clicks) } : base(reading);
 }
 
-/** Only the question of the reader, without what they did with its answer. */
-function asking({ ask }: Reading): Reading {
-  return ask ? { ask } : {};
-}
+/** The question of the reader, and the pivot as they arranged it: the places in the path are of it. */
+const base = ({ ask, pivot }: Reading): Reading => ({
+  ...(ask ? { ask } : {}),
+  ...(pivot ? { pivot } : {}),
+});
 
 /** What the server is told of a reading. */
 export function written(reading: Reading): string {
@@ -148,6 +156,7 @@ export function readerOf(
   summarize: (widget: string, column: string) => Promise<ColumnSummary>,
 ): TableReader {
   return {
+    widget,
     reading: cell?.reading ?? {},
     meta: cell?.meta?.table,
     busy: cell?.status === 'loading',

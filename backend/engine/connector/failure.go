@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"regexp"
 	"time"
+
+	"app/engine/ordered"
 )
 
 // What can go wrong at a service, in a way that a person or a schedule can do something about.
@@ -73,4 +75,14 @@ func reason(value any) string {
 	}
 
 	return text
+}
+
+// decode reads the JSON of an answer.
+func decode(body []byte) (any, error) {
+	decoded, err := ordered.Decode(body)
+	if err != nil {
+		return nil, fail(Unexpected, "json")
+	}
+
+	return decoded, nil
 }

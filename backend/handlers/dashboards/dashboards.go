@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
+	"app/access"
 	"app/api"
 	"app/appearance"
 	"app/audit"
@@ -318,6 +319,11 @@ func Duplicate(r *web.Request) *web.Response {
 	)...)
 	if err != nil {
 		return web.Fail(err)
+	}
+	if data.Bool("copyCards") {
+		if err := access.MustChange(r, models.WidgetKind); err != nil {
+			return web.Fail(err)
+		}
 	}
 	how := boards.Copying{Cards: data.Bool("copyCards"), Folder: board.CollectionID, Confirmed: data.Bool("confirmAccess")}
 	if data.Has("collectionUlid") {

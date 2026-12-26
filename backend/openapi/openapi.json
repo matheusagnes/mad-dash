@@ -16,6 +16,28 @@
         ],
         "type": "object"
       },
+      "Access": {
+        "properties": {
+          "change": {
+            "type": "string"
+          },
+          "columns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "table": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "change",
+          "columns",
+          "table"
+        ],
+        "type": "object"
+      },
       "AccessGroupSummary": {
         "properties": {
           "agentTools": {
@@ -373,6 +395,21 @@
           "minimumRole",
           "name",
           "scope"
+        ],
+        "type": "object"
+      },
+      "Answered": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "type"
         ],
         "type": "object"
       },
@@ -2524,6 +2561,9 @@
           },
           "title": {
             "type": "string"
+          },
+          "writesToo": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -2537,7 +2577,167 @@
           "options",
           "ready",
           "rhythms",
-          "title"
+          "title",
+          "writesToo"
+        ],
+        "type": "object"
+      },
+      "ContentRepositorySummary": {
+        "properties": {
+          "appliedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "appliedCommit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "branch": {
+            "type": "string"
+          },
+          "folder": {
+            "type": "string"
+          },
+          "hasToken": {
+            "type": "boolean"
+          },
+          "url": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "appliedAt",
+          "appliedCommit",
+          "branch",
+          "folder",
+          "hasToken",
+          "url",
+          "username"
+        ],
+        "type": "object"
+      },
+      "ContentcodePlan": {
+        "properties": {
+          "applied": {
+            "type": "boolean"
+          },
+          "canApply": {
+            "type": "boolean"
+          },
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object"
+          },
+          "entries": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Entry"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array"
+          },
+          "published": {
+            "type": "integer"
+          },
+          "review": {
+            "type": "string"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/Notice"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "applied",
+          "canApply",
+          "counts",
+          "entries",
+          "published",
+          "review",
+          "warnings"
+        ],
+        "type": "object"
+      },
+      "ContentcodeProposed": {
+        "properties": {
+          "branch": {
+            "type": "string"
+          },
+          "commit": {
+            "type": "string"
+          },
+          "files": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "branch",
+          "commit",
+          "files"
+        ],
+        "type": "object"
+      },
+      "ContentcodePulled": {
+        "properties": {
+          "applied": {
+            "type": "boolean"
+          },
+          "canApply": {
+            "type": "boolean"
+          },
+          "commit": {
+            "type": "string"
+          },
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object"
+          },
+          "entries": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Entry"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array"
+          },
+          "published": {
+            "type": "integer"
+          },
+          "review": {
+            "type": "string"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/Notice"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "commit"
         ],
         "type": "object"
       },
@@ -4464,11 +4664,18 @@
             },
             "type": "array"
           },
-          "errorCode": {
-            "type": [
-              "string",
-              "null"
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Notice"
+              },
+              {
+                "type": "null"
+              }
             ]
+          },
+          "file": {
+            "type": "string"
           },
           "key": {
             "type": "string"
@@ -4479,23 +4686,15 @@
           "name": {
             "type": "string"
           },
-          "reason": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
           "status": {
             "type": "string"
           }
         },
         "required": [
           "changes",
-          "errorCode",
           "key",
           "kind",
           "name",
-          "reason",
           "status"
         ],
         "type": "object"
@@ -7311,6 +7510,39 @@
         ],
         "type": "object"
       },
+      "ModelParam": {
+        "properties": {
+          "column": {
+            "type": "string"
+          },
+          "default": {},
+          "multiple": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "op": {
+            "type": "string"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "time": {
+            "type": "boolean"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "default",
+          "name",
+          "required",
+          "type"
+        ],
+        "type": "object"
+      },
       "MonitoringIdentified": {
         "properties": {
           "name": {
@@ -7391,6 +7623,36 @@
         },
         "required": [
           "name",
+          "ulid"
+        ],
+        "type": "object"
+      },
+      "MovingProblem": {
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "ulid": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "missing",
+          "name",
+          "reason",
           "ulid"
         ],
         "type": "object"
@@ -7512,6 +7774,29 @@
         },
         "required": [
           "key"
+        ],
+        "type": "object"
+      },
+      "Notice": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "details": {
+            "additionalProperties": true,
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "details",
+          "message"
         ],
         "type": "object"
       },
@@ -8202,38 +8487,45 @@
       },
       "Plan": {
         "properties": {
-          "canApply": {
-            "type": "boolean"
-          },
-          "entries": {
+          "access": {
             "items": {
-              "anyOf": [
-                {
-                  "$ref": "#/components/schemas/Entry"
-                },
-                {
-                  "type": "null"
-                }
-              ]
+              "$ref": "#/components/schemas/Access"
             },
             "type": "array"
           },
-          "key": {
+          "cards": {
+            "type": "integer"
+          },
+          "dashboards": {
+            "type": "integer"
+          },
+          "models": {
+            "type": "integer"
+          },
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/MovingProblem"
+            },
+            "type": "array"
+          },
+          "review": {
             "type": "string"
           },
-          "name": {
-            "type": "string"
-          },
-          "reviewToken": {
-            "type": "string"
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "required": [
-          "canApply",
-          "entries",
-          "key",
-          "name",
-          "reviewToken"
+          "access",
+          "cards",
+          "dashboards",
+          "models",
+          "problems",
+          "review",
+          "warnings"
         ],
         "type": "object"
       },
@@ -8844,7 +9136,7 @@
             "items": {
               "anyOf": [
                 {
-                  "$ref": "#/components/schemas/Entry"
+                  "$ref": "#/components/schemas/SolutionsEntry"
                 },
                 {
                   "type": "null"
@@ -9386,6 +9678,7 @@
           "name": {
             "type": "string"
           },
+          "params": {},
           "sql": {
             "type": "string"
           },
@@ -9403,6 +9696,7 @@
           "createdAt",
           "description",
           "name",
+          "params",
           "sql",
           "ulid",
           "updatedAt"
@@ -9708,6 +10002,27 @@
         ],
         "type": "object"
       },
+      "SnippetsParam": {
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "name"
+        ],
+        "type": "object"
+      },
       "SolutionsCounts": {
         "properties": {
           "dashboards": {
@@ -9724,6 +10039,87 @@
           "dashboards",
           "models",
           "widgets"
+        ],
+        "type": "object"
+      },
+      "SolutionsEntry": {
+        "properties": {
+          "changes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "errorCode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "key": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "changes",
+          "errorCode",
+          "key",
+          "kind",
+          "name",
+          "reason",
+          "status"
+        ],
+        "type": "object"
+      },
+      "SolutionsPlan": {
+        "properties": {
+          "canApply": {
+            "type": "boolean"
+          },
+          "entries": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/SolutionsEntry"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array"
+          },
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "reviewToken": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "canApply",
+          "entries",
+          "key",
+          "name",
+          "reviewToken"
         ],
         "type": "object"
       },
@@ -9782,6 +10178,12 @@
       },
       "Spec": {
         "properties": {
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/Answered"
+            },
+            "type": "array"
+          },
           "display": {
             "$ref": "#/components/schemas/Display"
           },
@@ -9834,6 +10236,12 @@
               }
             ]
           },
+          "reads": {
+            "items": {
+              "$ref": "#/components/schemas/WidgetRead"
+            },
+            "type": "array"
+          },
           "sql": {
             "type": "string"
           }
@@ -9841,6 +10249,42 @@
         "required": [
           "display",
           "params"
+        ],
+        "type": "object"
+      },
+      "SqlgenColumn": {
+        "properties": {
+          "bucket": {
+            "type": "string"
+          },
+          "format": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Format"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "ref": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "ref",
+          "type"
         ],
         "type": "object"
       },
@@ -11519,6 +11963,26 @@
         },
         "type": "object"
       },
+      "WidgetRead": {
+        "properties": {
+          "model": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "table": {
+            "type": "string"
+          },
+          "widget": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
       "WidgetReport": {
         "properties": {
           "accent": {
@@ -11758,6 +12222,35 @@
           "from",
           "timezone",
           "to"
+        ],
+        "type": "object"
+      },
+      "Written": {
+        "properties": {
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/SqlgenColumn"
+            },
+            "type": "array"
+          },
+          "params": {
+            "items": {
+              "$ref": "#/components/schemas/ModelParam"
+            },
+            "type": "array"
+          },
+          "sql": {
+            "type": "string"
+          },
+          "whole": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "columns",
+          "params",
+          "sql",
+          "whole"
         ],
         "type": "object"
       },
@@ -15503,6 +15996,617 @@
         ],
         "x-role": "editor",
         "x-scope": "sources:read"
+      }
+    },
+    "/api/v1/content-code/archive": {
+      "get": {
+        "description": "Archive has the same bytes for the same content.",
+        "operationId": "contentCodeArchive",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The file."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Content code, archive",
+        "tags": [
+          "content-code"
+        ],
+        "x-role": "admin",
+        "x-scope": "code:read"
+      }
+    },
+    "/api/v1/content-code/files": {
+      "get": {
+        "description": "Files is Archive for a program: the text of each file, by its path.",
+        "operationId": "contentCodeFiles",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "files": {
+                          "additionalProperties": {
+                            "type": "string"
+                          },
+                          "type": "object"
+                        },
+                        "unreadable": {
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "required": [
+                        "files",
+                        "unreadable"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Content code, files",
+        "tags": [
+          "content-code"
+        ],
+        "x-role": "admin",
+        "x-scope": "code:read"
+      }
+    },
+    "/api/v1/content-code/import": {
+      "post": {
+        "description": "Import makes the plan again, for the content may have changed since somebody read it. With the review of the one that was read, it stops when it is not the same.",
+        "operationId": "contentCodeImport",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {},
+                  "files": {},
+                  "prune": {
+                    "type": "boolean"
+                  },
+                  "publish": {
+                    "type": "boolean"
+                  },
+                  "review": {
+                    "maxLength": 64,
+                    "minLength": 64,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/ContentcodePlan"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Content code, import",
+        "tags": [
+          "content-code"
+        ],
+        "x-role": "admin",
+        "x-scope": "code:write"
+      }
+    },
+    "/api/v1/content-code/plan": {
+      "post": {
+        "description": "Plan writes nothing, not even the files: they are sent again to be applied.",
+        "operationId": "contentCodePlan",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {},
+                  "files": {},
+                  "prune": {
+                    "type": "boolean"
+                  },
+                  "publish": {
+                    "type": "boolean"
+                  },
+                  "review": {
+                    "maxLength": 64,
+                    "minLength": 64,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/ContentcodePlan"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Content code, plan",
+        "tags": [
+          "content-code"
+        ],
+        "x-role": "admin",
+        "x-scope": "code:read"
+      }
+    },
+    "/api/v1/content-code/repository": {
+      "delete": {
+        "operationId": "contentCodeRepositoryDestroy",
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Delete: content code, repository",
+        "tags": [
+          "content-code"
+        ],
+        "x-role": "admin",
+        "x-scope": "code:write"
+      },
+      "get": {
+        "operationId": "contentCodeRepositoryShow",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/ContentRepositorySummary"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Read: content code, repository",
+        "tags": [
+          "content-code"
+        ],
+        "x-role": "admin",
+        "x-scope": "code:read"
+      },
+      "put": {
+        "description": "SaveRepository reads the repository before it keeps the address, so that a wrong token is known now. Without a token in the request, the one of before stays, but only for the same server.",
+        "operationId": "contentCodeRepositoryUpdate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "branch": {
+                    "type": "string"
+                  },
+                  "folder": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "token": {
+                    "maxLength": 2000,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "url": {
+                    "maxLength": 2048,
+                    "type": "string"
+                  },
+                  "username": {
+                    "maxLength": 255,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "url",
+                  "branch"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/ContentRepositorySummary"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Change: content code, repository",
+        "tags": [
+          "content-code"
+        ],
+        "x-role": "admin",
+        "x-scope": "code:write"
+      }
+    },
+    "/api/v1/content-code/repository/import": {
+      "post": {
+        "description": "ImportRepository applies the commit that somebody reviewed, and no other.",
+        "operationId": "contentCodeRepositoryImport",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "commit": {
+                    "maxLength": 40,
+                    "minLength": 40,
+                    "type": "string"
+                  },
+                  "prune": {
+                    "type": "boolean"
+                  },
+                  "publish": {
+                    "type": "boolean"
+                  },
+                  "review": {
+                    "maxLength": 64,
+                    "minLength": 64,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "commit"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ContentcodePulled"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Content code, repository, import",
+        "tags": [
+          "content-code"
+        ],
+        "x-role": "admin",
+        "x-scope": "code:write"
+      }
+    },
+    "/api/v1/content-code/repository/plan": {
+      "post": {
+        "description": "PlanRepository tells what the last commit of the branch would change here.",
+        "operationId": "contentCodeRepositoryPlan",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "prune": {
+                    "type": "boolean"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ContentcodePulled"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Content code, repository, plan",
+        "tags": [
+          "content-code"
+        ],
+        "x-role": "admin",
+        "x-scope": "code:read"
+      }
+    },
+    "/api/v1/content-code/repository/propose": {
+      "post": {
+        "description": "Propose writes what there is here to a new branch of the repository. The branch that is read only changes there, by who reviews and merges.",
+        "operationId": "contentCodeRepositoryPropose",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "branch": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "message": {
+                    "maxLength": 500,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "message"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ContentcodeProposed"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Content code, repository, propose",
+        "tags": [
+          "content-code"
+        ],
+        "x-role": "admin",
+        "x-scope": "code:write"
       }
     },
     "/api/v1/customers": {
@@ -19480,6 +20584,99 @@
         "x-scope": "sources:write"
       }
     },
+    "/api/v1/datasources/{ulid}/draft": {
+      "post": {
+        "description": "Draft writes a SELECT from words, or corrects the one that is there, with the key of the person. It comes out only when it does nothing but read, and nobody runs it here: the person sees what changes and accepts it first. The model gets names and types, and no data.",
+        "operationId": "datasourcesDraft",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "ask": {
+                    "maxLength": 2000,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "error": {
+                    "maxLength": 2000,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "sql": {
+                    "maxLength": 65535,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "sql": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "sql"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Datasources, draft",
+        "tags": [
+          "datasources"
+        ],
+        "x-role": "editor",
+        "x-scope": "sources:write"
+      }
+    },
     "/api/v1/datasources/{ulid}/query": {
       "post": {
         "description": "Query runs what somebody types in the SQL studio.",
@@ -19500,6 +20697,7 @@
               "schema": {
                 "properties": {
                   "params": {},
+                  "reads": {},
                   "sql": {
                     "maxLength": 65535,
                     "type": "string"
@@ -19580,6 +20778,173 @@
           "datasources"
         ],
         "x-role": "editor",
+        "x-scope": "sources:read"
+      }
+    },
+    "/api/v1/datasources/{ulid}/replacement": {
+      "post": {
+        "description": "Replace makes everything that reads a connection read another one.",
+        "operationId": "datasourcesReplacementStore",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "allowBroken": {
+                    "type": "boolean"
+                  },
+                  "review": {
+                    "maxLength": 64,
+                    "minLength": 64,
+                    "type": "string"
+                  },
+                  "to": {
+                    "maxLength": 26,
+                    "minLength": 26,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "to",
+                  "review"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/Plan"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Create: datasources, replacement",
+        "tags": [
+          "datasources"
+        ],
+        "x-role": "admin",
+        "x-scope": "sources:write"
+      }
+    },
+    "/api/v1/datasources/{ulid}/replacement/plan": {
+      "post": {
+        "description": "PlanReplacement tells what would stop working if everything read another connection.",
+        "operationId": "datasourcesReplacementPlan",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "to": {
+                    "maxLength": 26,
+                    "minLength": 26,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "to"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/Plan"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Datasources, replacement, plan",
+        "tags": [
+          "datasources"
+        ],
+        "x-role": "admin",
         "x-scope": "sources:read"
       }
     },
@@ -20963,7 +22328,8 @@
         "tags": [
           "formulas"
         ],
-        "x-role": "viewer"
+        "x-role": "viewer",
+        "x-scope": "models:read"
       }
     },
     "/api/v1/formulas/draft": {
@@ -21084,7 +22450,8 @@
         "tags": [
           "formulas"
         ],
-        "x-role": "editor"
+        "x-role": "editor",
+        "x-scope": "models:write"
       }
     },
     "/api/v1/formulas/functions": {
@@ -21128,7 +22495,8 @@
         "tags": [
           "formulas"
         ],
-        "x-role": "viewer"
+        "x-role": "viewer",
+        "x-scope": "models:read"
       }
     },
     "/api/v1/glossary": {
@@ -28364,6 +29732,50 @@
                     "maxLength": 80,
                     "type": "string"
                   },
+                  "params": {
+                    "items": {
+                      "properties": {
+                        "kind": {
+                          "enum": [
+                            "value",
+                            "table",
+                            "column"
+                          ],
+                          "type": "string"
+                        },
+                        "label": {
+                          "maxLength": 100,
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "name": {
+                          "maxLength": 64,
+                          "type": "string"
+                        },
+                        "type": {
+                          "enum": [
+                            "string",
+                            "number",
+                            "date",
+                            null
+                          ],
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "kind"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 20,
+                    "type": "array"
+                  },
                   "sql": {
                     "maxLength": 20000,
                     "type": "string"
@@ -28529,6 +29941,50 @@
                     "maxLength": 80,
                     "type": "string"
                   },
+                  "params": {
+                    "items": {
+                      "properties": {
+                        "kind": {
+                          "enum": [
+                            "value",
+                            "table",
+                            "column"
+                          ],
+                          "type": "string"
+                        },
+                        "label": {
+                          "maxLength": 100,
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "name": {
+                          "maxLength": 64,
+                          "type": "string"
+                        },
+                        "type": {
+                          "enum": [
+                            "string",
+                            "number",
+                            "date",
+                            null
+                          ],
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "kind"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 20,
+                    "type": "array"
+                  },
                   "sql": {
                     "maxLength": 20000,
                     "type": "string"
@@ -28576,6 +30032,93 @@
         ],
         "x-role": "editor",
         "x-scope": "models:write"
+      }
+    },
+    "/api/v1/snippets/{ulid}/write": {
+      "post": {
+        "description": "Write gives the SQL of a snippet for a data source, with the tables and the columns that the person chose. Each has to be in the schema that they see, and goes between the quotes of the database.",
+        "operationId": "snippetsWrite",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "dataSourceUlid": {
+                    "maxLength": 26,
+                    "type": "string"
+                  },
+                  "names": {}
+                },
+                "required": [
+                  "dataSourceUlid"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "params": {
+                          "items": {
+                            "$ref": "#/components/schemas/SnippetsParam"
+                          },
+                          "type": "array"
+                        },
+                        "sql": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "params",
+                        "sql"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Snippets, write",
+        "tags": [
+          "snippets"
+        ],
+        "x-role": "editor",
+        "x-scope": "models:read"
       }
     },
     "/api/v1/solution-packages/apply": {
@@ -28817,7 +30360,7 @@
                     "data": {
                       "anyOf": [
                         {
-                          "$ref": "#/components/schemas/Plan"
+                          "$ref": "#/components/schemas/SolutionsPlan"
                         },
                         {
                           "type": "null"
@@ -31420,6 +32963,115 @@
         ],
         "x-role": "editor",
         "x-scope": "widgets:write"
+      }
+    },
+    "/api/v1/widgets/sql": {
+      "post": {
+        "description": "Written gives the SQL of a question that was not saved. It asks for the same as writing it by hand: an editor, who sees the data source and every row of it.",
+        "operationId": "widgetsSql",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "dataSourceUlid": {
+                    "maxLength": 26,
+                    "type": "string"
+                  },
+                  "datasetUlid": {
+                    "maxLength": 26,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "kind": {
+                    "type": "string"
+                  },
+                  "locale": {
+                    "enum": [
+                      "pt-BR",
+                      "en",
+                      "es",
+                      null
+                    ],
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "maxLength": 255,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "params": {},
+                  "points": {},
+                  "reading": {},
+                  "spec": {},
+                  "table": {
+                    "maxLength": 128,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "spec"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/Written"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Widgets, sql",
+        "tags": [
+          "widgets"
+        ],
+        "x-role": "editor",
+        "x-scope": "widgets:read"
       }
     },
     "/api/v1/widgets/{ulid}": {

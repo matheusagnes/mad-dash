@@ -102,7 +102,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return store(r, func(ctx context.Context) error { return tenant.Create(ctx, &t) }, func() *web.Response { return show(r, &t, api.Created) })
+	return store(r, func(ctx context.Context) error { return timelines.Create(ctx, &t) }, func() *web.Response { return show(r, &t, api.Created) })
 }
 
 func Update(r *web.Request) *web.Response {

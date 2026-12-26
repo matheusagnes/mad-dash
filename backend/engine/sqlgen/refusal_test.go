@@ -210,7 +210,7 @@ func TestMistakesOfTheServer(t *testing.T) {
 	total := Question{Dimensions: []Dimension{{Field: "total"}}}
 	scope := &RowScope{}
 	for name, err := range map[string]error{
-		"engine":  second(Build(Shop(t), day, "oracle", Options{Rows: EveryRow})),
+		"engine":  second(Build(Shop(t), day, "db2", Options{Rows: EveryRow})),
 		"zone":    second(Build(Shop(t), day, MySQL, Options{Rows: EveryRow, Timezone: "Mars/Base') --"})),
 		"windows": second(Build(Shop(t), day, SQLServer, Options{Rows: EveryRow, Timezone: "Antarctica/Troll"})),
 		"no now": second(Build(Shop(t), Question{Metrics: []string{"orders"}, Filters: []model.Filter{
@@ -219,7 +219,7 @@ func TestMistakesOfTheServer(t *testing.T) {
 		"unlisted": second(Preview(scope, "orders", MySQL, 5)),
 		"profile":  second(Profile(scope, "orders", MySQL, nil, 5)),
 		"labels":   second(Labels(scope, "orders", MySQL, "id", "name", nil)),
-		"preview":  second(Preview(scope, "orders", "oracle", 5)),
+		"preview":  second(Preview(scope, "orders", "db2", 5)),
 	} {
 		if err == nil {
 			t.Errorf("%s: it was accepted", name)

@@ -20,8 +20,8 @@ laravel mad-dash:import   semantic/ --org=acme
 `./mad-dash mad-dash:export …`, and `go run . mad-dash:export …` needs nothing but Go.
 `--org` may be left out while there is only one organization.
 
-Everything below is implemented. There is deliberately **no git client inside mad-dash**
-— see [What is deliberately not here](#what-is-deliberately-not-here).
+This page is about models alone, with the commands of the server. To keep dashboards, cards and the
+rest in files too, and to connect a git repository, see [Content as code](content-as-code.md).
 
 ---
 
@@ -569,29 +569,13 @@ saved upload of a few kilobytes.
 | **Widgets, dashboards, subscriptions, alerts, permissions** | A different scope. This is the semantic layer — the definitions numbers are computed from |
 | **Folder display names** | Only membership is synced; a missing folder is created from its slug |
 
-## What is deliberately not here
-
-**There is no git client inside mad-dash.** No remote to configure, no personal access
-token to store, no webhook to receive, no branch to check out, no automatic pull.
-
-That is a decision, not a gap. A BI server that clones repositories needs credential
-storage, host-key trust, merge-conflict resolution, a webhook endpoint exposed to the
-internet and an answer for "what happens when the pull fails at 3am" — and every one of
-those is something your CI already does, with the audit trail your organization has
-already approved. mad-dash reads and writes files; your repository does the versioning,
-the review and the merge; your pipeline moves the bytes between them.
-
-Concretely, the workflow that replaces it is four lines:
+## In a pipeline
 
 ```yaml
 - run: ./mad-dash mad-dash:validate semantic/            # on every pull request
 - run: ./mad-dash mad-dash:import semantic/ --org=acme --dry-run   # on the merge queue
 - run: ./mad-dash mad-dash:import semantic/ --org=acme             # on deploy
 ```
-
-Aggregate-aware routing and per-model access rules in the file remain outside this
-semantic YAML workflow. To transport widgets and dashboards alongside their models,
-use [solution packages](solution-packages.md).
 
 ## See also
 

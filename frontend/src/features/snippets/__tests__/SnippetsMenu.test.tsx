@@ -31,12 +31,14 @@ const SNIPPETS: SqlSnippet[] = [
     name: 'Últimos 30 dias',
     description: 'Recorte padrão de período',
     sql: "WHERE o.created_at >= date('now', '-30 day')",
+    params: [],
   },
   {
     ulid: '01jz0000000000000000000002',
     name: 'Join de pedidos',
     description: null,
     sql: 'JOIN customers c ON c.id = o.customer_id',
+    params: [],
   },
 ];
 
@@ -62,9 +64,7 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
-  server.use(
-    http.get('*/api/v1/snippets', () => HttpResponse.json({ data: SNIPPETS })),
-  );
+  server.use(http.get('*/api/v1/snippets', () => HttpResponse.json({ data: SNIPPETS })));
 });
 
 describe('SnippetsMenu — listing', () => {
@@ -162,9 +162,7 @@ describe('SnippetsMenu — save selection as a snippet', () => {
     renderMenu({ selection: 'WHERE o.status = :status' });
 
     await user.click(screen.getByRole('button', { name: 'Snippets' }));
-    await user.click(
-      await screen.findByRole('button', { name: 'Salvar seleção como snippet' }),
-    );
+    await user.click(await screen.findByRole('button', { name: 'Salvar seleção como snippet' }));
 
     // The dialog opens with the SELECTION already in the body field.
     const dialog = await screen.findByRole('dialog');
@@ -180,6 +178,7 @@ describe('SnippetsMenu — save selection as a snippet', () => {
       name: 'Filtro de status',
       description: 'Reaproveitável',
       sql: 'WHERE o.status = :status',
+      params: [{ name: 'status', kind: 'value', type: 'string' }],
     });
   });
 
@@ -188,9 +187,7 @@ describe('SnippetsMenu — save selection as a snippet', () => {
     renderMenu({ selection: 'WHERE 1 = 1' });
 
     await user.click(screen.getByRole('button', { name: 'Snippets' }));
-    await user.click(
-      await screen.findByRole('button', { name: 'Salvar seleção como snippet' }),
-    );
+    await user.click(await screen.findByRole('button', { name: 'Salvar seleção como snippet' }));
     await screen.findByRole('dialog');
 
     expect(screen.getByRole('button', { name: 'Salvar' })).toBeDisabled();

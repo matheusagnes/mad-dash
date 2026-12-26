@@ -5,12 +5,13 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import {
   type Account,
+  problem,
   type Service,
   useAccounts,
   useMakeDashboard,
   useServices,
 } from '@/features/connectors/api';
-import { problem, updatedAt } from '@/features/connectors/state';
+import { updatedAt } from '@/features/connectors/state';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { toast } from '@/shared/ui/sonner';

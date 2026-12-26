@@ -13,7 +13,7 @@
 import { groupingOf, type Grouping } from './lib/grouping';
 import { create } from 'zustand';
 import { onSessionReset } from '@/lib/session-lifecycle';
-import type { FieldType } from '@/features/datasets/types';
+import { FIELD_TYPES, type FieldType } from '@/features/datasets/types';
 import {
   emptyModel,
   hydrateModelDraft,
@@ -35,7 +35,7 @@ import {
 } from './lib/pivot-spec';
 import type { Calculation } from './lib/calculations';
 import { specHash } from './lib/spec-hash';
-import { deriveMap, drawnMapping, groupsOf, mappingFromSpec } from './lib/spec-map';
+import { deriveMap, drawnMapping, groupsOf, labelsOf, mappingFromSpec } from './lib/spec-map';
 import { vizMeta } from './viz-registry';
 import {
   isModelSpec,
@@ -51,6 +51,9 @@ import {
   type PivotOptions,
   type PivotWidgetSpec,
   type ReportSettings,
+  type ResultColumn,
+  type SqlColumn,
+  type SqlRead,
   type SqlWidgetSpec,
   type WellMapping,
   type WidgetKind,
@@ -88,6 +91,12 @@ export interface BuilderDraft {
     text: string;
     /** Last text that ran successfully — the spec/preview always use THIS. */
     lastRunText: string | null;
+    /** Models and saved questions that it reads by a :name. */
+    reads: SqlRead[];
+    /** What the last run answered with, for another question to read. */
+    columns: SqlColumn[];
+    /** What people call a column whose name is not for reading. */
+    labels: Record<string, string>;
   };
   mapping: WellMapping;
   /** Model-kind state (dataset + wells + filters + orderBy). */
@@ -145,7 +154,8 @@ export interface BuilderState {
   setDescription: (description: string) => void;
   setDataSource: (ulid: string | null) => void;
   setSqlText: (text: string) => void;
-  markRun: (text: string) => void;
+  markRun: (text: string, columns?: ResultColumn[]) => void;
+  setReads: (reads: SqlRead[]) => void;
   addColumn: (well: 'dimension' | 'metric', col: string) => void;
   removeColumn: (well: 'dimension' | 'metric', col: string) => void;
   reorderMetrics: (from: number, to: number) => void;
@@ -217,7 +227,7 @@ const emptyDraft = (): BuilderDraft => ({
   name: '',
   description: '',
   dataSourceUlid: null,
-  sql: { text: '', lastRunText: null },
+  sql: { text: '', lastRunText: null, reads: [], columns: [], labels: {} },
   mapping: { labelCol: null, valueCols: [] },
   model: emptyModel(),
   pivot: emptyPivot(),
@@ -241,6 +251,23 @@ function withGroups(mapping: WellMapping, groups: string[]): WellMapping {
   return { ...mapping, labelCol: groups[0] ?? null, groupCols: groups.slice(1) };
 }
 
+const isFieldType = (type: string): type is FieldType =>
+  (FIELD_TYPES as readonly string[]).includes(type);
+
+/** The labels are of what a question gave, and stop when the SQL answers with something else. */
+function afterRun(
+  answered: ResultColumn[],
+  labels: Record<string, string>,
+): Pick<BuilderDraft['sql'], 'columns' | 'labels'> {
+  const names = answered.map(({ name }) => name);
+  const same = names.length === Object.keys(labels).length && names.every((name) => name in labels);
+  return {
+    // No question groups or compares what is JSON or binary.
+    columns: answered.flatMap(({ name, type }) => (isFieldType(type) ? [{ name, type }] : [])),
+    labels: same ? labels : {},
+  };
+}
+
 /** The canonical spec derived from a draft (backend WidgetSpec shape). */
 export function draftSpec(draft: BuilderDraft, kind?: 'sql'): SqlWidgetSpec;
 export function draftSpec(draft: BuilderDraft, kind: 'model'): ModelWidgetSpec;
@@ -249,10 +276,17 @@ export function draftSpec(draft: BuilderDraft, kind: WidgetKind): WidgetSpec;
 export function draftSpec(draft: BuilderDraft, kind: WidgetKind = 'sql'): WidgetSpec {
   if (kind === 'pivot') return pivotDraftSpec(draft.pivot, draft.display);
   if (kind === 'model') return modelDraftSpec(draft.model, draft.display, draft.limit);
-  const map = deriveMap(draft.display.type, drawnMapping(draft.mapping, draft.display.style));
+  const { text, lastRunText, reads, columns, labels } = draft.sql;
+  const map = deriveMap(
+    draft.display.type,
+    drawnMapping(draft.mapping, draft.display.style),
+    labels,
+  );
   return {
-    sql: draft.sql.lastRunText ?? draft.sql.text,
+    sql: lastRunText ?? text,
     params: draft.params,
+    ...(reads.length > 0 ? { reads } : {}),
+    ...(columns.length > 0 ? { columns } : {}),
     display: {
       type: draft.display.type,
       style: draft.display.style,
@@ -340,7 +374,13 @@ export const useBuilderStore = create<BuilderState>()((set, get) => ({
       draft.params = hydrated.params;
       draft.typeLocked = true; // an existing widget's type is a made choice
     } else if (args.spec && isSqlSpec(args.spec)) {
-      draft.sql = { text: args.spec.sql, lastRunText: args.spec.sql };
+      draft.sql = {
+        text: args.spec.sql,
+        lastRunText: args.spec.sql,
+        reads: args.spec.reads ?? [],
+        columns: args.spec.columns ?? [],
+        labels: labelsOf(args.spec.map),
+      };
       draft.mapping = mappingFromSpec(args.spec);
       draft.display = {
         type: args.spec.display.type,
@@ -410,7 +450,7 @@ export const useBuilderStore = create<BuilderState>()((set, get) => ({
     get().commit((draft) => ({
       dataSourceUlid: ulid,
       // A different database invalidates the run + mapping (columns differ).
-      sql: { text: draft.sql.text, lastRunText: null },
+      sql: { text: draft.sql.text, lastRunText: null, reads: [], columns: [], labels: {} },
       mapping: { labelCol: null, valueCols: [] },
     })),
 
@@ -418,10 +458,20 @@ export const useBuilderStore = create<BuilderState>()((set, get) => ({
     get().commit((draft) => ({ sql: { ...draft.sql, text } }), { coalesce: 'sql' }),
 
   /** A successful run pins lastRunText (bookkeeping — not an undo step). */
-  markRun: (text) =>
-    get().commit((draft) => ({ sql: { ...draft.sql, text, lastRunText: text } }), {
-      record: false,
-    }),
+  markRun: (text, columns) =>
+    get().commit(
+      (draft) => ({
+        sql: {
+          ...draft.sql,
+          text,
+          lastRunText: text,
+          ...(columns ? afterRun(columns, draft.sql.labels) : {}),
+        },
+      }),
+      { record: false },
+    ),
+
+  setReads: (reads) => get().commit((draft) => ({ sql: { ...draft.sql, reads } })),
 
   addColumn: (well, col) =>
     get().commit((draft) => {

@@ -56,13 +56,17 @@ type key struct{}
 
 // Enter returns the context of the visit, which has the organization of the dashboard and
 // no role in it.
-func Enter(ctx context.Context, organization *models.Organization, visit *Visit) context.Context {
+func Enter(ctx context.Context, organization *models.Organization, visit *Visit) (context.Context, error) {
 	ctx = tenant.WithOrganization(ctx, organization)
+	customer, err := customers.Of(ctx, visit.Dashboard.CollectionID)
+	if err != nil {
+		return nil, err
+	}
 	if visit.CustomerID != nil {
 		ctx = tenant.WithDatabaseOf(ctx, *visit.CustomerID)
 	}
 
-	return context.WithValue(ctx, key{}, visit)
+	return context.WithValue(rowaccess.GoingTo(ctx, customer), key{}, visit), nil
 }
 
 // Of panics out of the routes for visitors.
@@ -202,11 +206,14 @@ func MayLeave(ctx context.Context, board *models.Dashboard, card string) error {
 		return nil
 	}
 	document, err := open(ctx, board, board.PublishedVersionID, card)
-	if err != nil {
-		return err
+	if err == nil {
+		err = mayLeave(ctx, document)
+	}
+	if err == nil {
+		err = document.MayGoOut(ctx)
 	}
 
-	return mayLeave(ctx, document)
+	return err
 }
 
 // closed tells whether it is of an archived customer, or has something of two of them.
@@ -292,6 +299,13 @@ func MayOffer(ctx context.Context, may *permissions.Permissions, document *board
 				if err := mustReadAll(ctx, card.Source, card.Dataset); err != nil {
 					return err
 				}
+				if card.Source.Engine == models.LakeEngine { // the question may join what its model does not have
+					if conceals, err := card.Conceals(ctx); err != nil {
+						return err
+					} else if conceals {
+						return rowaccess.Refused("row_scope_hidden_parts")
+					}
+				}
 			}
 		}
 		if err != nil {
@@ -318,7 +332,7 @@ func MayOffer(ctx context.Context, may *permissions.Permissions, document *board
 		}
 	}
 
-	return nil
+	return document.MayGoOut(ctx)
 }
 
 // mustReadAll is about the lake, which may have tables that the member does not know of.

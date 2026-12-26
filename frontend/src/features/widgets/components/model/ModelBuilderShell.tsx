@@ -246,7 +246,7 @@ export function ModelBuilderShell() {
 
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
-      dirty && currentLocation.pathname !== nextLocation.pathname,
+      isDirty(useBuilderStore.getState()) && currentLocation.pathname !== nextLocation.pathname,
   );
 
   return (

@@ -53,6 +53,7 @@ const REFUSALS: Record<string, string> = {
   source_broken: 'question.sourceBroken',
   source_cycle: 'question.sourceCycle',
   source_kind: 'question.sourceKind',
+  source_columns: 'question.sourceColumns',
   source_depth: 'question.sourceDepth',
   source_private: 'question.sourcePrivate',
   source_hidden: 'question.sourceHidden',

@@ -16,6 +16,7 @@ func policyOf(r *http.Request, name string) (string, error) {
 	const own = "'self'"
 	scripts, styles, frames, connections := own, own+" 'unsafe-inline'", own, own
 	ancestors := own
+	pictures := strings.Join(append([]string{own, "data:", "blob:"}, services.From(r.Context()).Settings.Sites...), " ")
 	if name == home {
 		// Whoever signs in may have to answer a captcha, which is of another company.
 		for _, origin := range services.From(r.Context()).Settings.Captcha.Origins() {
@@ -35,7 +36,7 @@ func policyOf(r *http.Request, name string) (string, error) {
 		"default-src 'none'",
 		"script-src " + scripts,
 		"style-src " + styles,
-		"img-src 'self' data: blob:",
+		"img-src " + pictures,
 		"font-src 'self'",
 		"connect-src " + connections,
 		"worker-src 'self'",

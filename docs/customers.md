@@ -21,6 +21,10 @@ collection or a connection for a customer that they work for; only administrator
 customer to another, or to none. What stops being of a customer stays restricted, until somebody
 [opens it](access-groups.md).
 
+A collection inside of another is always of the same customer, and says nothing else about it. To move
+one into a collection of another customer, or of none, takes an administrator, and changes all that is
+in it. One that is taken out to the first level stays of its customer.
+
 ## Who sees what
 
 There is one rule for all the access, the one of [groups and grants](access-groups.md). A customer has
@@ -58,6 +62,12 @@ Somebody can be of more than one customer. They choose which one is open, and th
 the color are the ones of it. Nobody is of the team and of the customer in the same organization.
 
 The same dashboard for each customer, with a copy of its own, is in [templates](templates.md).
+
+### The lake
+
+The [lake](lake.md#customers) is one data source for the whole organization, and each table of it is of
+the customer of the connection that it was copied from: only its team and its people see it, and it
+only goes out in a dashboard of that customer.
 
 ### A connection that everybody shares
 

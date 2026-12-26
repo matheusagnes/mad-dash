@@ -6,7 +6,7 @@ do not run one at all.
 
 ## Cache policies
 
-A policy is `{mode, ttl_s?, schedule?}` and lives at four levels. The **most specific
+A policy is `{mode, ttl_s?, times?, schedule?}` and lives at four levels. The **most specific
 level that says anything wins**, and the first one found ends the search:
 
 | # | Level | Where it is stored | Who may set it |
@@ -23,12 +23,15 @@ be no way to turn caching off for one dashboard without also detaching it from t
 organization default. The studio shows both the level's own policy and the effective
 one, labelled with the level it came from.
 
-The three modes:
+The four modes:
 
 - **`off`** — every visit executes the query. Always current, always slower.
 - **`ttl`** — the first visit executes and stores; the next ones read the stored answer
   until it expires, and whoever arrives after that pays for the refresh. Clamped to
   `MD_CACHE_MAX_TTL`.
+- **`adaptive`** — an answer is kept for `times` (60) as long as the database took to give
+  it, and at most for `MD_CACHE_MAX_TTL`. A question of ten seconds is kept for ten minutes,
+  and one of ten milliseconds is asked every time: what is slow rests, what is quick is new.
 - **`scheduled`** — the stored answer is served until `mad-dash:warm-cache` replaces it.
   This is the only mode where **no human ever waits for a cold query**. The entry is
   stored under `MD_CACHE_SCHEDULED_TTL` (long by design, and not clamped by
@@ -49,6 +52,12 @@ cells were warmed and how many failed.
 Scheduled mode therefore needs the scheduler and a worker, which `mad-dash:start` runs too.
 Without them the entries simply expire on their long TTL and the next visitor pays for
 the query — degraded, never wrong.
+
+**Clear now** leaves aside everything that was kept until this moment, for the whole
+organization (administrators), one connection or one dashboard (editors):
+`POST /api/v1/cache/organization/clear`, `…/datasources/{ulid}/clear` and
+`…/dashboards/{ulid}/clear`. Nothing is asked of a database then: the next person to open each
+number waits for it. A dashboard that is cleared does not clear the same card in another one.
 
 **Cache health** (hit rate and average render time per dashboard) is in
 Settings › Usage. It is fed by counters written after the response, aggregated per

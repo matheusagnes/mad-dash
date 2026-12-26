@@ -15,6 +15,8 @@ import (
 	"app/engine/ordered"
 	"app/models"
 	"app/permissions"
+	"app/rowaccess"
+	"app/semantic"
 )
 
 const maxDependencies = 360
@@ -155,6 +157,9 @@ func (g *graph) addWidget(ctx context.Context, ulid string) (leads []string, err
 	if err != nil {
 		return nil, err
 	}
+	if err := mustKnow(ctx, w); err != nil {
+		return nil, err
+	}
 	g.widgets[ulid] = w
 	if w.DatasetID != nil && g.byID.models[*w.DatasetID] == "" {
 		dataset, err := content.Query[models.Dataset](ctx, g.may).WhereEq("id", *w.DatasetID).First(ctx)
@@ -201,8 +206,22 @@ func (g *graph) addModel(ctx context.Context, dataset *models.Dataset) error {
 		return err
 	}
 	g.models[dataset.ULID], g.byID.models[dataset.ID] = dataset, dataset.ULID
+	if err := g.addSource(ctx, dataset.DataSourceID); err != nil {
+		return err
+	}
 
-	return g.addSource(ctx, dataset.DataSourceID)
+	return semantic.MustKnowAll(ctx, g.sources[g.byID.sources[dataset.DataSourceID]], dataset)
+}
+
+// mustKnow refuses a card with something that is hidden from the member: a package has everything
+// as it is written.
+func mustKnow(ctx context.Context, w *models.Widget) error {
+	conceals, err := boards.Conceals(ctx, w)
+	if err == nil && conceals {
+		err = rowaccess.Refused("row_scope_hidden_parts")
+	}
+
+	return err
 }
 
 func (g *graph) addSource(ctx context.Context, id int64) error {
@@ -227,28 +246,28 @@ func (g *graph) document(root string) (*Document, error) {
 		Sources: []Source{}, Models: []Model{}, Widgets: []Widget{}, Dashboards: []Board{},
 		themes: map[string]*int64{},
 	}
-	keys := references{sources: map[string]string{}, models: map[string]string{}, widgets: map[string]string{}, boards: map[string]string{}}
+	keys := References{Sources: map[string]string{}, Models: map[string]string{}, Widgets: map[string]string{}, Boards: map[string]string{}}
 	for ulid := range g.sources {
-		keys.sources[ulid] = opaque(sourceKind, ulid)
+		keys.Sources[ulid] = opaque(sourceKind, ulid)
 	}
 	for ulid, dataset := range g.models {
-		keys.models[ulid] = short(dataset.Slug)
+		keys.Models[ulid] = short(dataset.Slug)
 	}
 	for ulid := range g.widgets {
-		keys.widgets[ulid] = opaque(widgetKind, ulid)
+		keys.Widgets[ulid] = opaque(widgetKind, ulid)
 	}
 	for ulid, board := range g.boards {
-		keys.boards[ulid] = short(board.Slug)
+		keys.Boards[ulid] = short(board.Slug)
 	}
-	document.Key = keys.boards[root]
+	document.Key = keys.Boards[root]
 
 	for _, source := range oldest(g.sources, func(s *models.DataSource) int64 { return s.ID }) {
-		document.Sources = append(document.Sources, Source{keys.sources[source.ULID], source.Name, source.Engine})
+		document.Sources = append(document.Sources, Source{keys.Sources[source.ULID], source.Name, source.Engine})
 	}
 	for _, dataset := range oldest(g.models, func(d *models.Dataset) int64 { return d.ID }) {
 		document.Models = append(document.Models, Model{
-			Key: keys.models[dataset.ULID], Name: dataset.Name, Description: dataset.Description,
-			Source: keys.sources[g.byID.sources[dataset.DataSourceID]], Definition: jsontext.Value(dataset.Definition), Status: dataset.Status,
+			Key: keys.Models[dataset.ULID], Name: dataset.Name, Description: dataset.Description,
+			Source: keys.Sources[g.byID.sources[dataset.DataSourceID]], Definition: jsontext.Value(dataset.Definition), Status: dataset.Status,
 		})
 	}
 	widgets := oldest(g.widgets, func(w *models.Widget) int64 { return w.ID })
@@ -256,23 +275,23 @@ func (g *graph) document(root string) (*Document, error) {
 		return cmp.Compare(rank(jsontext.Value(a.Spec)), rank(jsontext.Value(b.Spec)))
 	})
 	for _, w := range widgets {
-		spec, err := rewritten(keys.spec(jsontext.Value(w.Spec)))
+		spec, err := rewritten(keys.Spec(jsontext.Value(w.Spec)))
 		if err != nil {
 			return nil, err
 		}
 		entry := Widget{
-			Key: keys.widgets[w.ULID], Name: w.Name, Description: w.Description,
-			Source: keys.sources[g.byID.sources[w.DataSourceID]], Kind: w.Kind, Spec: spec,
+			Key: keys.Widgets[w.ULID], Name: w.Name, Description: w.Description,
+			Source: keys.Sources[g.byID.sources[w.DataSourceID]], Kind: w.Kind, Spec: spec,
 		}
 		if w.DatasetID != nil {
-			entry.Model = new(keys.models[g.byID.models[*w.DatasetID]])
+			entry.Model = new(keys.Models[g.byID.models[*w.DatasetID]])
 		}
 		document.Widgets = append(document.Widgets, entry)
 	}
 	for _, board := range oldest(g.boards, func(d *models.Dashboard) int64 { return d.ID }) {
 		draft := g.documents[board.ULID]
 		if g.inside {
-			document.themes[keys.boards[board.ULID]] = board.ThemeID
+			document.themes[keys.Boards[board.ULID]] = board.ThemeID
 		} else {
 			// A package is a text to read and compare, so the pictures stay.
 			draft.Layout.WithoutPictures()
@@ -285,11 +304,11 @@ func (g *graph) document(root string) (*Document, error) {
 		if err != nil {
 			return nil, err
 		}
-		entry := Board{Key: keys.boards[board.ULID], Name: board.Name, Description: board.Description, RefreshIntervalS: board.RefreshIntervalS}
-		if entry.Layout, err = rewritten(keys.layout(layout)); err != nil {
+		entry := Board{Key: keys.Boards[board.ULID], Name: board.Name, Description: board.Description, RefreshIntervalS: board.RefreshIntervalS}
+		if entry.Layout, err = rewritten(keys.Layout(layout)); err != nil {
 			return nil, err
 		}
-		if entry.Filters, err = rewritten(keys.filters(filters)); err != nil {
+		if entry.Filters, err = rewritten(keys.Filters(filters)); err != nil {
 			return nil, err
 		}
 		document.Dashboards = append(document.Dashboards, entry)
@@ -339,7 +358,7 @@ func digest(text string) string {
 
 // rank puts the widgets that read others after them.
 func rank(spec jsontext.Value) int {
-	if isMixed(spec) {
+	if len(mixed(spec)) > 0 {
 		return 1
 	}
 

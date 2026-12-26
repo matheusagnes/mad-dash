@@ -83,7 +83,7 @@ func (w *writer) records(question Question) (*Query, selection, []sorting, error
 	if once.window != "" {
 		rows.columns = append(rows.columns, windows.columns...)
 		rows = selection{
-			from:  format("({0}) as {1}", w.selection(rows), raw(w.quote(derivedAlias))),
+			from:  w.aliased(format("({0})", w.selection(rows)), derivedAlias),
 			where: []fragment{raw(w.quote(derivedAlias, once.window) + " = 1")},
 		}
 		for i := range columns {

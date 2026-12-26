@@ -474,9 +474,10 @@ func (m *market) queries() map[string][]string {
 		"/api/v1/lineage/graph":                       {"node=dataset:" + m.dataset, "node=widget:" + m.cards["closed"], "node=widget:" + m.cards["boxes"], "node=datasource:" + m.source.ULID},
 		"/api/v1/lineage/impact":                      {"node=dataset:" + m.dataset},
 		"/api/v1/metadata/datasources/{ulid}/columns": {"table=customers", "table=qxvault"},
+		"/api/v1/operations/content":                  {"problem=failing", "problem=duplicated", "problem=broken"},
 		"/api/v1/questions/joins":                     {"model=" + m.dataset, "model=" + m.boxes, "widget=" + m.cards["closed"]},
 		"/api/v1/questions/source":                    {"model=" + m.dataset, "widget=" + m.cards["closed"], "widget=" + m.cards["persons"], "table=customers&dataSource=" + m.source.ULID},
-		"/api/v1/search":                              {"q=qx", "q=customers"},
+		"/api/v1/search":                              {"q=qx", "q=customers", "q=qx&limit=50", "types=widgets&verified=0"},
 		"/api/v1/solution-packages/export":            {"dashboard=" + m.packed},
 		"/api/v1/widgets/{ulid}/render":               {"", board, board + "&points=1", board + "&reading=" + url.QueryEscape(`{"size":1}`), board + "&filters=" + url.QueryEscape(`{"spots":"westside,northside"}`)},
 		"/api/v1/widgets/{ulid}/summary":              {"reading={}&column=revenue", board + "&reading={}&column=place", "reading={}&column=person"},
@@ -727,7 +728,7 @@ var writes = strings.Fields(`
 	PUT /api/v1/governance/favorites/{type}/{ulid} PUT /api/v1/governance/pins/{type}/{ulid} POST /api/v1/governance/pins/order
 	PUT /api/v1/governance/verifications/{type}/{ulid} POST /api/v1/trash/{type}/{ulid}/restore
 	POST /api/v1/glossary PATCH /api/v1/glossary/{ulid} POST /api/v1/goals POST /api/v1/goals/spreadsheet PATCH /api/v1/goals/{goal} PUT /api/v1/goals/{goal}/values
-	POST /api/v1/letterheads PATCH /api/v1/letterheads/{ulid} POST /api/v1/snippets PATCH /api/v1/snippets/{ulid} POST /api/v1/timelines PATCH /api/v1/timelines/{ulid}
+	POST /api/v1/letterheads PATCH /api/v1/letterheads/{ulid} POST /api/v1/snippets PATCH /api/v1/snippets/{ulid} POST /api/v1/snippets/{ulid}/write POST /api/v1/timelines PATCH /api/v1/timelines/{ulid}
 	POST /api/v1/timelines/{ulid}/events POST /api/v1/timelines/{ulid}/import PATCH /api/v1/timelines/events/{ulid}
 	POST /api/v1/notification-channels PATCH /api/v1/notification-channels/{channel} POST /api/v1/notification-channels/{channel}/test
 	POST /api/v1/uploads/csv POST /api/v1/uploads/preview POST /api/v1/uploads/spreadsheet
@@ -743,9 +744,13 @@ var writes = strings.Fields(`
 	PUT /api/v1/datasources/{ulid}/row-policy POST /api/v1/datasources/{ulid}/row-policy/preview
 	PUT /api/v1/datasources/{ulid}/row-policy/protection POST /api/v1/datasources/{ulid}/row-policy/review
 	PUT /api/v1/metadata/datasources/{ulid} PUT /api/v1/cache/dashboards/{ulid} PUT /api/v1/cache/datasources/{ulid}
-	PUT /api/v1/cache/organization PUT /api/v1/dashboards/{ulid}/share POST /api/v1/dashboards/{ulid}/versions/{version}/rollback
+	PUT /api/v1/cache/organization POST /api/v1/cache/organization/clear POST /api/v1/cache/datasources/{ulid}/clear
+	POST /api/v1/cache/dashboards/{ulid}/clear PUT /api/v1/dashboards/{ulid}/share POST /api/v1/dashboards/{ulid}/versions/{version}/rollback
 	PUT /api/v1/datasets/{ulid}/rollups/{rollup}
 	POST /api/v1/datasets/{ulid}/rollups/{rollup}/refresh POST /api/v1/semantic-code/import POST /api/v1/semantic-code/plan
+	POST /api/v1/datasources/{ulid}/replacement POST /api/v1/datasources/{ulid}/replacement/plan
+	POST /api/v1/content-code/plan POST /api/v1/content-code/import PUT /api/v1/content-code/repository
+	POST /api/v1/content-code/repository/plan POST /api/v1/content-code/repository/import POST /api/v1/content-code/repository/propose
 	POST /api/v1/solution-packages/apply POST /api/v1/solution-packages/inspect POST /api/v1/solution-packages/plan
 
 	PATCH /api/v1/widgets/{widget}/alerts/{alert} PATCH /api/v1/dashboards/{dashboard}/subscriptions/{subscription}
@@ -804,6 +809,19 @@ func (m *market) questions(t *testing.T) {
 				map[string]any{"name": "spots", "type": "string", "multiple": true, "column": "place", "default": []string{"westside", "northside"}},
 			},
 		}},
+		{"POST /api/v1/datasources/{ulid}/query", "/api/v1/datasources/" + source + "/query", map[string]any{
+			"sql": "SELECT * FROM :people p", "reads": []any{map[string]any{"name": "people", "model": m.dataset}},
+		}},
+		{"POST /api/v1/datasources/{ulid}/query", "/api/v1/datasources/" + source + "/query", map[string]any{
+			"sql": "SELECT * FROM :people p", "params": []any{
+				map[string]any{"name": "people", "type": "table", "options": []string{"customers"}, "default": "customers"},
+			},
+		}},
+		{"POST /api/v1/datasources/{ulid}/draft", "/api/v1/datasources/" + source + "/draft", map[string]any{"ask": "everybody"}},
+		{"POST /api/v1/widgets/sql", "/api/v1/widgets/sql", map[string]any{"kind": "model", "datasetUlid": m.dataset, "spec": tableOf("person", "revenue")}},
+		{"POST /api/v1/widgets/preview", "/api/v1/widgets/preview", map[string]any{"kind": "sql", "dataSourceUlid": source, "spec": map[string]any{
+			"sql": "SELECT * FROM :people p", "display": map[string]any{"type": "table"}, "reads": []any{map[string]any{"name": "people", "model": m.dataset}},
+		}}},
 		{"POST /api/v1/datasources/{ulid}/test", "/api/v1/datasources/" + source + "/test", nil},
 		{"POST /api/v1/widgets/preview", "/api/v1/widgets/preview", map[string]any{"kind": "model", "datasetUlid": m.dataset, "spec": tableOf("person", "revenue")}},
 		{"POST /api/v1/widgets/preview", "/api/v1/widgets/preview", map[string]any{
@@ -1105,6 +1123,10 @@ func (m *market) agents(t *testing.T) {
 		"create_dataset":          {{"name": "Agent", "dataSourceUlid": source, "definition": visible}},
 		"update_dataset":          {{"datasetUlid": m.dataset, "name": "Customers"}},
 		"list_widgets":            {{}},
+		"read_content_files":      {{}, {"paths": []string{"models/"}}},
+		"plan_content_files":      {{"files": map[string]string{"collections/agent.yaml": "version: 1\ncollection: agent\nname: Agent\n"}}},
+		"apply_content_files":     {{"files": map[string]string{"collections/agent.yaml": "version: 1\ncollection: agent\nname: Agent\n"}, "review": strings.Repeat("0", 64)}},
+		"propose_content_changes": {{"message": "By an agent"}},
 		"preview_widget":          {{"kind": "model", "datasetUlid": m.dataset, "spec": sheet}, {"kind": "model", "datasetUlid": m.dataset, "spec": tableOf("qxpay", "revenue")}},
 		"create_term":             {{"name": "By an agent", "definition": "Something."}},
 		"update_term":             {{"termUlid": term, "definition": "Where they sell."}},

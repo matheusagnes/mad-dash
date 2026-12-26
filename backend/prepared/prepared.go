@@ -17,6 +17,7 @@ import (
 	"go.laravel.com/model"
 
 	"app/api"
+	"app/background"
 	"app/copies"
 	"app/engine/failure"
 	"app/engine/rollup"
@@ -96,7 +97,7 @@ func (m *Model) Copy(ctx context.Context) error {
 	id := m.Dataset.ID
 
 	return m.make(ctx, table, err, making{
-		name: copies.CopyName, limits: services.From(ctx).Settings.Copies.Limits, origin: "materialize",
+		task: models.CopiesTask, name: copies.CopyName, limits: services.From(ctx).Settings.Copies.Limits, origin: "materialize",
 		store: func(ctx context.Context, result result) error {
 			row, err := tenant.Query[models.Dataset](ctx).WhereEq("id", id).LockForUpdate().First(ctx)
 			if err != nil {
@@ -185,7 +186,7 @@ func (m *Model) Rollup(ctx context.Context, stored *models.DatasetRollup) error 
 	definition := stored.Definition
 
 	return m.make(ctx, table, err, making{
-		name: copies.RollupName, limits: settings.Limits, origin: "rollup",
+		task: models.RollupsTask, name: copies.RollupName, limits: settings.Limits, origin: "rollup",
 		store: func(ctx context.Context, result result) error {
 			row, err := tenant.Query[models.DatasetRollup](ctx).WhereEq("id", stored.ID).LockForUpdate().First(ctx)
 			if err != nil {
@@ -208,6 +209,7 @@ func (m *Model) Rollup(ctx context.Context, stored *models.DatasetRollup) error 
 }
 
 type making struct {
+	task   models.Task
 	name   func(version string) string
 	limits copies.Limits
 	origin string
@@ -244,6 +246,7 @@ func (m *Model) make(ctx context.Context, table fingerprinted, problem error, ma
 	databases := services.From(ctx).Databases
 	defer databases.Sweep(ctx)
 
+	run := background.Run{Task: making.task, Kind: models.DatasetKind, SubjectID: m.Dataset.ID, Began: date.Now(ctx)}
 	err := problem
 	if err == nil {
 		token := strings.ToLower(rand.Text())
@@ -260,11 +263,15 @@ func (m *Model) make(ctx context.Context, table fingerprinted, problem error, ma
 				})
 			})
 	}
-	if err == nil || errors.Is(err, errChanged) {
+	if errors.Is(err, errChanged) {
 		return nil
 	}
 	if errors.Is(err, context.Canceled) {
 		return err // whoever asked left
+	}
+	background.Ended(ctx, run, err)
+	if err == nil {
+		return nil
 	}
 
 	failed := m.unchanged(context.WithoutCancel(ctx), func(ctx context.Context) error {

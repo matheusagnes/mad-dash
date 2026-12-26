@@ -31,6 +31,9 @@ var engineVerbs = map[string]map[string]bool{
 		receive conversation`),
 	"bigquery":  set("merge export unload"),
 	"snowflake": set("merge export unload procedure"),
+	// A sequence moves on even in a transaction that only reads.
+	"oracle":   set("merge begin declare execute commit rollback lock nextval pragma"),
+	"firebird": set("merge execute"),
 }
 
 // A verb the message names when it opens the statement.
@@ -57,6 +60,15 @@ var (
 	clickHouseFunctions = set(`sleepeachrow file filecluster url urlcluster gcs executable
 		mysql postgresql mongodb redis sqlite jdbc odbc hudi paimon ytsaurus arrowflight`)
 	clickHouseFamilies = []string{"remote", "cluster", "s3", "hdfs", "azureblobstorage", "deltalake", "iceberg"}
+)
+
+// In Oracle, packages and types reach other servers, read files, wait and run SQL that is in a
+// string.
+var (
+	oraclePackages        = set("httpuritype ftpuritype dburitype xdburitype uritype urifactory bfilename xmltype xmlparse ctxsys ordsys mdsys xdb sys")
+	oraclePackageFamilies = []string{"utl_", "dbms_", "apex_", "owa", "htp", "htf"}
+	oracleReads           = set("dbms_lob")
+	firebirdFunctions     = set("gen_id set_context rdb$set_context")
 )
 
 func set(words string) map[string]bool {
@@ -181,6 +193,19 @@ func inspectToken(tokens []sqltext.Token, i int, engine string) error {
 	}
 	called := at(1).Is("(")
 
+	if engine == "oracle" {
+		if t.Is("@") {
+			return refuse("forbidden_pattern", "@", "Reading another database through a link is not allowed.")
+		}
+		// Another user may have a synonym for a package. What has (+) after it is a column.
+		used := called && !(at(2).Is("+") && at(3).Is(")")) || at(1).Is(".")
+		if used && (t.Kind == sqltext.Word || t.Kind == sqltext.Quoted && t.Text[0] == '"') && oraclePackage(t.Lower) {
+			return refuse("forbidden_keyword", t.Lower, "Keyword %q is not allowed.", t.Lower)
+		}
+		if t.Is("function") || t.Is("procedure") {
+			return refuse("forbidden_keyword", t.Lower, "Keyword %q is not allowed.", t.Lower)
+		}
+	}
 	if t.Kind != sqltext.Word {
 		if t.Kind == sqltext.Quoted && called && forbiddenFunction(t.Lower, engine) {
 			return refuse("forbidden_keyword", t.Lower, "Keyword %q is not allowed.", t.Lower)
@@ -204,6 +229,8 @@ func inspectToken(tokens []sqltext.Token, i int, engine string) error {
 		return refuse("forbidden_pattern", "into", "\"INTO\" is not allowed.")
 	case t.Is("u") && at(1).Is("&") && at(2).Kind == sqltext.Quoted && at(2).Text[0] == '"' && (engine == "pgsql" || engine == ""):
 		return refuse("forbidden_pattern", "u&", "Names written as U&\"...\" are not allowed.")
+	case engine == "firebird" && t.Is("next") && at(1).Is("value") && at(2).Is("for"):
+		return refuse("forbidden_pattern", "next value for", "\"NEXT VALUE FOR\" is not allowed.")
 	case t.Is("format") && engine == "clickhouse" && (at(1).Kind == sqltext.Word || at(1).Kind == sqltext.Quoted) &&
 		(at(2).Kind == 0 || at(2).Is("settings")):
 		// The transport reads the format it asked for.
@@ -214,12 +241,19 @@ func inspectToken(tokens []sqltext.Token, i int, engine string) error {
 	return nil
 }
 
+func oraclePackage(name string) bool {
+	return !oracleReads[name] && (oraclePackages[name] ||
+		slices.ContainsFunc(oraclePackageFamilies, func(prefix string) bool { return strings.HasPrefix(name, prefix) }))
+}
+
 func forbiddenFunction(name, engine string) bool {
 	hasPrefix := func(prefix string) bool { return strings.HasPrefix(name, prefix) }
 	switch {
 	case functions[name], slices.ContainsFunc(functionFamilies, hasPrefix):
 		return true
 	case engine == "clickhouse" && (clickHouseFunctions[name] || slices.ContainsFunc(clickHouseFamilies, hasPrefix)):
+		return true
+	case engine == "firebird" && firebirdFunctions[name]:
 		return true
 	case hasPrefix("pg_"):
 		return !postgresReads[name] && !strings.HasSuffix(name, "_size") && !slices.ContainsFunc(postgresReadFamilies, hasPrefix)

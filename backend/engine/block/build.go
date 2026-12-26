@@ -991,6 +991,7 @@ func (b *builder) table(m *widget.Map) (Block, error) {
 	block := &Table{
 		Header: b.header, Columns: columns, Rows: TableRows{b.cells(from, summed), keys},
 		Title: b.style.Title, Note: b.style.Note, K: b.everyKeys(),
+		Grid: b.style.Grid.Of(keys),
 	}
 	for i, column := range columns {
 		if from[i] < 0 {

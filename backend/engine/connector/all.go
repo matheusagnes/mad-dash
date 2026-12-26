@@ -5,7 +5,10 @@ import "slices"
 // All are the connectors, in the order of the screen.
 var All = []Connector{
 	metaAds{}, googleAds{}, instagram{}, facebookPages{}, analytics{}, searchConsole{},
-	googleSheets{}, file{}, rest{},
+	hotmart, kiwify, eduzz, shopify, woocommerce, nuvemshop, olist, magazord,
+	rdCRM, pipedrive, hubspot, kommo, highlevel,
+	rdMarketing, activeCampaign, mailchimp, egoi, klaviyo, hubspotMarketing,
+	googleSheets{}, airtable{}, file{}, rest{},
 }
 
 // Find gives nil when there is none with the name.

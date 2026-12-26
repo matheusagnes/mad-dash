@@ -15,7 +15,7 @@
  *   /explore?question=<ulid>                  ask about the answer to a saved question
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Compass, Redo2, RotateCcw, Save, Share2, SquarePen, Undo2 } from 'lucide-react';
+import { CodeXml, Compass, Redo2, RotateCcw, Save, Share2, SquarePen, Undo2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
@@ -26,6 +26,7 @@ import { Button } from '@/shared/ui/button';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { ResultStage } from '../components/ResultStage';
 import { GuidedQuestions } from '../components/GuidedQuestions';
+import { QuestionSqlDialog } from '../components/QuestionSqlDialog';
 import { QuestionSummary } from '../components/QuestionSummary';
 import { SaveQuestionDialog } from '../components/SaveQuestionDialog';
 import { SourcePicker } from '../components/SourcePicker';
@@ -60,6 +61,7 @@ export function ExplorePage() {
   const canRedo = useExploreStore((s) => s.future.length > 0);
 
   const [saveOpen, setSaveOpen] = useState(false);
+  const [sqlOpen, setSqlOpen] = useState(false);
   // Readers ask what they want of the models, and keep nothing but the link.
   const { role } = useCurrentRole();
   const canSave = role !== null && role !== 'viewer';
@@ -306,6 +308,15 @@ export function ExplorePage() {
                 <SquarePen aria-hidden className="h-4 w-4" />
                 {t('actions.openInBuilder')}
               </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setSqlOpen(true)}
+                disabled={!runnable}
+              >
+                <CodeXml aria-hidden className="h-4 w-4" />
+                {t('sql.action')}
+              </Button>
               <Button size="sm" onClick={() => setSaveOpen(true)} disabled={!runnable}>
                 <Save aria-hidden className="h-4 w-4" />
                 {t('actions.save')}
@@ -362,6 +373,14 @@ export function ExplorePage() {
           onDetail={chained ? undefined : applyDetailHit}
         />
       </div>
+
+      {sqlOpen && (
+        <QuestionSqlDialog
+          question={question}
+          dataSourceUlid={catalog.dataSourceUlid}
+          onClose={() => setSqlOpen(false)}
+        />
+      )}
 
       {/* Mounted only while open, so the suggested name always reflects the
           source the question is on right now. */}

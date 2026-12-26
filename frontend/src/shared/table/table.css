@@ -224,3 +224,264 @@
 .tbl.tbl > thead > tr > th:first-child {
   z-index: 4;
 }
+
+/* What the author chose for the table, and each reader for themselves. */
+.tbl .tbl-n {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  user-select: none;
+  width: 1px;
+}
+.tbl.tbl-wrap td:not(.tbl-n) {
+  min-width: 80px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.tbl .tbl-cut {
+  box-sizing: border-box;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* The first cell has a ground of its own in each page. */
+.tbl.tbl.tbl tbody tr.tbl-odd.tbl-odd:not(:hover) > td {
+  background-color: color-mix(in srgb, var(--surface-2) 60%, var(--surface));
+}
+.tbl.tbl tbody tr:not(.tbl-group) > td.tbl-frozen {
+  position: sticky;
+  z-index: 2;
+}
+.tbl.tbl tbody tr:not(.tbl-group, .tbl-odd, .tbl-subtotal, .tbl-grand) > td.tbl-frozen {
+  background-color: var(--surface);
+}
+.tbl.tbl tbody tr.tbl-subtotal > td.tbl-frozen {
+  background-color: color-mix(in srgb, var(--surface-2) 55%, var(--surface));
+}
+.tbl.tbl tbody tr.tbl-grand > td.tbl-frozen,
+.tbl.tbl tbody tr:not(.tbl-group):hover > td {
+  background-color: var(--surface-2);
+}
+.tbl.tbl > thead > tr > th.tbl-frozen {
+  z-index: 4;
+}
+.tblh-width {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 8px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.tblh-width:hover,
+.tblh-width:focus-visible {
+  background: linear-gradient(to left, var(--muted) 2px, transparent 2px);
+  outline: none;
+}
+.tbl .tbl-open {
+  display: inline-flex;
+  width: 20px;
+  height: 20px;
+  align-items: center;
+  justify-content: center;
+  margin: -4px 0 -4px 6px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  opacity: 0;
+  vertical-align: middle;
+}
+.tbl tr:hover .tbl-open,
+.tbl .tbl-open:focus-visible {
+  opacity: 1;
+}
+.tblm-place .tblm-btn {
+  flex: 1;
+}
+.tblm-place {
+  margin-top: 6px;
+}
+.tblm-cols {
+  display: grid;
+  gap: 2px;
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+.tblm-cols li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.tblm-cols label {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+}
+.tblm-cols label > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tbl-record {
+  box-sizing: border-box;
+  width: min(560px, calc(100vw - 24px));
+  max-height: calc(100dvh - 48px);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  color: var(--ink);
+  font: 13px/1.5 var(--font-sans);
+}
+.tbl-record::backdrop {
+  background: rgb(0 0 0 / 0.4);
+}
+.tbl-record-head {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  font-weight: 600;
+}
+.tbl-record dl {
+  margin: 0;
+  padding: 6px 14px 14px;
+}
+.tbl-record dl[aria-busy='true'] {
+  opacity: 0.6;
+}
+.tbl-record dl > div {
+  display: grid;
+  grid-template-columns: minmax(96px, 35%) 1fr;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+.tbl-record dt {
+  color: var(--muted);
+}
+.tbl-record dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+@media (hover: none) {
+  .tbl .tbl-open {
+    width: 32px;
+    height: 32px;
+    margin-block: -10px;
+    opacity: 1;
+  }
+}
+
+.tblm-name {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tblm-none {
+  margin: 6px 0;
+  color: var(--muted);
+}
+.pvt-toggle {
+  display: inline-flex;
+  width: 20px;
+  height: 20px;
+  align-items: center;
+  justify-content: center;
+  margin: -2px 4px -2px -6px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  vertical-align: middle;
+}
+.pvt-toggle:hover {
+  background: var(--line);
+  color: var(--ink);
+}
+.pvt-toggle svg {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+@media (hover: none) {
+  .pvt-toggle {
+    width: 32px;
+    height: 32px;
+    margin-block: -8px;
+  }
+}
+
+.tbl .tbl-picture {
+  display: block;
+  max-width: 100%;
+  height: 40px;
+  border-radius: var(--r-sm);
+  object-fit: contain;
+}
+.tbl-record .tbl-picture {
+  max-width: 100%;
+  max-height: 240px;
+}
+
+/* Each row as a card: the first column is its title. */
+.tbl.tbl-list,
+.tbl-list > tbody,
+.tbl-list > tbody > tr {
+  display: block;
+}
+.tbl-list > thead {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+.tbl-list > tbody > tr {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 20px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.tbl.tbl.tbl-list > tbody > tr > td {
+  position: static;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.tbl-list > tbody > tr > td:not([data-name], .tbl-n, :empty) {
+  flex-basis: 100%;
+  font-weight: 600;
+}
+.tbl-list > tbody > tr > td[data-name]::before {
+  content: attr(data-name) ' ';
+  color: var(--muted);
+}
+.tbl-list > tbody > tr > .tbl-n {
+  display: none;
+}

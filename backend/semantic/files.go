@@ -12,9 +12,13 @@ import (
 	"go.laravel.com/str"
 
 	"app/api"
+	"app/audit"
+	"app/content"
 	"app/engine/modelcode"
+	"app/engine/sqlgen"
 	"app/models"
 	"app/permissions"
+	"app/rowaccess"
 	"app/tenant"
 )
 
@@ -23,6 +27,7 @@ type Code struct {
 	compared modelcode.Organization
 	sources  map[string]int64 // by the slug they have in the files
 	stored   map[string]*models.Dataset
+	may      *permissions.Permissions
 	// Unreadable are the slugs of the models that cannot be written to a file.
 	Unreadable []string
 }
@@ -32,6 +37,7 @@ func ReadCode(ctx context.Context, may *permissions.Permissions) (*Code, error) 
 		compared: modelcode.Organization{Models: map[string]*modelcode.File{}},
 		sources:  map[string]int64{},
 		stored:   map[string]*models.Dataset{},
+		may:      may,
 	}
 
 	// A connection has no slug of its own. The one it gets here does not depend on who asks.
@@ -68,6 +74,26 @@ func ReadCode(ctx context.Context, may *permissions.Permissions) (*Code, error) 
 		}
 	}
 
+	lake, err := rowaccess.LakeOfOthers(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var rows map[int64]*sqlgen.RowScope
+	if lake != nil {
+		if rows, err = rowaccess.Known(ctx, *lake); err != nil {
+			return nil, err
+		}
+	}
+	forOthers := func(dataset *models.Dataset) bool {
+		known := rows[dataset.DataSourceID]
+		if known == nil {
+			return false
+		}
+		closed, _ := conceals(known, dataset) // so is one that cannot be read
+
+		return closed
+	}
+
 	datasets, err := tenant.WithTrash[models.Dataset](ctx).Get(ctx)
 	if err != nil {
 		return nil, err
@@ -75,7 +101,7 @@ func ReadCode(ctx context.Context, may *permissions.Permissions) (*Code, error) 
 	for i := range datasets {
 		dataset := &datasets[i]
 		switch {
-		case !may.SeeContent(permissions.Place{Collection: dataset.CollectionID, Source: &dataset.DataSourceID}):
+		case !may.SeeContent(permissions.Place{Collection: dataset.CollectionID, Source: &dataset.DataSourceID}), forOthers(dataset):
 			code.compared.Hidden = append(code.compared.Hidden, dataset.Slug)
 		case dataset.DeletedAt != nil:
 			code.compared.Trashed = append(code.compared.Trashed, dataset.Slug)
@@ -177,17 +203,44 @@ func (c *Code) Apply(ctx context.Context, plan *modelcode.Plan) error {
 	return err
 }
 
-func (c *Code) save(ctx context.Context, file *modelcode.File) error {
-	stored := c.stored[file.Model]
+// Stored is a model as it is now, or nil.
+func (c *Code) Stored(slug string) *models.Dataset { return c.stored[slug] }
+
+// SourceID is the connection that has a slug in the files, or 0.
+func (c *Code) SourceID(slug string) int64 { return c.sources[slug] }
+
+// Source is the slug that a connection has in the files.
+func (c *Code) Source(id int64) string {
+	for slug, source := range c.sources {
+		if source == id {
+			return slug
+		}
+	}
+
+	return ""
+}
+
+// Next is a model as a file would leave it. The collection waits for the file to be applied.
+func (c *Code) Next(file *modelcode.File) (*models.Dataset, error) {
 	edited := models.Dataset{Slug: file.Model, DataSourceID: c.sources[file.Source]}
-	if stored != nil {
+	if stored := c.stored[file.Model]; stored != nil {
 		edited = *stored
 	}
-	edited.Name, edited.Status = file.Name, file.Status
-	edited.Description, edited.CollectionID = nil, nil
+	edited.Name, edited.Status, edited.Description = file.Name, file.Status, nil
 	if file.Description != "" {
 		edited.Description = &file.Description
 	}
+
+	return &edited, store(&edited, file.Definition)
+}
+
+func (c *Code) save(ctx context.Context, file *modelcode.File) error {
+	stored := c.stored[file.Model]
+	edited, err := c.Next(file)
+	if err != nil {
+		return err
+	}
+	edited.CollectionID = nil
 	if file.Collection != "" {
 		folder, err := folder(ctx, file.Collection)
 		if err != nil {
@@ -195,17 +248,29 @@ func (c *Code) save(ctx context.Context, file *modelcode.File) error {
 		}
 		edited.CollectionID = &folder.ID
 	}
-	if err := store(&edited, file.Definition); err != nil {
-		return err
-	}
-	if err := choose(&edited, file.Materialization); err != nil {
+	if err := choose(edited, file.Materialization); err != nil {
 		return err
 	}
 	if stored == nil {
-		return insert(ctx, &edited)
+		return insert(ctx, edited)
 	}
 
-	return Save(ctx, stored, &edited)
+	placed := func(id *int64) int64 {
+		if id == nil {
+			return 0
+		}
+
+		return *id
+	}
+	if placed(stored.CollectionID) == placed(edited.CollectionID) {
+		return Save(ctx, stored, edited)
+	}
+	move, err := content.Between(ctx, c.may, models.DatasetKind, stored.ID, stored.CollectionID, edited.CollectionID)
+	if err != nil {
+		return err
+	}
+
+	return move.Write(ctx, audit.OfDataset(stored), func(ctx context.Context) error { return Save(ctx, stored, edited) })
 }
 
 // choose changes how a model is copied. What is known of the copy it has stays, unless it

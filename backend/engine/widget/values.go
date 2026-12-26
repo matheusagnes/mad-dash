@@ -2,6 +2,7 @@ package widget
 
 import (
 	"fmt"
+	"slices"
 	"time"
 
 	"app/engine/failure"
@@ -18,6 +19,19 @@ func (s *Spec) Values(sent map[string]any, today time.Time) (map[string]any, err
 		given, ok := sent[param.Name]
 		if !ok {
 			given = param.Default
+		}
+		if param.Type == ByTable {
+			name, _ := given.(string)
+			if name == "" {
+				name, _ = param.Default.(string)
+			}
+			if !slices.Contains(param.Options, any(name)) {
+				return nil, failure.New(failure.InvalidParams,
+					fmt.Sprintf(`Param "%s" is not one of the allowed options.`, param.Name), failure.Details("param", param.Name))
+			}
+			values[param.Name] = sqlgen.Table(name)
+
+			continue
 		}
 		filled, problem := sqlgen.FillParam(values, param.InSQL(), given, today)
 		switch {

@@ -16,15 +16,16 @@ import { McpPanel } from '@/features/mcp/components/McpPanel';
 import { WebhooksPanel } from '@/features/webhooks/WebhooksPanel';
 import { ChannelsPanel } from '@/features/notifications/components/ChannelsPanel';
 import { GroupsPanel } from '@/features/access/components/GroupsPanel';
+import { ContentAsCodePanel } from '@/features/content-code/ContentAsCodePanel';
 import { DataAccessInventoryPanel } from '@/features/access/components/DataAccessInventoryPanel';
 import { MembersPanel } from '@/features/organization/components/MembersPanel';
 import { InvitationsPanel } from '@/features/organization/components/InvitationsPanel';
 import { CachePolicyPanel } from '@/features/settings/components/CachePolicyPanel';
-import { ModelsAsCodePanel } from '@/features/settings/components/ModelsAsCodePanel';
 import { EmbedIntegrationPanel } from '@/features/integrations/EmbedIntegrationPanel';
 import { SolutionPackagesPanel } from '@/features/solutions/SolutionPackagesPanel';
 import { OrganizationPanel } from '@/features/settings/components/OrganizationPanel';
 import { QueryPerformancePanel } from '@/features/query-history/components/QueryPerformancePanel';
+import { SecurityCenterPanel } from '@/features/operations/center/SecurityCenterPanel';
 import { UsagePanel } from '@/features/usage/components/UsagePanel';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { Skeleton } from '@/shared/ui/skeleton';
@@ -91,6 +92,7 @@ const GROUPS: { id: string; pages: Page[] }[] = [
         who: 'admin',
         panels: (
           <>
+            <SecurityCenterPanel />
             <SignInRulesPanel />
             <SignInsPanel team />
           </>
@@ -105,7 +107,7 @@ const GROUPS: { id: string; pages: Page[] }[] = [
     pages: [
       { id: 'data-access', who: 'admin', panels: <DataAccessInventoryPanel /> },
       { id: 'metadata', who: 'admin', isTitled: true, panels: <MetadataPanel /> },
-      { id: 'models-as-code', who: 'editor', isTitled: true, panels: <ModelsAsCodePanel /> },
+      { id: 'content-as-code', who: 'admin', isTitled: true, panels: <ContentAsCodePanel /> },
     ],
   },
   {

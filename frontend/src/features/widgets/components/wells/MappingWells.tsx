@@ -72,12 +72,13 @@ function AddFieldButton({
                 <CommandItem
                   key={col.name}
                   value={col.name}
+                  keywords={col.label ? [col.label] : undefined}
                   onSelect={() => {
                     onAdd(col.name);
                     setOpen(false);
                   }}
                 >
-                  {col.name}
+                  {col.label ?? col.name}
                   <span className="ml-auto text-xs text-muted-foreground">{col.type}</span>
                 </CommandItem>
               ))}
@@ -169,7 +170,7 @@ function Well({
         <WellChip
           key={col}
           id={`chip:${well}:${col}`}
-          label={col}
+          label={columns.find(({ name }) => name === col)?.label ?? col}
           sortable={sortable}
           onRemove={() => onRemove(col)}
         />

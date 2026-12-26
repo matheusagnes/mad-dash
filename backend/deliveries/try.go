@@ -7,6 +7,7 @@
 package deliveries
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"errors"
@@ -25,6 +26,7 @@ import (
 
 	"app/api"
 	"app/appearance"
+	"app/background"
 	"app/engine/failure"
 	"app/engine/locale"
 	"app/models"
@@ -90,6 +92,7 @@ type try[M delivery] struct {
 	of     func(*M) *db.JSON[models.DeliveryState]
 	state  models.DeliveryState
 	before string // the reason of the one before
+	began  time.Time
 }
 
 // begin takes a delivery that is ready, or returns nil. Two servers that get here together
@@ -115,7 +118,7 @@ func (t *try[M]) begin(ctx context.Context, ready func(*M) (bool, error)) (*M, e
 		}
 		t.state = models.DeliveryState{Run: rand.Text()}
 		t.state.Status, t.state.StartedAt = "started", *api.Time(&now)
-		taken = row
+		taken, t.began = row, now
 
 		return t.write(ctx, nil)
 	})
@@ -177,6 +180,20 @@ func (t *try[M]) still(ctx context.Context) error {
 	}
 
 	return t.mine(&row)
+}
+
+// note keeps how it ended after the next try writes over the state.
+func (t *try[M]) note(ctx context.Context, task models.Task, kind models.Kind, id int64) {
+	run := background.Run{Task: task, Kind: kind, SubjectID: id, Began: t.began, Status: background.Failed, Reason: t.state.Reason}
+	switch t.state.Status {
+	case "accepted":
+		run.Status = background.Done
+	case "quiet":
+		run.Status = background.Quiet
+	default:
+		run.Reason = cmp.Or(run.Reason, t.state.Status)
+	}
+	background.Note(ctx, run)
 }
 
 // finish writes how it ended, even when there is no time left for anything else.

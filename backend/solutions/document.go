@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"maps"
 	"regexp"
@@ -204,45 +205,46 @@ func (d *Document) canonical() ([]byte, error) {
 
 // checkReferences refuses a package that would lose a card or a filter on the way.
 func (d *Document) checkReferences() error {
-	keys := references{sources: map[string]string{}, models: map[string]string{}, widgets: map[string]string{}, boards: map[string]string{}}
+	keys := References{Sources: map[string]string{}, Models: map[string]string{}, Widgets: map[string]string{}, Boards: map[string]string{}}
 	for _, source := range d.Sources {
-		keys.sources[source.Key] = source.Key
+		keys.Sources[source.Key] = source.Key
 	}
 	for _, model := range d.Models {
-		keys.models[model.Key] = model.Key
+		keys.Models[model.Key] = model.Key
 	}
 	for _, w := range d.Widgets {
-		keys.widgets[w.Key] = w.Key
+		keys.Widgets[w.Key] = w.Key
 	}
 	for _, board := range d.Dashboards {
-		keys.boards[board.Key] = board.Key
+		keys.Boards[board.Key] = board.Key
 	}
 
 	for _, model := range d.Models {
-		if keys.sources[model.Source] == "" {
+		if keys.Sources[model.Source] == "" {
 			return refuse("unknown_reference", "source")
 		}
 	}
-	made := map[string]string{} // the ones that are installed before
+	made := map[string]bool{} // the ones that are installed before
 	for _, w := range d.Widgets {
-		if keys.sources[w.Source] == "" {
+		if keys.Sources[w.Source] == "" {
 			return refuse("unknown_reference", "source")
 		}
-		if w.Model != nil && keys.models[*w.Model] == "" {
+		if w.Model != nil && keys.Models[*w.Model] == "" {
 			return refuse("unknown_reference", "model")
 		}
-		if _, err := (references{boards: keys.boards, widgets: made}).spec(w.Spec); err != nil {
+		if _, err := keys.Spec(w.Spec); err != nil {
 			return err
 		}
-		if !isMixed(w.Spec) {
-			made[w.Key] = w.Key
+		if slices.ContainsFunc(mixed(w.Spec), func(key string) bool { return !made[key] }) {
+			return refuse("unknown_reference", "mix")
 		}
+		made[w.Key] = true
 	}
 	for _, board := range d.Dashboards {
-		if _, err := keys.layout(board.Layout); err != nil {
+		if _, err := keys.Layout(board.Layout); err != nil {
 			return err
 		}
-		if _, err := keys.filters(board.Filters); err != nil {
+		if _, err := keys.Filters(board.Filters); err != nil {
 			return err
 		}
 	}
@@ -250,46 +252,74 @@ func (d *Document) checkReferences() error {
 	return nil
 }
 
-// references say what each name becomes: a key when a package is written, a ULID when it is
+// References say what each name becomes: a key when a package is written, a ULID when it is
 // installed. They change only the places that hold a reference, and never look for one in
 // SQL or in a text.
-type references struct {
-	sources, models, widgets, boards map[string]string
+type References struct {
+	Sources, Models, Widgets, Boards map[string]string
+	// Goals are the ones of the organization. A nil one leaves them out: their numbers are its
+	// own business.
+	Goals map[string]string
 }
 
-func (r references) spec(written jsontext.Value) (any, error) {
+func (r References) Spec(written jsontext.Value) (any, error) {
 	tree, err := ordered.Decode(written)
 	if err != nil {
 		return nil, err
 	}
 	for _, target := range targets(tree) {
-		if err := change(target, "dashboard", r.boards, "drill"); err != nil {
+		if err := change(target, "dashboard", r.Boards, "drill"); err != nil {
 			return nil, err
 		}
 	}
-
+	for _, source := range slices.Concat(sources(inside(tree, "query")), sources(inside(tree, "pivot"))) {
+		if err := errors.Join(change(source, "model", r.Models, "source"), change(source, "widget", r.Widgets, "source")); err != nil {
+			return nil, err
+		}
+	}
 	// A number that is made with the ones of other widgets is nothing without them.
-	cards := inside(inside(inside(inside(tree, "display"), "style"), "mix"), "cards")
-	for _, name := range ordered.Entries(cards) {
-		if err := change(cards, name, r.widgets, "mix"); err != nil {
+	cards := mix(tree)
+	for name := range ordered.Entries(cards) {
+		if err := change(cards, name, r.Widgets, "mix"); err != nil {
+			return nil, err
+		}
+	}
+	if r.Goals == nil {
+		return withoutGoals(tree), nil
+	}
+	lines := ordered.Entries(inside(inside(inside(tree, "display"), "style"), "goals"))
+	for _, goal := range lines {
+		if err := errors.Join(change(goal, "set", r.Goals, "goal"), change(goal, "card", r.Widgets, "goal")); err != nil {
 			return nil, err
 		}
 	}
 
-	return withoutGoals(tree), nil
+	return tree, change(inside(tree, "goal"), "set", r.Goals, "goal")
 }
 
-// isMixed tells whether the number of a widget is made with the ones of others. It cannot be in
-// the one of another, and is installed after the ones that it reads.
-func isMixed(spec jsontext.Value) bool {
-	tree, err := ordered.Decode(spec)
-
-	return err == nil && inside(inside(inside(tree, "display"), "style"), "mix") != nil
+// mix has the widgets whose numbers make the one of this one, by their names in its formula.
+func mix(spec any) any {
+	return inside(inside(inside(inside(spec, "display"), "style"), "mix"), "cards")
 }
 
-// withoutGoals takes out the goals of the organization, whose numbers are its own business, and
-// the ones of other cards, which may not be in the file. A
-// gauge that had only one of them to end at shows its number.
+// mixed are the ones of mix. They are installed before the widget that reads them.
+func mixed(written jsontext.Value) []string {
+	spec, err := ordered.Decode(written)
+	if err != nil {
+		return nil
+	}
+	var all []string
+	for _, card := range ordered.Entries(mix(spec)) {
+		if name, _ := card.(string); name != "" {
+			all = append(all, name)
+		}
+	}
+
+	return all
+}
+
+// withoutGoals takes out the goals of the organization, and the ones of other cards, which may
+// not be in the file. A gauge that had only one of them to end at shows its number.
 func withoutGoals(tree any) any {
 	if inside(inside(tree, "goal"), "set") != nil {
 		tree = without(tree, "goal")
@@ -317,6 +347,41 @@ func without(tree any, name string) any {
 	return rest
 }
 
+// sources are what a question reads besides its model, in all of its steps.
+func sources(question any) []any {
+	all := []any{inside(question, "source")}
+	for _, join := range ordered.Entries(inside(question, "joins")) {
+		all = append(all, inside(join, "source"))
+	}
+	for _, step := range ordered.Entries(inside(question, "steps")) {
+		all = append(all, sources(step)...)
+	}
+
+	return all
+}
+
+// CardsRead are the ones that a spec leads to by the names of a file: Answers, which its
+// questions and its formula read, and Goals, whose numbers it draws as goals.
+func CardsRead(spec any) (answers, goals []string) {
+	for _, source := range slices.Concat(sources(inside(spec, "query")), sources(inside(spec, "pivot"))) {
+		if name, _ := inside(source, "widget").(string); name != "" {
+			answers = append(answers, name)
+		}
+	}
+	for _, card := range ordered.Entries(mix(spec)) {
+		if name, _ := card.(string); name != "" {
+			answers = append(answers, name)
+		}
+	}
+	for _, goal := range ordered.Entries(inside(inside(inside(spec, "display"), "style"), "goals")) {
+		if name, _ := inside(goal, "card").(string); name != "" {
+			goals = append(goals, name)
+		}
+	}
+
+	return answers, goals
+}
+
 // targets are where the clicks on a widget go: the one of the chart, and the ones of the
 // columns of a table.
 func targets(spec any) []any {
@@ -329,7 +394,7 @@ func targets(spec any) []any {
 	return all
 }
 
-func (r references) layout(written jsontext.Value) (any, error) {
+func (r References) Layout(written jsontext.Value) (any, error) {
 	tree, err := ordered.Decode(written)
 	if err != nil {
 		return nil, err
@@ -340,7 +405,7 @@ func (r references) layout(written jsontext.Value) (any, error) {
 	}
 	for _, item := range items {
 		if inside(item, "kind") == "text" {
-			if err := change(item, "dashboard", r.boards, "layout"); err != nil {
+			if err := change(item, "dashboard", r.Boards, "layout"); err != nil {
 				return nil, err
 			}
 
@@ -349,7 +414,7 @@ func (r references) layout(written jsontext.Value) (any, error) {
 		if inside(item, "widget") == nil {
 			return nil, refuse("unknown_reference", "layout")
 		}
-		if err := change(item, "widget", r.widgets, "layout"); err != nil {
+		if err := change(item, "widget", r.Widgets, "layout"); err != nil {
 			return nil, err
 		}
 	}
@@ -357,7 +422,7 @@ func (r references) layout(written jsontext.Value) (any, error) {
 	return tree, nil
 }
 
-func (r references) filters(written jsontext.Value) (any, error) {
+func (r References) Filters(written jsontext.Value) (any, error) {
 	tree, err := ordered.Decode(written)
 	if err != nil {
 		return nil, err
@@ -367,7 +432,7 @@ func (r references) filters(written jsontext.Value) (any, error) {
 		return nil, refuse("invalid_layout", "")
 	}
 	for _, filter := range filters {
-		if err := change(inside(filter, "optionsSource"), "dataset", r.models, "optionsSource"); err != nil {
+		if err := change(inside(filter, "optionsSource"), "dataset", r.Models, "optionsSource"); err != nil {
 			return nil, err
 		}
 	}

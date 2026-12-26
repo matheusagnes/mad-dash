@@ -66,6 +66,9 @@ func (now Rows) whole(group *Reading) []string {
 	if now.PerCustomer {
 		return []string{}
 	}
+	if now.Source.Engine == models.LakeEngine {
+		return []string{} // a table of it opens with the connection that it was copied from
+	}
 	if !now.ByRules {
 		return nil
 	}

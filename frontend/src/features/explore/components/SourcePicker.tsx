@@ -69,10 +69,12 @@ function ModelList({ onPick, hint }: { onPick: (source: ExploreSource) => void; 
 function QuestionList({ onPick }: { onPick: (source: ExploreSource) => void }) {
   const { t } = useTranslation('explore');
   const [search, setSearch] = useState('');
-  const query = useWidgets({ kind: 'model', perPage: 100, search });
+  const query = useWidgets({ perPage: 100, search });
 
   if (query.isPending) return <Skeleton className="h-24" />;
-  const questions = (query.data?.widgets ?? []).filter((one) => !one.unreadable);
+  const questions = (query.data?.widgets ?? []).filter(
+    (one) => !one.unreadable && one.kind !== 'pivot',
+  );
   if (questions.length === 0 && search === '')
     return (
       <EmptyState
