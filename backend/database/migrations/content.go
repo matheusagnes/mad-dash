@@ -50,6 +50,7 @@ func contentTables(ctx context.Context) error {
 			table.ForeignID("owner_id").Nullable().References("users").NullOnDelete()
 			table.ForeignID("collection_id").Nullable().Constrained().NullOnDelete()
 			table.JSON("materialization").Nullable()
+			table.String("search_field").Length(64).Nullable()
 			table.Timestamp("verified_at").Nullable()
 			table.ForeignID("verified_by").Nullable().References("users").NullOnDelete()
 			table.String("verification_note").Length(500).Nullable()
@@ -251,6 +252,24 @@ func contentTables(ctx context.Context) error {
 			table.BigInteger("deleted_by").Nullable()
 
 			table.Index("organization_id", "deleted_at")
+		}},
+		table{"metric_details", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("organization_id").Index().Constrained().CascadeOnDelete()
+			table.ForeignID("dataset_id").Constrained().CascadeOnDelete()
+			table.String("metric").Length(64)
+			table.ForeignID("owner_id").Nullable().References("users").NullOnDelete()
+			table.String("date_field").Length(64).Nullable()
+			table.JSON("dimensions")
+			table.Boolean("in_library").Default(false)
+			table.Timestamp("verified_at").Nullable()
+			table.ForeignID("verified_by").Nullable().References("users").NullOnDelete()
+			table.String("verification_note").Length(500).Nullable()
+			table.Timestamp("verification_revoked_at").Nullable()
+			table.String("verification_revoked_reason").Length(32).Nullable()
+			table.Timestamps()
+
+			table.Unique("dataset_id", "metric")
 		}},
 		table{"goal_targets", func(table *schema.Blueprint) {
 			table.ID()

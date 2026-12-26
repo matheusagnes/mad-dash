@@ -5,6 +5,7 @@ import (
 	"encoding/json/v2"
 
 	"app/handlers/datasets"
+	"app/handlers/metrics"
 	"app/models"
 )
 
@@ -21,6 +22,20 @@ var semantic = []Tool{{
 	Arguments: paged,
 	run: func(c *call) (any, error) {
 		return c.index("datasets", datasets.Index, nil, briefDataset)
+	},
+}, {
+	Name: "list_metrics",
+	Description: "The metrics of every semantic model, with who answers for each one, whether an administrator verified it, and the date " +
+		"and the fields that it makes sense by. The ones of the library come first: prefer them, and the verified ones.",
+	Minimum: models.Viewer,
+	Arguments: []Argument{
+		{Name: "search", Type: text, Description: "Part of the name or of the description."},
+		{Name: "library", Type: boolean, Description: "Only the ones that the organization chose for its library."},
+	},
+	run: func(c *call) (any, error) {
+		found, err := c.send(c, request{handler: metrics.Index, body: c.trusted(c.only("search", "library"))})
+
+		return map[string]any{"metrics": found.Data, "meta": found.Meta}, err
 	},
 }, {
 	Name:        "get_dataset",

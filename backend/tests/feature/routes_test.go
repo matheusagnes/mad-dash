@@ -87,14 +87,14 @@ func TestEveryRouteAsksWhoIsCalling(t *testing.T) {
 func TestTheRoutesOfTheDemonstration(t *testing.T) {
 	client, _, _ := demonstration(t)
 	visited := strings.Fields(`
-		auth/me organizations/current organizations/current/themes organizations/timezones onboarding search
+		auth/me organizations/current organizations/current/themes organizations/timezones onboarding search search/records
 		collections collections/{ulid} collections/unused timelines timelines/{ulid} timelines/events snippets snippets/{ulid} glossary goals
 		widgets widgets/{ulid} widgets/{ulid}/render widgets/{ulid}/summary widgets/{ulid}/question questions/source questions/joins formulas/functions
 		widgets/{ulid}/versions widgets/{ulid}/versions/{version} datasets/{ulid}/versions datasets/{ulid}/versions/{version}
 		dashboards dashboards/{ulid} dashboards/{ulid}/filters/{key}/options dashboards/{ulid}/pictures/{picture} dashboards/{ulid}/versions dashboards/{ulid}/versions/{version}
-		datasets datasets/{ulid} datasets/{ulid}/materialization datasets/{ulid}/rollups datasets/{ulid}/field-values
+		datasets datasets/{ulid} datasets/{ulid}/materialization datasets/{ulid}/rollups datasets/{ulid}/field-values datasets/metrics datasets/{ulid}/metrics/{metric}
 		datasources datasources/{ulid} datasources/{ulid}/schema
-		browse/datasources browse/tables browse/tables/preview browse/tables/profile browse/business-kits/fields browse/xray/{ulid}
+		browse/datasources browse/tables browse/tables/preview browse/tables/profile browse/tables/dictionary browse/business-kits/fields browse/xray/{ulid}
 		metadata/datasources/{ulid} metadata/datasources/{ulid}/tables metadata/datasources/{ulid}/columns
 		lineage/graph lineage/impact lineage/counts lineage/overview lineage/datasets/{ulid}/usage
 		cache/organization cache/datasources/{ulid} cache/dashboards/{ulid}

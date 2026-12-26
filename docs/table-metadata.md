@@ -9,7 +9,7 @@ metadata lets an admin fix that once, per connection:
 
 | Level | What can be set |
 |---|---|
-| Table | display name, description, hidden, **primary label column** |
+| Table | display name, description, hidden, **primary label column**, owner, what its rows are, only for creators, in the [library](metrics.md#the-library) |
 | Column | display name, description, hidden, **semantic type**, format options, **FK display target** |
 
 It is the layer between "a connection exists" and "somebody built a semantic
@@ -59,6 +59,19 @@ model the user owns — changing the metadata afterwards does not rewrite it.
 The **physical name is never lost**: every payload keeps `name` (the client
 still needs it to address the column), and the UI shows it beside the label
 whenever the two differ.
+
+### Who finds a table
+
+| | List, search and pickers | Dictionary, preview and profile |
+|---|---|---|
+| **Hidden** | nobody | whoever has its address |
+| **Only for creators** | editors and administrators | editors and administrators; it does not exist for a reader |
+
+Neither is a rule of access to the data: saved analyses over the table keep answering to
+everybody who may open them. To close data, use [the access rules](studio-row-security.md).
+
+**What its rows are** (people, products, transactions, events, places or reference) and the
+**owner** only tell readers what they are looking at.
 
 ---
 

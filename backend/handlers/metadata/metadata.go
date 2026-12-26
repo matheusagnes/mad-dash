@@ -8,6 +8,7 @@ import (
 
 	"app/api"
 	"app/catalog"
+	"app/content"
 	"app/engine/meaning"
 	engine "app/engine/model"
 	"app/engine/ordered"
@@ -94,14 +95,20 @@ type table struct {
 	DisplayName  *string `json:"displayName"`
 	Description  *string `json:"description"`
 	Hidden       bool    `json:"hidden"`
+	Internal     bool    `json:"internal"`
+	Library      bool    `json:"library"`
+	Kind         *string `json:"kind"`
 	LabelColumn  *string `json:"labelColumn"`
+	// Owner is left out of a list.
+	Owner *content.Person `json:"owner,omitzero"`
 }
 
 func describe(t *models.BrowseTable, known *catalog.Metadata) table {
 	said := known.Table(t.TableTitle)
 
 	return table{
-		t.TableTitle, t.TableType, t.ColumnsCount, t.RowEstimate, said.DisplayName, said.Description, said.Hidden, said.LabelColumn,
+		t.TableTitle, t.TableType, t.ColumnsCount, t.RowEstimate, said.DisplayName, said.Description,
+		said.Hidden, said.Internal, said.InLibrary, said.Kind, said.LabelColumn, nil,
 	}
 }
 
@@ -167,6 +174,15 @@ func Columns(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	owner := known.Table(t.TableTitle).OwnerID
+	people, err := content.People(r, owner)
+	if err != nil {
+		return web.Fail(err)
+	}
+	described := describe(&t, known)
+	if owner != nil {
+		described.Owner = people[*owner]
+	}
 	type column struct {
 		Name                string                `json:"name"`
 		NativeType          string                `json:"nativeType"`
@@ -194,7 +210,7 @@ func Columns(r *web.Request) *web.Response {
 	return api.WithMeta(struct {
 		Table   table    `json:"table"`
 		Columns []column `json:"columns"`
-	}{describe(&t, known), shown}, map[string]int{"total": len(shown)})
+	}{described, shown}, map[string]int{"total": len(shown)})
 }
 
 // Orphans are about tables and columns that the database does not have any more. They
@@ -241,6 +257,10 @@ func Update(r *web.Request) *web.Response {
 		input.F("attributes.displayName", name),
 		input.F("attributes.description", note),
 		input.F("attributes.hidden", "sometimes|boolean"),
+		input.F("attributes.internal", "sometimes|boolean"),
+		input.F("attributes.library", "sometimes|boolean"),
+		input.F("attributes.kind", "sometimes|nullable|string", input.In(models.TableKinds...)),
+		input.F("attributes.ownerUlid", "sometimes|nullable|string|max:26"),
 		input.F("attributes.labelColumn", name),
 		input.F("columns", "sometimes|array|max:500"),
 		input.F("columns.*.column", "required|string|max:191"),
@@ -351,6 +371,7 @@ func of(r *web.Request, source *models.DataSource) (*catalog.Metadata, error) {
 	shown, err := rowaccess.Known(r, *source)
 	if err == nil {
 		known[source.ID].Narrow(shown[source.ID])
+		known[source.ID].ForReaders(r)
 	}
 
 	return known[source.ID], err

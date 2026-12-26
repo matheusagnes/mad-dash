@@ -1001,6 +1001,62 @@
         },
         "type": "object"
       },
+      "BrowseColumn": {
+        "properties": {
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fk": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ForeignKey"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "isPrimary": {
+            "type": "boolean"
+          },
+          "label": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "nativeType": {
+            "type": "string"
+          },
+          "notAdditive": {
+            "type": "boolean"
+          },
+          "semanticType": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "description",
+          "fk",
+          "isPrimary",
+          "label",
+          "name",
+          "nativeType",
+          "notAdditive",
+          "semanticType",
+          "type"
+        ],
+        "type": "object"
+      },
       "BrowseCounted": {
         "properties": {
           "columns": {
@@ -1058,6 +1114,18 @@
           "hiddenColumns": {
             "type": "integer"
           },
+          "internal": {
+            "type": "boolean"
+          },
+          "kind": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "library": {
+            "type": "boolean"
+          },
           "matchedColumns": {
             "items": {
               "type": "string"
@@ -1095,6 +1163,9 @@
           "description",
           "displayName",
           "hiddenColumns",
+          "internal",
+          "kind",
+          "library",
           "matchedColumns",
           "name",
           "rowEstimate",
@@ -1231,6 +1302,18 @@
           "hiddenColumns": {
             "type": "integer"
           },
+          "internal": {
+            "type": "boolean"
+          },
+          "kind": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "library": {
+            "type": "boolean"
+          },
           "name": {
             "type": "string"
           },
@@ -1262,6 +1345,9 @@
           "description",
           "displayName",
           "hiddenColumns",
+          "internal",
+          "kind",
+          "library",
           "name",
           "rowEstimate",
           "schema",
@@ -4293,6 +4379,42 @@
         ],
         "type": "object"
       },
+      "DatasetsRecords": {
+        "properties": {
+          "dataset": {
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "ulid": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "ulid"
+            ],
+            "type": "object"
+          },
+          "field": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "values": {
+            "items": {},
+            "type": "array"
+          }
+        },
+        "required": [
+          "dataset",
+          "field",
+          "label",
+          "values"
+        ],
+        "type": "object"
+      },
       "DatasetsSummary": {
         "properties": {
           "collection": {
@@ -4347,6 +4469,12 @@
           "pinned": {
             "type": "boolean"
           },
+          "searchField": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "slug": {
             "type": "string"
           },
@@ -4393,6 +4521,7 @@
           "owner",
           "permissions",
           "pinned",
+          "searchField",
           "slug",
           "status",
           "ulid",
@@ -7929,14 +8058,36 @@
           "hiddenColumns": {
             "type": "integer"
           },
+          "internal": {
+            "type": "boolean"
+          },
+          "kind": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "labelColumn": {
             "type": [
               "string",
               "null"
             ]
           },
+          "library": {
+            "type": "boolean"
+          },
           "name": {
             "type": "string"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ContentPerson"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "rowEstimate": {
             "type": [
@@ -7955,7 +8106,10 @@
           "displayName",
           "hidden",
           "hiddenColumns",
+          "internal",
+          "kind",
           "labelColumn",
+          "library",
           "name",
           "rowEstimate",
           "type"
@@ -7982,14 +8136,36 @@
           "hidden": {
             "type": "boolean"
           },
+          "internal": {
+            "type": "boolean"
+          },
+          "kind": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "labelColumn": {
             "type": [
               "string",
               "null"
             ]
           },
+          "library": {
+            "type": "boolean"
+          },
           "name": {
             "type": "string"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ContentPerson"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "rowEstimate": {
             "type": [
@@ -8006,7 +8182,10 @@
           "description",
           "displayName",
           "hidden",
+          "internal",
+          "kind",
           "labelColumn",
+          "library",
           "name",
           "rowEstimate",
           "type"
@@ -8060,6 +8239,253 @@
           "filter",
           "label",
           "name"
+        ],
+        "type": "object"
+      },
+      "MetricsField": {
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "name",
+          "type"
+        ],
+        "type": "object"
+      },
+      "MetricsNamed": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "ulid": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "ulid"
+        ],
+        "type": "object"
+      },
+      "MetricsPage": {
+        "properties": {
+          "chosen": {
+            "properties": {
+              "dateField": {
+                "type": "boolean"
+              },
+              "dimensions": {
+                "type": "boolean"
+              },
+              "owner": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "dateField",
+              "dimensions",
+              "owner"
+            ],
+            "type": "object"
+          },
+          "dataSource": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Source"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dataset": {
+            "$ref": "#/components/schemas/MetricsNamed"
+          },
+          "dateField": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": "string"
+          },
+          "dimensions": {
+            "items": {
+              "$ref": "#/components/schemas/MetricsField"
+            },
+            "type": "array"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/MetricsField"
+            },
+            "type": "array"
+          },
+          "formatOptions": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FormatOptions"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "library": {
+            "type": "boolean"
+          },
+          "metric": {
+            "$ref": "#/components/schemas/Metric"
+          },
+          "name": {
+            "type": "string"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ContentPerson"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "permissions": {
+            "$ref": "#/components/schemas/Abilities"
+          },
+          "semanticType": {
+            "type": "string"
+          },
+          "verification": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Badge"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "chosen",
+          "dataSource",
+          "dataset",
+          "dateField",
+          "description",
+          "dimensions",
+          "fields",
+          "label",
+          "library",
+          "metric",
+          "name",
+          "owner",
+          "permissions",
+          "verification"
+        ],
+        "type": "object"
+      },
+      "MetricsSummary": {
+        "properties": {
+          "dataSource": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Source"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dataset": {
+            "$ref": "#/components/schemas/MetricsNamed"
+          },
+          "dateField": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": "string"
+          },
+          "dimensions": {
+            "items": {
+              "$ref": "#/components/schemas/MetricsField"
+            },
+            "type": "array"
+          },
+          "formatOptions": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FormatOptions"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "library": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ContentPerson"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "permissions": {
+            "$ref": "#/components/schemas/Abilities"
+          },
+          "semanticType": {
+            "type": "string"
+          },
+          "verification": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Badge"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "dataSource",
+          "dataset",
+          "dateField",
+          "description",
+          "dimensions",
+          "label",
+          "library",
+          "name",
+          "owner",
+          "permissions",
+          "verification"
         ],
         "type": "object"
       },
@@ -12041,11 +12467,23 @@
           "hidden": {
             "type": "boolean"
           },
+          "internal": {
+            "type": "boolean"
+          },
+          "kind": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "labelColumn": {
             "type": [
               "string",
               "null"
             ]
+          },
+          "library": {
+            "type": "boolean"
           },
           "orphanedAt": {
             "type": [
@@ -12061,7 +12499,10 @@
           "description",
           "displayName",
           "hidden",
+          "internal",
+          "kind",
           "labelColumn",
+          "library",
           "orphanedAt"
         ],
         "type": "object"
@@ -14808,6 +15249,13 @@
           },
           {
             "in": "query",
+            "name": "library",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
             "name": "page",
             "schema": {
               "minimum": 1,
@@ -14888,6 +15336,92 @@
           }
         },
         "summary": "Browse, tables",
+        "tags": [
+          "browse"
+        ],
+        "x-role": "viewer",
+        "x-scope": "sources:read"
+      }
+    },
+    "/api/v1/browse/tables/dictionary": {
+      "get": {
+        "description": "Dictionary says what a table and each of its columns are, without asking the database.",
+        "operationId": "browseTablesDictionary",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "datasource",
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "table",
+            "schema": {
+              "maxLength": 191,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "columns": {
+                          "items": {
+                            "$ref": "#/components/schemas/BrowseColumn"
+                          },
+                          "type": "array"
+                        },
+                        "owner": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/components/schemas/ContentPerson"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "table": {
+                          "$ref": "#/components/schemas/BrowseTable"
+                        }
+                      },
+                      "required": [
+                        "columns",
+                        "owner",
+                        "table"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Browse, tables, dictionary",
         "tags": [
           "browse"
         ],
@@ -20409,6 +20943,99 @@
         "x-scope": "models:write"
       }
     },
+    "/api/v1/datasets/metrics": {
+      "get": {
+        "operationId": "datasetsMetricsIndex",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "dataset",
+            "schema": {
+              "maxLength": 26,
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "library",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "schema": {
+              "maxLength": 120,
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "verified",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/MetricsSummary"
+                      },
+                      "type": "array"
+                    },
+                    "meta": {
+                      "properties": {
+                        "total": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "total"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "List: datasets, metrics",
+        "tags": [
+          "datasets"
+        ],
+        "x-role": "viewer",
+        "x-scope": "models:read"
+      }
+    },
     "/api/v1/datasets/probe": {
       "post": {
         "description": "Probe runs the SQL of a model that is still being written, to find its columns.",
@@ -20617,6 +21244,13 @@
                   },
                   "ownerUlid": {
                     "maxLength": 26,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "searchField": {
+                    "maxLength": 64,
                     "type": [
                       "string",
                       "null"
@@ -20950,6 +21584,294 @@
           "datasets"
         ],
         "x-role": "editor",
+        "x-scope": "models:write"
+      }
+    },
+    "/api/v1/datasets/{ulid}/metrics/{metric}": {
+      "get": {
+        "operationId": "datasetsMetricsShow",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "metric",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/MetricsPage"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Read: datasets, metrics",
+        "tags": [
+          "datasets"
+        ],
+        "x-role": "viewer",
+        "x-scope": "models:read"
+      },
+      "patch": {
+        "description": "Update says what is only about the metric. The library is for administrators to choose.",
+        "operationId": "datasetsMetricsUpdate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "metric",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "dateField": {
+                    "maxLength": 64,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "dimensions": {
+                    "items": {
+                      "maxLength": 64,
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "library": {
+                    "type": "boolean"
+                  },
+                  "ownerUlid": {
+                    "maxLength": 26,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/MetricsPage"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Change: datasets, metrics",
+        "tags": [
+          "datasets"
+        ],
+        "x-role": "editor",
+        "x-scope": "models:write"
+      }
+    },
+    "/api/v1/datasets/{ulid}/metrics/{metric}/verification": {
+      "delete": {
+        "operationId": "datasetsMetricsVerificationDestroy",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "metric",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/MetricsPage"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Delete: datasets, metrics, verification",
+        "tags": [
+          "datasets"
+        ],
+        "x-role": "admin",
+        "x-scope": "models:write"
+      },
+      "put": {
+        "operationId": "datasetsMetricsVerificationStore",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "metric",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "note": {
+                    "maxLength": 500,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/MetricsPage"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Create: datasets, metrics, verification",
+        "tags": [
+          "datasets"
+        ],
+        "x-role": "admin",
         "x-scope": "models:write"
       }
     },
@@ -28121,7 +29043,35 @@
                       "hidden": {
                         "type": "boolean"
                       },
-                      "labelColumn": {}
+                      "internal": {
+                        "type": "boolean"
+                      },
+                      "kind": {
+                        "enum": [
+                          "person",
+                          "product",
+                          "transaction",
+                          "event",
+                          "place",
+                          "reference",
+                          null
+                        ],
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "labelColumn": {},
+                      "library": {
+                        "type": "boolean"
+                      },
+                      "ownerUlid": {
+                        "maxLength": 26,
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
                     },
                     "type": [
                       "object",
@@ -31820,6 +32770,86 @@
           }
         },
         "summary": "Search",
+        "tags": [
+          "search"
+        ],
+        "x-role": "viewer",
+        "x-scope": "content:read"
+      }
+    },
+    "/api/v1/search/records": {
+      "get": {
+        "description": "Records looks for a text in the rows of the models that were marked for it, with the rows that the member may read.",
+        "operationId": "searchRecords",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "maxLength": 120,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "verified",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/components/schemas/DatasetsRecords"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "type": "array"
+                    },
+                    "meta": {
+                      "properties": {
+                        "whole": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "whole"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Search, records",
         "tags": [
           "search"
         ],

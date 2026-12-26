@@ -100,7 +100,14 @@
       "labelColumnNone": "Nenhuma",
       "labelColumnHint": "Usada quando outra tabela aponta para esta por chave estrangeira.",
       "hidden": "Ocultar esta tabela",
-      "hiddenHint": "Some das listas e dos seletores; análises existentes continuam iguais."
+      "hiddenHint": "Some das listas e dos seletores; análises existentes continuam iguais.",
+      "kind": "O que são as linhas",
+      "kindNone": "Não informado",
+      "owner": "Responsável",
+      "library": "Na biblioteca",
+      "libraryHint": "Aparece entre as tabelas que a organização recomenda.",
+      "internal": "Só para quem cria",
+      "internalHint": "Quem só lê não a encontra. As análises prontas continuam iguais."
     },
     "bulk": {
       "title": "Ações em massa",
@@ -158,7 +165,15 @@
       "email": "E-mail",
       "identifier": "Identificador"
     },
-    "physicalName": "Nome no banco: {{name}}"
+    "physicalName": "Nome no banco: {{name}}",
+    "kinds": {
+      "person": "Pessoas",
+      "product": "Produtos",
+      "transaction": "Transações",
+      "event": "Eventos",
+      "place": "Lugares",
+      "reference": "Apoio"
+    }
   },
   "governance": {
     "subjects": {
@@ -517,6 +532,22 @@
     },
     "palette": {
       "hint": "Ver tabelas e gerar um dashboard"
+    },
+    "dictionary": {
+      "nav": "Dicionário",
+      "columns": "Colunas",
+      "owner": "Responsável: {{name}}",
+      "key": "Chave da tabela",
+      "notAdditive": "Não se soma",
+      "pointsTo": "Aponta para {{table}}",
+      "questions": "Perguntas prontas",
+      "ready": {
+        "total": "Quantas linhas existem?",
+        "trend": "Quantas linhas por mês de {{by}}?",
+        "ranking": "Quais {{by}} têm mais linhas?",
+        "sum": "Qual a soma de {{of}} por mês de {{by}}?",
+        "sumBy": "Quais {{by}} somam mais {{of}}?"
+      }
     }
   },
   "xray": {
@@ -1948,7 +1979,9 @@
         "datasources": "Conexões",
         "collections": "Coleções"
       },
-      "withFilters": "Buscar com filtros"
+      "withFilters": "Buscar com filtros",
+      "records": "Registros",
+      "recordsPartly": "Alguns modelos demoraram e ficaram de fora."
     },
     "settings": {
       "title": "Configurações",
@@ -3593,6 +3626,12 @@
       "conditionsHint": "Todas as condições precisam ser verdadeiras.",
       "submitCreate": "Criar segmento",
       "submitSave": "Salvar segmento"
+    },
+    "searchField": {
+      "label": "Achar registros na busca",
+      "none": "Não procurar neste modelo",
+      "hint": "A busca geral olha este campo e mostra só o que cada pessoa pode ver.",
+      "saved": "Busca salva."
     }
   },
   "builder": {
@@ -5792,6 +5831,14 @@
         "compare_customers": {
           "running": "Comparando clientes…",
           "done": "Clientes comparados"
+        },
+        "list_metrics": {
+          "running": "Listando métricas…",
+          "done": "Métricas listadas"
+        },
+        "search_records": {
+          "running": "Procurando registros…",
+          "done": "Registros procurados"
         }
       }
     },
@@ -9699,5 +9746,81 @@
       "more_other": "mais {{count}} contas",
       "nothing": "Nenhum serviço com este nome."
     }
+  },
+  "metrics": {
+    "nav": "Métricas",
+    "description": "Os números dos modelos, com o que cada um significa e quem responde por ele.",
+    "palette": "Ver, comparar e entender os números",
+    "search": "Buscar métrica",
+    "empty": "Nenhuma métrica ainda",
+    "emptyHint": "As métricas são criadas dentro de um modelo.",
+    "noMatches": "Nenhuma métrica com esse nome.",
+    "more": "Mostrando {{shown}} de {{total}}. Busque pelo nome para achar as outras.",
+    "owner": "Responsável: {{name}}",
+    "back": "Voltar para as métricas",
+    "explore": "Explorar",
+    "calculated": "Como é calculada",
+    "noView": "Esta métrica não pode ser vista assim: falta uma data ou o campo escolhido.",
+    "view": {
+      "by": "Ver por",
+      "time": "Tempo",
+      "groups": "Campos",
+      "period": "Período"
+    },
+    "compare": {
+      "nav": "Comparar",
+      "title": "Comparar métricas",
+      "description": "Várias métricas no mesmo período e pelo mesmo campo, mesmo de modelos diferentes.",
+      "choose": "Escolher {{name}} para comparar",
+      "go_one": "Comparar {{count}} métrica",
+      "go_other": "Comparar {{count}} métricas",
+      "add": "Adicionar métrica",
+      "pick": "Escolha a métrica",
+      "remove": "Tirar {{name}}",
+      "together": "No mesmo gráfico",
+      "noGroups": "Estas métricas não têm um campo em comum, então só dá para compará-las no tempo."
+    },
+    "settings": {
+      "title": "Configurar",
+      "description": "Vale para todos que abrem esta métrica.",
+      "date": "Data",
+      "dateOfModel": "A primeira data do modelo",
+      "dimensions": "Ver por estes campos",
+      "dimensionsHint": "Os que fazem sentido para esta métrica. Sem nenhum marcado, valem todos do modelo.",
+      "library": "Na biblioteca",
+      "libraryHint": "Aparece primeiro na lista e na biblioteca da organização.",
+      "saved": "Métrica salva."
+    },
+    "library": {
+      "nav": "Biblioteca",
+      "description": "As métricas e tabelas que a organização recomenda.",
+      "empty": "A biblioteca está vazia",
+      "emptyHint": "Um administrador ou analista põe aqui uma métrica, em Configurar, ou uma tabela, nos metadados da conexão.",
+      "tables": "Tabelas"
+    }
+  },
+  "data": {
+    "nav": "Visão geral",
+    "title": "Dados",
+    "description": "O que a organização tem de dados, o que cada coisa significa e quem responde por ela.",
+    "about": {
+      "metrics": "Os números e como são calculados",
+      "library": "O que a organização recomenda",
+      "tables": "Cada tabela e as suas colunas",
+      "models": "Os campos e as métricas prontos para usar",
+      "relations": "O que usa o quê",
+      "glossary": "As palavras da empresa",
+      "goals": "O que se quer de cada número",
+      "connections": "De onde os dados vêm"
+    },
+    "models": "Modelos",
+    "noModels": "Nenhum modelo ainda.",
+    "owner": "Responsável: {{name}}",
+    "noOwner": "Sem responsável",
+    "changed": "Mudou em {{date}}",
+    "relations": "Relações",
+    "relationsOf": "Relações de {{name}}",
+    "history": "Histórico",
+    "historyOf": "Histórico de {{name}}"
   }
 }

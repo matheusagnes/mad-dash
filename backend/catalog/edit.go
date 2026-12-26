@@ -44,7 +44,7 @@ func Edit(ctx context.Context, source *models.DataSource, table string, attribut
 		row := e.metadata.Table(table)
 		row.DataSourceID = source.ID
 		if attributes != nil {
-			if err := e.table(row, input.NewData(attributes)); err != nil {
+			if err := e.table(ctx, row, input.NewData(attributes)); err != nil {
 				return err
 			}
 			if err := store(ctx, row, row.ID, row.Empty()); err != nil {
@@ -176,8 +176,22 @@ func store[M any, P interface {
 	return model.Save(ctx, (*M)(row))
 }
 
-func (e *editor) table(row *models.TableMetadata, data input.Data) error {
+func (e *editor) table(ctx context.Context, row *models.TableMetadata, data input.Data) error {
 	describe(data, &row.DisplayName, &row.Description, &row.Hidden)
+	if data.Has("internal") {
+		row.Internal = data.Bool("internal")
+	}
+	if data.Has("library") {
+		row.InLibrary = data.Bool("library")
+	}
+	if data.Has("kind") {
+		row.Kind = text(data, "kind")
+	}
+	owner, err := tenant.Owner(ctx, data, row.OwnerID)
+	if err != nil {
+		return err
+	}
+	row.OwnerID = owner
 	if data.Has("labelColumn") {
 		row.LabelColumn = text(data, "labelColumn")
 		if label := row.LabelColumn; label != nil {
