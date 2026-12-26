@@ -658,7 +658,7 @@ func (m *market) questions(t *testing.T) {
 		{"POST /api/v1/dashboards", "/api/v1/dashboards", map[string]any{"name": "Mine"}},
 		{"POST /api/v1/dashboards/{ulid}/copies", board + "/copies", map[string]any{"name": "Copy"}},
 		{"POST /api/v1/dashboards/{ulid}/copies", board + "/copies", map[string]any{"name": "Copy", "copyCards": true}},
-		{"POST /api/v1/widgets/copies", "/api/v1/widgets/copies", map[string]any{"ulids": slices.Sorted(stdmaps.Values(m.cards))}},
+		{"POST /api/v1/widgets/copies", "/api/v1/widgets/copies", map[string]any{"widgets": slices.Sorted(stdmaps.Values(m.cards))}},
 		{"PATCH /api/v1/dashboards/{ulid}", board, map[string]any{"name": "Customers"}},
 		{"POST /api/v1/dashboards/{ulid}/publish", board + "/publish", nil},
 		{"POST /api/v1/cache/dashboards/{ulid}/warm", "/api/v1/cache/dashboards/" + m.places["dashboard"] + "/warm", nil},

@@ -367,7 +367,7 @@ func TestACopyIsADraftWithNothingOfTheFirst(t *testing.T) {
 	refused(t, w.client.WithToken(viewer.Token).PostJSON(widgets+"/copies", map[string]any{"widgets": []string{w.widget}}), http.StatusForbidden, "auth.forbidden")
 	refused(t, w.client.WithToken(other.Token).PostJSON(w.board+"/copies", map[string]any{"name": "X"}), http.StatusNotFound, "resource.not_found")
 	contains(t, w.client.WithToken(other.Token).PostJSON(widgets+"/copies", map[string]any{"widgets": []string{w.widget}}).
-		AssertStatus(http.StatusCreated).Body, `"widgets":{}`)
+		AssertStatus(http.StatusCreated).Body, `"copies":{}`)
 
 	// A copy does not take a dashboard out of a closed folder without a yes.
 	folder := ulidOf(t, owner.PostJSON(folders, map[string]any{"name": "Closed"}).AssertStatus(http.StatusCreated).Body)

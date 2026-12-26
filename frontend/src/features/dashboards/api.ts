@@ -241,8 +241,8 @@ export const dashboardsApi = {
   /** New cards like these. It gives the new ones by the old. */
   copyWidgets: (widgets: string[], how: Pick<CopyPayload, 'collectionUlid' | 'confirmAccess'>) =>
     api
-      .post<{ widgets: Record<string, string> }>('/api/v1/widgets/copies', { widgets, ...how })
-      .then((made) => made.widgets),
+      .post<{ copies: Record<string, string> }>('/api/v1/widgets/copies', { widgets, ...how })
+      .then((made) => made.copies),
 
   /** Org widget library (AddWidgetModal). Paginated upstream; one page is
    *  plenty for the M1 picker. */

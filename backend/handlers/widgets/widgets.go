@@ -196,7 +196,7 @@ func Duplicate(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return api.Created(map[string]any{"widgets": made})
+	return api.Created(map[string]any{"copies": made})
 }
 
 func Destroy(r *web.Request) *web.Response {
