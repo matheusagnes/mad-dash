@@ -9,16 +9,21 @@
  * ui-store value and the live i18next instance the whole studio reads.
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { HttpResponse, http } from 'msw';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import i18n, { SUPPORTED_LOCALES } from '@/app/i18n';
 import { useUiStore } from '@/app/ui-store';
 import { organizationKeys } from '@/features/organizations/queries';
 import type { OrganizationRole } from '@/features/organizations/types';
+import { useSessionStore } from '@/features/auth/session-store';
 import { membership } from '@/test/membership';
+import { setupTestServer } from '@/test/msw';
 import { Topbar } from './Topbar';
+
+const server = setupTestServer();
 
 // jsdom gaps the Topbar's Radix menus and the mounted cmdk palette rely on.
 class ResizeObserverStub {
@@ -97,5 +102,26 @@ describe('Topbar — language switcher', () => {
     expect(i18n.t('common:theme.dark')).toBe('Oscuro');
     // …and the chrome re-rendered in it (pt-BR would read "Assistente de IA").
     expect(await screen.findByRole('button', { name: 'Asistente de IA' })).toBeInTheDocument();
+  });
+
+  it('tells the server once, which writes emails and names to the person', async () => {
+    const sent: unknown[] = [];
+    server.use(
+      http.put('*/api/v1/me/language', async ({ request }) => {
+        sent.push(await request.json());
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    useSessionStore.setState({
+      user: { ulid: 'U1', name: 'Ana', email: 'ana@example.com', locale: 'pt-BR' },
+    });
+    const user = userEvent.setup();
+    renderTopbar();
+    await user.click(screen.getByRole('button', { name: 'Idioma' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'English' }));
+
+    await waitFor(() => expect(useSessionStore.getState().user?.locale).toBe('en'));
+    expect(sent).toEqual([{ locale: 'en' }]);
+    useSessionStore.setState({ user: null });
   });
 });

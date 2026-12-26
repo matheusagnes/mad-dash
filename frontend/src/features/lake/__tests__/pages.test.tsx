@@ -104,14 +104,12 @@ function open(route: string) {
   );
 }
 const as = (role: 'admin' | 'editor') =>
-  vi
-    .mocked(useCurrentRole)
-    .mockReturnValue({
-      role,
-      isAdmin: role === 'admin',
-      can: () => role === 'admin',
-      isPending: false,
-    });
+  vi.mocked(useCurrentRole).mockReturnValue({
+    role,
+    isAdmin: role === 'admin',
+    can: () => role === 'admin',
+    isPending: false,
+  });
 
 beforeAll(async () => {
   await i18n.changeLanguage('pt-BR');

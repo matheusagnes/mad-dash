@@ -2,6 +2,7 @@ import { CardGeometryDialog } from '../components/CardGeometryDialog';
 import { CardWidgetsDialog } from '../components/CardWidgetsDialog';
 import { PageCardDialog } from '../components/PageCardDialog';
 import { LinkCardDialog } from '../components/LinkCardDialog';
+import { CodeCardDialog } from '@/features/owncode/CodeCardDialog';
 import { WriteCardDialog } from '../components/WriteCardDialog';
 import { LiveCardDialog } from '../components/LiveCardDialog';
 import { PictureCardDialog } from '../components/PictureCardDialog';
@@ -76,7 +77,7 @@ import { useEditorStore } from '../editor-store';
 import { useAutosave } from '../hooks/useAutosave';
 import { DocumentEditor } from '../components/DocumentEditor';
 import { DraftSaveStatus } from '../components/DraftSaveStatus';
-import { itemsForTab, normalizeDoc, sourcesOf } from '../lib/layout';
+import { itemsForTab, normalizeDoc, sourcesOf, widgetItems } from '../lib/layout';
 import { useDashboard, useUpdateDashboard } from '../queries';
 
 const isNote = (link: TextItem | string | null, variant: TextItem['variant']): link is TextItem =>
@@ -107,7 +108,7 @@ function DashboardEditor() {
   const [arranging, setArranging] = useState<AnyLayoutItem | null>(null);
   /** What is in the dialog, or the kind of a new one. */
   const [link, setLink] = useState<
-    TextItem | 'new' | 'picture' | 'page' | 'action' | 'records' | 'sheet' | 'live' | null
+    TextItem | 'new' | 'picture' | 'page' | 'action' | 'records' | 'sheet' | 'live' | 'html' | null
   >(null);
   const writing =
     link === 'action' || link === 'records'
@@ -366,6 +367,9 @@ function DashboardEditor() {
                       <DropdownMenuItem onClick={() => setLink('records')}>
                         {t('text.records')}
                       </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => setLink('html')}>
+                        {t('text.html')}
+                      </DropdownMenuItem>
                     </>
                   )}
                 </DropdownMenuContent>
@@ -493,6 +497,18 @@ function DashboardEditor() {
               typeof link === 'object' && link !== null
                 ? updateTextItem(link.id, { text, ...fields })
                 : addTextItem(writing, text, fields)
+            }
+            onClose={() => setLink(null)}
+          />
+        )}
+        {(link === 'html' || isNote(link, 'html')) && (
+          <CodeCardDialog
+            item={link === 'html' ? undefined : link}
+            items={widgetItems(draftLayout ?? [])}
+            filterDefs={dashboard.filters}
+            dashUlid={ulid}
+            onSave={(fields) =>
+              link === 'html' ? addTextItem('html', '', fields) : updateTextItem(link.id, fields)
             }
             onClose={() => setLink(null)}
           />

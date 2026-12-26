@@ -1620,7 +1620,8 @@
         "cells": "The table does not fit in a Google spreadsheet. Filter it, take columns out or use BigQuery.",
         "spreadsheet": "The spreadsheet was deleted, or the access to it was taken away. Edit this and ask for another one.",
         "dataset": "The dataset does not exist, or the service account does not reach it.",
-        "table_taken": "BigQuery already has a table with this name that does not come from here. Choose another name."
+        "table_taken": "BigQuery already has a table with this name that does not come from here. Choose another name.",
+        "unauthorized": "The service refused the access. Reconnect it in Data > Connected accounts."
       },
       "access": "The rows are read with the access of whoever saved it last. If they lose it, nothing else is sent."
     }
@@ -2766,7 +2767,8 @@
         "same_source": "It already reads from this connection.",
         "other_customer": "The other connection is of a customer, and this one is not theirs: who sees the dashboards would read the numbers of somebody else.",
         "unprotected": "People would read more than they may in the other connection. Change its rules about rows first.",
-        "review_stale": "Something changed since you checked. Check again."
+        "review_stale": "Something changed since you checked. Check again.",
+        "roles": "In one of the two connections the database decides what each person reads, so it is not possible to tell what would change for each one."
       },
       "access": {
         "title": "The rules about rows of the other connection are not the same:",
@@ -3463,6 +3465,14 @@
         "label": "Only what the rules allow",
         "hint": "Each person sees the rows and columns in the rules of this connection.",
         "confirm": "Protect with the rules"
+      },
+      "roles": {
+        "label": "What the database lets each one read",
+        "hint": "Each person reads with their own role of the database, which decides about tables, columns and rows. The rules here are not used.",
+        "confirm": "Protect with the roles",
+        "attribute": "Attribute with the name of the role",
+        "attributeHint": "Each person needs this attribute with one role in it, and the account of this connection has to be a member of every role. Whoever has none reads nothing.",
+        "effects": "SQL analyses go on opening, with the role of each person. Public links and embeds stop showing this data, and nobody but administrators writes in it. The names of all the tables still appear to whoever may use the connection."
       },
       "open": {
         "label": "Everything",
@@ -5048,7 +5058,8 @@
       "sheet": "Spreadsheet",
       "live": "Quotes and weather",
       "action": "Button that writes",
-      "records": "Table to edit"
+      "records": "Table to edit",
+      "html": "Own code"
     },
     "tabs": {
       "label": "Dashboard tabs",
@@ -5871,7 +5882,9 @@
       "depth": "There are too many collections, one inside the other. The limit is 8.",
       "personalFolder": "A personal collection cannot be moved, shared or deleted.",
       "onlyBuilder": "With this connection you may use the builder, and not SQL. Talk to whoever manages its access.",
-      "noQueries": "With this connection you see what others made, and make no queries. Talk to whoever manages its access."
+      "noQueries": "With this connection you see what others made, and make no queries. Talk to whoever manages its access.",
+      "noRole": "You have no role to read this data with. Ask an administrator.",
+      "roleWrites": "This data cannot be written with your access."
     },
     "download": {
       "forbidden": "Downloading results is turned off for you. Talk to whoever manages the organization."
@@ -5894,10 +5907,15 @@
         "hours": "Review the hours.",
         "dataSourceUlid": "This kind of database cannot be copied yet.",
         "engine": "The lake has no connection to change. To delete it, stop copying its tables first.",
-        "places": "One of these columns does not say whose the row is. Look again and choose another."
+        "places": "One of these columns does not say whose the row is. Look again and choose another.",
+        "column": "This column was already decided, or changed again. Reload the page to see how it is.",
+        "decision": "This cannot be done with this column. Review the columns of the table.",
+        "personal": "This column has personal data. Choose how to copy it in the list of columns.",
+        "period": "Choose a column with a date, and a period that does not end before it begins."
       },
       "no_source": "The connection is in the trash, or its rows may not be copied.",
-      "source_changed": "The table, its key or its date of change is no longer in the database.",
+      "source_changed": "The key of the table or its date of change is no longer in the database.",
+      "table_gone": "The table is no longer in the database, or this connection may not read it any more.",
       "no_key": "A table without a key can only be copied with fewer rows. Choose a key.",
       "too_many_rows": "The table has more rows than can be copied.",
       "too_long": "The copy took longer than it may and stopped.",
@@ -5913,7 +5931,8 @@
       "key_changed": "The key of the server changed in the middle of the copy, and it began again.",
       "many_plans": "There are already 10 plans waiting for a decision. Decide one of them first.",
       "plan_over": "This plan was already decided, or its time is over.",
-      "plan_changed": "Something changed in the database or in the table, and the plan was written again. Read it before you approve it."
+      "plan_changed": "Something changed in the database or in the table, and the plan was written again. Read it before you approve it.",
+      "version_gone": "This version is not kept any more. Copy the table again."
     },
     "repository": {
       "invalid": "The repository cannot be used like this.",
@@ -5935,6 +5954,7 @@
       "forbidden": "Whoever connected may not read this at the service.",
       "limited": "The service asked to wait.",
       "unavailable": "The service did not answer. We try again by ourselves.",
+      "no_answer": "The service did not answer. Try again in a moment.",
       "address": "This address cannot be used.",
       "rejected": "The service did not accept the request. Check the options.",
       "missing": "This is not at the service any more, or the connection does not reach it.",
@@ -7803,6 +7823,7 @@
         "lake_key_unknown": "The copy is stopped: somebody was erased from the lake with an APP_KEY that the server does not have any more. Put the previous key in APP_PREVIOUS_KEYS.",
         "lake_held": "A check held the copy. Open the table and decide whether it is published.",
         "lake_late": "The copy is more than 30 minutes late. Check the scheduler and the queue.",
+        "lake_kept": "Somebody took the table back to an earlier version, and the schedule waits. When the origin is right, start copying again.",
         "lake_running": "The table is being copied.",
         "lake_empty": "Nothing was copied yet.",
         "transform_ok": "The last time worked.",
@@ -8886,6 +8907,7 @@
       "lake_table_removed": "Stopped copying a table to the lake",
       "lake_copy_published": "Showed a copy that did not pass its checks",
       "lake_copy_discarded": "Discarded a copy that did not pass its checks",
+      "lake_table_went_back": "Took a table of the lake back to a previous version",
       "assistant_changed": "Changed the assistant",
       "conversation_read": "Read a conversation with the assistant",
       "agent_acted": "A program changed something",
@@ -8939,6 +8961,9 @@
       "rows_written": "Wrote rows in the database",
       "procedure_called": "Ran a procedure",
       "writing_undone": "Undid a change in the database",
+      "space_created": "Created a development space",
+      "space_brought": "Brought changes of a development space",
+      "space_erased": "Erased a development space",
       "transform_added": "Made a generated table",
       "transform_changed": "Changed a generated table",
       "transform_removed": "Deleted a generated table",
@@ -10224,7 +10249,8 @@
       "running": "updating",
       "held": "waits for you",
       "late": "late",
-      "failed": "did not update"
+      "failed": "did not update",
+      "kept": "at an earlier version"
     },
     "empty": {
       "title": "Make your dashboards fast without weighing on your database",
@@ -10316,7 +10342,9 @@
       "treatment": "What to do",
       "personal": "What it is",
       "askAdmin": "Only an administrator can copy it as it is.",
-      "left": "Files and images cannot be copied: {{columns}}."
+      "left": "Files and images cannot be copied: {{columns}}.",
+      "gone": "no longer at the origin",
+      "sourceName": "at the origin: {{name}}"
     },
     "treatments": {
       "keep": "Copy as it is",
@@ -10397,7 +10425,9 @@
         "changed": "only what changed",
         "keys": "check of what was deleted",
         "account": "one connected account",
-        "left": "rows taken out"
+        "left": "rows taken out",
+        "period": "some days",
+        "back": "back to a version"
       }
     },
     "pace": {
@@ -10498,6 +10528,77 @@
       "newer": "Newer",
       "older": "Older"
     },
+    "versions": {
+      "back": "Go back to this version",
+      "backTo": "Go back to the version of {{when}}",
+      "title": "Go back to the version of {{when}}?",
+      "says": "The table has again what it had at that moment ({{rows}}). Nothing is read from your database.",
+      "stops": "The schedule stops until you ask for a copy, or the data of now would come in again.",
+      "stays": "It stays like this until you ask for a copy.",
+      "asked": "Done. The version is shown in a moment.",
+      "kept": "This table shows the version of {{when}}",
+      "keptSays": "The schedule does not copy it. When the origin is right, start copying again: the whole table is read again.",
+      "go": "Start copying again",
+      "from": "of the copy of {{when}}"
+    },
+    "again": {
+      "button": "Copy again…",
+      "title": "Copy {{table}} again",
+      "hint": "For when something was fixed at the origin without changing the date of the row, or when rows are missing.",
+      "what": "What to copy",
+      "some": "Only some days",
+      "all": "Everything",
+      "noDates": "No copied column has a date, so only everything can be copied.",
+      "column": "Column with the date",
+      "from": "From",
+      "to": "To",
+      "rows": "In the lake, this period has now: {{rows}}. They are replaced by what the origin has.",
+      "allSays": "The lake has {{rows}}. All of them are read again.",
+      "go": "Copy again",
+      "asked": "Done. The copy began.",
+      "of": "only a period, by the column {{column}}"
+    },
+    "changes": {
+      "waiting_one": "1 column to decide",
+      "waiting_other": "{{count}} columns to decide",
+      "title_one": "A column changed at the origin",
+      "title_other": "{{count}} columns changed at the origin",
+      "subtitle": "Choose what to do. Until then, dashboards go on with what is already in the lake.",
+      "running": "The table is being copied. You can choose as soon as the copy ends.",
+      "new": "The column {{column}} is new at the origin ({{type}}) and is not being copied.",
+      "personal": "By its name, it may have personal data: {{personal}}.",
+      "gone": "The column {{column}} is not at the origin any more, so the copy stopped.",
+      "goneNeeded": "The column {{column}} is no longer at the origin. The copy needs it to know which rows are new, so it stopped.",
+      "like": "It looks like it is called {{like}} now.",
+      "type": "The column {{column}} was {{was}} and is now {{type}} ({{native}}). The new values do not fit in the copy, so it stopped.",
+      "typeOut": "The column {{column}} is now {{native}}, which cannot be copied. The copy stopped.",
+      "types": {
+        "BOOLEAN": "yes or no",
+        "INTEGER": "a whole number",
+        "BIGINT": "a whole number",
+        "DECIMAL": "a number with decimals",
+        "DOUBLE": "a number",
+        "VARCHAR": "text",
+        "DATE": "a date",
+        "TIMESTAMP": "a date and time",
+        "TIMESTAMP WITH TIME ZONE": "a date and time with time zone"
+      },
+      "decisions": {
+        "copy": "Copy it too",
+        "leave_out": "Do not copy",
+        "keep": "Keep it in the lake",
+        "keepEmpty": "Keep the column, empty",
+        "remove": "Take it out of the lake",
+        "join": "It is the same one, renamed",
+        "accept": "Accept the new type"
+      },
+      "choose": "Review the columns",
+      "removeTitle": "Take {{column}} out of the lake?",
+      "removeSays": "What was copied of this column goes away from the lake, and dashboards that use it stop working.",
+      "removeForGood": "It is no longer at the origin, so it cannot be copied again.",
+      "done": "Done.",
+      "again": "Done. The whole table will be copied again."
+    },
     "remove": {
       "button": "Stop copying",
       "title": "Stop copying “{{table}}”?",
@@ -10515,7 +10616,8 @@
     "problems": {
       "lake": {
         "no_source": "The connection it comes from was deleted, or does not allow copies any more.",
-        "source_changed": "The table changed at the origin. Either it is gone, or the column that tells its rows apart or its date of change is.",
+        "source_changed": "The table changed at the origin: a column that this copy uses is gone.",
+        "table_gone": "The table is no longer at the origin, or this connection may not read it any more. What was already in the lake stays there.",
         "no_key": "The table has nothing that tells its rows apart, and is too large to be copied like that.",
         "too_many_rows": "The table has more rows than this server copies at once. Copy only what changed, or ask for a higher limit.",
         "too_long": "The copy took longer than it may. Read faster, or copy only what changed.",
@@ -10526,7 +10628,8 @@
         "engine_memory": "The service of the lake ran out of memory.",
         "engine_failed": "The service of the lake could not store the copy.",
         "key_unknown": "Somebody was erased from the lake when the server had another APP_KEY, and without it the copy would bring them back. Ask whoever runs the server to put the previous key in APP_PREVIOUS_KEYS.",
-        "key_changed": "The key of the server changed in the middle of the copy, and it began again."
+        "key_changed": "The key of the server changed in the middle of the copy, and it began again.",
+        "version_gone": "This version is not kept any more. Copy the table again."
       },
       "other": "The copy did not end, and we do not know why. An administrator finds the reason in the log.",
       "datasource": {
@@ -10946,7 +11049,10 @@
       "source_missing": "The model, the card or the table that this card reads is not in this connection.",
       "source_cycle": "This card ends up reading its own answer.",
       "other": "What is in the file is not valid: {{message}}",
-      "too_many_maps": "The destination has as many maps as it can. Delete one that nobody uses."
+      "too_many_maps": "The destination has as many maps as it can. Delete one that nobody uses.",
+      "too_many_spaces": "There are 10 spaces already. Erase one first.",
+      "space_in_space": "This is a space already.",
+      "space_unreadable": "Something in the content cannot be read. Fix or delete it, and try again."
     },
     "invalid": {
       "url": "This address cannot be used. It begins with https://, has no user or password in it, and is not of an internal network.",
@@ -10980,7 +11086,37 @@
     "proposed_one": "{{count}} file in the branch {{branch}}",
     "proposed_other": "{{count}} files in the branch {{branch}}",
     "cliTitle": "From the command line",
-    "cliHint": "For a pipeline, or for an agent that works with the files. It uses an API key of an administrator."
+    "cliHint": "For a pipeline, or for an agent that works with the files. It uses an API key of an administrator.",
+    "spaces": {
+      "title": "Development spaces",
+      "hint": "A copy of the content to change without anybody seeing it. When it is ready, bring the changes. Only administrators enter.",
+      "none": "No spaces yet.",
+      "failed": "The spaces could not be loaded.",
+      "name": "Name of the new space",
+      "nameHint": "The connections go too, with the same databases and passwords, without the login that writes. Alerts and scheduled deliveries do not leave a space.",
+      "create": "Create space",
+      "made": "Created by {{name}}, {{at}}",
+      "somebody": "somebody who left",
+      "leftOut_one": "{{count}} item was not copied",
+      "leftOut_other": "{{count}} items were not copied",
+      "leftOutHint": "Spreadsheets that were sent, accounts of other services and the lake stay in the organization only, with everything that reads them. What could not be read is left out too.",
+      "enter": "Enter",
+      "bringHome": "Bring changes",
+      "bringCopy": "Update the space",
+      "erase": "Erase",
+      "eraseTitle": "Erase the space {{name}}?",
+      "eraseHint": "Everything in it goes away, and so does what was not brought yet. This cannot be undone.",
+      "homeHint": "What changed in the space comes to the organization.",
+      "copyHint": "What changed in the organization since then goes to the space.",
+      "conflicts_one": "{{count}} file changed in both sides",
+      "conflicts_other": "{{count}} files changed in both sides",
+      "conflictsHome": "Check the ones that should be as they are in the space. The others stay as they are in the organization.",
+      "conflictsCopy": "Check the ones that should be as they are in the organization. The others stay as they are in the space.",
+      "inside": "You are in a development space. Nobody outside it sees what changes here.",
+      "leave": "Back to the organization",
+      "insideHint": "This is a space already. Go back to the organization to bring the changes.",
+      "nothing": "Nothing changed."
+    }
   },
   "search": {
     "title": "Search",
@@ -11615,6 +11751,8 @@
     "text": "Text",
     "where": "Where to publish",
     "noProfile": "No page is turned on here. An administrator does it in Publishing accounts.",
+    "noProfileHere": "The pages that are on belong to customers. Choose the customer of the post.",
+    "noProfileOfCustomer": "The pages that are on are not of this customer. Choose another one, or ask an administrator to turn one on in Publishing accounts.",
     "at": "When",
     "atHint": "Time of {{zone}}. Without a date, it goes out when somebody confirms it.",
     "noTime": "Remove the date",
@@ -12335,6 +12473,51 @@
       "max": "There are too many fields or options.",
       "nothing": "Choose what people can do.",
       "engine": "This kind of database is only read."
+    }
+  },
+  "owncode": {
+    "failed": "That did not work. Try again.",
+    "panel": {
+      "title": "Code in cards",
+      "name": "Let cards run your own code",
+      "hint": "Editors can draw a card with HTML and JavaScript. The code runs closed off: no network, no session of the reader, and only the data of the card. It still writes whatever it wants inside the card, so turn this on only if you trust your editors.",
+      "on": "Cards may run code now.",
+      "off": "No card runs code any more."
+    },
+    "sign": {
+      "by": "Code allowed by {{name}} on {{date}}",
+      "waiting": "This code is waiting for a person to allow it",
+      "off": "Own code is off in this organization"
+    },
+    "dialog": {
+      "hint": "HTML with styles and scripts, in one text. It cannot reach the internet: pictures and libraries go inside the text itself.",
+      "off": "Own code is off. An administrator turns it on in Settings, Security.",
+      "code": "Code",
+      "file": "Open a file",
+      "long": "The code is over 100,000 bytes.",
+      "preview": "Preview",
+      "try": "Try it",
+      "untried": "Click Try it to see how it looks.",
+      "save": "Allow and use"
+    },
+    "table": {
+      "title": "Own drawing",
+      "hint": "Your code draws the rows in place of the table. Files and alerts still have the table.",
+      "write": "Write code",
+      "change": "Change code",
+      "remove": "Back to the table"
+    },
+    "card": {
+      "title": "Card with your own code",
+      "name": "Name of the card",
+      "nameHint": "Screen readers read it.",
+      "cards": "Cards that the code may read",
+      "cardsHint": "The code gets the rows of these cards, with the filters of whoever is looking.",
+      "short": "Name in the code",
+      "card": "Card",
+      "remove": "Remove",
+      "add": "Add a card",
+      "wrongName": "Use only plain letters, numbers, - and _, each name once."
     }
   },
   "transforms": {

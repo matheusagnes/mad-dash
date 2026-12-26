@@ -9,6 +9,7 @@ import { Link } from 'react-router';
 import { useDatasources } from '@/features/datasources/queries';
 import { useCurrentRole } from '@/features/organizations/queries';
 import { CsvUploadDialog } from '@/features/uploads/components/CsvUploadDialog';
+import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { Skeleton } from '@/shared/ui/skeleton';
@@ -91,7 +92,10 @@ function Waiting({ plans }: { plans: LakePlan[] }) {
       <ul className="flex flex-col gap-1">
         {plans.map((plan) => (
           <li key={plan.ulid}>
-            <Link to={`/lake/plans/${plan.ulid}`} className="break-all underline underline-offset-4">
+            <Link
+              to={`/lake/plans/${plan.ulid}`}
+              className="break-all underline underline-offset-4"
+            >
               {t(plan.changes ? 'plan.change' : 'plan.new', { table: plan.sourceTable })}
             </Link>
           </li>
@@ -159,6 +163,11 @@ function Tables({ tables, source }: { tables: LakeTable[]; source: string | null
               {table.label}
             </Link>
             <StateBadge state={table.state} />
+            {table.changes.length > 0 && (
+              <Badge variant="outline" className="text-amber-700 dark:text-amber-400">
+                {t('changes.waiting', { count: table.changes.length })}
+              </Badge>
+            )}
             <span className="min-w-0 break-all text-xs text-muted-foreground">
               {t('from', { source: nameOf(table.dataSourceUlid), table: table.sourceTable })}
             </span>

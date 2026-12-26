@@ -147,6 +147,9 @@ func Summaries(ctx context.Context, may *permissions.Permissions, accounts []mod
 					one.Titles[name] = title
 				}
 			}
+			if service != nil && isExplorer(service) {
+				one.Titles[table.Stream] = account.Name // the table that somebody chose, and named
+			}
 			one.Tables = append(one.Tables, table.Summary(string(known.Mode), personal, run))
 		}
 		shown[i] = one

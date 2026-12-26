@@ -158,6 +158,21 @@ it('asks before the button writes, and undoes', async () => {
   expect(screen.getByText(/The rows are as they were/)).toBeInTheDocument();
 });
 
+it('does not ask to confirm a row with nothing in it', async () => {
+  const free = { ...target, fields: fields.map((field) => ({ ...field, required: false })) };
+  const writer = writerOf({ target: vi.fn().mockResolvedValue(free) });
+  render(<ActionCard title="New order" ulid="t1" writer={writer} />);
+  await press('New order');
+  await press('Review');
+  expect(screen.getByRole('alert')).toHaveTextContent('Fill in at least one field.');
+  fireEvent.change(screen.getByLabelText('Region'), { target: { value: 'north' } });
+  await press('Review');
+  await press('Save');
+  expect(writer.change).toHaveBeenCalledWith('t1', expect.any(String), [
+    { do: 'create', values: { region: 'north' } },
+  ]);
+});
+
 it('tells what is wrong beside the field', async () => {
   const change = vi.fn().mockRejectedValue({
     code: 'validation.failed',

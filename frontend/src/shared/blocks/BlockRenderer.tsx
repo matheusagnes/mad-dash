@@ -15,6 +15,7 @@ import { PointsMap } from './PointsMap';
 import { ChartBlock } from './ChartBlock';
 import type { TableReader } from '../table/reading';
 import { DataTable } from './DataTable';
+import { OwnTable } from '../own/OwnTable';
 import { Detail } from './Detail';
 import { Gantt } from './Gantt';
 import { Kpis } from './Kpis';
@@ -78,6 +79,7 @@ function drawBlock({
     case 'gantt':
       return <Gantt block={block} onTaskClick={onItemClick} />;
     case 'table':
+      if (block.html) return <OwnTable block={block} code={block.html} />;
       return (
         <DataTable
           block={block}

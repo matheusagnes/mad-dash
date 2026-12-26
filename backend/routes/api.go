@@ -49,6 +49,7 @@ import (
 	"app/handlers/oauth"
 	"app/handlers/onboarding"
 	"app/handlers/organizations"
+	"app/handlers/owncode"
 	"app/handlers/posts"
 	"app/handlers/questions"
 	"app/handlers/reference"
@@ -60,6 +61,7 @@ import (
 	"app/handlers/signon"
 	"app/handlers/snippets"
 	"app/handlers/solutions"
+	"app/handlers/spaces"
 	"app/handlers/sso"
 	"app/handlers/studies"
 	"app/handlers/templates"
@@ -385,8 +387,11 @@ func connections(route *routing.Router) {
 		editor.Get("/tables/{ulid}", lakes.ShowTable).Name("tables.show")
 		asking.Put("/tables/{ulid}", lakes.Update).Name("tables.update")
 		route.Middleware(access.Role{Minimum: models.Admin}).Delete("/tables/{ulid}", lakes.Destroy).Name("tables.destroy")
+		asking.Post("/tables/{ulid}/changes", lakes.Settle).Name("tables.changes")
 		editor.Get("/tables/{ulid}/runs", lakes.Runs).Name("tables.runs.index")
 		editor.Post("/tables/{ulid}/runs", lakes.Start).Name("tables.runs.store")
+		asking.Get("/tables/{ulid}/period", lakes.ShowPeriod).Name("tables.period")
+		editor.Post("/tables/{ulid}/runs/{run}/back", lakes.GoBack).Name("tables.runs.back")
 		editor.Post("/tables/{ulid}/runs/{run}/cancel", lakes.Cancel).Name("tables.runs.cancel")
 		editor.Post("/tables/{ulid}/runs/{run}/publish", lakes.Publish).Name("tables.runs.publish")
 		editor.Post("/tables/{ulid}/runs/{run}/discard", lakes.Discard).Name("tables.runs.discard")
@@ -563,6 +568,15 @@ func connections(route *routing.Router) {
 		editor.Post("/", glossary.Store).Name("store")
 		editor.Patch("/{ulid}", glossary.Update).Name("update")
 		editor.Delete("/{ulid}", glossary.Destroy).Name("destroy")
+	})
+	route.Prefix("/spaces").Name("spaces.").Middleware(access.Role{Minimum: models.Admin}, access.Person{}).Group(func(route *routing.Router) {
+		reads := route.Middleware(access.ThrottleQueries{})
+		route.Get("/", spaces.Index).Name("index")
+		reads.Post("/", spaces.Store).Name("store")
+		route.Delete("/{ulid}", spaces.Destroy).Name("destroy")
+		route.Post("/{ulid}/enter", spaces.Enter).Name("enter")
+		reads.Post("/{ulid}/plan", spaces.Plan).Name("plan")
+		reads.Post("/{ulid}/bring", spaces.Bring).Name("bring")
 	})
 	route.Prefix("/letterheads").Name("letterheads.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Role{Minimum: models.Editor})
@@ -907,6 +921,7 @@ func own(route *routing.Router) {
 	route.Get("/account", accounts.ShowAccount).Name("account")
 	route.Put("/password", accounts.UpdatePassword).Name("password")
 	route.Put("/emails", accounts.UpdateEmails).Name("emails")
+	route.Put("/language", accounts.UpdateLanguage).Name("language")
 	route.Post("/second-factor", accounts.BeginFactor).Name("second-factor.begin")
 	route.Post("/second-factor/confirm", accounts.ConfirmFactor).Name("second-factor.confirm")
 	route.Post("/second-factor/recovery-codes", accounts.RenewRecoveryCodes).Name("second-factor.recovery-codes")
@@ -965,6 +980,11 @@ func inside(route *routing.Router) {
 		settings.Get("/current/brand", appearance.ShowBrand).Name("brand.show")
 		settings.Put("/current/brand", appearance.UpdateBrand).Name("brand.update")
 		settings.Middleware(access.ThrottleQueries{}).Post("/current/brand/files", appearance.StoreBrandFile).Name("brand.files.store")
+		people.Put("/current/own-code", owncode.Update).Name("own-code.update")
+		authors := editor.Middleware(access.Person{})
+		authors.Get("/current/own-code", owncode.Show).Name("own-code.show")
+		authors.Post("/current/own-code/asked", owncode.Ask).Name("own-code.ask")
+		authors.Post("/current/own-code/allowed", owncode.Allow).Name("own-code.allow")
 		editor.Get("/current/themes", appearance.IndexThemes).Name("themes.index")
 		settings.Post("/current/themes", appearance.StoreTheme).Name("themes.store")
 		settings.Post("/current/themes/check", appearance.CheckTheme).Name("themes.check")

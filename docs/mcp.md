@@ -158,7 +158,8 @@ An agent does not create or edit a **connection**, nor a **channel** of notifica
 secrets, which do not travel through an agent. A person makes them once in the studio. It creates a
 webhook without seeing its secret: an administrator makes one in **Settings › Webhooks**, to check the
 signature with. Nor does it [write in your databases](writing.md): a person confirms each
-change on the screen.
+change on the screen. It may write the [code of a card](own-code.md), which runs for nobody until a person
+lets it.
 
 ### Charts inside the program
 

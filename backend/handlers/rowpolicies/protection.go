@@ -12,8 +12,10 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
+	"app/attributes"
 	"app/audit"
 	"app/customers"
+	"app/engine/transport"
 	"app/input"
 	"app/models"
 	"app/rowaccess"
@@ -33,7 +35,8 @@ func Protect(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	data, err = data.Validate(r,
-		input.F("mode", "required", input.In("rules", "open")),
+		input.F("mode", "required", input.In("rules", "roles", "open")),
+		input.F("roleAttribute", "sometimes|nullable|string|max:64"),
 		input.F("baseline", "required|string", input.Matching(digest.MatchString)),
 		input.F("open", "sometimes|array|list|max:500"),
 		input.F("open.*", "required|array:ulid,seal"),
@@ -44,7 +47,11 @@ func Protect(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	byRules := data.String("mode") == "rules"
+	byRules := data.String("mode") != "open"
+	var attribute *string
+	if data.String("mode") == "roles" {
+		attribute = new(data.String("roleAttribute"))
+	}
 
 	err = db.Transaction(r, func(ctx context.Context) error {
 		if err := tenant.Lock(ctx); err != nil {
@@ -65,7 +72,7 @@ func Protect(r *web.Request) *web.Response {
 		if !hmac.Equal([]byte(expected), []byte(data.String("baseline"))) {
 			return stale("baseline_stale")
 		}
-		opened, err := decide(ctx, &source, byRules, "mode")
+		opened, err := decide(ctx, &source, byRules, attribute, "mode")
 		if err != nil {
 			return err
 		}
@@ -84,7 +91,7 @@ func Protect(r *web.Request) *web.Response {
 			if source.ULID == r.PathValue("ulid") || source.RowSecurityEnabled || !hmac.Equal([]byte(seal), []byte(other.String("seal"))) {
 				return fail(http.StatusConflict, field, "review_stale")
 			}
-			more, err := decide(ctx, &source, false, field)
+			more, err := decide(ctx, &source, false, nil, field)
 			if err != nil {
 				return err
 			}
@@ -115,7 +122,16 @@ func enforce(ctx context.Context, protects bool) error {
 }
 
 // decide gives what the people of customers would read whole from then on.
-func decide(ctx context.Context, source *models.DataSource, byRules bool, field string) ([]customers.Whole, error) {
+func decide(ctx context.Context, source *models.DataSource, byRules bool, attribute *string, field string) ([]customers.Whole, error) {
+	switch {
+	case attribute == nil:
+	case !attributes.IsName(*attribute):
+		return nil, invalid("roleAttribute", "attribute")
+	case source.Engine != transport.Postgres:
+		return nil, invalid(field, "roles_engine") // in the others, a query can leave its role, or keeps the login's
+	case source.PerCustomer || rowaccess.HoldsUploads(ctx, source):
+		return nil, invalid(field, "roles_source")
+	}
 	if !byRules && rowaccess.HoldsUploads(ctx, source) {
 		// It has the spreadsheets of everybody, and some may not know of others.
 		return nil, invalid(field, "uploads_need_rules")
@@ -133,13 +149,16 @@ func decide(ctx context.Context, source *models.DataSource, byRules bool, field 
 		return nil, err
 	}
 	after := before
-	after.ByRules = byRules
+	after.ByRules = byRules && attribute == nil
 	opened := after.Opened(&before, readers)
 	starts, mode := byRules && !source.RowSecurityEnabled, "open"
 	if byRules {
 		mode = "rules"
 	}
-	err = model.Update(ctx, source, db.Values{"row_security_enabled": byRules, "row_security_connection_hash": fingerprint})
+	if attribute != nil {
+		mode = "roles"
+	}
+	err = model.Update(ctx, source, db.Values{"row_security_enabled": byRules, "role_attribute": attribute, "row_security_connection_hash": fingerprint})
 	if err == nil {
 		details := audit.Details{"mode": mode}
 		if len(opened) > 0 {

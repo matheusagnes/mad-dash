@@ -231,7 +231,7 @@ func (b *Board) draw(ctx context.Context, tell func(done, total int) error) (*dr
 // note is nil for a link that the reader cannot open, and for what only does something on a screen.
 func (d *drawer) note(ctx context.Context, item dashboard.Item, text chart.Paragraphs) (*paper.Place, error) {
 	note := item.Note
-	if note.Closed || note.Write != "" {
+	if note.Closed || note.Write != "" || note.Variant == dashboard.CodeNote {
 		return nil, nil
 	}
 	place := &paper.Place{
