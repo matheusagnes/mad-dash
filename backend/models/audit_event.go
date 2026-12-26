@@ -108,6 +108,8 @@ const (
 	TransformAdded   AuditAction = "transform_added"
 	TransformEdited  AuditAction = "transform_changed"
 	TransformRemoved AuditAction = "transform_removed"
+	// PythonChanged is whether code of the people may make tables.
+	PythonChanged AuditAction = "python_changed"
 
 	KeyCreated AuditAction = "key_created"
 	KeyChanged AuditAction = "key_changed"
@@ -129,7 +131,7 @@ var AuditActions = []AuditAction{
 	AssistantChanged, ConversationRead,
 	LakeAdded, LakeEdited, LakeRemoved, LakeLetIn, LakeTurnedAway, LakePersonGone,
 	LakePlanned, LakePlanLetIn, LakePlanDropped,
-	TransformAdded, TransformEdited, TransformRemoved,
+	TransformAdded, TransformEdited, TransformRemoved, PythonChanged,
 	KeyCreated, KeyChanged, KeyRevoked, AgentActed,
 	ContentApplied, ContentProposed, RepositoryChanged, SourceReplaced,
 }

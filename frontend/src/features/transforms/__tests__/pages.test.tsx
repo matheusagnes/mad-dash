@@ -47,6 +47,7 @@ const run = (edited: Partial<TransformRun> = {}): TransformRun => ({
   rows: 12,
   error: null,
   driverMessage: null,
+  output: null,
   startedAt: null,
   finishedAt: null,
   createdAt: '2026-12-26T09:00:00Z',
@@ -59,6 +60,7 @@ const transform = (edited: Partial<Transform> = {}): Transform => ({
   label: 'Vendas por mês',
   description: null,
   sql: 'SELECT id, day FROM orders',
+  code: null,
   datasetUlid: null,
   question: null,
   mode: 'whole',
@@ -77,6 +79,7 @@ const transform = (edited: Partial<Transform> = {}): Transform => ({
 
 const server = setupTestServer();
 let sent: Record<string, unknown>[];
+let python = { installed: false, enabled: false };
 function serve(all: Transform[], home: string | null = HOME) {
   const base = '*/api/v1/transforms';
   const take = async ({ request }: { request: Request }) => {
@@ -85,7 +88,9 @@ function serve(all: Transform[], home: string | null = HOME) {
   };
   server.use(
     http.get('*/api/v1/lake', () => HttpResponse.json({ data: { dataSourceUlid: home } })),
-    http.get(`${base}/limits`, () => HttpResponse.json({ data: { rows: 50_000, seconds: 540 } })),
+    http.get(`${base}/limits`, () =>
+      HttpResponse.json({ data: { rows: 50_000, seconds: 540, python } }),
+    ),
     http.get(base, () => HttpResponse.json({ data: all })),
     http.get(`${base}/:ulid`, () => HttpResponse.json({ data: all[0] })),
     http.get(`${base}/:ulid/runs`, () =>

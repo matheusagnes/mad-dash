@@ -1,9 +1,15 @@
 import { api, http } from '@/lib/http';
-import type { Limits, Transform, TransformRun, Wish } from './types';
+import type { Limits, Python, Transform, TransformRun, Trial, Wish } from './types';
 
 const BASE = '/api/v1/transforms';
 
+const PYTHON = '/api/v1/organizations/current/python';
+
 export const transformsApi = {
+  python: () => api.get<Python>(PYTHON),
+  turnPython: (enabled: boolean) => api.put<Python>(PYTHON, { enabled }),
+  try: (body: { dataSourceUlid: string; code: string; reads: string[] }) =>
+    api.post<Trial>(`${BASE}/try`, body),
   limits: () => api.get<Limits>(`${BASE}/limits`),
   list: () => api.get<Transform[]>(BASE),
   get: (ulid: string) => api.get<Transform>(`${BASE}/${ulid}`),

@@ -18,6 +18,7 @@ import {
 import { Button } from '@/shared/ui/button';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { toast } from '@/shared/ui/sonner';
+import { Output } from '../components/CodeFields';
 import { ErrorBox, useProblem } from '../components/ErrorBox';
 import { StateBadge } from '../components/StateBadge';
 import { isRunning, stateOf } from '../lib/state';
@@ -168,8 +169,10 @@ function Generated({ made }: { made: Transform }) {
       <p className="text-sm text-muted-foreground">{t('whoSees')}</p>
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-sm font-semibold">{t('query')}</h2>
-        {made.sql === null ? (
+        <h2 className="text-sm font-semibold">{made.code === null ? t('query') : 'Python'}</h2>
+        {made.code !== null ? (
+          <Output text={made.code} />
+        ) : made.sql === null ? (
           <p className="text-sm">
             {t('ofQuestion')}{' '}
             {made.datasetUlid && (
@@ -188,6 +191,12 @@ function Generated({ made }: { made: Transform }) {
           </pre>
         )}
       </section>
+      {run?.output && run.status !== 'failed' && (
+        <section className="flex flex-col gap-3">
+          <h2 className="text-sm font-semibold">{t('python.printed')}</h2>
+          <Output text={run.output} />
+        </section>
+      )}
       <Runs made={made} />
     </>
   );
@@ -220,6 +229,7 @@ function WhatFailed({ made, run }: { made: Transform; run: TransformRun }) {
           {run.driverMessage}
         </pre>
       )}
+      {run.output && <Output text={run.output} />}
       <p className="text-muted-foreground">
         {t(made.publishedAt ? 'failed.stays' : 'failed.nothing')}
       </p>

@@ -18,6 +18,7 @@ import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { toast } from '@/shared/ui/sonner';
+import { CodeFields, FIRST_CODE } from '../components/CodeFields';
 import { ErrorBox, useProblem } from '../components/ErrorBox';
 import { HowFields, type How, type Known } from '../components/HowFields';
 import { tableNameOf } from '../lib/state';
@@ -93,6 +94,12 @@ function chosenIn(made: Transform | null): Known[] {
   ];
 }
 
+const exampleOf = (reads: string[]) =>
+  FIRST_CODE.replace('(TABLE)', `(${reads.join(', ') || 'TABLE'})`).replaceAll(
+    'TABLE',
+    reads[0] ?? 'TABLE',
+  );
+
 function Form({
   source,
   made,
@@ -117,6 +124,9 @@ function Form({
   const [name, setName] = useState<string | null>(null);
   const [description, setDescription] = useState(made?.description ?? '');
   const [sql, setSql] = useState(made?.sql ?? '');
+  const [language, setLanguage] = useState<'sql' | 'python'>(made?.code ? 'python' : 'sql');
+  const [code, setCode] = useState(made?.code ?? FIRST_CODE);
+  const [reads, setReads] = useState<string[]>(made?.code ? made.reads : []);
   const [how, setHow] = useState<How>({
     mode: made?.mode ?? 'whole',
     changedColumn: made?.changedColumn ?? '',
@@ -126,24 +136,29 @@ function Form({
   const ofModel = made ? made.datasetUlid : (question?.datasetUlid ?? null);
   const columns: Known[] = run.data?.columns ?? chosenIn(made);
   const table = made?.name ?? name ?? tableNameOf(label);
+  const python = ofModel === null && language === 'python';
+  const mayPython = limits.data?.python.installed === true && limits.data.python.enabled;
+  const known = (schema.data?.schema?.tables ?? []).map((one) => one.name);
   const ready =
     label.trim() !== '' &&
     table !== '' &&
-    (ofModel !== null || sql.trim() !== '') &&
-    (how.mode === 'whole' || (how.changedColumn !== '' && how.key.length > 0));
+    (ofModel !== null || (python ? code.trim() !== '' && reads.length > 0 : sql.trim() !== '')) &&
+    (python || how.mode === 'whole' || (how.changedColumn !== '' && how.key.length > 0));
 
   const save = () => {
-    const changed = how.mode === 'changed';
+    const changed = how.mode === 'changed' && !python;
     const wish: Wish = {
       label: label.trim(),
       description: description.trim() || null,
-      mode: how.mode,
+      mode: changed ? 'changed' : 'whole',
       changedColumn: changed ? how.changedColumn : null,
       overlap: changed ? how.overlap : 0,
       key: changed ? how.key : [],
       ...(ofModel !== null
         ? { datasetUlid: ofModel, question: made?.question ?? question?.spec }
-        : { sql }),
+        : python
+          ? { code, reads }
+          : { sql }),
     };
     const onSuccess = (saved: Transform | null) => {
       toast.success(t('saved'));
@@ -197,7 +212,36 @@ function Form({
 
       <section className="flex min-w-0 flex-col gap-3">
         <h2 className="text-sm font-semibold">{t('query')}</h2>
-        {ofModel !== null ? (
+        {ofModel === null && (mayPython || python) && (
+          <div role="radiogroup" aria-label={t('python.with')} className="flex flex-wrap gap-4">
+            {(['sql', 'python'] as const).map((one) => (
+              <label key={one} className="flex cursor-pointer items-center gap-2 text-sm">
+                <input
+                  type="radio"
+                  name="transform-language"
+                  className="accent-primary"
+                  checked={language === one}
+                  onChange={() => setLanguage(one)}
+                />
+                {one === 'sql' ? 'SQL' : 'Python'}
+              </label>
+            ))}
+          </div>
+        )}
+        {python ? (
+          <CodeFields
+            source={source}
+            tables={known.filter((one) => one !== made?.name)}
+            reads={reads}
+            code={code}
+            onReads={(next) => {
+              setReads(next);
+              // Until somebody writes something else, the example has the names of the tables.
+              if (code === exampleOf(reads)) setCode(exampleOf(next));
+            }}
+            onCode={setCode}
+          />
+        ) : ofModel !== null ? (
           <p className="rounded-lg border border-border p-4 text-sm">{t('ofQuestion')}</p>
         ) : (
           <>
@@ -219,7 +263,7 @@ function Form({
         )}
       </section>
 
-      {ofModel === null && <HowFields how={how} columns={columns} onChange={setHow} />}
+      {ofModel === null && !python && <HowFields how={how} columns={columns} onChange={setHow} />}
       <p className="text-sm text-muted-foreground">
         {t('whoSees')}{' '}
         {limits.data &&

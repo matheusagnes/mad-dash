@@ -173,6 +173,13 @@ const (
 	TransformColumnMark    = "transform.column_mark"    // what tells the new rows is not a date nor a whole number
 	TransformColumnType    = "transform.column_type"    // of a kind that is not kept
 	TransformNoSpace       = "transform.no_space"
+	TransformCodeFailed    = "transform.code_failed" // the Python has an error
+	TransformCodeShape     = "transform.code_shape"  // what it gave is not a table
+	TransformCodeMemory    = "transform.code_memory" // it needed more than it may use
+	TransformCodeTimeout   = "transform.code_timeout"
+	TransformCodeLarge     = "transform.code_large" // it made more than it may
+	TransformCodeOff       = "transform.code_off"   // an administrator turned Python off
+	TransformRunnerOff     = "transform.runner_off" // what runs it did not answer
 
 	// Why a copy to the lake failed.
 	LakeNoSource          = "lake.no_source"      // it is in the trash, or its rows may not be copied

@@ -3,6 +3,7 @@ package transforms
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"slices"
@@ -17,6 +18,7 @@ import (
 	"app/engine/failure"
 	"app/engine/lake"
 	"app/engine/ordered"
+	"app/engine/runner"
 	"app/engine/transform"
 	"app/engine/transport"
 	"app/lakes"
@@ -258,7 +260,12 @@ func (j *job) fail(err error) error {
 	}
 	code, said, passing := reasonOf(err)
 	if !passing {
-		return j.end(models.TransformFailed, db.Values{"error": code, "said": said})
+		values := db.Values{"error": code, "said": said}
+		if failed, ok := errors.AsType[*runner.Failure](err); ok {
+			values["output"] = printed(failed.Message, failed.Line, failed.Said)
+		}
+
+		return j.end(models.TransformFailed, values)
 	}
 	// The person sees why it is taking long.
 	_, saveErr := j.going().Update(j.ctx, db.Values{"error": code, "said": said})
@@ -271,6 +278,9 @@ func (j *job) fail(err error) error {
 func reasonOf(err error) (code string, said *string, passing bool) {
 	if problem, ok := errors.AsType[lakes.Problem](err); ok {
 		return string(problem), nil, false
+	}
+	if failed, ok := errors.AsType[*runner.Failure](err); ok {
+		return codeOf(failed), nil, failed.Passing()
 	}
 	if refused, ok := errors.AsType[*failure.Error](err); ok {
 		return refused.Code, new(refused.Message), false
@@ -313,9 +323,12 @@ func (j *job) read() (next, error) {
 	if j.run.Status == models.TransformPublishing {
 		return publish, nil // the server stopped between the two
 	}
-	question, err := compile(j.ctx, j.source, j.made)
-	if err != nil {
-		return nothing, err
+	var question sources.Question
+	var err error
+	if j.made.Code == nil {
+		if question, err = compile(j.ctx, j.source, j.made); err != nil {
+			return nothing, err
+		}
 	}
 	found := models.TransformFound{}
 	tables, keys, err := j.origins(question.SQL, &found)
@@ -374,7 +387,7 @@ func (j *job) read() (next, error) {
 
 		return arrival.Columns(columns)
 	}
-	columns, more, err := services.From(j.ctx).Databases.Produce(j.ctx, j.source, question, sources.Origin{Name: origin}, func(columns []transport.Column, row []any) error {
+	take := func(columns []transport.Column, row []any) error {
 		if !begun {
 			if err := begin(columns); err != nil {
 				return err
@@ -388,7 +401,14 @@ func (j *job) read() (next, error) {
 		count++
 
 		return arrival.Add(row)
-	})
+	}
+	var columns []transport.Column
+	var more bool
+	if j.made.Code != nil {
+		columns, err = j.python(take)
+	} else {
+		columns, more, err = services.From(j.ctx).Databases.Produce(j.ctx, j.source, question, sources.Origin{Name: origin}, take)
+	}
 	if err == nil && more {
 		err = lakes.Problem(api.TransformTooManyRows)
 	}
@@ -398,9 +418,12 @@ func (j *job) read() (next, error) {
 	if err != nil {
 		return nothing, err
 	}
-	personal, touches, err := j.personal(question, tables)
-	if err != nil {
-		return nothing, err
+	var personal map[string]lake.Personal
+	var touches lake.Personal
+	if j.made.Code == nil { // the code does not get what is personal
+		if personal, touches, err = j.personal(question, tables); err != nil {
+			return nothing, err
+		}
 	}
 	if found.Files, err = arrival.Done(personal, touches); err != nil {
 		return nothing, err
@@ -443,13 +466,19 @@ func (j *job) origins(sql string, found *models.TransformFound) (tables, keys []
 	for i := range all {
 		names[i], from[all[i].Name] = all[i].Name, all[i].From()
 	}
-	if tables, err = transform.Mentions(sql, j.source.Engine, names); err != nil {
+	if j.made.Code != nil {
+		tables = j.made.Reads.V
+	} else if tables, err = transform.Mentions(sql, j.source.Engine, names); err != nil {
 		return nil, nil, err
 	}
 	found.Origins = []int64{}
 	for _, name := range tables {
+		at := slices.Index(names, name)
+		if at < 0 {
+			return nil, nil, refused("reads", "table", fmt.Sprintf("The lake has no table %q with rows.", name))
+		}
 		found.Origins = append(found.Origins, from[name]...)
-		if key := all[slices.Index(names, name)].CodedWith; key != nil {
+		if key := all[at].CodedWith; key != nil {
 			keys = append(keys, *key)
 		}
 	}

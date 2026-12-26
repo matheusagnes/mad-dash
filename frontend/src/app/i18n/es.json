@@ -5873,14 +5873,27 @@
         "calculated": "La pregunta hace cuentas después de la base, que no entran en la tabla. Quita los cálculos e inténtalo de nuevo.",
         "engine": "Las tablas se generan solo en el lake.",
         "per_customer": "En esta conexión cada cliente tiene su propia base, y aún no se puede generar una tabla en todas.",
-        "mark": "La columna que muestra lo que cambió debe ser una fecha o un número entero. Elige otra."
+        "mark": "La columna que muestra lo que cambió debe ser una fecha o un número entero. Elige otra.",
+        "python_missing": "Esta instalación no tiene dónde ejecutar Python.",
+        "python_off": "Python está apagado en esta organización. Un administrador lo enciende en Configuración, Seguridad.",
+        "python_whole": "Una tabla hecha con Python se rehace entera cada vez.",
+        "reads": "Elige de 1 a 20 tablas para que las lea el código.",
+        "table": "Una de las tablas elegidas no está en el lago, está oculta o aún no tiene datos.",
+        "nothing": "Todas las columnas de una de las tablas están ocultas o tienen datos personales."
       },
       "no_source": "La conexión está en la papelera, o sus filas ahora tienen reglas de acceso.",
       "too_many_rows": "Más filas de las que caben en una vez",
       "column_missing": "El resultado ya no tiene la columna que muestra lo que cambió o la que identifica cada fila, o hay dos con el mismo nombre. Edita la consulta.",
       "column_type": "Una columna del resultado es de un tipo que no se puede guardar. Conviértela en texto en la consulta.",
       "no_space": "El lake de la organización está lleno. Un administrador puede quitar lo que nadie usa.",
-      "column_mark": "La columna que muestra lo que cambió debe ser una fecha o un número entero. Elige otra."
+      "column_mark": "La columna que muestra lo que cambió debe ser una fecha o un número entero. Elige otra.",
+      "code_failed": "El código dio un error.",
+      "code_shape": "Lo que devolvió el código no es una tabla que se pueda guardar.",
+      "code_memory": "El código necesitó más memoria de la que puede usar. Lee menos columnas o menos tablas.",
+      "code_timeout": "El código tardó demasiado.",
+      "code_large": "El código hizo más filas de las que puede.",
+      "code_off": "Un administrador apagó Python en esta organización.",
+      "runner_off": "El servicio que ejecuta Python no respondió. Inténtalo de nuevo en unos minutos."
     }
   },
   "assistant": {
@@ -8530,7 +8543,8 @@
       "writing_undone": "Deshizo un cambio en la base",
       "transform_added": "Creó una tabla generada",
       "transform_changed": "Cambió una tabla generada",
-      "transform_removed": "Eliminó una tabla generada"
+      "transform_removed": "Eliminó una tabla generada",
+      "python_changed": "Encendió o apagó Python en las tablas"
     },
     "subjects": {
       "dashboard": "dashboard",
@@ -11349,6 +11363,24 @@
       "title": "¿Eliminar “{{table}}”?",
       "description": "Se borran la tabla, sus datos y su historial. Los análisis que la usan dejan de funcionar.",
       "done": "Tabla eliminada"
+    },
+    "python": {
+      "panel": "Python en las tablas generadas",
+      "allow": "Dejar que Python haga tablas",
+      "allowHint": "Quien hace tablas generadas puede escribir Python, además de SQL. El código se ejecuta encerrado: sin red, sin contraseñas, con tiempo y memoria limitados, y solo recibe las filas de las tablas que la persona eligió. Los datos personales y las columnas ocultas no van.",
+      "on": "Python ya puede hacer tablas.",
+      "off": "Ya no se ejecuta ningún Python.",
+      "with": "Hecha con",
+      "tables": "Tablas que lee el código",
+      "tablesHint": "El código solo recibe estas, sin las columnas ocultas ni las de datos personales.",
+      "code": "Código",
+      "codeHint": "Define transform({{tables}}), con pandas (pd) y numpy (np), y devuelve un DataFrame. No hay internet. La tabla se rehace entera cada vez.",
+      "try": "Probar",
+      "tryHint": "Usa hasta mil filas de cada tabla y no guarda nada.",
+      "line": "Línea {{line}}.",
+      "gave": "El código devolvió {{rows}}.",
+      "result": "Primeras filas del resultado",
+      "printed": "Lo que escribió el código"
     }
   }
 }

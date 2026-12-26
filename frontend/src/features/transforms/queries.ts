@@ -11,6 +11,7 @@ const keys = {
   one: (ulid: string) => [...keys.all, 'one', ulid] as const,
   runs: (ulid: string) => [...keys.all, 'runs', ulid] as const,
   limits: () => [...keys.all, 'limits'] as const,
+  python: () => [...keys.all, 'python'] as const,
 };
 
 const soon = (all: (Transform | undefined)[]) =>
@@ -70,3 +71,18 @@ export const useStartTransform = () =>
   );
 export const useCancelTransform = () =>
   useChange(({ ulid, run }: { ulid: string; run: string }) => transformsApi.cancel(ulid, run));
+
+export const useTryCode = () => useMutation({ mutationFn: transformsApi.try });
+
+export const usePython = () => useQuery({ queryKey: keys.python(), queryFn: transformsApi.python });
+
+export function useTurnPython() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: transformsApi.turnPython,
+    onSuccess: (saved) => {
+      client.setQueryData(keys.python(), saved);
+      void client.invalidateQueries({ queryKey: keys.limits() });
+    },
+  });
+}

@@ -5873,14 +5873,27 @@
         "calculated": "La question fait des calculs après la base, qui n’entrent pas dans la table. Retirez les calculs et réessayez.",
         "engine": "Les tables ne sont générées que dans le lake.",
         "per_customer": "Dans cette connexion chaque client a sa propre base, et une table ne peut pas encore être générée dans toutes.",
-        "mark": "La colonne qui montre ce qui a changé doit être une date ou un nombre entier. Choisissez-en une autre."
+        "mark": "La colonne qui montre ce qui a changé doit être une date ou un nombre entier. Choisissez-en une autre.",
+        "python_missing": "Cette installation n’a rien pour exécuter Python.",
+        "python_off": "Python est désactivé dans cette organisation. Un administrateur l’active dans Paramètres, Sécurité.",
+        "python_whole": "Une table faite avec Python est refaite entièrement à chaque fois.",
+        "reads": "Choisissez de 1 à 20 tables que le code lira.",
+        "table": "Une des tables choisies n’est pas dans le lac, est masquée ou n’a pas encore de données.",
+        "nothing": "Toutes les colonnes d’une des tables sont masquées ou contiennent des données personnelles."
       },
       "no_source": "La connexion est dans la corbeille, ou ses lignes ont maintenant des règles d’accès.",
       "too_many_rows": "Plus de lignes que ce qui tient en une fois",
       "column_missing": "Le résultat n’a plus la colonne qui montre ce qui a changé ou celle qui identifie chaque ligne, ou deux ont le même nom. Modifiez la requête.",
       "column_type": "Une colonne du résultat a un type qui ne peut pas être gardé. Convertissez-la en texte dans la requête.",
       "no_space": "Le lake de l’organisation est plein. Un administrateur peut enlever ce que personne n’utilise.",
-      "column_mark": "La colonne qui montre ce qui a changé doit être une date ou un nombre entier. Choisissez-en une autre."
+      "column_mark": "La colonne qui montre ce qui a changé doit être une date ou un nombre entier. Choisissez-en une autre.",
+      "code_failed": "Le code a une erreur.",
+      "code_shape": "Ce que le code a rendu n’est pas une table qui peut être gardée.",
+      "code_memory": "Le code a demandé plus de mémoire qu’il ne peut en utiliser. Lisez moins de colonnes ou moins de tables.",
+      "code_timeout": "Le code a pris trop de temps.",
+      "code_large": "Le code a fait plus de lignes qu’il ne peut.",
+      "code_off": "Un administrateur a désactivé Python dans cette organisation.",
+      "runner_off": "Le service qui exécute Python n’a pas répondu. Réessayez dans quelques minutes."
     }
   },
   "assistant": {
@@ -8530,7 +8543,8 @@
       "writing_undone": "A annulé une modification dans la base",
       "transform_added": "A créé une table générée",
       "transform_changed": "A modifié une table générée",
-      "transform_removed": "A supprimé une table générée"
+      "transform_removed": "A supprimé une table générée",
+      "python_changed": "A activé ou désactivé Python dans les tables"
     },
     "subjects": {
       "dashboard": "tableau de bord",
@@ -11349,6 +11363,24 @@
       "title": "Supprimer « {{table}} » ?",
       "description": "La table, ses données et son historique sont supprimés. Les analyses qui l’utilisent ne marcheront plus.",
       "done": "Table supprimée"
+    },
+    "python": {
+      "panel": "Python dans les tables générées",
+      "allow": "Laisser Python faire des tables",
+      "allowHint": "Ceux qui font des tables générées peuvent écrire du Python, en plus du SQL. Le code est exécuté en vase clos : sans réseau, sans mots de passe, avec un temps et une mémoire limités, et il ne reçoit que les lignes des tables choisies. Les données personnelles et les colonnes masquées n’y vont pas.",
+      "on": "Python peut maintenant faire des tables.",
+      "off": "Plus aucun Python n’est exécuté.",
+      "with": "Faite avec",
+      "tables": "Tables que le code lit",
+      "tablesHint": "Le code ne reçoit que celles-ci, sans les colonnes masquées ni celles qui ont des données personnelles.",
+      "code": "Code",
+      "codeHint": "Définissez transform({{tables}}), avec pandas (pd) et numpy (np), et rendez un DataFrame. Il n’y a pas d’internet. La table est refaite entièrement à chaque fois.",
+      "try": "Essayer",
+      "tryHint": "Utilise jusqu’à mille lignes de chaque table et ne garde rien.",
+      "line": "Ligne {{line}}.",
+      "gave": "Le code a rendu {{rows}}.",
+      "result": "Premières lignes du résultat",
+      "printed": "Ce que le code a écrit"
     }
   }
 }

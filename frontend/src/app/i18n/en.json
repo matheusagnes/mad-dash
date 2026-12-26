@@ -5873,14 +5873,27 @@
         "calculated": "The question works something out after the database, and that does not go in the table. Take the calculations away and try again.",
         "engine": "Tables are only made in the lake.",
         "per_customer": "In this connection each customer has their own database, and a table cannot be made in all of them yet.",
-        "mark": "The column that shows what changed has to be a date or a whole number. Choose another one."
+        "mark": "The column that shows what changed has to be a date or a whole number. Choose another one.",
+        "python_missing": "This installation has nowhere to run Python.",
+        "python_off": "Python is off in this organization. An administrator turns it on in Settings, Security.",
+        "python_whole": "A table that Python makes is made whole each time.",
+        "reads": "Choose from 1 to 20 tables for the code to read.",
+        "table": "One of the tables is not in the lake, is hidden or has no data yet.",
+        "nothing": "Every column of one of the tables is hidden or has personal data."
       },
       "no_source": "The connection is in the trash, or its rows have rules of access now.",
       "too_many_rows": "More rows than fit in one time",
       "column_missing": "The result does not have the column that shows what changed or the one that tells each row apart any more, or two have the same name. Edit the query.",
       "column_type": "A column of the result has a type that cannot be kept. Turn it into text in the query.",
       "no_space": "The lake of the organization is full. An administrator can remove what nobody uses.",
-      "column_mark": "The column that shows what changed has to be a date or a whole number. Choose another one."
+      "column_mark": "The column that shows what changed has to be a date or a whole number. Choose another one.",
+      "code_failed": "The code has an error.",
+      "code_shape": "What the code gave back is not a table that can be kept.",
+      "code_memory": "The code needed more memory than it may use. Read fewer columns or fewer tables.",
+      "code_timeout": "The code took too long.",
+      "code_large": "The code made more rows than it may.",
+      "code_off": "An administrator turned Python off in this organization.",
+      "runner_off": "The service that runs Python did not answer. Try again in a few minutes."
     }
   },
   "assistant": {
@@ -8530,7 +8543,8 @@
       "writing_undone": "Undid a change in the database",
       "transform_added": "Made a generated table",
       "transform_changed": "Changed a generated table",
-      "transform_removed": "Deleted a generated table"
+      "transform_removed": "Deleted a generated table",
+      "python_changed": "Turned Python in tables on or off"
     },
     "subjects": {
       "dashboard": "dashboard",
@@ -11349,6 +11363,24 @@
       "title": "Delete “{{table}}”?",
       "description": "The table, its data and its history are deleted. The analyses that use it stop working.",
       "done": "Table deleted"
+    },
+    "python": {
+      "panel": "Python in generated tables",
+      "allow": "Let Python make tables",
+      "allowHint": "Whoever makes generated tables may write Python, besides SQL. The code runs closed in: no network, no passwords, with limited time and memory, and it only gets the rows of the tables that the person chose. Personal data and hidden columns do not go.",
+      "on": "Python may make tables now.",
+      "off": "No Python runs any more.",
+      "with": "Made with",
+      "tables": "Tables that the code reads",
+      "tablesHint": "The code only gets these, without the hidden columns nor the ones with personal data.",
+      "code": "Code",
+      "codeHint": "Define transform({{tables}}), with pandas (pd) and numpy (np), and return a DataFrame. There is no internet. The table is made whole each time.",
+      "try": "Try",
+      "tryHint": "It uses up to a thousand rows of each table, and keeps nothing.",
+      "line": "Line {{line}}.",
+      "gave": "The code gave back {{rows}}.",
+      "result": "First rows of the result",
+      "printed": "What the code printed"
     }
   }
 }
