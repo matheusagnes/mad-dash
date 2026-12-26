@@ -5579,6 +5579,14 @@
           "running": "Lecture des données de l’analyse…",
           "done": "Données de l’analyse lues"
         },
+        "list_comments": {
+          "running": "Lecture des commentaires…",
+          "done": "Commentaires lus"
+        },
+        "add_comment": {
+          "running": "Écriture du commentaire…",
+          "done": "Commentaire écrit"
+        },
         "list_figures": {
           "running": "Lecture des nombres de l’analyse…",
           "done": "Nombres de l’analyse lus"
@@ -7667,6 +7675,7 @@
       "customer_databases_changed": "A changé les bases des clients",
       "template_chosen": "A choisi un tableau de bord comme modèle, ou a cessé de l’utiliser ainsi",
       "template_applied": "A appliqué un modèle à un client",
+      "comment_shared": "A partagé une conversation avec un client, ou a cessé de le faire",
       "customer_overview_changed": "A changé les indicateurs de la vue d’ensemble des clients",
       "mail_changed": "A modifié l’e-mail de l’organisation"
     },
@@ -9629,6 +9638,59 @@
       "more_other": "{{count}} autres comptes",
       "nothing": "Aucun service avec ce nom."
     }
+  },
+  "comments": {
+    "title": "Commentaires",
+    "hint": "Toute personne qui ouvre ce contenu lit les commentaires. Saisissez @ pour appeler quelqu’un.",
+    "hintCustomer": "L’équipe lit ce que vous écrivez ici et y répond.",
+    "open": "Ouverts",
+    "closed": "Résolus",
+    "show": "Conversations à afficher",
+    "whole": "À propos de l’ensemble",
+    "part": "À propos d’une partie",
+    "about": "À propos de : {{place}}",
+    "all": "Tout voir",
+    "one": "Une conversation",
+    "new": "Écrivez un commentaire",
+    "reply": "Répondre",
+    "send": "Envoyer",
+    "change": "Modifier le commentaire",
+    "people": "Personnes à mentionner",
+    "nobody": "Personne de ce nom ne peut ouvrir cette conversation.",
+    "failed": "Impossible d’enregistrer. Réessayez.",
+    "none": "Aucune conversation ouverte",
+    "noneClosed": "Aucune conversation résolue",
+    "more": "Afficher plus",
+    "by": "Commentaire de {{name}}",
+    "options": "Options du commentaire de {{name}}",
+    "team": "Équipe",
+    "left": "Une personne partie",
+    "edited": "modifié",
+    "replies": "Réponses",
+    "gone": "N’est plus ici",
+    "shared": "Partagé avec le client",
+    "sharedWith": "Partagé avec {{name}}",
+    "go": "Aller à {{place}}",
+    "resolve": "Résoudre",
+    "reopen": "Rouvrir",
+    "resolved": "Résolu",
+    "resolvedBy": "Résolu par {{name}}",
+    "share": "Partager avec {{name}}",
+    "shareNew": "Montrer aussi aux personnes de {{name}}",
+    "shareHint": "Les personnes de {{name}} liront toute la conversation, y compris ce qui est déjà écrit, et pourront répondre. Elles ne voient pas qui de l’équipe a écrit.",
+    "shareYes": "Partager",
+    "unshare": "Ne plus partager",
+    "customerReads": "Les personnes de {{name}} lisent cette conversation.",
+    "removeOne": "Supprimer le commentaire ?",
+    "removeOneHint": "Il disparaît pour tout le monde et ne revient pas.",
+    "removeAll": "Supprimer la conversation ?",
+    "removeAllHint": "Le commentaire et toutes ses réponses disparaissent pour tout le monde et ne reviennent pas.",
+    "here": "Commenter ici",
+    "countHere_one": "{{count}} conversation ici",
+    "countHere_other": "{{count}} conversations ici",
+    "button": "Commentaires",
+    "buttonCount_one": "Commentaires : {{count}} conversation ouverte",
+    "buttonCount_other": "Commentaires : {{count}} conversations ouvertes"
   },
   "documents": {
     "subtitle": "Modification — écrivez, et mettez des graphiques, des tableaux et des nombres au milieu du texte",

@@ -13,6 +13,7 @@ import { SectionDialog } from '../components/SectionDialog';
 // (awaits persistence of the entry snapshot), widget and
 // text-card add/remove, a tab bar over the canvas, the auto-refresh cadence
 // picker, and a navigation blocker while changes are unsaved.
+import { useComments } from '@/features/comments/useComments';
 import { useCurrentRole } from '@/features/organizations/queries';
 import { Navigate } from 'react-router';
 import {
@@ -224,6 +225,7 @@ function DashboardEditor() {
   );
 
   const isDocument = doc.form === 'document';
+  const comments = useComments({ dashboard: ulid, draft: true, items: doc.items });
 
   /** ✕ on a tab: silent when empty, confirmed when it would move items. */
   const requestTabDelete = (tabId: string) => {
@@ -312,6 +314,7 @@ function DashboardEditor() {
           <Button variant="outline" onClick={() => setFiltersOpen(true)}>
             <SlidersHorizontal className="h-4 w-4" /> {t('filters')}
           </Button>
+          {comments.button}
           <Button variant="outline" onClick={() => setSubscriptionsOpen(true)}>
             <Mail className="h-4 w-4" /> {t('notifications:subscriptions.button')}
           </Button>
@@ -400,6 +403,8 @@ function DashboardEditor() {
             />
           </>
         )}
+
+        {comments.panel}
 
         {/* Governance, in the place the damage would be done: who this
           dashboard feeds, and what it reads from. */}

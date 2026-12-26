@@ -38,6 +38,7 @@ type comment struct {
 type thread struct {
 	comment
 	About      string          `json:"about"` // a widget, the id of a text, or empty for all of it
+	Card       string          `json:"card"`  // its name, or empty
 	Gone       bool            `json:"gone"`  // what it is about is not on the dashboard any more
 	Shared     bool            `json:"shared"`
 	ResolvedAt *string         `json:"resolvedAt"`
@@ -435,7 +436,7 @@ func present(ctx context.Context, view *comments.View, threads ...models.Comment
 	for i := range threads {
 		c := &threads[i]
 		shown[i] = thread{
-			comment: one(c), About: c.About, Gone: view.IsGone(c.About), Shared: view.IsShared(c),
+			comment: one(c), About: c.About, Card: view.NameOf(c.About), Gone: view.IsGone(c.About), Shared: view.IsShared(c),
 			ResolvedAt: api.Time(c.ResolvedAt), ResolvedBy: named(c.Resolver),
 			Resolvable: view.Edits || isMine(ctx, c), Replies: answers[c.ID],
 		}

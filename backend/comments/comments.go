@@ -34,6 +34,7 @@ type View struct {
 	may      *permissions.Permissions
 	// abouts has what is known of each card and note, by the id.
 	abouts map[string]standing
+	names  map[string]string // of the cards
 }
 
 type standing int
@@ -56,7 +57,7 @@ func Of(ctx context.Context, ulid string, draft bool) (*View, error) {
 	}
 	v := &View{
 		Board: board, Edits: may.EditContent(permissions.Place{Collection: board.CollectionID}),
-		External: may.External(), may: may, abouts: map[string]standing{"": shown},
+		External: may.External(), may: may, abouts: map[string]standing{"": shown}, names: map[string]string{},
 	}
 	if v.Customer, err = customers.Of(ctx, board.CollectionID); err != nil {
 		return nil, err
@@ -95,7 +96,7 @@ func (v *View) stands(ctx context.Context, about string) (standing, error) {
 			return hidden, err
 		}
 		if err == nil {
-			found = shown
+			found, v.names[about] = shown, card.Name
 		}
 	}
 	v.abouts[about] = found
@@ -119,6 +120,7 @@ func (v *View) standsOutside(ctx context.Context, about string) (standing, error
 	if !v.may.SeeContent(permissions.Place{Collection: card.CollectionID, Source: &card.DataSourceID}) {
 		return hidden, nil
 	}
+	v.names[about] = card.Name
 
 	return gone, nil
 }
@@ -140,6 +142,9 @@ func (v *View) Knows(ctx context.Context, about string) (bool, error) {
 
 // IsGone tells that what a conversation was about is not on the dashboard any more.
 func (v *View) IsGone(about string) bool { return v.abouts[about] == gone }
+
+// NameOf is the one of a card, and empty for anything else.
+func (v *View) NameOf(about string) string { return v.names[about] }
 
 // IsShared tells whether the people of the customer read a conversation.
 func (v *View) IsShared(c *models.Comment) bool {

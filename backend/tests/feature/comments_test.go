@@ -134,7 +134,7 @@ func TestPeopleTalkAboutADashboard(t *testing.T) {
 	}
 	link := created[struct{ Token string }](t, owner.PostJSON(board+"/public-link", nil)).Token
 	for name, body := range map[string]string{
-		"the link": client.Get(public + link).AssertOK().Body, "the files": owner.Get(contentCode + "export").AssertOK().Body,
+		"the link": client.Get(public + link).AssertOK().Body, "the files": owner.Get(contentCode + "files").AssertOK().Body,
 		"a copy": owner.Get(dashboards + "/" + ulidOf(t, owner.PostJSON(board+"/copies", nil).AssertStatus(http.StatusCreated).Body) + "/comments").AssertOK().Body,
 	} {
 		if strings.Contains(body, "Is it?") || strings.Contains(body, "About all of it") {
