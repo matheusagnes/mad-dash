@@ -6,6 +6,7 @@
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import i18n from '@/app/i18n';
@@ -130,5 +131,47 @@ describe('model-kind Tier A preview', () => {
       await screen.findByText(ptBR.builder.preview.modelEmptyDescription),
     ).toBeInTheDocument();
     expect(called).toBe(false);
+  });
+});
+
+describe('a parameter that the analysis cannot be drawn without', () => {
+  it('asks for a value to see it with, and does not keep it in the analysis', async () => {
+    const sent: Array<Record<string, unknown>> = [];
+    server.use(
+      http.post('*/api/v1/widgets/preview', async ({ request }) => {
+        const body = (await request.json()) as { params?: Record<string, string> };
+        sent.push(body);
+        if (body.params?.account !== 'ACME') {
+          return HttpResponse.json(
+            {
+              error: {
+                code: 'params.invalid',
+                message: 'Param "account" is required.',
+                details: { param: 'account' },
+              },
+            },
+            { status: 422 },
+          );
+        }
+        return HttpResponse.json({
+          data: { block: { type: 'kpis', items: [{ label: 'Assentos', value: 12 }] }, columns: [] },
+          meta: {},
+        });
+      }),
+    );
+    useBuilderStore.getState().addModelMetric('revenue');
+    renderHarness();
+
+    const field = await screen.findByLabelText('Valor de account para a prévia');
+    expect(screen.queryByText(/is required/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Carregando pré-visualização…')).not.toBeInTheDocument();
+
+    await userEvent.type(field, 'x{Enter}');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Este valor não serve');
+    await userEvent.clear(field);
+    await userEvent.type(field, 'ACME{Enter}');
+    expect(await screen.findByText('Assentos')).toBeInTheDocument();
+    expect(sent.at(-1)).toMatchObject({ params: { account: 'ACME' } });
+    expect(JSON.stringify(sent.at(-1)!.spec)).not.toContain('ACME');
   });
 });

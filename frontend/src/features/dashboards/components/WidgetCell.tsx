@@ -28,6 +28,7 @@ import { useUiStore } from '@/app/ui-store';
 import { useChatStore } from '@/features/assistant/chat-store';
 import { download, useMayDownload } from '@/features/downloads/api';
 import { cn } from '@/lib/cn';
+import { errorText } from '@/lib/error-text';
 import { ApiError, errorKey } from '@/lib/http';
 import { BlockRenderer } from '@/shared/blocks/BlockRenderer';
 import { applyCardStyle } from '@/shared/blocks/card-style';
@@ -84,6 +85,14 @@ function withoutTitle(block: Block): Block {
   delete rest.title;
 
   return rest as unknown as Block;
+}
+
+/** The hour of today, and the day of another one. */
+function whenOf(iso: string, locale: string): string {
+  const at = new Date(iso);
+  return at.toDateString() === new Date().toDateString()
+    ? at.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
+    : at.toLocaleDateString(locale, { day: '2-digit', month: '2-digit' });
 }
 
 /** One entry of a cell's toolbar: an icon button on hover, a menu item on touch. */
@@ -198,7 +207,7 @@ function cellErrorMessage(error: unknown, t: (key: string) => string): string {
   }
   if (isThrottled(error)) return t('widget.throttled');
 
-  return error instanceof Error ? error.message : t('widget.error');
+  return errorText(error, t('widget.error'));
 }
 
 interface Props {
@@ -224,7 +233,6 @@ export function WidgetCell({
   const { t, i18n } = useTranslation('dash');
   const { t: tHelp } = useTranslation('help');
   const { t: tTimelines } = useTranslation('timelines');
-  const { t: tRollups } = useTranslation('rollups');
   const navigate = useNavigate();
   const filterValues = useEditorStore((s) => s.filterValues);
   const clearFilters = useEditorStore((s) => s.clearFilters);
@@ -509,27 +517,20 @@ export function WidgetCell({
               {t('widget.truncated')}
             </span>
           )}
-          {/* Answered from a stored copy — a materialized model or a
-              PRE-AGGREGATION: say WHEN those numbers were produced, and which
-              pre-aggregation answered. Silence here would present a snapshot
-              as live data. */}
+          {/* The numbers are of a copy: silence would present it as live data.
+              The title comes first: without room for both, the badge falls to
+              a second line, which is not seen, and stays in the details. */}
           {typeof query.data?.meta.materializedAt === 'string' && (
-            <span
-              title={
-                (query.data.meta.rollup === undefined ? '' : `${query.data.meta.rollup.name} · `) +
-                new Date(query.data.meta.materializedAt).toLocaleString(i18n.language)
-              }
-              className="shrink-0 rounded-full bg-secondary px-1.5 py-px text-[10px] font-medium text-muted-foreground"
-            >
-              {(query.data.meta.rollup === undefined ? t : tRollups)(
-                query.data.meta.rollup === undefined ? 'widget.dataFrom' : 'answeredBy',
-                {
-                  at: new Date(query.data.meta.materializedAt).toLocaleTimeString(i18n.language, {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  }),
-                },
-              )}
+            <span className="flex h-4 min-w-0 shrink-[9999] flex-wrap overflow-hidden">
+              <span className="h-full w-px" />
+              <span
+                title={new Date(query.data.meta.materializedAt).toLocaleString(i18n.language)}
+                className="leading-[14px] shrink-0 whitespace-nowrap rounded-full bg-secondary px-1.5 py-px text-[10px] font-medium text-muted-foreground"
+              >
+                {t('widget.dataFrom', {
+                  at: whenOf(query.data.meta.materializedAt, i18n.language),
+                })}
+              </span>
             </span>
           )}
         </div>

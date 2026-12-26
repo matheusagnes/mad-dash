@@ -14,6 +14,7 @@ import { Boxes, Loader2, Sparkles, Table2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { useCurrentRole } from '@/features/organizations/queries';
+import { errorText } from '@/lib/error-text';
 import { ApiError } from '@/lib/http';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
@@ -45,9 +46,9 @@ function errorMessage(
   if (error instanceof ApiError) {
     const reason = (error.details ?? {}).reason;
     if (typeof reason === 'string') {
-      return translate(`errors.${reason}`, { defaultValue: error.message });
+      return translate(`errors.${reason}`, { defaultValue: errorText(error) });
     }
-    return error.message;
+    return errorText(error);
   }
   return fallback;
 }

@@ -7,6 +7,7 @@
 import { Copy, Download, Loader2, Plus, ShieldOff, Sparkles, X } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { errorText } from '@/lib/error-text';
 import { HelpHint } from '@/features/help/components/HelpHint';
 import { useMayDownload } from '@/features/downloads/api';
 import { Button } from '@/shared/ui/button';
@@ -108,7 +109,7 @@ export function EmbedModal({ open, onOpenChange, dashboard }: Props) {
         );
       },
       onError: (error) => {
-        toast.error(error instanceof Error ? error.message : t('embedModal.error'));
+        toast.error(errorText(error, t('embedModal.error')));
       },
     });
   };

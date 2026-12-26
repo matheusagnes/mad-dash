@@ -14,7 +14,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router';
 import { Hourglass } from 'lucide-react';
 import { takeHandoff, type BuilderHandoff } from '@/features/explore/lib/handoff';
-import { ApiError } from '@/lib/http';
+import { errorText } from '@/lib/error-text';
 import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { Skeleton } from '@/shared/ui/skeleton';
@@ -143,7 +143,7 @@ export function WidgetEditPage() {
         icon={Hourglass}
         title={widget && !widget.spec ? tErrors('auth.forbidden') : tErrors('widget.not_found')}
         description={
-          query.error instanceof ApiError ? query.error.message : tErrors('http.unexpected')
+          errorText(query.error)
         }
         action={
           <Button asChild variant="outline">

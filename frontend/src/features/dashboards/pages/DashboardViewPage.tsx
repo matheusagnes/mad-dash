@@ -9,6 +9,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { errorText } from '@/lib/error-text';
 import { useCurrentRole } from '@/features/organizations/queries';
 import { useShortcutAction } from '@/features/shortcuts/useShortcuts';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
@@ -253,7 +254,7 @@ export function DashboardViewPage() {
     return (
       <div className="mx-auto max-w-2xl py-16 text-center">
         <p className="text-sm text-muted-foreground">
-          {query.error instanceof Error ? query.error.message : t('view.notFound')}
+          {errorText(query.error, t('view.notFound'))}
         </p>
         <Button variant="outline" className="mt-4" onClick={() => void query.refetch()}>
           {t('common:retry')}
@@ -332,7 +333,6 @@ export function DashboardViewPage() {
           ) : (
             <Badge variant="outline">{t('draft')}</Badge>
           )}
-          <span>{t('view.resultTimesHint')}</span>
           {refreshing && <span role="status">{t('view.refreshing')}</span>}
         </div>
         {dashboard.description && (

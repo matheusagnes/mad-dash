@@ -21,6 +21,7 @@ import {
   type DrillHit,
 } from '@/shared/blocks/drill';
 import type { Block, PivotBlock, TableBlock } from '@/shared/blocks/types';
+import { cardFailure } from '@/shared/filters/texts';
 import { useTableReader } from '../lib/reader';
 import { usePublicStore } from '../store';
 import type { PublicLayoutItem } from '../types';
@@ -119,7 +120,7 @@ export function PublicWidgetCell({ item }: { item: PublicLayoutItem }) {
         )}
         {cell?.status === 'error' && (
           <div className="ecell-error">
-            <p>{cell.error ?? t('widget.error')}</p>
+            <p>{t(cardFailure(cell.error) ?? 'widget.error')}</p>
             <button
               type="button"
               className="embed-btn"

@@ -16,6 +16,7 @@ import { Loader2, Play } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { DataSourceSchemaPayload } from '@/features/datasources/types';
 import { SnippetsMenu } from '@/features/snippets/components/SnippetsMenu';
+import { errorText } from '@/lib/error-text';
 import { ApiError } from '@/lib/http';
 import { Button } from '@/shared/ui/button';
 import { Skeleton } from '@/shared/ui/skeleton';
@@ -71,7 +72,6 @@ export function SqlEditorPane({
   dataSourceUlid = null,
 }: Props) {
   const { t } = useTranslation('builder');
-  const { t: tErrors } = useTranslation('errors');
   const theme = useUiStore((s) => s.theme);
   const dark =
     theme === 'dark' ||
@@ -217,7 +217,7 @@ export function SqlEditorPane({
           className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm"
         >
           <p className="font-medium text-destructive">
-            {tErrors(apiError.code, { defaultValue: apiError.message })}
+            {errorText(apiError)}
           </p>
           {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
           {driverMessage && (

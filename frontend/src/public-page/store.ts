@@ -249,7 +249,7 @@ export const usePublicStore = create<PublicState>((set, get) => {
           fail(e);
           return;
         }
-        patch({ status: 'error', error: e instanceof Error ? e.message : 'Render failed' });
+        patch({ status: 'error', error: e instanceof PublicApiError ? e.code : undefined });
         // A way of reading that was refused would be refused again.
         if (reading && e instanceof PublicApiError && e.status === 422) {
           set((s) => ({

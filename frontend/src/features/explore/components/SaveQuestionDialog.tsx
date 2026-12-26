@@ -17,6 +17,7 @@ import { dashboardsApi } from '@/features/dashboards/api';
 import { useDashboardList } from '@/features/dashboards/queries';
 import { appendWidget, normalizeDoc } from '@/features/dashboards/lib/layout';
 import { useCreateWidget } from '@/features/widgets/queries';
+import { errorText } from '@/lib/error-text';
 import { ApiError } from '@/lib/http';
 import { Button } from '@/shared/ui/button';
 import {
@@ -100,7 +101,7 @@ export function SaveQuestionDialog({
       onOpenChange(false);
       await navigate(`/widgets/${widget.ulid}/edit`);
     } catch (error) {
-      toast.error(error instanceof ApiError ? error.message : t('save.failed'));
+      toast.error(errorText(error, t('save.failed')));
     } finally {
       setSaving(false);
     }

@@ -20,7 +20,7 @@ import { useShortcutAction } from '@/features/shortcuts/useShortcuts';
 import { Link, useBlocker, useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { useDataset } from '@/features/datasets/queries';
-import { ApiError } from '@/lib/http';
+import { errorText } from '@/lib/error-text';
 import {
   Accordion,
   AccordionContent,
@@ -243,7 +243,7 @@ export function PivotBuilderShell() {
       }
     };
     const onError = (error: unknown) => {
-      toast.error(error instanceof ApiError ? error.message : t('save.failed'));
+      toast.error(errorText(error, t('save.failed')));
     };
 
     if (state.widgetUlid !== null) update.mutate(payload, { onSuccess, onError });

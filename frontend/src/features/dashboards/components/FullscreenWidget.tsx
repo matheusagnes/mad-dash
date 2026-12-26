@@ -1,5 +1,6 @@
 // Reads the same render/cache/filter scope as its dashboard cell. The Data
 // tab and downloads derive only from that returned block, with no extra query.
+import { errorText } from '@/lib/error-text';
 import { ReaderInfo } from '@/shared/layout/ReaderInfo';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import {
@@ -278,7 +279,7 @@ export function FullscreenWidget({
                 role="alert"
                 className="m-4 rounded-md border border-destructive/30 p-4 text-sm text-destructive"
               >
-                {query.error instanceof Error ? query.error.message : t('widget.error')}
+                {errorText(query.error, t('widget.error'))}
               </p>
             )}
             {canRead && (

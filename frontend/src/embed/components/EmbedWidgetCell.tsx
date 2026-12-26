@@ -20,6 +20,7 @@ import {
   type DrillHit,
 } from '@/shared/blocks/drill';
 import type { Block, PivotBlock, TableBlock } from '@/shared/blocks/types';
+import { cardFailure } from '@/shared/filters/texts';
 import { useTableReader } from '../lib/reader';
 import { useEmbedStore } from '../store';
 import type { EmbedLayoutItem } from '../types';
@@ -118,7 +119,7 @@ export function EmbedWidgetCell({ item }: { item: EmbedLayoutItem }) {
         )}
         {cell?.status === 'error' && (
           <div className="ecell-error">
-            <p>{cell.error ?? t('widget.error')}</p>
+            <p>{t(cardFailure(cell.error) ?? 'widget.error')}</p>
             <button
               type="button"
               className="embed-btn"

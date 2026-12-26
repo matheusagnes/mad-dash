@@ -27,7 +27,8 @@ import { Download, FileArchive, Loader2, Upload } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCurrentRole } from '@/features/organizations/queries';
-import { ApiError, errorKey } from '@/lib/http';
+import { errorText } from '@/lib/error-text';
+import { ApiError } from '@/lib/http';
 import { cn } from '@/lib/cn';
 import { Button } from '@/shared/ui/button';
 import { toast } from '@/shared/ui/sonner';
@@ -64,7 +65,6 @@ const STATUS_TONE: Record<ModelPlanStatus, string> = {
 export function ModelsAsCodePanel() {
   const { t } = useTranslation('semanticCode');
   const { t: tCommon } = useTranslation('common');
-  const { t: tErrors } = useTranslation('errors');
   const { role, isAdmin } = useCurrentRole();
   const organization = useCurrentOrganization();
 
@@ -85,7 +85,7 @@ export function ModelsAsCodePanel() {
 
   const message = (error: unknown, fallback: string) =>
     error instanceof ApiError
-      ? tErrors(errorKey(error), { defaultValue: error.message })
+      ? errorText(error)
       : fallback;
 
   const reset = () => {

@@ -391,7 +391,7 @@
       },
       "draftVsPublished": {
         "title": "Rascunho ou publicado?",
-        "body": "Todo dashboard tem um rascunho — o que você edita, salvo sozinho a cada mudança — e versões publicadas, que ficam congeladas.\n\nQuem só visualiza, o embed e os links públicos sempre veem a última versão publicada. Enquanto você não publicar, ninguém fora dos editores vê o que você mexeu."
+        "body": "Todo dashboard tem um rascunho — o que você edita, salvo sozinho a cada mudança — e versões publicadas, que ficam congeladas.\n\nQuem só visualiza, o embed e os links públicos sempre veem a última versão publicada. Enquanto você não publicar, ninguém fora dos editores vê o que você mexeu. A data ao lado do nome é a da publicação; a hora de cada resultado está em Informações dos dados, no menu do cartão."
       },
       "filterBinding": {
         "title": "Como o filtro global chega em cada card",
@@ -1050,7 +1050,6 @@
     "saving": "Salvando…",
     "save": "Salvar",
     "cancel": "Cancelar",
-    "answeredBy": "respondido por pré-agregação (dados de {{at}})",
     "badge": {
       "never": "Nunca construída",
       "at": "Dados de {{at}}",
@@ -3265,7 +3264,11 @@
       "loading": "Carregando pré-visualização…",
       "noData": "Nada para tabular ainda.",
       "modelEmptyDescription": "Adicione campos às Dimensões ou Métricas para ver o widget.",
-      "pivotEmptyDescription": "Use Adicionar em Linhas e Valores para escolher o que esta tabela deve calcular."
+      "pivotEmptyDescription": "Use Adicionar em Linhas e Valores para escolher o que esta tabela deve calcular.",
+      "testValue": "Valor de {{param}} para a prévia",
+      "testValueUse": "Ver com este valor",
+      "testValueRefused": "Este valor não serve para o parâmetro. Tente outro.",
+      "testValueHint": "Serve só para você ver a análise aqui e não é salvo. No dashboard, o valor vem do filtro."
     },
     "summary": {
       "byDimension": "{{metrics}} por {{dimension}}",
@@ -3626,6 +3629,7 @@
     "freshness": {
       "calculated": "Resultado calculado em {{at}}",
       "stored": "Cópia dos dados de {{at}}",
+      "rollup": "Respondido por uma pré-agregação: {{name}}",
       "cached": "Resultado em cache",
       "warnings": {
         "comparison_without_period": "Sem filtro de data, a comparação com o período anterior fica vazia.",
@@ -3920,7 +3924,6 @@
       "exportXlsx": "Exportar Excel",
       "layoutPublished": "Layout publicado em {{date}}",
       "publicationHint": "Esta data se refere ao layout do dashboard, não à alteração dos dados na origem.",
-      "resultTimesHint": "Veja os horários dos resultados em Informações dos dados de cada análise.",
       "filtersNotKept": "Não foi possível guardar os filtros para a próxima visita."
     },
     "text": {
@@ -4398,10 +4401,12 @@
     },
     "datasource": {
       "unreachable": "Não foi possível conectar ao banco.",
-      "invalid_credentials": "Credenciais do banco recusadas."
+      "invalid_credentials": "Credenciais do banco recusadas.",
+      "invalid": "Os dados desta conexão não estão certos. Confira os campos."
     },
     "dataset": {
-      "unknown_field": "Campo desconhecido no modelo."
+      "unknown_field": "Campo desconhecido no modelo.",
+      "invalid_expression": "Esta expressão não é válida."
     },
     "query": {
       "cost_limit": "A consulta leria mais dados do que o limite desta conexão permite. Filtre a consulta ou aumente o limite na conexão.",
@@ -4414,10 +4419,14 @@
       "optional_piece": "Um trecho opcional começa com [[ e termina com ]], e não vai dentro de outro."
     },
     "widget": {
-      "not_found": "Widget não encontrado."
+      "not_found": "Widget não encontrado.",
+      "invalid_spec": "A análise ainda não pode ser feita assim. Confira os campos e as opções.",
+      "param_not_bindable": "Este parâmetro não aceita um filtro do dashboard."
     },
     "dashboard": {
-      "not_found": "Dashboard não encontrado."
+      "not_found": "Dashboard não encontrado.",
+      "invalid_draft": "Este dashboard tem algo que não pode ser salvo. Confira os cartões e os filtros.",
+      "not_published": "Este dashboard ainda não foi publicado."
     },
     "pivot": {
       "too_large": "Resultado grande demais para o pivot."
@@ -4437,14 +4446,19 @@
     "embed": {
       "token_expired": "O acesso incorporado expirou.",
       "origin_not_allowed": "Origem não autorizada.",
-      "site_not_allowed": "Este site não pode mostrar este dashboard."
+      "site_not_allowed": "Este site não pode mostrar este dashboard.",
+      "invalid_token": "O acesso incorporado não é válido.",
+      "widget_out_of_scope": "Esta análise não faz parte deste dashboard."
     },
     "ai": {
       "key_required": "Configure uma chave de IA para usar o assistente.",
       "provider_invalid": "Provedor de IA desconhecido.",
       "catalog_unavailable": "Não foi possível carregar o catálogo de modelos.",
       "conversation_not_found": "Conversa não encontrada.",
-      "stream_failed": "A resposta do assistente foi interrompida."
+      "stream_failed": "A resposta do assistente foi interrompida.",
+      "embed_disabled": "O assistente está desligado neste dashboard.",
+      "embed_limit_reached": "As perguntas deste período acabaram.",
+      "embed_unavailable": "O assistente está indisponível no momento."
     },
     "rate": {
       "limited": "Muitas requisições. Aguarde um instante."
@@ -4488,7 +4502,8 @@
       "outdated": "O que você pode ver mudou depois que este arquivo foi feito. Exporte de novo."
     },
     "version": {
-      "breaks": "Algo usa o que esta versão não tem."
+      "breaks": "Algo usa o que esta versão não tem.",
+      "conflict": "Outra pessoa mudou isto enquanto você editava. Recarregue para ver a versão atual."
     },
     "refused": {
       "permission": "Isto precisa de uma permissão que você não tem. Fale com quem administra a organização.",
@@ -4509,6 +4524,33 @@
     },
     "theme": {
       "unreadable": "Com estas cores, as pessoas não conseguiriam ler o que está escrito."
+    },
+    "alert": {
+      "metric_unavailable": "A métrica deste alerta não existe mais na análise. Escolha outra."
+    },
+    "cache": {
+      "policy_invalid": "Esta política de cache não é válida. Confira os tempos."
+    },
+    "materialization": {
+      "disabled": "Esta instalação não guarda cópias dos modelos.",
+      "failed": "Não foi possível fazer a cópia do modelo.",
+      "params_required": "Um modelo que pede parâmetros não pode ter cópia.",
+      "too_large": "O resultado do modelo é grande demais para guardar uma cópia."
+    },
+    "params": {
+      "invalid": "Um dos valores pedidos falta ou não serve. Confira os filtros e os parâmetros."
+    },
+    "request": {
+      "malformed": "O pedido não pôde ser lido. Recarregue a página e tente de novo."
+    },
+    "resource": {
+      "not_found": "Isto não existe mais, ou você não tem acesso."
+    },
+    "subscription": {
+      "schedule_invalid": "Este horário de envio não é válido."
+    },
+    "timeline": {
+      "import_invalid": "O arquivo de eventos não pôde ser lido. Confira as colunas e as datas."
     }
   },
   "assistant": {

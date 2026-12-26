@@ -10,7 +10,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AccessSection } from '@/features/access/components/AccessSection';
-import { ApiError } from '@/lib/http';
+import { errorText } from '@/lib/error-text';
 import { Button } from '@/shared/ui/button';
 import {
   Dialog,
@@ -52,7 +52,7 @@ function CollectionForm({
     if (trimmed === '' || pending) return;
 
     const onError = (error: unknown) =>
-      toast.error(error instanceof ApiError ? error.message : String(error));
+      toast.error(errorText(error));
 
     if (collection) {
       updateMutation.mutate(

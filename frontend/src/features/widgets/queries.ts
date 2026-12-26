@@ -116,12 +116,14 @@ export function useWidgetPreview(input: {
   datasetUlid?: string | null;
   spec: WidgetSpec;
   queryHash: string;
+  /** Values for the parameters, which are not part of the analysis. */
+  params: Record<string, string>;
   enabled: boolean;
 }) {
-  const { kind, dataSourceUlid, datasetUlid, spec, queryHash, enabled } = input;
+  const { kind, dataSourceUlid, datasetUlid, spec, queryHash, params, enabled } = input;
   const scopeUlid = (kind === 'sql' ? dataSourceUlid : datasetUlid) ?? null;
   return useQuery({
-    queryKey: widgetKeys.preview(scopeUlid ?? '', queryHash),
+    queryKey: [...widgetKeys.preview(scopeUlid ?? '', queryHash), params],
     queryFn: () =>
       widgetsApi.preview({
         ...(kind === 'sql'
@@ -129,6 +131,7 @@ export function useWidgetPreview(input: {
           : { datasetUlid: scopeUlid as string }),
         kind,
         spec,
+        ...(Object.keys(params).length > 0 && { params }),
       }),
     enabled: enabled && scopeUlid !== null,
     placeholderData: keepPreviousData,

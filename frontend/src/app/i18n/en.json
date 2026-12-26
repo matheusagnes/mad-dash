@@ -391,7 +391,7 @@
       },
       "draftVsPublished": {
         "title": "Draft or published?",
-        "body": "Every dashboard has a draft — what you edit, autosaved on every change — and published versions, which are frozen.\n\nViewers, embeds and public links always see the latest published version. Until you publish, nobody outside the editors sees what you changed."
+        "body": "Every dashboard has a draft — what you edit, autosaved on every change — and published versions, which are frozen.\n\nViewers, embeds and public links always see the latest published version. Until you publish, nobody outside the editors sees what you changed. The date beside the name is the one of the publication; the time of each result is in Data information, in the menu of the card."
       },
       "filterBinding": {
         "title": "How a global filter reaches each card",
@@ -1050,7 +1050,6 @@
     "saving": "Saving…",
     "save": "Save",
     "cancel": "Cancel",
-    "answeredBy": "answered by a pre-aggregation (data from {{at}})",
     "badge": {
       "never": "Never built",
       "at": "Data from {{at}}",
@@ -3265,7 +3264,11 @@
       "loading": "Loading preview…",
       "noData": "Nothing to tabulate yet.",
       "modelEmptyDescription": "Add fields to Dimensions or Metrics to see the widget.",
-      "pivotEmptyDescription": "Use Add in Rows and Values to choose what this table should calculate."
+      "pivotEmptyDescription": "Use Add in Rows and Values to choose what this table should calculate.",
+      "testValue": "Value of {{param}} for the preview",
+      "testValueUse": "See with this value",
+      "testValueRefused": "This value does not suit the parameter. Try another one.",
+      "testValueHint": "It is only for you to see the analysis here, and it is not saved. On a dashboard the value comes from the filter."
     },
     "summary": {
       "byDimension": "{{metrics}} by {{dimension}}",
@@ -3626,6 +3629,7 @@
     "freshness": {
       "calculated": "Result calculated at {{at}}",
       "stored": "Stored data from {{at}}",
+      "rollup": "Answered by a pre-aggregation: {{name}}",
       "cached": "Cached result",
       "warnings": {
         "comparison_without_period": "Without a date filter, the comparison with the previous period is empty.",
@@ -3920,7 +3924,6 @@
       "exportXlsx": "Export Excel",
       "layoutPublished": "Layout published on {{date}}",
       "publicationHint": "This date describes the dashboard layout, not when the source data changed.",
-      "resultTimesHint": "Result timestamps are available in each analysis’s Data information.",
       "filtersNotKept": "The filters could not be kept for your next visit."
     },
     "text": {
@@ -4398,10 +4401,12 @@
     },
     "datasource": {
       "unreachable": "Could not connect to the database.",
-      "invalid_credentials": "Database credentials rejected."
+      "invalid_credentials": "Database credentials rejected.",
+      "invalid": "The settings of this connection are not right. Check the fields."
     },
     "dataset": {
-      "unknown_field": "Unknown field in the model."
+      "unknown_field": "Unknown field in the model.",
+      "invalid_expression": "This expression is not valid."
     },
     "query": {
       "cost_limit": "The query would scan more data than this connection allows. Narrow the query or raise the limit on the connection.",
@@ -4414,10 +4419,14 @@
       "optional_piece": "An optional piece starts with [[ and ends with ]], and does not go inside another one."
     },
     "widget": {
-      "not_found": "Widget not found."
+      "not_found": "Widget not found.",
+      "invalid_spec": "The analysis cannot be made like this yet. Check the fields and the options.",
+      "param_not_bindable": "This parameter takes no filter of the dashboard."
     },
     "dashboard": {
-      "not_found": "Dashboard not found."
+      "not_found": "Dashboard not found.",
+      "invalid_draft": "This dashboard has something that cannot be saved. Check the cards and the filters.",
+      "not_published": "This dashboard was not published yet."
     },
     "pivot": {
       "too_large": "Result too large for the pivot."
@@ -4437,14 +4446,19 @@
     "embed": {
       "token_expired": "Embedded access expired.",
       "origin_not_allowed": "Origin not allowed.",
-      "site_not_allowed": "This site may not show this dashboard."
+      "site_not_allowed": "This site may not show this dashboard.",
+      "invalid_token": "The embedded access is not valid.",
+      "widget_out_of_scope": "This analysis is not part of this dashboard."
     },
     "ai": {
       "key_required": "Set up an AI key to use the assistant.",
       "provider_invalid": "Unknown AI provider.",
       "catalog_unavailable": "Could not load the model catalog.",
       "conversation_not_found": "Conversation not found.",
-      "stream_failed": "The assistant response was interrupted."
+      "stream_failed": "The assistant response was interrupted.",
+      "embed_disabled": "The assistant is off on this dashboard.",
+      "embed_limit_reached": "The questions of this period are over.",
+      "embed_unavailable": "The assistant is unavailable right now."
     },
     "rate": {
       "limited": "Too many requests. Wait a moment."
@@ -4488,7 +4502,8 @@
       "outdated": "What you can see changed after this file was made. Export it again."
     },
     "version": {
-      "breaks": "Something uses what this version does not have."
+      "breaks": "Something uses what this version does not have.",
+      "conflict": "Somebody else changed this while you were editing. Reload to see the current version."
     },
     "refused": {
       "permission": "This needs a permission that you do not have. Talk to an administrator of the organization.",
@@ -4509,6 +4524,33 @@
     },
     "theme": {
       "unreadable": "People could not read what is written with these colors."
+    },
+    "alert": {
+      "metric_unavailable": "The metric of this alert is no longer in the analysis. Choose another one."
+    },
+    "cache": {
+      "policy_invalid": "This cache policy is not valid. Check the times."
+    },
+    "materialization": {
+      "disabled": "This installation keeps no copies of the models.",
+      "failed": "The copy of the model could not be made.",
+      "params_required": "A model that asks for parameters cannot have a copy.",
+      "too_large": "The result of the model is too large to keep a copy."
+    },
+    "params": {
+      "invalid": "One of the values is missing or does not suit. Check the filters and the parameters."
+    },
+    "request": {
+      "malformed": "The request could not be read. Reload the page and try again."
+    },
+    "resource": {
+      "not_found": "This is gone, or you have no access to it."
+    },
+    "subscription": {
+      "schedule_invalid": "This delivery schedule is not valid."
+    },
+    "timeline": {
+      "import_invalid": "The file of events could not be read. Check the columns and the dates."
     }
   },
   "assistant": {
