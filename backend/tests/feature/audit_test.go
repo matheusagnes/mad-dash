@@ -283,7 +283,7 @@ func TestTheTrailTellsTheWayIn(t *testing.T) {
 	}
 }
 
-func grouped(t *testing.T, w *told, downloads bool, people ...tests.Person) string {
+func inAGroup(t *testing.T, w *told, downloads bool, people ...tests.Person) string {
 	t.Helper()
 	ulids := []string{}
 	for _, person := range people {
@@ -306,9 +306,9 @@ func TestAGroupKeepsResultsFromLeaving(t *testing.T) {
 	eva.Get(address).AssertOK()
 	subscription := c.subscription(map[string]any{"attachments": []string{"csv"}})
 
-	grouped(t, c.told, true, c.eva)
+	inAGroup(t, c.told, true, c.eva)
 	eva.Get(address).AssertOK()
-	grouped(t, c.told, false, c.eva, c.ana) // one that says no is enough
+	inAGroup(t, c.told, false, c.eva, c.ana) // one that says no is enough
 
 	refused(t, eva.Get(address), http.StatusForbidden, code)
 	refused(t, eva.PostJSON(widgets+"/"+c.card+"/exports", csv), http.StatusForbidden, code)
@@ -394,7 +394,7 @@ func TestAFileInTheQueueObeysTheGroupOfWhenItRuns(t *testing.T) {
 	c := clerkWith(t, "model", nil)
 	queued := queuetest.New(c.client, queuetest.Only(exports.Write{}))
 	asked := c.ask(c.eva, map[string]any{"format": "csv"})
-	grouped(t, c.told, false, c.eva)
+	inAGroup(t, c.told, false, c.eva)
 	for _, job := range queued.Pushed[exports.Write]() {
 		c.client.Attempt(job.Job).AssertSucceeded()
 	}
