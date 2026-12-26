@@ -26,6 +26,7 @@ import {
   type WidgetSpec,
   type PivotAxisFieldSpec,
 } from '../types';
+import { writtenInPivot, writtenOf } from './steps';
 
 /** JSON stringify with recursively sorted object keys; undefined pruned. */
 export function stableStringify(value: unknown): string {
@@ -191,6 +192,7 @@ export function modelQuerySpecProjection(spec: ModelWidgetSpec): Record<string, 
     orderBy: query.orderBy.map((o) => ({ ref: o.ref, dir: o.dir })),
     limit: query.limit ?? null,
     calculations: query.calculations ?? [],
+    written: writtenOf(query) ?? null,
     params: paramProjection(spec.params),
     shape: blockShape(spec.display.type),
     comboRoles: comboRolesProjection(spec.display),
@@ -220,6 +222,7 @@ export function pivotQuerySpecProjection(spec: PivotWidgetSpec): Record<string, 
     values: pivot.values.map((v) => ({ metric: v.metric })),
     options: { ...PIVOT_OPTION_DEFAULTS, ...(pivot.options ?? {}) },
     calculations: pivot.calculations ?? [],
+    written: writtenInPivot(pivot) ?? null,
     style: serverStyleProjection(spec.display ?? {}),
     filters: (pivot.filters ?? []).map(filterProjection),
     params: paramProjection(spec.params),
