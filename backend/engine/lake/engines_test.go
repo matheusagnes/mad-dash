@@ -91,6 +91,12 @@ func TestThePagesOfTheOtherDatabases(t *testing.T) {
 			t.Errorf("%s:\n%s %v\n%s %v", name, c.got.query, c.got.args, c.want.query, c.want.args)
 		}
 	}
+	// The lake goes on with the name of before.
+	server.Columns[1].From = "moment"
+	if query, _ := server.Page(Range{Within: &Period{Column: "day", From: "2026-01-01", To: "2026-01-02"}}, nil, 10); query != "SELECT TOP (10) [code], [moment], [code], [moment], CAST([rv] AS bigint) FROM [a]]`t]"+
+		" WHERE [moment] >= CAST(CONVERT(datetime2, ?, 121) AS datetime) AND [moment] < CAST(CONVERT(datetime2, ?, 121) AS datetime) ORDER BY [a]]`t].[code], [a]]`t].[moment]" {
+		t.Errorf("a column with another name is read with %s", query)
+	}
 	house.Key = []string{"at"}
 	if query, _ := house.Rows([][]Mark{{since}}); query != "SELECT `at`, toValidUTF8(`kind`) FROM `a]\\`t` FINAL WHERE (`at` = CAST(? AS DateTime64(3, 'America/Sao_Paulo')))" {
 		t.Errorf("a key of the lake is looked for with %s", query)
