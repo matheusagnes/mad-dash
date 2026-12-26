@@ -292,7 +292,7 @@ describe('Python', () => {
     python = { installed: true, enabled: false };
     serve([]);
     open('/transforms/new');
-    await screen.findByLabelText('sql-editor');
+    await screen.findByRole('group', { name: 'Como ver a consulta' });
     expect(screen.queryByRole('radio', { name: 'Python' })).toBeNull();
   });
 
