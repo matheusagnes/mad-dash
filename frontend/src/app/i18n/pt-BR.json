@@ -1132,9 +1132,8 @@
     "executionReview": "Envios aguardando revisão de acesso. Edite, confira os destinatários e salve para retomar com seu acesso.",
     "subscriptions": {
       "button": "Assinaturas",
-      "title": "Assinaturas por e-mail",
-      "description": "Envie este dashboard por e-mail em uma programação.",
-      "tableOnlyNotice": "Os e-mails levam um resumo em tabela — gráficos não são enviados como imagem.",
+      "title": "Assinaturas",
+      "description": "Envie este dashboard por e-mail, Slack ou webhook em uma programação.",
       "empty": "Nenhuma assinatura ainda.",
       "new": "Nova assinatura",
       "editTitle": "Editar assinatura",
@@ -1147,7 +1146,27 @@
       "edit": "Editar assinatura {{schedule}}",
       "delete": "Excluir assinatura {{schedule}}",
       "enabledLabel": "Ativa",
-      "paused": "Agendamento pausado"
+      "paused": "Agendamento pausado",
+      "sending": "Envio pedido. O resultado aparece aqui em instantes.",
+      "sendNow": "Enviar agora",
+      "sendNowNamed": "Enviar agora a assinatura {{schedule}}",
+      "charts": "Mostrar os gráficos na mensagem",
+      "chartsHint": "No e-mail e no Slack. O que não é gráfico vai como tabela. Para o Slack, cada imagem fica 7 dias em um endereço secreto deste servidor.",
+      "onlyWithRows": "Não enviar quando estiver vazio",
+      "onlyWithRowsHint": "Se nenhum cartão tiver linhas, nada é enviado e o motivo fica registrado aqui.",
+      "subject": "Assunto do e-mail",
+      "subjectDefault": "Nome do dashboard",
+      "replyTo": "Responder para",
+      "replyToDefault": "Endereço de envio",
+      "filters": {
+        "title": "Filtros desta assinatura",
+        "hint": "Marque um filtro para dar a ele um valor só aqui. Um período como “últimos 30 dias” é contado a partir do dia de cada envio.",
+        "count_one": "{{count}} filtro próprio",
+        "count_other": "{{count}} filtros próprios",
+        "lost": "O dashboard não tem mais o filtro “{{key}}”. O envio fica parado até você tirar este valor.",
+        "remove": "Tirar",
+        "failed": "Não foi possível carregar os filtros do dashboard."
+      }
     },
     "alerts": {
       "button": "Alertas",
@@ -1207,7 +1226,10 @@
       "ageFuture": "A data mais recente está no futuro. Confira a coluna escolhida e seu fuso horário antes de testar novamente.",
       "resultTruncated": "O resultado foi truncado, e este número poderia sair errado. Use uma análise que faça o cálculo no banco de dados.",
       "sumUnavailable": "Os números desta métrica não podem ser somados, como médias e divisões. Escolha o primeiro valor, o maior ou o menor.",
-      "ageTruncated": "O resultado foi truncado e pode não conter a data mais recente. Use uma análise que retorne a data máxima entre os registros desejados e teste novamente."
+      "ageTruncated": "O resultado foi truncado e pode não conter a data mais recente. Use uma análise que retorne a data máxima entre os registros desejados e teste novamente.",
+      "anyRow": "Quando houver resultado",
+      "rowsAre": "Linhas {{condition}}",
+      "rowsHint": "Avisa pela quantidade de linhas do resultado. Com “maior que 0”, avisa quando houver qualquer resultado."
     },
     "schedule": {
       "kindLabel": "Frequência",
@@ -1220,10 +1242,12 @@
       "weeklyAt": "Toda {{day}} às {{hour}}",
       "monthlyAt": "Dia {{day}} de cada mês às {{hour}}",
       "kind": {
+        "hourly": "De hora em hora",
         "daily": "Diária",
         "weekly": "Semanal",
         "monthly": "Mensal"
-      }
+      },
+      "everyHour": "De hora em hora"
     },
     "weekday": {
       "0": "domingo",
@@ -1247,7 +1271,8 @@
       "min": "mínimo",
       "sum": "soma",
       "percent_change": "Variação percentual",
-      "age_hours": "Tempo desde a última data (horas)"
+      "age_hours": "Tempo desde a última data (horas)",
+      "rows": "número de linhas"
     },
     "recipients": {
       "label": "Destinatários",
@@ -1334,8 +1359,10 @@
         "unpublished": "O dashboard não está disponível com uma versão publicada. Publique uma versão antes do próximo envio.",
         "no_destination": "O agendamento está sem destinatários ou canais. Edite e salve pelo menos um destino.",
         "disabled_channels": "Um ou mais canais estão desativados. Ative os canais desejados ou remova-os do agendamento.",
-        "empty": "Nenhum cartão tinha resultado, e todos somem quando estão vazios. Não havia o que enviar."
-      }
+        "empty": "Nenhum cartão tinha resultado. Não havia o que enviar.",
+        "filters": "O dashboard não tem mais um filtro que esta assinatura usa. Para não mandar dados a mais, nada é enviado: edite a assinatura."
+      },
+      "pdfFailed": "O PDF não pôde ser feito desta vez. O resto foi enviado."
     }
   },
   "channels": {
@@ -1400,6 +1427,7 @@
     },
     "attachments": {
       "label": "Anexos",
+      "pdf": "PDF — o dashboard inteiro, como na tela",
       "csv": "CSV — um arquivo por widget",
       "xlsx": "XLSX — uma planilha com uma aba por widget",
       "hint": "Gerados no servidor e anexados só aos envios por e-mail. Se passarem do limite de tamanho, o e-mail chega com o link do dashboard no lugar do arquivo.",
@@ -1660,8 +1688,6 @@
       "description": "Peça a um editor para criar ou compartilhar uma análise com sua equipe."
     },
     "skipToContent": "Pular para o conteúdo",
-    "goalPeriod": "Período da meta: {{from}} a {{to}}",
-    "goalProgress": "{{value}} de {{target}} · {{percent}} da meta",
     "withheld": "Parte disto está escondida de você pelas regras de acesso aos dados, por isso não dá para editar. Fale com quem administra a organização."
   },
   "auth": {
@@ -3797,20 +3823,12 @@
     "exportFailed": "A exportação falhou. Tente de novo.",
     "pdf": {
       "button": "Exportar PDF",
-      "progress": "Gerando PDF… {{done}} de {{total}}",
+      "waiting": "PDF na fila…",
+      "progress": "Gerando PDF… {{done}} de {{total}} cartões",
       "cancel": "Cancelar",
       "cancelled": "Exportação cancelada.",
       "done": "PDF gerado.",
-      "failed": "Não foi possível gerar o PDF.",
-      "chartsFailed_one": "{{count}} gráfico não pôde ser desenhado — o PDF traz um aviso no lugar dele.",
-      "chartsFailed_other": "{{count}} gráficos não puderam ser desenhados — o PDF traz um aviso no lugar deles.",
-      "generatedAt": "Gerado em {{when}}",
-      "filters": "Filtros",
-      "noFilters": "Sem filtros aplicados",
-      "chartFailed": "Não foi possível desenhar este gráfico",
-      "noData": "Sem dados carregados",
-      "page": "Página {{page}} de {{total}}",
-      "moreRows": "+{{count}} linhas não exibidas"
+      "failed": "Não foi possível gerar o PDF."
     },
     "list": {
       "searchPlaceholder": "Buscar dashboards…",
@@ -4405,7 +4423,7 @@
     },
     "export": {
       "too_many": "Você já tem três arquivos sendo feitos. Espere um terminar ou cancele um.",
-      "too_large": "A tabela é grande demais para um PDF. Filtre as linhas, ou exporte em Excel ou CSV.",
+      "too_large": "É grande demais para um PDF. Use filtros, ou exporte as tabelas em Excel ou CSV.",
       "no_pdf": "Esta instalação não faz PDF: falta o programa Typst no servidor. Escolha outro formato, ou peça a quem cuida da instalação.",
       "outdated": "O que você pode ver mudou depois que este arquivo foi feito. Exporte de novo."
     },
@@ -5975,7 +5993,13 @@
     "downloadNamed": "Baixar {{name}}",
     "cancelNamed": "Cancelar {{name}}",
     "deleteNamed": "Excluir {{name}}",
-    "failed": "O arquivo não pôde ser feito. Tente de novo."
+    "failed": "O arquivo não pôde ser feito. Tente de novo.",
+    "cards": {
+      "running": "{{rows}} cartões até agora",
+      "runningOf": "{{rows}} de {{total}} cartões",
+      "ready_one": "Dashboard com {{rows}} cartão · disponível até {{until}}",
+      "ready_other": "Dashboard com {{rows}} cartões · disponível até {{until}}"
+    }
   },
   "history": {
     "open": "Histórico",

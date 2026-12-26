@@ -32,6 +32,12 @@ export const subscriptionsApi = {
       payload,
     ),
 
+  /** With everything as the schedule would. The answer comes before it is sent. */
+  send: (dashboardUlid: string, ulid: string) =>
+    api.post<DashboardSubscription>(
+      `/api/v1/dashboards/${dashboardUlid}/subscriptions/${ulid}/send`,
+    ),
+
   remove: (dashboardUlid: string, ulid: string) =>
     api.delete<null>(`/api/v1/dashboards/${dashboardUlid}/subscriptions/${ulid}`),
 };

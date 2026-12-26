@@ -49,6 +49,8 @@ var news = map[string][]string{
 	"datasets":               {"owner_id"},
 	"widgets":                {"owner_id"},
 	"personal_access_tokens": {"method", "only_in", "ended_in", "ip_address", "device"},
+
+	"dashboard_subscriptions": {"filters", "charts", "only_with_rows", "subject", "reply_to"},
 }
 
 func isNew(c column) bool {

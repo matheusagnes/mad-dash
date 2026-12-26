@@ -461,8 +461,6 @@ export function WidgetCell({
   ];
 
   return (
-    // data-widget is how a whole-dashboard export (PDF) finds THIS cell's
-    // chart node without the page having to hold a ref per cell.
     <div
       data-widget={item.widget}
       className="group relative flex h-full flex-col overflow-hidden rounded-lg border bg-card shadow-sm"

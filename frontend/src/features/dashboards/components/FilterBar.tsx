@@ -2,31 +2,25 @@
 // filters; M1 has no widget-param fallback yet — see lib/params.ts). Applying
 // a value only re-renders the widgets it reaches: WidgetCell keys its render
 // query on the resolved params, so untouched widgets keep their cache.
-// Controls per type: select with ≤3 options becomes a segmented control, and with
-// several choices a list of boxes;
-// text/number apply on Enter (or the button); boolean applies immediately; both
-// kinds of date use the one picker of the product. Options that come from the data
-// depend on the values of other filters (shared/filters).
+// The control of each type is in FilterControl.
 //
 // Below the `sm` breakpoint the bar is a SHEET: five filters wrapped across
 // four lines push the first card off a phone screen, so the bar collapses to
 // one row summarising how many filters are active and opens a bottom sheet
 // with the very same controls, stacked and thumb-sized.
-import { Search, SlidersHorizontal, X } from 'lucide-react';
+import { SlidersHorizontal, X } from 'lucide-react';
 import { Fragment, useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/cn';
-import { OrganizationPeriodPicker } from '@/features/settings/components/OrganizationPeriodPicker';
-import { ApplyFilters, ChoiceSelect } from '@/shared/filters/ChoiceSelect';
-import { type AskChoices, isSourced, namedOptions, valueIn } from '@/shared/filters/filters';
-import { ManyChoice } from '@/shared/filters/ManyChoice';
+import { ApplyFilters } from '@/shared/filters/ChoiceSelect';
+import type { AskChoices } from '@/shared/filters/filters';
 import { useFilterForm } from '@/shared/filters/useFilterForm';
 import { Button } from '@/shared/ui/button';
-import { Input } from '@/shared/ui/input';
 import { Sheet, SheetContent, SheetTitle } from '@/shared/ui/sheet';
 import { dashboardsApi } from '../api';
 import { useEditorStore } from '../editor-store';
-import type { DashboardFilterDef, DashboardFilterOption } from '../types';
+import type { DashboardFilterDef } from '../types';
+import { FilterControl } from './FilterControl';
 
 interface Props {
   dashUlid: string;
@@ -35,84 +29,8 @@ interface Props {
   manual?: boolean;
 }
 
-interface ControlProps {
-  def: DashboardFilterDef;
-  current: string;
-  onApply: (value: string) => void;
-}
-
-function Segmented({
-  def,
-  current,
-  onApply,
-  options,
-}: ControlProps & { options: DashboardFilterOption[] }) {
-  return (
-    <div
-      role="group"
-      aria-label={def.label}
-      className="flex overflow-hidden rounded-md border text-xs"
-    >
-      {options.map((o) => (
-        <button
-          key={o.value === '' ? '__all' : o.value}
-          type="button"
-          aria-pressed={current === o.value}
-          className={cn(
-            'border-l px-2.5 py-1 font-medium transition-colors first:border-l-0',
-            current === o.value
-              ? 'bg-primary text-primary-foreground'
-              : 'bg-card text-muted-foreground hover:bg-secondary hover:text-foreground',
-          )}
-          onClick={() => onApply(o.value)}
-        >
-          {o.label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-const SELECT =
-  'h-8 rounded-md border border-input bg-background px-2 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
-
-/** ≤3 options → segmented control, otherwise a native select (+ "All"). */
-function SelectControl({
-  def,
-  current,
-  onApply,
-  options,
-  none,
-}: ControlProps & { options: DashboardFilterOption[]; none: string }) {
-  if (options.length <= 3) {
-    return (
-      <Segmented
-        def={def}
-        current={current}
-        onApply={onApply}
-        options={[{ value: '', label: none }, ...options]}
-      />
-    );
-  }
-  return (
-    <select
-      aria-label={def.label}
-      className={SELECT}
-      value={current}
-      onChange={(e) => onApply(e.target.value)}
-    >
-      <option value="">{none}</option>
-      {options.map((o) => (
-        <option key={o.value} value={o.value}>
-          {o.label}
-        </option>
-      ))}
-    </select>
-  );
-}
-
 export function FilterBar({ dashUlid, defs, manual = false }: Props) {
-  const { t, i18n } = useTranslation('dash');
+  const { t } = useTranslation('dash');
   const filterValues = useEditorStore((s) => s.filterValues);
   const setFilters = useEditorStore((s) => s.setFilters);
   const clearFilters = useEditorStore((s) => s.clearFilters);
@@ -123,121 +41,25 @@ export function FilterBar({ dashUlid, defs, manual = false }: Props) {
   );
   const form = useFilterForm({ defs, values: filterValues, manual, ask, onApply: setFilters });
 
-  // Local draft for typed inputs — only applied on Enter/button.
-  const [draft, setDraft] = useState<Record<string, string>>({});
+  /** Changes when everything is cleared, so that what was typed and not applied goes too. */
+  const [round, setRound] = useState(0);
   const [sheetOpen, setSheetOpen] = useState(false);
 
   if (defs.length === 0) return null;
 
-  const valueOf = (def: DashboardFilterDef) => valueIn(form.values, def);
   const dirty = Object.keys(form.values).length > 0;
-
-  const apply = (key: string, value: string) => {
-    setDraft((d) => {
-      if (!(key in d)) return d;
-      const rest = { ...d };
-      delete rest[key];
-      return rest;
-    });
-    form.change(key, value);
-  };
-
-  const renderDef = (def: DashboardFilterDef) => {
-    switch (def.type) {
-      case 'select':
-      case 'period': {
-        const onApply = (value: string) => apply(def.key, value);
-        if (isSourced(def)) {
-          return (
-            <ChoiceSelect
-              def={def}
-              values={form.values}
-              ask={ask}
-              onChange={onApply}
-              selectClass={SELECT}
-              inputClass={cn(SELECT, 'w-40')}
-            />
-          );
-        }
-        if (def.multiple) {
-          return (
-            <ManyChoice
-              def={def}
-              value={valueOf(def)}
-              options={namedOptions(def, i18n)}
-              onChange={onApply}
-            />
-          );
-        }
-        return (
-          <SelectControl
-            def={def}
-            current={valueOf(def)}
-            onApply={onApply}
-            options={namedOptions(def, i18n)}
-            none={t(def.type === 'period' ? 'filters:asSaved' : 'filterbar.all')}
-          />
-        );
-      }
-      case 'boolean':
-        return (
-          <Segmented
-            def={def}
-            current={valueOf(def)}
-            onApply={(value) => apply(def.key, value)}
-            options={[
-              { value: '', label: t('filterbar.all') },
-              { value: '1', label: t('filterbar.yes') },
-              { value: '0', label: t('filterbar.no') },
-            ]}
-          />
-        );
-      case 'date':
-      case 'date_range':
-        return (
-          <OrganizationPeriodPicker
-            label={def.label}
-            value={valueOf(def)}
-            onChange={(value) => apply(def.key, value)}
-            single={def.type === 'date'}
-          />
-        );
-      default: {
-        // text | number — draft locally, apply on Enter or the button.
-        const value = draft[def.key] ?? valueOf(def);
-        return (
-          <div className="flex items-center gap-1">
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                type={def.type === 'number' ? 'number' : 'text'}
-                aria-label={def.label}
-                placeholder={def.label || t('filterbar.searchPlaceholder')}
-                className="h-8 w-40 pl-7 text-xs"
-                value={value}
-                onChange={(e) => setDraft((d) => ({ ...d, [def.key]: e.target.value }))}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') apply(def.key, draft[def.key] ?? '');
-                }}
-              />
-            </div>
-            <button
-              type="button"
-              className="grid h-8 w-8 place-items-center rounded-md border text-muted-foreground hover:bg-secondary hover:text-foreground"
-              title={t('filterbar.apply')}
-              aria-label={t('filterbar.applyIn', { label: def.label })}
-              onClick={() => apply(def.key, draft[def.key] ?? '')}
-            >
-              <Search className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        );
-      }
-    }
-  };
+  const renderDef = (def: DashboardFilterDef) => (
+    <FilterControl
+      key={round}
+      def={def}
+      values={form.values}
+      ask={ask}
+      onChange={(value) => form.change(def.key, value)}
+    />
+  );
 
   const clearAll = () => {
-    setDraft({});
+    setRound(round + 1);
     form.undo();
     clearFilters();
   };

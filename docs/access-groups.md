@@ -64,7 +64,7 @@ are above it. Deleting that group lifts it.
 Without it a person does not get, in the studio or in the API:
 
 - the file with every row of a table, also when it was asked for before, or is already made;
-- the CSV, the spreadsheet, the image and the PDF that the browser makes of what is on the screen;
+- the CSV, the spreadsheet and the image that the browser makes of what is on the screen;
 - the files attached to a subscription of theirs, which then goes without them;
 - a public link or an embed token that lets visitors download.
 
@@ -72,7 +72,7 @@ They still see the numbers on the screen, and could copy them from there. To kee
 number, hide the column: see [data access rules](studio-row-security.md).
 
 For the files that the browser makes, the studio asks first: `POST /api/v1/downloads` with `format`
-(`csv`, `xlsx`, `png` or `pdf`) and the `widget`, the `dashboard` or both. The answer is `204`, and a
+(`csv`, `xlsx` or `png`) and the `widget`, the `dashboard` or both. The answer is `204`, and a
 line in the [audit trail](audit.md), or `403` with `download.forbidden`.
 
 A group may also say how many questions the [assistant](assistant.md#what-an-administrator-decides)

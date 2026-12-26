@@ -16,7 +16,7 @@ import {
 } from '@/shared/ui/dialog';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { toast } from '@/shared/ui/sonner';
-import { EXPORT_FORMATS, exportsApi, isUnfinished, type TableExport } from '../api';
+import { EXPORT_FORMATS, exportsApi, isUnfinished, type ExportedFile } from '../api';
 import { useCreateExport, useDeleteExport, useExports } from '../queries';
 
 interface Props {
@@ -169,7 +169,7 @@ function Choice({
   );
 }
 
-function File({ file }: { file: TableExport }) {
+function File({ file }: { file: ExportedFile }) {
   const { t, i18n } = useTranslation('exports');
   const [saving, setSaving] = useState(false);
   const remove = useDeleteExport();
@@ -189,6 +189,8 @@ function File({ file }: { file: TableExport }) {
     }
   };
 
+  // A dashboard is counted by its cards.
+  const said = (key: string) => (file.dashboardUlid ? `cards.${key}` : key);
   const told = () => {
     if (file.status === 'waiting') return t('waiting');
     if (file.status === 'failed') {
@@ -196,10 +198,10 @@ function File({ file }: { file: TableExport }) {
     }
     if (file.status === 'running') {
       return file.total === null
-        ? t('running', { rows: number(file.rows) })
-        : t('runningOf', { rows: number(file.rows), total: number(file.total) });
+        ? t(said('running'), { rows: number(file.rows) })
+        : t(said('runningOf'), { rows: number(file.rows), total: number(file.total) });
     }
-    return t('ready', {
+    return t(said('ready'), {
       count: file.rows,
       rows: number(file.rows),
       until: new Date(file.expiresAt).toLocaleString(i18n.language, {

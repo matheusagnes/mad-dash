@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/access"
+	"app/deliveries"
 	"app/handlers/agents"
 	"app/handlers/appearance"
 	"app/handlers/oauth"
@@ -44,6 +45,9 @@ func visitors(route *routing.Router) {
 		visitor.Get("/widgets/{ulid}/summary", outside.Summary).Name("widgets.summary")
 		visitor.Get("/dashboards/{dashboard}/pictures/{picture}", outside.Picture).Name("pictures.show")
 		visitor.Post("/downloads", outside.Download).Name("downloads.store")
+		visitor.Middleware(access.ThrottleFiles{}).Post("/exports", outside.StoreFile).Name("exports.store")
+		visitor.Get("/exports/{ulid}", outside.ShowFile).Name("exports.show")
+		visitor.Get("/exports/{ulid}/file", outside.File).Name("exports.file")
 	})
 	// The page to sign in shows these, so they need no channel.
 	channel.Middleware(access.ThrottleBrand{}).Get(models.BrandFiles+"{ulid}", appearance.ShowBrandFile).Name("public.brand")
@@ -56,10 +60,15 @@ func visitors(route *routing.Router) {
 			route.Get("/dashboards/{token}/filters/{key}/options", outside.Options).Name("filters.options")
 			route.Get("/dashboards/{token}/widgets/{ulid}/render", outside.Render).Name("widgets.render")
 			route.Get("/dashboards/{token}/widgets/{ulid}/summary", outside.Summary).Name("widgets.summary")
+			route.Middleware(access.ThrottleFiles{}).Post("/dashboards/{token}/exports", outside.StoreFile).Name("exports.store")
+			route.Get("/dashboards/{token}/exports/{ulid}", outside.ShowFile).Name("exports.show")
+			route.Get("/dashboards/{token}/exports/{ulid}/file", outside.File).Name("exports.file")
 			route.Get("/dashboards/{token}/pictures/{picture}", outside.Picture).Name("pictures.show")
 			route.Post("/dashboards/{token}/visits", outside.Visited).Name("visits.store")
 			route.Post("/dashboards/{token}/downloads", outside.Download).Name("downloads.store")
 		})
+	// Slack comes for the charts of a message, without an account or a link.
+	channel.Get(deliveries.PicturesPath+"{token}", outside.Chart).Name("charts.show")
 }
 
 // programs come in through MCP, with a token that the first addresses give.
