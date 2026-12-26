@@ -18,7 +18,7 @@ import { Sparkles, WandSparkles } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useCurrentRole } from '@/features/organizations/queries';
 import { cn } from '@/lib/cn';
-import { ApiError, errorKey } from '@/lib/http';
+import { errorText } from '@/lib/error-text';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
@@ -371,7 +371,6 @@ function Draft({
   onAccept: (text: string) => void;
 }) {
   const { t } = useTranslation('formulas');
-  const { t: tErrors } = useTranslation('errors');
   const { role } = useCurrentRole();
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -433,9 +432,7 @@ function Draft({
       <p className="text-xs text-muted-foreground">{t('draft.sent')}</p>
       {draft.isError && (
         <p role="alert" className="text-xs text-destructive">
-          {draft.error instanceof ApiError
-            ? tErrors(errorKey(draft.error), { defaultValue: draft.error.message })
-            : tErrors('http.unexpected')}
+          {errorText(draft.error)}
         </p>
       )}
       {draft.data && (
