@@ -369,7 +369,7 @@ func (w *work) readBoard(ctx context.Context, it item, now *board) (*board, erro
 	if next.theme != "" && w.themes.stored[next.theme] == nil && !w.has(Themes, next.theme) {
 		return nil, unknown("theme", next.theme)
 	}
-	next.timelines, next.Timelines = nil, nil
+	next.timelines, next.Timelines, next.broken = nil, nil, nil
 	if chosen, _ := data.Get("timelines"); chosen != nil {
 		next.timelines = append([]string{}, data.Strings("timelines")...)
 		ulids := []string{}
