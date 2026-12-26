@@ -11,6 +11,7 @@ import { initReactI18next } from 'react-i18next';
 import { setBlockLocale } from '@/shared/blocks/format';
 import { setEventMarkerStrings } from '@/shared/blocks/annotations';
 import { addPeriodTexts } from '@/shared/period/texts';
+import { addTableTexts } from '@/shared/table/texts';
 import en from './en.json';
 import es from './es.json';
 import ptBR from './pt-BR.json';
@@ -124,6 +125,7 @@ void i18n
     },
   });
 addPeriodTexts(i18n);
+addTableTexts(i18n);
 
 /*
  * Block renderers format numbers through their own module-level locale:

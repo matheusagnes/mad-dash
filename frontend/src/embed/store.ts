@@ -12,6 +12,7 @@
 import { create } from 'zustand';
 import type { HostInit } from '@/shared/bridge/protocol';
 import type { OutboundInput } from '@/shared/bridge/protocol';
+import { type ColumnSummary, isPart, type Reading, turned, wholeOf } from '@/shared/table/reading';
 import type { Block, ThemeConfig } from '@/shared/blocks/types';
 import { EmbedApi, EmbedApiError } from './api';
 import { widgetItems } from './lib/layout';
@@ -35,6 +36,8 @@ export interface CellState {
   error?: string;
   /** Render identity — stableParamsKey of the params used for this render. */
   paramsKey: string;
+  /** How this visitor reads it, when it is a table. */
+  reading?: Reading;
 }
 
 interface EmbedState {
@@ -55,6 +58,11 @@ interface EmbedState {
   applyToken(token: string): void;
   loadDashboard(): Promise<void>;
   renderCell(widgetUlid: string): Promise<void>;
+  /** Sort, filter or turn the page of a table. */
+  readTable(widgetUlid: string, reading: Reading): void;
+  summarize(widgetUlid: string, column: string): Promise<ColumnSummary>;
+  /** The table with as many rows as a file made here may have. */
+  wholeBlock(widgetUlid: string): Promise<Block | undefined>;
   applyFilter(key: string, value: string): void;
   clearFilters(): void;
   openFullscreen(widgetUlid: string): void;
@@ -90,6 +98,19 @@ export const useEmbedStore = create<EmbedState>((set, get) => {
     const expired = isApi && e.status === 401;
     set({ status: expired ? 'expired' : 'error', error: { code, message } });
     emit({ type: 'embed:error', code: expired ? 'token.expired' : code, message });
+  }
+
+  /** What a cell asks for now. Other filters give another table, seen from its first page. */
+  function askFor(widgetUlid: string) {
+    const { dashboard, filterValues, cells } = get();
+    const item = dashboard && widgetItems(dashboard.layout).find((c) => c.widget === widgetUlid);
+    if (!item) return null;
+    const params = paramsForWidget(dashboard.filters, filterValues, item);
+    const filters = dashboardFiltersForWidget(dashboard.filters, filterValues, item);
+    const key = renderParamsKey(params, filters);
+    const { reading, paramsKey } = cells[widgetUlid] ?? {};
+    const isPast = reading?.page !== undefined && paramsKey !== key;
+    return { params, filters, key, reading: isPast ? turned(reading, 1) : reading };
   }
 
   /** Re-render exactly the cells whose resolved params changed. */
@@ -198,32 +219,60 @@ export const useEmbedStore = create<EmbedState>((set, get) => {
 
     async renderCell(widgetUlid) {
       const epoch = sessionEpoch;
-      const { dashboard, filterValues } = get();
-      if (!api || !dashboard) return;
-      const item = widgetItems(dashboard.layout).find((c) => c.widget === widgetUlid);
-      if (!item) return;
-      const params = paramsForWidget(dashboard.filters, filterValues, item);
-      const filters = dashboardFiltersForWidget(dashboard.filters, filterValues, item);
-      const key = renderParamsKey(params, filters);
+      const asked = askFor(widgetUlid);
+      if (!api || !asked) return;
+      const { params, filters, reading, key } = asked;
+      const isStale = () => {
+        const cell = get().cells[widgetUlid];
+        return cell?.paramsKey !== key || cell.reading !== reading;
+      };
       const patch = (cell: Partial<CellState>) =>
         set((s) => ({
-          cells: { ...s.cells, [widgetUlid]: { ...s.cells[widgetUlid], ...cell, paramsKey: key } },
+          cells: {
+            ...s.cells,
+            [widgetUlid]: { ...s.cells[widgetUlid], ...cell, paramsKey: key, reading },
+          },
         }));
       patch({ status: 'loading', error: undefined });
       try {
-        const res = await (Object.keys(filters).length
-          ? api.renderWidget(widgetUlid, params, filters)
-          : api.renderWidget(widgetUlid, params));
-        if (epoch !== sessionEpoch || get().cells[widgetUlid]?.paramsKey !== key) return; // stale response
+        const res = await api.renderWidget(widgetUlid, params, filters, reading);
+        if (epoch !== sessionEpoch || isStale()) return;
         patch({ status: 'ready', block: res.block, name: res.widget.name, meta: res.meta });
       } catch (e) {
-        if (epoch !== sessionEpoch || get().cells[widgetUlid]?.paramsKey !== key) return;
+        if (epoch !== sessionEpoch || isStale()) return;
         if (e instanceof EmbedApiError && e.status === 401) {
           fail(e);
           return;
         }
         patch({ status: 'error', error: e instanceof Error ? e.message : 'Render failed' });
+        // A way of reading that was refused would be refused again.
+        if (reading && e instanceof EmbedApiError && e.status === 422) {
+          set((s) => ({
+            cells: { ...s.cells, [widgetUlid]: { ...s.cells[widgetUlid], reading: undefined } },
+          }));
+        }
       }
+    },
+
+    readTable(widgetUlid, reading) {
+      set((s) => ({
+        cells: { ...s.cells, [widgetUlid]: { ...s.cells[widgetUlid], reading } },
+      }));
+      void get().renderCell(widgetUlid);
+    },
+
+    async summarize(widgetUlid, column) {
+      const asked = askFor(widgetUlid);
+      if (!api || !asked) throw new Error('There is no table to sum up');
+      return api.summarize(widgetUlid, column, asked.params, asked.filters, asked.reading ?? {});
+    },
+
+    async wholeBlock(widgetUlid) {
+      const { block, meta } = get().cells[widgetUlid] ?? {};
+      const asked = askFor(widgetUlid);
+      if (!api || !asked || !isPart(meta?.table)) return block;
+      const { params, filters, reading } = asked;
+      return (await api.renderWidget(widgetUlid, params, filters, wholeOf(reading ?? {}))).block;
     },
 
     applyFilter(key, value) {

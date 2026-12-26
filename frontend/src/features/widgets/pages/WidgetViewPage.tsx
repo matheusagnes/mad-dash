@@ -4,7 +4,7 @@ import { Link, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { RefreshCw } from 'lucide-react';
 import { useCurrentRole } from '@/features/organizations/queries';
-import { useWidgetRender } from '@/features/dashboards/queries';
+import { useReadableWidget } from '@/features/dashboards/lib/reader';
 import { stableParamsKey } from '@/features/dashboards/lib/params';
 import { BlockRenderer } from '@/shared/blocks/BlockRenderer';
 import { blockToRows } from '@/shared/blocks/blockToRows';
@@ -40,7 +40,11 @@ function AnalysisReader({ widget }: { widget: Widget }) {
   const { role } = useCurrentRole();
   const [values, setValues] = useState<Record<string, string>>({});
   const [params, setParams] = useState<Record<string, string>>({});
-  const query = useWidgetRender(widget.ulid, params, stableParamsKey(params));
+  const { query, table, retry } = useReadableWidget({
+    widget: widget.ulid,
+    params,
+    paramsKey: stableParamsKey(params),
+  });
   const rows = query.data ? blockToRows(query.data.block) : null;
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-5">
@@ -57,11 +61,7 @@ function AnalysisReader({ widget }: { widget: Widget }) {
           )}
         </div>
         <div className="flex gap-2">
-          <Button
-            variant="outline"
-            disabled={query.isFetching}
-            onClick={() => void query.refetch()}
-          >
+          <Button variant="outline" disabled={query.isFetching} onClick={retry}>
             <RefreshCw aria-hidden className="h-4 w-4" />
             {t('reader.refresh')}
           </Button>
@@ -116,7 +116,7 @@ function AnalysisReader({ widget }: { widget: Widget }) {
             aria-label={t('tabs.viz')}
             className="min-h-80 overflow-hidden rounded-xl border bg-card p-4"
           >
-            <BlockRenderer block={query.data.block} />
+            <BlockRenderer block={query.data.block} table={table} />
           </section>
           {rows && (
             <details className="rounded-xl border bg-card p-4">

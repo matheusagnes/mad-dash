@@ -8,6 +8,7 @@
 // embed-specific `locked` flag on filter defs is new — locked filters come
 // from the token's `params` claim or absence from `allow`, enforced server-side; the UI merely
 // shows them read-only.
+import type { TableMeta } from '@/shared/table/reading';
 import type { CardStyle } from '@/shared/blocks/card-style';
 import type { Block } from '@/shared/blocks/types';
 
@@ -136,6 +137,8 @@ export interface EmbedRenderColumn {
 export interface EmbedRenderMeta {
   rowCount?: number;
   truncated?: boolean;
+  /** The page of a table, and what may be asked of its columns. */
+  table?: TableMeta;
   execMs?: number;
   [key: string]: unknown;
 }

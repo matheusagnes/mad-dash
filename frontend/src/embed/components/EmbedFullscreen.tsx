@@ -5,6 +5,7 @@ import { ResultFullscreen } from '@/shared/layout/ResultFullscreen';
 import { downloadCsv } from '@/shared/export/csv';
 import { exportFileName } from '@/shared/export/filename';
 import { downloadXlsx } from '@/shared/export/xlsx';
+import { useTableReader } from '../lib/reader';
 import { useEmbedStore } from '../store';
 import { EIcon } from './icons';
 
@@ -24,6 +25,8 @@ export function EmbedFullscreen({ widgetUlid }: { widgetUlid: string }) {
   const dashboardName = useEmbedStore((s) => s.dashboard?.name ?? '');
   const renderCell = useEmbedStore((s) => s.renderCell);
   const close = useEmbedStore((s) => s.closeFullscreen);
+  const table = useTableReader(widgetUlid);
+  const wholeBlock = useEmbedStore((s) => s.wholeBlock);
   return (
     <ResultFullscreen
       key={widgetUlid}
@@ -32,6 +35,8 @@ export function EmbedFullscreen({ widgetUlid }: { widgetUlid: string }) {
       dashboardName={dashboardName}
       refresh={() => void renderCell(widgetUlid)}
       close={close}
+      table={table}
+      whole={() => wholeBlock(widgetUlid)}
       icons={{
         refresh: <EIcon name="refresh" />,
         close: <EIcon name="close" />,

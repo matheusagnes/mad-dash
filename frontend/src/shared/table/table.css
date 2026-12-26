@@ -1,0 +1,209 @@
+/* What a table has when it is read by pages, on the tokens that the studio, the
+ * iframe and the public page have in common (see period.css). */
+.tbl-busy .tbl {
+  opacity: 0.6;
+}
+.tblh {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.tblh button {
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+.tblh-sort {
+  padding: 2px 0;
+}
+.tblh-sort:hover {
+  color: var(--ink);
+}
+.tblh .tblh-menu {
+  display: inline-flex;
+  width: 20px;
+  height: 20px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+.tblh .tblh-menu:hover,
+.tblh .tblh-on {
+  background: var(--line);
+  color: var(--ink);
+}
+.tblh svg,
+.tbl-foot svg {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tbl-foot {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 4px 8px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font: 11.5px/1.4 var(--font-sans);
+}
+.tbl-foot-end {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+.tbl-foot-btn {
+  display: inline-flex;
+  min-width: 28px;
+  min-height: 28px;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.tbl-foot-btn:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+.tbl-foot-btn:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.tblm {
+  position: fixed;
+  inset: auto;
+  z-index: 60; /* only for a browser without a top layer */
+  box-sizing: border-box;
+  width: min(280px, calc(100vw - 16px));
+  margin: 0;
+  padding: 12px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  color: var(--ink);
+  font: 12px/1.4 var(--font-sans);
+  text-align: left;
+}
+.dark .tblm,
+[data-theme='dark'] .tblm {
+  color-scheme: dark;
+}
+[data-theme='light'] .tblm {
+  color-scheme: light;
+}
+.tblm-sort,
+.tblm-actions {
+  display: flex;
+  gap: 6px;
+}
+.tblm-sort .tblm-btn {
+  flex: 1;
+}
+.tblm-actions {
+  justify-content: flex-end;
+}
+.tblm-btn {
+  min-height: 28px;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.tblm-btn:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+.tblm-btn[aria-pressed='true'],
+.tblm-main {
+  border-color: var(--ink);
+  font-weight: 600;
+}
+.tblm-btn:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+.tblm-form,
+.tblm-sum {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.tblm-label {
+  color: var(--muted);
+  font-weight: 600;
+}
+.tblm-input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+.tblm-sum p,
+.tblm-sum dl {
+  margin: 0;
+}
+.tblm-sum dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 0;
+}
+.tblm-sum dt {
+  color: var(--muted);
+}
+.tblm-sum dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.tblh button:focus-visible,
+.tbl-foot-btn:focus-visible,
+.tblm-btn:focus-visible,
+.tblm-input:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+
+@media (hover: none) {
+  .tblh .tblh-menu,
+  .tblh-sort {
+    min-width: 32px;
+    min-height: 36px;
+  }
+  .tbl-foot-btn,
+  .tblm-btn,
+  .tblm-input {
+    min-height: 40px;
+    min-width: 40px;
+  }
+}

@@ -517,6 +517,7 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
         subtotalRows: arr(raw.subtotalRows)
           .filter(isObj)
           .map((row) => ({ group: str(row.group) ?? '', values: numbersByKey(row.values) ?? {} })),
+        sums: numbersByKey(raw.sums),
         // Block-level drill keys aligned with rows (a per-row `k` would
         // collide with a result column named "k").
         k: drillKeyList(raw.k, rows.length),

@@ -33,8 +33,8 @@ import {
 import { Skeleton } from '@/shared/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs';
 import { useEditorStore } from '../editor-store';
+import { useDashboardWidget } from '../lib/reader';
 import { paramsForWidget, dashboardFiltersForWidget, renderParamsKey } from '../lib/params';
-import { useWidgetRender } from '../queries';
 import { xlsxSheetName } from '../lib/export';
 import type { DashboardFilterDef, LayoutItem } from '../types';
 
@@ -70,14 +70,13 @@ export function FullscreenWidget({
 
   const dashboardFilters = dashboardFiltersForWidget(filterDefs, filterValues, item);
   const params = paramsForWidget(filterDefs, filterValues, item);
-  const query = useWidgetRender(
-    item.widget,
+  const { query, table, retry } = useDashboardWidget({
+    widget: item.widget,
     params,
-    renderParamsKey(params, dashboardFilters),
+    paramsKey: renderParamsKey(params, dashboardFilters),
     dashUlid,
-    undefined,
-    dashboardFilters,
-  );
+    filters: dashboardFilters,
+  });
   const title = query.data?.widget.name || t('widget.expand');
   const block = query.data?.block ?? null;
   const data = block ? blockToRows(block) : null;
@@ -152,7 +151,7 @@ export function FullscreenWidget({
               size="sm"
               className="min-h-11"
               disabled={query.isFetching}
-              onClick={() => void query.refetch()}
+              onClick={retry}
             >
               <RefreshCw
                 aria-hidden
@@ -273,7 +272,7 @@ export function FullscreenWidget({
                     <Skeleton className="min-h-24 flex-1" />
                   </div>
                 )}
-                {canRead && block && <BlockRenderer block={block} />}
+                {canRead && block && <BlockRenderer block={block} table={table} />}
               </div>
             </TabsContent>
             <TabsContent

@@ -4,11 +4,11 @@
  * (`2026-01-01..2026-01-31`) or, with `single`, one day.
  *
  * It is drawn by the studio, the iframe and the public page, so it has classes
- * of its own (period.css) and no Tailwind. The panel uses the top layer of the
- * browser: a dialog or a scrolling bar around it would cut it otherwise.
+ * of its own (period.css) and no Tailwind.
  */
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useAnchoredPopover, useDismiss } from '../layout/useAnchoredPopover';
 import { sayDates, sayingIn, sayValue } from './describe';
 import {
   MOST,
@@ -68,33 +68,7 @@ export function PeriodPicker({
   const trigger = useRef<HTMLButtonElement>(null);
   const today = todayIn(zone);
 
-  const close = (refocus: boolean) => {
-    setOpen(false);
-    if (refocus) trigger.current?.focus();
-  };
-
-  useEffect(() => {
-    if (!open) return;
-    const outside = (event: Event) => {
-      if (!root.current?.contains(event.target as Node)) setOpen(false);
-    };
-    // On window, before a dialog around it hears the key and closes too.
-    const escape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      event.preventDefault();
-      event.stopPropagation();
-      setOpen(false);
-      trigger.current?.focus();
-    };
-    window.addEventListener('pointerdown', outside, true);
-    window.addEventListener('focusin', outside);
-    window.addEventListener('keydown', escape, true);
-    return () => {
-      window.removeEventListener('pointerdown', outside, true);
-      window.removeEventListener('focusin', outside);
-      window.removeEventListener('keydown', escape, true);
-    };
-  }, [open]);
+  useDismiss(open, root, trigger, () => setOpen(false));
 
   const shown = single
     ? sayValue(value, today, i18n.language, say)
@@ -127,7 +101,8 @@ export function PeriodPicker({
           today={today}
           trigger={trigger}
           onPick={(next) => {
-            close(true);
+            setOpen(false);
+            trigger.current?.focus();
             if (next !== value) onChange(next);
           }}
         />
@@ -154,39 +129,13 @@ function Panel({
   const { i18n } = useTranslation('period');
   const say = sayingIn(i18n);
   const id = useId();
-  const panel = useRef<HTMLDivElement>(null);
+  const panel = useAnchoredPopover(trigger);
   const [draft, setDraft] = useState(value);
   const written = parsePeriod(value);
   const [moving, setMoving] = useState<Period>(() => {
     if (single) return written?.name === 'today' && written.ago > 0 ? written : DAYS_AGO;
     return written && (written.name === 'last' || written.name === 'next') ? written : MOVING;
   });
-
-  useLayoutEffect(() => {
-    const element = panel.current;
-    if (!element) return;
-    element.showPopover?.();
-    const place = () => {
-      const at = trigger.current?.getBoundingClientRect();
-      if (!at) return;
-      const below = window.innerHeight - at.bottom - 12;
-      const above = at.top - 12;
-      const under = below >= Math.min(element.scrollHeight, above);
-      element.style.maxHeight = `${Math.max(under ? below : above, 120)}px`;
-      element.style.top = under ? `${at.bottom + 4}px` : 'auto';
-      element.style.bottom = under ? 'auto' : `${window.innerHeight - at.top + 4}px`;
-      const most = window.innerWidth - element.offsetWidth - 8;
-      element.style.left = `${Math.max(8, Math.min(at.left, most))}px`;
-    };
-    place();
-    element.querySelector('button')?.focus();
-    window.addEventListener('resize', place);
-    window.addEventListener('scroll', place, true);
-    return () => {
-      window.removeEventListener('resize', place);
-      window.removeEventListener('scroll', place, true);
-    };
-  }, [trigger]);
 
   const move = (change: Partial<Period>) => {
     const next = { ...moving, ...change };

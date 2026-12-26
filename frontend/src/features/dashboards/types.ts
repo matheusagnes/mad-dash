@@ -1,3 +1,4 @@
+import type { TableMeta } from '@/shared/table/reading';
 import type { ResourcePermissions } from '@/features/access/permissions';
 // Dashboard feature types — mirrors the backend contract:
 //   Dashboard model  → backend/handlers/dashboards
@@ -324,6 +325,8 @@ export interface RenderColumn {
 export interface WidgetRenderMeta {
   rowCount?: number;
   truncated?: boolean;
+  /** The page of a table, and what may be asked of its columns. */
+  table?: TableMeta;
   execMs?: number;
   /**
    * Present only when the render was answered from a MATERIALIZED dataset:

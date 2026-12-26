@@ -3250,6 +3250,7 @@
       "description": "Versões publicadas e embeds deixarão de funcionar."
     },
     "exportEmpty": "Nenhum widget carregado para exportar.",
+    "exportFailed": "A exportação falhou. Tente de novo.",
     "pdf": {
       "button": "Exportar PDF",
       "progress": "Gerando PDF… {{done}} de {{total}}",

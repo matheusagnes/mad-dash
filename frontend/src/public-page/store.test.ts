@@ -118,7 +118,12 @@ describe('filters', () => {
     // w2 ignores `region` (binding target 'ignore'), so its params key is
     // unchanged and it must NOT be re-queried.
     expect(api.renderWidget).toHaveBeenCalledTimes(1);
-    expect(api.renderWidget).toHaveBeenCalledWith('w1', { region: 'sul' }, { region: 'sul' });
+    expect(api.renderWidget).toHaveBeenCalledWith(
+      'w1',
+      { region: 'sul' },
+      { region: 'sul' },
+      undefined,
+    );
   });
 
   it('ignores a key the published snapshot does not declare', async () => {
@@ -214,13 +219,62 @@ it('sends field selections separately, rerenders only bound cells and clears a d
   usePublicStore.setState({ token: TOKEN });
   await usePublicStore.getState().loadDashboard();
   await vi.waitFor(() => expect(usePublicStore.getState().cells.w1.status).toBe('ready'));
-  expect(api.renderWidget).toHaveBeenCalledWith('w1', {}, { region: 'BR' });
+  expect(api.renderWidget).toHaveBeenCalledWith('w1', {}, { region: 'BR' }, undefined);
   api.renderWidget.mockClear();
   usePublicStore.getState().applyFilter('region', 'JP');
-  await vi.waitFor(() => expect(api.renderWidget).toHaveBeenCalledWith('w1', {}, { region: 'JP' }));
+  await vi.waitFor(() =>
+    expect(api.renderWidget).toHaveBeenCalledWith('w1', {}, { region: 'JP' }, undefined),
+  );
   expect(api.renderWidget).toHaveBeenCalledTimes(1);
   api.renderWidget.mockClear();
   usePublicStore.getState().applyFilter('region', '');
-  await vi.waitFor(() => expect(api.renderWidget).toHaveBeenCalledWith('w1', {}, { region: '' }));
+  await vi.waitFor(() =>
+    expect(api.renderWidget).toHaveBeenCalledWith('w1', {}, { region: '' }, undefined),
+  );
   expect(usePublicStore.getState().filterValues.region).toBe('');
+});
+
+it('reads a table by pages, and starts again when the filters change', async () => {
+  const api = {
+    ...fakeApi(),
+    summarize: vi.fn().mockResolvedValue({ rows: 3 }),
+  };
+  const table = { page: 1, size: 100, more: true, rows: null, columns: [] };
+  const sort = { column: 'a', dir: 'desc' as const };
+  api.renderWidget.mockImplementation((ulid: string) =>
+    Promise.resolve({
+      widget: { ulid, name: ulid, kind: 'sql' },
+      block: { type: 'table', columns: [], rows: [] },
+      columns: [],
+      meta: { table },
+    }),
+  );
+  install(api);
+  await usePublicStore.getState().loadDashboard();
+  usePublicStore.getState().readTable('w1', { page: 4, sort });
+  await vi.waitFor(() => expect(usePublicStore.getState().cells.w1.status).toBe('ready'));
+  const { filterValues } = usePublicStore.getState();
+  const params = api.renderWidget.mock.lastCall![1];
+  expect(api.renderWidget).toHaveBeenLastCalledWith('w1', params, expect.anything(), {
+    page: 4,
+    sort,
+  });
+  await usePublicStore.getState().summarize('w1', 'a');
+  expect(api.summarize).toHaveBeenCalledWith('w1', 'a', params, expect.anything(), {
+    page: 4,
+    sort,
+  });
+  await usePublicStore.getState().wholeBlock('w1');
+  expect(api.renderWidget.mock.lastCall![3]).toEqual({ size: 1000, sort });
+
+  expect(filterValues).toEqual({});
+  usePublicStore.getState().applyFilter('region', 'sul');
+  await vi.waitFor(() => expect(usePublicStore.getState().cells.w1.status).toBe('ready'));
+  expect(usePublicStore.getState().cells.w1.reading).toEqual({ sort });
+
+  // What was refused is not asked again.
+  api.renderWidget.mockRejectedValueOnce(new PublicApiError(422, 'dataset.unknown_field', 'No'));
+  usePublicStore.getState().readTable('w1', { sort: { column: 'b', dir: 'asc' } });
+  await vi.waitFor(() => expect(usePublicStore.getState().cells.w1.status).toBe('error'));
+  expect(usePublicStore.getState().cells.w1.reading).toBeUndefined();
 });

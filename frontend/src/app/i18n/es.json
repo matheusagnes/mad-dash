@@ -3250,6 +3250,7 @@
       "description": "Las versiones publicadas y las incrustaciones dejarán de funcionar."
     },
     "exportEmpty": "No hay widgets cargados para exportar.",
+    "exportFailed": "La exportación falló. Inténtalo de nuevo.",
     "pdf": {
       "button": "Exportar PDF",
       "progress": "Generando PDF… {{done}} de {{total}}",

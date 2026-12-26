@@ -2,6 +2,7 @@
 // (publish/versions arrive in M3). The widget LIBRARY + RENDER calls also
 // live here for now: dashboards are their only consumer until the widget
 // builder feature lands and takes authoring over.
+import type { ColumnSummary, Reading } from '@/shared/table/reading';
 import { api, http, ApiError } from '@/lib/http';
 import { validateBlock } from '@/shared/blocks/contract/validate';
 import type {
@@ -46,6 +47,23 @@ function query(params: Record<string, string | number | undefined>): string {
   const pairs = Object.entries(params).filter(([, v]) => v !== undefined && v !== '');
   if (pairs.length === 0) return '';
   return `?${pairs.map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`).join('&')}`;
+}
+
+/** What a card asks for. An empty reading is the first page of a table. */
+function asked(
+  params: Record<string, string>,
+  dashUlid: string | undefined,
+  mode: 'draft' | undefined,
+  filters: Record<string, string>,
+  reading: Reading,
+) {
+  return {
+    params: Object.keys(params).length > 0 ? JSON.stringify(params) : undefined,
+    dash: dashUlid,
+    mode,
+    filters: Object.keys(filters).length > 0 ? JSON.stringify(filters) : undefined,
+    reading: JSON.stringify(reading),
+  };
 }
 
 export const dashboardsApi = {
@@ -201,13 +219,9 @@ export const dashboardsApi = {
     dashUlid?: string,
     mode?: 'draft',
     filters: Record<string, string> = {},
+    reading: Reading = {},
   ): Promise<WidgetRenderResult> => {
-    const qs = query({
-      params: Object.keys(params).length > 0 ? JSON.stringify(params) : undefined,
-      dash: dashUlid,
-      mode,
-      filters: Object.keys(filters).length > 0 ? JSON.stringify(filters) : undefined,
-    });
+    const qs = query(asked(params, dashUlid, mode, filters, reading));
     const envelope = await http<Omit<WidgetRenderResult, 'block' | 'meta'> & { block: unknown }>(
       `/api/v1/widgets/${widgetUlid}/render${qs}`,
       { method: 'GET' },
@@ -222,5 +236,22 @@ export const dashboardsApi = {
       block,
       meta: (envelope.meta ?? {}) as WidgetRenderMeta,
     };
+  },
+
+  /** One column of a table, summed up over all the rows that this person reads. */
+  summarize: async (
+    widgetUlid: string,
+    column: string,
+    params: Record<string, string>,
+    dashUlid?: string,
+    mode?: 'draft',
+    filters: Record<string, string> = {},
+    reading: Reading = {},
+  ): Promise<ColumnSummary> => {
+    const qs = query({ ...asked(params, dashUlid, mode, filters, reading), column });
+    const { data } = await http<ColumnSummary>(`/api/v1/widgets/${widgetUlid}/summary${qs}`, {
+      method: 'GET',
+    });
+    return data;
   },
 };

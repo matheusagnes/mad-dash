@@ -8,6 +8,7 @@
 import { createInstance } from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import { addPeriodTexts } from '@/shared/period/texts';
+import { addTableTexts } from '@/shared/table/texts';
 
 const resources = {
   'pt-BR': {
@@ -270,3 +271,4 @@ void embedI18n.use(initReactI18next).init({
   interpolation: { escapeValue: false },
 });
 addPeriodTexts(embedI18n);
+addTableTexts(embedI18n);
