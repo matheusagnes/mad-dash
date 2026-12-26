@@ -1,5 +1,7 @@
 package adhealth
 
+import "app/engine/advertising"
+
 // rule looks for one thing that is wrong, or says why it could not look.
 type rule struct {
 	code string
@@ -14,6 +16,21 @@ func Codes() []string {
 	}
 
 	return codes
+}
+
+// Fix is the change of the ads that may mend what a rule found, or empty when somebody has to look first.
+// It is only proposed: a person confirms it.
+func Fix(code string) advertising.Kind {
+	switch code {
+	case "no_ads_running":
+		return advertising.Resume
+	case "campaign_without_results", "campaign_costs_more":
+		return advertising.Pause
+	case "click_rate_fell":
+		return advertising.Replace
+	}
+
+	return ""
 }
 
 // The names of the figures.
