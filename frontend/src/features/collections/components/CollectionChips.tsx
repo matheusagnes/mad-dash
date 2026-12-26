@@ -3,14 +3,15 @@
  * models lists: "All" · "Uncollected" · one chip per collection (dot + name +
  * this kind's item count) · "New collection".
  *
- * It is the ONLY collections surface — there is no /collections route: a
- * folder is a filter, so it lives where the things it files are listed.
+ * The folders inside of the chosen one come after it. The page of folders (/colecoes) has
+ * the whole tree, with things of every kind.
  */
 import { FolderPlus, Lock, Pencil, Trash2 } from 'lucide-react';
 import { useOpenCustomer } from '@/features/customers/open-customer';
 import { useCurrentRole } from '@/features/organizations/queries';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
 import { TrashNotice } from '@/features/trash/components/TrashNotice';
 import { cn } from '@/lib/cn';
 import {
@@ -26,7 +27,9 @@ import {
 import { Button } from '@/shared/ui/button';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { collectionColorVar } from '../colors';
+import { nameOf } from '../names';
 import { useCollections, useDeleteCollection } from '../queries';
+import { inOrder, pathTo } from '../tree';
 import {
   COLLECTION_FILTER_ALL,
   COLLECTION_FILTER_NONE,
@@ -106,6 +109,12 @@ export function CollectionChips({
 
   const items = collections.data ?? [];
   const selected = items.find((collection) => collection.ulid === value) ?? null;
+  const path = pathTo(items, value);
+  // Of the tree, only the way to the chosen one and what is next to it.
+  const shown = inOrder(items).filter(
+    ({ collection, depth }) =>
+      depth === 0 || path.some(({ ulid }) => ulid === collection.parentUlid),
+  );
 
   return (
     <div className={cn('flex flex-wrap items-center gap-2', className)}>
@@ -124,13 +133,13 @@ export function CollectionChips({
 
       {collections.isPending && <Skeleton className="h-6 w-24 rounded-full" />}
 
-      {items.map((collection) => (
+      {shown.map(({ collection, depth }) => (
         <Chip
           key={collection.ulid}
           active={value === collection.ulid}
           onClick={() => onChange(collection.ulid)}
           color={collectionColorVar(collection.color)}
-          label={collection.name}
+          label={(depth > 0 ? '› ' : '') + nameOf(collection, t)}
           count={collection.counts[kind]}
           restrictedLabel={
             collection.restricted && !external
@@ -155,6 +164,15 @@ export function CollectionChips({
         </Button>
       )}
 
+      {items.length > 0 && (
+        <Link
+          to={selected ? `/colecoes/${selected.ulid}` : '/colecoes'}
+          className="px-2 text-xs text-muted-foreground hover:underline"
+        >
+          {t('collections.seeAll')}
+        </Link>
+      )}
+
       {/* An organization with no folders yet gets a row of chips that filter
           nothing and a button whose noun it has never met. One sentence is
           the difference between "what is this?" and "oh, folders". */}
@@ -165,7 +183,7 @@ export function CollectionChips({
       )}
 
       {/* Rename/delete act on the SELECTED chip — no extra menu per chip. */}
-      {canEdit && selected && selected.permissions?.canEdit !== false && (
+      {canEdit && selected && !selected.person && selected.permissions?.canEdit !== false && (
         <>
           <Button
             variant="ghost"

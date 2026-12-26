@@ -100,6 +100,30 @@ func (o *Organization) Paint(palette []string) error {
 	return o.set("palette", palette)
 }
 
+// HomePage is the dashboard that the studio opens with, by its ULID, or empty for none.
+func (o *Organization) HomePage() string {
+	if o.Settings == nil {
+		return ""
+	}
+	var settings struct {
+		HomePage string `json:"homePage"`
+	}
+	if json.Unmarshal([]byte(*o.Settings), &settings) != nil {
+		return ""
+	}
+
+	return settings.HomePage
+}
+
+// OpenWith chooses that dashboard, or none with an empty text.
+func (o *Organization) OpenWith(ulid string) error {
+	if ulid == "" {
+		return o.set("homePage", nil)
+	}
+
+	return o.set("homePage", ulid)
+}
+
 // set changes one of the settings, or removes it with nil. The others stay.
 func (o *Organization) set(name string, chosen any) error {
 	settings := &ordered.Map{}

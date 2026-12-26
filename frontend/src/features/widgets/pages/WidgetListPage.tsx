@@ -213,6 +213,7 @@ function WidgetCard({
           <MoveToCollectionMenu
             kind="widgets"
             ulid={widget.ulid}
+            name={widget.name}
             current={widget.collection}
             label={tCommon('actions')}
           >

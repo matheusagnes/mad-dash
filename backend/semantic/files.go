@@ -12,6 +12,8 @@ import (
 	"go.laravel.com/str"
 
 	"app/api"
+	"app/audit"
+	"app/content"
 	"app/engine/modelcode"
 	"app/models"
 	"app/permissions"
@@ -23,6 +25,7 @@ type Code struct {
 	compared modelcode.Organization
 	sources  map[string]int64 // by the slug they have in the files
 	stored   map[string]*models.Dataset
+	may      *permissions.Permissions
 	// Unreadable are the slugs of the models that cannot be written to a file.
 	Unreadable []string
 }
@@ -32,6 +35,7 @@ func ReadCode(ctx context.Context, may *permissions.Permissions) (*Code, error) 
 		compared: modelcode.Organization{Models: map[string]*modelcode.File{}},
 		sources:  map[string]int64{},
 		stored:   map[string]*models.Dataset{},
+		may:      may,
 	}
 
 	// A connection has no slug of its own. The one it gets here does not depend on who asks.
@@ -229,7 +233,22 @@ func (c *Code) save(ctx context.Context, file *modelcode.File) error {
 		return insert(ctx, edited)
 	}
 
-	return Save(ctx, stored, edited)
+	placed := func(id *int64) int64 {
+		if id == nil {
+			return 0
+		}
+
+		return *id
+	}
+	if placed(stored.CollectionID) == placed(edited.CollectionID) {
+		return Save(ctx, stored, edited)
+	}
+	move, err := content.Between(ctx, c.may, models.DatasetKind, stored.ID, stored.CollectionID, edited.CollectionID)
+	if err != nil {
+		return err
+	}
+
+	return move.Write(ctx, audit.OfDataset(stored), func(ctx context.Context) error { return Save(ctx, stored, edited) })
 }
 
 // choose changes how a model is copied. What is known of the copy it has stays, unless it

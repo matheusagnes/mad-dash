@@ -18,7 +18,8 @@ import { Button } from '@/shared/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 import { diffDashboard, EMPTY_DOC, type ChangesState, type DashboardChange } from '../lib/diff';
 import { useEditorStore } from '../editor-store';
-import { useDashboardVersion, useWidgetLibrary } from '../queries';
+import { useDashboardVersion, useWidgetsOf } from '../queries';
+import { isWidgetItem, widgetItems } from '../lib/layout';
 import type { Dashboard, DashboardVersionSnapshot } from '../types';
 import { ChangeList } from './ChangeList';
 import { PublishModal } from './PublishModal';
@@ -52,8 +53,6 @@ export function PublishBar({ dashboard, beforePublish }: Props) {
 
   const publishedVersion = dashboard.publishedVersion ?? null;
   const snapshotQuery = useDashboardVersion(dashboard.ulid, publishedVersion);
-  // Widget names for the change list — fetched only when someone looks.
-  const libraryQuery = useWidgetLibrary('', expanded || modalOpen);
 
   const changes: DashboardChange[] = useMemo(() => {
     const draftDoc = {
@@ -87,6 +86,14 @@ export function PublishBar({ dashboard, beforePublish }: Props) {
         ? 'unavailable'
         : 'pending';
 
+  const libraryQuery = useWidgetsOf(
+    [
+      ...widgetItems(dashboard.layout),
+      ...widgetItems(snapshotQuery.data?.layout),
+      ...(draftLayout ?? []).filter(isWidgetItem),
+    ].map((item) => item.widget),
+    expanded || modalOpen,
+  );
   const names = namesFrom(snapshotQuery.data, libraryQuery.data);
 
   return (

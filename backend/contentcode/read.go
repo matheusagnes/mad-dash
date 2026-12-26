@@ -18,6 +18,7 @@ import (
 	"app/engine/widget"
 	"app/input"
 	"app/models"
+	"app/permissions"
 )
 
 // check applies the same rules as the forms of the studio.
@@ -38,11 +39,13 @@ func starting[M any](now *M) *M {
 	return next
 }
 
-func (w *work) readCollection(it item, now *models.Collection) (*models.Collection, error) {
+func (w *work) readCollection(it item, now *folder) (*folder, error) {
 	data, err := check(context.Background(), it,
 		input.F("name", "required|string|max:120"),
 		input.F("description", "sometimes|nullable|string|max:2000"),
 		input.F("color", "sometimes|nullable|string", input.In(models.Colors...)),
+		input.F("parent", "sometimes|nullable|string"),
+		input.F("official", "sometimes|boolean"),
 		input.F("restricted", "sometimes|boolean"),
 	)
 	if err != nil {
@@ -50,14 +53,79 @@ func (w *work) readCollection(it item, now *models.Collection) (*models.Collecti
 	}
 	next := starting(now)
 	next.Slug, next.Name, next.Description, next.Color = it.key, data.String("name"), data.StringOrNil("description"), data.StringOrNil("color")
+	next.Official = data.Bool("official")
 	if now == nil {
-		next.Restricted = data.Bool("restricted")
-	} else if now.Restricted != data.Bool("restricted") {
+		next.Restricted, next.parent = data.Bool("restricted"), data.String("parent")
+
+		return next, w.nested(next.parent)
+	}
+	if now.Restricted != data.Bool("restricted") || now.parent != data.String("parent") {
 		// Who sees what is decided by somebody who looks at the people, and not by a file.
-		w.plan.note("access_kept", "Who may see a collection is not changed by a file.", it.path)
+		w.plan.note("access_kept", "Who may see a collection, and the one that it is in, are not changed by a file.", it.path)
 	}
 
 	return next, nil
+}
+
+// nested refuses a new collection that would be inside of itself, too deep, or in one that is
+// nowhere.
+func (w *work) nested(parent string) error {
+	for levels := 2; parent != ""; levels++ {
+		if levels > permissions.MaxDepth {
+			return refuse(fmt.Sprintf("Collections go at most %d deep, and never inside of themselves.", permissions.MaxDepth), "field", "parent", "reason", "too_deep")
+		}
+		if stored := w.collections.stored[parent]; stored != nil {
+			parent = stored.parent
+
+			continue
+		}
+		at := slices.IndexFunc(w.items[Collections], func(it item) bool { return it.key == parent })
+		if at < 0 {
+			return unknown("parent", parent)
+		}
+		above := ""
+		if document := w.items[Collections][at].document; document != nil {
+			value, _ := document.Get("parent")
+			above, _ = value.(string)
+		}
+		parent = above
+	}
+
+	return nil
+}
+
+// mayOpen says in the plan that a file takes something to where more people see it.
+func (w *work) mayOpen(ctx context.Context, from, to, file string) error {
+	if from == to || w.folders != nil {
+		return nil
+	}
+	for to != "" && w.collections.stored[to] == nil {
+		next := w.collections.next[to]
+		switch {
+		case next == nil:
+			to = "" // a model makes the one that it names, for everybody
+		case next.Restricted:
+			return nil
+		default:
+			to = next.parent
+		}
+	}
+	opens, err := permissions.Opens(ctx, w.folderID(from), w.folderID(to))
+	if err == nil && opens != nil {
+		w.plan.note("access_opens", "More people will see this where the file takes it.", file)
+	}
+
+	return err
+}
+
+func (w *work) folderID(slug string) *int64 {
+	for id, named := range w.folderSlugs { // one in the trash is closed, and not the same as none
+		if named == slug {
+			return &id
+		}
+	}
+
+	return nil
 }
 
 func readTheme(ctx context.Context, it item, now *models.Theme) (*models.Theme, error) {
@@ -209,6 +277,11 @@ func (w *work) readCard(ctx context.Context, it item, now *card) (*card, error) 
 	if err := w.onlyOn(next, data.String("dashboard"), now); err != nil {
 		return nil, err
 	}
+	if now != nil && next.dashboard == "" {
+		if err := w.mayOpen(ctx, now.collection, next.collection, it.path); err != nil {
+			return nil, err
+		}
+	}
 	next.model, next.source = data.String("model"), data.String("source")
 
 	var dataset *models.Dataset
@@ -282,6 +355,11 @@ func (w *work) readBoard(ctx context.Context, it item, now *board) (*board, erro
 	next.Slug, next.Name, next.Description, next.RefreshIntervalS = it.key, data.String("name"), data.StringOrNil("description"), data.IntOrNil("refresh")
 	if next.collection, err = w.inFolder(data); err != nil {
 		return nil, err
+	}
+	if now != nil {
+		if err := w.mayOpen(ctx, now.collection, next.collection, it.path); err != nil {
+			return nil, err
+		}
 	}
 	next.theme = data.String("theme")
 	if next.theme != "" && w.themes.stored[next.theme] == nil && !w.has(Themes, next.theme) {

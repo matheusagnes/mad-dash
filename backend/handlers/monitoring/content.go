@@ -13,21 +13,17 @@ import (
 	"app/services"
 )
 
-// ShowContent tells administrators what of the content fails, is not used, is repeated or is
-// broken.
+// ShowContent tells administrators what of the content fails, is repeated or is broken.
 func ShowContent(r *web.Request) *web.Response {
 	longest := services.From(r).Settings.HistoryDays
 	data, err := read(r,
-		input.F("problem", "required", input.In("failing", "unused", "duplicated", "broken")),
+		input.F("problem", "required", input.In("failing", "duplicated", "broken")),
 		input.F("days", "sometimes|integer|between:1,"+strconv.Itoa(longest)),
 	)
 	if err != nil {
 		return web.Fail(err)
 	}
 	problem, days := data.String("problem"), 7
-	if problem == "unused" {
-		days = longest
-	}
 	if n := data.IntOrNil("days"); n != nil {
 		days = int(*n)
 	}
@@ -38,8 +34,6 @@ func ShowContent(r *web.Request) *web.Response {
 		Total      int     `json:"total"`
 		Days       int     `json:"days"`
 		ObservedAt *string `json:"observedAt"`
-		// CountedSince is of the ones that are not used: nil when nothing is counted.
-		CountedSince *string `json:"countedSince"`
 	}{Days: days, ObservedAt: api.Time(&now)}
 
 	var found []monitoring.Finding
@@ -51,18 +45,6 @@ func ShowContent(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 		switch problem {
-		case "unused":
-			counted, failed := monitoring.Counted(r)
-			if failed != nil {
-				return web.Fail(failed)
-			}
-			meta.CountedSince = api.Time(counted)
-			if counted == nil {
-				found = []monitoring.Finding{} // everything would look unused
-
-				break
-			}
-			found, err = content.Unused(r, since)
 		case "duplicated":
 			found = content.Duplicated(r)
 		case "broken":

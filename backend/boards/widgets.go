@@ -83,6 +83,12 @@ func hash(stored []byte) (string, error) {
 	return ordered.Hash(value)
 }
 
+// OnlyThere refuses to file a widget that is only for one dashboard, and goes where it goes.
+func OnlyThere() error {
+	return api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "This widget is only for one dashboard, and goes where it goes.",
+		map[string]string{"field": "collectionUlid", "reason": "only_on_dashboard"})
+}
+
 // CreateWidget stores a new widget. Without a slug, it gets one of its name.
 func CreateWidget(ctx context.Context, w *models.Widget) error {
 	w.CreatedBy, w.OwnerID = tenant.Author(ctx), tenant.Author(ctx)

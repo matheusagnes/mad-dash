@@ -83,6 +83,31 @@ func TestWhatWouldBreakIsSaidBefore(t *testing.T) {
 	}
 }
 
+// The links and the subscriptions stay, so they would show the numbers of one customer to another.
+func TestTheContentOfACustomerDoesNotReadTheConnectionOfAnother(t *testing.T) {
+	w := tell(t, nil)
+	owner := w.client.WithToken(w.ana.Token)
+	of := map[string]models.DataSource{"house": w.source}
+	for _, name := range []string{"kilo", "zulu"} {
+		customer := ulidOf(t, owner.PostJSON("/api/v1/customers", map[string]any{"name": name}).AssertStatus(http.StatusCreated).Body)
+		for _, one := range []string{name, name + " too"} {
+			source := connect(t, w.client, w.ana, func(source *models.DataSource) { source.Name = one })
+			owner.PatchJSON("/api/v1/datasources/"+source.ULID, map[string]any{"customerUlid": customer}).AssertOK()
+			of[one] = source
+		}
+	}
+	for move, allowed := range map[[2]string]bool{
+		{"kilo", "zulu"}: false, {"house", "zulu"}: false, {"kilo", "kilo too"}: true, {"kilo", "house"}: true,
+	} {
+		answer := owner.PostJSON("/api/v1/datasources/"+of[move[0]].ULID+"/replacement/plan", map[string]any{"to": of[move[1]].ULID})
+		if allowed {
+			answer.AssertOK()
+		} else {
+			contains(t, answer.AssertStatus(http.StatusUnprocessableEntity).Body, `"reason":"other_customer"`)
+		}
+	}
+}
+
 // Rules about rows are of a connection. Another one without any would show them all.
 func TestRowsWithRulesDoNotMoveToWhereThereAreNone(t *testing.T) {
 	w := tell(t, nil)

@@ -88,7 +88,7 @@ describe('ContentHealthPage', () => {
         return new HttpResponse(null, { status: 204 });
       }),
     );
-    renderWithProviders(<ContentHealthPage />, { route: '/operations/content?view=unused' });
+    renderWithProviders(<ContentHealthPage />, { route: '/operations/content?view=duplicated' });
 
     await userEvent.click(await screen.findByRole('checkbox', { name: 'Escolher Dois' }));
     await userEvent.click(screen.getByRole('button', { name: 'Mandar para a lixeira' }));

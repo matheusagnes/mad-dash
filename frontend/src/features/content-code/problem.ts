@@ -20,10 +20,11 @@ export function problemOf(error: unknown, t: TFunction): string {
 
 /** What is wrong in one file. The words of the server about a rare one are for who writes it. */
 export function noticeText(notice: PlanNotice, t: TFunction): string {
-  const { reason = notice.code, field = '', value = '' } = notice.details ?? {};
+  const { reason = notice.code, field = '', value = '', file = '' } = notice.details ?? {};
   return t([`contentCode:reasons.${reason}`, `contentCode:reasons.${notice.code}`], {
     field,
     value,
+    file,
     defaultValue: t('contentCode:reasons.other', { message: notice.message }),
   });
 }

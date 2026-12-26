@@ -125,10 +125,22 @@ func (w *told) findings(problem string) []finding {
 	return data[[]finding](w.t, w.client.WithToken(w.ana.Token).Get(center+"content?problem="+problem).AssertOK())
 }
 
+func (w *told) unused() (found []string) {
+	w.t.Helper()
+	answer := data[struct {
+		Items []struct{ Type, ULID string }
+	}](w.t, w.client.WithToken(w.ana.Token).Get("/api/v1/collections/unused?days=90").AssertOK())
+	for _, one := range answer.Items {
+		found = append(found, one.Type+" "+one.ULID)
+	}
+
+	return found
+}
+
 func TestWhatOfTheContentNeedsAHand(t *testing.T) {
 	w := tell(t, months)
 	owner := w.client.WithToken(w.ana.Token)
-	for _, problem := range []string{"failing", "broken", "duplicated", "unused"} {
+	for _, problem := range []string{"failing", "broken", "duplicated"} {
 		if got := w.findings(problem); len(got) != 0 {
 			t.Errorf("a new organization has %s content: %+v", problem, got)
 		}
@@ -149,12 +161,14 @@ func TestWhatOfTheContentNeedsAHand(t *testing.T) {
 	w.ana.Token = another(t, w.client, &w.ana.User, nil) // the other one ended
 	owner = w.client.WithToken(w.ana.Token)
 	owner.Get(w.board).AssertOK()
-	var names []string
-	for _, one := range w.findings("unused") {
-		names = append(names, one.Kind+" "+one.ULID)
+	nobody := strings.TrimPrefix(empty, dashboards+"/")
+	if got, want := w.unused(), []string{"dashboard " + nobody, "widget " + twin}; !slices.Equal(got, want) {
+		t.Errorf("got %q, not %q", got, want)
 	}
-	if want := []string{"dashboard " + strings.TrimPrefix(empty, dashboards+"/"), "widget " + twin}; !slices.Equal(names, want) {
-		t.Errorf("got %q, not %q", names, want)
+	// Everybody lands on it.
+	owner.PatchJSON("/api/v1/organizations/"+w.ana.Organization.ULID, map[string]any{"homeDashboardUlid": nobody}).AssertOK()
+	if got, want := w.unused(), []string{"widget " + twin}; !slices.Equal(got, want) {
+		t.Errorf("got %q, not %q", got, want)
 	}
 
 	// A question that fails is here until it works again.
@@ -207,8 +221,9 @@ func TestWhatIsOnlyReadFromOutsideIsUsed(t *testing.T) {
 	owner.PostJSON("/api/v1/cache/dashboards/"+warmed+"/warm", nil).AssertOK()
 
 	found := map[string]bool{}
-	for _, one := range w.findings("unused") {
-		found[one.ULID] = true
+	for _, one := range w.unused() {
+		_, ulid, _ := strings.Cut(one, " ")
+		found[ulid] = true
 	}
 	for name, ulid := range map[string]string{"a link": byLink, "an embed": byEmbed, "a program": onlyCards, "a program, by itself": alone} {
 		if found[ulid] {
@@ -224,7 +239,10 @@ func TestWhatIsOnlyReadFromOutsideIsUsed(t *testing.T) {
 func TestWhatAnotherCardReadsIsNeeded(t *testing.T) {
 	r := reused(t, nil)
 	w := &told{t: t, client: r.client, ana: r.ana, source: r.source}
+	wanted := r.make(t, "Wanted", map[string]any{"query": map[string]any{"metrics": []string{"revenue"}}, "display": map[string]any{"type": "kpis"}}, map[string]any{"datasetUlid": r.sales.ULID})
+	toReach := map[string]any{"type": "kpis", "style": map[string]any{"goals": []any{map[string]any{"card": wanted}}}}
 	board := arranged(t, r.client, r.ana, "Bosses",
+		r.make(t, "By goal", map[string]any{"query": map[string]any{"metrics": []string{"revenue"}}, "display": toReach}, map[string]any{"datasetUlid": r.sales.ULID}),
 		r.make(t, "By question", about(r.ofSales), nil),
 		r.make(t, "By model", joinedTo(map[string]any{"model": r.regions.ULID}, "called", "boss"), map[string]any{"datasetUlid": r.sales.ULID}),
 		r.make(t, "By table", joinedTo(map[string]any{"table": "regions"}, "name", "boss"), map[string]any{"datasetUlid": r.sales.ULID}),
@@ -232,7 +250,7 @@ func TestWhatAnotherCardReadsIsNeeded(t *testing.T) {
 	r.client.Travel(100 * 24 * time.Hour)
 	w.ana.Token = another(t, r.client, &r.ana.User, nil) // the other one ended
 	r.client.WithToken(w.ana.Token).Get(board).AssertOK()
-	if got := w.findings("unused"); len(got) != 0 {
+	if got := w.unused(); len(got) != 0 {
 		t.Errorf("what others read is unused: %+v", got)
 	}
 	r.client.Command("mad-dash:sync-schemas").AssertSuccessful()
@@ -244,12 +262,13 @@ func TestWhatAnotherCardReadsIsNeeded(t *testing.T) {
 	r.client.Command("mad-dash:sync-schemas").AssertSuccessful()
 	gone := db.Values{"deleted_at": date.Now(r.client.Context())}
 	change(t, r.client, "widgets", r.ofSales, gone)
+	change(t, r.client, "widgets", wanted, gone)
 	change(t, r.client, "datasets", r.regions.ULID, gone)
 	reasons := map[string]string{}
 	for _, one := range w.findings("broken") {
 		reasons[one.Name] = one.Reason
 	}
-	if want := map[string]string{"By question": "missing_card", "By model": "missing_model", "By table": "missing_tables"}; !maps.Equal(reasons, want) {
+	if want := map[string]string{"By question": "missing_card", "By goal": "missing_card", "By model": "missing_model", "By table": "missing_tables"}; !maps.Equal(reasons, want) {
 		t.Errorf("got %v", reasons)
 	}
 }

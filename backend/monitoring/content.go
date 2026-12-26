@@ -6,15 +6,16 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json/v2"
+	"regexp"
 	"slices"
 	"time"
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
-	"go.laravel.com/model"
 
 	"app/api"
 	"app/boards"
+	"app/content"
 	"app/engine/sqlgen"
 	"app/engine/widget"
 	"app/models"
@@ -32,8 +33,7 @@ type Finding struct {
 	Reason string `json:"reason,omitzero"`
 	// Missing are the names that a broken one needs and that are not there any more.
 	Missing []string `json:"missing,omitzero"`
-	// Hint, Failures, People and At are of the ones that fail. At is also when an unused one
-	// was last seen, or nil.
+	// Hint, Failures, People and At are of the ones that fail.
 	Hint     *string `json:"hint,omitzero"`
 	Failures int     `json:"failures,omitzero"`
 	People   int     `json:"people,omitzero"`
@@ -102,12 +102,13 @@ type Content struct {
 	datasets []models.Dataset
 	widgets  []models.Widget
 	boards   []models.Dashboard
-	placed   map[string][]int64 // the dashboards of each card, by its ULID
-	needed   map[string]bool    // the ULIDs of what other cards, and the filters of dashboards, read
+	named    map[string]bool // the ULIDs of all that a card or a dashboard names
 }
 
+var ulids = regexp.MustCompile(`[0-9a-z]{26}`)
+
 func ReadContent(ctx context.Context) (*Content, error) {
-	c := &Content{placed: map[string][]int64{}, needed: map[string]bool{}}
+	c := &Content{named: map[string]bool{}}
 	var err error
 	if c.datasets, err = tenant.Query[models.Dataset](ctx).OrderBy("name").OrderBy("id").Get(ctx); err != nil {
 		return nil, err
@@ -118,79 +119,54 @@ func ReadContent(ctx context.Context) (*Content, error) {
 	if c.boards, err = tenant.Query[models.Dashboard](ctx).OrderBy("name").OrderBy("id").Get(ctx); err != nil {
 		return nil, err
 	}
+	// Whatever the reason that something is named, it would be missed.
+	read := func(text string) {
+		for _, ulid := range ulids.FindAllString(text, -1) {
+			c.named[ulid] = true
+		}
+	}
 	for i := range c.widgets {
-		reads, err := boards.Reads(&c.widgets[i])
-		if err != nil {
-			continue // Broken says it
-		}
-		for _, source := range reads {
-			c.needed[source.Widget], c.needed[source.Model] = true, true
-		}
+		read(c.widgets[i].Spec)
 	}
 	var published []int64
 	for i := range c.boards {
+		read(c.boards[i].Layout)
+		read(c.boards[i].Filters)
 		if id := c.boards[i].PublishedVersionID; id != nil {
 			published = append(published, *id)
 		}
 	}
-	versions, err := model.Query[models.DashboardVersion]().WhereIn("id", published).Get(ctx)
-	if err != nil {
-		return nil, err
-	}
-	for i := range c.boards {
-		board := &c.boards[i]
-		c.place(ctx, board, func() (*boards.Document, error) { return boards.Draft(board) })
-		for v := range versions {
-			if versions[v].DashboardID == board.ID {
-				c.place(ctx, board, func() (*boards.Document, error) { return boards.At(board, &versions[v]) })
-			}
+	for some := range slices.Chunk(published, 50) {
+		versions, err := db.Table("dashboard_versions").WhereIn("id", some).Pluck[string](ctx, "snapshot")
+		if err != nil {
+			return nil, err
+		}
+		for _, snapshot := range versions {
+			read(snapshot)
 		}
 	}
 
 	return c, nil
 }
 
-func (c *Content) place(ctx context.Context, board *models.Dashboard, read func() (*boards.Document, error)) {
-	document, err := read()
-	if err != nil {
-		tenant.Unreadable(ctx, "dashboard", board.ID, err)
-
-		return
-	}
-	for i := range document.Filters {
-		if from := document.Filters[i].Source; from != nil {
-			c.needed[from.Dataset] = true
-		}
-	}
-	for _, ulid := range document.Layout.Widgets() {
-		if !slices.Contains(c.placed[ulid], board.ID) {
-			c.placed[ulid] = append(c.placed[ulid], board.ID)
-		}
-	}
-}
-
 // alone are the queries that the server makes by itself: nobody looks at them.
 var alone = []string{"materialize", "rollup", "warm"}
 
-// Unused is what nobody has looked at since a moment, and that nothing else needs. What is
-// newer than it did not have its chance yet.
-func (c *Content) Unused(ctx context.Context, since time.Time) ([]Finding, error) {
-	views, err := db.Table("usage_events").WhereEq("organization_id", tenant.Organization(ctx).ID).WhereEq("kind", "dashboard_view").
-		WhereEq("subject_type", models.DashboardKind).GroupBy("subject_id").Select("subject_id").SelectRaw("MAX(occurred_at) AS latest").
-		Get[struct {
-		SubjectID int64
-		Latest    time.Time
-	}](ctx)
+// Unused is what nobody has looked at since a moment, and that nothing else needs. What was
+// changed after it is not old enough to tell.
+func (c *Content) Unused(ctx context.Context, since time.Time) ([]content.Ref, error) {
+	organization := tenant.Organization(ctx)
+	seen, err := db.Table("usage_events").WhereEq("organization_id", organization.ID).WhereEq("kind", "dashboard_view").
+		WhereEq("subject_type", models.DashboardKind).Where("occurred_at", ">=", since).Distinct().Pluck[int64](ctx, "subject_id")
 	if err != nil {
 		return nil, err
 	}
-	seen := map[int64]time.Time{}
-	for _, view := range views {
-		seen[view.SubjectID] = view.Latest
-	}
 	// A program reads its cards, or asks for it in a file, and never opens it.
-	read, err := db.Table("query_runs").WhereEq("organization_id", tenant.Organization(ctx).ID).WhereNotNull("dashboard_id").
-		Where("created_at", ">=", since).WhereNotIn("source", alone).Distinct().Pluck[int64](ctx, "dashboard_id")
+	asked := func(column string) ([]int64, error) {
+		return db.Table("query_runs").WhereEq("organization_id", organization.ID).WhereNotNull(column).
+			Where("created_at", ">=", since).WhereNotIn("source", alone).Distinct().Pluck[int64](ctx, column)
+	}
+	read, err := asked("dashboard_id")
 	if err != nil {
 		return nil, err
 	}
@@ -204,18 +180,13 @@ func (c *Content) Unused(ctx context.Context, since time.Time) ([]Finding, error
 		return nil, err
 	}
 
-	found, used := []Finding{}, map[int64]bool{}
+	var found []content.Ref
+	used, home := slices.Concat(seen, read, sent), organization.HomePage()
 	for i := range c.boards {
 		board := &c.boards[i]
-		latest, ever := seen[board.ID]
-		if used[board.ID] = ever && !latest.Before(since) || slices.Contains(sent, board.ID) || slices.Contains(read, board.ID); used[board.ID] || !board.CreatedAt.Before(since) {
-			continue
+		if !slices.Contains(used, board.ID) && board.ULID != home && board.UpdatedAt.Before(since) {
+			found = append(found, content.Ref{Kind: models.DashboardKind, ID: board.ID})
 		}
-		one := finding(models.DashboardKind, board.ULID, board.Name, board.CreatedAt)
-		if ever {
-			one.At = api.Time(&latest)
-		}
-		found = append(found, one)
 	}
 
 	ids := make([]int64, len(c.widgets))
@@ -233,20 +204,19 @@ func (c *Content) Unused(ctx context.Context, since time.Time) ([]Finding, error
 	for i := range c.widgets {
 		card := &c.widgets[i]
 		// A dashboard that nobody opens is said by itself, and not by each of its cards.
-		if len(c.placed[card.ULID]) == 0 && !c.needed[card.ULID] && drawn[card.ID] == 0 && !slices.Contains(watched, card.ID) && card.CreatedAt.Before(since) {
-			found = append(found, finding(models.WidgetKind, card.ULID, card.Name, card.CreatedAt))
+		if !c.named[card.ULID] && drawn[card.ID] == 0 && !slices.Contains(watched, card.ID) && card.UpdatedAt.Before(since) {
+			found = append(found, content.Ref{Kind: models.WidgetKind, ID: card.ID})
 		}
 	}
 
-	asked, err := db.Table("query_runs").WhereEq("organization_id", tenant.Organization(ctx).ID).WhereNotNull("dataset_id").
-		Where("created_at", ">=", since).WhereNotIn("source", alone).Distinct().Pluck[int64](ctx, "dataset_id")
+	explored, err := asked("dataset_id")
 	if err != nil {
 		return nil, err
 	}
 	for i := range c.datasets {
 		dataset := &c.datasets[i]
-		if !feeds[dataset.ID] && !c.needed[dataset.ULID] && !slices.Contains(asked, dataset.ID) && dataset.CreatedAt.Before(since) {
-			found = append(found, finding(models.DatasetKind, dataset.ULID, dataset.Name, dataset.CreatedAt))
+		if !feeds[dataset.ID] && !c.named[dataset.ULID] && !slices.Contains(explored, dataset.ID) && dataset.UpdatedAt.Before(since) {
+			found = append(found, content.Ref{Kind: models.DatasetKind, ID: dataset.ID})
 		}
 	}
 
@@ -296,7 +266,7 @@ func (c *Content) Duplicated(ctx context.Context) []Finding {
 // Why something is broken, beside the reasons of package moving.
 const (
 	NoModel       = "missing_model"
-	NoCard        = "missing_card" // that it reads the answer of
+	NoCard        = "missing_card" // that it reads the answer of, or has as a goal
 	NoConnection  = "missing_connection"
 	MissingFields = "missing_fields"
 )
@@ -360,14 +330,23 @@ func (c *Content) Broken(ctx context.Context) ([]Finding, error) {
 
 			continue
 		}
-		if widget.Kind(card.Kind) == widget.SQL {
-			reads[card.DataSourceID].Widgets = append(reads[card.DataSourceID].Widgets, *card)
-
-			continue
-		}
 		spec, err := boards.Asked(card)
 		if err != nil {
 			broken(models.WidgetKind, card.ULID, card.Name, moving.Unreadable, nil)
+
+			continue
+		}
+		if slices.ContainsFunc(spec.Display.Style.Goals, func(line widget.GoalLine) bool {
+			_, exists := known[sqlgen.Source{Widget: line.Card}]
+
+			return line.Card != "" && !exists
+		}) {
+			broken(models.WidgetKind, card.ULID, card.Name, NoCard, nil)
+
+			continue
+		}
+		if widget.Kind(card.Kind) == widget.SQL {
+			reads[card.DataSourceID].Widgets = append(reads[card.DataSourceID].Widgets, *card)
 
 			continue
 		}
@@ -449,16 +428,13 @@ func lacking(spec *widget.Spec, known map[sqlgen.Source]map[string]bool) (reason
 	return reason, missing
 }
 
-// Counted says since when there is a count of what people look at, or nil when nothing is
-// counted. Before it, nobody knows whether something was used.
-func Counted(ctx context.Context) (*time.Time, error) {
-	if !services.From(ctx).Settings.Usage.Enabled {
-		return nil, nil
-	}
+// Counted is when what people look at began to be written down. Before it, nobody knows whether
+// something was used.
+func Counted(ctx context.Context) (time.Time, error) {
 	first, err := tenant.Query[models.UsageEvent](ctx).OrderBy("id").First(ctx)
 	if db.IsNotFound(err) {
-		return new(date.Now(ctx)), nil
+		return date.Now(ctx), nil
 	}
 
-	return &first.OccurredAt, err
+	return first.OccurredAt, err
 }

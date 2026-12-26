@@ -225,7 +225,11 @@ func fill(ctx context.Context, export *models.Export, path string) (db.Values, e
 	if err := permissions.MustDownload(ctx); err != nil {
 		return nil, err
 	}
-	scope, err := scopeOf(ctx, []*boards.Card{card})
+	cards, err := withLenders(ctx, card, request)
+	if err != nil {
+		return nil, err
+	}
+	scope, err := scopeOf(ctx, cards)
 	if err != nil {
 		return nil, err
 	}

@@ -14,6 +14,8 @@ import (
 	"app/api"
 	"app/audit"
 	"app/boards"
+	"app/content"
+	"app/customers"
 	"app/engine/modelcode"
 	"app/models"
 	"app/permissions"
@@ -103,21 +105,51 @@ func (w *work) write(ctx context.Context) error {
 
 func (w *work) writeCollections(ctx context.Context) error {
 	for _, slug := range sorted(w.collections.next) {
-		next := w.collections.next[slug]
-		if now := w.collections.stored[slug]; now != nil {
-			if err := model.Update(ctx, now, db.Values{"name": next.Name, "description": next.Description, "color": next.Color}); err != nil {
-				return err
-			}
-
-			continue
-		}
-		next.CreatedBy = tenant.Author(ctx)
-		if err := tenant.Create(ctx, next); err != nil {
+		if err := w.writeCollection(ctx, slug); err != nil {
 			return err
 		}
 	}
 
 	return nil
+}
+
+// writeCollection makes the one around it first.
+func (w *work) writeCollection(ctx context.Context, slug string) error {
+	next := w.collections.next[slug]
+	if now := w.collections.stored[slug]; next == nil || now != nil {
+		if next == nil || next == now {
+			return nil
+		}
+
+		return model.Update(ctx, &now.Collection, db.Values{"name": next.Name, "description": next.Description, "color": next.Color, "official": next.Official})
+	}
+	if next.parent != "" {
+		if err := w.writeCollection(ctx, next.parent); err != nil {
+			return err
+		}
+		around := w.collections.stored[next.parent]
+		next.ParentID, next.CustomerID = &around.ID, around.CustomerID
+	}
+	next.CreatedBy = tenant.Author(ctx)
+	if err := customers.CreateFolder(ctx, &next.Collection); err != nil {
+		return err
+	}
+	w.collections.stored[slug] = next
+
+	return nil
+}
+
+// moving saves something that may go to another collection. The trail has it when it opens.
+func (w *work) moving(ctx context.Context, kind models.Kind, id int64, from, to *int64, subject audit.Subject, save func(ctx context.Context) error) error {
+	if from == to || from != nil && to != nil && *from == *to {
+		return save(ctx)
+	}
+	move, err := content.Between(ctx, w.may, kind, id, from, to)
+	if err != nil {
+		return err
+	}
+
+	return move.Write(ctx, subject, save)
 }
 
 func (w *work) writeThemes(ctx context.Context) error {
@@ -296,7 +328,13 @@ func (w *work) writeCards(ctx context.Context) error {
 			again = append(again, it) // two cards may be the goals of each other
 		}
 		if now != nil {
-			if err := boards.SaveWidget(ctx, &now.Widget, &next.Widget); err != nil {
+			save := func(ctx context.Context) error { return boards.SaveWidget(ctx, &now.Widget, &next.Widget) }
+			if next.dashboard != "" {
+				err = save(ctx)
+			} else {
+				err = w.moving(ctx, models.WidgetKind, now.ID, now.CollectionID, next.CollectionID, audit.OfWidget(&now.Widget), save)
+			}
+			if err != nil {
 				return err
 			}
 
@@ -333,7 +371,10 @@ func (w *work) writeBoards(ctx context.Context) error {
 			return err
 		}
 		next.CollectionID, next.ThemeID = idOf(w.folders, next.collection), idOf(w.looks, next.theme)
-		if err := boards.Save(ctx, &now.Dashboard, &next.Dashboard); err != nil {
+		err = w.moving(ctx, models.DashboardKind, now.ID, now.CollectionID, next.CollectionID, audit.OfDashboard(&now.Dashboard), func(ctx context.Context) error {
+			return boards.Save(ctx, &now.Dashboard, &next.Dashboard)
+		})
+		if err != nil {
 			return err
 		}
 	}

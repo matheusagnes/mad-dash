@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -170,6 +171,79 @@ func TestAChangeInAFileIsOneChangeInAPlan(t *testing.T) {
 	if list := owner.Get("/api/v1/snippets").AssertOK().Body; strings.Contains(list, `"recent"`) || strings.Contains(list, `"late"`) {
 		t.Errorf("they are still in %s", list)
 	}
+}
+
+func TestCollectionsInsideOfOthersGoTogether(t *testing.T) {
+	client := tests.New(t, nil)
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	bia := tests.Join(t, client, "bia@example.com", models.Owner, nil)
+	owner := client.WithToken(ana.Token)
+	const folders = "/api/v1/collections"
+	// By their names, the one inside is made before the one around it.
+	around := ulidOf(t, owner.PostJSON(folders, map[string]any{"name": "Zone", "official": true}).AssertStatus(http.StatusCreated).Body)
+	owner.PostJSON(folders, map[string]any{"name": "Area", "parentUlid": around}).AssertStatus(http.StatusCreated)
+	owner.PostJSON(folders+"/mine", nil).AssertOK()
+	files := asFiles(t, client, ana)
+	contains(t, files["collections/area.yaml"], "parent: zone")
+	contains(t, files["collections/zone.yaml"], "official: true")
+
+	other := client.WithToken(bia.Token)
+	other.PostJSON(contentCode+"import", map[string]any{"files": files}).AssertOK()
+	if copied := asFiles(t, client, bia); !reflect.DeepEqual(copied, files) {
+		t.Errorf("got %v instead of %v", copied, files)
+	}
+	if plan := planFiles(t, client, bia, map[string]any{"files": files}); plan.Counts["unchanged"] != len(files) {
+		t.Errorf("the same files again are %+v", plan.Counts)
+	}
+
+	for name, sent := range map[string]modelcode.Files{
+		"unknown_reference": {"collections/a.yaml": "version: 1\ncollection: a\nname: A\nparent: nowhere\n"},
+		"too_deep": {
+			"collections/a.yaml": "version: 1\ncollection: a\nname: A\nparent: b\n", "collections/b.yaml": "version: 1\ncollection: b\nname: B\nparent: a\n",
+		},
+	} {
+		if plan := planFiles(t, client, bia, map[string]any{"files": sent}); plan.CanApply {
+			t.Errorf("%s may be applied: %+v", name, plan.Entries)
+		}
+		contains(t, other.PostJSON(contentCode+"plan", map[string]any{"files": sent}).AssertOK().Body, `"reason":"`+name+`"`)
+	}
+}
+
+// Who reviews a plan knows that a file takes something to where more people see it.
+func TestAFileThatOpensSomethingSaysSo(t *testing.T) {
+	client := tests.New(t, nil)
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	tests.Join(t, client, "eva@example.com", models.Editor, &ana.Organization)
+	owner := client.WithToken(ana.Token)
+	files := inFiles(t, client, ana, connect(t, client, ana, nil))
+	const folders = "/api/v1/collections"
+	closed := ulidOf(t, owner.PostJSON(folders, map[string]any{"name": "Board", "restricted": true}).AssertStatus(http.StatusCreated).Body)
+	owner.PostJSON(folders, map[string]any{"name": "Papers", "parentUlid": closed}).AssertStatus(http.StatusCreated)
+	card := firstULID(t, owner.Get(widgets).Body)
+	owner.PatchJSON(widgets+"/"+card, map[string]any{"collectionUlid": closed}).AssertOK()
+
+	in := func(collection string) modelcode.Files {
+		return modelcode.Files{"cards/revenue.yaml": strings.Replace(files["cards/revenue.yaml"], "collection: north", "collection: "+collection, 1)}
+	}
+	fresh := in("fresh")
+	fresh["collections/fresh.yaml"] = "version: 1\ncollection: fresh\nname: Fresh\n"
+	kept := in("fresh")
+	kept["collections/fresh.yaml"] = fresh["collections/fresh.yaml"] + "parent: papers\n"
+	for name, test := range map[string]struct {
+		files modelcode.Files
+		opens bool
+	}{
+		"to one that everybody sees": {in("north"), true}, "to a new one": {fresh, true},
+		"inside of the closed one": {in("papers"), false}, "to a new one inside of it": {kept, false},
+	} {
+		body := owner.PostJSON(contentCode+"plan", map[string]any{"files": test.files}).AssertOK().Body
+		if says := strings.Contains(body, `"access_opens"`) && strings.Contains(body, `"file":"cards/revenue.yaml"`); says != test.opens {
+			t.Errorf("%s: %s", name, body)
+		}
+	}
+	client.AssertDatabaseMissing("audit_events", db.Values{"action": models.AccessChanged, "subject_name": "Revenue"})
+	owner.PostJSON(contentCode+"import", map[string]any{"files": in("north")}).AssertOK()
+	client.AssertDatabaseHas("audit_events", db.Values{"action": models.AccessChanged, "subject_name": "Revenue"})
 }
 
 func TestOnlyAdministratorsWorkWithFiles(t *testing.T) {

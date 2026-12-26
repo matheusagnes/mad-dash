@@ -13,7 +13,7 @@ export interface Subject {
   deleted: boolean;
 }
 
-export const PROBLEMS = ['failing', 'broken', 'unused', 'duplicated'] as const;
+export const PROBLEMS = ['failing', 'broken', 'duplicated'] as const;
 export type Problem = (typeof PROBLEMS)[number];
 
 export interface Finding extends Subject {
@@ -30,7 +30,6 @@ export interface Finding extends Subject {
 export interface FindingsMeta {
   total: number;
   days: number;
-  countedSince: string | null;
 }
 
 export interface Delivery {

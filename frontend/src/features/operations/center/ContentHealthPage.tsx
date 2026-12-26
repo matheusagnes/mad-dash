@@ -57,6 +57,12 @@ export function ContentHealthPage() {
             {t(`content.views.${one}`)}
           </button>
         ))}
+        <Link
+          to="/colecoes?unused"
+          className="rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {t('common:collections.unused.title')}
+        </Link>
       </nav>
       {view === 'deliveries' ? <DeliveriesList /> : <Findings key={view} problem={view} />}
     </div>
@@ -88,8 +94,6 @@ function Findings({ problem }: { problem: Problem }) {
         return [
           [t(`content.reasons.${one.reason}`), one.missing?.join(', ')].filter(Boolean).join(' '),
         ];
-      case 'unused':
-        return [day ? t('content.lastSeen', { at: day }) : t('content.neverSeen')];
       case 'duplicated':
         return [
           t('content.sameAs', {
@@ -107,9 +111,6 @@ function Findings({ problem }: { problem: Problem }) {
     <section aria-label={t(`content.views.${problem}`)} className="flex flex-col gap-4">
       <p className="max-w-3xl text-sm text-muted-foreground">
         {t(`content.help.${problem}`, { days: meta?.days ?? '' })}
-        {problem === 'unused' &&
-          meta?.countedSince &&
-          ` ${t('content.countedSince', { at: when(meta.countedSince, i18n.language) })}`}
       </p>
       {picked.length > 0 && (
         <div className="flex flex-wrap items-center gap-3">
@@ -126,15 +127,7 @@ function Findings({ problem }: { problem: Problem }) {
           {errorText(trash.error)}
         </p>
       )}
-      <Listed
-        query={query}
-        count={items.length}
-        empty={
-          problem === 'unused' && meta?.countedSince === null
-            ? t('content.notCounted')
-            : t(`content.empty.${problem}`)
-        }
-      >
+      <Listed query={query} count={items.length} empty={t(`content.empty.${problem}`)}>
         {items.map((one, at) => (
           <li
             key={one.kind + one.ulid}

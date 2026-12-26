@@ -1595,9 +1595,7 @@
       "all": "Todos",
       "none": "Sem coleção",
       "new": "Nova coleção",
-      "move": "Mover para coleção…",
-      "moved": "Movido para “{{name}}”",
-      "removed": "Removido da coleção",
+      "move": "Mover…",
       "empty": "Nenhuma coleção ainda",
       "create": {
         "title": "Nova coleção",
@@ -1605,7 +1603,8 @@
         "name": "Nome",
         "namePlaceholder": "ex.: Financeiro",
         "color": "Cor",
-        "submit": "Criar coleção"
+        "submit": "Criar coleção",
+        "inside": "Dentro de {{name}}. Quem não pode abrir a coleção de fora também não abre esta."
       },
       "edit": {
         "title": "Editar coleção",
@@ -1613,7 +1612,7 @@
       },
       "delete": {
         "title": "Excluir esta coleção?",
-        "description": "A coleção é removida. Os dashboards, widgets e modelos são mantidos e ficam sem coleção.",
+        "description": "A coleção vai para a lixeira. O que está nela passa para a coleção de fora. Se o acesso dela era restrito, o conteúdo fica visível só para administradores.",
         "action": "Excluir coleção {{name}}"
       },
       "colors": {
@@ -1625,6 +1624,63 @@
         "green": "Verde",
         "red": "Vermelho",
         "slate": "Cinza"
+      },
+      "mine": "Minha coleção",
+      "of": "Coleção de {{name}}",
+      "search": "Buscar coleções",
+      "nothingFound": "Nenhuma coleção com esse nome.",
+      "moveOne": "Mover “{{name}}”",
+      "moveMany_one": "Mover {{count}} item",
+      "moveMany_other": "Mover {{count}} itens",
+      "moveHint": "Quem pode abrir a coleção de destino passa a ver o que está nela.",
+      "moveHere": "Mover",
+      "moveAnyway": "Mover mesmo assim",
+      "movedMany_one": "Item movido.",
+      "movedMany_other": "{{count}} itens movidos.",
+      "opens": {
+        "everybody": "Lá, todos da organização vão poder ver isto. Hoje o acesso é restrito.",
+        "people_one": "Lá, mais {{count}} pessoa vai poder ver isto.",
+        "people_other": "Lá, mais {{count}} pessoas vão poder ver isto."
+      },
+      "path": "Caminho da coleção",
+      "seeAll": "Ver em Coleções",
+      "notFound": "Esta coleção não existe, ou você não tem acesso a ela.",
+      "emptyFolder": "Esta coleção está vazia",
+      "emptyHint": "Crie uma coleção, ou mova para cá dashboards, análises e modelos.",
+      "personalHint": "Só você e os administradores veem o que está aqui. Para mostrar algo a outras pessoas, mova para outra coleção.",
+      "official": "Oficial",
+      "officialHint": "Mostra a todos que os números desta coleção são os que a organização usa.",
+      "cut": "A lista mostra até {{count}} itens de cada tipo. Use a busca para achar os outros.",
+      "chooseAll": "Escolher todos",
+      "chosen_one": "{{count}} escolhido",
+      "chosen_other": "{{count}} escolhidos",
+      "choose": "Escolher {{name}}",
+      "clear": "Limpar",
+      "deleteOne": "Excluir “{{name}}”?",
+      "deleteMany_one": "Excluir {{count}} item?",
+      "deleteMany_other": "Excluir {{count}} itens?",
+      "deleteHint": "Vão para a lixeira. O que usa estes itens deixa de funcionar até alguém restaurar.",
+      "deleted_one": "Item excluído.",
+      "deleted_other": "{{count}} itens excluídos.",
+      "types": {
+        "dashboard": "Dashboard",
+        "widget": "Análise",
+        "dataset": "Modelo",
+        "collection": "Coleção"
+      },
+      "unused": {
+        "title": "O que ninguém usa",
+        "action": "O que ninguém usa",
+        "period": "Sem uso há",
+        "days_one": "{{count}} dia",
+        "days_other": "{{count}} dias",
+        "hint": "Dashboards que ninguém abriu, análises fora de qualquer dashboard e modelos sem análise. O que mudou nesse tempo não aparece.",
+        "kept_one": "O histórico de uso guarda só {{count}} dia.",
+        "kept_other": "O histórico de uso guarda só {{count}} dias.",
+        "empty": "Tudo aqui está em uso",
+        "countedSince": "O uso é contado desde {{at}}.",
+        "notCounting": "O registro de uso está desligado nesta instalação, então não dá para saber o que ninguém abre.",
+        "more": "Há mais itens. Resolva estes para ver os outros."
       }
     },
     "access": {
@@ -1903,9 +1959,7 @@
       "tableInvalid": "Use letras minúsculas, números e _ (até 40 caracteres), sem começar com sqlite_, mat_ ou rollup_.",
       "modeLabel": "Como importar",
       "modeCreate": "Criar nova",
-      "modeCreateHint": "Cria uma tabela nova sem alterar as anteriores.",
       "modeReplace": "Substituir",
-      "modeReplaceHint": "Substitui os dados desta tabela após a revisão.",
       "previewTitle_one": "Prévia ({{count}} linha)",
       "previewTitle_other": "Prévia ({{count}} linhas)",
       "previewHint_one": "Arquivo inteiro validado: {{count}} linha. Os tipos abaixo serão usados na importação.",
@@ -1963,7 +2017,19 @@
         "real": "Decimal",
         "date": "Data"
       },
-      "updateSelected": "Atualizando {{table}}: escolha o novo arquivo."
+      "updateSelected": "Atualizando {{table}}: escolha o novo arquivo.",
+      "modeAppend": "Juntar linhas",
+      "appendSelected": "Juntando linhas em {{table}}: escolha o arquivo.",
+      "hints": {
+        "create": "Cria uma tabela nova sem alterar as anteriores.",
+        "replace": "Substitui os dados desta tabela após a revisão.",
+        "append": "Põe as linhas do arquivo depois das que já estão na tabela. As colunas têm de ser as mesmas."
+      },
+      "columnsDiffer": "As colunas do arquivo não são as da tabela, por isso nenhuma linha será gravada.",
+      "missingColumns": "Faltam no arquivo",
+      "extraColumns": "A tabela não tem",
+      "repeated": "Este mesmo arquivo já entrou nesta tabela. Se enviar de novo, as linhas ficam repetidas.",
+      "appendReview": "A tabela tem {{before}} linhas. Com mais {{more}}, ficará com {{after}}."
     },
     "empty": {
       "title": "Nenhuma conexão",
@@ -2188,6 +2254,7 @@
       },
       "reasons": {
         "same_source": "Já lê desta conexão.",
+        "other_customer": "A outra conexão é de um cliente, e esta não é dele: quem vê os painéis leria os números de outra pessoa.",
         "unprotected": "Na outra conexão as pessoas leriam mais do que podem. Ajuste as regras de linhas dela primeiro.",
         "review_stale": "Algo mudou desde que você conferiu. Confira de novo."
       },
@@ -2436,6 +2503,13 @@
           "dark": "Difícil de ver no modo escuro.",
           "both": "Difícil de ver no modo claro e no escuro."
         }
+      },
+      "home": {
+        "label": "Página inicial",
+        "help": "O dashboard que abre quando alguém entra. Quem não tem acesso a ele vê a página inicial de sempre.",
+        "none": "A página inicial de sempre",
+        "saved": "Página inicial salva.",
+        "failed": "Não foi possível carregar os dashboards."
       }
     },
     "usage": {
@@ -4240,7 +4314,13 @@
       "deleteDescription_other": "{{count}} itens serão movidos para a primeira aba ({{tab}}).",
       "deleteConfirm": "Excluir aba",
       "icon": "Ícone da aba",
-      "iconNone": "Sem ícone"
+      "iconNone": "Sem ícone",
+      "duplicate": "Duplicar aba",
+      "duplicateTitle": "Duplicar a aba “{{tab}}”",
+      "duplicateHint_one": "A aba nova recebe a cópia de {{count}} cartão. As cópias mudam sozinhas.",
+      "duplicateHint_other": "A aba nova recebe a cópia de {{count}} cartões. As cópias mudam sozinhas.",
+      "duplicateLeft_one": "{{count}} cartão não foi copiado: você não tem acesso a ele.",
+      "duplicateLeft_other": "{{count}} cartões não foram copiados: você não tem acesso a eles."
     },
     "refresh": {
       "label": "Atualização automática",
@@ -4581,7 +4661,9 @@
         "bounds": "Use números inteiros: colunas de 1 a 12, linha inicial positiva e altura de 1 a 40. O card deve caber nas 12 colunas.",
         "collision": "Esta posição sobrepõe outro card da mesma aba. Escolha outra posição ou coloque-o no final.",
         "changed": "Este card ou a sessão de edição mudou. Feche este painel e abra novamente para usar o layout atual."
-      }
+      },
+      "tab": "Aba",
+      "tabHint": "O cartão vai para o fim dessa aba, com os filtros e a aparência que tem."
     },
     "link": {
       "new": "Novo cartão de link",
@@ -4632,6 +4714,41 @@
       "hint": "{{name}}: o que há neste ponto, e no que ele é diferente de todo o resto.",
       "inside": "O que há neste ponto",
       "compared": "Este ponto e o resto"
+    },
+    "duplicate": {
+      "action": "Duplicar…",
+      "title": "Duplicar dashboard",
+      "description": "A cópia nasce como rascunho. Links, assinaturas, alertas, tokens e versões ficam só no original.",
+      "name": "{{name}} (cópia)",
+      "cards": "O que fazer com os cartões",
+      "same": "Usar os mesmos cartões",
+      "sameHint": "Quem muda um cartão muda nos dois dashboards.",
+      "own": "Copiar os cartões também",
+      "ownHint": "Cada cartão vira um novo, que muda sozinho.",
+      "where": "Coleção",
+      "submit": "Duplicar",
+      "anyway": "Duplicar mesmo assim"
+    },
+    "sections": {
+      "title": "Seção pronta",
+      "description": "Escolha um formato e o cartão de cada lugar. A seção entra no fim da aba.",
+      "names": {
+        "numbers": "Números em destaque",
+        "summary": "Resumo e gráfico",
+        "detail": "Gráfico e detalhes",
+        "compare": "Lado a lado",
+        "grid": "Grade"
+      },
+      "heading": "Título da seção (opcional)",
+      "place": "Lugar {{place}}",
+      "empty": "Nada",
+      "search": "Buscar cartões pelo nome",
+      "noCards": "Todas as análises já estão neste dashboard. Crie outra para usar uma seção.",
+      "submit": "Adicionar seção"
+    },
+    "width": {
+      "full": "Largura toda",
+      "hint": "Ligado, o dashboard ocupa a tela inteira. Desligado, fica na largura de uma página."
     }
   },
   "embed": {
@@ -4802,12 +4919,16 @@
       "administrators": "Com as regras de acesso ligadas, só quem administra a organização pode mudar isto.",
       "connectedAccounts": "Com as regras de acesso ligadas, só quem administra a organização vê as contas conectadas.",
       "summarizedTwice": "Este número não pode ser somado nem ter a média calculada de novo: já é uma média ou contagem distinta de cada grupo. Calcule-o na primeira etapa, com grupos maiores, ou use menor, maior ou mediana.",
-      "customers": "Este dashboard é de um cliente arquivado, ou tem algo de outro cliente, e por isso não pode sair daqui."
+      "customers": "Este dashboard é de um cliente arquivado, ou tem algo de outro cliente, e por isso não pode sair daqui.",
+      "circle": "Uma coleção não pode ficar dentro dela mesma.",
+      "depth": "São coleções demais, uma dentro da outra. O limite é 8.",
+      "personalFolder": "A coleção pessoal não pode ser movida, compartilhada nem excluída."
     },
     "download": {
       "forbidden": "Baixar resultados está desligado para você. Fale com quem administra a organização."
     },
     "report": {
+      "borrows": "Esta tabela mostra como meta o número de outro cartão, que nem todos podem ver. Tire essa meta, ou digite o número dela, para guardar o relatório.",
       "closed_full": "Os relatórios fechados já ocupam todo o espaço que têm ({{maxMegabytes}} MB). Exclua algum, ou peça mais espaço a quem cuida da instalação."
     },
     "link": {
@@ -4856,6 +4977,7 @@
     },
     "question": {
       "sourceMissing": "O que esta pergunta lê não existe mais.",
+      "sourceBroken": "Uma pergunta salva que esta lê não pode mais ser respondida. Abra essa pergunta para ver o motivo.",
       "sourceCycle": "Uma pergunta não pode ler a própria resposta: {{path}}.",
       "sourceKind": "A resposta dessa análise não pode ser lida por outra pergunta: ela é SQL, tabela dinâmica ou tem cálculos.",
       "sourceDepth": "Esta pergunta lê outras demais. Junte menos fontes.",
@@ -4868,6 +4990,9 @@
     },
     "customer": {
       "not_empty": "Este cliente ainda tem conteúdo. Mova ou apague as coleções e conexões dele, também na lixeira."
+    },
+    "access": {
+      "opens": "Mais pessoas teriam acesso a isto lá. Confirme para continuar."
     },
     "alert": {
       "metric_unavailable": "A métrica deste alerta não existe mais na análise. Escolha outra."
@@ -5219,6 +5344,10 @@
         "list_customers": {
           "running": "Listando clientes…",
           "done": "Clientes listados"
+        },
+        "duplicate_dashboard": {
+          "running": "Duplicando dashboard…",
+          "done": "Dashboard duplicado"
         },
         "read_content_files": {
           "running": "Lendo os arquivos…",
@@ -5586,7 +5715,7 @@
         "returns_one": "{{count}} item voltou junto com ela.",
         "returns_other": "{{count}} itens voltaram junto com ela.",
         "grantsLost": "A coleção era restrita: as liberações de acesso foram perdidas na exclusão e precisam ser refeitas.",
-        "uncollected": "A coleção volta vazia — os itens que estavam nela ficaram sem coleção."
+        "uncollected": "A coleção volta vazia: o que estava nela foi para a coleção de fora, ou ficou sem coleção."
       },
       "dashboard": {
         "trashedWidgets_one": "{{count}} widget deste dashboard ainda está na lixeira.",
@@ -6296,30 +6425,27 @@
     },
     "content": {
       "title": "Conteúdo que precisa de cuidado",
-      "card": "O que falha, está quebrado, não é usado ou está repetido, e todos os alertas e relatórios.",
+      "card": "O que falha, está quebrado ou repetido, e todos os alertas e relatórios.",
       "subtitle": "Tudo o que há na organização, seja de quem for. O que você manda para a lixeira pode voltar.",
       "views": {
         "failing": "Com erro",
         "broken": "Quebrado",
-        "unused": "Sem uso",
         "duplicated": "Repetido",
         "deliveries": "Alertas e relatórios"
       },
       "help": {
         "failing": "Análises cuja última consulta ao banco falhou, nos últimos {{days}} dias. Saem da lista quando voltam a funcionar.",
         "broken": "O que usa uma tabela, coluna, modelo ou conexão que não existe mais.",
-        "unused": "Ninguém abriu nos últimos {{days}} dias e nada mais usa.",
         "duplicated": "Os de cada grupo perguntam a mesma coisa do mesmo jeito. Fique com um.",
         "deliveries": "Todos, inclusive os que outras pessoas fizeram. Cada um é enviado com o acesso do dono."
       },
       "empty": {
         "failing": "Nada está falhando.",
         "broken": "Nada está quebrado.",
-        "unused": "Tudo foi usado.",
         "duplicated": "Nada está repetido."
       },
       "reasons": {
-        "missing_card": "A pergunta que ela lê foi excluída",
+        "missing_card": "Um cartão que ele lê foi apagado",
         "missing_model": "O modelo dela foi excluído",
         "missing_connection": "A conexão dela foi excluída",
         "missing_fields": "Campos que o modelo não tem mais:",
@@ -6331,11 +6457,7 @@
       "people_one": "{{count}} pessoa afetada",
       "people_other": "{{count}} pessoas afetadas",
       "lastFailure": "a última em {{at}}",
-      "lastSeen": "Visto pela última vez em {{at}}",
-      "neverSeen": "Nunca aberto",
       "createdAt": "Criado em {{at}}",
-      "countedSince": "O uso é contado desde {{at}}.",
-      "notCounted": "O uso não está sendo contado, então não dá para saber o que não é usado.",
       "choose": "Escolher {{name}}",
       "chosen_one": "{{count}} escolhido",
       "chosen_other": "{{count}} escolhidos",
@@ -7157,7 +7279,9 @@
       "customer": "cliente",
       "count": "quantos",
       "shared": "abertos sem regra a clientes",
-      "groups": "grupos"
+      "groups": "grupos",
+      "moved": "mudou de lugar",
+      "everybody": "aberto a todos"
     },
     "values": {
       "viewer": "leitor",
@@ -8428,7 +8552,9 @@
       "refresh": "intervalo de atualização",
       "timelines": "linhas do tempo",
       "filters": "filtros",
-      "layout": "layout"
+      "layout": "layout",
+      "parent": "coleção em volta",
+      "official": "oficial"
     },
     "reasons": {
       "review_stale": "Algo mudou desde que você olhou. Veja as mudanças de novo.",
@@ -8441,6 +8567,8 @@
       "invalid_layout": "Algo neste arquivo não está escrito como deveria: {{field}}",
       "no_files": "Não há arquivos de conteúdo ali.",
       "access_kept": "Quem vê uma coleção não muda por arquivo. Mude na própria coleção.",
+      "access_opens": "{{file}}: mais pessoas vão ver isto no lugar para onde o arquivo leva.",
+      "too_deep": "Coleções vão até 8 níveis, e nunca dentro de si mesmas.",
       "nothing_to_propose": "O repositório já tem tudo como está aqui.",
       "unreachable": "O repositório não respondeu. Confira o endereço.",
       "refused": "O repositório recusou o token.",

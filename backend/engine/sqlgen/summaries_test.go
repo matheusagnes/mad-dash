@@ -15,7 +15,7 @@ func TestWhatASummaryInAFormulaRefuses(t *testing.T) {
 			failure.InvalidExpression, "reason", "date_alone"},
 		`{"measures":[{"name":"x","expression":"sum(day)"}],"metrics":["x"]}`:  {failure.InvalidExpression, "reason", "needs_number"},
 		`{"measures":[{"name":"x","expression":"sum(total"}],"metrics":["x"]}`: {failure.InvalidExpression, "metric", "x"},
-		`{"measures":[{"name":"__md_m0","agg":"max","field":"total"},{"name":"x","expression":"sum(total)"}],"metrics":["x"]}`: {
+		`{"measures":[{"name":"__md_m0","agg":"max","field":"total"},{"name":"x","expression":"sum(total) + 1"}],"metrics":["x"]}`: {
 			failure.Invalid, "", ""},
 		`{"dimensions":["status"],"measures":[{"name":"mean","agg":"avg","field":"total"}],"metrics":["mean"],` +
 			`"steps":[{"measures":[{"name":"x","expression":"1 + avg(mean)"}],"metrics":["x"]}]}`: {failure.Calculation, "calculation", "x"},

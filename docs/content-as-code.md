@@ -77,7 +77,11 @@ are applied, all of them or none.
   `published: true` are published too.
 - The files win over what is here. When something changed after the plan was made, nothing is
   applied and you are asked to look again.
-- A file opens a collection to nobody: `restricted` only counts when the collection is made.
+- A file opens a collection to nobody: `restricted` and `parent`, the slug of the collection
+  around it, only count when the collection is made. The folder that is only of one person goes
+  as a restricted one.
+- When a file takes something to a collection where more people see it, the plan says so, and the
+  [audit trail](audit.md) has it once it is applied.
 
 ## A git repository
 

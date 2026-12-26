@@ -11,7 +11,7 @@ totals, and may be given to anybody.
 
 | Page | What is there | API |
 | --- | --- | --- |
-| **Operations › Content that needs a hand** (`/operations/content`) | cards that fail, broken, unused and repeated content, alerts and reports | `GET /api/v1/operations/content`, `GET /api/v1/operations/deliveries` |
+| **Operations › Content that needs a hand** (`/operations/content`) | cards that fail, broken and repeated content, alerts and reports | `GET /api/v1/operations/content`, `GET /api/v1/operations/deliveries` |
 | **Operations › Background work** (`/operations/work`) | what was done with nobody waiting, and what comes next | `GET /api/v1/operations/runs`, `GET /api/v1/operations/scheduled` |
 | **Settings › Security** | the security center | `GET /api/v1/operations/security` |
 | **Settings › Operations** | what people open, and a file with it | `GET /api/v1/usage/summary`, `GET /api/v1/usage/file` |
@@ -27,11 +27,13 @@ totals, and may be given to anybody.
 - **`broken`**: what names a table, a column, a field, a model or a connection that is not
   there any more. The tables are the ones that were last read from each connection, so a
   connection that was never read has nothing broken.
-- **`unused`**: dashboards, cards and models that nobody opened in the last `days`, and that
-  nothing else uses. It needs `MD_USAGE_ENABLED`: without it nothing is counted, and the list
-  is empty with `countedSince` null. What is newer than those days is not there.
 - **`duplicated`**: cards and models with the same question drawn in the same way. The equal
   ones have the same `group`.
+
+What nobody uses is in a list of its own, which editors have too: `/colecoes?unused`, or
+`GET /api/v1/collections/unused?days=`. Something is used when somebody opens it, by a link or
+an embed too, when a program reads it, when a report or an alert needs it, and when a card or a
+dashboard names it. It needs `MD_USAGE_ENABLED`, and says since when there is a count.
 
 What is chosen in the page goes to the trash, one by one, by the same routes as in the rest
 of the studio.
