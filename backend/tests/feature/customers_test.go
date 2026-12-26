@@ -5,6 +5,7 @@ import (
 	"encoding/json/v2"
 	"net/http"
 	"net/url"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -24,6 +25,7 @@ import (
 	"app/ldap/ldaptest"
 	"app/mails"
 	"app/models"
+	"app/permissions"
 	"app/tenant"
 	"app/tests"
 )
@@ -60,7 +62,7 @@ func (a *clientele) as(person tests.Person) *laraveltest.Client {
 
 func openClientele(t *testing.T, more map[string]string) *clientele {
 	t.Helper()
-	settings := map[string]string{"MD_AUTH_PER_MINUTE": "100", "MD_NOTIFY_BACKOFF_MS": "1", "MD_NOTIFY_ATTEMPTS": "1", "MD_STUDIO_URL": "https://bi.example.com"}
+	settings := map[string]string{"MD_SQLITE_ROOT": filepath.Dir(t.TempDir()), "MD_AUTH_PER_MINUTE": "100", "MD_NOTIFY_BACKOFF_MS": "1", "MD_NOTIFY_ATTEMPTS": "1", "MD_STUDIO_URL": "https://bi.example.com"}
 	for name, value := range more {
 		settings[name] = value
 	}
@@ -588,6 +590,108 @@ func (a *clientele) isExternal(person tests.Person) bool {
 	return row.External
 }
 
+// TestEachRuleHoldsByItself breaks what the other rules keep, one thing at a time.
+func TestEachRuleHoldsByItself(t *testing.T) {
+	a := openClientele(t, nil)
+	set := func(table, column string, id any, values db.Values) {
+		t.Helper()
+		if changed, err := db.Table(table).WhereEq(column, id).Update(a.client.Context(), values); err != nil || changed == 0 {
+			t.Fatalf("%d rows of %s changed: %v", changed, table, err)
+		}
+	}
+	board := func(name, collection string, cards ...string) string {
+		t.Helper()
+		url := arranged(t, a.client, a.ana, name, cards...)
+		if collection != "" {
+			a.owner.PatchJSON(url, map[string]any{"collectionUlid": collection}).AssertOK()
+		}
+
+		return url
+	}
+
+	// What is of a customer is closed to the others even without the mark of something restricted.
+	set("collections", "ulid", a.kilo.collection, db.Values{"restricted": false})
+	refused(t, a.as(a.carl).Get(a.kilo.board), http.StatusNotFound, "resource.not_found")
+	set("collections", "ulid", a.kilo.collection, db.Values{"restricted": true})
+	// And what stops being of one stays closed until somebody opens it.
+	spare := connect(t, a.client, a.ana, nil)
+	url := "/api/v1/datasources/" + spare.ULID
+	a.as(a.carl).Get(url).AssertOK()
+	a.owner.PatchJSON(url, map[string]any{"customerUlid": a.kilo.ulid}).AssertOK()
+	a.owner.PatchJSON(url, map[string]any{"customerUlid": nil}).AssertOK()
+	refused(t, a.as(a.carl).Get(url), http.StatusNotFound, "resource.not_found")
+
+	// Nor do they see something that is in no list, like what was just erased.
+	person := a.pia.Membership
+	person.Organization = &a.ana.Organization
+	may, err := permissions.Of(tenant.WithMembership(a.client.Context(), &person))
+	if err != nil || may.See(models.DataSourceSubject, 1<<40) {
+		t.Errorf("somebody of a customer sees what is of nobody: %v", err)
+	}
+
+	// The role of who is of a customer opens nothing.
+	set("organization_user", "user_id", a.pia.User.ID, db.Values{"role": models.Editor})
+	shelf, err := tenant.Unscoped[models.Collection]("a test").WhereEq("ulid", a.kilo.collection).First(a.client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := model.Create(a.client.Context(), &models.GroupAccessGrant{
+		OrganizationID: a.ana.Organization.ID, AccessGroupID: a.group(a.kilo, "people").ID,
+		SubjectType: models.CollectionSubject, SubjectID: shelf.ID, Permission: "manage",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	contains(t, a.as(a.pia).Get(a.kilo.board).AssertOK().Body, `"canEdit":false`)
+
+	// An invitation of a customer does not let in who came to work for the organization since.
+	a.owner.PostJSON(clients+"/"+a.kilo.ulid+"/people", map[string]any{"email": "nina@one.example.com"}).AssertStatus(http.StatusCreated)
+	var token string
+	for _, sent := range a.mails.Queued[mails.OrganizationInvitation]() {
+		if sent.HasTo("nina@one.example.com") {
+			_, token, _ = strings.Cut(sent.Mailable.AcceptURL, "/convite/")
+		}
+	}
+	nina := tests.Join(t, a.client, "nina@one.example.com", models.Editor, &a.ana.Organization)
+	a.as(nina).PostJSON("/api/v1/invitations/"+token+"/accept", map[string]any{})
+	if there, err := db.Table("access_group_members").WhereEq("user_id", nina.User.ID).Exists(a.client.Context()); err != nil || there {
+		t.Errorf("somebody of the organization is of a customer too: %v", err)
+	}
+
+	// A card of a customer may go out on a dashboard of nobody, and not on the one of another, also
+	// when only its connection says whose it is.
+	loose := a.made(widgets, map[string]any{"name": "Loose", "kind": "model", "datasetUlid": a.zulu.dataset, "spec": tableOf("region", "revenue")})
+	common, mixed := board("Common", "", a.kilo.card), board("Mixed", a.kilo.collection, loose)
+	a.owner.PostJSON(common+"/publish", nil).AssertOK()
+	a.owner.PostJSON(common+"/public-link", nil).AssertStatus(http.StatusCreated)
+	agent := connected(t, a.client, a.ana)
+	if said := agent.ask("tools/call", map[string]any{"name": "share_dashboard", "arguments": map[string]any{
+		"dashboardUlid": strings.TrimPrefix(mixed, dashboards+"/"),
+	}}); !strings.Contains(said, "something of another one") {
+		t.Errorf("a draft with something of two customers was shared: %s", said)
+	}
+
+	// Who came to be of a customer has no agent any more.
+	set("organization_user", "user_id", nina.User.ID, db.Values{"role": models.Owner})
+	theirs := connected(t, a.client, nina)
+	contains(t, theirs.ask("tools/list", map[string]any{}), "list_dashboards")
+	set("organization_user", "user_id", nina.User.ID, db.Values{"external": true})
+	refused(t, a.client.WithToken(theirs.secret).PostJSON("/mcp/v1", map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/list"}), http.StatusUnauthorized, "auth.unauthenticated")
+
+	// An alert that somebody turned on again, of a customer that is archived, goes nowhere.
+	a.owner.PostJSON(widgets+"/"+a.zulu.card+"/alerts", map[string]any{
+		"metricPath": "revenue", "operator": "gt", "threshold": 1, "aggregation": "sum", "recipients": []string{"late@two.example.com"},
+	}).AssertStatus(http.StatusCreated)
+	a.owner.PostJSON(clients+"/"+a.zulu.ulid+"/archive", nil).AssertOK()
+	set("widget_alerts", "enabled", false, db.Values{"enabled": true})
+	a.client.Travel(31 * time.Minute)
+	a.client.Command("mad-dash:check-alerts").AssertSuccessful()
+	for _, email := range a.mails.Emails() {
+		if email.HasTo("late@two.example.com") {
+			t.Errorf("an archived customer got %s", email.Subject)
+		}
+	}
+}
+
 func TestWhoComesToWorkForTheOrganizationIsOfNoCustomer(t *testing.T) {
 	a := openClientele(t, nil)
 	if _, err := db.Table("organization_user").WhereEq("user_id", a.ruth.User.ID).Update(a.client.Context(), db.Values{"deactivated_at": a.client.Now()}); err != nil {
@@ -712,6 +816,7 @@ func TestTheDirectoryOfTheHouseHasNobodyOfACustomer(t *testing.T) {
 func TestASharedConnectionIsNotOpenedToACustomerByMistake(t *testing.T) {
 	a := openClientele(t, nil)
 	shared := connect(t, a.client, a.ana, func(s *models.DataSource) { s.Name = "Everybody" })
+	a.made("/api/v1/collections", map[string]any{"name": "Spare"}) // so that no two things have the same id
 	shelf := a.made("/api/v1/collections", map[string]any{"name": "Common"})
 	_, dataset := modeled(t, a.client, a.ana, shared, sales())
 	a.owner.PatchJSON("/api/v1/datasets/"+dataset.ULID, map[string]any{"collectionUlid": shelf}).AssertOK()

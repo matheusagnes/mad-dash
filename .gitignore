@@ -33,6 +33,7 @@ site/
 test-results/
 playwright-report/
 e2e/.auth/
+backend/tests/**/storage/
 *.log
 
 # ---------------------------------------------------------------------------

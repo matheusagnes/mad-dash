@@ -37,7 +37,7 @@ export function CustomerPage() {
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6">
       <Button asChild variant="ghost" size="sm" className="self-start">
-        <Link to="/clientes">
+        <Link to="/customers">
           <ArrowLeft aria-hidden className="h-4 w-4" /> {t('title')}
         </Link>
       </Button>
@@ -92,7 +92,7 @@ function Detail({ customer }: { customer: CustomerDetail }) {
     remove.mutate(undefined, {
       onSuccess: () => {
         toast.success(t('done.remove'));
-        void navigate('/clientes');
+        void navigate('/customers');
       },
       onError: failed,
     });

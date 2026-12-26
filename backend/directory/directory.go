@@ -313,7 +313,7 @@ func ApplyRoles(ctx context.Context, users []int64) error {
 		return err
 	}
 	members, err := tenant.Query[models.Membership](ctx).WhereIn("user_id", users).
-		WhereEq("external", false).WhereNe("provision_source", models.Local).WhereNe("role", models.Owner).With("user").Get(ctx)
+		WhereNe("provision_source", models.Local).WhereNe("role", models.Owner).With("user").Get(ctx)
 	if err != nil {
 		return err
 	}
