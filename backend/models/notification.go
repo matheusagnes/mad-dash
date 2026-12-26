@@ -25,11 +25,14 @@ type NotificationChannel struct {
 	LastDeliveryAt *time.Time `json:"-"`
 	LastError      *string    `json:"-"`
 	LastErrorAt    *time.Time `json:"-"`
-	CreatedBy      *int64     `json:"-"`
-	CreatedAt      time.Time  `json:"-"`
-	UpdatedAt      time.Time  `json:"-"`
-	DeletedAt      *time.Time `json:"-"`
-	DeletedBy      *int64     `json:"-"`
+	// HeardAt is when WhatsApp first told something to this server for the channel. Nothing is sent
+	// before it, for nobody could ask to stop.
+	HeardAt   *time.Time `json:"-"`
+	CreatedBy *int64     `json:"-"`
+	CreatedAt time.Time  `json:"-"`
+	UpdatedAt time.Time  `json:"-"`
+	DeletedAt *time.Time `json:"-"`
+	DeletedBy *int64     `json:"-"`
 }
 
 func (c *NotificationChannel) SetOrganization(id int64) { c.OrganizationID = id }

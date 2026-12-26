@@ -133,7 +133,9 @@ type Settings struct {
 	Notify   notify.Settings
 	Channels int // MD_NOTIFY_MAX_CHANNELS, of an alert or a subscription
 	Widgets  int // MD_MAIL_MAX_WIDGETS, of a dashboard that is sent
-	Insight  InsightSettings
+
+	WhatsAppDaily int // MD_WHATSAPP_DAILY, messages of an organization in one day, for each one is paid
+	Insight       InsightSettings
 
 	AI AISettings
 }
@@ -461,6 +463,8 @@ func settings(env *config.Env) Settings {
 		},
 		Channels: env.Int("MD_NOTIFY_MAX_CHANNELS", 10),
 		Widgets:  env.Int("MD_MAIL_MAX_WIDGETS", 12),
+
+		WhatsAppDaily: env.Int("MD_WHATSAPP_DAILY", 200),
 		Insight: InsightSettings{
 			Limits: insight.Limits{
 				Change:    decimal(env, "MD_AI_DIGEST_POP_THRESHOLD", 0.25),

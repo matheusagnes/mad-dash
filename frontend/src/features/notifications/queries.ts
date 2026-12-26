@@ -162,6 +162,18 @@ export function useChannels(enabled = true) {
   });
 }
 
+export function useWhatsApp(ulid: string, enabled = true) {
+  return useQuery({
+    queryKey: [...channelKeys.all, ulid, 'whatsapp'],
+    queryFn: () => channelsApi.whatsapp(ulid),
+    enabled,
+  });
+}
+
+export function useWhatsAppTemplates() {
+  return useMutation({ mutationFn: channelsApi.whatsappTemplates });
+}
+
 export function useCreateChannel() {
   const queryClient = useQueryClient();
   return useMutation({

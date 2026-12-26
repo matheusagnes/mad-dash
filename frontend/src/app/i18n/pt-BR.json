@@ -1566,6 +1566,7 @@
       "slack": "Slack",
       "telegram": "Telegram",
       "discord": "Discord",
+      "whatsapp": "WhatsApp",
       "slack_app": "Slack (aplicativo)",
       "webhook": "Webhook"
     },
@@ -1574,6 +1575,7 @@
       "slack": "Uma URL de incoming webhook do Slack. A mensagem leva os números principais e um link.",
       "telegram": "Um robô seu escreve no chat. A mensagem leva os números, os gráficos e os arquivos.",
       "discord": "Um webhook de um canal do Discord. A mensagem leva os números, os gráficos e os arquivos.",
+      "whatsapp": "A API oficial do WhatsApp. Só manda um modelo aprovado, para quem aceitou receber.",
       "slack_app": "Um aplicativo seu no Slack. Além dos números, envia os gráficos e os arquivos direto, sem deixar imagens em um endereço público.",
       "webhook": "Um endpoint seu. Recebe um JSON assinado em HMAC-SHA256 no cabeçalho X-MadDash-Signature."
     },
@@ -1610,6 +1612,85 @@
           "wrong": "O canal é um #nome ou um ID, como C0123456789."
         }
       }
+    },
+    "whatsapp": {
+      "cost": "A Meta cobra por mensagem, direto da sua conta do WhatsApp Business. O preço depende do país e da categoria do modelo.",
+      "limit_one": "Esta organização envia no máximo {{count}} mensagem por dia.",
+      "limit_other": "Esta organização envia no máximo {{count}} mensagens por dia.",
+      "number": {
+        "label": "ID do número de telefone",
+        "hint": "Em WhatsApp › Configuração da API, no painel do aplicativo. Não é o número em si."
+      },
+      "business": {
+        "label": "ID da conta do WhatsApp Business",
+        "hint": "Na mesma tela, logo abaixo."
+      },
+      "token": {
+        "label": "Token de um usuário do sistema",
+        "hint": "Em Configurações da empresa › Usuários do sistema, com whatsapp_business_messaging e whatsapp_business_management. O token provisório vale um dia."
+      },
+      "secret": {
+        "label": "Chave secreta do aplicativo",
+        "hint": "Em Configurações do app › Básico. Confere que cada aviso veio mesmo da Meta."
+      },
+      "template": {
+        "label": "Modelo de mensagem",
+        "hint": "O texto tem que dizer como parar, por exemplo “Responda SAIR para não receber mais”. Crie o modelo no Gerenciador do WhatsApp e espere a aprovação.",
+        "choose": "Escolha um modelo",
+        "read": "Buscar modelos",
+        "none": "Esta conta não tem nenhum modelo.",
+        "failed": "Não foi possível buscar os modelos."
+      },
+      "problem": {
+        "not_approved": "não aprovado",
+        "has_media": "com imagem, arquivo ou botão que não dá para preencher aqui",
+        "no_way_out": "não diz como parar",
+        "other_use": "só para códigos de acesso"
+      },
+      "fill": {
+        "title": "Nome do dashboard ou da análise",
+        "numbers": "Números principais ou a condição do alerta",
+        "date": "Data e hora",
+        "organization": "Nome da organização",
+        "link": "Link para abrir no estúdio"
+      },
+      "people": {
+        "label": "Quem recebe",
+        "hint": "Só quem aceitou. Escreva como cada pessoa aceitou: fica registrado com a data e com quem escreveu. Quem responder SAIR para de receber na hora, e só a própria pessoa volta, respondendo VOLTAR.",
+        "phone": "Número com o país",
+        "phoneExample": "+55 11 98765-4321",
+        "name": "Nome",
+        "nameExample": "Nome",
+        "how": "Como aceitou",
+        "howExample": "ex.: assinou o termo em 10/12",
+        "add": "Adicionar pessoa",
+        "remove": "Tirar {{who}}",
+        "stopped": "Pediu para parar"
+      },
+      "wrong": {
+        "number": "O ID do número só tem algarismos e não é o número de telefone.",
+        "business": "O ID da conta só tem algarismos.",
+        "token": "Isto não parece o token de um usuário do sistema.",
+        "secret": "A chave secreta do aplicativo tem 32 caracteres, de 0 a 9 e de a a f.",
+        "template": "Escolha um modelo aprovado que diga como parar.",
+        "values": "Escolha o que vai em cada variável do modelo.",
+        "people": "Escreva cada número com + e o código do país, uma vez só, e como a pessoa aceitou."
+      },
+      "setup": {
+        "title": "Falta ligar o WhatsApp a este servidor. Antes disso nada é enviado, porque ninguém conseguiria pedir para parar.",
+        "open": "No painel do aplicativo na Meta, abra WhatsApp › Configuração.",
+        "paste": "Em Webhook, cole a URL de retorno e o token de verificação abaixo.",
+        "subscribe": "Assine os campos messages e user_preferences.",
+        "test": "Volte aqui e envie um teste: vai para a primeira pessoa da lista.",
+        "url": "URL de retorno",
+        "token": "Token de verificação",
+        "copy": "Copiar {{what}}",
+        "again": "Conferir de novo",
+        "failed": "Não foi possível carregar os dados deste canal."
+      },
+      "today": "Hoje: {{sent}} de {{limit}} mensagens da organização.",
+      "stopped_one": "{{count}} pessoa pediu para parar",
+      "stopped_other": "{{count}} pessoas pediram para parar"
     },
     "urlLabel": "URL",
     "urlHintSlack": "Crie em api.slack.com › Incoming Webhooks. Começa com https://hooks.slack.com/services/.",

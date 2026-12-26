@@ -1566,6 +1566,7 @@
       "slack": "Slack",
       "telegram": "Telegram",
       "discord": "Discord",
+      "whatsapp": "WhatsApp",
       "slack_app": "Slack (application)",
       "webhook": "Webhook"
     },
@@ -1574,6 +1575,7 @@
       "slack": "Une URL de webhook entrant Slack. Le message contient les chiffres principaux et un lien.",
       "telegram": "Un bot à vous écrit dans la discussion. Le message contient les nombres, les graphiques et les fichiers.",
       "discord": "Un webhook d’un salon Discord. Le message contient les nombres, les graphiques et les fichiers.",
+      "whatsapp": "L’API officielle de WhatsApp. Elle n’envoie qu’un modèle approuvé, à qui a accepté.",
       "slack_app": "Une application à vous sur Slack. En plus des nombres, elle envoie directement les graphiques et les fichiers, sans image à une adresse publique.",
       "webhook": "Votre propre point de terminaison. Reçoit du JSON signé en HMAC-SHA256 dans l’en-tête X-MadDash-Signature."
     },
@@ -1610,6 +1612,85 @@
           "wrong": "Un canal est un #nom ou un ID, comme C0123456789."
         }
       }
+    },
+    "whatsapp": {
+      "cost": "Meta facture chaque message, directement sur votre compte WhatsApp Business. Le prix dépend du pays et de la catégorie du modèle.",
+      "limit_one": "Cette organisation envoie au plus {{count}} message par jour.",
+      "limit_other": "Cette organisation envoie au plus {{count}} messages par jour.",
+      "number": {
+        "label": "ID du numéro de téléphone",
+        "hint": "Dans WhatsApp › Configuration de l’API, dans le tableau de bord de l’application. Ce n’est pas le numéro lui-même."
+      },
+      "business": {
+        "label": "ID du compte WhatsApp Business",
+        "hint": "Sur le même écran, juste en dessous."
+      },
+      "token": {
+        "label": "Jeton d’un utilisateur système",
+        "hint": "Dans Paramètres d’entreprise › Utilisateurs système, avec whatsapp_business_messaging et whatsapp_business_management. Le jeton temporaire dure un jour."
+      },
+      "secret": {
+        "label": "Clé secrète de l’application",
+        "hint": "Dans Paramètres de l’app › Général. Elle prouve que chaque avis vient bien de Meta."
+      },
+      "template": {
+        "label": "Modèle de message",
+        "hint": "Le texte doit dire comment arrêter, par exemple « Répondez STOP pour ne plus rien recevoir ». Créez le modèle dans le Gestionnaire WhatsApp et attendez l’approbation.",
+        "choose": "Choisissez un modèle",
+        "read": "Chercher les modèles",
+        "none": "Ce compte n’a aucun modèle.",
+        "failed": "Impossible de chercher les modèles."
+      },
+      "problem": {
+        "not_approved": "non approuvé",
+        "has_media": "avec une image, un fichier ou un bouton qu’on ne peut pas remplir ici",
+        "no_way_out": "ne dit pas comment arrêter",
+        "other_use": "réservé aux codes de connexion"
+      },
+      "fill": {
+        "title": "Nom du tableau de bord ou de l’analyse",
+        "numbers": "Chiffres principaux, ou condition de l’alerte",
+        "date": "Date et heure",
+        "organization": "Nom de l’organisation",
+        "link": "Lien pour ouvrir dans le studio"
+      },
+      "people": {
+        "label": "Qui reçoit",
+        "hint": "Seulement les personnes qui ont accepté. Écrivez comment chacune a accepté : c’est gardé avec la date et l’auteur. Qui répond STOP ne reçoit plus rien aussitôt, et seule cette personne peut revenir, en répondant START.",
+        "phone": "Numéro avec le pays",
+        "phoneExample": "+33 6 12 34 56 78",
+        "name": "Nom",
+        "nameExample": "Nom",
+        "how": "Comment elle a accepté",
+        "howExample": "ex. : a signé le formulaire le 10/12",
+        "add": "Ajouter une personne",
+        "remove": "Retirer {{who}}",
+        "stopped": "A demandé d’arrêter"
+      },
+      "wrong": {
+        "number": "L’ID du numéro n’a que des chiffres et n’est pas le numéro de téléphone.",
+        "business": "L’ID du compte n’a que des chiffres.",
+        "token": "Cela ne ressemble pas au jeton d’un utilisateur système.",
+        "secret": "La clé secrète de l’application a 32 caractères, de 0 à 9 et de a à f.",
+        "template": "Choisissez un modèle approuvé qui dit comment arrêter.",
+        "values": "Choisissez ce qui va dans chaque variable du modèle.",
+        "people": "Écrivez chaque numéro avec + et l’indicatif du pays, une seule fois, et comment la personne a accepté."
+      },
+      "setup": {
+        "title": "WhatsApp n’est pas encore relié à ce serveur. Rien n’est envoyé avant, car personne ne pourrait demander d’arrêter.",
+        "open": "Dans le tableau de bord de l’application chez Meta, ouvrez WhatsApp › Configuration.",
+        "paste": "Dans Webhook, collez l’URL de rappel et le jeton de vérification ci-dessous.",
+        "subscribe": "Abonnez-vous aux champs messages et user_preferences.",
+        "test": "Revenez ici et envoyez un test : il va à la première personne de la liste.",
+        "url": "URL de rappel",
+        "token": "Jeton de vérification",
+        "copy": "Copier {{what}}",
+        "again": "Vérifier de nouveau",
+        "failed": "Impossible de charger les données de ce canal."
+      },
+      "today": "Aujourd’hui : {{sent}} sur {{limit}} messages de l’organisation.",
+      "stopped_one": "{{count}} personne a demandé d’arrêter",
+      "stopped_other": "{{count}} personnes ont demandé d’arrêter"
     },
     "urlLabel": "URL",
     "urlHintSlack": "Créez-la sur api.slack.com › Incoming Webhooks. Elle commence par https://hooks.slack.com/services/.",
