@@ -53,7 +53,7 @@ def copy_to_the_lake(address, token):
     for source in get(address, "/api/v1/datasources", token):
         if source["engine"] != "sqlite":
             continue
-        for table in get(address, f"/api/v1/datasources/{source['ulid']}/schema", token)["schema"]["tables"]:
+        for table in get(address, f"/api/v1/datasources/{source['ulid']}/schema", token)["tables"]:
             offer = get(address, f"/api/v1/lake/datasources/{source['ulid']}/table?table={table['name']}", token)
             if not offer["key"] or (table.get("rowCount") or 2) < 2:
                 continue
