@@ -250,10 +250,7 @@ describe('model kind: mutations + undo', () => {
     store().addDimension('country');
     store().addDimension('order_date');
     store().reorderDimensions(0, 1);
-    expect(store().draft.model.dimensions.map((d) => d.field)).toEqual([
-      'order_date',
-      'country',
-    ]);
+    expect(store().draft.model.dimensions.map((d) => d.field)).toEqual(['order_date', 'country']);
 
     store().addModelMetric('revenue');
     store().addModelMetric('total');
@@ -395,10 +392,7 @@ describe('model kind: hydration from a saved spec', () => {
 
     expect(store().draft.typeLocked).toBe(true);
     expect(store().draft.model.datasetUlid).toBe('dst_1');
-    expect(store().draft.model.dimensions.map((d) => d.field)).toEqual([
-      'order_date',
-      'country',
-    ]);
+    expect(store().draft.model.dimensions.map((d) => d.field)).toEqual(['order_date', 'country']);
     expect(store().draft.model.dimensions[1].label).toBe('País');
     expect(store().draft.limit).toBe(12);
     expect(isDirty(store())).toBe(false);
@@ -463,4 +457,14 @@ describe('setDrill (display.drill, Tier B)', () => {
     store().redo();
     expect(store().draft.display.drill?.enabled).toBe(true);
   });
+});
+
+it('has nothing to lose after the session is another one', () => {
+  store().init({ kind: 'sql', dataSourceUlid: 'ds_1' });
+  store().setName('Sales');
+  expect(isDirty(store())).toBe(true);
+
+  // The builder is still on the screen when who starts again is taken to another page.
+  useBuilderStore.setState(useBuilderStore.getInitialState(), true);
+  expect(isDirty(store())).toBe(false);
 });
