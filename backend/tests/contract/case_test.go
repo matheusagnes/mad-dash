@@ -401,6 +401,9 @@ var plainNumber = regexp.MustCompile(`"format":\{"kind":"number"\},|,"format":\{
 // tell them from the ones that are zero.
 var missing = regexp.MustCompile(`,"missing":\[[0-9,]+\]`)
 
+// pace is how a gauge is doing against its goal. PHP left that to whoever read it.
+var pace = regexp.MustCompile(`,"pace":\{[^{}]*"state":"[a-z_]+"\}`)
+
 // seal is of the settings of a connection, for whoever decides who reads it. PHP could not
 // turn the rules on, and said so.
 var seal = regexp.MustCompile(`,"seal":"[^"]*"`)
@@ -427,7 +430,7 @@ var more = strings.NewReplacer(
 // added averages up in the total of a table.
 func alike(want, got string) (string, string) {
 	const said = `,"noSum":true`
-	for _, added := range []*regexp.Regexp{downloads, missing, seal} {
+	for _, added := range []*regexp.Regexp{downloads, missing, pace, seal} {
 		got = added.ReplaceAllString(got, "")
 	}
 	got = owned.ReplaceAllString(more.Replace(got), "")
