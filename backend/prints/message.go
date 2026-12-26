@@ -31,10 +31,14 @@ type piece struct {
 
 // Chart draws a card as a PNG for a message, or gives nil for one that is not a chart: the
 // others say more as text.
-func Chart(ctx context.Context, drawing *boards.Drawing, style *dashboard.CardStyle, locale string) ([]byte, error) {
+func Chart(ctx context.Context, drawing *boards.Drawing, style *dashboard.CardStyle, locale string, theme *int64) ([]byte, error) {
 	its := services.From(ctx)
+	dress, err := dressed(ctx, theme)
+	if err != nil {
+		return nil, err
+	}
 	drawn, err := its.Charts.Card(ctx, drawing.Block, chart.Look{
-		Width: chartWide, Height: chartHigh, Locale: locale, Palette: tenant.Organization(ctx).Palette(), Style: style,
+		Width: chartWide, Height: chartHigh, Locale: locale, Dress: dress.charts, Style: style,
 	})
 	if err != nil {
 		return nil, err
@@ -48,7 +52,7 @@ func Chart(ctx context.Context, drawing *boards.Drawing, style *dashboard.CardSt
 	}
 	var picture bytes.Buffer
 	err = its.Paper.Picture(ctx, paper.Board{
-		Lang: locale[:2], About: []string{}, Scale: pictureWide / chartWide,
+		Lang: locale[:2], About: []string{}, Scale: pictureWide / chartWide, Brand: dress.Brand,
 		Sections: []paper.Section{{Place: paper.Place{Kind: paper.Card, Unit: drawn.Unit, Pieces: drawn.Pieces}}},
 	}, &picture)
 

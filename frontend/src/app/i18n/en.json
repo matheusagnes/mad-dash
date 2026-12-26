@@ -738,7 +738,8 @@
       "limitRows": "How many rows (max {{cap}})",
       "addCalculation": "Calculate",
       "segment": "Segment",
-      "filterAfter": "After summarizing"
+      "filterAfter": "After summarizing",
+      "addColumn": "Column"
     },
     "trail": {
       "label": "Question steps",
@@ -749,7 +750,8 @@
       "keepUntilHere": "Keep only up to here",
       "groupBy": "By {{field}}",
       "groupByBucket": "By {{field}} ({{bucket}})",
-      "limit": "Top {{n}}"
+      "limit": "Top {{n}}",
+      "param": "A dashboard filter gives this value."
     },
     "viz": {
       "label": "Visualization",
@@ -802,7 +804,9 @@
       "failed": "Could not save.",
       "defaultName": "Question about {{source}}",
       "tableUnavailable": "That table is no longer available in this connection.",
-      "noDataset": "This question has no model to save against."
+      "noDataset": "This question has no model to save against.",
+      "over": "Update “{{name}}”",
+      "overHint": "It changes the question and keeps the look. Turn it off to save a new analysis."
     },
     "fromWidget": {
       "unsupported": "This widget is SQL-based — open it in the full editor.",
@@ -863,6 +867,53 @@
         "total": "Show {{metric}} without grouping.",
         "trend": "Show {{metric}} by {{field}}, grouped by {{bucket}}, in chronological order. Up to 100 periods.",
         "ranking": "Show the 10 highest values of {{metric}}, grouped by {{field}}. Ties follow group order."
+      }
+    },
+    "stage": {
+      "name": "Step {{n}}",
+      "steps": "What step {{n}} does",
+      "next": "New step",
+      "nextHint": "Go on from this result: filter the summary, summarize it again…",
+      "nextNeeds": "Group or summarize first: the new step starts from that result.",
+      "choose": "Add what comes next to this step",
+      "empty": "It uses the result of the step before. Filter it, add a column or summarize again.",
+      "preview": "Preview of step {{n}}",
+      "previewHint": "Up to {{rows}} rows of what this step gives.",
+      "remove": "Remove step {{n}}",
+      "removeHint": "Removes this step and the ones after it",
+      "onlyKept_one": "It only counts the {{count}} row that step {{step}} keeps, not all of them.",
+      "onlyKept_other": "It only counts the {{count}} rows that step {{step}} keeps, not all of them."
+    },
+    "column": {
+      "label": "Column name",
+      "type": "Type",
+      "expression": "Formula",
+      "placeholder": "e.g. total * 0.1",
+      "fields": "Insert a field in the formula"
+    },
+    "measure": {
+      "other": "Another calculation…",
+      "of": "Summarize",
+      "function": "How",
+      "rows": "Number of rows",
+      "loose": "This number is already an average or a distinct count of each group: adding it up would be wrong.",
+      "functions": {
+        "sum": "Sum",
+        "avg": "Average",
+        "median": "Median",
+        "min": "Lowest",
+        "max": "Highest",
+        "count": "Count",
+        "countDistinct": "Different values"
+      },
+      "labels": {
+        "sum": "Sum of {{field}}",
+        "avg": "Average of {{field}}",
+        "median": "Median of {{field}}",
+        "min": "Lowest {{field}}",
+        "max": "Highest {{field}}",
+        "count": "Count of {{field}}",
+        "countDistinct": "{{field}} (different values)"
       }
     }
   },
@@ -1256,7 +1307,10 @@
       "ageTruncated": "The result was truncated, so its latest date may be missing. Use an analysis that returns the maximum date across the intended records, then test again.",
       "anyRow": "When there are results",
       "rowsAre": "Rows {{condition}}",
-      "rowsHint": "Tells by how many rows the result has. With “greater than 0” it tells when there is any result."
+      "rowsHint": "Tells by how many rows the result has. With “greater than 0” it tells when there is any result.",
+      "goalChanges": "When the state of the goal changes",
+      "goalHint": "It tells you once for each change: behind the pace, goal reached, a limit that is about to pass or did. In a new period, it only tells bad news.",
+      "goalUnavailable": "Use a gauge with a period goal. The period of today needs a value."
     },
     "schedule": {
       "kindLabel": "Frequency",
@@ -1299,7 +1353,8 @@
       "sum": "sum",
       "percent_change": "Percentage change",
       "age_hours": "Time since latest date (hours)",
-      "rows": "number of rows"
+      "rows": "number of rows",
+      "goal": "state of the goal"
     },
     "recipients": {
       "label": "Recipients",
@@ -1353,7 +1408,8 @@
         "sum_unavailable": "The numbers of this metric cannot be added up, like averages and ratios. Choose the first, the largest or the smallest value.",
         "data_age_unavailable": "The column has no usable date. Check its name, date format and whether the analysis has results.",
         "data_age_future": "The latest date is in the future. Check the column and its timezone.",
-        "data_age_truncated": "The result was truncated. Use an analysis that returns the maximum date across the intended records."
+        "data_age_truncated": "The result was truncated. Use an analysis that returns the maximum date across the intended records.",
+        "goal_unavailable": "Use a gauge with a period goal. The period of today needs a value."
       }
     },
     "deliveryHealth": {
@@ -3646,7 +3702,23 @@
       "datesHint": "The last day is included. These are fixed dates using the source values; they do not advance automatically next month. Other filters still apply.",
       "apply": "Apply goal",
       "remove": "Remove goal and period",
-      "locked": "Remove the period goal before changing the visualization."
+      "locked": "Remove the period goal before changing the visualization.",
+      "source": "Where the goal comes from",
+      "typed": "Dates and value typed here",
+      "unit": "Period",
+      "units": {
+        "year": "This year",
+        "month": "This month",
+        "day": "Today"
+      },
+      "movingHint": "The period follows the calendar, and the value comes from the Goals page.",
+      "kind": "What is wanted",
+      "kinds": {
+        "reach": "Reach the value",
+        "limit": "Do not pass the value",
+        "minimum": "Do not go below the value"
+      },
+      "unknown": "A goal that does not exist any more"
     },
     "format": {
       "kinds": {
@@ -3750,7 +3822,9 @@
       "fixed": "A fixed number",
       "value": "Goal value",
       "label": "Name",
-      "labelPlaceholder": "Goal"
+      "labelPlaceholder": "Goal",
+      "sets": "Goals of the organization",
+      "setHint": "Each period uses the value in the Goals page."
     },
     "guides": {
       "percent": "Stacked to 100%",
@@ -3770,8 +3844,17 @@
       "ticks": "Number of marks",
       "zero": "Start at zero",
       "zeroHint": "Without the zero, small differences look large.",
-      "log": "Logarithmic scale",
-      "logHint": "For numbers of very different sizes. Takes no zeros or negatives."
+      "scale": "Scale of the numbers",
+      "scales": {
+        "even": "Even",
+        "power": "Power",
+        "log": "Logarithmic"
+      },
+      "scaleHints": {
+        "even": "Each step of the axis is worth the same.",
+        "power": "Gives more room to small numbers. Takes zeros and negatives.",
+        "log": "For numbers of very different sizes. Takes no zeros or negatives."
+      }
     },
     "order": {
       "title": "Order of the items",
@@ -3849,6 +3932,11 @@
       "badLogo": "Use a PNG, JPEG or SVG image of up to 200 KB.",
       "top": "At the top of each page",
       "bottom": "At the bottom of each page"
+    },
+    "steps": {
+      "title": "A question with steps or its own calculations",
+      "description": "Here you change the look and the interactions. The steps of the question are edited in Explore.",
+      "edit": "Edit in Explore"
     }
   },
   "dash": {
@@ -4214,7 +4302,9 @@
       "warningPassword": "Anyone with the link and the password sees the published version.",
       "noVisits": "No visits yet",
       "visits_one": "{{count}} visit · last on {{date}}",
-      "visits_other": "{{count}} visits · last on {{date}}"
+      "visits_other": "{{count}} visits · last on {{date}}",
+      "goals": "Goals of the organization",
+      "goalsHint": "The charts show the goals that they use. When off, people outside do not see them, nor hear that there are any."
     },
     "embedModal": {
       "title": "Embed dashboard",
@@ -4495,7 +4585,8 @@
       "closed": "This data has not been opened to you yet. Talk to an administrator of the organization.",
       "sql": "Queries written in SQL do not work with the data access rules. Use a model, or talk to an administrator.",
       "hiddenParts": "Part of this is hidden from you. Only someone who sees all of it can save or export it.",
-      "administrators": "While the data access rules are on, only an administrator can change this."
+      "administrators": "While the data access rules are on, only an administrator can change this.",
+      "summarizedTwice": "This number cannot be added up or averaged again: it is already an average or a distinct count of each group. Calculate it in the first step, with larger groups, or use the lowest, the highest or the median."
     },
     "download": {
       "forbidden": "Downloading results is turned off for you. Talk to whoever manages the organization."
@@ -4784,6 +4875,14 @@
           "running": "Reading the glossary…",
           "done": "Glossary read"
         },
+        "list_goals": {
+          "running": "Reading the goals…",
+          "done": "Goals read"
+        },
+        "get_goal_progress": {
+          "running": "Checking how the goal is doing…",
+          "done": "Goal checked"
+        },
         "get_dataset_usage": {
           "running": "Checking what uses the model…",
           "done": "Use of the model checked"
@@ -4913,7 +5012,8 @@
       "timeline": "Timelines",
       "event": "Events",
       "term": "Glossary",
-      "letterhead": "Letterheads"
+      "letterhead": "Letterheads",
+      "goal": "Goals"
     },
     "deletedBy": "Deleted by {{name}} · {{when}}",
     "deletedUnknown": "Deleted {{when}}",
@@ -4993,6 +5093,10 @@
       },
       "letterhead": {
         "reports": "The reports that used it have the usual header and footer until it is back."
+      },
+      "goal": {
+        "cards": "The charts that used it are without the goal until it is back.",
+        "back": "The charts that used it show the goal again."
       }
     },
     "empty": {
@@ -6028,6 +6132,89 @@
     "remove": "Move {{name}} to the trash",
     "removed": "{{name}} is in the trash."
   },
+  "goals": {
+    "nav": "Goals",
+    "description": "What is wanted of each number, by year, month or day. The charts use these goals and show the pace.",
+    "add": "New goal",
+    "editTitle": "Edit goal",
+    "formHint": "Say which number the goal follows. The values of each period come next.",
+    "name": "Name",
+    "namePlaceholder": "Team sales",
+    "model": "Model",
+    "metric": "Number",
+    "field": "Date",
+    "choose": "Choose",
+    "noModels": "A goal needs a model with a date and at least one metric. Create one in Models.",
+    "kind": "What is wanted",
+    "kinds": {
+      "reach": "Reach it",
+      "limit": "Do not pass it",
+      "minimum": "Do not go below it"
+    },
+    "kindHints": {
+      "reach": "Sales, new customers: the more, the better.",
+      "limit": "Expenses: it warns when the pace will pass the limit.",
+      "minimum": "Stock, cash, a score: the number should never be below it."
+    },
+    "empty": "No goals yet",
+    "emptyHint": "Start with the number that the team follows every month.",
+    "emptyReader": "An editor can create the first ones.",
+    "back": "Back to the goals",
+    "edit": "Edit",
+    "remove": "Move {{name}} to the trash",
+    "removed": "{{name}} is in the trash.",
+    "unit": "Period",
+    "units": {
+      "year": "Year",
+      "month": "Month",
+      "day": "Day"
+    },
+    "unitHints": {
+      "year": "Without a value here, the goal of the year is the sum of the months, when all twelve are there.",
+      "month": "Without a value here, the goal of the month is the sum of the days, when all of them are there.",
+      "day": "Each day with its own value."
+    },
+    "before": "Previous",
+    "after": "Next",
+    "saveMany_one": "Save {{count}} value",
+    "saveMany_other": "Save {{count}} values",
+    "saved": "Goals saved.",
+    "discard": "Undo",
+    "fill": "Put {{value}} in the empty ones",
+    "import": "Bring from a spreadsheet",
+    "reading": "Reading…",
+    "importHint": "A .xlsx or .csv spreadsheet with a header, the period in the first column and the value in the second one. The values come in as {{unit}} and only count after you save.",
+    "found_one": "{{count}} value found. Check it and save.",
+    "found_other": "{{count}} values found. Check them and save.",
+    "foundNothing": "No value was found in this spreadsheet.",
+    "skipped_one": "{{count}} row was left out:",
+    "skipped_other": "{{count}} rows were left out:",
+    "reasons": {
+      "period": "it is not a period",
+      "number": "it is not a value, or it is negative",
+      "repeated": "the period was there before"
+    },
+    "leave": {
+      "title": "Leave without saving?",
+      "text_one": "{{count}} value was not saved yet.",
+      "text_other": "{{count}} values were not saved yet.",
+      "stay": "Stay here",
+      "go": "Leave without saving"
+    },
+    "now": {
+      "units": {
+        "month": "This month",
+        "year": "This year",
+        "day": "Today"
+      },
+      "value": "Value",
+      "target": "Target",
+      "expected": "Expected by now",
+      "projection": "At this pace, in the end",
+      "none": "No value for the current period.",
+      "failed": "It could not be worked out now."
+    }
+  },
   "audit": {
     "title": "Audit trail",
     "hint": "Who signed in, saw, downloaded, published and changed access. Nobody edits or deletes a line.",
@@ -6114,6 +6301,7 @@
       "rows": "rows",
       "members": "people",
       "downloads": "may download",
+      "goals": "goals",
       "ai": "assistant",
       "version": "version",
       "method": "how",

@@ -194,18 +194,18 @@ func TestEachCategoryOfAPercentStackIsWhole(t *testing.T) {
 }
 
 func TestALogarithmNeedsNumbersAboveZero(t *testing.T) {
-	style := widget.Style{Axes: &widget.Axes{Log: true, Ticks: 4}}
+	style := widget.Style{Axes: &widget.Axes{Scale: widget.Logarithm, Ticks: 4}}
 	for n, log := range map[float64]bool{1: true, 0: false, -1: false} {
 		block, err := Build(answer("a:string n", []any{"x", n}, []any{"y", 10.0}), Spec{Type: widget.Bar, Style: style})
 		if err != nil {
 			t.Fatal(err)
 		}
 		bar := block.(*Bar)
-		if bar.Axes.Log != log || bar.Axes.Ticks != 4 || len(bar.Notices) > 0 == log {
+		if (bar.Axes.Scale == widget.Logarithm) != log || bar.Axes.Ticks != 4 || len(bar.Notices) > 0 == log {
 			t.Errorf("%v: %+v %v", n, bar.Axes, bar.Notices)
 		}
 	}
-	if !style.Axes.Log {
+	if style.Axes.Scale != widget.Logarithm {
 		t.Error("the choice of the widget changed")
 	}
 }

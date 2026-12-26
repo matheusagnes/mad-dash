@@ -23,6 +23,7 @@ import (
 	"app/handlers/downloads"
 	"app/handlers/exports"
 	"app/handlers/glossary"
+	"app/handlers/goals"
 	"app/handlers/governance"
 	"app/handlers/grants"
 	"app/handlers/groups"
@@ -253,6 +254,17 @@ func connections(route *routing.Router) {
 		editor.Post("/", letterheads.Store).Name("store")
 		editor.Patch("/{ulid}", letterheads.Update).Name("update")
 		editor.Delete("/{ulid}", letterheads.Destroy).Name("destroy")
+	})
+	route.Prefix("/goals").Name("goals.").Group(func(route *routing.Router) {
+		editor := route.Middleware(access.Role{Minimum: models.Editor})
+		route.Get("/", goals.Index).Name("index")
+		editor.Post("/", goals.Store).Name("store")
+		editor.Post("/spreadsheet", goals.Read).Name("spreadsheet")
+		route.Get("/{goal}", goals.Show).Name("show")
+		route.Middleware(access.ThrottleRenders{}).Get("/{goal}/now", goals.Now).Name("now")
+		editor.Patch("/{goal}", goals.Update).Name("update")
+		editor.Delete("/{goal}", goals.Destroy).Name("destroy")
+		editor.Put("/{goal}/values", goals.UpdateValues).Name("values.update")
 	})
 	route.Prefix("/snippets").Name("snippets.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Role{Minimum: models.Editor})

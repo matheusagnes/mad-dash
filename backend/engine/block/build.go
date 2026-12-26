@@ -8,10 +8,12 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"app/engine/failure"
 	"app/engine/model"
 	"app/engine/result"
+	"app/engine/target"
 	"app/engine/widget"
 )
 
@@ -28,6 +30,7 @@ type Column struct {
 	Of     string // the column that this one is a calculation about
 	Group  bool   // it is a dimension of a model
 	Bucket string // of a dimension with dates: day, week, month, quarter, year
+	Hidden bool   // it is only there for a goal
 	Type   result.Type
 	Format *model.Format // nil when nothing is known about it
 }
@@ -65,6 +68,7 @@ type Spec struct {
 	Style widget.Style
 	Map   *widget.Map   // nil to choose the columns by their types
 	Goal  *widget.Goal  // of a gauge
+	Today time.Time     // for the pace of the goal
 	Emit  []widget.Emit // the columns a click sends to the filters
 	// Totals are the ones of a table, or nil when its rows are enough or cannot give them.
 	Totals *Totals
@@ -111,7 +115,7 @@ func Build(data Data, spec Spec) (Block, error) {
 	case widget.Combo:
 		return b.combo(spec.Map)
 	case widget.Gauge:
-		return b.gauge(spec.Map, spec.Goal)
+		return b.gauge(spec.Map, spec.Goal, spec.Today)
 	case widget.Table:
 		return b.table(spec.Map)
 	case widget.List:
@@ -850,7 +854,7 @@ func (b *builder) combo(m *widget.Map) (Block, error) {
 	return block, nil
 }
 
-func (b *builder) gauge(m *widget.Map, goal *widget.Goal) (Block, error) {
+func (b *builder) gauge(m *widget.Map, goal *widget.Goal, today time.Time) (Block, error) {
 	if m.ValueCol == "" {
 		return nil, refuse("map.valueCol is required for gauge.")
 	}
@@ -870,14 +874,32 @@ func (b *builder) gauge(m *widget.Map, goal *widget.Goal) (Block, error) {
 	if most == nil {
 		return nil, refuse("gauge requires a maximum: set style.max or map.maxCol.")
 	}
-	value, ok := number(at(row, column))
-	if !ok {
+	if column < 0 {
 		return nil, nothing()
+	}
+	format := b.Columns[column].Format
+	adds := format == nil || !format.NoSum
+	value, ok := number(at(row, column))
+	if !ok && (goal == nil || !adds || at(row, column) != nil) { // the sum of a period without rows yet is zero
+		return nil, nothing()
+	}
+
+	var pace *target.Progress
+	if goal != nil && !today.IsZero() {
+		from, err := time.Parse(time.DateOnly, goal.From)
+		if err != nil {
+			return nil, err
+		}
+		to, err := time.Parse(time.DateOnly, goal.To)
+		if err != nil {
+			return nil, err
+		}
+		pace = new(target.Look(cmp.Or(goal.Kind, target.Reach), value, goal.Target, target.Span{From: from, To: to}, today, adds))
 	}
 
 	return &Gauge{
 		Header: b.header, Value: value, Max: *most, Min: limit, Title: b.style.Title, Unit: b.style.Unit,
-		Label: b.style.Label, Format: b.format(column), Zones: b.style.Zones, Goal: goal,
+		Label: b.style.Label, Format: b.format(column), Zones: b.style.Zones, Goal: goal, Pace: pace,
 	}, nil
 }
 
@@ -890,6 +912,9 @@ func (b *builder) table(m *widget.Map) (Block, error) {
 	if len(columns) == 0 {
 		used := map[string]bool{}
 		for i, column := range b.Columns {
+			if column.Hidden {
+				continue
+			}
 			// An answer may have the same name twice, and the rows are read by key.
 			key := column.Name
 			for n := 2; used[key]; n++ {

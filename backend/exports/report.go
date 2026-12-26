@@ -11,6 +11,7 @@ import (
 
 	"app/appearance"
 	"app/boards"
+	"app/engine/font"
 	"app/engine/locale"
 	"app/engine/look"
 	"app/engine/outline"
@@ -32,6 +33,7 @@ type layout struct {
 	note   string
 	about  string // the filters in effect
 	logo   *models.Attachment
+	font   *font.Font
 	lang   string
 	reader *locale.Locale
 }
@@ -43,8 +45,10 @@ func layoutOf(ctx context.Context, card *boards.Card, title, language string) (*
 	}
 	l.note = now(ctx, l.reader)
 	l.fill = strings.NewReplacer("{title}", l.title, "{date}", l.note, "{organization}", tenant.Organization(ctx).Name)
-	if l.report.Letterhead == "" {
-		return l, nil
+	brand := tenant.Organization(ctx).Brand()
+	var err error
+	if l.font, err = appearance.Font(ctx, brand); err != nil || l.report.Letterhead == "" {
+		return l, err
 	}
 	shared, err := tenant.Query[models.Letterhead](ctx).WhereEq("ulid", l.report.Letterhead).With("logo").First(ctx)
 	if db.IsNotFound(err) {
@@ -56,7 +60,7 @@ func layoutOf(ctx context.Context, card *boards.Card, title, language string) (*
 	known := shared.Summary()
 	l.report.Header, l.report.Footer = cmp.Or(l.report.Header, known.Header), cmp.Or(l.report.Footer, known.Footer)
 	if l.logo = shared.Logo; l.logo == nil {
-		l.logo, err = appearance.Logo(ctx, tenant.Organization(ctx))
+		l.logo, err = appearance.Logo(ctx, brand)
 	}
 
 	return l, err
@@ -106,7 +110,7 @@ func (l *layout) paper() paper.Table {
 		Title: l.title, Note: l.note, About: l.about, Lang: l.lang, Page: l.words.page, Columns: make([]paper.Column, len(l.Headers)),
 		Look: paper.Look{
 			Paper: papers[report.Paper], Landscape: report.Landscape, Size: report.Size, Accent: report.Accent, Stripes: report.Stripes,
-			Header: l.band(report.Header), Footer: l.band(report.Footer),
+			Font: l.font, Header: l.band(report.Header), Footer: l.band(report.Footer),
 		},
 	}
 	if l.logo != nil {

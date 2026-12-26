@@ -105,7 +105,8 @@ export interface Axes {
   max?: number;
   /** false → the axis may begin near the least number. */
   zero?: boolean;
-  log?: boolean;
+  /** A logarithm, or the square root, which also takes zero and negatives. */
+  scale?: 'log' | 'power';
   ticks?: number;
 }
 
@@ -415,8 +416,28 @@ export interface GaugeZone {
   upTo: number;
   tone: Tone;
 }
+/** As much as the goal, no more than it, or never less than it. */
+export const GOAL_KINDS = ['reach', 'limit', 'minimum'] as const;
+export type GoalKind = (typeof GOAL_KINDS)[number];
+
+export const GOAL_STATES = [
+  'not_started',
+  'reached',
+  'on_pace',
+  'behind',
+  'missed',
+  'within',
+  'at_risk',
+  'exceeded',
+  'above',
+  'below',
+] as const;
+export type GoalState = (typeof GOAL_STATES)[number];
+
 export interface GaugeBlock extends BlockMeta {
-  goal?: { field: string; from: string; to: string; target: number };
+  goal?: { field: string; from: string; to: string; target: number; kind?: GoalKind };
+  /** How far along the goal is today. Only numbers that add up have the last two. */
+  pace?: { state: GoalState; expected?: number; projection?: number };
   type: 'gauge';
   title?: string;
   value: number;

@@ -24,6 +24,10 @@ or a count of different customers is right in every level. Where the database ca
 as with a limit of rows or a condition on a metric, the ones that may be added are added before
 they are rounded, and the others are left blank.
 
+In a [question in steps](semantic-layer.md#questions-in-steps), the groups are of the last step, and the
+totals are asked of the answer to the step before. After a step that only chooses rows, only what adds
+up has a total.
+
 Groups are of analyses made from a model. One written in SQL has all the rest.
 
 ## The paper

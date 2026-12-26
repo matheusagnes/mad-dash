@@ -19,6 +19,7 @@ import {
 import { gaps } from '@/shared/blocks/gaps';
 import { MOST_COLOR } from '@/shared/blocks/look-props';
 import { labeled } from '@/shared/blocks/names';
+import { goalLines } from '@/shared/blocks/period-goal';
 import { buildPivotModel, measureFormats, type PivotModelCell } from '@/shared/blocks/pivot-model';
 import { rightTexts } from '@/shared/blocks/read-rows';
 import { type Scale, scaleOf } from '@/shared/blocks/scale';
@@ -578,22 +579,10 @@ function drawn(block: Block, room: Room): Piece[] {
 
 /** A chart with what the screen writes around it. As ChartBlock. */
 export function chartPieces(block: EChartableBlock, image: Piece): Piece[] {
-  const said = blockTexts();
-  const goal = block.type === 'gauge' ? block.goal : undefined;
   const colors = scaleOf(block);
-  const ratio: BlockFormat = { kind: 'percent', decimals: 1 };
   return [
-    ...(block.type === 'gauge' && goal
-      ? [
-          ...words(said.goalPeriod(goal.from, goal.to)),
-          ...words(
-            said.goalProgress(
-              formatCompact(block.value, block.format),
-              formatCompact(goal.target, block.format),
-              formatCompact(block.value / goal.target, ratio),
-            ),
-          ),
-        ]
+    ...(block.type === 'gauge'
+      ? goalLines(block).flatMap(({ text, tone }) => words(text, { color: toneColor(tone) }))
       : []),
     image,
     ...(colors ? scale(colors, 'format' in block ? block.format : undefined) : []),

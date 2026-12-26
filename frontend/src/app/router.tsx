@@ -174,6 +174,18 @@ export const router = createBrowserRouter([
             }),
           },
           {
+            path: '/metas',
+            lazy: async () => ({
+              Component: (await import('@/features/goals/GoalsPage')).GoalsPage,
+            }),
+          },
+          {
+            path: '/metas/:ulid',
+            lazy: async () => ({
+              Component: (await import('@/features/goals/GoalPage')).GoalPage,
+            }),
+          },
+          {
             path: '/connections',
             lazy: async () => ({
               Component: (await import('@/app/pages/connections')).ConnectionListPage,
