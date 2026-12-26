@@ -26,6 +26,9 @@ const ptBR = {
   nothingLeft: 'Nenhum cartão tem resultado com estes filtros.',
   linkClosed: 'Este link abre um painel que você não pode ver.',
   newTab: '(abre em outra aba)',
+  pictureLoading: 'Carregando a imagem…',
+  pictureFailed: 'A imagem não carregou.',
+  pictureLink: 'Imagem com link',
 };
 
 const en: typeof ptBR = {
@@ -53,6 +56,9 @@ const en: typeof ptBR = {
   nothingLeft: 'No card has results with these filters.',
   linkClosed: 'This link opens a dashboard that you may not see.',
   newTab: '(opens in another tab)',
+  pictureLoading: 'Loading the picture…',
+  pictureFailed: 'The picture did not load.',
+  pictureLink: 'Picture with a link',
 };
 
 const es: typeof ptBR = {
@@ -80,6 +86,9 @@ const es: typeof ptBR = {
   nothingLeft: 'Ninguna tarjeta tiene resultados con estos filtros.',
   linkClosed: 'Este enlace abre un tablero que usted no puede ver.',
   newTab: '(se abre en otra pestaña)',
+  pictureLoading: 'Cargando la imagen…',
+  pictureFailed: 'La imagen no cargó.',
+  pictureLink: 'Imagen con enlace',
 };
 
 export function addFilterTexts(i18n: I18n): void {

@@ -17,8 +17,9 @@ type WidgetAlert struct {
 	Value       string
 	Condition   string
 	Table       *Table // nil when the widget has no rows to show
+	Brand       Brand
 }
 
 func (m WidgetAlert) Build(context.Context) mail.Message {
-	return mail.Message{Subject: m.Subject, View: "mails.widget-alert", Data: m}
+	return m.Brand.on(mail.Message{Subject: m.Subject, View: "mails.widget-alert", Data: m})
 }

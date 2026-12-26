@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
+	"app/appearance"
 	"app/audit"
 	"app/input"
 	"app/mails"
@@ -151,12 +152,18 @@ func find(r *web.Request) (models.OrganizationInvitation, error) {
 func deadline(r *web.Request) time.Time { return date.Now(r).AddDate(0, 0, models.InvitationDays) }
 
 func send(r *web.Request, i *models.OrganizationInvitation) error {
+	from, err := appearance.Mail(r, tenant.Organization(r))
+	if err != nil {
+		return err
+	}
+
 	return mail.To(mail.Addr(i.Email)).Queue(r, mails.OrganizationInvitation{
 		Organization: tenant.Organization(r).Name,
 		AcceptURL:    services.From(r).Settings.StudioURL + "/convite/" + i.Token,
 		Role:         i.Role,
 		Inviter:      r.User[models.User]().Name,
 		ExpiresAt:    i.ExpiresAt.UTC().Format("Mon, Jan 2, 2006 3:04 PM") + " UTC",
+		Brand:        from,
 	})
 }
 

@@ -16,12 +16,13 @@ type OrganizationInvitation struct {
 	Role         models.Role
 	Inviter      string
 	ExpiresAt    string
+	Brand        Brand
 }
 
 func (m OrganizationInvitation) Build(context.Context) mail.Message {
-	return mail.Message{
-		Subject: "You were invited to " + m.Organization + " on mad-dash",
+	return m.Brand.on(mail.Message{
+		Subject: "You were invited to " + m.Organization + " on " + m.Brand.Title(),
 		View:    "mails.organization-invitation",
 		Data:    m,
-	}
+	})
 }

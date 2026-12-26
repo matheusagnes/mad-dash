@@ -2,6 +2,8 @@
 @import '../shared/table/table.css';
 @import '../shared/filters/filters.css';
 @import '../shared/layout/link-card.css';
+@import '../shared/layout/picture-card.css';
+@import '../shared/layout/brand-logo.css';
 @import '../shared/reduced-motion.css';
 @import '../shared/forced-colors.css';
 
@@ -119,7 +121,7 @@ body {
 
 body {
   margin: 0;
-  background: var(--surface);
+  background: var(--page, var(--surface));
   color: var(--ink);
   font: 14px/1.5 var(--font-sans);
   -webkit-font-smoothing: antialiased;
@@ -213,7 +215,7 @@ body {
   display: grid;
   grid-template-columns: repeat(var(--embed-cols, 12), minmax(0, 1fr));
   grid-auto-rows: 72px;
-  gap: 12px;
+  gap: var(--gap, 12px);
 }
 
 .ecell {

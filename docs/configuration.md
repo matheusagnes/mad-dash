@@ -302,6 +302,15 @@ In organizations that use row security, people who are not administrators do not
 or the errors of past runs, unless the connection was reviewed as unrestricted after them.
 See [data access rules](studio-row-security.md).
 
+### Brand
+
+How an organization looks to others: [brand-and-themes.md](brand-and-themes.md).
+
+| Env | Default | Meaning |
+|---|---|---|
+| `MD_BRAND_ORGANIZATION` | *(empty)* | the slug of the organization whose brand is in the page to sign in and in the emails about accounts. Empty, it is the only one of the installation, or none when there are more |
+| `MD_PICTURE_MAX_KB` | `2048` | largest logo, picture or font that is accepted (KB) |
+
 ### Notifications & delivery channels
 
 Dashboard digests, threshold alerts and their destinations. Full reference:
