@@ -171,7 +171,9 @@ func Rules(ctx context.Context, source *models.DataSource, of *Reader) ([]Rule, 
 	if of != nil {
 		groups := db.Table("access_group_members").WhereEq("organization_id", tenant.Organization(ctx).ID).WhereEq("user_id", of.User).Select("access_group_id")
 		query = query.WhereGroup(func(q *model.Builder[models.DataSourceRowGrant]) *model.Builder[models.DataSourceRowGrant] {
-			return q.WhereEq("user_id", of.User).OrWhere("access_group_id", "in", groups)
+			return q.WhereEq("user_id", of.User).OrWhereGroup(func(q *model.Builder[models.DataSourceRowGrant]) *model.Builder[models.DataSourceRowGrant] {
+				return q.WhereIn("access_group_id", groups)
+			})
 		})
 	}
 	grants, err := query.Get(ctx)

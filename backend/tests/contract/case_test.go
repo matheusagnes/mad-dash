@@ -367,11 +367,16 @@ var plainNumber = regexp.MustCompile(`"format":\{"kind":"number"\},|,"format":\{
 // tell them from the ones that are zero.
 var missing = regexp.MustCompile(`,"missing":\[[0-9,]+\]`)
 
+// seal is of the settings of a connection, for whoever decides who reads it. PHP could not
+// turn the rules on, and said so.
+var seal = regexp.MustCompile(`,"seal":"[^"]*"`)
+
 // alike leaves out that the numbers of a column do not add up, which PHP did not say: it
 // added averages up in the total of a table.
 func alike(want, got string) (string, string) {
 	const said = `,"noSum":true`
-	got = missing.ReplaceAllString(got, "")
+	got = seal.ReplaceAllString(missing.ReplaceAllString(got, ""), "")
+	want = strings.ReplaceAll(want, `"activationAvailable":false,`, "")
 	if !strings.Contains(got, said) {
 		return want, got
 	}

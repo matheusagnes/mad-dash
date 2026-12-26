@@ -48,7 +48,7 @@ type UserResource struct {
 	Roles       []role      `json:"roles"`
 	Meta        *Meta       `json:"meta,omitzero"`
 
-	Extensions map[string]map[string]any `json:",inline"`
+	Extensions map[string]map[string]any `json:",embed"`
 }
 
 type fullNames struct {

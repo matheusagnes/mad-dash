@@ -123,7 +123,9 @@ func Search(ctx context.Context, shown map[int64]*sqlgen.RowScope, term string) 
 				q = q.WhereContains("search_text", term)
 			}
 
-			return q.OrWhere("id", "in", found)
+			return q.OrWhereGroup(func(q *model.Builder[models.BrowseTable]) *model.Builder[models.BrowseTable] {
+				return q.WhereIn("id", found)
+			})
 		})
 	if searches {
 		query = query.OrderByRaw(`CASE
@@ -217,21 +219,21 @@ func Find(ctx context.Context, may *permissions.Permissions, source, name string
 	if uncounted[in.ID] {
 		table.RowEstimate = nil
 	}
-	shown, err := rowaccess.Known(ctx, in)
+	shown, err := rowaccess.Scope(ctx, &in)
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	if !shown[in.ID].Shows(name) {
+	if !shown.Shows(name) {
 		return nil, nil, nil, api.NotFound()
 	}
-	if err := Narrow(&table, shown[in.ID]); err != nil {
+	if err := Narrow(&table, shown); err != nil {
 		return nil, nil, nil, err
 	}
 	known, err := Of(ctx, in.ID)
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	known[in.ID].Narrow(shown[in.ID])
+	known[in.ID].Narrow(shown)
 
 	return &in, &table, known[in.ID], nil
 }

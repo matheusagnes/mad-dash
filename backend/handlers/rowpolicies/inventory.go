@@ -130,7 +130,7 @@ func (i *inspection) readContent(ctx context.Context) error {
 		}
 		seal, err := sealOf(ctx, source)
 		if err != nil {
-			return err
+			tenant.Unreadable(ctx, "options of a data source", source.ID, err) // nothing can be decided about it
 		}
 		c := &connection{
 			Seal: seal, ULID: source.ULID, Name: source.Name, Engine: source.Engine, ResourceRestricted: source.Restricted,
