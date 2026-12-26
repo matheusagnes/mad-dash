@@ -742,7 +742,7 @@ func TestOnlyAPersonPublishes(t *testing.T) {
 	shown := data[article](t, n.as(n.eva).PatchJSON(posts+"/"+waiting.ULID, map[string]any{"publishAt": nil}).AssertOK())
 	seen := func() map[string]string { return map[string]string{shown.Places[0].ULID: shown.Places[0].Digest} }
 	for what, ctx := range map[string]context.Context{
-		"the server": inside, "the assistant": audit.ByAssistant(audit.From(inside, models.StudioChannel, "")), "a program": audit.From(inside, models.MCPChannel, ""), "a key": audit.From(inside, models.APIChannel, ""),
+		"the server": inside, "the assistant": audit.ByAssistant(audit.From(inside, models.StudioChannel, "")), "a program": audit.From(inside, models.AgentChannel, ""), "a key": audit.From(inside, models.KeyChannel, ""),
 	} {
 		if _, err := posting.Confirm(ctx, &post, seen()); err == nil || !strings.Contains(err.Error(), "Only a person") {
 			t.Errorf("%s confirmed: %v", what, err)
