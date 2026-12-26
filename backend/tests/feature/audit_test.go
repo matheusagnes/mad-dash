@@ -363,6 +363,7 @@ func TestAGroupKeepsResultsFromLeaving(t *testing.T) {
 
 	refused(t, eva.Get(address), http.StatusForbidden, code)
 	refused(t, eva.PostJSON(widgets+"/"+c.card+"/exports", csv), http.StatusForbidden, code)
+	refused(t, eva.PostJSON(widgets+"/"+c.card+"/exports", map[string]any{"format": "pdf"}), http.StatusForbidden, code)
 	for _, sent := range []map[string]any{{"widget": c.card}, {"dashboard": board}, {"dashboard": board, "widget": c.widget}} {
 		sent["format"] = "png"
 		refused(t, eva.PostJSON("/api/v1/downloads", sent), http.StatusForbidden, code)

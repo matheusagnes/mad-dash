@@ -31,6 +31,7 @@ type Export struct {
 	Format         string    `json:"-"`
 	Locale         *string   `json:"-"` // nil when the numbers are for a machine
 	Asked          string    `json:"-"` // JSON
+	AskedHash      string    `json:"-"`
 	Status         string    `json:"-"`
 	RowCount       int       `json:"-"`
 	Total          *int      `json:"-"` // of the table, when it is known

@@ -48,6 +48,7 @@ func historyTables(ctx context.Context) error {
 			table.String("format").Length(8)
 			table.String("locale").Length(8).Nullable() // the numbers are written for a reader
 			table.JSON("asked")
+			table.String("asked_hash").Length(64) // of all of it: asking twice for a file gives one
 			table.String("status").Length(12)
 			table.Integer("row_count").Default(0)
 			table.Integer("total").Nullable()

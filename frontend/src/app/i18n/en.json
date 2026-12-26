@@ -4346,7 +4346,12 @@
     },
     "export": {
       "too_many": "You already have three files being made. Wait for one to finish, or cancel one.",
+      "too_large": "The table is too large for a PDF. Filter the rows, or export to Excel or CSV.",
+      "no_pdf": "This installation cannot make PDF files: the Typst program is missing on the server. Choose another format, or ask whoever runs the installation.",
       "outdated": "What you can see changed after this file was made. Export it again."
+    },
+    "version": {
+      "breaks": "Something uses what this version does not have."
     },
     "refused": {
       "permission": "This needs a permission that you do not have. Talk to an administrator of the organization.",
@@ -4354,9 +4359,6 @@
       "sql": "Queries written in SQL do not work with the data access rules. Use a model, or talk to an administrator.",
       "hiddenParts": "Part of this is hidden from you. Only someone who sees all of it can save or export it.",
       "administrators": "While the data access rules are on, only an administrator can change this."
-    },
-    "version": {
-      "breaks": "Something uses what this version does not have."
     },
     "download": {
       "forbidden": "Downloading results is turned off for you. Talk to whoever manages the organization."
@@ -5756,7 +5758,8 @@
     "formats": {
       "xlsx": "Excel",
       "csv": "CSV",
-      "json": "JSON"
+      "json": "JSON",
+      "pdf": "PDF"
     },
     "numbers": "Numbers",
     "shown": "As on the screen",

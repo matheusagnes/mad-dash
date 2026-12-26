@@ -10,6 +10,7 @@ import (
 
 	"app/engine/llm"
 	"app/engine/network"
+	"app/engine/paper"
 	"app/ldap"
 	"app/metrics"
 	"app/notify"
@@ -37,6 +38,8 @@ type Services struct {
 	Providers []llm.Provider
 	// Metrics is nil when nobody wants them.
 	Metrics *metrics.Metrics
+	// Paper makes PDF files. It is nil where its program is not installed.
+	Paper *paper.Press
 }
 
 func New(env *config.Env, app *laravel.App) Services {
@@ -48,6 +51,7 @@ func New(env *config.Env, app *laravel.App) Services {
 	ofSources := sourceSettings(env, app.Config().Database)
 	ofSources.Observe = counts.Queried
 	guard := &network.Guard{BlockPrivate: env.Bool("MD_BLOCK_PRIVATE_NETWORKS", false)}
+	press, _ := paper.Find(read.Paper.Program, read.Paper.Limits) // who asks for a PDF is told
 
 	return Services{
 		Settings:   read,
@@ -64,6 +68,7 @@ func New(env *config.Env, app *laravel.App) Services {
 			strings.TrimRight(env.String("MINIMAX_URL", "https://api.minimax.io/v1"), "/"),
 		),
 		Metrics: counts,
+		Paper:   press,
 	}
 }
 

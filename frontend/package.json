@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && npm run build:charts",
+    "build:charts": "vite build --config vite.charts.config.ts",
     "preview": "vite preview",
     "lint": "eslint . && npm run lint:css-decoupling && node scripts/check-i18n.mjs",
     "lint:css-decoupling": "node scripts/check-shared-css.mjs",
