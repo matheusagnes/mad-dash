@@ -132,8 +132,9 @@ var (
 		},
 		Vertica: {
 			matches: "regexp_like({0}, '^({1})$')", moment: "cast({0} as timestamp)",
-			epoch:  "timestampadd(second, cast({0} as integer), timestamp '1970-01-01 00:00:00')",
-			inside: "maplookup(mapjsonextractor({0}), '{1}')", path: quotedKeys(``, ``, ``, `.`),
+			epoch: "timestampadd(second, cast({0} as integer), timestamp '1970-01-01 00:00:00')",
+			// A text that is not a document would be an error, and not an empty value. x7b and x7d are braces.
+			inside: `maplookup(mapjsonextractor(case when regexp_like({0}, '^\s*\x7b.*\x7d\s*$', 'n') then {0} end), '{1}')`, path: quotedKeys(``, ``, ``, `.`),
 		},
 		Druid: {
 			matches: "regexp_like({0}, '^({1})$')",
