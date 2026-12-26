@@ -19,6 +19,8 @@ export interface ExplorePreviewInput {
   dataSourceUlid?: string | null;
   table?: string | null;
   spec: WidgetSpec;
+  /** Only the first rows of a table. */
+  size?: number;
 }
 
 export const exploreApi = {
@@ -35,6 +37,7 @@ export const exploreApi = {
         ...(input.datasetUlid ? { datasetUlid: input.datasetUlid } : {}),
         ...(input.dataSourceUlid ? { dataSourceUlid: input.dataSourceUlid } : {}),
         ...(input.table ? { table: input.table } : {}),
+        ...(input.size ? { reading: { size: input.size } } : {}),
       },
     });
     return {

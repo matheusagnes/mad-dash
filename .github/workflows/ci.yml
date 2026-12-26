@@ -90,7 +90,7 @@ jobs:
         if: matrix.part == 'units'
       - run: go test ./tests/contract
         if: matrix.part == 'units'
-      - run: go test ${{ !github.event.pull_request.draft && '-race' || '' }} ./tests/feature
+      - run: go test -timeout 20m ${{ !github.event.pull_request.draft && '-race' || '' }} ./tests/feature
         if: matrix.part == 'sqlite'
       - name: How long charts and pages take
         if: matrix.part == 'units' && github.event_name == 'push'

@@ -9,7 +9,7 @@
 // `params` query arg (JSON), credentials only in the Authorization header.
 import { type Asked, askedParams, type Choices, choicesFrom } from '@/shared/filters/filters';
 import type { FileInTheMaking } from '@/shared/export/follow';
-import type { ColumnSummary, Reading } from '@/shared/table/reading';
+import { type ColumnSummary, type Reading, written } from '@/shared/table/reading';
 import { validateBlock } from '@/shared/blocks/contract/validate';
 import type { EmbedDashboard, EmbedRenderResult } from './types';
 
@@ -143,6 +143,7 @@ export class EmbedApi {
     reading: Reading = {},
   ): Promise<EmbedRenderResult> {
     const search = this.asked(params, filters, reading);
+    search.set('points', '1');
     const { data, meta } = await this.get<Omit<EmbedRenderResult, 'meta'>>(
       `/widgets/${encodeURIComponent(ulid)}/render?${search}`,
     );
@@ -197,7 +198,7 @@ export class EmbedApi {
     if (Object.keys(params).length) search.set('params', JSON.stringify(params));
     if (Object.keys(filters).length) search.set('filters', JSON.stringify(filters));
     // Even empty: it asks for the first page of a table, and not for all that fits.
-    search.set('reading', JSON.stringify(reading));
+    search.set('reading', written(reading));
     return search;
   }
 }

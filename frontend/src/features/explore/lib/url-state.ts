@@ -13,6 +13,12 @@
  *         | ['c', calculation]                            calculate
  *         | ['s', ref, dir]                               sort
  *         | ['l', n]                                      limit
+ *         | ['x', column]                                 a field of the question
+ *         | ['m', measure]                                a metric of the question
+ *         | ['n']                                         what follows is about the answer so far
+ *
+ * After the steps comes the saved widget that the question is from, when there is one, and
+ * after the values of a filter the parameter that gives them.
  *
  * The leading `1` is the format version: a token written by an older studio
  * either parses or is refused whole (never half-applied). Step ids are NOT on
@@ -24,11 +30,18 @@
  * paste into chat, and the UTF-8 pass makes unicode filter values — a
  * customer named "田中" — survive the round trip.
  */
+import { z } from 'zod';
 import { calculationSchema } from '@/features/widgets/lib/calculations';
 import { BUCKETS, groupingOf, type Bucket } from '@/features/widgets/lib/grouping';
 import { MODEL_FILTER_OPS } from '@/features/widgets/types';
-import type { ModelFilterOp } from '@/features/widgets/types';
-import { FIELD_TYPES, type FieldType } from '@/features/datasets/types';
+import type { ModelFilterOp, WidgetParam } from '@/features/widgets/types';
+import {
+  FIELD_TYPES,
+  METRIC_AGGS,
+  type CalculatedField,
+  type FieldType,
+  type NamedMetric,
+} from '@/features/datasets/types';
 import {
   emptyQuestion,
   EXPLORE_VIZ,
@@ -75,7 +88,15 @@ function decodeToken(token: string): string | null {
 function encodeStep(step: ExploreStep): unknown[] {
   switch (step.kind) {
     case 'filter':
-      return ['f', step.field, step.fieldType, step.op, step.value, step.value2];
+      return [
+        'f',
+        step.field,
+        step.fieldType,
+        step.op,
+        step.value,
+        step.value2,
+        ...(step.param ? [step.param] : []),
+      ];
     case 'segment':
       return ['w', step.segment];
     case 'group':
@@ -88,6 +109,12 @@ function encodeStep(step: ExploreStep): unknown[] {
       return ['s', step.ref, step.dir];
     case 'limit':
       return ['l', step.n];
+    case 'column':
+      return ['x', step.column];
+    case 'measure':
+      return ['m', step.measure];
+    case 'next':
+      return ['n'];
   }
 }
 
@@ -100,11 +127,27 @@ export function encodeQuestion(question: ExploreQuestion): string {
       [source.kind, source.datasetUlid ?? '', source.dataSourceUlid ?? '', source.table ?? ''],
       question.viz,
       question.steps.map(encodeStep),
+      ...(question.widget ? [question.widget] : []),
     ]),
   );
 }
 
 // ---- decode ----
+
+const name = z.string().min(1);
+
+// Loose on purpose: what else they have is for the server, which checks all of it.
+const paramSchema = z.looseObject({ name }) as unknown as z.ZodType<WidgetParam>;
+const columnSchema = z.looseObject({
+  name,
+  label: name,
+  type: z.enum(FIELD_TYPES),
+  expression: name,
+}) as unknown as z.ZodType<CalculatedField>;
+const measureSchema = z.union([
+  z.looseObject({ name, label: name, agg: z.enum(METRIC_AGGS), field: name }),
+  z.looseObject({ name, label: name, expression: name }),
+]) as unknown as z.ZodType<NamedMetric>;
 
 const asString = (value: unknown): string => (typeof value === 'string' ? value : '');
 const asNullable = (value: unknown): string | null => {
@@ -124,6 +167,7 @@ function decodeStep(raw: unknown, index: number): ExploreStep | null {
       const fieldType = oneOf<FieldType>(raw[2], FIELD_TYPES);
       const op = oneOf<ModelFilterOp>(raw[3], MODEL_FILTER_OPS);
       if (field === '' || fieldType === null || op === null) return null;
+      const param = paramSchema.safeParse(raw[6]);
       return {
         id,
         kind: 'filter',
@@ -132,6 +176,7 @@ function decodeStep(raw: unknown, index: number): ExploreStep | null {
         op,
         value: asString(raw[4]),
         value2: asString(raw[5]),
+        ...(param.success ? { param: param.data } : {}),
       };
     }
     case 'w': {
@@ -162,6 +207,16 @@ function decodeStep(raw: unknown, index: number): ExploreStep | null {
       const n = typeof raw[1] === 'number' && Number.isFinite(raw[1]) ? Math.trunc(raw[1]) : 0;
       return n >= 1 ? { id, kind: 'limit', n } : null;
     }
+    case 'x': {
+      const column = columnSchema.safeParse(raw[1]);
+      return column.success ? { id, kind: 'column', column: column.data } : null;
+    }
+    case 'm': {
+      const measure = measureSchema.safeParse(raw[1]);
+      return measure.success ? { id, kind: 'measure', measure: measure.data } : null;
+    }
+    case 'n':
+      return { id, kind: 'next' };
     default:
       return null;
   }
@@ -186,7 +241,7 @@ export function decodeQuestion(token: string | null | undefined): ExploreQuestio
   }
 
   if (!Array.isArray(parsed) || parsed[0] !== FORMAT_VERSION) return null;
-  const [, rawSource, rawViz, rawSteps] = parsed;
+  const [, rawSource, rawViz, rawSteps, rawWidget] = parsed;
   if (!Array.isArray(rawSource)) return null;
 
   const kind = oneOf<ExploreSourceKind>(rawSource[0], ['dataset', 'table']);
@@ -199,6 +254,8 @@ export function decodeQuestion(token: string | null | undefined): ExploreQuestio
     dataSourceUlid: asNullable(rawSource[2]),
     table: asNullable(rawSource[3]),
   };
+  const widget = asString(rawWidget);
+  if (widget !== '') question.widget = widget;
   question.viz = oneOf<ExploreViz>(rawViz, EXPLORE_VIZ) ?? 'table';
   question.steps = (Array.isArray(rawSteps) ? rawSteps : [])
     .map((raw, index) => decodeStep(raw, index))

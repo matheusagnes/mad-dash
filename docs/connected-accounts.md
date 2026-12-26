@@ -1,0 +1,83 @@
+# Connected accounts
+
+mad-dash reads accounts of other services from time to time, and keeps the rows in tables
+of the organization. Dashboards, embeds, public links, subscriptions, MCP and the assistant
+use those tables like any others. This is about services; for databases, see
+[connectors](connectors.md).
+
+| Service | How it connects | What a person chooses |
+|---|---|---|
+| API (JSON) | an address, with or without a key | where the list is, the columns, the pages |
+| CSV and XLSX at an address | an address, with or without a key | the sheet and the columns |
+| Google Sheets | signing in to Google, only to read | the spreadsheet, the sheet and the columns |
+
+It is all tested against servers that imitate each service, with the answers of its own
+documentation. None of it was tried with a real account by the project.
+
+## Connect one
+
+**Connected accounts → Connect an account**: choose the service, connect, look at the data,
+and say where to keep it and how often to read it, from every hour to once a day. Nothing is stored
+of the data before the last step. A column that looks personal, such as an email, is only
+read when somebody checks it.
+
+A service with its own page to sign in needs a registration there first. An administrator
+does it once, in **Apps at the services**, which has the steps and the address to paste. The
+person who installs mad-dash can also do it for every organization, with
+[two settings](configuration.md#connected-accounts). For Google, an app that is still in
+testing only takes the people that it lists, and its access ends after seven days;
+`spreadsheets.readonly` needs the verification of Google when people of other companies sign in.
+
+## Who may do what
+
+- Only a person connects. A key of the API or a token of an agent cannot.
+- A connection is seen by who made it and by administrators. Nobody else chooses what is read
+  through it: an editor of the tables renames an account, changes how often it is read, pauses
+  it, stops reading personal columns and removes it, and cannot point it at another
+  spreadsheet.
+- The tables follow the access of their data source. It can be restricted when it is made.
+- When the organization uses [rules of access](studio-row-security.md), only administrators see the connected
+  accounts. A data source may have the accounts of many clients, and their names, their tables and
+  the number of rows say what the rules hide.
+- Everything about an account of another organization answers `resource.not_found`.
+
+## What is in the tables
+
+How a table is kept depends on what the service offers:
+
+| | What a reading does |
+|---|---|
+| All of it | replaces the rows of the account by the ones that are there |
+| By day | replaces the last days, which services still correct, and leaves the others |
+| Only what changed | changes and adds rows by their key. **A row that was deleted there only leaves here at the complete reading, once a week** |
+| Of the day | keeps the number of today, since the service does not say how it was |
+
+A reading is made in parts, and each one is stored together with where it stopped. A server that stops in the
+middle goes on from the last part, without a row twice or missing. **Read a period again** asks
+for days that the service corrected. A column that the service stops sending is empty, and not
+zero, and the screen says it.
+
+When a service asks to wait, the reading goes on later by itself. When it refuses the
+credential, the account shows **Needs to reconnect**, who connected it and the administrators
+get one email, and the rows that were read stay.
+
+An account that is removed takes its rows with it.
+
+## Credentials and network
+
+Keys and tokens are encrypted with `APP_KEY`, and no answer, log, email or tool shows them.
+What a service says about an error is never repeated: only its code is. To
+change the address of a connection to another server, the key is asked again.
+
+Addresses of the internal network are refused, also after a redirect and when a name changes
+to one. `MD_CONNECTORS_PRIVATE_NETWORKS=true` allows them. A key is only sent through `https`,
+except to an internal address that was allowed.
+
+What a service sends is data: a name with HTML is shown as text, and the assistant takes a name with an
+instruction as a name.
+
+## In the server
+
+The scheduler looks for the accounts that are due each minute, and workers read them, so both
+have to be running. The tables are SQLite files beside the ones of the
+[spreadsheets](spreadsheet-imports.md), in `MD_SQLITE_ROOT`: put them in the backup.

@@ -135,8 +135,8 @@ func keyed(t *testing.T, client *laraveltest.Client, as tests.Person) {
 }
 
 type frame struct {
-	Type, Delta, ToolCallID, ToolName, Subject, ErrorText string
-	Input, Output                                         jsontext.Value
+	Type, MessageID, Delta, ToolCallID, ToolName, Subject, ErrorText string
+	Input, Output                                                    jsontext.Value
 }
 
 // heard are the frames of an answer, and the conversation they are of.
@@ -404,8 +404,10 @@ func TestTheChatAsksBeforeItShowsDataToOthers(t *testing.T) {
 	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
 	_ = ana
 	want := []string{
-		"apply_content_files", "create_data_source", "create_embed_token", "delete_dashboard", "delete_dataset", "delete_widget", "propose_content_changes", "publish_dashboard",
-		"rename_data_source", "revoke_public_link", "rollback_dashboard", "share_dashboard",
+		"apply_content_files", "create_alert", "create_data_source", "create_embed_token", "create_subscription", "delete_alert", "delete_collection",
+		"delete_dashboard", "delete_dataset", "delete_event", "delete_subscription", "delete_term", "delete_widget",
+		"move_to_collection", "propose_content_changes", "publish_dashboard", "rename_data_source", "revoke_public_link", "rollback_dashboard",
+		"share_dashboard", "update_alert", "update_subscription",
 	}
 	var got []string
 	for _, tool := range tools.Chat(models.Owner) {

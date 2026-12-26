@@ -11,7 +11,6 @@ import (
 	"image"
 	"image/png"
 	"io/fs"
-	"math"
 	"net/http"
 	"net/url"
 	"path/filepath"
@@ -128,14 +127,10 @@ func TestTheTotalsOfAReportAreTheOnesOfTheDatabase(t *testing.T) {
 		if err := file.QueryRow("SELECT sum(amount), avg(amount), count(distinct client) FROM deals"+where, values...).Scan(&revenue, &ticket, &clients); err != nil {
 			t.Fatal(err)
 		}
-		// As on the screen: two decimals, or none in a whole number.
+		// As on the screen: some average is not whole, so all of them have two decimals.
 		whole, cents, _ := strings.Cut(fmt.Sprintf("%.2f", ticket), ".")
-		average := grouped(whole)
-		if ticket != math.Trunc(ticket) {
-			average += "." + cents
-		}
 
-		return []string{grouped(fmt.Sprint(revenue)), average, fmt.Sprint(clients)}
+		return []string{grouped(fmt.Sprint(revenue)), grouped(whole) + "." + cents, fmt.Sprint(clients)}
 	}
 	same := func(line, want []string) {
 		t.Helper()
@@ -191,6 +186,63 @@ func TestTheTotalsOfAReportAreTheOnesOfTheDatabase(t *testing.T) {
 	if last := lines[len(lines)-1]; last[0] != "Total" || last[3] != "2" {
 		t.Errorf("it ends with %v", last)
 	}
+}
+
+// The rows of a question in steps are of the answer to the step before, and so are its totals.
+func TestAReportOfAQuestionInSteps(t *testing.T) {
+	c, stored := dealer(t, nil)
+	body := paged(stored.ULID, map[string]any{"groups": []any{map[string]any{"col": "region"}}})
+	query := body["spec"].(map[string]any)["query"].(map[string]any)
+	query["metrics"], query["orderBy"] = []string{"revenue"}, nil
+	query["steps"] = []any{map[string]any{
+		"dimensions": []string{"client", "region"}, "metrics": []string{"best"},
+		"measures": []any{map[string]any{"name": "best", "agg": "max", "field": "revenue"}},
+	}}
+	c.card = c.make(body)
+	file, err := sql.Open("sqlite", *c.source.Database)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	seen, region := 0, ""
+	for _, line := range c.lines(map[string]any{"format": "csv", "locale": "en"})[1:] {
+		if name, isGroup := strings.CutPrefix(line[0], "Region: "); isGroup {
+			region = name
+			continue
+		}
+		where, values := "1 = 1", []any{}
+		switch line[0] {
+		case "Total":
+		case "Total of " + region:
+			where, values = "coalesce(region, '(empty)') = ?", []any{region}
+		default:
+			where, values = "coalesce(region, '(empty)') = ? AND client = ?", []any{region, line[0]}
+		}
+		var best int
+		if err := file.QueryRow("SELECT max(total) FROM (SELECT sum(amount) AS total FROM deals WHERE "+where+" GROUP BY region, client, substr(day, 1, 7))", values...).Scan(&best); err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.ReplaceAll(line[1], ",", ""); got != fmt.Sprint(best) {
+			t.Errorf("%s of %s: %s in the report, and %d in the database", line[0], region, got, best)
+		}
+		seen++
+	}
+	if seen < 4*37 {
+		t.Errorf("%d lines", seen)
+	}
+
+	// A step that only chooses rows leaves no question to ask again: what adds up still has a total.
+	query["metrics"] = []string{"revenue", "ticket"}
+	query["steps"] = []any{map[string]any{"filters": []any{map[string]any{"field": "revenue", "op": ">", "value": 5000}}}}
+	c.card = c.make(body)
+	page := c.file(map[string]any{"format": "html", "locale": "en"})
+	contains(t, page, "The totals that are blank are not the sum of the rows")
+
+	style := map[string]any{"goals": []any{map[string]any{"set": stored.ULID}}}
+	body["spec"].(map[string]any)["display"] = map[string]any{"type": "table", "style": style}
+	answer := c.client.WithToken(c.ana.Token).PostJSON(widgets, body)
+	refused(t, answer, http.StatusUnprocessableEntity, "widget.invalid_spec")
+	contains(t, answer.Body, "goal_in_steps")
 }
 
 func TestAReportInEveryKindOfFile(t *testing.T) {

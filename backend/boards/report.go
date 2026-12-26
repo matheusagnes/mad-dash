@@ -42,7 +42,7 @@ func (c *Card) Report(ctx context.Context, request *Request, most int, reader *l
 	d.show(groups)
 	var totals *levels
 	if len(d.Spec.Display.Style.Totals) > 0 && d.Kind == widget.Model {
-		if totals, err = d.levels(ctx, groups); err != nil {
+		if totals, err = d.totaled(ctx, groups); err != nil {
 			return false, err
 		}
 	}
@@ -169,8 +169,8 @@ type levels struct {
 	rows [][][]sheet.Cell
 }
 
-// levels is nil when the totals cannot be asked: then only what adds up has one.
-func (d *drawer) levels(ctx context.Context, groups []widget.ReportGroup) (*levels, error) {
+// totaled is nil when the totals cannot be asked: then only what adds up has one.
+func (d *drawer) totaled(ctx context.Context, groups []widget.ReportGroup) (*levels, error) {
 	question, err := d.question()
 	if err != nil {
 		return nil, err
@@ -279,8 +279,8 @@ func said(cell sheet.Cell, reader *locale.Locale) sheet.Cell {
 	case format.IsName():
 		return sheet.Cell{Value: reader.Name(cell.String(), format)}
 	case format.Kind == "date":
-		if text, isText := cell.Value.(string); isText {
-			return sheet.Cell{Value: reader.Styled(text, format.Date)}
+		if _, isText := cell.Value.(string); isText {
+			return sheet.Cell{Value: cell.Read(reader)}
 		}
 	}
 

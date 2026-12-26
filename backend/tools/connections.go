@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/access"
+	"app/handlers/connectors"
 	"app/handlers/datasources"
 	"app/handlers/search"
 	"app/models"
@@ -100,6 +101,30 @@ var connections = []Tool{{
 		found, err := c.send(c, request{
 			handler: datasources.Test, limits: []web.Middleware{access.ThrottleConnectionTests{}}, path: at(c.text("dataSourceUlid")),
 		})
+
+		return found.Data, err
+	},
+}}
+
+var account = Argument{Name: "accountUlid", Type: text, Description: "The connected account.", Required: true}
+
+// Connecting needs somebody's credential, so there is no tool for it.
+var connectedAccounts = []Tool{{
+	Name: "list_connected_accounts",
+	Description: "List the accounts of other services (ads, shops, spreadsheets, APIs) whose tables are kept up to date here: the tables of each one, " +
+		"until when they were read, what failed, and the dataSourceUlid to query them. Check it before saying that a number is wrong or missing.",
+	Minimum: models.Viewer,
+	run: func(c *call) (any, error) {
+		return c.index("accounts", connectors.IndexAccounts, nil, pick("ulid", "connector", "name", "currency", "timezone", "everyHours", "enabled", "nextAt", "dataSource", "tables"))
+	},
+}, {
+	Name:        "sync_connected_account",
+	Description: "Read a connected account again now, instead of waiting for its time. It goes on after the answer: call list_connected_accounts to see when it ends.",
+	Minimum:     models.Editor,
+	Writes:      true,
+	Arguments:   []Argument{account},
+	run: func(c *call) (any, error) {
+		found, err := c.send(c, request{handler: connectors.Sync, path: map[string]string{"account": c.text("accountUlid")}})
 
 		return found.Data, err
 	},

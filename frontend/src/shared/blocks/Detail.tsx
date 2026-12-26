@@ -1,10 +1,11 @@
 // Key-value record card for a single entity (e.g. a `read_<entity>` result).
 
 import type { DetailBlock } from './types';
+import { focusIfScrolls } from './focus-if-scrolls';
 
 export function Detail({ block }: { block: DetailBlock }) {
   return (
-    <div className="block">
+    <div className="block" ref={focusIfScrolls}>
       {block.title && (
         <div className="block-head"><span className="block-title">{block.title}</span></div>
       )}

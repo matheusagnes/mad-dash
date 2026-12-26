@@ -16,7 +16,7 @@ The result occupies the main area. A task inspector groups configuration into:
 - **Visual:** title, unit, number formatting and compact display first. Expand
   **More visualization options** for the existing chart-specific controls, colors,
   legends and row limit.
-- **Interactions:** drill actions and, for SQL analyses, named query parameters.
+- **Interactions:** [what a click opens](clicks.md) and, for SQL analyses, named query parameters.
 
 Switching inspector tabs retains edits in the builder store. Save, undo/redo and
 the unsaved-navigation confirmation retain their existing behavior. **Changes
@@ -394,9 +394,9 @@ another visualization, grouping or selecting multiple metrics.
 
 Public and embedded dashboards show the goal from their published snapshot until
 republished. The period is included in the accessible data table, CSV/XLSX data,
-notification tables and PNG chart export. This is a fixed-period comparison, not
-an automatic recurring target, forecast or target-triggered notification rule.
-Alert conditions are configured separately.
+notification tables and PNG chart export. For a period that follows the calendar, choose a
+[goal of the organization](goals.md) in place of typed dates. That page also says what the gauge
+tells about the pace, and how an alert waits for it.
 
 The optional model specification property is:
 
@@ -412,7 +412,7 @@ The optional model specification property is:
 ```
 
 It requires `display.type: "gauge"`, one metric and no dimensions. `field` must
-reference an existing date/datetime field. Target must be a positive JSON number;
-invalid dates, reversed bounds, extra options and unsupported analysis kinds are
+reference an existing date/datetime field. Target must be a positive JSON number.
+`kind` is optional: `reach`, `limit` or `minimum`. Invalid dates, reversed bounds, extra options and unsupported analysis kinds are
 rejected. The goal target determines gauge min/max regardless of presentation
 settings. No migration is needed; the goal travels in the saved JSON specification.

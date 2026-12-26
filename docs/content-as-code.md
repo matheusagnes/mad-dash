@@ -30,6 +30,10 @@ limit `code`, or no limit at all.
 The same content always gives the same bytes: one change in the studio is one small change in one
 file. Files name each other by slug, and never by an id. The comments at the top of a file stay.
 
+The [goals](goals.md) of the organization are not in the files, because their numbers are its own
+business. A card that is drawn against one says its name, as `sales/Revenue of the year`, and is
+only accepted where that goal exists.
+
 A card looks like this:
 
 ```yaml

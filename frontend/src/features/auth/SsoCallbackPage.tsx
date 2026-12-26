@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card';
+import { takeDestination } from './destination';
 import { LoginCodeForm } from './LoginCodeForm';
 import { useSessionStore } from './session-store';
 
@@ -57,7 +58,7 @@ export function SsoCallbackPage() {
     started.current = true;
 
     void adoptToken(handoff.token)
-      .then(() => navigate('/dashboards', { replace: true }))
+      .then(() => navigate(takeDestination(), { replace: true }))
       .catch(() => setAdoptionFailed(true));
   }, [handoff, adoptToken, navigate]);
 
@@ -68,7 +69,7 @@ export function SsoCallbackPage() {
         onSession={(session) => {
           if (!('token' in session)) return;
           setSession(session.user, session.token);
-          void navigate('/dashboards', { replace: true });
+          void navigate(takeDestination(), { replace: true });
         }}
         onExpired={() =>
           void navigate('/login', { replace: true, state: { notice: 'account:factor.expired' } })

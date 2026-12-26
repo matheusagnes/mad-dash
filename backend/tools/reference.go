@@ -27,6 +27,7 @@ var References = []Reference{
 	{"dashboard-layout", "The layout of a dashboard: tabs, grid, notes, the style of a card and filters."},
 	{"content-files", "The content as YAML files: which ones there are and what each one has."},
 	{"errors", "The errors a tool may return, and what to do about each one."},
+	{"embed", "How to put a dashboard inside another product, with each customer seeing only their rows."},
 }
 
 func (r Reference) Text() string {
@@ -39,6 +40,12 @@ func (r Reference) Text() string {
 		"MaxItems": dashboard.MaxItems, "MaxTabs": dashboard.MaxTabs, "MaxFilters": dashboard.MaxFilters, "MaxNote": dashboard.MaxNote,
 	})
 }
+
+// ChartURI is of the page that shows a card inside the client, for the ones that have MCP Apps.
+const ChartURI = "ui://mad-dash/chart"
+
+//go:embed reference/chart.html
+var ChartPage string
 
 // Instructions are for an agent that has just arrived.
 func Instructions() string { return written("instructions", nil) }

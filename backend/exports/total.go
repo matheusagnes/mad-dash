@@ -36,7 +36,7 @@ func (t *total) add(some *block.Table, rows [][]sheet.Cell) {
 
 // write asks for the known totals only when some column does not add up, and tells when even so
 // one of them stays blank.
-func (t *total) write(to sheet.Writer, known func() (block.Keys, error)) (blank bool, err error) {
+func (t *total) write(to func([]sheet.Cell) error, known func() (block.Keys, error)) (blank bool, err error) {
 	if len(t.chosen) == 0 {
 		return false, nil
 	}
@@ -65,5 +65,5 @@ func (t *total) write(to sheet.Writer, known func() (block.Keys, error)) (blank 
 	}
 	row[0] = sheet.Cell{Value: "Total"}
 
-	return blank, to.Row(row)
+	return blank, to(row)
 }

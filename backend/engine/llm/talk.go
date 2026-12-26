@@ -78,6 +78,7 @@ func (t *Talk) Go(ctx context.Context) (Outcome, error) {
 			id := &answer.Calls[i].ID
 			if *id == "" || len(*id) > 64 || names[*id] {
 				*id = "call_" + strconv.Itoa(step) + "_" + strconv.Itoa(i+1)
+				answer.Raw = nil // it has the other one
 			}
 			names[*id] = true
 		}
@@ -95,7 +96,7 @@ func (t *Talk) Go(ctx context.Context) (Outcome, error) {
 			return out, nil
 		}
 
-		question.Messages = append(question.Messages, Message{Role: Assistant, Text: answer.Text, Calls: answer.Calls})
+		question.Messages = append(question.Messages, Message{Role: Assistant, Text: answer.Text, Calls: answer.Calls, Raw: answer.Raw})
 		for _, call := range answer.Calls {
 			if err := ctx.Err(); err != nil {
 				return out, context.Cause(ctx)

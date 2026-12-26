@@ -117,7 +117,7 @@ describe('UsagePanel', () => {
     expect(
       screen.getByRole('img', { name: 'Visualizações e renderizações por dia' }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/25 visualizações, 90 renderizações/)).toBeInTheDocument();
+    expect(screen.getByText(/Visualizações: 25. Renderizações: 90/)).toBeInTheDocument();
 
     // Channel chips: all three, including the zero-ish ones.
     expect(screen.getByText('Studio', { selector: 'span' })).toBeInTheDocument();
@@ -149,7 +149,7 @@ describe('UsagePanel', () => {
     // The number that turns "we have a cache policy" into "and it is working".
     expect(await screen.findByText('75% do cache')).toBeInTheDocument();
     expect(screen.getByText('42 ms/célula')).toBeInTheDocument();
-    expect(screen.getByText('300 do cache · 100 executadas')).toBeInTheDocument();
+    expect(screen.getByText('Do cache: 300 · executadas: 100')).toBeInTheDocument();
   });
 
   it('lists the top users', async () => {

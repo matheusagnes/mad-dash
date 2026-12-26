@@ -73,9 +73,10 @@ func OptionsFrom(env *config.Env) laravel.Options {
 
 		Translations: lang.Files,
 
-		Commands: commands.All,
-		Jobs:     jobs.All,
-		Schedule: commands.Schedule,
+		Commands:  commands.All,
+		Jobs:      jobs.All,
+		Workflows: jobs.Workflows,
+		Schedule:  commands.Schedule,
 		// Often, so that who looks at the use of a key sees it.
 		Ticks:     []laravel.Tick{{Name: "key-requests", Every: 5 * time.Second, Run: usage.WriteKeys, RunOnShutdown: true}},
 		Listeners: listeners.All,

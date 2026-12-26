@@ -117,7 +117,7 @@ func Read(ctx context.Context, may *permissions.Permissions) (*Content, error) {
 		return nil, err
 	}
 	names := func() solutions.References {
-		return solutions.References{Models: map[string]string{}, Widgets: map[string]string{}, Boards: map[string]string{}}
+		return solutions.References{Models: map[string]string{}, Widgets: map[string]string{}, Boards: map[string]string{}, Goals: map[string]string{}}
 	}
 	c := &Content{models: code, slugs: names(), ulids: names(), timelineSlugs: map[string]string{}, timelineULIDs: map[string]string{}}
 	c.collections = newShelf(Collections, writeCollection)
@@ -162,6 +162,17 @@ func Read(ctx context.Context, may *permissions.Permissions) (*Content, error) {
 	datasets := map[int64]string{}
 	err = each(ctx, tenant.WithTrash[models.Dataset](ctx), func(one *models.Dataset) {
 		datasets[one.ID], c.slugs.Models[one.ULID], c.ulids.Models[one.Slug] = one.Slug, one.Slug, one.ULID
+	})
+	if err != nil {
+		return nil, err
+	}
+	// The goals are not in the files, with their numbers: a card says the name of the one it wants.
+	err = each(ctx, tenant.WithTrash[models.Goal](ctx), func(one *models.Goal) {
+		name := datasets[one.DatasetID] + "/" + one.Name
+		if c.ulids.Goals[name] != "" {
+			name = one.ULID
+		}
+		c.slugs.Goals[one.ULID], c.ulids.Goals[name] = name, one.ULID
 	})
 	if err != nil {
 		return nil, err

@@ -42,7 +42,7 @@ func ticketModel() map[string]any {
 	}
 }
 
-// ticketTables are the same table, of a SELECT and of a model.
+// ticketTables are the same table, of a SELECT, of a model, and of the answer of a model.
 func ticketTables(source, dataset string) map[string]map[string]any {
 	return map[string]map[string]any{
 		"sql": {"name": "Typed", "kind": "sql", "dataSourceUlid": source, "spec": map[string]any{
@@ -53,6 +53,13 @@ func ticketTables(source, dataset string) map[string]map[string]any {
 			"query": map[string]any{
 				"dimensions": []any{map[string]any{"field": "id"}, map[string]any{"field": "state"}}, "metrics": []string{"revenue"},
 				"orderBy": []any{map[string]any{"ref": "id", "dir": "asc"}},
+			},
+			"display": map[string]any{"type": "table", "style": map[string]any{"totals": []string{"revenue"}}},
+		}},
+		"steps": {"name": "In steps", "kind": "model", "datasetUlid": dataset, "spec": map[string]any{
+			"query": map[string]any{
+				"dimensions": []string{"id", "state"}, "metrics": []string{"revenue"},
+				"steps": []any{map[string]any{"orderBy": []any{map[string]any{"ref": "id", "dir": "asc"}}}},
 			},
 			"display": map[string]any{"type": "table", "style": map[string]any{"totals": []string{"revenue"}}},
 		}},
@@ -96,9 +103,9 @@ func TestATableIsReadByPagesOverAllItsRows(t *testing.T) {
 	w.exec(tickets)
 	_, stored := modeled(t, w.client, w.ana, w.source, ticketModel())
 	tables := ticketTables(w.source.ULID, stored.ULID)
-	cards := map[string]string{"sql": w.make(tables["sql"]), "model": w.make(tables["model"])}
+	cards := map[string]string{"sql": w.make(tables["sql"]), "model": w.make(tables["model"]), "steps": w.make(tables["steps"])}
 	owner := w.client.WithToken(w.ana.Token)
-	owner.PatchJSON(w.board, map[string]any{"layout": showing(cards["sql"], cards["model"])}).AssertOK()
+	owner.PatchJSON(w.board, map[string]any{"layout": showing(cards["sql"], cards["model"], cards["steps"])}).AssertOK()
 	owner.PostJSON(w.board+"/publish", nil).AssertOK()
 	board := strings.TrimPrefix(w.board, dashboards+"/")
 	var shared struct {
@@ -194,7 +201,7 @@ func TestAColumnThatIsNotShownIsNotRead(t *testing.T) {
 	_, stored := modeled(t, w.client, w.ana, w.source, ticketModel())
 	owner := w.client.WithToken(w.ana.Token)
 	cards := map[string]string{}
-	hidden := map[string]string{"sql": "revenue", "model": "revenue", "calculated": "place"}
+	hidden := map[string]string{"sql": "revenue", "model": "revenue", "steps": "revenue", "calculated": "place"}
 	tables := ticketTables(w.source.ULID, stored.ULID)
 	tables["calculated"] = ticketTables(w.source.ULID, stored.ULID)["model"]
 	tables["calculated"]["spec"].(map[string]any)["query"].(map[string]any)["calculations"] = []any{
@@ -207,7 +214,7 @@ func TestAColumnThatIsNotShownIsNotRead(t *testing.T) {
 		}}
 		cards[kind] = w.make(body)
 	}
-	owner.PatchJSON(w.board, map[string]any{"layout": showing(cards["sql"], cards["model"], cards["calculated"])}).AssertOK()
+	owner.PatchJSON(w.board, map[string]any{"layout": showing(cards["sql"], cards["model"], cards["steps"], cards["calculated"])}).AssertOK()
 	owner.PostJSON(w.board+"/publish", nil).AssertOK()
 	board := strings.TrimPrefix(w.board, dashboards+"/")
 	var shared struct {
