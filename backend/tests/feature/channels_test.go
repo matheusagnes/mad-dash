@@ -295,13 +295,13 @@ var quiet = strings.Fields(`
 	/api/v1/organizations/members/{userUlid}/attributes /api/v1/organizations/members/{userUlid}/second-factor
 	/api/v1/organizations/members/{userUlid}/sessions
 	/api/v1/collections/{ulid} /api/v1/collections/{ulid}/access /api/v1/governance/verifications/{type}/{ulid}
+	/api/v1/dashboards/{ulid}/pictures/{picture}
 	/api/v1/browse/xray/{ulid} /api/v1/timelines/{ulid} /api/v1/snippets/{ulid}`)
 
 // refusing are the ones that have no answer here: nobody can be let out of the organization
 // to read what has rules, and the rest is not turned on.
 var refusing = strings.Fields(`
 	/api/v1/dashboards/{ulid}/public-link /api/v1/dashboards/{ulid}/integration /api/v1/metrics /api/v1/metrics/processes
-	/api/v1/dashboards/{ulid}/pictures/{picture}
 	/api/v1/auth/oidc/redirect /api/v1/organizations/current/operational-diagnostics`)
 
 // queries are what some routes need to be asked for.

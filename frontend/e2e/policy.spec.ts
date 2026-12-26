@@ -198,7 +198,8 @@ test('the brand, a theme and a picture are seen by who signs in and by a visitor
   await isDrawn('The shop');
   await expect(page).toHaveTitle(/Acme Insights/);
 
-  const token = await send('public-link', {});
+  // There is one link for each dashboard, and the test before put a password in it.
+  const token = await send('public-link', { password: null });
   await page.context().clearCookies();
   await page.goto(`/p/${token}`);
   await isDrawn('Acme Insights');

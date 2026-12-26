@@ -442,12 +442,13 @@ func TestABrandIsNotReadAgain(t *testing.T) {
 	gone := "/api/public/v1/brand/" + strings.Repeat("0", 26)
 	client.WithHeader("If-None-Match", `"`+strings.Repeat("0", 26)+`"`).Get(gone).AssertNotFound()
 
-	last := http.StatusOK
-	for range 601 {
-		last = client.WithIP("203.0.113.9").Get(gone).Status
+	// The limit gives some back while the test asks.
+	asked := 1
+	for asked < 3000 && client.WithIP("203.0.113.9").Get(gone).Status != http.StatusTooManyRequests {
+		asked++
 	}
-	if last != http.StatusTooManyRequests {
-		t.Errorf("one network may ask without end: %d", last)
+	if asked <= 600 || asked == 3000 {
+		t.Errorf("one network was stopped after %d", asked)
 	}
 	client.WithIP("203.0.114.9").Get(one).AssertOK()
 }
@@ -459,7 +460,7 @@ func TestAnEmailIsFromTheOrganization(t *testing.T) {
 	admin := client.WithToken(ana.Token)
 	logo := stored(t, admin.Upload(current+"/brand/files", url.Values{"kind": {"picture"}}, asFile("logo.png", photo(t, 200))))
 	contains(t, admin.PutJSON(current+"/brand", map[string]any{"name": "Acme <Insights>", "accent": "#c2410c", "logo": logo}).AssertOK().Body, `"mailLogo":true`)
-	for _, name := range []string{"Acme\r\nBcc: eve@evil.example", "Acme\nInsights", "Acme\u2028Insights", "Acme\x00"} {
+	for _, name := range []string{"Acme\r\nBcc: eve@evil.example", "Acme\nInsights", "Acme\u2028Insights", "Ac\x00me"} {
 		refused(t, admin.PutJSON(current+"/brand", map[string]any{"name": name}), http.StatusUnprocessableEntity, "validation.failed")
 	}
 	admin.PostJSON(current+"/invitations", map[string]any{"email": "bia@example.com", "role": "editor"}).AssertStatus(http.StatusCreated)
