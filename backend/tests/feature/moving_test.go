@@ -11,7 +11,7 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
-	"go.laravel.com/web/webtest"
+	"go.laravel.com/webtest"
 
 	"app/boards"
 	"app/models"
