@@ -195,7 +195,7 @@ to make a token of the dashboard in the studio: until then a key of the API gets
 `{"reason":"new_customer"}`.
 
 The events of [timelines](timelines.md) that are about the whole organization are not drawn on the charts
-of a customer, unless the dashboard chooses them.
+of a customer, unless the dashboard chooses them. An event with a number of a customer is only of that customer.
 
 ## API
 

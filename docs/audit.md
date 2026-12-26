@@ -14,7 +14,7 @@ line, and the application refuses to do either.
 | `downloaded` | a file of results left: a CSV, a spreadsheet, a PDF, an image, a file made in the queue, or this trail |
 | `sent` | a [subscription](notifications.md) went out, with how many recipients and in which formats |
 | `published` | a dashboard was published, or an old version put back |
-| `link_opened`, `link_changed`, `link_closed` | the public link of a dashboard |
+| `link_opened`, `link_changed`, `link_closed` | the public link of a dashboard or of a timeline |
 | `sharing_changed` | the sharing of a dashboard: the organization, and the sites that may embed it |
 | `embed_token_issued`, `embed_token_revoked` | a token for an embed |
 | `member_invited`, `invitation_cancelled`, `member_added`, `member_role_changed`, `member_removed` | the people, also when a directory or a provider decides it |

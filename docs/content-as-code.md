@@ -34,6 +34,9 @@ The [goals](goals.md) of the organization are not in the files, because their nu
 business. A card that is drawn against one says its name, as `sales/Revenue of the year`, and is
 only accepted where that goal exists.
 
+The numbers that some [events](timelines.md#numbers) keep are not in the files either. Applying a file
+leaves them in the events that did not change.
+
 A card that is only for one dashboard says it with `dashboard`, and has no `collection`: it goes
 where the dashboard goes. In the `source` of a question, `model` and `widget` are slugs too, so a
 card and the ones that it reads arrive together, in whatever order the files are.
