@@ -26,7 +26,7 @@ import (
 )
 
 // farewell is how long the files of the versions from before wait for the queries that read them.
-const farewell = 30 * time.Second
+var farewell = 30 * time.Second
 
 // Place is a column where a person was found.
 type Place struct {
@@ -277,7 +277,7 @@ type EraseOne struct {
 func (EraseOne) WorkflowName() string { return "lakes.erase" }
 
 func (e EraseOne) Handle(run *workflow.Run) error {
-	_, err := run.Step("erase", func(ctx context.Context) (bool, error) { return true, e.erase(ctx) },
+	_, err := run.Step("erase", func(ctx context.Context) (bool, error) { return true, e.noted(ctx, e.erase(ctx)) },
 		workflow.Tries(6), workflow.Backoff(15*time.Second, time.Minute, 5*time.Minute), workflow.Timeout(30*time.Minute))
 
 	return err
@@ -288,6 +288,20 @@ func (e EraseOne) Failed(ctx context.Context, failure error) error {
 	if err != nil || erasure == nil {
 		return err
 	}
+	slog.ErrorContext(ctx, "A person was not erased from the lake.", "erasure", erasure.ULID, "error", failure)
+
+	return model.Update(ctx, erasure, db.Values{"status": models.LakeLeft, "error": cmpOr(erasure.Error, api.LakeEngineFailed)})
+}
+
+// noted writes down why a try failed: the workflow only keeps the words of an error.
+func (e EraseOne) noted(ctx context.Context, failure error) error {
+	if failure == nil || ctx.Err() != nil {
+		return failure
+	}
+	ctx, erasure, err := e.open(ctx)
+	if err != nil || erasure == nil {
+		return errors.Join(failure, err)
+	}
 	reason := api.LakeEngineFailed
 	if said, ok := errors.AsType[*lake.Failure](failure); ok {
 		switch {
@@ -297,9 +311,8 @@ func (e EraseOne) Failed(ctx context.Context, failure error) error {
 			reason = api.LakeEngineOff
 		}
 	}
-	slog.ErrorContext(ctx, "A person was not erased from the lake.", "erasure", erasure.ULID, "error", failure)
 
-	return model.Update(ctx, erasure, db.Values{"status": models.LakeLeft, "error": reason})
+	return errors.Join(failure, model.Update(ctx, erasure, db.Values{"error": reason}))
 }
 
 // open gives nothing when it is over.
@@ -459,10 +472,15 @@ func eraseFrom(ctx context.Context, erasure *models.LakeErasure, before time.Tim
 		}
 		tell(ctx)
 	}
-
-	return model.Update(ctx, erasure, db.Values{
+	err = model.Update(ctx, erasure, db.Values{
 		"status": models.LakeErased, "signs": db.NewJSON(places), "sealed": nil, "error": nil, "finished_at": date.Now(ctx),
 	})
+	if err != nil {
+		return err
+	}
+
+	// The copies that begin again waited for the engine.
+	return StartWaiting(ctx)
 }
 
 // hiderOf treats what is copied of a table, and leaves out whoever was erased from it.
