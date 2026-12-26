@@ -81,6 +81,7 @@ var variables = map[string]string{
 
 // better lists the cases where Go does not repeat PHP on purpose, and why.
 var better = map[string]string{
+	"Feature/DrillDownTest/test-unknown-mode-and-bad-as-are-rejected-at-save-61d4c9-01":                                                     "a click may go down through levels, or do nothing",
 	"Feature/RouteAuthenticationTest/test-every-role-restricted-route-rejects-a-viewer-de29c0-34":                                           "whoever only reads asks a model too",
 	"Feature/RouteAuthenticationTest/test-every-role-restricted-route-rejects-a-viewer-de29c0-43":                                           "whoever only reads asks a model too",
 	"Feature/RowConnectionPolicyTest/test-existing-alias-caches-queries-and-browse-estimates-require-review-c19038-05":                      "the member learns nothing of the tables that no rule opens to them",
@@ -345,6 +346,7 @@ var unrecorded = map[string]string{
 	"DELETE /api/v1/dashboards/{}/chosen-filters":         since,
 	"GET /api/v1/widgets/{}/summary":                      since,
 	"GET /api/embed/v1/widgets/{}/summary":                since,
+	"GET /api/v1/widgets/{}/question":                     since,
 	"GET /api/public/v1/dashboards/{}/widgets/{}/summary": since,
 	"POST /api/v1/widgets/{}/exports":                     since,
 	"POST /api/v1/dashboards/{}/exports":                  since,

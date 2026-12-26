@@ -135,6 +135,8 @@ func stored(t *testing.T, spec *Spec) string {
 
 // clearer are the refusals that say something else than PHP, by what it said.
 var clearer = map[string]string{
+	// A click may go down through levels, or do nothing.
+	"spec.display.drill.mode must be one of: filter, dashboard, url.": "spec.display.drill.mode must be one of: filter, dashboard, url, levels, none.",
 	// Of a goal over {"metrics": "revenue"}: PHP counted what is not a list.
 	"A period goal needs one metric and no grouping.": `"metrics" must be a list.`,
 	// There is one more type.

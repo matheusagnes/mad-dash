@@ -88,6 +88,7 @@ test('a member goes from a number to its records and back, only with the keyboar
   await expect(button).toBeFocused();
 
   await page.keyboard.press('Enter');
+  await menu.getByRole('button', { name: 'Choose a point…' }).press('Enter');
   await menu.getByRole('button', { name: /^BR/ }).press('Enter');
   await menu.getByRole('button', { name: 'See the records' }).press('Enter');
   const way = page.getByRole('navigation', { name: 'The way here' });
@@ -114,6 +115,7 @@ test('a visitor finds only what the author let out', async ({ page }) => {
   await page.goto(`/p/${link}`);
   await page.getByRole('button', { name: open }).first().click();
   const menu = page.getByRole('dialog');
+  await menu.getByRole('button', { name: 'Choose a point…' }).click();
   await menu.getByRole('button', { name: /^BR/ }).click();
   await expect(menu.getByRole('button', { name: 'See the records' })).toBeVisible();
   for (const name of [/Break down/, /Compare/, /X-ray/, /Open in Explore/])

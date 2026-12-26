@@ -3,6 +3,7 @@ package boards
 import (
 	"cmp"
 	"context"
+	"encoding/json/v2"
 	"fmt"
 	"maps"
 	"reflect"
@@ -236,8 +237,15 @@ func (d *drawer) opened(ctx context.Context) (*Points, error) {
 		}
 	}
 	p.Rest = free && len(p.By) > 0
-	p.Explore = free && d.Widget.ID != 0 && d.explorable()
 	d.points = p
+	if free && d.Widget.ID != 0 && d.explorable() {
+		hidden, err := d.hidden(ctx)
+		if err != nil {
+			return nil, err
+		}
+		p.Explore = hidden == nil || !hidden("") &&
+			!slices.ContainsFunc(d.rowFilters(), func(f model.Filter) bool { return hidden(f.Field) })
+	}
 
 	return p, nil
 }
@@ -508,7 +516,7 @@ func inside(dimension sqlgen.Dimension, kind model.FieldType, value any) ([]mode
 
 		return between(at.Format(time.DateTime), at.Add(time.Hour).Format(time.DateTime)), nil
 
-	case dimension.IsCalendar(), kind == model.Date:
+	case dimension.IsCalendar(), kind == model.Date && dimension.Bucket == "":
 		day, err := time.Parse(time.DateOnly, text[:min(len(text), len(time.DateOnly))])
 		if err != nil {
 			return nil, noPoint()
@@ -914,6 +922,73 @@ func (c *Card) Explore(ctx context.Context, request *Request) (*Explored, error)
 		spec.Pivot.Filters = d.filters(spec.Pivot.Filters)
 	}
 	spec.Params, spec.Display.Drill, spec.Display.Points = []widget.Param{}, nil, nil
+	hidden, err := d.hidden(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if hidden != nil {
+		if spec.Display, err = displayWithout(spec.Display, hidden); err != nil {
+			return nil, err
+		}
+	}
 
 	return &Explored{d.Dataset.ULID, d.Kind, spec}, nil
+}
+
+// displayWithout leaves out the colors, formats and marks of the columns that the person may
+// not know of. The card draws without them too.
+func displayWithout(display widget.Display, hidden func(name string) bool) (widget.Display, error) {
+	written, err := json.Marshal(display)
+	if err != nil {
+		return display, err
+	}
+	var parts any
+	if err := json.Unmarshal(written, &parts); err != nil {
+		return display, err
+	}
+	parts, _ = without(parts, hidden)
+	if written, err = json.Marshal(parts); err != nil {
+		return display, err
+	}
+	kept := widget.Display{}
+	err = json.Unmarshal(written, &kept)
+	kept.Type = display.Type // it may be the name of a column too
+
+	return kept, err
+}
+
+// without takes out of a JSON value what is about a hidden name, and tells whether there is
+// something left of it.
+func without(value any, hidden func(name string) bool) (any, bool) {
+	switch value := value.(type) {
+	case string:
+		return value, value == "" || !hidden(value)
+	case []any:
+		kept := []any{}
+		for _, one := range value {
+			if one, ok := without(one, hidden); ok {
+				kept = append(kept, one)
+			}
+		}
+
+		return kept, true
+	case map[string]any:
+		kept := map[string]any{}
+		for key, one := range value {
+			if hidden(key) {
+				continue
+			}
+			left, ok := without(one, hidden)
+			if _, isName := one.(string); isName && !ok {
+				return nil, false // a rule about it, and not a list with it
+			}
+			if ok {
+				kept[key] = left
+			}
+		}
+
+		return kept, true
+	}
+
+	return value, true
 }
