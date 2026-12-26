@@ -92,6 +92,17 @@ export class EmbedApi {
     return json as Envelope<T>;
   }
 
+  /** One of the pictures in the dashboard. An <img> cannot send the token. */
+  async picture(dashboard: string, ulid: string): Promise<Blob> {
+    const token = this.getToken();
+    const response = await fetch(
+      `${this.apiBase}/dashboards/${encodeURIComponent(dashboard)}/pictures/${encodeURIComponent(ulid)}`,
+      { headers: token ? { Authorization: `Bearer ${token}` } : {} },
+    );
+    if (!response.ok) throw new EmbedApiError(response.status, 'http.unexpected', 'No picture');
+    return response.blob();
+  }
+
   /**
    * The dashboard snapshot pinned by the token (name, layout, filters, widgets).
    *

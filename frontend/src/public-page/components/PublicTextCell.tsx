@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { Callout } from '@/shared/blocks/Callout';
 import { fillWith } from '@/shared/filters/filters';
 import { LinkCard } from '@/shared/layout/LinkCard';
+import { PictureCard } from '@/shared/layout/PictureCard';
 import { renderMarkdown } from '../lib/markdown';
 import { usePublicStore } from '../store';
 import type { PublicTextItem } from '../types';
@@ -16,12 +17,24 @@ import type { PublicTextItem } from '../types';
 export function PublicTextCell({ item }: { item: PublicTextItem }) {
   const { i18n } = useTranslation();
   const dashboard = usePublicStore((s) => s.dashboard);
+  const loadPicture = usePublicStore((s) => s.picture);
   const values = usePublicStore((s) => s.filterValues);
   const fill = fillWith(dashboard?.filters ?? [], values, i18n, dashboard?.timezone);
 
   if (item.variant === 'link') {
     const words = { title: fill(item.title ?? ''), text: fill(item.text) };
     return <LinkCard item={{ ...item, ...words }} />;
+  }
+
+  if (item.variant === 'image' && item.picture) {
+    return (
+      <PictureCard
+        picture={item.picture}
+        text={fill(item.text)}
+        load={loadPicture}
+        url={item.url}
+      />
+    );
   }
 
   if (item.variant === 'callout') {

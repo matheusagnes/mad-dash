@@ -376,6 +376,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
         if (merged.variant !== 'callout' && merged.variant !== 'link') delete merged.title;
         if (merged.dashboard === undefined) delete merged.dashboard;
         if (merged.url === undefined) delete merged.url;
+        if (merged.picture === undefined) delete merged.picture;
         return merged;
       });
       if (!touched) return;

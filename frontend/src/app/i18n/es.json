@@ -2356,7 +2356,8 @@
       "data-access": "Acceso a los datos",
       "account": "Mi cuenta",
       "security": "Seguridad",
-      "audit": "Auditoría"
+      "audit": "Auditoría",
+      "appearance": "Apariencia"
     },
     "dataAccess": {
       "description": "Decide qué filas y columnas ve cada persona, y revisa qué depende de cada conexión antes de cambiarla.",
@@ -3822,7 +3823,8 @@
       },
       "link": "Enlace",
       "insertFilter": "Insertar filtro",
-      "insertFilterHint": "Muestra en el texto el valor actual del filtro"
+      "insertFilterHint": "Muestra en el texto el valor actual del filtro",
+      "image": "Imagen"
     },
     "tabs": {
       "label": "Pestañas del dashboard",
@@ -4195,7 +4197,8 @@
       "noOther": "Todavía no hay otro tablero.",
       "listFailed": "La lista de tableros no cargó.",
       "url": "Dirección",
-      "wrongUrl": "Use una dirección completa que empiece con https://"
+      "wrongUrl": "Use una dirección completa que empiece con https://",
+      "toNothing": "A ningún lugar"
     },
     "present": {
       "start": "Pantalla completa",
@@ -4211,6 +4214,16 @@
       "whole": "El dashboard completo",
       "marked": "{{name}} (tiene enlace)",
       "gone": "Una tarjeta que salió del dashboard"
+    },
+    "picture": {
+      "new": "Nueva imagen",
+      "edit": "Editar imagen",
+      "description": "Un logo, una foto o un dibujo. Solo quien ve el tablero puede abrir la imagen.",
+      "choose": "Elegir archivo",
+      "change": "Cambiar archivo",
+      "sending": "Enviando…",
+      "text": "Qué muestra la imagen",
+      "textHint": "Se lee a quien no puede ver la imagen. Si es solo decoración, déjelo vacío."
     }
   },
   "embed": {
@@ -4364,6 +4377,9 @@
     "link": {
       "password_required": "Este enlace tiene contraseña.",
       "password_wrong": "Esa no es la contraseña del enlace."
+    },
+    "theme": {
+      "unreadable": "Con estos colores, las personas no podrían leer lo que está escrito."
     }
   },
   "assistant": {
@@ -5958,6 +5974,107 @@
       "api": "API",
       "mcp": "agente",
       "scim": "directorio de la empresa"
+    }
+  },
+  "brand": {
+    "title": "Marca",
+    "subtitle": "Aparece en la pantalla de acceso, el estudio, los correos, los enlaces públicos y los tableros dentro de otros sitios. Lo que quede vacío usa el valor del producto.",
+    "failed": "No se pudo cargar la marca.",
+    "saved": "Marca guardada",
+    "name": "Nombre",
+    "nameHint": "Aparece en lugar del nombre del producto, también en el título del navegador y en los correos.",
+    "accent": "Color principal",
+    "usualColor": "Predeterminado",
+    "clear": "Volver al valor inicial",
+    "clearColor": "Volver al valor inicial: {{name}}",
+    "usualTheme": "Tema predeterminado de los tableros",
+    "usualThemeHint": "Se aplica a los tableros que no tienen un tema propio.",
+    "doorstep": {
+      "here": "Esta marca también aparece en la pantalla de acceso, antes de que alguien entre.",
+      "other": "Esta instalación tiene más de una organización, así que la pantalla de acceso no muestra esta marca. Quien administra el servidor puede elegir cuál aparece."
+    },
+    "mailLogo": "En los correos aparece el nombre: allí el logo debe ser PNG o JPEG de hasta 100 KB.",
+    "files": {
+      "logo": "Logo",
+      "logoHint": "PNG, JPEG o SVG. Aparece con hasta 40 píxeles de alto.",
+      "logoDark": "Logo para fondo oscuro",
+      "logoDarkHint": "Se usa en modo oscuro. Sin él, se usa el logo de arriba.",
+      "icon": "Ícono",
+      "iconHint": "Cuadrado. Aparece en la pestaña del navegador y en el menú contraído.",
+      "font": "Fuente",
+      "fontHint": "Archivo TTF u OTF que su empresa tenga licencia para usar en la web.",
+      "choose": "Enviar: {{name}}",
+      "change": "Cambiar: {{name}}",
+      "remove": "Quitar: {{name}}",
+      "send": "Enviar",
+      "sending": "Enviando…",
+      "refused": {
+        "type": "Este tipo de archivo no sirve aquí.",
+        "broken": "No se pudo leer este archivo. Intente exportarlo de nuevo.",
+        "pixels": "La imagen es demasiado grande. Reduzca el ancho y el alto.",
+        "complex": "El dibujo tiene demasiadas partes. Simplifíquelo o envíelo en PNG.",
+        "size": "El archivo está vacío o es demasiado grande.",
+        "many": "La organización ya tiene demasiados archivos."
+      }
+    },
+    "problem": "{{what}} sobre {{on}} no se puede leer en modo {{mode}}: contraste {{ratio}}, y necesita {{needs}}.",
+    "what": {
+      "text": "El texto",
+      "accent": "El color principal"
+    },
+    "on": {
+      "card": "la tarjeta",
+      "page": "el fondo"
+    },
+    "mode": {
+      "light": "claro",
+      "dark": "oscuro"
+    },
+    "sample": {
+      "title": "Ventas del mes",
+      "text": "Comparado con el mes anterior",
+      "button": "Botón"
+    },
+    "themes": {
+      "title": "Temas",
+      "subtitle": "Apariencias guardadas con un nombre. Un tablero elige la suya, y quien muestra un tablero dentro de otro sitio también puede pedir una por su nombre.",
+      "new": "Nuevo tema",
+      "failed": "No se pudieron cargar los temas.",
+      "empty": "Aún no hay temas. Los tableros usan el color de la marca.",
+      "edit": "Editar tema {{name}}",
+      "remove": "Eliminar tema {{name}}",
+      "removeHint": "Los tableros que usan este tema vuelven al predeterminado de la organización.",
+      "confirmRemove": "Eliminar",
+      "dialogHint": "Elija pocos colores: los demás se calculan para que sigan siendo legibles.",
+      "name": "Nombre del tema",
+      "nameTaken": "Elija otro nombre: este está vacío, es demasiado largo o ya existe.",
+      "mode": "Claro u oscuro",
+      "modes": {
+        "auto": "Como en el dispositivo de la persona",
+        "light": "Claro",
+        "dark": "Oscuro"
+      },
+      "spacing": "Espacio entre tarjetas",
+      "spacings": {
+        "compact": "Pequeño",
+        "normal": "Normal",
+        "wide": "Grande"
+      },
+      "radius": "Esquinas redondeadas: {{size}}",
+      "parts": {
+        "accent": "Principal",
+        "page": "Fondo",
+        "card": "Tarjeta",
+        "text": "Texto"
+      },
+      "palette": "Colores de los gráficos",
+      "paletteHint": "Sin ninguna, se usan los de la organización.",
+      "chartColor": "Color {{n}} de los gráficos",
+      "removeColor": "Quitar el color {{n}}",
+      "addColor": "Agregar color",
+      "ofDashboard": "Tema del tablero",
+      "usual": "Tema predeterminado",
+      "none": "Solo el color de la marca"
     }
   }
 }

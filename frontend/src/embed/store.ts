@@ -16,6 +16,7 @@ import type { Asked, Choices } from '@/shared/filters/filters';
 import { type ColumnSummary, isPart, type Reading, turned, wholeOf } from '@/shared/table/reading';
 import type { Block, ThemeConfig } from '@/shared/blocks/types';
 import { applyPalette } from '@/shared/blocks/palette';
+import { fontCss, lookCss, writeStyle } from '@/shared/look';
 import { EmbedApi, EmbedApiError } from './api';
 import { widgetItems } from './lib/layout';
 import {
@@ -67,6 +68,8 @@ interface EmbedState {
   summarize(widgetUlid: string, column: string): Promise<ColumnSummary>;
   /** The table with as many rows as a file made here may have. */
   wholeBlock(widgetUlid: string): Promise<Block | undefined>;
+  /** One of the pictures in the dashboard. */
+  picture(ulid: string): Promise<Blob>;
   /** Rejects when the server does not let a file be made. */
   askDownload(format: 'csv' | 'xlsx' | 'pdf', widgetUlid?: string): Promise<void>;
   /** Changes some filters together, so each card is asked for once. */
@@ -108,6 +111,8 @@ export const useEmbedStore = create<EmbedState>((set, get) => {
   let sessionEpoch = 0;
   /** The page of the customer chose the accent, which is also the first color of the charts. */
   let isBranded = false;
+  /** It chose light or dark too. */
+  let isPinned = false;
   /** The site that shows this, for the server to check. */
   let host: string | undefined;
   /** What the site asked for before there was a dashboard. */
@@ -211,13 +216,21 @@ export const useEmbedStore = create<EmbedState>((set, get) => {
     applyTheme(theme) {
       if (typeof document === 'undefined') return;
       const root = document.documentElement;
-      if (theme.mode) root.setAttribute('data-theme', theme.mode);
+      if (theme.mode) {
+        isPinned = true;
+        root.setAttribute('data-theme', theme.mode);
+      }
       // Single re-brand primitive: everything accent-ish derives from
       // --accent in embed.css via color-mix, so one property re-themes all.
       if (theme.accent) {
         isBranded = true;
         root.style.setProperty('--accent', theme.accent);
-        applyPalette(get().dashboard?.palette, 1);
+        root.style.setProperty(
+          '--accent-strong',
+          'color-mix(in srgb, var(--accent) 82%, var(--ink))',
+        );
+        const { dashboard } = get();
+        applyPalette(dashboard?.look?.palette ?? dashboard?.palette, 1);
         root.style.removeProperty('--c-1');
       }
     },
@@ -267,7 +280,15 @@ export const useEmbedStore = create<EmbedState>((set, get) => {
           };
         }
         // The first color is the accent, which the page of the customer may have chosen.
-        applyPalette(dashboard.palette, isBranded ? 1 : 0);
+        const base = get().apiBase.replace(/\/api\/embed\/v1\/?$/, '');
+        const { look } = dashboard;
+        writeStyle('look', look ? lookCss(look) : '');
+        writeStyle('font', fontCss(dashboard.brand, base));
+        // The page around it has the last word.
+        if (!isPinned && look && look.mode !== 'auto') {
+          document.documentElement.setAttribute('data-theme', look.mode);
+        }
+        applyPalette(look?.palette ?? dashboard.palette, isBranded ? 1 : 0);
         set({ dashboard, filterValues, cells, status: 'ready', error: null });
         emit({ type: 'embed:loaded', name: dashboard.name });
         for (const item of renderable) void get().renderCell(item.widget);
@@ -324,6 +345,11 @@ export const useEmbedStore = create<EmbedState>((set, get) => {
       const asked = askFor(widgetUlid);
       if (!api || !asked) throw new Error('There is no table to sum up');
       return api.summarize(widgetUlid, column, asked.params, asked.filters, asked.reading ?? {});
+    },
+
+    async picture(ulid) {
+      if (!api) throw new Error('There is no dashboard');
+      return api.picture(get().dashboardUlid, ulid);
     },
 
     async askDownload(format, widgetUlid) {

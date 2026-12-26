@@ -15,6 +15,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { SubscriptionsModal } from '@/features/notifications/components/SubscriptionsModal';
 import { useSessionStore } from '@/features/auth/session-store';
 import { useCurrentOrganization } from '@/features/settings/queries';
+import { gapOf } from '@/shared/look';
 import { toast } from '@/shared/ui/sonner';
 import { blockToRows } from '@/shared/blocks/blockToRows';
 import { downloadXlsx, type XlsxSheet } from '@/shared/export/xlsx';
@@ -40,6 +41,8 @@ import { ViewActions } from '../components/ViewActions';
 import { TabBar } from '../components/TabBar';
 import { useEditorStore } from '../editor-store';
 import { useAutoRefresh } from '../hooks/useAutoRefresh';
+import { usePictures } from '../hooks/usePictures';
+import { useDashboardLook } from '@/features/brand/studio-look';
 import { useDashboardRefresh } from '../hooks/useDashboardRefresh';
 import { useKeptFilters } from '../hooks/useKeptFilters';
 import { usePresenting } from '../hooks/usePresenting';
@@ -116,6 +119,8 @@ export function DashboardViewPage() {
   );
 
   const { refreshing, refresh } = useDashboardRefresh(ulid);
+  const loadPicture = usePictures(ulid);
+  useDashboardLook(dashboard?.look);
 
   // Auto-refresh: re-run every render query of THIS dashboard. Paused while
   // the tab is hidden (see useAutoRefresh).
@@ -459,6 +464,8 @@ export function DashboardViewPage() {
       <TabBar tabs={doc.tabs} activeTabId={tabId} onSelect={setActiveTabId} />
 
       <Canvas
+        loadPicture={loadPicture}
+        gap={gapOf(dashboard.look)}
         dashUlid={ulid}
         doc={doc}
         tabId={tabId}

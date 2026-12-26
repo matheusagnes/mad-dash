@@ -44,6 +44,8 @@ export interface DashboardUpdatePayload {
   filters?: DashboardFilterDef[];
   /** null = auto-refresh off. Server whitelist: 30 | 60 | 300 | 900 | 1800. */
   refreshIntervalS?: number | null;
+  /** The name of a saved theme. null = the usual look. Live, like the cadence. */
+  theme?: string | null;
   /** Timeline ulids annotating this dashboard's charts. null = every timeline
    *  that applies (the default), [] = event markers off here. A LIVE setting,
    *  never part of the version snapshot. */

@@ -2356,7 +2356,8 @@
       "data-access": "Acesso aos dados",
       "account": "Minha conta",
       "security": "Segurança",
-      "audit": "Auditoria"
+      "audit": "Auditoria",
+      "appearance": "Aparência"
     },
     "dataAccess": {
       "description": "Decida quais linhas e colunas cada pessoa vê, e confira o que depende de cada conexão antes de mudar.",
@@ -3822,7 +3823,8 @@
       },
       "link": "Link",
       "insertFilter": "Inserir filtro",
-      "insertFilterHint": "Mostra no texto o valor atual do filtro"
+      "insertFilterHint": "Mostra no texto o valor atual do filtro",
+      "image": "Imagem"
     },
     "tabs": {
       "label": "Abas do dashboard",
@@ -4195,7 +4197,8 @@
       "noOther": "Ainda não há outro painel.",
       "listFailed": "A lista de painéis não carregou.",
       "url": "Endereço",
-      "wrongUrl": "Use um endereço completo que comece com https://"
+      "wrongUrl": "Use um endereço completo que comece com https://",
+      "toNothing": "A lugar nenhum"
     },
     "present": {
       "start": "Tela cheia",
@@ -4211,6 +4214,16 @@
       "whole": "O dashboard inteiro",
       "marked": "{{name}} (tem link)",
       "gone": "Cartão que saiu do dashboard"
+    },
+    "picture": {
+      "new": "Nova imagem",
+      "edit": "Editar imagem",
+      "description": "Um logo, uma foto ou um desenho. Só quem vê o painel consegue abrir a imagem.",
+      "choose": "Escolher arquivo",
+      "change": "Trocar arquivo",
+      "sending": "Enviando…",
+      "text": "O que a imagem mostra",
+      "textHint": "Lido para quem não enxerga a imagem. Se ela for só enfeite, deixe vazio."
     }
   },
   "embed": {
@@ -4364,6 +4377,9 @@
     "link": {
       "password_required": "Este link tem senha.",
       "password_wrong": "A senha do link não é esta."
+    },
+    "theme": {
+      "unreadable": "Com estas cores, as pessoas não conseguiriam ler o que está escrito."
     }
   },
   "assistant": {
@@ -5958,6 +5974,107 @@
       "api": "API",
       "mcp": "agente",
       "scim": "diretório da empresa"
+    }
+  },
+  "brand": {
+    "title": "Marca",
+    "subtitle": "Aparece na tela de entrada, no estúdio, nos e-mails, nos links públicos e nos painéis dentro de outros sites. O que ficar vazio usa o padrão do produto.",
+    "failed": "Não foi possível carregar a marca.",
+    "saved": "Marca salva",
+    "name": "Nome",
+    "nameHint": "Aparece no lugar do nome do produto, também no título do navegador e nos e-mails.",
+    "accent": "Cor principal",
+    "usualColor": "Padrão",
+    "clear": "Voltar ao padrão",
+    "clearColor": "Voltar ao padrão: {{name}}",
+    "usualTheme": "Tema padrão dos painéis",
+    "usualThemeHint": "Vale para os painéis que não têm um tema próprio.",
+    "doorstep": {
+      "here": "Esta marca também aparece na tela de entrada, antes de alguém entrar.",
+      "other": "Esta instalação tem mais de uma organização, então a tela de entrada não mostra esta marca. Quem cuida do servidor pode escolher qual aparece."
+    },
+    "mailLogo": "Nos e-mails aparece o nome: o logo precisa ser PNG ou JPEG de até 100 KB.",
+    "files": {
+      "logo": "Logo",
+      "logoHint": "PNG, JPEG ou SVG. Aparece com até 40 pixels de altura.",
+      "logoDark": "Logo para fundo escuro",
+      "logoDarkHint": "Usado no modo escuro. Sem ele, vale o logo de cima.",
+      "icon": "Ícone",
+      "iconHint": "Quadrado. Aparece na aba do navegador e no menu recolhido.",
+      "font": "Fonte",
+      "fontHint": "Arquivo TTF ou OTF que a sua empresa tenha licença para usar na internet.",
+      "choose": "Enviar: {{name}}",
+      "change": "Trocar: {{name}}",
+      "remove": "Remover: {{name}}",
+      "send": "Enviar",
+      "sending": "Enviando…",
+      "refused": {
+        "type": "Este tipo de arquivo não serve aqui.",
+        "broken": "Não foi possível ler este arquivo. Tente exportá-lo de novo.",
+        "pixels": "A imagem é grande demais. Diminua a largura e a altura.",
+        "complex": "O desenho tem partes demais. Simplifique ou envie em PNG.",
+        "size": "O arquivo está vazio ou é grande demais.",
+        "many": "A organização já tem arquivos demais."
+      }
+    },
+    "problem": "{{what}} sobre {{on}} não dá para ler no modo {{mode}}: contraste {{ratio}}, e precisa de {{needs}}.",
+    "what": {
+      "text": "O texto",
+      "accent": "A cor principal"
+    },
+    "on": {
+      "card": "o cartão",
+      "page": "o fundo"
+    },
+    "mode": {
+      "light": "claro",
+      "dark": "escuro"
+    },
+    "sample": {
+      "title": "Vendas do mês",
+      "text": "Comparado ao mês anterior",
+      "button": "Botão"
+    },
+    "themes": {
+      "title": "Temas",
+      "subtitle": "Aparências salvas com um nome. Um painel escolhe a sua, e quem mostra um painel dentro de outro site também pode pedir uma pelo nome.",
+      "new": "Novo tema",
+      "failed": "Não foi possível carregar os temas.",
+      "empty": "Nenhum tema ainda. Os painéis usam a cor da marca.",
+      "edit": "Editar tema {{name}}",
+      "remove": "Excluir tema {{name}}",
+      "removeHint": "Os painéis que usam este tema voltam ao padrão da organização.",
+      "confirmRemove": "Excluir",
+      "dialogHint": "Escolha poucas cores: as outras são calculadas para continuarem legíveis.",
+      "name": "Nome do tema",
+      "nameTaken": "Escolha outro nome: este está vazio, é longo demais ou já existe.",
+      "mode": "Claro ou escuro",
+      "modes": {
+        "auto": "Como no aparelho da pessoa",
+        "light": "Claro",
+        "dark": "Escuro"
+      },
+      "spacing": "Espaço entre cartões",
+      "spacings": {
+        "compact": "Pequeno",
+        "normal": "Normal",
+        "wide": "Grande"
+      },
+      "radius": "Cantos arredondados: {{size}}",
+      "parts": {
+        "accent": "Principal",
+        "page": "Fundo",
+        "card": "Cartão",
+        "text": "Texto"
+      },
+      "palette": "Cores dos gráficos",
+      "paletteHint": "Sem nenhuma, valem as cores da organização.",
+      "chartColor": "Cor {{n}} dos gráficos",
+      "removeColor": "Remover a cor {{n}}",
+      "addColor": "Adicionar cor",
+      "ofDashboard": "Tema do painel",
+      "usual": "Tema padrão",
+      "none": "Só a cor da marca"
     }
   }
 }

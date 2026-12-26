@@ -174,3 +174,8 @@
     row-gap: 2px;
   }
 }
+
+.pub-head-text .blogo {
+  align-self: flex-start;
+  margin-bottom: 8px;
+}
