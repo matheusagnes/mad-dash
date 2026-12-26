@@ -17,6 +17,7 @@ export const isolatedSpecs = [
   '**/process-activity.spec.ts',
   '**/formulas.spec.ts',
   '**/question-joins.spec.ts',
+  '**/writing-sql.spec.ts',
   '**/question-steps.spec.ts',
   '**/reader-info.spec.ts',
   '**/recovery-status.spec.ts',
