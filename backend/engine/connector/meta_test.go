@@ -210,8 +210,9 @@ func TestMetaAds(t *testing.T) {
 	if last := f.asked[len(f.asked)-1]; last.FormValue("use_unified_attribution_setting") != "true" || last.FormValue("level") != "ad" || last.FormValue("time_increment") != "1" {
 		t.Error(last.Form)
 	}
+	// Two of the three leads came in the seven days after a click, and the purchase did not.
 	rows, _, err = readTable(t, metaAds{}, s, account(sevenClick), "performance", columns...)
-	if err != nil || rows[0] != "2026-01-05 a1 12.34 1000 7 2 1 99.9" || f.asked[len(f.asked)-1].FormValue("action_attribution_windows") != `["7d_click"]` {
+	if err != nil || rows[0] != "2026-01-05 a1 12.34 1000 7 2 0 0" || f.asked[len(f.asked)-1].FormValue("action_attribution_windows") != `["7d_click"]` {
 		t.Errorf("%q %v", rows, err)
 	}
 	if rows, _, err := readTable(t, metaAds{}, s, account(""), "campaigns", "campaign_id", "status"); err != nil || !slices.Equal(rows, []string{"c1 ACTIVE"}) {
