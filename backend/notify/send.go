@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/textproto"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -125,9 +126,23 @@ func (s *Sender) attempt(ctx context.Context, channel Channel, m Message) func()
 		return emails(ctx, channel.Config.Recipients, w.email(m))
 	case Slack:
 		body, err := json.Marshal(w.slack(m), anyText)
+		withCharts := slices.ContainsFunc(m.Tables, func(t Table) bool { return t.Chart != nil && t.Chart.URL != "" })
 
 		return func() *failure {
 			if err != nil {
+				return &failure{"The message could not be written.", false}
+			}
+			failed := s.post(ctx, channel, body, http.Header{})
+			if failed == nil || failed.retry || !withCharts {
+				return failed
+			}
+			// Slack refuses all of it when it cannot read one picture, as the ones of an
+			// installation that only answers inside of a company.
+			withCharts, m.Tables = false, slices.Clone(m.Tables)
+			for i := range m.Tables {
+				m.Tables[i].Chart = nil
+			}
+			if body, err = json.Marshal(w.slack(m), anyText); err != nil {
 				return &failure{"The message could not be written.", false}
 			}
 

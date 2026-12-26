@@ -4,7 +4,6 @@
  */
 import type { i18n as I18n } from 'i18next';
 import { sayingIn, sayValue, sayWithDates } from '@/shared/period/describe';
-import { todayIn } from '@/shared/period/period';
 
 export type FilterValues = Record<string, string>;
 
@@ -128,7 +127,8 @@ export function sayFilter(
   def: FilterLike,
   value: string,
   i18n: I18n,
-  zone: string | null | undefined,
+  /** The day it is where the days of the organization begin. */
+  today: string,
   options: { withDates?: boolean } = {},
 ): string {
   const say = (key: string) => i18n.t(key, { ns: 'filters' });
@@ -136,7 +136,7 @@ export function sayFilter(
   if (def.type === 'date' || def.type === 'date_range') {
     const written = value === '..' ? '' : value;
     const words = options.withDates ? sayWithDates : sayValue;
-    return words(written, todayIn(zone), i18n.language, sayingIn(i18n));
+    return words(written, today, i18n.language, sayingIn(i18n));
   }
   if (def.type === 'period') return value === '' ? say('asSaved') : say(`unit_${value}`);
   if (value === '') return say('all');
@@ -167,11 +167,12 @@ export function fillWith(
   defs: FilterLike[],
   values: FilterValues,
   i18n: I18n,
-  zone: string | null | undefined,
+  /** The day it is where the days of the organization begin. */
+  today: string,
 ): Fill {
   return (text) =>
     text.replace(MARK, (mark, key: string) => {
       const def = defs.find((one) => one.key === key);
-      return def ? sayFilter(def, valueIn(values, def), i18n, zone) : mark;
+      return def ? sayFilter(def, valueIn(values, def), i18n, today) : mark;
     });
 }

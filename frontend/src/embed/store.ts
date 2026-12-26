@@ -14,6 +14,7 @@ import type { HostFilterValues, HostInit } from '@/shared/bridge/protocol';
 import type { OutboundInput } from '@/shared/bridge/protocol';
 import type { Asked, Choices } from '@/shared/filters/filters';
 import { type ColumnSummary, isPart, type Reading, turned, wholeOf } from '@/shared/table/reading';
+import { type FileInTheMaking, makePdf } from '@/shared/export/follow';
 import type { Block, ThemeConfig } from '@/shared/blocks/types';
 import { applyPalette } from '@/shared/blocks/palette';
 import { fontCss, lookCss, writeStyle } from '@/shared/look';
@@ -68,10 +69,16 @@ interface EmbedState {
   summarize(widgetUlid: string, column: string): Promise<ColumnSummary>;
   /** The table with as many rows as a file made here may have. */
   wholeBlock(widgetUlid: string): Promise<Block | undefined>;
+  /** The dashboard as a file, with the filters as they are. */
+  pdf(
+    locale: string,
+    onProgress: (file: FileInTheMaking) => void,
+    signal: AbortSignal,
+  ): Promise<Blob>;
   /** One of the pictures in the dashboard. */
   picture(ulid: string): Promise<Blob>;
   /** Rejects when the server does not let a file be made. */
-  askDownload(format: 'csv' | 'xlsx' | 'pdf', widgetUlid?: string): Promise<void>;
+  askDownload(format: 'csv' | 'xlsx', widgetUlid?: string): Promise<void>;
   /** Changes some filters together, so each card is asked for once. */
   applyFilters(changes: FilterValues): void;
   /** Filters that the page of the customer sets. What the token locks is refused. */
@@ -345,6 +352,11 @@ export const useEmbedStore = create<EmbedState>((set, get) => {
       const asked = askFor(widgetUlid);
       if (!api || !asked) throw new Error('There is no table to sum up');
       return api.summarize(widgetUlid, column, asked.params, asked.filters, asked.reading ?? {});
+    },
+
+    async pdf(locale, onProgress, signal) {
+      if (!api) throw new Error('There is no dashboard');
+      return makePdf(api, get().filterValues, locale, onProgress, signal);
     },
 
     async picture(ulid) {

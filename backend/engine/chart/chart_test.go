@@ -18,10 +18,10 @@ import (
 	"app/engine/block"
 )
 
-// script is what `npm run build:charts` made.
-func script(t testing.TB) string {
+func open(t testing.TB, limits Limits) *Painter {
 	t.Helper()
-	text, err := os.ReadFile("../../../frontend/dist/server/charts.js")
+	// What `npm run build:charts` made.
+	p, err := Find("../../../frontend/dist/server/charts.js", limits)
 	if err != nil {
 		if os.Getenv("MD_TEST_CHARTS") != "" {
 			t.Fatal(err)
@@ -29,17 +29,32 @@ func script(t testing.TB) string {
 		t.Skip("run `npm run build:charts` in frontend first")
 	}
 
-	return string(text)
+	return p
 }
 
-func open(t testing.TB, limits Limits) *Painter {
-	t.Helper()
-	p, err := New(script(t), limits)
+// image is the first piece of a chart.
+type image struct {
+	Kind          string
+	SVG           string `json:"svg"`
+	Width, Height int
+}
+
+func (p *Painter) image(ctx context.Context, b block.Block, look Look) (*image, error) {
+	drawn, err := p.Card(ctx, b, look)
 	if err != nil {
-		t.Fatal(err)
+		return nil, err
+	}
+	var pieces []image
+	if err := json.Unmarshal(drawn.Pieces, &pieces, json.MatchCaseInsensitiveNames(true)); err != nil {
+		return nil, err
+	}
+	for i := range pieces {
+		if pieces[i].Kind == "image" {
+			return &pieces[i], nil
+		}
 	}
 
-	return p
+	return nil, fmt.Errorf("no image in %s", drawn.Pieces)
 }
 
 var usual = Limits{Points: 10_000, Time: time.Minute, AtOnce: 2}
@@ -90,7 +105,7 @@ func TestEveryChart(t *testing.T) {
 	p := open(t, usual)
 	for kind, chart := range charts {
 		t.Run(kind, func(t *testing.T) {
-			image, err := p.Draw(t.Context(), of(kind, chart.body), Look{Width: 640, Locale: "pt-BR", Palette: []string{"#123456"}})
+			image, err := p.image(t.Context(), of(kind, chart.body), Look{Width: 640, Locale: "pt-BR", Palette: []string{"#123456"}})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -108,7 +123,7 @@ func TestEveryChart(t *testing.T) {
 			}
 		})
 	}
-	image, err := p.Draw(t.Context(), of("bar", `"data":[{"label":"a","value":1234567.8}],"format":{"kind":"currency","currency":"BRL"}`), Look{Width: 640, Height: 200, Locale: "es", Palette: []string{"#123456"}})
+	image, err := p.image(t.Context(), of("bar", `"data":[{"label":"a","value":1234567.8}],"format":{"kind":"currency","currency":"BRL"}`), Look{Width: 640, Height: 200, Locale: "es", Palette: []string{"#123456"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -148,6 +163,54 @@ func texts(t *testing.T, svg string) string {
 	}
 }
 
+func TestWhatIsNotAChart(t *testing.T) {
+	p := open(t, usual)
+	rows := strings.TrimPrefix(strings.Repeat(`,{"city":"<img src=x onerror=alert(1)>","total":10.5}`, 30), ",")
+	table := of("table", `"title":"Cities","columns":[{"key":"city","label":"City"},{"key":"total","label":"Total","align":"right","format":{"kind":"currency","currency":"BRL"}}],`+
+		`"totals":["total"],"looks":[{"col":"total","cells":[{"tone":"neg"}]}],"notices":[{"reason":"no_number","count":2}],"rows":[`+rows+`]`)
+	drawn, err := p.Card(t.Context(), table, Look{Width: 640, Locale: "pt-BR", Cells: 20, Rest: 5})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if drawn.Title != "Cities" || drawn.Cells != 22 {
+		t.Errorf("got %q with %d cells", drawn.Title, drawn.Cells)
+	}
+	for _, want := range []string{"R$\u00a010,50", "R$\u00a0315,00", "✗", "Há mais 25 linhas", "2 linhas estão sem número", `"kind":"table"`} {
+		if !strings.Contains(string(drawn.Pieces), want) {
+			t.Errorf("no %q in %s", want, drawn.Pieces)
+		}
+	}
+	if drawn, err = p.Card(t.Context(), of("kpis", `"items":[{"label":"a","value":"5"}]`), Look{Locale: "en", Style: map[string]any{"variant": "boxed", "columns": 3}}); err != nil {
+		t.Fatal(err)
+	}
+	if got := string(drawn.Pieces); !strings.Contains(got, `"boxed":true`) || !strings.Contains(got, `"columns":3`) {
+		t.Errorf("the style of the place is not in %s", got)
+	}
+}
+
+func TestTheWordsOfADashboard(t *testing.T) {
+	p := open(t, usual)
+	filters := []map[string]any{
+		{"key": "when", "label": "Quando", "type": "date_range", "default": "last-30-days"},
+		{"key": "state", "label": "Estado", "type": "select", "options": []map[string]string{{"value": "SP", "label": "São Paulo"}}},
+		{"key": "empty", "label": "Vazio", "type": "text"},
+	}
+	words, err := p.Words(t.Context(), Asking{
+		Locale: "pt-BR", Today: "2026-12-26", Filters: filters, Values: map[string]any{"state": "SP"},
+		Texts: []Text{{Title: "Em {{state}}", Text: "Só **{{state}}** " + evil, Tone: "warn"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []Said{{"Quando", "Últimos 30 dias (26 de nov. – 25 de dez. de 2026)"}, {"Estado", "São Paulo"}}
+	if len(words.Filters) != 2 || strings.Join(strings.Fields(words.Filters[0].Value), " ") != want[0].Value || words.Filters[1] != want[1] {
+		t.Errorf("got %q", words.Filters)
+	}
+	if len(words.Texts) != 1 || words.Texts[0].Title != "Em São Paulo" || !strings.Contains(string(words.Texts[0].Paragraphs), `"bold":true`) {
+		t.Errorf("got %+v", words.Texts)
+	}
+}
+
 func scattered(points int) block.Block {
 	var body strings.Builder
 	for i := range points {
@@ -162,7 +225,7 @@ func TestOneChartDoesNotHoldTheServer(t *testing.T) {
 	small := of("pie", charts["pie"].body)
 	look := Look{Width: 640, Locale: "en"}
 	draw := func(ctx context.Context, b block.Block) error {
-		_, err := p.Draw(ctx, b, look)
+		_, err := p.image(ctx, b, look)
 
 		return err
 	}
@@ -175,9 +238,6 @@ func TestOneChartDoesNotHoldTheServer(t *testing.T) {
 		t.Errorf("too much time: %v", err)
 	}
 	p.limits.Time = time.Minute
-	if err := draw(t.Context(), of("table", `"rows":[]`)); !errors.Is(err, ErrNotAChart) {
-		t.Errorf("a table: %v", err)
-	}
 	if err := draw(t.Context(), of("line", `"xLabels":null`)); err == nil {
 		t.Error("a chart without anything was drawn")
 	}
@@ -198,14 +258,14 @@ func TestOneChartDoesNotHoldTheServer(t *testing.T) {
 
 func TestManyAtOnce(t *testing.T) {
 	p := open(t, usual)
-	want, err := p.Draw(t.Context(), of("pie", charts["pie"].body), Look{Width: 300, Locale: "en"})
+	want, err := p.image(t.Context(), of("pie", charts["pie"].body), Look{Width: 300, Locale: "en"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	var all sync.WaitGroup
 	for range 8 {
 		all.Go(func() {
-			got, err := p.Draw(t.Context(), of("pie", charts["pie"].body), Look{Width: 300, Locale: "en"})
+			got, err := p.image(t.Context(), of("pie", charts["pie"].body), Look{Width: 300, Locale: "en"})
 			if err != nil || texts(t, got.SVG) != texts(t, want.SVG) {
 				t.Errorf("another chart: %v", err)
 			}
@@ -224,13 +284,44 @@ func BenchmarkDraw(b *testing.B) {
 		b.Run(name, func(b *testing.B) {
 			b.ReportAllocs()
 			for b.Loop() {
-				if _, err := p.Draw(b.Context(), block, Look{Width: 640, Locale: "pt-BR"}); err != nil {
+				if _, err := p.image(b.Context(), block, Look{Width: 640, Locale: "pt-BR"}); err != nil {
 					b.Fatal(err)
 				}
 			}
-			var memory runtime.MemStats
-			runtime.ReadMemStats(&memory)
-			b.ReportMetric(float64(memory.HeapInuse>>20), "MB-heap")
+			b.ReportMetric(inUse(), "MB-heap")
 		})
+	}
+	// A dashboard with one of each, by the same engine.
+	b.Run("every-type", func(b *testing.B) {
+		most := 0.0
+		for b.Loop() {
+			for kind, chart := range charts {
+				if _, err := p.image(b.Context(), of(kind, chart.body), Look{Width: 640, Locale: "pt-BR"}); err != nil {
+					b.Fatal(err)
+				}
+				most = max(most, inUse())
+			}
+		}
+		b.ReportMetric(most, "MB-heap")
+		runtime.GC()
+		b.ReportMetric(inUse(), "MB-after")
+	})
+}
+
+func inUse() float64 {
+	var memory runtime.MemStats
+	runtime.ReadMemStats(&memory)
+
+	return float64(memory.HeapInuse >> 20)
+}
+
+func TestOnlyColorsGoIntoADrawing(t *testing.T) {
+	p, bar := open(t, usual), of("bar", charts["bar"].body)
+	image, err := p.image(t.Context(), bar, Look{Width: 640, Locale: "en", Palette: []string{`#123456"/><script>`, "url(//evil.example)", "red"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(image.SVG, "script") || strings.Contains(image.SVG, "evil") || strings.Contains(image.SVG, `"red"`) || !strings.Contains(image.SVG, `fill="#8b5cf6"`) {
+		t.Errorf("%s", image.SVG)
 	}
 }

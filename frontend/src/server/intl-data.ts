@@ -11,13 +11,21 @@ const DATE_WAYS: Intl.DateTimeFormatOptions[] = [
   ...Object.values(DATE_OPTIONS),
   { month: 'short' },
   { weekday: 'narrow' },
+  { dateStyle: 'medium' },
 ];
 
 type DatePart = 'day' | 'month' | 'year' | 'weekday';
 
+type Written = Array<string | { part: DatePart }>;
+
 export interface DateWay {
   /** A text as it is, or a part of the date. */
-  parts: Array<string | { part: DatePart }>;
+  parts: Written;
+  /**
+   * From one day to another, by the largest part that changes. A part that is there twice is
+   * first of the one and then of the other.
+   */
+  ranges: Record<'day' | 'month' | 'year', Written>;
   twoDigits: boolean;
   months: string[];
   weekdays: string[];
@@ -74,10 +82,18 @@ function dateWay(locale: string, options: Intl.DateTimeFormatOptions): DateWay {
     format.formatToParts(date).find(({ type }) => type === part)?.value ?? '';
   const isPart = (type: string): type is DatePart =>
     ['day', 'month', 'year', 'weekday'].includes(type);
+  const written = (parts: Array<{ type: string; value: string }>): Written =>
+    parts.map(({ type, value }) => (isPart(type) ? { part: type } : value));
+  const until = (year: number, month: number, day: number) =>
+    written(
+      format.formatRangeToParts(
+        new Date(Date.UTC(2026, 0, 4)),
+        new Date(Date.UTC(year, month, day)),
+      ),
+    );
   return {
-    parts: format
-      .formatToParts(new Date(Date.UTC(2026, 0, 4)))
-      .map(({ type, value }) => (isPart(type) ? { part: type } : value)),
+    parts: written(format.formatToParts(new Date(Date.UTC(2026, 0, 4)))),
+    ranges: { day: until(2026, 0, 25), month: until(2026, 4, 25), year: until(2027, 4, 25) },
     twoDigits: options.day === '2-digit',
     months: Array.from({ length: 12 }, (_, i) => named(new Date(Date.UTC(2026, i, 4)), 'month')),
     // The 4th of January of 2026 is a Sunday.

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"maps"
 	"slices"
 	"strconv"
 	"time"
@@ -22,6 +23,7 @@ import (
 	"app/models"
 	"app/notify"
 	"app/permissions"
+	"app/prints"
 	"app/services"
 	"app/tenant"
 )
@@ -60,7 +62,7 @@ func QueueSubscriptions(ctx context.Context) (int, error) {
 	}
 	var failures []error
 	for _, subscription := range due {
-		_, err := queue.Dispatch(ctx, SendSubscription{subscription.ID})
+		_, err := queue.Dispatch(ctx, SendSubscription{SubscriptionID: subscription.ID})
 		failures = append(failures, err)
 	}
 
@@ -90,11 +92,22 @@ func isDue(s *models.DashboardSubscription, now time.Time) (bool, error) {
 }
 
 // SendSubscription draws a dashboard and sends it.
-type SendSubscription struct{ SubscriptionID int64 }
+type SendSubscription struct {
+	SubscriptionID int64
+	// Now is for somebody who asked for it, whatever the schedule says.
+	Now bool
+}
 
 func (SendSubscription) JobName() string           { return "subscriptions.send" }
 func (SendSubscription) JobOptions() queue.Options { return options() }
-func (j SendSubscription) UniqueID() string        { return strconv.FormatInt(j.SubscriptionID, 10) }
+func (j SendSubscription) UniqueID() string {
+	id := strconv.FormatInt(j.SubscriptionID, 10)
+	if j.Now {
+		return id + " now"
+	}
+
+	return id
+}
 
 func (j SendSubscription) Handle(ctx context.Context) error {
 	ctx, err := inside[models.DashboardSubscription](ctx, j.SubscriptionID)
@@ -106,8 +119,8 @@ func (j SendSubscription) Handle(ctx context.Context) error {
 		of: func(s *models.DashboardSubscription) *db.JSON[models.DeliveryState] { return s.LastDelivery },
 	}
 	subscription, err := t.begin(ctx, func(s *models.DashboardSubscription) (bool, error) {
-		if !s.Enabled {
-			return false, nil
+		if j.Now || !s.Enabled {
+			return j.Now, nil
 		}
 
 		return isDue(s, date.Now(ctx))
@@ -122,21 +135,38 @@ func (j SendSubscription) Handle(ctx context.Context) error {
 		return nil
 	case errors.Is(err, errUnpublished):
 		t.state.Status, t.state.Reason = "skipped", "unpublished"
+	case errors.Is(err, errFilters):
+		t.state.Status, t.state.Reason = "failed", "filters"
 	case err != nil:
 		t.fail(ctx, err, "report")
 	}
+	if err := t.finish(ctx, values); err != nil {
+		return err
+	}
 
-	return t.finish(ctx, values)
+	return t.warn(ctx, subscription.RunAsUserID, func() (name, path string, err error) {
+		board, err := tenant.Query[models.Dashboard](ctx).WhereEq("id", subscription.DashboardID).First(ctx)
+
+		return board.Name, "/dashboards/" + board.ULID, err
+	})
 }
 
 var (
 	errUnpublished = errors.New("the dashboard has no published version")
 	errNothing     = errors.New("no widget of the dashboard could be drawn")
+	// errFilters keeps the rows that a filter was there to leave out from being sent.
+	errFilters = errors.New("the dashboard does not have a filter of the subscription any more")
 )
 
 // patience is for how long the same delivery is tried again when it reached nobody. After
 // that it waits for the next one: an address that does not exist would be tried forever.
-const patience = 2 * time.Hour
+func patience(kind string) time.Duration {
+	if kind == string(schedule.Hourly) {
+		return 30 * time.Minute
+	}
+
+	return 2 * time.Hour
+}
 
 // send gives what is left to write on the subscription.
 func send(ctx context.Context, t *try[models.DashboardSubscription], s *models.DashboardSubscription) (db.Values, error) {
@@ -157,7 +187,8 @@ func send(ctx context.Context, t *try[models.DashboardSubscription], s *models.D
 	t.state.DeliveryContents = contents
 	var rendered []notify.Rendered
 	var drawn []insight.Widget
-	hidden := 0
+	outcomes := map[string]outcome{}
+	hidden, rows := 0, 0
 	for _, card := range cards {
 		if card.card == nil {
 			contents.UnavailableWidgets++
@@ -165,6 +196,7 @@ func send(ctx context.Context, t *try[models.DashboardSubscription], s *models.D
 		}
 		shown := notify.Rendered{Widget: insight.Widget{ULID: card.ulid, Name: card.card.Name}, Failed: true}
 		drawing, err := allowed.draw(ctx, card, nil)
+		outcomes[card.ulid] = outcome{drawing, err}
 		switch {
 		case ctx.Err() != nil:
 			return nil, ctx.Err()
@@ -179,12 +211,14 @@ func send(ctx context.Context, t *try[models.DashboardSubscription], s *models.D
 			continue
 		default:
 			contents.RenderedWidgets++
+			rows += drawing.Meta.RowCount
 			shown.Answer, shown.Failed = drawing.Answer(), false
 			drawn = append(drawn, shown.Widget)
 		}
 		rendered = append(rendered, shown)
 	}
-	if hidden > 0 && hidden == len(cards) {
+	isEmpty := s.OnlyWithRows && rows == 0 && contents.UnavailableWidgets+contents.OmittedWidgets == 0
+	if len(cards) > 0 && (hidden == len(cards) || isEmpty) {
 		t.state.Status, t.state.Reason = "skipped", "empty"
 
 		return db.Values{"last_sent_at": date.Now(ctx)}, nil
@@ -204,6 +238,11 @@ func send(ctx context.Context, t *try[models.DashboardSubscription], s *models.D
 		}
 		report.Narrative = narrate(ctx, report)
 	}
+	if s.Charts {
+		if err := allowed.charts(ctx, rendered, outcomes); err != nil {
+			return nil, err
+		}
+	}
 	formats := []sheet.Format{}
 	if s.Attachments != nil && allowed.downloads {
 		for _, format := range s.Attachments.V {
@@ -216,6 +255,30 @@ func send(ctx context.Context, t *try[models.DashboardSubscription], s *models.D
 		Subscription: &notify.Thing{ULID: s.ULID},
 		Organization: &notify.Thing{ULID: organization.ULID, Name: organization.Name},
 	}, settings.Notify, readerOf(ctx))
+	if s.Subject != nil {
+		message.Subject = *s.Subject
+	}
+	if s.ReplyTo != nil {
+		message.ReplyTo = *s.ReplyTo
+	}
+	if s.Filters != nil {
+		message.Values = s.Filters.V
+	}
+	message.Filters = prints.Filters(ctx, allowed.board, allowed.filters, language(ctx))
+	// Only an email takes files.
+	isMailed := len(s.Recipients.V) > 0 || slices.ContainsFunc(allowed.channels, func(c models.NotificationChannel) bool { return c.Type == string(notify.Email) })
+	if isMailed && slices.Contains(formats, sheet.PDF) {
+		pdf, err := allowed.pdf(ctx, board.Name, outcomes, now)
+		switch {
+		case ctx.Err() != nil:
+			return nil, ctx.Err()
+		case err != nil:
+			contents.PDFFailed, message.PDFFailed = true, true
+			slog.WarnContext(ctx, "the PDF of a subscription was not made", "dashboard", board.ULID, "error", explain(err))
+		default:
+			message.Attach(pdf)
+		}
+	}
 	contents.AttachmentWarnings = len(message.TooLarge) + len(message.Cut)
 
 	still := func() error {
@@ -240,9 +303,9 @@ func send(ctx context.Context, t *try[models.DashboardSubscription], s *models.D
 	if err := audit.Record(allowed.as(ctx), models.SentAction, audit.OfDashboard(board), details); err != nil {
 		slog.ErrorContext(ctx, "A delivery is missing from the audit trail.", "error", err)
 	}
-	t.sent(counts, stopped, contents.UnavailableWidgets+contents.OmittedWidgets+contents.AttachmentWarnings > 0)
+	t.sent(counts, stopped, contents.PDFFailed || contents.UnavailableWidgets+contents.OmittedWidgets+contents.AttachmentWarnings > 0)
 	if counts.Accepted == 0 && counts.Failed > 0 {
-		if since, err := ScheduleOf(s).Last(now); err == nil && now.Sub(since) < patience {
+		if since, err := ScheduleOf(s).Last(now); err == nil && now.Sub(since) < patience(s.ScheduleKind) {
 			return db.Values{"last_sent_at": s.LastSentAt}, nil
 		}
 	}
@@ -257,6 +320,7 @@ type allowance struct {
 	version  int64
 	cards    []frozen
 	channels []models.NotificationChannel
+	filters  map[string]any // of the subscription
 	// downloads is false when the owner may not take results out in a file.
 	downloads bool
 }
@@ -292,6 +356,15 @@ func allowSubscription(ctx context.Context, s *models.DashboardSubscription) (*a
 	if a.board, err = boards.At(&board, &version); err != nil {
 		return nil, err
 	}
+	if s.Filters != nil {
+		a.filters = map[string]any{}
+		for key, value := range s.Filters.V {
+			if !slices.ContainsFunc(a.board.Filters, func(f dashboard.Filter) bool { return f.Key == key }) {
+				return nil, errFilters
+			}
+			a.filters[key] = value
+		}
+	}
 	if a.downloads, err = permissions.MayDownload(owner.as(ctx)); err != nil {
 		return nil, err
 	}
@@ -324,15 +397,20 @@ func allowSubscription(ctx context.Context, s *models.DashboardSubscription) (*a
 	return a, owner.seal("subscription", s.ULID, version.ID, seen, to)
 }
 
-// draw asks for a widget as the dashboard shows it when it is opened, or with the value of
-// a filter.
+// draw asks for a widget as the dashboard shows it with the filters of the subscription, and
+// with the value of one more.
 func (a *allowance) draw(ctx context.Context, f frozen, filters map[string]any) (*boards.Drawing, error) {
 	if f.err != nil {
 		return nil, f.err
 	}
+	sent := maps.Clone(a.filters)
+	if sent == nil {
+		sent = map[string]any{}
+	}
+	maps.Copy(sent, filters)
 	request := &boards.Request{
 		Board: a.board.Board, Dashboard: a.board.Dashboard, Access: dashboard.Access{Studio: true},
-		Sent: dashboard.Sent{Filters: filters}, Origin: "render",
+		Sent: dashboard.Sent{Filters: sent}, Origin: "render",
 	}
 	for key := range filters {
 		affected, err := f.card.Affected(ctx, request)
@@ -379,6 +457,9 @@ func (a *allowance) report(ctx context.Context, s *models.DashboardSubscription,
 	}
 	var filters []insight.Filter
 	for _, filter := range a.board.Filters {
+		if _, isOwn := a.filters[filter.Key]; isOwn {
+			continue // the other values are not of this subscription
+		}
 		choices := insight.Filter{Key: filter.Key, Label: filter.Label}
 		for _, option := range filter.Options {
 			choices.Values = append(choices.Values, option.Value)

@@ -17,6 +17,7 @@ import (
 // Answer is what a widget shows, and whether all of it is there.
 type Answer struct {
 	Block block.Block
+	Rows  int
 	// Truncated is for rows that were left out, and CellsCut for long cells.
 	Truncated, CellsCut bool
 }
