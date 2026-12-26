@@ -16,7 +16,6 @@ import (
 
 	"app/engine/modelcode"
 	"app/engine/sqlgen"
-	"app/models"
 	"app/permissions"
 	"app/semantic"
 	"app/tenant"
