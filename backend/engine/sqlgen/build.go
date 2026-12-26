@@ -424,6 +424,7 @@ func (w *writer) read(p plan, query *Query) (selection, error) {
 	}
 	for _, table := range p.joined {
 		edge := w.model.parents[table]
+		how := *edge.join
 		var join fragment
 		if edge.answer != nil {
 			from, err := w.reads(table, edge.answer, query)
@@ -440,7 +441,6 @@ func (w *writer) read(p plan, query *Query) (selection, error) {
 			}
 			join = format(string(kind)+" join {0}", from)
 		} else {
-			how := *edge.join
 			if slices.Contains(w.outer, table) {
 				how.Type = model.LeftJoin
 			}
