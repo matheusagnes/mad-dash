@@ -66,6 +66,7 @@ curl -X POST https://your-mad-dash.example.com/api/v1/dashboards/01j8.../embed-t
 | `ai` | `false` (default): the [embedded assistant](#the-embedded-assistant) is off for this token. `true`: this viewer may ask questions about the dashboard, within the same locked `params`. Costs your organization's LLM credits — see the cost section below |
 | `theme` | The name of a [theme](brand-and-themes.md#themes) for this viewer, in place of the one of the dashboard. A name that does not exist is ignored |
 | `downloads` | `true` (default): the viewer may make a CSV or a spreadsheet of what they see, and a [PDF of the dashboard](notifications.md#pdf-export). `false`: the page has no button for it, and the API refuses. When whoever asks for the token [may not download](access-groups.md#downloads), it is `false`, and asking for `true` is refused |
+| `goals` | `false` (default). `true`: the charts show the [goals of the organization](goals.md#when-a-goal-is-left-out) that they use |
 
 Response (`201`):
 

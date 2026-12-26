@@ -1,10 +1,10 @@
 // Asks for a file with all the rows of a table, and lists the ones that were asked for.
-import { Download, FileSpreadsheet, Loader2, Trash2, X } from 'lucide-react';
+import { Download, FileSpreadsheet, Loader2, Lock, Trash2, X } from 'lucide-react';
 import { type ReactNode, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { AskedWidget } from '@/features/dashboards/api';
 import { downloadBlob } from '@/lib/download';
-import { ApiError, errorKey } from '@/lib/http';
+import { cn } from '@/lib/cn';
 import { exportFileName } from '@/shared/export/filename';
 import { Button } from '@/shared/ui/button';
 import {
@@ -14,10 +14,28 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/shared/ui/dialog';
+import { Input } from '@/shared/ui/input';
+import { Label } from '@/shared/ui/label';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { toast } from '@/shared/ui/sonner';
-import { EXPORT_FORMATS, exportsApi, isUnfinished, type ExportedFile } from '../api';
-import { useCreateExport, useDeleteExport, useExports } from '../queries';
+import {
+  EXPORT_FORMATS,
+  type ExportedFile,
+  type ExportFormat,
+  exportsApi,
+  isUnfinished,
+} from '../api';
+import {
+  useClosedReports,
+  useCloseExport,
+  useCreateExport,
+  useDeleteExport,
+  useExports,
+} from '../queries';
+import { useMessage } from '../useMessage';
+import { ClosedReports } from './ClosedReports';
+
+const isForPeople = (format: ExportFormat) => format === 'pdf' || format === 'html';
 
 interface Props {
   asked: AskedWidget;
@@ -27,15 +45,19 @@ interface Props {
 
 export function ExportModal({ asked, onClose, onCloseAutoFocus }: Props) {
   const { t, i18n } = useTranslation('exports');
-  const [format, setFormat] = useState<(typeof EXPORT_FORMATS)[number]>('xlsx');
+  const [format, setFormat] = useState<ExportFormat>('xlsx');
   const [raw, setRaw] = useState(false);
   const list = useExports();
   const create = useCreateExport(asked);
+  const mayClose = useClosedReports(asked.widget).data?.mayClose ?? false;
   const message = useMessage();
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-xl" onCloseAutoFocus={onCloseAutoFocus}>
+      <DialogContent
+        className="max-h-[90dvh] max-w-xl overflow-y-auto"
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
         <DialogHeader>
           <DialogTitle className="pr-8">{t('title')}</DialogTitle>
           <DialogDescription>{t('description')}</DialogDescription>
@@ -44,12 +66,12 @@ export function ExportModal({ asked, onClose, onCloseAutoFocus }: Props) {
           className="space-y-4"
           onSubmit={(event) => {
             event.preventDefault();
-            create.mutate({ format, raw: raw && format !== 'pdf', locale: i18n.language });
+            create.mutate({ format, raw: raw && !isForPeople(format), locale: i18n.language });
           }}
         >
           <fieldset>
             <legend className="mb-2 text-sm font-medium">{t('format')}</legend>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {EXPORT_FORMATS.map((option) => (
                 <Choice
                   key={option}
@@ -62,8 +84,8 @@ export function ExportModal({ asked, onClose, onCloseAutoFocus }: Props) {
               ))}
             </div>
           </fieldset>
-          {/* Nobody reads a PDF but a person. */}
-          {format !== 'pdf' && (
+          {/* Nobody reads pages but a person. */}
+          {!isForPeople(format) && (
             <fieldset>
               <legend className="mb-2 text-sm font-medium">{t('numbers')}</legend>
               <div className="grid gap-2 sm:grid-cols-2">
@@ -113,24 +135,21 @@ export function ExportModal({ asked, onClose, onCloseAutoFocus }: Props) {
           )}
           {list.data?.length === 0 && <p className="text-sm text-muted-foreground">{t('empty')}</p>}
           {!!list.data?.length && (
-            <ul className="max-h-72 divide-y overflow-y-auto">
+            <ul className="max-h-96 divide-y overflow-y-auto">
               {list.data.map((file) => (
-                <File key={file.ulid} file={file} />
+                <File
+                  key={file.ulid}
+                  file={file}
+                  mayClose={mayClose && file.widgetUlid === asked.widget}
+                />
               ))}
             </ul>
           )}
         </section>
+        <ClosedReports widget={asked.widget} />
       </DialogContent>
     </Dialog>
   );
-}
-
-function useMessage() {
-  const { t } = useTranslation('exports');
-  return (error: unknown) =>
-    error instanceof ApiError
-      ? t(`errors:${errorKey(error)}`, { defaultValue: t('failed') })
-      : t('failed');
 }
 
 function Choice({
@@ -169,12 +188,14 @@ function Choice({
   );
 }
 
-function File({ file }: { file: ExportedFile }) {
+function File({ file, mayClose }: { file: ExportedFile; mayClose: boolean }) {
   const { t, i18n } = useTranslation('exports');
   const [saving, setSaving] = useState(false);
+  const [closing, setClosing] = useState(false);
   const remove = useDeleteExport();
   const message = useMessage();
   const unfinished = isUnfinished(file);
+  const canBeClosed = file.status === 'ready' && mayClose;
   const number = (value: number) => value.toLocaleString(i18n.language);
   const name = `${file.name} (${file.format.toUpperCase()})`;
 
@@ -212,61 +233,127 @@ function File({ file }: { file: ExportedFile }) {
   };
 
   return (
-    <li className="flex items-center gap-2 py-2">
-      <div className="min-w-0 flex-1 space-y-1">
-        <p className="truncate text-sm">{name}</p>
-        <p
-          className={
-            file.status === 'failed' ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'
+    <li className="py-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className={cn('min-w-0 flex-1 space-y-1', canBeClosed && 'max-sm:basis-full')}>
+          <p className="truncate text-sm">{name}</p>
+          <p
+            className={
+              file.status === 'failed'
+                ? 'text-xs text-destructive'
+                : 'text-xs text-muted-foreground'
+            }
+          >
+            {told()}
+          </p>
+          {file.status === 'ready' && file.truncated && (
+            <p className="text-xs text-muted-foreground">{t('truncated')}</p>
+          )}
+          {unfinished && (
+            <progress
+              className="h-1.5 w-full accent-primary"
+              aria-label={t('progress', { name })}
+              value={file.total ? Math.min(file.rows, file.total) : undefined}
+              max={file.total || undefined}
+            />
+          )}
+        </div>
+        {file.status === 'ready' && (
+          <Button
+            variant="outline"
+            size="sm"
+            className="max-sm:min-h-11"
+            disabled={saving}
+            aria-label={t('downloadNamed', { name })}
+            onClick={() => void save()}
+          >
+            {saving ? (
+              <Loader2 aria-hidden className="h-4 w-4 animate-spin motion-reduce:animate-none" />
+            ) : (
+              <Download aria-hidden className="h-4 w-4" />
+            )}
+            {t('download')}
+          </Button>
+        )}
+        {canBeClosed && (
+          <Button
+            variant="outline"
+            size="sm"
+            className="max-sm:min-h-11"
+            aria-label={t('closed.closeNamed', { name })}
+            aria-expanded={closing}
+            onClick={() => setClosing(!closing)}
+          >
+            <Lock aria-hidden className="h-4 w-4" />
+            {t('closed.close')}
+          </Button>
+        )}
+        <Button
+          variant="ghost"
+          size="icon"
+          className="shrink-0 max-sm:h-11 max-sm:w-11"
+          disabled={remove.isPending}
+          aria-label={t(unfinished ? 'cancelNamed' : 'deleteNamed', { name })}
+          onClick={() =>
+            remove.mutate(file.ulid, { onError: (error) => toast.error(message(error)) })
           }
         >
-          {told()}
-        </p>
-        {file.status === 'ready' && file.truncated && (
-          <p className="text-xs text-muted-foreground">{t('truncated')}</p>
-        )}
-        {unfinished && (
-          <progress
-            className="h-1.5 w-full accent-primary"
-            aria-label={t('progress', { name })}
-            value={file.total ? Math.min(file.rows, file.total) : undefined}
-            max={file.total || undefined}
-          />
-        )}
-      </div>
-      {file.status === 'ready' && (
-        <Button
-          variant="outline"
-          size="sm"
-          className="max-sm:min-h-11"
-          disabled={saving}
-          aria-label={t('downloadNamed', { name })}
-          onClick={() => void save()}
-        >
-          {saving ? (
-            <Loader2 aria-hidden className="h-4 w-4 animate-spin motion-reduce:animate-none" />
+          {unfinished ? (
+            <X aria-hidden className="h-4 w-4" />
           ) : (
-            <Download aria-hidden className="h-4 w-4" />
+            <Trash2 aria-hidden className="h-4 w-4" />
           )}
-          {t('download')}
         </Button>
-      )}
-      <Button
-        variant="ghost"
-        size="icon"
-        className="shrink-0 max-sm:h-11 max-sm:w-11"
-        disabled={remove.isPending}
-        aria-label={t(unfinished ? 'cancelNamed' : 'deleteNamed', { name })}
-        onClick={() =>
-          remove.mutate(file.ulid, { onError: (error) => toast.error(message(error)) })
-        }
-      >
-        {unfinished ? (
-          <X aria-hidden className="h-4 w-4" />
-        ) : (
-          <Trash2 aria-hidden className="h-4 w-4" />
-        )}
-      </Button>
+      </div>
+      {closing && <CloseForm file={file} />}
     </li>
+  );
+}
+
+function CloseForm({ file }: { file: ExportedFile }) {
+  const { t } = useTranslation('exports');
+  const [name, setName] = useState(file.name);
+  const close = useCloseExport(file.widgetUlid ?? '');
+  const message = useMessage();
+  const id = useId();
+  return (
+    <form
+      className="mt-2 space-y-2 rounded-md border bg-muted/40 p-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        close.mutate(
+          { ulid: file.ulid, name: name.trim() },
+          { onSuccess: () => toast.success(t('closed.saved', { name: name.trim() })) },
+        );
+      }}
+    >
+      <Label htmlFor={id}>{t('closed.name')}</Label>
+      <div className="flex gap-2">
+        <Input
+          id={id}
+          autoFocus
+          maxLength={200}
+          value={name}
+          aria-describedby={`${id}-hint`}
+          className="min-w-0 max-sm:min-h-11"
+          onChange={(event) => setName(event.target.value)}
+        />
+        <Button
+          type="submit"
+          disabled={close.isPending || !name.trim()}
+          className="max-sm:min-h-11"
+        >
+          {t('closed.keep')}
+        </Button>
+      </div>
+      <p id={`${id}-hint`} className="text-xs text-muted-foreground">
+        {t('closed.hint')}
+      </p>
+      {close.isError && (
+        <p role="alert" className="text-sm text-destructive">
+          {message(close.error)}
+        </p>
+      )}
+    </form>
   );
 }

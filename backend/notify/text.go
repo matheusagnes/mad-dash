@@ -2,6 +2,7 @@ package notify
 
 import (
 	"context"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -12,6 +13,7 @@ import (
 	"app/engine/locale"
 	"app/engine/model"
 	"app/engine/sheet"
+	"app/engine/target"
 )
 
 // writer writes in the language of the context, that whoever sends sets to the one of the
@@ -73,6 +75,9 @@ func (w writer) condition(c Condition) string {
 
 		return count + " " + symbols[rule.Operator] + " " + w.Exact(rule.Threshold)
 	}
+	if goal := c.Reading.Goal; goal != nil {
+		return w.standing(c.Reading.Value, goal)
+	}
 	text := w.amount(c.Reading.Value, rule.Aggregation) + " " + symbols[rule.Operator] + " " + w.amount(rule.Threshold, rule.Aggregation)
 	if compared := c.Reading.Comparison; compared != nil {
 		text += w.comparison(compared)
@@ -82,6 +87,47 @@ func (w writer) condition(c Condition) string {
 	}
 
 	return text
+}
+
+// standing says how a goal is doing, as "below the pace: 40 of 100, with 50 expected by now".
+func (w writer) standing(value float64, goal *insight.Standing) string {
+	number := func(n float64) string { return w.Exact(math.Round(n*100) / 100) }
+	text := w.state(goal.State) + ": " + w.text(":value of :target", "value", number(value), "target", number(goal.Target))
+	if goal.Expected != nil && goal.Kind == target.Reach {
+		text += ", " + w.text(":expected expected by now", "expected", number(*goal.Expected))
+	}
+	if goal.Projection != nil {
+		text += ", " + w.text(":projection at this pace", "projection", number(*goal.Projection))
+	}
+
+	return text + " (" + w.Date(goal.From) + " – " + w.Date(goal.To) + ")"
+}
+
+func (w writer) state(state target.State) string {
+	switch state {
+	case target.NotStarted:
+		return w.text("not started")
+	case target.Reached:
+		return w.text("goal reached")
+	case target.OnPace:
+		return w.text("on pace")
+	case target.Behind:
+		return w.text("behind the pace")
+	case target.Missed:
+		return w.text("goal missed")
+	case target.Within:
+		return w.text("within the limit")
+	case target.AtRisk:
+		return w.text("about to pass the limit")
+	case target.Exceeded:
+		return w.text("over the limit")
+	case target.Above:
+		return w.text("at or above the minimum")
+	case target.Below:
+		return w.text("below the minimum")
+	}
+
+	return string(state)
 }
 
 func (w writer) comparison(c *insight.Comparison) string {
@@ -104,6 +150,8 @@ func (w writer) aggregation(aggregation insight.Aggregation) string {
 		return w.text("time since the latest date")
 	case insight.Rows:
 		return w.text("count")
+	case insight.Goal:
+		return w.text("goal")
 	}
 
 	return string(aggregation)
@@ -111,8 +159,11 @@ func (w writer) aggregation(aggregation insight.Aggregation) string {
 
 // watched is the name of what the rule looks at.
 func (w writer) watched(rule insight.Rule) string {
-	if rule.Aggregation == insight.Rows {
+	switch rule.Aggregation {
+	case insight.Rows:
 		return w.text("rows")
+	case insight.Goal:
+		return w.text("goal")
 	}
 
 	return rule.Metric

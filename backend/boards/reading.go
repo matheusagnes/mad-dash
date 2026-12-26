@@ -496,11 +496,16 @@ func (c *Card) Every(ctx context.Context, request *Request, most int, give func(
 	if err != nil {
 		return false, err
 	}
-	d.table.reading.Page, d.table.reading.Size = 1, most
 	listing, err := d.table.listing(d.Spec.Display.Style.GroupBy)
 	if err != nil {
 		return false, err
 	}
+
+	return d.every(ctx, listing, most, give)
+}
+
+func (d *drawer) every(ctx context.Context, listing *sqlgen.Listing, most int, give func(*block.Table) error) (more bool, err error) {
+	listing.Skip, listing.Size = 0, most
 	// The first rows decide how a column is written, for all of them.
 	var columns []block.Column
 	draw := func(data block.Data) error {

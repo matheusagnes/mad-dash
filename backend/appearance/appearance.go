@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"log/slog"
 	"net/http"
 	"slices"
 	"strings"
@@ -17,6 +18,7 @@ import (
 
 	"app/api"
 	"app/engine/dashboard"
+	"app/engine/font"
 	"app/engine/look"
 	"app/engine/media"
 	"app/mails"
@@ -124,21 +126,54 @@ func Mail(ctx context.Context, organization *models.Organization) (mails.Brand, 
 		all, _ := brand.Colors().Resolve()
 		shown.Accent, shown.OnAccent = all.Light.Accent, all.Light.OnAccent
 	}
-	if brand.Logo == nil {
-		return shown, nil
-	}
-	logo, err := tenant.Unscoped[models.Attachment]("the organization is in the query").WhereEq("organization_id", organization.ID).
-		WhereEq("purpose", models.ForBrand).WhereEq("ulid", brand.Logo.ULID).First(ctx)
-	if err != nil && !db.IsNotFound(err) {
-		return shown, err
-	}
+	logo, err := Logo(ctx, brand)
 	// Mail clients draw no SVG.
-	if err == nil && logo.Type != media.SVG && len(logo.Content) <= maxMailLogo {
+	if err == nil && logo != nil && logo.Type != media.SVG && len(logo.Content) <= maxMailLogo {
 		shown.Logo, shown.LogoType = logo.Content, logo.Type
 		shown.LogoWidth, shown.LogoHeight = fitted(logo.Width, logo.Height)
 	}
 
-	return shown, nil
+	return shown, err
+}
+
+// Logo is the file of the one of a brand, or nil.
+func Logo(ctx context.Context, brand models.Brand) (*models.Attachment, error) {
+	return fileOf(ctx, brand.Logo)
+}
+
+// Font is what the files with a brand are written with. It is nil for the one of the
+// product, also when the one that was chosen cannot be used: the file matters more.
+func Font(ctx context.Context, brand models.Brand) (*font.Font, error) {
+	stored, err := fileOf(ctx, brand.Font)
+	if err != nil || stored == nil {
+		return nil, err
+	}
+	press := services.From(ctx).Paper
+	if press == nil {
+		return nil, nil
+	}
+	read, err := press.Font(ctx, stored.Content)
+	if err != nil && ctx.Err() == nil {
+		slog.WarnContext(ctx, "the font of a brand was not used in a file", "file", stored.ULID, "error", err)
+
+		return nil, nil
+	}
+
+	return read, err
+}
+
+func fileOf(ctx context.Context, chosen *models.BrandFile) (*models.Attachment, error) {
+	if chosen == nil {
+		return nil, nil
+	}
+	// The emails of a page where nobody signed in have a brand too.
+	file, err := tenant.Unscoped[models.Attachment]("a brand is for everybody to see").WhereEq("purpose", models.ForBrand).
+		WhereEq("ulid", chosen.ULID).First(ctx)
+	if db.IsNotFound(err) {
+		return nil, nil
+	}
+
+	return &file, err
 }
 
 // fitted is the size of a logo on the top of an email.

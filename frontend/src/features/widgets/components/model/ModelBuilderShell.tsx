@@ -62,6 +62,8 @@ import type { WellMapping, Widget, WidgetPayload } from '../../types';
 import { InteractionsSection } from '../interactions/InteractionsSection';
 import { PreferencesPanel } from '../prefs/PreferencesPanel';
 import { PreviewDataTab, PreviewStage, useTierAPreview } from '../PreviewStage';
+import { ReportPages } from '../report/ReportPages';
+import { ReportPanel } from '../report/ReportPanel';
 import { StepsNotice } from '../StepsNotice';
 import { SpecSummaryBar } from '../SpecSummaryBar';
 import { VizTypeSwitcher } from '../VizTypeSwitcher';
@@ -85,7 +87,7 @@ export function ModelBuilderShell() {
   const canUndo = useBuilderStore((s) => s.past.length > 0);
   const canRedo = useBuilderStore((s) => s.future.length > 0);
 
-  const [tab, setTab] = useState<'viz' | 'data'>('viz');
+  const [tab, setTab] = useState<'viz' | 'data' | 'pages'>('viz');
   const [activeItem, setActiveItem] = useState<CatalogItem | null>(null);
 
   const datasetQuery = useDataset(draft.model.datasetUlid ?? undefined);
@@ -97,6 +99,7 @@ export function ModelBuilderShell() {
   const columns = useMemo(() => compatColumns(dataset?.definition ?? null), [dataset]);
 
   const preview = useTierAPreview();
+  const isReport = draft.display.type === 'table' && draft.display.report !== undefined;
 
   const create = useCreateWidget();
   const update = useUpdateWidget(widgetUlid ?? '');
@@ -309,13 +312,14 @@ export function ModelBuilderShell() {
           <section className="flex min-h-[60vh] min-w-0 flex-col gap-2 p-4 lg:min-h-0">
             <VizTypeSwitcher columns={columns} />
             <Tabs
-              value={tab}
+              value={tab === 'pages' && !isReport ? 'viz' : tab}
               onValueChange={(value) => setTab(value as typeof tab)}
               className="flex min-h-0 flex-1 flex-col"
             >
               <TabsList className="self-start">
                 <TabsTrigger value="viz">{t('tabs.viz')}</TabsTrigger>
                 <TabsTrigger value="data">{t('tabs.data')}</TabsTrigger>
+                {isReport && <TabsTrigger value="pages">{t('tabs.pages')}</TabsTrigger>}
               </TabsList>
               <TabsContent value="viz" className="min-h-0 flex-1 data-[state=inactive]:hidden">
                 <PreviewStage
@@ -326,6 +330,11 @@ export function ModelBuilderShell() {
               <TabsContent value="data" className="min-h-0 flex-1 data-[state=inactive]:hidden">
                 <PreviewDataTab preview={preview} />
               </TabsContent>
+              {isReport && (
+                <TabsContent value="pages" className="min-h-0 flex-1 data-[state=inactive]:hidden">
+                  <ReportPages enabled={preview.enabled} />
+                </TabsContent>
+              )}
             </Tabs>
             <SpecSummaryBar preview={preview} dataset={dataset} />
           </section>
@@ -361,7 +370,12 @@ export function ModelBuilderShell() {
                 </>
               )
             }
-            visual={<PreferencesPanel columns={preview.columns} preview={preview.block} />}
+            visual={
+              <div className="flex flex-col gap-4">
+                <PreferencesPanel columns={preview.columns} preview={preview.block} />
+                <ReportPanel columns={preview.columns} onStart={() => setTab('pages')} />
+              </div>
+            }
             interactions={
               <InteractionsSection
                 kind="model"

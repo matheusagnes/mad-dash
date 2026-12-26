@@ -19,6 +19,7 @@ import {
   hydrateModelDraft,
   modelDraftSpec,
   nextId,
+  reportOf,
   type ModelDimensionDraft,
   type ModelDraft,
   type ModelFilterDraft,
@@ -47,8 +48,10 @@ import {
   type ModelWidgetSpec,
   type PivotOptions,
   type PivotWidgetSpec,
+  type ReportSettings,
   type SqlWidgetSpec,
   type WellMapping,
+  type WidgetDisplay,
   type WidgetKind,
   type WidgetParam,
   type WidgetSpec,
@@ -92,7 +95,7 @@ export interface BuilderDraft {
   pivot: PivotDraft;
   /** Drill config rides here for EVERY kind (pivot has no display.type/style
    *  of its own — the spec emitters place it correctly per kind). */
-  display: { type: BlockType; style: DisplayStyle; drill?: DrillConfig };
+  display: WidgetDisplay;
   params: WidgetParam[];
   /** Row limit — SQL spec.limit / model query.limit (top-N shares it). */
   limit: number | null;
@@ -151,6 +154,8 @@ export interface BuilderState {
   patchStyle: (patch: Partial<DisplayStyle>, coalesce?: string) => void;
   /** display.drill (Tier B — never refetches). undefined removes the config. */
   setDrill: (drill: DrillConfig | undefined, coalesce?: string) => void;
+  /** display.report: undefined takes the table off the pages. */
+  setReport: (report: ReportSettings | undefined, coalesce?: string) => void;
   setLimit: (limit: number | null) => void;
   setParams: (params: WidgetParam[], coalesce?: string) => void;
   markSaved: (hash: string) => void;
@@ -249,6 +254,7 @@ export function draftSpec(draft: BuilderDraft, kind: WidgetKind = 'sql'): Widget
       type: draft.display.type,
       style: draft.display.style,
       ...(draft.display.drill !== undefined ? { drill: draft.display.drill } : {}),
+      ...reportOf(draft.display, new Set()),
     },
     ...(map !== undefined ? { map } : {}),
     ...(draft.limit !== null && draft.limit > 0 ? { limit: draft.limit } : {}),
@@ -317,6 +323,7 @@ export const useBuilderStore = create<BuilderState>()((set, get) => ({
         type: args.spec.display.type,
         style: args.spec.display.style ?? {},
         ...(args.spec.display.drill !== undefined ? { drill: args.spec.display.drill } : {}),
+        ...(args.spec.display.report !== undefined ? { report: args.spec.display.report } : {}),
       };
       draft.params = args.spec.params ?? [];
       draft.limit = args.spec.limit ?? null;
@@ -442,7 +449,11 @@ export const useBuilderStore = create<BuilderState>()((set, get) => ({
             display: {
               ...draft.display,
               type: 'gauge' as const,
-              style: { ...draft.display.style, min: 0, max: goal.target },
+              style: {
+                ...draft.display.style,
+                min: 0,
+                ...('target' in goal ? { max: goal.target } : {}),
+              },
             },
             typeLocked: true,
           }
@@ -455,7 +466,12 @@ export const useBuilderStore = create<BuilderState>()((set, get) => ({
       draft.model.goal && type !== 'gauge'
         ? {}
         : {
-            display: { type, style: { ...vizMeta(type).defaults, ...draft.display.style } },
+            display: {
+              type,
+              style: { ...vizMeta(type).defaults, ...draft.display.style },
+              // It is there again if the person comes back to the table.
+              report: draft.display.report,
+            },
             typeLocked: true,
             ...(type === 'histogram' ? { model: withRanges(draft.model) } : {}),
           },
@@ -487,6 +503,12 @@ export const useBuilderStore = create<BuilderState>()((set, get) => ({
         return { display };
       },
       coalesce ? { coalesce: `drill.${coalesce}` } : {},
+    ),
+
+  setReport: (report, coalesce) =>
+    get().commit(
+      (draft) => ({ display: { ...draft.display, report } }),
+      coalesce ? { coalesce: `report.${coalesce}` } : {},
     ),
 
   setLimit: (limit) => get().commit({ limit }, { coalesce: 'limit' }),

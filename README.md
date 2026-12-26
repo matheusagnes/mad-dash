@@ -119,6 +119,9 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
   a dedicated reader with parameter filters and a result table; viewers enter it
   without an authoring specification. Result/copy timestamps remain separate from
   saved configuration. [Reference →](docs/analysis-editor.md)
+- **Reports on pages** — any table becomes a document: groups inside of groups with their
+  subtotals, a cover, a header and a footer with "page X of Y", in PDF, Excel, CSV or HTML.
+  [Reference →](docs/reports.md)
 - **Period goals** — compare one metric with a target over fixed inclusive dates,
   preserving filters and showing the period in shared dashboards and exports.
   [Reference →](docs/analysis-editor.md#period-goals)
@@ -457,6 +460,7 @@ mad-dash/
 | [browse-and-xray](docs/browse-and-xray.md) | the table browser and the X-ray heuristics |
 | [explore](docs/explore.md) | ad-hoc exploration and how a question becomes a widget |
 | [charts](docs/charts.md) | what each chart needs, colors by rule, goals, trend lines, axes, formats and the colors of the organization |
+| [goals](docs/goals.md) | what is wanted of each number by year, month or day, the pace, spreadsheets, alerts |
 | [analysis-editor](docs/analysis-editor.md) | focused editors, saved-analysis reading, data freshness and role-aware actions |
 | [dashboard-filters](docs/dashboard-filters.md) | field/SQL parameter bindings, defaults, published versions and external filter scope |
 | [accessibility](docs/accessibility.md) | keyboard navigation, default contrast checks, audit coverage and outstanding findings |

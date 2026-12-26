@@ -119,6 +119,12 @@ function usesIntegerDefaults(f: BlockFormat): boolean {
   return !(f.kind === 'currency' && Boolean(f.currency));
 }
 
+/** How a number that stands for a day of the week or a month is written. */
+export const NAME_OPTIONS = {
+  weekday: { weekday: 'long' },
+  month: { month: 'long' },
+} satisfies Record<string, Intl.DateTimeFormatOptions>;
+
 type NameFormat = BlockFormat & { kind: 'weekday' | 'month' | 'hour' | 'range' };
 
 /** Numbers that stand for a name are labels, and never amounts. */
@@ -138,10 +144,7 @@ function formatName(value: number, f: NameFormat): string {
   if (!Number.isInteger(value) || value < 1 || value > (isMonth ? 12 : 7)) return String(value);
   // January 2024 began on a Monday.
   const date = new Date(Date.UTC(2024, isMonth ? value - 1 : 0, isMonth ? 1 : value));
-  return new Intl.DateTimeFormat(locale, {
-    ...(isMonth ? { month: 'long' } : { weekday: 'long' }),
-    timeZone: 'UTC',
-  }).format(date);
+  return new Intl.DateTimeFormat(locale, { ...NAME_OPTIONS[f.kind], timeZone: 'UTC' }).format(date);
 }
 
 /**

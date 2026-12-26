@@ -336,6 +336,7 @@ func settings(env *config.Env) Settings {
 			Rows:      env.Int("MD_EXPORT_MAX_ROWS", 1_000_000),
 			Bytes:     int64(env.Int("MD_EXPORT_MAX_MB", 500)) << 20,
 			Age:       time.Duration(env.Int("MD_EXPORT_HOURS", 24)) * time.Hour,
+			Closed:    int64(env.Int("MD_CLOSED_REPORTS_MAX_MB", 2048)) << 20,
 		},
 		Paper: PaperSettings{
 			Program: env.String("MD_TYPST_PATH", "typst"),
@@ -535,6 +536,7 @@ type ExportSettings struct {
 	Rows      int           // MD_EXPORT_MAX_ROWS
 	Bytes     int64         // MD_EXPORT_MAX_MB
 	Age       time.Duration // MD_EXPORT_HOURS, for how long a file is there
+	Closed    int64         // MD_CLOSED_REPORTS_MAX_MB, of all the closed reports of an organization
 }
 
 // PictureSettings are about the charts that Slack brings from here.

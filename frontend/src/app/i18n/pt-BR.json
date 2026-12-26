@@ -1300,7 +1300,10 @@
       "ageTruncated": "O resultado foi truncado e pode não conter a data mais recente. Use uma análise que retorne a data máxima entre os registros desejados e teste novamente.",
       "anyRow": "Quando houver resultado",
       "rowsAre": "Linhas {{condition}}",
-      "rowsHint": "Avisa pela quantidade de linhas do resultado. Com “maior que 0”, avisa quando houver qualquer resultado."
+      "rowsHint": "Avisa pela quantidade de linhas do resultado. Com “maior que 0”, avisa quando houver qualquer resultado.",
+      "goalChanges": "Quando a situação da meta mudar",
+      "goalHint": "Avisa uma vez a cada mudança: abaixo do ritmo, meta atingida, limite que vai passar ou passou. Num período novo, só avisa se algo estiver ruim.",
+      "goalUnavailable": "Use uma análise de medidor com meta por período. O período de hoje precisa ter um valor."
     },
     "schedule": {
       "kindLabel": "Frequência",
@@ -1343,7 +1346,8 @@
       "sum": "soma",
       "percent_change": "Variação percentual",
       "age_hours": "Tempo desde a última data (horas)",
-      "rows": "número de linhas"
+      "rows": "número de linhas",
+      "goal": "situação da meta"
     },
     "recipients": {
       "label": "Destinatários",
@@ -1397,7 +1401,8 @@
         "sum_unavailable": "Os números desta métrica não podem ser somados, como médias e divisões. Escolha o primeiro valor, o maior ou o menor.",
         "data_age_unavailable": "A coluna não contém uma data utilizável. Confira o nome da coluna, o formato das datas e se há resultados.",
         "data_age_future": "A data mais recente está no futuro. Confira a coluna e seu fuso horário.",
-        "data_age_truncated": "O resultado foi truncado. Use uma análise que retorne a data máxima dos registros desejados."
+        "data_age_truncated": "O resultado foi truncado. Use uma análise que retorne a data máxima dos registros desejados.",
+        "goal_unavailable": "Use uma análise de medidor com meta por período. O período de hoje precisa ter um valor."
       }
     },
     "deliveryHealth": {
@@ -3219,7 +3224,8 @@
     "tabs": {
       "viz": "Visualização",
       "data": "Dados",
-      "sql": "SQL"
+      "sql": "SQL",
+      "pages": "Páginas"
     },
     "sql": {
       "run": "Executar",
@@ -3662,7 +3668,23 @@
       "datesHint": "O último dia está incluído. São datas fixas, conforme os valores da fonte; não mudam automaticamente no próximo mês. Outros filtros continuam valendo.",
       "apply": "Aplicar meta",
       "remove": "Remover meta e período",
-      "locked": "Remova a meta por período antes de trocar a visualização."
+      "locked": "Remova a meta por período antes de trocar a visualização.",
+      "source": "De onde vem a meta",
+      "typed": "Datas e valor digitados aqui",
+      "unit": "Período",
+      "units": {
+        "year": "Ano atual",
+        "month": "Mês atual",
+        "day": "Hoje"
+      },
+      "movingHint": "O período acompanha o calendário, e o valor vem da tela Metas.",
+      "kind": "O que se quer",
+      "kinds": {
+        "reach": "Alcançar o valor",
+        "limit": "Não passar do valor",
+        "minimum": "Não ficar abaixo do valor"
+      },
+      "unknown": "Meta que não existe mais"
     },
     "format": {
       "kinds": {
@@ -3766,7 +3788,9 @@
       "fixed": "Um número fixo",
       "value": "Valor da meta",
       "label": "Nome",
-      "labelPlaceholder": "Meta"
+      "labelPlaceholder": "Meta",
+      "sets": "Metas da organização",
+      "setHint": "Cada período usa o valor da tela Metas."
     },
     "guides": {
       "percent": "Empilhado até 100%",
@@ -3786,14 +3810,94 @@
       "ticks": "Número de marcas",
       "zero": "Começar do zero",
       "zeroHint": "Sem o zero, diferenças pequenas parecem grandes.",
-      "log": "Escala logarítmica",
-      "logHint": "Para números de tamanhos muito diferentes. Não aceita zero nem negativos."
+      "scale": "Escala dos números",
+      "scales": {
+        "even": "Comum",
+        "power": "De potência",
+        "log": "Logarítmica"
+      },
+      "scaleHints": {
+        "even": "Cada passo do eixo vale o mesmo.",
+        "power": "Dá mais espaço aos números pequenos. Aceita zero e negativos.",
+        "log": "Para números de tamanhos muito diferentes. Não aceita zero nem negativos."
+      }
     },
     "order": {
       "title": "Ordem dos itens",
       "up": "Subir {{label}}",
       "down": "Descer {{label}}",
       "reset": "Voltar à ordem da consulta"
+    },
+    "report": {
+      "title": "Páginas do relatório",
+      "on": "Montar como relatório",
+      "onHint": "Vale para o arquivo em PDF, Excel, CSV e página da web. Na tela a tabela continua igual.",
+      "groups": "Grupos",
+      "groupsHint": "Um dentro do outro. O total de cada grupo é calculado de novo a partir dos dados, e não somado das linhas.",
+      "groupsNeedModel": "Grupos com subtotal precisam de uma análise feita sobre um modelo de dados. Aqui você escolhe o papel, as cores, o cabeçalho e a capa.",
+      "level": "Grupo {{number}}",
+      "subtotal": "Mostrar o total do grupo",
+      "break": "Começar cada um em outra página",
+      "up": "Mover {{name}} para fora",
+      "down": "Mover {{name}} para dentro",
+      "remove": "Remover {{name}}",
+      "addLevel": "Adicionar grupo",
+      "needsField": "Para mais um grupo, coloque outro campo na análise: um deles fica para as linhas.",
+      "paper": "Papel",
+      "papers": {
+        "a4": "A4",
+        "a3": "A3",
+        "letter": "Carta",
+        "legal": "Ofício (legal)"
+      },
+      "orientation": "Posição da folha",
+      "orientations": {
+        "auto": "Automática",
+        "portrait": "Em pé",
+        "landscape": "Deitada"
+      },
+      "size": "Tamanho da letra",
+      "sizeAuto": "Automático",
+      "accent": "Cor do cabeçalho da tabela",
+      "noAccent": "Sem cor",
+      "stripes": "Linhas alternadas com fundo",
+      "header": "Cabeçalho próprio",
+      "headerHint": "Sem ele, vão o nome e a data.",
+      "footer": "Rodapé próprio",
+      "footerHint": "Sem ele, vai “Página 1 de 10”.",
+      "sides": {
+        "left": "À esquerda",
+        "center": "No centro",
+        "right": "À direita"
+      },
+      "words": "Você pode usar {title}, {date}, {organization}, {page} e {pages}: são trocados pelo nome, pela data, pela empresa, pela página e pelo total de páginas.",
+      "cover": "Capa",
+      "coverHint": "Uma primeira página só com os textos abaixo.",
+      "coverTitle": "Título",
+      "coverTitleAuto": "O nome da análise",
+      "coverSubtitle": "Subtítulo",
+      "coverText": "Texto",
+      "pagesHint": "Só o começo do relatório, com os dados de agora. O arquivo inteiro sai em “Exportar todas as linhas…”.",
+      "needsQuery": "Escolha os campos da análise para ver as páginas.",
+      "firstPage": "Primeira página do relatório",
+      "coverPage": "Capa do relatório",
+      "letterhead": "Papel timbrado",
+      "letterheadHint": "Logo, cabeçalho e rodapé que vários relatórios usam. O que este relatório tiver de próprio, abaixo, vale no lugar.",
+      "noLetterhead": "Nenhum",
+      "goneLetterhead": "Foi excluído",
+      "newLetterhead": "Novo papel timbrado",
+      "editLetterhead": "Editar papel timbrado",
+      "letterheadShared": "O que você mudar aqui muda em todos os relatórios que usam este papel timbrado.",
+      "letterheadsFailed": "Não foi possível carregar os papéis timbrados.",
+      "letterheadName": "Nome",
+      "letterheadTaken": "Já existe um papel timbrado com este nome.",
+      "letterheadDeleted": "“{{name}}” foi para a lixeira.",
+      "logo": "Logo",
+      "noLogo": "Tirar o logo",
+      "logoHint": "Imagem PNG, JPEG ou SVG de até 200 KB. Sem uma, vai o logo da organização, se ela tiver.",
+      "badLogo": "Use uma imagem PNG, JPEG ou SVG de até 200 KB.",
+      "top": "No alto de cada página",
+      "bottom": "No pé de cada página"
     },
     "steps": {
       "title": "Pergunta com etapas ou cálculos próprios",
@@ -4164,7 +4268,9 @@
       "warningPassword": "Quem tiver o link e a senha vê a versão publicada.",
       "noVisits": "Nenhuma visita ainda",
       "visits_one": "{{count}} visita · última em {{date}}",
-      "visits_other": "{{count}} visitas · última em {{date}}"
+      "visits_other": "{{count}} visitas · última em {{date}}",
+      "goals": "Metas da organização",
+      "goalsHint": "Os gráficos mostram as metas que usam. Desligado, quem está de fora não vê nem fica sabendo delas."
     },
     "embedModal": {
       "title": "Incorporar dashboard",
@@ -4451,6 +4557,9 @@
     "download": {
       "forbidden": "Baixar resultados está desligado para você. Fale com quem administra a organização."
     },
+    "report": {
+      "closed_full": "Os relatórios fechados já ocupam todo o espaço que têm ({{maxMegabytes}} MB). Exclua algum, ou peça mais espaço a quem cuida da instalação."
+    },
     "link": {
       "password_required": "Este link tem senha.",
       "password_wrong": "A senha do link não é esta."
@@ -4732,6 +4841,14 @@
           "running": "Lendo o glossário…",
           "done": "Glossário lido"
         },
+        "list_goals": {
+          "running": "Lendo as metas…",
+          "done": "Metas lidas"
+        },
+        "get_goal_progress": {
+          "running": "Vendo como está a meta…",
+          "done": "Meta conferida"
+        },
         "get_dataset_usage": {
           "running": "Vendo o que usa o modelo…",
           "done": "Uso do modelo conferido"
@@ -4860,7 +4977,9 @@
       "channel": "Canais de notificação",
       "timeline": "Linhas do tempo",
       "event": "Eventos",
-      "term": "Glossário"
+      "term": "Glossário",
+      "letterhead": "Papéis timbrados",
+      "goal": "Metas"
     },
     "deletedBy": "Excluído por {{name}} · {{when}}",
     "deletedUnknown": "Excluído {{when}}",
@@ -4888,7 +5007,9 @@
         "published_other": "Ainda aparece na versão publicada de {{count}} dashboards. Só pode ser apagado de vez depois que eles forem publicados de novo sem este widget.",
         "reattach": "Ao restaurar, o widget volta para a biblioteca — mas precisa ser adicionado de novo ao dashboard.",
         "returns_one": "Volta direto para {{count}} dashboard que ainda aponta para ele.",
-        "returns_other": "Volta direto para {{count}} dashboards que ainda apontam para ele."
+        "returns_other": "Volta direto para {{count}} dashboards que ainda apontam para ele.",
+        "closedReports_one": "Há {{count}} relatório fechado neste widget. Só pode ser apagado de vez depois que ele for excluído: restaure e abra “Exportar todas as linhas”.",
+        "closedReports_other": "Há {{count}} relatórios fechados neste widget. Só pode ser apagado de vez depois que eles forem excluídos: restaure e abra “Exportar todas as linhas”."
       },
       "dataset": {
         "widgets_one": "{{count}} widget depende deste modelo e está sem dados.",
@@ -4903,7 +5024,9 @@
         "datasets_other": "{{count}} modelos leem desta conexão.",
         "reenabled_one": "{{count}} widget voltou a funcionar.",
         "reenabled_other": "{{count}} widgets voltaram a funcionar.",
-        "grantsLost": "A conexão era restrita: as liberações de acesso foram perdidas na exclusão e precisam ser refeitas."
+        "grantsLost": "A conexão era restrita: as liberações de acesso foram perdidas na exclusão e precisam ser refeitas.",
+        "closedReports_one": "Há {{count}} relatório fechado nos widgets desta conexão. Só pode ser apagado de vez depois que ele for excluído: restaure e abra “Exportar todas as linhas”.",
+        "closedReports_other": "Há {{count}} relatórios fechados nos widgets desta conexão. Só pode ser apagado de vez depois que eles forem excluídos: restaure e abra “Exportar todas as linhas”."
       },
       "collection": {
         "holds_one": "{{count}} item continua dentro dela. Uma coleção restrita só pode ser apagada de vez depois de esvaziada: sem ela, o item abriria para todos.",
@@ -4933,6 +5056,13 @@
       },
       "event": {
         "parentTrashed": "A linha do tempo deste evento está na lixeira. Restaure ela primeiro."
+      },
+      "letterhead": {
+        "reports": "Os relatórios que o usavam ficam com o cabeçalho e o rodapé comuns enquanto ele não volta."
+      },
+      "goal": {
+        "cards": "Os gráficos que a usavam ficam sem a meta enquanto ela não volta.",
+        "back": "Os gráficos que a usavam voltam a mostrar a meta."
       }
     },
     "empty": {
@@ -5850,7 +5980,8 @@
       "xlsx": "Excel",
       "csv": "CSV",
       "json": "JSON",
-      "pdf": "PDF"
+      "pdf": "PDF",
+      "html": "Página da web"
     },
     "numbers": "Números",
     "shown": "Como na tela",
@@ -5877,6 +6008,21 @@
       "runningOf": "{{rows}} de {{total}} cartões",
       "ready_one": "Dashboard com {{rows}} cartão · disponível até {{until}}",
       "ready_other": "Dashboard com {{rows}} cartões · disponível até {{until}}"
+    },
+    "closed": {
+      "close": "Guardar",
+      "closeNamed": "Guardar {{name}} como está",
+      "name": "Nome do relatório fechado",
+      "hint": "O arquivo fica guardado como está, sem prazo, e não muda quando os dados mudam. Quem vê este widget e pode ler as mesmas linhas também o encontra aqui.",
+      "keep": "Guardar",
+      "title": "Relatórios fechados",
+      "by": "{{rows}} linhas · fechado por {{who}} em {{when}}",
+      "byNobody": "{{rows}} linhas · fechado em {{when}}",
+      "failed": "Não foi possível carregar os relatórios fechados.",
+      "deleteTitle": "Excluir “{{name}}”?",
+      "deleteText": "Ninguém mais poderá baixar este relatório, e ele não vai para a lixeira. Um relatório feito hoje pode trazer outros números.",
+      "saved": "“{{name}}” foi guardado.",
+      "filters": "Só com os filtros: {{filters}}"
     }
   },
   "history": {
@@ -5946,6 +6092,89 @@
     "edit": "Editar {{name}}",
     "remove": "Mover {{name}} para a lixeira",
     "removed": "{{name}} está na lixeira."
+  },
+  "goals": {
+    "nav": "Metas",
+    "description": "O que se quer de cada número, por ano, mês ou dia. Os gráficos usam estas metas e mostram o ritmo.",
+    "add": "Nova meta",
+    "editTitle": "Editar meta",
+    "formHint": "Diga qual número a meta acompanha. Os valores de cada período vêm depois.",
+    "name": "Nome",
+    "namePlaceholder": "Vendas do time",
+    "model": "Modelo",
+    "metric": "Número",
+    "field": "Data",
+    "choose": "Escolha",
+    "noModels": "Uma meta precisa de um modelo com uma data e pelo menos uma métrica. Crie um em Modelos.",
+    "kind": "O que se quer",
+    "kinds": {
+      "reach": "Alcançar",
+      "limit": "Não passar",
+      "minimum": "Não ficar abaixo"
+    },
+    "kindHints": {
+      "reach": "Vendas, clientes novos: quanto mais, melhor.",
+      "limit": "Gastos: avisa quando o ritmo vai passar do limite.",
+      "minimum": "Estoque, caixa, nota: o número nunca deve ficar abaixo."
+    },
+    "empty": "Nenhuma meta ainda",
+    "emptyHint": "Comece pelo número que o time acompanha todo mês.",
+    "emptyReader": "Um editor pode criar as primeiras.",
+    "back": "Voltar para as metas",
+    "edit": "Editar",
+    "remove": "Mover {{name}} para a lixeira",
+    "removed": "{{name}} está na lixeira.",
+    "unit": "Período",
+    "units": {
+      "year": "Ano",
+      "month": "Mês",
+      "day": "Dia"
+    },
+    "unitHints": {
+      "year": "Sem um valor aqui, a meta do ano é a soma dos meses, quando os doze existem.",
+      "month": "Sem um valor aqui, a meta do mês é a soma dos dias, quando todos existem.",
+      "day": "Cada dia com o seu valor."
+    },
+    "before": "Anterior",
+    "after": "Próximo",
+    "saveMany_one": "Salvar {{count}} valor",
+    "saveMany_other": "Salvar {{count}} valores",
+    "saved": "Metas salvas.",
+    "discard": "Desfazer",
+    "fill": "Pôr {{value}} nos vazios",
+    "import": "Trazer de uma planilha",
+    "reading": "Lendo…",
+    "importHint": "Planilha .xlsx ou .csv com um cabeçalho, o período na primeira coluna e o valor na segunda. Os valores entram como {{unit}} e só valem depois de salvar.",
+    "found_one": "{{count}} valor encontrado. Confira e salve.",
+    "found_other": "{{count}} valores encontrados. Confira e salve.",
+    "foundNothing": "Nenhum valor encontrado nesta planilha.",
+    "skipped_one": "{{count}} linha ficou de fora:",
+    "skipped_other": "{{count}} linhas ficaram de fora:",
+    "reasons": {
+      "period": "não é um período",
+      "number": "não é um valor, ou é negativo",
+      "repeated": "o período já apareceu antes"
+    },
+    "leave": {
+      "title": "Sair sem salvar?",
+      "text_one": "{{count}} valor ainda não foi salvo.",
+      "text_other": "{{count}} valores ainda não foram salvos.",
+      "stay": "Continuar aqui",
+      "go": "Sair sem salvar"
+    },
+    "now": {
+      "units": {
+        "month": "Este mês",
+        "year": "Este ano",
+        "day": "Hoje"
+      },
+      "value": "Valor",
+      "target": "Alvo",
+      "expected": "Esperado até hoje",
+      "projection": "Neste ritmo, no fim",
+      "none": "Sem valor para o período de agora.",
+      "failed": "Não foi possível calcular agora."
+    }
   },
   "audit": {
     "title": "Trilha de auditoria",
@@ -6033,6 +6262,7 @@
       "rows": "linhas",
       "members": "pessoas",
       "downloads": "pode baixar",
+      "goals": "metas",
       "ai": "assistente",
       "version": "versão",
       "method": "como",

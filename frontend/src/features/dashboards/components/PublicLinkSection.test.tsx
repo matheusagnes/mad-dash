@@ -149,7 +149,7 @@ describe('PublicLinkSection', () => {
     );
     await user.click(screen.getByRole('button', { name: 'Criar link público' }));
 
-    await waitFor(() => expect(created).toEqual({ ai: true, downloads: true }));
+    await waitFor(() => expect(created).toEqual({ ai: true, downloads: true, goals: false }));
   });
 
   it('lets visitors download, and turns it off without another URL', async () => {
@@ -277,6 +277,7 @@ describe('PublicLinkSection', () => {
         widget: CARD,
         ai: false,
         downloads: true,
+        goals: false,
         password: 'curta nem tanto',
         lastDay: '2027-01-31',
       },

@@ -23,12 +23,14 @@ import (
 	"app/handlers/downloads"
 	"app/handlers/exports"
 	"app/handlers/glossary"
+	"app/handlers/goals"
 	"app/handlers/governance"
 	"app/handlers/grants"
 	"app/handlers/groups"
 	"app/handlers/health"
 	"app/handlers/history"
 	"app/handlers/invitations"
+	"app/handlers/letterheads"
 	"app/handlers/lineage"
 	"app/handlers/members"
 	"app/handlers/metadata"
@@ -246,6 +248,24 @@ func connections(route *routing.Router) {
 		editor.Patch("/{ulid}", glossary.Update).Name("update")
 		editor.Delete("/{ulid}", glossary.Destroy).Name("destroy")
 	})
+	route.Prefix("/letterheads").Name("letterheads.").Group(func(route *routing.Router) {
+		editor := route.Middleware(access.Role{Minimum: models.Editor})
+		editor.Get("/", letterheads.Index).Name("index")
+		editor.Post("/", letterheads.Store).Name("store")
+		editor.Patch("/{ulid}", letterheads.Update).Name("update")
+		editor.Delete("/{ulid}", letterheads.Destroy).Name("destroy")
+	})
+	route.Prefix("/goals").Name("goals.").Group(func(route *routing.Router) {
+		editor := route.Middleware(access.Role{Minimum: models.Editor})
+		route.Get("/", goals.Index).Name("index")
+		editor.Post("/", goals.Store).Name("store")
+		editor.Post("/spreadsheet", goals.Read).Name("spreadsheet")
+		route.Get("/{goal}", goals.Show).Name("show")
+		route.Middleware(access.ThrottleRenders{}).Get("/{goal}/now", goals.Now).Name("now")
+		editor.Patch("/{goal}", goals.Update).Name("update")
+		editor.Delete("/{goal}", goals.Destroy).Name("destroy")
+		editor.Put("/{goal}/values", goals.UpdateValues).Name("values.update")
+	})
 	route.Prefix("/snippets").Name("snippets.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Role{Minimum: models.Editor})
 		route.Get("/", snippets.Index).Name("index")
@@ -282,12 +302,14 @@ func boards(route *routing.Router) {
 		route.Get("/{ulid}", exports.Show).Name("show")
 		route.Get("/{ulid}/file", exports.File).Name("file")
 		route.Delete("/{ulid}", exports.Destroy).Name("destroy")
+		route.Middleware(access.Role{Minimum: models.Editor}).Post("/{ulid}/close", exports.Close).Name("close")
 	})
 	route.Prefix("/widgets").Name("widgets.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Role{Minimum: models.Editor})
 		route.Get("/", widgets.Index).Name("index")
 		editor.Post("/", widgets.Store).Name("store")
 		route.Middleware(access.ThrottleQueries{}).Post("/preview", widgets.Preview).Name("preview")
+		route.Middleware(access.ThrottleQueries{}, access.Role{Minimum: models.Editor}).Post("/preview/report", widgets.PreviewReport).Name("preview.report")
 		route.Get("/{ulid}", widgets.Show).Name("show")
 		editor.Patch("/{ulid}", widgets.Update).Name("update")
 		editor.Delete("/{ulid}", widgets.Destroy).Name("destroy")
@@ -295,6 +317,9 @@ func boards(route *routing.Router) {
 		route.Middleware(access.ThrottleRenders{}).Get("/{ulid}/render", widgets.Render).Name("render")
 		route.Middleware(access.ThrottleRenders{}).Get("/{ulid}/summary", widgets.Summary).Name("summary")
 		route.Middleware(access.ThrottleQueries{}).Post("/{ulid}/exports", exports.Store).Name("exports.store")
+		route.Get("/{widget}/closed-reports", exports.IndexClosed).Name("closed-reports.index")
+		route.Get("/{widget}/closed-reports/{report}/file", exports.FileClosed).Name("closed-reports.file")
+		editor.Delete("/{widget}/closed-reports/{report}", exports.DestroyClosed).Name("closed-reports.destroy")
 	})
 	route.Prefix("/dashboards").Name("dashboards.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Role{Minimum: models.Editor})

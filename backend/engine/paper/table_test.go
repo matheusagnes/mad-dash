@@ -59,17 +59,17 @@ func grouped(sizes ...int) []Line {
 	n := 0
 	for region, size := range sizes {
 		name := fmt.Sprintf("Região %d", region+1)
-		lines = append(lines, Line{Group, 0, []string{name}})
+		lines = append(lines, Line{Group, 0, []string{name}, false})
 		for city := range 2 {
 			inner := fmt.Sprintf("%s, cidade %d", name, city+1)
-			lines = append(lines, Line{Group, 1, []string{inner}})
+			lines = append(lines, Line{Group, 1, []string{inner}, false})
 			for range size / 2 {
 				n++
-				lines = append(lines, Line{Row, 0, []string{fmt.Sprintf("Cliente %d", n), "São Paulo", fmt.Sprint(n) + ",00"}})
+				lines = append(lines, Line{Row, 0, []string{fmt.Sprintf("Cliente %d", n), "São Paulo", fmt.Sprint(n) + ",00"}, false})
 			}
-			lines = append(lines, Line{Total, 1, []string{"Total de " + inner, "", "1,00"}})
+			lines = append(lines, Line{Total, 1, []string{"Total de " + inner, "", "1,00"}, false})
 		}
-		lines = append(lines, Line{Total, 0, []string{"Total de " + name, "", "2,00"}})
+		lines = append(lines, Line{Total, 0, []string{"Total de " + name, "", "2,00"}, false})
 	}
 
 	return lines
@@ -246,7 +246,7 @@ func TestWhatPeopleWroteIsOnlyText(t *testing.T) {
 	}
 	var lines []Line
 	for i, text := range hostile {
-		lines = append(lines, Line{Group, 0, []string{text}}, Line{Row, 0, []string{text, text, text}}, Line{Total, 0, []string{text, fmt.Sprint(i)}})
+		lines = append(lines, Line{Group, 0, []string{text}, false}, Line{Row, 0, []string{text, text, text}, false}, Line{Total, 0, []string{text, fmt.Sprint(i)}, false})
 	}
 	table := sales
 	table.Title, table.Note, table.Columns = hostile[0]+hostile[4], hostile[1], []Column{{hostile[2], false}, {hostile[7], false}, {hostile[9], true}}

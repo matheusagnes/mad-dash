@@ -1300,7 +1300,10 @@
       "ageTruncated": "The result was truncated, so its latest date may be missing. Use an analysis that returns the maximum date across the intended records, then test again.",
       "anyRow": "When there are results",
       "rowsAre": "Rows {{condition}}",
-      "rowsHint": "Tells by how many rows the result has. With “greater than 0” it tells when there is any result."
+      "rowsHint": "Tells by how many rows the result has. With “greater than 0” it tells when there is any result.",
+      "goalChanges": "When the state of the goal changes",
+      "goalHint": "It tells you once for each change: behind the pace, goal reached, a limit that is about to pass or did. In a new period, it only tells bad news.",
+      "goalUnavailable": "Use a gauge with a period goal. The period of today needs a value."
     },
     "schedule": {
       "kindLabel": "Frequency",
@@ -1343,7 +1346,8 @@
       "sum": "sum",
       "percent_change": "Percentage change",
       "age_hours": "Time since latest date (hours)",
-      "rows": "number of rows"
+      "rows": "number of rows",
+      "goal": "state of the goal"
     },
     "recipients": {
       "label": "Recipients",
@@ -1397,7 +1401,8 @@
         "sum_unavailable": "The numbers of this metric cannot be added up, like averages and ratios. Choose the first, the largest or the smallest value.",
         "data_age_unavailable": "The column has no usable date. Check its name, date format and whether the analysis has results.",
         "data_age_future": "The latest date is in the future. Check the column and its timezone.",
-        "data_age_truncated": "The result was truncated. Use an analysis that returns the maximum date across the intended records."
+        "data_age_truncated": "The result was truncated. Use an analysis that returns the maximum date across the intended records.",
+        "goal_unavailable": "Use a gauge with a period goal. The period of today needs a value."
       }
     },
     "deliveryHealth": {
@@ -3219,7 +3224,8 @@
     "tabs": {
       "viz": "Visualization",
       "data": "Data",
-      "sql": "SQL"
+      "sql": "SQL",
+      "pages": "Pages"
     },
     "sql": {
       "run": "Run",
@@ -3662,7 +3668,23 @@
       "datesHint": "The last day is included. These are fixed dates using the source values; they do not advance automatically next month. Other filters still apply.",
       "apply": "Apply goal",
       "remove": "Remove goal and period",
-      "locked": "Remove the period goal before changing the visualization."
+      "locked": "Remove the period goal before changing the visualization.",
+      "source": "Where the goal comes from",
+      "typed": "Dates and value typed here",
+      "unit": "Period",
+      "units": {
+        "year": "This year",
+        "month": "This month",
+        "day": "Today"
+      },
+      "movingHint": "The period follows the calendar, and the value comes from the Goals page.",
+      "kind": "What is wanted",
+      "kinds": {
+        "reach": "Reach the value",
+        "limit": "Do not pass the value",
+        "minimum": "Do not go below the value"
+      },
+      "unknown": "A goal that does not exist any more"
     },
     "format": {
       "kinds": {
@@ -3766,7 +3788,9 @@
       "fixed": "A fixed number",
       "value": "Goal value",
       "label": "Name",
-      "labelPlaceholder": "Goal"
+      "labelPlaceholder": "Goal",
+      "sets": "Goals of the organization",
+      "setHint": "Each period uses the value in the Goals page."
     },
     "guides": {
       "percent": "Stacked to 100%",
@@ -3786,14 +3810,94 @@
       "ticks": "Number of marks",
       "zero": "Start at zero",
       "zeroHint": "Without the zero, small differences look large.",
-      "log": "Logarithmic scale",
-      "logHint": "For numbers of very different sizes. Takes no zeros or negatives."
+      "scale": "Scale of the numbers",
+      "scales": {
+        "even": "Even",
+        "power": "Power",
+        "log": "Logarithmic"
+      },
+      "scaleHints": {
+        "even": "Each step of the axis is worth the same.",
+        "power": "Gives more room to small numbers. Takes zeros and negatives.",
+        "log": "For numbers of very different sizes. Takes no zeros or negatives."
+      }
     },
     "order": {
       "title": "Order of the items",
       "up": "Move {{label}} up",
       "down": "Move {{label}} down",
       "reset": "Back to the order of the query"
+    },
+    "report": {
+      "title": "Report pages",
+      "on": "Lay out as a report",
+      "onHint": "For the file in PDF, Excel, CSV and web page. On the screen the table stays the same.",
+      "groups": "Groups",
+      "groupsHint": "One inside of the other. The total of each group is calculated again from the data, not added up from the rows.",
+      "groupsNeedModel": "Groups with subtotals need an analysis of a data model. Here you choose the paper, the colors, the header and the cover.",
+      "level": "Group {{number}}",
+      "subtotal": "Show the total of the group",
+      "break": "Start each one on another page",
+      "up": "Move {{name}} out",
+      "down": "Move {{name}} in",
+      "remove": "Remove {{name}}",
+      "addLevel": "Add group",
+      "needsField": "For one more group, add another field to the analysis: one of them is for the rows.",
+      "paper": "Paper",
+      "papers": {
+        "a4": "A4",
+        "a3": "A3",
+        "letter": "Letter",
+        "legal": "Legal"
+      },
+      "orientation": "Orientation",
+      "orientations": {
+        "auto": "Automatic",
+        "portrait": "Portrait",
+        "landscape": "Landscape"
+      },
+      "size": "Letter size",
+      "sizeAuto": "Automatic",
+      "accent": "Color of the table header",
+      "noAccent": "No color",
+      "stripes": "Shade every other row",
+      "header": "Own header",
+      "headerHint": "Without it, there are the name and the date.",
+      "footer": "Own footer",
+      "footerHint": "Without it, there is “Page 1 of 10”.",
+      "sides": {
+        "left": "On the left",
+        "center": "In the center",
+        "right": "On the right"
+      },
+      "words": "You can use {title}, {date}, {organization}, {page} and {pages}: they become the name, the date, the company, the page and the number of pages.",
+      "cover": "Cover",
+      "coverHint": "A first page with only the texts below.",
+      "coverTitle": "Title",
+      "coverTitleAuto": "The name of the analysis",
+      "coverSubtitle": "Subtitle",
+      "coverText": "Text",
+      "pagesHint": "Only the beginning of the report, with the data of now. The whole file is in “Export all rows…”.",
+      "needsQuery": "Choose the fields of the analysis to see the pages.",
+      "firstPage": "First page of the report",
+      "coverPage": "Cover of the report",
+      "letterhead": "Letterhead",
+      "letterheadHint": "A logo, a header and a footer that several reports share. What this report has of its own, below, is used instead.",
+      "noLetterhead": "None",
+      "goneLetterhead": "It was deleted",
+      "newLetterhead": "New letterhead",
+      "editLetterhead": "Edit letterhead",
+      "letterheadShared": "What you change here changes in every report that uses this letterhead.",
+      "letterheadsFailed": "The letterheads could not be loaded.",
+      "letterheadName": "Name",
+      "letterheadTaken": "There is already a letterhead with this name.",
+      "letterheadDeleted": "“{{name}}” went to the trash.",
+      "logo": "Logo",
+      "noLogo": "Remove the logo",
+      "logoHint": "A PNG, JPEG or SVG image of up to 200 KB. Without one, it is the logo of the organization, if there is any.",
+      "badLogo": "Use a PNG, JPEG or SVG image of up to 200 KB.",
+      "top": "At the top of each page",
+      "bottom": "At the bottom of each page"
     },
     "steps": {
       "title": "A question with steps or its own calculations",
@@ -4164,7 +4268,9 @@
       "warningPassword": "Anyone with the link and the password sees the published version.",
       "noVisits": "No visits yet",
       "visits_one": "{{count}} visit · last on {{date}}",
-      "visits_other": "{{count}} visits · last on {{date}}"
+      "visits_other": "{{count}} visits · last on {{date}}",
+      "goals": "Goals of the organization",
+      "goalsHint": "The charts show the goals that they use. When off, people outside do not see them, nor hear that there are any."
     },
     "embedModal": {
       "title": "Embed dashboard",
@@ -4451,6 +4557,9 @@
     "download": {
       "forbidden": "Downloading results is turned off for you. Talk to whoever manages the organization."
     },
+    "report": {
+      "closed_full": "The closed reports already take all the room that they have ({{maxMegabytes}} MB). Delete some, or ask whoever runs the installation for more."
+    },
     "link": {
       "password_required": "This link has a password.",
       "password_wrong": "This is not the password of the link."
@@ -4732,6 +4841,14 @@
           "running": "Reading the glossary…",
           "done": "Glossary read"
         },
+        "list_goals": {
+          "running": "Reading the goals…",
+          "done": "Goals read"
+        },
+        "get_goal_progress": {
+          "running": "Checking how the goal is doing…",
+          "done": "Goal checked"
+        },
         "get_dataset_usage": {
           "running": "Checking what uses the model…",
           "done": "Use of the model checked"
@@ -4860,7 +4977,9 @@
       "channel": "Notification channels",
       "timeline": "Timelines",
       "event": "Events",
-      "term": "Glossary"
+      "term": "Glossary",
+      "letterhead": "Letterheads",
+      "goal": "Goals"
     },
     "deletedBy": "Deleted by {{name}} · {{when}}",
     "deletedUnknown": "Deleted {{when}}",
@@ -4888,7 +5007,9 @@
         "published_other": "It is still on the published version of {{count}} dashboards. It can only be erased for good after they are published again without this widget.",
         "reattach": "Restoring brings the widget back to the library — but it has to be added to the dashboard again.",
         "returns_one": "It goes straight back to {{count}} dashboard that still references it.",
-        "returns_other": "It goes straight back to {{count}} dashboards that still reference it."
+        "returns_other": "It goes straight back to {{count}} dashboards that still reference it.",
+        "closedReports_one": "There is {{count}} closed report in this widget. It can only be erased for good after that one is deleted: restore it and open “Export all rows”.",
+        "closedReports_other": "There are {{count}} closed reports in this widget. It can only be erased for good after they are deleted: restore it and open “Export all rows”."
       },
       "dataset": {
         "widgets_one": "{{count}} widget depends on this model and has no data.",
@@ -4903,7 +5024,9 @@
         "datasets_other": "{{count}} models read from this connection.",
         "reenabled_one": "{{count}} widget works again.",
         "reenabled_other": "{{count}} widgets work again.",
-        "grantsLost": "The connection was restricted: its access grants were dropped on deletion and have to be set again."
+        "grantsLost": "The connection was restricted: its access grants were dropped on deletion and have to be set again.",
+        "closedReports_one": "There is {{count}} closed report in the widgets of this connection. It can only be erased for good after that one is deleted: restore it and open “Export all rows”.",
+        "closedReports_other": "There are {{count}} closed reports in the widgets of this connection. It can only be erased for good after they are deleted: restore it and open “Export all rows”."
       },
       "collection": {
         "holds_one": "{{count}} item is still inside. A restricted collection can only be erased for good once it is empty: without it, the item would open to everyone.",
@@ -4933,6 +5056,13 @@
       },
       "event": {
         "parentTrashed": "This event’s timeline is in the trash. Restore the timeline first."
+      },
+      "letterhead": {
+        "reports": "The reports that used it have the usual header and footer until it is back."
+      },
+      "goal": {
+        "cards": "The charts that used it are without the goal until it is back.",
+        "back": "The charts that used it show the goal again."
       }
     },
     "empty": {
@@ -5850,7 +5980,8 @@
       "xlsx": "Excel",
       "csv": "CSV",
       "json": "JSON",
-      "pdf": "PDF"
+      "pdf": "PDF",
+      "html": "Web page"
     },
     "numbers": "Numbers",
     "shown": "As on the screen",
@@ -5877,6 +6008,21 @@
       "runningOf": "{{rows}} of {{total}} cards",
       "ready_one": "Dashboard with {{rows}} card · available until {{until}}",
       "ready_other": "Dashboard with {{rows}} cards · available until {{until}}"
+    },
+    "closed": {
+      "close": "Keep",
+      "closeNamed": "Keep {{name}} as it is",
+      "name": "Name of the closed report",
+      "hint": "The file is kept as it is, for as long as you want, and does not change when the data does. Whoever sees this widget and may read the same rows finds it here too.",
+      "keep": "Keep",
+      "title": "Closed reports",
+      "by": "{{rows}} rows · closed by {{who}} on {{when}}",
+      "byNobody": "{{rows}} rows · closed on {{when}}",
+      "failed": "The closed reports could not be loaded.",
+      "deleteTitle": "Delete “{{name}}”?",
+      "deleteText": "Nobody will be able to download this report any more, and it does not go to the trash. A report made today may have other numbers.",
+      "saved": "“{{name}}” was kept.",
+      "filters": "Only with the filters: {{filters}}"
     }
   },
   "history": {
@@ -5946,6 +6092,89 @@
     "edit": "Edit {{name}}",
     "remove": "Move {{name}} to the trash",
     "removed": "{{name}} is in the trash."
+  },
+  "goals": {
+    "nav": "Goals",
+    "description": "What is wanted of each number, by year, month or day. The charts use these goals and show the pace.",
+    "add": "New goal",
+    "editTitle": "Edit goal",
+    "formHint": "Say which number the goal follows. The values of each period come next.",
+    "name": "Name",
+    "namePlaceholder": "Team sales",
+    "model": "Model",
+    "metric": "Number",
+    "field": "Date",
+    "choose": "Choose",
+    "noModels": "A goal needs a model with a date and at least one metric. Create one in Models.",
+    "kind": "What is wanted",
+    "kinds": {
+      "reach": "Reach it",
+      "limit": "Do not pass it",
+      "minimum": "Do not go below it"
+    },
+    "kindHints": {
+      "reach": "Sales, new customers: the more, the better.",
+      "limit": "Expenses: it warns when the pace will pass the limit.",
+      "minimum": "Stock, cash, a score: the number should never be below it."
+    },
+    "empty": "No goals yet",
+    "emptyHint": "Start with the number that the team follows every month.",
+    "emptyReader": "An editor can create the first ones.",
+    "back": "Back to the goals",
+    "edit": "Edit",
+    "remove": "Move {{name}} to the trash",
+    "removed": "{{name}} is in the trash.",
+    "unit": "Period",
+    "units": {
+      "year": "Year",
+      "month": "Month",
+      "day": "Day"
+    },
+    "unitHints": {
+      "year": "Without a value here, the goal of the year is the sum of the months, when all twelve are there.",
+      "month": "Without a value here, the goal of the month is the sum of the days, when all of them are there.",
+      "day": "Each day with its own value."
+    },
+    "before": "Previous",
+    "after": "Next",
+    "saveMany_one": "Save {{count}} value",
+    "saveMany_other": "Save {{count}} values",
+    "saved": "Goals saved.",
+    "discard": "Undo",
+    "fill": "Put {{value}} in the empty ones",
+    "import": "Bring from a spreadsheet",
+    "reading": "Reading…",
+    "importHint": "A .xlsx or .csv spreadsheet with a header, the period in the first column and the value in the second one. The values come in as {{unit}} and only count after you save.",
+    "found_one": "{{count}} value found. Check it and save.",
+    "found_other": "{{count}} values found. Check them and save.",
+    "foundNothing": "No value was found in this spreadsheet.",
+    "skipped_one": "{{count}} row was left out:",
+    "skipped_other": "{{count}} rows were left out:",
+    "reasons": {
+      "period": "it is not a period",
+      "number": "it is not a value, or it is negative",
+      "repeated": "the period was there before"
+    },
+    "leave": {
+      "title": "Leave without saving?",
+      "text_one": "{{count}} value was not saved yet.",
+      "text_other": "{{count}} values were not saved yet.",
+      "stay": "Stay here",
+      "go": "Leave without saving"
+    },
+    "now": {
+      "units": {
+        "month": "This month",
+        "year": "This year",
+        "day": "Today"
+      },
+      "value": "Value",
+      "target": "Target",
+      "expected": "Expected by now",
+      "projection": "At this pace, in the end",
+      "none": "No value for the current period.",
+      "failed": "It could not be worked out now."
+    }
   },
   "audit": {
     "title": "Audit trail",
@@ -6033,6 +6262,7 @@
       "rows": "rows",
       "members": "people",
       "downloads": "may download",
+      "goals": "goals",
       "ai": "assistant",
       "version": "version",
       "method": "how",
