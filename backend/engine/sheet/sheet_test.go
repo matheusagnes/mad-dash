@@ -351,7 +351,7 @@ func TestAFileForAReader(t *testing.T) {
 		t.Errorf("got %v %v", names, cells)
 	}
 	styles := inside(t, book, "xl/styles.xml")
-	if !strings.Contains(styles, `formatCode="&#34;R$&#34; #,##0.00"`) || !strings.Contains(styles, `formatCode="0.0%"`) {
+	if !strings.Contains(styles, `formatCode="&#34;R$&#34; #,##0.00"`) || !strings.Contains(styles, `formatCode="0%"`) {
 		t.Errorf("the numbers have no format in %s", styles)
 	}
 	if sheet := inside(t, book, "xl/worksheets/sheet1.xml"); !strings.Contains(sheet, `<c r="B2" s="2"><v>1234.5</v>`) {

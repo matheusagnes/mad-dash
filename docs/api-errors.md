@@ -46,7 +46,7 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `connector.running` | 409 | The account is being read already, or nothing of it can be read again. |
 | `connector.no_source` | 409 | The data source of the account was deleted. |
 | `auth.reset_invalid` | 422 | The link to choose a new password was already used, is older than one hour, or never existed. Ask for another. |
-| `ai.key_required` | 422 | The AI assistant needs an api key for this provider and the signed-in user has not stored one (BYOK). Add it under the assistant settings. |
+| `ai.key_required` | 422 | The signed-in user has no AI account ready to use, and the organization does not share its own. Add one under the assistant settings. |
 | `ai.provider_invalid` | 422 | The requested AI provider is not one mad-dash supports; `details.supported` lists the valid names. |
 | `alert.metric_unavailable` | 422 | The widget render exposes no numeric metric under the alert's `metricPath`; `details.available` lists the names it does expose (the columns of a table, and the labels of the series or KPIs of a chart, where the name of the column works too). |
 | `cache.policy_invalid` | 422 | The cache policy payload is unusable: `mode` must be `off`, `ttl` or `scheduled`, a `scheduled` policy needs a complete cadence, and `ttlS` must be a non-negative number of seconds. `details.field` names the offending path. |
@@ -95,10 +95,13 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `auth.captcha_unavailable` | 503 | The service of the captcha did not answer, or refused the keys of the installation. The log of the server says which. |
 | `auth.directory_unavailable` | 503 | The password is not one of here, and the LDAP directory could not be asked. The log of the server says why. |
 | `auth.too_many_attempts` | 429 | Too many wrong passwords for this address from this network, or too many wrong codes of its second factor. `details.retryAfterSeconds` says how long to wait. See [accounts](accounts.md#wrong-passwords). |
-| `ai.embed_limit_reached` | 429 | The organization has spent its monthly allowance of embedded-assistant questions (`MD_AI_EMBED_MONTHLY`); `details.limit` and `details.period` say how many and for which month. Unlike a burst rate limit this does not clear on its own — it resets at the start of the next month, or when the cap is raised. The embedded UI renders it as a dedicated "limite atingido" state. |
+| `mcp.connection_invalid` | 422 | A program asked to be [connected](mcp.md#how-it-works) in a way that is not accepted. `details.reason` has the name of OAuth for it. The addresses that programs call answer with the errors of OAuth instead, as `{"error": "invalid_grant"}`. |
+| `ai.limit_reached` | 429 | The questions that the account of the organization pays for this month are used; `details` has `limit`, `period` and `whose` (`person`, or `origin` for everybody in the studio). It clears when the month ends, when an administrator raises the limit, or when the person adds an account of their own. |
+| `ai.embed_limit_reached` | 429 | The organization has spent its monthly allowance of embedded-assistant questions: the limit that an administrator chose for embedded dashboards or public links, or `MD_AI_EMBED_MONTHLY`; `details.limit` and `details.period` say how many and for which month. Unlike a burst rate limit this does not clear on its own — it resets at the start of the next month, or when the cap is raised. The embedded UI renders it as a dedicated "limite atingido" state. |
 | `download.forbidden` | 403 | Taking results out in a file is turned off: for a [group](access-groups.md#downloads) of the person, or in the [embed token or public link](embedding.md) of the visitor. |
 | `export.outdated` | 403 | What the person may read changed after the file was made. Ask for the file again. |
 | `export.too_many` | 429 | The person already has three files waiting or being made, or the public link or the token of the embed has ten. Wait for one, or delete it. |
+| `report.closed_full` | 422 | The organization has no more room for closed reports; `details.maxMegabytes` is how much it has. Delete some, or raise `MD_CLOSED_REPORTS_MAX_MB`. |
 | `export.no_pdf` | 422 | A PDF was asked for, and the server does not have Typst, the program that makes them, or for a dashboard the compiled code of the charts. The image has both. See [configuration](configuration.md#files-with-all-the-rows-of-a-table). |
 | `export.too_large` | - | The `error` of a PDF that would have too many pages or bytes, or take too long. Use filters, or ask for the tables in another format. |
 | `connector.unknown` | 422 | There is no service with this name. |
@@ -128,6 +131,20 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `datasource.unreachable` | 502 | mad-dash could not reach the data source: connection refused, DNS failure, or SSH tunnel down. |
 | `ai.embed_unavailable` | 503 | The embedded assistant is enabled but cannot answer: the organization has no LLM key configured (embedded assistants spend the ORGANIZATION's key, never the viewer's), or the provider call failed. Deliberately undifferentiated — the viewer is the host's customer and must not learn anything about the host's AI configuration. |
 | `service.not_ready` | 503 | Returned by `GET /api/v1/ready` when a required dependency (the app database, the cache store or the queue connection) is unavailable. Load balancers and Kubernetes readiness probes should take the instance out of rotation; `/api/v1/health` stays 200 because the process itself is alive. The per-check breakdown appears in `details.checks` only for loopback callers or a request carrying `MD_PROBE_TOKEN`. |
+| `lake.off` | 503 | The installation has no [lake](lake.md): `MD_LAKE_SOCKET` is empty. |
+| `lake.invalid` | 422 | A table cannot be copied as it was asked. `details.field` says what to change. |
+| `lake.running` | 409 | The table is being copied, or the copy is past the moment when that could be done to it. |
+| `lake.no_source` | — | In a copy: its data source is in the trash, or got rules for its rows. |
+| `lake.source_changed` | — | In a copy: the table, its key or its date of change is not in the database any more. |
+| `lake.no_key` | — | In a copy: the table has more than a million rows and no key to read it in parts. |
+| `lake.too_many_rows` | — | In a copy: more rows than `MD_LAKE_MAX_ROWS`. |
+| `lake.too_long` | — | In a copy: it read for longer than `MD_LAKE_MAX_MINUTES`. Copy only what changed. |
+| `lake.no_space` | — | In a copy: the organization has `MD_LAKE_MAX_GB` in the lake. |
+| `lake.out_of_order` | — | In a copy: the database gave rows that are not after the last ones, because it does not order the key of the table as it compares it. |
+| `lake.types_changed` | — | In a copy: the type of a column changed to one that does not fit in what was published. Copy the whole table again. |
+| `lake.engine_off` | — | In a copy: the program that keeps the lake does not answer. |
+| `lake.engine_memory` | — | In a copy: the program needed more memory or temporary disk than it may use. |
+| `lake.engine_failed` | — | In a copy: the program could not publish it. Its log says why. |
 | `query.timeout` | 504 | The query exceeded the configured statement timeout (`MD_STATEMENT_TIMEOUT_MS`). |
 
 The codes are in `backend/api/codes.go`, and a test fails when one of them is not here.

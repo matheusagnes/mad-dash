@@ -108,6 +108,9 @@ func (w *writer) answer(question Question) (*Query, selection, []sorting, error)
 	if question.HasSteps() || question.IsWritten() {
 		return refused(errors.New("sqlgen: the steps of the question are still to be taken"))
 	}
+	if question.Records != nil {
+		return w.records(question)
+	}
 	if len(question.Dimensions) == 0 && len(question.Metrics) == 0 {
 		return refused(failure.New(failure.Invalid, "Query must have at least one dimension or metric.", nil))
 	}
@@ -177,14 +180,9 @@ func (w *writer) answer(question Question) (*Query, selection, []sorting, error)
 	if len(question.Any) > 0 {
 		var either []fragment
 		for _, filters := range question.Any {
-			var all []fragment
-			for _, filter := range m.Conditions(filters) {
-				where, err := w.where(filter)
-				if err != nil {
-					return refused(err)
-				}
-				all = append(all, where.fragment)
-				used.reads(where.tables...)
+			all, err := w.conditions(filters, &used)
+			if err != nil {
+				return refused(err)
 			}
 			either = append(either, format("({0})", joinAll(all, " and ")))
 		}
@@ -206,6 +204,13 @@ func (w *writer) answer(question Question) (*Query, selection, []sorting, error)
 			query.Columns = append(query.Columns, m.number(name, fmt.Sprintf("m%d", i)))
 		}
 		order, err := w.orders(question)
+		if rows.others != nil {
+			whole := selection{from: format("({0}) as {1}", w.rows(rows), raw(w.quote(derivedAlias)))}
+			for _, column := range query.Columns {
+				whole.columns = append(whole.columns, raw(w.quote(w.mark+column.Key)))
+			}
+			rows = whole
+		}
 
 		return query, rows, order, err
 	}
@@ -306,7 +311,7 @@ func (w *writer) grouped(p plan, query *Query, wheres, dims []fragment, by []str
 	// A database only accepts "group by a || ?" for a selected "a || ?" when it knows both
 	// values to be the same, and it does not. Grouping by a column of a subquery works.
 	spread := slices.ContainsFunc(at.measures, func(measure *measure) bool { return measure.spread != "" })
-	if len(windows.columns) == 0 && !spread && !slices.ContainsFunc(dims, func(dim fragment) bool { return len(dim.args) > 0 }) {
+	if len(windows.columns) == 0 && !spread && rows.others == nil && !slices.ContainsFunc(dims, func(dim fragment) bool { return len(dim.args) > 0 }) {
 		at.aggregated = (*measure).direct
 
 		return rows, dims, nil
@@ -394,7 +399,7 @@ func newWriter(m *Model, engine string, options Options) (*writer, error) {
 		return nil, forbidden("A table row scope requires a table-based model.", "row_scope_sql_base")
 	}
 
-	return &writer{options: options, dialect: d, model: m, resolved: map[string]operand{}}, nil
+	return &writer{options: options, dialect: d, model: m, resolved: map[string]operand{}, numbers: map[string]bool{}, used: map[string]map[string]bool{}}, nil
 }
 
 // read starts a SELECT with the tables of a plan, and notes them in the query.
@@ -402,17 +407,50 @@ func (w *writer) read(p plan, query *Query) (selection, error) {
 	var rows selection
 	var err error
 	query.Joined = nil
+	missing := w.model.missing()
+	if missing != "" {
+		w.numbers[w.model.primary] = true // it tells the rows that are only on the other side
+	}
+	on := map[string]fragment{} // before any table, which has to have the columns that they read
+	for _, table := range p.joined {
+		if read := w.model.parents[table].answer; read != nil {
+			if on[table], err = w.matches(table, read); err != nil {
+				return rows, err
+			}
+		}
+	}
 	if rows.from, err = w.from(query); err != nil {
 		return rows, err
 	}
 	for _, table := range p.joined {
 		edge := w.model.parents[table]
-		join, err := w.join(edge.join, table, w.options.Rows)
+		how := *edge.join
+		var join fragment
+		if edge.answer != nil {
+			from, err := w.reads(table, edge.answer, query)
+			if err != nil {
+				return rows, err
+			}
+			from = format("{0} on {1}", w.numbered(from, table), on[table])
+			kind := edge.join.Type
+			if table == missing && kind == model.FullJoin && w.noFullJoin {
+				rows.others = &others{
+					len(rows.joins), format("right join {0}", from), raw(w.quote(w.model.primary, rowMark) + " is null"),
+				}
+				kind = model.LeftJoin
+			}
+			join = format(string(kind)+" join {0}", from)
+		} else {
+			if slices.Contains(w.outer, table) {
+				how.Type = model.LeftJoin
+			}
+			join, err = w.join(&how, table, w.options.Rows)
+		}
 		if err != nil {
 			return rows, err
 		}
 		rows.joins = append(rows.joins, join)
-		query.Joined = append(query.Joined, Joined{table, edge.join.Type == model.InnerJoin, edge.many})
+		query.Joined = append(query.Joined, Joined{table, how.Type == model.InnerJoin, edge.many})
 	}
 
 	return rows, nil
@@ -435,7 +473,7 @@ func (w *writer) derive(rows selection, dims []fragment, measures []*measure, wi
 	}
 	rows.columns = append(rows.columns, windows...)
 
-	outer := selection{from: format("({0}) as {1}", w.selection(rows), raw(w.quote(derivedAlias)))}
+	outer := selection{from: format("({0}) as {1}", w.rows(rows), raw(w.quote(derivedAlias)))}
 
 	return outer, func(measure *measure) fragment { return measure.aggregate(w.one(measure, places[measure])) }
 }
@@ -538,10 +576,14 @@ func (w *writer) from(query *Query) (fragment, error) {
 	if err != nil {
 		return fragment{}, err
 	}
-	sql, args, err := Bind(sql, w.name, w.options.Params, w.options)
+	params := w.options.Params
+	if w.model.params != nil {
+		params = w.model.params
+	}
+	sql, args, err := Bind(sql, w.name, params, w.options)
 
 	// The line break ends a comment on the last line of the SELECT.
-	return format("({0}\n) as {1}", fragment{sql, args}, raw(w.quote(baseAlias))), err
+	return w.numbered(format("({0}\n)", fragment{sql, args}), baseAlias), err
 }
 
 func (w *writer) table(table *model.Table, rows *RowScope) (fragment, error) {
@@ -555,7 +597,7 @@ func (w *writer) table(table *model.Table, rows *RowScope) (fragment, error) {
 		from = format("({0})", w.selection(visible))
 	}
 
-	return format("{0} as {1}", from, raw(w.quote(table.Alias))), nil
+	return w.numbered(from, table.Alias), nil
 }
 
 func (w *writer) join(join *model.Join, table string, rows *RowScope) (fragment, error) {

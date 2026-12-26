@@ -2,14 +2,15 @@ import { ReaderInfo } from '@/shared/layout/ReaderInfo';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { FileSpreadsheet, RefreshCw } from 'lucide-react';
+import { Compass, FileSpreadsheet, RefreshCw } from 'lucide-react';
 import { useSessionStore } from '@/features/auth/session-store';
 import { useMayDownload } from '@/features/downloads/api';
 import { ExportModal } from '@/features/exports/components/ExportModal';
 import { useCurrentRole } from '@/features/organizations/queries';
 import { useReadableWidget } from '@/features/dashboards/lib/reader';
 import { stableParamsKey } from '@/features/dashboards/lib/params';
-import { BlockRenderer } from '@/shared/blocks/BlockRenderer';
+import { PointedBlock } from '@/shared/points/PointedBlock';
+import { PointPath } from '@/shared/points/PointPath';
 import { blockToRows } from '@/shared/blocks/blockToRows';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
@@ -77,6 +78,14 @@ function AnalysisReader({ widget }: { widget: Widget }) {
               {t('exports:open')}
             </Button>
           )}
+          {widget.kind === 'model' && !widget.dashboard && (
+            <Button asChild variant="outline">
+              <Link to={`/explore?question=${widget.ulid}`}>
+                <Compass aria-hidden className="h-4 w-4" />
+                {t('explore:fromQuestion.action')}
+              </Link>
+            </Button>
+          )}
           {role !== null &&
             role !== 'viewer' &&
             !widget.withheld &&
@@ -142,7 +151,15 @@ function AnalysisReader({ widget }: { widget: Widget }) {
             aria-label={t('tabs.viz')}
             className="cell-block md-blocks min-h-80 overflow-hidden rounded-xl border bg-card p-4"
           >
-            <BlockRenderer block={query.data.block} table={table} />
+            <PointPath reading={table.reading} onRead={table.onRead} />
+            <PointedBlock
+              block={query.data.block}
+              meta={query.data.meta}
+              table={table}
+              drill={null}
+              filters={[]}
+              onFilter={() => {}}
+            />
           </section>
           {rows && (
             <details className="rounded-xl border bg-card p-4">

@@ -20,6 +20,7 @@ import (
 	"app/notify"
 	"app/services"
 	"app/tenant"
+	"app/webhooks"
 )
 
 // DueAlerts are the ones to look at now, of every organization.
@@ -156,6 +157,13 @@ func check(ctx context.Context, t *try[models.WidgetAlert], alert *models.Widget
 		return nil, err
 	}
 	values := db.Values{"last_value": storable(reading.Value), "last_value_scope_hash": owner.key}
+	if goal := reading.Goal; goal != nil {
+		last := ""
+		if alert.LastState != nil && alert.LastValueScopeHash != nil && *alert.LastValueScopeHash == owner.key {
+			last = *alert.LastState
+		}
+		met, values["last_state"] = goal.Tells(last), goal.Key()
+	}
 	if !met {
 		t.state.Status = "quiet"
 
@@ -185,8 +193,11 @@ func check(ctx context.Context, t *try[models.WidgetAlert], alert *models.Widget
 	t.sent(counts, stopped, false)
 	if counts.Accepted == 0 && counts.Failed > 0 {
 		// Nobody knows yet, so it does not rest.
-		return db.Values{"last_triggered_at": alert.LastTriggeredAt}, nil
+		return db.Values{"last_triggered_at": alert.LastTriggeredAt, "last_state": alert.LastState}, nil
 	}
+	webhooks.Emit(ctx, webhooks.AlertTriggered, webhooks.Subject{
+		Kind: "widget", ULID: card.Widget.ULID, Name: card.Name, URL: webhooks.Page(ctx, "/widgets/"+card.Widget.ULID),
+	}, map[string]any{"alert": alert.ULID})
 
 	return nil, nil
 }

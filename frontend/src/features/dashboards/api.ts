@@ -2,7 +2,7 @@
 // (publish/versions arrive in M3). The widget LIBRARY + RENDER calls also
 // live here for now: dashboards are their only consumer until the widget
 // builder feature lands and takes authoring over.
-import type { ColumnSummary, Reading } from '@/shared/table/reading';
+import { type ColumnSummary, type Reading, written } from '@/shared/table/reading';
 import { api, http, ApiError } from '@/lib/http';
 import {
   type Asked,
@@ -81,7 +81,7 @@ export function asked(
     dash: dashUlid,
     mode,
     filters: Object.keys(filters).length > 0 ? JSON.stringify(filters) : undefined,
-    reading: JSON.stringify(reading),
+    reading: written(reading),
   };
 }
 
@@ -226,9 +226,11 @@ export const dashboardsApi = {
 
   revokeEmbedToken: (jti: string) => api.delete<null>(`/api/v1/embed-tokens/${jti}`),
 
-  /** Org widget library (AddWidgetModal). Paginated upstream; one page is
-   *  plenty for the M1 picker. */
-  widgets: async (params: { search?: string; kind?: string } = {}): Promise<WidgetSummary[]> => {
+  /** Org widget library (AddWidgetModal), or with `dashboard` the widgets that are only for it.
+   *  Paginated upstream; one page is plenty for the M1 picker. */
+  widgets: async (
+    params: { search?: string; kind?: string; dashboard?: string } = {},
+  ): Promise<WidgetSummary[]> => {
     const envelope = await http<WidgetSummary[]>(
       `/api/v1/widgets${query({ ...params, perPage: 100 })}`,
       { method: 'GET' },
@@ -257,7 +259,10 @@ export const dashboardsApi = {
     filters: Record<string, string> = {},
     reading: Reading = {},
   ): Promise<WidgetRenderResult> => {
-    const qs = query(asked(params, dashUlid, mode, filters, reading));
+    const qs = query({
+      ...asked(params, dashUlid, mode, filters, reading),
+      points: mode === 'draft' ? undefined : 1,
+    });
     const envelope = await http<Omit<WidgetRenderResult, 'block' | 'meta'> & { block: unknown }>(
       `/api/v1/widgets/${widgetUlid}/render${qs}`,
       { method: 'GET' },
@@ -273,6 +278,12 @@ export const dashboardsApi = {
       meta: (envelope.meta ?? {}) as WidgetRenderMeta,
     };
   },
+
+  /** What a card asks, with the filters and the clicks of who reads it. */
+  question: ({ widget, params, dashUlid, mode, filters = {}, reading = {} }: AskedWidget) =>
+    api.get<{ datasetUlid: string; kind: 'model' | 'pivot'; spec: unknown }>(
+      `/api/v1/widgets/${widget}/question${query(asked(params, dashUlid, mode, filters, reading))}`,
+    ),
 
   /** One column of a table, summed up over all the rows that this person reads. */
   summarize: async (

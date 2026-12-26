@@ -141,11 +141,11 @@ export function DataAccessInventoryPanel() {
                 </Button>
               </div>
               <p className="text-sm text-muted-foreground">
-                {t('dataAccess.summary', {
-                  models: source.models.length,
-                  analyses: source.analyses.length,
-                  publications: source.publications.length,
-                })}
+                {[
+                  t('dataAccess.summary.models', { count: source.models.length }),
+                  t('dataAccess.summary.analyses', { count: source.analyses.length }),
+                  t('dataAccess.summary.publications', { count: source.publications.length }),
+                ].join(' · ')}
               </p>
               <details className="rounded-md border p-3">
                 <summary className="cursor-pointer text-sm font-medium">
@@ -225,11 +225,13 @@ export function DataAccessInventoryPanel() {
                           {' · '}
                           {t(pub.current ? 'dataAccess.current' : 'dataAccess.pinned')}
                           <p className="mt-1 text-xs text-muted-foreground">
-                            {t('dataAccess.destinations', {
-                              links: pub.publicLinks,
-                              embeds: pub.embedTokens,
-                              subscriptions: pub.subscriptions,
-                            })}
+                            {[
+                              t('dataAccess.destinations.links', { count: pub.publicLinks }),
+                              t('dataAccess.destinations.embeds', { count: pub.embedTokens }),
+                              t('dataAccess.destinations.subscriptions', {
+                                count: pub.subscriptions,
+                              }),
+                            ].join(' · ')}
                           </p>
                           {pub.tables.length > 0 && (
                             <p className="text-xs text-muted-foreground">

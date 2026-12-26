@@ -3,7 +3,7 @@
 // absent — a saved widget must never crash the edit page.
 import { describe, expect, it } from 'vitest';
 import type { ModelWidgetSpec } from '../types';
-import { hydrateModelDraft } from './model-spec';
+import { hydrateModelDraft, modelDraftSpec } from './model-spec';
 import { hydratePivotDraft } from './pivot-spec';
 import type { PivotWidgetSpec } from '../types';
 
@@ -41,6 +41,24 @@ describe('hydrateModelDraft — sparse specs', () => {
     expect(draft.params).toEqual([]);
     // display falls back to a renderable default instead of crashing
     expect(typeof draft.display.type).toBe('string');
+  });
+
+  it('keeps the groups of a report that the last step answers with', () => {
+    const steps = [{ dimensions: [{ field: 'country' }, { field: 'plan' }], metrics: ['best'] }];
+    const draft = hydrateModelDraft(
+      {
+        query: { dimensions: [{ field: 'day' }], metrics: ['revenue'], steps },
+        display: {
+          type: 'table',
+          style: {},
+          report: { groups: [{ col: 'country' }, { col: 'day' }] },
+        },
+      } as unknown as ModelWidgetSpec,
+      'ds-ulid',
+    );
+    const { query, display } = modelDraftSpec(draft.model, draft.display, draft.limit);
+    expect(query.steps).toEqual(steps);
+    expect(display.report?.groups).toEqual([{ col: 'country' }]);
   });
 });
 

@@ -1,5 +1,5 @@
 import { formatNumber, getBlockLocale } from './format';
-import type { Notice, Tone } from './types';
+import type { GoalKind, GoalState, Notice, Tone } from './types';
 
 // The words that the blocks themselves say. They cannot use the translations of the studio:
 // the embed and the public page draw the same blocks.
@@ -8,12 +8,31 @@ const pt = {
   goal: 'Meta',
   reached: 'da meta',
   goalPeriod: (from: string, to: string) => `Período da meta: ${from} a ${to}`,
-  goalProgress: (value: string, target: string, percent: string) =>
-    `${value} de ${target} · ${percent} da meta`,
+  goalProgress: (value: string, target: string, percent: string, kind: GoalKind) =>
+    `${value} de ${target} · ${percent} ${{ reach: 'da meta', limit: 'do limite', minimum: 'do mínimo' }[kind]}`,
+  goalExpected: (value: string) => `esperado até hoje: ${value}`,
+  goalProjection: (value: string) => `neste ritmo: ${value} no fim`,
+  goalStates: {
+    not_started: 'Ainda não começou',
+    reached: 'Meta atingida',
+    on_pace: 'No ritmo',
+    behind: 'Abaixo do ritmo',
+    missed: 'Meta não atingida',
+    within: 'Dentro do limite',
+    at_risk: 'Vai passar do limite',
+    exceeded: 'Passou do limite',
+    above: 'No mínimo ou acima',
+    below: 'Abaixo do mínimo',
+  } as Record<GoalState, string>,
   trend: 'Tendência',
   trendOf: (name: string) => `Tendência de ${name}`,
   total: 'Total',
   noData: 'Sem dados',
+  mapLoading: 'Carregando o mapa…',
+  mapFailed: 'Não foi possível carregar o mapa.',
+  retry: 'Tentar novamente',
+  offMap: 'Ainda sem lugar no desenho:',
+  largest: 'Maiores:',
   moreRows: (n: number | null) =>
     n === null
       ? 'Há mais linhas, que não couberam aqui'
@@ -43,6 +62,14 @@ const pt = {
       n === 1
         ? '1 linha repete um estado e ficou fora'
         : `${n} linhas repetem um estado e ficaram fora`,
+    unknown_city: (n: number) =>
+      n === 1
+        ? '1 linha não é um município deste estado e ficou fora'
+        : `${n} linhas não são municípios deste estado e ficaram fora`,
+    repeated_city: (n: number) =>
+      n === 1
+        ? '1 linha repete um município e ficou fora'
+        : `${n} linhas repetem um município e ficaram fora`,
     no_number: (n: number) =>
       n === 1
         ? '1 linha está sem número e ficou fora'
@@ -65,6 +92,8 @@ const pt = {
       n === 1
         ? '1 série menor ficou fora: o gráfico mostra as 50 maiores'
         : `${n} séries menores ficaram fora: o gráfico mostra as 50 maiores`,
+    no_goal: () =>
+      'Uma meta deste cartão não vale para o que está na tela, ou não tem valor neste período',
     other_period: () =>
       'Metas e limites escritos para outro período não valem neste agrupamento e ficaram fora',
     cut_before: () =>
@@ -78,11 +107,31 @@ const en: Texts = {
   goal: 'Goal',
   reached: 'of the goal',
   goalPeriod: (from, to) => `Goal period: ${from} to ${to}`,
-  goalProgress: (value, target, percent) => `${value} of ${target} · ${percent} of goal`,
+  goalProgress: (value, target, percent, kind) =>
+    `${value} of ${target} · ${percent} of ${{ reach: 'goal', limit: 'limit', minimum: 'minimum' }[kind]}`,
+  goalExpected: (value) => `expected by now: ${value}`,
+  goalProjection: (value) => `at this pace: ${value} in the end`,
+  goalStates: {
+    not_started: 'Not started yet',
+    reached: 'Goal reached',
+    on_pace: 'On pace',
+    behind: 'Behind the pace',
+    missed: 'Goal missed',
+    within: 'Within the limit',
+    at_risk: 'About to pass the limit',
+    exceeded: 'Over the limit',
+    above: 'At or above the minimum',
+    below: 'Below the minimum',
+  },
   trend: 'Trend',
   trendOf: (name) => `Trend of ${name}`,
   total: 'Total',
   noData: 'No data',
+  mapLoading: 'Loading the map…',
+  mapFailed: 'The map could not be loaded.',
+  retry: 'Try again',
+  offMap: 'Not in the drawing yet:',
+  largest: 'Largest:',
   moreRows: (n) =>
     n === null
       ? 'There are more rows, which did not fit here'
@@ -112,6 +161,14 @@ const en: Texts = {
       n === 1
         ? '1 row repeats a state and was left out'
         : `${n} rows repeat a state and were left out`,
+    unknown_city: (n) =>
+      n === 1
+        ? '1 row is not a municipality of this state and was left out'
+        : `${n} rows are not municipalities of this state and were left out`,
+    repeated_city: (n) =>
+      n === 1
+        ? '1 row repeats a municipality and was left out'
+        : `${n} rows repeat a municipality and were left out`,
     no_number: (n) =>
       n === 1
         ? '1 row has no number and was left out'
@@ -134,6 +191,8 @@ const en: Texts = {
       n === 1
         ? '1 smaller series was left out: the chart shows the 50 largest'
         : `${n} smaller series were left out: the chart shows the 50 largest`,
+    no_goal: () =>
+      'A goal of this card is not about what is on the screen, or has no value for this period',
     other_period: () =>
       'Goals and limits written for another period do not fit this one and are out',
     cut_before: () =>
@@ -145,11 +204,31 @@ const es: Texts = {
   goal: 'Meta',
   reached: 'de la meta',
   goalPeriod: (from, to) => `Período de la meta: ${from} a ${to}`,
-  goalProgress: (value, target, percent) => `${value} de ${target} · ${percent} de la meta`,
+  goalProgress: (value, target, percent, kind) =>
+    `${value} de ${target} · ${percent} ${{ reach: 'de la meta', limit: 'del límite', minimum: 'del mínimo' }[kind]}`,
+  goalExpected: (value) => `esperado hasta hoy: ${value}`,
+  goalProjection: (value) => `a este ritmo: ${value} al final`,
+  goalStates: {
+    not_started: 'Aún no empezó',
+    reached: 'Meta alcanzada',
+    on_pace: 'Al ritmo',
+    behind: 'Por debajo del ritmo',
+    missed: 'Meta no alcanzada',
+    within: 'Dentro del límite',
+    at_risk: 'Va a pasar el límite',
+    exceeded: 'Pasó el límite',
+    above: 'En el mínimo o por encima',
+    below: 'Por debajo del mínimo',
+  },
   trend: 'Tendencia',
   trendOf: (name) => `Tendencia de ${name}`,
   total: 'Total',
   noData: 'Sin datos',
+  mapLoading: 'Cargando el mapa…',
+  mapFailed: 'No se pudo cargar el mapa.',
+  retry: 'Reintentar',
+  offMap: 'Aún sin lugar en el dibujo:',
+  largest: 'Mayores:',
   moreRows: (n) =>
     n === null
       ? 'Hay más filas, que no cupieron aquí'
@@ -179,6 +258,14 @@ const es: Texts = {
       n === 1
         ? '1 fila repite un estado y quedó fuera'
         : `${n} filas repiten un estado y quedaron fuera`,
+    unknown_city: (n) =>
+      n === 1
+        ? '1 fila no es un municipio de este estado y quedó fuera'
+        : `${n} filas no son municipios de este estado y quedaron fuera`,
+    repeated_city: (n) =>
+      n === 1
+        ? '1 fila repite un municipio y quedó fuera'
+        : `${n} filas repiten un municipio y quedaron fuera`,
     no_number: (n) =>
       n === 1
         ? '1 fila no tiene número y quedó fuera'
@@ -201,6 +288,8 @@ const es: Texts = {
       n === 1
         ? '1 serie menor quedó fuera: el gráfico muestra las 50 mayores'
         : `${n} series menores quedaron fuera: el gráfico muestra las 50 mayores`,
+    no_goal: () =>
+      'Una meta de esta tarjeta no vale para lo que está en pantalla, o no tiene valor en este período',
     other_period: () =>
       'Las metas y los límites escritos para otro período no valen en esta agrupación y quedaron fuera',
     cut_before: () =>

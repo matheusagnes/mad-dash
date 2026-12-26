@@ -59,9 +59,15 @@ type Delivery struct {
 	// Period is for Window: the rows with From <= Column < To. All that come have to be in it.
 	Period *Period `json:"period"`
 	Checks []Check `json:"checks"`
+	// Missing is for Keep: the run that gets the keys that the table does not have, so that
+	// whoever delivers can send their rows. They are texts, in MissingFile.
+	Missing string `json:"missing"`
 	// Anyway publishes what a check has held.
 	Anyway bool `json:"anyway"`
 }
+
+// MissingFile is in the folder of arrivals of the run that a delivery says.
+const MissingFile = "missing.json.gz"
 
 // Field is a column. A new one is added to the table, and is empty in the rows from before.
 type Field struct {
@@ -104,6 +110,7 @@ type Receipt struct {
 	Arrived  int64     `json:"arrived"` // in the files
 	Older    int64     `json:"older"`   // of those, how many had a newer one with the same key
 	Removed  int64     `json:"removed"`
+	Missing  int64     `json:"missing"` // keys that came and that the table does not have
 	Bytes    int64     `json:"bytes"`
 	Checks   []Checked `json:"checks"`
 }
@@ -233,6 +240,9 @@ func (d *Delivery) check() error {
 			return refuse("The delivery has no column %q.", name)
 		}
 	}
+	if d.Missing != "" && (d.Mode != Keep || !safeRun.MatchString(d.Missing) || d.Missing == d.Run) {
+		return refuse("The missing keys cannot go to %q.", d.Missing)
+	}
 	switch d.Mode {
 	case Replace, Append, Window:
 	case Update, Keep:
@@ -295,7 +305,7 @@ func (w *Writer) publish(ctx context.Context, d *Delivery) (*Receipt, error) {
 		return nil, err
 	}
 	defer tx.Rollback()
-	target := &target{tx: tx, Delivery: d, name: "lake.main." + identifier(d.Table), arrivals: w.lake.Arrivals(d.Run)}
+	target := &target{tx: tx, Delivery: d, name: "lake.main." + identifier(d.Table), lake: w.lake, arrivals: w.lake.Arrivals(d.Run)}
 	receipt, err := target.write(ctx)
 	if err != nil {
 		return nil, err
@@ -325,6 +335,7 @@ type target struct {
 	*Delivery
 	tx       *sql.Tx
 	name     string
+	lake     Lake
 	arrivals string
 }
 
@@ -354,6 +365,9 @@ func (t *target) write(ctx context.Context) (*Receipt, error) {
 		// No key at all is a table that could not be read, more often than one that is empty.
 		if receipt.Arrived == 0 {
 			return nil, refuse("The delivery has no keys.")
+		}
+		if receipt.Missing, err = t.missing(ctx); err != nil {
+			return nil, err
 		}
 		err = t.exec(ctx, "DELETE FROM "+t.name+" AS old WHERE NOT EXISTS (SELECT 1 FROM "+t.files()+" AS new WHERE "+t.sameKey()+")")
 	case t.Mode == Replace || len(before) == 0:
@@ -502,6 +516,25 @@ func (t *target) newest() string {
 
 	return `(SELECT new.* EXCLUDE (" came") FROM (SELECT *, row_number() OVER () AS " came" FROM ` + t.files() + ") AS new" +
 		" QUALIFY row_number() OVER (PARTITION BY " + identifiers("new.", t.Key) + " ORDER BY " + order + ") = 1)"
+}
+
+// missing leaves the keys that the table does not have. They are on the disk before the
+// transaction ends, so whoever reads the receipt finds them.
+func (t *target) missing(ctx context.Context) (int64, error) {
+	if t.Missing == "" {
+		return 0, nil
+	}
+	folder := t.lake.Arrivals(t.Missing)
+	if err := os.MkdirAll(folder, 0o700); err != nil {
+		return 0, err
+	}
+	keys := make([]string, len(t.Key))
+	for i, name := range t.Key {
+		keys[i] = "CAST(new." + identifier(name) + " AS VARCHAR) AS " + identifier(name)
+	}
+
+	return t.count(ctx, "COPY (SELECT "+strings.Join(keys, ", ")+" FROM "+t.files()+" AS new WHERE NOT EXISTS (SELECT 1 FROM "+t.name+" AS old WHERE "+t.sameKey()+
+		")) TO "+quoted(filepath.Join(folder, MissingFile))+" (FORMAT json, COMPRESSION gzip)")
 }
 
 // repeated is how many rows have a key that another one has too.

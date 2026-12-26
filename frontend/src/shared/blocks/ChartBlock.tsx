@@ -1,9 +1,8 @@
-import { formatCompact } from './format';
 import { EChart, type EChartClickParams } from './echarts/EChart';
 import type { EChartableBlock } from './echarts/options';
+import { goalLines } from './period-goal';
 import { scaleOf } from './scale';
 import { ScaleLegend } from './ScaleLegend';
-import { blockTexts } from './texts';
 
 // All charts render via ECharts (rich tooltip, legends, animation, live dark mode).
 export function ChartBlock({
@@ -23,13 +22,11 @@ export function ChartBlock({
       </div>
       {block.type === 'gauge' && block.goal && (
         <p className="block-goal-context">
-          {blockTexts().goalPeriod(block.goal.from, block.goal.to)}
-          <br />
-          {blockTexts().goalProgress(
-            formatCompact(block.value, block.format),
-            formatCompact(block.goal.target, block.format),
-            formatCompact(block.value / block.goal.target, { kind: 'percent', decimals: 1 }),
-          )}
+          {goalLines(block).map(({ text, tone }) => (
+            <span key={text} className={tone && `tone-${tone}`}>
+              {text}
+            </span>
+          ))}
         </p>
       )}
       <EChart block={block} onDataClick={onDataClick} />

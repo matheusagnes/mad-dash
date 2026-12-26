@@ -19,6 +19,7 @@ import (
 
 	"app/engine/block"
 	"app/engine/font"
+	"app/engine/places"
 )
 
 var (
@@ -45,13 +46,38 @@ type Painter struct {
 	idle    chan *engine
 }
 
+// Dress is how an organization wants its charts. Without anything it is as the product.
+type Dress struct {
+	Font    *font.Font
+	Palette []string // the first colors, from --c-1 on
+}
+
+func (d *Dress) letters() *font.Font {
+	if d.Font == nil {
+		return font.Inter()
+	}
+
+	return d.Font
+}
+
+func (d *Dress) theme() map[string]string {
+	theme := map[string]string{"--font-sans": d.letters().CSS()}
+	for i, color := range d.Palette {
+		// It goes into the drawing as it is.
+		if hex.MatchString(color) {
+			theme[fmt.Sprintf("--c-%d", i+1)] = color
+		}
+	}
+
+	return theme
+}
+
 // Look is how a card is drawn.
 type Look struct {
 	Width  int
 	Height int // 0 is what the studio gives to a chart
 	Locale string
-	// Palette are the colors of the organization, and may be empty.
-	Palette []string
+	Dress
 	// Style is the one of its place in a dashboard, as the studio reads it.
 	Style any
 	// Cells are the most that its table may have, and Rest how many rows its table has that are
@@ -74,6 +100,10 @@ type Asking struct {
 	Filters any            `json:"filters"`
 	Values  map[string]any `json:"values"` // by the key of the filter
 	Texts   []Text         `json:"texts"`
+	// Conditions are the ones that somebody chose in a table: a list of label, type, op and value.
+	Conditions any `json:"conditions,omitzero"`
+	// Dress has the color of a callout.
+	Dress `json:"-"`
 }
 
 type Text struct {
@@ -103,6 +133,7 @@ type Paragraphs struct {
 
 type engine struct {
 	vm          *goja.Runtime
+	font        *font.Font // of who asks now
 	card, words goja.Callable
 }
 
@@ -130,10 +161,11 @@ func (p *Painter) start() (*engine, error) {
 		return nil, fmt.Errorf("chart: %w", err)
 	}
 	vm := goja.New()
+	e := &engine{vm: vm, font: font.Inter()}
 	// The drawing ends when it returns: nothing waits for a clock.
 	noop := func(goja.FunctionCall) goja.Value { return vm.ToValue(0) }
 	err = errors.Join(
-		vm.Set("textWidth", font.WidthCSS), vm.Set("utf8", func(text string) goja.Value { return vm.ToValue(vm.NewArrayBuffer([]byte(text))) }),
+		vm.Set("textWidth", func(text, css string) float64 { return e.font.WidthCSS(text, css) }), vm.Set("utf8", func(text string) goja.Value { return vm.ToValue(vm.NewArrayBuffer([]byte(text))) }),
 		vm.Set("setTimeout", noop), vm.Set("clearTimeout", noop),
 	)
 	if err != nil {
@@ -145,32 +177,33 @@ func (p *Painter) start() (*engine, error) {
 	if _, err := vm.RunProgram(program); err != nil {
 		return nil, fmt.Errorf("chart: %w", err)
 	}
-	card, isCard := goja.AssertFunction(vm.Get("drawCard"))
-	words, isWords := goja.AssertFunction(vm.Get("boardWords"))
+	var isCard, isWords bool
+	e.card, isCard = goja.AssertFunction(vm.Get("drawCard"))
+	e.words, isWords = goja.AssertFunction(vm.Get("boardWords"))
 	if !isCard || !isWords {
 		return nil, errors.New("chart: the script is of another version")
 	}
 
-	return &engine{vm, card, words}, nil
+	return e, nil
 }
 
 // Card waits for its turn. A chart that is too large is ErrTooLarge, and does not disturb
 // the others.
 func (p *Painter) Card(ctx context.Context, b block.Block, look Look) (*Drawn, error) {
-	theme := map[string]string{"--font-sans": font.Family}
-	for i, color := range look.Palette {
-		// It goes into the drawing as it is.
-		if hex.MatchString(color) {
-			theme[fmt.Sprintf("--c-%d", i+1)] = color
-		}
-	}
 	var drawn struct {
 		Drawn
 		Refused string `json:"refused"`
 	}
-	err := p.ask(ctx, func(e *engine) goja.Callable { return e.card }, map[string]any{
-		"block": b, "style": look.Style, "width": look.Width, "height": look.Height, "locale": look.Locale, "theme": theme,
+	var outlines jsontext.Value
+	if drawing, ok := b.(*block.BrazilMap); ok {
+		if region := places.Of(drawing.Region); region != nil {
+			outlines = region.File
+		}
+	}
+	err := p.ask(ctx, look.letters(), func(e *engine) goja.Callable { return e.card }, map[string]any{
+		"block": b, "style": look.Style, "width": look.Width, "height": look.Height, "locale": look.Locale, "theme": look.theme(),
 		"maxPoints": p.limits.Points, "room": map[string]int{"cells": look.Cells, "rest": look.Rest},
+		"outlines": outlines,
 	}, &drawn)
 	if err == nil && drawn.Refused != "" {
 		err = ErrTooLarge
@@ -186,10 +219,13 @@ func (p *Painter) Card(ctx context.Context, b block.Block, look Look) (*Drawn, e
 func (p *Painter) Words(ctx context.Context, asking Asking) (*Words, error) {
 	words := &Words{}
 
-	return words, p.ask(ctx, func(e *engine) goja.Callable { return e.words }, asking, words)
+	return words, p.ask(ctx, asking.letters(), func(e *engine) goja.Callable { return e.words }, struct {
+		Asking
+		Theme map[string]string `json:"theme"`
+	}{asking, asking.theme()}, words)
 }
 
-func (p *Painter) ask(ctx context.Context, which func(*engine) goja.Callable, question, answer any) error {
+func (p *Painter) ask(ctx context.Context, letters *font.Font, which func(*engine) goja.Callable, question, answer any) error {
 	asked, err := json.Marshal(question)
 	if err != nil {
 		return fmt.Errorf("chart: %w", err)
@@ -208,6 +244,7 @@ func (p *Painter) ask(ctx context.Context, which func(*engine) goja.Callable, qu
 			return err
 		}
 	}
+	e.font = letters
 	said, err := e.run(ctx, which(e), string(asked), p.limits.Time)
 	if err != nil {
 		return err // the engine stopped halfway, and nobody uses it again

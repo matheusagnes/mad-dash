@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useMcpToolCatalog } from '@/features/mcp/queries';
 import { useApiKeys } from '@/features/api-keys/api';
 import { useCurrentRole, useOrganizationMembers } from '@/features/organizations/queries';
 import { ApiError } from '@/lib/http';
@@ -82,6 +83,10 @@ export function GroupsPanel() {
                   <p className="text-sm text-muted-foreground">
                     {t('access.groups.memberCount', { count: group.members.length })}
                     {group.downloads === false && ` · ${t('access.groups.noDownloads')}`}
+                    {typeof group.assistantMonthly === 'number' &&
+                      ` · ${t('access.groups.questionsEach', { count: group.assistantMonthly })}`}
+                    {group.agentTools &&
+                      ` · ${t('access.groups.toolsAllowed', { count: group.agentTools.length })}`}
                   </p>
                 </div>
                 <div className="flex gap-2">
@@ -171,6 +176,8 @@ function GroupEditor({ group, onClose }: { group?: AccessGroup; onClose: () => v
   const [name, setName] = useState(group?.name ?? '');
   const [description, setDescription] = useState(group?.description ?? '');
   const [downloads, setDownloads] = useState(group?.downloads !== false);
+  const [questions, setQuestions] = useState(String(group?.assistantMonthly ?? ''));
+  const [tools, setTools] = useState(group?.agentTools ?? null);
   const [selected, setSelected] = useState(group?.members.map((member) => member.ulid) ?? []);
   const [search, setSearch] = useState('');
   const candidates = [
@@ -206,6 +213,8 @@ function GroupEditor({ group, onClose }: { group?: AccessGroup; onClose: () => v
                   name: name.trim(),
                   description: description.trim() || null,
                   downloads,
+                  assistantMonthly: questions === '' ? null : Number(questions),
+                  agentTools: tools,
                   userIds: selected,
                 },
               },
@@ -251,6 +260,24 @@ function GroupEditor({ group, onClose }: { group?: AccessGroup; onClose: () => v
               onCheckedChange={setDownloads}
             />
           </div>
+          <div className="flex flex-col gap-1 text-sm">
+            <label htmlFor="group-questions">{t('access.groups.questions')}</label>
+            <Input
+              id="group-questions"
+              type="number"
+              min={0}
+              max={1_000_000}
+              step={1}
+              inputMode="numeric"
+              aria-describedby="group-questions-hint"
+              value={questions}
+              onChange={(e) => setQuestions(e.target.value)}
+            />
+            <p id="group-questions-hint" className="text-muted-foreground">
+              {t('access.groups.questionsHint')}
+            </p>
+          </div>
+          <GroupTools value={tools} onChange={setTools} />
           <fieldset className="flex min-w-0 flex-col gap-2">
             <legend className="mb-2 text-sm font-medium">
               {t('access.groups.selected', { count: selected.length })}
@@ -320,5 +347,67 @@ function GroupEditor({ group, onClose }: { group?: AccessGroup; onClose: () => v
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** What the programs of the people of the group may do through MCP. */
+function GroupTools({
+  value,
+  onChange,
+}: {
+  value: string[] | null;
+  onChange: (tools: string[] | null) => void;
+}) {
+  const { t } = useTranslation('common');
+  const catalog = useMcpToolCatalog(value !== null);
+  return (
+    <div className="flex flex-col gap-3 rounded-md border p-3">
+      <div className="flex items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <label htmlFor="group-tools" className="text-sm font-medium">
+            {t('access.groups.tools')}
+          </label>
+          <p id="group-tools-hint" className="text-sm text-muted-foreground">
+            {t('access.groups.toolsHint')}
+          </p>
+        </div>
+        <Switch
+          id="group-tools"
+          aria-describedby="group-tools-hint"
+          checked={value !== null}
+          onCheckedChange={(on) => onChange(on ? [] : null)}
+        />
+      </div>
+      {value !== null && catalog.isPending && <Skeleton className="h-24 w-full" />}
+      {value !== null && catalog.isError && (
+        <p role="alert" className="text-sm">
+          {t('access.loadFailed')}
+        </p>
+      )}
+      {value !== null && catalog.data && (
+        <ul className="max-h-56 overflow-y-auto rounded-md border p-2">
+          {catalog.data.tools.map((tool) => (
+            <li key={tool.name}>
+              <label className="flex cursor-pointer items-center gap-2 py-1 text-xs">
+                <Checkbox
+                  checked={value.includes(tool.name)}
+                  onCheckedChange={(checked) =>
+                    onChange(
+                      checked === true
+                        ? [...value, tool.name]
+                        : value.filter((name) => name !== tool.name),
+                    )
+                  }
+                />
+                <span className="min-w-0 break-all font-mono">{tool.name}</span>
+                <span className="text-muted-foreground">
+                  {t(`settings:mcp.scopes.${tool.scope}.short`)}
+                </span>
+              </label>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }

@@ -89,7 +89,9 @@ func (o Owner) open(ctx context.Context, ulid string, data input.Data) (*seen, e
 		if err != nil {
 			return nil, err
 		}
-		request.Access, board.mayNot = outside.Of(ctx).Access(board.Document), func(*boards.Card) error { return nil }
+		visit := outside.Of(ctx)
+		board.Theme, board.Embedded = visit.ThemeID, visit.Channel == models.EmbedChannel
+		request.Access, board.mayNot = visit.Access(board.Document), func(*boards.Card) error { return nil }
 		if err := board.tellVisitor(request.Access); err != nil {
 			return nil, err
 		}

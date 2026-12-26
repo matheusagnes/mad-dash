@@ -15,6 +15,8 @@ import (
 var open = []string{
 	// Whoever watches the installation. The metrics have a token or a network of their own.
 	"GET /api/v1/health", "GET /api/v1/ready", "GET /api/v1/metrics", "GET /api/v1/metrics/processes",
+	// How to use the API, which the repository has too.
+	"GET /api/v1/openapi.json",
 	"POST /api/v1/auth/password/forgot", "POST /api/v1/auth/password/reset",
 	"POST /api/v1/auth/login", "POST /api/v1/auth/login/code", "POST /api/v1/auth/register", "GET /api/v1/auth/sso-config",
 	"GET /api/v1/auth/oidc/redirect", "GET /api/v1/auth/oidc/callback",
@@ -84,8 +86,8 @@ func TestTheRoutesOfTheDemonstration(t *testing.T) {
 	client, _, _ := demonstration(t)
 	visited := strings.Fields(`
 		auth/me organizations/current organizations/current/themes organizations/timezones onboarding search
-		collections collections/{ulid} timelines timelines/{ulid} timelines/events snippets snippets/{ulid} glossary
-		widgets widgets/{ulid} widgets/{ulid}/render widgets/{ulid}/summary
+		collections collections/{ulid} timelines timelines/{ulid} timelines/events snippets snippets/{ulid} glossary goals
+		widgets widgets/{ulid} widgets/{ulid}/render widgets/{ulid}/summary widgets/{ulid}/question questions/source questions/joins
 		widgets/{ulid}/versions widgets/{ulid}/versions/{version} datasets/{ulid}/versions datasets/{ulid}/versions/{version}
 		dashboards dashboards/{ulid} dashboards/{ulid}/filters/{key}/options dashboards/{ulid}/pictures/{picture} dashboards/{ulid}/versions dashboards/{ulid}/versions/{version}
 		datasets datasets/{ulid} datasets/{ulid}/materialization datasets/{ulid}/rollups datasets/{ulid}/field-values
@@ -120,7 +122,8 @@ var theirs = []string{
 	"POST /api/v1/me/second-factor/recovery-codes", "POST /api/v1/me/second-factor/remove",
 	"POST /api/v1/me/passkeys/question", "POST /api/v1/me/passkeys", "DELETE /api/v1/me/passkeys/{id}",
 	"PUT /api/v1/me/password", "DELETE /api/v1/me/sessions", "DELETE /api/v1/me/sessions/{id}",
-	"PUT /api/v1/me/llm-keys/{provider}", "DELETE /api/v1/me/llm-keys/{provider}",
+	"PUT /api/v1/me/llm-keys/{provider}", "DELETE /api/v1/me/llm-keys/{provider}", "POST /api/v1/me/llm-keys/{provider}/test",
+	"POST /api/v1/mcp/authorization", "DELETE /api/v1/mcp/tokens/{id}",
 	"POST /api/v1/onboarding/start", "POST /api/v1/onboarding/intent", "POST /api/v1/onboarding/steps/{step}",
 	"POST /api/v1/onboarding/skip", "POST /api/v1/onboarding/reset",
 	"PUT /api/v1/governance/favorites/{type}/{ulid}", "DELETE /api/v1/governance/favorites/{type}/{ulid}",
@@ -143,6 +146,7 @@ func TestAReaderOnlyWritesWhatIsTheirs(t *testing.T) {
 			t.Errorf("%s answers %d to a reader: %.200s", name, answer.Status, answer.Body)
 		}
 	})
+	refused(t, leo.PostJSON("/api/v1/me/llm-keys/openrouter/test", nil), http.StatusUnprocessableEntity, "ai.key_required") // of nobody else
 }
 
 // A dashboard asks for all of its cards again every minute. That is not somebody who tries

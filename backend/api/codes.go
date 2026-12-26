@@ -108,7 +108,10 @@ const (
 	ExportTooLarge                = "export.too_large"
 	ExportNoPDF                   = "export.no_pdf"
 	ExportOutdated                = "export.outdated"
+	ReportsFull                   = "report.closed_full"
 	DownloadForbidden             = "download.forbidden"
+	AILimitReached                = "ai.limit_reached"
+	ConnectionInvalid             = "mcp.connection_invalid"
 	AIEmbedLimitReached           = "ai.embed_limit_reached"
 	InternalError                 = "internal.error"
 	InternalUnexpected            = "internal.unexpected"
@@ -117,5 +120,21 @@ const (
 	AIEmbedUnavailable            = "ai.embed_unavailable"
 	QueryTimeout                  = "query.timeout"
 	ServiceNotReady               = "service.not_ready"
-	MaterializationFailed         = "materialization.failed"
+	LakeOff                       = "lake.off"
+	LakeInvalid                   = "lake.invalid"
+	LakeRunning                   = "lake.running"
+
+	// Why a copy to the lake failed.
+	LakeNoSource          = "lake.no_source"      // it is in the trash, or its rows may not be copied
+	LakeSourceChanged     = "lake.source_changed" // the table, its key or its date of change is gone
+	LakeNoKey             = "lake.no_key"         // too many rows for a table without one
+	LakeTooManyRows       = "lake.too_many_rows"
+	LakeTooLong           = "lake.too_long"
+	LakeNoSpace           = "lake.no_space"
+	LakeOutOfOrder        = "lake.out_of_order"  // the database gave a page that is not after the last one
+	LakeTypesChanged      = "lake.types_changed" // the columns do not fit in the published table
+	LakeEngineOff         = "lake.engine_off"
+	LakeEngineMemory      = "lake.engine_memory"
+	LakeEngineFailed      = "lake.engine_failed"
+	MaterializationFailed = "materialization.failed"
 )

@@ -28,6 +28,7 @@ var All = []db.Migration{
 	{Name: "2026_12_25_000010_create_assistant_tables", Run: assistantTables},
 	{Name: "2026_12_25_000011_create_history_tables", Run: historyTables},
 	{Name: "2026_12_26_000001_create_workflow_tables", Run: workflow.CreateTables},
+	{Name: "2026_12_26_000002_create_lake_tables", Run: lakeTables},
 	{Name: "2026_12_26_000003_create_connector_tables", Run: connectorTables},
 }
 

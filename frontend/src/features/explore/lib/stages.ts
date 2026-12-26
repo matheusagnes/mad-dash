@@ -8,34 +8,71 @@ import {
 import type { CatalogItem } from '@/features/widgets/lib/model-fields';
 import { isTemporal } from '@/features/widgets/lib/model-fields';
 import type { Bucket } from '@/features/widgets/lib/grouping';
-import type { ColumnType } from '@/features/widgets/types';
+import type { ColumnType, QuestionSource } from '@/features/widgets/types';
+import { specHash } from '@/features/widgets/lib/spec-hash';
 import { isTogether } from './question-spec';
 import { fieldTypeOf } from './catalog';
 import {
   isAggregateStep,
   isColumnStep,
   isGroupStep,
+  isJoinStep,
   isMeasureStep,
   stagesOf,
+  type ExploreQuestion,
   type ExploreStep,
 } from '../types';
 
 /** The origin of the columns that a step reads from another. */
 const STEP_ORIGIN = '__step__';
 
-/** The columns and the metrics of a step are in its catalog too. */
-export function stageCatalogs(steps: ExploreStep[], source: CatalogItem[]): CatalogItem[][] {
+/** A field of something that a question can read. */
+export interface SourceField {
+  name: string;
+  label: string;
+  type: FieldType;
+  loose?: boolean;
+}
+
+/** The fields of the sources that the joins read, by sourceKey. */
+export type SourceFields = Record<string, SourceField[] | undefined>;
+
+export const sourceKey = (source: QuestionSource): string => specHash(source);
+
+export const sourceItems = (fields: SourceField[]): CatalogItem[] =>
+  fields.map((field) => ({ ...field, kind: 'field', origin: STEP_ORIGIN }));
+
+/** The columns and the metrics of a step are in its catalog too, and the fields that it joins. */
+export function stageCatalogs(
+  { source, steps }: Pick<ExploreQuestion, 'source' | 'steps'>,
+  items: CatalogItem[],
+  joined: SourceFields = {},
+): CatalogItem[][] {
   const catalogs: CatalogItem[][] = [];
-  let given = source;
+  let given = items;
   stagesOf(steps).forEach((stage, at) => {
+    given = [...given, ...joinedItems(stage, joined)];
     const catalog = [...given, ...writtenItems(stage, given)];
     catalogs.push(catalog);
     given =
-      at > 0 && !isTogether(stage)
+      (at > 0 || source.kind === 'question') && !isTogether(stage)
         ? catalog.filter((item) => item.kind === 'field')
         : answered(stage, catalog);
   });
   return catalogs;
+}
+
+/** With the names that the server gives them. */
+function joinedItems(stage: ExploreStep[], joined: SourceFields): CatalogItem[] {
+  return stage.filter(isJoinStep).flatMap(({ join }) =>
+    (joined[sourceKey(join.source)] ?? []).map((field): CatalogItem => ({
+      ...field,
+      kind: 'field',
+      name: `${join.name}__${field.name}`,
+      label: `${field.label} (${join.label || join.name})`,
+      origin: join.name,
+    })),
+  );
 }
 
 function writtenItems(stage: ExploreStep[], given: CatalogItem[]): CatalogItem[] {
@@ -129,16 +166,32 @@ export function aggregationsFor(item: CatalogItem | undefined): MetricAgg[] {
 }
 
 /** A name that nothing in the catalog has, from what somebody wrote. */
-export function freeName(label: string, catalog: CatalogItem[]): string {
+export const freeName = (label: string, catalog: CatalogItem[]): string =>
+  freeIn(
+    label,
+    catalog.map((item) => item.name),
+    56,
+  );
+
+/** The name of a join goes before the ones of its fields, so no other one of the chain has it. */
+export const joinName = (label: string, steps: ExploreStep[]): string =>
+  freeIn(
+    label,
+    steps.filter(isJoinStep).map(({ join }) => join.name),
+    24,
+  );
+
+function freeIn(label: string, taken: string[], length: number): string {
   const plain = label
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '_')
     .replace(/^_+|_+$/g, '')
-    .slice(0, 56);
+    .slice(0, length)
+    .replace(/_+$/, '');
   const base = /^[a-z]/.test(plain) ? plain : `c_${plain}`.replace(/_$/, '');
   let name = base;
-  for (let n = 2; catalog.some((item) => item.name === name); n++) name = `${base}_${n}`;
+  for (let n = 2; taken.includes(name); n++) name = `${base}_${n}`;
   return name;
 }

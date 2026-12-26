@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/console"
 
 	"app/engine/chart"
+	"app/engine/lake"
 	"app/engine/llm"
 	"app/engine/network"
 	"app/engine/paper"
@@ -45,18 +46,22 @@ type Services struct {
 	Providers []llm.Provider
 	// Metrics is nil when nobody wants them.
 	Metrics *metrics.Metrics
+	// KeyRequests are the ones of the keys of the API that nobody wrote yet.
+	KeyRequests *Tally
 	// Paper makes PDF files. It is nil where its program is not installed.
 	Paper *paper.Press
+	// Lake is the engine of the copies of whole tables, or nil in an installation without it.
+	Lake *lake.Client
 	// Charts draws cards. It is nil where the compiled frontend is not beside the program.
 	Charts *chart.Painter
 }
 
 // Accounts is how to reach other services. A test puts its own server in the place of theirs.
 type Accounts struct {
-	HTTP  *http.Client
-	Plain *http.Client // for a credential without encryption, or nil
-	Bases map[string]string
-	Sleep func(context.Context, time.Duration) error
+	HTTP    *http.Client
+	Secrets *http.Client // for a request with a credential
+	Bases   map[string]string
+	Sleep   func(context.Context, time.Duration) error
 }
 
 // accounts keeps the network of the installation closed unless somebody opens it for this:
@@ -64,12 +69,9 @@ type Accounts struct {
 func accounts(private bool, most int64) *Accounts {
 	const patience = 2 * time.Minute
 
-	made := &Accounts{HTTP: network.ClientFor(&network.Guard{BlockPrivate: !private}, patience, most)}
-	if private {
-		made.Plain = network.ClientFor(&network.Guard{OnlyPrivate: true}, patience, most)
-	}
+	guard := &network.Guard{BlockPrivate: !private}
 
-	return made
+	return &Accounts{HTTP: network.ClientFor(guard, patience, most), Secrets: network.ClientForSecrets(guard, patience, most)}
 }
 
 func New(env *config.Env, app *laravel.App) Services {
@@ -81,10 +83,16 @@ func New(env *config.Env, app *laravel.App) Services {
 	ofSources := sourceSettings(env, app.Config().Database)
 	ofSources.Observe = counts.Queried
 	guard := &network.Guard{BlockPrivate: env.Bool("MD_BLOCK_PRIVATE_NETWORKS", false)}
+	var ofLake *lake.Client
+	if read.Lake.Socket != "" {
+		ofLake = lake.Dial(read.Lake.Root, read.Lake.Socket)
+	}
 	// Without one of these, who asks for a PDF is told.
 	press, _ := paper.Find(read.Paper.Program, read.Paper.Limits)
 	beside := filepath.Join(app.Config().App.BasePath, "frontend", "server", "charts.js")
 	painter, _ := chart.Find(cmp.Or(read.Charts.Path, beside), read.Charts.Limits)
+
+	address := func(name, usual string) string { return strings.TrimRight(env.String(name, usual), "/") }
 
 	return Services{
 		Settings:   read,
@@ -96,14 +104,20 @@ func New(env *config.Env, app *laravel.App) Services {
 		Guard:      guard,
 		Sender:     notify.NewSender(guard, read.Notify),
 		Accounts:   accounts(env.Bool("MD_CONNECTORS_PRIVATE_NETWORKS", false), max(64<<20, int64(read.UploadKB)<<10+1)),
-		Models:     &llm.Client{HTTP: network.ClientFor(guard, 0, llm.MaxStream), Timeout: read.AI.Timeout},
-		Providers: llm.Providers(
-			strings.TrimRight(env.String("OPENROUTER_URL", "https://openrouter.ai/api/v1"), "/"),
-			strings.TrimRight(env.String("MINIMAX_URL", "https://api.minimax.io/v1"), "/"),
-		),
-		Metrics: counts,
-		Paper:   press,
-		Charts:  painter,
+		Models:     &llm.Client{HTTP: network.ClientForSecrets(guard, 0, llm.MaxStream), Timeout: read.AI.Timeout},
+		Providers: llm.Providers(llm.Addresses{
+			OpenRouter: address("OPENROUTER_URL", "https://openrouter.ai/api/v1"),
+			MiniMax:    address("MINIMAX_URL", "https://api.minimax.io/v1"),
+			Anthropic:  address("ANTHROPIC_URL", "https://api.anthropic.com/v1"),
+			OpenAI:     address("OPENAI_URL", "https://api.openai.com/v1"),
+			Gemini:     address("GEMINI_URL", "https://generativelanguage.googleapis.com/v1beta/openai"),
+			Bedrock:    address("BEDROCK_URL", "https://bedrock-runtime.{region}.amazonaws.com"),
+		}),
+		Metrics:     counts,
+		KeyRequests: &Tally{},
+		Paper:       press,
+		Lake:        ofLake,
+		Charts:      painter,
 	}
 }
 

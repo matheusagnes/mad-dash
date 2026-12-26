@@ -100,11 +100,13 @@ type Settings struct {
 	HistoryAge      time.Duration // MD_QUERY_RUN_RETENTION_DAYS, until a query is forgotten
 	AuditAge        time.Duration // MD_AUDIT_RETENTION_DAYS, until a line of the audit trail is forgotten
 	CallsAge        time.Duration // MD_MCP_LOG_RETENTION_DAYS, until a call of an agent is forgotten
+	WebhooksAge     time.Duration // MD_WEBHOOK_RETENTION_DAYS, until an event that was sent is forgotten
 	HistoryDays     int           // MD_QUERY_RUN_MAX_STATS_DAYS, at most in one summary
 	Xray            kit.XrayLimits
 	Lineage         lineage.Limits
 	Copies          CopySettings
 	Connectors      ConnectorSettings
+	Lake            LakeSettings
 
 	// For how long an answer is given again when nobody chose, at most, and when there is
 	// a schedule to ask again.
@@ -189,6 +191,21 @@ type CopySettings struct {
 	Budget       time.Duration // MD_MATERIALIZE_BUDGET_S, for all of them
 	RollupCount  int           // MD_ROLLUP_MAX
 	RollupBudget time.Duration // MD_ROLLUP_BUDGET_S
+}
+
+// LakeSettings are for the copies of whole tables, which another program keeps. Nothing of
+// them works without its socket.
+type LakeSettings struct {
+	Socket string // MD_LAKE_SOCKET
+	Root   string // MD_LAKE_ROOT, the folder that both programs have
+	// Copies are how many tables are read at the same time in the installation, and PerHome in
+	// an organization.
+	Copies, PerHome int           // MD_LAKE_COPIES and MD_LAKE_COPIES_PER_ORG
+	PartRows        int           // MD_LAKE_PART_ROWS, that are read before saying how far it got
+	Rows            int64         // MD_LAKE_MAX_ROWS, of one time that a table is copied
+	Time            time.Duration // MD_LAKE_MAX_MINUTES, reading them
+	Space           int64         // MD_LAKE_MAX_GB, of an organization
+	Past            time.Duration // MD_LAKE_VERSIONS_DAYS, until the files of an old version are deleted
 }
 
 // WarmSettings are about asking for the numbers of a dashboard before people come.
@@ -314,6 +331,7 @@ func settings(env *config.Env) Settings {
 		TrashAge:    days(env, "MD_TRASH_RETENTION_DAYS", 30),
 		HistoryAge:  days(env, "MD_QUERY_RUN_RETENTION_DAYS", 90),
 		AuditAge:    days(env, "MD_AUDIT_RETENTION_DAYS", 365),
+		WebhooksAge: days(env, "MD_WEBHOOK_RETENTION_DAYS", 30),
 		CallsAge:    days(env, "MD_MCP_LOG_RETENTION_DAYS", 90),
 		HistoryDays: max(1, env.Int("MD_QUERY_RUN_MAX_STATS_DAYS", 90)),
 		Xray: kit.XrayLimits{
@@ -342,12 +360,24 @@ func settings(env *config.Env) Settings {
 			RollupBudget: seconds(env, "MD_ROLLUP_BUDGET_S", 300),
 		},
 		Connectors: connectorSettings(env),
+		Lake: LakeSettings{
+			Socket:   env.String("MD_LAKE_SOCKET"),
+			Root:     lakeRoot(env),
+			Copies:   within(env.Int("MD_LAKE_COPIES", 2), 1, 32),
+			PerHome:  max(1, env.Int("MD_LAKE_COPIES_PER_ORG", 2)),
+			PartRows: max(1, env.Int("MD_LAKE_PART_ROWS", 1_000_000)),
+			Rows:     int64(max(1, env.Int("MD_LAKE_MAX_ROWS", 50_000_000))),
+			Time:     time.Duration(max(1, env.Int("MD_LAKE_MAX_MINUTES", 120))) * time.Minute,
+			Space:    int64(max(1, env.Int("MD_LAKE_MAX_GB", 20))) << 30,
+			Past:     days(env, "MD_LAKE_VERSIONS_DAYS", 30),
+		},
 		RenderRows: env.Int("MD_RENDER_ROWS", 1000),
 		Exports: ExportSettings{
 			Directory: kept(env, "files"),
 			Rows:      env.Int("MD_EXPORT_MAX_ROWS", 1_000_000),
 			Bytes:     int64(env.Int("MD_EXPORT_MAX_MB", 500)) << 20,
 			Age:       time.Duration(env.Int("MD_EXPORT_HOURS", 24)) * time.Hour,
+			Closed:    int64(env.Int("MD_CLOSED_REPORTS_MAX_MB", 2048)) << 20,
 		},
 		Paper: PaperSettings{
 			Program: env.String("MD_TYPST_PATH", "typst"),
@@ -446,6 +476,8 @@ func copyRows(env *config.Env) int   { return env.Int("MD_MATERIALIZE_MAX_ROWS",
 func copyBytes(env *config.Env) int  { return env.Int("MD_MATERIALIZE_MAX_KB", 51200) << 10 }
 func rollupRows(env *config.Env) int { return env.Int("MD_ROLLUP_MAX_ROWS", 200_000) }
 
+func lakeRoot(env *config.Env) string { return env.String("MD_LAKE_ROOT", "/data/lake") }
+
 func decimal(env *config.Env, name string, otherwise float64) float64 {
 	return env.Value(name, otherwise, func(text string) (float64, error) { return strconv.ParseFloat(text, 64) })
 }
@@ -529,6 +561,7 @@ func sourceSettings(env *config.Env, database config.Database) sources.Settings 
 		BigQueryMaxBytes:   int64(env.Int("MD_BIGQUERY_MAX_BYTES_BILLED", 20<<30)),
 		Own:                own(database),
 		Copies:             kept(env, "copies"),
+		Lake:               lakeRoot(env),
 		CopyRows:           max(copyRows(env), rollupRows(env)),
 		Export:             min(seconds(env, "MD_EXPORT_TIMEOUT_S", 540), ExportJob-30*time.Second),
 	}
@@ -547,6 +580,7 @@ type ExportSettings struct {
 	Rows      int           // MD_EXPORT_MAX_ROWS
 	Bytes     int64         // MD_EXPORT_MAX_MB
 	Age       time.Duration // MD_EXPORT_HOURS, for how long a file is there
+	Closed    int64         // MD_CLOSED_REPORTS_MAX_MB, of all the closed reports of an organization
 }
 
 // PictureSettings are about the charts that Slack brings from here.

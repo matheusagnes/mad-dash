@@ -93,7 +93,7 @@ func Query(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	audit.Viewed(r, audit.OfDataSource(source), "")
+	audit.Viewed(r, audit.OfDataSource(source), "", nil)
 
 	return api.OK(struct {
 		Columns   []sources.Column `json:"columns"`

@@ -9,9 +9,11 @@ import i18n from 'i18next';
 import LanguageDetector from 'i18next-browser-languagedetector';
 import { initReactI18next } from 'react-i18next';
 import { setBlockLocale } from '@/shared/blocks/format';
+import { interpolation, textNumbers } from '@/shared/text-numbers';
 import { setEventMarkerStrings } from '@/shared/blocks/annotations';
 import { addFilterTexts } from '@/shared/filters/texts';
 import { addPeriodTexts } from '@/shared/period/texts';
+import { addPointTexts } from '@/shared/points/texts';
 import { addTableTexts } from '@/shared/table/texts';
 import en from './en.json';
 import es from './es.json';
@@ -28,7 +30,7 @@ export const resources = {
 
 void i18n
   .use(LanguageDetector)
-  .use(initReactI18next)
+  .use(textNumbers).use(initReactI18next)
   .init({
     resources,
     fallbackLng: 'pt-BR',
@@ -41,10 +43,12 @@ void i18n
       // Whose the content is: the page of each customer, its team and its people.
       'customers',
       'glossary',
+      'goals',
       'history',
       'operations',
       'account',
       'apiKeys',
+      'webhooks',
       'auth',
       'demo',
       'connections',
@@ -126,10 +130,7 @@ void i18n
       // mode selector and its insight options.
       'digest',
     ],
-    interpolation: {
-      // React already escapes rendered strings.
-      escapeValue: false,
-    },
+    interpolation,
     detection: {
       order: ['localStorage', 'navigator'],
       lookupLocalStorage: 'md.locale',
@@ -138,6 +139,7 @@ void i18n
   });
 addPeriodTexts(i18n);
 addTableTexts(i18n);
+addPointTexts(i18n);
 addFilterTexts(i18n);
 
 /*

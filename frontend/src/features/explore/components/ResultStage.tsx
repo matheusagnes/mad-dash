@@ -28,12 +28,15 @@ export function ResultStage({
   preview,
   catalog,
   runnable,
+  joins,
   onFilterBy,
   onDetail,
 }: {
   preview: ExplorePreview;
   catalog: CatalogItem[];
   runnable: boolean;
+  /** Whether it reads another source, which can repeat rows. */
+  joins: boolean;
   onFilterBy: (hit: DrillHit) => void;
   /** Absent when the numbers are of other answers, and not of rows of the source. */
   onDetail?: (hit: DrillHit) => void;
@@ -96,11 +99,17 @@ export function ResultStage({
           <p className="font-medium text-destructive">
             {step !== null && `${t('stage.name', { n: step })}: `}
             {error !== null
-              ? tErrors(errorKey(error), { defaultValue: error.message })
+              ? tErrors(errorKey(error), { ...error.details, defaultValue: error.message })
               : tErrors('http.unexpected')}
           </p>
           {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
         </div>
+      )}
+
+      {joins && (meta?.fanoutSafe === false || (meta?.dedupedAliases ?? []).length > 0) && (
+        <p role="status" className="rounded-md bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
+          {t(meta?.fanoutSafe === false ? 'join.repeated' : 'join.repeatedOnce')}
+        </p>
       )}
 
       {pending !== null && (
@@ -179,7 +188,7 @@ export function ResultStage({
       {meta !== null && (
         <p className="text-xs text-muted-foreground">
           {t('result.meta', {
-            rows: meta.rowCount,
+            count: meta.rowCount,
             ms: meta.execMs ?? 0,
           })}
           {meta.truncated ? ` · ${t('result.truncated')}` : ''}
