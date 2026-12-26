@@ -2118,6 +2118,26 @@
       "require": "Protege de quien solo escucha la red, pero no de quien se hace pasar por la base.",
       "verify-ca": "El certificado de la base debe estar firmado por la autoridad de abajo.",
       "verify-full": "La opción más segura: firmado por la autoridad y emitido para el host indicado."
+    },
+    "perCustomer": {
+      "title": "Una base para cada cliente",
+      "hint": "Los modelos y dashboards de esta conexión sirven a todos, y cada cliente lee su propia base. Las tablas deben tener los mismos nombres y columnas.",
+      "of": "Base de {{name}}",
+      "none": "Ninguna: no muestra números",
+      "noChoices": "Cree una conexión de este cliente, con el mismo tipo de base.",
+      "unfit": "{{name}} (ya no sirve)",
+      "without_one": "{{count}} cliente sin base. Ve un aviso en lugar de los números, y nunca los de otro.",
+      "without_other": "{{count}} clientes sin base. Ven un aviso en lugar de los números, y nunca los de otro.",
+      "saved": "Bases de los clientes guardadas.",
+      "failed": "No se pudieron cargar las bases de los clientes.",
+      "refused": {
+        "other_customer": "Una de estas bases ahora es de otro cliente. Recargue la página.",
+        "engine": "La base del cliente debe ser del mismo tipo que esta conexión.",
+        "kind": "Esta conexión no puede reemplazar a otra.",
+        "rules": "La base del cliente tiene reglas de filas propias, que no valdrían aquí. Escriba las reglas en esta conexión.",
+        "customer": "Esta conexión es de un solo cliente.",
+        "uploads": "Las hojas de todos están en un solo archivo, y no se pueden separar por cliente aquí."
+      }
     }
   },
   "settings": {
@@ -4460,7 +4480,8 @@
       "unreadable": "Con estos colores, las personas no podrían leer lo que está escrito."
     },
     "customer": {
-      "not_empty": "Este cliente todavía tiene contenido. Mueve o elimina sus colecciones y conexiones, también en la papelera."
+      "not_empty": "Este cliente todavía tiene contenido. Mueve o elimina sus colecciones y conexiones, también en la papelera.",
+      "no_database": "Estos números vienen de la base de cada cliente, y aquí no hay una definida. Elija el cliente o hable con quien administra la organización."
     }
   },
   "assistant": {
@@ -6032,7 +6053,8 @@
       "customer_team_changed": "Cambió el equipo del cliente",
       "customer_person_added": "Dio acceso a alguien de un cliente",
       "customer_person_removed": "Quitó a alguien de un cliente",
-      "customer_content_changed": "Cambió de qué cliente es"
+      "customer_content_changed": "Cambió de qué cliente es",
+      "customer_databases_changed": "Cambió las bases de los clientes"
     },
     "subjects": {
       "dashboard": "dashboard",
@@ -6341,6 +6363,18 @@
         "archived": "El cliente está archivado. Reábrelo antes de reactivar los envíos.",
         "exists": "Uno de estos envíos ya no existe. Recarga la página."
       }
+    },
+    "reader": {
+      "label": "Cliente",
+      "for": "Para qué cliente",
+      "nobody": "Ninguno en particular",
+      "nobodyHint": "Cada cliente tiene su propia base en este dashboard. Sin elegir uno, las tarjetas que dependen de ella no muestran números.",
+      "linkHint": "El enlace muestra los números de este cliente, y quien lo abre no puede cambiarlo. Cada cliente tiene su enlace.",
+      "embedHint": "El código muestra los números de este cliente, y la página donde está no puede cambiarlo.",
+      "sendHint": "Usa los números de este cliente. Compruebe que los destinatarios sean de él.",
+      "seeAs": "Ver con los números de",
+      "base": "Base modelo",
+      "failed": "No se pudieron cargar los clientes."
     }
   }
 }

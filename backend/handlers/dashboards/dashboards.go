@@ -61,16 +61,19 @@ type full struct {
 	Timelines        jsontext.Value     `json:"timelines"` // null for all that apply
 	// Theme is the name of the one that was chosen for it, and Look what the page draws with:
 	// null when nobody chose anything, not even for the whole organization.
-	Theme            *string             `json:"theme,omitzero"`
-	Look             *look.Look          `json:"look,omitzero"`
-	Collection       *content.Collection `json:"collection"`
-	Customer         *customers.Name     `json:"customer,omitzero"`
-	PublishedVersion *int64              `json:"publishedVersion"`
-	PublishedAt      *string             `json:"publishedAt"`
-	DraftUpdatedAt   *string             `json:"draftUpdatedAt"`
-	Verification     *content.Badge      `json:"verification"`
-	CreatedAt        *string             `json:"createdAt"`
-	UpdatedAt        *string             `json:"updatedAt"`
+	Theme      *string             `json:"theme,omitzero"`
+	Look       *look.Look          `json:"look,omitzero"`
+	Collection *content.Collection `json:"collection"`
+	Customer   *customers.Name     `json:"customer,omitzero"`
+	// PerCustomer: some card reads the database of each customer, so who works for more than one
+	// chooses which to see.
+	PerCustomer      bool           `json:"perCustomer,omitzero"`
+	PublishedVersion *int64         `json:"publishedVersion"`
+	PublishedAt      *string        `json:"publishedAt"`
+	DraftUpdatedAt   *string        `json:"draftUpdatedAt"`
+	Verification     *content.Badge `json:"verification"`
+	CreatedAt        *string        `json:"createdAt"`
+	UpdatedAt        *string        `json:"updatedAt"`
 	// Withheld: some binding or filter reads a field hidden from the member, and does not say
 	// which. They cannot change the layout nor the filters.
 	Withheld bool `json:"withheld,omitzero"`
@@ -393,6 +396,12 @@ func show(ctx context.Context, may *permissions.Permissions, document *boards.Do
 	customer, err := customers.Of(ctx, board.CollectionID)
 	if err != nil {
 		return web.Fail(err)
+	}
+	if !may.External() && customer == nil {
+		shown.PerCustomer, err = boards.PerCustomer(ctx, document.Layout.Widgets())
+		if err != nil {
+			return web.Fail(err)
+		}
 	}
 	if customer != nil {
 		names, err := customers.Names(ctx, []*int64{&customer.ID})

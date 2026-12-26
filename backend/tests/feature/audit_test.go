@@ -50,7 +50,7 @@ var elsewhere = append([]models.AuditAction{models.SentAction}, aboutCustomers..
 
 var aboutCustomers = []models.AuditAction{
 	models.CustomerCreated, models.CustomerChanged, models.CustomerArchived, models.CustomerReopened, models.CustomerResumed, models.CustomerDeleted,
-	models.CustomerTeamChanged, models.CustomerPersonAdded, models.CustomerPersonRemoved, models.CustomerContent,
+	models.CustomerTeamChanged, models.CustomerPersonAdded, models.CustomerPersonRemoved, models.CustomerContent, models.CustomerDatabases,
 }
 
 func TestTheTrailHasEveryActionAndNoSecret(t *testing.T) {

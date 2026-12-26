@@ -213,9 +213,9 @@ export const dashboardsApi = {
   createPublicLink: (ulid: string, payload: PublicLinkPayload = {}) =>
     api.post<PublicLink>(`/api/v1/dashboards/${ulid}/public-link`, payload),
 
-  revokePublicLink: (ulid: string, widget: string | null) =>
+  revokePublicLink: (ulid: string, widget: string | null, customerUlid?: string) =>
     api.delete<null>(
-      `/api/v1/dashboards/${ulid}/public-link${query({ widget: widget ?? undefined })}`,
+      `/api/v1/dashboards/${ulid}/public-link${query({ widget: widget ?? undefined, customerUlid })}`,
     ),
 
   createEmbedToken: (ulid: string, payload: EmbedTokenPayload) =>

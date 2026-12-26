@@ -6,6 +6,7 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/model"
 
+	"app/customers"
 	"app/deliveries"
 	"app/models"
 	"app/permissions"
@@ -75,7 +76,7 @@ func alerts(ctx context.Context, may *permissions.Permissions) ([]Detail, error)
 	if err != nil {
 		return nil, err
 	}
-	found, err := tenant.Readable(ctx, tenant.Query[models.WidgetAlert](ctx).WhereEq("enabled", true).OrderBy("id"))
+	found, err := tenant.Readable(ctx, customers.Known(ctx, tenant.Query[models.WidgetAlert](ctx)).WhereEq("enabled", true).OrderBy("id"))
 	if err != nil {
 		return nil, err
 	}
@@ -108,7 +109,7 @@ func reports(ctx context.Context, may *permissions.Permissions) ([]Detail, error
 	if err != nil {
 		return nil, err
 	}
-	found, err := tenant.Readable(ctx, tenant.Query[models.DashboardSubscription](ctx).WhereEq("enabled", true).OrderBy("id"))
+	found, err := tenant.Readable(ctx, customers.Known(ctx, tenant.Query[models.DashboardSubscription](ctx)).WhereEq("enabled", true).OrderBy("id"))
 	if err != nil {
 		return nil, err
 	}

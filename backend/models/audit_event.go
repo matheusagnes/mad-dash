@@ -55,6 +55,7 @@ const (
 	CustomerPersonAdded   AuditAction = "customer_person_added"
 	CustomerPersonRemoved AuditAction = "customer_person_removed"
 	CustomerContent       AuditAction = "customer_content_changed"
+	CustomerDatabases     AuditAction = "customer_databases_changed"
 
 	BrandChanged AuditAction = "brand_changed"
 	ThemeCreated AuditAction = "theme_created"
@@ -73,7 +74,7 @@ var AuditActions = []AuditAction{
 	MemberInvited, InviteCancelled, MemberAdded, MemberRole, MemberRemoved, MemberAttributed, MemberMonitoring, SessionsEnded, FactorWasReset,
 	GroupCreated, GroupChanged, GroupDeleted, AccessChanged, DataRulesChanged, ProtectionChanged, SignInRulesChanged, SignOnChanged,
 	CustomerCreated, CustomerChanged, CustomerArchived, CustomerReopened, CustomerResumed, CustomerDeleted,
-	CustomerTeamChanged, CustomerPersonAdded, CustomerPersonRemoved, CustomerContent,
+	CustomerTeamChanged, CustomerPersonAdded, CustomerPersonRemoved, CustomerContent, CustomerDatabases,
 	BrandChanged, ThemeCreated, ThemeChanged, ThemeDeleted,
 	KeyCreated, KeyChanged, KeyRevoked,
 }

@@ -41,10 +41,12 @@ func (Organization) Handle(r *web.Request, next web.Next) *web.Response {
 		return web.Fail(err)
 	}
 	ctx := tenant.WithMembership(r.Context(), chosen)
+	as := seenAs
 	if chosen.External {
-		if ctx, err = asCustomer(r, ctx); err != nil {
-			return web.Fail(err)
-		}
+		as = asCustomer
+	}
+	if ctx, err = as(r, ctx); err != nil {
+		return web.Fail(err)
 	}
 
 	// A person who only reads still has stars and first steps of their own. A key has not.

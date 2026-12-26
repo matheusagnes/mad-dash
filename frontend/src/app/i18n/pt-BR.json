@@ -2118,6 +2118,26 @@
       "require": "Protege de quem só escuta a rede, mas não de quem se passa pelo banco.",
       "verify-ca": "O certificado do banco precisa ser assinado pela autoridade abaixo.",
       "verify-full": "A opção mais segura: a autoridade precisa ter assinado, e o certificado precisa ser do host informado."
+    },
+    "perCustomer": {
+      "title": "Um banco para cada cliente",
+      "hint": "Os modelos e dashboards desta conexão servem a todos, e cada cliente lê o próprio banco. As tabelas precisam ter os mesmos nomes e colunas.",
+      "of": "Banco de {{name}}",
+      "none": "Nenhum: não mostra números",
+      "noChoices": "Crie uma conexão deste cliente, do mesmo tipo de banco.",
+      "unfit": "{{name}} (não serve mais)",
+      "without_one": "{{count}} cliente sem banco. Ele vê um aviso no lugar dos números, e nunca os de outro.",
+      "without_other": "{{count}} clientes sem banco. Eles veem um aviso no lugar dos números, e nunca os de outro.",
+      "saved": "Bancos dos clientes salvos.",
+      "failed": "Não foi possível carregar os bancos dos clientes.",
+      "refused": {
+        "other_customer": "Um destes bancos agora é de outro cliente. Recarregue a página.",
+        "engine": "O banco do cliente precisa ser do mesmo tipo desta conexão.",
+        "kind": "Esta conexão não pode ficar no lugar de outra.",
+        "rules": "O banco do cliente tem regras de linhas próprias, que não valeriam aqui. Escreva as regras nesta conexão.",
+        "customer": "Esta conexão é de um cliente só.",
+        "uploads": "As planilhas de todos ficam num arquivo só, e não dá para separar por cliente aqui."
+      }
     }
   },
   "settings": {
@@ -4460,7 +4480,8 @@
       "unreadable": "Com estas cores, as pessoas não conseguiriam ler o que está escrito."
     },
     "customer": {
-      "not_empty": "Este cliente ainda tem conteúdo. Mova ou apague as coleções e conexões dele, também na lixeira."
+      "not_empty": "Este cliente ainda tem conteúdo. Mova ou apague as coleções e conexões dele, também na lixeira.",
+      "no_database": "Estes números vêm do banco de cada cliente, e aqui não há um banco definido. Escolha o cliente ou fale com quem administra a organização."
     }
   },
   "assistant": {
@@ -6032,7 +6053,8 @@
       "customer_team_changed": "Mudou a equipe do cliente",
       "customer_person_added": "Deu acesso a alguém de um cliente",
       "customer_person_removed": "Tirou alguém de um cliente",
-      "customer_content_changed": "Mudou de qual cliente é"
+      "customer_content_changed": "Mudou de qual cliente é",
+      "customer_databases_changed": "Mudou os bancos dos clientes"
     },
     "subjects": {
       "dashboard": "dashboard",
@@ -6341,6 +6363,18 @@
         "archived": "O cliente está arquivado. Reabra antes de religar os envios.",
         "exists": "Um destes envios não existe mais. Recarregue a página."
       }
+    },
+    "reader": {
+      "label": "Cliente",
+      "for": "Para qual cliente",
+      "nobody": "Nenhum em especial",
+      "nobodyHint": "Cada cliente tem o seu banco neste dashboard. Sem escolher um, os cards que dependem disso não mostram números.",
+      "linkHint": "O link mostra os números deste cliente, e quem abre não consegue trocar. Cada cliente tem o seu link.",
+      "embedHint": "O código mostra os números deste cliente, e a página onde ele fica não consegue trocar.",
+      "sendHint": "Usa os números deste cliente. Confira se os destinatários são dele.",
+      "seeAs": "Ver com os números de",
+      "base": "Banco modelo",
+      "failed": "Não foi possível carregar os clientes."
     }
   }
 }

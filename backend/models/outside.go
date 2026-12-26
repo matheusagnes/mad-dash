@@ -23,6 +23,7 @@ type EmbedToken struct {
 	DownloadsEnabled   bool       `json:"-"`
 	WidgetULID         *string    `json:"-" db:"widget_ulid"` // the only card that it opens, or nil for all
 	ThemeID            *int64     `json:"-"`                  // before the one of the dashboard
+	CustomerID         *int64     `json:"-"`                  // who it is for, and whose databases it reads
 	IssuedBy           *int64     `json:"-"`
 	ExpiresAt          time.Time  `json:"-"`
 	RevokedAt          *time.Time `json:"-"`
@@ -52,6 +53,8 @@ type PublicLink struct {
 	Password         *string `json:"-"`                  // hashed
 	// LastDay is the last one in which it works, in the time zone of the organization.
 	LastDay *string `json:"-"`
+	// CustomerID is who it is for, and whose databases it reads.
+	CustomerID *int64 `json:"-"`
 	// Visits are of people outside the organization, once for a while each.
 	Visits        int64      `json:"-"`
 	LastVisitedAt *time.Time `json:"-"`

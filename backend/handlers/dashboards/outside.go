@@ -20,6 +20,7 @@ import (
 	"app/audit"
 	"app/boards"
 	"app/content"
+	"app/customers"
 	"app/input"
 	"app/models"
 	"app/outside"
@@ -44,16 +45,27 @@ type publicLink struct {
 	LastVisitedAt *string `json:"lastVisitedAt"`
 	CreatedAt     *string `json:"createdAt"`
 	RevokedAt     *string `json:"revokedAt"`
+	// Customer is who it is for.
+	Customer *customers.Name `json:"customer,omitzero"`
 }
 
 func shownLink(ctx context.Context, link *models.PublicLink) (*publicLink, error) {
 	today, err := outside.Day(ctx)
+	if err != nil {
+		return nil, err
+	}
+	names, err := customers.Names(ctx, []*int64{link.CustomerID})
+	var customer *customers.Name
+	if link.CustomerID != nil {
+		customer = names[*link.CustomerID]
+	}
 
 	return &publicLink{
 		Token: link.Token, URL: services.From(ctx).Settings.StudioURL + "/p/" + link.Token, Widget: link.WidgetULID,
 		Enabled: link.Enabled, AI: link.AIEnabled, Downloads: link.DownloadsEnabled, HasPassword: link.Password != nil,
 		LastDay: link.LastDay, Over: link.LastDay != nil && *link.LastDay < today,
 		Visits: link.Visits, LastVisitedAt: api.Time(link.LastVisitedAt), CreatedAt: api.Time(&link.CreatedAt), RevokedAt: api.Time(link.RevokedAt),
+		Customer: customer,
 	}, err
 }
 
@@ -63,7 +75,11 @@ func ShowLink(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	link, err := outside.Link(r, board, "")
+	to, err := outside.AudienceOf(r, board, r.URL.Query().Get(customers.Field))
+	if err != nil {
+		return web.Fail(err)
+	}
+	link, err := outside.Link(r, board, "", to)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -123,6 +139,7 @@ func IndexLinks(r *web.Request) *web.Response {
 func StoreLink(r *web.Request) *web.Response {
 	data, _, err := read(r,
 		input.F("widget", "sometimes|nullable|string|size:26"),
+		input.F(customers.Field, "sometimes|nullable|string|max:26"),
 		input.F("ai", "sometimes|boolean"), input.F("downloads", "sometimes|boolean"),
 		input.F("password", "sometimes|nullable|string|min:6", input.Matching(fits)),
 		input.F("lastDay", "sometimes|nullable|string", input.Matching(isDay)),
@@ -135,6 +152,9 @@ func StoreLink(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	terms := outside.LinkTerms{}
+	if terms.For, err = outside.AudienceOf(r, document.Dashboard, data.String(customers.Field)); err != nil {
+		return web.Fail(err)
+	}
 	if data.Has("ai") {
 		terms.AI = new(data.Bool("ai"))
 	}
@@ -186,7 +206,11 @@ func DestroyLink(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := outside.Withdraw(r, board, r.URL.Query().Get("widget")); err != nil {
+	to, err := outside.AudienceOf(r, board, r.URL.Query().Get(customers.Field))
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := outside.Withdraw(r, board, r.URL.Query().Get("widget"), to); err != nil {
 		return web.Fail(err)
 	}
 
@@ -231,6 +255,8 @@ func StoreToken(r *web.Request) *web.Response {
 	data, _, err := read(r,
 		input.F("widget", "sometimes|nullable|string|size:26"),
 		input.F("ttl", "sometimes|integer|min:60"),
+		// Whose databases it reads, where each customer has its own.
+		input.F(customers.Field, "sometimes|nullable|string|max:26"),
 		input.F("subject", "sometimes|nullable|string|max:255"),
 		input.F("params", "sometimes|array|max:20"),
 		input.F("allow", "sometimes|array|max:20"),
@@ -251,6 +277,9 @@ func StoreToken(r *web.Request) *web.Response {
 	terms := outside.Terms{
 		Subject: data.StringOrNil("subject"), Params: data.Map("params"), Allow: distinct(data.Strings("allow")),
 		Latest: data.Bool("latest"), AI: data.Bool("ai"),
+	}
+	if terms.Customer, err = customers.Reader(r, data.String(customers.Field), document.Dashboard.CollectionID); err != nil {
+		return web.Fail(err)
 	}
 	downloads, err := downloadable(r, data)
 	if err != nil {
@@ -300,7 +329,7 @@ func IndexTokens(r *web.Request) *web.Response {
 	if n := data.IntOrNil("perPage"); n != nil {
 		size = int(*n)
 	}
-	page, err := tenant.Query[models.EmbedToken](r).With("dashboard", "version").
+	page, err := customers.Known(r, tenant.Query[models.EmbedToken](r).With("dashboard", "version")).
 		WhereIn("dashboard_id", content.Query[models.Dashboard](r, may).Select("id")).
 		WhereNull("revoked_at").Where("expires_at", ">", date.Now(r)).OrderByDesc("id").Paginate(r, r.Page(size))
 	if err != nil {
@@ -312,18 +341,27 @@ func IndexTokens(r *web.Request) *web.Response {
 		Name string `json:"name"`
 	}
 	type token struct {
-		JTI        string         `json:"jti"`
-		Dashboard  named          `json:"dashboard"`
-		Widget     *string        `json:"widget"`  // the only card that it opens
-		Version    *int64         `json:"version"` // nil follows what is published
-		Subject    *string        `json:"subject"`
-		Params     jsontext.Value `json:"params"`
-		Allow      jsontext.Value `json:"allow"`
-		AI         bool           `json:"ai"`
-		Downloads  bool           `json:"downloads"`
-		ExpiresAt  *string        `json:"expiresAt"`
-		LastUsedAt *string        `json:"lastUsedAt"`
-		CreatedAt  *string        `json:"createdAt"`
+		JTI        string          `json:"jti"`
+		Dashboard  named           `json:"dashboard"`
+		Customer   *customers.Name `json:"customer,omitzero"`
+		Widget     *string         `json:"widget"`  // the only card that it opens
+		Version    *int64          `json:"version"` // nil follows what is published
+		Subject    *string         `json:"subject"`
+		Params     jsontext.Value  `json:"params"`
+		Allow      jsontext.Value  `json:"allow"`
+		AI         bool            `json:"ai"`
+		Downloads  bool            `json:"downloads"`
+		ExpiresAt  *string         `json:"expiresAt"`
+		LastUsedAt *string         `json:"lastUsedAt"`
+		CreatedAt  *string         `json:"createdAt"`
+	}
+	of := make([]*int64, len(page.Items()))
+	for i, row := range page.Items() {
+		of[i] = row.CustomerID
+	}
+	names, err := customers.Names(r, of)
+	if err != nil {
+		return web.Fail(err)
 	}
 	shown := []token{}
 	for _, row := range page.Items() {
@@ -334,6 +372,9 @@ func IndexTokens(r *web.Request) *web.Response {
 		}
 		if row.Version != nil {
 			one.Version = &row.Version.Version
+		}
+		if row.CustomerID != nil {
+			one.Customer = names[*row.CustomerID]
 		}
 		shown = append(shown, one)
 	}
@@ -347,7 +388,7 @@ func DestroyToken(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	token, err := tenant.Query[models.EmbedToken](r).WhereEq("jti", r.PathValue("jti")).First(r)
+	token, err := customers.Known(r, tenant.Query[models.EmbedToken](r)).WhereEq("jti", r.PathValue("jti")).First(r)
 	if err != nil {
 		return web.Fail(err)
 	}

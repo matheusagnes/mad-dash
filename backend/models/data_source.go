@@ -45,6 +45,7 @@ type DataSource struct {
 	LastCheckedAt             *time.Time `json:"-"`
 	Restricted                bool       `json:"-"`
 	CustomerID                *int64     `json:"-"` // restricted, when there is one
+	PerCustomer               bool       `json:"-"` // each customer reads its own database in place of it
 	RowSecurityEnabled        bool       `json:"-"` // whoever turns it on calls semantic.ForgetCopies
 	RowSecurityConnectionHash *string    `json:"-"`
 	CreatedBy                 *int64     `json:"-"`

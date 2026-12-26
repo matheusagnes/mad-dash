@@ -13,6 +13,7 @@ import (
 
 	"app/api"
 	"app/content"
+	"app/customers"
 	"app/engine/block"
 	"app/engine/calculation"
 	"app/engine/dashboard"
@@ -283,6 +284,10 @@ type drawer struct {
 // Draw asks the data source and draws the answer. A preview shows few rows and is never
 // kept.
 func (c *Card) Draw(ctx context.Context, request *Request) (*Drawing, error) {
+	ctx, err := c.reading(ctx, request.Dashboard)
+	if err != nil {
+		return nil, err
+	}
 	d, err := c.drawer(ctx, request)
 	if err != nil {
 		return nil, err
@@ -309,6 +314,30 @@ func (c *Card) Draw(ctx context.Context, request *Request) (*Drawing, error) {
 	}
 
 	return drawing, nil
+}
+
+// Reads is the data source that answers to whoever reads the card on a dashboard, or by itself
+// with nil.
+func (c *Card) Reads(ctx context.Context, board *models.Dashboard) (*models.DataSource, error) {
+	ctx, err := c.reading(ctx, board)
+	if err != nil {
+		return nil, err
+	}
+
+	return sources.Answering(ctx, c.Source)
+}
+
+// reading is the context to ask the data source in, which may be another one for each customer.
+func (c *Card) reading(ctx context.Context, board *models.Dashboard) (context.Context, error) {
+	places := []*int64{c.Widget.CollectionID}
+	if board != nil {
+		places = []*int64{board.CollectionID, c.Widget.CollectionID}
+	}
+	if c.Dataset != nil {
+		places = append(places, c.Dataset.CollectionID)
+	}
+
+	return customers.Reading(ctx, c.Source, places...)
 }
 
 func (c *Card) drawer(ctx context.Context, request *Request) (*drawer, error) {

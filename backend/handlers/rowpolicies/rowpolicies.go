@@ -231,7 +231,7 @@ func Update(r *web.Request) *web.Response {
 		if err != nil {
 			return err
 		}
-		before := customers.Rows{Source: proposed.source, ByRules: proposed.source.RowSecurityEnabled, Rules: proposed.state.Rules}
+		before := customers.Rows{Source: proposed.source, ByRules: proposed.source.RowSecurityEnabled, Rules: proposed.state.Rules, PerCustomer: proposed.source.PerCustomer}
 		after := before
 		after.Rules = proposed.rules
 		opened := after.Opened(&before, readers)

@@ -33,6 +33,8 @@ type Visit struct {
 	ThemeID   *int64 // the one of the token, before the one of the dashboard
 
 	TokenID int64 // of an embed
+	// CustomerID is who the credential is for, or nil.
+	CustomerID *int64
 
 	versionID *int64 // nil follows what is published
 	card      string // the only one that it opens, or empty for the whole dashboard
@@ -49,7 +51,12 @@ type key struct{}
 // Enter returns the context of the visit, which has the organization of the dashboard and
 // no role in it.
 func Enter(ctx context.Context, organization *models.Organization, visit *Visit) context.Context {
-	return context.WithValue(tenant.WithOrganization(ctx, organization), key{}, visit)
+	ctx = tenant.WithOrganization(ctx, organization)
+	if visit.CustomerID != nil {
+		ctx = tenant.WithDatabaseOf(ctx, *visit.CustomerID)
+	}
+
+	return context.WithValue(ctx, key{}, visit)
 }
 
 // Of panics out of the routes for visitors.
@@ -66,6 +73,11 @@ func (v *Visit) Open(ctx context.Context) (*boards.Document, error) {
 		return nil, err
 	}
 
+	if stands, err := customers.Stands(ctx, v.CustomerID, v.Dashboard.CollectionID); err != nil {
+		return nil, err
+	} else if !stands {
+		return nil, InvalidToken()
+	}
 	if closed, err := closed(ctx, document); err != nil {
 		return nil, err
 	} else if closed {
@@ -84,6 +96,15 @@ func (v *Visit) Open(ctx context.Context) (*boards.Document, error) {
 	}
 
 	return document, nil
+}
+
+// Customer is whose logo and color the visitor sees.
+func (v *Visit) Customer(ctx context.Context) (*models.Customer, error) {
+	if v.CustomerID != nil {
+		return customers.ByID(ctx, v.CustomerID)
+	}
+
+	return customers.Of(ctx, v.Dashboard.CollectionID)
 }
 
 // unheld are the names of the locks that hold nothing in a version.

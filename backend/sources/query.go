@@ -146,6 +146,10 @@ type asked struct {
 }
 
 func (d *Databases) give(ctx context.Context, source *models.DataSource, query asked, origin Origin, keep Keep) (*Answer, error) {
+	source, err := Answering(ctx, source)
+	if err != nil {
+		return nil, err
+	}
 	answer, err := d.kept(ctx, source, query, origin, keep)
 	if err != nil {
 		return nil, d.explain(ctx, err)

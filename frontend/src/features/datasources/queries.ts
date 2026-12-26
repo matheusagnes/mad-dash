@@ -11,12 +11,18 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { datasourcesApi } from './api';
-import type { DataSource, DataSourcePayload, SchemaResult } from './types';
+import type {
+  CustomerDatabasesPayload,
+  DataSource,
+  DataSourcePayload,
+  SchemaResult,
+} from './types';
 
 export const datasourceKeys = {
   all: ['datasources'] as const,
   list: () => [...datasourceKeys.all, 'list'] as const,
   detail: (ulid: string) => [...datasourceKeys.all, 'detail', ulid] as const,
+  databases: (ulid: string) => [...datasourceKeys.all, 'databases', ulid] as const,
   schema: (ulid: string) => [...datasourceKeys.all, 'schema', ulid] as const,
 };
 
@@ -77,6 +83,27 @@ export function useTestConnection(ulid: string) {
       // Test persists status/version/lastCheckedAt server-side, win or lose.
       void queryClient.invalidateQueries({ queryKey: datasourceKeys.detail(ulid) });
       void queryClient.invalidateQueries({ queryKey: datasourceKeys.list() });
+    },
+  });
+}
+
+export function useCustomerDatabases(ulid: string) {
+  return useQuery({
+    queryKey: datasourceKeys.databases(ulid),
+    queryFn: () => datasourcesApi.databases(ulid),
+  });
+}
+
+export function useSaveCustomerDatabases(ulid: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: CustomerDatabasesPayload) => datasourcesApi.saveDatabases(ulid, payload),
+    onSuccess: (saved) => {
+      queryClient.setQueryData(datasourceKeys.databases(ulid), saved);
+      // Every number that came from it may be another one.
+      void queryClient.invalidateQueries({
+        predicate: ({ queryKey }) => queryKey !== datasourceKeys.databases(ulid),
+      });
     },
   });
 }

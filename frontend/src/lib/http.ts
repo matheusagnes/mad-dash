@@ -73,7 +73,7 @@ export function setOrganizationGetter(getter: TokenGetter): void {
   getOrganization = getter;
 }
 
-/** The customer that a person of more than one has open. */
+/** The customer that a person of more than one has open, or that somebody of the team sees as. */
 export function setCustomerGetter(getter: TokenGetter): void {
   getCustomer = getter;
 }

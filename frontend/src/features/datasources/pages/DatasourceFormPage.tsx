@@ -39,6 +39,7 @@ import { Skeleton } from '@/shared/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs';
 import { toast } from '@/shared/ui/sonner';
 import { ConnectionForm } from '../components/ConnectionForm';
+import { CustomerDatabasesSection } from '../components/CustomerDatabasesSection';
 import { SchemaTree } from '../components/SchemaTree';
 import { TestConnectionPanel } from '../components/TestConnectionPanel';
 import { useDatasource, useDeleteDatasource } from '../queries';
@@ -49,16 +50,10 @@ export function DatasourceFormPage() {
   if (isPending) return <Skeleton className="h-40 w-full" />;
   const canEdit = role !== null && role !== 'viewer';
   if (!ulid && !canEdit) return <Navigate to="/connections" replace />;
-  return <DatasourceDetail canEdit={canEdit} canDelete={isAdmin} />;
+  return <DatasourceDetail canEdit={canEdit} isAdmin={isAdmin} />;
 }
 
-function DatasourceDetail({
-  canEdit: canAuthor,
-  canDelete,
-}: {
-  canEdit: boolean;
-  canDelete: boolean;
-}) {
+function DatasourceDetail({ canEdit: canAuthor, isAdmin }: { canEdit: boolean; isAdmin: boolean }) {
   const { ulid } = useParams<{ ulid: string }>();
   const isEdit = Boolean(ulid);
   const { t } = useTranslation('connections');
@@ -72,7 +67,7 @@ function DatasourceDetail({
   const deleteMutation = useDeleteDatasource();
 
   const onDelete = () => {
-    if (!ulid || !canDelete) return;
+    if (!ulid || !isAdmin) return;
     deleteMutation.mutate(ulid, {
       onSuccess: () => {
         toast.success(t('form.deleted'));
@@ -96,7 +91,7 @@ function DatasourceDetail({
           </Link>
         </Button>
         <h1 className="min-w-0 flex-1 truncate text-xl font-semibold text-foreground">{title}</h1>
-        {canDelete && isEdit && detail.isSuccess && (
+        {isAdmin && isEdit && detail.isSuccess && (
           <AlertDialog>
             <AlertDialogTrigger asChild>
               <Button
@@ -182,6 +177,9 @@ function DatasourceDetail({
           <TabsContent value="connection" className="mt-4 flex flex-col gap-6">
             <ConnectionForm key={detail.data.ulid} dataSource={detail.data} />
             <TestConnectionPanel ulid={detail.data.ulid} />
+            {isAdmin && !detail.data.customer && (
+              <CustomerDatabasesSection ulid={detail.data.ulid} />
+            )}
             {/* Caching is a property of the CONNECTION, not of the credentials:
                 one slow warehouse behind twenty dashboards is set once here. */}
             <DataSourceCacheSection dataSourceUlid={detail.data.ulid} />

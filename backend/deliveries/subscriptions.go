@@ -299,7 +299,7 @@ func send(ctx context.Context, t *try[models.DashboardSubscription], s *models.D
 	if err := t.record(ctx, db.Values{"last_sent_at": now}); err != nil {
 		return nil, err
 	}
-	customer, err := customers.Of(ctx, board.CollectionID)
+	customer, err := allowed.look(ctx, board.CollectionID)
 	if err != nil {
 		return nil, err
 	}
@@ -353,6 +353,9 @@ func allowSubscription(ctx context.Context, s *models.DashboardSubscription) (*a
 	if !owner.may.EditContent(permissions.Place{Collection: board.CollectionID}) {
 		return nil, errDenied
 	}
+	if err := owner.attend(ctx, s.CustomerID, board.CollectionID); err != nil {
+		return nil, err
+	}
 	version, err := boards.Versions(&board).WhereEq("id", *board.PublishedVersionID).First(ctx)
 	if err != nil {
 		return nil, err
@@ -393,7 +396,7 @@ func allowSubscription(ctx context.Context, s *models.DashboardSubscription) (*a
 			continue
 		}
 		// All of them, even the ones that a message has no room for.
-		parts, err := owner.sees(ctx, card)
+		parts, err := owner.sees(ctx, &board, card)
 		if err != nil {
 			return nil, err
 		}
@@ -452,7 +455,13 @@ func (a *allowance) report(ctx context.Context, s *models.DashboardSubscription,
 	for _, w := range found {
 		names[w.ID], ids = w.ULID, append(ids, w.ID)
 	}
-	rows, err := tenant.Readable(ctx, tenant.Query[models.WidgetAlert](ctx).WhereEq("enabled", true).WhereIn("widget_id", ids).OrderBy("id"))
+	waiting := tenant.Query[models.WidgetAlert](ctx).WhereEq("enabled", true).WhereIn("widget_id", ids)
+	if s.CustomerID == nil {
+		waiting = waiting.WhereNull("customer_id")
+	} else {
+		waiting = waiting.WhereEq("customer_id", *s.CustomerID)
+	}
+	rows, err := tenant.Readable(ctx, waiting.OrderBy("id"))
 	if err != nil {
 		return nil, err
 	}

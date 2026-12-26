@@ -36,17 +36,17 @@ var gone = map[string][]string{
 var news = map[string][]string{
 	"sign_ins": nil, "password_links": nil, "api_keys": nil, "second_factors": nil, "recovery_codes": nil, "social_accounts": nil, "passkeys": nil,
 	"member_attributes": nil, "data_source_hidden_columns": nil, "data_source_hidden_column_groups": nil, "audit_events": nil,
-	"content_versions": nil, "glossary_terms": nil, "themes": nil, "attachments": nil, "customers": nil,
+	"content_versions": nil, "glossary_terms": nil, "themes": nil, "attachments": nil, "customers": nil, "customer_databases": nil,
 
 	"data_source_row_rules":  {"column_type", "attribute_name", "known_columns"},
 	"data_source_row_grants": {"every_row"},
 	"access_groups":          {"blocks_downloads", "customer_id", "customer_part"},
 	"collections":            {"customer_id"},
-	"data_sources":           {"customer_id"},
+	"data_sources":           {"customer_id", "per_customer"},
 	"organization_user":      {"external"},
-	"embed_tokens":           {"downloads_enabled", "widget_ulid", "theme_id"},
+	"embed_tokens":           {"customer_id", "downloads_enabled", "widget_ulid", "theme_id"},
 	"dashboards":             {"theme_id"},
-	"public_links":           {"downloads_enabled", "widget_ulid", "password", "last_day", "visits", "last_visited_at"},
+	"public_links":           {"customer_id", "downloads_enabled", "widget_ulid", "password", "last_day", "visits", "last_visited_at"},
 	"users":                  {"service", "password_changed_at"},
 	"organizations":          {"requires_second_factor", "allowed_ips", "open_hours", "refuses_passwords"},
 	"datasets":               {"owner_id"},
@@ -54,7 +54,8 @@ var news = map[string][]string{
 	"personal_access_tokens": {"method", "only_in", "ended_in", "ip_address", "device"},
 
 	"organization_invitations": {"customer_id"},
-	"dashboard_subscriptions":  {"filters", "charts", "only_with_rows", "subject", "reply_to"},
+	"widget_alerts":            {"customer_id"},
+	"dashboard_subscriptions":  {"customer_id", "filters", "charts", "only_with_rows", "subject", "reply_to"},
 }
 
 func isNew(c column) bool {

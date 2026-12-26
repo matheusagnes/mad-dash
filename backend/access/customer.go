@@ -8,6 +8,7 @@ import (
 
 	"app/api"
 	"app/customers"
+	"app/models"
 	"app/tenant"
 )
 
@@ -54,14 +55,43 @@ func asCustomer(r *web.Request, ctx context.Context) (context.Context, error) {
 	if !slices.Contains(ForCustomers, r.Route().Name) {
 		return nil, api.NotFound()
 	}
-	ulid := r.Header.Get("X-Customer")
-	if ulid == "" || !slices.Contains(oneCustomer, r.Route().Name) {
+	theirs, err := customers.Visible(ctx).Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ulid := r.Header.Get(Customer)
+	open := slices.IndexFunc(theirs, func(c models.Customer) bool { return c.ULID == ulid })
+	narrows := ulid != "" && slices.Contains(oneCustomer, r.Route().Name)
+	switch {
+	case open < 0 && narrows:
+		return nil, api.NotFound()
+	case open < 0 && len(theirs) == 1:
+		open = 0
+	case open < 0:
+		return ctx, nil // whoever is of two has to say which one
+	}
+	ctx = tenant.WithDatabaseOf(ctx, theirs[open].ID)
+	if narrows {
+		ctx = tenant.WithCustomer(ctx, theirs[open].ID)
+	}
+
+	return ctx, nil
+}
+
+// Customer is the header with the customer that is open, for the people of one. Somebody of the
+// organization sends it to see the databases that this customer sees.
+const Customer = "X-Customer"
+
+// seenAs is for somebody of the organization.
+func seenAs(r *web.Request, ctx context.Context) (context.Context, error) {
+	ulid := r.Header.Get(Customer)
+	if ulid == "" {
 		return ctx, nil
 	}
-	customer, err := customers.Visible(ctx).WhereEq("ulid", ulid).First(ctx)
+	customer, err := customers.Reader(ctx, ulid, nil)
 	if err != nil {
 		return nil, err
 	}
 
-	return tenant.WithCustomer(ctx, customer.ID), nil
+	return tenant.WithDatabaseOf(ctx, customer.ID), nil
 }

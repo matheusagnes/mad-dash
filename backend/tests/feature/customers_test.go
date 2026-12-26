@@ -875,6 +875,7 @@ func TestTheTrailSaysWhatWasDoneToACustomer(t *testing.T) {
 	a := openClientele(t, nil)
 	address := clients + "/" + a.kilo.ulid
 	a.owner.PatchJSON(address, map[string]any{"name": "Kilo Two"}).AssertOK()
+	a.owner.PutJSON("/api/v1/datasources/"+connect(t, a.client, a.ana, nil).ULID+"/databases", map[string]any{"perCustomer": true}).AssertOK()
 	a.owner.PostJSON(address+"/archive", nil).AssertOK()
 	a.owner.PostJSON(address+"/reopen", nil).AssertOK()
 	a.owner.PostJSON(address+"/resume", map[string]any{"chosen": []string{}}).AssertOK()

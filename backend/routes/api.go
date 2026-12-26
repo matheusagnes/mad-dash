@@ -165,6 +165,10 @@ func connections(route *routing.Router) {
 		route.Middleware(access.ThrottleSchemas{}).Get("/{ulid}/schema", datasources.Schema).Name("schema")
 		route.Middleware(access.ThrottleQueries{}, access.Role{Minimum: models.Editor}).Post("/{ulid}/query", datasources.Query).Name("query")
 
+		people := route.Middleware(access.Person{}, access.Role{Minimum: models.Admin})
+		people.Get("/{ulid}/databases", datasources.Databases).Name("databases.show")
+		people.Put("/{ulid}/databases", datasources.UpdateDatabases).Name("databases.update")
+
 		rows := route.Middleware(access.ThrottlePolicies{}, access.Role{Minimum: models.Admin}).Prefix("/{ulid}/row-policy").Name("row-policy.")
 		rows.Get("/", rowpolicies.Show).Name("show")
 		rows.Post("/review", rowpolicies.Review).Name("review")

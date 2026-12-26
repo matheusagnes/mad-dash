@@ -2118,6 +2118,26 @@
       "require": "Protects against somebody who listens to the network, not against somebody who pretends to be the database.",
       "verify-ca": "The certificate of the database has to be signed by the authority below.",
       "verify-full": "The safest option: signed by the authority, and for the host above."
+    },
+    "perCustomer": {
+      "title": "One database for each customer",
+      "hint": "The models and dashboards of this connection serve everybody, and each customer reads its own database. The tables need the same names and columns.",
+      "of": "Database of {{name}}",
+      "none": "None: shows no numbers",
+      "noChoices": "Create a connection of this customer, with the same kind of database.",
+      "unfit": "{{name}} (no longer fits)",
+      "without_one": "{{count}} customer without a database. They see a notice in place of the numbers, and never the ones of another.",
+      "without_other": "{{count}} customers without a database. They see a notice in place of the numbers, and never the ones of another.",
+      "saved": "Databases of the customers saved.",
+      "failed": "The databases of the customers could not be loaded.",
+      "refused": {
+        "other_customer": "One of these databases is now of another customer. Reload the page.",
+        "engine": "The database of the customer must be of the same kind as this connection.",
+        "kind": "This connection cannot stand in place of another.",
+        "rules": "The database of the customer has row rules of its own, which would not apply here. Write the rules on this connection.",
+        "customer": "This connection is of a single customer.",
+        "uploads": "The spreadsheets of everybody are in one file, and cannot be separated by customer here."
+      }
     }
   },
   "settings": {
@@ -4460,7 +4480,8 @@
       "unreadable": "People could not read what is written with these colors."
     },
     "customer": {
-      "not_empty": "This customer still has content. Move or delete its collections and connections, in the trash too."
+      "not_empty": "This customer still has content. Move or delete its collections and connections, in the trash too.",
+      "no_database": "These numbers come from the database of each customer, and there is none set here. Choose the customer or talk to whoever manages the organization."
     }
   },
   "assistant": {
@@ -6032,7 +6053,8 @@
       "customer_team_changed": "Changed the team of the customer",
       "customer_person_added": "Let somebody of a customer in",
       "customer_person_removed": "Removed somebody of a customer",
-      "customer_content_changed": "Changed whose customer it is of"
+      "customer_content_changed": "Changed whose customer it is of",
+      "customer_databases_changed": "Changed the databases of the customers"
     },
     "subjects": {
       "dashboard": "dashboard",
@@ -6341,6 +6363,18 @@
         "archived": "The customer is archived. Reopen it before you turn deliveries on.",
         "exists": "One of these deliveries does not exist anymore. Reload the page."
       }
+    },
+    "reader": {
+      "label": "Customer",
+      "for": "For which customer",
+      "nobody": "Nobody in particular",
+      "nobodyHint": "Each customer has its own database in this dashboard. Without choosing one, the cards that depend on it show no numbers.",
+      "linkHint": "The link shows the numbers of this customer, and whoever opens it cannot change that. Each customer has its own link.",
+      "embedHint": "The code shows the numbers of this customer, and the page it is in cannot change that.",
+      "sendHint": "It uses the numbers of this customer. Check that the recipients are theirs.",
+      "seeAs": "See with the numbers of",
+      "base": "Base database",
+      "failed": "The customers could not be loaded."
     }
   }
 }

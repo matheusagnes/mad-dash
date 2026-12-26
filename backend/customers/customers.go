@@ -325,11 +325,19 @@ func Archive(ctx context.Context, c *models.Customer) error {
 		}
 		collections, sources := owned(ctx, "collections", c.ID), owned(ctx, "data_sources", c.ID)
 		alerts := tenant.Query[models.WidgetAlert](ctx).WhereEq("enabled", true).
-			WhereIn("widget_id", db.Table("widgets").WhereEq("organization_id", c.OrganizationID).WhereGroup(func(q *db.Query) *db.Query {
-				return q.WhereIn("collection_id", collections).OrWhereGroup(func(q *db.Query) *db.Query { return q.WhereIn("data_source_id", sources) })
-			}).Select("id"))
+			WhereGroup(func(alerts *model.Builder[models.WidgetAlert]) *model.Builder[models.WidgetAlert] {
+				return alerts.WhereEq("customer_id", c.ID).OrWhereGroup(func(alerts *model.Builder[models.WidgetAlert]) *model.Builder[models.WidgetAlert] {
+					return alerts.WhereIn("widget_id", db.Table("widgets").WhereEq("organization_id", c.OrganizationID).WhereGroup(func(q *db.Query) *db.Query {
+						return q.WhereIn("collection_id", collections).OrWhereGroup(func(q *db.Query) *db.Query { return q.WhereIn("data_source_id", sources) })
+					}).Select("id"))
+				})
+			})
 		subscriptions := tenant.Query[models.DashboardSubscription](ctx).WhereEq("enabled", true).
-			WhereIn("dashboard_id", db.Table("dashboards").WhereEq("organization_id", c.OrganizationID).WhereIn("collection_id", collections).Select("id"))
+			WhereGroup(func(sent *model.Builder[models.DashboardSubscription]) *model.Builder[models.DashboardSubscription] {
+				return sent.WhereEq("customer_id", c.ID).OrWhereGroup(func(sent *model.Builder[models.DashboardSubscription]) *model.Builder[models.DashboardSubscription] {
+					return sent.WhereIn("dashboard_id", db.Table("dashboards").WhereEq("organization_id", c.OrganizationID).WhereIn("collection_id", collections).Select("id"))
+				})
+			})
 		paused := append([]models.Pause{}, c.Paused.V...)
 		stopped, err := alerts.Pluck[string](ctx, "ulid")
 		if err != nil {
@@ -522,6 +530,18 @@ func Moved(ctx context.Context, kind models.Subject, id int64, subject audit.Sub
 		name = c.Name
 	}
 	values["customer_id"], values["restricted"] = to, true
+	if kind == models.DataSourceSubject {
+		// It answers for nobody else, and nobody else answers for it.
+		values["per_customer"] = false
+		_, err := tenant.Query[models.CustomerDatabase](ctx).WhereGroup(func(q *model.Builder[models.CustomerDatabase]) *model.Builder[models.CustomerDatabase] {
+			return q.WhereEq("target_id", id).OrWhereGroup(func(q *model.Builder[models.CustomerDatabase]) *model.Builder[models.CustomerDatabase] {
+				return q.WhereEq("data_source_id", id)
+			})
+		}).Delete(ctx)
+		if err != nil {
+			return err
+		}
+	}
 	_, err := tenant.Query[models.GroupAccessGrant](ctx).WhereEq("subject_type", kind).WhereEq("subject_id", id).
 		WhereIn("access_group_id", db.Table("access_groups").WhereEq("organization_id", tenant.Organization(ctx).ID).WhereNotNull("customer_id").Select("id")).
 		Delete(ctx)

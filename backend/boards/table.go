@@ -4,11 +4,14 @@ import (
 	"context"
 	"net/http"
 
+	"go.laravel.com/db"
+
 	"app/api"
 	"app/engine/meaning"
 	"app/models"
 	"app/semantic"
 	"app/services"
+	"app/tenant"
 )
 
 // OfTable is a model of one table of a data source, which is not stored.
@@ -41,4 +44,13 @@ func OfTable(ctx context.Context, source *models.DataSource, name string) (*mode
 	}
 
 	return nil, refuse("does not exist in this connection.", "table_not_found")
+}
+
+// PerCustomer tells whether some of the widgets read a connection where each customer has its own
+// database.
+func PerCustomer(ctx context.Context, widgets []string) (bool, error) {
+	organization := tenant.Organization(ctx).ID
+
+	return tenant.Query[models.DataSource](ctx).WhereEq("per_customer", true).
+		WhereIn("id", db.Table("widgets").WhereEq("organization_id", organization).WhereIn("ulid", widgets).Select("data_source_id")).Exists(ctx)
 }

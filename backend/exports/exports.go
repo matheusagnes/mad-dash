@@ -23,6 +23,7 @@ import (
 	"app/api"
 	"app/audit"
 	"app/boards"
+	"app/customers"
 	"app/engine/dashboard"
 	"app/engine/ordered"
 	"app/engine/sheet"
@@ -138,7 +139,7 @@ func (o Owner) keep(ctx context.Context, export *models.Export, data input.Data)
 	if err != nil {
 		return nil, err
 	}
-	whole, err := json.Marshal([]any{export.WidgetULID, export.DashboardULID, export.Format, export.Locale, string(written)})
+	whole, err := json.Marshal([]any{export.WidgetULID, export.DashboardULID, export.Format, export.Locale, string(written), tenant.DatabaseOf(ctx)})
 	if err != nil {
 		return nil, err
 	}
@@ -148,6 +149,9 @@ func (o Owner) keep(ctx context.Context, export *models.Export, data input.Data)
 	}
 	name := []rune(export.Title)
 	export.UserID, export.PublicLinkID, export.EmbedTokenID = o.user, o.link, o.token
+	if customer := tenant.DatabaseOf(ctx); customer != 0 {
+		export.CustomerID = &customer
+	}
 	export.Title = string(name[:min(len(name), 200)])
 	hash := sha256.Sum256(whole)
 	export.Asked, export.AskedHash = string(written), hex.EncodeToString(hash[:])
@@ -220,14 +224,17 @@ func (o Owner) File(ctx context.Context, ulid string) (path, name string, err er
 	if err != nil {
 		return "", "", err
 	}
-	subject, cards, err := o.contents(ctx, export, data)
+	if ctx, err = as(ctx, export); err != nil {
+		return "", "", err
+	}
+	subject, board, cards, err := o.contents(ctx, export, data)
 	if err != nil {
 		return "", "", err
 	}
 	if err := o.mustDownload(ctx); err != nil {
 		return "", "", err
 	}
-	scope, err := scopeOf(ctx, cards)
+	scope, err := scopeOf(ctx, board, cards)
 	if err != nil {
 		return "", "", err
 	}
@@ -255,28 +262,44 @@ func (o Owner) mustDownload(ctx context.Context) error {
 	return nil
 }
 
+// as is the context of the customer whose databases were open when the file was asked for.
+func as(ctx context.Context, export *models.Export) (context.Context, error) {
+	if export.CustomerID == nil || export.UserID == nil { // a visitor came with it
+		return ctx, nil
+	}
+	theirs, err := customers.Visible(ctx).WhereEq("id", *export.CustomerID).WhereNull("archived_at").Exists(ctx)
+	if err == nil && !theirs {
+		err = api.NotFound()
+	}
+
+	return tenant.WithDatabaseOf(ctx, *export.CustomerID), err
+}
+
 // contents are the cards that a file is of, when its owner still sees them.
-func (o Owner) contents(ctx context.Context, export *models.Export, data input.Data) (audit.Subject, []*boards.Card, error) {
+func (o Owner) contents(ctx context.Context, export *models.Export, data input.Data) (audit.Subject, *models.Dashboard, []*boards.Card, error) {
 	if export.DashboardULID != nil {
 		board, err := o.open(ctx, *export.DashboardULID, data)
 		if err != nil {
-			return audit.Subject{}, nil, err
+			return audit.Subject{}, nil, nil, err
 		}
 		cards, err := board.cards(ctx)
 
-		return audit.OfDashboard(board.Document.Dashboard), cards, err
+		return audit.OfDashboard(board.Document.Dashboard), board.Document.Dashboard, cards, err
 	}
 	may, err := permissions.Of(ctx)
 	if err != nil {
-		return audit.Subject{}, nil, err
+		return audit.Subject{}, nil, nil, err
 	}
-	card, _, err := find(ctx, may, *export.WidgetULID, data)
+	card, request, err := find(ctx, may, *export.WidgetULID, data)
+	if err != nil {
+		return audit.Subject{}, nil, nil, err
+	}
 
-	return audit.Subject{Kind: audit.Widget, Ref: *export.WidgetULID, Name: export.Title}, []*boards.Card{card}, err
+	return audit.Subject{Kind: audit.Widget, Ref: *export.WidgetULID, Name: export.Title}, request.Dashboard, []*boards.Card{card}, nil
 }
 
 // scopeOf tells apart what a person may read of some cards at one time and at another.
-func scopeOf(ctx context.Context, cards []*boards.Card) (string, error) {
+func scopeOf(ctx context.Context, board *models.Dashboard, cards []*boards.Card) (string, error) {
 	rows, keys := map[int64]string{}, map[string]string{}
 	for _, card := range cards {
 		if card.Source == nil {
@@ -285,6 +308,10 @@ func scopeOf(ctx context.Context, cards []*boards.Card) (string, error) {
 		key, known := rows[card.Source.ID]
 		if !known {
 			scope, err := rowaccess.Scope(ctx, card.Source)
+			var from *models.DataSource
+			if err == nil {
+				from, err = card.Reads(ctx, board)
+			}
 			switch _, refused := errors.AsType[*api.Error](err); {
 			case refused:
 				key = "none"
@@ -293,6 +320,9 @@ func scopeOf(ctx context.Context, cards []*boards.Card) (string, error) {
 			default:
 				if key, err = scope.Key(); err != nil {
 					return "", err
+				}
+				if from.ID != card.Source.ID { // the database of a customer
+					key += " " + from.ULID
 				}
 			}
 			rows[card.Source.ID] = key

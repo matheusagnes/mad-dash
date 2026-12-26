@@ -41,6 +41,7 @@ func sharingTables(ctx context.Context) error {
 			table.Boolean("downloads_enabled").Default(false)
 			table.ULID("widget_ulid").Nullable()
 			table.ForeignID("theme_id").Nullable().Constrained().NullOnDelete()
+			table.ForeignID("customer_id").Nullable().Index().Constrained().CascadeOnDelete()
 		}},
 		table{"public_links", func(table *schema.Blueprint) {
 			table.ID()
@@ -55,6 +56,7 @@ func sharingTables(ctx context.Context) error {
 			table.ULID("widget_ulid").Nullable()
 			table.String("password").Nullable()
 			table.String("last_day").Length(10).Nullable()
+			table.ForeignID("customer_id").Nullable().Index().Constrained().CascadeOnDelete()
 			table.BigInteger("visits").Default(0)
 			table.Timestamp("last_visited_at").Nullable()
 			table.Timestamps()

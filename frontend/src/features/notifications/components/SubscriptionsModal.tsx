@@ -11,6 +11,8 @@
 import { Loader2, Mail, Pencil, Plus, Send, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ReaderChoice } from '@/features/customers/ReaderChoice';
+import { useDashboard } from '@/features/dashboards/queries';
 import { Button } from '@/shared/ui/button';
 import {
   Dialog,
@@ -64,6 +66,7 @@ interface Props {
 }
 
 interface FormState {
+  customer: string;
   mode: SubscriptionMode;
   drill: boolean;
   recipients: string[];
@@ -92,6 +95,7 @@ function browserTimezone(): string {
 
 function seed(subscription: DashboardSubscription | null): FormState {
   return {
+    customer: subscription?.customer?.ulid ?? '',
     mode: subscription?.mode ?? 'digest',
     drill: subscription?.insight?.drill ?? true,
     recipients: subscription?.recipients ?? [],
@@ -111,8 +115,9 @@ function seed(subscription: DashboardSubscription | null): FormState {
   };
 }
 
-function toPayload(form: FormState): SubscriptionPayload {
+function toPayload(form: FormState, perCustomer: boolean): SubscriptionPayload {
   return {
+    ...(perCustomer ? { customerUlid: form.customer || null } : {}),
     mode: form.mode,
     // Sent in both modes: the server stores the choice either way, so coming
     // back to the AI report finds the drill preference where it was left.
@@ -138,6 +143,7 @@ function toPayload(form: FormState): SubscriptionPayload {
 export function SubscriptionsModal({ open, onOpenChange, dashboardUlid }: Props) {
   const { t, i18n } = useTranslation('notifications');
   const { t: tDigest } = useTranslation('digest');
+  const board = useDashboard(dashboardUlid);
   const listQuery = useSubscriptions(dashboardUlid, open);
   const createMutation = useCreateSubscription(dashboardUlid);
   const updateMutation = useUpdateSubscription(dashboardUlid);
@@ -147,6 +153,7 @@ export function SubscriptionsModal({ open, onOpenChange, dashboardUlid }: Props)
   // `null` = closed, `'new'` = create form, otherwise the ulid being edited.
   const [editing, setEditing] = useState<string | null>(null);
   const [form, setForm] = useState<FormState>(() => seed(null));
+  const perCustomer = board.data?.perCustomer === true || form.customer !== '';
 
   const subscriptions = listQuery.data ?? [];
   const saving = createMutation.isPending || updateMutation.isPending;
@@ -211,9 +218,9 @@ export function SubscriptionsModal({ open, onOpenChange, dashboardUlid }: Props)
     };
 
     if (editing === 'new') {
-      createMutation.mutate(toPayload(form), done);
+      createMutation.mutate(toPayload(form, perCustomer), done);
     } else if (editing !== null) {
-      updateMutation.mutate({ ulid: editing, payload: toPayload(form) }, done);
+      updateMutation.mutate({ ulid: editing, payload: toPayload(form, perCustomer) }, done);
     }
   };
 
@@ -283,6 +290,7 @@ export function SubscriptionsModal({ open, onOpenChange, dashboardUlid }: Props)
                       )}
                     </p>
                     <p className="truncate text-[10px] text-muted-foreground">
+                      {subscription.customer && `${subscription.customer.name} · `}
                       {destinationsLabel(subscription)} · {subscription.timezone}
                     </p>
                     <p className="text-[10px] text-muted-foreground">
@@ -404,6 +412,19 @@ export function SubscriptionsModal({ open, onOpenChange, dashboardUlid }: Props)
                   </div>
                 )}
               </div>
+
+              {perCustomer && (
+                <ReaderChoice
+                  id="subscription-customer"
+                  value={form.customer}
+                  none={t('customers:reader.nobody')}
+                  label={t('customers:reader.for')}
+                  hint={t(
+                    form.customer ? 'customers:reader.sendHint' : 'customers:reader.nobodyHint',
+                  )}
+                  onChange={(customer) => setForm((f) => ({ ...f, customer }))}
+                />
+              )}
 
               <RecipientsInput
                 idPrefix="subscription"

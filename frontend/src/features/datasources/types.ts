@@ -75,6 +75,29 @@ export interface DataSourceOptions {
   [key: string]: unknown;
 }
 
+interface Named {
+  ulid: string;
+  name: string;
+}
+
+/** Which database each customer reads in place of a connection. */
+export interface CustomerDatabases {
+  perCustomer: boolean;
+  databases: {
+    customer: Named;
+    /** Null while it has none, and then its people get an error in place of data. */
+    dataSource: Named | null;
+    /** The connections of the customer that may answer. */
+    choices: Named[];
+  }[];
+}
+
+export interface CustomerDatabasesPayload {
+  perCustomer: boolean;
+  databases: { customerUlid: string; dataSourceUlid: string }[];
+  confirmShared?: boolean;
+}
+
 export interface DataSource {
   permissions?: ResourcePermissions;
   ulid: string;
@@ -98,6 +121,8 @@ export interface DataSource {
   restricted: boolean;
   /** Whose it is, when it is of a customer. */
   customer?: { ulid: string; name: string } | null;
+  /** Each customer reads its own database in place of this one. Only administrators get it. */
+  perCustomer?: boolean;
   options: DataSourceOptions | null;
   status: DataSourceStatus;
   serverVersion: string | null;

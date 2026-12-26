@@ -61,6 +61,7 @@ type WidgetAlert struct {
 	// LastValueScopeHash is the access LastValue was read with.
 	LastValueScopeHash *string                 `json:"-"`
 	LastEvaluation     *db.JSON[DeliveryState] `json:"-"`
+	CustomerID         *int64                  `json:"-"` // whose databases it reads, where each one has its own
 	CreatedBy          *int64                  `json:"-"`
 	CreatedAt          time.Time               `json:"-"`
 	UpdatedAt          time.Time               `json:"-"`
@@ -105,6 +106,7 @@ type DashboardSubscription struct {
 	ExecutionBound bool                        `json:"-"`
 	LastSentAt     *time.Time                  `json:"-"`
 	LastDelivery   *db.JSON[DeliveryState]     `json:"-"`
+	CustomerID     *int64                      `json:"-"` // whose databases it reads, where each one has its own
 	CreatedBy      *int64                      `json:"-"`
 	CreatedAt      time.Time                   `json:"-"`
 	UpdatedAt      time.Time                   `json:"-"`

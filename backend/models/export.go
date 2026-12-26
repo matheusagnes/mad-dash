@@ -30,6 +30,7 @@ type Export struct {
 	EmbedTokenID   *int64    `json:"-"`
 	WidgetULID     *string   `json:"-" db:"widget_ulid"`    // of a table
 	DashboardULID  *string   `json:"-" db:"dashboard_ulid"` // of a whole dashboard
+	CustomerID     *int64    `json:"-"`                     // whose databases it reads, where each customer has its own
 	Title          string    `json:"-" db:"name"`
 	Format         string    `json:"-"`
 	Locale         *string   `json:"-"` // nil when the numbers are for a machine

@@ -238,6 +238,9 @@ func ask(ctx context.Context, dataset *models.Dataset, question sqlgen.Question,
 	if err != nil {
 		return nil, nil, err
 	}
+	if ctx, err = customers.Reading(ctx, source, dataset.CollectionID); err != nil {
+		return nil, nil, err
+	}
 	m, err := semantic.Open(dataset)
 	if err != nil {
 		return nil, nil, err
