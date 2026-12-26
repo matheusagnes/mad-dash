@@ -46,6 +46,11 @@ func Scope(ctx context.Context, source *models.DataSource) (*sqlgen.RowScope, er
 
 		return sqlgen.NewRowScope(tables)
 	}
+	if source.ByRole() {
+		_, err := Role(ctx, source)
+
+		return sqlgen.EveryRow, err // the ones that the role reads
+	}
 
 	who, err := reader(ctx)
 	if err != nil {

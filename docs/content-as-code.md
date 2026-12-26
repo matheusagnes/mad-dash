@@ -3,9 +3,10 @@
 Dashboards, cards, models and the rest of what people make in mad-dash, as YAML files. Keep them
 in git, review a change before it is live, and take them from one installation to another.
 
-There are four ways to work with the same files:
+There are five ways to work with the same files:
 
 - **Settings › Content as code**, in the studio;
+- a [development space](spaces.md), where the changes are made apart and brought when they are ready;
 - a **git repository** that mad-dash reads and proposes to;
 - the **command line**, [`@mad-dash/cli`](../packages/mad-dash-cli/README.md), or the
   [API](api.md) that it uses;

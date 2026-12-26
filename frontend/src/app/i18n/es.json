@@ -2767,7 +2767,8 @@
         "same_source": "Ya lee de esta conexión.",
         "other_customer": "La otra conexión es de un cliente, y esta no es suya: quien ve los paneles leería los números de otra persona.",
         "unprotected": "En la otra conexión las personas leerían más de lo permitido. Cambia primero sus reglas de filas.",
-        "review_stale": "Algo cambió desde que comprobaste. Comprueba de nuevo."
+        "review_stale": "Algo cambió desde que comprobaste. Comprueba de nuevo.",
+        "roles": "En una de las dos conexiones la base decide qué lee cada persona, así que no se puede decir qué cambiaría para cada una."
       },
       "access": {
         "title": "Las reglas de filas de la otra conexión no son las mismas:",
@@ -3464,6 +3465,14 @@
         "label": "Solo lo que permiten las reglas",
         "hint": "Cada persona ve las filas y columnas de las reglas de esta conexión.",
         "confirm": "Proteger con las reglas"
+      },
+      "roles": {
+        "label": "Lo que la base deja leer a cada uno",
+        "hint": "Cada persona lee con su propio rol de la base, que decide sobre tablas, columnas y filas. Las reglas de aquí no valen.",
+        "confirm": "Proteger con los roles",
+        "attribute": "Atributo con el nombre del rol",
+        "attributeHint": "Cada persona necesita este atributo con un rol, y la cuenta de esta conexión tiene que ser miembro de todos los roles. Quien no tiene ninguno no lee nada.",
+        "effects": "Los análisis en SQL siguen abriéndose, con el rol de cada persona. Los enlaces públicos y las incorporaciones dejan de mostrar estos datos, y solo quien administra escribe en ellos. Los nombres de todas las tablas siguen apareciendo a quien puede usar la conexión."
       },
       "open": {
         "label": "Todo",
@@ -5873,7 +5882,9 @@
       "depth": "Hay demasiadas colecciones, una dentro de otra. El límite es 8.",
       "personalFolder": "Una colección personal no se puede mover, compartir ni eliminar.",
       "onlyBuilder": "En esta conexión puede usar el constructor, y no SQL. Hable con quien administra su acceso.",
-      "noQueries": "En esta conexión ve lo que hicieron los demás, y no crea consultas. Hable con quien administra su acceso."
+      "noQueries": "En esta conexión ve lo que hicieron los demás, y no crea consultas. Hable con quien administra su acceso.",
+      "noRole": "No tienes un rol para leer estos datos. Habla con quien administra.",
+      "roleWrites": "Estos datos no se pueden cambiar con tu acceso."
     },
     "download": {
       "forbidden": "Descargar resultados está desactivado para ti. Habla con quien administra la organización."
@@ -8942,6 +8953,9 @@
       "rows_written": "Escribió filas en la base",
       "procedure_called": "Ejecutó un procedimiento",
       "writing_undone": "Deshizo un cambio en la base",
+      "space_created": "Creó un espacio de desarrollo",
+      "space_brought": "Llevó cambios de un espacio de desarrollo",
+      "space_erased": "Borró un espacio de desarrollo",
       "transform_added": "Creó una tabla generada",
       "transform_changed": "Cambió una tabla generada",
       "transform_removed": "Eliminó una tabla generada",
@@ -11023,7 +11037,10 @@
       "source_missing": "El modelo, la tarjeta o la tabla que esta tarjeta lee no está en esta conexión.",
       "source_cycle": "Esta tarjeta acaba leyendo su propia respuesta.",
       "other": "El contenido del archivo no es válido: {{message}}",
-      "too_many_maps": "El destino ya tiene el máximo de mapas. Borra uno que nadie use."
+      "too_many_maps": "El destino ya tiene el máximo de mapas. Borra uno que nadie use.",
+      "too_many_spaces": "Ya hay 10 espacios. Borra uno primero.",
+      "space_in_space": "Esto ya es un espacio.",
+      "space_unreadable": "Algo del contenido no se puede leer. Arréglalo o bórralo e inténtalo de nuevo."
     },
     "invalid": {
       "url": "Esta dirección no se puede usar. Empieza con https://, no lleva usuario ni contraseña y no es de una red interna.",
@@ -11057,7 +11074,37 @@
     "proposed_one": "{{count}} archivo en la rama {{branch}}",
     "proposed_other": "{{count}} archivos en la rama {{branch}}",
     "cliTitle": "Desde la línea de comandos",
-    "cliHint": "Para una automatización, o para un agente que trabaja con los archivos. Usa una clave de API de administrador."
+    "cliHint": "Para una automatización, o para un agente que trabaja con los archivos. Usa una clave de API de administrador.",
+    "spaces": {
+      "title": "Espacios de desarrollo",
+      "hint": "Una copia del contenido para cambiar sin que nadie lo vea. Cuando esté listo, trae los cambios. Solo entran administradores.",
+      "none": "Todavía no hay espacios.",
+      "failed": "No se pudieron cargar los espacios.",
+      "name": "Nombre del nuevo espacio",
+      "nameHint": "Las conexiones van también, con las mismas bases y contraseñas, sin el usuario que escribe. Las alertas y los envíos programados no salen de un espacio.",
+      "create": "Crear espacio",
+      "made": "Creado por {{name}}, {{at}}",
+      "somebody": "alguien que ya no está",
+      "leftOut_one": "{{count}} elemento no se copió",
+      "leftOut_other": "{{count}} elementos no se copiaron",
+      "leftOutHint": "Las hojas de cálculo enviadas, las cuentas de otros servicios y el lago se quedan solo en la organización, con todo lo que los lee. También queda fuera lo que no se pudo leer.",
+      "enter": "Entrar",
+      "bringHome": "Traer cambios",
+      "bringCopy": "Actualizar el espacio",
+      "erase": "Borrar",
+      "eraseTitle": "¿Borrar el espacio {{name}}?",
+      "eraseHint": "Todo lo que hay en él desaparece, también lo que aún no se trajo. No se puede deshacer.",
+      "homeHint": "Lo que cambió en el espacio viene a la organización.",
+      "copyHint": "Lo que cambió en la organización desde entonces va al espacio.",
+      "conflicts_one": "{{count}} archivo cambió en los dos lados",
+      "conflicts_other": "{{count}} archivos cambiaron en los dos lados",
+      "conflictsHome": "Marca los que deben quedar como están en el espacio. Los demás quedan como están en la organización.",
+      "conflictsCopy": "Marca los que deben quedar como están en la organización. Los demás quedan como están en el espacio.",
+      "inside": "Estás en un espacio de desarrollo. Nadie fuera de él ve lo que cambia aquí.",
+      "leave": "Volver a la organización",
+      "insideHint": "Esto ya es un espacio. Vuelve a la organización para traer los cambios.",
+      "nothing": "Nada cambió."
+    }
   },
   "search": {
     "title": "Buscar",

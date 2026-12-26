@@ -23,6 +23,7 @@ import { useOwnLanguage } from '@/features/account/use-own-language';
 import { useSessionStore } from '@/features/auth/session-store';
 import { CustomerSwitcher } from '@/features/customers/CustomerSwitcher';
 import { useCurrentRole } from '@/features/organizations/queries';
+import { SpaceNotice } from '@/features/organizations/SpaceNotice';
 import { MobileWorkspaceName, WorkspaceSwitcher } from '@/features/organizations/WorkspaceSwitcher';
 import {
   CommandPalette,
@@ -238,6 +239,7 @@ export function Topbar() {
         </DropdownMenu>
       </div>
       <MobileWorkspaceName />
+      <SpaceNotice />
     </header>
   );
 }

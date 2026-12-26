@@ -2767,7 +2767,8 @@
         "same_source": "Já lê desta conexão.",
         "other_customer": "A outra conexão é de um cliente, e esta não é dele: quem vê os painéis leria os números de outra pessoa.",
         "unprotected": "Na outra conexão as pessoas leriam mais do que podem. Ajuste as regras de linhas dela primeiro.",
-        "review_stale": "Algo mudou desde que você conferiu. Confira de novo."
+        "review_stale": "Algo mudou desde que você conferiu. Confira de novo.",
+        "roles": "Em uma das duas conexões é o banco que decide o que cada pessoa lê, então não dá para dizer o que mudaria para cada uma."
       },
       "access": {
         "title": "As regras de linhas da outra conexão não são as mesmas:",
@@ -3464,6 +3465,14 @@
         "label": "Só o que as regras permitem",
         "hint": "Cada pessoa vê as linhas e as colunas das regras desta conexão.",
         "confirm": "Proteger com as regras"
+      },
+      "roles": {
+        "label": "O que o banco deixa cada um ler",
+        "hint": "Cada pessoa lê com o seu próprio papel no banco, que decide sobre tabelas, colunas e linhas. As regras daqui não valem.",
+        "confirm": "Proteger com os papéis",
+        "attribute": "Atributo com o nome do papel",
+        "attributeHint": "Cada pessoa precisa deste atributo com um papel nele, e a conta desta conexão tem de ser membro de todos os papéis. Quem não tem nenhum não lê nada.",
+        "effects": "Análises em SQL continuam abrindo, com o papel de cada pessoa. Links públicos e incorporações param de mostrar estes dados, e só quem administra escreve neles. Os nomes de todas as tabelas ainda aparecem para quem pode usar a conexão."
       },
       "open": {
         "label": "Tudo",
@@ -5873,7 +5882,9 @@
       "depth": "São coleções demais, uma dentro da outra. O limite é 8.",
       "personalFolder": "A coleção pessoal não pode ser movida, compartilhada nem excluída.",
       "onlyBuilder": "Nesta conexão você usa o construtor, e não SQL. Fale com quem administra o acesso a ela.",
-      "noQueries": "Nesta conexão você vê o que os outros fizeram, e não cria consultas. Fale com quem administra o acesso a ela."
+      "noQueries": "Nesta conexão você vê o que os outros fizeram, e não cria consultas. Fale com quem administra o acesso a ela.",
+      "noRole": "Você não tem um papel para ler estes dados. Fale com quem administra.",
+      "roleWrites": "Estes dados não podem ser alterados com o seu acesso."
     },
     "download": {
       "forbidden": "Baixar resultados está desligado para você. Fale com quem administra a organização."
@@ -8942,6 +8953,9 @@
       "rows_written": "Gravou linhas no banco",
       "procedure_called": "Executou um procedimento",
       "writing_undone": "Desfez uma gravação",
+      "space_created": "Criou um espaço de desenvolvimento",
+      "space_brought": "Levou mudanças de um espaço de desenvolvimento",
+      "space_erased": "Apagou um espaço de desenvolvimento",
       "transform_added": "Criou uma tabela gerada",
       "transform_changed": "Mudou uma tabela gerada",
       "transform_removed": "Excluiu uma tabela gerada",
@@ -11023,7 +11037,10 @@
       "source_missing": "O modelo, o cartão ou a tabela que este cartão lê não existe nesta conexão.",
       "source_cycle": "Este cartão acaba lendo a própria resposta.",
       "other": "O conteúdo do arquivo não é válido: {{message}}",
-      "too_many_maps": "O destino já tem o máximo de mapas. Apague um que ninguém usa."
+      "too_many_maps": "O destino já tem o máximo de mapas. Apague um que ninguém usa.",
+      "too_many_spaces": "Já existem 10 espaços. Apague um primeiro.",
+      "space_in_space": "Isto já é um espaço.",
+      "space_unreadable": "Algo no conteúdo não pode ser lido. Conserte ou apague esse item e tente de novo."
     },
     "invalid": {
       "url": "Esse endereço não pode ser usado. Ele começa com https://, não leva usuário nem senha e não é de rede interna.",
@@ -11057,7 +11074,37 @@
     "proposed_one": "{{count}} arquivo no branch {{branch}}",
     "proposed_other": "{{count}} arquivos no branch {{branch}}",
     "cliTitle": "Pela linha de comando",
-    "cliHint": "Para uma automação, ou para um agente que trabalha com os arquivos. Usa uma chave de API de administrador."
+    "cliHint": "Para uma automação, ou para um agente que trabalha com os arquivos. Usa uma chave de API de administrador.",
+    "spaces": {
+      "title": "Espaços de desenvolvimento",
+      "hint": "Uma cópia do conteúdo para mexer sem ninguém ver. Quando estiver pronto, traga as mudanças. Só administradores entram.",
+      "none": "Nenhum espaço ainda.",
+      "failed": "Não foi possível carregar os espaços.",
+      "name": "Nome do novo espaço",
+      "nameHint": "As conexões vão junto, com os mesmos bancos e senhas, sem o usuário que grava. Alertas e envios agendados não saem de um espaço.",
+      "create": "Criar espaço",
+      "made": "Criado por {{name}}, {{at}}",
+      "somebody": "alguém que saiu",
+      "leftOut_one": "{{count}} item não foi copiado",
+      "leftOut_other": "{{count}} itens não foram copiados",
+      "leftOutHint": "Planilhas enviadas, contas de outros serviços e o lago ficam só na organização, com tudo o que lê deles. Também fica de fora o que não pôde ser lido.",
+      "enter": "Entrar",
+      "bringHome": "Trazer mudanças",
+      "bringCopy": "Atualizar o espaço",
+      "erase": "Apagar",
+      "eraseTitle": "Apagar o espaço {{name}}?",
+      "eraseHint": "Tudo o que está nele some, também o que ainda não foi trazido. Não dá para desfazer.",
+      "homeHint": "O que mudou no espaço vem para a organização.",
+      "copyHint": "O que mudou na organização desde então vai para o espaço.",
+      "conflicts_one": "{{count}} arquivo mudou nos dois lados",
+      "conflicts_other": "{{count}} arquivos mudaram nos dois lados",
+      "conflictsHome": "Marque os que devem ficar como estão no espaço. Os outros ficam como estão na organização.",
+      "conflictsCopy": "Marque os que devem ficar como estão na organização. Os outros ficam como estão no espaço.",
+      "inside": "Você está em um espaço de desenvolvimento. Ninguém fora dele vê o que muda aqui.",
+      "leave": "Voltar para a organização",
+      "insideHint": "Isto já é um espaço. Volte para a organização para trazer as mudanças.",
+      "nothing": "Nada mudou."
+    }
   },
   "search": {
     "title": "Buscar",

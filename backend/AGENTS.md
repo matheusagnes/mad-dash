@@ -116,6 +116,8 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
 - `input/`, `api/`: what comes in and what goes out, in the shapes that the studio and the customers read.
 - `contentcode/`: the content of an organization as files: writing them, planning and applying.
   What a file has of each kind is written in `state.go` and read in `read.go`.
+- `spaces/`: a copy of the content of an organization, in another one that only its administrators enter, and
+  what changed in each side going to the other. It uses the files of `contentcode/`.
 - `repository/`: reads and proposes those files in git, without running anything of it.
 - `setup/`: the first organizations of an installation, from a file.
 - `moving/`: makes the content of one connection read another one.

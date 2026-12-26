@@ -2767,7 +2767,8 @@
         "same_source": "It already reads from this connection.",
         "other_customer": "The other connection is of a customer, and this one is not theirs: who sees the dashboards would read the numbers of somebody else.",
         "unprotected": "People would read more than they may in the other connection. Change its rules about rows first.",
-        "review_stale": "Something changed since you checked. Check again."
+        "review_stale": "Something changed since you checked. Check again.",
+        "roles": "In one of the two connections the database decides what each person reads, so it is not possible to tell what would change for each one."
       },
       "access": {
         "title": "The rules about rows of the other connection are not the same:",
@@ -3464,6 +3465,14 @@
         "label": "Only what the rules allow",
         "hint": "Each person sees the rows and columns in the rules of this connection.",
         "confirm": "Protect with the rules"
+      },
+      "roles": {
+        "label": "What the database lets each one read",
+        "hint": "Each person reads with their own role of the database, which decides about tables, columns and rows. The rules here are not used.",
+        "confirm": "Protect with the roles",
+        "attribute": "Attribute with the name of the role",
+        "attributeHint": "Each person needs this attribute with one role in it, and the account of this connection has to be a member of every role. Whoever has none reads nothing.",
+        "effects": "SQL analyses go on opening, with the role of each person. Public links and embeds stop showing this data, and nobody but administrators writes in it. The names of all the tables still appear to whoever may use the connection."
       },
       "open": {
         "label": "Everything",
@@ -5873,7 +5882,9 @@
       "depth": "There are too many collections, one inside the other. The limit is 8.",
       "personalFolder": "A personal collection cannot be moved, shared or deleted.",
       "onlyBuilder": "With this connection you may use the builder, and not SQL. Talk to whoever manages its access.",
-      "noQueries": "With this connection you see what others made, and make no queries. Talk to whoever manages its access."
+      "noQueries": "With this connection you see what others made, and make no queries. Talk to whoever manages its access.",
+      "noRole": "You have no role to read this data with. Ask an administrator.",
+      "roleWrites": "This data cannot be written with your access."
     },
     "download": {
       "forbidden": "Downloading results is turned off for you. Talk to whoever manages the organization."
@@ -8942,6 +8953,9 @@
       "rows_written": "Wrote rows in the database",
       "procedure_called": "Ran a procedure",
       "writing_undone": "Undid a change in the database",
+      "space_created": "Created a development space",
+      "space_brought": "Brought changes of a development space",
+      "space_erased": "Erased a development space",
       "transform_added": "Made a generated table",
       "transform_changed": "Changed a generated table",
       "transform_removed": "Deleted a generated table",
@@ -11023,7 +11037,10 @@
       "source_missing": "The model, the card or the table that this card reads is not in this connection.",
       "source_cycle": "This card ends up reading its own answer.",
       "other": "What is in the file is not valid: {{message}}",
-      "too_many_maps": "The destination has as many maps as it can. Delete one that nobody uses."
+      "too_many_maps": "The destination has as many maps as it can. Delete one that nobody uses.",
+      "too_many_spaces": "There are 10 spaces already. Erase one first.",
+      "space_in_space": "This is a space already.",
+      "space_unreadable": "Something in the content cannot be read. Fix or delete it, and try again."
     },
     "invalid": {
       "url": "This address cannot be used. It begins with https://, has no user or password in it, and is not of an internal network.",
@@ -11057,7 +11074,37 @@
     "proposed_one": "{{count}} file in the branch {{branch}}",
     "proposed_other": "{{count}} files in the branch {{branch}}",
     "cliTitle": "From the command line",
-    "cliHint": "For a pipeline, or for an agent that works with the files. It uses an API key of an administrator."
+    "cliHint": "For a pipeline, or for an agent that works with the files. It uses an API key of an administrator.",
+    "spaces": {
+      "title": "Development spaces",
+      "hint": "A copy of the content to change without anybody seeing it. When it is ready, bring the changes. Only administrators enter.",
+      "none": "No spaces yet.",
+      "failed": "The spaces could not be loaded.",
+      "name": "Name of the new space",
+      "nameHint": "The connections go too, with the same databases and passwords, without the login that writes. Alerts and scheduled deliveries do not leave a space.",
+      "create": "Create space",
+      "made": "Created by {{name}}, {{at}}",
+      "somebody": "somebody who left",
+      "leftOut_one": "{{count}} item was not copied",
+      "leftOut_other": "{{count}} items were not copied",
+      "leftOutHint": "Spreadsheets that were sent, accounts of other services and the lake stay in the organization only, with everything that reads them. What could not be read is left out too.",
+      "enter": "Enter",
+      "bringHome": "Bring changes",
+      "bringCopy": "Update the space",
+      "erase": "Erase",
+      "eraseTitle": "Erase the space {{name}}?",
+      "eraseHint": "Everything in it goes away, and so does what was not brought yet. This cannot be undone.",
+      "homeHint": "What changed in the space comes to the organization.",
+      "copyHint": "What changed in the organization since then goes to the space.",
+      "conflicts_one": "{{count}} file changed in both sides",
+      "conflicts_other": "{{count}} files changed in both sides",
+      "conflictsHome": "Check the ones that should be as they are in the space. The others stay as they are in the organization.",
+      "conflictsCopy": "Check the ones that should be as they are in the organization. The others stay as they are in the space.",
+      "inside": "You are in a development space. Nobody outside it sees what changes here.",
+      "leave": "Back to the organization",
+      "insideHint": "This is a space already. Go back to the organization to bring the changes.",
+      "nothing": "Nothing changed."
+    }
   },
   "search": {
     "title": "Search",

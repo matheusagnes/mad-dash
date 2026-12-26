@@ -2767,7 +2767,8 @@
         "same_source": "La lecture se fait déjà depuis cette connexion.",
         "other_customer": "L’autre connexion appartient à un client, et pas celle-ci à ce client : les lecteurs des tableaux de bord liraient les chiffres de quelqu’un d’autre.",
         "unprotected": "Dans l’autre connexion, certaines personnes pourraient lire plus qu’elles n’y sont autorisées. Modifiez d’abord ses règles sur les lignes.",
-        "review_stale": "Quelque chose a changé depuis votre vérification. Vérifiez à nouveau."
+        "review_stale": "Quelque chose a changé depuis votre vérification. Vérifiez à nouveau.",
+        "roles": "Dans l’une des deux connexions, c’est la base qui décide de ce que chaque personne lit : impossible de dire ce qui changerait pour chacune."
       },
       "access": {
         "title": "Les règles sur les lignes de l’autre connexion ne sont pas les mêmes :",
@@ -3464,6 +3465,14 @@
         "label": "Seulement ce que les règles autorisent",
         "hint": "Chaque personne voit les lignes et les colonnes prévues par les règles de cette connexion.",
         "confirm": "Protéger avec les règles"
+      },
+      "roles": {
+        "label": "Ce que la base laisse lire à chacun",
+        "hint": "Chaque personne lit avec son propre rôle dans la base, qui décide des tables, des colonnes et des lignes. Les règles d’ici ne s’appliquent pas.",
+        "confirm": "Protéger avec les rôles",
+        "attribute": "Attribut contenant le nom du rôle",
+        "attributeHint": "Chaque personne a besoin de cet attribut avec un seul rôle, et le compte de cette connexion doit être membre de tous les rôles. Sans rôle, on ne lit rien.",
+        "effects": "Les analyses SQL continuent de s’ouvrir, avec le rôle de chaque personne. Les liens publics et intégrations cessent d’afficher ces données, et seuls les administrateurs y écrivent. Les noms de toutes les tables restent visibles pour qui peut utiliser la connexion."
       },
       "open": {
         "label": "Tout",
@@ -5873,7 +5882,9 @@
       "depth": "Il y a trop de collections imbriquées les unes dans les autres. La limite est 8.",
       "personalFolder": "Une collection personnelle ne peut être ni déplacée, ni partagée, ni supprimée.",
       "onlyBuilder": "Dans cette connexion, vous utilisez le générateur, et pas le SQL. Parlez à la personne qui en gère l’accès.",
-      "noQueries": "Dans cette connexion, vous voyez ce que les autres ont fait, sans créer de requêtes. Parlez à la personne qui en gère l’accès."
+      "noQueries": "Dans cette connexion, vous voyez ce que les autres ont fait, sans créer de requêtes. Parlez à la personne qui en gère l’accès.",
+      "noRole": "Vous n’avez pas de rôle pour lire ces données. Adressez-vous à un administrateur.",
+      "roleWrites": "Ces données ne peuvent pas être modifiées avec votre accès."
     },
     "download": {
       "forbidden": "Le téléchargement des résultats est désactivé pour vous. Contactez la personne qui gère l’organisation."
@@ -8942,6 +8953,9 @@
       "rows_written": "A écrit des lignes dans la base",
       "procedure_called": "A exécuté une procédure",
       "writing_undone": "A annulé une modification dans la base",
+      "space_created": "A créé un espace de développement",
+      "space_brought": "A porté des changements d’un espace de développement",
+      "space_erased": "A effacé un espace de développement",
       "transform_added": "A créé une table générée",
       "transform_changed": "A modifié une table générée",
       "transform_removed": "A supprimé une table générée",
@@ -11023,7 +11037,10 @@
       "source_missing": "Le modèle, la carte ou la table que lit cette carte n’est pas dans cette connexion.",
       "source_cycle": "Cette carte finit par lire sa propre réponse.",
       "other": "Le contenu du fichier n’est pas valide : {{message}}",
-      "too_many_maps": "La destination a déjà le maximum de cartes. Supprimez-en une que personne n’utilise."
+      "too_many_maps": "La destination a déjà le maximum de cartes. Supprimez-en une que personne n’utilise.",
+      "too_many_spaces": "Il y a déjà 10 espaces. Effacez-en un d’abord.",
+      "space_in_space": "C’est déjà un espace.",
+      "space_unreadable": "Quelque chose dans le contenu ne peut pas être lu. Corrigez-le ou supprimez-le, puis réessayez."
     },
     "invalid": {
       "url": "Cette adresse ne peut pas être utilisée. Elle commence par https://, ne contient ni utilisateur ni mot de passe et n’est pas d’un réseau interne.",
@@ -11057,7 +11074,37 @@
     "proposed_one": "{{count}} fichier dans la branche {{branch}}",
     "proposed_other": "{{count}} fichiers dans la branche {{branch}}",
     "cliTitle": "En ligne de commande",
-    "cliHint": "Pour une automatisation, ou pour un agent qui travaille avec les fichiers. Utilise une clé API d’administrateur."
+    "cliHint": "Pour une automatisation, ou pour un agent qui travaille avec les fichiers. Utilise une clé API d’administrateur.",
+    "spaces": {
+      "title": "Espaces de développement",
+      "hint": "Une copie du contenu à modifier sans que personne ne le voie. Quand elle est prête, rapportez les changements. Seuls les administrateurs y entrent.",
+      "none": "Aucun espace pour l’instant.",
+      "failed": "Impossible de charger les espaces.",
+      "name": "Nom du nouvel espace",
+      "nameHint": "Les connexions sont copiées aussi, avec les mêmes bases et mots de passe, sans l’utilisateur qui écrit. Les alertes et les envois programmés ne partent pas d’un espace.",
+      "create": "Créer l’espace",
+      "made": "Créé par {{name}}, {{at}}",
+      "somebody": "quelqu’un qui est parti",
+      "leftOut_one": "{{count}} élément n’a pas été copié",
+      "leftOut_other": "{{count}} éléments n’ont pas été copiés",
+      "leftOutHint": "Les feuilles de calcul envoyées, les comptes d’autres services et le lac restent seulement dans l’organisation, avec tout ce qui les lit. Ce qui n’a pas pu être lu est laissé aussi.",
+      "enter": "Entrer",
+      "bringHome": "Rapporter les changements",
+      "bringCopy": "Mettre à jour l’espace",
+      "erase": "Effacer",
+      "eraseTitle": "Effacer l’espace {{name}} ?",
+      "eraseHint": "Tout ce qu’il contient disparaît, y compris ce qui n’a pas encore été rapporté. C’est irréversible.",
+      "homeHint": "Ce qui a changé dans l’espace vient dans l’organisation.",
+      "copyHint": "Ce qui a changé dans l’organisation depuis va dans l’espace.",
+      "conflicts_one": "{{count}} fichier a changé des deux côtés",
+      "conflicts_other": "{{count}} fichiers ont changé des deux côtés",
+      "conflictsHome": "Cochez ceux qui doivent être comme dans l’espace. Les autres restent comme dans l’organisation.",
+      "conflictsCopy": "Cochez ceux qui doivent être comme dans l’organisation. Les autres restent comme dans l’espace.",
+      "inside": "Vous êtes dans un espace de développement. Personne en dehors ne voit ce qui change ici.",
+      "leave": "Revenir à l’organisation",
+      "insideHint": "C’est déjà un espace. Revenez à l’organisation pour rapporter les changements.",
+      "nothing": "Rien n’a changé."
+    }
   },
   "search": {
     "title": "Rechercher",

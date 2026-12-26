@@ -61,6 +61,7 @@ import (
 	"app/handlers/signon"
 	"app/handlers/snippets"
 	"app/handlers/solutions"
+	"app/handlers/spaces"
 	"app/handlers/sso"
 	"app/handlers/studies"
 	"app/handlers/templates"
@@ -557,6 +558,15 @@ func connections(route *routing.Router) {
 		editor.Post("/", glossary.Store).Name("store")
 		editor.Patch("/{ulid}", glossary.Update).Name("update")
 		editor.Delete("/{ulid}", glossary.Destroy).Name("destroy")
+	})
+	route.Prefix("/spaces").Name("spaces.").Middleware(access.Role{Minimum: models.Admin}, access.Person{}).Group(func(route *routing.Router) {
+		reads := route.Middleware(access.ThrottleQueries{})
+		route.Get("/", spaces.Index).Name("index")
+		reads.Post("/", spaces.Store).Name("store")
+		route.Delete("/{ulid}", spaces.Destroy).Name("destroy")
+		route.Post("/{ulid}/enter", spaces.Enter).Name("enter")
+		reads.Post("/{ulid}/plan", spaces.Plan).Name("plan")
+		reads.Post("/{ulid}/bring", spaces.Bring).Name("bring")
 	})
 	route.Prefix("/letterheads").Name("letterheads.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Role{Minimum: models.Editor})

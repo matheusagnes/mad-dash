@@ -117,7 +117,7 @@ export function ReviewContent({ origin, onDone }: { origin: Origin; onDone?: () 
   );
 }
 
-function Choice({
+export function Choice({
   label,
   hint,
   checked,
@@ -147,7 +147,7 @@ function Choice({
   );
 }
 
-function PlanList({ plan }: { plan: ContentPlan }) {
+export function PlanList({ plan }: { plan: ContentPlan }) {
   const { t } = useTranslation('contentCode');
   const listed = plan.entries.filter((one) => !['unchanged', 'unmanaged'].includes(one.status));
   const part = (name: string) =>
