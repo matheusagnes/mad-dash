@@ -131,6 +131,9 @@ test('filters depend on others, change the charts and are remembered', async ({
       const rows = root.locator('.tbl tbody tr');
       await expect(rows.nth(3)).toBeVisible();
       await expect(root.getByText('Very large cities')).toHaveCount(0);
+      // The options come after the rows.
+      await expect(country.getByRole('option').nth(2)).toBeAttached();
+      await expect(city.getByRole('option').nth(2)).toBeAttached();
       const all = await options(city);
       const [first, second] = (await options(country)).slice(1);
 
