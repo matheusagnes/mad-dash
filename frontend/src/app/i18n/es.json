@@ -6488,6 +6488,11 @@
       "theme_created": "Creó un tema",
       "theme_changed": "Cambió un tema",
       "theme_deleted": "Eliminó un tema",
+      "lake_table_added": "Empezó a copiar una tabla al lake",
+      "lake_table_changed": "Cambió lo que se copia al lake",
+      "lake_table_removed": "Dejó de copiar una tabla al lake",
+      "lake_copy_published": "Mostró una copia que no pasó la revisión",
+      "lake_copy_discarded": "Descartó una copia que no pasó la revisión",
       "assistant_changed": "Cambió el asistente",
       "conversation_read": "Leyó una conversación con el asistente",
       "agent_acted": "Un programa cambió algo"
@@ -6499,7 +6504,8 @@
       "data_source": "conexión",
       "collection": "colección",
       "audit": "registro de auditoría",
-      "theme": "tema"
+      "theme": "tema",
+      "lake_table": "tabla del lake"
     },
     "details": {
       "role": "rol",
@@ -6528,6 +6534,8 @@
       "password": "contraseña",
       "until": "hasta",
       "changed": "cambió",
+      "columns": "columnas copiadas",
+      "personal": "datos personales tal como están",
       "records": "registros abiertos",
       "readable": "Las conversaciones se pueden leer",
       "questions": "Preguntas por mes",

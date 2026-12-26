@@ -134,6 +134,7 @@ const (
 	Key        = "key"
 	Trail      = "audit"
 	Theme      = "theme"
+	LakeTable  = "lake_table"
 	Home       = "organization"
 )
 
@@ -143,6 +144,7 @@ func OfDataSource(s *models.DataSource) Subject { return Subject{DataSource, s.U
 func OfUser(u *models.User) Subject             { return Subject{Member, u.ULID, u.Name} }
 func OfGroup(g *models.AccessGroup) Subject     { return Subject{Group, g.ULID, g.Name} }
 func OfTheme(t *models.Theme) Subject           { return Subject{Theme, t.ULID, t.Name} }
+func OfLakeTable(t *models.LakeTable) Subject   { return Subject{LakeTable, t.ULID, t.Label} }
 
 func OfOrganization(ctx context.Context) Subject {
 	home := tenant.Organization(ctx)

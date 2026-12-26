@@ -31,6 +31,7 @@ import (
 	"app/handlers/health"
 	"app/handlers/history"
 	"app/handlers/invitations"
+	"app/handlers/lakes"
 	"app/handlers/letterheads"
 	"app/handlers/lineage"
 	"app/handlers/members"
@@ -203,6 +204,24 @@ func connections(route *routing.Router) {
 		editor.Put("/{ulid}/access", grants.UpdateDataSource).Name("access.update")
 	})
 	accountsOfOthers(route.Prefix("/connectors").Name("connectors."))
+	route.Prefix("/lake").Name("lake.").Group(func(route *routing.Router) {
+		editor := route.Middleware(access.Role{Minimum: models.Editor})
+		asking := route.Middleware(access.ThrottleSchemas{}, access.Role{Minimum: models.Editor})
+		editor.Get("/", lakes.Show).Name("show")
+		asking.Get("/datasources/{ulid}/table", lakes.Look).Name("datasources.table")
+		editor.Get("/datasources/{ulid}/pace", lakes.ShowPace).Name("datasources.pace.show")
+		editor.Put("/datasources/{ulid}/pace", lakes.UpdatePace).Name("datasources.pace.update")
+		editor.Get("/tables", lakes.Index).Name("tables.index")
+		asking.Post("/tables", lakes.Store).Name("tables.store")
+		editor.Get("/tables/{ulid}", lakes.ShowTable).Name("tables.show")
+		asking.Put("/tables/{ulid}", lakes.Update).Name("tables.update")
+		route.Middleware(access.Role{Minimum: models.Admin}).Delete("/tables/{ulid}", lakes.Destroy).Name("tables.destroy")
+		editor.Get("/tables/{ulid}/runs", lakes.Runs).Name("tables.runs.index")
+		editor.Post("/tables/{ulid}/runs", lakes.Start).Name("tables.runs.store")
+		editor.Post("/tables/{ulid}/runs/{run}/cancel", lakes.Cancel).Name("tables.runs.cancel")
+		editor.Post("/tables/{ulid}/runs/{run}/publish", lakes.Publish).Name("tables.runs.publish")
+		editor.Post("/tables/{ulid}/runs/{run}/discard", lakes.Discard).Name("tables.runs.discard")
+	})
 	route.Prefix("/datasets").Name("datasets.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Role{Minimum: models.Editor})
 		asking := route.Middleware(access.ThrottleQueries{})

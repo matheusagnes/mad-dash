@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/console"
 
 	"app/engine/chart"
+	"app/engine/lake"
 	"app/engine/llm"
 	"app/engine/network"
 	"app/engine/paper"
@@ -47,6 +48,8 @@ type Services struct {
 	Metrics *metrics.Metrics
 	// Paper makes PDF files. It is nil where its program is not installed.
 	Paper *paper.Press
+	// Lake is the engine of the copies of whole tables, or nil in an installation without it.
+	Lake *lake.Client
 	// Charts draws cards. It is nil where the compiled frontend is not beside the program.
 	Charts *chart.Painter
 }
@@ -81,6 +84,10 @@ func New(env *config.Env, app *laravel.App) Services {
 	ofSources := sourceSettings(env, app.Config().Database)
 	ofSources.Observe = counts.Queried
 	guard := &network.Guard{BlockPrivate: env.Bool("MD_BLOCK_PRIVATE_NETWORKS", false)}
+	var ofLake *lake.Client
+	if read.Lake.Socket != "" {
+		ofLake = lake.Dial(read.Lake.Root, read.Lake.Socket)
+	}
 	// Without one of these, who asks for a PDF is told.
 	press, _ := paper.Find(read.Paper.Program, read.Paper.Limits)
 	beside := filepath.Join(app.Config().App.BasePath, "frontend", "server", "charts.js")
@@ -109,6 +116,7 @@ func New(env *config.Env, app *laravel.App) Services {
 		}),
 		Metrics: counts,
 		Paper:   press,
+		Lake:    ofLake,
 		Charts:  painter,
 	}
 }

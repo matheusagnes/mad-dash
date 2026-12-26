@@ -278,6 +278,22 @@ Pre-aggregations share `MD_MATERIALIZE_ENABLED`, `MD_MATERIALIZE_MAX_AGE_S` and
 ("how old may a stored answer be?"), and two staleness knobs would eventually disagree
 about which one produced the number on screen.
 
+### Copies of whole tables
+
+Another program keeps them (see [The lake](lake.md)). Nothing of this works without its socket.
+
+| Env | Default | Meaning |
+|---|---|---|
+| `MD_LAKE_SOCKET` | — | where the engine answers, as `/data/lake/engine.sock`. Empty turns the lake off |
+| `MD_LAKE_ROOT` | `/data/lake` | the folder that the server and the engine share, with one folder for each organization. No data source may be in it |
+| `MD_LAKE_COPIES` | `2` | tables copied at the same time in the whole installation, from 1 to 32. Each one takes a place in the queue, so keep it below the `--concurrency` of the workers |
+| `MD_LAKE_COPIES_PER_ORG` | `2` | and in one organization. A database is always read one table at a time |
+| `MD_LAKE_PART_ROWS` | `1000000` | rows read before writing down how far it got. A server that stops loses at most this, or one minute |
+| `MD_LAKE_MAX_ROWS` | `50000000` | rows read by one copy; over it the copy fails (`lake.too_many_rows`) and what was published stays |
+| `MD_LAKE_MAX_MINUTES` | `120` | minutes that one copy may read, without the waiting (`lake.too_long`) |
+| `MD_LAKE_MAX_GB` | `20` | what one organization may keep, with what is on the way. Over it there are no new copies (`lake.no_space`), and what is there can still be read |
+| `MD_LAKE_VERSIONS_DAYS` | `30` | days until the files of an old version of a table are deleted |
+
 ### Retention
 
 Five tables are swept on a schedule (see [Scheduled tasks](self-hosting.md#scheduled-tasks)). The

@@ -23,6 +23,8 @@ line, and the application refuses to do either.
 | `data_rules_changed`, `data_protection_changed` | [data access rules](studio-row-security.md) |
 | `sign_in_rules_changed`, `sign_on_changed` | how people enter |
 | `brand_changed`, `theme_created`, `theme_changed`, `theme_deleted` | how the organization [looks](brand-and-themes.md) to others: which parts changed, and not what is in the files |
+| `lake_table_added`, `lake_table_changed`, `lake_table_removed` | a table that is copied to the [lake](lake.md): how many columns, and how many of them are personal and go as they are |
+| `lake_copy_published`, `lake_copy_discarded` | what a person decided about a copy that a check held |
 | `assistant_changed`, `conversation_read` | how the [assistant](assistant.md#what-an-administrator-decides) works: which parts changed, and not the text; and each conversation of somebody else that an administrator opened |
 | `key_created`, `key_changed`, `key_revoked` | keys of the API, of agents, of directories and of the language models; programs that a person [connected](mcp.md#1-connect-a-program), with what they may do; and who may connect them |
 | `agent_acted` | what a program changed, published, sent or deleted through [MCP](mcp.md): the tool and what it was about, beside the line of what happened when there is one |
