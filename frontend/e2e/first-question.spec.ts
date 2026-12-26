@@ -34,6 +34,9 @@ test('who has just arrived connects a database, asks, makes a dashboard and shar
   await page.getByRole('button', { name: 'orders' }).press('Enter');
   await expect(page.getByRole('heading', { name: 'Explore' })).toBeVisible();
   await expect(page.getByRole('main')).toBeFocused();
+  await page.getByRole('button', { name: 'Start over' }).press('Enter');
+  await expect(page.getByRole('main')).toBeFocused();
+  await page.getByRole('button', { name: 'orders' }).press('Enter');
   await page.getByRole('button', { name: 'Compare the top 10 groups' }).press('Enter');
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('What to measure').selectOption({ label: 'Sum of Total' });

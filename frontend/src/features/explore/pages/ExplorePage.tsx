@@ -70,10 +70,12 @@ export function ExplorePage() {
 
   // The button that was chosen is not on the next screen, and the focus would be lost with it.
   const isReady = isSourceReady(question.source);
+  // Who arrives by a link has chosen nothing, and starts at the top of the page.
+  const hasChosen = useRef(false);
   useEffect(() => {
-    if (document.activeElement === document.body) {
-      document.getElementById('main-content')?.focus({ preventScroll: true });
-    }
+    if (!hasChosen.current) return;
+    hasChosen.current = false;
+    document.getElementById('main-content')?.focus({ preventScroll: true });
   }, [isReady]);
 
   // ---- restore: link → session → seeded source ----
@@ -269,7 +271,13 @@ export function ExplorePage() {
 
   if (!isReady) {
     return (
-      <SourcePicker tables={canSave && !isInside} onPick={(source) => store.setSource(source)} />
+      <SourcePicker
+        tables={canSave && !isInside}
+        onPick={(source) => {
+          hasChosen.current = true;
+          store.setSource(source);
+        }}
+      />
     );
   }
 
@@ -311,7 +319,10 @@ export function ExplorePage() {
           <Button
             variant="ghost"
             size="icon"
-            onClick={() => store.reset()}
+            onClick={() => {
+              hasChosen.current = true;
+              store.reset();
+            }}
             aria-label={t('actions.newQuestion')}
           >
             <RotateCcw aria-hidden className="h-4 w-4" />
