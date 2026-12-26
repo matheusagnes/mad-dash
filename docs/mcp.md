@@ -86,11 +86,13 @@ whose owner is an `editor` can build and publish.
 | Dashboards | `list_dashboards`, `get_dashboard`, `create_dashboard`, `update_dashboard`, `publish_dashboard`, `list_dashboard_versions`, `rollback_dashboard`, `delete_dashboard` |
 | Sharing | `share_dashboard`, `revoke_public_link`, `create_embed_token` |
 
-Two of these carry most of the weight:
+Three of these carry most of the weight:
 
 - **`preview_widget`** builds a spec **without saving it** and returns either the
   rendered block or the exact validation error. It is how an agent converges on a
   correct spec instead of persisting a broken one.
+- **`render_widget`** takes a `reading` for a table, to sort it, filter it or turn its pages
+  over all its rows. The files with every row are only for people, in the studio.
 - **`share_dashboard`** publishes if needed and returns the `/p/{token}` URL —
   "send me a test link" in one call.
 
