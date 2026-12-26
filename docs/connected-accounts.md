@@ -99,7 +99,7 @@ When a service asks to wait, the reading goes on later by itself. When it refuse
 credential, the account shows **Needs to reconnect**, who connected it and the administrators
 get one email, and the rows that were read stay.
 
-An account that is removed takes its rows with it.
+An account that is removed takes its rows with it, and the ones that were copied to the [lake](lake.md#connected-accounts).
 
 ## A dashboard for each service
 

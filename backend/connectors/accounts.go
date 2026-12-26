@@ -18,6 +18,7 @@ import (
 	"app/customers"
 	"app/engine/connector"
 	"app/engine/transport"
+	"app/lakes"
 	"app/models"
 	"app/permissions"
 	"app/rowaccess"
@@ -659,9 +660,15 @@ func (c *Change) rewrite(ctx context.Context, service connector.Connector, accou
 			if err := store.Forget(ctx, &source, uploads.Forgotten{Table: tables[i].Name, Column: column, Of: of}); err != nil {
 				return err
 			}
+			if err := lakes.ColumnGone(ctx, source.ID, tables[i].Name, column); err != nil {
+				return err
+			}
 		}
 		if c.Name != nil && of != nil {
 			if err := store.Rename(ctx, &source, tables[i].Name, accountName, account.Name, of); err != nil {
+				return err
+			}
+			if err := lakes.AccountRead(ctx, source.ID, tables[i].Name, account.Reference); err != nil {
 				return err
 			}
 		}
@@ -675,7 +682,7 @@ func (c *Change) rewrite(ctx context.Context, service connector.Connector, accou
 
 // The columns that say whose a row is, in the tables that accounts share.
 const (
-	accountID   = "account_id"
+	accountID   = lakes.AccountColumn
 	accountName = "account_name"
 )
 
@@ -732,6 +739,9 @@ func Remove(ctx context.Context, account *models.ConnectorAccount) error {
 			of = nil // the whole table
 		}
 		if err := store.Forget(ctx, &source, uploads.Forgotten{Table: tables[i].Name, Of: of}); err != nil {
+			return err
+		}
+		if err := lakes.AccountGone(ctx, source.ID, tables[i].Name, owner(service, account)[accountID]); err != nil {
 			return err
 		}
 	}

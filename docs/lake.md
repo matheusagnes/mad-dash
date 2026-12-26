@@ -70,6 +70,22 @@ Until it works, **Data › Lake** says to an administrator which of these is mis
   the lake, empty in the rows that come from then on. When the table, its key or its date of change
   goes away, the copy stops with `lake.source_changed`, and what was there stays.
 
+### Connected accounts
+
+The tables of [connected accounts](connected-accounts.md) have the rows of many accounts together, and each account is
+read at its own time.
+
+- When an account was read, only its rows are replaced in the tables of the lake that have a schedule, without waiting
+  for it. The rows of the other accounts are not read again. A table that is copied only when somebody asks stays as
+  it is.
+- When an account is removed, its rows leave every table of the lake, with or without a schedule, and so do the
+  versions from before that have them. The [generated tables](#tables-made-of-others) with rows of that connection are
+  emptied and made again. If the lake does not answer, this is tried again each hour until it is done.
+- When a column with personal data stops being read, the table is copied again without its values, and the versions
+  from before go away.
+- This takes the column `account_id`, copied as it is. Without it nobody knows whose a row is, so the whole table is
+  copied each time.
+
 ## Your database comes first
 
 A table is read in short queries of ten thousand rows by its key, never by counting rows to skip,

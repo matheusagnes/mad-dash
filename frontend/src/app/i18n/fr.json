@@ -9873,7 +9873,9 @@
       "short": {
         "whole": "table entière",
         "changed": "seulement les changements",
-        "keys": "contrôle des suppressions"
+        "keys": "contrôle des suppressions",
+        "account": "un compte connecté",
+        "left": "lignes retirées"
       }
     },
     "pace": {

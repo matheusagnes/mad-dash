@@ -15,6 +15,7 @@ import (
 
 	"app/api"
 	"app/engine/connector"
+	"app/lakes"
 	"app/models"
 	"app/services"
 	"app/tenant"
@@ -453,6 +454,9 @@ func (j *job) finish(service connector.Connector, table *connector.Table, rows i
 		return err
 	}
 	if err := j.describe(service, table); err != nil {
+		return err
+	}
+	if err := lakes.AccountRead(j.ctx, j.account.DataSourceID, j.table.Name, owner(service, j.account)[accountID]); err != nil {
 		return err
 	}
 	reached("finished")

@@ -9873,7 +9873,9 @@
       "short": {
         "whole": "tabela inteira",
         "changed": "só o que mudou",
-        "keys": "conferência do que foi apagado"
+        "keys": "conferência do que foi apagado",
+        "account": "uma conta conectada",
+        "left": "linhas retiradas"
       }
     },
     "pace": {

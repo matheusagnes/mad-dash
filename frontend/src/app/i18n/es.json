@@ -9873,7 +9873,9 @@
       "short": {
         "whole": "tabla entera",
         "changed": "solo lo que cambió",
-        "keys": "revisión de lo que se borró"
+        "keys": "revisión de lo que se borró",
+        "account": "una cuenta conectada",
+        "left": "filas retiradas"
       }
     },
     "pace": {

@@ -9873,7 +9873,9 @@
       "short": {
         "whole": "whole table",
         "changed": "only what changed",
-        "keys": "check of what was deleted"
+        "keys": "check of what was deleted",
+        "account": "one connected account",
+        "left": "rows taken out"
       }
     },
     "pace": {

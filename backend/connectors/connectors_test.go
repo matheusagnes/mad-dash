@@ -30,6 +30,7 @@ import (
 	_ "modernc.org/sqlite"
 
 	"app/connectors"
+	"app/engine/lake"
 	"app/mails"
 	"app/models"
 	"app/services"
@@ -344,12 +345,45 @@ func TestTheAccountsOfOneServiceShareItsTables(t *testing.T) {
 	refused(t, a.as(a.ana).PostJSON(accounts, map[string]any{"connection": connection.ULID, "hours": 24, "dataSourceUlid": both[0].DataSource.ULID, "accounts": []any{map[string]any{"reference": "111"}}}), 409, "connector.duplicate")
 	refused(t, a.as(a.ana).PostJSON(accounts, map[string]any{"connection": connection.ULID, "hours": 24, "accounts": []any{map[string]any{"reference": "999"}}}), 422, "connector.missing")
 
+	// A table of the lake that is copied from them is told of each change. Nothing begins here: there is no lake.
+	ctx := a.client.Context()
+	source, err := model.Query[models.DataSource]().WhereEq("ulid", both[0].DataSource.ULID).First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	table := models.LakeTable{
+		OrganizationID: a.ana.Organization.ID, DataSourceID: source.ID, SourceTable: "fake_ads_days", Name: "days", Label: "Days", Mode: models.LakeWhole,
+		Columns: db.NewJSON([]lake.Column{{Name: "account_id", Treatment: lake.Keep}, {Name: "email", Treatment: lake.Keep}}),
+		Rhythm:  new(db.NewJSON(lake.Rhythm{Kind: "daily"})),
+	}
+	if err := model.Create(ctx, &table); err != nil {
+		t.Fatal(err)
+	}
+	told := func(want string) {
+		t.Helper()
+		found, err := model.Query[models.LakeArrival]().OrderBy("account").Get(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var all []string
+		for _, one := range found {
+			all = append(all, fmt.Sprintf("%s/%t", one.Account, one.Gone))
+		}
+		if got := strings.Join(all, " "); got != want {
+			t.Errorf("the lake was told %q, and not %q", got, want)
+		}
+	}
+	a.tick(25 * time.Hour)
+	told("111/false 222/false")
+
 	a.as(a.eva).PatchJSON(accounts+"/"+both[0].ULID, map[string]any{"name": "Boots"}).AssertOK()
 	a.as(a.eva).PatchJSON(accounts+"/"+both[1].ULID, map[string]any{"personal": map[string]any{"days": []any{}}}).AssertOK()
+	told("/true 111/false 222/false")
 	if got := count(); got != "111/Boots/6/0 222/Bakery/6/0" {
 		t.Error(got)
 	}
 	a.as(a.eva).Delete(accounts + "/" + both[1].ULID).AssertNoContent()
+	told("/true 111/false 222/true")
 	if got := count(); got != "111/Boots/6/0" {
 		t.Error(got)
 	}
