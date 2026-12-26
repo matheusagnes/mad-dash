@@ -182,6 +182,11 @@ func ask(t *testing.T, d dbtest.Database, prefix string, questions []question) [
 					continue
 				}
 				query, err := q.build(d.Engine)
+				if refused, ok := errors.AsType[*failure.Error](err); ok && d.Engine == sqlgen.Sybase {
+					if reason, _ := refused.Details.Get("reason"); reason == "limit_inside" || reason == "with_not_supported" {
+						continue
+					}
+				}
 				if err != nil {
 					t.Errorf("%s: %v", q.name, err)
 

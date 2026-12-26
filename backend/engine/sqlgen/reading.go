@@ -130,6 +130,26 @@ var (
 			matches: `{0} similar to '{1}' escape '\'`, moment: "cast({0} as timestamp)",
 			epoch: "dateadd(second, cast({0} as bigint), cast('1970-01-01 00:00:00' as timestamp))",
 		},
+		Vertica: {
+			matches: "regexp_like({0}, '^({1})$')", moment: "cast({0} as timestamp)",
+			epoch:  "timestampadd(second, cast({0} as integer), timestamp '1970-01-01 00:00:00')",
+			inside: "maplookup(mapjsonextractor({0}), '{1}')", path: quotedKeys(``, ``, ``, `.`),
+		},
+		Druid: {
+			matches: "regexp_like({0}, '^({1})$')",
+			date:    "cast(time_parse({0}, 'yyyy-MM-dd') as date)", moment: "time_parse({0}, 'yyyy-MM-dd HH:mm:ss')",
+			epoch: "millis_to_timestamp(cast({0} as bigint) * 1000)",
+			// A column with documents has them as they are, and another one as a text.
+			inside: "coalesce(json_value({0}, '{1}'), json_value(try_parse_json({0}), '{1}'))", path: quotedKeys(`$`, `[''`, `'']`, ``),
+		},
+		Sybase: {
+			matches: "{0} like '{1}'", noRegexp: true,
+			numeric: "{0} like '%[0-9]%' and {0} not like '%[^-+.0-9]%' and {0} not like '_%[-+]%' and {0} not like '%.%.%' and char_length({0}) < 25",
+			grouped: "{0} + ',' not like '%[0-9][0-9][0-9][0-9]%.%' and {0} not like '%.[0-9][0-9][0-9][0-9]%' and {0} not like '%,%.%'" +
+				" and {0} + ',' not like '%.[^0-9]%' and {0} + ',' not like '%._[^0-9]%' and {0} + ',' not like '%.__[^0-9]%'",
+			date: "case when isdate({0}) = 1 then cast({0} as date) end", moment: "case when isdate({0}) = 1 then cast({0} as datetime) end",
+			epoch: "dateadd(second, cast(cast({0} as bigint) % 86400 as int), dateadd(day, cast(cast({0} as bigint) / 86400 as int), cast('1970-01-01' as bigdatetime)))",
+		},
 		Trino: {
 			matches: "regexp_like({0}, '^({1})$')", number: "try_cast({0} as decimal(38, 8))",
 			date: "try_cast({0} as date)", moment: "try_cast({0} as timestamp)",
@@ -225,7 +245,7 @@ func (w *writer) reading(field *model.Field, column fragment) (fragment, error) 
 
 		return value, nil
 	}
-	text = format("trim({0})", text)
+	text = w.call("trim", []fragment{text})
 
 	switch kind {
 	case model.DecimalPoint:

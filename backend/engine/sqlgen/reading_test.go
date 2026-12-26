@@ -53,7 +53,7 @@ func old(t *testing.T, prefix string, fields ...model.Field) *sqlgen.Model {
 }
 
 func readings(t *testing.T, prefix string) []question {
-	noJSON := map[string]string{sqlgen.Firebird: "it has no function for JSON"}
+	noJSON := map[string]string{sqlgen.Firebird: "it has no function for JSON", sqlgen.Sybase: "nor has it"}
 	var questions []question
 	for _, q := range []struct {
 		field model.Field

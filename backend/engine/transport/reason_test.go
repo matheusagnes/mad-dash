@@ -64,7 +64,7 @@ func TestWhyASourceCannotBeEntered(t *testing.T) {
 	settings.Connect = 300 * time.Millisecond
 	each(t, func(t *testing.T, source Source) {
 		settings := settings
-		if source.Engine == Oracle || source.Engine == Spark { // they take their time
+		if source.Engine == Oracle || source.Engine == Spark || source.Engine == Vertica || source.Engine == Sybase { // they take their time
 			settings.Connect = 3 * time.Second
 		}
 		pools := open(t, settings)
@@ -86,7 +86,7 @@ func TestWhyASourceCannotBeEntered(t *testing.T) {
 			delete(changes, UnknownDatabase)
 		case Spark: // it takes any password here
 			delete(changes, AuthFailed)
-		case Trino:
+		case Trino, Druid:
 			// Nor does it look for the catalog in a query without tables, or take a password here.
 			delete(changes, ConnectTimedOut)
 			delete(changes, UnknownDatabase)
@@ -117,15 +117,17 @@ func TestAServerWithoutATrustedCertificate(t *testing.T) {
 	}
 }
 
-func TestReasonsOfTheClouds(t *testing.T) {
+func TestReasonsWithoutAServer(t *testing.T) {
 	for want, errs := range map[Reason][]error{
 		UnknownColumn: {
 			&ServerError{BigQuery, 400, "invalidQuery", "Unrecognized name: totl at [1:8]"},
 			&ServerError{Snowflake, 422, "000904", "SQL compilation error: invalid identifier 'TOTL'"},
+			&ServerError{Druid, 400, "INVALID_INPUT", "Column 'totl' not found in any table"},
 		},
 		SyntaxError: {
 			&ServerError{BigQuery, 400, "invalidQuery", "Syntax error: Unexpected keyword FROM at [1:8]"},
 			&ServerError{Snowflake, 422, "001003", "SQL compilation error"},
+			&ServerError{Druid, 400, "INVALID_INPUT", "Received an unexpected token [FROM] (line [1], column [16]), acceptable options: []"},
 		},
 		CostLimit: {&ServerError{BigQuery, 400, "bytesBilledLimitExceeded", "Query exceeded limit for bytes billed"}},
 		PermissionDenied: {

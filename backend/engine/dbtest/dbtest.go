@@ -2,11 +2,15 @@
 package dbtest
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"io"
 	"net"
+	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -63,6 +67,12 @@ var All = []Database{
 		Boolean: "boolean", Datetime: "timestamp", Moment: "timestamp", Tolerance: 1e-9},
 	{Name: "mongodb", Engine: sqlgen.MongoDB, Variable: "MD_TEST_MONGODB",
 		Boolean: "boolean", Datetime: "datetime", Moment: "datetime", Tolerance: 1e-9},
+	{Name: "vertica", Engine: sqlgen.Vertica, Variable: "MD_TEST_VERTICA",
+		Boolean: "boolean", Datetime: "timestamp", Moment: "timestamptz", Tolerance: 1e-9},
+	{Name: "sybase", Engine: sqlgen.Sybase, Variable: "MD_TEST_SYBASE",
+		Boolean: "smallint", Datetime: "bigdatetime", Moment: "bigdatetime", Tolerance: 1e-5, Old: true}, // a bit is never null
+	{Name: "druid", Engine: sqlgen.Druid, Variable: "MD_TEST_DRUID",
+		Boolean: "bigint", Datetime: "varchar(30)", Moment: "varchar(30)", Tolerance: 1e-9},
 	// The oldest and the newest of each, because an ERP stays for many years in the one it has.
 	{Name: "oracle", Engine: sqlgen.Oracle, Variable: "MD_TEST_ORACLE",
 		Boolean: "number(1)", Datetime: "timestamp", Moment: "timestamp with time zone", Tolerance: 1e-9},
@@ -130,6 +140,11 @@ func (d Database) Table(t *testing.T, pools *transport.Pools, source transport.S
 
 		return
 	}
+	if d.Engine == sqlgen.Druid {
+		d.ingest(t, source, name, columns, rows)
+
+		return
+	}
 	if d.Engine == sqlgen.MongoDB {
 		names := columnNames(columns)
 		documents := make([]bson.D, len(rows))
@@ -149,6 +164,9 @@ func (d Database) Table(t *testing.T, pools *transport.Pools, source transport.S
 		}
 	}
 	drop := "DROP TABLE IF EXISTS " + name
+	if d.Engine == sqlgen.Sybase {
+		drop = "DROP TABLE " + name
+	}
 	if d.upper() {
 		drop = `DROP TABLE "` + name + `"`
 	}
@@ -157,11 +175,14 @@ func (d Database) Table(t *testing.T, pools *transport.Pools, source transport.S
 			t.Errorf("the table %s stays behind: %v", name, err)
 		}
 	})
-	if d.upper() {
-		// Every column takes null there, and a statement has the values of one row.
+	if d.upper() || d.Engine == sqlgen.Vertica || d.Engine == sqlgen.Sybase {
+		// Every column takes null in most of them, and a statement has the values of one row.
 		names := columnNames(columns)
 		for i, kind := range types {
 			names[i] = `"` + names[i] + `" ` + kind
+			if d.Engine == sqlgen.Sybase {
+				names[i] += " null"
+			}
 		}
 		run(t.Context(), `CREATE TABLE "`+name+`" (`+strings.Join(names, ", ")+")")
 		insert := `INSERT INTO "` + name + `" VALUES (?` + strings.Repeat(", ?", len(rows[0])-1) + ")"
@@ -288,6 +309,9 @@ func withoutFractions(row []any) []any {
 // Handwritten quotes the names of a statement that a person wrote, because the tables of the
 // tests have names in lower case where nobody would have them.
 func (d Database) Handwritten(query string) (string, error) {
+	if d.Engine == sqlgen.Druid { // the dates of the tests are texts in it
+		return dates.ReplaceAllString(query, "time_parse($0)"), nil
+	}
 	if !d.upper() {
 		return query, nil
 	}
@@ -308,6 +332,99 @@ func (d Database) Handwritten(query string) (string, error) {
 }
 
 var names = regexp.MustCompile(`(\b[a-z]\.)?\b(md[0-9a-z]+_[a-z]+|id|status|total|country|customer_id|day|sold_at)\b`)
+
+var dates = regexp.MustCompile(`"[a-z_]+"\."(day|sold_at|moment)"`)
+
+// ingest is for Druid, where writing is a job and the rows are there some seconds after it.
+func (d Database) ingest(t *testing.T, source transport.Source, name, columns string, rows [][]any) {
+	t.Helper()
+	address := "http://" + net.JoinHostPort(source.Host, strconv.Itoa(source.Port))
+	ask := func(method, path string, body, answer any) {
+		t.Helper()
+		written, err := json.Marshal(body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		request, err := http.NewRequest(method, address+path, bytes.NewReader(written))
+		if err != nil {
+			t.Fatal(err)
+		}
+		request.Header.Set("Content-Type", "application/json")
+		response, err := http.DefaultClient.Do(request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer response.Body.Close()
+		got, err := io.ReadAll(response.Body)
+		if err != nil || response.StatusCode >= 300 {
+			t.Fatalf("%s %s: %s %s %v", method, path, response.Status, got, err)
+		}
+		if answer != nil {
+			if err := json.Unmarshal(got, answer); err != nil {
+				t.Fatalf("%s: %v", got, err)
+			}
+		}
+	}
+	names := columnNames(columns)
+	var data strings.Builder
+	for _, row := range rows {
+		object := map[string]any{}
+		for i, cell := range row {
+			switch cell {
+			case true:
+				cell = 1
+			case false:
+				cell = 0
+			}
+			object[names[i]] = cell
+		}
+		line, err := json.Marshal(object)
+		if err != nil {
+			t.Fatal(err)
+		}
+		data.Write(append(line, '\n'))
+	}
+	from, err := json.Marshal(map[string]string{"type": "inline", "data": data.String()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	typed := make([]string, len(names))
+	for i, kind := range d.types(columns) {
+		is := "BIGINT"
+		switch {
+		case strings.HasPrefix(kind, "varchar"), strings.HasPrefix(kind, "date"):
+			is = "VARCHAR"
+		case strings.HasPrefix(kind, "numeric"):
+			is = "DOUBLE"
+		}
+		names[i] = `"` + names[i] + `"`
+		typed[i] = names[i] + " " + is
+	}
+	var job struct {
+		TaskID string `json:"taskId"`
+	}
+	ask(http.MethodPost, "/druid/v2/sql/task", map[string]any{
+		"query": fmt.Sprintf(`REPLACE INTO "%s" OVERWRITE ALL SELECT TIMESTAMP '2000-01-01 00:00:00' AS __time, %s FROM TABLE(EXTERN('%s', '{"type":"json"}')) EXTEND (%s) PARTITIONED BY ALL`,
+			name, strings.Join(names, ", "), strings.ReplaceAll(string(from), "'", "''"), strings.Join(typed, ", ")),
+		"context": map[string]any{"maxNumTasks": 2, "waitUntilSegmentsLoad": true},
+	}, &job)
+	t.Cleanup(func() { ask(http.MethodDelete, "/druid/coordinator/v1/datasources/"+name, nil, nil) })
+	for started := time.Now(); ; time.Sleep(time.Second) {
+		var state struct {
+			Status struct {
+				Status string `json:"status"`
+				Error  string `json:"errorMsg"`
+			} `json:"status"`
+		}
+		ask(http.MethodGet, "/druid/indexer/v1/task/"+job.TaskID+"/status", nil, &state)
+		if state.Status.Status == "SUCCESS" {
+			return
+		}
+		if state.Status.Status == "FAILED" || time.Since(started) > 3*time.Minute {
+			t.Fatalf("the table %s: %+v", name, state)
+		}
+	}
+}
 
 // deliver is for the lake, where no query can write.
 func (d Database) deliver(t *testing.T, source transport.Source, name, columns string, rows [][]any) {

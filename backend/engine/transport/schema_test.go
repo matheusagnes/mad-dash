@@ -53,7 +53,7 @@ func TestTheSchemaOfClickHouse(t *testing.T) {
 
 func TestTheSchemaOfWhatHasFewKeys(t *testing.T) {
 	each(t, func(t *testing.T, source Source) {
-		if source.Engine != Redshift && source.Engine != Trino && source.Engine != Spark {
+		if !slices.Contains([]string{Redshift, Trino, Spark, Vertica}, source.Engine) {
 			t.Skip("the others are in the next test")
 		}
 		pools := open(t, quick)
@@ -65,7 +65,7 @@ func TestTheSchemaOfWhatHasFewKeys(t *testing.T) {
 			"CREATE VIEW " + view + " AS SELECT id FROM " + child,
 			"INSERT INTO " + parent + " VALUES (1, 'one'), (2, 'two')",
 		}
-		if source.Engine == Redshift {
+		if source.Engine == Redshift || source.Engine == Vertica {
 			statements[0] = "CREATE TABLE " + parent + " (id INTEGER PRIMARY KEY, label VARCHAR(20))"
 			statements[1] = "CREATE TABLE " + child + " (id INTEGER, parent_id INTEGER REFERENCES " + parent + " (id))"
 		}
@@ -87,11 +87,14 @@ func TestTheSchemaOfWhatHasFewKeys(t *testing.T) {
 		key, other := id, Field{Name: "parent_id", Type: "INTEGER", AllowNull: true}
 		var two, none *int64
 		if source.Engine == Redshift {
+			label.Type = "CHARACTER VARYING"
+		}
+		if source.Engine == Redshift || source.Engine == Vertica {
 			two, none = new(int64(2)), new(int64(0))
-			key.IsPrimary, key.AllowNull, label.Type = true, false, "CHARACTER VARYING"
+			key.IsPrimary, key.AllowNull = true, false
 			other.IsForeign, other.References = true, &Reference{parent, "id"}
 		}
-		if source.Engine == Spark {
+		if source.Engine == Spark || source.Engine == Vertica {
 			label.Type, id.Type, key.Type, other.Type = "VARCHAR(20)", "INT", "INT", "INT"
 		}
 		for _, want := range []Table{
@@ -115,7 +118,7 @@ func TestTheSchemaOfASource(t *testing.T) {
 		if source.Engine == ClickHouse {
 			t.Skip("it has no keys, and a test of its own")
 		}
-		if source.Engine == Redshift || source.Engine == Trino || source.Engine == Spark || source.Engine == MongoDB {
+		if slices.Contains([]string{Redshift, Trino, Spark, MongoDB, Druid, Vertica}, source.Engine) {
 			t.Skip("they have fewer keys, and a test of their own")
 		}
 		suffix := strconv.FormatInt(time.Now().UnixNano(), 36)
@@ -127,6 +130,10 @@ func TestTheSchemaOfASource(t *testing.T) {
 			"CREATE UNIQUE INDEX i_" + suffix + " ON " + child + " (price, id)",
 			"CREATE VIEW " + view + " AS SELECT id, price FROM " + child,
 			"INSERT INTO " + quote(parent) + " VALUES (1, 1, 'one')", "INSERT INTO " + quote(parent) + " VALUES (1, 2, 'two')",
+		}
+		if source.Engine == Sybase { // where a column that says nothing takes no null
+			statements[0] = strings.Replace(statements[0], "(20)", "(20) NULL", 1)
+			statements[1] = strings.Replace(statements[1], "x INTEGER, y INTEGER", "x INTEGER NULL, y INTEGER NULL", 1)
 		}
 		for _, statement := range statements {
 			run(t, pools, source, statement)
@@ -159,6 +166,7 @@ func TestTheSchemaOfASource(t *testing.T) {
 			Postgres: {"INTEGER", "CHARACTER VARYING", "NUMERIC(10,2)"}, MySQL: {"INT", "VARCHAR(20)", "DECIMAL(10,2)"},
 			SQLite: {"INTEGER", "VARCHAR(20)", "NUMERIC(10,2)"}, SQLServer: {"INT", "VARCHAR", "NUMERIC"},
 			Oracle: {"NUMBER", "VARCHAR2", "NUMBER"}, Firebird: {"INTEGER", "VARCHAR", "NUMERIC"},
+			Sybase: {"INT", "VARCHAR", "NUMERIC"},
 		}[source.Engine]
 		if strings.Contains(fmt.Sprint(found), "INT(11)") {
 			types[0] = "INT(11)" // MariaDB

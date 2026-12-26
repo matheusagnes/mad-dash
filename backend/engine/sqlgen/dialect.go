@@ -29,12 +29,15 @@ const (
 	Spark      = "spark"
 	MongoDB    = "mongodb"
 	MotherDuck = "motherduck"
+	Druid      = "druid"
+	Vertica    = "vertica"
+	Sybase     = "sybase"
 	Lake       = "lake" // DuckDB, with the copies that the product keeps
 )
 
 // Engines lists the databases a query can be written for.
 func Engines() []string {
-	return []string{MySQL, PostgreSQL, SQLite, SQLServer, ClickHouse, BigQuery, Snowflake, Oracle, Firebird, Redshift, Trino, Athena, Databricks, Spark, MongoDB, MotherDuck, Lake}
+	return []string{MySQL, PostgreSQL, SQLite, SQLServer, ClickHouse, BigQuery, Snowflake, Oracle, Firebird, Redshift, Trino, Athena, Databricks, Spark, MongoDB, MotherDuck, Druid, Vertica, Sybase, Lake}
 }
 
 // dialect is how one database spells what the others spell differently. In the templates
@@ -75,6 +78,8 @@ type dialect struct {
 	// emptyText: a null and an empty text are the same, which in concat is not what makes all
 	// of it null.
 	emptyText bool
+	// joinsNull: concat takes a null for an empty text.
+	joinsNull bool
 	// functions that are not spelled name(arguments).
 	functions map[string]string
 
@@ -88,6 +93,10 @@ type dialect struct {
 	// placeNulls: the query has to say that null is below every value, as it is in the
 	// others. Otherwise a "top 10" starts with the groups that have nothing.
 	placeNulls bool
+
+	// ordersByNumber: an ORDER BY cannot say where null goes, or is only of what was put together. So
+	// the rows get a number in the order, which a window can do.
+	ordersByNumber bool
 
 	// noFullJoin: it has none. joinsEquals: it does not join by an inequality alone.
 	noFullJoin, joinsEquals bool
@@ -650,6 +659,142 @@ var dialects = map[string]*dialect{
 		// A window without an order is refused, and any will do.
 		windowOrder: " order by null",
 	},
+	Vertica: {
+		name:      Vertica,
+		wildcards: likeWildcards,
+		quotes:    doubleQuotes,
+		escape:    strings.NewReplacer(`"`, `""`),
+		buckets: map[string]string{
+			"day":     "cast({0} as date)",
+			"week":    "cast(date_trunc('week', {0}) as date)",
+			"month":   "cast(date_trunc('month', {0}) as date)",
+			"quarter": "cast(date_trunc('quarter', {0}) as date)",
+			"year":    "cast(date_trunc('year', {0}) as date)",
+			"hour":    "cast(date_trunc('hour', {0}) as timestamp)",
+			DayOfWeek: "cast(extract(isodow from {0}) as integer)",
+		},
+		// A text without a size has 80 letters.
+		casts: map[string]string{"number": "cast({0} as numeric(38, 8))", "text": "cast({0} as varchar(65000))", "date": "cast({0} as date)"},
+		extract: map[string]string{
+			"second": "floor(extract(second from {0}))", "week": "extract(isoweek from {0})", "weekday": "extract(isodow from {0})",
+		},
+		diffs:    map[string]string{"": "datediff('{2}', cast({1} as date), cast({0} as date))"},
+		adds:     map[string]string{"": "cast(timestampadd({2}, cast(round({1}) as integer), {0}) as date)"},
+		position: "strpos({0}, {1})",
+		functions: map[string]string{
+			"left": "left({0}, cast({1} as integer))", "right": "right({0}, cast({1} as integer))",
+			"log10": "case when {0} > 0 then log({0}) end",
+		},
+		divide: "case when {1} = 0 then null else (cast({0} as float) / {1}) end",
+		modulo: fmt.Sprintf(guardedModulo, "numeric(38, 8)"),
+		concat: " || ",
+		// It has percentiles only as windows, and one of each row is not one of a group.
+		like:           "like",
+		ignoreCase:     "ilike",
+		likeEscape:     ` escape '\'`,
+		placeNulls:     true,
+		ordersByNumber: true,
+	},
+	// Only __time is a date by itself. The others are texts or numbers, that a model reads as one.
+	Druid: {
+		name:      Druid,
+		wildcards: likeWildcards,
+		quotes:    doubleQuotes,
+		escape:    strings.NewReplacer(`"`, `""`),
+		buckets: map[string]string{
+			"day":     "cast(date_trunc('day', {0}) as date)",
+			"week":    "cast(date_trunc('week', {0}) as date)",
+			"month":   "cast(date_trunc('month', {0}) as date)",
+			"quarter": "cast(date_trunc('quarter', {0}) as date)",
+			"year":    "cast(date_trunc('year', {0}) as date)",
+			"hour":    "date_trunc('hour', {0})",
+			DayOfWeek: "extract(isodow from {0})",
+		},
+		casts:   map[string]string{"number": "cast({0} as double)", "text": "cast({0} as varchar)", "date": "cast({0} as date)"},
+		extract: map[string]string{"weekday": "extract(isodow from {0})"},
+		// timestampdiff counts whole months, and not the changes of month.
+		diffs: map[string]string{
+			"": "timestampdiff({2}, date_trunc('{2}', cast({1} as timestamp)), date_trunc('{2}', cast({0} as timestamp)))",
+		},
+		adds:       map[string]string{"": "cast(timestampadd({2}, cast(round({1}) as integer), cast({0} as timestamp)) as date)"},
+		position:   "strpos({0}, {1})",
+		functions:  map[string]string{"length": "char_length({0})"},
+		aggregates: map[model.Aggregation]string{model.Avg: "avg(cast({0} as double))"},
+		// Its own are guesses, and need an extension.
+		spreads: map[model.Aggregation]string{
+			model.StdDev:   "case when count({0}) > 1 then sqrt(sum(({0} - {3}) * ({0} - {3})) / (count({0}) - 1)) end",
+			model.Variance: "case when count({0}) > 1 then sum(({0} - {3}) * ({0} - {3})) / (count({0}) - 1) end",
+		},
+		divide:         "case when {1} = 0 then null else (cast({0} as double) / {1}) end",
+		modulo:         "case when {1} = 0 then null else mod(cast({0} as double), cast({1} as double)) end",
+		concat:         " || ",
+		like:           "like",
+		ignoreCase:     "like",
+		lowered:        true,
+		likeEscape:     ` escape '\'`,
+		truth:          []fragment{raw("1"), raw("0")},
+		placeNulls:     true,
+		typedDates:     true,
+		ordersByNumber: true,
+	},
+	// SAP ASE, which SQL Server came from.
+	Sybase: {
+		name:   Sybase,
+		quotes: [2]string{"[", "]"},
+		escape: strings.NewReplacer("]", "]]"),
+
+		noFullJoin: true,
+
+		buckets: map[string]string{
+			"day": "cast({0} as date)",
+			// 1900-01-01 was a Monday.
+			"week":    "cast(dateadd(day, -(datediff(day, '19000101', {0}) % 7), cast({0} as date)) as date)",
+			"month":   "cast(dateadd(month, datediff(month, '19000101', {0}), '19000101') as date)",
+			"quarter": "cast(dateadd(quarter, datediff(quarter, '19000101', {0}), '19000101') as date)",
+			"year":    "cast(dateadd(year, datediff(year, '19000101', {0}), '19000101') as date)",
+			"hour":    "dateadd(hour, datepart(hour, {0}), cast(cast({0} as date) as datetime))",
+			DayOfWeek: "((datediff(day, '19000101', {0}) % 7 + 7) % 7 + 1)",
+		},
+		// A text without a size has 30 letters, and one that is too long does not fit in a group.
+		casts:   map[string]string{"number": "cast({0} as decimal(32, 8))", "text": "cast({0} as varchar(1000))", "date": "cast({0} as date)"},
+		dayText: "convert(char(10), {0}, 23)",
+		extract: map[string]string{
+			"": "datepart({1}, {0})", "week": "datepart(calweekofyear, {0})",
+			"weekday": "((datediff(day, '19000101', {0}) % 7 + 7) % 7 + 1)",
+		},
+		adds:     map[string]string{"": "dateadd({2}, cast(round({1}, 0) as int), {0})"},
+		position: "charindex({1}, {0})",
+		diffs:    map[string]string{"": "datediff({2}, {1}, {0})"},
+		divide:   guardedIntegerDivision,
+		ratio:    "case when {1} = 0 then null else (cast({0} as float) / {1}) end",
+		// As in SQL Server, what comes out of an int is one.
+		aggregates: map[model.Aggregation]string{
+			model.Sum: "sum({0} + cast(0 as bigint))", model.Avg: "avg({0} + 0.0)",
+			model.Count: "count_big({0})", model.CountDistinct: "count_big(distinct {0})",
+		},
+		// % is only for whole numbers.
+		modulo:    "case when {1} = 0 then null else ({0} - {1} * cast(cast({0} as float) / {1} as bigint)) end",
+		concat:    " + ",
+		joinsNull: true,
+		functions: map[string]string{
+			"ceil":    "ceiling({0})",
+			"length":  "char_length({0})",
+			"round":   "round({0}, 0)",
+			"trim":    "ltrim(rtrim({0}))",
+			"substr2": "substring({0}, {1}, char_length({0}))",
+			"substr":  "substring({0}, {1}, {2})",
+			"replace": "str_replace({0}, {1}, {2})",
+			"ln":      "case when {0} > 0 then log({0}) end",
+			"power": "case when {0} > 0 or {0} = 0 and {1} >= 0 or {0} < 0 and {1} = floor({1}) " +
+				"then power(cast({0} as float), {1}) end",
+		},
+		like:       "like",
+		ignoreCase: "like",
+		lowered:    true,
+		likeEscape: ` escape '\'`,
+		wildcards:  strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`, `[`, `\[`),
+		truth:      []fragment{raw("1"), raw("0")},
+	},
 	Trino: {
 		name:      Trino,
 		wildcards: likeWildcards,
@@ -765,7 +910,7 @@ func (d *dialect) concatenate(parts []fragment) fragment {
 		}
 	}
 	whole := format("({0})", joinAll(parts, d.concat))
-	if !d.emptyText {
+	if !d.emptyText && !d.joinsNull {
 		return whole
 	}
 	missing := make([]fragment, len(parts))
@@ -799,6 +944,9 @@ func (d *dialect) call(function string, args []fragment) fragment {
 	if function == "substr" && len(args) == 2 {
 		name = "substr2"
 	}
+	if d.name == Sybase && name == "replace" && (args[2].sql == "''" || args[2].sql == "?" && args[2].args[0] == "") {
+		args = []fragment{args[0], args[1], raw("null")} // an empty text is one space there
+	}
 	if template := cmp.Or(d.functions[name], functions[name]); template != "" {
 		return format(template, args...)
 	}
@@ -813,7 +961,7 @@ func (d *dialect) literal(v any) fragment {
 		if _, text := v.(string); !text {
 			return numeric(v)
 		}
-	case PostgreSQL, Redshift:
+	case PostgreSQL, Redshift, Vertica:
 		// The type of a mark comes from its surroundings, and in "case when … then ? end"
 		// there is nothing to tell: it would be a text, which cannot be summed.
 		switch n := v.(type) {
@@ -837,7 +985,7 @@ func (d *dialect) comparable(v any) fragment {
 	case SQLite, MongoDB:
 		// It compares texts with numbers by type, so 9 would come before "10".
 		return numeric(v)
-	case PostgreSQL, Redshift:
+	case PostgreSQL, Redshift, Vertica:
 		// The mark takes the type of the column, and an integer one refuses 10.5.
 		switch n := v.(type) {
 		case int64:
@@ -898,6 +1046,13 @@ func (d *dialect) localTime(moment fragment, zone string, now time.Time) (fragme
 		return changesOfClocks(moment, "(cast(sys_extract_utc(cast({0} as timestamp with time zone)) as date) + ({1}) / 1440)", "timestamp '?'", zone, now)
 	case Firebird:
 		return changesOfClocks(moment, "dateadd(minute, {1}, cast({0} as timestamp))", "timestamp '?'", zone, now)
+	case Vertica:
+		// The session is in UTC.
+		return format("(cast({0} as timestamptz) at time zone '{1}')", moment, raw(zone)), nil
+	case Druid:
+		return format("time_parse(time_format({0}, 'yyyy-MM-dd HH:mm:ss', '{1}'), 'yyyy-MM-dd HH:mm:ss')", moment, raw(zone)), nil
+	case Sybase:
+		return changesOfClocks(moment, "dateadd(minute, {1}, {0})", "'?'", zone, now)
 	case MongoDB:
 		return changesOfClocks(moment, "datetime({0}, ({1}) || ' minutes')", "'?'", zone, now)
 	case Lake:
