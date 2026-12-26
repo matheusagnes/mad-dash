@@ -57,9 +57,9 @@ func PolicyFor(ctx context.Context, board *models.Dashboard, source *models.Data
 	return &Policy{Mode: "ttl", TTL: int64(services.From(ctx).Settings.CacheAge.Seconds()), Source: "default"}, nil
 }
 
-// kept is for how long the answer to a widget may be given again: what the widget says, or
+// keepFor is for how long the answer to a widget may be given again: what the widget says, or
 // else the policy.
-func kept(ctx context.Context, display widget.Display, board *models.Dashboard, source *models.DataSource) (sources.Keep, error) {
+func keepFor(ctx context.Context, display widget.Display, board *models.Dashboard, source *models.DataSource) (sources.Keep, error) {
 	settings, keep := services.From(ctx).Settings, sources.Keep{}
 	if board != nil {
 		keep.After = board.CacheClearedAt
