@@ -113,10 +113,30 @@ func inScope(r *web.Request, user *models.User) error {
 	if needed != "" && user.MayUse(needed) {
 		return nil
 	}
+
+	return outOfScope(needed)
+}
+
+func outOfScope(needed string) error {
 	details := map[string]string{"reason": "scope"}
 	if needed != "" {
 		details["scope"] = needed
 	}
 
 	return api.Fail(http.StatusForbidden, api.AuthForbidden, "This API key was not given for that.", details)
+}
+
+var changes = map[models.Kind]string{
+	models.DashboardKind: models.DashboardsResource + models.WritesScope, models.WidgetKind: models.WidgetsResource + models.WritesScope,
+	models.DatasetKind: models.ModelsResource + models.WritesScope, models.CollectionKind: models.ContentResource + models.WritesScope,
+}
+
+// MustChange refuses a key that was not given for a kind of content, in the routes that change
+// several of them together.
+func MustChange(r *web.Request, kind models.Kind) error {
+	if needed := changes[kind]; !r.User[models.User]().MayUse(needed) {
+		return outOfScope(needed)
+	}
+
+	return nil
 }

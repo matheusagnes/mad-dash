@@ -25,6 +25,8 @@ export interface Service {
   options: Field[];
   /** The person says what its tables are. */
   explores: boolean;
+  /** Its only permission also lets somebody change things there. */
+  writesToo: boolean;
   rhythms: number[];
 }
 

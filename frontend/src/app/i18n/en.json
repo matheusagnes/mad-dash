@@ -1692,7 +1692,13 @@
       "opens": {
         "everybody": "There, everybody in the organization will be able to see this. Today the access is restricted.",
         "people_one": "There, {{count}} more person will be able to see this.",
-        "people_other": "There, {{count}} more people will be able to see this."
+        "people_other": "There, {{count}} more people will be able to see this.",
+        "customer_one": "There, {{count}} more person of the customer {{name}} will be able to see what is published.",
+        "customer_other": "There, {{count}} more people of the customer {{name}} will be able to see what is published.",
+        "customers_one": "There, {{count}} more person of a customer will be able to see what is published.",
+        "customers_other": "There, {{count}} more people of customers will be able to see what is published.",
+        "shared": "No rule limits what the people of the customer read: they would see every row of {{sources}}, those of other customers too.",
+        "sharedUnknown": "No rule limits what the people of the customer read in a connection that others use too: they would see every row of it."
       },
       "path": "Path of the collection",
       "seeAll": "See in Collections",
@@ -4943,6 +4949,34 @@
       "borrows": "This table shows the number of another card as its goal, which not everybody may see. Take that goal out, or type its number, to keep the report.",
       "closed_full": "The closed reports already take all the room that they have ({{maxMegabytes}} MB). Delete some, or ask whoever runs the installation for more."
     },
+    "lake": {
+      "off": "The lake is not turned on in this server.",
+      "invalid": "Some choice is not possible. Review the columns and try again.",
+      "running": "This table is being copied. Wait for it to end, or cancel the update.",
+      "fields": {
+        "sourceTable": "This table is not at the origin any more.",
+        "columns": "Review the columns: at least one has to be copied, and some cannot be copied as you chose.",
+        "mode": "To copy only what changed, copy the columns that tell the rows apart too.",
+        "changedColumn": "Choose a date that is copied as it is.",
+        "checks": "A check uses a column that is not copied.",
+        "schedule": "Review when to update.",
+        "hours": "Review the hours.",
+        "dataSourceUlid": "This kind of database cannot be copied yet.",
+        "engine": "The lake has no connection to change. To delete it, stop copying its tables first."
+      },
+      "no_source": "The connection is in the trash, or its rows may not be copied.",
+      "source_changed": "The table, its key or its date of change is no longer in the database.",
+      "no_key": "A table without a key can only be copied with fewer rows. Choose a key.",
+      "too_many_rows": "The table has more rows than can be copied.",
+      "too_long": "The copy took longer than it may and stopped.",
+      "no_space": "There is no room to copy this table.",
+      "out_of_order": "The database gave the rows out of order, and the copy stopped so as not to be wrong.",
+      "types_changed": "The columns changed and no longer fit in the table that was copied.",
+      "engine_off": "The engine of the lake did not answer. Try again in a few minutes.",
+      "engine_memory": "The engine of the lake had too little memory for this copy.",
+      "engine_failed": "The engine of the lake could not finish the copy.",
+      "other_customer": "There is data here that came from another customer through the lake. It can only go out in dashboards of that customer."
+    },
     "link": {
       "password_required": "This link has a password.",
       "password_wrong": "This is not the password of the link."
@@ -5039,33 +5073,6 @@
       "permission_denied": "The user of the connection may not read one of the tables.",
       "syntax_error": "The database did not understand the SQL. Check how it is written.",
       "answer_too_large": "The answer is too large. Ask for fewer columns or rows."
-    },
-    "lake": {
-      "off": "The lake is not turned on in this server.",
-      "invalid": "Some choice is not possible. Review the columns and try again.",
-      "running": "This table is being copied. Wait for it to end, or cancel the update.",
-      "fields": {
-        "sourceTable": "This table is not at the origin any more.",
-        "columns": "Review the columns: at least one has to be copied, and some cannot be copied as you chose.",
-        "mode": "To copy only what changed, copy the columns that tell the rows apart too.",
-        "changedColumn": "Choose a date that is copied as it is.",
-        "checks": "A check uses a column that is not copied.",
-        "schedule": "Review when to update.",
-        "hours": "Review the hours.",
-        "dataSourceUlid": "This kind of database cannot be copied yet.",
-        "engine": "The lake has no connection to change. To delete it, stop copying its tables first."
-      },
-      "no_source": "The connection is in the trash, or its rows may not be copied.",
-      "source_changed": "The table, its key or its date of change is no longer in the database.",
-      "no_key": "A table without a key can only be copied with fewer rows. Choose a key.",
-      "too_many_rows": "The table has more rows than can be copied.",
-      "too_long": "The copy took longer than it may and stopped.",
-      "no_space": "There is no room to copy this table.",
-      "out_of_order": "The database gave the rows out of order, and the copy stopped so as not to be wrong.",
-      "types_changed": "The columns changed and no longer fit in the table that was copied.",
-      "engine_off": "The engine of the lake did not answer. Try again in a few minutes.",
-      "engine_memory": "The engine of the lake had too little memory for this copy.",
-      "engine_failed": "The engine of the lake could not finish the copy."
     }
   },
   "assistant": {
@@ -7292,6 +7299,12 @@
     "connecting": "Connecting…",
     "login": "Sign in to {{service}}",
     "loginHint": "You go to the page of {{service}} and come back here. We only ask to read, and your password never goes through here.",
+    "loginHintWrites": "You go to the page of {{service}} and come back here. Your password never goes through here.",
+    "writesToo": {
+      "ads": "This service only offers a permission that also lets campaigns be changed. We only read.",
+      "other": "This service only offers a permission that also lets things be changed there. We only read.",
+      "understood": "I understand"
+    },
     "next": "Continue",
     "chosenAccounts_one": "{{count}} account chosen",
     "chosenAccounts_other": "{{count}} accounts chosen",
