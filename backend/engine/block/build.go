@@ -23,6 +23,8 @@ type Column struct {
 	Name   string
 	Label  string // empty for the name
 	Of     string // the column that this one is a calculation about
+	Group  bool   // it is a dimension of a model
+	Bucket string // of a dimension with dates: day, week, month, quarter, year
 	Type   result.Type
 	Format *model.Format // nil when nothing is known about it
 }
@@ -68,8 +70,9 @@ func Build(data Data, spec Spec) (Block, error) {
 	if len(data.Rows) == 0 && spec.Type != widget.Table {
 		return NoResults(), nil
 	}
+	data.Columns = dated(data.Columns)
 	if spec.Map == nil {
-		spec.Map = AutoMap(spec.Type, data.Columns)
+		spec.Map = AutoMap(spec.Type, drawn(data.Columns, spec.Style.Goals))
 	}
 	b := &builder{Data: data, style: &spec.Style, header: Header{Type: spec.Type}, totals: spec.Totals}
 	for _, emit := range spec.Emit {
@@ -81,7 +84,7 @@ func Build(data Data, spec Spec) (Block, error) {
 	switch spec.Type {
 	case widget.KPIs:
 		return b.kpis(spec.Map)
-	case widget.Bar, widget.Donut, widget.Funnel, widget.Stages:
+	case widget.Bar, widget.Donut, widget.Pie, widget.Funnel, widget.Stages, widget.Waterfall:
 		return b.items(spec.Map)
 	case widget.Bars:
 		return b.bars(spec.Map)
@@ -101,6 +104,22 @@ func Build(data Data, spec Spec) (Block, error) {
 		return b.scatter(spec.Map)
 	case widget.Trend:
 		return b.trend(spec.Map)
+	case widget.Radar:
+		return b.radar(spec.Map)
+	case widget.Heatmap:
+		return b.heatmap(spec.Map)
+	case widget.Calendar:
+		return b.calendar(spec.Map)
+	case widget.Brazil:
+		return b.brazil(spec.Map)
+	case widget.Treemap, widget.Sunburst:
+		return b.tree(spec.Map)
+	case widget.Sankey:
+		return b.sankey(spec.Map)
+	case widget.BoxPlot:
+		return b.boxPlot(spec.Map)
+	case widget.Gantt:
+		return b.gantt(spec.Map)
 	}
 
 	return nil, failure.New(failure.InvalidWidget, fmt.Sprintf("Unsupported block type %q.", spec.Type),
@@ -167,8 +186,44 @@ func (b *builder) format(column int) *model.Format {
 	if column < 0 {
 		return b.style.Format
 	}
+	c := b.Columns[column]
+	if format := b.style.Formats[c.Name]; format != nil {
+		return chosen(format, c.Format)
+	}
+	// One format for the whole widget is about its numbers, or about its dates.
+	if format := b.style.Format; format != nil && (format.Kind == "date") == isDate(c) {
+		return chosen(format, c.Format)
+	}
 
-	return chosen(b.style.Format, b.Columns[column].Format)
+	return c.Format
+}
+
+func isDate(c Column) bool { return c.Type == result.Date || c.Type == result.Datetime }
+
+// dated gives the dates that nobody formatted the look of their bucket.
+func dated(columns []Column) []Column {
+	columns = slices.Clone(columns)
+	for i, c := range columns {
+		if !isDate(c) || c.Format != nil {
+			continue
+		}
+		columns[i].Format = &model.Format{Kind: "date"}
+		switch c.Bucket {
+		case "month", "quarter", "year":
+			columns[i].Format.Date = model.DateStyle(c.Bucket)
+		}
+	}
+
+	return columns
+}
+
+// name says that the labels of the chart are the ones of a column, and gives them.
+func (b *builder) name(column int) []string {
+	if isDate(b.Columns[column]) {
+		b.header.LabelFormat = b.format(column)
+	}
+
+	return b.texts(column)
 }
 
 // chosen is the format that somebody chose for a column, or else its own. Whether the
@@ -272,6 +327,9 @@ func (b *builder) kpis(m *widget.Map) (Block, error) {
 		if chosen.Col != "" {
 			item.Value = text(at(row, column))
 		}
+		if looks := b.looks(chosen.Col, b.Rows[:1]); looks != nil {
+			item.Look = looks[0]
+		}
 		if item.Format == nil && len(item.Comparisons) > 0 { // written like the ones under it
 			item.Format = &model.Format{Kind: "number"}
 		}
@@ -281,6 +339,7 @@ func (b *builder) kpis(m *widget.Map) (Block, error) {
 		if chosen.DeltaCol != "" {
 			item.Delta = text(at(row, b.find(chosen.DeltaCol)))
 		}
+		item.Comparisons = append(item.Comparisons, b.goals(chosen.Col, i == 0, item.Value, item.Format, row)...)
 		block.Items = append(block.Items, item)
 	}
 
@@ -307,20 +366,71 @@ func (b *builder) comparisons(chosen []widget.Comparison, row []any, invert bool
 	return list
 }
 
+// looks are the ones of a column in some rows.
+func (b *builder) looks(col string, rows [][]any) []*Look {
+	column := b.find(col)
+	if column < 0 {
+		return nil
+	}
+	cells := func(column int) []any {
+		cells := make([]any, len(rows))
+		for i, row := range rows {
+			cells[i] = row[column]
+		}
+
+		return cells
+	}
+
+	return paint(b.style.Conditions, col, cells(column), func(other string) []any {
+		if column := b.find(other); column >= 0 {
+			return cells(column)
+		}
+
+		return nil
+	})
+}
+
+// goals are the ones of a number, to show under it.
+func (b *builder) goals(col string, isFirst bool, value string, format *model.Format, row []any) []Comparison {
+	var list []Comparison
+	for _, goal := range b.style.Goals {
+		if goal.Of != col && (goal.Of != "" || !isFirst) {
+			continue
+		}
+		target, ok := b.target(goal, row)
+		if !ok {
+			continue
+		}
+		c := Comparison{Label: cmp.Or(goal.Label, b.label(b.find(goal.Col)), goal.Col), Value: text(target), Format: format, Goal: true}
+		if n, ok := number(value); ok && target != 0 {
+			c.Reached = new(round(n/target, 4))
+		}
+		list = append(list, c)
+	}
+
+	return list
+}
+
+func (b *builder) target(goal widget.GoalLine, row []any) (float64, bool) {
+	if goal.Value != nil {
+		return *goal.Value, true
+	}
+
+	return number(at(row, b.find(goal.Col)))
+}
+
 func (b *builder) items(m *widget.Map) (Block, error) {
 	label, value, err := b.pair(m.LabelCol, m.ValueCol, "map.labelCol and map.valueCol are required for %s.")
 	if err != nil {
 		return nil, err
 	}
-	color := b.find(m.ColorCol)
+	b.arrange(label)
+	b.keep(value)
+	labels, color := b.name(label), b.find(m.ColorCol)
 	items := make([]Item, 0, len(b.Rows))
 	for i, row := range b.Rows {
-		n, ok := number(row[value])
-		if !ok {
-			b.header.Partial = true
-			continue
-		}
-		item := Item{Label: text(row[label]), Value: n, Color: widget.SafeColor(text(at(row, color)))}
+		n, _ := number(row[value])
+		item := Item{Label: labels[i], Value: n, Color: widget.SafeColor(text(at(row, color)))}
 		if item.Color == "" {
 			item.Color = b.color(i)
 		}
@@ -335,17 +445,66 @@ func (b *builder) items(m *widget.Map) (Block, error) {
 
 	style, format := b.style, b.format(value)
 	switch b.header.Type {
-	case widget.Donut:
-		return &Donut{b.header, items, style.Title, format, style.CenterValue, style.CenterLabel}, nil
+	case widget.Donut, widget.Pie:
+		b.positive(items)
+
+		return &Donut{b.header, items, style.Title, format, style.CenterValue, style.CenterLabel, b.shown()}, nil
 	case widget.Funnel:
-		return &Funnel{b.header, items, style.Title, style.Unit, format}, nil
+		return &Funnel{b.header, items, style.Title, style.Unit, format, b.shown()}, nil
+	case widget.Waterfall:
+		return b.waterfall(items, format), nil
 	case widget.Stages:
 		return &Stages{
 			b.header, items, style.Title, style.Unit, format, style.WidthMode, style.IndentPct, b.gaps(items, format),
 		}, nil
 	}
 
-	return &Bar{Header: b.header, Horizontal: style.Horizontal, Data: items, Title: style.Title, Unit: style.Unit, Format: format}, nil
+	numbers := make([]float64, len(items))
+	for i, item := range items {
+		numbers[i] = item.Value
+	}
+	guides := b.guides([]series{{numbers: numbers, format: format}}, false)
+
+	return &Bar{
+		Header: b.header, Horizontal: style.Horizontal, Data: items, Title: style.Title, Unit: style.Unit, Format: format,
+		Shown: b.shown(), Guides: guides,
+	}, nil
+}
+
+// arrange puts the labels that somebody ordered first, in their order.
+func (b *builder) arrange(label int) {
+	if len(b.style.Order) == 0 {
+		return
+	}
+	place := func(row []any) int {
+		if i := slices.Index(b.style.Order, text(row[label])); i >= 0 {
+			return i
+		}
+
+		return len(b.style.Order)
+	}
+	b.Rows = slices.Clone(b.Rows)
+	slices.SortStableFunc(b.Rows, func(one, other []any) int { return cmp.Compare(place(one), place(other)) })
+}
+
+// keep leaves out the rows without a number.
+func (b *builder) keep(value int) {
+	kept := slices.DeleteFunc(slices.Clone(b.Rows), func(row []any) bool {
+		_, ok := number(row[value])
+
+		return !ok
+	})
+	b.header.Partial = b.header.Partial || len(kept) < len(b.Rows)
+	b.Rows = kept
+}
+
+// positive warns about the slices that a pie cannot draw.
+func (b *builder) positive(items []Item) {
+	for _, item := range items {
+		if item.Value < 0 {
+			b.notice(NotPositive, item.Label)
+		}
+	}
 }
 
 // gaps measures each step against the one before, here and not in the browser, so that
@@ -396,6 +555,7 @@ type series struct {
 	widget.Series
 	numbers []float64
 	missing []int
+	shares  []float64
 	format  *model.Format
 }
 
@@ -412,7 +572,7 @@ func (b *builder) series(chosen []widget.Series) ([]series, error) {
 		}
 		s.Name = cmp.Or(s.Name, b.Columns[column].Label, s.Col)
 		s.Color = cmp.Or(s.Color, b.color(i), freeColor(s.Name, all))
-		all = append(all, series{s, numbers, missing, b.format(column)})
+		all = append(all, series{Series: s, numbers: numbers, missing: missing, format: b.format(column)})
 	}
 	if len(all) == 0 {
 		return nil, nothing()
@@ -435,7 +595,7 @@ func freeColor(name string, before []series) string {
 }
 
 func (s *series) values() ValueSeries {
-	return ValueSeries{s.Name, s.Color, s.numbers, s.missing, s.format}
+	return ValueSeries{s.Name, s.Color, s.numbers, s.missing, s.shares, s.format}
 }
 
 func (b *builder) bars(m *widget.Map) (Block, error) {
@@ -447,9 +607,15 @@ func (b *builder) bars(m *widget.Map) (Block, error) {
 	if err != nil || label < 0 {
 		return nil, cmp.Or(err, nothing())
 	}
+	percent := b.style.Percent
+	stacked := b.style.Stacked || percent
+	if percent {
+		share(all)
+	}
+	guides, labels := b.guides(all, stacked), b.name(label)
 	block := &Bars{
-		Header: b.header, Categories: b.texts(label), Stacked: b.style.Stacked, Horizontal: b.style.Horizontal,
-		Title: b.style.Title, Unit: b.style.Unit, K: b.everyKeys(),
+		Header: b.header, Categories: labels, Stacked: stacked, Percent: percent, Horizontal: b.style.Horizontal,
+		Title: b.style.Title, Unit: b.style.Unit, K: b.everyKeys(), Shown: b.shown(), Guides: guides,
 	}
 	for _, s := range all {
 		block.Series = append(block.Series, s.values())
@@ -467,9 +633,18 @@ func (b *builder) line(m *widget.Map) (Block, error) {
 	if err != nil || x < 0 {
 		return nil, cmp.Or(err, nothing())
 	}
-	block := &Line{Header: b.header, XLabels: b.texts(x), Title: b.style.Title, Unit: b.style.Unit, K: b.everyKeys()}
+	isArea := b.header.Type == widget.Area
+	percent := isArea && b.style.Percent
+	if percent {
+		share(all)
+	}
+	guides, labels := b.guides(all, isArea), b.name(x)
+	block := &Line{
+		Header: b.header, XLabels: labels, Title: b.style.Title, Unit: b.style.Unit, Percent: percent, K: b.everyKeys(),
+		Shown: b.shown(), Guides: guides,
+	}
 	for _, s := range all {
-		points := PointSeries{Name: s.Name, Color: s.Color, Points: s.numbers, Missing: s.missing, Format: s.format}
+		points := PointSeries{Name: s.Name, Color: s.Color, Points: s.numbers, Missing: s.missing, Shares: s.shares, Format: s.format}
 		if b.header.Type == widget.Line {
 			points.Dashed, points.Area = new(s.Dashed), new(s.Area)
 		}
@@ -507,8 +682,10 @@ func (b *builder) combo(m *widget.Map) (Block, error) {
 		return nil, cmp.Or(err, nothing())
 	}
 
+	guides, labels := b.guides(all, false), b.name(label)
 	block := &Combo{
-		Header: b.header, Categories: b.texts(label), DualAxis: b.style.DualAxis, Title: b.style.Title, Unit: b.style.Unit,
+		Shown: b.shown(), Guides: guides,
+		Header: b.header, Categories: labels, DualAxis: b.style.DualAxis, Title: b.style.Title, Unit: b.style.Unit,
 	}
 	for _, s := range all {
 		if s.Role == widget.BarRole {
@@ -534,6 +711,11 @@ func (b *builder) gauge(m *widget.Map, goal *widget.Goal) (Block, error) {
 	limit, most := b.style.Min, b.style.Max
 	if n, ok := number(at(row, b.find(m.MaxCol))); ok {
 		most = &n
+	}
+	if len(b.style.Goals) > 0 && most == nil {
+		if n, ok := b.target(b.style.Goals[0], row); ok {
+			most = &n
+		}
 	}
 	if goal != nil {
 		limit, most = new(0.0), &goal.Target
@@ -584,12 +766,24 @@ func (b *builder) table(m *widget.Map) (Block, error) {
 		keys[i], summed[i] = column.Key, slices.Contains(b.style.Totals, column.Key)
 		column.Align = cmp.Or(b.style.Align[column.Key], column.Align)
 		if from[i] >= 0 {
-			column.Format = chosen(column.Format, b.Columns[from[i]].Format)
+			format := b.format(from[i])
+			if column.Format != nil {
+				format = chosen(column.Format, format)
+			}
+			column.Format = format
 		}
 	}
 	block := &Table{
 		Header: b.header, Columns: columns, Rows: TableRows{b.cells(from, summed), keys},
 		Title: b.style.Title, Note: b.style.Note, K: b.everyKeys(),
+	}
+	for i, column := range columns {
+		if from[i] < 0 {
+			continue
+		}
+		if looks := b.looks(b.Columns[from[i]].Name, b.Rows); looks != nil {
+			block.Looks = append(block.Looks, ColumnLooks{column.Key, looks})
+		}
 	}
 	if slices.Contains(keys, b.style.GroupBy) {
 		block.GroupBy = b.style.GroupBy
@@ -693,6 +887,11 @@ func (b *builder) progress(m *widget.Map) (Block, error) {
 			continue
 		}
 		item := ProgressItem{Label: text(row[label]), Value: n, Max: cmp.Or(b.style.Max, b.style.Target), Sub: text(at(row, sub))}
+		if item.Max == nil && len(b.style.Goals) > 0 {
+			if n, ok := b.target(b.style.Goals[0], row); ok {
+				item.Max = &n
+			}
+		}
 		if n, ok := number(at(row, most)); ok {
 			item.Max = &n
 		}
@@ -739,6 +938,21 @@ func (b *builder) scatter(m *widget.Map) (Block, error) {
 	if len(block.Points) == 0 {
 		return nil, nothing()
 	}
+	xs, ys := make([]float64, len(block.Points)), make([]float64, len(block.Points))
+	for i, point := range block.Points {
+		xs[i], ys[i] = point.X, point.Y
+	}
+	if slope, start, ok := leastSquares(xs, ys); ok && b.style.TrendLine {
+		from, to := slices.Min(xs), slices.Max(xs)
+		block.TrendLine = &[2][2]float64{{from, result.Tidy(start + slope*from)}, {to, result.Tidy(start + slope*to)}}
+	}
+	for _, goal := range b.style.Goals {
+		if goal.Value != nil {
+			block.Goals = append(block.Goals, Target{Label: goal.Label, Value: goal.Value, Format: b.format(y)})
+		}
+	}
+	block.Axes = b.measured(ys)
+	block.Header = b.header
 
 	return block, nil
 }
@@ -754,13 +968,18 @@ func (b *builder) trend(m *widget.Map) (Block, error) {
 	}
 	// Time goes up, so the last rows are the most recent.
 	last := len(points) - 1
-	style := b.style
+	style, labels := b.style, b.name(x)
 	block := &Trend{
-		Header: b.header, Value: points[last], Points: points, Missing: missing, XLabels: b.texts(x), Invert: style.Invert,
+		Header: b.header, Value: points[last], Points: points, Missing: missing, XLabels: labels, Invert: style.Invert,
 		Title: style.Title, Label: style.Label, Unit: style.Unit, Format: b.format(value),
 		Info: style.Info, Caption: style.Caption, Accent: style.Accent, Variant: style.Variant, Spark: style.Spark,
 	}
-	block.Comparisons = b.comparisons(m.Comparisons, b.Rows[last], style.Invert)
+	block.Comparisons = append(
+		b.comparisons(m.Comparisons, b.Rows[last], style.Invert),
+		b.goals(m.ValueCol, true, text(b.Rows[last][value]), block.Format, b.Rows[last])...)
+	if looks := b.looks(m.ValueCol, b.Rows[last:]); looks != nil {
+		block.Look = looks[0]
+	}
 	if last > 0 {
 		block.PreviousValue = &points[last-1]
 		block.DeltaPct = percentChange(points[last-1], points[last])

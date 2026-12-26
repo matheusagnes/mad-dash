@@ -534,7 +534,9 @@ func modeled(query *sqlgen.Query, rows [][]any, calculations []sqlgen.Calculatio
 			name = column.Key
 		}
 		named[name] = true
-		data.Columns[i] = block.Column{Name: name, Type: result.Type(column.Type), Format: column.Format}
+		data.Columns[i] = block.Column{
+			Name: name, Type: result.Type(column.Type), Format: column.Format, Group: i < len(question.Dimensions), Bucket: column.Bucket,
+		}
 	}
 
 	for i, c := range calculations { // whose names nobody wrote to be read
@@ -710,7 +712,7 @@ func (d *drawer) pivot(ctx context.Context) (*Drawing, error) {
 	for i, answer := range answers {
 		totals[i] = truths(answer.Rows, answer.query.Columns)
 	}
-	drawn, warnings, err := block.NewPivot(plan, truths(answer.Rows, query.Columns), totals, d.Spec.Display.Style.Title, d.emit, d.settings.Pivot)
+	drawn, warnings, err := block.NewPivot(plan, truths(answer.Rows, query.Columns), totals, &d.Spec.Display.Style, d.emit, d.settings.Pivot)
 	if err != nil {
 		return nil, err
 	}

@@ -373,11 +373,24 @@ var plainNumber = regexp.MustCompile(`"format":\{"kind":"number"\},|,"format":\{
 // tell them from the ones that are zero.
 var missing = regexp.MustCompile(`,"missing":\[[0-9,]+\]`)
 
+// dates are how the labels, the headers and the columns with dates are written, which PHP
+// left as the database gave them.
+var dates = regexp.MustCompile(`"(labelFormat|format)":\{("date":"\w+",)?"kind":"date"(,"date":"\w+")?\},?|"(row|col)Formats":\[[^\]]*\],?`)
+
+// more are the lists that have grown.
+var more = strings.NewReplacer(
+	"trend, stages, pie, waterfall, heatmap, calendar, map_br, radar, treemap, sunburst, sankey, boxplot, gantt.", "trend, stages.",
+	"quantity, duration,", "quantity,", `"quantity","duration"`, `"quantity"`,
+)
+
 // alike leaves out that the numbers of a column do not add up, which PHP did not say: it
 // added averages up in the total of a table.
 func alike(want, got string) (string, string) {
 	const said = `,"noSum":true`
-	got = missing.ReplaceAllString(got, "")
+	got = more.Replace(missing.ReplaceAllString(got, ""))
+	if dates.MatchString(got) {
+		got = strings.ReplaceAll(dates.ReplaceAllString(got, ""), ",}", "}")
+	}
 	if !strings.Contains(got, said) {
 		return want, got
 	}

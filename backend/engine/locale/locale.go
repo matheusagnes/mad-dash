@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"app/engine/model"
+	"app/engine/result"
 )
 
 type Locale struct {
@@ -69,6 +70,17 @@ func (l Locale) Number(value float64, f *model.Format) string {
 	if f != nil {
 		format = *f
 	}
+	if format.Scale != nil {
+		value = result.Tidy(value * *format.Scale)
+	}
+
+	return format.Prefix + l.number(value, format) + format.Suffix
+}
+
+func (l Locale) number(value float64, format model.Format) string {
+	if format.Kind == "duration" {
+		return l.duration(value * format.Unit.Seconds())
+	}
 	if format.Kind == "percent" {
 		if format.Decimals != nil {
 			return l.sign(l.write(value, 2, *format.Decimals, *format.Decimals))
@@ -78,8 +90,6 @@ func (l Locale) Number(value float64, f *model.Format) string {
 	}
 	decimals, symbol := 2, ""
 	switch {
-	case format.Kind == "percent":
-
 	case format.Kind == "currency" && format.Currency != "":
 		symbol = format.Currency
 		if slices.Contains(whole, symbol) {
@@ -113,6 +123,39 @@ func (l Locale) Number(value float64, f *model.Format) string {
 	}
 
 	return short + number
+}
+
+// duration has the two largest units: nobody reads the seconds of a day.
+func (l Locale) duration(seconds float64) string {
+	sign := ""
+	if seconds < 0 {
+		sign, seconds = "-", -seconds
+	}
+	units := []struct {
+		name  string
+		size  float64
+		parts float64 // of the next one, that make one of these
+	}{{"d", 86400, 24}, {"h", 3600, 60}, {"min", 60, 60}}
+	for _, unit := range units {
+		small := unit.size / unit.parts
+		// Rounded first, so that 59.7 seconds are 1 minute and not 60 seconds.
+		count := math.Round(seconds / small)
+		if count < unit.parts {
+			continue
+		}
+		written := l.write(math.Floor(count/unit.parts), 0, 0, 0) + " " + unit.name
+		if rest := math.Mod(count, unit.parts); rest > 0 {
+			next := map[string]string{"d": "h", "h": "min", "min": "s"}[unit.name]
+			written += " " + l.write(rest, 0, 0, 0) + " " + next
+		}
+
+		return sign + written
+	}
+	if seconds > 0 && seconds < 1 {
+		return sign + l.write(seconds*1000, 0, 0, 0) + " ms"
+	}
+
+	return sign + l.write(seconds, 0, 0, 1) + " s"
 }
 
 // Percent is Exact for a value already in percent: 25 for 25%.

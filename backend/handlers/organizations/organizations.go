@@ -1,6 +1,8 @@
 package organizations
 
 import (
+	"regexp"
+
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
@@ -12,6 +14,9 @@ import (
 	"app/models"
 	"app/tenant"
 )
+
+// hexColor is the one form that every place that draws a chart reads.
+var hexColor = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 
 func Show(r *web.Request) *web.Response {
 	return api.OK(tenant.Organization(r).Summary())
@@ -59,6 +64,8 @@ func Update(r *web.Request) *web.Response {
 		input.F("name", "sometimes|string|max:255"),
 		input.F("timezone", "sometimes|nullable|string", input.In(timezone.Identifiers()...)),
 		input.F("locale", "sometimes|nullable|string", input.In(models.Locales...)),
+		input.F("palette", "sometimes|nullable|array|max:6"),
+		input.F("palette.*", "string", input.Matching(hexColor.MatchString)),
 	)
 	if err != nil {
 		return web.Fail(err)
@@ -72,6 +79,11 @@ func Update(r *web.Request) *web.Response {
 	}
 	if data.Has("locale") {
 		if err := organization.Speak(data.StringOrNil("locale")); err != nil {
+			return web.Fail(err)
+		}
+	}
+	if data.Has("palette") {
+		if err := organization.Paint(data.Strings("palette")); err != nil {
 			return web.Fail(err)
 		}
 	}

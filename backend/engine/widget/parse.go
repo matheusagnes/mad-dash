@@ -5,16 +5,19 @@ import (
 	"math"
 	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 
 	"app/engine/model"
 )
 
 // Types are all of them, in the order they are offered.
-var Types = []Type{KPIs, Bar, Bars, Line, Area, Donut, Gauge, Funnel, Table, List, Progress, Scatter, Combo, Trend, Stages}
+var Types = []Type{KPIs, Bar, Bars, Line, Area, Donut, Gauge, Funnel, Table, List, Progress, Scatter, Combo, Trend, Stages,
+	Pie, Waterfall, Heatmap, Calendar, Brazil, Radar, Treemap, Sunburst, Sankey, BoxPlot, Gantt}
 
 var (
 	tones       = []Tone{Positive, Warning, Negative, Neutral}
+	formatKinds = []string{"number", "currency", "percent", "duration", "date", "url", "email"}
 	annotations = []Annotation{Ratio, Pct, Delta, Off}
 	webAddress  = regexp.MustCompile(`(?i)\Ahttps?://`)
 )
@@ -23,6 +26,7 @@ const (
 	maxDecimals  = 6
 	maxColumns   = 6
 	maxIndent    = 20
+	maxTicks     = 20
 	maxGaps      = 20
 	maxStageNote = 80
 )
@@ -98,6 +102,26 @@ func (n node) style() Style {
 
 		Note:    n.at("note").words(),
 		GroupBy: n.at("groupBy").column(),
+
+		Formats:    each(n.at("formats"), "must map column names to formats.", node.format),
+		TrendLine:  n.at("trendLine").flag(),
+		Axes:       n.at("axes").axes(),
+		Percent:    n.at("percent").flag(),
+		TotalLabel: n.at("totalLabel").words(),
+		Scale:      choice(n.at("scale"), "", Intensity, GoodBad),
+		Middle:     n.at("middle").number(),
+	}
+	for _, label := range n.at("order").items("must be a list of labels.") {
+		style.Order = append(style.Order, label.words())
+	}
+	for _, condition := range n.at("conditions").items("must be a list of conditions.") {
+		style.Conditions = append(style.Conditions, condition.condition())
+	}
+	for _, goal := range n.at("goals").items("must be a list of {value, label} or {col, label}.") {
+		style.Goals = append(style.Goals, goal.goalLine())
+	}
+	if style.Axes != nil && style.Axes.Log && (style.Stacked || style.Percent) {
+		n.at("axes").at("log").refuse("does not go with a stack: its heights would not add up.")
 	}
 
 	for _, color := range n.at("colors").items("must be a list of colors.") {
@@ -179,6 +203,107 @@ func (n node) style() Style {
 	return style
 }
 
+func (n node) condition() Condition {
+	if !n.isObject() {
+		n.refuse("must be an object.")
+	}
+	c := Condition{
+		Col:      n.at("col").column(),
+		Kind:     choice(n.at("kind"), "", RuleCondition, ScaleCondition, BarCondition),
+		Op:       choice(n.at("op"), "", RuleOps...),
+		To:       n.at("to").number(),
+		ValueCol: n.at("valueCol").column(),
+		Tone:     choice(n.at("tone"), "", tones...),
+		Label:    n.at("label").words(),
+		Scale:    choice(n.at("scale"), "", Intensity, GoodBad),
+		Min:      n.at("min").number(),
+		Max:      n.at("max").number(),
+		Middle:   n.at("middle").number(),
+		Invert:   n.at("invert").flag(),
+	}
+	if c.Col == "" {
+		n.at("col").refuse("must be a column name.")
+	}
+	if c.Kind == "" {
+		n.at("kind").refuse("must be one of: rule, scale, bar.")
+	}
+	switch value := n.at("value").value.(type) {
+	case nil:
+	case string:
+		c.Value = value
+	default:
+		if number := n.at("value").number(); number != nil {
+			c.Value = *number
+		}
+	}
+	n.ascend(c.Min, c.Max)
+	if c.Kind != RuleCondition {
+		return c
+	}
+
+	number, isNumber := c.Value.(float64)
+	switch {
+	case c.Op == "":
+		n.at("op").refuse("must be one of: " + join(RuleOps) + ".")
+	case c.Tone == "":
+		n.at("tone").refuse("must be one of: " + join(tones) + ".")
+	case c.Op == "is_null" || c.Op == "is_not_null" || c.ValueCol != "" && c.Op != "between":
+	case c.Op == "between":
+		if !isNumber || c.To == nil || number > *c.To {
+			n.at("value").refuse("must be the first of two numbers, and to the last.")
+		}
+	case c.Value == nil:
+		n.at("value").refuse("is required.")
+	case !isNumber && slices.Contains([]string{">", ">=", "<", "<="}, c.Op):
+		n.at("value").refuse("must be a number.")
+	}
+
+	return c
+}
+
+// ascend refuses a range that ends before it begins.
+func (n node) ascend(low, high *float64) {
+	if low != nil && high != nil && *low >= *high {
+		n.at("max").refuse("must be more than min.")
+	}
+}
+
+func (n node) goalLine() GoalLine {
+	if !n.isObject() {
+		n.refuse("must be an object.")
+	}
+	goal := GoalLine{
+		Value: n.at("value").number(), Col: n.at("col").column(), Label: n.at("label").words(), Of: n.at("of").column(),
+	}
+	if (goal.Value == nil) == (goal.Col == "") {
+		n.refuse("must have either a value or a col.")
+	}
+
+	return goal
+}
+
+func (n node) axes() *Axes {
+	if !n.object("must be an object.") {
+		return nil
+	}
+	axes := Axes{
+		X: n.at("x").words(), Y: n.at("y").words(), Min: n.at("min").number(), Max: n.at("max").number(),
+		Log: n.at("log").flag(), Ticks: n.at("ticks").whole(2, maxTicks, "must be a whole number between 2 and 20."),
+	}
+	if zero := n.at("zero"); zero.given() {
+		axes.Zero = new(zero.flag())
+	}
+	n.ascend(axes.Min, axes.Max)
+	if axes.Log && axes.Min != nil && *axes.Min <= 0 {
+		n.at("min").refuse("must be more than zero on a logarithmic axis.")
+	}
+	if axes == (Axes{}) {
+		return nil
+	}
+
+	return &axes
+}
+
 func (n node) readerNotes() *ReaderNotes {
 	if !n.given() {
 		return nil
@@ -210,9 +335,9 @@ func (n node) format() *model.Format {
 	if !n.object("must be an object.") || len(n.entries()) == 0 {
 		return nil
 	}
-	format := &model.Format{Kind: choice(n.at("kind"), "", "number", "currency", "percent", "url", "email")}
+	format := &model.Format{Kind: choice(n.at("kind"), "", formatKinds...)}
 	if format.Kind == "" {
-		n.at("kind").refuse("must be one of: number, currency, percent, url, email.")
+		n.at("kind").refuse("must be one of: " + join(formatKinds) + ".")
 	}
 	code := n.at("currency")
 	format.Currency = strings.ToUpper(code.text("must be a currency code, such as USD."))
@@ -227,8 +352,23 @@ func (n node) format() *model.Format {
 		on := compact.flag()
 		format.Compact = &on
 	}
+	format.Prefix, format.Suffix = n.at("prefix").affix(), n.at("suffix").affix()
+	if format.Scale = n.at("scale").number(); format.Scale != nil && !model.Scales(*format.Scale) {
+		n.at("scale").refuse("must be a number other than zero.")
+	}
+	format.Unit = choice(n.at("unit"), "", model.TimeUnits...)
+	format.Date = choice(n.at("date"), "", model.DateStyles...)
 
 	return format
+}
+
+func (n node) affix() string {
+	text := n.text("must be a text.")
+	if len([]rune(text)) > model.MaxAffix {
+		n.refuse(fmt.Sprintf("must have at most %d characters.", model.MaxAffix))
+	}
+
+	return text
 }
 
 func (n node) annotate() *Annotate {
@@ -289,8 +429,14 @@ func (n node) columns() *Map {
 		SubCol:    n.at("subCol").column(),
 		TitleCol:  n.at("titleCol").column(),
 		RightCol:  n.at("rightCol").column(),
+		ToCol:     n.at("toCol").column(),
+		StartCol:  n.at("startCol").column(),
+		EndCol:    n.at("endCol").column(),
 
 		Comparisons: n.at("comparisons").comparisons(),
+	}
+	for _, level := range n.at("levels").items("must be a list of column names.") {
+		m.Levels = append(m.Levels, level.column())
 	}
 	for _, item := range n.at("series").items("must be a list of {name, col}.") {
 		role, _ := item.at("role").value.(string)
