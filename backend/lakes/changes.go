@@ -140,7 +140,7 @@ func (j *job) notice(now map[string]*transport.Field) error {
 
 // takesAway is for a run that takes something out of the lake, which waits for nobody.
 func (j *job) takesAway() bool {
-	return j.run.Kind == models.LakeKeys || j.run.Kind == models.LakeLeft
+	return j.run.Kind == models.LakeKeys || j.run.Kind == models.LakeForget
 }
 
 // mustDecide tells whether nothing can be copied before a person says what to do.
