@@ -141,6 +141,7 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
   - `chart/`: the charts of the studio as SVG, from the code of the frontend itself
     (`frontend/src/server`). `paper/`: PDF files, with Typst. `font/`: the letters of both.
   - `lake/`: reads a table in parts, hides what is personal and talks to the engine of `../lake`.
+  - `runner/`: gives rows to the Python that somebody wrote, in the program of `../runner`, and takes its table.
   - `target/`: how a number is doing against what is wanted of it in a period.
   - `dbtest/`: the real databases of the tests that compare answers.
 - `third_party/`: libraries that we had to change, each with the reason in its README. The notices

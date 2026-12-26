@@ -4,7 +4,7 @@ name: Runner
 on:
   push:
     branches: [main]
-    paths: &paths [runner/**, .github/workflows/runner.yml]
+    paths: &paths [runner/**, backend/engine/runner/**, .github/workflows/runner.yml]
   pull_request:
     paths: *paths
   workflow_dispatch:
@@ -38,3 +38,20 @@ jobs:
             --security-opt no-new-privileges --memory 3g --memory-swap 3g --cpus 2 --pids-limit 64 \
             --sysctl kernel.shmall=0 --sysctl kernel.msgmni=0 --tmpfs /run/mad-runner:mode=0750 \
             mad-runner:test -test.v
+      # The server asks it through the socket, as in an installation.
+      - uses: actions/setup-go@v5
+        with: { go-version-file: backend/go.mod, cache: false }
+      - run: |
+          docker build -t mad-runner:latest runner
+          mkdir -m 777 /tmp/mad-runner
+          docker run -d --name mad-runner --network none --ipc none --read-only \
+            --cap-drop ALL --cap-add SETUID --cap-add SETGID --cap-add KILL --cap-add CHOWN \
+            --security-opt no-new-privileges --memory 3g --memory-swap 3g --cpus 2 --pids-limit 64 \
+            --sysctl kernel.shmall=0 --sysctl kernel.msgmni=0 -v /tmp/mad-runner:/run/mad-runner \
+            mad-runner:latest -group "$(id -g)"
+          timeout 30 sh -c 'until [ -S /tmp/mad-runner/runner.sock ]; do sleep 1; done'
+      - working-directory: backend
+        env: { MD_TEST_RUNNER: /tmp/mad-runner/runner.sock }
+        run: go test -race -run TestTheRealOne -v ./engine/runner
+      - if: failure()
+        run: docker logs mad-runner
