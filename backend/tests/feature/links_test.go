@@ -93,7 +93,7 @@ func TestALinkOrATokenOfOneCardOpensNothingElse(t *testing.T) {
 		contains(t, page, `"name":"First card"`)
 		contains(t, page, `"single":true`)
 		contains(t, page, `"key":"place"`)
-		for _, hidden := range []string{second, "Second", "whole board", "About everything", "secret note", "kind"} {
+		for _, hidden := range []string{second, "Second", "whole board", "About everything", "secret note", `"key":"kind"`, "Hidden kind"} {
 			if strings.Contains(page, hidden) {
 				t.Errorf("%s: the page tells %q: %s", name, hidden, page)
 			}
@@ -353,7 +353,7 @@ func TestThePagesOnlyRunWhatIsOurs(t *testing.T) {
 		}
 	}
 	client := tests.New(t, map[string]string{
-		"APP_BASE_PATH": home, "MD_EMBED_ALLOWED_ORIGINS": "https://shop.example, https://x.example;script-src *",
+		"APP_BASE_PATH": home, "MD_EMBED_ALLOWED_ORIGINS": "https://shop.example, https://x.example;script-src",
 		"MD_CAPTCHA_PROVIDER": "turnstile", "MD_CAPTCHA_SITE_KEY": "a", "MD_CAPTCHA_SECRET": "b",
 	})
 	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)

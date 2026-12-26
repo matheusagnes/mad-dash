@@ -19,7 +19,13 @@ export default defineConfig({
   timeout: 90_000,
   workers: 1,
   fullyParallel: false,
-  use: { ...base.use, baseURL: studioUrl },
+  use: {
+    ...base.use,
+    baseURL: studioUrl,
+    // The sites of the tests are made up, so to Chrome they are on the internet, and it lets no
+    // site there open a page of this machine before a person agrees.
+    launchOptions: { args: ['--disable-features=LocalNetworkAccessChecks'] },
+  },
   webServer: {
     // The same server is another site by its other name.
     command: `npx vite build && bash e2e/backend.sh ${port} demo MD_STUDIO_URL=${studioUrl} MD_EMBED_ALLOWED_ORIGINS=http://localhost:${port}`,
