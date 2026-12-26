@@ -16,7 +16,7 @@ Use a local evaluation installation and an account allowed to create analyses. T
 
 Download the [sales CSV](../examples/sales-dashboard/sales.csv). Its 36 fictional orders cover June–August 2026, with paid, pending and cancelled orders. Each row is one order. Amounts are already in BRL; no currency conversion takes place.
 
-In your installation, open **First steps → Upload a CSV or XLSX spreadsheet**. After onboarding, you can also import from **Data → Connections**.
+In your installation, open **First steps → Upload a spreadsheet: Excel, ODS or CSV**. After onboarding, you can also import from **Data → Connections**.
 
 Choose `sales.csv` and review these types:
 
