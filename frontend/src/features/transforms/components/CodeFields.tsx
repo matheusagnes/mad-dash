@@ -11,7 +11,6 @@ import { useProblem } from './ErrorBox';
 const MOST_TABLES = 20;
 
 export const FIRST_CODE = `def transform(TABLE):
-    # TABLE is a pandas DataFrame. Return another one.
     return TABLE
 `;
 
