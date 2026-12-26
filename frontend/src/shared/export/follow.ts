@@ -38,3 +38,22 @@ export async function followFile<F extends FileInTheMaking>(
     file = await look(file.ulid);
   }
 }
+
+/** Where a channel of people without an account asks for the dashboard in PDF. */
+export interface PdfSource {
+  askPdf(filters: Record<string, string>, locale: string): Promise<FileInTheMaking>;
+  findPdf(ulid: string): Promise<FileInTheMaking>;
+  pdf(ulid: string): Promise<Blob>;
+}
+
+export async function makePdf(
+  from: PdfSource,
+  filters: Record<string, string>,
+  locale: string,
+  onProgress: (file: FileInTheMaking) => void,
+  signal: AbortSignal,
+): Promise<Blob> {
+  const asked = await from.askPdf(filters, locale);
+  const { ulid } = await followFile(asked, (one) => from.findPdf(one), onProgress, signal);
+  return from.pdf(ulid);
+}

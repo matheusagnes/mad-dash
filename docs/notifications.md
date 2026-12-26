@@ -141,7 +141,7 @@ organization. In an email the picture is inside of the message, so nothing is lo
 elsewhere. An incoming webhook of Slack takes no files, so Slack brings each picture from this
 server: `APP_URL` has to be reachable from the internet. The address,
 `/api/public/v1/pictures/{token}`, cannot be guessed, asks for no account, and stops working
-after seven days, when `mad-dash:prune-exports` deletes the file. Turn `charts` off when no
+after a day, or after `MD_PICTURE_HOURS`: Slack brings it at once and keeps its own copy. Turn `charts` off when no
 picture may be at such an address. When Slack refuses the message because it could not read one,
 it is sent again without them.
 
@@ -727,14 +727,14 @@ the page tells how many cards are done and may stop it.
 
 The file has what its reader may see when it is made: a member their rows and cards, a visitor
 what the public link shows, with the locks of the author. It is only of who asked, or of who has
-the link, and it is not handed over any more after the access is lost, what the person may read changes,
-the link is turned off, or [downloads](access-groups.md#downloads) are.
-The one of a member stays for a day and is in the list of files; the one of a visitor for an
-hour. Visitors who ask for the same at the same time get the same file, and one link has at most
-three in the making.
+the link or the token of the [embed](embedding.md), and it is not handed over any more after the
+access is lost, what the person may read changes, the link or the token stops working, or
+[downloads](access-groups.md#downloads) are turned off. The one of a member stays for a day and is
+in the list of files; the one of a visitor for an hour. Visitors who ask for the same at the same
+time get the same file. One link or token has at most ten in the making, and one network, or one
+token, asks for at most six in a minute.
 
-An embed has no PDF. The language is the one of the page, `pt-BR`, `en` or
-`es`.
+The language is the one of the page, `pt-BR`, `en` or `es`.
 
 ```text
 POST /api/v1/dashboards/{dashboard}/exports        {"locale":"pt-BR","filters":{"country":"BR"}}
@@ -744,6 +744,10 @@ GET  /api/v1/exports/{export}/file
 POST /api/public/v1/dashboards/{token}/exports     {"locale":"pt-BR","filters":{…}}
 GET  /api/public/v1/dashboards/{token}/exports/{export}
 GET  /api/public/v1/dashboards/{token}/exports/{export}/file
+
+POST /api/embed/v1/exports                         {"locale":"pt-BR","filters":{…}}
+GET  /api/embed/v1/exports/{export}
+GET  /api/embed/v1/exports/{export}/file
 ```
 
 `rows` and `total` count cards here. An editor may send `"mode":"draft"` for the draft. The

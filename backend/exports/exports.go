@@ -40,8 +40,9 @@ import (
 var Formats = []string{string(sheet.CSV), string(sheet.XLSX), string(sheet.JSON), string(sheet.PDF)}
 
 const (
-	// unfinished is how many an owner may have at the same time: the queue is for everybody.
-	unfinished = 3
+	// These are how many an owner may have at the same time: the queue is for everybody. A link
+	// or a token is of many people, who are slowed down one by one in the routes.
+	unfinishedOfMember, unfinishedOfVisitors = 3, 10
 	// visitorAge is for how long the file of a visitor is there. Nobody comes back for it.
 	visitorAge = time.Hour
 )
@@ -49,20 +50,32 @@ const (
 // fields say what is in the file. They are the ones of the request that draws it.
 var fields = []string{"dash", "mode", "params", "filters", "reading"}
 
-// Owner is who asked for a file and may see it: a member, or everybody who has a public link.
-type Owner struct{ user, link *int64 }
+// Owner is who asked for a file and may see it: a member, or everybody who has a public link
+// or the token of an embed.
+type Owner struct{ user, link, token *int64 }
 
 // Member is the one of the request.
 func Member(ctx context.Context) Owner { return Owner{user: new(tenant.UserID(ctx))} }
 
-// Visitor is who opened a public link.
-func Visitor(visit *outside.Visit) Owner { return Owner{link: new(visit.LinkID)} }
+// Visitor is who came without an account.
+func Visitor(visit *outside.Visit) Owner {
+	if visit.Channel == models.EmbedChannel {
+		return Owner{token: new(visit.TokenID)}
+	}
+
+	return Owner{link: new(visit.LinkID)}
+}
+
+func (o Owner) isVisitor() bool { return o.user == nil }
 
 // Files are the ones of the owner that are still there.
 func (o Owner) Files(ctx context.Context) *model.Builder[models.Export] {
 	files := tenant.Query[models.Export](ctx).Where("expires_at", ">", date.Now(ctx))
-	if o.link != nil {
+	switch {
+	case o.link != nil:
 		return files.WhereEq("public_link_id", *o.link)
+	case o.token != nil:
+		return files.WhereEq("embed_token_id", *o.token)
 	}
 
 	return files.WhereEq("user_id", *o.user)
@@ -129,12 +142,13 @@ func (o Owner) keep(ctx context.Context, export *models.Export, data input.Data)
 	if err != nil {
 		return nil, err
 	}
-	age := services.From(ctx).Settings.Exports.Age
-	if o.link != nil {
-		age = min(age, visitorAge)
+	age, most := services.From(ctx).Settings.Exports.Age, unfinishedOfMember
+	if o.isVisitor() {
+		age, most = min(age, visitorAge), unfinishedOfVisitors
 	}
 	name := []rune(export.Title)
-	export.UserID, export.PublicLinkID, export.Title = o.user, o.link, string(name[:min(len(name), 200)])
+	export.UserID, export.PublicLinkID, export.EmbedTokenID = o.user, o.link, o.token
+	export.Title = string(name[:min(len(name), 200)])
 	hash := sha256.Sum256(whole)
 	export.Asked, export.AskedHash = string(written), hex.EncodeToString(hash[:])
 	export.Status, export.ExpiresAt = models.ExportWaiting, date.Now(ctx).Add(age)
@@ -154,7 +168,7 @@ func (o Owner) keep(ctx context.Context, export *models.Export, data input.Data)
 			return nil
 		}
 		isNew = true
-		if len(waiting) >= unfinished {
+		if len(waiting) >= most {
 			return api.Fail(http.StatusTooManyRequests, api.ExportTooMany, "Wait for the exports that are being made.")
 		}
 
@@ -229,9 +243,9 @@ func (o Owner) File(ctx context.Context, ulid string) (path, name string, err er
 }
 
 // mustDownload is about who takes the file: a member, by their groups, or a visitor, by what
-// the author of the link chose.
+// the author of the link or of the token chose.
 func (o Owner) mustDownload(ctx context.Context) error {
-	if o.link == nil {
+	if !o.isVisitor() {
 		return permissions.MustDownload(ctx)
 	}
 	if !outside.Of(ctx).Downloads {

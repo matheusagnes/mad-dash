@@ -18,7 +18,7 @@ const (
 )
 
 // Export is a file with all the rows of a table, or with a whole dashboard, made for one
-// person or for who has a public link. Package exports writes it.
+// person, or for who has a public link or the token of an embed. Package exports writes it.
 type Export struct {
 	model.Model
 
@@ -27,6 +27,7 @@ type Export struct {
 	OrganizationID int64     `json:"-"`
 	UserID         *int64    `json:"-"`
 	PublicLinkID   *int64    `json:"-"`
+	EmbedTokenID   *int64    `json:"-"`
 	WidgetULID     *string   `json:"-" db:"widget_ulid"`    // of a table
 	DashboardULID  *string   `json:"-" db:"dashboard_ulid"` // of a whole dashboard
 	Title          string    `json:"-" db:"name"`

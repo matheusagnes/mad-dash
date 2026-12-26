@@ -9,14 +9,15 @@
 // is.
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { PdfButton } from '@/shared/export/PdfButton';
 import { applyPublishedLocale } from './i18n';
 import { normalizeDoc } from './lib/layout';
 import { usePublicStore } from './store';
 import { PublicCanvas } from './components/PublicCanvas';
 import { PublicFilterBar } from './components/PublicFilterBar';
 import { PublicFullscreen } from './components/PublicFullscreen';
-import { PublicPdfButton } from './components/PublicPdfButton';
 import { PublicTabBar } from './components/PublicTabBar';
+import { PIcon } from './components/icons';
 
 // The assistant is an OPT-IN capability of the link (meta.ai), so its whole
 // module graph is a separate chunk fetched only after a snapshot comes back
@@ -40,6 +41,7 @@ export function PublicApp() {
   const dashboard = usePublicStore((s) => s.dashboard);
   const fullscreenId = usePublicStore((s) => s.fullscreenId);
   const error = usePublicStore((s) => s.error);
+  const pdf = usePublicStore((s) => s.pdf);
 
   /** Read-only tab selection (null = the document's first/implicit tab). */
   const [activeTabId, setActiveTabId] = useState<string | null>(null);
@@ -133,7 +135,9 @@ export function PublicApp() {
           <h1 className="pub-title">{dashboard.name}</h1>
           {dashboard.description && <p className="pub-desc">{dashboard.description}</p>}
         </div>
-        <PublicPdfButton />
+        {dashboard.downloads !== false && (
+          <PdfButton name={dashboard.name} icon={<PIcon name="file" size={12} />} make={pdf} />
+        )}
       </header>
       <PublicFilterBar
         defs={dashboard.filters}

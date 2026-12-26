@@ -184,16 +184,9 @@ func EnterWithToken(ctx context.Context, token string) (context.Context, error) 
 	if err != nil {
 		return nil, err
 	}
-	params, err := ordered.Decode(c.Params)
+	visit, err := c.visit(board)
 	if err != nil {
 		return nil, InvalidToken()
-	}
-	visit := &Visit{
-		Reader: usage.Reader{Channel: models.EmbedChannel, EmbedJTI: c.ID}, Dashboard: board, AI: c.AI, Downloads: c.Downloads,
-		versionID: c.Version, allowed: c.Allow, locked: map[string]any{},
-	}
-	for name, value := range ordered.Entries(params) {
-		visit.locked[name] = value
 	}
 	ctx = Enter(ctx, organization, visit)
 
@@ -205,6 +198,7 @@ func EnterWithToken(ctx context.Context, token string) (context.Context, error) 
 	if err != nil {
 		return nil, err
 	}
+	visit.TokenID = row.ID
 	if row.LastUsedAt == nil || row.LastUsedAt.Before(now.Add(-time.Minute)) {
 		if _, err := tenant.Query[models.EmbedToken](ctx).WhereEq("id", row.ID).Update(ctx, db.Values{"last_used_at": now}); err != nil {
 			return nil, err
@@ -212,6 +206,46 @@ func EnterWithToken(ctx context.Context, token string) (context.Context, error) 
 	}
 
 	return ctx, nil
+}
+
+// AgainWithToken enters with a token that somebody used before, if it still works.
+func AgainWithToken(ctx context.Context, id int64) (context.Context, error) {
+	row, err := tenant.Unscoped[models.EmbedToken]("the token says which organization it is of").
+		WhereEq("id", id).WhereNull("revoked_at").Where("expires_at", ">", date.Now(ctx)).First(ctx)
+	if err != nil {
+		return nil, err
+	}
+	organization, board, err := find(ctx, row.OrganizationID, "id", row.DashboardID, "id")
+	if err != nil {
+		return nil, err
+	}
+	c := claims{ID: row.JTI, Version: row.DashboardVersionID, Params: jsontext.Value(row.Params), AI: row.AIEnabled, Downloads: row.DownloadsEnabled}
+	if err := json.Unmarshal([]byte(row.Allow), &c.Allow); err != nil {
+		return nil, err
+	}
+	visit, err := c.visit(board)
+	if err != nil {
+		return nil, err
+	}
+	visit.TokenID = row.ID
+
+	return Enter(ctx, organization, visit), nil
+}
+
+func (c *claims) visit(board *models.Dashboard) (*Visit, error) {
+	params, err := ordered.Decode(c.Params)
+	if err != nil {
+		return nil, err
+	}
+	visit := &Visit{
+		Reader: usage.Reader{Channel: models.EmbedChannel, EmbedJTI: c.ID}, Dashboard: board, AI: c.AI, Downloads: c.Downloads,
+		versionID: c.Version, allowed: c.Allow, locked: map[string]any{},
+	}
+	for name, value := range ordered.Entries(params) {
+		visit.locked[name] = value
+	}
+
+	return visit, nil
 }
 
 func read(ctx context.Context, token string) (*claims, error) {

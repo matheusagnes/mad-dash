@@ -60,7 +60,7 @@ func Filters(ctx context.Context, document *boards.Document, values map[string]a
 	if len(document.Filters) == 0 {
 		return lines
 	}
-	words, err := say(ctx, document, values, locale, nil)
+	words, err := say(ctx, document.Filters, values, locale, nil)
 	if err != nil {
 		for _, filter := range document.Filters {
 			if value, _ := values[filter.Key].(string); value != "" {
@@ -78,7 +78,7 @@ func Filters(ctx context.Context, document *boards.Document, values map[string]a
 }
 
 // say asks for the words of the filters and of the texts.
-func say(ctx context.Context, document *boards.Document, values map[string]any, locale string, texts []chart.Text) (*chart.Words, error) {
+func say(ctx context.Context, filters any, values map[string]any, locale string, texts []chart.Text) (*chart.Words, error) {
 	painter := services.From(ctx).Charts
 	if painter == nil {
 		return nil, NoPDF()
@@ -89,6 +89,6 @@ func say(ctx context.Context, document *boards.Document, values map[string]any, 
 	}
 
 	return painter.Words(ctx, chart.Asking{
-		Locale: locale, Today: today.Format(time.DateOnly), Filters: document.Filters, Values: values, Texts: texts,
+		Locale: locale, Today: today.Format(time.DateOnly), Filters: filters, Values: values, Texts: texts,
 	})
 }

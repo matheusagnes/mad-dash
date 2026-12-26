@@ -25,6 +25,7 @@
  */
 import { createInstance } from 'i18next';
 import { initReactI18next } from 'react-i18next';
+import { addPdfTexts } from '@/shared/export/pdf-texts';
 import { addFilterTexts } from '@/shared/filters/texts';
 import { addPeriodTexts } from '@/shared/period/texts';
 import { addTableTexts } from '@/shared/table/texts';
@@ -102,17 +103,6 @@ const resources = {
         version: 'versão publicada {{version}}',
         readonly: 'Visualização pública somente leitura',
       },
-      pdf: {
-        button: 'Exportar PDF',
-        waiting: 'PDF na fila…',
-        progress: 'Gerando PDF… {{done}} de {{total}} cartões',
-        cancel: 'Cancelar',
-        cancelled: 'Exportação cancelada.',
-        failed: 'Não foi possível gerar o PDF. Tente de novo.',
-        tooLarge: 'O dashboard é grande demais para um PDF. Use os filtros.',
-        busy: 'Há muitos pedidos agora. Tente de novo em um minuto.',
-        unavailable: 'Esta instalação não faz PDF.',
-      },
       // The one string a CHART draws by itself: the collapsed event marker.
       marker: { more: '+{{count}} eventos' },
     },
@@ -187,17 +177,6 @@ const resources = {
         version: 'published version {{version}}',
         readonly: 'Read-only public view',
       },
-      pdf: {
-        button: 'Export PDF',
-        waiting: 'PDF in the queue…',
-        progress: 'Building PDF… {{done}} of {{total}} cards',
-        cancel: 'Cancel',
-        cancelled: 'Export cancelled.',
-        failed: 'Could not build the PDF. Try again.',
-        tooLarge: 'The dashboard is too large for a PDF. Use the filters.',
-        busy: 'There are many requests now. Try again in a minute.',
-        unavailable: 'This installation does not make PDF files.',
-      },
       marker: { more: '+{{count}} events' },
     },
   },
@@ -270,17 +249,6 @@ const resources = {
       foot: {
         version: 'versión publicada {{version}}',
         readonly: 'Vista pública de solo lectura',
-      },
-      pdf: {
-        button: 'Exportar PDF',
-        waiting: 'PDF en la cola…',
-        progress: 'Generando PDF… {{done}} de {{total}} tarjetas',
-        cancel: 'Cancelar',
-        cancelled: 'Exportación cancelada.',
-        failed: 'No se pudo generar el PDF. Inténtelo de nuevo.',
-        tooLarge: 'El dashboard es demasiado grande para un PDF. Use los filtros.',
-        busy: 'Hay muchas solicitudes ahora. Inténtelo de nuevo en un minuto.',
-        unavailable: 'Esta instalación no hace PDF.',
       },
       marker: { more: '+{{count}} eventos' },
     },
@@ -357,6 +325,7 @@ void publicI18n.use(initReactI18next).init({
 addPeriodTexts(publicI18n);
 addTableTexts(publicI18n);
 addFilterTexts(publicI18n);
+addPdfTexts(publicI18n);
 
 /**
  * Adopt the workspace's publishing language once the snapshot names one.

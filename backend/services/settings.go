@@ -80,7 +80,7 @@ type Settings struct {
 	Exports         ExportSettings
 	Paper           PaperSettings
 	Charts          ChartSettings
-	Pictures        string        // the directory of the ones that Slack brings
+	Pictures        PictureSettings
 	Pivot           block.Limits  // MD_PIVOT_ROWS, MD_PIVOT_COLS, MD_PIVOT_CELLS
 	Currency        string        // MD_DEFAULT_CURRENCY, of the amounts whose currency nobody said
 	FieldValuesRows int           // MD_FIELD_VALUES_ROWS
@@ -336,7 +336,10 @@ func settings(env *config.Env) Settings {
 				Time: min(seconds(env, "MD_PDF_TIMEOUT_S", 300), ExportJob-30*time.Second), Memory: uint64(env.Int("MD_PDF_MEMORY_MB", 1024)) << 20, AtOnce: max(env.Int("MD_PDF_AT_ONCE", 2), 1),
 			},
 		},
-		Pictures: kept(env, "pictures"),
+		Pictures: PictureSettings{
+			Directory: kept(env, "pictures"),
+			Age:       time.Duration(env.Int("MD_PICTURE_HOURS", 24)) * time.Hour,
+		},
 		Charts: ChartSettings{
 			Path: env.String("MD_CHARTS_PATH"),
 			Limits: chart.Limits{
@@ -524,6 +527,12 @@ type ExportSettings struct {
 	Rows      int           // MD_EXPORT_MAX_ROWS
 	Bytes     int64         // MD_EXPORT_MAX_MB
 	Age       time.Duration // MD_EXPORT_HOURS, for how long a file is there
+}
+
+// PictureSettings are about the charts that Slack brings from here.
+type PictureSettings struct {
+	Directory string
+	Age       time.Duration // MD_PICTURE_HOURS
 }
 
 // PaperSettings are about the documents that people print.

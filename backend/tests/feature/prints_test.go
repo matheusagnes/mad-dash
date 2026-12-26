@@ -2,11 +2,13 @@ package feature_test
 
 import (
 	"encoding/json/v2"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/pdfcpu/pdfcpu/pkg/api"
 	"go.laravel.com/db"
@@ -178,6 +180,46 @@ func TestAVisitorTakesTheDashboard(t *testing.T) {
 	visitor.PostJSON(address, nil).AssertStatus(http.StatusNotFound)
 }
 
+func TestAnEmbedTakesTheDashboard(t *testing.T) {
+	settings, seen := printer(t)
+	w := tell(t, settings)
+	board := w.toPrint()
+	const address = "/api/embed/v1/exports"
+	token, jti := issued(t, w.client, w.ana, board, map[string]any{"downloads": true, "params": map[string]string{"place": "north"}})
+	another, _ := issued(t, w.client, w.ana, board, map[string]any{"downloads": true})
+	without, _ := issued(t, w.client, w.ana, board, map[string]any{"downloads": false})
+	visitor := w.client.WithToken(token)
+
+	// What the token locks stays locked, whatever the page sends.
+	body := visitor.PostJSON(address, map[string]any{"filters": map[string]string{"place": "south"}, "params": map[string]string{"place": "south"}, "mode": "draft"}).
+		AssertStatus(http.StatusAccepted).Body
+	contains(t, seen(), ">north<")
+	lacks(t, seen(), ">south<")
+	made := address + "/" + ulidOf(t, body)
+	contains(t, visitor.Get(made).AssertOK().Body, `"status":"ready"`)
+	contains(t, visitor.Get(made+"/file").AssertOK().Body, "%PDF")
+	if got := lines(t, w.client, w.ana, "action=downloaded"); len(got) != 1 || got[0].Channel != "embed" || got[0].Details["format"] != "pdf" {
+		t.Errorf("the trail has %+v", got)
+	}
+	w.client.WithToken(another).PostJSON(address, nil).AssertStatus(http.StatusAccepted)
+	contains(t, seen(), "south")
+
+	w.client.WithToken(another).Get(made + "/file").AssertStatus(http.StatusNotFound)
+	w.client.WithToken(w.ana.Token).Get(made + "/file").AssertStatus(http.StatusUnauthorized)
+	refused(t, w.client.WithToken(without).PostJSON(address, nil), http.StatusForbidden, "download.forbidden")
+
+	// A token that ends before the queue gets to the file makes nothing.
+	queued := queuetest.New(w.client, queuetest.Only(exports.Write{}))
+	visitor.PostJSON(address, nil).AssertStatus(http.StatusAccepted)
+	before := seen()
+	w.client.WithToken(w.ana.Token).Delete("/api/v1/embed-tokens/" + jti).AssertNoContent()
+	w.client.Attempt(queued.Pushed[exports.Write]()[0].Job).AssertSucceeded()
+	if seen() != before {
+		t.Error("a token without effect made a file")
+	}
+	visitor.Get(made + "/file").AssertStatus(http.StatusUnauthorized)
+}
+
 func TestVisitorsDoNotFillTheQueue(t *testing.T) {
 	settings, _ := printer(t)
 	w := tell(t, settings)
@@ -185,21 +227,28 @@ func TestVisitorsDoNotFillTheQueue(t *testing.T) {
 	_, address := w.link()
 	visitor := w.client.WithToken("")
 	queued := queuetest.New(w.client, queuetest.Only(exports.Write{}))
+	asked := 0
 	ask := func(place string) string {
+		if asked++; asked%6 == 0 {
+			w.client.Travel(time.Minute)
+		}
+
 		return ulidOf(t, visitor.PostJSON(address, map[string]any{"filters": map[string]string{"place": place}}).AssertStatus(http.StatusAccepted).Body)
 	}
 	first := ask("north")
 	if again := ask("north"); again != first {
 		t.Error("two visitors who ask for the same wait for two files")
 	}
-	ask("south")
-	ask("east")
+	for i := range 9 {
+		ask(fmt.Sprint("place ", i))
+	}
+	w.client.Travel(time.Minute) // the network is slowed down before
 	refused(t, visitor.PostJSON(address, map[string]any{"filters": map[string]string{"place": "west"}}), http.StatusTooManyRequests, "export.too_many")
 
 	// Without the link nobody waits for the file.
 	w.client.WithToken(w.ana.Token).Delete(w.board + "/public-link").AssertNoContent()
 	w.client.Attempt(queued.Pushed[exports.Write]()[0].Job).AssertSucceeded()
-	if waiting, err := db.Table("exports").WhereEq("status", models.ExportWaiting).Count(w.client.Context()); err != nil || waiting != 3 {
+	if waiting, err := db.Table("exports").WhereEq("status", models.ExportWaiting).Count(w.client.Context()); err != nil || waiting != 10 {
 		t.Errorf("%d are waiting: %v", waiting, err)
 	}
 }

@@ -11,7 +11,7 @@
 // Filter changes re-render ONLY the cells whose resolved params actually
 // changed (paramsKey comparison), exactly as in the embed.
 import { create } from 'zustand';
-import { type FileInTheMaking, followFile } from '@/shared/export/follow';
+import { type FileInTheMaking, makePdf } from '@/shared/export/follow';
 import type { Asked, Choices } from '@/shared/filters/filters';
 import { type ColumnSummary, type Reading, turned } from '@/shared/table/reading';
 import type { Block } from '@/shared/blocks/types';
@@ -239,9 +239,7 @@ export const usePublicStore = create<PublicState>((set, get) => {
     async pdf(locale, onProgress, signal) {
       const from = api;
       if (!from) throw new Error('There is no dashboard');
-      const asked = await from.askPdf(get().filterValues, locale);
-      const { ulid } = await followFile(asked, (one) => from.findPdf(one), onProgress, signal);
-      return from.pdf(ulid);
+      return makePdf(from, get().filterValues, locale, onProgress, signal);
     },
 
     async askDownload(format, widgetUlid) {

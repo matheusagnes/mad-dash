@@ -213,7 +213,7 @@ func TestADigestWithItsChartsAndTheDashboardInPages(t *testing.T) {
 	contains(t, email.HTML, "north")
 	contains(t, seen(), "Place: north")
 
-	// Slack comes for the picture without an account, for a week.
+	// Slack comes for the picture without an account, for a day.
 	address := regexp.MustCompile(`"image_url":"https://api\.example\.com(/api/public/v1/pictures/[A-Z2-7]+)"`).FindStringSubmatch(w.hook.messages[0])
 	if address == nil {
 		t.Fatal(w.hook.messages[0])
@@ -232,13 +232,15 @@ func TestADigestWithItsChartsAndTheDashboardInPages(t *testing.T) {
 		t.Error(w.hook.count(), last)
 	}
 
-	// The account of Ana is out by then.
-	w.client.Travel(6 * 24 * time.Hour)
+	w.client.Travel(23 * time.Hour)
 	w.client.Command("mad-dash:prune-exports").AssertSuccessful()
 	w.client.Get(address[1]).AssertOK()
-	w.client.Travel(24 * time.Hour)
-	w.client.Command("mad-dash:prune-exports").AssertSuccessful()
+	w.client.Travel(time.Hour)
 	w.client.Get(address[1]).AssertNotFound()
+	w.client.Command("mad-dash:prune-exports").AssertSuccessful()
+	if left, err := os.ReadDir(filepath.Join(settings["MD_SQLITE_ROOT"], "pictures")); err != nil || len(left) != 0 {
+		t.Errorf("%d pictures stayed: %v", len(left), err)
+	}
 }
 
 func TestADigestLeavesWithoutThePagesThatFailed(t *testing.T) {

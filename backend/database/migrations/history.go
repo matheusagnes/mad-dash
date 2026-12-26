@@ -42,9 +42,10 @@ func historyTables(ctx context.Context) error {
 			table.ID()
 			table.ULID("ulid").Unique()
 			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
-			// Of one person, or of everybody who has a link.
+			// Of one person, or of everybody who has a link or the token of an embed.
 			table.ForeignID("user_id").Nullable().Constrained().CascadeOnDelete()
 			table.ForeignID("public_link_id").Nullable().Index().Constrained().CascadeOnDelete()
+			table.ForeignID("embed_token_id").Nullable().Index().Constrained().CascadeOnDelete()
 			// Of a table, or of a whole dashboard.
 			table.String("widget_ulid").Length(26).Nullable()
 			table.String("dashboard_ulid").Length(26).Nullable()

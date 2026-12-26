@@ -8,6 +8,7 @@
 // no re-wiring. The token NEVER appears in a URL; params travel as a single
 // `params` query arg (JSON), credentials only in the Authorization header.
 import { type Asked, askedParams, type Choices, choicesFrom } from '@/shared/filters/filters';
+import type { FileInTheMaking } from '@/shared/export/follow';
 import type { ColumnSummary, Reading } from '@/shared/table/reading';
 import { validateBlock } from '@/shared/blocks/contract/validate';
 import type { EmbedDashboard, EmbedRenderResult } from './types';
@@ -53,6 +54,11 @@ export class EmbedApi {
   }
 
   private async send<T>(path: string, body?: unknown): Promise<Envelope<T>> {
+    const response = await this.request(path, body);
+    return response.status === 204 ? { data: undefined as T } : response.json();
+  }
+
+  private async request(path: string, body?: unknown): Promise<Response> {
     const token = this.getToken();
     let response: Response;
     try {
@@ -69,19 +75,13 @@ export class EmbedApi {
       throw new EmbedApiError(0, 'http.network', 'Network request failed');
     }
 
-    if (response.status === 204) return { data: undefined as T };
-
-    let json: unknown = null;
-    try {
-      json = await response.json();
-    } catch {
-      // Non-JSON body (proxy error page, …) — handled below via status.
-    }
-
     if (!response.ok) {
-      const err = (
-        json as { error?: { code?: string; message?: string; details?: unknown } } | null
-      )?.error;
+      let err: { code?: string; message?: string; details?: unknown } | undefined;
+      try {
+        err = (await response.json())?.error;
+      } catch {
+        // Non-JSON body (proxy error page, …) — the status says enough.
+      }
       throw new EmbedApiError(
         response.status,
         err?.code ?? 'http.unexpected',
@@ -89,7 +89,20 @@ export class EmbedApi {
         err?.details,
       );
     }
-    return json as Envelope<T>;
+    return response;
+  }
+
+  /** Asks for the dashboard in PDF, which the server makes in the background. */
+  async askPdf(filters: Record<string, string>, locale: string): Promise<FileInTheMaking> {
+    return (await this.send<FileInTheMaking>('/exports', { filters, locale })).data;
+  }
+
+  async findPdf(ulid: string): Promise<FileInTheMaking> {
+    return (await this.get<FileInTheMaking>(`/exports/${ulid}`)).data;
+  }
+
+  async pdf(ulid: string): Promise<Blob> {
+    return (await this.request(`/exports/${ulid}/file`)).blob();
   }
 
   /**

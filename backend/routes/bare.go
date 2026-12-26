@@ -42,6 +42,9 @@ func visitors(route *routing.Router) {
 		visitor.Get("/widgets/{ulid}/render", outside.Render).Name("widgets.render")
 		visitor.Get("/widgets/{ulid}/summary", outside.Summary).Name("widgets.summary")
 		visitor.Post("/downloads", outside.Download).Name("downloads.store")
+		visitor.Middleware(access.ThrottleFiles{}).Post("/exports", outside.StoreFile).Name("exports.store")
+		visitor.Get("/exports/{ulid}", outside.ShowFile).Name("exports.show")
+		visitor.Get("/exports/{ulid}/file", outside.File).Name("exports.file")
 	})
 	channel.Prefix("/api/public/v1").Name("public.").Middleware(access.Channel{Name: models.PublicChannel}, access.PublicLink{}, access.ThrottleVisitors{}).
 		Group(func(route *routing.Router) {
@@ -56,7 +59,7 @@ func visitors(route *routing.Router) {
 			route.Post("/dashboards/{token}/downloads", outside.Download).Name("downloads.store")
 		})
 	// Slack comes for the charts of a message, without an account or a link.
-	channel.Get(deliveries.PicturesPath+"{token}", outside.Picture).Name("pictures.show")
+	channel.Get(deliveries.PicturesPath+"{token}", outside.Chart).Name("charts.show")
 }
 
 // programs come in through MCP.

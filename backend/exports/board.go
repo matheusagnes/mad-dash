@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 
 	"go.laravel.com/db"
 
@@ -54,20 +55,44 @@ func (s *seen) cards(ctx context.Context) ([]*boards.Card, error) {
 	return cards, nil
 }
 
+// tellVisitor says each filter as the page of the visitor does. One that they cannot change has
+// the value that it is fixed to, and not what they sent.
+func (s *seen) tellVisitor(access dashboard.Access) error {
+	reached, err := s.Document.Reached()
+	if err != nil {
+		return err
+	}
+	shown, err := s.Document.Shown(reached, access)
+	if err != nil {
+		return err
+	}
+	s.Filters, s.Values = shown, maps.Clone(s.Values)
+	for _, filter := range shown {
+		if filter.Locked {
+			delete(s.Values, filter.Key)
+		}
+	}
+
+	return nil
+}
+
 func (o Owner) open(ctx context.Context, ulid string, data input.Data) (*seen, error) {
 	request := boards.Request{Origin: "export"}
 	if err := request.Read(data); err != nil {
 		return nil, err
 	}
 	request.Table = prints.Reading() // and not the order of one table
-	board := &seen{Board: &prints.Board{Sent: request.Sent}}
+	board := &seen{Board: &prints.Board{Values: request.Sent.Filters}}
 	var err error
-	if o.link != nil {
+	if o.isVisitor() {
 		board.Document, err = visited(ctx, ulid)
 		if err != nil {
 			return nil, err
 		}
 		request.Access, board.mayNot = outside.Of(ctx).Access(board.Document), func(*boards.Card) error { return nil }
+		if err := board.tellVisitor(request.Access); err != nil {
+			return nil, err
+		}
 	} else {
 		may, err := permissions.Of(ctx)
 		if err != nil {
@@ -80,6 +105,7 @@ func (o Owner) open(ctx context.Context, ulid string, data input.Data) (*seen, e
 		if board.Document, err = boards.Open(ctx, may, found, data.String("mode") == "draft"); err != nil {
 			return nil, err
 		}
+		board.Filters = board.Document.Filters
 		board.Studio, request.Access = services.From(ctx).Settings.StudioURL, dashboard.Access{Studio: true}
 		board.mayNot = func(card *boards.Card) error {
 			if card.Seen(may) {
@@ -112,7 +138,7 @@ func (o Owner) open(ctx context.Context, ulid string, data input.Data) (*seen, e
 	return board, nil
 }
 
-// visited is the dashboard of a public link. Whatever is wrong with it, it does not exist.
+// visited is the dashboard of a visitor. Whatever is wrong with it, it does not exist.
 func visited(ctx context.Context, ulid string) (*boards.Document, error) {
 	visit := outside.Of(ctx)
 	if visit.Dashboard.ULID != ulid {

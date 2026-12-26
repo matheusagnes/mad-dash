@@ -7,6 +7,7 @@
  */
 import { createInstance } from 'i18next';
 import { initReactI18next } from 'react-i18next';
+import { addPdfTexts } from '@/shared/export/pdf-texts';
 import { addFilterTexts } from '@/shared/filters/texts';
 import { addPeriodTexts } from '@/shared/period/texts';
 import { addTableTexts } from '@/shared/table/texts';
@@ -265,3 +266,4 @@ void embedI18n.use(initReactI18next).init({
 addPeriodTexts(embedI18n);
 addTableTexts(embedI18n);
 addFilterTexts(embedI18n);
+addPdfTexts(embedI18n);

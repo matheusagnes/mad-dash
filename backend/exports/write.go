@@ -50,8 +50,13 @@ func (j Write) Handle(ctx context.Context) error {
 	if err != nil {
 		return ignoreMissing(err)
 	}
-	if export.PublicLinkID != nil {
-		visit, err := outside.Again(ctx, *export.PublicLinkID)
+	if export.UserID == nil {
+		var visit context.Context
+		if export.PublicLinkID != nil {
+			visit, err = outside.AgainWithLink(ctx, *export.PublicLinkID)
+		} else {
+			visit, err = outside.AgainWithToken(ctx, *export.EmbedTokenID)
+		}
 		if err != nil {
 			return ignoreMissing(err)
 		}

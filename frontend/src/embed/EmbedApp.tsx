@@ -9,6 +9,7 @@ import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { setEventMarkerStrings } from '@/shared/blocks/annotations';
 import { setBlockLocale } from '@/shared/blocks/format';
+import { PdfButton } from '@/shared/export/PdfButton';
 import { resolveAllowlist } from '@/shared/bridge/origin';
 import { useHostBridge } from '@/shared/bridge/useHostBridge';
 import { embedI18n, resolveLocale } from './i18n';
@@ -18,6 +19,7 @@ import { EmbedCanvas } from './components/EmbedCanvas';
 import { EmbedFilterBar } from './components/EmbedFilterBar';
 import { EmbedFullscreen } from './components/EmbedFullscreen';
 import { EmbedTabBar } from './components/EmbedTabBar';
+import { EIcon } from './components/icons';
 
 const ALLOWED_ORIGINS = resolveAllowlist(import.meta.env.VITE_EMBED_ALLOWED_ORIGINS);
 
@@ -43,6 +45,7 @@ export function EmbedApp({ dev = false }: { dev?: boolean }) {
   const dashboard = useEmbedStore((s) => s.dashboard);
   const fullscreenId = useEmbedStore((s) => s.fullscreenId);
   const error = useEmbedStore((s) => s.error);
+  const pdf = useEmbedStore((s) => s.pdf);
   const locale = useEmbedStore((s) => s.locale);
 
   /** Read-only tab selection (null = the document's first/implicit tab). */
@@ -161,6 +164,11 @@ export function EmbedApp({ dev = false }: { dev?: boolean }) {
         zone={dashboard.timezone}
         manual={doc.manualFilters}
       />
+      {dashboard.downloads !== false && (
+        <div className="embed-tools">
+          <PdfButton name={dashboard.name} icon={<EIcon name="file" size={12} />} make={pdf} />
+        </div>
+      )}
       <EmbedTabBar tabs={doc.tabs} activeTabId={tabId} onSelect={setActiveTabId} />
       <EmbedCanvas doc={doc} tabId={tabId} />
       {fullscreenId !== null && <EmbedFullscreen widgetUlid={fullscreenId} />}

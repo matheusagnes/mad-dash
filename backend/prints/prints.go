@@ -39,7 +39,10 @@ const (
 type Board struct {
 	Document *boards.Document
 	Name     string
-	Sent     dashboard.Sent
+	// Filters are the ones of the dashboard as the reader sees them, and Values what was chosen
+	// in them, by their keys.
+	Filters any
+	Values  map[string]any
 	Locale   string // pt-BR, en or es
 	// Card draws one widget as the reader sees it. It gives the name even when it fails.
 	Card func(ctx context.Context, ulid string) (string, *boards.Drawing, error)
@@ -138,7 +141,7 @@ func (b *Board) draw(ctx context.Context, tell func(done, total int) error) (*dr
 			texts = append(texts, chart.Text{Title: item.Heading, Text: item.Text, Tone: item.Tone})
 		}
 	}
-	if d.texts, err = say(ctx, b.Document, b.Sent.Filters, b.Locale, texts); err != nil {
+	if d.texts, err = say(ctx, b.Filters, b.Values, b.Locale, texts); err != nil {
 		return nil, err
 	}
 	total, done, text := len(b.Document.Layout.Widgets()), 0, 0
