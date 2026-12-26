@@ -337,6 +337,8 @@ var unrecorded = map[string]string{
 	"POST /api/public/v1/dashboards/{}/exports":           since,
 	"GET /api/public/v1/dashboards/{}/exports/{}":         since,
 	"GET /api/public/v1/dashboards/{}/exports/{}/file":    since,
+	"POST /api/v1/dashboards/{}/subscriptions/{}/send":    since,
+	"GET /api/public/v1/pictures/{}":                      since,
 	"GET /api/v1/exports":                                 since,
 	"GET /api/v1/exports/{}":                              since,
 	"GET /api/v1/exports/{}/file":                         since,
