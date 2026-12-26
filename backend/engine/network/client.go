@@ -32,6 +32,25 @@ func ClientFor(guard *Guard, timeout time.Duration, most int64) *http.Client {
 	}
 }
 
+// ClientForSecrets is ClientFor for requests with a key or a password in them: without https they
+// only go to private addresses, wherever the name points to at that moment.
+func ClientForSecrets(guard *Guard, timeout time.Duration, most int64) *http.Client {
+	client := ClientFor(guard, timeout, most)
+	client.Transport = byScheme{client.Transport, ClientFor(guard.withoutTLS(), timeout, most).Transport}
+
+	return client
+}
+
+type byScheme struct{ https, http http.RoundTripper }
+
+func (b byScheme) RoundTrip(r *http.Request) (*http.Response, error) {
+	if r.URL.Scheme == "https" {
+		return b.https.RoundTrip(r)
+	}
+
+	return b.http.RoundTrip(r)
+}
+
 type limited struct {
 	next http.RoundTripper
 	most int64

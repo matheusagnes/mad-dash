@@ -21,7 +21,8 @@ export default defineConfig({
   timeout: 60_000,
   workers: 1,
   fullyParallel: false,
-  use: { ...base.use, baseURL: studioUrl },
+  // Less than a test has, so that a failure says which step it was.
+  use: { ...base.use, baseURL: studioUrl, actionTimeout: 10_000 },
   webServer: [
     {
       command: `node e2e/fake-model.mjs ${new URL(modelUrl).port}`,

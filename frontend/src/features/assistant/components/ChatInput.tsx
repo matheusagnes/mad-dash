@@ -27,12 +27,15 @@ const MAX_HEIGHT = 140;
 export function ChatInput({
   streaming,
   disabled,
+  held,
   onSend,
   onAbort,
 }: {
   streaming: boolean;
-  /** No BYOK key configured — the agent cannot run at all. */
+  /** There is no account to ask with. */
   disabled?: boolean;
+  /** Nothing is sent before the person can see who reads it. */
+  held?: boolean;
   onSend: (message: string) => void;
   onAbort: () => void;
 }) {
@@ -79,7 +82,7 @@ export function ChatInput({
 
   const submit = () => {
     const text = value.trim();
-    if (text === '' || streaming || disabled) return;
+    if (text === '' || streaming || disabled || held) return;
     setValue('');
     onSend(text);
   };
@@ -129,7 +132,7 @@ export function ChatInput({
             size="icon"
             className="h-9 w-9 shrink-0"
             onClick={submit}
-            disabled={disabled || value.trim() === ''}
+            disabled={disabled || held || value.trim() === ''}
             aria-label={t('assistant:composer.send')}
           >
             <Send className="h-4 w-4" />

@@ -235,7 +235,7 @@ describe('reviewed row rule editor', () => {
     await screen.findByRole('heading', { name: 'Revise quem poderá acessar os dados' });
     expect(input).toEqual({ baseline: 'baseline-1', rules: [] });
     expect(
-      screen.getByText(/substituirá todas as regras salvas desta conexão \(0 tabelas\)/),
+      screen.getByText(/substituirá todas as regras salvas desta conexão \(0 tabela\)/),
     ).toBeInTheDocument();
   });
 

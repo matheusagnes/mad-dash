@@ -245,6 +245,7 @@ every hour.
 | `MD_EXPORT_MAX_MB` | `500` | the most one file may weigh; it also ends there, and says so |
 | `MD_EXPORT_HOURS` | `24` | for how long a file can be downloaded |
 | `MD_PICTURE_HOURS` | `24` | for how long Slack can bring the [chart of a message](notifications.md#charts-in-the-message) from here |
+| `MD_CLOSED_REPORTS_MAX_MB` | `2048` | how much the [closed reports](reports.md#closed-reports) of one organization may weigh, all of them. They stay until somebody deletes them |
 | `MD_EXPORT_TIMEOUT_S` | `540` | for how long the query of a file may run, in place of `MD_STATEMENT_TIMEOUT_MS`; 570 at most |
 | `MD_TYPST_PATH` | `typst` | the program that makes the PDF files, [Typst](https://github.com/typst/typst): a path, or a name in `PATH`. The image has it. From the source, `backend/typst.sh DIRECTORY` brings the version that is tested. Without it everything else works, and who asks for a PDF is told |
 | `MD_PDF_MAX_ROWS` | `50000` | the most lines of a PDF. A table with more gives the first ones, and says so |
@@ -276,6 +277,22 @@ Pre-aggregations share `MD_MATERIALIZE_ENABLED`, `MD_MATERIALIZE_MAX_AGE_S` and
 `MD_MATERIALIZE_MAX_KB` with materialization on purpose: they answer the same question
 ("how old may a stored answer be?"), and two staleness knobs would eventually disagree
 about which one produced the number on screen.
+
+### Copies of whole tables
+
+Another program keeps them (see [The lake](lake.md)). Nothing of this works without its socket.
+
+| Env | Default | Meaning |
+|---|---|---|
+| `MD_LAKE_SOCKET` | — | where the engine answers, as `/data/lake/engine.sock`. Empty turns the lake off |
+| `MD_LAKE_ROOT` | `/data/lake` | the folder that the server and the engine share, with one folder for each organization. No data source may be in it |
+| `MD_LAKE_COPIES` | `2` | tables copied at the same time in the whole installation, from 1 to 32. Each one takes a place in the queue, so keep it below the `--concurrency` of the workers |
+| `MD_LAKE_COPIES_PER_ORG` | `2` | and in one organization. A database is always read one table at a time |
+| `MD_LAKE_PART_ROWS` | `1000000` | rows read before writing down how far it got. A server that stops loses at most this, or one minute |
+| `MD_LAKE_MAX_ROWS` | `50000000` | rows read by one copy; over it the copy fails (`lake.too_many_rows`) and what was published stays |
+| `MD_LAKE_MAX_MINUTES` | `120` | minutes that one copy may read, without the waiting (`lake.too_long`) |
+| `MD_LAKE_MAX_GB` | `20` | what one organization may keep, with what is on the way. Over it there are no new copies (`lake.no_space`), and what is there can still be read |
+| `MD_LAKE_VERSIONS_DAYS` | `30` | days until the files of an old version of a table are deleted |
 
 ### Retention
 
@@ -349,22 +366,24 @@ receiver's signature verification actually work, without waiting for 09:00.
 ### AI assistants
 
 Three separate features share one config block, and **none of them holds a key in
-env**. The studio assistant is bring-your-own-key **per user**; the embedded assistant
-and insight digests spend the **organization's** key. Both are stored encrypted with
+env**. The studio assistant uses the account of each **person**, or the one of the
+organization when it [shares it](assistant.md#accounts); the embedded assistant
+and insight digests spend the **organization's**. Both are stored encrypted with
 `APP_KEY`, so the variables below only bound cost and choose defaults — with no key
 configured anywhere, every AI surface is simply absent and the deterministic half of an
 insight digest still ships.
 
 | Env | Default | Meaning |
 |---|---|---|
-| `MD_AI_PROVIDER` | `openrouter` | provider a user gets before choosing one. `openrouter` or `minimax` |
+| `MD_AI_PROVIDER` | `openrouter` | provider a user gets before choosing one: any [provider](assistant.md#accounts) that needs no address |
 | `MD_AI_MODEL` | `minimax/minimax-m2` | model a user gets before choosing one |
 | `MD_AI_MAX_STEPS` | `16` | tool-call rounds the **studio** assistant may take per turn |
 | `MD_AI_TIMEOUT` | `120` | seconds for each answer of the model |
 | `MD_AI_TURN_TIMEOUT` | `600` | seconds for a whole studio turn, with its tools |
 | `MD_AI_MAX_TOKENS` | `1000000` | tokens a studio turn may spend before it has to end with a text |
 | `MD_AI_MAX_OUTPUT_TOKENS` | `16384` | tokens of each answer |
-| `OPENROUTER_URL` / `MINIMAX_URL` | the address of each provider | another address for the same API, such as a gateway of yours. With `MD_BLOCK_PRIVATE_NETWORKS=true` it has to be a public address |
+| `OPENROUTER_URL` / `MINIMAX_URL` / `ANTHROPIC_URL` / `OPENAI_URL` / `GEMINI_URL` | the address of each provider | another address for the same API, such as a gateway of yours. With `MD_BLOCK_PRIVATE_NETWORKS=true` it has to be a public address, and a public address needs `https` |
+| `BEDROCK_URL` | the address of the region | the same, for Amazon Bedrock |
 
 The **embedded** assistant (`docs/embedding.md` § [The embedded
 assistant](embedding.md#the-embedded-assistant)) is answered by a much tighter loop,

@@ -7,6 +7,8 @@ import (
 	"encoding/json/v2"
 
 	"app/engine/model"
+	"app/engine/sqlgen"
+	"app/engine/target"
 )
 
 // Type is how the answer is drawn.
@@ -69,6 +71,10 @@ type Display struct {
 	Type  Type   `json:"type,omitzero"` // empty for a pivot, which has only one
 	Style Style  `json:"style"`
 	Drill *Drill `json:"drill,omitzero"`
+	// Report is for a table that goes on pages in its own way.
+	Report *Report `json:"report,omitzero"`
+	// Points is what a click on a number may open besides the Drill.
+	Points *Points `json:"points,omitzero"`
 	// CacheTTL is how many seconds an answer may be reused, zero for never.
 	CacheTTL *int `json:"cacheTtl,omitzero"`
 }
@@ -180,24 +186,33 @@ const (
 // RuleOps are how a rule may compare.
 var RuleOps = []string{"=", "!=", ">", ">=", "<", "<=", "between", "contains", "is_null", "is_not_null"}
 
-// GoalLine is a number to reach: a fixed one, or the one of a column, which is then not
-// drawn as one more series.
+// GoalLine is a number to reach: a fixed one, the one of a column, which is then not drawn as
+// one more series, or the one that a goal of the organization has for each period.
 type GoalLine struct {
 	Value *float64 `json:"value,omitzero"`
 	Col   string   `json:"col,omitzero"`
+	Set   string   `json:"set,omitzero"` // the ULID of the goal
 	Label string   `json:"label,omitzero"`
 	Of    string   `json:"of,omitzero"` // the number it is for, where there are many
 }
 
+// AxisScale is how far apart two numbers are. Without one, twice the number is twice as far.
+type AxisScale string
+
+const (
+	Logarithm AxisScale = "log"
+	Power     AxisScale = "power" // the square root, which also takes zero and negatives
+)
+
 // Axes are how the numbers of a chart are measured.
 type Axes struct {
-	X     string   `json:"x,omitzero"` // titles
-	Y     string   `json:"y,omitzero"`
-	Min   *float64 `json:"min,omitzero"`
-	Max   *float64 `json:"max,omitzero"`
-	Zero  *bool    `json:"zero,omitzero"` // false to begin near the least number
-	Log   bool     `json:"log,omitzero"`
-	Ticks int      `json:"ticks,omitzero"` // about how many marks
+	X     string    `json:"x,omitzero"` // titles
+	Y     string    `json:"y,omitzero"`
+	Min   *float64  `json:"min,omitzero"`
+	Max   *float64  `json:"max,omitzero"`
+	Zero  *bool     `json:"zero,omitzero"` // false to begin near the least number
+	Scale AxisScale `json:"scale,omitzero"`
+	Ticks int       `json:"ticks,omitzero"` // about how many marks
 }
 
 // ReaderNotes tell the reader of a dashboard what a number means.
@@ -330,21 +345,48 @@ type Column struct {
 	Format *model.Format `json:"format,omitzero"`
 }
 
-// Goal is a target for a period of whole days, both included.
+// Goal is a target for a period of whole days, both included. Instead of all that, it may be
+// the one that a goal of the organization has for the period of today.
 type Goal struct {
-	Field  string  `json:"field"`
-	From   string  `json:"from"` // YYYY-MM-DD
-	To     string  `json:"to"`
-	Target float64 `json:"target"`
+	Field  string      `json:"field,omitzero"`
+	From   string      `json:"from,omitzero"` // YYYY-MM-DD
+	To     string      `json:"to,omitzero"`
+	Target float64     `json:"target,omitzero"`
+	Kind   target.Kind `json:"kind,omitzero"` // empty to reach it
+
+	Set  string `json:"set,omitzero"`  // the ULID of the goal
+	Unit string `json:"unit,omitzero"` // of target.Units
 }
 
 // Drill is what a click on the chart does.
 type Drill struct {
 	Enabled bool         `json:"enabled"`
-	Mode    string       `json:"mode"`          // filter, dashboard, url
+	Mode    string       `json:"mode"`          // filter, dashboard, url, levels, none
 	Emit    []Emit       `json:"emit,omitzero"` // empty for every dimension
 	Target  *DrillTarget `json:"target,omitzero"`
+	// Levels are the groups that a click goes through, one after the other.
+	Levels []sqlgen.Dimension `json:"levels,omitzero"`
+	// Columns of a table have a click of their own, by their names.
+	Columns map[string]*Drill `json:"columns,omitzero"`
 }
+
+// Points is what the author lets a reader open from a point of the card. Members of the
+// organization may also open the rest of the model, as far as they may read it.
+type Points struct {
+	Records []string           `json:"records,omitzero"` // the fields to show of the rows behind a number
+	By      []sqlgen.Dimension `json:"by,omitzero"`      // the groups to break a number by
+	Outside []Opening          `json:"outside,omitzero"` // what who has no account may do too
+}
+
+// Opening is one thing to do with a point.
+type Opening string
+
+const (
+	OpenFilter  Opening = "filter"
+	OpenRecords Opening = "records"
+	OpenBy      Opening = "by"
+	OpenZoom    Opening = "zoom"
+)
 
 // Emit sends the value of a dimension or column to a filter.
 type Emit struct {

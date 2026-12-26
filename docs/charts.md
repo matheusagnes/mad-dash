@@ -57,6 +57,9 @@ series. The axis always has room for it. In a scorecard and in a trend it shows 
 in a gauge and in a progress bar it is the end; and **a table gets a column with how much of the
 goal each row reached**.
 
+A goal may also be one [of the organization](goals.md), which has a value for each month, year or
+day.
+
 A trend line is the straight line closest to the points, by least squares. Over a stack it is the
 one of the sum.
 
@@ -88,9 +91,11 @@ period.
 
 ## Axes and stacks
 
-Titles, first and last number, how many marks, whether it begins at zero, and a logarithm. A
+Titles, first and last number, how many marks, whether it begins at zero, and the scale. A
 logarithm has no zero and no negatives: with one of them in the answer the chart goes back to the
-ordinary scale and says so. It does not go with a stack, whose heights would not add up.
+ordinary scale and says so. The scale of a **power** measures the square root: it also gives more
+room to the small numbers, and takes zeros and negatives. Neither goes with a stack, whose heights would
+not add up.
 **Stacked to 100%** shows what part of each label every series is, and the parts of each label add
 up to 100.
 

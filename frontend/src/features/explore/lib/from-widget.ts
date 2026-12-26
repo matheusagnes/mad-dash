@@ -97,7 +97,12 @@ function stepsOfPivot({ pivot, params }: PivotWidgetSpec, id: () => string): Exp
 }
 
 /** The question behind a saved widget, or null when it has no semantic query. */
-export function questionFromWidget(widget: Widget, makeId: () => string): ExploreQuestion | null {
+export function questionFromWidget(
+  widget: Partial<Pick<Widget, 'ulid' | 'spec' | 'permissions'>> & {
+    dataset?: { ulid: string } | null;
+  },
+  makeId: () => string,
+): ExploreQuestion | null {
   const datasetUlid = widget.dataset?.ulid ?? null;
   if (datasetUlid === null) return null;
   // GET /widgets/{ulid} only carries the spec for an editor (it IS the SQL),
@@ -110,6 +115,6 @@ export function questionFromWidget(widget: Widget, makeId: () => string): Explor
     source: { kind: 'dataset', datasetUlid, dataSourceUlid: null, table: null },
     steps: isPivotSpec(spec) ? stepsOfPivot(spec, makeId) : stepsOfModel(spec, makeId),
     viz: isPivotSpec(spec) ? 'pivot' : vizFromBlockType(spec.display?.type),
-    ...(canEdit ? { widget: widget.ulid } : {}),
+    ...(canEdit && widget.ulid ? { widget: widget.ulid } : {}),
   };
 }

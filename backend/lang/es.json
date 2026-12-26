@@ -93,5 +93,19 @@
     ":count rows": {
         "one": ":count fila",
         "other": ":count filas"
-    }
+    },
+    "goal": "meta",
+    ":value of :target": ":value de :target",
+    ":expected expected by now": ":expected esperado hasta hoy",
+    ":projection at this pace": ":projection a este ritmo",
+    "not started": "no empezó",
+    "goal reached": "meta alcanzada",
+    "on pace": "al ritmo",
+    "behind the pace": "por debajo del ritmo",
+    "goal missed": "meta no alcanzada",
+    "within the limit": "dentro del límite",
+    "about to pass the limit": "va a pasar el límite",
+    "over the limit": "pasó el límite",
+    "at or above the minimum": "en el mínimo o por encima",
+    "below the minimum": "por debajo del mínimo"
 }

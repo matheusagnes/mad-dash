@@ -74,6 +74,17 @@ type Look struct {
 	Palette []string `json:"palette,omitzero"`
 }
 
+// OnPaper gives the accent for what is drawn on a white page, and for a text there.
+func (l *Look) OnPaper() (accent, text string) {
+	chosen := l.Light.Accent
+	if l.Mode == Dark {
+		chosen = l.Dark.Accent
+	}
+	page, _ := Theme{Light: Colors{Accent: chosen}}.Resolve()
+
+	return chosen, page.Light.Strong
+}
+
 // Problem is a choice that people could not read.
 type Problem struct {
 	Mode string `json:"mode"`
@@ -142,10 +153,7 @@ func (c Colors) shades(mode string) (Shades, []Problem) {
 		}
 	}
 	s.Strong = readable(s.Accent, s.Ink, text, s.Surface, s.Page)
-	s.OnAccent = "#ffffff"
-	if Contrast("#000000", s.Accent) > Contrast("#ffffff", s.Accent) {
-		s.OnAccent = "#000000"
-	}
+	s.OnAccent = InkOver(s.Accent)
 
 	return s, problems
 }

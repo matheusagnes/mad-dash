@@ -264,7 +264,7 @@ func send(ctx context.Context, t *try[models.DashboardSubscription], s *models.D
 	if s.Filters != nil {
 		message.Values = s.Filters.V
 	}
-	message.Filters = prints.Filters(ctx, allowed.board, allowed.filters, language(ctx))
+	message.Filters = prints.Filters(ctx, boards.Effect{Filters: allowed.board.Filters, Values: allowed.filters}, language(ctx))
 	// Only an email takes files.
 	isMailed := len(s.Recipients.V) > 0 || slices.ContainsFunc(allowed.channels, func(c models.NotificationChannel) bool { return c.Type == string(notify.Email) })
 	if isMailed && slices.Contains(formats, sheet.PDF) {

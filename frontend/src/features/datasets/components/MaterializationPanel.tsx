@@ -127,7 +127,7 @@ function MaterializationSettings({
   const runRefresh = () =>
     refresh.mutate(undefined, {
       onSuccess: (next) =>
-        toast.success(t('materialization.refreshed', { rows: next.lastRowCount ?? 0 })),
+        toast.success(t('materialization.refreshed', { count: next.lastRowCount ?? 0 })),
       onError: (failure: unknown) =>
         toast.error(
           tErrors(failure instanceof ApiError ? errorKey(failure) : 'http.unexpected', {
@@ -289,7 +289,7 @@ function MaterializationSettings({
 
         {state.lastRowCount !== null && (
           <span className="text-xs text-muted-foreground">
-            {t('materialization.rows', { rows: state.lastRowCount })}
+            {t('materialization.rows', { count: state.lastRowCount })}
           </span>
         )}
       </div>

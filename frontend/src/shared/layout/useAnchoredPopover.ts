@@ -2,11 +2,14 @@ import { type RefObject, useEffect, useEffectEvent, useLayoutEffect, useRef } fr
 
 type Ref<T extends HTMLElement> = RefObject<T | null>;
 
+/** An element, or a place on the screen. */
+type Anchor = RefObject<Pick<HTMLElement, 'getBoundingClientRect'> | null>;
+
 /**
  * The ref of a panel that stays next to what opened it, in the top layer of the browser: a
  * dialog or a scrolling card around it would cut it otherwise.
  */
-export function useAnchoredPopover(trigger: Ref<HTMLElement>): Ref<HTMLDivElement> {
+export function useAnchoredPopover(trigger: Anchor): Ref<HTMLDivElement> {
   const panel = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const element = panel.current;
