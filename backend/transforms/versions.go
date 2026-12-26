@@ -5,6 +5,7 @@ import (
 	"encoding/json/v2"
 	"slices"
 
+	"app/engine/lake"
 	"app/engine/modelcode"
 	"app/models"
 	"app/tenant"
@@ -13,14 +14,15 @@ import (
 
 // Saved is what a version keeps of a transform.
 type Saved struct {
-	SQL           *string  `json:"sql"`
-	DatasetULID   *string  `json:"datasetUlid"`
-	Question      *string  `json:"question"`
-	Mode          string   `json:"mode"`
-	ChangedColumn *string  `json:"changedColumn"`
-	Overlap       int64    `json:"overlap"`
-	Key           []string `json:"key"`
-	Tags          []string `json:"tags"`
+	SQL           *string      `json:"sql"`
+	DatasetULID   *string      `json:"datasetUlid"`
+	Question      *string      `json:"question"`
+	Mode          string       `json:"mode"`
+	ChangedColumn *string      `json:"changedColumn"`
+	Overlap       int64        `json:"overlap"`
+	Key           []string     `json:"key"`
+	Tags          []string     `json:"tags"`
+	Checks        []lake.Check `json:"checks"`
 }
 
 // remember stores what a transform is now as its next version, when it is not what it was.
@@ -34,7 +36,7 @@ func remember(ctx context.Context, made, before *models.Transform, restored *int
 		changed = []modelcode.Change{{Section: "transform", Changed: names}}
 	}
 	saved := Saved{
-		SQL: made.SQL, Question: made.Question, Mode: made.Mode, ChangedColumn: made.ChangedColumn, Overlap: made.Overlap, Key: made.Key.V, Tags: made.Tags.V,
+		SQL: made.SQL, Question: made.Question, Mode: made.Mode, ChangedColumn: made.ChangedColumn, Overlap: made.Overlap, Key: made.Key.V, Tags: made.Tags.V, Checks: made.Checks.V,
 	}
 	if made.DatasetID != nil {
 		dataset, err := tenant.Query[models.Dataset](ctx).WhereEq("id", *made.DatasetID).First(ctx)
@@ -60,6 +62,9 @@ func different(a, b *models.Transform) []string {
 		"query": equal(a.SQL, b.SQL) && equal(a.Question, b.Question) && equal(a.DatasetID, b.DatasetID),
 		"mode":  a.Mode == b.Mode && equal(a.ChangedColumn, b.ChangedColumn) && a.Overlap == b.Overlap && slices.Equal(a.Key.V, b.Key.V),
 		"tags":  slices.Equal(a.Tags.V, b.Tags.V),
+		"checks": slices.EqualFunc(a.Checks.V, b.Checks.V, func(a, b lake.Check) bool {
+			return a.Kind == b.Kind && slices.Equal(a.Columns, b.Columns) && a.Limit == b.Limit && a.Holds == b.Holds
+		}),
 	} {
 		if !same {
 			names = append(names, name)
@@ -86,7 +91,7 @@ func Restore(ctx context.Context, source *models.DataSource, made *models.Transf
 	}
 	wish := &Wish{
 		Label: version.Name, Description: version.Description, SQL: saved.SQL, Dataset: dataset, Mode: saved.Mode,
-		ChangedColumn: saved.ChangedColumn, Overlap: saved.Overlap, Key: saved.Key, Tags: saved.Tags,
+		ChangedColumn: saved.ChangedColumn, Overlap: saved.Overlap, Key: saved.Key, Tags: saved.Tags, Checks: saved.Checks,
 	}
 	if saved.Question != nil {
 		if wish.Question, err = decode(*saved.Question); err != nil {

@@ -3520,7 +3520,8 @@
       "redo": "Redo",
       "issuesTitle": "Fix these before saving",
       "serverErrorTitle": "The server rejected the model",
-      "expressionAt": "line {{line}}, column {{col}}"
+      "expressionAt": "line {{line}}, column {{col}}",
+      "tests": "Tests"
     },
     "tables": {
       "available": "Schema tables",
@@ -5866,7 +5867,8 @@
         "model_changed": "The model changed after the table was made from it. Turn it into a table again.",
         "model_params": "The model has parameters to fill in, and a table has nobody to do it.",
         "model_joins": "A join of the model repeats rows or takes some away, and the numbers would change in one table. Say in the model that each row meets at most one, or write the query yourself.",
-        "model_empty": "The model reads no column."
+        "model_empty": "The model reads no column.",
+        "checks": "A check is about a column that the result does not have, or is not complete."
       },
       "no_source": "The connection is in the trash, or its rows have rules of access now.",
       "too_many_rows": "More rows than fit in one time",
@@ -5874,7 +5876,24 @@
       "column_type": "A column of the result has a type that cannot be kept. Turn it into text in the query.",
       "no_space": "The lake of the organization is full. An administrator can remove what nobody uses.",
       "column_mark": "The column that shows what changed has to be a date or a whole number. Choose another one.",
-      "origin_failed": "A table that this one is made of was not made this time."
+      "origin_failed": "A table that this one is made of was not made this time.",
+      "check_failed": "The new rows did not pass the check."
+    },
+    "data_test": {
+      "invalid": "This test is not possible. Look at the fields again.",
+      "no_source": "The connection is in the trash, or its rows have rules of access now.",
+      "no_number": "The answer is not a number that can be compared.",
+      "rules": "The rows of this connection have rules of access, so the number is another for each person and cannot be tested.",
+      "reasons": {
+        "metric": "The model does not have this metric any more.",
+        "segment": "The model does not have this segment any more.",
+        "limits": "Say the least or the most, and the least under the most.",
+        "params": "The model asks for a value to be read, and a test has nobody to fill it in.",
+        "schedule": "This schedule is not possible. Look at the fields again.",
+        "room": "The model has as many tests as it may.",
+        "no_source": "The connection of this model does not exist any more.",
+        "per_customer": "In this connection each customer has their own database, so there is no number of all of them."
+      }
     }
   },
   "assistant": {
@@ -7401,7 +7420,8 @@
       "alerts": "Alerts",
       "reports": "Reports",
       "lake": "Copies of the lake",
-      "transforms": "Generated tables"
+      "transforms": "Generated tables",
+      "tests": "Tests of the models"
     },
     "coverage_other": "{{count}} configured · {{unknown}} unverified",
     "coverage_zero": "{{count}} configured · {{unknown}} unverified",
@@ -7469,7 +7489,11 @@
         "transform_ok": "The last time worked.",
         "transform_failed": "The table was not made the last time. The dashboards still have the data from before. Open the table to see why.",
         "transform_running": "The table is being made.",
-        "transform_empty": "The table has no data yet."
+        "transform_empty": "The table has no data yet.",
+        "test_ok": "The number is as expected.",
+        "test_broken": "The number is not as expected. Look before you trust the dashboards that use the model.",
+        "test_failed": "The number could not be read. Open the test to see why.",
+        "test_unverified": "It was not tested yet."
       }
     },
     "runtime": {
@@ -11160,7 +11184,8 @@
         "column_mark": "The column that shows what changed has to be a date or a whole number. Choose another one.",
         "column_type": "A column of the result has a type that cannot be kept. Turn it into text in the query.",
         "no_space": "The lake of the organization is full. An administrator can remove what nobody uses.",
-        "origin_failed": "A table that this one is made of was not made this time, so it stayed as it was. Look at the other one first."
+        "origin_failed": "A table that this one is made of was not made this time, so it stayed as it was. Look at the other one first.",
+        "check_failed": "The new rows did not pass the check, so they were not published."
       },
       "short": {
         "transform": {
@@ -11170,7 +11195,8 @@
           "column_mark": "The column that shows what changed does not fit",
           "column_type": "A column cannot be kept",
           "no_space": "The lake is full",
-          "origin_failed": "It waited for a table that failed"
+          "origin_failed": "It waited for a table that failed",
+          "check_failed": "It did not pass the check"
         },
         "query": {
           "timeout": "It took too long"
@@ -11251,8 +11277,68 @@
         "description": "description",
         "query": "query",
         "mode": "how it is made again",
-        "tags": "labels"
+        "tags": "labels",
+        "checks": "checks"
+      }
+    },
+    "checks": {
+      "title": "Check before publishing (optional)",
+      "hint": "What has to be true of the new rows.",
+      "rows": "The table has at least some rows",
+      "rowsLimit": "The least",
+      "drop": "The table does not lose many rows at once",
+      "dropLimit": "The most (%)",
+      "unique": "No two rows have the same values in:",
+      "filled": "These columns are never empty:",
+      "fails": "When something is not right",
+      "holds": "Keep the data from before and wait for my decision",
+      "anyway": "Publish anyway, and say it here",
+      "letIn": "Make it again and publish anyway",
+      "warns": "Published, but something is not as you expected",
+      "found": {
+        "rows": "Few rows: {{found}}, and the least is {{limit}}.",
+        "drop": "The table would lose {{found}} rows at once, over {{limit}}%.",
+        "unique": "Repeated rows in {{columns}}: {{found}}.",
+        "filled": "Rows without a value in {{columns}}: {{found}}."
       }
     }
+  },
+  "dataTests": {
+    "title": "Tests of {{model}}",
+    "subtitle": "What is expected of the numbers of this model. When one of them changes for no reason, you know it before who opens the dashboard.",
+    "add": "New test",
+    "edit": "Edit test",
+    "empty": "No test yet",
+    "emptyHint": "For example: the revenue is never under zero, or no order is without a customer.",
+    "dialogHint": "When it begins to fail, the administrators and who made it get an email.",
+    "name": "Name",
+    "namePlaceholder": "E.g. no order without a customer",
+    "number": "Number",
+    "rows": "How many rows",
+    "segment": "Only in the segment",
+    "everything": "Everything",
+    "least": "At least",
+    "most": "At most",
+    "limitsHint": "Fill in one or both. For “no row at all”, use 0 as the most.",
+    "between": "between {{least}} and {{most}}",
+    "atLeast": "at least {{least}}",
+    "atMost": "at most {{most}}",
+    "inSegment": "{{number}} in {{segment}}",
+    "found": "Found: {{value}}",
+    "noAnswer": "The number could not be read.",
+    "next": "next time {{at}}",
+    "run": "Test it now",
+    "running": "Testing…",
+    "editOne": "Edit the test {{name}}",
+    "removeOne": "Delete the test {{name}}",
+    "removeTitle": "Delete the test “{{name}}”?",
+    "removeHint": "Nobody will be told about this number any more. The model and the data do not change.",
+    "states": {
+      "passed": "As expected",
+      "broken": "Not as expected",
+      "failed": "No answer",
+      "none": "Not tested yet"
+    },
+    "when": "When to test"
   }
 }

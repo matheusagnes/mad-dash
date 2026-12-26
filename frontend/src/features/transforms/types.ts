@@ -1,6 +1,6 @@
 /** What the server says of the generated tables. The shapes are in backend/models/transform.go. */
 
-import type { Rhythm } from '@/features/lake/types';
+import type { Check, Rhythm } from '@/features/lake/types';
 
 export type Mode = 'whole' | 'changed';
 
@@ -12,6 +12,7 @@ export interface TransformRun {
   scheduled: boolean;
   rowsRead: number;
   rows: number | null;
+  checks: (Check & { ok: boolean; found: number })[];
   error: string | null;
   /** What the database said, for who may read it. */
   driverMessage: string | null;
@@ -42,6 +43,8 @@ export interface Transform {
   reads: string[];
   from: Named[];
   tags: string[];
+  /** What has to be true of the new rows. */
+  checks: Check[];
   /** Somebody decided to show the table to more people than the ones who see its origins. */
   opening: { by: string | null; at: string | null; whole: boolean } | null;
   /** The model that can read this table in place of what it reads now. */
@@ -64,6 +67,7 @@ export interface Wish {
   overlap: number;
   key: string[];
   tags: string[];
+  checks: Check[];
 }
 
 /** When the tables with some labels are made, or all of them when there are none. */

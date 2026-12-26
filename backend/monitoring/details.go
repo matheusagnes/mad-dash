@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/model"
 
 	"app/customers"
+	"app/datatests"
 	"app/deliveries"
 	"app/lakes"
 	"app/models"
@@ -26,7 +27,7 @@ type Detail struct {
 }
 
 // Categories are what Details can be asked for.
-var Categories = []string{"connections", "localUpdates", "lake", "transforms", "alerts", "reports"}
+var Categories = []string{"connections", "localUpdates", "lake", "transforms", "tests", "alerts", "reports"}
 
 // Details lists the things of a category in the current organization.
 func Details(ctx context.Context, category string) ([]Detail, error) {
@@ -36,7 +37,7 @@ func Details(ctx context.Context, category string) ([]Detail, error) {
 	}
 
 	return map[string]func(context.Context, *permissions.Permissions) ([]Detail, error){
-		"connections": connections, "localUpdates": localUpdates, "lake": lake, "transforms": generated, "alerts": alerts, "reports": reports,
+		"connections": connections, "localUpdates": localUpdates, "lake": lake, "transforms": generated, "tests": tests, "alerts": alerts, "reports": reports,
 	}[category](ctx, may)
 }
 
@@ -112,6 +113,20 @@ func generated(ctx context.Context, may *permissions.Permissions) ([]Detail, err
 	var all []Detail
 	for i := range made {
 		all = append(all, Detail{made[i].ULID, made[i].ULID, made[i].Label, true, ofTransform(&made[i], lastOf(&made[i], runs))})
+	}
+
+	return all, nil
+}
+
+func tests(ctx context.Context, may *permissions.Permissions) ([]Detail, error) {
+	found, of, err := datatests.All(ctx, may)
+	if err != nil {
+		return nil, err
+	}
+	var all []Detail
+	for i := range found {
+		dataset := of[found[i].DatasetID]
+		all = append(all, Detail{found[i].ULID, dataset.ULID, dataset.Name + ": " + found[i].Name, true, ofTest(&found[i])})
 	}
 
 	return all, nil

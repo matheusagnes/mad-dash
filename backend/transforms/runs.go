@@ -28,8 +28,9 @@ import (
 
 func decode(text string) (any, error) { return ordered.Decode([]byte(text)) }
 
-// Ask leaves a run in the queue: of all the rows, or of the ones that changed when that is enough.
-func Ask(ctx context.Context, made *models.Transform, by *int64, whole bool) error {
+// Ask leaves a run in the queue: of all the rows, or of the ones that changed when that is enough. With
+// anyway, no check holds the rows.
+func Ask(ctx context.Context, made *models.Transform, by *int64, whole, anyway bool) error {
 	kind := models.TransformWhole
 	if !whole && made.Mode == models.TransformChanged {
 		kind = models.TransformChanged
@@ -39,7 +40,12 @@ func Ask(ctx context.Context, made *models.Transform, by *int64, whole bool) err
 			return err
 		}
 
-		return lakes.Queue(ctx, made, by, kind, nil)
+		if err := lakes.Queue(ctx, made, by, kind, nil); err != nil || !anyway {
+			return err
+		}
+		_, err := tenant.Query[models.TransformRun](ctx).WhereEq("open_transform_id", made.ID).Update(ctx, db.Values{"anyway": true})
+
+		return err
 	})
 	if err != nil {
 		return err
@@ -509,7 +515,7 @@ func (j *job) publish() (next, error) {
 		return nothing, nil
 	}
 	found := j.run.Found.V
-	delivery := &lake.Delivery{Run: j.run.ULID, Mode: lake.ModeReplace, Columns: found.Columns, Files: found.Files, Key: j.made.Key.V, Checks: []lake.Check{}}
+	delivery := &lake.Delivery{Run: j.run.ULID, Mode: lake.ModeReplace, Columns: found.Columns, Files: found.Files, Key: j.made.Key.V, Checks: j.made.Checks.V, Anyway: j.run.Anyway}
 	if j.made.ChangedColumn != nil {
 		delivery.Newest = *j.made.ChangedColumn
 	}
@@ -534,6 +540,10 @@ func (j *job) publish() (next, error) {
 	if err != nil {
 		return nothing, err
 	}
+	checked := new(db.NewJSON(checkedBy(j.made.Checks.V, receipt.Checks)))
+	if !receipt.Published {
+		return nothing, j.end(models.TransformFailed, db.Values{"checked": checked, "error": new(api.TransformCheckFailed), "said": nil})
+	}
 	values := db.Values{"rows": receipt.Rows, "published_at": date.Now(j.ctx), "made_of": found.MadeOf, "within": found.Within, "reads": db.NewJSON(found.Reads), "updated_at": tenant.SameMoment}
 	if mark := found.Until; mark != nil && (j.run.Kind == models.TransformWhole || j.made.Mark == nil || j.made.Mark.V.Less(*mark)) {
 		values["mark"] = new(db.NewJSON(*mark))
@@ -544,7 +554,18 @@ func (j *job) publish() (next, error) {
 		return nothing, err
 	}
 
-	return nothing, j.end(models.TransformPublished, db.Values{"rows": receipt.Rows, "error": nil, "said": nil})
+	return nothing, j.end(models.TransformPublished, db.Values{"rows": receipt.Rows, "checked": checked, "error": nil, "said": nil})
+}
+
+func checkedBy(checks []lake.Check, found []lake.Checked) []models.TransformCheck {
+	all := []models.TransformCheck{}
+	for _, one := range found {
+		if i := slices.IndexFunc(checks, func(check lake.Check) bool { return check.ID == one.ID }); i >= 0 {
+			all = append(all, models.TransformCheck{Check: checks[i], OK: one.OK, Found: one.Found})
+		}
+	}
+
+	return all
 }
 
 // end finishes the run, if nobody did before, and lets the next one begin.

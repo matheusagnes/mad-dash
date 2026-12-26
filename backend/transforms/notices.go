@@ -5,10 +5,9 @@ import (
 	"log/slog"
 	"slices"
 
-	"go.laravel.com/model"
-
 	"app/api"
 	"app/appearance"
+	"app/keepers"
 	"app/lakes"
 	"app/mails"
 	"app/models"
@@ -67,36 +66,24 @@ func tellFailed(ctx context.Context, run *models.TransformRun) error {
 
 // write goes to the administrators, and to who made each table while they still may.
 func write(ctx context.Context, tables []models.Transform) error {
-	members, err := tenant.People(ctx).Get(ctx)
-	if err != nil {
-		return err
+	makers := make([]*int64, len(tables))
+	for i := range tables {
+		makers[i] = tables[i].CreatedBy
 	}
-	of := map[int64][]string{}
-	var people []int64
-	for _, member := range members {
-		for i := range tables {
-			made := tables[i].CreatedBy != nil && *tables[i].CreatedBy == member.UserID && member.Role.Includes(models.Editor)
-			if made || member.Role.Includes(models.Admin) {
-				of[member.UserID] = append(of[member.UserID], tables[i].Label)
-			}
-		}
-		if of[member.UserID] != nil {
-			people = append(people, member.UserID)
-		}
-	}
-	if len(people) == 0 {
-		return nil
-	}
-	users, err := model.Query[models.User]().WhereIn("id", people).Get(ctx)
-	if err != nil {
+	people, err := keepers.Of(ctx, makers)
+	if err != nil || len(people) == 0 {
 		return err
 	}
 	brand, err := appearance.Mail(ctx, tenant.Organization(ctx), nil)
 	if err != nil {
 		return err
 	}
-	for i := range users {
-		if err := mails.TablesNotMade(ctx, brand, &users[i], tenant.Organization(ctx).Name, of[users[i].ID], services.From(ctx).Settings.StudioURL); err != nil {
+	for i := range people {
+		labels := make([]string, len(people[i].Of))
+		for j, at := range people[i].Of {
+			labels[j] = tables[at].Label
+		}
+		if err := mails.TablesNotMade(ctx, brand, &people[i].User, tenant.Organization(ctx).Name, labels, services.From(ctx).Settings.StudioURL); err != nil {
 			return err
 		}
 	}

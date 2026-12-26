@@ -23,6 +23,7 @@ import (
 	"app/handlers/dashboards"
 	"app/handlers/datasets"
 	"app/handlers/datasources"
+	"app/handlers/datatests"
 	"app/handlers/demo"
 	"app/handlers/dictionary"
 	"app/handlers/downloads"
@@ -359,6 +360,11 @@ func connections(route *routing.Router) {
 		asking.Post("/{ulid}/preview", datasets.Preview).Name("preview")
 		asking.Get("/{ulid}/field-values", datasets.FieldValues).Name("field-values")
 		pastOf(editor, models.DatasetKind)
+		editor.Get("/{ulid}/tests", datatests.Index).Name("tests.index")
+		editor.Post("/{ulid}/tests", datatests.Store).Name("tests.store")
+		editor.Put("/{ulid}/tests/{test}", datatests.Update).Name("tests.update")
+		editor.Delete("/{ulid}/tests/{test}", datatests.Destroy).Name("tests.destroy")
+		askingEditor.Post("/{ulid}/tests/{test}/runs", datatests.Start).Name("tests.runs.store")
 
 		analyst := route.Middleware(access.Ability{Of: models.DataAbility})
 		route.Get("/metrics", metrics.Index).Name("metrics.index")

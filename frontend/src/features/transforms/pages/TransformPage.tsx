@@ -130,6 +130,15 @@ function Generated({ made }: { made: Transform }) {
         </p>
       )}
       {run?.status === 'failed' && <WhatFailed made={made} run={run} />}
+      {run?.status === 'published' && run.checks.some((check) => !check.ok) && (
+        <section
+          role="status"
+          className="flex flex-col gap-2 rounded-lg border border-border p-4 text-sm"
+        >
+          <h2 className="font-semibold">{t('checks.warns')}</h2>
+          <Found run={run} />
+        </section>
+      )}
 
       {made.publishedAt && (
         <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border p-4 text-sm">
@@ -206,6 +215,8 @@ function WhatFailed({ made, run }: { made: Transform; run: TransformRun }) {
   const { t: tErrors } = useTranslation('errors');
   const say = useSay();
   const limits = useLimits();
+  const start = useStartTransform();
+  const problem = useProblem();
   const code = run.error ?? '';
   const tooMuch = code === 'transform.too_many_rows' || code === 'query.timeout';
 
@@ -222,6 +233,7 @@ function WhatFailed({ made, run }: { made: Transform; run: TransformRun }) {
           defaultValue: tErrors(code, { defaultValue: t('failed.other') }),
         })}
       </p>
+      <Found run={run} />
       {tooMuch && made.mode === 'whole' && <p>{t('failed.tryChanged')}</p>}
       {run.driverMessage && (
         <pre className="overflow-x-auto whitespace-pre-wrap break-words rounded bg-muted p-2 font-mono text-xs">
@@ -231,7 +243,44 @@ function WhatFailed({ made, run }: { made: Transform; run: TransformRun }) {
       <p className="text-muted-foreground">
         {t(made.publishedAt ? 'failed.stays' : 'failed.nothing')}
       </p>
+      {code === 'transform.check_failed' && (
+        <Button
+          variant="outline"
+          size="sm"
+          className="self-start"
+          disabled={start.isPending}
+          onClick={() =>
+            start.mutate(
+              { ulid: made.ulid, anyway: true },
+              { onError: (error) => toast.error(problem(error)) },
+            )
+          }
+        >
+          {t('checks.letIn')}
+        </Button>
+      )}
     </section>
+  );
+}
+
+/** The checks that were not true, with what they found. */
+function Found({ run }: { run: TransformRun }) {
+  const { t } = useTranslation('transforms');
+  const say = useSay();
+  const wrong = run.checks.filter((check) => !check.ok);
+  if (wrong.length === 0) return null;
+  return (
+    <ul className="flex list-disc flex-col gap-0.5 pl-5">
+      {wrong.map((check) => (
+        <li key={check.kind} className="break-words">
+          {t(`checks.found.${check.kind}`, {
+            columns: check.columns.join(', '),
+            limit: say.count(check.limit),
+            found: say.count(check.found),
+          })}
+        </li>
+      ))}
+    </ul>
   );
 }
 

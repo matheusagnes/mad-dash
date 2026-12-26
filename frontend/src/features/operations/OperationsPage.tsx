@@ -24,7 +24,11 @@ function HealthCard({
 }) {
   const { t } = useTranslation('operations');
   const running =
-    item.lake.running + item.transforms.running + item.alerts.running + item.reports.running;
+    item.lake.running +
+    item.transforms.running +
+    item.tests.running +
+    item.alerts.running +
+    item.reports.running;
   const sections = [
     {
       key: 'connections',
@@ -60,6 +64,17 @@ function HealthCard({
             issue: item.transforms.needsReview,
             unknown: item.transforms.unverified,
             path: '/operations/details?category=transforms',
+          },
+        ]
+      : []),
+    ...(item.tests.total > 0
+      ? [
+          {
+            key: 'tests',
+            count: item.tests.total,
+            issue: item.tests.needsReview,
+            unknown: item.tests.unverified,
+            path: '/operations/details?category=tests',
           },
         ]
       : []),

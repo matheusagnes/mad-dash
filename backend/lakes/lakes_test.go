@@ -206,8 +206,22 @@ func (e *engine) deliver(home string, d *lake.Delivery) *lake.Receipt {
 	}
 	receipt := &lake.Receipt{Published: true, Missing: missing, Rows: int64(len(now)), Arrived: int64(len(arrived)), Bytes: 10}
 	for _, check := range d.Checks {
-		ok := check.Kind != "drop" || int64(len(had)-len(now))*100 <= int64(len(had))*check.Limit
-		receipt.Checks = append(receipt.Checks, lake.Checked{ID: check.ID, OK: ok})
+		ok, found := true, int64(0)
+		switch check.Kind {
+		case "drop":
+			ok = int64(len(had)-len(now))*100 <= int64(len(had))*check.Limit
+		case "rows":
+			found = int64(len(now))
+			ok = found >= check.Limit
+		case "filled":
+			for _, row := range now {
+				if slices.ContainsFunc(check.Columns, func(name string) bool { return row[name] == nil }) {
+					found++
+				}
+			}
+			ok = found == 0
+		}
+		receipt.Checks = append(receipt.Checks, lake.Checked{ID: check.ID, OK: ok, Found: found})
 		receipt.Published = receipt.Published && (ok || !check.Holds || d.Anyway)
 	}
 	if receipt.Published {

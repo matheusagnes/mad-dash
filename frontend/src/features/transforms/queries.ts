@@ -70,8 +70,8 @@ export const useUpdateTransform = (ulid: string) =>
   useChange((wish: Wish) => transformsApi.update(ulid, wish));
 export const useRemoveTransform = () => useChange(transformsApi.remove);
 export const useStartTransform = () =>
-  useChange(({ ulid, whole }: { ulid: string; whole: boolean }) =>
-    transformsApi.start(ulid, whole),
+  useChange(({ ulid, ...how }: { ulid: string; whole?: boolean; anyway?: boolean }) =>
+    transformsApi.start(ulid, how),
   );
 export const useCancelTransform = () =>
   useChange(({ ulid, run }: { ulid: string; run: string }) => transformsApi.cancel(ulid, run));
