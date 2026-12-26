@@ -310,7 +310,11 @@ func withoutFractions(row []any) []any {
 // tests have names in lower case where nobody would have them.
 func (d Database) Handwritten(query string) (string, error) {
 	if d.Engine == sqlgen.Druid { // the dates of the tests are texts in it
-		return dates.ReplaceAllString(query, "time_parse($0)"), nil
+		return dates.ReplaceAllStringFunc(query, func(name string) string {
+			table, column, _ := strings.Cut(name, ".")
+
+			return "time_parse(" + table + `."` + strings.Trim(column, `"`) + `")`
+		}), nil
 	}
 	if !d.upper() {
 		return query, nil
@@ -333,7 +337,7 @@ func (d Database) Handwritten(query string) (string, error) {
 
 var names = regexp.MustCompile(`(\b[a-z]\.)?\b(md[0-9a-z]+_[a-z]+|id|status|total|country|customer_id|day|sold_at)\b`)
 
-var dates = regexp.MustCompile(`"[a-z_]+"\."(day|sold_at|moment)"`)
+var dates = regexp.MustCompile(`"[a-z_]+"\."(day|sold_at|moment)"|\bo\.(day|sold_at)\b`)
 
 // ingest is for Druid, where writing is a job and the rows are there some seconds after it.
 func (d Database) ingest(t *testing.T, source transport.Source, name, columns string, rows [][]any) {

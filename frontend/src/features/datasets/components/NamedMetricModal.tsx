@@ -13,6 +13,7 @@ import {
   DialogContent,
   DialogDescription,
   DialogFooter,
+  DialogForm,
   DialogHeader,
   DialogTitle,
 } from '@/shared/ui/dialog';
@@ -181,162 +182,170 @@ export function NamedMetricModal({ open, onOpenChange, initial }: NamedMetricMod
           <DialogDescription>{t('metricsTab.description')}</DialogDescription>
         </DialogHeader>
 
-        <div className="flex flex-col gap-4">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="metric-name">{t('fields.name')}</Label>
-              <Input
-                id="metric-name"
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                className="font-mono"
-              />
-              {errors.name && (
-                <p role="alert" className="text-xs text-destructive">
-                  {errors.name}
-                </p>
-              )}
+        <DialogForm onSubmit={submit}>
+          <div className="flex flex-col gap-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="metric-name">{t('fields.name')}</Label>
+                <Input
+                  id="metric-name"
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                  className="font-mono"
+                />
+                {errors.name && (
+                  <p role="alert" className="text-xs text-destructive">
+                    {errors.name}
+                  </p>
+                )}
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="metric-label">{t('fields.label')}</Label>
+                <Input
+                  id="metric-label"
+                  value={label}
+                  onChange={(event) => setLabel(event.target.value)}
+                />
+                {errors.label && (
+                  <p role="alert" className="text-xs text-destructive">
+                    {errors.label}
+                  </p>
+                )}
+              </div>
             </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="metric-label">{t('fields.label')}</Label>
-              <Input
-                id="metric-label"
-                value={label}
-                onChange={(event) => setLabel(event.target.value)}
+
+            <DescriptionField
+              id="metric-description"
+              value={description}
+              onChange={setDescription}
+            />
+
+            <fieldset className="flex flex-col gap-2">
+              <legend className="mb-2 text-sm font-medium">{t('metricsTab.kind')}</legend>
+              {KINDS.map((option) => (
+                <label
+                  key={option}
+                  className="flex cursor-pointer items-start gap-2 rounded-md border border-border p-2.5 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/5"
+                >
+                  <input
+                    type="radio"
+                    name="metric-kind"
+                    className="mt-0.5 accent-primary"
+                    checked={kind === option}
+                    onChange={() => setKind(option)}
+                  />
+                  <span className="flex flex-col">
+                    {t(`metricsTab.kinds.${option}`)}
+                    <span className="text-xs text-muted-foreground">
+                      {t(`metricsTab.kindHelp.${option}`)}
+                    </span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+
+            {kind === 'calculated' && (
+              <MetricExpressionEditor
+                value={expression}
+                onChange={setExpression}
+                metrics={metrics.filter((metric) => metric.name !== initial?.name)}
+                error={errors.expression}
               />
-              {errors.label && (
-                <p role="alert" className="text-xs text-destructive">
-                  {errors.label}
-                </p>
-              )}
-            </div>
+            )}
+
+            {kind === 'aggregated' && (
+              <>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="flex flex-col gap-1.5">
+                    <Label htmlFor="metric-agg">{t('metricsTab.aggLabel')}</Label>
+                    <NativeSelect
+                      id="metric-agg"
+                      value={agg}
+                      onChange={(event) => selectAgg(event.target.value as MetricAgg)}
+                    >
+                      {METRIC_AGGS.map((option) => (
+                        <option key={option} value={option}>
+                          {t(`metricsTab.aggs.${option}`)}
+                        </option>
+                      ))}
+                    </NativeSelect>
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <Label htmlFor="metric-field">{t('metricsTab.fieldLabel')}</Label>
+                    <NativeSelect
+                      id="metric-field"
+                      value={field}
+                      onChange={(event) => setField(event.target.value)}
+                    >
+                      <option value="">{t('metricsTab.pickField')}</option>
+                      {agg === 'count' && <option value="*">{t('metricsTab.star')}</option>}
+                      {options.map((option) => (
+                        <option key={option} value={option}>
+                          {option}
+                        </option>
+                      ))}
+                    </NativeSelect>
+                    {errors.field && (
+                      <p role="alert" className="text-xs text-destructive">
+                        {errors.field}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {agg === 'percentile' && (
+                  <div className="flex flex-col gap-1.5">
+                    <Label htmlFor="metric-percentile">{t('metricsTab.percentile')}</Label>
+                    <Input
+                      id="metric-percentile"
+                      type="number"
+                      min={0}
+                      max={100}
+                      step="any"
+                      className="w-32"
+                      value={percentile}
+                      aria-describedby="metric-percentile-help"
+                      onChange={(event) => setPercentile(event.target.value)}
+                    />
+                    <p id="metric-percentile-help" className="text-xs text-muted-foreground">
+                      {t('metricsTab.percentileHelp', { value: percentile })}
+                    </p>
+                    {errors.percentile && (
+                      <p role="alert" className="text-xs text-destructive">
+                        {errors.percentile}
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                <div className="flex flex-col gap-2">
+                  <p className="text-sm font-medium text-foreground">
+                    {t('metricsTab.filterTitle')}
+                  </p>
+                  <p className="text-xs text-muted-foreground">{t('metricsTab.filterHint')}</p>
+                  <ConditionRows
+                    rows={filter}
+                    onChange={setFilter}
+                    segments={segments}
+                    error={errors.filter}
+                  />
+                </div>
+              </>
+            )}
+
+            <MetricFormatControls value={semantics} onChange={setSemantics} />
+            <MetricValuePreview metric={complete ? tried : null} replaced={initial?.name ?? null} />
           </div>
 
-          <DescriptionField id="metric-description" value={description} onChange={setDescription} />
-
-          <fieldset className="flex flex-col gap-2">
-            <legend className="mb-2 text-sm font-medium">{t('metricsTab.kind')}</legend>
-            {KINDS.map((option) => (
-              <label
-                key={option}
-                className="flex cursor-pointer items-start gap-2 rounded-md border border-border p-2.5 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/5"
-              >
-                <input
-                  type="radio"
-                  name="metric-kind"
-                  className="mt-0.5 accent-primary"
-                  checked={kind === option}
-                  onChange={() => setKind(option)}
-                />
-                <span className="flex flex-col">
-                  {t(`metricsTab.kinds.${option}`)}
-                  <span className="text-xs text-muted-foreground">
-                    {t(`metricsTab.kindHelp.${option}`)}
-                  </span>
-                </span>
-              </label>
-            ))}
-          </fieldset>
-
-          {kind === 'calculated' && (
-            <MetricExpressionEditor
-              value={expression}
-              onChange={setExpression}
-              metrics={metrics.filter((metric) => metric.name !== initial?.name)}
-              error={errors.expression}
-            />
-          )}
-
-          {kind === 'aggregated' && (
-            <>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="metric-agg">{t('metricsTab.aggLabel')}</Label>
-                  <NativeSelect
-                    id="metric-agg"
-                    value={agg}
-                    onChange={(event) => selectAgg(event.target.value as MetricAgg)}
-                  >
-                    {METRIC_AGGS.map((option) => (
-                      <option key={option} value={option}>
-                        {t(`metricsTab.aggs.${option}`)}
-                      </option>
-                    ))}
-                  </NativeSelect>
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="metric-field">{t('metricsTab.fieldLabel')}</Label>
-                  <NativeSelect
-                    id="metric-field"
-                    value={field}
-                    onChange={(event) => setField(event.target.value)}
-                  >
-                    <option value="">{t('metricsTab.pickField')}</option>
-                    {agg === 'count' && <option value="*">{t('metricsTab.star')}</option>}
-                    {options.map((option) => (
-                      <option key={option} value={option}>
-                        {option}
-                      </option>
-                    ))}
-                  </NativeSelect>
-                  {errors.field && (
-                    <p role="alert" className="text-xs text-destructive">
-                      {errors.field}
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              {agg === 'percentile' && (
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="metric-percentile">{t('metricsTab.percentile')}</Label>
-                  <Input
-                    id="metric-percentile"
-                    type="number"
-                    min={0}
-                    max={100}
-                    step="any"
-                    className="w-32"
-                    value={percentile}
-                    aria-describedby="metric-percentile-help"
-                    onChange={(event) => setPercentile(event.target.value)}
-                  />
-                  <p id="metric-percentile-help" className="text-xs text-muted-foreground">
-                    {t('metricsTab.percentileHelp', { value: percentile })}
-                  </p>
-                  {errors.percentile && (
-                    <p role="alert" className="text-xs text-destructive">
-                      {errors.percentile}
-                    </p>
-                  )}
-                </div>
-              )}
-
-              <div className="flex flex-col gap-2">
-                <p className="text-sm font-medium text-foreground">{t('metricsTab.filterTitle')}</p>
-                <p className="text-xs text-muted-foreground">{t('metricsTab.filterHint')}</p>
-                <ConditionRows
-                  rows={filter}
-                  onChange={setFilter}
-                  segments={segments}
-                  error={errors.filter}
-                />
-              </div>
-            </>
-          )}
-
-          <MetricFormatControls value={semantics} onChange={setSemantics} />
-          <MetricValuePreview metric={complete ? tried : null} replaced={initial?.name ?? null} />
-        </div>
-
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            {t('common:cancel')}
-          </Button>
-          <Button onClick={submit}>
-            {initial ? t('metricsTab.submitSave') : t('metricsTab.submitCreate')}
-          </Button>
-        </DialogFooter>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+              {t('common:cancel')}
+            </Button>
+            <Button type="submit">
+              {initial ? t('metricsTab.submitSave') : t('metricsTab.submitCreate')}
+            </Button>
+          </DialogFooter>
+        </DialogForm>
       </DialogContent>
     </Dialog>
   );

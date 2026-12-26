@@ -698,7 +698,7 @@ var slow = map[string]string{
 	Trino: "SELECT count(*) FROM UNNEST(sequence(1, 10000)) x (a) CROSS JOIN UNNEST(sequence(1, 10000)) y (b) CROSS JOIN UNNEST(sequence(1, 10000)) z (c)" +
 		" WHERE (a + b * c) % 7 = 3",
 	// It looks for who gave up between the rows of a table, and never inside of a join.
-	Spark:      "SELECT count(*) FROM range(100000000000000) WHERE (id * id) % 7 = 3",
+	Spark:      "SELECT count(*) FROM range(100000000000000) WHERE (id % 1000) * (id % 7) = 5",
 	SQLServer:  "WAITFOR DELAY '00:00:30'",
 	ClickHouse: "SELECT sum(cityHash64(number)) FROM numbers(1000000000000)",
 	SQLite:     "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT count(*) FROM n",
@@ -798,9 +798,6 @@ func TestAConnectionTheDatabaseClosedIsReplaced(t *testing.T) {
 
 func TestADatabaseThatCannotBeEntered(t *testing.T) {
 	each(t, func(t *testing.T, source Source) {
-		if source.Engine == Druid {
-			t.Skip("it takes any password here")
-		}
 		if source.Engine == SQLite {
 			source.Database += ".missing"
 			_, err := open(t, quick).Run(t.Context(), source, one(source.Engine))
@@ -816,7 +813,11 @@ func TestADatabaseThatCannotBeEntered(t *testing.T) {
 		wrong, closed := source, source
 		wrong.Password = "not-the-password"
 		closed.Port = 1
-		for name, source := range map[string]Source{"wrong password": wrong, "nothing there": closed} {
+		sources := map[string]Source{"wrong password": wrong, "nothing there": closed}
+		if source.Engine == Druid || source.Engine == Spark { // which take any here
+			delete(sources, "wrong password")
+		}
+		for name, source := range sources {
 			_, err := open(t, quick).Ping(t.Context(), source)
 			if failure := (*ConnectError)(nil); !errors.As(err, &failure) {
 				t.Errorf("%s gave %v", name, err)

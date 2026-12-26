@@ -69,6 +69,16 @@ export function ExplorePage() {
   // The page of another system has no address to share, no SQL and no tables.
   const isInside = useReach().inside !== null;
 
+  // The button that was chosen is not on the next screen, and the focus would be lost with it.
+  const isReady = isSourceReady(question.source);
+  // Who arrives by a link has chosen nothing, and starts at the top of the page.
+  const hasChosen = useRef(false);
+  useEffect(() => {
+    if (!hasChosen.current) return;
+    hasChosen.current = false;
+    document.getElementById('main-content')?.focus({ preventScroll: true });
+  }, [isReady]);
+
   // ---- restore: link → session → seeded source ----
   const widgetUlid = searchParams.get('widget');
   const questionUlid = searchParams.get('question');
@@ -260,9 +270,15 @@ export function ExplorePage() {
     return <Skeleton className="h-64" />;
   }
 
-  if (!isSourceReady(question.source)) {
+  if (!isReady) {
     return (
-      <SourcePicker tables={canSave && !isInside} onPick={(source) => store.setSource(source)} />
+      <SourcePicker
+        tables={canSave && !isInside}
+        onPick={(source) => {
+          hasChosen.current = true;
+          store.setSource(source);
+        }}
+      />
     );
   }
 
@@ -304,7 +320,10 @@ export function ExplorePage() {
           <Button
             variant="ghost"
             size="icon"
-            onClick={() => store.reset()}
+            onClick={() => {
+              hasChosen.current = true;
+              store.reset();
+            }}
             aria-label={t('actions.newQuestion')}
           >
             <RotateCcw aria-hidden className="h-4 w-4" />

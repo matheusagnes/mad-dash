@@ -146,6 +146,9 @@ func TestEveryDatabaseGivesTheSameColumns(t *testing.T) {
 			source := d.Source(t)
 			table := "calc" + strconv.FormatInt(time.Now().UnixNano(), 36)
 			run := func(ctx context.Context, sql string, args ...any) [][]any {
+				if d.Engine == sqlgen.Druid {
+					sql, _ = d.Handwritten(sql)
+				}
 				sql, args = d.Native(sql, args)
 				answer, err := pools.Run(ctx, source, sql, args...)
 				if err != nil {

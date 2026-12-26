@@ -318,6 +318,8 @@ func connections(route *routing.Router) {
 	route.Prefix("/uploads").Name("uploads.").Group(func(route *routing.Router) {
 		sending := route.Middleware(access.ThrottleQueries{}, access.Role{Minimum: models.Editor}, access.Uploads{})
 		route.Middleware(access.Role{Minimum: models.Editor}).Get("/history", uploads.History).Name("history")
+		route.Middleware(access.Role{Minimum: models.Editor}).Get("/tables", uploads.IndexTables).Name("tables")
+		route.Middleware(access.Role{Minimum: models.Editor}).Delete("/tables/{table}", uploads.DestroyTable).Name("tables.destroy")
 		sending.Post("/preview", uploads.Preview).Name("preview")
 		sending.Post("/spreadsheet", uploads.Store).Name("spreadsheet")
 		sending.Post("/csv", uploads.StoreCSV).Name("csv")
@@ -719,6 +721,9 @@ func boards(route *routing.Router) {
 		editor.Get("/{ulid}/links", timelines.IndexLinks).Name("public-link.index")
 		editor.Post("/{ulid}/links/public", timelines.StoreLink).Name("public-link.store")
 		editor.Delete("/{ulid}/links/public", timelines.DestroyLink).Name("public-link.destroy")
+		editor.Get("/{ulid}/embed/sites", timelines.ShowSites).Name("embed-sites.show")
+		editor.Put("/{ulid}/embed/sites", timelines.UpdateSites).Name("embed-sites.update")
+		route.Middleware(access.ThrottleEmbeds{}, access.Role{Minimum: models.Editor}).Post("/{ulid}/embed/token", timelines.StoreToken).Name("embed-token")
 		route.Middleware(access.ThrottleQueries{}, access.Role{Minimum: models.Editor}).Post("/{ulid}/import", timelines.Import).Name("events.import")
 	})
 	route.Prefix("/trash").Name("trash.").Group(func(route *routing.Router) {

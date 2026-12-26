@@ -546,9 +546,9 @@
       "ready": {
         "total": "Combien de lignes y a-t-il ?",
         "trend": "Combien de lignes par mois de {{by}} ?",
-        "ranking": "Quels {{by}} ont le plus de lignes ?",
+        "ranking": "Quelles valeurs de {{by}} ont le plus de lignes ?",
         "sum": "Quelle est la somme de {{of}} par mois de {{by}} ?",
-        "sumBy": "Quels {{by}} totalisent le plus de {{of}} ?"
+        "sumBy": "Quelles valeurs de {{by}} totalisent le plus de {{of}} ?"
       }
     }
   },
@@ -2468,7 +2468,7 @@
     },
     "empty": {
       "title": "Aucune connexion",
-      "description": "Connectez MySQL, PostgreSQL ou SQLite pour commencer à interroger vos données.",
+      "description": "Connectez votre base de données, ou envoyez une feuille de calcul, pour commencer.",
       "action": "Connecter une base",
       "viewerDescription": "Aucune connexion ne vous est accessible. Demandez à un administrateur de connecter des données ou de vérifier votre accès."
     },
@@ -2806,6 +2806,27 @@
         "customer": "Cette connexion appartient à un seul client.",
         "uploads": "Les fichiers de tableur de tous sont dans un seul fichier, qui ne peut pas être séparé par client ici."
       }
+    },
+    "sent": {
+      "title": "Feuilles de calcul envoyées",
+      "subtitle": "Les tables issues de feuilles de calcul, et ce qui utilise chacune.",
+      "empty": "Aucune feuille de calcul pour l’instant",
+      "emptyHint": "Envoyez une feuille de calcul : elle devient une table à interroger.",
+      "rows_one": "{{rows}} ligne",
+      "rows_other": "{{rows}} lignes",
+      "last": "{{file}}, le {{date}}",
+      "usedBy": "Utilisée par :",
+      "unused": "Rien n’utilise cette table.",
+      "copy": "Copie dans le lake",
+      "more_one": "et {{count}} de plus",
+      "more_other": "et {{count}} de plus",
+      "hidden_one": "{{count}} que vous ne pouvez pas voir",
+      "hidden_other": "{{count}} que vous ne pouvez pas voir",
+      "remove": "Supprimer",
+      "ask": "Supprimer la table {{table}} ?",
+      "askHint": "Ses données et l’historique des envois sont effacés pour toujours. C’est irréversible.",
+      "stops": "Cessera de fonctionner :",
+      "removed": "Table {{table}} supprimée."
     }
   },
   "settings": {
@@ -3020,7 +3041,8 @@
         "names": {
           "pt-BR": "Portugais (Brésil)",
           "en": "Anglais",
-          "es": "Espagnol"
+          "es": "Espagnol",
+          "fr": "Français"
         }
       },
       "palette": {
@@ -4174,7 +4196,6 @@
       "params_one": "{{count}} paramètre",
       "params_other": "{{count}} paramètres",
       "notReady": "Exécutez le SQL et associez les colonnes pour construire l’analyse.",
-      "aggOf": "{{agg}} de {{metric}}",
       "byDimensionOnly": "par {{dimension}}",
       "topN": "top {{n}}",
       "filters_one": "{{count}} filtre",
@@ -4953,16 +4974,14 @@
       "title": "Supprimer le tableau de bord ?",
       "description": "Les versions publiées et les intégrations cesseront de fonctionner."
     },
-    "exportEmpty": "Aucune analyse chargée à exporter.",
     "exportFailed": "L’export a échoué. Réessayez.",
-    "pdf": {
-      "button": "Exporter en PDF",
-      "waiting": "PDF en file d’attente…",
-      "progress": "Création du PDF… {{done}} sur {{total}} cartes",
+    "file": {
+      "waiting": "Fichier {{kind}} en file d’attente…",
+      "progress": "Création du fichier {{kind}}… {{done}} sur {{total}} cartes",
       "cancel": "Annuler",
       "cancelled": "Export annulé.",
-      "done": "PDF prêt.",
-      "failed": "Impossible de créer le PDF."
+      "done": "Fichier {{kind}} prêt.",
+      "failed": "Impossible de créer le fichier {{kind}}."
     },
     "list": {
       "searchPlaceholder": "Rechercher des tableaux de bord…",
@@ -4989,8 +5008,9 @@
       "refreshing": "Actualisation des résultats…",
       "refreshHint": "Recharger les résultats selon les réglages de cache et d’actualisation de la connexion.",
       "distribution": "Envoi et intégration",
-      "downloads": "Télécharger les résultats chargés",
+      "downloads": "Télécharger le tableau de bord",
       "exportXlsx": "Exporter en Excel",
+      "exportPdf": "Exporter en PDF",
       "layoutPublished": "Mise en page publiée le {{date}}",
       "publicationHint": "Cette date concerne la mise en page du tableau de bord, pas le changement des données sources.",
       "filtersNotKept": "Les filtres n’ont pas pu être conservés pour votre prochaine visite.",
@@ -5397,7 +5417,10 @@
       "writes": "Qui l’ouvre peut écrire dans",
       "writesHint": "Le visiteur écrit dans la vraie base, à l’intérieur des valeurs fixées ci-dessus.",
       "writesUnavailable": "Ce jeton ne peut pas écrire là. Vérifiez que c’est utilisable dans une intégration et que chaque valeur fixée a un champ dans la carte.",
-      "writesEverywhere": "Aucune valeur n’est fixée : qui l’ouvre peut écrire dans toutes les lignes de la table. Fixez une valeur ci-dessus pour le limiter à ses lignes."
+      "writesEverywhere": "Aucune valeur n’est fixée : qui l’ouvre peut écrire dans toutes les lignes de la table. Fixez une valeur ci-dessus pour le limiter à ses lignes.",
+      "tokensFailed": "Impossible de charger les jetons.",
+      "revokeError": "Impossible de révoquer le jeton.",
+      "withNumbers": "avec les chiffres"
     },
     "drill": {
       "trail": "Fil d’exploration en détail",
@@ -5746,7 +5769,8 @@
     "uploads": {
       "disabled": "L’importation de CSV est désactivée sur ce serveur.",
       "too_large": "Le fichier dépasse la limite de lignes ou de colonnes.",
-      "table_exists": "Une table porte déjà ce nom. Choisissez un autre nom ou remplacez la table."
+      "table_exists": "Une table porte déjà ce nom. Choisissez un autre nom ou remplacez la table.",
+      "table_in_use": "Quelque chose utilise cette table et cesserait de fonctionner. Voyez ce que c’est avant de la supprimer."
     },
     "plan": {
       "upgrade_required": "Cette fonction nécessite une offre supérieure."
@@ -6355,6 +6379,10 @@
         "revoke_timeline_link": {
           "running": "Révocation du lien de la chronologie…",
           "done": "Lien de la chronologie révoqué"
+        },
+        "create_timeline_embed_token": {
+          "running": "Création du jeton de la chronologie…",
+          "done": "Jeton de la chronologie créé"
         },
         "create_embed_token": {
           "running": "Création du jeton d’intégration…",
@@ -7269,9 +7297,14 @@
     },
     "share": {
       "title": "Partager « {{name}} »",
-      "description": "Une adresse qui montre les événements de cette chronologie sans connexion.",
+      "description": "Montrez les événements de cette chronologie à des personnes sans compte : par une adresse ou dans un autre site.",
       "nobodyHint": "Seulement les événements sans nombres d’un client.",
-      "customerHint": "Les événements généraux et ceux qui ont des nombres de ce client."
+      "customerHint": "Les événements généraux et ceux qui ont des nombres de ce client.",
+      "link": "Lien public",
+      "embed": "Intégrer",
+      "sitesHint": "Sites qui peuvent afficher cette chronologie. Effet immédiat. Sans aucun site, la liste de l’installation s’applique.",
+      "sitesFailed": "Impossible de charger les sites autorisés.",
+      "sitesError": "Impossible d’enregistrer les sites. Indiquez seulement l’adresse, sans page : https://app.exemple.com"
     },
     "dashboard": {
       "button": "Événements",
@@ -8868,6 +8901,7 @@
       "lake_plan_proposed": "A proposé un plan de copie vers le lake",
       "lake_plan_approved": "A approuvé un plan de copie vers le lake",
       "lake_plan_refused": "A refusé un plan de copie vers le lake",
+      "uploaded_table_deleted": "A supprimé une table issue d’une feuille de calcul",
       "post_confirmed": "A confirmé une publication",
       "post_cancelled": "A annulé une publication",
       "post_published": "Publication sortie",
@@ -10345,7 +10379,9 @@
       "short": {
         "whole": "table entière",
         "changed": "seulement les changements",
-        "keys": "contrôle des suppressions"
+        "keys": "contrôle des suppressions",
+        "account": "un compte connecté",
+        "left": "lignes retirées"
       }
     },
     "pace": {

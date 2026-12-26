@@ -135,6 +135,7 @@ export const NAMED_TOOLS: ReadonlySet<string> = new Set([
   'revoke_public_link',
   'share_timeline',
   'revoke_timeline_link',
+  'create_timeline_embed_token',
   'create_embed_token',
   // Models and widgets
   'list_versions',

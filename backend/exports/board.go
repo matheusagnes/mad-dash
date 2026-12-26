@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"math"
 
 	"go.laravel.com/db"
 
@@ -88,12 +89,15 @@ func (o Owner) open(ctx context.Context, ulid string, data input.Data, format sh
 	if err := request.Read(data); err != nil {
 		return nil, err
 	}
-	request.Table = nil // and not the order of one table
+	request.Table = nil // each table has its own
 	if format == sheet.PDF {
 		request.Table = prints.Reading()
 	}
-	board := &seen{Board: &prints.Board{Values: request.Sent.Filters}}
-	var err error
+	sorts, err := boards.ParseSorts(data)
+	if err != nil {
+		return nil, err
+	}
+	board := &seen{Board: &prints.Board{Values: request.Sent.Filters, Sorts: sorts}}
 	if o.isVisitor() {
 		board.Document, err = visited(ctx, ulid)
 		if err != nil {
@@ -139,12 +143,20 @@ func (o Owner) open(ctx context.Context, ulid string, data input.Data, format sh
 	}
 	request.Board, request.Dashboard = document.Board, document.Dashboard
 	board.request = request
-	board.Card = func(ctx context.Context, ulid string) (string, *boards.Drawing, error) {
+	board.Card = func(ctx context.Context, ulid string, sort *boards.Sorted) (string, *boards.Drawing, error) {
 		card, err := board.card(ctx, ulid)
 		if err != nil {
 			return "", nil, err
 		}
-		drawing, err := card.Draw(ctx, new(request))
+		request := request
+		if sort != nil {
+			reading := boards.Reading{Page: 1, Size: math.MaxInt32} // as many as there may be
+			if request.Table != nil {
+				reading = *request.Table
+			}
+			reading.Sort, request.Table = sort, &reading
+		}
+		drawing, err := card.Draw(ctx, &request)
 		if err != nil {
 			return card.Name, nil, err
 		}

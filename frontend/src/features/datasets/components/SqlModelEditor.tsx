@@ -192,7 +192,7 @@ export function SqlModelEditor({
       <div className="h-[320px] overflow-hidden rounded-md border border-border">
         <SqlEditor
           height="100%"
-          theme={dark ? 'vs-dark' : 'light'}
+          theme={dark ? 'md-dark' : 'md-light'}
           value={value}
           onChange={(v) => onChange(v ?? '')}
           onMount={handleMount}

@@ -199,6 +199,28 @@ var happenings = []Tool{{
 		return map[string]any{"link": link}, err
 	},
 }, {
+	Name: "create_timeline_embed_token",
+	Description: "Make a token that shows a timeline inside another product for a short time. It is shown only once. " +
+		`For a plain "open this in a browser" use share_timeline instead.`,
+	Minimum: models.Editor,
+	Exposes: true,
+	Arguments: []Argument{
+		timeline,
+		{Name: "ttl", Type: integer, Description: "How many seconds it lasts, at least 60."},
+		{Name: "subject", Type: text, Description: "Who it is for, to tell the tokens apart later."},
+		{Name: "customerUlid", Type: text, Description: "The customer that it is for: its events, and the ones of nobody in particular. Without it, only these."},
+		{Name: "numbers", Type: boolean, Description: "Whether it shows the numbers that some events have. Off by default."},
+		{Name: "theme", Type: text, Description: "The name of a saved theme, in place of the one of the organization."},
+	},
+	run: func(c *call) (any, error) {
+		given, err := c.send(c, request{
+			handler: timelines.StoreToken, limits: []web.Middleware{access.ThrottleQueries{}},
+			path: at(c.text("timelineUlid")), body: c.only("ttl", "subject", "customerUlid", "numbers", "theme"),
+		})
+
+		return given.Data, err
+	},
+}, {
 	Name:        "revoke_timeline_link",
 	Description: "Make the public address of a timeline stop working at once. share_timeline makes a DIFFERENT one after this.",
 	Minimum:     models.Editor,

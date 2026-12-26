@@ -17,6 +17,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useMemo, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router';
 import { CustomerField } from '@/features/customers/CustomerField';
 import { ApiError } from '@/lib/http';
 import { cn } from '@/lib/cn';
@@ -192,6 +193,7 @@ export function ConnectionForm({ dataSource, customer = '', onSaved }: Connectio
     }
   };
 
+  const navigate = useNavigate();
   const onSubmit = form.handleSubmit(async (values) => {
     setFormError(null);
     try {
@@ -204,7 +206,14 @@ export function ConnectionForm({ dataSource, customer = '', onSaved }: Connectio
       const saved = isEdit
         ? await updateMutation.mutateAsync(payload)
         : await createMutation.mutateAsync(payload);
-      toast.success(isEdit ? t('form.saved') : t('form.created'));
+      if (isEdit) toast.success(t('form.saved'));
+      else
+        toast.success(t('form.created'), {
+          action: {
+            label: t('browse:title'),
+            onClick: () => void navigate(`/browse?datasource=${saved.ulid}`),
+          },
+        });
       if (isEdit) {
         // Re-seed from the server payload: secrets go back to blank ("keep
         // current") and the saved placeholders reflect the new has* booleans.

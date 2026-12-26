@@ -134,7 +134,9 @@ describe('DatasourceListPage', () => {
 
     expect(await screen.findByText('Nenhuma conexão')).toBeInTheDocument();
     expect(
-      screen.getByText('Conecte MySQL, PostgreSQL ou SQLite para começar a consultar seus dados.'),
+      screen.getByText(
+        'Conecte o seu banco de dados, ou envie uma planilha, para começar a consultar.',
+      ),
     ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Conectar banco' })).toBeInTheDocument();
     // …plus the "why would I want one" sentence and the cheaper way in: a

@@ -122,7 +122,7 @@ get one email, and the rows that were read stay.
 When a reading of the schedule fails for any other reason, who connected the account and the administrators get
 one email too, and another one only if it stops again after it worked.
 
-An account that is removed takes its rows with it.
+An account that is removed takes its rows with it, and the ones that were copied to the [lake](lake.md#connected-accounts).
 
 ## A spreadsheet at an address
 

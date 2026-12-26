@@ -68,7 +68,7 @@ func reasonOf(err error) string {
 func Tick(ctx context.Context) error {
 	due, err := tenant.Unscoped[models.DataTest]("the times are of the whole installation, and each model is looked at in its organization").
 		Where("next_at", "<=", date.Now(ctx)).
-		WhereExists(db.Table("datasets").WhereColumn("datasets.id", "=", "data_tests.dataset_id").WhereNull("datasets.deleted_at")).
+		WhereExists(db.Table("datasets").WhereColumn("datasets.id", "=", "data_tests.dataset_id").WhereColumn("datasets.organization_id", "=", "data_tests.organization_id").WhereNull("datasets.deleted_at")).
 		OrderBy("next_at").Limit(1000).Pluck[int64](ctx, "dataset_id")
 	if err != nil {
 		return err
