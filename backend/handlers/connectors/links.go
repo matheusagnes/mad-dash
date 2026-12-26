@@ -105,7 +105,7 @@ func StoreLink(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	address := ""
-	err = audit.Change(r, models.KeyCreated, audit.Subject{Kind: "connect_link", Ref: made.ExternalID, Name: made.Name}, audit.Details{"type": "connect_link", "connectors": made.Connectors.V},
+	err = audit.Change(r, models.KeyCreated, audit.Subject{Kind: audit.Key, Name: made.Name}, audit.Details{"type": "connect_link", "connectors": made.Connectors.V},
 		func(ctx context.Context) (err error) {
 			address, err = connectors.MakeLink(ctx, made)
 

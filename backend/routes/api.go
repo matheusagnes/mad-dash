@@ -162,6 +162,7 @@ func talks(signedIn, member *routing.Router) {
 	own.Middleware(access.ThrottleConnectionTests{}).Post("/{provider}/test", assistant.TestPersonalKey).Name("test")
 
 	member.Middleware(access.ThrottleAssistant{}, access.Role{Minimum: models.Editor}).Post("/ai/chat", assistant.Chat).Name("ai.chat")
+	member.Middleware(access.ThrottleAssistant{}, access.Role{Minimum: models.Editor}).Post("/ai/ask", assistant.Ask).Name("ai.ask")
 	member.Prefix("/ai/conversations").Name("ai.conversations.").Middleware(access.Role{Minimum: models.Editor}).Group(func(route *routing.Router) {
 		route.Get("/", assistant.IndexConversations).Name("index")
 		route.Get("/{conversation}", assistant.ShowConversation).Name("show")
