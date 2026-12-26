@@ -212,9 +212,12 @@ describe('DataTable — link cells', () => {
         columns: [
           { key: 'month', label: 'Month', format: { kind: 'date', date: 'month' } },
           { key: 'day', label: 'Day', format: { kind: 'date' } },
-          { key: 'sales', label: 'Sales' },
+          { key: 'sales', label: 'Sales', format: { kind: 'number', noSum: true } },
         ],
-        rows: [{ month: '2026-11', day: '2026-12-27', sales: 10 }],
+        rows: [
+          { month: '2026-11', day: '2026-12-27', sales: 10 },
+          { month: '2026-11', day: '2026-12-28', sales: 5 },
+        ],
         groupBy: 'month',
         totals: ['sales'],
         subtotalRows: [{ group: '2026-11', values: { sales: 12 } }],
