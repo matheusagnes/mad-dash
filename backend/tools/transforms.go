@@ -101,7 +101,7 @@ var transformTools = []Tool{{
 	Writes:  true,
 	Asked:   true,
 	Arguments: []Argument{
-		{Name: "transformUlid", Type: text, Description: "The table to change, from list_transforms. What is left out stays as it is."},
+		{Name: "transformUlid", Type: text, Description: "The table to change, from list_transforms. What is left out stays as it is. Only a person changes one that is made by Python."},
 		{Name: "name", Type: text, Description: "Of a new table: small letters, digits and _."},
 		{Name: "label", Type: text, Description: "How people will call it. A new table needs it."},
 		{Name: "description", Type: text, Description: "What it has, and for what."},

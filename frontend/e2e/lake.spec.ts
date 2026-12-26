@@ -229,6 +229,71 @@ test('an assistant writes a plan, and nothing is copied until a person approves 
   await workUntil(page.getByText('up to date'));
 });
 
+test('a table is made of blocks, and each one says how many rows go through it', async ({
+  page,
+}) => {
+  await page.goto('/transforms/new');
+  await page.getByLabel('What people will call it').fill('Large orders');
+  await page.getByLabel('Bring a table').selectOption('orders');
+  await press(page, button(page, 'Add a step after orders'));
+  await page.getByRole('menuitem', { name: 'Filter' }).press('Enter');
+  await page.getByLabel('Column of condition 1').selectOption('total');
+  await page.getByLabel('Comparison of condition 1').selectOption('>');
+  await page.getByLabel('Value of condition 1').fill('300');
+
+  await press(page, button(page, 'See the rows and count them'));
+  const filter = page.getByRole('region', { name: 'Block filtered' });
+  await expect(filter.getByText('500 rows')).toBeVisible();
+  await expect(filter.getByText('300 rows')).toBeVisible();
+  await expect(filter.getByText('Customer 201', { exact: true })).toBeVisible();
+
+  // What is saved is a query, and the blocks come back from it.
+  await press(page, button(page, 'Create and make it now'));
+  await expect(page).toHaveURL(/\/transforms\/\w{26}$/);
+  await workUntil(page.getByText('Fine', { exact: true }));
+  await page.goto(`${page.url()}/edit`);
+  const steps = page.getByRole('list', { name: 'Steps of the table' });
+  await expect(steps.getByText('Keeps the rows where total is more than 300')).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole('group', { name: 'Drawing of the table' })).toHaveCount(0);
+  await expect(steps.getByRole('listitem')).toHaveCount(2);
+  const wider = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(await wider()).toBeLessThanOrEqual(0);
+});
+
+test('an assistant only proposes a table, and a person approves it', async ({ page, request }) => {
+  const program = await call<{ token: string }>(request, 'POST', '/mcp/tokens', {
+    name: 'Program of tables',
+    allowedTools: ['propose_transform'],
+  });
+  const answer = await request.post(`${api}/mcp/v1`, {
+    headers: { Authorization: `Bearer ${program.token}` },
+    data: {
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/call',
+      params: {
+        name: 'propose_transform',
+        arguments: {
+          name: 'order_count',
+          label: 'Count of orders',
+          mode: 'whole',
+          sql: 'SELECT count(*) AS how_many FROM orders',
+        },
+      },
+    },
+  });
+  expect(await answer.text()).toContain('/lake/transform-plans/');
+
+  await page.goto('/lake');
+  await press(page, page.getByRole('link', { name: 'Make the table Count of orders' }));
+  await expect(page.getByText('SELECT count(*) AS how_many FROM orders')).toBeVisible();
+  await press(page, button(page, 'Approve and make'));
+  await expect(page.getByText('approved', { exact: true })).toBeVisible();
+  await press(page, page.getByRole('link', { name: 'See the table' }));
+  await workUntil(page.getByText('Fine', { exact: true }));
+});
+
 test('a lake that is stopped says what to do', async ({ page }) => {
   const { PLAYWRIGHT_LAKE_STOP: stop, PLAYWRIGHT_LAKE_START: start } = process.env;
   test.skip(!stop || !start, 'nobody said how to stop the engine');

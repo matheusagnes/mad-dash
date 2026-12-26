@@ -150,7 +150,7 @@ A token made without choosing its tools has none of the ones that delete, nor `p
 
 No tool makes a [generated table](lake.md#tables-made-of-others) or changes one. `propose_transform` writes a plan, in SQL or
 in blocks, and gives a link: a person approves it in the studio, with their own session, and `get_transform_plan` says what
-they decided. The chat of the studio shows the same plan below the answer, with the buttons to approve and refuse, and asks nothing else.
+they decided. Only a person changes a table that is made by [Python](python.md). The chat of the studio shows the same plan below the answer, with the buttons to approve and refuse, and asks nothing else.
 `run_transform` makes an approved table again. A system of yours that has to make tables without a person uses the REST API, with a key that an
 administrator gave the scope for.
 
