@@ -329,6 +329,7 @@ func (b *builder) tree(m *widget.Map) (Block, error) {
 	if isDate(b.Columns[levels[0]]) {
 		b.header.LabelFormat = b.format(levels[0])
 	}
+	groups := named{}
 	block := &Tree{Title: b.style.Title, Unit: b.style.Unit, Format: b.format(value), Shown: b.shown()}
 	for _, row := range b.Rows {
 		n, _ := number(row[value])
@@ -346,7 +347,7 @@ func (b *builder) tree(m *widget.Map) (Block, error) {
 				i = len(*nodes)
 				node := &Node{Label: label, K: b.path(row, levels[:depth+1])}
 				if depth == 0 {
-					node.Color = cmp.Or(b.color(i), colorOf(label))
+					node.Color = cmp.Or(b.color(i), groups.color(label))
 				}
 				*nodes = append(*nodes, node)
 			}
@@ -568,6 +569,7 @@ func (b *builder) gantt(m *widget.Map) (Block, error) {
 		return nil, nothing()
 	}
 	block := &Gantt{Title: b.style.Title}
+	groups := named{}
 	for _, row := range b.Rows {
 		task := Task{Label: text(row[label]), Group: text(at(row, group))}
 		if keys := b.keys(row); len(keys) > 0 {
@@ -581,7 +583,7 @@ func (b *builder) gantt(m *widget.Map) (Block, error) {
 			continue
 		}
 		task.Start, task.End = from, to
-		task.Color = cmp.Or(b.color(len(block.Tasks)), colorOf(task.Group))
+		task.Color = cmp.Or(b.color(len(block.Tasks)), groups.color(task.Group))
 		block.From = min(cmp.Or(block.From, from), from)
 		block.To = max(block.To, from, to)
 		block.Tasks = append(block.Tasks, task)

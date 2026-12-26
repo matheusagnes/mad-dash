@@ -44,8 +44,10 @@ The shared renderer applies the rule in Studio, embedded dashboards and public
 readers; the selected theme supplies the actual color for each slot.
 
 The mapping is deterministic over the exact UTF-8 label using six existing
-categorical tokens. Different labels can share a slot, so legends, labels and
-values remain necessary. Renaming a category or translating a series name may
+categorical tokens. When two labels of one chart ask for the same slot, one of
+them takes the next that is free, so up to six are told apart, and with more no
+two neighbors are alike. That one label may then have another color in a card
+that does not have both, so legends, labels and values remain necessary. Renaming a category or translating a series name may
 change its slot; this is not a semantic identity or a guarantee of unique colors.
 
 Explicit per-series/per-point colors and authored `style.colors` palettes keep

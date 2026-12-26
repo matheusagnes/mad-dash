@@ -10,7 +10,7 @@ import type {
   TreeNode,
   WaterfallBlock,
 } from '../types';
-import { categoryColor } from '../category-color';
+import { categoryColor, categoryColors } from '../category-color';
 import { formatDate, formatLabel, formatNumber, getBlockLocale } from '../format';
 import { gaps } from '../gaps';
 import { blockTexts } from '../texts';
@@ -370,6 +370,7 @@ export function shapeToOption(block: ShapeBlock, t: ResolvedTheme, base: Option)
 
     case 'sankey': {
       const names = [...new Set(block.links.flatMap((l) => [l.from, l.to]))];
+      const colors = categoryColors(names);
       const say = money(block.unit, block.format);
       return {
         ...base,
@@ -390,7 +391,7 @@ export function shapeToOption(block: ShapeBlock, t: ResolvedTheme, base: Option)
             nodeWidth: 14,
             draggable: false,
             emphasis: { focus: 'adjacency' },
-            data: names.map((name) => ({ name, itemStyle: { color: col(undefined, name) } })),
+            data: names.map((name, i) => ({ name, itemStyle: { color: col(colors[i], name) } })),
             links: block.links.map((l) => ({
               source: l.from,
               target: l.to,

@@ -89,7 +89,7 @@ func TestShapes(t *testing.T) {
 		"an axis for each category": {
 			answer("a:string n m", []any{"x", 1.0, 5.0}, []any{"y", 3.0, nil}), Spec{Type: widget.Radar},
 			`{"type":"radar","categories":["x","y"],"series":[{"name":"n","color":"var(--c-4)","values":[1,3]},` +
-				`{"name":"m","color":"` + freeColor("m", []series{{Series: widget.Series{Color: "var(--c-4)"}}}) + `","values":[5,0],"missing":[1]}],"max":5}`,
+				`{"name":"m","color":"` + freeColor("m", []string{"var(--c-4)"}) + `","values":[5,0],"missing":[1]}],"max":5}`,
 		},
 		"a slice cannot be negative": {
 			answer("a:string n", []any{"x", 1.0}, []any{"y", -3.0}), Spec{Type: widget.Pie},
@@ -104,6 +104,19 @@ func TestShapes(t *testing.T) {
 		if got := string(marshal(t, block)); got != c.want {
 			t.Errorf("%s:\n got %s\nwant %s", name, got, c.want)
 		}
+	}
+}
+
+func TestNamesHaveTheirOwnColorsWhileThereAreEnough(t *testing.T) {
+	groups, seen := named{}, map[string]bool{}
+	for _, name := range []string{"Ana", "Bia", "Caio", "Davi", "Eva", "Fábio", "Ana"} {
+		seen[groups.color(name)] = true
+	}
+	if len(seen) != colors || groups.color("Ana") != colorOf("Ana") {
+		t.Errorf("got %v", groups)
+	}
+	if got := groups.color("Gil"); got != colorOf("Gil") {
+		t.Errorf("one too many got %s", got)
 	}
 }
 

@@ -1,4 +1,4 @@
-import { categoryColor } from '../category-color';
+import { categoryColor, categoryColors } from '../category-color';
 // Block → ECharts option translator. The block CONTRACT does not change —
 // what the backend emits (validated by validate.ts) comes in here and leaves
 // as a BI-grade option: rich tooltip, legends, truncated axes without soup,
@@ -171,9 +171,10 @@ export function blockToOption(
   switch (block.type) {
     case 'bar': {
       const horizontal = block.horizontal === true;
-      const values = block.data.map((d) => ({
+      const colors = categoryColors(block.data.map((d) => d.label));
+      const values = block.data.map((d, i) => ({
         value: d.value,
-        itemStyle: { color: col(d.color, d.label), borderRadius: horizontal ? [0, 4, 4, 0] : [4, 4, 0, 0] },
+        itemStyle: { color: col(d.color ?? colors[i], d.label), borderRadius: horizontal ? [0, 4, 4, 0] : [4, 4, 0, 0] },
       }));
       const say = money(block.unit, block.format);
       const { grid } = frame(t, { legend: 'off', axes: block.axes }, { top: 18 + headroom });
@@ -282,6 +283,7 @@ export function blockToOption(
       // dashboard card (~2px left over) and looked "clipped".
       const center = place === 'auto' || place === 'right' ? ['33%', '50%'] : ['50%', place === 'bottom' ? '45%' : '50%'];
       const title = [block.centerValue ?? '', block.centerLabel ?? ''].filter(Boolean).join('\n');
+      const colors = categoryColors(block.data.map((d) => d.label));
       const slices = {
         type: 'pie',
         radius: isPie ? '72%' : ['52%', '72%'],
@@ -293,7 +295,7 @@ export function blockToOption(
           : { show: false },
         labelLine: { show: block.showValues === true, lineStyle: { color: t.muted } },
         emphasis: { scaleSize: 4 },
-        data: block.data.map((d, i) => ({ name: names[i], value: d.value, itemStyle: { color: col(d.color, d.label) } })),
+        data: block.data.map((d, i) => ({ name: names[i], value: d.value, itemStyle: { color: col(d.color ?? colors[i], d.label) } })),
       };
       return {
         ...base,
@@ -366,7 +368,8 @@ export function blockToOption(
       };
     }
 
-    case 'funnel':
+    case 'funnel': {
+      const colors = categoryColors(block.steps.map((s) => s.label));
       return {
         ...base,
         tooltip: { ...(base.tooltip as object), trigger: 'item', valueFormatter: money(block.unit, block.format) },
@@ -381,12 +384,13 @@ export function blockToOption(
           minSize: '12%',
           label: { position: 'inside', fontSize: 11.5, formatter: ({ name, value }: { name: string; value: number }) => `${name}  ${fmtBR(value, block.format)}` },
           itemStyle: { borderWidth: 0 },
-          data: block.steps.map((s) => {
-            const color = col(s.color, s.label);
+          data: block.steps.map((s, i) => {
+            const color = col(s.color ?? colors[i], s.label);
             return { name: formatLabel(s.label, block.labelFormat), value: s.value, itemStyle: { color }, label: { color: inkOn(color) } };
           }),
         }],
       };
+    }
 
     case 'scatter': {
       // Bubbles: `size` is a WEIGHT, normalized against the largest point so

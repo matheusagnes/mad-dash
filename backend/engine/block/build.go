@@ -3,6 +3,7 @@ package block
 import (
 	"cmp"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -600,6 +601,7 @@ type series struct {
 
 func (b *builder) series(chosen []widget.Series) ([]series, error) {
 	var all []series
+	var taken []string
 	for i, s := range chosen {
 		column := b.find(s.Col)
 		if column < 0 {
@@ -610,7 +612,8 @@ func (b *builder) series(chosen []widget.Series) ([]series, error) {
 			continue
 		}
 		s.Name = cmp.Or(s.Name, b.Columns[column].Label, s.Col)
-		s.Color = cmp.Or(s.Color, b.color(i), freeColor(s.Name, all))
+		s.Color = cmp.Or(s.Color, b.color(i), freeColor(s.Name, taken))
+		taken = append(taken, s.Color)
 		all = append(all, series{Series: s, numbers: numbers, missing: missing, format: b.format(column)})
 	}
 	if len(all) == 0 {
@@ -620,17 +623,28 @@ func (b *builder) series(chosen []widget.Series) ([]series, error) {
 	return all, nil
 }
 
-// freeColor is the one of the name, or the next that no series before it has.
-func freeColor(name string, before []series) string {
+// freeColor is the one of the name, or the next that nothing before it has.
+func freeColor(name string, taken []string) string {
 	first := colorOf(name)
 	for color := first; ; {
-		if !slices.ContainsFunc(before, func(s series) bool { return s.Color == color }) {
+		if !slices.Contains(taken, color) {
 			return color
 		}
 		if color = colorAfter(color); color == first {
 			return first
 		}
 	}
+}
+
+// named has the colors of the names seen so far.
+type named map[string]string
+
+func (n named) color(name string) string {
+	if _, seen := n[name]; !seen {
+		n[name] = freeColor(name, slices.Collect(maps.Values(n)))
+	}
+
+	return n[name]
 }
 
 func (s *series) values() ValueSeries {
@@ -959,6 +973,7 @@ func (b *builder) scatter(m *widget.Map) (Block, error) {
 		Header: b.header, Title: b.style.Title, PointSize: b.style.PointSize,
 		XLabel: cmp.Or(b.style.XLabel, m.XCol), YLabel: cmp.Or(b.style.YLabel, m.YCol),
 	}
+	categories := named{}
 	for _, row := range b.Rows {
 		var point Point
 		var isX, isY bool
@@ -972,7 +987,7 @@ func (b *builder) scatter(m *widget.Map) (Block, error) {
 			point.Size = &n
 		}
 		if name := text(at(row, category)); name != "" {
-			point.Color = colorOf(name)
+			point.Color = categories.color(name)
 			point.Label = cmp.Or(point.Label, name)
 		}
 		block.Points = append(block.Points, point)
