@@ -61,6 +61,7 @@ import (
 	"app/handlers/signon"
 	"app/handlers/snippets"
 	"app/handlers/solutions"
+	"app/handlers/spaces"
 	"app/handlers/sso"
 	"app/handlers/studies"
 	"app/handlers/templates"
@@ -386,8 +387,11 @@ func connections(route *routing.Router) {
 		editor.Get("/tables/{ulid}", lakes.ShowTable).Name("tables.show")
 		asking.Put("/tables/{ulid}", lakes.Update).Name("tables.update")
 		route.Middleware(access.Role{Minimum: models.Admin}).Delete("/tables/{ulid}", lakes.Destroy).Name("tables.destroy")
+		asking.Post("/tables/{ulid}/changes", lakes.Settle).Name("tables.changes")
 		editor.Get("/tables/{ulid}/runs", lakes.Runs).Name("tables.runs.index")
 		editor.Post("/tables/{ulid}/runs", lakes.Start).Name("tables.runs.store")
+		asking.Get("/tables/{ulid}/period", lakes.ShowPeriod).Name("tables.period")
+		editor.Post("/tables/{ulid}/runs/{run}/back", lakes.GoBack).Name("tables.runs.back")
 		editor.Post("/tables/{ulid}/runs/{run}/cancel", lakes.Cancel).Name("tables.runs.cancel")
 		editor.Post("/tables/{ulid}/runs/{run}/publish", lakes.Publish).Name("tables.runs.publish")
 		editor.Post("/tables/{ulid}/runs/{run}/discard", lakes.Discard).Name("tables.runs.discard")
@@ -417,6 +421,8 @@ func connections(route *routing.Router) {
 		asking.Post("/", transforms.Store).Name("store")
 		asking.Middleware(access.Person{}).Post("/try", transforms.Try).Name("try")
 		asking.Post("/from-model", transforms.Convert).Name("convert")
+		route.Post("/flow", transforms.Flow).Name("flow")
+		route.Post("/flow/sql", transforms.Written).Name("flow.sql")
 		route.Get("/{ulid}", transforms.Show).Name("show")
 		asking.Put("/{ulid}", transforms.Update).Name("update")
 		route.Delete("/{ulid}", transforms.Destroy).Name("destroy")
@@ -553,6 +559,15 @@ func connections(route *routing.Router) {
 		editor.Post("/", glossary.Store).Name("store")
 		editor.Patch("/{ulid}", glossary.Update).Name("update")
 		editor.Delete("/{ulid}", glossary.Destroy).Name("destroy")
+	})
+	route.Prefix("/spaces").Name("spaces.").Middleware(access.Role{Minimum: models.Admin}, access.Person{}).Group(func(route *routing.Router) {
+		reads := route.Middleware(access.ThrottleQueries{})
+		route.Get("/", spaces.Index).Name("index")
+		reads.Post("/", spaces.Store).Name("store")
+		route.Delete("/{ulid}", spaces.Destroy).Name("destroy")
+		route.Post("/{ulid}/enter", spaces.Enter).Name("enter")
+		reads.Post("/{ulid}/plan", spaces.Plan).Name("plan")
+		reads.Post("/{ulid}/bring", spaces.Bring).Name("bring")
 	})
 	route.Prefix("/letterheads").Name("letterheads.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Role{Minimum: models.Editor})
@@ -897,6 +912,7 @@ func own(route *routing.Router) {
 	route.Get("/account", accounts.ShowAccount).Name("account")
 	route.Put("/password", accounts.UpdatePassword).Name("password")
 	route.Put("/emails", accounts.UpdateEmails).Name("emails")
+	route.Put("/language", accounts.UpdateLanguage).Name("language")
 	route.Post("/second-factor", accounts.BeginFactor).Name("second-factor.begin")
 	route.Post("/second-factor/confirm", accounts.ConfirmFactor).Name("second-factor.confirm")
 	route.Post("/second-factor/recovery-codes", accounts.RenewRecoveryCodes).Name("second-factor.recovery-codes")

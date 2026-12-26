@@ -42,7 +42,9 @@ type Organization struct {
 	// OwnCode lets the cards run the code that its people wrote.
 	OwnCode bool `json:"-"`
 	// Python lets the tables of the lake be made by the code that its people wrote.
-	Python    bool       `json:"-"`
+	Python bool `json:"-"`
+	// SpaceOf is the organization that this one is a space of, or nil. Only its administrators enter.
+	SpaceOf   *int64     `json:"-"`
 	CreatedAt time.Time  `json:"-"`
 	UpdatedAt time.Time  `json:"-"`
 	DeletedAt *time.Time `json:"-"`

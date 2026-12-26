@@ -108,15 +108,26 @@ func deactivated() *web.Response {
 func Memberships(user *models.User) *model.Builder[models.Membership] {
 	memberships := tenant.Unscoped[models.Membership]("a user sees every organization of theirs").WhereEq("user_id", user.ID)
 	if user.OnlyIn != 0 {
-		memberships = memberships.WhereEq("organization_id", user.OnlyIn)
+		here := db.Table("organizations").WhereEq("id", user.OnlyIn)
+		if user.Method == models.BySAML {
+			here = here.OrWhereEq("space_of", user.OnlyIn) // the same people work there
+		}
+		memberships = memberships.WhereIn("organization_id", here.Select("id"))
 	}
 	if len(user.EndedIn) > 0 {
-		memberships = memberships.WhereNotIn("organization_id", user.EndedIn)
+		memberships = memberships.WhereNotIn("organization_id", user.EndedIn).
+			WhereNotIn("organization_id", db.Table("organizations").WhereIn("space_of", user.EndedIn).Select("id"))
 	}
 
 	return memberships.
 		WhereNull("deactivated_at").
 		WhereIn("organization_id", db.Table("organizations").WhereNull("deleted_at").Select("id")).
+		// A space has every secret of the organization that it is of.
+		WhereNotIn("organization_id", db.Table("organizations").WhereNotNull("space_of").
+			WhereNotIn("space_of", db.Table("organization_user").WhereEq("user_id", user.ID).WhereNull("deactivated_at").
+				WhereIn("role", []models.Role{models.Admin, models.Owner}).
+				WhereIn("organization_id", db.Table("organizations").WhereNull("deleted_at").Select("id")).Select("organization_id")).
+			Select("id")).
 		// Whoever is only of archived customers does not enter, nor do their keys.
 		WhereGroup(func(q *model.Builder[models.Membership]) *model.Builder[models.Membership] {
 			return q.WhereEq("external", false).OrWhereGroup(func(q *model.Builder[models.Membership]) *model.Builder[models.Membership] {

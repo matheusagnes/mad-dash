@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { api, ApiError } from '@/lib/http';
 import { Button } from '@/shared/ui/button';
 import { Checkbox } from '@/shared/ui/checkbox';
+import { Input } from '@/shared/ui/input';
+import { Label } from '@/shared/ui/label';
 import {
   Dialog,
   DialogContent,
@@ -16,13 +18,14 @@ import {
 import { Skeleton } from '@/shared/ui/skeleton';
 import { type SharedRows, sharedRowsOf } from '@/features/customers/api';
 import { SharedRowsDialog } from '@/features/customers/SharedRowsDialog';
+import { useAttributeNames } from '../attributes';
 import type { DataAccessInventory } from '../inventory';
 import { rowPolicyPath, useRowPolicy } from '../row-policy';
 
 type Connection = DataAccessInventory['connections'][number];
-type Mode = 'rules' | 'open';
+type Mode = 'rules' | 'roles' | 'open';
 
-/** How members who are not administrators read a connection: by its rules, or all of it. */
+/** How members who are not administrators read a connection: by its rules, with a role of the database, or all of it. */
 export function ProtectionDialog({
   source,
   others,
@@ -36,13 +39,24 @@ export function ProtectionDialog({
   const { t } = useTranslation('settings');
   const client = useQueryClient();
   const policy = useRowPolicy(source.ulid);
-  const [mode, setMode] = useState<Mode>(source.review === 'unrestricted' ? 'open' : 'rules');
+  const names = useAttributeNames();
+  const id = useId();
+  const [chosen, setChosen] = useState<Mode | null>(null);
+  const [typed, setTyped] = useState<string | null>(null);
+  const attribute = typed ?? policy.data?.roleAttribute ?? '';
+  const stored = policy.data?.roleAttribute ? 'roles' : 'rules';
+  const mode: Mode = chosen ?? (source.review === 'unrestricted' ? 'open' : stored);
+  const options: Mode[] =
+    source.engine === 'pgsql' && !source.managedStorage
+      ? ['rules', 'roles', 'open']
+      : ['rules', 'open'];
   const [open, setOpen] = useState<string[]>([]);
   const [opens, setOpens] = useState<SharedRows[] | null>(null);
   const save = useMutation({
     mutationFn: (confirmShared: boolean) =>
       api.put(`${rowPolicyPath(source.ulid)}/protection`, {
         mode,
+        ...(mode === 'roles' ? { roleAttribute: attribute } : {}),
         baseline: policy.data!.baseline,
         open: others
           .filter((other) => open.includes(other.ulid))
@@ -87,7 +101,7 @@ export function ProtectionDialog({
           <div className="min-h-0 space-y-4 overflow-y-auto text-sm">
             <fieldset disabled={save.isPending} className="space-y-2">
               <legend className="mb-2 font-medium">{t('protection.question')}</legend>
-              {(['rules', 'open'] as const).map((option) => (
+              {options.map((option) => (
                 <label
                   key={option}
                   className="flex cursor-pointer gap-3 rounded-lg border p-3 has-[:disabled]:cursor-not-allowed has-[:checked]:border-primary has-[:disabled]:opacity-60"
@@ -99,7 +113,7 @@ export function ProtectionDialog({
                     checked={mode === option}
                     disabled={option === 'open' && source.managedStorage}
                     onChange={() => {
-                      setMode(option);
+                      setChosen(option);
                       save.reset();
                     }}
                   />
@@ -116,17 +130,45 @@ export function ProtectionDialog({
                 </label>
               ))}
             </fieldset>
-            {mode === 'rules' && (
+            {mode === 'roles' && (
+              <section className="space-y-1">
+                <Label htmlFor={id}>{t('protection.roles.attribute')}</Label>
+                <Input
+                  id={id}
+                  list={`${id}-names`}
+                  value={attribute}
+                  maxLength={64}
+                  placeholder="db_role"
+                  aria-describedby={`${id}-hint`}
+                  onChange={(event) => {
+                    setTyped(event.target.value.trim());
+                    save.reset();
+                  }}
+                />
+                <datalist id={`${id}-names`}>
+                  {names.data?.map(({ name }) => (
+                    <option key={name} value={name} />
+                  ))}
+                </datalist>
+                <p id={`${id}-hint`} className="text-muted-foreground">
+                  {t('protection.roles.attributeHint')}
+                </p>
+                <p className="text-muted-foreground">{t('protection.roles.effects')}</p>
+              </section>
+            )}
+            {mode !== 'open' && (
               <>
-                <section aria-label={t('protection.tables')} className="space-y-1">
-                  <h3 className="font-medium">{t('protection.tables')}</h3>
-                  {rules.length === 0 ? (
-                    <p className="rounded-md bg-amber-500/10 p-3">{t('protection.noRules')}</p>
-                  ) : (
-                    <p className="break-words">{rules.map((rule) => rule.name).join(', ')}</p>
-                  )}
-                  <p className="text-muted-foreground">{t('protection.effects')}</p>
-                </section>
+                {mode === 'rules' && (
+                  <section aria-label={t('protection.tables')} className="space-y-1">
+                    <h3 className="font-medium">{t('protection.tables')}</h3>
+                    {rules.length === 0 ? (
+                      <p className="rounded-md bg-amber-500/10 p-3">{t('protection.noRules')}</p>
+                    ) : (
+                      <p className="break-words">{rules.map((rule) => rule.name).join(', ')}</p>
+                    )}
+                    <p className="text-muted-foreground">{t('protection.effects')}</p>
+                  </section>
+                )}
                 {others.length > 0 && (
                   <fieldset disabled={save.isPending} className="space-y-1">
                     <legend className="font-medium">{t('protection.others')}</legend>
@@ -175,7 +217,13 @@ export function ProtectionDialog({
             {t('rowPolicy.cancel')}
           </Button>
           <Button
-            disabled={!policy.isSuccess || policy.isFetching || save.isPending || stale}
+            disabled={
+              !policy.isSuccess ||
+              policy.isFetching ||
+              save.isPending ||
+              stale ||
+              (mode === 'roles' && !/^[a-z][a-z0-9_]{0,63}$/.test(attribute))
+            }
             onClick={() => save.mutate(false)}
           >
             {t(save.isPending ? 'rowPolicy.saving' : `protection.${mode}.confirm`)}

@@ -242,6 +242,8 @@ func Me(r *web.Request) *web.Response {
 		Customers []customers.Open `json:"customers,omitzero"`
 		// Can is what a session in the page of another system was given.
 		Can []string `json:"can,omitzero"`
+		// SpaceOf is the organization that this one is a space of.
+		SpaceOf string `json:"spaceOf,omitzero"`
 	}
 	organizations := make([]organization, len(memberships))
 	for i, m := range memberships {
@@ -281,6 +283,11 @@ func Me(r *web.Request) *web.Response {
 		organizations[i] = organization{
 			OrganizationSummary: door, Role: m.Role, Current: current != nil && m.ID == current.ID, Downloads: downloads, Abilities: abilities,
 			SecondFactorMissing: missing, RefusedBy: refusal, External: m.External, Customers: mine,
+		}
+		if of := m.Organization.SpaceOf; of != nil {
+			if home := slices.IndexFunc(memberships, func(one models.Membership) bool { return one.OrganizationID == *of }); home >= 0 {
+				organizations[i].SpaceOf = memberships[home].Organization.ULID
+			}
 		}
 		if user.Inside != nil {
 			organizations[i].Can = can

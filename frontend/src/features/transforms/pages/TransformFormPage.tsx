@@ -2,7 +2,7 @@
  * /transforms/new and /transforms/:ulid/edit: the query, and how the table is made of it. A question
  * of the explorer comes with the navigation, and stays as a question over its model.
  */
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Play } from 'lucide-react';
 import { useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -13,6 +13,8 @@ import { useSay } from '@/features/lake/lib/say';
 import { useLake } from '@/features/lake/queries';
 import { ResultsGrid } from '@/features/widgets/components/sql/ResultsGrid';
 import { useRunPart } from '@/features/widgets/queries';
+import { cn } from '@/lib/cn';
+import { errorText } from '@/lib/error-text';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
@@ -23,6 +25,9 @@ import { ChecksFields, isWhole } from '../components/ChecksFields';
 import { ErrorBox, useProblem } from '../components/ErrorBox';
 import { HowFields, type How, type Known } from '../components/HowFields';
 import { TagsField } from '../components/TagsField';
+import { FlowEditor } from '../flow/FlowEditor';
+import { QuestionFlow } from '../flow/QuestionFlow';
+import { isDrawn, useDrawing } from '../flow/use-drawing';
 import { tableNameOf } from '../lib/state';
 import {
   useCreateTransform,
@@ -51,6 +56,8 @@ export function NewTransformPage() {
 
 export function EditTransformPage() {
   const { ulid = '' } = useParams<{ ulid: string }>();
+  // The question of this table, back from the explorer.
+  const question = useLocation().state as AskedQuestion | null;
   const made = useTransform(ulid);
   return (
     <Page title={made.data?.label ?? ''} back={`/transforms/${ulid}`}>
@@ -61,7 +68,7 @@ export function EditTransformPage() {
           key={made.data.ulid}
           source={made.data.dataSourceUlid}
           made={made.data}
-          question={null}
+          question={question}
         />
       )}
     </Page>
@@ -111,6 +118,40 @@ const exampleOf = (reads: string[]) =>
     reads[0] ?? 'TABLE',
   );
 
+function Views({
+  view,
+  onChange,
+}: {
+  view: 'drawing' | 'sql';
+  onChange: (view: 'drawing' | 'sql') => void;
+}) {
+  const { t } = useTranslation('transforms');
+  return (
+    <div
+      role="group"
+      aria-label={t('flow.views')}
+      className="flex self-start rounded-md border border-border p-0.5"
+    >
+      {(['drawing', 'sql'] as const).map((one) => (
+        <button
+          key={one}
+          type="button"
+          aria-pressed={view === one}
+          onClick={() => onChange(one)}
+          className={cn(
+            'rounded px-3 py-1.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            view === one
+              ? 'bg-accent text-accent-foreground'
+              : 'text-muted-foreground hover:text-foreground',
+          )}
+        >
+          {t(`flow.view.${one}`)}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function Form({
   source,
   made,
@@ -148,7 +189,16 @@ function Form({
     overlap: made?.overlap ?? 24,
     key: made?.key ?? [],
   });
-  const ofModel = made ? made.datasetUlid : (question?.datasetUlid ?? null);
+  const asked: AskedQuestion | null =
+    question ??
+    (made?.datasetUlid ? { datasetUlid: made.datasetUlid, spec: made.question ?? {} } : null);
+  const ofModel = asked?.datasetUlid ?? null;
+  const [view, setView] = useState<'drawing' | 'sql'>(isDrawn(sql) ? 'drawing' : 'sql');
+  const drawing = useDrawing(
+    sql,
+    setSql,
+    ofModel === null && language === 'sql' && view === 'drawing',
+  );
   const columns: Known[] = run.data?.columns ?? chosenIn(made);
   const table = made?.name ?? name ?? tableNameOf(label);
   const python = ofModel === null && language === 'python';
@@ -157,7 +207,8 @@ function Form({
   const ready =
     label.trim() !== '' &&
     table !== '' &&
-    (ofModel !== null || (python ? code.trim() !== '' && reads.length > 0 : sql.trim() !== '')) &&
+    (ofModel !== null ||
+      (python ? code.trim() !== '' && reads.length > 0 : sql.trim() !== '' && !drawing.isBehind)) &&
     checks.every(isWhole) &&
     (python || how.mode === 'whole' || (how.changedColumn !== '' && how.key.length > 0));
 
@@ -173,7 +224,7 @@ function Form({
       tags,
       checks,
       ...(ofModel !== null
-        ? { datasetUlid: ofModel, question: made?.question ?? question?.spec }
+        ? { datasetUlid: ofModel, question: asked?.spec }
         : python
           ? { code, reads }
           : { sql }),
@@ -260,23 +311,58 @@ function Form({
             onCode={setCode}
             onColumns={setTried}
           />
-        ) : ofModel !== null ? (
-          <p className="rounded-lg border border-border p-4 text-sm">{t('ofQuestion')}</p>
+        ) : asked !== null ? (
+          <QuestionFlow asked={asked} made={made?.ulid ?? null} />
         ) : (
           <>
-            <p className="text-sm text-muted-foreground">{t('queryHint')}</p>
-            <SqlModelEditor
-              value={sql}
-              // Later, the editor would get back the text from before the last letters.
-              onChange={(text) => flushSync(() => setSql(text))}
-              onRun={() => run.mutate({ sql })}
-              running={run.isPending}
-              canRun={sql.trim() !== '' && !run.isPending}
-              error={run.error}
-              schema={schema.data?.schema ?? null}
-              dataSourceUlid={source}
-              onValues={() => {}}
-            />
+            <Views view={view} onChange={setView} />
+            <p className="text-sm text-muted-foreground">
+              {t(view === 'sql' ? 'queryHint' : 'flow.hint')}
+            </p>
+            {view === 'drawing' ? (
+              <>
+                <FlowEditor drawing={drawing} tables={schema.data?.schema.tables ?? []} />
+                <Button
+                  variant="outline"
+                  className="self-start"
+                  disabled={sql.trim() === '' || drawing.isBehind || run.isPending}
+                  onClick={() => run.mutate({ sql })}
+                >
+                  <Play aria-hidden className="mr-1 h-4 w-4" />
+                  {t('flow.run')}
+                </Button>
+                {run.isError && (
+                  <p role="alert" className="text-sm font-medium text-destructive">
+                    {errorText(run.error)}
+                  </p>
+                )}
+              </>
+            ) : (
+              <>
+                {drawing.isBehind && (
+                  <p role="status" className="text-sm">
+                    {t('flow.behind')}
+                  </p>
+                )}
+                <SqlModelEditor
+                  value={sql}
+                  // Later, the editor would get back the text from before the last letters.
+                  onChange={(text) =>
+                    flushSync(() => {
+                      if (text !== sql) drawing.forget();
+                      setSql(text);
+                    })
+                  }
+                  onRun={() => run.mutate({ sql })}
+                  running={run.isPending}
+                  canRun={sql.trim() !== '' && !run.isPending}
+                  error={run.error}
+                  schema={schema.data?.schema ?? null}
+                  dataSourceUlid={source}
+                  onValues={() => {}}
+                />
+              </>
+            )}
             {run.data && <ResultsGrid result={run.data} />}
           </>
         )}

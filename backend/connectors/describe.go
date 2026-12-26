@@ -42,7 +42,7 @@ func (j *job) describe(service connector.Connector, table *connector.Table) erro
 	of := metadata[j.source.ID]
 	var titles any
 	if of.Table(j.table.Name).ID == 0 {
-		titles = asked("displayName", cmpOr(connector.Title(table.Name, language), j.account.Name))
+		titles = asked("displayName", j.account.Name)
 		if !isExplorer(service) {
 			titles = asked("displayName", service.Spec().Title+" · "+cmpOr(connector.Title(table.Name, language), table.Name))
 		}
@@ -61,7 +61,7 @@ func (j *job) describe(service connector.Connector, table *connector.Table) erro
 		if !slices.Contains(seen, column.Name) || of.Column(j.table.Name, column.Name).ID != 0 {
 			continue
 		}
-		title := cmpOr(connector.Title(column.Name, language), column.Label)
+		title := titleOf(column, language)
 		alone := !isExplorer(service) && !column.Adds()
 		if title == "" && !column.Money && !column.Percent && !alone {
 			continue
@@ -91,6 +91,15 @@ func (j *job) describe(service connector.Connector, table *connector.Table) erro
 	_, err = catalog.Edit(j.ctx, j.source, j.table.Name, titles, patches)
 
 	return err
+}
+
+// titleOf translates a title that was left as it came. What somebody wrote stays.
+func titleOf(column connector.Column, language string) string {
+	if column.Label != "" && connector.SafeName(column.Label) != column.Name {
+		return column.Label
+	}
+
+	return cmpOr(connector.Title(column.Name, language), column.Label)
 }
 
 func asked(name string, value any) *ordered.Map {

@@ -218,6 +218,7 @@ describe('making one', () => {
     open('/transforms/new');
     await user.type(await screen.findByLabelText('Como as pessoas vão chamar'), 'Vendas do Mês');
     expect(screen.getByLabelText('Nome da tabela')).toHaveValue('vendas_do_mes');
+    await user.click(screen.getByRole('button', { name: 'SQL' }));
     await user.type(screen.getByLabelText('sql-editor'), 'SELECT * FROM orders');
     const only = screen.getByRole('radio', { name: /Só o que mudou/ });
     expect(only).toBeDisabled();

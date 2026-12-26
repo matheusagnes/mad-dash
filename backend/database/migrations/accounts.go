@@ -27,6 +27,7 @@ func accountTables(ctx context.Context) error {
 			table.Boolean("refuses_passwords").Default(false)
 			table.Boolean("own_code").Default(false)
 			table.Boolean("python").Default(false)
+			table.ForeignID("space_of").Nullable().Index().References("organizations").CascadeOnDelete()
 			table.String("referral_code").Length(16).Nullable().Unique()
 			table.Timestamps()
 			table.SoftDeletes()

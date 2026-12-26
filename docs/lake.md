@@ -66,9 +66,31 @@ Until it works, **Data › Lake** says to an administrator which of these is mis
   that does not exist, as `0000-00-00`, is empty. A `numeric` of PostgreSQL that says no size keeps 28
   digits before the point and 10 after it, and a `decimal` with more than 38 digits keeps about 15
   of them. What is said of a table before copying it marks these columns.
-- A new column in your table is not copied until somebody chooses it. One that goes away stays in
-  the lake, empty in the rows that come from then on. When the table, its key or its date of change
-  goes away, the copy stops with `lake.source_changed`, and what was there stays.
+
+### When your table changes
+
+The columns of your database are looked at again at least once a day. What is another there waits
+for a person on the page of the table, and nothing changes in the lake before that:
+
+| In your database | Until somebody decides | What can be decided |
+|---|---|---|
+| a new column | it is not copied | copy it, or leave it out. One that may be personal is chosen in the list of columns |
+| a column is gone | the copy stops with `lake.source_changed` | keep it, empty in the rows that come from then on, or take it out of the lake |
+| a column is gone and there is a new one of the same type | the same | that it is the same column. It keeps its name in the lake, so dashboards go on |
+| the key or the date of change is gone | the same | that it has another name now, or another way to copy the table |
+| a type with room for more, as an integer that is a larger one | nothing: the lake grows with it | |
+| a type that does not fit in the one of before | the copy stops with `lake.types_changed` | accept the new type, or take the column out |
+| the table is gone | the copy stops with `lake.table_gone` | |
+
+What was published stays there in all of them, so a column never becomes empty before somebody chose it. When a
+copy stops for one of these, the administrators and who chose to copy the table get an email, once for each change.
+A new column stops nothing and sends none.
+
+Copying a new column, taking one out, joining two names and accepting a type copy the whole table again. A column
+that you keep has the values from before only in the rows that do not come again: a table that is copied whole each
+time loses them in the next copy, which begins right after the decision.
+Editors decide, and the [audit](audit.md) tells who did. No values of the new columns are in the notice, only names
+and types.
 
 ### Connected accounts
 
@@ -103,6 +125,24 @@ Before it is published, the copy is checked: no two rows with the same key, and 
 gone. You can also ask for columns without empty values and for a number of rows. When a check
 fails the version from before stays, and a person decides: publish it anyway, or forget it.
 After a week without an answer it is forgotten.
+
+### When something wrong was copied
+
+On the page of a table an editor may:
+
+- **Go back to a version.** Each copy that was published in the last `MD_LAKE_VERSIONS_DAYS` days can be shown again,
+  without reading your database. The table stays like that: the schedule stops for it, because it would bring the wrong
+  rows again, and so do the updates of a connected account. *Start copying again* reads the whole table and turns the
+  schedule on. A version is not there any more after a person was erased from the lake or a column stopped being
+  copied, which delete what the lake had before, nor after `APP_KEY` changed for a table with coded columns.
+- **Copy some days again**, by any column with a date that is copied as it is. It is for rows that were fixed in your
+  database without a new date of change, or that are missing. The rows of those days leave the lake and the ones that
+  your database has now take their place, in the same publication. The days are the ones of the time zone of the
+  organization when the column has a time zone. The dialog says how many rows the lake has of them before you confirm.
+
+Generated tables that are made of it change when their own schedule comes, or when somebody makes them again. One that
+only takes what is new has to be made again whole, because the wrong rows are older than that. Going back to a version
+of a generated table is not there: go back in the tables that it is made of. Assistants and agents do neither.
 
 ## Personal data
 
@@ -193,6 +233,22 @@ choose **Save as a table**: that one follows the model when it changes.
 - They count in the space of the organization, and in how many tables a lake may have.
 
 Where SQL is not enough, a table can be made by [Python](python.md), if an administrator allows it.
+
+**In blocks.** The page of a table shows its query as a drawing: the tables that it reads, and a block for each
+thing that is done to their rows. The steps are to filter, choose and rename columns, calculate, join, group, and any
+SQL. Drag a step onto a block, or use the list beside the drawing, which says the same in words and does the same
+with the keyboard; on a phone there is only the list. In the drawing, the arrows go from one block to another and
+Delete takes one away.
+
+- Only the query is kept. The blocks are written as one, with a part of its `WITH` for each block, and are read from
+  it again. **Drawing** and **SQL** show the same query, and going from one to the other changes nothing in it.
+- A query that the drawing would not write letter by letter is a single block of SQL, with all of its text. So is a
+  part of it that somebody changed by hand, and the parts around it go on being blocks.
+- A block that is not finished does not change the query, and the table cannot be saved until it is. The page says
+  what is missing, and which blocks the table is not made of.
+- The formulas of **Calculate**, and a condition that is written by hand, are in the SQL of the lake.
+- A table that is made of a question over a model shows the question as blocks. **Change in the explorer** opens it
+  there, and **Use in the table** brings it back: it stays a question, so that the table goes on following the model.
 
 **When they are made** is up to the schedules under the list, up to 50 in an organization. A schedule takes the tables
 with one of its labels, or all of them when it has none, at an hour or from time to time, and at most every

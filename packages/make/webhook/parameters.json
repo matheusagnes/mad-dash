@@ -57,6 +57,38 @@
       {
         "label": "A person left",
         "value": "member.removed"
+      },
+      {
+        "label": "An account of another service was connected",
+        "value": "account.connected"
+      },
+      {
+        "label": "A post was made",
+        "value": "post.created"
+      },
+      {
+        "label": "A post was changed",
+        "value": "post.changed"
+      },
+      {
+        "label": "A post was approved",
+        "value": "post.approved"
+      },
+      {
+        "label": "A person confirmed that a post goes out",
+        "value": "post.scheduled"
+      },
+      {
+        "label": "A post was published",
+        "value": "post.published"
+      },
+      {
+        "label": "A post did not go out, or nobody knows",
+        "value": "post.failed"
+      },
+      {
+        "label": "A post was deleted",
+        "value": "post.deleted"
       }
     ]
   }

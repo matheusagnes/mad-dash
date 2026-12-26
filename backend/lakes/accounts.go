@@ -8,8 +8,8 @@ import (
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/model"
 
-	"app/api"
 	"app/engine/lake"
 	"app/models"
 	"app/services"
@@ -34,17 +34,35 @@ func AccountGone(ctx context.Context, source int64, name, account string) error 
 	return arrived(ctx, source, name, account, true, func(*models.LakeTable) bool { return true })
 }
 
-// ColumnGone is for a column that is not read any more, and that nobody may find in the lake either.
+// ColumnGone is for a column that somebody chose not to read any more, and that nobody may find in the
+// lake either.
 func ColumnGone(ctx context.Context, source int64, name, column string) error {
-	return arrived(ctx, source, name, "", true, func(table *models.LakeTable) bool {
-		had := columnOf(table, column)
+	tables, err := copies(ctx, source, name)
+	if err != nil {
+		return err
+	}
+	for i := range tables {
+		columns := slices.Clone(tables[i].Columns.V)
+		for at := range columns {
+			columns[at].Gone = columns[at].Gone || columns[at].Source() == column && !tables[i].Needs(columns[at].Name)
+		}
+		if err := model.Update(ctx, &tables[i], db.Values{"columns": db.NewJSON(columns)}); err != nil {
+			return err
+		}
+	}
 
-		return had != nil && had.Treatment != lake.LeaveOut
+	return arrived(ctx, source, name, "", true, func(table *models.LakeTable) bool {
+		return slices.ContainsFunc(copied(table), func(had lake.Column) bool { return had.Source() == column })
 	})
 }
 
+// copies are the tables of the lake that a table of a source is copied to.
+func copies(ctx context.Context, source int64, name string) ([]models.LakeTable, error) {
+	return tenant.Query[models.LakeTable](ctx).WhereEq("data_source_id", source).WhereEq("source_table", name).WhereEq("generated", false).Get(ctx)
+}
+
 func arrived(ctx context.Context, source int64, name, account string, gone bool, is func(*models.LakeTable) bool) error {
-	tables, err := tenant.Query[models.LakeTable](ctx).WhereEq("data_source_id", source).WhereEq("source_table", name).WhereEq("generated", false).Get(ctx)
+	tables, err := copies(ctx, source, name)
 	if err != nil {
 		return err
 	}
@@ -101,7 +119,8 @@ func beginArrivals(ctx context.Context) error {
 	}
 	waiting, err := tenant.Unscoped[models.LakeArrival]("the queue is of the whole installation, and each run is made in its organization").
 		Where("ready_at", "<=", date.Now(ctx)).
-		WhereNotExists(db.Table("lake_runs").WhereColumn("lake_runs.open_table_id", "=", "lake_arrivals.lake_table_id")).
+		WhereNotExists(db.Table("lake_runs").WhereColumn("lake_runs.organization_id", "=", "lake_arrivals.organization_id").
+			WhereColumn("lake_runs.open_table_id", "=", "lake_arrivals.lake_table_id")).
 		OrderBy("ready_at").OrderBy("id").Limit(1000).Get(ctx)
 	if err != nil {
 		return err
@@ -135,8 +154,9 @@ func beginArrival(ctx context.Context, id int64) error {
 		if err != nil || open {
 			return err
 		}
-		if table.PublishedAt == nil {
-			// Its first copy brings whatever there is then.
+		if table.PublishedAt == nil || table.Kept != nil && !arrival.Gone {
+			// Its first copy brings whatever there is then, and so does the next one of a table that
+			// went back.
 			_, err := tenant.Query[models.LakeArrival](ctx).WhereEq("id", id).Delete(ctx)
 
 			return err
@@ -149,7 +169,7 @@ func beginArrival(ctx context.Context, id int64) error {
 			run.Kind, run.Account = models.LakeWhole, nil
 		}
 		if arrival.Gone {
-			run.Kind = models.LakeLeft
+			run.Kind = models.LakeForget
 		}
 
 		return addRun(ctx, &table, run)
@@ -181,14 +201,14 @@ func settle(ctx context.Context, run *models.LakeRun, status string) error {
 // emptied tells whether the table that a run takes rows from is not there any more, so there is nothing
 // to read.
 func (j *job) emptied() (bool, error) {
-	if j.run.Kind != models.LakeLeft {
+	if j.run.Kind != models.LakeForget {
 		return false, nil
 	}
 	if j.source == nil {
 		return true, nil
 	}
 	_, err := j.columns(0) // what is remembered may be from before
-	if errors.Is(err, problem(api.LakeSourceChanged)) {
+	if sourceGone(err) {
 		return true, nil
 	}
 
