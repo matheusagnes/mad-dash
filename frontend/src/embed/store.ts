@@ -23,6 +23,7 @@ import { applyPalette } from '@/shared/blocks/palette';
 import { figureParams, lastOnly, type Told } from '@/shared/notes/figures';
 import { fontCss, lookCss, writeStyle } from '@/shared/look';
 import { EmbedApi, EmbedApiError } from './api';
+import type { ShownTimeline } from '@/shared/timeline/types';
 import type { Writer } from '@/shared/writes/types';
 import { normalizeDoc, sourcesOf } from './lib/layout';
 import {
@@ -54,6 +55,9 @@ interface EmbedState {
   status: EmbedStatus;
   apiBase: string;
   dashboardUlid: string;
+  /** What this shows when it is not a dashboard. */
+  timelineUlid: string;
+  timeline: ShownTimeline | null;
   /** Memory only — never serialized, never in URL/storage. */
   token: string | null;
   locale: string | null;
@@ -76,7 +80,10 @@ interface EmbedState {
   tellClick(widgetUlid: string, point: Point): boolean;
   /** Tells the page where a link goes, when it is the one that opens them. */
   tellLink(url: string): boolean;
+  /** Brings the dashboard, or the timeline. */
+  load(): Promise<void>;
   loadDashboard(): Promise<void>;
+  loadTimeline(): Promise<void>;
   renderCell(widgetUlid: string): Promise<void>;
   /** Brings the numbers in the texts, for the filters as they are. */
   tellFigures(locale: string): Promise<void>;
@@ -191,6 +198,21 @@ export const useEmbedStore = create<EmbedState>((set, get) => {
     emit({ type: 'embed:error', code: expired ? 'token.expired' : code, message });
   }
 
+  /** Puts on the colors, the letters and the formats of who published it. */
+  function dress(shown: Pick<EmbedDashboard, 'look' | 'brand' | 'palette' | 'formats'>): void {
+    const base = get().apiBase.replace(/\/api\/embed\/v1\/?$/, '');
+    const { look } = shown;
+    writeStyle('look', look ? lookCss(look) : '');
+    writeStyle('font', fontCss(shown.brand, base));
+    // The page around it has the last word.
+    if (!isPinned && look && look.mode !== 'auto') {
+      document.documentElement.setAttribute('data-theme', look.mode);
+    }
+    // The first color is the accent, which the page of the customer may have chosen.
+    applyPalette(look?.palette ?? shown.palette, isBranded ? 1 : 0);
+    setFormats(shown.formats);
+  }
+
   /** What a cell asks for now. Other filters give another table, seen from its first page. */
   function askFor(widgetUlid: string) {
     const { dashboard, filterValues, cells } = get();
@@ -221,6 +243,8 @@ export const useEmbedStore = create<EmbedState>((set, get) => {
     status: 'connecting',
     apiBase: '',
     dashboardUlid: '',
+    timelineUlid: '',
+    timeline: null,
     token: null,
     locale: null,
     dashboard: null,
@@ -240,6 +264,7 @@ export const useEmbedStore = create<EmbedState>((set, get) => {
       set({
         status: 'connecting',
         dashboard: null,
+        timeline: null,
         cells: {},
         filterValues: {},
         figures: undefined,
@@ -247,6 +272,7 @@ export const useEmbedStore = create<EmbedState>((set, get) => {
         error: null,
         apiBase,
         dashboardUlid,
+        timelineUlid: session.timelineUlid ?? '',
         token: session.token ?? null,
         locale: msg.locale ?? get().locale,
         hooks: msg.hooks ?? {},
@@ -279,8 +305,8 @@ export const useEmbedStore = create<EmbedState>((set, get) => {
           '--accent-strong',
           'color-mix(in srgb, var(--accent) 82%, var(--ink))',
         );
-        const { dashboard } = get();
-        applyPalette(dashboard?.look?.palette ?? dashboard?.palette, 1);
+        const { dashboard, timeline } = get();
+        applyPalette((dashboard ?? timeline)?.look?.palette ?? dashboard?.palette, 1);
         root.style.removeProperty('--c-1');
       }
     },
@@ -317,6 +343,7 @@ export const useEmbedStore = create<EmbedState>((set, get) => {
         token,
         status: 'connecting',
         dashboard: null,
+        timeline: null,
         cells: {},
         figures: undefined,
         fullscreenId: null,
@@ -324,7 +351,23 @@ export const useEmbedStore = create<EmbedState>((set, get) => {
       });
       // Refresh permission metadata even for a still-active credential. Results
       // and controls from the previous scope disappear until bootstrap completes.
-      void get().loadDashboard();
+      void get().load();
+    },
+
+    load: () => (get().timelineUlid ? get().loadTimeline() : get().loadDashboard()),
+
+    async loadTimeline() {
+      const epoch = sessionEpoch;
+      if (!api) return;
+      try {
+        const timeline = await api.getTimeline(get().timelineUlid, host);
+        if (epoch !== sessionEpoch) return;
+        dress(timeline);
+        set({ timeline, status: 'ready', error: null });
+        emit({ type: 'embed:loaded', name: timeline.name });
+      } catch (e) {
+        if (epoch === sessionEpoch) fail(e);
+      }
     },
 
     async loadDashboard() {
@@ -356,17 +399,7 @@ export const useEmbedStore = create<EmbedState>((set, get) => {
             ),
           };
         }
-        // The first color is the accent, which the page of the customer may have chosen.
-        const base = get().apiBase.replace(/\/api\/embed\/v1\/?$/, '');
-        const { look } = dashboard;
-        writeStyle('look', look ? lookCss(look) : '');
-        writeStyle('font', fontCss(dashboard.brand, base));
-        // The page around it has the last word.
-        if (!isPinned && look && look.mode !== 'auto') {
-          document.documentElement.setAttribute('data-theme', look.mode);
-        }
-        applyPalette(look?.palette ?? dashboard.palette, isBranded ? 1 : 0);
-        setFormats(dashboard.formats);
+        dress(dashboard);
         set({ dashboard, filterValues, cells, status: 'ready', error: null });
         emit({ type: 'embed:loaded', name: dashboard.name });
         for (const item of renderable) void get().renderCell(item.widget);

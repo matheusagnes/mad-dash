@@ -30,7 +30,8 @@ import {
   renderParamsKey,
   type FilterValues,
 } from './lib/params';
-import type { PublicDashboard, PublicRenderMeta, PublicTimeline } from './types';
+import type { PublicDashboard, PublicRenderMeta } from './types';
+import type { ShownTimeline } from '@/shared/timeline/types';
 
 export type PublicStatus = 'loading' | 'ready' | 'error' | 'gone' | 'locked';
 export type CellStatus = 'loading' | 'ready' | 'error';
@@ -60,7 +61,7 @@ interface PublicState {
   /** What the link opens: one of the two, once it arrived. */
   kind: 'dashboards' | 'timelines';
   dashboard: PublicDashboard | null;
-  timeline: PublicTimeline | null;
+  timeline: ShownTimeline | null;
   cells: Record<string, CellState>;
   filterValues: FilterValues;
   /** The numbers in the texts. Undefined until they come. */
