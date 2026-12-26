@@ -738,7 +738,8 @@
       "limitRows": "Quantas linhas (máx. {{cap}})",
       "addCalculation": "Calcular",
       "segment": "Segmento",
-      "filterAfter": "Depois de resumir"
+      "filterAfter": "Depois de resumir",
+      "addColumn": "Coluna"
     },
     "trail": {
       "label": "Passos da pergunta",
@@ -749,7 +750,8 @@
       "keepUntilHere": "Manter só até aqui",
       "groupBy": "Por {{field}}",
       "groupByBucket": "Por {{field}} ({{bucket}})",
-      "limit": "Top {{n}}"
+      "limit": "Top {{n}}",
+      "param": "O valor vem de um filtro do dashboard."
     },
     "viz": {
       "label": "Visualização",
@@ -801,7 +803,9 @@
       "failed": "Não foi possível salvar.",
       "defaultName": "Pergunta sobre {{source}}",
       "tableUnavailable": "A tabela não está mais disponível nesta conexão.",
-      "noDataset": "Esta pergunta não tem modelo para salvar."
+      "noDataset": "Esta pergunta não tem modelo para salvar.",
+      "over": "Atualizar “{{name}}”",
+      "overHint": "Troca a pergunta e mantém a aparência. Desligue para salvar uma análise nova."
     },
     "fromWidget": {
       "unsupported": "Este widget usa SQL — abra-o no editor completo.",
@@ -861,6 +865,53 @@
         "total": "Mostrar {{metric}} sem agrupamento.",
         "trend": "Mostrar {{metric}} por {{field}}, agrupado em {{bucket}}, em ordem cronológica. Até 100 períodos.",
         "ranking": "Mostrar os 10 maiores valores de {{metric}}, agrupados por {{field}}. Empates seguem a ordem do grupo."
+      }
+    },
+    "stage": {
+      "name": "Etapa {{n}}",
+      "steps": "Passos da etapa {{n}}",
+      "next": "Nova etapa",
+      "nextHint": "Continuar a pergunta a partir deste resultado: filtrar o resumo, resumir de novo…",
+      "nextNeeds": "Primeiro agrupe ou resuma: a nova etapa parte desse resultado.",
+      "choose": "Adicionar os próximos passos nesta etapa",
+      "empty": "Usa o resultado da etapa anterior. Filtre, crie uma coluna ou resuma de novo.",
+      "preview": "Prévia da etapa {{n}}",
+      "previewHint": "Até {{rows}} linhas do que esta etapa entrega.",
+      "remove": "Remover a etapa {{n}}",
+      "removeHint": "Remove esta etapa e as seguintes",
+      "onlyKept_one": "Considera só a {{count}} linha que a etapa {{step}} mantém, não todas.",
+      "onlyKept_other": "Considera só as {{count}} linhas que a etapa {{step}} mantém, não todas."
+    },
+    "column": {
+      "label": "Nome da coluna",
+      "type": "Tipo",
+      "expression": "Fórmula",
+      "placeholder": "ex.: total * 0.1",
+      "fields": "Inserir um campo na fórmula"
+    },
+    "measure": {
+      "other": "Outro cálculo…",
+      "of": "Resumir",
+      "function": "Como",
+      "rows": "Quantidade de linhas",
+      "loose": "Este número já é uma média ou contagem distinta de cada grupo: somá-lo daria um valor errado.",
+      "functions": {
+        "sum": "Soma",
+        "avg": "Média",
+        "median": "Mediana",
+        "min": "Menor",
+        "max": "Maior",
+        "count": "Quantidade",
+        "countDistinct": "Valores diferentes"
+      },
+      "labels": {
+        "sum": "Soma de {{field}}",
+        "avg": "Média de {{field}}",
+        "median": "Mediana de {{field}}",
+        "min": "Menor {{field}}",
+        "max": "Maior {{field}}",
+        "count": "Quantidade de {{field}}",
+        "countDistinct": "{{field}} (valores diferentes)"
       }
     }
   },
@@ -3743,6 +3794,11 @@
       "up": "Subir {{label}}",
       "down": "Descer {{label}}",
       "reset": "Voltar à ordem da consulta"
+    },
+    "steps": {
+      "title": "Pergunta com etapas ou cálculos próprios",
+      "description": "Aqui você muda a aparência e as interações. Os passos da pergunta são editados no Explorar.",
+      "edit": "Editar no Explorar"
     }
   },
   "dash": {
@@ -4390,7 +4446,8 @@
       "sql": "Consultas escritas em SQL não funcionam com as regras de acesso aos dados. Use um modelo ou fale com quem administra.",
       "hiddenParts": "Parte disto está escondida de você. Só quem vê tudo pode salvar ou exportar.",
       "administrators": "Com as regras de acesso ligadas, só quem administra a organização pode mudar isto.",
-      "connectedAccounts": "Com as regras de acesso ligadas, só quem administra a organização vê as contas conectadas."
+      "connectedAccounts": "Com as regras de acesso ligadas, só quem administra a organização vê as contas conectadas.",
+      "summarizedTwice": "Este número não pode ser somado nem ter a média calculada de novo: já é uma média ou contagem distinta de cada grupo. Calcule-o na primeira etapa, com grupos maiores, ou use menor, maior ou mediana."
     },
     "download": {
       "forbidden": "Baixar resultados está desligado para você. Fale com quem administra a organização."

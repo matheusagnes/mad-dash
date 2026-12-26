@@ -58,10 +58,11 @@ import {
 } from '../../lib/model-fields';
 import { suggestViz } from '../../lib/suggest-viz';
 import { useCreateWidget, useUpdateWidget } from '../../queries';
-import type { Widget, WidgetPayload } from '../../types';
+import type { WellMapping, Widget, WidgetPayload } from '../../types';
 import { InteractionsSection } from '../interactions/InteractionsSection';
 import { PreferencesPanel } from '../prefs/PreferencesPanel';
 import { PreviewDataTab, PreviewStage, useTierAPreview } from '../PreviewStage';
+import { StepsNotice } from '../StepsNotice';
 import { SpecSummaryBar } from '../SpecSummaryBar';
 import { VizTypeSwitcher } from '../VizTypeSwitcher';
 import { BuilderInspector } from '../BuilderInspector';
@@ -69,6 +70,9 @@ import { DataRail } from './DataRail';
 import { ModelFiltersSection } from './ModelFiltersSection';
 import { ModelWells } from './ModelWells';
 import '../builder.css';
+
+const drillable = ({ labelCol, groupCols }: WellMapping) =>
+  [labelCol, ...(groupCols ?? [])].filter((name) => name !== null);
 
 export function ModelBuilderShell() {
   const { t } = useTranslation('builder');
@@ -328,36 +332,40 @@ export function ModelBuilderShell() {
 
           <BuilderInspector
             data={
-              <>
-                <ModelWells
-                  dataset={dataset}
-                  catalog={catalog}
-                  activeItem={activeItem}
-                  onAdd={addItem}
-                />
-                <PeriodGoalPanel dataset={dataset} />
-                <Accordion type="multiple">
-                  <AccordionItem value="filters">
-                    <AccordionTrigger>{t('panel.filters')}</AccordionTrigger>
-                    <AccordionContent>
-                      <ModelFiltersSection dataset={dataset} />
-                    </AccordionContent>
-                  </AccordionItem>
-                </Accordion>
-                <div className="h-96 min-h-0 border-t border-border pt-3">
-                  <DataRail
+              draft.model.written ? (
+                <StepsNotice widgetUlid={widgetUlid} />
+              ) : (
+                <>
+                  <ModelWells
                     dataset={dataset}
-                    datasetLoading={datasetQuery.isPending && draft.model.datasetUlid !== null}
+                    catalog={catalog}
+                    activeItem={activeItem}
                     onAdd={addItem}
                   />
-                </div>
-              </>
+                  <PeriodGoalPanel dataset={dataset} />
+                  <Accordion type="multiple">
+                    <AccordionItem value="filters">
+                      <AccordionTrigger>{t('panel.filters')}</AccordionTrigger>
+                      <AccordionContent>
+                        <ModelFiltersSection dataset={dataset} />
+                      </AccordionContent>
+                    </AccordionItem>
+                  </Accordion>
+                  <div className="h-96 min-h-0 border-t border-border pt-3">
+                    <DataRail
+                      dataset={dataset}
+                      datasetLoading={datasetQuery.isPending && draft.model.datasetUlid !== null}
+                      onAdd={addItem}
+                    />
+                  </div>
+                </>
+              )
             }
             visual={<PreferencesPanel columns={preview.columns} preview={preview.block} />}
             interactions={
               <InteractionsSection
                 kind="model"
-                dimensionRefs={draft.model.dimensions.map((d) => d.field)}
+                dimensionRefs={drillable(modelCompatMapping(draft.model))}
               />
             }
           />

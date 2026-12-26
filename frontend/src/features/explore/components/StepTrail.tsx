@@ -14,6 +14,7 @@ import { DateFilterValue } from '@/features/widgets/components/DateFilterValue';
 import { CalculationForm } from '@/features/widgets/components/calculations/CalculationForm';
 import { sayDates, sayValue } from '@/shared/period/describe';
 import { todayIn } from '@/shared/period/period';
+import { cn } from '@/lib/cn';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
@@ -22,8 +23,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { GroupingField } from '@/features/widgets/components/GroupingField';
 import { fieldTypeOf, labelOf, segmentLabel } from '../lib/catalog';
 import { useExploreStore } from '../store';
-import { questionContext } from '../lib/question-spec';
-import { isCalculateStep, type ExploreQuestion, type ExploreStep } from '../types';
+import { isTogether, questionContext } from '../lib/question-spec';
+import { stageCatalogs } from '../lib/stages';
+import { isCalculateStep, stagesOf, type ExploreQuestion, type ExploreStep } from '../types';
+import { ColumnForm } from './ColumnForm';
+import { MeasureForm } from './MeasureForm';
+import { StagePreview } from './StagePreview';
 
 /** What a sort is by, which may be a calculation of the question. */
 export function sortedBy(ref: string, steps: ExploreStep[], catalog: CatalogItem[]): string {
@@ -41,6 +46,8 @@ export function stepSummary(
 ): string {
   switch (step.kind) {
     case 'filter':
+      if (step.param)
+        return `${labelOf(catalog, step.field)}: ${step.param.label ?? step.param.name}`;
       if (isTemporal(step.fieldType) && step.op !== 'is_null') {
         const say = (key: string, options?: Record<string, unknown>) => t(`period:${key}`, options);
         const days =
@@ -77,6 +84,12 @@ export function stepSummary(
       return `${sortedBy(step.ref, steps, catalog)} ${step.dir === 'asc' ? '↑' : '↓'}`;
     case 'limit':
       return t('trail.limit', { n: step.n });
+    case 'column':
+      return `ƒ ${step.column.label}`;
+    case 'measure':
+      return step.measure.label;
+    case 'next':
+      return '';
   }
 }
 
@@ -95,7 +108,10 @@ function StepEditor({
 
   return (
     <div className="flex flex-col gap-3">
-      {step.kind === 'filter' && isTemporal(step.fieldType) && (
+      {step.kind === 'filter' && step.param && (
+        <p className="text-sm text-muted-foreground">{t('trail.param')}</p>
+      )}
+      {step.kind === 'filter' && !step.param && isTemporal(step.fieldType) && (
         <DateFilterValue
           op={step.op}
           value={step.value}
@@ -104,7 +120,7 @@ function StepEditor({
           onChange={(condition) => store.updateStep(step.id, condition)}
         />
       )}
-      {step.kind === 'filter' && !isTemporal(step.fieldType) && (
+      {step.kind === 'filter' && !step.param && !isTemporal(step.fieldType) && (
         <>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor={`v-${step.id}`}>{tb('modelFilters.value')}</Label>
@@ -219,6 +235,22 @@ function StepEditor({
         />
       )}
 
+      {step.kind === 'column' && (
+        <ColumnForm
+          value={step.column}
+          catalog={catalog}
+          onSubmit={(column) => store.updateStep(step.id, { column })}
+        />
+      )}
+
+      {step.kind === 'measure' && (
+        <MeasureForm
+          value={step.measure}
+          catalog={catalog}
+          onSubmit={(measure) => store.updateStep(step.id, { measure })}
+        />
+      )}
+
       {step.kind === 'limit' && (
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={`n-${step.id}`}>{t('steps.limitRows', { cap: 100 })}</Label>
@@ -249,6 +281,44 @@ function StepEditor({
   );
 }
 
+function Chips({ question, catalog }: { question: ExploreQuestion; catalog: CatalogItem[] }) {
+  const { t, i18n } = useTranslation('explore');
+  const removeStep = useExploreStore((s) => s.removeStep);
+
+  return question.steps.map((step) => (
+    <li
+      key={step.id}
+      className="flex items-center gap-1 rounded-full border border-border px-2 py-0.5"
+    >
+      <span className="max-w-[18rem] truncate">
+        {stepSummary(step, catalog, t, i18n.language, question.steps)}
+      </span>
+      <Popover>
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            aria-label={t('trail.edit')}
+            className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+          >
+            <Pencil aria-hidden className="h-3 w-3" />
+          </button>
+        </PopoverTrigger>
+        <PopoverContent aria-label={t('trail.edit')} className="w-64" align="start">
+          <StepEditor step={step} question={question} catalog={catalog} />
+        </PopoverContent>
+      </Popover>
+      <button
+        type="button"
+        aria-label={t('trail.remove')}
+        onClick={() => removeStep(step.id)}
+        className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+      >
+        <X aria-hidden className="h-3 w-3" />
+      </button>
+    </li>
+  ));
+}
+
 export function StepTrail({
   question,
   catalog,
@@ -258,47 +328,78 @@ export function StepTrail({
   catalog: CatalogItem[];
   sourceName: string | null;
 }) {
-  const { t, i18n } = useTranslation('explore');
-  const removeStep = useExploreStore((s) => s.removeStep);
+  const { t } = useTranslation('explore');
+  const chosen = useExploreStore((s) => s.stage);
+  const setStage = useExploreStore((s) => s.setStage);
+  const dropStage = useExploreStore((s) => s.dropStage);
+  const stages = stagesOf(question.steps);
+  const catalogs = stageCatalogs(question.steps, catalog);
+  const last = stages.length - 1;
+  const source = (
+    <li className="rounded-full border border-border bg-muted px-2.5 py-1 font-medium">
+      {sourceName ?? t('trail.source')}
+    </li>
+  );
+
+  if (last === 0) {
+    return (
+      <ol aria-label={t('trail.label')} className="flex flex-wrap items-center gap-1.5 text-xs">
+        {source}
+        <Chips question={question} catalog={catalogs[0]} />
+        {question.steps.length === 0 && (
+          <li className="text-muted-foreground">{t('trail.empty')}</li>
+        )}
+      </ol>
+    );
+  }
 
   return (
-    <ol aria-label={t('trail.label')} className="flex flex-wrap items-center gap-1.5 text-xs">
-      <li className="rounded-full border border-border bg-muted px-2.5 py-1 font-medium">
-        {sourceName ?? t('trail.source')}
-      </li>
-      {question.steps.map((step) => (
-        <li
-          key={step.id}
-          className="flex items-center gap-1 rounded-full border border-border px-2 py-0.5"
-        >
-          <span className="max-w-[18rem] truncate">
-            {stepSummary(step, catalog, t, i18n.language, question.steps)}
-          </span>
-          <Popover>
-            <PopoverTrigger asChild>
-              <button
-                type="button"
-                aria-label={t('trail.edit')}
-                className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
-              >
-                <Pencil aria-hidden className="h-3 w-3" />
-              </button>
-            </PopoverTrigger>
-            <PopoverContent className="w-64" align="start">
-              <StepEditor step={step} question={question} catalog={catalog} />
-            </PopoverContent>
-          </Popover>
-          <button
-            type="button"
-            aria-label={t('trail.remove')}
-            onClick={() => removeStep(step.id)}
-            className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+    <div className="flex flex-col gap-1.5">
+      {stages.map((steps, at) => {
+        const active = at === Math.min(chosen ?? last, last);
+        return (
+          <div
+            // The questions of a chain have no identity but their place.
+            key={at}
+            className={cn(
+              'flex flex-wrap items-center gap-1.5 rounded-md border px-2 py-1.5 text-xs',
+              active ? 'border-primary/50 bg-primary/5' : 'border-transparent',
+            )}
           >
-            <X aria-hidden className="h-3 w-3" />
-          </button>
-        </li>
-      ))}
-      {question.steps.length === 0 && <li className="text-muted-foreground">{t('trail.empty')}</li>}
-    </ol>
+            <button
+              type="button"
+              aria-pressed={active}
+              title={t('stage.choose')}
+              onClick={() => setStage(at === last ? null : at)}
+              className="rounded px-1 py-0.5 font-medium hover:bg-muted"
+            >
+              {t('stage.name', { n: at + 1 })}
+            </button>
+            <ol
+              aria-label={t('stage.steps', { n: at + 1 })}
+              className="flex flex-wrap items-center gap-1.5"
+            >
+              {at === 0 && source}
+              <Chips question={{ ...question, steps }} catalog={catalogs[at]} />
+              {steps.length === 0 && <li className="text-muted-foreground">{t('stage.empty')}</li>}
+            </ol>
+            <span className="ml-auto flex items-center">
+              <StagePreview question={question} stage={at} disabled={!isTogether(stages[0])} />
+              {at > 0 && (
+                <button
+                  type="button"
+                  aria-label={t('stage.remove', { n: at + 1 })}
+                  title={t('stage.removeHint')}
+                  onClick={() => dropStage(at)}
+                  className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                >
+                  <X aria-hidden className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </span>
+          </div>
+        );
+      })}
+    </div>
   );
 }

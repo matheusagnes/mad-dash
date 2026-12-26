@@ -108,6 +108,24 @@ func ParseParam(object *ordered.Map) (Param, error) {
 	return param, r.err
 }
 
+// ParseColumn reads a field that is made of others, and says nothing of a table.
+func ParseColumn(value any, at string) (Field, error) {
+	r := &reader{}
+	field := r.field(r.object(value, at), at)
+	if field.Expression == "" || field.Table != "" || field.Column != "" {
+		r.refuse(failure.Details("field", field.Name), "%s must have an expression, and no table or column.", at)
+	}
+
+	return field, r.err
+}
+
+// ParseMeasure reads a metric that is not in a model.
+func ParseMeasure(value any, at string) (Metric, error) {
+	r := &reader{}
+
+	return r.metric(r.object(value, at), at), r.err
+}
+
 func (r *reader) param(object *ordered.Map, at string) Param {
 	param := Param{
 		Name:     r.text(object, "name", at+".name"),
