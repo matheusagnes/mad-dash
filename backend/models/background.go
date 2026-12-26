@@ -16,11 +16,12 @@ const (
 	CopiesTask  Task = "copies"
 	RollupsTask Task = "rollups"
 	WarmingTask Task = "warming"
+	OutletsTask Task = "outlets"
 	TablesTask  Task = "tables" // reading which ones a connection has
 	GoalsTask   Task = "goals"  // writing how one ended in a timeline
 )
 
-var Tasks = []Task{AlertsTask, ReportsTask, FilesTask, CopiesTask, RollupsTask, WarmingTask, TablesTask, GoalsTask}
+var Tasks = []Task{AlertsTask, ReportsTask, OutletsTask, FilesTask, CopiesTask, RollupsTask, WarmingTask, TablesTask, GoalsTask}
 
 // SourceKind is only of a BackgroundRun: a connection is not content.
 const SourceKind Kind = "datasource"

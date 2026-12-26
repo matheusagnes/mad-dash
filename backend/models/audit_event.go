@@ -89,6 +89,11 @@ const (
 	AssistantChanged AuditAction = "assistant_changed"
 	ConversationRead AuditAction = "conversation_read"
 
+	// An outlet is a table whose rows are kept at another service.
+	OutletCreated AuditAction = "outlet_created"
+	OutletChanged AuditAction = "outlet_changed"
+	OutletDeleted AuditAction = "outlet_deleted"
+
 	LakeAdded      AuditAction = "lake_table_added"
 	LakeEdited     AuditAction = "lake_table_changed"
 	LakeRemoved    AuditAction = "lake_table_removed"
@@ -137,6 +142,7 @@ var AuditActions = []AuditAction{
 	BrandChanged, ThemeCreated, ThemeChanged, ThemeDeleted, TranslationsChanged,
 	TemplateChosen, TemplateApplied, CommentShared,
 	AssistantChanged, ConversationRead,
+	OutletCreated, OutletChanged, OutletDeleted,
 	LakeAdded, LakeEdited, LakeRemoved, LakeLetIn, LakeTurnedAway, LakePersonGone,
 	LakePlanned, LakePlanLetIn, LakePlanDropped,
 	TransformAdded, TransformEdited, TransformRemoved,

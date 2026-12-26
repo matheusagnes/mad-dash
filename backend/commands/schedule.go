@@ -23,6 +23,7 @@ func Schedule(ctx context.Context, s *schedule.Schedule) {
 	// one that was missed is caught up.
 	s.Command((&SendSubscriptions{}).Name()).EveryFifteenMinutes().OnOneRunner()
 	s.Command((&MarkGoals{}).Name()).Hourly().OnOneRunner()
+	s.Command((&SendOutlets{}).Name()).EveryFifteenMinutes().OnOneRunner()
 	answersAhead(s)
 	s.Command((&SendWebhooks{}).Name()).EveryMinute().OnOneRunner()
 	s.Command((&TellComments{}).Name()).EveryMinute().OnOneRunner()

@@ -17,6 +17,7 @@ var All = []laravel.Command{
 	&Start{}, &Healthy{}, &CheckRecovery{},
 	&ExportModels{}, &ImportModels{}, &ValidateModels{}, &ExportContent{}, &ImportContent{}, &Setup{}, &SetPassword{}, &ResetFactor{}, &AllowAnyAddress{}, &DisableSSO{}, &CheckDirectory{}, &PruneTrash{}, &PruneExports{}, &PrunePictures{},
 	&CheckAlerts{}, &SendSubscriptions{}, &MarkGoals{}, &PruneQueryRuns{}, &PruneUsage{}, &PruneAgentCalls{}, &PruneAudit{}, &PruneSignIns{}, &SendWebhooks{}, &TellComments{}, &PruneWebhooks{}, &PruneTasks{},
+	&SendOutlets{},
 	&MaterializeDatasets{}, &RefreshRollups{}, &WarmCache{}, &SyncSchemas{}, &PruneDemos{},
 	&SyncAccounts{}, &PruneReadings{}, &ListReferrals{},
 	&CopyTables{}, &TidyLakes{}, &MakeTables{}, &PruneTables{}, &ListErasures{}, &RepeatErasures{},

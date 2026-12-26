@@ -303,6 +303,7 @@ the customers only put jobs in the queue, for the workers.
 | Command | Cadence | What it does |
 |---|---|---|
 | `mad-dash:send-subscriptions` | every 15 min | queues due dashboard digests (email, Slack, webhooks) |
+| `mad-dash:send-outlets` | every 15 min | queues the tables whose rows are due [at Google Sheets or BigQuery](sending-tables.md) |
 | `mad-dash:check-alerts` | every minute | queues the alerts whose [frequency](notifications.md#when-the-number-is-looked-at) says that it is time |
 | `mad-dash:mark-goals` | hourly | writes in the timelines how the goals of the last month and year ended |
 | `mad-dash:sync-accounts` | every minute | queues the tables of the [connected accounts](connected-accounts.md) that are due, and renews the connections about to end |

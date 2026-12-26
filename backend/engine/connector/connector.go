@@ -1,5 +1,6 @@
 // Package connector reads what people have in other services: ads, shops, spreadsheets, any API
-// with JSON. It only reads. Where the rows go, and when, is up to who calls it.
+// with JSON. Where the rows go, and when, is up to who calls it. It only writes in the services that
+// are a Destination, in a place that it made itself.
 package connector
 
 import (

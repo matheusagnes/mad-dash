@@ -117,6 +117,7 @@ const (
 	ConnectorLinkFull             = "connector.link_full"
 	ConnectorTableTaken           = "connector.table_taken"
 	ConnectorDashboardHidden      = "connector.dashboard_hidden"
+	ConnectorNotSource            = "connector.not_source"
 	ConnectorNotShelf             = "connector.not_shelf"
 	ConnectorPaused               = "connector.paused"
 	ConnectorRunning              = "connector.running"

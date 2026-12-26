@@ -59,6 +59,7 @@ var resources = map[string]string{
 	"notification-channels":                 models.DeliveriesResource,
 	"recipient-groups":                      models.DeliveriesResource,
 	"widgets.alerts":                        models.DeliveriesResource,
+	"widgets.outlets":                       models.DeliveriesResource,
 	"dashboards.subscriptions":              models.DeliveriesResource,
 	"webhooks":                              models.WebhooksResource,
 	"organizations":                         models.OrganizationResource,

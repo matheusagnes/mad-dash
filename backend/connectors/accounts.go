@@ -210,6 +210,9 @@ func mayRead(ctx context.Context, name string, hours int) (connector.Connector, 
 	if err != nil {
 		return nil, err
 	}
+	if _, takes := service.(connector.Destination); takes {
+		return nil, api.Fail(http.StatusUnprocessableEntity, api.ConnectorNotSource, "This service takes rows, and gives none.")
+	}
 	if !slices.Contains(Rhythms, hours) || hours < service.Spec().Hours {
 		return nil, api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "This service cannot be read so often.", map[string][]string{"hours": {"in"}})
 	}

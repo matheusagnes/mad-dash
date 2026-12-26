@@ -97,7 +97,7 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
   `../lake` is the program that keeps them, with a module of its own.
 - `transforms/`: the tables that are made of a query. `lakes/generated.go` puts them in the lake, and `engine/transform`
   knows what a query reads and in which order they are made. Whoever may see one is in `rowaccess/lake.go`.
-- `deliveries/`: alerts and subscriptions: who is due, with whose access each one is drawn,
+- `deliveries/`: alerts, subscriptions and the tables kept at other services: who is due, with whose access each one is drawn,
   and that nothing is sent twice. `notify/`: what a message says in each channel.
 - `mailroom/`: from whom, through which server and to which addresses an organization sends its
   reports and alerts. The emails about accounts do not go through it.
@@ -127,6 +127,7 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
 - `uploads/`: tables made of the spreadsheets that people send, which `engine/intake` reads.
 - `connectors/`: the accounts of other services: the credentials, and the readings that put rows in
   tables of `uploads/`. `engine/connector` has one file for each service and never sees the database.
+  The services that take rows are its `Destinations`.
 - `posting/`: the posts for the social networks. Only `Confirm` lets one go out, and only a person in the
   studio may call it; only `publish.go` sends one, once. A lost answer is asked about, never sent again.
   `engine/social` has one file for each network, and its logins are not the ones of `connectors/`.

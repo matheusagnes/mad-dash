@@ -40,7 +40,7 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `uploads.table_exists` | 409 | A CSV upload with `mode=create` targets a table that already exists in the organization's Uploads database. Pick another name, or resend with `mode=replace` to drop and rebuild that one table, or with `mode=append` to add the rows to it. |
 | `version.breaks` | 409 | Widgets would lose something or have other numbers, when a model goes back to a version or is saved with `anyway: false`. `details.consequences` lists each part with `kind` (`field`, `metric`, `segment`, or `dataset` for all of the model), `name`, `change` (`removed` or `changed`), `usedBy`, and `hidden`, the number of widgets that you may not see. Send `anyway: true` to go on. |
 | `version.conflict` | 409 | The dashboard changed since it was read — reload the latest state and retry the operation. |
-| `connector.in_use` | 409 | Accounts are still read through the connection. Remove them first. |
+| `connector.in_use` | 409 | Accounts are still read through the connection (`details.accounts`), or [tables are sent](sending-tables.md) through it (`details.outlets`). Remove them first. |
 | `connector.duplicate` | 409 | The account is already read into this data source. |
 | `connector.currency` | 409 | The data source already has accounts of this service in another currency, and the amounts would be added. `details.currencies` has them. |
 | `connector.dashboard_hidden` | 409 | The accounts of this service in the data source have a dashboard already, and whoever asked has no access to it. |
@@ -162,6 +162,7 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `connector.login_refused` | 422 | The service did not give the access, or the person said no. |
 | `connector.other_person` | 422 | A connection was made again with another account of the service. |
 | `connector.not_shelf` | 422 | The data source does not keep connected accounts. |
+| `connector.not_source` | 422 | The service takes rows and gives none, so it has no accounts to read. |
 | `connector.no_space` | 422 | The tables of the data source reached `MD_CONNECTORS_MAX_MB`. It is the reason of a reading that failed. |
 | `rate_limit.exceeded` | 429 | Too many requests against a rate-limited operation; retry after the window resets (`Retry-After` header). |
 | `internal.error` | 500 | Unexpected server-side failure — nothing actionable in the request itself. Check the server logs. |

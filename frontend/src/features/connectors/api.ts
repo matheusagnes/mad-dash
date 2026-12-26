@@ -37,6 +37,8 @@ export interface Service {
   /** The person says what its tables are. */
   explores: boolean;
   samples: Sample[];
+  /** It takes the rows of a card, and gives none. */
+  takes: boolean;
   /** Its only permission also lets somebody change things there. */
   writesToo: boolean;
   rhythms: number[];
@@ -343,6 +345,7 @@ const REASONS: Record<string, string> = {
   private_key: 'connector.private_key',
   certificate: 'connector.certificate',
   empty: 'connector.empty',
+  outlets: 'connector.sending',
 };
 
 export function explain(code: string, reason: unknown, t: TFunction): string {
@@ -355,7 +358,7 @@ export function explain(code: string, reason: unknown, t: TFunction): string {
 
 export function problem(error: unknown, t: TFunction): string {
   return error instanceof ApiError
-    ? explain(error.code, error.details?.reason, t)
+    ? explain(error.code, error.details?.outlets ? 'outlets' : error.details?.reason, t)
     : t('errors:http.unexpected');
 }
 

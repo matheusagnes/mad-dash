@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import { Button } from '@/shared/ui/button';
 import { type Connection, finishLogin, problem } from './api';
-import { cameBack } from './login';
+import { cameBack, takeBack } from './login';
 
 /**
  * Where a service sends the browser back to. The address has a code that is good once, so it goes
@@ -69,7 +69,8 @@ export function Callback<Made>({
 }
 
 const next = (made: Connection) =>
-  made.accounts > 0 ? '/connectors' : `/connectors/new?connection=${made.ulid}`;
+  takeBack() ??
+  (made.accounts > 0 ? '/connectors' : `/connectors/new?connection=${made.ulid}`);
 
 export function CallbackPage() {
   const { t } = useTranslation('connectors');

@@ -22,7 +22,7 @@ type Delivery struct {
 	// Owner is whose access it is sent with. It is nil when they left, and nothing is sent.
 	Owner      *Person            `json:"owner"`
 	Recipients int                `json:"recipients"`
-	Schedule   *schedule.Schedule `json:"schedule"` // of a report
+	Schedule   *schedule.Schedule `json:"schedule"` // of a report or an outlet
 	LastSentAt *string            `json:"lastSentAt"`
 	Signal     Signal             `json:"signal"`
 }
@@ -32,7 +32,7 @@ type Person struct {
 	Name string `json:"name"`
 }
 
-// ReadDeliveries lists the alerts first, and each kind by the name of its card or dashboard.
+// ReadDeliveries lists the alerts first, then the outlets, and each kind by the name of its card or dashboard.
 func ReadDeliveries(ctx context.Context) ([]Delivery, error) {
 	alerts, err := tenant.Readable(ctx, tenant.Query[models.WidgetAlert](ctx).WhereEq("personal", false).OrderBy("id"))
 	if err != nil {
@@ -42,10 +42,20 @@ func ReadDeliveries(ctx context.Context) ([]Delivery, error) {
 	if err != nil {
 		return nil, err
 	}
+	outlets, err := tenant.Readable(ctx, tenant.Query[models.WidgetOutlet](ctx).OrderBy("id"))
+	if err != nil {
+		return nil, err
+	}
 	names, people := Names{}, []int64{}
 	for i := range alerts {
 		names.Want(models.WidgetKind, alerts[i].WidgetID)
 		if id := alerts[i].RunAsUserID; id != nil {
+			people = append(people, *id)
+		}
+	}
+	for i := range outlets {
+		names.Want(models.WidgetKind, outlets[i].WidgetID)
+		if id := outlets[i].RunAsUserID; id != nil {
 			people = append(people, *id)
 		}
 	}
@@ -87,6 +97,21 @@ func ReadDeliveries(ctx context.Context) ([]Delivery, error) {
 		}
 		if shown := deliveries.ShowAlert(ctx, enforced, a).State; !withheld(ctx, enforced, a.RunAsUserID, a.LastEvaluation != nil, shown) {
 			one.Signal = ofAlert(a, shown, now)
+		}
+		all = append(all, one.settled())
+	}
+	for i := range outlets {
+		o := &outlets[i]
+		card := names.Of(models.WidgetKind, o.WidgetID)
+		if card == nil || card.Deleted {
+			continue
+		}
+		one := Delivery{
+			Kind: "outlet", ULID: o.ULID, Resource: card, Enabled: o.Enabled, Owner: owner(o.RunAsUserID, o.ExecutionBound),
+			Recipients: 1, Schedule: new(deliveries.OutletSchedule(o)), LastSentAt: api.Time(o.LastSentAt), Signal: ofDelivery(nil, now),
+		}
+		if shown := deliveries.ShowOutlet(ctx, enforced, o); !withheld(ctx, enforced, o.RunAsUserID, o.LastDelivery != nil, shown) {
+			one.Signal = ofScheduled(deliveries.OutletSchedule(o), o.CreatedAt, o.UpdatedAt, o.LastRunAt, shown, now)
 		}
 		all = append(all, one.settled())
 	}
