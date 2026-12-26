@@ -35,6 +35,8 @@ type Session struct {
 	App map[string]string
 	// Wait holds a request until the limits of the service let it go.
 	Wait func(context.Context) error
+	// Site is the address of the installation, for the services that want to know who asks.
+	Site string
 	// FileBytes and Limits are for the spreadsheets.
 	FileBytes int64
 	Limits    intake.Limits
@@ -267,15 +269,15 @@ func judge(answer *Answer) error {
 	case answer.Status == http.StatusUnauthorized:
 		failure.Code = Unauthorized
 	case answer.Status == http.StatusTooManyRequests:
-		failure.Code, failure.After = Limited, after(answer.Header.Get("Retry-After"))
+		failure.Code, failure.After = Limited, waitOf(answer.Header)
 	case answer.Status == http.StatusForbidden && slowDown[failure.Reason]:
-		failure.Code, failure.After = Limited, after(answer.Header.Get("Retry-After"))
+		failure.Code, failure.After = Limited, waitOf(answer.Header)
 	case answer.Status == http.StatusForbidden || answer.Status == http.StatusPaymentRequired:
 		failure.Code = Forbidden
 	case answer.Status == http.StatusNotFound || answer.Status == http.StatusGone:
 		failure.Code = Missing
 	case answer.Status >= 500 || answer.Status == http.StatusRequestTimeout:
-		failure.Code, failure.After = Unavailable, after(answer.Header.Get("Retry-After"))
+		failure.Code, failure.After = Unavailable, waitOf(answer.Header)
 	default:
 		failure.Code = Rejected
 	}
@@ -303,6 +305,23 @@ func reasonOf(body []byte) string {
 	}
 
 	return ""
+}
+
+// waitOf is how long the service asks to wait, in the ways that they have to say it.
+func waitOf(header http.Header) time.Duration {
+	for _, name := range []string{"Retry-After", "RateLimit-Reset", "X-RateLimit-Reset"} {
+		if text := header.Get(name); text != "" {
+			if wait := after(text); wait <= time.Hour {
+				return wait
+			}
+			// It is the moment, and not how long it takes.
+			if at, ok := momentOf(text, time.UTC); ok {
+				return max(0, time.Until(at))
+			}
+		}
+	}
+
+	return 0
 }
 
 // after reads a Retry-After, in seconds or as a date.

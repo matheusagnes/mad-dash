@@ -407,6 +407,8 @@ organization registers its own app there, in the studio.
 |---|---|---|
 | `MD_CONNECTOR_GOOGLE_CLIENT_ID` / `MD_CONNECTOR_GOOGLE_CLIENT_SECRET` | — | the app of this installation at Google, for every organization without one of its own. Its return address is `/connectors/callback` in the studio |
 | `MD_CONNECTOR_META_CLIENT_ID` / `MD_CONNECTOR_META_CLIENT_SECRET` | — | the same for Facebook, Instagram and Meta Ads: the ID and the secret of an app at Meta |
+| `MD_CONNECTOR_NUVEMSHOP_CLIENT_ID` / `MD_CONNECTOR_NUVEMSHOP_CLIENT_SECRET` | — | the same for Nuvemshop: the ID and the secret of an app of a partner |
+| `MD_CONNECTOR_OLIST_CLIENT_ID` / `MD_CONNECTOR_OLIST_CLIENT_SECRET` | — | the same for Olist ERP, the one that was called Tiny |
 | `MD_CONNECTORS_AT_ONCE` | `3` | tables being read at the same time, in all of the installation |
 | `MD_CONNECTORS_MAX_MB` | `2048` | space for the tables of each data source. From there on, readings stop with `connector.no_space` |
 | `MD_CONNECTORS_PRIVATE_NETWORKS` | `false` | allow addresses of the internal network. Only when everybody who edits may reach them |

@@ -5,6 +5,7 @@ import "slices"
 // All are the connectors, in the order of the screen.
 var All = []Connector{
 	metaAds{}, googleAds{}, instagram{}, facebookPages{}, analytics{}, searchConsole{},
+	hotmart, kiwify, eduzz, shopify, woocommerce, nuvemshop, olist, magazord,
 	googleSheets{}, file{}, rest{},
 }
 

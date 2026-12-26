@@ -6229,7 +6229,10 @@
       "files": "Planilhas e APIs",
       "ads": "Anúncios",
       "social": "Redes sociais",
-      "analytics": "Site e buscas"
+      "analytics": "Site e buscas",
+      "sales": "Lojas e vendas",
+      "crm": "CRM",
+      "email": "E-mail marketing"
     },
     "services": {
       "rest": "Qualquer endereço que responda em JSON",
@@ -6240,7 +6243,14 @@
       "facebook_pages": "Alcance, seguidores e publicações de uma página",
       "google_ads": "Investimento e conversões por campanha, grupo e palavra-chave",
       "google_analytics": "Visitas, canais, páginas e eventos de um site (GA4)",
-      "google_search_console": "O que as pessoas buscaram no Google antes de chegar ao site"
+      "google_search_console": "O que as pessoas buscaram no Google antes de chegar ao site",
+      "hotmart": "Vendas, assinaturas e o que sobrou para você",
+      "kiwify": "Vendas, campanhas e produtos",
+      "eduzz": "Vendas, campanhas e produtos",
+      "shopify": "Pedidos, produtos e clientes de uma loja",
+      "woocommerce": "Pedidos, produtos e clientes de uma loja em WordPress",
+      "nuvemshop": "Pedidos, produtos e clientes de uma loja",
+      "olist": "Pedidos, notas fiscais, produtos e contatos do ERP"
     },
     "steps": {
       "connect": "Conexão",
@@ -6279,15 +6289,24 @@
       "keyName": "Nome do cabeçalho ou do parâmetro",
       "username": "Usuário",
       "key": "Chave ou senha",
-      "attribution": "Como contar compras e leads"
+      "attribution": "Como contar compras e leads",
+      "shop": "Endereço da loja",
+      "clientId": "ID do cliente",
+      "clientSecret": "Segredo do cliente",
+      "consumerKey": "Consumer key",
+      "consumerSecret": "Consumer secret",
+      "accountId": "ID da conta"
     },
     "placeholders": {
-      "url": "https://"
+      "url": "https://",
+      "shop": "minha-loja.myshopify.com"
     },
     "hints": {
       "url": "Mudar o endereço para outro servidor pede a chave de novo.",
       "key": "Fica cifrada e não aparece de novo, nem para você.",
-      "attribution": "Quanto tempo depois do anúncio um resultado ainda conta. Trocar depois lê tudo de novo."
+      "attribution": "Quanto tempo depois do anúncio um resultado ainda conta. Trocar depois lê tudo de novo.",
+      "clientSecret": "Fica cifrado e não aparece de novo, nem para você.",
+      "consumerSecret": "Fica cifrado e não aparece de novo, nem para você."
     },
     "choices": {
       "auth": {
@@ -6496,12 +6515,54 @@
           "Enquanto o aplicativo está em desenvolvimento, só entram as pessoas cadastradas nele. Para as outras, a Meta pede a análise do aplicativo.",
           "Em \"Configurações do app\" > \"Básico\", copie o ID e a chave secreta para cá."
         ]
+      },
+      "nuvemshop": {
+        "name": "Nuvemshop",
+        "steps": [
+          "Em partners.nuvemshop.com.br, crie um aplicativo.",
+          "Escolha só as permissões de leitura de pedidos, produtos e clientes.",
+          "Cole o endereço de retorno abaixo na URL de redirecionamento depois da instalação.",
+          "Copie para cá o ID e o segredo do aplicativo."
+        ]
+      },
+      "olist": {
+        "name": "Olist ERP (Tiny)",
+        "steps": [
+          "No ERP, como administrador, abra Configurações > Aplicativos e crie um para a API v3.",
+          "Cole o endereço de retorno abaixo na URL de redirecionamento.",
+          "Marque só as permissões de leitura de pedidos, produtos, contatos e notas fiscais.",
+          "Copie para cá o Client ID e o segredo. A Olist encerra o acesso que ninguém renova em um dia: se esta instalação ficar desligada por mais tempo, conecte de novo."
+        ]
       }
     },
     "callback": {
       "finishing": "Concluindo a conexão…",
       "failed": "A conexão não foi feita",
       "again": "Tentar de novo"
-    }
+    },
+    "how": {
+      "shopify": [
+        "Em dev.shopify.com, com a conta dona da loja, crie um aplicativo.",
+        "Dê a ele os escopos read_orders, read_all_orders, read_products e read_customers. Sem read_all_orders, a Shopify só mostra os pedidos dos últimos 60 dias.",
+        "Instale o aplicativo na sua loja e copie para cá o ID e o segredo do cliente."
+      ],
+      "woocommerce": [
+        "No WordPress, abra WooCommerce > Configurações > Avançado > API REST.",
+        "Crie uma chave com a permissão \"Leitura\" e copie as duas partes para cá antes de sair da página: elas aparecem uma vez só."
+      ],
+      "hotmart": [
+        "Na Hotmart, abra Ferramentas > Credenciais Developers.",
+        "Crie uma credencial sem marcar sandbox e copie para cá o Client ID e o Client Secret."
+      ],
+      "kiwify": [
+        "Na Kiwify, abra Apps > API e crie uma API Key.",
+        "Copie para cá o client ID, o client secret e o ID da conta. Ficam na mesma página."
+      ],
+      "eduzz": [
+        "Em console.eduzz.com, crie um aplicativo com os escopos de leitura de vendas e de produtos.",
+        "Copie para cá o client ID e o segredo. Use um aplicativo só para isto: a Eduzz mantém um acesso por vez em cada um, e outro sistema com o mesmo aplicativo derrubaria este."
+      ]
+    },
+    "documentation": "Documentação do serviço"
   }
 }

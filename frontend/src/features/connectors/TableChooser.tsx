@@ -10,6 +10,7 @@ import {
   useExplore,
   type Column,
   type Preview,
+  type Sample,
   type TableOptions,
 } from './api';
 import { selectClass } from './Fields';
@@ -86,6 +87,7 @@ export function TableChooser({
   connector,
   connection,
   options,
+  samples = [],
   saving,
   submit,
   onSubmit,
@@ -94,6 +96,8 @@ export function TableChooser({
   connection: string;
   /** What was chosen before. Its table keeps the name. */
   options: Partial<TableOptions> | null;
+  /** Lists of the service that are already described. */
+  samples?: Sample[];
   saving: boolean;
   submit: string;
   onSubmit: (options: TableOptions, name: string) => void;

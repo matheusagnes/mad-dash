@@ -30,6 +30,11 @@ type OAuth struct {
 	Params    map[string]string
 	// Basic sends the client in the header, and not in the form.
 	Basic bool
+	// JSON sends the exchange as an object, and not as a form.
+	JSON bool
+	// Keep are the values of the answer that every request needs later, by the name of the field
+	// of the connection that has them.
+	Keep map[string]string
 	// AppFields are asked besides the client, such as a developer token.
 	AppFields []Field
 	// Granular is for a page where the person can say no to a part. The answer has the scopes
@@ -63,6 +68,7 @@ type Tokens struct {
 	// Until and RefreshUntil are zero when they do not end, or nobody says when.
 	Until, RefreshUntil time.Time
 	Scopes              []string
+	Kept                map[string]string
 }
 
 // Start is where to send the browser.
@@ -86,7 +92,7 @@ func (o *OAuth) Start(s *Session, app *App, callback, state, verifier string) st
 		query.Set("code_challenge_method", "S256")
 	}
 
-	return o.at(s, o.Authorize) + "?" + query.Encode()
+	return strings.ReplaceAll(o.at(s, o.Authorize), "{client_id}", url.PathEscape(app.ClientID)) + "?" + query.Encode()
 }
 
 // at puts what the person typed in an address, for the services with one for each customer.
@@ -151,6 +157,13 @@ func (o *OAuth) trade(ctx context.Context, s *Session, app *App, form url.Values
 		call.Form.Set("client_id", app.ClientID)
 		call.Form.Set("client_secret", app.ClientSecret)
 	}
+	if o.JSON {
+		body := map[string]any{}
+		for name := range call.Form {
+			body[name] = call.Form.Get(name)
+		}
+		call.Form, call.JSON = nil, body
+	}
 	// The one for the data has nothing to do here.
 	plainly := *s
 	plainly.Renew, plainly.Wait = nil, nil
@@ -168,7 +181,20 @@ func (o *OAuth) trade(ctx context.Context, s *Session, app *App, form url.Values
 		return nil, err
 	}
 
-	return TokensFrom(answer, o.Lasts, now)
+	tokens, err := TokensFrom(answer, o.Lasts, now)
+	if err != nil {
+		return nil, err
+	}
+	for path, name := range o.Keep {
+		if tokens.Kept == nil {
+			tokens.Kept = map[string]string{}
+		}
+		if tokens.Kept[name] = plain(At(answer, path)); tokens.Kept[name] == "" {
+			return nil, fail(Unexpected, path)
+		}
+	}
+
+	return tokens, nil
 }
 
 // TokensFrom reads the answer that the standard describes.

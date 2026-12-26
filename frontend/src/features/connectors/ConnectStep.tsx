@@ -12,6 +12,7 @@ import {
 } from './api';
 import { AppDialog } from './AppDialog';
 import { Fields, startingValues } from './Fields';
+import { Steps } from './Steps';
 
 /** Connects to a service: by its own page, or with a key that is typed here. */
 export function ConnectStep({
@@ -53,6 +54,17 @@ export function ConnectStep({
         </div>
       ) : (
         <>
+          <Steps of={t(`how.${service.name}`, { returnObjects: true, defaultValue: [] })} />
+          {service.docs !== '' && !byPage && service.fields.length > 0 && !service.explores && (
+            <a
+              href={service.docs}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-sm underline"
+            >
+              {t('documentation')}
+            </a>
+          )}
           <Fields
             fields={service.fields}
             values={values}
