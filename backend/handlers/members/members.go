@@ -142,15 +142,21 @@ func Destroy(r *web.Request) *web.Response {
 
 // find returns the member in the route. Nobody touches an owner, and refusal says why.
 func find(r *web.Request, refusal string) (models.Membership, error) {
+	membership, err := byRoute(r)
+	if err == nil && membership.Role == models.Owner {
+		err = api.Fail(http.StatusForbidden, api.AuthForbidden, refusal)
+	}
+
+	return membership, err
+}
+
+func byRoute(r *web.Request) (models.Membership, error) {
 	membership, err := tenant.Query[models.Membership](r).
 		WhereIn("user_id", db.Table("users").WhereEq("ulid", r.PathValue("userUlid")).Select("id")).
 		With("user").
 		First(r)
-	switch {
-	case db.IsNotFound(err):
-		return membership, api.Fail(http.StatusNotFound, api.ResourceNotFound, "Member not found.")
-	case err == nil && membership.Role == models.Owner:
-		return membership, api.Fail(http.StatusForbidden, api.AuthForbidden, refusal)
+	if db.IsNotFound(err) {
+		err = api.Fail(http.StatusNotFound, api.ResourceNotFound, "Member not found.")
 	}
 
 	return membership, err

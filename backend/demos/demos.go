@@ -91,9 +91,6 @@ func provision(ctx context.Context, locale string, previous *models.DemoSession)
 			Name: name, Email: identity + "@demo.invalid", Locale: locale,
 			CurrentOrganizationID: &organization.ID, DemoExpiresAt: &expires,
 		}
-		if err := user.SetNoPassword(ctx); err != nil {
-			return err
-		}
 		if err := model.Create(ctx, user); err != nil {
 			return err
 		}
@@ -119,7 +116,7 @@ func provision(ctx context.Context, locale string, previous *models.DemoSession)
 		if err := model.Create(ctx, session); err != nil {
 			return err
 		}
-		token, err := tokens.IssueUntil(ctx, user, "demo", expires)
+		token, err := tokens.Issue(ctx, user, tokens.Session{Method: models.ByDemo, Until: &expires})
 		*visit = Visit{token, user, session}
 
 		return err

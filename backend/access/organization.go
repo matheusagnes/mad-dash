@@ -29,6 +29,9 @@ func (Organization) Handle(r *web.Request, next web.Next) *web.Response {
 		return web.Fail(err)
 	}
 	chosen := Current(user, memberships, r.Header.Get("X-Organization"))
+	if chosen == nil && len(user.EndedIn) > 0 {
+		return web.Fail(api.Fail(http.StatusUnauthorized, api.AuthUnauthenticated, "This session was ended by an administrator."))
+	}
 	if chosen == nil {
 		return web.Fail(api.Fail(http.StatusNotFound, api.ResourceNotFound, "Organization not found."))
 	}
@@ -56,6 +59,9 @@ func Memberships(user *models.User) *model.Builder[models.Membership] {
 	memberships := tenant.Unscoped[models.Membership]("a user sees every organization of theirs").WhereEq("user_id", user.ID)
 	if user.OnlyIn != 0 {
 		memberships = memberships.WhereEq("organization_id", user.OnlyIn)
+	}
+	if len(user.EndedIn) > 0 {
+		memberships = memberships.WhereNotIn("organization_id", user.EndedIn)
 	}
 
 	return memberships.

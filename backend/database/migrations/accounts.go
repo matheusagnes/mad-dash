@@ -39,12 +39,34 @@ func accountTables(ctx context.Context) error {
 		table{"personal_access_tokens", func(table *schema.Blueprint) {
 			table.ID()
 			table.ForeignID("user_id").Index().Constrained().CascadeOnDelete()
-			table.Text("name")
+			table.String("method").Length(16)
 			table.String("token").Length(64).Unique()
-			table.Text("abilities").Nullable()
+			table.ForeignID("only_in").Nullable().References("organizations").CascadeOnDelete()
+			table.JSON("ended_in").Nullable()
+			table.String("ip_address").Length(45).Nullable()
+			table.String("device").Length(80).Nullable()
 			table.Timestamp("last_used_at").Nullable()
 			table.Timestamp("expires_at").Nullable().Index()
 			table.Timestamps()
+		}},
+		table{"password_links", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("user_id").Index().Constrained().CascadeOnDelete()
+			table.Char("token_hash").Length(64).Unique()
+			table.Timestamp("expires_at").Index()
+			table.Timestamps()
+		}},
+		table{"sign_ins", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("user_id").Nullable().Constrained().CascadeOnDelete()
+			table.ForeignID("only_in").Nullable().References("organizations").CascadeOnDelete()
+			table.String("method").Length(16)
+			table.String("outcome").Length(24)
+			table.String("ip_address").Length(45).Nullable()
+			table.String("device").Length(80).Nullable()
+			table.Timestamp("created_at").Index()
+
+			table.Index("user_id", "created_at")
 		}},
 		table{"organization_user", func(table *schema.Blueprint) {
 			table.ID()

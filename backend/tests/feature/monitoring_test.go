@@ -53,7 +53,7 @@ func TestMonitoringTakesPermissionAndShowsOnlyTotals(t *testing.T) {
 	}
 
 	// Who came in through the provider of one organization works only in that one.
-	narrow, err := tokens.IssueIn(client.Context(), &leo.User, "saml", bia.Organization.ID)
+	narrow, err := tokens.Issue(client.Context(), &leo.User, tokens.Session{Method: models.BySAML, OnlyIn: &bia.Organization.ID})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -243,12 +243,27 @@ var better = map[string]string{
 // waiting lists the tests that need something still to be ported.
 var waiting = map[string]string{}
 
+const since = "PHP did not have it"
+
 // unrecorded routes answer what no recording can repeat. Their tests are in tests/feature.
 var unrecorded = map[string]string{
 	"OPTIONS /api/embed/v1/{}":       "no test of PHP asks what a browser asks first",
 	"GET /api/v1/auth/oidc/redirect": "the state and the nonce are other ones each time",
 	"GET /api/v1/auth/saml/{}/login": "the request is another one each time",
 	"GET /api/v1/auth/oidc/callback": "it depends on a provider and on the browser that started",
+
+	"POST /api/v1/auth/password/forgot":                   since,
+	"POST /api/v1/auth/password/reset":                    since,
+	"GET /api/v1/me/account":                              since,
+	"PUT /api/v1/me/password":                             since,
+	"GET /api/v1/me/sessions":                             since,
+	"DELETE /api/v1/me/sessions":                          since,
+	"DELETE /api/v1/me/sessions/{}":                       since,
+	"GET /api/v1/me/sign-ins":                             since,
+	"GET /api/v1/organizations/current/sign-ins":          since,
+	"GET /api/v1/organizations/members/{}/sessions":       since,
+	"DELETE /api/v1/organizations/members/{}/sessions":    since,
+	"DELETE /api/v1/organizations/members/{}/sessions/{}": since,
 }
 
 func TestPortedRoutesAnswerAsPHPDid(t *testing.T) {
@@ -529,8 +544,7 @@ func (c *recorded) changes(before, after map[string][]string) string {
 	return strings.Join(lines, "\n")
 }
 
-// recordedChanges are the ones of PHP, but for the sessions of SAML, which worked in every
-// organization of the person, and for what sampled changes.
+// recordedChanges are the ones of PHP, but for what sampled changes.
 func (c *recorded) recordedChanges(t *testing.T, ctx context.Context) string {
 	t.Helper()
 	all, err := columns(ctx)
@@ -559,9 +573,6 @@ func (c *recorded) recordedChanges(t *testing.T, ctx context.Context) string {
 				text, err := json.Marshal(row)
 				if err != nil {
 					t.Fatal(err)
-				}
-				if table == "personal_access_tokens" && strings.Contains(c.Route, "/saml/") {
-					text = []byte(strings.Replace(string(text), `[\"*\"]`, `[\"organization:1\"]`, 1))
 				}
 				lines = append(lines, c.change(verb, table, c.sampled(verb, table, string(text))))
 			}

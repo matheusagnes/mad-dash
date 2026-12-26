@@ -69,7 +69,7 @@ func TestTokensThatShouldNotWork(t *testing.T) {
 
 func TestSignUpSignInAndSignOut(t *testing.T) {
 	client := tests.New(t, nil)
-	long := strings.Repeat("ab", 60)
+	long := strings.Repeat("a long one ", 12)
 	body := map[string]any{"name": "Ana", "email": "ana@example.com", "password": long, "organizationName": "Café da Ana"}
 	client.PostJSON("/api/v1/auth/register", body).AssertStatus(http.StatusCreated)
 	refused(t, client.PostJSON("/api/v1/auth/register", body), http.StatusUnprocessableEntity, "validation.failed")

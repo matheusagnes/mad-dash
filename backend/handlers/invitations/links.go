@@ -12,8 +12,9 @@ import (
 	"app/api"
 	"app/input"
 	"app/models"
+	"app/passwords"
+	"app/signins"
 	"app/tenant"
-	"app/tokens"
 )
 
 // Show says what a link is for, before its reader signs up or in.
@@ -83,7 +84,7 @@ func signUp(r *web.Request, found *models.OrganizationInvitation) *web.Response 
 	}
 	data, err = data.Validate(r,
 		input.F("name", "required|string|max:255"),
-		input.F("password", "required|string|min:8"),
+		input.F("password", passwords.Rules(r)...),
 		input.F("locale", "sometimes|string|max:8"),
 	)
 	if err != nil {
@@ -111,7 +112,7 @@ func signUp(r *web.Request, found *models.OrganizationInvitation) *web.Response 
 		if err := Join(ctx, found, &user); err != nil {
 			return joined{}, err
 		}
-		token, err := tokens.Issue(ctx, &user, "studio")
+		token, err := signins.Start(r.WithContext(ctx), &user, models.ByPassword, nil)
 
 		return joined{token, "Bearer", &user, found.Organization.Summary(), found.Role}, err
 	})

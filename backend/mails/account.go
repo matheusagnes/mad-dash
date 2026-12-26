@@ -1,0 +1,75 @@
+package mails
+
+import (
+	"context"
+	"strings"
+	"time"
+
+	"go.laravel.com/lang"
+	"go.laravel.com/mail"
+
+	"app/models"
+)
+
+// Account is about the account of its reader, in their language.
+type Account struct {
+	Subject string
+	Text    []string
+	Action  string
+	URL     string
+	Ending  string
+}
+
+func (m Account) Build(context.Context) mail.Message {
+	return mail.Message{Subject: m.Subject, View: "mails.account", Data: m}
+}
+
+func (m Account) queue(ctx context.Context, user *models.User) error {
+	return mail.To(mail.Address{Name: user.Name, Email: user.Email}).Queue(ctx, m)
+}
+
+func speaking(ctx context.Context, user *models.User) context.Context {
+	return lang.WithLocale(ctx, strings.ReplaceAll(user.Locale, "-", "_"))
+}
+
+// ChoosePassword sends the link that lets its reader choose a new password.
+func ChoosePassword(ctx context.Context, user *models.User, link string, lasts time.Duration) error {
+	ctx = speaking(ctx, user)
+
+	return Account{
+		Subject: lang.Get(ctx, "Choose a new password"),
+		Text:    []string{lang.Get(ctx, "Somebody asked for a new password for your account. If it was you, use the button below.")},
+		Action:  lang.Get(ctx, "Choose a new password"), URL: link,
+		Ending: lang.Get(ctx, "The link works once, for :minutes minutes. If you did not ask for it, ignore this email: your password stays the same.", "minutes", int(lasts.Minutes())),
+	}.queue(ctx, user)
+}
+
+// PasswordChanged warns about a new password that might not be of who has the account.
+func PasswordChanged(ctx context.Context, user *models.User, studio string) error {
+	ctx = speaking(ctx, user)
+
+	return Account{
+		Subject: lang.Get(ctx, "Your password was changed"),
+		Text:    []string{lang.Get(ctx, "Your account has a new password, and the other sessions were ended.")},
+		Action:  lang.Get(ctx, "Open mad-dash"), URL: studio,
+		Ending: lang.Get(ctx, "If it was not you, choose a new password in the sign-in page and tell your administrator."),
+	}.queue(ctx, user)
+}
+
+// NewSignIn tells about a sign-in somewhere new.
+func NewSignIn(ctx context.Context, user *models.User, device, ip string, at time.Time, studio string) error {
+	ctx = speaking(ctx, user)
+	if device == "" {
+		device = lang.Get(ctx, "Unknown device")
+	}
+
+	return Account{
+		Subject: lang.Get(ctx, "New sign-in to your account"),
+		Text: []string{
+			lang.Get(ctx, "Somebody signed in to your account where you had not before:"),
+			device + " · " + ip + " · " + at.UTC().Format("2006-01-02 15:04") + " UTC",
+		},
+		Action: lang.Get(ctx, "See my sessions"), URL: studio + "/settings/account",
+		Ending: lang.Get(ctx, "If it was you, there is nothing to do. If not, end that session and change your password."),
+	}.queue(ctx, user)
+}

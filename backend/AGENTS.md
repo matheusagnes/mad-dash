@@ -51,6 +51,8 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
 - `usage/`: counts what people look at.
 - `logs/`: hides secrets and addresses in every line of the log.
 - `timelines/`: the events that explain a chart, and who may see them.
+- `signins/`: who signed in and who tried, and how many wrong passwords are too many.
+- `passwords/`: what a password may be, and the links to choose another.
 - `oidc/`: signing in at the provider of the whole installation.
 - `saml/`: checking what the provider of an organization signed.
 - `scim/`: the protocol of the identity providers. `directory/`: what one of them may do to

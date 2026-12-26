@@ -1,0 +1,9 @@
+{{template "mails.base" .}}
+
+{{define "content"}}
+{{template "title" .Subject}}
+{{range .Text}}<p style="margin:10px 0 0;">{{.}}</p>
+{{end}}
+{{template "button" (list .URL .Action)}}
+{{template "footer" .Ending}}
+{{end}}

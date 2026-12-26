@@ -43,6 +43,18 @@ export const router = createBrowserRouter([
         }),
       },
       {
+        path: '/esqueci-senha',
+        lazy: async () => ({
+          Component: (await import('@/features/auth/ForgotPasswordPage')).ForgotPasswordPage,
+        }),
+      },
+      {
+        path: '/redefinir-senha',
+        lazy: async () => ({
+          Component: (await import('@/features/auth/ResetPasswordPage')).ResetPasswordPage,
+        }),
+      },
+      {
         // Landing page for an invitation email. PUBLIC on purpose: the
         // invitee usually has no account yet, so it cannot sit behind
         // RequireAuth. It reads the session itself to offer the one-click

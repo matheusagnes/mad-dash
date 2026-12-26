@@ -35,6 +35,7 @@ void i18n
     ns: [
       'common',
       'operations',
+      'account',
       'auth',
       'demo',
       'connections',

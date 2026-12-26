@@ -1,11 +1,9 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import { z } from 'zod';
-import { ApiError } from '@/lib/http';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card';
 import {
@@ -20,28 +18,24 @@ import {
 import { Input } from '@/shared/ui/input';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { authApi } from './api';
+import { authProblem, passwordProblem, useAuthOptions } from './password';
 import { useSessionStore } from './session-store';
 
 export function RegisterPage() {
   const { t } = useTranslation('auth');
-  const { t: tErrors } = useTranslation('errors');
   const { t: tOnboarding } = useTranslation('onboarding');
   const navigate = useNavigate();
   const setSession = useSessionStore((state) => state.setSession);
   const [formError, setFormError] = useState<string | null>(null);
-  const capabilities = useQuery({
-    queryKey: ['auth', 'sso-config'],
-    queryFn: () => authApi.ssoConfig(),
-    staleTime: Infinity,
-    retry: false,
-  });
+  const capabilities = useAuthOptions();
+  const min = capabilities.data?.passwordMin ?? 8;
 
   const schema = z
     .object({
       name: z.string().min(1, t('validation.nameRequired')),
       organizationName: z.string().min(1, t('validation.organizationRequired')),
       email: z.email(t('validation.emailInvalid')),
-      password: z.string().min(8, t('validation.passwordMin')),
+      password: z.string().min(min, t('validation.passwordMin', { min })),
       passwordConfirmation: z.string(),
     })
     .refine((values) => values.password === values.passwordConfirmation, {
@@ -72,8 +66,9 @@ export function RegisterPage() {
       setSession(session.user, session.token);
       navigate('/dashboards', { replace: true });
     } catch (error) {
-      const code = error instanceof ApiError ? error.code : 'http.unexpected';
-      setFormError(tErrors(code, { defaultValue: tErrors('http.unexpected') }));
+      const problem = passwordProblem(error, t);
+      if (problem !== null) form.setError('password', { message: problem });
+      else setFormError(authProblem(error, t));
     }
   });
 
@@ -168,7 +163,7 @@ export function RegisterPage() {
                   </FormControl>
                   {/* The minimum is stated up front rather than discovered by
                       failing the submit. */}
-                  <FormDescription>{tOnboarding('register.passwordHint')}</FormDescription>
+                  <FormDescription>{tOnboarding('register.passwordHint', { min })}</FormDescription>
                   <FormMessage />
                 </FormItem>
               )}

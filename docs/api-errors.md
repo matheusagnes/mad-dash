@@ -21,6 +21,7 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `ai.embed_disabled` | 403 | The embedded assistant is switched off for this credential. It is off by default and is enabled per embed token (`ai: true` when minting) or per public link, and can also be disabled install-wide with `MD_AI_EMBED_ENABLED=false`. |
 | `auth.forbidden` | 403 | The authenticated user's role in the current organization does not allow this action. |
 | `auth.registration_closed` | 403 | Public registration is disabled on this instance. An administrator can still invite users to an existing organization. |
+| `auth.reset_unavailable` | 403 | This server has no email configured, so it cannot send a link to choose another password. An administrator of the server gives one with `mad-dash:password`. |
 | `embed.widget_out_of_scope` | 403 | The requested widget is not part of the published dashboard snapshot this embed token is pinned to. |
 | `plan.upgrade_required` | 403 | The organization's plan does not include this feature (only issued when entitlements mode is `enforce`; self-hosted installs default to `off`). |
 | `ai.conversation_not_found` | 404 | No such assistant conversation for this user. Conversations belonging to another user or organization are reported as not found. |
@@ -32,6 +33,7 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `trash.restore_blocked` | 409 | The object cannot be restored while the object it belongs to is still in the trash: a widget alert needs its widget back first, a dashboard subscription needs its dashboard. Restore the parent, then retry. |
 | `uploads.table_exists` | 409 | A CSV upload with `mode=create` targets a table that already exists in the organization's Uploads database. Pick another name, or resend with `mode=replace` to drop and rebuild that one table. |
 | `version.conflict` | 409 | The dashboard changed since it was read — reload the latest state and retry the operation. |
+| `auth.reset_invalid` | 422 | The link to choose a new password was already used, is older than one hour, or never existed. Ask for another. |
 | `ai.key_required` | 422 | The AI assistant needs an api key for this provider and the signed-in user has not stored one (BYOK). Add it under the assistant settings. |
 | `ai.provider_invalid` | 422 | The requested AI provider is not one mad-dash supports; `details.supported` lists the valid names. |
 | `alert.metric_unavailable` | 422 | The widget render exposes no numeric metric under the alert's `metricPath`; `details.available` lists the names it does expose (result columns for sql/model widgets, series or KPI labels otherwise). |
@@ -61,6 +63,7 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `validation.failed` | 422 | One or more request fields failed validation; `details` maps each field to its messages. |
 | `widget.invalid_spec` | 422 | The widget spec is structurally invalid for its kind (model / sql / pivot) — e.g. SQL placeholders that do not match the declared params. |
 | `widget.param_not_bindable` | 422 | A dashboard filter is bound to a widget parameter that does not exist or cannot accept the binding. |
+| `auth.too_many_attempts` | 429 | Too many wrong passwords for this address from this network. `details.retryAfterSeconds` says how long to wait. See [accounts](accounts.md#wrong-passwords). |
 | `ai.embed_limit_reached` | 429 | The organization has spent its monthly allowance of embedded-assistant questions (`MD_AI_EMBED_MONTHLY`); `details.limit` and `details.period` say how many and for which month. Unlike a burst rate limit this does not clear on its own — it resets at the start of the next month, or when the cap is raised. The embedded UI renders it as a dedicated "limite atingido" state. |
 | `rate_limit.exceeded` | 429 | Too many requests against a rate-limited operation; retry after the window resets (`Retry-After` header). |
 | `internal.error` | 500 | Unexpected server-side failure — nothing actionable in the request itself. Check the server logs. |

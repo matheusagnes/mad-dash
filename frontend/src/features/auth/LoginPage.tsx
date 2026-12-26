@@ -1,5 +1,4 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -11,29 +10,26 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/sha
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/shared/ui/form';
 import { Input } from '@/shared/ui/input';
 import { authApi } from './api';
+import { authProblem, useAuthOptions } from './password';
 import { useSessionStore } from './session-store';
 
 export function LoginPage() {
   const { t } = useTranslation('auth');
-  const { t: tErrors } = useTranslation('errors');
   const navigate = useNavigate();
   const location = useLocation();
   const setSession = useSessionStore((state) => state.setSession);
+  const ended = useSessionStore((state) => state.ended);
+  const notice = (location.state as { notice?: string } | null)?.notice;
   const [formError, setFormError] = useState<string | null>(null);
 
   // Instance-level OIDC config. Unauthenticated and effectively static, so it
   // is fetched once and never refetched; a failure simply hides the button
   // (an install without SSO is the common case, not an error worth showing).
-  const { data: sso } = useQuery({
-    queryKey: ['auth', 'sso-config'],
-    queryFn: () => authApi.ssoConfig(),
-    staleTime: Infinity,
-    retry: false,
-  });
+  const { data: sso } = useAuthOptions();
 
   const schema = z.object({
     email: z.email(t('validation.emailInvalid')),
-    password: z.string().min(8, t('validation.passwordMin')),
+    password: z.string().min(1, t('validation.passwordRequired')),
   });
 
   const form = useForm<z.infer<typeof schema>>({
@@ -49,8 +45,8 @@ export function LoginPage() {
       const from = (location.state as { from?: string } | null)?.from;
       navigate(from ?? '/dashboards', { replace: true });
     } catch (error) {
-      const code = error instanceof ApiError ? error.code : 'http.unexpected';
-      setFormError(tErrors(code, { defaultValue: tErrors('http.unexpected') }));
+      const wrong = error instanceof ApiError && error.code === 'auth.unauthenticated';
+      setFormError(wrong ? t('errors:auth.invalid_credentials') : authProblem(error, t));
     }
   });
 
@@ -61,6 +57,11 @@ export function LoginPage() {
         <CardDescription>{t('login.subtitle')}</CardDescription>
       </CardHeader>
       <CardContent>
+        {(notice !== undefined || ended) && (
+          <p role="status" className="mb-4 rounded-md border bg-muted/40 p-3 text-sm">
+            {notice !== undefined ? t(notice) : t('errors:auth.session_expired')}
+          </p>
+        )}
         <Form {...form}>
           <form
             onSubmit={(event) => void onSubmit(event)}
@@ -103,6 +104,12 @@ export function LoginPage() {
             <Button type="submit" disabled={form.formState.isSubmitting}>
               {form.formState.isSubmitting ? t('login.submitting') : t('login.submit')}
             </Button>
+            <Link
+              to="/esqueci-senha"
+              className="self-center text-sm font-medium text-primary hover:underline"
+            >
+              {t('login.forgot')}
+            </Link>
           </form>
         </Form>
 

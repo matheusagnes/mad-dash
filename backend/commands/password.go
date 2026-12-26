@@ -4,16 +4,14 @@ import (
 	"context"
 	"errors"
 	"strings"
-	"unicode/utf8"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/console"
 	"go.laravel.com/date"
-	"go.laravel.com/db"
 	"go.laravel.com/model"
 
 	"app/models"
-	"app/tokens"
+	"app/passwords"
 )
 
 // SetPassword is the way back in when a password is lost or an identity provider stops
@@ -38,8 +36,8 @@ func (*SetPassword) Run(ctx context.Context, c *console.Console) error {
 	}
 	user := &found[0]
 	password, err := c.Secret(ctx, "New password", console.Validate(func(answer string) error {
-		if utf8.RuneCountInString(answer) < 8 {
-			return errors.New("a password has at least 8 characters")
+		if problem := passwords.Problem(ctx, answer); problem != "" {
+			return errors.New(problem)
 		}
 
 		return nil
@@ -48,21 +46,11 @@ func (*SetPassword) Run(ctx context.Context, c *console.Console) error {
 		return err
 	}
 
-	if err := user.SetPassword(ctx, password); err != nil {
-		return err
-	}
 	// Whoever runs the server answers for the address, so a provider that confirms it later
 	// has no reason to take this password away.
 	now := date.Now(ctx)
 	user.EmailVerifiedAt = &now
-	err = db.Transaction(ctx, func(ctx context.Context) error {
-		if err := tokens.RevokeAll(ctx, user.ID); err != nil {
-			return err
-		}
-
-		return model.Save(ctx, user)
-	})
-	if err != nil {
+	if err := passwords.Set(ctx, user, password, 0); err != nil {
 		return err
 	}
 	if user.DeactivatedAt != nil {

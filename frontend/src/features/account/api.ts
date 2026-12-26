@@ -1,0 +1,98 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { api, http } from '@/lib/http';
+
+export type SignInMethod = 'password' | 'oidc' | 'saml' | 'demo';
+
+export interface Session {
+  id: number;
+  method: SignInMethod;
+  /** "Chrome, Windows", or null when the program did not say. */
+  device: string | null;
+  ipAddress: string | null;
+  createdAt: string;
+  lastUsedAt: string;
+  current: boolean;
+}
+
+export interface SignIn {
+  id: number;
+  method: SignInMethod;
+  outcome: 'ok' | 'wrong_password' | 'too_many';
+  device: string | null;
+  ipAddress: string | null;
+  createdAt: string;
+  /** Only in the list of the whole team. */
+  user?: { ulid: string; name: string; email: string };
+}
+
+export interface Account {
+  hasPassword: boolean;
+  /** False when there is one, but not in a session that came through an organization's provider. */
+  canChangePassword: boolean;
+}
+
+export interface SignInPage {
+  items: SignIn[];
+  page: number;
+  pages: number;
+}
+
+const accountKeys = {
+  account: ['account'] as const,
+  sessions: (of: string | null) => ['account', 'sessions', of] as const,
+  signIns: (path: string, page: number) => ['account', 'sign-ins', path, page] as const,
+};
+
+/** `of` is a member of the organization, or null for the person who asks. */
+function sessionsPath(of: string | null) {
+  return of === null ? '/api/v1/me/sessions' : `/api/v1/organizations/members/${of}/sessions`;
+}
+
+export function useAccount() {
+  return useQuery({
+    queryKey: accountKeys.account,
+    queryFn: () => api.get<Account>('/api/v1/me/account'),
+  });
+}
+
+export function useChangePassword() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: { currentPassword: string; password: string }) =>
+      api.put<null>('/api/v1/me/password', payload),
+    onSuccess: () => client.invalidateQueries({ queryKey: accountKeys.account }),
+  });
+}
+
+export function useSessions(of: string | null, enabled = true) {
+  return useQuery({
+    queryKey: accountKeys.sessions(of),
+    queryFn: () => api.get<Session[]>(sessionsPath(of)),
+    enabled,
+  });
+}
+
+/** Ends one session, or without an id all of them (for oneself, all the others). */
+export function useEndSessions(of: string | null) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id?: number) =>
+      api.delete<null>(id === undefined ? sessionsPath(of) : `${sessionsPath(of)}/${id}`),
+    onSettled: () => client.invalidateQueries({ queryKey: accountKeys.sessions(of) }),
+  });
+}
+
+export function useSignIns(team: boolean, page: number, refused: boolean) {
+  const path = team
+    ? `/api/v1/organizations/current/sign-ins${refused ? '?outcome=refused&' : '?'}`
+    : '/api/v1/me/sign-ins?';
+  return useQuery({
+    queryKey: accountKeys.signIns(path, page),
+    queryFn: async (): Promise<SignInPage> => {
+      const { data, meta } = await http<SignIn[]>(`${path}page=${page}`);
+      const { total = 0, perPage = 20 } = (meta ?? {}) as { total?: number; perPage?: number };
+      return { items: data, page, pages: Math.max(1, Math.ceil(total / perPage)) };
+    },
+    placeholderData: (previous) => previous,
+  });
+}

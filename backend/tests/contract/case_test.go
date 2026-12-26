@@ -155,10 +155,11 @@ var (
 	example = regexp.MustCompile(`(?:[^"]*/(?:demo/business|samples)/)?(?:org_[0-9a-z]{26}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\.sqlite"`)
 	hashed  = regexp.MustCompile(`"(definition_hash|specHash|spec_hash|contentHash|content_hash)":"\w+"`)
 	// News: whether to show the button.
-	discard  = regexp.MustCompile(`"canDiscard":\w+,`)
-	noSchema = regexp.MustCompile(`,?\\?"schema\\?":null`)
-	printed  = regexp.MustCompile(`"fingerprint":"[0-9a-f]+"`) // of the contents, not of when they changed
-	limited  = regexp.MustCompile(`\\nLIMIT (\d+)"`)
+	passwords = regexp.MustCompile(`"passwordMin":\d+,"passwordReset":\w+,`)
+	discard   = regexp.MustCompile(`"canDiscard":\w+,`)
+	noSchema  = regexp.MustCompile(`,?\\?"schema\\?":null`)
+	printed   = regexp.MustCompile(`"fingerprint":"[0-9a-f]+"`) // of the contents, not of when they changed
+	limited   = regexp.MustCompile(`\\nLIMIT (\d+)"`)
 	// PHP did not tell on which dashboard a visitor saw a card.
 	onBoard = regexp.MustCompile(`\\"dashboardId\\":\\"[^"]*\\",(\\"(?:jti|linkId)\\")`)
 	twice   = regexp.MustCompile(`LIMIT (\d+) limit (\d+)"`)
@@ -246,6 +247,9 @@ func (c *recorded) comparable(text string) string {
 		text = joins.ReplaceAllString(text, "")
 	}
 	text = discard.ReplaceAllString(text, "")
+	text = passwords.ReplaceAllString(text, "")
+	// PHP gave a password that nobody knew to who only signs in at a provider.
+	text = strings.ReplaceAll(text, `"password":""`, `"password":"<generated>"`)
 	text = explicit.ReplaceAllString(text, "")
 	text = strings.ReplaceAll(text, `\\/`, "/") // in the JSON inside of a column
 	text = empty.ReplaceAllString(text, `"$1":{}`)

@@ -152,6 +152,10 @@ SQLite disabled the endpoint answers `422 uploads.disabled`.
 | `MD_FIELD_VALUES_ROWS` | `200` | distinct values returned for filter dropdowns |
 | `MD_AUTH_PER_MINUTE` | `5` | sign-in / register / invitation-accept attempts per minute per IP. This is the credential-stuffing budget — **leave it at 5 on any reachable instance**. It exists as a knob because the e2e suite signs in several times inside one minute |
 | `MD_REGISTRATION_ENABLED` | `true` | set to `false` to disable public password registration and new-workspace creation through `/auth/register`. Login, administrator invitations and configured SSO provisioning remain available. The public auth configuration drives the login/register screens; the API independently enforces the setting. |
+| `MD_SESSION_IDLE_MINUTES` | `10080` | a session that nobody uses for this long ends (7 days). A dashboard that is open and refreshes counts as use. At least 5 |
+| `MD_SESSION_MAX_HOURS` | `720` | a session ends this long after signing in, however busy it is (30 days) |
+| `MD_PASSWORD_MIN` | `8` | characters a new password needs, from 8 to 64. Passwords that already exist keep working |
+| `MD_PASSWORD_REFUSE_COMMON` | `true` | refuse new passwords that are among the first somebody would try |
 
 ### Timeouts
 
@@ -212,7 +216,7 @@ about which one produced the number on screen.
 
 ### Retention
 
-Four tables are swept on a schedule (see [Scheduled tasks](self-hosting.md#scheduled-tasks)). The
+Five tables are swept on a schedule (see [Scheduled tasks](self-hosting.md#scheduled-tasks)). The
 windows below are the only thing standing between a busy install and unbounded growth.
 
 | Env | Default | Meaning |
@@ -224,6 +228,7 @@ windows below are the only thing standing between a busy install and unbounded g
 | `MD_QUERY_RUN_RETENTION_DAYS` | `90` | `query_runs` (the per-execution audit log behind the query history and the performance panel) older than this are deleted by `mad-dash:prune-query-runs` |
 | `MD_QUERY_RUN_MAX_STATS_DAYS` | `90` | longest window Settings › Performance may aggregate over |
 | `MD_MCP_LOG_RETENTION_DAYS` | `90` | what each agent token called (`mcp_access_logs`) longer ago than this is deleted by `mad-dash:prune-agent-calls` |
+| `MD_SIGN_IN_RETENTION_DAYS` | `90` | sign-ins and refused attempts (`sign_ins`) older than this are deleted by `mad-dash:prune-sign-ins`, with the sessions and password links that ended |
 | `MD_TRASH_RETENTION_DAYS` | `30` | how long a deleted object stays restorable in the trash before `mad-dash:prune-trash` destroys it. The studio reads this value from the API, so the countdown in the trash always matches the server |
 
 **Query history and SQL.** `query_runs` stores the statement that was executed, and

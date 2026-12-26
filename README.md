@@ -447,6 +447,7 @@ mad-dash/
 | [dashboard-filters](docs/dashboard-filters.md) | field/SQL parameter bindings, defaults, published versions and external filter scope |
 | [accessibility](docs/accessibility.md) | keyboard navigation, default contrast checks, audit coverage and outstanding findings |
 | [session-isolation](docs/session-isolation.md) | separate browser sessions, draft/cache cleanup and late-response handling |
+| [accounts](docs/accounts.md) | sessions, passwords, wrong attempts and the sign-in history |
 | [operational-monitoring](docs/operational-monitoring.md) | explicitly authorized partner portfolio, recorded health signals and customer switching per tab |
 | [embedding](docs/embedding.md) | iframe embeds, scoped JWTs, locked params, the embedded assistant |
 | [assistant](docs/assistant.md) | the Studio assistant: BYOK keys, its tools, its limits |

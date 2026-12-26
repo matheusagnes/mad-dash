@@ -23,6 +23,7 @@ import (
 	"app/models"
 	"app/oidc"
 	"app/services"
+	"app/signins"
 	"app/tenant"
 	"app/tokens"
 )
@@ -56,7 +57,10 @@ func Options(r *web.Request) *web.Response {
 		Label               string       `json:"label"`
 		RegistrationEnabled bool         `json:"registrationEnabled"`
 		SAML                []samlOption `json:"saml"`
-	}{services.From(r).OIDC.Enabled(), settings.OIDCLabel, settings.RegistrationEnabled, saml})
+		// PasswordReset is false when there is no email to send the link in.
+		PasswordReset bool `json:"passwordReset"`
+		PasswordMin   int  `json:"passwordMin"`
+	}{services.From(r).OIDC.Enabled(), settings.OIDCLabel, settings.RegistrationEnabled, saml, settings.SendsEmail, settings.Passwords.Min})
 }
 
 const handshakeCookie = "md_oidc"
@@ -129,7 +133,7 @@ func Callback(r *web.Request) *web.Response {
 			return "", err
 		}
 
-		return tokens.Issue(ctx, user, "studio")
+		return signins.Start(r.WithContext(ctx), user, models.ByOIDC, nil)
 	})
 	if err != nil {
 		return failed(r, err).WithCookie(forget)
@@ -161,9 +165,7 @@ func account(ctx context.Context, identity oidc.Identity) (*models.User, error) 
 
 	// Signing up does not check the address, so somebody else could have made the account
 	// and be waiting for its owner. From here on it only opens for who has the address.
-	if err := user.SetNoPassword(ctx); err != nil {
-		return nil, err
-	}
+	user.Password = ""
 	if err := tokens.RevokeAll(ctx, user.ID); err != nil {
 		return nil, err
 	}
@@ -182,9 +184,6 @@ func open(ctx context.Context, identity oidc.Identity) (*models.User, error) {
 	workspace := owner + "'s workspace"
 	if strings.HasPrefix(identity.Locale, "pt") {
 		user.Locale, workspace = "pt-BR", "Espaço de "+owner
-	}
-	if err := user.SetNoPassword(ctx); err != nil {
-		return nil, err
 	}
 	invitation, err := invitations.Pending(ctx, identity.Email)
 	if err != nil {

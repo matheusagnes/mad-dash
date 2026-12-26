@@ -90,6 +90,8 @@ interface SessionState {
   user: SessionUser | null;
   token: string | null;
   organizationUlid: string | null;
+  /** The server ended it, so the sign-in page has something to explain. */
+  ended: boolean;
   chooseOrganization: (ulid: string) => Promise<void>;
   setSession: (user: SessionUser, token: string, phase?: 'authed' | 'resolving') => void;
   clearSession: () => void;
@@ -124,6 +126,7 @@ export const useSessionStore = create<SessionState>()((set, get) => ({
   user: null,
   token: readStoredToken(),
   organizationUlid: readOrganization(),
+  ended: false,
 
   chooseOrganization: async (ulid) => {
     const revision = sessionRevision();
@@ -156,7 +159,7 @@ export const useSessionStore = create<SessionState>()((set, get) => ({
       /* Memory-only session. */
     }
     const sessionId = forgetSession();
-    set({ user, token, sessionId, phase, organizationUlid: null });
+    set({ user, token, sessionId, phase, organizationUlid: null, ended: false });
   },
 
   clearSession: () => {
@@ -223,7 +226,9 @@ setOrganizationGetter(() => useSessionStore.getState().organizationUlid);
 // flips the boot gate to `unauthed` and the router redirects to /login.
 onAuthError(() => {
   const store = useSessionStore.getState();
-  if (store.phase !== 'unauthed') store.clearSession();
+  if (store.phase === 'unauthed') return;
+  store.clearSession();
+  useSessionStore.setState({ ended: true });
 });
 
 export function enteredDemo(): boolean {

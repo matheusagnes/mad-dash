@@ -5,7 +5,11 @@
  * The owner row is read-only on purpose — the backend refuses both operations
  * on it (403), so offering the controls would only produce a toast.
  */
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { MemberSessionsDialog } from '@/features/account/MemberSessionsDialog';
+import { useSessionStore } from '@/features/auth/session-store';
+import { useCurrentRole } from '@/features/organizations/queries';
 import { ApiError } from '@/lib/http';
 import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
@@ -23,6 +27,9 @@ export function MembersPanel() {
   const roleMutation = useUpdateMemberRole();
   const removeMutation = useRemoveMember();
   const monitoring = useUpdateMonitoring();
+  const { role } = useCurrentRole();
+  const me = useSessionStore((state) => state.user?.ulid);
+  const [sessionsOf, setSessionsOf] = useState<OrganizationMember | null>(null);
 
   const onError = (failure: unknown) =>
     toast.error(
@@ -79,6 +86,17 @@ export function MembersPanel() {
                 {t('operations:grantLabel')}
               </label>
 
+              {member.ulid !== me && (member.role !== 'owner' || role === 'owner') && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  aria-label={t('account:sessions.manageNamed', { name: member.name })}
+                  onClick={() => setSessionsOf(member)}
+                >
+                  {t('account:sessions.manage')}
+                </Button>
+              )}
+
               {member.role === 'owner' ? (
                 <span className="text-sm text-muted-foreground">
                   {t('settings.members.roles.owner')}
@@ -118,6 +136,7 @@ export function MembersPanel() {
           ))}
         </ul>
       )}
+      <MemberSessionsDialog member={sessionsOf} onClose={() => setSessionsOf(null)} />
     </section>
   );
 }

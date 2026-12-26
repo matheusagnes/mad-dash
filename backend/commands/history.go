@@ -9,7 +9,9 @@ import (
 	"go.laravel.com/date"
 
 	"app/history"
+	"app/passwords"
 	"app/services"
+	"app/tokens"
 )
 
 // PruneQueryRuns forgets the old queries.
@@ -46,6 +48,27 @@ func (p *PruneAgentCalls) Flags(flags *flag.FlagSet) { p.flags(flags, "MD_MCP_LO
 
 func (p *PruneAgentCalls) Run(ctx context.Context, c *console.Console) error {
 	return p.run(ctx, c, services.From(ctx).Settings.CallsAge, history.Calls)
+}
+
+// PruneSignIns forgets who signed in long ago, and the sessions and links that are over.
+type PruneSignIns struct{ prune }
+
+func (*PruneSignIns) Name() string { return "mad-dash:prune-sign-ins" }
+func (*PruneSignIns) Description() string {
+	return "Forget old sign-ins, and the sessions that are over"
+}
+
+func (p *PruneSignIns) Flags(flags *flag.FlagSet) { p.flags(flags, "MD_SIGN_IN_RETENTION_DAYS") }
+
+func (p *PruneSignIns) Run(ctx context.Context, c *console.Console) error {
+	if err := p.run(ctx, c, services.From(ctx).Settings.SignInAge, history.SignIns); err != nil || p.dry {
+		return err
+	}
+	if err := passwords.PruneLinks(ctx); err != nil {
+		return err
+	}
+
+	return tokens.Prune(ctx)
 }
 
 // prune is what the commands that forget have in common.

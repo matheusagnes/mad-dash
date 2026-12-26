@@ -20,8 +20,8 @@ import (
 	"app/models"
 	"app/saml"
 	"app/services"
+	"app/signins"
 	"app/tenant"
-	"app/tokens"
 )
 
 // Metadata is what the administrator of the provider uploads there.
@@ -160,18 +160,18 @@ func started(r *web.Request, connection *models.SsoConnection, relayState string
 	}
 }
 
-func enter(ctx context.Context, connection *models.SsoConnection, response string, answers saml.Answers) (string, error) {
-	trust, err := connection.Trust(ctx, services.From(ctx).Settings.URL)
+func enter(r *web.Request, connection *models.SsoConnection, response string, answers saml.Answers) (string, error) {
+	trust, err := connection.Trust(r, services.From(r).Settings.URL)
 	if err != nil {
 		return "", err
 	}
-	now := date.Now(ctx)
+	now := date.Now(r)
 	said, err := trust.Read(response, answers, now)
 	if err != nil {
 		return "", err
 	}
 	// Remembered for as long as it would be accepted.
-	first, err := cache.Add(ctx, "md-dash:saml:"+connection.ULID+":"+said.ID, true, said.Until.Sub(now)+time.Second)
+	first, err := cache.Add(r, "md-dash:saml:"+connection.ULID+":"+said.ID, true, said.Until.Sub(now)+time.Second)
 	if err != nil {
 		return "", err
 	}
@@ -184,7 +184,7 @@ func enter(ctx context.Context, connection *models.SsoConnection, response strin
 		return "", errors.New("the assertion has no email address")
 	}
 
-	ctx = tenant.WithOrganization(ctx, connection.Organization)
+	ctx := tenant.WithOrganization(r, connection.Organization)
 
 	return directory.Change(ctx, func(ctx context.Context) (string, error) {
 		user, err := directory.SignIn(ctx, connection, person, said.Values(attributes.Groups))
@@ -197,7 +197,7 @@ func enter(ctx context.Context, connection *models.SsoConnection, response strin
 
 		// This provider answers for one organization. If the person is in others too, their
 		// session here does not open those.
-		return tokens.IssueIn(ctx, user, "studio", connection.OrganizationID)
+		return signins.Start(r.WithContext(ctx), user, models.BySAML, &connection.OrganizationID)
 	})
 }
 

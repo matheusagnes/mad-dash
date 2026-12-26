@@ -34,6 +34,10 @@ type Settings struct {
 
 	RegistrationEnabled bool // MD_REGISTRATION_ENABLED
 	AuthPerMinute       int  // MD_AUTH_PER_MINUTE
+	Sessions            SessionSettings
+	Passwords           PasswordSettings
+	SignInAge           time.Duration // MD_SIGN_IN_RETENTION_DAYS, until a sign-in is forgotten
+	SendsEmail          bool          // MAIL_MAILER, unless it only writes them in the log
 
 	Demo                bool          // MD_DEMO_MODE
 	DemoLasts           time.Duration // MD_DEMO_MINUTES, from 5 to 120
@@ -96,6 +100,18 @@ type Settings struct {
 	Insight  InsightSettings
 
 	AI AISettings
+}
+
+// SessionSettings say when a session ends by itself.
+type SessionSettings struct {
+	Idle time.Duration // MD_SESSION_IDLE_MINUTES, without any request
+	Age  time.Duration // MD_SESSION_MAX_HOURS, since the person signed in
+}
+
+// PasswordSettings are what a new password has to be.
+type PasswordSettings struct {
+	Min          int  // MD_PASSWORD_MIN, in characters
+	RefuseCommon bool // MD_PASSWORD_REFUSE_COMMON
 }
 
 // AISettings are about the language models, which people use with keys of their own.
@@ -195,6 +211,18 @@ func settings(env *config.Env) Settings {
 
 		RegistrationEnabled: env.Bool("MD_REGISTRATION_ENABLED", true),
 		AuthPerMinute:       env.Int("MD_AUTH_PER_MINUTE", 5),
+		Sessions: SessionSettings{
+			// The last use is written down once a minute, so less than a few would end the
+			// sessions of people who are working.
+			Idle: time.Duration(max(5, env.Int("MD_SESSION_IDLE_MINUTES", 7*24*60))) * time.Minute,
+			Age:  time.Duration(max(1, env.Int("MD_SESSION_MAX_HOURS", 30*24))) * time.Hour,
+		},
+		Passwords: PasswordSettings{
+			Min:          within(env.Int("MD_PASSWORD_MIN", 8), 8, 64),
+			RefuseCommon: env.Bool("MD_PASSWORD_REFUSE_COMMON", true),
+		},
+		SignInAge:  days(env, "MD_SIGN_IN_RETENTION_DAYS", 90),
+		SendsEmail: env.String("MAIL_MAILER", "log") != "log",
 
 		Demo:                env.Bool("MD_DEMO_MODE", false),
 		DemoLasts:           time.Duration(within(env.Int("MD_DEMO_MINUTES", 30), 5, 120)) * time.Minute,

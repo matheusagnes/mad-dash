@@ -3,6 +3,8 @@ import { Navigate, NavLink, useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Settings } from 'lucide-react';
 import { useCurrentRole } from '@/features/organizations/queries';
+import { AccountPanels } from '@/features/account/AccountPanels';
+import { SignInsPanel } from '@/features/account/SignInsPanel';
 import { McpPanel } from '@/features/mcp/components/McpPanel';
 import { ChannelsPanel } from '@/features/notifications/components/ChannelsPanel';
 import { GroupsPanel } from '@/features/access/components/GroupsPanel';
@@ -32,7 +34,9 @@ const SsoPanel = lazy(() =>
 );
 
 const SECTIONS = [
+  { id: 'account', admin: false },
   { id: 'team', admin: true },
+  { id: 'security', admin: true },
   { id: 'data-access', admin: true },
   { id: 'workspace', admin: false },
   { id: 'delivery', admin: false },
@@ -93,6 +97,8 @@ export function SettingsPage() {
         <section aria-label={t(`sections.${current.id}`)} className="flex flex-col gap-8">
           <h2 className="text-lg font-semibold">{t(`sections.${current.id}`)}</h2>
           <Suspense fallback={<Skeleton className="h-48 w-full" />}>
+            {current.id === 'account' && <AccountPanels />}
+            {current.id === 'security' && <SignInsPanel team />}
             {current.id === 'team' && (
               <>
                 <MembersPanel />
