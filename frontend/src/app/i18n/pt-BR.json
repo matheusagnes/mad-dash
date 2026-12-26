@@ -8490,6 +8490,15 @@
       "source_change_unsupported": "A cópia já lê outra conexão. Apague a cópia para começar de novo.",
       "read_only": "Você só pode ver a cópia deste cliente.",
       "other": "Alguma parte do modelo não serve para a conexão deste cliente."
+    },
+    "ready": {
+      "title": "Prontos para usar",
+      "hint": "Painéis feitos para cada serviço. Conecte a conta e o painel aparece com os números dela, no espaço do cliente dono da fonte.",
+      "search": "Buscar serviço",
+      "connect": "Conectar uma conta",
+      "more_one": "mais {{count}} conta",
+      "more_other": "mais {{count}} contas",
+      "nothing": "Nenhum serviço com este nome."
     }
   }
 }

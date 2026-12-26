@@ -12,6 +12,7 @@ import (
 	"app/engine/connector"
 	"app/input"
 	"app/models"
+	"app/ready"
 )
 
 type offered struct {
@@ -23,7 +24,9 @@ type offered struct {
 	// App is what has to be registered at the service, or null for a service with a key.
 	App *string `json:"app"`
 	// Ready is whether somebody can connect now.
-	Ready   bool              `json:"ready"`
+	Ready bool `json:"ready"`
+	// Board is whether there is a dashboard to make for its accounts.
+	Board   bool              `json:"board"`
 	Fields  []connector.Field `json:"fields"`
 	Options []connector.Field `json:"options"`
 	// Explores is whether the person says what the tables are.
@@ -37,7 +40,7 @@ func Index(r *web.Request) *web.Response {
 	for i, service := range connector.All {
 		spec := service.Spec()
 		one := offered{
-			Name: spec.Name, Title: spec.Title, Category: spec.Category, Docs: spec.Docs, Ready: true, Fields: fields(spec.Auth.Fields), Options: fields(spec.Options),
+			Name: spec.Name, Title: spec.Title, Category: spec.Category, Docs: spec.Docs, Ready: true, Board: ready.Has(spec.Name), Fields: fields(spec.Auth.Fields), Options: fields(spec.Options),
 			Rhythms: slices.DeleteFunc(slices.Clone(connectors.Rhythms), func(hours int) bool { return hours < spec.Hours }),
 		}
 		_, one.Explores = service.(connector.Explorer)

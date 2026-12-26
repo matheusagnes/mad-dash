@@ -8490,6 +8490,15 @@
       "source_change_unsupported": "The copy reads another connection already. Delete the copy to start again.",
       "read_only": "You may only see the copy of this customer.",
       "other": "Some part of the template does not fit the connection of this customer."
+    },
+    "ready": {
+      "title": "Ready to use",
+      "hint": "Dashboards made for each service. Connect the account, and the dashboard has its numbers, in the place of the customer that the connection is of.",
+      "search": "Find a service",
+      "connect": "Connect an account",
+      "more_one": "{{count}} more account",
+      "more_other": "{{count}} more accounts",
+      "nothing": "No service has this name."
     }
   }
 }
