@@ -5081,7 +5081,8 @@
       "query": "Query",
       "materialize": "Materialization",
       "publish": "Publish",
-      "rollback": "Rollback"
+      "rollback": "Rollback",
+      "warm": "Cache warming"
     },
     "hints": {
       "unknown_column": "Unknown column",
@@ -5894,15 +5895,15 @@
         },
         "private_networks_blocked": {
           "title": "Connections cannot reach the network of the server",
-          "help": "Who runs the server turns it on with MD_BLOCK_PRIVATE_NETWORKS, when the databases are outside."
+          "help": "Only who runs the server turns it on, with the MD_BLOCK_PRIVATE_NETWORKS variable. It is for when the databases are outside of its network."
         },
         "registration_closed": {
           "title": "Nobody signs up alone",
-          "help": "Anybody who reaches the address may make an account. Who runs the server closes it."
+          "help": "Anybody who reaches the address may make an account. Only who runs the server closes it, with the MD_REGISTRATION_ENABLED variable."
         },
         "encrypted_address": {
           "title": "The address uses HTTPS",
-          "help": "Passwords and numbers can be read on the way. Who runs the server puts it behind HTTPS."
+          "help": "Passwords and numbers can be read on the way. Only who runs the server puts HTTPS in front of it, and the address in APP_URL."
         }
       }
     }

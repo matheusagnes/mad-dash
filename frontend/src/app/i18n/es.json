@@ -5081,7 +5081,8 @@
       "query": "Consulta",
       "materialize": "Materialización",
       "publish": "Publicación",
-      "rollback": "Rollback"
+      "rollback": "Rollback",
+      "warm": "Preparación de la caché"
     },
     "hints": {
       "unknown_column": "Columna desconocida",
@@ -5894,15 +5895,15 @@
         },
         "private_networks_blocked": {
           "title": "Las conexiones no llegan a la red del servidor",
-          "help": "Quien administra el servidor lo activa con MD_BLOCK_PRIVATE_NETWORKS, si las bases están fuera."
+          "help": "Solo quien administra el servidor lo activa, con la variable MD_BLOCK_PRIVATE_NETWORKS. Sirve cuando las bases están fuera de su red."
         },
         "registration_closed": {
           "title": "Nadie se registra por su cuenta",
-          "help": "Cualquiera que llegue a la dirección puede crear una cuenta. Quien administra el servidor lo cierra."
+          "help": "Cualquiera que llegue a la dirección puede crear una cuenta. Solo quien administra el servidor lo cierra, con la variable MD_REGISTRATION_ENABLED."
         },
         "encrypted_address": {
           "title": "La dirección usa HTTPS",
-          "help": "Las contraseñas y los números se pueden leer en el camino. Quien administra el servidor lo pone detrás de HTTPS."
+          "help": "Las contraseñas y los números se pueden leer en el camino. Solo quien administra el servidor pone HTTPS delante, y la dirección en APP_URL."
         }
       }
     }

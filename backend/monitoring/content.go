@@ -154,6 +154,9 @@ func (c *Content) place(ctx context.Context, board *models.Dashboard, read func(
 	}
 }
 
+// alone are the queries that the server makes by itself: nobody looks at them.
+var alone = []string{"materialize", "rollup", "warm"}
+
 // Unused is what nobody has looked at since a moment, and that nothing else needs. What is
 // newer than it did not have its chance yet.
 func (c *Content) Unused(ctx context.Context, since time.Time) ([]Finding, error) {
@@ -170,6 +173,12 @@ func (c *Content) Unused(ctx context.Context, since time.Time) ([]Finding, error
 	for _, view := range views {
 		seen[view.SubjectID] = view.Latest
 	}
+	// A program reads its cards, or asks for it in a file, and never opens it.
+	read, err := db.Table("query_runs").WhereEq("organization_id", tenant.Organization(ctx).ID).WhereNotNull("dashboard_id").
+		Where("created_at", ">=", since).WhereNotIn("source", alone).Distinct().Pluck[int64](ctx, "dashboard_id")
+	if err != nil {
+		return nil, err
+	}
 	// Somebody receives them, without opening them.
 	sent, err := tenant.Query[models.DashboardSubscription](ctx).WhereEq("enabled", true).Pluck[int64](ctx, "dashboard_id")
 	if err != nil {
@@ -184,7 +193,7 @@ func (c *Content) Unused(ctx context.Context, since time.Time) ([]Finding, error
 	for i := range c.boards {
 		board := &c.boards[i]
 		latest, ever := seen[board.ID]
-		if used[board.ID] = ever && !latest.Before(since) || slices.Contains(sent, board.ID); used[board.ID] || !board.CreatedAt.Before(since) {
+		if used[board.ID] = ever && !latest.Before(since) || slices.Contains(sent, board.ID) || slices.Contains(read, board.ID); used[board.ID] || !board.CreatedAt.Before(since) {
 			continue
 		}
 		one := finding(models.DashboardKind, board.ULID, board.Name, board.CreatedAt)
@@ -215,7 +224,7 @@ func (c *Content) Unused(ctx context.Context, since time.Time) ([]Finding, error
 	}
 
 	asked, err := db.Table("query_runs").WhereEq("organization_id", tenant.Organization(ctx).ID).WhereNotNull("dataset_id").
-		Where("created_at", ">=", since).WhereNotIn("source", []string{"materialize", "rollup"}).Distinct().Pluck[int64](ctx, "dataset_id")
+		Where("created_at", ">=", since).WhereNotIn("source", alone).Distinct().Pluck[int64](ctx, "dataset_id")
 	if err != nil {
 		return nil, err
 	}

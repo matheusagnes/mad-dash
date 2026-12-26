@@ -181,6 +181,60 @@ func TestWhatOfTheContentNeedsAHand(t *testing.T) {
 	}
 }
 
+func TestWhatIsOnlyReadFromOutsideIsUsed(t *testing.T) {
+	w := tell(t, nil)
+	board := func(name, card string) string {
+		url := arranged(t, w.client, w.ana, name, card)
+		w.client.WithToken(w.ana.Token).PostJSON(url+"/publish", nil).AssertOK()
+
+		return strings.TrimPrefix(url, dashboards+"/")
+	}
+	card := func() string { return drawn(t, w.client, w.ana, w.dataset) }
+	byLink, byEmbed, byKey, warmed, alone, never := board("Link", card()), board("Embed", card()), card(), board("Warmed", card()), card(), card()
+	onlyCards := board("Read by a program", byKey)
+	w.client.Travel(100 * 24 * time.Hour)
+	w.ana.Token = another(t, w.client, &w.ana.User, nil) // the other one ended
+	owner := w.client.WithToken(w.ana.Token)
+
+	link := linked(t, owner.PostJSON(dashboards+"/"+byLink+"/public-link", nil))
+	w.client.Get(public + link.Token).AssertOK()
+	token, _ := issued(t, w.client, w.ana, byEmbed, map[string]any{})
+	w.client.WithToken(token).Get(embed + "/dashboards/" + byEmbed).AssertOK()
+	key := keyOf(t, w.client, w.ana, "Portal", models.Viewer, nil)
+	w.client.WithToken(key.Key).Get(rendered(byKey, dashboards+"/"+onlyCards)).AssertOK()
+	w.client.WithToken(key.Key).Get(widgets + "/" + alone + "/render").AssertOK()
+	owner.PostJSON("/api/v1/cache/dashboards/"+warmed+"/warm", nil).AssertStatus(http.StatusAccepted)
+
+	found := map[string]bool{}
+	for _, one := range w.findings("unused") {
+		found[one.ULID] = true
+	}
+	for name, ulid := range map[string]string{"a link": byLink, "an embed": byEmbed, "a program": onlyCards, "a program, by itself": alone} {
+		if found[ulid] {
+			t.Errorf("what is read by %s is said to be unused", name)
+		}
+	}
+	if !found[warmed] || !found[never] {
+		t.Error("what only the server reads is said to be used")
+	}
+}
+
+func TestSearchingInSQLFindsNothingOfAClosedConnection(t *testing.T) {
+	w := tell(t, nil)
+	w.make(map[string]any{
+		"name": "Typed", "kind": "sql", "dataSourceUlid": w.source.ULID,
+		"spec": map[string]any{"sql": "SELECT region FROM orders WHERE total > 7", "display": map[string]any{"type": "table"}},
+	})
+	owner, eva := w.client.WithToken(w.ana.Token), w.client.WithToken(w.eva.Token)
+	const query = "/api/v1/search?in=sql&limit=50&q=total"
+	contains(t, eva.Get(query).AssertOK().Body, `"Typed"`)
+	owner.PutJSON("/api/v1/datasources/"+w.source.ULID+"/access", map[string]any{"restricted": true, "userIds": []string{}}).AssertOK()
+	if body := eva.Get(query).AssertOK().Body; strings.Contains(body, `"ulid"`) {
+		t.Errorf("Eva finds %s", body)
+	}
+	contains(t, owner.Get(query).AssertOK().Body, `"Typed"`)
+}
+
 func TestEveryAlertAndReportWithItsOwner(t *testing.T) {
 	w := tell(t, nil)
 	owner := w.client.WithToken(w.ana.Token)

@@ -54,7 +54,12 @@ type asked struct {
 	most     int // of each kind
 }
 
-var types = []string{"dashboards", "widgets", "datasets", "datasources", "collections"}
+var (
+	types = []string{"dashboards", "widgets", "datasets", "datasources", "collections"}
+	// verifiable are the ones that somebody vouches for, and written the ones with SQL.
+	verifiable = []string{"dashboards", "datasets"}
+	written    = []string{"widgets", "datasets"}
+)
 
 func read(r *web.Request) (*asked, error) {
 	data, err := input.Read(r)
@@ -132,12 +137,14 @@ func isDay(text string) bool {
 }
 
 func (a *asked) wants(kind string) bool {
-	if a.types != nil && !slices.Contains(a.types, kind) {
+	switch {
+	case a.types != nil && !slices.Contains(a.types, kind):
+		return false
+	case a.verified && !slices.Contains(verifiable, kind):
 		return false
 	}
 
-	// Only these can be verified, and only these have SQL.
-	return (!a.verified || kind == "dashboards" || kind == "datasets") && (!a.inSQL || kind == "widgets" || kind == "datasets")
+	return !a.inSQL || slices.Contains(written, kind)
 }
 
 // Index looks in what the member may know of. Nothing in an answer tells that there is more.
@@ -170,7 +177,7 @@ func Index(r *web.Request) *web.Response {
 
 // matching is the content with the text in one of the columns, in alphabetical order. The
 // verified comes before: of four dashboards called Sales, it is the one to open.
-func matching[M any](ctx context.Context, may *permissions.Permissions, a *asked, verifiable bool, columns ...string) ([]M, error) {
+func matching[M any](ctx context.Context, may *permissions.Permissions, a *asked, vouched bool, columns ...string) ([]M, error) {
 	query := content.Query[M](ctx, may)
 	if a.term != "" && !a.inSQL {
 		query = query.WhereGroup(func(q *model.Builder[M]) *model.Builder[M] {
@@ -193,7 +200,7 @@ func matching[M any](ctx context.Context, may *permissions.Permissions, a *asked
 	if a.verified {
 		query = query.WhereNotNull("verified_at").WhereNull("verification_revoked_at")
 	}
-	if verifiable {
+	if vouched {
 		query = query.OrderByRaw("CASE WHEN verified_at IS NOT NULL AND verification_revoked_at IS NULL THEN 0 ELSE 1 END")
 	}
 	query = query.OrderBy("name").OrderBy("id")

@@ -5081,7 +5081,8 @@
       "query": "Consulta",
       "materialize": "Materialização",
       "publish": "Publicação",
-      "rollback": "Rollback"
+      "rollback": "Rollback",
+      "warm": "Preparo do cache"
     },
     "hints": {
       "unknown_column": "Coluna desconhecida",
@@ -5894,15 +5895,15 @@
         },
         "private_networks_blocked": {
           "title": "As conexões não alcançam a rede do servidor",
-          "help": "Quem cuida do servidor liga com MD_BLOCK_PRIVATE_NETWORKS, quando os bancos ficam fora."
+          "help": "Só quem cuida do servidor liga, com a variável MD_BLOCK_PRIVATE_NETWORKS. Serve quando os bancos ficam fora da rede dele."
         },
         "registration_closed": {
           "title": "Ninguém se cadastra sozinho",
-          "help": "Qualquer um que chegue ao endereço pode criar uma conta. Quem cuida do servidor fecha."
+          "help": "Qualquer um que chegue ao endereço pode criar uma conta. Só quem cuida do servidor fecha, com a variável MD_REGISTRATION_ENABLED."
         },
         "encrypted_address": {
           "title": "O endereço usa HTTPS",
-          "help": "Senhas e números podem ser lidos no caminho. Quem cuida do servidor coloca atrás de HTTPS."
+          "help": "Senhas e números podem ser lidos no caminho. Só quem cuida do servidor põe HTTPS na frente, e o endereço em APP_URL."
         }
       }
     }
