@@ -993,6 +993,9 @@ func TestNoPDFGivesWhatARuleHides(t *testing.T) {
 	// A file is of what its owner could read when it was made.
 	card, _ := pages(&m.eva, "the card", "/api/v1/widgets/"+m.cards["open"]+"/exports", pdf)
 	board, _ := pages(&m.eva, "the dashboard", m.board+"/exports", inPortuguese)
+	if card == "" || board == "" {
+		t.Fatalf("Eva has no file of the card (%q) or of the dashboard (%q)", card, board)
+	}
 	if _, err := db.Table("data_source_row_grants").WhereEq("user_id", m.eva.User.ID).Delete(m.client.Context()); err != nil {
 		t.Fatal(err)
 	}
