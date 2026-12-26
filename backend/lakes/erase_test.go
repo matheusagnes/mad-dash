@@ -135,6 +135,9 @@ func TestErasingThatFailsIsAskedAgain(t *testing.T) {
 	}
 	s.has("customer", "<nil> Bia")
 	s.as(s.ana).PostJSON(erasures+"/"+failed.ULID+"/again", nil).AssertStatus(http.StatusConflict)
+	if count, err := model.Query[models.AuditEvent]().WhereEq("action", models.LakePersonGone).Count(s.client.Context()); err != nil || count != 2 {
+		t.Errorf("the trail has %d orders, %v", count, err)
+	}
 }
 
 func TestWhoMayEraseAPerson(t *testing.T) {

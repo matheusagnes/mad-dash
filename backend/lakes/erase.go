@@ -233,15 +233,18 @@ func Erase(ctx context.Context, values []string, chosen []Chosen) (*models.LakeE
 		return nil, err
 	}
 	erasure := &models.LakeErasure{RequestedBy: tenant.Author(ctx), Status: models.LakeErasing, Signs: db.NewJSON(signs), Sealed: &sealed}
-	details := audit.Details{"columns": len(signs)}
-	err = audit.Change(ctx, models.LakePersonGone, audit.OfOrganization(ctx), details, func(ctx context.Context) error {
-		return tenant.Create(ctx, erasure)
-	})
-	if err != nil {
-		return nil, err
+
+	return erasure, ordered(ctx, erasure, func(ctx context.Context) error { return tenant.Create(ctx, erasure) })
+}
+
+// ordered starts it, and leaves in the trail who asked.
+func ordered(ctx context.Context, erasure *models.LakeErasure, save func(context.Context) error) error {
+	details := audit.Details{"columns": len(erasure.Signs.V)}
+	if err := audit.Change(ctx, models.LakePersonGone, audit.OfOrganization(ctx), details, save); err != nil {
+		return err
 	}
 
-	return erasure, erasing(ctx, erasure)
+	return erasing(ctx, erasure)
 }
 
 func erasing(ctx context.Context, erasure *models.LakeErasure) error {
@@ -260,11 +263,10 @@ func EraseAgain(ctx context.Context, ulid string) (*models.LakeErasure, error) {
 	if erasure.Status != models.LakeLeft {
 		return nil, api.Fail(http.StatusConflict, api.LakeRunning, "This person was erased, or is being erased now.")
 	}
-	if err := model.Update(ctx, &erasure, db.Values{"status": models.LakeErasing, "error": nil}); err != nil {
-		return nil, err
-	}
 
-	return &erasure, erasing(ctx, &erasure)
+	return &erasure, ordered(ctx, &erasure, func(ctx context.Context) error {
+		return model.Update(ctx, &erasure, db.Values{"status": models.LakeErasing, "error": nil})
+	})
 }
 
 // EraseOne does what Erase asked for.
