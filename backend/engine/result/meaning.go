@@ -61,6 +61,32 @@ func Meaning(name string, t Type, rows [][]any, column int) string {
 	return "quantity"
 }
 
+var (
+	day   = regexp.MustCompile(`^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])([ T]\d\d:\d\d(:\d\d(\.\d+)?)?)?$`)
+	month = regexp.MustCompile(`^\d{4}-(0[1-9]|1[0-2])$`)
+)
+
+// Dates tells whether all the texts of a column are days, or all are months, as a query makes
+// them for a database that has no dates, or to group by month.
+func Dates(rows [][]any, column int) (areDays, areMonths bool) {
+	seen := 0
+	areDays, areMonths = true, true
+	for _, row := range rows {
+		if row[column] == nil {
+			continue
+		}
+		text, ok := row[column].(string)
+		if areDays, areMonths = ok && areDays && day.MatchString(text), ok && areMonths && month.MatchString(text); !areDays && !areMonths {
+			return false, false
+		}
+		if seen++; seen == sampleSize {
+			break
+		}
+	}
+
+	return areDays && seen > 0, areMonths && seen > 0
+}
+
 const sampleSize = 200
 
 func sample(rows [][]any, column int) []float64 {

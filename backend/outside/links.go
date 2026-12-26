@@ -205,7 +205,8 @@ func EnterWithLink(ctx context.Context, token, key string) (context.Context, err
 		return nil, err
 	}
 	if !unlocked(ctx, link, key) {
-		return nil, api.Fail(http.StatusUnauthorized, api.LinkPasswordRequired, "This link has a password.")
+		return nil, api.Fail(http.StatusUnauthorized, api.LinkPasswordRequired, "This link has a password.",
+			map[string]any{"locale": tenant.Organization(ctx).Locale()}) // the page that asks for it speaks as the dashboard does
 	}
 
 	return ctx, nil

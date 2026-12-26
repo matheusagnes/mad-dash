@@ -58,6 +58,8 @@ interface PublicState {
   filterValues: FilterValues;
   fullscreenId: string | null;
   error: { code: string; message: string } | null;
+  /** The language of the organization, which a link says before it asks for its password. */
+  lockedLocale: string | null;
 
   start(apiBase: string, token: string): void;
   loadDashboard(): Promise<void>;
@@ -110,7 +112,12 @@ export const usePublicStore = create<PublicState>((set, get) => {
     const code = isApi ? e.code : 'public.unexpected';
     const message = e instanceof Error ? e.message : 'Unexpected error';
     const statuses: Record<number, PublicStatus> = { 401: 'locked', 404: 'gone' };
-    set({ status: (isApi && statuses[e.status]) || 'error', error: { code, message } });
+    const { locale } = isApi ? e.details : {};
+    set({
+      status: (isApi && statuses[e.status]) || 'error',
+      error: { code, message },
+      lockedLocale: typeof locale === 'string' ? locale : null,
+    });
   }
 
   /** What a cell asks for now. Other filters give another table, seen from its first page. */
@@ -148,6 +155,7 @@ export const usePublicStore = create<PublicState>((set, get) => {
     filterValues: {},
     fullscreenId: null,
     error: null,
+    lockedLocale: null,
 
     start(apiBase, token) {
       if (token === '') {

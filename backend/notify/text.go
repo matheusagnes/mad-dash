@@ -189,7 +189,9 @@ func (w writer) cells(row []sheet.Cell) []string {
 		case float64:
 			cells[i] = w.Number(value, cell.Format)
 		case string:
-			cells[i] = w.Date(value)
+			if cells[i] = w.Date(value); cell.Format != nil && cell.Format.Kind == "date" {
+				cells[i] = cell.Read(&w.Locale)
+			}
 		}
 	}
 

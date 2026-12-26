@@ -206,7 +206,7 @@ Precedence, deliberately different per channel:
 
 | Channel | 1st | 2nd | 3rd |
 |---|---|---|---|
-| Public link `/p/{token}` | `?lang=` on the URL | the workspace's publishing language | the visitor's browser |
+| Public link `/p/{token}` | `?lang=` on the URL | the visitor's browser, when it is in Portuguese, English or Spanish | the workspace's publishing language |
 | Embed iframe | your `host:init.locale` | the workspace's publishing language | the reader's browser |
 
 The host wins in an embed because whoever embedded the dashboard already made a

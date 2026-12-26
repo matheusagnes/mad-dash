@@ -32,12 +32,23 @@ type Column struct {
 	Format *model.Format // nil when nothing is known about it
 }
 
-// InferFormats gives one to the numbers whose name and values prove what they are, for a
-// query that has no model to say it. Amounts are in this currency, empty for unknown.
+// InferFormats gives one to the numbers whose name and values prove what they are, and to the
+// texts that are all dates, for a query that has no model to say it. Amounts are in this
+// currency, empty for unknown.
 func (d *Data) InferFormats(currency string) {
 	for i := range d.Columns {
 		column := &d.Columns[i]
 		if column.Format != nil {
+			continue
+		}
+		if column.Type == result.String {
+			switch areDays, areMonths := result.Dates(d.Rows, i); {
+			case areDays:
+				column.Format = &model.Format{Kind: "date"}
+			case areMonths:
+				column.Format = &model.Format{Kind: "date", FormatOptions: model.FormatOptions{Date: "month"}}
+			}
+
 			continue
 		}
 		field := model.Field{SemanticType: result.Meaning(column.Name, column.Type, d.Rows, i)}
@@ -219,7 +230,9 @@ func (b *builder) amount(column int) *model.Format {
 	return nil
 }
 
-func isDate(c Column) bool { return c.Type == result.Date || c.Type == result.Datetime }
+func isDate(c Column) bool {
+	return c.Type == result.Date || c.Type == result.Datetime || c.Format != nil && c.Format.Kind == "date"
+}
 
 // dated gives the dates that nobody formatted the look of their bucket.
 func dated(columns []Column) []Column {

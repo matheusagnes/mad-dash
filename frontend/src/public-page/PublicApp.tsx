@@ -67,10 +67,9 @@ export function PublicApp() {
     if (dashboard?.name) document.title = dashboard.name;
   }, [dashboard?.name]);
 
-  // …and, for the same reason, the chrome speaks the language the dashboard
-  // was PUBLISHED in rather than the one this particular visitor's browser
-  // happens to be set to. `?lang=` still wins — see i18n.ts.
-  const publishedLocale = dashboard?.locale ?? null;
+  // The language of the organization is only for who speaks none of ours: see i18n.ts.
+  const lockedLocale = usePublicStore((s) => s.lockedLocale);
+  const publishedLocale = dashboard?.locale ?? lockedLocale;
   useEffect(() => {
     applyPublishedLocale(publishedLocale);
   }, [publishedLocale]);

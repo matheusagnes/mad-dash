@@ -307,7 +307,7 @@ function table(block: TableBlock, room: Room): Piece[] {
     ? groups.flatMap((group) => [
         [
           {
-            text: `${group.label} (${group.rows.length})`,
+            text: `${group.name} (${group.rows.length})`,
             bold: true,
             span: cols.length,
             fill: '#f1f3f7',

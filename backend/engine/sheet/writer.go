@@ -54,6 +54,16 @@ func (c Cell) Said(reader *locale.Locale) string {
 	return text
 }
 
+// Read is Said with the dates in the words of the reader too, for pages and messages. A
+// spreadsheet keeps the date that it knows.
+func (c Cell) Read(reader *locale.Locale) string {
+	if text, isText := c.Value.(string); isText && c.Format != nil && c.Format.Kind == "date" {
+		return reader.Styled(text, c.Format.Date)
+	}
+
+	return c.Said(reader)
+}
+
 // said is the text of a cell for a reader, or nil for one that is a number or nothing.
 func said(cell Cell, reader *locale.Locale) (string, bool) {
 	if reader != nil {

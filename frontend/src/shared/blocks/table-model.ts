@@ -7,7 +7,10 @@ import type { BadgeItem, TableBlock, TableColumn } from './types';
 export type Row = TableBlock['rows'][number];
 
 export interface TableGroup {
+  /** The value of the rows, as the server names the totals of the group. */
   label: string;
+  /** What the reader sees. */
+  name: string;
   rows: Row[];
   /** The places of the rows in the block. */
   indices: number[];
@@ -41,11 +44,17 @@ export function tableModel(block: TableBlock, partial = false): TableModel {
   const showGrand = totals.length > 0 && block.grandTotal !== false && (!partial || !!block.sums);
   if (groupBy === undefined) return { cols, totals, groups: null, showGrand };
 
+  const by = block.columns.find((c) => c.key === groupBy);
   const groups = new Map<string, TableGroup>();
   block.rows.forEach((row, index) => {
     const v = row[groupBy];
     const label = typeof v === 'object' && v !== null ? v.label : String(v ?? '—');
-    const group = groups.get(label) ?? { label, rows: [], indices: [] };
+    const group = groups.get(label) ?? {
+      label,
+      name: (by && written(v, by)) || label,
+      rows: [],
+      indices: [],
+    };
     groups.set(label, group);
     group.rows.push(row);
     group.indices.push(index);

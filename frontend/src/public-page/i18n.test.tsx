@@ -2,12 +2,10 @@
  * Public-page locale resolution (jsdom — the module reads window.location and
  * navigator at import time).
  *
- * The precedence is the whole point: `?lang=` on a shared link wins, then the
- * WORKSPACE that published the dashboard, and only then the visitor's browser.
- * A published link is an artifact with an author — labelling a pt-BR
- * dashboard's chrome "Export PDF" for an English-locale visitor is exactly the
- * bug these cases pin. The Intl tag deliberately stays finer-grained than the
- * copy bundle.
+ * `?lang=` on a shared link wins, then the browser of the visitor, and then the
+ * organization, for who speaks none of our languages. The page that asks for the
+ * password and the dashboard after it must not speak two languages.
+ * The Intl tag deliberately stays finer-grained than the copy bundle.
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import { getBlockLocale, setBlockLocale } from '@/shared/blocks/format';
@@ -24,13 +22,12 @@ describe('public-page i18n — detectLocale', () => {
     expect(detectLocale('?lang=pt', 'en-US')).toBe('pt-BR');
   });
 
-  it('lets the publishing workspace outrank the visitor browser', () => {
-    expect(detectLocale('', 'en-US', 'pt-BR')).toBe('pt-BR');
+  it('speaks as the visitor does, and as the organization to who speaks another language', () => {
+    expect(detectLocale('', 'en-US', 'pt-BR')).toBe('en');
+    expect(detectLocale('', 'es-MX', 'pt-BR')).toBe('es');
     expect(detectLocale('', 'ja-JP', 'es')).toBe('es');
-    // …but an explicit ?lang= still wins over the workspace.
     expect(detectLocale('?lang=en', 'pt-BR', 'pt-BR')).toBe('en');
-    // …and an unset workspace hands the decision back to the browser.
-    expect(detectLocale('', 'es-MX', null)).toBe('es');
+    expect(detectLocale('', 'ja-JP', null)).toBe('en');
   });
 
   it('collapses regional tags and falls back to en', () => {
@@ -72,33 +69,28 @@ describe('public-page i18n — bundles', () => {
 describe('public-page i18n — applyPublishedLocale', () => {
   afterEach(() => setBlockLocale('pt-BR'));
 
-  it('adopts the workspace language for copy AND for numbers', async () => {
-    await publicI18n.changeLanguage('en');
-    setBlockLocale('en-US');
-
-    applyPublishedLocale('pt-BR', '');
+  it('adopts the language of the organization for copy AND for numbers', () => {
+    applyPublishedLocale('pt-BR', '', 'ja-JP');
 
     expect(publicI18n.language).toBe('pt-BR');
     expect(publicI18n.t('pub:foot.readonly')).toBe('Visualização pública somente leitura');
     expect(getBlockLocale()).toBe('pt-BR');
   });
 
-  it('leaves an explicit ?lang= alone', async () => {
-    await publicI18n.changeLanguage('en');
-    setBlockLocale('en-US');
+  it('leaves who speaks one of ours, and an explicit ?lang=, alone', () => {
+    applyPublishedLocale('pt-BR', '', 'es-MX');
+    expect(publicI18n.language).toBe('es');
+    expect(getBlockLocale()).toBe('es-MX');
 
-    applyPublishedLocale('pt-BR', '?lang=en');
-
+    applyPublishedLocale('pt-BR', '?lang=en', 'es-MX');
     expect(publicI18n.language).toBe('en');
-    expect(getBlockLocale()).toBe('en-US');
+    expect(getBlockLocale()).toBe('en');
   });
 
-  it('does nothing when the workspace never chose a language', async () => {
-    await publicI18n.changeLanguage('en');
-
-    applyPublishedLocale(null, '');
-    applyPublishedLocale('   ', '');
+  it('speaks English when nobody chose a language that we have', () => {
+    applyPublishedLocale(null, '', 'ja-JP');
 
     expect(publicI18n.language).toBe('en');
+    expect(getBlockLocale()).toBe('ja-JP');
   });
 });
