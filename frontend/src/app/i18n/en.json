@@ -7688,6 +7688,9 @@
       "theme_created": "Created a theme",
       "theme_changed": "Changed a theme",
       "theme_deleted": "Deleted a theme",
+      "outlet_created": "Began to send the rows of a card to another service",
+      "outlet_changed": "Changed how the rows of a card are sent",
+      "outlet_deleted": "Deleted the sending of the rows of a card",
       "lake_table_added": "Began to copy a table to the lake",
       "lake_table_changed": "Changed what is copied to the lake",
       "lake_table_removed": "Stopped copying a table to the lake",
@@ -7778,7 +7781,8 @@
       "server": "server",
       "domains": "domains",
       "abilities": "helps to administer",
-      "managers": "who takes care"
+      "managers": "who takes care",
+      "service": "service"
     },
     "values": {
       "viewer": "viewer",
@@ -7808,7 +7812,12 @@
       "readable": "reading of conversations",
       "limits": "limits",
       "look": "look",
-      "downloads": "downloads"
+      "downloads": "downloads",
+      "destination": "destination",
+      "runsAs": "whose access it uses",
+      "enabled": "on or paused",
+      "schedule": "schedule",
+      "customer": "customer"
     }
   },
   "brand": {

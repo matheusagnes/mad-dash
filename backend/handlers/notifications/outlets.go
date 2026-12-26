@@ -3,6 +3,7 @@ package notifications
 import (
 	"context"
 	"net/http"
+	"reflect"
 	"slices"
 
 	"go.laravel.com/db"
@@ -11,6 +12,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
+	"app/audit"
 	"app/boards"
 	"app/connectors"
 	"app/customers"
@@ -101,10 +103,7 @@ func presentOutlets(ctx context.Context, w *models.Widget, rows ...models.Widget
 			LastSentAt: api.Time(row.LastSentAt), CreatedAt: api.Time(&row.CreatedAt), UpdatedAt: api.Time(&row.UpdatedAt),
 		}
 		if connection != nil {
-			shown[i].Connector, shown[i].Service = connection.Connector, connection.Connector
-			if service := connector.Find(connection.Connector); service != nil {
-				shown[i].Service = service.Spec().Title
-			}
+			shown[i].Connector, shown[i].Service = connection.Connector, titleOf(connection)
 			if mine[connection.ID] {
 				shown[i].Connection = &through{connection.ULID, connection.Name}
 			}
@@ -118,6 +117,48 @@ func presentOutlets(ctx context.Context, w *models.Widget, rows ...models.Widget
 	}
 
 	return shown, nil
+}
+
+func titleOf(connection *models.ConnectorConnection) string {
+	if service := connector.Find(connection.Connector); service != nil {
+		return service.Spec().Title
+	}
+
+	return connection.Connector
+}
+
+// note writes in the trail what is made of an outlet. It says which service, and not where in it
+// nor with which account: whoever reads the trail may not know of them.
+func note(ctx context.Context, action models.AuditAction, w *models.Widget, row *models.WidgetOutlet, details audit.Details, change func(context.Context) error) error {
+	connection, err := tenant.Query[models.ConnectorConnection](ctx).WhereEq("id", row.ConnectorConnectionID).First(ctx)
+	if err != nil {
+		return err
+	}
+	details["service"] = titleOf(&connection)
+
+	return audit.Change(ctx, action, audit.OfWidget(w), details, change)
+}
+
+// changesOf are the parts that differ, by the names that the trail has for them.
+func changesOf(before, after *models.WidgetOutlet, startOver bool) []string {
+	changed := []string{}
+	for _, part := range []struct {
+		name    string
+		differs bool
+	}{
+		{"destination", startOver || before.ConnectorConnectionID != after.ConnectorConnectionID || before.Place.V["table"] != after.Place.V["table"]},
+		{"runsAs", !reflect.DeepEqual(before.RunAsUserID, after.RunAsUserID)},
+		{"enabled", before.Enabled != after.Enabled},
+		{"schedule", !reflect.DeepEqual(deliveries.OutletSchedule(before), deliveries.OutletSchedule(after))},
+		{"name", before.Name != after.Name},
+		{"customer", !reflect.DeepEqual(before.CustomerID, after.CustomerID)},
+	} {
+		if part.differs {
+			changed = append(changed, part.name)
+		}
+	}
+
+	return changed
 }
 
 func placed(row *models.WidgetOutlet, what string) *string {
@@ -190,11 +231,11 @@ func SendOutlet(r *web.Request) *web.Response {
 
 // DestroyOutlet stops sending. What is at the service stays there: it is of the person.
 func DestroyOutlet(r *web.Request) *web.Response {
-	row, _, err := findOutlet(r)
+	row, w, err := findOutlet(r)
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := model.Delete(r, row); err != nil {
+	if err := note(r, models.OutletDeleted, w, row, audit.Details{}, func(ctx context.Context) error { return model.Delete(ctx, row) }); err != nil {
 		return web.Fail(err)
 	}
 
@@ -222,6 +263,7 @@ func saveOutlet(r *web.Request, w *models.Widget, row *models.WidgetOutlet, pres
 		// Any editor may stop one, also with an account that is not theirs.
 		return stopOutlet(r, w, row, answer)
 	}
+	before := *row
 	if err := permissions.MustDownload(r); err != nil {
 		return web.Fail(err)
 	}
@@ -251,7 +293,11 @@ func saveOutlet(r *web.Request, w *models.Widget, row *models.WidgetOutlet, pres
 	if row.Customers.V, err = deliveries.CardIsOf(r, w); err != nil {
 		return web.Fail(err)
 	}
-	if err := saveRow(r, row, row.ID); err != nil {
+	action, details := models.OutletCreated, audit.Details{"enabled": row.Enabled}
+	if row.ID != 0 {
+		action, details["changed"] = models.OutletChanged, changesOf(&before, row, data.Bool("startOver"))
+	}
+	if err := note(r, action, w, row, details, func(ctx context.Context) error { return saveRow(ctx, row, row.ID) }); err != nil {
 		return web.Fail(err)
 	}
 	shown, err := presentOutlets(r, w, *row)
@@ -268,8 +314,12 @@ func onlyStops(data input.Data) bool {
 }
 
 func stopOutlet(ctx context.Context, w *models.Widget, row *models.WidgetOutlet, answer func(any) *web.Response) *web.Response {
-	if err := model.Update(ctx, row, db.Values{"enabled": false}); err != nil {
-		return web.Fail(err)
+	if row.Enabled {
+		details := audit.Details{"enabled": false, "changed": []string{"enabled"}}
+		stop := func(ctx context.Context) error { return model.Update(ctx, row, db.Values{"enabled": false}) }
+		if err := note(ctx, models.OutletChanged, w, row, details, stop); err != nil {
+			return web.Fail(err)
+		}
 	}
 	shown, err := presentOutlets(ctx, w, *row)
 	if err != nil {

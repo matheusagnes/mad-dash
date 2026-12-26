@@ -11,6 +11,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -260,6 +261,48 @@ func TestWhoMaySendTheRowsOfACard(t *testing.T) {
 		t.Errorf("a chart may be sent: %d", status)
 	}
 	refused(t, eva.PostJSON("/api/v1/connectors/accounts", map[string]any{"connection": w.connection, "accounts": []string{"1"}, "hours": 24}), http.StatusUnprocessableEntity, "connector.not_source")
+}
+
+// The rows leave the organization from then on, so the trail says who decided it.
+func TestTheTrailHasWhoSendsRowsAway(t *testing.T) {
+	w := pouring(t)
+	one := w.outlet(nil)
+	rui := tests.Join(t, w.client, "rui@example.com", models.Admin, &w.ana.Organization)
+	eva, another := w.client.WithToken(w.eva.Token), w.client.WithToken(rui.Token)
+	eva.PatchJSON(one, map[string]any{"table": "weekly", "hour": 9}).AssertOK()
+	another.PatchJSON(one, map[string]any{"enabled": false}).AssertOK()
+	another.PatchJSON(one, map[string]any{"enabled": false}).AssertOK()
+	another.PatchJSON(one, map[string]any{"enabled": true}).AssertOK()
+	another.Delete(one).AssertNoContent()
+
+	card := strings.TrimPrefix(w.card, widgets+"/")
+	var got []string
+	for _, l := range lines(t, w.client, w.ana, "subject="+card) {
+		if !strings.HasPrefix(l.Action, "outlet_") {
+			continue
+		}
+		if l.Subject.Kind != "widget" || l.Subject.Ref != card || l.Details["service"] != "BigQuery" {
+			t.Errorf("got %+v", l)
+		}
+		got = append(got, fmt.Sprint(l.Action, " ", l.Person.ULID == rui.User.ULID, " ", l.Details["enabled"], " ", l.Details["changed"]))
+		written, err := json.Marshal(l.Details)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, private := range []string{"Warehouse", "daily", "weekly", "acme-data", "http"} {
+			lacks(t, string(written), private)
+		}
+	}
+	slices.Reverse(got)
+	if want := []string{
+		"outlet_created false true <nil>",
+		"outlet_changed false true [destination schedule]",
+		"outlet_changed true false [enabled]",
+		"outlet_changed true true [runsAs enabled]",
+		"outlet_deleted true <nil> <nil>",
+	}; !slices.Equal(got, want) {
+		t.Errorf("got %q", got)
+	}
 }
 
 func TestAnOutletThatStoppedInTheMiddleIsTakenAgain(t *testing.T) {

@@ -48,6 +48,7 @@ func lines(t *testing.T, client *laraveltest.Client, as tests.Person, query stri
 // line.
 var elsewhere = append([]models.AuditAction{
 	models.SentAction, models.ConversationRead, models.AgentActed,
+	models.OutletCreated, models.OutletChanged, models.OutletDeleted,
 	models.LakeAdded, models.LakeEdited, models.LakeRemoved, models.LakeLetIn, models.LakeTurnedAway,
 	models.TemplateChosen, models.TemplateApplied,
 	models.ContentApplied, models.ContentProposed, models.RepositoryChanged, models.SourceReplaced, models.MailChanged,
@@ -534,6 +535,7 @@ var (
 	PUT /api/v1/customers/overview/indicators
 	POST /api/v1/customers/{ulid}/people DELETE /api/v1/customers/{ulid}/people/{userUlid}
 	PUT /api/v1/templates/{ulid} POST /api/v1/templates/{ulid}/copies
+	POST /api/v1/widgets/{widget}/outlets PATCH /api/v1/widgets/{widget}/outlets/{outlet} DELETE /api/v1/widgets/{widget}/outlets/{outlet}
 	PUT /api/v1/collections/{ulid}/access PUT /api/v1/datasources/{ulid}/access
 	PUT /api/v1/datasources/{ulid}/row-policy PUT /api/v1/datasources/{ulid}/row-policy/protection
 	POST /api/v1/datasources/{ulid}/query POST /api/v1/datasets/{ulid}/preview POST /api/v1/downloads

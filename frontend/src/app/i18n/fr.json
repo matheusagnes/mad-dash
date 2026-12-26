@@ -7688,6 +7688,9 @@
       "theme_created": "A créé un thème",
       "theme_changed": "A modifié un thème",
       "theme_deleted": "A supprimé un thème",
+      "outlet_created": "A commencé à envoyer les lignes d’une carte vers un autre service",
+      "outlet_changed": "A modifié l’envoi des lignes d’une carte",
+      "outlet_deleted": "A supprimé l’envoi des lignes d’une carte",
       "lake_table_added": "A commencé à copier une table vers le lake",
       "lake_table_changed": "A modifié ce qui est copié vers le lake",
       "lake_table_removed": "A arrêté de copier une table vers le lake",
@@ -7778,7 +7781,8 @@
       "server": "serveur",
       "domains": "domaines",
       "abilities": "aide à administrer",
-      "managers": "responsables"
+      "managers": "responsables",
+      "service": "service"
     },
     "values": {
       "viewer": "lecteur",
@@ -7808,7 +7812,12 @@
       "readable": "lecture des conversations",
       "limits": "limites",
       "look": "apparence",
-      "downloads": "téléchargements"
+      "downloads": "téléchargements",
+      "destination": "destination",
+      "runsAs": "avec l’accès de qui",
+      "enabled": "activé ou en pause",
+      "schedule": "horaire",
+      "customer": "client"
     }
   },
   "brand": {

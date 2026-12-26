@@ -47,6 +47,7 @@ none today keeps the type of the last time. A time is written as the card shows 
 - All of the rows go, or none: a table with more than `MD_EXPORT_MAX_ROWS` rows, or `MD_EXPORT_MAX_MB`, is not sent.
 - Filters of the dashboard are not applied, only the ones of the card.
 - Deleting it here leaves what is at the service as it is.
+- Creating one, changing it, pausing it and deleting it are in the [audit trail](audit.md), with who did it.
 
 Something that may pass, as a service that is out, is tried again every 15 minutes for a while. How the last
 time went is in the same window, and in the [operation center](operation-center.md).
