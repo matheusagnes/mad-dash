@@ -33,9 +33,16 @@ the data.
   "organization": { "ulid": "01jf…", "name": "Acme" },
   "by": { "kind": "person", "ulid": "01jf…", "name": "Ana" },
   "subject": { "kind": "dashboard", "ulid": "01jf…", "name": "Sales", "url": "https://…/dashboards/01jf…" },
+  "customer": null,
   "details": { "version": 3, "source": "publish" }
 }
 ```
+
+`customer` is the [customer](customers.md) that the dashboard, the card or the file is of, with its
+`ulid` and `name`, and null for what is of the organization itself. A webhook hears of all of them:
+only administrators make one, and it is for a system of the organization. One that passes messages
+on to a customer has to look at this field first. For `member.added`, `details.customer` has the
+name of the customer that the person is of.
 
 `by` is null for a visitor and for what the server does by itself, and its kind is `key` for an
 API key. More fields may appear, and the ones that are here do not change.
