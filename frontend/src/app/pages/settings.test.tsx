@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
@@ -72,10 +72,10 @@ describe('addressable settings', () => {
     server.use(
       http.get('*/api/v1/auth/me', () => HttpResponse.json({ data: makeMembership('admin') })),
     );
-    renderWithProviders(<SettingsPage />, { route: '/settings/operations' });
+    renderWithProviders(<SettingsPage />, { route: '/settings/cache' });
     expect(await screen.findByText(/Cache panel/)).toBeInTheDocument();
     expect(screen.queryByText(/Members panel/)).not.toBeInTheDocument();
-    await userEvent.setup().click(screen.getByRole('link', { name: 'Equipe e acesso' }));
+    await userEvent.setup().click(screen.getByRole('link', { name: 'Equipe' }));
     expect(await screen.findByText(/Members panel/)).toBeInTheDocument();
     expect(screen.queryByText(/Cache panel/)).not.toBeInTheDocument();
   });
@@ -87,19 +87,53 @@ describe('addressable settings', () => {
     renderWithProviders(<SettingsPage />, { route: '/settings/team' });
     expect(await screen.findByText('Seção indisponível')).toBeInTheDocument();
     expect(screen.queryByText(/Members panel/)).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Equipe e acesso' })).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Organização' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Equipe' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Preferências' })).toBeInTheDocument();
   });
 
   it('preserves models-as-code access for editors without exposing administrator integrations', async () => {
     server.use(
       http.get('*/api/v1/auth/me', () => HttpResponse.json({ data: makeMembership('editor') })),
     );
-    renderWithProviders(<SettingsPage />, { route: '/settings/integrations' });
+    renderWithProviders(<SettingsPage />, { route: '/settings/models-as-code' });
     expect(await screen.findByText('Models code panel')).toBeInTheDocument();
-    expect(screen.getByText('Solution packages panel')).toBeInTheDocument();
-    expect(screen.queryByText('SSO panel')).not.toBeInTheDocument();
-    expect(screen.queryByText('MCP panel')).not.toBeInTheDocument();
-    expect(screen.queryByText('API keys panel')).not.toBeInTheDocument();
+    const menu = screen.getByRole('navigation', { name: 'Seções de configurações' });
+    expect(
+      within(menu)
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual([
+      'Conta e acesso',
+      'Preferências',
+      'Canais de entrega',
+      'Modelos como código',
+      'Incorporar no seu produto',
+      'Pacotes de solução',
+    ]);
+  });
+
+  it.each([
+    ['/settings/integrations', 'Embed integration panel'],
+    ['/settings/integrations#api-keys', 'API keys panel'],
+    ['/settings/operations', 'Cache panel'],
+    ['/settings/team#access-groups', 'Groups panel'],
+    ['/settings/', 'Members panel'],
+  ])('leads the old address %s to the page that has it now', async (route, panel) => {
+    server.use(
+      http.get('*/api/v1/auth/me', () => HttpResponse.json({ data: makeMembership('owner') })),
+    );
+    renderWithProviders(<SettingsPage />, { route });
+    expect(await screen.findByText(new RegExp(panel))).toBeInTheDocument();
+  });
+
+  it('has the pages in a list to choose from, for a narrow screen', async () => {
+    server.use(
+      http.get('*/api/v1/auth/me', () => HttpResponse.json({ data: makeMembership('admin') })),
+    );
+    renderWithProviders(<SettingsPage />, { route: '/settings/team' });
+    const pages = await screen.findByRole('combobox', { name: 'Seções de configurações' });
+    expect(pages).toHaveValue('team');
+    await userEvent.setup().selectOptions(pages, 'Login único (SSO)');
+    expect(await screen.findByText('SSO panel')).toBeInTheDocument();
   });
 });

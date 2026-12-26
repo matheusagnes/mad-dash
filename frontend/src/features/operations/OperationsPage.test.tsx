@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import i18n from '@/app/i18n';
+import { useSessionStore } from '@/features/auth/session-store';
 import { organizationKeys } from '@/features/organizations/queries';
 import { membership } from '@/test/membership';
 import type { OperationalHealth } from './api';
@@ -91,4 +92,25 @@ it('searches by organization while keeping the granted-only empty explanation', 
     await screen.findByRole('heading', { name: 'Nenhuma organização encontrada' }),
   ).toBeVisible();
   expect(String(fetch.mock.lastCall?.[0])).toContain('search=Aurora');
+});
+
+it('lets an administrator follow the organization from the empty page', async () => {
+  const granted: string[] = [];
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    if (init?.method !== 'PUT') return response(granted.length ? [health('Aurora', 0)] : []);
+    granted.push(String(input));
+    return Response.json({ data: { ulid: 'user-1', operationalMonitoring: true } });
+  });
+  useSessionStore.setState({ user: membership('owner').user });
+  show();
+  await userEvent.click(await screen.findByRole('button', { name: 'Acompanhar esta organização' }));
+  expect(await screen.findByText('Aurora')).toBeInTheDocument();
+  expect(granted).toEqual(['/api/v1/organizations/members/user-1/operational-monitoring']);
+});
+
+it('tells a reader who can let them follow it, without a button', async () => {
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async () => response([]));
+  show('viewer');
+  expect(await screen.findByText(/Um administrador precisa habilitar/)).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /Acompanhar/ })).not.toBeInTheDocument();
 });
