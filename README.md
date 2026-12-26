@@ -35,12 +35,12 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
 
 ### Connect
 
-- **Nine engines** — MySQL/MariaDB, PostgreSQL, SQLite, SQL Server, ClickHouse,
-  **BigQuery**, **Snowflake**, **Oracle** and **Firebird**. All but the clouds and SQLite also
+- **Eleven engines** — MySQL/MariaDB, PostgreSQL, SQLite, SQL Server, ClickHouse,
+  **BigQuery**, **Snowflake**, **Oracle**, **Firebird**, **Redshift** and **Trino**. All but the clouds and SQLite also
   connect through an **SSH tunnel**; SQLite is a local file, and the two cloud
   warehouses are reached over their own REST APIs with no host to tunnel to.
 - **Read-only by design.** Every session is hardened as far as the engine allows
-  (`READ ONLY` transactions on MySQL, PostgreSQL, Oracle and Firebird, `readonly=1` plus per-request
+  (`READ ONLY` transactions on MySQL, PostgreSQL, Redshift, Oracle and Firebird, `readonly=1` plus per-request
   budgets on ClickHouse, `PRAGMA query_only` on SQLite, statement timeouts everywhere),
   every statement passes a fail-closed SQL guard, and every execution lands in an audit
   log. The two warehouses have no server-side read-only mode, so there the guard runs on

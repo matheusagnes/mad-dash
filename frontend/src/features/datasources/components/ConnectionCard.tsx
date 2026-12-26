@@ -28,6 +28,8 @@ const ENGINE_BADGE_CLASSES: Record<Engine, string> = {
   snowflake: 'border-transparent bg-cyan-500/15 text-cyan-600 dark:text-cyan-400',
   oracle: 'border-transparent bg-rose-500/15 text-rose-600 dark:text-rose-400',
   firebird: 'border-transparent bg-orange-500/15 text-orange-600 dark:text-orange-400',
+  redshift: 'border-transparent bg-indigo-500/15 text-indigo-600 dark:text-indigo-400',
+  trino: 'border-transparent bg-pink-500/15 text-pink-600 dark:text-pink-400',
 };
 
 const STATUS_DOT_CLASSES: Record<DataSourceStatus, string> = {

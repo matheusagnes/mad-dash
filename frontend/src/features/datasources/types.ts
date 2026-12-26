@@ -18,6 +18,8 @@ export const DATA_SOURCE_ENGINES = [
   'snowflake',
   'oracle',
   'firebird',
+  'redshift',
+  'trino',
 ] as const;
 export type Engine = (typeof DATA_SOURCE_ENGINES)[number];
 
@@ -34,12 +36,12 @@ export function isWarehouseEngine(engine: Engine): boolean {
   return (WAREHOUSE_ENGINES as readonly string[]).includes(engine);
 }
 
-/** Of PostgreSQL, MySQL and Oracle, from the weakest to the strongest. */
+/** Of PostgreSQL, Redshift, MySQL and Oracle, from the weakest to the strongest. */
 export const SSL_MODES = ['disable', 'prefer', 'require', 'verify-ca', 'verify-full'] as const;
 export type SslMode = (typeof SSL_MODES)[number];
 
 export const hasSslModes = (engine: Engine) =>
-  engine === 'pgsql' || engine === 'mysql' || engine === 'oracle';
+  ['pgsql', 'redshift', 'mysql', 'oracle'].includes(engine);
 
 /** Oracle encrypts on another port, so there is nothing to prefer on this one. */
 export const sslModesOf = (engine: Engine): readonly SslMode[] =>
@@ -71,6 +73,7 @@ export const sslUses = (mode: SslMode) => ({
  * - oracle: `name_type` says whether the database is a service or an old SID, and `schema` whose
  *   tables to read, the ones of the user when missing.
  * - firebird: `role`, and `charset`, what its texts are in. The database is asked when missing.
+ * - trino: `secure` as in clickhouse, and `schema`, where the tables without one are.
  */
 export interface DataSourceOptions {
   ssl_mode?: SslMode;

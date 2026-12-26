@@ -107,7 +107,7 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
   a throwaway server: each run leaves a template database behind.
 - `MD_TEST_POSTGRES`, `MD_TEST_MYSQL`, `MD_TEST_MARIADB`, `MD_TEST_CLICKHOUSE` and
   `MD_TEST_SQLSERVER`, or `MD_TEST_ORACLE`, `MD_TEST_ORACLE23`, `MD_TEST_FIREBIRD25`,
-  `MD_TEST_FIREBIRD` and `MD_TEST_FIREBIRD5`, each `scheme://user:password@host:port/database`, make
+  `MD_TEST_FIREBIRD`, `MD_TEST_FIREBIRD5`, `MD_TEST_REDSHIFT` and `MD_TEST_TRINO`, each `scheme://user:password@host:port/database`, make
   `go test ./engine/transport ./engine/sqltext ./engine/sqlgen` try those databases too.
   SQLite needs none. CI has all but SQL Server. BigQuery and Snowflake are servers inside the
   test.

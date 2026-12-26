@@ -64,7 +64,7 @@ export interface ConnectionFormValues {
   encrypt: boolean;
   /** sqlsrv only — mapped onto options.trust_server_certificate. */
   trustServerCertificate: boolean;
-  /** clickhouse only — mapped onto options.secure (https instead of http). */
+  /** clickhouse and trino — mapped onto options.secure (https instead of http). */
   secure: boolean;
   /**
    * bigquery/snowflake only — the credential FILE (service-account JSON / RSA
@@ -77,7 +77,7 @@ export interface ConnectionFormValues {
   location: string;
   /** bigquery only — options.max_bytes_billed, the per-query cost ceiling. */
   maxBytesBilled: string;
-  /** snowflake and oracle — mapped onto options.schema. */
+  /** snowflake, oracle and trino — mapped onto options.schema. */
   schema: string;
   /** snowflake only — mapped onto options.warehouse. */
   warehouse: string;
@@ -101,17 +101,18 @@ export const DEFAULT_PORTS: Record<Engine, number | null> = {
   snowflake: null,
   oracle: 1521,
   firebird: 3050,
+  redshift: 5439,
+  trino: 8080,
 };
 
-/** ClickHouse's https listener — the default port follows the `secure` switch. */
-export const CLICKHOUSE_SECURE_PORT = 8443;
+/** The engines that are reached over HTTP: their default port follows the `secure` switch. */
+export const HTTPS_PORTS: Partial<Record<Engine, number>> = { clickhouse: 8443, trino: 8443 };
 
 export const DEFAULT_SSH_PORT = 22;
 
-/** The engine's default port, given the `secure` switch clickhouse alone uses. */
+/** The engine's default port, given the `secure` switch. */
 export function defaultPortNumberFor(engine: Engine, secure = false): number | null {
-  if (engine === 'clickhouse' && secure) return CLICKHOUSE_SECURE_PORT;
-  return DEFAULT_PORTS[engine];
+  return (secure && HTTPS_PORTS[engine]) || DEFAULT_PORTS[engine];
 }
 
 /** Default port as input text ('' for sqlite, which has no port). */
@@ -122,7 +123,7 @@ export function defaultPortFor(engine: Engine, secure = false): string {
 
 /** True when the value is one of the engine default ports (i.e. not a user customization). */
 export function isDefaultPort(value: string): boolean {
-  return [...Object.values(DEFAULT_PORTS), CLICKHOUSE_SECURE_PORT].some(
+  return [...Object.values(DEFAULT_PORTS), ...Object.values(HTTPS_PORTS)].some(
     (port) => port !== null && String(port) === value,
   );
 }
@@ -415,6 +416,8 @@ export function toDatasourcePayload(values: ConnectionFormValues): DataSourcePay
     };
   } else if (values.engine === 'clickhouse') {
     payload.options = { secure: values.secure };
+  } else if (values.engine === 'trino') {
+    payload.options = { secure: values.secure, schema: values.schema.trim() };
   } else if (values.engine === 'bigquery') {
     payload.options = {
       project_id: values.projectId.trim(),

@@ -1902,7 +1902,8 @@
       "sslKey": "Chave privada do cliente",
       "nameType": "Tipo do nome",
       "firebirdPath": "Caminho ou apelido do banco",
-      "charset": "Caracteres"
+      "charset": "Caracteres",
+      "catalog": "Catálogo"
     },
     "test": "Testar conexão",
     "testing": "Testando…",
@@ -1923,7 +1924,9 @@
       "bigquery": "BigQuery",
       "snowflake": "Snowflake",
       "oracle": "Oracle",
-      "firebird": "Firebird"
+      "firebird": "Firebird",
+      "redshift": "Amazon Redshift",
+      "trino": "Trino / Starburst"
     },
     "status": {
       "online": "Online",
@@ -1990,7 +1993,9 @@
       "firebirdPathHint": "Como o servidor do Firebird enxerga o arquivo, ou o apelido dele em databases.conf (aliases.conf no 2.5).",
       "firebirdRoleHint": "Só se as permissões de leitura vêm de um papel (ROLE). Em branco, nenhum.",
       "charsetAuto": "Automático",
-      "charsetHint": "Automático pergunta ao banco. Escolha Windows-1252 se os acentos aparecem trocados."
+      "charsetHint": "Automático pergunta ao banco. Escolha Windows-1252 se os acentos aparecem trocados.",
+      "trinoSchemaHint": "Onde estão as tabelas. Em branco, vale o esquema default.",
+      "trinoOptionsHint": "O Trino e o Starburst são acessados por HTTP e só recebem senha com HTTPS. Desligue apenas em uma rede de confiança, para um usuário sem senha."
     },
     "validation": {
       "nameRequired": "Informe um nome",

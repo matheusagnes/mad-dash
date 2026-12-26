@@ -1902,7 +1902,8 @@
       "sslKey": "Client private key",
       "nameType": "Kind of name",
       "firebirdPath": "Path or alias of the database",
-      "charset": "Characters"
+      "charset": "Characters",
+      "catalog": "Catalog"
     },
     "test": "Test connection",
     "testing": "Testing…",
@@ -1923,7 +1924,9 @@
       "bigquery": "BigQuery",
       "snowflake": "Snowflake",
       "oracle": "Oracle",
-      "firebird": "Firebird"
+      "firebird": "Firebird",
+      "redshift": "Amazon Redshift",
+      "trino": "Trino / Starburst"
     },
     "status": {
       "online": "Online",
@@ -1990,7 +1993,9 @@
       "firebirdPathHint": "As the Firebird server sees the file, or its alias in databases.conf (aliases.conf in 2.5).",
       "firebirdRoleHint": "Only if the right to read comes from a role. When blank, none.",
       "charsetAuto": "Automatic",
-      "charsetHint": "Automatic asks the database. Choose Windows-1252 if letters with accents look wrong."
+      "charsetHint": "Automatic asks the database. Choose Windows-1252 if letters with accents look wrong.",
+      "trinoSchemaHint": "Where the tables are. When blank, the schema named default.",
+      "trinoOptionsHint": "Trino and Starburst are reached over HTTP, and only get a password with HTTPS. Turn it off only in a network that you trust, for a user without a password."
     },
     "validation": {
       "nameRequired": "Enter a name",

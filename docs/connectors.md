@@ -1,6 +1,6 @@
 # Connectors
 
-mad-dash connects to nine engines. ClickHouse, BigQuery and Snowflake are reached over HTTP;
+mad-dash connects to eleven engines. ClickHouse, Trino, BigQuery and Snowflake are reached over HTTP;
 the others speak the protocol of their database, with drivers written in Go: there is no
 client of the database to install. Everything above the transport —
 the semantic layer, the SQL guard, the row caps, the audit log — is identical for
@@ -15,17 +15,19 @@ all of them.
 | Oracle | its protocol | yes | `SET TRANSACTION READ ONLY` + statement guard |
 | Firebird | its protocol | yes | a read-only transaction + statement guard |
 | ClickHouse | HTTP interface | yes | `readonly=1` on every request + statement guard |
+| Redshift | the protocol of PostgreSQL | yes | `SET TRANSACTION READ ONLY` + statement guard |
+| **Trino**, Starburst | HTTP | yes | **statement guard only** + the rights of your user |
 | **BigQuery** | REST (Jobs API) | — | **statement guard only** + your IAM roles |
 | **Snowflake** | SQL REST API v2 | — | **statement guard only** + your Snowflake role |
 
-The two rows in bold are why this page exists.
+The rows in bold are why this page exists.
 
 ---
 
 ## The read-only guarantee, and where it comes from
 
 Every other connector has a **server-side switch** that makes a write physically
-impossible, and mad-dash sets it. BigQuery and Snowflake have no equivalent:
+impossible, and mad-dash sets it. BigQuery, Snowflake and Trino have no equivalent:
 there is no read-only session, no read-only job flag, no read-only transaction
 mode. If the credentials may write, a statement that writes will write.
 
@@ -384,6 +386,61 @@ too. Generators are out of transactions, so the guard refuses `GEN_ID` and `NEXT
 - A calculated number is a double, with 15 digits: until version 4 its decimals only had 18.
 - Names that were created without quotes are in upper case, and are shown so.
 - There is no schema and no query plan.
+
+---
+
+## Redshift
+
+It takes the protocol of PostgreSQL, so the connection is the same: host, port (5439), database,
+user, password and SSL. Serverless workgroups work with their endpoint.
+
+> The tests have no real Redshift to ask, because it only exists as a service. They run its SQL on
+> a PostgreSQL that has its functions, which proves the numbers and not the server.
+
+### Known divergences
+
+- **Numbers with decimals** in a calculation have up to 8 of them, and the median and the
+  percentiles come from windows, because `PERCENTILE_CONT` does not go with other totals.
+- **`SUPER` columns** are read as JSON.
+- Rows are counted by the last `ANALYZE`.
+- Keys are the ones that were declared, which Redshift does not check.
+
+---
+
+## Trino
+
+Also for Starburst. It has no tables of its own: a **catalog** is a connection to something else,
+and mad-dash reads one catalog. A question may join tables of others, by their complete name.
+
+### Connection fields
+
+| Field | Maps to | Notes |
+|---|---|---|
+| Catálogo | `database` | |
+| Schema | `options.schema` | where the tables are. Blank is `default` |
+| Usar HTTPS | `options.secure` | a password is only sent over HTTPS |
+
+Users enter with a name and a password. Certificates, Kerberos and OAuth are not supported.
+
+### A user that only reads
+
+There is no session that only reads. The guard refuses everything that is not a query, functions
+written inside of one, and the table functions `query`, `raw_query` and `procedure`, which send a text of
+their own to the database behind the catalog. Give the user only the right to read, in the file of
+rules of the server:
+
+```json
+{ "tables": [{ "user": "mad_dash", "privileges": ["SELECT"] }] }
+```
+
+### Known divergences
+
+- **Calculations are in double precision**, because the product of two decimals may have more
+  digits than Trino allows.
+- A date is never compared with a text. mad-dash writes the type, and a SQL widget has to do it:
+  `day > date '2026-01-01'`.
+- There are no keys, indexes nor numbers of rows in the list of tables.
+- `LIMIT` goes after `OFFSET`.
 
 ---
 

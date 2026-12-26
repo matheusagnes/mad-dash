@@ -25,6 +25,38 @@ function takesTheConnection() {
   return sent;
 }
 
+describe('ConnectionForm — Trino', () => {
+  it('starts with HTTPS, and moves the port with it', async () => {
+    const user = userEvent.setup();
+    const sent = takesTheConnection();
+    renderWithProviders(<ConnectionForm />);
+
+    await user.click(screen.getByRole('radio', { name: 'Trino / Starburst' }));
+    expect(screen.getByLabelText('Porta')).toHaveValue('8443');
+    await user.click(screen.getByLabelText('Usar HTTPS'));
+    expect(screen.getByLabelText('Porta')).toHaveValue('8080');
+    await user.click(screen.getByLabelText('Usar HTTPS'));
+    await user.type(screen.getByLabelText('Nome'), 'Lago');
+    await user.type(screen.getByLabelText('Host'), 'trino.acme.com');
+    await user.type(screen.getByLabelText('Catálogo'), 'hive');
+    await user.type(screen.getByLabelText('Usuário'), 'leitura');
+    await user.type(screen.getByLabelText('Schema'), 'vendas');
+    await user.click(screen.getByRole('button', { name: /Criar/ }));
+
+    await waitFor(() => expect(sent.body).toBeDefined());
+    expect(sent.body).toMatchObject({
+      engine: 'trino',
+      port: 8443,
+      database: 'hive',
+      options: { secure: true, schema: 'vendas' },
+    });
+
+    // The other engine over HTTP keeps its own default.
+    await user.click(screen.getByRole('radio', { name: 'ClickHouse' }));
+    expect(screen.getByLabelText('Usar HTTPS')).not.toBeChecked();
+  });
+});
+
 describe('ConnectionForm — Oracle and Firebird', () => {
   it('sends the kind of name and the schema of Oracle, without encryption by default', async () => {
     const user = userEvent.setup();

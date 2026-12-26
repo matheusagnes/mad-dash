@@ -95,6 +95,8 @@ export function EngineFields({ form, engine }: Props) {
           {text('role', t('fields.role'), t('form.firebirdRoleHint'))}
         </div>
       );
+    case 'trino':
+      return text('schema', t('fields.schema'), t('form.trinoSchemaHint'));
     default:
       return null;
   }
