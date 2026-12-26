@@ -179,7 +179,9 @@ func TestAnotherKeyDoesNotBringAPersonBack(t *testing.T) {
 	s.copy(table, map[string]any{"whole": true})
 	s.is(table, "failed lake.key_unknown")
 	s.has("customer", "<nil> Bia")
-	if signals := s.as(s.ana).Get("/api/v1/operations/content").AssertOK().Body; !strings.Contains(string(signals), "lake_key_unknown") {
+	owner := s.as(s.ana)
+	owner.PutJSON("/api/v1/organizations/members/"+s.ana.User.ULID+"/operational-monitoring", map[string]any{"enabled": true}).AssertOK()
+	if signals := owner.Get("/api/v1/organizations/current/operational-diagnostics?category=lake").AssertOK().Body; !strings.Contains(signals, "lake_key_unknown") {
 		t.Errorf("nobody is told: %s", signals)
 	}
 
