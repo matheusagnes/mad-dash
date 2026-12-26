@@ -281,7 +281,7 @@
         "sampleDone": "Seu painel de exemplo está pronto.",
         "sampleAlready": "Abrindo seu painel de exemplo.",
         "sampleFailed": "Não deu para carregar os dados de exemplo.",
-        "csv": "Enviar planilha CSV ou XLSX"
+        "csv": "Enviar uma planilha: Excel, ODS ou CSV"
       },
       "dashboard": {
         "title": "Gere seu primeiro dashboard",
@@ -2324,8 +2324,8 @@
       "description": "Vire uma planilha em uma tabela consultável. O arquivo vai para a base \"Uploads\" da organização.",
       "dropzone": "Arraste o arquivo aqui ou escolha abaixo",
       "choose": "Escolher arquivo",
-      "fileLabel": "Arquivo CSV ou XLSX",
-      "limits": "CSV ou XLSX até 10 MB, 200.000 linhas e 200 colunas.",
+      "fileLabel": "Arquivo da planilha",
+      "limits": "Excel (.xlsx ou .xls), ODS ou CSV de até 10 MB, 200.000 linhas e 200 colunas.",
       "tooBig": "Arquivo maior que 10 MB. Divida o arquivo ou use uma conexão.",
       "tableLabel": "Nome da tabela",
       "tableHint": "Letras minúsculas, números e _ (até 40 caracteres).",
@@ -2367,7 +2367,9 @@
       "formulas_one": "{{count}} fórmula: será importado o resultado salvo no Excel. A fórmula não é recalculada.",
       "formulas_other": "{{count}} fórmulas: serão importados os resultados salvos no Excel. As fórmulas não são recalculadas.",
       "reasons": {
-        "invalid_file": "O arquivo não pôde ser lido. Use CSV em UTF-8 ou XLSX válido.",
+        "invalid_file": "Não foi possível ler o arquivo. Use uma planilha do Excel ou do LibreOffice, ou um CSV em UTF-8.",
+        "password": "A planilha tem senha. Salve sem senha e envie de novo.",
+        "old_version": "Esta planilha é de antes do Excel 97. Abra em um programa atual e salve como .xlsx.",
         "empty": "A planilha está vazia.",
         "sheet_missing": "A aba selecionada não existe mais. Escolha outra aba.",
         "too_many_sheets": "A planilha tem mais de 100 abas.",
@@ -5650,8 +5652,13 @@
     "export": {
       "too_many": "Você já tem três arquivos sendo feitos. Espere um terminar ou cancele um.",
       "too_large": "É grande demais para um PDF. Use filtros, ou exporte as tabelas em Excel ou CSV.",
+      "too_wide": "Esta tabela tem mais colunas do que cabem neste tipo de arquivo. Escolha Excel ou CSV.",
       "no_pdf": "Esta instalação não faz PDF: falta o programa Typst no servidor. Escolha outro formato, ou peça a quem cuida da instalação.",
-      "outdated": "O que você pode ver mudou depois que este arquivo foi feito. Exporte de novo."
+      "outdated": "O que você pode ver mudou depois que este arquivo foi feito. Exporte de novo.",
+      "empty": "Não há linhas para fazer o documento. Mude os filtros.",
+      "no_converter": "Esta instalação não faz PDF de documentos do Word. Peça o arquivo do Word, ou peça o conversor a quem cuida do servidor.",
+      "converter_failed": "Não foi possível fazer o PDF do documento. Peça o arquivo do Word.",
+      "template": "O modelo pede colunas que esta tabela não tem ou que você não pode ver. Quem edita a tabela pode corrigir."
     },
     "version": {
       "breaks": "Algo usa o que esta versão não tem.",
@@ -7026,7 +7033,104 @@
     "readerSource": "Origem para os leitores (opcional)",
     "readerSourceExample": "Ex.: Vendas do ERP da empresa",
     "readerNotesHint": "As definições geradas e esta origem aparecerão nas análises, inclusive em embeds e links públicos quando você compartilhar. Revise os textos abaixo antes de criar.",
-    "readerSourceMissing": "Ainda não informada pelo autor"
+    "readerSourceMissing": "Ainda não informada pelo autor",
+    "invoicing": {
+      "title": "Faturamento",
+      "summary": "Notas emitidas, valor faturado e quem mais compra.",
+      "grain": "Use uma linha por nota emitida. Para deixar as canceladas de fora, configure o filtro de situação.",
+      "date": "Data de emissão",
+      "value": "Valor da nota",
+      "group": "Cliente, produto ou categoria",
+      "definition": "Notas = quantidade de linhas. Valor faturado = soma da coluna de valor. Valor médio = média por nota. Faturado não quer dizer recebido, e impostos e devoluções não são descontados.",
+      "labels": {
+        "count": "Notas",
+        "sum": "Valor faturado",
+        "avg": "Valor médio por nota",
+        "kpis": "Indicadores de faturamento",
+        "trend": "Valor faturado por mês",
+        "breakdown": "Valor faturado por grupo",
+        "detail": "Resumo mensal do faturamento"
+      }
+    },
+    "payables": {
+      "title": "Contas a pagar",
+      "summary": "O que falta pagar, a quem e quando vence.",
+      "grain": "Use uma linha por conta e uma coluna com o saldo que ainda falta pagar, já descontados os pagamentos.",
+      "date": "Data de vencimento",
+      "value": "Saldo a pagar",
+      "group": "Fornecedor ou categoria",
+      "definition": "Considera somente linhas com saldo maior que zero. Contas em aberto = quantidade dessas linhas. Saldo a pagar = soma dos saldos. A agenda agrupa pelo vencimento e não separa o que está atrasado.",
+      "labels": {
+        "count": "Contas em aberto",
+        "sum": "Saldo a pagar",
+        "avg": "Saldo médio",
+        "kpis": "Indicadores de contas a pagar",
+        "trend": "Saldo por mês de vencimento",
+        "breakdown": "Saldo por grupo",
+        "detail": "Agenda de vencimentos"
+      }
+    },
+    "cash": {
+      "title": "Fluxo de caixa",
+      "summary": "Entradas, saídas e o que sobrou em cada mês.",
+      "grain": "Use uma linha por movimento, com as saídas em valores negativos. Se a origem tem uma coluna de tipo, faça o sinal antes.",
+      "date": "Data do movimento",
+      "value": "Valor do movimento, com sinal",
+      "group": "Categoria ou conta",
+      "definition": "Entradas = soma dos valores acima de zero. Saídas = soma dos valores abaixo de zero, mostrada sem o sinal. Saldo do período = entradas menos saídas. Não inclui o saldo que já havia antes do primeiro movimento.",
+      "labels": {
+        "count": "Movimentos",
+        "sum": "Saldo do período",
+        "avg": "Movimento médio",
+        "in": "Entradas",
+        "out": "Saídas",
+        "kpis": "Indicadores de caixa",
+        "trend": "Entradas e saídas por mês",
+        "breakdown": "Saídas por categoria",
+        "detail": "Resumo mensal do caixa"
+      }
+    },
+    "tickets": {
+      "title": "Chamados",
+      "summary": "Quantos chegam, sobre o quê e quanto tempo levam.",
+      "grain": "Use uma linha por chamado e o tempo de solução na mesma unidade, por exemplo horas. Deixe vazio o tempo dos que ainda estão abertos.",
+      "date": "Data de abertura",
+      "value": "Tempo até resolver",
+      "group": "Assunto, equipe ou prioridade",
+      "definition": "Chamados = quantidade de linhas, contadas na data de abertura. Tempo médio = média dos tempos preenchidos, na unidade da origem: os chamados abertos contam na quantidade e não no tempo.",
+      "labels": {
+        "count": "Chamados",
+        "sum": "Tempo total",
+        "avg": "Tempo médio até resolver",
+        "kpis": "Indicadores de chamados",
+        "trend": "Chamados abertos por mês",
+        "breakdown": "Chamados por grupo",
+        "detail": "Resumo diário de chamados"
+      }
+    },
+    "people": {
+      "title": "Pessoas",
+      "summary": "Quantas pessoas, em que áreas, e a folha de salários.",
+      "grain": "Use uma linha por pessoa. Para contar só quem trabalha hoje, configure o filtro de situação.",
+      "date": "Data de admissão",
+      "value": "Salário",
+      "group": "Área, cargo ou unidade",
+      "definition": "Pessoas = quantidade de linhas. Folha = soma dos salários, sem encargos nem benefícios. Salário médio = média dos valores preenchidos. A tendência conta admissões, e não quantas pessoas havia em cada mês. Salários são dados pessoais: confira quem pode ver o dashboard.",
+      "labels": {
+        "count": "Pessoas",
+        "sum": "Folha de salários",
+        "avg": "Salário médio",
+        "kpis": "Indicadores de pessoas",
+        "trend": "Admissões por mês",
+        "breakdown": "Pessoas por grupo",
+        "detail": "Admissões e salários por mês"
+      }
+    },
+    "limitsMonthly": "Usa todo o histórico disponível. A tendência e a tabela agrupam por mês, até 24 meses com registros na tabela; o ranking mostra até 10 grupos. Médias e somas ignoram valores nulos.",
+    "example": "Ver um exemplo pronto",
+    "exampleHint": "Um dashboard deste kit com dados inventados, para você abrir e mudar à vontade.",
+    "exampleName": "{{kit}} · exemplo",
+    "exampleSource": "Dados inventados"
   },
   "solutions": {
     "title": "Pacotes de soluções",
@@ -7928,7 +8032,10 @@
       "csv": "CSV",
       "json": "JSON",
       "pdf": "PDF",
-      "html": "Página da web"
+      "html": "Página da web",
+      "ods": "OpenDocument (LibreOffice)",
+      "rtf": "Word (RTF)",
+      "xls": "Excel 97–2003"
     },
     "numbers": "Números",
     "shown": "Como na tela",
@@ -7974,6 +8081,108 @@
       "deleteText": "Ninguém mais poderá baixar este relatório, e ele não vai para a lixeira. Um relatório feito hoje pode trazer outros números.",
       "saved": "“{{name}}” foi guardado.",
       "filters": "Só com os filtros: {{filters}}"
+    },
+    "templates": {
+      "title": "Modelos de documento",
+      "description": "Um contrato, uma proposta ou etiquetas, preenchidos com as linhas desta tabela.",
+      "from": "A partir de um modelo",
+      "isWord": "Documento do Word",
+      "isLabels": "Etiquetas em PDF",
+      "asPdf": "Entregar em PDF",
+      "newWord": "Novo modelo do Word",
+      "newLabels": "Novo modelo de etiqueta",
+      "editNamed": "Mudar {{name}}",
+      "deleteText": "Quem vê esta tabela não poderá mais usar este modelo. Os arquivos já feitos continuam.",
+      "name": "Nome do modelo",
+      "nameExample": "Proposta comercial",
+      "save": "Salvar",
+      "file": "Arquivo do Word (.docx)",
+      "newFile": "Trocar o arquivo (.docx)",
+      "fileHint": "No Word, escreva o nome do campo entre chaves duplas no lugar do dado. Até 5 MB, sem macros.",
+      "starter": "Baixar um exemplo com os campos desta tabela",
+      "starterName": "modelo",
+      "copyFields": "Clique em um campo para copiar e cole no Word",
+      "copied": "{{text}} copiado. Cole no documento.",
+      "fields": "Campos da tabela",
+      "noFields": "Os campos não puderam ser lidos agora. Escreva o nome deles entre chaves duplas.",
+      "how": {
+        "row": {
+          "write": "<<cada>> … <<fim>>",
+          "is": "repete para cada linha. Em uma tabela, na primeira e na última célula da linha"
+        },
+        "group": {
+          "write": "<<cada: Pedido>> … <<fim>>",
+          "is": "repete para cada pedido, com as linhas dele dentro. Com “página” no lugar de “cada”, um por página"
+        },
+        "sum": {
+          "write": "<<soma: Total>>, <<média: Total>>, <<quantidade>>",
+          "is": "contas com as linhas"
+        },
+        "code": {
+          "write": "<<qr: Código>>, <<código de barras: Código>>",
+          "is": "um desenho no lugar do valor"
+        },
+        "all": {
+          "write": "<<data>>, <<organização>>, <<logo>>, <<número>>",
+          "is": "de fora da tabela"
+        }
+      },
+      "sheet": "Folha",
+      "sheets": {
+        "a4_24": "A4, 3 × 8 (63,5 × 33,9 mm)",
+        "a4_14": "A4, 2 × 7 (99,1 × 38,1 mm)",
+        "a4_65": "A4, 5 × 13 (38,1 × 21,2 mm)",
+        "letter_30": "Carta, 3 × 10 (66,7 × 25,4 mm)",
+        "letter_10": "Carta, 2 × 5 (101,6 × 50,8 mm)",
+        "roll_50": "Rolo de 50 × 30 mm",
+        "roll_100": "Rolo de 100 × 50 mm",
+        "custom": "Outras medidas"
+      },
+      "measures": "Medidas",
+      "paper": "Papel",
+      "papers": {
+        "a4": "A4",
+        "letter": "Carta",
+        "roll": "Rolo: uma etiqueta por página"
+      },
+      "sizes": {
+        "columns": "Colunas",
+        "rows": "Linhas",
+        "width": "Largura (mm)",
+        "height": "Altura (mm)",
+        "top": "Margem de cima",
+        "left": "Margem esquerda",
+        "gapX": "Espaço entre colunas",
+        "gapY": "Espaço entre linhas"
+      },
+      "lines": "O que está escrito",
+      "linesHint": "Uma linha da etiqueta em cada linha. A primeira sai em negrito.",
+      "code": "Código",
+      "codes": {
+        "none": "Nenhum",
+        "qr": "QR code",
+        "barcode": "Código de barras"
+      },
+      "of": "Valor do código",
+      "copies": "Quantas de cada",
+      "oneCopy": "Uma",
+      "size": "Tamanho da letra",
+      "center": "Centralizar o texto",
+      "border": "Contorno para recortar",
+      "reasons": {
+        "unknown_places": "Esta tabela não tem: {{places}}. Confira os nomes dos campos.",
+        "block": "Um trecho que repete não tem começo ou não tem fim. Cada <<cada>> precisa de um <<fim>>.",
+        "not_word": "Este arquivo não é um documento do Word que dê para ler. Salve de novo como .docx.",
+        "macro": "O documento tem macros. Salve como .docx, sem macros.",
+        "foreign_part": "O documento tem algo que não é texto nem figura, como uma planilha ou um gráfico dentro dele. Troque por uma figura.",
+        "external_link": "O documento busca algo fora dele, como uma figura da internet ou de outro computador. Insira a figura no próprio arquivo.",
+        "field": "O documento tem um campo automático do Word que não é aceito: {{field}}.",
+        "too_large": "O documento é grande demais. Diminua as figuras.",
+        "does_not_fit": "As etiquetas não cabem na folha com estas medidas.",
+        "name_unique": "Esta tabela já tem um modelo com este nome.",
+        "file_mimes": "Envie um arquivo .docx.",
+        "file_max": "O arquivo passa de 5 MB."
+      }
     }
   },
   "history": {

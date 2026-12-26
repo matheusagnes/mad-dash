@@ -32,7 +32,7 @@ reads may ask.
 KEY="Authorization: Bearer $MAD_DASH_API_KEY"
 API=https://your-mad-dash.example.com/api/v1
 
-# A table or a report, in pdf, xlsx, csv, html or json.
+# A table or a report, in pdf, xlsx, csv, html, ods, rtf, xls or json.
 curl -s "$API/widgets/$WIDGET/exports" -H "$KEY" -H 'Content-Type: application/json' \
   -d '{"format": "pdf", "locale": "en"}'
 # A whole dashboard, in PDF, with the values of its filters.

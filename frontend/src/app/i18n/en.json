@@ -281,7 +281,7 @@
         "sampleDone": "Your sample dashboard is ready.",
         "sampleAlready": "Opening your sample dashboard.",
         "sampleFailed": "The sample data could not be loaded.",
-        "csv": "Upload a CSV or XLSX spreadsheet"
+        "csv": "Upload a spreadsheet: Excel, ODS or CSV"
       },
       "dashboard": {
         "title": "Generate your first dashboard",
@@ -2324,8 +2324,8 @@
       "description": "Turn a spreadsheet into a queryable table. The file lands in your organization's \"Uploads\" database.",
       "dropzone": "Drop the file here, or choose one below",
       "choose": "Choose file",
-      "fileLabel": "CSV or XLSX file",
-      "limits": "CSV or XLSX up to 10 MB, 200,000 rows and 200 columns.",
+      "fileLabel": "Spreadsheet file",
+      "limits": "Excel (.xlsx or .xls), ODS or CSV up to 10 MB, 200,000 rows and 200 columns.",
       "tooBig": "File larger than 10 MB. Split it, or use a connection instead.",
       "tableLabel": "Table name",
       "tableHint": "Lowercase letters, digits and _ (up to 40 characters).",
@@ -2367,7 +2367,9 @@
       "formulas_one": "{{count}} formula: the result saved in Excel will be imported. The formula is not recalculated.",
       "formulas_other": "{{count}} formulas: the results saved in Excel will be imported. Formulas are not recalculated.",
       "reasons": {
-        "invalid_file": "The file could not be read. Use a valid UTF-8 CSV or XLSX file.",
+        "invalid_file": "The file could not be read. Use a spreadsheet of Excel or LibreOffice, or a CSV in UTF-8.",
+        "password": "The spreadsheet has a password. Save it without one and send it again.",
+        "old_version": "This spreadsheet is from before Excel 97. Open it in a current program and save it as .xlsx.",
         "empty": "The spreadsheet is empty.",
         "sheet_missing": "The selected worksheet no longer exists. Choose another worksheet.",
         "too_many_sheets": "The workbook has more than 100 worksheets.",
@@ -5650,8 +5652,13 @@
     "export": {
       "too_many": "You already have three files being made. Wait for one to finish, or cancel one.",
       "too_large": "It is too large for a PDF. Use filters, or export the tables in Excel or CSV.",
+      "too_wide": "This table has more columns than this kind of file can have. Choose Excel or CSV.",
       "no_pdf": "This installation cannot make PDF files: the Typst program is missing on the server. Choose another format, or ask whoever runs the installation.",
-      "outdated": "What you can see changed after this file was made. Export it again."
+      "outdated": "What you can see changed after this file was made. Export it again.",
+      "empty": "There are no rows to make a document of. Change the filters.",
+      "no_converter": "This installation does not make PDF files of Word documents. Ask for the Word file, or ask whoever runs the server for the converter.",
+      "converter_failed": "The document could not be made into a PDF. Ask for the Word file.",
+      "template": "The template asks for columns that this table does not have, or that are hidden from you. Whoever edits the table can fix it."
     },
     "version": {
       "breaks": "Something uses what this version does not have.",
@@ -7026,7 +7033,104 @@
     "readerSource": "Source for readers (optional)",
     "readerSourceExample": "E.g. Company ERP sales",
     "readerNotesHint": "Generated definitions and this source will appear in analyses, including embeds and public links when you share them. Review the texts below before creating.",
-    "readerSourceMissing": "Not yet supplied by the author"
+    "readerSourceMissing": "Not yet supplied by the author",
+    "invoicing": {
+      "title": "Invoicing",
+      "summary": "Invoices issued, value invoiced and who buys the most.",
+      "grain": "Use one row per invoice issued. To leave canceled ones out, set the status filter.",
+      "date": "Issue date",
+      "value": "Invoice value",
+      "group": "Customer, product or category",
+      "definition": "Invoices = row count. Value invoiced = sum of the value column. Average value = average per invoice. Invoiced does not mean received, and taxes and returns are not deducted.",
+      "labels": {
+        "count": "Invoices",
+        "sum": "Value invoiced",
+        "avg": "Average invoice",
+        "kpis": "Invoicing indicators",
+        "trend": "Value invoiced by month",
+        "breakdown": "Value invoiced by group",
+        "detail": "Monthly invoicing summary"
+      }
+    },
+    "payables": {
+      "title": "Payables",
+      "summary": "What is left to pay, to whom and when it is due.",
+      "grain": "Use one row per bill and a column with the balance still to be paid, after payments.",
+      "date": "Due date",
+      "value": "Balance to pay",
+      "group": "Supplier or category",
+      "definition": "Only rows with a balance above zero. Open bills = count of those rows. Balance to pay = sum of the balances. The schedule groups by due date and does not tell what is late.",
+      "labels": {
+        "count": "Open bills",
+        "sum": "Balance to pay",
+        "avg": "Average balance",
+        "kpis": "Payables indicators",
+        "trend": "Balance by due month",
+        "breakdown": "Balance by group",
+        "detail": "Due date schedule"
+      }
+    },
+    "cash": {
+      "title": "Cash flow",
+      "summary": "Money in, money out and what was left in each month.",
+      "grain": "Use one row per movement, with money out as negative values. If the source has a type column, set the sign first.",
+      "date": "Movement date",
+      "value": "Signed movement value",
+      "group": "Category or account",
+      "definition": "In = sum of the values above zero. Out = sum of the values below zero, shown without the sign. Balance of the period = in minus out. It does not include what was there before the first movement.",
+      "labels": {
+        "count": "Movements",
+        "sum": "Balance of the period",
+        "avg": "Average movement",
+        "in": "Money in",
+        "out": "Money out",
+        "kpis": "Cash indicators",
+        "trend": "Money in and out by month",
+        "breakdown": "Money out by category",
+        "detail": "Monthly cash summary"
+      }
+    },
+    "tickets": {
+      "title": "Support tickets",
+      "summary": "How many arrive, about what and how long they take.",
+      "grain": "Use one row per ticket and the time to solve it in a single unit, such as hours. Leave the time of open tickets empty.",
+      "date": "Opening date",
+      "value": "Time to solve",
+      "group": "Topic, team or priority",
+      "definition": "Tickets = row count, on the opening date. Average time = average of the times filled in, in the unit of the source: open tickets are in the count and not in the time.",
+      "labels": {
+        "count": "Tickets",
+        "sum": "Total time",
+        "avg": "Average time to solve",
+        "kpis": "Ticket indicators",
+        "trend": "Tickets opened by month",
+        "breakdown": "Tickets by group",
+        "detail": "Daily ticket summary"
+      }
+    },
+    "people": {
+      "title": "People",
+      "summary": "How many people, in which areas, and the payroll.",
+      "grain": "Use one row per person. To count only who works today, set the status filter.",
+      "date": "Hiring date",
+      "value": "Salary",
+      "group": "Area, position or branch",
+      "definition": "People = row count. Payroll = sum of the salaries, without charges or benefits. Average salary = average of the values filled in. The trend counts hirings, not how many people there were in each month. Salaries are personal data: check who can see the dashboard.",
+      "labels": {
+        "count": "People",
+        "sum": "Payroll",
+        "avg": "Average salary",
+        "kpis": "People indicators",
+        "trend": "Hirings by month",
+        "breakdown": "People by group",
+        "detail": "Hirings and salaries by month"
+      }
+    },
+    "limitsMonthly": "It uses all the history available. The trend and the table group by month, with up to 24 months in the table; the ranking shows up to 10 groups. Averages and sums ignore null values.",
+    "example": "See a ready example",
+    "exampleHint": "A dashboard of this kit with invented data, for you to open and change as you like.",
+    "exampleName": "{{kit}} · example",
+    "exampleSource": "Invented data"
   },
   "solutions": {
     "title": "Solution packages",
@@ -7928,7 +8032,10 @@
       "csv": "CSV",
       "json": "JSON",
       "pdf": "PDF",
-      "html": "Web page"
+      "html": "Web page",
+      "ods": "OpenDocument (LibreOffice)",
+      "rtf": "Word (RTF)",
+      "xls": "Excel 97–2003"
     },
     "numbers": "Numbers",
     "shown": "As on the screen",
@@ -7974,6 +8081,108 @@
       "deleteText": "Nobody will be able to download this report any more, and it does not go to the trash. A report made today may have other numbers.",
       "saved": "“{{name}}” was kept.",
       "filters": "Only with the filters: {{filters}}"
+    },
+    "templates": {
+      "title": "Document templates",
+      "description": "A contract, a proposal or labels, filled in with the rows of this table.",
+      "from": "From a template",
+      "isWord": "Word document",
+      "isLabels": "Labels in PDF",
+      "asPdf": "Give it as PDF",
+      "newWord": "New Word template",
+      "newLabels": "New label template",
+      "editNamed": "Change {{name}}",
+      "deleteText": "Whoever sees this table will no longer be able to use this template. The files already made stay.",
+      "name": "Name of the template",
+      "nameExample": "Sales proposal",
+      "save": "Save",
+      "file": "Word file (.docx)",
+      "newFile": "Replace the file (.docx)",
+      "fileHint": "In Word, write the name of the field between double braces in the place of the data. Up to 5 MB, without macros.",
+      "starter": "Download an example with the fields of this table",
+      "starterName": "template",
+      "copyFields": "Click a field to copy it and paste it in Word",
+      "copied": "{{text}} copied. Paste it in the document.",
+      "fields": "Fields of the table",
+      "noFields": "The fields could not be read now. Write their names between double braces.",
+      "how": {
+        "row": {
+          "write": "<<each>> … <<end>>",
+          "is": "repeats for each row. In a table, in the first and in the last cell of the row"
+        },
+        "group": {
+          "write": "<<each: Order>> … <<end>>",
+          "is": "repeats for each order, with its rows inside. With “page” in the place of “each”, one on each page"
+        },
+        "sum": {
+          "write": "<<sum: Total>>, <<average: Total>>, <<count>>",
+          "is": "sums over the rows"
+        },
+        "code": {
+          "write": "<<qr: Code>>, <<barcode: Code>>",
+          "is": "a drawing in the place of the value"
+        },
+        "all": {
+          "write": "<<date>>, <<organization>>, <<logo>>, <<number>>",
+          "is": "from outside the table"
+        }
+      },
+      "sheet": "Sheet",
+      "sheets": {
+        "a4_24": "A4, 3 × 8 (63.5 × 33.9 mm)",
+        "a4_14": "A4, 2 × 7 (99.1 × 38.1 mm)",
+        "a4_65": "A4, 5 × 13 (38.1 × 21.2 mm)",
+        "letter_30": "Letter, 3 × 10 (66.7 × 25.4 mm)",
+        "letter_10": "Letter, 2 × 5 (101.6 × 50.8 mm)",
+        "roll_50": "Roll of 50 × 30 mm",
+        "roll_100": "Roll of 100 × 50 mm",
+        "custom": "Other measures"
+      },
+      "measures": "Measures",
+      "paper": "Paper",
+      "papers": {
+        "a4": "A4",
+        "letter": "Letter",
+        "roll": "Roll: one label per page"
+      },
+      "sizes": {
+        "columns": "Columns",
+        "rows": "Rows",
+        "width": "Width (mm)",
+        "height": "Height (mm)",
+        "top": "Top margin",
+        "left": "Left margin",
+        "gapX": "Space between columns",
+        "gapY": "Space between rows"
+      },
+      "lines": "What is written",
+      "linesHint": "One line of the label on each line. The first one is in bold.",
+      "code": "Code",
+      "codes": {
+        "none": "None",
+        "qr": "QR code",
+        "barcode": "Barcode"
+      },
+      "of": "Value of the code",
+      "copies": "How many of each",
+      "oneCopy": "One",
+      "size": "Size of the letters",
+      "center": "Center the text",
+      "border": "Outline to cut along",
+      "reasons": {
+        "unknown_places": "This table does not have: {{places}}. Check the names of the fields.",
+        "block": "A part that repeats has no beginning or no end. Each <<each>> needs an <<end>>.",
+        "not_word": "This file is not a Word document that can be read. Save it again as .docx.",
+        "macro": "The document has macros. Save it as .docx, without macros.",
+        "foreign_part": "The document has something that is neither text nor a picture, such as a spreadsheet or a chart inside it. Replace it with a picture.",
+        "external_link": "The document looks for something outside of it, such as a picture on the internet or in another computer. Insert the picture in the file itself.",
+        "field": "The document has an automatic Word field that is not accepted: {{field}}.",
+        "too_large": "The document is too large. Make its pictures smaller.",
+        "does_not_fit": "The labels do not fit on the sheet with these measures.",
+        "name_unique": "This table already has a template with this name.",
+        "file_mimes": "Send a .docx file.",
+        "file_max": "The file is larger than 5 MB."
+      }
     }
   },
   "history": {

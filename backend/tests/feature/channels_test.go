@@ -445,6 +445,8 @@ var quiet = strings.Fields(`
 	/api/v1/ai/conversations/{conversation} /api/v1/ai/reviews/{conversation} /api/v1/ai/studies/{ulid} /api/v1/ai/studies/{ulid}/file
 	/api/v1/exports/{ulid} /api/v1/exports/{ulid}/file /api/v1/live
 	/api/v1/widgets/{widget}/closed-reports /api/v1/widgets/{widget}/closed-reports/{report}/file
+	/api/v1/widgets/{widget}/documents /api/v1/widgets/{widget}/documents/fields /api/v1/widgets/{widget}/documents/starter
+	/api/v1/widgets/{widget}/documents/{document}/file
 
 	/api/v1/auth/saml/{connection}/login /api/v1/auth/saml/{connection}/metadata /api/v1/auth/saml/{connection}/logout
 	/api/v1/auth/social/{provider}/callback /api/v1/auth/social/{provider}/redirect /api/v1/invitations/{token}
@@ -754,6 +756,7 @@ var writes = strings.Fields(`
 	POST /api/v1/me/passkeys POST /api/v1/me/passkeys/question PUT /api/v1/me/password PUT /api/v1/me/emails POST /api/v1/me/second-factor
 	POST /api/v1/me/second-factor/confirm POST /api/v1/me/second-factor/recovery-codes POST /api/v1/me/second-factor/remove
 	POST /api/v1/onboarding/intent POST /api/v1/onboarding/reset POST /api/v1/onboarding/sample-data POST /api/v1/onboarding/skip
+	POST /api/v1/browse/business-kits/example
 	POST /api/v1/onboarding/start POST /api/v1/onboarding/steps/{step}
 	PATCH /api/v1/organizations/current POST /api/v1/organizations/current/api-keys POST /api/v1/organizations/current/groups
 	PUT /api/v1/organizations/current/groups/{ulid} PUT /api/v1/organizations/current/groups/{ulid}/members POST /api/v1/organizations/current/invitations
@@ -805,6 +808,7 @@ var writes = strings.Fields(`
 	PATCH /api/v1/widgets/{widget}/alerts/{alert} PATCH /api/v1/dashboards/{dashboard}/subscriptions/{subscription}
 	PUT /api/v1/dashboards/{dashboard}/notices/subscription POST /api/v1/dashboards/{dashboard}/notices/alerts PATCH /api/v1/dashboards/{dashboard}/notices/alerts/{alert}
 	POST /api/v1/widgets/{widget}/alerts POST /api/v1/dashboards/{dashboard}/subscriptions POST /api/v1/widgets/{ulid}/exports POST /api/v1/exports/{ulid}/close
+	POST /api/v1/widgets/{widget}/documents PATCH /api/v1/widgets/{widget}/documents/{document}
 	POST /api/v1/dashboards/{ulid}/exports POST /api/v1/dashboards/{dashboard}/subscriptions/{subscription}/send
 	POST /api/v1/formulas/check POST /api/v1/formulas/draft
 	POST /api/v1/dashboards/{ulid}/comments PATCH /api/v1/dashboards/{ulid}/comments/{comment}

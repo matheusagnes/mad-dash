@@ -124,6 +124,11 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `report.closed_full` | 422 | The organization has no more room for closed reports; `details.maxMegabytes` is how much it has. Delete some, or raise `MD_CLOSED_REPORTS_MAX_MB`. |
 | `export.no_pdf` | 422 | A PDF was asked for, and the server does not have Typst, the program that makes them, or for a dashboard the compiled code of the charts. The image has both. See [configuration](configuration.md#files-with-all-the-rows-of-a-table). |
 | `export.too_large` | - | The `error` of a PDF that would have too many pages or bytes, or take too long. Use filters, or ask for the tables in another format. |
+| `export.empty` | - | The `error` of a document made of a [template](document-templates.md) when the table has no rows with these filters. |
+| `export.template` | - | The `error` of a document whose template asks for columns that the table does not have, or that are hidden from who asked. |
+| `export.no_converter` | 422 | A PDF of a file of Word was asked for, and this installation has [no converter](document-templates.md#a-pdf-of-a-file-of-word). |
+| `export.converter_failed` | - | The `error` when the converter did not answer or refused the document. The file of Word can still be made. |
+| `export.too_wide` | - | The `error` of a file in RTF, which may have 63 columns, or in the format of Excel 97, which may have 256. Ask for the table in another format. |
 | `repository.invalid` | 422 | The git repository of the [content](content-as-code.md#a-git-repository) cannot be used like this, or there is nothing to propose. `details.field` or `details.reason` says why. |
 | `connector.unknown` | 422 | There is no service with this name. |
 | `connector.unauthorized` | 422 | The service refused the credential. Connect again, or check the key. |

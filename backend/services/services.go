@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/console"
 
 	"app/engine/chart"
+	"app/engine/document"
 	"app/engine/lake"
 	"app/engine/llm"
 	"app/engine/network"
@@ -52,6 +53,8 @@ type Services struct {
 	KeyRequests *Tally
 	// Paper makes PDF files. It is nil where its program is not installed.
 	Paper *paper.Press
+	// Converter makes a PDF of a document of a word processor. It is nil where there is none.
+	Converter *document.Converter
 	// Lake is the engine of the copies of whole tables, or nil in an installation without it.
 	Lake *lake.Client
 	// Charts draws cards. It is nil where the compiled frontend is not beside the program.
@@ -125,6 +128,7 @@ func New(env *config.Env, app *laravel.App) Services {
 		Metrics:     counts,
 		KeyRequests: &Tally{},
 		Paper:       press,
+		Converter:   document.NewConverter(read.Converter),
 		Lake:        ofLake,
 		Charts:      painter,
 	}

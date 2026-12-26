@@ -128,6 +128,8 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
 - **Reports on pages** — any table becomes a document: groups inside of groups with their
   subtotals, a cover, a header and a footer with "page X of Y", in PDF, Excel, CSV or HTML.
   [Reference →](docs/reports.md)
+- **Document templates and labels.** A file of Word filled in with the rows, and sheets of labels with QR codes and
+  barcodes. [Reference →](docs/document-templates.md)
 - **Period goals** — compare one metric with a target over fixed inclusive dates,
   preserving filters and showing the period in shared dashboards and exports.
   [Reference →](docs/analysis-editor.md#period-goals)
