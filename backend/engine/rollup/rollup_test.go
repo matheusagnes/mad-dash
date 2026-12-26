@@ -67,9 +67,12 @@ func shop(t testing.TB, change ...func(*model.Definition)) rollup.Source {
 			{"name": "country", "label": "Country", "type": "string", "table": "c", "column": "country"},
 			{"name": "product", "label": "Product", "type": "string", "table": "i", "column": "product"},
 			{"name": "qty", "label": "Quantity", "type": "number", "table": "i", "column": "qty"}],
+		"segments": [{"name": "brazil", "label": "Brazil", "filter": [{"field": "country", "op": "=", "value": "BR"}]},
+			{"name": "late", "label": "Late", "filter": [{"field": "paid", "op": "=", "value": false}]}],
 		"metrics": [
 			{"name": "revenue", "label": "Revenue", "agg": "sum", "field": "total", "filter": []},
 			{"name": "orders", "label": "Orders", "agg": "count", "field": "*", "filter": []},
+			{"name": "late_orders", "label": "Late", "agg": "count", "field": "*", "filter": [{"segment": "late"}]},
 			{"name": "ticket", "label": "Ticket", "agg": "avg", "field": "total", "filter": []},
 			{"name": "first_sale", "label": "First sale", "agg": "min", "field": "order_date", "filter": []},
 			{"name": "last_sold", "label": "Last sold", "agg": "max", "field": "sold_at", "filter": []},
@@ -164,6 +167,10 @@ func TestWhichQuestionsARollupAnswers(t *testing.T) {
 
 		{stored, `{"metrics": ["revenue"], "filters": [{"field": "country", "op": "=", "value": "BR"}]}`, ""},
 		{stored, `{"metrics": ["revenue"], "filters": [{"field": "paid", "op": "=", "value": true}]}`, rollup.FilterNotCovered},
+		{stored, `{"metrics": ["revenue"], "filters": [{"segment": "brazil"}]}`, ""},
+		{stored, `{"metrics": ["revenue"], "filters": [{"segment": "late"}]}`, rollup.FilterNotCovered},
+		{`{"dimensions": ["country"], "metrics": ["revenue"], "filters": [{"segment": "late"}]}`,
+			`{"metrics": ["revenue"], "filters": [{"field": "paid", "op": "=", "value": false}]}`, ""},
 		{stored, `{"metrics": ["revenue"], "filters": [{"field": "revenue", "op": ">", "value": 10}]}`, rollup.MetricFilter},
 		{`{"dimensions": ["country"], "metrics": ["revenue"], "filters": [{"field": "paid", "op": "=", "value": true}]}`,
 			`{"metrics": ["revenue"], "filters": [{"field": "paid", "op": "=", "value": true}, {"field": "paid", "op": "=", "value": true}]}`, ""},
@@ -288,8 +295,9 @@ func TestWhichQuestionsACopyAnswers(t *testing.T) {
 	c := newCopy(t, source)
 	for question, want := range map[string]rollup.Reason{
 		`{"dimensions": ["country", {"field": "sold_at", "bucket": "week"}], "metrics": ["revenue", "ticket", "buyers", "recent"], "orderBy": [{"ref": "ticket"}]}`: "",
-		`{"dimensions": ["sold_at"]}`: rollup.TimeDimensionRaw,
-		`{"metrics": ["last_sold"]}`:  rollup.TimeDimensionRaw,
+		`{"dimensions": ["sold_at"]}`:                                    rollup.TimeDimensionRaw,
+		`{"metrics": ["late_orders"], "filters": [{"segment": "late"}]}`: "",
+		`{"metrics": ["last_sold"]}`:                                     rollup.TimeDimensionRaw,
 		`{"metrics": ["orders"], "filters": [{"field": "sold_at", "op": "<=", "value": "2026-01-31"}]}`:       "",
 		`{"metrics": ["orders"], "filters": [{"field": "sold_at", "op": "<=", "value": "2026-01-31 12:00"}]}`: rollup.FilterTimeUnaligned,
 		`{"dimensions": ["country"], "filters": [{"field": "orders", "op": ">", "value": 3}]}`:                "",
@@ -640,7 +648,7 @@ func TestTheTableHasNamesOfOurs(t *testing.T) {
 }
 
 func TestCellsHaveTheTypeOfTheirColumn(t *testing.T) {
-	source := shop(t, func(d *model.Definition) { d.Fields, d.Metrics = d.Fields[:6], d.Metrics[:0] })
+	source := shop(t, func(d *model.Definition) { d.Fields, d.Metrics, d.Segments = d.Fields[:6], d.Metrics[:0], nil })
 	row := func(change int, value any) []any {
 		row := []any{"007", int64(1), true, "2026-01-31", nil, "2026-01-31"}
 		row[change] = value

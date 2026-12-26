@@ -105,7 +105,7 @@ func Totals(m *sqlgen.Model, question sqlgen.Question, dimensions []sqlgen.Dimen
 
 // resolve checks the calculations, and writes what each one left to the question to say.
 func resolve(m *sqlgen.Model, question sqlgen.Question) (sqlgen.Question, error) {
-	question.Calculations = slices.Clone(question.Calculations)
+	question.Filters, question.Calculations = m.Conditions(question.Filters), slices.Clone(question.Calculations)
 	at, bucket := dates(m, question.Dimensions)
 	taken := map[string]bool{}
 	for i := range question.Calculations {

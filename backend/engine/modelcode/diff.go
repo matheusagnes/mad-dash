@@ -43,6 +43,7 @@ func Compare(stored, incoming *File) []Change {
 		compare("joins", a.Joins, b.Joins, func(j model.Join) string { return j.Left + "→" + j.Right }),
 		compare("fields", a.Fields, b.Fields, func(f model.Field) string { return f.Name }),
 		compare("metrics", a.Metrics, b.Metrics, func(m model.Metric) string { return m.Name }),
+		compare("segments", a.Segments, b.Segments, func(s model.Segment) string { return s.Name }),
 		compare("params", a.Params, b.Params, func(p model.Param) string { return p.Name }),
 	)...)
 	if !same(stored.Materialization, incoming.Materialization) {

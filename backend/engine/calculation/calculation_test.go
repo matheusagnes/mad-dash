@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"strconv"
 	"strings"
 	"testing"
@@ -46,6 +47,7 @@ func shop(t testing.TB, table string) *sqlgen.Model {
 			{Name: "buyers", Agg: model.CountDistinct, Field: "buyer"}, {Name: "ticket", Expression: "revenue / orders"},
 			{Name: "profit", Expression: "revenue * 0.5 - orders * 2"},
 		},
+		Segments: []model.Segment{{Name: "this_month", Filter: []model.Filter{{Field: "day", Op: "=", Value: "this-month"}}}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -254,5 +256,22 @@ func TestCalculationsThatSayTooMuchOrTooLittle(t *testing.T) {
 		if got, err := sqlgen.ParseCalculations(value); err == nil {
 			t.Errorf("%s was accepted: %+v", text, got)
 		}
+	}
+}
+
+// The period of a segment is one of the question, and moves with the comparison.
+func TestTheDatesOfASegmentMoveToo(t *testing.T) {
+	m := shop(t, "sales")
+	plan := func(filter string) *calculation.Plan {
+		p, err := calculation.New(m, parse(t, `{"metrics":["revenue"],"filters":[`+filter+`],"calculations":[{"name":"before","metric":"revenue","kind":"previous","date":"day"}]}`), options)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return p
+	}
+	with, without := plan(`{"segment":"this_month"}`), plan(`{"field":"day","op":"=","value":"this-month"}`)
+	if len(with.Questions) != 2 || !reflect.DeepEqual(with.Questions, without.Questions) {
+		t.Errorf("got %+v, want %+v", with.Questions, without.Questions)
 	}
 }
