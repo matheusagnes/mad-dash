@@ -12,6 +12,7 @@ import { X } from 'lucide-react';
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/cn';
+import { useReturnFocus } from './return-focus';
 
 export const Sheet = DialogPrimitive.Root;
 export const SheetTrigger = DialogPrimitive.Trigger;
@@ -34,8 +35,9 @@ export const SheetContent = React.forwardRef<
     /** Hide the built-in ✕ when the sheet's own header already offers one. */
     hideClose?: boolean;
   }
->(({ className, children, side = 'left', hideClose = false, ...props }, ref) => {
+>(({ className, children, side = 'left', hideClose = false, onCloseAutoFocus, ...props }, ref) => {
   const { t } = useTranslation();
+  const { opening, ...returning } = useReturnFocus(onCloseAutoFocus);
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay
@@ -52,7 +54,9 @@ export const SheetContent = React.forwardRef<
           className,
         )}
         {...props}
+        {...returning}
       >
+        {opening}
         {children}
         {!hideClose && (
           // 44px target: this is the primary way out of a full-height sheet on

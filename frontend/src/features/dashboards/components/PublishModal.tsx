@@ -103,61 +103,72 @@ export function PublishModal({
           <DialogDescription>{t('publishModal.description')}</DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-1.5">
-          <div className="flex items-baseline justify-between">
-            <Label htmlFor="publish-notes">{t('publishModal.notesLabel')}</Label>
-            <span className="text-[10px] tabular-nums text-muted-foreground">
-              {notes.length}/{NOTES_MAX}
-            </span>
+        <form
+          className="contents"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void publish();
+          }}
+        >
+          <div className="space-y-1.5">
+            <div className="flex items-baseline justify-between">
+              <Label htmlFor="publish-notes">{t('publishModal.notesLabel')}</Label>
+              <span className="text-[10px] tabular-nums text-muted-foreground">
+                {notes.length}/{NOTES_MAX}
+              </span>
+            </div>
+            <Input
+              id="publish-notes"
+              maxLength={NOTES_MAX}
+              placeholder={t('publishModal.notesPlaceholder')}
+              disabled={pending}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value.slice(0, NOTES_MAX))}
+            />
           </div>
-          <Input
-            id="publish-notes"
-            maxLength={NOTES_MAX}
-            placeholder={t('publishModal.notesPlaceholder')}
-            disabled={pending}
-            value={notes}
-            onChange={(e) => setNotes(e.target.value.slice(0, NOTES_MAX))}
-          />
-        </div>
 
-        <div className="rounded-md border bg-secondary/30 px-3 py-2">
-          <p className="mb-1 text-xs font-medium text-muted-foreground">
-            {firstVersion ? t('publishModal.firstVersion') : t('publishModal.changesTitle')}
-          </p>
-          <div className="max-h-48 overflow-y-auto">
-            {/* Never claim "no changes" before the published side answered. */}
-            {changesState === 'ready' ? (
-              <ChangeList changes={changes} names={names} />
-            ) : (
-              <p className="py-2 text-sm text-muted-foreground">
-                {t(
-                  changesState === 'pending'
-                    ? 'publishBar.diffPending'
-                    : 'publishBar.diffUnavailable',
+          <div className="rounded-md border bg-secondary/30 px-3 py-2">
+            <p className="text-xs font-medium text-muted-foreground">
+              {firstVersion ? t('publishModal.firstVersion') : t('publishModal.changesTitle')}
+            </p>
+            {/* The first one is not without changes: there is nothing to compare it with. */}
+            {!(firstVersion && changes.length === 0) && (
+              <div className="mt-1 max-h-48 overflow-y-auto">
+                {/* Never claim "no changes" before the published side answered. */}
+                {changesState === 'ready' ? (
+                  <ChangeList changes={changes} names={names} />
+                ) : (
+                  <p className="py-2 text-sm text-muted-foreground">
+                    {t(
+                      changesState === 'pending'
+                        ? 'publishBar.diffPending'
+                        : 'publishBar.diffUnavailable',
+                    )}
+                  </p>
                 )}
-              </p>
+              </div>
             )}
           </div>
-        </div>
 
-        {saveFailed && (
-          <p role="alert" className="text-sm text-destructive">
-            {t('editor.publishSaveFailed')}
-          </p>
-        )}
-        <DialogFooter>
-          <Button variant="outline" onClick={() => close(false)} disabled={pending}>
-            {t('common:cancel')}
-          </Button>
-          <Button onClick={publish} disabled={pending}>
-            {pending ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Rocket className="h-4 w-4" />
-            )}
-            {t('publish')}
-          </Button>
-        </DialogFooter>
+          {saveFailed && (
+            <p role="alert" className="text-sm text-destructive">
+              {t('editor.publishSaveFailed')}
+            </p>
+          )}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => close(false)} disabled={pending}>
+              {t('common:cancel')}
+            </Button>
+            <Button type="submit" disabled={pending}>
+              {pending ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Rocket className="h-4 w-4" />
+              )}
+              {t('publish')}
+            </Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );

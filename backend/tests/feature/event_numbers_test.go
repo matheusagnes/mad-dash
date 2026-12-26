@@ -256,9 +256,9 @@ func TestTheEndOfAGoalIsOnlyForWhoMayKnowIt(t *testing.T) {
 	}
 	organization := w.client.Find[models.Organization](w.ana.Organization.ID)
 	hidden("the chart of a visitor", drawn(tenant.WithOrganization(w.client.Context(), &organization)))
-	token := linked(t, owner.PostJSON(address+"/public-link", map[string]any{"numbers": false})).Token
+	token := linked(t, owner.PostJSON(address+"/links/public", map[string]any{"numbers": false})).Token
 	hidden("a link without numbers", w.client.Get(publicTimelines+token).AssertOK().Body)
-	owner.PostJSON(address+"/public-link", map[string]any{"numbers": true}).AssertOK()
+	owner.PostJSON(address+"/links/public", map[string]any{"numbers": true}).AssertOK()
 	contains(t, w.client.Get(publicTimelines+token).AssertOK().Body, "Goal met: Team goal")
 
 	owner.PutJSON("/api/v1/datasources/"+w.source.ULID+"/access", map[string]any{"restricted": true}).AssertOK()
@@ -277,7 +277,7 @@ func TestTheEndOfAGoalIsOnlyForWhoMayKnowIt(t *testing.T) {
 	hidden("the chart of a viewer", drawn(inside(w.client, leo)))
 	refused(t, editor.PatchJSON(event, map[string]any{"title": "Mine"}), http.StatusNotFound, "resource.not_found")
 	refused(t, editor.Delete(event), http.StatusNotFound, "resource.not_found")
-	refused(t, editor.PostJSON(address+"/public-link", nil), http.StatusForbidden, "auth.forbidden") // it goes on with numbers
+	refused(t, editor.PostJSON(address+"/links/public", nil), http.StatusForbidden, "auth.forbidden") // it goes on with numbers
 
 	hidden("the files of the content", asFiles(t, w.client, w.ana)["timelines/results.yaml"])
 
