@@ -110,6 +110,7 @@ const (
 	ExportNoPDF                   = "export.no_pdf"
 	ExportOutdated                = "export.outdated"
 	ReportsFull                   = "report.closed_full"
+	ReportBorrows                 = "report.borrows"
 	DownloadForbidden             = "download.forbidden"
 	AIStudyTooMany                = "ai.study_too_many"
 	AIStudyNotPlanned             = "ai.study_not_planned"

@@ -489,6 +489,8 @@ func TestAGoalOfACardThatReadsWhatTheReaderDoesNotSee(t *testing.T) {
 	}
 	file := files + "/" + made.Data.ULID + "/file"
 	contains(t, reader.Get(file).AssertOK().Body, "% Wanted")
+	theirs := ulidOf(t, r.owner.PostJSON(widgets+"/"+card+"/exports", map[string]any{"format": "csv"}).AssertStatus(http.StatusAccepted).Body)
+	refused(t, r.owner.PostJSON(files+"/"+theirs+"/close", map[string]any{"name": "March"}), http.StatusUnprocessableEntity, "report.borrows")
 	contains(t, reader.Get(plain(card)).AssertOK().Body, "% Wanted")
 
 	r.restrict()
