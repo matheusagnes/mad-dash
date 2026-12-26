@@ -142,6 +142,21 @@ type sparkConnector struct {
 func (c *sparkConnector) Driver() driver.Driver { return nil }
 
 func (c *sparkConnector) Connect(ctx context.Context) (driver.Conn, error) {
+	connection, err := c.reach(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := connection.enter(ctx); err != nil {
+		connection.network.Close()
+
+		return nil, err
+	}
+
+	return connection, nil
+}
+
+// reach is a connection without a session.
+func (c *sparkConnector) reach(ctx context.Context) (*sparkConn, error) {
 	network, err := c.settings.Dial(ctx, "tcp", c.source.address(Ports[Spark]))
 	if err != nil {
 		return nil, err
@@ -161,45 +176,39 @@ func (c *sparkConnector) Connect(ctx context.Context) (driver.Conn, error) {
 		}
 		network = secure
 	}
-	connection, err := c.enter(ctx, network)
-	if err != nil {
+	if err := saslPlain(network, cmp.Or(c.source.Username, "anonymous"), cmp.Or(c.source.Password, "x")); err != nil {
 		network.Close()
 
-		return nil, err
-	}
-
-	return connection, nil
-}
-
-func (c *sparkConnector) enter(ctx context.Context, network net.Conn) (*sparkConn, error) {
-	if err := saslPlain(network, cmp.Or(c.source.Username, "anonymous"), cmp.Or(c.source.Password, "x")); err != nil {
 		return nil, err
 	}
 	most := int32(256 << 20)
 	config := &thrift.TConfiguration{MaxMessageSize: most, MaxFrameSize: most}
 	framed := thrift.NewTFramedTransportConf(thrift.NewTSocketFromConnConf(network, config), config)
 	protocol := thrift.NewTBinaryProtocolConf(framed, config)
-	connection := &sparkConn{network: network, client: hiveserver.NewTCLIServiceClient(thrift.NewTStandardClient(protocol, protocol))}
 
+	return &sparkConn{from: c, network: network, client: hiveserver.NewTCLIServiceClient(thrift.NewTStandardClient(protocol, protocol))}, nil
+}
+
+func (c *sparkConn) enter(ctx context.Context) error {
 	open := hiveserver.NewTOpenSessionReq()
 	open.ClientProtocol = hiveserver.TProtocolVersion_HIVE_CLI_SERVICE_PROTOCOL_V8
-	open.Configuration = map[string]string{"use:database": c.source.sparkDatabase()}
-	answer, err := connection.client.OpenSession(ctx, open)
+	open.Configuration = map[string]string{"use:database": c.from.source.sparkDatabase()}
+	answer, err := c.client.OpenSession(ctx, open)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if err := sparkFailure(answer.GetStatus()); err != nil {
-		return nil, err
+		return err
 	}
-	connection.session = answer.GetSessionHandle()
+	c.session = answer.GetSessionHandle()
 	// What a person writes as ${...} is text, and a name such as csv.`file` is only of a table.
 	for _, setting := range []string{"SET spark.sql.session.timeZone=UTC", "SET spark.sql.variable.substitute=false", "SET spark.sql.runSQLOnFiles=false"} {
-		if err := connection.set(ctx, setting); err != nil {
-			return nil, err
+		if err := c.set(ctx, setting); err != nil {
+			return err
 		}
 	}
 
-	return connection, nil
+	return nil
 }
 
 // saslPlain enters with a name and a password. Every message has a letter of what it is, and
@@ -236,6 +245,7 @@ func saslPlain(network io.ReadWriter, username, password string) error {
 }
 
 type sparkConn struct {
+	from    *sparkConnector
 	network net.Conn
 	client  *hiveserver.TCLIServiceClient
 	session *hiveserver.TSessionHandle
@@ -259,6 +269,27 @@ func (c *sparkConn) Close() error {
 	return c.network.Close()
 }
 
+// abandon stops what the server does for a connection that was cut. It says whether a query has
+// ended only when it has, or some seconds later, so the time of a query usually ends in between.
+// Closing a session stops its queries, and another connection may close it.
+func (c *sparkConn) abandon() {
+	if c.session == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	other, err := c.from.reach(ctx)
+	if err != nil {
+		return
+	}
+	defer other.network.Close()
+	other.call(ctx, func() error {
+		_, err := other.client.CloseSession(ctx, &hiveserver.TCloseSessionReq{SessionHandle: c.session})
+
+		return err
+	})
+}
+
 // within gives a time to what is done when nobody waits any longer.
 func (c *sparkConn) within(limit time.Duration, work func(context.Context) error) {
 	ctx, cancel := context.WithTimeout(context.Background(), limit)
@@ -276,6 +307,7 @@ func (c *sparkConn) call(ctx context.Context, work func() error) error {
 	err := work()
 	if !stop() {
 		c.broken = true
+		c.abandon()
 
 		return ctx.Err()
 	}
