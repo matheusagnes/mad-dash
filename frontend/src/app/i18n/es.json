@@ -4798,6 +4798,18 @@
         "list_customers": {
           "running": "Listando clientes…",
           "done": "Clientes listados"
+        },
+        "list_templates": {
+          "running": "Listando modelos de dashboard…",
+          "done": "Modelos de dashboard listados"
+        },
+        "get_template": {
+          "running": "Abriendo modelo de dashboard…",
+          "done": "Modelo de dashboard abierto"
+        },
+        "apply_template": {
+          "running": "Aplicando el modelo a los clientes…",
+          "done": "Modelo aplicado"
         }
       }
     },
@@ -6080,7 +6092,9 @@
       "customer_person_added": "Dio acceso a alguien de un cliente",
       "customer_person_removed": "Quitó a alguien de un cliente",
       "customer_content_changed": "Cambió de qué cliente es",
-      "customer_databases_changed": "Cambió las bases de los clientes"
+      "customer_databases_changed": "Cambió las bases de los clientes",
+      "template_chosen": "Eligió un dashboard como modelo, o dejó de usarlo",
+      "template_applied": "Aplicó un modelo a un cliente"
     },
     "subjects": {
       "dashboard": "dashboard",
@@ -6402,6 +6416,77 @@
       "base": "Base modelo",
       "failed": "No se pudieron cargar los clientes.",
       "baseHint": "Cada cliente tiene su propia base aquí. Sin elegir uno, usa los números de la base modelo."
+    }
+  },
+  "templates": {
+    "title": "Modelos",
+    "subtitle": "Un dashboard que se convierte en el de cada cliente. La copia lee la conexión del cliente y sigue al modelo hasta que alguien cambia la copia.",
+    "failed": "No se pudieron cargar los modelos.",
+    "failedOne": "No se pudo cargar este modelo.",
+    "notFound": "Este modelo no existe, o usted no lo ve completo.",
+    "failedAction": "No funcionó. Inténtelo de nuevo.",
+    "empty": "Todavía no hay modelos",
+    "emptyHint": "Abra un dashboard terminado y elija “Usar como modelo” en el menú de más acciones.",
+    "chooseOne": "Ver los dashboards",
+    "makeOne": "Usar como modelo",
+    "copiesOf": "Copias de los clientes",
+    "copies_one": "{{count}} cliente lo tiene",
+    "copies_other": "{{count}} clientes lo tienen",
+    "oneHint": "Marque los clientes que tendrán este dashboard. Lo que cambie en el modelo solo llega a las copias cuando las actualice aquí.",
+    "edit": "Editar modelo",
+    "stop": "Dejar de ser modelo",
+    "stopped": "Volvió a ser un dashboard común. Las copias se quedan.",
+    "behind_one": "El modelo cambió después de la copia de {{count}} cliente.",
+    "behind_other": "El modelo cambió después de las copias de {{count}} clientes.",
+    "update_one": "Actualizar {{count}} copia",
+    "update_other": "Actualizar {{count}} copias",
+    "noCustomers": "Ningún cliente para recibir la copia",
+    "everybody": "Todos los que ya tienen una conexión elegida",
+    "review_one": "Revisar {{count}} cliente",
+    "review_other": "Revisar {{count}} clientes",
+    "state": {
+      "none": "Sin copia",
+      "current": "Al día",
+      "behind": "Desactualizada"
+    },
+    "open": "Abrir",
+    "openOf": "Abrir el de {{name}}",
+    "source": "Conexión en lugar de {{name}}",
+    "sourceOf": "Conexión de {{customer}} en lugar de {{name}}",
+    "noSource": "Este cliente no tiene una conexión de tipo {{engine}}. Cree una, o pásele una que ya existe.",
+    "choose": "Elija",
+    "shared": "{{name}} (la misma del modelo)",
+    "collection": "Colección",
+    "collectionOf": "Colección de {{customer}}",
+    "firstCollection": "La primera del cliente",
+    "reviewTitle": "Qué va a pasar",
+    "done": "Listo",
+    "publish": "Publicar las copias",
+    "publishHint": "Las personas del cliente las verán. Sin esto, quedan en borrador para el equipo.",
+    "make_one": "Aplicar en {{count}} cliente",
+    "make_other": "Aplicar en {{count}} clientes",
+    "will": {
+      "created": "Se creará",
+      "updated": "Se actualizará",
+      "unchanged": "Ya está al día",
+      "kept": "Queda como está",
+      "refused": "No se puede crear"
+    },
+    "was": {
+      "created": "Creada",
+      "updated": "Actualizada",
+      "unchanged": "Ya estaba al día",
+      "kept": "Quedó como estaba",
+      "refused": "No se creó"
+    },
+    "keptHint": "Alguien cambió o borró esto en la copia, así que no se actualiza:",
+    "reasons": {
+      "missing_source": "Elija la conexión que leerá este cliente.",
+      "other_source": "La conexión elegida no es de este cliente.",
+      "other_collection": "La colección elegida no es de este cliente.",
+      "source_change_unsupported": "La copia ya lee otra conexión. Borre la copia para empezar de nuevo.",
+      "read_only": "Usted solo puede ver la copia de este cliente.",
+      "other": "Alguna parte del modelo no sirve para la conexión de este cliente."
     }
   }
 }

@@ -85,6 +85,7 @@ whose owner is an `editor` can build and publish.
 | Widgets | `list_widgets`, `get_widget`, `preview_widget`, `create_widget`, `update_widget`, `render_widget`, `delete_widget` |
 | History | `list_versions`, `restore_version` |
 | Dashboards | `list_dashboards`, `get_dashboard`, `create_dashboard`, `update_dashboard`, `publish_dashboard`, `list_dashboard_versions`, `rollback_dashboard`, `delete_dashboard` |
+| Templates | `list_templates`, `get_template`, `apply_template` |
 | Sharing | `share_dashboard`, `revoke_public_link`, `create_embed_token` |
 
 Three of these carry most of the weight:

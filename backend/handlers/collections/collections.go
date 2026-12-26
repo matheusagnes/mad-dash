@@ -73,22 +73,12 @@ func Store(r *web.Request) *web.Response {
 	}
 	collection := models.Collection{
 		Name: data.String("name"), Description: data.StringOrNil("description"), Color: data.StringOrNil("color"),
-		CreatedBy: tenant.Author(r),
 	}
 	customer, err := customers.Chosen(r, data, nil, true)
 	if err != nil {
 		return web.Fail(err)
 	}
-	err = tenant.CreateWithSlug(r, "collections", collection.Name, "collection", func(ctx context.Context, slug string) error {
-		collection.Slug, collection.ID = slug, 0
-		collection.CustomerID, collection.Restricted = customer, customer != nil
-		if err := tenant.Create(ctx, &collection); err != nil {
-			return err
-		}
-
-		return customers.Moved(ctx, models.CollectionSubject, collection.ID, audit.OfCollection(&collection), nil, customer, db.Values{})
-	})
-	if err != nil {
+	if err := customers.NewCollection(r, &collection, customer); err != nil {
 		return web.Fail(err)
 	}
 	may, err := permissions.Of(r)

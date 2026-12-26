@@ -187,6 +187,8 @@ export interface Dashboard {
   customer?: { ulid: string; name: string } | null;
   /** Some card reads the database of each customer, so somebody chooses whose numbers to see. */
   perCustomer?: boolean;
+  /** Copies of it are made for the customers. */
+  template?: boolean;
   draftUpdatedAt: string | null;
   createdAt: string | null;
   updatedAt: string | null;

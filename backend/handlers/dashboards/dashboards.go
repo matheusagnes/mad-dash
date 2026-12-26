@@ -67,7 +67,9 @@ type full struct {
 	Customer   *customers.Name     `json:"customer,omitzero"`
 	// PerCustomer: some card reads the database of each customer, so who works for more than one
 	// chooses which to see.
-	PerCustomer      bool           `json:"perCustomer,omitzero"`
+	PerCustomer bool `json:"perCustomer,omitzero"`
+	// Template: copies of it are made for the customers.
+	Template         bool           `json:"template,omitzero"`
 	PublishedVersion *int64         `json:"publishedVersion"`
 	PublishedAt      *string        `json:"publishedAt"`
 	DraftUpdatedAt   *string        `json:"draftUpdatedAt"`
@@ -396,6 +398,9 @@ func show(ctx context.Context, may *permissions.Permissions, document *boards.Do
 	customer, err := customers.Of(ctx, board.CollectionID)
 	if err != nil {
 		return web.Fail(err)
+	}
+	if !may.External() {
+		shown.Template = board.Template
 	}
 	if !may.External() && customer == nil {
 		shown.PerCustomer, err = boards.PerCustomer(ctx, document.Layout.Widgets())

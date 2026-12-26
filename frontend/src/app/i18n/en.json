@@ -4798,6 +4798,18 @@
         "list_customers": {
           "running": "Listing customers…",
           "done": "Customers listed"
+        },
+        "list_templates": {
+          "running": "Listing dashboard templates…",
+          "done": "Dashboard templates listed"
+        },
+        "get_template": {
+          "running": "Opening dashboard template…",
+          "done": "Dashboard template opened"
+        },
+        "apply_template": {
+          "running": "Applying the template to the customers…",
+          "done": "Template applied"
         }
       }
     },
@@ -6080,7 +6092,9 @@
       "customer_person_added": "Let somebody of a customer in",
       "customer_person_removed": "Removed somebody of a customer",
       "customer_content_changed": "Changed whose customer it is of",
-      "customer_databases_changed": "Changed the databases of the customers"
+      "customer_databases_changed": "Changed the databases of the customers",
+      "template_chosen": "Chose a dashboard as a template, or stopped",
+      "template_applied": "Applied a template to a customer"
     },
     "subjects": {
       "dashboard": "dashboard",
@@ -6402,6 +6416,77 @@
       "base": "Base database",
       "failed": "The customers could not be loaded.",
       "baseHint": "Each customer has its own database here. Without choosing one, it uses the numbers of the base database."
+    }
+  },
+  "templates": {
+    "title": "Templates",
+    "subtitle": "One dashboard that becomes the one of each customer. The copy reads the connection of the customer, and follows the template until somebody changes the copy.",
+    "failed": "The templates could not be loaded.",
+    "failedOne": "This template could not be loaded.",
+    "notFound": "This template does not exist, or you do not see all of it.",
+    "failedAction": "It did not work. Try again.",
+    "empty": "No templates yet",
+    "emptyHint": "Open a finished dashboard and choose “Use as a template” in the menu of more actions.",
+    "chooseOne": "See the dashboards",
+    "makeOne": "Use as a template",
+    "copiesOf": "Copies of the customers",
+    "copies_one": "{{count}} customer has it",
+    "copies_other": "{{count}} customers have it",
+    "oneHint": "Choose the customers who will have this dashboard. What you change in the template only gets to the copies when you update them here.",
+    "edit": "Edit template",
+    "stop": "No longer a template",
+    "stopped": "It is an ordinary dashboard again. The copies stay.",
+    "behind_one": "The template changed after the copy of {{count}} customer.",
+    "behind_other": "The template changed after the copies of {{count}} customers.",
+    "update_one": "Update {{count}} copy",
+    "update_other": "Update {{count}} copies",
+    "noCustomers": "No customer to have a copy",
+    "everybody": "All who have a connection chosen",
+    "review_one": "Review {{count}} customer",
+    "review_other": "Review {{count}} customers",
+    "state": {
+      "none": "No copy",
+      "current": "Up to date",
+      "behind": "Behind"
+    },
+    "open": "Open",
+    "openOf": "Open the one of {{name}}",
+    "source": "Connection in place of {{name}}",
+    "sourceOf": "Connection of {{customer}} in place of {{name}}",
+    "noSource": "This customer has no {{engine}} connection. Create one, or give one that exists to this customer.",
+    "choose": "Choose",
+    "shared": "{{name}} (the one of the template)",
+    "collection": "Collection",
+    "collectionOf": "Collection of {{customer}}",
+    "firstCollection": "The first one of the customer",
+    "reviewTitle": "What will happen",
+    "done": "Done",
+    "publish": "Publish the copies",
+    "publishHint": "The people of the customer see them. Without this, they are drafts for the team.",
+    "make_one": "Apply to {{count}} customer",
+    "make_other": "Apply to {{count}} customers",
+    "will": {
+      "created": "Will be created",
+      "updated": "Will be updated",
+      "unchanged": "Is up to date already",
+      "kept": "Stays as it is",
+      "refused": "Cannot be made"
+    },
+    "was": {
+      "created": "Created",
+      "updated": "Updated",
+      "unchanged": "Was up to date already",
+      "kept": "Stayed as it was",
+      "refused": "Was not made"
+    },
+    "keptHint": "Somebody changed or deleted this in the copy, so it is not updated:",
+    "reasons": {
+      "missing_source": "Choose the connection that this customer will read.",
+      "other_source": "The chosen connection is not of this customer.",
+      "other_collection": "The chosen collection is not of this customer.",
+      "source_change_unsupported": "The copy reads another connection already. Delete the copy to start again.",
+      "read_only": "You may only see the copy of this customer.",
+      "other": "Some part of the template does not fit the connection of this customer."
     }
   }
 }

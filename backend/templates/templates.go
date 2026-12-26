@@ -387,7 +387,7 @@ func (m *Maker) finish(ctx context.Context, customer *models.Customer, copied *C
 	if err != nil {
 		return err
 	}
-	if m.Publish {
+	if m.Publish && !m.Dry {
 		for _, opened := range result.Dashboards {
 			one, err := tenant.Query[models.Dashboard](ctx).WhereEq("ulid", opened.ULID).First(ctx)
 			if err != nil {

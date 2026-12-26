@@ -43,6 +43,8 @@ import { TabBar } from '../components/TabBar';
 import { useEditorStore } from '../editor-store';
 import { useAutoRefresh } from '../hooks/useAutoRefresh';
 import { usePictures } from '../hooks/usePictures';
+import { useHasCustomers } from '@/features/customers/queries';
+import { useChooseTemplate } from '@/features/templates/queries';
 import { useDashboardLook } from '@/features/brand/studio-look';
 import { useDashboardRefresh } from '../hooks/useDashboardRefresh';
 import { useKeptFilters } from '../hooks/useKeptFilters';
@@ -118,6 +120,8 @@ export function DashboardViewPage() {
   );
 
   const { refreshing, refresh } = useDashboardRefresh(ulid);
+  const hasCustomers = useHasCustomers();
+  const choose = useChooseTemplate(ulid);
   const loadPicture = usePictures(ulid);
   useDashboardLook(dashboard?.look);
 
@@ -324,6 +328,13 @@ export function DashboardViewPage() {
               canDistribute={!demo}
               canDownload={mayDownload}
               hasVersions={!external}
+              template={hasCustomers ? (dashboard?.template ?? false) : undefined}
+              onMakeTemplate={() =>
+                choose.mutate(true, {
+                  onSuccess: () => void navigate(`/customers/templates/${ulid}`),
+                  onError: () => toast.error(t('templates:failedAction')),
+                })
+              }
               onShare={() => setShareOpen(true)}
               onSubscribe={() => setSubscriptionsOpen(true)}
               onEmbed={() => setEmbedOpen(true)}

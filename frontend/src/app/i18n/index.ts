@@ -40,6 +40,7 @@ void i18n
       'common',
       // Whose the content is: the page of each customer, its team and its people.
       'customers',
+      'templates',
       'glossary',
       'history',
       'operations',

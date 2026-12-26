@@ -44,6 +44,7 @@ import (
 	"app/handlers/snippets"
 	"app/handlers/solutions"
 	"app/handlers/sso"
+	"app/handlers/templates"
 	"app/handlers/timelines"
 	"app/handlers/trash"
 	"app/handlers/uploads"
@@ -346,6 +347,13 @@ func boards(route *routing.Router) {
 		editor.Get("/{ulid}/integration", dashboards.ShowIntegration).Name("integration")
 		route.Middleware(access.ThrottleEmbeds{}, access.Role{Minimum: models.Editor}).Post("/{ulid}/embed-token", dashboards.StoreToken).Name("embed-token")
 		route.Middleware(access.ThrottleQueries{}, access.Role{Minimum: models.Editor}).Post("/{ulid}/integration-preview", dashboards.StorePreview).Name("integration-preview")
+	})
+	route.Prefix("/templates").Name("templates.").Middleware(access.Role{Minimum: models.Editor}).Group(func(route *routing.Router) {
+		route.Get("/", templates.Index).Name("index")
+		route.Get("/{ulid}", templates.Show).Name("show")
+		route.Put("/{ulid}", templates.Update).Name("update")
+		route.Post("/{ulid}/plan", templates.Plan).Name("plan")
+		route.Post("/{ulid}/copies", templates.Apply).Name("copies.store")
 	})
 	route.Prefix("/embed-tokens").Name("embed-tokens.").Middleware(access.Role{Minimum: models.Editor}).Group(func(route *routing.Router) {
 		route.Get("/", dashboards.IndexTokens).Name("index")

@@ -515,6 +515,21 @@ func Chosen(ctx context.Context, data input.Data, from *int64, isNew bool) (*int
 // Field is where a request says whose something is.
 const Field = "customerUlid"
 
+// NewCollection makes a collection, of a customer or of none.
+func NewCollection(ctx context.Context, collection *models.Collection, customer *int64) error {
+	collection.CreatedBy = tenant.Author(ctx)
+
+	return tenant.CreateWithSlug(ctx, "collections", collection.Name, "collection", func(ctx context.Context, slug string) error {
+		collection.Slug, collection.ID = slug, 0
+		collection.CustomerID, collection.Restricted = customer, customer != nil
+		if err := tenant.Create(ctx, collection); err != nil {
+			return err
+		}
+
+		return Moved(ctx, models.CollectionSubject, collection.ID, audit.OfCollection(collection), nil, customer, db.Values{})
+	})
+}
+
 // Moved writes down that something is of another customer now, or of none. What was of one
 // stays closed until somebody opens it, also to the customers that it was given to before.
 func Moved(ctx context.Context, kind models.Subject, id int64, subject audit.Subject, from, to *int64, values db.Values) error {
