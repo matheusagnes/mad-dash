@@ -253,6 +253,18 @@ func (k *Keeper) forget(one *reader) {
 	one.end()
 }
 
+// again ends the engine of an organization, and the next question begins another one. A query that
+// is running is asked again.
+func (k *Keeper) again(name string) {
+	k.mu.Lock()
+	one := k.readers[name]
+	k.mu.Unlock()
+	if one != nil {
+		<-one.started
+		k.forget(one)
+	}
+}
+
 // free ends the engine that has been waiting the longest.
 func (k *Keeper) free() bool {
 	var oldest *reader
@@ -358,7 +370,12 @@ func (k *Keeper) order(w http.ResponseWriter, r *http.Request, name string, body
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(outcome.Receipt)
+	w.Write(outcome.Answer)
+
+	var asked engine.Order
+	if json.Unmarshal(body, &asked) == nil && asked.Erase != nil {
+		k.again(name) // the engine may have in its memory what is not in the files any more
+	}
 }
 
 // reader is the process that answers about one organization.

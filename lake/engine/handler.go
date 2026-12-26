@@ -166,28 +166,34 @@ type Order struct {
 	Tidy    *Tidying  `json:"tidy,omitempty"`
 	Drop    string    `json:"drop,omitempty"`
 	Clear   bool      `json:"clear,omitempty"` // every table
+	Look    *Erasure  `json:"look,omitempty"`
+	Erase   *Erasure  `json:"erase,omitempty"`
 }
 
 // Outcome is what became of an order.
 type Outcome struct {
-	Status  int      `json:"status"` // of HTTP
-	Receipt *Receipt `json:"receipt,omitempty"`
-	Failure *Failure `json:"failure,omitempty"`
+	Status  int             `json:"status"` // of HTTP
+	Answer  json.RawMessage `json:"answer,omitempty"`
+	Failure *Failure        `json:"failure,omitempty"`
 }
 
 // Carry does an order. The failures are in the outcome.
 func Carry(ctx context.Context, lake Lake, o Options, order Order) Outcome {
-	receipt, err := carry(ctx, lake, o, order)
+	answer, err := carry(ctx, lake, o, order)
+	var text []byte
+	if err == nil {
+		text, err = json.Marshal(answer)
+	}
 	if err != nil {
 		status, code := kindOf(ctx, err)
 
 		return Outcome{Status: status, Failure: &Failure{code, strings.ReplaceAll(err.Error(), lake.Folder, "")}}
 	}
 
-	return Outcome{Status: http.StatusOK, Receipt: receipt}
+	return Outcome{Status: http.StatusOK, Answer: text}
 }
 
-func carry(ctx context.Context, lake Lake, o Options, order Order) (*Receipt, error) {
+func carry(ctx context.Context, lake Lake, o Options, order Order) (any, error) {
 	writer, err := OpenWriter(ctx, lake, o)
 	if err != nil {
 		return nil, err
@@ -202,6 +208,10 @@ func carry(ctx context.Context, lake Lake, o Options, order Order) (*Receipt, er
 		return nil, writer.Drop(ctx, order.Drop)
 	case order.Clear:
 		return nil, writer.Clear(ctx)
+	case order.Look != nil:
+		return writer.Look(ctx, *order.Look)
+	case order.Erase != nil:
+		return writer.Erase(ctx, *order.Erase)
 	}
 
 	return nil, refuse("There is nothing to do.")
@@ -215,6 +225,8 @@ func kindOf(ctx context.Context, err error) (int, string) {
 		return http.StatusUnprocessableEntity, "refused"
 	case errors.Is(err, ErrChanged):
 		return http.StatusUnprocessableEntity, "changed"
+	case errors.Is(err, ErrLeft):
+		return http.StatusInternalServerError, "left"
 	case errors.Is(err, ErrBusy):
 		return http.StatusServiceUnavailable, "busy"
 	case errors.Is(err, ErrTooLarge):
