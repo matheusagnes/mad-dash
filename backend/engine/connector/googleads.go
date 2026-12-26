@@ -18,7 +18,8 @@ const (
 )
 
 // googleAds reads the campaigns of an account, also through the manager account of an agency.
-// Since September 2026 the access is the one of the project of the app: there is no developer token.
+// The access is the one of the project of the app. Developer tokens ended on September 9, 2026, and the
+// header is ignored: https://developers.google.com/google-ads/api/docs/get-started/dev-token
 type googleAds struct{}
 
 func (googleAds) Spec() *Spec {

@@ -352,7 +352,7 @@ it('tells an editor to ask, and shows an administrator how to register', async (
   expect(await dialog.findByLabelText('Endereço de retorno')).toHaveValue(
     'https://bi.example/connectors/callback',
   );
-  expect(dialog.getAllByRole('listitem')).toHaveLength(5);
+  expect(dialog.getAllByRole('listitem')).toHaveLength(6);
 });
 
 it('takes the code out of the address, sends it once and says why it failed', async () => {
