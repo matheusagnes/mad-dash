@@ -107,7 +107,7 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
   `MD_TEST_SQLSERVER`, or `MD_TEST_ORACLE`, `MD_TEST_ORACLE23`, `MD_TEST_FIREBIRD` and
   `MD_TEST_FIREBIRD5`, each `scheme://user:password@host:port/database`, make
   `go test ./engine/transport ./engine/sqltext ./engine/sqlgen` try those databases too.
-  SQLite needs none. CI has all but the last. BigQuery and Snowflake are servers inside the
+  SQLite needs none. CI has all but SQL Server. BigQuery and Snowflake are servers inside the
   test.
 - `./typst.sh DIRECTORY` brings Typst, and `npm run build:charts` in `../frontend` the code of
   the charts. Without them their tests are skipped. `MD_TEST_TYPST=DIRECTORY/typst` and
