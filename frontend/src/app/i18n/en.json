@@ -2851,6 +2851,7 @@
       "assistant": "Assistant",
       "delivery": "Delivery channels",
       "email": "Email",
+      "referrals": "Referrals",
       "team": "Team",
       "groups": "Access groups",
       "security": "Security",
@@ -9846,5 +9847,20 @@
       "maxCpa": "Above it, each sale loses money",
       "minRoas": "Below it, the ad loses money"
     }
+  },
+  "referrals": {
+    "title": "Bring others",
+    "hint": "Whoever makes an organization with your link is written down here. A payment or a discount is agreed with who runs this installation.",
+    "start": "Make my link",
+    "link": "Your link",
+    "copy": "Copy",
+    "copied": "Copied",
+    "empty": "Nobody came with the link yet.",
+    "total_one": "{{count}} organization came with the link",
+    "total_other": "{{count}} organizations came with the link",
+    "joined": "Joined on {{at}}",
+    "left": "Does not exist any more",
+    "privacy": "Only the day is shown, without the name of who came.",
+    "failed": "Could not load the referrals."
   }
 }

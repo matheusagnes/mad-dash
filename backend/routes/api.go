@@ -46,6 +46,7 @@ import (
 	"app/handlers/organizations"
 	"app/handlers/questions"
 	"app/handlers/reference"
+	"app/handlers/referrals"
 	"app/handlers/rowpolicies"
 	"app/handlers/search"
 	"app/handlers/semanticcode"
@@ -108,6 +109,7 @@ func API(route *routing.Router, cfg *config.Config) {
 		notices(member)
 		tokensOfAgents(member)
 		clients(member)
+		invitesOthers(member)
 		talks(signedIn, member)
 		identity(member.Middleware(access.Person{}, access.Role{Minimum: models.Admin}))
 
@@ -116,6 +118,14 @@ func API(route *routing.Router, cfg *config.Config) {
 		invite.Post("/organizations/current/invitations", invitations.Store).Name("organizations.invitations.store")
 		invite.Post("/organizations/current/invitations/{ulid}/resend", invitations.Resend).Name("organizations.invitations.resend")
 		invite.Post("/customers/{ulid}/people", invitations.StorePerson).Name("customers.people.store")
+	})
+}
+
+// invitesOthers holds the link that an organization shares.
+func invitesOthers(member *routing.Router) {
+	member.Prefix("/referrals").Name("referrals.").Middleware(access.Role{Minimum: models.Admin}).Group(func(route *routing.Router) {
+		route.Get("/", referrals.Show).Name("show")
+		route.Post("/", referrals.Join).Name("join")
 	})
 }
 

@@ -57,6 +57,7 @@ var resources = map[string]string{
 	"webhooks":                              models.WebhooksResource,
 	"organizations":                         models.OrganizationResource,
 	"customers":                             models.OrganizationResource,
+	"referrals":                             models.OrganizationResource,
 	"onboarding":                            models.OrganizationResource,
 	"mcp":                                   models.OrganizationResource,
 	"ai":                                    models.AssistantResource,

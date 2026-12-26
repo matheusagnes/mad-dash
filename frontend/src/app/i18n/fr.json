@@ -2851,6 +2851,7 @@
       "assistant": "Assistant",
       "delivery": "Canaux d’envoi",
       "email": "E-mail",
+      "referrals": "Parrainages",
       "team": "Équipe",
       "groups": "Groupes d’accès",
       "security": "Sécurité",
@@ -9846,5 +9847,20 @@
       "maxCpa": "Au-dessus, chaque vente perd de l’argent",
       "minRoas": "En dessous, la publicité perd de l’argent"
     }
+  },
+  "referrals": {
+    "title": "Parrainez et suivez les résultats",
+    "hint": "Toute organisation créée avec votre lien est enregistrée ici. Le paiement ou la remise se décide avec la personne qui gère cette installation.",
+    "start": "Créer mon lien",
+    "link": "Votre lien",
+    "copy": "Copier",
+    "copied": "Copié",
+    "empty": "Personne n’est encore venu avec le lien.",
+    "total_one": "{{count}} organisation est venue avec le lien",
+    "total_other": "{{count}} organisations sont venues avec le lien",
+    "joined": "Arrivée le {{at}}",
+    "left": "N’existe plus",
+    "privacy": "Seule la date est affichée, sans le nom de l’organisation.",
+    "failed": "Impossible de charger les parrainages."
   }
 }

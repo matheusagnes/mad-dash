@@ -15,6 +15,8 @@ export interface RegisterPayload {
   // Registering always creates the user's first organization.
   organizationName: string;
   captcha?: string;
+  /** The code of the link of who brought the person. */
+  referral?: string;
 }
 
 export interface AuthSession {
@@ -43,6 +45,8 @@ export type SocialProvider = 'google' | 'microsoft' | 'github';
 export interface SsoConfig {
   /** Optional for compatibility with servers predating registration controls. */
   registrationEnabled?: boolean;
+  /** Absent unless organizations have a link to bring others. */
+  referrals?: boolean;
   /** False when the server has no email to send the link in. */
   passwordReset?: boolean;
   /** Characters a new password needs. */

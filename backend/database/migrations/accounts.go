@@ -25,8 +25,15 @@ func accountTables(ctx context.Context) error {
 			table.JSON("allowed_ips").Nullable()
 			table.JSON("open_hours").Nullable()
 			table.Boolean("refuses_passwords").Default(false)
+			table.String("referral_code").Length(16).Nullable().Unique()
 			table.Timestamps()
 			table.SoftDeletes()
+		}},
+		table{"referrals", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("organization_id").Index().Constrained().CascadeOnDelete()
+			table.ForeignID("brought_id").Unique().References("organizations").CascadeOnDelete()
+			table.Timestamp("created_at")
 		}},
 		table{"users", func(table *schema.Blueprint) {
 			table.ID()

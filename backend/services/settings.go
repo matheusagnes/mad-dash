@@ -44,6 +44,7 @@ type Settings struct {
 	Sessions            SessionSettings
 	Passwords           PasswordSettings
 	SignInAge           time.Duration // MD_SIGN_IN_RETENTION_DAYS, until a sign-in is forgotten
+	Referrals           bool          // MD_REFERRALS, whether organizations have a link to bring others
 	SocialSignUp        bool          // MD_SOCIAL_SIGN_UP, an account for whoever comes from Google, Microsoft or GitHub
 	Captcha             captcha.Settings
 	BehindProxy         bool // MD_TRUSTED_PROXIES has some
@@ -285,6 +286,7 @@ func settings(env *config.Env) Settings {
 			MaxAge:       time.Duration(max(0, env.Int("MD_PASSWORD_MAX_DAYS", 0))) * 24 * time.Hour,
 		},
 		SocialSignUp: env.Bool("MD_SOCIAL_SIGN_UP", false),
+		Referrals:    env.Bool("MD_REFERRALS", false),
 		Captcha:      captchaSettings(env),
 		BehindProxy:  strings.TrimSpace(env.String("MD_TRUSTED_PROXIES")) != "",
 		SignInAge:    days(env, "MD_SIGN_IN_RETENTION_DAYS", 90),

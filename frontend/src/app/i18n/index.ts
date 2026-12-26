@@ -53,6 +53,7 @@ void i18n
       'account',
       'apiKeys',
       'webhooks',
+      'referrals',
       'auth',
       'demo',
       'connections',

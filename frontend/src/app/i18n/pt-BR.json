@@ -2851,6 +2851,7 @@
       "assistant": "Assistente",
       "delivery": "Canais de entrega",
       "email": "E-mail",
+      "referrals": "Indicações",
       "team": "Equipe",
       "groups": "Grupos de acesso",
       "security": "Segurança",
@@ -9846,5 +9847,20 @@
       "maxCpa": "Acima disso, cada venda dá prejuízo",
       "minRoas": "Abaixo disso, o anúncio dá prejuízo"
     }
+  },
+  "referrals": {
+    "title": "Indique e acompanhe",
+    "hint": "Quem criar uma organização pelo seu link fica registrado aqui. O pagamento ou desconto é combinado com quem cuida desta instalação.",
+    "start": "Criar meu link",
+    "link": "Seu link",
+    "copy": "Copiar",
+    "copied": "Copiado",
+    "empty": "Ninguém entrou pelo link ainda.",
+    "total_one": "{{count}} organização entrou pelo link",
+    "total_other": "{{count}} organizações entraram pelo link",
+    "joined": "Entrou em {{at}}",
+    "left": "Não existe mais",
+    "privacy": "Mostramos só a data, sem o nome de quem entrou.",
+    "failed": "Não foi possível carregar as indicações."
   }
 }

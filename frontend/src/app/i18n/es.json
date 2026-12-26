@@ -2851,6 +2851,7 @@
       "assistant": "Asistente",
       "delivery": "Canales de entrega",
       "email": "Correo electrónico",
+      "referrals": "Recomendaciones",
       "team": "Equipo",
       "groups": "Grupos de acceso",
       "security": "Seguridad",
@@ -9846,5 +9847,20 @@
       "maxCpa": "Por encima, cada venta pierde dinero",
       "minRoas": "Por debajo, el anuncio pierde dinero"
     }
+  },
+  "referrals": {
+    "title": "Recomiende y siga los resultados",
+    "hint": "Quien cree una organización con su enlace queda registrado aquí. El pago o el descuento se acuerda con quien administra esta instalación.",
+    "start": "Crear mi enlace",
+    "link": "Su enlace",
+    "copy": "Copiar",
+    "copied": "Copiado",
+    "empty": "Todavía nadie entró con el enlace.",
+    "total_one": "{{count}} organización entró con el enlace",
+    "total_other": "{{count}} organizaciones entraron con el enlace",
+    "joined": "Entró el {{at}}",
+    "left": "Ya no existe",
+    "privacy": "Solo se muestra la fecha, sin el nombre de quien entró.",
+    "failed": "No se pudieron cargar las recomendaciones."
   }
 }
