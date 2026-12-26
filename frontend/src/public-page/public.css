@@ -17,11 +17,6 @@
  * page — it needs a title, a max width so a dashboard is not smeared across a
  * 4K monitor, and a footer that says what the viewer is looking at.
  */
-@import '@fontsource/manrope/400.css';
-@import '@fontsource/manrope/500.css';
-@import '@fontsource/manrope/600.css';
-@import '@fontsource/manrope/700.css';
-@import '@fontsource/manrope/800.css';
 @import '../embed/embed.css';
 
 /* The font of the product, as this page is all ours. The one of a brand comes over it, and an
