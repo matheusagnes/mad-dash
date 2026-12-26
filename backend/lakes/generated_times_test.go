@@ -234,12 +234,8 @@ func TestAnAdministratorOpensATableForWhatItHasNow(t *testing.T) {
 	s := open(t, nil)
 	s.make(nil)
 	sales := s.generate(map[string]any{"sql": "SELECT count(*) AS n FROM orders"})
-	at, query := made+"/"+sales.ULID, "/api/v1/datasources/"+s.home().ULID+"/query"
-	reads := func(table string) bool {
-		t.Helper()
-
-		return s.as(s.eva).PostJSON(query, map[string]any{"sql": "SELECT * FROM " + table}).Status == http.StatusOK
-	}
+	at := made + "/" + sales.ULID
+	reads := func(table string) bool { return s.reads(s.eva, table) }
 	decide := func(open bool) {
 		t.Helper()
 		s.as(s.ana).PutJSON(at+"/opening", map[string]any{"open": open}).AssertOK()
