@@ -45,8 +45,8 @@ The **people of a customer** see less than any member:
 - of the whole product, they have the first page, search, collections, dashboards, downloads and
   their own account. Everything else answers `404`, and so does a new route, until somebody adds it
   to the list in `backend/access/customer.go`;
-- nothing says the name of the organization, of its members, of its connections or of another
-  customer. The product has the name of the brand, or the one of the customer when there is none.
+- nothing in the product says the name of the organization, of its members, of its connections or of
+  another customer. Only the email of an invitation has the name of who sent it. The product has the name of the brand, or the one of the customer when there is none.
 
 Somebody can be of more than one customer. They choose which one is open, and the lists, the logo and
 the color are the ones of it. Nobody is of the team and of the customer in the same organization.
@@ -58,7 +58,21 @@ When one database has the rows of all the customers:
 1. Leave the connection out of any customer, and give it to the group of the people of each one.
 2. In its [data access rules](studio-row-security.md), say which rows each group reads.
 
-Without the second step, whoever is of the customer sees all that the cards show.
+Write the rules first. While no rule narrows a table for the people of a customer, they would read the
+rows of every other one, so the product refuses to give them the connection, or a collection with cards
+of it, with `422` and `reason: shared_rows`. The answer has what would be open and to whom, and the same
+request with `confirmShared: true` goes on. The same happens when somebody opens a connection that they
+already have, or changes its rules to give them a whole table. What was confirmed is in the
+[audit trail](audit.md), as `shared`.
+
+What is of one customer is never given to another. Something that goes to a customer, or stops being of one,
+loses what it had given to the others.
+
+### Signing in
+
+The people of a customer have no account at the company that the organization signs in through. So its
+[demand to use it](accounts.md) is not for them, its directory neither sees nor changes them, and its provider does not let
+them in. The second factor, the networks, the hours and how long a session lasts are for everybody.
 
 ## Archive
 

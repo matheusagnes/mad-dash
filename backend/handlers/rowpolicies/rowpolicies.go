@@ -17,6 +17,7 @@ import (
 	"app/api"
 	"app/attributes"
 	"app/audit"
+	"app/customers"
 	semantic "app/engine/model"
 	"app/engine/ordered"
 	"app/engine/sqlgen"
@@ -210,7 +211,7 @@ func Review(r *web.Request) *web.Response {
 
 // Update replaces every rule of the source.
 func Update(r *web.Request) *web.Response {
-	data, _, proposed, err := propose(r, token)
+	data, _, proposed, err := propose(r, token, input.F(customers.ConfirmField, "sometimes|boolean"))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -226,11 +227,26 @@ func Update(r *web.Request) *web.Response {
 			return err
 		}
 
+		readers, err := customers.ReadersOf(ctx, proposed.source)
+		if err != nil {
+			return err
+		}
+		before := customers.Rows{Source: proposed.source, ByRules: proposed.source.RowSecurityEnabled, Rules: proposed.state.Rules}
+		after := before
+		after.Rules = proposed.rules
+		opened := after.Opened(&before, readers)
+		if err := customers.MustConfirm(opened, data.Bool(customers.ConfirmField)); err != nil {
+			return err
+		}
 		if err := proposed.save(ctx); err != nil {
 			return err
 		}
+		details := audit.Details{"rules": len(proposed.rules)}
+		if len(opened) > 0 {
+			details["shared"] = len(opened)
+		}
 
-		return audit.Record(ctx, models.DataRulesChanged, audit.OfDataSource(proposed.source), audit.Details{"rules": len(proposed.rules)})
+		return audit.Record(ctx, models.DataRulesChanged, audit.OfDataSource(proposed.source), details)
 	})
 	if err != nil {
 		return web.Fail(err)

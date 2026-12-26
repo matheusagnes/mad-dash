@@ -12,6 +12,7 @@ import (
 
 	"app/api"
 	"app/audit"
+	"app/customers"
 	"app/engine/ordered"
 	"app/input"
 	"app/models"
@@ -97,6 +98,9 @@ func Store(r *web.Request) *web.Response {
 	default:
 		err = added(func(ctx context.Context) error {
 			if err := model.Update(ctx, &existing, db.Values{"deactivated_at": nil, "role": role, "external": false}); err != nil {
+				return err
+			}
+			if err := customers.Leave(ctx, &user); err != nil {
 				return err
 			}
 

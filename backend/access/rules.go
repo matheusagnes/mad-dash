@@ -47,7 +47,8 @@ func Refusal(r *web.Request, user *models.User, m *models.Membership) (string, e
 			return api.AuthOutsideHours, nil
 		}
 	}
-	if !owner && organization.RefusesPasswords && Personal(user.Method) {
+	// The people of a customer have no account at the provider of the organization.
+	if !owner && !m.External && organization.RefusesPasswords && Personal(user.Method) {
 		// Without another way in, nobody but the owners could enter.
 		other, err := SignOn(r, organization)
 		if err != nil {

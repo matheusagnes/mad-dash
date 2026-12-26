@@ -55,9 +55,10 @@ func Change[T any](ctx context.Context, fn func(ctx context.Context) (T, error))
 	})
 }
 
-// Members reads everybody the organization has, including who lost the access.
+// Members reads everybody the organization has, including who lost the access. The people of its
+// customers are not of its directory, and signing in at its provider does not make them members.
 func Members(ctx context.Context) *model.Builder[models.Membership] {
-	return tenant.People(ctx).With("user")
+	return tenant.People(ctx).WhereEq("external", false).With("user")
 }
 
 // Add puts somebody new in the organization.
@@ -246,9 +247,6 @@ func Reactivate(ctx context.Context, m *models.Membership) error {
 
 // ranked gives a member another role.
 func ranked(ctx context.Context, m *models.Membership, role models.Role) error {
-	if m.External {
-		return nil
-	}
 	details := audit.Details{"from": m.Role, "role": role, "by": m.ProvisionSource}
 
 	return audit.Change(ctx, models.MemberRole, audit.OfUser(m.User), details, func(ctx context.Context) error {
@@ -315,7 +313,7 @@ func ApplyRoles(ctx context.Context, users []int64) error {
 		return err
 	}
 	members, err := tenant.Query[models.Membership](ctx).WhereIn("user_id", users).
-		WhereNe("provision_source", models.Local).WhereNe("role", models.Owner).With("user").Get(ctx)
+		WhereEq("external", false).WhereNe("provision_source", models.Local).WhereNe("role", models.Owner).With("user").Get(ctx)
 	if err != nil {
 		return err
 	}

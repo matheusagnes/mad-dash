@@ -86,7 +86,7 @@ func Store(r *web.Request) *web.Response {
 			return err
 		}
 
-		return customers.Moved(ctx, audit.OfCollection(&collection), nil, customer, db.Values{})
+		return customers.Moved(ctx, models.CollectionSubject, collection.ID, audit.OfCollection(&collection), nil, customer, db.Values{})
 	})
 	if err != nil {
 		return web.Fail(err)
@@ -123,7 +123,7 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	err = db.Transaction(r, func(ctx context.Context) error {
-		if err := customers.Moved(ctx, audit.OfCollection(collection), collection.CustomerID, customer, changes); err != nil {
+		if err := customers.Moved(ctx, models.CollectionSubject, collection.ID, audit.OfCollection(collection), collection.CustomerID, customer, changes); err != nil {
 			return err
 		}
 

@@ -166,6 +166,7 @@ func update(r *web.Request, find func(*web.Request) (*resource, error)) *web.Res
 		input.F("userPermissions.*", input.In(permissions.Levels...)),
 		input.F("groupPermissions", "sometimes|array|max:1000"),
 		input.F("groupPermissions.*", input.In(permissions.Levels...)),
+		input.F(customers.ConfirmField, "sometimes|boolean"),
 	)
 	if err != nil {
 		return web.Fail(err)
@@ -215,6 +216,16 @@ func save(ctx context.Context, of *resource, data input.Data) error {
 	details := audit.Details{"restricted": data.Bool("restricted"), "members": len(members)}
 	if data.Has("groupIds") {
 		details["groups"] = len(groups)
+		opened, err := opens(ctx, of, groups)
+		if err != nil {
+			return err
+		}
+		if err := customers.MustConfirm(opened, data.Bool(customers.ConfirmField)); err != nil {
+			return err
+		}
+		if len(opened) > 0 {
+			details["shared"] = len(opened)
+		}
 	}
 
 	return audit.Change(ctx, models.AccessChanged, of.named, details, func(ctx context.Context) error {
@@ -251,6 +262,22 @@ func save(ctx context.Context, of *resource, data input.Data) error {
 
 		return replace[models.GroupAccessGrant](ctx, of, "access_group_id", byID)
 	})
+}
+
+// opens is what the groups that did not have it yet would read whole.
+func opens(ctx context.Context, of *resource, groups []models.AccessGroup) ([]customers.Whole, error) {
+	had, err := granted[models.GroupAccessGrant](ctx, of).Pluck[int64](ctx, "access_group_id")
+	if err != nil {
+		return nil, err
+	}
+	var added []int64
+	for _, group := range groups {
+		if !slices.Contains(had, group.ID) {
+			added = append(added, group.ID)
+		}
+	}
+
+	return customers.Given(ctx, of.kind, of.id, of.customer, added)
 }
 
 // replace leaves a grant for each id in chosen, whose value is the permission, or empty

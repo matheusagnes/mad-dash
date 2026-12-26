@@ -293,6 +293,29 @@ func Dismiss(ctx context.Context, c *models.Customer, user string) error {
 	})
 }
 
+// Leave takes somebody who is of the organization now out of every customer that they were of.
+func Leave(ctx context.Context, user *models.User) error {
+	groups, err := tenant.Query[models.AccessGroup](ctx).WhereEq("customer_part", models.People).
+		WhereIn("id", db.Table("access_group_members").WhereEq("organization_id", tenant.Organization(ctx).ID).WhereEq("user_id", user.ID).Select("access_group_id")).Get(ctx)
+	if err != nil {
+		return err
+	}
+	for i := range groups {
+		if _, err := model.DetachFrom(ctx, &groups[i], "members", user.ID); err != nil {
+			return err
+		}
+		c, err := tenant.Query[models.Customer](ctx).WhereEq("id", *groups[i].CustomerID).First(ctx)
+		if err != nil {
+			return err
+		}
+		if err := audit.Record(ctx, models.CustomerPersonRemoved, audit.OfUser(user), audit.Details{"customer": c.Name}); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
 // Archive closes everything of the customer at once. What was sent by itself stops, and is
 // remembered for whoever opens it again.
 func Archive(ctx context.Context, c *models.Customer) error {
@@ -485,8 +508,8 @@ func Chosen(ctx context.Context, data input.Data, from *int64, isNew bool) (*int
 const Field = "customerUlid"
 
 // Moved writes down that something is of another customer now, or of none. What was of one
-// stays closed until somebody opens it.
-func Moved(ctx context.Context, subject audit.Subject, from, to *int64, values db.Values) error {
+// stays closed until somebody opens it, also to the customers that it was given to before.
+func Moved(ctx context.Context, kind models.Subject, id int64, subject audit.Subject, from, to *int64, values db.Values) error {
 	if from == nil && to == nil || from != nil && to != nil && *from == *to {
 		return nil
 	}
@@ -499,6 +522,12 @@ func Moved(ctx context.Context, subject audit.Subject, from, to *int64, values d
 		name = c.Name
 	}
 	values["customer_id"], values["restricted"] = to, true
+	_, err := tenant.Query[models.GroupAccessGrant](ctx).WhereEq("subject_type", kind).WhereEq("subject_id", id).
+		WhereIn("access_group_id", db.Table("access_groups").WhereEq("organization_id", tenant.Organization(ctx).ID).WhereNotNull("customer_id").Select("id")).
+		Delete(ctx)
+	if err != nil {
+		return err
+	}
 
 	return audit.Record(ctx, models.CustomerContent, subject, audit.Details{"customer": name})
 }

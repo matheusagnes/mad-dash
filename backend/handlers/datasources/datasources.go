@@ -79,7 +79,7 @@ func Store(r *web.Request) *web.Response {
 			return err
 		}
 
-		return customers.Moved(ctx, audit.OfDataSource(&source), nil, source.CustomerID, db.Values{})
+		return customers.Moved(ctx, models.DataSourceSubject, source.ID, audit.OfDataSource(&source), nil, source.CustomerID, db.Values{})
 	})
 	if err != nil {
 		return web.Fail(err)
@@ -150,7 +150,7 @@ func save(ctx context.Context, source, edited *models.DataSource) error {
 		"ssh_password": edited.SSHPassword, "ssh_private_key": edited.SSHPrivateKey, "ssh_use_key": edited.SSHUseKey,
 		"read_only": edited.ReadOnly, "options": edited.Options,
 	}
-	if err := customers.Moved(ctx, audit.OfDataSource(source), source.CustomerID, edited.CustomerID, values); err != nil {
+	if err := customers.Moved(ctx, models.DataSourceSubject, source.ID, audit.OfDataSource(source), source.CustomerID, edited.CustomerID, values); err != nil {
 		return err
 	}
 

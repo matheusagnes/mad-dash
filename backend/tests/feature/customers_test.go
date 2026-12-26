@@ -16,6 +16,7 @@ import (
 	"go.laravel.com/mailtest"
 	"go.laravel.com/model"
 	"go.laravel.com/queuetest"
+	"go.laravel.com/webtest"
 
 	"app/access"
 	"app/exports"
@@ -387,24 +388,27 @@ func TestNobodyIsOfTheTeamAndOfTheCustomer(t *testing.T) {
 		"restricted": true, "userIds": []string{a.pia.User.ULID},
 	}), http.StatusUnprocessableEntity, "validation.failed")
 
-	// Even a grant to the group of a customer does not open what is of another one.
-	group := func(c *customer, part string) string {
-		t.Helper()
-		row, err := tenant.Unscoped[models.AccessGroup]("a test").WhereEq("name", c.name+" · "+part).First(a.client.Context())
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		return row.ULID
+	// What is of a customer is not given to another one, and a grant would not open it.
+	invalid(t, a.owner.PutJSON("/api/v1/collections/"+a.zulu.collection+"/access", map[string]any{
+		"restricted": true, "groupIds": []string{a.group(a.kilo, "people").ULID}, "confirmShared": true,
+	}), "groupIds", "other_customer")
+	theirs, err := tenant.Unscoped[models.Collection]("a test").WhereEq("ulid", a.zulu.collection).First(a.client.Context())
+	if err != nil {
+		t.Fatal(err)
 	}
-	a.owner.PutJSON("/api/v1/collections/"+a.zulu.collection+"/access", map[string]any{"restricted": true, "groupIds": []string{group(a.kilo, "people")}}).AssertOK()
+	if err := model.Create(a.client.Context(), &models.GroupAccessGrant{
+		OrganizationID: a.ana.Organization.ID, AccessGroupID: a.group(a.kilo, "people").ID,
+		SubjectType: models.CollectionSubject, SubjectID: theirs.ID, Permission: "manage",
+	}); err != nil {
+		t.Fatal(err)
+	}
 	a.silentAbout("the list", a.as(a.pia).Get(dashboards).AssertOK().Body, "zulu")
 	refused(t, a.as(a.pia).Get(a.zulu.board), http.StatusNotFound, "resource.not_found")
 	// And nothing of a customer is ever open to everybody.
 	refused(t, a.owner.PutJSON("/api/v1/collections/"+a.kilo.collection+"/access", map[string]any{"restricted": false}), http.StatusUnprocessableEntity, "validation.failed")
 	// The groups of the customers change with them, and not in the page of the groups.
 	a.silentAbout("the groups", a.owner.Get(current+"/groups").AssertOK().Body, "kilo", "zulu")
-	refused(t, a.owner.Delete(current+"/groups/"+group(a.kilo, "team")), http.StatusNotFound, "resource.not_found")
+	refused(t, a.owner.Delete(current+"/groups/"+a.group(a.kilo, "team").ULID), http.StatusNotFound, "resource.not_found")
 }
 
 func TestOnlyAdministratorsChangeCustomers(t *testing.T) {
@@ -532,10 +536,187 @@ func TestWhatIsArchivedClosesAtOnce(t *testing.T) {
 	}
 }
 
+// group is one of the two of a customer.
+func (a *clientele) group(c *customer, part string) models.AccessGroup {
+	a.t.Helper()
+	row, err := tenant.Unscoped[models.AccessGroup]("a test").WhereEq("name", c.name+" · "+part).First(a.client.Context())
+	if err != nil {
+		a.t.Fatal(err)
+	}
+
+	return row
+}
+
+func (a *clientele) isExternal(person tests.Person) bool {
+	a.t.Helper()
+	row, err := tenant.Unscoped[models.Membership]("a test").WhereEq("user_id", person.User.ID).First(a.client.Context())
+	if err != nil {
+		a.t.Fatal(err)
+	}
+
+	return row.External
+}
+
+func TestWhoComesToWorkForTheOrganizationIsOfNoCustomer(t *testing.T) {
+	a := openClientele(t, nil)
+	if _, err := db.Table("organization_user").WhereEq("user_id", a.ruth.User.ID).Update(a.client.Context(), db.Values{"deactivated_at": a.client.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	a.owner.PostJSON("/api/v1/organizations/members", map[string]any{"email": a.ruth.User.Email, "role": "editor"}).AssertStatus(http.StatusCreated)
+	if left, err := db.Table("access_group_members").WhereEq("user_id", a.ruth.User.ID).Count(a.client.Context()); err != nil || left != 0 {
+		t.Errorf("they are still in %d groups of customers, %v", left, err)
+	}
+	if a.isExternal(a.ruth) {
+		t.Error("they are still of a customer")
+	}
+	refused(t, a.as(a.ruth).Get(a.kilo.board), http.StatusNotFound, "resource.not_found")
+	if told := a.owner.Get(trail + "?action=customer_person_removed").AssertOK().Body; !strings.Contains(told, "KILO") || !strings.Contains(told, "ZULU") {
+		t.Errorf("the trail says %s", told)
+	}
+	a.owner.PutJSON(clients+"/"+a.zulu.ulid+"/team", map[string]any{"userIds": []string{a.ruth.User.ULID}}).AssertOK()
+}
+
+// TestTheProviderIsOfTheOrganizationAndNotOfItsCustomers is about who has no account there.
+func TestTheProviderIsOfTheOrganizationAndNotOfItsCustomers(t *testing.T) {
+	a := openClientele(t, samlVariables)
+	company := federated(t, a.client, a.ana, "acme", map[string]any{"jitProvisioning": true})
+	owner := sessionBy(t, a.client, &a.ana.User, models.BySAML)
+	owner.PutJSON(rules, map[string]any{"refusePasswords": true}).AssertOK()
+	refused(t, a.as(a.eva).Get(here), http.StatusForbidden, "auth.sso_required")
+	a.as(a.pia).Get(here).AssertOK()
+	if said := a.as(a.pia).Get(myself).AssertOK().Body; strings.Contains(said, "refusedBy") {
+		t.Errorf("they are told that they may not enter: %s", said)
+	}
+	// The other rules are for everybody.
+	if _, err := db.Table("organizations").WhereEq("id", a.ana.Organization.ID).Update(a.client.Context(), db.Values{"requires_second_factor": true}); err != nil {
+		t.Fatal(err)
+	}
+	refused(t, a.as(a.pia).Get(here), http.StatusForbidden, "auth.second_factor_required")
+	if _, err := db.Table("organizations").WhereEq("id", a.ana.Organization.ID).Update(a.client.Context(), db.Values{"requires_second_factor": false}); err != nil {
+		t.Fatal(err)
+	}
+	a.client.WithIP("203.0.113.7").WithToken(a.ana.Token).PutJSON(rules, allow("203.0.113.0/24")).AssertOK()
+	refused(t, a.client.WithIP("198.51.100.4").WithToken(a.pia.Token).Get(here), http.StatusForbidden, "auth.network_refused")
+	a.client.WithIP("203.0.113.7").WithToken(a.pia.Token).Get(here).AssertOK()
+	a.client.WithIP("203.0.113.7").WithToken(a.ana.Token).PutJSON(rules, allow()).AssertOK()
+
+	// Signing in there does not make them of the organization, nor may its directory see them.
+	if token, _ := company.signIn(a.pia.User.Email, "admins"); token != "" {
+		t.Error("the provider of the organization let in somebody of a customer")
+	}
+	directory := directoryOf(t, a.client, a.ana)
+	a.silentAbout("the directory", directory.send("GET", "/Users", "").AssertOK().Body, "one.example.com", "two.example.com", "both.example.com")
+	declined(t, directory.send("GET", "/Users/"+a.pia.User.ULID, ""), http.StatusNotFound, "")
+	declined(t, directory.patch("/Users/"+a.pia.User.ULID, `{"op":"replace","path":"active","value":false}`), http.StatusNotFound, "")
+	declined(t, directory.send("DELETE", "/Users/"+a.pia.User.ULID, ""), http.StatusNotFound, "")
+	declined(t, directory.send("POST", "/Users", `{"userName":"`+a.pia.User.Email+`","displayName":"Pia"}`), http.StatusConflict, "uniqueness")
+	a.silentAbout("who came by the directory", owner.Get("/api/v1/sso/members").AssertOK().Body, "one.example.com")
+	if !a.isExternal(a.pia) {
+		t.Error("they became a member")
+	}
+	a.as(a.pia).Get(a.kilo.board).AssertOK()
+}
+
+// TestASharedConnectionIsNotOpenedToACustomerByMistake has the rows of two customers in one table.
+func TestASharedConnectionIsNotOpenedToACustomerByMistake(t *testing.T) {
+	a := openClientele(t, nil)
+	shared := connect(t, a.client, a.ana, func(s *models.DataSource) { s.Name = "Everybody" })
+	shelf := a.made("/api/v1/collections", map[string]any{"name": "Common"})
+	_, dataset := modeled(t, a.client, a.ana, shared, sales())
+	a.owner.PatchJSON("/api/v1/datasets/"+dataset.ULID, map[string]any{"collectionUlid": shelf}).AssertOK()
+	card := a.made(widgets, map[string]any{"name": "Common card", "kind": "model", "datasetUlid": dataset.ULID, "collectionUlid": shelf, "spec": tableOf("region", "revenue")})
+	board := arranged(t, a.client, a.ana, "Common board", card)
+	a.owner.PatchJSON(board, map[string]any{"collectionUlid": shelf}).AssertOK()
+	a.owner.PostJSON(board+"/publish", nil).AssertOK()
+
+	ofSource, ofShelf := "/api/v1/datasources/"+shared.ULID+"/access", "/api/v1/collections/"+shelf+"/access"
+	kilo, zulu := a.group(a.kilo, "people").ULID, a.group(a.zulu, "people").ULID
+	give := func(url string, confirmed bool, groups ...string) *webtest.Response {
+		return a.owner.PutJSON(url, map[string]any{"restricted": true, "groupIds": groups, "confirmShared": confirmed})
+	}
+	asks := func(answer *webtest.Response, says ...string) {
+		t.Helper()
+		refused(t, answer, http.StatusUnprocessableEntity, "validation.failed")
+		for _, part := range append(says, `"reason":"shared_rows"`, `"name":"Everybody"`) {
+			contains(t, answer.Body, part)
+		}
+	}
+	reads := func(person tests.Person, want ...string) {
+		t.Helper()
+		body := a.as(person).Get(rendered(card, board)).AssertOK().Body
+		for _, region := range []string{"south", "north"} {
+			if strings.Contains(body, region) != slices.Contains(want, region) {
+				t.Errorf("%s should read %v, and got %s", person.User.Email, want, body)
+			}
+		}
+	}
+
+	// Without rules, whoever is given it reads the rows of everybody.
+	asks(give(ofSource, false, kilo), `"name":"KILO"`)
+	asks(give(ofShelf, false, kilo), `"name":"KILO"`)
+	refused(t, a.as(a.pia).Get(rendered(card, board)), http.StatusNotFound, "resource.not_found")
+	give(ofSource, false, a.group(a.kilo, "team").ULID).AssertOK() // who works here is another matter
+	give(ofSource, true, kilo).AssertOK()
+	give(ofShelf, true, kilo).AssertOK()
+	reads(a.pia, "south", "north")
+	contains(t, a.owner.Get(trail+"?action=access_changed").AssertOK().Body, `"shared":1`)
+	give(ofSource, false, kilo).AssertOK() // it opens nothing new
+	asks(give(ofSource, false, kilo, zulu), `"name":"ZULU"`)
+
+	// With rules, each one has its own rows, and there is nothing to confirm.
+	by := policy{t, a.owner, "/api/v1/datasources/" + shared.ULID + "/row-policy"}
+	protect := func(mode string, confirmed bool) *webtest.Response {
+		return a.owner.PutJSON(by.url+"/protection", map[string]any{"mode": mode, "baseline": by.baseline(), "confirmShared": confirmed})
+	}
+	own := only("region", to("group", kilo, "south"), to("group", zulu, "north"))
+	by.save(own)
+	protect("rules", false).AssertOK()
+	give(ofSource, false, kilo, zulu).AssertOK()
+	give(ofShelf, false, kilo, zulu).AssertOK()
+	reads(a.pia, "south")
+	reads(a.quin, "north")
+
+	// Whoever takes the rules away is asked too.
+	asks(protect("open", false), `"name":"KILO"`, `"name":"ZULU"`)
+	replace := func(confirmed bool, rules any) *webtest.Response {
+		baseline := by.baseline()
+
+		return a.owner.PutJSON(by.url, map[string]any{"baseline": baseline, "rules": rules, "reviewToken": by.review(baseline, rules), "confirmShared": confirmed})
+	}
+	asks(replace(false, []map[string]any{{"name": "orders", "mode": "all"}}), `"tables":["orders"]`, `"name":"KILO"`, `"name":"ZULU"`)
+	every := only("region", map[string]any{"group": kilo, "every": true, "values": []any{}}, to("group", zulu, "north"))
+	if answer := replace(false, every); strings.Contains(answer.Body, "ZULU") {
+		t.Errorf("the rows of who has a rule did not change: %s", answer.Body)
+	} else {
+		asks(answer, `"name":"KILO"`)
+	}
+	asks(replace(false, only("region", map[string]any{"user": a.quin.User.ULID, "every": true, "values": []any{}})), `"name":"ZULU"`)
+	reads(a.pia, "south")
+	reads(a.quin, "north")
+	replace(true, every).AssertOK()
+	contains(t, a.owner.Get(trail+"?action=data_rules_changed").AssertOK().Body, `"shared":1`)
+	reads(a.pia, "south", "north")
+	reads(a.quin, "north")
+	protect("open", true).AssertOK()
+	contains(t, a.owner.Get(trail+"?action=data_protection_changed").AssertOK().Body, `"shared":1`)
+	reads(a.quin, "south", "north")
+
+	// What was of a customer for a while is not given back to the others.
+	source := "/api/v1/datasources/" + shared.ULID
+	a.owner.PatchJSON(source, map[string]any{"customerUlid": a.kilo.ulid}).AssertOK()
+	if answer := a.as(a.quin).Get(rendered(card, board)); answer.Status != http.StatusForbidden {
+		t.Errorf("it is of another customer, and answers %d %s", answer.Status, answer.Body)
+	}
+	a.owner.PatchJSON(source, map[string]any{"customerUlid": nil}).AssertOK()
+	if answer := a.as(a.quin).Get(rendered(card, board)); answer.Status != http.StatusForbidden {
+		t.Errorf("nobody gave it again, and it answers %d %s", answer.Status, answer.Body)
+	}
+}
+
 // TestARuleAboutThePeopleOfACustomerIsNotAboutItsTeam is about a connection that everybody shares.
 func TestARuleAboutThePeopleOfACustomerIsNotAboutItsTeam(t *testing.T) {
 	a := openClientele(t, nil)
-	shared := connect(t, a.client, a.ana, func(s *models.DataSource) { s.Name = "Shared" })
+	shared := connect(t, a.client, a.ana, func(s *models.DataSource) { s.Name, s.RowSecurityEnabled = "Shared", true })
 	_, dataset := modeled(t, a.client, a.ana, shared, sales())
 	a.owner.PatchJSON("/api/v1/datasets/"+dataset.ULID, map[string]any{"collectionUlid": a.kilo.collection}).AssertOK()
 	card := a.made(widgets, map[string]any{"name": "Shared card", "kind": "model", "datasetUlid": dataset.ULID, "collectionUlid": a.kilo.collection, "spec": tableOf("region", "revenue")})
