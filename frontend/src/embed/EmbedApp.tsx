@@ -12,6 +12,7 @@ import { setEventMarkerStrings } from '@/shared/blocks/annotations';
 import { setBlockLocale } from '@/shared/blocks/format';
 import { PdfButton } from '@/shared/export/PdfButton';
 import { useHostBridge } from '@/shared/bridge/useHostBridge';
+import { useHostLinks } from './lib/host-links';
 import { embedI18n, resolveLocale } from './i18n';
 import { normalizeDoc } from './lib/layout';
 import { bindBridge, useEmbedStore } from './store';
@@ -52,6 +53,7 @@ export function EmbedApp({ dev = false }: { dev?: boolean }) {
   const doc = useMemo(() => normalizeDoc(dashboard?.layout), [dashboard?.layout]);
   const tabId = activeTabId ?? doc.tabs[0]?.id ?? null;
 
+  useHostLinks();
   const bridge = useHostBridge({
     capabilities: ['dashboard', 'filters', 'fullscreen', 'xlsx'],
     handlers: {

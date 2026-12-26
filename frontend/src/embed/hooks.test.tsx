@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { I18nextProvider } from 'react-i18next';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -6,6 +6,7 @@ import type { HostHooks } from '@/shared/bridge/protocol';
 import { EmbedTextCell } from './components/EmbedTextCell';
 import { EmbedWidgetCell } from './components/EmbedWidgetCell';
 import { embedI18n } from './i18n';
+import { useHostLinks } from './lib/host-links';
 import { bindApi, bindBridge, useEmbedStore } from './store';
 
 const item = { widget: 'w1', x: 0, y: 0, w: 12, h: 4 };
@@ -22,6 +23,11 @@ const link = {
 };
 const PICTURE = 'data:image/png;base64,iVBORw0KGgo=';
 const sent = vi.fn();
+
+function Links() {
+  useHostLinks();
+  return null;
+}
 
 const shown = (can: string[], hooks: HostHooks, rowCount = 1) => {
   useEmbedStore.setState({
@@ -48,6 +54,7 @@ const shown = (can: string[], hooks: HostHooks, rowCount = 1) => {
   });
   return render(
     <I18nextProvider i18n={embedI18n}>
+      <Links />
       <EmbedWidgetCell item={item} />
       <EmbedTextCell item={{ ...link, url: 'https://example.test/help' } as never} />
     </I18nextProvider>,
@@ -79,7 +86,10 @@ it('tells the page of a click with what the reader sees and what the database ha
 
 it('gives the links to the page', async () => {
   shown(['hooks'], { links: true });
-  await userEvent.click(screen.getByRole('link', { name: /Help/ }));
+  const link = screen.getByRole('link', { name: /Help/ });
+  expect(fireEvent.click(link)).toBe(false); // the browser does not open it
+  expect(fireEvent.click(link, { metaKey: true })).toBe(true);
+  expect(sent).toHaveBeenCalledTimes(1);
   expect(sent).toHaveBeenCalledWith({
     type: 'embed:navigate',
     target: { url: 'https://example.test/help' },

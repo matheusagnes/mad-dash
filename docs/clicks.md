@@ -59,6 +59,10 @@ are there, and never the ones that would be guessed for a member. A locked filte
 column and the rules for rows hold for every step, also for a request written by hand. Comparing
 with the rest, the X-ray and Explore are for members with access to the model.
 
+An embed token with [`drill`](embedding.md#clicks-and-questions-of-the-viewer) opens the whole menu,
+comparison too, in the cards whose rows its locked values choose. The X-ray and Explore stay with the
+members.
+
 ## API
 
 `points=1` in a render asks for `meta.points`, with what can be opened, and for the keys of
