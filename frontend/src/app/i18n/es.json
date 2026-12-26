@@ -3167,7 +3167,8 @@
     "tabs": {
       "viz": "Visualización",
       "data": "Datos",
-      "sql": "SQL"
+      "sql": "SQL",
+      "pages": "Páginas"
     },
     "sql": {
       "run": "Ejecutar",
@@ -3742,6 +3743,60 @@
       "up": "Subir {{label}}",
       "down": "Bajar {{label}}",
       "reset": "Volver al orden de la consulta"
+    },
+    "report": {
+      "title": "Páginas del informe",
+      "on": "Armar como informe",
+      "onHint": "Para el archivo en PDF, Excel, CSV y página web. En la pantalla la tabla sigue igual.",
+      "groups": "Grupos",
+      "groupsHint": "Uno dentro del otro. El total de cada grupo se calcula de nuevo a partir de los datos, y no se suma de las filas.",
+      "groupsNeedModel": "Los grupos con subtotal necesitan un análisis hecho sobre un modelo de datos. Aquí eliges el papel, los colores, el encabezado y la portada.",
+      "level": "Grupo {{number}}",
+      "subtotal": "Mostrar el total del grupo",
+      "break": "Empezar cada uno en otra página",
+      "up": "Mover {{name}} hacia afuera",
+      "down": "Mover {{name}} hacia adentro",
+      "remove": "Quitar {{name}}",
+      "addLevel": "Agregar grupo",
+      "needsField": "Para un grupo más, agrega otro campo al análisis: uno de ellos queda para las filas.",
+      "paper": "Papel",
+      "papers": {
+        "a4": "A4",
+        "a3": "A3",
+        "letter": "Carta",
+        "legal": "Oficio (legal)"
+      },
+      "orientation": "Orientación",
+      "orientations": {
+        "auto": "Automática",
+        "portrait": "Vertical",
+        "landscape": "Horizontal"
+      },
+      "size": "Tamaño de letra",
+      "sizeAuto": "Automático",
+      "accent": "Color del encabezado de la tabla",
+      "noAccent": "Sin color",
+      "stripes": "Filas alternas con fondo",
+      "header": "Encabezado propio",
+      "headerHint": "Sin él, van el nombre y la fecha.",
+      "footer": "Pie propio",
+      "footerHint": "Sin él, va “Página 1 de 10”.",
+      "sides": {
+        "left": "A la izquierda",
+        "center": "En el centro",
+        "right": "A la derecha"
+      },
+      "words": "Puedes usar {title}, {date}, {organization}, {page} y {pages}: se cambian por el nombre, la fecha, la empresa, la página y el total de páginas.",
+      "cover": "Portada",
+      "coverHint": "Una primera página solo con los textos de abajo.",
+      "coverTitle": "Título",
+      "coverTitleAuto": "El nombre del análisis",
+      "coverSubtitle": "Subtítulo",
+      "coverText": "Texto",
+      "pagesHint": "Solo el comienzo del informe, con los datos de ahora. El archivo entero sale en “Exportar todas las filas…”.",
+      "needsQuery": "Elige los campos del análisis para ver las páginas.",
+      "firstPage": "Primera página del informe",
+      "coverPage": "Portada del informe"
     }
   },
   "dash": {
@@ -5777,7 +5832,8 @@
       "xlsx": "Excel",
       "csv": "CSV",
       "json": "JSON",
-      "pdf": "PDF"
+      "pdf": "PDF",
+      "html": "Página web"
     },
     "numbers": "Números",
     "shown": "Como en la pantalla",

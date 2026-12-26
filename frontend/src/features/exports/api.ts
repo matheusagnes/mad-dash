@@ -4,7 +4,7 @@ import { api, getBlob } from '@/lib/http';
 import type { FileInTheMaking } from '@/shared/export/follow';
 import type { FilterValues } from '@/shared/filters/filters';
 
-export const EXPORT_FORMATS = ['xlsx', 'csv', 'json', 'pdf'] as const;
+export const EXPORT_FORMATS = ['xlsx', 'csv', 'json', 'pdf', 'html'] as const;
 export type ExportFormat = (typeof EXPORT_FORMATS)[number];
 
 export interface ExportedFile extends FileInTheMaking {

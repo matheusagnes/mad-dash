@@ -1,0 +1,287 @@
+package feature_test
+
+import (
+	"bytes"
+	"database/sql"
+	"encoding/base64"
+	csvfile "encoding/csv"
+	"encoding/json/v2"
+	"fmt"
+	"image/png"
+	"net/http"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/pdfcpu/pdfcpu/pkg/api"
+
+	"app/models"
+	"app/tests"
+)
+
+// deals has names that a page or a program would read as something else.
+const deals = `CREATE TABLE deals (region TEXT, day TEXT, client TEXT, amount INTEGER);
+	WITH RECURSIVE n(id) AS (SELECT 0 UNION ALL SELECT id + 1 FROM n WHERE id < 1199)
+	INSERT INTO deals SELECT
+		CASE id % 4 WHEN 0 THEN 'South' WHEN 1 THEN '<img src=x onerror=alert(1)>' WHEN 2 THEN '#panic("x") $a$ *b*' END,
+		date('2026-01-01', '+' || (id % 90) || ' days'), 'Client ' || (id % 37), id * 7919 % 2503 FROM n`
+
+const hostile = `<img src=x onerror=alert(1)>`
+
+func dealer(t *testing.T, variables map[string]string) (c *clerk, stored models.Dataset) {
+	t.Helper()
+	settings := map[string]string{"MD_SQLITE_ROOT": filepath.Dir(t.TempDir())}
+	for name, value := range variables {
+		settings[name] = value
+	}
+	w := tell(t, settings)
+	w.exec(deals)
+	field := func(name, kind, label string) map[string]any {
+		return map[string]any{"name": name, "type": kind, "table": "d", "column": name, "label": label}
+	}
+	_, stored = modeled(t, w.client, w.ana, w.source, map[string]any{
+		"primary": "d", "tables": []any{map[string]any{"alias": "d", "name": "deals"}},
+		"fields": []any{field("region", "string", "Region"), field("day", "date", "Day"), field("client", "string", "Client"), field("amount", "number", "Amount")},
+		"metrics": []any{
+			map[string]any{"name": "revenue", "agg": "sum", "field": "amount"},
+			map[string]any{"name": "ticket", "agg": "avg", "field": "amount"},
+			map[string]any{"name": "clients", "agg": "countDistinct", "field": "client"},
+		},
+	})
+
+	return &clerk{told: w, directory: filepath.Join(settings["MD_SQLITE_ROOT"], "files")}, stored
+}
+
+// paged is a table of clients under regions and months.
+func paged(dataset string, report map[string]any) map[string]any {
+	if report["groups"] == nil {
+		report["groups"] = []any{map[string]any{"col": "region", "break": true}, map[string]any{"col": "day"}}
+	}
+
+	return map[string]any{"name": "Sales by region", "kind": "model", "datasetUlid": dataset, "spec": map[string]any{
+		"query": map[string]any{
+			"dimensions": []any{map[string]any{"field": "client"}, map[string]any{"field": "day", "bucket": "month"}, map[string]any{"field": "region"}},
+			"metrics":    []string{"revenue", "ticket", "clients"},
+			"orderBy":    []any{map[string]any{"ref": "revenue", "dir": "desc"}},
+		},
+		"display": map[string]any{"type": "table", "report": report},
+	}}
+}
+
+func (c *clerk) file(body map[string]any) string {
+	c.t.Helper()
+	made := c.ask(c.ana, body)
+	if made.Status != models.ExportReady {
+		c.t.Fatalf("got %+v (%v)", made, made.Error)
+	}
+
+	return c.client.WithToken(c.ana.Token).Get(files + "/" + made.ULID + "/file").AssertOK().Body
+}
+
+func (c *clerk) lines(body map[string]any) [][]string {
+	c.t.Helper()
+	lines, err := csvfile.NewReader(strings.NewReader(strings.TrimPrefix(c.file(body), "\ufeff"))).ReadAll()
+	if err != nil {
+		c.t.Fatal(err)
+	}
+
+	return lines
+}
+
+// Every total is the one that the database gives for the rows of its group. The average and the
+// different clients of a region are not the sum, nor the average, of the ones of its months.
+func TestTheTotalsOfAReportAreTheOnesOfTheDatabase(t *testing.T) {
+	c, stored := dealer(t, nil)
+	c.card = c.make(paged(stored.ULID, map[string]any{}))
+	lines := c.lines(map[string]any{"format": "csv", "locale": "en"})
+	if got := strings.Join(lines[0], ","); got != "Client,revenue,ticket,clients" {
+		t.Errorf("the columns are %s", got)
+	}
+
+	file, err := sql.Open("sqlite", *c.source.Database)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	grouped := func(number string) string { // 12345 as 12,345
+		for at := len(number) - 3; at > 0; at -= 3 {
+			number = number[:at] + "," + number[at:]
+		}
+
+		return number
+	}
+	direct := func(where string, values ...any) []string {
+		t.Helper()
+		var revenue, clients int
+		var ticket float64
+		if err := file.QueryRow("SELECT sum(amount), avg(amount), count(distinct client) FROM deals"+where, values...).Scan(&revenue, &ticket, &clients); err != nil {
+			t.Fatal(err)
+		}
+		whole, cents, _ := strings.Cut(fmt.Sprintf("%.2f", ticket), ".")
+
+		return []string{grouped(fmt.Sprint(revenue)), strings.TrimRight(strings.TrimRight(grouped(whole)+"."+cents, "0"), "."), fmt.Sprint(clients)}
+	}
+	same := func(line, want []string) {
+		t.Helper()
+		if !slices.Equal(line[1:], want) {
+			t.Errorf("%s: %v in the report, and %v in the database", line[0], line[1:], want)
+		}
+	}
+	months := map[string]string{"Jan 2026": "2026-01", "Feb 2026": "2026-02", "Mar 2026": "2026-03"}
+	region, month, rows, totals, last := "", "", 0, 0, 1e18
+	var order []string
+	for _, line := range lines[1:] {
+		name, isGroup := strings.CutPrefix(line[0], "Region: ")
+		switch {
+		case isGroup:
+			region = name
+			order = append(order, name)
+		case strings.HasPrefix(line[0], "Day: "):
+			month, last = strings.TrimPrefix(line[0], "Day: "), 1e18
+		case line[0] == "Total":
+			totals++
+			same(line, direct(""))
+		case line[0] == "Total of "+month:
+			totals++
+			same(line, direct(" WHERE coalesce(region, '(empty)') = ? AND substr(day, 1, 7) = ?", region, months[month]))
+		case line[0] == "Total of "+region:
+			totals++
+			same(line, direct(" WHERE coalesce(region, '(empty)') = ?", region))
+		default:
+			rows++
+			same(line, direct(" WHERE coalesce(region, '(empty)') = ? AND substr(day, 1, 7) = ? AND client = ?", region, months[month], line[0]))
+			var revenue float64
+			fmt.Sscan(strings.ReplaceAll(line[1], ",", ""), &revenue)
+			if revenue > last {
+				t.Errorf("%s of %s is out of the order that the author chose", line[0], month)
+			}
+			last = revenue
+		}
+	}
+	if totals != 4*3+4+1 || rows < 400 {
+		t.Errorf("%d totals of %d rows", totals, rows)
+	}
+	if want := []string{"(empty)", `#panic("x") $a$ *b*`, hostile, "South"}; !slices.Equal(order, want) {
+		t.Errorf("the regions are %q", order)
+	}
+
+	// Whoever reads it may choose other rows and another order, and the totals are of those rows.
+	lines = c.lines(map[string]any{"format": "csv", "locale": "pt-BR", "reading": map[string]any{
+		"sort": map[string]any{"column": "region", "dir": "desc"}, "where": []any{map[string]any{"column": "client", "op": "in", "value": []string{"Client 1", "Client 2"}}},
+	}})
+	if lines[1][0] != "Region: South" || lines[2][0] != "Day: jan 2026" {
+		t.Errorf("it begins with %v and %v", lines[1], lines[2])
+	}
+	if last := lines[len(lines)-1]; last[0] != "Total" || last[3] != "2" {
+		t.Errorf("it ends with %v", last)
+	}
+}
+
+func TestAReportInEveryKindOfFile(t *testing.T) {
+	c, stored := dealer(t, map[string]string{"MD_TYPST_PATH": typst(t)})
+	c.card = c.make(paged(stored.ULID, map[string]any{
+		"paper": "letter", "landscape": true, "size": 9, "accent": "#1d4ed8", "stripes": true,
+		"header": map[string]any{"left": "{organization}", "right": hostile}, "footer": map[string]any{"left": "{title}", "right": "{page} / {pages}"},
+		"cover": map[string]any{"subtitle": `#include "/etc/passwd"`, "text": hostile},
+	}))
+
+	page := c.file(map[string]any{"format": "html", "raw": true, "locale": "pt-BR"})
+	if strings.Contains(page, "<img") || strings.Contains(page, "<script") {
+		t.Error("what people wrote became a part of the page")
+	}
+	contains(t, page, `&lt;img src=x onerror=alert(1)&gt;`)
+	contains(t, page, `default-src 'none'`)
+	contains(t, page, `Region: South`)
+	contains(t, page, `<td>Total de South</td>`)
+	contains(t, page, `thead th{background:#1d4ed8;color:#ffffff}`)
+	if strings.Contains(page, "{page") || strings.Contains(page, "{title}") || strings.Contains(page, "{organization}") {
+		t.Error("a word in braces is still there")
+	}
+
+	pdf := c.file(map[string]any{"format": "pdf", "locale": "pt-BR"})
+	sizes, err := api.PageDims(t.Context(), strings.NewReader(pdf), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A cover, and at least a page for each of the four regions.
+	if len(sizes) < 5 || sizes[1].Width != 792 || sizes[1].Height != 612 {
+		t.Errorf("the pages are %v", sizes)
+	}
+	if book := c.file(map[string]any{"format": "xlsx", "locale": "en"}); !strings.HasPrefix(book, "PK") {
+		t.Error("it is not a workbook")
+	}
+
+	// A machine still gets only rows, with the columns of the groups.
+	lines := c.lines(map[string]any{"format": "csv", "raw": true})
+	if len(lines[0]) != 6 || slices.ContainsFunc(lines, func(line []string) bool { return strings.HasPrefix(line[0], "Total") }) {
+		t.Errorf("the file for a machine begins with %v", lines[:2])
+	}
+}
+
+func TestWhatAReportMayBe(t *testing.T) {
+	c, stored := dealer(t, nil)
+	owner := c.client.WithToken(c.ana.Token)
+	group := func(names ...string) []any {
+		var groups []any
+		for _, name := range names {
+			groups = append(groups, map[string]any{"col": name})
+		}
+
+		return groups
+	}
+	for name, report := range map[string]map[string]any{
+		"a metric":            {"groups": group("revenue")},
+		"twice":               {"groups": group("region", "region")},
+		"nothing for a row":   {"groups": group("region", "day", "client")},
+		"another paper":       {"paper": "a0"},
+		"a color with a url":  {"accent": "url(//x)"},
+		"a color with a name": {"accent": "red"},
+		"letters too small":   {"size": 2},
+		"a long header":       {"header": map[string]any{"left": strings.Repeat("a", 201)}},
+	} {
+		if answer := owner.PostJSON(widgets, paged(stored.ULID, report)); answer.Status != http.StatusUnprocessableEntity {
+			t.Errorf("%s: got %d", name, answer.Status)
+		}
+	}
+	typed := map[string]any{"name": "Typed", "kind": "sql", "dataSourceUlid": c.source.ULID, "spec": map[string]any{
+		"sql": "SELECT region, amount FROM deals", "display": map[string]any{"type": "table", "report": map[string]any{"groups": group("region")}},
+	}}
+	contains(t, owner.PostJSON(widgets, typed).AssertStatus(http.StatusUnprocessableEntity).Body, `"reason":"report_groups"`)
+	typed["spec"].(map[string]any)["display"] = map[string]any{"type": "table", "report": map[string]any{"paper": "a3"}}
+	owner.PostJSON(widgets, typed).AssertStatus(http.StatusCreated)
+	other := paged(stored.ULID, map[string]any{})
+	other["spec"].(map[string]any)["display"].(map[string]any)["type"] = "bar"
+	contains(t, owner.PostJSON(widgets, other).AssertStatus(http.StatusUnprocessableEntity).Body, `"reason":"report_table"`)
+}
+
+func TestTheFirstPageOfAReportIsSeenWhileItIsWritten(t *testing.T) {
+	c, stored := dealer(t, map[string]string{"MD_TYPST_PATH": typst(t)})
+	const first = widgets + "/preview/report"
+	body := paged(stored.ULID, map[string]any{"cover": map[string]any{"title": "Our year"}})
+	body["locale"] = "pt-BR"
+	var got struct {
+		Data struct{ Pages []string }
+	}
+	answer := c.client.WithToken(c.eva.Token).PostJSON(first, body).AssertOK().Body // an editor
+	if err := json.Unmarshal([]byte(answer), &got, json.MatchCaseInsensitiveNames(true)); err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Data.Pages) != 2 {
+		t.Fatalf("there are %d pages and not the cover and the first one", len(got.Data.Pages))
+	}
+	for _, page := range got.Data.Pages {
+		image, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(page, "data:image/png;base64,"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if size, err := png.DecodeConfig(bytes.NewReader(image)); err != nil || size.Width < 800 || size.Height < size.Width {
+			t.Errorf("a page is %+v: %v", size, err)
+		}
+	}
+
+	leo := tests.Join(t, c.client, "leo@example.com", models.Viewer, &c.ana.Organization)
+	refused(t, c.client.WithToken(leo.Token).PostJSON(first, body), http.StatusForbidden, "auth.forbidden")
+	bia := tests.Join(t, c.client, "bia@example.com", models.Owner, nil)
+	c.client.WithToken(bia.Token).PostJSON(first, body).AssertStatus(http.StatusNotFound)
+}

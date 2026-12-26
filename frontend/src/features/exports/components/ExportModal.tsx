@@ -16,8 +16,16 @@ import {
 } from '@/shared/ui/dialog';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { toast } from '@/shared/ui/sonner';
-import { EXPORT_FORMATS, exportsApi, isUnfinished, type ExportedFile } from '../api';
+import {
+  EXPORT_FORMATS,
+  type ExportedFile,
+  type ExportFormat,
+  exportsApi,
+  isUnfinished,
+} from '../api';
 import { useCreateExport, useDeleteExport, useExports } from '../queries';
+
+const isForPeople = (format: ExportFormat) => format === 'pdf' || format === 'html';
 
 interface Props {
   asked: AskedWidget;
@@ -27,7 +35,7 @@ interface Props {
 
 export function ExportModal({ asked, onClose, onCloseAutoFocus }: Props) {
   const { t, i18n } = useTranslation('exports');
-  const [format, setFormat] = useState<(typeof EXPORT_FORMATS)[number]>('xlsx');
+  const [format, setFormat] = useState<ExportFormat>('xlsx');
   const [raw, setRaw] = useState(false);
   const list = useExports();
   const create = useCreateExport(asked);
@@ -44,12 +52,12 @@ export function ExportModal({ asked, onClose, onCloseAutoFocus }: Props) {
           className="space-y-4"
           onSubmit={(event) => {
             event.preventDefault();
-            create.mutate({ format, raw: raw && format !== 'pdf', locale: i18n.language });
+            create.mutate({ format, raw: raw && !isForPeople(format), locale: i18n.language });
           }}
         >
           <fieldset>
             <legend className="mb-2 text-sm font-medium">{t('format')}</legend>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {EXPORT_FORMATS.map((option) => (
                 <Choice
                   key={option}
@@ -62,8 +70,8 @@ export function ExportModal({ asked, onClose, onCloseAutoFocus }: Props) {
               ))}
             </div>
           </fieldset>
-          {/* Nobody reads a PDF but a person. */}
-          {format !== 'pdf' && (
+          {/* Nobody reads pages but a person. */}
+          {!isForPeople(format) && (
             <fieldset>
               <legend className="mb-2 text-sm font-medium">{t('numbers')}</legend>
               <div className="grid gap-2 sm:grid-cols-2">

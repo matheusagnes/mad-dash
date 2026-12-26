@@ -31,42 +31,70 @@ type pages struct {
 	table  paper.Table
 	reader *locale.Locale
 	words  words
-	seen   [][]sheet.Cell
+	seen   []line
 	lines  chan paper.Line
 	done   chan error
 	still  func() error // whether somebody wants it, while the pages are joined
 }
 
-type words struct{ page, cut string }
+// line is one of the table, with the numbers as they are.
+type line struct {
+	kind   paper.Kind
+	level  int
+	cells  []sheet.Cell
+	starts bool // a page
+}
+
+func (l line) written(reader *locale.Locale) paper.Line {
+	written := paper.Line{Kind: l.kind, Level: l.level, Break: l.starts, Cells: make([]string, len(l.cells))}
+	for i, cell := range l.cells {
+		written.Cells[i] = cell.Said(reader)
+	}
+
+	return written
+}
+
+type words struct{ page, cut, totalOf, empty string }
 
 // The rest of what is on a page comes from the table.
 var said = map[string]words{
-	"pt-BR": {"Página {page} de {pages}", "A tabela tem mais linhas do que cabe neste arquivo."},
-	"es":    {"Página {page} de {pages}", "La tabla tiene más filas de las que caben en este archivo."},
-	"en":    {"Page {page} of {pages}", "The table has more rows than this file can have."},
+	"pt-BR": {"Página {page} de {pages}", "A tabela tem mais linhas do que cabe neste arquivo.", "Total de ", "(vazio)"},
+	"es":    {"Página {page} de {pages}", "La tabla tiene más filas de las que caben en este archivo.", "Total de ", "(vacío)"},
+	"en":    {"Page {page} of {pages}", "The table has more rows than this file can have.", "Total of ", "(empty)"},
 }
 
-func newPages(ctx context.Context, to io.Writer, export *models.Export, reader *locale.Locale, still func() error) (*pages, error) {
+func (m *making) pages(ctx context.Context) (*pages, error) {
 	press := services.From(ctx).Paper
 	if press == nil {
 		return nil, noPDF() // the worker may be another container
 	}
-	language := "en"
+	language := language(m.export)
+	p := &pages{press: press, to: m.size, reader: m.reader, words: said[language], still: func() error { return m.tell(ctx) }}
+	if p.reader == nil {
+		p.reader = new(locale.Of(language))
+	}
+	p.ctx, p.stop = context.WithCancel(ctx)
+	p.table = paper.Table{Title: m.export.Title, Note: now(ctx, p.reader), Lang: language[:2], Page: p.words.page}
+
+	return p, nil
+}
+
+func language(export *models.Export) string {
 	if export.Locale != nil {
-		language = *export.Locale
+		return *export.Locale
 	}
-	if reader == nil {
-		reader = new(locale.Of(language))
-	}
+
+	return "en"
+}
+
+// now is the hour of the file, on the clocks of the organization.
+func now(ctx context.Context, reader *locale.Locale) string {
 	at := date.Now(ctx)
 	if zone, err := tenant.Organization(ctx).Clock(); err == nil {
 		at = at.In(zone)
 	}
-	p := &pages{press: press, to: to, reader: reader, words: said[language], still: still}
-	p.ctx, p.stop = context.WithCancel(ctx)
-	p.table = paper.Table{Title: export.Title, Note: reader.Moment(at), Lang: language[:2], Page: p.words.page}
 
-	return p, nil
+	return reader.Moment(at)
 }
 
 func (p *pages) Header(names []string) error {
@@ -78,27 +106,36 @@ func (p *pages) Header(names []string) error {
 	return nil
 }
 
-func (p *pages) Row(cells []sheet.Cell) error {
+func (p *pages) Row(cells []sheet.Cell) error { return p.add(line{kind: paper.Row, cells: cells}) }
+
+func (p *pages) add(one line) error {
 	if p.lines != nil {
-		return p.send(paper.Row, cells)
+		return p.send(one)
 	}
-	if p.seen = append(p.seen, cells); len(p.seen) < first {
+	if p.seen = append(p.seen, one); len(p.seen) < first {
 		return nil
 	}
 
 	return p.begin()
 }
 
-func (p *pages) begin() error {
-	for i := range p.table.Columns {
-		column := &p.table.Columns[i]
-		for _, row := range p.seen {
-			switch row[i].Value.(type) {
+// sided puts the numbers on the right.
+func sided(columns []paper.Column, seen []line) {
+	for _, one := range seen {
+		if one.kind != paper.Row {
+			continue
+		}
+		for i := range columns {
+			switch one.cells[i].Value.(type) {
 			case int64, float64:
-				column.Right = true
+				columns[i].Right = true
 			}
 		}
 	}
+}
+
+func (p *pages) begin() error {
+	sided(p.table.Columns, p.seen)
 	p.lines, p.done = make(chan paper.Line), make(chan error, 1)
 	go func() {
 		_, err := p.press.Table(p.ctx, p.table, func(yield func(paper.Line, error) bool) {
@@ -118,8 +155,8 @@ func (p *pages) begin() error {
 		p.done <- err
 		p.stop()
 	}()
-	for _, row := range p.seen {
-		if err := p.send(paper.Row, row); err != nil {
+	for _, one := range p.seen {
+		if err := p.send(one); err != nil {
 			return err
 		}
 	}
@@ -128,35 +165,25 @@ func (p *pages) begin() error {
 	return nil
 }
 
-// last writes the line with the totals, or the one that says that there are more rows.
-func (p *pages) last(kind paper.Kind, cells []sheet.Cell) error {
-	if p.lines == nil {
-		if err := p.begin(); err != nil {
-			return err
-		}
-	}
-
-	return p.send(kind, cells)
-}
-
 // send may find that the pages ended, and then Close tells why.
-func (p *pages) send(kind paper.Kind, cells []sheet.Cell) error {
-	line := paper.Line{Kind: kind, Cells: make([]string, len(cells))}
-	for i, cell := range cells {
-		line.Cells[i] = cell.Said(p.reader)
-	}
+func (p *pages) send(one line) error {
 	select {
-	case p.lines <- line:
+	case p.lines <- one.written(p.reader):
 		return nil
 	case <-p.ctx.Done():
 		return p.ctx.Err()
 	}
 }
 
+// cut says that the table has more rows.
+func (p *pages) cut() error {
+	return p.add(line{kind: paper.Note, cells: []sheet.Cell{{Value: p.words.cut}}})
+}
+
 // totals is the writer of the last line.
 type totals struct{ *pages }
 
-func (t totals) Row(cells []sheet.Cell) error { return t.last(paper.Total, cells) }
+func (t totals) Row(cells []sheet.Cell) error { return t.add(line{kind: paper.Total, cells: cells}) }
 
 func (p *pages) Close() error {
 	var failed error

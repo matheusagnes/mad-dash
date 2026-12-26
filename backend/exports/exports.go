@@ -37,7 +37,7 @@ import (
 )
 
 // Formats are the kinds of file.
-var Formats = []string{string(sheet.CSV), string(sheet.XLSX), string(sheet.JSON), string(sheet.PDF)}
+var Formats = []string{string(sheet.CSV), string(sheet.XLSX), string(sheet.JSON), string(sheet.PDF), string(sheet.HTML)}
 
 const (
 	// These are how many an owner may have at the same time: the queue is for everybody. A link

@@ -648,18 +648,15 @@ func (d *drawer) totals(ctx context.Context, question sqlgen.Question, columns [
 	asked := d.Spec.Display.Type == widget.Table && slices.ContainsFunc(columns[groups:], func(c block.Column) bool {
 		return c.Format != nil && c.Format.NoSum && slices.Contains(style.Totals, c.Name)
 	})
-	chosen := func(f model.Filter) bool { return d.Model.Metric(f.Field) != nil }
-	if !asked || answer.Truncated && d.table == nil || slices.ContainsFunc(question.Filters, chosen) {
+	if !asked || answer.Truncated && d.table == nil {
 		return nil, nil
 	}
-	if d.table != nil {
-		read, ok := d.table.filters(question)
-		// A share or a place is of all the rows, also of the ones that a condition hides.
-		hides := len(question.Calculations) > 0 && len(d.table.reading.Where) > 0
-		if !ok || hides || question.Limit > 0 && (answer.Truncated || d.table.reading.Page > 1 || len(answer.Rows) >= question.Limit) {
-			return nil, nil
-		}
-		question.Filters = slices.Concat(question.Filters, read)
+	if d.table != nil && question.Limit > 0 && (answer.Truncated || d.table.reading.Page > 1 || len(answer.Rows) >= question.Limit) {
+		return nil, nil
+	}
+	question, ok := d.whole(question)
+	if !ok {
+		return nil, nil
 	}
 
 	by := [][]sqlgen.Dimension{nil}
@@ -682,6 +679,25 @@ func (d *drawer) totals(ctx context.Context, question sqlgen.Question, columns [
 	}
 
 	return totals, nil
+}
+
+// whole is the question with the conditions of the reader, to ask it for other groups. It is
+// not ok when some rows are hidden in a way that other groups would not hide.
+func (d *drawer) whole(question sqlgen.Question) (sqlgen.Question, bool) {
+	if slices.ContainsFunc(question.Filters, func(f model.Filter) bool { return d.Model.Metric(f.Field) != nil }) {
+		return question, false
+	}
+	if d.table == nil {
+		return question, true
+	}
+	read, ok := d.table.filters(question)
+	// A share or a place is of all the rows, also of the ones that a condition hides.
+	if !ok || len(question.Calculations) > 0 && len(d.table.reading.Where) > 0 {
+		return question, false
+	}
+	question.Filters = slices.Concat(question.Filters, read)
+
+	return question, true
 }
 
 // grouped answers a question for other groups.

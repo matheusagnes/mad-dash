@@ -131,6 +131,7 @@ func Parse(kind Kind, value any) (*Spec, error) {
 		r.keep(err)
 	}
 	spec.checkDisplay(root)
+	spec.checkReport(root.at("display").at("report"))
 	if r.err != nil {
 		return nil, r.err
 	}

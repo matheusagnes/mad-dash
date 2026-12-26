@@ -20,7 +20,6 @@ import (
 	"app/engine/block"
 	"app/engine/failure"
 	"app/engine/locale"
-	"app/engine/paper"
 	"app/engine/sheet"
 	"app/models"
 	"app/outside"
@@ -178,42 +177,86 @@ func fill(ctx context.Context, export *models.Export, path string) (db.Values, e
 		return nil, err
 	}
 
-	settings := services.From(ctx).Settings.Exports
 	file, err := create(path)
 	if err != nil {
 		return nil, err
 	}
 	defer file.Close()
-	size := &counted{to: file}
-	var reader *locale.Locale
+	making := &making{export: export, card: card, request: request, size: &counted{to: file}, told: time.Now()}
 	if export.Locale != nil {
-		reader = new(locale.Of(*export.Locale))
+		making.reader = new(locale.Of(*export.Locale))
 	}
-	rows, told := 0, time.Now()
-	// tellRows says how far it is, now and then. It fails when nobody wants the file any more.
-	tellRows := func() error {
-		if time.Since(told) < time.Second {
-			return nil
-		}
-		told = time.Now()
+	format := sheet.Format(export.Format)
+	// A machine wants only rows, whatever the pages are like.
+	isReport := format == sheet.HTML || card.Spec.Display.Report != nil && making.reader != nil && format != sheet.JSON
+	fill := making.table
+	if isReport {
+		fill = making.report
+	}
+	more, err := fill(ctx)
+	if err := errors.Join(err, file.Close()); err != nil {
+		return nil, err
+	}
 
-		return tell(ctx, export, db.Values{"row_count": rows, "bytes": size.bytes.Load()})
+	return ready(ctx, export, db.Values{"row_count": making.rows, "bytes": making.size.bytes.Load(), "truncated": more}), nil
+}
+
+// making is a file on its way.
+type making struct {
+	export  *models.Export
+	card    *boards.Card
+	request *boards.Request
+	reader  *locale.Locale // nil for a machine
+	size    *counted
+	rows    int
+	told    time.Time
+}
+
+// tell says how far it is, now and then. It fails when nobody wants the file any more.
+func (m *making) tell(ctx context.Context) error {
+	if time.Since(m.told) < time.Second {
+		return nil
 	}
-	most := settings.Rows
+	m.told = time.Now()
+
+	return tell(ctx, m.export, db.Values{"row_count": m.rows, "bytes": m.size.bytes.Load()})
+}
+
+// wrote counts the rows, and stops when the file is as big as it may be.
+func (m *making) wrote(ctx context.Context, rows int) error {
+	m.rows += rows
+	if m.size.bytes.Load() > services.From(ctx).Settings.Exports.Bytes {
+		return errFull
+	}
+
+	return m.tell(ctx)
+}
+
+// most is how many rows the file may have.
+func (m *making) most(ctx context.Context) int {
+	settings := services.From(ctx).Settings
+	if m.export.Format == string(sheet.PDF) {
+		return min(settings.Exports.Rows, settings.Paper.Limits.Lines-1) // and the total
+	}
+
+	return settings.Exports.Rows
+}
+
+func (m *making) table(ctx context.Context) (more bool, err error) {
 	var to sheet.Writer
-	if export.Format == string(sheet.PDF) {
-		page, err := newPages(ctx, size, export, reader, tellRows)
-		if err != nil {
-			return nil, err
+	page, isPDF := (*pages)(nil), m.export.Format == string(sheet.PDF)
+	if isPDF {
+		if page, err = m.pages(ctx); err != nil {
+			return false, err
 		}
 		defer page.stop()
-		to, most = page, min(most, services.From(ctx).Settings.Paper.Limits.Lines-1) // and the total
+		to = page
 	} else {
-		to = sheet.NewWriter(size, sheet.Format(export.Format), export.Title, reader)
+		to = sheet.NewWriter(m.size, sheet.Format(m.export.Format), m.export.Title, m.reader)
 	}
 	hasHeader, sums := false, &total{}
-	more, err := card.Every(ctx, request, most, func(some *block.Table) error {
-		table, _ := sheet.Tabulate(some, reader)
+	more, err = m.card.Every(ctx, m.request, m.most(ctx), func(some *block.Table) error {
+		table, _ := sheet.Tabulate(some, m.reader)
 		if !hasHeader {
 			hasHeader = true
 			if err := to.Header(table.Headers); err != nil {
@@ -226,35 +269,28 @@ func fill(ctx context.Context, export *models.Export, path string) (db.Values, e
 			}
 		}
 		sums.add(some, table.Rows)
-		rows += len(table.Rows)
-		if size.bytes.Load() > settings.Bytes {
-			return errFull
-		}
 
-		return tellRows()
+		return m.wrote(ctx, len(table.Rows))
 	})
 	if errors.Is(err, errFull) {
 		more, err = true, nil
 	}
 	// Whoever reads the file sees what the screen shows. A machine wants only rows, and the
 	// total of a file without all of them would not be the one of the table.
-	if err == nil && reader != nil && !more && rows > 1 && export.Format != string(sheet.JSON) {
+	if err == nil && m.reader != nil && !more && m.rows > 1 && m.export.Format != string(sheet.JSON) {
 		end := to
-		if page, ok := to.(*pages); ok {
+		if isPDF {
 			end = totals{page}
 		}
-		err = sums.write(end, func() (block.Keys, error) { return card.TotalRow(ctx, request) })
+		err = sums.write(end, func() (block.Keys, error) { return m.card.TotalRow(ctx, m.request) })
 	}
-	if page, ok := to.(*pages); ok && err != nil {
+	if isPDF && err != nil {
 		page.stop()
-	} else if ok && more {
-		err = page.last(paper.Note, []sheet.Cell{{Value: page.words.cut}})
-	}
-	if err := errors.Join(err, to.Close(), file.Close()); err != nil {
-		return nil, err
+	} else if isPDF && more {
+		err = page.cut()
 	}
 
-	return ready(ctx, export, db.Values{"row_count": rows, "bytes": size.bytes.Load(), "truncated": more}), nil
+	return more, errors.Join(err, to.Close())
 }
 
 func create(path string) (*os.File, error) {

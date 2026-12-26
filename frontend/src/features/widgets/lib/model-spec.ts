@@ -14,14 +14,13 @@ import type { Calculation } from './calculations';
 import { groupingOf, type Grouping } from './grouping';
 import type {
   BlockType,
-  DisplayStyle,
-  DrillConfig,
   FieldFilterSpec,
   ModelFilterOp,
   ModelFilterSpec,
   ModelOrderBy,
   ModelWidgetSpec,
   PeriodGoal,
+  WidgetDisplay,
   WidgetParam,
 } from '../types';
 
@@ -153,7 +152,7 @@ export function paramsFromFilterDrafts(filters: ModelFilterDraft[]): WidgetParam
 /** The canonical kind=model spec derived from the draft pieces. */
 export function modelDraftSpec(
   model: ModelDraft,
-  display: { type: BlockType; style: DisplayStyle; drill?: DrillConfig },
+  display: WidgetDisplay,
   limit: number | null,
 ): ModelWidgetSpec {
   const declaredRefs = new Set([
@@ -190,8 +189,20 @@ export function modelDraftSpec(
         ...(Object.keys(labels).length > 0 ? { labels } : {}),
       },
       ...(display.drill !== undefined ? { drill: display.drill } : {}),
+      ...reportOf(display, new Set(model.dimensions.map((d) => d.field))),
     },
   };
+}
+
+/** The report of a table, without the groups whose field is not in the question any more. */
+export function reportOf(
+  { type, report }: Pick<WidgetDisplay, 'type' | 'report'>,
+  fields: Set<string>,
+): Pick<WidgetDisplay, 'report'> {
+  if (type !== 'table' || report === undefined) return {};
+  const groups = (report.groups ?? []).filter(({ col }) => fields.has(col));
+  // The last field is for the rows.
+  return { report: { ...report, groups: groups.slice(0, Math.max(fields.size - 1, 0)) } };
 }
 
 // ---- spec → draft ----
@@ -231,7 +242,7 @@ export function hydrateFilterDraft(filter: ModelFilterSpec): ModelFilterDraft {
 
 export interface HydratedModelDraft {
   model: ModelDraft;
-  display: { type: BlockType; style: DisplayStyle; drill?: DrillConfig };
+  display: WidgetDisplay;
   limit: number | null;
   params: WidgetParam[];
 }
@@ -276,6 +287,7 @@ export function hydrateModelDraft(
       type: display.type,
       style,
       ...(display.drill !== undefined ? { drill: display.drill } : {}),
+      ...(display.report !== undefined ? { report: display.report } : {}),
     },
     limit: query.limit ?? null,
     params: spec.params ?? [],

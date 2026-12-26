@@ -272,10 +272,42 @@ export interface DrillConfig {
   target?: DrillTarget;
 }
 
+/** One level of a report: the rows with the same value of a field are together. */
+export interface ReportGroup {
+  col: string;
+  /** The level is only a heading. */
+  noTotal?: boolean;
+  /** Each one begins a page. */
+  break?: boolean;
+}
+
+/** The texts at the top or at the bottom of each page. */
+export interface ReportBand {
+  left?: string;
+  center?: string;
+  right?: string;
+}
+
+/** spec.display.report: how a table goes on pages (engine/widget/report.go). */
+export interface ReportSettings {
+  groups?: ReportGroup[];
+  paper?: 'a4' | 'a3' | 'letter' | 'legal';
+  /** Without it, whatever fits the columns. */
+  landscape?: boolean;
+  size?: number;
+  /** #rrggbb: paper has no dark mode. */
+  accent?: string;
+  stripes?: boolean;
+  header?: ReportBand;
+  footer?: ReportBand;
+  cover?: { title?: string; subtitle?: string; text?: string };
+}
+
 export interface WidgetDisplay {
   type: BlockType;
   style: DisplayStyle;
   drill?: DrillConfig;
+  report?: ReportSettings;
 }
 
 /**

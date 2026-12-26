@@ -27,6 +27,10 @@ type Locale struct {
 	moment  string
 	months  []string
 	days    []string // from Monday
+	short   []string // the months in few letters
+	// The other ways to write a date, as the browser does. %s is the month.
+	styles  map[model.DateStyle]string
+	quarter string
 }
 
 var (
@@ -38,6 +42,12 @@ var (
 		day: "Jan 2, 2006", month: "Jan 2006", moment: "Mon, Jan 2, 2006 3:04 PM",
 		months: strings.Fields("January February March April May June July August September October November December"),
 		days:   strings.Fields("Monday Tuesday Wednesday Thursday Friday Saturday Sunday"),
+		short:  strings.Fields("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec"),
+		styles: map[model.DateStyle]string{
+			"short": "01/02/2006", "medium": "%s 2, 2006", "long": "%s 2, 2006", "weekday": "%s, 01/02", "day_month": "%s 02",
+			"month": "%s 2006", "month_long": "%s 2006", "year": "2006",
+		},
+		quarter: "Q",
 	}
 	portuguese = Locale{
 		decimal: ",", thousand: ".",
@@ -47,6 +57,12 @@ var (
 		day: "02/01/2006", month: "01/2006", moment: "02/01/2006 15:04",
 		months: strings.Fields("janeiro fevereiro março abril maio junho julho agosto setembro outubro novembro dezembro"),
 		days:   strings.Fields("segunda-feira terça-feira quarta-feira quinta-feira sexta-feira sábado domingo"),
+		short:  strings.Fields("jan fev mar abr mai jun jul ago set out nov dez"),
+		styles: map[model.DateStyle]string{
+			"short": "02/01/2006", "medium": "2 %s 2006", "long": "2 de %s de 2006", "weekday": "%s., 02/01", "day_month": "02 %s",
+			"month": "%s 2006", "month_long": "%s de 2006", "year": "2006",
+		},
+		quarter: "T",
 	}
 	spanish = Locale{
 		decimal: ",", thousand: ".", alone: true, after: true,
@@ -54,6 +70,12 @@ var (
 		day:     "02/01/2006", month: "01/2006", moment: "02/01/2006 15:04",
 		months: strings.Fields("enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre"),
 		days:   strings.Fields("lunes martes miércoles jueves viernes sábado domingo"),
+		short:  strings.Fields("ene feb mar abr may jun jul ago sept oct nov dic"),
+		styles: map[model.DateStyle]string{
+			"short": "02/01/2006", "medium": "2 %s 2006", "long": "2 de %s de 2006", "weekday": "%s, 02/01", "day_month": "02 %s",
+			"month": "%s 2006", "month_long": "%s de 2006", "year": "2006",
+		},
+		quarter: "T",
 	}
 )
 
@@ -289,4 +311,39 @@ func (l Locale) Date(text string) string {
 	}
 
 	return day.Format(short) + " " + parts[2]
+}
+
+// Styled writes a date of a table in the way that its column asks for, as the screen does.
+// Any other text stays as it is.
+func (l Locale) Styled(text string, style model.DateStyle) string {
+	parts := date.FindStringSubmatch(text)
+	if parts == nil {
+		return text
+	}
+	day, err := time.Parse(time.DateOnly, (parts[1] + "-01")[:len(time.DateOnly)])
+	if err != nil {
+		return text
+	}
+	if style == "quarter" {
+		return fmt.Sprintf("%s%d %d", l.quarter, (day.Month()+2)/3, day.Year())
+	}
+	layout, known := l.styles[style]
+	if !known {
+		style, layout = "short", l.styles["short"]
+	}
+	name := l.months[day.Month()-1]
+	switch style {
+	case "medium", "day_month", "month":
+		name = l.short[day.Month()-1]
+	case "weekday":
+		name = string([]rune(l.days[(day.Weekday()+6)%7])[:3])
+	}
+	// The name goes in last: it may have the letters of a layout.
+	written := strings.Replace(day.Format(layout), "%s", name, 1)
+	clock := parts[2]
+	if len(clock) < len("15:04") || clock[:5] == "00:00" || style != "short" && style != "medium" && style != "long" {
+		return written
+	}
+
+	return written + " " + clock[:5]
 }

@@ -3167,7 +3167,8 @@
     "tabs": {
       "viz": "Visualization",
       "data": "Data",
-      "sql": "SQL"
+      "sql": "SQL",
+      "pages": "Pages"
     },
     "sql": {
       "run": "Run",
@@ -3742,6 +3743,60 @@
       "up": "Move {{label}} up",
       "down": "Move {{label}} down",
       "reset": "Back to the order of the query"
+    },
+    "report": {
+      "title": "Report pages",
+      "on": "Lay out as a report",
+      "onHint": "For the file in PDF, Excel, CSV and web page. On the screen the table stays the same.",
+      "groups": "Groups",
+      "groupsHint": "One inside of the other. The total of each group is calculated again from the data, not added up from the rows.",
+      "groupsNeedModel": "Groups with subtotals need an analysis of a data model. Here you choose the paper, the colors, the header and the cover.",
+      "level": "Group {{number}}",
+      "subtotal": "Show the total of the group",
+      "break": "Start each one on another page",
+      "up": "Move {{name}} out",
+      "down": "Move {{name}} in",
+      "remove": "Remove {{name}}",
+      "addLevel": "Add group",
+      "needsField": "For one more group, add another field to the analysis: one of them is for the rows.",
+      "paper": "Paper",
+      "papers": {
+        "a4": "A4",
+        "a3": "A3",
+        "letter": "Letter",
+        "legal": "Legal"
+      },
+      "orientation": "Orientation",
+      "orientations": {
+        "auto": "Automatic",
+        "portrait": "Portrait",
+        "landscape": "Landscape"
+      },
+      "size": "Letter size",
+      "sizeAuto": "Automatic",
+      "accent": "Color of the table header",
+      "noAccent": "No color",
+      "stripes": "Shade every other row",
+      "header": "Own header",
+      "headerHint": "Without it, there are the name and the date.",
+      "footer": "Own footer",
+      "footerHint": "Without it, there is “Page 1 of 10”.",
+      "sides": {
+        "left": "On the left",
+        "center": "In the center",
+        "right": "On the right"
+      },
+      "words": "You can use {title}, {date}, {organization}, {page} and {pages}: they become the name, the date, the company, the page and the number of pages.",
+      "cover": "Cover",
+      "coverHint": "A first page with only the texts below.",
+      "coverTitle": "Title",
+      "coverTitleAuto": "The name of the analysis",
+      "coverSubtitle": "Subtitle",
+      "coverText": "Text",
+      "pagesHint": "Only the beginning of the report, with the data of now. The whole file is in “Export all rows…”.",
+      "needsQuery": "Choose the fields of the analysis to see the pages.",
+      "firstPage": "First page of the report",
+      "coverPage": "Cover of the report"
     }
   },
   "dash": {
@@ -5777,7 +5832,8 @@
       "xlsx": "Excel",
       "csv": "CSV",
       "json": "JSON",
-      "pdf": "PDF"
+      "pdf": "PDF",
+      "html": "Web page"
     },
     "numbers": "Numbers",
     "shown": "As on the screen",

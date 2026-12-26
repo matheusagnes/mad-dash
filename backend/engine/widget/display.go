@@ -69,6 +69,8 @@ type Display struct {
 	Type  Type   `json:"type,omitzero"` // empty for a pivot, which has only one
 	Style Style  `json:"style"`
 	Drill *Drill `json:"drill,omitzero"`
+	// Report is for a table that goes on pages in its own way.
+	Report *Report `json:"report,omitzero"`
 	// CacheTTL is how many seconds an answer may be reused, zero for never.
 	CacheTTL *int `json:"cacheTtl,omitzero"`
 }

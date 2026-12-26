@@ -46,6 +46,7 @@ func (n node) display(kind Kind) Display {
 	}
 	display.Style = n.at("style").style()
 	display.Drill = n.at("drill").drill()
+	display.Report = n.at("report").report()
 
 	if ttl := n.at("cacheTtl"); ttl.given() {
 		seconds := ttl.number()
