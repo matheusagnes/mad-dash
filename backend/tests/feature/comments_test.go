@@ -137,7 +137,7 @@ func TestPeopleTalkAboutADashboard(t *testing.T) {
 	link := created[struct{ Token string }](t, owner.PostJSON(board+"/public-link", nil)).Token
 	for name, body := range map[string]string{
 		"the link": client.Get(public + link).AssertOK().Body, "the files": owner.Get(contentCode + "files").AssertOK().Body,
-		"a copy": owner.Get(dashboards + "/" + ulidOf(t, owner.PostJSON(board+"/copies", nil).AssertStatus(http.StatusCreated).Body) + "/comments").AssertOK().Body,
+		"a copy": owner.Get(dashboards + "/" + ulidOf(t, owner.PostJSON(board+"/copies", map[string]any{"name": "Copy"}).AssertStatus(http.StatusCreated).Body) + "/comments").AssertOK().Body,
 	} {
 		if strings.Contains(body, "Is it?") || strings.Contains(body, "About all of it") {
 			t.Errorf("%s has a comment: %s", name, body)
@@ -363,6 +363,7 @@ func TestAConversationIsFollowed(t *testing.T) {
 func TestWhatACustomerAsksIsHeard(t *testing.T) {
 	a := openClientele(t, nil)
 	pia, eva, board := a.as(a.pia), a.as(a.eva), a.kilo.board
+	eva.PatchJSON(board, map[string]any{"description": "By day"}).AssertOK()
 	eva.PostJSON(board+"/publish", nil).AssertOK()
 	seen := len(a.mails.Emails())
 	told := func(what string, email string) *mail.Email {

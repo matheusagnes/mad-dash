@@ -108,7 +108,7 @@ test('a group keeps a reader from downloading, a link its visitors, and the trai
     await expect(lines.first()).toContainText('dashboard Sales Demo');
     await expect(lines.first()).toContainText('format: csv');
     await page.getByLabel('Action').selectOption('');
-    await page.getByLabel('Person').selectOption(ulid);
+    await page.getByRole('combobox', { name: 'Person', exact: true }).selectOption(ulid);
     await expect(lines.filter({ hasText: 'Saw: dashboard Sales Demo' })).toHaveCount(1);
     await page.getByRole('button', { name: 'Clear filters' }).waitFor({ state: 'detached' });
     const saved = page.waitForEvent('download');
