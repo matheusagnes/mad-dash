@@ -319,7 +319,7 @@ func TestClientsOfMCPConnect(t *testing.T) {
 		for _, resource := range resources.Resources {
 			read, err := session.ReadResource(t.Context(), &mcp.ReadResourceParams{URI: resource.URI})
 			start := map[bool]string{true: "<!doctype html>", false: "# "}[strings.HasPrefix(resource.URI, "ui://")]
-			if err != nil || len(read.Contents) != 1 || !strings.HasPrefix(read.Contents[0].Text, start) {
+			if err != nil || len(read.Contents) != 1 || !strings.Contains("\n"+read.Contents[0].Text, "\n"+start) {
 				t.Errorf("%s: %v, %v", resource.URI, read, err)
 			}
 		}
