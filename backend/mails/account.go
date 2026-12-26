@@ -140,7 +140,7 @@ func ConnectionNeedsYou(ctx context.Context, from Brand, user *models.User, orga
 // ReadingStopped is about an account that the schedule could not read. The columns of a file are what only
 // a person can decide about.
 func ReadingStopped(ctx context.Context, from Brand, user *models.User, organization, account string, columns bool, studio string) error {
-	ctx = speaking(ctx, user)
+	ctx = Speaking(ctx, user)
 	text := []string{lang.Get(ctx, "The last reading of this account of :organization failed, so its numbers stopped being updated. What was already read is still there.", "organization", organization)}
 	if columns {
 		text = append(text, lang.Get(ctx, "A column is gone, or its values are of another type. Nothing is changed before somebody looks at the columns and confirms them."))
