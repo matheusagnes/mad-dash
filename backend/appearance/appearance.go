@@ -126,7 +126,7 @@ func Mail(ctx context.Context, organization *models.Organization) (mails.Brand, 
 		all, _ := brand.Colors().Resolve()
 		shown.Accent, shown.OnAccent = all.Light.Accent, all.Light.OnAccent
 	}
-	logo, err := Logo(ctx, organization)
+	logo, err := Logo(ctx, brand)
 	// Mail clients draw no SVG.
 	if err == nil && logo != nil && logo.Type != media.SVG && len(logo.Content) <= maxMailLogo {
 		shown.Logo, shown.LogoType = logo.Content, logo.Type
@@ -166,7 +166,9 @@ func fileOf(ctx context.Context, chosen *models.BrandFile) (*models.Attachment, 
 	if chosen == nil {
 		return nil, nil
 	}
-	file, err := tenant.Query[models.Attachment](ctx).WhereEq("purpose", models.ForBrand).WhereEq("ulid", chosen.ULID).First(ctx)
+	// The emails of a page where nobody signed in have a brand too.
+	file, err := tenant.Unscoped[models.Attachment]("a brand is for everybody to see").WhereEq("purpose", models.ForBrand).
+		WhereEq("ulid", chosen.ULID).First(ctx)
 	if db.IsNotFound(err) {
 		return nil, nil
 	}
