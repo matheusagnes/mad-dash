@@ -254,7 +254,7 @@ func Dress(ctx context.Context, change func(ctx context.Context, brand *models.B
 		if err := organization.Dress(brand); err != nil {
 			return err
 		}
-		if err := model.Update(ctx, &organization, db.Values{"settings": organization.Settings}); err != nil {
+		if err := model.Save(ctx, &organization); err != nil {
 			return err
 		}
 		used := brand.Files()

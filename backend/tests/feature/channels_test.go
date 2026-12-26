@@ -301,6 +301,7 @@ var quiet = strings.Fields(`
 // to read what has rules, and the rest is not turned on.
 var refusing = strings.Fields(`
 	/api/v1/dashboards/{ulid}/public-link /api/v1/dashboards/{ulid}/integration /api/v1/metrics /api/v1/metrics/processes
+	/api/v1/dashboards/{ulid}/pictures/{picture}
 	/api/v1/auth/oidc/redirect /api/v1/organizations/current/operational-diagnostics`)
 
 // queries are what some routes need to be asked for.
@@ -520,6 +521,9 @@ var writes = strings.Fields(`
 	POST /api/v1/uploads/csv POST /api/v1/uploads/preview POST /api/v1/uploads/spreadsheet
 
 	POST /api/v1/datasources PATCH /api/v1/datasources/{ulid} PUT /api/v1/datasources/{ulid}/access
+	POST /api/v1/organizations/current/pictures PUT /api/v1/organizations/current/brand
+	POST /api/v1/organizations/current/brand/files POST /api/v1/organizations/current/themes
+	POST /api/v1/organizations/current/themes/check PUT /api/v1/organizations/current/themes/{theme}
 	PUT /api/v1/datasources/{ulid}/row-policy POST /api/v1/datasources/{ulid}/row-policy/preview
 	PUT /api/v1/datasources/{ulid}/row-policy/protection POST /api/v1/datasources/{ulid}/row-policy/review
 	PUT /api/v1/metadata/datasources/{ulid} PUT /api/v1/cache/dashboards/{ulid} PUT /api/v1/cache/datasources/{ulid}
