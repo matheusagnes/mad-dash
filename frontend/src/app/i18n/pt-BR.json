@@ -697,7 +697,11 @@
       "pickConnection": "Escolha uma conexão para ver as tabelas.",
       "noTables": "Nenhuma tabela explorável nesta conexão.",
       "readerSubtitle": "Escolha um modelo e faça a sua pergunta. Nada é salvo nem muda para as outras pessoas.",
-      "readerNoModels": "Quando o time criar um modelo e liberar para você, ele aparece aqui."
+      "readerNoModels": "Quando o time criar um modelo e liberar para você, ele aparece aqui.",
+      "questions": "Perguntas salvas",
+      "noQuestions": "Nenhuma pergunta salva ainda",
+      "noQuestionsHint": "Salve uma análise sobre um modelo e ela aparece aqui para outra pergunta partir da resposta dela.",
+      "searchQuestions": "Procurar uma pergunta salva"
     },
     "steps": {
       "addFilter": "Filtrar",
@@ -719,7 +723,8 @@
       "addCalculation": "Calcular",
       "segment": "Segmento",
       "filterAfter": "Depois de resumir",
-      "addColumn": "Coluna"
+      "addColumn": "Coluna",
+      "addJoin": "Juntar"
     },
     "trail": {
       "label": "Passos da pergunta",
@@ -784,9 +789,10 @@
       "failed": "Não foi possível salvar.",
       "defaultName": "Pergunta sobre {{source}}",
       "tableUnavailable": "A tabela não está mais disponível nesta conexão.",
-      "noDataset": "Esta pergunta não tem modelo para salvar.",
       "over": "Atualizar “{{name}}”",
-      "overHint": "Troca a pergunta e mantém a aparência. Desligue para salvar uma análise nova."
+      "overHint": "Troca a pergunta e mantém a aparência. Desligue para salvar uma análise nova.",
+      "onlyThere": "Só neste dashboard",
+      "onlyThereHint": "Não aparece na lista de análises. Dá para colocar na biblioteca depois."
     },
     "fromWidget": {
       "unsupported": "Este widget usa SQL — abra-o no editor completo.",
@@ -895,6 +901,37 @@
         "count": "Quantidade de {{field}}",
         "countDistinct": "{{field}} (valores diferentes)"
       }
+    },
+    "join": {
+      "hint": "Escolha o que juntar à pergunta. Só aparece o que está na mesma conexão.",
+      "search": "Procurar modelo, pergunta ou tabela",
+      "nothing": "Nada encontrado nesta conexão.",
+      "suggested": "Combinam com a pergunta",
+      "label": "Nome desta fonte na pergunta",
+      "other": "Escolher outra fonte",
+      "on": "Juntar quando",
+      "left": "Campo da pergunta, condição {{n}}",
+      "op": "Comparação, condição {{n}}",
+      "right": "Campo de {{source}}, condição {{n}}",
+      "pickField": "Escolha o campo",
+      "formula": "ex.: lower(email)",
+      "writeFormula": "Escrever uma fórmula…",
+      "addMatch": "Outra condição",
+      "removeMatch": "Remover a condição {{n}}",
+      "type": "Quais linhas ficam",
+      "types": {
+        "left": "Todas as da pergunta",
+        "inner": "Só as que combinam",
+        "right": "Todas as de {{source}}",
+        "full": "Todas, dos dois lados"
+      },
+      "repeats": "Pode haver mais de uma linha de {{source}} para cada linha da pergunta. Os números que já estavam na pergunta continuam contados uma vez só.",
+      "repeatedOnce": "A junção repete linhas. Nos números, cada linha foi contada uma vez só.",
+      "repeated": "A junção repete linhas, e algum número pode ter contado a mesma linha mais de uma vez. Confira antes de usar.",
+      "nothingSaved": "Nenhuma pergunta salva com esse nome."
+    },
+    "fromQuestion": {
+      "action": "Perguntar sobre este resultado"
     }
   },
   "cache": {
@@ -4206,7 +4243,8 @@
       "inUse": "já no painel",
       "selected_one": "{{count}} selecionado",
       "selected_other": "{{count}} selecionados",
-      "add": "Adicionar"
+      "add": "Adicionar",
+      "own": "só deste dashboard"
     },
     "publishBar": {
       "neverPublished": "Nunca publicado",
@@ -4415,7 +4453,8 @@
       "error": "Não foi possível gerar o token.",
       "downloads": "Quem vê pode baixar",
       "downloadsHint": "Planilha e CSV do que está na tela. Desligado, os botões somem e a API recusa.",
-      "noDownloads": "sem baixar"
+      "noDownloads": "sem baixar",
+      "readsOthers": "Os valores travados não filtram as outras fontes que estes cartões juntam ou leem: {{cards}}. Confira se nenhuma linha de outro cliente aparece, ou junte também pelo cliente."
     },
     "drill": {
       "trail": "Trilha de drill-down",
@@ -4715,6 +4754,18 @@
       "private": "Este endereço é da rede interna, e esta instalação não permite.",
       "not_yours": "Só quem fez a conexão, ou um administrador, muda o que é lido por ela.",
       "page": "A página do serviço não é um arquivo. Use o endereço de publicação ou de download."
+    },
+    "question": {
+      "sourceMissing": "O que esta pergunta lê não existe mais.",
+      "sourceCycle": "Uma pergunta não pode ler a própria resposta: {{path}}.",
+      "sourceKind": "A resposta dessa análise não pode ser lida por outra pergunta: ela é SQL, tabela dinâmica ou tem cálculos.",
+      "sourceDepth": "Esta pergunta lê outras demais. Junte menos fontes.",
+      "sourcePrivate": "Essa análise é só de um dashboard. Coloque-a na biblioteca para usar em outra pergunta.",
+      "sourceHidden": "Esta pergunta lê algo a que você não tem acesso.",
+      "joinName": "Já existe uma fonte com esse nome na pergunta.",
+      "joinTypes": "Os dois lados da condição têm tipos diferentes e nunca combinam.",
+      "joinEquality": "Pelo menos uma condição precisa ser de igualdade.",
+      "joinTwice": "Só uma junção de cada etapa pode manter todas as linhas da outra fonte."
     },
     "customer": {
       "not_empty": "Este cliente ainda tem conteúdo. Mova ou apague as coleções e conexões dele, também na lixeira."
@@ -5295,13 +5346,22 @@
         "returns_one": "Volta direto para {{count}} dashboard que ainda aponta para ele.",
         "returns_other": "Volta direto para {{count}} dashboards que ainda apontam para ele.",
         "closedReports_one": "Há {{count}} relatório fechado neste widget. Só pode ser apagado de vez depois que ele for excluído: restaure e abra “Exportar todas as linhas”.",
-        "closedReports_other": "Há {{count}} relatórios fechados neste widget. Só pode ser apagado de vez depois que eles forem excluídos: restaure e abra “Exportar todas as linhas”."
+        "closedReports_other": "Há {{count}} relatórios fechados neste widget. Só pode ser apagado de vez depois que eles forem excluídos: restaure e abra “Exportar todas as linhas”.",
+        "parentTrashed": "Este widget é só de um dashboard que está na lixeira. Restaure o dashboard primeiro.",
+        "sources_one": "{{count}} pergunta salva lê esta e está sem dados.",
+        "sources_other": "{{count}} perguntas salvas leem esta e estão sem dados.",
+        "sourcesBack_one": "{{count}} pergunta salva que lê esta voltou a funcionar.",
+        "sourcesBack_other": "{{count}} perguntas salvas que leem esta voltaram a funcionar."
       },
       "dataset": {
         "widgets_one": "{{count}} widget depende deste modelo e está sem dados.",
         "widgets_other": "{{count}} widgets dependem deste modelo e estão sem dados.",
         "reenabled_one": "{{count}} widget voltou a funcionar.",
-        "reenabled_other": "{{count}} widgets voltaram a funcionar."
+        "reenabled_other": "{{count}} widgets voltaram a funcionar.",
+        "sources_one": "{{count}} pergunta salva junta este modelo e está sem dados.",
+        "sources_other": "{{count}} perguntas salvas juntam este modelo e estão sem dados.",
+        "sourcesBack_one": "{{count}} pergunta salva que junta este modelo voltou a funcionar.",
+        "sourcesBack_other": "{{count}} perguntas salvas que juntam este modelo voltaram a funcionar."
       },
       "datasource": {
         "widgets_one": "{{count}} widget lê desta conexão.",
@@ -5740,6 +5800,7 @@
       "invalid_document": "O formato do pacote é inválido.",
       "invalid_mapping": "A associação de conexões é inválida.",
       "unknown_keys": "O pacote contém propriedades não suportadas.",
+      "question_sources": "Uma pergunta deste dashboard junta ou consulta outras fontes, e o pacote ainda não leva isso. Tire a pergunta do dashboard primeiro.",
       "too_many_dependencies": "A solução excede o limite de dependências por pacote.",
       "unsupported_version": "Esta versão de pacote não é suportada. Atualize o mad-dash antes de importar."
     },
@@ -6361,6 +6422,12 @@
       "change": "Dono: {{name}}. Mudar",
       "saved": "Dono salvo.",
       "failed": "Não foi possível salvar o dono."
+    },
+    "library": {
+      "action": "Colocar na biblioteca",
+      "hint": "Está só em “{{name}}”. Na biblioteca, outros dashboards e perguntas podem usar.",
+      "done": "Agora está na biblioteca.",
+      "failed": "Não foi possível colocar na biblioteca."
     }
   },
   "glossary": {

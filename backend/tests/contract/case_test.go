@@ -323,6 +323,11 @@ var newFields = map[string][]string{
 	"PATCH /api/v1/mcp/tokens/{}": {"mine", "scopes"},
 	// An account of a language model may have an address and a smaller model.
 	"PUT /api/v1/me/llm-keys/{}": {"asks", "inUse", "keyless", "listsModels", "place", "ready", "smallModel"},
+	// A widget may live only in one dashboard, out of the list of the library.
+	"GET /api/v1/widgets":      {"dashboard"},
+	"POST /api/v1/widgets":     {"dashboard"},
+	"GET /api/v1/widgets/{}":   {"dashboard"},
+	"PATCH /api/v1/widgets/{}": {"dashboard"},
 
 	"GET /api/v1/dashboards/{}/subscriptions":      ofSubscriptions,
 	"POST /api/v1/dashboards/{}/subscriptions":     ofSubscriptions,

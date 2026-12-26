@@ -79,6 +79,7 @@ func build(ctx context.Context) (*lineage.Graph, error) {
 	for i := range widgets {
 		b.addWidget(&widgets[i])
 	}
+	b.addAnswers(widgets)
 	if err := b.addDashboards(dashboards); err != nil {
 		return nil, err
 	}
@@ -259,11 +260,7 @@ func (b *builder) addDataset(dataset *models.Dataset) {
 func (b *builder) addWidget(w *models.Widget) {
 	b.widgets[w.ID] = w
 	id := b.add(lineage.Widget, w.ULID, &w.ULID, w.Name, "/widgets/"+w.ULID+"/edit", map[string]any{"kind": w.Kind})
-	var spec *widget.Spec
-	stored, err := ordered.Decode([]byte(w.Spec))
-	if err == nil {
-		spec, err = widget.Parse(widget.Kind(w.Kind), stored)
-	}
+	spec, err := specOf(w)
 	if err != nil {
 		b.unreadable("widget", w.ID, err)
 		spec = &widget.Spec{}
@@ -292,6 +289,43 @@ func (b *builder) addWidget(w *models.Widget) {
 	}
 	for _, name := range spec.Segments() {
 		b.graph.Link(lineage.ID(lineage.Segment, dataset.ulid+":"+name), id, lineage.UsesSegment, lineage.Certain)
+	}
+}
+
+func specOf(w *models.Widget) (*widget.Spec, error) {
+	stored, err := ordered.Decode([]byte(w.Spec))
+	if err != nil {
+		return nil, err
+	}
+
+	return widget.Parse(widget.Kind(w.Kind), stored)
+}
+
+// addAnswers links the widgets to what else their questions read. One that reads the answer of
+// another comes after both are in the graph.
+func (b *builder) addAnswers(widgets []models.Widget) {
+	for i := range widgets {
+		w := &widgets[i]
+		spec, err := specOf(w)
+		if err != nil {
+			continue // addWidget told it
+		}
+		id := lineage.ID(lineage.Widget, w.ULID)
+		for _, source := range spec.Sources() {
+			switch {
+			case source.Widget != "":
+				b.graph.Link(lineage.ID(lineage.Widget, source.Widget), id, lineage.Reads, lineage.Certain)
+			case source.Model != "":
+				b.graph.Link(lineage.ID(lineage.Dataset, source.Model), id, lineage.Reads, lineage.Certain)
+				for _, name := range spec.RefsTo(source) {
+					if field := lineage.ID(lineage.Field, source.Model+":"+name); b.graph.Has(field) {
+						b.graph.Link(field, id, lineage.UsesField, lineage.Certain)
+					}
+				}
+			case b.sources[w.DataSourceID] != nil:
+				b.addTables(b.sources[w.DataSourceID], id, lineage.Certain, strings.ToLower(source.Table))
+			}
+		}
 	}
 }
 

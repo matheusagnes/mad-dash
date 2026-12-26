@@ -180,6 +180,8 @@ func (i *inspection) readContent(ctx context.Context) error {
 			source = 0
 			if w.DatasetID != nil {
 				source = sourceOf[*w.DatasetID]
+			} else if asks, err := boards.Reads(&w); err == nil && len(asks) > 0 {
+				source = w.DataSourceID // it asks a saved question, and no model
 			}
 		}
 		if c := i.bySource[source]; c != nil {
@@ -366,7 +368,8 @@ func (i *inspection) reads(ctx context.Context, document *boards.Document) (used
 				complete = false
 			}
 		}
-		if ofModel(frozen.Kind) && (frozen.Definition == nil || !i.live[*frozen.Dataset]) {
+		if ofModel(frozen.Kind) && (frozen.Dataset == nil && frozen.Feeds == nil ||
+			frozen.Dataset != nil && (frozen.Definition == nil || !i.live[*frozen.Dataset])) {
 			complete = false
 		}
 		of := used[*frozen.Source]
@@ -379,6 +382,18 @@ func (i *inspection) reads(ctx context.Context, document *boards.Document) (used
 			of.SQLAnalyses++
 		}
 		of.Tables = append(of.Tables, tables(definition)...)
+		for _, written := range frozen.Feeds {
+			read, err := parse(written)
+			if err != nil {
+				complete = false
+
+				continue
+			}
+			if read.IsSQL() {
+				of.SQLAnalyses++
+			}
+			of.Tables = append(of.Tables, tables(read)...)
+		}
 	}
 	for _, ulid := range document.Layout.Widgets() {
 		complete = complete && kept[ulid]

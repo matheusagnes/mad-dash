@@ -10,7 +10,6 @@ import (
 	"slices"
 	"strings"
 
-	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
@@ -267,7 +266,7 @@ func Update(r *web.Request) *web.Response {
 		if err != nil {
 			return web.Fail(err)
 		}
-		if err := boards.CheckWidgets(r, &layout); err != nil {
+		if err := boards.CheckWidgets(r, board, &layout); err != nil {
 			return web.Fail(err)
 		}
 		if layout.Pictures() != nil {
@@ -304,7 +303,7 @@ func Destroy(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := model.Update(r, board, db.Values{"deleted_at": date.Now(r), "deleted_by": tenant.UserID(r)}); err != nil {
+	if err := boards.Delete(r, board); err != nil {
 		return web.Fail(err)
 	}
 
