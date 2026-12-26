@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { LoadFailed } from '@/features/account/LoadFailed';
 import { useCurrentRole } from '@/features/organizations/queries';
+import { ApiError, errorKey } from '@/lib/http';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
@@ -22,6 +23,8 @@ export function AccountsPage() {
   const accounts = useAccounts();
   const connections = useConnections(canEdit);
   const apps = useApps(isAdmin);
+  const hidden =
+    accounts.error instanceof ApiError && accounts.error.status === 403 ? accounts.error : null;
   const [setting, setSetting] = useState<string | null>(null);
   const find = (name: string) => services.data?.find((one) => one.name === name);
   const add = (
@@ -40,12 +43,19 @@ export function AccountsPage() {
           <h1 className="text-xl font-semibold">{t('title')}</h1>
           <p className="text-sm text-muted-foreground">{t('subtitle')}</p>
         </div>
-        {canEdit && add}
+        {canEdit && !hidden && add}
       </header>
 
       <section aria-label={t('title')} className="flex flex-col gap-3">
         {accounts.isPending && <Skeleton className="h-36 w-full" />}
-        {accounts.isError && <LoadFailed retry={() => void accounts.refetch()} />}
+        {accounts.isError &&
+          (hidden ? (
+            <p role="alert" className="rounded-lg border p-4 text-sm">
+              {t(`errors:${errorKey(hidden)}`)}
+            </p>
+          ) : (
+            <LoadFailed retry={() => void accounts.refetch()} />
+          ))}
         {accounts.data?.length === 0 && (
           <EmptyState
             icon={Plug}

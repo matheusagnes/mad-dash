@@ -258,4 +258,4 @@ The keyboard browser journey runs both field bindings and remapped parameters
 through Studio, public pages and embeds. It renews credentials in the same iframe
 and verifies real rows plus removal/restoration of keyboard actions. Separate
 frontend tests cover cache identity, explicit clearing, default serialization,
-read-only labels, late responses and PDF export behavior.
+read-only labels and late responses.

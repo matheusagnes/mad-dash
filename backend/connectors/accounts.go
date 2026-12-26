@@ -47,19 +47,39 @@ type Adding struct {
 	Accounts   []Chosen
 }
 
-// Accounts are the ones whose tables the member may see.
-func Accounts(ctx context.Context, may *permissions.Permissions) *model.Builder[models.ConnectorAccount] {
-	return permissions.Except(tenant.Query[models.ConnectorAccount](ctx), may, models.DataSourceSubject, "data_source_id")
-}
-
-// FindAccount gives an account to who may change it.
-func FindAccount(ctx context.Context, may *permissions.Permissions, ulid string) (*models.ConnectorAccount, error) {
-	account, err := Accounts(ctx, may).WhereEq("ulid", ulid).First(ctx)
+// Accounts are the ones whose data source the member may open. Rules of access hide them from
+// all but administrators: in a source with many clients, their names are what the rules are about.
+func Accounts(ctx context.Context, may *permissions.Permissions) (*model.Builder[models.ConnectorAccount], error) {
+	limited, err := rowaccess.Limited(ctx)
+	if err == nil && limited {
+		err = rowaccess.Refused("row_scope_connected_accounts")
+	}
 	if err != nil {
 		return nil, err
 	}
 
-	return &account, may.MustEdit(models.DataSourceSubject, account.DataSourceID)
+	return permissions.Except(tenant.Query[models.ConnectorAccount](ctx), may, models.DataSourceSubject, "data_source_id"), nil
+}
+
+// Account gives an account to who may see it.
+func Account(ctx context.Context, may *permissions.Permissions, ulid string) (*models.ConnectorAccount, error) {
+	accounts, err := Accounts(ctx, may)
+	if err != nil {
+		return nil, err
+	}
+	account, err := accounts.WhereEq("ulid", ulid).First(ctx)
+
+	return &account, err
+}
+
+// FindAccount gives an account to who may change it.
+func FindAccount(ctx context.Context, may *permissions.Permissions, ulid string) (*models.ConnectorAccount, error) {
+	account, err := Account(ctx, may, ulid)
+	if err != nil {
+		return nil, err
+	}
+
+	return account, may.MustEdit(models.DataSourceSubject, account.DataSourceID)
 }
 
 func TablesOf(ctx context.Context, accounts ...int64) ([]models.ConnectorTable, error) {
@@ -383,9 +403,6 @@ func (c *Change) readsMore(tables []models.ConnectorTable) bool {
 // Apply changes how an account is read. What stops being read of a person is taken away from
 // the rows that there are.
 func (c *Change) Apply(ctx context.Context, account *models.ConnectorAccount) error {
-	if err := rowaccess.MustManageSources(ctx); err != nil {
-		return err
-	}
 	tables, err := TablesOf(ctx, account.ID)
 	if err != nil {
 		return err
@@ -553,9 +570,6 @@ func columnsRead(service connector.Connector, table *connector.Table, personal [
 
 // Remove stops reading an account, and takes its rows away.
 func Remove(ctx context.Context, account *models.ConnectorAccount) error {
-	if err := rowaccess.MustManageSources(ctx); err != nil {
-		return err
-	}
 	// First nobody writes any more, and only then are the rows deleted: a run that is ending
 	// would put them back.
 	if err := model.Update(ctx, account, db.Values{"enabled": false, "next_at": nil}); err != nil {

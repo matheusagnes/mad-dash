@@ -1,0 +1,22 @@
+/* Export affordance: quiet, never competing with the dashboard. */
+.embed-pdf {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+.embed-pdf-progress {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.embed-pdf-error {
+  color: var(--neg, #b91c1c);
+  font-size: 11.5px;
+}
+
+.embed-tools {
+  display: flex;
+  justify-content: flex-end;
+}

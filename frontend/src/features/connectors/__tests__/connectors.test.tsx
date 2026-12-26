@@ -201,6 +201,29 @@ it('gives a reader nothing to change, and asks for nothing that is refused to th
   expect(refused).not.toHaveBeenCalled();
 });
 
+it('says that the rules of access hide the accounts, and does not offer to try again', async () => {
+  given('editor', []);
+  server.use(
+    http.get(`${base}/accounts`, () =>
+      HttpResponse.json(
+        {
+          error: {
+            code: 'auth.forbidden',
+            message: 'No.',
+            details: { reason: 'row_scope_connected_accounts' },
+          },
+        },
+        { status: 403 },
+      ),
+    ),
+  );
+  renderWithProviders(<AccountsPage />);
+  expect(
+    await screen.findByText(/só quem administra a organização vê as contas conectadas/),
+  ).toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: 'Conectar conta' })).toBeNull();
+});
+
 it('lets an editor stop personal data and not begin, nor change what is read', async () => {
   given('editor', [
     account({

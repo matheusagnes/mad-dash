@@ -255,7 +255,7 @@ test('diagnostics opens authorized alert and report review without triggering de
       .filter({ has: page.getByRole('heading', { name: dashboard.name, exact: true }) });
     await expect(reportCard).toBeVisible();
     await reportCard.getByRole('button', { name: 'Revisar relatórios', exact: true }).click();
-    await expect(page.getByRole('dialog', { name: 'Assinaturas por e-mail' })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Assinaturas', exact: true })).toBeVisible();
     await page.keyboard.press('Escape');
     const unchangedAlerts = (
       await (

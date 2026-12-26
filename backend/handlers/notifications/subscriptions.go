@@ -9,16 +9,21 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
+	"go.laravel.com/queue"
 	"go.laravel.com/web"
 
 	"app/api"
+	"app/boards"
 	"app/content"
 	"app/deliveries"
+	"app/engine/dashboard"
+	"app/engine/ordered"
 	"app/engine/schedule"
 	"app/engine/sheet"
 	"app/input"
 	"app/models"
 	"app/permissions"
+	"app/prints"
 	"app/rowaccess"
 	"app/tenant"
 )
@@ -30,6 +35,11 @@ type subscription struct {
 	Recipients        []string                `json:"recipients"`
 	Channels          []string                `json:"channels"`
 	Attachments       []string                `json:"attachments"`
+	Filters           map[string]string       `json:"filters"`
+	Charts            bool                    `json:"charts"`
+	OnlyWithRows      bool                    `json:"onlyWithRows"`
+	Subject           *string                 `json:"subject"`
+	ReplyTo           *string                 `json:"replyTo"`
 	ScheduleKind      string                  `json:"scheduleKind"`
 	Hour              int64                   `json:"hour"`
 	Weekday           *int64                  `json:"weekday"`
@@ -75,6 +85,7 @@ func presentSubscriptions(ctx context.Context, rows ...models.DashboardSubscript
 		shown[i] = subscription{
 			ULID: row.ULID, Mode: row.Mode, Insight: insightOf(row),
 			Recipients: append([]string{}, row.Recipients.V...), Channels: to.ulids(), Attachments: attachmentsOf(row),
+			Filters: filtersOf(row), Charts: row.Charts, OnlyWithRows: row.OnlyWithRows, Subject: row.Subject, ReplyTo: row.ReplyTo,
 			ScheduleKind: row.ScheduleKind, Hour: row.Hour, Weekday: row.Weekday, Monthday: row.Monthday, Timezone: row.Timezone,
 			Enabled: row.Enabled, NeedsAccessReview: orphan(owners, row.RunAsUserID, row.ExecutionBound),
 			LastSentAt: api.Time(row.LastSentAt), Delivery: deliveries.ShowSubscription(ctx, enforced, row), NextRunAt: api.Time(&next),
@@ -101,6 +112,14 @@ func attachmentsOf(row *models.DashboardSubscription) []string {
 	return append([]string{}, row.Attachments.V...)
 }
 
+func filtersOf(row *models.DashboardSubscription) map[string]string {
+	if row.Filters == nil {
+		return nil // which is {} for who reads it
+	}
+
+	return row.Filters.V
+}
+
 func IndexSubscriptions(r *web.Request) *web.Response {
 	board, _, err := findDashboard(r)
 	if err != nil {
@@ -124,15 +143,15 @@ func StoreSubscription(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	row := models.DashboardSubscription{
-		DashboardID: board.ID, Mode: "digest", Insight: &db.JSON[models.InsightOptions]{V: models.InsightOptions{Drill: true}},
+		DashboardID: board.ID, Mode: "digest", Charts: true, Insight: &db.JSON[models.InsightOptions]{V: models.InsightOptions{Drill: true}},
 		Attachments: &db.JSON[[]string]{V: []string{}}, Timezone: "UTC", Enabled: true, CreatedBy: tenant.Author(r),
 	}
 
-	return saveSubscription(r, &row, destinations{}, "required", api.Created)
+	return saveSubscription(r, board, &row, destinations{}, "required", api.Created)
 }
 
 func UpdateSubscription(r *web.Request) *web.Response {
-	row, err := findSubscription(r)
+	board, row, err := findSubscription(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -141,11 +160,32 @@ func UpdateSubscription(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return saveSubscription(r, row, destinations{row.Recipients.V, channels[row.ID]}, "sometimes", api.OK)
+	return saveSubscription(r, board, row, destinations{row.Recipients.V, channels[row.ID]}, "sometimes", api.OK)
+}
+
+// SendSubscription sends it now, with everything as the schedule would.
+func SendSubscription(r *web.Request) *web.Response {
+	_, row, err := findSubscription(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if _, err := queue.Dispatch(r, deliveries.SendSubscription{SubscriptionID: row.ID, Now: true}); err != nil {
+		return web.Fail(err)
+	}
+	again, err := tenant.Query[models.DashboardSubscription](r).WhereEq("id", row.ID).First(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	shown, err := presentSubscriptions(r, again)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return api.OK(shown[0]).WithStatus(http.StatusAccepted)
 }
 
 func DestroySubscription(r *web.Request) *web.Response {
-	row, err := findSubscription(r)
+	_, row, err := findSubscription(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -157,20 +197,34 @@ func DestroySubscription(r *web.Request) *web.Response {
 }
 
 // saveSubscription makes whoever saves it the one whose access it is sent with.
-func saveSubscription(r *web.Request, row *models.DashboardSubscription, to destinations, presence string, answer func(any) *web.Response) *web.Response {
-	formats := []sheet.Format{sheet.CSV, sheet.XLSX}
-	data, err := read(r, append(destinationFields(r),
-		input.F("attachments", "sometimes|array|max:2"),
+func saveSubscription(r *web.Request, board *models.Dashboard, row *models.DashboardSubscription, to destinations, presence string, answer func(any) *web.Response) *web.Response {
+	formats := []sheet.Format{sheet.CSV, sheet.XLSX, sheet.PDF}
+	data, err := input.Read(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	hour := presence
+	if data.String("scheduleKind") == string(schedule.Hourly) {
+		hour = "sometimes"
+	}
+	data, err = data.Validate(r, append(destinationFields(r),
+		input.F("attachments", "sometimes|array|max:3"),
 		input.F("attachments.*", "required|string", oneOf(formats)),
 		input.F("mode", "sometimes|string", input.In("digest", "insight")),
 		input.F("insight", "sometimes|array"),
 		input.F("insight.drill", "sometimes|boolean"),
-		input.F("scheduleKind", presence+"|string", oneOf([]schedule.Kind{schedule.Daily, schedule.Weekly, schedule.Monthly})),
-		input.F("hour", presence+"|integer|between:0,23"),
+		input.F("scheduleKind", presence+"|string", oneOf([]schedule.Kind{schedule.Hourly, schedule.Daily, schedule.Weekly, schedule.Monthly})),
+		input.F("hour", hour+"|integer|between:0,23"),
 		input.F("weekday", "sometimes|nullable|integer|between:0,6"),
 		input.F("monthday", "sometimes|nullable|integer|between:1,31"),
 		input.F("timezone", "sometimes|string|max:64"),
 		input.F("enabled", "sometimes|boolean"),
+		input.F("filters", "sometimes|nullable|array"),
+		input.F("filters.*", "present|nullable|string|max:1000"),
+		input.F("charts", "sometimes|boolean"),
+		input.F("onlyWithRows", "sometimes|boolean"),
+		input.F("subject", "sometimes|nullable|string|max:200"),
+		input.F("replyTo", "sometimes|nullable|email:rfc|max:255"),
 	)...)
 	if err != nil {
 		return web.Fail(err)
@@ -192,6 +246,26 @@ func saveSubscription(r *web.Request, row *models.DashboardSubscription, to dest
 			}
 		}
 		row.Attachments = &db.JSON[[]string]{V: chosen}
+		if slices.Contains(chosen, string(sheet.PDF)) && prints.Missing(r) {
+			return web.Fail(prints.NoPDF())
+		}
+	}
+	if data.Has("filters") {
+		if err := filter(r, board, row, data); err != nil {
+			return web.Fail(err)
+		}
+	}
+	if data.Has("charts") {
+		row.Charts = data.Bool("charts")
+	}
+	if data.Has("onlyWithRows") {
+		row.OnlyWithRows = data.Bool("onlyWithRows")
+	}
+	if data.Has("subject") {
+		row.Subject = data.StringOrNil("subject")
+	}
+	if data.Has("replyTo") {
+		row.ReplyTo = data.StringOrNil("replyTo")
 	}
 	if data.Has("mode") {
 		row.Mode = data.String("mode")
@@ -222,6 +296,37 @@ func saveSubscription(r *web.Request, row *models.DashboardSubscription, to dest
 	}
 
 	return answer(shown[0])
+}
+
+// filter keeps the values of a subscription, for filters that its dashboard has.
+func filter(ctx context.Context, board *models.Dashboard, row *models.DashboardSubscription, data input.Data) error {
+	sent, _ := data.Get("filters")
+	chosen, _ := sent.(*ordered.Map)
+	row.Filters = nil
+	if chosen == nil || chosen.Len() == 0 {
+		return nil
+	}
+	may, err := permissions.Of(ctx)
+	if err != nil {
+		return err
+	}
+	document, err := boards.Open(ctx, may, board, false)
+	if err != nil {
+		return err
+	}
+	values, failures := map[string]string{}, &ordered.Map{}
+	for key, value := range chosen.All() {
+		if !slices.ContainsFunc(document.Filters, func(f dashboard.Filter) bool { return f.Key == key }) {
+			failures.Set("filters."+key, []any{"in"})
+		}
+		values[key], _ = value.(string) // nothing is for all of them, whatever the filter starts with
+	}
+	if failures.Len() > 0 {
+		return api.Invalid(failures)
+	}
+	row.Filters = &db.JSON[map[string]string]{V: values}
+
+	return nil
 }
 
 // follow changes when it is sent. A day that the kind does not use is forgotten.
@@ -278,12 +383,12 @@ func editableDashboard(r *web.Request) (*models.Dashboard, error) {
 	return board, may.MustEditContent(permissions.Place{Collection: board.CollectionID})
 }
 
-func findSubscription(r *web.Request) (*models.DashboardSubscription, error) {
+func findSubscription(r *web.Request) (*models.Dashboard, *models.DashboardSubscription, error) {
 	board, err := editableDashboard(r)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	found, err := tenant.Query[models.DashboardSubscription](r).WhereEq("dashboard_id", board.ID).WhereEq("ulid", r.PathValue("subscription")).First(r)
 
-	return &found, err
+	return board, &found, err
 }

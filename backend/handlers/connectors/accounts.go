@@ -53,7 +53,11 @@ func IndexAccounts(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	found, err := connectors.Accounts(r, may).OrderBy("name").OrderBy("id").Get(r)
+	accounts, err := connectors.Accounts(r, may)
+	if err != nil {
+		return web.Fail(err)
+	}
+	found, err := accounts.OrderBy("name").OrderBy("id").Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -141,12 +145,12 @@ func ShowAccount(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	account, err := connectors.Accounts(r, may).WhereEq("ulid", r.PathValue("account")).First(r)
+	account, err := connectors.Account(r, may, r.PathValue("account"))
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	return answer(r, may, &account)
+	return answer(r, may, account)
 }
 
 func change(r *web.Request) (*permissions.Permissions, *models.ConnectorAccount, error) {

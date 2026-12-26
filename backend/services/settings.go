@@ -16,6 +16,7 @@ import (
 	"app/catalog"
 	"app/copies"
 	"app/engine/block"
+	"app/engine/chart"
 	"app/engine/connector"
 	"app/engine/insight"
 	"app/engine/intake"
@@ -83,6 +84,8 @@ type Settings struct {
 	RenderRows      int // MD_RENDER_ROWS
 	Exports         ExportSettings
 	Paper           PaperSettings
+	Charts          ChartSettings
+	Pictures        PictureSettings
 	Pivot           block.Limits  // MD_PIVOT_ROWS, MD_PIVOT_COLS, MD_PIVOT_CELLS
 	Currency        string        // MD_DEFAULT_CURRENCY, of the amounts whose currency nobody said
 	FieldValuesRows int           // MD_FIELD_VALUES_ROWS
@@ -353,6 +356,16 @@ func settings(env *config.Env) Settings {
 				Time: min(seconds(env, "MD_PDF_TIMEOUT_S", 300), ExportJob-30*time.Second), Memory: uint64(env.Int("MD_PDF_MEMORY_MB", 1024)) << 20, AtOnce: max(env.Int("MD_PDF_AT_ONCE", 2), 1),
 			},
 		},
+		Pictures: PictureSettings{
+			Directory: kept(env, "pictures"),
+			Age:       time.Duration(env.Int("MD_PICTURE_HOURS", 24)) * time.Hour,
+		},
+		Charts: ChartSettings{
+			Path: env.String("MD_CHARTS_PATH"),
+			Limits: chart.Limits{
+				Points: env.Int("MD_CHART_MAX_POINTS", 10_000), Time: seconds(env, "MD_CHART_TIMEOUT_S", 15), AtOnce: max(env.Int("MD_CHART_AT_ONCE", 2), 1),
+			},
+		},
 		Pivot: block.Limits{
 			Rows: env.Int("MD_PIVOT_ROWS", 500), Columns: env.Int("MD_PIVOT_COLS", 200), Cells: env.Int("MD_PIVOT_CELLS", 20000),
 		},
@@ -536,10 +549,22 @@ type ExportSettings struct {
 	Age       time.Duration // MD_EXPORT_HOURS, for how long a file is there
 }
 
+// PictureSettings are about the charts that Slack brings from here.
+type PictureSettings struct {
+	Directory string
+	Age       time.Duration // MD_PICTURE_HOURS
+}
+
 // PaperSettings are about the documents that people print.
 type PaperSettings struct {
 	Program string // MD_TYPST_PATH
 	Limits  paper.Limits
+}
+
+// ChartSettings are about the charts that the server draws, for files and messages.
+type ChartSettings struct {
+	Path   string // MD_CHARTS_PATH, empty for the one beside the studio
+	Limits chart.Limits
 }
 
 // ExportJob is how long making a file may take. The query of one stops before.

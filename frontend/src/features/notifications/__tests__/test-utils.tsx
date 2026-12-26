@@ -3,6 +3,7 @@ import { render } from '@testing-library/react';
 import { HttpResponse, http } from 'msw';
 import type { ReactElement } from 'react';
 import { MemoryRouter } from 'react-router';
+import type { DashboardFilterDef } from '@/features/dashboards/types';
 import type { DashboardSubscription, NotificationChannel, WidgetAlert } from '../types';
 
 // jsdom has no ResizeObserver; Radix dialogs expect one.
@@ -70,6 +71,13 @@ export function channelsHandler(channels: NotificationChannel[] = []) {
   return http.get('*/api/v1/notification-channels', () => HttpResponse.json({ data: channels }));
 }
 
+/** The dashboard of a subscription, for the filters that the form offers. */
+export function dashboardHandler(filters: DashboardFilterDef[] = []) {
+  return http.get(`*/api/v1/dashboards/${DASH_ULID}`, () =>
+    HttpResponse.json({ data: { ulid: DASH_ULID, name: 'Vendas', filters } }),
+  );
+}
+
 export function makeSubscription(overrides: Partial<DashboardSubscription> = {}): DashboardSubscription {
   return {
     ulid: '01jd00000000000000000sub01',
@@ -78,6 +86,11 @@ export function makeSubscription(overrides: Partial<DashboardSubscription> = {})
     recipients: ['ana@example.com'],
     channels: [],
     attachments: [],
+    filters: {},
+    charts: true,
+    onlyWithRows: false,
+    subject: null,
+    replyTo: null,
     scheduleKind: 'daily',
     hour: 8,
     weekday: null,

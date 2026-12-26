@@ -338,6 +338,7 @@ func boards(route *routing.Router) {
 		route.Get("/{ulid}", dashboards.Show).Name("show")
 		route.Get("/{ulid}/pictures/{picture}", dashboards.Picture).Name("pictures.show")
 		route.Middleware(access.ThrottleRenders{}).Get("/{ulid}/filters/{key}/options", dashboards.Options).Name("filters.options")
+		route.Middleware(access.ThrottleQueries{}).Post("/{ulid}/exports", exports.StoreBoard).Name("exports.store")
 		route.Put("/{ulid}/chosen-filters", dashboards.KeepChosen).Name("chosen-filters.update")
 		route.Delete("/{ulid}/chosen-filters", dashboards.ForgetChosen).Name("chosen-filters.destroy")
 		editor.Patch("/{ulid}", dashboards.Update).Name("update")
@@ -431,6 +432,7 @@ func notices(route *routing.Router) {
 		editor.Post("/", notifications.StoreSubscription).Name("store")
 		editor.Patch("/{subscription}", notifications.UpdateSubscription).Name("update")
 		editor.Delete("/{subscription}", notifications.DestroySubscription).Name("destroy")
+		editor.Middleware(access.ThrottleQueries{}).Post("/{subscription}/send", notifications.SendSubscription).Name("send")
 	})
 }
 

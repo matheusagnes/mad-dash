@@ -36,6 +36,9 @@ testing only takes the people that it lists, and its access ends after seven day
   it, stops reading personal columns and removes it, and cannot point it at another
   spreadsheet.
 - The tables follow the access of their data source. It can be restricted when it is made.
+- When the organization uses [rules of access](studio-row-security.md), only administrators see the connected
+  accounts. A data source may have the accounts of many clients, and their names, their tables and
+  the number of rows say what the rules hide.
 - Everything about an account of another organization answers `resource.not_found`.
 
 ## What is in the tables

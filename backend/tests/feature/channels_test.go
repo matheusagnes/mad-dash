@@ -8,6 +8,7 @@ import (
 	"io"
 	stdmaps "maps"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"path/filepath"
 	"regexp"
@@ -85,6 +86,8 @@ type market struct {
 	cards         map[string]string
 	board         string
 	hook          *receiver
+	connection    string // to another service, which Ana made
+	account       string // what is read through it
 }
 
 func TestNoChannelGivesWhatARuleHides(t *testing.T) {
@@ -103,7 +106,7 @@ func TestNoChannelGivesWhatARuleHides(t *testing.T) {
 func openMarket(t *testing.T, more map[string]string) *market {
 	t.Helper()
 	m := &market{t: t, model: speaks(t), hook: receive(t), cards: map[string]string{}}
-	settings := map[string]string{"MD_NOTIFY_BACKOFF_MS": "1", "MD_NOTIFY_ATTEMPTS": "1", "MD_SQLITE_ROOT": filepath.Dir(t.TempDir())}
+	settings := map[string]string{"MD_NOTIFY_BACKOFF_MS": "1", "MD_NOTIFY_ATTEMPTS": "1", "MD_SQLITE_ROOT": filepath.Dir(t.TempDir()), "MD_CONNECTORS_PRIVATE_NETWORKS": "true"}
 	stdmaps.Copy(settings, more)
 	m.client = assisted(t, m.model, settings)
 	m.ana = tests.Join(t, m.client, "ana@example.com", models.Owner, nil)
@@ -218,6 +221,8 @@ func openMarket(t *testing.T, more map[string]string) *market {
 	token, _ := issued(t, m.client, m.ana, board, map[string]any{"ttl": 40 * 24 * 3600})
 	channel := made(channels, map[string]any{"type": "webhook", "name": "Ops", "config": map[string]any{"url": m.hook.url}})
 
+	m.connection, m.account = m.connects()
+
 	group := made("/api/v1/organizations/current/groups", map[string]any{"name": "Sales", "userIds": []string{m.eva.User.ULID, m.leo.User.ULID}, "description": ""})
 	owner.PutJSON("/api/v1/organizations/members/"+m.leo.User.ULID+"/attributes", map[string]any{
 		"attributes": []any{map[string]any{"name": "area", "values": []string{"northside"}}},
@@ -244,6 +249,30 @@ func openMarket(t *testing.T, more map[string]string) *market {
 
 	return m
 }
+
+// connects reads the table of another service, whose names are hidden too.
+func (m *market) connects() (connection, account string) {
+	m.t.Helper()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		fmt.Fprint(w, `[{"id": 1, "qxpay": 5510001, "place": "westside"}]`)
+	}))
+	m.t.Cleanup(server.Close)
+	owner := m.client.WithToken(m.ana.Token)
+	connection = ulidOf(m.t, owner.PostJSON(linked+"/connections", map[string]any{
+		"connector": "rest", "fields": map[string]any{"url": server.URL, "auth": "none"},
+	}).AssertStatus(http.StatusCreated).Body)
+	added := owner.PostJSON(linked+"/accounts", map[string]any{
+		"connection": connection, "hours": 24, "dataSourceName": "Elsewhere", "accounts": []any{map[string]any{"name": "Client qxclient", "options": linkedTable}},
+	}).AssertStatus(http.StatusCreated).Body
+
+	return connection, regexp.MustCompile(`"ulid":"([^"]+)"`).FindStringSubmatch(added)[1]
+}
+
+const linked = "/api/v1/connectors"
+
+var linkedTable = map[string]any{"table": "sales", "path": "sales", "columns": []any{
+	map[string]any{"name": "id", "from": "id", "type": "integer"}, map[string]any{"name": "qxpay", "from": "qxpay", "type": "integer"},
+}}
 
 // check fails when a person gets what they may not. It tells whether what they got has
 // anything that only Ana may read.
@@ -282,7 +311,7 @@ var loud = strings.Fields(`
 	/api/v1/datasets/{ulid}/versions /api/v1/datasets/{ulid}/versions/{version} /api/v1/lineage/datasets/{ulid}/usage
 	/api/v1/widgets/{ulid}/versions/{version} /api/v1/datasets/{ulid}/field-values /api/v1/datasets/{ulid}/rollups /api/v1/datasources/{ulid}/schema
 	/api/v1/lineage/graph /api/v1/metadata/datasources/{ulid}/tables /api/v1/metadata/datasources/{ulid}/columns
-	/api/v1/query-runs/{queryRun} /api/v1/semantic-code/archive /api/v1/solution-packages/export /api/v1/widgets/{ulid}
+	/api/v1/connectors/accounts /api/v1/connectors/accounts/{account} /api/v1/query-runs/{queryRun} /api/v1/semantic-code/archive /api/v1/solution-packages/export /api/v1/widgets/{ulid}
 	/api/v1/widgets/{ulid}/render /api/v1/widgets/{ulid}/summary /api/v1/datasources/{ulid}/row-policy`)
 
 // quiet are the routes with a part to fill in that have nothing of the customers, or that
@@ -369,6 +398,7 @@ func (m *market) fill(uri string) []string {
 	about := map[string][]string{
 		"/dashboards/{": {m.places["dashboard"]}, "/datasets/{": {m.dataset, m.boxes, m.raw}, "/datasources/{": {m.source.ULID},
 		"/widgets/{": slices.Sorted(stdmaps.Values(m.cards)), "/query-runs/{": m.runs(),
+		"/connections/{connection": {m.connection}, "/accounts/{account": {m.account},
 	}
 	if !strings.Contains(uri, "{") {
 		return []string{uri}
@@ -522,6 +552,7 @@ var writes = strings.Fields(`
 	POST /api/v1/notification-channels PATCH /api/v1/notification-channels/{channel} POST /api/v1/notification-channels/{channel}/test
 	POST /api/v1/uploads/csv POST /api/v1/uploads/preview POST /api/v1/uploads/spreadsheet
 
+	PUT /api/v1/connectors/apps/{app} POST /api/v1/connectors/connections POST /api/v1/connectors/logins POST /api/v1/connectors/logins/finish
 	POST /api/v1/datasources PATCH /api/v1/datasources/{ulid} PUT /api/v1/datasources/{ulid}/access
 	POST /api/v1/organizations/current/pictures PUT /api/v1/organizations/current/brand
 	POST /api/v1/organizations/current/brand/files POST /api/v1/organizations/current/themes
@@ -536,6 +567,7 @@ var writes = strings.Fields(`
 
 	PATCH /api/v1/widgets/{widget}/alerts/{alert} PATCH /api/v1/dashboards/{dashboard}/subscriptions/{subscription}
 	POST /api/v1/widgets/{widget}/alerts POST /api/v1/dashboards/{dashboard}/subscriptions POST /api/v1/widgets/{ulid}/exports
+	POST /api/v1/dashboards/{ulid}/exports POST /api/v1/dashboards/{dashboard}/subscriptions/{subscription}/send
 	POST /api/v1/ai/chat PUT /api/v1/dashboards/{ulid}/chosen-filters`)
 
 type inquiry struct {
@@ -614,6 +646,19 @@ func (m *market) questions(t *testing.T) {
 		{"POST /api/v1/downloads", "/api/v1/downloads", map[string]any{"widget": m.cards["raw"], "format": "csv"}},
 		{"POST /api/v1/dashboards/{ulid}/integration-preview", board + "/integration-preview", nil},
 	}
+	through, read := linked+"/connections/"+m.connection, linked+"/accounts/"+m.account
+	asked = append(asked,
+		inquiry{"POST /api/v1/connectors/connections/{connection}/explore", through + "/explore", map[string]any{"options": map[string]any{"path": "sales"}}},
+		inquiry{"POST /api/v1/connectors/connections/{connection}/check", through + "/check", nil},
+		inquiry{"PATCH /api/v1/connectors/connections/{connection}", through, map[string]any{"name": "API"}},
+		inquiry{"POST /api/v1/connectors/accounts", connected + "/accounts", map[string]any{
+			"connection": m.connection, "hours": 24, "dataSourceName": "Mine", "accounts": []any{map[string]any{"name": "Mine", "options": linkedTable}},
+		}},
+		inquiry{"PATCH /api/v1/connectors/accounts/{account}", read, map[string]any{"hours": 12}},
+		inquiry{"POST /api/v1/connectors/accounts/{account}/sync", read + "/sync", nil},
+		inquiry{"POST /api/v1/connectors/accounts/{account}/redo", read + "/redo", map[string]any{"from": "2026-01-01", "to": "2026-01-02"}},
+		inquiry{"POST /api/v1/connectors/accounts/{account}/cancel", read + "/cancel", nil},
+	)
 	for _, name := range slices.Sorted(stdmaps.Keys(m.cards)) {
 		card := "/api/v1/widgets/" + m.cards[name]
 		asked = append(asked, inquiry{"PATCH /api/v1/widgets/{ulid}", card, map[string]any{"name": name}},
@@ -775,6 +820,8 @@ func (m *market) agents(t *testing.T) {
 		"get_data_source_schema":  {{"dataSourceUlid": source}, {"dataSourceUlid": source, "tableFilter": "qx"}, {"dataSourceUlid": source, "refresh": true}},
 		"run_sql":                 {{"dataSourceUlid": source, "sql": "SELECT * FROM customers"}},
 		"test_data_source":        {{"dataSourceUlid": source}},
+		"list_connected_accounts": {{}},
+		"sync_connected_account":  {{"accountUlid": m.account}},
 		"list_dashboards":         {{}},
 		"get_dashboard":           {{"dashboardUlid": board}},
 		"create_dashboard":        {{"name": "By an agent"}},
@@ -832,7 +879,7 @@ func (m *market) agents(t *testing.T) {
 			}
 		}
 	}
-	for _, tool := range []string{"get_data_source_schema", "run_sql", "get_dataset", "list_datasets", "get_dashboard", "get_widget", "render_widget", "preview_widget"} {
+	for _, tool := range []string{"get_data_source_schema", "run_sql", "list_connected_accounts", "get_dataset", "list_datasets", "get_dashboard", "get_widget", "render_widget", "preview_widget"} {
 		if !heard[tool] {
 			t.Errorf("%s says nothing that is hidden from anybody, so the test proves nothing about it", tool)
 		}
@@ -948,12 +995,12 @@ func (m *market) files(t *testing.T) {
 
 // TestNoPDFGivesWhatARuleHides reads what the program that draws the pages was given.
 func TestNoPDFGivesWhatARuleHides(t *testing.T) {
-	program, seen := watched(t)
-	m := openMarket(t, map[string]string{"MD_TYPST_PATH": program})
-	pages := func(person *tests.Person, name string) (file string, tells bool) {
+	settings, seen := printer(t)
+	m := openMarket(t, settings)
+	pages := func(person *tests.Person, name, address string, body map[string]any) (file string, tells bool) {
 		t.Helper()
-		answer := m.send(person, http.MethodPost, "/api/v1/widgets/"+m.cards[name]+"/exports", map[string]any{"format": "pdf"})
-		m.check(t, "asking for a PDF of "+name, person, answer.Body)
+		answer := m.send(person, http.MethodPost, address, body)
+		m.check(t, "asking for "+name, person, answer.Body)
 		if answer.Status != http.StatusAccepted {
 			return "", false
 		}
@@ -964,21 +1011,47 @@ func TestNoPDFGivesWhatARuleHides(t *testing.T) {
 
 		return file, m.check(t, "the PDF of "+name, person, seen())
 	}
+	pdf, inPortuguese := map[string]any{"format": "pdf"}, map[string]any{"locale": "pt-BR"}
 	for _, person := range m.people() {
-		for name := range m.cards {
-			file, tells := pages(person, name)
+		for name, card := range m.cards {
+			file, tells := pages(person, name, "/api/v1/widgets/"+card+"/exports", pdf)
 			if person == &m.ana && !strings.HasPrefix(name, "split") && !tells || name == "open" && file == "" {
 				t.Errorf("the PDF of %s says nothing to %s", name, person.User.Name)
 			}
 		}
+		file, tells := pages(person, "the dashboard", m.board+"/exports", inPortuguese)
+		if file == "" || person == &m.ana && !tells {
+			t.Errorf("the dashboard says nothing to %s", person.User.Name)
+		}
 	}
 
+	// The one of an email is drawn as whoever subscribed. A card made of SQL would stop it.
+	owner := m.client.WithToken(m.ana.Token)
+	owner.PatchJSON(m.board, map[string]any{"layout": showing(m.cards["open"], m.cards["persons"], m.cards["closed"])}).AssertOK()
+	owner.PostJSON(m.board+"/publish", nil).AssertOK()
+	mailtest.New(m.client)
+	before := seen()
+	subscription := ulidOf(t, m.send(&m.eva, http.MethodPost, m.board+"/subscriptions", map[string]any{
+		"scheduleKind": "daily", "hour": 11, "attachments": []string{"pdf"}, "recipients": []string{"board@example.com"},
+	}).AssertStatus(http.StatusCreated).Body)
+	m.send(&m.eva, http.MethodPost, m.board+"/subscriptions/"+subscription+"/send", nil).AssertStatus(http.StatusAccepted)
+	if seen() == before {
+		t.Error("the email has no PDF")
+	}
+	m.check(t, "the PDF of an email", &m.eva, seen())
+
 	// A file is of what its owner could read when it was made.
-	file, _ := pages(&m.eva, "open")
+	card, _ := pages(&m.eva, "the card", "/api/v1/widgets/"+m.cards["open"]+"/exports", pdf)
+	board, _ := pages(&m.eva, "the dashboard", m.board+"/exports", inPortuguese)
+	if card == "" || board == "" {
+		t.Fatalf("Eva has no file of the card (%q) or of the dashboard (%q)", card, board)
+	}
 	if _, err := db.Table("data_source_row_grants").WhereEq("user_id", m.eva.User.ID).Delete(m.client.Context()); err != nil {
 		t.Fatal(err)
 	}
-	refused(t, m.send(&m.eva, http.MethodGet, file, nil), http.StatusForbidden, "export.outdated")
+	for _, file := range []string{card, board} {
+		refused(t, m.send(&m.eva, http.MethodGet, file, nil), http.StatusForbidden, "export.outdated")
+	}
 }
 
 // outside is for visitors, who are nobody that a rule could be about.
