@@ -84,7 +84,7 @@ func Tick(ctx context.Context) error {
 		failed = append(failed, err)
 	}
 
-	return errors.Join(append(failed, keepAlive(ctx, now))...)
+	return errors.Join(append(failed, keepAlive(ctx, now), tellAnswers(ctx, now))...)
 }
 
 // work is a target that this server has for a while.

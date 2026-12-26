@@ -27,6 +27,23 @@ import (
 
 var linkToken = regexp.MustCompile(`\A[0-9a-f]{64}\z`)
 
+// NewToken is the secret in the address of a link.
+func NewToken() string {
+	secret := make([]byte, 32)
+	_, _ = rand.Read(secret) // never fails
+
+	return hex.EncodeToString(secret)
+}
+
+// Token is one as it is kept, or nothing when it cannot be of a link.
+func Token(typed string) string {
+	if typed = strings.ToLower(typed); !linkToken.MatchString(typed) {
+		return ""
+	}
+
+	return typed
+}
+
 // Terms of a link are what somebody decides about it. Nil leaves one as it is, or as a new
 // link is born.
 type LinkTerms struct {
@@ -149,10 +166,8 @@ func Publicize(ctx context.Context, document *boards.Document, terms LinkTerms) 
 				}
 				downloads = &may
 			}
-			secret := make([]byte, 32)
-			_, _ = rand.Read(secret) // never fails
 			link = &models.PublicLink{
-				DashboardID: board.ID, Token: hex.EncodeToString(secret), Enabled: true, WidgetULID: optional(card),
+				DashboardID: board.ID, Token: NewToken(), Enabled: true, WidgetULID: optional(card),
 				AIEnabled: terms.AI != nil && *terms.AI, DownloadsEnabled: *downloads,
 				GoalsShown: terms.Goals != nil && *terms.Goals,
 				Password:   password, CustomerID: terms.For.id(), CreatedBy: tenant.Author(ctx), Customers: db.JSON[[]int64]{V: theirs},
@@ -271,12 +286,16 @@ func EnterWithLink(ctx context.Context, token, key string) (context.Context, err
 	if err != nil {
 		return nil, err
 	}
-	if !unlocked(ctx, link, key) {
-		return nil, api.Fail(http.StatusUnauthorized, api.LinkPasswordRequired, "This link has a password.",
-			map[string]any{"locale": tenant.Organization(ctx).Locale()}) // the page that asks for it speaks as the dashboard does
+	if !door(link).Opens(ctx, key) {
+		return nil, Locked(ctx)
 	}
 
 	return ctx, nil
+}
+
+// Locked asks for the password of a link. The page that does it speaks as the organization.
+func Locked(ctx context.Context) error {
+	return api.Fail(http.StatusUnauthorized, api.LinkPasswordRequired, "This link has a password.", map[string]any{"locale": tenant.Organization(ctx).Locale()})
 }
 
 // AgainWithLink enters with a link that somebody used before, and whose password they had, if it
@@ -288,8 +307,7 @@ func AgainWithLink(ctx context.Context, id int64) (context.Context, error) {
 }
 
 func byToken(ctx context.Context, token string) (context.Context, *models.PublicLink, error) {
-	token = strings.ToLower(token)
-	if !linkToken.MatchString(token) {
+	if token = Token(token); token == "" {
 		return nil, nil, api.NotFound()
 	}
 

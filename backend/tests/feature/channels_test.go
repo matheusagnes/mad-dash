@@ -738,6 +738,7 @@ var writes = strings.Fields(`
 	POST /api/v1/posts PATCH /api/v1/posts/{post} POST /api/v1/posts/caption POST /api/v1/posts/snippets PATCH /api/v1/posts/snippets/{snippet}
 	POST /api/v1/posts/files POST /api/v1/posts/logins POST /api/v1/posts/logins/finish POST /api/v1/posts/logins/{login}/files PUT /api/v1/posts/apps/{app}
 	POST /api/v1/posts/profiles PATCH /api/v1/posts/profiles/{profile} POST /api/v1/posts/{post}/cancel POST /api/v1/posts/{post}/confirm
+	POST /api/v1/posts/links PATCH /api/v1/posts/links/{link}
 	POST /api/v1/posts/{post}/notes POST /api/v1/posts/{post}/places/{place}/look POST /api/v1/posts/{post}/places/{place}/resolve
 	PUT /api/v1/connectors/apps/{app} POST /api/v1/connectors/connections POST /api/v1/connectors/logins POST /api/v1/connectors/logins/finish
 	PUT /api/v1/lake/datasources/{ulid}/pace POST /api/v1/lake/tables PUT /api/v1/lake/tables/{ulid} POST /api/v1/lake/tables/{ulid}/runs

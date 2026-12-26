@@ -2,6 +2,7 @@ package mails
 
 import (
 	"context"
+	"strconv"
 	"strings"
 	"time"
 
@@ -168,6 +169,46 @@ func PostNeedsYou(ctx context.Context, from Brand, user *models.User, post, prof
 		Subject: subject, Text: []string{text},
 		Action: lang.Get(ctx, "Open the post"), URL: address,
 		Ending: lang.Get(ctx, "You receive this because you wrote or confirmed this post."),
+		Brand:  from,
+	}.queue(ctx, user)
+}
+
+// PostAnswers is what customers said of posts through a link, in one email.
+type PostAnswers struct {
+	Link                        string
+	URL                         string
+	Approved, Changes, Comments int
+}
+
+func (a PostAnswers) Send(ctx context.Context, from Brand, user *models.User) error {
+	ctx = speaking(ctx, user)
+	var text []string
+	for _, one := range []struct {
+		count int
+		says  string
+	}{{a.Approved, "Approved: :count"}, {a.Changes, "Asked for a change: :count"}, {a.Comments, "Commented: :count"}} {
+		if one.count > 0 {
+			text = append(text, lang.Get(ctx, one.says, "count", strconv.Itoa(one.count)))
+		}
+	}
+
+	return Account{
+		Subject: lang.Get(ctx, "Answers about your posts: :name", "name", a.Link), Text: text,
+		Action: lang.Get(ctx, "Open the posts"), URL: a.URL,
+		Ending: lang.Get(ctx, "You receive this because you made this link. An approval does not publish anything."),
+		Brand:  from,
+	}.queue(ctx, user)
+}
+
+// PostLinkStopped tells once that a link to posts opens nothing now.
+func PostLinkStopped(ctx context.Context, from Brand, user *models.User, name, address string) error {
+	ctx = speaking(ctx, user)
+
+	return Account{
+		Subject: lang.Get(ctx, "This link to posts is closed: :name", "name", name),
+		Text:    []string{lang.Get(ctx, "One of its posts is of another customer now, or its customer was archived, so nobody outside sees it. Choose its posts again to open it.")},
+		Action:  lang.Get(ctx, "Open the posts"), URL: address,
+		Ending: lang.Get(ctx, "You receive this because you made this link. It is sent once."),
 		Brand:  from,
 	}.queue(ctx, user)
 }

@@ -612,7 +612,7 @@ func TestAnApprovalIsOfWhatWasSeen(t *testing.T) {
 func (n *newsroom) everythingOf(a article) map[string]any {
 	return map[string]any{
 		"places": []any{map[string]any{"ulid": a.Places[0].ULID, "digest": a.Places[0].Digest}}, "isOut": true, "status": "scheduled", "confirmed": true, "digest": a.Digest, "kind": "approved",
-		"publishAt": postMorning, "customerUlid": nil,
+		"publishAt": postMorning, "customerUlid": nil, "name": "Zoe",
 	}
 }
 
@@ -626,6 +626,7 @@ func TestOnlyAPersonPublishes(t *testing.T) {
 	if _, err := model.Query[models.PostTarget]().WhereEq("ulid", doubt.Places[0].ULID).Update(n.client.Context(), map[string]any{"status": models.PostUnknown}); err != nil {
 		t.Fatal(err)
 	}
+	link := n.link(nil, waiting, doubt)
 	check := func(what string) {
 		t.Helper()
 		if out := n.page.published(); len(out) > 0 {
@@ -668,6 +669,10 @@ func TestOnlyAPersonPublishes(t *testing.T) {
 							return n.profile
 						case "login":
 							return n.login
+						case "link":
+							return link.ULID
+						case "token":
+							return link.token()
 						}
 
 						return "01hzzzzzzzzzzzzzzzzzzzzzzz"
@@ -691,6 +696,9 @@ func TestOnlyAPersonPublishes(t *testing.T) {
 	}
 	if tried < 1000 {
 		t.Errorf("only %d requests were tried", tried)
+	}
+	if approved := n.show(waiting.ULID); approved.Review != "approved" {
+		t.Errorf("the test proves nothing: nobody could answer through the link: %q", approved.Review)
 	}
 	refused(t, n.client.WithToken(key).PostJSON(posts+"/"+waiting.ULID+"/confirm", n.everythingOf(waiting)), http.StatusForbidden, "auth.forbidden")
 	refused(t, n.as(n.leo).PostJSON(posts+"/"+waiting.ULID+"/confirm", n.everythingOf(waiting)), http.StatusForbidden, "auth.forbidden")

@@ -541,6 +541,7 @@ var (
 	POST /api/v1/dashboards/{ulid}/public-link DELETE /api/v1/dashboards/{ulid}/public-link
 	POST /api/v1/posts/logins/finish DELETE /api/v1/posts/logins/{login} PUT /api/v1/posts/apps/{app} DELETE /api/v1/posts/apps/{app}
 	POST /api/v1/posts/profiles PATCH /api/v1/posts/profiles/{profile} DELETE /api/v1/posts/profiles/{profile}
+	POST /api/v1/posts/links PATCH /api/v1/posts/links/{link} DELETE /api/v1/posts/links/{link}
 	POST /api/v1/posts/{post}/confirm POST /api/v1/posts/{post}/cancel POST /api/v1/posts/{post}/notes POST /api/v1/posts/{post}/places/{place}/resolve
 	POST /api/v1/dashboards/{ulid}/embed-token DELETE /api/v1/embed-tokens/{jti} POST /api/v1/dashboards/{ulid}/integration-preview`)
 	unrecorded = []string{

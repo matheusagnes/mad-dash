@@ -150,6 +150,24 @@ func postTables(ctx context.Context) error {
 			table.Index("next_at", "status")
 			table.Index("post_profile_id", "sent_at")
 		}},
+		table{"post_links", func(table *schema.Blueprint) {
+			table.ID()
+			table.ULID("ulid").Unique()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.ForeignID("customer_id").Nullable().Index().Constrained().CascadeOnDelete()
+			table.String("name").Length(120)
+			table.Char("token").Length(64).Unique()
+			table.String("password").Nullable()
+			table.String("last_day").Length(10).Nullable()
+			table.Text("posts")
+			table.ForeignID("created_by").Nullable().References("users").NullOnDelete()
+			table.Timestamp("answered_at").Nullable().Index()
+			table.Timestamp("stopped_at").Nullable()
+			table.Timestamp("revoked_at").Nullable()
+			table.Timestamps()
+
+			table.Index("organization_id", "revoked_at")
+		}},
 		table{"post_notes", func(table *schema.Blueprint) {
 			table.ID()
 			table.ULID("ulid").Unique()
@@ -160,6 +178,8 @@ func postTables(ctx context.Context) error {
 			table.String("kind").Length(16)
 			table.Text("text")
 			table.Char("digest").Length(64)
+			table.ForeignID("post_link_id").Nullable().Constrained().NullOnDelete()
+			table.Boolean("shared").Default(false)
 			table.Timestamps()
 
 			table.Index("post_id", "id")

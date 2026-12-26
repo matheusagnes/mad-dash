@@ -93,6 +93,9 @@ const (
 	PostReviewed      AuditAction = "post_reviewed"
 	PostLoginChanged  AuditAction = "post_account_changed"
 	PostProfileChange AuditAction = "post_profile_changed"
+	PostLinkOpened    AuditAction = "post_link_opened"
+	PostLinkChanged   AuditAction = "post_link_changed"
+	PostLinkClosed    AuditAction = "post_link_closed"
 
 	KeyCreated AuditAction = "key_created"
 	KeyChanged AuditAction = "key_changed"
@@ -112,7 +115,7 @@ var AuditActions = []AuditAction{
 	TemplateChosen, TemplateApplied,
 	AssistantChanged, ConversationRead,
 	LakeAdded, LakeEdited, LakeRemoved, LakeLetIn, LakeTurnedAway,
-	PostConfirmed, PostCancelled, PostWentOut, PostDidNot, PostInDoubt, PostResolved, PostReviewed, PostLoginChanged, PostProfileChange,
+	PostConfirmed, PostCancelled, PostWentOut, PostDidNot, PostInDoubt, PostResolved, PostReviewed, PostLoginChanged, PostProfileChange, PostLinkOpened, PostLinkChanged, PostLinkClosed,
 	KeyCreated, KeyChanged, KeyRevoked, AgentActed,
 	ContentApplied, ContentProposed, RepositoryChanged, SourceReplaced,
 }

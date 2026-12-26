@@ -192,13 +192,18 @@ func discard(path string) error {
 
 // address lets a network bring a file for a while, and nothing else.
 func address(ctx context.Context, file *models.PostFile) string {
-	until := strconv.FormatInt(date.Now(ctx).Add(fetching).Unix(), 10)
+	return services.From(ctx).Settings.URL + Address(ctx, file, fetching)
+}
+
+// Address opens a file to anybody for a while, on this server.
+func Address(ctx context.Context, file *models.PostFile, lasts time.Duration) string {
+	until := strconv.FormatInt(date.Now(ctx).Add(lasts).Unix(), 10)
 	ending := ".jpg"
 	if file.Kind == social.Video {
 		ending = ".mp4"
 	}
 
-	return services.From(ctx).Settings.URL + FilesPath + file.ULID + "-" + until + "-" + sign(ctx, file.ULID, until) + ending
+	return FilesPath + file.ULID + "-" + until + "-" + sign(ctx, file.ULID, until) + ending
 }
 
 func sign(ctx context.Context, ulid, until string) string {

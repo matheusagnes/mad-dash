@@ -32,6 +32,15 @@ var (
 	allGuesses  = rate.PerHour(200)
 )
 
+// Door is what a password closes: a link of a kind, which is kept in the table of that kind.
+type Door struct {
+	Kind     string
+	ID       int64
+	Password *string // hashed, or nil for none
+}
+
+func door(link *models.PublicLink) Door { return Door{"public link", link.ID, link.Password} }
+
 // Unlock gives the key that opens a link with a password. Changing the password ends every key
 // that was given for it.
 func Unlock(ctx context.Context, token, password, network string) (string, error) {
@@ -39,10 +48,15 @@ func Unlock(ctx context.Context, token, password, network string) (string, error
 	if err != nil {
 		return "", err
 	}
-	if link.Password == nil {
+
+	return door(link).Unlock(ctx, password, network)
+}
+
+func (d Door) Unlock(ctx context.Context, password, network string) (string, error) {
+	if d.Password == nil {
 		return "", nil
 	}
-	everybody := fmt.Sprintf("md-link:%d", link.ID)
+	everybody := fmt.Sprintf("md-%s:%d", d.Kind, d.ID)
 	// Before looking at the password, or many at once would pass together.
 	if _, err := rate.Attempt(ctx, everybody+":"+network, guesses, moreGuesses); err != nil {
 		return "", tooMany(err)
@@ -50,7 +64,7 @@ func Unlock(ctx context.Context, token, password, network string) (string, error
 	if _, err := rate.Check(ctx, everybody, allGuesses); err != nil {
 		return "", tooMany(err)
 	}
-	if !hash.Check(password, *link.Password) {
+	if !hash.Check(password, *d.Password) {
 		if err := rate.Hit(ctx, everybody, allGuesses); err != nil {
 			return "", err
 		}
@@ -59,7 +73,7 @@ func Unlock(ctx context.Context, token, password, network string) (string, error
 	}
 	until := date.Now(ctx).Add(unlockLasts).Unix()
 
-	return strconv.FormatInt(until, 10) + "." + seal(ctx, link, until), rate.Clear(ctx, everybody+":"+network)
+	return strconv.FormatInt(until, 10) + "." + d.seal(ctx, until), rate.Clear(ctx, everybody+":"+network)
 }
 
 func tooMany(err error) error {
@@ -72,19 +86,20 @@ func tooMany(err error) error {
 		map[string]int{"retryAfterSeconds": int(math.Ceil(refused.RetryAfter.Seconds()))})
 }
 
-func seal(ctx context.Context, link *models.PublicLink, until int64) string {
+func (d Door) seal(ctx context.Context, until int64) string {
 	sum := hmac.New(sha256.New, []byte(services.From(ctx).Settings.Key))
-	fmt.Fprintf(sum, "mad-dash public link %d %d %s", link.ID, until, *link.Password)
+	fmt.Fprintf(sum, "mad-dash %s %d %d %s", d.Kind, d.ID, until, *d.Password)
 
 	return hex.EncodeToString(sum.Sum(nil))
 }
 
-func unlocked(ctx context.Context, link *models.PublicLink, key string) bool {
-	if link.Password == nil {
+// Opens tells whether a key that Unlock gave still opens it.
+func (d Door) Opens(ctx context.Context, key string) bool {
+	if d.Password == nil {
 		return true
 	}
 	end, sum, _ := strings.Cut(key, ".")
 	until, err := strconv.ParseInt(end, 10, 64)
 
-	return err == nil && until > date.Now(ctx).Unix() && hmac.Equal([]byte(sum), []byte(seal(ctx, link, until)))
+	return err == nil && until > date.Now(ctx).Unix() && hmac.Equal([]byte(sum), []byte(d.seal(ctx, until)))
 }
