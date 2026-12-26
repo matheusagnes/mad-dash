@@ -6406,7 +6406,7 @@
       "limit": "The questions of this month ran out before the end."
     },
     "kept": "What was found until then is below.",
-    "withheld": "A part is not shown, because what you may see has changed or the chart was deleted.",
+    "withheld": "A part is not shown, because what you may see has changed or the chart was deleted. The texts left with it, because they could mention it.",
     "score": "{{score}} of 10",
     "source": {
       "from": "Source:",

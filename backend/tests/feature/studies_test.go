@@ -226,10 +226,25 @@ func TestAStudyHasOnlyWhatThePersonMayRead(t *testing.T) {
 	}
 	lacks(t, strings.Join(a.mind.asked, ""), "south")
 
+	// Two pages: one of the source with rules, and one of a source without them.
+	stored, err := model.Query[models.Study]().WhereEq("ulid", done.ULID).First(a.client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored.Pages.V = append(stored.Pages.V, stored.Pages.V[0])
+	stored.Pages.V[1].Title, stored.Pages.V[1].Scope = "The north leads", "of other rows"
+	if err := model.Update(a.client.Context(), &stored, db.Values{"pages": stored.Pages}); err != nil {
+		t.Fatal(err)
+	}
+	half := studyOf(t, eva.as.Get(studied+"/"+done.ULID).AssertOK().Body)
+	if half.Found[0] == nil || half.Found[0].Title != "Sales" || half.Found[0].Text+half.Found[0].Why != "" || half.Found[1] != nil || len(half.Report) != 0 {
+		t.Errorf("got %+v", half)
+	}
+
 	// What was found then is not for who may read other rows now.
 	rules.save([]map[string]any{{"name": "orders", "mode": "filter", "column": "region", "grants": []map[string]any{to("user", a.eva.User.ULID, "south")}}})
 	after := studyOf(t, eva.as.Get(studied+"/"+done.ULID).AssertOK().Body)
-	if len(after.Found) != 1 || after.Found[0] != nil || len(after.Report) != 0 {
+	if len(after.Found) != 2 || after.Found[0] != nil || after.Found[1] != nil || len(after.Report) != 0 {
 		t.Errorf("got %+v", after)
 	}
 }
@@ -239,8 +254,8 @@ func TestAPresentationHasTheNumbersOfItsDashboard(t *testing.T) {
 	a := analyze(t, settings)
 	ulid := a.toPrint()
 	slides := func(text string) http.HandlerFunc {
-		return calling(using{"s1", "write_slides", map[string]any{"title": "What we sold <img src=x onerror=alert(1)>", "slides": []any{
-			map[string]any{"chart": "c1", "title": "All of it", "text": text},
+		return calling(using{"s1", "write_slides", map[string]any{"slides": []any{
+			map[string]any{"chart": "c1", "title": "All of it <img src=x onerror=alert(1)>", "text": text},
 		}}})
 	}
 	a.mind.will(slides("It was 5 in all."), slides("{{s1.value}} in all."))

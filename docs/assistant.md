@@ -174,11 +174,15 @@ time ends it too, and what was found until then stays. A person may have two at 
 
 **A number never comes from the model.** It writes the name of a figure, such as
 `{{s1.total}}`, and the server puts in the value that the query gave, in the format of the
-chart. A text with digits typed by the model is refused, and it has to write another. A number
-written as a word is not noticed, and neither is a wrong conclusion about a right number.
+chart. A text with digits typed by the model is refused, and it has to write another. So are
+the amounts that people write in words, such as "twice", "a third" or "million", in the three
+languages of the studio. Small numbers in words ("the two regions") pass, because they are more
+often not an amount. A wrong conclusion about a right number is not noticed either.
 
 A research is only of who asked for it, and runs with their access. When what they may read
-changes, the charts from before are no longer shown, nor the report. In the monthly limits, the
+changes, the charts from before are no longer shown. Neither are the report and the texts about
+the other charts, which were written by a model that had seen them all. The PDF follows the same
+rule each time that it is made. In the monthly limits, the
 plan, each of its questions and the report count as one question each.
 
 ## Presentations

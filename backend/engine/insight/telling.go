@@ -103,6 +103,16 @@ var (
 	braced = regexp.MustCompile(`\{\{\s*([\w.]+)\s*\}\}`)
 	// typed is a number in any writing, or half of a pair of braces.
 	typed = regexp.MustCompile(`\p{N}[\p{N}.,:/%]*|\{\{|\}\}`)
+	// spelled are the amounts and proportions that people write in words, in the languages of the
+	// studio. Small numbers are not here: "one of them" and "the two regions" count nothing.
+	spelled = regexp.MustCompile(`(?i)(?:^|\P{L})(` + strings.Join([]string{
+		`dobr(?:o|ou|aram)|duplic(?:ou|aram)|tripl(?:o|icou|icaram)|qu[áa]druplo|metade|terços?|dezenas?|centenas?|cem|mil|milhares|milh(?:ão|ões)|bilh(?:ão|ões)|por cento`,
+		`(?:duas|três|quatro|cinco|seis|sete|oito|nove|dez) vezes|(?:um|dois|três|quatro) (?:quarto|quinto|décimo)s?`,
+		`twice|thrice|half|halved|doubled?|doubles|tripled?|triples|quadrupled?|thirds|dozens?|hundreds?|thousands?|millions?|billions?|per ?cent`,
+		`(?:two|three|four|five|six|seven|eight|nine|ten) times|(?:a|one) (?:third|quarter|fifth|tenth)|(?:two|three|four) (?:quarter|fifth|tenth)s`,
+		`doble|duplic(?:ó|aron)|triplic(?:ó|aron)|mitad|tercios?|cien|cientos|miles de|mill(?:ón|ones)|por ciento|docenas?`,
+		`(?:dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez) veces|un cuarto|cuarta parte`,
+	}, "|") + `)(?:\P{L}|$)`)
 	// leads is what somebody could click on, or take for formatting.
 	leads = regexp.MustCompile(`(?i)://|\bwww\.|\]\(`)
 )
@@ -131,6 +141,9 @@ func Tell(text string, figures Figures) (string, error) {
 	rest := braced.ReplaceAllString(text, " ")
 	if found := typed.FindString(rest); found != "" {
 		return "", &Unwritten{fmt.Sprintf("Do not type numbers, and %q is one. Name a figure instead, as in {{s1.total}}, also for dates and for names with numbers in them.", found)}
+	}
+	if found := spelled.FindStringSubmatch(rest); found != nil {
+		return "", &Unwritten{fmt.Sprintf("Do not write amounts in words, and %q is one. Name a figure instead, or say it without an amount.", found[1])}
 	}
 	if leads.MatchString(rest) {
 		return "", &Unwritten{"Write plain text, without addresses or links."}

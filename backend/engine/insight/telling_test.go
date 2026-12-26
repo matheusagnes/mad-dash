@@ -63,6 +63,25 @@ func TestATextOnlyHasTheNumbersOfItsChart(t *testing.T) {
 			t.Errorf("%q was taken as %q", text, got)
 		}
 	}
+	for _, text := range []string{
+		"It made twice as much", "Half of it is in the south", "Três vezes mais", "Um terço das vendas", "As vendas dobraram.", "Mais de mil pedidos", "Cresceu cem por cento",
+		"El doble que antes", "La facturación se duplicó", "Un cuarto del total", "It sold ten times more", "MILHÕES em vendas",
+	} {
+		if got, err := Tell(text, figures); err == nil {
+			t.Errorf("%q was taken as %q", text, got)
+		}
+	}
+	for _, text := range []string{
+		"The two regions grew", "One of them leads", "A família comprou mais", "Milena vende mais", "O último trimestre foi melhor", "The last quarter was better", "Miles driven went up",
+	} {
+		if _, err := Tell(text, figures); err != nil {
+			t.Errorf("%q: %v", text, err)
+		}
+	}
+	// What is in the data may be called anything.
+	if got, err := Tell("{{s1.name}} leads", Figures{"s1.name": "Mil Cores"}); err != nil || got != "Mil Cores leads" {
+		t.Errorf("got %q, %v", got, err)
+	}
 	// A figure is never read again as a name.
 	if got, err := Tell("{{a}}", Figures{"a": "{{b}}", "b": "secret"}); err != nil || got != "{{b}}" {
 		t.Errorf("got %q, %v", got, err)

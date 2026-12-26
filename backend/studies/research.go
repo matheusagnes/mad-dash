@@ -520,11 +520,10 @@ func (w *worker) present(ctx context.Context) error {
 		},
 		functions: []function{{
 			Function: llm.Function{Name: "write_slides", Description: "The slides, in the order that tells the story.", Schema: schema(map[string]any{
-				"title": said("Of the presentation, without numbers."), "slides": map[string]any{"type": "array", "minItems": 1, "maxItems": maxCards, "items": slide},
-			}, "title", "slides")},
+				"slides": map[string]any{"type": "array", "minItems": 1, "maxItems": maxCards, "items": slide},
+			}, "slides")},
 			run: func(ctx context.Context, sent jsontext.Value) (any, bool, error) {
 				var asked struct {
-					Title  string
 					Slides []struct{ Chart, Title, Text string }
 				}
 				if err := read(sent, &asked); err != nil {
@@ -532,10 +531,6 @@ func (w *worker) present(ctx context.Context) error {
 				}
 				if len(asked.Slides) == 0 || len(asked.Slides) > maxCards {
 					return nil, false, wrong("Write from 1 to " + strconv.Itoa(maxCards) + " slides.")
-				}
-				title, err := tell(asked.Title, insight.Figures{}, maxHeading)
-				if err != nil {
-					return nil, false, err
 				}
 				pages := []models.StudyPage{}
 				for _, one := range asked.Slides {
@@ -550,9 +545,6 @@ func (w *worker) present(ctx context.Context) error {
 					pages = append(pages, page)
 				}
 				w.study.Pages.V = pages
-				if err := w.save(ctx, db.Values{"title": title}); err != nil {
-					return nil, false, err
-				}
 
 				return "Saved.", true, w.savePages(ctx)
 			},

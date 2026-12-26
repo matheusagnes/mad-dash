@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -78,15 +79,19 @@ func Print(ctx context.Context, study *models.Study, to io.Writer) error {
 		default:
 			card.Pieces, card.Unit = drawn.Pieces, drawn.Unit
 		}
-		about, err := plain(page.Text)
-		if err != nil {
-			return err
-		}
 		source, err := plain(sourceOf(page, words, locale.Of(study.Locale), zone))
 		if err != nil {
 			return err
 		}
-		board.Sections = append(board.Sections, paper.Section{Title: page.Title, Place: paper.Place{Kind: paper.Rows, Parts: []paper.Place{about, card, source}}})
+		parts := []paper.Place{card, source}
+		if page.Text != "" {
+			about, err := plain(page.Text)
+			if err != nil {
+				return err
+			}
+			parts = slices.Insert(parts, 0, about)
+		}
+		board.Sections = append(board.Sections, paper.Section{Title: page.Title, Place: paper.Place{Kind: paper.Rows, Parts: parts}})
 	}
 	if len(board.Sections) == 0 {
 		return api.NotFound()

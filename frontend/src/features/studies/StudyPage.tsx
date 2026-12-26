@@ -341,7 +341,7 @@ function Finding({ page, number }: { page: Page; number: number }) {
           </span>
         )}
       </div>
-      <p className="break-words text-sm">{page.text}</p>
+      {page.text && <p className="break-words text-sm">{page.text}</p>}
       <div className="cell-block md-blocks h-72 min-w-0 overflow-auto">
         <BlockRenderer block={page.block} />
       </div>

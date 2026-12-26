@@ -6406,7 +6406,7 @@
       "limit": "As perguntas deste mês acabaram antes do fim."
     },
     "kept": "O que foi achado até ali está abaixo.",
-    "withheld": "Uma parte não aparece porque o que você pode ver mudou, ou porque o gráfico foi excluído.",
+    "withheld": "Uma parte não aparece porque o que você pode ver mudou, ou porque o gráfico foi excluído. Os textos saíram junto, porque podiam falar dela.",
     "score": "{{score}} de 10",
     "source": {
       "from": "Fonte:",

@@ -140,14 +140,15 @@ func Stop(ctx context.Context, study *models.Study) error {
 	return err
 }
 
-// Seen are the pages that the person may still read. The others are nil, and with one of them
-// goes the summary, which may repeat it.
+// Seen are the pages that the person may still read. The others are nil. With one of them go all
+// of the texts: who wrote about a chart had seen the others, and may have named what is in them.
 func Seen(ctx context.Context, study *models.Study) (pages []*models.StudyPage, summary []models.StudyParagraph, err error) {
 	may, err := permissions.Of(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
-	pages, summary = make([]*models.StudyPage, len(study.Pages.V)), study.Summary.V
+	hidden := false
+	pages = make([]*models.StudyPage, len(study.Pages.V))
 	for i := range study.Pages.V {
 		page := &study.Pages.V[i]
 		scope := ""
@@ -161,11 +162,21 @@ func Seen(ctx context.Context, study *models.Study) (pages []*models.StudyPage, 
 		case err == nil && scope == page.Scope:
 			pages[i] = page
 		default:
-			summary = nil
+			hidden = true
+		}
+	}
+	if !hidden {
+		return pages, study.Summary.V, nil
+	}
+	for i, page := range pages {
+		if page != nil {
+			bare := *page
+			bare.Title, bare.Text, bare.Why = page.Source.Name, "", ""
+			pages[i] = &bare
 		}
 	}
 
-	return pages, summary, nil
+	return pages, nil, nil
 }
 
 // open finds what a chart is made of, where the person sees it.
