@@ -13,8 +13,10 @@ import (
 
 	"app/api"
 	"app/engine/modelcode"
+	"app/engine/sqlgen"
 	"app/models"
 	"app/permissions"
+	"app/rowaccess"
 	"app/tenant"
 )
 
@@ -68,6 +70,26 @@ func ReadCode(ctx context.Context, may *permissions.Permissions) (*Code, error) 
 		}
 	}
 
+	lake, err := rowaccess.LakeOfOthers(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var rows map[int64]*sqlgen.RowScope
+	if lake != nil {
+		if rows, err = rowaccess.Known(ctx, *lake); err != nil {
+			return nil, err
+		}
+	}
+	forOthers := func(dataset *models.Dataset) bool {
+		known := rows[dataset.DataSourceID]
+		if known == nil {
+			return false
+		}
+		closed, _ := conceals(known, dataset) // so is one that cannot be read
+
+		return closed
+	}
+
 	datasets, err := tenant.WithTrash[models.Dataset](ctx).Get(ctx)
 	if err != nil {
 		return nil, err
@@ -75,7 +97,7 @@ func ReadCode(ctx context.Context, may *permissions.Permissions) (*Code, error) 
 	for i := range datasets {
 		dataset := &datasets[i]
 		switch {
-		case !may.SeeContent(permissions.Place{Collection: dataset.CollectionID, Source: &dataset.DataSourceID}):
+		case !may.SeeContent(permissions.Place{Collection: dataset.CollectionID, Source: &dataset.DataSourceID}), forOthers(dataset):
 			code.compared.Hidden = append(code.compared.Hidden, dataset.Slug)
 		case dataset.DeletedAt != nil:
 			code.compared.Trashed = append(code.compared.Trashed, dataset.Slug)

@@ -44,6 +44,8 @@ type Session struct {
 	Bases map[string]string
 	// Renew gives another token when the service refuses the one there is.
 	Renew func(context.Context) (string, error)
+	// locked is the login that Lock keeps the session to.
+	locked *OAuth
 }
 
 // Call is a request. It has either a form or a JSON body, or none.
@@ -169,6 +171,10 @@ func (s *Session) open(ctx context.Context, call *Call) (*http.Response, error) 
 		request, err := call.request(ctx, address)
 		if err != nil {
 			return nil, err
+		}
+		// A header may turn one method into another.
+		if !s.allows(request.Method, address) || s.locked != nil && request.Header.Get("X-Http-Method-Override") != "" {
+			return nil, fail(Refused, "writes")
 		}
 		client := s.HTTP
 		if address.Host == home && call.Sign != nil {

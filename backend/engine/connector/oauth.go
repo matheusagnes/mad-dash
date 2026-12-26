@@ -40,6 +40,10 @@ type OAuth struct {
 	// Longer trades a token that ends soon for one that lasts, in the services that have no
 	// other way to renew.
 	Longer func(ctx context.Context, s *Session, app *App, token string, now time.Time) (*Tokens, error)
+	// WritesToo is for a service that has no permission only to read. The person is told so before
+	// the login, and nothing leaves but what is in Asks.
+	WritesToo bool
+	Asks      []Ask
 }
 
 // App is what somebody registered at the service.

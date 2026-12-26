@@ -44,6 +44,10 @@ rule, and `details.people`, how many will have access that do not have it now. T
 with `confirmAccess: true` goes on, and the [audit trail](audit.md) has it. This is the same for
 one item, for many, for a folder with all that is in it, and for a copy.
 
+The people of [customers](customers.md) are counted apart, in `details.customers`, and
+`details.shared` has the connections that they would read every row of. Only who may know of a
+customer gets its name.
+
 ### Personal folder
 
 Each member who creates content has one, made the first time they open **My collection**. Only

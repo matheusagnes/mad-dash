@@ -1723,7 +1723,13 @@
       "opens": {
         "everybody": "Allí, todos en la organización podrán ver esto. Hoy el acceso es restringido.",
         "people_one": "Allí, {{count}} persona más podrá ver esto.",
-        "people_other": "Allí, {{count}} personas más podrán ver esto."
+        "people_other": "Allí, {{count}} personas más podrán ver esto.",
+        "customer_one": "Allí, {{count}} persona más del cliente {{name}} podrá ver lo que esté publicado.",
+        "customer_other": "Allí, {{count}} personas más del cliente {{name}} podrán ver lo que esté publicado.",
+        "customers_one": "Allí, {{count}} persona más de un cliente podrá ver lo que esté publicado.",
+        "customers_other": "Allí, {{count}} personas más de clientes podrán ver lo que esté publicado.",
+        "shared": "Ninguna regla limita lo que leen las personas del cliente: verían todas las filas de {{sources}}, también las de otros clientes.",
+        "sharedUnknown": "Ninguna regla limita lo que leen las personas del cliente en una conexión que otros también usan: verían todas sus filas."
       },
       "path": "Ruta de la colección",
       "seeAll": "Ver en Colecciones",
@@ -4982,6 +4988,34 @@
       "borrows": "Esta tabla muestra como meta el número de otra tarjeta, que no todos pueden ver. Quita esa meta, o escribe su número, para guardar el informe.",
       "closed_full": "Los informes cerrados ya ocupan todo el espacio que tienen ({{maxMegabytes}} MB). Elimina alguno, o pide más espacio a quien cuida la instalación."
     },
+    "lake": {
+      "off": "El lake no está activado en este servidor.",
+      "invalid": "Alguna elección no es posible. Revisa las columnas e inténtalo de nuevo.",
+      "running": "Esta tabla se está copiando. Espera a que termine, o cancela la actualización.",
+      "fields": {
+        "sourceTable": "Esta tabla ya no existe en el origen.",
+        "columns": "Revisa las columnas: al menos una debe copiarse, y algunas no pueden copiarse como elegiste.",
+        "mode": "Para copiar solo lo que cambió, copia también las columnas que identifican cada fila.",
+        "changedColumn": "Elige una fecha que se copie tal como está.",
+        "checks": "Una revisión usa una columna que no se copia.",
+        "schedule": "Revisa cuándo actualizar.",
+        "hours": "Revisa los horarios.",
+        "dataSourceUlid": "Todavía no se puede copiar de este tipo de base de datos.",
+        "engine": "El lake no tiene conexión que cambiar. Para eliminarlo, deja antes de copiar las tablas."
+      },
+      "no_source": "La conexión está en la papelera, o sus filas no se pueden copiar.",
+      "source_changed": "La tabla, su clave o su fecha de modificación ya no existe en la base.",
+      "no_key": "Una tabla sin clave solo se puede copiar con menos filas. Elige una clave.",
+      "too_many_rows": "La tabla tiene más filas de las que se pueden copiar.",
+      "too_long": "La copia tardó más de lo permitido y se detuvo.",
+      "no_space": "No hay espacio para copiar esta tabla.",
+      "out_of_order": "La base devolvió las filas fuera de orden, y la copia se detuvo para no quedar mal.",
+      "types_changed": "Las columnas cambiaron y ya no caben en la tabla que se copió.",
+      "engine_off": "El motor del lake no respondió. Inténtalo de nuevo en unos minutos.",
+      "engine_memory": "Al motor del lake le faltó memoria para esta copia.",
+      "engine_failed": "El motor del lake no pudo terminar la copia.",
+      "other_customer": "Aquí hay datos que vinieron de otro cliente por el lake. Solo pueden salir en paneles de ese cliente."
+    },
     "link": {
       "password_required": "Este enlace tiene contraseña.",
       "password_wrong": "Esa no es la contraseña del enlace."
@@ -5078,33 +5112,6 @@
       "permission_denied": "El usuario de la conexión no puede leer una de las tablas.",
       "syntax_error": "La base no entendió el SQL. Revisa cómo está escrito.",
       "answer_too_large": "La respuesta es demasiado grande. Pide menos columnas o filas."
-    },
-    "lake": {
-      "off": "El lake no está activado en este servidor.",
-      "invalid": "Alguna elección no es posible. Revisa las columnas e inténtalo de nuevo.",
-      "running": "Esta tabla se está copiando. Espera a que termine, o cancela la actualización.",
-      "fields": {
-        "sourceTable": "Esta tabla ya no existe en el origen.",
-        "columns": "Revisa las columnas: al menos una debe copiarse, y algunas no pueden copiarse como elegiste.",
-        "mode": "Para copiar solo lo que cambió, copia también las columnas que identifican cada fila.",
-        "changedColumn": "Elige una fecha que se copie tal como está.",
-        "checks": "Una revisión usa una columna que no se copia.",
-        "schedule": "Revisa cuándo actualizar.",
-        "hours": "Revisa los horarios.",
-        "dataSourceUlid": "Todavía no se puede copiar de este tipo de base de datos.",
-        "engine": "El lake no tiene conexión que cambiar. Para eliminarlo, deja antes de copiar las tablas."
-      },
-      "no_source": "La conexión está en la papelera, o sus filas no se pueden copiar.",
-      "source_changed": "La tabla, su clave o su fecha de modificación ya no existe en la base.",
-      "no_key": "Una tabla sin clave solo se puede copiar con menos filas. Elige una clave.",
-      "too_many_rows": "La tabla tiene más filas de las que se pueden copiar.",
-      "too_long": "La copia tardó más de lo permitido y se detuvo.",
-      "no_space": "No hay espacio para copiar esta tabla.",
-      "out_of_order": "La base devolvió las filas fuera de orden, y la copia se detuvo para no quedar mal.",
-      "types_changed": "Las columnas cambiaron y ya no caben en la tabla que se copió.",
-      "engine_off": "El motor del lake no respondió. Inténtalo de nuevo en unos minutos.",
-      "engine_memory": "Al motor del lake le faltó memoria para esta copia.",
-      "engine_failed": "El motor del lake no pudo terminar la copia."
     }
   },
   "assistant": {
@@ -7339,6 +7346,12 @@
     "connecting": "Conectando…",
     "login": "Entrar en {{service}}",
     "loginHint": "Irá a la página de {{service}} y volverá aquí. Solo pedimos lectura, y su contraseña nunca pasa por aquí.",
+    "loginHintWrites": "Irá a la página de {{service}} y volverá aquí. Su contraseña nunca pasa por aquí.",
+    "writesToo": {
+      "ads": "Este servicio solo ofrece un permiso que también cambia campañas. Nosotros solo leemos.",
+      "other": "Este servicio solo ofrece un permiso que también cambia lo que hay allí. Nosotros solo leemos.",
+      "understood": "Entiendo"
+    },
     "next": "Continuar",
     "chosenAccounts_one": "{{count}} cuenta elegida",
     "chosenAccounts_other": "{{count}} cuentas elegidas",
