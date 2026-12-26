@@ -1469,6 +1469,39 @@
         "filters": "Le tableau de bord n’a plus un filtre utilisé par cet envoi programmé. Rien n’est envoyé, pour éviter de diffuser plus de données que prévu : modifiez l’envoi programmé."
       },
       "pdfFailed": "Le PDF n’a pas pu être créé cette fois. Le reste a été envoyé."
+    },
+    "own": {
+      "title": "Mes avis",
+      "hint": "Ce tableau de bord est envoyé à {{email}}, avec ce que vous y voyez. Personne d’autre ne le reçoit.",
+      "hintShort": "Avis de ce tableau de bord, pour vous seulement.",
+      "button": "M’avertir",
+      "email": "Recevoir le tableau de bord par e-mail",
+      "filters_one": "Avec {{count}} filtre choisi",
+      "filters_other": "Avec {{count}} filtres choisis",
+      "noFilters": "Avec les filtres par défaut du tableau de bord",
+      "useFilters": "Utiliser les filtres à l’écran",
+      "clearFilters": "Retirer les filtres",
+      "files": "Fichiers joints à l’e-mail",
+      "saved": "Avis enregistré",
+      "stop": "Ne plus le recevoir",
+      "start": "Commencer à le recevoir",
+      "numbers": "M’avertir au sujet d’un chiffre",
+      "noNumbers": "Aucun chiffre suivi pour l’instant.",
+      "when": "{{metric}} {{operator}} {{threshold}}",
+      "add": "Suivre un chiffre",
+      "card": "Analyse",
+      "chooseCard": "Choisissez une analyse",
+      "number": "Chiffre",
+      "noMetrics": "Cette analyse n’a pas de chiffre à suivre.",
+      "limit": "Valeur",
+      "pause": "M’avertir au plus",
+      "pauses": {
+        "60": "une fois par heure",
+        "1440": "une fois par jour",
+        "10080": "une fois par semaine"
+      },
+      "publishedHint": "Le chiffre est celui de la version publiée, avec les filtres par défaut du tableau de bord.",
+      "create": "Créer l’avis"
     }
   },
   "channels": {
@@ -1946,7 +1979,20 @@
       "description": "Demandez à un éditeur de créer ou de partager une analyse avec votre équipe."
     },
     "skipToContent": "Aller au contenu",
-    "withheld": "Les règles d’accès aux données vous masquent une partie de ceci, vous ne pouvez donc pas le modifier. Adressez-vous à un administrateur de l’organisation."
+    "withheld": "Les règles d’accès aux données vous masquent une partie de ceci, vous ne pouvez donc pas le modifier. Adressez-vous à un administrateur de l’organisation.",
+    "inside": {
+      "refused": "Connexion impossible",
+      "refusedHint": "Rechargez cette page. Si cela continue, contactez la personne responsable de ce système.",
+      "back": "Retour aux dossiers",
+      "nothing": "Choisissez un tableau de bord sur cette page.",
+      "path": "Chemin des dossiers",
+      "title": "Tableaux de bord",
+      "search": "Rechercher un tableau de bord",
+      "folders": "Dossiers",
+      "notFound": "Aucun tableau de bord avec ce nom.",
+      "empty": "Il n’y a pas encore de tableaux de bord ici.",
+      "more": "{{shown}} sur {{total}} affichés. Recherchez par nom pour trouver les autres."
+    }
   },
   "auth": {
     "login": {
@@ -2611,7 +2657,8 @@
         "sources": {
           "local": "Local",
           "saml": "SAML",
-          "scim": "SCIM"
+          "scim": "SCIM",
+          "host": "Votre système"
         },
         "page_one": "Page {{page}} sur {{pages}} — {{count}} personne",
         "page_other": "Page {{page}} sur {{pages}} — {{count}} personnes",
@@ -2867,7 +2914,8 @@
       "packages": "Paquets de solution",
       "cache": "Cache",
       "usage": "Utilisation",
-      "performance": "Performance des requêtes"
+      "performance": "Performance des requêtes",
+      "own-systems": "Personnes de votre système"
     },
     "dataAccess": {
       "description": "Décidez quelles lignes et colonnes chaque personne voit, et vérifiez ce qui dépend de chaque connexion avant de la modifier.",
@@ -3127,7 +3175,8 @@
         "scim": "SCIM",
         "saml": "SAML",
         "ldap": "LDAP",
-        "oidc": "OIDC"
+        "oidc": "OIDC",
+        "host": "votre système"
       },
       "nameHint": "Un nom commence par une lettre et ne contient que des minuscules sans accent, des chiffres et _.",
       "twice": "Le même attribut est saisi deux fois. Regroupez les valeurs en un seul.",
@@ -7054,6 +7103,10 @@
         "encrypted_address": {
           "title": "L’adresse utilise HTTPS",
           "help": "Les mots de passe et les chiffres peuvent être lus en chemin. Seul le responsable du serveur peut mettre HTTPS devant, et l’adresse dans APP_URL."
+        },
+        "systems_open_studio": {
+          "title": "Aucun système externe n’ouvre le studio",
+          "help": "Quiconque détient le secret d’un système qui ouvre le studio entre comme n’importe qui, sauf le propriétaire, sans deuxième étape. Désactivez ce que vous n’utilisez pas."
         }
       }
     }
@@ -7115,7 +7168,8 @@
         "google": "Google",
         "microsoft": "Microsoft",
         "github": "GitHub",
-        "passkey": "clé d’accès"
+        "passkey": "clé d’accès",
+        "host": "système de l’organisation"
       },
       "previous": "Plus récentes",
       "next": "Plus anciennes",
@@ -9659,5 +9713,65 @@
     "notSaved": "Impossible d’enregistrer les traductions.",
     "missing_one": "{{count}} texte sans traduction ne sera pas enregistré et s’affichera tel qu’il a été écrit.",
     "missing_other": "{{count}} textes sans traduction ne seront pas enregistrés et s’afficheront tels qu’ils ont été écrits."
+  },
+  "hostLogins": {
+    "title": "Personnes de votre système",
+    "hint": "Votre système sait déjà qui est chaque personne. Il signe un billet valable quelques minutes, et la personne entre ici sans autre mot de passe : dans la page de votre système ou dans le studio.",
+    "add": "Connecter un système",
+    "failed": "Enregistrement impossible. Réessayez.",
+    "empty": "Aucun système connecté",
+    "emptyHint": "Connectez votre système pour que ses utilisateurs voient les tableaux de bord sans se reconnecter.",
+    "turn": "{{name}} activé",
+    "edit": "Modifier {{name}}",
+    "delete": "Supprimer {{name}}",
+    "deleteHint": "Les personnes entrées par ce système sont déconnectées maintenant, et plus personne n’entre par lui. Les comptes restent.",
+    "opensStudio": "Ouvre le studio",
+    "opensStudioHint": "La personne entre aussi dans le studio, avec le rôle qu’elle a ici.",
+    "opensStudioWarning": "Quiconque détient le secret entre comme n’importe quelle personne d’ici, y compris un administrateur, sans deuxième étape. Seul le propriétaire est exclu. Gardez le secret sur le serveur, jamais dans la page. Pour le changer, connectez le système à nouveau et supprimez celui-ci.",
+    "addsPeople": "Crée les comptes manquants",
+    "addsPeopleHint": "Une nouvelle personne ne fait que lire, et appartient au client indiqué par le billet. Désactivé, seules les personnes déjà présentes entrent.",
+    "can": {
+      "browse": {
+        "title": "Parcourir les dossiers",
+        "hint": "La personne choisit parmi les tableaux de bord qu’elle voit ici. Sinon, seul celui demandé par la page s’ouvre."
+      },
+      "downloads": {
+        "title": "Télécharger des fichiers",
+        "hint": "Tableurs et PDF de ce qu’elle voit, si elle peut déjà télécharger ici."
+      },
+      "notices": {
+        "title": "Recevoir des avis",
+        "hint": "La personne demande le tableau de bord par e-mail et des avis sur un chiffre, uniquement à sa propre adresse."
+      }
+    },
+    "used": "Utilisé pour la dernière fois le {{date}}",
+    "neverUsed": "Personne n’est encore entré par ce système",
+    "refused": "Dernier refus le {{date}} : {{reason}}",
+    "refusals": {
+      "unsigned": "la signature ne correspond pas au secret",
+      "expired": "le billet a expiré",
+      "too_long": "le billet est valable plus de 5 minutes",
+      "clock": "l’horloge de votre serveur est en avance",
+      "used": "le billet a déjà été utilisé",
+      "incomplete": "il manque quelque chose dans le billet",
+      "not_allowed": "le billet demande plus que ce système ne peut faire",
+      "customer": "le client n’est pas dans le billet, ou n’est pas celui de la personne",
+      "unknown": "la personne n’est pas ici",
+      "elsewhere": "la personne a déjà un compte : invitez-la dans l’organisation",
+      "refused": "la personne ne peut pas entrer par ce système"
+    },
+    "editorHint": "Ce que les personnes de ce système peuvent faire. Le billet de chacune peut demander moins, jamais plus.",
+    "name": "Nom",
+    "nameExample": "Portail client",
+    "mayInside": "Dans la page de votre système",
+    "mayInsideHint": "Là-bas tout le monde ne fait que lire, même les administrateurs d’ici.",
+    "people": "Personnes et studio",
+    "create": "Connecter",
+    "secret": "Gardez le secret",
+    "secretHint": "Il ne s’affiche que maintenant. Gardez-le sur le serveur de votre système, jamais dans la page : quiconque le détient entre comme les personnes d’ici.",
+    "kid": "Code du système (kid)",
+    "secretLabel": "Secret",
+    "copy": "Copier le secret",
+    "kept": "C’est noté"
   }
 }
