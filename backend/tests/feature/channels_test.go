@@ -755,6 +755,7 @@ var writes = strings.Fields(`
 	POST /api/v1/solution-packages/apply POST /api/v1/solution-packages/inspect POST /api/v1/solution-packages/plan
 
 	PATCH /api/v1/widgets/{widget}/alerts/{alert} PATCH /api/v1/dashboards/{dashboard}/subscriptions/{subscription}
+	PUT /api/v1/dashboards/{dashboard}/notices/subscription POST /api/v1/dashboards/{dashboard}/notices/alerts PATCH /api/v1/dashboards/{dashboard}/notices/alerts/{alert}
 	POST /api/v1/widgets/{widget}/alerts POST /api/v1/dashboards/{dashboard}/subscriptions POST /api/v1/widgets/{ulid}/exports POST /api/v1/exports/{ulid}/close
 	POST /api/v1/dashboards/{ulid}/exports POST /api/v1/dashboards/{dashboard}/subscriptions/{subscription}/send
 	POST /api/v1/formulas/check POST /api/v1/formulas/draft

@@ -47,6 +47,7 @@ type WidgetAlert struct {
 	ULID            string            `json:"-" db:"ulid"`
 	OrganizationID  int64             `json:"-"`
 	WidgetID        int64             `json:"-"`
+	DashboardID     *int64            `json:"-"` // where a Personal one reads the card, as it was published
 	MetricPath      string            `json:"-"`
 	Operator        string            `json:"-"` // of insight.Operator
 	Threshold       float64           `json:"-"`
@@ -56,6 +57,8 @@ type WidgetAlert struct {
 	Enabled         bool              `json:"-"`
 	RunAsUserID     *int64            `json:"-"`
 	ExecutionBound  bool              `json:"-"`
+	// Personal is of who only reads, and nobody but them receives it: Recipients is empty.
+	Personal bool `json:"-"`
 	// Customers are the ones that it had something of when somebody last saved it.
 	Customers       db.JSON[[]int64] `json:"-" db:"customers_json"`
 	LastTriggeredAt *time.Time       `json:"-"`
@@ -108,6 +111,7 @@ type DashboardSubscription struct {
 	Enabled        bool                        `json:"-"`
 	RunAsUserID    *int64                      `json:"-"`
 	ExecutionBound bool                        `json:"-"`
+	Personal       bool                        `json:"-"`                     // as in WidgetAlert
 	Customers      db.JSON[[]int64]            `json:"-" db:"customers_json"` // as in WidgetAlert
 	LastSentAt     *time.Time                  `json:"-"`
 	LastDelivery   *db.JSON[DeliveryState]     `json:"-"`

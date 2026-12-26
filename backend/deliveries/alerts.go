@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"math"
+	"slices"
 	"strconv"
 	"time"
 
@@ -102,6 +103,9 @@ func (j CheckAlert) Handle(ctx context.Context) error {
 		return err
 	}
 	t.note(ctx, models.AlertsTask, models.WidgetKind, alert.WidgetID)
+	if alert.Personal {
+		return nil
+	}
 
 	return t.warn(ctx, alert.RunAsUserID, func() (name, path string, err error) {
 		w, err := tenant.Query[models.Widget](ctx).WhereEq("id", alert.WidgetID).First(ctx)
@@ -124,13 +128,23 @@ func check(ctx context.Context, t *try[models.WidgetAlert], alert *models.Widget
 	if err != nil {
 		return nil, err
 	}
+	place := card.Widget.CollectionID
+	if owner.shown != nil {
+		place = owner.shown.Dashboard.CollectionID
+	}
 	t.state.Scope = &owner.key
 	rule := RuleOf(alert)
-	drawing, err := card.Draw(owner.as(ctx), &boards.Request{
+	request := &boards.Request{
 		Access: dashboard.Access{Studio: true}, Origin: "render",
 		// How old the data is cannot come from an answer that was kept.
 		Fresh: rule.Aggregation == insight.AgeHours, Live: rule.Aggregation == insight.AgeHours,
-	})
+	}
+	page := "/widgets/" + card.Widget.ULID
+	if owner.shown != nil {
+		request.Board, request.Dashboard, request.Access = owner.shown.Board, owner.shown.Dashboard, boards.AccessOf(owner.may, owner.shown)
+		page = "/dashboards/" + owner.shown.Dashboard.ULID
+	}
+	drawing, err := card.Draw(owner.as(ctx), request)
 	if err != nil {
 		return nil, err
 	}
@@ -180,21 +194,24 @@ func check(ctx context.Context, t *try[models.WidgetAlert], alert *models.Widget
 	message := notify.NewAlert(
 		insight.Widget{ULID: card.Widget.ULID, Name: card.Name, Answer: drawing.Answer()},
 		notify.Condition{Rule: rule, Reading: reading},
-		settings.StudioURL+"/widgets/"+card.Widget.ULID, now,
+		settings.StudioURL+page, now,
 		notify.About{
 			Widget:       &notify.Thing{ULID: card.Widget.ULID, Name: card.Name},
 			Alert:        &notify.Thing{ULID: alert.ULID},
 			Organization: &notify.Thing{ULID: organization.ULID, Name: organization.Name},
 		}, settings.Notify, readerOf(ctx))
-	customer, err := owner.look(ctx, card.Widget.CollectionID)
+	customer, err := owner.look(ctx, place)
 	if err != nil {
 		return nil, err
 	}
-	counts, stopped := deliver(ctx, message, customer, alert.Recipients.V, channels, still)
+	counts, stopped := deliver(ctx, message, customer, owner.to(alert.Recipients.V), channels, still)
 	t.sent(counts, stopped, false)
 	if counts.Accepted == 0 && counts.Failed > 0 {
 		// Nobody knows yet, so it does not rest.
 		return db.Values{"last_triggered_at": alert.LastTriggeredAt, "last_state": alert.LastState}, nil
+	}
+	if alert.Personal {
+		return nil, nil
 	}
 	webhooks.Emit(ctx, webhooks.AlertTriggered, webhooks.Subject{
 		Kind: "widget", ULID: card.Widget.ULID, Name: card.Name, URL: webhooks.Page(ctx, "/widgets/"+card.Widget.ULID),
@@ -205,7 +222,10 @@ func check(ctx context.Context, t *try[models.WidgetAlert], alert *models.Widget
 
 // allowAlert gives what an alert reads, if whoever saved it may still see it.
 func allowAlert(ctx context.Context, alert *models.WidgetAlert) (*permit, *boards.Card, []models.NotificationChannel, error) {
-	owner, err := become(ctx, alert.RunAsUserID, alert.ExecutionBound)
+	if alert.Personal {
+		return allowPersonal(ctx, alert)
+	}
+	owner, err := become(ctx, alert.RunAsUserID, alert.ExecutionBound, false)
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -255,6 +275,37 @@ func allowAlert(ctx context.Context, alert *models.WidgetAlert) (*permit, *board
 	}
 
 	return owner, card, channels, owner.seal("alert", alert.ULID, seen, to, []any{alert.MetricPath, alert.Aggregation, alert.Operator, alert.Threshold})
+}
+
+// allowPersonal is allowAlert for who only reads, on the dashboard where they see the card.
+func allowPersonal(ctx context.Context, alert *models.WidgetAlert) (*permit, *boards.Card, []models.NotificationChannel, error) {
+	if alert.DashboardID == nil {
+		return nil, nil, nil, errDenied
+	}
+	// The dashboard is asked for as if it was to be sent to them, which looks at the same things.
+	allowed, err := allowSubscription(ctx, &models.DashboardSubscription{
+		ULID: alert.ULID, DashboardID: *alert.DashboardID, RunAsUserID: alert.RunAsUserID, ExecutionBound: alert.ExecutionBound,
+		Personal: true, Customers: alert.Customers, CustomerID: alert.CustomerID,
+	})
+	if errors.Is(err, errUnpublished) {
+		err = errDenied
+	}
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	w, err := tenant.Query[models.Widget](ctx).WhereEq("id", alert.WidgetID).First(ctx)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	at := slices.IndexFunc(allowed.cards, func(f frozen) bool { return f.ulid == w.ULID })
+	if at < 0 || allowed.cards[at].card == nil {
+		return nil, nil, nil, errDenied
+	}
+	owner := allowed.permit
+	owner.shown = allowed.board
+
+	return owner, allowed.cards[at].card, nil,
+		owner.seal("alert", alert.ULID, owner.key, []any{alert.MetricPath, alert.Aggregation, alert.Operator, alert.Threshold})
 }
 
 // storable is nil for a number that does not fit in the column.

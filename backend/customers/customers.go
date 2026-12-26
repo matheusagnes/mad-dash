@@ -304,6 +304,13 @@ func Dismiss(ctx context.Context, c *models.Customer, user string) error {
 		if err != nil {
 			return err
 		}
+		// What they asked to be told of would start again if they came back.
+		if _, err := tenant.Query[models.WidgetAlert](ctx).WhereEq("personal", true).WhereEq("run_as_user_id", member.UserID).WhereEq("customer_id", c.ID).Delete(ctx); err != nil {
+			return err
+		}
+		if _, err := tenant.Query[models.DashboardSubscription](ctx).WhereEq("personal", true).WhereEq("run_as_user_id", member.UserID).WhereEq("customer_id", c.ID).Delete(ctx); err != nil {
+			return err
+		}
 		if err := audit.Record(ctx, models.CustomerPersonRemoved, audit.OfUser(member.User), audit.Details{"customer": c.Name}); err != nil {
 			return err
 		}

@@ -50,6 +50,15 @@ var ForPages = map[string][]string{
 		"v1.exports.file",
 		"v1.exports.destroy",
 	},
+	models.CanFollow: {
+		"v1.dashboards.notices.index",
+		"v1.dashboards.notices.metrics",
+		"v1.dashboards.notices.subscription.update",
+		"v1.dashboards.notices.subscription.destroy",
+		"v1.dashboards.notices.alerts.store",
+		"v1.dashboards.notices.alerts.update",
+		"v1.dashboards.notices.alerts.destroy",
+	},
 }
 
 // User is who sent the request. A session in the page of another system is nobody in the routes

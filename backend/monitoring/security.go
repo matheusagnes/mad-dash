@@ -227,11 +227,11 @@ func (c *checks) strangers() ([]Subject, error) {
 			return !known || collection == nil || !slices.Contains(belongs, belonging{user, customerOf[*collection]})
 		})
 	}
-	alerts, err := tenant.Readable(c.ctx, tenant.Query[models.WidgetAlert](c.ctx).WhereEq("enabled", true).OrderBy("id"))
+	alerts, err := tenant.Readable(c.ctx, tenant.Query[models.WidgetAlert](c.ctx).WhereEq("enabled", true).WhereEq("personal", false).OrderBy("id"))
 	if err != nil {
 		return nil, err
 	}
-	reports, err := tenant.Readable(c.ctx, tenant.Query[models.DashboardSubscription](c.ctx).WhereEq("enabled", true).OrderBy("id"))
+	reports, err := tenant.Readable(c.ctx, tenant.Query[models.DashboardSubscription](c.ctx).WhereEq("enabled", true).WhereEq("personal", false).OrderBy("id"))
 	if err != nil {
 		return nil, err
 	}

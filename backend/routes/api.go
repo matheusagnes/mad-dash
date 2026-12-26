@@ -595,6 +595,16 @@ func notices(route *routing.Router) {
 		editor.Patch("/{alert}", notifications.UpdateAlert).Name("update")
 		editor.Delete("/{alert}", notifications.DestroyAlert).Name("destroy")
 	})
+	// What somebody asks for themselves, who may only read.
+	route.Prefix("/dashboards/{dashboard}/notices").Name("dashboards.notices.").Middleware(access.Person{}).Group(func(route *routing.Router) {
+		route.Get("/", notifications.IndexNotices).Name("index")
+		route.Middleware(access.ThrottleRenders{}).Get("/cards/{widget}", notifications.ShowMetrics).Name("metrics")
+		route.Put("/subscription", notifications.Follow).Name("subscription.update")
+		route.Delete("/subscription", notifications.Unfollow).Name("subscription.destroy")
+		route.Middleware(access.ThrottleRenders{}).Post("/alerts", notifications.StoreNotice).Name("alerts.store")
+		route.Middleware(access.ThrottleRenders{}).Patch("/alerts/{alert}", notifications.UpdateNotice).Name("alerts.update")
+		route.Delete("/alerts/{alert}", notifications.DestroyNotice).Name("alerts.destroy")
+	})
 	route.Prefix("/dashboards/{dashboard}/subscriptions").Name("dashboards.subscriptions.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Person{}, access.Role{Minimum: models.Editor})
 		route.Get("/", notifications.IndexSubscriptions).Name("index")

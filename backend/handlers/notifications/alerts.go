@@ -103,7 +103,7 @@ func IndexAlerts(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	rows, err := tenant.Readable(r, customers.Known(r, tenant.Query[models.WidgetAlert](r).WhereEq("widget_id", w.ID)).OrderByDesc("created_at").OrderByDesc("id"))
+	rows, err := tenant.Readable(r, customers.Known(r, tenant.Query[models.WidgetAlert](r).WhereEq("personal", false).WhereEq("widget_id", w.ID)).OrderByDesc("created_at").OrderByDesc("id"))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -411,7 +411,7 @@ func findAlert(r *web.Request) (*models.WidgetAlert, *models.Widget, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	found, err := customers.Known(r, tenant.Query[models.WidgetAlert](r)).WhereEq("widget_id", w.ID).WhereEq("ulid", r.PathValue("alert")).First(r)
+	found, err := customers.Known(r, tenant.Query[models.WidgetAlert](r)).WhereEq("personal", false).WhereEq("widget_id", w.ID).WhereEq("ulid", r.PathValue("alert")).First(r)
 
 	return &found, w, err
 }

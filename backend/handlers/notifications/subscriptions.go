@@ -29,6 +29,8 @@ import (
 	"app/tenant"
 )
 
+var formats = []sheet.Format{sheet.CSV, sheet.XLSX, sheet.PDF}
+
 type subscription struct {
 	ULID              string                  `json:"ulid"`
 	Mode              string                  `json:"mode"`
@@ -142,7 +144,7 @@ func IndexSubscriptions(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	rows, err := tenant.Readable(r, customers.Known(r, tenant.Query[models.DashboardSubscription](r).WhereEq("dashboard_id", board.ID)).OrderByDesc("created_at").OrderByDesc("id"))
+	rows, err := tenant.Readable(r, customers.Known(r, tenant.Query[models.DashboardSubscription](r).WhereEq("personal", false).WhereEq("dashboard_id", board.ID)).OrderByDesc("created_at").OrderByDesc("id"))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -215,7 +217,6 @@ func DestroySubscription(r *web.Request) *web.Response {
 
 // saveSubscription makes whoever saves it the one whose access it is sent with.
 func saveSubscription(r *web.Request, board *models.Dashboard, row *models.DashboardSubscription, to destinations, presence string, answer func(any) *web.Response) *web.Response {
-	formats := []sheet.Format{sheet.CSV, sheet.XLSX, sheet.PDF}
 	data, err := input.Read(r)
 	if err != nil {
 		return web.Fail(err)
@@ -251,22 +252,8 @@ func saveSubscription(r *web.Request, board *models.Dashboard, row *models.Dashb
 		return web.Fail(err)
 	}
 	row.Recipients.V = to.recipients
-	if data.Has("attachments") {
-		sent, chosen := data.Strings("attachments"), []string{}
-		for _, format := range formats {
-			if slices.Contains(sent, string(format)) {
-				chosen = append(chosen, string(format))
-			}
-		}
-		if len(chosen) > 0 {
-			if err := permissions.MustDownload(r); err != nil {
-				return web.Fail(err)
-			}
-		}
-		row.Attachments = &db.JSON[[]string]{V: chosen}
-		if slices.Contains(chosen, string(sheet.PDF)) && prints.Missing(r) {
-			return web.Fail(prints.NoPDF())
-		}
+	if err := attach(r, data, row); err != nil {
+		return web.Fail(err)
 	}
 	if data.Has("filters") {
 		if err := filter(r, board, row, data); err != nil {
@@ -329,6 +316,30 @@ func saveSubscription(r *web.Request, board *models.Dashboard, row *models.Dashb
 	}
 
 	return answer(shown[0])
+}
+
+// attach chooses the files that go with a dashboard.
+func attach(ctx context.Context, data input.Data, row *models.DashboardSubscription) error {
+	if !data.Has("attachments") {
+		return nil
+	}
+	sent, chosen := data.Strings("attachments"), []string{}
+	for _, format := range formats {
+		if slices.Contains(sent, string(format)) {
+			chosen = append(chosen, string(format))
+		}
+	}
+	if len(chosen) > 0 {
+		if err := permissions.MustDownload(ctx); err != nil {
+			return err
+		}
+	}
+	row.Attachments = &db.JSON[[]string]{V: chosen}
+	if slices.Contains(chosen, string(sheet.PDF)) && prints.Missing(ctx) {
+		return prints.NoPDF()
+	}
+
+	return nil
 }
 
 // reader is the customer that a delivery is for after a request that may say it.
@@ -434,7 +445,7 @@ func findSubscription(r *web.Request) (*models.Dashboard, *models.DashboardSubsc
 	if err != nil {
 		return nil, nil, err
 	}
-	found, err := customers.Known(r, tenant.Query[models.DashboardSubscription](r)).WhereEq("dashboard_id", board.ID).WhereEq("ulid", r.PathValue("subscription")).First(r)
+	found, err := customers.Known(r, tenant.Query[models.DashboardSubscription](r)).WhereEq("personal", false).WhereEq("dashboard_id", board.ID).WhereEq("ulid", r.PathValue("subscription")).First(r)
 
 	return board, &found, err
 }

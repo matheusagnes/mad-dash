@@ -145,6 +145,9 @@ func (j SendSubscription) Handle(ctx context.Context) error {
 		return err
 	}
 	t.note(ctx, models.ReportsTask, models.DashboardKind, subscription.DashboardID)
+	if subscription.Personal { // they see it beside the dashboard, and it is of nobody else
+		return nil
+	}
 
 	return t.warn(ctx, subscription.RunAsUserID, func() (name, path string, err error) {
 		board, err := tenant.Query[models.Dashboard](ctx).WhereEq("id", subscription.DashboardID).First(ctx)
@@ -177,7 +180,8 @@ func send(ctx context.Context, t *try[models.DashboardSubscription], s *models.D
 		return nil, err
 	}
 	t.state.Scope = &allowed.key
-	if len(s.Recipients.V)+len(allowed.channels) == 0 {
+	recipients := allowed.to(s.Recipients.V)
+	if len(recipients)+len(allowed.channels) == 0 {
 		t.state.Status, t.state.Reason = "skipped", "no_destination"
 
 		return nil, nil
@@ -268,7 +272,7 @@ func send(ctx context.Context, t *try[models.DashboardSubscription], s *models.D
 	}
 	message.Filters = prints.Filters(ctx, boards.Effect{Filters: allowed.board.Filters, Values: allowed.filters}, language(ctx))
 	// Only an email takes files.
-	isMailed := len(s.Recipients.V) > 0 || slices.ContainsFunc(allowed.channels, func(c models.NotificationChannel) bool { return c.Type == string(notify.Email) })
+	isMailed := len(recipients) > 0 || slices.ContainsFunc(allowed.channels, func(c models.NotificationChannel) bool { return c.Type == string(notify.Email) })
 	if isMailed && slices.Contains(formats, sheet.PDF) {
 		pdf, err := allowed.pdf(ctx, board.Name, outcomes, now)
 		switch {
@@ -304,8 +308,8 @@ func send(ctx context.Context, t *try[models.DashboardSubscription], s *models.D
 	if err != nil {
 		return nil, err
 	}
-	counts, stopped := deliver(ctx, message, customer, s.Recipients.V, allowed.channels, still)
-	details := audit.Details{"recipients": len(s.Recipients.V), "channels": len(allowed.channels), "accepted": counts.Accepted, "formats": formats}
+	counts, stopped := deliver(ctx, message, customer, recipients, allowed.channels, still)
+	details := audit.Details{"recipients": len(recipients), "channels": len(allowed.channels), "accepted": counts.Accepted, "formats": formats}
 	if err := audit.Record(allowed.as(ctx), models.SentAction, audit.OfDashboard(board), details); err != nil {
 		slog.ErrorContext(ctx, "A delivery is missing from the audit trail.", "error", err)
 	}
@@ -347,11 +351,12 @@ func allowSubscription(ctx context.Context, s *models.DashboardSubscription) (*a
 	if board.PublishedVersionID == nil {
 		return nil, errUnpublished
 	}
-	owner, err := become(ctx, s.RunAsUserID, s.ExecutionBound)
+	owner, err := become(ctx, s.RunAsUserID, s.ExecutionBound, s.Personal)
 	if err != nil {
 		return nil, err
 	}
-	if !owner.may.EditContent(permissions.Place{Collection: board.CollectionID}) {
+	at := permissions.Place{Collection: board.CollectionID}
+	if !owner.may.SeeContent(at) || !s.Personal && !owner.may.EditContent(at) {
 		return nil, errDenied
 	}
 	if err := owner.attend(ctx, s.CustomerID, board.CollectionID); err != nil {
@@ -407,6 +412,9 @@ func allowSubscription(ctx context.Context, s *models.DashboardSubscription) (*a
 		}
 		// All of them, even the ones that a message has no room for.
 		parts, err := owner.sees(ctx, &board, card)
+		if s.Personal && isDenied(err) { // its place is as closed as on their screen
+			a.cards[len(a.cards)-1], parts, err = frozen{ulid: ulid, err: err}, []any{ulid}, nil
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -433,7 +441,7 @@ func (a *allowance) draw(ctx context.Context, f frozen, filters map[string]any) 
 	}
 	maps.Copy(sent, filters)
 	request := &boards.Request{
-		Board: a.board.Board, Dashboard: a.board.Dashboard, Access: dashboard.Access{Studio: true},
+		Board: a.board.Board, Dashboard: a.board.Dashboard, Access: boards.AccessOf(a.may, a.board),
 		Sent: dashboard.Sent{Filters: sent}, Origin: "render",
 	}
 	for key := range filters {

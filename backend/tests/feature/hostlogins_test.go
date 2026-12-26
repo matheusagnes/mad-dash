@@ -357,7 +357,7 @@ func (h *hosting) studio(email string) string {
 
 func (h *hosting) sends(signature string) (name, value string) {
 	h.t.Helper()
-	answer := h.client.PostForm("/api/v1/auth/host", url.Values{"jwt": {signature}})
+	answer := h.client.Post("/api/v1/auth/host", url.Values{"jwt": {signature}})
 	_, fragment, _ := strings.Cut(answer.Header.Get("Location"), "/sso/callback#")
 	name, value, _ = strings.Cut(fragment, "=")
 	value, _ = url.PathUnescape(value)
