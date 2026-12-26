@@ -494,7 +494,7 @@ func Cite(ctx context.Context, may *permissions.Permissions, source *models.Data
 		return values, nil
 	}
 	card := &Card{Widget: &models.Widget{}, Kind: widget.SQL, Source: source, Spec: &widget.Spec{Kind: widget.SQL, Reads: reads}}
-	if err := card.feed(ctx, may); err != nil {
+	if err := card.feed(ctx, may, nil); err != nil {
 		return nil, err
 	}
 	today, err := tenant.Today(ctx)
