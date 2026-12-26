@@ -775,7 +775,7 @@
     },
     {
       "key": "g-meta",
-      "name": "Receita por mês, com meta e tendência",
+      "name": "Receita, com meta e tendência",
       "description": null,
       "source": "sales",
       "model": "vendas",
@@ -867,7 +867,7 @@
     },
     {
       "key": "g-tendencia",
-      "name": "Receita do mês e do mês anterior",
+      "name": "Receita do período e do anterior",
       "description": null,
       "source": "sales",
       "model": "vendas",
@@ -886,7 +886,7 @@
           "calculations": [
             {
               "name": "antes",
-              "label": "Mês anterior",
+              "label": "Período anterior",
               "metric": "revenue",
               "kind": "previous"
             }
@@ -1052,7 +1052,7 @@
     },
     {
       "key": "g-empilhado",
-      "name": "Situação dos pedidos em cada mês, em 100%",
+      "name": "Situação dos pedidos, em 100%",
       "description": null,
       "source": "sales",
       "model": "vendas",
