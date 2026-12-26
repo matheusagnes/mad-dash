@@ -155,10 +155,9 @@ it('comes back to this page from the one of Google', async () => {
   expect(screen.getByText(/só aos arquivos que o mad-dash criar/)).toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: 'Entrar em Google Sheets' }));
   await waitFor(() =>
-    expect(goTo).toHaveBeenCalledWith(
-      'https://accounts.google.com/?state=s',
-      { back: expect.stringContaining('outlets=1') },
-    ),
+    expect(goTo).toHaveBeenCalledWith('https://accounts.google.com/?state=s', {
+      back: expect.stringContaining('outlets=1'),
+    }),
   );
 });
 
