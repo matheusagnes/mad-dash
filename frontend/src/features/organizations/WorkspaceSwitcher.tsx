@@ -53,6 +53,8 @@ export function WorkspaceSwitcher() {
   const navigate = useNavigate();
   const current = query.data?.organizations.find((organization) => organization.current);
   if (demo || !current) return null;
+  // They have nothing to do with the organization, and the customer has its own switcher.
+  if (current.external && query.data?.organizations.length === 1) return null;
   const choose = async (ulid: string) => {
     if (ulid === current.ulid) return;
     setPending(true);

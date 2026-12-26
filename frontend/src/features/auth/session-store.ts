@@ -59,6 +59,7 @@ function forgetSession(): number {
     'md.explore.question',
     'md.explore.handoff',
     'md.sqlHistory',
+    'md.session.customer',
   ]) {
     try {
       sessionStorage.removeItem(key);

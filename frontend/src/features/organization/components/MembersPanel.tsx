@@ -7,6 +7,7 @@
  */
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
 import { MemberAttributesDialog } from '@/features/access/components/MemberAttributesDialog';
 import { MemberSessionsDialog } from '@/features/account/MemberSessionsDialog';
 import { useSessionStore } from '@/features/auth/session-store';
@@ -76,17 +77,19 @@ export function MembersPanel() {
                 <p className="truncate text-xs text-muted-foreground">{member.email}</p>
               </div>
 
-              <label className="flex min-h-11 items-center gap-2 text-sm">
-                <Switch
-                  checked={Boolean(member.operationalMonitoring)}
-                  disabled={monitoring.isPending}
-                  aria-label={t('operations:grantFor', { name: member.name })}
-                  onCheckedChange={(enabled) =>
-                    monitoring.mutate({ ulid: member.ulid, enabled }, { onError })
-                  }
-                />
-                {t('operations:grantLabel')}
-              </label>
+              {!member.external && (
+                <label className="flex min-h-11 items-center gap-2 text-sm">
+                  <Switch
+                    checked={Boolean(member.operationalMonitoring)}
+                    disabled={monitoring.isPending}
+                    aria-label={t('operations:grantFor', { name: member.name })}
+                    onCheckedChange={(enabled) =>
+                      monitoring.mutate({ ulid: member.ulid, enabled }, { onError })
+                    }
+                  />
+                  {t('operations:grantLabel')}
+                </label>
+              )}
 
               <Button
                 size="sm"
@@ -108,7 +111,14 @@ export function MembersPanel() {
                 </Button>
               )}
 
-              {member.role === 'owner' ? (
+              {member.external ? (
+                <Link
+                  to="/clientes"
+                  className="rounded text-sm text-muted-foreground underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  {t('customers:person')}
+                </Link>
+              ) : member.role === 'owner' ? (
                 <span className="text-sm text-muted-foreground">
                   {t('settings.members.roles.owner')}
                 </span>

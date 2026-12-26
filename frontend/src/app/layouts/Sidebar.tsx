@@ -11,8 +11,10 @@ import {
   BookA,
   Boxes,
   Cable,
+  BriefcaseBusiness,
   CalendarClock,
   ChevronDown,
+  CircleUser,
   House,
   Database,
   LayoutDashboard,
@@ -25,6 +27,8 @@ import {
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink, useLocation } from 'react-router';
+import { useOpenCustomer } from '@/features/customers/open-customer';
+import { useHasCustomers } from '@/features/customers/queries';
 import { BrandMark } from '@/features/brand/BrandMark';
 import { useCurrentOrganization } from '@/features/settings/queries';
 import { useSessionStore } from '@/features/auth/session-store';
@@ -45,6 +49,13 @@ const MAIN_ITEMS: NavigationItem[] = [
   { to: '/dashboards', labelKey: 'common:nav.dashboards', icon: LayoutDashboard },
   { to: '/widgets', labelKey: 'common:nav.widgets', icon: BarChart3 },
 ];
+const CUSTOMERS: NavigationItem = {
+  to: '/clientes',
+  labelKey: 'customers:nav',
+  icon: BriefcaseBusiness,
+};
+/** All that there is for the people of a customer, with their account. */
+const CUSTOMER_ITEMS = MAIN_ITEMS.slice(0, 2);
 const DATA_ITEMS: NavigationItem[] = [
   { to: '/browse', labelKey: 'browse:nav', icon: Database },
   { to: '/models', labelKey: 'common:nav.models', icon: Boxes },
@@ -60,7 +71,9 @@ const MORE_ITEMS: NavigationItem[] = [
 ];
 
 function Brand({ collapsed = false }: { collapsed?: boolean }) {
-  const brand = useCurrentOrganization().data?.brand;
+  const organization = useCurrentOrganization().data;
+  const { external, customer } = useOpenCustomer();
+  const brand = external ? customer?.brand : organization?.brand;
   return (
     <div
       className={cn(
@@ -90,6 +103,8 @@ function SidebarNav({
 
   const location = useLocation();
   const demo = useSessionStore((state) => state.user?.demo);
+  const { external } = useOpenCustomer();
+  const hasCustomers = useHasCustomers();
   const renderLink = ({ to, labelKey, icon: Icon }: NavigationItem) => {
     const link = (
       <NavLink
@@ -167,12 +182,29 @@ function SidebarNav({
         </div>
       </details>
     );
+  if (external) {
+    return (
+      <nav
+        aria-label={t('common:nav.main')}
+        className="flex flex-1 flex-col gap-1 overflow-y-auto p-2"
+      >
+        {CUSTOMER_ITEMS.map(renderLink)}
+        <div className="flex-1" />
+        {renderLink({
+          to: '/settings/account',
+          labelKey: 'common:user.account',
+          icon: CircleUser,
+        })}
+      </nav>
+    );
+  }
   return (
     <nav
       aria-label={t('common:nav.main')}
       className="flex flex-1 flex-col gap-1 overflow-y-auto p-2"
     >
       {MAIN_ITEMS.map(renderLink)}
+      {hasCustomers && renderLink(CUSTOMERS)}
       {group(
         'common:nav.data',
         demo ? DATA_ITEMS.filter((item) => !CLOSED_IN_DEMO.has(item.to)) : DATA_ITEMS,

@@ -4371,7 +4371,8 @@
       "closed": "This data has not been opened to you yet. Talk to an administrator of the organization.",
       "sql": "Queries written in SQL do not work with the data access rules. Use a model, or talk to an administrator.",
       "hiddenParts": "Part of this is hidden from you. Only someone who sees all of it can save or export it.",
-      "administrators": "While the data access rules are on, only an administrator can change this."
+      "administrators": "While the data access rules are on, only an administrator can change this.",
+      "customers": "This dashboard is of an archived customer, or has something of another customer, so it cannot be shown outside."
     },
     "download": {
       "forbidden": "Downloading results is turned off for you. Talk to whoever manages the organization."
@@ -4382,6 +4383,9 @@
     },
     "theme": {
       "unreadable": "People could not read what is written with these colors."
+    },
+    "customer": {
+      "not_empty": "This customer still has content. Move or delete its collections and connections, in the trash too."
     }
   },
   "assistant": {
@@ -4668,6 +4672,10 @@
         "restore_version": {
           "running": "Going back to a version…",
           "done": "Version brought back"
+        },
+        "list_customers": {
+          "running": "Listing customers…",
+          "done": "Customers listed"
         }
       }
     },
@@ -5933,7 +5941,17 @@
       "brand_changed": "Changed the brand",
       "theme_created": "Created a theme",
       "theme_changed": "Changed a theme",
-      "theme_deleted": "Deleted a theme"
+      "theme_deleted": "Deleted a theme",
+      "customer_created": "Created the customer",
+      "customer_changed": "Changed the customer",
+      "customer_archived": "Archived the customer",
+      "customer_reopened": "Reopened the customer",
+      "customer_deliveries_resumed": "Turned deliveries of the customer on",
+      "customer_deleted": "Deleted the customer",
+      "customer_team_changed": "Changed the team of the customer",
+      "customer_person_added": "Let in a person of a customer",
+      "customer_person_removed": "Removed a person of a customer",
+      "customer_content_changed": "Changed whose customer it is of"
     },
     "subjects": {
       "dashboard": "dashboard",
@@ -5942,7 +5960,8 @@
       "data_source": "connection",
       "collection": "collection",
       "audit": "audit trail",
-      "theme": "theme"
+      "theme": "theme",
+      "customer": "customer"
     },
     "details": {
       "role": "role",
@@ -5969,7 +5988,11 @@
       "card": "card",
       "password": "password",
       "until": "until",
-      "changed": "changed"
+      "changed": "changed",
+      "customer": "customer",
+      "count": "how many",
+      "shared": "opened to customers without a rule",
+      "groups": "groups"
     },
     "values": {
       "viewer": "viewer",
@@ -5991,7 +6014,9 @@
       "logoDark": "logo for dark pages",
       "icon": "icon",
       "font": "font",
-      "theme": "usual theme"
+      "theme": "usual theme",
+      "look": "look",
+      "downloads": "downloads"
     }
   },
   "brand": {
@@ -6094,6 +6119,148 @@
       "ofDashboard": "Theme of the dashboard",
       "usual": "Usual theme",
       "none": "Only the color of the brand"
+    }
+  },
+  "customers": {
+    "nav": "Customers",
+    "title": "Customers",
+    "subtitle": "The dashboards and connections of each customer, who on your team works for it, and who on its side comes in to see them.",
+    "subtitleTeam": "The customers that you work for.",
+    "new": "New customer",
+    "newHint": "It begins with nothing. Then you choose the team, create the content and invite its people.",
+    "name": "Name",
+    "empty": "No customers yet",
+    "emptyHint": "Each customer has its own content, look and people, and none of them sees anything of another.",
+    "emptyTeam": "You do not work for any customer yet",
+    "failed": "The customers could not be loaded.",
+    "failedOne": "This customer could not be loaded.",
+    "notFound": "This customer does not exist, or you do not work for it.",
+    "search": "Search customers",
+    "showArchived": "Show archived",
+    "nothingFound": "Nothing found.",
+    "archived": "Archived",
+    "archivedOn": "Archived on {{date}}",
+    "archivedHint": "Only administrators open anything of this customer. Its links, embeds and deliveries stopped. Reopening it gives the access back, but you choose which deliveries go on.",
+    "archive": "Archive",
+    "reopen": "Reopen",
+    "of": "Customer: {{name}}",
+    "person": "Person of a customer",
+    "homeHint": "These are your dashboards.",
+    "accessHint": "It is of a customer: its team and its people always have access, and it always stays restricted.",
+    "switchFrom": "Change customer. Open: {{name}}",
+    "switchHint": "Choose which customer to see the dashboards of.",
+    "part": {
+      "team": "{{name}} · team",
+      "people": "{{name}} · people of the customer"
+    },
+    "counts": {
+      "dashboards_one": "{{count}} dashboard",
+      "dashboards_other": "{{count}} dashboards",
+      "dataSources_one": "{{count}} connection",
+      "dataSources_other": "{{count}} connections",
+      "team_one": "{{count}} person on the team",
+      "team_other": "{{count}} people on the team",
+      "people_one": "{{count}} of the customer",
+      "people_other": "{{count}} of the customer",
+      "waiting_one": "{{count}} stopped delivery",
+      "waiting_other": "{{count}} stopped deliveries"
+    },
+    "field": {
+      "label": "Customer",
+      "none": "None",
+      "hint": "Only the team and the people of this customer see it.",
+      "noneHint": "It is of the organization, and not of a customer.",
+      "leaving": "It stops being of the customer. Its people will not see it anymore, and it stays restricted."
+    },
+    "content": {
+      "title": "Content",
+      "hint": "What is in these collections and connections is only of this customer.",
+      "collections": "Collections",
+      "noCollections": "No collections.",
+      "newCollection": "New collection",
+      "dataSources": "Connections",
+      "noDataSources": "No connections.",
+      "newDataSource": "New connection",
+      "shared": "Several customers in one database? Leave the connection without a customer, write a row rule for the people of each one, and only then give them access."
+    },
+    "team": {
+      "title": "Team",
+      "hint": "Who in the organization works for this customer. No other members see anything of it, except administrators.",
+      "choose": "Choose the team",
+      "empty": "Nobody on the team. For now, only administrators see this customer.",
+      "dialog": "Team of {{name}}",
+      "dialogHint": "Editors may change the content of this customer. Viewers only see it.",
+      "search": "Search by name or email",
+      "failed": "The members could not be loaded."
+    },
+    "people": {
+      "title": "People of the customer",
+      "hint": "They come in with their own account and only see the dashboards of this customer. They edit nothing and do not see the name of other customers.",
+      "empty": "Nobody of the customer comes in yet.",
+      "email": "Email of who to invite",
+      "invite": "Invite",
+      "invited": "Invitations waiting for an answer",
+      "resendTo": "Send the invitation to {{email}} again",
+      "revokeTo": "Cancel the invitation to {{email}}",
+      "remove": "Remove",
+      "removeNamed": "Remove {{name}}"
+    },
+    "look": {
+      "title": "Look of the customer",
+      "hint": "Its people see it, and so do the links, the PDF and the emails of its dashboards. What is empty uses the brand of the organization."
+    },
+    "downloads": "Its people may download",
+    "downloadsHint": "Lets them take the results out in files. When it is off, they only see them on the screen.",
+    "paused": {
+      "title": "Deliveries that stopped when it was archived",
+      "hint": "None of them went on by itself. Choose the ones to go on; the others stay off.",
+      "alert": "alert",
+      "subscription": "subscription",
+      "resume_one": "Turn {{count}} delivery on",
+      "resume_other": "Turn {{count}} deliveries on",
+      "forget": "Leave all of them off"
+    },
+    "shared": {
+      "title": "The people of the customer will see every row",
+      "hint": "This connection is not only of this customer, and no rule limits what its people read. If it has data of other customers, they may see it.",
+      "all": "Every table of {{source}}",
+      "tables": "{{source}}: {{tables}}",
+      "back": "Go back without opening",
+      "confirm": "Open anyway"
+    },
+    "ask": {
+      "archive": "Archive {{name}}?",
+      "archiveHint": "The people and the team of this customer lose access right away, and its links, embeds and deliveries stop. Nothing is deleted, and you can reopen it.",
+      "remove": "Delete {{name}}?",
+      "removeHint": "The customer and its look go away, and its people stop coming in. This cannot be undone."
+    },
+    "done": {
+      "archive": "Customer archived.",
+      "reopen": "Customer reopened.",
+      "remove": "Customer deleted.",
+      "resume": "Deliveries turned on.",
+      "forget": "The deliveries stay off.",
+      "team": "Team saved.",
+      "look": "Customer saved.",
+      "invite": "Invitation sent to {{email}}.",
+      "added": "{{email}} already comes in for another customer, and now sees this one too.",
+      "removePerson": "{{name}} does not see this customer anymore."
+    },
+    "refused": {
+      "name": "A customer or a group already has this name.",
+      "email": {
+        "staff": "This email is of somebody in the organization. Put them on the team.",
+        "already_invited": "This email already has an invitation waiting for an answer.",
+        "archived": "The customer is archived. Reopen it before you invite.",
+        "email": "Write a valid email."
+      },
+      "userIds": {
+        "external": "Somebody on this list is of a customer and cannot be on the team."
+      },
+      "chosen": {
+        "archived": "The customer is archived. Reopen it before you turn deliveries on.",
+        "exists": "One of these deliveries does not exist anymore. Reload the page."
+      }
     }
   }
 }

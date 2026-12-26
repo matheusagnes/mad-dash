@@ -174,7 +174,7 @@ function GroupEditor({ group, onClose }: { group?: AccessGroup; onClose: () => v
   const [selected, setSelected] = useState(group?.members.map((member) => member.ulid) ?? []);
   const [search, setSearch] = useState('');
   const candidates = [
-    ...(members.data ?? []),
+    ...(members.data ?? []).filter((member) => !member.external),
     ...(keys.data ?? []).map((key) => ({
       ulid: key.account,
       name: key.name,
