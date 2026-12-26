@@ -71,6 +71,7 @@ type Conversation struct {
 	OrganizationID int64     `json:"-"`
 	UserID         int64     `json:"-"`
 	Title          string    `json:"-"`
+	Told           bool      `json:"-"` // as the message that began it
 	CreatedAt      time.Time `json:"-"`
 	UpdatedAt      time.Time `json:"-"`
 
@@ -97,8 +98,10 @@ type ConversationMessage struct {
 	Meta           string  `json:"-"`
 	ApprovalState  *string `json:"-"` // the calls that wait for the person
 	// Rating is what the person thought of an answer, and Remark why.
-	Rating    *Rating   `json:"-"`
-	Remark    *string   `json:"-"`
+	Rating *Rating `json:"-"`
+	Remark *string `json:"-"`
+	// Told is whether the person was reading, as this began, that administrators may read it.
+	Told      bool      `json:"-"`
 	CreatedAt time.Time `json:"-"`
 	UpdatedAt time.Time `json:"-"`
 }

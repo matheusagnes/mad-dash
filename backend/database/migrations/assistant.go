@@ -69,6 +69,7 @@ func assistantTables(ctx context.Context) error {
 			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
 			table.ForeignID("user_id").Constrained().CascadeOnDelete()
 			table.String("title")
+			table.Boolean("told").Default(false)
 			table.Timestamps()
 
 			table.Index("user_id", "updated_at")
@@ -86,6 +87,7 @@ func assistantTables(ctx context.Context) error {
 			table.Text("approval_state").Nullable()
 			table.String("rating").Length(8).Nullable()
 			table.String("remark").Length(1000).Nullable()
+			table.Boolean("told").Default(false)
 			table.Timestamps()
 		}},
 		table{"mcp_access_tokens", func(table *schema.Blueprint) {

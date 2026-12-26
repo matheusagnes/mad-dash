@@ -49,6 +49,8 @@ type Turn struct {
 	// Reserved is the question as it was counted.
 	Reserved *aikeys.Reservation
 	Page     *Page
+	// Told is whether the person was reading that administrators may read what comes of it.
+	Told bool
 	// Opening is the message that began the conversation, or empty for one that goes on.
 	Opening string
 	// Decided is nil when the person wrote something.
@@ -374,7 +376,7 @@ func (t *Turn) store(answer llm.Answer) error {
 		}
 	}
 	t.message = &models.ConversationMessage{
-		ID: t.first, Role: string(llm.Assistant), Content: answer.Text, ToolCalls: string(calls), Usage: string(usage), Meta: string(meta),
+		ID: t.first, Role: string(llm.Assistant), Content: answer.Text, ToolCalls: string(calls), Usage: string(usage), Meta: string(meta), Told: t.Told,
 	}
 	t.first, t.held = "", nil
 	t.text.Reset()

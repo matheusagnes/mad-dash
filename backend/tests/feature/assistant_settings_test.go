@@ -1,6 +1,7 @@
 package feature_test
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -207,24 +208,46 @@ func TestConversationsAreOnlyReadAfterPeopleWereTold(t *testing.T) {
 	refused(t, admin.Get(reviewed+"/"+conversation), http.StatusForbidden, "auth.forbidden")
 
 	client.Travel(time.Hour)
+	// Nobody was told a moment ago either, in the second when it changes, and to say so opens nothing.
+	model.will(saying("Just before."))
+	heard(t, editor.PostJSON(chat, map[string]any{"message": "another secret", "told": true}))
 	admin.PutJSON(assistantSettings, map[string]any{"readable": true}).AssertOK()
 	stranger.PutJSON(assistantSettings, map[string]any{"readable": true}).AssertOK()
 	contains(t, editor.Get("/api/v1/ai/assistant").AssertOK().Body, `"readable":true`)
 	contains(t, admin.Get(reviewed).AssertOK().Body, `"data":[]`)
 
+	// A page that was open since before still says that nobody reads it.
+	client.Travel(time.Minute)
+	model.will(saying("Not told."))
+	_, open := heard(t, says(client, bia, "a third secret"))
+	model.will(saying("Not told either."))
+	heard(t, editor.PostJSON(chat, map[string]any{"message": "a fourth secret", "conversationId": conversation}))
+	contains(t, admin.Get(reviewed).AssertOK().Body, `"data":[]`)
+	refused(t, admin.Get(reviewed+"/"+open), http.StatusNotFound, "ai.conversation_not_found")
+
+	// And one that says it from the second message on has no title.
+	model.will(saying("Of course."))
+	heard(t, editor.PostJSON(chat, map[string]any{"message": "a public one", "conversationId": open, "told": true}))
+	late := admin.Get(reviewed + "/" + open).AssertOK().Body
+	contains(t, late, "a public one")
+	contains(t, late, `"title":""`)
+	for _, hidden := range []string{"a third secret", "Not told."} {
+		lacks(t, late, hidden)
+	}
+
 	client.Travel(time.Minute)
 	model.will(calling(using{"c1", "list_dashboards", map[string]any{}}), saying("<img src=x onerror=alert(1)>"))
-	frames, _ := heard(t, editor.PostJSON(chat, map[string]any{"message": "and now?", "conversationId": conversation}))
+	frames, _ := heard(t, editor.PostJSON(chat, map[string]any{"message": "and now?", "conversationId": conversation, "told": true}))
 	list := admin.Get(reviewed).AssertOK().Body
 	contains(t, list, conversation)
 	contains(t, list, `"title":""`)
 	one := admin.Get(reviewed + "/" + conversation).AssertOK().Body
 	contains(t, one, "and now?")
 	contains(t, one, `"tools":["list_dashboards"]`)
-	for _, hidden := range []string{"my secret question", "Before.", `"toolResults"`} {
+	for _, hidden := range []string{"my secret question", "Before.", "a fourth secret", "Not told either.", `"toolResults"`} {
 		lacks(t, one+list, hidden)
 	}
-	if got := lines(t, client, ana, "action=conversation_read"); len(got) != 1 || got[0].Details["conversation"] != conversation {
+	if got := lines(t, client, ana, "action=conversation_read"); len(got) != 2 || !strings.Contains(fmt.Sprint(got[0].Details, got[1].Details), conversation) {
 		t.Errorf("the trail has %+v", got)
 	}
 

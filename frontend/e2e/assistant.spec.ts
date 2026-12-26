@@ -48,6 +48,8 @@ test.beforeAll(async ({ request }) => {
 });
 
 test.beforeEach(async ({ page, request }) => {
+  // Another try begins as the first one did.
+  await call(request, 'PUT', '/ai/settings', { readable: false });
   // A draft with nothing new would not make another version.
   await call(request, 'PATCH', `/dashboards/${board}`, { description: `Changed ${Date.now()}` });
   await page.addInitScript((value: string) => {
@@ -114,24 +116,25 @@ test('tells who reads the chat before anything is written, and shows only that p
   await expect(notice).toHaveText(/how many questions you ask, and not what you write/);
 
   await call(request, 'PUT', '/ai/settings', { readable: true });
-  try {
-    await page.reload();
-    await expect(notice).toHaveText('Administrators of the organization can read this conversation.');
-    await ask(page, 'And now, which ones?');
-    const chat = page.getByTestId('message-list');
-    await expect(chat.getByText('I looked, and Sales Demo is there.')).toHaveCount(2);
-    await chat.getByRole('button', { name: 'Bad answer' }).last().click();
-    await page.getByLabel('What was wrong? (optional)').fill('There are more.');
-    await page.keyboard.press('Enter');
+  await page.reload();
+  await expect(notice).toHaveText('Administrators of the organization can read this conversation.');
+  await ask(page, 'And now, which ones?');
+  const chat = page.getByTestId('message-list');
+  await expect(chat.getByText('I looked, and Sales Demo is there.')).toHaveCount(2);
+  await chat.getByRole('button', { name: 'Bad answer' }).last().click();
+  await page.getByLabel('What was wrong? (optional)').fill('There are more.');
+  await Promise.all([
+    page.waitForResponse((response) =>
+      Boolean(response.request().postData()?.includes('There are more.')),
+    ),
+    page.keyboard.press('Enter'),
+  ]);
 
-    await page.goto('/settings/assistant');
-    // It began before people were told, so its title is not shown.
-    await page.getByRole('button', { name: /Untitled/ }).first().click();
-    const conversation = page.getByRole('dialog');
-    await expect(conversation.getByText('And now, which ones?')).toBeVisible();
-    await expect(conversation.getByText('Bad answers: There are more.')).toBeVisible();
-    await expect(conversation.getByText('Which dashboards are there?')).toHaveCount(0);
-  } finally {
-    await call(request, 'PUT', '/ai/settings', { readable: false });
-  }
+  await page.goto('/settings/assistant');
+  // It began before people were told, so its title is not shown.
+  await page.getByRole('button', { name: /Untitled/ }).first().click();
+  const conversation = page.getByRole('dialog');
+  await expect(conversation.getByText('And now, which ones?')).toBeVisible();
+  await expect(conversation.getByText('Bad answers: There are more.')).toBeVisible();
+  await expect(conversation.getByText('Which dashboards are there?')).toHaveCount(0);
 });

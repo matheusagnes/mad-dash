@@ -12,6 +12,7 @@ import (
 	"app/engine/failure"
 	"app/engine/llm"
 	"app/input"
+	"app/tenant"
 )
 
 // conversationHeader tells the studio which conversation a first message began.
@@ -35,6 +36,7 @@ func Chat(r *web.Request) *web.Response {
 		input.F("context.widgetUlid", "sometimes|nullable|string|max:26"),
 		input.F("provider", "sometimes|nullable|string", input.In(aikeys.Names(r)...)),
 		input.F("model", "sometimes|nullable|string|max:120"),
+		input.F("told", "sometimes|boolean"),
 	)
 	if err != nil {
 		return web.Fail(err)
@@ -45,7 +47,11 @@ func Chat(r *web.Request) *web.Response {
 	}
 
 	id := data.String("conversationId")
-	turn := &conversations.Turn{Chosen: chosen, Reserved: aikeys.Continue(r, chosen.Surface())}
+	turn := &conversations.Turn{
+		Chosen: chosen, Reserved: aikeys.Continue(r, chosen.Surface()),
+		// A page that was open may still say that nobody reads it.
+		Told: data.Bool("told") && tenant.Organization(r).Assistant().ReadableSince != nil,
+	}
 	var decisions map[string]conversations.Decision
 	if data.Has("decisions") {
 		decisions = decisionsOf(data)
@@ -98,11 +104,11 @@ func prepare(r *web.Request, turn *conversations.Turn, data input.Data, decision
 		turn.Decided, err = conversations.Decide(r, turn.Conversation, decisions)
 	case turn.Conversation == nil:
 		turn.Opening = message
-		if turn.Conversation, err = conversations.Start(r, message); err == nil {
-			err = conversations.Ask(r, turn.Conversation, message)
+		if turn.Conversation, err = conversations.Start(r, message, turn.Told); err == nil {
+			err = conversations.Ask(r, turn.Conversation, message, turn.Told)
 		}
 	default:
-		err = conversations.Ask(r, turn.Conversation, message)
+		err = conversations.Ask(r, turn.Conversation, message, turn.Told)
 	}
 	if err != nil {
 		return err

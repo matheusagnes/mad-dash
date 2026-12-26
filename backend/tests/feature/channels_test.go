@@ -856,7 +856,7 @@ func (m *market) assistant(t *testing.T) {
 			using{"c5", "run_sql", map[string]any{"dataSourceUlid": m.source.ULID, "sql": "SELECT * FROM customers"}},
 			using{"c6", "probe_dataset_sql", map[string]any{"dataSourceUlid": m.source.ULID, "sql": "SELECT * FROM customers"}},
 		), saying("There."))
-		answer := m.client.WithToken(person.Token).PostJSON(chat, map[string]any{"message": "What do we have?"})
+		answer := m.client.WithToken(person.Token).PostJSON(chat, map[string]any{"message": "What do we have?", "told": true})
 		_, conversation := heard(t, answer)
 		m.check(t, "the stream of the chat", person, answer.Body)
 		m.check(t, "the chat again", person, m.client.WithToken(person.Token).Get("/api/v1/ai/conversations/"+conversation).AssertOK().Body)

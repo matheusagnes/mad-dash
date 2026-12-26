@@ -308,6 +308,8 @@ export interface ChatRequest {
   conversationId?: string | null;
   context?: ChatContext;
   model?: string | null;
+  /** The person was reading that administrators may read what they write. */
+  told?: boolean;
 }
 
 export interface ChatStreamOptions {

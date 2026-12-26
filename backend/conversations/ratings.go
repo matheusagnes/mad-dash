@@ -16,9 +16,21 @@ import (
 	"app/tenant"
 )
 
-// Since are the messages from a moment on, the newest ones when there are too many.
+// ReadableSince are the conversations with something that administrators may read, from a moment
+// on: what was written by somebody who had been told. The rating is of an answer there, or empty.
+func ReadableSince(ctx context.Context, moment time.Time, rating models.Rating) *model.Builder[models.Conversation] {
+	written := db.Table("agent_conversation_messages").WhereColumn("agent_conversation_messages.conversation_id", "=", "agent_conversations.id").
+		WhereEq("agent_conversation_messages.told", true).Where("agent_conversation_messages.created_at", ">=", moment)
+	if rating != "" {
+		written = written.WhereEq("agent_conversation_messages.rating", string(rating))
+	}
+
+	return tenant.Query[models.Conversation](ctx).WhereExists(written)
+}
+
+// Since are the messages that administrators may read, the newest ones when there are too many.
 func Since(ctx context.Context, conversation *models.Conversation, moment time.Time) ([]models.ConversationMessage, error) {
-	found, err := messages(conversation).Where("created_at", ">=", moment).OrderByDesc("id").Limit(maxMessages).Get(ctx)
+	found, err := messages(conversation).WhereEq("told", true).Where("created_at", ">=", moment).OrderByDesc("id").Limit(maxMessages).Get(ctx)
 	slices.Reverse(found)
 
 	return found, err

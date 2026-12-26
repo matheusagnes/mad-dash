@@ -21,6 +21,7 @@ import {
   CONVERSATION_HEADER,
   assistantApi,
   openChatStream,
+  type AssistantInfo,
   type ChatContext,
   type ChatDecisions,
   type ChatRequest,
@@ -31,6 +32,7 @@ import { syncDashboardEditor, syncOpenDashboardEditor } from './editor-sync';
 import { approvalsFromConversation, lastUserMessageOf, messagesFromConversation } from './history';
 import { applyToolInvalidations, isDeletingTool, resourcesOf } from './invalidation';
 import type { AssistantEvent } from './protocol';
+import { assistantKeys } from './queries';
 
 export type MessageRole = 'user' | 'assistant';
 
@@ -318,11 +320,14 @@ export const useChatStore = create<ChatState>()((set, get) => {
           conversationId: conversationId ?? undefined,
           context: context ?? undefined,
           model: model ?? undefined,
+          told: queryClient?.getQueryData<AssistantInfo>(assistantKeys.info())?.readable === true,
         },
         {
           signal: controller.signal,
           onResponse: (response) => {
             if (sessionRevision() !== revision) return;
+            // Who reads may have changed since the page was opened.
+            void queryClient?.invalidateQueries({ queryKey: assistantKeys.info() });
             // Preferred handshake: the backend stamps the conversation on the
             // response so a brand-new chat keeps its thread on the next turn.
             const id = response.headers.get(CONVERSATION_HEADER);
