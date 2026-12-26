@@ -90,7 +90,7 @@ func askDue(ctx context.Context, table *models.LakeTable, now time.Time) error {
 		}
 		// Whoever changes it first is who asks.
 		count, err := tenant.Query[models.LakeTable](ctx).WhereEq("id", table.ID).WhereEq("next_at", table.NextAt).Update(ctx, db.Values{"next_at": following})
-		if err != nil || count == 0 {
+		if err != nil || count == 0 || table.Kept != nil {
 			return err
 		}
 		awake, err := customers.Awake(ctx, tenant.Query[models.DataSource](ctx).WhereEq("id", table.DataSourceID)).Exists(ctx)

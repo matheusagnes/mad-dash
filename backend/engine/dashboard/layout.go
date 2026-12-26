@@ -56,7 +56,11 @@ const (
 	// LiveNote shows quotes or the weather, which come from who publishes them.
 	LiveNote = "live"
 
+	// CodeNote is drawn by its own HTML, with scripts, in a frame.
+	CodeNote = "html"
+
 	maxLimits = 20
+	maxAsked  = 20
 )
 
 // Layout is where the cards of a dashboard go. No tabs means a single one, without a bar.
@@ -145,7 +149,7 @@ type Note struct {
 	Kind    string `json:"kind"` // always text
 	ID      string `json:"id"`
 	Text    string `json:"text"`
-	Variant string `json:"variant"`        // text, heading, callout, link, image, page, action, records, sheet, live
+	Variant string `json:"variant"`        // text, heading, callout, link, image, page, action, records, sheet, live, html
 	Tone    string `json:"tone,omitzero"`  // of a callout: info, pos, warn, neg
 	Heading string `json:"title,omitzero"` // of a callout, a link, an action, records, a sheet or a live card
 	// Picture is the ULID of an attachment. The text says what is in it to who cannot see it.
@@ -160,8 +164,12 @@ type Note struct {
 	Write string `json:"write,omitzero"`
 	// Limits are columns that have the value of a filter, by the key of the filter.
 	Limits map[string]string `json:"limits,omitzero"`
-	// Closed is for a link to a dashboard that the reader cannot open, and for what they may not
-	// write. It is never stored.
+	// HTML is the code of a CodeNote, and Cards the widgets of the same dashboard whose answers it may
+	// ask for, by the names that it calls them.
+	HTML  string            `json:"html,omitzero"`
+	Cards map[string]string `json:"cards,omitzero"`
+	// Closed is for a link to a dashboard that the reader cannot open, for what they may not write,
+	// and for code that nobody allowed. It is never stored.
 	Closed bool `json:"closed,omitzero"`
 	// Sheet is what somebody wrote. Whoever only looks has the Block, which is never stored.
 	Sheet *cells.Sheet `json:"sheet,omitzero"`
@@ -256,7 +264,7 @@ func (i Item) own() Item {
 		i.Card = &card
 	} else if i.Note != nil {
 		note := *i.Note
-		note.Spots = slices.Clone(note.Spots)
+		note.Spots, note.Cards = slices.Clone(note.Spots), maps.Clone(note.Cards)
 		i.Note = &note
 	}
 
@@ -302,6 +310,13 @@ func (l *Layout) Showing(others map[string]string) Layout {
 	changed := l.Own()
 	for _, source := range changed.Sources() {
 		source.Widget = cmp.Or(others[source.Widget], source.Widget)
+	}
+	for _, item := range changed.Items {
+		if item.Note != nil {
+			for name, card := range item.Cards {
+				item.Cards[name] = cmp.Or(others[card], card)
+			}
+		}
 	}
 	changed.Figures = slices.Clone(l.Figures)
 	for i, figure := range changed.Figures {
@@ -533,6 +548,12 @@ func ParseLayout(value any) (Layout, error) {
 	if len(layout.Cards()) > MaxItems {
 		return layout, tooMany("cards", "layout.items", MaxItems)
 	}
+	placed := layout.Cards()
+	for _, item := range layout.Items {
+		if item.Note != nil {
+			maps.DeleteFunc(item.Cards, func(_, card string) bool { return !slices.Contains(placed, card) })
+		}
+	}
 	layout.settle()
 
 	if layout.Scenarios, err = parseScenarios(object); err != nil {
@@ -749,7 +770,7 @@ func parseNote(object *ordered.Map, longest int) (*Note, error) {
 		Kind:    "text",
 		ID:      get[string](object, "id"),
 		Text:    cut(get[string](object, "text"), longest),
-		Variant: oneOf(get[string](object, "variant"), "text", "heading", "callout", LinkNote, PictureNote, PageNote, ActionNote, RecordsNote, SheetNote, LiveNote),
+		Variant: oneOf(get[string](object, "variant"), "text", "heading", "callout", LinkNote, PictureNote, PageNote, ActionNote, RecordsNote, SheetNote, LiveNote, CodeNote),
 	}
 	switch note.Variant {
 	case "":
@@ -799,6 +820,22 @@ func parseNote(object *ordered.Map, longest int) (*Note, error) {
 			return nil, failure.New(failure.Invalid,
 				"A link needs a title, and either a dashboard or an address that begins with https://.", failure.Details("field", "layout.items.url"))
 		}
+	case CodeNote:
+		note.Heading = cut(strings.TrimSpace(get[string](object, "title")), maxLabel)
+		if note.HTML = get[string](object, "html"); len(note.HTML) > widget.MaxHTML {
+			return nil, failure.New(failure.Invalid, fmt.Sprintf("The code of a card has at most %d bytes.", widget.MaxHTML), failure.Details("field", "layout.items.html"))
+		}
+		cards, _ := object.Get("cards")
+		for name, card := range ordered.Entries(cards) {
+			card, _ := card.(string)
+			if card = strings.ToLower(card); len(note.Cards) == maxAsked || !clientID.MatchString(name) || !ulid.MatchString(card) {
+				return nil, failure.New(failure.Invalid, "Each name is of one card.", failure.Details("field", "layout.items.cards"))
+			}
+			if note.Cards == nil {
+				note.Cards = map[string]string{}
+			}
+			note.Cards[name] = card
+		}
 	case ActionNote, RecordsNote:
 		note.Heading = cut(strings.TrimSpace(get[string](object, "title")), maxLabel)
 		if note.Write = strings.ToLower(get[string](object, "write")); !ulid.MatchString(note.Write) {
@@ -818,6 +855,28 @@ func parseNote(object *ordered.Map, longest int) (*Note, error) {
 	}
 
 	return note, nil
+}
+
+// Codes are what its notes run.
+func (l *Layout) Codes() []string {
+	var codes []string
+	for _, item := range l.Items {
+		if item.Note != nil && item.HTML != "" {
+			codes = append(codes, item.HTML)
+		}
+	}
+
+	return codes
+}
+
+// CloseCodes leaves out the code that does not run, and the widgets that the reader does not get.
+func (l *Layout) CloseCodes(runs func(code string) bool) {
+	l.Items = slices.Clone(l.Items)
+	for i := range l.Items {
+		if note := l.Items[i].Note; note != nil && note.HTML != "" && !runs(note.HTML) {
+			l.Items[i].Note = &Note{Kind: note.Kind, ID: note.ID, Variant: note.Variant, Closed: true}
+		}
+	}
 }
 
 // Writes are the tables and procedures that its notes write in.

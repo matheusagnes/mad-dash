@@ -358,6 +358,42 @@ func TestACardWritesOnlyWhereItSays(t *testing.T) {
 	}
 }
 
+func TestACardOfCodeOnlyNamesCardsOfItsDashboard(t *testing.T) {
+	parse := func(note string) (dashboard.Layout, error) {
+		return dashboard.ParseLayout(decode(t, `{"tabs":[],"items":[{"widget":"`+first+`","x":0,"y":0,"w":4,"h":4},
+			{"kind":"text","id":"w","x":0,"y":4,"w":4,"h":4,`+note+`}]}`))
+	}
+	for name, wrong := range map[string]string{
+		"too long":   `"variant":"html","html":"` + strings.Repeat("x", 100_001) + `"`,
+		"a bad name": `"variant":"html","html":"x","cards":{"a b":"` + first + `"}`,
+		"no card":    `"variant":"html","html":"x","cards":{"a":"sales"}`,
+	} {
+		if _, err := parse(wrong); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+	if layout, err := parse(`"variant":"text","text":"x","html":"<b>"`); err != nil || layout.Codes() != nil {
+		t.Errorf("a text has the code %v: %v", layout.Codes(), err)
+	}
+
+	layout, err := parse(`"variant":"html","title":"Mine","html":"<b>","cards":{"a":"` + first + `","b":"` + second + `"}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cards := layout.Items[1].Cards; len(cards) != 1 || cards["a"] != first {
+		t.Fatalf("got %v", cards)
+	}
+	copied := layout.Showing(map[string]string{first: second})
+	if copied.Items[1].Cards["a"] != second || layout.Items[1].Cards["a"] != first {
+		t.Errorf("the copy reads %v, and the first one %v", copied.Items[1].Cards, layout.Items[1].Cards)
+	}
+	closed := layout
+	closed.CloseCodes(func(string) bool { return false })
+	if note := closed.Items[1].Note; !note.Closed || note.HTML != "" || note.Cards != nil || layout.Items[1].HTML == "" {
+		t.Errorf("got %+v", note)
+	}
+}
+
 func TestADocumentIsOneColumnInItsOwnOrder(t *testing.T) {
 	layout, err := parseLayout(t, `{"form":"document","tabs":[{"id":"a","title":"A"}],"items":[
 		{"kind":"text","id":"t1","text":"`+strings.Repeat("é", 5000)+`","x":3,"y":9,"w":2,"h":2,"tabId":"a"},

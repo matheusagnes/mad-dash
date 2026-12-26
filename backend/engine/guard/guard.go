@@ -53,11 +53,11 @@ var statements = set("copy merge lock call pragma do handler shutdown exec execu
 var functions = set(`sleep benchmark get_lock load_file sys_exec sys_eval
 	master_pos_wait source_pos_wait wait_for_executed_gtid_set
 	nextval setval set_config lowrite loread ts_stat ts_rewrite connectby
-	query_to_xml query_to_xmlschema query_to_xml_and_xmlschema
+	query_to_xml query_to_xmlschema query_to_xml_and_xmlschema xpath_table
 	load_extension readfile writefile fts3_tokenizer
 	external_query`)
 
-var functionFamilies = []string{"dblink", "lo_", "crosstab", "system$"}
+var functionFamilies = []string{"dblink", "lo_", "crosstab", "pgr_", "system$"}
 
 // In PostgreSQL pg_ is the prefix of what administers the server. These only describe.
 var (

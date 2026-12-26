@@ -17,6 +17,14 @@ const EVENTS = {
   'dashboard.link_closed': 'A public link was closed',
   'member.added': 'A person joined',
   'member.removed': 'A person left',
+  'account.connected': 'An account of another service was connected',
+  'post.created': 'A post was made',
+  'post.changed': 'A post was changed',
+  'post.approved': 'A post was approved',
+  'post.scheduled': 'A person confirmed that a post goes out',
+  'post.published': 'A post was published',
+  'post.failed': 'A post did not go out, or nobody knows',
+  'post.deleted': 'A post was deleted',
 };
 
 const sample = {

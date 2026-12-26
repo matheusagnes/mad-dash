@@ -270,6 +270,8 @@ func kindOf(ctx context.Context, err error) (int, string) {
 		return http.StatusUnprocessableEntity, "changed"
 	case isLost(err):
 		return http.StatusUnprocessableEntity, "lost"
+	case errors.Is(err, ErrGone):
+		return http.StatusUnprocessableEntity, "gone"
 	case errors.Is(err, ErrLeft):
 		return http.StatusInternalServerError, "left"
 	case errors.Is(err, ErrBusy):

@@ -32,7 +32,9 @@ func init() {
 	})
 	sqlite.MustRegisterDeterministicScalarFunction("hash", -1, func(_ *sqlite.FunctionContext, args []driver.Value) (driver.Value, error) {
 		sum := fnv.New32a()
-		fmt.Fprint(sum, args...)
+		for _, arg := range args {
+			fmt.Fprint(sum, arg, " ")
+		}
 
 		return int64(sum.Sum32()), nil
 	})

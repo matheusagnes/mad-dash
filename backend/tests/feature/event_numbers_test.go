@@ -42,6 +42,7 @@ func TestAnEventKeepsTheNumberOfThatMoment(t *testing.T) {
 	contains(t, list(w.ana), `"number":{"label":"Revenue","value":5,`)
 	w.exec("INSERT INTO orders (region, total) VALUES ('north', 100)")
 	contains(t, list(w.ana), `"value":5,`)
+	w.client.Travel(2 * time.Minute) // the card keeps its answer for one
 
 	// The number is of the card, with the filters of the dashboard, and never one that was typed.
 	board := strings.TrimPrefix(w.board, dashboards+"/")
@@ -180,7 +181,6 @@ func TestAGoalSaysInATimelineHowItEnded(t *testing.T) {
 	contains(t, mark(), `"title":"Goal missed: Team goal (`)
 }
 
-// firstOf makes the answer of a list look like the one of its first item.
 // firstOf gives the first one of a list as an answer of its own.
 func firstOf(t *testing.T, body string) string {
 	t.Helper()

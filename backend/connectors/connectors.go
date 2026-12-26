@@ -329,7 +329,27 @@ func works(ctx context.Context, connection *models.ConnectorConnection) error {
 		return nil
 	}
 
-	return model.Update(ctx, connection, db.Values{"status": models.ConnectionActive, "error": nil, "error_reason": nil})
+	return store(ctx, connection, db.Values{"status": models.ConnectionActive, "error": nil, "error_reason": nil})
+}
+
+// store changes a connection. When it works again, what stopped with it is read now: the next time of
+// its schedule may be a day away.
+func store(ctx context.Context, connection *models.ConnectorConnection, values db.Values) error {
+	stopped := connection.Status == models.ConnectionReconnect
+	if err := model.Update(ctx, connection, values); err != nil || !stopped || values["status"] != models.ConnectionActive {
+		return err
+	}
+	accounts, err := tenant.Query[models.ConnectorAccount](ctx).WhereEq("connector_connection_id", connection.ID).WhereEq("enabled", true).Get(ctx)
+	if err != nil {
+		return err
+	}
+	for i := range accounts {
+		if _, err := AskAll(ctx, &accounts[i]); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 func nullable(text string) *string {

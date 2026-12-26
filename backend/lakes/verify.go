@@ -63,6 +63,10 @@ func answers(ctx context.Context, engine *lake.Client) error {
 }
 
 func count(ctx context.Context, table *models.LakeTable) (int64, error) {
+	return countWhere(ctx, table, "")
+}
+
+func countWhere(ctx context.Context, table *models.LakeTable, where string, args ...any) (int64, error) {
 	home, err := Home(ctx)
 	if err != nil {
 		return 0, err
@@ -72,11 +76,11 @@ func count(ctx context.Context, table *models.LakeTable) (int64, error) {
 	}
 	counted, ok := int64(0), false
 	// The catalog knows how many rows there are. The last column makes the engine open every file.
-	statement := "SELECT count(*) FROM " + quoted(table.Name)
+	counts := "count(*)"
 	if table.Fields != nil && len(table.Fields.V) > 0 {
-		statement = "SELECT count(*), max(length(CAST(" + quoted(table.Fields.V[len(table.Fields.V)-1].Name) + " AS VARCHAR))) FROM " + quoted(table.Name)
+		counts += ", max(length(CAST(" + quoted(table.Fields.V[len(table.Fields.V)-1].Name) + " AS VARCHAR)))"
 	}
-	err = services.From(ctx).Databases.Extract(ctx, home, statement, nil, func(row []any) error {
+	err = services.From(ctx).Databases.Extract(ctx, home, "SELECT "+counts+" FROM "+quoted(table.Name)+where, args, func(row []any) error {
 		counted, ok = row[0].(int64)
 
 		return nil

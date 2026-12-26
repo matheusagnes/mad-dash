@@ -83,6 +83,7 @@ const ptBR = {
     unexpected: 'Algo deu errado e nada foi gravado. Tente de novo.',
     network:
       'Sem resposta do servidor. Pode ter gravado: tente de novo, que a mesma mudança não é feita duas vezes.',
+    empty: 'Preencha pelo menos um campo.',
     invalid: 'Corrija os campos abaixo.',
     changed: 'Outra pessoa mudou uma destas linhas enquanto você editava. Nada foi gravado.',
     gone: 'Uma destas linhas não existe mais. Nada foi gravado.',
@@ -191,6 +192,7 @@ const en: typeof ptBR = {
     unexpected: 'Something went wrong and nothing was saved. Try again.',
     network:
       'No answer from the server. It may have saved: try again, for the same change is never made twice.',
+    empty: 'Fill in at least one field.',
     invalid: 'Correct the fields below.',
     changed: 'Someone else changed one of these rows while you were editing. Nothing was saved.',
     gone: 'One of these rows is no longer there. Nothing was saved.',
@@ -299,6 +301,7 @@ const es: typeof ptBR = {
     unexpected: 'Algo salió mal y no se guardó nada. Inténtalo de nuevo.',
     network:
       'Sin respuesta del servidor. Puede haberse guardado: inténtalo de nuevo, el mismo cambio no se hace dos veces.',
+    empty: 'Completa al menos un campo.',
     invalid: 'Corrige los campos de abajo.',
     changed: 'Otra persona cambió una de estas filas mientras editabas. No se guardó nada.',
     gone: 'Una de estas filas ya no existe. No se guardó nada.',
@@ -408,6 +411,7 @@ const fr: typeof ptBR = {
     unexpected: 'Un problème est survenu et rien n’a été enregistré. Réessayez.',
     network:
       'Pas de réponse du serveur. L’enregistrement a peut-être eu lieu : réessayez, la même modification n’est jamais faite deux fois.',
+    empty: 'Remplissez au moins un champ.',
     invalid: 'Corrigez les champs ci-dessous.',
     changed: 'Quelqu’un d’autre a modifié une de ces lignes entre-temps. Rien n’a été enregistré.',
     gone: 'Une de ces lignes n’existe plus. Rien n’a été enregistré.',
@@ -447,6 +451,7 @@ export function failureText(code: string, details: Record<string, unknown>): str
     case 'http.network':
       return 'error.network';
     case 'validation.failed':
+      if (reason === 'empty') return 'error.empty';
       return details.fields ? 'error.invalid' : 'error.unexpected';
     case 'write.conflict':
       return reason === 'gone' ? 'error.gone' : 'error.changed';

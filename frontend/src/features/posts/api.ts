@@ -271,16 +271,26 @@ export const usePosts = (filters: PostFilters) =>
     placeholderData: (before) => before,
   });
 
-/** While something of it is on its way, it is asked for again. */
-export const isMoving = (post: Pick<Post, 'places'>) =>
-  post.places.some(({ status, asking }) => status === 'publishing' || asking);
+const SOON = 5_000;
+
+/**
+ * When to ask for a post again: soon while something of it is on its way, and at its hour when it is
+ * still to come. Once confirmed without a time it is on its way too, before the queue has begun.
+ */
+export function nextLook({ places, publishAt }: Pick<Post, 'places' | 'publishAt'>) {
+  if (places.some(({ status, asking }) => status === 'publishing' || asking)) return SOON;
+  if (!places.some(({ status }) => status === 'scheduled')) return false;
+  const left = publishAt ? Date.parse(publishAt) - Date.now() : 0;
+  // A browser forgets a wait of weeks, and a clock that is wrong is not worth more than this.
+  return Math.min(Math.max(left, SOON), 60 * 60_000);
+}
 
 export const usePost = (ulid: string | undefined) =>
   useQuery({
     queryKey: [...key, 'one', ulid],
     queryFn: () => api.get<Post>(`${base}/${ulid}`),
     enabled: ulid !== undefined,
-    refetchInterval: ({ state }) => (state.data && isMoving(state.data) ? 5_000 : false),
+    refetchInterval: ({ state }) => (state.data ? nextLook(state.data) : false),
   });
 
 export const useNetworks = () =>

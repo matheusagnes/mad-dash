@@ -78,6 +78,10 @@ type Source struct {
 	Location string // of the dataset in BigQuery, and the region of Athena
 	MaxBytes int64  // what one query may read in BigQuery, which charges for it
 
+	// As is the role that each query of PostgreSQL runs with, or empty for the one of the login, which
+	// has to be a member of it.
+	As string
+
 	Charset   string // in Firebird: one of FirebirdCharsets, and empty to ask the database
 	Schema    string // the one that PostgreSQL, Redshift and Vertica give to the user when empty, PUBLIC in Snowflake, "default" in Trino and Databricks, and the one of the user in Oracle
 	Warehouse string // in Snowflake and Databricks, and the workgroup of Athena

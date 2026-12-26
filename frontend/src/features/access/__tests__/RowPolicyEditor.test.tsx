@@ -13,6 +13,7 @@ const path = '*/api/v1/datasources/source/row-policy';
 const fixture: RowPolicyDocument = {
   source: { ulid: 'source', name: 'Sales database' },
   enabled: false,
+  roleAttribute: null,
   connectionReviewed: false,
   baseline: 'baseline-1',
   rules: [],
