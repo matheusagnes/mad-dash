@@ -635,9 +635,9 @@ func TestLarge(t *testing.T) {
 	bytes, files := size(t, lake.Published())
 	t.Logf("%d MB in %d files", bytes>>20, files)
 
-	// More than each engine has when nobody chose, to know how much they need.
+	// What each engine has when nobody chose.
 	temporary := t.TempDir()
-	p := start(t, lake.Published(), "-disk", "4GB", "-temporary", temporary)
+	p := start(t, lake.Published(), "-disk", "2GiB", "-temporary", temporary)
 	const byMonth = "SELECT state, date_trunc('month', sold_at) AS month, sum(total) FROM sales GROUP BY ALL"
 	for _, statement := range []string{
 		"SELECT count(*) FROM sales",

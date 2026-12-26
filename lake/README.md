@@ -99,9 +99,9 @@ An empty list is `refused`.
 
 `-disk` is how many megabytes all the engines may write in the temporary folder. Each one has the
 same part of it, `disk / (readers + writers)`, so together they cannot go over it. A query that
-needs more gives `memory`. With 256 MB of memory, grouping 50 million rows by a column with
-millions of values writes 1.4 GB, and that is why the default is 12288, which gives 1.5 GB to each
-one of 8. Put the folder on a disk, and not in memory. When it has less free space than that, the
+needs more gives `memory`. Most queries write nothing. The heaviest one of the tests, with
+`count(DISTINCT)` for each of 500,000 customers in 50 million rows, writes 1.6 GB, and that is why
+the default is 16384, which gives 2 GB to each one of 8. Put the folder on a disk, and not in memory. When it has less free space than that, the
 log says so when the program starts, and so does `/healthy`: give it more, or lower `-disk`.
 
 The folder of a lake can be copied to another place or machine, and opens there. Copy it while
