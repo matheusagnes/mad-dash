@@ -353,7 +353,12 @@ func (w *writer) total(p plan, query *Query, wheres []fragment) (fragment, error
 		return raw("max(" + w.quote(totalAlias, fmt.Sprintf("t%d", at[measure])) + ")")
 	}
 
-	return format("cross join {0}", w.aliased(format("({0})", w.selection(rows)), totalAlias)), nil
+	join := "cross join {0}"
+	if w.name == Sybase { // it has none
+		join = "inner join {0} on 1 = 1"
+	}
+
+	return format(join, w.aliased(format("({0})", w.selection(rows)), totalAlias)), nil
 }
 
 // Rows writes the query for the rows behind a model, with one column for each field. A

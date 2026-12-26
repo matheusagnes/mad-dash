@@ -1,3 +1,4 @@
+import type { UseMutationResult, UseQueryResult } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCopy } from '@/lib/clipboard';
@@ -12,15 +13,51 @@ import {
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { Skeleton } from '@/shared/ui/skeleton';
-import { problem, useApps, useForgetApp, useSaveApp } from './api';
+import { type AppState, problem, useApps, useForgetApp, useSaveApp } from './api';
 import { Steps } from './Steps';
 
 /** Where an administrator registers this installation at a service, step by step. */
 export function AppDialog({ app, onClose }: { app: string; onClose: () => void }) {
   const { t } = useTranslation('connectors');
-  const apps = useApps(true);
-  const save = useSaveApp();
-  const forget = useForgetApp();
+  return (
+    <AppForm
+      app={app}
+      name={t(`apps.${app}.name`)}
+      steps={t(`apps.${app}.steps`, { returnObjects: true, defaultValue: [] })}
+      apps={useApps(true)}
+      save={useSaveApp()}
+      forget={useForgetApp()}
+      onClose={onClose}
+    />
+  );
+}
+
+interface Typed {
+  app: string;
+  clientId: string;
+  clientSecret: string;
+  fields: Record<string, string>;
+}
+
+/** The same for the apps that read and for the ones that publish, which are not the same apps. */
+export function AppForm({
+  app,
+  name,
+  steps,
+  apps,
+  save,
+  forget,
+  onClose,
+}: {
+  app: string;
+  name: string;
+  steps: unknown;
+  apps: UseQueryResult<AppState[]>;
+  save: UseMutationResult<AppState, Error, Typed>;
+  forget: UseMutationResult<unknown, Error, string>;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation('connectors');
   const { copied, copy } = useCopy();
   const id = useId();
   const state = apps.data?.find((one) => one.app === app);
@@ -28,14 +65,13 @@ export function AppDialog({ app, onClose }: { app: string; onClose: () => void }
   const [clientSecret, setSecret] = useState('');
   const [fields, setFields] = useState<Record<string, string>>({});
   const clientId = typedId ?? (state?.from === 'organization' ? state.clientId : '');
-  const steps = t(`apps.${app}.steps`, { returnObjects: true, defaultValue: [] });
   const busy = save.isPending || forget.isPending;
 
   return (
     <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>{t('app.title', { app: t(`apps.${app}.name`) })}</DialogTitle>
+          <DialogTitle>{t('app.title', { app: name })}</DialogTitle>
           <DialogDescription className="pr-8">{t('app.hint')}</DialogDescription>
         </DialogHeader>
         {apps.isPending && <Skeleton className="h-40 w-full" />}

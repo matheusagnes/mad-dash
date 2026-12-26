@@ -22,7 +22,8 @@ type Made struct {
 }
 
 type MadeLink struct {
-	Dashboard string  `json:"dashboard"` // its ulid
+	Dashboard string  `json:"dashboard"` // its ulid, or empty for a timeline
+	Timeline  *string `json:"timeline,omitzero"`
 	Name      string  `json:"name"`
 	Widget    *string `json:"widget"` // its ulid, for a link to one card
 	CreatedAt *string `json:"createdAt"`
@@ -43,9 +44,13 @@ func MadeBy(ctx context.Context, user int64) (*Made, error) {
 	if err != nil {
 		return nil, err
 	}
-	ids := make([]int64, len(links))
-	for i, link := range links {
-		ids[i] = link.DashboardID
+	var ids, others []int64
+	for _, link := range links {
+		if link.TimelineID != nil {
+			others = append(others, *link.TimelineID)
+		} else {
+			ids = append(ids, *link.DashboardID)
+		}
 	}
 	boards, err := tenant.Query[models.Dashboard](ctx).WhereIn("id", ids).Get(ctx)
 	if err != nil {
@@ -55,10 +60,24 @@ func MadeBy(ctx context.Context, user int64) (*Made, error) {
 	for i := range boards {
 		byID[boards[i].ID] = &boards[i]
 	}
+	happened, err := tenant.WithTrash[models.Timeline](ctx).WhereIn("id", others).Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	timelines := map[int64]*models.Timeline{}
+	for i := range happened {
+		timelines[happened[i].ID] = &happened[i]
+	}
 	made := &Made{PublicLinks: make([]MadeLink, len(links))}
 	for i, link := range links {
-		board := byID[link.DashboardID]
-		made.PublicLinks[i] = MadeLink{board.ULID, board.Name, link.WidgetULID, api.Time(&link.CreatedAt)}
+		made.PublicLinks[i] = MadeLink{Widget: link.WidgetULID, CreatedAt: api.Time(&link.CreatedAt)}
+		if link.TimelineID != nil {
+			t := timelines[*link.TimelineID]
+			made.PublicLinks[i].Timeline, made.PublicLinks[i].Name = &t.ULID, t.Name
+		} else {
+			board := byID[*link.DashboardID]
+			made.PublicLinks[i].Dashboard, made.PublicLinks[i].Name = board.ULID, board.Name
+		}
 	}
 	count, err := tokensOf(ctx, user).Count(ctx)
 	if err != nil || count == 0 {
@@ -78,11 +97,21 @@ func WithdrawBy(ctx context.Context, user int64) error {
 		return err
 	}
 	for _, link := range links {
-		board, err := tenant.WithTrash[models.Dashboard](ctx).WhereEq("id", link.DashboardID).First(ctx)
-		if err != nil {
-			return err
+		what := shown{card: text(link.WidgetULID)}
+		if link.TimelineID != nil {
+			t, err := tenant.WithTrash[models.Timeline](ctx).WhereEq("id", *link.TimelineID).First(ctx)
+			if err != nil {
+				return err
+			}
+			what.timeline = &t
+		} else {
+			board, err := tenant.WithTrash[models.Dashboard](ctx).WhereEq("id", *link.DashboardID).First(ctx)
+			if err != nil {
+				return err
+			}
+			what.board = &board
 		}
-		if err := record(ctx, models.LinkClosed, &board, text(link.WidgetULID), audit.Details{}); err != nil {
+		if err := what.record(ctx, models.LinkClosed, audit.Details{}); err != nil {
 			return err
 		}
 	}

@@ -12,6 +12,7 @@ import (
 
 	"app/api"
 	"app/boards"
+	"app/doors"
 	enginemodel "app/engine/model"
 	"app/engine/ordered"
 	"app/engine/widget"
@@ -220,7 +221,7 @@ func tables(definition enginemodel.Definition) []string {
 // ones that a token still opens. The draft reaches nobody.
 func (i *inspection) readPublished(ctx context.Context) error {
 	organization := tenant.Organization(ctx).ID
-	tokens, err := db.Table("embed_tokens").WhereEq("organization_id", organization).WhereNull("revoked_at").
+	tokens, err := db.Table("embed_tokens").WhereEq("organization_id", organization).WhereNotNull("dashboard_id").WhereNull("revoked_at").
 		WhereGt("expires_at", date.Now(ctx)).Select("dashboard_id", "dashboard_version_id").
 		Get[struct {
 		DashboardID        int64
@@ -229,11 +230,11 @@ func (i *inspection) readPublished(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	today, err := outside.Day(ctx)
+	today, err := doors.Day(ctx)
 	if err != nil {
 		return err
 	}
-	links, err := db.Table("public_links").WhereEq("organization_id", organization).WhereEq("enabled", true).WhereNull("revoked_at").
+	links, err := db.Table("public_links").WhereEq("organization_id", organization).WhereNotNull("dashboard_id").WhereEq("enabled", true).WhereNull("revoked_at").
 		WhereRaw(outside.Lasting, today).Pluck[int64](ctx, "dashboard_id")
 	if err != nil {
 		return err

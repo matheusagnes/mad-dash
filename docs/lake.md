@@ -324,3 +324,42 @@ folder of the lake in the backup, and its rehearsal counts the rows of every tab
 [Recovery](recovery.md) and, for one container, [Self-hosting](self-hosting.md#one-container).
 
 The limits are in [Configuration](configuration.md#copies-of-whole-tables).
+
+## What it costs
+
+A test copies a sales table with 10 million rows and 20 columns (2,074 MB in PostgreSQL) through the whole
+product: the server, its queue and the engine. These numbers are from 26 December 2026, on a machine of
+GitHub Actions with 4 processors (AMD EPYC 7763) and 15 GB of memory, where PostgreSQL 17 ran too, as it comes. The
+engine was limited to 3 GB. Another machine of the same
+service took up to a third less time.
+
+| Copying | Time | Memory of the engine | Memory of the server | Rows read |
+|---|---|---|---|---|
+| the whole table | 1 min 57 s | 490 MB | 85 MB | 10,000,000 |
+| only the 1% that changed | 17 s | 590 MB | 83 MB | 100,482 |
+
+The table has 306 MB in the lake. While it was copied, the rows on their way took up to another 874 MB, so
+leave a little more than half of the size of a table free for its first copy. The memory of the engine is the most that each of its
+processes had, added up.
+
+| Question, through the API | The lake | PostgreSQL, asked directly |
+|---|---|---|
+| the sum of each month | 276 ms | 4.9 s |
+| a sum with three conditions | 70 ms | 669 ms |
+| the ten products that sold the most | 113 ms | 1.2 s |
+| how many different customers | 95 ms | 3.2 s |
+| a join with a table of 100,000 customers | 138 ms | 2.0 s |
+
+The ones of the lake are the median of five, and the first was at most 16 ms slower. PostgreSQL was asked once, and
+had no index for these questions: with one, it answers some of them faster.
+
+| File, with the rows that it may have | Rows | Time | Size |
+|---|---|---|---|
+| XLSX, 20 columns | 1,000,000 | 24 s | 140 MB |
+| CSV, 20 columns | 1,000,000 | 14 s | 176 MB |
+| PDF, 6 columns | 49,999 | 1 min 57 s | 3 MB |
+
+A file took at most 478 MB of the process that reads the lake, and the PDF another 197 MB of Typst. The limits of the
+rows are `MD_EXPORT_MAX_ROWS` and `MD_PDF_MAX_ROWS`; a PDF keeps one line for the total.
+
+To measure it again, on a branch: `gh workflow run lake.yml --ref BRANCH -f only=volume`.

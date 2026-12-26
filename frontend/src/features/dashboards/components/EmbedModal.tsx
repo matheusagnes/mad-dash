@@ -4,10 +4,12 @@
 // Below, the active token list with one-click revoke (DELETE
 // /embed-tokens/{jti}). The user's session PAT NEVER appears in the snippet —
 // hosts must mint tokens server-side. Mount only while open.
-import { Copy, Download, Loader2, Plus, ShieldOff, Sparkles, Target, X } from 'lucide-react';
+import { Download, Loader2, Plus, Sparkles, Target, X } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ReaderChoice } from '@/features/customers/ReaderChoice';
+import { useWriteTargets } from '@/features/writes/queries';
+import { ApiError } from '@/lib/http';
 import { errorText } from '@/lib/error-text';
 import { HelpHint } from '@/features/help/components/HelpHint';
 import { useMayDownload } from '@/features/downloads/api';
@@ -21,10 +23,10 @@ import {
   DialogTitle,
 } from '@/shared/ui/dialog';
 import { Input } from '@/shared/ui/input';
-import { Label } from '@/shared/ui/label';
 import { toast } from '@/shared/ui/sonner';
 import { Switch } from '@/shared/ui/switch';
-import { embedSnippet } from '../lib/embed-snippet';
+import { embedSnippet, whereEmbedsAre } from '../lib/embed-snippet';
+import { isTextItem, normalizeDoc } from '../lib/layout';
 import {
   useCreateEmbedToken,
   useEmbedTokens,
@@ -32,14 +34,15 @@ import {
   useRevokeEmbedToken,
 } from '../queries';
 import { CardChoice } from './CardChoice';
+import { EmbedTokenList, TokenBadge } from './EmbedTokenList';
+import { SnippetBox } from './SnippetBox';
+import { TokenBasics } from './TokenBasics';
 import {
   type Dashboard,
   EMBED_ABILITIES,
   type EmbedAbility,
   type EmbedTokenPayload,
 } from '../types';
-
-const TTL_OPTIONS = [900, 3600, 86400, 604800] as const;
 
 interface ParamRow {
   key: string;
@@ -68,6 +71,12 @@ export function EmbedModal({ open, onOpenChange, dashboard }: Props) {
   const [wantsDownloads, setDownloads] = useState(true);
   const downloads = wantsDownloads && mayDownload;
   const [goals, setGoals] = useState(false);
+  const [writes, setWrites] = useState<string[]>([]);
+  const targets = useWriteTargets(dashboard.layout !== undefined);
+  // The layout is what is on the screen, and the server looks at what is published.
+  const writable = (targets.data ?? []).filter(({ ulid }) =>
+    normalizeDoc(dashboard.layout).items.some((item) => isTextItem(item) && item.write === ulid),
+  );
   const [can, setCan] = useState<EmbedAbility[]>([]);
   const cards = usePublishedCards(dashboard.ulid, dashboard.publishedVersion ?? null);
   const [card, setCard] = useState<string | null>(null);
@@ -105,17 +114,15 @@ export function EmbedModal({ open, onOpenChange, dashboard }: Props) {
       ...(ai ? { ai: true } : {}),
       downloads,
       ...(goals ? { goals: true } : {}),
+      ...(writes.length > 0 && card === null ? { writes } : {}),
       ...(can.length > 0 ? { can } : {}),
     };
     createMutation.mutate(payload, {
       onSuccess: ({ token, readsOthers: cards }) => {
         setReadsOthers(cards ?? []);
-        const embedOrigin = import.meta.env.VITE_EMBED_ORIGIN ?? window.location.origin;
-        const apiOrigin = import.meta.env.VITE_API_URL || embedOrigin;
         setSnippet(
           embedSnippet({
-            embedOrigin,
-            apiOrigin,
+            ...whereEmbedsAre(),
             dashboard: dashboard.ulid,
             widget: card,
             token,
@@ -123,28 +130,13 @@ export function EmbedModal({ open, onOpenChange, dashboard }: Props) {
         );
       },
       onError: (error) => {
-        toast.error(errorText(error, t('embedModal.error')));
+        const isWriting = error instanceof ApiError && error.details?.writes !== undefined;
+        toast.error(
+          isWriting ? t('embedModal.writesUnavailable') : errorText(error, t('embedModal.error')),
+        );
       },
     });
   };
-
-  const copySnippet = async () => {
-    if (!snippet) return;
-    try {
-      await navigator.clipboard.writeText(snippet);
-      toast.success(t('embedModal.copied'));
-    } catch {
-      toast.error(t('embedModal.copyFailed'));
-    }
-  };
-
-  const fmtDate = (iso: string | null) =>
-    iso
-      ? new Date(iso).toLocaleString(i18n.language, { dateStyle: 'short', timeStyle: 'short' })
-      : '—';
-
-  const inputCls =
-    'h-8 rounded-md border border-input bg-background px-2 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -168,37 +160,7 @@ export function EmbedModal({ open, onOpenChange, dashboard }: Props) {
             />
           )}
 
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1">
-              <Label htmlFor="embed-ttl" className="text-xs">
-                {t('embedModal.ttl')}
-              </Label>
-              <select
-                id="embed-ttl"
-                className={`${inputCls} w-full`}
-                value={ttl}
-                onChange={(e) => setTtl(Number(e.target.value))}
-              >
-                {TTL_OPTIONS.map((seconds) => (
-                  <option key={seconds} value={seconds}>
-                    {t(`embedModal.ttlOptions.${seconds}`)}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="embed-subject" className="text-xs">
-                {t('embedModal.subject')}
-              </Label>
-              <Input
-                id="embed-subject"
-                className="h-8 text-xs"
-                placeholder={t('embedModal.subjectPlaceholder')}
-                value={subject}
-                onChange={(e) => setSubject(e.target.value)}
-              />
-            </div>
-          </div>
+          <TokenBasics ttl={ttl} subject={subject} onTtl={setTtl} onSubject={setSubject} />
 
           {/* locked params */}
           <div className="space-y-1.5">
@@ -302,6 +264,31 @@ export function EmbedModal({ open, onOpenChange, dashboard }: Props) {
             <p className="text-[10px] text-muted-foreground">{t('publicLink.goalsHint')}</p>
           </div>
 
+          {writable.length > 0 && card === null && (
+            <fieldset className="space-y-1.5 rounded-md border p-2.5">
+              <legend className="px-1 text-xs font-medium">{t('embedModal.writes')}</legend>
+              {writable.map(({ ulid, name }) => (
+                <label key={ulid} className="flex items-center gap-1.5 text-xs">
+                  <input
+                    type="checkbox"
+                    checked={writes.includes(ulid)}
+                    onChange={() =>
+                      setWrites((now) =>
+                        now.includes(ulid) ? now.filter((one) => one !== ulid) : [...now, ulid],
+                      )
+                    }
+                  />
+                  {name}
+                </label>
+              ))}
+              <p className="text-[10px] text-muted-foreground">{t('embedModal.writesHint')}</p>
+              {writes.length > 0 && paramRows.every(({ key }) => key.trim() === '') && (
+                <p role="alert" className="text-xs text-destructive">
+                  {t('embedModal.writesEverywhere')}
+                </p>
+              )}
+            </fieldset>
+          )}
           <fieldset className="flex flex-col gap-2 rounded-md border p-2.5">
             <legend className="px-1 text-xs font-medium">{t('embedModal.can.title')}</legend>
             {EMBED_ABILITIES.map((one) => (
@@ -355,94 +342,30 @@ export function EmbedModal({ open, onOpenChange, dashboard }: Props) {
               })}
             </p>
           )}
-          {snippet && (
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <p className="text-xs font-medium">{t('embedModal.snippetTitle')}</p>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-7 text-xs"
-                  onClick={() => void copySnippet()}
-                >
-                  <Copy className="h-3 w-3" />
-                  {t('embedModal.copy')}
-                </Button>
-              </div>
-              <textarea
-                aria-label={t('embedModal.snippetTitle')}
-                readOnly
-                className="h-44 w-full resize-none rounded-md border bg-secondary/30 p-2 font-mono text-[10px] leading-relaxed focus-visible:outline-none"
-                value={snippet}
-              />
-              <p className="text-[10px] text-muted-foreground">{t('embedModal.snippetHint')}</p>
-            </div>
-          )}
+          {snippet && <SnippetBox snippet={snippet} />}
 
-          {/* active tokens */}
-          <div className="space-y-1.5">
-            <p className="text-xs font-medium">{t('embedModal.tokensTitle')}</p>
-            {tokensQuery.isPending && (
-              <p className="text-xs text-muted-foreground">{t('common:loading')}</p>
+          <EmbedTokenList
+            tokens={tokensQuery}
+            revoke={revokeMutation}
+            badges={(token) => (
+              <>
+                {token.widget && (
+                  <TokenBadge>
+                    {cards.find((one) => one.ulid === token.widget)?.name ?? t('cardChoice.gone')}
+                  </TokenBadge>
+                )}
+                {token.ai === true && <TokenBadge>{tAi('embedToken.badge')}</TokenBadge>}
+                {(token.can?.length ?? 0) > 0 && (
+                  <TokenBadge>
+                    {token.can?.map((one) => t(`embedModal.can.${one}`)).join(', ')}
+                  </TokenBadge>
+                )}
+                {token.downloads === false && (
+                  <TokenBadge>{t('embedModal.noDownloads')}</TokenBadge>
+                )}
+              </>
             )}
-            {tokensQuery.data && tokensQuery.data.length === 0 && (
-              <p className="text-xs text-muted-foreground">{t('embedModal.tokensEmpty')}</p>
-            )}
-            {tokensQuery.data && tokensQuery.data.length > 0 && (
-              <ul className="divide-y rounded-md border">
-                {tokensQuery.data.map((token) => (
-                  <li key={token.jti} className="flex items-center gap-2 px-2 py-1.5 text-xs">
-                    <span className="font-mono text-muted-foreground">
-                      {token.jti.slice(0, 10)}…
-                    </span>
-                    {token.subject && <span className="truncate">{token.subject}</span>}
-                    {token.customer && (
-                      <span className="max-w-40 shrink-0 truncate rounded border px-1 text-[10px] text-muted-foreground">
-                        {token.customer.name}
-                      </span>
-                    )}
-                    {token.widget && (
-                      <span className="max-w-40 shrink-0 truncate rounded border px-1 text-[10px] text-muted-foreground">
-                        {cards.find((one) => one.ulid === token.widget)?.name ??
-                          t('cardChoice.gone')}
-                      </span>
-                    )}
-                    {token.ai === true && (
-                      <span className="shrink-0 rounded border px-1 text-[10px] text-muted-foreground">
-                        {tAi('embedToken.badge')}
-                      </span>
-                    )}
-                    {(token.can?.length ?? 0) > 0 && (
-                      <span className="max-w-48 shrink-0 truncate rounded border px-1 text-[10px] text-muted-foreground">
-                        {token.can?.map((one) => t(`embedModal.can.${one}`)).join(', ')}
-                      </span>
-                    )}
-                    {token.downloads === false && (
-                      <span className="shrink-0 rounded border px-1 text-[10px] text-muted-foreground">
-                        {t('embedModal.noDownloads')}
-                      </span>
-                    )}
-                    <span className="ml-auto shrink-0 text-[10px] text-muted-foreground">
-                      {t('embedModal.expires', { date: fmtDate(token.expiresAt) })}
-                    </span>
-                    <button
-                      type="button"
-                      aria-label={t('embedModal.revoke', { jti: token.jti })}
-                      className="grid h-6 w-6 shrink-0 place-items-center rounded text-muted-foreground hover:bg-secondary hover:text-destructive"
-                      disabled={revokeMutation.isPending}
-                      onClick={() =>
-                        revokeMutation.mutate(token.jti, {
-                          onSuccess: () => toast.success(t('embedModal.revoked')),
-                        })
-                      }
-                    >
-                      <ShieldOff className="h-3.5 w-3.5" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
+          />
         </div>
 
         <DialogFooter className="border-t pt-3">

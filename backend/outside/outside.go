@@ -23,6 +23,7 @@ import (
 	"app/rowaccess"
 	"app/semantic"
 	"app/tenant"
+	"app/timelines"
 	"app/usage"
 )
 
@@ -30,9 +31,11 @@ import (
 type Visit struct {
 	usage.Reader
 	Dashboard *models.Dashboard
-	AI        bool // whether they may ask the assistant
-	Downloads bool // whether they may make files of what they see
-	Goals     bool // whether the charts show the goals of the organization
+	Timeline  *models.Timeline // what the visit is to when it is not a dashboard
+	Numbers   bool             // whether the events of the timeline show theirs
+	AI        bool             // whether they may ask the assistant
+	Downloads bool             // whether they may make files of what they see
+	Goals     bool             // whether the charts show the goals of the organization
 	Can       []string
 	ThemeID   *int64 // the one of the token, before the one of the dashboard
 
@@ -43,6 +46,7 @@ type Visit struct {
 	versionID *int64 // nil follows what is published
 	card      string // the only one that it opens, or empty for the whole dashboard
 	allowed   []string
+	writes    []string
 	locked    map[string]any
 	agreed    []int64 // the customers that it had something of
 	told      bool    // somebody knows already that it is closed
@@ -58,7 +62,7 @@ type key struct{}
 // no role in it.
 func Enter(ctx context.Context, organization *models.Organization, visit *Visit) (context.Context, error) {
 	ctx = tenant.WithOrganization(ctx, organization)
-	customer, err := customers.Of(ctx, visit.Dashboard.CollectionID)
+	customer, err := customers.Of(ctx, visit.place())
 	if err != nil {
 		return nil, err
 	}
@@ -67,6 +71,14 @@ func Enter(ctx context.Context, organization *models.Organization, visit *Visit)
 	}
 
 	return context.WithValue(rowaccess.GoingTo(ctx, customer), key{}, visit), nil
+}
+
+func (v *Visit) place() *int64 {
+	if v.Timeline != nil {
+		return timelines.Place(v.Timeline)
+	}
+
+	return v.Dashboard.CollectionID
 }
 
 // Of panics out of the routes for visitors.
@@ -109,7 +121,7 @@ func (v *Visit) Open(ctx context.Context) (*boards.Document, error) {
 	}
 	// What is published now may not have what the token was made to protect.
 	if v.versionID == nil {
-		loose, err := unheld(document, v.locked)
+		loose, err := unheld(document, v.locked, v.Writable())
 		if err != nil {
 			return nil, err
 		}
@@ -122,21 +134,25 @@ func (v *Visit) Open(ctx context.Context) (*boards.Document, error) {
 		}
 	}
 
-	// Whoever has no account cannot open another dashboard.
-	return document, boards.CloseLinks(ctx, nil, &document.Layout)
+	// Whoever has no account cannot open another dashboard, and only writes where the token says.
+	return document, boards.CloseLinks(ctx, nil, &document.Layout, v.Writable()...)
 }
 
 // Customer is whose logo and color the visitor sees.
 func (v *Visit) Customer(ctx context.Context) (*models.Customer, error) {
-	if v.CustomerID != nil {
-		return customers.ByID(ctx, v.CustomerID)
+	return customerFor(ctx, v.CustomerID, v.place())
+}
+
+func customerFor(ctx context.Context, id, place *int64) (*models.Customer, error) {
+	if id != nil {
+		return customers.ByID(ctx, id)
 	}
 
-	return customers.Of(ctx, v.Dashboard.CollectionID)
+	return customers.Of(ctx, place)
 }
 
 // unheld are the names of the locks that hold nothing in a version.
-func unheld(document *boards.Document, locks map[string]any) ([]string, error) {
+func unheld(document *boards.Document, locks map[string]any, writes []string) ([]string, error) {
 	if len(locks) == 0 {
 		return nil, nil
 	}
@@ -146,7 +162,7 @@ func unheld(document *boards.Document, locks map[string]any) ([]string, error) {
 	}
 	var loose []string
 	for _, name := range slices.Sorted(maps.Keys(locks)) {
-		if !document.Holds(name, reached) {
+		if !document.Holds(name, reached) && !limits(document, name, writes) {
 			loose = append(loose, name)
 		}
 	}
@@ -358,12 +374,23 @@ func mustReadAll(ctx context.Context, source *models.DataSource, dataset *models
 
 // find reads the dashboard of a credential, and its organization.
 func find(ctx context.Context, organization any, column string, dashboard any, by string) (*models.Organization, *models.Dashboard, error) {
-	home, err := model.Query[models.Organization]().WhereEq(column, organization).WhereNull("deleted_at").First(ctx)
+	home, err := home(ctx, column, organization)
 	if err != nil {
 		return nil, nil, err
 	}
-	ctx = tenant.WithOrganization(ctx, &home)
-	board, err := tenant.Query[models.Dashboard](ctx).WhereEq(by, dashboard).First(ctx)
+	board, err := boardOf(tenant.WithOrganization(ctx, home), by, dashboard)
 
-	return &home, &board, err
+	return home, board, err
+}
+
+func home(ctx context.Context, column string, value any) (*models.Organization, error) {
+	found, err := model.Query[models.Organization]().WhereEq(column, value).WhereNull("deleted_at").First(ctx)
+
+	return &found, err
+}
+
+func boardOf(ctx context.Context, column string, value any) (*models.Dashboard, error) {
+	found, err := tenant.Query[models.Dashboard](ctx).WhereEq(column, value).First(ctx)
+
+	return &found, err
 }

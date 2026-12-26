@@ -85,6 +85,15 @@ type Look struct {
 	// Cells are the most that its table may have, and Rest how many rows its table has that are
 	// not in the block, or -1 when nobody counted them.
 	Cells, Rest int
+	// Name is the one of the widget, and With are the others that go in the same chart.
+	Name string
+	With []Other
+}
+
+// Other is a widget that is drawn with another one.
+type Other struct {
+	Name  string      `json:"name"`
+	Block block.Block `json:"block"`
 }
 
 // Drawn is a card.
@@ -210,7 +219,7 @@ func (p *Painter) Card(ctx context.Context, b block.Block, look Look) (*Drawn, e
 	err := p.ask(ctx, look.letters(), func(e *engine) goja.Callable { return e.card }, map[string]any{
 		"block": b, "style": look.Style, "width": look.Width, "height": look.Height, "locale": look.Locale, "theme": look.theme(), "formats": look.Formats,
 		"maxPoints": p.limits.Points, "room": map[string]int{"cells": look.Cells, "rest": look.Rest},
-		"outlines": outlines,
+		"outlines": outlines, "name": look.Name, "others": look.With,
 	}, &drawn)
 	if err == nil && drawn.Refused != "" {
 		err = ErrTooLarge

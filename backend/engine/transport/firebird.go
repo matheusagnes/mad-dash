@@ -168,25 +168,35 @@ func (f *firebird) run(ctx context.Context, query string, args []any, rows int, 
 	return server.standard.run(ctx, query, args, rows, to)
 }
 
-var firebirdStatistics = []string{
-	"stddev_samp", "stddev_pop", "var_samp", "var_pop", "corr", "covar_samp", "covar_pop",
+var firebirdNews = []string{
+	"over", "stddev_samp", "stddev_pop", "var_samp", "var_pop", "corr", "covar_samp", "covar_pop",
+}
+
+// calls tells whether a query has one of these words with a parenthesis after it.
+func calls(query, engine string, words ...string) (bool, error) {
+	tokens, err := sqltext.Dialects(engine)[0].Tokens(query)
+	if err != nil {
+		return false, err
+	}
+	for i := range len(tokens) - 1 {
+		if word := tokens[i]; word.Kind == sqltext.Word && tokens[i+1].Is("(") && slices.Contains(words, word.Lower) {
+			return true, nil
+		}
+	}
+
+	return false, nil
 }
 
 // supports refuses what an old server would only call a syntax error.
 func (s *firebirdServer) supports(query string) error {
-	tokens, err := sqltext.Dialects(Firebird)[0].Tokens(query)
-	if err != nil {
-		return err
-	}
-	for i := range len(tokens) - 1 {
-		if word := tokens[i]; word.Kind == sqltext.Word && tokens[i+1].Is("(") && (word.Is("over") || slices.Contains(firebirdStatistics, word.Lower)) {
-			return failure.New(failure.EngineTooOld,
-				"This calculation needs Firebird 3 or later, and the server has version "+s.version+".",
-				failure.Details("engine", Firebird, "version", s.version, "needs", "3.0"))
-		}
+	new, err := calls(query, Firebird, firebirdNews...)
+	if new {
+		return failure.New(failure.EngineTooOld,
+			"This calculation needs Firebird 3 or later, and the server has version "+s.version+".",
+			failure.Details("engine", Firebird, "version", s.version, "needs", "3.0"))
 	}
 
-	return nil
+	return err
 }
 
 func (f *firebird) version(ctx context.Context) (string, error) {

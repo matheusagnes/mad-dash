@@ -1,6 +1,6 @@
 // What a click on a number opens: the menu, the records, the levels and the way back, with a
 // mouse and with the keyboard, for a member and for a visitor of a public link.
-import { expect, test, type APIRequestContext } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { demoToken, injectDemoSession, useEnglishLocale } from './helpers';
 
 const open = 'Explore the numbers of this card';
@@ -19,6 +19,10 @@ async function call<T>(
   expect(response.ok(), `${method} ${path}: ${await response.text()}`).toBe(true);
   return response.status() === 204 ? (undefined as T) : (await response.json()).data;
 }
+
+// The cards load in any order, and each one has its button only after that.
+const opener = (page: Page) =>
+  page.locator(`[data-widget="${cards[0]}"]`).getByRole('button', { name: open });
 
 test.describe.configure({ mode: 'serial' });
 
@@ -76,7 +80,7 @@ test('a member goes from a number to its records and back, only with the keyboar
   await useEnglishLocale(page);
   await injectDemoSession(page, request);
   await page.goto(`/dashboards/${board}`);
-  const button = page.getByRole('button', { name: open }).first();
+  const button = opener(page);
   await button.focus();
   await page.keyboard.press('Enter');
   const menu = page.getByRole('dialog');
@@ -114,7 +118,7 @@ test('a click on a table goes down one level', async ({ page, request }) => {
 test('a visitor finds only what the author let out', async ({ page }) => {
   await useEnglishLocale(page);
   await page.goto(`/p/${link}`);
-  await page.getByRole('button', { name: open }).first().click();
+  await opener(page).click();
   const menu = page.getByRole('dialog');
   await menu.getByRole('button', { name: 'Choose a point…' }).click();
   await menu.getByRole('button', { name: /^BR/ }).click();
@@ -125,7 +129,7 @@ test('a visitor finds only what the author let out', async ({ page }) => {
 
   // At the width of a phone the menu stays inside of the screen.
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole('button', { name: open }).first().click();
+  await opener(page).click();
   const box = (await menu.boundingBox())!;
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(390);

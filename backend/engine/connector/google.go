@@ -12,6 +12,7 @@ import (
 )
 
 const (
+	googleTokens   = "https://oauth2.googleapis.com/token"
 	googleUserinfo = "https://openidconnect.googleapis.com/v1/userinfo"
 	sheetsAPI      = "https://sheets.googleapis.com/v4/spreadsheets/"
 )
@@ -20,7 +21,7 @@ const (
 // permissions of each one.
 func google(scopes ...string) *OAuth {
 	return &OAuth{
-		App: "google", Authorize: "https://accounts.google.com/o/oauth2/v2/auth", Token: "https://oauth2.googleapis.com/token",
+		App: "google", Authorize: "https://accounts.google.com/o/oauth2/v2/auth", Token: googleTokens,
 		Revoke: "https://oauth2.googleapis.com/revoke", Scopes: append([]string{"openid", "email"}, scopes...), PKCE: true, Granular: true,
 		// Without "consent" the second time that somebody connects gives no way to renew.
 		Params: map[string]string{"access_type": "offline", "prompt": "consent select_account"},

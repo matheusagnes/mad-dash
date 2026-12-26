@@ -382,6 +382,12 @@ export const router = createBrowserRouter([
             }),
           },
           {
+            path: '/connections/sent',
+            lazy: async () => ({
+              Component: (await import('@/features/uploads/pages/SentTablesPage')).SentTablesPage,
+            }),
+          },
+          {
             path: '/connections/:ulid',
             lazy: async () => ({
               Component: (await import('@/app/pages/connections')).ConnectionViewPage,
@@ -445,6 +451,73 @@ export const router = createBrowserRouter([
                 lazy: async () => ({
                   Component: (await import('@/features/business-kits/BusinessKitsPage'))
                     .BusinessKitsPage,
+                }),
+              },
+              {
+                path: '/posts',
+                lazy: async () => ({
+                  Component: (await import('@/features/posts/PostsPage')).PostsPage,
+                }),
+              },
+              {
+                path: '/posts/new',
+                lazy: async () => ({
+                  Component: (await import('@/features/posts/PostPage')).PostPage,
+                }),
+              },
+              {
+                path: '/posts/accounts',
+                lazy: async () => ({
+                  Component: (await import('@/features/posts/PostAccountsPage')).PostAccountsPage,
+                }),
+              },
+              {
+                // Written in the app of each organization at the networks, so it cannot change.
+                path: '/posts/callback',
+                lazy: async () => ({
+                  Component: (await import('@/features/posts/PostsCallbackPage')).PostsCallbackPage,
+                }),
+              },
+              {
+                path: '/posts/:ulid',
+                lazy: async () => ({
+                  Component: (await import('@/features/posts/PostPage')).PostPage,
+                }),
+              },
+              {
+                path: '/posts/:ulid/boost/:place',
+                lazy: async () => ({
+                  Component: (await import('@/features/ads/BoostPage')).BoostPage,
+                }),
+              },
+              {
+                path: '/campaigns',
+                lazy: async () => ({
+                  Component: (await import('@/features/ads/AdsPage')).AdsPage,
+                }),
+              },
+              {
+                path: '/campaigns/new',
+                lazy: async () => ({
+                  Component: (await import('@/features/ads/NewAdChangePage')).NewAdChangePage,
+                }),
+              },
+              {
+                path: '/campaigns/accounts',
+                lazy: async () => ({
+                  Component: (await import('@/features/ads/AdAccountsPage')).AdAccountsPage,
+                }),
+              },
+              {
+                path: '/campaigns/:ulid',
+                lazy: async () => ({
+                  Component: (await import('@/features/ads/AdChangePage')).AdChangePage,
+                }),
+              },
+              {
+                path: '/connectors/:ulid/health',
+                lazy: async () => ({
+                  Component: (await import('@/features/connectors/HealthPage')).HealthPage,
                 }),
               },
               {

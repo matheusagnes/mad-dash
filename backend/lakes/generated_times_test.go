@@ -17,6 +17,7 @@ import (
 	"app/engine/lake"
 	"app/mails"
 	"app/models"
+	"app/rowaccess"
 	"app/tenant"
 	"app/transforms"
 )
@@ -161,6 +162,7 @@ func TestATableThatFailsStopsTheOnesMadeOfItAndIsToldOnce(t *testing.T) {
 	emails.AssertQueued(func(m mails.Account, _ mail.QueuedEmail) bool {
 		return strings.Contains(m.Subject, "Sales") && m.Text[1] == "Sales"
 	})
+	s.as(s.ana).PutJSON("/api/v1/organizations/members/"+s.ana.User.ULID+"/operational-monitoring", map[string]any{"enabled": true}).AssertOK()
 	monitored := s.as(s.ana).Get("/api/v1/organizations/current/operational-diagnostics?category=transforms").AssertOK().Body
 	if !strings.Contains(monitored, `"Sales"`) || !strings.Contains(monitored, `"Top"`) || strings.Contains(monitored, `"Free"`) {
 		t.Errorf("the monitoring has %s", monitored)
@@ -233,12 +235,8 @@ func TestAnAdministratorOpensATableForWhatItHasNow(t *testing.T) {
 	s := open(t, nil)
 	s.make(nil)
 	sales := s.generate(map[string]any{"sql": "SELECT count(*) AS n FROM orders"})
-	at, query := made+"/"+sales.ULID, "/api/v1/datasources/"+s.home().ULID+"/query"
-	reads := func(table string) bool {
-		t.Helper()
-
-		return s.as(s.eva).PostJSON(query, map[string]any{"sql": "SELECT * FROM " + table}).Status == http.StatusOK
-	}
+	at := made + "/" + sales.ULID
+	reads := func(table string) bool { return s.reads(s.eva, table) }
 	decide := func(open bool) {
 		t.Helper()
 		s.as(s.ana).PutJSON(at+"/opening", map[string]any{"open": open}).AssertOK()
@@ -283,6 +281,15 @@ func TestAnAdministratorOpensATableForWhatItHasNow(t *testing.T) {
 		t.Fatal("it was opened")
 	}
 	if err := model.Update(s.client.Context(), &s.source, db.Values{"row_security_enabled": true}); err != nil {
+		t.Fatal(err)
+	}
+	// The first rule closes the connections that nobody reviewed, and this is not about that.
+	home := s.home()
+	reviewed, err := rowaccess.Fingerprint(&home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := model.Update(s.client.Context(), &home, db.Values{"row_security_connection_hash": reviewed}); err != nil {
 		t.Fatal(err)
 	}
 	if one := s.generated(sales); reads("sales") || one.Opening == nil || one.Opening.Whole {
@@ -399,7 +406,9 @@ func TestAModelBecomesATable(t *testing.T) {
 	answer := func() string {
 		t.Helper()
 
-		return s.as(s.ana).PostJSON("/api/v1/datasets/"+dataset.ULID+"/preview", map[string]any{"dimensions": []any{map[string]any{"field": "buyer"}}, "metrics": []string{"bought"}}).AssertOK().Body
+		return s.as(s.ana).PostJSON("/api/v1/datasets/"+dataset.ULID+"/preview", map[string]any{"query": map[string]any{
+			"dimensions": []any{map[string]any{"field": "buyer"}}, "metrics": []string{"bought"},
+		}}).AssertOK().Body
 	}
 	before := rowsOf(t, answer())
 	for who, want := range map[string]int{s.eva.Token: http.StatusForbidden, s.bia.Token: http.StatusNotFound} {

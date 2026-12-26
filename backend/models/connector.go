@@ -144,6 +144,8 @@ type ConnectorTable struct {
 	// what it gives and nobody chose.
 	Missing   db.JSON[[]string] `json:"-"`
 	Fresh     db.JSON[[]string] `json:"-"`
+	Version   *string           `json:"-"` // of what was read the last time
+	ToldAt    *time.Time        `json:"-"` // when somebody heard that it is not being read
 	Rows      *int64            `json:"-"`
 	SyncedAt  *time.Time        `json:"-"`
 	LastRunID *int64            `json:"-"`

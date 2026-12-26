@@ -12,6 +12,7 @@ import { setBlockLocale } from '@/shared/blocks/format';
 import { interpolation, textNumbers } from '@/shared/text-numbers';
 import { setEventMarkerStrings } from '@/shared/blocks/annotations';
 import { addFilterTexts } from '@/shared/filters/texts';
+import { addWriteTexts } from '@/shared/writes/texts';
 import { addPeriodTexts } from '@/shared/period/texts';
 import { addPointTexts } from '@/shared/points/texts';
 import { addTableTexts } from '@/shared/table/texts';
@@ -67,6 +68,10 @@ void i18n
       'transforms',
       // The accounts of other services that are read on a schedule.
       'connectors',
+      // What is written for the social networks, and who confirms it.
+      'posts',
+      // Pausing campaigns, turning them on and changing a creative.
+      'ads',
       'models',
       'builder',
       // Ad-hoc exploration ("perguntar sem salvar") — the /explore surface.
@@ -151,6 +156,8 @@ void i18n
       // Scheduled deliveries that carry an AI narrative: the subscription
       // mode selector and its insight options.
       'digest',
+      // Writing in the databases of the customers: who sets it, and the card.
+      'writing',
     ],
     interpolation,
     detection: {
@@ -163,6 +170,7 @@ addPeriodTexts(i18n);
 addTableTexts(i18n);
 addPointTexts(i18n);
 addFilterTexts(i18n);
+addWriteTexts(i18n);
 
 /*
  * Block renderers format numbers through their own module-level locale:

@@ -29,7 +29,7 @@ export interface Customer extends CustomerName {
 }
 
 export interface PausedDelivery extends CustomerName {
-  kind: 'alert' | 'subscription';
+  kind: 'alert' | 'outlet' | 'subscription';
 }
 
 export interface CustomerDetail extends Customer {

@@ -33,7 +33,16 @@ import {
 } from './lib/layout';
 import type { CardStyle } from '@/shared/blocks/card-style';
 import type { TabIcon } from '@/shared/icons/tab-icons';
-import type { AnyLayoutItem, DashboardTab, LayoutDoc, LayoutSource, TextItem } from './types';
+import type { Source } from '@/shared/layout/sources';
+import type {
+  AnyLayoutItem,
+  DashboardTab,
+  LayoutBinding,
+  LayoutDoc,
+  LayoutItem,
+  LayoutSource,
+  TextItem,
+} from './types';
 
 /** One applied drill filter, shown as a removable breadcrumb chip. */
 export interface DrillCrumb {
@@ -55,6 +64,7 @@ interface EditorState {
   draftManualFilters: boolean;
   draftWidth: LayoutDoc['width'];
   draftFilterBar: LayoutDoc['filterBar'];
+  draftScenarios: LayoutDoc['scenarios'];
   /** Whether it is a document, and the questions that its texts have numbers of. */
   draftWords: Pick<LayoutDoc, 'form' | 'figures'>;
   /** The part of a document that new ones go after: null is its beginning, undefined its end. */
@@ -114,27 +124,42 @@ interface EditorState {
   /** Replaces the WHOLE item list (bindings editor, assistant re-seed). */
   applyAllItems: (
     items: AnyLayoutItem[],
-    filters?: Pick<LayoutDoc, 'manualFilters' | 'filterBar' | 'figures'>,
+    filters?: Pick<LayoutDoc, 'manualFilters' | 'filterBar' | 'scenarios' | 'figures'>,
   ) => void;
   addWidget: (widgetUlid: string) => void;
   /** Puts cards at the end of the active tab, one next to the other as they come. */
   addItems: (items: AnyLayoutItem[]) => void;
   setWidth: (width: LayoutDoc['width']) => void;
   removeWidget: (widgetUlid: string) => void;
+  /** The other widgets that are drawn in the same chart. */
+  setCardWidgets: (widgetUlid: string, others: Array<Source<LayoutBinding>>) => void;
   /** Merge a per-placement style patch; a key set to undefined is REMOVED. */
   updateWidgetStyle: (widgetUlid: string, patch: Partial<CardStyle>) => void;
 
   addTextItem: (
     variant: TextItem['variant'],
     text: string,
-    more?: Pick<TextItem, 'tone' | 'title' | 'dashboard' | 'url' | 'sheet' | 'block' | 'live'>,
+    more?: Pick<
+      TextItem,
+      'tone' | 'title' | 'dashboard' | 'url' | 'write' | 'limits' | 'sheet' | 'block' | 'live'
+    >,
   ) => void;
   updateTextItem: (
     id: string,
     patch: Partial<
       Pick<
         TextItem,
-        'text' | 'variant' | 'tone' | 'title' | 'dashboard' | 'url' | 'sheet' | 'block' | 'live'
+        | 'text'
+        | 'variant'
+        | 'tone'
+        | 'title'
+        | 'dashboard'
+        | 'url'
+        | 'write'
+        | 'limits'
+        | 'sheet'
+        | 'block'
+        | 'live'
       >
     >,
   ) => void;
@@ -215,6 +240,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
     ...(get().draftManualFilters ? { manualFilters: true } : {}),
     ...(get().draftWidth ? { width: get().draftWidth } : {}),
     ...(get().draftFilterBar ? { filterBar: get().draftFilterBar } : {}),
+    ...(get().draftScenarios ? { scenarios: get().draftScenarios } : {}),
     ...get().draftWords,
   });
 
@@ -238,6 +264,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
     draftManualFilters: false,
     draftWidth: undefined,
     draftFilterBar: undefined,
+    draftScenarios: undefined,
     draftWords: {},
     activeTabId: null,
     editBackup: null,
@@ -263,6 +290,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
         draftManualFilters: false,
         draftWidth: undefined,
         draftFilterBar: undefined,
+        draftScenarios: undefined,
         draftWords: {},
         insertAfter: undefined,
         activeTabId: null,
@@ -291,6 +319,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
         draftManualFilters: next.manualFilters === true,
         draftWidth: next.width,
         draftFilterBar: next.filterBar,
+        draftScenarios: next.scenarios,
         draftWords: wordsOf(next),
         insertAfter: undefined,
         activeTabId: next.tabs[0]?.id ?? null,
@@ -327,6 +356,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
         draftManualFilters: restored.manualFilters === true,
         draftWidth: restored.width,
         draftFilterBar: restored.filterBar,
+        draftScenarios: restored.scenarios,
         draftWords: wordsOf(restored),
         activeTabId: restored.tabs[0]?.id ?? null,
         editBackup: null,
@@ -383,6 +413,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
         set({
           draftManualFilters: filters.manualFilters === true,
           draftFilterBar: filters.filterBar,
+          draftScenarios: filters.scenarios,
           draftWords: { ...get().draftWords, ...(filters.figures && { figures: filters.figures }) },
         });
       }
@@ -418,6 +449,19 @@ export const useEditorStore = create<EditorState>((set, get) => {
       if (draft === null) return;
       if (!draft.some((c) => isWidgetItem(c) && c.widget === widgetUlid)) return;
       commitLayout(draft.filter((c) => !(isWidgetItem(c) && c.widget === widgetUlid)));
+    },
+
+    setCardWidgets: (widgetUlid, others) => {
+      const draft = get().draftLayout;
+      if (draft === null) return;
+      commitLayout(
+        draft.map((item) => {
+          if (!isWidgetItem(item) || item.widget !== widgetUlid) return item;
+          const changed = { ...item, with: others };
+          if (others.length === 0) delete (changed as LayoutItem).with;
+          return changed;
+        }),
+      );
     },
 
     addTextItem: (variant, text, more) => {
@@ -464,10 +508,12 @@ export const useEditorStore = create<EditorState>((set, get) => {
         // dropping them here too keeps the draft byte-identical to what a
         // reload returns, so the dirty check does not flap.
         if (merged.variant !== 'callout') delete merged.tone;
-        if (!['callout', 'link', 'sheet', 'live'].includes(merged.variant)) delete merged.title;
+        if (!['callout', 'link', 'page', 'sheet', 'live'].includes(merged.variant))
+          delete merged.title;
         if (merged.dashboard === undefined) delete merged.dashboard;
         if (merged.url === undefined) delete merged.url;
         if (merged.picture === undefined) delete merged.picture;
+        if (!merged.spots?.length) delete merged.spots;
         return merged;
       });
       if (!touched) return;
@@ -589,9 +635,19 @@ export const useEditorStore = create<EditorState>((set, get) => {
       if (draftLayout === null || index < 0 || draftTabs.length >= MAX_TABS) return;
       const created = { ...draftTabs[index]!, id: newItemId('tab'), title };
       const items = itemsForTab(doc(), tabId).flatMap((item): AnyLayoutItem[] => {
-        if (!isWidgetItem(item)) return [{ ...item, id: newItemId('txt'), tabId: created.id }];
+        const copied = <S extends { widget: string }>(sources: S[] | undefined) =>
+          sources?.flatMap((one) =>
+            copies[one.widget] ? { ...one, widget: copies[one.widget]! } : [],
+          );
+        if (!isWidgetItem(item)) {
+          const spots = copied(item.spots);
+          return [{ ...item, ...(spots && { spots }), id: newItemId('txt'), tabId: created.id }];
+        }
         const widget = copies[item.widget];
-        return widget ? [{ ...item, widget, tabId: created.id }] : [];
+        const others = copied(item.with);
+        return widget
+          ? [{ ...item, widget, ...(others && { with: others }), tabId: created.id }]
+          : [];
       });
       set({ activeTabId: created.id });
       commitLayout([...draftLayout, ...items], draftTabs.toSpliced(index + 1, 0, created));

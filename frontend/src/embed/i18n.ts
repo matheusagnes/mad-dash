@@ -10,16 +10,18 @@ import { initReactI18next } from 'react-i18next';
 import { interpolation, textNumbers } from '@/shared/text-numbers';
 import { addPdfTexts } from '@/shared/export/pdf-texts';
 import { addFilterTexts } from '@/shared/filters/texts';
+import { addWriteTexts } from '@/shared/writes/texts';
 import { addPeriodTexts } from '@/shared/period/texts';
 import { addPointTexts } from '@/shared/points/texts';
 import { addTableTexts } from '@/shared/table/texts';
+import { addTimelineTexts } from '@/shared/timeline/texts';
 
 const resources = {
   'pt-BR': {
     embed: {
       connecting: 'Conectando…',
-      loading: 'Carregando dashboard…',
-      error: 'Não foi possível carregar o dashboard.',
+      loading: 'Carregando…',
+      error: 'Não foi possível carregar.',
       retry: 'Tentar novamente',
       canvas: { empty: 'Este dashboard ainda não tem análises.' },
       widget: {
@@ -55,9 +57,9 @@ const resources = {
       state: {
         expiredTitle: 'Sessão expirada',
         expiredDesc:
-          'O acesso a este dashboard expirou. A página que o incorporou precisa renovar o token.',
-        siteTitle: 'Este site não pode mostrar este dashboard',
-        siteDesc: 'Quem publicou o dashboard precisa autorizar o endereço deste site.',
+          'O acesso a este conteúdo expirou. A página que o incorporou precisa renovar o token.',
+        siteTitle: 'Este site não pode mostrar este conteúdo',
+        siteDesc: 'Quem publicou precisa autorizar o endereço deste site.',
       },
       assistant: {
         title: 'Assistente',
@@ -95,8 +97,8 @@ const resources = {
   en: {
     embed: {
       connecting: 'Connecting…',
-      loading: 'Loading dashboard…',
-      error: 'Could not load the dashboard.',
+      loading: 'Loading…',
+      error: 'Could not load it.',
       retry: 'Try again',
       canvas: { empty: 'This dashboard has no analyses yet.' },
       widget: {
@@ -132,9 +134,9 @@ const resources = {
       state: {
         expiredTitle: 'Session expired',
         expiredDesc:
-          'Access to this dashboard has expired. The embedding page must refresh the token.',
-        siteTitle: 'This site may not show this dashboard',
-        siteDesc: 'Whoever published the dashboard has to allow the address of this site.',
+          'Access to this content has expired. The embedding page must refresh the token.',
+        siteTitle: 'This site may not show this content',
+        siteDesc: 'Whoever published it has to allow the address of this site.',
       },
       assistant: {
         title: 'Assistant',
@@ -171,8 +173,8 @@ const resources = {
   es: {
     embed: {
       connecting: 'Conectando…',
-      loading: 'Cargando dashboard…',
-      error: 'No se pudo cargar el dashboard.',
+      loading: 'Cargando…',
+      error: 'No se pudo cargar.',
       retry: 'Intentar de nuevo',
       canvas: { empty: 'Este dashboard todavía no tiene análisis.' },
       widget: {
@@ -208,9 +210,9 @@ const resources = {
       state: {
         expiredTitle: 'Sesión expirada',
         expiredDesc:
-          'El acceso a este dashboard expiró. La página que lo incrustó debe renovar el token.',
-        siteTitle: 'Este sitio no puede mostrar este dashboard',
-        siteDesc: 'Quien publicó el dashboard debe autorizar la dirección de este sitio.',
+          'El acceso a este contenido expiró. La página que lo incrustó debe renovar el token.',
+        siteTitle: 'Este sitio no puede mostrar este contenido',
+        siteDesc: 'Quien lo publicó debe autorizar la dirección de este sitio.',
       },
       assistant: {
         title: 'Asistente',
@@ -247,8 +249,8 @@ const resources = {
   fr: {
     embed: {
       connecting: 'Connexion…',
-      loading: 'Chargement du tableau de bord…',
-      error: 'Impossible de charger le tableau de bord.',
+      loading: 'Chargement…',
+      error: 'Impossible de charger le contenu.',
       retry: 'Réessayer',
       canvas: { empty: 'Ce tableau de bord n’a pas encore d’analyses.' },
       widget: {
@@ -284,10 +286,9 @@ const resources = {
       state: {
         expiredTitle: 'Session expirée',
         expiredDesc:
-          'L’accès à ce tableau de bord a expiré. La page qui l’intègre doit renouveler le jeton.',
-        siteTitle: 'Ce site ne peut pas afficher ce tableau de bord',
-        siteDesc:
-          'La personne qui a publié le tableau de bord doit autoriser l’adresse de ce site.',
+          'L’accès à ce contenu a expiré. La page qui l’intègre doit renouveler le jeton.',
+        siteTitle: 'Ce site ne peut pas afficher ce contenu',
+        siteDesc: 'La personne qui l’a publié doit autoriser l’adresse de ce site.',
       },
       assistant: {
         title: 'Assistant',
@@ -352,6 +353,8 @@ void embedI18n.use(textNumbers).use(initReactI18next).init({
 });
 addPeriodTexts(embedI18n);
 addTableTexts(embedI18n);
+addTimelineTexts(embedI18n);
 addPointTexts(embedI18n);
 addFilterTexts(embedI18n);
+addWriteTexts(embedI18n);
 addPdfTexts(embedI18n);

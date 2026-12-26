@@ -34,8 +34,8 @@ func MakeLink(ctx context.Context, link *models.ConnectorLink) (address string, 
 		if err != nil {
 			return "", err
 		}
-		// Somebody of the organization decides what the tables of these are.
-		if isExplorer(service) {
+		// Somebody of the organization decides what the tables of these are, or what goes to them.
+		if _, takes := service.(connector.Destination); takes || isExplorer(service) {
 			return "", api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "This service is only connected in the studio.", map[string][]string{"connectors": {name}})
 		}
 	}
@@ -216,24 +216,6 @@ func release(ctx context.Context, connection *models.ConnectorConnection) error 
 	}
 
 	return err
-}
-
-// sharesGrant tells whether the same person came in again through the same app. Many services take
-// back all that a person gave to an app, and not one token: the other connections would stop too.
-func sharesGrant(ctx context.Context, connection *models.ConnectorConnection) (bool, error) {
-	service := connector.Find(connection.Connector)
-	if service == nil || service.Spec().Auth.OAuth == nil || connection.IdentityRef == nil {
-		return false, nil
-	}
-	var names []string
-	for _, other := range connector.All {
-		if login := other.Spec().Auth.OAuth; login != nil && login.App == service.Spec().Auth.OAuth.App {
-			names = append(names, other.Spec().Name)
-		}
-	}
-
-	return tenant.Unscoped[models.ConnectorConnection]("organizations may use the same app of the installation").
-		WhereIn("connector", names).WhereEq("identity_ref", *connection.IdentityRef).Where("id", "!=", connection.ID).Exists(ctx)
 }
 
 // releaseIdle does it for every link that is over, and then forgets the ones without connections.

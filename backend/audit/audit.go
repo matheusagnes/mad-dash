@@ -54,6 +54,14 @@ func ByAssistant(ctx context.Context) context.Context {
 	return From(ctx, models.AssistantChannel, from.address)
 }
 
+// ByPersonInStudio tells whether somebody is asking in the studio itself: not a program, the assistant,
+// a key or the server.
+func ByPersonInStudio(ctx context.Context) bool {
+	from, known := ctx.Value(key{}).(origin)
+
+	return known && from.channel == models.StudioChannel
+}
+
 // Record adds a line. The error matters: a change that cannot be written down is not made,
 // so it belongs in the transaction of the change.
 func Record(ctx context.Context, action models.AuditAction, subject Subject, details Details) error {
@@ -148,11 +156,18 @@ const (
 	Theme      = "theme"
 	Customer   = "customer"
 	LakeTable  = "lake_table"
+	Post       = "post"
+	Profile    = "post_profile"
+	AdAccount  = "ad_account"
+	AdChange   = "ad_change"
+	PostLink   = "post_link"
 	LakePlan   = "lake_plan"
 	Transform  = "transform"
 	Home       = "organization"
 	Study      = "study"
+	Writing    = "writing"
 	Snippet    = "snippet"
+	Timeline   = "timeline"
 )
 
 func OfDashboard(d *models.Dashboard) Subject   { return Subject{Dashboard, d.ULID, d.Name} }
@@ -161,6 +176,7 @@ func OfDataset(d *models.Dataset) Subject       { return Subject{Dataset, d.ULID
 func OfDataSource(s *models.DataSource) Subject { return Subject{DataSource, s.ULID, s.Name} }
 func OfCollection(c *models.Collection) Subject { return Subject{Collection, c.ULID, c.Name} }
 func OfSnippet(s *models.SQLSnippet) Subject    { return Subject{Snippet, s.ULID, s.Name} }
+func OfTimeline(t *models.Timeline) Subject     { return Subject{Timeline, t.ULID, t.Name} }
 func OfUser(u *models.User) Subject             { return Subject{Member, u.ULID, u.Name} }
 func OfGroup(g *models.AccessGroup) Subject     { return Subject{Group, g.ULID, g.Name} }
 func OfCustomer(c *models.Customer) Subject     { return Subject{Customer, c.ULID, c.Name} }
@@ -169,6 +185,8 @@ func OfLakeTable(t *models.LakeTable) Subject   { return Subject{LakeTable, t.UL
 func OfLakePlan(p *models.LakePlan) Subject     { return Subject{LakePlan, p.ULID, p.Choice.V.Label} }
 
 func OfTransform(t *models.Transform) Subject { return Subject{Transform, t.ULID, t.Label} }
+
+func OfWriting(t *models.WriteTarget) Subject { return Subject{Writing, t.ULID, t.Name} }
 
 func OfOrganization(ctx context.Context) Subject {
 	home := tenant.Organization(ctx)

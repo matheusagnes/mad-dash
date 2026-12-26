@@ -2,7 +2,7 @@
 // filter → re-render pruning (only cells whose resolved params changed), and
 // the 404 → terminal "gone" funnel that a revoked link produces.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { PublicApi, PublicApiError, tokenFromLocation } from './api';
+import { isTimeline, PublicApi, PublicApiError, tokenFromLocation } from './api';
 import { bindApi, usePublicStore } from './store';
 import type { PublicDashboard } from './types';
 
@@ -67,10 +67,17 @@ describe('tokenFromLocation', () => {
     expect(tokenFromLocation(`/p/${'A'.repeat(64)}`)).toBe(TOKEN);
   });
 
+  it('reads the address of a timeline too', () => {
+    expect(tokenFromLocation(`/p/timeline/${TOKEN}`)).toBe(TOKEN);
+    expect(isTimeline(`/p/timeline/${TOKEN}`)).toBe(true);
+    expect(isTimeline(`/p/${TOKEN}`)).toBe(false);
+  });
+
   it('rejects everything else instead of forwarding it to the server', () => {
     expect(tokenFromLocation('/p/short')).toBe('');
     expect(tokenFromLocation(`/p/${'z'.repeat(64)}`)).toBe(''); // not hex
     expect(tokenFromLocation(`/p/${TOKEN}/extra`)).toBe('');
+    expect(tokenFromLocation(`/p/other/${TOKEN}`)).toBe('');
     expect(tokenFromLocation('/')).toBe('');
     expect(tokenFromLocation(`/embed/${TOKEN}`)).toBe('');
   });
@@ -272,6 +279,16 @@ it('reads a table by pages, and starts again when the filters change', async () 
   usePublicStore.getState().applyFilters({ region: 'sul' });
   await vi.waitFor(() => expect(usePublicStore.getState().cells.w1.status).toBe('ready'));
   expect(usePublicStore.getState().cells.w1.reading).toEqual({ sort });
+
+  const asking = { ...api, askPdf: vi.fn().mockRejectedValue(new Error('busy')) };
+  install(asking);
+  const { signal } = new AbortController();
+  await expect(usePublicStore.getState().pdf('en', () => {}, signal)).rejects.toThrow('busy');
+  expect(asking.askPdf).toHaveBeenCalledWith(
+    { filters: { region: 'sul' }, sorts: { w1: sort } },
+    'en',
+  );
+  install(api);
 
   // What was refused is not asked again.
   api.renderWidget.mockRejectedValueOnce(new PublicApiError(422, 'dataset.unknown_field', 'No'));

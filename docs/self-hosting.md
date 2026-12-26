@@ -303,16 +303,22 @@ the customers only put jobs in the queue, for the workers.
 | Command | Cadence | What it does |
 |---|---|---|
 | `mad-dash:send-subscriptions` | every 15 min | queues due dashboard digests (email, Slack, webhooks) |
+| `mad-dash:send-outlets` | every 15 min | queues the tables whose rows are due [at Google Sheets or BigQuery](sending-tables.md) |
 | `mad-dash:check-alerts` | every minute | queues the alerts whose [frequency](notifications.md#when-the-number-is-looked-at) says that it is time |
+| `mad-dash:mark-goals` | hourly | writes in the timelines how the goals of the last month and year ended |
 | `mad-dash:sync-accounts` | every minute | queues the tables of the [connected accounts](connected-accounts.md) that are due, and renews the connections about to end |
 | `mad-dash:check-models` | every minute | runs the [tests of the models](semantic-layer.md#tests-of-a-model) that are due |
 | `mad-dash:make-tables` | every minute | goes on with the [generated tables](lake.md#tables-made-of-others) that wait for their turn |
 | `mad-dash:sync-schemas --due` | every 15 min | queues a schema introspection for each data source whose [time has come](connectors.md#which-tables-are-shown-and-when-the-list-is-read): every 6 hours, or what its connection says. By hand and without `--due`, for all of them |
+| `mad-dash:check-directory` | hourly, with `MD_LDAP_URL` | takes the access of [who left the LDAP directory](sign-in-providers.md#who-leaves-the-company), and gives it back to who returned |
 | `mad-dash:warm-cache` | every 15 min | queues a cache warm-up for every published dashboard whose policy is `scheduled` and whose window has passed |
 | `mad-dash:materialize-datasets` | hourly | refreshes every dataset whose materialization schedule is due |
 | `mad-dash:refresh-rollups` | hourly | rebuilds every pre-aggregation whose schedule is due, and erases the stored tables that no pre-aggregation has |
 | `mad-dash:prune-usage` | daily | deletes `usage_events` and `dashboard_cache_stats` older than `MD_USAGE_RETENTION_DAYS` |
 | `mad-dash:prune-query-runs` | daily | deletes `query_runs` older than `MD_QUERY_RUN_RETENTION_DAYS` |
+| `mad-dash:apply-ad-changes` | every minute | goes on with the [changes of ads](ad-changes.md) that a server left in the middle, and asks the network about the ones whose answer was lost. It never begins one |
+| `mad-dash:publish-posts` | every minute | publishes the [posts](social-posts.md) that a person confirmed and whose time came, and asks the networks about the ones that nobody knows whether are out |
+| `mad-dash:prune-post-files` | daily, 03:55 | deletes the files that have been in no post for sixty days |
 | `mad-dash:prune-readings` | daily, 03:50 | deletes the history of the readings of the connected accounts, after as long as `query_runs`, and the connections of [links](accounts-api.md) that are over and that no account uses |
 | `mad-dash:prune-tables` | daily, 03:55 | deletes the history of the generated tables, after as long as `query_runs` |
 | `mad-dash:prune-agent-calls` | daily, 03:00 | deletes what each agent token called (`mcp_access_logs`) longer ago than `MD_MCP_LOG_RETENTION_DAYS` |

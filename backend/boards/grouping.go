@@ -74,7 +74,7 @@ func (d *drawer) forgetNumbers() {
 	style.Conditions = slices.DeleteFunc(style.Conditions, func(c widget.Condition) bool {
 		value, isNumber := block.Number(c.Value)
 
-		return c.Kind == widget.RuleCondition && d.growsWithTime(c.Col) && (isNumber && value != 0 || isSize(c.To))
+		return c.Kind == widget.RuleCondition && d.growsWithTime(c.Col) && (c.Card != "" || isNumber && value != 0 || isSize(c.To))
 	})
 	if left := goals - len(style.Goals) + conditions - len(style.Conditions); left > 0 {
 		d.notices = append(d.notices, block.Notice{Reason: block.OtherPeriod, Count: left})

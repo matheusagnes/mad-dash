@@ -62,10 +62,7 @@ function useSummaryParts(dataset: Dataset | null | undefined): {
     const { model } = draft;
     const summary = modelSummary({
       type: draft.display.type,
-      metrics: model.metrics.map((m) => {
-        const info = metricInfo(m.ref, dataset ?? null);
-        return { label: info.label, aggKey: `builder:metric.aggs.${info.agg}` };
-      }),
+      metrics: model.metrics.map((m) => metricInfo(m.ref, dataset ?? null).label),
       dimensions: model.dimensions.map((d) => ({
         label:
           d.label ?? dataset?.definition.fields.find((f) => f.name === d.field)?.label ?? d.field,
@@ -80,15 +77,7 @@ function useSummaryParts(dataset: Dataset | null | undefined): {
 
     const parts: string[] = [t(summary.vizKey.replace('builder:', ''))];
     if (summary.metrics.length > 0) {
-      parts.push(
-        summary.metrics
-          .map((m) =>
-            m.aggKey !== null
-              ? t('summary.aggOf', { agg: t(m.aggKey.replace('builder:', '')), metric: m.label })
-              : m.label,
-          )
-          .join(', '),
-      );
+      parts.push(summary.metrics.join(', '));
     }
     if (summary.dimensions.length > 0) {
       parts.push(

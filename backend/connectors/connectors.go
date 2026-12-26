@@ -76,7 +76,7 @@ func session(ctx context.Context, spec *connector.Spec, fields map[string]string
 	in := services.From(ctx)
 
 	s := &connector.Session{
-		HTTP: in.Accounts.HTTP, Secrets: in.Accounts.Secrets, Fields: fields, Bases: in.Accounts.Bases, Sleep: in.Accounts.Sleep, Site: in.Settings.StudioURL,
+		HTTP: in.Accounts.HTTP, Secrets: in.Accounts.Secrets, Guard: in.Accounts.Guard, Fields: fields, Bases: in.Accounts.Bases, Sleep: in.Accounts.Sleep, Site: in.Settings.StudioURL,
 		FileBytes: int64(in.Settings.UploadKB) << 10, Limits: in.Settings.Upload,
 	}
 	s.Lock(spec)
@@ -121,21 +121,21 @@ func open(ctx context.Context, connection *models.ConnectorConnection, account s
 			}
 		}
 	}
-	s.Wait = func(ctx context.Context) error { return wait(ctx, s, spec, spec.Name+":"+who+":"+account) }
+	s.Wait = func(ctx context.Context) error { return Wait(ctx, s, spec.Limits, spec.Name+":"+who+":"+account) }
 
 	return service, s, nil
 }
 
-// wait holds a request until the limits of the service let it go. A long wait ends the
+// Wait holds a request until the limits of the service let it go. A long wait ends the
 // reading instead, which goes on when the time comes.
-func wait(ctx context.Context, s *connector.Session, spec *connector.Spec, who string) error {
+func Wait(ctx context.Context, s *connector.Session, allowed []connector.Limit, who string) error {
 	const patience = 20 * time.Second
 
-	if len(spec.Limits) == 0 {
+	if len(allowed) == 0 {
 		return nil
 	}
-	limits := make([]rate.Limit, len(spec.Limits))
-	for i, limit := range spec.Limits {
+	limits := make([]rate.Limit, len(allowed))
+	for i, limit := range allowed {
 		limits[i] = rate.Per(limit.Requests, limit.Per)
 	}
 	for {
@@ -261,7 +261,7 @@ func again(ctx context.Context, spec *connector.Spec, connection *models.Connect
 }
 
 // enters checks what somebody typed, and gives the token that it was traded for, if there is one. A field that
-// the service changes with each token is changed here too.
+// the service changes with each token is changed here too, and so is the key that a server shows the first time.
 func enters(ctx context.Context, service connector.Connector, fields map[string]string) (*connector.Identity, *connector.Tokens, error) {
 	s, tokens := session(ctx, service.Spec(), fields), &connector.Tokens{}
 	if enter := service.Spec().Auth.Enter; enter != nil {
@@ -344,7 +344,7 @@ func nullable(text string) *string {
 var codes = map[string]string{
 	connector.Unauthorized: api.ConnectorUnauthorized, connector.Forbidden: api.ConnectorForbidden, connector.Limited: api.ConnectorLimited,
 	connector.Unavailable: api.ConnectorUnavailable, connector.Refused: api.ConnectorAddress, connector.Rejected: api.ConnectorRejected,
-	connector.Missing: api.ConnectorMissing, connector.Unexpected: api.ConnectorUnexpected, connector.TooLarge: api.ConnectorTooLarge, connector.Values: api.ConnectorValues,
+	connector.Missing: api.ConnectorMissing, connector.Unexpected: api.ConnectorUnexpected, connector.TooLarge: api.ConnectorTooLarge, connector.Values: api.ConnectorValues, connector.Columns: api.ConnectorColumns,
 }
 
 // Explain turns what a service said into an answer for the studio.
@@ -368,6 +368,7 @@ var messages = map[string]string{
 	connector.Unexpected:   "The answer of the service is not the one that was expected.",
 	connector.TooLarge:     "The answer of the service is too large.",
 	connector.Values:       "A value does not fit in the type of its column.",
+	connector.Columns:      "The file does not have a column that is read from it.",
 }
 
 // codeOf is what a run keeps of an error, and the code of the service.

@@ -8,11 +8,19 @@
 // no re-wiring. The token NEVER appears in a URL; params travel as a single
 // `params` query arg (JSON), credentials only in the Authorization header.
 import { type Asked, askedParams, type Choices, choicesFrom } from '@/shared/filters/filters';
-import type { FileInTheMaking } from '@/shared/export/follow';
+import type { AsSeen, FileInTheMaking } from '@/shared/export/follow';
 import { type ColumnSummary, type Reading, written } from '@/shared/table/reading';
 import type { LiveShown } from '@/shared/layout/LiveCard';
 import type { Told } from '@/shared/notes/figures';
 import { validateBlock } from '@/shared/blocks/contract/validate';
+import {
+  askedOf,
+  type Writer,
+  type WriteRecord,
+  type WriteTarget,
+  type Written,
+} from '@/shared/writes/types';
+import type { ShownTimeline } from '@/shared/timeline/types';
 import type { EmbedDashboard, EmbedRenderResult } from './types';
 
 /** Typed error over the backend envelope `{error: {code, message, details}}`. */
@@ -108,8 +116,8 @@ export class EmbedApi {
   }
 
   /** Asks for the dashboard in PDF, which the server makes in the background. */
-  async askPdf(filters: Record<string, string>, locale: string): Promise<FileInTheMaking> {
-    return (await this.send<FileInTheMaking>('/exports', { filters, locale })).data;
+  async askPdf(seen: AsSeen, locale: string): Promise<FileInTheMaking> {
+    return (await this.send<FileInTheMaking>('/exports', { ...seen, locale })).data;
   }
 
   async findPdf(ulid: string): Promise<FileInTheMaking> {
@@ -158,6 +166,11 @@ export class EmbedApi {
     };
   }
 
+  async getTimeline(ulid: string, host?: string): Promise<ShownTimeline> {
+    const search = new URLSearchParams(host ? { host } : {});
+    return (await this.get<ShownTimeline>(`/timelines/${encodeURIComponent(ulid)}?${search}`)).data;
+  }
+
   /**
    * Deterministic server render of one widget. The block is validated through
    * the shared contract guard — a malformed block is an error here, never a
@@ -182,6 +195,29 @@ export class EmbedApi {
       widget: data.widget,
       block,
       meta: (meta ?? {}) as EmbedRenderResult['meta'],
+    };
+  }
+
+  /** Writes in what the token of the embed names, inside of the values that it locks. */
+  writer(wrote: () => void): Writer {
+    const at = (ulid: string, rest = '') => `/writes/${encodeURIComponent(ulid)}${rest}`;
+    return {
+      target: async (ulid) => (await this.get<WriteTarget>(at(ulid))).data,
+      records: async (ulid, asked) => {
+        const { data, meta } = await this.get<WriteRecord[]>(
+          at(ulid, `/records?${askedOf(asked)}`),
+        );
+        return { rows: data, page: Number(meta?.page), more: meta?.more === true };
+      },
+      change: async (ulid, request, changes) =>
+        (await this.send<Written>(at(ulid, '/changes'), { request, changes })).data,
+      call: async (ulid, request, values) =>
+        (await this.send<Written>(at(ulid, '/calls'), { request, values })).data,
+      past: async (ulid) => (await this.get<Written[]>(at(ulid, '/changes'))).data,
+      undo: async (ulid, change) =>
+        (await this.send<Written>(at(ulid, `/changes/${encodeURIComponent(change)}/undo`), {}))
+          .data,
+      wrote,
     };
   }
 

@@ -11,6 +11,7 @@ import (
 	"app/connectors"
 	"app/models"
 	"app/outside"
+	"app/posting"
 	"app/services"
 )
 
@@ -20,8 +21,26 @@ import (
 type Embed struct{}
 
 func (Embed) Handle(r *web.Request, next web.Next) *web.Response {
+	return embedded(r, next, func(visit *outside.Visit) bool {
+		// A dashboard in the address has to be the one of the token.
+		named := r.PathValue("dashboard")
+
+		return visit.Dashboard != nil && (named == "" || named == visit.Dashboard.ULID)
+	})
+}
+
+// EmbedTimeline is Embed for a token of a timeline. Neither opens what the other is for.
+type EmbedTimeline struct{}
+
+func (EmbedTimeline) Handle(r *web.Request, next web.Next) *web.Response {
+	return embedded(r, next, func(visit *outside.Visit) bool {
+		return visit.Timeline != nil && visit.Timeline.ULID == r.PathValue("timeline")
+	})
+}
+
+func embedded(r *web.Request, next web.Next, opens func(*outside.Visit) bool) *web.Response {
 	origin := outside.Origin(r.Header.Get("Origin"))
-	visit, response := enterWithToken(r, next)
+	visit, response := enterWithToken(r, next, opens)
 	welcome := false
 	if origin != "" {
 		var err error
@@ -42,7 +61,7 @@ func (Embed) Handle(r *web.Request, next web.Next) *web.Response {
 	return response
 }
 
-func enterWithToken(r *web.Request, next web.Next) (context.Context, *web.Response) {
+func enterWithToken(r *web.Request, next web.Next, opens func(*outside.Visit) bool) (context.Context, *web.Response) {
 	if services.From(r).Settings.Demo {
 		return nil, closed()
 	}
@@ -54,8 +73,7 @@ func enterWithToken(r *web.Request, next web.Next) (context.Context, *web.Respon
 	if err != nil {
 		return nil, web.Fail(err)
 	}
-	// A dashboard in the address has to be the one of the token.
-	if named := r.PathValue("dashboard"); named != "" && named != outside.Of(visit).Dashboard.ULID {
+	if !opens(outside.Of(visit)) {
 		return nil, web.Fail(outside.InvalidToken())
 	}
 
@@ -70,10 +88,21 @@ const LinkKey = "X-Link-Key"
 type PublicLink struct{}
 
 func (PublicLink) Handle(r *web.Request, next web.Next) *web.Response {
+	return follow(r, next, outside.EnterWithLink)
+}
+
+// TimelineLink is PublicLink for the address of a timeline.
+type TimelineLink struct{}
+
+func (TimelineLink) Handle(r *web.Request, next web.Next) *web.Response {
+	return follow(r, next, outside.EnterTimeline)
+}
+
+func follow(r *web.Request, next web.Next, enter func(ctx context.Context, token, key string) (context.Context, error)) *web.Response {
 	if services.From(r).Settings.Demo {
 		return closed()
 	}
-	visit, err := outside.EnterWithLink(r.Context(), r.PathValue("token"), r.Header.Get(LinkKey))
+	visit, err := enter(r.Context(), r.PathValue("token"), r.Header.Get(LinkKey))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -91,6 +120,35 @@ func (ThrottleUnlocks) Handle(r *web.Request, next web.Next) *web.Response {
 	}
 
 	return middleware.ThrottlePerMinute(30).WithBucket("md-unlock").WithKey(r.IPNetwork()).Handle(r, next)
+}
+
+// PostLink lets in who has the address of a link to posts, and its password when it has one.
+type PostLink struct{}
+
+func (PostLink) Handle(r *web.Request, next web.Next) *web.Response {
+	if services.From(r).Settings.Demo {
+		return closed()
+	}
+	visit, err := posting.EnterWithLink(r.Context(), r.PathValue("token"), r.Header.Get(LinkKey))
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return next(r.WithContext(visit))
+}
+
+// ThrottleReviews and ThrottleAnswers go before the link is looked for, so they also slow down whoever
+// guesses addresses.
+type ThrottleReviews struct{}
+
+func (ThrottleReviews) Handle(r *web.Request, next web.Next) *web.Response {
+	return middleware.ThrottlePerMinute(60).WithBucket("md-post-links").WithKey(r.IPNetwork()).Handle(r, next)
+}
+
+type ThrottleAnswers struct{}
+
+func (ThrottleAnswers) Handle(r *web.Request, next web.Next) *web.Response {
+	return middleware.ThrottlePerMinute(30).WithBucket("md-post-answers").WithKey(r.IPNetwork()).Handle(r, next)
 }
 
 func closed() *web.Response {

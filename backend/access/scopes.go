@@ -44,6 +44,9 @@ var resources = map[string]string{
 	"content-code":                          models.CodeResource,
 	"dashboards.share":                      models.SharingResource,
 	"dashboards.public-link":                models.SharingResource,
+	"timelines.public-link":                 models.SharingResource,
+	"timelines.embed-sites":                 models.SharingResource,
+	"timelines.embed-token":                 models.SharingResource,
 	"dashboards.integration":                models.SharingResource,
 	"dashboards.integration-preview":        models.SharingResource,
 	"dashboards.embed-token":                models.SharingResource,
@@ -58,6 +61,7 @@ var resources = map[string]string{
 	"notification-channels":                 models.DeliveriesResource,
 	"recipient-groups":                      models.DeliveriesResource,
 	"widgets.alerts":                        models.DeliveriesResource,
+	"widgets.outlets":                       models.DeliveriesResource,
 	"dashboards.subscriptions":              models.DeliveriesResource,
 	"webhooks":                              models.WebhooksResource,
 	"organizations":                         models.OrganizationResource,
@@ -79,6 +83,8 @@ var resources = map[string]string{
 	"usage":                                 models.OperationResource,
 	"operations":                            models.OperationResource,
 	"organizations.audit":                   models.OperationResource,
+	"posts":                                 models.PostsResource,
+	"campaigns":                             models.CampaignsResource,
 	"organizations.operational-diagnostics": models.OperationResource,
 }
 
@@ -87,7 +93,7 @@ var resources = map[string]string{
 var asks = []string{
 	"widgets.preview", "widgets.alerts.preview", "dashboards.subscriptions.summary", "datasets.preview", "datasets.probe", "datasources.query", "datasources.replacement.plan",
 	"downloads.store", "widgets.exports.store", "dashboards.exports.store",
-	"browse.business-kits.preview", "semantic-code.plan", "goals.spreadsheet", "formulas.check", "sheets.calculate", "content-code.plan", "content-code.repository.plan", "templates.plan", "widgets.sql", "snippets.write", "solution-packages.inspect", "solution-packages.plan",
+	"browse.business-kits.preview", "semantic-code.plan", "goals.spreadsheet", "formulas.check", "sheets.calculate", "content-code.plan", "content-code.repository.plan", "templates.plan", "widgets.sql", "snippets.write", "solution-packages.inspect", "solution-packages.plan", "posts.caption", "campaigns.changes.refresh",
 }
 
 // ScopeOf is what a key needs to have for a route, by the name and the method of it, or "" when
@@ -135,6 +141,16 @@ func outOfScope(needed string) error {
 	}
 
 	return api.Fail(http.StatusForbidden, api.AuthForbidden, "This API key was not given for that.", details)
+}
+
+// MustRead refuses a key that was not given for the numbers of the cards, in a route of another
+// part that shows one.
+func MustRead(r *web.Request) error {
+	if needed := models.WidgetsResource + models.ReadsScope; !r.User[models.User]().MayUse(needed) {
+		return outOfScope(needed)
+	}
+
+	return nil
 }
 
 var changes = map[models.Kind]string{

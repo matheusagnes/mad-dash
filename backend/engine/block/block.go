@@ -29,6 +29,7 @@ type Header struct {
 	// SeriesFormat is the same for the names of the series, up to their " · ".
 	SeriesFormat *model.Format `json:"seriesFormat,omitzero"`
 	Notices      []Notice      `json:"notices,omitzero"`
+	Extras       []Extra       `json:"extras,omitzero"`
 	// Partial says that rows without a number were left out. The studio does not draw
 	// that, but nobody may take the first or the last item for the first or last row.
 	Partial bool `json:"-"`
@@ -141,6 +142,15 @@ type Event struct {
 	Icon        string `json:"icon"`
 	Timeline    string `json:"timeline"`
 	Description string `json:"description,omitzero"`
+	// Number is what a card showed then, or how a goal ended.
+	Number *EventNumber `json:"number,omitzero"`
+}
+
+type EventNumber struct {
+	Label  string        `json:"label"`
+	Value  float64       `json:"value"`
+	Format *model.Format `json:"format,omitzero"`
+	Target *float64      `json:"target,omitzero"`
 }
 
 // Donut is a pie too, by its type.
@@ -254,6 +264,12 @@ type Combo struct {
 	Guides
 }
 
+// Zone colors a gauge up to a number.
+type Zone struct {
+	UpTo float64     `json:"upTo"`
+	Tone widget.Tone `json:"tone"`
+}
+
 type Gauge struct {
 	Header
 	Value  float64       `json:"value"`
@@ -263,7 +279,7 @@ type Gauge struct {
 	Unit   string        `json:"unit,omitzero"`
 	Label  string        `json:"label,omitzero"`
 	Format *model.Format `json:"format,omitzero"`
-	Zones  []widget.Zone `json:"zones,omitzero"`
+	Zones  []Zone        `json:"zones,omitzero"`
 	Goal   *widget.Goal  `json:"goal,omitzero"`
 	// Pace is how far along the goal is today.
 	Pace *target.Progress `json:"pace,omitzero"`
@@ -343,12 +359,22 @@ type List struct {
 	Items  []ListItem    `json:"items"`
 	Title  string        `json:"title,omitzero"`
 	Format *model.Format `json:"format,omitzero"` // of the numbers on the right
+	// Template is as in widget.Style, and Fields are the columns that it has.
+	Template string      `json:"template,omitzero"`
+	Fields   []ListField `json:"fields,omitzero"`
+}
+
+type ListField struct {
+	Key    string        `json:"key"`
+	Format *model.Format `json:"format,omitzero"`
 }
 
 type ListItem struct {
 	Title string `json:"title"`
 	Sub   string `json:"sub,omitzero"`
 	Right string `json:"right,omitzero"`
+	// Values are the ones of the fields of a template, in their order.
+	Values []any `json:"values,omitzero"`
 }
 
 type Progress struct {

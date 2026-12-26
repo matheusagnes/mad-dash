@@ -26,8 +26,8 @@ func GuardOf(ctx context.Context) (*Guard, error) {
 	return &Guard{lake: lake}, err
 }
 
-// Alert tells it of the alerts on a card.
-func (g *Guard) Alert(w *models.Widget) bool {
+// Card tells it of the alerts on a card, and of where its rows are sent.
+func (g *Guard) Card(w *models.Widget) bool {
 	return g.ruled || g.lake != nil && g.lake.ID == w.DataSourceID
 }
 

@@ -2,7 +2,7 @@
 /**
  * CI guardrail: keeps the reusable render layer decoupled from the studio.
  *
- * src/shared/{blocks,bridge,export,icons,layout,notes} feed EVERY Vite entry, and src/embed /
+ * src/shared/{blocks,bridge,export,icons,layout,notes,timeline} feed EVERY Vite entry, and src/embed /
  * src/public-page are standalone entries of their own (the iframe embed and
  * the /p/{token} public page). All of them must:
  *   1. never import from @/features or @/app (studio-only module graphs);
@@ -29,6 +29,8 @@ const GUARDED_DIRS = [
   'src/shared/notes',
   'src/shared/period',
   'src/shared/table',
+  'src/shared/timeline',
+  'src/shared/writes',
   'src/element',
   'src/embed',
   'src/public-page',
@@ -153,4 +155,6 @@ if (findings.length > 0) {
   process.exit(1);
 }
 
-console.log('check-shared-css: OK (shared/blocks|bridge|export, embed and public-page are decoupled)');
+console.log(
+  'check-shared-css: OK (shared/blocks|bridge|export, embed and public-page are decoupled)',
+);

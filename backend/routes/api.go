@@ -8,6 +8,7 @@ import (
 
 	"app/access"
 	"app/handlers/accounts"
+	"app/handlers/ads"
 	"app/handlers/agents"
 	"app/handlers/apikeys"
 	"app/handlers/appearance"
@@ -48,6 +49,7 @@ import (
 	"app/handlers/oauth"
 	"app/handlers/onboarding"
 	"app/handlers/organizations"
+	"app/handlers/posts"
 	"app/handlers/questions"
 	"app/handlers/reference"
 	"app/handlers/referrals"
@@ -68,6 +70,7 @@ import (
 	"app/handlers/versions"
 	"app/handlers/webhooks"
 	"app/handlers/widgets"
+	"app/handlers/writes"
 	"app/models"
 )
 
@@ -112,6 +115,8 @@ func API(route *routing.Router, cfg *config.Config) {
 		connections(member)
 		boards(member)
 		notices(member)
+		networks(member.Prefix("/posts").Name("posts."))
+		advertising(member.Prefix("/campaigns").Name("campaigns."))
 		tokensOfAgents(member)
 		clients(member)
 		invitesOthers(member)
@@ -251,6 +256,61 @@ func accountsOfOthers(route *routing.Router) {
 	editor.Post("/accounts/{account}/redo", connectors.Redo).Name("accounts.redo")
 	editor.Post("/accounts/{account}/cancel", connectors.Cancel).Name("accounts.cancel")
 	editor.Get("/accounts/{account}/runs", connectors.IndexRuns).Name("accounts.runs")
+	editor.Get("/accounts/{account}/health", connectors.ShowHealth).Name("accounts.health")
+}
+
+// networks holds the routes about the posts of the social networks. What publishes is only for a person,
+// and package posting says so too.
+func networks(route *routing.Router) {
+	editor := route.Middleware(access.Role{Minimum: models.Editor})
+	person := route.Middleware(access.Person{}, access.Role{Minimum: models.Editor})
+	calling := route.Middleware(access.ThrottleConnectionTests{}, access.Person{}, access.Role{Minimum: models.Editor})
+	admin := route.Middleware(access.Person{}, access.Role{Minimum: models.Admin})
+
+	editor.Get("/", posts.Index).Name("index")
+	editor.Post("/", posts.Store).Name("store")
+	editor.Get("/networks", posts.Networks).Name("networks")
+	route.Middleware(access.ThrottleAssistant{}, access.Role{Minimum: models.Editor}).Post("/caption", posts.Caption).Name("caption")
+
+	editor.Get("/snippets", posts.IndexSnippets).Name("snippets.index")
+	editor.Post("/snippets", posts.StoreSnippet).Name("snippets.store")
+	editor.Patch("/snippets/{snippet}", posts.UpdateSnippet).Name("snippets.update")
+	editor.Delete("/snippets/{snippet}", posts.DestroySnippet).Name("snippets.destroy")
+
+	person.Get("/links", posts.IndexLinks).Name("links.index")
+	person.Post("/links", posts.StoreLink).Name("links.store")
+	person.Patch("/links/{link}", posts.UpdateLink).Name("links.update")
+	person.Delete("/links/{link}", posts.DestroyLink).Name("links.destroy")
+
+	editor.Get("/files", posts.IndexFiles).Name("files.index")
+	route.Middleware(access.ThrottleQueries{}, access.Role{Minimum: models.Editor}, access.PostFiles{}).Post("/files", posts.StoreFile).Name("files.store")
+	editor.Get("/files/{file}/content", posts.File).Name("files.content")
+	editor.Delete("/files/{file}", posts.DestroyFile).Name("files.destroy")
+
+	admin.Get("/apps", posts.IndexApps).Name("apps.index")
+	admin.Put("/apps/{app}", posts.UpdateApp).Name("apps.update")
+	admin.Delete("/apps/{app}", posts.DestroyApp).Name("apps.destroy")
+	person.Get("/logins", posts.IndexLogins).Name("logins.index")
+	calling.Post("/logins", posts.StartLogin).Name("logins.store")
+	calling.Post("/logins/finish", posts.FinishLogin).Name("logins.finish")
+	calling.Delete("/logins/{login}", posts.DestroyLogin).Name("logins.destroy")
+	calling.Get("/logins/{login}/profiles", posts.Available).Name("logins.profiles")
+	calling.Get("/logins/{login}/files", posts.Shelf).Name("logins.files.index")
+	calling.Post("/logins/{login}/files", posts.Bring).Name("logins.files.store")
+	editor.Get("/profiles", posts.IndexProfiles).Name("profiles.index")
+	calling.Get("/profiles/{profile}/choices", posts.Choices).Name("profiles.choices")
+	admin.Middleware(access.ThrottleConnectionTests{}).Post("/profiles", posts.StoreProfile).Name("profiles.store")
+	admin.Patch("/profiles/{profile}", posts.UpdateProfile).Name("profiles.update")
+	admin.Delete("/profiles/{profile}", posts.DestroyProfile).Name("profiles.destroy")
+
+	editor.Get("/{post}", posts.Show).Name("show")
+	editor.Patch("/{post}", posts.Update).Name("update")
+	editor.Delete("/{post}", posts.Destroy).Name("destroy")
+	editor.Post("/{post}/cancel", posts.Cancel).Name("cancel")
+	editor.Post("/{post}/notes", posts.StoreNote).Name("notes.store")
+	person.Post("/{post}/confirm", posts.Confirm).Name("confirm")
+	person.Post("/{post}/places/{place}/look", posts.Look).Name("places.look")
+	person.Post("/{post}/places/{place}/resolve", posts.Resolve).Name("places.resolve")
 }
 
 // connections holds the routes about data sources, and about who has access to what.
@@ -258,6 +318,8 @@ func connections(route *routing.Router) {
 	route.Prefix("/uploads").Name("uploads.").Group(func(route *routing.Router) {
 		sending := route.Middleware(access.ThrottleQueries{}, access.Role{Minimum: models.Editor}, access.Uploads{})
 		route.Middleware(access.Role{Minimum: models.Editor}).Get("/history", uploads.History).Name("history")
+		route.Middleware(access.Role{Minimum: models.Editor}).Get("/tables", uploads.IndexTables).Name("tables")
+		route.Middleware(access.Role{Minimum: models.Editor}).Delete("/tables/{table}", uploads.DestroyTable).Name("tables.destroy")
 		sending.Post("/preview", uploads.Preview).Name("preview")
 		sending.Post("/spreadsheet", uploads.Store).Name("spreadsheet")
 		sending.Post("/csv", uploads.StoreCSV).Name("csv")
@@ -281,6 +343,9 @@ func connections(route *routing.Router) {
 		people := route.Middleware(access.Person{}, access.Role{Minimum: models.Admin})
 		people.Get("/{ulid}/databases", datasources.Databases).Name("databases.show")
 		people.Put("/{ulid}/databases", datasources.UpdateDatabases).Name("databases.update")
+		people.Get("/{ulid}/writing", writes.ShowLogin).Name("writing.show")
+		people.Put("/{ulid}/writing", writes.UpdateLogin).Name("writing.update")
+		people.Middleware(access.ThrottleConnectionTests{}).Post("/{ulid}/writing/test", writes.TestLogin).Name("writing.test")
 
 		rows := route.Middleware(access.ThrottlePolicies{}, access.Role{Minimum: models.Admin}).Prefix("/{ulid}/row-policy").Name("row-policy.")
 		rows.Get("/", rowpolicies.Show).Name("show")
@@ -291,6 +356,21 @@ func connections(route *routing.Router) {
 
 		editor.Get("/{ulid}/access", grants.ShowDataSource).Name("access.show")
 		editor.Put("/{ulid}/access", grants.UpdateDataSource).Name("access.update")
+	})
+	// Only a person writes, whatever their role: neither the account of a key nor an agent.
+	route.Prefix("/writes").Name("writes.").Middleware(access.Person{}).Group(func(route *routing.Router) {
+		admin := route.Middleware(access.ThrottleSchemas{}, access.Role{Minimum: models.Admin})
+		asking := route.Middleware(access.ThrottleQueries{})
+		route.Get("/", writes.Index).Name("index")
+		admin.Post("/", writes.Store).Name("store")
+		admin.Put("/{ulid}", writes.Update).Name("update")
+		admin.Delete("/{ulid}", writes.Destroy).Name("destroy")
+		route.Get("/{ulid}", writes.Show).Name("show")
+		asking.Get("/{ulid}/records", writes.Records).Name("records")
+		asking.Post("/{ulid}/calls", writes.Call).Name("calls.store")
+		asking.Post("/{ulid}/changes", writes.Change).Name("changes.store")
+		route.Get("/{ulid}/changes", writes.IndexChanges).Name("changes.index")
+		asking.Post("/{ulid}/changes/{change}/undo", writes.Undo).Name("changes.undo")
 	})
 	accountsOfOthers(route.Prefix("/connectors").Name("connectors."))
 	route.Prefix("/lake").Name("lake.").Group(func(route *routing.Router) {
@@ -588,6 +668,7 @@ func boards(route *routing.Router) {
 		route.Get("/{ulid}/pictures/{picture}", dashboards.Picture).Name("pictures.show")
 		route.Middleware(access.ThrottleRenders{}).Get("/{ulid}/filters/{key}/options", dashboards.Options).Name("filters.options")
 		route.Middleware(access.ThrottleRenders{}).Get("/{ulid}/figures", dashboards.Figures).Name("figures.index")
+		route.Get("/{ulid}/live/{item}", dashboards.LiveCard).Name("live.show")
 		route.Middleware(access.ThrottleQueries{}).Post("/{ulid}/exports", exports.StoreBoard).Name("exports.store")
 		route.Put("/{ulid}/chosen-filters", dashboards.KeepChosen).Name("chosen-filters.update")
 		route.Delete("/{ulid}/chosen-filters", dashboards.ForgetChosen).Name("chosen-filters.destroy")
@@ -634,7 +715,14 @@ func boards(route *routing.Router) {
 		route.Get("/{ulid}", timelines.Show).Name("show")
 		editor.Patch("/{ulid}", timelines.Update).Name("update")
 		editor.Delete("/{ulid}", timelines.Destroy).Name("destroy")
-		editor.Post("/{ulid}/events", timelines.StoreEvent).Name("events.store")
+		route.Middleware(access.ThrottleRenders{}, access.Role{Minimum: models.Editor}).Post("/{ulid}/events", timelines.StoreEvent).Name("events.store")
+		// Not public-link, as for a dashboard: it would also match an event with that name.
+		editor.Get("/{ulid}/links", timelines.IndexLinks).Name("public-link.index")
+		editor.Post("/{ulid}/links/public", timelines.StoreLink).Name("public-link.store")
+		editor.Delete("/{ulid}/links/public", timelines.DestroyLink).Name("public-link.destroy")
+		editor.Get("/{ulid}/embed/sites", timelines.ShowSites).Name("embed-sites.show")
+		editor.Put("/{ulid}/embed/sites", timelines.UpdateSites).Name("embed-sites.update")
+		route.Middleware(access.ThrottleEmbeds{}, access.Role{Minimum: models.Editor}).Post("/{ulid}/embed/token", timelines.StoreToken).Name("embed-token")
 		route.Middleware(access.ThrottleQueries{}, access.Role{Minimum: models.Editor}).Post("/{ulid}/import", timelines.Import).Name("events.import")
 	})
 	route.Prefix("/trash").Name("trash.").Group(func(route *routing.Router) {
@@ -706,6 +794,15 @@ func notices(route *routing.Router) {
 			Post("/preview", notifications.PreviewAlert).Name("preview")
 		editor.Patch("/{alert}", notifications.UpdateAlert).Name("update")
 		editor.Delete("/{alert}", notifications.DestroyAlert).Name("destroy")
+	})
+	// A key may not send all the rows of a card somewhere else, and only who edits it sees where they go.
+	route.Prefix("/widgets/{widget}/outlets").Name("widgets.outlets.").Middleware(access.Role{Minimum: models.Editor}).Group(func(route *routing.Router) {
+		person := route.Middleware(access.Person{})
+		route.Get("/", notifications.IndexOutlets).Name("index")
+		person.Post("/", notifications.StoreOutlet).Name("store")
+		person.Patch("/{outlet}", notifications.UpdateOutlet).Name("update")
+		person.Delete("/{outlet}", notifications.DestroyOutlet).Name("destroy")
+		person.Middleware(access.ThrottleQueries{}).Post("/{outlet}/send", notifications.SendOutlet).Name("send")
 	})
 	// What somebody asks for themselves, who may only read.
 	route.Prefix("/dashboards/{dashboard}/notices").Name("dashboards.notices.").Middleware(access.Person{}).Group(func(route *routing.Router) {
@@ -806,6 +903,9 @@ func own(route *routing.Router) {
 	route.Post("/passkeys/question", accounts.BeginPasskey).Name("passkeys.begin")
 	route.Post("/passkeys", accounts.StorePasskey).Name("passkeys.store")
 	route.Delete("/passkeys/{id}", accounts.RemovePasskey).Name("passkeys.destroy")
+	route.Get("/providers", signon.IndexProviders).Name("providers.index")
+	route.Post("/providers/{provider}", signon.AllowProvider).Name("providers.allow")
+	route.Delete("/providers/{provider}", signon.RefuseProvider).Name("providers.refuse")
 	route.Get("/devices", accounts.IndexDevices).Name("devices.index")
 	route.Post("/devices", accounts.StoreDevice).Name("devices.store")
 	route.Put("/devices/{id}", accounts.RenewDevice).Name("devices.renew")
@@ -875,6 +975,7 @@ func inside(route *routing.Router) {
 		people.Post("/current/api-keys", apikeys.Store).Name("api-keys.store")
 		people.Get("/current/api-keys/{id}/opened", apikeys.Opened).Name("api-keys.opened")
 		people.Get("/current/api-keys/{id}/usage", apikeys.Usage).Name("api-keys.usage")
+		people.Post("/current/api-keys/{id}/secret", apikeys.Renew).Name("api-keys.renew")
 		people.Delete("/current/api-keys/{id}", apikeys.Destroy).Name("api-keys.destroy")
 
 		// Who takes care of a group sees the ones that are theirs.
@@ -885,4 +986,32 @@ func inside(route *routing.Router) {
 		people.Put("/current/groups/{ulid}", groups.Update).Name("groups.update")
 		people.Delete("/current/groups/{ulid}", groups.Destroy).Name("groups.destroy")
 	})
+}
+
+// advertising holds the routes that change the ads of an account. Anybody who edits may propose a change,
+// also through a key. Only a person confirms one, and package adchanges says so too. The addresses do not have
+// the word ads: what blocks advertisements in a browser would take them for one.
+func advertising(route *routing.Router) {
+	editor := route.Middleware(access.Role{Minimum: models.Editor})
+	asking := route.Middleware(access.ThrottleAds{}, access.Role{Minimum: models.Editor})
+	person := route.Middleware(access.ThrottleAds{}, access.Person{}, access.Role{Minimum: models.Editor})
+	admin := route.Middleware(access.Person{}, access.Role{Minimum: models.Admin})
+
+	editor.Get("/accounts", ads.IndexAccounts).Name("accounts.index")
+	asking.Get("/accounts/{account}/campaigns", ads.IndexCampaigns).Name("accounts.campaigns")
+	asking.Get("/accounts/{account}/creatives", ads.IndexCreatives).Name("accounts.creatives")
+	admin.Middleware(access.ThrottleAds{}).Get("/logins/{login}/accounts", ads.Available).Name("logins.accounts")
+	admin.Middleware(access.ThrottleAds{}).Post("/accounts", ads.StoreAccount).Name("accounts.store")
+	admin.Patch("/accounts/{account}", ads.UpdateAccount).Name("accounts.update")
+	admin.Delete("/accounts/{account}", ads.DestroyAccount).Name("accounts.destroy")
+
+	editor.Get("/changes", ads.Index).Name("changes.index")
+	asking.Post("/changes", ads.Store).Name("changes.store")
+	asking.Post("/boosts", ads.StoreBoost).Name("boosts.store")
+	editor.Get("/changes/{change}", ads.Show).Name("changes.show")
+	asking.Post("/changes/{change}/refresh", ads.Refresh).Name("changes.refresh")
+	editor.Delete("/changes/{change}", ads.Destroy).Name("changes.destroy")
+	person.Post("/changes/{change}/confirm", ads.Confirm).Name("changes.confirm")
+	person.Post("/changes/{change}/look", ads.Look).Name("changes.look")
+	person.Post("/changes/{change}/resolve", ads.Resolve).Name("changes.resolve")
 }

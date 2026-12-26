@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import type { Fill } from '../filters/filters';
+import { PictureInText } from '../layout/PictureCard';
 import { readMarkdown, type Run } from './read';
+import './notes.css';
 
 export interface MarkdownClasses {
   code: string;
@@ -47,10 +49,13 @@ export function Markdown({
   text,
   fill,
   classes = CLASSES,
+  load,
 }: {
   text: string;
   fill?: Fill;
   classes?: MarkdownClasses;
+  /** Brings an attached picture. Without it there is only its text. */
+  load?: (picture: string) => Promise<Blob>;
 }) {
   return readMarkdown(text, fill).map((it, i) => {
     if (it.kind === 'rule') return <hr key={i} className={classes.rule} />;
@@ -64,6 +69,49 @@ export function Markdown({
             </li>
           ))}
         </Tag>
+      );
+    }
+    if (it.kind === 'code') {
+      return (
+        <pre key={i} className="note-code" tabIndex={0}>
+          <code>{it.text}</code>
+        </pre>
+      );
+    }
+    if (it.kind === 'picture') {
+      return load ? (
+        <PictureInText key={i} picture={it.picture} text={it.text} load={load} />
+      ) : (
+        <p key={i}>{it.text}</p>
+      );
+    }
+    if (it.kind === 'table') {
+      const cell = (runs: Run[]) => <Runs runs={runs} classes={classes} />;
+      return (
+        <div key={i} className="note-table" tabIndex={0}>
+          <table>
+            <thead>
+              <tr>
+                {it.head.map((runs, j) => (
+                  <th key={j} scope="col" style={{ textAlign: it.align[j] }}>
+                    {cell(runs)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {it.rows.map((row, r) => (
+                <tr key={r}>
+                  {row.map((runs, j) => (
+                    <td key={j} style={{ textAlign: it.align[j] }}>
+                      {cell(runs)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       );
     }
     const runs = <Runs runs={it.runs} classes={classes} />;

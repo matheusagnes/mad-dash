@@ -29,6 +29,7 @@ beforeEach(() => {
     dashboardUlid: null,
     draftLayout: null,
     draftTabs: [],
+    draftScenarios: undefined,
     activeTabId: null,
     editBackup: null,
   });
@@ -73,6 +74,26 @@ function useDefaultHandlers() {
 }
 
 describe('PublishBar', () => {
+  it('has nothing to publish in a draft with the scenarios that were published', async () => {
+    const scenarios = [{ id: 's1', name: 'Melhor caso', values: { region: 'Sul' } }];
+    server.use(
+      http.get('*/api/v1/dashboards/:ulid/versions/:version', () =>
+        HttpResponse.json({
+          data: versionDetailPayload({
+            ...snapshot,
+            layout: { tabs: [], items: [layoutItem('w1')], scenarios },
+          }),
+        }),
+      ),
+      http.get('*/api/v1/widgets', () => HttpResponse.json({ data: library })),
+    );
+    useEditorStore.setState({ draftLayout: [layoutItem('w1')], draftScenarios: scenarios });
+    renderWithProviders(
+      <PublishBar beforePublish={async () => true} dashboard={unchangedDashboard} />,
+    );
+    expect(await screen.findByText('Publicado (v3)')).toBeInTheDocument();
+  });
+
   it('shows the unpublished change count and the expandable change list', async () => {
     useDefaultHandlers();
     const user = userEvent.setup();

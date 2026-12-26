@@ -38,9 +38,10 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `trash.purge_blocked` | 409 | The object cannot be erased while something still depends on it: a widget that a published dashboard shows, or a restricted collection with content inside, which would open to everybody. `details.reason` says which, and `details.count` how many. |
 | `trash.restore_blocked` | 409 | The object cannot be restored while the object it belongs to is still in the trash: a widget alert needs its widget back first, a dashboard subscription needs its dashboard. Restore the parent, then retry. |
 | `uploads.table_exists` | 409 | A CSV upload with `mode=create` targets a table that already exists in the organization's Uploads database. Pick another name, or resend with `mode=replace` to drop and rebuild that one table, or with `mode=append` to add the rows to it. |
+| `uploads.table_in_use` | 409 | A model, a widget or a copy in the lake reads the table that you are deleting, and would stop working. `details.usedBy` has them in `items`, and in `hidden` the number of the ones that you may not see. Send `anyway=1` to delete it all the same. |
 | `version.breaks` | 409 | Widgets would lose something or have other numbers, when a model goes back to a version or is saved with `anyway: false`. `details.consequences` lists each part with `kind` (`field`, `metric`, `segment`, or `dataset` for all of the model), `name`, `change` (`removed` or `changed`), `usedBy`, and `hidden`, the number of widgets that you may not see. Send `anyway: true` to go on. |
 | `version.conflict` | 409 | The dashboard changed since it was read — reload the latest state and retry the operation. |
-| `connector.in_use` | 409 | Accounts are still read through the connection. Remove them first. |
+| `connector.in_use` | 409 | Accounts are still read through the connection (`details.accounts`), or [tables are sent](sending-tables.md) through it (`details.outlets`). Remove them first. |
 | `connector.duplicate` | 409 | The account is already read into this data source. |
 | `connector.currency` | 409 | The data source already has accounts of this service in another currency, and the amounts would be added. `details.currencies` has them. |
 | `connector.dashboard_hidden` | 409 | The accounts of this service in the data source have a dashboard already, and whoever asked has no access to it. |
@@ -63,6 +64,12 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `link.password_wrong` | 422 | This is not the password of the public link. |
 | `lake.other_customer` | 422 | It reads something that was [copied to the lake](lake.md#customers) from a customer, and only goes out in a dashboard of that customer. |
 | `customer.no_database` | 422 | [Each customer has its own database](customers.md#one-database-for-each-customer) here, and there is none for who asks: no customer was chosen, or the one of theirs has no connection. Nothing of another customer is given in its place. |
+| `write.unavailable` | 422 | Nothing is [written](writing.md) there. `details.reason` is `login` (the connection has no login that writes), `engine` (it is only read), `same_login` (the one that writes cannot be the one that reads), or `undo_kind`, `undo_status` and `undo_columns` for what cannot be undone. |
+| `write.refused` | 422 | The database did not accept the changes, and nothing changed. `details.reason` may say why: `unique`, `value_missing`, `reference`, `check`, `value_invalid`, `busy`, `refused`, `outside` (the row would not be one that this person sees) or `key`. Whoever does not see every row is not always told. |
+| `write.conflict` | 409 | The row is not as it was read: `details.reason` is `changed` or `gone`, and `details.change` the place of the change in the request. Nothing changed. Read the row again. |
+| `write.repeated` | 409 | A change with this `request` was already sent. `details.status` says how it ended. |
+| `write.failed` | 422 | The procedure failed, and may have changed something before that, by a `COMMIT` of its own. It is in the history as `failed`. `details` are the ones of `write.refused`, when the database gave a reason. Look at the rows before running it again. |
+| `write.unknown` | 502 | The connection was lost while the database was saving. Look at the rows before sending anything again. |
 | `customer.not_empty` | 409 | The [customer](customers.md#archive) still has collections or connections, maybe in the trash. Move them or erase them, or archive the customer. |
 | `theme.unreadable` | 422 | People could not read what is written with the colors of a [theme](brand-and-themes.md#themes) or of the brand. `details.problems` has each one: `mode`, `what` (`text` or `accent`), `on` (`card` or `page`), its `ratio` and the one that it `needs`. |
 | `materialization.disabled` | 422 | Dataset materialization is switched off on this instance (`MD_MATERIALIZE_ENABLED=false`). |
@@ -87,6 +94,7 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `sso.no_account` | — | Google, Microsoft or GitHub vouched for an address that nobody here has and nobody invited. See [sign-in providers](sign-in-providers.md#who-enters). |
 | `sso.email_unverified` | — | The provider does not say that it checked the address. |
 | `sso.use_organization` | 403 | A directory put this person here, so they sign in through their company. Only this one is also an answer of the API, to a passkey. |
+| `sso.provider_refused` | — | The person [turned this provider off](sign-in-providers.md#turning-one-off) in their account. |
 | `sso.metadata_invalid` | 422 | An uploaded SAML identity-provider metadata document could not be read: it is not well-formed XML, it carries a DOCTYPE (never accepted), or it describes no `IDPSSODescriptor`. `message` names the specific problem — this endpoint is admin-only, unlike the login path, which never says which check failed. |
 | `subscription.schedule_invalid` | 422 | The email subscription cadence is incomplete or inconsistent: a weekly schedule needs a weekday, a monthly one needs a day of month, and the timezone must be a valid IANA identifier. |
 | `timeline.import_invalid` | 422 | The timeline CSV import could not be read: the file is empty, it carries no recognizable date and title columns (`details.header` lists the header row that was found), or it holds more rows than `MD_TIMELINES_IMPORT_MAX_ROWS`. Rows whose DATE is unreadable are not an error — they come back in the response `skipped` list with their line numbers. |
@@ -131,23 +139,36 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `export.too_wide` | - | The `error` of a file in RTF, which may have 63 columns, or in the format of Excel 97, which may have 256. Ask for the table in another format. |
 | `repository.invalid` | 422 | The git repository of the [content](content-as-code.md#a-git-repository) cannot be used like this, or there is nothing to propose. `details.field` or `details.reason` says why. |
 | `connector.unknown` | 422 | There is no service with this name. |
-| `connector.unauthorized` | 422 | The service refused the credential. Connect again, or check the key. |
+| `connector.unauthorized` | 422 | The service refused the credential. Connect again, or check the key. `details.reason` is `host_key` when an SFTP server is not the one of the first time, and `private_key` for a key that cannot be read. |
 | `connector.forbidden` | 422 | The credential works, and may not read what was asked for. |
 | `connector.limited` | 422 | The service asked to wait. A reading goes on later by itself. |
 | `connector.unavailable` | 422 | The service did not answer. A reading tries again by itself. |
-| `connector.address` | 422 | The address cannot be called. `details.reason` is `private` for one of the internal network, and `insecure` for a key that would go without `https`. |
+| `connector.address` | 422 | The address cannot be called. `details.reason` is `private` for one of the internal network, `insecure` for a key that would go without encryption, and `certificate` for a server of files whose certificate is not valid. |
 | `connector.rejected` | 422 | The service did not accept the request. `details.reason` is the code that it gives. |
 | `connector.missing` | 422 | The service does not have what was asked for, or the connection does not reach it. |
 | `connector.unexpected` | 422 | The answer of the service is not as its documentation says. |
 | `connector.too_large` | 422 | The file or the answer of the service is above the limit. |
 | `connector.values` | 422 | A value does not fit in the type of its column, which is in `details.reason`. |
+| `connector.columns` | 422 | The file does not have a column that is read from it, which is in `details.reason`. The table stays as it was until somebody confirms the columns. |
 | `connector.no_app` | 422 | Nobody [registered an app](connected-accounts.md#connect-one) at the service. `details.app` says which. |
+| `post.needs_person` | 403 | Only a person who signed in to the studio [publishes](social-posts.md#who-publishes): not a key, a program, or the assistant. |
+| `post.changed` | 409 | The post is not the one that was on the screen of who confirms or approves it. Read it again. |
+| `post.is_out` | 409 | What was asked cannot be done with a post that is out, is going out, or may be out. |
+| `post.not_ready` | 422 | The network would not take the post. `details.problems` has what is wrong, by field. |
+| `post.profile_in_use` | 409 | Posts still wait to go out through the profile or its account. Cancel them first. |
+| `ad.needs_person` | 403 | Only a person who signed in to the studio [changes the ads](ad-changes.md#who-changes-them): not a key, a program, or the assistant. |
+| `ad.changed` | 409 | The network, or the account here, is not as it was on the screen of who confirms. Read the change again. |
+| `ad.is_out` | 409 | The change was confirmed before, or another one of the same campaign or ad is on its way. |
+| `ad.not_ready` | 422 | The change cannot be made now. `details.problems` says why: `off`, `already`, `no_cap`, `over_cap` or `no_budget`. |
+| `ad.account_in_use` | 409 | Changes are on their way in the ad account, or somebody has to say what became of them. |
+| `post.no_space` | 422 | There is no space left for the files of the posts. `details.bytes` is the limit. |
 | `connector.needs_login` | 422 | The service is connected through its own page, and not with a key. |
 | `connector.needs_key` | 422 | The service is connected with a key, and not through a page. |
 | `connector.login_expired` | 422 | The `state` of a sign-in is unknown, was used, is older than fifteen minutes, or is of another person or organization. All are reported identically. |
 | `connector.login_refused` | 422 | The service did not give the access, or the person said no. |
 | `connector.other_person` | 422 | A connection was made again with another account of the service. |
 | `connector.not_shelf` | 422 | The data source does not keep connected accounts. |
+| `connector.not_source` | 422 | The service takes rows and gives none, so it has no accounts to read. |
 | `connector.no_space` | 422 | The tables of the data source reached `MD_CONNECTORS_MAX_MB`. It is the reason of a reading that failed. |
 | `rate_limit.exceeded` | 429 | Too many requests against a rate-limited operation; retry after the window resets (`Retry-After` header). |
 | `internal.error` | 500 | Unexpected server-side failure — nothing actionable in the request itself. Check the server logs. |

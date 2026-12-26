@@ -16,10 +16,12 @@ import (
 	"app/handlers/connectors"
 	"app/handlers/oauth"
 	"app/handlers/outside"
+	"app/handlers/posts"
 	"app/handlers/provisioning"
 	"app/handlers/signon"
 	"app/models"
 	"app/phones"
+	"app/posting"
 	"app/studio"
 )
 
@@ -36,12 +38,14 @@ func Bare(route *routing.Router, cfg *config.Config) {
 }
 
 // visitors holds the two channels of people without an account. They are not part of the
-// API: nobody signs in there, and each credential opens one published dashboard.
+// API: nobody signs in there, and each credential opens one published dashboard, or one timeline.
 func visitors(route *routing.Router) {
 	channel := route.Middleware(access.Counted{}, access.Compressed{}, access.Private{}, middleware.SecurityHeaders{})
 	channel.Prefix("/api/embed/v1").Name("embed.").Group(func(route *routing.Router) {
 		route.Options("/{path...}", outside.Preflight).Name("preflight")
 		route.Middleware(access.Channel{Name: models.EmbedChannel}, access.ThrottleSignOn{}).Post("/session", signon.EnterPage).Name("session.store")
+		route.Middleware(access.Channel{Name: models.EmbedChannel}, access.EmbedTimeline{}, access.ThrottleVisitors{}).
+			Get("/timelines/{timeline}", outside.Timeline).Name("timelines.show")
 		visitor := route.Middleware(access.Channel{Name: models.EmbedChannel}, access.Embed{}, access.ThrottleVisitors{})
 		visitor.Get("/dashboards/{dashboard}", outside.Dashboard).Name("dashboards.show")
 		visitor.Get("/dashboards/{dashboard}/assistant", outside.Ask).Name("assistant.ask")
@@ -50,6 +54,12 @@ func visitors(route *routing.Router) {
 		visitor.Get("/widgets/{ulid}/render", outside.Render).Name("widgets.render")
 		visitor.Get("/widgets/{ulid}/summary", outside.Summary).Name("widgets.summary")
 		visitor.Get("/dashboards/{dashboard}/pictures/{picture}", outside.Picture).Name("pictures.show")
+		visitor.Get("/writes/{ulid}", outside.ShowWriting).Name("writes.show")
+		visitor.Get("/writes/{ulid}/records", outside.Records).Name("writes.records")
+		visitor.Post("/writes/{ulid}/calls", outside.Call).Name("writes.calls.store")
+		visitor.Post("/writes/{ulid}/changes", outside.Change).Name("writes.changes.store")
+		visitor.Get("/writes/{ulid}/changes", outside.PastChanges).Name("writes.changes.index")
+		visitor.Post("/writes/{ulid}/changes/{change}/undo", outside.Undo).Name("writes.changes.undo")
 		visitor.Get("/dashboards/{dashboard}/live/{item}", outside.Live).Name("live.show")
 		visitor.Post("/downloads", outside.Download).Name("downloads.store")
 		visitor.Middleware(access.ThrottleFiles{}).Post("/exports", outside.StoreFile).Name("exports.store")
@@ -72,7 +82,16 @@ func visitors(route *routing.Router) {
 		route.Post("/accounts", connectors.AddInvited).Name("accounts.store")
 	})
 	channel.Prefix("/api/public/v1").Name("public.").Middleware(access.Channel{Name: models.PublicChannel}, access.ThrottleUnlocks{}).
-		Post("/dashboards/{token}/unlock", outside.Unlock).Name("unlock")
+		Group(func(route *routing.Router) {
+			route.Post("/dashboards/{token}/unlock", outside.Unlock).Name("unlock")
+			route.Post("/timelines/{token}/unlock", outside.Unlock).Name("timelines.unlock")
+		})
+	channel.Prefix("/api/public/v1/timelines/{token}").Name("public.timelines.").
+		Middleware(access.Channel{Name: models.PublicChannel}, access.TimelineLink{}, access.ThrottleVisitors{}).
+		Group(func(route *routing.Router) {
+			route.Get("/", outside.Timeline).Name("show")
+			route.Post("/visits", outside.Visited).Name("visits.store")
+		})
 	channel.Prefix("/api/public/v1").Name("public.").Middleware(access.Channel{Name: models.PublicChannel}, access.PublicLink{}, access.ThrottleVisitors{}).
 		Group(func(route *routing.Router) {
 			route.Get("/dashboards/{token}", outside.Dashboard).Name("dashboards.show")
@@ -89,6 +108,13 @@ func visitors(route *routing.Router) {
 			route.Post("/dashboards/{token}/visits", outside.Visited).Name("visits.store")
 			route.Post("/dashboards/{token}/downloads", outside.Download).Name("downloads.store")
 		})
+	// Whoever a customer chose looks at the posts, and says what they think.
+	review := channel.Prefix("/api/public/v1/post-links").Name("public.posts.").Middleware(access.Channel{Name: models.PublicChannel})
+	review.Middleware(access.ThrottleUnlocks{}).Post("/{token}/unlock", posts.UnlockLink).Name("unlock")
+	review.Middleware(access.ThrottleReviews{}, access.PostLink{}).Get("/{token}", posts.Review).Name("show")
+	review.Middleware(access.ThrottleAnswers{}, access.PostLink{}).Post("/{token}/posts/{post}/notes", posts.Answer).Name("notes.store")
+	// The networks come for the pictures and videos of a post, with an address that ends.
+	channel.Get(posting.FilesPath+"{name}", posts.Fetch).Name("posts.files")
 	told := channel.Middleware(access.ThrottleTold{})
 	told.Get(phones.Path+"{channel}", outside.VerifyWhatsApp).Name("whatsapp.verify")
 	told.Post(phones.Path+"{channel}", outside.HearWhatsApp).Name("whatsapp.hear")

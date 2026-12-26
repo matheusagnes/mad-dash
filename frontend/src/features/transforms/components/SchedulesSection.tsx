@@ -24,6 +24,7 @@ import {
   DialogContent,
   DialogDescription,
   DialogFooter,
+  DialogForm,
   DialogHeader,
   DialogTitle,
 } from '@/shared/ui/dialog';
@@ -190,47 +191,49 @@ function ScheduleDialog({
           <DialogTitle>{t(one ? 'times.editTitle' : 'times.add')}</DialogTitle>
           <DialogDescription>{t('times.dialogHint')}</DialogDescription>
         </DialogHeader>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="schedule-name">{t('times.name')}</Label>
-          <Input
-            id="schedule-name"
-            maxLength={120}
-            value={name}
-            onChange={(event) => setName(event.target.value)}
+        <DialogForm
+          onSubmit={() => {
+            if (name.trim() === '' || save.isPending) return;
+            save.mutate({ name: name.trim(), tags, schedule }, { onSuccess: onClose });
+          }}
+        >
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="schedule-name">{t('times.name')}</Label>
+            <Input
+              id="schedule-name"
+              maxLength={120}
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+            />
+          </div>
+          <TagsField
+            id="schedule-tags"
+            label={t('times.tags')}
+            hint={t('times.tagsHint')}
+            value={tags}
+            known={known}
+            onChange={setTags}
           />
-        </div>
-        <TagsField
-          id="schedule-tags"
-          label={t('times.tags')}
-          hint={t('times.tagsHint')}
-          value={tags}
-          known={known}
-          onChange={setTags}
-        />
-        <RhythmFields
-          value={schedule}
-          shortest={lake.data?.shortestMinutes ?? 15}
-          timezone={timezone}
-          onChange={setSchedule}
-        />
-        {save.isError && (
-          <p role="alert" className="text-sm font-medium text-destructive">
-            {problem(save.error)}
-          </p>
-        )}
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
-            {tCommon('cancel')}
-          </Button>
-          <Button
-            disabled={name.trim() === '' || save.isPending}
-            onClick={() =>
-              save.mutate({ name: name.trim(), tags, schedule }, { onSuccess: onClose })
-            }
-          >
-            {t('save')}
-          </Button>
-        </DialogFooter>
+          <RhythmFields
+            value={schedule}
+            shortest={lake.data?.shortestMinutes ?? 15}
+            timezone={timezone}
+            onChange={setSchedule}
+          />
+          {save.isError && (
+            <p role="alert" className="text-sm font-medium text-destructive">
+              {problem(save.error)}
+            </p>
+          )}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
+              {tCommon('cancel')}
+            </Button>
+            <Button type="submit" disabled={name.trim() === '' || save.isPending}>
+              {t('save')}
+            </Button>
+          </DialogFooter>
+        </DialogForm>
       </DialogContent>
     </Dialog>
   );

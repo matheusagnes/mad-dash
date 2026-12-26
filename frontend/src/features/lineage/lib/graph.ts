@@ -18,6 +18,7 @@ export const IMPACT_ORDER = [
   'dashboard',
   'subscription',
   'alert',
+  'outlet',
   'publicLink',
   'embedToken',
   'share',

@@ -14,24 +14,31 @@
 // the pencil flips the cell into an in-place textarea with a live preview
 // beside it, committing on "Salvar" (Escape cancels, Cmd/Ctrl+Enter saves).
 import { Check, GripVertical, Hash, Move, Pencil, X } from 'lucide-react';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { cn } from '@/lib/cn';
 import { Callout } from '@/shared/blocks/Callout';
-import type { Fill } from '@/shared/filters/filters';
+import type { Fill, FilterValues } from '@/shared/filters/filters';
 import { LinkCard } from '@/shared/layout/LinkCard';
-import { LiveCard } from '@/shared/layout/LiveCard';
+import { LiveCard, type LiveShown } from '@/shared/layout/LiveCard';
+import { PageCard } from '@/shared/layout/PageCard';
 import { PictureCard } from '@/shared/layout/PictureCard';
 import { SheetCard } from '@/shared/layout/SheetCard';
 import { Markdown } from '@/shared/notes/Markdown';
 import { Button } from '@/shared/ui/button';
+import { ActionCard } from '@/shared/writes/ActionCard';
+import { RecordsCard } from '@/shared/writes/RecordsCard';
+import type { Writer } from '@/shared/writes/types';
+import { whereOf } from '@/shared/writes/values';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
 import { dashboardsApi } from '../api';
 import { askLive } from '../lib/live';
-import { MAX_TEXT_LENGTH, TEXT_TONES } from '../lib/layout';
+import { isOfStudio, MAX_TEXT_LENGTH, TEXT_TONES } from '../lib/layout';
 import { markdownClasses, passageClasses } from '../lib/markdown-classes';
 import type { DashboardFilterDef, TextItem, TextTone } from '../types';
+
+const NONE: FilterValues = {};
 
 interface Props {
   item: TextItem;
@@ -42,17 +49,28 @@ interface Props {
   ) => void;
   onRemove?: (id: string) => void;
   onArrange?: () => void;
+  /** Whether the card can be dragged, which a narrow screen does not let. */
+  canDrag?: boolean;
   onLinkEdit?: (item: TextItem) => void;
+  /** The page of another system does not make pictures, sheets nor live cards. */
+  isInside?: boolean;
   /** Brings the picture of a card. It has to stay the same function. */
   loadPicture?: (picture: string) => Promise<Blob>;
+  /** Brings a live card by its id, for who only reads the ones of this dashboard. */
+  loadLive?: (item: string, locale: string) => Promise<LiveShown>;
   /** Writes the values of the filters in place of their {{marks}}. */
   fill?: Fill;
   /** The address of a link or a picture, with the values of the filters. */
   url?: string;
+  /** The numbers over a picture. */
+  over?: ReactNode;
   /** The filters that the author put in this card. */
   filters?: ReactNode;
   /** The filters that a text may show. */
   filterDefs?: DashboardFilterDef[];
+  filterValues?: FilterValues;
+  /** Writes in the databases, for the cards that do. It has to stay the same object. */
+  writer?: Writer;
   /** In a document: the texts are the page, and not notes between the cards. */
   isPassage?: boolean;
   /** Opens the numbers of the questions, and gets the mark of the chosen one. */
@@ -65,12 +83,18 @@ export function TextCell({
   onChange,
   onRemove,
   onArrange,
+  canDrag = editMode,
   onLinkEdit,
+  isInside = false,
   loadPicture,
+  loadLive,
   fill = (text) => text,
   url = item.url,
+  over,
   filters,
   filterDefs = [],
+  filterValues = NONE,
+  writer,
   isPassage = false,
   onNumber,
 }: Props) {
@@ -80,13 +104,19 @@ export function TextCell({
   const [value, setValue] = useState(item.text);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
+  const { limits } = item;
+  const where = useMemo(
+    () => whereOf(limits, filterDefs, filterValues),
+    [limits, filterDefs, filterValues],
+  );
+
   // Leaving edit mode (Done / Discard) must never strand an open editor —
   // derived, not synchronized: there is no state to reset, only a render to
   // not do.
   const isEditing = editing && editMode;
 
   const open = () => {
-    if (['link', 'image', 'sheet', 'live'].includes(item.variant)) {
+    if (['link', 'image', 'page', 'action', 'records', 'sheet', 'live'].includes(item.variant)) {
       onLinkEdit?.(item);
       return;
     }
@@ -119,7 +149,12 @@ export function TextCell({
   const body = empty ? (
     <p className="text-sm italic text-muted-foreground">{t('text.emptyHint')}</p>
   ) : (
-    <Markdown text={item.text} fill={fill} classes={isPassage ? passageClasses : markdownClasses} />
+    <Markdown
+      text={item.text}
+      fill={fill}
+      classes={isPassage ? passageClasses : markdownClasses}
+      load={loadPicture}
+    />
   );
 
   const prose = (
@@ -140,6 +175,24 @@ export function TextCell({
       )}
     </div>
   );
+
+  const writing = {
+    ulid: item.write ?? '',
+    where,
+    closed: item.closed,
+    inert: editMode,
+  };
+  const writes =
+    writer && item.variant === 'action' ? (
+      <ActionCard
+        {...writing}
+        writer={writer}
+        title={fill(item.title ?? '')}
+        text={fill(item.text)}
+      />
+    ) : writer && item.variant === 'records' ? (
+      <RecordsCard {...writing} writer={writer} title={fill(item.title ?? '')} />
+    ) : null;
 
   const callout = (
     <div className="md-blocks h-full" data-testid="text-card-body">
@@ -174,7 +227,15 @@ export function TextCell({
         load={loadPicture}
         url={url}
         inside={item.dashboard ? { href, open: () => void navigate(href) } : undefined}
-      />
+      >
+        {over}
+      </PictureCard>
+    </div>
+  );
+
+  const page = (
+    <div className="h-full" inert={editMode || onArrange !== undefined}>
+      <PageCard title={fill(item.title ?? '')} url={url} closed={item.closed} />
     </div>
   );
 
@@ -186,7 +247,12 @@ export function TextCell({
 
   const live = item.live && (
     <div className="cell-block md-blocks h-full" inert={editMode || onArrange !== undefined}>
-      <LiveCard title={fill(item.title ?? '')} ask={askLive(item.live)} load={dashboardsApi.live} />
+      <LiveCard
+        key={askLive(item.live)}
+        title={fill(item.title ?? '')}
+        ask={loadLive ? item.id : askLive(item.live)}
+        load={loadLive ?? dashboardsApi.live}
+      />
     </div>
   );
 
@@ -211,7 +277,7 @@ export function TextCell({
             aria-label={t('text.previewLabel')}
           >
             <div className="space-y-2 break-words text-sm">
-              <Markdown text={value} fill={fill} classes={markdownClasses} />
+              <Markdown text={value} fill={fill} classes={markdownClasses} load={loadPicture} />
             </div>
           </div>
         </div>
@@ -316,15 +382,17 @@ export function TextCell({
           )}
           {editMode && (
             <>
-              <button
-                type="button"
-                className="grid h-6 w-6 place-items-center rounded text-muted-foreground hover:bg-secondary hover:text-foreground [@media(hover:none)]:h-11 [@media(hover:none)]:w-11"
-                title={t('text.edit')}
-                aria-label={t('text.edit')}
-                onClick={open}
-              >
-                <Pencil className="h-3 w-3" />
-              </button>
+              {!(isInside && isOfStudio(item)) && (
+                <button
+                  type="button"
+                  className="grid h-6 w-6 place-items-center rounded text-muted-foreground hover:bg-secondary hover:text-foreground [@media(hover:none)]:h-11 [@media(hover:none)]:w-11"
+                  title={t('text.edit')}
+                  aria-label={t('text.edit')}
+                  onClick={open}
+                >
+                  <Pencil className="h-3 w-3" />
+                </button>
+              )}
               <button
                 type="button"
                 className="grid h-6 w-6 place-items-center rounded text-muted-foreground hover:bg-secondary hover:text-destructive [@media(hover:none)]:h-11 [@media(hover:none)]:w-11"
@@ -341,7 +409,7 @@ export function TextCell({
 
       {(editMode || onArrange) && (
         <div className="flex min-h-9 items-center gap-2 px-3 pe-12 pt-2">
-          {editMode && (
+          {canDrag && (
             <GripVertical
               className="h-3.5 w-3.5 shrink-0 cursor-grab text-muted-foreground"
               aria-hidden="true"
@@ -362,7 +430,9 @@ export function TextCell({
           !editMode && bare && 'pt-1',
           // Beside the cards that it names, and not beside the ones before.
           item.variant === 'heading' && 'flex flex-col justify-end pb-0',
-          !editMode && ['link', 'image', 'sheet', 'live'].includes(item.variant) && 'p-0',
+          !editMode &&
+            (writes || ['link', 'image', 'page', 'sheet', 'live'].includes(item.variant)) &&
+            'p-0',
         )}
       >
         {item.variant === 'callout'
@@ -371,13 +441,15 @@ export function TextCell({
             ? link
             : item.variant === 'image'
               ? picture
-              : item.variant === 'sheet'
-                ? sheet
-                : item.variant === 'live'
-                  ? live
-                  : prose}
+              : item.variant === 'page'
+                ? page
+                : item.variant === 'sheet'
+                  ? sheet
+                  : item.variant === 'live'
+                    ? live
+                    : (writes ?? prose)}
       </div>
-      {item.variant !== 'link' && item.variant !== 'image' && filters}
+      {!['link', 'image', 'page'].includes(item.variant) && filters}
     </div>
   );
 }

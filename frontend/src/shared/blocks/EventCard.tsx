@@ -10,6 +10,7 @@
 
 import { useEffect, type CSSProperties } from 'react';
 import { formatEventDate } from './annotations';
+import { EventNumberText } from './EventNumberText';
 import { getBlockLocale } from './format';
 import type { BlockEvent } from './types';
 
@@ -49,6 +50,11 @@ export function EventCard({
             {formatEventDate(event, locale)}
             {event.timeline && <span className="blk-evt-tl"> · {event.timeline}</span>}
           </div>
+          {event.number && (
+            <div className="blk-evt-desc">
+              <EventNumberText number={event.number} />
+            </div>
+          )}
           {event.description && <div className="blk-evt-desc">{event.description}</div>}
         </div>
       ))}

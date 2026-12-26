@@ -60,6 +60,7 @@ type Databases struct {
 	pools    *transport.Pools
 	ours     *transport.Pools // for the files of the copies, which no source may be in
 	files    *transport.Pools // for the queries of the files, which take longer
+	writers  *transport.Pools // for the login that writes, apart from everything that reads
 	rows     int              // where some databases stop
 	together flights
 }
@@ -80,7 +81,9 @@ func New(settings Settings) *Databases {
 	d.ours = transport.NewPools(limits)
 	limits.Dial, limits.Allow, limits.Enter = d.guard.DialContext, d.allow, enter(cloud.New(settings.Environment))
 	d.pools = transport.NewPools(limits)
-	limits.Statement, limits.Open = settings.Export, 2
+	limits.Open = 2
+	d.writers = transport.NewPools(limits)
+	limits.Statement = settings.Export
 	d.files = transport.NewPools(limits)
 
 	return d
@@ -94,6 +97,7 @@ func (d *Databases) Close() {
 	d.pools.Close()
 	d.ours.Close()
 	d.files.Close()
+	d.writers.Close()
 }
 
 // Check refuses a source that would not be connected to, before it is stored.
@@ -235,10 +239,10 @@ func address(source *models.DataSource) transport.Source {
 		to.TLS = transport.TLS{Mode: option(source, "ssl_mode"), Authority: option(source, "ssl_ca"), Certificate: option(source, "ssl_cert")}
 	}
 	switch source.Engine {
-	case transport.SQLServer:
+	case transport.SQLServer, transport.Sybase:
 		to.PlainText = !flag(source.Option("encrypt"), true)
 		to.AnyCertificate = flag(source.Option("trust_server_certificate"), false)
-	case transport.ClickHouse, transport.Trino, transport.Spark:
+	case transport.ClickHouse, transport.Trino, transport.Spark, transport.Druid:
 		to.PlainText = !flag(source.Option("secure"), false)
 	}
 	if source.Mode == "ssh" && transport.Tunnels(source.Engine) {
@@ -251,7 +255,7 @@ func address(source *models.DataSource) transport.Source {
 // HasSSLModes tells whether a source takes ssl_mode, ssl_ca and ssl_cert in its options, and
 // the private key of the last one as its credentials.
 func HasSSLModes(source *models.DataSource) bool {
-	return slices.Contains([]string{transport.Postgres, transport.Redshift, transport.MySQL, transport.Oracle, transport.MongoDB}, source.Engine)
+	return slices.Contains([]string{transport.Postgres, transport.Redshift, transport.MySQL, transport.Oracle, transport.MongoDB, transport.Vertica}, source.Engine)
 }
 
 // Open reads a stored secret. Nil and empty are no secret.

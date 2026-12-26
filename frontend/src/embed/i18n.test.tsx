@@ -36,7 +36,7 @@ describe('embed i18n — bundles', () => {
     await embedI18n.changeLanguage(resolveLocale('es-AR'));
 
     expect(embedI18n.language).toBe('es');
-    expect(embedI18n.t('embed:loading')).toBe('Cargando dashboard…');
+    expect(embedI18n.t('embed:loading')).toBe('Cargando…');
     expect(embedI18n.t('embed:filter.clear')).toBe('Limpiar filtros');
   });
 

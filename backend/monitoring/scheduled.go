@@ -77,6 +77,23 @@ func Scheduled(ctx context.Context) ([]Planned, error) {
 		}
 	}
 
+	outlets, err := tenant.Readable(ctx, tenant.Query[models.WidgetOutlet](ctx).WhereEq("enabled", true).OrderBy("id"))
+	if err != nil {
+		return nil, err
+	}
+	names := Names{}
+	for i := range outlets {
+		names.Want(models.WidgetKind, outlets[i].WidgetID)
+	}
+	if err := names.Find(ctx); err != nil {
+		return nil, err
+	}
+	for i := range outlets {
+		if card := names.Of(models.WidgetKind, outlets[i].WidgetID); card != nil && !card.Deleted {
+			add(Planned{Task: models.OutletsTask, ULID: outlets[i].ULID, Subject: card, Detail: &outlets[i].Name}, deliveries.OutletSchedule(&outlets[i]), outlets[i].LastRunAt)
+		}
+	}
+
 	if !services.From(ctx).Settings.Copies.Enabled {
 		return sorted(all), nil
 	}

@@ -66,6 +66,14 @@ const (
 	CustomerDatabases     AuditAction = "customer_databases_changed"
 	OverviewChanged       AuditAction = "customer_overview_changed"
 
+	// WritingChanged is about the login that writes, and WriteTargetChanged about what it may
+	// write and who may ask it to.
+	WritingChanged     AuditAction = "writing_changed"
+	WriteTargetChanged AuditAction = "write_target_changed"
+	RowsWritten        AuditAction = "rows_written"
+	ProcedureCalled    AuditAction = "procedure_called"
+	WritingUndone      AuditAction = "writing_undone"
+
 	BrandChanged AuditAction = "brand_changed"
 	ThemeCreated AuditAction = "theme_created"
 	ThemeChanged AuditAction = "theme_changed"
@@ -81,12 +89,19 @@ const (
 	AssistantChanged AuditAction = "assistant_changed"
 	ConversationRead AuditAction = "conversation_read"
 
+	// An outlet is a table whose rows are kept at another service.
+	OutletCreated AuditAction = "outlet_created"
+	OutletChanged AuditAction = "outlet_changed"
+	OutletDeleted AuditAction = "outlet_deleted"
+
 	LakeAdded      AuditAction = "lake_table_added"
 	LakeEdited     AuditAction = "lake_table_changed"
 	LakeRemoved    AuditAction = "lake_table_removed"
 	LakeLetIn      AuditAction = "lake_copy_published" // although a check held it
 	LakeTurnedAway AuditAction = "lake_copy_discarded"
 	LakePersonGone AuditAction = "lake_person_erased"
+
+	UploadDeleted AuditAction = "uploaded_table_deleted"
 
 	LakePlanned     AuditAction = "lake_plan_proposed"
 	LakePlanLetIn   AuditAction = "lake_plan_approved"
@@ -99,6 +114,30 @@ const (
 	TransformOpened AuditAction = "transform_opened"
 	TransformClosed AuditAction = "transform_closed"
 	TimesChanged    AuditAction = "transform_schedule_changed"
+
+	// A post goes from PostConfirmed, by a person, to one of the other three.
+	PostConfirmed     AuditAction = "post_confirmed"
+	PostCancelled     AuditAction = "post_cancelled"
+	PostWentOut       AuditAction = "post_published"
+	PostDidNot        AuditAction = "post_failed"
+	PostInDoubt       AuditAction = "post_unknown"
+	PostResolved      AuditAction = "post_resolved" // a person said what became of it
+	PostReviewed      AuditAction = "post_reviewed"
+	PostLoginChanged  AuditAction = "post_account_changed"
+	PostProfileChange AuditAction = "post_profile_changed"
+	PostLinkOpened    AuditAction = "post_link_opened"
+	PostLinkChanged   AuditAction = "post_link_changed"
+	PostLinkClosed    AuditAction = "post_link_closed"
+
+	// A change of the ads goes from AdConfirmed, by a person, to one of the next three.
+	AdConfirmed      AuditAction = "ad_change_confirmed"
+	AdChanged        AuditAction = "ad_changed"
+	AdNotChanged     AuditAction = "ad_change_failed"
+	AdInDoubt        AuditAction = "ad_change_unknown"
+	AdResolved       AuditAction = "ad_change_resolved" // a person said what became of it
+	AdProposed       AuditAction = "ad_change_proposed"
+	AdDiscarded      AuditAction = "ad_change_discarded"
+	AdAccountChanged AuditAction = "ad_account_changed"
 
 	KeyCreated AuditAction = "key_created"
 	KeyChanged AuditAction = "key_changed"
@@ -114,12 +153,17 @@ var AuditActions = []AuditAction{
 	GroupCreated, GroupChanged, GroupDeleted, AccessChanged, DataRulesChanged, ProtectionChanged, SignInRulesChanged, MailChanged, SignOnChanged,
 	CustomerCreated, CustomerChanged, CustomerArchived, CustomerReopened, CustomerResumed, CustomerDeleted,
 	CustomerTeamChanged, CustomerPersonAdded, CustomerPersonRemoved, CustomerContent, CustomerDatabases, OverviewChanged,
+	WritingChanged, WriteTargetChanged, RowsWritten, ProcedureCalled, WritingUndone,
 	BrandChanged, ThemeCreated, ThemeChanged, ThemeDeleted, TranslationsChanged,
 	TemplateChosen, TemplateApplied, CommentShared,
 	AssistantChanged, ConversationRead,
+	OutletCreated, OutletChanged, OutletDeleted,
 	LakeAdded, LakeEdited, LakeRemoved, LakeLetIn, LakeTurnedAway, LakePersonGone,
-	LakePlanned, LakePlanLetIn, LakePlanDropped,
-	TransformAdded, TransformEdited, TransformRemoved, TransformOpened, TransformClosed, TimesChanged,
+	LakePlanned, LakePlanLetIn, LakePlanDropped, UploadDeleted,
+	TransformAdded, TransformEdited, TransformRemoved,
+	PostConfirmed, PostCancelled, PostWentOut, PostDidNot, PostInDoubt, PostResolved, PostReviewed, PostLoginChanged, PostProfileChange, PostLinkOpened, PostLinkChanged, PostLinkClosed,
+	TransformOpened, TransformClosed, TimesChanged,
+	AdProposed, AdConfirmed, AdDiscarded, AdChanged, AdNotChanged, AdInDoubt, AdResolved, AdAccountChanged,
 	KeyCreated, KeyChanged, KeyRevoked, AgentActed,
 	ContentApplied, ContentProposed, RepositoryChanged, SourceReplaced,
 }

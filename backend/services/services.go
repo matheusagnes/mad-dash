@@ -64,19 +64,24 @@ type Services struct {
 // Accounts is how to reach other services. A test puts its own server in the place of theirs.
 type Accounts struct {
 	HTTP    *http.Client
-	Secrets *http.Client // for a request with a credential
+	Secrets *http.Client   // for a request with a credential
+	Files   *http.Client   // for a request that sends or brings a video
+	Guard   *network.Guard // for what does not go over HTTP
 	Bases   map[string]string
 	Sleep   func(context.Context, time.Duration) error
 }
 
 // accounts keeps the network of the installation closed unless somebody opens it for this:
 // whoever types an address there chooses where the server calls.
-func accounts(private bool, most int64) *Accounts {
+func accounts(private bool, most, file int64) *Accounts {
 	const patience = 2 * time.Minute
 
 	guard := &network.Guard{BlockPrivate: !private}
 
-	return &Accounts{HTTP: network.ClientFor(guard, patience, most), Secrets: network.ClientForSecrets(guard, patience, most)}
+	files := network.ClientForSecrets(guard, patience, file)
+	files.Timeout = PostUpload
+
+	return &Accounts{HTTP: network.ClientFor(guard, patience, most), Secrets: network.ClientForSecrets(guard, patience, most), Files: files, Guard: guard}
 }
 
 func New(env *config.Env, app *laravel.App) Services {
@@ -115,7 +120,7 @@ func New(env *config.Env, app *laravel.App) Services {
 		LDAP:       ldap.New(ldapSettings(env)),
 		Guard:      guard,
 		Sender:     notify.NewSender(guard, read.Notify),
-		Accounts:   accounts(env.Bool("MD_CONNECTORS_PRIVATE_NETWORKS", false), max(64<<20, int64(read.UploadKB)<<10+1)),
+		Accounts:   accounts(env.Bool("MD_CONNECTORS_PRIVATE_NETWORKS", false), max(64<<20, int64(read.UploadKB)<<10+1), read.Posts.FileBytes+1),
 		Models:     &llm.Client{HTTP: network.ClientForSecrets(guard, 0, llm.MaxStream), Timeout: read.AI.Timeout},
 		Providers: llm.Providers(llm.Addresses{
 			OpenRouter: address("OPENROUTER_URL", "https://openrouter.ai/api/v1"),

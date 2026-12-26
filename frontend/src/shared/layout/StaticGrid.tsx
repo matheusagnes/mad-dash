@@ -3,7 +3,7 @@ import { rowsToPx, type LayoutGeometry, type ResolvedItem } from './responsive';
 import './static-grid.css';
 
 const isFitted = ({ kind, variant }: LayoutGeometry) =>
-  kind === 'text' && !['image', 'link', 'sheet', 'live'].includes(variant ?? '');
+  kind === 'text' && !['image', 'link', 'records', 'sheet', 'live'].includes(variant ?? '');
 
 interface Props<I extends LayoutGeometry> {
   cells: ResolvedItem<I>[];

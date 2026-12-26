@@ -110,6 +110,10 @@
   text-align: start;
 }
 
+.pub-timeline {
+  max-width: 760px;
+  margin-inline: auto;
+}
 .pub-foot {
   display: flex;
   align-items: center;

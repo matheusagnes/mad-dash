@@ -19,7 +19,9 @@ import (
 	"app/engine/widget"
 	"app/models"
 	"app/permissions"
+	"app/services"
 	"app/tenant"
+	"app/writes"
 )
 
 // Document is what a dashboard shows: its draft, or one of its versions. The layout, the
@@ -104,10 +106,21 @@ func opened(ctx context.Context, board *models.Dashboard, draft bool) (*Document
 	return At(board, &version)
 }
 
-// CloseLinks takes out of a layout what is about dashboards that the reader cannot open. May is
-// nil for a visitor, who cannot open any. Every layout that somebody only reads comes through
-// here.
-func CloseLinks(ctx context.Context, may *permissions.Permissions, layout *dashboard.Layout) error {
+// CloseLinks takes out of a layout what is about dashboards that the reader cannot open, and the
+// pages of sites that are not allowed. May is nil for a visitor, who cannot open any. Every layout
+// that somebody only reads comes through here, and loses what they may not write too. Writes are the
+// ones that a visitor may.
+func CloseLinks(ctx context.Context, may *permissions.Permissions, layout *dashboard.Layout, writable ...string) error {
+	layout.ClosePages(services.From(ctx).Settings.MayShow)
+	if there := layout.Writes(); there != nil {
+		if may != nil {
+			var err error
+			if writable, err = writes.Open(ctx, may, there); err != nil {
+				return err
+			}
+		}
+		layout.CloseWrites(func(ulid string) bool { return slices.Contains(writable, ulid) })
+	}
 	links := layout.Links()
 	if links == nil {
 		return nil

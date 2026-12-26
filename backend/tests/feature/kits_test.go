@@ -4,6 +4,7 @@ import (
 	"encoding/json/v2"
 	"net/http"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"go.laravel.com/db"
@@ -46,7 +47,10 @@ func TestEveryKitHasAnExample(t *testing.T) {
 			t.Errorf("%s has %d cards", name, len(shown.Data.Layout.Items))
 		}
 		for _, item := range shown.Data.Layout.Items {
-			contains(t, editor.Get(rendered(item.Widget, dashboards+"/"+first[name])).AssertOK().Body, `"rowCount":`)
+			body := editor.Get(rendered(item.Widget, dashboards+"/"+first[name])).AssertOK().Body
+			if !strings.Contains(body, `"rowCount":`) || strings.Contains(body, `"rowCount":0,`) {
+				t.Errorf("%s has a card without rows: %s", name, body)
+			}
 		}
 	}
 	left(t, client, "data_sources", 1)

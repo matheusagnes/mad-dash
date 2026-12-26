@@ -333,3 +333,41 @@ func TestARuleOutlivesTheNameOfItsMetric(t *testing.T) {
 		}
 	}
 }
+
+func TestHowMuchOfItsGoalANumberIs(t *testing.T) {
+	goals := []widget.GoalLine{{Value: new(40.0), Of: "b"}, {Value: new(80.0), Of: "a"}, {Value: new(1.0), Of: "a"}}
+	build := func(kind widget.Type, columns []block.Column, style widget.Style, rows rows) Answer {
+		b, err := block.Build(block.Data{Columns: columns, Rows: rows}, block.Spec{Type: kind, Style: style})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return Answer{Block: b}
+	}
+	end := widget.Style{Goals: []widget.GoalLine{{Value: new(200.0)}}}
+	numbers := build(widget.KPIs, []block.Column{number("a"), number("b"), number("c")}, widget.Style{Goals: goals}, rows{{60.0, 50.0, 1.0}})
+	bars := build(widget.Progress, []block.Column{text("who"), number("n")}, end, rows{{"Ana", 100.0}, {"Bia", 250.0}})
+	cut := bars
+	cut.Truncated = true
+	for name, c := range map[string]struct {
+		answer Answer
+		metric string
+		want   float64
+		reason string
+	}{
+		"a number":            {numbers, "a", 75, ""},
+		"another one":         {numbers, "b", 125, ""},
+		"without a goal":      {numbers, "c", 0, GoalUnavailable},
+		"a gauge":             {build(widget.Gauge, []block.Column{number("n")}, end, rows{{50.0}}), "value", 25, ""},
+		"a trend":             {build(widget.Trend, []block.Column{date("d"), number("n")}, end, rows{{"2026-01-01", 1.0}, {"2026-02-01", 150.0}}), "value", 75, ""},
+		"one bar":             {bars, "Bia", 125, ""},
+		"the farthest bar":    {bars, "value", 50, ""},
+		"when some are gone":  {cut, "value", 0, ResultTruncated},
+		"what takes no goals": {build(widget.Donut, []block.Column{text("who"), number("n")}, widget.Style{}, rows{{"Ana", 1.0}}), "Ana", 0, GoalUnavailable},
+	} {
+		reading, met, err := Rule{c.metric, OfGoal, Below, 100}.Evaluate(c.answer, time.Time{})
+		if Reason(err) != c.reason || reading.Value != c.want || err == nil && met != (c.want < 100) {
+			t.Errorf("%s: %v %v %v", name, reading.Value, met, err)
+		}
+	}
+}

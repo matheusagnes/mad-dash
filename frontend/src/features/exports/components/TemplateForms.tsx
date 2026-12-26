@@ -178,7 +178,6 @@ export function WordForm(props: FormProps) {
           id={id}
           type="file"
           accept=".docx"
-          className="file:text-foreground"
           aria-describedby={`${id}-hint`}
           onChange={(event) => setFile(event.target.files?.[0])}
         />

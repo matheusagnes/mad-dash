@@ -25,7 +25,7 @@ func ClientFor(guard *Guard, timeout time.Duration, most int64) *http.Client {
 	return &http.Client{
 		Timeout: timeout,
 		Transport: limited{&http.Transport{
-			DialContext: guard.DialContext, ForceAttemptHTTP2: true, TLSHandshakeTimeout: timeout,
+			DialContext: guard.DialContext, ForceAttemptHTTP2: true, TLSHandshakeTimeout: timeout, ResponseHeaderTimeout: timeout,
 			MaxIdleConnsPerHost: 2, IdleConnTimeout: time.Minute, MaxResponseHeaderBytes: 64 << 10,
 		}, most},
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },

@@ -71,6 +71,9 @@ func TestAccepted(t *testing.T) {
 		{"pgsql", "SELECT (a + b) * (c) FROM (SELECT 1 AS a) x;"},
 		{"sqlsrv", "SELECT [merge], [open] FROM t"},
 		{"clickhouse", "SELECT url, file FROM t ORDER BY a"},
+		{"vertica", "SELECT add_months(a, 1), datediff('day', a, b), export FROM t"},
+		{"druid", "SELECT TIME_FLOOR(__time, 'P1D'), lookup(a, 'b') FROM t"},
+		{"sybase", "SELECT [use], str_replace(a, 'x', null) FROM t"},
 		{"clickhouse", "SELECT format, a FROM t"},
 		{"snowflake", "SELECT $1, $2 FROM t"},
 		{"", "SELECT a FROM t WHERE b = :b"},
@@ -151,6 +154,14 @@ func TestRefused(t *testing.T) {
 		{"databricks", "SELECT * FROM identifier('delta.`/x`')", "identifier"},
 		{"databricks", "SELECT ai_query('model', secret('a', 'b'))", "ai_query"},
 		{"athena", "WITH FUNCTION f() RETURNS int RETURN 1 SELECT f()", "function"},
+		{"druid", `SELECT * FROM TABLE(EXTERN('{"type":"http"}', '{"type":"json"}')) EXTEND (a VARCHAR)`, "extern"},
+		{"druid", "SELECT * FROM TABLE(HTTP(uris => ARRAY['http://10.0.0.1/']))", "http"},
+		{"vertica", "SELECT drop_partitions('t', 1, 2)", "drop_partitions"},
+		{"vertica", "SELECT set_config_parameter('a', 1)", "set_config_parameter"},
+		{"vertica", "SELECT export_objects('/tmp/x', 'public')", "export_objects"},
+		{"sybase", "SELECT 1 exec sp_who", "exec"},
+		{"sybase", "SELECT 1 commit", "commit"},
+		{"sybase", "SELECT 1 use master", "use"},
 		{"firebird", "SELECT gen_id(ids, 1) FROM rdb$database", "gen_id"},
 		{"firebird", "SELECT NEXT VALUE FOR ids FROM rdb$database", "next value for"},
 		{"firebird", "SELECT rdb$set_context('USER_SESSION', 'a', 'b') FROM rdb$database", "set_context"},
@@ -188,7 +199,7 @@ func FuzzValidate(f *testing.F) {
 	}
 	write := regexp.MustCompile(`(?i)\b(update|delete|drop|alter|create|grant|revoke|vacuum|(insert|replace|truncate)\b\s*[^\s(]|into\s+(out|dump)file)\b`)
 	f.Fuzz(func(t *testing.T, sql string) {
-		for _, engine := range []string{"mysql", "pgsql", "sqlite", "sqlsrv", "clickhouse", "bigquery", "snowflake", "oracle", "firebird", "redshift", "trino", "spark", ""} {
+		for _, engine := range []string{"mysql", "pgsql", "sqlite", "sqlsrv", "clickhouse", "bigquery", "snowflake", "oracle", "firebird", "redshift", "trino", "spark", "druid", "vertica", "sybase", ""} {
 			if Validate(sql, engine) != nil {
 				continue
 			}
