@@ -310,12 +310,30 @@ with at most 10 of them at a time.
 
 Editors copy the tables of the data sources that they may edit, and only administrators take a copy
 away. Whoever does not see a data source does not see its copies, neither in **Data › Lake** nor when
-they ask the data source of the lake: for them the table does not exist. A data source with
-[rules for its rows](studio-row-security.md) cannot be copied, because a copy has every row, and the
-copies from before it had them are only for administrators.
+they ask the data source of the lake: for them the table does not exist.
 
 Nothing else closes for them. The models as files, a solution package, the versions of a dashboard and how
 a delivery went leave out, or refuse, only what reads the tables of others.
+
+### Rules for rows and columns
+
+A copy follows the [data access rules](studio-row-security.md) of the data source that it came from, as they are now:
+who reads there only the orders of the south reads only those in the lake, and a column that a rule hides from somebody
+is not in the copy for them. Nothing has to be written again, and a rule that changes counts from the next question.
+
+- Only administrators copy a data source with rules, because a copy has every row.
+- A copy is closed to everybody else when its table has no rule, when nobody reviewed its data source since the
+  connection changed, and when the column of the rule is not in the lake as it is: left out, masked or turned
+  into a code. Copy that column as it is.
+- The rows are of when they were copied. An order that went from one seller to another is of the first one until the
+  next copy.
+- Values are compared letter by letter. In a database that reads `South` and `south` as the same, a rule for one of them
+  gives fewer rows in the lake, and never more.
+- The lake is a connection as the others, so when protection is turned on it is closed until an administrator opens
+  it, in the same dialog. It may also have rules of its own, to close more of a copy. They never open what the
+  rules of the source close, and while the lake has them no [generated table](#tables-made-of-others) is made.
+- A generated table has other rows than the ones that the rules are about. It is only for administrators until one of
+  them opens it.
 
 ### Customers
 

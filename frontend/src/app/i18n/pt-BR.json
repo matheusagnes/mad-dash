@@ -3465,6 +3465,7 @@
         "confirm": "Abrir por inteiro"
       },
       "uploads": "Esta conexão guarda as planilhas de todos, por isso só pode ser aberta por regras.",
+      "lake": "Cada tabela copiada segue as regras da conexão de onde veio, também depois de aberta aqui.",
       "tables": "Tabelas com regra",
       "noRules": "Nenhuma tabela tem regra. Se proteger agora, só quem administra continua vendo esta conexão.",
       "effects": "As outras tabelas ficam fechadas. Análises em SQL deixam de abrir para quem não administra, e links públicos e incorporações param de mostrar estes dados.",

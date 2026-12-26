@@ -3465,6 +3465,7 @@
         "confirm": "Open all of it"
       },
       "uploads": "This connection holds everybody's spreadsheets, so it can only be opened by rules.",
+      "lake": "Each copied table follows the rules of the connection that it came from, also after it is opened here.",
       "tables": "Tables with a rule",
       "noRules": "No table has a rule. If you protect it now, only administrators keep seeing this connection.",
       "effects": "The other tables are closed. SQL analyses stop opening for people who are not administrators, and public links and embeds stop showing this data.",

@@ -3465,6 +3465,7 @@
         "confirm": "Abrir por completo"
       },
       "uploads": "Esta conexión guarda las hojas de cálculo de todos, por eso solo se puede abrir con reglas.",
+      "lake": "Cada tabla copiada sigue las reglas de la conexión de donde vino, también después de abrirla aquí.",
       "tables": "Tablas con regla",
       "noRules": "Ninguna tabla tiene regla. Si la proteges ahora, solo quien administra sigue viendo esta conexión.",
       "effects": "Las demás tablas quedan cerradas. Los análisis en SQL dejan de abrirse para quien no administra, y los enlaces públicos y las incorporaciones dejan de mostrar estos datos.",

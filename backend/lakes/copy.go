@@ -116,7 +116,7 @@ func (c Copy) open(ctx context.Context) (*job, error) {
 		return nil, ignoreMissing(err)
 	}
 	found := &job{ctx: ctx, run: &run, table: &table, engine: services.From(ctx).Lake}
-	source, err := tenant.Query[models.DataSource](ctx).WhereEq("id", run.DataSourceID).WhereEq("row_security_enabled", false).First(ctx)
+	source, err := tenant.Query[models.DataSource](ctx).WhereEq("id", run.DataSourceID).First(ctx)
 	if err == nil {
 		found.source = &source
 	}

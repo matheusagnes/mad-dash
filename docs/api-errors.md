@@ -189,7 +189,7 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `lake.many_plans` | 409 | There are 10 plans of copies waiting for a person. |
 | `lake.plan_over` | 409 | The plan was decided, its 24 hours are over, or the table that it changes is gone. |
 | `lake.plan_changed` | 409 | The plan is not the one that was read, because something changed since. It was written again: read it and approve that one. |
-| `lake.no_source` | — | In a copy: its data source is in the trash, or got rules for its rows. |
+| `lake.no_source` | — | In a copy: its data source is in the trash. |
 | `lake.source_changed` | — | In a copy: a column that is copied, or that tells the rows apart, is not in the database any more. Somebody [decides](lake.md#when-your-table-changes) on the page of the table. |
 | `lake.version_gone` | 409 | The lake does not have a table as that copy left it any more. In a copy: the engine did not find it. |
 | `lake.table_gone` | — | In a copy: the table is not in the database any more, or its connection may not read it. |

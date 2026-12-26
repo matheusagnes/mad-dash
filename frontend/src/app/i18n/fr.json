@@ -3465,6 +3465,7 @@
         "confirm": "Ouvrir entièrement"
       },
       "uploads": "Cette connexion contient les feuilles de calcul de tout le monde : elle ne peut donc être ouverte que par des règles.",
+      "lake": "Chaque table copiée suit les règles de la connexion d’où elle vient, même une fois ouverte ici.",
       "tables": "Tables avec une règle",
       "noRules": "Aucune table n’a de règle. Si vous la protégez maintenant, seuls les administrateurs continueront de voir cette connexion.",
       "effects": "Les autres tables sont fermées. Les analyses SQL ne s’ouvrent plus pour les non-administrateurs, et les liens publics et intégrations cessent d’afficher ces données.",
