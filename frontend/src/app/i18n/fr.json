@@ -2191,6 +2191,8 @@
       "nameType": "Type de nom",
       "firebirdPath": "Chemin ou alias de la base",
       "charset": "Jeu de caractères",
+      "addressType": "Type d’adresse",
+      "authDatabase": "Base de l’utilisateur",
       "catalog": "Catalogue",
       "region": "Région AWS",
       "workgroup": "Groupe de travail",
@@ -2228,6 +2230,8 @@
       "athena": "Amazon Athena",
       "databricks": "Databricks",
       "spark": "Apache Spark",
+      "mongodb": "MongoDB",
+      "motherduck": "MotherDuck",
       "lake": "Lake"
     },
     "status": {
@@ -2300,6 +2304,9 @@
       "firebirdRoleHint": "Seulement si les droits de lecture viennent d’un rôle (ROLE). Vide, aucun.",
       "charsetAuto": "Automatique",
       "charsetHint": "Automatique le demande à la base. Choisissez Windows-1252 si les accents sont remplacés par d’autres caractères.",
+      "addressServer": "Un seul serveur",
+      "addressTypeHint": "Choisissez mongodb+srv si l’adresse que vous avez reçue commence ainsi, comme dans MongoDB Atlas.",
+      "authDatabaseHint": "La base où l’utilisateur a été créé. Vide, c’est admin.",
       "trinoSchemaHint": "Là où se trouvent les tables. Vide, c’est le schéma nommé default.",
       "trinoOptionsHint": "Trino et Starburst répondent en HTTP et ne reçoivent un mot de passe qu’avec HTTPS. Ne le désactivez que dans un réseau de confiance, pour un utilisateur sans mot de passe.",
       "workgroupHint": "Il limite la quantité de données que chaque requête lit. Vide, c’est primary.",
@@ -2308,6 +2315,8 @@
       "sqlWarehouseHint": "Il est dans les détails de connexion du warehouse, à la fin du chemin HTTP.",
       "clientIdHint": "Seulement pour un principal de service. Vide, le jeton est celui d’une personne.",
       "databricksHint": "Il faut Unity Catalog et un SQL warehouse, qui démarre quand quelqu’un interroge. mad-dash n’envoie que des requêtes de lecture.",
+      "motherduckHint": "MotherDuck n’a pas de session en lecture seule. mad-dash annule ce qu’une requête écrit et n’envoie que des SELECT, mais préférez le jeton d’un utilisateur qui ne fait que lire.",
+      "motherduckTokenHint": "Dans Settings › Access Tokens, dans MotherDuck.",
       "sparkOptionsHint": "Sans TLS, l’utilisateur et le mot de passe traversent le réseau sans protection. À n’utiliser que dans un réseau de confiance ou par un tunnel SSH."
     },
     "validation": {
@@ -5385,7 +5394,8 @@
       "unknown_column": "Une colonne de la requête n’existe pas. Vérifiez les noms.",
       "permission_denied": "L’utilisateur de la connexion n’a pas le droit de lire l’une des tables.",
       "syntax_error": "La base de données n’a pas compris le SQL. Vérifiez son écriture.",
-      "answer_too_large": "La réponse est trop volumineuse. Demandez moins de colonnes ou de lignes."
+      "answer_too_large": "La réponse est trop volumineuse. Demandez moins de colonnes ou de lignes.",
+      "too_many_documents": "La question lit plus de documents de MongoDB que ce serveur ne le permet. Lisez une vue avec moins de documents, ou demandez à qui gère le serveur d’augmenter la limite."
     }
   },
   "assistant": {
@@ -6260,6 +6270,7 @@
       "permission_denied": "Accès refusé",
       "syntax_error": "Erreur de syntaxe",
       "answer_too_large": "Réponse trop volumineuse",
+      "too_many_documents": "Trop de documents",
       "timeout": "Délai dépassé"
     },
     "detail": {

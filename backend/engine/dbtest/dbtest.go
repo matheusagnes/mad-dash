@@ -4,7 +4,9 @@ package dbtest
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
+	"net"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -14,6 +16,10 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"go.mongodb.org/mongo-driver/v2/bson"
+	"go.mongodb.org/mongo-driver/v2/mongo"
+	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
 	"app/engine/lake"
 	"app/engine/sqlgen"
@@ -55,6 +61,8 @@ var All = []Database{
 		Boolean: "boolean", Datetime: "timestamp(6)", Moment: "timestamp(6) with time zone", Tolerance: 1e-9},
 	{Name: "spark", Engine: sqlgen.Spark, Variable: "MD_TEST_SPARK", Storage: " USING parquet",
 		Boolean: "boolean", Datetime: "timestamp", Moment: "timestamp", Tolerance: 1e-9},
+	{Name: "mongodb", Engine: sqlgen.MongoDB, Variable: "MD_TEST_MONGODB",
+		Boolean: "boolean", Datetime: "datetime", Moment: "datetime", Tolerance: 1e-9},
 	// The oldest and the newest of each, because an ERP stays for many years in the one it has.
 	{Name: "oracle", Engine: sqlgen.Oracle, Variable: "MD_TEST_ORACLE",
 		Boolean: "number(1)", Datetime: "timestamp", Moment: "timestamp with time zone", Tolerance: 1e-9},
@@ -122,6 +130,18 @@ func (d Database) Table(t *testing.T, pools *transport.Pools, source transport.S
 
 		return
 	}
+	if d.Engine == sqlgen.MongoDB {
+		names := columnNames(columns)
+		documents := make([]bson.D, len(rows))
+		for i, row := range rows {
+			for j, cell := range row {
+				documents[i] = append(documents[i], bson.E{Key: names[j], Value: document(types[j], cell)})
+			}
+		}
+		Documents(t, source, name, documents)
+
+		return
+	}
 	run := func(ctx context.Context, query string, args ...any) {
 		query, args = d.Native(query, args)
 		if _, err := pools.Run(ctx, source, query, args...); err != nil {
@@ -172,6 +192,44 @@ func (d Database) Table(t *testing.T, pools *transport.Pools, source transport.S
 		}
 		run(t.Context(), "INSERT INTO "+name+" VALUES "+strings.Join(written, ", "), slices.Concat(part...)...)
 	}
+}
+
+// Documents writes a collection of MongoDB, that is gone after the test.
+func Documents(t *testing.T, source transport.Source, name string, documents []bson.D) {
+	t.Helper()
+	asked := options.Client().SetHosts([]string{net.JoinHostPort(source.Host, strconv.Itoa(source.Port))}).SetDirect(true).
+		SetAuth(options.Credential{Username: source.Username, Password: source.Password, AuthSource: "admin"})
+	client, err := mongo.Connect(asked)
+	if err != nil {
+		t.Fatal(err)
+	}
+	collection := client.Database(source.Database).Collection(name)
+	t.Cleanup(func() {
+		if err := errors.Join(collection.Drop(context.Background()), client.Disconnect(context.Background())); err != nil {
+			t.Errorf("the collection %s stays behind: %v", name, err)
+		}
+	})
+	if _, err := collection.InsertMany(t.Context(), documents); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// document is a value as a program that uses MongoDB would store it.
+func document(kind string, cell any) any {
+	text, ok := cell.(string)
+	if !ok {
+		return cell
+	}
+	for _, layout := range []string{time.DateOnly, time.DateTime} {
+		if at, err := time.Parse(layout, text); err == nil && strings.HasPrefix(kind, "date") {
+			return at
+		}
+	}
+	if number, err := bson.ParseDecimal128(text); err == nil && (strings.HasPrefix(kind, "numeric") || strings.HasPrefix(kind, "decimal")) {
+		return number
+	}
+
+	return cell
 }
 
 func (d Database) types(columns string) []string {
@@ -305,7 +363,7 @@ func (d Database) Native(query string, args []any) (string, []any) {
 		mark := "?"
 		named[i] = arg
 		switch d.Engine {
-		case sqlgen.PostgreSQL, sqlgen.Redshift:
+		case sqlgen.PostgreSQL, sqlgen.Redshift, sqlgen.MotherDuck:
 			mark = fmt.Sprintf("$%d", i+1)
 		case sqlgen.SQLServer:
 			mark = fmt.Sprintf("@p%d", i+1)

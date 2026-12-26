@@ -121,6 +121,8 @@ var dialects = map[string]Dialect{
 	"athena":     trino,
 	"databricks": spark,
 	"spark":      spark,
+	"mongodb":    sqlite,
+	"motherduck": lake,
 	"lake":       lake,
 }
 

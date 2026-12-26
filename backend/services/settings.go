@@ -589,6 +589,7 @@ func sourceSettings(env *config.Env, database config.Database) sources.Settings 
 		Lake:               lakeRoot(env),
 		LakeSocket:         env.String("MD_LAKE_SOCKET"),
 		CopyRows:           max(copyRows(env), rollupRows(env)),
+		Documents:          env.Int("MD_MONGODB_MAX_DOCUMENTS", 200_000),
 		Export:             min(seconds(env, "MD_EXPORT_TIMEOUT_S", 540), ExportJob-30*time.Second),
 	}
 	if env.Bool("MD_DEMO_MODE", false) {

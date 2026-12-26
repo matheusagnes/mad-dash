@@ -127,6 +127,33 @@ describe('ConnectionForm — Athena, Databricks and Spark', () => {
   });
 });
 
+describe('ConnectionForm — MongoDB', () => {
+  it('asks for no port when the DNS has the servers, and may have no user', async () => {
+    const user = userEvent.setup();
+    const sent = takesTheConnection();
+    renderWithProviders(<ConnectionForm />);
+
+    await user.click(screen.getByRole('radio', { name: 'MongoDB' }));
+    expect(screen.getByLabelText('Porta')).toHaveValue('27017');
+    await user.type(screen.getByLabelText('Nome'), 'Loja');
+    await user.type(screen.getByLabelText('Host'), 'loja.abc.mongodb.net');
+    await user.type(screen.getByLabelText('Banco de dados'), 'loja');
+    await user.type(screen.getByLabelText('Banco do usuário'), 'contas');
+    await user.click(screen.getByLabelText('Tipo de endereço'));
+    await user.click(await screen.findByRole('option', { name: 'mongodb+srv' }));
+    expect(screen.queryByLabelText('Porta')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Criar/ }));
+
+    await waitFor(() => expect(sent.body).toBeDefined());
+    expect(sent.body).toMatchObject({
+      engine: 'mongodb',
+      port: null,
+      username: null,
+      options: { ssl_mode: 'prefer', srv: true, auth_database: 'contas' },
+    });
+  });
+});
+
 describe('ConnectionForm — Oracle and Firebird', () => {
   it('sends the kind of name and the schema of Oracle, without encryption by default', async () => {
     const user = userEvent.setup();

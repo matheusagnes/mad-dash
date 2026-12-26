@@ -19,12 +19,29 @@ all of them.
 | Redshift | the protocol of PostgreSQL | yes | `SET TRANSACTION READ ONLY` + statement guard |
 | **Trino**, Starburst | HTTP | yes | **statement guard only** + the rights of your user |
 | **Spark** | its Thrift server | yes | **statement guard only** + the rights of your user |
+| MongoDB | its protocol | yes | nothing but reading is ever asked + statement guard |
 | **BigQuery** | REST (Jobs API) | — | **statement guard only** + your IAM roles |
 | **Snowflake** | SQL REST API v2 | — | **statement guard only** + your Snowflake role |
+| MotherDuck | the protocol of PostgreSQL | — | statement guard + every query in a transaction that is undone |
 | **Athena** | its API in AWS | — | **statement guard only** + your IAM policy |
 | **Databricks** | SQL Statement Execution API | — | **statement guard only** + your grants |
 
 The rows in bold are why this page exists.
+
+### What was tested against the real thing
+
+| Database | The automatic tests ask |
+|---|---|
+| MySQL, MariaDB, PostgreSQL, SQLite, ClickHouse, Oracle, Firebird, Trino, Spark, MongoDB | a real server |
+| SQL Server | a server only when somebody runs them with one, because they have none |
+| **Redshift** | a PostgreSQL that has its functions. **Never the service itself** |
+| **Athena, Databricks, Snowflake, BigQuery** | a server inside the test, which answers as the documentation says. **Never the service itself** |
+| **MotherDuck** | the same, and a real DuckDB for the names of its tables. **Never the service itself** |
+
+The services in bold only exist in the cloud of who sells them. The SQL of Athena is the one of Trino, and the
+one of Databricks is the one of Spark, so both are asked to real servers of those. What nobody has seen yet is
+how each service signs in, waits, stops a query and says what is wrong. Try yours with the test of the
+connection, and tell us what differs.
 
 ---
 
@@ -399,9 +416,6 @@ too. Generators are out of transactions, so the guard refuses `GEN_ID` and `NEXT
 It takes the protocol of PostgreSQL, so the connection is the same: host, port (5439), database,
 user, password and SSL. Serverless workgroups work with their endpoint.
 
-> The tests have no real Redshift to ask, because it only exists as a service. They run its SQL on
-> a PostgreSQL that has its functions, which proves the numbers and not the server.
-
 ### Known divergences
 
 - **Numbers with decimals** in a calculation have up to 8 of them, and the median and the
@@ -450,10 +464,6 @@ rules of the server:
 ---
 
 ## Athena
-
-> The tests have no real Athena, Databricks nor Snowflake to ask, because they only exist as services.
-> They talk to a server inside the test, which answers as the documentation says. The SQL of Athena is
-> the one of Trino, and the one of Databricks is the one of Spark, and both are asked to real servers.
 
 ### Connection fields
 
@@ -536,7 +546,99 @@ Databricks. The session does not take a name such as ``csv.`file` `` for a file 
 
 ---
 
-## PostgreSQL, MySQL and Oracle: SSL
+## MongoDB
+
+MongoDB has no SQL, and mad-dash is made of it. So the documents that a question needs become
+rows of a table in the memory of this server, and SQLite answers. The questions, the models, the
+rules about rows and the calculations are the same as in any other database.
+
+- Each collection is a table, and each view too. A field inside a document has the names on the way
+  to it: `address.city` is `address_city`. What is in a list stays together, as JSON.
+- The fields are the ones of 500 documents, the first and the last 250. One that is in none of them
+  is not seen.
+- The type is the one of the values. When they do not agree, whole numbers and decimals are
+  numbers, and anything else is a text. Moments that are all at midnight are days.
+- Only the fields of the question are read, and they answer the next questions for a minute. So a
+  number can be a minute old even without the cache of the dashboards.
+
+### How much it can read
+
+One question reads up to 200,000 documents of each collection (`MD_MONGODB_MAX_DOCUMENTS`), ten collections, and 256 MB
+of documents from all of them. When 1 GB of them is in the memory of the server, of all the questions together, it reads no
+more until some of them end. A question that needs more is refused: the sum of a part would be a
+wrong number. The conditions of the question are only looked at after the documents are here, so
+they do not make it fit. For a larger collection, make a view in MongoDB that keeps the documents
+that matter, or adds them up by day, and read that one:
+
+```js
+db.createView('orders_by_day', 'orders', [
+  { $match: { sold_at: { $gte: ISODate('2026-01-01') } } },
+  { $group: { _id: { day: { $dateTrunc: { date: '$sold_at', unit: 'day' } }, store: '$store' }, total: { $sum: '$total' } } },
+]);
+```
+
+### Connection fields
+
+| Field | What it is |
+|---|---|
+| Kind of address | one server, or `mongodb+srv`, as in Atlas: the host is then the name of the cluster, without the scheme, and there is no port |
+| Database | the one whose collections to read |
+| User, password | may be blank where the server has no users |
+| Database of the user | where the user was created, `admin` when blank |
+| SSL | as in [PostgreSQL](#postgresql-mysql-oracle-and-mongodb-ssl). With `mongodb+srv` the certificate is always checked, unless you choose less |
+
+With one server, only that server is read, even if it is in a replica set. A copy answers when there
+is one.
+
+### A user that only reads
+
+```js
+use admin
+db.createUser({ user: 'mad_dash', pwd: 'a long password', roles: [{ role: 'read', db: 'shop' }] });
+```
+
+mad-dash only sends `find`, `listCollections`, `count` and `buildInfo`. The `find` never has a condition, and
+nothing that a person writes goes to MongoDB, in no form: the SQL is read by SQLite, here. So there is no
+place for `$where` or `$function`, and the commands that write (`insert`, `update`, `delete`, `aggregate` with
+`$out` or `$merge`, `mapReduce`) are never sent, whatever the user may do.
+
+### Known divergences
+
+- Two collections whose names only differ in the case of the letters are left out.
+- A name with other characters than letters, digits and `_` has a `_` in their place, and a number
+  when there are two: `Total` and `total` are `Total` and `total_2`.
+- An ObjectId is a text of 24 characters, and a UUID is one too. Other binary values are in
+  hexadecimal.
+- A Decimal128 with more than 15 digits is rounded, as every number of SQLite.
+
+---
+
+## MotherDuck
+
+It is reached through its [Postgres endpoint](https://motherduck.com/docs/sql-reference/postgres-endpoint),
+but the SQL is the one of DuckDB. mad-dash has no DuckDB inside it for this: the queries run at
+MotherDuck.
+
+### Connection fields
+
+| Field | What it is |
+|---|---|
+| Host | the one of your region, such as `pg.us-east-1-aws.motherduck.com`. `SELECT * FROM md_user_info()` says which one it is |
+| Database | one of your databases. The others of the account are not attached |
+| Token | an access token. Prefer one of a user that only reads |
+
+The connection is always encrypted, and the certificate is always checked.
+
+### Known divergences
+
+- The endpoint takes no settings, so mad-dash cancels a query that takes more than
+  `MD_STATEMENT_TIMEOUT_MS` instead of asking the server to.
+- Handwritten SQL cannot read a file or an address: neither `read_csv(…)` nor `FROM 's3://…'`.
+  Make a table or a view of it in MotherDuck.
+
+---
+
+## PostgreSQL, MySQL, Oracle and MongoDB: SSL
 
 The **SSL** field of the connection says how much the network between mad-dash and the
 database is trusted. The names are the ones of PostgreSQL, in `options.ssl_mode`:

@@ -98,12 +98,18 @@ jobs:
         image: trinodb/trino:484
         ports: ['8080:8080']
         options: --health-cmd /usr/lib/trino/bin/health-check --health-interval 5s --health-retries 60
+      mongodb:
+        image: mongo:8
+        env: { MONGO_INITDB_ROOT_USERNAME: test, MONGO_INITDB_ROOT_PASSWORD: secret }
+        ports: ['27017:27017']
+        options: --health-cmd "mongosh -u test -p secret --eval 'db.version()'" --health-interval 5s --health-retries 30
     defaults:
       run: { working-directory: backend }
     env:
       MD_TEST_REDSHIFT: postgres://postgres:secret@127.0.0.1:5432/postgres
       MD_TEST_TRINO: http://test@127.0.0.1:8080/memory
       MD_TEST_SPARK: http://test@127.0.0.1:10000/default
+      MD_TEST_MONGODB: mongodb://test:secret@127.0.0.1:27017/test
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -118,6 +124,12 @@ jobs:
           # The first questions are the slow ones, and the tests count the seconds.
           docker exec spark /opt/spark/bin/beeline -u jdbc:hive2://127.0.0.1:10000 -n test --silent=true \
             -e "create table warm (a int, d date) using parquet; insert into warm values (1, date '2026-01-05'), (2, null); select a, count(*) from warm group by a order by a; drop table warm"
+      # What MotherDuck runs.
+      - name: DuckDB
+        run: |
+          curl -fsSL https://github.com/duckdb/duckdb/releases/download/v1.4.1/duckdb_cli-linux-amd64.zip -o duckdb.zip
+          unzip -q duckdb.zip -d "$RUNNER_TEMP" && rm duckdb.zip
+          echo "MD_TEST_DUCKDB=$RUNNER_TEMP/duckdb" >> "$GITHUB_ENV"
       # Redshift has no image. This has its functions, and the rest is what the two share.
       - run: docker exec -i postgres psql -v ON_ERROR_STOP=1 -U postgres < engine/dbtest/redshift.sql
       - run: go test -p 1 ./engine/transport ./engine/sqltext ./engine/sqlgen ./engine/calculation ./copies

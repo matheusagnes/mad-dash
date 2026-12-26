@@ -33,6 +33,7 @@ func servers(t *testing.T) map[string]Source {
 		"clickhouse": {ClickHouse, "MD_TEST_CLICKHOUSE"},
 		"oracle":     {Oracle, "MD_TEST_ORACLE"}, "oracle23": {Oracle, "MD_TEST_ORACLE23"},
 		"redshift": {Redshift, "MD_TEST_REDSHIFT"}, "trino": {Trino, "MD_TEST_TRINO"}, "spark": {Spark, "MD_TEST_SPARK"},
+		"mongodb":    {MongoDB, "MD_TEST_MONGODB"},
 		"firebird25": {Firebird, "MD_TEST_FIREBIRD25"},
 		"firebird":   {Firebird, "MD_TEST_FIREBIRD"}, "firebird5": {Firebird, "MD_TEST_FIREBIRD5"},
 	} {
@@ -88,6 +89,9 @@ func run(t *testing.T, pools *Pools, source Source, query string, args ...any) *
 // table creates one with a name nobody else uses, since the tests share a server.
 func table(t *testing.T, pools *Pools, source Source, columns string) string {
 	t.Helper()
+	if source.Engine == MongoDB {
+		t.Skip("nothing can be written in it, and it has tests of its own")
+	}
 	name := "t" + strconv.FormatInt(time.Now().UnixNano(), 36)
 	create := "CREATE TABLE " + name + " (" + columns + ")"
 	if source.Engine == ClickHouse {
@@ -311,7 +315,7 @@ func TestAValueInSQLiteCannotTakeAllTheMemory(t *testing.T) {
 // texts answers with some rows of ten thousand letters.
 func texts(engine string, rows int) string {
 	of := map[string]string{
-		SQLite: "replace(hex(zeroblob(5000)), '0', 'x')", SQLServer: "REPLICATE(CAST('x' AS VARCHAR(MAX)), 10000)",
+		SQLite: "replace(hex(zeroblob(5000)), '0', 'x')", MongoDB: "replace(hex(zeroblob(5000)), '0', 'x')", SQLServer: "REPLICATE(CAST('x' AS VARCHAR(MAX)), 10000)",
 	}
 	text := cmp.Or(of[engine], "repeat('x', 10000)")
 	if engine == ClickHouse {
@@ -375,12 +379,12 @@ func TestAnAnswerCannotTakeAllTheMemory(t *testing.T) {
 		source.ReadOnly = true // ClickHouse only stops what does not write
 		pools := open(t, settings)
 		many := 900
-		if source.Engine == Postgres || source.Engine == SQLite {
+		if source.Engine == Postgres || source.Engine == SQLite || source.Engine == MongoDB {
 			many = 1 << 30 // nobody can wait for all of them
 		}
 		one := "SELECT repeat('x', 5000000)"
 		switch source.Engine {
-		case SQLite:
+		case SQLite, MongoDB:
 			one = "SELECT hex(zeroblob(2500000))"
 		case ClickHouse:
 			one = "SELECT repeat(repeat('x', 1000000), 5)" // no more than a million at a time
@@ -639,6 +643,7 @@ var slow = map[string]string{
 	SQLServer:  "WAITFOR DELAY '00:00:30'",
 	ClickHouse: "SELECT sum(cityHash64(number)) FROM numbers(1000000000000)",
 	SQLite:     "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT count(*) FROM n",
+	MongoDB:    "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT count(*) FROM n",
 	Oracle:     "SELECT count(*) FROM (SELECT LEVEL n FROM dual CONNECT BY LEVEL <= 9000) a, (SELECT LEVEL n FROM dual CONNECT BY LEVEL <= 9000) b, (SELECT LEVEL n FROM dual CONNECT BY LEVEL <= 9000) c WHERE mod(a.n + b.n * c.n, 7) = 3",
 	Firebird:   "SELECT count(*) FROM rdb$types a, rdb$types b, rdb$types c, rdb$types d WHERE mod(a.rdb$type + b.rdb$type, 7) = 3",
 }
@@ -794,7 +799,7 @@ func TestVersionAndPlan(t *testing.T) {
 			t.Errorf("%+v, %v", status, err)
 		}
 		plan, err := pools.Explain(t.Context(), source, one(source.Engine))
-		silent := source.Engine == SQLServer || source.Engine == Oracle || source.Engine == Firebird
+		silent := source.Engine == SQLServer || source.Engine == Oracle || source.Engine == Firebird || source.Engine == MongoDB
 		if err != nil || len(plan.Rows) == 0 && !silent {
 			t.Errorf("%+v, %v", plan, err)
 		}

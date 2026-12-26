@@ -2191,6 +2191,8 @@
       "nameType": "Tipo do nome",
       "firebirdPath": "Caminho ou apelido do banco",
       "charset": "Caracteres",
+      "addressType": "Tipo de endereço",
+      "authDatabase": "Banco do usuário",
       "catalog": "Catálogo",
       "region": "Região da AWS",
       "workgroup": "Workgroup",
@@ -2228,6 +2230,8 @@
       "athena": "Amazon Athena",
       "databricks": "Databricks",
       "spark": "Apache Spark",
+      "mongodb": "MongoDB",
+      "motherduck": "MotherDuck",
       "lake": "Lake"
     },
     "status": {
@@ -2300,6 +2304,9 @@
       "firebirdRoleHint": "Só se as permissões de leitura vêm de um papel (ROLE). Em branco, nenhum.",
       "charsetAuto": "Automático",
       "charsetHint": "Automático pergunta ao banco. Escolha Windows-1252 se os acentos aparecem trocados.",
+      "addressServer": "Um servidor",
+      "addressTypeHint": "Escolha mongodb+srv se o endereço que você recebeu começa assim, como no MongoDB Atlas.",
+      "authDatabaseHint": "O banco em que o usuário foi criado. Em branco, é o admin.",
       "trinoSchemaHint": "Onde estão as tabelas. Em branco, vale o esquema default.",
       "trinoOptionsHint": "O Trino e o Starburst são acessados por HTTP e só recebem senha com HTTPS. Desligue apenas em uma rede de confiança, para um usuário sem senha.",
       "workgroupHint": "É ele que limita quantos dados cada consulta lê. Em branco, vale o primary.",
@@ -2308,6 +2315,8 @@
       "sqlWarehouseHint": "Está nos detalhes da conexão do warehouse, no fim do caminho HTTP.",
       "clientIdHint": "Só para uma entidade de serviço. Em branco, o token é de uma pessoa.",
       "databricksHint": "É preciso o Unity Catalog e um SQL warehouse, que liga quando alguém consulta. O mad-dash só envia consultas de leitura.",
+      "motherduckHint": "O MotherDuck não tem uma sessão só de leitura. O mad-dash desfaz o que uma consulta gravar e só envia SELECT, mas prefira o token de um usuário que só lê.",
+      "motherduckTokenHint": "Em Settings › Access Tokens, no MotherDuck.",
       "sparkOptionsHint": "Sem TLS, o usuário e a senha passam pela rede sem proteção. Use assim apenas em uma rede de confiança ou por um túnel SSH."
     },
     "validation": {
@@ -5385,7 +5394,8 @@
       "unknown_column": "Uma coluna da consulta não existe. Confira os nomes.",
       "permission_denied": "O usuário da conexão não pode ler uma das tabelas.",
       "syntax_error": "O banco não entendeu o SQL. Confira a escrita.",
-      "answer_too_large": "A resposta é grande demais. Peça menos colunas ou menos linhas."
+      "answer_too_large": "A resposta é grande demais. Peça menos colunas ou menos linhas.",
+      "too_many_documents": "A pergunta lê documentos demais do MongoDB para este servidor. Leia uma visão com menos documentos ou peça a quem administra o servidor que aumente o limite."
     }
   },
   "assistant": {
@@ -6260,6 +6270,7 @@
       "permission_denied": "Permissão negada",
       "syntax_error": "Erro de sintaxe",
       "answer_too_large": "Resposta grande demais",
+      "too_many_documents": "Documentos demais",
       "timeout": "Tempo esgotado"
     },
     "detail": {

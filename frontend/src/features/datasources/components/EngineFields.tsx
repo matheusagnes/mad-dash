@@ -22,7 +22,7 @@ interface Props {
 export function EngineFields({ form, engine }: Props) {
   const { t } = useTranslation('connections');
 
-  const text = (name: 'schema' | 'role', label: string, hint: string) => (
+  const text = (name: 'schema' | 'role' | 'authDatabase', label: string, hint: string) => (
     <FormField
       key={name} // the one of another engine would keep its choices
       control={form.control}
@@ -41,7 +41,7 @@ export function EngineFields({ form, engine }: Props) {
   );
 
   const choice = (
-    name: 'nameType' | 'charset',
+    name: 'nameType' | 'charset' | 'addressType',
     label: string,
     hint: string,
     options: Record<string, string>,
@@ -99,6 +99,16 @@ export function EngineFields({ form, engine }: Props) {
       );
     case 'trino':
       return text('schema', t('fields.schema'), t('form.trinoSchemaHint'));
+    case 'mongodb':
+      return (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {choice('addressType', t('fields.addressType'), t('form.addressTypeHint'), {
+            server: t('form.addressServer'),
+            srv: 'mongodb+srv',
+          })}
+          {text('authDatabase', t('fields.authDatabase'), t('form.authDatabaseHint'))}
+        </div>
+      );
     default:
       return null;
   }

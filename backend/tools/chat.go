@@ -58,7 +58,7 @@ var inTheChat = []Tool{{
 		{Name: "host", Type: text}, {Name: "port", Type: integer}, {Name: "username", Type: text},
 		{Name: "mode", Type: text, Description: "ssh goes through a tunnel.", Enum: []string{"direct", "ssh"}},
 		{Name: "sshHost", Type: text}, {Name: "sshPort", Type: integer}, {Name: "sshUser", Type: text},
-		{Name: "options", Type: object, Description: "Of the engine, such as project_id for bigquery, warehouse for snowflake and databricks, or location (the region) for athena. No secrets."},
+		{Name: "options", Type: object, Description: "Of the engine, such as project_id for bigquery, warehouse for snowflake and databricks, location (the region) for athena, or srv for mongodb. No secrets."},
 	},
 	run: func(c *call) (any, error) {
 		// They are stored as they are, and shown to who may edit the connection.

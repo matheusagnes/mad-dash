@@ -81,6 +81,9 @@ func TestWhyASourceCannotBeEntered(t *testing.T) {
 		case ClickHouse:
 			// It answers when it is asked, and not when somebody enters.
 			delete(changes, ConnectTimedOut)
+		case MongoDB:
+			// A database without collections is only found when somebody connects it.
+			delete(changes, UnknownDatabase)
 		case Spark: // it takes any password here
 			delete(changes, AuthFailed)
 		case Trino:

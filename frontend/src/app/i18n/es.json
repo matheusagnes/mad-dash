@@ -2191,6 +2191,8 @@
       "nameType": "Tipo de nombre",
       "firebirdPath": "Ruta o alias de la base",
       "charset": "Caracteres",
+      "addressType": "Tipo de dirección",
+      "authDatabase": "Base del usuario",
       "catalog": "Catálogo",
       "region": "Región de AWS",
       "workgroup": "Workgroup",
@@ -2228,6 +2230,8 @@
       "athena": "Amazon Athena",
       "databricks": "Databricks",
       "spark": "Apache Spark",
+      "mongodb": "MongoDB",
+      "motherduck": "MotherDuck",
       "lake": "Lake"
     },
     "status": {
@@ -2300,6 +2304,9 @@
       "firebirdRoleHint": "Solo si los permisos de lectura vienen de un rol (ROLE). En blanco, ninguno.",
       "charsetAuto": "Automático",
       "charsetHint": "Automático le pregunta a la base. Elige Windows-1252 si los acentos aparecen cambiados.",
+      "addressServer": "Un servidor",
+      "addressTypeHint": "Elige mongodb+srv si la dirección que recibiste empieza así, como en MongoDB Atlas.",
+      "authDatabaseHint": "La base donde se creó el usuario. En blanco, es admin.",
       "trinoSchemaHint": "Dónde están las tablas. En blanco, vale el esquema default.",
       "trinoOptionsHint": "A Trino y Starburst se accede por HTTP, y solo reciben contraseña con HTTPS. Desactívalo solo en una red de confianza, para un usuario sin contraseña.",
       "workgroupHint": "Limita cuántos datos lee cada consulta. En blanco, vale primary.",
@@ -2308,6 +2315,8 @@
       "sqlWarehouseHint": "Está en los detalles de conexión del warehouse, al final de la ruta HTTP.",
       "clientIdHint": "Solo para una entidad de servicio. En blanco, el token es de una persona.",
       "databricksHint": "Necesita Unity Catalog y un SQL warehouse, que se enciende cuando alguien consulta. mad-dash solo envía consultas de lectura.",
+      "motherduckHint": "MotherDuck no tiene una sesión de solo lectura. mad-dash deshace lo que una consulta escriba y solo envía SELECT, pero prefiere el token de un usuario que solo lee.",
+      "motherduckTokenHint": "En Settings › Access Tokens, en MotherDuck.",
       "sparkOptionsHint": "Sin TLS, el usuario y la contraseña cruzan la red sin protección. Úsalo así solo en una red de confianza o por un túnel SSH."
     },
     "validation": {
@@ -5385,7 +5394,8 @@
       "unknown_column": "Una columna de la consulta no existe. Revisa los nombres.",
       "permission_denied": "El usuario de la conexión no puede leer una de las tablas.",
       "syntax_error": "La base no entendió el SQL. Revisa cómo está escrito.",
-      "answer_too_large": "La respuesta es demasiado grande. Pide menos columnas o filas."
+      "answer_too_large": "La respuesta es demasiado grande. Pide menos columnas o filas.",
+      "too_many_documents": "La pregunta lee demasiados documentos de MongoDB para este servidor. Lee una vista con menos documentos o pide a quien administra el servidor que aumente el límite."
     }
   },
   "assistant": {
@@ -6260,6 +6270,7 @@
       "permission_denied": "Permiso denegado",
       "syntax_error": "Error de sintaxis",
       "answer_too_large": "Respuesta demasiado grande",
+      "too_many_documents": "Demasiados documentos",
       "timeout": "Tiempo agotado"
     },
     "detail": {

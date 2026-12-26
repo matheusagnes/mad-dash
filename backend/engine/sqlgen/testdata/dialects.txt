@@ -13,6 +13,8 @@ trino: ((("o"."total" + ?) * (-"i"."qty")) - ?) <- [2,1.5]
 athena: ((("o"."total" + ?) * (-"i"."qty")) - ?) <- [2,1.5]
 databricks: (((`o`.`total` + ?) * (-`i`.`qty`)) - ?) <- [2,1.5]
 spark: (((`o`.`total` + ?) * (-`i`.`qty`)) - ?) <- [2,1.5]
+mongodb: ((("o"."total" + cast(? as numeric)) * (-"i"."qty")) - cast(? as numeric)) <- [2,1.5]
+motherduck: ((("o"."total" + ?) * (-"i"."qty")) - ?) <- [2,1.5]
 lake: ((("o"."total" + ?) * (-"i"."qty")) - ?) <- [2,1.5]
 
 total % 7
@@ -30,6 +32,8 @@ trino: case when ? = 0 then null else (cast("o"."total" as decimal(38, 8)) % cas
 athena: case when ? = 0 then null else (cast("o"."total" as decimal(38, 8)) % cast(? as decimal(38, 8))) end <- [7,7]
 databricks: case when ? = 0 then null else (cast(`o`.`total` as decimal(38, 8)) % cast(? as decimal(38, 8))) end <- [7,7]
 spark: case when ? = 0 then null else (cast(`o`.`total` as decimal(38, 8)) % cast(? as decimal(38, 8))) end <- [7,7]
+mongodb: ("o"."total" - cast(? as numeric) * cast("o"."total" / cast(? as numeric) as integer)) <- [7,7]
+motherduck: case when ? = 0 then null else (cast("o"."total" as decimal(38, 8)) % cast(? as decimal(38, 8))) end <- [7,7]
 lake: case when ? = 0 then null else (cast("o"."total" as decimal(38, 8)) % cast(? as decimal(38, 8))) end <- [7,7]
 
 total / qty
@@ -47,6 +51,8 @@ trino: case when "i"."qty" = 0 then null else (cast("o"."total" as double) / "i"
 athena: case when "i"."qty" = 0 then null else (cast("o"."total" as double) / "i"."qty") end
 databricks: case when `i`.`qty` = 0 then null else (cast(`o`.`total` as double) / `i`.`qty`) end
 spark: case when `i`.`qty` = 0 then null else (cast(`o`.`total` as double) / `i`.`qty`) end
+mongodb: case when "i"."qty" = 0 then null else ("o"."total" * 1.0 / "i"."qty") end
+motherduck: case when "i"."qty" = 0 then null else ("o"."total" / "i"."qty") end
 lake: case when "i"."qty" = 0 then null else ("o"."total" / "i"."qty") end
 
 total / 3
@@ -64,6 +70,8 @@ trino: case when ? = 0 then null else (cast("o"."total" as double) / ?) end <- [
 athena: case when ? = 0 then null else (cast("o"."total" as double) / ?) end <- [3,3]
 databricks: case when ? = 0 then null else (cast(`o`.`total` as double) / ?) end <- [3,3]
 spark: case when ? = 0 then null else (cast(`o`.`total` as double) / ?) end <- [3,3]
+mongodb: case when cast(? as numeric) = 0 then null else ("o"."total" * 1.0 / cast(? as numeric)) end <- [3,3]
+motherduck: case when ? = 0 then null else ("o"."total" / ?) end <- [3,3]
 lake: case when ? = 0 then null else ("o"."total" / ?) end <- [3,3]
 
 9999999999
@@ -81,6 +89,8 @@ trino: ? <- [9999999999]
 athena: ? <- [9999999999]
 databricks: ? <- [9999999999]
 spark: ? <- [9999999999]
+mongodb: cast(? as numeric) <- [9999999999]
+motherduck: ? <- [9999999999]
 lake: ? <- [9999999999]
 
 case when total > 10 and not paid then 'big' when status in ('a', 'b''c') then status else null end
@@ -98,6 +108,8 @@ trino: (case when (("o"."total" > ?) and (not "o"."paid")) then ? when ("o"."sta
 athena: (case when (("o"."total" > ?) and (not "o"."paid")) then ? when ("o"."status" in (?, ?)) then "o"."status" else null end) <- [10,"big","a","b'c"]
 databricks: (case when ((`o`.`total` > ?) and (not `o`.`paid`)) then ? when (`o`.`status` in (?, ?)) then `o`.`status` else null end) <- [10,"big","a","b'c"]
 spark: (case when ((`o`.`total` > ?) and (not `o`.`paid`)) then ? when (`o`.`status` in (?, ?)) then `o`.`status` else null end) <- [10,"big","a","b'c"]
+mongodb: (case when (("o"."total" > cast(? as numeric)) and (not "o"."paid")) then ? when ("o"."status" in (?, ?)) then "o"."status" else null end) <- [10,"big","a","b'c"]
+motherduck: (case when (("o"."total" > ?) and (not "o"."paid")) then ? when ("o"."status" in (?, ?)) then "o"."status" else null end) <- [10,"big","a","b'c"]
 lake: (case when (("o"."total" > ?) and (not "o"."paid")) then ? when ("o"."status" in (?, ?)) then "o"."status" else null end) <- [10,"big","a","b'c"]
 
 case when status like 'x%' or status not like '%y' then 1 end
@@ -115,6 +127,8 @@ trino: (case when (("o"."status" like ?) or ("o"."status" not like ?)) then ? en
 athena: (case when (("o"."status" like ?) or ("o"."status" not like ?)) then ? end) <- ["x%","%y",1]
 databricks: (case when ((`o`.`status` like ?) or (`o`.`status` not like ?)) then ? end) <- ["x%","%y",1]
 spark: (case when ((`o`.`status` like ?) or (`o`.`status` not like ?)) then ? end) <- ["x%","%y",1]
+mongodb: (case when (("o"."status" like ?) or ("o"."status" not like ?)) then cast(? as numeric) end) <- ["x%","%y",1]
+motherduck: (case when (("o"."status" like ?) or ("o"."status" not like ?)) then ? end) <- ["x%","%y",1]
 lake: (case when (("o"."status" like ?) or ("o"."status" not like ?)) then ? end) <- ["x%","%y",1]
 
 total is null or status is not null
@@ -132,6 +146,8 @@ trino: (("o"."total" is null) or ("o"."status" is not null))
 athena: (("o"."total" is null) or ("o"."status" is not null))
 databricks: ((`o`.`total` is null) or (`o`.`status` is not null))
 spark: ((`o`.`total` is null) or (`o`.`status` is not null))
+mongodb: (("o"."total" is null) or ("o"."status" is not null))
+motherduck: (("o"."total" is null) or ("o"."status" is not null))
 lake: (("o"."total" is null) or ("o"."status" is not null))
 
 status not in ('a', 'b')
@@ -149,6 +165,8 @@ trino: ("o"."status" not in (?, ?)) <- ["a","b"]
 athena: ("o"."status" not in (?, ?)) <- ["a","b"]
 databricks: (`o`.`status` not in (?, ?)) <- ["a","b"]
 spark: (`o`.`status` not in (?, ?)) <- ["a","b"]
+mongodb: ("o"."status" not in (?, ?)) <- ["a","b"]
+motherduck: ("o"."status" not in (?, ?)) <- ["a","b"]
 lake: ("o"."status" not in (?, ?)) <- ["a","b"]
 
 paid = true and paid <> false
@@ -166,6 +184,8 @@ trino: (("o"."paid" = ?) and ("o"."paid" <> ?)) <- [true,false]
 athena: (("o"."paid" = ?) and ("o"."paid" <> ?)) <- [true,false]
 databricks: ((`o`.`paid` = ?) and (`o`.`paid` <> ?)) <- [true,false]
 spark: ((`o`.`paid` = ?) and (`o`.`paid` <> ?)) <- [true,false]
+mongodb: (("o"."paid" = cast(? as numeric)) and ("o"."paid" <> cast(? as numeric))) <- [true,false]
+motherduck: (("o"."paid" = ?) and ("o"."paid" <> ?)) <- [true,false]
 lake: (("o"."paid" = ?) and ("o"."paid" <> ?)) <- [true,false]
 
 cast(status as number)
@@ -183,6 +203,8 @@ trino: cast("o"."status" as double)
 athena: cast("o"."status" as double)
 databricks: cast(`o`.`status` as double)
 spark: cast(`o`.`status` as double)
+mongodb: cast("o"."status" as numeric)
+motherduck: cast("o"."status" as decimal(38, 8))
 lake: cast("o"."status" as decimal(38, 8))
 
 cast(total + 1 as text)
@@ -200,6 +222,8 @@ trino: cast(("o"."total" + ?) as varchar) <- [1]
 athena: cast(("o"."total" + ?) as varchar) <- [1]
 databricks: cast((`o`.`total` + ?) as string) <- [1]
 spark: cast((`o`.`total` + ?) as string) <- [1]
+mongodb: cast(("o"."total" + cast(? as numeric)) as text) <- [1]
+motherduck: cast(("o"."total" + ?) as varchar) <- [1]
 lake: cast(("o"."total" + ?) as varchar) <- [1]
 
 cast(status as date)
@@ -217,6 +241,8 @@ trino: cast("o"."status" as date)
 athena: cast("o"."status" as date)
 databricks: cast(`o`.`status` as date)
 spark: cast(`o`.`status` as date)
+mongodb: date("o"."status")
+motherduck: cast("o"."status" as date)
 lake: cast("o"."status" as date)
 
 extract(year, sold_at)
@@ -234,6 +260,8 @@ trino: extract(year from "o"."sold_at")
 athena: extract(year from "o"."sold_at")
 databricks: extract(year from `o`.`sold_at`)
 spark: extract(year from `o`.`sold_at`)
+mongodb: cast(strftime('%Y', "o"."sold_at") as integer)
+motherduck: extract(year from "o"."sold_at")
 lake: extract(year from "o"."sold_at")
 
 extract(quarter, sold_at)
@@ -251,6 +279,8 @@ trino: extract(quarter from "o"."sold_at")
 athena: extract(quarter from "o"."sold_at")
 databricks: extract(quarter from `o`.`sold_at`)
 spark: extract(quarter from `o`.`sold_at`)
+mongodb: ((cast(strftime('%m', "o"."sold_at") as integer) + 2) / 3)
+motherduck: extract(quarter from "o"."sold_at")
 lake: extract(quarter from "o"."sold_at")
 
 extract(month, sold_at)
@@ -268,6 +298,8 @@ trino: extract(month from "o"."sold_at")
 athena: extract(month from "o"."sold_at")
 databricks: extract(month from `o`.`sold_at`)
 spark: extract(month from `o`.`sold_at`)
+mongodb: cast(strftime('%m', "o"."sold_at") as integer)
+motherduck: extract(month from "o"."sold_at")
 lake: extract(month from "o"."sold_at")
 
 extract(day, sold_at)
@@ -285,6 +317,8 @@ trino: extract(day from "o"."sold_at")
 athena: extract(day from "o"."sold_at")
 databricks: extract(day from `o`.`sold_at`)
 spark: extract(day from `o`.`sold_at`)
+mongodb: cast(strftime('%d', "o"."sold_at") as integer)
+motherduck: extract(day from "o"."sold_at")
 lake: extract(day from "o"."sold_at")
 
 extract(hour, sold_at)
@@ -302,6 +336,8 @@ trino: extract(hour from "o"."sold_at")
 athena: extract(hour from "o"."sold_at")
 databricks: extract(hour from `o`.`sold_at`)
 spark: extract(hour from `o`.`sold_at`)
+mongodb: cast(strftime('%H', "o"."sold_at") as integer)
+motherduck: extract(hour from "o"."sold_at")
 lake: extract(hour from "o"."sold_at")
 
 extract(minute, sold_at)
@@ -319,6 +355,8 @@ trino: extract(minute from "o"."sold_at")
 athena: extract(minute from "o"."sold_at")
 databricks: extract(minute from `o`.`sold_at`)
 spark: extract(minute from `o`.`sold_at`)
+mongodb: cast(strftime('%M', "o"."sold_at") as integer)
+motherduck: extract(minute from "o"."sold_at")
 lake: extract(minute from "o"."sold_at")
 
 extract(second, sold_at)
@@ -336,6 +374,8 @@ trino: extract(second from "o"."sold_at")
 athena: extract(second from "o"."sold_at")
 databricks: second(`o`.`sold_at`)
 spark: second(`o`.`sold_at`)
+mongodb: cast(strftime('%S', "o"."sold_at") as integer)
+motherduck: extract(second from "o"."sold_at")
 lake: extract(second from "o"."sold_at")
 
 date_diff(day, sold_at, '2025-01-01')
@@ -353,6 +393,8 @@ trino: date_diff('day', date_trunc('day', cast(? as date)), date_trunc('day', ca
 athena: date_diff('day', date_trunc('day', cast(? as date)), date_trunc('day', cast("o"."sold_at" as date))) <- ["2025-01-01"]
 databricks: timestampdiff(day, date_trunc('day', cast(? as date)), date_trunc('day', cast(`o`.`sold_at` as date))) <- ["2025-01-01"]
 spark: timestampdiff(day, date_trunc('day', cast(? as date)), date_trunc('day', cast(`o`.`sold_at` as date))) <- ["2025-01-01"]
+mongodb: cast(julianday(date("o"."sold_at")) - julianday(date(?)) as integer) <- ["2025-01-01"]
+motherduck: date_diff('day', cast(? as date), cast("o"."sold_at" as date)) <- ["2025-01-01"]
 lake: date_diff('day', cast(? as date), cast("o"."sold_at" as date)) <- ["2025-01-01"]
 
 date_diff(month, sold_at, '2025-01-01')
@@ -370,6 +412,8 @@ trino: date_diff('month', date_trunc('month', cast(? as date)), date_trunc('mont
 athena: date_diff('month', date_trunc('month', cast(? as date)), date_trunc('month', cast("o"."sold_at" as date))) <- ["2025-01-01"]
 databricks: timestampdiff(month, date_trunc('month', cast(? as date)), date_trunc('month', cast(`o`.`sold_at` as date))) <- ["2025-01-01"]
 spark: timestampdiff(month, date_trunc('month', cast(? as date)), date_trunc('month', cast(`o`.`sold_at` as date))) <- ["2025-01-01"]
+mongodb: ((cast(strftime('%Y', "o"."sold_at") as integer) - cast(strftime('%Y', ?) as integer)) * 12 + (cast(strftime('%m', "o"."sold_at") as integer) - cast(strftime('%m', ?) as integer))) <- ["2025-01-01","2025-01-01"]
+motherduck: date_diff('month', cast(? as date), cast("o"."sold_at" as date)) <- ["2025-01-01"]
 lake: date_diff('month', cast(? as date), cast("o"."sold_at" as date)) <- ["2025-01-01"]
 
 date_diff(year, sold_at, '2025-01-01')
@@ -387,6 +431,8 @@ trino: date_diff('year', date_trunc('year', cast(? as date)), date_trunc('year',
 athena: date_diff('year', date_trunc('year', cast(? as date)), date_trunc('year', cast("o"."sold_at" as date))) <- ["2025-01-01"]
 databricks: timestampdiff(year, date_trunc('year', cast(? as date)), date_trunc('year', cast(`o`.`sold_at` as date))) <- ["2025-01-01"]
 spark: timestampdiff(year, date_trunc('year', cast(? as date)), date_trunc('year', cast(`o`.`sold_at` as date))) <- ["2025-01-01"]
+mongodb: (cast(strftime('%Y', "o"."sold_at") as integer) - cast(strftime('%Y', ?) as integer)) <- ["2025-01-01"]
+motherduck: date_diff('year', cast(? as date), cast("o"."sold_at" as date)) <- ["2025-01-01"]
 lake: date_diff('year', cast(? as date), cast("o"."sold_at" as date)) <- ["2025-01-01"]
 
 coalesce(total, qty, 0)
@@ -404,6 +450,8 @@ trino: coalesce("o"."total", "i"."qty", ?) <- [0]
 athena: coalesce("o"."total", "i"."qty", ?) <- [0]
 databricks: coalesce(`o`.`total`, `i`.`qty`, ?) <- [0]
 spark: coalesce(`o`.`total`, `i`.`qty`, ?) <- [0]
+mongodb: coalesce("o"."total", "i"."qty", cast(? as numeric)) <- [0]
+motherduck: coalesce("o"."total", "i"."qty", ?) <- [0]
 lake: coalesce("o"."total", "i"."qty", ?) <- [0]
 
 coalesce(status, country)
@@ -421,6 +469,8 @@ trino: coalesce("o"."status", "c"."country")
 athena: coalesce("o"."status", "c"."country")
 databricks: coalesce(`o`.`status`, `c`.`country`)
 spark: coalesce(`o`.`status`, `c`.`country`)
+mongodb: coalesce("o"."status", "c"."country")
+motherduck: coalesce("o"."status", "c"."country")
 lake: coalesce("o"."status", "c"."country")
 
 nullif(total, 0)
@@ -438,6 +488,8 @@ trino: nullif("o"."total", ?) <- [0]
 athena: nullif("o"."total", ?) <- [0]
 databricks: nullif(`o`.`total`, ?) <- [0]
 spark: nullif(`o`.`total`, ?) <- [0]
+mongodb: nullif("o"."total", cast(? as numeric)) <- [0]
+motherduck: nullif("o"."total", ?) <- [0]
 lake: nullif("o"."total", ?) <- [0]
 
 abs(total)
@@ -455,6 +507,8 @@ trino: abs("o"."total")
 athena: abs("o"."total")
 databricks: abs(`o`.`total`)
 spark: abs(`o`.`total`)
+mongodb: abs("o"."total")
+motherduck: abs("o"."total")
 lake: abs("o"."total")
 
 round(total)
@@ -472,6 +526,8 @@ trino: round("o"."total")
 athena: round("o"."total")
 databricks: round(`o`.`total`)
 spark: round(`o`.`total`)
+mongodb: round("o"."total")
+motherduck: round("o"."total")
 lake: round("o"."total")
 
 round(total / 3, 2)
@@ -489,6 +545,8 @@ trino: round(cast(case when ? = 0 then null else (cast("o"."total" as double) / 
 athena: round(cast(case when ? = 0 then null else (cast("o"."total" as double) / ?) end as double), ?) <- [3,3,2]
 databricks: round(cast(case when ? = 0 then null else (cast(`o`.`total` as double) / ?) end as double), ?) <- [3,3,2]
 spark: round(cast(case when ? = 0 then null else (cast(`o`.`total` as double) / ?) end as double), ?) <- [3,3,2]
+mongodb: round(cast(case when cast(? as numeric) = 0 then null else ("o"."total" * 1.0 / cast(? as numeric)) end as numeric), cast(? as numeric)) <- [3,3,2]
+motherduck: round(cast(case when ? = 0 then null else ("o"."total" / ?) end as decimal(38, 8)), cast(? as integer)) <- [3,3,2]
 lake: round(cast(case when ? = 0 then null else ("o"."total" / ?) end as decimal(38, 8)), cast(? as integer)) <- [3,3,2]
 
 floor(total)
@@ -506,6 +564,8 @@ trino: floor("o"."total")
 athena: floor("o"."total")
 databricks: floor(`o`.`total`)
 spark: floor(`o`.`total`)
+mongodb: (cast("o"."total" as integer) - (case when "o"."total" < cast("o"."total" as integer) then 1 else 0 end))
+motherduck: floor("o"."total")
 lake: floor("o"."total")
 
 ceil(total)
@@ -523,6 +583,8 @@ trino: ceil("o"."total")
 athena: ceil("o"."total")
 databricks: ceil(`o`.`total`)
 spark: ceil(`o`.`total`)
+mongodb: (cast("o"."total" as integer) + (case when "o"."total" > cast("o"."total" as integer) then 1 else 0 end))
+motherduck: ceil("o"."total")
 lake: ceil("o"."total")
 
 concat(lower(status), ' - ', upper(trim(country)))
@@ -540,6 +602,8 @@ trino: (cast(lower("o"."status") as varchar) || cast(? as varchar) || cast(upper
 athena: (cast(lower("o"."status") as varchar) || cast(? as varchar) || cast(upper(trim("c"."country")) as varchar)) <- [" - "]
 databricks: concat(lower(`o`.`status`), ?, upper(trim(`c`.`country`))) <- [" - "]
 spark: concat(lower(`o`.`status`), ?, upper(trim(`c`.`country`))) <- [" - "]
+mongodb: (lower("o"."status") || ? || upper(trim("c"."country"))) <- [" - "]
+motherduck: (lower("o"."status") || ? || upper(trim("c"."country"))) <- [" - "]
 lake: (lower("o"."status") || ? || upper(trim("c"."country"))) <- [" - "]
 
 length(status)
@@ -557,6 +621,8 @@ trino: length("o"."status")
 athena: length("o"."status")
 databricks: length(`o`.`status`)
 spark: length(`o`.`status`)
+mongodb: length("o"."status")
+motherduck: length("o"."status")
 lake: length("o"."status")
 
 substr(status, 2)
@@ -574,6 +640,8 @@ trino: substr("o"."status", ?) <- [2]
 athena: substr("o"."status", ?) <- [2]
 databricks: substr(`o`.`status`, ?) <- [2]
 spark: substr(`o`.`status`, ?) <- [2]
+mongodb: substr("o"."status", cast(? as numeric)) <- [2]
+motherduck: substr("o"."status", ?) <- [2]
 lake: substr("o"."status", ?) <- [2]
 
 substr(status, 2, 3)
@@ -591,6 +659,8 @@ trino: substr("o"."status", ?, ?) <- [2,3]
 athena: substr("o"."status", ?, ?) <- [2,3]
 databricks: substr(`o`.`status`, ?, ?) <- [2,3]
 spark: substr(`o`.`status`, ?, ?) <- [2,3]
+mongodb: substr("o"."status", cast(? as numeric), cast(? as numeric)) <- [2,3]
+motherduck: substr("o"."status", ?, ?) <- [2,3]
 lake: substr("o"."status", ?, ?) <- [2,3]
 
 bucket day day America/Sao_Paulo
@@ -608,6 +678,8 @@ trino: cast("o"."day" as date)
 athena: cast("o"."day" as date)
 databricks: cast(`o`.`day` as date)
 spark: cast(`o`.`day` as date)
+mongodb: date("o"."day")
+motherduck: cast(date_trunc('day', "o"."day") as date)
 lake: cast(date_trunc('day', "o"."day") as date)
 
 bucket day sold_at America/Sao_Paulo
@@ -625,6 +697,8 @@ trino: cast(cast(cast("o"."sold_at" as timestamp with time zone) at time zone 'A
 athena: cast(cast(cast("o"."sold_at" as timestamp with time zone) at time zone 'America/Sao_Paulo' as timestamp) as date)
 databricks: cast(from_utc_timestamp(`o`.`sold_at`, 'America/Sao_Paulo') as date)
 spark: cast(from_utc_timestamp(`o`.`sold_at`, 'America/Sao_Paulo') as date)
+mongodb: date(datetime("o"."sold_at", (case when "o"."sold_at" < '2015-10-18 03:00:00' then -180 when "o"."sold_at" < '2016-02-21 02:00:00' then -120 when "o"."sold_at" < '2016-10-16 03:00:00' then -180 when "o"."sold_at" < '2017-02-19 02:00:00' then -120 when "o"."sold_at" < '2017-10-15 03:00:00' then -180 when "o"."sold_at" < '2018-02-18 02:00:00' then -120 when "o"."sold_at" < '2018-11-04 03:00:00' then -180 when "o"."sold_at" < '2019-02-17 02:00:00' then -120 else -180 end) || ' minutes'))
+motherduck: cast(date_trunc('day', timezone('America/Sao_Paulo', to_timestamp(epoch("o"."sold_at")))) as date)
 lake: cast(date_trunc('day', timezone('America/Sao_Paulo', to_timestamp(epoch("o"."sold_at")))) as date)
 
 bucket day sold_at
@@ -642,6 +716,8 @@ trino: cast("o"."sold_at" as date)
 athena: cast("o"."sold_at" as date)
 databricks: cast(`o`.`sold_at` as date)
 spark: cast(`o`.`sold_at` as date)
+mongodb: date("o"."sold_at")
+motherduck: cast(date_trunc('day', "o"."sold_at") as date)
 lake: cast(date_trunc('day', "o"."sold_at") as date)
 
 bucket week sold_at
@@ -659,6 +735,8 @@ trino: cast(date_trunc('week', "o"."sold_at") as date)
 athena: cast(date_trunc('week', "o"."sold_at") as date)
 databricks: cast(date_trunc('week', `o`.`sold_at`) as date)
 spark: cast(date_trunc('week', `o`.`sold_at`) as date)
+mongodb: date("o"."sold_at", '-' || ((cast(strftime('%w', "o"."sold_at") as integer) + 6) % 7) || ' days')
+motherduck: cast(date_trunc('week', "o"."sold_at") as date)
 lake: cast(date_trunc('week', "o"."sold_at") as date)
 
 bucket month sold_at
@@ -676,6 +754,8 @@ trino: cast(date_trunc('month', "o"."sold_at") as date)
 athena: cast(date_trunc('month', "o"."sold_at") as date)
 databricks: cast(date_trunc('month', `o`.`sold_at`) as date)
 spark: cast(date_trunc('month', `o`.`sold_at`) as date)
+mongodb: date("o"."sold_at", 'start of month')
+motherduck: cast(date_trunc('month', "o"."sold_at") as date)
 lake: cast(date_trunc('month', "o"."sold_at") as date)
 
 bucket quarter sold_at
@@ -693,6 +773,8 @@ trino: cast(date_trunc('quarter', "o"."sold_at") as date)
 athena: cast(date_trunc('quarter', "o"."sold_at") as date)
 databricks: cast(date_trunc('quarter', `o`.`sold_at`) as date)
 spark: cast(date_trunc('quarter', `o`.`sold_at`) as date)
+mongodb: date("o"."sold_at", 'start of month', '-' || ((cast(strftime('%m', "o"."sold_at") as integer) - 1) % 3) || ' months')
+motherduck: cast(date_trunc('quarter', "o"."sold_at") as date)
 lake: cast(date_trunc('quarter', "o"."sold_at") as date)
 
 bucket year sold_at
@@ -710,6 +792,8 @@ trino: cast(date_trunc('year', "o"."sold_at") as date)
 athena: cast(date_trunc('year', "o"."sold_at") as date)
 databricks: cast(date_trunc('year', `o`.`sold_at`) as date)
 spark: cast(date_trunc('year', `o`.`sold_at`) as date)
+mongodb: date("o"."sold_at", 'start of year')
+motherduck: cast(date_trunc('year', "o"."sold_at") as date)
 lake: cast(date_trunc('year', "o"."sold_at") as date)
 
 filter {"field":"sold_at","op":"<=","value":"2018-11-03"} America/Sao_Paulo
@@ -727,6 +811,8 @@ trino: ("o"."sold_at" < cast(? as timestamp)) <- ["2018-11-04 03:00:00"]
 athena: ("o"."sold_at" < cast(? as timestamp)) <- ["2018-11-04 03:00:00"]
 databricks: (`o`.`sold_at` < cast(? as timestamp)) <- ["2018-11-04 03:00:00"]
 spark: (`o`.`sold_at` < cast(? as timestamp)) <- ["2018-11-04 03:00:00"]
+mongodb: ("o"."sold_at" < ?) <- ["2018-11-04 03:00:00"]
+motherduck: ("o"."sold_at" < ?) <- ["2018-11-04 03:00:00"]
 lake: ("o"."sold_at" < ?) <- ["2018-11-04 03:00:00"]
 
 filter {"field":"sold_at","op":"between","value":["2018-11-04","2018-11-04"]} America/Sao_Paulo
@@ -744,6 +830,8 @@ trino: ("o"."sold_at" >= cast(? as timestamp) and "o"."sold_at" < cast(? as time
 athena: ("o"."sold_at" >= cast(? as timestamp) and "o"."sold_at" < cast(? as timestamp)) <- ["2018-11-04 03:00:00","2018-11-05 02:00:00"]
 databricks: (`o`.`sold_at` >= cast(? as timestamp) and `o`.`sold_at` < cast(? as timestamp)) <- ["2018-11-04 03:00:00","2018-11-05 02:00:00"]
 spark: (`o`.`sold_at` >= cast(? as timestamp) and `o`.`sold_at` < cast(? as timestamp)) <- ["2018-11-04 03:00:00","2018-11-05 02:00:00"]
+mongodb: ("o"."sold_at" >= ? and "o"."sold_at" < ?) <- ["2018-11-04 03:00:00","2018-11-05 02:00:00"]
+motherduck: ("o"."sold_at" >= ? and "o"."sold_at" < ?) <- ["2018-11-04 03:00:00","2018-11-05 02:00:00"]
 lake: ("o"."sold_at" >= ? and "o"."sold_at" < ?) <- ["2018-11-04 03:00:00","2018-11-05 02:00:00"]
 
 filter {"field":"sold_at","op":"=","value":"2025-07-01T09:30"} Europe/Lisbon
@@ -761,6 +849,8 @@ trino: ("o"."sold_at" = cast(? as timestamp)) <- ["2025-07-01 08:30:00"]
 athena: ("o"."sold_at" = cast(? as timestamp)) <- ["2025-07-01 08:30:00"]
 databricks: (`o`.`sold_at` = cast(? as timestamp)) <- ["2025-07-01 08:30:00"]
 spark: (`o`.`sold_at` = cast(? as timestamp)) <- ["2025-07-01 08:30:00"]
+mongodb: ("o"."sold_at" = ?) <- ["2025-07-01 08:30:00"]
+motherduck: ("o"."sold_at" = ?) <- ["2025-07-01 08:30:00"]
 lake: ("o"."sold_at" = ?) <- ["2025-07-01 08:30:00"]
 
 filter {"field":"sold_at","op":"not_in","value":["2025-07-01"]} UTC
@@ -778,6 +868,8 @@ trino: (not (("o"."sold_at" >= cast(? as timestamp) and "o"."sold_at" < cast(? a
 athena: (not (("o"."sold_at" >= cast(? as timestamp) and "o"."sold_at" < cast(? as timestamp)))) <- ["2025-07-01 00:00:00","2025-07-02 00:00:00"]
 databricks: (not ((`o`.`sold_at` >= cast(? as timestamp) and `o`.`sold_at` < cast(? as timestamp)))) <- ["2025-07-01 00:00:00","2025-07-02 00:00:00"]
 spark: (not ((`o`.`sold_at` >= cast(? as timestamp) and `o`.`sold_at` < cast(? as timestamp)))) <- ["2025-07-01 00:00:00","2025-07-02 00:00:00"]
+mongodb: (not (("o"."sold_at" >= ? and "o"."sold_at" < ?))) <- ["2025-07-01 00:00:00","2025-07-02 00:00:00"]
+motherduck: (not (("o"."sold_at" >= ? and "o"."sold_at" < ?))) <- ["2025-07-01 00:00:00","2025-07-02 00:00:00"]
 lake: (not (("o"."sold_at" >= ? and "o"."sold_at" < ?))) <- ["2025-07-01 00:00:00","2025-07-02 00:00:00"]
 
 filter {"field":"sold_at","op":"=","value":"last-7-days-with-current"} 
@@ -795,6 +887,8 @@ trino: ("o"."sold_at" >= cast(? as timestamp) and "o"."sold_at" < cast(? as time
 athena: ("o"."sold_at" >= cast(? as timestamp) and "o"."sold_at" < cast(? as timestamp)) <- ["2025-06-25","2025-07-02"]
 databricks: (`o`.`sold_at` >= cast(? as timestamp) and `o`.`sold_at` < cast(? as timestamp)) <- ["2025-06-25","2025-07-02"]
 spark: (`o`.`sold_at` >= cast(? as timestamp) and `o`.`sold_at` < cast(? as timestamp)) <- ["2025-06-25","2025-07-02"]
+mongodb: ("o"."sold_at" >= ? and "o"."sold_at" < ?) <- ["2025-06-25","2025-07-02"]
+motherduck: ("o"."sold_at" >= ? and "o"."sold_at" < ?) <- ["2025-06-25","2025-07-02"]
 lake: ("o"."sold_at" >= ? and "o"."sold_at" < ?) <- ["2025-06-25","2025-07-02"]
 
 filter {"field":"day","op":"=","value":"last-2-days-with-current"} Pacific/Auckland
@@ -812,6 +906,8 @@ trino: ("o"."day" between cast(? as timestamp) and cast(? as timestamp)) <- ["20
 athena: ("o"."day" between cast(? as timestamp) and cast(? as timestamp)) <- ["2025-06-30","2025-07-01"]
 databricks: (`o`.`day` between cast(? as timestamp) and cast(? as timestamp)) <- ["2025-06-30","2025-07-01"]
 spark: (`o`.`day` between cast(? as timestamp) and cast(? as timestamp)) <- ["2025-06-30","2025-07-01"]
+mongodb: ("o"."day" between ? and ?) <- ["2025-06-30","2025-07-01"]
+motherduck: ("o"."day" between ? and ?) <- ["2025-06-30","2025-07-01"]
 lake: ("o"."day" between ? and ?) <- ["2025-06-30","2025-07-01"]
 
 filter {"field":"sold_at","op":"<","value":"9999-12-31"} America/Sao_Paulo
@@ -829,6 +925,8 @@ trino: ("o"."sold_at" < cast(? as timestamp)) <- ["9999-12-31 03:00:00"]
 athena: ("o"."sold_at" < cast(? as timestamp)) <- ["9999-12-31 03:00:00"]
 databricks: (`o`.`sold_at` < cast(? as timestamp)) <- ["9999-12-31 03:00:00"]
 spark: (`o`.`sold_at` < cast(? as timestamp)) <- ["9999-12-31 03:00:00"]
+mongodb: ("o"."sold_at" < ?) <- ["9999-12-31 03:00:00"]
+motherduck: ("o"."sold_at" < ?) <- ["9999-12-31 03:00:00"]
 lake: ("o"."sold_at" < ?) <- ["9999-12-31 03:00:00"]
 
 bucket hour sold_at America/Sao_Paulo
@@ -846,6 +944,8 @@ trino: cast(date_trunc('hour', cast(cast("o"."sold_at" as timestamp with time zo
 athena: cast(date_trunc('hour', cast(cast("o"."sold_at" as timestamp with time zone) at time zone 'America/Sao_Paulo' as timestamp)) as timestamp)
 databricks: date_trunc('hour', from_utc_timestamp(`o`.`sold_at`, 'America/Sao_Paulo'))
 spark: date_trunc('hour', from_utc_timestamp(`o`.`sold_at`, 'America/Sao_Paulo'))
+mongodb: strftime('%Y-%m-%d %H:00:00', datetime("o"."sold_at", (case when "o"."sold_at" < '2015-10-18 03:00:00' then -180 when "o"."sold_at" < '2016-02-21 02:00:00' then -120 when "o"."sold_at" < '2016-10-16 03:00:00' then -180 when "o"."sold_at" < '2017-02-19 02:00:00' then -120 when "o"."sold_at" < '2017-10-15 03:00:00' then -180 when "o"."sold_at" < '2018-02-18 02:00:00' then -120 when "o"."sold_at" < '2018-11-04 03:00:00' then -180 when "o"."sold_at" < '2019-02-17 02:00:00' then -120 else -180 end) || ' minutes'))
+motherduck: cast(date_trunc('hour', timezone('America/Sao_Paulo', to_timestamp(epoch("o"."sold_at")))) as timestamp)
 lake: cast(date_trunc('hour', timezone('America/Sao_Paulo', to_timestamp(epoch("o"."sold_at")))) as timestamp)
 
 bucket day-of-week sold_at
@@ -863,6 +963,8 @@ trino: day_of_week("o"."sold_at")
 athena: day_of_week("o"."sold_at")
 databricks: (weekday(`o`.`sold_at`) + 1)
 spark: (weekday(`o`.`sold_at`) + 1)
+mongodb: ((cast(strftime('%w', "o"."sold_at") as integer) + 6) % 7 + 1)
+motherduck: isodow("o"."sold_at")
 lake: isodow("o"."sold_at")
 
 bucket month-of-year day
@@ -880,6 +982,8 @@ trino: extract(month from "o"."day")
 athena: extract(month from "o"."day")
 databricks: extract(month from `o`.`day`)
 spark: extract(month from `o`.`day`)
+mongodb: cast(strftime('%m', "o"."day") as integer)
+motherduck: extract(month from "o"."day")
 lake: extract(month from "o"."day")
 
 date_trunc(week, day)
@@ -897,6 +1001,8 @@ trino: cast(date_trunc('week', cast("o"."day" as date)) as date)
 athena: cast(date_trunc('week', cast("o"."day" as date)) as date)
 databricks: cast(date_trunc('week', cast(`o`.`day` as date)) as date)
 spark: cast(date_trunc('week', cast(`o`.`day` as date)) as date)
+mongodb: date(date("o"."day"), '-' || ((cast(strftime('%w', date("o"."day")) as integer) + 6) % 7) || ' days')
+motherduck: cast(date_trunc('week', cast("o"."day" as date)) as date)
 lake: cast(date_trunc('week', cast("o"."day" as date)) as date)
 
 date_add(month, 1, sold_at)
@@ -914,6 +1020,8 @@ trino: cast(date_add('month', cast(round(?) as bigint), cast("o"."sold_at" as da
 athena: cast(date_add('month', cast(round(?) as bigint), cast("o"."sold_at" as date)) as date) <- [1]
 databricks: cast(timestampadd(month, cast(round(?) as int), cast(`o`.`sold_at` as date)) as date) <- [1]
 spark: cast(timestampadd(month, cast(round(?) as int), cast(`o`.`sold_at` as date)) as date) <- [1]
+mongodb: date(date("o"."sold_at"), cast(round(cast(? as numeric)) as integer) || ' months', 'floor') <- [1]
+motherduck: cast(cast("o"."sold_at" as date) + to_months(cast(? as integer)) as date) <- [1]
 lake: cast(cast("o"."sold_at" as date) + to_months(cast(? as integer)) as date) <- [1]
 
 date_add(quarter, 1, day)
@@ -931,6 +1039,8 @@ trino: cast(date_add('quarter', cast(round(?) as bigint), cast("o"."day" as date
 athena: cast(date_add('quarter', cast(round(?) as bigint), cast("o"."day" as date)) as date) <- [1]
 databricks: cast(timestampadd(quarter, cast(round(?) as int), cast(`o`.`day` as date)) as date) <- [1]
 spark: cast(timestampadd(quarter, cast(round(?) as int), cast(`o`.`day` as date)) as date) <- [1]
+mongodb: date(date("o"."day"), (cast(round(cast(? as numeric)) as integer) * 3) || ' months', 'floor') <- [1]
+motherduck: cast(cast("o"."day" as date) + to_quarters(cast(? as integer)) as date) <- [1]
 lake: cast(cast("o"."day" as date) + to_quarters(cast(? as integer)) as date) <- [1]
 
 extract(week, day)
@@ -948,6 +1058,8 @@ trino: extract(week from "o"."day")
 athena: extract(week from "o"."day")
 databricks: extract(week from `o`.`day`)
 spark: extract(week from `o`.`day`)
+mongodb: cast(strftime('%V', "o"."day") as integer)
+motherduck: extract(week from "o"."day")
 lake: extract(week from "o"."day")
 
 extract(weekday, sold_at)
@@ -965,6 +1077,8 @@ trino: day_of_week("o"."sold_at")
 athena: day_of_week("o"."sold_at")
 databricks: (weekday(`o`.`sold_at`) + 1)
 spark: (weekday(`o`.`sold_at`) + 1)
+mongodb: ((cast(strftime('%w', "o"."sold_at") as integer) + 6) % 7 + 1)
+motherduck: isodow("o"."sold_at")
 lake: isodow("o"."sold_at")
 
 replace(status, 'a', 'b')
@@ -982,6 +1096,8 @@ trino: replace("o"."status", ?, ?) <- ["a","b"]
 athena: replace("o"."status", ?, ?) <- ["a","b"]
 databricks: replace(`o`.`status`, ?, ?) <- ["a","b"]
 spark: replace(`o`.`status`, ?, ?) <- ["a","b"]
+mongodb: replace("o"."status", ?, ?) <- ["a","b"]
+motherduck: replace("o"."status", ?, ?) <- ["a","b"]
 lake: replace("o"."status", ?, ?) <- ["a","b"]
 
 left(status, 2)
@@ -999,6 +1115,8 @@ trino: substr("o"."status", 1, ?) <- [2]
 athena: substr("o"."status", 1, ?) <- [2]
 databricks: left(`o`.`status`, ?) <- [2]
 spark: left(`o`.`status`, ?) <- [2]
+mongodb: substr("o"."status", 1, cast(? as numeric)) <- [2]
+motherduck: left("o"."status", cast(? as integer)) <- [2]
 lake: left("o"."status", cast(? as integer)) <- [2]
 
 right(status, 2)
@@ -1016,6 +1134,8 @@ trino: substr("o"."status", greatest(length("o"."status") - ?, 0) + 1) <- [2]
 athena: substr("o"."status", greatest(length("o"."status") - ?, 0) + 1) <- [2]
 databricks: right(`o`.`status`, ?) <- [2]
 spark: right(`o`.`status`, ?) <- [2]
+mongodb: case when cast(? as numeric) > 0 then substr("o"."status", -cast(? as numeric)) else '' end <- [2,2]
+motherduck: right("o"."status", cast(? as integer)) <- [2]
 lake: right("o"."status", cast(? as integer)) <- [2]
 
 contains(status, 'x')
@@ -1033,6 +1153,8 @@ trino: (strpos(lower("o"."status"), lower(?)) > 0) <- ["x"]
 athena: (strpos(lower("o"."status"), lower(?)) > 0) <- ["x"]
 databricks: (instr(lower(`o`.`status`), lower(?)) > 0) <- ["x"]
 spark: (instr(lower(`o`.`status`), lower(?)) > 0) <- ["x"]
+mongodb: (instr(lower("o"."status"), lower(?)) > 0) <- ["x"]
+motherduck: (strpos(lower("o"."status"), lower(?)) > 0) <- ["x"]
 lake: (strpos(lower("o"."status"), lower(?)) > 0) <- ["x"]
 
 starts_with(status, 'x')
@@ -1050,6 +1172,8 @@ trino: (strpos(lower("o"."status"), lower(?)) = 1) <- ["x"]
 athena: (strpos(lower("o"."status"), lower(?)) = 1) <- ["x"]
 databricks: (instr(lower(`o`.`status`), lower(?)) = 1) <- ["x"]
 spark: (instr(lower(`o`.`status`), lower(?)) = 1) <- ["x"]
+mongodb: (instr(lower("o"."status"), lower(?)) = 1) <- ["x"]
+motherduck: (strpos(lower("o"."status"), lower(?)) = 1) <- ["x"]
 lake: (strpos(lower("o"."status"), lower(?)) = 1) <- ["x"]
 
 ends_with(status, 'x')
@@ -1067,6 +1191,8 @@ trino: (lower(substr("o"."status", greatest(length("o"."status") - length(?), 0)
 athena: (lower(substr("o"."status", greatest(length("o"."status") - length(?), 0) + 1)) = lower(?)) <- ["x","x"]
 databricks: (lower(right(`o`.`status`, length(?))) = lower(?)) <- ["x","x"]
 spark: (lower(right(`o`.`status`, length(?))) = lower(?)) <- ["x","x"]
+mongodb: (lower(case when length(?) > 0 then substr("o"."status", -length(?)) else '' end) = lower(?)) <- ["x","x","x"]
+motherduck: (lower(right("o"."status", cast(length(?) as integer))) = lower(?)) <- ["x","x"]
 lake: (lower(right("o"."status", cast(length(?) as integer))) = lower(?)) <- ["x","x"]
 
 sqrt(total)
@@ -1084,6 +1210,8 @@ trino: case when "o"."total" >= 0 then sqrt("o"."total") end
 athena: case when "o"."total" >= 0 then sqrt("o"."total") end
 databricks: case when `o`.`total` >= 0 then sqrt(`o`.`total`) end
 spark: case when `o`.`total` >= 0 then sqrt(`o`.`total`) end
+mongodb: case when "o"."total" >= 0 then sqrt("o"."total") end
+motherduck: case when "o"."total" >= 0 then sqrt("o"."total") end
 lake: case when "o"."total" >= 0 then sqrt("o"."total") end
 
 power(total, 2)
@@ -1101,6 +1229,8 @@ trino: case when "o"."total" > 0 or "o"."total" = 0 and ? >= 0 or "o"."total" < 
 athena: case when "o"."total" > 0 or "o"."total" = 0 and ? >= 0 or "o"."total" < 0 and ? = floor(?) then power("o"."total", ?) end <- [2,2,2,2]
 databricks: case when `o`.`total` > 0 or `o`.`total` = 0 and ? >= 0 or `o`.`total` < 0 and ? = floor(?) then power(`o`.`total`, ?) end <- [2,2,2,2]
 spark: case when `o`.`total` > 0 or `o`.`total` = 0 and ? >= 0 or `o`.`total` < 0 and ? = floor(?) then power(`o`.`total`, ?) end <- [2,2,2,2]
+mongodb: case when "o"."total" > 0 or "o"."total" = 0 and cast(? as numeric) >= 0 or "o"."total" < 0 and cast(? as numeric) = floor(cast(? as numeric)) then power("o"."total", cast(? as numeric)) end <- [2,2,2,2]
+motherduck: case when "o"."total" > 0 or "o"."total" = 0 and ? >= 0 or "o"."total" < 0 and ? = floor(?) then power("o"."total", ?) end <- [2,2,2,2]
 lake: case when "o"."total" > 0 or "o"."total" = 0 and ? >= 0 or "o"."total" < 0 and ? = floor(?) then power("o"."total", ?) end <- [2,2,2,2]
 
 ln(total)
@@ -1118,6 +1248,8 @@ trino: case when "o"."total" > 0 then ln("o"."total") end
 athena: case when "o"."total" > 0 then ln("o"."total") end
 databricks: case when `o`.`total` > 0 then ln(`o`.`total`) end
 spark: case when `o`.`total` > 0 then ln(`o`.`total`) end
+mongodb: case when "o"."total" > 0 then ln("o"."total") end
+motherduck: case when "o"."total" > 0 then ln("o"."total") end
 lake: case when "o"."total" > 0 then ln("o"."total") end
 
 log10(total)
@@ -1135,6 +1267,8 @@ trino: case when "o"."total" > 0 then log10("o"."total") end
 athena: case when "o"."total" > 0 then log10("o"."total") end
 databricks: case when `o`.`total` > 0 then log10(`o`.`total`) end
 spark: case when `o`.`total` > 0 then log10(`o`.`total`) end
+mongodb: case when "o"."total" > 0 then log10("o"."total") end
+motherduck: case when "o"."total" > 0 then log10("o"."total") end
 lake: case when "o"."total" > 0 then log10("o"."total") end
 
 least(total, rate)
@@ -1152,6 +1286,8 @@ trino: (case when (("o"."total" is null) or ("o"."rate" is null)) then null when
 athena: (case when (("o"."total" is null) or ("o"."rate" is null)) then null when ("o"."total" <= "o"."rate") then "o"."total" when ("o"."rate" <= "o"."total") then "o"."rate" end)
 databricks: (case when ((`o`.`total` is null) or (`o`.`rate` is null)) then null when (`o`.`total` <= `o`.`rate`) then `o`.`total` when (`o`.`rate` <= `o`.`total`) then `o`.`rate` end)
 spark: (case when ((`o`.`total` is null) or (`o`.`rate` is null)) then null when (`o`.`total` <= `o`.`rate`) then `o`.`total` when (`o`.`rate` <= `o`.`total`) then `o`.`rate` end)
+mongodb: (case when (("o"."total" is null) or ("o"."rate" is null)) then null when ("o"."total" <= "o"."rate") then "o"."total" when ("o"."rate" <= "o"."total") then "o"."rate" end)
+motherduck: (case when (("o"."total" is null) or ("o"."rate" is null)) then null when ("o"."total" <= "o"."rate") then "o"."total" when ("o"."rate" <= "o"."total") then "o"."rate" end)
 lake: (case when (("o"."total" is null) or ("o"."rate" is null)) then null when ("o"."total" <= "o"."rate") then "o"."total" when ("o"."rate" <= "o"."total") then "o"."rate" end)
 
 today()
@@ -1169,4 +1305,6 @@ trino: cast(? as date) <- ["2025-07-01"]
 athena: cast(? as date) <- ["2025-07-01"]
 databricks: cast(? as date) <- ["2025-07-01"]
 spark: cast(? as date) <- ["2025-07-01"]
+mongodb: date(?) <- ["2025-07-01"]
+motherduck: cast(? as date) <- ["2025-07-01"]
 lake: cast(? as date) <- ["2025-07-01"]

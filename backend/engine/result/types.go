@@ -157,7 +157,12 @@ func TypeOf(engine, name string) Type {
 		engine = "trino"
 	case "databricks":
 		engine = "spark"
-	case "sqlite":
+	case "motherduck": // an answer has the names of PostgreSQL, and the list of columns the ones of DuckDB
+		if t := types["lake"][headPattern.FindString(name)]; t != "" {
+			return t
+		}
+		engine = "pgsql"
+	case "sqlite", "mongodb":
 		return declared(name)
 	case "mysql":
 		name = strings.TrimPrefix(name, "UNSIGNED ")
