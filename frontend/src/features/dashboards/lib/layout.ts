@@ -54,7 +54,7 @@ export function isTextItem(item: AnyLayoutItem): item is TextItem {
 
 /** What is only made in the studio: the page of another system shows it, and does not change it. */
 export function isOfStudio(item: TextItem): boolean {
-  return ['image', 'sheet', 'live'].includes(item.variant);
+  return ['image', 'page', 'sheet', 'live', 'action', 'records'].includes(item.variant);
 }
 
 export function isWidgetItem(item: AnyLayoutItem): item is LayoutItem {
