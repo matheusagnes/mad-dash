@@ -50,6 +50,7 @@ const REFUSALS: Record<string, string> = {
   depth: 'refused.depth',
   personal_folder: 'refused.personalFolder',
   source_missing: 'question.sourceMissing',
+  source_broken: 'question.sourceBroken',
   source_cycle: 'question.sourceCycle',
   source_kind: 'question.sourceKind',
   source_depth: 'question.sourceDepth',

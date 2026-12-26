@@ -104,6 +104,7 @@ func TestNoChannelGivesWhatARuleHides(t *testing.T) {
 	t.Run("reads", m.reads)
 	t.Run("questions", m.questions)
 	t.Run("names", m.names)
+	t.Run("saved questions", m.readers)
 	t.Run("tools", m.agents)
 	t.Run("assistant", m.assistant)
 	t.Run("deliveries", m.deliveries)
@@ -112,7 +113,10 @@ func TestNoChannelGivesWhatARuleHides(t *testing.T) {
 	t.Run("webhooks", func(t *testing.T) { m.webhooks(t, system, hook) })
 }
 
-var anyULID = regexp.MustCompile(`[0-9A-HJKMNP-TV-Z]{26}`)
+var (
+	anyULID   = regexp.MustCompile(`[0-9A-HJKMNP-TV-Z]{26}`)
+	lowerULID = regexp.MustCompile(`\b[0-7][0-9a-hjkmnp-tv-z]{25}\b`)
+)
 
 // webhooks go to another system, where nobody knows who reads them: no message may have what a
 // rule hides from anybody, not even when it was Ana who did it. What is stored is what is sent.
@@ -212,14 +216,14 @@ func openMarket(t *testing.T, more map[string]string) *market {
 	card("closed in the last step", "model", inSteps("qxdoc", "total", map[string]any{}, map[string]any{
 		"columns": []any{map[string]any{"name": "z", "type": "string", "expression": "upper(qxdoc)"}},
 	}))
-	joined := func(source map[string]any, right, field string) map[string]any {
+	joined := func(source map[string]any, by, field string) map[string]any {
 		return map[string]any{"display": map[string]any{"type": "table"}, "query": map[string]any{
-			"joins":      []any{map[string]any{"name": "o", "source": source, "on": []any{map[string]any{"left": "place", "right": right}}}},
+			"joins":      []any{map[string]any{"name": "o", "source": source, "on": []any{map[string]any{"left": by, "right": by}}}},
 			"dimensions": []string{"o__" + field}, "metrics": []string{"revenue"},
 		}}
 	}
 	card("joined", "model", joined(map[string]any{"table": "customers"}, "place", "person"))
-	card("joined to an answer", "model", joined(map[string]any{"widget": m.cards["persons"]}, "person", "revenue"))
+	card("joined to an answer", "model", joined(map[string]any{"widget": m.cards["persons"]}, "person", "person"))
 	card("joined to what is hidden", "model", joined(map[string]any{"table": "customers"}, "place", "qxdoc"))
 	card("joined to a hidden answer", "model", joined(map[string]any{"widget": m.cards["closed"]}, "place", "qxmoney"))
 	card("rich", "model", tableOf("place", "revenue"))
@@ -389,7 +393,7 @@ func (m *market) copied() string {
 // anything that only Ana may read.
 func (m *market) check(t *testing.T, name string, person *tests.Person, body string) (tells bool) {
 	t.Helper()
-	body = strings.ToLower(body)
+	body = lowerULID.ReplaceAllString(strings.ToLower(body), "") // which could have any two letters
 	hidden := slices.Clone(m.secrets)
 	switch person {
 	case &m.eva:
@@ -451,7 +455,7 @@ var quiet = strings.Fields(`
 var refusing = strings.Fields(`
 	/api/v1/dashboards/{ulid}/public-link /api/v1/dashboards/{ulid}/integration /api/v1/metrics /api/v1/metrics/processes /api/v1/mcp/authorization
 	/api/v1/auth/oidc/redirect /api/v1/organizations/current/operational-diagnostics /api/v1/widgets/{ulid}/question
-	/api/v1/lake/datasources/{ulid}/table /api/v1/lake/datasources/{ulid}/pace`)
+	/api/v1/lake/datasources/{ulid}/table /api/v1/lake/datasources/{ulid}/pace /api/v1/ai/reviews`)
 
 // queries are what some routes need to be asked for.
 func (m *market) queries() map[string][]string {
@@ -470,7 +474,7 @@ func (m *market) queries() map[string][]string {
 		"/api/v1/lineage/graph":                       {"node=dataset:" + m.dataset, "node=widget:" + m.cards["closed"], "node=widget:" + m.cards["boxes"], "node=datasource:" + m.source.ULID},
 		"/api/v1/lineage/impact":                      {"node=dataset:" + m.dataset},
 		"/api/v1/metadata/datasources/{ulid}/columns": {"table=customers", "table=qxvault"},
-		"/api/v1/questions/joins":                     {"model=" + m.dataset, "model=" + m.boxes},
+		"/api/v1/questions/joins":                     {"model=" + m.dataset, "model=" + m.boxes, "widget=" + m.cards["closed"]},
 		"/api/v1/questions/source":                    {"model=" + m.dataset, "widget=" + m.cards["closed"], "widget=" + m.cards["persons"], "table=customers&dataSource=" + m.source.ULID},
 		"/api/v1/search":                              {"q=qx", "q=customers"},
 		"/api/v1/solution-packages/export":            {"dashboard=" + m.packed},
@@ -745,6 +749,7 @@ var writes = strings.Fields(`
 	PATCH /api/v1/widgets/{widget}/alerts/{alert} PATCH /api/v1/dashboards/{dashboard}/subscriptions/{subscription}
 	POST /api/v1/widgets/{widget}/alerts POST /api/v1/dashboards/{dashboard}/subscriptions POST /api/v1/widgets/{ulid}/exports POST /api/v1/exports/{ulid}/close
 	POST /api/v1/dashboards/{ulid}/exports POST /api/v1/dashboards/{dashboard}/subscriptions/{subscription}/send
+	POST /api/v1/formulas/check POST /api/v1/formulas/draft
 	POST /api/v1/ai/chat PUT /api/v1/dashboards/{ulid}/chosen-filters`)
 
 type inquiry struct {
@@ -1012,6 +1017,25 @@ func (m *market) names(t *testing.T) {
 				if got := ask(person, hidden); got != nothing {
 					t.Errorf("%s %s %s: %s hears of %s\n\t%s\nand of nothing\n\t%s", probe.method, probe.address, written, person.User.Name, hidden, got, nothing)
 				}
+			}
+		}
+	}
+}
+
+// readers asks with a saved question that has what is hidden, whose names they did not write.
+func (m *market) readers(t *testing.T) {
+	for _, name := range []string{"closed", "closed steps", "joined to what is hidden", "joined to a hidden answer"} {
+		of := map[string]any{"widget": m.cards[name]}
+		for _, person := range []*tests.Person{&m.eva, &m.leo} {
+			for _, query := range []map[string]any{
+				{"source": of, "dimensions": []string{"place"}},
+				{"joins": []any{map[string]any{"name": "o", "source": of, "on": []any{map[string]any{"left": "place", "right": "place"}}}}, "metrics": []string{"revenue"}},
+			} {
+				answer := m.send(person, http.MethodPost, "/api/v1/widgets/preview", map[string]any{
+					"kind": "model", "datasetUlid": m.dataset, "spec": map[string]any{"display": map[string]any{"type": "table"}, "query": query},
+				})
+				m.check(t, "a question about "+name, person, answer.Body)
+				refused(t, answer, http.StatusForbidden, "auth.forbidden")
 			}
 		}
 	}
