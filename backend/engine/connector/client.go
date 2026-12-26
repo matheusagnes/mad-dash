@@ -22,13 +22,15 @@ import (
 type Session struct {
 	// HTTP goes through the guard of the network, and does not follow redirects.
 	HTTP *http.Client
-	// Plain is for a credential that goes without encryption: it only reaches the network of the
-	// installation. It is nil when nothing may be called there.
-	Plain *http.Client
+	// Secrets is the same for a request with a credential, which only goes without encryption
+	// inside the network of the installation.
+	Secrets *http.Client
 	// Fields are what the person typed, with the secrets.
 	Fields map[string]string
 	// Token is the one of OAuth.
 	Token string
+	// Prove signs a token with the secret of the app, which stays with who opened the session.
+	Prove func(token string) string
 	// App has the fields of the app that are not the client, such as a developer token.
 	App map[string]string
 	// Wait holds a request until the limits of the service let it go.
@@ -55,6 +57,9 @@ type Call struct {
 	// Sign puts the credential in the request. It is not called for another host that a
 	// redirect leads to.
 	Sign func(*http.Request)
+	// Judge is for a service whose errors do not follow the status. It gives nil when there is
+	// none.
+	Judge func(*Answer) error
 }
 
 type Answer struct {
@@ -97,7 +102,7 @@ func (s *Session) Do(ctx context.Context, call *Call) (*Answer, error) {
 		}
 		answer, err := s.once(ctx, call)
 		if err == nil {
-			err = judge(answer)
+			err = call.judge(answer)
 		}
 		if err == nil {
 			return answer, nil
@@ -167,11 +172,7 @@ func (s *Session) open(ctx context.Context, call *Call) (*http.Response, error) 
 		}
 		client := s.HTTP
 		if address.Host == home && call.Sign != nil {
-			if address.Scheme == "http" {
-				if client = s.Plain; client == nil {
-					return nil, fail(Refused, "insecure")
-				}
-			}
+			client = s.Secrets
 			call.Sign(request)
 		}
 		response, err := client.Do(request)
@@ -233,7 +234,7 @@ func unreachable(ctx context.Context, err error) error {
 		return ctx.Err()
 	case errors.Is(err, network.ErrPrivate):
 		return fail(Refused, "private")
-	case errors.Is(err, network.ErrPublic):
+	case errors.Is(err, network.ErrInsecure):
 		return fail(Refused, "insecure")
 	case errors.Is(err, network.ErrTooLong):
 		return fail(TooLarge, "")
@@ -242,6 +243,14 @@ func unreachable(ctx context.Context, err error) error {
 	}
 
 	return fail(Unavailable, "")
+}
+
+func (c *Call) judge(answer *Answer) error {
+	if c.Judge != nil {
+		return c.Judge(answer)
+	}
+
+	return judge(answer)
 }
 
 // judge tells what a status means, with the code that the service gives, if any.
@@ -325,6 +334,28 @@ func (s *Session) ask(ctx context.Context, call *Call) (any, *Answer, error) {
 	}
 
 	return decoded, answer, nil
+}
+
+// accepted are the names that a service still takes, each one tried alone. When it takes none,
+// the names are not what is wrong.
+func accepted(names []string, try func(name string) error, isRefusal func(error) bool) ([]string, error) {
+	var taken []string
+	var refusal error
+	for _, name := range names {
+		switch err := try(name); {
+		case err == nil:
+			taken = append(taken, name)
+		case isRefusal(err):
+			refusal = err
+		default:
+			return nil, err
+		}
+	}
+	if len(taken) == 0 {
+		return nil, refusal
+	}
+
+	return taken, nil
 }
 
 // Base is where a service is.

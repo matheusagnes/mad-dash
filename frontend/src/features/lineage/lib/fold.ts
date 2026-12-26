@@ -154,8 +154,9 @@ export function seen(
     const onPath = path !== null && path.has(edge.from) && path.has(edge.to);
     for (const from of standIns(edge.from)) {
       for (const to of standIns(edge.to)) {
-        // In one column the place already tells it.
-        if (from === to || layers.get(from) === layers.get(to)) continue;
+        // In one column the place already tells it, but not of a table that is a copy of another.
+        const isBeside = layers.get(from) === layers.get(to);
+        if (from === to || (isBeside && edge.kind !== 'reads')) continue;
         const inferred = edge.confidence === 'inferred';
         const lights =
           onPath && (path.has(from) || from === LOOSE) && (path.has(to) || to === LOOSE);

@@ -81,11 +81,13 @@ export function LineageMap({ view, chosen, onChoose, onToggle }: LineageViewProp
           {lines.map(({ from, to, inferred, onPath }) => {
             const [a, b] = [places.get(from), places.get(to)];
             if (!a || !b) return null;
+            const isBeside = b.left < a.right;
+            const end = isBeside ? b.right : b.left;
             const bend = Math.max(24, (b.left - a.right) / 2);
             return (
               <path
                 key={`${from}>${to}`}
-                d={`M ${a.right} ${a.middle} C ${a.right + bend} ${a.middle}, ${b.left - bend} ${b.middle}, ${b.left} ${b.middle}`}
+                d={`M ${a.right} ${a.middle} C ${a.right + bend} ${a.middle}, ${isBeside ? end + bend : end - bend} ${b.middle}, ${end} ${b.middle}`}
                 fill="none"
                 strokeWidth={onPath ? 2 : 1}
                 strokeDasharray={inferred ? '4 3' : undefined}

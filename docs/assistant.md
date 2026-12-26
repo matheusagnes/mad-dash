@@ -78,10 +78,10 @@ Under **Settings → Assistant** (`GET` and `PUT /api/v1/ai/settings`):
   the general one, and the largest holds for who is in several.
 - **Only verified models.** The assistant then uses the models and dashboards that an
   administrator [verified](governance.md), and the widgets made of them. It neither finds nor
-  opens others, and does not write SQL. Everything that a chart reads has to be verified: a model
-  joined to another one, or a table, is refused, and so is a goal that is the number of another
-  card. It holds for the studio, researches, presentations and
-  the [MCP Gateway](mcp.md). The assistant of visitors already reads only the dashboard they see.
+  opens others, and does not write SQL. Everything that a chart reads has to be verified: one that
+  joins a table, or a model that nobody verified, is refused, and so is one with a goal that is the
+  number of another card. It holds for the studio, researches, presentations and the
+  [MCP Gateway](mcp.md). The assistant of visitors already reads only the dashboard they see.
 - **Whether administrators may read the conversations.** It starts turned off.
 
 Limits protect the account of the organization. A question asked with an account of the

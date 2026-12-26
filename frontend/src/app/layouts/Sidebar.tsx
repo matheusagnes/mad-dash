@@ -26,6 +26,7 @@ import {
   Settings,
   Target,
   Trash2,
+  Waves,
 } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -65,15 +66,16 @@ const DATA_ITEMS: NavigationItem[] = [
   { to: '/browse', labelKey: 'browse:nav', icon: Database },
   { to: '/models', labelKey: 'common:nav.models', icon: Boxes },
   { to: '/connections', labelKey: 'common:nav.connections', icon: Cable },
+  { to: '/lake', labelKey: 'lake:nav', icon: Waves },
   { to: '/connectors', labelKey: 'connectors:nav', icon: Plug },
   { to: '/glossary', labelKey: 'glossary:nav', icon: BookA },
   { to: '/goals', labelKey: 'goals:nav', icon: Target },
   { to: '/lineage', labelKey: 'lineage:nav', icon: Network },
 ];
 /** A visitor of the demonstration cannot write in them, and there is nothing to read. */
-const CLOSED_IN_DEMO = new Set(['/connections', '/connectors', '/glossary', '/goals']);
-/** The assistant works for whoever edits. */
-const FOR_EDITORS = new Set(['/studies']);
+const CLOSED_IN_DEMO = new Set(['/connections', '/connectors', '/glossary', '/lake', '/goals']);
+/** What only an editor may open. */
+const FOR_EDITORS = new Set(['/studies', '/lake']);
 const MORE_ITEMS: NavigationItem[] = [
   { to: '/timelines', labelKey: 'timelines:nav', icon: CalendarClock },
   { to: '/trash', labelKey: 'trash:nav', icon: Trash2 },
@@ -113,6 +115,9 @@ function SidebarNav({
   const location = useLocation();
   const demo = useSessionStore((state) => state.user?.demo);
   const { role } = useCurrentRole();
+  const canAuthor = role !== null && role !== 'viewer';
+  const mayOpen = ({ to }: NavigationItem) =>
+    !(demo && CLOSED_IN_DEMO.has(to)) && (canAuthor || !FOR_EDITORS.has(to));
   const { external } = useOpenCustomer();
   const hasCustomers = useHasCustomers();
   const renderLink = ({ to, labelKey, icon: Icon }: NavigationItem) => {
@@ -214,15 +219,10 @@ function SidebarNav({
       className="flex flex-1 flex-col gap-1 overflow-y-auto p-2"
     >
       {MAIN_ITEMS.filter(
-        ({ to }) =>
-          !FOR_EDITORS.has(to) || (!demo && !external && role !== null && role !== 'viewer'),
+        (item) => mayOpen(item) && !(item.to === '/studies' && (demo || external)),
       ).map(renderLink)}
       {hasCustomers && renderLink(CUSTOMERS)}
-      {group(
-        'common:nav.data',
-        demo ? DATA_ITEMS.filter((item) => !CLOSED_IN_DEMO.has(item.to)) : DATA_ITEMS,
-        Database,
-      )}
+      {group('common:nav.data', DATA_ITEMS.filter(mayOpen), Database)}
       <div className="flex-1" />
       {!demo && renderLink({ to: '/operations', labelKey: 'operations:nav', icon: Activity })}
       {!demo && group('common:nav.more', MORE_ITEMS, CalendarClock)}

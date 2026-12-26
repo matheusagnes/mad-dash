@@ -112,6 +112,9 @@ func refusedName(message, reason string) error {
 
 // check refuses a rollup that the model cannot have.
 func (m *Model) check(ctx context.Context, definition rollup.Definition) error {
+	if m.Source.Engine == models.LakeEngine {
+		return errOfTheLake
+	}
 	from, err := m.source(ctx)
 	if err == nil {
 		_, err = rollup.New(from, definition)

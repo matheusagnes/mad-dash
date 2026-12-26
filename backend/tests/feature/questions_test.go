@@ -237,9 +237,9 @@ func TestAPublishedQuestionKeepsWhatItReads(t *testing.T) {
 	contains(t, answer.Body, "widget.missing_question_source")
 }
 
-// chained publishes a card that reads a question about another question. Neither it nor the one
+// threeInARow publishes a card that reads a question about another question. Neither it nor the one
 // in the middle has a model.
-func chained(t *testing.T, settings map[string]string) (r *reuse, second, third, board string) {
+func threeInARow(t *testing.T, settings map[string]string) (r *reuse, second, third, board string) {
 	t.Helper()
 	r = reused(t, settings)
 	second = r.make(t, "Second", about(r.ofSales), nil)
@@ -251,7 +251,7 @@ func chained(t *testing.T, settings map[string]string) (r *reuse, second, third,
 }
 
 func TestAQuestionAboutAQuestionAboutAnother(t *testing.T) {
-	r, second, third, board := chained(t, nil)
+	r, second, third, board := threeInARow(t, nil)
 	contains(t, r.client.WithToken(r.leo.Token).Get(rendered(third, board)).AssertOK().Body, "south")
 	link, _ := (&told{t: t, client: r.client, ana: r.ana, board: board}).link()
 	contains(t, r.client.WithToken("").Get(public+link+"/widgets/"+third+"/render").AssertOK().Body, "south")
@@ -267,7 +267,7 @@ func TestAQuestionAboutAQuestionAboutAnother(t *testing.T) {
 
 func TestAChainOfQuestionsInPages(t *testing.T) {
 	settings, seen := printer(t)
-	r, _, _, board := chained(t, settings)
+	r, _, _, board := threeInARow(t, settings)
 	made := summaryOf(t, r.owner.PostJSON(board+"/exports", nil).AssertStatus(http.StatusAccepted).Body)
 	if made.Status != models.ExportReady {
 		t.Errorf("got %+v", made)

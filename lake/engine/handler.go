@@ -15,12 +15,24 @@ import (
 const (
 	maxQuestion = 1 << 20
 	maxRows     = 100_000
+	maxSeconds  = 600
 )
 
 type question struct {
 	SQL    string `json:"sql"`
 	Params []any  `json:"params"`
 	Limit  int    `json:"limit"`
+	// Seconds is how long it may take, when it is not the usual.
+	Seconds int `json:"seconds"`
+	// Lines asks for the columns, each row and End in a line of their own, as they come. Then
+	// there is no limit of size, and the one of rows is whatever was asked for.
+	Lines bool `json:"lines"`
+}
+
+// End is the last line. An answer without it is not whole.
+type End struct {
+	Truncated bool     `json:"truncated"`
+	Failure   *Failure `json:"failure,omitempty"`
 }
 
 // Failure is why something was not done. The code is for programs, and the message for people.
@@ -35,6 +47,7 @@ const patience = 3 * time.Second
 // asker is a Reader.
 type asker interface {
 	Query(ctx context.Context, statement string, params []any, limit int) (*Answer, error)
+	Each(ctx context.Context, statement string, params []any, limit int, begin func([]Column) error, give func([]any) error) (bool, error)
 	hidden(message string) string
 }
 
@@ -64,18 +77,40 @@ func Handler(reader asker, timeout time.Duration, stuck func()) http.Handler {
 
 			return
 		}
-		ctx, cancel := context.WithTimeout(r.Context(), timeout)
+		most := timeout
+		if asked.Seconds > 0 {
+			most = time.Duration(min(asked.Seconds, maxSeconds)) * time.Second
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), most)
 		defer cancel()
+		// Whoever does not take the lines would look like a query that does not stop.
+		http.NewResponseController(w).SetWriteDeadline(time.Now().Add(most + patience/2))
 		var answer *Answer
 		var err error
+		var sent *lines
+		if asked.Lines {
+			sent = &lines{to: json.NewEncoder(w)}
+			w.Header().Set("Content-Type", "application/x-ndjson")
+		}
 		done := make(chan struct{})
 		go func() {
-			answer, err = reader.Query(ctx, asked.SQL, bound(asked.Params), min(max(asked.Limit, 1), maxRows))
-			close(done)
+			defer close(done)
+			if limit := max(asked.Limit, 1); asked.Lines {
+				err = sent.write(ctx, reader, &asked, limit)
+			} else {
+				answer, err = reader.Query(ctx, asked.SQL, bound(asked.Params), min(limit, maxRows))
+			}
 		}()
 		select {
 		case <-done:
-		case <-time.After(timeout + patience):
+		case <-time.After(most + patience):
+			if asked.Lines {
+				// There is no telling what it is writing now. Without an end, whoever asked knows.
+				answering.Lock()
+				stuck()
+
+				return
+			}
 			reply(w, http.StatusGatewayTimeout, Failure{"timeout", "The query did not stop."})
 			answering.Lock()
 			stuck()
@@ -84,14 +119,40 @@ func Handler(reader asker, timeout time.Duration, stuck func()) http.Handler {
 		}
 		if err != nil {
 			status, code := kindOf(ctx, err)
-			reply(w, status, Failure{code, reader.hidden(err.Error())})
+			failure := Failure{code, reader.hidden(err.Error())}
+			if sent != nil && sent.begun {
+				sent.to.Encode(End{Failure: &failure})
+			} else {
+				reply(w, status, failure)
+			}
 
 			return
 		}
-		reply(w, http.StatusOK, answer)
+		if !asked.Lines {
+			reply(w, http.StatusOK, answer)
+		}
 	})
 
 	return mux
+}
+
+// lines is an answer that is written while it is read.
+type lines struct {
+	to    *json.Encoder
+	begun bool
+}
+
+func (l *lines) write(ctx context.Context, reader asker, asked *question, limit int) error {
+	more, err := reader.Each(ctx, asked.SQL, bound(asked.Params), limit, func(columns []Column) error {
+		l.begun = true
+
+		return l.to.Encode(columns)
+	}, func(row []any) error { return l.to.Encode(row) })
+	if err != nil {
+		return err
+	}
+
+	return l.to.Encode(End{Truncated: more})
 }
 
 // Order is what a writer is asked to do: one of these.

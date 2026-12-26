@@ -307,9 +307,9 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
   ("Dados de 08:00") on the model and on every widget built from it, and an automatic
   fallback to the source when a refresh fails or the copy ages out.
   [Reference →](docs/caching.md)
-- **The lake** (being built, only through the API) — copies of whole tables in your own server,
-  all of them or only what changed, read in small parts so that the database does not notice, with
-  personal data left out by default. Nothing is written to your database.
+- **The lake** — copies of whole tables in your own server, chosen in five questions, all of them
+  or only what changed, read in small parts so that the database does not notice, with personal
+  data left out by default. Nothing is written to your database.
   [Reference →](docs/lake.md)
 - **Pre-aggregations (aggregate-aware routing)** — a model can store one *aggregate* of
   itself ("receita e pedidos, por país e por mês") and the router answers a chart from
