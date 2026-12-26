@@ -73,9 +73,9 @@ export function DashboardViewPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
+  const [telling, setTelling] = useState(false);
   const [duplicating, setDuplicating] = useState(false);
   const mayCreate = role !== null && role !== 'viewer';
-  const [telling, setTelling] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [embedOpen, setEmbedOpen] = useState(false);
   const [subscriptionsOpen, setSubscriptionsOpen] = useState(false);
@@ -327,8 +327,8 @@ export function DashboardViewPage() {
               onExportXlsx={() => void exportXlsx().catch(() => toast.error(t('exportFailed')))}
               onExportPdf={() => void pdf.start(filterValues)}
               onPresent={start}
-              onDuplicate={mayCreate ? () => setDuplicating(true) : undefined}
               onTell={canEdit && published && !demo ? () => setTelling(true) : undefined}
+              onDuplicate={mayCreate ? () => setDuplicating(true) : undefined}
               onRefresh={() => void refresh()}
               refreshing={refreshing}
               pdfProgress={pdf.progress}

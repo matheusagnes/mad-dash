@@ -42,9 +42,9 @@ interface Props {
   onExportXlsx: () => void;
   onExportPdf: () => void;
   onPresent: () => void;
-  onDuplicate?: () => void;
   /** Asks the assistant for a presentation. Absent where there is no assistant. */
   onTell?: () => void;
+  onDuplicate?: () => void;
   onRefresh: () => void;
   refreshing: boolean;
   pdfProgress: PdfProgress | null;
@@ -64,8 +64,8 @@ export function ViewActions({
   onExportXlsx,
   onExportPdf,
   onPresent,
-  onDuplicate,
   onTell,
+  onDuplicate,
   onRefresh,
   refreshing,
   pdfProgress,
@@ -152,16 +152,16 @@ export function ViewActions({
               {hasVersions && <DropdownMenuSeparator />}
             </>
           )}
-          {onDuplicate && (
-            <DropdownMenuItem onSelect={onDuplicate}>
-              <Copy className="h-4 w-4" />
-              {t('duplicate.action')}
-            </DropdownMenuItem>
-          )}
           {onTell && (
             <DropdownMenuItem onSelect={onTell}>
               <Presentation className="h-4 w-4" />
               {t('studies:presenting.button')}
+            </DropdownMenuItem>
+          )}
+          {onDuplicate && (
+            <DropdownMenuItem onSelect={onDuplicate}>
+              <Copy className="h-4 w-4" />
+              {t('duplicate.action')}
             </DropdownMenuItem>
           )}
           {hasVersions && (

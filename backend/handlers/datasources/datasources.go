@@ -115,7 +115,7 @@ func Update(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 
-		return api.OK(summary(source, may))
+		return show(r, may, source, api.OK)
 	}
 	edited := *source
 	if err := fill(r, &edited, data); err != nil {

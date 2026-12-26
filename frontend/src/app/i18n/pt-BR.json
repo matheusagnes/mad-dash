@@ -4944,6 +4944,9 @@
     "customer": {
       "not_empty": "Este cliente ainda tem conteúdo. Mova ou apague as coleções e conexões dele, também na lixeira."
     },
+    "access": {
+      "opens": "Mais pessoas teriam acesso a isto lá. Confirme para continuar."
+    },
     "alert": {
       "metric_unavailable": "A métrica deste alerta não existe mais na análise. Escolha outra."
     },
@@ -5003,9 +5006,6 @@
       "engine_off": "O motor do lake não respondeu. Tente de novo em alguns minutos.",
       "engine_memory": "Faltou memória no motor do lake para esta cópia.",
       "engine_failed": "O motor do lake não conseguiu terminar a cópia."
-    },
-    "access": {
-      "opens": "Mais pessoas teriam acesso a isto lá. Confirme para continuar."
     }
   },
   "assistant": {

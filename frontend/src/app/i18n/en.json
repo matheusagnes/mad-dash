@@ -4944,6 +4944,9 @@
     "customer": {
       "not_empty": "This customer still has content. Move or delete its collections and connections, in the trash too."
     },
+    "access": {
+      "opens": "More people would have access to this there. Confirm to go on."
+    },
     "alert": {
       "metric_unavailable": "The metric of this alert is no longer in the analysis. Choose another one."
     },
@@ -5003,9 +5006,6 @@
       "engine_off": "The engine of the lake did not answer. Try again in a few minutes.",
       "engine_memory": "The engine of the lake had too little memory for this copy.",
       "engine_failed": "The engine of the lake could not finish the copy."
-    },
-    "access": {
-      "opens": "More people would have access to this there. Confirm to go on."
     }
   },
   "assistant": {

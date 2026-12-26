@@ -54,8 +54,8 @@ const MAIN_ITEMS: NavigationItem[] = [
   { to: '/home', labelKey: 'common:nav.home', icon: House },
   { to: '/dashboards', labelKey: 'common:nav.dashboards', icon: LayoutDashboard },
   { to: '/widgets', labelKey: 'common:nav.widgets', icon: BarChart3 },
-  { to: '/colecoes', labelKey: 'common:collections.label', icon: Folder },
   { to: '/studies', labelKey: 'studies:nav', icon: FileSearch },
+  { to: '/colecoes', labelKey: 'common:collections.label', icon: Folder },
 ];
 const CUSTOMERS: NavigationItem = {
   to: '/customers',
