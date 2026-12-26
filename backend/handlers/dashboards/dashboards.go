@@ -2,6 +2,7 @@
 package dashboards
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
@@ -19,6 +20,7 @@ import (
 	"app/input"
 	"app/models"
 	"app/permissions"
+	"app/rowaccess"
 	"app/tenant"
 	"app/usage"
 )
@@ -57,6 +59,9 @@ type full struct {
 	Verification     *content.Badge      `json:"verification"`
 	CreatedAt        *string             `json:"createdAt"`
 	UpdatedAt        *string             `json:"updatedAt"`
+	// Withheld: some binding or filter reads a field hidden from the member, and does not say
+	// which. They cannot change the layout nor the filters.
+	Withheld bool `json:"withheld,omitzero"`
 	// Chosen are the filters that this person used the last time, when they only read.
 	Chosen map[string]any `json:"chosenFilters,omitzero"`
 	content.Marks
@@ -198,6 +203,15 @@ func Update(r *web.Request) *web.Response {
 	if edited.CollectionID, err = content.Moved(r, may, data, board.CollectionID); err != nil {
 		return web.Fail(err)
 	}
+	if data.Has("layout") || data.Has("filters") {
+		written, err := boards.Draft(board)
+		if err != nil {
+			return web.Fail(err)
+		}
+		if veiled, err := written.Veil(r); err != nil || veiled {
+			return web.Fail(cmp.Or(err, rowaccess.Refused("row_scope_hidden_parts")))
+		}
+	}
 	if value, sent := data.Get("layout"); sent {
 		layout, err := dashboard.ParseLayout(value)
 		if err != nil {
@@ -303,8 +317,13 @@ func show(ctx context.Context, may *permissions.Permissions, document *boards.Do
 		return web.Fail(err)
 	}
 	more := details[0]
+	veiled, err := document.Veil(ctx)
+	if err != nil {
+		return web.Fail(err)
+	}
 	shown := full{
-		ULID: board.ULID, Permissions: more.Permissions, Name: board.Name, Slug: board.Slug, Description: board.Description,
+		Withheld: veiled,
+		ULID:     board.ULID, Permissions: more.Permissions, Name: board.Name, Slug: board.Slug, Description: board.Description,
 		Layout: document.Layout, Filters: document.Filters, RefreshIntervalS: board.RefreshIntervalS, Collection: more.Collection,
 		PublishedAt: api.Time(board.PublishedAt), DraftUpdatedAt: api.Time(board.DraftUpdatedAt), Verification: more.Verification,
 		CreatedAt: api.Time(&board.CreatedAt), UpdatedAt: api.Time(&board.UpdatedAt), Marks: more.Marks,

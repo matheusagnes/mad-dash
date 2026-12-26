@@ -413,14 +413,12 @@ does not grant access to a hidden source in its publication. Already-issued
 tokens retain their delegated scope until expiry or explicit revocation; changing
 a Studio access grant does not revoke them automatically.
 
-The internal [Studio row-security integration](studio-row-security.md) adds a
-separate source-policy check. In an enforced organization, protected, unreviewed
-and managed sources cannot be delegated through public links or embed tokens,
-including by administrators. The check also applies to existing credentials,
+The [data access rules](studio-row-security.md) of the studio are about its members. While
+they are on, protected, unreviewed and managed sources cannot be delegated through public
+links or embed tokens, not even by administrators. The check also applies to existing credentials,
 their actual pinned/latest publications, bootstrap documents, rendered results
-and assistant context. An explicitly reviewed unrestricted connection remains
-compatible with these channels. Studio row policies are not encoded into JWT
-parameters, and row security still has no supported activation UI or endpoint.
+and assistant context. A connection that an administrator opened whole
+remains compatible with these channels.
 
 
 ### Filter controls when a token changes

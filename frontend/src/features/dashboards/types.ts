@@ -154,6 +154,8 @@ export interface DashboardSummary {
 }
 
 export interface Dashboard {
+  /** Some filter reads something hidden from this person, who cannot rearrange it. */
+  withheld?: boolean;
   permissions?: ResourcePermissions;
   ulid: string;
   name: string;

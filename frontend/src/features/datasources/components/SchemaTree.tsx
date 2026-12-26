@@ -22,7 +22,7 @@ import { columnLabel, tableLabel } from '@/features/metadata/lib/labels';
 import { useMetadataMap } from '@/features/metadata/queries';
 import type { MetadataMap } from '@/features/metadata/types';
 import { relativeTime } from '@/features/dashboards/lib/time';
-import { ApiError } from '@/lib/http';
+import { ApiError, errorKey } from '@/lib/http';
 import { cn } from '@/lib/cn';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
@@ -211,7 +211,7 @@ export function SchemaTree({
   const error = query.error ?? refresh.error;
   const errorMessage = error
     ? error instanceof ApiError
-      ? tErrors(error.code, { defaultValue: tErrors('http.unexpected') })
+      ? tErrors(errorKey(error), { defaultValue: tErrors('http.unexpected') })
       : tErrors('http.unexpected')
     : null;
 

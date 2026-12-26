@@ -54,6 +54,7 @@ func historyTables(ctx context.Context) error {
 			table.BigInteger("bytes").Default(0)
 			table.Boolean("truncated").Default(false)
 			table.String("error").Length(60).Nullable()
+			table.Char("scope").Length(64).Nullable()
 			table.Timestamp("expires_at").Index()
 			table.Timestamps()
 

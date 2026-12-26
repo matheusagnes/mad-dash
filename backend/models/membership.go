@@ -41,6 +41,7 @@ const (
 	SCIM  Source = "scim"
 	SAML  Source = "saml"
 	LDAP  Source = "ldap"
+	OIDC  Source = "oidc" // puts nobody in an organization, and only says things about them
 )
 
 // Role is what a member may do. Each one may do all that the ones before it may.

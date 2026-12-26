@@ -196,7 +196,6 @@ function PaletteBody({ onNavigate }: { onNavigate: (href: string) => void }) {
     hint: tAll(action.hintKey),
   })).filter(
     (action) =>
-      (canEdit || action.href !== '/explore') &&
       typed !== '' &&
       (action.label.toLowerCase().includes(typed) || action.hint.toLowerCase().includes(typed)),
   );

@@ -19,6 +19,7 @@ import (
 	"app/input"
 	"app/models"
 	"app/permissions"
+	"app/rowaccess"
 	"app/semantic"
 	"app/services"
 	"app/sources"
@@ -82,8 +83,8 @@ func Probe(r *web.Request) *web.Response {
 	}{answer.Columns, shown}, meta{len(answer.Rows), answer.Took.Milliseconds(), answer.Truncated || len(shown) < len(answer.Rows)})
 }
 
-// Preview answers a question about a saved model, for whoever edits it. With a definition,
-// it answers as the model will be when that is saved.
+// Preview answers a question about a saved model, for whoever may see it. With a definition,
+// it answers as the model will be when that is saved, and only for who may edit it.
 func Preview(r *web.Request) *web.Response {
 	dataset, may, err := find(r)
 	if err != nil {
@@ -101,6 +102,7 @@ func Preview(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	stored := *dataset
 	if definition, ok := data.Get("definition"); ok {
 		if err := may.MustEditContent(boards.PlaceOf(dataset)); err != nil {
 			return web.Fail(err)
@@ -110,6 +112,9 @@ func Preview(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 		if err := semantic.Define(dataset, definition, source.Engine); err != nil {
+			return web.Fail(err)
+		}
+		if err := semantic.MustKnowAll(r, source, dataset, &stored); err != nil {
 			return web.Fail(err)
 		}
 	}
@@ -185,6 +190,14 @@ func FieldValues(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	scopes, err := semantic.Scopes(r, *dataset)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := m.Closed(scopes[dataset.DataSourceID]); err != nil {
+		return web.Fail(err)
+	}
+	m = m.For(scopes[dataset.DataSourceID])
 
 	name := data.String("field")
 	question := boards.ValuesOf(m, name, data.String("search"))
@@ -227,6 +240,15 @@ func ask(ctx context.Context, dataset *models.Dataset, question sqlgen.Question,
 	if err != nil {
 		return nil, nil, err
 	}
+	scope, err := rowaccess.Scope(ctx, source)
+	if err != nil {
+		return nil, nil, err
+	}
+	// A name that is hidden from them does not exist.
+	if err := m.Closed(scope); err != nil {
+		return nil, nil, err
+	}
+	m = m.For(scope)
 	today, err := tenant.Today(ctx)
 	if err != nil {
 		return nil, nil, err

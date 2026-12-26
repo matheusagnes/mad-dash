@@ -5,17 +5,25 @@ import { RefreshCw } from 'lucide-react';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { Skeleton } from '@/shared/ui/skeleton';
-import { useDataAccessInventory } from '../inventory';
+import { useDataAccessInventory, type DataAccessInventory } from '../inventory';
+import { ProtectionDialog } from './ProtectionDialog';
+import { ProtectionStatus } from './ProtectionStatus';
 import { RowPolicyEditor } from './RowPolicyEditor';
 
-/** Dependency inventory and reviewed rule preparation; activation is separate. */
+/** Whether only administrators read it, because nobody decided about it as it is now. */
+const waits = (data: DataAccessInventory, source: DataAccessInventory['connections'][number]) =>
+  data.enforced && (source.review === 'unreviewed' || source.review === 'stale');
+
+/** What reads each connection, the rules of who reads what, and turning them on. */
 export function DataAccessInventoryPanel() {
   const { t, i18n } = useTranslation('settings');
   const { t: tCommon } = useTranslation('common');
   const query = useDataAccessInventory();
   const [search, setSearch] = useState('');
   const [editing, setEditing] = useState<string | null>(null);
+  const [protecting, setProtecting] = useState<string | null>(null);
   const data = query.data;
+  const chosen = data?.connections.find((source) => source.ulid === protecting);
   const term = search.trim().toLocaleLowerCase();
   const connections =
     data?.connections.filter((source) =>
@@ -31,10 +39,6 @@ export function DataAccessInventoryPanel() {
   return (
     <div className="min-w-0 space-y-4">
       <p className="max-w-3xl text-sm text-muted-foreground">{t('dataAccess.description')}</p>
-      <div className="rounded-lg border bg-muted/40 p-4 text-sm">
-        <p className="font-medium">{t('dataAccess.planning')}</p>
-        <p className="mt-1 text-muted-foreground">{t('dataAccess.planningHint')}</p>
-      </div>
       <div className="flex flex-wrap items-center gap-3">
         <Input
           className="min-w-0 flex-1 basis-64"
@@ -62,9 +66,7 @@ export function DataAccessInventoryPanel() {
               count: data.connections.length,
             })}
           </p>
-          {data.enforced && (
-            <p className="rounded-lg border p-3 text-sm">{t('dataAccess.enforced')}</p>
-          )}
+          <ProtectionStatus data={data} />
           {(data.publicationIssues.length > 0 || data.unavailableDestinations > 0) && (
             <section
               className="space-y-2 rounded-lg border border-amber-500/40 p-4"
@@ -125,9 +127,19 @@ export function DataAccessInventoryPanel() {
               {source.managedStorage && (
                 <p className="text-sm text-muted-foreground">{t('dataAccess.managed')}</p>
               )}
-              <Button variant="outline" size="sm" onClick={() => setEditing(source.ulid)}>
-                {t('rowPolicy.configure')}
-              </Button>
+              {waits(data, source) && (
+                <p className="rounded-md bg-amber-500/10 p-3 text-sm">
+                  {t(source.review === 'stale' ? 'protection.changed' : 'protection.waiting')}
+                </p>
+              )}
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline" size="sm" onClick={() => setEditing(source.ulid)}>
+                  {t('rowPolicy.configure')}
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => setProtecting(source.ulid)}>
+                  {t('protection.action')}
+                </Button>
+              </div>
               <p className="text-sm text-muted-foreground">
                 {t('dataAccess.summary', {
                   models: source.models.length,
@@ -245,6 +257,15 @@ export function DataAccessInventoryPanel() {
         </>
       )}
       {editing && <RowPolicyEditor source={editing} onClose={() => setEditing(null)} />}
+      {data && chosen && (
+        <ProtectionDialog
+          source={chosen}
+          others={data.connections.filter(
+            (other) => other !== chosen && ['unreviewed', 'stale'].includes(other.review),
+          )}
+          onClose={() => setProtecting(null)}
+        />
+      )}
     </div>
   );
 }

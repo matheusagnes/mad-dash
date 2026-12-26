@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
+	"app/attributes"
 	"app/directory"
 	"app/input"
 	"app/models"
@@ -71,8 +72,13 @@ func inDirectory(r *web.Request, login, password string) (*models.User, error) {
 	}
 
 	user, err := directory.Change(tenant.WithOrganization(r, &organization), func(ctx context.Context) (*models.User, error) {
-		return directory.SignIn(ctx, directory.Provider{Source: models.LDAP, Adds: true, Role: client.Role},
+		user, err := directory.SignIn(ctx, directory.Provider{Source: models.LDAP, Adds: true, Role: client.Role},
 			directory.Person{Email: known.Email, Name: known.Name}, known.Groups)
+		if err != nil {
+			return nil, err
+		}
+
+		return user, attributes.Set(ctx, user.ID, models.LDAP, known.Attributes)
 	})
 	if directory.IsRefusal(err) {
 		return refused(err)

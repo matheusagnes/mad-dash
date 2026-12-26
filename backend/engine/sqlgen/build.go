@@ -539,6 +539,10 @@ func (w *writer) order(order Order, question Question) (sorting, error) {
 			fmt.Sprintf("orderBy ref '%s' must be one of the queried dimensions or metrics.", ref), failure.Details("ref", ref))
 	}
 
+	if slices.Contains(w.model.veiled, ref) {
+		return sorting{}, ErrHidden
+	}
+
 	return sorting{}, failure.New(failure.UnknownField, fmt.Sprintf("Unknown orderBy ref '%s'.", ref), failure.Details(
 		"ref", ref, "suggestion", model.Suggest(ref, append(w.model.fieldNames(), w.model.metricNames()...))))
 }

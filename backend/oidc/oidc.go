@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/subtle"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -20,7 +21,9 @@ import (
 	openid "github.com/coreos/go-oidc/v3/oidc"
 	"golang.org/x/oauth2"
 
+	"app/attributes"
 	"app/engine/network"
+	"app/engine/ordered"
 	"app/input"
 )
 
@@ -30,6 +33,7 @@ type Settings struct {
 	ClientID     string
 	ClientSecret string
 	Scopes       []string
+	Attributes   string        // "seller_code=employee_number; region", for the rules about rows
 	Callback     string        // where the provider sends the browser back to
 	DiscoveryAge time.Duration // for how long the addresses and the keys of the provider are kept
 	Timeout      time.Duration // of each request to the provider
@@ -38,6 +42,7 @@ type Settings struct {
 // Client talks to the provider. It is shared by every request.
 type Client struct {
 	settings Settings
+	names    map[string]string // of the attributes
 	http     *http.Client
 
 	mu    sync.Mutex
@@ -51,7 +56,18 @@ type provider struct {
 }
 
 func New(settings Settings) *Client {
-	return &Client{settings: settings, http: network.Client(&network.Guard{}, settings.Timeout)}
+	names, _ := attributes.Names(settings.Attributes)
+
+	return &Client{settings: settings, names: names, http: network.Client(&network.Guard{}, settings.Timeout)}
+}
+
+// Problem is why it could not work.
+func (s Settings) Problem() error {
+	if _, err := attributes.Names(s.Attributes); err != nil {
+		return fmt.Errorf("MD_OIDC_ATTRIBUTES: %w", err)
+	}
+
+	return nil
 }
 
 func (c *Client) Enabled() bool {
@@ -88,6 +104,8 @@ type Identity struct {
 	Email  string
 	Name   string
 	Locale string // empty when the provider does not say
+
+	Attributes attributes.Values
 }
 
 // Finish trades the answer of the provider, which came in the query, for who the person
@@ -134,7 +152,24 @@ func (c *Client) Finish(ctx context.Context, answer url.Values, handshake Handsh
 		return Identity{}, errors.New("oidc: the token was issued to another client")
 	}
 
-	return claims.identity()
+	identity, err := claims.identity()
+	if err != nil || len(c.names) == 0 {
+		return identity, err
+	}
+	var every map[string]jsontext.Value
+	if err := verified.Claims(&every); err != nil {
+		return Identity{}, fmt.Errorf("oidc: reading the claims: %w", err)
+	}
+	identity.Attributes = attributes.From(c.names, func(claim string) []string {
+		value, err := ordered.Decode(every[claim])
+		if err != nil {
+			return nil
+		}
+
+		return attributes.Text(value)
+	})
+
+	return identity, nil
 }
 
 func same(got, want string) bool {
@@ -169,7 +204,7 @@ func (c claims) identity() (Identity, error) {
 	local, _, _ := strings.Cut(email, "@")
 	name := []rune(cmp.Or(text(c.Name), text(c.PreferredUsername), strings.TrimSpace(text(c.GivenName)+" "+text(c.FamilyName)), local))
 
-	return Identity{email, string(name[:min(len(name), 255)]), strings.ToLower(text(c.Locale))}, nil
+	return Identity{Email: email, Name: string(name[:min(len(name), 255)]), Locale: strings.ToLower(text(c.Locale))}, nil
 }
 
 func (c *Client) config(p *provider) *oauth2.Config {

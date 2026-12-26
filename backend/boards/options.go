@@ -71,6 +71,21 @@ func (d *Document) Options(ctx context.Context, may *permissions.Permissions, as
 	if filter == nil {
 		return nil, dashboard.NoChoices()
 	}
+	if may != nil {
+		// What is hidden from them is not there, and does not make the options fewer either.
+		seen, whole, err := d.visible(ctx, filter.Source)
+		if err != nil {
+			return nil, err
+		}
+		if seen == nil {
+			return nil, dashboard.NoChoices()
+		}
+		if !whole {
+			d.Filters = slices.Clone(d.Filters)
+			filter = d.Sourced(asking.Filter)
+			filter.Source = seen
+		}
+	}
 	dataset, err := d.Dataset(ctx, filter.Source.Dataset)
 	if err != nil {
 		return nil, err

@@ -26,7 +26,7 @@ import { useInsightActions } from '@/features/assistant/insights';
 import { ModelMenu } from '@/features/history/SavedContentMenu';
 import { useDatasetSaveGuard } from '@/features/lineage/components/DatasetSaveGuard';
 import { LineagePanel } from '@/features/lineage/components/LineagePanel';
-import { ApiError } from '@/lib/http';
+import { ApiError, errorKey } from '@/lib/http';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
@@ -73,7 +73,7 @@ function ServerErrorPanel({ error }: { error: ApiError }) {
       className="flex flex-col gap-2 rounded-lg border border-destructive/50 bg-destructive/5 p-4 text-sm"
     >
       <p className="font-medium text-destructive">{t('builder.serverErrorTitle')}</p>
-      <p className="text-foreground">{tErrors(error.code, { defaultValue: error.message })}</p>
+      <p className="text-foreground">{tErrors(errorKey(error), { defaultValue: error.message })}</p>
       <p className="font-mono text-xs text-muted-foreground">
         {error.code}
         {line !== undefined && ` · ${t('builder.expressionAt', { line, col: col ?? 1 })}`}
@@ -268,6 +268,7 @@ export function DatasetBuilderPage() {
     : ((datasourcesQuery.data ?? []).find((entry) => entry.ulid === dataSourceUlid)?.engine ??
       null);
 
+  const withheld = Boolean(ulid && datasetQuery.data?.withheld);
   const saving = createMutation.isPending || updateMutation.isPending;
 
   const payload = () => ({
@@ -357,6 +358,11 @@ export function DatasetBuilderPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+      {withheld && (
+        <p role="status" className="rounded-lg border p-3 text-sm">
+          {tCommon('withheld')}
+        </p>
+      )}
       <header className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="ghost" size="sm" asChild>
@@ -411,7 +417,7 @@ export function DatasetBuilderPage() {
             >
               <Redo2 aria-hidden className="h-4 w-4" />
             </Button>
-            <Button onClick={handleSave} disabled={saving}>
+            <Button onClick={handleSave} disabled={saving || withheld}>
               {saving ? t('builder.saving') : tCommon('save')}
             </Button>
           </span>

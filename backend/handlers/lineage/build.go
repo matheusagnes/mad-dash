@@ -23,9 +23,12 @@ import (
 	"app/engine/lineage"
 	enginemodel "app/engine/model"
 	"app/engine/ordered"
+	"app/engine/sqlgen"
 	"app/engine/widget"
 	"app/models"
 	"app/permissions"
+	"app/rowaccess"
+	"app/semantic"
 	"app/services"
 	"app/tenant"
 )
@@ -60,6 +63,15 @@ func build(ctx context.Context) (*lineage.Graph, error) {
 	for i := range sources {
 		b.addSource(&sources[i])
 	}
+	// A model may be seen by who may not know of its data source.
+	if b.scopes, err = semantic.Scopes(ctx, datasets...); err != nil {
+		return nil, err
+	}
+	known, err := rowaccess.Known(ctx, sources...)
+	if err != nil {
+		return nil, err
+	}
+	maps.Copy(b.scopes, known)
 	for i := range datasets {
 		b.addDataset(&datasets[i])
 	}
@@ -79,6 +91,7 @@ type builder struct {
 	most  int // of each kind
 
 	sources    map[int64]*models.DataSource
+	scopes     map[int64]*sqlgen.RowScope // what the member may know of each source
 	datasets   map[int64]*knownModel
 	widgets    map[int64]*models.Widget
 	dashboards map[int64]*models.Dashboard
@@ -133,6 +146,9 @@ func (b *builder) addSource(source *models.DataSource) {
 
 func (b *builder) addTables(source *models.DataSource, reader string, confidence lineage.Confidence, names ...string) {
 	for _, name := range names {
+		if !b.scopes[source.ID].Shows(name) {
+			continue
+		}
 		table := b.add(lineage.Table, source.ULID+":"+name, nil, name, "/connections/"+source.ULID, map[string]any{"dataSource": source.Name})
 		b.graph.Link(lineage.ID(lineage.Source, source.ULID), table, lineage.Defines, lineage.Certain)
 		b.graph.Link(table, reader, lineage.Reads, confidence)
@@ -150,7 +166,16 @@ func (b *builder) addDataset(dataset *models.Dataset) {
 	}
 
 	mode, href := "tables", "/models/"+dataset.ULID
-	if definition.IsSQL() {
+	isSQL := definition.IsSQL()
+	if rows := b.scopes[dataset.DataSourceID]; err == nil && rows != sqlgen.EveryRow {
+		m, err := sqlgen.Prepare(definition)
+		if err != nil {
+			b.unreadable("dataset", dataset.ID, err)
+		} else {
+			definition, _ = semantic.Known(m, rows)
+		}
+	}
+	if isSQL {
 		mode = "sql"
 	}
 	id := b.add(lineage.Dataset, dataset.ULID, &dataset.ULID, dataset.Name, href, map[string]any{"mode": mode})

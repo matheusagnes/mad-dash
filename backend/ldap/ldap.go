@@ -16,6 +16,7 @@ import (
 
 	"github.com/go-ldap/ldap/v3"
 
+	"app/attributes"
 	"app/models"
 )
 
@@ -34,6 +35,7 @@ type Settings struct {
 	Email      string // MD_LDAP_EMAIL_ATTRIBUTE
 	Name       string // MD_LDAP_NAME_ATTRIBUTE
 	Groups     string // MD_LDAP_GROUP_ATTRIBUTE, of the person
+	Attributes string // MD_LDAP_ATTRIBUTES, "seller_code=employeeNumber; region", for the rules about rows
 
 	// For a server that only keeps the people in the group.
 	GroupBaseDN string // MD_LDAP_GROUP_BASE_DN
@@ -48,18 +50,21 @@ type Settings struct {
 type Person struct {
 	Email, Name string
 	Groups      []string
+	Attributes  attributes.Values
 }
 
 // Client asks one directory. It keeps no connection open.
 type Client struct {
 	settings Settings
 	roles    map[string]models.Role
+	names    map[string]string // of the attributes
 }
 
 func New(settings Settings) *Client {
 	roles, _ := settings.roles()
+	names, _ := attributes.Names(settings.Attributes)
 
-	return &Client{settings, roles}
+	return &Client{settings, roles, names}
 }
 
 func (c *Client) Enabled() bool        { return c.settings.URL != "" }
@@ -116,6 +121,9 @@ func (s Settings) Problem() error {
 	}
 	if len(roles) == 0 && s.DefaultRole == "" {
 		return errors.New("nobody could enter with LDAP. Set MD_LDAP_GROUP_ROLES, or MD_LDAP_DEFAULT_ROLE for everybody")
+	}
+	if _, err := attributes.Names(s.Attributes); err != nil {
+		return fmt.Errorf("MD_LDAP_ATTRIBUTES: %w", err)
 	}
 	_, err = s.tls()
 
@@ -201,6 +209,7 @@ func (c *Client) Check(login, password string) (*Person, error) {
 		Email: strings.TrimSpace(entry.GetEqualFoldAttributeValue(c.settings.Email)),
 		Name:  strings.TrimSpace(entry.GetEqualFoldAttributeValue(c.settings.Name)),
 	}
+	person.Attributes = attributes.From(c.names, entry.GetEqualFoldAttributeValues)
 	if person.Name == "" {
 		person.Name = strings.TrimSpace(entry.GetEqualFoldAttributeValue("cn"))
 	}

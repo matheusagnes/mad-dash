@@ -31,7 +31,7 @@ func office(t *testing.T, entries ...ldaptest.Entry) (*laraveltest.Client, *ldap
 	server := ldaptest.New(t, append(entries, finder)...)
 	client := tests.New(t, map[string]string{
 		"MD_LDAP_URL": server.URL, "MD_LDAP_BASE_DN": "dc=example,dc=com", "MD_LDAP_BIND_DN": finder.DN, "MD_LDAP_BIND_PASSWORD": finder.Password,
-		"MD_LDAP_ORGANIZATION": "acme", "MD_LDAP_GROUP_ROLES": "Bosses=admin; Analysts=editor", "MD_AUTH_PER_MINUTE": "100",
+		"MD_LDAP_ORGANIZATION": "acme", "MD_LDAP_GROUP_ROLES": "Bosses=admin; Analysts=editor", "MD_LDAP_ATTRIBUTES": "seller_code=employeeNumber; region=area", "MD_AUTH_PER_MINUTE": "100",
 	})
 	owner := tests.Join(t, client, "ana@example.com", models.Owner, nil)
 	if err := model.Update(client.Context(), &owner.Organization, db.Values{"slug": "acme"}); err != nil {

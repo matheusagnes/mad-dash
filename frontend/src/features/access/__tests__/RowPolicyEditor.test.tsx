@@ -75,7 +75,7 @@ describe('reviewed row rule editor', () => {
     );
     renderWithProviders(<RowPolicyEditor source="source" onClose={close} />);
     const user = await enterRule();
-    expect(screen.getByText('Regras preparadas · proteção desativada')).toBeInTheDocument();
+    expect(screen.getByText('Regras preparadas · ainda não valem')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Salvar/ })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Revisar regras' }));
     await screen.findByRole('heading', { name: 'Revise quem poderá acessar os dados' });
@@ -98,6 +98,54 @@ describe('reviewed row rule editor', () => {
     await user.click(screen.getByRole('button', { name: 'Salvar regras revisadas' }));
     await waitFor(() => expect(close).toHaveBeenCalledOnce());
     expect(savedInput).toEqual({ ...expected, reviewToken: 'token-1' });
+  });
+
+  it('gives rows by attribute, opens every row to a group and hides a column', async () => {
+    let sent: unknown;
+    server.use(
+      http.get(path, () => HttpResponse.json({ data: fixture })),
+      http.get('*/api/v1/organizations/current/attributes', () =>
+        HttpResponse.json({ data: [{ name: 'seller_code', members: 3 }] }),
+      ),
+      http.post(`${path}/review`, async ({ request }) => {
+        sent = await request.json();
+        return HttpResponse.json({ data: { reviewToken: 'token-1' } });
+      }),
+    );
+    renderWithProviders(<RowPolicyEditor source="source" onClose={() => {}} />);
+    const user = await enterRule();
+    await user.type(
+      screen.getByRole('combobox', { name: 'Atributo da pessoa (opcional)' }),
+      'seller_code',
+    );
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'Pessoa ou grupo' }),
+      'group:sales',
+    );
+    await user.click(screen.getByRole('checkbox', { name: 'Vê todas as linhas' }));
+    expect(screen.queryByRole('textbox', { name: 'Valores permitidos' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Esconder uma coluna' }));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Coluna a esconder' }), 'active');
+    await user.click(screen.getByRole('checkbox', { name: 'Sales' }));
+    await user.click(screen.getByRole('button', { name: 'Revisar regras' }));
+    expect(
+      await screen.findByText('Coluna active: escondida de todos, menos de Sales.'),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Valor do atributo seller_code/)).toBeInTheDocument();
+    expect(sent).toEqual({
+      baseline: 'baseline-1',
+      rules: [
+        {
+          name: 'orders',
+          schema: null,
+          mode: 'filter',
+          column: 'customer_id',
+          attribute: 'seller_code',
+          grants: [{ group: 'sales', every: true, values: [] }],
+          hidden: [{ column: 'active', everyone: true, groups: ['sales'] }],
+        },
+      ],
+    });
   });
 
   it('keeps edits after a conflict and requires explicit reload before retrying', async () => {
@@ -180,7 +228,7 @@ describe('reviewed row rule editor', () => {
     );
     renderWithProviders(<RowPolicyEditor source="source" onClose={() => {}} />);
     const user = userEvent.setup();
-    await screen.findByText('Proteção por linhas habilitada');
+    await screen.findByText('Regras em uso');
     expect(screen.getByRole('combobox', { name: 'Adicionar tabela' })).toBeDisabled();
     await user.click(screen.getByRole('button', { name: 'Remover tabela' }));
     await user.click(screen.getByRole('button', { name: 'Revisar regras' }));
@@ -293,7 +341,7 @@ describe('reviewed row rule editor', () => {
       rules: [{ name: 'orders', grants: [{ user: 'ana', values: ['9007199254740993', '2'] }] }],
     });
     expect(
-      screen.getByText('Aplicadas as permissões diretas e dos grupos desta pessoa.'),
+      screen.getByText('Esta pessoa vê só as linhas permitidas a ela, aos seus grupos e ao seu atributo.'),
     ).toBeInTheDocument();
     await user.selectOptions(select, 'bea');
     expect(screen.queryByRole('table')).not.toBeInTheDocument();

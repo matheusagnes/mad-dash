@@ -141,11 +141,12 @@ func connections(route *routing.Router) {
 		route.Middleware(access.ThrottleSchemas{}).Get("/{ulid}/schema", datasources.Schema).Name("schema")
 		route.Middleware(access.ThrottleQueries{}, access.Role{Minimum: models.Editor}).Post("/{ulid}/query", datasources.Query).Name("query")
 
-		rows := route.Middleware(access.ThrottleSchemas{}, access.Role{Minimum: models.Admin}).Prefix("/{ulid}/row-policy").Name("row-policy.")
+		rows := route.Middleware(access.ThrottlePolicies{}, access.Role{Minimum: models.Admin}).Prefix("/{ulid}/row-policy").Name("row-policy.")
 		rows.Get("/", rowpolicies.Show).Name("show")
 		rows.Post("/review", rowpolicies.Review).Name("review")
 		rows.Post("/preview", rowpolicies.Preview).Name("preview")
 		rows.Put("/", rowpolicies.Update).Name("update")
+		rows.Middleware(access.Person{}).Put("/protection", rowpolicies.Protect).Name("protection")
 
 		editor.Get("/{ulid}/access", grants.ShowDataSource).Name("access.show")
 		editor.Put("/{ulid}/access", grants.UpdateDataSource).Name("access.update")
@@ -160,7 +161,8 @@ func connections(route *routing.Router) {
 		route.Get("/{ulid}", datasets.Show).Name("show")
 		editor.Patch("/{ulid}", datasets.Update).Name("update")
 		route.Middleware(access.Role{Minimum: models.Admin}).Delete("/{ulid}", datasets.Destroy).Name("destroy")
-		askingEditor.Post("/{ulid}/preview", datasets.Preview).Name("preview")
+		// Whoever only reads asks a model too. They save nothing, and write no SQL.
+		asking.Post("/{ulid}/preview", datasets.Preview).Name("preview")
 		asking.Get("/{ulid}/field-values", datasets.FieldValues).Name("field-values")
 		pastOf(editor, models.DatasetKind)
 
@@ -281,7 +283,7 @@ func boards(route *routing.Router) {
 		editor := route.Middleware(access.Role{Minimum: models.Editor})
 		route.Get("/", widgets.Index).Name("index")
 		editor.Post("/", widgets.Store).Name("store")
-		route.Middleware(access.ThrottleQueries{}, access.Role{Minimum: models.Editor}).Post("/preview", widgets.Preview).Name("preview")
+		route.Middleware(access.ThrottleQueries{}).Post("/preview", widgets.Preview).Name("preview")
 		route.Get("/{ulid}", widgets.Show).Name("show")
 		editor.Patch("/{ulid}", widgets.Update).Name("update")
 		editor.Delete("/{ulid}", widgets.Destroy).Name("destroy")
@@ -484,6 +486,10 @@ func inside(route *routing.Router) {
 		people.Delete("/members/{userUlid}/sessions/{id}", members.DestroySession).Name("members.sessions.destroy")
 		people.Get("/members/{userUlid}/second-factor", members.ShowFactor).Name("members.second-factor.show")
 		people.Delete("/members/{userUlid}/second-factor", members.ResetFactor).Name("members.second-factor.reset")
+		people.Get("/members/{userUlid}/attributes", members.ShowAttributes).Name("members.attributes.show")
+		people.Put("/members/{userUlid}/attributes", members.UpdateAttributes).Name("members.attributes.update")
+		people.Get("/current/attributes", members.IndexAttributes).Name("attributes")
+		people.Delete("/current/row-security", rowpolicies.Unprotect).Name("row-security.destroy")
 		people.Get("/current/sign-in-rules", organizations.ShowSignInRules).Name("sign-in-rules.show")
 		people.Put("/current/sign-in-rules", organizations.UpdateSignInRules).Name("sign-in-rules.update")
 		people.Get("/current/sign-ins", members.IndexSignIns).Name("sign-ins")

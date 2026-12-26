@@ -24,6 +24,7 @@ import (
 	"app/engine/widget"
 	"app/models"
 	"app/permissions"
+	"app/rowaccess"
 	"app/semantic"
 	"app/tenant"
 	"app/versions"
@@ -31,8 +32,8 @@ import (
 
 // Define puts in the widget a spec that somebody sent, after checking that it can be asked
 // to the database. The model is nil for a SELECT of its own.
-func Define(w *models.Widget, kind string, written any, dataset *models.Dataset, source *models.DataSource) error {
-	spec, err := check(kind, written, dataset, source)
+func Define(ctx context.Context, w *models.Widget, kind string, written any, dataset *models.Dataset, source *models.DataSource) error {
+	spec, err := check(ctx, kind, written, dataset, source)
 	if err != nil {
 		return err
 	}
@@ -49,16 +50,35 @@ func Define(w *models.Widget, kind string, written any, dataset *models.Dataset,
 	return err
 }
 
-func check(kind string, written any, dataset *models.Dataset, source *models.DataSource) (*widget.Spec, error) {
+func check(ctx context.Context, kind string, written any, dataset *models.Dataset, source *models.DataSource) (*widget.Spec, error) {
 	var m *sqlgen.Model
 	if dataset != nil {
 		var err error
-		if m, err = semantic.Open(dataset); err != nil {
+		if m, err = openFor(ctx, dataset, source); err != nil {
 			return nil, err
 		}
 	}
 
 	return widget.ParseFor(widget.Kind(kind), written, m, source.Engine)
+}
+
+// openFor opens a model for somebody who writes with it: the names that are hidden from them
+// do not exist.
+func openFor(ctx context.Context, dataset *models.Dataset, source *models.DataSource) (*sqlgen.Model, error) {
+	m, err := semantic.Open(dataset)
+	if err != nil {
+		return nil, err
+	}
+	known, err := rowaccess.Known(ctx, *source)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := m.Closed(known[source.ID]); err != nil {
+		return nil, err
+	}
+
+	return m.For(known[source.ID]), nil
 }
 
 func hash(stored []byte) (string, error) {
@@ -172,6 +192,17 @@ func compare(before, after *models.Widget) ([]modelcode.Change, error) {
 // WidgetAt is the widget as it was in a version. Its model and its data source have to be
 // there still, and to have all that it used.
 func WidgetAt(ctx context.Context, may *permissions.Permissions, w *models.Widget, version *models.ContentVersion) (*models.Widget, error) {
+	// Neither what goes nor what comes back can be hidden from whoever does it.
+	if _, err := SpecAt(ctx, may, w, version); err != nil {
+		return nil, err
+	}
+	concealed, err := Conceals(ctx, w)
+	if err != nil {
+		return nil, err
+	}
+	if concealed {
+		return nil, rowaccess.Refused("row_scope_hidden_parts")
+	}
 	edited := *w
 	edited.Name, edited.Description = version.Name, version.Description
 	var frozen savedWidget
@@ -203,7 +234,7 @@ func WidgetAt(ctx context.Context, may *permissions.Permissions, w *models.Widge
 		return nil, err
 	}
 
-	return &edited, Define(&edited, frozen.Kind, spec, dataset, &source)
+	return &edited, Define(ctx, &edited, frozen.Kind, spec, dataset, &source)
 }
 
 // RestoreWidget saves what WidgetAt gave.
@@ -350,10 +381,26 @@ func Params(w *models.Widget, dataset *models.Dataset) ([]Param, error) {
 	return params, nil
 }
 
-// SpecAt is the spec that a widget had in a version.
-func SpecAt(version *models.ContentVersion) (jsontext.Value, error) {
+// SpecAt is the spec that a widget had in a version, for who may see what it read then.
+func SpecAt(ctx context.Context, may *permissions.Permissions, w *models.Widget, version *models.ContentVersion) (jsontext.Value, error) {
 	var frozen savedWidget
-	err := json.Unmarshal([]byte(version.Body), &frozen)
+	if err := json.Unmarshal([]byte(version.Body), &frozen); err != nil {
+		return nil, err
+	}
+	source, err := tenant.WithTrash[models.DataSource](ctx).WhereEq("id", frozen.DataSourceID).First(ctx)
+	if err != nil && !db.IsNotFound(err) {
+		return nil, err
+	}
+	if err == nil && !may.SeeContent(permissions.Place{Source: &source.ID}) {
+		return nil, api.NotFound()
+	}
+	concealed, err := ConcealsAt(ctx, w, version)
+	if err != nil {
+		return nil, err
+	}
+	if concealed {
+		return nil, rowaccess.Refused("row_scope_hidden_parts")
+	}
 
-	return frozen.Spec, err
+	return frozen.Spec, nil
 }

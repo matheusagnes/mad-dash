@@ -8,7 +8,6 @@ interface Destinations {
 }
 export interface DataAccessInventory {
   enforced: boolean;
-  activationAvailable: boolean;
   generatedAt: string;
   unavailableDestinations: number;
   publicationIssues: (Destinations & {
@@ -23,6 +22,8 @@ export interface DataAccessInventory {
     engine: string;
     resourceRestricted: boolean;
     review: 'unreviewed' | 'stale' | 'restricted' | 'unrestricted';
+    /** Names the settings that the connection has now, to decide about them. */
+    seal: string;
     managedStorage: boolean;
     models: {
       ulid: string;

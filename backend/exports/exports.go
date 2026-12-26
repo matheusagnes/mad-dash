@@ -4,6 +4,8 @@ package exports
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"net/http"
 	"os"
@@ -22,6 +24,7 @@ import (
 	"app/input"
 	"app/models"
 	"app/permissions"
+	"app/rowaccess"
 	"app/services"
 	"app/tenant"
 )
@@ -125,11 +128,31 @@ func File(ctx context.Context, may *permissions.Permissions, ulid string) (path,
 	if err != nil {
 		return "", "", err
 	}
-	if _, _, err := find(ctx, may, export.WidgetULID, data); err != nil {
+	card, _, err := find(ctx, may, export.WidgetULID, data)
+	if err != nil {
 		return "", "", err
+	}
+	scope, err := scopeOf(ctx, card)
+	if err != nil {
+		return "", "", err
+	}
+	if export.Scope == nil || *export.Scope != scope {
+		return "", "", api.Fail(http.StatusForbidden, api.ExportOutdated, "What you may read changed after the file was made. Export the table again.")
 	}
 
 	return path, sheet.FileName(export.Title, sheet.Format(export.Format)), nil
+}
+
+// scopeOf tells apart what a person may read at one time and at another.
+func scopeOf(ctx context.Context, card *boards.Card) (string, error) {
+	rows, err := rowaccess.Scope(ctx, card.Source)
+	if err != nil {
+		return "", err
+	}
+	key, err := rows.Key()
+	sum := sha256.Sum256([]byte(key))
+
+	return hex.EncodeToString(sum[:]), err
 }
 
 func asked(export *models.Export) (input.Data, error) {

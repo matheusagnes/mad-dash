@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
+	"app/attributes"
 	semantic "app/engine/model"
 	"app/engine/ordered"
 	"app/engine/sqlgen"
@@ -30,16 +31,27 @@ import (
 const previewRows = 20
 
 type savedRule struct {
-	Name   string       `json:"name"`
-	Schema *string      `json:"schema"`
-	Mode   string       `json:"mode"`
-	Column *string      `json:"column,omitzero"`
-	Grants []savedGrant `json:"grants,omitzero"`
+	Name   string  `json:"name"`
+	Schema *string `json:"schema"`
+	Mode   string  `json:"mode"`
+	Column *string `json:"column,omitzero"`
+	// Attribute of each member whose values open rows too.
+	Attribute *string       `json:"attribute,omitzero"`
+	Grants    []savedGrant  `json:"grants,omitzero"`
+	Hidden    []savedColumn `json:"hidden,omitzero"`
+}
+
+// savedColumn is hidden from the groups, or from everybody else.
+type savedColumn struct {
+	Column   string   `json:"column"`
+	Everyone bool     `json:"everyone"`
+	Groups   []string `json:"groups"`
 }
 
 type savedGrant struct {
 	User   string `json:"user,omitzero"`
 	Group  string `json:"group,omitzero"`
+	Every  bool   `json:"every,omitzero"` // row, whatever its value
 	Values []any  `json:"values"`
 }
 
@@ -109,10 +121,7 @@ func Show(r *web.Request) *web.Response {
 	for i, group := range groups {
 		names[i], named[group.ID] = name{group.ULID, group.Name}, group.ULID
 	}
-	rules, err := now.saved(users, named)
-	if err != nil {
-		return web.Fail(err)
-	}
+	rules := now.saved(users, named)
 	tables, schema, err := catalog(r, source)
 	available := err == nil
 	if !available {
@@ -231,11 +240,26 @@ func (p *proposal) save(ctx context.Context) error {
 		return err
 	}
 	for _, rule := range p.rules {
-		row := models.DataSourceRowRule{DataSourceID: p.source.ID, Table: rule.Name, Mode: rule.Mode, ColumnName: rule.Column}
+		row := models.DataSourceRowRule{
+			DataSourceID: p.source.ID, Table: rule.Name, Mode: rule.Mode, ColumnName: rule.Column, AttributeName: rule.Attribute,
+		}
+		if rule.Column != nil {
+			row.ColumnType = &rule.Type
+		}
+		if len(rule.Hidden) > 0 {
+			columns, err := json.Marshal(rule.Known)
+			if err != nil {
+				return err
+			}
+			row.KnownColumns = new(string(columns))
+		}
 		if rule.Schema != nil {
 			row.SchemaName = *rule.Schema
 		}
 		if err := tenant.Create(ctx, &row); err != nil {
+			return err
+		}
+		if err := hide(ctx, row.ID, rule.Hidden); err != nil {
 			return err
 		}
 		if len(rule.Grants) == 0 {
@@ -249,11 +273,29 @@ func (p *proposal) save(ctx context.Context) error {
 			}
 			grants[i] = models.DataSourceRowGrant{
 				OrganizationID: row.OrganizationID, RowRuleID: row.ID,
-				UserID: grant.User, AccessGroupID: grant.Group, AllowedValues: string(values),
+				UserID: grant.User, AccessGroupID: grant.Group, AllowedValues: string(values), EveryRow: grant.Every,
 			}
 		}
 		if err := model.InsertMany(ctx, grants); err != nil {
 			return err
+		}
+	}
+
+	return nil
+}
+
+func hide(ctx context.Context, rule int64, columns []rowaccess.Hidden) error {
+	for _, hidden := range columns {
+		column := models.DataSourceHiddenColumn{RowRuleID: rule, ColumnName: hidden.Column, Everyone: hidden.Everyone}
+		if err := tenant.Create(ctx, &column); err != nil {
+			return err
+		}
+		for _, group := range hidden.Groups {
+			err := db.Table("data_source_hidden_column_groups").
+				Insert(ctx, db.Values{"organization_id": column.OrganizationID, "hidden_column_id": column.ID, "access_group_id": group})
+			if err != nil {
+				return err
+			}
 		}
 	}
 
@@ -294,9 +336,11 @@ func Preview(r *web.Request) *web.Response {
 
 	mode, rows := proposed.rowsOf(who, rule)
 	shown := &sources.Answer{Columns: []sources.Column{}, Rows: [][]any{}}
-	if !allowed {
+	switch {
+	case !allowed:
 		mode = "no_resource_access"
-	} else {
+	case mode == "no_column":
+	default:
 		scope, err := sqlgen.NewRowScope([]sqlgen.TableRows{rows})
 		if err != nil {
 			return web.Fail(err)
@@ -339,24 +383,22 @@ func Preview(r *web.Request) *web.Response {
 }
 
 // rowsOf is what a member reads of the table of a rule, and why.
-func (p *proposal) rowsOf(who member, rule proposedRule) (string, sqlgen.TableRows) {
-	rows := sqlgen.TableRows{Name: rule.Name, All: true}
-	if rule.Schema != nil {
-		rows.Schema = *rule.Schema
-	}
-	switch {
-	case who.Role.Includes(models.Admin):
-		return "administrator", rows
-	case rule.Mode == "all":
-		return "all", rows
-	}
-	rows.All, rows.Column = false, *rule.Column
-	for _, grant := range rule.Grants {
-		if grant.User != nil && *grant.User == who.ID || grant.Group != nil && p.state.inGroup(*grant.Group, who.ID) {
-			rows.Values = rowaccess.Union(rows.Values, grant.Values)
+func (p *proposal) rowsOf(who member, rule rowaccess.Rule) (string, sqlgen.TableRows) {
+	if who.Role.Includes(models.Admin) {
+		every := sqlgen.TableRows{Name: rule.Name, All: true}
+		if rule.Schema != nil {
+			every.Schema = *rule.Schema
 		}
+
+		return "administrator", every
 	}
-	if len(rows.Values) == 0 {
+	rows, any := rule.For(p.state.reader(who.ID), p.source.Engine)
+	switch {
+	case !any:
+		return "no_column", rows
+	case rows.All:
+		return "all", rows
+	case len(rows.Values) == 0:
 		return "no_assignment", rows
 	}
 
@@ -385,13 +427,21 @@ func propose(r *web.Request, more ...input.Field) (input.Data, *sources.Database
 	valid, err := data.Validate(r, append([]input.Field{
 		input.F("rules", "present|array|list|max:256"),
 		input.F("baseline", "required|string", input.Matching(digest.MatchString)),
-		input.F("rules.*", "required|array:name,schema,mode,column,grants"),
+		input.F("rules.*", "required|array:name,schema,mode,column,attribute,grants,hidden"),
 		input.F("rules.*.name", "required|string", identifier),
 		input.F("rules.*.schema", "nullable|string", identifier),
 		input.F("rules.*.mode", "required", input.In("all", "filter")),
 		input.F("rules.*.column", "nullable|string", identifier),
+		input.F("rules.*.attribute", "nullable|string", input.Matching(attributes.IsName)),
+		input.F("rules.*.hidden", "sometimes|array|list|max:200"),
+		input.F("rules.*.hidden.*", "required|array:column,everyone,groups"),
+		input.F("rules.*.hidden.*.column", "required|string", identifier),
+		input.F("rules.*.hidden.*.everyone", "required|boolean"),
+		input.F("rules.*.hidden.*.groups", "present|array|list|max:100"),
+		input.F("rules.*.hidden.*.groups.*", "required|string|size:26"),
 		input.F("rules.*.grants", "sometimes|array|list|max:1000"),
-		input.F("rules.*.grants.*", "required|array:user,group,values"),
+		input.F("rules.*.grants.*", "required|array:user,group,every,values"),
+		input.F("rules.*.grants.*.every", "sometimes|boolean"),
 		input.F("rules.*.grants.*.user", "sometimes|string|size:26"),
 		input.F("rules.*.grants.*.group", "sometimes|string|size:26"),
 		input.F("rules.*.grants.*.values", "present|array|list|max:1000"),

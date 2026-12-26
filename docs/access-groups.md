@@ -48,7 +48,8 @@ its group memberships and individual resource grants; SSO deactivation also remo
 them. Rejoining or SSO reactivation does not silently restore these permissions. Administrators must add
 the person to the intended groups again.
 
-Studio row-level policies and per-model grants remain separate workstreams.
+Which rows and columns somebody reads is another matter: see
+[data access rules](studio-row-security.md). There are no grants for a single model.
 Public links, queued deliveries and embed
 parameter policies retain their existing authorization contracts; editing group
 membership does not revoke already issued publication credentials. See

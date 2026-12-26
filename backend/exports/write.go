@@ -135,7 +135,11 @@ func fill(ctx context.Context, export *models.Export, path string) (db.Values, e
 	if err != nil {
 		return nil, err
 	}
-	started := db.Values{"status": models.ExportRunning, "row_count": 0}
+	scope, err := scopeOf(ctx, card)
+	if err != nil {
+		return nil, err
+	}
+	started := db.Values{"scope": scope, "status": models.ExportRunning, "row_count": 0}
 	// Some databases take longer to count the rows than to give the first ones.
 	if total, err := card.Count(ctx, request); err == nil {
 		started["total"] = total

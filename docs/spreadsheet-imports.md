@@ -61,12 +61,9 @@ database metadata or the stored copies of models. Filename suggestions adjust
 these prefixes automatically. The server enforces the same rule for reviewed
 imports and the legacy CSV endpoint.
 
-The internal [Studio row-security work](studio-row-security.md) also supports
-restricted reads of importer-recorded CSV/XLSX tables. When that unfinished mode
-is internally enabled, complete-table imports and global import history require
-an administrator. Import records bind to their canonical storage file; an old
-record without that binding does not authorize restricted reads until reimport.
-There is still no supported row-security activation UI or endpoint.
+While the [data access rules](studio-row-security.md) are on, only administrators import
+and see the history of imports, and people read an imported table by its rule. The
+connection with the spreadsheets cannot be opened whole.
 
 ## API and deployment
 

@@ -16,7 +16,7 @@ import { TableProperties } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { DrillHit } from '@/shared/blocks/drill';
 import { BlockRenderer } from '@/shared/blocks/BlockRenderer';
-import { ApiError } from '@/lib/http';
+import { ApiError, errorKey } from '@/lib/http';
 import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
 import type { CatalogItem } from '@/features/widgets/lib/model-fields';
@@ -93,7 +93,7 @@ export function ResultStage({
         >
           <p className="font-medium text-destructive">
             {error !== null
-              ? tErrors(error.code, { defaultValue: error.message })
+              ? tErrors(errorKey(error), { defaultValue: error.message })
               : tErrors('http.unexpected')}
           </p>
           {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}

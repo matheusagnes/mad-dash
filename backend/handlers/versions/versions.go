@@ -4,15 +4,19 @@ package versions
 
 import (
 	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"net/http"
+	"slices"
 	"strconv"
 
+	orm "go.laravel.com/model"
 	"go.laravel.com/web"
 
 	"app/api"
 	"app/boards"
 	"app/content"
 	"app/engine/model"
+	"app/engine/modelcode"
 	"app/engine/ordered"
 	"app/handlers/lineage"
 	"app/input"
@@ -69,9 +73,17 @@ func Index(kind models.Kind) web.Handler {
 		if n := data.IntOrNil("perPage"); n != nil {
 			size = int(*n)
 		}
+		past, err := of.past(r)
+		if err != nil {
+			return web.Fail(err)
+		}
 		query := versions.Of(r, kind, of.id).With("author").OrderByDesc("version")
 		if name := data.String("name"); name != "" {
-			query = query.WhereContains("changes", strconv.Quote(name))
+			if past.Whole {
+				query = query.WhereContains("changes", strconv.Quote(name))
+			} else if query, err = of.changed(r, query, past, name); err != nil {
+				return web.Fail(err)
+			}
 		}
 		page, err := query.Paginate(r, r.Page(size))
 		if err != nil {
@@ -80,6 +92,11 @@ func Index(kind models.Kind) web.Handler {
 		found := page.Items()
 		shown := make([]version, len(found))
 		for i := range found {
+			if !past.Whole {
+				if err := silence(&found[i], past); err != nil {
+					return web.Fail(err)
+				}
+			}
 			shown[i] = of.describe(&found[i])
 		}
 
@@ -89,7 +106,7 @@ func Index(kind models.Kind) web.Handler {
 
 func Show(kind models.Kind) web.Handler {
 	return func(r *web.Request) *web.Response {
-		of, _, err := find(r, kind)
+		of, may, err := find(r, kind)
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -97,10 +114,15 @@ func Show(kind models.Kind) web.Handler {
 		if err != nil {
 			return web.Fail(err)
 		}
+		if kind == models.DatasetKind {
+			if err := of.mustKnow(r, found); err != nil {
+				return web.Fail(err)
+			}
+		}
 		shown := of.describe(found)
 		shown.Content = jsontext.Value(found.Body)
 		if kind == models.WidgetKind {
-			if shown.Content, err = boards.SpecAt(found); err != nil {
+			if shown.Content, err = boards.SpecAt(r, may, of.widget, found); err != nil {
 				return web.Fail(err)
 			}
 		}
@@ -154,6 +176,9 @@ func Restore(kind models.Kind) web.Handler {
 }
 
 func (s *subject) restoreModel(r *web.Request, may *permissions.Permissions, found *models.ContentVersion, part string, anyway bool) error {
+	if err := s.mustKnow(r, found); err != nil {
+		return err
+	}
 	edited := *s.dataset
 	stored, err := ordered.Decode([]byte(found.Body))
 	if err != nil {
@@ -215,6 +240,78 @@ func find(r *web.Request, kind models.Kind) (*subject, *permissions.Permissions,
 	}
 
 	return of, may, err
+}
+
+// mustKnow refuses a version of a model to who has a part of it hidden from them, or of what
+// the model is now.
+func (s *subject) mustKnow(r *web.Request, version *models.ContentVersion) error {
+	source, err := tenant.WithTrash[models.DataSource](r).WhereEq("id", s.dataset.DataSourceID).First(r)
+	if err != nil {
+		return err
+	}
+	then := *s.dataset
+	then.Definition = version.Body
+
+	return semantic.MustKnowAll(r, &source, &then, s.dataset)
+}
+
+// past is what the member may know of what a model was. The changes of a widget have no names.
+func (s *subject) past(r *web.Request) (*semantic.Past, error) {
+	if s.dataset == nil {
+		return &semantic.Past{Whole: true}, nil
+	}
+	scopes, err := semantic.Scopes(r, *s.dataset)
+	if err != nil {
+		return nil, err
+	}
+
+	return semantic.PastOf(r, s.dataset, scopes[s.dataset.DataSourceID])
+}
+
+// tells is for the names of the parts that people ask for: not the ones of tables and joins.
+func tells(past *semantic.Past, change modelcode.Change, name string) bool {
+	return past.Whole || !past.Closed && !slices.Contains(past.Hidden, name) &&
+		(change.Section == "fields" || change.Section == "metrics" || change.Section == "segments")
+}
+
+// changed keeps the versions that say to the member that they changed a name: how many the
+// others are would tell that it exists.
+func (s *subject) changed(r *web.Request, query *orm.Builder[models.ContentVersion], past *semantic.Past, name string) (*orm.Builder[models.ContentVersion], error) {
+	all, err := versions.Of(r, s.kind, s.id).Get(r)
+	if err != nil {
+		return nil, err
+	}
+	ids := []int64{}
+	for i := range all {
+		var changes []modelcode.Change
+		if err := json.Unmarshal([]byte(all[i].Changes), &changes); err != nil {
+			return nil, err
+		}
+		if slices.ContainsFunc(changes, func(c modelcode.Change) bool {
+			return tells(past, c, name) && slices.Contains(slices.Concat(c.Added, c.Removed, c.Changed), name)
+		}) {
+			ids = append(ids, all[i].ID)
+		}
+	}
+
+	return query.WhereIn("id", ids), nil
+}
+
+// silence takes out of the changes of a version the names that the member may not know.
+func silence(version *models.ContentVersion, past *semantic.Past) error {
+	var changes []modelcode.Change
+	if err := json.Unmarshal([]byte(version.Changes), &changes); err != nil {
+		return err
+	}
+	for i, change := range changes {
+		for _, names := range []*[]string{&changes[i].Added, &changes[i].Removed, &changes[i].Changed} {
+			*names = slices.DeleteFunc(*names, func(name string) bool { return !tells(past, change, name) })
+		}
+	}
+	written, err := json.Marshal(changes)
+	version.Changes = string(written)
+
+	return err
 }
 
 func (s *subject) at(r *web.Request) (*models.ContentVersion, error) {

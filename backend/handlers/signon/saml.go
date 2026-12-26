@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
+	"app/attributes"
 	"app/directory"
 	"app/input"
 	"app/models"
@@ -178,8 +179,8 @@ func enter(r *web.Request, connection *models.SsoConnection, response string, an
 	if !first {
 		return "", errors.New("the assertion was already used")
 	}
-	attributes := connection.Attributes()
-	person := directory.PersonOf(said, attributes)
+	names := connection.Attributes()
+	person := directory.PersonOf(said, names)
 	if person.Email == "" {
 		return "", errors.New("the assertion has no email address")
 	}
@@ -187,8 +188,11 @@ func enter(r *web.Request, connection *models.SsoConnection, response string, an
 	ctx := tenant.WithOrganization(r, connection.Organization)
 
 	return directory.Change(ctx, func(ctx context.Context) (string, error) {
-		user, err := directory.SignIn(ctx, directory.Provider{Source: models.SAML, Adds: connection.JITProvisioning, Role: connection.Role}, person, said.Values(attributes.Groups))
+		user, err := directory.SignIn(ctx, directory.Provider{Source: models.SAML, Adds: connection.JITProvisioning, Role: connection.Role}, person, said.Values(names.Groups))
 		if err != nil {
+			return "", err
+		}
+		if err := attributes.Set(ctx, user.ID, models.SAML, attributes.From(names.Others, said.Values)); err != nil {
 			return "", err
 		}
 		if err := model.Update(ctx, connection, db.Values{"last_login_at": now}); err != nil {

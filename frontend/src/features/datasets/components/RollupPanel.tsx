@@ -28,7 +28,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ApiError } from '@/lib/http';
+import { ApiError, errorKey } from '@/lib/http';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Checkbox } from '@/shared/ui/checkbox';
@@ -255,7 +255,7 @@ function RollupRow({
 
   const failure = (error: unknown) =>
     toast.error(
-      tErrors(error instanceof ApiError ? error.code : 'http.unexpected', {
+      tErrors(error instanceof ApiError ? errorKey(error) : 'http.unexpected', {
         defaultValue: tErrors('http.unexpected'),
       }),
     );

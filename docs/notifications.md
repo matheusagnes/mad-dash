@@ -46,11 +46,9 @@ include widgets from tabbed layouts. Attachments reuse those rendered results;
 insight drill queries carry the same identity, with another access check before
 narration. Permission checks cannot recall a message already handed to a destination.
 
-In the internal row-security mode, alert readings and trigger timestamps are only
-returned to the bound person while their current execution scope still matches
-the stored reading. Another editor or a changed scope receives no historical value.
-See [Studio row security](studio-row-security.md) for the mode's remaining release
-requirements; this delivery integration does not enable it.
+While the [data access rules](studio-row-security.md) are on, the readings of an alert and
+when it fired are only shown to whoever it runs as, while what they may read is still what
+it was. Nobody else receives an old value.
 
 ---
 

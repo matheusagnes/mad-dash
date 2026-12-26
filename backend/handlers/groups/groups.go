@@ -3,6 +3,7 @@ package groups
 
 import (
 	"context"
+	"net/http"
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
@@ -54,7 +55,24 @@ func Destroy(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := model.Delete(r, &g); err != nil {
+	err = db.Transaction(r, func(ctx context.Context) error {
+		if err := tenant.Lock(ctx); err != nil {
+			return err
+		}
+		// Without the group its people would see the columns that it keeps from them.
+		hides, err := tenant.Query[models.DataSourceHiddenColumn](ctx).WhereEq("everyone", false).
+			WhereIn("id", db.Table("data_source_hidden_column_groups").WhereEq("organization_id", g.OrganizationID).WhereEq("access_group_id", g.ID).Select("hidden_column_id")).Exists(ctx)
+		if err != nil {
+			return err
+		}
+		if hides {
+			return api.Fail(http.StatusConflict, api.ValidationFailed, "This group keeps columns from its people. Take it out of the data access rules first.",
+				map[string]string{"reason": "group_hides_columns"})
+		}
+
+		return model.Delete(ctx, &g)
+	})
+	if err != nil {
 		return web.Fail(err)
 	}
 

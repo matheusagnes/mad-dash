@@ -14,7 +14,7 @@
 import { Check, Copy, Globe2, Loader2, Sparkles, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ApiError } from '@/lib/http';
+import { ApiError, errorKey } from '@/lib/http';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -59,7 +59,7 @@ export function PublicLinkSection({ dashboardUlid, published }: Props) {
   const fail = (error: unknown) =>
     toast.error(
       error instanceof ApiError
-        ? tErrors(error.code, { defaultValue: t('publicLink.error') })
+        ? tErrors(errorKey(error), { defaultValue: t('publicLink.error') })
         : t('publicLink.error'),
     );
 

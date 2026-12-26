@@ -27,7 +27,7 @@ import { useNavigate } from 'react-router';
 import { useUiStore } from '@/app/ui-store';
 import { useChatStore } from '@/features/assistant/chat-store';
 import { cn } from '@/lib/cn';
-import { ApiError } from '@/lib/http';
+import { ApiError, errorKey } from '@/lib/http';
 import { BlockRenderer } from '@/shared/blocks/BlockRenderer';
 import { applyCardStyle } from '@/shared/blocks/card-style';
 import { isEChartable } from '@/shared/blocks/echarts/options';
@@ -191,7 +191,10 @@ function isThrottled(error: unknown): boolean {
 }
 
 function cellErrorMessage(error: unknown, t: (key: string) => string): string {
-  if (isForbidden(error)) return t('widget.forbidden');
+  if (error instanceof ApiError && isForbidden(error)) {
+    const key = errorKey(error);
+    return key === error.code ? t('widget.forbidden') : t(`errors:${key}`);
+  }
   if (isThrottled(error)) return t('widget.throttled');
 
   return error instanceof Error ? error.message : t('widget.error');
@@ -592,7 +595,9 @@ export function WidgetCell({
               </DialogDescription>
             </DialogHeader>
             <ResultFreshness meta={query.data?.meta} />
-            {query.data && !query.isError && <ReaderInfo block={query.data.block} notes={query.data.meta.readerNotes} expanded />}
+            {query.data && !query.isError && (
+              <ReaderInfo block={query.data.block} notes={query.data.meta.readerNotes} expanded />
+            )}
             {!query.data?.meta.generatedAt && !query.data?.meta.materializedAt && (
               <p className="text-sm">{t('widget.unknownTime')}</p>
             )}

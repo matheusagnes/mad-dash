@@ -14,7 +14,7 @@ import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { Skeleton } from '@/shared/ui/skeleton';
-import { ApiError } from '@/lib/http';
+import { ApiError, errorKey } from '@/lib/http';
 import { useWidget } from '../queries';
 import type { Widget } from '../types';
 import { ResultFreshness } from '../components/ResultFreshness';
@@ -75,13 +75,21 @@ function AnalysisReader({ widget }: { widget: Widget }) {
               {t('exports:open')}
             </Button>
           )}
-          {role !== null && role !== 'viewer' && widget.permissions?.canEdit !== false && (
-            <Button asChild>
-              <Link to={`/widgets/${widget.ulid}/edit`}>{t('reader.edit')}</Link>
-            </Button>
-          )}
+          {role !== null &&
+            role !== 'viewer' &&
+            !widget.withheld &&
+            widget.permissions?.canEdit !== false && (
+              <Button asChild>
+                <Link to={`/widgets/${widget.ulid}/edit`}>{t('reader.edit')}</Link>
+              </Button>
+            )}
         </div>
       </header>
+      {widget.withheld && (
+        <p role="status" className="rounded-lg border p-3 text-sm">
+          {t('common:withheld')}
+        </p>
+      )}
       {isExporting && (
         <ExportModal
           asked={{ widget: widget.ulid, params, reading: table.reading }}
@@ -114,7 +122,7 @@ function AnalysisReader({ widget }: { widget: Widget }) {
       {query.isError && (
         <div role="alert" className="rounded-lg border border-destructive/30 p-4 text-sm">
           {query.error instanceof ApiError
-            ? t(`errors:${query.error.code}`, { defaultValue: t('reader.failed') })
+            ? t(`errors:${errorKey(query.error)}`, { defaultValue: t('reader.failed') })
             : t('reader.failed')}
         </div>
       )}
