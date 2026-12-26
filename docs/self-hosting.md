@@ -294,6 +294,7 @@ the customers only put jobs in the queue, for the workers.
 | Command | Cadence | What it does |
 |---|---|---|
 | `mad-dash:send-subscriptions` | every 15 min | queues due dashboard digests (email, Slack, webhooks) |
+| `mad-dash:send-outlets` | every 15 min | queues the tables whose rows are due [at Google Sheets or BigQuery](sending-tables.md) |
 | `mad-dash:check-alerts` | every 15 min | queues due widget alert evaluations |
 | `mad-dash:sync-accounts` | every minute | queues the tables of the [connected accounts](connected-accounts.md) that are due, and renews the connections about to end |
 | `mad-dash:sync-schemas` | every 6 hours | queues one schema introspection per data source |

@@ -88,7 +88,7 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
 - `recovery/`: whether a restored copy of an installation can be read.
 - `lakes/`: which tables of the customers are copied whole, when, and how each copy goes.
   `../lake` is the program that keeps them, with a module of its own.
-- `deliveries/`: alerts and subscriptions: who is due, with whose access each one is drawn,
+- `deliveries/`: alerts, subscriptions and the tables kept at other services: who is due, with whose access each one is drawn,
   and that nothing is sent twice. `notify/`: what a message says in each channel.
 - `mailroom/`: from whom, through which server and to which addresses an organization sends its
   reports and alerts. The emails about accounts do not go through it.
@@ -116,6 +116,7 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
 - `uploads/`: tables made of the spreadsheets that people send, which `engine/intake` reads.
 - `connectors/`: the accounts of other services: the credentials, and the readings that put rows in
   tables of `uploads/`. `engine/connector` has one file for each service and never sees the database.
+  The services that take rows are its `Destinations`.
 - `ready/`: the dashboard that each service has, as a package of `solutions/`. `engine/connector/guides.go`
   is what the assistants know of how each one counts.
 - `engine/`: SQL, semantic layer, transports, guards, charts.
