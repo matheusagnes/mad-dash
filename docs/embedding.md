@@ -449,7 +449,9 @@ and bindings that failed.
   the customer too (`customer_id = customer_id`, keeping only rows of the question), so that
   a row of the source only shows next to one that the lock let through, or put the join in
   the model, whose rows the lock does choose. The answer that makes a token lists these cards
-  in `readsOthers`, and the studio shows them next to the snippet. The data access rules of a
+  in `readsOthers`, and the studio shows them next to the snippet. A join of the types `right` and
+  `full` keeps the rows of the source that match nothing: a card with one takes no locked param that
+  is not connected to a field of its question, and no token is made. The data access rules of a
   connection hold in every source of a question, but they are about members: a connection
   that has them is not embedded at all.
 - **Scope guard** — an embed token can only render widgets that are part of the pinned

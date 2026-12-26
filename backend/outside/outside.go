@@ -71,9 +71,15 @@ func (v *Visit) Open(ctx context.Context) (*boards.Document, error) {
 	}
 	// What is published now may not have what the token was made to protect.
 	if v.versionID == nil {
-		if loose, err := unheld(document, v.locked); err != nil {
+		loose, err := unheld(document, v.locked)
+		if err != nil {
 			return nil, err
-		} else if len(loose) > 0 {
+		}
+		open, err := document.Unmatched(v.locked)
+		if err != nil {
+			return nil, err
+		}
+		if len(loose) > 0 || len(open) > 0 {
 			return nil, InvalidToken()
 		}
 	}

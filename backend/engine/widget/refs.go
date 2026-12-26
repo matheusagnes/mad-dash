@@ -30,7 +30,43 @@ func (s *Spec) Refs() []string {
 	return refs
 }
 
+// RefsTo are the names of a source that the joins of the spec use.
+func (s *Spec) RefsTo(source sqlgen.Source) []string {
+	var refs []string
+	add := func(name string) {
+		if !slices.Contains(refs, name) {
+			refs = append(refs, name)
+		}
+	}
+	for _, question := range s.Questions() {
+		for _, join := range question.Joins {
+			if join.Source != source {
+				continue
+			}
+			for _, name := range named(question) {
+				if field, ok := strings.CutPrefix(name, join.Name+sqlgen.JoinedBy); ok {
+					add(field)
+				}
+			}
+			for _, pair := range join.On {
+				if node, err := expr.Parse(pair.Right); err == nil {
+					for _, field := range expr.Fields(node) {
+						add(field)
+					}
+				}
+			}
+		}
+	}
+
+	return refs
+}
+
 func refsOf(question sqlgen.Question) []string {
+	return slices.DeleteFunc(named(question), func(name string) bool { return joins(question, name) })
+}
+
+// named are the names that a question uses and does not make, of its model and of its joins.
+func named(question sqlgen.Question) []string {
 	var refs []string
 	own := map[string]bool{"": true, model.AllRows: true} // what the question itself makes, and no name
 	for _, column := range question.Columns {
@@ -41,7 +77,7 @@ func refsOf(question sqlgen.Question) []string {
 	}
 	add := func(names ...string) {
 		for _, name := range names {
-			if !own[name] && !slices.Contains(refs, name) && !joins(question, name) {
+			if !own[name] && !slices.Contains(refs, name) {
 				refs = append(refs, name)
 			}
 		}
