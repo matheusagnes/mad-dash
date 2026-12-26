@@ -678,8 +678,11 @@ var dialects = map[string]*dialect{
 		extract: map[string]string{
 			"second": "floor(extract(second from {0}))", "week": "extract(isoweek from {0})", "weekday": "extract(isodow from {0})",
 		},
-		diffs:    map[string]string{"": "datediff('{2}', cast({1} as date), cast({0} as date))"},
-		adds:     map[string]string{"": "cast(timestampadd({2}, cast(round({1}) as integer), {0}) as date)"},
+		diffs: map[string]string{"": "datediff('{2}', cast({1} as date), cast({0} as date))"},
+		// As in Oracle, the last day of a month would go to the last one of another.
+		adds: map[string]string{
+			"": "cast(timestampadd({2}, cast(round({1}) as integer), {0}) as date)", "month": verticaMonths, "quarter": verticaMonths, "year": verticaMonths,
+		},
 		position: "strpos({0}, {1})",
 		functions: map[string]string{
 			"left": "left({0}, cast({1} as integer))", "right": "right({0}, cast({1} as integer))",
@@ -688,6 +691,11 @@ var dialects = map[string]*dialect{
 		divide: "case when {1} = 0 then null else (cast({0} as float) / {1}) end",
 		modulo: fmt.Sprintf(guardedModulo, "numeric(38, 8)"),
 		concat: " || ",
+		// Of one row they are not a number, and in the others nothing.
+		aggregates: map[model.Aggregation]string{
+			model.StdDev:   "case when count({0}) > 1 then stddev_samp({0}) end",
+			model.Variance: "case when count({0}) > 1 then var_samp({0}) end",
+		},
 		// It has percentiles only as windows, and one of each row is not one of a group.
 		like:           "like",
 		ignoreCase:     "ilike",
@@ -858,6 +866,11 @@ func oracleMonths(months string) string {
 
 	return "least(" + first + " + to_number(to_char({0}, 'DD')) - 1, last_day(" + first + "))"
 }
+
+const (
+	verticaMonth  = "cast(timestampadd({2}, cast(round({1}) as integer), date_trunc('month', {0})) as date)"
+	verticaMonths = "least(" + verticaMonth + " + cast(extract(day from {0}) as integer) - 1, last_day(" + verticaMonth + "))"
+)
 
 func dialectOf(engine string) (*dialect, error) {
 	d, ok := dialects[engine]

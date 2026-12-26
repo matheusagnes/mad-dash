@@ -105,7 +105,15 @@ func (w *writer) list(query *Query, rows selection, order []sorting, first int) 
 		}
 	}
 	query.Limit = w.options.Size()
-	out, err := w.around(w.selection(rows), columns, order, ties)
+	inner := w.selection(rows)
+	if w.ordersByNumber && len(rows.order) > 0 { // which leaves the number of each row in the answer
+		names := make([]fragment, len(columns))
+		for i, column := range columns {
+			names[i] = raw(w.quote(column.Name))
+		}
+		inner = format("select {0} from {1}", joinAll(names, ", "), w.aliased(format("({0})", inner), listAlias))
+	}
+	out, err := w.around(inner, columns, order, ties)
 	query.SQL, query.Args = out.sql, out.args
 
 	return err

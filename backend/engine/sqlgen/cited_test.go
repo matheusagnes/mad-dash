@@ -37,13 +37,13 @@ func citations(t *testing.T, prefix string) []question {
 	}
 
 	// What a question asks is the same when somebody reads its SQL and runs it.
-	for _, text := range []string{
-		`{"dimensions":["country"],"metrics":["revenue","orders"]}`,
-		`{"dimensions":["id"],"filters":[{"field":"total","op":">","value":-7.5},{"field":"status","op":"in","value":["paid","[a-z]","' or 1=1 --"]}]}`,
-		`{"dimensions":["id"],"filters":[{"field":"status","op":"contains","value":"%"}]}`,
+	for text, want := range map[string]string{
+		`{"dimensions":["country"],"metrics":["revenue","orders"]}`:                                                                                     "",
+		`{"dimensions":["id"],"filters":[{"field":"total","op":">","value":-7.5},{"field":"status","op":"in","value":["paid","[a-z]","' or 1=1 --"]}]}`: "\n1",
+		`{"dimensions":["id"],"filters":[{"field":"status","op":"contains","value":"%"}]}`:                                                              "\n2",
 	} {
 		asks := sqlgen.ParseText(t, text)
-		questions = append(questions, question{name: "spelled: " + text, build: func(engine string) (*sqlgen.Query, error) {
+		questions = append(questions, question{name: "spelled: " + text, want: want, build: func(engine string) (*sqlgen.Query, error) {
 			query, err := sqlgen.Build(m, asks, engine, sqlgen.Options{Rows: sqlgen.EveryRow, Whole: true})
 			if err != nil {
 				return nil, err
@@ -52,7 +52,11 @@ func citations(t *testing.T, prefix string) []question {
 			if err != nil {
 				return nil, err
 			}
-			again, err := written(spelled, engine, declared, nil, "")
+			values := map[string]any{}
+			for _, one := range declared {
+				values[one.Name] = one.Default
+			}
+			again, err := written(spelled, engine, declared, values, "")
 			if err != nil {
 				return nil, err
 			}

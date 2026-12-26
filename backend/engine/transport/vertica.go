@@ -82,16 +82,37 @@ func openVertica(source Source, settings Settings) (engine, error) {
 			connection.stop()
 		}
 	}
+	opened.accept = verticaTyped
 	if source.ReadOnly {
 		// Creating a table ends the transaction first, and is done.
 		opened.undo, opened.transaction.ReadOnly = true, true
 		opened.accept = func(query string) (string, error) {
-			return query, guard.Validate(strings.TrimPrefix(query, "EXPLAIN "), Vertica)
+			if err := guard.Validate(strings.TrimPrefix(query, "EXPLAIN "), Vertica); err != nil {
+				return "", err
+			}
+
+			return verticaTyped(query)
 		}
 		opened.lost = func(err error) bool { return errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, net.ErrClosed) }
 	}
 
 	return opened, nil
+}
+
+// verticaTyped gives a type to the values that are only asked whether they are there. The server
+// refuses one when nothing around it says its type.
+func verticaTyped(query string) (string, error) {
+	tokens, err := sqltext.Dialects(Vertica)[0].Tokens(query)
+	if err != nil {
+		return "", err
+	}
+	for i := len(tokens) - 2; i >= 0; i-- {
+		if at := tokens[i].Offset; tokens[i].Text == "?" && tokens[i+1].Is("is") {
+			query = query[:at] + "cast(? as varchar(65000))" + query[at+1:]
+		}
+	}
+
+	return query, nil
 }
 
 // vertica is a server to connect to.
@@ -277,6 +298,13 @@ func (c *verticaConnection) QueryContext(ctx context.Context, query string, args
 	}
 	values := make([][]byte, len(args))
 	for i, arg := range args {
+		if truth, ok := arg.Value.(bool); ok { // any word is true to it
+			if values[i] = []byte("0"); truth {
+				values[i] = []byte("1")
+			}
+
+			continue
+		}
 		var err error
 		if values[i], err = text(arg.Value); err != nil {
 			return nil, fmt.Errorf("parameter %d: %w", i+1, err)

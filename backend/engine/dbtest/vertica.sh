@@ -29,8 +29,8 @@ export PATH=$PATH:/opt/vertica/bin HOME=/home/dbadmin USER=dbadmin
 cd /tmp
 (nohup node_management_agent > /tmp/agent.log 2>&1 &)
 sleep 5
-timeout 180 vcluster create_db --db-name test --hosts 127.0.0.1 --catalog-path /data --data-path /data --password secret \
-	--license /opt/vertica/config/licensing/vertica_community_edition.license.key --skip-package-install --config /tmp/v.yaml ||
+timeout 600 vcluster create_db --db-name test --hosts 127.0.0.1 --catalog-path /data --data-path /data --password secret \
+	--license /opt/vertica/config/licensing/vertica_community_edition.license.key --config /tmp/v.yaml ||
 	tail -40 /tmp/agent.log
 UP
 setpriv --reuid=997 --regid=995 --clear-groups bash /tmp/up.sh
