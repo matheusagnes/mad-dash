@@ -463,6 +463,8 @@ and bindings that failed.
 - **Revocation** — every token has a `jti` ledger row. `DELETE
   /api/v1/embed-tokens/{jti}` takes effect in the next request, on every server;
   `GET /api/v1/embed-tokens` lists the active tokens of the dashboards you can open.
+- **Another customer** — a dashboard that starts to have something of [a customer](customers.md) that it did not have refuses its
+  tokens, and gives no other to a key of the API (`422`, `"reason":"new_customer"`), until a person makes one in the studio.
 - **Nobody shares what they cannot see** — a token or a public link is only made by an
   editor of the dashboard who can open every card in its published version, with the
   model and the connection behind it.

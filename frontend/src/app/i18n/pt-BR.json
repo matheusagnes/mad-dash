@@ -4547,6 +4547,8 @@
       "lastDay": "Funciona até",
       "lastDayHint": "Depois desse dia o link responde como se não existisse. Vazio, não vence.",
       "over": "O prazo deste link acabou. Escolha outro dia para ele voltar a abrir no mesmo endereço.",
+      "waits": "Este link está fechado: o painel agora tem algo de um cliente que não estava nele quando o link foi salvo. Confira o que os visitantes vão ver antes de abrir.",
+      "open": "Abrir de novo aos visitantes",
       "closed": "Este link não abre nada agora, por causa das regras de acesso aos dados ou do que foi publicado depois dele.",
       "warningPassword": "Quem tiver o link e a senha vê a versão publicada.",
       "noVisits": "Nenhuma visita ainda",

@@ -3,7 +3,6 @@ package dashboards
 import (
 	"context"
 	"encoding/json/jsontext"
-	"errors"
 	"fmt"
 	"net/http"
 	"regexp"
@@ -97,6 +96,8 @@ func IndexLinks(r *web.Request) *web.Response {
 	type listed struct {
 		*publicLink
 		Closed bool `json:"closed"`
+		// Waits: it is closed because it has something of another customer, until somebody saves it.
+		Waits bool `json:"waits"`
 	}
 	shown := make([]listed, len(links))
 	for i := range links {
@@ -104,15 +105,11 @@ func IndexLinks(r *web.Request) *web.Response {
 		if err != nil {
 			return web.Fail(err)
 		}
-		card := ""
-		if link.Widget != nil {
-			card = *link.Widget
-		}
-		err = outside.MayLeave(r, board, card)
-		if _, refused := errors.AsType[*api.Error](err); err != nil && !refused {
+		stands, err := outside.Stands(r, board, &links[i])
+		if err != nil {
 			return web.Fail(err)
 		}
-		if shown[i] = (listed{link, err != nil || board.PublishedVersionID == nil}); shown[i].Closed {
+		if shown[i] = (listed{link, stands.Closed, stands.Waits}); shown[i].Closed {
 			link.Token, link.URL = "", ""
 		}
 	}

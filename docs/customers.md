@@ -103,6 +103,11 @@ A dashboard or a card of the house may have something of a customer, because it 
 becomes of a customer after somebody chose who receives a subscription or an alert, it is not sent any more, and
 that person is told by email. Saving it again says that the recipients may have it.
 
+It is the same for visitors. A public link and the embed tokens of that dashboard stop working, and whoever made
+them is told once. **Share → Public link** has a button to open it again at the same address. For the embed, a person has
+to make a token of the dashboard in the studio: until then a key of the API gets `422 validation.failed` with
+`{"reason":"new_customer"}`.
+
 The events of [timelines](timelines.md) that are about the whole organization are not drawn on the charts
 of a customer, unless the dashboard chooses them.
 

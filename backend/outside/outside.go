@@ -12,6 +12,7 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
+	"go.laravel.com/queue"
 
 	"app/api"
 	"app/boards"
@@ -40,6 +41,8 @@ type Visit struct {
 	card      string // the only one that it opens, or empty for the whole dashboard
 	allowed   []string
 	locked    map[string]any
+	agreed    []int64 // the customers that it had something of
+	told      bool    // somebody knows already that it is closed
 }
 
 // Credential is what the visitor came with, as a name to count by. A link is one for all
@@ -71,6 +74,17 @@ func (v *Visit) Open(ctx context.Context) (*boards.Document, error) {
 	if closed, err := closed(ctx, document); err != nil {
 		return nil, err
 	} else if closed {
+		return nil, InvalidToken()
+	}
+	if waits, err := joined(ctx, document, v.agreed); err != nil {
+		return nil, err
+	} else if waits {
+		if v.LinkID != 0 && !v.told {
+			if _, err := queue.Dispatch(ctx, TellClosed{LinkID: v.LinkID}); err != nil {
+				return nil, err
+			}
+		}
+
 		return nil, InvalidToken()
 	}
 	if err := mayLeave(ctx, document); err != nil {

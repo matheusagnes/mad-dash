@@ -291,9 +291,16 @@ function LinkPanel({ dashboardUlid, card, link, published }: PanelProps) {
   return (
     <div className="space-y-2">
       {link.closed ? (
-        <p role="status" className="text-xs">
-          {t('publicLink.closed')}
-        </p>
+        <div className="space-y-2">
+          <p role="status" className="text-xs">
+            {t(link.waits ? 'publicLink.waits' : 'publicLink.closed')}
+          </p>
+          {link.waits && (
+            <Button size="sm" variant="outline" disabled={busy} onClick={() => send({})}>
+              {t('publicLink.open')}
+            </Button>
+          )}
+        </div>
       ) : (
         <>
           <div className="flex items-center gap-1">

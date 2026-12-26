@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -88,6 +89,10 @@ func Publicize(ctx context.Context, document *boards.Document, terms LinkTerms) 
 		}
 		password = &hashed
 	}
+	theirs, err := whose(ctx, document)
+	if err != nil {
+		return nil, false, err
+	}
 	err = boards.Alone(ctx, board, func(ctx context.Context) error {
 		if link, err = Link(ctx, board, card); err != nil {
 			return err
@@ -107,7 +112,7 @@ func Publicize(ctx context.Context, document *boards.Document, terms LinkTerms) 
 				DashboardID: board.ID, Token: hex.EncodeToString(secret), Enabled: true, WidgetULID: optional(card),
 				AIEnabled: terms.AI != nil && *terms.AI, DownloadsEnabled: *downloads,
 				GoalsShown: terms.Goals != nil && *terms.Goals,
-				Password:   password, CreatedBy: tenant.Author(ctx),
+				Password:   password, CreatedBy: tenant.Author(ctx), Customers: db.JSON[[]int64]{V: theirs},
 			}
 			if terms.LastDay != nil {
 				link.LastDay = optional(*terms.LastDay)
@@ -135,6 +140,9 @@ func Publicize(ctx context.Context, document *boards.Document, terms LinkTerms) 
 		}
 		if terms.LastDay != nil && *terms.LastDay != text(link.LastDay) {
 			changes["last_day"] = optional(*terms.LastDay)
+		}
+		if !slices.Equal(theirs, link.Customers.V) || link.StoppedAt != nil {
+			changes["customers_json"], changes["stopped_at"] = db.JSON[[]int64]{V: theirs}, nil
 		}
 		if len(changes) == 0 {
 			return nil
@@ -246,6 +254,7 @@ func follow(ctx context.Context, column string, value any) (context.Context, *mo
 	ctx = Enter(ctx, organization, &Visit{
 		Reader: usage.Reader{Channel: models.PublicChannel, LinkID: link.ID}, Dashboard: board,
 		AI: link.AIEnabled, Downloads: link.DownloadsEnabled, Goals: link.GoalsShown, card: text(link.WidgetULID),
+		agreed: link.Customers.V, told: link.StoppedAt != nil,
 	})
 	today, err := Day(ctx)
 	if err != nil {

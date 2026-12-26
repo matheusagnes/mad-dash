@@ -4547,6 +4547,8 @@
       "lastDay": "Works until",
       "lastDayHint": "After that day the link answers as if it did not exist. Empty, it never ends.",
       "over": "This link is over. Choose another day and it opens again at the same address.",
+      "waits": "This link is closed: the dashboard now has something of a customer that was not in it when the link was saved. Check what visitors will see before you open it.",
+      "open": "Open to visitors again",
       "closed": "This link opens nothing now, because of the rules of data access or of what was published after it.",
       "warningPassword": "Anyone with the link and the password sees the published version.",
       "noVisits": "No visits yet",

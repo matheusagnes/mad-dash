@@ -532,6 +532,14 @@ func Whose(ctx context.Context, collection *int64, parts Parts) ([]int64, error)
 	return slices.Compact(whose), nil
 }
 
+// Joined tells whether something has a part of a customer that is not in the ones that somebody
+// agreed with, when they chose who sees it.
+func Joined(ctx context.Context, collection *int64, parts Parts, agreed []int64) (bool, error) {
+	whose, err := Whose(ctx, collection, parts)
+
+	return slices.ContainsFunc(whose, func(id int64) bool { return !slices.Contains(agreed, id) }), err
+}
+
 // Chosen is whose something is after a request that may say it. Whoever makes something says it
 // for a customer that they work for; only administrators change it later.
 func Chosen(ctx context.Context, data input.Data, from *int64, isNew bool) (*int64, error) {

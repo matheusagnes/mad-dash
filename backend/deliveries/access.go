@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"slices"
 
 	"go.laravel.com/db"
 
@@ -118,15 +117,12 @@ func SubscriptionIsOf(ctx context.Context, board *models.Dashboard) ([]int64, er
 // stillOf refuses what has something of a customer that it did not have when somebody last chose
 // who receives it: they never agreed to send that.
 func stillOf(ctx context.Context, collection *int64, parts customers.Parts, agreed []int64) error {
-	whose, err := customers.Whose(ctx, collection, parts)
-	if err != nil {
-		return err
-	}
-	if slices.ContainsFunc(whose, func(id int64) bool { return !slices.Contains(agreed, id) }) {
-		return errDenied
+	joined, err := customers.Joined(ctx, collection, parts, agreed)
+	if err == nil && joined {
+		err = errDenied
 	}
 
-	return nil
+	return err
 }
 
 // seal closes the permit over what it was given for.

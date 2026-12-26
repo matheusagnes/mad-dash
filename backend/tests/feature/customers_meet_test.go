@@ -689,3 +689,71 @@ func TestMovingToACustomerSaysWhoStartsToSeeIt(t *testing.T) {
 	refused(t, answer, http.StatusConflict, "access.opens")
 	contains(t, answer.Body, `"customers":[{"name":"`+a.zulu.name+`","people":1}]`) // Ruth already saw it
 }
+
+// TestVisitorsWaitForWhatBecameOfAnotherCustomer: a link or a token of a dashboard of the house is
+// closed when a part of it becomes of a customer, until a person opens it again.
+func TestVisitorsWaitForWhatBecameOfAnotherCustomer(t *testing.T) {
+	a := openClientele(t, nil)
+	common := connect(t, a.client, a.ana, func(s *models.DataSource) { s.Name = "Everybody" })
+	_, sold := modeled(t, a.client, a.ana, common, sales())
+	card := a.made(widgets, map[string]any{"name": "Of the house", "kind": "model", "datasetUlid": sold.ULID, "spec": tableOf("region", "revenue")})
+	board := arranged(t, a.client, a.ana, "House board", card)
+	a.owner.PostJSON(board+"/publish", nil).AssertOK()
+	var made struct{ Data struct{ Token string } }
+	body := a.owner.PostJSON(board+"/public-link", nil).AssertStatus(http.StatusCreated).Body
+	if err := json.Unmarshal([]byte(body), &made, json.MatchCaseInsensitiveNames(true)); err != nil {
+		t.Fatal(err)
+	}
+	link, embedded := public+made.Data.Token, embed+strings.TrimPrefix(board, "/api/v1")
+	bot := tests.Join(t, a.client, "key@keys.example.com", models.Editor, &a.ana.Organization)
+	if err := model.Update(a.client.Context(), &bot.User, db.Values{"service": true}); err != nil {
+		t.Fatal(err)
+	}
+	key := a.as(bot)
+	token := func(by *laraveltest.Client, latest bool) *laraveltest.Client {
+		t.Helper()
+		var made struct{ Data struct{ Token string } }
+		body := by.PostJSON(board+"/embed-token", map[string]any{"latest": latest}).AssertStatus(http.StatusCreated).Body
+		if err := json.Unmarshal([]byte(body), &made, json.MatchCaseInsensitiveNames(true)); err != nil {
+			t.Fatal(err)
+		}
+
+		return a.client.WithToken(made.Data.Token)
+	}
+	pinned, following := token(key, false), token(a.owner, true)
+	pinned.Get(embedded).AssertOK()
+	following.Get(embedded).AssertOK()
+	a.client.Get(link).AssertOK()
+
+	a.owner.PatchJSON("/api/v1/datasets/"+sold.ULID, map[string]any{"collectionUlid": a.zulu.collection, "confirmAccess": true}).AssertOK()
+	before := len(a.mails.Emails())
+	for range 2 {
+		for name, answer := range map[string]*webtest.Response{
+			"the link": a.client.Get(link), "a card of the link": a.client.Get(link + "/widgets/" + card + "/render"),
+			"a token": pinned.Get(embedded), "a token that follows": following.Get(embedded),
+		} {
+			if answer.Status == http.StatusOK || strings.Contains(answer.Body, "zulu") || strings.Contains(answer.Body, "customer") {
+				t.Errorf("%s answers %d: %s", name, answer.Status, answer.Body)
+			}
+		}
+		refused(t, key.PostJSON(board+"/embed-token", nil), http.StatusUnprocessableEntity, "validation.failed")
+	}
+	told := map[string]int{}
+	for _, email := range a.mails.Emails()[before:] {
+		if email.HasTo(a.ana.User.Email) {
+			told[email.Subject]++
+		}
+	}
+	if len(told) != 1 || len(a.mails.Emails()) != before+2 { // one for the link, and one for the tokens
+		t.Errorf("%d emails: %v", len(a.mails.Emails())-before, told)
+	}
+	shown := a.owner.Get(board + "/public-links").AssertOK().Body
+	contains(t, shown, `"waits":true`)
+	lacks(t, shown, made.Data.Token)
+
+	a.owner.PostJSON(board+"/public-link", nil).AssertOK()
+	a.client.Get(link).AssertOK()
+	refused(t, key.PostJSON(board+"/embed-token", nil), http.StatusUnprocessableEntity, "validation.failed")
+	token(a.owner, false).Get(embedded).AssertOK()
+	token(key, false).Get(embedded).AssertOK()
+}
