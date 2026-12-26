@@ -516,7 +516,7 @@ var writes = strings.Fields(`
 	POST /api/v1/collections PATCH /api/v1/collections/{ulid} PUT /api/v1/collections/{ulid}/access
 	PUT /api/v1/governance/favorites/{type}/{ulid} PUT /api/v1/governance/pins/{type}/{ulid} POST /api/v1/governance/pins/order
 	PUT /api/v1/governance/verifications/{type}/{ulid} POST /api/v1/trash/{type}/{ulid}/restore
-	POST /api/v1/glossary PATCH /api/v1/glossary/{ulid} POST /api/v1/snippets PATCH /api/v1/snippets/{ulid} POST /api/v1/timelines PATCH /api/v1/timelines/{ulid}
+	POST /api/v1/glossary PATCH /api/v1/glossary/{ulid} POST /api/v1/letterheads PATCH /api/v1/letterheads/{ulid} POST /api/v1/snippets PATCH /api/v1/snippets/{ulid} POST /api/v1/timelines PATCH /api/v1/timelines/{ulid}
 	POST /api/v1/timelines/{ulid}/events POST /api/v1/timelines/{ulid}/import PATCH /api/v1/timelines/events/{ulid}
 	POST /api/v1/notification-channels PATCH /api/v1/notification-channels/{channel} POST /api/v1/notification-channels/{channel}/test
 	POST /api/v1/uploads/csv POST /api/v1/uploads/preview POST /api/v1/uploads/spreadsheet
@@ -585,6 +585,7 @@ func (m *market) questions(t *testing.T) {
 		{"POST /api/v1/widgets/preview", "/api/v1/widgets/preview", map[string]any{"kind": "sql", "dataSourceUlid": source, "spec": map[string]any{
 			"sql": "SELECT * FROM customers", "display": map[string]any{"type": "table"},
 		}}},
+		{"POST /api/v1/widgets/preview/report", "/api/v1/widgets/preview/report", map[string]any{"kind": "model", "datasetUlid": m.dataset, "spec": tableOf("person", "revenue")}},
 		{"POST /api/v1/browse/business-kits/preview", "/api/v1/browse/business-kits/preview", kit},
 		{"POST /api/v1/browse/business-kits", "/api/v1/browse/business-kits", kit},
 		{"POST /api/v1/browse/xray", "/api/v1/browse/xray", table},
@@ -972,6 +973,18 @@ func TestNoPDFGivesWhatARuleHides(t *testing.T) {
 		file, tells := pages(person, "the dashboard", m.board+"/exports", inPortuguese)
 		if file == "" || person == &m.ana && !tells {
 			t.Errorf("the dashboard says nothing to %s", person.User.Name)
+		}
+	}
+
+	// The page that an editor sees while writing a report, with the totals of its groups.
+	grouped := tableOf("person", "revenue")
+	grouped["query"].(map[string]any)["dimensions"] = []any{map[string]any{"field": "place"}, map[string]any{"field": "person"}}
+	grouped["display"] = map[string]any{"type": "table", "report": map[string]any{"groups": []any{map[string]any{"col": "place"}}}}
+	for _, person := range m.people()[:2] {
+		answer := m.send(person, http.MethodPost, "/api/v1/widgets/preview/report", map[string]any{"kind": "model", "datasetUlid": m.dataset, "spec": grouped}).AssertOK()
+		contains(t, answer.Body, "data:image/png;base64,")
+		if tells := m.check(t, "the first page", person, seen()); person == &m.ana && !tells {
+			t.Error("the first page says nothing to Ana")
 		}
 	}
 
