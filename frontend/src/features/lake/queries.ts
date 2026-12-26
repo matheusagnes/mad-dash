@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { browseKeys } from '@/features/browse/queries';
 import { datasourceKeys } from '@/features/datasources/queries';
 import { lakeApi } from './api';
-import type { LakeTable, Wish } from './types';
+import type { Erasure, LakeTable, Place, Wish } from './types';
 
 export const lakeKeys = {
   all: ['lake'] as const,
@@ -11,6 +11,9 @@ export const lakeKeys = {
   table: (ulid: string) => [...lakeKeys.all, 'table', ulid] as const,
   runs: (ulid: string) => [...lakeKeys.all, 'runs', ulid] as const,
   offer: (source: string, table: string) => [...lakeKeys.all, 'offer', source, table] as const,
+  plans: () => [...lakeKeys.all, 'plans'] as const,
+  plan: (ulid: string) => [...lakeKeys.plans(), ulid] as const,
+  erasures: () => [...lakeKeys.all, 'erasures'] as const,
   pace: (source: string) => [...lakeKeys.all, 'pace', source] as const,
 };
 
@@ -106,3 +109,53 @@ export const useDecide = () =>
     ({ ulid, run, what }: { ulid: string; run: string; what: 'cancel' | 'publish' | 'discard' }) =>
       lakeApi.decide(ulid, run, what),
   );
+
+export function usePlans(enabled: boolean) {
+  return useQuery({
+    queryKey: lakeKeys.plans(),
+    queryFn: lakeApi.plans,
+    enabled,
+    refetchInterval: 30_000,
+  });
+}
+
+export function usePlan(ulid: string) {
+  return useQuery({ queryKey: lakeKeys.plan(ulid), queryFn: () => lakeApi.plan(ulid) });
+}
+
+export function useDecidePlan() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ ulid, what, seal }: { ulid: string; what: 'approve' | 'refuse'; seal: string }) =>
+      lakeApi.decidePlan(ulid, what, seal),
+    // One that is refused because something changed is another plan now, for the person to read.
+    onSettled: () => client.invalidateQueries({ queryKey: lakeKeys.all }),
+  });
+}
+
+export function useErasures() {
+  return useQuery({
+    queryKey: lakeKeys.erasures(),
+    queryFn: lakeApi.erasures,
+    refetchInterval: ({ state }) =>
+      state.data?.some((one) => one.status === 'erasing') ? 3_000 : false,
+  });
+}
+
+function useErasing<T>(erase: (input: T) => Promise<Erasure>) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: erase,
+    onSettled: () => client.invalidateQueries({ queryKey: lakeKeys.erasures() }),
+  });
+}
+
+export const useErase = () =>
+  useErasing(({ values, places }: { values: string[]; places: Place[] }) =>
+    lakeApi.erase(
+      values,
+      places.map(({ tableUlid, column }) => ({ tableUlid, column })),
+    ),
+  );
+
+export const useEraseAgain = () => useErasing(lakeApi.eraseAgain);

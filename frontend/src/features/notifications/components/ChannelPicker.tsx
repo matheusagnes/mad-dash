@@ -7,7 +7,7 @@
 //
 // Offer enabled channels for new selections. Keep selected disabled channels
 // visible so an author can remove a destination that stopped sending.
-import { Mail, MessageSquare, MessagesSquare, Send, Webhook } from 'lucide-react';
+import { Mail, MessageCircle, MessageSquare, MessagesSquare, Send, Webhook } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Checkbox } from '@/shared/ui/checkbox';
 import { Skeleton } from '@/shared/ui/skeleton';
@@ -20,6 +20,7 @@ export const CHANNEL_ICONS: Record<ChannelType, typeof Mail> = {
   slack_app: MessageSquare,
   telegram: Send,
   discord: MessagesSquare,
+  whatsapp: MessageCircle,
   webhook: Webhook,
 };
 

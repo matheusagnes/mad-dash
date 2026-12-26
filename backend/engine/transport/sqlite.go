@@ -43,17 +43,19 @@ func openSQLite(source Source, settings Settings) (engine, error) {
 	// It reads about them again when one changes, and then the limit is there.
 	opened.db.SetConnMaxLifetime(time.Minute)
 	opened.versionQuery = "SELECT sqlite_version()"
-	opened.value = func(kind string, value any) any {
-		// The driver turns text into moments by the type of the column. A date with no
-		// time in it was written without one.
-		if at, ok := value.(time.Time); ok && kind == "DATE" && !at.Equal(at.Truncate(24*time.Hour)) {
-			kind = "DATETIME"
-		}
-
-		return plain(kind, value)
-	}
+	opened.value = sqliteValue
 
 	return opened, nil
+}
+
+func sqliteValue(kind string, value any) any {
+	// The driver turns text into moments by the type of the column. A date with no
+	// time in it was written without one.
+	if at, ok := value.(time.Time); ok && kind == "DATE" && !at.Equal(at.Truncate(24*time.Hour)) {
+		kind = "DATETIME"
+	}
+
+	return plain(kind, value)
 }
 
 // bound sets the limits through database/sql, the only way that the driver offers.

@@ -227,11 +227,11 @@ func (c *checks) strangers() ([]Subject, error) {
 			return !known || collection == nil || !slices.Contains(belongs, belonging{user, customerOf[*collection]})
 		})
 	}
-	alerts, err := tenant.Readable(c.ctx, tenant.Query[models.WidgetAlert](c.ctx).WhereEq("enabled", true).OrderBy("id"))
+	alerts, err := tenant.Readable(c.ctx, tenant.Query[models.WidgetAlert](c.ctx).WhereEq("enabled", true).WhereEq("personal", false).OrderBy("id"))
 	if err != nil {
 		return nil, err
 	}
-	reports, err := tenant.Readable(c.ctx, tenant.Query[models.DashboardSubscription](c.ctx).WhereEq("enabled", true).OrderBy("id"))
+	reports, err := tenant.Readable(c.ctx, tenant.Query[models.DashboardSubscription](c.ctx).WhereEq("enabled", true).WhereEq("personal", false).OrderBy("id"))
 	if err != nil {
 		return nil, err
 	}
@@ -267,7 +267,10 @@ func (c *checks) strangers() ([]Subject, error) {
 	return sent, nil
 }
 
-const keyKind models.Kind = "key"
+const (
+	keyKind  models.Kind = "key"
+	hostKind models.Kind = "host"
+)
 
 func (c *checks) programs() {
 	now := date.Now(c.ctx)
@@ -297,6 +300,19 @@ func (c *checks) programs() {
 	c.add("keys_without_limits", wide)
 	c.add("keys_without_end", endless)
 	c.add("keys_not_used", unused)
+
+	// Whoever has the secret of one of these signs in as anybody but an owner.
+	hosts, err := tenant.Query[models.HostLogin](c.ctx).WhereEq("enabled", true).WhereEq("opens_studio", true).OrderBy("name").OrderBy("id").Get(c.ctx)
+	if err != nil {
+		c.err = err
+
+		return
+	}
+	var doors []Subject
+	for i := range hosts {
+		doors = append(doors, Subject{Kind: hostKind, ULID: hosts[i].ULID, Name: hosts[i].Name})
+	}
+	c.add("systems_open_studio", doors)
 }
 
 func (c *checks) connections() {

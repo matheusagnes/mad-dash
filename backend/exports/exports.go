@@ -38,7 +38,16 @@ import (
 )
 
 // Formats are the kinds of file.
-var Formats = []string{string(sheet.CSV), string(sheet.XLSX), string(sheet.JSON), string(sheet.PDF), string(sheet.HTML)}
+var Formats = []string{string(sheet.CSV), string(sheet.XLSX), string(sheet.JSON), string(sheet.PDF), string(sheet.HTML),
+	string(sheet.ODS), string(sheet.RTF), string(sheet.XLS), string(sheet.DOCX)}
+
+// IsForPeople says that no machine reads that kind of file.
+func IsForPeople(format string) bool {
+	return slices.Contains([]string{string(sheet.PDF), string(sheet.HTML), string(sheet.RTF), string(sheet.DOCX)}, format)
+}
+
+// columns are the most that some kinds of file may have.
+var columns = map[sheet.Format]int{sheet.XLS: sheet.OldColumns, sheet.RTF: sheet.RichColumns}
 
 const (
 	// These are how many an owner may have at the same time: the queue is for everybody. A link
@@ -49,7 +58,7 @@ const (
 )
 
 // fields say what is in the file. They are the ones of the request that draws it.
-var fields = []string{"dash", "mode", "params", "filters", "reading"}
+var fields = []string{"dash", "mode", "params", "filters", "reading", "document"}
 
 // Owner is who asked for a file and may see it: a member, or everybody who has a public link
 // or the token of an embed.
@@ -104,11 +113,16 @@ func Ask(ctx context.Context, may *permissions.Permissions, widget string, data 
 	if err := owner.mustDownload(ctx); err != nil {
 		return nil, err
 	}
-	if format == string(sheet.PDF) && services.From(ctx).Paper == nil {
+	title := card.Name
+	if template, err := templateOf(ctx, card, data, format); err != nil {
+		return nil, err
+	} else if template != nil {
+		title = template.Name
+	} else if format == string(sheet.PDF) && services.From(ctx).Paper == nil {
 		return nil, noPDF()
 	}
 
-	return owner.keep(ctx, &models.Export{WidgetULID: &widget, Title: card.Name, Format: format, Locale: locale}, data)
+	return owner.keep(ctx, &models.Export{WidgetULID: &widget, Title: title, Format: format, Locale: locale}, data)
 }
 
 // BoardFormats are the files that a whole dashboard may be.

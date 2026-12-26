@@ -4,7 +4,9 @@ package dbtest
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
+	"net"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -14,6 +16,10 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"go.mongodb.org/mongo-driver/v2/bson"
+	"go.mongodb.org/mongo-driver/v2/mongo"
+	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
 	"app/engine/lake"
 	"app/engine/sqlgen"
@@ -48,6 +54,15 @@ var All = []Database{
 		Boolean: "boolean", Datetime: "DateTime64(6, 'UTC')", Moment: "DateTime64(6, 'UTC')", Tolerance: 1e-9},
 	{Name: "sqlserver", Engine: sqlgen.SQLServer, Variable: "MD_TEST_SQLSERVER",
 		Boolean: "bit", Datetime: "datetime2", Moment: "datetime2", Tolerance: 1e-5},
+	// A PostgreSQL with redshift.sql in it, or a real one.
+	{Name: "redshift", Engine: sqlgen.Redshift, Variable: "MD_TEST_REDSHIFT",
+		Boolean: "boolean", Datetime: "timestamp", Moment: "timestamptz", Tolerance: 1e-9},
+	{Name: "trino", Engine: sqlgen.Trino, Variable: "MD_TEST_TRINO",
+		Boolean: "boolean", Datetime: "timestamp(6)", Moment: "timestamp(6) with time zone", Tolerance: 1e-9},
+	{Name: "spark", Engine: sqlgen.Spark, Variable: "MD_TEST_SPARK", Storage: " USING parquet",
+		Boolean: "boolean", Datetime: "timestamp", Moment: "timestamp", Tolerance: 1e-9},
+	{Name: "mongodb", Engine: sqlgen.MongoDB, Variable: "MD_TEST_MONGODB",
+		Boolean: "boolean", Datetime: "datetime", Moment: "datetime", Tolerance: 1e-9},
 	// The oldest and the newest of each, because an ERP stays for many years in the one it has.
 	{Name: "oracle", Engine: sqlgen.Oracle, Variable: "MD_TEST_ORACLE",
 		Boolean: "number(1)", Datetime: "timestamp", Moment: "timestamp with time zone", Tolerance: 1e-9},
@@ -115,6 +130,18 @@ func (d Database) Table(t *testing.T, pools *transport.Pools, source transport.S
 
 		return
 	}
+	if d.Engine == sqlgen.MongoDB {
+		names := columnNames(columns)
+		documents := make([]bson.D, len(rows))
+		for i, row := range rows {
+			for j, cell := range row {
+				documents[i] = append(documents[i], bson.E{Key: names[j], Value: document(types[j], cell)})
+			}
+		}
+		Documents(t, source, name, documents)
+
+		return
+	}
 	run := func(ctx context.Context, query string, args ...any) {
 		query, args = d.Native(query, args)
 		if _, err := pools.Run(ctx, source, query, args...); err != nil {
@@ -130,7 +157,6 @@ func (d Database) Table(t *testing.T, pools *transport.Pools, source transport.S
 			t.Errorf("the table %s stays behind: %v", name, err)
 		}
 	})
-	marks := "(?" + strings.Repeat(", ?", len(rows[0])-1) + ")"
 	if d.upper() {
 		// Every column takes null there, and a statement has the values of one row.
 		names := columnNames(columns)
@@ -138,7 +164,7 @@ func (d Database) Table(t *testing.T, pools *transport.Pools, source transport.S
 			names[i] = `"` + names[i] + `" ` + kind
 		}
 		run(t.Context(), `CREATE TABLE "`+name+`" (`+strings.Join(names, ", ")+")")
-		insert := `INSERT INTO "` + name + `" VALUES ` + marks
+		insert := `INSERT INTO "` + name + `" VALUES (?` + strings.Repeat(", ?", len(rows[0])-1) + ")"
 		if d.Engine == sqlgen.Oracle { // its driver takes the values of the bare statement for lists of them
 			insert = "BEGIN " + insert + "; END;"
 		}
@@ -151,10 +177,59 @@ func (d Database) Table(t *testing.T, pools *transport.Pools, source transport.S
 
 		return
 	}
+	if d.strict() { // which take no such words
+		columns = strings.NewReplacer(" null", "", "numeric(", "decimal(").Replace(columns)
+	}
 	run(t.Context(), "CREATE TABLE "+name+" ("+columns+")"+d.Storage)
 	for part := range slices.Chunk(rows, 50) {
-		run(t.Context(), "INSERT INTO "+name+" VALUES "+marks+strings.Repeat(", "+marks, len(part)-1), slices.Concat(part...)...)
+		written := make([]string, len(part))
+		for i, row := range part {
+			marks := make([]string, len(row))
+			for j, value := range row {
+				marks[j] = d.mark(types[j], value)
+			}
+			written[i] = "(" + strings.Join(marks, ", ") + ")"
+		}
+		run(t.Context(), "INSERT INTO "+name+" VALUES "+strings.Join(written, ", "), slices.Concat(part...)...)
 	}
+}
+
+// Documents writes a collection of MongoDB, that is gone after the test.
+func Documents(t *testing.T, source transport.Source, name string, documents []bson.D) {
+	t.Helper()
+	asked := options.Client().SetHosts([]string{net.JoinHostPort(source.Host, strconv.Itoa(source.Port))}).SetDirect(true).
+		SetAuth(options.Credential{Username: source.Username, Password: source.Password, AuthSource: "admin"})
+	client, err := mongo.Connect(asked)
+	if err != nil {
+		t.Fatal(err)
+	}
+	collection := client.Database(source.Database).Collection(name)
+	t.Cleanup(func() {
+		if err := errors.Join(collection.Drop(context.Background()), client.Disconnect(context.Background())); err != nil {
+			t.Errorf("the collection %s stays behind: %v", name, err)
+		}
+	})
+	if _, err := collection.InsertMany(t.Context(), documents); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// document is a value as a program that uses MongoDB would store it.
+func document(kind string, cell any) any {
+	text, ok := cell.(string)
+	if !ok {
+		return cell
+	}
+	for _, layout := range []string{time.DateOnly, time.DateTime} {
+		if at, err := time.Parse(layout, text); err == nil && strings.HasPrefix(kind, "date") {
+			return at
+		}
+	}
+	if number, err := bson.ParseDecimal128(text); err == nil && (strings.HasPrefix(kind, "numeric") || strings.HasPrefix(kind, "decimal")) {
+		return number
+	}
+
+	return cell
 }
 
 func (d Database) types(columns string) []string {
@@ -178,6 +253,23 @@ func columnNames(columns string) []string {
 // upper: names are kept in upper case, so the ones of the tests are in quotes to stay as the
 // models have them.
 func (d Database) upper() bool { return d.Engine == sqlgen.Oracle || d.Engine == sqlgen.Firebird }
+
+// strict: a text is never stored as a date, and a column does not say that it takes null.
+func (d Database) strict() bool { return d.Engine == sqlgen.Trino || d.Engine == sqlgen.Spark }
+
+// mark is where a value goes.
+func (d Database) mark(kind string, value any) string {
+	if text, ok := value.(string); ok && d.strict() && !strings.HasPrefix(kind, "varchar") {
+		if _, err := time.Parse(time.DateOnly, text); err == nil {
+			return "cast(? as date)"
+		}
+		if _, err := time.Parse(time.DateTime, text); err == nil {
+			return "cast(? as " + d.Datetime + ")"
+		}
+	}
+
+	return "?"
+}
 
 // withoutFractions is a row for the DATE of Oracle, which has whole seconds.
 func withoutFractions(row []any) []any {
@@ -240,7 +332,7 @@ func (d Database) deliver(t *testing.T, source transport.Source, name, columns s
 		kept = append(kept, lake.Column{Name: names[i], Type: kind, Treatment: lake.Keep})
 		delivery.Columns = append(delivery.Columns, lake.Field{Name: names[i], Type: kind})
 	}
-	file, err := lake.Create(filepath.Join(folder, part), kept, nil)
+	file, err := lake.Create(filepath.Join(folder, part), kept, &lake.Hider{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -265,18 +357,31 @@ func (d Database) deliver(t *testing.T, source transport.Source, name, columns s
 
 // Native writes the ? marks and their values the way the transport wants them.
 func (d Database) Native(query string, args []any) (string, []any) {
+	const inText = "\x00" // a ? that is part of a pattern
+	if pieces, err := sqltext.Split(query, d.Engine); err == nil {
+		var written strings.Builder
+		for _, piece := range pieces {
+			if piece.Kind != sqltext.Code {
+				piece.Text = strings.ReplaceAll(piece.Text, "?", inText)
+			}
+			written.WriteString(piece.Text)
+		}
+		query = written.String()
+	}
 	parts := strings.Split(query, "?")
 	named := make([]any, len(args))
 	for i, arg := range args {
 		mark := "?"
 		named[i] = arg
 		switch d.Engine {
-		case sqlgen.PostgreSQL:
+		case sqlgen.PostgreSQL, sqlgen.Redshift, sqlgen.MotherDuck:
 			mark = fmt.Sprintf("$%d", i+1)
 		case sqlgen.SQLServer:
 			mark = fmt.Sprintf("@p%d", i+1)
 		case sqlgen.Oracle:
 			mark = fmt.Sprintf(":%d", i+1)
+		case sqlgen.Spark, sqlgen.Databricks:
+			mark = fmt.Sprintf(":md_p%d", i+1)
 		case sqlgen.ClickHouse:
 			kind, text := "Nullable(String)", fmt.Sprint(arg)
 			switch arg := arg.(type) {
@@ -296,5 +401,5 @@ func (d Database) Native(query string, args []any) (string, []any) {
 		parts[i] += mark
 	}
 
-	return strings.Join(parts, ""), named
+	return strings.ReplaceAll(strings.Join(parts, ""), inText, "?"), named
 }

@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"log/slog"
 	"net/http"
+	"slices"
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
@@ -157,10 +158,35 @@ func SaveSource(ctx context.Context, source int64, perSecond int64, hours *lake.
 
 // hider treats what is personal with a key that only this organization has.
 func hider(ctx context.Context) *lake.Hider {
-	key := hmac.New(sha256.New, []byte(services.From(ctx).Settings.Key))
-	key.Write([]byte("the codes of the lake of " + tenant.Organization(ctx).ULID))
+	of := func(key string) []byte {
+		made := hmac.New(sha256.New, []byte(key))
+		made.Write([]byte("the codes of the lake of " + tenant.Organization(ctx).ULID))
 
-	return &lake.Hider{Key: key.Sum(nil)}
+		return made.Sum(nil)
+	}
+	settings := services.From(ctx).Settings
+	hide := &lake.Hider{Key: of(settings.Key)}
+	for _, key := range settings.PreviousKeys {
+		hide.Before = append(hide.Before, of(key))
+	}
+
+	return hide
+}
+
+// knows tells whether one of the keys that made some codes is still here.
+func knows(hide *lake.Hider, prints []string) bool {
+	return slices.ContainsFunc(hide.Prints(), func(print string) bool { return slices.Contains(prints, print) })
+}
+
+// hasCodes tells whether the table keeps codes in the place of values.
+func hasCodes(table *models.LakeTable) bool {
+	return slices.ContainsFunc(table.Columns.V, func(column lake.Column) bool { return column.Treatment == lake.Code })
+}
+
+// otherCodes tells whether the codes of the table are the ones of another key: the new ones would
+// not be equal to them, so all of it has to be copied again.
+func otherCodes(ctx context.Context, table *models.LakeTable) bool {
+	return hasCodes(table) && table.CodedWith != nil && *table.CodedWith != hider(ctx).Prints()[0]
 }
 
 // Forget is for a source that is not the same database any more, or whose rows nobody may

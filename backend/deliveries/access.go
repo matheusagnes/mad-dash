@@ -40,6 +40,10 @@ type permit struct {
 	may   *permissions.Permissions
 	// customer is whose databases are read, or nil.
 	customer *models.Customer
+	// personal is for who only reads: what a screen shows them is what they are sent.
+	personal bool
+	// shown is where the card of an alert is read, or nil for one that is read by itself.
+	shown *boards.Document
 	// key changes with anything that decides what is sent, and to where.
 	key string
 }
@@ -49,9 +53,22 @@ func (p *permit) as(ctx context.Context) context.Context {
 	ctx = tenant.WithMembership(ctx, p.owner)
 	if p.customer != nil {
 		ctx = tenant.WithDatabaseOf(ctx, p.customer.ID)
+		if p.owner.External {
+			ctx = tenant.WithCustomer(ctx, p.customer.ID)
+		}
 	}
 
 	return ctx
+}
+
+// audience is who receives the delivery. The address of a person is read each time, for it may
+// change, and nothing else that was stored counts.
+func (p *permit) audience(ctx context.Context, recipients []string, groups []int64) (audience, error) {
+	if p.personal {
+		return audience{whole: []string{p.owner.User.Email}}, nil
+	}
+
+	return audienceOf(ctx, recipients, groups)
 }
 
 // look is the customer whose logo and color the message has.
@@ -85,6 +102,10 @@ func (p *permit) attend(ctx context.Context, customer, place *int64) error {
 // Owners tells which of the people may still have something sent for them: the active
 // members who may edit.
 func Owners(ctx context.Context, users []int64) (map[int64]*models.Membership, error) {
+	return active(ctx, users, models.Editor)
+}
+
+func active(ctx context.Context, users []int64, minimum models.Role) (map[int64]*models.Membership, error) {
 	if len(users) == 0 {
 		return nil, nil
 	}
@@ -94,7 +115,7 @@ func Owners(ctx context.Context, users []int64) (map[int64]*models.Membership, e
 	}
 	owners := map[int64]*models.Membership{}
 	for i := range found {
-		if m := &found[i]; m.User != nil && m.User.DeactivatedAt == nil && m.Role.Includes(models.Editor) {
+		if m := &found[i]; m.User != nil && m.User.DeactivatedAt == nil && m.Role.Includes(minimum) {
 			m.Organization = tenant.Organization(ctx)
 			owners[m.UserID] = m
 		}
@@ -104,18 +125,22 @@ func Owners(ctx context.Context, users []int64) (map[int64]*models.Membership, e
 }
 
 // become works as the owner.
-func become(ctx context.Context, user *int64, bound bool) (*permit, error) {
+func become(ctx context.Context, user *int64, bound, personal bool) (*permit, error) {
 	if user == nil || !bound {
 		return nil, errDenied
 	}
-	owners, err := Owners(ctx, []int64{*user})
+	minimum := models.Editor
+	if personal {
+		minimum = models.Viewer
+	}
+	owners, err := active(ctx, []int64{*user}, minimum)
 	if err != nil {
 		return nil, err
 	}
 	if owners[*user] == nil {
 		return nil, errDenied
 	}
-	p := &permit{owner: owners[*user]}
+	p := &permit{owner: owners[*user], personal: personal}
 	p.may, err = permissions.Of(p.as(ctx))
 
 	return p, err
@@ -177,12 +202,16 @@ func (p *permit) seal(parts ...any) error {
 // sees refuses a card that the owner may not see, and gives what decides its numbers.
 func (p *permit) sees(ctx context.Context, board *models.Dashboard, card *boards.Card) ([]any, error) {
 	w := card.Widget
-	if !p.may.SeeContent(place(w)) || !card.Sees(p.may) {
+	if p.personal {
+		if !card.Seen(p.may) {
+			return nil, errDenied
+		}
+	} else if !p.may.SeeContent(place(w)) || !card.Sees(p.may) {
 		return nil, errDenied
 	}
 	definition := ""
 	if card.Dataset != nil {
-		if !p.may.SeeContent(permissions.Place{Collection: card.Dataset.CollectionID, Source: &card.Dataset.DataSourceID}) {
+		if !p.personal && !p.may.SeeContent(permissions.Place{Collection: card.Dataset.CollectionID, Source: &card.Dataset.DataSourceID}) {
 			return nil, errDenied
 		}
 		definition = card.Dataset.Definition
@@ -190,7 +219,7 @@ func (p *permit) sees(ctx context.Context, board *models.Dashboard, card *boards
 	if card.Source == nil {
 		return []any{w.ULID}, nil
 	}
-	if !p.may.See(models.DataSourceSubject, card.Source.ID) {
+	if !p.personal && !p.may.See(models.DataSourceSubject, card.Source.ID) {
 		return nil, errDenied
 	}
 	from, err := card.Reads(p.as(ctx), board)

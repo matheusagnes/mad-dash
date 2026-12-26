@@ -166,11 +166,8 @@ func visited(ctx context.Context, ulid string) (*boards.Document, error) {
 	if _, refused := errors.AsType[*api.Error](err); refused {
 		return nil, api.NotFound()
 	}
-	if err != nil {
-		return nil, err
-	}
 
-	return document, boards.CloseLinks(ctx, nil, &document.Layout)
+	return document, err
 }
 
 // fillBoard gives what to write in the row when the file is ready.

@@ -28,6 +28,7 @@ import (
 	"app/api"
 	"app/appearance"
 	"app/background"
+	"app/devices"
 	"app/engine/failure"
 	"app/engine/locale"
 	"app/mailroom"
@@ -237,8 +238,8 @@ func explain(err error) string {
 const together = 5
 
 // deliver sends a message to each address and channel, asking before each one whether it
-// still may. The customer is the one that it is about, or nil. It also tells whether everything
-// arrived where the message did.
+// still may. Whoever receives the email sees it in their devices too. The customer is the one that it
+// is about, or nil. It also tells whether everything arrived where the message did.
 func deliver(ctx context.Context, m notify.Message, customer *models.Customer, to audience, channels []models.NotificationChannel, still func() error) (models.DeliveryCounts, bool, error) {
 	var err error
 	if m.Brand, err = appearance.Mail(ctx, tenant.Organization(ctx), customer); err != nil {
@@ -287,6 +288,15 @@ func deliver(ctx context.Context, m notify.Message, customer *models.Customer, t
 		})
 	}
 	all.Wait()
+	if errors.Join(stopped...) == nil && still() == nil {
+		var mailed []string
+		for _, target := range targets {
+			if target.channel.Type == notify.Email && target.channel.Enabled {
+				mailed = append(mailed, target.channel.Config.Recipients...)
+			}
+		}
+		devices.Tell(ctx, mailed, m)
+	}
 
 	var counts models.DeliveryCounts
 	isWhole := true

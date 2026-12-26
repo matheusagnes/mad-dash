@@ -3,7 +3,6 @@ package goals
 import (
 	"fmt"
 	"net/http"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -55,13 +54,8 @@ func Read(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	sent := data.File("file")
-	var format intake.Format
-	switch strings.ToLower(filepath.Ext(sent.Name)) {
-	case ".csv", ".txt":
-		format = intake.CSV
-	case ".xlsx":
-		format = intake.XLSX
-	default:
+	format, ok := intake.Named(sent.Name)
+	if !ok {
 		return web.Fail(invalid("file", "mimes"))
 	}
 	file, err := sent.Open()

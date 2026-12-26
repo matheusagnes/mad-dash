@@ -20,6 +20,7 @@
 import { ChevronRight, Loader2, RotateCcw, Save } from 'lucide-react';
 import { Fragment, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ReadingOptions, readAsOf } from '@/features/datasets/components/ReadingControls';
 import { NativeSelect } from '@/features/datasets/components/NativeSelect';
 import { errorText } from '@/lib/error-text';
 import { cn } from '@/lib/cn';
@@ -27,6 +28,8 @@ import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Checkbox } from '@/shared/ui/checkbox';
 import { Input } from '@/shared/ui/input';
+import { OwnerMenu } from '@/features/history/SavedContentMenu';
+import type { Owner } from '@/features/history/types';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { toast } from '@/shared/ui/sonner';
 import { useMetadataColumns, useUpdateMetadata } from '../queries';
@@ -36,7 +39,9 @@ import {
   type Currency,
   type MetadataColumnRow,
   type SemanticType,
+  type TableKind,
   type TablePatch,
+  TABLE_KINDS,
 } from '../types';
 
 /** Columns whose name ends in `_id` / is `id` — the classic "hide these" set. */
@@ -50,6 +55,8 @@ interface ColumnDraft {
   currency: Currency | '';
   decimals: string;
   compact: boolean;
+  /** `type|read`, or nothing for the type of the column. */
+  readAs: string;
   fkTable: string;
   fkKeyColumn: string;
   fkLabelColumn: string;
@@ -60,6 +67,10 @@ interface TableDraft {
   description: string;
   hidden: boolean;
   labelColumn: string;
+  internal: boolean;
+  library: boolean;
+  kind: TableKind | '';
+  owner: Owner | null;
 }
 
 const EMPTY_COLUMN_DRAFT: ColumnDraft = {
@@ -70,6 +81,7 @@ const EMPTY_COLUMN_DRAFT: ColumnDraft = {
   currency: '',
   decimals: '',
   compact: false,
+  readAs: '',
   fkTable: '',
   fkKeyColumn: '',
   fkLabelColumn: '',
@@ -84,6 +96,7 @@ function columnDraftOf(row: MetadataColumnRow): ColumnDraft {
     currency: row.formatOptions?.currency ?? '',
     decimals: row.formatOptions?.decimals === undefined ? '' : String(row.formatOptions.decimals),
     compact: row.formatOptions?.compact ?? false,
+    readAs: row.readAs ? `${row.readAs.type}|${row.readAs.read}` : '',
     fkTable: row.fk?.table ?? '',
     fkKeyColumn: row.fk?.keyColumn ?? '',
     fkLabelColumn: row.fk?.labelColumn ?? '',
@@ -119,6 +132,7 @@ function columnPatch(column: string, draft: ColumnDraft): ColumnPatch {
     hidden: draft.hidden,
     semanticType: draft.semanticType === '' ? null : draft.semanticType,
     formatOptions: Object.keys(formatOptions).length > 0 ? formatOptions : null,
+    readAs: readAsOf(draft.readAs),
     fk:
       draft.fkTable !== '' && draft.fkKeyColumn !== ''
         ? {
@@ -159,6 +173,10 @@ export function TableMetadataEditor({ ulid, table }: { ulid: string; table: stri
       description: query.data.table.description ?? '',
       hidden: query.data.table.hidden,
       labelColumn: query.data.table.labelColumn ?? '',
+      internal: query.data.table.internal,
+      library: query.data.table.library,
+      kind: query.data.table.kind ?? '',
+      owner: query.data.table.owner,
     };
 
     setBaseline({ table: next, columns });
@@ -212,6 +230,10 @@ export function TableMetadataEditor({ ulid, table }: { ulid: string; table: stri
       description: tableDraft.description.trim() === '' ? null : tableDraft.description.trim(),
       hidden: tableDraft.hidden,
       labelColumn: tableDraft.labelColumn === '' ? null : tableDraft.labelColumn,
+      internal: tableDraft.internal,
+      library: tableDraft.library,
+      kind: tableDraft.kind === '' ? null : tableDraft.kind,
+      ownerUlid: tableDraft.owner?.ulid ?? null,
     };
 
     update.mutate(
@@ -275,6 +297,46 @@ export function TableMetadataEditor({ ulid, table }: { ulid: string; table: stri
             onChange={(event) => setTableDraft({ ...tableDraft, description: event.target.value })}
           />
         </label>
+
+        <label className="flex flex-col gap-1">
+          <span className="text-xs font-medium text-foreground">{t('table.kind')}</span>
+          <NativeSelect
+            value={tableDraft.kind}
+            aria-label={t('table.kind')}
+            onChange={(event) =>
+              setTableDraft({ ...tableDraft, kind: event.target.value as TableKind | '' })
+            }
+          >
+            <option value="">{t('table.kindNone')}</option>
+            {TABLE_KINDS.map((kind) => (
+              <option key={kind} value={kind}>
+                {t(`kinds.${kind}`)}
+              </option>
+            ))}
+          </NativeSelect>
+        </label>
+
+        <div className="flex flex-col items-start gap-1">
+          <span className="text-xs font-medium text-foreground">{t('table.owner')}</span>
+          <OwnerMenu
+            owner={tableDraft.owner}
+            onChange={(_, owner) => setTableDraft({ ...tableDraft, owner })}
+          />
+        </div>
+
+        {(['library', 'internal'] as const).map((name) => (
+          <label key={name} className="flex flex-wrap items-center gap-2 sm:col-span-2">
+            <Checkbox
+              checked={tableDraft[name]}
+              aria-label={t(`table.${name}`)}
+              onCheckedChange={(checked) =>
+                setTableDraft({ ...tableDraft, [name]: checked === true })
+              }
+            />
+            <span className="text-sm text-foreground">{t(`table.${name}`)}</span>
+            <span className="text-xs text-muted-foreground">{t(`table.${name}Hint`)}</span>
+          </label>
+        ))}
 
         <label className="flex items-center gap-2 sm:col-span-2">
           <Checkbox
@@ -454,7 +516,7 @@ export function TableMetadataEditor({ ulid, table }: { ulid: string; table: stri
                       <div className="flex items-center gap-1">
                         <NativeSelect
                           value={draft.semanticType}
-                          disabled={row.semanticTypeOptions.length === 0}
+                          disabled={row.semanticTypeOptions.length === 0 || draft.readAs !== ''}
                           aria-label={t('columns.semanticTypeFor', { column: row.name })}
                           className="h-8"
                           onChange={(event) => {
@@ -535,6 +597,31 @@ export function TableMetadataEditor({ ulid, table }: { ulid: string; table: stri
                               }
                             />
                           </label>
+
+                          {(row.type === 'string' || row.type === 'number') && (
+                            <label className="flex flex-col gap-1 sm:col-span-2">
+                              <span className="text-[11px] font-medium text-foreground">
+                                {t('columns.readAs')}
+                              </span>
+                              <NativeSelect
+                                value={draft.readAs}
+                                className="h-8"
+                                aria-label={t('columns.readAsFor', { column: row.name })}
+                                onChange={(event) =>
+                                  patch(row.name, {
+                                    readAs: event.target.value,
+                                    // What it means was chosen for the other type.
+                                    ...(event.target.value === ''
+                                      ? {}
+                                      : { semanticType: '', currency: '' }),
+                                  })
+                                }
+                              >
+                                <option value="">{t(`models:types.${row.type}`)}</option>
+                                <ReadingOptions native={row.type} />
+                              </NativeSelect>
+                            </label>
+                          )}
 
                           <label className="flex flex-col gap-1">
                             <span className="text-[11px] font-medium text-foreground">

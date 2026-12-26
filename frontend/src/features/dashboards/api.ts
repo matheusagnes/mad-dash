@@ -11,7 +11,10 @@ import {
   choicesFrom,
   type FilterValues,
 } from '@/shared/filters/filters';
+import type { Told } from '@/shared/notes/figures';
 import { validateBlock } from '@/shared/blocks/contract/validate';
+import type { TableBlock } from '@/shared/blocks/types';
+import type { LiveShown } from '@/shared/layout/LiveCard';
 import type {
   Dashboard,
   DashboardFilterDef,
@@ -23,9 +26,11 @@ import type {
   EmbedTokenCreated,
   EmbedTokenPayload,
   EmbedTokenSummary,
+  FigureSeries,
   LayoutSource,
   PublicLink,
   PublicLinkPayload,
+  Sheet,
   WidgetRenderMeta,
   WidgetRenderResult,
   WidgetSummary,
@@ -100,6 +105,7 @@ export const dashboardsApi = {
       collection?: string;
       favorite?: string;
       verified?: string;
+      form?: 'dashboard' | 'document';
       page?: number;
       perPage?: number;
     } = {},
@@ -125,8 +131,22 @@ export const dashboardsApi = {
   get: (ulid: string, mode?: 'draft') =>
     api.get<Dashboard>(`/api/v1/dashboards/${ulid}${query({ mode })}`),
 
-  create: (payload: { name: string; description?: string }) =>
-    api.post<Dashboard>('/api/v1/dashboards', payload),
+  create: (payload: {
+    name: string;
+    description?: string;
+    form?: 'document';
+    collectionUlid?: string;
+  }) => api.post<Dashboard>('/api/v1/dashboards', payload),
+
+  /** The numbers in the texts. */
+  figures: (ulid: string, mode: 'draft' | undefined, asked: Record<string, string>) =>
+    api.get<Told>(`/api/v1/dashboards/${ulid}/figures${query({ mode, ...asked })}`),
+
+  /** The numbers of a question that a text could tell. */
+  numbersOf: (widget: string, dash: string, asked: Record<string, string>) =>
+    api.get<FigureSeries[]>(
+      `/api/v1/widgets/${widget}/figures${query({ dash, mode: 'draft', ...asked })}`,
+    ),
 
   /** The options of a filter that are read from the data, for the values of the others. */
   choices: async (ulid: string, key: string, asked: Asked): Promise<Choices> =>
@@ -233,6 +253,13 @@ export const dashboardsApi = {
     api.get<EmbedTokenSummary[]>(`/api/v1/embed-tokens${query({ dash: dashUlid })}`),
 
   revokeEmbedToken: (jti: string) => api.delete<null>(`/api/v1/embed-tokens/${jti}`),
+
+  /** Of a sheet that somebody is writing. The server keeps nothing. */
+  calculateSheet: (sheet: Sheet) => api.post<TableBlock>('/api/v1/sheets/calculate', { sheet }),
+
+  /** Quotes or the weather. What to ask for is a query. */
+  live: (ask: string, locale: string) =>
+    api.get<LiveShown>(`/api/v1/live?${ask}&locale=${encodeURIComponent(locale)}`),
 
   /** A draft like this one, without its links, subscriptions and versions. */
   duplicate: (ulid: string, how: CopyPayload) =>

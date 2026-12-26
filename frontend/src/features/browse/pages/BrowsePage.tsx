@@ -44,6 +44,7 @@ function TableRow({
   onSelect: () => void;
 }) {
   const { t } = useTranslation('browse');
+  const { t: tMeta } = useTranslation('metadata');
 
   return (
     <li>
@@ -64,6 +65,11 @@ function TableRow({
           <span className={`truncate text-sm ${row.displayName ? '' : 'font-mono'}`}>
             {row.displayName ?? row.name}
           </span>
+          {row.kind && (
+            <Badge variant="outline" className="shrink-0">
+              {tMeta(`kinds.${row.kind}`)}
+            </Badge>
+          )}
           {row.type === 'view' && (
             <Badge variant="outline" className="shrink-0">
               {t('table.view')}

@@ -3,6 +3,8 @@
 package api
 
 import (
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"net/http"
 
@@ -67,6 +69,14 @@ type Body struct {
 	Code    string `json:"code"`
 	Message string `json:"message"`
 	Details any    `json:"details,omitzero"`
+}
+
+// MarshalJSONTo always writes the details in the same order, so that two errors that say the same
+// are the same text.
+func (b Body) MarshalJSONTo(to *jsontext.Encoder) error {
+	type plain Body
+
+	return json.MarshalEncode(to, plain(b), json.Deterministic(true))
 }
 
 // Envelope is Render for who is not reading an answer of HTTP.

@@ -35,8 +35,9 @@ The same goes for the PDF that somebody takes from an embed.
 mode from a theme that is only dark, makes it darker for a text when it could not be read, and
 leaves the colors of the page and of the cards behind. The font of the brand has one weight, so there
 is no bold, and a letter that it does not have comes in Inter. A font that cannot be used leaves the
-file in Inter, and a warning in the log. The pictures of the dashboard are in the PDF as large as on the
-screen, with their texts for who cannot see them.
+file in Manrope, the font of the product, and a warning in the log. So does a brand without a font. The
+pictures of the dashboard are in the PDF as large as on the screen, with their texts for who cannot see
+them.
 
 A [customer](customers.md) has a logo and a color of its own, which go over these on what is of it.
 

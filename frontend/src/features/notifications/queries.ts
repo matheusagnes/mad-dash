@@ -5,7 +5,7 @@
 // server recomputes derived fields (`nextRunAt`, `lastValue`) on write, so
 // optimistic cache patching would show stale derivations.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { alertsApi, channelsApi, subscriptionsApi } from './api';
+import { alertsApi, channelsApi, noticesApi, subscriptionsApi } from './api';
 import type { AlertCondition, ChannelPayload, AlertPayload, SubscriptionPayload } from './types';
 
 export const subscriptionKeys = {
@@ -19,9 +19,35 @@ export const alertKeys = {
   metrics: (widgetUlid: string) => ['alert-metrics', widgetUlid] as const,
 };
 
+export const noticeKeys = {
+  of: (dashboard: string) => ['notices', dashboard] as const,
+  metrics: (dashboard: string, widget: string) => ['notices', dashboard, 'card', widget] as const,
+};
+
 export const channelKeys = {
   all: ['notification-channels'] as const,
 };
+
+// ---- what a reader asked for themselves -----------------------------------
+
+export const useNotices = (dashboard: string) =>
+  useQuery({ queryKey: noticeKeys.of(dashboard), queryFn: () => noticesApi.of(dashboard) });
+
+export const useNoticeMetrics = (dashboard: string, widget: string) =>
+  useQuery({
+    queryKey: noticeKeys.metrics(dashboard, widget),
+    queryFn: () => noticesApi.metrics(dashboard, widget),
+    enabled: widget !== '',
+  });
+
+export function useNoticeChange<T>(dashboard: string, change: (value: T) => Promise<unknown>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: change,
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: noticeKeys.of(dashboard), exact: true }),
+  });
+}
 
 export function useRecipientGroups() {
   return useQuery({ queryKey: ['recipient-groups'], queryFn: channelsApi.groups });
@@ -160,6 +186,18 @@ export function useChannels(enabled = true) {
     queryFn: () => channelsApi.list(),
     enabled,
   });
+}
+
+export function useWhatsApp(ulid: string, enabled = true) {
+  return useQuery({
+    queryKey: [...channelKeys.all, ulid, 'whatsapp'],
+    queryFn: () => channelsApi.whatsapp(ulid),
+    enabled,
+  });
+}
+
+export function useWhatsAppTemplates() {
+  return useMutation({ mutationFn: channelsApi.whatsappTemplates });
 }
 
 export function useCreateChannel() {
