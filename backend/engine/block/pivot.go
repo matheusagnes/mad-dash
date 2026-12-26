@@ -75,8 +75,18 @@ func NewPivot(plan *pivot.Plan, rows [][]any, asked [][][]any, title string, emi
 	byRow, byColumn, all := f.totals(down, everywhere), f.totals(everywhere, across), f.totals(everywhere, everywhere)
 	for i, row := range rows {
 		r, c := places[i][0], places[i][1]
+		var calculated []any
+		if len(plan.Asked) > 0 {
+			calculated = f.given[[2]int{plan.Rows, plan.Columns}][pathOf(row[:plan.Rows+plan.Columns])]
+		}
 		for m, measure := range plan.Measures {
-			if n, ok := number(row[measure.Value]); ok {
+			var value any
+			if measure.Value >= 0 {
+				value = row[measure.Value]
+			} else if m < len(calculated) {
+				value = calculated[m]
+			}
+			if n, ok := number(value); ok {
 				block.Cells[r][c*f.measures+m] = Cell(n)
 			}
 		}
@@ -246,7 +256,7 @@ func empty(size int) []Cell {
 type folder struct {
 	plan     *pivot.Plan
 	measures int
-	given    given // nil when every total is made from the cells
+	given    given // what is not made from the cells
 }
 
 // given are the answers of the database by how many fields they are grouped by, down the
@@ -257,12 +267,16 @@ type given map[[2]int]map[[5]any][]any
 func byPath(rows [][]any, fields int) map[[5]any][]any {
 	groups := make(map[[5]any][]any, len(rows))
 	for _, row := range rows {
-		var key [5]any
-		copy(key[:], comparables(row[:fields]))
-		groups[key] = row[fields:]
+		groups[pathOf(row[:fields])] = row[fields:]
 	}
 
 	return groups
+}
+
+func pathOf(values []any) (key [5]any) {
+	copy(key[:], comparables(values))
+
+	return key
 }
 
 // totals has one total of each measure for each group down the table and across it.
@@ -282,9 +296,6 @@ func (f folder) totals(down, across *axis) *totals {
 }
 
 func (t *totals) add(r, c int, row []any) {
-	if t.given != nil {
-		return
-	}
 	group := r*len(t.across.headers) + c
 	for m, measure := range t.plan.Measures {
 		if !measure.Folds {

@@ -73,6 +73,8 @@ function optionsFor(f: BlockFormat | undefined, value: number): Intl.NumberForma
     options.maximumFractionDigits = Number.isInteger(value) ? 0 : 2;
   }
 
+  if (f?.signed) options.signDisplay = 'exceptZero';
+
   if (f?.compact) {
     options.notation = 'compact';
     options.compactDisplay = 'short';
@@ -95,6 +97,7 @@ function keyFor(f: BlockFormat | undefined, value: number): string {
     f.currency ?? '',
     f.decimals ?? '',
     f.compact ? 'c' : '',
+    f.signed ? '±' : '',
     // The integer-ness discriminator has to mirror `optionsFor` EXACTLY: it
     // is only absent when something else already pinned the fraction digits
     // (an explicit `decimals`, compact notation, a percent, or a currency
@@ -126,7 +129,8 @@ export function formatNumber(value: number, f?: BlockFormat): string {
   if (!Number.isFinite(value)) return '';
   // url/email are link intents, not number formats — a numeric cell under one
   // still needs to read as a number.
-  const numeric = f && (f.kind === 'currency' || f.kind === 'percent' || f.kind === 'number') ? f : undefined;
+  const numeric =
+    f && (f.kind === 'currency' || f.kind === 'percent' || f.kind === 'number') ? f : undefined;
   return formatter(keyFor(numeric, value), optionsFor(numeric, value)).format(value);
 }
 
@@ -136,7 +140,8 @@ export function formatNumber(value: number, f?: BlockFormat): string {
  */
 export function formatCompact(value: number, f?: BlockFormat): string {
   if (!Number.isFinite(value)) return '';
-  const numeric = f && (f.kind === 'currency' || f.kind === 'percent' || f.kind === 'number') ? f : undefined;
+  const numeric =
+    f && (f.kind === 'currency' || f.kind === 'percent' || f.kind === 'number') ? f : undefined;
   // A percent is already a small number; compacting it would read as "43%"
   // → "43%" anyway, so only magnitudes get the treatment.
   const compact: BlockFormat | undefined =
@@ -164,4 +169,31 @@ export function safeLinkHref(value: unknown, kind: 'url' | 'email'): string | nu
   }
 
   return /^https?:\/\/[^\s]+$/i.test(raw) ? raw : null;
+}
+
+/**
+ * The server sends `value` as a CANONICAL, locale-free string (engine/block
+ * never locale-formats). When the item carries a descriptor and the value is
+ * a plain number, re-render it in the viewer's locale; anything else — an
+ * already-formatted string, a non-numeric value — passes through untouched.
+ *
+ * The pass-through is deliberate and stays: a KPI reading `2026` is a year and
+ * a KPI reading `4587` is an order number, and localizing every numeric string
+ * would print `2.026` and `4.587`. Deciding whether a value is a MEASURE needs
+ * the column's name and the shape of the whole column, neither of which
+ * survives into a single KPI item — so the server decides and says so with a
+ * descriptor (model widgets inherit it from the dataset field's semanticType,
+ * SQL widgets get it inferred by App\Services\Widgets\SqlColumnFormats). No
+ * descriptor means "nothing here proves this is a measure", and the honest
+ * rendering of that is the raw value.
+ *
+ * An EMPTY value is not a missing item: engine/block emits '' for a null
+ * metric precisely so the box survives and can show a placeholder instead of
+ * vanishing from the grid.
+ */
+export function canonicalValue(k: { value: string; format?: BlockFormat }): string | null {
+  if (k.value.trim() === '') return null;
+  if (!k.format) return k.value;
+  const n = Number(k.value);
+  return Number.isFinite(n) ? formatNumber(n, k.format) : k.value;
 }

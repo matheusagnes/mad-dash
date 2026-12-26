@@ -31,6 +31,7 @@ import {
   type PivotDraft,
   type PivotZoneId,
 } from './lib/pivot-spec';
+import type { Calculation } from './lib/calculations';
 import { specHash } from './lib/spec-hash';
 import { deriveMap, mappingFromSpec } from './lib/spec-map';
 import { vizMeta } from './viz-registry';
@@ -175,6 +176,7 @@ export interface BuilderState {
     coalesce?: string,
   ) => void;
   setModelOrderBy: (orderBy: ModelOrderBy[]) => void;
+  setModelCalculations: (calculations: Calculation[]) => void;
 
   // ---- pivot kind ----
   setPivotDataset: (ulid: string | null) => void;
@@ -192,6 +194,7 @@ export interface BuilderState {
   /** Moves an entry across zones in ONE undo step (axis↔axis keeps the
    *  bucket; axis↔values converts field ref ↔ metric ref). */
   movePivotEntry: (from: PivotZoneId, to: PivotZoneId, id: string) => void;
+  setPivotCalculations: (calculations: Calculation[]) => void;
   setPivotOption: (option: keyof PivotOptions, value: boolean) => void;
   addPivotFilter: (field: string, fieldType: FieldType) => void;
   removePivotFilter: (id: string) => void;
@@ -215,6 +218,16 @@ const emptyDraft = (): BuilderDraft => ({
   limit: null,
   typeLocked: false,
 });
+
+/** Without the orders by something that is no longer in the question. */
+const pruned = (model: ModelDraft): ModelDraft => {
+  const declared = new Set([
+    ...model.dimensions.map((d) => d.field),
+    ...model.metrics.map((m) => m.ref),
+    ...model.calculations.map((c) => c.name),
+  ]);
+  return { ...model, orderBy: model.orderBy.filter((o) => declared.has(o.ref)) };
+};
 
 /** The canonical spec derived from a draft (backend WidgetSpec shape). */
 export function draftSpec(draft: BuilderDraft, kind?: 'sql'): SqlWidgetSpec;
@@ -479,17 +492,7 @@ export const useBuilderStore = create<BuilderState>()((set, get) => ({
       const removed = draft.model.dimensions.find((d) => d.id === id);
       if (!removed) return {};
       const dimensions = draft.model.dimensions.filter((d) => d.id !== id);
-      const stillDeclared = new Set([
-        ...dimensions.map((d) => d.field),
-        ...draft.model.metrics.map((m) => m.ref),
-      ]);
-      return {
-        model: {
-          ...draft.model,
-          dimensions,
-          orderBy: draft.model.orderBy.filter((o) => stillDeclared.has(o.ref)),
-        },
-      };
+      return { model: pruned({ ...draft.model, dimensions }) };
     }),
 
   updateDimension: (id, patch, coalesce) =>
@@ -528,17 +531,8 @@ export const useBuilderStore = create<BuilderState>()((set, get) => ({
       const removed = draft.model.metrics.find((m) => m.id === id);
       if (!removed) return {};
       const metrics = draft.model.metrics.filter((m) => m.id !== id);
-      const stillDeclared = new Set([
-        ...draft.model.dimensions.map((d) => d.field),
-        ...metrics.map((m) => m.ref),
-      ]);
-      return {
-        model: {
-          ...draft.model,
-          metrics,
-          orderBy: draft.model.orderBy.filter((o) => stillDeclared.has(o.ref)),
-        },
-      };
+      const calculations = draft.model.calculations.filter((c) => c.metric !== removed.ref);
+      return { model: pruned({ ...draft.model, metrics, calculations }) };
     }),
 
   reorderModelMetrics: (from, to) =>
@@ -588,6 +582,11 @@ export const useBuilderStore = create<BuilderState>()((set, get) => ({
 
   setModelOrderBy: (orderBy) => get().commit((draft) => ({ model: { ...draft.model, orderBy } })),
 
+  setModelCalculations: (calculations) =>
+    get().commit((draft) => ({
+      model: pruned({ ...draft.model, calculations }),
+    })),
+
   // ---- pivot kind ----
 
   /** A different dataset invalidates every ref (zones + filters). */
@@ -634,8 +633,15 @@ export const useBuilderStore = create<BuilderState>()((set, get) => ({
 
   removePivotValue: (id) =>
     get().commit((draft) => {
-      if (!draft.pivot.values.some((v) => v.id === id)) return {};
-      return { pivot: { ...draft.pivot, values: draft.pivot.values.filter((v) => v.id !== id) } };
+      const removed = draft.pivot.values.find((v) => v.id === id);
+      if (!removed) return {};
+      return {
+        pivot: {
+          ...draft.pivot,
+          values: draft.pivot.values.filter((v) => v.id !== id),
+          calculations: draft.pivot.calculations.filter((c) => c.metric !== removed.metric),
+        },
+      };
     }),
 
   reorderPivotZone: (zone, from, to) =>
@@ -690,6 +696,9 @@ export const useBuilderStore = create<BuilderState>()((set, get) => ({
       const next = without(pivot);
       return { pivot: { ...next, [to]: [...next[to], entry] } };
     }),
+
+  setPivotCalculations: (calculations) =>
+    get().commit((draft) => ({ pivot: { ...draft.pivot, calculations } })),
 
   setPivotOption: (option, value) =>
     get().commit((draft) => ({

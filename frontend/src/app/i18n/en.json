@@ -725,7 +725,8 @@
       "sortDir": "Direction",
       "desc": "Highest first",
       "asc": "Lowest first",
-      "limitRows": "How many rows (max {{cap}})"
+      "limitRows": "How many rows (max {{cap}})",
+      "addCalculation": "Calculate"
     },
     "trail": {
       "label": "Question steps",
@@ -2553,10 +2554,17 @@
       "editTitle": "Edit calculated field",
       "description": "Combine model fields with a safe expression.",
       "expressionPlaceholder": "price * quantity",
-      "expressionHint": "Reference model fields by name. Functions: coalesce, round, concat, case/when…",
+      "expressionHint": "Reference the fields of the model by name.",
       "issueAt": "line {{line}}, column {{col}} —",
       "submitCreate": "Add field",
-      "submitSave": "Save field"
+      "submitSave": "Save field",
+      "functions": {
+        "title": "Available functions",
+        "dates": "Dates",
+        "texts": "Texts",
+        "numbers": "Numbers",
+        "empty": "Empty values, conditions and conversion"
+      }
     },
     "metricsTab": {
       "empty": "No metrics yet. Named metrics are reusable aggregations.",
@@ -2588,7 +2596,11 @@
         "count": "Count",
         "min": "Minimum",
         "max": "Maximum",
-        "countDistinct": "Count distinct"
+        "countDistinct": "Count distinct",
+        "median": "Median",
+        "percentile": "Percentile",
+        "stddev": "Standard deviation",
+        "variance": "Variance"
       },
       "ops": {
         "eq": "=",
@@ -2648,7 +2660,9 @@
       "circular": "The metric leads back to itself: {{path}}.",
       "unknownMetric": "There is no metric called “{{name}}”.",
       "didYouMean": "Did you mean “{{name}}”?",
-      "expressionWrong": "Line {{line}}, position {{col}}: {{message}}"
+      "expressionWrong": "Line {{line}}, position {{col}}: {{message}}",
+      "percentile": "Percentile",
+      "percentileHelp": "{{value}}% of the values are up to this one."
     },
     "previewTab": {
       "saveFirst": "Save the model to run a preview.",
@@ -2711,7 +2725,8 @@
       "currencyNeedsCurrencyType": "The currency can only be set when the semantic type is currency",
       "keyRequired": "Pick at least one column for the key",
       "keyTooWide": "A key may have at most 8 columns",
-      "keyDuplicate": "A key must not repeat columns"
+      "keyDuplicate": "A key must not repeat columns",
+      "percentile": "Enter a number between 0 and 100."
     },
     "modeChooser": {
       "title": "How do you want to build the model?",
@@ -2821,6 +2836,100 @@
       "emptyModel": {
         "dimension": "Drag fields here to group by them.",
         "metric": "Drag metrics or numeric fields here."
+      }
+    },
+    "calculations": {
+      "title": "Calculations",
+      "addOne": "Add calculation",
+      "empty": "Compare with before, accumulate, see the share or the position.",
+      "needsMetric": "Choose a metric to calculate from.",
+      "metric": "Metric",
+      "kind": "What to calculate",
+      "kinds": {
+        "previous": "Value before",
+        "change": "How much it changed",
+        "change_percent": "How much it changed, in %",
+        "running_total": "Accumulated",
+        "moving_average": "Moving average",
+        "share": "Share of the total",
+        "rank": "Position in the ranking"
+      },
+      "compareWith": "Compare with",
+      "beforeOptions": {
+        "period": "The previous period",
+        "month": "The same period of the previous month",
+        "quarter": "The same period of the previous quarter",
+        "year": "The same period of the previous year",
+        "many": "Another time ago…"
+      },
+      "howMany": "How many",
+      "unit": "Unit",
+      "date": "Date that defines the period",
+      "dateFiltered": "The one that is filtered",
+      "numberHint": "The period is the one of the date filter of the widget or dashboard. Without that filter there is nothing to compare with.",
+      "restart": "Go back to zero",
+      "restartOptions": {
+        "never": "Never",
+        "week": "Every week",
+        "month": "Every month",
+        "quarter": "Every quarter",
+        "year": "Every year"
+      },
+      "periods": "How many periods are in the average",
+      "periodsHint": "The current period and the ones before it.",
+      "shareOf": "Share of",
+      "rankAmong": "Position among",
+      "wholes": {
+        "all": "All",
+        "row": "Each row",
+        "column": "Each column",
+        "group": "Each {{group}}"
+      },
+      "first": "Which one is first",
+      "firstOptions": {
+        "highest": "The highest value",
+        "lowest": "The lowest value"
+      },
+      "label": "Name",
+      "add": "Add calculation",
+      "save": "Save",
+      "problems": {
+        "metric": "The metric of this calculation is no longer in the question.",
+        "needsDate": "Group by a date to calculate over time.",
+        "notAdditive": "This only works with metrics that add up, like sums and counts.",
+        "within": "The group of this calculation is no longer in the question.",
+        "unit": "The date groups are longer than the time of this calculation."
+      },
+      "before": {
+        "period": "previous period",
+        "day": "previous day",
+        "week": "previous week",
+        "month": "previous month",
+        "quarter": "previous quarter",
+        "year": "previous year",
+        "many": "{{count}} {{unit}} before"
+      },
+      "units": {
+        "day_one": "day",
+        "day_other": "days",
+        "week_one": "week",
+        "week_other": "weeks",
+        "month_one": "month",
+        "month_other": "months",
+        "quarter_one": "quarter",
+        "quarter_other": "quarters",
+        "year_one": "year",
+        "year_other": "years"
+      },
+      "names": {
+        "previous": "{{before}}",
+        "change": "difference to {{before}}",
+        "change_percent": "% over {{before}}",
+        "running_total": "accumulated",
+        "running_total_in": "accumulated by {{unit}}",
+        "moving_average": "average of {{count}} periods",
+        "share": "% of total",
+        "rank": "position"
       }
     },
     "mapper": {
@@ -3092,6 +3201,10 @@
         "min": "Minimum",
         "max": "Maximum",
         "countDistinct": "Distinct count",
+        "median": "Median",
+        "percentile": "Percentile",
+        "stddev": "Standard deviation",
+        "variance": "Variance",
         "calculated": "Calculation"
       }
     },
@@ -3208,7 +3321,11 @@
     "freshness": {
       "calculated": "Result calculated at {{at}}",
       "stored": "Stored data from {{at}}",
-      "cached": "Cached result"
+      "cached": "Cached result",
+      "warnings": {
+        "comparison_without_period": "Without a date filter, the comparison with the previous period is empty.",
+        "totals_unavailable": "With a filter on a metric, some totals are empty."
+      }
     },
     "goal": {
       "title": "Period goal",
@@ -3765,7 +3882,9 @@
       "use_organization": "Your company decides how you sign in. Use its button."
     },
     "semantic": {
-      "fanout_key_missing": "Set the table key so sums do not duplicate across to-many joins."
+      "fanout_key_missing": "Set the table key so sums do not duplicate across to-many joins.",
+      "invalid_calculation": "This calculation cannot be made with this question. Check the metric, the date and the groups.",
+      "too_many_groups": "There are too many groups to calculate over. Add a filter or group by something larger."
     },
     "rollup": {
       "invalid": "This pre-aggregation cannot be built as described."

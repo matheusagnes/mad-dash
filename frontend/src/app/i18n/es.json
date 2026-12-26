@@ -725,7 +725,8 @@
       "sortDir": "Dirección",
       "desc": "Mayor primero",
       "asc": "Menor primero",
-      "limitRows": "Cuántas filas (máx. {{cap}})"
+      "limitRows": "Cuántas filas (máx. {{cap}})",
+      "addCalculation": "Calcular"
     },
     "trail": {
       "label": "Pasos de la pregunta",
@@ -2553,10 +2554,17 @@
       "editTitle": "Editar campo calculado",
       "description": "Combina campos del modelo con una expresión segura.",
       "expressionPlaceholder": "price * quantity",
-      "expressionHint": "Haz referencia a los campos del modelo por su nombre. Funciones: coalesce, round, concat, case/when…",
+      "expressionHint": "Haz referencia a los campos del modelo por su nombre.",
       "issueAt": "línea {{line}}, columna {{col}} —",
       "submitCreate": "Agregar campo",
-      "submitSave": "Guardar campo"
+      "submitSave": "Guardar campo",
+      "functions": {
+        "title": "Funciones disponibles",
+        "dates": "Fechas",
+        "texts": "Textos",
+        "numbers": "Números",
+        "empty": "Vacíos, condiciones y conversión"
+      }
     },
     "metricsTab": {
       "empty": "Aún no hay métricas. Las métricas con nombre son agregaciones reutilizables.",
@@ -2588,7 +2596,11 @@
         "count": "Conteo",
         "min": "Mínimo",
         "max": "Máximo",
-        "countDistinct": "Conteo distinto"
+        "countDistinct": "Conteo distinto",
+        "median": "Mediana",
+        "percentile": "Percentil",
+        "stddev": "Desviación estándar",
+        "variance": "Varianza"
       },
       "ops": {
         "eq": "=",
@@ -2648,7 +2660,9 @@
       "circular": "La métrica vuelve a ella misma: {{path}}.",
       "unknownMetric": "No existe una métrica llamada “{{name}}”.",
       "didYouMean": "¿Quisiste decir “{{name}}”?",
-      "expressionWrong": "Línea {{line}}, posición {{col}}: {{message}}"
+      "expressionWrong": "Línea {{line}}, posición {{col}}: {{message}}",
+      "percentile": "Percentil",
+      "percentileHelp": "El {{value}}% de los valores llega hasta este."
     },
     "previewTab": {
       "saveFirst": "Guarda el modelo para ejecutar la vista previa.",
@@ -2711,7 +2725,8 @@
       "currencyNeedsCurrencyType": "La moneda solo se puede definir cuando el tipo semántico es moneda",
       "keyRequired": "Elige al menos una columna para la clave",
       "keyTooWide": "La clave puede tener 8 columnas como máximo",
-      "keyDuplicate": "La clave no puede repetir columnas"
+      "keyDuplicate": "La clave no puede repetir columnas",
+      "percentile": "Indica un número entre 0 y 100."
     },
     "modeChooser": {
       "title": "¿Cómo quieres construir el modelo?",
@@ -2821,6 +2836,100 @@
       "emptyModel": {
         "dimension": "Arrastra campos para agrupar por ellos.",
         "metric": "Arrastra métricas o campos numéricos."
+      }
+    },
+    "calculations": {
+      "title": "Cálculos",
+      "addOne": "Añadir cálculo",
+      "empty": "Compara con antes, acumula, mira la participación o la posición.",
+      "needsMetric": "Elige una métrica para calcular a partir de ella.",
+      "metric": "Métrica",
+      "kind": "Qué calcular",
+      "kinds": {
+        "previous": "Valor de antes",
+        "change": "Cuánto cambió",
+        "change_percent": "Cuánto cambió, en %",
+        "running_total": "Acumulado",
+        "moving_average": "Media móvil",
+        "share": "Participación en el total",
+        "rank": "Posición en el ranking"
+      },
+      "compareWith": "Comparar con",
+      "beforeOptions": {
+        "period": "El período anterior",
+        "month": "El mismo período del mes anterior",
+        "quarter": "El mismo período del trimestre anterior",
+        "year": "El mismo período del año anterior",
+        "many": "Otro tiempo atrás…"
+      },
+      "howMany": "Cuántos",
+      "unit": "Unidad",
+      "date": "Qué fecha define el período",
+      "dateFiltered": "La que esté filtrada",
+      "numberHint": "El período es el del filtro de fecha del widget o del dashboard. Sin ese filtro no hay con qué comparar.",
+      "restart": "Volver a cero",
+      "restartOptions": {
+        "never": "Nunca",
+        "week": "Cada semana",
+        "month": "Cada mes",
+        "quarter": "Cada trimestre",
+        "year": "Cada año"
+      },
+      "periods": "Cuántos períodos entran en la media",
+      "periodsHint": "El período actual y los anteriores.",
+      "shareOf": "Participación en",
+      "rankAmong": "Posición entre",
+      "wholes": {
+        "all": "Todos",
+        "row": "Cada fila",
+        "column": "Cada columna",
+        "group": "Cada {{group}}"
+      },
+      "first": "Quién queda primero",
+      "firstOptions": {
+        "highest": "El valor más alto",
+        "lowest": "El valor más bajo"
+      },
+      "label": "Nombre",
+      "add": "Añadir cálculo",
+      "save": "Guardar",
+      "problems": {
+        "metric": "La métrica de este cálculo ya no está en la pregunta.",
+        "needsDate": "Agrupa por una fecha para calcular a lo largo del tiempo.",
+        "notAdditive": "Solo funciona con métricas que se suman, como sumas y conteos.",
+        "within": "El grupo de este cálculo ya no está en la pregunta.",
+        "unit": "Los grupos de fecha son más largos que el tiempo de este cálculo."
+      },
+      "before": {
+        "period": "período anterior",
+        "day": "día anterior",
+        "week": "semana anterior",
+        "month": "mes anterior",
+        "quarter": "trimestre anterior",
+        "year": "año anterior",
+        "many": "{{count}} {{unit}} antes"
+      },
+      "units": {
+        "day_one": "día",
+        "day_other": "días",
+        "week_one": "semana",
+        "week_other": "semanas",
+        "month_one": "mes",
+        "month_other": "meses",
+        "quarter_one": "trimestre",
+        "quarter_other": "trimestres",
+        "year_one": "año",
+        "year_other": "años"
+      },
+      "names": {
+        "previous": "{{before}}",
+        "change": "diferencia con {{before}}",
+        "change_percent": "% sobre {{before}}",
+        "running_total": "acumulado",
+        "running_total_in": "acumulado por {{unit}}",
+        "moving_average": "media de {{count}} períodos",
+        "share": "% del total",
+        "rank": "posición"
       }
     },
     "mapper": {
@@ -3092,6 +3201,10 @@
         "min": "Mínimo",
         "max": "Máximo",
         "countDistinct": "Conteo distinto",
+        "median": "Mediana",
+        "percentile": "Percentil",
+        "stddev": "Desviación estándar",
+        "variance": "Varianza",
         "calculated": "Cálculo"
       }
     },
@@ -3208,7 +3321,11 @@
     "freshness": {
       "calculated": "Resultado calculado el {{at}}",
       "stored": "Copia de datos del {{at}}",
-      "cached": "Resultado en caché"
+      "cached": "Resultado en caché",
+      "warnings": {
+        "comparison_without_period": "Sin filtro de fecha, la comparación con el período anterior queda vacía.",
+        "totals_unavailable": "Con un filtro sobre una métrica, algunos totales quedan vacíos."
+      }
     },
     "goal": {
       "title": "Meta por período",
@@ -3765,7 +3882,9 @@
       "use_organization": "Tu empresa decide cómo entras. Usa su botón."
     },
     "semantic": {
-      "fanout_key_missing": "Define la clave de la tabla para sumar sin duplicar en joins de varias filas."
+      "fanout_key_missing": "Define la clave de la tabla para sumar sin duplicar en joins de varias filas.",
+      "invalid_calculation": "Este cálculo no se puede hacer con esta pregunta. Revisa la métrica, la fecha y los grupos.",
+      "too_many_groups": "Hay demasiados grupos para calcular. Añade un filtro o agrupa por algo más grande."
     },
     "rollup": {
       "invalid": "Esta preagregación no se puede construir como está descrita."

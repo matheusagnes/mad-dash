@@ -7,6 +7,8 @@ import { useBuilderStore, type PivotZoneId } from '../../builder-store';
 import { pivotZoneAccepts, type WellAccept } from '../../lib/field-compat';
 import type { PivotZonesState } from '../../lib/field-compat';
 import type { CatalogItem } from '../../lib/model-fields';
+import { calculationContext } from '../../lib/calculations';
+import { CalculationsSection } from '../calculations/CalculationsSection';
 import { PivotZone } from './PivotZone';
 
 const ZONES: PivotZoneId[] = ['rows', 'cols', 'values'];
@@ -27,6 +29,7 @@ export function PivotZones({
   onAdd: (item: CatalogItem, zone: PivotZoneId) => void;
 }) {
   const pivot = useBuilderStore((s) => s.draft.pivot);
+  const setCalculations = useBuilderStore((s) => s.setPivotCalculations);
 
   // Accept verdicts against the state MINUS the entry being moved (if any).
   const state: PivotZonesState =
@@ -54,6 +57,16 @@ export function PivotZones({
           />
         ))}
       </div>
+      <CalculationsSection
+        calculations={pivot.calculations}
+        context={calculationContext(
+          catalog,
+          pivot.values.map((v) => v.metric),
+          [...pivot.rows, ...pivot.cols],
+          { rows: pivot.rows.map((r) => r.field), cols: pivot.cols.map((c) => c.field) },
+        )}
+        onChange={setCalculations}
+      />
     </div>
   );
 }

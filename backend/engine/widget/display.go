@@ -185,7 +185,9 @@ type Map struct {
 	RightCol  string   `json:"rightCol,omitzero"`
 	Series    []Series `json:"series,omitzero"`
 	Items     []KPI    `json:"items,omitzero"`
-	Columns   []Column `json:"columns,omitzero"`
+	// Comparisons of a trend. The ones of kpis are in each number.
+	Comparisons []Comparison `json:"comparisons,omitzero"`
+	Columns     []Column     `json:"columns,omitzero"`
 }
 
 type Series struct {
@@ -211,6 +213,15 @@ type KPI struct {
 	Tone     Tone   `json:"tone,omitzero"`
 	Info     string `json:"info,omitzero"`
 	Color    string `json:"color,omitzero"`
+	// Invert: going down is good.
+	Invert      bool         `json:"invert,omitzero"`
+	Comparisons []Comparison `json:"comparisons,omitzero"`
+}
+
+// Comparison is a column to show under a number: how much it was, or how much it changed.
+type Comparison struct {
+	Col   string `json:"col"`
+	Label string `json:"label,omitzero"` // empty for the name of the column
 }
 
 // Column of a table.

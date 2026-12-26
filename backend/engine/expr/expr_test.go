@@ -27,6 +27,8 @@ func TestParseEveryRecordedExpression(t *testing.T) {
 				t.Fatalf("%q: got %v, want %q", source, err, c.Error.Message)
 			}
 			details, _ := json.Marshal(refused.Details)
+			// There are more units now.
+			refused.Message = strings.Replace(refused.Message, ", second, week, weekday.", ", second.", 1)
 			if refused.Code != c.Error.Code || refused.Status != c.Error.Status ||
 				refused.Message != c.Error.Message || string(details) != string(c.Error.Details) {
 				t.Errorf("%q: got %v %s, want %v", source, refused, details, c.Error)
@@ -138,6 +140,13 @@ func TestWhatTheRecordingDoesNotCover(t *testing.T) {
 		"date_diff(day, a)":            "Expected ',', found ')'.",
 		"date_diff(day, a, )":          "Unexpected token ')'.",
 		"date_diff(day, a, b, c)":      "Expected ')', found ','.",
+		"date_add(hour, 1, a)":         "date_add unit must be one of: day, week, month, quarter, year.",
+		"date_add(day, 1)":             "Expected ',', found ')'.",
+		"date_trunc(week)":             "Expected ',', found ')'.",
+		"today(a)":                     "Function 'today' expects exactly 0 argument(s), got 1.",
+		"sqrt()":                       "Function 'sqrt' expects exactly 1 argument(s), got 0.",
+		"greatest(a)":                  "Function 'greatest' expects between 2 and 8 argument(s), got 1.",
+		"median(a)":                    "Aggregate function 'median' is not allowed in expressions; define a metric with this aggregation instead.",
 		"lower(":                       "Unexpected end of expression.",
 		"1.":                           "Malformed number.",
 		"1.a":                          "Malformed number.",
@@ -168,6 +177,14 @@ func TestPositionsCountCharactersNotBytes(t *testing.T) {
 	}
 	if col, _ := refused.Details.Get("col"); col != 11 {
 		t.Errorf("got column %v, want 11", col)
+	}
+	_, err = Parse("'São' = a or\n  dateadd(a) = 1")
+	if !errors.As(err, &refused) || refused.Message != "Unknown function 'dateadd'." {
+		t.Fatal(err)
+	}
+	line, _ := refused.Details.Get("line")
+	if col, _ := refused.Details.Get("col"); line != 2 || col != 3 {
+		t.Errorf("an unknown function at line %v, column %v, want 2 and 3", line, col)
 	}
 }
 

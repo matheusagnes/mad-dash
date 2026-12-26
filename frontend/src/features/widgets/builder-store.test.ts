@@ -179,6 +179,7 @@ describe('model kind: mutations + undo', () => {
     expect(store().draft.model).toEqual({
       datasetUlid: 'dst_1',
       dimensions: [],
+      calculations: [],
       metrics: [],
       filters: [],
       orderBy: [],
@@ -268,6 +269,7 @@ describe('model kind: mutations + undo', () => {
     expect(store().draft.model).toEqual({
       datasetUlid: 'dst_2',
       dimensions: [],
+      calculations: [],
       metrics: [],
       filters: [],
       orderBy: [],

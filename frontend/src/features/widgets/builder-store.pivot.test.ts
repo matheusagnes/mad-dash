@@ -157,6 +157,7 @@ describe('options + filters', () => {
     state().setPivotDataset('OTHER');
     expect(pivot()).toEqual({
       datasetUlid: 'OTHER',
+      calculations: [],
       rows: [],
       cols: [],
       values: [],

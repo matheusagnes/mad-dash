@@ -19,6 +19,7 @@ import type {
   ScatterBlock,
   LineBlock,
 } from '../types';
+import { gaps } from '../gaps';
 import { markerLabel, overflowLabel, type EventMarker } from '../annotations';
 import { baseOption, fmtBR, resolveColor, resolveTheme, type ResolvedTheme } from './theme';
 
@@ -242,7 +243,7 @@ export function blockToOption(
           name: s.name,
           type: 'bar',
           stack: block.stacked ? 'total' : undefined,
-          data: s.values,
+          data: gaps(s.values, s.missing),
           barMaxWidth: 34,
           itemStyle: { color: col(s.color, s.name), borderRadius: block.stacked ? 0 : 3 },
         }))),
@@ -265,7 +266,7 @@ export function blockToOption(
           return {
             name: s.name,
             type: 'line',
-            data: s.points,
+            data: gaps(s.points, s.missing),
             smooth: 0.25,
             symbolSize: 6,
             showSymbol: block.xLabels.length <= 20,
@@ -462,7 +463,7 @@ export function blockToOption(
           ...block.bars.map((s) => ({
             name: s.name,
             type: 'bar' as const,
-            data: s.values,
+            data: gaps(s.values, s.missing),
             barMaxWidth: 30,
             itemStyle: { color: col(s.color, s.name), borderRadius: 3 },
           })),
@@ -470,7 +471,7 @@ export function blockToOption(
             name: s.name,
             type: 'line' as const,
             yAxisIndex: dual ? 1 : 0,
-            data: s.points,
+            data: gaps(s.points, s.missing),
             smooth: 0.25,
             symbolSize: 7,
             lineStyle: { width: 2.6, color: col(s.color, s.name), type: s.dashed ? ('dashed' as const) : ('solid' as const) },

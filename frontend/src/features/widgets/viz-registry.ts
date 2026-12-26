@@ -41,15 +41,18 @@ export interface VizMeta {
   metrics: { min: number; max: number | null };
   /** The dimension must be date/datetime (trend compares periods). */
   temporalDim?: boolean;
+  /** Its calculations go under the number, and take no place among the metrics. */
+  comparisons?: boolean;
   /** Style defaults applied when this type is picked. */
   defaults?: Partial<DisplayStyle>;
   accepts: (mapping: WellMapping, columns?: ResultColumn[]) => VizAccept;
 }
 
-function arityAccepts(meta: Pick<VizMeta, 'dims' | 'metrics' | 'temporalDim'>) {
+function arityAccepts(meta: Pick<VizMeta, 'dims' | 'metrics' | 'temporalDim' | 'comparisons'>) {
   return (mapping: WellMapping, columns: ResultColumn[] = []): VizAccept => {
     const dimCount = mapping.labelCol ? 1 : 0;
-    const metricCount = mapping.valueCols.length;
+    const metricCount =
+      mapping.valueCols.length + (meta.comparisons ? 0 : (mapping.calculations?.length ?? 0));
     if (dimCount < meta.dims.min)
       return { ok: false, reasonKey: 'builder:viz.reasons.needDimension' };
     if (metricCount < meta.metrics.min) {
@@ -87,7 +90,8 @@ function meta(
   defaults?: Partial<DisplayStyle>,
   temporalDim?: boolean,
 ): VizMeta {
-  const base = { dims, metrics, temporalDim };
+  const comparisons = id === 'kpis' || id === 'trend';
+  const base = { dims, metrics, temporalDim, comparisons };
   return {
     id,
     icon,
@@ -96,6 +100,7 @@ function meta(
     dims,
     metrics,
     temporalDim,
+    comparisons,
     defaults,
     accepts: arityAccepts(base),
   };

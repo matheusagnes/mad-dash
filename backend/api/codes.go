@@ -42,6 +42,8 @@ const (
 	DatasetUnknownField           = "dataset.unknown_field"
 	DatasetInvalidExpression      = "dataset.invalid_expression"
 	SemanticFanoutKeyMissing      = "semantic.fanout_key_missing"
+	SemanticInvalidCalculation    = "semantic.invalid_calculation"
+	SemanticTooManyGroups         = "semantic.too_many_groups"
 	DashboardInvalidDraft         = "dashboard.invalid_draft"
 	WidgetInvalidSpec             = "widget.invalid_spec"
 	WidgetParamNotBindable        = "widget.param_not_bindable"

@@ -219,7 +219,7 @@ metrics:
 | `sql` | sql mode | The base SELECT, as a literal block |
 | `params[]` | no | `name`, `type` (`string`/`number`/`date`), `default?`, `required?` |
 | `fields[]` | yes | `name`, `label?`, `type`, then either `table`+`column` (`column` alone in sql mode) or `expression`; plus `semantic_type?` and `format?` |
-| `metrics[]` | no | `name`, `label?`, then either `agg`, `field` and `filters?` of `{field, op, value?}`, or `expression` over other metrics; plus `semantic_type?` and `format?` |
+| `metrics[]` | no | `name`, `label?`, then either `agg`, `field`, `percentile?` and `filters?` of `{field, op, value?}`, or `expression` over other metrics; plus `semantic_type?` and `format?` |
 | `materialization` | no | `mode` (`off`/`table`) and `schedule` (`kind`, `hour`, `weekday?`, `monthday?`, `timezone`) |
 
 Everything these keys accept — identifier shapes, join-graph rules, the expression

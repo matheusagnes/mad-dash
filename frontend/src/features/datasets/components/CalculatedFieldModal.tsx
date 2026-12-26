@@ -24,6 +24,51 @@ import { FIELD_TYPES, type CalculatedField, type FieldType } from '../types';
 import { NativeSelect } from './NativeSelect';
 
 /** Server-reported expression problem (dataset.invalid_expression details). */
+/** What an expression may use (mirror of engine/expr). */
+const FUNCTIONS = {
+  dates: [
+    'today()',
+    'date_trunc(month, d)',
+    'date_add(day, 30, d)',
+    'date_diff(day, a, b)',
+    'extract(weekday, d)',
+  ],
+  texts: [
+    'concat(a, b)',
+    'lower(s)',
+    'upper(s)',
+    'trim(s)',
+    'length(s)',
+    'substr(s, 1, 3)',
+    'left(s, 3)',
+    'right(s, 3)',
+    'replace(s, a, b)',
+    'contains(s, a)',
+    'starts_with(s, a)',
+    'ends_with(s, a)',
+  ],
+  numbers: [
+    'round(x, 2)',
+    'floor(x)',
+    'ceil(x)',
+    'abs(x)',
+    'sign(x)',
+    'sqrt(x)',
+    'power(x, 2)',
+    'exp(x)',
+    'ln(x)',
+    'log10(x)',
+    'greatest(a, b)',
+    'least(a, b)',
+  ],
+  empty: [
+    'coalesce(a, b)',
+    'nullif(a, b)',
+    'case when a > 0 then b else c end',
+    'cast(a as number)',
+  ],
+};
+
 export interface ExpressionIssue {
   message: string;
   line?: number;
@@ -104,7 +149,8 @@ export function CalculatedFieldModal({
   };
 
   const issueVisible =
-    serverIssue !== null && (serverIssue.field === undefined || serverIssue.field === initial?.name);
+    serverIssue !== null &&
+    (serverIssue.field === undefined || serverIssue.field === initial?.name);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -172,6 +218,17 @@ export function CalculatedFieldModal({
               className="flex w-full rounded-md border border-input bg-background px-3 py-2 font-mono text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             />
             <p className="text-xs text-muted-foreground">{t('calc.expressionHint')}</p>
+            <details className="text-xs text-muted-foreground">
+              <summary className="cursor-pointer font-medium">{t('calc.functions.title')}</summary>
+              <dl className="mt-1.5 grid gap-1.5">
+                {Object.entries(FUNCTIONS).map(([group, names]) => (
+                  <div key={group}>
+                    <dt>{t(`calc.functions.${group}`)}</dt>
+                    <dd className="font-mono">{names.join(' · ')}</dd>
+                  </div>
+                ))}
+              </dl>
+            </details>
             {(errors.expression || issueVisible) && (
               <div
                 role="alert"

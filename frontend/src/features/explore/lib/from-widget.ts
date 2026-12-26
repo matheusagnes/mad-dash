@@ -13,6 +13,7 @@ import {
   type PivotWidgetSpec,
   type Widget,
 } from '@/features/widgets/types';
+import type { Calculation } from '@/features/widgets/lib/calculations';
 import { hydrateFilterDraft } from '@/features/widgets/lib/model-spec';
 import { EXPLORE_VIZ, type ExploreQuestion, type ExploreStep, type ExploreViz } from '../types';
 
@@ -45,6 +46,10 @@ function filterSteps(
   );
 }
 
+function calculateSteps(calculations: Calculation[] | undefined, id: () => string): ExploreStep[] {
+  return (calculations ?? []).map((calculation) => ({ id: id(), kind: 'calculate', calculation }));
+}
+
 function fromModel(spec: ModelWidgetSpec, datasetUlid: string, id: () => string): ExploreQuestion {
   const query = spec.query ?? { dimensions: [], metrics: [], filters: [], orderBy: [] };
   const steps: ExploreStep[] = [
@@ -60,6 +65,7 @@ function fromModel(spec: ModelWidgetSpec, datasetUlid: string, id: () => string)
       kind: 'aggregate',
       metric,
     })),
+    ...calculateSteps(query.calculations, id),
     ...(query.orderBy ?? []).map((order): ExploreStep => ({
       id: id(),
       kind: 'sort',
@@ -95,6 +101,7 @@ function fromPivot(spec: PivotWidgetSpec, datasetUlid: string, id: () => string)
       kind: 'aggregate',
       metric: value.metric,
     })),
+    ...calculateSteps(pivot.calculations, id),
   ];
 
   return {

@@ -48,6 +48,9 @@ func Tabulate(b block.Block) (table Table, ok bool) {
 	case *block.KPIs:
 		for _, item := range b.Items {
 			table.add(item.Label, Cell{plain(item.Value), item.Format})
+			for _, c := range item.Comparisons {
+				table.add(item.Label+": "+c.Label, Cell{plain(c.Value), c.Format})
+			}
 		}
 		table.Headers = []string{"", ""}
 	case *block.Bar:

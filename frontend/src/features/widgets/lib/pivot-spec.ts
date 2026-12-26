@@ -20,6 +20,7 @@ import {
   type PivotOptions,
   type PivotWidgetSpec,
 } from '../types';
+import type { Calculation } from './calculations';
 import {
   compileFilterDrafts,
   hydrateFilterDraft,
@@ -60,6 +61,7 @@ export interface PivotDraft {
   values: PivotValueDraft[];
   options: PivotOptions;
   filters: ModelFilterDraft[];
+  calculations: Calculation[];
 }
 
 export const emptyPivot = (): PivotDraft => ({
@@ -69,6 +71,7 @@ export const emptyPivot = (): PivotDraft => ({
   values: [],
   options: { ...PIVOT_OPTION_DEFAULTS },
   filters: [],
+  calculations: [],
 });
 
 /** ≥1 row AND ≥1 value — the pivot preview/save gate. */
@@ -97,6 +100,7 @@ export function pivotDraftSpec(pivot: PivotDraft, drill?: DrillConfig): PivotWid
       values: pivot.values.map((v) => ({ metric: v.metric })),
       options: { ...pivot.options },
       filters: compileFilterDrafts(pivot.filters),
+      ...(pivot.calculations.length > 0 ? { calculations: pivot.calculations } : {}),
     },
     ...(params.length > 0 ? { params } : {}),
     ...(drill !== undefined ? { display: { drill } } : {}),
@@ -107,10 +111,7 @@ export function pivotDraftSpec(pivot: PivotDraft, drill?: DrillConfig): PivotWid
 
 /** Reverse of pivotDraftSpec(): a draft from a saved spec (edit hydration).
  *  Absent options fall back to PIVOT_OPTION_DEFAULTS. */
-export function hydratePivotDraft(
-  spec: PivotWidgetSpec,
-  datasetUlid: string | null,
-): PivotDraft {
+export function hydratePivotDraft(spec: PivotWidgetSpec, datasetUlid: string | null): PivotDraft {
   const axis = (entries: Array<{ field: string; bucket?: DateBucket }>): PivotAxisDraft[] =>
     entries.map((e) => ({
       id: nextId('pvt'),
@@ -128,5 +129,6 @@ export function hydratePivotDraft(
     values: (pivot.values ?? []).map((v) => ({ id: nextId('pvv'), metric: v.metric })),
     options: { ...PIVOT_OPTION_DEFAULTS, ...(pivot.options ?? {}) },
     filters: (pivot.filters ?? []).map(hydrateFilterDraft),
+    calculations: pivot.calculations ?? [],
   };
 }

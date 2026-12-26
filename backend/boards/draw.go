@@ -13,6 +13,7 @@ import (
 
 	"app/api"
 	"app/engine/block"
+	"app/engine/calculation"
 	"app/engine/dashboard"
 	"app/engine/failure"
 	"app/engine/insight"
@@ -177,7 +178,8 @@ type drawer struct {
 	keep     sources.Keep
 	origin   sources.Origin
 	applied  *dashboard.Applied
-	values   map[string]any // of the parameters of the widget
+	values   map[string]any // of the parameters of the widget, and of the SQL of its model
+	options  sqlgen.Options // but for the rows, which depend on who answers
 	today    time.Time
 	emit     []widget.Emit
 }
@@ -214,14 +216,24 @@ func (c *Card) Draw(ctx context.Context, request *Request) (*Drawing, error) {
 		}
 	}
 
-	switch c.Kind {
-	case widget.Model:
-		return d.model(ctx)
-	case widget.Pivot:
+	if c.Kind == widget.SQL {
+		return d.sql(ctx)
+	}
+
+	d.options.Now = date.Now(ctx)
+	if d.options.Params, err = sqlgen.ResolveParams(d.Model, d.applied.Params, d.today); err != nil {
+		return nil, err
+	}
+	if chosen := tenant.Organization(ctx).Timezone; chosen != nil {
+		d.options.Timezone = *chosen
+	}
+	d.values = maps.Clone(d.values)
+	maps.Copy(d.values, d.options.Params)
+	if c.Kind == widget.Pivot {
 		return d.pivot(ctx)
 	}
 
-	return d.sql(ctx)
+	return d.model(ctx)
 }
 
 // reach is what the filters of a dashboard can touch in the card.
@@ -286,7 +298,7 @@ func (d *drawer) sql(ctx context.Context) (*Drawing, error) {
 	}
 	columns := make([]column, len(data.Columns))
 	for i, c := range data.Columns {
-		columns[i] = column(c)
+		columns[i] = column{c.Name, c.Type, c.Format}
 	}
 
 	return d.drawn(data, columns, &answered{Answer: answer}, nil)
@@ -297,14 +309,14 @@ func (d *drawer) model(ctx context.Context) (*Drawing, error) {
 	if err != nil {
 		return nil, err
 	}
-	answer, err := d.ask(ctx, d.rows(), d.question(question))
+	question.Filters = d.filters(question.Filters)
+	answer, err := d.answer(ctx, question)
 	if err != nil {
 		return nil, err
 	}
-	query := answer.query
-	data := block.Data{Rows: truths(answer.Rows, query.Columns), Columns: make([]block.Column, len(query.Columns))}
+	data := block.Data{Rows: truths(answer.Rows, answer.query.Columns), Columns: make([]block.Column, len(answer.query.Columns))}
 	named := map[string]bool{}
-	for i, column := range query.Columns {
+	for i, column := range answer.query.Columns {
 		name := column.Ref
 		if named[name] { // the same field by month and by year
 			name = column.Key
@@ -313,12 +325,67 @@ func (d *drawer) model(ctx context.Context) (*Drawing, error) {
 		data.Columns[i] = block.Column{Name: name, Type: result.Type(column.Type), Format: column.Format}
 	}
 
+	for i, c := range question.Calculations { // whose names nobody wrote to be read
+		at := len(data.Columns) - len(question.Calculations) + i
+		data.Columns[at].Label, data.Columns[at].Of = answer.query.Columns[at].Label, c.Metric
+	}
+
 	totals, err := d.totals(ctx, question, data.Columns, answer)
 	if err != nil {
 		return nil, err
 	}
 
-	return d.drawn(data, query.Columns, answer, totals)
+	return d.drawn(data, answer.query.Columns, answer, totals)
+}
+
+// filters are the ones of the spec, with the values they wait for, and the ones of the
+// dashboard.
+func (d *drawer) filters(own []model.Filter) []model.Filter {
+	return append(widget.Filled(own, d.values), d.applied.Conditions...)
+}
+
+// answer asks the question of a card, and makes its calculations.
+func (d *drawer) answer(ctx context.Context, question sqlgen.Question) (*answered, error) {
+	if len(question.Calculations) == 0 {
+		return d.ask(ctx, d.rows(), question)
+	}
+	plan, err := calculation.New(d.Model, question, d.options)
+	if err != nil {
+		return nil, err
+	}
+
+	return d.calculated(ctx, plan, d.rows())
+}
+
+// calculated asks the questions of a plan and puts their answers together. The database is
+// asked for more rows than are shown, because the calculations are about all of them.
+func (d *drawer) calculated(ctx context.Context, plan *calculation.Plan, rows int) (*answered, error) {
+	answers, err := together(ctx, len(plan.Questions), func(ctx context.Context, i int) (*answered, error) {
+		answer, err := d.ask(ctx, d.settings.Pivot.Cells, plan.Questions[i])
+		if err == nil && answer.Truncated && plan.Whole[i] {
+			err = calculation.TooManyGroups(d.settings.Pivot.Cells)
+		}
+
+		return answer, err
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	from := make([][][]any, len(answers))
+	for i, answer := range answers {
+		from[i] = truths(answer.Rows, answer.query.Columns)
+	}
+	made, whole, query := *answers[0], *answers[0].Answer, *answers[0].query
+	made.Answer, made.query, made.noPeriod = &whole, &query, plan.NoPeriod
+	query.Columns = plan.Columns(query.Columns)
+	calculated, cut := plan.Rows(from)
+	whole.Rows, whole.Truncated = calculated, whole.Truncated || cut
+	if len(calculated) > rows {
+		whole.Rows, whole.Truncated = calculated[:rows], true
+	}
+
+	return &made, nil
 }
 
 // totals asks for the ones of a table that its rows do not add up to, when all of its rows
@@ -334,67 +401,65 @@ func (d *drawer) totals(ctx context.Context, question sqlgen.Question, columns [
 		return nil, nil
 	}
 
-	totals := &block.Totals{Dimensions: groups}
-	questions := []sqlgen.Question{{Metrics: question.Metrics, Filters: question.Filters}}
-	by := slices.IndexFunc(columns[:groups], func(c block.Column) bool { return c.Name == style.GroupBy })
-	if by >= 0 {
-		grouped := questions[0]
-		grouped.Dimensions = question.Dimensions[by : by+1]
-		questions = append(questions, grouped)
+	by := [][]sqlgen.Dimension{nil}
+	group := slices.IndexFunc(columns[:groups], func(c block.Column) bool { return c.Name == style.GroupBy })
+	if group >= 0 {
+		by = append(by, question.Dimensions[group:group+1])
 	}
-	answers, err := d.more(ctx, questions)
+	answers, err := together(ctx, len(by), func(ctx context.Context, i int) (*answered, error) {
+		return d.grouped(ctx, question, by[i])
+	})
 	if err != nil {
 		return nil, err
 	}
-	if len(answers[0]) > 0 {
-		totals.All = answers[0][0]
+	totals := &block.Totals{Dimensions: groups}
+	if rows := answers[0].Rows; len(rows) > 0 {
+		totals.All = rows[0]
 	}
-	if by >= 0 {
-		totals.Groups = answers[1]
+	if group >= 0 {
+		totals.Groups = truths(answers[1].Rows, answers[1].query.Columns)
 	}
 
 	return totals, nil
 }
 
-// more answers other questions with the filters of the card, a few at a time.
-func (d *drawer) more(ctx context.Context, questions []sqlgen.Question) ([][][]any, error) {
-	const together = 4
+// grouped answers a question for other groups.
+func (d *drawer) grouped(ctx context.Context, question sqlgen.Question, by []sqlgen.Dimension) (*answered, error) {
+	if len(question.Calculations) > 0 {
+		plan, err := calculation.Totals(d.Model, question, by, d.options)
+		if err != nil {
+			return nil, err
+		}
 
-	answers := make([][][]any, len(questions))
+		return d.calculated(ctx, plan, d.settings.Pivot.Cells)
+	}
+
+	return d.ask(ctx, d.settings.Pivot.Cells, sqlgen.Question{Dimensions: by, Metrics: question.Metrics, Filters: question.Filters})
+}
+
+// together answers other questions of the same card, a few at a time.
+func together(ctx context.Context, count int, ask func(context.Context, int) (*answered, error)) ([]*answered, error) {
+	const most = 4
+
+	answers := make([]*answered, count)
 	group, ctx := errgroup.WithContext(ctx)
-	group.SetLimit(together)
-	for i, question := range questions {
-		group.Go(func() error {
-			answer, err := d.ask(ctx, d.settings.Pivot.Cells, d.question(question))
-			if err != nil {
-				return err
-			}
-			answers[i] = truths(answer.Rows, answer.query.Columns)
+	group.SetLimit(most)
+	for i := range count {
+		group.Go(func() (err error) {
+			answers[i], err = ask(ctx, i)
 
-			return nil
+			return err
 		})
 	}
 
 	return answers, group.Wait()
 }
 
-// question writes one with the values that its filters wait for, and the filters of the
-// dashboard.
-func (d *drawer) question(question sqlgen.Question) func(sqlgen.Options, map[string]any) (*asked, error) {
-	return func(options sqlgen.Options, values map[string]any) (*asked, error) {
-		filtered := question
-		filtered.Filters = append(widget.Filled(question.Filters, values), d.applied.Conditions...)
-		query, err := sqlgen.Build(d.Model, filtered, d.Source.Engine, options)
-
-		return &asked{query: query, question: filtered}, err
-	}
-}
-
 func (d *drawer) pivot(ctx context.Context) (*Drawing, error) {
+	table := *d.Spec.Pivot
+	table.Filters = d.filters(table.Filters)
 	var plan *pivot.Plan
-	answer, err := d.ask(ctx, d.settings.Pivot.Cells, func(options sqlgen.Options, values map[string]any) (*asked, error) {
-		table := *d.Spec.Pivot
-		table.Filters = append(widget.Filled(table.Filters, values), d.applied.Conditions...)
+	answer, err := d.read(ctx, d.settings.Pivot.Cells, func(options sqlgen.Options) (*asked, error) {
 		var err error
 		if plan, err = pivot.New(d.Model, table, d.Source.Engine, options); err != nil {
 			return nil, err
@@ -409,21 +474,26 @@ func (d *drawer) pivot(ctx context.Context) (*Drawing, error) {
 	if answer.Truncated {
 		return nil, block.TooManyCells(query.Limit)
 	}
-	questions := make([]sqlgen.Question, len(plan.Asked))
-	for i, group := range plan.Asked {
-		questions[i] = group.Question
-	}
-	totals, err := d.more(ctx, questions)
+	answers, err := together(ctx, len(plan.Asked), func(ctx context.Context, i int) (*answered, error) {
+		if plan.Asked[i].Plan != nil {
+			return d.calculated(ctx, plan.Asked[i].Plan, d.settings.Pivot.Cells)
+		}
+
+		return d.ask(ctx, d.settings.Pivot.Cells, plan.Asked[i].Question)
+	})
 	if err != nil {
 		return nil, err
+	}
+	totals := make([][][]any, len(answers))
+	for i, answer := range answers {
+		totals[i] = truths(answer.Rows, answer.query.Columns)
 	}
 	drawn, warnings, err := block.NewPivot(plan, truths(answer.Rows, query.Columns), totals, d.Spec.Display.Style.Title, d.emit, d.settings.Pivot)
 	if err != nil {
 		return nil, err
 	}
-	drawing := &Drawing{
-		Block: drawn, Columns: query.Columns[:plan.Rows+plan.Columns+len(plan.Measures)], Meta: metaOf(answer, d.request.Access.Studio), Emit: d.emit,
-	}
+	answer.noPeriod = plan.NoPeriod
+	drawing := &Drawing{Block: drawn, Columns: plan.Shown, Meta: metaOf(answer, d.request.Access.Studio), Emit: d.emit}
 	drawing.Meta.Warnings = append(drawing.Meta.Warnings, warnings...)
 
 	return drawing, nil
@@ -460,31 +530,31 @@ type answered struct {
 	*sources.Answer
 	query *sqlgen.Query  // for the data source, whoever answered; nil for a SELECT
 	from  *prepared.Used // nil when it was the data source
+	// noPeriod: something is compared with a period that no filter says.
+	noPeriod bool
 }
 
-// ask gets the answer of a model, from a table made beforehand when one has it, or else
-// from the data source. The writer gets the values of the parameters of the widget and of
-// the ones in the SQL of the model, which its filters can use.
-func (d *drawer) ask(ctx context.Context, rows int, write func(sqlgen.Options, map[string]any) (*asked, error)) (*answered, error) {
-	options := sqlgen.Options{Now: date.Now(ctx), MaxRows: rows}
-	var err error
-	if options.Params, err = sqlgen.ResolveParams(d.Model, d.applied.Params, d.today); err != nil {
-		return nil, err
-	}
-	if chosen := tenant.Organization(ctx).Timezone; chosen != nil {
-		options.Timezone = *chosen
-	}
-	values := maps.Clone(d.values)
-	maps.Copy(values, options.Params)
+func (d *drawer) ask(ctx context.Context, rows int, question sqlgen.Question) (*answered, error) {
+	return d.read(ctx, rows, func(options sqlgen.Options) (*asked, error) {
+		query, err := sqlgen.Build(d.Model, question, d.Source.Engine, options)
 
+		return &asked{query: query, question: question}, err
+	})
+}
+
+// read gets the answer of a model, from a table made beforehand when one has it, or else
+// from the data source.
+func (d *drawer) read(ctx context.Context, rows int, write func(sqlgen.Options) (*asked, error)) (*answered, error) {
+	options := d.options
+	options.MaxRows = rows
 	if d.Dataset != nil && !d.request.Live {
 		all := options
 		all.Rows = sqlgen.EveryRow
-		if asked, err := write(all, values); err == nil { // or the source says why not
+		if asked, err := write(all); err == nil { // or the source says why not
 			model := &prepared.Model{Dataset: d.Dataset, Opened: d.Model, Source: d.Source}
 			answer, from, err := model.Answer(ctx, asked.question, asked.extra, all, d.origin, d.keep)
 			if err != nil || answer != nil {
-				return &answered{answer, asked.query, from}, err
+				return &answered{Answer: answer, query: asked.query, from: from}, err
 			}
 		}
 	}
@@ -493,7 +563,8 @@ func (d *drawer) ask(ctx context.Context, rows int, write func(sqlgen.Options, m
 	answer, err := services.From(ctx).Databases.Read(ctx, d.Source, d.origin, d.keep,
 		func(rows *sqlgen.RowScope) (*sqlgen.Query, error) {
 			options.Rows = rows
-			if asked, err = write(options, values); err != nil {
+			var err error
+			if asked, err = write(options); err != nil {
 				return nil, err
 			}
 
@@ -543,6 +614,9 @@ func metaOf(answer *answered, studio bool) Meta {
 				meta.Prepared.Rollup = from.Rollup
 			}
 		}
+	}
+	if answer.noPeriod {
+		meta.Warnings = append(meta.Warnings, "comparison_without_period")
 	}
 	if answer.Capped {
 		meta.Warnings = append(meta.Warnings, cellsCut)

@@ -2,6 +2,8 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { BlockRenderer } from './BlockRenderer';
+import { blockToRows } from './blockToRows';
+import { validateBlock } from './contract/validate';
 import type { Block } from './types';
 
 // ECharts needs real layout (and a canvas/SVG surface) that jsdom does not
@@ -172,6 +174,46 @@ describe('BlockRenderer — trend, kpi card variant', () => {
     const el = document.querySelector('.trend') as HTMLElement;
     expect(el).toHaveClass('trend-accented');
     expect(el.style.getPropertyValue('--blk-accent')).toBe('var(--c-4)');
+  });
+});
+
+describe('numbers that are missing', () => {
+  const block = validateBlock({
+    type: 'line',
+    xLabels: ['jan', 'fev', 'mar'],
+    series: [{ name: 'n', color: '#000', points: [1, 0, 3], missing: [1, 9] }],
+  }) as Block;
+
+  it('are no zero in the data nor in an exported file', () => {
+    expect(blockToRows(block)?.rows).toEqual([
+      ['jan', 1],
+      ['fev', ''],
+      ['mar', 3],
+    ]);
+  });
+
+  it('are not the last value of a trend', () => {
+    renderBlock({ type: 'trend', value: 0, points: [8, 0], missing: [1] });
+    expect(document.querySelector('.trend-val')).toHaveTextContent('—');
+  });
+});
+
+describe('BlockRenderer — comparisons under a number', () => {
+  const change = { kind: 'percent', decimals: 1, signed: true };
+  const comparisons = [
+    { label: 'Ano anterior', value: '', format: { kind: 'number' } },
+    { label: 'Mudou', value: '-0.125', format: change, dir: 'down', tone: 'neg' },
+    { label: 'Igual', value: '0', format: change },
+  ];
+
+  it.each([
+    { type: 'kpis', items: [{ label: 'Receita', value: '10', comparisons }] },
+    { type: 'trend', value: 10, points: [8, 10], comparisons },
+  ])('shows each one, with its sign, in $type', (block) => {
+    renderBlock(block as Block);
+    const rows = [...document.querySelectorAll('.cmp-row')].map((row) => row.textContent);
+    expect(rows).toEqual(['Ano anterior—', 'Mudou↓ -12,5%', 'Igual0,0%']);
+    expect(document.querySelector('.cmp-row.tone-neg')).toHaveTextContent('Mudou');
   });
 });
 

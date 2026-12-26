@@ -9,6 +9,7 @@
  *   step := ['f', field, fieldType, op, value, value2]   filter
  *         | ['g', field, bucket]                          group by
  *         | ['a', metric]                                 aggregate
+ *         | ['c', calculation]                            calculate
  *         | ['s', ref, dir]                               sort
  *         | ['l', n]                                      limit
  *
@@ -22,6 +23,7 @@
  * paste into chat, and the UTF-8 pass makes unicode filter values — a
  * customer named "田中" — survive the round trip.
  */
+import { calculationSchema } from '@/features/widgets/lib/calculations';
 import { DATE_BUCKETS, MODEL_FILTER_OPS } from '@/features/widgets/types';
 import type { DateBucket, ModelFilterOp } from '@/features/widgets/types';
 import { FIELD_TYPES, type FieldType } from '@/features/datasets/types';
@@ -76,6 +78,8 @@ function encodeStep(step: ExploreStep): unknown[] {
       return ['g', step.field, step.bucket ?? ''];
     case 'aggregate':
       return ['a', step.metric];
+    case 'calculate':
+      return ['c', step.calculation];
     case 'sort':
       return ['s', step.ref, step.dir];
     case 'limit':
@@ -135,6 +139,10 @@ function decodeStep(raw: unknown, index: number): ExploreStep | null {
     case 'a': {
       const metric = asString(raw[1]);
       return metric === '' ? null : { id, kind: 'aggregate', metric };
+    }
+    case 'c': {
+      const calculation = calculationSchema.safeParse(raw[1]);
+      return calculation.success ? { id, kind: 'calculate', calculation: calculation.data } : null;
     }
     case 's': {
       const ref = asString(raw[1]);

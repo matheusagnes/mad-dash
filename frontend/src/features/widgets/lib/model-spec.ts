@@ -10,6 +10,7 @@
  * - hydrateModelDraft(): saved spec → draft pieces (editing a widget).
  */
 import type { FieldType } from '@/features/datasets/types';
+import type { Calculation } from './calculations';
 import type {
   BlockType,
   DateBucket,
@@ -61,6 +62,7 @@ export interface ModelDraft {
   metrics: ModelMetricDraft[];
   filters: ModelFilterDraft[];
   orderBy: ModelOrderBy[];
+  calculations: Calculation[];
 }
 
 let idSeq = 0;
@@ -73,6 +75,7 @@ export const emptyModel = (): ModelDraft => ({
   metrics: [],
   filters: [],
   orderBy: [],
+  calculations: [],
 });
 
 /** ≥1 dimension OR ≥1 metric — the model preview/save gate. */
@@ -153,6 +156,7 @@ export function modelDraftSpec(
   const declaredRefs = new Set([
     ...model.dimensions.map((d) => d.field),
     ...model.metrics.map((m) => m.ref),
+    ...model.calculations.map((c) => c.name),
   ]);
   const labels: Record<string, string> = {};
   for (const dim of model.dimensions) {
@@ -173,6 +177,7 @@ export function modelDraftSpec(
       // Dangling refs (removed rows) are pruned; order survives edits.
       orderBy: model.orderBy.filter((o) => declaredRefs.has(o.ref)),
       ...(limit !== null && limit > 0 ? { limit } : {}),
+      ...(model.calculations.length > 0 ? { calculations: model.calculations } : {}),
     },
     ...(params.length > 0 ? { params } : {}),
     display: {
@@ -259,6 +264,7 @@ export function hydrateModelDraft(
       metrics: (query.metrics ?? []).map((ref) => ({ id: nextId('met'), ref })),
       filters: (query.filters ?? []).map(hydrateFilterDraft),
       orderBy: (query.orderBy ?? []).map((o) => ({ ref: o.ref, dir: o.dir })),
+      calculations: query.calculations ?? [],
     },
     display: {
       type: display.type,
