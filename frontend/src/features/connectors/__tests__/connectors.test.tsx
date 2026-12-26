@@ -45,6 +45,7 @@ const services: Service[] = [
     ],
     options: [],
     explores: true,
+    board: false,
     rhythms: [1, 24],
   },
   {
@@ -58,6 +59,7 @@ const services: Service[] = [
     fields: [],
     options: [],
     explores: true,
+    board: false,
     rhythms: [1, 24],
   },
 ];
