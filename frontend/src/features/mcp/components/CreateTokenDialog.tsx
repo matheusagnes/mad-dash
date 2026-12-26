@@ -21,6 +21,7 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogForm,
   DialogHeader,
   DialogTitle,
 } from '@/shared/ui/dialog';
@@ -103,7 +104,12 @@ export function CreateTokenDialog({ open, onOpenChange }: Props) {
             <Button onClick={close}>{t('mcp.secretDone')}</Button>
           </div>
         ) : (
-          <div className="flex flex-col gap-4">
+          <DialogForm
+            className="flex flex-col gap-4"
+            onSubmit={() => {
+              if (name.trim() !== '' && !create.isPending) submit();
+            }}
+          >
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="mcp-token-name">{t('mcp.tokenName')}</Label>
               <Input
@@ -148,14 +154,14 @@ export function CreateTokenDialog({ open, onOpenChange }: Props) {
             )}
 
             <div className="flex justify-end gap-2">
-              <Button variant="ghost" onClick={close}>
+              <Button type="button" variant="ghost" onClick={close}>
                 {t('common:cancel')}
               </Button>
-              <Button disabled={name.trim() === '' || create.isPending} onClick={submit}>
+              <Button type="submit" disabled={name.trim() === '' || create.isPending}>
                 {t('mcp.create')}
               </Button>
             </div>
-          </div>
+          </DialogForm>
         )}
       </DialogContent>
     </Dialog>

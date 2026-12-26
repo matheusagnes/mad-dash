@@ -9,6 +9,7 @@ import {
   DialogContent,
   DialogDescription,
   DialogFooter,
+  DialogForm,
   DialogHeader,
   DialogTitle,
 } from '@/shared/ui/dialog';
@@ -92,7 +93,7 @@ function SegmentForm({ initial, onDone }: { initial: Segment | null; onDone: () 
   );
 
   return (
-    <>
+    <DialogForm onSubmit={submit}>
       <div className="flex flex-col gap-4">
         <div className="grid gap-4 sm:grid-cols-2">
           {input('label', label, setLabel)}
@@ -106,14 +107,14 @@ function SegmentForm({ initial, onDone }: { initial: Segment | null; onDone: () 
         </div>
       </div>
       <DialogFooter>
-        <Button variant="outline" onClick={onDone}>
+        <Button type="button" variant="outline" onClick={onDone}>
           {t('common:cancel')}
         </Button>
-        <Button onClick={submit}>
+        <Button type="submit">
           {t(initial ? 'segmentsTab.submitSave' : 'segmentsTab.submitCreate')}
         </Button>
       </DialogFooter>
-    </>
+    </DialogForm>
   );
 }
 

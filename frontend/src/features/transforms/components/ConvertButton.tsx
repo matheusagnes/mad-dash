@@ -10,6 +10,7 @@ import {
   DialogContent,
   DialogDescription,
   DialogFooter,
+  DialogForm,
   DialogHeader,
   DialogTitle,
 } from '@/shared/ui/dialog';
@@ -52,40 +53,42 @@ function ConvertDialog({ model, onClose }: { model: Named; onClose: () => void }
           <DialogTitle>{t('convert.title')}</DialogTitle>
           <DialogDescription>{t('convert.hint')}</DialogDescription>
         </DialogHeader>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="convert-name">{t('name')}</Label>
-          <Input
-            id="convert-name"
-            maxLength={63}
-            value={name}
-            aria-describedby="convert-name-hint"
-            onChange={(event) => setName(event.target.value)}
-          />
-          <p id="convert-name-hint" className="text-xs text-muted-foreground">
-            {t('nameHint')}
-          </p>
-        </div>
-        {convert.isError && (
-          <p role="alert" className="text-sm font-medium text-destructive">
-            {problem(convert.error)}
-          </p>
-        )}
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
-            {tCommon('cancel')}
-          </Button>
-          <Button
-            disabled={name === '' || convert.isPending}
-            onClick={() =>
-              convert.mutate(
-                { datasetUlid: model.ulid, name, label: model.label },
-                { onSuccess: (made) => void navigate(`/transforms/${made?.ulid ?? ''}`) },
-              )
-            }
-          >
-            {t('create')}
-          </Button>
-        </DialogFooter>
+        <DialogForm
+          onSubmit={() => {
+            if (name === '' || convert.isPending) return;
+            convert.mutate(
+              { datasetUlid: model.ulid, name, label: model.label },
+              { onSuccess: (made) => void navigate(`/transforms/${made?.ulid ?? ''}`) },
+            );
+          }}
+        >
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="convert-name">{t('name')}</Label>
+            <Input
+              id="convert-name"
+              maxLength={63}
+              value={name}
+              aria-describedby="convert-name-hint"
+              onChange={(event) => setName(event.target.value)}
+            />
+            <p id="convert-name-hint" className="text-xs text-muted-foreground">
+              {t('nameHint')}
+            </p>
+          </div>
+          {convert.isError && (
+            <p role="alert" className="text-sm font-medium text-destructive">
+              {problem(convert.error)}
+            </p>
+          )}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
+              {tCommon('cancel')}
+            </Button>
+            <Button type="submit" disabled={name === '' || convert.isPending}>
+              {t('create')}
+            </Button>
+          </DialogFooter>
+        </DialogForm>
       </DialogContent>
     </Dialog>
   );
