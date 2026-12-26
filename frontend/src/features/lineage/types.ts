@@ -18,6 +18,7 @@ export const LINEAGE_TYPES = [
   'dataset',
   'field',
   'metric',
+  'segment',
   'widget',
   'dashboard',
   'subscription',
@@ -51,6 +52,7 @@ export type LineageEdgeKind =
   | 'reads'
   | 'usesField'
   | 'usesMetric'
+  | 'usesSegment'
   | 'defines'
   | 'places'
   | 'distributes';
@@ -104,10 +106,11 @@ export interface LineageOverview {
   truncated: boolean;
 }
 
-/** field name → widgets using it (same shape for metrics). */
+/** field name → widgets using it (same shape for metrics and segments). */
 export interface LineageDatasetUsage {
   fields: Record<string, LineageRef[]>;
   metrics: Record<string, LineageRef[]>;
+  segments: Record<string, LineageRef[]>;
 }
 
 export type LineageCountType = 'dataset' | 'widget' | 'dashboard' | 'datasource';

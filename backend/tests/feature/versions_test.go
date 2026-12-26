@@ -116,6 +116,13 @@ func TestAVersionThatBreaksAWidgetAsksFirst(t *testing.T) {
 	left(t, client, "content_versions", 5)
 	owner.PostJSON(url+"/versions/1/restore", map[string]any{"anyway": true}).AssertOK()
 	left(t, client, "content_versions", 6)
+
+	// Another label is not another number.
+	owner.PostJSON(url+"/versions/3/restore", nil).AssertOK()
+	labeled := segmented(20)
+	labeled["segments"].([]any)[0].(map[string]any)["label"] = "Large order"
+	owner.PatchJSON(url, map[string]any{"definition": labeled}).AssertOK()
+	owner.PostJSON(url+"/versions/3/restore", nil).AssertOK()
 }
 
 func TestAWidgetGoesBackToWhatItWas(t *testing.T) {

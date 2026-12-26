@@ -8,6 +8,7 @@
 import {
   Activity,
   BarChart3,
+  BookA,
   Boxes,
   Cable,
   CalendarClock,
@@ -48,6 +49,7 @@ const DATA_ITEMS: NavigationItem[] = [
   { to: '/browse', labelKey: 'browse:nav', icon: Database },
   { to: '/models', labelKey: 'common:nav.models', icon: Boxes },
   { to: '/connections', labelKey: 'common:nav.connections', icon: Cable },
+  { to: '/glossary', labelKey: 'glossary:nav', icon: BookA },
   { to: '/linhagem', labelKey: 'lineage:nav', icon: Network },
 ];
 const MORE_ITEMS: NavigationItem[] = [

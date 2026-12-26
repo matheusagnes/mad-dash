@@ -34,6 +34,7 @@ const widgetRef = {
 const usage: LineageDatasetUsage = {
   fields: { country: [widgetRef], status: [] },
   metrics: { revenue: [widgetRef] },
+  segments: {},
 };
 
 describe('brokenRefs', () => {
@@ -66,8 +67,8 @@ describe('brokenRefs', () => {
     const broken = brokenRefs({ fields: [], metrics: [] }, usage);
 
     expect(broken).toEqual([
-      { kind: 'field', name: 'country', usedBy: [widgetRef] },
-      { kind: 'metric', name: 'revenue', usedBy: [widgetRef] },
+      { kind: 'field', name: 'country', change: 'removed', usedBy: [widgetRef] },
+      { kind: 'metric', name: 'revenue', change: 'removed', usedBy: [widgetRef] },
     ]);
   });
 
@@ -75,6 +76,23 @@ describe('brokenRefs', () => {
     const definition = { fields: [{ name: 'pais' }], metrics: [{ name: 'revenue' }] };
 
     expect(brokenRefs(definition, usage).map((entry) => entry.name)).toEqual(['country']);
+  });
+
+  it('reports a segment in use that has other conditions, and not one with another label', () => {
+    const of = (label: string, value: string) => ({
+      fields: [{ name: 'country' }],
+      metrics: [{ name: 'revenue' }],
+      segments: [{ name: 'active', label, filter: [{ field: 'country', op: '=', value }] }],
+    });
+    const used = { ...usage, segments: { active: [widgetRef] } };
+
+    expect(brokenRefs(of('Other', 'BR'), used, of('Active', 'BR'))).toEqual([]);
+    expect(brokenRefs(of('Active', 'US'), used, of('Active', 'BR'))).toEqual([
+      { kind: 'segment', name: 'active', change: 'changed', usedBy: [widgetRef] },
+    ]);
+    expect(brokenRefs({ ...of('', ''), segments: [] }, used)).toEqual([
+      { kind: 'segment', name: 'active', change: 'removed', usedBy: [widgetRef] },
+    ]);
   });
 
   it('never fires before the usage map has loaded', () => {

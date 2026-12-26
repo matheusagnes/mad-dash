@@ -35,6 +35,8 @@ void i18n
     defaultNS: 'common',
     ns: [
       'common',
+      'glossary',
+      'history',
       'operations',
       'account',
       'apiKeys',

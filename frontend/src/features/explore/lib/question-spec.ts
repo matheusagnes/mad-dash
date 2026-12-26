@@ -35,6 +35,7 @@ import {
   isFilterStep,
   isGroupStep,
   isLimitStep,
+  isSegmentStep,
   isSortStep,
   isSourceReady,
   type ExploreGroupStep,
@@ -61,19 +62,10 @@ export function questionKind(question: ExploreQuestion): WidgetKind {
 /** Complete filter clauses only — a half-typed row never blocks the preview. */
 export function questionFilters(steps: ExploreStep[]): ModelFilterSpec[] {
   return steps
-    .filter(isFilterStep)
-    .map((step) =>
-      compileFilter({
-        id: step.id,
-        field: step.field,
-        fieldType: step.fieldType,
-        op: step.op,
-        value: step.value,
-        value2: step.value2,
-        useParam: false,
-        param: '',
-      }),
-    )
+    .map((step) => {
+      if (isSegmentStep(step)) return { segment: step.segment };
+      return isFilterStep(step) ? compileFilter({ ...step, useParam: false, param: '' }) : null;
+    })
     .filter((f): f is ModelFilterSpec => f !== null);
 }
 

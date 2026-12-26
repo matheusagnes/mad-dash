@@ -1,0 +1,101 @@
+/** Who answers for a saved model or widget, and the way to its history. */
+import { History, UserRound } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
+import { useMembers } from '@/features/organization/queries';
+import { useUpdateDataset } from '@/features/datasets/queries';
+import { useUpdateWidget, useWidget } from '@/features/widgets/queries';
+import { Button } from '@/shared/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from '@/shared/ui/dropdown-menu';
+import { toast } from '@/shared/ui/sonner';
+import type { Owner } from './types';
+
+export function HistoryLink({ to }: { to: string }) {
+  const { t } = useTranslation('history');
+  return (
+    <Button variant="ghost" size="sm" asChild>
+      <Link to={`${to}/versions`}>
+        <History aria-hidden className="h-4 w-4" />
+        {t('open')}
+      </Link>
+    </Button>
+  );
+}
+
+function OwnerMenu({
+  owner,
+  onChange,
+}: {
+  owner: Owner | null | undefined;
+  onChange: (ulid: string | null) => void;
+}) {
+  const { t } = useTranslation('history');
+  const members = useMembers();
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="max-w-48"
+          aria-label={t('owner.change', { name: owner?.name ?? t('owner.nobody') })}
+        >
+          <UserRound aria-hidden className="h-4 w-4 shrink-0" />
+          <span className="truncate">{owner?.name ?? t('owner.nobody')}</span>
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="max-h-80 overflow-y-auto">
+        <DropdownMenuLabel>{t('owner.title')}</DropdownMenuLabel>
+        <DropdownMenuRadioGroup
+          value={owner?.ulid ?? ''}
+          onValueChange={(ulid) => onChange(ulid || null)}
+        >
+          <DropdownMenuRadioItem value="">{t('owner.nobody')}</DropdownMenuRadioItem>
+          {(members.data ?? []).map((member) => (
+            <DropdownMenuRadioItem key={member.ulid} value={member.ulid}>
+              {member.name}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function useOwnerToasts() {
+  const { t } = useTranslation('history');
+  return {
+    onSuccess: () => void toast.success(t('owner.saved')),
+    onError: () => void toast.error(t('owner.failed')),
+  };
+}
+
+export function ModelMenu({ ulid, owner }: { ulid: string; owner: Owner | null | undefined }) {
+  const { mutate } = useUpdateDataset(ulid);
+  const toasts = useOwnerToasts();
+  return (
+    <>
+      <OwnerMenu owner={owner} onChange={(ownerUlid) => mutate({ ownerUlid }, toasts)} />
+      <HistoryLink to={`/models/${ulid}`} />
+    </>
+  );
+}
+
+export function WidgetMenu({ ulid }: { ulid: string }) {
+  const { data } = useWidget(ulid);
+  const { mutate } = useUpdateWidget(ulid);
+  const toasts = useOwnerToasts();
+  return (
+    <>
+      <OwnerMenu owner={data?.owner} onChange={(ownerUlid) => mutate({ ownerUlid }, toasts)} />
+      <HistoryLink to={`/widgets/${ulid}`} />
+    </>
+  );
+}

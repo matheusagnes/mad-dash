@@ -1,6 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -12,14 +11,8 @@ import {
   AlertDialogTitle,
 } from '@/shared/ui/alert-dialog';
 import { useDatasetUsage } from '../queries';
-import type { LineageDatasetUsage, LineageRef } from '../types';
-
-/** One reference that is about to disappear, and who was using it. */
-export interface BrokenRef {
-  kind: 'field' | 'metric';
-  name: string;
-  usedBy: LineageRef[];
-}
+import type { LineageDatasetUsage } from '../types';
+import { BrokenRefs, type BrokenRef } from './BrokenRefs';
 
 /** `[{name: …}, …]` → the set of names, tolerating any junk in between. */
 function namesOf(list: unknown): Set<string> {
@@ -32,37 +25,59 @@ function namesOf(list: unknown): Set<string> {
   return names;
 }
 
+type Parts = { fields?: unknown; metrics?: unknown; segments?: unknown };
+type Used = LineageDatasetUsage['fields'] | undefined;
+
+/** The conditions of each segment, to compare. */
+function conditionsOf({ segments }: Parts): Map<string, string> {
+  const list = Array.isArray(segments) ? (segments as Array<{ name: string; filter: unknown }>) : [];
+  return new Map(list.map(({ name, filter }) => [name, JSON.stringify(filter)]));
+}
+
 /**
  * References the proposed definition drops (removed outright, or renamed —
  * which reads identically from here: the old name is gone) that something
  * downstream still consumes.
  *
+ * A segment that has other conditions is one too: whoever uses it gets other numbers.
+ *
  * Exported for its own test: this comparison is the whole safety property, and
  * it must never fire on a definition that only ADDS things.
  */
-export function brokenRefs(definition: unknown, usage: LineageDatasetUsage | undefined): BrokenRef[] {
-  if (!usage) return [];
+export function brokenRefs(
+  definition: unknown,
+  usage: LineageDatasetUsage | undefined,
+  saved?: unknown,
+): BrokenRef[] {
+  const document = (definition ?? {}) as Parts;
+  const removed = (kind: BrokenRef['kind'], used: Used, kept: unknown): BrokenRef[] => {
+    const names = namesOf(kept);
+    return Object.entries(used ?? {})
+      .filter(([name, usedBy]) => usedBy.length > 0 && !names.has(name))
+      .map(([name, usedBy]) => ({ kind, name, change: 'removed', usedBy }));
+  };
+  const before = conditionsOf((saved ?? {}) as Parts);
+  const after = conditionsOf(document);
+  const changed = Object.entries(usage?.segments ?? {})
+    .filter(
+      ([name, usedBy]) =>
+        usedBy.length > 0 && before.has(name) && after.has(name) && before.get(name) !== after.get(name),
+    )
+    .map(([name, usedBy]): BrokenRef => ({ kind: 'segment', name, change: 'changed', usedBy }));
 
-  const document = (definition ?? {}) as { fields?: unknown; metrics?: unknown };
-  const fields = namesOf(document.fields);
-  const metrics = namesOf(document.metrics);
-
-  const broken: BrokenRef[] = [];
-  for (const [name, usedBy] of Object.entries(usage.fields ?? {})) {
-    if (usedBy.length > 0 && !fields.has(name)) broken.push({ kind: 'field', name, usedBy });
-  }
-  for (const [name, usedBy] of Object.entries(usage.metrics ?? {})) {
-    if (usedBy.length > 0 && !metrics.has(name)) broken.push({ kind: 'metric', name, usedBy });
-  }
-
-  return broken;
+  return [
+    ...removed('field', usage?.fields, document.fields),
+    ...removed('metric', usage?.metrics, document.metrics),
+    ...removed('segment', usage?.segments, document.segments),
+    ...changed,
+  ];
 }
 
 /**
  * Save-path guard for the model editor.
  *
  * `run(definition, save)` calls `save()` straight through unless the edit
- * removes or renames a field/metric that a widget still reads — in which case
+ * removes or renames a part that a widget still reads, or changes a segment — in which case
  * it opens a dialog naming the widgets and offers to cancel. That is the whole
  * contract: it never blocks, it only makes sure nobody breaks a dashboard by
  * accident, and an editor who means it is one click away.
@@ -70,7 +85,7 @@ export function brokenRefs(definition: unknown, usage: LineageDatasetUsage | und
  * It is a hook rather than a wrapper component so the editor keeps owning its
  * own save button, its own disabled state and its own mutation.
  */
-export function useDatasetSaveGuard(ulid: string | undefined) {
+export function useDatasetSaveGuard(ulid: string | undefined, saved?: unknown) {
   const { t } = useTranslation('lineage');
   const usage = useDatasetUsage(ulid, Boolean(ulid));
   const [pending, setPending] = useState<BrokenRef[] | null>(null);
@@ -78,7 +93,7 @@ export function useDatasetSaveGuard(ulid: string | undefined) {
 
   const run = useCallback(
     (definition: unknown, proceed: () => void) => {
-      const broken = brokenRefs(definition, usage.data);
+      const broken = brokenRefs(definition, usage.data, saved);
       if (broken.length === 0) {
         proceed();
         return;
@@ -86,7 +101,7 @@ export function useDatasetSaveGuard(ulid: string | undefined) {
       proceedRef.current = proceed;
       setPending(broken);
     },
-    [usage.data],
+    [usage.data, saved],
   );
 
   const confirm = () => {
@@ -106,31 +121,7 @@ export function useDatasetSaveGuard(ulid: string | undefined) {
           </AlertDialogDescription>
         </AlertDialogHeader>
 
-        <ul className="flex max-h-64 flex-col gap-2 overflow-y-auto text-sm">
-          {(pending ?? []).map((broken) => (
-            <li key={`${broken.kind}:${broken.name}`} className="rounded-md border border-border p-2">
-              <p className="font-medium text-foreground">
-                {t(broken.kind === 'field' ? 'saveGuard.field' : 'saveGuard.metric', {
-                  name: broken.name,
-                })}
-              </p>
-              <p className="text-xs text-muted-foreground">
-                {broken.usedBy.map((widget, index) => (
-                  <span key={widget.id}>
-                    {index > 0 && ', '}
-                    {widget.href ? (
-                      <Link to={widget.href} className="hover:underline">
-                        {widget.name}
-                      </Link>
-                    ) : (
-                      widget.name
-                    )}
-                  </span>
-                ))}
-              </p>
-            </li>
-          ))}
-        </ul>
+        <BrokenRefs broken={pending ?? []} />
 
         <AlertDialogFooter>
           <AlertDialogCancel>{t('saveGuard.cancel')}</AlertDialogCancel>

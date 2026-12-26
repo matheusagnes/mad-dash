@@ -2,10 +2,10 @@
  * /models/new + /models/:ulid — the semantic model builder, two base modes
  * (creation-time choice via /models/new?mode=sql, locked afterwards — see
  * model-store):
- * - tables: ?tab= tables|joins|fields|metrics|preview. Pick a datasource →
+ * - tables: ?tab= tables|joins|fields|segments|metrics|preview. Pick a datasource →
  *   choose tables (alias + primary) → joins (FK suggestions) → fields
  *   (include toggles + calculated) → named metrics → preview.
- * - sql: ?tab= sql|fields|metrics|preview. Write the base SQL (+ :params) →
+ * - sql: ?tab= sql|fields|segments|metrics|preview. Write the base SQL (+ :params) →
  *   probe ("Detectar campos") scaffolds the fields → metrics → preview.
  *
  * Save = client-side zod gate (mirror of engine/model, rendered in the
@@ -17,12 +17,13 @@
  * placeholder-mismatch details (missing/undeclared) highlight the params
  * section of the SQL tab.
  */
-import { ArrowLeft, Compass, Pencil, Plus, Redo2, Sparkles, Trash2, Undo2 } from 'lucide-react';
+import { ArrowLeft, Compass, History, Pencil, Plus, Redo2, Sparkles, Trash2, Undo2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { useInsightActions } from '@/features/assistant/insights';
+import { ModelMenu } from '@/features/history/SavedContentMenu';
 import { useDatasetSaveGuard } from '@/features/lineage/components/DatasetSaveGuard';
 import { LineagePanel } from '@/features/lineage/components/LineagePanel';
 import { ApiError } from '@/lib/http';
@@ -39,6 +40,7 @@ import { FieldList } from '../components/FieldList';
 import { JoinEditor } from '../components/JoinEditor';
 import { NamedMetricModal } from '../components/NamedMetricModal';
 import { NativeSelect } from '../components/NativeSelect';
+import { SegmentsSection } from '../components/SegmentsSection';
 import { SqlFieldList } from '../components/SqlFieldList';
 import { SqlModelTab } from '../components/SqlModelTab';
 import type { ParamsServerError } from '../components/SqlParamsSection';
@@ -50,8 +52,8 @@ import { useDatasources } from '@/features/datasources/queries';
 import { datasetDefinitionSchema, sqlDatasetDefinitionSchema } from '../schemas';
 import { isCalculatedMetric, type DatasetMode, type NamedMetric } from '../types';
 
-const TABLES_TABS = ['tables', 'joins', 'fields', 'metrics', 'preview'] as const;
-const SQL_TABS = ['sql', 'fields', 'metrics', 'preview'] as const;
+const TABLES_TABS = ['tables', 'joins', 'fields', 'segments', 'metrics', 'preview'] as const;
+const SQL_TABS = ['sql', 'fields', 'segments', 'metrics', 'preview'] as const;
 type Tab = (typeof TABLES_TABS)[number] | (typeof SQL_TABS)[number];
 
 function stringArray(value: unknown): string[] {
@@ -95,6 +97,7 @@ function ServerErrorPanel({ error }: { error: ApiError }) {
 function MetricsSection() {
   const { t } = useTranslation('models');
   const metrics = useModelStore((state) => state.definition.metrics);
+  const ulid = useModelStore((state) => state.datasetUlid);
   const removeMetric = useModelStore((state) => state.removeMetric);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<NamedMetric | null>(null);
@@ -127,6 +130,16 @@ function MetricsSection() {
               </Badge>
             )}
             <span className="ml-auto flex items-center gap-1">
+              {ulid && (
+                <Button variant="ghost" size="sm" asChild>
+                  <Link
+                    to={`/models/${ulid}/versions?name=${metric.name}`}
+                    aria-label={t('metricsTab.history', { name: metric.name })}
+                  >
+                    <History aria-hidden className="h-4 w-4" />
+                  </Link>
+                </Button>
+              )}
               <Button
                 variant="ghost"
                 size="sm"
@@ -216,7 +229,7 @@ export function DatasetBuilderPage() {
   const metadataMap = useMetadataMap(dataSourceUlid ?? undefined).data?.map;
   const createMutation = useCreateDataset();
   const updateMutation = useUpdateDataset(ulid ?? '');
-  const saveGuard = useDatasetSaveGuard(ulid);
+  const saveGuard = useDatasetSaveGuard(ulid, datasetQuery.data?.definition);
 
   const [clientIssues, setClientIssues] = useState<string[]>([]);
   const [serverError, setServerError] = useState<ApiError | null>(null);
@@ -346,7 +359,8 @@ export function DatasetBuilderPage() {
               {t('builder.back')}
             </Link>
           </Button>
-          <span className="ml-auto flex items-center gap-2">
+          <span className="ml-auto flex flex-wrap items-center gap-2">
+            {ulid && <ModelMenu ulid={ulid} owner={datasetQuery.data?.owner} />}
             {dirty && <Badge variant="outline">{t('builder.unsaved')}</Badge>}
             {/* Same handoff as the card menu, and gated the same way: the
                 explorer seeds from a ulid it has to be able to read back, so
@@ -456,7 +470,7 @@ export function DatasetBuilderPage() {
       {serverError && <ServerErrorPanel error={serverError} />}
 
       <Tabs value={tab} onValueChange={setTab}>
-        {/* Six triggers are ~434px of tabs; on a phone they scroll sideways
+        {/* The triggers are ~520px of tabs; on a phone they scroll sideways
             inside their own strip instead of widening the page. */}
         <TabsList className="max-w-full justify-start overflow-x-auto">
           {tabs.map((value) => (
@@ -498,6 +512,9 @@ export function DatasetBuilderPage() {
           ) : (
             <FieldList schemaTables={schemaTables} expressionIssue={expressionIssue} />
           )}
+        </TabsContent>
+        <TabsContent value="segments" className="pt-4">
+          <SegmentsSection />
         </TabsContent>
         <TabsContent value="metrics" className="pt-4">
           <MetricsSection />

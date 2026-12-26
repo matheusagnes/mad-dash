@@ -2,6 +2,7 @@ package lineage
 
 import (
 	"context"
+	"reflect"
 	"slices"
 
 	"app/engine/lineage"
@@ -48,11 +49,24 @@ func Consequences(ctx context.Context, dataset *models.Dataset, definition engin
 			add(lineage.Metric, "removed", change.Removed)
 		case "segments":
 			add(lineage.Segment, "removed", change.Removed)
-			add(lineage.Segment, "changed", slices.DeleteFunc(change.Changed, func(name string) bool { return !enginemodel.IsName(name) }))
+			add(lineage.Segment, "changed", slices.DeleteFunc(change.Changed, func(name string) bool {
+				return reflect.DeepEqual(conditions(now.Definition(), name), conditions(definition, name))
+			}))
 		}
 	}
 
 	return all, nil
+}
+
+// conditions are nil for a name that is of no segment.
+func conditions(definition enginemodel.Definition, name string) []enginemodel.Filter {
+	for _, segment := range definition.Segments {
+		if segment.Name == name {
+			return segment.Filter
+		}
+	}
+
+	return nil
 }
 
 // users are the widgets that use a part of a model. The ones of a segment may do it through a

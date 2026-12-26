@@ -7,6 +7,7 @@
  *   [1, [srcKind, datasetUlid, dataSourceUlid, table], viz, [step, …]]
  *
  *   step := ['f', field, fieldType, op, value, value2]   filter
+ *         | ['w', segment]                                conditions of the model
  *         | ['g', field, bucket]                          group by
  *         | ['a', metric]                                 aggregate
  *         | ['c', calculation]                            calculate
@@ -74,6 +75,8 @@ function encodeStep(step: ExploreStep): unknown[] {
   switch (step.kind) {
     case 'filter':
       return ['f', step.field, step.fieldType, step.op, step.value, step.value2];
+    case 'segment':
+      return ['w', step.segment];
     case 'group':
       return ['g', step.field, step.bucket ?? ''];
     case 'aggregate':
@@ -129,6 +132,10 @@ function decodeStep(raw: unknown, index: number): ExploreStep | null {
         value: asString(raw[4]),
         value2: asString(raw[5]),
       };
+    }
+    case 'w': {
+      const segment = asString(raw[1]);
+      return segment === '' ? null : { id, kind: 'segment', segment };
     }
     case 'g': {
       const field = asString(raw[1]);

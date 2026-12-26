@@ -25,6 +25,7 @@ import type { ResourcePermissions } from '@/features/access/permissions';
 import type { BlockFormat } from '@/shared/blocks/types';
 import type { CollectionRef } from '@/features/collections/types';
 import type { Verification } from '@/features/governance/types';
+import type { Owner } from '@/features/history/types';
 
 // Mirror of backend/engine/model — `right` is not
 // supported by the canon (rewrite the join direction instead).
@@ -83,6 +84,8 @@ export function semanticTypesFor(type: FieldType): readonly SemanticType[] {
 /** Display semantics shared by every field shape; both keys are OMITTED when
  * unset (the backend round-trip asserts absence — never send null/{}). */
 export interface FieldSemantics {
+  /** What it means, for who reads the model and for the assistant. */
+  description?: string;
   semanticType?: SemanticType;
   formatOptions?: FormatOptions;
 }
@@ -214,6 +217,17 @@ export interface MetricFilter {
   value?: unknown;
 }
 
+/** Conditions of the model with a name: which customers are "active". */
+export interface Segment {
+  name: string;
+  label: string;
+  description?: string;
+  filter: MetricFilter[];
+}
+
+/** A condition written here, or a segment with all of its own. */
+export type MetricCondition = MetricFilter | { segment: string };
+
 export interface AggregatedMetric extends FieldSemantics {
   name: string;
   label: string;
@@ -222,7 +236,7 @@ export interface AggregatedMetric extends FieldSemantics {
   field: string;
   /** Between 0 and 100, only with agg 'percentile': 90 is above 90% of the values. */
   percentile?: number;
-  filter?: MetricFilter[];
+  filter?: MetricCondition[];
 }
 
 /** Calculated with other metrics after each was aggregated: "revenue / orders". */
@@ -246,6 +260,7 @@ export interface DatasetDefinition {
   tables: DatasetTable[];
   joins: DatasetJoin[];
   fields: DatasetField[];
+  segments?: Segment[];
   metrics: NamedMetric[];
 }
 
@@ -270,6 +285,7 @@ export interface SqlDatasetDefinition {
   sql: string;
   params?: DatasetSqlParam[];
   fields: SqlDatasetField[];
+  segments?: Segment[];
   metrics: NamedMetric[];
 }
 
@@ -319,6 +335,8 @@ export interface Dataset {
   favorite?: boolean;
   pinned?: boolean;
   verification?: Verification | null;
+  /** Who answers for it. */
+  owner?: Owner | null;
 }
 
 export interface DatasetCreatePayload {
@@ -333,6 +351,8 @@ export interface DatasetUpdatePayload {
   name?: string;
   description?: string | null;
   definition?: AnyDatasetDefinition;
+  /** `null` is nobody. */
+  ownerUlid?: string | null;
 }
 
 export interface DatasetQueryFilter {

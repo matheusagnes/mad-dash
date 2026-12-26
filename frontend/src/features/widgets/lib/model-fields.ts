@@ -21,7 +21,7 @@ export const CALCULATED_ORIGIN = '__calculated__';
 export const QUERY_ORIGIN = '__query__';
 
 export interface CatalogItem {
-  kind: 'field' | 'metric';
+  kind: 'field' | 'metric' | 'segment';
   /** The dataset ref (field name or metric name). */
   name: string;
   label: string;
