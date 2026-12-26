@@ -59,7 +59,9 @@ func orders(rows ...[]any) runner.Input {
 func answers(lines ...string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		io.Copy(io.Discard, r.Body)
-		fmt.Fprint(w, strings.Join(lines, "\n")+"\n")
+		for _, line := range lines {
+			fmt.Fprintln(w, line)
+		}
 	}
 }
 
@@ -123,6 +125,19 @@ func TestAnAnswerThatIsNotWholeIsWorthNothing(t *testing.T) {
 		if strings.Contains(fmt.Sprint(err), "secret") {
 			t.Errorf("%s: a value goes to the log in %v", name, err)
 		}
+	}
+}
+
+func TestAnAnswerCutInTheMiddleOfALineMayBeTriedAgain(t *testing.T) {
+	client := pretend(t, func(w http.ResponseWriter, r *http.Request) {
+		io.Copy(io.Discard, r.Body)
+		fmt.Fprint(w, twoColumns+"\n"+`{"row":{"n":`)
+		http.NewResponseController(w).Flush()
+		panic(http.ErrAbortHandler)
+	})
+	_, _, err := client.Run(t.Context(), runner.Work{Code: "x", Rows: 1}, func([]transport.Column, []any) error { return nil })
+	if failed, ok := errors.AsType[*runner.Failure](err); !ok || !failed.Passing() {
+		t.Errorf("got %v", err)
 	}
 }
 
