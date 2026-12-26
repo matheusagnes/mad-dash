@@ -194,7 +194,11 @@ function Form({
     (made?.datasetUlid ? { datasetUlid: made.datasetUlid, spec: made.question ?? {} } : null);
   const ofModel = asked?.datasetUlid ?? null;
   const [view, setView] = useState<'drawing' | 'sql'>(isDrawn(sql) ? 'drawing' : 'sql');
-  const drawing = useDrawing(sql, setSql, ofModel === null && view === 'drawing');
+  const drawing = useDrawing(
+    sql,
+    setSql,
+    ofModel === null && language === 'sql' && view === 'drawing',
+  );
   const columns: Known[] = run.data?.columns ?? chosenIn(made);
   const table = made?.name ?? name ?? tableNameOf(label);
   const python = ofModel === null && language === 'python';
