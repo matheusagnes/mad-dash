@@ -113,7 +113,10 @@ func TestNoChannelGivesWhatARuleHides(t *testing.T) {
 	t.Run("webhooks", func(t *testing.T) { m.webhooks(t, system, hook) })
 }
 
-var anyULID = regexp.MustCompile(`[0-9A-HJKMNP-TV-Z]{26}`)
+var (
+	anyULID   = regexp.MustCompile(`[0-9A-HJKMNP-TV-Z]{26}`)
+	lowerULID = regexp.MustCompile(`\b[0-7][0-9a-hjkmnp-tv-z]{25}\b`)
+)
 
 // webhooks go to another system, where nobody knows who reads them: no message may have what a
 // rule hides from anybody, not even when it was Ana who did it. What is stored is what is sent.
@@ -390,7 +393,7 @@ func (m *market) copied() string {
 // anything that only Ana may read.
 func (m *market) check(t *testing.T, name string, person *tests.Person, body string) (tells bool) {
 	t.Helper()
-	body = strings.ToLower(body)
+	body = lowerULID.ReplaceAllString(strings.ToLower(body), "") // which could have any two letters
 	hidden := slices.Clone(m.secrets)
 	switch person {
 	case &m.eva:
@@ -452,7 +455,7 @@ var quiet = strings.Fields(`
 var refusing = strings.Fields(`
 	/api/v1/dashboards/{ulid}/public-link /api/v1/dashboards/{ulid}/integration /api/v1/metrics /api/v1/metrics/processes /api/v1/mcp/authorization
 	/api/v1/auth/oidc/redirect /api/v1/organizations/current/operational-diagnostics /api/v1/widgets/{ulid}/question
-	/api/v1/lake/datasources/{ulid}/table /api/v1/lake/datasources/{ulid}/pace`)
+	/api/v1/lake/datasources/{ulid}/table /api/v1/lake/datasources/{ulid}/pace /api/v1/ai/reviews`)
 
 // queries are what some routes need to be asked for.
 func (m *market) queries() map[string][]string {
@@ -746,6 +749,7 @@ var writes = strings.Fields(`
 	PATCH /api/v1/widgets/{widget}/alerts/{alert} PATCH /api/v1/dashboards/{dashboard}/subscriptions/{subscription}
 	POST /api/v1/widgets/{widget}/alerts POST /api/v1/dashboards/{dashboard}/subscriptions POST /api/v1/widgets/{ulid}/exports POST /api/v1/exports/{ulid}/close
 	POST /api/v1/dashboards/{ulid}/exports POST /api/v1/dashboards/{dashboard}/subscriptions/{subscription}/send
+	POST /api/v1/formulas/check POST /api/v1/formulas/draft
 	POST /api/v1/ai/chat PUT /api/v1/dashboards/{ulid}/chosen-filters`)
 
 type inquiry struct {
