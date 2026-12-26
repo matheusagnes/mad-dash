@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
+	"app/factors"
 	"app/handlers/accounts"
 	"app/models"
 	"app/oidc"
@@ -151,6 +152,9 @@ func socialAccount(ctx context.Context, method models.Method, profile *social.Pr
 	if email == "" || profile.ID == "" {
 		return nil, errUnverified
 	}
+	if user, err := halfway(ctx, email); user != nil || err != nil {
+		return user, err
+	}
 	name := []rune(cmp.Or(strings.TrimSpace(profile.Name), profile.Nickname, strings.Split(email, "@")[0]))
 	user, err := account(ctx, oidc.Identity{Email: email, Name: string(name[:min(len(name), 255)])}, services.From(ctx).Settings.SocialSignUp)
 	if err != nil {
@@ -161,6 +165,26 @@ func socialAccount(ctx context.Context, method models.Method, profile *social.Pr
 	}
 
 	return user, model.Create(ctx, &models.SocialAccount{UserID: user.ID, Provider: method, ProviderID: profile.ID, CreatedAt: date.Now(ctx)})
+}
+
+// halfway finds who still has to give the code of their second factor. Until then nothing
+// changes in the account: who only reads the emails of somebody must not take their password
+// away, nor leave an account of their own linked to it.
+func halfway(ctx context.Context, email string) (*models.User, error) {
+	found, err := model.Query[models.User]().WhereRaw("LOWER(email) = ?", email).Limit(2).Get(ctx)
+	if err != nil || len(found) != 1 {
+		return nil, err
+	}
+	user := &found[0]
+	factor, err := factors.Of(ctx, user.ID)
+	if factor == nil || err != nil {
+		return nil, err
+	}
+	if user.DeactivatedAt != nil {
+		return nil, errRefused
+	}
+
+	return user, managed(ctx, user)
 }
 
 // managed refuses who a directory put in an organization. Their company decides how they

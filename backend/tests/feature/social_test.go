@@ -174,6 +174,26 @@ func TestGoogleDoesNotSkipTheSecondFactor(t *testing.T) {
 	contains(t, client.WithToken(opened.Token).Get("/api/v1/me/account").AssertOK().Body, `"method":"google"`)
 }
 
+func TestNothingChangesBeforeTheCode(t *testing.T) {
+	client := tests.New(t, with(withSocial, "MD_AUTH_PER_MINUTE", "100"))
+	client.Freeze()
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	enroll(t, client.WithToken(ana.Token))
+	if what, value := arrive(t, client, social.Google, google("1", "ana@example.com", true)); what != "challenge" {
+		t.Fatalf("%s: %s", what, value)
+	}
+	client.WithToken(ana.Token).Get(here).AssertOK()
+	challenge(t, client, "ana@example.com", tests.Password)
+	client.AssertDatabaseCount("social_accounts", 0)
+
+	if _, err := db.Table("users").Update(client.Context(), db.Values{"deactivated_at": "2026-01-01 00:00:00"}); err != nil {
+		t.Fatal(err)
+	}
+	if what, failure := arrive(t, client, social.Google, google("1", "ana@example.com", true)); what != "error" || failure != "sso.failed" {
+		t.Errorf("a deactivated account: %s %s", what, failure)
+	}
+}
+
 func TestWhoHasNoPasswordCanHaveASecondFactor(t *testing.T) {
 	client := tests.New(t, withSocial)
 	client.Freeze()
