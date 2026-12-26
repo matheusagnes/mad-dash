@@ -201,6 +201,9 @@ func rows(t *testing.T, path, query string) string {
 			if at, ok := cell.(time.Time); ok {
 				cell = strings.TrimSuffix(at.UTC().Format(time.DateTime), " 00:00:00")
 			}
+			if text, ok := cell.([]byte); ok {
+				cell = string(text)
+			}
 			texts[i] = fmt.Sprint(cell)
 		}
 		lines = append(lines, strings.Join(texts, "/"))
@@ -589,7 +592,8 @@ func TestNoCredentialIsEverShown(t *testing.T) {
 	slog.SetDefault(slog.New(slog.NewTextHandler(&log, &slog.HandlerOptions{Level: slog.LevelDebug})))
 	defer slog.SetDefault(before)
 
-	a := open(t, nil)
+	path := filepath.Join(t.TempDir(), "app.sqlite")
+	a := open(t, map[string]string{"DATABASE_URL": "sqlite:" + path})
 	server := start(t)
 	server.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusForbidden)
@@ -605,16 +609,20 @@ func TestNoCredentialIsEverShown(t *testing.T) {
 	say(a.as(a.ana).PostJSON(connections+"/"+connection.ULID+"/check", nil))
 	say(a.as(a.ana).PostJSON(accounts+"/"+account.ULID+"/sync", nil))
 	say(a.as(a.ana).PostJSON(connections, map[string]any{"connector": "rest", "fields": map[string]any{"url": server.URL, "auth": "query", "keyName": "token", "key": "typed-k3y"}}))
-	for _, path := range []string{base, base + "/apps", connections, accounts, accounts + "/" + account.ULID, accounts + "/" + account.ULID + "/runs"} {
-		say(a.as(a.ana).Get(path).AssertOK())
+	for _, address := range []string{base, base + "/apps", connections, accounts, accounts + "/" + account.ULID, accounts + "/" + account.ULID + "/runs"} {
+		say(a.as(a.ana).Get(address).AssertOK())
 	}
 	seen.WriteString(log.String())
-	for _, table := range []string{"connector_apps", "connector_connections", "connector_handshakes", "connector_accounts", "connector_tables", "connector_runs", "query_runs", "audit_events", "workflow_runs", "workflow_steps"} {
-		found, err := db.Table(table).Get(a.client.Context())
-		if err != nil {
-			continue // the framework may name its tables otherwise
+	kept := 0
+	for table := range strings.FieldsSeq(rows(t, path, "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")) {
+		content := rows(t, path, `SELECT * FROM "`+table+`"`)
+		if strings.HasPrefix(table, "connector_") && content != "" {
+			kept++
 		}
-		fmt.Fprintln(&seen, found)
+		seen.WriteString(content)
+	}
+	if kept < 5 {
+		t.Errorf("only %d tables of the accounts have something to look at", kept)
 	}
 	for _, secret := range []string{appSecret, "d3veloper", "access-t0ken", "renewal-t0ken", "typed-k3y"} {
 		if at := strings.Index(seen.String(), secret); at >= 0 {
