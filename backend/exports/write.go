@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"time"
 
 	"go.laravel.com/date"
@@ -169,7 +170,7 @@ func fill(ctx context.Context, export *models.Export, path string) (db.Values, e
 		}
 		told = time.Now()
 
-		return tell(ctx, export, db.Values{"row_count": rows, "bytes": size.bytes})
+		return tell(ctx, export, db.Values{"row_count": rows, "bytes": size.bytes.Load()})
 	}
 	most := settings.Rows
 	var to sheet.Writer
@@ -199,7 +200,7 @@ func fill(ctx context.Context, export *models.Export, path string) (db.Values, e
 		}
 		sums.add(some, table.Rows)
 		rows += len(table.Rows)
-		if size.bytes > settings.Bytes {
+		if size.bytes.Load() > settings.Bytes {
 			return errFull
 		}
 
@@ -227,18 +228,19 @@ func fill(ctx context.Context, export *models.Export, path string) (db.Values, e
 	}
 
 	return db.Values{
-		"status": models.ExportReady, "row_count": rows, "bytes": size.bytes, "truncated": more, "expires_at": date.Now(ctx).Add(settings.Age),
+		"status": models.ExportReady, "row_count": rows, "bytes": size.bytes.Load(), "truncated": more, "expires_at": date.Now(ctx).Add(settings.Age),
 	}, nil
 }
 
+// counted may be read while a PDF is being written.
 type counted struct {
 	to    io.Writer
-	bytes int64
+	bytes atomic.Int64
 }
 
 func (c *counted) Write(some []byte) (int, error) {
 	n, err := c.to.Write(some)
-	c.bytes += int64(n)
+	c.bytes.Add(int64(n))
 
 	return n, err
 }

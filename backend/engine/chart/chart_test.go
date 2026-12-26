@@ -112,7 +112,8 @@ func TestEveryChart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if said := texts(t, image.SVG); !strings.Contains(said, "1,2\u00a0MBRL") || image.Height != 200 {
+	// The versions of Node do not agree on the space before the currency.
+	if said := strings.ReplaceAll(texts(t, image.SVG), "\u00a0", ""); !strings.Contains(strings.ReplaceAll(said, " ", ""), "1,2MBRL") || image.Height != 200 {
 		t.Errorf("got %d %s", image.Height, image.SVG)
 	}
 }

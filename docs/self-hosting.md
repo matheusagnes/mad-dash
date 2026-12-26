@@ -1,6 +1,6 @@
 # Self-hosting
 
-mad-dash is **one container image of 67 MB**: a program that serves the studio, the API, the
+mad-dash is **one container image of 57 MB**: a program that serves the studio, the API, the
 embedded dashboards and the public links, works on the queue, and runs the schedule. It
 needs a directory to keep its files. PostgreSQL and Redis are options.
 
@@ -151,7 +151,7 @@ for the server ([results](verification/backend-go-2026-12-25.json)):
 
 | | |
 |---|---|
-| Image | 67 MB |
+| Image | 57 MB |
 | From the start of the container to the first answer | 0.2 s |
 | Memory at rest | 11 MB for each role; about 18 MB with all of them in one container |
 | 20 people opening dashboards of 12 widgets at the same time, without cache | 70 to 82 dashboards a second, half of them in under 0.28 s |
