@@ -305,6 +305,7 @@ the customers only put jobs in the queue, for the workers.
 | `mad-dash:send-subscriptions` | every 15 min | queues due dashboard digests (email, Slack, webhooks) |
 | `mad-dash:check-alerts` | every 15 min | queues due widget alert evaluations |
 | `mad-dash:sync-accounts` | every minute | queues the tables of the [connected accounts](connected-accounts.md) that are due, and renews the connections about to end |
+| `mad-dash:make-tables` | every minute | goes on with the [generated tables](lake.md#tables-made-of-others) that wait for their turn |
 | `mad-dash:sync-schemas` | every 6 hours | queues one schema introspection per data source |
 | `mad-dash:warm-cache` | every 15 min | queues a cache warm-up for every published dashboard whose policy is `scheduled` and whose window has passed |
 | `mad-dash:materialize-datasets` | hourly | refreshes every dataset whose materialization schedule is due |
@@ -312,6 +313,7 @@ the customers only put jobs in the queue, for the workers.
 | `mad-dash:prune-usage` | daily | deletes `usage_events` and `dashboard_cache_stats` older than `MD_USAGE_RETENTION_DAYS` |
 | `mad-dash:prune-query-runs` | daily | deletes `query_runs` older than `MD_QUERY_RUN_RETENTION_DAYS` |
 | `mad-dash:prune-readings` | daily, 03:50 | deletes the history of the readings of the connected accounts, after as long as `query_runs` |
+| `mad-dash:prune-tables` | daily, 03:55 | deletes the history of the generated tables, after as long as `query_runs` |
 | `mad-dash:prune-agent-calls` | daily, 03:00 | deletes what each agent token called (`mcp_access_logs`) longer ago than `MD_MCP_LOG_RETENTION_DAYS` |
 | `mad-dash:prune-audit` | daily, 03:30 | deletes lines of the [audit trail](audit.md) older than `MD_AUDIT_RETENTION_DAYS` |
 | `mad-dash:prune-sign-ins` | daily, 03:10 | deletes sign-ins older than `MD_SIGN_IN_RETENTION_DAYS`, and the sessions and password links that ended |

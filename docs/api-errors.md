@@ -168,6 +168,15 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `lake.key_unknown` | 409 | In a copy, or when looking for a person: the codes were made with an `APP_KEY` that the server does not have. Put it in `APP_PREVIOUS_KEYS`. When only the codes of a table are of that key, copying the table again is enough. |
 | `lake.key_changed` | — | In a copy: `APP_KEY` changed in the middle of it. Another run, of the whole table, began by itself. |
 | `lake.engine_failed` | — | In a copy: the program could not publish it. Its log says why. |
+| `transform.invalid` | 422 | A [generated table](lake.md#tables-made-of-others) cannot be made as it was asked. `details.reason` says why: `name`, `taken`, `room`, `params`, `columns`, `missing`, `mark`, `cycle`, `dataset`, `calculated`, `engine` or `per_customer`. |
+| `transform.running` | 409 | The table is being made. |
+| `transform.in_use` | 409 | Another generated table is made of it: `details.label`. |
+| `transform.no_source` | — | When making a table: its data source is in the trash, or got rules for its rows. |
+| `transform.too_many_rows` | — | When making a table: more rows than `MD_LAKE_MAX_ROWS`. Make only what changed. |
+| `transform.column_missing` | — | When making a table: the key or the date of change is not in the answer, or two columns have the same name. |
+| `transform.column_mark` | — | When making a table: what tells the new rows is neither a date nor a whole number. |
+| `transform.column_type` | — | When making a table: a column has a type that is not kept. Turn it into text. |
+| `transform.no_space` | — | When making a table: the organization has `MD_LAKE_MAX_GB` in the lake. |
 | `query.timeout` | 504 | The query exceeded the configured statement timeout (`MD_STATEMENT_TIMEOUT_MS`). |
 
 The codes are in `backend/api/codes.go`, and a test fails when one of them is not here.

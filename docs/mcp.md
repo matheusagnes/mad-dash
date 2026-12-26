@@ -117,6 +117,7 @@ person can bring it back.
 | Orientation | `whoami`, `search`, `list_customers`, `compare_customers`, `get_glossary` |
 | Connections | `list_data_sources`, `get_data_source_schema`, `run_sql`, `test_data_source`, `list_connected_accounts`, `sync_connected_account` |
 | [The lake](lake.md#assistants-and-agents) | `list_lake_tables`, `get_lake_table`, `inspect_lake_source`, `query_lake`, `propose_lake_plan`, `get_lake_plan`, `cancel_lake_plan`, `run_lake_table`, `cancel_lake_run` |
+| [Generated tables](lake.md#tables-made-of-others), with the permission to make them | `list_transforms`, `get_transform`, `create_transform`, `run_transform` |
 | Semantic models | `list_datasets`, `get_dataset`, `create_dataset`, `update_dataset`, `delete_dataset`, `get_dataset_usage`. The segments of a model are in its definition |
 | Goals | `list_goals`, `get_goal`, `get_goal_progress`, `create_goal`, `update_goal`, `set_goal_values`, `delete_goal` |
 | Glossary | `create_term`, `update_term`, `delete_term` |
@@ -142,7 +143,7 @@ Three of these carry most of the weight:
   "send me a test link" in one call.
 
 A token made without choosing its tools has none of the ones that delete, nor `propose_lake_plan`,
-`cancel_lake_plan`, `run_lake_table` and `cancel_lake_run`: check them in Settings › MCP.
+`cancel_lake_plan`, `run_lake_table`, `cancel_lake_run`, `create_transform` and `run_transform`: check them in Settings › MCP.
 
 An agent does not create or edit a **connection**, nor a **channel** of notifications: they have
 secrets, which do not travel through an agent. A person makes them once in the studio. It creates a
