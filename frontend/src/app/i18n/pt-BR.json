@@ -5901,7 +5901,8 @@
       "failed": "Não foi possível carregar os relatórios fechados.",
       "deleteTitle": "Excluir “{{name}}”?",
       "deleteText": "Ninguém mais poderá baixar este relatório, e ele não vai para a lixeira. Um relatório feito hoje pode trazer outros números.",
-      "saved": "“{{name}}” foi guardado."
+      "saved": "“{{name}}” foi guardado.",
+      "filters": "Só com os filtros: {{filters}}"
     }
   },
   "history": {

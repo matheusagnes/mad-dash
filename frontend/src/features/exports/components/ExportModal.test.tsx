@@ -149,6 +149,7 @@ it('closes a file with a name, and deletes a closed one only after asking', asyn
         {
           ...file,
           name: 'Março',
+          filters: ['UF: SP', 'Cliente: contém <b>'],
           closedBy: { ulid: 'u1', name: 'Ana' },
           closedAt: '2027-01-13T12:00:00Z',
         },
@@ -175,6 +176,7 @@ it('closes a file with a name, and deletes a closed one only after asking', asyn
   const closed = within(await screen.findByRole('region', { name: 'Relatórios fechados' }));
   expect(sent).toEqual({ name: 'Março' });
   expect(closed.getByText('2.500 linhas · fechado por Ana em 13/01/2027')).toBeVisible();
+  expect(closed.getByText('Só com os filtros: UF: SP · Cliente: contém <b>')).toBeVisible();
   await user.click(closed.getByRole('button', { name: 'Baixar Março (CSV)' }));
   await waitFor(() =>
     expect(download).toHaveBeenLastCalledWith(

@@ -5901,7 +5901,8 @@
       "failed": "The closed reports could not be loaded.",
       "deleteTitle": "Delete “{{name}}”?",
       "deleteText": "Nobody will be able to download this report any more, and it does not go to the trash. A report made today may have other numbers.",
-      "saved": "“{{name}}” was kept."
+      "saved": "“{{name}}” was kept.",
+      "filters": "Only with the filters: {{filters}}"
     }
   },
   "history": {

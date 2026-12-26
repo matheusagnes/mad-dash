@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -24,6 +25,7 @@ import (
 	"app/models"
 	"app/outside"
 	"app/permissions"
+	"app/prints"
 	"app/services"
 	"app/tenant"
 )
@@ -166,7 +168,12 @@ func fill(ctx context.Context, export *models.Export, path string) (db.Values, e
 	if err != nil {
 		return nil, err
 	}
-	started := db.Values{"scope": scope, "status": models.ExportRunning, "row_count": 0}
+	effect, err := card.Effect(ctx, request)
+	if err != nil {
+		return nil, err
+	}
+	filters := prints.Filters(ctx, effect, language(ctx, export))
+	started := db.Values{"scope": scope, "filters": db.NewJSON(filters), "status": models.ExportRunning, "row_count": 0}
 	// Some databases take longer to count the rows than to give the first ones.
 	if total, err := card.Count(ctx, request); err == nil {
 		started["total"] = total
@@ -182,7 +189,7 @@ func fill(ctx context.Context, export *models.Export, path string) (db.Values, e
 		return nil, err
 	}
 	defer file.Close()
-	making := &making{export: export, card: card, request: request, size: &counted{to: file}, told: time.Now()}
+	making := &making{export: export, card: card, request: request, filters: filters, size: &counted{to: file}, told: time.Now()}
 	if export.Locale != nil {
 		making.reader = new(locale.Of(*export.Locale))
 	}
@@ -206,10 +213,20 @@ type making struct {
 	export  *models.Export
 	card    *boards.Card
 	request *boards.Request
+	filters []string       // the ones in effect, in words
 	reader  *locale.Locale // nil for a machine
 	size    *counted
 	rows    int
 	told    time.Time
+}
+
+// about says that not all of the rows are in the file.
+func (m *making) about(words words) string {
+	if len(m.filters) == 0 {
+		return ""
+	}
+
+	return words.filters + strings.Join(m.filters, " · ")
 }
 
 // tell says how far it is, now and then. It fails when nobody wants the file any more.
@@ -254,6 +271,11 @@ func (m *making) table(ctx context.Context) (more bool, err error) {
 	} else {
 		to = sheet.NewWriter(m.size, sheet.Format(m.export.Format), m.export.Title, m.reader)
 	}
+	if book, about := bookOf(to), m.about(said[language(ctx, m.export)]); book != nil && m.reader != nil && about != "" {
+		if err := book.Text(about); err != nil {
+			return false, err
+		}
+	}
 	hasHeader, sums := false, &total{}
 	more, err = m.card.Every(ctx, m.request, m.most(ctx), func(some *block.Table) error {
 		table, _ := sheet.Tabulate(some, m.reader)
@@ -282,12 +304,20 @@ func (m *making) table(ctx context.Context) (more bool, err error) {
 		if isPDF {
 			end = totals{page}
 		}
-		err = sums.write(end, func() (block.Keys, error) { return m.card.TotalRow(ctx, m.request) })
+		var blank bool
+		blank, err = sums.write(end, func() (block.Keys, error) { return m.card.TotalRow(ctx, m.request) })
+		switch why := said[language(ctx, m.export)].noTotal; {
+		case err != nil || !blank:
+		case isPDF:
+			err = page.note(why)
+		case bookOf(to) != nil:
+			err = bookOf(to).Text(why)
+		}
 	}
 	if isPDF && err != nil {
 		page.stop()
 	} else if isPDF && more {
-		err = page.cut()
+		err = page.note(page.words.cut)
 	}
 
 	return more, errors.Join(err, to.Close())

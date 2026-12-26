@@ -22,6 +22,7 @@ type Page struct {
 // the bands are the ones that have something to say on a page without numbers.
 type Look struct {
 	Title, Note, Lang string
+	About             string // the filters in effect, or nothing
 	Accent, Ink       string
 	Stripes           bool
 	Logo              string // a PNG or JPEG as a data URI
@@ -60,7 +61,11 @@ func NewPage(to io.Writer, look Look, headers []string, right []bool, reader *lo
 		}
 		p.out.WriteString("</div>")
 	}
-	p.write(`<h1>%s</h1><p class="note">%s</p><div class="scroll"><table><thead><tr>`, look.Title, look.Note)
+	p.write(`<h1>%s</h1><p class="note">%s</p>`, look.Title, look.Note)
+	if look.About != "" {
+		p.write(`<p class="note">%s</p>`, look.About)
+	}
+	p.out.WriteString(`<div class="scroll"><table><thead><tr>`)
 	for i, header := range headers {
 		class := ""
 		if right[i] {

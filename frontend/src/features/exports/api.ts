@@ -30,6 +30,8 @@ export interface ClosedReport {
   rows: number;
   bytes: number;
   truncated: boolean;
+  /** The ones that leave only some of the rows in it, in words. */
+  filters: string[];
   /** Null after they left. */
   closedBy: { ulid: string; name: string } | null;
   closedAt: string;

@@ -29,6 +29,7 @@ type layout struct {
 	fill   *strings.Replacer
 	title  string
 	note   string
+	about  string // the filters in effect
 	logo   string // as a data URI
 	lang   string
 	reader *locale.Locale
@@ -101,7 +102,7 @@ func (l *layout) band(band *widget.ReportBand) *paper.Band {
 func (l *layout) paper() paper.Table {
 	report := &l.report
 	table := paper.Table{
-		Title: l.title, Note: l.note, Lang: l.lang, Page: l.words.page, Columns: make([]paper.Column, len(l.Headers)),
+		Title: l.title, Note: l.note, About: l.about, Lang: l.lang, Page: l.words.page, Columns: make([]paper.Column, len(l.Headers)),
 		Look: paper.Look{
 			Paper: papers[report.Paper], Landscape: report.Landscape, Size: report.Size, Accent: report.Accent, Stripes: report.Stripes,
 			Header: l.band(report.Header), Footer: l.band(report.Footer),
@@ -129,7 +130,7 @@ var papers = map[widget.Paper]string{"letter": "us-letter", "legal": "us-legal",
 func (l *layout) html() outline.Look {
 	table := l.paper()
 	look := outline.Look{
-		Title: l.title, Note: l.note, Lang: l.lang, Accent: table.Look.Accent, Ink: paper.InkOver(table.Look.Accent), Stripes: table.Look.Stripes, Logo: l.logo,
+		Title: l.title, Note: l.note, About: l.about, Lang: l.lang, Accent: table.Look.Accent, Ink: paper.InkOver(table.Look.Accent), Stripes: table.Look.Stripes, Logo: l.logo,
 	}
 	texts := func(band *paper.Band) []string {
 		if band == nil {
@@ -157,15 +158,16 @@ func (l *layout) html() outline.Look {
 type bound interface {
 	begin() error
 	line(outline.Line) error
-	cut() error // there are more rows
+	note(text string) error // after the lines
 	close() error
 }
 
 func (m *making) report(ctx context.Context) (more bool, err error) {
-	layout, err := layoutOf(ctx, m.card, m.export.Title, language(m.export))
+	layout, err := layoutOf(ctx, m.card, m.export.Title, language(ctx, m.export))
 	if err != nil {
 		return false, err
 	}
+	layout.about = m.about(layout.words)
 	var to bound
 	switch sheet.Format(m.export.Format) {
 	case sheet.PDF:
@@ -180,6 +182,7 @@ func (m *making) report(ctx context.Context) (more bool, err error) {
 	default:
 		to = &flat{layout, sheet.NewWriter(m.size, sheet.Format(m.export.Format), m.export.Title, layout.reader)}
 	}
+	blank := false
 	more, err = m.card.Report(ctx, m.request, m.most(ctx), layout.reader, func(paged boards.Paged) error {
 		layout.Paged = paged
 
@@ -190,6 +193,7 @@ func (m *making) report(ctx context.Context) (more bool, err error) {
 			if one.Kind == outline.Row {
 				rows++
 			}
+			blank = blank || one.Blank
 			if err := to.line(one); err != nil {
 				return err
 			}
@@ -200,8 +204,11 @@ func (m *making) report(ctx context.Context) (more bool, err error) {
 	if errors.Is(err, errFull) {
 		more, err = true, nil
 	}
+	if err == nil && blank {
+		err = to.note(layout.words.noTotal)
+	}
 	if err == nil && more {
-		err = to.cut()
+		err = to.note(layout.words.cut)
 	}
 	if pages, isPDF := to.(*printed); isPDF && err != nil {
 		pages.stop()
@@ -222,8 +229,20 @@ func (p *printed) begin() error {
 }
 
 func (p *printed) line(one outline.Line) error { return p.add(p.layout.line(one)) }
-func (p *printed) cut() error                  { return p.pages.cut() }
+func (p *printed) note(text string) error      { return p.pages.note(text) }
 func (p *printed) close() error                { return p.pages.Close() }
+
+// book is a workbook, where a text may be a row. The rows of a CSV are only the ones of the table.
+type book interface {
+	Strong(cells []sheet.Cell) error
+	Text(text string) error
+}
+
+func bookOf(to sheet.Writer) book {
+	found, _ := to.(book)
+
+	return found
+}
 
 // flat is for CSV and Excel, where the names of the groups and of the totals are rows too.
 type flat struct {
@@ -231,11 +250,19 @@ type flat struct {
 	to sheet.Writer
 }
 
-func (f *flat) begin() error { return f.to.Header(f.Headers) }
+func (f *flat) begin() error {
+	if f.about != "" {
+		if err := f.note(f.about); err != nil {
+			return err
+		}
+	}
+
+	return f.to.Header(f.Headers)
+}
 
 func (f *flat) line(one outline.Line) error {
 	written := f.layout.line(one)
-	if book, isBook := f.to.(interface{ Strong([]sheet.Cell) error }); isBook && written.kind != paper.Row {
+	if book := bookOf(f.to); book != nil && written.kind != paper.Row {
 		return book.Strong(written.cells)
 	}
 	cells := written.cells
@@ -246,7 +273,14 @@ func (f *flat) line(one outline.Line) error {
 	return f.to.Row(cells)
 }
 
-func (f *flat) cut() error   { return nil }
+func (f *flat) note(text string) error {
+	if book := bookOf(f.to); book != nil {
+		return book.Text(text)
+	}
+
+	return nil
+}
+
 func (f *flat) close() error { return f.to.Close() }
 
 // browsed waits for the first rows, which say what columns have numbers.
@@ -303,13 +337,13 @@ func (b *browsed) write(one outline.Line) error {
 	return b.page.Line(one, name)
 }
 
-func (b *browsed) cut() error {
+func (b *browsed) note(text string) error {
 	if b.page == nil {
 		if err := b.open(); err != nil {
 			return err
 		}
 	}
-	b.page.Note(b.words.cut)
+	b.page.Note(text)
 
 	return nil
 }

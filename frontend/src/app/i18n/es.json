@@ -5901,7 +5901,8 @@
       "failed": "No se pudieron cargar los informes cerrados.",
       "deleteTitle": "¿Eliminar “{{name}}”?",
       "deleteText": "Nadie más podrá descargar este informe, y no va a la papelera. Un informe hecho hoy puede traer otros números.",
-      "saved": "“{{name}}” quedó guardado."
+      "saved": "“{{name}}” quedó guardado.",
+      "filters": "Solo con los filtros: {{filters}}"
     }
   },
   "history": {

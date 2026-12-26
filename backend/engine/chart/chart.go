@@ -74,6 +74,8 @@ type Asking struct {
 	Filters any            `json:"filters"`
 	Values  map[string]any `json:"values"` // by the key of the filter
 	Texts   []Text         `json:"texts"`
+	// Conditions are the ones that somebody chose in a table: a list of label, type, op and value.
+	Conditions any `json:"conditions,omitzero"`
 }
 
 type Text struct {

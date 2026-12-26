@@ -24,6 +24,7 @@ import (
 type Table struct {
 	Title   string
 	Note    string // beside the title, as the date of the data
+	About   string // over the table, as the filters in effect
 	Lang    string
 	Page    string // "Page {page} of {pages}"
 	Columns []Column
@@ -93,6 +94,7 @@ type column struct {
 type part struct {
 	Title     string   `json:"title"`
 	Note      string   `json:"note"`
+	About     string   `json:"about"`
 	Lang      string   `json:"lang"`
 	Page      string   `json:"page"`
 	Size      float64  `json:"size"`
@@ -230,7 +232,7 @@ func (d *desk) measure(ctx context.Context, table Table, lines iter.Seq2[Line, e
 		one.Rows, one.First, one.Offset, one.Measuring = slices.Concat(open, now), before-len(open), pages, true
 		covers := 0
 		if parts > 0 {
-			one.Cover = nil
+			one.Cover, one.About = nil, ""
 		} else if one.Cover != nil {
 			covers = 1
 		}
@@ -385,7 +387,7 @@ func shape(table Table, lines []Line) *part {
 		size = 6.5
 	}
 	one := &part{
-		Title: written(table.Title, 200), Note: written(table.Note, 200), Lang: table.Lang, Page: table.Page,
+		Title: written(table.Title, 200), Note: written(table.Note, 200), About: written(table.About, 1000), Lang: table.Lang, Page: table.Page,
 		Size: size, Landscape: count > 6, Columns: make([]column, count), Rows: []Line{},
 		Look: sheet{cmp.Or(look.Paper, "a4"), look.Accent, InkOver(look.Accent), look.Stripes, len(look.Logo) > 0, look.Header.written(), look.Footer.written()},
 	}
