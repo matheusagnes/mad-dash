@@ -60,6 +60,26 @@ person who installs mad-dash can also do it for every organization, with
 testing only takes the people that it lists, and its access ends after seven days;
 `spreadsheets.readonly` needs the verification of Google when people of other companies sign in.
 
+## Use a Google spreadsheet as a table
+
+One sheet of a spreadsheet becomes one table, which is read again on a schedule:
+
+1. In **Connected accounts → Connect an account**, choose *Google Sheets* and sign in. The permission is only to read.
+2. Paste the address of the spreadsheet, as the browser shows it. It has to be one that the person who
+   signed in can open. When the titles are not in the first row, say which one has them.
+3. Choose the sheet in the list, and check what each column is: its title, its type, and whether it is
+   personal. Dates, money and percentages come from the format of the cells.
+4. Give the table a name, and say where to keep it and how often to read it, from every hour to once a day.
+
+From then on it is a table like any other, for models, cards, filters, alerts and the assistant. Each time,
+all of its rows take the place of the ones from before. Empty rows are left out, and so is a cell with an error of
+a formula, such as `#DIV/0!`. A column that somebody adds to the sheet is told on the screen, and is only read
+when it is chosen there. One that disappears stays without values, and is told too.
+
+For another sheet of the same spreadsheet, connect it again with the same connection. For a file that is sent
+once and not read again, see [spreadsheets](spreadsheet-imports.md). To keep the rows of a card *in* a
+spreadsheet, see [tables in a spreadsheet or in BigQuery](sending-tables.md).
+
 ## Who may do what
 
 - Only a person connects. A key of the API or a token of an agent cannot.

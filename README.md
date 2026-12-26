@@ -466,6 +466,7 @@ mad-dash/
 | [guided recovery](docs/recovery.md) | consistent Compose backups, isolated restore and migration rehearsals, recovery checklist |
 | [connectors](docs/connectors.md) | per-engine setup, the read-only guarantee, BigQuery & Snowflake in depth |
 | [connected accounts](docs/connected-accounts.md) | spreadsheets, APIs and other services, read on a schedule into tables |
+| [a Google spreadsheet as a table](docs/connected-accounts.md#use-a-google-spreadsheet-as-a-table) | choose a sheet, and it is read again on a schedule |
 | [tables in a spreadsheet or in BigQuery](docs/sending-tables.md) | the rows of a card, kept in Google Sheets or BigQuery on a schedule |
 | [semantic-layer](docs/semantic-layer.md) | models, joins & fan-out, expressions, metrics, materialization, pre-aggregations |
 | [content-as-code](docs/content-as-code.md) | dashboards, cards and the rest as files, git, the command line, a setup file, replacing a connection |

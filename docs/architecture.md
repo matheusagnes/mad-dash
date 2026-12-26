@@ -59,7 +59,7 @@ The [README](../README.md#how-it-works) carries the full index with a line on ea
 short version, roughly in the order you would read them:
 
 **Running it** — [Self-hosting](self-hosting.md) · [Configuration](configuration.md) ·
-[Caching](caching.md) · [Connectors](connectors.md) · [Connected accounts](connected-accounts.md)
+[Caching](caching.md) · [Connectors](connectors.md) · [Connected accounts](connected-accounts.md) · [A Google spreadsheet as a table](connected-accounts.md#use-a-google-spreadsheet-as-a-table)
 
 **Modelling** — [Semantic layer](semantic-layer.md) · [Models as code](models-as-code.md)
 · [Table metadata](table-metadata.md)
