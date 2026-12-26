@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -31,7 +32,8 @@ func servers(t *testing.T) map[string]Source {
 		"mariadb": {MySQL, "MD_TEST_MARIADB"}, "sqlserver": {SQLServer, "MD_TEST_SQLSERVER"},
 		"clickhouse": {ClickHouse, "MD_TEST_CLICKHOUSE"},
 		"oracle":     {Oracle, "MD_TEST_ORACLE"}, "oracle23": {Oracle, "MD_TEST_ORACLE23"},
-		"firebird": {Firebird, "MD_TEST_FIREBIRD"}, "firebird5": {Firebird, "MD_TEST_FIREBIRD5"},
+		"firebird25": {Firebird, "MD_TEST_FIREBIRD25"},
+		"firebird":   {Firebird, "MD_TEST_FIREBIRD"}, "firebird5": {Firebird, "MD_TEST_FIREBIRD5"},
 	} {
 		text := os.Getenv(server.variable)
 		if text == "" {
@@ -218,6 +220,7 @@ func TestCellsKeepWhatTheDatabaseWrote(t *testing.T) {
 		},
 	}
 	cells["mariadb"], cells["oracle23"], cells["firebird5"] = cells["mysql"], cells["oracle"], cells["firebird"]
+	cells["firebird25"] = slices.DeleteFunc(slices.Clone(cells["firebird"]), func(c cell) bool { return c.kind == "BOOLEAN" })
 
 	for name, source := range servers(t) {
 		t.Run(name, func(t *testing.T) {

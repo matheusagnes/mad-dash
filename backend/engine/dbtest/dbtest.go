@@ -12,7 +12,6 @@ import (
 	"strings"
 	"testing"
 
-	"app/engine/params"
 	"app/engine/sqlgen"
 	"app/engine/transport"
 )
@@ -26,6 +25,8 @@ type Database struct {
 	// Tolerance is for divisions and averages only. MySQL gives them four decimals more
 	// than the dividend has, so 2 / 3 is 0.6667.
 	Tolerance float64
+	// Old: its version has no windows, nor statistics.
+	Old bool
 }
 
 // All starts with the one the others are compared to. The variables hold
@@ -47,6 +48,8 @@ var All = []Database{
 		Boolean: "number(1)", Datetime: "timestamp", Moment: "timestamp with time zone", Tolerance: 1e-9},
 	{Name: "oracle23", Engine: sqlgen.Oracle, Variable: "MD_TEST_ORACLE23",
 		Boolean: "number(1)", Datetime: "date", Moment: "timestamp with time zone", Tolerance: 1e-9},
+	{Name: "firebird25", Engine: sqlgen.Firebird, Variable: "MD_TEST_FIREBIRD25",
+		Boolean: "smallint", Datetime: "timestamp", Moment: "timestamp", Tolerance: 1e-9, Old: true},
 	{Name: "firebird", Engine: sqlgen.Firebird, Variable: "MD_TEST_FIREBIRD",
 		Boolean: "boolean", Datetime: "timestamp", Moment: "timestamp", Tolerance: 1e-9},
 	{Name: "firebird5", Engine: sqlgen.Firebird, Variable: "MD_TEST_FIREBIRD5",
@@ -136,14 +139,6 @@ func (d Database) Drop(table string) string {
 
 // Native writes the ? marks and their values the way the transport wants them.
 func (d Database) Native(query string, args []any) (string, []any) {
-	if d.Engine == sqlgen.Firebird {
-		native, err := params.Firebird(query, args)
-		if err != nil {
-			panic(err)
-		}
-
-		return native, args
-	}
 	parts := strings.Split(query, "?")
 	named := make([]any, len(args))
 	for i, arg := range args {

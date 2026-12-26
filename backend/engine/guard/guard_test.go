@@ -75,6 +75,7 @@ func TestAccepted(t *testing.T) {
 		{"snowflake", "SELECT $1, $2 FROM t"},
 		{"", "SELECT a FROM t WHERE b = :b"},
 		{"oracle", "SELECT dbms_lob.substr(note, 100, 1), t.sys, v$name FROM t WHERE a = :1"},
+		{"oracle", "SELECT t.htp FROM t, u WHERE t.id = u.owa (+)"},
 		{"firebird", "SELECT FIRST 10 a, next, t.value FROM t WITH LOCK"},
 	} {
 		if err := Validate(c.sql, c.engine); err != nil {
@@ -117,6 +118,14 @@ func TestRefused(t *testing.T) {
 		{"oracle", "SELECT httpuritype('http://x').getclob() FROM dual", "httpuritype"},
 		{"oracle", "SELECT dbms_xmlgen.getxml('SELECT 1 FROM dual') FROM dual", "dbms_xmlgen"},
 		{"oracle", "SELECT * FROM orders@other", "@"},
+		{"oracle", "SELECT other.utl_http.request('http://x') FROM dual", "utl_http"},
+		{"oracle", `SELECT other."DBMS_XMLGEN".getxml('SELECT 1 FROM dual') FROM dual`, "dbms_xmlgen"},
+		{"oracle", "SELECT other.apex_web_service.make_rest_request('http://x') FROM dual", "apex_web_service"},
+		{"oracle", "SELECT other.owa_util.get_cgi_env('x') FROM dual", "owa_util"},
+		{"oracle", "SELECT other.htp.p('x') FROM dual", "htp"},
+		{"oracle", "SELECT other.htf.bold('x') FROM dual", "htf"},
+		{"oracle", "SELECT other.httpuritype('http://x').getclob() FROM dual", "httpuritype"},
+		{"oracle", "SELECT xmlparse(document '<!DOCTYPE x SYSTEM \"http://x\"><x/>') FROM dual", "xmlparse"},
 		{"oracle", "SELECT ids.nextval FROM dual", "nextval"},
 		{"oracle", "WITH FUNCTION f RETURN NUMBER IS PRAGMA AUTONOMOUS_TRANSACTION", "function"},
 		{"firebird", "SELECT gen_id(ids, 1) FROM rdb$database", "gen_id"},

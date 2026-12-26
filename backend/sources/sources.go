@@ -197,6 +197,8 @@ func address(source *models.DataSource) transport.Source {
 		}
 	case transport.Oracle:
 		to.SID = option(source, "name_type") == "sid"
+	case transport.Firebird:
+		to.Charset = option(source, "charset")
 	}
 	if HasSSLModes(source) {
 		to.TLS = transport.TLS{Mode: option(source, "ssl_mode"), Authority: option(source, "ssl_ca"), Certificate: option(source, "ssl_cert")}

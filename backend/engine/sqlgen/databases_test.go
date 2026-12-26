@@ -3,6 +3,7 @@ package sqlgen_test
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"slices"
@@ -13,6 +14,7 @@ import (
 	"time"
 
 	"app/engine/dbtest"
+	"app/engine/failure"
 	"app/engine/model"
 	"app/engine/ordered"
 	"app/engine/pivot"
@@ -133,6 +135,10 @@ func ask(t *testing.T, d dbtest.Database, prefix string, questions []question) [
 				}
 				sql, args := d.Native(query.SQL, query.Args)
 				result, err := pools.Run(t.Context(), source, sql, args...)
+				if refused, ok := errors.AsType[*failure.Error](err); ok && d.Old && refused.Code == failure.EngineTooOld &&
+					(strings.Contains(query.SQL, "over (") || strings.Contains(query.SQL, "_samp(")) {
+					continue
+				}
 				if err != nil {
 					t.Errorf("%s: %v\n%s\n%v", q.name, err, query.SQL, query.Args)
 

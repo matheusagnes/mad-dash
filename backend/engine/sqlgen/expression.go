@@ -109,8 +109,8 @@ func (w *writer) expression(node expr.Node, names names) (fragment, error) {
 	}
 	// condition is what an "and" or a case asks. value is anything else.
 	condition := func(node expr.Node) fragment {
-		if w.predicates && !isCondition(node) {
-			return format("({0} = 1)", write(node))
+		if w.truth != nil && !isCondition(node) {
+			return format("({0} = {1})", write(node), w.truth[0])
 		}
 
 		return write(node)
@@ -177,6 +177,11 @@ func (w *writer) expression(node expr.Node, names names) (fragment, error) {
 	case *expr.Binary:
 		if node.Op == "and" || node.Op == "or" {
 			out = format("({0} {1} {2})", condition(node.Left), raw(node.Op), condition(node.Right))
+
+			break
+		}
+		if other := besideEmpty(node); w.emptyText && other != nil {
+			out = format("({0} is {1}null)", value(other), negation(node.Op == "<>"))
 
 			break
 		}
@@ -270,18 +275,36 @@ func (w *writer) expression(node expr.Node, names names) (fragment, error) {
 	return out, nil
 }
 
-// valueOf writes an expression that is not asked as a condition. True is 1 where a condition
-// is not a value.
+// valueOf writes an expression that is not asked as a condition.
 func (w *writer) valueOf(node expr.Node, names names) (fragment, error) {
 	out, err := w.expression(node, names)
-	if err != nil || !w.predicates || !isCondition(node) {
+	if err != nil || w.truth == nil || !isCondition(node) {
 		return out, err
 	}
-	if out = format("(case when {0} then 1 when not {0} then 0 end)", out); len(out.sql) > maxFragment {
+	if out = format("(case when {0} then {1} when not {0} then {2} end)", out, w.truth[0], w.truth[1]); len(out.sql) > maxFragment {
 		return fragment{}, errTooLarge
 	}
 
 	return out, nil
+}
+
+// besideEmpty is what an expression says that is, or is not, an empty text. Nil when it says
+// something else.
+func besideEmpty(node *expr.Binary) expr.Node {
+	empty := func(side expr.Node) bool {
+		text, ok := side.(*expr.Text)
+
+		return ok && text.Value == ""
+	}
+	switch {
+	case node.Op != "=" && node.Op != "<>":
+	case empty(node.Right):
+		return node.Left
+	case empty(node.Left):
+		return node.Right
+	}
+
+	return nil
 }
 
 // isCondition tells whether an expression is true or false by the way it is written.

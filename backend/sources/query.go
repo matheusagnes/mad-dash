@@ -207,11 +207,6 @@ func native(engine, sql string, args []any) (string, []any, error) {
 	if engine == transport.ClickHouse {
 		return params.ClickHouse(sql, args, nil)
 	}
-	if engine == transport.Firebird {
-		native, err := params.Firebird(sql, args)
-
-		return native, args, err
-	}
 	native, err := params.Native(sql, engine, len(args))
 
 	return native, args, err

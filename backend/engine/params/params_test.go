@@ -3,12 +3,14 @@ package params
 import (
 	"database/sql"
 	"encoding/json/v2"
+	"errors"
 	"maps"
 	"reflect"
 	"slices"
 	"strings"
 	"testing"
 
+	"app/engine/failure"
 	"app/engine/ordered"
 	"app/engine/reference"
 	"app/engine/sqltext"
@@ -248,4 +250,22 @@ func code(pieces []sqltext.Piece) string {
 
 func carried(pieces []sqltext.Piece) []sqltext.Piece {
 	return slices.DeleteFunc(slices.Clone(pieces), func(piece sqltext.Piece) bool { return piece.Kind == sqltext.Code })
+}
+
+func TestTheMarkersOfFirebird(t *testing.T) {
+	got, err := Firebird("select ? from t where a = ? and b in (?, ?) and c = '?' and d = ?", []any{nil, "ação", int64(1), 1.5, true})
+	want := "select cast(? as varchar(1)) from t where a = cast(? as varchar(4)) and b in (cast(? as bigint), cast(? as double precision)) and c = '?' and d = cast(? as boolean)"
+	if got != want || err != nil {
+		t.Errorf("got %s, %v\nwant %s", got, err, want)
+	}
+	if _, err := Firebird("select ?", nil); err == nil {
+		t.Error("a marker without a value was accepted")
+	}
+	if _, err := Firebird("select ?", []any{strings.Repeat("ã", 8191)}); err != nil {
+		t.Error(err)
+	}
+	_, err = Firebird("select ?", []any{strings.Repeat("ã", 8192)})
+	if refused, ok := errors.AsType[*failure.Error](err); !ok || refused.Code != failure.InvalidParams {
+		t.Errorf("a text that does not fit gave %v", err)
+	}
 }

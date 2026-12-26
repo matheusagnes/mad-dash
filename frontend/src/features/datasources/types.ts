@@ -45,6 +45,9 @@ export const hasSslModes = (engine: Engine) =>
 export const sslModesOf = (engine: Engine): readonly SslMode[] =>
   engine === 'oracle' ? SSL_MODES.filter((mode) => mode !== 'prefer') : SSL_MODES;
 
+export const FIREBIRD_CHARSETS = ['UTF8', 'WIN1252', 'ISO8859_1'] as const;
+export type FirebirdCharset = (typeof FIREBIRD_CHARSETS)[number];
+
 /** Which certificates a mode has a use for. */
 export const sslUses = (mode: SslMode) => ({
   authority: mode === 'verify-ca' || mode === 'verify-full',
@@ -67,7 +70,7 @@ export const sslUses = (mode: SslMode) => ({
  *   UPPER CASE by Snowflake itself, which the backend reproduces at the edge.
  * - oracle: `name_type` says whether the database is a service or an old SID, and `schema` whose
  *   tables to read, the ones of the user when missing.
- * - firebird: `role`.
+ * - firebird: `role`, and `charset`, what its texts are in. The database is asked when missing.
  */
 export interface DataSourceOptions {
   ssl_mode?: SslMode;
@@ -83,6 +86,7 @@ export interface DataSourceOptions {
   warehouse?: string;
   role?: string;
   name_type?: 'service' | 'sid';
+  charset?: FirebirdCharset;
   [key: string]: unknown;
 }
 

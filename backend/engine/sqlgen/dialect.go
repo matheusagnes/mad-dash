@@ -64,7 +64,8 @@ type dialect struct {
 	quantile string
 	spreads  map[model.Aggregation]string
 	concat   string // between the parts, or the function when it ends in (
-	// emptyText: a null is an empty text in concat, and not what makes all of it null.
+	// emptyText: a null and an empty text are the same, which in concat is not what makes all
+	// of it null.
 	emptyText bool
 	// functions that are not spelled name(arguments).
 	functions map[string]string
@@ -86,8 +87,9 @@ type dialect struct {
 	windowsByAlias bool
 	// strictBranches: a decimal and a float cannot be results of the same case.
 	strictBranches bool
-	// predicates: a condition is not a value, nor a boolean, which is 0 or 1, a condition.
-	predicates bool
+	// truth is how true and false are written where a condition is not a value, nor a boolean a
+	// condition. Nil where they are the same.
+	truth []fragment
 	// bareAlias: a table and its other name have no "as" between them.
 	bareAlias bool
 	// dayText writes a day as a text where a cast would add the time.
@@ -305,7 +307,7 @@ var dialects = map[string]*dialect{
 		wildcards:  strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`, `[`, `\[`),
 		// The order is mandatory, and any row of a partition will do.
 		windowOrder: " order by (select null)",
-		predicates:  true,
+		truth:       []fragment{raw("1"), raw("0")},
 	},
 	ClickHouse: {
 		name:      ClickHouse,
@@ -473,7 +475,7 @@ var dialects = map[string]*dialect{
 		quantile:    "percentile_cont({1}) within group (order by {0})",
 		placeNulls:  true,
 		windowOrder: " order by null",
-		predicates:  true,
+		truth:       []fragment{raw("1"), raw("0")},
 		bareAlias:   true,
 	},
 	Firebird: {
@@ -515,6 +517,8 @@ var dialects = map[string]*dialect{
 		like:       "like",
 		ignoreCase: "like",
 		lowered:    true,
+		// Before version 3 a boolean is a number, and the transport sends one.
+		truth:      []fragment{value(true), value(false)},
 		likeEscape: ` escape '\'`,
 	},
 }

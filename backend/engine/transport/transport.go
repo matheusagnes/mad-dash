@@ -61,6 +61,7 @@ type Source struct {
 	Location string // of the dataset in BigQuery
 	MaxBytes int64  // what one query may read in BigQuery, which charges for it
 
+	Charset   string // in Firebird: one of FirebirdCharsets, and empty to ask the database
 	Schema    string // in Snowflake: PUBLIC when empty. In Oracle: the one of the user
 	Warehouse string // in Snowflake
 	Role      string // in Snowflake and Firebird

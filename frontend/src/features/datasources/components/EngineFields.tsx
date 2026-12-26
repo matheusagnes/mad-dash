@@ -39,36 +39,62 @@ export function EngineFields({ form, engine }: Props) {
     />
   );
 
+  const choice = (
+    name: 'nameType' | 'charset',
+    label: string,
+    hint: string,
+    options: Record<string, string>,
+  ) => (
+    <FormField
+      control={form.control}
+      name={name}
+      render={({ field }) => (
+        <FormItem>
+          <FormLabel>{label}</FormLabel>
+          <Select value={field.value} onValueChange={field.onChange}>
+            <FormControl>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+            </FormControl>
+            <SelectContent>
+              {Object.entries(options).map(([value, shown]) => (
+                <SelectItem key={value} value={value}>
+                  {shown}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <FormDescription>{hint}</FormDescription>
+          <FormMessage />
+        </FormItem>
+      )}
+    />
+  );
+
   switch (engine) {
     case 'oracle':
       return (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <FormField
-            control={form.control}
-            name="nameType"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t('fields.nameType')}</FormLabel>
-                <Select value={field.value} onValueChange={field.onChange}>
-                  <FormControl>
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                  </FormControl>
-                  <SelectContent>
-                    <SelectItem value="service">{t('form.oracleService')}</SelectItem>
-                    <SelectItem value="sid">{t('form.oracleSid')}</SelectItem>
-                  </SelectContent>
-                </Select>
-                <FormDescription>{t('form.nameTypeHint')}</FormDescription>
-              </FormItem>
-            )}
-          />
+          {choice('nameType', t('fields.nameType'), t('form.nameTypeHint'), {
+            service: t('form.oracleService'),
+            sid: t('form.oracleSid'),
+          })}
           {text('schema', t('fields.schema'), t('form.oracleSchemaHint'))}
         </div>
       );
     case 'firebird':
-      return text('role', t('fields.role'), t('form.firebirdRoleHint'));
+      return (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {choice('charset', t('fields.charset'), t('form.charsetHint'), {
+            auto: t('form.charsetAuto'),
+            UTF8: 'UTF-8',
+            WIN1252: 'Windows-1252',
+            ISO8859_1: 'ISO 8859-1',
+          })}
+          {text('role', t('fields.role'), t('form.firebirdRoleHint'))}
+        </div>
+      );
     default:
       return null;
   }

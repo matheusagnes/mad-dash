@@ -25,6 +25,7 @@ import { z } from 'zod';
 import {
   DATA_SOURCE_ENGINES,
   DATA_SOURCE_MODES,
+  FIREBIRD_CHARSETS,
   hasSslModes,
   isWarehouseEngine,
   SSL_MODES,
@@ -32,6 +33,7 @@ import {
   type DataSource,
   type DataSourcePayload,
   type Engine,
+  type FirebirdCharset,
   type SslMode,
 } from './types';
 
@@ -83,6 +85,8 @@ export interface ConnectionFormValues {
   role: string;
   /** oracle only — mapped onto options.name_type. */
   nameType: 'service' | 'sid';
+  /** firebird only — mapped onto options.charset, which 'auto' leaves out. */
+  charset: 'auto' | FirebirdCharset;
 }
 
 export const DEFAULT_PORTS: Record<Engine, number | null> = {
@@ -171,6 +175,7 @@ export function connectionFormSchema(t: TFunction<'connections'>, hasStoredCrede
       warehouse: z.string(),
       role: z.string(),
       nameType: z.enum(['service', 'sid']),
+      charset: z.enum(['auto', ...FIREBIRD_CHARSETS]),
     })
     .superRefine((values, ctx) => {
       if (values.engine === 'sqlite') return;
@@ -295,6 +300,7 @@ export function emptyConnectionValues(): ConnectionFormValues {
     warehouse: '',
     role: '',
     nameType: 'service',
+    charset: 'auto',
   };
 }
 
@@ -334,6 +340,7 @@ export function valuesFromDatasource(dataSource: DataSource): ConnectionFormValu
     warehouse: dataSource.options?.warehouse ?? '',
     role: dataSource.options?.role ?? '',
     nameType: dataSource.options?.name_type ?? 'service',
+    charset: dataSource.options?.charset ?? 'auto',
   };
 }
 
@@ -397,7 +404,10 @@ export function toDatasourcePayload(values: ConnectionFormValues): DataSourcePay
         : {}),
     };
   } else if (values.engine === 'firebird') {
-    payload.options = { role: values.role.trim() };
+    payload.options = {
+      role: values.role.trim(),
+      ...(values.charset === 'auto' ? {} : { charset: values.charset }),
+    };
   } else if (values.engine === 'sqlsrv') {
     payload.options = {
       encrypt: values.encrypt,

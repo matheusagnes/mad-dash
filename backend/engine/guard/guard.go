@@ -65,7 +65,7 @@ var (
 // In Oracle, packages and types reach other servers, read files, wait and run SQL that is in a
 // string.
 var (
-	oraclePackages        = set("httpuritype ftpuritype dburitype xdburitype uritype urifactory bfilename xmltype ctxsys ordsys mdsys xdb sys")
+	oraclePackages        = set("httpuritype ftpuritype dburitype xdburitype uritype urifactory bfilename xmltype xmlparse ctxsys ordsys mdsys xdb sys")
 	oraclePackageFamilies = []string{"utl_", "dbms_", "apex_", "owa", "htp", "htf"}
 	oracleReads           = set("dbms_lob")
 	firebirdFunctions     = set("gen_id set_context rdb$set_context")
@@ -197,7 +197,9 @@ func inspectToken(tokens []sqltext.Token, i int, engine string) error {
 		if t.Is("@") {
 			return refuse("forbidden_pattern", "@", "Reading another database through a link is not allowed.")
 		}
-		if (t.Kind == sqltext.Word || t.Kind == sqltext.Quoted && t.Text[0] == '"') && (called || at(1).Is(".")) && !at(-1).Is(".") && oraclePackage(t.Lower) {
+		// Another user may have a synonym for a package. What has (+) after it is a column.
+		used := called && !(at(2).Is("+") && at(3).Is(")")) || at(1).Is(".")
+		if used && (t.Kind == sqltext.Word || t.Kind == sqltext.Quoted && t.Text[0] == '"') && oraclePackage(t.Lower) {
 			return refuse("forbidden_keyword", t.Lower, "Keyword %q is not allowed.", t.Lower)
 		}
 		if t.Is("function") || t.Is("procedure") {

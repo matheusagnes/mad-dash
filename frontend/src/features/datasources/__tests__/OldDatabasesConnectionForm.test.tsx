@@ -70,5 +70,28 @@ describe('ConnectionForm — Oracle and Firebird', () => {
       database: 'C:\\dados\\erp.fdb',
       options: { role: 'RELATORIOS' },
     });
+    expect(sent.body?.options).not.toHaveProperty('charset');
+  });
+
+  it('keeps the character set that was chosen for Firebird', async () => {
+    const user = userEvent.setup();
+    let body: Record<string, unknown> | undefined;
+    server.use(
+      http.patch('*/api/v1/datasources/:ulid', async ({ request }) => {
+        body = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({ data: makeDatasource() });
+      }),
+    );
+    renderWithProviders(
+      <ConnectionForm
+        dataSource={makeDatasource({ engine: 'firebird', options: { charset: 'WIN1252' } })}
+      />,
+    );
+
+    expect(screen.getByLabelText('Caracteres')).toHaveTextContent('Windows-1252');
+    await user.click(screen.getByRole('button', { name: /Salvar/ }));
+
+    await waitFor(() => expect(body).toBeDefined());
+    expect(body).toMatchObject({ options: { charset: 'WIN1252' } });
   });
 });

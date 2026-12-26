@@ -31,6 +31,7 @@ const (
 	CopyNeedsParams   = "materialization.params_required"
 	CopyTooLarge      = "materialization.too_large"
 	CopyFailed        = "materialization.failed"
+	EngineTooOld      = "query.engine_too_old" // the version of the database
 	MetricUnavailable = "alert.metric_unavailable"
 )
 

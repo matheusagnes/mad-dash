@@ -88,6 +88,7 @@ const (
 	AICatalogUnavailable          = "ai.catalog_unavailable"
 	AIEmbedUnavailable            = "ai.embed_unavailable"
 	QueryTimeout                  = "query.timeout"
+	QueryEngineTooOld             = "query.engine_too_old"
 	ServiceNotReady               = "service.not_ready"
 	MaterializationFailed         = "materialization.failed"
 )

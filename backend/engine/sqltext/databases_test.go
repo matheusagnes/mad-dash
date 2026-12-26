@@ -27,7 +27,7 @@ func databases(t *testing.T) map[string]transport.Source {
 	for name, engine := range map[string]string{
 		"postgres": transport.Postgres, "mysql": transport.MySQL, "mariadb": transport.MySQL,
 		"clickhouse": transport.ClickHouse, "sqlserver": transport.SQLServer,
-		"oracle": transport.Oracle, "oracle23": transport.Oracle, "firebird": transport.Firebird, "firebird5": transport.Firebird,
+		"oracle": transport.Oracle, "oracle23": transport.Oracle, "firebird25": transport.Firebird, "firebird": transport.Firebird, "firebird5": transport.Firebird,
 	} {
 		address, err := url.Parse(os.Getenv("MD_TEST_" + strings.ToUpper(name)))
 		if err != nil {
@@ -51,7 +51,7 @@ func databases(t *testing.T) map[string]transport.Source {
 func TestALimitedStatementGivesTheSameFirstRows(t *testing.T) {
 	const limit = 3
 	const many = "sqlite postgres mysql mariadb clickhouse sqlserver"
-	const all = many + " oracle oracle23 firebird firebird5"
+	const all = many + " oracle oracle23 firebird25 firebird firebird5"
 	// In the table, a is 1 to 12, b repeats every 5 and is in no order, and c every 3.
 	statements := []struct{ databases, sql string }{
 		{all, "SELECT a, b FROM T ORDER BY b DESC, a"},
@@ -62,17 +62,17 @@ func TestALimitedStatementGivesTheSameFirstRows(t *testing.T) {
 		{all, "SELECT DISTINCT b FROM T ORDER BY b DESC"},
 		{all, "SELECT c, count(*) AS n, sum(b) AS s FROM T GROUP BY c ORDER BY s DESC, c"},
 		{all, "SELECT b, count(*) AS n FROM T GROUP BY b HAVING count(*) > 1 ORDER BY b DESC"},
-		{many + " firebird firebird5", "SELECT x.a, y.a, x.b FROM T x JOIN T y ON x.a = y.a ORDER BY x.b DESC, x.a"},
+		{many + " firebird25 firebird firebird5", "SELECT x.a, y.a, x.b FROM T x JOIN T y ON x.a = y.a ORDER BY x.b DESC, x.a"},
 		{all, "WITH z AS (SELECT a, b FROM T WHERE a > 2) SELECT b, a FROM z ORDER BY b DESC, a"},
 		{all, "SELECT a, b FROM (SELECT a, b FROM T) z ORDER BY b DESC, a -- LIMIT 1"},
-		{all, "SELECT a, sum(b) OVER (ORDER BY a) AS s FROM T ORDER BY s DESC, a"},
+		{many + " oracle oracle23 firebird firebird5", "SELECT a, sum(b) OVER (ORDER BY a) AS s FROM T ORDER BY s DESC, a"},
 		{many, "SELECT 1 AS a UNION ALL SELECT 1"}, // the two in any order
 		{"oracle23", "SELECT a, b FROM T ORDER BY b DESC, a FETCH FIRST 10 ROWS ONLY"},
-		{"firebird firebird5", "SELECT FIRST 10 a, b FROM T ORDER BY b DESC, a"},
-		{"firebird firebird5", "SELECT FIRST 10 SKIP 2 a, b FROM T ORDER BY b DESC, a"},
-		{"firebird firebird5", "SELECT a, b FROM T ORDER BY b DESC, a ROWS 2 TO 9"},
+		{"firebird25 firebird firebird5", "SELECT FIRST 10 a, b FROM T ORDER BY b DESC, a"},
+		{"firebird25 firebird firebird5", "SELECT FIRST 10 SKIP 2 a, b FROM T ORDER BY b DESC, a"},
+		{"firebird25 firebird firebird5", "SELECT a, b FROM T ORDER BY b DESC, a ROWS 2 TO 9"},
 		{"firebird firebird5", "SELECT a, b FROM T ORDER BY b DESC, a OFFSET 1 ROWS FETCH NEXT 10 ROWS ONLY"},
-		{"firebird firebird5", "SELECT a, count(*) FROM T GROUP BY a ORDER BY a DESC"},
+		{"firebird25 firebird firebird5", "SELECT a, count(*) FROM T GROUP BY a ORDER BY a DESC"},
 		{"sqlite postgres mysql mariadb sqlserver oracle oracle23 firebird5", "SELECT a FROM T WHERE a < 5 UNION SELECT a + 20 FROM T ORDER BY a DESC"},
 		{"clickhouse", "SELECT a FROM (SELECT a FROM T WHERE a < 5 UNION ALL SELECT a + 20 FROM T) ORDER BY a DESC"},
 		{"sqlite postgres mysql mariadb", "SELECT a, sum(b) OVER w AS s FROM T WINDOW w AS (ORDER BY a) ORDER BY s DESC, a"},

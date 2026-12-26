@@ -334,7 +334,7 @@ sequences.
 
 ### Known divergences
 
-- **An empty text is null**, because it is for Oracle. A filter for `= ''` finds nothing.
+- **An empty text is null**, because it is for Oracle. A filter for an empty text looks for null.
 - **Two columns with the same name** in a SQL widget are refused by Oracle
   (`ORA-00918`), since the limit of rows goes around the statement. Give one of them another name.
 - **`DATE` has a time.** It is shown when it is not midnight.
@@ -349,15 +349,18 @@ sequences.
 
 ## Firebird
 
-From version 3, whose protocol, encryption and SQL are tested. With 2.5, connecting and most
-questions work, but it has no window functions, so a metric that has to tell copies of a row
-apart fails, and neither has it booleans.
+From version 2.5. Before version 3 there are no window functions, statistics nor booleans. Tables,
+groups, filters, pages, comparisons with other periods and running totals work all the same, and a
+flag is a number that is 0 or 1. What needs a window is refused with `query.engine_too_old`: the
+median and the percentiles, the deviation and the variance, and the sums of a table that a join
+repeats.
 
 ### Connection fields
 
 | Field | Maps to | Notes |
 |---|---|---|
 | Caminho ou apelido do banco | `database` | as the **server** sees the file, such as `/data/erp.fdb` or `C:\erp\erp.fdb`, or its alias. The path to another server (`host:path`) is refused |
+| Caracteres | `options.charset` | what the texts are in: `UTF8`, `WIN1252` or `ISO8859_1`. Blank asks the database. One that says nothing (`NONE`) has the bytes that the programs of Windows wrote, and is read as `WIN1252` |
 | Role | `options.role` | only when the right to read comes from a role |
 
 ### A user that only reads
@@ -375,6 +378,9 @@ too. Generators are out of transactions, so the guard refuses `GEN_ID` and `NEXT
 - **Time zones.** Firebird only knows them since version 4, so mad-dash writes the changes of the
   clocks in the query, for the last ten years and the next two. An older moment has the offset
   of ten years ago, which may be one hour off where the clocks changed.
+- A value in a question has up to 8,191 letters.
+- In a database without a character set, looking for a text without minding the case only works for
+  letters without an accent.
 - A calculated number is a double, with 15 digits: until version 4 its decimals only had 18.
 - Names that were created without quotes are in upper case, and are shown so.
 - There is no schema and no query plan.
