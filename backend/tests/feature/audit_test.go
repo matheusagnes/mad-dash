@@ -514,6 +514,9 @@ var (
 	PUT /api/v1/organizations/current/brand POST /api/v1/organizations/current/themes
 	PUT /api/v1/organizations/current/themes/{theme} DELETE /api/v1/organizations/current/themes/{theme}
 	PUT /api/v1/sso/connection POST /api/v1/sso/connection/keypair POST /api/v1/sso/scim/tokens DELETE /api/v1/sso/scim/tokens/{id}
+	POST /api/v1/customers PATCH /api/v1/customers/{ulid} DELETE /api/v1/customers/{ulid} PUT /api/v1/customers/{ulid}/team
+	POST /api/v1/customers/{ulid}/archive POST /api/v1/customers/{ulid}/reopen POST /api/v1/customers/{ulid}/resume
+	POST /api/v1/customers/{ulid}/people DELETE /api/v1/customers/{ulid}/people/{userUlid}
 	PUT /api/v1/collections/{ulid}/access PUT /api/v1/datasources/{ulid}/access
 	PUT /api/v1/datasources/{ulid}/row-policy PUT /api/v1/datasources/{ulid}/row-policy/protection
 	POST /api/v1/datasources/{ulid}/query POST /api/v1/datasets/{ulid}/preview POST /api/v1/downloads

@@ -26,10 +26,11 @@ import (
 )
 
 // Look is how a dashboard looks: with the first of the themes that still exists, or else with
-// the one of the brand. It is nil when nobody chose anything.
-func Look(ctx context.Context, themes ...*int64) (*look.Look, error) {
-	brand := tenant.Organization(ctx).Brand()
-	stored, err := first(ctx, brand, themes)
+// the one of the brand. It is nil when nobody chose anything. The customer is the one that the
+// dashboard is of, or nil.
+func Look(ctx context.Context, customer *models.Customer, themes ...*int64) (*look.Look, error) {
+	brand := Brand(ctx, customer)
+	stored, usual, err := first(ctx, brand, themes)
 	if err != nil {
 		return nil, err
 	}
@@ -37,6 +38,10 @@ func Look(ctx context.Context, themes ...*int64) (*look.Look, error) {
 	if stored != nil {
 		if theme, err = stored.Look(); err != nil {
 			return nil, err
+		}
+		if usual && customer != nil && customer.Brand().Accent != "" {
+			// The theme is of the organization, and the color of the customer goes over it.
+			theme.Light.Accent, theme.Dark.Accent = brand.Accent, ""
 		}
 		if theme.Light.Accent == "" {
 			theme.Light.Accent = brand.Accent
@@ -49,20 +54,27 @@ func Look(ctx context.Context, themes ...*int64) (*look.Look, error) {
 	return &all, nil
 }
 
-func first(ctx context.Context, brand models.Brand, themes []*int64) (*models.Theme, error) {
+// Brand is the one of the organization, with what a customer has of its own over it.
+func Brand(ctx context.Context, customer *models.Customer) models.Brand {
+	return tenant.Organization(ctx).Brand().Over(customer)
+}
+
+// first tells also whether the theme is only the usual one of the organization.
+func first(ctx context.Context, brand models.Brand, themes []*int64) (theme *models.Theme, usual bool, err error) {
 	for _, id := range themes {
 		if id == nil {
 			continue
 		}
 		if found, err := one(tenant.Query[models.Theme](ctx).WhereEq("id", *id).First(ctx)); found != nil || err != nil {
-			return found, err
+			return found, false, err
 		}
 	}
 	if brand.Theme == "" {
-		return nil, nil
+		return nil, false, nil
 	}
+	theme, err = one(tenant.Query[models.Theme](ctx).WhereEq("ulid", brand.Theme).First(ctx))
 
-	return one(tenant.Query[models.Theme](ctx).WhereEq("ulid", brand.Theme).First(ctx))
+	return theme, true, err
 }
 
 func one(theme models.Theme, err error) (*models.Theme, error) {
@@ -110,15 +122,16 @@ func DoorstepMail(ctx context.Context) (mails.Brand, error) {
 		return mails.Brand{}, err
 	}
 
-	return Mail(ctx, organization)
+	return Mail(ctx, organization, nil)
 }
 
 // maxMailLogo keeps an email small. A larger logo gives its place to the name.
 const maxMailLogo = 100 << 10
 
-// Mail is who the emails of an organization are from.
-func Mail(ctx context.Context, organization *models.Organization) (mails.Brand, error) {
-	brand := organization.Brand()
+// Mail is who the emails of an organization are from. The customer is the one they are about, or
+// nil.
+func Mail(ctx context.Context, organization *models.Organization, customer *models.Customer) (mails.Brand, error) {
+	brand := organization.Brand().Over(customer)
 	shown := mails.Brand{Name: brand.Name}
 	if brand.Accent != "" {
 		all, _ := brand.Colors().Resolve()
@@ -239,6 +252,34 @@ func CheckPictures(ctx context.Context, before, after *dashboard.Layout) error {
 	return nil
 }
 
+// File is a logo, an icon or a font that somebody sent, or nil when there is no such one.
+func File(ctx context.Context, ulid string, font bool) (*models.BrandFile, error) {
+	file, err := tenant.Query[models.Attachment](ctx).WhereEq("purpose", models.ForBrand).WhereEq("ulid", ulid).First(ctx)
+	if db.IsNotFound(err) || err == nil && (file.Family != nil) != font {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	found := &models.BrandFile{ULID: file.ULID, Width: int(file.Width), Height: int(file.Height)}
+	if file.Family != nil {
+		found.Family = *file.Family
+	}
+
+	return found, nil
+}
+
+func usedByCustomers(ctx context.Context) ([]string, error) {
+	customers, err := tenant.Query[models.Customer](ctx).Get(ctx)
+	var used []string
+	for i := range customers {
+		brand := customers[i].Brand()
+		used = append(used, brand.Files()...)
+	}
+
+	return used, err
+}
+
 // Dress changes the brand, and deletes the files that no brand has any more.
 func Dress(ctx context.Context, change func(ctx context.Context, brand *models.Brand) error) (*models.Organization, error) {
 	var organization models.Organization
@@ -262,7 +303,11 @@ func Dress(ctx context.Context, change func(ctx context.Context, brand *models.B
 		if err := model.Save(ctx, &organization); err != nil {
 			return err
 		}
-		used := brand.Files()
+		used, err := usedByCustomers(ctx)
+		if err != nil {
+			return err
+		}
+		used = append(used, brand.Files()...)
 		left := slices.DeleteFunc(before.Files(), func(ulid string) bool { return slices.Contains(used, ulid) })
 		// One that was just sent may be of a form that somebody still has open.
 		unused := tenant.Query[models.Attachment](ctx).WhereEq("purpose", models.ForBrand).WhereNotIn("ulid", used).

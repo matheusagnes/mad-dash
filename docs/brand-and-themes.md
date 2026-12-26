@@ -30,6 +30,8 @@ has no brand either.
 
 **Embeds** have the colors and the font, and not the logo: the page around them is of the customer.
 
+A [customer](customers.md) has a logo and a color of its own, which go over these on what is of it.
+
 ## Files
 
 Pictures are PNG, JPEG or SVG, and fonts are TTF or OTF, of up to `MD_PICTURE_MAX_KB`. What a file

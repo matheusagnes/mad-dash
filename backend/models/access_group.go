@@ -20,20 +20,31 @@ type AccessGroup struct {
 	Description    *string `json:"-"`
 	// BlocksDownloads keeps its people from taking results out in a file, whatever their
 	// other groups say.
-	BlocksDownloads bool      `json:"-"`
-	CreatedAt       time.Time `json:"-"`
-	UpdatedAt       time.Time `json:"-"`
+	BlocksDownloads bool   `json:"-"`
+	CustomerID      *int64 `json:"-"`
+	// Part is Team or People, of the customer.
+	Part      *string   `json:"-" db:"customer_part"`
+	CreatedAt time.Time `json:"-"`
+	UpdatedAt time.Time `json:"-"`
 
 	Members []User `json:"-" model:"belongs_to_many,table=access_group_members,parent_column=access_group_id,related_column=user_id"`
 }
 
+// The two groups of a customer: who works for it, and its own people.
+const (
+	Team   = "team"
+	People = "people"
+)
+
 // AccessGroupSummary is what the API shows of a group.
 type AccessGroupSummary struct {
-	ULID        string        `json:"ulid"`
-	Name        string        `json:"name"`
-	Description *string       `json:"description"`
-	Downloads   bool          `json:"downloads"`
-	Members     []GroupMember `json:"members"`
+	ULID        string  `json:"ulid"`
+	Name        string  `json:"name"`
+	Description *string `json:"description"`
+	Downloads   bool    `json:"downloads"`
+	// Part is team or people in the groups of a customer, which are changed with it.
+	Part    *string       `json:"part,omitzero"`
+	Members []GroupMember `json:"members"`
 }
 
 type GroupMember struct {
@@ -50,7 +61,7 @@ func (g *AccessGroup) Summary() AccessGroupSummary {
 	}
 	slices.SortStableFunc(members, func(a, b GroupMember) int { return cmp.Compare(a.Name, b.Name) })
 
-	return AccessGroupSummary{g.ULID, g.Name, g.Description, !g.BlocksDownloads, members}
+	return AccessGroupSummary{g.ULID, g.Name, g.Description, !g.BlocksDownloads, g.Part, members}
 }
 
 func (g *AccessGroup) SetOrganization(id int64) { g.OrganizationID = id }

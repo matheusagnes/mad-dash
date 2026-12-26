@@ -10,7 +10,9 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
+	"app/audit"
 	"app/content"
+	"app/customers"
 	"app/input"
 	"app/models"
 	"app/permissions"
@@ -25,6 +27,7 @@ type summary struct {
 	Description *string          `json:"description"`
 	Color       *string          `json:"color"`
 	Restricted  bool             `json:"restricted"`
+	Customer    *customers.Name  `json:"customer,omitzero"`
 	Counts      counts           `json:"counts"`
 	CreatedAt   *string          `json:"createdAt"`
 	UpdatedAt   *string          `json:"updatedAt"`
@@ -72,10 +75,18 @@ func Store(r *web.Request) *web.Response {
 		Name: data.String("name"), Description: data.StringOrNil("description"), Color: data.StringOrNil("color"),
 		CreatedBy: tenant.Author(r),
 	}
+	customer, err := customers.Chosen(r, data, nil, true)
+	if err != nil {
+		return web.Fail(err)
+	}
 	err = tenant.CreateWithSlug(r, "collections", collection.Name, "collection", func(ctx context.Context, slug string) error {
-		collection.Slug = slug
+		collection.Slug, collection.ID = slug, 0
+		collection.CustomerID, collection.Restricted = customer, customer != nil
+		if err := tenant.Create(ctx, &collection); err != nil {
+			return err
+		}
 
-		return tenant.Create(ctx, &collection)
+		return customers.Moved(ctx, models.CollectionSubject, collection.ID, audit.OfCollection(&collection), nil, customer, db.Values{})
 	})
 	if err != nil {
 		return web.Fail(err)
@@ -107,7 +118,21 @@ func Update(r *web.Request) *web.Response {
 			changes[field] = value
 		}
 	}
-	if err := model.Update(r, collection, changes); err != nil {
+	customer, err := customers.Chosen(r, data, collection.CustomerID, false)
+	if err != nil {
+		return web.Fail(err)
+	}
+	err = db.Transaction(r, func(ctx context.Context) error {
+		if err := customers.Moved(ctx, models.CollectionSubject, collection.ID, audit.OfCollection(collection), collection.CustomerID, customer, changes); err != nil {
+			return err
+		}
+
+		return model.Update(ctx, collection, changes)
+	})
+	if err != nil {
+		return web.Fail(err)
+	}
+	if may, err = permissions.Of(r); err != nil {
 		return web.Fail(err)
 	}
 
@@ -155,6 +180,7 @@ func read(r *web.Request, name string) (input.Data, error) {
 		input.F("name", name+"|string|max:120"),
 		input.F("description", "sometimes|nullable|string|max:2000"),
 		input.F("color", "sometimes|nullable|string", input.In(models.Colors...)),
+		input.F(customers.Field, "sometimes|nullable|string|max:26"),
 	)
 }
 
@@ -200,6 +226,15 @@ func summaries(ctx context.Context, may *permissions.Permissions, collections ..
 		return nil, err
 	}
 
+	of := make([]*int64, len(collections))
+	for i := range collections {
+		of[i] = collections[i].CustomerID
+	}
+	names, err := customers.Names(ctx, of)
+	if err != nil {
+		return nil, err
+	}
+
 	shown := make([]summary, len(collections))
 	for i := range collections {
 		c := &collections[i]
@@ -209,6 +244,9 @@ func summaries(ctx context.Context, may *permissions.Permissions, collections ..
 			Counts:    counts{dashboards[c.ID], widgets[c.ID], datasets[c.ID]},
 			CreatedAt: api.Time(&c.CreatedAt), UpdatedAt: api.Time(&c.UpdatedAt),
 			Marks: details[i].Marks,
+		}
+		if c.CustomerID != nil {
+			shown[i].Customer = names[*c.CustomerID]
 		}
 	}
 

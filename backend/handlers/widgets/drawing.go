@@ -158,8 +158,8 @@ func Sent(r *web.Request, request *boards.Request) error {
 }
 
 // answer draws a card. The function open tells whether the person may open another
-// dashboard, and it is nil for a visitor, who does not get the columns of the answer: the
-// card may leave some of them out.
+// dashboard, and it is nil for a visitor. Whoever is not of the organization does not get the
+// columns of the answer: the card may leave some of them out.
 func answer(r *web.Request, card *boards.Card, request *boards.Request, reader usage.Reader,
 	shown any, open func(ulid string) (bool, error),
 ) *web.Response {
@@ -168,8 +168,11 @@ func answer(r *web.Request, card *boards.Card, request *boards.Request, reader u
 	if err != nil {
 		return web.Fail(err)
 	}
+	if !request.Access.Studio {
+		drawing.Columns = nil
+	}
 	if open == nil {
-		drawing.Columns, open = nil, func(string) (bool, error) { return false, nil }
+		open = func(string) (bool, error) { return false, nil }
 	}
 
 	click, warnings, err := dashboard.OnClick(card.Spec.Display.Drill, drawing.Emit, request.Board.Filters, open)

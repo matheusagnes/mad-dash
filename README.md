@@ -204,6 +204,8 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
   the published snapshot and nothing else, with a password and a last day if you want, and a
   count of visits. Revocable in one click; re-enabling mints a different token.
   [Reference →](docs/public-links.md)
+- **Customers** — clients, branches or projects, each with its own connections, dashboards, team,
+  people and logo. Nobody of one sees that another exists. [Reference →](docs/customers.md)
 - **Your brand** — name, logo, icon, color and font in the page to sign in, the studio, emails,
   public links and embeds, and saved themes that a dashboard or an embed names. Colors that
   nobody could read are refused. [Reference →](docs/brand-and-themes.md)
@@ -467,6 +469,7 @@ mad-dash/
 | [operational-monitoring](docs/operational-monitoring.md) | explicitly authorized partner portfolio, recorded health signals and customer switching per tab |
 | [api-keys](docs/api-keys.md) | keys for the servers of a customer: roles, expiry, what a key may not do |
 | [public links](docs/public-links.md) | dashboards and cards for anyone with the address: password, last day, visits |
+| [customers](docs/customers.md) | clients, branches or projects with their own connections, dashboards, people and logo |
 | [brand and themes](docs/brand-and-themes.md) | name, logo, icon, color, font, saved themes and pictures in dashboards |
 | [embedding](docs/embedding.md) | iframe embeds, scoped JWTs, locked params, the embedded assistant |
 | [assistant](docs/assistant.md) | the Studio assistant: BYOK keys, its tools, its limits |

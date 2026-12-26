@@ -11,6 +11,7 @@ import (
 
 	"app/api"
 	"app/audit"
+	"app/customers"
 	"app/input"
 	"app/models"
 	"app/permissions"
@@ -18,7 +19,7 @@ import (
 )
 
 func Index(r *web.Request) *web.Response {
-	groups, err := tenant.Query[models.AccessGroup](r).With("members").OrderBy("name").Get(r)
+	groups, err := tenant.Query[models.AccessGroup](r).WhereNull("customer_id").With("members").OrderBy("name").Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -84,8 +85,9 @@ func Destroy(r *web.Request) *web.Response {
 	return web.NoContent()
 }
 
+// find leaves out the groups of the customers, which change with them.
 func find(r *web.Request) (models.AccessGroup, error) {
-	return tenant.Query[models.AccessGroup](r).WhereEq("ulid", r.PathValue("ulid")).First(r)
+	return tenant.Query[models.AccessGroup](r).WhereNull("customer_id").WhereEq("ulid", r.PathValue("ulid")).First(r)
 }
 
 func save(r *web.Request, g *models.AccessGroup) error {
@@ -131,8 +133,16 @@ func save(r *web.Request, g *models.AccessGroup) error {
 		}
 
 		links := map[int64]db.Values{}
-		for _, member := range members {
+		ids := make([]int64, len(members))
+		for i, member := range members {
+			ids[i] = member.ID
 			links[member.ID] = db.Values{"organization_id": organization}
+		}
+		if err := tenant.Lock(ctx); err != nil {
+			return err
+		}
+		if err := customers.MustBeStaff(ctx, ids); err != nil {
+			return err
 		}
 		if _, err := model.SyncWith(ctx, g, "members", links); err != nil {
 			return err
