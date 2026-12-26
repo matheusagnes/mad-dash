@@ -59,6 +59,12 @@ type card struct {
 	dashboard                 string // the only one that it is for, and then its collection is the one of it
 }
 
+// folder is a collection, which may be inside of another one.
+type folder struct {
+	models.Collection
+	parent string
+}
+
 type board struct {
 	models.Dashboard
 	collection, theme string
@@ -96,13 +102,15 @@ func (s *shelf[M]) put(key string, one *M, deleted *time.Time) {
 // Content is all of an organization, as an administrator sees it.
 type Content struct {
 	models      *semantic.Code
-	collections *shelf[models.Collection]
+	collections *shelf[folder]
 	themes      *shelf[models.Theme]
 	snippets    *shelf[models.SQLSnippet]
 	terms       *shelf[models.GlossaryTerm]
 	timelines   *shelf[events]
 	cards       *shelf[card]
 	boards      *shelf[board]
+
+	folderSlugs map[int64]string // the ones in the trash too
 
 	slugs solutions.References // by ULID
 	ulids solutions.References // by slug
@@ -129,20 +137,16 @@ func Read(ctx context.Context, may *permissions.Permissions) (*Content, error) {
 	c.cards = newShelf(Cards, c.writeCard)
 	c.boards = newShelf(Dashboards, c.writeBoard)
 
-	folders := map[int64]string{}
+	c.folderSlugs = map[int64]string{}
 	err = each(ctx, tenant.WithTrash[models.Collection](ctx), func(one *models.Collection) {
-		folders[one.ID] = one.Slug
-		c.collections.put(one.Slug, one, one.DeletedAt)
+		c.folderSlugs[one.ID] = one.Slug
+		c.collections.put(one.Slug, &folder{Collection: *one}, one.DeletedAt)
 	})
 	if err != nil {
 		return nil, err
 	}
-	folder := func(id *int64) string {
-		if id == nil {
-			return ""
-		}
-
-		return folders[*id]
+	for _, one := range c.collections.stored {
+		one.parent = c.folderOf(one.ParentID)
 	}
 	looks := map[int64]string{}
 	err = each(ctx, tenant.Query[models.Theme](ctx), func(one *models.Theme) {
@@ -183,7 +187,7 @@ func Read(ctx context.Context, may *permissions.Permissions) (*Content, error) {
 	timelinesOf := map[string]*board{}
 	err = each(ctx, tenant.WithTrash[models.Dashboard](ctx), func(one *models.Dashboard) {
 		boards[one.ID], c.slugs.Boards[one.ULID], c.ulids.Boards[one.Slug] = one.Slug, one.Slug, one.ULID
-		found := &board{Dashboard: *one, collection: folder(one.CollectionID)}
+		found := &board{Dashboard: *one, collection: c.folderOf(one.CollectionID)}
 		if one.ThemeID != nil {
 			found.theme = looks[*one.ThemeID]
 		}
@@ -199,7 +203,7 @@ func Read(ctx context.Context, may *permissions.Permissions) (*Content, error) {
 		if one.DashboardID != nil {
 			found.dashboard = boards[*one.DashboardID]
 		} else {
-			found.collection = folder(one.CollectionID)
+			found.collection = c.folderOf(one.CollectionID)
 		}
 		if one.DatasetID != nil {
 			found.model = datasets[*one.DatasetID]
@@ -252,6 +256,14 @@ func Read(ctx context.Context, may *permissions.Permissions) (*Content, error) {
 	}
 
 	return c, chosen
+}
+
+func (c *Content) folderOf(id *int64) string {
+	if id == nil {
+		return ""
+	}
+
+	return c.folderSlugs[*id]
 }
 
 func each[M any](ctx context.Context, query *model.Builder[M], see func(*M)) error {
@@ -387,8 +399,9 @@ func document(pairs ...any) *ordered.Map {
 	return d
 }
 
-func writeCollection(one *models.Collection) (*ordered.Map, error) {
-	return document("collection", one.Slug, "name", one.Name, "description", one.Description, "color", one.Color, "restricted", one.Restricted), nil
+func writeCollection(one *folder) (*ordered.Map, error) {
+	return document("collection", one.Slug, "name", one.Name, "description", one.Description, "color", one.Color, "parent", one.parent,
+		"official", one.Official, "restricted", one.Restricted), nil
 }
 
 func writeTheme(one *models.Theme) (*ordered.Map, error) {

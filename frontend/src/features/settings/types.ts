@@ -35,6 +35,8 @@ export interface CurrentOrganization {
 export interface OrganizationPayload {
   name?: string;
   timezone?: string | null;
+  /** The dashboard that everybody begins with. null is the usual home. */
+  homeDashboardUlid?: string | null;
   /** null CLEARS it (published pages go back to the reader's browser). */
   locale?: string | null;
   /** null goes back to the ones of the product. */

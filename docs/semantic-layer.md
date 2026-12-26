@@ -529,6 +529,7 @@ The refusals have the reason in `details.reason`:
 | Reason | What to do |
 |---|---|
 | `source_missing` | the model, the question or the table is not there, or is of another connection |
+| `source_broken` | a saved question that it reads cannot be answered any more, as its model changed. The answer does not say which names are missing |
 | `source_hidden` | the person may not see something that the question reads |
 | `source_cycle` | the question would read its own answer. `details.path` has the names |
 | `source_depth` | it reads more than 20 others, or more than 5 inside one another |

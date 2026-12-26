@@ -35,6 +35,7 @@ export interface InvalidationTarget {
 /** Verbs that mean "the server state changed". Everything else is a read. */
 const MUTATING = [
   'create',
+  'duplicate',
   'update',
   'delete',
   'remove',
@@ -171,7 +172,14 @@ export function extractUlid(payload: unknown, depth = 0): string | null {
   }
 
   const bag = payload as Record<string, unknown>;
-  for (const key of ['ulid', 'id', 'dashboardUlid', 'widgetUlid', 'datasetUlid', 'dataSourceUlid']) {
+  for (const key of [
+    'ulid',
+    'id',
+    'dashboardUlid',
+    'widgetUlid',
+    'datasetUlid',
+    'dataSourceUlid',
+  ]) {
     const value = bag[key];
     if (typeof value === 'string' && ULID_RE.test(value)) return value;
   }

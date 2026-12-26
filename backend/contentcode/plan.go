@@ -62,7 +62,7 @@ type item struct {
 
 // The name of each thing in its file, and the others that it may have.
 var written = map[Kind][]string{
-	Collections: {"collection", "name", "description", "color", "restricted"},
+	Collections: {"collection", "name", "description", "color", "parent", "official", "restricted"},
 	Themes:      {"name", "look"},
 	Snippets:    {"name", "description", "sql"},
 	Glossary:    {"term", "definition"},
@@ -146,7 +146,7 @@ func prepare(ctx context.Context, may *permissions.Permissions, files modelcode.
 	if err := compare(w, w.themes, func(it item, now *models.Theme) (*models.Theme, error) { return readTheme(ctx, it, now) }); err != nil {
 		return nil, err
 	}
-	if err := w.compareModels(); err != nil {
+	if err := w.compareModels(ctx); err != nil {
 		return nil, err
 	}
 	if err := compare(w, w.snippets, func(it item, now *models.SQLSnippet) (*models.SQLSnippet, error) { return readSnippet(ctx, it, now) }); err != nil {
@@ -442,7 +442,7 @@ func differences(before, after *ordered.Map) ([]string, error) {
 	return changed, nil
 }
 
-func (w *work) compareModels() error {
+func (w *work) compareModels(ctx context.Context) error {
 	files := modelcode.Files{}
 	for name, text := range w.files {
 		if in := path.Dir(name); in == "." || Kind(in) == Models {
@@ -472,6 +472,11 @@ func (w *work) compareModels() error {
 				return err
 			}
 			w.placeModel(model.Model, i)
+			if stored := w.models.Stored(model.Model); stored != nil {
+				if err := w.mayOpen(ctx, w.folderOf(stored.CollectionID), model.File.Collection, model.Path); err != nil {
+					return err
+				}
+			}
 		case modelcode.Unchanged:
 			w.datasets[model.Model] = w.models.Stored(model.Model)
 		case modelcode.Unmanaged:

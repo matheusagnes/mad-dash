@@ -36,6 +36,14 @@ export interface DashboardListResult {
   meta: { page: number; perPage: number; total: number };
 }
 
+export interface CopyPayload {
+  name: string;
+  /** Each copied card is a new one, that changes by itself. */
+  copyCards: boolean;
+  collectionUlid: string | null;
+  confirmAccess?: boolean;
+}
+
 export interface DashboardUpdatePayload {
   name?: string;
   description?: string | null;
@@ -226,10 +234,20 @@ export const dashboardsApi = {
 
   revokeEmbedToken: (jti: string) => api.delete<null>(`/api/v1/embed-tokens/${jti}`),
 
+  /** A draft like this one, without its links, subscriptions and versions. */
+  duplicate: (ulid: string, how: CopyPayload) =>
+    api.post<Dashboard>(`/api/v1/dashboards/${ulid}/copies`, how),
+
+  /** New cards like these. It gives the new ones by the old. */
+  copyWidgets: (widgets: string[], how: Pick<CopyPayload, 'collectionUlid' | 'confirmAccess'>) =>
+    api
+      .post<{ copies: Record<string, string> }>('/api/v1/widgets/copies', { widgets, ...how })
+      .then((made) => made.copies),
+
   /** Org widget library (AddWidgetModal), or with `dashboard` the widgets that are only for it.
    *  Paginated upstream; one page is plenty for the M1 picker. */
   widgets: async (
-    params: { search?: string; kind?: string; dashboard?: string } = {},
+    params: { search?: string; kind?: string; ulids?: string; dashboard?: string } = {},
   ): Promise<WidgetSummary[]> => {
     const envelope = await http<WidgetSummary[]>(
       `/api/v1/widgets${query({ ...params, perPage: 100 })}`,

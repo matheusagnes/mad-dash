@@ -132,6 +132,10 @@ func prepare(ctx context.Context, from, to *models.DataSource, schema *transport
 	if from.ID == to.ID {
 		return nil, refuse("same_source", "It already reads from this connection.")
 	}
+	if to.CustomerID != nil && (from.CustomerID == nil || *from.CustomerID != *to.CustomerID) {
+		// Whoever has a link to what is there would read the numbers of somebody else.
+		return nil, refuse("other_customer", "The other connection is of another customer.")
+	}
 	if from.RowSecurityEnabled && !to.RowSecurityEnabled {
 		// Whoever only reads some rows of one would read every row of the other.
 		return nil, refuse("unprotected", "The other connection has no rules about rows, and this one has. Protect it first.")
