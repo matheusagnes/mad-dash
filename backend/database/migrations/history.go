@@ -49,6 +49,7 @@ func historyTables(ctx context.Context) error {
 			// Of a table, or of a whole dashboard.
 			table.String("widget_ulid").Length(26).Nullable()
 			table.String("dashboard_ulid").Length(26).Nullable()
+			table.ForeignID("customer_id").Nullable().Index().Constrained().CascadeOnDelete()
 			table.String("name").Length(200)
 			table.String("format").Length(8)
 			table.String("locale").Length(8).Nullable() // the numbers are written for a reader
@@ -73,6 +74,7 @@ func historyTables(ctx context.Context) error {
 			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
 			table.ForeignID("widget_id").Constrained().CascadeOnDelete()
 			table.ForeignID("data_source_id").Nullable().Index().Constrained().NullOnDelete()
+			table.ForeignID("answered_by").Nullable().Index().References("data_sources").NullOnDelete()
 			table.String("name").Length(200)
 			table.String("format").Length(8)
 			table.Integer("row_count")
@@ -85,6 +87,29 @@ func historyTables(ctx context.Context) error {
 
 			table.Index("widget_id", "id")
 			table.Index("organization_id", "id")
+		}},
+		table{"background_runs", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.String("task").Length(24)
+			table.String("subject_type").Length(16).Nullable()
+			table.BigInteger("subject_id").Nullable()
+			table.String("status").Length(12)
+			table.String("reason").Length(64).Nullable()
+			table.BigInteger("took_ms")
+			table.Timestamp("created_at").Index()
+
+			table.Index("organization_id", "id")
+			table.Index("organization_id", "task", "id")
+		}},
+		table{"scheduled_runs", func(table *schema.Blueprint) {
+			table.ID()
+			table.String("command")
+			table.BigInteger("exit_code")
+			table.BigInteger("took_ms")
+			table.Timestamp("created_at").Index()
+
+			table.Index("command", "id")
 		}},
 		table{"usage_events", func(table *schema.Blueprint) {
 			table.ID()

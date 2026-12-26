@@ -41,7 +41,7 @@ remains available while refining an existing question, alongside the manual step
 
 **Current question** describes the selected measures and grouping. The editable
 steps retain the exact filters, ordering and limit. Generated table metric labels
-in the selection controls and trail use Portuguese, English or Spanish; stored
+in the selection controls and trail use Portuguese, English, Spanish or French; stored
 model labels belong to their author and are preserved. This display translation
 does not rename metric references, source columns or the server's result keys.
 
@@ -100,7 +100,8 @@ Every change recompiles the question into the **same widget spec the builder
 writes** (kind `model`, or `pivot` when the pivot viz is picked) and posts it to
 `POST /widgets/preview`. There is no explore-specific query path: the request
 goes through compile → guard → transport → blocks like everything else, and
-the response carries rendered blocks only — never SQL.
+the response carries rendered blocks only — never SQL. An editor asks for it apart, in
+[View SQL](sql.md#the-sql-of-a-question).
 
 The runner in front of that endpoint is what makes the page feel like a
 spreadsheet rather than a form:

@@ -300,6 +300,13 @@ func (b *builder) addWidget(w *models.Widget) {
 		if source := b.sources[w.DataSourceID]; source != nil {
 			b.graph.Link(lineage.ID(lineage.Source, source.ULID), id, lineage.Reads, lineage.Certain)
 			b.addTables(source, id, lineage.Inferred, lineage.Tables(spec.SQL, source.Engine)...)
+			for _, param := range spec.Params {
+				if param.Type == widget.ByTable {
+					for _, option := range param.Options {
+						b.addTables(source, id, lineage.Inferred, strings.ToLower(fmt.Sprint(option)))
+					}
+				}
+			}
 		}
 
 		return
@@ -336,10 +343,8 @@ func (b *builder) addAnswers(widgets []models.Widget) {
 			continue // addWidget told it
 		}
 		id := lineage.ID(lineage.Widget, w.ULID)
-		for _, goal := range spec.Display.Style.Goals {
-			if goal.Card != "" {
-				b.graph.Link(lineage.ID(lineage.Widget, goal.Card), id, lineage.Reads, lineage.Certain)
-			}
+		for _, card := range spec.Display.Style.Borrowed() {
+			b.graph.Link(lineage.ID(lineage.Widget, card), id, lineage.Reads, lineage.Certain)
 		}
 		for _, source := range spec.Sources() {
 			switch {

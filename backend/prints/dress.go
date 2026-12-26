@@ -30,7 +30,7 @@ func dressed(ctx context.Context, customer *models.Customer, themes ...*int64) (
 	if err != nil {
 		return nil, err
 	}
-	d := &dress{of: brand, Brand: paper.Brand{Font: letters}, charts: chart.Dress{Font: letters, Palette: organization.Palette()}}
+	d := &dress{of: brand, Brand: paper.Brand{Font: letters}, charts: chart.Dress{Font: letters, Palette: organization.Palette(), Formats: organization.Formats()}}
 	if chosen == nil {
 		return d, nil
 	}

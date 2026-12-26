@@ -47,7 +47,7 @@ for (const width of [1440, 390, 320]) {
       await page.keyboard.press('Enter');
       await expect(page).toHaveURL(/\/widgets$/);
       await expect(main.getByRole('heading', { level: 1 })).toBeVisible();
-      await expect(main.getByRole('heading', { level: 3 }).first()).toBeVisible();
+      await expect(main.getByRole('heading', { level: 2 }).first()).toBeVisible();
       await expect(page.getByRole('dialog')).toHaveCount(0);
       expect(await main.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
         true,

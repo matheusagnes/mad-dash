@@ -18,6 +18,7 @@ func accountTables(ctx context.Context) error {
 			table.JSON("settings").Nullable()
 			table.String("timezone").Length(64).Nullable()
 			table.JSON("cache_policy").Nullable()
+			table.Timestamp("cache_cleared_at").Nullable()
 			table.BigInteger("timelines_epoch").Nullable()
 			table.Boolean("row_security_enforced").Default(false)
 			table.Boolean("requires_second_factor").Default(false)
@@ -49,6 +50,8 @@ func accountTables(ctx context.Context) error {
 			table.String("token").Length(64).Unique()
 			table.ForeignID("only_in").Nullable().References("organizations").CascadeOnDelete()
 			table.JSON("ended_in").Nullable()
+			table.JSON("provider").Nullable()
+			table.Char("provider_digest").Length(64).Nullable().Index()
 			table.String("ip_address").Length(45).Nullable()
 			table.String("device").Length(80).Nullable()
 			table.Timestamp("last_used_at").Nullable()
@@ -116,6 +119,7 @@ func accountTables(ctx context.Context) error {
 			table.ULID("ulid").Unique()
 			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
 			table.String("name").Length(120)
+			table.String("code").Length(120).Nullable()
 			table.JSON("brand_json").Default("{}")
 			table.JSON("paused_json").Default("[]")
 			table.Timestamp("archived_at").Nullable()
@@ -123,6 +127,7 @@ func accountTables(ctx context.Context) error {
 			table.Timestamps()
 
 			table.Unique("organization_id", "name")
+			table.Unique("organization_id", "code")
 			// For keys that also say the organization, so that no row joins two of them.
 			table.Unique("organization_id", "id")
 		}},
@@ -167,12 +172,25 @@ func accountTables(ctx context.Context) error {
 			table.ForeignID("api_key_id").Constrained().CascadeOnDelete()
 			table.Date("day")
 			table.String("scope").Length(32)
+			table.String("command").Length(16).Default("")
 			table.BigInteger("requests")
 			table.BigInteger("refused")
 			table.BigInteger("failed")
 
-			table.Unique("api_key_id", "day", "scope")
+			table.Unique("api_key_id", "day", "scope", "command")
 			table.Index("day")
+		}},
+		table{"content_repositories", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("organization_id").Unique().Constrained().CascadeOnDelete()
+			table.Text("url")
+			table.String("branch")
+			table.String("folder").Default("")
+			table.String("username").Default("")
+			table.Text("token").Nullable()
+			table.String("applied_commit").Length(40).Nullable()
+			table.Timestamp("applied_at").Nullable()
+			table.Timestamps()
 		}},
 		table{"webhooks", func(table *schema.Blueprint) {
 			table.ID()

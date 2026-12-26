@@ -14,9 +14,12 @@ import { createRoot } from 'react-dom/client';
 import { config } from 'zod/v4/core';
 import App from '@/app/App';
 import { AppProviders } from '@/app/providers';
+import { rememberViews } from '@/shared/table/view';
 
 // It would try to write code of its own while the page runs, which the policy of the server refuses.
 config({ jitless: true });
+
+rememberViews(window.localStorage);
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

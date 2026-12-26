@@ -16,6 +16,7 @@
 // is cheap), and table cells call this per cell — so instances are memoized
 // per (locale, descriptor).
 
+import { numericDate, separated } from '../formats';
 import type { BlockFormat, DateStyle, TimeUnit } from './types';
 
 const DEFAULT_LOCALE = 'pt-BR';
@@ -35,7 +36,14 @@ export function getBlockLocale(): string {
 
 const cache = new Map<string, Intl.NumberFormat>();
 
-function formatter(key: string, options: Intl.NumberFormatOptions): Intl.NumberFormat {
+/** The mark before the decimals in the language, by itself. */
+const markOf = (): string => intlOf('mark', { minimumFractionDigits: 1 }).format(1.5).slice(1, 2);
+
+const formatter = (key: string, options: Intl.NumberFormatOptions) => ({
+  format: (value: number) => separated(intlOf(key, options).format(value), markOf()),
+});
+
+function intlOf(key: string, options: Intl.NumberFormatOptions): Intl.NumberFormat {
   const cacheKey = `${locale}|${key}`;
   let instance = cache.get(cacheKey);
   if (!instance) {
@@ -136,8 +144,7 @@ export function isNameFormat(f: BlockFormat | null | undefined): f is NameFormat
 function formatName(value: number, f: NameFormat): string {
   if (f.kind === 'hour') return `${String(value).padStart(2, '0')}:00`;
   if (f.kind === 'range') {
-    const bound = (n: number) =>
-      new Intl.NumberFormat(locale, { maximumFractionDigits: 6 }).format(n);
+    const bound = (n: number) => formatter('bound', { maximumFractionDigits: 6 }).format(n);
     return `${bound(value)} – ${bound(value + (f.step ?? 0))}`;
   }
   const isMonth = f.kind === 'month';
@@ -285,9 +292,13 @@ export function formatDate(text: string, style: DateStyle): string | null {
   const date = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
   if (Number.isNaN(date.getTime())) return null;
   // Portuguese and Spanish would write "1 de jan. de 2026", too long for an axis.
-  const written = SHORT_MONTHS.has(style)
+  let written = SHORT_MONTHS.has(style)
     ? instance.format(date).replaceAll(' de ', ' ').replaceAll('.', '')
     : instance.format(date);
+  const numeric = numericDate(year, month, day);
+  if (numeric && style === 'short') written = numeric;
+  if (numeric && style === 'weekday')
+    written = written.replace(/\d{2}\D\d{2}/, numeric.replace(year, '').replace(/^\D|\D$/g, ''));
   const isWhole = !time || time === '00:00' || !['short', 'medium', 'long'].includes(style);
   return isWhole ? written : `${written} ${time}`;
 }
@@ -296,7 +307,7 @@ export function formatDate(text: string, style: DateStyle): string | null {
 export function formatLabel(text: string, f: BlockFormat | null | undefined): string {
   if (!f || text === '') return text;
   if (f.kind === 'date') return formatDate(text, f.date ?? 'short') ?? formatYearless(text) ?? text;
-  if (f.kind === 'url' || f.kind === 'email') return text;
+  if (f.kind === 'url' || f.kind === 'email' || f.kind === 'image') return text;
   const n = Number(text);
   return Number.isFinite(n) ? formatNumber(n, f) : text;
 }
@@ -336,6 +347,12 @@ export function safeLinkHref(value: unknown, kind: 'url' | 'email'): string | nu
   }
 
   return /^https?:\/\/[^\s]+$/i.test(raw) ? raw : null;
+}
+
+/** The address of a picture, which only comes over https. */
+export function safePicture(value: unknown): string | null {
+  const href = safeLinkHref(value, 'url');
+  return href && /^https:/i.test(href) ? href : null;
 }
 
 /**

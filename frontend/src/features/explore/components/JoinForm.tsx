@@ -57,7 +57,7 @@ function SourceList({
   const { role } = useCurrentRole();
   const [search, setSearch] = useState('');
   const models = useReadableDatasets();
-  const questions = useWidgets({ kind: 'model', perPage: 100, search });
+  const questions = useWidgets({ perPage: 100, search });
   // Whoever only reads does not know the tables.
   const schema = useExploreSchema(role !== null && role !== 'viewer' ? dataSourceUlid : null);
   const suggested = useSuggestedJoins(namedSource(question.source), dataSourceUlid);
@@ -114,6 +114,7 @@ function SourceList({
         <CommandGroup heading={t('source.questions')}>
           {(questions.data?.widgets ?? [])
             .filter((one) => one.dataSource?.ulid === dataSourceUlid && !one.unreadable)
+            .filter((one) => one.kind !== 'pivot')
             .filter((one) => one.ulid !== question.widget)
             .map((one) => item({ widget: one.ulid }, one.name))}
         </CommandGroup>

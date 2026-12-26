@@ -221,6 +221,19 @@ func TestAJobOfBigQuery(t *testing.T) {
 	})
 }
 
+func TestBigQueryWithTheIdentityOfTheServer(t *testing.T) {
+	pools, received := serve(t, func(int, call) (int, string) { return 200, oneCell })
+	pools.settings.Enter = func(context.Context, Source) (string, time.Duration, error) { return "of the machine", time.Hour, nil }
+	source := warehouse(t)
+	source.Credentials, source.Identity, source.Project = "", "google", "who-pays"
+	if _, err := pools.Run(t.Context(), source, "SELECT 1 AS n"); err != nil {
+		t.Fatal(err)
+	}
+	if calls := received.seen(); len(calls) != 1 || calls[0].token != "of the machine" {
+		t.Errorf("got %+v", calls)
+	}
+}
+
 func TestTheCellsOfBigQuery(t *testing.T) {
 	pools, _ := serve(t, func(_ int, c call) (int, string) {
 		if c.path == "/token" {

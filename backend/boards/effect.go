@@ -29,6 +29,10 @@ type Condition struct {
 
 // Effect is the one on a table as somebody reads it, without what its author wrote in it.
 func (c *Card) Effect(ctx context.Context, request *Request) (Effect, error) {
+	ctx, err := c.reading(ctx, request.Dashboard)
+	if err != nil {
+		return Effect{}, err
+	}
 	d, err := c.begin(ctx, request)
 	if err != nil {
 		return Effect{}, err

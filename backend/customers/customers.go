@@ -117,7 +117,7 @@ func groupName(ctx context.Context, c *models.Customer, part string) (string, er
 }
 
 // Change gives it another name or another look, or tells whether its people may take files out.
-func Change(ctx context.Context, c *models.Customer, name string, brand models.Brand, downloads bool) error {
+func Change(ctx context.Context, c *models.Customer, name string, code *string, brand models.Brand, downloads bool) error {
 	text, err := brand.Text()
 	if err != nil {
 		return err
@@ -132,7 +132,7 @@ func Change(ctx context.Context, c *models.Customer, name string, brand models.B
 	}
 	var changed []string
 	for part, differs := range map[string]bool{
-		"name": c.Name != name, "look": before != text, "downloads": groups[models.People].BlocksDownloads == downloads,
+		"name": c.Name != name, "code": codeOf(c.Code) != codeOf(code), "look": before != text, "downloads": groups[models.People].BlocksDownloads == downloads,
 	} {
 		if differs {
 			changed = append(changed, part)
@@ -144,7 +144,7 @@ func Change(ctx context.Context, c *models.Customer, name string, brand models.B
 	slices.Sort(changed)
 
 	return audit.Change(ctx, models.CustomerChanged, audit.OfCustomer(c), audit.Details{"changed": changed}, func(ctx context.Context) error {
-		if err := model.Update(ctx, c, db.Values{"name": name, "brand_json": text}); err != nil {
+		if err := model.Update(ctx, c, db.Values{"name": name, "code": code, "brand_json": text}); err != nil {
 			return err
 		}
 		for part, group := range groups {
@@ -160,6 +160,14 @@ func Change(ctx context.Context, c *models.Customer, name string, brand models.B
 
 		return nil
 	})
+}
+
+func codeOf(code *string) string {
+	if code == nil {
+		return ""
+	}
+
+	return *code
 }
 
 func groupsOf(ctx context.Context, c *models.Customer) (map[string]*models.AccessGroup, error) {
@@ -336,11 +344,19 @@ func Archive(ctx context.Context, c *models.Customer) error {
 		}
 		collections, sources := owned(ctx, "collections", c.ID), owned(ctx, "data_sources", c.ID)
 		alerts := tenant.Query[models.WidgetAlert](ctx).WhereEq("enabled", true).
-			WhereIn("widget_id", db.Table("widgets").WhereEq("organization_id", c.OrganizationID).WhereGroup(func(q *db.Query) *db.Query {
-				return q.WhereIn("collection_id", collections).OrWhereGroup(func(q *db.Query) *db.Query { return q.WhereIn("data_source_id", sources) })
-			}).Select("id"))
+			WhereGroup(func(alerts *model.Builder[models.WidgetAlert]) *model.Builder[models.WidgetAlert] {
+				return alerts.WhereEq("customer_id", c.ID).OrWhereGroup(func(alerts *model.Builder[models.WidgetAlert]) *model.Builder[models.WidgetAlert] {
+					return alerts.WhereIn("widget_id", db.Table("widgets").WhereEq("organization_id", c.OrganizationID).WhereGroup(func(q *db.Query) *db.Query {
+						return q.WhereIn("collection_id", collections).OrWhereGroup(func(q *db.Query) *db.Query { return q.WhereIn("data_source_id", sources) })
+					}).Select("id"))
+				})
+			})
 		subscriptions := tenant.Query[models.DashboardSubscription](ctx).WhereEq("enabled", true).
-			WhereIn("dashboard_id", db.Table("dashboards").WhereEq("organization_id", c.OrganizationID).WhereIn("collection_id", collections).Select("id"))
+			WhereGroup(func(sent *model.Builder[models.DashboardSubscription]) *model.Builder[models.DashboardSubscription] {
+				return sent.WhereEq("customer_id", c.ID).OrWhereGroup(func(sent *model.Builder[models.DashboardSubscription]) *model.Builder[models.DashboardSubscription] {
+					return sent.WhereIn("dashboard_id", db.Table("dashboards").WhereEq("organization_id", c.OrganizationID).WhereIn("collection_id", collections).Select("id"))
+				})
+			})
 		paused := append([]models.Pause{}, c.Paused.V...)
 		stopped, err := alerts.Pluck[string](ctx, "ulid")
 		if err != nil {
@@ -532,6 +548,14 @@ func Whose(ctx context.Context, collection *int64, parts Parts) ([]int64, error)
 	return slices.Compact(whose), nil
 }
 
+// Joined tells whether something has a part of a customer that is not in the ones that somebody
+// agreed with, when they chose who sees it.
+func Joined(ctx context.Context, collection *int64, parts Parts, agreed []int64) (bool, error) {
+	whose, err := Whose(ctx, collection, parts)
+
+	return slices.ContainsFunc(whose, func(id int64) bool { return !slices.Contains(agreed, id) }), err
+}
+
 // Chosen is whose something is after a request that may say it. Whoever makes something says it
 // for a customer that they work for; only administrators change it later.
 func Chosen(ctx context.Context, data input.Data, from *int64, isNew bool) (*int64, error) {
@@ -562,6 +586,21 @@ func Chosen(ctx context.Context, data input.Data, from *int64, isNew bool) (*int
 // Field is where a request says whose something is.
 const Field = "customerUlid"
 
+// NewCollection makes a collection, of a customer or of none.
+func NewCollection(ctx context.Context, collection *models.Collection, customer *int64) error {
+	collection.CreatedBy = tenant.Author(ctx)
+
+	return tenant.CreateWithSlug(ctx, "collections", collection.Name, "collection", func(ctx context.Context, slug string) error {
+		collection.Slug, collection.ID = slug, 0
+		collection.CustomerID, collection.Restricted = customer, customer != nil
+		if err := tenant.Create(ctx, collection); err != nil {
+			return err
+		}
+
+		return Moved(ctx, models.CollectionSubject, collection.ID, audit.OfCollection(collection), nil, customer, db.Values{})
+	})
+}
+
 // Moved writes down that something is of another customer now, or of none. What was of one
 // stays closed until somebody opens it, also to the customers that it was given to before.
 func Moved(ctx context.Context, kind models.Subject, id int64, subject audit.Subject, from, to *int64, values db.Values) error {
@@ -577,6 +616,18 @@ func Moved(ctx context.Context, kind models.Subject, id int64, subject audit.Sub
 		name = c.Name
 	}
 	values["customer_id"], values["restricted"] = to, true
+	if kind == models.DataSourceSubject {
+		// It answers for nobody else, and nobody else answers for it.
+		values["per_customer"] = false
+		_, err := tenant.Query[models.CustomerDatabase](ctx).WhereGroup(func(q *model.Builder[models.CustomerDatabase]) *model.Builder[models.CustomerDatabase] {
+			return q.WhereEq("target_id", id).OrWhereGroup(func(q *model.Builder[models.CustomerDatabase]) *model.Builder[models.CustomerDatabase] {
+				return q.WhereEq("data_source_id", id)
+			})
+		}).Delete(ctx)
+		if err != nil {
+			return err
+		}
+	}
 	_, err := tenant.Query[models.GroupAccessGrant](ctx).WhereEq("subject_type", kind).WhereEq("subject_id", id).
 		WhereIn("access_group_id", db.Table("access_groups").WhereEq("organization_id", tenant.Organization(ctx).ID).WhereNotNull("customer_id").Select("id")).
 		Delete(ctx)

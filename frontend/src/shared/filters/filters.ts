@@ -3,6 +3,7 @@
  * options that come from the data, the filters that depend on others, and what a value says.
  */
 import type { i18n as I18n } from 'i18next';
+import { type Place, sayPlace } from './places';
 import { sayingIn, sayValue, sayWithDates } from '@/shared/period/describe';
 
 export type FilterValues = Record<string, string>;
@@ -21,6 +22,12 @@ export interface FilterLike {
   choices?: { by: string[] };
   /** Fixed to another value in each card. */
   fixedPerWidget?: boolean;
+  /** Of a location. */
+  place?: Place;
+  /** The name that some filters are under. */
+  group?: string;
+  /** The note or the widget that shows it, instead of the bar. */
+  in?: string;
 }
 
 export interface Choices {
@@ -74,6 +81,42 @@ export const parentsOf = (def: FilterLike): string[] =>
 /** What is chosen in a filter. */
 export const chosenIn = (def: FilterLike, value: string) =>
   value === '' ? [] : def.multiple ? value.split(',') : [value];
+
+export const isActive = (def: FilterLike, values: FilterValues) =>
+  !['', '..', undefined].includes(values[def.key]);
+
+/** What somebody typed in a filter. Codes come out of a column of a sheet too. */
+export function typedIn(def: FilterLike, text: string): string {
+  if (def.type !== 'id' && def.type !== 'location') return text;
+  if (!def.multiple) return text.trim();
+  const parts = text.split(def.type === 'id' ? /[\s,;]+/ : /[,;\n]+/).map((part) => part.trim());
+  return [...new Set(parts.filter((part) => part !== ''))].join(',');
+}
+
+/** The filters under the names that the author gave, in the order of the first of each one. */
+export function groupsOf<D extends FilterLike>(defs: D[]): Array<{ name: string; defs: D[] }> {
+  const groups: Array<{ name: string; defs: D[] }> = [];
+  for (const def of defs) {
+    const name = def.group ?? '';
+    const group = groups.find((one) => one.name === name);
+    if (group) group.defs.push(def);
+    else groups.push({ name, defs: [def] });
+  }
+  return groups;
+}
+
+/** What may show a filter: a note by its id, or a widget. */
+const placeOf = (item: { id?: string; widget?: string }) => item.widget ?? item.id;
+
+/** The filters of the bar: the ones that are in no card, and the ones whose card is gone. */
+export const inBar = <D extends FilterLike>(
+  defs: D[],
+  items: Array<{ id?: string; widget?: string }>,
+): D[] => defs.filter((def) => !def.in || !items.some((item) => placeOf(item) === def.in));
+
+/** The filters that a card shows. */
+export const inCard = <D extends FilterLike>(defs: D[], place: string): D[] =>
+  defs.filter((def) => def.in === place);
 
 /** Filters whose value may no longer be an option when some others change. */
 export function dependents<D extends FilterLike>(
@@ -141,9 +184,14 @@ export function sayFilter(
   if (def.type === 'period') return value === '' ? say('asSaved') : say(`unit_${value}`);
   if (value === '') return say('all');
   if (def.type === 'boolean') return say(value === '1' || value === 'true' ? 'yes' : 'no');
-  if (def.type !== 'select') return value;
+  if (def.type === 'id') return chosenIn(def, value).join(', ');
+  if (def.type !== 'select' && def.type !== 'location') return value;
   return chosenIn(def, value)
-    .map((item) => def.options?.find((option) => option.value === item)?.label ?? item)
+    .map(
+      (item) =>
+        def.options?.find((option) => option.value === item)?.label ??
+        sayPlace(item, def.place, i18n.language),
+    )
     .join(', ');
 }
 
@@ -159,6 +207,22 @@ const MARK = /\{\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}\}/g;
 /** The mark of a filter at the beginning of a text, which no style of it may cut. */
 export const markAt = (text: string): string | null =>
   /^\{\{\s*[A-Za-z_][A-Za-z0-9_]*\s*\}\}/.exec(text)?.[0] ?? null;
+
+/**
+ * An address with the values of the filters, or nothing when it is not one of a site. A value is
+ * escaped, so it never says more than its own piece.
+ */
+export function fillAddress(address: string, defs: FilterLike[], values: FilterValues): string {
+  const site = /^https:\/\/[^/?#]*/i.exec(address)?.[0];
+  if (!site || site.includes('{{')) return '';
+  return (
+    site +
+    address.slice(site.length).replace(MARK, (_, key: string) => {
+      const def = defs.find((one) => one.key === key);
+      return def ? encodeURIComponent(valueIn(values, def)) : '';
+    })
+  );
+}
 
 /** Fills the {{filters}} of a text. It gives plain text, for a text node. */
 export type Fill = (text: string) => string;

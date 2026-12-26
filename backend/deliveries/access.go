@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"slices"
 
 	"go.laravel.com/db"
 
@@ -39,12 +38,49 @@ func isDenied(err error) bool {
 type permit struct {
 	owner *models.Membership
 	may   *permissions.Permissions
+	// customer is whose databases are read, or nil.
+	customer *models.Customer
 	// key changes with anything that decides what is sent, and to where.
 	key string
 }
 
 // as works with the access of the owner.
-func (p *permit) as(ctx context.Context) context.Context { return tenant.WithMembership(ctx, p.owner) }
+func (p *permit) as(ctx context.Context) context.Context {
+	ctx = tenant.WithMembership(ctx, p.owner)
+	if p.customer != nil {
+		ctx = tenant.WithDatabaseOf(ctx, p.customer.ID)
+	}
+
+	return ctx
+}
+
+// look is the customer whose logo and color the message has.
+func (p *permit) look(ctx context.Context, place *int64) (*models.Customer, error) {
+	if p.customer != nil {
+		return p.customer, nil
+	}
+
+	return customers.Of(ctx, place)
+}
+
+// attend is for a delivery to a customer, which the owner has to work for still. The place is
+// the collection of what is sent.
+func (p *permit) attend(ctx context.Context, customer, place *int64) error {
+	if customer == nil {
+		return nil
+	}
+	stands, err := customers.Stands(ctx, customer, place)
+	if err != nil {
+		return err
+	}
+	found, err := customers.Visible(p.as(ctx)).WhereEq("id", *customer).First(ctx)
+	if db.IsNotFound(err) || err == nil && !stands {
+		return errDenied
+	}
+	p.customer = &found
+
+	return err
+}
 
 // Owners tells which of the people may still have something sent for them: the active
 // members who may edit.
@@ -118,15 +154,12 @@ func SubscriptionIsOf(ctx context.Context, board *models.Dashboard) ([]int64, er
 // stillOf refuses what has something of a customer that it did not have when somebody last chose
 // who receives it: they never agreed to send that.
 func stillOf(ctx context.Context, collection *int64, parts customers.Parts, agreed []int64) error {
-	whose, err := customers.Whose(ctx, collection, parts)
-	if err != nil {
-		return err
-	}
-	if slices.ContainsFunc(whose, func(id int64) bool { return !slices.Contains(agreed, id) }) {
-		return errDenied
+	joined, err := customers.Joined(ctx, collection, parts, agreed)
+	if err == nil && joined {
+		err = errDenied
 	}
 
-	return nil
+	return err
 }
 
 // seal closes the permit over what it was given for.
@@ -142,7 +175,7 @@ func (p *permit) seal(parts ...any) error {
 }
 
 // sees refuses a card that the owner may not see, and gives what decides its numbers.
-func (p *permit) sees(ctx context.Context, card *boards.Card) ([]any, error) {
+func (p *permit) sees(ctx context.Context, board *models.Dashboard, card *boards.Card) ([]any, error) {
 	w := card.Widget
 	if !p.may.SeeContent(place(w)) || !card.Sees(p.may) {
 		return nil, errDenied
@@ -160,7 +193,11 @@ func (p *permit) sees(ctx context.Context, card *boards.Card) ([]any, error) {
 	if !p.may.See(models.DataSourceSubject, card.Source.ID) {
 		return nil, errDenied
 	}
-	connection, err := rowaccess.Fingerprint(card.Source)
+	from, err := card.Reads(p.as(ctx), board)
+	if err != nil {
+		return nil, err
+	}
+	connection, err := rowaccess.Fingerprint(from)
 	if err != nil {
 		return nil, err
 	}

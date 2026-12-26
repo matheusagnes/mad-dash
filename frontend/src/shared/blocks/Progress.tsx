@@ -12,7 +12,9 @@ export function Progress({ block }: { block: ProgressBlock }) {
       <BlockHead title={block.title} />
       <div className="prog">
         {block.items.map((it, i) => {
-          const pct = it.max ? Math.max(0, Math.min(100, (it.value / it.max) * 100)) : Math.max(0, Math.min(100, it.value));
+          const pct = it.max
+            ? Math.max(0, Math.min(100, (it.value / it.max) * 100))
+            : Math.max(0, Math.min(100, it.value));
           const right = it.max
             ? `${formatNumber(it.value, block.format)} / ${formatNumber(it.max, block.format)}`
             : `${Math.round(pct)}%`;
@@ -23,7 +25,10 @@ export function Progress({ block }: { block: ProgressBlock }) {
                 <span className="prog-val">{it.sub ?? right}</span>
               </div>
               <div className="prog-track">
-                <div className={'prog-fill tone-' + (it.tone ?? 'accent')} style={{ width: `${pct}%` }} />
+                <div
+                  className={'prog-fill tone-' + (it.tone ?? 'accent')}
+                  style={{ width: `${pct}%` }}
+                />
               </div>
             </div>
           );

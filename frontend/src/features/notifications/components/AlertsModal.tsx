@@ -1,7 +1,9 @@
 // Threshold alert authoring uses the saved widget and the scheduler's metric names.
+import { refusedRecipients } from '../mail';
 import { BellRing, Loader2, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ReaderChoice } from '@/features/customers/ReaderChoice';
 import { errorText } from '@/lib/error-text';
 import { Button } from '@/shared/ui/button';
 import {
@@ -70,6 +72,7 @@ function GoalPreview({ value, standing }: { value: number; standing: GoalStandin
 }
 
 interface FormState {
+  customer: string;
   metricPath: string;
   operator: AlertOperator;
   threshold: string;
@@ -82,6 +85,7 @@ interface FormState {
 
 function seed(alert: WidgetAlert | null): FormState {
   return {
+    customer: alert?.customer?.ulid ?? '',
     metricPath: alert?.metricPath ?? '',
     operator: alert?.operator ?? 'gt',
     // Kept as a string while editing so a half-typed "1." is not clobbered.
@@ -112,6 +116,7 @@ export function AlertsModal({
 
   const metricsQuery = useAlertMetrics(widgetUlid, open && editing !== null);
   const previewMutation = usePreviewAlert(widgetUlid);
+  const perCustomer = metricsQuery.data?.perCustomer === true || form.customer !== '';
   const isDataAge = form.aggregation === 'age_hours';
   const isRows = form.aggregation === 'rows';
   const isGoal = form.aggregation === 'goal';
@@ -123,7 +128,9 @@ export function AlertsModal({
   // A saved metric that was renamed stays visible until the user chooses its
   // replacement; never silently retarget an existing rule.
   const metricPath = isRows || isGoal ? form.aggregation : form.metricPath || metrics[0] || '';
+  const reads = form.customer === '' ? {} : { customerUlid: form.customer };
   const condition: AlertCondition = {
+    ...reads,
     metricPath: metricPath.trim(),
     aggregation: form.aggregation,
     operator: form.operator,
@@ -187,6 +194,7 @@ export function AlertsModal({
     }
 
     const payload: AlertPayload = {
+      ...(perCustomer ? { customerUlid: form.customer || null } : {}),
       metricPath: metricPath.trim(),
       operator: form.operator,
       threshold,
@@ -203,7 +211,7 @@ export function AlertsModal({
         setEditing(null);
       },
       onError: (error: unknown) => {
-        toast.error(errorText(error, t('errors.saveFailed')));
+        toast.error(refusedRecipients(error, t) ?? errorText(error, t('errors.saveFailed')));
       },
     };
 
@@ -259,6 +267,7 @@ export function AlertsModal({
                     </p>
                     <p className="truncate text-[10px] text-muted-foreground">
                       {[
+                        alert.customer?.name ?? '',
                         alert.recipients.join(', '),
                         alert.channels.length > 0
                           ? t('channels:picker.count', { count: alert.channels.length })
@@ -386,6 +395,21 @@ export function AlertsModal({
                         {t(isDataAge ? 'alerts.noDateMetrics' : 'alerts.missingMetric')}
                       </p>
                     )}
+                  </div>
+                )}
+
+                {perCustomer && (
+                  <div className="col-span-full">
+                    <ReaderChoice
+                      id="alert-customer"
+                      value={form.customer}
+                      none={t('customers:reader.base')}
+                      label={t('customers:reader.for')}
+                      hint={t(
+                        form.customer ? 'customers:reader.sendHint' : 'customers:reader.baseHint',
+                      )}
+                      onChange={(customer) => setForm((f) => ({ ...f, customer }))}
+                    />
                   </div>
                 )}
 

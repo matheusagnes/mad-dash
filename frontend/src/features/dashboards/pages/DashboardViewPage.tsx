@@ -15,6 +15,8 @@ import { useCurrentRole } from '@/features/organizations/queries';
 import { useShortcutAction } from '@/features/shortcuts/useShortcuts';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { useOpenCustomer } from '@/features/customers/open-customer';
+import { ReaderChoice } from '@/features/customers/ReaderChoice';
+import { useSeenAs } from '@/features/customers/seen-as';
 import { PresentDialog } from '@/features/studies/PresentDialog';
 import { SubscriptionsModal } from '@/features/notifications/components/SubscriptionsModal';
 import { useSessionStore } from '@/features/auth/session-store';
@@ -31,6 +33,11 @@ import { Button } from '@/shared/ui/button';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { Canvas } from '../components/Canvas';
 import { DrillBreadcrumbs } from '../components/DrillBreadcrumbs';
+import { useAskedTheme } from '@/app/ui-store';
+import { TvDialog } from '@/features/tv/TvDialog';
+import { useCopy } from '@/lib/clipboard';
+import { readAddress, writeAddress } from '@/shared/filters/address';
+import { inBar } from '@/shared/filters/filters';
 import { EmbedModal } from '../components/EmbedModal';
 import { FilterBar } from '../components/FilterBar';
 import { FullscreenWidget } from '../components/FullscreenWidget';
@@ -45,11 +52,14 @@ import { TabBar } from '../components/TabBar';
 import { useEditorStore } from '../editor-store';
 import { useAutoRefresh } from '../hooks/useAutoRefresh';
 import { usePictures } from '../hooks/usePictures';
+import { useHasCustomers } from '@/features/customers/queries';
+import { useChooseTemplate } from '@/features/templates/queries';
 import { useDashboardLook } from '@/features/brand/studio-look';
 import { useDashboardRefresh } from '../hooks/useDashboardRefresh';
 import { useKeptFilters } from '../hooks/useKeptFilters';
 import { usePresenting } from '../hooks/usePresenting';
 import { dashboardsApi } from '../api';
+import { ApiError } from '@/lib/http';
 import { parseDrillLanding } from '../lib/drill';
 import { xlsxSheetName } from '../lib/export';
 import { normalizeDoc, widgetItems } from '../lib/layout';
@@ -68,6 +78,8 @@ export function DashboardViewPage() {
   const { external } = useOpenCustomer();
   const mayDownload = useMayDownload();
   const demo = useSessionStore((state) => state.user?.demo);
+  const person = useSessionStore((state) => state.user?.ulid);
+  const organization = useSessionStore((state) => state.organizationUlid);
   const { ulid = '' } = useParams();
   const { t, i18n } = useTranslation('dash');
   const navigate = useNavigate();
@@ -75,13 +87,16 @@ export function DashboardViewPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [telling, setTelling] = useState(false);
   const [duplicating, setDuplicating] = useState(false);
+  const [tvOpen, setTvOpen] = useState(false);
   const mayCreate = role !== null && role !== 'viewer';
   const [shareOpen, setShareOpen] = useState(false);
   const [embedOpen, setEmbedOpen] = useState(false);
   const [subscriptionsOpen, setSubscriptionsOpen] = useState(false);
   /** Read-only tab selection (null = the document's first/implicit tab). */
   const [activeTabId, setActiveTabId] = useState<string | null>(null);
+  const [reader, setReader] = useSeenAs();
   const pdf = useDashboardPdf(ulid);
+  const { copy } = useCopy();
 
   const query = useDashboard(ulid);
   const dashboard = query.data;
@@ -95,7 +110,6 @@ export function DashboardViewPage() {
   // still a bare item list (never migrated).
   const doc = useMemo(() => normalizeDoc(dashboard?.layout), [dashboard?.layout]);
   const allWidgetItems = useMemo(() => widgetItems(doc), [doc]);
-  const tabId = activeTabId ?? doc.tabs[0]?.id ?? null;
 
   const bindDashboard = useEditorStore((s) => s.bindDashboard);
   const openFullscreen = useEditorStore((s) => s.openFullscreen);
@@ -121,7 +135,18 @@ export function DashboardViewPage() {
     [dashboard?.filters, allWidgetItems],
   );
 
+  const asked = useMemo(() => {
+    const search = new URLSearchParams(searchParams);
+    // Those come from a click on another dashboard, and leave the address below.
+    search.delete('filters');
+    return readAddress(search, defs, doc.tabs);
+  }, [searchParams, defs, doc.tabs]);
+  useAskedTheme(asked.theme);
+  const tabId = activeTabId ?? asked.tab ?? doc.tabs[0]?.id ?? null;
+
   const { refreshing, refresh } = useDashboardRefresh(ulid);
+  const hasCustomers = useHasCustomers();
+  const choose = useChooseTemplate(ulid);
   const loadPicture = usePictures(ulid);
   useDashboardLook(dashboard?.look);
 
@@ -149,7 +174,12 @@ export function DashboardViewPage() {
   // resolveDrill on the SOURCE dashboard) seeds the filter values — only for
   // keys this dashboard actually declares — then leaves the URL clean.
   const landing = searchParams.get('filters');
-  useKeptFilters(dashboard, landing !== null, t('view.filtersNotKept'));
+  useKeptFilters(dashboard, {
+    asked: asked.values,
+    isLanding: landing !== null,
+    owner: `${person}.${organization}`,
+    failed: t('view.filtersNotKept'),
+  });
   useEffect(() => {
     if (landing === null || defs.length === 0) return;
     const values = parseDrillLanding(landing);
@@ -212,6 +242,15 @@ export function DashboardViewPage() {
     );
     if (!data || !isPart(data.meta.table)) return data;
     return dashboardsApi.render(item.widget, params, ulid, undefined, filters, wholeOf(reading));
+  };
+
+  const copyAddress = async () => {
+    const page = `${window.location.origin}/dashboards/${ulid}`;
+    // The first tab is where it opens anyway.
+    const tab = tabId === doc.tabs[0]?.id ? null : tabId;
+    const isCopied = await copy(writeAddress(page, filterValues, defs, tab));
+    if (isCopied) toast.success(t('view.addressCopied'));
+    else toast.error(t('view.addressFailed'));
   };
 
   /** Every LOADED cell becomes a worksheet. */
@@ -284,6 +323,7 @@ export function DashboardViewPage() {
           onStop={stop}
         />
       )}
+      {tvOpen && <TvDialog first={dashboard} onClose={() => setTvOpen(false)} />}
       {duplicating && (
         <DuplicateDialog dashboard={dashboard} onClose={() => setDuplicating(false)} />
       )}
@@ -313,6 +353,16 @@ export function DashboardViewPage() {
             </div>
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-2">
+            {dashboard.perCustomer && (
+              <ReaderChoice
+                id="seen-as"
+                bare
+                label={t('customers:reader.seeAs')}
+                value={reader}
+                none={t('customers:reader.base')}
+                onChange={setReader}
+              />
+            )}
             {canEdit && !demo && <DashboardTimelinesButton ulid={ulid} />}
             <ViewActions
               dashboardUlid={ulid}
@@ -321,12 +371,26 @@ export function DashboardViewPage() {
               canDistribute={!demo}
               canDownload={mayDownload}
               hasVersions={!external}
+              template={hasCustomers ? (dashboard?.template ?? false) : undefined}
+              onMakeTemplate={() =>
+                choose.mutate(true, {
+                  onSuccess: () => void navigate(`/customers/templates/${ulid}`),
+                  onError: (error) =>
+                    toast.error(
+                      error instanceof ApiError && error.details?.reason === 'question_sources'
+                        ? t('templates:readsOthers')
+                        : t('templates:failedAction'),
+                    ),
+                })
+              }
               onShare={() => setShareOpen(true)}
               onSubscribe={() => setSubscriptionsOpen(true)}
               onEmbed={() => setEmbedOpen(true)}
               onExportXlsx={() => void exportXlsx().catch(() => toast.error(t('exportFailed')))}
               onExportPdf={() => void pdf.start(filterValues)}
               onPresent={start}
+              onTv={() => setTvOpen(true)}
+              onCopyAddress={() => void copyAddress()}
               onTell={canEdit && published && !demo ? () => setTelling(true) : undefined}
               onDuplicate={mayCreate ? () => setDuplicating(true) : undefined}
               onRefresh={() => void refresh()}
@@ -362,7 +426,14 @@ export function DashboardViewPage() {
       </header>
 
       <div hidden={presenting}>
-        <FilterBar dashUlid={ulid} defs={defs} manual={doc.manualFilters} />
+        <FilterBar
+          key={reader}
+          dashUlid={ulid}
+          defs={defs}
+          shown={inBar(defs, doc.items)}
+          manual={doc.manualFilters}
+          place={doc.filterBar}
+        />
         <div className="mb-2">
           <DrillBreadcrumbs />
         </div>
@@ -404,6 +475,7 @@ export function DashboardViewPage() {
           onOpenChange={setShareOpen}
           dashboardUlid={ulid}
           version={dashboard.publishedVersion ?? null}
+          perCustomer={dashboard.perCustomer}
         />
       )}
       {canEdit && embedOpen && (

@@ -75,7 +75,9 @@ describe('ConnectionForm — BigQuery', () => {
 
     // A live secret must not stay legible in the DOM after it is loaded.
     await waitFor(() =>
-      expect(screen.queryByLabelText('Credencial da conta de serviço (JSON)')).not.toBeInTheDocument(),
+      expect(
+        screen.queryByLabelText('Credencial da conta de serviço (JSON)'),
+      ).not.toBeInTheDocument(),
     );
     expect(screen.getByText(/Credencial carregada/)).toBeInTheDocument();
     expect(document.body.textContent).not.toContain('BEGIN PRIVATE KEY');
@@ -107,9 +109,7 @@ describe('ConnectionForm — BigQuery', () => {
     await user.type(screen.getByLabelText('Dataset'), 'analytics');
     await user.click(screen.getByRole('button', { name: /Criar/ }));
 
-    expect(
-      await screen.findByText('Envie ou cole o JSON da conta de serviço'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Envie ou cole o JSON da conta de serviço')).toBeInTheDocument();
   });
 
   it('sends the engine fields inside the options json and the key as credentials', async () => {

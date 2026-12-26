@@ -211,7 +211,7 @@ func TestAQuestionDoesNotReadItself(t *testing.T) {
 		"name": "SQL", "kind": "sql", "dataSourceUlid": r.source.ULID,
 		"spec": map[string]any{"sql": "SELECT 1 AS n", "display": map[string]any{"type": "table"}},
 	}).AssertStatus(http.StatusCreated).Body)
-	contains(t, r.owner.PatchJSON(widgets+"/"+third, map[string]any{"spec": about(written)}).Body, `"reason":"source_kind"`)
+	contains(t, r.owner.PatchJSON(widgets+"/"+third, map[string]any{"spec": about(written)}).Body, `"reason":"source_columns"`)
 }
 
 // What is published goes on as it was, and the draft tells what is missing.
@@ -248,7 +248,7 @@ func TestAQuestionSaysNothingOfTheOneThatItReads(t *testing.T) {
 	ask := func(widget string) map[string]any {
 		return map[string]any{"kind": "model", "dataSourceUlid": r.source.ULID, "spec": about(widget)}
 	}
-	contains(t, reader.PostJSON(widgets+"/preview", ask(secret)).Body, `"reason":"source_kind"`)
+	contains(t, reader.PostJSON(widgets+"/preview", ask(secret)).Body, `"reason":"source_columns"`)
 	r.restrict()
 	answer := reader.PostJSON(widgets+"/preview", ask(secret))
 	refused(t, answer, http.StatusForbidden, "auth.forbidden")
@@ -357,7 +357,8 @@ func TestACardThatIsOnlyOnItsDashboard(t *testing.T) {
 // However many answers a question reads, the database gets one statement, and the limits of time
 // and of rows are the ones of any other.
 func TestAQuestionOfManyAnswersIsOneStatement(t *testing.T) {
-	r := reused(t, map[string]string{"MD_STATEMENT_TIMEOUT_MS": "500"})
+	// The first question is quick, though not when the race detector looks at it.
+	r := reused(t, map[string]string{"MD_STATEMENT_TIMEOUT_MS": "4000"})
 	(&told{t: t, source: r.source}).exec(tickets)
 	_, of := modeled(t, r.client, r.ana, r.source, ticketModel())
 	each := r.make(t, "Each", map[string]any{"display": map[string]any{"type": "table"}, "query": map[string]any{
@@ -391,7 +392,7 @@ func TestAQuestionOfManyAnswersIsOneStatement(t *testing.T) {
 	contains(t, whole, `"truncated":true`)
 	began := time.Now()
 	contains(t, ask("!=", map[string]any{"metrics": []string{"revenue"}}), `"code":"query.timeout"`)
-	if took := time.Since(began); took > 5*time.Second {
+	if took := time.Since(began); took > 15*time.Second {
 		t.Errorf("it took %s", took)
 	}
 }

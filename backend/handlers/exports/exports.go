@@ -90,7 +90,7 @@ func StoreBoard(r *web.Request) *web.Response {
 }
 
 // Locales are the languages that a file is written in.
-var Locales = []string{"pt-BR", "en", "es"}
+var Locales = models.Locales
 
 // Reader is the language of a file: the one that was asked for, or the one of the organization.
 func Reader(r *web.Request, data input.Data) *string {

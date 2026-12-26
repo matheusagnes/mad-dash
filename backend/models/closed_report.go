@@ -17,6 +17,7 @@ type ClosedReport struct {
 	OrganizationID int64              `json:"-"`
 	WidgetID       int64              `json:"-"`
 	DataSourceID   *int64             `json:"-"` // the one that it was read from, which the widget may have left
+	AnsweredBy     *int64             `json:"-"` // the same, or the one of a customer that answered in its place
 	Name           string             `json:"-"`
 	Format         string             `json:"-"`
 	RowCount       int                `json:"-"`

@@ -213,7 +213,7 @@ func (b *builder) labelsOf(column int) []string {
 				return map[bool]int{true: -1, false: 1}[isFirst]
 			}
 
-			return cmp.Compare(first, second)
+			return cmp.Compare(b.Columns[column].Format.Place(first), b.Columns[column].Format.Place(second))
 		})
 	} else if len(order) > 0 {
 		place := func(label string) int {

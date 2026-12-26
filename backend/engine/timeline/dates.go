@@ -74,8 +74,8 @@ func (r *Refusal) Error() string {
 }
 
 var (
-	dates        = []string{"date", "data", "fecha", "when", "quando", "at", "timestamp"}
-	titles       = []string{"title", "titulo", "título", "name", "nome", "event", "evento"}
+	dates        = []string{"date", "data", "fecha", "when", "quando", "quand", "at", "timestamp"}
+	titles       = []string{"title", "titulo", "título", "name", "nome", "nom", "titre", "event", "evento", "événement", "evenement"}
 	descriptions = []string{"description", "descricao", "descrição", "descripcion", "descripción", "notes", "notas"}
 
 	dayFirst = regexp.MustCompile(`^(\d{2})/(\d{2})/(\d{4})$`)

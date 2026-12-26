@@ -14,6 +14,7 @@ import (
 	"app/boards"
 	"app/content"
 	"app/handlers/dashboards"
+	"app/handlers/templates"
 	"app/models"
 	"app/outside"
 	"app/permissions"
@@ -100,6 +101,47 @@ var dashboardTools = []Tool{{
 		})
 
 		return map[string]any{"versions": found.Data}, err
+	},
+}, {
+	Name:        "list_templates",
+	Description: "The dashboards that copies are made of for the customers. get_template tells who has one.",
+	Minimum:     models.Editor,
+	run: func(c *call) (any, error) {
+		found, err := c.send(c, request{handler: templates.Index})
+
+		return map[string]any{"templates": found.Data}, err
+	},
+}, {
+	Name: "get_template",
+	Description: "Which customers have a copy of a template, which copies are behind it, and the connections that each customer can read. " +
+		"A null in `sources` means that somebody has to choose one of `choices`.",
+	Minimum:   models.Editor,
+	Arguments: []Argument{board},
+	run: func(c *call) (any, error) {
+		found, err := c.send(c, request{handler: templates.Show, path: at(c.text("dashboardUlid"))})
+
+		return found.Data, err
+	},
+}, {
+	Name: "apply_template",
+	Description: "Make a copy of a template for each of these customers, or bring the copies that they have up to date. " +
+		"A copy that somebody changed is kept as it is, and the answer says so. With `dryRun` it only tells what would happen: do that first.",
+	Minimum: models.Editor,
+	Exposes: true,
+	Arguments: []Argument{
+		board,
+		{Name: "customers", Type: list, Required: true, Description: "A list of {customerUlid, sources?, collectionUlid?}. `sources` maps the key of a source to the ULID of a connection."},
+		{Name: "publish", Type: boolean, Description: "Publish the copies, so that the people of each customer see them."},
+		{Name: "dryRun", Type: boolean, Description: "Write nothing."},
+	},
+	run: func(c *call) (any, error) {
+		asked := request{handler: templates.Apply, path: at(c.text("dashboardUlid")), body: c.only("customers", "publish")}
+		if string(c.sent["dryRun"]) == "true" {
+			asked.handler = templates.Plan
+		}
+		found, err := c.send(c, asked)
+
+		return map[string]any{"customers": found.Data}, err
 	},
 }, {
 	Name: "rollback_dashboard",

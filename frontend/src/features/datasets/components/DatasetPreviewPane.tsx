@@ -144,9 +144,7 @@ export function DatasetPreviewPane({ datasetUlid, onError }: DatasetPreviewPaneP
           role="alert"
           className="flex flex-col gap-2 rounded-lg border border-destructive/50 bg-destructive/5 p-4 text-sm"
         >
-          <p className="font-medium text-destructive">
-            {errorText(error)}
-          </p>
+          <p className="font-medium text-destructive">{errorText(error)}</p>
           <p className="font-mono text-xs text-muted-foreground">
             {t('previewTab.errorCode')}: {error.code}
           </p>

@@ -16,7 +16,7 @@ import { useTranslation } from 'react-i18next';
 import { useDataset } from '@/features/datasets/queries';
 import { datasourcesApi } from '@/features/datasources/api';
 import { datasourceKeys } from '@/features/datasources/queries';
-import { querySpecHash } from '@/features/widgets/lib/spec-hash';
+import { querySpecHash, specHash } from '@/features/widgets/lib/spec-hash';
 import type { CatalogItem } from '@/features/widgets/lib/model-fields';
 import type { PreviewResult, QuestionSource, ResultColumn } from '@/features/widgets/types';
 import { exploreApi } from './api';
@@ -27,7 +27,7 @@ import {
   localizedTableCatalog,
 } from './lib/catalog';
 import { PreviewRunner, type RunnerState } from './lib/preview-runner';
-import { isQuestionRunnable, previewSpec, questionKind } from './lib/question-spec';
+import { isQuestionRunnable, previewSpec, questionKind, saveSpec } from './lib/question-spec';
 import { sourceItems, sourceKey, stageCatalogs, type SourceFields } from './lib/stages';
 import { isJoinStep, namedSource, type ExploreQuestion, type ExploreSource } from './types';
 
@@ -165,6 +165,26 @@ export function useExploreCatalog(source: ExploreSource): ExploreCatalog {
   ]);
 }
 
+/** Where a question reads from, as the server takes it. */
+const placeOf = (source: ExploreSource) => ({
+  datasetUlid: source.kind === 'dataset' ? source.datasetUlid : null,
+  dataSourceUlid: source.kind === 'dataset' ? null : source.dataSourceUlid,
+  table: source.kind === 'table' ? source.table : null,
+});
+
+/** The SQL of the question, as it is now. */
+export function useWrittenSql(question: ExploreQuestion) {
+  const spec = saveSpec(question);
+  return useQuery({
+    queryKey: ['explore', 'sql', placeOf(question.source), specHash(spec)] as const,
+    queryFn: () =>
+      exploreApi.sql({ kind: questionKind(question), ...placeOf(question.source), spec }),
+    // The model may have changed since, and so may the day.
+    staleTime: 0,
+    retry: false,
+  });
+}
+
 export interface ExplorePreview extends RunnerState<PreviewResult> {
   /** Re-runs the current question, bypassing the memo (the refresh button). */
   refresh: () => void;
@@ -224,9 +244,7 @@ export function useExplorePreview(question: ExploreQuestion): ExplorePreview {
       exploreApi.preview(
         {
           kind,
-          datasetUlid: source.kind === 'dataset' ? source.datasetUlid : null,
-          dataSourceUlid: source.kind === 'dataset' ? null : source.dataSourceUlid,
-          table: source.kind === 'table' ? source.table : null,
+          ...placeOf(source),
           spec,
         },
         signal,

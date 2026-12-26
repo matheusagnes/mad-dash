@@ -44,6 +44,9 @@ func Limited(sql, engine string, limit int) (string, error) {
 		// Neither WITH nor ORDER BY can go inside another statement there.
 		return fmt.Sprintf("SET ROWCOUNT %d;\n%s", rows, sql), nil
 	}
+	if engine == "oracle" || engine == "firebird" {
+		return part(sql, engine, 0, rows)
+	}
 	tokens, err := Dialects(engine)[0].Tokens(sql)
 	if err != nil {
 		return "", err
@@ -72,6 +75,25 @@ func Limited(sql, engine string, limit int) (string, error) {
 	return fmt.Sprintf("SELECT * FROM (%s\n) AS __md LIMIT %d", sql, rows), nil
 }
 
+// WithNamed puts named SELECTs, written as "name as (…)", before the ones that the statement
+// has.
+func WithNamed(sql, engine, named string) (string, error) {
+	tokens, err := Dialects(engine)[0].Tokens(sql)
+	if err != nil {
+		return "", err
+	}
+	if !startsWith(tokens, "with") {
+		return "WITH " + named + "\n" + sql, nil
+	}
+	last := tokens[0]
+	if len(tokens) > 2 && tokens[1].Is("recursive") && !tokens[2].Is("as") && !tokens[2].Is("(") { // or it is a name
+		last = tokens[1]
+	}
+	at := last.Offset + len(last.Text)
+
+	return sql[:at] + " " + named + "," + sql[at:], nil
+}
+
 // outermost leaves out what is in parentheses.
 func outermost(tokens []Token) []Token {
 	var outer []Token
@@ -94,7 +116,7 @@ func outermost(tokens []Token) []Token {
 // followsLimit recognizes the clauses that come after LIMIT.
 func followsLimit(tokens []Token) bool {
 	for _, clause := range []string{
-		"for update", "for share", "for key share", "for no key", "lock in share mode", "procedure analyse",
+		"for update", "for share", "for key share", "for no key", "lock in share mode", "procedure analyse", "with lock",
 	} {
 		if startsWith(tokens, strings.Fields(clause)...) {
 			return true
@@ -156,7 +178,8 @@ func hasOtherLimit(tokens []Token, engine string) bool {
 		next := tokens[i+1]
 		value := next.Kind == Number || next.Kind == Symbol && strings.Contains("?:${(", next.Text)
 		switch {
-		case t.Is("fetch") && (next.Is("first") || next.Is("next")),
+		case engine == "firebird" && (t.Is("rows") || (t.Is("first") || t.Is("skip")) && value && i > 0 && tokens[i-1].Is("select")),
+			t.Is("fetch") && (next.Is("first") || next.Is("next")),
 			t.Is("offset") && value && engine != "pgsql",
 			t.Is("top") && value && i > 0 && (tokens[i-1].Is("select") || tokens[i-1].Is("distinct")):
 			return true

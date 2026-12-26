@@ -26,6 +26,13 @@ export interface Reading {
   size?: number;
   sort?: { column: string; dir: 'asc' | 'desc' };
   where?: Condition[];
+  /** Where the fields of a pivot are, each by its place in the pivot of the author. */
+  pivot?: PivotOrder;
+}
+
+export interface PivotOrder {
+  rows: number[];
+  cols: number[];
 }
 
 /** Empty for a column that the database cannot compare, like a list. */
@@ -52,6 +59,8 @@ export interface ColumnSummary {
 
 /** What a table needs to be read over all its rows. */
 export interface TableReader {
+  /** The card, whose columns each reader may arrange. */
+  widget?: string;
   reading: Reading;
   meta: TableMeta | undefined;
   busy: boolean;
@@ -88,18 +97,21 @@ export function turned(reading: Reading, page: number): Reading {
 
 /** The same reading with other filters: the first page, of the card that nobody clicked on. */
 export function carried(reading: Reading): Reading {
-  return reading.path ? {} : turned(reading, 1);
+  return reading.path ? base(reading) : turned(reading, 1);
 }
 
 /** What the card shows after one more click. The order and the page were of another table. */
 export function opened(reading: Reading, step: Step): Reading {
-  return { path: [...(reading.path ?? []), step] };
+  return { ...base(reading), path: [...(reading.path ?? []), step] };
 }
 
 /** The card as it was after so many clicks. */
 export function backTo(reading: Reading, clicks: number): Reading {
-  return clicks > 0 ? { path: reading.path?.slice(0, clicks) } : {};
+  return clicks > 0 ? { ...base(reading), path: reading.path?.slice(0, clicks) } : base(reading);
 }
+
+/** The places in the path are of the pivot as the reader arranged it. */
+const base = ({ pivot }: Reading): Reading => (pivot ? { pivot } : {});
 
 /** What the server is told of a reading. */
 export function written(reading: Reading): string {
@@ -131,6 +143,7 @@ export function readerOf(
   summarize: (widget: string, column: string) => Promise<ColumnSummary>,
 ): TableReader {
   return {
+    widget,
     reading: cell?.reading ?? {},
     meta: cell?.meta?.table,
     busy: cell?.status === 'loading',

@@ -26,6 +26,28 @@ A year without a value of its own is the sum of its twelve months, and a month o
 parts, when **all** of them are there and the metric adds up. Eleven months are not the goal of a
 year, and the goal of a year says nothing about each month.
 
+## A goal for each one
+
+**A value for each** gives a number of its own to every branch, person who sells or customer: choose the
+field of the model that says whose a row is. A connection with
+[one database for each customer](customers.md#one-database-for-each-customer) also has **Customer**, because no
+field says it there. In the page of the goal, **Goal of** chooses whose values are in the grid, and a third
+column of the spreadsheet says whose each one is.
+
+The number of **everything together** is written apart, and is not the sum of the others. A card uses the
+one that is of its rows:
+
+| The card has | Its goal |
+|---|---|
+| all the rows | the one of everything together |
+| a filter of the dashboard, or of its own, that leaves some of them | the one of what is left, or the sum when the metric adds up and each one has a number |
+| a row for each one, as sales by branch | the one of each row |
+| only a part of the rows, because of who reads it | the one of that part, and it hears of no other |
+
+So somebody who sells sees their own goal, and the [people of a customer](customers.md) the goal of
+that customer, in the same card. They are not in the list of goals, which is for who reads all the rows. Of a goal by
+customer, a member only hears the numbers of the customers that they work for.
+
 ## How each one is doing
 
 **Goals** shows for each goal the period of today: the value, the goal, what is expected by now, what
@@ -63,11 +85,11 @@ numbers.
 A goal is for **all** the rows. The card says that it left one out, and still shows its own
 numbers, when:
 
-- a filter of the dashboard keeps only some of the rows, as those of one customer. The date is fine;
+- a filter of the dashboard keeps only some of the rows, and the goal has no number for them. The date is fine;
 - the chart is by something else than the periods that the goal has;
 - the period has no value;
-- somebody who may [not read all the rows](studio-row-security.md) opens it. They do not see it
-  in the list of goals either.
+- somebody who may [not read all the rows](studio-row-security.md) opens it, unless the goal has a number for the
+  part that they read. They do not see it in the list of goals either.
 
 In a [public link or an embedded dashboard](embedding.md), goals are only shown when whoever makes the
 link says so: `"goals": true` in the request, off by default. A visitor is not told that there was
@@ -86,15 +108,20 @@ them.
 GET    /api/v1/goals                    without the values
 POST   /api/v1/goals                    {"name":"Sales","dataset":"…","metric":"revenue","field":"paid_at","kind":"reach"}
 GET    /api/v1/goals/{goal}             with the values
-GET    /api/v1/goals/{goal}/now         {"unit":"month","block":{…}}, a gauge as a card gives it, or null
+GET    /api/v1/goals/{goal}/now         {"unit":"month","block":{…},"parts":[…]}, a gauge as a card gives it and up to 200 parts, or null
 PATCH  /api/v1/goals/{goal}
 DELETE /api/v1/goals/{goal}             to the trash
 PUT    /api/v1/goals/{goal}/values      {"values":[{"unit":"month","startsOn":"2026-12-01","value":100}]}
 POST   /api/v1/goals/spreadsheet        file, unit and locale: what is in it, and nothing is saved
 ```
 
+`"by": "branch"` in a goal gives numbers to each value of that field, and `"by": "@customer"` to each customer. A value
+then has a `part`, as `{"part":"North","unit":"month","startsOn":"2026-12-01","value":40}`, which is the
+ULID for a customer; without it, it is of everything together. Changing `by` erases the values of the parts. The spreadsheet has
+them in the third column with `"parts": true`.
+
 `startsOn` is the first day of the period. The periods that are not sent stay as they are, and a
-`null` erases one. A request takes up to 400 values, a goal has up to 4,000 and an organization up to 300
+`null` erases one. A request takes up to 400 values, a goal has up to 4,000, or 20,000 with parts, and an organization up to 300
 goals.
 
 In a widget of a model, `{"set": "<goal>", "label": "Goal"}` in `display.style.goals` is a line, and

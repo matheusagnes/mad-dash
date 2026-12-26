@@ -20,12 +20,14 @@ const (
 	ClickHouse = "clickhouse"
 	BigQuery   = "bigquery"
 	Snowflake  = "snowflake"
+	Oracle     = "oracle"
+	Firebird   = "firebird"
 	Lake       = "lake" // DuckDB, with the copies that the product keeps
 )
 
 // Engines lists the databases a query can be written for.
 func Engines() []string {
-	return []string{MySQL, PostgreSQL, SQLite, SQLServer, ClickHouse, BigQuery, Snowflake, Lake}
+	return []string{MySQL, PostgreSQL, SQLite, SQLServer, ClickHouse, BigQuery, Snowflake, Oracle, Firebird, Lake}
 }
 
 // dialect is how one database spells what the others spell differently. In the templates
@@ -63,11 +65,16 @@ type dialect struct {
 	quantile string
 	spreads  map[model.Aggregation]string
 	concat   string // between the parts, or the function when it ends in (
+	// emptyText: a null and an empty text are the same, which in concat is not what makes all
+	// of it null.
+	emptyText bool
 	// functions that are not spelled name(arguments).
 	functions map[string]string
 
 	like       string // as the database compares by default
 	ignoreCase string // for the search of a filter
+	// lowered: there is no comparison without the case, so both sides are written in lower case.
+	lowered    bool
 	likeEscape string // after the pattern, where a backslash does not escape by itself
 	wildcards  *strings.Replacer
 
@@ -84,6 +91,13 @@ type dialect struct {
 	windowsByAlias bool
 	// strictBranches: a decimal and a float cannot be results of the same case.
 	strictBranches bool
+	// truth is how true and false are written where a condition is not a value, nor a boolean a
+	// condition. Nil where they are the same.
+	truth []fragment
+	// bareAlias: a table and its other name have no "as" between them.
+	bareAlias bool
+	// dayText writes a day as a text where a cast would add the time.
+	dayText string
 	// float is the type of those results among metrics, where a decimal would cut an average.
 	float string
 }
@@ -300,6 +314,7 @@ var dialects = map[string]*dialect{
 		wildcards:  strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`, `[`, `\[`),
 		// The order is mandatory, and any row of a partition will do.
 		windowOrder: " order by (select null)",
+		truth:       []fragment{raw("1"), raw("0")},
 	},
 	ClickHouse: {
 		name: ClickHouse,
@@ -457,6 +472,110 @@ var dialects = map[string]*dialect{
 		// The one of a decimal would have no more decimals than it does.
 		quantile: "quantile_cont(cast({0} as double), {1})",
 	},
+	Oracle: {
+		name:      Oracle,
+		wildcards: likeWildcards,
+		quotes:    doubleQuotes,
+		escape:    strings.NewReplacer(`"`, `""`),
+		buckets: map[string]string{
+			"day":     "trunc({0})",
+			"week":    "trunc({0}, 'IW')",
+			"month":   "trunc({0}, 'MM')",
+			"quarter": "trunc({0}, 'Q')",
+			"year":    "trunc({0}, 'YYYY')",
+			"hour":    "cast(trunc({0}, 'HH24') as timestamp)",
+			DayOfWeek: "(trunc({0}) - trunc({0}, 'IW') + 1)",
+		},
+		casts:   map[string]string{"number": "cast({0} as number)", "text": "to_char({0})", "date": "trunc(cast({0} as date))"},
+		dayText: "to_char({0}, 'YYYY-MM-DD')",
+		// extract() does not find the hour of a DATE.
+		extract: map[string]string{
+			"year": "to_number(to_char({0}, 'YYYY'))", "quarter": "to_number(to_char({0}, 'Q'))", "month": "to_number(to_char({0}, 'MM'))",
+			"day": "to_number(to_char({0}, 'DD'))", "hour": "to_number(to_char({0}, 'HH24'))", "minute": "to_number(to_char({0}, 'MI'))",
+			"second": "to_number(to_char({0}, 'SS'))", "week": "to_number(to_char({0}, 'IW'))", "weekday": "(trunc({0}) - trunc({0}, 'IW') + 1)",
+		},
+		diffs: map[string]string{
+			"day":   "(trunc(cast({0} as date)) - trunc(cast({1} as date)))",
+			"month": "months_between(trunc(cast({0} as date), 'MM'), trunc(cast({1} as date), 'MM'))",
+			"year":  "(months_between(trunc(cast({0} as date), 'YYYY'), trunc(cast({1} as date), 'YYYY')) / 12)",
+		},
+		// add_months takes the last day of a month to the last one of another.
+		adds: map[string]string{
+			"day": "({0} + round({1}))", "week": "({0} + 7 * round({1}))",
+			"month":   oracleMonths("round({1})"),
+			"quarter": oracleMonths("3 * round({1})"),
+			"year":    oracleMonths("12 * round({1})"),
+		},
+		position:  "instr({0}, {1})",
+		divide:    guardedDivision,
+		modulo:    "case when {1} = 0 then null else mod({0}, {1}) end",
+		concat:    " || ",
+		emptyText: true,
+		functions: map[string]string{
+			"left": "substr({0}, 1, {1})", "right": "substr({0}, greatest(length({0}) - {1}, 0) + 1)",
+			"log10": "case when {0} > 0 then log(10, {0}) end",
+		},
+		like:        "like",
+		ignoreCase:  "like",
+		lowered:     true,
+		likeEscape:  ` escape '\'`,
+		quantile:    "percentile_cont({1}) within group (order by {0})",
+		placeNulls:  true,
+		windowOrder: " order by null",
+		truth:       []fragment{raw("1"), raw("0")},
+		bareAlias:   true,
+	},
+	Firebird: {
+		name:      Firebird,
+		wildcards: likeWildcards,
+		quotes:    doubleQuotes,
+		escape:    strings.NewReplacer(`"`, `""`),
+		buckets: map[string]string{
+			"day": "cast({0} as date)",
+			// The weekday of Sunday is 0.
+			"week":    "dateadd(day, -mod(extract(weekday from {0}) + 6, 7), cast({0} as date))",
+			"month":   "dateadd(day, 1 - extract(day from {0}), cast({0} as date))",
+			"quarter": "dateadd(month, -mod(extract(month from {0}) - 1, 3), dateadd(day, 1 - extract(day from {0}), cast({0} as date)))",
+			"year":    "dateadd(month, 1 - extract(month from {0}), dateadd(day, 1 - extract(day from {0}), cast({0} as date)))",
+			"hour":    "dateadd(hour, extract(hour from {0}), cast(cast({0} as date) as timestamp))",
+			DayOfWeek: "(mod(extract(weekday from {0}) + 6, 7) + 1)",
+		},
+		// Its decimals had 18 digits until version 4, and a text without a size is a BLOB.
+		casts: map[string]string{"number": "cast({0} as double precision)", "text": "cast({0} as varchar(4000))", "date": "cast({0} as date)"},
+		extract: map[string]string{
+			"quarter": "((extract(month from {0}) + 2) / 3)", "second": "floor(extract(second from {0}))",
+			"weekday": "(mod(extract(weekday from {0}) + 6, 7) + 1)",
+		},
+		diffs: map[string]string{"": "datediff({2}, cast({1} as date), cast({0} as date))"},
+		adds: map[string]string{
+			"quarter": "dateadd(month, 3 * cast({1} as integer), {0})",
+			"":        "dateadd({2}, cast({1} as integer), {0})",
+		},
+		position: "position({1} in {0})",
+		// The decimals of a division are the ones of its two numbers together, and an average has
+		// the ones of its column.
+		divide:     "case when {1} = 0 then null else (cast({0} as double precision) / {1}) end",
+		modulo:     "case when {1} = 0 then null else ({0} - {1} * trunc(cast({0} as double precision) / {1})) end",
+		aggregates: map[model.Aggregation]string{model.Avg: "avg(cast({0} as double precision))"},
+		concat:     " || ",
+		functions: map[string]string{
+			"length": "char_length({0})", "substr2": "substring({0} from {1})", "substr": "substring({0} from {1} for {2})",
+		},
+		like:       "like",
+		ignoreCase: "like",
+		lowered:    true,
+		// Before version 3 a boolean is a number, and the transport sends one.
+		truth:      []fragment{value(true), value(false)},
+		likeEscape: ` escape '\'`,
+	},
+}
+
+// oracleMonths moves the first day of the month, and then goes to the same day or to the last
+// one that there is.
+func oracleMonths(months string) string {
+	first := "add_months(trunc({0}, 'MM'), " + months + ")"
+
+	return "least(" + first + " + to_number(to_char({0}, 'DD')) - 1, last_day(" + first + "))"
 }
 
 func dialectOf(engine string) (*dialect, error) {
@@ -511,7 +630,26 @@ func (d *dialect) concatenate(parts []fragment) fragment {
 		return format("{0}{1})", raw(d.concat), joinAll(parts, ", "))
 	}
 
-	return format("({0})", joinAll(parts, d.concat))
+	whole := format("({0})", joinAll(parts, d.concat))
+	if !d.emptyText {
+		return whole
+	}
+	missing := make([]fragment, len(parts))
+	for i, part := range parts {
+		missing[i] = format("{0} is null", part)
+	}
+
+	return format("case when {0} then null else {1} end", joinAll(missing, " or "), whole)
+}
+
+// aliased gives a name to a table or to what is in parentheses.
+func (d *dialect) aliased(from fragment, name string) fragment {
+	template := "{0} as {1}"
+	if d.bareAlias {
+		template = "{0} {1}"
+	}
+
+	return format(template, from, raw(d.quote(name)))
 }
 
 // functions give nothing for a number they are not for, where some databases stop.
@@ -615,6 +753,11 @@ func (d *dialect) localTime(moment fragment, zone string, now time.Time) (fragme
 		return format("datetime(timestamp({0}), '{1}')", moment, raw(zone)), nil
 	case Snowflake:
 		return format("convert_timezone('UTC', '{1}', to_timestamp_ntz({0}))", moment, raw(zone)), nil
+	case Oracle:
+		// The session is in UTC, so that is what a moment without a zone is in.
+		return changesOfClocks(moment, "(cast(sys_extract_utc(cast({0} as timestamp with time zone)) as date) + ({1}) / 1440)", zone, now)
+	case Firebird:
+		return changesOfClocks(moment, "dateadd(minute, {1}, cast({0} as timestamp))", zone, now)
 	case Lake:
 		// Through the epoch it does not matter whether the column has a zone.
 		return format("timezone('{1}', to_timestamp(epoch({0})))", moment, raw(zone)), nil

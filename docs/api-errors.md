@@ -9,7 +9,7 @@ Every mad-dash API error uses one envelope:
 `code` is a **stable, machine-readable, dot-namespaced identifier** — it doubles as
 the frontend's i18n key (`errors` namespace), so renaming one is a breaking API
 change. `message` is minimal English for logs; localize by `code`, not by `message`. A test
-asks for words in the three languages of the studio for every code (`error-text.test.ts`). Who writes a query also gets `details.driverMessage` below
+asks for words in every language of the studio for every code (`error-text.test.ts`). Who writes a query also gets `details.driverMessage` below
 our words, when the server sends it.
 `details` carries structured extras per code (field maps, `line`/`col`, `hint`, …);
 raw driver errors appear only for owner/admin users in `details.driverMessage`.
@@ -60,6 +60,7 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `invitation.email_mismatch` | 422 | The signed-in account does not own the address the invitation was issued to. Sign in as that address (or accept it while signed out) — invitations are never transferable. |
 | `link.password_wrong` | 422 | This is not the password of the public link. |
 | `lake.other_customer` | 422 | It reads something that was [copied to the lake](lake.md#customers) from a customer, and only goes out in a dashboard of that customer. |
+| `customer.no_database` | 422 | [Each customer has its own database](customers.md#one-database-for-each-customer) here, and there is none for who asks: no customer was chosen, or the one of theirs has no connection. Nothing of another customer is given in its place. |
 | `customer.not_empty` | 409 | The [customer](customers.md#archive) still has collections or connections, maybe in the trash. Move them or erase them, or archive the customer. |
 | `theme.unreadable` | 422 | People could not read what is written with the colors of a [theme](brand-and-themes.md#themes) or of the brand. `details.problems` has each one: `mode`, `what` (`text` or `accent`), `on` (`card` or `page`), its `ratio` and the one that it `needs`. |
 | `materialization.disabled` | 422 | Dataset materialization is switched off on this instance (`MD_MATERIALIZE_ENABLED=false`). |
@@ -70,6 +71,7 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `params.invalid` | 422 | A supplied parameter value is undeclared, has the wrong type, or is otherwise unusable; `details.param` names it. |
 | `pivot.too_large` | 422 | The pivot result exceeds the configured cell/column/row caps — add filters or reduce granularity. |
 | `query.cost_limit` | 422 | The query would scan more data than the connection's cost cap allows and was refused BEFORE running, so nothing was billed. Only the pay-per-scan warehouses can raise it — today that is BigQuery, whose `maximumBytesBilled` is set from `options.max_bytes_billed` on the connection or `MD_BIGQUERY_MAX_BYTES_BILLED` on the instance. Narrow the query (a partition filter is usually what is missing) or raise the cap. |
+| `query.engine_too_old` | 422 | The calculation needs a newer version of the database than the one of the connection. `details` has the `engine`, its `version` and the one that it `needs`. |
 | `query.failed` | 422 | The data source rejected the query. `details.hint` suggests a likely cause (`answer_too_large`: more than 64 MiB, so ask for fewer columns or rows); the raw driver message appears only for owners/admins (`MD_EXPOSE_DRIVER_ERRORS`). |
 | `rollup.invalid` | 422 | The pre-aggregation cannot be built as described: an unknown field or metric, a time dimension that is not a date, a metric whose value at one grain says nothing about its value at another (`countDistinct`), or a dimension taken from the to-many side of a join, whose stored groups repeat rows other aggregates deduplicate. `details.reason` names which, and `details.field` the offending key. |
 | `semantic.fanout_key_missing` | 422 | A model declares a to-many join (`joins[].cardinality: "many"`) that repeats the rows of a table, but that table declares no `tables[].key`, so the compiler cannot aggregate over deduplicated rows without double counting; `details.alias` names the table alias that needs the key and `details.fannedBy` the joins that multiply it. |
@@ -114,6 +116,7 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `report.closed_full` | 422 | The organization has no more room for closed reports; `details.maxMegabytes` is how much it has. Delete some, or raise `MD_CLOSED_REPORTS_MAX_MB`. |
 | `export.no_pdf` | 422 | A PDF was asked for, and the server does not have Typst, the program that makes them, or for a dashboard the compiled code of the charts. The image has both. See [configuration](configuration.md#files-with-all-the-rows-of-a-table). |
 | `export.too_large` | - | The `error` of a PDF that would have too many pages or bytes, or take too long. Use filters, or ask for the tables in another format. |
+| `repository.invalid` | 422 | The git repository of the [content](content-as-code.md#a-git-repository) cannot be used like this, or there is nothing to propose. `details.field` or `details.reason` says why. |
 | `connector.unknown` | 422 | There is no service with this name. |
 | `connector.unauthorized` | 422 | The service refused the credential. Connect again, or check the key. |
 | `connector.forbidden` | 422 | The credential works, and may not read what was asked for. |
@@ -138,8 +141,10 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `internal.unexpected` | 500 | An exception no endpoint anticipated. Unlike `internal.error` (which a service raised deliberately) this one means a bug: the API answers the standard envelope with no detail, and the real exception is in the server log under the request's `X-Request-Id`. Raw driver text is added as `details.driverMessage` only for an owner/admin caller while `MD_EXPOSE_DRIVER_ERRORS` is on. |
 | `materialization.failed` | 500 | The materialization run could not complete — the source query failed, or the managed store could not be written. The dataset falls back to querying the source; `details.reason` carries the stage that failed. |
 | `ai.unavailable` | 502 | The AI provider did not answer, or refused the key; `details.provider` says which. |
+| `ai.no_sql` | 422 | No SELECT that only reads came out of what was asked. Nothing was changed. |
 | `ai.no_formula` | 422 | No formula that the language takes came out of what was asked. Nothing was changed. |
 | `ai.catalog_unavailable` | 502 | The AI provider could not be reached (or rejected the key) while listing its models; `details.reason` carries the upstream status. |
+| `repository.unavailable` | 502 | The git repository did not answer as one. `details.reason` is `unreachable`, `refused` (the token), `not_found`, `empty`, `no_branch` or `timeout`. |
 | `datasource.unreachable` | 502 | mad-dash could not reach the data source: connection refused, DNS failure, or SSH tunnel down. |
 | `ai.embed_unavailable` | 503 | The embedded assistant is enabled but cannot answer: the organization has no LLM key configured (embedded assistants spend the ORGANIZATION's key, never the viewer's), or the provider call failed. Deliberately undifferentiated — the viewer is the host's customer and must not learn anything about the host's AI configuration. |
 | `service.not_ready` | 503 | Returned by `GET /api/v1/ready` when a required dependency (the app database, the cache store or the queue connection) is unavailable. Load balancers and Kubernetes readiness probes should take the instance out of rotation; `/api/v1/health` stays 200 because the process itself is alive. The per-check breakdown appears in `details.checks` only for loopback callers or a request carrying `MD_PROBE_TOKEN`. |

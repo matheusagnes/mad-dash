@@ -7,8 +7,7 @@
  * returns the updated record, so there is nothing to refetch.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { downloadBlob } from '@/lib/download';
-import { cacheApi, semanticCodeApi, settingsApi } from './api';
+import { cacheApi, settingsApi } from './api';
 import type {
   CachePolicyPayload,
   CachePolicyState,
@@ -143,30 +142,12 @@ export function useWarmDashboard(ulid: string) {
  * someone mid-review. Applying invalidates the model list, which is the one
  * thing on screen that the import actually changed.
  */
-export function useDownloadModelArchive() {
-  return useMutation({
-    mutationFn: async (slug: string) => {
-      const blob = await semanticCodeApi.archive();
-      downloadBlob(blob, `mad-dash-models-${slug}.zip`);
-    },
-  });
-}
 
-export function usePlanModelImport() {
-  return useMutation({
-    mutationFn: ({ file, prune }: { file: File; prune: boolean }) =>
-      semanticCodeApi.plan(file, prune),
-  });
-}
-
-export function useApplyModelImport() {
+/** Every number on the screen is asked again, because any of them may have been kept. */
+export function useClearCache(of: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ file, prune }: { file: File; prune: boolean }) =>
-      semanticCodeApi.apply(file, prune),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['datasets'] });
-      void queryClient.invalidateQueries({ queryKey: ['collections'] });
-    },
+    mutationFn: () => cacheApi.clear(of),
+    onSuccess: () => queryClient.invalidateQueries(),
   });
 }

@@ -86,6 +86,11 @@ var said = map[string]words{
 		failed: "No se pudo dibujar esta tarjeta.", denied: "No tiene acceso a esta tarjeta.",
 		tooMuch: "Este gráfico tiene demasiados puntos para el archivo.",
 	},
+	"fr": {
+		page: "Page {page} sur {pages}", data: "Données du ", filters: "Filtres : ", none: "Aucun filtre",
+		failed: "Impossible de dessiner cette carte.", denied: "Vous n’avez pas accès à cette carte.",
+		tooMuch: "Ce graphique a trop de points pour le fichier.",
+	},
 }
 
 // Result is what there is to say of a file.
@@ -124,6 +129,7 @@ func NoPDF() error {
 type drawer struct {
 	*Board
 	words    words
+	reader   locale.Locale
 	dress    *dress
 	texts    *chart.Words
 	files    map[string][]byte // the pictures
@@ -137,7 +143,7 @@ type drawer struct {
 }
 
 func (b *Board) draw(ctx context.Context, tell func(done, total int) error) (*drawer, error) {
-	d := &drawer{Board: b, words: said[b.Locale], tabs: map[string][]placed{}, files: map[string][]byte{}, left: boardCells}
+	d := &drawer{Board: b, reader: tenant.Reader(ctx, b.Locale), words: said[b.Locale], tabs: map[string][]placed{}, files: map[string][]byte{}, left: boardCells}
 	var err error
 	if d.zone, err = tenant.Organization(ctx).Clock(); err != nil {
 		return nil, err
@@ -161,9 +167,9 @@ func (b *Board) draw(ctx context.Context, tell func(done, total int) error) (*dr
 		case item.Note == nil:
 		case item.Variant == dashboard.PictureNote:
 			// What is in it is only read as text.
-			texts = append(texts, chart.Text{Title: item.Text})
+			texts = append(texts, chart.Text{Title: item.Text, URL: item.Note.URL})
 		default:
-			texts = append(texts, chart.Text{Title: item.Heading, Text: item.Text, Tone: item.Tone})
+			texts = append(texts, chart.Text{Title: item.Heading, Text: item.Text, Tone: item.Tone, URL: item.Note.URL})
 		}
 	}
 	if d.texts, err = say(ctx, chart.Asking{Locale: b.Locale, Filters: b.Filters, Values: b.Values, Texts: texts, Dress: d.dress.charts}); err != nil {
@@ -208,7 +214,7 @@ func (d *drawer) note(ctx context.Context, item dashboard.Item, text chart.Parag
 		return nil, nil
 	}
 	place := &paper.Place{
-		Kind: paper.Text, Variant: note.Variant, Title: text.Title, Paragraphs: text.Paragraphs, URL: note.URL, Color: text.Color, Fill: text.Fill,
+		Kind: paper.Text, Variant: note.Variant, Title: text.Title, Paragraphs: text.Paragraphs, URL: text.URL, Color: text.Color, Fill: text.Fill,
 	}
 	if note.Dashboard != "" {
 		place.URL = d.Studio + "/dashboards/" + note.Dashboard
@@ -359,12 +365,11 @@ func (d *drawer) document() paper.Board {
 }
 
 func (d *drawer) about() []string {
-	reader := locale.Of(d.Locale)
 	about := []string{}
 	if !d.oldest.IsZero() {
-		data := d.words.data + reader.Moment(d.oldest.In(d.zone))
+		data := d.words.data + d.reader.Moment(d.oldest.In(d.zone))
 		if d.newest.Sub(d.oldest) >= time.Minute {
-			data += " – " + reader.Moment(d.newest.In(d.zone))
+			data += " – " + d.reader.Moment(d.newest.In(d.zone))
 		}
 		about = append(about, data)
 	}

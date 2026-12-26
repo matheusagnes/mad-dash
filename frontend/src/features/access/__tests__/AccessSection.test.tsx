@@ -144,6 +144,8 @@ describe('AccessSection', () => {
         groupIds: [],
         userPermissions: { 'u-ana': 'edit', 'u-bruno': 'edit' },
         groupPermissions: {},
+        userQueries: { 'u-ana': 'sql', 'u-bruno': 'sql' },
+        groupQueries: {},
       }),
     );
   });
@@ -203,6 +205,8 @@ it('saves group grants and retains the selection when making a resource open', a
       groupIds: ['finance'],
       userPermissions: { 'u-ana': 'edit' },
       groupPermissions: { finance: 'edit' },
+      userQueries: { 'u-ana': 'sql' },
+      groupQueries: { finance: 'sql' },
     }),
   );
   await userEvent.click(screen.getByRole('switch'));
@@ -309,4 +313,42 @@ it('asks before the people of a customer read every row of a shared connection',
   await userEvent.click(await screen.findByRole('button', { name: 'Abrir mesmo assim' }));
   await waitFor(() => expect(sent).toHaveLength(3));
   expect(sent[2]).toMatchObject({ groupIds: ['kilo'], confirmShared: true });
+});
+
+it('says what each one may ask a connection, and not a collection', async () => {
+  let sent: unknown;
+  const state = {
+    restricted: true,
+    members: [{ ...MEMBERS[0], permission: 'edit', queries: 'builder' }],
+    groups: [{ ulid: 'finance', name: 'Financeiro', permission: 'view', queries: 'sql' }],
+    availableGroups: [{ ulid: 'finance', name: 'Financeiro', description: null, members: MEMBERS }],
+  };
+  server.use(
+    membership('admin'),
+    membersHandler,
+    http.get('*/api/v1/:subject/:ulid/access', () => HttpResponse.json({ data: state })),
+    http.put('*/api/v1/datasources/:ulid/access', async ({ request }) => {
+      sent = await request.json();
+      return HttpResponse.json({ data: state });
+    }),
+  );
+  const user = userEvent.setup();
+  const { unmount } = renderSection(<AccessSection subject="datasources" ulid={DS_ULID} />);
+  expect(await screen.findByRole('combobox', { name: 'Consultas de Ana' })).toHaveValue('builder');
+  await user.selectOptions(
+    screen.getByRole('combobox', { name: 'Consultas de Financeiro' }),
+    'Não cria consultas',
+  );
+  await user.click(screen.getByRole('button', { name: 'Salvar acesso' }));
+  await waitFor(() =>
+    expect(sent).toMatchObject({
+      userQueries: { 'u-ana': 'builder' },
+      groupQueries: { finance: 'none' },
+    }),
+  );
+  unmount();
+
+  renderSection(<AccessSection subject="collections" ulid="other" />);
+  await screen.findByRole('combobox', { name: 'Permissão de Ana' });
+  expect(screen.queryByRole('combobox', { name: 'Consultas de Ana' })).not.toBeInTheDocument();
 });

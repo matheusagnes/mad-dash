@@ -142,9 +142,7 @@ export function WidgetEditPage() {
       <EmptyState
         icon={Hourglass}
         title={widget && !widget.spec ? tErrors('auth.forbidden') : tErrors('widget.not_found')}
-        description={
-          errorText(query.error)
-        }
+        description={errorText(query.error)}
         action={
           <Button asChild variant="outline">
             <Link to="/widgets">{t('back')}</Link>

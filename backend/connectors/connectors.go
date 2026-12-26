@@ -10,6 +10,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/url"
 	"strings"
@@ -75,7 +76,7 @@ func session(ctx context.Context, spec *connector.Spec, fields map[string]string
 	in := services.From(ctx)
 
 	s := &connector.Session{
-		HTTP: in.Accounts.HTTP, Secrets: in.Accounts.Secrets, Fields: fields, Bases: in.Accounts.Bases, Sleep: in.Accounts.Sleep,
+		HTTP: in.Accounts.HTTP, Secrets: in.Accounts.Secrets, Fields: fields, Bases: in.Accounts.Bases, Sleep: in.Accounts.Sleep, Site: in.Settings.StudioURL,
 		FileBytes: int64(in.Settings.UploadKB) << 10, Limits: in.Settings.Upload,
 	}
 	s.Lock(spec)
@@ -109,7 +110,10 @@ func open(ctx context.Context, connection *models.ConnectorConnection, account s
 		if err != nil {
 			return nil, nil, err
 		}
-		s.Token, s.App, s.Prove, who = kept.Access, app.Fields, app.Prove, app.ClientID
+		s.App, s.Prove, who = app.Fields, app.Prove, app.ClientID
+	}
+	if spec.Auth.OAuth != nil || spec.Auth.Enter != nil {
+		s.Token = kept.Access
 		s.Renew = func(ctx context.Context) (string, error) { return renew(ctx, connection, s.Token) }
 		if connection.AccessUntil != nil && connection.AccessUntil.Before(date.Now(ctx).Add(2*time.Minute)) {
 			if s.Token, err = renew(ctx, connection, s.Token); err != nil {
@@ -203,26 +207,24 @@ func renewNow(ctx context.Context, connection *models.ConnectorConnection, kept 
 	if err != nil {
 		return err
 	}
-	login := service.Spec().Auth.OAuth
-	app, _, err := AppOf(ctx, login.App)
-	if err != nil {
-		return err
-	}
-	if connection.ClientID != nil && *connection.ClientID != app.ClientID {
-		// The permission was given to another app.
-		return &connector.Failure{Code: connector.Unauthorized, Reason: "app_changed"}
-	}
 	fields := map[string]string{}
 	for name, value := range connection.Fields.V {
 		fields[name] = value
 	}
-	had := &connector.Tokens{Access: kept.Access, Refresh: kept.Refresh}
-	if connection.RenewUntil != nil {
-		had.RefreshUntil = *connection.RenewUntil
+	var tokens *connector.Tokens
+	if auth := service.Spec().Auth; auth.Enter != nil {
+		for name, value := range kept.Fields {
+			fields[name] = value
+		}
+		tokens, err = auth.Enter(ctx, session(ctx, service.Spec(), fields), date.Now(ctx))
+	} else {
+		tokens, err = again(ctx, service.Spec(), connection, kept, fields)
 	}
-	tokens, err := login.Renew(ctx, session(ctx, service.Spec(), fields), app, had, date.Now(ctx))
 	if err != nil {
 		return err
+	}
+	if service.Spec().Auth.Enter != nil {
+		maps.Copy(kept.Fields, tokens.Kept)
 	}
 	kept.Access, kept.Refresh = tokens.Access, tokens.Refresh
 	sealed, err := kept.seal(ctx)
@@ -231,9 +233,51 @@ func renewNow(ctx context.Context, connection *models.ConnectorConnection, kept 
 	}
 
 	// The one from before may not work any more, so nothing stops this.
-	return model.Update(context.WithoutCancel(ctx), connection, db.Values{
-		"secret": sealed, "access_until": known(tokens.Until), "renew_until": lasting(tokens), "renewed_at": date.Now(ctx),
-	})
+	values := db.Values{"secret": sealed, "access_until": known(tokens.Until), "renewed_at": date.Now(ctx)}
+	if service.Spec().Auth.OAuth != nil {
+		values["renew_until"] = lasting(tokens)
+	}
+
+	return model.Update(context.WithoutCancel(ctx), connection, values)
+}
+
+// again renews a permission that a person gave by signing in.
+func again(ctx context.Context, spec *connector.Spec, connection *models.ConnectorConnection, kept *secret, fields map[string]string) (*connector.Tokens, error) {
+	login := spec.Auth.OAuth
+	app, _, err := AppOf(ctx, login.App)
+	if err != nil {
+		return nil, err
+	}
+	if connection.ClientID != nil && *connection.ClientID != app.ClientID {
+		// The permission was given to another app.
+		return nil, &connector.Failure{Code: connector.Unauthorized, Reason: "app_changed"}
+	}
+	had := &connector.Tokens{Access: kept.Access, Refresh: kept.Refresh}
+	if connection.RenewUntil != nil {
+		had.RefreshUntil = *connection.RenewUntil
+	}
+
+	return login.Renew(ctx, session(ctx, spec, fields), app, had, date.Now(ctx))
+}
+
+// enters checks what somebody typed, and gives the token that it was traded for, if there is one. A field that
+// the service changes with each token is changed here too.
+func enters(ctx context.Context, service connector.Connector, fields map[string]string) (*connector.Identity, *connector.Tokens, error) {
+	s, tokens := session(ctx, service.Spec(), fields), &connector.Tokens{}
+	if enter := service.Spec().Auth.Enter; enter != nil {
+		var err error
+		if tokens, err = enter(ctx, s, date.Now(ctx)); err != nil {
+			return nil, nil, Explain(err)
+		}
+		s.Token = tokens.Access
+		maps.Copy(fields, tokens.Kept)
+	}
+	identity, err := service.Check(ctx, s)
+	if err != nil {
+		return nil, nil, Explain(err)
+	}
+
+	return identity, tokens, nil
 }
 
 func known(at time.Time) *time.Time {

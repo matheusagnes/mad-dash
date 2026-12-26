@@ -1,3 +1,4 @@
+import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/shared/ui/button';
 import { Checkbox } from '@/shared/ui/checkbox';
@@ -63,12 +64,15 @@ export function RowRuleFields({
             <option value="filter" disabled={table?.type !== 'table'}>
               {t('rowPolicy.filter')}
             </option>
+            <option value="chosen">{t('rowPolicy.chosen')}</option>
             <option value="all">{t('rowPolicy.all')}</option>
           </NativeSelect>
         </label>
       </div>
       {rule.mode === 'all' ? (
         <p className="rounded-md bg-amber-500/10 p-3 text-sm">{t('rowPolicy.allHint')}</p>
+      ) : rule.mode === 'chosen' ? (
+        <WholeTable id={id} rule={rule} document={doc} onChange={onChange} />
       ) : (
         <RowFilter id={id} rule={rule} document={doc} onChange={onChange} />
       )}
@@ -82,6 +86,79 @@ interface PartProps {
   rule: DraftRule;
   document: RowPolicyDocument;
   onChange: (patch: Partial<DraftRule>) => void;
+}
+
+/** Who the whole table is for. */
+function WholeTable({ id, rule, document: doc, onChange }: PartProps) {
+  const { t } = useTranslation('settings');
+  const has = (kind: 'user' | 'group', ulid: string) =>
+    rule.grants.some((grant) => grant[kind] === ulid);
+  const toggle = (kind: 'user' | 'group', ulid: string) =>
+    onChange({
+      grants: has(kind, ulid)
+        ? rule.grants.filter((grant) => grant[kind] !== ulid)
+        : [...rule.grants, draftGrant({ [kind]: ulid, every: true, values: [] })],
+    });
+  const members = doc.members.filter((member) => member.active || has('user', member.ulid));
+  return (
+    <div className="space-y-3 text-sm">
+      <p className="text-xs text-muted-foreground">{t('rowPolicy.chosenHint')}</p>
+      {doc.groups.length > 0 && (
+        <fieldset>
+          <legend className="font-medium">{t('rowPolicy.groups')}</legend>
+          <div className="flex flex-wrap gap-x-4">
+            {doc.groups.map((group) => (
+              <label key={group.ulid} className="flex min-h-9 items-center gap-2">
+                <Checkbox
+                  checked={has('group', group.ulid)}
+                  onCheckedChange={() => toggle('group', group.ulid)}
+                />
+                {groupName(group)}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
+      <label className="block space-y-1" htmlFor={`${id}-person`}>
+        <span className="font-medium">{t('rowPolicy.people')}</span>
+        <NativeSelect
+          id={`${id}-person`}
+          className="w-full"
+          value=""
+          onChange={(event) => event.target.value && toggle('user', event.target.value)}
+        >
+          <option value="">{t('rowPolicy.addPerson')}</option>
+          {members
+            .filter((member) => !has('user', member.ulid))
+            .map((member) => (
+              <option key={member.ulid} value={member.ulid}>
+                {member.name} ({member.email})
+              </option>
+            ))}
+        </NativeSelect>
+      </label>
+      <ul className="flex flex-wrap gap-2">
+        {members
+          .filter((member) => has('user', member.ulid))
+          .map((member) => (
+            <li key={member.ulid}>
+              <Button
+                variant="outline"
+                size="sm"
+                aria-label={t('rowPolicy.removePerson', { name: member.name })}
+                onClick={() => toggle('user', member.ulid)}
+              >
+                {member.name}
+                <X aria-hidden className="h-3.5 w-3.5" />
+              </Button>
+            </li>
+          ))}
+      </ul>
+      {rule.grants.length === 0 && (
+        <p className="text-muted-foreground">{t('rowPolicy.chosenNobody')}</p>
+      )}
+    </div>
+  );
 }
 
 function RowFilter({ id, rule, document: doc, onChange }: PartProps) {

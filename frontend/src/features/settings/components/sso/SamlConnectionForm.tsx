@@ -19,13 +19,7 @@ import { ApiError } from '@/lib/http';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
 import { toast } from '@/shared/ui/sonner';
 import { Switch } from '@/shared/ui/switch';
 import { OtherAttributes } from './OtherAttributes';
@@ -44,6 +38,7 @@ const NAMEID_FORMATS = [
 interface FormState {
   idpEntityId: string;
   idpSsoUrl: string;
+  idpSloUrl: string;
   certificates: string[];
   nameIdFormat: string;
   requestBinding: RequestBinding;
@@ -62,6 +57,7 @@ function toFormState(connection: SamlConnection | null): FormState {
   return {
     idpEntityId: connection?.idpEntityId ?? '',
     idpSsoUrl: connection?.idpSsoUrl ?? '',
+    idpSloUrl: connection?.idpSloUrl ?? '',
     certificates: [],
     nameIdFormat: connection?.nameIdFormat ?? NAMEID_FORMATS[0],
     requestBinding: connection?.requestBinding ?? 'redirect',
@@ -118,6 +114,7 @@ export function SamlConnectionForm({ connection }: { connection: SamlConnection 
         patch({
           idpEntityId: parsed.idpEntityId ?? form.idpEntityId,
           idpSsoUrl: parsed.idpSsoUrl ?? form.idpSsoUrl,
+          idpSloUrl: parsed.idpSloUrl ?? form.idpSloUrl,
           certificates: parsed.certificates,
           nameIdFormat: parsed.nameIdFormat ?? form.nameIdFormat,
         });
@@ -140,6 +137,7 @@ export function SamlConnectionForm({ connection }: { connection: SamlConnection 
       {
         idpEntityId: form.idpEntityId.trim(),
         idpSsoUrl: form.idpSsoUrl.trim(),
+        idpSloUrl: form.idpSloUrl.trim() || null,
         // Only sent when the admin actually supplied new ones — an empty list
         // must never be mistaken for "remove every trusted certificate".
         ...(form.certificates.length > 0 ? { certificates: form.certificates } : {}),
@@ -187,7 +185,12 @@ export function SamlConnectionForm({ connection }: { connection: SamlConnection 
           >
             {parse.isPending ? t('sso.form.parsing') : t('sso.form.parse')}
           </Button>
-          <Button type="button" size="sm" variant="outline" onClick={() => fileInput.current?.click()}>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => fileInput.current?.click()}
+          >
             <Upload className="h-3.5 w-3.5" /> {t('sso.form.upload')}
           </Button>
           <input
@@ -226,12 +229,32 @@ export function SamlConnectionForm({ connection }: { connection: SamlConnection 
             placeholder="https://idp.example.com/sso/saml"
           />
         </div>
+        <div className="flex flex-col gap-1.5 sm:col-span-2">
+          <Label htmlFor="sso-slo-url">{t('sso.form.idpSloUrl')}</Label>
+          <Input
+            id="sso-slo-url"
+            aria-describedby="sso-slo-help"
+            value={form.idpSloUrl}
+            onChange={(event) => patch({ idpSloUrl: event.target.value })}
+            placeholder="https://idp.example.com/slo/saml"
+          />
+          <p id="sso-slo-help" className="text-xs text-muted-foreground">
+            {t(
+              form.idpSloUrl.trim() !== '' && connection && !connection.hasSpKeypair
+                ? 'sso.form.idpSloUrlNeedsKey'
+                : 'sso.form.idpSloUrlHelp',
+            )}
+          </p>
+        </div>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="sso-nameid">{t('sso.form.nameIdFormat')}</Label>
-          <Select value={form.nameIdFormat} onValueChange={(value) => patch({ nameIdFormat: value })}>
+          <Select
+            value={form.nameIdFormat}
+            onValueChange={(value) => patch({ nameIdFormat: value })}
+          >
             <SelectTrigger id="sso-nameid">
               <SelectValue />
             </SelectTrigger>

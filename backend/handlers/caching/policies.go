@@ -7,7 +7,9 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"net/http"
+	"time"
 
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
@@ -142,6 +144,49 @@ func WarmDashboard(r *web.Request) *web.Response {
 	}{warmed, api.Time(board.CacheWarmedAt)})
 }
 
+type clearing struct {
+	ClearedAt *string `json:"clearedAt"`
+}
+
+// clear leaves aside everything kept until now, for what is written on the row. The next one
+// to look at each number asks the database for it.
+func clear[M any](r *web.Request, row *M, updated time.Time) *web.Response {
+	// The database may keep whole seconds, and what was answered in this one goes too.
+	at := date.Now(r).Truncate(time.Second).Add(time.Second)
+	if err := model.Update(r, row, db.Values{"cache_cleared_at": at, "updated_at": updated}); err != nil {
+		return web.Fail(err)
+	}
+
+	return api.OK(clearing{api.Time(&at)})
+}
+
+func ClearOrganization(r *web.Request) *web.Response {
+	organization := tenant.Organization(r)
+
+	return clear(r, organization, organization.UpdatedAt)
+}
+
+func ClearDataSource(r *web.Request) *web.Response {
+	source, may, err := find[models.DataSource](r)
+	if err == nil {
+		err = may.MustEdit(models.DataSourceSubject, source.ID)
+	}
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return clear(r, source, source.UpdatedAt)
+}
+
+func ClearDashboard(r *web.Request) *web.Response {
+	board, err := editableDashboard(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return clear(r, board, board.UpdatedAt)
+}
+
 func editableDashboard(r *web.Request) (*models.Dashboard, error) {
 	board, may, err := find[models.Dashboard](r)
 	if err != nil {
@@ -192,9 +237,19 @@ func policy(r *web.Request) (*string, error) {
 				return nil, invalidPolicy("ttlS", "The cache TTL must be a non-negative number of seconds.")
 			}
 		}
+	case "adaptive":
+		const usual, most = 60, 10_000
+
+		policy.Times = usual
+		if written, _ := object.Get("times"); written != nil {
+			var ok bool
+			if policy.Times, ok = written.(int64); !ok || policy.Times < 1 || policy.Times > most {
+				return nil, invalidPolicy("times", "The number of times must be between 1 and 10000.")
+			}
+		}
 	case "off":
 	default:
-		return nil, invalidPolicy("mode", "Cache mode must be one of: off, ttl, scheduled.")
+		return nil, invalidPolicy("mode", "Cache mode must be one of: off, ttl, adaptive, scheduled.")
 	}
 	if name == "scheduled" {
 		written, _ := object.Get("schedule")

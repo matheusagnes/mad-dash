@@ -82,6 +82,7 @@ export const NAMED_TOOLS: ReadonlySet<string> = new Set([
   'delete_widget',
   // Dashboards
   'list_customers',
+  'compare_customers',
   'list_dashboards',
   'get_dashboard',
   'create_dashboard',
@@ -90,6 +91,9 @@ export const NAMED_TOOLS: ReadonlySet<string> = new Set([
   'delete_dashboard',
   'publish_dashboard',
   'list_dashboard_versions',
+  'list_templates',
+  'get_template',
+  'apply_template',
   'rollback_dashboard',
   'share_dashboard',
   'revoke_public_link',
@@ -97,6 +101,11 @@ export const NAMED_TOOLS: ReadonlySet<string> = new Set([
   // Models and widgets
   'list_versions',
   'restore_version',
+  // The content as files
+  'read_content_files',
+  'plan_content_files',
+  'apply_content_files',
+  'propose_content_changes',
   // Everything
   'search',
   'whoami',

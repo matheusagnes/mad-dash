@@ -8,7 +8,7 @@ import {
   DialogTitle,
 } from '@/shared/ui/dialog';
 import { Skeleton } from '@/shared/ui/skeleton';
-import { useKeyUsage, type ApiKey, type KeyResource } from './api';
+import { useKeyUsage, type ApiKey, type KeyCounts, type KeyResource } from './api';
 
 /** What a key asked for in the last 30 days. */
 export function KeyUsageDialog({ apiKey, onClose }: { apiKey: ApiKey; onClose: () => void }) {
@@ -78,43 +78,76 @@ export function KeyUsageDialog({ apiKey, onClose }: { apiKey: ApiKey; onClose: (
                 <span>{day.format(new Date(query.data.days.at(-1)!.day))}</span>
               </p>
             </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="text-left text-xs text-muted-foreground">
-                  <tr>
-                    <th scope="col" className="py-2 pr-3 font-medium">
-                      {t('usagePart')}
-                    </th>
-                    {(['requests', 'refused', 'failed'] as const).map((column) => (
-                      <th key={column} scope="col" className="py-2 pl-3 text-right font-medium">
-                        {t(`usageColumns.${column}`)}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {query.data.scopes.map((one) => (
-                    <tr key={one.scope}>
-                      <th scope="row" className="py-2 pr-3 text-left font-normal">
-                        {named(one.scope)}
-                      </th>
-                      <td className="py-2 pl-3 text-right tabular-nums">
-                        {number.format(one.requests)}
-                      </td>
-                      <td className="py-2 pl-3 text-right tabular-nums">
-                        {number.format(one.refused)}
-                      </td>
-                      <td className="py-2 pl-3 text-right tabular-nums">
-                        {number.format(one.failed)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <CountsTable
+              label={t('usagePart')}
+              number={number}
+              rows={query.data.scopes.map((one) => ({ ...one, name: named(one.scope) }))}
+            />
+            {query.data.commands.length > 0 && (
+              <CountsTable
+                label={t('usageCommand')}
+                caption={t('usageCommands')}
+                number={number}
+                rows={query.data.commands.map((one) => ({
+                  ...one,
+                  name: `mad-dash ${one.command}`,
+                }))}
+              />
+            )}
           </>
         )}
       </DialogContent>
     </Dialog>
+  );
+}
+
+function CountsTable({
+  label,
+  caption,
+  number,
+  rows,
+}: {
+  label: string;
+  caption?: string;
+  number: Intl.NumberFormat;
+  rows: (KeyCounts & { name: string })[];
+}) {
+  const { t } = useTranslation('apiKeys');
+  const columns = ['requests', 'refused', 'failed'] as const;
+
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-sm">
+        {caption !== undefined && (
+          <caption className="pb-1 text-left text-sm font-medium">{caption}</caption>
+        )}
+        <thead className="text-left text-xs text-muted-foreground">
+          <tr>
+            <th scope="col" className="py-2 pr-3 font-medium">
+              {label}
+            </th>
+            {columns.map((column) => (
+              <th key={column} scope="col" className="py-2 pl-3 text-right font-medium">
+                {t(`usageColumns.${column}`)}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-border">
+          {rows.map((one) => (
+            <tr key={one.name}>
+              <th scope="row" className="py-2 pr-3 text-left font-normal">
+                {one.name}
+              </th>
+              {columns.map((column) => (
+                <td key={column} className="py-2 pl-3 text-right tabular-nums">
+                  {number.format(one[column])}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }

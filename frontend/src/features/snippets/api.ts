@@ -1,5 +1,5 @@
 import { api } from '@/lib/http';
-import type { SqlSnippet, SqlSnippetPayload } from './types';
+import type { SnippetParam, SqlSnippet, SqlSnippetPayload } from './types';
 
 const BASE = '/api/v1/snippets';
 
@@ -15,6 +15,13 @@ export const snippetsApi = {
 
   update: (ulid: string, payload: Partial<SqlSnippetPayload>) =>
     api.patch<SqlSnippet>(`${BASE}/${ulid}`, payload),
+
+  /** The SQL with the tables and the columns that the person chose, between the quotes of the database. */
+  write: (ulid: string, dataSourceUlid: string, names: Record<string, string>) =>
+    api.post<{ sql: string; params: SnippetParam[] }>(`${BASE}/${ulid}/write`, {
+      dataSourceUlid,
+      names,
+    }),
 
   remove: (ulid: string) => api.delete<null>(`${BASE}/${ulid}`),
 };

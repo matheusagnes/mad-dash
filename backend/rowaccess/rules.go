@@ -5,6 +5,7 @@ import (
 	"encoding/json/v2"
 	"slices"
 	"strconv"
+	"strings"
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
@@ -21,7 +22,7 @@ import (
 type Rule struct {
 	Schema *string
 	Name   string
-	Mode   string // all or filter
+	Mode   string // all, chosen (the whole table for who is in the grants) or filter
 	Column *string
 	Type   string // of the column, as the database calls it
 	// Attribute of the members whose values open rows, besides the ones in the grants.
@@ -76,6 +77,9 @@ func (r *Rule) For(reader *Reader, engine string) (sqlgen.TableRows, bool) {
 		}
 		rows.Values = Union(rows.Values, grant.Values)
 	}
+	if r.Mode == "chosen" { // nobody opened it to them, so it is not there
+		return rows, false
+	}
 	rows.Column = *r.Column
 	if r.Attribute != nil {
 		rows.Values = Union(rows.Values, Typed(reader.Attributes[*r.Attribute], r.Type, engine))
@@ -97,6 +101,57 @@ func (r *Rule) columns(reader *Reader) []string {
 	}
 
 	return slices.DeleteFunc(slices.Clone(r.Known), hidden)
+}
+
+// Opens tells what this rule may let somebody read that the one before did not: more rows, or
+// columns that it kept from them. Nil before is a table that nobody could read. It looks at the
+// rules and not at who there is now, so what it cannot compare counts as more.
+func (r *Rule) Opens(before *Rule) (rows bool, columns []string) {
+	if before == nil {
+		return true, nil
+	}
+	for _, kept := range before.Hidden {
+		if !slices.ContainsFunc(r.Hidden, func(now Hidden) bool { return strings.EqualFold(now.Column, kept.Column) && now.covers(kept) }) {
+			columns = append(columns, kept.Column)
+		}
+	}
+
+	return r.opensRows(before), columns
+}
+
+func (r *Rule) opensRows(before *Rule) bool {
+	switch {
+	case before.Mode == "all":
+		return false
+	case r.Mode == "all", !strings.EqualFold(*r.Column, *before.Column),
+		r.Attribute != nil && (before.Attribute == nil || *r.Attribute != *before.Attribute):
+		return true
+	}
+
+	return slices.ContainsFunc(r.Grants, func(now Grant) bool {
+		return !slices.ContainsFunc(before.Grants, func(was Grant) bool {
+			same := now.User != nil && was.User != nil && *now.User == *was.User || now.Group != nil && was.Group != nil && *now.Group == *was.Group
+
+			return same && (was.Every || !now.Every && len(Union(was.Values, now.Values)) == len(Union(was.Values)))
+		})
+	})
+}
+
+// covers tells whether everybody that the other one keeps from the column is kept by this one.
+func (h Hidden) covers(other Hidden) bool {
+	in := func(groups []int64) func(int64) bool {
+		return func(group int64) bool { return slices.Contains(groups, group) }
+	}
+	switch {
+	case h.Everyone && other.Everyone:
+		return !slices.ContainsFunc(h.Groups, func(group int64) bool { return !in(other.Groups)(group) })
+	case h.Everyone:
+		return !slices.ContainsFunc(h.Groups, in(other.Groups))
+	case other.Everyone:
+		return false
+	}
+
+	return !slices.ContainsFunc(other.Groups, func(group int64) bool { return !in(h.Groups)(group) })
 }
 
 // Typed gives the values of an attribute as a column keeps them. The ones that it cannot

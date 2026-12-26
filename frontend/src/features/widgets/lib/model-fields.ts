@@ -7,6 +7,7 @@
  *
  * Pure module: no store, no react.
  */
+import { firstWeekday } from '@/shared/formats';
 import {
   isCalculatedField,
   type DatasetDefinition,
@@ -172,7 +173,7 @@ export const MODEL_FILTER_OP_KEYS: Record<ModelFilterOp, string> = {
  */
 export function bucketSampleLabel(bucket: Bucket, locale: string): string {
   const sample = new Date(Date.UTC(2026, 2, 5, 14)); // Thu 2026-03-05
-  const weekStart = new Date(Date.UTC(2026, 2, 2)); // Monday of that week
+  const weekStart = new Date(Date.UTC(2026, 2, 5 - ((11 - firstWeekday()) % 7)));
   const day = (date: Date) =>
     new Intl.DateTimeFormat(locale, {
       day: '2-digit',
@@ -191,7 +192,7 @@ export function bucketSampleLabel(bucket: Bucket, locale: string): string {
     case 'month':
       return `${monthShort}/2026`;
     case 'quarter':
-      return locale.toLowerCase().startsWith('pt') ? 'T1/2026' : 'Q1/2026';
+      return locale.toLowerCase().startsWith('en') ? 'Q1/2026' : 'T1/2026';
     case 'year':
       return '2026';
     case 'hour':

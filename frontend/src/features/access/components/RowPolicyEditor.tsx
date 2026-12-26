@@ -65,6 +65,9 @@ export function RowPolicyEditor({ source, onClose }: { source: string; onClose: 
   );
 }
 
+/** The server takes as many. */
+const MOST_RULES = 256;
+
 function PolicyForm({
   document: doc,
   onClose,
@@ -80,6 +83,8 @@ function PolicyForm({
   const client = useQueryClient();
   const [rules, setRules] = useState(() => draftRules(doc.rules));
   const [newTable, setNewTable] = useState('');
+  /** The group that the tables without a rule are opened to, or empty for everybody. */
+  const [restFor, setRestFor] = useState('');
   const [reviewed, setReviewed] = useState<{ review: RowPolicyReview; rules: RowRule[] } | null>(
     null,
   );
@@ -143,6 +148,9 @@ function PolicyForm({
     error instanceof ApiError && typeof error.details?.reason === 'string'
       ? error.details.reason
       : '';
+  const others = doc.tables.filter(
+    (table) => table.eligible && !rules.some((rule) => rule.name === table.name),
+  );
   const change = (key: string, patch: Partial<DraftRule>) => {
     setRules((current) => current.map((rule) => (rule.key === key ? { ...rule, ...patch } : rule)));
     setReviewed(null);
@@ -239,6 +247,15 @@ function PolicyForm({
                 </h4>
                 {rule.mode === 'all' ? (
                   <p>{t('rowPolicy.allHint')}</p>
+                ) : rule.mode === 'chosen' ? (
+                  <p>
+                    {rule.grants?.length
+                      ? t('rowPolicy.chosenSummary', {
+                          names: rule.grants.map(subjectName).join(', '),
+                          interpolation: { escapeValue: false },
+                        })
+                      : t('rowPolicy.chosenNobody')}
+                  </p>
                 ) : (
                   <>
                     <p>
@@ -333,7 +350,7 @@ function PolicyForm({
               </label>
               <Button
                 variant="outline"
-                disabled={!newTable || rules.length >= 256}
+                disabled={!newTable || rules.length >= MOST_RULES}
                 onClick={() => {
                   setRules([
                     ...rules,
@@ -346,6 +363,49 @@ function PolicyForm({
                 {t('rowPolicy.add')}
               </Button>
             </div>
+            {others.length > 1 && (
+              <div className="space-y-2 rounded-lg border border-dashed p-3 text-sm">
+                <p className="font-medium">{t('rowPolicy.rest.title', { count: others.length })}</p>
+                <p className="text-xs text-muted-foreground">{t('rowPolicy.rest.hint')}</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <NativeSelect
+                    aria-label={t('rowPolicy.rest.for')}
+                    className="min-w-0 flex-1 basis-52"
+                    value={restFor}
+                    onChange={(e) => setRestFor(e.target.value)}
+                  >
+                    <option value="">{t('rowPolicy.rest.everybody')}</option>
+                    {doc.groups.map((group) => (
+                      <option key={group.ulid} value={group.ulid}>
+                        {groupName(group)}
+                      </option>
+                    ))}
+                  </NativeSelect>
+                  <Button
+                    variant="outline"
+                    disabled={rules.length + others.length > MOST_RULES}
+                    onClick={() => {
+                      const opened: RowRule[] = others.map(({ name }) => ({
+                        name,
+                        ...(restFor
+                          ? {
+                              mode: 'chosen',
+                              grants: [{ group: restFor, every: true, values: [] }],
+                            }
+                          : { mode: 'all' }),
+                      }));
+                      setRules([...rules, ...draftRules(opened)]);
+                      setError(null);
+                    }}
+                  >
+                    {t('rowPolicy.rest.open')}
+                  </Button>
+                </div>
+                {rules.length + others.length > MOST_RULES && (
+                  <p className="text-xs">{t('rowPolicy.rest.tooMany', { count: MOST_RULES })}</p>
+                )}
+              </div>
+            )}
           </fieldset>
         )}
       </div>
