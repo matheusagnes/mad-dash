@@ -185,6 +185,7 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `transform.invalid` | 422 | A [generated table](lake.md#tables-made-of-others) cannot be made as it was asked. `details.reason` says why: `name`, `taken`, `room`, `params`, `columns`, `missing`, `mark`, `cycle`, `dataset`, `calculated`, `engine` or `per_customer`. |
 | `transform.running` | 409 | The table is being made. |
 | `transform.in_use` | 409 | Another generated table is made of it: `details.label`. |
+| `transform.origin_failed` | — | When making a table: one that it is made of was not made in the same round, so it stayed as it was. |
 | `transform.no_source` | — | When making a table: its data source is in the trash, or got rules for its rows. |
 | `transform.too_many_rows` | — | When making a table: more rows than `MD_LAKE_MAX_ROWS`. Make only what changed. |
 | `transform.column_missing` | — | When making a table: the key or the date of change is not in the answer, or two columns have the same name. |
