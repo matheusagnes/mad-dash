@@ -78,7 +78,9 @@ Under **Settings → Assistant** (`GET` and `PUT /api/v1/ai/settings`):
   the general one, and the largest holds for who is in several.
 - **Only verified models.** The assistant then uses the models and dashboards that an
   administrator [verified](governance.md), and the widgets made of them. It neither finds nor
-  opens others, and does not write SQL. It holds for the studio, researches, presentations and
+  opens others, and does not write SQL. Everything that a chart reads has to be verified: a model
+  joined to another one, or a table, is refused, and so is a goal that is the number of another
+  card. It holds for the studio, researches, presentations and
   the [MCP Gateway](mcp.md). The assistant of visitors already reads only the dashboard they see.
 - **Whether administrators may read the conversations.** It starts turned off.
 
@@ -189,7 +191,8 @@ plan, each of its questions and the report count as one question each.
 
 **Create a presentation with AI**, in the menu of a published dashboard, makes slides out of its
 widgets, with the filters as they are. It looks at the first 16 that have rows. The rules about numbers, access and limits are the same.
-Slides fill the screen or go to a PDF.
+Slides fill the screen or go to a PDF. A goal that is the number of another card is left out of the
+charts of researches and presentations, which are kept with the access to their own card only.
 
 ## Limits
 

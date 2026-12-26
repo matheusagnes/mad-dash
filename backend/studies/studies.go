@@ -22,7 +22,6 @@ import (
 	"app/boards"
 	"app/content"
 	"app/engine/dashboard"
-	"app/engine/ordered"
 	"app/engine/widget"
 	"app/models"
 	"app/permissions"
@@ -60,7 +59,7 @@ func Present(ctx context.Context, may *permissions.Permissions, ulid, wish, loca
 	if err != nil {
 		return nil, err
 	}
-	if err := content.MustBeTrusted(ctx, board.Verification); err != nil {
+	if err := content.MustBeTrusted(ctx, board.Stands()); err != nil {
 		return nil, err
 	}
 	document, err := boards.Open(ctx, may, board, false)
@@ -182,26 +181,19 @@ func Seen(ctx context.Context, study *models.Study) (pages []*models.StudyPage, 
 // open finds what a chart is made of, where the person sees it.
 func open(ctx context.Context, may *permissions.Permissions, source *models.StudySource) (*boards.Card, *boards.Request, error) {
 	request := &boards.Request{Origin: "render", Access: dashboard.Access{Studio: true}, Table: &boards.Reading{Page: 1, Size: tableRows}}
+	var card *boards.Card
+	var err error
 	if source.Widget != "" {
-		card, err := boards.Find(ctx, may, request, source.Widget, source.Dashboard, false)
+		card, err = boards.Find(ctx, may, request, source.Widget, source.Dashboard, false)
+	} else {
+		card, err = boards.TryOn(ctx, may, source.Kind, source.Spec, source.Dataset)
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	card.ByItself()
 
-		return card, request, err
-	}
-	dataset, err := content.Find[models.Dataset](ctx, may, source.Dataset)
-	if err != nil {
-		return nil, nil, err
-	}
-	from, err := tenant.Query[models.DataSource](ctx).WhereEq("id", dataset.DataSourceID).First(ctx)
-	if err != nil {
-		return nil, nil, err
-	}
-	spec, err := ordered.Decode(source.Spec)
-	if err != nil {
-		return nil, nil, err
-	}
-	card, err := boards.Try(ctx, source.Kind, spec, dataset, &from)
-
-	return card, request, err
+	return card, request, nil
 }
 
 // kinds are the ones of a chart that a model may ask for. It writes no SQL: what a model
@@ -227,14 +219,10 @@ func scopeOf(ctx context.Context, card *boards.Card) (string, error) {
 	}
 
 	key, err := scope.Key()
-	sum := sha256.Sum256([]byte(key))
+	// A widget may be moved to another source, with other rules.
+	sum := sha256.Sum256([]byte(card.Source.ULID + " " + key))
 
 	return hex.EncodeToString(sum[:]), err
-}
-
-// verified tells whether an administrator answers for the model or for the dashboard of a card.
-func verified(card *boards.Card, board *models.Dashboard) bool {
-	return card.Dataset != nil && card.Dataset.Stands() || board != nil && board.Stands()
 }
 
 // Tidy is a plan without what is empty.

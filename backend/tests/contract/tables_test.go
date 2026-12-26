@@ -54,7 +54,7 @@ var news = map[string][]string{
 	"users":                       {"service", "password_changed_at"},
 	"organizations":               {"requires_second_factor", "allowed_ips", "open_hours", "refuses_passwords"},
 	"datasets":                    {"owner_id"},
-	"widgets":                     {"owner_id"},
+	"widgets":                     {"owner_id", "dashboard_id"},
 	"personal_access_tokens":      {"method", "only_in", "ended_in", "ip_address", "device"},
 }
 

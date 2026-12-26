@@ -147,6 +147,9 @@ func (g *graph) addWidget(ctx context.Context, ulid string) (leads []string, err
 			leads = append(leads, board)
 		}
 	}
+	if question, err := boards.Reads(w); err != nil || len(question) > 0 {
+		return nil, cmp.Or(err, refuse("question_sources", ""))
+	}
 
 	return leads, nil
 }

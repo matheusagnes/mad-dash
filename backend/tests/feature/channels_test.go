@@ -28,6 +28,7 @@ import (
 	"app/exports"
 	"app/models"
 	"app/tests"
+	"app/webhooks"
 )
 
 // The customers of the test. The names that start with qx are for nobody but Ana. Eva reads
@@ -85,6 +86,7 @@ type market struct {
 	boxes         string            // a model of a table that has no rule
 	raw           string            // a model made of SQL
 	places        map[string]string // in the addresses: their ULIDs
+	packed        string            // a dashboard that can be exported: nothing on it reads two sources
 	cards         map[string]string
 	board         string
 	hook          *receiver
@@ -94,6 +96,9 @@ type market struct {
 
 func TestNoChannelGivesWhatARuleHides(t *testing.T) {
 	m := openMarket(t, nil)
+	// It hears of all that the other parts do.
+	system := listen(t)
+	hook := system.tell(t, m.client, m.ana.Token, webhooks.Events...)
 
 	t.Run("reads", m.reads)
 	t.Run("questions", m.questions)
@@ -103,6 +108,51 @@ func TestNoChannelGivesWhatARuleHides(t *testing.T) {
 	t.Run("deliveries", m.deliveries)
 	t.Run("files", m.files)
 	t.Run("outside", m.outside)
+	t.Run("webhooks", func(t *testing.T) { m.webhooks(t, system, hook) })
+}
+
+var anyULID = regexp.MustCompile(`[0-9A-HJKMNP-TV-Z]{26}`)
+
+// webhooks go to another system, where nobody knows who reads them: no message may have what a
+// rule hides from anybody, not even when it was Ana who did it. What is stored is what is sent.
+func (m *market) webhooks(t *testing.T, system *listener, hook madeHook) {
+	hidden := slices.Concat(secrets, ofSouth, ofNorth)
+	clean := func(what, body string) {
+		t.Helper()
+		body = strings.ToLower(anyULID.ReplaceAllString(body, "")) // which could have any number
+		for _, word := range hidden {
+			if at := strings.Index(body, word); at >= 0 {
+				t.Errorf("%s has %q: …%s…", what, word, body[max(0, at-160):min(len(body), at+80)])
+
+				return
+			}
+		}
+	}
+	heard := map[string]bool{}
+	for _, one := range system.all() {
+		heard[one.Event] = true
+		clean("a message about "+one.Event, one.body)
+	}
+	stored, err := model.Query[models.WebhookDelivery]().Get(m.client.Context())
+	if err != nil || len(stored) == 0 {
+		t.Fatalf("%d messages are stored (%v)", len(stored), err)
+	}
+	for i := range stored {
+		clean("the stored message about "+stored[i].Event, stored[i].Body)
+	}
+	for _, event := range []string{
+		webhooks.DashboardPublished, webhooks.DashboardViewed, webhooks.FileReady, webhooks.FileDownloaded, webhooks.SubscriptionSent, webhooks.AlertTriggered,
+	} {
+		if !heard[event] {
+			t.Errorf("nothing was told of %s, so the test proves nothing about it", event)
+		}
+	}
+	for _, address := range []string{hooks + "/" + hook.ULID, hooks + "/" + hook.ULID + "/deliveries"} {
+		clean(address, m.client.WithToken(m.ana.Token).Get(address).AssertOK().Body)
+		for _, person := range []tests.Person{m.eva, m.leo} {
+			refused(t, m.client.WithToken(person.Token).Get(address), http.StatusForbidden, "auth.forbidden")
+		}
+	}
 }
 
 func openMarket(t *testing.T, more map[string]string) *market {
@@ -161,6 +211,16 @@ func openMarket(t *testing.T, more map[string]string) *market {
 	card("closed in the last step", "model", inSteps("qxdoc", "total", map[string]any{}, map[string]any{
 		"columns": []any{map[string]any{"name": "z", "type": "string", "expression": "upper(qxdoc)"}},
 	}))
+	joined := func(source map[string]any, right, field string) map[string]any {
+		return map[string]any{"display": map[string]any{"type": "table"}, "query": map[string]any{
+			"joins":      []any{map[string]any{"name": "o", "source": source, "on": []any{map[string]any{"left": "place", "right": right}}}},
+			"dimensions": []string{"o__" + field}, "metrics": []string{"revenue"},
+		}}
+	}
+	card("joined", "model", joined(map[string]any{"table": "customers"}, "place", "person"))
+	card("joined to an answer", "model", joined(map[string]any{"widget": m.cards["persons"]}, "person", "revenue"))
+	card("joined to what is hidden", "model", joined(map[string]any{"table": "customers"}, "place", "qxdoc"))
+	card("joined to a hidden answer", "model", joined(map[string]any{"widget": m.cards["closed"]}, "place", "qxmoney"))
 	card("rich", "model", tableOf("place", "revenue"))
 	owner.PatchJSON(widgets+"/"+m.cards["rich"], map[string]any{"spec": within("qxrich")}).AssertOK()
 	// What they were once has names that they do not have now.
@@ -214,8 +274,10 @@ func openMarket(t *testing.T, more map[string]string) *market {
 	})
 	card("raw", "sql", map[string]any{"sql": "SELECT place, qxpay FROM customers", "display": map[string]any{"type": "table"}})
 
+	m.packed = strings.TrimPrefix(arranged(t, m.client, m.ana, "Packed", m.cards["open"], m.cards["closed"], m.cards["boxes"], m.cards["styled"]), dashboards+"/")
 	m.board = arranged(t, m.client, m.ana, "Customers")
-	layout := showing(m.cards["open"], m.cards["steps"], m.cards["three steps"], m.cards["closed steps"], m.cards["closed in the last step"], m.cards["persons"], m.cards["closed"], m.cards["boxes"], m.cards["raw"], m.cards["styled"], m.cards["rich"], m.cards["changed"],
+	layout := showing(m.cards["open"], m.cards["steps"], m.cards["three steps"], m.cards["closed steps"], m.cards["closed in the last step"],
+		m.cards["joined"], m.cards["joined to an answer"], m.cards["joined to what is hidden"], m.cards["joined to a hidden answer"], m.cards["persons"], m.cards["closed"], m.cards["boxes"], m.cards["raw"], m.cards["styled"], m.cards["rich"], m.cards["changed"],
 		m.cards["split"], m.cards["split by what is hidden"], m.cards["of SQL"], m.cards["asked"], m.cards["clicked"])
 	layout["items"].([]any)[0].(map[string]any)["bindings"] = map[string]any{
 		"where": map[string]string{"target": "field", "field": "place", "op": "="},
@@ -358,7 +420,7 @@ var loud = strings.Fields(`
 	/api/v1/dashboards/{ulid} /api/v1/dashboards/{ulid}/versions/{version} /api/v1/datasets /api/v1/datasets/{ulid}
 	/api/v1/datasets/{ulid}/versions /api/v1/datasets/{ulid}/versions/{version} /api/v1/lineage/datasets/{ulid}/usage
 	/api/v1/widgets/{ulid}/versions/{version} /api/v1/datasets/{ulid}/field-values /api/v1/datasets/{ulid}/rollups /api/v1/datasources/{ulid}/schema
-	/api/v1/lineage/graph /api/v1/metadata/datasources/{ulid}/tables /api/v1/metadata/datasources/{ulid}/columns
+	/api/v1/lineage/graph /api/v1/questions/source /api/v1/metadata/datasources/{ulid}/tables /api/v1/metadata/datasources/{ulid}/columns
 	/api/v1/connectors/accounts /api/v1/connectors/accounts/{account} /api/v1/query-runs/{queryRun} /api/v1/semantic-code/archive /api/v1/solution-packages/export /api/v1/widgets/{ulid}
 	/api/v1/widgets/{ulid}/render /api/v1/widgets/{ulid}/summary /api/v1/widgets/{ulid}/question /api/v1/datasources/{ulid}/row-policy
 	/api/v1/goals /api/v1/goals/{goal} /api/v1/goals/{goal}/now
@@ -375,9 +437,10 @@ var quiet = strings.Fields(`
 	/api/v1/auth/saml/{connection}/login /api/v1/auth/saml/{connection}/metadata
 	/api/v1/auth/social/{provider}/callback /api/v1/auth/social/{provider}/redirect /api/v1/invitations/{token}
 	/api/v1/me/llm-keys/{provider}/models /api/v1/mcp/tokens/{id}/logs /api/v1/organizations/current/api-keys/{id}/opened
+	/api/v1/organizations/current/api-keys/{id}/usage /api/v1/webhooks/{ulid} /api/v1/webhooks/{ulid}/deliveries
 	/api/v1/organizations/members/{userUlid}/attributes /api/v1/organizations/members/{userUlid}/second-factor
 	/api/v1/organizations/members/{userUlid}/sessions
-	/api/v1/collections/{ulid} /api/v1/collections/{ulid}/access /api/v1/governance/verifications/{type}/{ulid}
+	/api/v1/collections/{ulid} /api/v1/collections/{ulid}/access /api/v1/customers/{ulid} /api/v1/governance/verifications/{type}/{ulid}
 	/api/v1/dashboards/{ulid}/pictures/{picture}
 	/api/v1/browse/xray/{ulid} /api/v1/timelines/{ulid} /api/v1/snippets/{ulid}`)
 
@@ -406,8 +469,10 @@ func (m *market) queries() map[string][]string {
 		"/api/v1/lineage/graph":                       {"node=dataset:" + m.dataset, "node=widget:" + m.cards["closed"], "node=widget:" + m.cards["boxes"], "node=datasource:" + m.source.ULID},
 		"/api/v1/lineage/impact":                      {"node=dataset:" + m.dataset},
 		"/api/v1/metadata/datasources/{ulid}/columns": {"table=customers", "table=qxvault"},
+		"/api/v1/questions/joins":                     {"model=" + m.dataset, "model=" + m.boxes},
+		"/api/v1/questions/source":                    {"model=" + m.dataset, "widget=" + m.cards["closed"], "widget=" + m.cards["persons"], "table=customers&dataSource=" + m.source.ULID},
 		"/api/v1/search":                              {"q=qx", "q=customers"},
-		"/api/v1/solution-packages/export":            {"dashboard=" + m.places["dashboard"]},
+		"/api/v1/solution-packages/export":            {"dashboard=" + m.packed},
 		"/api/v1/widgets/{ulid}/render":               {"", board, board + "&points=1", board + "&reading=" + url.QueryEscape(`{"size":1}`), board + "&filters=" + url.QueryEscape(`{"spots":"westside,northside"}`)},
 		"/api/v1/widgets/{ulid}/summary":              {"reading={}&column=revenue", board + "&reading={}&column=place", "reading={}&column=person"},
 	}
@@ -618,9 +683,13 @@ var writes = strings.Fields(`
 	POST /api/v1/organizations/current/invitations/{ulid}/resend PUT /api/v1/organizations/current/sign-in-rules
 	POST /api/v1/organizations/members PATCH /api/v1/organizations/members/{userUlid}
 	PUT /api/v1/organizations/members/{userUlid}/attributes PUT /api/v1/organizations/members/{userUlid}/operational-monitoring
+	POST /api/v1/webhooks PATCH /api/v1/webhooks/{ulid} POST /api/v1/webhooks/{ulid}/secret POST /api/v1/webhooks/{ulid}/test
+	POST /api/v1/webhooks/{ulid}/deliveries/{delivery}/resend
 	POST /api/v1/organizations/switch PUT /api/v1/sso/connection POST /api/v1/sso/connection/keypair
 	POST /api/v1/sso/connection/metadata POST /api/v1/sso/connection/test POST /api/v1/sso/scim/tokens
 
+	POST /api/v1/customers PATCH /api/v1/customers/{ulid} POST /api/v1/customers/{ulid}/archive POST /api/v1/customers/{ulid}/reopen
+	POST /api/v1/customers/{ulid}/resume PUT /api/v1/customers/{ulid}/team POST /api/v1/customers/{ulid}/people
 	POST /api/v1/collections PATCH /api/v1/collections/{ulid} PUT /api/v1/collections/{ulid}/access
 	PUT /api/v1/governance/favorites/{type}/{ulid} PUT /api/v1/governance/pins/{type}/{ulid} POST /api/v1/governance/pins/order
 	PUT /api/v1/governance/verifications/{type}/{ulid} POST /api/v1/trash/{type}/{ulid}/restore
@@ -949,6 +1018,7 @@ func (m *market) agents(t *testing.T) {
 	subscription := made(m.board+"/subscriptions", map[string]any{"scheduleKind": "daily", "hour": 11, "recipients": []string{"ops@example.com"}})
 	arguments := map[string][]map[string]any{
 		"whoami":                  {{}},
+		"list_customers":          {{}},
 		"search":                  {{"q": "customers"}, {"q": "qxpay"}},
 		"list_data_sources":       {{}},
 		"get_data_source_schema":  {{"dataSourceUlid": source}, {"dataSourceUlid": source, "tableFilter": "qx"}, {"dataSourceUlid": source, "refresh": true}},

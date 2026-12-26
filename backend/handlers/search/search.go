@@ -61,7 +61,7 @@ func Index(r *web.Request) *web.Response {
 func matching[M any](ctx context.Context, may *permissions.Permissions, term string, verifiable, only bool, columns ...string) ([]M, error) {
 	const each = 8
 
-	query := content.Query[M](ctx, may).WhereGroup(func(q *model.Builder[M]) *model.Builder[M] {
+	query := content.Library(content.Query[M](ctx, may)).WhereGroup(func(q *model.Builder[M]) *model.Builder[M] {
 		for _, column := range columns {
 			q = q.OrWhereGroup(func(q *model.Builder[M]) *model.Builder[M] { return q.WhereContains(column, term) })
 		}

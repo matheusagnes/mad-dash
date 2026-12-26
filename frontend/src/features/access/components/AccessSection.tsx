@@ -7,7 +7,9 @@ import { Checkbox } from '@/shared/ui/checkbox';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { toast } from '@/shared/ui/sonner';
 import { Switch } from '@/shared/ui/switch';
-import { useAccessGroups } from '../groups';
+import { type SharedRows, sharedRowsOf } from '@/features/customers/api';
+import { SharedRowsDialog } from '@/features/customers/SharedRowsDialog';
+import { groupName } from '../group-name';
 import { useAccess, useUpdateAccess } from '../queries';
 import type { AccessPermission, AccessSubject } from '../types';
 
@@ -25,8 +27,8 @@ export function AccessSection({
   const enabled = canManageAccess ?? isAdmin;
   const access = useAccess(subject, ulid, enabled);
   const members = useOrganizationMembers(enabled);
-  const groups = useAccessGroups(enabled && isAdmin);
   const save = useUpdateAccess(subject, ulid);
+  const [opens, setOpens] = useState<SharedRows[] | null>(null);
   const [draftRestricted, setDraftRestricted] = useState<boolean | null>(null);
   const [draftUsers, setDraftUsers] = useState<string[] | null>(null);
   const [draftGroups, setDraftGroups] = useState<string[] | null>(null);
@@ -39,7 +41,9 @@ export function AccessSection({
   const serverGroups = state?.groups?.map((group) => group.ulid) ?? [];
   const users = draftUsers ?? serverUsers;
   const selectedGroups = draftGroups ?? serverGroups;
-  const availableGroups = isAdmin ? groups.data : state?.availableGroups;
+  const availableGroups = state?.availableGroups;
+  // The people of a customer get in through its group.
+  const people = members.data?.filter((member) => !member.external) ?? [];
   const userLevel = (id: string) =>
     userLevels[id] ?? state?.members.find((member) => member.ulid === id)?.permission ?? 'edit';
   const groupLevel = (id: string) =>
@@ -62,9 +66,8 @@ export function AccessSection({
     );
   const toggle = (ids: string[], id: string) =>
     ids.includes(id) ? ids.filter((value) => value !== id) : [...ids, id];
-  const ready =
-    members.isSuccess && availableGroups !== undefined && (!isAdmin || groups.isSuccess);
-  const submit = () =>
+  const ready = members.isSuccess && availableGroups !== undefined;
+  const submit = (confirmShared = false) =>
     save.mutate(
       {
         restricted,
@@ -72,6 +75,7 @@ export function AccessSection({
         groupIds: selectedGroups,
         userPermissions: Object.fromEntries(users.map((id) => [id, userLevel(id)])),
         groupPermissions: Object.fromEntries(selectedGroups.map((id) => [id, groupLevel(id)])),
+        ...(confirmShared ? { confirmShared } : {}),
       },
       {
         onSuccess: () => {
@@ -82,7 +86,11 @@ export function AccessSection({
           setGroupLevels({});
           toast.success(t('access.saved'));
         },
-        onError: () => toast.error(t('access.groups.saveFailed')),
+        onError: (error) => {
+          const shared = sharedRowsOf(error);
+          if (shared) setOpens(shared);
+          else toast.error(t('access.groups.saveFailed'));
+        },
       },
     );
   return (
@@ -100,7 +108,7 @@ export function AccessSection({
         </div>
       </div>
       {access.isPending && <Skeleton className="h-20 w-full" />}
-      {(access.isError || members.isError || (isAdmin && groups.isError)) && (
+      {(access.isError || members.isError) && (
         <div role="alert" className="text-sm text-destructive">
           <p>{t('access.loadFailed')}</p>
           <Button
@@ -109,7 +117,6 @@ export function AccessSection({
             onClick={() => {
               void access.refetch();
               void members.refetch();
-              if (isAdmin) void groups.refetch();
             }}
           >
             {t('access.groups.retry')}
@@ -121,11 +128,13 @@ export function AccessSection({
           <label className="flex items-center justify-between gap-4">
             <span className="flex flex-col">
               <span className="text-sm font-medium">{t('access.restrict')}</span>
-              <span className="text-xs text-muted-foreground">{t('access.restrictHint')}</span>
+              <span className="text-xs text-muted-foreground">
+                {t(state?.ofCustomer ? 'customers:accessHint' : 'access.restrictHint')}
+              </span>
             </span>
             <Switch
               checked={restricted}
-              disabled={save.isPending}
+              disabled={save.isPending || state?.ofCustomer}
               onCheckedChange={setDraftRestricted}
             />
           </label>
@@ -139,7 +148,7 @@ export function AccessSection({
                 {members.isPending && <Skeleton className="h-16 w-full" />}
                 {members.isSuccess && (
                   <ul className="max-h-64 overflow-y-auto rounded-md border">
-                    {members.data.map((member) => (
+                    {people.map((member) => (
                       <li
                         key={member.ulid}
                         className="flex flex-wrap items-center gap-2 border-b p-3 last:border-b-0"
@@ -188,7 +197,7 @@ export function AccessSection({
                           onCheckedChange={() => setDraftGroups(toggle(selectedGroups, group.ulid))}
                         />
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm">{group.name}</span>
+                          <span className="block truncate text-sm">{groupName(group)}</span>
                           <span className="block text-xs text-muted-foreground">
                             {t('access.groups.memberCount', { count: group.members.length })}
                           </span>
@@ -196,7 +205,7 @@ export function AccessSection({
                       </label>
                       {selectedGroups.includes(group.ulid) && (
                         <PermissionSelect
-                          name={group.name}
+                          name={groupName(group)}
                           value={groupLevel(group.ulid)}
                           onChange={(value) =>
                             setGroupLevels({ ...groupLevels, [group.ulid]: value })
@@ -220,13 +229,18 @@ export function AccessSection({
               type="button"
               size="sm"
               disabled={!dirty || !ready || save.isPending}
-              onClick={submit}
+              onClick={() => submit()}
             >
               {t('access.save')}
             </Button>
           </div>
         </>
       )}
+      <SharedRowsDialog
+        opens={opens}
+        onClose={() => setOpens(null)}
+        onConfirm={() => submit(true)}
+      />
     </section>
   );
 }

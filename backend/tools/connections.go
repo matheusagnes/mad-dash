@@ -10,6 +10,7 @@ import (
 
 	"app/access"
 	"app/handlers/connectors"
+	"app/handlers/customers"
 	"app/handlers/datasources"
 	"app/handlers/search"
 	"app/models"
@@ -50,6 +51,17 @@ var orientation = []Tool{{
 		found, err := c.send(c, request{handler: search.Index, limits: []web.Middleware{access.ThrottleSearches{}}, body: c.trusted(c.only("q"))})
 
 		return found.Data, err
+	},
+}}
+
+var clients = []Tool{{
+	Name: "list_customers",
+	Description: "The customers of this organization that you may see: clients, branches or projects, each with its own connections, " +
+		"collections and dashboards that the others never see. To file something with one, use a collection of it.",
+	Minimum:   models.Viewer,
+	Arguments: paged,
+	run: func(c *call) (any, error) {
+		return c.index("customers", customers.Index, nil, pick("ulid", "name", "archivedAt", "counts"))
 	},
 }}
 

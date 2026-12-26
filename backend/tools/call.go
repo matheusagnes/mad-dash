@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
+	"app/boards"
 	"app/content"
 	"app/engine/widget"
 	"app/models"
@@ -143,7 +144,7 @@ func (c *call) trusted(asked arguments) arguments {
 	return asked
 }
 
-// mustBeTrusted looks at the model that the numbers come from. SQL that somebody typed has none.
+// mustBeTrusted looks at the models that the numbers come from. SQL that somebody typed has none.
 func (c *call) mustBeTrusted() error {
 	if !tenant.Organization(c).Assistant().OnlyVerified {
 		return nil
@@ -152,37 +153,33 @@ func (c *call) mustBeTrusted() error {
 	if err != nil {
 		return err
 	}
-	var badge models.Verification
+	stands := false
 	if ulid := c.text("widgetUlid"); ulid != "" {
 		found, err := content.Find[models.Widget](c, may, ulid)
 		if err != nil {
 			return err
 		}
-		if found.DatasetID != nil {
-			dataset, err := content.Query[models.Dataset](c, may).WhereEq("id", *found.DatasetID).Get(c)
-			if err != nil {
-				return err
-			}
-			for i := range dataset {
-				badge = dataset[i].Verification
-			}
-		}
-	} else if ulid := c.text("datasetUlid"); ulid != "" && c.text("kind") != string(widget.SQL) {
-		found, err := content.Find[models.Dataset](c, may, ulid)
+		card, err := boards.Live(c, found)
 		if err != nil {
 			return err
 		}
-		badge = found.Verification
+		stands = card.Stands()
+	} else if ulid := c.text("datasetUlid"); ulid != "" && c.text("kind") != string(widget.SQL) {
+		card, err := boards.TryOn(c, may, c.text("kind"), c.sent["spec"], ulid)
+		if err != nil {
+			return err
+		}
+		stands = card.Stands()
 	} else if ulid := c.text("goalUlid"); ulid != "" {
 		goal, err := tenant.Query[models.Goal](c).WhereEq("ulid", ulid).
 			WhereIn("dataset_id", content.Query[models.Dataset](c, may).Select("id")).With("dataset").First(c)
 		if err != nil {
 			return err
 		}
-		badge = goal.Dataset.Verification
+		stands = goal.Dataset.Stands()
 	}
 
-	return content.MustBeTrusted(c, badge)
+	return content.MustBeTrusted(c, stands)
 }
 
 // index is a list with only what helps to choose from it.

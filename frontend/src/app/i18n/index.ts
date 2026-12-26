@@ -40,12 +40,15 @@ void i18n
       // The name, logo, colors and themes of the organization.
       'brand',
       'common',
+      // Whose the content is: the page of each customer, its team and its people.
+      'customers',
       'glossary',
       'goals',
       'history',
       'operations',
       'account',
       'apiKeys',
+      'webhooks',
       'auth',
       'demo',
       'connections',

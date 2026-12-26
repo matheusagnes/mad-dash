@@ -197,6 +197,27 @@ it('says what was left out', () => {
   expect(said(notices(block))).toContain('2 linhas não são estados do Brasil');
 });
 
+it('writes the largest municipalities, which nobody can point at', () => {
+  const data = [
+    { uf: 'SP', code: '1', name: 'Campinas', value: 3 },
+    { uf: 'SP', code: '2', name: 'Santos & <b>', value: 7 },
+  ];
+  const outlines = {
+    view: '0 0 10 20',
+    places: [
+      ['1', 'Campinas', 'M0 0l1 0 0 1z'],
+      ['2', 'Santos & <b>', 'M2 2l1 0 0 1z'],
+      ['3', 'Itu', 'M4 4l1 0 0 1z'],
+    ] as Array<[string, string, string]>,
+  };
+  const room = { cells: 5000, rest: 0 };
+  const pieces = describeIn({ type: 'map_br', region: 'SP', data }, room, outlines);
+  const [map] = pieces;
+  if (map.kind !== 'image') throw new Error(map.kind);
+  expect([map.width, map.height, map.svg.match(/<path/g)?.length]).toEqual([10, 20, 3]);
+  expect(said(pieces)).toContain('Maiores: Santos & <b> 7 · Campinas 3');
+});
+
 it('takes as a color nothing that is not one', () => {
   const bad = '#fff"/><script>alert(1)</script>';
   const pieces = describe({ ...blocks.trend, accent: bad } as Block);

@@ -4,6 +4,7 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -107,7 +108,9 @@ func worked(t *testing.T, as *laraveltest.Client, body map[string]any) study {
 func (a *analyst) starts(of study) study {
 	a.t.Helper()
 
-	return studyOf(a.t, a.as.PostJSON(studied+"/"+of.ULID+"/start", map[string]any{"plan": of.Plan}).AssertOK().Body)
+	a.as.PostJSON(studied+"/"+of.ULID+"/start", map[string]any{"plan": of.Plan}).AssertOK()
+
+	return studyOf(a.t, a.as.Get(studied+"/"+of.ULID).AssertOK().Body)
 }
 
 func TestAResearchGoesFromAQuestionToAReport(t *testing.T) {
@@ -258,6 +261,46 @@ func TestAStudyHasOnlyWhatThePersonMayRead(t *testing.T) {
 	}
 }
 
+// against is a chart whose goal is the number of another card.
+func against(card string) map[string]any {
+	spec := bars("bar")
+	spec["display"].(map[string]any)["style"] = map[string]any{"goals": []any{map[string]any{"card": card, "label": "Wanted"}}}
+
+	return spec
+}
+
+func TestAStudyReadsOtherQuestionsAndKeepsNoNumberOfAnotherCard(t *testing.T) {
+	a := analyze(t, nil)
+	whole := a.make(map[string]any{"name": "Whole", "kind": "model", "datasetUlid": a.dataset.ULID, "spec": map[string]any{
+		"query": map[string]any{"metrics": []string{"revenue"}}, "display": map[string]any{"type": "kpis"},
+	}})
+	contains(t, a.as.Get(plain(a.make(map[string]any{
+		"name": "Against", "kind": "model", "datasetUlid": a.dataset.ULID, "spec": against(whole),
+	}))).AssertOK().Body, `"Wanted"`)
+
+	draw := func(spec map[string]any) http.HandlerFunc {
+		return calling(using{"d1", "draw_chart", map[string]any{"dataset": a.dataset.ULID, "kind": "model", "spec": spec}})
+	}
+	keep := func(chart string) http.HandlerFunc {
+		return calling(using{"k1", "save_finding", map[string]any{"chart": chart, "title": "The south", "text": "It leads.", "score": 5, "why": "It has the parts."}})
+	}
+	a.mind.will(planning("One?"))
+	planned := a.asks("What?")
+	a.mind.will(draw(about(a.widget)), draw(against(whole)), keep("c1"), keep("c2"),
+		saying("Enough."), reporting("The south leads.", 1, 2))
+	done := a.starts(planned)
+	if done.Status != models.StudyReady || len(done.Found) != 2 || done.Found[0] == nil || done.Found[1] == nil {
+		t.Fatalf("got %+v", done)
+	}
+	names := []string{done.Found[0].Source.Name, done.Found[1].Source.Name}
+	if slices.Sort(names); !slices.Equal(names, []string{"Revenue", "Sales"}) {
+		t.Errorf("the sources are %v", names)
+	}
+	for _, found := range done.Found {
+		lacks(t, string(found.Block), "Wanted")
+	}
+}
+
 func TestAPresentationHasTheNumbersOfItsDashboard(t *testing.T) {
 	settings, seen := printer(t)
 	a := analyze(t, settings)
@@ -336,6 +379,14 @@ func TestTheAssistantMayKeepToWhatIsVerified(t *testing.T) {
 	contains(t, used("get_goal_progress", progress), "ai.not_verified") // of another model
 	a.as.PutJSON(governance+"verifications/dataset/"+days, nil).AssertOK()
 	contains(t, used("get_goal_progress", progress), `"now":`)
+	// A model that nobody verified does not come in with one that somebody did, nor does another card.
+	a.exec("CREATE TABLE regions (name TEXT, boss TEXT); INSERT INTO regions VALUES ('south', 'Rita')")
+	_, bosses := modeled(t, a.client, a.ana, a.source, regionModel())
+	joined := map[string]any{"kind": "model", "datasetUlid": a.dataset.ULID, "spec": joinedTo(map[string]any{"model": bosses.ULID}, "called", "boss")}
+	contains(t, used("preview_widget", joined), "ai.not_verified")
+	a.as.PutJSON(governance+"verifications/dataset/"+bosses.ULID, nil).AssertOK()
+	contains(t, used("preview_widget", joined), "Rita")
+	contains(t, used("preview_widget", map[string]any{"kind": "model", "datasetUlid": a.dataset.ULID, "spec": against(a.widget)}), "ai.not_verified")
 	contains(t, used("list_datasets", map[string]any{}), a.dataset.ULID)
 	contains(t, used("list_widgets", map[string]any{}), a.widget)
 	contains(t, used("search", map[string]any{"q": "Sales"}), a.dataset.ULID)

@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
 
 	"go.laravel.com/db"
 
@@ -132,14 +133,8 @@ func (w *worker) draw(ctx context.Context, source models.StudySource, filters ma
 	if err != nil {
 		return nil, err
 	}
-	trust := []models.Verification{}
-	if card.Dataset != nil {
-		trust = append(trust, card.Dataset.Verification)
-	}
-	if request.Dashboard != nil {
-		trust = append(trust, request.Dashboard.Verification)
-	}
-	if err := content.MustBeTrusted(ctx, trust...); err != nil {
+	source.Verified = card.Stands() || request.Dashboard != nil && request.Dashboard.Stands()
+	if err := content.MustBeTrusted(ctx, source.Verified); err != nil {
 		return nil, err
 	}
 	scope, err := scopeOf(ctx, card)
@@ -156,9 +151,8 @@ func (w *worker) draw(ctx context.Context, source models.StudySource, filters ma
 	if err != nil {
 		return nil, err
 	}
-	source.Verified = verified(card, request.Dashboard)
 	if source.Name = card.Name; source.Widget == "" {
-		source.Name = card.Dataset.Name
+		source.Name = strings.Join(card.Names(), ", ")
 	}
 	answer := drawing.Answer()
 	if drawing.Meta.Table != nil && drawing.Meta.Table.More {

@@ -88,7 +88,8 @@ func (o *Organization) ConnectPrograms(chosen Programs) error {
 	return o.set("programs", chosen)
 }
 
-// ConnectsPrograms needs the organization loaded.
+// ConnectsPrograms needs the organization loaded. The people of a customer never connect one: a
+// program would read for them outside of the pages that they have.
 func (m *Membership) ConnectsPrograms() bool {
-	return m.Role.Includes(Admin) || m.Organization.Programs().Everyone
+	return !m.External && (m.Role.Includes(Admin) || m.Organization.Programs().Everyone)
 }

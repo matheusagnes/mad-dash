@@ -115,6 +115,25 @@ column, to filter, sort or add to them. `columns`: `{name, label?, type, express
 first question. `calculations` go in the last step. The sum and the average of an average, of a
 distinct count or of a ratio are refused. In a pivot, `pivot.from` is the question before the table.
 
+### Joins and saved questions
+
+`query.joins`, also of a step or of a pivot, puts another source of the same connection next to the
+question:
+
+```json
+{"query": {"joins": [{"name": "customers", "type": "left", "source": {"model": "01JA…"},
+   "on": [{"left": "customer_id", "op": "=", "right": "id"}]}],
+  "dimensions": ["customers__city"], "metrics": ["revenue"]},
+ "display": {"type": "bar"}}
+```
+
+`source` has one of `model`, `widget` (a saved question) or `table`. `type`: `left`, `inner`,
+`right`, `full`. Each side of `on` is an expression, `op` one of `=`, `!=`, `<`, `<=`, `>`, `>=`.
+The fields are `<name>__<field>`, and the metrics of the source are not there: write them in
+`measures`. A row that is repeated by the join still counts once. `query.source`, as
+`{"widget": "01JB…"}`, asks a saved question in place of the model: send the `dataSourceUlid`, and no
+model.
+
 ## Periods
 
 Wherever a date goes, a period goes too. It is stored as it is written, and becomes dates
@@ -175,7 +194,7 @@ country. With SQL that is `splitCol`, the column whose values are the series.
 | scatter | `{xCol, yCol, sizeCol?, labelCol?, colorCol?}` |
 | heatmap | `{xCol, yCol, valueCol}` |
 | calendar | `{xCol, valueCol}`, where xCol is a day |
-| map_br | `{labelCol, valueCol}`, where labelCol is a state of Brazil: SP, São Paulo or 35 |
+| map_br | `{labelCol, valueCol}`, where labelCol is a state of Brazil: SP, São Paulo or 35. With `style.region: "SP"` it is a municipality of that state: Campinas, Campinas - SP or 3509502 |
 | treemap, sunburst | `{levels: [col, …], valueCol}`, from the largest group to the smallest |
 | sankey | `{labelCol, toCol, valueCol}`: from, to and how much |
 | boxplot | `{labelCol, valueCol}`. Each row is one number: group by something else too, such as the order |
@@ -212,6 +231,8 @@ is for one column each.
 - In a widget of a model without `steps`, `{set: ulid, label}` is a goal of the organization, from `list_goals`:
   each year, month or day of the query gets its own number. It is for the metric that the goal is
   of, and is left out when the query is not by one of those periods.
+- `{card: ulid, label}` is the number of another widget, a kpis or a gauge, as each reader sees it there.
+  Visitors only get it when that widget is on the same published dashboard. At most 5 for each widget.
 - A **gauge** of one metric and no dimensions takes `goal` beside `query`: `{set, unit: year|month|day}`
   for the period of today, or `{field, from, to, target, kind?: reach|limit|minimum}` for fixed
   dates. It says how much was expected by now, and where the pace leads.
@@ -220,6 +241,7 @@ is for one column each.
 - **bars, area**: `percent: true` makes 100% of each category.
 - **waterfall**: `order: [label, …]`, `totalLabel`, `invert` (going up is bad). `order` works in every
   chart with labels.
+- **map_br**: `region`, the abbreviation of a state, shows its municipalities in place of the states.
 - **heatmap, calendar, map_br**: `scale: intensity|good_bad`, `middle`, `min`, `max`, `invert`.
 - `legend: auto|bottom|right|off` and `showValues`.
 

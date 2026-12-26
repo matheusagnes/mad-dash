@@ -44,8 +44,12 @@ type Card struct {
 	Name    string
 	Spec    *widget.Spec
 	Dataset *models.Dataset // nil when a SELECT does not read a model
-	Model   *sqlgen.Model   // of the dataset
+	Model   *sqlgen.Model   // of the dataset, or the answer that it reads in its place
 	Source  *models.DataSource
+	stored  *sqlgen.Model // of the dataset, whatever the question reads
+	feeds   *feeds        // nil when it only reads its model
+
+	document *Document // nil for a widget by itself
 }
 
 // Live is a widget as it is now.
@@ -55,7 +59,7 @@ func Live(ctx context.Context, w *models.Widget) (*Card, error) {
 		return nil, err
 	}
 
-	return card, card.open(w.Spec)
+	return card, card.open(w.Spec, kept(ctx, card.Source))
 }
 
 // read finds what the widget reads. What was deleted stays nil.
@@ -84,35 +88,71 @@ func read(ctx context.Context, w *models.Widget) (*Card, error) {
 
 // Try is a widget that nobody saved yet.
 func Try(ctx context.Context, kind string, written any, dataset *models.Dataset, source *models.DataSource) (*Card, error) {
-	card := &Card{Widget: &models.Widget{}, Kind: widget.Kind(kind), Dataset: dataset, Source: source}
+	return compose(ctx, &models.Widget{}, kind, written, dataset, source)
+}
+
+// compose is a card with a spec that somebody sent, after checking that it can be asked to the
+// database.
+func compose(ctx context.Context, w *models.Widget, kind string, written any, dataset *models.Dataset, source *models.DataSource) (*Card, error) {
+	card := &Card{Widget: w, Kind: widget.Kind(kind), Name: w.Name, Dataset: dataset, Source: source}
 	var err error
 	if dataset != nil {
-		if card.Model, err = openFor(ctx, dataset, source); err != nil {
+		if card.stored, err = openFor(ctx, dataset, source); err != nil {
+			return nil, err
+		}
+		card.Model = card.stored
+	}
+	if card.Spec, err = widget.ParseWith(card.Kind, written, card.Model); err != nil {
+		return nil, err
+	}
+	if card.Spec.AsksQuestion() {
+		card.Dataset, card.stored, card.Model = nil, nil, nil
+	}
+	if len(card.Spec.Sources()) > 0 {
+		may, err := permissions.Of(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if err := card.feed(ctx, may); err != nil {
 			return nil, err
 		}
 	}
-	card.Spec, err = widget.ParseFor(card.Kind, written, card.Model, source.Engine)
 
-	return card, err
+	return card, card.Spec.Check(card.Model, source.Engine)
 }
 
 // open reads what is stored, and tells what is missing to draw it.
-func (c *Card) open(spec string) error {
+func (c *Card) open(spec string, find finder) error {
+	var unreadable error
+	c.Spec, unreadable = specOf(string(c.Kind), spec)
 	switch {
-	case c.Dataset == nil && c.Kind != widget.SQL:
+	case c.lacksModel():
 		return failure.New(failure.InvalidWidget, "The widget's dataset no longer exists.", failure.Details("reason", "dataset_missing"))
 	case c.Source == nil:
 		return api.Fail(http.StatusUnprocessableEntity, api.DatasourceInvalid, "The widget's data source no longer exists.")
 	}
 	var err error
 	if c.Dataset != nil {
-		if c.Model, err = semantic.Open(c.Dataset); err != nil {
+		if c.stored, err = semantic.Open(c.Dataset); err != nil {
 			return err
 		}
+		c.Model = c.stored
 	}
-	c.Spec, err = specOf(string(c.Kind), spec)
+	if unreadable != nil {
+		return unreadable
+	}
+	if err := c.fed(find); err != nil || c.feeds == nil {
+		return err
+	}
+	// Only its fields matter until somebody asks, and no day changes them.
+	c.Model, err = c.view(time.Unix(0, 0), func(m *sqlgen.Model) *sqlgen.Model { return m })
 
 	return err
+}
+
+// lacksModel tells whether the model that the card asks was deleted.
+func (c *Card) lacksModel() bool {
+	return c.Dataset == nil && c.Kind != widget.SQL && (c.Spec == nil || !c.Spec.AsksQuestion())
 }
 
 // DatasetID is nil when it reads none that is stored.
@@ -139,6 +179,8 @@ type Request struct {
 	Table *Reading
 	// Points asks what a click on the numbers opens.
 	Points bool
+	// borrowed is for a card whose number another one shows as its goal.
+	borrowed bool
 }
 
 // Read takes what somebody sent: the values of the parameters and of the filters, and how
@@ -222,13 +264,18 @@ type Joins struct {
 // Find finds the widget where the member sees it. On a dashboard they may see, a widget
 // they may not is refused and not missing: its place on the page is there for all to see.
 func Find(ctx context.Context, may *permissions.Permissions, request *Request, ulid, board string, draft bool) (*Card, error) {
-	if board == "" {
+	if board == "" { // nobody of a customer finds one, without the filters that a dashboard holds it to
 		w, err := content.Find[models.Widget](ctx, may, ulid)
 		if err != nil {
 			return nil, err
 		}
 
-		return Live(ctx, w)
+		card, err := Live(ctx, w)
+		if err == nil && !card.Sees(may) {
+			return nil, ErrFeed
+		}
+
+		return card, err
 	}
 
 	shown, err := content.Find[models.Dashboard](ctx, may, board)
@@ -239,7 +286,7 @@ func Find(ctx context.Context, may *permissions.Permissions, request *Request, u
 	if err != nil {
 		return nil, err
 	}
-	request.Dashboard, request.Board = shown, document.Board
+	request.Dashboard, request.Board, request.Access = shown, document.Board, AccessOf(may, document)
 	card, err := document.Card(ctx, ulid)
 	if card != nil {
 		if !card.Seen(may) {
@@ -248,6 +295,20 @@ func Find(ctx context.Context, may *permissions.Permissions, request *Request, u
 	}
 
 	return card, err
+}
+
+// AccessOf is what a member may change of a dashboard. The people of a customer have what a
+// visitor of its link has: the filters that it shows.
+func AccessOf(may *permissions.Permissions, document *Document) dashboard.Access {
+	if !may.External() {
+		return dashboard.Access{Studio: true}
+	}
+	access := dashboard.Access{}
+	for i := range document.Filters {
+		access.Allowed = append(access.Allowed, document.Filters[i].Key)
+	}
+
+	return access
 }
 
 // drawer holds what the three kinds of widget have in common.
@@ -359,7 +420,11 @@ func (c *Card) drawer(ctx context.Context, request *Request) (*drawer, error) {
 			return nil, noPoint()
 		}
 
-		return d, d.period(ctx)
+		if err := d.period(ctx); err != nil {
+			return nil, err
+		}
+
+		return d, d.borrow(ctx)
 	}
 	if err = d.veil(ctx); err != nil {
 		return nil, err
@@ -377,7 +442,11 @@ func (c *Card) drawer(ctx context.Context, request *Request) (*drawer, error) {
 		return nil, err
 	}
 
-	return d, d.follow(ctx)
+	if err := d.follow(ctx); err != nil {
+		return nil, err
+	}
+
+	return d, d.borrow(ctx)
 }
 
 // veil leaves in the model of the card what the person may know of. Whoever is still writing
@@ -387,17 +456,17 @@ func (d *drawer) veil(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	known := (*sqlgen.Model).Under
 	d.everyRow = rows == sqlgen.EveryRow
-	card := *d.Card
 	d.unveiled = d.Model
 	if d.Widget.ID == 0 {
-		card.Model = d.Model.For(rows)
-	} else {
-		card.Model = d.Model.Under(rows)
+		known = (*sqlgen.Model).For
 	}
+	card := *d.Card
+	card.Model, err = d.view(d.today, func(m *sqlgen.Model) *sqlgen.Model { return known(m, rows) })
 	d.Card = &card
 
-	return nil
+	return err
 }
 
 // hidden is the one of the card, whose model has already lost what it is about.
@@ -604,6 +673,9 @@ func (d *drawer) model(ctx context.Context) (*Drawing, error) {
 
 	d.fit(len(answer.Rows))
 	data := modeled(answer.query, answer.Rows, question)
+	if err := d.fromZero(ctx, question, &data); err != nil {
+		return nil, err
+	}
 	totals, err := d.totals(ctx, question, data.Columns, answer)
 	if err != nil {
 		return nil, err

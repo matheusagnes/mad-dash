@@ -30,14 +30,16 @@ type Spec struct {
 	Calculations []sqlgen.Calculation `json:"calculations,omitzero"`
 	// From is a question whose answer the table is made from, and not the rows of the model.
 	From *sqlgen.Question `json:"from,omitzero"`
-	// Written and Measures are as in a question.
+	// These are as in a question.
+	Source   *sqlgen.Source `json:"source,omitzero"`
+	Joins    []sqlgen.Join  `json:"joins,omitzero"`
 	Written  []model.Field  `json:"columns,omitzero"`
 	Measures []model.Metric `json:"measures,omitzero"`
 }
 
 // Before are the steps that end where the table begins.
 func (s *Spec) Before() sqlgen.Question {
-	own := sqlgen.Question{Columns: s.Written, Measures: s.Measures}
+	own := sqlgen.Question{Source: s.Source, Joins: s.Joins, Columns: s.Written, Measures: s.Measures}
 	if s.From == nil {
 		return own
 	}
@@ -50,7 +52,7 @@ func (s *Spec) Before() sqlgen.Question {
 // Over is the table for the model that Before ends in.
 func (s *Spec) Over() Spec {
 	table := *s
-	table.From, table.Written, table.Measures = nil, nil, nil
+	table.From, table.Source, table.Joins, table.Written, table.Measures = nil, nil, nil, nil, nil
 
 	return table
 }
@@ -143,13 +145,21 @@ func Parse(value any) (Spec, error) {
 	if spec.Filters, err = sqlgen.ParseFilters(filters); err != nil {
 		return Spec{}, err
 	}
-	if spec.Written, spec.Measures, err = sqlgen.ParseWritten(object); err != nil {
+	written, err := sqlgen.ParseWritten(object)
+	if err != nil {
+		return Spec{}, err
+	}
+	spec.Joins, spec.Written, spec.Measures = written.Joins, written.Columns, written.Measures
+	if spec.Source, err = sqlgen.ParseSourceOf(object); err != nil {
 		return Spec{}, err
 	}
 	if from, _ := object.Get("from"); from != nil {
 		question, err := sqlgen.ParseQuestion(from)
 		if err != nil {
 			return Spec{}, err
+		}
+		if spec.Source != nil {
+			return Spec{}, refuse("source", "spec.pivot.source goes in spec.pivot.from when there is one.")
 		}
 		spec.From = &question
 	}
