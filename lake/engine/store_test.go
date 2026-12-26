@@ -148,6 +148,10 @@ func remainsInStore(t *testing.T, lake Lake, text string) []string {
 			continue
 		}
 		var rows int
+		// What erasing writes again is as closed as the rest.
+		if err := db.QueryRow("SELECT count(*) FROM read_parquet(" + quoted(file) + ")").Scan(&rows); err == nil {
+			t.Errorf("whoever has the bucket reads %s", file)
+		}
 		if err := db.QueryRow("SELECT count(*) FROM read_parquet("+quoted(file)+", encryption_config = {footer_key_value: from_base64("+quoted(key)+")}) AS r WHERE contains(lower(r::VARCHAR), lower($1))", text).Scan(&rows); err != nil {
 			t.Fatal(err)
 		}
