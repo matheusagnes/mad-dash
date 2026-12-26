@@ -93,6 +93,9 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
   workspace. Review the diff before applying; repeat imports update the installation
   without duplicating content, and local edits produce conflicts. Imports use ordinary
   writers and leave dashboards as drafts. [Reference →](docs/solution-packages.md)
+- **Customers** — keep each client, branch or project apart: its connections and dashboards,
+  the team that works for it, its own people, its logo and color. Whoever is of one never
+  hears of another. [Reference →](docs/customers.md)
 - **Customer portal integration** — inspect published parameter coverage, compare
   two real customer sessions, adjust appearance and download a complete Node + React
   starter with the SDK. [Reference →](docs/integration-center.md)

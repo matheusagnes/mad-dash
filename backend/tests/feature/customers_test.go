@@ -275,6 +275,21 @@ func TestNobodyHearsOfAnotherCustomer(t *testing.T) {
 	}
 }
 
+// TestWhoseItIsIsToldToTheTeamOnly: Carl was given one collection of Zulu, and hears of no customer.
+func TestWhoseItIsIsToldToTheTeamOnly(t *testing.T) {
+	a := openClientele(t, nil)
+	a.owner.PutJSON("/api/v1/collections/"+a.zulu.collection+"/access", map[string]any{"restricted": true, "userIds": []string{a.carl.User.ULID}}).AssertOK()
+	for _, address := range []string{"/api/v1/collections", a.zulu.board, dashboards, "/api/v1/datasources"} {
+		carl := a.as(a.carl).Get(address).AssertOK().Body
+		a.silentAbout(address+" of Carl", carl, a.zulu.ulid, `"zulu"`, a.kilo.ulid)
+		if address != dashboards && address != a.zulu.board {
+			contains(t, a.as(a.bob).Get(address).AssertOK().Body, `"customer":{"ulid":"`+a.zulu.ulid+`","name":"ZULU"}`)
+			a.silentAbout(address+" of Bob", a.as(a.bob).Get(address).Body, a.kilo.ulid)
+		}
+	}
+	contains(t, a.as(a.carl).Get("/api/v1/collections").Body, a.zulu.collection)
+}
+
 // TestWhatIsNotThereAndWhatIsOfAnotherAreTheSame: the answer to a real ULID of another customer
 // and to an invented one have the same words.
 func TestWhatIsNotThereAndWhatIsOfAnotherAreTheSame(t *testing.T) {
