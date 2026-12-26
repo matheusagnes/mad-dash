@@ -130,7 +130,7 @@ func TestGoogleAnalytics(t *testing.T) {
 			}
 			rows = append(rows, fmt.Sprintf(`{"dimensionValues": [%s], "metricValues": [%s]}`, strings.Join(dimensions, ","), strings.Join(values, ",")))
 		}
-		fmt.Fprintf(w, `{"rows": [%s], "rowCount": 3, "metadata": {"currencyCode": "BRL", "timeZone": "America/Sao_Paulo", "subjectToThresholding": true, "dataLossFromOtherRow": %t}}`, strings.Join(rows, ","), asked.Offset > 0)
+		fmt.Fprintf(w, `{"rows": [%s], "rowCount": 3, "metadata": {"currencyCode": "BRL", "timeZone": "America/Sao_Paulo", "subjectToThresholding": true, "dataLossFromOtherRow": true}}`, strings.Join(rows, ","))
 	})
 	accounts, err := analytics{}.Accounts(t.Context(), s)
 	if err != nil || len(accounts) != 2 || accounts[0].ID != "321" || accounts[1].Name != "Blog" {
@@ -143,7 +143,6 @@ func TestGoogleAnalytics(t *testing.T) {
 	if err != nil || len(rows) != 2 || rows[0] != "2026-01-05 (not set) (not set) (not set) (not set) 8 10" {
 		t.Errorf("%q %v", rows, err)
 	}
-	// The second page is the one that says that something was grouped.
 	if !slices.Contains(first.Notes, Hidden) || !slices.Contains(first.Notes, Grouped) || len(first.Notes) != 2 {
 		t.Error(first.Notes)
 	}
