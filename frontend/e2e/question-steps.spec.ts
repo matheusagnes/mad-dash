@@ -57,7 +57,10 @@ test('a summary is summarized again, with a column of the question, and saved ov
   await page.keyboard.press('Escape');
   await expect(first).toHaveCount(0);
 
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  // The answer is pale while the next one comes, and that is not how anybody reads it.
+  await expect(async () => {
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  }).toPass({ timeout: 15_000 });
   await page.screenshot({ path: testInfo.outputPath('steps-desktop.png'), fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
