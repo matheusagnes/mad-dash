@@ -108,16 +108,8 @@ type Preview struct {
 }
 
 func (p *Prober) Preview(ctx context.Context) (*Preview, error) {
-	known, err := p.Table.Columns()
-	if err != nil {
-		return nil, err
-	}
-	columns := make([]string, len(known))
-	for i := range known {
-		columns[i] = known[i].Name
-	}
 	answer, err := p.Databases.Read(ctx, p.Source, sources.Origin{Name: "preview"}, sources.Keep{}, p.readable(func(rows *sqlgen.RowScope) (*sqlgen.Query, error) {
-		return sqlgen.Preview(rows, p.Table.TableTitle, p.Source.Engine, columns, p.Limits.Rows)
+		return sqlgen.Preview(rows, p.Table.TableTitle, p.Source.Engine, p.Limits.Rows)
 	}))
 	if err != nil {
 		return nil, err

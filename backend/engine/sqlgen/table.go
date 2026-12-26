@@ -11,22 +11,16 @@ import (
 const sampleAlias = "md_scope_sample"
 
 // Preview reads the first rows of a table that a person may see. The table is written as
-// name or schema.name. Columns are the ones it has, which only matter to who has some
-// hidden: the others get whatever is there.
-func Preview(rows *RowScope, table, engine string, columns []string, limit int) (*Query, error) {
+// name or schema.name.
+func Preview(rows *RowScope, table, engine string, limit int) (*Query, error) {
 	d, visible, err := visibleRows(rows, table, engine)
 	if err != nil {
 		return nil, err
 	}
 	schema, name := split(table)
-	if rows.hidesAny(schema, name) {
-		for _, column := range columns {
-			if model.IsIdentifier(column) && !rows.Hides(schema, name, column) {
-				visible.columns = append(visible.columns, raw(d.quote(column)))
-			}
-		}
-		if visible.columns == nil {
-			return nil, errHidden()
+	if !rows.every {
+		for _, column := range rows.tables[[2]string{schema, name}].Columns {
+			visible.columns = append(visible.columns, raw(d.quote(column)))
 		}
 	}
 	limit = max(1, limit)

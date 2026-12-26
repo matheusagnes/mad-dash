@@ -25,8 +25,10 @@ type TableRows struct {
 	All          bool
 	Column       string
 	Values       []any // string, int64, float64 or bool
-	// Hidden are the columns that the person may not know of, whatever rows they read.
-	Hidden []string
+	// Columns are the ones that the person may know of, or nil for all of them. It is not the
+	// list of the hidden ones: some databases read a name that is no column, like row_to_json,
+	// as a function over all of them.
+	Columns []string
 }
 
 // RowScope is what a person may read of each table. A table that is not in it cannot be
@@ -58,12 +60,14 @@ func NewRowScope(tables []TableRows) (*RowScope, error) {
 		if table.All && (table.Column != "" || table.Values != nil) {
 			return nil, fmt.Errorf("sqlgen: a row scope both opens and restricts table %q", table.Name)
 		}
-		for _, column := range table.Hidden {
+		if table.Columns != nil && len(table.Columns) == 0 {
+			return nil, fmt.Errorf("sqlgen: a row scope shows no column of table %q", table.Name)
+		}
+		for _, column := range table.Columns {
 			if !model.IsIdentifier(column) {
-				return nil, fmt.Errorf("sqlgen: a row scope cannot hide the column %q", column)
+				return nil, fmt.Errorf("sqlgen: a row scope cannot show the column %q", column)
 			}
 		}
-		table.Hidden = slices.Compact(slices.Sorted(slices.Values(table.Hidden)))
 		if !table.All {
 			if !model.IsIdentifier(table.Column) {
 				return nil, fmt.Errorf("sqlgen: a row scope cannot restrict by the column %q", table.Column)
@@ -87,7 +91,7 @@ func (s *RowScope) Key() (string, error) {
 	tables := []any{}
 	for _, name := range slices.SortedFunc(maps.Keys(s.tables), func(a, b [2]string) int { return slices.Compare(a[:], b[:]) }) {
 		table := s.tables[name]
-		tables = append(tables, []any{table.Schema, table.Name, table.All, table.Column, append([]any{}, table.Values...), append([]string{}, table.Hidden...)})
+		tables = append(tables, []any{table.Schema, table.Name, table.All, table.Column, append([]any{}, table.Values...), table.Columns})
 	}
 	key, err := ordered.Canonical(tables)
 
@@ -148,11 +152,9 @@ func (s *RowScope) Hides(schema, name, column string) bool {
 // hidesOf is only about the columns of the tables that the person reads: a table that they
 // cannot has an error of its own.
 func (s *RowScope) hidesOf(schema, name, column string) bool {
-	return !s.every && slices.Contains(s.tables[[2]string{schema, name}].Hidden, column)
-}
+	columns := s.tables[[2]string{schema, name}].Columns
 
-func (s *RowScope) hidesAny(schema, name string) bool {
-	return !s.every && len(s.tables[[2]string{schema, name}].Hidden) > 0
+	return !s.every && columns != nil && !slices.Contains(columns, column)
 }
 
 // Visible tells whether the person may read anything of a table.

@@ -1,6 +1,7 @@
 package sqlgen
 
 import (
+	"cmp"
 	"slices"
 
 	"app/engine/expr"
@@ -47,6 +48,33 @@ func (m *Model) Hidden(rows *RowScope) []string {
 	}
 
 	return hidden
+}
+
+// Conceals tells whether anything in the definition is not for a person, even what is only
+// used to put the tables together. They cannot be shown the whole of it, nor change it.
+func (m *Model) Conceals(rows *RowScope) bool {
+	if rows.every {
+		return false
+	}
+	hides := func(alias, column string) bool {
+		table := m.tables[cmp.Or(alias, baseAlias)]
+
+		return table == nil || rows.Hides(table.Schema, table.Name, column)
+	}
+	for _, table := range m.definition.Tables {
+		if !rows.Visible(table.Schema, table.Name) || slices.ContainsFunc(table.Key, func(column string) bool { return hides(table.Alias, column) }) {
+			return true
+		}
+	}
+	for _, join := range m.definition.Joins {
+		for _, pair := range join.On {
+			if hides(join.Left, pair.Left) || hides(join.Right, pair.Right) {
+				return true
+			}
+		}
+	}
+
+	return len(m.Hidden(rows)) > 0
 }
 
 func (m *Model) hides(rows *RowScope, name string, uses func(string) bool) bool {

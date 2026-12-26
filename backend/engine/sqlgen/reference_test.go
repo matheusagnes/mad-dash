@@ -54,7 +54,7 @@ func TestEveryRecordedTableQuery(t *testing.T) {
 		compareQuery(t, c.Engine, c, query, err, nil)
 	}
 	reference.Each(t, "ScopedTableCompiler.preview", func(t *testing.T, c reference.Case) {
-		query, err := Preview(recordedScope(t, c.In["scope"]), in[string](t, c, "table"), c.Engine, nil, in[int](t, c, "limit"))
+		query, err := Preview(recordedScope(t, c.In["scope"]), in[string](t, c, "table"), c.Engine, in[int](t, c, "limit"))
 		compare(t, c, query, err)
 	})
 	reference.Each(t, "ScopedTableCompiler.profile", func(t *testing.T, c reference.Case) {

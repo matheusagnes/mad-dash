@@ -13,7 +13,7 @@ import (
 func without(t *testing.T) *RowScope {
 	t.Helper()
 	scope, err := NewRowScope([]TableRows{
-		{Name: "orders", All: true, Hidden: []string{"total"}},
+		{Name: "orders", All: true, Columns: []string{"id", "customer_id", "rate", "status", "paid", "day", "sold_at"}},
 		{Name: "customers", All: true}, {Name: "items", All: true}, {Name: "payments", All: true},
 	})
 	if err != nil {
@@ -95,17 +95,12 @@ func TestAModelWithoutWhatIsHidden(t *testing.T) {
 
 func TestATableIsReadWithoutItsHiddenColumns(t *testing.T) {
 	scope := without(t)
-	query, err := Preview(scope, "orders", MySQL, []string{"id", "total", "status"}, 5)
+	query, err := Preview(scope, "orders", MySQL, 5)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := "select `id`, `status` from `orders` limit 6"; query.SQL != want {
+	if want := "select `id`, `customer_id`, `rate`, `status`, `paid`, `day`, `sold_at` from `orders` limit 6"; query.SQL != want {
 		t.Errorf("got %s", query.SQL)
-	}
-	for name, columns := range map[string][]string{"nobody said which": nil, "only the hidden one": {"total"}} {
-		if _, err := Preview(scope, "orders", MySQL, columns, 5); err == nil {
-			t.Errorf("%s: it was read", name)
-		}
 	}
 	if _, err := Profile(scope, "orders", MySQL, []ProfileColumn{{"id", model.Number}, {"total", model.Number}}, 5); err == nil {
 		t.Error("the hidden column was profiled")
@@ -122,7 +117,7 @@ func TestScopesThatHideOtherColumnsAreDifferent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	some, err := NewRowScope([]TableRows{{Name: "orders", All: true, Hidden: []string{"total"}}})
+	some, err := NewRowScope([]TableRows{{Name: "orders", All: true, Columns: []string{"id"}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -130,5 +125,42 @@ func TestScopesThatHideOtherColumnsAreDifferent(t *testing.T) {
 	b, _ := some.Key()
 	if a == b {
 		t.Error("they have the same key")
+	}
+}
+
+func TestAFunctionOverTheRowIsNoColumn(t *testing.T) {
+	// PostgreSQL reads "o"."row_to_json" as row_to_json(o), with every column in it.
+	m := Shop(t, func(d *model.Definition) {
+		d.Fields = append(d.Fields, model.Field{Name: "all", Label: "all", Type: model.String, Table: "o", Column: "row_to_json"})
+	})
+	if _, err := Build(m, Question{Dimensions: []Dimension{{Field: "all"}}}, PostgreSQL, Options{Rows: without(t), MaxRows: 10}); err == nil {
+		t.Error("it was read")
+	}
+}
+
+func TestWhatADefinitionConceals(t *testing.T) {
+	plain := func(change func(*model.Definition)) *Model {
+		return Shop(t, func(d *model.Definition) {
+			d.Fields = slices.DeleteFunc(d.Fields, func(f model.Field) bool { return f.Name == "total" || f.Name == "size" })
+			d.Metrics = slices.DeleteFunc(d.Metrics, func(m model.Metric) bool { return m.Field == "total" })
+			change(d)
+		})
+	}
+	if plain(func(*model.Definition) {}).Conceals(without(t)) {
+		t.Error("nothing in it is hidden")
+	}
+	// Whoever could write these would learn the values one by one.
+	for name, m := range map[string]*Model{
+		"a field": Shop(t),
+		"a join":  plain(func(d *model.Definition) { d.Joins[1].On[0].Left = "total" }),
+		"a key":   plain(func(d *model.Definition) { d.Tables[0].Key = []string{"total"} }),
+		"a table": plain(func(d *model.Definition) { d.Tables[3].Name = "salaries" }),
+	} {
+		if !m.Conceals(without(t)) {
+			t.Errorf("%s: not noticed", name)
+		}
+		if m.Conceals(EveryRow) {
+			t.Errorf("%s: concealed from who sees everything", name)
+		}
 	}
 }

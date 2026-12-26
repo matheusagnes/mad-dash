@@ -211,10 +211,10 @@ func TestMistakesOfTheServer(t *testing.T) {
 		"no now": second(Build(Shop(t), Question{Metrics: []string{"orders"}, Filters: []model.Filter{
 			{Field: "day", Op: "=", Value: "today"}}}, MySQL, Options{Rows: EveryRow})),
 		"scope":    second(Build(overSQL, total, MySQL, Options{Rows: scope})),
-		"unlisted": second(Preview(scope, "orders", MySQL, nil, 5)),
+		"unlisted": second(Preview(scope, "orders", MySQL, 5)),
 		"profile":  second(Profile(scope, "orders", MySQL, nil, 5)),
 		"labels":   second(Labels(scope, "orders", MySQL, "id", "name", nil)),
-		"preview":  second(Preview(scope, "orders", "oracle", nil, 5)),
+		"preview":  second(Preview(scope, "orders", "oracle", 5)),
 	} {
 		if err == nil {
 			t.Errorf("%s: it was accepted", name)
@@ -238,7 +238,7 @@ func TestMistakesOfTheServer(t *testing.T) {
 func TestAForgottenRowScopeIsAMistakeOfTheServer(t *testing.T) {
 	for name, err := range map[string]error{
 		"build":   second(Build(Shop(t), Question{Metrics: []string{"orders"}}, MySQL, Options{MaxRows: 10})),
-		"preview": second(Preview(nil, "orders", MySQL, nil, 5)),
+		"preview": second(Preview(nil, "orders", MySQL, 5)),
 		"profile": second(Profile(nil, "orders", MySQL, nil, 5)),
 		"labels":  second(Labels(nil, "orders", MySQL, "id", "name", nil)),
 	} {
@@ -246,7 +246,7 @@ func TestAForgottenRowScopeIsAMistakeOfTheServer(t *testing.T) {
 			t.Errorf("%s: got %v", name, err)
 		}
 	}
-	if query, err := Preview(EveryRow, "shop.orders", MySQL, nil, 5); err != nil || query.SQL != "select * from `shop`.`orders` limit 6" {
+	if query, err := Preview(EveryRow, "shop.orders", MySQL, 5); err != nil || query.SQL != "select * from `shop`.`orders` limit 6" {
 		t.Errorf("got %v, %v", query, err)
 	}
 }
@@ -258,7 +258,7 @@ func TestRowScopes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	query, err := Preview(scope, "orders", SQLite, nil, 5)
+	query, err := Preview(scope, "orders", SQLite, 5)
 	if err != nil {
 		t.Fatal(err)
 	}
