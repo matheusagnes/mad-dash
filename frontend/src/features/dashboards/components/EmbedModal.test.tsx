@@ -90,7 +90,8 @@ describe('EmbedModal', () => {
     // real dashboard ulid + the minted embed token…
     expect(snippet).toContain(DASH_ULID);
     expect(snippet).toContain('emb-tok-123');
-    expect(snippet).toContain('embed.html');
+    expect(snippet).toContain('/embed.js');
+    expect(snippet).toContain('<mad-dash');
     // …and NEVER the session PAT.
     expect(snippet).not.toContain(PAT);
   });

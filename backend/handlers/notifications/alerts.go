@@ -240,7 +240,10 @@ func changeRule(data input.Data, row *models.WidgetAlert) error {
 			return err
 		}
 	}
-	if row.Aggregation == string(insight.AgeHours) && row.Threshold < 0 {
+	if row.Aggregation == string(insight.Rows) {
+		row.MetricPath = string(insight.Rows)
+	}
+	if (row.Aggregation == string(insight.AgeHours) || row.Aggregation == string(insight.Rows)) && row.Threshold < 0 {
 		failures := &ordered.Map{}
 		failures.Set("threshold", []any{"min:0"})
 

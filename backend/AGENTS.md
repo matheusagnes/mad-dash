@@ -51,7 +51,9 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
 - `explainer/`: the assistant of visitors, who only read the dashboard that they see.
 - `aikeys/`: the keys of the language models, of people and organizations, and what the
   ones of an organization are spent on.
-- `exports/`: the files with all the rows of a table, made in the queue for one person.
+- `exports/`: the files with all the rows of a table, or with a whole dashboard, made in the
+  queue for one person or one public link. `prints/`: a dashboard on pages, as its reader
+  sees it.
 - `usage/`: counts what people look at.
 - `logs/`: hides secrets and addresses in every line of the log.
 - `timelines/`: the events that explain a chart, and who may see them.
@@ -78,6 +80,8 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
 - `deliveries/`: alerts and subscriptions: who is due, with whose access each one is drawn,
   and that nothing is sent twice. `notify/`: what a message says in each channel.
 - `mails/`, `resources/views/mails/`: the emails. `smtp/` delivers them.
+- `appearance/`: how what an organization shows looks: its brand, themes, logos and the pictures
+  of the cards. `engine/look` makes all the colors from a few, and `engine/media` cleans files.
 - `input/`, `api/`: what comes in and what goes out, in the shapes that the studio and the customers read.
 - `solutions/`: dashboards in a file, with everything they need, for another organization.
 - `database/seeders/`: the content to develop and test with, as solution packages.

@@ -1152,9 +1152,8 @@
     "executionReview": "Envíos pendientes de revisión de acceso. Edita, revisa los destinatarios y guarda para reanudar con tu acceso.",
     "subscriptions": {
       "button": "Suscripciones",
-      "title": "Suscripciones por correo electrónico",
-      "description": "Envía este dashboard por correo electrónico en una programación.",
-      "tableOnlyNotice": "Los correos llevan un resumen en tabla — los gráficos no se envían como imagen.",
+      "title": "Suscripciones",
+      "description": "Envíe este dashboard por correo, Slack o webhook con una programación.",
       "empty": "Aún no hay suscripciones.",
       "new": "Nueva suscripción",
       "editTitle": "Editar suscripción",
@@ -1167,7 +1166,27 @@
       "edit": "Editar suscripción {{schedule}}",
       "delete": "Eliminar suscripción {{schedule}}",
       "enabledLabel": "Activa",
-      "paused": "Programación pausada"
+      "paused": "Programación pausada",
+      "sending": "Envío solicitado. El resultado aparece aquí en un momento.",
+      "sendNow": "Enviar ahora",
+      "sendNowNamed": "Enviar ahora la suscripción {{schedule}}",
+      "charts": "Mostrar los gráficos en el mensaje",
+      "chartsHint": "En el correo y en Slack. Lo que no es gráfico va como tabla. Para Slack, cada imagen queda 7 días en una dirección secreta de este servidor.",
+      "onlyWithRows": "No enviar cuando esté vacío",
+      "onlyWithRowsHint": "Si ninguna tarjeta tiene filas, no se envía nada y el motivo queda registrado aquí.",
+      "subject": "Asunto del correo",
+      "subjectDefault": "Nombre del dashboard",
+      "replyTo": "Responder a",
+      "replyToDefault": "Dirección de envío",
+      "filters": {
+        "title": "Filtros de esta suscripción",
+        "hint": "Marque un filtro para darle un valor solo aquí. Un período como “últimos 30 días” se cuenta desde el día de cada envío.",
+        "count_one": "{{count}} filtro propio",
+        "count_other": "{{count}} filtros propios",
+        "lost": "El dashboard ya no tiene el filtro “{{key}}”. No se envía nada hasta que quite este valor.",
+        "remove": "Quitar",
+        "failed": "No se pudieron cargar los filtros del dashboard."
+      }
     },
     "alerts": {
       "button": "Alertas",
@@ -1227,7 +1246,10 @@
       "ageFuture": "La fecha más reciente está en el futuro. Revisa la columna elegida y su zona horaria antes de probar de nuevo.",
       "resultTruncated": "El resultado se truncó y este número podría ser incorrecto. Usa un análisis que haga el cálculo en la base de datos.",
       "sumUnavailable": "Los números de esta métrica no se pueden sumar, como los promedios y las divisiones. Elige el primer valor, el mayor o el menor.",
-      "ageTruncated": "El resultado se truncó y podría faltar la fecha más reciente. Usa un análisis que devuelva la fecha máxima entre los registros deseados y vuelve a probar."
+      "ageTruncated": "El resultado se truncó y podría faltar la fecha más reciente. Usa un análisis que devuelva la fecha máxima entre los registros deseados y vuelve a probar.",
+      "anyRow": "Cuando haya resultados",
+      "rowsAre": "Filas {{condition}}",
+      "rowsHint": "Avisa por la cantidad de filas del resultado. Con “mayor que 0”, avisa cuando haya cualquier resultado."
     },
     "schedule": {
       "kindLabel": "Frecuencia",
@@ -1240,10 +1262,12 @@
       "weeklyAt": "Cada {{day}} a las {{hour}}",
       "monthlyAt": "Día {{day}} de cada mes a las {{hour}}",
       "kind": {
+        "hourly": "Cada hora",
         "daily": "Diaria",
         "weekly": "Semanal",
         "monthly": "Mensual"
-      }
+      },
+      "everyHour": "Cada hora"
     },
     "weekday": {
       "0": "domingo",
@@ -1267,7 +1291,8 @@
       "min": "mínimo",
       "sum": "suma",
       "percent_change": "Variación porcentual",
-      "age_hours": "Tiempo desde la última fecha (horas)"
+      "age_hours": "Tiempo desde la última fecha (horas)",
+      "rows": "número de filas"
     },
     "recipients": {
       "label": "Destinatarios",
@@ -1354,8 +1379,10 @@
         "unpublished": "El dashboard no tiene una versión publicada disponible. Publica una versión antes del próximo envío.",
         "no_destination": "La programación no tiene destinatarios ni canales. Edítala y guarda al menos un destino.",
         "disabled_channels": "Uno o más canales están desactivados. Activa los canales deseados o elimínalos de la programación.",
-        "empty": "Ninguna tarjeta tenía resultados, y todas se ocultan cuando están vacías. No había nada que enviar."
-      }
+        "empty": "Ninguna tarjeta tenía resultado. No había qué enviar.",
+        "filters": "El dashboard ya no tiene un filtro que esta suscripción usa. Para no enviar datos de más, no se envía nada: edite la suscripción."
+      },
+      "pdfFailed": "El PDF no se pudo hacer esta vez. El resto se envió."
     }
   },
   "channels": {
@@ -1420,6 +1447,7 @@
     },
     "attachments": {
       "label": "Adjuntos",
+      "pdf": "PDF — el dashboard entero, como en la pantalla",
       "csv": "CSV — un archivo por widget",
       "xlsx": "XLSX — un libro con una hoja por widget",
       "hint": "Se generan en el servidor y se adjuntan solo a los envíos por correo. Si superan el límite de tamaño, el correo llega con el enlace del dashboard en lugar del archivo.",
@@ -1672,8 +1700,6 @@
       "description": "Pide a un editor que cree o comparta un análisis con tu equipo."
     },
     "skipToContent": "Saltar al contenido",
-    "goalPeriod": "Período de la meta: {{from}} a {{to}}",
-    "goalProgress": "{{value}} de {{target}} · {{percent}} de la meta",
     "withheld": "Las reglas de acceso a los datos te ocultan una parte de esto, por eso no puedes editarlo. Habla con quien administra la organización."
   },
   "auth": {
@@ -2362,7 +2388,8 @@
       "data-access": "Acceso a los datos",
       "account": "Mi cuenta",
       "security": "Seguridad",
-      "audit": "Auditoría"
+      "audit": "Auditoría",
+      "appearance": "Apariencia"
     },
     "dataAccess": {
       "description": "Decide qué filas y columnas ve cada persona, y revisa qué depende de cada conexión antes de cambiarla.",
@@ -3757,20 +3784,12 @@
     "exportFailed": "La exportación falló. Inténtalo de nuevo.",
     "pdf": {
       "button": "Exportar PDF",
-      "progress": "Generando PDF… {{done}} de {{total}}",
+      "waiting": "PDF en la cola…",
+      "progress": "Generando PDF… {{done}} de {{total}} tarjetas",
       "cancel": "Cancelar",
       "cancelled": "Exportación cancelada.",
       "done": "PDF generado.",
-      "failed": "No se pudo generar el PDF.",
-      "chartsFailed_one": "{{count}} gráfico no se pudo dibujar — el PDF muestra un aviso en su lugar.",
-      "chartsFailed_other": "{{count}} gráficos no se pudieron dibujar — el PDF muestra un aviso en su lugar.",
-      "generatedAt": "Generado el {{when}}",
-      "filters": "Filtros",
-      "noFilters": "Sin filtros aplicados",
-      "chartFailed": "No se pudo dibujar este gráfico",
-      "noData": "Sin datos cargados",
-      "page": "Página {{page}} de {{total}}",
-      "moreRows": "+{{count}} filas no mostradas"
+      "failed": "No se pudo generar el PDF."
     },
     "list": {
       "searchPlaceholder": "Buscar dashboards…",
@@ -3828,7 +3847,8 @@
       },
       "link": "Enlace",
       "insertFilter": "Insertar filtro",
-      "insertFilterHint": "Muestra en el texto el valor actual del filtro"
+      "insertFilterHint": "Muestra en el texto el valor actual del filtro",
+      "image": "Imagen"
     },
     "tabs": {
       "label": "Pestañas del dashboard",
@@ -4062,7 +4082,7 @@
     },
     "publicLink": {
       "title": "Enlace público",
-      "hint": "Una dirección que abre este dashboard sin iniciar sesión, en solo lectura.",
+      "hint": "Una dirección que se abre sin iniciar sesión, en solo lectura.",
       "create": "Crear enlace público",
       "needsPublish": "Publica el dashboard primero.",
       "urlLabel": "URL pública",
@@ -4079,7 +4099,22 @@
       "error": "No se pudo actualizar el enlace público.",
       "downloads": "Los visitantes pueden descargar",
       "downloadsHint": "Muestra el botón de PDF en la página. Si está desactivado, la página es solo para ver.",
-      "downloadsDenied": "No puedes descargar resultados, así que tampoco puedes permitirlo a otros."
+      "downloadsDenied": "No puedes descargar resultados, así que tampoco puedes permitirlo a otros.",
+      "loadFailed": "No se pudieron cargar los enlaces.",
+      "password": "Contraseña",
+      "noPassword": "sin contraseña",
+      "passwordHint": "Quien abra el enlace debe escribir la contraseña antes de ver nada.",
+      "passwordSet": "Este enlace tiene contraseña. No se muestra de nuevo: escribe otra para cambiarla.",
+      "passwordShort": "Usa al menos {{count}} caracteres.",
+      "passwordRemove": "Quitar la contraseña",
+      "lastDay": "Funciona hasta",
+      "lastDayHint": "Después de ese día el enlace responde como si no existiera. Vacío, no vence.",
+      "over": "El plazo de este enlace terminó. Elige otro día y volverá a abrir en la misma dirección.",
+      "closed": "Este enlace no abre nada ahora, por las reglas de acceso a los datos o por lo que se publicó después.",
+      "warningPassword": "Quien tenga el enlace y la contraseña ve la versión publicada.",
+      "noVisits": "Ninguna visita todavía",
+      "visits_one": "{{count}} visita · última el {{date}}",
+      "visits_other": "{{count}} visitas · última el {{date}}"
     },
     "embedModal": {
       "title": "Incrustar dashboard",
@@ -4186,7 +4221,8 @@
       "noOther": "Todavía no hay otro tablero.",
       "listFailed": "La lista de tableros no cargó.",
       "url": "Dirección",
-      "wrongUrl": "Use una dirección completa que empiece con https://"
+      "wrongUrl": "Use una dirección completa que empiece con https://",
+      "toNothing": "Nada"
     },
     "present": {
       "start": "Pantalla completa",
@@ -4196,6 +4232,22 @@
       "noTurn": "Pestañas: no cambiar",
       "turnSeconds": "Cambiar cada {{count}}s",
       "turnMinutes": "Cambiar cada {{count}}min"
+    },
+    "cardChoice": {
+      "label": "Qué abre",
+      "whole": "El dashboard completo",
+      "marked": "{{name}} (tiene enlace)",
+      "gone": "Una tarjeta que salió del dashboard"
+    },
+    "picture": {
+      "new": "Nueva imagen",
+      "edit": "Editar imagen",
+      "description": "Un logo, una foto o un dibujo. Solo quien ve el tablero puede abrir la imagen.",
+      "choose": "Elegir archivo",
+      "change": "Cambiar archivo",
+      "sending": "Enviando…",
+      "text": "Qué muestra la imagen",
+      "textHint": "Se lee a quien no puede ver la imagen. Si es solo decoración, déjelo vacío."
     }
   },
   "embed": {
@@ -4284,7 +4336,8 @@
     },
     "embed": {
       "token_expired": "El acceso incrustado expiró.",
-      "origin_not_allowed": "Origen no autorizado."
+      "origin_not_allowed": "Origen no autorizado.",
+      "site_not_allowed": "Este sitio no puede mostrar este dashboard."
     },
     "ai": {
       "key_required": "Configura una clave de IA para usar el asistente.",
@@ -4330,7 +4383,7 @@
     },
     "export": {
       "too_many": "Ya tienes tres archivos en curso. Espera a que termine uno o cancela uno.",
-      "too_large": "La tabla es demasiado grande para un PDF. Filtre las filas, o exporte a Excel o CSV.",
+      "too_large": "Es demasiado grande para un PDF. Use filtros, o exporte las tablas en Excel o CSV.",
       "no_pdf": "Esta instalación no hace PDF: falta el programa Typst en el servidor. Elija otro formato, o pídaselo a quien administra la instalación.",
       "outdated": "Lo que puedes ver cambió después de crear este archivo. Expórtalo de nuevo."
     },
@@ -4362,6 +4415,13 @@
         "dataSourceUlid": "Todavía no se puede copiar de este tipo de base de datos.",
         "engine": "El lake no tiene conexión que cambiar. Para eliminarlo, deja antes de copiar las tablas."
       }
+    },
+    "link": {
+      "password_required": "Este enlace tiene contraseña.",
+      "password_wrong": "Esa no es la contraseña del enlace."
+    },
+    "theme": {
+      "unreadable": "Con estos colores, las personas no podrían leer lo que está escrito."
     }
   },
   "assistant": {
@@ -5776,7 +5836,13 @@
     "downloadNamed": "Descargar {{name}}",
     "cancelNamed": "Cancelar {{name}}",
     "deleteNamed": "Eliminar {{name}}",
-    "failed": "No se pudo hacer el archivo. Inténtalo de nuevo."
+    "failed": "No se pudo hacer el archivo. Inténtalo de nuevo.",
+    "cards": {
+      "running": "{{rows}} tarjetas hasta ahora",
+      "runningOf": "{{rows}} de {{total}} tarjetas",
+      "ready_one": "Dashboard con {{rows}} tarjeta · disponible hasta {{until}}",
+      "ready_other": "Dashboard con {{rows}} tarjetas · disponible hasta {{until}}"
+    }
   },
   "history": {
     "open": "Historial",
@@ -5909,7 +5975,11 @@
       "sign_on_changed": "Cambió el SSO",
       "key_created": "Creó una clave",
       "key_changed": "Cambió una clave",
-      "key_revoked": "Revocó una clave"
+      "key_revoked": "Revocó una clave",
+      "brand_changed": "Cambió la marca",
+      "theme_created": "Creó un tema",
+      "theme_changed": "Cambió un tema",
+      "theme_deleted": "Eliminó un tema"
     },
     "subjects": {
       "dashboard": "dashboard",
@@ -5917,7 +5987,8 @@
       "dataset": "modelo",
       "data_source": "conexión",
       "collection": "colección",
-      "audit": "registro de auditoría"
+      "audit": "registro de auditoría",
+      "theme": "tema"
     },
     "details": {
       "role": "rol",
@@ -5940,7 +6011,11 @@
       "attributes": "atributos",
       "sessions": "sesiones",
       "recipients": "destinatarios",
-      "accepted": "enviadas"
+      "accepted": "enviadas",
+      "card": "tarjeta",
+      "password": "contraseña",
+      "until": "hasta",
+      "changed": "cambió"
     },
     "values": {
       "viewer": "lector",
@@ -5954,6 +6029,117 @@
       "api": "API",
       "mcp": "agente",
       "scim": "directorio de la empresa"
+    },
+    "parts": {
+      "name": "nombre",
+      "accent": "color",
+      "logo": "logo",
+      "logoDark": "logo para fondo oscuro",
+      "icon": "ícono",
+      "font": "fuente",
+      "theme": "tema predeterminado"
+    }
+  },
+  "brand": {
+    "title": "Marca",
+    "subtitle": "Aparece en la pantalla de acceso, el estudio, los correos, los enlaces públicos y los tableros dentro de otros sitios. Lo que quede vacío usa el valor del producto.",
+    "failed": "No se pudo cargar la marca.",
+    "saved": "Marca guardada",
+    "name": "Nombre",
+    "nameHint": "Aparece en lugar del nombre del producto, también en el título del navegador y en los correos.",
+    "accent": "Color principal",
+    "usualColor": "Predeterminado",
+    "clear": "Volver al valor inicial",
+    "clearColor": "Volver al valor inicial: {{name}}",
+    "usualTheme": "Tema predeterminado de los tableros",
+    "usualThemeHint": "Se aplica a los tableros que no tienen un tema propio.",
+    "doorstep": {
+      "here": "Esta marca también aparece en la pantalla de acceso, antes de que alguien entre.",
+      "other": "Esta instalación tiene más de una organización, así que la pantalla de acceso no muestra esta marca. Quien administra el servidor puede elegir cuál aparece."
+    },
+    "mailLogo": "En los correos aparece el nombre: allí el logo debe ser PNG o JPEG de hasta 100 KB.",
+    "files": {
+      "logo": "Logo",
+      "logoHint": "PNG, JPEG o SVG. Aparece con hasta 40 píxeles de alto.",
+      "logoDark": "Logo para fondo oscuro",
+      "logoDarkHint": "Se usa en modo oscuro. Sin él, se usa el logo de arriba.",
+      "icon": "Ícono",
+      "iconHint": "Cuadrado. Aparece en la pestaña del navegador y en el menú contraído.",
+      "font": "Fuente",
+      "fontHint": "Archivo TTF u OTF que su empresa tenga licencia para usar en la web.",
+      "choose": "Enviar: {{name}}",
+      "change": "Cambiar: {{name}}",
+      "remove": "Quitar: {{name}}",
+      "send": "Enviar",
+      "sending": "Enviando…",
+      "refused": {
+        "type": "Este tipo de archivo no sirve aquí.",
+        "broken": "No se pudo leer este archivo. Intente exportarlo de nuevo.",
+        "pixels": "La imagen es demasiado grande. Reduzca el ancho y el alto.",
+        "complex": "El dibujo tiene demasiadas partes. Simplifíquelo o envíelo en PNG.",
+        "size": "El archivo está vacío o es demasiado grande.",
+        "many": "La organización ya tiene demasiados archivos."
+      },
+      "swap": "Cambiar"
+    },
+    "problem": "{{what}} sobre {{on}} no se puede leer en modo {{mode}}: contraste {{ratio}}, y necesita {{needs}}.",
+    "what": {
+      "text": "El texto",
+      "accent": "El color principal"
+    },
+    "on": {
+      "card": "la tarjeta",
+      "page": "el fondo"
+    },
+    "mode": {
+      "light": "claro",
+      "dark": "oscuro"
+    },
+    "sample": {
+      "title": "Ventas del mes",
+      "text": "Comparado con el mes anterior",
+      "button": "Botón"
+    },
+    "themes": {
+      "title": "Temas",
+      "subtitle": "Apariencias guardadas con un nombre. Un tablero elige la suya, y quien muestra un tablero dentro de otro sitio también puede pedir una por su nombre.",
+      "new": "Nuevo tema",
+      "failed": "No se pudieron cargar los temas.",
+      "empty": "Aún no hay temas. Los tableros usan el color de la marca.",
+      "edit": "Editar tema {{name}}",
+      "remove": "Eliminar tema {{name}}",
+      "removeHint": "Los tableros que usan este tema vuelven al predeterminado de la organización.",
+      "confirmRemove": "Eliminar",
+      "dialogHint": "Elija pocos colores: los demás se calculan para que sigan siendo legibles.",
+      "name": "Nombre del tema",
+      "nameTaken": "Elija otro nombre: este está vacío, es demasiado largo o ya existe.",
+      "mode": "Claro u oscuro",
+      "modes": {
+        "auto": "Como en el dispositivo de la persona",
+        "light": "Claro",
+        "dark": "Oscuro"
+      },
+      "spacing": "Espacio entre tarjetas",
+      "spacings": {
+        "compact": "Pequeño",
+        "normal": "Normal",
+        "wide": "Grande"
+      },
+      "radius": "Esquinas redondeadas: {{size}}",
+      "parts": {
+        "accent": "Principal",
+        "page": "Fondo",
+        "card": "Tarjeta",
+        "text": "Texto"
+      },
+      "palette": "Colores de los gráficos",
+      "paletteHint": "Sin ninguna, se usan los de la organización.",
+      "chartColor": "Color {{n}} de los gráficos",
+      "removeColor": "Quitar el color {{n}}",
+      "addColor": "Agregar color",
+      "ofDashboard": "Tema del tablero",
+      "usual": "Tema predeterminado",
+      "none": "Solo el color de la marca"
     }
   },
   "lake": {

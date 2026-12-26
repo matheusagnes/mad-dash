@@ -9,6 +9,7 @@
 // the same-origin public API with it. That is safe precisely because the
 // token grants exactly one thing: read access to one published snapshot.
 import { type Asked, askedParams, type Choices, choicesFrom } from '@/shared/filters/filters';
+import type { FileInTheMaking } from '@/shared/export/follow';
 import type { ColumnSummary, Reading } from '@/shared/table/reading';
 import { validateBlock } from '@/shared/blocks/contract/validate';
 import type { PublicDashboard, PublicRenderResult } from './types';
@@ -40,20 +41,65 @@ interface Envelope<T> {
   meta?: Record<string, unknown>;
 }
 
+const KEY = 'md.link';
+
+/** Until the tab is closed, so that reloading the page does not ask for the password again. */
+function keptKey(token: string): string {
+  try {
+    const kept = JSON.parse(sessionStorage.getItem(KEY) ?? '{}') as {
+      token?: string;
+      key?: string;
+    };
+    return kept.token === token && typeof kept.key === 'string' ? kept.key : '';
+  } catch {
+    return '';
+  }
+}
+
+function keepKey(token: string, key: string): void {
+  try {
+    sessionStorage.setItem(KEY, JSON.stringify({ token, key }));
+  } catch {
+    // Without storage, it is asked for again.
+  }
+}
+
 export class PublicApi {
   private readonly apiBase: string;
   private readonly token: string;
+  /** What the server gave for the password of the link. */
+  private key: string;
 
   constructor(apiBase: string, token: string) {
     this.apiBase = apiBase.replace(/\/+$/, '');
     this.token = token;
+    this.key = keptKey(token);
   }
 
-  private get<T>(path: string): Promise<Envelope<T>> {
-    return this.send<T>(path);
+  /** Rejects when the password is not the one of the link. */
+  async unlock(password: string): Promise<void> {
+    const response = await this.send('/unlock', { password });
+    const { data } = (await response.json()) as Envelope<{ key: string }>;
+    this.key = data.key;
+    keepKey(this.token, data.key);
   }
 
-  private async send<T>(path: string, body?: unknown): Promise<Envelope<T>> {
+  /** One of the pictures in the dashboard. An <img> cannot send the key of the password. */
+  async picture(ulid: string): Promise<Blob> {
+    const response = await fetch(
+      `${this.apiBase}/dashboards/${encodeURIComponent(this.token)}/pictures/${encodeURIComponent(ulid)}`,
+      { headers: this.key === '' ? {} : { 'X-Link-Key': this.key }, credentials: 'omit' },
+    );
+    if (!response.ok) throw new PublicApiError(response.status, 'http.unexpected', 'No picture');
+    return response.blob();
+  }
+
+  /** Says that somebody opened the page, and the teams that use this browser. */
+  async visited(organizations: string[]): Promise<void> {
+    await this.send('/visits', { organizations });
+  }
+
+  private async send(path: string, body?: unknown): Promise<Response> {
     let response: Response;
     try {
       response = await fetch(
@@ -64,6 +110,7 @@ export class PublicApi {
           headers: {
             Accept: 'application/json',
             ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+            ...(this.key === '' ? {} : { 'X-Link-Key': this.key }),
           },
           // Same-origin page, anonymous channel: never attach cookies, so a
           // signed-in visitor's session can never widen what this page reads.
@@ -74,16 +121,13 @@ export class PublicApi {
       throw new PublicApiError(0, 'http.network', 'Network request failed');
     }
 
-    if (response.status === 204) return { data: undefined as T };
-
-    let json: unknown = null;
-    try {
-      json = await response.json();
-    } catch {
-      // Non-JSON body (proxy error page, …) — handled below via status.
-    }
-
     if (!response.ok) {
+      let json: unknown = null;
+      try {
+        json = await response.json();
+      } catch {
+        // Not JSON, like the error page of a proxy: the status says it.
+      }
       const err = (
         json as { error?: { code?: string; message?: string; details?: unknown } } | null
       )?.error;
@@ -94,7 +138,25 @@ export class PublicApi {
         err?.details,
       );
     }
-    return json as Envelope<T>;
+    return response;
+  }
+
+  private async get<T>(path: string): Promise<Envelope<T>> {
+    return (await (await this.send(path)).json()) as Envelope<T>;
+  }
+
+  /** Asks for the dashboard in PDF, which the server makes in the background. */
+  async askPdf(filters: Record<string, string>, locale: string): Promise<FileInTheMaking> {
+    const response = await this.send('/exports', { filters, locale });
+    return ((await response.json()) as Envelope<FileInTheMaking>).data;
+  }
+
+  async findPdf(ulid: string): Promise<FileInTheMaking> {
+    return (await this.get<FileInTheMaking>(`/exports/${ulid}`)).data;
+  }
+
+  async pdf(ulid: string): Promise<Blob> {
+    return (await this.send(`/exports/${ulid}/file`)).blob();
   }
 
   /**
@@ -137,8 +199,8 @@ export class PublicApi {
   }
 
   /** Asks before the browser makes a file of what is on the screen. The server may refuse. */
-  async download(format: 'csv' | 'xlsx' | 'pdf', widget?: string): Promise<void> {
-    await this.send(`/downloads`, { format, widget });
+  async download(format: 'csv' | 'xlsx', widget?: string): Promise<void> {
+    await this.send('/downloads', { format, widget });
   }
 
   /** The options of a filter that are read from the data, for the values of the others. */

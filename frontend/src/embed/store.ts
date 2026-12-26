@@ -10,18 +10,21 @@
 // Filter changes re-render ONLY the cells whose resolved params actually
 // changed (paramsKey comparison — the embed's cache-key analogue).
 import { create } from 'zustand';
-import type { HostInit } from '@/shared/bridge/protocol';
+import type { HostFilterValues, HostInit } from '@/shared/bridge/protocol';
 import type { OutboundInput } from '@/shared/bridge/protocol';
 import type { Asked, Choices } from '@/shared/filters/filters';
 import { type ColumnSummary, isPart, type Reading, turned, wholeOf } from '@/shared/table/reading';
+import { type FileInTheMaking, makePdf } from '@/shared/export/follow';
 import type { Block, ThemeConfig } from '@/shared/blocks/types';
 import { applyPalette } from '@/shared/blocks/palette';
+import { fontCss, lookCss, writeStyle } from '@/shared/look';
 import { EmbedApi, EmbedApiError } from './api';
 import { widgetItems } from './lib/layout';
 import {
   paramsForWidget,
   dashboardFiltersForWidget,
   renderParamsKey,
+  stableParamsKey,
   type FilterValues,
 } from './lib/params';
 import type { EmbedDashboard, EmbedRenderMeta } from './types';
@@ -55,7 +58,8 @@ interface EmbedState {
   fullscreenId: string | null;
   error: { code: string; message: string } | null;
 
-  applyInit(msg: HostInit): void;
+  /** Site is the origin of the page that shows the iframe, when it is not ours. */
+  applyInit(msg: HostInit, site?: string): void;
   applyTheme(theme: ThemeConfig): void;
   applyToken(token: string): void;
   loadDashboard(): Promise<void>;
@@ -65,10 +69,20 @@ interface EmbedState {
   summarize(widgetUlid: string, column: string): Promise<ColumnSummary>;
   /** The table with as many rows as a file made here may have. */
   wholeBlock(widgetUlid: string): Promise<Block | undefined>;
+  /** The dashboard as a file, with the filters as they are. */
+  pdf(
+    locale: string,
+    onProgress: (file: FileInTheMaking) => void,
+    signal: AbortSignal,
+  ): Promise<Blob>;
+  /** One of the pictures in the dashboard. */
+  picture(ulid: string): Promise<Blob>;
   /** Rejects when the server does not let a file be made. */
-  askDownload(format: 'csv' | 'xlsx' | 'pdf', widgetUlid?: string): Promise<void>;
+  askDownload(format: 'csv' | 'xlsx', widgetUlid?: string): Promise<void>;
   /** Changes some filters together, so each card is asked for once. */
   applyFilters(changes: FilterValues): void;
+  /** Filters that the page of the customer sets. What the token locks is refused. */
+  applyHostFilters(values: HostFilterValues): void;
   choices(key: string, asked: Asked): Promise<Choices>;
   clearFilters(): void;
   openFullscreen(widgetUlid: string): void;
@@ -93,10 +107,47 @@ export function bindApi(instance: EmbedApi | null): void {
   api = instance;
 }
 
+/** A value as the controls of the page write it. */
+function asText(value: NonNullable<HostFilterValues[string]>, between = ','): string {
+  if (Array.isArray(value)) return value.map((one) => asText(one)).join(between);
+  if (typeof value === 'boolean') return value ? '1' : '0';
+  return String(value);
+}
+
 export const useEmbedStore = create<EmbedState>((set, get) => {
   let sessionEpoch = 0;
   /** The page of the customer chose the accent, which is also the first color of the charts. */
   let isBranded = false;
+  /** It chose light or dark too. */
+  let isPinned = false;
+  /** The site that shows this, for the server to check. */
+  let host: string | undefined;
+  /** What the site asked for before there was a dashboard. */
+  let waiting: HostFilterValues = {};
+
+  /** Takes the values that the site may set, and tells it which ones it may not. */
+  function hostValues(
+    defs: EmbedDashboard['filters'],
+    current: FilterValues,
+    asked: HostFilterValues,
+  ): FilterValues {
+    const next = { ...current };
+    const refused: string[] = [];
+    for (const [key, value] of Object.entries(asked)) {
+      const def = defs.find((f) => f.key === key);
+      if (!def || def.locked) refused.push(key);
+      else if (value === null) delete next[key];
+      else next[key] = asText(value, def.type === 'date_range' ? '..' : ',');
+    }
+    if (refused.length > 0) {
+      emit({
+        type: 'embed:error',
+        code: 'filter.refused',
+        message: `The token does not let these filters change: ${refused.join(', ')}`,
+      });
+    }
+    return next;
+  }
 
   /** Dashboard-level failure funnel: 401 → expired, else error; both emitted. */
   function fail(e: unknown): void {
@@ -146,8 +197,10 @@ export const useEmbedStore = create<EmbedState>((set, get) => {
     fullscreenId: null,
     error: null,
 
-    applyInit(msg) {
+    applyInit(msg, site) {
       sessionEpoch += 1;
+      host = site;
+      waiting = msg.filters ?? {};
       const session = msg.session ?? {};
       const apiBase = session.apiBase ?? '';
       const dashboardUlid = session.dashboardUlid ?? '';
@@ -170,13 +223,21 @@ export const useEmbedStore = create<EmbedState>((set, get) => {
     applyTheme(theme) {
       if (typeof document === 'undefined') return;
       const root = document.documentElement;
-      if (theme.mode) root.setAttribute('data-theme', theme.mode);
+      if (theme.mode) {
+        isPinned = true;
+        root.setAttribute('data-theme', theme.mode);
+      }
       // Single re-brand primitive: everything accent-ish derives from
       // --accent in embed.css via color-mix, so one property re-themes all.
       if (theme.accent) {
         isBranded = true;
         root.style.setProperty('--accent', theme.accent);
-        applyPalette(get().dashboard?.palette, 1);
+        root.style.setProperty(
+          '--accent-strong',
+          'color-mix(in srgb, var(--accent) 82%, var(--ink))',
+        );
+        const { dashboard } = get();
+        applyPalette(dashboard?.look?.palette ?? dashboard?.palette, 1);
         root.style.removeProperty('--c-1');
       }
     },
@@ -201,14 +262,16 @@ export const useEmbedStore = create<EmbedState>((set, get) => {
       const epoch = sessionEpoch;
       if (!api || !dashboardUlid) return;
       try {
-        const dashboard = await api.getDashboard(dashboardUlid);
+        const dashboard = await api.getDashboard(dashboardUlid, host);
         if (epoch !== sessionEpoch) return;
         const adjustable = new Set(
           dashboard.filters.filter((def) => !def.locked).map((def) => def.key),
         );
-        const filterValues = Object.fromEntries(
+        const kept = Object.fromEntries(
           Object.entries(get().filterValues).filter(([key]) => adjustable.has(key)),
         );
+        const filterValues = hostValues(dashboard.filters, kept, waiting);
+        waiting = {};
         // Seed every cell as loading under its resolved params key, then fire
         // the renders (the key seals each response against staleness).
         const cells: Record<string, CellState> = {};
@@ -224,8 +287,17 @@ export const useEmbedStore = create<EmbedState>((set, get) => {
           };
         }
         // The first color is the accent, which the page of the customer may have chosen.
-        applyPalette(dashboard.palette, isBranded ? 1 : 0);
+        const base = get().apiBase.replace(/\/api\/embed\/v1\/?$/, '');
+        const { look } = dashboard;
+        writeStyle('look', look ? lookCss(look) : '');
+        writeStyle('font', fontCss(dashboard.brand, base));
+        // The page around it has the last word.
+        if (!isPinned && look && look.mode !== 'auto') {
+          document.documentElement.setAttribute('data-theme', look.mode);
+        }
+        applyPalette(look?.palette ?? dashboard.palette, isBranded ? 1 : 0);
         set({ dashboard, filterValues, cells, status: 'ready', error: null });
+        emit({ type: 'embed:loaded', name: dashboard.name });
         for (const item of renderable) void get().renderCell(item.widget);
       } catch (e) {
         if (epoch === sessionEpoch) fail(e);
@@ -282,6 +354,16 @@ export const useEmbedStore = create<EmbedState>((set, get) => {
       return api.summarize(widgetUlid, column, asked.params, asked.filters, asked.reading ?? {});
     },
 
+    async pdf(locale, onProgress, signal) {
+      if (!api) throw new Error('There is no dashboard');
+      return makePdf(api, get().filterValues, locale, onProgress, signal);
+    },
+
+    async picture(ulid) {
+      if (!api) throw new Error('There is no dashboard');
+      return api.picture(get().dashboardUlid, ulid);
+    },
+
     async askDownload(format, widgetUlid) {
       await api?.download(format, widgetUlid);
     },
@@ -303,6 +385,19 @@ export const useEmbedStore = create<EmbedState>((set, get) => {
       });
       if (allowed.length === 0) return;
       const next = { ...filterValues, ...Object.fromEntries(allowed) };
+      set({ filterValues: next });
+      emit({ type: 'embed:filter', filters: next });
+      rerenderChanged();
+    },
+
+    applyHostFilters(values) {
+      const { dashboard, filterValues } = get();
+      if (!dashboard) {
+        waiting = { ...waiting, ...values };
+        return;
+      }
+      const next = hostValues(dashboard.filters, filterValues, values);
+      if (stableParamsKey(next) === stableParamsKey(filterValues)) return;
       set({ filterValues: next });
       emit({ type: 'embed:filter', filters: next });
       rerenderChanged();

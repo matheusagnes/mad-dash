@@ -11,13 +11,16 @@ import { FirstRunGate } from '@/features/onboarding/components/FirstRunGate';
 import { ShortcutLayer } from '@/features/shortcuts/components/ShortcutLayer';
 import { useCurrentRole } from '@/features/organizations/queries';
 import { useCurrentOrganization } from '@/features/settings/queries';
+import { useStudioBrand } from '@/features/brand/studio-look';
 import { applyPalette } from '@/shared/blocks/palette';
 
 export function StudioLayout() {
   const { t } = useTranslation('common');
   const { role } = useCurrentRole();
   const demo = useSessionStore((state) => state.user?.demo);
-  const palette = useCurrentOrganization().data?.palette;
+  const organization = useCurrentOrganization().data;
+  const palette = organization?.palette;
+  useStudioBrand(organization?.brand);
   useEffect(() => {
     applyPalette(palette);
     return () => applyPalette(null);

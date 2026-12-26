@@ -75,14 +75,25 @@ func (r Request) Address(key *rsa.PrivateKey) (string, error) {
 	return r.To + separator + query, nil
 }
 
+// submit is the only script of the page, and Policy lets no other run.
+const submit = "document.forms[0].submit()"
+
+// Policy is for the browser that gets the page.
+var Policy = func() string {
+	sum := sha256.Sum256([]byte(submit))
+
+	return "default-src 'none'; script-src 'sha256-" + base64.StdEncoding.EncodeToString(sum[:]) + "'; base-uri 'none'; frame-ancestors 'none'"
+}()
+
 var form = template.Must(template.New("form").Parse(`<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Redirecting…</title></head>
-<body onload="document.forms[0].submit()">
+<body>
 <form method="post" action="{{.To}}">
 <input type="hidden" name="SAMLRequest" value="{{.Document}}">
 <input type="hidden" name="RelayState" value="{{.RelayState}}">
 <noscript><button type="submit">Continue</button></noscript>
 </form>
+<script>` + submit + `</script>
 </body></html>
 `))
 

@@ -1,4 +1,4 @@
-import { defineConfig, type Plugin } from 'vite';
+import { build, defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'node:path';
 
@@ -22,8 +22,47 @@ function publicLinkRewrite(): Plugin {
   };
 }
 
+/**
+ * /embed.js, the element that a page of a customer loads with one script tag. It is one file
+ * with a name that never changes, so it is built apart from the pages.
+ */
+function embedElement(): Plugin {
+  const code = async () => {
+    const built = await build({
+      configFile: false,
+      logLevel: 'warn',
+      build: {
+        write: false,
+        target: 'es2022',
+        lib: {
+          entry: path.resolve(import.meta.dirname, 'src/element/mad-dash.ts'),
+          formats: ['iife'],
+          name: 'MadDash',
+        },
+      },
+    });
+    const [first] = Array.isArray(built) ? built : [built];
+    if (!first || !('output' in first)) throw new Error('The element was not built.');
+    return first.output[0].code;
+  };
+  return {
+    name: 'md-embed-element',
+    configureServer(server) {
+      server.middlewares.use('/embed.js', (_req, res, next) => {
+        code().then((text) => {
+          res.setHeader('Content-Type', 'text/javascript');
+          res.end(text);
+        }, next);
+      });
+    },
+    async generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'embed.js', source: await code() });
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), publicLinkRewrite()],
+  plugins: [react(), publicLinkRewrite(), embedElement()],
   resolve: {
     dedupe: ['react', 'react-dom'],
     alias: {
@@ -50,6 +89,8 @@ export default defineConfig({
     },
   },
   build: {
+    // The policy of the server takes fonts from files only.
+    assetsInlineLimit: (file) => (/\.(woff2?|ttf)$/.test(file) ? false : undefined),
     // Multi-page build: the studio SPA (index.html) and the two standalone
     // read-only entries (embed.html for the iframe, public.html for /p/{token}
     // links) build as separate Rollup entries so neither pulls the studio
@@ -70,7 +111,7 @@ export default defineConfig({
           if (id.includes('echarts') || id.includes('zrender')) return 'echarts';
           // Everything else: let the bundler split per entry usage. A blanket
           // 'vendor' chunk would be SHARED by every HTML entry, dragging the
-          // whole studio dep graph (react-grid-layout, monaco loader, radix,
+          // whole studio dep graph (react-grid-layout, monaco, radix,
           // router, TanStack…) into the embed iframe and the public page,
           // which only need react-dom/zustand/i18next (+fflate for the
           // embed's XLSX export; the public page has no export at all).

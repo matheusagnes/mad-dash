@@ -27,6 +27,7 @@ import (
 	"app/engine/widget"
 	"app/lakes"
 	"app/models"
+	"app/outside"
 	"app/permissions"
 	"app/rowaccess"
 	"app/semantic"
@@ -433,8 +434,12 @@ func (b *builder) addAlerts() error {
 // addPublicLinks leaves out the ones that open nothing any more. A link is named by its
 // dashboard: its token lets anybody in.
 func (b *builder) addPublicLinks() error {
+	today, err := outside.Day(b.ctx)
+	if err != nil {
+		return err
+	}
 	found, err := rows[struct{ DashboardID int64 }](b, db.Table("public_links").WhereEq("organization_id", tenant.Organization(b.ctx).ID).
-		WhereEq("enabled", true).WhereNull("revoked_at").Select("dashboard_id"), "dashboard_id", b.dashboards)
+		WhereEq("enabled", true).WhereNull("revoked_at").WhereRaw(outside.Lasting, today).Select("dashboard_id"), "dashboard_id", b.dashboards)
 	links := map[int64]int{}
 	for _, one := range found {
 		board := b.dashboards[one.DashboardID]

@@ -132,6 +132,12 @@ func TestTheTrailHasEveryActionAndNoSecret(t *testing.T) {
 	did("DELETE", organization+"/groups/"+unused(t, did, organization), nil)
 	did("PUT", "/api/v1/sso/connection", map[string]any{"defaultRole": "viewer"})
 
+	// Looks.
+	did("PUT", organization+"/brand", map[string]any{"name": "Acme", "accent": "#c2410c"})
+	look := ulidOf(t, did("POST", organization+"/themes", map[string]any{"name": "Night", "theme": map[string]any{"mode": "dark"}}))
+	did("PUT", organization+"/themes/"+look, map[string]any{"name": "Night", "theme": map[string]any{"mode": "auto"}})
+	did("DELETE", organization+"/themes/"+look, nil)
+
 	// Keys.
 	key := idOf(secret(did("POST", organization+"/api-keys", map[string]any{"name": "Server", "role": "admin"}), "key"))
 	did("DELETE", organization+"/api-keys/"+key, nil)
@@ -150,6 +156,7 @@ func TestTheTrailHasEveryActionAndNoSecret(t *testing.T) {
 	secret(did("POST", w.board+"/public-link", nil), "token")
 	did("POST", w.board+"/public-link", map[string]any{"downloads": false})
 	client.Get("/api/public/v1/dashboards/" + secrets[len(secrets)-1]).AssertOK()
+	did("POST", w.board+"/public-link", map[string]any{"password": "qxsecret"})
 	did("DELETE", w.board+"/public-link", nil)
 	did("PUT", w.board+"/share", map[string]any{"embedOrigins": []string{"https://shop.example.com"}})
 	token, jti := issued(t, client, w.ana, strings.TrimPrefix(w.board, dashboards+"/"), map[string]any{"subject": "qxvalue"})
@@ -363,6 +370,7 @@ func TestAGroupKeepsResultsFromLeaving(t *testing.T) {
 	refused(t, eva.Get(address), http.StatusForbidden, code)
 	refused(t, eva.PostJSON(widgets+"/"+c.card+"/exports", csv), http.StatusForbidden, code)
 	refused(t, eva.PostJSON(widgets+"/"+c.card+"/exports", map[string]any{"format": "pdf"}), http.StatusForbidden, code)
+	refused(t, eva.PostJSON(c.board+"/exports", nil), http.StatusForbidden, code)
 	for _, sent := range []map[string]any{{"widget": c.card}, {"dashboard": board}, {"dashboard": board, "widget": c.widget}} {
 		sent["format"] = "png"
 		refused(t, eva.PostJSON("/api/v1/downloads", sent), http.StatusForbidden, code)
@@ -378,7 +386,7 @@ func TestAGroupKeepsResultsFromLeaving(t *testing.T) {
 	contains(t, eva.PostJSON(c.board+"/public-link", nil).AssertStatus(http.StatusCreated).Body, `"downloads":false`)
 
 	// Whoever decides it is above it.
-	c.client.WithToken(c.ana.Token).PostJSON("/api/v1/downloads", map[string]any{"dashboard": board, "format": "pdf"}).AssertStatus(http.StatusNoContent)
+	c.client.WithToken(c.ana.Token).PostJSON("/api/v1/downloads", map[string]any{"dashboard": board, "format": "xlsx"}).AssertStatus(http.StatusNoContent)
 	contains(t, c.client.WithToken(c.ana.Token).Get("/api/v1/auth/me").AssertOK().Body, `"downloads":true`)
 
 	// The message still goes, without the files.
@@ -409,7 +417,7 @@ func TestAVisitorDownloadsOnlyWhereItIsOn(t *testing.T) {
 	try := func(visitor *laraveltest.Client, page, address string, on bool) {
 		t.Helper()
 		contains(t, visitor.Get(page).AssertOK().Body, fmt.Sprintf(`"downloads":%t`, on))
-		for _, sent := range []map[string]any{{"format": "pdf"}, {"format": "csv", "widget": widget}} {
+		for _, sent := range []map[string]any{{"format": "xlsx"}, {"format": "csv", "widget": widget}} {
 			answer := visitor.PostJSON(address, sent)
 			if on {
 				answer.AssertStatus(http.StatusNoContent)
@@ -429,6 +437,12 @@ func TestAVisitorDownloadsOnlyWhereItIsOn(t *testing.T) {
 		contains(t, body, fmt.Sprintf(`"downloads":%t`, on))
 		link := policy{t, owner, ""}.field(body, "token")
 		try(client, "/api/public/v1/dashboards/"+url.PathEscape(link), "/api/public/v1/dashboards/"+link+"/downloads", on)
+		pdf := client.PostJSON("/api/public/v1/dashboards/"+link+"/exports", nil)
+		if on {
+			refused(t, pdf, http.StatusUnprocessableEntity, "export.no_pdf") // Typst is not in this test
+		} else {
+			refused(t, pdf, http.StatusForbidden, "download.forbidden")
+		}
 	}
 	got := lines(t, client, ana, "action=downloaded")
 	if len(got) != 4 {
@@ -497,6 +511,8 @@ var (
 	PUT /api/v1/organizations/members/{userUlid}/attributes PUT /api/v1/organizations/members/{userUlid}/operational-monitoring
 	DELETE /api/v1/organizations/members/{userUlid}/sessions DELETE /api/v1/organizations/members/{userUlid}/sessions/{id}
 	DELETE /api/v1/organizations/members/{userUlid}/second-factor
+	PUT /api/v1/organizations/current/brand POST /api/v1/organizations/current/themes
+	PUT /api/v1/organizations/current/themes/{theme} DELETE /api/v1/organizations/current/themes/{theme}
 	PUT /api/v1/sso/connection POST /api/v1/sso/connection/keypair POST /api/v1/sso/scim/tokens DELETE /api/v1/sso/scim/tokens/{id}
 	PUT /api/v1/collections/{ulid}/access PUT /api/v1/datasources/{ulid}/access
 	PUT /api/v1/datasources/{ulid}/row-policy PUT /api/v1/datasources/{ulid}/row-policy/protection
@@ -507,6 +523,7 @@ var (
 	unrecorded = []string{
 		"/api/v1/auth/logout", "/api/v1/auth/passkey/question", "/api/v1/auth/password/forgot", "/api/v1/me/", "/api/v1/demo/", "/api/v1/onboarding/",
 		"/api/v1/organizations/switch", "/api/v1/organizations/current/invitations/{ulid}/resend", "/api/v1/ai/chat", "/api/v1/ai/conversations",
+		"/api/v1/organizations/current/brand/files", "/api/v1/organizations/current/themes/check", "/api/v1/organizations/current/pictures",
 		"/api/v1/sso/connection/metadata", "/api/v1/sso/connection/test",
 		"/api/v1/datasources/{ulid}/row-policy/review", "/api/v1/datasources/{ulid}/row-policy/preview",
 		// The content.

@@ -4,11 +4,14 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"net/http"
 	"regexp"
 	"strings"
+	"time"
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/hash"
 	"go.laravel.com/model"
 
 	"app/api"
@@ -22,9 +25,24 @@ import (
 
 var linkToken = regexp.MustCompile(`\A[0-9a-f]{64}\z`)
 
-// Link is the one that works, or nil.
-func Link(ctx context.Context, board *models.Dashboard) (*models.PublicLink, error) {
-	link, err := working(tenant.Query[models.PublicLink](ctx)).WhereEq("dashboard_id", board.ID).OrderByDesc("id").First(ctx)
+// Terms of a link are what somebody decides about it. Nil leaves one as it is, or as a new
+// link is born.
+type LinkTerms struct {
+	AI        *bool   // off in a new one
+	Downloads *bool   // in a new one, what who makes it may do
+	Password  *string // empty for none
+	LastDay   *string // empty for no end
+}
+
+// Links are the ones of a dashboard and of its cards, also when their last day is over: that
+// can still be changed.
+func Links(ctx context.Context, board *models.Dashboard) ([]models.PublicLink, error) {
+	return standing(tenant.Query[models.PublicLink](ctx)).WhereEq("dashboard_id", board.ID).OrderBy("id").Get(ctx)
+}
+
+// Link is the one of a dashboard, or of the card of it that has the ULID, or nil.
+func Link(ctx context.Context, board *models.Dashboard, card string) (*models.PublicLink, error) {
+	link, err := of(standing(tenant.Query[models.PublicLink](ctx)), board, card).OrderByDesc("id").First(ctx)
 	if db.IsNotFound(err) {
 		return nil, nil
 	}
@@ -32,99 +50,204 @@ func Link(ctx context.Context, board *models.Dashboard) (*models.PublicLink, err
 	return &link, err
 }
 
-func working(links *model.Builder[models.PublicLink]) *model.Builder[models.PublicLink] {
+func of(links *model.Builder[models.PublicLink], board *models.Dashboard, card string) *model.Builder[models.PublicLink] {
+	links = links.WhereEq("dashboard_id", board.ID)
+	if card == "" {
+		return links.WhereNull("widget_ulid")
+	}
+
+	return links.WhereEq("widget_ulid", card)
+}
+
+func standing(links *model.Builder[models.PublicLink]) *model.Builder[models.PublicLink] {
 	return links.WhereEq("enabled", true).WhereNull("revoked_at")
 }
 
-// Publicize returns the link of a dashboard that was already offered, and whether it is
-// new. There is only one: another address would break the copies that people have. AI and
-// downloads are nil to leave them as they are. A new one is without AI, and lets others
-// download when who makes it may.
-func Publicize(ctx context.Context, board *models.Dashboard, ai, downloads *bool) (link *models.PublicLink, created bool, err error) {
+// Lasting are the rows of public_links that still have a day to work, in SQL with the day of
+// today in the organization as its value.
+const Lasting = "(last_day IS NULL OR last_day >= ?)"
+
+// Day is today, as the last day of a link is written.
+func Day(ctx context.Context) (string, error) {
+	today, err := tenant.Today(ctx)
+
+	return today.Format(time.DateOnly), err
+}
+
+// Publicize returns the link of what was already offered, which is a dashboard or a card of
+// it, and whether it is new. There is only one for each: another address would break the
+// copies that people have.
+func Publicize(ctx context.Context, document *boards.Document, terms LinkTerms) (link *models.PublicLink, created bool, err error) {
+	board, card := document.Dashboard, document.Single()
+	var password *string
+	if terms.Password != nil && *terms.Password != "" {
+		hashed, err := hash.Make(ctx, *terms.Password)
+		if err != nil {
+			return nil, false, err
+		}
+		password = &hashed
+	}
 	err = boards.Alone(ctx, board, func(ctx context.Context) error {
-		if link, err = Link(ctx, board); err != nil {
+		if link, err = Link(ctx, board, card); err != nil {
 			return err
 		}
-		if link != nil {
-			changes := db.Values{}
-			if ai != nil && *ai != link.AIEnabled {
-				changes["ai_enabled"] = *ai
+		if link == nil {
+			downloads := terms.Downloads
+			if downloads == nil {
+				may, err := permissions.MayDownload(ctx)
+				if err != nil {
+					return err
+				}
+				downloads = &may
 			}
-			if downloads != nil && *downloads != link.DownloadsEnabled {
-				changes["downloads_enabled"] = *downloads
+			secret := make([]byte, 32)
+			_, _ = rand.Read(secret) // never fails
+			link = &models.PublicLink{
+				DashboardID: board.ID, Token: hex.EncodeToString(secret), Enabled: true, WidgetULID: optional(card),
+				AIEnabled: terms.AI != nil && *terms.AI, DownloadsEnabled: *downloads,
+				Password: password, CreatedBy: tenant.Author(ctx),
 			}
-			if len(changes) == 0 {
-				return nil
+			if terms.LastDay != nil {
+				link.LastDay = optional(*terms.LastDay)
 			}
-			if err := model.Update(ctx, link, changes); err != nil {
+			created = true
+			if err := tenant.Create(ctx, link); err != nil {
 				return err
 			}
 
-			return audit.Record(ctx, models.LinkChanged, audit.OfDashboard(board), choices(link))
+			return tell(ctx, models.LinkOpened, board, link)
 		}
-		if downloads == nil {
-			may, err := permissions.MayDownload(ctx)
-			if err != nil {
-				return err
-			}
-			downloads = &may
-		}
-		secret := make([]byte, 32)
-		_, _ = rand.Read(secret) // never fails
-		link = &models.PublicLink{
-			DashboardID: board.ID, Token: hex.EncodeToString(secret), Enabled: true,
-			AIEnabled: ai != nil && *ai, DownloadsEnabled: *downloads, CreatedBy: tenant.Author(ctx),
-		}
-		created = true
 
-		if err := tenant.Create(ctx, link); err != nil {
+		changes := db.Values{}
+		if terms.AI != nil && *terms.AI != link.AIEnabled {
+			changes["ai_enabled"] = *terms.AI
+		}
+		if terms.Downloads != nil && *terms.Downloads != link.DownloadsEnabled {
+			changes["downloads_enabled"] = *terms.Downloads
+		}
+		if terms.Password != nil && (password != nil || link.Password != nil) {
+			changes["password"] = password
+		}
+		if terms.LastDay != nil && *terms.LastDay != text(link.LastDay) {
+			changes["last_day"] = optional(*terms.LastDay)
+		}
+		if len(changes) == 0 {
+			return nil
+		}
+		if err := model.Update(ctx, link, changes); err != nil {
 			return err
 		}
 
-		return audit.Record(ctx, models.LinkOpened, audit.OfDashboard(board), choices(link))
+		return tell(ctx, models.LinkChanged, board, link)
 	})
 
 	return link, created, err
 }
 
-func choices(link *models.PublicLink) audit.Details {
-	return audit.Details{"ai": link.AIEnabled, "downloads": link.DownloadsEnabled}
+func optional(text string) *string {
+	if text == "" {
+		return nil
+	}
+
+	return &text
 }
 
-// Withdraw makes every link of a dashboard stop working, for good.
-func Withdraw(ctx context.Context, board *models.Dashboard) error {
+func text(value *string) string {
+	if value == nil {
+		return ""
+	}
+
+	return *value
+}
+
+func tell(ctx context.Context, action models.AuditAction, board *models.Dashboard, link *models.PublicLink) error {
+	details := audit.Details{"ai": link.AIEnabled, "downloads": link.DownloadsEnabled, "password": link.Password != nil}
+	if link.LastDay != nil {
+		details["until"] = *link.LastDay
+	}
+
+	return record(ctx, action, board, text(link.WidgetULID), details)
+}
+
+// record says which card it is about, when it is not the whole dashboard.
+func record(ctx context.Context, action models.AuditAction, board *models.Dashboard, card string, details audit.Details) error {
+	if card != "" {
+		names, err := tenant.WithTrash[models.Widget](ctx).WhereEq("ulid", card).Pluck[string](ctx, "name")
+		if err != nil {
+			return err
+		}
+		if len(names) > 0 {
+			details["card"] = names[0]
+		}
+	}
+
+	return audit.Record(ctx, action, audit.OfDashboard(board), details)
+}
+
+// Withdraw makes the link of a dashboard, or of a card of it, stop working for good.
+func Withdraw(ctx context.Context, board *models.Dashboard, card string) error {
 	return db.Transaction(ctx, func(ctx context.Context) error {
-		closed, err := withdraw(ctx, board)
+		closed, err := of(tenant.Query[models.PublicLink](ctx), board, card).WhereNull("revoked_at").
+			Update(ctx, db.Values{"enabled": false, "revoked_at": date.Now(ctx)})
 		if err != nil || closed == 0 {
 			return err
 		}
 
-		return audit.Record(ctx, models.LinkClosed, audit.OfDashboard(board), nil)
+		return record(ctx, models.LinkClosed, board, card, audit.Details{})
 	})
 }
 
-func withdraw(ctx context.Context, board *models.Dashboard) (int64, error) {
-	return tenant.Query[models.PublicLink](ctx).WhereEq("dashboard_id", board.ID).WhereNull("revoked_at").
-		Update(ctx, db.Values{"enabled": false, "revoked_at": date.Now(ctx)})
-}
-
 // EnterWithLink returns the context of the visit that a link allows. Whatever is wrong with
-// it, it does not exist.
-func EnterWithLink(ctx context.Context, token string) (context.Context, error) {
-	token = strings.ToLower(token)
-	if !linkToken.MatchString(token) {
-		return nil, api.NotFound()
-	}
-	link, err := working(tenant.Unscoped[models.PublicLink]("the token says which organization it is of")).WhereEq("token", token).First(ctx)
+// it, it does not exist. The key is what Unlock gave for the password, when it has one.
+func EnterWithLink(ctx context.Context, token, key string) (context.Context, error) {
+	ctx, link, err := byToken(ctx, token)
 	if err != nil {
 		return nil, err
+	}
+	if !unlocked(ctx, link, key) {
+		return nil, api.Fail(http.StatusUnauthorized, api.LinkPasswordRequired, "This link has a password.")
+	}
+
+	return ctx, nil
+}
+
+// AgainWithLink enters with a link that somebody used before, and whose password they had, if it
+// still works.
+func AgainWithLink(ctx context.Context, id int64) (context.Context, error) {
+	ctx, _, err := follow(ctx, "id", id)
+
+	return ctx, err
+}
+
+func byToken(ctx context.Context, token string) (context.Context, *models.PublicLink, error) {
+	token = strings.ToLower(token)
+	if !linkToken.MatchString(token) {
+		return nil, nil, api.NotFound()
+	}
+
+	return follow(ctx, "token", token)
+}
+
+func follow(ctx context.Context, column string, value any) (context.Context, *models.PublicLink, error) {
+	link, err := standing(tenant.Unscoped[models.PublicLink]("the link says which organization it is of")).WhereEq(column, value).First(ctx)
+	if err != nil {
+		return nil, nil, err
 	}
 	organization, board, err := find(ctx, link.OrganizationID, "id", link.DashboardID, "id")
 	if err != nil {
-		return nil, err
+		return nil, nil, err
+	}
+	ctx = Enter(ctx, organization, &Visit{
+		Reader: usage.Reader{Channel: models.PublicChannel, LinkID: link.ID}, Dashboard: board,
+		AI: link.AIEnabled, Downloads: link.DownloadsEnabled, card: text(link.WidgetULID),
+	})
+	today, err := Day(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	if link.LastDay != nil && *link.LastDay < today {
+		return nil, nil, api.NotFound()
 	}
 
-	return Enter(ctx, organization, &Visit{
-		Reader: usage.Reader{Channel: models.PublicChannel, LinkID: link.ID}, Dashboard: board, AI: link.AIEnabled, Downloads: link.DownloadsEnabled,
-	}), nil
+	return ctx, &link, nil
 }

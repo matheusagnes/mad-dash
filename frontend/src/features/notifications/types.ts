@@ -2,10 +2,10 @@
 // widget threshold alerts. Both mirror the backend payloads exactly (camelCase
 // on the wire, snake_case in the database).
 
-export type ScheduleKind = 'daily' | 'weekly' | 'monthly';
+export type ScheduleKind = 'hourly' | 'daily' | 'weekly' | 'monthly';
 
 /** Formats a digest can carry as real files (email deliveries only). */
-export type AttachmentFormat = 'csv' | 'xlsx';
+export type AttachmentFormat = 'pdf' | 'csv' | 'xlsx';
 
 /**
  * What the scheduled delivery contains: the tables (`digest`, the default and
@@ -28,6 +28,7 @@ export interface SubscriptionDelivery {
   reason?:
     | 'report'
     | 'access'
+    | 'filters'
     | 'transport'
     | 'completion'
     | 'content'
@@ -43,6 +44,7 @@ export interface SubscriptionDelivery {
   unavailableWidgets?: number;
   omittedWidgets?: number;
   attachmentWarnings?: number;
+  pdfFailed?: boolean;
   version?: number;
 }
 
@@ -54,6 +56,14 @@ export interface DashboardSubscription {
   /** Channel ULIDs. ADDITIVE to `recipients` — a subscription may use both. */
   channels: string[];
   attachments: AttachmentFormat[];
+  /** Values of filters of the dashboard, by their keys, in place of its own. */
+  filters: Record<string, string>;
+  /** The charts go as pictures. */
+  charts: boolean;
+  onlyWithRows: boolean;
+  /** Of the email, in place of the name of the dashboard. */
+  subject: string | null;
+  replyTo: string | null;
   scheduleKind: ScheduleKind;
   /** 0-23, in `timezone`. */
   hour: number;
@@ -79,6 +89,11 @@ export interface SubscriptionPayload {
   recipients: string[];
   channels: string[];
   attachments: AttachmentFormat[];
+  filters: Record<string, string>;
+  charts: boolean;
+  onlyWithRows: boolean;
+  subject: string | null;
+  replyTo: string | null;
   scheduleKind: ScheduleKind;
   hour: number;
   weekday?: number | null;
@@ -89,7 +104,8 @@ export interface SubscriptionPayload {
 
 export type AlertOperator = 'gt' | 'gte' | 'lt' | 'lte' | 'eq';
 
-export type AlertAggregation = 'first' | 'max' | 'min' | 'sum' | 'percent_change' | 'age_hours';
+export type AlertAggregation =
+  'first' | 'max' | 'min' | 'sum' | 'percent_change' | 'age_hours' | 'rows';
 
 export interface AlertEvaluation {
   status: 'started' | 'quiet' | 'accepted' | 'partial' | 'failed' | 'unavailable' | 'skipped';
@@ -231,7 +247,7 @@ export interface ChannelTestResult {
   channel: NotificationChannel;
 }
 
-export const SCHEDULE_KINDS: ScheduleKind[] = ['daily', 'weekly', 'monthly'];
+export const SCHEDULE_KINDS: ScheduleKind[] = ['hourly', 'daily', 'weekly', 'monthly'];
 export const SUBSCRIPTION_MODES: SubscriptionMode[] = ['digest', 'insight'];
 export const ALERT_OPERATORS: AlertOperator[] = ['gt', 'gte', 'lt', 'lte', 'eq'];
 export const ALERT_AGGREGATIONS: AlertAggregation[] = [
@@ -241,6 +257,7 @@ export const ALERT_AGGREGATIONS: AlertAggregation[] = [
   'sum',
   'percent_change',
   'age_hours',
+  'rows',
 ];
 export const CHANNEL_TYPES: ChannelType[] = ['email', 'slack', 'webhook'];
-export const ATTACHMENT_FORMATS: AttachmentFormat[] = ['csv', 'xlsx'];
+export const ATTACHMENT_FORMATS: AttachmentFormat[] = ['pdf', 'csv', 'xlsx'];

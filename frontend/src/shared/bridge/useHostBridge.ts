@@ -1,11 +1,12 @@
 // Shared host bridge — React glue (handshake, origin lock, resize reporting).
 //
-// Parameterized over `capabilities` + `allowedOrigins` so any entry can share
-// the exact handshake/origin-lock logic and differ only in what it announces
-// and which origins it trusts.
+// Only the page that has the iframe is heard, and the browser only lets allowed sites have it
+// (frame-ancestors, in backend/studio). A window that opened this one, or that found it some
+// other way, is nobody.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  type HostFilters,
   type HostInit,
   type HostTheme,
   type HostToken,
@@ -13,12 +14,12 @@ import {
   parseInbound,
   send as bridgeSend,
 } from './protocol';
-import { isAllowedOrigin } from './origin';
 
 export interface HostBridgeHandlers {
-  onInit?: (m: HostInit) => void;
+  onInit?: (m: HostInit, origin: string) => void;
   onTheme?: (m: HostTheme) => void;
   onToken?: (m: HostToken) => void;
+  onFilters?: (m: HostFilters) => void;
 }
 
 export interface HostBridge {
@@ -34,11 +35,9 @@ export interface UseHostBridgeOptions {
   handlers: HostBridgeHandlers;
   /** Announced in embed:ready (broadcast to '*'); no secret. */
   capabilities: string[];
-  /** Resolved allowlist; empty (dev only) accepts any origin with a warning. */
-  allowedOrigins: string[];
 }
 
-export function useHostBridge({ handlers, capabilities, allowedOrigins }: UseHostBridgeOptions): HostBridge {
+export function useHostBridge({ handlers, capabilities }: UseHostBridgeOptions): HostBridge {
   const handlersRef = useRef(handlers);
   handlersRef.current = handlers;
 
@@ -52,17 +51,9 @@ export function useHostBridge({ handlers, capabilities, allowedOrigins }: UseHos
   }, []);
 
   useEffect(() => {
-    if (allowedOrigins.length === 0) {
-      console.warn(
-        '[bridge] allowlist is empty — accepting any postMessage origin. Set it before shipping.',
-      );
-    }
-
     function onMessage(e: MessageEvent) {
-      if (!isAllowedOrigin(e.origin, allowedOrigins)) {
-        console.warn('[bridge] dropped message from disallowed origin:', e.origin);
-        return;
-      }
+      if (window.parent === window || e.source !== window.parent) return;
+      if (hostOriginRef.current !== null && e.origin !== hostOriginRef.current) return;
       const msg = parseInbound(e.data);
       if (!msg) return;
 
@@ -76,13 +67,16 @@ export function useHostBridge({ handlers, capabilities, allowedOrigins }: UseHos
       switch (msg.type) {
         case 'host:init':
           setReady(true);
-          h.onInit?.(msg);
+          h.onInit?.(msg, e.origin);
           break;
         case 'host:theme':
           h.onTheme?.(msg);
           break;
         case 'host:token':
           h.onToken?.(msg);
+          break;
+        case 'host:filters':
+          h.onFilters?.(msg);
           break;
       }
     }
@@ -97,21 +91,23 @@ export function useHostBridge({ handlers, capabilities, allowedOrigins }: UseHos
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Report content height to the host (coalesced via rAF).
+  // Report content height to the host (coalesced via rAF). The document itself is as high as the
+  // iframe, so it is what is inside that tells.
   useEffect(() => {
-    if (typeof ResizeObserver === 'undefined') return;
+    const root = document.getElementById('embed-root');
+    if (root === null || typeof ResizeObserver === 'undefined') return;
     let frame = 0;
     let last = -1;
     const ro = new ResizeObserver(() => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
-        const height = Math.ceil(document.documentElement.scrollHeight);
+        const height = Math.ceil(root.getBoundingClientRect().height);
         if (height === last) return;
         last = height;
         bridgeSend({ type: 'embed:resize', height }, hostOriginRef.current ?? '*');
       });
     });
-    ro.observe(document.documentElement);
+    ro.observe(root);
     return () => {
       cancelAnimationFrame(frame);
       ro.disconnect();

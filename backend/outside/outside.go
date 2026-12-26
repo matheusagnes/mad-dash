@@ -28,10 +28,14 @@ import (
 type Visit struct {
 	usage.Reader
 	Dashboard *models.Dashboard
-	AI        bool // whether they may ask the assistant
-	Downloads bool // whether they may make files of what they see
+	AI        bool   // whether they may ask the assistant
+	Downloads bool   // whether they may make files of what they see
+	ThemeID   *int64 // the one of the token, before the one of the dashboard
+
+	TokenID int64 // of an embed
 
 	versionID *int64 // nil follows what is published
+	card      string // the only one that it opens, or empty for the whole dashboard
 	allowed   []string
 	locked    map[string]any
 }
@@ -57,7 +61,7 @@ func (v *Visit) Open(ctx context.Context) (*boards.Document, error) {
 	if id == nil {
 		id = v.Dashboard.PublishedVersionID
 	}
-	document, err := open(ctx, v.Dashboard, id)
+	document, err := open(ctx, v.Dashboard, id, v.card)
 	if err != nil {
 		return nil, err
 	}
@@ -110,7 +114,8 @@ func (v *Visit) Access(document *boards.Document) dashboard.Access {
 	return access
 }
 
-func open(ctx context.Context, board *models.Dashboard, version *int64) (*boards.Document, error) {
+// open reads a version, and leaves only one card in it when there is one to choose.
+func open(ctx context.Context, board *models.Dashboard, version *int64, card string) (*boards.Document, error) {
 	unpublished := api.Fail(http.StatusConflict, api.DashboardNotPublished, "This dashboard has no published version.")
 	if version == nil {
 		return nil, unpublished
@@ -122,16 +127,30 @@ func open(ctx context.Context, board *models.Dashboard, version *int64) (*boards
 	if err != nil {
 		return nil, err
 	}
+	document, err := boards.At(board, &found)
+	if err != nil || card == "" {
+		return document, err
+	}
+	there, err := document.Only(card)
+	if err == nil && !there {
+		err = api.NotFound()
+	}
 
-	return boards.At(board, &found)
+	return document, err
 }
 
-// MayLeave tells whether what is published now can be shown outside.
-func MayLeave(ctx context.Context, board *models.Dashboard) error {
+// Published is what people outside would see now of a dashboard.
+func Published(ctx context.Context, board *models.Dashboard) (*boards.Document, error) {
+	return open(ctx, board, board.PublishedVersionID, "")
+}
+
+// MayLeave tells whether what is published now of a dashboard, or of a card of it, can be shown
+// outside.
+func MayLeave(ctx context.Context, board *models.Dashboard, card string) error {
 	if board.PublishedVersionID == nil {
 		return nil
 	}
-	document, err := open(ctx, board, board.PublishedVersionID)
+	document, err := open(ctx, board, board.PublishedVersionID, card)
 	if err != nil {
 		return err
 	}
@@ -176,10 +195,10 @@ func mayLeave(ctx context.Context, document *boards.Document) error {
 	return nil
 }
 
-// Offer checks that the member may show outside what is published of a dashboard, and
-// returns it: nobody opens to others what they cannot see.
-func Offer(ctx context.Context, may *permissions.Permissions, board *models.Dashboard) (*boards.Document, error) {
-	document, err := open(ctx, board, board.PublishedVersionID)
+// Offer checks that the member may show outside what is published of a dashboard, or of a card
+// of it, and returns it: nobody opens to others what they cannot see.
+func Offer(ctx context.Context, may *permissions.Permissions, board *models.Dashboard, card string) (*boards.Document, error) {
+	document, err := open(ctx, board, board.PublishedVersionID, card)
 	if err != nil {
 		return nil, err
 	}

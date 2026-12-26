@@ -1,4 +1,4 @@
-import { getBlockLocale } from './format';
+import { formatNumber, getBlockLocale } from './format';
 import type { Notice, Tone } from './types';
 
 // The words that the blocks themselves say. They cannot use the translations of the studio:
@@ -7,10 +7,21 @@ import type { Notice, Tone } from './types';
 const pt = {
   goal: 'Meta',
   reached: 'da meta',
+  goalPeriod: (from: string, to: string) => `Período da meta: ${from} a ${to}`,
+  goalProgress: (value: string, target: string, percent: string) =>
+    `${value} de ${target} · ${percent} da meta`,
   trend: 'Tendência',
   trendOf: (name: string) => `Tendência de ${name}`,
   total: 'Total',
   noData: 'Sem dados',
+  moreRows: (n: number | null) =>
+    n === null
+      ? 'Há mais linhas, que não couberam aqui'
+      : n === 1
+        ? 'Há mais 1 linha, que não coube aqui'
+        : `Há mais ${formatNumber(n)} linhas, que não couberam aqui`,
+  tooWide: (n: number) =>
+    `A tabela tem ${n} colunas e não cabe na página: exporte em Excel para ver todas`,
   others: 'Demais valores',
   openEnd: 'em andamento',
   from: 'de',
@@ -64,10 +75,20 @@ type Texts = typeof pt;
 const en: Texts = {
   goal: 'Goal',
   reached: 'of the goal',
+  goalPeriod: (from, to) => `Goal period: ${from} to ${to}`,
+  goalProgress: (value, target, percent) => `${value} of ${target} · ${percent} of goal`,
   trend: 'Trend',
   trendOf: (name) => `Trend of ${name}`,
   total: 'Total',
   noData: 'No data',
+  moreRows: (n) =>
+    n === null
+      ? 'There are more rows, which did not fit here'
+      : n === 1
+        ? 'There is 1 more row, which did not fit here'
+        : `There are ${formatNumber(n)} more rows, which did not fit here`,
+  tooWide: (n) =>
+    `The table has ${n} columns and does not fit in the page: export it to Excel to see them all`,
   others: 'Other values',
   openEnd: 'in progress',
   from: 'from',
@@ -119,10 +140,20 @@ const en: Texts = {
 const es: Texts = {
   goal: 'Meta',
   reached: 'de la meta',
+  goalPeriod: (from, to) => `Período de la meta: ${from} a ${to}`,
+  goalProgress: (value, target, percent) => `${value} de ${target} · ${percent} de la meta`,
   trend: 'Tendencia',
   trendOf: (name) => `Tendencia de ${name}`,
   total: 'Total',
   noData: 'Sin datos',
+  moreRows: (n) =>
+    n === null
+      ? 'Hay más filas, que no cupieron aquí'
+      : n === 1
+        ? 'Hay 1 fila más, que no cupo aquí'
+        : `Hay ${formatNumber(n)} filas más, que no cupieron aquí`,
+  tooWide: (n) =>
+    `La tabla tiene ${n} columnas y no cabe en la página: expórtela a Excel para verlas todas`,
   others: 'Otros valores',
   openEnd: 'en curso',
   from: 'de',

@@ -12,7 +12,7 @@
  * as much here. Only the WRITE side of the history is not shared: a probe
  * returns result columns, not rows, so there is no run to record.
  */
-import Editor, { type Monaco } from '@monaco-editor/react';
+import type { Monaco } from '@monaco-editor/react';
 import type { editor, IDisposable, Position } from 'monaco-editor';
 import { Loader2, Play } from 'lucide-react';
 import { useEffect, useRef } from 'react';
@@ -29,6 +29,7 @@ import {
 import { ApiError } from '@/lib/http';
 import { Button } from '@/shared/ui/button';
 import { Skeleton } from '@/shared/ui/skeleton';
+import SqlEditor from '@/shared/ui/sql-editor';
 
 interface SqlModelEditorProps {
   value: string;
@@ -173,9 +174,8 @@ export function SqlModelEditor({
       </div>
 
       <div className="h-[320px] overflow-hidden rounded-md border border-border">
-        <Editor
+        <SqlEditor
           height="100%"
-          language="sql"
           theme={dark ? 'vs-dark' : 'light'}
           value={value}
           onChange={(v) => onChange(v ?? '')}

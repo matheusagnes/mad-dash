@@ -26,6 +26,8 @@ import {
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink, useLocation } from 'react-router';
+import { BrandMark } from '@/features/brand/BrandMark';
+import { useCurrentOrganization } from '@/features/settings/queries';
 import { useSessionStore } from '@/features/auth/session-store';
 import { useCurrentRole } from '@/features/organizations/queries';
 import { useUiStore } from '@/app/ui-store';
@@ -38,8 +40,6 @@ import {
   DropdownMenuTrigger,
 } from '@/shared/ui/dropdown-menu';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
-
-const APP_NAME = import.meta.env.VITE_APP_NAME ?? 'mad-dash';
 
 type NavigationItem = { to: string; labelKey: string; icon: typeof BarChart3 };
 const MAIN_ITEMS: NavigationItem[] = [
@@ -63,6 +63,7 @@ const MORE_ITEMS: NavigationItem[] = [
 ];
 
 function Brand({ collapsed = false }: { collapsed?: boolean }) {
+  const brand = useCurrentOrganization().data?.brand;
   return (
     <div
       className={cn(
@@ -70,14 +71,7 @@ function Brand({ collapsed = false }: { collapsed?: boolean }) {
         collapsed && 'justify-center px-0',
       )}
     >
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-        <BarChart3 className="h-[18px] w-[18px]" />
-      </span>
-      {!collapsed && (
-        <span className="truncate text-base font-bold tracking-tight text-foreground">
-          {APP_NAME}
-        </span>
-      )}
+      <BrandMark brand={brand} isShort={collapsed} />
     </div>
   );
 }

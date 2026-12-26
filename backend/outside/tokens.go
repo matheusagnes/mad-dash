@@ -42,6 +42,7 @@ type claims struct {
 	ID           string         `json:"jti"`
 	Organization string         `json:"org"`
 	Dashboard    string         `json:"dash"`
+	Card         string         `json:"card,omitzero"` // the only widget that it opens
 	Version      *int64         `json:"ver"`
 	Params       jsontext.Value `json:"params"`
 	Allow        []string       `json:"allow"`
@@ -62,6 +63,7 @@ type Terms struct {
 	AI      bool
 	// Downloads lets the visitor make files of what they see.
 	Downloads bool
+	ThemeID   *int64 // before the one of the dashboard
 }
 
 type Token struct {
@@ -71,7 +73,7 @@ type Token struct {
 	ExpiresAt string `json:"expiresAt"`
 }
 
-// Issue makes a token for a dashboard that was already offered, as it is published now.
+// Issue makes a token for what was already offered, as it is published now.
 func Issue(ctx context.Context, document *boards.Document, terms Terms) (*Token, error) {
 	loose, err := unheld(document, terms.Params)
 	if err != nil {
@@ -96,7 +98,7 @@ func Issue(ctx context.Context, document *boards.Document, terms Terms) (*Token,
 	allow := append([]string{}, terms.Allow...)
 	row := &models.EmbedToken{
 		JTI: models.NewULID(ctx), DashboardID: board.ID, Subject: terms.Subject, Params: string(params),
-		AIEnabled: terms.AI, DownloadsEnabled: terms.Downloads, IssuedBy: tenant.Author(ctx), ExpiresAt: now.Add(ttl),
+		AIEnabled: terms.AI, DownloadsEnabled: terms.Downloads, WidgetULID: optional(document.Single()), ThemeID: terms.ThemeID, IssuedBy: tenant.Author(ctx), ExpiresAt: now.Add(ttl),
 	}
 	if !terms.Latest {
 		row.DashboardVersionID = board.PublishedVersionID
@@ -109,7 +111,7 @@ func Issue(ctx context.Context, document *boards.Document, terms Terms) (*Token,
 
 	payload, err := json.Marshal(claims{
 		Issuer: issuer, Audience: audience, Subject: subject + board.ULID, ID: row.JTI,
-		Organization: tenant.Organization(ctx).ULID, Dashboard: board.ULID, Version: row.DashboardVersionID,
+		Organization: tenant.Organization(ctx).ULID, Dashboard: board.ULID, Card: document.Single(), Version: row.DashboardVersionID,
 		Params: params, Allow: allow, AI: terms.AI, Downloads: terms.Downloads, EndUser: terms.Subject,
 		IssuedAt: now.Unix(), Expires: row.ExpiresAt.Unix(),
 	})
@@ -184,16 +186,9 @@ func EnterWithToken(ctx context.Context, token string) (context.Context, error) 
 	if err != nil {
 		return nil, err
 	}
-	params, err := ordered.Decode(c.Params)
+	visit, err := c.visit(board)
 	if err != nil {
 		return nil, InvalidToken()
-	}
-	visit := &Visit{
-		Reader: usage.Reader{Channel: models.EmbedChannel, EmbedJTI: c.ID}, Dashboard: board, AI: c.AI, Downloads: c.Downloads,
-		versionID: c.Version, allowed: c.Allow, locked: map[string]any{},
-	}
-	for name, value := range ordered.Entries(params) {
-		visit.locked[name] = value
 	}
 	ctx = Enter(ctx, organization, visit)
 
@@ -205,6 +200,7 @@ func EnterWithToken(ctx context.Context, token string) (context.Context, error) 
 	if err != nil {
 		return nil, err
 	}
+	visit.TokenID, visit.ThemeID = row.ID, row.ThemeID
 	if row.LastUsedAt == nil || row.LastUsedAt.Before(now.Add(-time.Minute)) {
 		if _, err := tenant.Query[models.EmbedToken](ctx).WhereEq("id", row.ID).Update(ctx, db.Values{"last_used_at": now}); err != nil {
 			return nil, err
@@ -212,6 +208,46 @@ func EnterWithToken(ctx context.Context, token string) (context.Context, error) 
 	}
 
 	return ctx, nil
+}
+
+// AgainWithToken enters with a token that somebody used before, if it still works.
+func AgainWithToken(ctx context.Context, id int64) (context.Context, error) {
+	row, err := tenant.Unscoped[models.EmbedToken]("the token says which organization it is of").
+		WhereEq("id", id).WhereNull("revoked_at").Where("expires_at", ">", date.Now(ctx)).First(ctx)
+	if err != nil {
+		return nil, err
+	}
+	organization, board, err := find(ctx, row.OrganizationID, "id", row.DashboardID, "id")
+	if err != nil {
+		return nil, err
+	}
+	c := claims{ID: row.JTI, Card: text(row.WidgetULID), Version: row.DashboardVersionID, Params: jsontext.Value(row.Params), AI: row.AIEnabled, Downloads: row.DownloadsEnabled}
+	if err := json.Unmarshal([]byte(row.Allow), &c.Allow); err != nil {
+		return nil, err
+	}
+	visit, err := c.visit(board)
+	if err != nil {
+		return nil, err
+	}
+	visit.TokenID, visit.ThemeID = row.ID, row.ThemeID
+
+	return Enter(ctx, organization, visit), nil
+}
+
+func (c *claims) visit(board *models.Dashboard) (*Visit, error) {
+	params, err := ordered.Decode(c.Params)
+	if err != nil {
+		return nil, err
+	}
+	visit := &Visit{
+		Reader: usage.Reader{Channel: models.EmbedChannel, EmbedJTI: c.ID}, Dashboard: board, AI: c.AI, Downloads: c.Downloads,
+		versionID: c.Version, card: c.Card, allowed: c.Allow, locked: map[string]any{},
+	}
+	for name, value := range ordered.Entries(params) {
+		visit.locked[name] = value
+	}
+
+	return visit, nil
 }
 
 func read(ctx context.Context, token string) (*claims, error) {

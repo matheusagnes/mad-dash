@@ -9,7 +9,7 @@ import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { setEventMarkerStrings } from '@/shared/blocks/annotations';
 import { setBlockLocale } from '@/shared/blocks/format';
-import { resolveAllowlist } from '@/shared/bridge/origin';
+import { PdfButton } from '@/shared/export/PdfButton';
 import { useHostBridge } from '@/shared/bridge/useHostBridge';
 import { embedI18n, resolveLocale } from './i18n';
 import { normalizeDoc } from './lib/layout';
@@ -18,8 +18,7 @@ import { EmbedCanvas } from './components/EmbedCanvas';
 import { EmbedFilterBar } from './components/EmbedFilterBar';
 import { EmbedFullscreen } from './components/EmbedFullscreen';
 import { EmbedTabBar } from './components/EmbedTabBar';
-
-const ALLOWED_ORIGINS = resolveAllowlist(import.meta.env.VITE_EMBED_ALLOWED_ORIGINS);
+import { EIcon } from './components/icons';
 
 // The assistant is an OPT-IN capability of the embed token (meta.ai), so its
 // whole module graph is a separate chunk fetched only after a dashboard comes
@@ -43,6 +42,7 @@ export function EmbedApp({ dev = false }: { dev?: boolean }) {
   const dashboard = useEmbedStore((s) => s.dashboard);
   const fullscreenId = useEmbedStore((s) => s.fullscreenId);
   const error = useEmbedStore((s) => s.error);
+  const pdf = useEmbedStore((s) => s.pdf);
   const locale = useEmbedStore((s) => s.locale);
 
   /** Read-only tab selection (null = the document's first/implicit tab). */
@@ -53,15 +53,16 @@ export function EmbedApp({ dev = false }: { dev?: boolean }) {
 
   const bridge = useHostBridge({
     capabilities: ['dashboard', 'filters', 'fullscreen', 'xlsx'],
-    allowedOrigins: ALLOWED_ORIGINS,
     handlers: {
-      onInit: (msg) => {
+      onInit: (msg, origin) => {
         const s = useEmbedStore.getState();
-        s.applyInit(msg);
+        // Our own pages need no permission to show it.
+        s.applyInit(msg, origin === window.location.origin ? undefined : origin);
         void s.loadDashboard();
       },
       onTheme: (msg) => useEmbedStore.getState().applyTheme(msg.theme),
       onToken: (msg) => useEmbedStore.getState().applyToken(msg.token),
+      onFilters: (msg) => useEmbedStore.getState().applyHostFilters(msg.filters),
     },
   });
 
@@ -137,6 +138,15 @@ export function EmbedApp({ dev = false }: { dev?: boolean }) {
     );
   }
 
+  if (error?.code === 'embed.site_not_allowed') {
+    return (
+      <div className="embed-state" role="alert">
+        <h2 className="embed-state__title">{t('state.siteTitle')}</h2>
+        <p className="embed-state__desc">{t('state.siteDesc')}</p>
+      </div>
+    );
+  }
+
   if (status === 'error' || !dashboard) {
     return (
       <div className="embed-state" role="alert">
@@ -161,6 +171,11 @@ export function EmbedApp({ dev = false }: { dev?: boolean }) {
         zone={dashboard.timezone}
         manual={doc.manualFilters}
       />
+      {dashboard.downloads !== false && (
+        <div className="embed-tools">
+          <PdfButton name={dashboard.name} icon={<EIcon name="file" size={12} />} make={pdf} />
+        </div>
+      )}
       <EmbedTabBar tabs={doc.tabs} activeTabId={tabId} onSelect={setActiveTabId} />
       <EmbedCanvas doc={doc} tabId={tabId} />
       {fullscreenId !== null && <EmbedFullscreen widgetUlid={fullscreenId} />}

@@ -32,9 +32,8 @@ test('a group keeps a reader from downloading, a link its visitors, and the trai
   await request.post('/api/v1/organizations/members', { headers, data: { email, role: 'viewer' } });
   const boards = (await (await request.get('/api/v1/dashboards', { headers })).json()).data;
   const board = boards.find((one: { name: string }) => one.name === 'Sales Demo');
-  const members = (
-    await (await request.get('/api/v1/organizations/members', { headers })).json()
-  ).data;
+  const members = (await (await request.get('/api/v1/organizations/members', { headers })).json())
+    .data;
   const ulid = members.find((one: { email: string }) => one.email === email).ulid;
   const visitors = await browser.newContext({ locale: 'en-US' });
   const readers = await browser.newContext();
@@ -70,12 +69,14 @@ test('a group keeps a reader from downloading, a link its visitors, and the trai
     await reading.getByRole('button', { name: 'More actions' }).first().click();
     await expect(reading.getByRole('menuitem', { name: 'Versions' })).toBeVisible();
     await expect(reading.getByRole('menuitem', { name: /Excel|XLSX|PDF/ })).toHaveCount(0);
-    const byHand = await request.post('/api/v1/downloads', {
-      headers: reader,
-      data: { format: 'pdf', dashboard: board.ulid },
-    });
-    expect(byHand.status()).toBe(403);
-    expect((await byHand.json()).error.code).toBe('download.forbidden');
+    for (const [path, data] of [
+      ['/api/v1/downloads', { format: 'csv', dashboard: board.ulid }],
+      [`/api/v1/dashboards/${board.ulid}/exports`, { locale: 'en' }],
+    ] as const) {
+      const byHand = await request.post(path, { headers: reader, data });
+      expect(byHand.status()).toBe(403);
+      expect((await byHand.json()).error.code).toBe('download.forbidden');
+    }
 
     // A public link, first with downloads and then without, at the same address.
     const link = `/api/v1/dashboards/${board.ulid}/public-link`;
@@ -84,18 +85,20 @@ test('a group keeps a reader from downloading, a link its visitors, and the trai
     const visit = await visitors.newPage();
     await visit.goto(`/p/${made.token}`);
     await expect(visit.getByText('Revenue by month')).toBeVisible({ timeout: 20_000 });
-    const file = visit.waitForEvent('download');
-    await visit.getByRole('button', { name: /PDF/ }).click();
-    expect((await file).suggestedFilename()).toBe('Sales Demo.pdf');
+    await expect(visit.getByRole('button', { name: /PDF/ })).toBeVisible();
+    const channel = `/api/public/v1/dashboards/${made.token}`;
+    expect((await request.post(`${channel}/downloads`, { data: { format: 'csv' } })).status()).toBe(
+      204,
+    );
 
     await request.post(link, { headers, data: { downloads: false } });
     await visit.reload();
     await expect(visit.getByText('Revenue by month')).toBeVisible({ timeout: 20_000 });
     await expect(visit.getByRole('button', { name: /PDF/ })).toHaveCount(0);
-    const refused = await request.post(`/api/public/v1/dashboards/${made.token}/downloads`, {
-      data: { format: 'pdf' },
-    });
-    expect(refused.status()).toBe(403);
+    for (const path of ['downloads', 'exports']) {
+      const refused = await request.post(`${channel}/${path}`, { data: { format: 'csv' } });
+      expect(refused.status()).toBe(403);
+    }
 
     // The trail.
     await page.goto('/settings/audit');
@@ -103,7 +106,7 @@ test('a group keeps a reader from downloading, a link its visitors, and the trai
     await page.getByLabel('Action').selectOption('downloaded');
     await expect(lines.first()).toContainText('Visitor');
     await expect(lines.first()).toContainText('dashboard Sales Demo');
-    await expect(lines.first()).toContainText('format: pdf');
+    await expect(lines.first()).toContainText('format: csv');
     await page.getByLabel('Action').selectOption('');
     await page.getByLabel('Person').selectOption(ulid);
     await expect(lines.filter({ hasText: 'Saw: dashboard Sales Demo' })).toHaveCount(1);

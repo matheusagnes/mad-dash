@@ -41,7 +41,7 @@ Escolha tema, cor e idioma. Se mudar a publicação depois da revisão, atualize
 
 Abra a opção de exemplo completo de backend e React e baixe o starter. Extraia o arquivo em uma pasta de avaliação. O pacote contém o SDK, os dois aplicativos, testes e `config.json` com o dashboard, parâmetro, clientes e aparência selecionados. Ele não inclui sua credencial do Studio.
 
-Na configuração do frontend do mad-dash, autorize a origem local `http://127.0.0.1:4000` para o embed. Inclua também a origem do Studio se quiser usar as prévias ali. Reconstrua ou reinicie esse frontend depois da alteração. A [referência de embedding](embedding.md) explica `VITE_EMBED_ALLOWED_ORIGINS` e as origens da API.
+Autorize o site local `http://127.0.0.1:4000` em **Compartilhar → Incorporar** do dashboard, ou em `MD_EMBED_ALLOWED_ORIGINS` para todos. As prévias do Studio não precisam de nada. Veja [como autorizar o seu site](embedding.md#3-allow-your-site).
 
 No diretório extraído, copie `.env.example` para `.env`. No Studio, abra **Configurações → Integrações → Chaves de API** e crie uma chave com o papel **Edição**: ela aparece uma vez só. Coloque-a em `MAD_DASH_API_KEY`. Essa é uma configuração de servidor: não a coloque em `config.json`, no navegador ou em variável com prefixo `VITE_`.
 

@@ -307,6 +307,7 @@ the customers only put jobs in the queue, for the workers.
 | `mad-dash:prune-demos` | every 5 min | erases the visitors of a [public demonstration](public-demo.md) whose time ended |
 | `mad-dash:copy-tables` | every minute, with `MD_LAKE_SOCKET` | asks for the tables of the [lake](lake.md) whose time has come, and goes on with the copies that a server left in the middle |
 | `mad-dash:tidy-lakes` | daily, 04:00, with `MD_LAKE_SOCKET` | joins the small files of the lakes, and deletes old versions and what no copy needs |
+| `mad-dash:prune-pictures` | daily, 03:40 | deletes the pictures that no version of a [dashboard](brand-and-themes.md#pictures-in-a-dashboard) has, a day after they were sent |
 | `mad-dash:prune-trash` | daily, 03:20 | permanently deletes objects trashed longer ago than `MD_TRASH_RETENTION_DAYS` |
 
 `prune-usage`, `prune-query-runs`, `prune-agent-calls`, `prune-audit`, `prune-sign-ins` and `prune-trash` take `--days=N`, for

@@ -26,6 +26,15 @@ var services = map[string]string{
 	"hcaptcha":  "https://api.hcaptcha.com/siteverify",
 }
 
+// origins are where the browser loads the program of each one from.
+var origins = map[string][]string{
+	"turnstile": {"https://challenges.cloudflare.com"},
+	"hcaptcha":  {"https://hcaptcha.com", "https://*.hcaptcha.com"},
+}
+
+// Origins are the addresses that the page of the sign-in needs, none when it is off.
+func (s Settings) Origins() []string { return origins[s.Provider] }
+
 type verdict struct {
 	Success bool     `json:"success"`
 	Errors  []string `json:"error-codes"`

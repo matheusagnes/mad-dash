@@ -83,11 +83,11 @@ func TestEveryRouteAsksWhoIsCalling(t *testing.T) {
 func TestTheRoutesOfTheDemonstration(t *testing.T) {
 	client, _, _ := demonstration(t)
 	visited := strings.Fields(`
-		auth/me organizations/current organizations/timezones onboarding search
+		auth/me organizations/current organizations/current/themes organizations/timezones onboarding search
 		collections collections/{ulid} timelines timelines/{ulid} timelines/events snippets snippets/{ulid} glossary
 		widgets widgets/{ulid} widgets/{ulid}/render widgets/{ulid}/summary
 		widgets/{ulid}/versions widgets/{ulid}/versions/{version} datasets/{ulid}/versions datasets/{ulid}/versions/{version}
-		dashboards dashboards/{ulid} dashboards/{ulid}/filters/{key}/options dashboards/{ulid}/versions dashboards/{ulid}/versions/{version}
+		dashboards dashboards/{ulid} dashboards/{ulid}/filters/{key}/options dashboards/{ulid}/pictures/{picture} dashboards/{ulid}/versions dashboards/{ulid}/versions/{version}
 		datasets datasets/{ulid} datasets/{ulid}/materialization datasets/{ulid}/rollups datasets/{ulid}/field-values
 		datasources datasources/{ulid} datasources/{ulid}/schema
 		browse/datasources browse/tables browse/tables/preview browse/tables/profile browse/business-kits/fields browse/xray/{ulid}
@@ -127,7 +127,7 @@ var theirs = []string{
 	"POST /api/v1/trash/{type}/{ulid}/restore", "POST /api/v1/browse/datasources/{ulid}/sync",
 	"POST /api/v1/datasets/{ulid}/preview", "POST /api/v1/widgets/preview",
 	"PUT /api/v1/dashboards/{ulid}/chosen-filters", "DELETE /api/v1/dashboards/{ulid}/chosen-filters",
-	"POST /api/v1/downloads", "POST /api/v1/widgets/{ulid}/exports", "DELETE /api/v1/exports/{ulid}",
+	"POST /api/v1/downloads", "POST /api/v1/widgets/{ulid}/exports", "POST /api/v1/dashboards/{ulid}/exports", "DELETE /api/v1/exports/{ulid}",
 }
 
 func TestAReaderOnlyWritesWhatIsTheirs(t *testing.T) {

@@ -43,9 +43,7 @@ setupTestServer(
     puts(await request.json());
     return HttpResponse.json({ data: SERVER_PAYLOAD });
   }),
-  http.get(`*/api/v1/dashboards/${DASH_ULID}/public-link`, () =>
-    HttpResponse.json({ data: null }),
-  ),
+  http.get(`*/api/v1/dashboards/${DASH_ULID}/public-link`, () => HttpResponse.json({ data: null })),
 );
 
 beforeAll(async () => {
@@ -60,7 +58,7 @@ beforeEach(() => {
 
 function open() {
   return renderWithProviders(
-    <ShareModal open onOpenChange={() => {}} dashboardUlid={DASH_ULID} published />,
+    <ShareModal open onOpenChange={() => {}} dashboardUlid={DASH_ULID} version={2} />,
   );
 }
 
@@ -113,10 +111,7 @@ describe('ShareModal', () => {
     const user = userEvent.setup();
     open();
 
-    await user.type(
-      await screen.findByLabelText('Nova origem'),
-      'https://intranet.example.com',
-    );
+    await user.type(await screen.findByLabelText('Nova origem'), 'https://intranet.example.com');
     await user.click(screen.getByRole('button', { name: /Adicionar/ }));
     await user.click(screen.getByRole('button', { name: 'Salvar' }));
 

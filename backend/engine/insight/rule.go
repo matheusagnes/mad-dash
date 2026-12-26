@@ -35,6 +35,8 @@ const (
 	PercentChange Aggregation = "percent_change"
 	// AgeHours is how long ago the latest date of a column was.
 	AgeHours Aggregation = "age_hours"
+	// Rows is how many the answer has, whatever is in them.
+	Rows Aggregation = "rows"
 )
 
 type Operator string
@@ -48,7 +50,7 @@ const (
 )
 
 var (
-	Aggregations = []Aggregation{First, Max, Min, Sum, PercentChange, AgeHours}
+	Aggregations = []Aggregation{First, Max, Min, Sum, PercentChange, AgeHours, Rows}
 	Operators    = []Operator{Above, AtLeast, Below, AtMost, Equal}
 )
 
@@ -138,6 +140,9 @@ func Dates(b block.Block) []string {
 // Evaluate reads the number and tells whether the rule is met. It is an error when the
 // number is not there or may be wrong: nothing is to be sent then.
 func (r Rule) Evaluate(a Answer, now time.Time) (Reading, bool, error) {
+	if r.Aggregation == Rows {
+		return r.count(a)
+	}
 	reading, err := r.read(a, now)
 	if err != nil {
 		return Reading{}, false, err
@@ -149,6 +154,16 @@ func (r Rule) Evaluate(a Answer, now time.Time) (Reading, bool, error) {
 	met, err := r.isMet(reading.Value)
 
 	return reading, met, err
+}
+
+func (r Rule) count(a Answer) (Reading, bool, error) {
+	met, err := r.isMet(float64(a.Rows))
+	// Rows that were left out only change the answer to whether there are enough.
+	if more := r.Operator == Above || r.Operator == AtLeast; err == nil && a.Truncated && (!more || !met) {
+		return Reading{}, false, unavailable(ResultTruncated, "Rows were left out of the result, so nobody knows how many there are.")
+	}
+
+	return Reading{Value: float64(a.Rows)}, met, err
 }
 
 func (r Rule) isMet(value float64) (bool, error) {

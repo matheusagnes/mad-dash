@@ -56,6 +56,20 @@ export function useUpdateSubscription(dashboardUlid: string) {
   });
 }
 
+export function useSendSubscription(dashboardUlid: string) {
+  const queryClient = useQueryClient();
+  const refresh = () =>
+    void queryClient.invalidateQueries({ queryKey: subscriptionKeys.list(dashboardUlid) });
+  return useMutation({
+    mutationFn: (ulid: string) => subscriptionsApi.send(dashboardUlid, ulid),
+    onSuccess: () => {
+      refresh();
+      // How it went is there a moment later; after that the list asks by itself.
+      setTimeout(refresh, 4_000);
+    },
+  });
+}
+
 export function useDeleteSubscription(dashboardUlid: string) {
   const queryClient = useQueryClient();
   return useMutation({

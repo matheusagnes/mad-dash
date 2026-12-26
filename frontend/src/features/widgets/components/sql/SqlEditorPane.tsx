@@ -10,7 +10,7 @@
  * parent precisely because the caret and the selection live in this module.
  */
 import { useEffect, useRef } from 'react';
-import Editor, { type Monaco } from '@monaco-editor/react';
+import type { Monaco } from '@monaco-editor/react';
 import type { editor, IDisposable, Position } from 'monaco-editor';
 import { Loader2, Play } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -19,6 +19,7 @@ import { SnippetsMenu } from '@/features/snippets/components/SnippetsMenu';
 import { ApiError } from '@/lib/http';
 import { Button } from '@/shared/ui/button';
 import { Skeleton } from '@/shared/ui/skeleton';
+import SqlEditor from '@/shared/ui/sql-editor';
 import { useUiStore } from '@/app/ui-store';
 import { QueryHistoryPanel } from '@/features/query-history/components/QueryHistoryPanel';
 import {
@@ -189,9 +190,8 @@ export function SqlEditorPane({
       </div>
 
       <div className="min-h-[200px] flex-1 overflow-hidden rounded-md border border-border">
-        <Editor
+        <SqlEditor
           height="100%"
-          language="sql"
           theme={dark ? 'vs-dark' : 'light'}
           value={value}
           onChange={(v) => onChange(v ?? '')}

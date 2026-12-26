@@ -18,10 +18,11 @@ type Account struct {
 	Action  string
 	URL     string
 	Ending  string
+	Brand   Brand
 }
 
 func (m Account) Build(context.Context) mail.Message {
-	return mail.Message{Subject: m.Subject, View: "mails.account", Data: m}
+	return m.Brand.on(mail.Message{Subject: m.Subject, View: "mails.account", Data: m})
 }
 
 func (m Account) queue(ctx context.Context, user *models.User) error {
@@ -33,7 +34,7 @@ func speaking(ctx context.Context, user *models.User) context.Context {
 }
 
 // ChoosePassword sends the link that lets its reader choose a new password.
-func ChoosePassword(ctx context.Context, user *models.User, link string, lasts time.Duration) error {
+func ChoosePassword(ctx context.Context, from Brand, user *models.User, link string, lasts time.Duration) error {
 	ctx = speaking(ctx, user)
 
 	return Account{
@@ -41,23 +42,25 @@ func ChoosePassword(ctx context.Context, user *models.User, link string, lasts t
 		Text:    []string{lang.Get(ctx, "Somebody asked for a new password for your account. If it was you, use the button below.")},
 		Action:  lang.Get(ctx, "Choose a new password"), URL: link,
 		Ending: lang.Get(ctx, "The link works once, for :minutes minutes. If you did not ask for it, ignore this email: your password stays the same.", "minutes", int(lasts.Minutes())),
+		Brand:  from,
 	}.queue(ctx, user)
 }
 
 // PasswordChanged warns about a new password that might not be of who has the account.
-func PasswordChanged(ctx context.Context, user *models.User, studio string) error {
+func PasswordChanged(ctx context.Context, from Brand, user *models.User, studio string) error {
 	ctx = speaking(ctx, user)
 
 	return Account{
 		Subject: lang.Get(ctx, "Your password was changed"),
 		Text:    []string{lang.Get(ctx, "Your account has a new password, and the other sessions were ended.")},
-		Action:  lang.Get(ctx, "Open mad-dash"), URL: studio,
+		Action:  lang.Get(ctx, "Open :name", "name", from.Title()), URL: studio,
 		Ending: lang.Get(ctx, "If it was not you, choose a new password in the sign-in page and tell your administrator."),
+		Brand:  from,
 	}.queue(ctx, user)
 }
 
 // SecondFactor warns about a change in the second step of signing in.
-func SecondFactor(ctx context.Context, user *models.User, what models.Outcome, studio string) error {
+func SecondFactor(ctx context.Context, from Brand, user *models.User, what models.Outcome, studio string) error {
 	ctx = speaking(ctx, user)
 	subject := lang.Get(ctx, "Two-step sign-in was turned off")
 	text := lang.Get(ctx, "Your account now opens with only the password.")
@@ -71,13 +74,14 @@ func SecondFactor(ctx context.Context, user *models.User, what models.Outcome, s
 
 	return Account{
 		Subject: subject, Text: []string{text},
-		Action: lang.Get(ctx, "Open mad-dash"), URL: studio + "/settings/account",
+		Action: lang.Get(ctx, "Open :name", "name", from.Title()), URL: studio + "/settings/account",
 		Ending: lang.Get(ctx, "If you did not expect this, change your password and tell your administrator."),
+		Brand:  from,
 	}.queue(ctx, user)
 }
 
 // Passkey warns about a key that was added to an account, or taken away.
-func Passkey(ctx context.Context, user *models.User, added bool, name string, at time.Time, studio string) error {
+func Passkey(ctx context.Context, from Brand, user *models.User, added bool, name string, at time.Time, studio string) error {
 	ctx = speaking(ctx, user)
 	subject := lang.Get(ctx, "A passkey was removed from your account")
 	text := lang.Get(ctx, "It does not open your account any more:")
@@ -88,13 +92,14 @@ func Passkey(ctx context.Context, user *models.User, added bool, name string, at
 
 	return Account{
 		Subject: subject, Text: []string{text, name + " · " + at.UTC().Format("2006-01-02 15:04") + " UTC"},
-		Action: lang.Get(ctx, "Open mad-dash"), URL: studio + "/settings/account",
+		Action: lang.Get(ctx, "Open :name", "name", from.Title()), URL: studio + "/settings/account",
 		Ending: lang.Get(ctx, "If it was not you, remove it, change your password and tell your administrator."),
+		Brand:  from,
 	}.queue(ctx, user)
 }
 
 // NewSignIn tells about a sign-in somewhere new.
-func NewSignIn(ctx context.Context, user *models.User, device, ip string, at time.Time, studio string) error {
+func NewSignIn(ctx context.Context, from Brand, user *models.User, device, ip string, at time.Time, studio string) error {
 	ctx = speaking(ctx, user)
 	if device == "" {
 		device = lang.Get(ctx, "Unknown device")
@@ -108,5 +113,6 @@ func NewSignIn(ctx context.Context, user *models.User, device, ip string, at tim
 		},
 		Action: lang.Get(ctx, "See my sessions"), URL: studio + "/settings/account",
 		Ending: lang.Get(ctx, "If it was you, there is nothing to do. If not, end that session and change your password."),
+		Brand:  from,
 	}.queue(ctx, user)
 }

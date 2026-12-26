@@ -28,6 +28,7 @@ type Document struct {
 	Dashboard *models.Dashboard
 	version   *snapshot // nil for the draft
 	number    int64     // of the version
+	single    string    // see Single
 }
 
 // snapshot is a dashboard as it was published. The access to a data source is not in it:

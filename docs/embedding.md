@@ -13,10 +13,10 @@ schemas or credentials — authenticated by a short-lived, dashboard-scoped JWT.
 
 > **Embed, or a public link?** Embedding is for putting a dashboard *inside your own
 > product*: your server mints a token per viewer, can lock filter values as row-level
-> security, and controls the lifetime. A **public link** (`/p/{token}`, created from
+> security, and controls the lifetime. A [**public link**](public-links.md) (`/p/{token}`, created from
 > the dashboard's share modal) is for handing someone a URL: no host page, no
-> handshake, no per-viewer scoping — anyone with the address sees the published
-> snapshot until the link is revoked. Same guarantees about what leaves the server,
+> handshake, no per-viewer scoping — anyone with the address, and its password if it has
+> one, sees the published snapshot until the link ends. Same guarantees about what leaves the server,
 > opposite answers about who is asking. The server
 > answers both.
 
@@ -26,7 +26,7 @@ schemas or credentials — authenticated by a short-lived, dashboard-scoped JWT.
 your server ──(1) POST /api/v1/dashboards/{ulid}/embed-token──▶ mad-dash API
      │                (studio credentials, server-side only)
      ▼
-your page ──(2) <iframe src=".../embed.html">
+your page ──(2) <iframe src=".../embed.html?host=https://your-site">
      │
      │   (3) iframe → host   { type: 'embed:ready' }
      │   (4) host → iframe   { type: 'host:init', session: { apiBase, dashboardUlid, token, ttl } }
@@ -57,13 +57,15 @@ curl -X POST https://your-mad-dash.example.com/api/v1/dashboards/01j8.../embed-t
 
 | Field | Meaning |
 |---|---|
+| `widget` | The ULID of a published card, to [show only that one](#one-card). Left out, the token opens the whole dashboard |
 | `ttl` | Token lifetime in seconds (min 60; default `MD_EMBED_TTL` = 600; clamped to `MD_EMBED_MAX_TTL` = 86400) |
 | `subject` | Free-form audit label (who this token was minted for); lands in the `eu` claim and the token ledger |
 | `params` | **Locked parameters** — key/scalar pairs the iframe cannot override. Every relevant widget must bind the key through a published [dashboard binding](dashboard-filters.md) or declare and use the corresponding query parameter condition. Mapped filter names and SQL destination names are both supported. `{"customer_id": 42}` isolates customer 42 only when the published queries actually use that condition; the token does not restrict a card with no corresponding binding/condition. A name that no published card uses is refused with `422 validation.failed`, because locking it would protect nothing |
 | `allow` | Param keys the embedded viewer *may* set at request time (e.g. an interactive date filter). Anything not listed is read-only in the interface and dropped from requests; locked `params` always win last |
 | `latest` | `false` (default): pin the token to the currently published version — publishing later does **not** move existing embeds. `true`: follow the published pointer. If a later version stops using one of the locked `params`, the token stops working instead of showing everything |
 | `ai` | `false` (default): the [embedded assistant](#the-embedded-assistant) is off for this token. `true`: this viewer may ask questions about the dashboard, within the same locked `params`. Costs your organization's LLM credits — see the cost section below |
-| `downloads` | `true` (default): the viewer may make a CSV, a spreadsheet or a PDF of what they see. `false`: the page has no button for it, and the API refuses. When whoever asks for the token [may not download](access-groups.md#downloads), it is `false`, and asking for `true` is refused |
+| `theme` | The name of a [theme](brand-and-themes.md#themes) for this viewer, in place of the one of the dashboard. A name that does not exist is ignored |
+| `downloads` | `true` (default): the viewer may make a CSV or a spreadsheet of what they see, and a [PDF of the dashboard](notifications.md#pdf-export). `false`: the page has no button for it, and the API refuses. When whoever asks for the token [may not download](access-groups.md#downloads), it is `false`, and asking for `true` is refused |
 
 Response (`201`):
 
@@ -73,52 +75,114 @@ Response (`201`):
 
 The raw JWT is returned exactly once; the server stores only a `jti` ledger row.
 
-## 2. Drop the snippet into your page
+## 2. Put it in your page
 
-The studio's **Share → Embed** modal generates this snippet pre-filled (see
-`frontend/src/features/dashboards/lib/embed-snippet.ts`); inject the freshly minted
-token server-side when rendering your page:
+One script and one tag, in a page of any kind: plain HTML, Blade, Vue, a content manager.
+The studio's **Share → Embed** gives them filled in, with a token to try.
 
 ```html
-<!-- mad-dash embed · dashboard <ULID> -->
-<iframe id="mad-dash-embed" src="https://your-mad-dash.example.com/embed.html"
-        style="width:100%;min-height:480px;border:0;" title="mad-dash"></iframe>
-<script>
-(function () {
-  var iframe = document.getElementById('mad-dash-embed');
-  var EMBED_ORIGIN = 'https://your-mad-dash.example.com';
-  var session = {
-    apiBase: 'https://your-mad-dash.example.com/api/embed/v1',
-    dashboardUlid: '<ULID>',
-    token: '<TOKEN MINTED ON YOUR SERVER>',
-    ttl: 600
-  };
-  window.addEventListener('message', function (event) {
-    if (event.origin !== EMBED_ORIGIN) return;   // trust only the embed origin
-    var msg = event.data || {};
-    if (msg.v !== 1) return;                     // protocol version guard
-    if (msg.type === 'embed:ready') {
-      iframe.contentWindow.postMessage(
-        { v: 1, type: 'host:init', session: session }, EMBED_ORIGIN);
-    }
-    if (msg.type === 'embed:resize' && msg.height) {
-      iframe.style.height = msg.height + 'px';   // auto-height
-    }
-  });
-})();
-</script>
+<script src="https://your-mad-dash.example.com/embed.js" async></script>
+
+<mad-dash dashboard="01J8…" token-url="/analytics/token"></mad-dash>
 ```
 
-Walkthrough:
+`token-url` is an address of **your** server, which knows who is signed in. The element asks
+it by `POST`, with the cookies of your site, `{"dashboard": "01J8…", "widget": null}` and, in
+a page with `<meta name="csrf-token">`, the header `X-CSRF-TOKEN`. It answers what it got from
+the call above, whole or only its `data`. Decide there which dashboard and which `params` this
+person gets: what comes in the request was written by a browser.
 
-- The iframe boots and broadcasts `embed:ready`; your page answers `host:init` with
-  the session. Both sides verify `event.origin`, and the iframe locks onto the first
-  valid host origin.
-- `embed:resize` messages keep the iframe height matched to the content.
-- Optional `host:init` extras: `theme` (colors — the embed re-themes at runtime) and
-  `locale` (`"en"` / `"pt-BR"` / `"es"`). Any BCP-47 tag works — only the primary
-  subtag picks the copy (`es-MX` reads Spanish), while the full tag still drives
-  number formatting. An untranslated language falls back to English.
+The element asks for another token before the one it has ends, and when the iframe says that
+it was refused. It fits its height to the content.
+
+| Attribute | Meaning |
+|---|---|
+| `dashboard` | The ULID of the dashboard |
+| `widget` | [One card](#one-card) of it |
+| `token-url` | Where your server gives tokens |
+| `token` | One token, in place of `token-url`. It ends and is not renewed |
+| `filters` | [Values for the filters](#filters-from-your-page), as JSON |
+| `mode`, `accent` | `light` or `dark`, and the main color, as `#1e55e8` |
+| `locale` | `pt-BR`, `en` or `es` |
+| `min-height` | In pixels, 480 when left out |
+| `title` | What a screen reader says of the iframe |
+| `base-url` | The server of the dashboards, when the script came from another place |
+
+All of them can change at any time. From a script, `element.filters` takes an object, and
+`element.token` a token or a function that gives one.
+
+| Event | `event.detail` |
+|---|---|
+| `ready` | The iframe answered and has its token |
+| `load` | `{ name }`: the dashboard is on the screen |
+| `error` | `{ code, message }`. `sdk.no_answer` is an iframe that never opened: most of the time, [the site is not allowed](#3-allow-your-site) |
+| `filterchange` | The filters in use |
+| `navigate` | `{ dashboard?, url?, params? }`: a click that leads to another dashboard. Your page decides |
+
+In Vue, tell the compiler that `mad-dash` is a custom element
+(`compilerOptions.isCustomElement`). For React there is a [component](#sdk-react).
+
+If your page has a content policy of its own, it needs the address of mad-dash in
+`script-src` and `frame-src`.
+
+### One card
+
+With `widget` in the token, the token opens that card of the published dashboard and nothing
+else: not the name of the dashboard, not the other cards, not the filters that do not reach
+it. Asking for another card answers the same as asking for one that never existed. When a
+published version no longer has the card, a token that follows it (`latest`) stops working.
+
+The token decides. The `widget` of the element only goes to your server, which puts it in the
+request for the token.
+
+### Filters from your page
+
+Your page can change the filters without loading the iframe again:
+
+```js
+document.querySelector('mad-dash').filters = { region: ['south', 'north'], year: 2026 };
+```
+
+- The names are the keys of the filters of the dashboard. A list is for filters that take
+  several values, and a period is `['2026-01-01', '2026-03-31']` or a word such
+  as `last-3-months`.
+- `null`, or leaving out one that was there, goes back to what was published.
+- Only what the token lets change does. The keys that are locked, that are not in `allow` or
+  that do not exist are refused with `filter.refused`, and the others still apply. The server
+  checks it again in each request: this is a comfort of the interface and never the protection.
+  What must hold goes in `params`.
+
+### Without the element
+
+The iframe and the page talk by `postMessage`, and any page can do what the element does.
+Every message has `v: 1`. Check `event.origin` and `event.source`, and always send to the
+origin of mad-dash, never to `*`. The iframe hears only the page that has it.
+
+```html
+<iframe id="it" src="https://your-mad-dash.example.com/embed.html?host=https%3A%2F%2Fyour-site.example.com"></iframe>
+```
+
+`host` is the origin of your page. The server needs it to tell the browser which site may show
+the iframe. It is not a secret and proves nothing: the browser compares it with the real one.
+
+| From your page | |
+|---|---|
+| `host:init` | `session: { apiBase, dashboardUlid, token, ttl }`, and optional `theme`, `locale` and `filters`. The answer to `embed:ready`. `apiBase` is `/api/embed/v1` of the server that gives `embed.html`: its content policy lets the page talk to no other |
+| `host:token` | `token`, `ttl`: another one, before the first ends |
+| `host:filters` | `filters`, as above |
+| `host:theme` | `theme: { mode, accent }` |
+
+| From the iframe | |
+|---|---|
+| `embed:ready` | It is there and waits for `host:init` |
+| `embed:loaded` | `name`: the dashboard is on the screen |
+| `embed:resize` | `height` of the content |
+| `embed:filter` | `filters` in use |
+| `embed:navigate` | `target` of a click that leads elsewhere |
+| `embed:error` | `code`, `message` |
+
+Any BCP-47 tag works as `locale`: only the first part picks the texts (`es-MX` reads Spanish),
+and the whole tag still writes the numbers. A language without texts falls back to English.
 
 ### Which language a published dashboard speaks
 
@@ -152,28 +216,10 @@ workspace's choice as soon as the snapshot arrives — the same late binding `ho
 already uses — and both push the tag to the block renderers too, so numbers and the
 "+N eventos" marker follow the words.
 
-### Token refresh
-
-Tokens are short-lived by design. Refresh before `ttl` runs out (e.g. at `ttl - 60`
-seconds): mint a new token on your server, fetch it from the page, and post
-
-```js
-iframe.contentWindow.postMessage({ v: 1, type: 'host:token', token: newToken, ttl: 600 }, EMBED_ORIGIN);
-```
-
-### Other messages from the iframe
-
-| Message | Meaning |
-|---|---|
-| `embed:navigate` | A drill-down targets another dashboard/URL. The iframe never navigates cross-dashboard on its own — it delegates to your page, which decides (and mints a new token if it agrees) |
-| `embed:error` | `{ code, message }` — surface or log it |
-| `embed:filter` | Filter values currently applied inside the embed (observability) |
-
 ### SDK React
 
 If your host page is a React app, `packages/mad-dash-react` (`@mad-dash/react`) wraps
-everything above — the handshake, `embed:resize` auto-height, live re-theming and
-token rotation — behind one component:
+everything above, `filters` and `onLoad` too, behind one component:
 
 ```tsx
 import { MadDashDashboard, useMadDashToken } from '@mad-dash/react';
@@ -234,19 +280,36 @@ your CSS gives the iframe, live (a host that animates a sidebar open will see th
 re-flow with it). Height still comes back to you through `embed:resize` exactly as
 before — that is the only thing a host has to wire up.
 
-## 3. Allow your origin (CORS)
+## 3. Allow your site
 
-The embed API is allowlist-only. Two levels:
+Only the sites that were allowed show an embed:
 
-1. **Per dashboard** — the share settings (`Share` modal, or
-   `PUT /api/v1/dashboards/{ulid}/share`) store `allowed_origins` for embed mode.
-   When set, this list is authoritative for that dashboard.
-2. **Global fallback** — `MD_EMBED_ALLOWED_ORIGINS` (comma-separated) applies to
-   dashboards with no per-dashboard list. A literal `*` allows any origin (the header
-   still echoes the exact origin — never a wildcard, since `Authorization` is in play).
+1. **For the dashboard**: the sites in **Share** (`allowed_origins`, or
+   `PUT /api/v1/dashboards/{ulid}/share`). When there are any, they decide for that dashboard.
+2. **For the rest**: `MD_EMBED_ALLOWED_ORIGINS`, separated by commas. `*` allows any.
 
-Requests from non-allowed origins get no `Access-Control-Allow-Origin` header and the
-browser blocks the read. The channel is GET/OPTIONS only.
+An origin is `https://shop.example.com`, with the port if there is one and without a path. It
+holds in three places:
+
+- the page of the iframe says who may show it (`frame-ancestors`), and the browser shows
+  nothing anywhere else. As the page does not know the dashboard yet, this lets in the sites
+  allowed for any of them;
+- the server refuses the dashboard to a site that is not allowed for that one, with
+  `403 embed.site_not_allowed`, and the iframe says so;
+- another site gets no `Access-Control-Allow-Origin` from the API.
+
+None of this replaces the token. A program that is not a browser says that it is any site.
+
+## What the pages may run
+
+Every page that the server gives (the studio, the iframe and the public links) has a
+[content policy](https://developer.mozilla.org/docs/Web/HTTP/Guides/CSP). Only scripts of the
+installation run, from files: none written in the page, and none made of text. Fonts, the SQL
+editor and everything else come from the installation too, so the pages work without the
+internet. With a [captcha](configuration.md), the page where people sign in also takes the
+scripts of the one that was chosen. Styles may be in the page, because the charts write theirs.
+
+`npm run test:e2e:policy` opens the built pages and fails when one of them tries anything else.
 
 ## The embedded assistant
 
@@ -387,6 +450,8 @@ and bindings that failed.
   secret derived from `APP_KEY` while it is not set; a `kid` header identifies the signing key. To rotate: move
   the old value to `MD_EMBED_PREVIOUS_SECRET`, set a new `MD_EMBED_SECRET`, and old
   tokens keep verifying while they drain; clear the previous secret afterwards.
+- **One card** — a token for a card reads the published version as if the dashboard had
+  nothing else.
 - **Undifferentiated failures** — expired, forged, revoked and unknown tokens all
   produce the same `401 embed.invalid_token`.
 - **Rate limiting** — embed renders are throttled per token (`md-embed`); assistant

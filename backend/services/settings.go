@@ -16,6 +16,7 @@ import (
 	"app/catalog"
 	"app/copies"
 	"app/engine/block"
+	"app/engine/chart"
 	"app/engine/insight"
 	"app/engine/intake"
 	"app/engine/kit"
@@ -52,6 +53,10 @@ type Settings struct {
 	DemoSessions        int           // MD_DEMO_MAX_SESSIONS, from 1 to 500, also the ones that are over
 	DemoStartsPerMinute int           // MD_DEMO_STARTS_PER_MINUTE, from 1 to 10
 
+	// BrandOrganization is the slug of the one whose brand is in the page to sign in:
+	// MD_BRAND_ORGANIZATION.
+	BrandOrganization string
+
 	URL       string // APP_URL
 	StudioURL string // MD_STUDIO_URL
 	AgentsURL string // MD_MCP_URL, where programs find this server
@@ -78,10 +83,13 @@ type Settings struct {
 	RenderRows      int // MD_RENDER_ROWS
 	Exports         ExportSettings
 	Paper           PaperSettings
+	Charts          ChartSettings
+	Pictures        PictureSettings
 	Pivot           block.Limits  // MD_PIVOT_ROWS, MD_PIVOT_COLS, MD_PIVOT_CELLS
 	Currency        string        // MD_DEFAULT_CURRENCY, of the amounts whose currency nobody said
 	FieldValuesRows int           // MD_FIELD_VALUES_ROWS
 	UploadKB        int           // MD_UPLOAD_MAX_KB
+	PictureKB       int           // MD_PICTURE_MAX_KB
 	Upload          intake.Limits // MD_UPLOAD_MAX_ROWS, MD_UPLOAD_MAX_COLUMNS
 	TimelineEvents  int           // MD_TIMELINES_MAX_EVENTS_PER_BLOCK
 	ImportRows      int           // MD_TIMELINES_IMPORT_MAX_ROWS
@@ -262,6 +270,8 @@ func settings(env *config.Env) Settings {
 		DemoSessions:        within(env.Int("MD_DEMO_MAX_SESSIONS", 50), 1, 500),
 		DemoStartsPerMinute: within(env.Int("MD_DEMO_STARTS_PER_MINUTE", 3), 1, 10),
 
+		BrandOrganization: strings.TrimSpace(env.String("MD_BRAND_ORGANIZATION")),
+
 		URL:       strings.TrimRight(address, "/"),
 		StudioURL: strings.TrimRight(env.String("MD_STUDIO_URL", address), "/"),
 		AgentsURL: strings.TrimRight(env.String("MD_MCP_URL", address), "/"),
@@ -287,6 +297,7 @@ func settings(env *config.Env) Settings {
 		PreviewRows:     env.Int("MD_PREVIEW_ROWS", 100),
 		FieldValuesRows: env.Int("MD_FIELD_VALUES_ROWS", 200),
 		UploadKB:        env.Int("MD_UPLOAD_MAX_KB", 10240),
+		PictureKB:       env.Int("MD_PICTURE_MAX_KB", 2048),
 		Upload: intake.Limits{
 			Rows: env.Int("MD_UPLOAD_MAX_ROWS", 200_000), Columns: min(env.Int("MD_UPLOAD_MAX_COLUMNS", 200), widest), Expanded: 100 << 20,
 		},
@@ -358,6 +369,16 @@ func settings(env *config.Env) Settings {
 			Limits: paper.Limits{
 				Lines: env.Int("MD_PDF_MAX_ROWS", 50_000), Pages: env.Int("MD_PDF_MAX_PAGES", 2000), Bytes: int64(env.Int("MD_PDF_MAX_MB", 100)) << 20,
 				Time: min(seconds(env, "MD_PDF_TIMEOUT_S", 300), ExportJob-30*time.Second), Memory: uint64(env.Int("MD_PDF_MEMORY_MB", 1024)) << 20, AtOnce: max(env.Int("MD_PDF_AT_ONCE", 2), 1),
+			},
+		},
+		Pictures: PictureSettings{
+			Directory: kept(env, "pictures"),
+			Age:       time.Duration(env.Int("MD_PICTURE_HOURS", 24)) * time.Hour,
+		},
+		Charts: ChartSettings{
+			Path: env.String("MD_CHARTS_PATH"),
+			Limits: chart.Limits{
+				Points: env.Int("MD_CHART_MAX_POINTS", 10_000), Time: seconds(env, "MD_CHART_TIMEOUT_S", 15), AtOnce: max(env.Int("MD_CHART_AT_ONCE", 2), 1),
 			},
 		},
 		Pivot: block.Limits{
@@ -547,10 +568,22 @@ type ExportSettings struct {
 	Age       time.Duration // MD_EXPORT_HOURS, for how long a file is there
 }
 
+// PictureSettings are about the charts that Slack brings from here.
+type PictureSettings struct {
+	Directory string
+	Age       time.Duration // MD_PICTURE_HOURS
+}
+
 // PaperSettings are about the documents that people print.
 type PaperSettings struct {
 	Program string // MD_TYPST_PATH
 	Limits  paper.Limits
+}
+
+// ChartSettings are about the charts that the server draws, for files and messages.
+type ChartSettings struct {
+	Path   string // MD_CHARTS_PATH, empty for the one beside the studio
+	Limits chart.Limits
 }
 
 // ExportJob is how long making a file may take. The query of one stops before.

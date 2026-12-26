@@ -40,4 +40,5 @@ func Schedule(ctx context.Context, s *schedule.Schedule) {
 		s.Command("workflow:recover").EveryFiveMinutes().OnOneRunner()
 		s.Command("workflow:prune").DailyAt("03:40").OnOneRunner()
 	}
+	s.Command((&PrunePictures{}).Name()).DailyAt("03:40").OnOneRunner()
 }

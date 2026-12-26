@@ -2,14 +2,18 @@
 // stays open after you pick a destination hides the very page you asked for.
 // These pin the drawer's contract: opens from the store, lists the same
 // navigation as the rail, and closes on navigation.
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '@/app/i18n';
 import { useUiStore } from '@/app/ui-store';
 import { useCurrentRole } from '@/features/organizations/queries';
+import type { Brand } from '@/shared/look';
 import { Sidebar, SidebarDrawer } from './Sidebar';
+import { settingsKeys } from '@/features/settings/queries';
 import { TooltipProvider } from '@/shared/ui/tooltip';
 
 vi.mock('@/features/organizations/queries', () => ({ useCurrentRole: vi.fn() }));
@@ -19,13 +23,17 @@ Element.prototype.setPointerCapture ??= () => {};
 Element.prototype.releasePointerCapture ??= () => {};
 Element.prototype.scrollIntoView ??= () => {};
 
-function renderDrawer() {
+function atPage(address: string, children: ReactNode, brand?: Brand) {
+  const client = new QueryClient();
+  client.setQueryData(settingsKeys.organization(), { brand });
   return render(
-    <MemoryRouter initialEntries={['/dashboards']}>
-      <SidebarDrawer />
-    </MemoryRouter>,
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[address]}>{children}</MemoryRouter>
+    </QueryClientProvider>,
   );
 }
+
+const renderDrawer = (brand?: Brand) => atPage('/dashboards', <SidebarDrawer />, brand);
 
 // jsdom's navigator says en-US; the assertions below read the pt-BR copy the
 // product ships by default.
@@ -56,12 +64,11 @@ describe('Collapsed sidebar', () => {
   it('makes every grouped destination reachable with the keyboard and restores focus on Escape', async () => {
     const user = userEvent.setup();
     useUiStore.setState({ sidebarCollapsed: true });
-    render(
-      <MemoryRouter initialEntries={['/models']}>
-        <TooltipProvider>
-          <Sidebar />
-        </TooltipProvider>
-      </MemoryRouter>,
+    atPage(
+      '/models',
+      <TooltipProvider>
+        <Sidebar />
+      </TooltipProvider>,
     );
     const data = screen.getByRole('button', { name: 'Dados' });
     data.focus();
@@ -88,6 +95,16 @@ describe('Collapsed sidebar', () => {
 });
 
 describe('SidebarDrawer', () => {
+  it('has the name and the logo of the organization', () => {
+    useUiStore.setState({ mobileNavOpen: true });
+    const { unmount } = renderDrawer({ name: 'Acme' });
+    expect(screen.getByText('Acme')).toBeVisible();
+    unmount();
+    const url = '/api/public/v1/brand/01maq91dv3qtzvje5ax84xhvyw';
+    renderDrawer({ name: 'Acme', logo: { url, width: 1, height: 1 } });
+    expect(screen.getByRole('img', { name: 'Acme' })).toHaveAttribute('src', url);
+  });
+
   it('renders nothing while closed', () => {
     renderDrawer();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();

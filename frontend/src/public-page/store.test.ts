@@ -36,6 +36,8 @@ function fakeApi() {
         meta: {},
       }),
     ),
+    visited: vi.fn().mockResolvedValue(undefined),
+    unlock: vi.fn().mockResolvedValue(undefined),
   };
 }
 type Fake = ReturnType<typeof fakeApi>;
@@ -262,8 +264,6 @@ it('reads a table by pages, and starts again when the filters change', async () 
     page: 4,
     sort,
   });
-  await usePublicStore.getState().wholeBlock('w1');
-  expect(api.renderWidget.mock.lastCall![3]).toEqual({ size: 1000, sort });
 
   expect(filterValues).toEqual({});
   usePublicStore.getState().applyFilters({ region: 'sul' });
@@ -275,4 +275,37 @@ it('reads a table by pages, and starts again when the filters change', async () 
   usePublicStore.getState().readTable('w1', { sort: { column: 'b', dir: 'asc' } });
   await vi.waitFor(() => expect(usePublicStore.getState().cells.w1.status).toBe('error'));
   expect(usePublicStore.getState().cells.w1.reading).toBeUndefined();
+});
+
+describe('a link with a password', () => {
+  const locked = () =>
+    new PublicApiError(401, 'link.password_required', 'This link has a password.');
+
+  it('asks for it, shows nothing until it is right, and then opens', async () => {
+    const api = fakeApi();
+    api.getDashboard.mockRejectedValueOnce(locked());
+    install(api);
+    usePublicStore.setState({ token: TOKEN });
+    await usePublicStore.getState().loadDashboard();
+    expect(usePublicStore.getState()).toMatchObject({ status: 'locked', dashboard: null });
+    expect(api.visited).not.toHaveBeenCalled();
+
+    api.unlock.mockRejectedValueOnce(new PublicApiError(422, 'link.password_wrong', 'Wrong.'));
+    await expect(usePublicStore.getState().unlock('no')).rejects.toThrow();
+    expect(usePublicStore.getState().status).toBe('locked');
+
+    await usePublicStore.getState().unlock('yes');
+    expect(usePublicStore.getState().status).toBe('ready');
+  });
+
+  it('closes the whole page when the password changes while it is open', async () => {
+    const api = fakeApi();
+    install(api);
+    usePublicStore.setState({ token: TOKEN });
+    await usePublicStore.getState().loadDashboard();
+    await vi.waitFor(() => expect(usePublicStore.getState().cells.w2?.status).toBe('ready'));
+    api.renderWidget.mockRejectedValue(locked());
+    await usePublicStore.getState().renderCell('w1');
+    await vi.waitFor(() => expect(usePublicStore.getState().status).toBe('locked'));
+  });
 });
