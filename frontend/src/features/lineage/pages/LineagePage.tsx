@@ -115,7 +115,7 @@ export function LineagePage() {
                 )}
               </div>
             )}
-            <LineagePanel node={focus} />
+            <LineagePanel node={focus} isOnMap />
           </div>
         )}
       </div>

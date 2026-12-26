@@ -236,16 +236,6 @@ function WidgetCard({
           favorite={Boolean(widget.favorite)}
         />
         {canEdit && (
-          <MoveToCollectionMenu
-            kind="widgets"
-            ulid={widget.ulid}
-            current={widget.collection}
-            label={tCommon('actions')}
-          >
-            <GovernanceMenuItems type="widget" ulid={widget.ulid} pinned={Boolean(widget.pinned)} />
-          </MoveToCollectionMenu>
-        )}
-        {canEdit && (
           <Button
             variant="ghost"
             size="icon"
@@ -258,6 +248,16 @@ function WidgetCard({
           >
             <Trash2 aria-hidden className="h-3.5 w-3.5" />
           </Button>
+        )}
+        {canEdit && (
+          <MoveToCollectionMenu
+            kind="widgets"
+            ulid={widget.ulid}
+            current={widget.collection}
+            label={tCommon('actions')}
+          >
+            <GovernanceMenuItems type="widget" ulid={widget.ulid} pinned={Boolean(widget.pinned)} />
+          </MoveToCollectionMenu>
         )}
       </CardContent>
     </Card>

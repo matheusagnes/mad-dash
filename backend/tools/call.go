@@ -12,12 +12,19 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
+	"app/boards"
+	"app/content"
+	"app/engine/widget"
+	"app/models"
+	"app/permissions"
+	"app/tenant"
 )
 
 // call is one use of a tool.
 type call struct {
 	*web.Request
-	sent arguments
+	sent    arguments
+	drawing jsontext.Value
 }
 
 func (c *call) text(name string) string {
@@ -128,26 +135,72 @@ var paged = []Argument{
 	{Name: "page", Type: integer, Description: "The first is 1. `meta` says how many there are."},
 }
 
+// trusted narrows a list to what the organization lets the assistant use.
+func (c *call) trusted(asked arguments) arguments {
+	if tenant.Organization(c).Assistant().OnlyVerified {
+		asked["verified"] = jsontext.Value("true")
+	}
+
+	return asked
+}
+
+// mustBeTrusted looks at the models that the numbers come from. SQL that somebody typed has none.
+func (c *call) mustBeTrusted() error {
+	if !tenant.Organization(c).Assistant().OnlyVerified {
+		return nil
+	}
+	may, err := permissions.Of(c)
+	if err != nil {
+		return err
+	}
+	stands := false
+	if ulid := c.text("widgetUlid"); ulid != "" {
+		found, err := content.Find[models.Widget](c, may, ulid)
+		if err != nil {
+			return err
+		}
+		card, err := boards.Live(c, found)
+		if err != nil {
+			return err
+		}
+		stands = card.Stands()
+	} else if ulid := c.text("datasetUlid"); ulid != "" && c.text("kind") != string(widget.SQL) {
+		card, err := boards.TryOn(c, may, c.text("kind"), c.sent["spec"], ulid)
+		if err != nil {
+			return err
+		}
+		stands = card.Stands()
+	} else if ulid := c.text("goalUlid"); ulid != "" {
+		goal, err := tenant.Query[models.Goal](c).WhereEq("ulid", ulid).
+			WhereIn("dataset_id", content.Query[models.Dataset](c, may).Select("id")).With("dataset").First(c)
+		if err != nil {
+			return err
+		}
+		stands = goal.Dataset.Stands()
+	}
+
+	return content.MustBeTrusted(c, stands)
+}
+
 // index is a list with only what helps to choose from it.
 func (c *call) index(name string, handler web.Handler, query url.Values, shown func(jsontext.Value) (jsontext.Value, error)) (any, error) {
-	found, err := c.send(c, request{handler: handler, query: c.page(query)})
+	found, err := c.send(c, request{handler: handler, query: c.page(query), body: c.trusted(arguments{})})
 	if err != nil {
 		return nil, err
 	}
-	var items []jsontext.Value
-	if err := json.Unmarshal(found.Data, &items); err != nil {
-		return nil, err
-	}
-	for i := range items {
-		if items[i], err = shown(items[i]); err != nil {
-			return nil, err
-		}
-	}
-	if items == nil {
-		items = []jsontext.Value{}
+	items, err := each(found.Data, shown)
+
+	return map[string]any{name: items, "meta": found.Meta}, err
+}
+
+func each(all jsontext.Value, shown func(jsontext.Value) (jsontext.Value, error)) ([]jsontext.Value, error) {
+	items := []jsontext.Value{}
+	err := json.Unmarshal(all, &items)
+	for i := 0; i < len(items) && err == nil; i++ {
+		items[i], err = shown(items[i])
 	}
 
-	return map[string]any{name: items, "meta": found.Meta}, nil
+	return items, err
 }
 
 // pick keeps some members of an object, in the order given.

@@ -4,6 +4,7 @@ package groups
 import (
 	"context"
 	"net/http"
+	"slices"
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
@@ -11,14 +12,16 @@ import (
 
 	"app/api"
 	"app/audit"
+	"app/customers"
 	"app/input"
 	"app/models"
 	"app/permissions"
 	"app/tenant"
+	"app/tools"
 )
 
 func Index(r *web.Request) *web.Response {
-	groups, err := tenant.Query[models.AccessGroup](r).With("members").OrderBy("name").Get(r)
+	groups, err := tenant.Query[models.AccessGroup](r).WhereNull("customer_id").With("members").OrderBy("name").Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -84,8 +87,9 @@ func Destroy(r *web.Request) *web.Response {
 	return web.NoContent()
 }
 
+// find leaves out the groups of the customers, which change with them.
 func find(r *web.Request) (models.AccessGroup, error) {
-	return tenant.Query[models.AccessGroup](r).WhereEq("ulid", r.PathValue("ulid")).First(r)
+	return tenant.Query[models.AccessGroup](r).WhereNull("customer_id").WhereEq("ulid", r.PathValue("ulid")).First(r)
 }
 
 func save(r *web.Request, g *models.AccessGroup) error {
@@ -102,6 +106,9 @@ func save(r *web.Request, g *models.AccessGroup) error {
 		input.F("name", "required|string|max:160", tenant.Unique(r, "access_groups", "name", except)),
 		input.F("description", "nullable|string|max:1000"),
 		input.F("downloads", "sometimes|boolean"),
+		input.F("assistantMonthly", "sometimes|nullable|integer|min:0|max:1000000"),
+		input.F("agentTools", "sometimes|nullable|array"),
+		input.F("agentTools.*", "string|distinct", input.In(tools.Names()...)),
 		input.F("userIds", "present|array|max:1000"),
 		input.F("userIds.*", "required|string|size:26|distinct"),
 	)
@@ -112,6 +119,18 @@ func save(r *web.Request, g *models.AccessGroup) error {
 	if data.Has("downloads") {
 		blocks = !data.Bool("downloads")
 	}
+	questions := g.AssistantMonthly
+	if data.Has("assistantMonthly") {
+		questions = data.IntOrNil("assistantMonthly")
+	}
+
+	agentTools := g.AgentTools
+	if data.Has("agentTools") {
+		agentTools = nil
+		if value, _ := data.Get("agentTools"); value != nil {
+			agentTools = new(db.NewJSON(append([]string{}, data.Strings("agentTools")...)))
+		}
+	}
 
 	return db.Transaction(r, func(ctx context.Context) error {
 		members, err := permissions.Members(ctx, data.Strings("userIds"))
@@ -121,18 +140,26 @@ func save(r *web.Request, g *models.AccessGroup) error {
 		action := models.GroupChanged
 		if g.ID == 0 {
 			action = models.GroupCreated
-			g.Name, g.Description, g.BlocksDownloads = name, description, blocks
+			g.Name, g.Description, g.BlocksDownloads, g.AssistantMonthly, g.AgentTools = name, description, blocks, questions, agentTools
 			err = tenant.Create(ctx, g)
-		} else if g.Name != name || !same(g.Description, description) || g.BlocksDownloads != blocks {
-			err = model.Update(ctx, g, db.Values{"name": name, "description": description, "blocks_downloads": blocks})
+		} else if g.Name != name || !same(g.Description, description) || g.BlocksDownloads != blocks || !same(g.AssistantMonthly, questions) || !sameTools(g.AgentTools, agentTools) {
+			err = model.Update(ctx, g, db.Values{"name": name, "description": description, "blocks_downloads": blocks, "assistant_monthly": questions, "agent_tools": agentTools})
 		}
 		if err != nil {
 			return err
 		}
 
 		links := map[int64]db.Values{}
-		for _, member := range members {
+		ids := make([]int64, len(members))
+		for i, member := range members {
+			ids[i] = member.ID
 			links[member.ID] = db.Values{"organization_id": organization}
+		}
+		if err := tenant.Lock(ctx); err != nil {
+			return err
+		}
+		if err := customers.MustBeStaff(ctx, ids); err != nil {
+			return err
 		}
 		if _, err := model.SyncWith(ctx, g, "members", links); err != nil {
 			return err
@@ -142,8 +169,20 @@ func save(r *web.Request, g *models.AccessGroup) error {
 			return err
 		}
 
-		return audit.Record(ctx, action, audit.OfGroup(g), audit.Details{"members": len(members), "downloads": !blocks})
+		details := audit.Details{"members": len(members), "downloads": !blocks}
+		if questions != nil {
+			details["questions"] = *questions
+		}
+		if agentTools != nil {
+			details["agentTools"] = len(agentTools.V)
+		}
+
+		return audit.Record(ctx, action, audit.OfGroup(g), details)
 	})
 }
 
-func same(a, b *string) bool { return a == b || a != nil && b != nil && *a == *b }
+func same[T comparable](a, b *T) bool { return a == b || a != nil && b != nil && *a == *b }
+
+func sameTools(a, b *db.JSON[[]string]) bool {
+	return a == b || a != nil && b != nil && slices.Equal(a.V, b.V)
+}

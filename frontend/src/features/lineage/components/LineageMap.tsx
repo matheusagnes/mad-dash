@@ -101,12 +101,9 @@ export function LineageMap({ view, chosen, onChoose, onToggle }: LineageViewProp
             className="absolute top-0"
             style={{ left: column * (wide + between), width: wide }}
           >
-            <h3
-              className={cn('text-xs font-semibold', LAYER_CLASSES[layer])}
-              style={{ height: HEAD }}
-            >
+            <h2 className="text-xs font-semibold" style={{ height: HEAD }}>
               {t(`layers.${layer}`)}
-            </h3>
+            </h2>
             {rows.map((row) => {
               const name = nameOf(row);
               const isDim = view.lit !== null && !view.lit.has(row.id);
@@ -116,9 +113,10 @@ export function LineageMap({ view, chosen, onChoose, onToggle }: LineageViewProp
                   data-lineage={row.id}
                   data-dim={isDim || undefined}
                   className={cn(
-                    'flex items-center overflow-hidden rounded-md border bg-card text-foreground transition-opacity',
+                    // Not see-through when dim: lines go behind it.
+                    'flex items-center overflow-hidden rounded-md border bg-card text-foreground [&>*]:transition-opacity',
                     row.id === chosen ? 'border-primary ring-1 ring-primary' : 'border-border',
-                    isDim && 'opacity-40',
+                    isDim && '[&>*]:opacity-40',
                   )}
                   style={{ height: ROW, marginBottom: GAP, marginLeft: row.depth * INDENT }}
                 >
@@ -165,7 +163,7 @@ export function RowToggle({
       aria-expanded={row.isOpen}
       aria-label={t('graph.inside', { name, count: row.size })}
       onClick={() => onToggle(row.id)}
-      className="flex h-full shrink-0 items-center gap-0.5 border-r border-border px-1.5 text-xs tabular-nums text-muted-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+      className="flex shrink-0 items-center gap-0.5 self-stretch border-r border-border px-1.5 text-xs tabular-nums text-muted-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
     >
       <ChevronRight
         aria-hidden

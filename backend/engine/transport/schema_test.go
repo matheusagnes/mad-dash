@@ -90,7 +90,7 @@ func TestTheSchemaOfASource(t *testing.T) {
 		}
 
 		types := map[string][3]string{
-			Postgres: {"INTEGER", "CHARACTER VARYING", "NUMERIC"}, MySQL: {"INT", "VARCHAR(20)", "DECIMAL(10,2)"},
+			Postgres: {"INTEGER", "CHARACTER VARYING", "NUMERIC(10,2)"}, MySQL: {"INT", "VARCHAR(20)", "DECIMAL(10,2)"},
 			SQLite: {"INTEGER", "VARCHAR(20)", "NUMERIC(10,2)"}, SQLServer: {"INT", "VARCHAR", "NUMERIC"},
 		}[source.Engine]
 		if strings.Contains(fmt.Sprint(found), "INT(11)") {

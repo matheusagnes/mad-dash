@@ -36,6 +36,7 @@ type publicLink struct {
 	Enabled     bool    `json:"enabled"`
 	AI          bool    `json:"ai"`
 	Downloads   bool    `json:"downloads"`
+	Goals       bool    `json:"goals"`
 	HasPassword bool    `json:"hasPassword"`
 	// LastDay is the last one in which it works, or null. Over tells that it passed.
 	LastDay       *string `json:"lastDay"`
@@ -51,7 +52,7 @@ func shownLink(ctx context.Context, link *models.PublicLink) (*publicLink, error
 
 	return &publicLink{
 		Token: link.Token, URL: services.From(ctx).Settings.StudioURL + "/p/" + link.Token, Widget: link.WidgetULID,
-		Enabled: link.Enabled, AI: link.AIEnabled, Downloads: link.DownloadsEnabled, HasPassword: link.Password != nil,
+		Enabled: link.Enabled, AI: link.AIEnabled, Downloads: link.DownloadsEnabled, Goals: link.GoalsShown, HasPassword: link.Password != nil,
 		LastDay: link.LastDay, Over: link.LastDay != nil && *link.LastDay < today,
 		Visits: link.Visits, LastVisitedAt: api.Time(link.LastVisitedAt), CreatedAt: api.Time(&link.CreatedAt), RevokedAt: api.Time(link.RevokedAt),
 	}, err
@@ -123,7 +124,7 @@ func IndexLinks(r *web.Request) *web.Response {
 func StoreLink(r *web.Request) *web.Response {
 	data, _, err := read(r,
 		input.F("widget", "sometimes|nullable|string|size:26"),
-		input.F("ai", "sometimes|boolean"), input.F("downloads", "sometimes|boolean"),
+		input.F("ai", "sometimes|boolean"), input.F("downloads", "sometimes|boolean"), input.F("goals", "sometimes|boolean"),
 		input.F("password", "sometimes|nullable|string|min:6", input.Matching(fits)),
 		input.F("lastDay", "sometimes|nullable|string", input.Matching(isDay)),
 	)
@@ -137,6 +138,9 @@ func StoreLink(r *web.Request) *web.Response {
 	terms := outside.LinkTerms{}
 	if data.Has("ai") {
 		terms.AI = new(data.Bool("ai"))
+	}
+	if data.Has("goals") {
+		terms.Goals = new(data.Bool("goals"))
 	}
 	if data.Has("password") {
 		terms.Password = new(data.String("password"))
@@ -238,6 +242,7 @@ func StoreToken(r *web.Request) *web.Response {
 		input.F("latest", "sometimes|boolean"),
 		input.F("ai", "sometimes|boolean"),
 		input.F("downloads", "sometimes|boolean"),
+		input.F("goals", "sometimes|boolean"),
 		// The name of one. Any other is the one of the dashboard.
 		input.F("theme", "sometimes|nullable|string|max:60"),
 	)
@@ -250,7 +255,7 @@ func StoreToken(r *web.Request) *web.Response {
 	}
 	terms := outside.Terms{
 		Subject: data.StringOrNil("subject"), Params: data.Map("params"), Allow: distinct(data.Strings("allow")),
-		Latest: data.Bool("latest"), AI: data.Bool("ai"),
+		Latest: data.Bool("latest"), AI: data.Bool("ai"), Goals: data.Bool("goals"),
 	}
 	downloads, err := downloadable(r, data)
 	if err != nil {
@@ -279,10 +284,19 @@ func StoreToken(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	var others []string
+	if len(terms.Params) > 0 {
+		if others, err = document.ReadsOthers(); err != nil {
+			return web.Fail(err)
+		}
+	}
+
 	return api.Created(struct {
 		*outside.Token
 		Docs string `json:"docsUrl"`
-	}{token, "/docs/embedding.md"})
+		// ReadsOthers are cards with sources that the locked values say nothing about.
+		ReadsOthers []string `json:"readsOthers,omitzero"`
+	}{token, "/docs/embedding.md", others})
 }
 
 // IndexTokens are the ones that work, of the dashboards that the member may know of. The
@@ -321,6 +335,7 @@ func IndexTokens(r *web.Request) *web.Response {
 		Allow      jsontext.Value `json:"allow"`
 		AI         bool           `json:"ai"`
 		Downloads  bool           `json:"downloads"`
+		Goals      bool           `json:"goals"`
 		ExpiresAt  *string        `json:"expiresAt"`
 		LastUsedAt *string        `json:"lastUsedAt"`
 		CreatedAt  *string        `json:"createdAt"`
@@ -329,7 +344,7 @@ func IndexTokens(r *web.Request) *web.Response {
 	for _, row := range page.Items() {
 		one := token{
 			JTI: row.JTI, Dashboard: named{row.Dashboard.ULID, row.Dashboard.Name}, Widget: row.WidgetULID, Subject: row.Subject,
-			Params: jsontext.Value(row.Params), Allow: jsontext.Value(row.Allow), AI: row.AIEnabled, Downloads: row.DownloadsEnabled,
+			Params: jsontext.Value(row.Params), Allow: jsontext.Value(row.Allow), AI: row.AIEnabled, Downloads: row.DownloadsEnabled, Goals: row.GoalsShown,
 			ExpiresAt: api.Time(&row.ExpiresAt), LastUsedAt: api.Time(row.LastUsedAt), CreatedAt: api.Time(&row.CreatedAt),
 		}
 		if row.Version != nil {

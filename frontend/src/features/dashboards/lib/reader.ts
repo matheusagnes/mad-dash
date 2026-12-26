@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useCurrentOrganization } from '@/features/settings/queries';
 import { ApiError } from '@/lib/http';
-import { type Reading, readingKey, type TableReader, turned } from '@/shared/table/reading';
+import { carried, type Reading, readingKey, type TableReader } from '@/shared/table/reading';
 import { type AskedWidget, dashboardsApi } from '../api';
 import { useEditorStore } from '../editor-store';
 import { useWidgetRender } from '../queries';
@@ -16,10 +16,10 @@ export interface KeptReading {
   reading: Reading;
 }
 
-/** Other filters give another table, seen from its first page. */
+/** Other filters give another card, seen from its first page. */
 export function readingOf(kept: KeptReading | undefined, paramsKey: string): Reading {
   if (!kept) return {};
-  return kept.paramsKey === paramsKey ? kept.reading : turned(kept.reading, 1);
+  return kept.paramsKey === paramsKey ? kept.reading : carried(kept.reading);
 }
 
 /** A widget, and what a person does to read it when it is a table. */

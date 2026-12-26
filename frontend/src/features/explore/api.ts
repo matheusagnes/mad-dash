@@ -8,20 +8,58 @@
  * ad-hoc question over a raw connection table) and an AbortSignal, because
  * exploring means changing your mind mid-query.
  */
-import { http } from '@/lib/http';
-import type { PreviewMeta, PreviewResult, WidgetKind, WidgetSpec } from '@/features/widgets/types';
+import { api, http } from '@/lib/http';
+import type {
+  PreviewMeta,
+  PreviewResult,
+  QuestionJoin,
+  QuestionSource,
+  WidgetKind,
+  WidgetSpec,
+} from '@/features/widgets/types';
+import type { SourceField } from './lib/stages';
 
 export interface ExplorePreviewInput {
   kind: WidgetKind;
   /** kind=dataset source. */
   datasetUlid?: string | null;
-  /** kind=table source (with `table`), and the scope of an ad-hoc question. */
+  /** The connection of a table, or of the saved question that the spec names. */
   dataSourceUlid?: string | null;
   table?: string | null;
   spec: WidgetSpec;
+  /** Only the first rows of a table. */
+  size?: number;
 }
 
+/** Something that a question can read, with the connection that it is in. */
+export interface DescribedSource {
+  name: string;
+  /** Its ulid. */
+  dataSource: string;
+  fields: SourceField[];
+}
+
+/** A join that the database or a model already says that makes sense. */
+export interface SuggestedJoin extends Pick<QuestionJoin, 'source' | 'on'> {
+  name: string;
+  /** A row of the question can match more than one of the source. */
+  repeats: boolean;
+}
+
+/** A table has no ulid, so it goes with its connection. */
+const sourceQuery = (source: QuestionSource, dataSource: string | null) =>
+  new URLSearchParams({
+    ...source,
+    ...(source.table && dataSource ? { dataSource } : {}),
+  }).toString();
+
 export const exploreApi = {
+  source: (source: QuestionSource, dataSource: string | null) =>
+    api.get<DescribedSource>(`/api/v1/questions/source?${sourceQuery(source, dataSource)}`),
+
+  joins: (source: QuestionSource, dataSource: string | null) =>
+    api.get<SuggestedJoin[]>(`/api/v1/questions/joins?${sourceQuery(source, dataSource)}`),
+
   preview: async (input: ExplorePreviewInput, signal?: AbortSignal): Promise<PreviewResult> => {
     const envelope = await http<{
       block: PreviewResult['block'];
@@ -35,6 +73,7 @@ export const exploreApi = {
         ...(input.datasetUlid ? { datasetUlid: input.datasetUlid } : {}),
         ...(input.dataSourceUlid ? { dataSourceUlid: input.dataSourceUlid } : {}),
         ...(input.table ? { table: input.table } : {}),
+        ...(input.size ? { reading: { size: input.size } } : {}),
       },
     });
     return {

@@ -1,3 +1,4 @@
+import type { GoalUnit } from '@/features/goals/api';
 import type { Owner } from '@/features/history/types';
 import type { Calculation } from './lib/calculations';
 import type { Grouping } from './lib/grouping';
@@ -18,7 +19,8 @@ import type { ResourcePermissions } from '@/features/access/permissions';
  * The backend is canonical; nothing here invents shape.
  */
 import type { CollectionRef } from '@/features/collections/types';
-import type { Axes, Block, BlockFormat, Tone } from '@/shared/blocks/types';
+import type { CalculatedField, NamedMetric } from '@/features/datasets/types';
+import type { Axes, Block, BlockFormat, GoalKind, Tone } from '@/shared/blocks/types';
 
 export const WIDGET_KINDS = ['model', 'sql', 'pivot'] as const;
 export type WidgetKind = (typeof WIDGET_KINDS)[number];
@@ -143,6 +145,10 @@ export type ScaleKind = 'intensity' | 'good_bad';
 export interface GoalLine {
   value?: number;
   col?: string;
+  /** A goal of the organization, with the value of each period. */
+  set?: string;
+  /** Another widget, whose number is the goal. */
+  card?: string;
   label?: string;
   of?: string;
 }
@@ -180,6 +186,8 @@ export interface DisplayStyle {
   order?: string[];
   /** waterfall: the name of the last bar. */
   totalLabel?: string;
+  /** map_br: the UF, for its municipalities in place of the states. */
+  region?: string;
   /** heatmap/calendar/map_br: what the colors say. */
   scale?: ScaleKind;
   middle?: number;
@@ -240,7 +248,7 @@ export interface DisplayStyle {
 
 // ---- display.drill (drill-down interaction; validated server-side) ----
 
-export const DRILL_MODES = ['filter', 'dashboard', 'url'] as const;
+export const DRILL_MODES = ['filter', 'dashboard', 'url', 'levels', 'none'] as const;
 export type DrillConfigMode = (typeof DRILL_MODES)[number];
 
 /** One emitted drill key: `from` a dimension ref (model/pivot) or result
@@ -270,6 +278,27 @@ export interface DrillConfig {
   mode?: DrillConfigMode;
   emit?: DrillEmitEntry[];
   target?: DrillTarget;
+  /** mode=levels: each click goes to the next one. */
+  levels?: PointGroup[];
+  /** What a click on one column of a table does in place of it. */
+  columns?: Record<string, DrillConfig>;
+}
+
+export interface PointGroup extends Grouping {
+  field: string;
+}
+
+export const OPENINGS = ['filter', 'records', 'by', 'zoom'] as const;
+export type Opening = (typeof OPENINGS)[number];
+
+/** spec.display.points: what the menu of a number has. Without it, only members have one. */
+export interface PointsConfig {
+  /** The fields of the records behind a number. */
+  records?: string[];
+  /** What a number can be broken down by. */
+  by?: PointGroup[];
+  /** What somebody without an account may do too. */
+  outside?: Opening[];
 }
 
 /** One level of a report: the rows with the same value of a field are together. */
@@ -310,6 +339,7 @@ export interface WidgetDisplay {
   style: DisplayStyle;
   drill?: DrillConfig;
   report?: ReportSettings;
+  points?: PointsConfig;
 }
 
 /**
@@ -398,7 +428,41 @@ export interface ModelOrderBy {
 }
 
 /** The compiled-query request the semantic layer resolves by ref lookup. */
+/** What a question reads besides a model: only one of them. */
+export interface QuestionSource {
+  model?: string;
+  /** A saved question. */
+  widget?: string;
+  /** Of the same connection. */
+  table?: string;
+}
+
+export const JOIN_TYPES = ['left', 'inner', 'right', 'full'] as const;
+export type JoinType = (typeof JOIN_TYPES)[number];
+
+export const MATCH_OPS = ['=', '!=', '<', '<=', '>', '>='] as const;
+export type MatchOp = (typeof MATCH_OPS)[number];
+
+/** Each side is an expression: over the fields of the question, and over the ones of the source. */
+export interface JoinMatch {
+  left: string;
+  op: MatchOp;
+  right: string;
+}
+
+/** Its fields are in the question as `<name>__<field>`. */
+export interface QuestionJoin {
+  name: string;
+  label?: string;
+  type: JoinType;
+  source: QuestionSource;
+  on: JoinMatch[];
+}
+
 export interface ModelQuery {
+  /** The saved question that it is about, in place of a model. */
+  source?: QuestionSource;
+  joins?: QuestionJoin[];
   dimensions: ModelDimensionSpec[];
   /** Named-metric names from the dataset, or numeric field refs (default agg). */
   metrics: string[];
@@ -406,14 +470,31 @@ export interface ModelQuery {
   orderBy: ModelOrderBy[];
   limit?: number;
   calculations?: Calculation[];
+  /** Fields and metrics that only this question has. */
+  columns?: CalculatedField[];
+  measures?: NamedMetric[];
+  /** More questions, each about the answer to the one before. */
+  steps?: ModelStep[];
 }
 
-export interface PeriodGoal {
+export type ModelStep = Partial<Omit<ModelQuery, 'steps' | 'source'>>;
+
+export interface FixedGoal {
   field: string;
   from: string;
   to: string;
   target: number;
+  /** Without one, the goal is to be reached. */
+  kind?: GoalKind;
 }
+
+/** A goal of the organization, in the period that today is in. */
+export interface MovingGoal {
+  set: string;
+  unit: GoalUnit;
+}
+
+export type PeriodGoal = FixedGoal | MovingGoal;
 
 /** Canonical widgets.spec for kind=model. No map: the server auto-maps d0/m0. */
 export interface ModelWidgetSpec {
@@ -463,6 +544,12 @@ export interface PivotQuery {
   filters?: ModelFilterSpec[];
   /** Shown after the values. */
   calculations?: Calculation[];
+  /** The question whose answer the table is made from. Absent: the rows of the model. */
+  from?: Partial<ModelQuery>;
+  source?: QuestionSource;
+  joins?: QuestionJoin[];
+  columns?: CalculatedField[];
+  measures?: NamedMetric[];
 }
 
 /** Canonical widgets.spec for kind=pivot. display carries no type (the block
@@ -471,7 +558,7 @@ export interface PivotQuery {
 export interface PivotWidgetSpec {
   pivot: PivotQuery;
   params?: WidgetParam[];
-  display?: { style?: DisplayStyle; drill?: DrillConfig };
+  display?: { style?: DisplayStyle; drill?: DrillConfig; points?: PointsConfig };
 }
 
 export type WidgetSpec = SqlWidgetSpec | ModelWidgetSpec | PivotWidgetSpec;
@@ -524,6 +611,8 @@ export interface WidgetSummary {
   dataset?: WidgetDatasetRef | null;
   /** The folder this widget is filed under (null/absent = uncollected). */
   collection?: CollectionRef | null;
+  /** The only dashboard that it is for. Null: it is in the library. */
+  dashboard?: { ulid: string; name: string } | null;
   specHash: string | null;
   createdAt: string | null;
   updatedAt: string | null;
@@ -549,6 +638,8 @@ export interface WidgetPayload {
   spec: WidgetSpec;
   /** `null` is nobody. */
   ownerUlid?: string | null;
+  /** Only for this dashboard, and `null` puts it in the library. */
+  dashboardUlid?: string | null;
 }
 
 export interface PageMeta {
@@ -583,6 +674,8 @@ export type ColumnType = (typeof COLUMN_TYPES)[number];
 export interface ResultColumn {
   name: string;
   type: ColumnType;
+  /** Model kind: d0, m0… */
+  key?: string;
   /** Model kind: the dataset ref behind the d0/m0 column key. */
   ref?: string;
   /** Model kind: the display label the server resolved for the column. */
@@ -616,6 +709,10 @@ export interface PreviewMeta {
   dataSource?: string;
   rollup?: { ulid: string; name: string };
   materializedAt?: string;
+  /** False when a join can have made a number count the same row twice. */
+  fanoutSafe?: boolean;
+  /** Tables whose rows a join repeated, and that were counted once all the same. */
+  dedupedAliases?: string[];
 }
 
 export interface PreviewResult {

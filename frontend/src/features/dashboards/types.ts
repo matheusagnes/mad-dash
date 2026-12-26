@@ -183,6 +183,8 @@ export interface Dashboard {
    * (the server sends a bare integer — not an object).
    */
   publishedVersion?: number | null;
+  /** The customer that its collection is of. */
+  customer?: { ulid: string; name: string } | null;
   draftUpdatedAt: string | null;
   createdAt: string | null;
   updatedAt: string | null;
@@ -290,6 +292,8 @@ export interface PublicLink {
   ai: boolean;
   /** Whether visitors may take the results out in a file. */
   downloads?: boolean;
+  /** Whether the charts show the goals of the organization. */
+  goals?: boolean;
   createdAt: string | null;
   revokedAt: string | null;
 }
@@ -302,6 +306,7 @@ export interface PublicLinkPayload {
   lastDay?: string | null;
   ai?: boolean;
   downloads?: boolean;
+  goals?: boolean;
 }
 
 export interface EmbedTokenSummary {
@@ -335,11 +340,15 @@ export interface EmbedTokenPayload {
   ai?: boolean;
   /** Whether the viewer may make files of what they see. On unless this person may not. */
   downloads?: boolean;
+  /** Show the goals of the organization in the charts. */
+  goals?: boolean;
 }
 
 export interface EmbedTokenCreated {
   token: string;
   expiresIn: number;
+  /** Cards that read sources which the locked values do not filter. */
+  readsOthers?: string[];
 }
 
 // ---- widgets (library + render) ----

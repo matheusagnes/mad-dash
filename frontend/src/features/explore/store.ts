@@ -15,8 +15,11 @@ import { create } from 'zustand';
 import { onSessionReset } from '@/lib/session-lifecycle';
 import {
   emptyQuestion,
+  isColumnStep,
   isConditionStep,
   isGroupStep,
+  isJoinStep,
+  stagesOf,
   type ExploreQuestion,
   type ExploreSource,
   type ExploreStep,
@@ -62,8 +65,13 @@ export interface ExploreState {
    */
   forceViz: (viz: ExploreViz) => void;
 
-  /** Appends a step; returns nothing (the caller reads the store back). */
+  /** Which question of the chain gets the new steps. Null: the last one. */
+  stage: number | null;
+  setStage: (stage: number | null) => void;
+  /** Adds a step at the end of the stage, or starts another question after the last one. */
   addStep: (step: ExploreStepInput) => void;
+  /** Drops a question of the chain and the ones after it, which are about its answer. */
+  dropStage: (stage: number) => void;
   /** Appends several steps as ONE undo entry (a drill emits one per key). */
   addSteps: (steps: ExploreStepInput[]) => void;
   /** A reviewed question replaces projections as one undo entry, retaining filters. */
@@ -81,10 +89,28 @@ export interface ExploreState {
   redo: () => void;
 }
 
+/** The conditions, and the sources and the columns that they may be about. */
+const choosesRows = (step: ExploreStep) =>
+  isConditionStep(step) || isColumnStep(step) || isJoinStep(step);
+
+/** Where the steps of a question of the chain end. */
+function stageEnd(steps: ExploreStep[], stage: number | null): number {
+  let seen = 0;
+  const end = steps.findIndex((step) => step.kind === 'next' && seen++ === stage);
+  return end === -1 ? steps.length : end;
+}
+
+/** After the last join of the question, or where it begins. */
+function joinsEnd(steps: ExploreStep[], end: number): number {
+  const begin = steps.slice(0, end).findLastIndex((step) => step.kind === 'next') + 1;
+  const last = steps.slice(begin, end).findLastIndex(isJoinStep);
+  return begin + last + 1;
+}
+
 const withId = (step: ExploreStepInput): ExploreStep =>
   ({ ...step, id: nextStepId() }) as ExploreStep;
 
-export const useExploreStore = create<ExploreState>()((set) => {
+export const useExploreStore = create<ExploreState>()((set, get) => {
   const commit = (
     next: (question: ExploreQuestion) => ExploreQuestion,
     options: CommitOptions = {},
@@ -107,15 +133,26 @@ export const useExploreStore = create<ExploreState>()((set) => {
     past: [],
     future: [],
     lastCoalesceKey: null,
+    stage: null,
 
-    hydrate: (question) => set({ question, past: [], future: [], lastCoalesceKey: null }),
+    hydrate: (question) =>
+      set({ question, past: [], future: [], lastCoalesceKey: null, stage: null }),
 
-    reset: () => set({ question: emptyQuestion(), past: [], future: [], lastCoalesceKey: null }),
+    reset: () =>
+      set({
+        question: emptyQuestion(),
+        past: [],
+        future: [],
+        lastCoalesceKey: null,
+        stage: null,
+      }),
+
+    setStage: (stage) => set({ stage }),
 
     // A new source invalidates every ref in the chain, so the steps go with
     // it — silently keeping refs that no longer resolve would 422 on the next
     // preview with an error the user cannot connect to anything they did.
-    setSource: (source) => commit((q) => ({ ...q, source, steps: [] })),
+    setSource: (source) => commit((q) => ({ source, steps: [], viz: q.viz })),
 
     setViz: (viz) => commit((q) => (q.viz === viz ? q : { ...q, viz })),
 
@@ -124,7 +161,20 @@ export const useExploreStore = create<ExploreState>()((set) => {
         state.question.viz === viz ? state : { question: { ...state.question, viz } },
       ),
 
-    addStep: (step) => commit((q) => ({ ...q, steps: [...q.steps, withId(step)] })),
+    addStep: (step) => {
+      const { stage } = get();
+      commit((q) => {
+        const end = step.kind === 'next' ? q.steps.length : stageEnd(q.steps, stage);
+        const at = step.kind === 'join' ? joinsEnd(q.steps, end) : end;
+        return { ...q, steps: q.steps.toSpliced(at, 0, withId(step)) };
+      });
+      if (step.kind === 'next') set({ stage: null });
+    },
+
+    dropStage: (stage) => {
+      commit((q) => ({ ...q, steps: q.steps.slice(0, stageEnd(q.steps, stage - 1)) }));
+      set({ stage: null });
+    },
 
     addSteps: (steps) =>
       commit((q) => (steps.length === 0 ? q : { ...q, steps: [...q.steps, ...steps.map(withId)] })),
@@ -133,7 +183,7 @@ export const useExploreStore = create<ExploreState>()((set) => {
       commit((q) => ({
         ...q,
         viz,
-        steps: [...q.steps.filter(isConditionStep), ...steps.map(withId)],
+        steps: [...stagesOf(q.steps)[0].filter(choosesRows), ...steps.map(withId)],
       })),
 
     updateStep: (id, patch, options) =>

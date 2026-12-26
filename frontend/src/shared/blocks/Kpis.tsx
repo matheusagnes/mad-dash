@@ -1,12 +1,19 @@
 import type { CSSProperties } from 'react';
 import type { KpisBlock } from './types';
+import { dataActionLabel } from './accessibility';
 import { focusIfScrolls } from './focus-if-scrolls';
 import { canonicalValue } from './format';
 import { LookChip } from './Look';
 import { Comparisons } from './Comparisons';
 import { InfoHint } from './InfoHint';
 
-export function Kpis({ block }: { block: KpisBlock }) {
+export function Kpis({
+  block,
+  onItemClick,
+}: {
+  block: KpisBlock;
+  onItemClick?: (index: number) => void;
+}) {
   const boxed = block.variant === 'boxed';
   const empty = block.emptyText ?? '—';
 
@@ -31,7 +38,18 @@ export function Kpis({ block }: { block: KpisBlock }) {
                 {k.info && <InfoHint text={k.info} className="kpi-info" size={11} />}
               </div>
               <div className={'kpi-val' + (value === null ? ' kpi-empty' : '')}>
-                {value ?? empty}
+                {onItemClick && k.k ? (
+                  <button
+                    type="button"
+                    className="data-action"
+                    aria-label={dataActionLabel([k.label, value ?? empty])}
+                    onClick={() => onItemClick(i)}
+                  >
+                    {value ?? empty}
+                  </button>
+                ) : (
+                  (value ?? empty)
+                )}
               </div>
               <div className="kpi-foot">
                 {k.delta ? (

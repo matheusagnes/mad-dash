@@ -19,6 +19,7 @@ import (
 	"app/models"
 	"app/permissions"
 	"app/tenant"
+	"app/timelines"
 )
 
 // inTheChat are the tools that only the chat of the studio has. An agent from outside does
@@ -33,6 +34,7 @@ var inTheChat = []Tool{{
 		{Name: "sql", Type: text, Description: "A single read-only SELECT.", Required: true},
 		{Name: "params", Type: list, Description: "[{name, type, default}] for the :placeholders."},
 	},
+	Counts: true,
 	run: func(c *call) (any, error) {
 		found, err := c.send(c, request{
 			handler: datasets.Probe, limits: []web.Middleware{access.ThrottleQueries{}}, body: c.only("dataSourceUlid", "sql", "params"),
@@ -129,7 +131,7 @@ func (t *Tool) Subject(r *web.Request, sent jsontext.Value) (string, *Result) {
 	arguments, err := t.read(agreed(t, sent))
 	if err == nil {
 		var name string
-		if name, err = subject(r, &call{r, arguments}); err == nil {
+		if name, err = subject(r, &call{Request: r, sent: arguments}); err == nil {
 			return name, nil
 		}
 	}
@@ -160,6 +162,22 @@ func subject(ctx context.Context, c *call) (string, error) {
 		found, err := content.Find[models.DataSource](ctx, may, c.text("dataSourceUlid"))
 
 		return found.Name, err
+	case c.sent["collectionUlid"] != nil:
+		found, err := content.Find[models.Collection](ctx, may, c.text("collectionUlid"))
+
+		return found.Name, err
+	case c.sent["termUlid"] != nil:
+		found, err := tenant.Query[models.GlossaryTerm](ctx).WhereEq("ulid", c.text("termUlid")).First(ctx)
+
+		return found.Name, err
+	case c.sent["timelineUlid"] != nil:
+		found, err := timelines.Query(ctx, may).WhereEq("ulid", c.text("timelineUlid")).First(ctx)
+
+		return found.Name, err
+	case c.sent["eventUlid"] != nil:
+		found, err := timelines.Events(ctx, may).WhereEq("ulid", c.text("eventUlid")).First(ctx)
+
+		return found.Title, err
 	}
 
 	return "", nil

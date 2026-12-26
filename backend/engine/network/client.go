@@ -10,7 +10,8 @@ import (
 // MaxAnswer is how much of an answer is read.
 const MaxAnswer = 1 << 20
 
-var errTooLong = errors.New("the answer is too long")
+// ErrTooLong is for an answer past the limit of the client.
+var ErrTooLong = errors.New("the answer is too long")
 
 // Client makes requests to the addresses the guard allows. It does not follow redirects,
 // which could take a secret somewhere else, nor use the proxy of the machine, behind which
@@ -29,6 +30,25 @@ func ClientFor(guard *Guard, timeout time.Duration, most int64) *http.Client {
 		}, most},
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
+}
+
+// ClientForSecrets is ClientFor for requests with a key or a password in them: without https they
+// only go to private addresses, wherever the name points to at that moment.
+func ClientForSecrets(guard *Guard, timeout time.Duration, most int64) *http.Client {
+	client := ClientFor(guard, timeout, most)
+	client.Transport = byScheme{client.Transport, ClientFor(guard.withoutTLS(), timeout, most).Transport}
+
+	return client
+}
+
+type byScheme struct{ https, http http.RoundTripper }
+
+func (b byScheme) RoundTrip(r *http.Request) (*http.Response, error) {
+	if r.URL.Scheme == "https" {
+		return b.https.RoundTrip(r)
+	}
+
+	return b.http.RoundTrip(r)
 }
 
 type limited struct {
@@ -52,12 +72,12 @@ type capped struct {
 
 func (c *capped) Read(p []byte) (int, error) {
 	if c.left < 0 {
-		return 0, errTooLong
+		return 0, ErrTooLong
 	}
 	// One byte more tells an answer that ends at the limit from one that goes on.
 	n, err := c.ReadCloser.Read(p[:min(int64(len(p)), c.left+1)])
 	if c.left -= int64(n); c.left < 0 {
-		return n - 1, errTooLong
+		return n - 1, ErrTooLong
 	}
 
 	return n, err

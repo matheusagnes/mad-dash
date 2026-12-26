@@ -11,6 +11,8 @@ import (
 
 	"app/appearance"
 	"app/boards"
+	"app/customers"
+	"app/engine/font"
 	"app/engine/locale"
 	"app/engine/look"
 	"app/engine/outline"
@@ -32,19 +34,30 @@ type layout struct {
 	note   string
 	about  string // the filters in effect
 	logo   *models.Attachment
+	font   *font.Font
 	lang   string
 	reader *locale.Locale
 }
 
-func layoutOf(ctx context.Context, card *boards.Card, title, language string) (*layout, error) {
+// layoutOf takes the brand of whose the dashboard is, or the card when it is read by itself.
+func layoutOf(ctx context.Context, card *boards.Card, from *models.Dashboard, title, language string) (*layout, error) {
 	l := &layout{words: said[language], lang: language[:2], title: title, reader: new(locale.Of(language))}
 	if report := card.Spec.Display.Report; report != nil {
 		l.report = *report
 	}
 	l.note = now(ctx, l.reader)
 	l.fill = strings.NewReplacer("{title}", l.title, "{date}", l.note, "{organization}", tenant.Organization(ctx).Name)
-	if l.report.Letterhead == "" {
-		return l, nil
+	collection := card.Widget.CollectionID
+	if from != nil {
+		collection = from.CollectionID
+	}
+	customer, err := customers.Of(ctx, collection)
+	if err != nil {
+		return nil, err
+	}
+	brand := appearance.Brand(ctx, customer)
+	if l.font, err = appearance.Font(ctx, brand); err != nil || l.report.Letterhead == "" {
+		return l, err
 	}
 	shared, err := tenant.Query[models.Letterhead](ctx).WhereEq("ulid", l.report.Letterhead).With("logo").First(ctx)
 	if db.IsNotFound(err) {
@@ -56,7 +69,7 @@ func layoutOf(ctx context.Context, card *boards.Card, title, language string) (*
 	known := shared.Summary()
 	l.report.Header, l.report.Footer = cmp.Or(l.report.Header, known.Header), cmp.Or(l.report.Footer, known.Footer)
 	if l.logo = shared.Logo; l.logo == nil {
-		l.logo, err = appearance.Logo(ctx, tenant.Organization(ctx))
+		l.logo, err = appearance.Logo(ctx, brand)
 	}
 
 	return l, err
@@ -106,7 +119,7 @@ func (l *layout) paper() paper.Table {
 		Title: l.title, Note: l.note, About: l.about, Lang: l.lang, Page: l.words.page, Columns: make([]paper.Column, len(l.Headers)),
 		Look: paper.Look{
 			Paper: papers[report.Paper], Landscape: report.Landscape, Size: report.Size, Accent: report.Accent, Stripes: report.Stripes,
-			Header: l.band(report.Header), Footer: l.band(report.Footer),
+			Font: l.font, Header: l.band(report.Header), Footer: l.band(report.Footer),
 		},
 	}
 	if l.logo != nil {
@@ -167,7 +180,7 @@ type bound interface {
 }
 
 func (m *making) report(ctx context.Context) (more bool, err error) {
-	layout, err := layoutOf(ctx, m.card, m.export.Title, language(ctx, m.export))
+	layout, err := layoutOf(ctx, m.card, m.request.Dashboard, m.export.Title, language(ctx, m.export))
 	if err != nil {
 		return false, err
 	}
@@ -376,7 +389,7 @@ func FirstPage(ctx context.Context, card *boards.Card, request *boards.Request, 
 	if press == nil {
 		return nil, noPDF()
 	}
-	layout, err := layoutOf(ctx, card, title, language)
+	layout, err := layoutOf(ctx, card, request.Dashboard, title, language)
 	if err != nil {
 		return nil, err
 	}

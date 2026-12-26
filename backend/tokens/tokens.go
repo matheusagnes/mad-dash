@@ -84,7 +84,7 @@ func Issue(ctx context.Context, user *models.User, session Session) (string, err
 	secret += fmt.Sprintf("%08x", crc32.ChecksumIEEE([]byte(secret)))
 
 	token := models.AccessToken{
-		UserID: user.ID, Method: session.Method, Token: digest(secret), OnlyIn: session.OnlyIn, ExpiresAt: session.Until,
+		UserID: user.ID, Method: session.Method, Token: Digest(secret), OnlyIn: session.OnlyIn, ExpiresAt: session.Until,
 	}
 	if session.IP != "" {
 		token.IPAddress = &session.IP
@@ -133,21 +133,22 @@ func find(r *web.Request) (*models.AccessToken, error) {
 			return nil, nil
 		}
 		secret = id
-		query = query.WhereEq("token", digest(secret))
+		query = query.WhereEq("token", Digest(secret))
 	}
 
 	token, err := query.First(r)
 	if err != nil {
 		return auth.Found(&token, err)
 	}
-	if subtle.ConstantTimeCompare([]byte(token.Token), []byte(digest(secret))) != 1 {
+	if subtle.ConstantTimeCompare([]byte(token.Token), []byte(Digest(secret))) != 1 {
 		return nil, nil
 	}
 
 	return &token, nil
 }
 
-func digest(secret string) string {
+// Digest is what is stored of a secret that is random enough not to be guessed.
+func Digest(secret string) string {
 	sum := sha256.Sum256([]byte(secret))
 
 	return hex.EncodeToString(sum[:])

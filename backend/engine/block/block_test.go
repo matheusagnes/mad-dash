@@ -23,9 +23,9 @@ import (
 	"app/engine/widget"
 )
 
-// places are the ones of a series that are zero because there was no number, which PHP
+// gaps are the ones of a series that are zero because there was no number, which PHP
 // did not tell from the others.
-var places = regexp.MustCompile(`,"missing":\[[0-9,]+\]`)
+var gaps = regexp.MustCompile(`,"missing":\[[0-9,]+\]`)
 
 // plain is the format of a number that nobody chose one for, which PHP only sent when the
 // model had it.
@@ -50,7 +50,7 @@ func TestEveryRecordedBlock(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		equal(t, jsontext.Value(dates.ReplaceAll(plain.ReplaceAll(places.ReplaceAll(marshal(t, asPHP(block)), nil), nil), nil)), jsontext.Value(plain.ReplaceAll(c.Out, nil)))
+		equal(t, jsontext.Value(dates.ReplaceAll(plain.ReplaceAll(gaps.ReplaceAll(marshal(t, asPHP(block)), nil), nil), nil)), jsontext.Value(plain.ReplaceAll(c.Out, nil)))
 	})
 }
 

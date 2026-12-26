@@ -13,13 +13,25 @@
  */
 import type { SchemaTable } from '@/features/datasources/types';
 import type { FieldType } from '@/features/datasets/types';
+import type { FormulaName } from '@/features/formulas/api';
 import {
   catalogFromDefinition,
   fieldColumnType,
   type CatalogItem,
 } from '@/features/widgets/lib/model-fields';
-import { isCalculatedMetric, type Dataset } from '@/features/datasets/types';
+import { FIELD_TYPES, isCalculatedMetric, type Dataset } from '@/features/datasets/types';
 import type { ResultColumn } from '@/features/widgets/types';
+
+/** What a formula can name. The metrics are only for the ones that put rows together. */
+export const formulaNames = (catalog: CatalogItem[], metrics: boolean): FormulaName[] =>
+  catalog
+    .filter((item) => item.kind === 'field' || (metrics && item.kind === 'metric'))
+    .map(({ kind, name, label, type }) => ({
+      name,
+      label,
+      type: FIELD_TYPES.find((one) => one === type) ?? 'string',
+      ...(kind === 'metric' ? { metric: true } : {}),
+    }));
 
 /** Mirror of engine/model — the ref grammar of a spec. */
 const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;

@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/pagination"
 
 	"app/api"
+	"app/boards"
 	"app/models"
 	"app/permissions"
 	"app/tenant"
@@ -56,12 +57,17 @@ const (
 
 var kinds = []kind{
 	{"dashboard", models.Admin, "dashboards", nil, "t.name", "t.collection_id", nobody, nothing},
-	{"widget", models.Editor, "widgets", nil, "t.name", "t.collection_id", "t.data_source_id", nothing},
+	{"widget", models.Editor, "widgets", func(q *db.Query) *db.Query {
+		return q.LeftJoin("dashboards as p", "p.id", "=", "t.dashboard_id")
+	}, "t.name", "t.collection_id", "t.data_source_id", "CASE WHEN p.deleted_at IS NOT NULL THEN 'dashboard' END"},
 	{"dataset", models.Admin, "datasets", nil, "t.name", "t.collection_id", "t.data_source_id", nothing},
 	{"datasource", models.Admin, "data_sources", nil, "t.name", nobody, "t.id", nothing},
 	{"collection", models.Admin, "collections", nil, "t.name", "t.id", nobody, nothing},
 	{"snippet", models.Editor, "sql_snippets", nil, "t.name", nobody, nobody, nothing},
 	{"term", models.Editor, "glossary_terms", nil, "t.name", nobody, nobody, nothing},
+	{"goal", models.Editor, "metric_goals", func(q *db.Query) *db.Query {
+		return q.Join("datasets as p", "p.id", "=", "t.dataset_id")
+	}, "t.name", "p.collection_id", "p.data_source_id", "CASE WHEN p.deleted_at IS NOT NULL THEN 'dataset' END"},
 	{"letterhead", models.Editor, "letterheads", nil, "t.name", nobody, nobody, nothing},
 	{"alert", models.Editor, "widget_alerts", func(q *db.Query) *db.Query {
 		return q.Join("widgets as p", "p.id", "=", "t.widget_id")
@@ -194,6 +200,11 @@ func Restore(ctx context.Context, may *permissions.Permissions, item *Item) ([]N
 			_, err := db.Table("timeline_events").WhereEq("organization_id", tenant.Organization(ctx).ID).
 				WhereEq("timeline_id", item.ID).WhereEq("deleted_at", item.DeletedAt).Update(ctx, maps.Clone(back))
 			if err != nil {
+				return err
+			}
+		}
+		if item.Kind == "dashboard" {
+			if err := boards.Restored(ctx, item.ID, item.DeletedAt); err != nil {
 				return err
 			}
 		}

@@ -12,6 +12,7 @@ import (
 	"app/deliveries"
 	"app/handlers/agents"
 	"app/handlers/appearance"
+	"app/handlers/oauth"
 	"app/handlers/outside"
 	"app/handlers/provisioning"
 	"app/models"
@@ -48,8 +49,9 @@ func visitors(route *routing.Router) {
 		visitor.Get("/exports/{ulid}", outside.ShowFile).Name("exports.show")
 		visitor.Get("/exports/{ulid}/file", outside.File).Name("exports.file")
 	})
-	// The page to sign in shows these, so they need no channel.
+	// These are for anybody: the page to sign in shows a brand.
 	channel.Middleware(access.ThrottleBrand{}).Get(models.BrandFiles+"{ulid}", appearance.ShowBrandFile).Name("public.brand")
+	channel.Middleware(access.ThrottleBrand{}).Get("/api/public/v1/places/{uf}", outside.Places).Name("public.places")
 	channel.Prefix("/api/public/v1").Name("public.").Middleware(access.Channel{Name: models.PublicChannel}, access.ThrottleUnlocks{}).
 		Post("/dashboards/{token}/unlock", outside.Unlock).Name("unlock")
 	channel.Prefix("/api/public/v1").Name("public.").Middleware(access.Channel{Name: models.PublicChannel}, access.PublicLink{}, access.ThrottleVisitors{}).
@@ -70,10 +72,17 @@ func visitors(route *routing.Router) {
 	channel.Get(deliveries.PicturesPath+"{token}", outside.Chart).Name("charts.show")
 }
 
-// programs come in through MCP.
+// programs come in through MCP, with a token that the first addresses give.
 func programs(route *routing.Router) {
+	known := route.Middleware(access.Counted{}, access.Compressed{}, access.Private{}, middleware.SecurityHeaders{}, access.ThrottleConnections{})
+	known.Get(access.AgentsMetadata, oauth.Resource).Name("oauth.resource")
+	known.Get(access.AgentsMetadata+access.AgentsPath, oauth.Resource).Name("oauth.resource.mcp")
+	known.Get(oauth.ServerMetadata, oauth.Server).Name("oauth.server")
+	known.Post(oauth.RegisterPath, oauth.Register).Name("oauth.register")
+	known.Post(oauth.TokenPath, oauth.Token).Name("oauth.token")
+	known.Post(oauth.RevokePath, oauth.Revoke).Name("oauth.revoke")
 	route.Middleware(access.Counted{}, access.Compressed{}, access.Private{}, middleware.SecurityHeaders{}, access.Channel{Name: models.AgentChannel}, access.Agent{}, access.ThrottleAgents{}).
-		Match(nil, agents.Path, agents.Serve).Name("mcp")
+		Match(nil, access.AgentsPath, agents.Serve).Name("mcp")
 }
 
 // directories holds SCIM. Identity providers call it, and they expect the shapes of the

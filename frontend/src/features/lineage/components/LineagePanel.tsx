@@ -27,11 +27,14 @@ export function LineagePanel({
   node,
   className,
   enabled = true,
+  isOnMap = false,
 }: {
   /** Graph node id, e.g. `dataset:01J…`. */
   node: string;
   className?: string;
   enabled?: boolean;
+  /** It is beside the map, and needs no link to it. */
+  isOnMap?: boolean;
 }) {
   const { t } = useTranslation('lineage');
   const query = useLineageGraph(node, 'both', enabled);
@@ -63,12 +66,14 @@ export function LineagePanel({
           <Network aria-hidden className="h-4 w-4 text-muted-foreground" />
           {t('panel.title')}
         </CardTitle>
-        <Link
-          to={`/lineage?node=${encodeURIComponent(node)}`}
-          className="text-xs font-medium text-primary hover:underline"
-        >
-          {t('panel.openGraph')}
-        </Link>
+        {!isOnMap && (
+          <Link
+            to={`/lineage?node=${encodeURIComponent(node)}`}
+            className="text-xs font-medium text-primary hover:underline"
+          >
+            {t('panel.openGraph')}
+          </Link>
+        )}
       </CardHeader>
 
       <CardContent className="flex flex-col gap-4 p-4 pt-0">

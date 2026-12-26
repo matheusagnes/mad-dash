@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/cn';
-import { iconFor, LAYER_CLASSES, typeLabelKey } from '../lib/visuals';
+import { iconFor, typeLabelKey } from '../lib/visuals';
 import { RowToggle, useRowName, type LineageViewProps } from './LineageMap';
 
 /**
@@ -18,12 +18,9 @@ export function LineageList({ view, chosen, onChoose, onToggle }: LineageViewPro
         if (shown.length === 0) return null;
         return (
           <section key={layer} aria-labelledby={`lineage-${layer}`}>
-            <h3
-              id={`lineage-${layer}`}
-              className={cn('mb-2 text-sm font-semibold', LAYER_CLASSES[layer])}
-            >
+            <h2 id={`lineage-${layer}`} className="mb-2 text-sm font-semibold">
               {t(`layers.${layer}`)}
-            </h3>
+            </h2>
             <ul className="divide-y divide-border rounded-md border border-border bg-card">
               {shown.map((row) => {
                 const name = nameOf(row);

@@ -8,6 +8,7 @@ package sqlgen
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"time"
 
@@ -35,6 +36,38 @@ type Model struct {
 	veiled     []string        // names that are hidden from who asks, and in none of the maps
 	// veiledSegments are the same of the segments.
 	veiledSegments []string
+	// step is what it reads in place of a table or a SELECT: the answer to another question.
+	step *step
+	// sources are what the joins of a question can name.
+	sources map[Source]*Model
+	// params are the values for its SELECT, when they are not the ones of the question.
+	params map[string]any
+	traits traits
+}
+
+// traits are what a definition does not say of the fields that come from an answer.
+type traits struct {
+	// formats are the ones that no field has, as the names of the months.
+	formats map[string]*model.Format
+	// loose are the numbers that do not add up, as averages do not.
+	loose map[string]bool
+	// repeated are the values that come in several rows of what is joined.
+	repeated map[string]bool
+	// local are the moments that are already on the clocks of the organization, as the hours
+	// of a group are.
+	local map[string]bool
+	// numbers are the fields that are amounts, and not groups.
+	numbers []string
+}
+
+func (t traits) clone() traits {
+	out := traits{map[string]*model.Format{}, map[string]bool{}, map[string]bool{}, map[string]bool{}, slices.Clone(t.numbers)}
+	maps.Copy(out.formats, t.formats)
+	maps.Copy(out.loose, t.loose)
+	maps.Copy(out.repeated, t.repeated)
+	maps.Copy(out.local, t.local)
+
+	return out
 }
 
 // edge is a join seen from the table nearer to the primary one.
@@ -43,6 +76,8 @@ type edge struct {
 	join   *model.Join
 	// many: one row of the parent can meet several rows. declared: the model says so.
 	many, declared bool
+	// answer is what is there in place of a table, for a join of a question.
+	answer *answer
 }
 
 // Prepare checks a definition and finds the way to each of its tables.
@@ -163,7 +198,7 @@ func (m *Model) walkJoins() {
 			// The cardinality says nothing about the way back, where many is the safe guess:
 			// it costs a subquery, never a wrong number.
 			declared := next == join.Right && join.Cardinality != ""
-			m.parents[next] = edge{queue[0], join, !declared || join.Cardinality != model.One, declared}
+			m.parents[next] = edge{parent: queue[0], join: join, many: !declared || join.Cardinality != model.One, declared: declared}
 			m.order = append(m.order, next)
 			queue = append(queue, next)
 		}
@@ -171,11 +206,36 @@ func (m *Model) walkJoins() {
 }
 
 // With is the model with more metrics.
-func (m *Model) With(metrics ...model.Metric) (*Model, error) {
-	definition := m.definition
-	definition.Metrics = append(slices.Clone(definition.Metrics), metrics...)
+func (m *Model) With(metrics ...model.Metric) (*Model, error) { return m.with(nil, metrics) }
 
-	return Prepare(definition)
+func (m *Model) with(fields []model.Field, metrics []model.Metric) (*Model, error) {
+	definition := m.definition
+	definition.Fields = append(slices.Clone(definition.Fields), fields...)
+	definition.Metrics = append(slices.Clone(definition.Metrics), metrics...)
+	// A definition knows nothing of what a question joins, so its fields pass for the ones of
+	// the first table while the rules are checked.
+	joined := map[int]string{}
+	for i := range definition.Fields {
+		if field := &definition.Fields[i]; m.isAnswer(field.Table) {
+			joined[i], field.Table = field.Table, definition.Primary
+		}
+	}
+	more, err := Prepare(definition)
+	if err != nil {
+		return nil, err
+	}
+	for i, table := range joined {
+		more.definition.Fields[i].Table = table
+	}
+	for _, table := range m.order {
+		if m.isAnswer(table) {
+			more.parents[table], more.order = m.parents[table], append(more.order, table)
+		}
+	}
+	more.veiled, more.veiledSegments, more.step = m.veiled, m.veiledSegments, m.step
+	more.sources, more.params, more.traits = m.sources, m.params, m.traits
+
+	return more, nil
 }
 
 // Conditions are the filters with the conditions of each segment in its place. An unknown
@@ -337,9 +397,9 @@ func (m *Model) metricNames() []string {
 
 // leadsTo tells whether a table is on the way from the primary one to another, or is it.
 func (m *Model) leadsTo(table, other string) bool {
-	for other != table && other != m.primary {
-		other = m.parents[other].parent
+	if other == table || other == m.primary {
+		return other == table
 	}
 
-	return other == table
+	return slices.ContainsFunc(m.parentsOf(other), func(parent string) bool { return m.leadsTo(table, parent) })
 }

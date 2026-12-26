@@ -4,7 +4,15 @@
  * numbers, the names, the colors and the notices come from the same code as on the screen.
  */
 import { categoryColor } from '@/shared/blocks/category-color';
-import { BRAZIL_STATES, BRAZIL_VIEW } from '@/shared/blocks/brazil-states';
+import {
+  type Drawing,
+  drawingOf,
+  type OutlineFile,
+  placeId,
+  placeName,
+  SMALL_STATES,
+  STATES,
+} from '@/shared/blocks/brazil-map';
 import { mix, toHex } from '@/shared/blocks/color';
 import type { EChartableBlock } from '@/shared/blocks/echarts/options';
 import { resolveColor, resolveTheme } from '@/shared/blocks/echarts/theme';
@@ -20,6 +28,7 @@ import {
 import { gaps } from '@/shared/blocks/gaps';
 import { MOST_COLOR } from '@/shared/blocks/look-props';
 import { labeled } from '@/shared/blocks/names';
+import { goalLines } from '@/shared/blocks/period-goal';
 import { buildPivotModel, measureFormats, type PivotModelCell } from '@/shared/blocks/pivot-model';
 import { rightTexts } from '@/shared/blocks/read-rows';
 import { type Scale, scaleOf } from '@/shared/blocks/scale';
@@ -33,6 +42,7 @@ import type {
   KpisBlock,
   Look,
   MapBrBlock,
+  MapBrDatum,
   PivotBlock,
   StagesBlock,
   TableBlock,
@@ -448,47 +458,55 @@ function scale({ cells, hasGaps }: Scale, format: BlockFormat | undefined): Piec
   return [{ kind: 'image', svg: svg(440, 16, body), width: 440, height: 16 }];
 }
 
-/** The names do not fit in these: BrazilMap has them in the title of the state. */
-const SMALL = new Set(['AL', 'DF', 'ES', 'PB', 'PE', 'RJ', 'RN', 'SE']);
+/** How many places are written under a map of municipalities, whose names nobody can point at. */
+const LARGEST = 12;
 
-function map(block: MapBrBlock): Piece[] {
-  const byState = new Map(block.data.map((d) => [d.uf, d]));
+function map(block: MapBrBlock, drawing: Drawing): Piece[] {
+  const byId = new Map(block.data.map((d) => [placeId(d), d]));
   const { muted: line, ink } = resolveTheme();
-  const states = Object.entries(BRAZIL_STATES);
-  const outlines = states.map(([uf, [outline]]) => {
-    const state = byState.get(uf);
-    const share = (12 + 88 * (state?.shade?.strength ?? 0)) / 100;
-    const fill = state ? mix(lookColor(state.shade ?? {}), WHITE, share) : '#f4f5f8';
-    return `<path d="${outline}" fill="${fill}" stroke="${line}" stroke-width="0.7"${state ? '' : ' stroke-dasharray="3 2"'}/>`;
+  const outlines = drawing.places.map(({ id, path }) => {
+    const place = byId.get(id);
+    if (!path) return '';
+    const share = (12 + 88 * (place?.shade?.strength ?? 0)) / 100;
+    const fill = place ? mix(lookColor(place.shade ?? {}), WHITE, share) : '#f4f5f8';
+    return `<path d="${path}" fill="${fill}" stroke="${line}" stroke-width="0.7"${place ? '' : ' stroke-dasharray="3 2"'}/>`;
   });
-  const names = states.flatMap(([uf, [, x, y]]) => {
-    if (SMALL.has(uf)) return [];
-    const state = byState.get(uf);
-    const lines = [uf, ...(state ? [formatCompact(state.value, block.format)] : [])];
+  const names = drawing.places.flatMap(({ id, name, at }) => {
+    if (!at) return [];
+    const place = byId.get(id);
+    const lines = [name, ...(place ? [formatCompact(place.value, block.format)] : [])];
     return lines.flatMap((text, i) => {
-      const at = `text-anchor="middle" font-weight="${i ? 500 : 600}"`;
-      const halo = `${at} fill="${WHITE}" stroke="${WHITE}" stroke-width="3" stroke-linejoin="round"`;
+      const style = `text-anchor="middle" font-weight="${i ? 500 : 600}"`;
+      const halo = `${style} fill="${WHITE}" stroke="${WHITE}" stroke-width="3" stroke-linejoin="round"`;
       // The outline goes under the letters: not every program knows `paint-order`.
       return [
-        label(x, y + i * 15, text, 13, halo),
-        label(x, y + i * 15, text, 13, `${at} fill="${ink}"`),
+        label(at[0], at[1] + i * 15, text, 13, halo),
+        label(at[0], at[1] + i * 15, text, 13, `${style} fill="${ink}"`),
       ];
     });
   });
-  const [, , width, height] = BRAZIL_VIEW.split(' ').map(Number);
-  const small = states.flatMap(([uf]) => {
-    const state = SMALL.has(uf) ? byState.get(uf) : undefined;
-    return state ? [`${uf} ${formatCompact(state.value, block.format)}`] : [];
-  });
+  const [, , width, height] = drawing.view.split(' ').map(Number);
+  const say = (place: MapBrDatum) =>
+    `${placeName(place)} ${formatCompact(place.value, block.format)}`;
+  const written = block.region
+    ? `${blockTexts().largest} ${[...block.data]
+        .sort((a, b) => b.value - a.value)
+        .slice(0, LARGEST)
+        .map(say)
+        .join(' · ')}`
+    : block.data
+        .filter((place) => SMALL_STATES.has(place.uf))
+        .map(say)
+        .join(' · ');
   return [
     {
       kind: 'image',
-      svg: svg(width, height, outlines.concat(names).join(''), BRAZIL_VIEW),
+      svg: svg(width, height, outlines.concat(names).join(''), drawing.view),
       width,
       height,
     },
-    ...words(small.join(' · '), { color: faded() }),
-    ...scale({ cells: block.data, hasGaps: block.data.length < 27 }, block.format),
+    ...words(written, { color: faded() }),
+    ...scale({ cells: block.data, hasGaps: block.data.length < drawing.places.length }, block.format),
   ];
 }
 
@@ -518,7 +536,7 @@ function gantt(block: GanttBlock): Piece[] {
 }
 
 /** What the screen does not draw with a chart. */
-function drawn(block: Block, room: Room): Piece[] {
+function drawn(block: Block, room: Room, outlines?: OutlineFile | null): Piece[] {
   switch (block.type) {
     case 'kpis':
       return kpis(block);
@@ -531,7 +549,7 @@ function drawn(block: Block, room: Room): Piece[] {
     case 'stages':
       return stages(block);
     case 'map_br':
-      return map(block);
+      return map(block, outlines ? drawingOf(outlines) : STATES);
     case 'gantt':
       return gantt(block);
     case 'progress':
@@ -583,29 +601,18 @@ function drawn(block: Block, room: Room): Piece[] {
 
 /** A chart with what the screen writes around it. As ChartBlock. */
 export function chartPieces(block: EChartableBlock, image: Piece): Piece[] {
-  const said = blockTexts();
-  const goal = block.type === 'gauge' ? block.goal : undefined;
   const colors = scaleOf(block);
-  const ratio: BlockFormat = { kind: 'percent', decimals: 1 };
   return [
-    ...(block.type === 'gauge' && goal
-      ? [
-          ...words(said.goalPeriod(goal.from, goal.to)),
-          ...words(
-            said.goalProgress(
-              formatCompact(block.value, block.format),
-              formatCompact(goal.target, block.format),
-              formatCompact(block.value / goal.target, ratio),
-            ),
-          ),
-        ]
+    ...(block.type === 'gauge'
+      ? goalLines(block).flatMap(({ text, tone }) => words(text, { color: toneColor(tone) }))
       : []),
     image,
     ...(colors ? scale(colors, 'format' in block ? block.format : undefined) : []),
   ];
 }
 
-export const describe = (block: Block, room: Room): Piece[] => drawn(labeled(block), room);
+export const describe = (block: Block, room: Room, outlines?: OutlineFile | null): Piece[] =>
+  drawn(labeled(block), room, outlines);
 
 export const notices = (block: Block): Piece[] =>
   'notices' in block

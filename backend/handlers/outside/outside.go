@@ -12,6 +12,7 @@ import (
 	"app/appearance"
 	"app/audit"
 	"app/boards"
+	"app/customers"
 	"app/engine/dashboard"
 	"app/engine/look"
 	pictures "app/handlers/appearance"
@@ -47,6 +48,8 @@ type shown struct {
 	// Brand and Look are left out when the organization chose nothing.
 	Brand *models.BrandSummary `json:"brand,omitzero"`
 	Look  *look.Look           `json:"look,omitzero"`
+	// Assistant is who answers the questions, where they can be asked and it has a face.
+	Assistant models.AssistantFace `json:"assistant,omitzero"`
 }
 
 // Dashboard is what the page needs before it asks for each card.
@@ -76,10 +79,14 @@ func Dashboard(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	answer.Layout.Items = slices.DeleteFunc(answer.Layout.Items, func(item dashboard.Item) bool { return item.Note != nil && item.Closed })
-	if answer.Look, err = appearance.Look(r, visit.ThemeID, visit.Dashboard.ThemeID); err != nil {
+	customer, err := customers.Of(r, visit.Dashboard.CollectionID)
+	if err != nil {
 		return web.Fail(err)
 	}
-	brand := tenant.Organization(r).Brand()
+	if answer.Look, err = appearance.Look(r, customer, visit.ThemeID, visit.Dashboard.ThemeID); err != nil {
+		return web.Fail(err)
+	}
+	brand := appearance.Brand(r, customer)
 	if visit.Channel == models.EmbedChannel {
 		// Inside of the page of somebody else, only the font matters.
 		brand = models.Brand{Font: brand.Font}
@@ -102,8 +109,12 @@ func Dashboard(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 	}
+	if meta.AI {
+		of := tenant.Organization(r).Assistant()
+		answer.Assistant = of.Face()
+	}
 	usage.Viewed(r, visit.Dashboard, visit.Reader)
-	audit.Viewed(r, audit.OfDashboard(visit.Dashboard), visit.Credential())
+	audit.Viewed(r, audit.OfDashboard(visit.Dashboard), visit.Credential(), nil)
 
 	return api.WithMeta(answer, meta)
 }

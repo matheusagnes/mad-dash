@@ -16,6 +16,8 @@ export interface OrganizationMember {
   email: string;
   locale?: string;
   role: MemberRole;
+  /** Somebody of a customer, who only reads. */
+  external?: boolean;
   joinedAt: string | null;
 }
 
@@ -28,6 +30,8 @@ export interface Invitation {
   acceptedAt: string | null;
   /** Display name of the admin who sent it, when the API loaded it. */
   invitedBy: string | null;
+  /** The customer that the person is of. */
+  customer?: { ulid: string; name: string } | null;
   createdAt: string | null;
 }
 

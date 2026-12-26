@@ -14,10 +14,13 @@ import (
 type summary struct {
 	ID        string  `json:"id"`
 	Title     string  `json:"title"`
+	Channel   string  `json:"channel,omitzero"`
 	UpdatedAt *string `json:"updatedAt"`
 }
 
-func summaryOf(c *models.Conversation) summary { return summary{c.ID, c.Title, api.Time(&c.UpdatedAt)} }
+func summaryOf(c *models.Conversation) summary {
+	return summary{c.ID, c.Title, c.Channel, api.Time(&c.UpdatedAt)}
+}
 
 func IndexConversations(r *web.Request) *web.Response {
 	found, err := conversations.Mine(r).OrderByDesc("updated_at").OrderByDesc("id").Limit(50).Get(r)
@@ -46,12 +49,13 @@ func ShowConversation(r *web.Request) *web.Response {
 		Output jsontext.Value `json:"output"`
 	}
 	type message struct {
-		ID        string     `json:"id"`
-		Role      string     `json:"role"`
-		Content   string     `json:"content"`
-		Calls     []llm.Call `json:"toolCalls"`
-		Results   []output   `json:"toolResults"`
-		CreatedAt *string    `json:"createdAt"`
+		ID        string         `json:"id"`
+		Role      string         `json:"role"`
+		Content   string         `json:"content"`
+		Calls     []llm.Call     `json:"toolCalls"`
+		Results   []output       `json:"toolResults"`
+		Rating    *models.Rating `json:"rating"`
+		CreatedAt *string        `json:"createdAt"`
 	}
 	messages := make([]message, len(rows))
 	for i := range rows {
@@ -64,7 +68,10 @@ func ShowConversation(r *web.Request) *web.Response {
 		if err != nil {
 			return web.Fail(err)
 		}
-		messages[i] = message{row.ID, row.Role, row.Content, append([]llm.Call{}, calls...), []output{}, api.Time(&row.CreatedAt)}
+		for j := range calls {
+			calls[j].Signature = "" // it is between the provider and this server
+		}
+		messages[i] = message{row.ID, row.Role, row.Content, append([]llm.Call{}, calls...), []output{}, row.Rating, api.Time(&row.CreatedAt)}
 		for _, result := range results {
 			messages[i].Results = append(messages[i].Results, output{result.ID, result.Value})
 		}

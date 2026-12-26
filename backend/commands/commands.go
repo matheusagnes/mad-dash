@@ -16,8 +16,10 @@ import (
 var All = []laravel.Command{
 	&Start{}, &Healthy{}, &CheckRecovery{},
 	&ExportModels{}, &ImportModels{}, &ValidateModels{}, &SetPassword{}, &ResetFactor{}, &AllowAnyAddress{}, &DisableSSO{}, &PruneTrash{}, &PruneExports{}, &PrunePictures{},
-	&CheckAlerts{}, &SendSubscriptions{}, &PruneQueryRuns{}, &PruneUsage{}, &PruneAgentCalls{}, &PruneAudit{}, &PruneSignIns{},
+	&CheckAlerts{}, &SendSubscriptions{}, &PruneQueryRuns{}, &PruneUsage{}, &PruneAgentCalls{}, &PruneAudit{}, &PruneSignIns{}, &SendWebhooks{}, &PruneWebhooks{},
 	&MaterializeDatasets{}, &RefreshRollups{}, &WarmCache{}, &SyncSchemas{}, &PruneDemos{},
+	&SyncAccounts{}, &PruneReadings{},
+	&CopyTables{}, &TidyLakes{},
 }
 
 // misused is the status of a command that was not told right what to do.

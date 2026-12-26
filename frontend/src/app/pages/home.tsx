@@ -3,13 +3,15 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { HomeGovernanceSections } from '@/features/governance/components/HomeGovernanceSections';
 import { useOnboarding } from '@/features/onboarding/queries';
+import { useOpenCustomer } from '@/features/customers/open-customer';
 import { useCurrentRole } from '@/features/organizations/queries';
 import { Button } from '@/shared/ui/button';
 
 export function HomePage() {
   const { t } = useTranslation('common');
-  const onboarding = useOnboarding();
   const { role } = useCurrentRole();
+  const { external, customer } = useOpenCustomer();
+  const onboarding = useOnboarding(role !== null && !external);
   const canCreate = role !== null && role !== 'viewer';
   const actions = [
     { href: '/dashboards', key: 'dashboards', icon: LayoutDashboard },
@@ -19,14 +21,20 @@ export function HomePage() {
           { href: '/getting-started', key: 'data', icon: Database },
           { href: '/kits', key: 'kits', icon: PackageOpen },
         ]
-      : [{ href: '/explore?new=1', key: 'explore', icon: Compass }]),
+      : external
+        ? []
+        : [{ href: '/explore?new=1', key: 'explore', icon: Compass }]),
   ];
 
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-8">
       <header>
-        <h1 className="text-2xl font-bold tracking-tight">{t('home.title')}</h1>
-        <p className="mt-2 text-sm text-muted-foreground">{t('home.subtitle')}</p>
+        <h1 className="text-2xl font-bold tracking-tight">
+          {external && customer ? customer.name : t('home.title')}
+        </h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          {t(external ? 'customers:homeHint' : 'home.subtitle')}
+        </p>
       </header>
       <div className="grid gap-3 md:grid-cols-2">
         {actions.map(({ href, key, icon: Icon }) => (

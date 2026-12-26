@@ -459,6 +459,26 @@ func TestCalculationsOverTheAnswerOfAQuestion(t *testing.T) {
 	// accumulated of all the months together is no number.
 	contains(t, table, `"totalRow":{"gone":55,"part":1}`)
 
+	// The filter of the first step leaves out what November is compared with, which is not a
+	// zero, and what was accumulated in the year before it.
+	inSteps := func(filter map[string]any) string {
+		return draw("model", map[string]any{"display": map[string]any{"type": "table"}, "query": map[string]any{
+			"dimensions": []any{map[string]any{"field": "day", "bucket": "month"}}, "metrics": []string{"revenue"}, "filters": []any{filter},
+			"steps": []any{map[string]any{
+				"dimensions": []any{map[string]any{"field": "day", "bucket": "month"}}, "metrics": []string{"all"},
+				"measures": []any{map[string]any{"name": "all", "agg": "sum", "field": "revenue"}}, "orderBy": []any{map[string]any{"ref": "day"}},
+				"calculations": []any{
+					map[string]any{"name": "gone", "metric": "all", "kind": "previous"}, map[string]any{"name": "grew", "metric": "all", "kind": "change_percent"},
+					map[string]any{"name": "sofar", "metric": "all", "kind": "running_total", "restart": "year"},
+				},
+			}},
+		}})
+	}
+	cut := inSteps(map[string]any{"field": "day", "op": ">=", "value": "2026-11-01"})
+	contains(t, cut, `{"day":"2026-11-01","all":30,"gone":"","grew":"","sofar":30},{"day":"2026-12-01","all":15,"gone":30,"grew":-0.5,"sofar":45}`)
+	contains(t, cut, `"cut_before"`)
+	lacks(t, inSteps(map[string]any{"field": "region", "op": "=", "value": "south"}), `"cut_before"`)
+
 	number := map[string]any{"display": map[string]any{"type": "kpis"}, "query": map[string]any{
 		"dimensions": []any{}, "metrics": []string{"revenue"}, "calculations": []any{
 			map[string]any{"name": "change", "label": "Since last year", "metric": "revenue", "kind": "change", "back": 1, "unit": "year"}},

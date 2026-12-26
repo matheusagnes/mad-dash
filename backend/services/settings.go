@@ -17,6 +17,7 @@ import (
 	"app/copies"
 	"app/engine/block"
 	"app/engine/chart"
+	"app/engine/connector"
 	"app/engine/insight"
 	"app/engine/intake"
 	"app/engine/kit"
@@ -99,10 +100,13 @@ type Settings struct {
 	HistoryAge      time.Duration // MD_QUERY_RUN_RETENTION_DAYS, until a query is forgotten
 	AuditAge        time.Duration // MD_AUDIT_RETENTION_DAYS, until a line of the audit trail is forgotten
 	CallsAge        time.Duration // MD_MCP_LOG_RETENTION_DAYS, until a call of an agent is forgotten
+	WebhooksAge     time.Duration // MD_WEBHOOK_RETENTION_DAYS, until an event that was sent is forgotten
 	HistoryDays     int           // MD_QUERY_RUN_MAX_STATS_DAYS, at most in one summary
 	Xray            kit.XrayLimits
 	Lineage         lineage.Limits
 	Copies          CopySettings
+	Connectors      ConnectorSettings
+	Lake            LakeSettings
 
 	// For how long an answer is given again when nobody chose, at most, and when there is
 	// a schedule to ask again.
@@ -119,6 +123,15 @@ type Settings struct {
 	Insight  InsightSettings
 
 	AI AISettings
+}
+
+// ConnectorSettings are about the accounts of other services that are read here.
+type ConnectorSettings struct {
+	// Apps are the ones that the installation registered, for the organizations without one of
+	// their own. The names are MD_CONNECTOR_<app>_CLIENT_ID and MD_CONNECTOR_<app>_CLIENT_SECRET.
+	Apps   map[string]*connector.App
+	AtOnce int   // MD_CONNECTORS_AT_ONCE, tables being read in the whole installation
+	Space  int64 // MD_CONNECTORS_MAX_MB, of the tables of a data source
 }
 
 // SessionSettings say when a session ends by itself.
@@ -147,10 +160,18 @@ type AISettings struct {
 	Answer int           // MD_AI_MAX_OUTPUT_TOKENS, for each one
 	Turn   time.Duration // MD_AI_TURN_TIMEOUT
 
+	Studies  StudySettings
 	Visitors VisitorSettings
 
 	Digests       bool          // MD_AI_DIGEST_ENABLED, for a model to write about what moved
 	DigestTimeout time.Duration // MD_AI_DIGEST_TIMEOUT
+}
+
+// StudySettings are for each research or presentation, which works by itself.
+type StudySettings struct {
+	Queries int           // MD_AI_STUDY_MAX_QUERIES, charts that it asks the databases for
+	Tokens  int64         // MD_AI_STUDY_MAX_TOKENS
+	Time    time.Duration // MD_AI_STUDY_TIMEOUT
 }
 
 // VisitorSettings are for the questions of people without an account, which the
@@ -178,6 +199,21 @@ type CopySettings struct {
 	Budget       time.Duration // MD_MATERIALIZE_BUDGET_S, for all of them
 	RollupCount  int           // MD_ROLLUP_MAX
 	RollupBudget time.Duration // MD_ROLLUP_BUDGET_S
+}
+
+// LakeSettings are for the copies of whole tables, which another program keeps. Nothing of
+// them works without its socket.
+type LakeSettings struct {
+	Socket string // MD_LAKE_SOCKET
+	Root   string // MD_LAKE_ROOT, the folder that both programs have
+	// Copies are how many tables are read at the same time in the installation, and PerHome in
+	// an organization.
+	Copies, PerHome int           // MD_LAKE_COPIES and MD_LAKE_COPIES_PER_ORG
+	PartRows        int           // MD_LAKE_PART_ROWS, that are read before saying how far it got
+	Rows            int64         // MD_LAKE_MAX_ROWS, of one time that a table is copied
+	Time            time.Duration // MD_LAKE_MAX_MINUTES, reading them
+	Space           int64         // MD_LAKE_MAX_GB, of an organization
+	Past            time.Duration // MD_LAKE_VERSIONS_DAYS, until the files of an old version are deleted
 }
 
 // WarmSettings are about asking for the numbers of a dashboard before people come.
@@ -303,6 +339,7 @@ func settings(env *config.Env) Settings {
 		TrashAge:    days(env, "MD_TRASH_RETENTION_DAYS", 30),
 		HistoryAge:  days(env, "MD_QUERY_RUN_RETENTION_DAYS", 90),
 		AuditAge:    days(env, "MD_AUDIT_RETENTION_DAYS", 365),
+		WebhooksAge: days(env, "MD_WEBHOOK_RETENTION_DAYS", 30),
 		CallsAge:    days(env, "MD_MCP_LOG_RETENTION_DAYS", 90),
 		HistoryDays: max(1, env.Int("MD_QUERY_RUN_MAX_STATS_DAYS", 90)),
 		Xray: kit.XrayLimits{
@@ -329,6 +366,18 @@ func settings(env *config.Env) Settings {
 			Budget:       seconds(env, "MD_MATERIALIZE_BUDGET_S", 300),
 			RollupCount:  env.Int("MD_ROLLUP_MAX", 25),
 			RollupBudget: seconds(env, "MD_ROLLUP_BUDGET_S", 300),
+		},
+		Connectors: connectorSettings(env),
+		Lake: LakeSettings{
+			Socket:   env.String("MD_LAKE_SOCKET"),
+			Root:     lakeRoot(env),
+			Copies:   within(env.Int("MD_LAKE_COPIES", 2), 1, 32),
+			PerHome:  max(1, env.Int("MD_LAKE_COPIES_PER_ORG", 2)),
+			PartRows: max(1, env.Int("MD_LAKE_PART_ROWS", 1_000_000)),
+			Rows:     int64(max(1, env.Int("MD_LAKE_MAX_ROWS", 50_000_000))),
+			Time:     time.Duration(max(1, env.Int("MD_LAKE_MAX_MINUTES", 120))) * time.Minute,
+			Space:    int64(max(1, env.Int("MD_LAKE_MAX_GB", 20))) << 30,
+			Past:     days(env, "MD_LAKE_VERSIONS_DAYS", 30),
 		},
 		RenderRows: env.Int("MD_RENDER_ROWS", 1000),
 		Exports: ExportSettings{
@@ -414,6 +463,11 @@ func settings(env *config.Env) Settings {
 			Tokens:   int64(env.Int("MD_AI_MAX_TOKENS", 1_000_000)),
 			Answer:   env.Int("MD_AI_MAX_OUTPUT_TOKENS", 16_384),
 			Turn:     seconds(env, "MD_AI_TURN_TIMEOUT", 600),
+			Studies: StudySettings{
+				Queries: max(1, env.Int("MD_AI_STUDY_MAX_QUERIES", 40)),
+				Tokens:  int64(max(1, env.Int("MD_AI_STUDY_MAX_TOKENS", 600_000))),
+				Time:    min(seconds(env, "MD_AI_STUDY_TIMEOUT", 600), StudyJob-time.Minute),
+			},
 			Visitors: VisitorSettings{
 				Steps:         max(1, env.Int("MD_AI_EMBED_MAX_STEPS", 6)),
 				Timeout:       seconds(env, "MD_AI_EMBED_TIMEOUT", 45),
@@ -434,6 +488,8 @@ func settings(env *config.Env) Settings {
 func copyRows(env *config.Env) int   { return env.Int("MD_MATERIALIZE_MAX_ROWS", 100_000) }
 func copyBytes(env *config.Env) int  { return env.Int("MD_MATERIALIZE_MAX_KB", 51200) << 10 }
 func rollupRows(env *config.Env) int { return env.Int("MD_ROLLUP_MAX_ROWS", 200_000) }
+
+func lakeRoot(env *config.Env) string { return env.String("MD_LAKE_ROOT", "/data/lake") }
 
 func decimal(env *config.Env, name string, otherwise float64) float64 {
 	return env.Value(name, otherwise, func(text string) (float64, error) { return strconv.ParseFloat(text, 64) })
@@ -518,6 +574,7 @@ func sourceSettings(env *config.Env, database config.Database) sources.Settings 
 		BigQueryMaxBytes:   int64(env.Int("MD_BIGQUERY_MAX_BYTES_BILLED", 20<<30)),
 		Own:                own(database),
 		Copies:             kept(env, "copies"),
+		Lake:               lakeRoot(env),
 		CopyRows:           max(copyRows(env), rollupRows(env)),
 		Export:             min(seconds(env, "MD_EXPORT_TIMEOUT_S", 540), ExportJob-30*time.Second),
 	}
@@ -557,6 +614,9 @@ type ChartSettings struct {
 	Limits chart.Limits
 }
 
+// StudyJob is how long the queue gives to a study.
+const StudyJob = 30 * time.Minute
+
 // ExportJob is how long making a file may take. The query of one stops before.
 const ExportJob = 10 * time.Minute
 
@@ -594,4 +654,18 @@ func own(database config.Database) []network.Source {
 	}
 
 	return []network.Source{{Engine: "pgsql", Host: server.Hostname(), Database: strings.Trim(server.Path, "/")}}
+}
+
+func connectorSettings(env *config.Env) ConnectorSettings {
+	app := func(id, secret string) *connector.App {
+		return &connector.App{ClientID: strings.TrimSpace(env.String(id)), ClientSecret: strings.TrimSpace(env.String(secret)), Fields: map[string]string{}}
+	}
+
+	return ConnectorSettings{
+		Apps: map[string]*connector.App{
+			"google": app("MD_CONNECTOR_GOOGLE_CLIENT_ID", "MD_CONNECTOR_GOOGLE_CLIENT_SECRET"),
+		},
+		AtOnce: max(1, env.Int("MD_CONNECTORS_AT_ONCE", 3)),
+		Space:  int64(max(1, env.Int("MD_CONNECTORS_MAX_MB", 2048))) << 20,
+	}
 }

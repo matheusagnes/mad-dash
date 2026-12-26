@@ -44,6 +44,8 @@ import {
   type BlockType,
   type DisplayStyle,
   type DrillConfig,
+  type PointsConfig,
+  type WidgetDisplay,
   type ModelOrderBy,
   type ModelWidgetSpec,
   type PivotOptions,
@@ -51,7 +53,6 @@ import {
   type ReportSettings,
   type SqlWidgetSpec,
   type WellMapping,
-  type WidgetDisplay,
   type WidgetKind,
   type WidgetParam,
   type WidgetSpec,
@@ -156,6 +157,8 @@ export interface BuilderState {
   setDrill: (drill: DrillConfig | undefined, coalesce?: string) => void;
   /** display.report: undefined takes the table off the pages. */
   setReport: (report: ReportSettings | undefined, coalesce?: string) => void;
+  /** display.points, as setDrill. */
+  setPoints: (points: PointsConfig | undefined) => void;
   setLimit: (limit: number | null) => void;
   setParams: (params: WidgetParam[], coalesce?: string) => void;
   markSaved: (hash: string) => void;
@@ -288,6 +291,23 @@ function withRanges(model: ModelDraft): ModelDraft {
   };
 }
 
+/** Another chart of the same numbers opens the same with a click. */
+function displayAs(
+  type: BlockType,
+  { style, drill, points, report }: WidgetDisplay,
+): WidgetDisplay {
+  const click = drill && { ...drill };
+  if (type !== 'table') delete click?.columns; // only a table has them
+  return {
+    type,
+    style: { ...vizMeta(type).defaults, ...style },
+    ...(click ? { drill: click } : {}),
+    ...(points ? { points } : {}),
+    // It is there again if the person comes back to the table.
+    ...(report ? { report } : {}),
+  };
+}
+
 export const useBuilderStore = create<BuilderState>()((set, get) => ({
   kind: 'sql',
   widgetUlid: null,
@@ -308,6 +328,7 @@ export const useBuilderStore = create<BuilderState>()((set, get) => ({
     if (args.spec && isPivotSpec(args.spec)) {
       draft.pivot = hydratePivotDraft(args.spec, draft.pivot.datasetUlid);
       if (args.spec.display?.drill) draft.display.drill = args.spec.display.drill;
+      if (args.spec.display?.points) draft.display.points = args.spec.display.points;
       draft.display.style = args.spec.display?.style ?? {};
     } else if (args.spec && isModelSpec(args.spec)) {
       const hydrated = hydrateModelDraft(args.spec, draft.model.datasetUlid);
@@ -449,7 +470,11 @@ export const useBuilderStore = create<BuilderState>()((set, get) => ({
             display: {
               ...draft.display,
               type: 'gauge' as const,
-              style: { ...draft.display.style, min: 0, max: goal.target },
+              style: {
+                ...draft.display.style,
+                min: 0,
+                ...('target' in goal ? { max: goal.target } : {}),
+              },
             },
             typeLocked: true,
           }
@@ -462,12 +487,7 @@ export const useBuilderStore = create<BuilderState>()((set, get) => ({
       draft.model.goal && type !== 'gauge'
         ? {}
         : {
-            display: {
-              type,
-              style: { ...vizMeta(type).defaults, ...draft.display.style },
-              // It is there again if the person comes back to the table.
-              report: draft.display.report,
-            },
+            display: displayAs(type, draft.display),
             typeLocked: true,
             ...(type === 'histogram' ? { model: withRanges(draft.model) } : {}),
           },
@@ -478,7 +498,7 @@ export const useBuilderStore = create<BuilderState>()((set, get) => ({
     const { draft } = get();
     if (draft.typeLocked || draft.display.type === type) return;
     get().commit((current) => ({
-      display: { type, style: { ...vizMeta(type).defaults, ...current.display.style } },
+      display: displayAs(type, current.display),
     }));
   },
 
@@ -506,6 +526,8 @@ export const useBuilderStore = create<BuilderState>()((set, get) => ({
       (draft) => ({ display: { ...draft.display, report } }),
       coalesce ? { coalesce: `report.${coalesce}` } : {},
     ),
+
+  setPoints: (points) => get().commit((draft) => ({ display: { ...draft.display, points } })),
 
   setLimit: (limit) => get().commit({ limit }, { coalesce: 'limit' }),
 

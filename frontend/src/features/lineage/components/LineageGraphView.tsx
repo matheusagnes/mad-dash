@@ -93,9 +93,11 @@ export function LineageGraphView({
             {t('graph.closeAll')}
           </Button>
         )}
-        <p role="status" className="text-xs text-muted-foreground">
-          {t('graph.total', { count: nodes.length })}
-        </p>
+        {chosen === null && (
+          <p className="text-xs text-muted-foreground">
+            {t('graph.total', { count: nodes.length })}
+          </p>
+        )}
       </div>
 
       {view.columns.length === 0 ? (

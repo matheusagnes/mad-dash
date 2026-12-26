@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/model"
 
+	"app/customers"
 	"app/engine/schedule"
 	"app/models"
 	"app/services"
@@ -118,7 +119,7 @@ func each(ctx context.Context, most int, find func(context.Context, []int64) ([]
 	for i := range organizations {
 		organization := &organizations[i]
 		ctx := tenant.WithOrganization(ctx, organization)
-		sources, err := tenant.Query[models.DataSource](ctx).WhereEq("row_security_enabled", false).Pluck[int64](ctx, "id")
+		sources, err := customers.Awake(ctx, tenant.Query[models.DataSource](ctx).WhereEq("row_security_enabled", false)).Pluck[int64](ctx, "id")
 		if err != nil {
 			return nil, err
 		}

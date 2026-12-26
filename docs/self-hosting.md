@@ -295,17 +295,23 @@ the customers only put jobs in the queue, for the workers.
 |---|---|---|
 | `mad-dash:send-subscriptions` | every 15 min | queues due dashboard digests (email, Slack, webhooks) |
 | `mad-dash:check-alerts` | every 15 min | queues due widget alert evaluations |
+| `mad-dash:sync-accounts` | every minute | queues the tables of the [connected accounts](connected-accounts.md) that are due, and renews the connections about to end |
 | `mad-dash:sync-schemas` | every 6 hours | queues one schema introspection per data source |
 | `mad-dash:warm-cache` | every 15 min | queues a cache warm-up for every published dashboard whose policy is `scheduled` and whose window has passed |
 | `mad-dash:materialize-datasets` | hourly | refreshes every dataset whose materialization schedule is due |
 | `mad-dash:refresh-rollups` | hourly | rebuilds every pre-aggregation whose schedule is due, and erases the stored tables that no pre-aggregation has |
 | `mad-dash:prune-usage` | daily | deletes `usage_events` and `dashboard_cache_stats` older than `MD_USAGE_RETENTION_DAYS` |
 | `mad-dash:prune-query-runs` | daily | deletes `query_runs` older than `MD_QUERY_RUN_RETENTION_DAYS` |
+| `mad-dash:prune-readings` | daily, 03:50 | deletes the history of the readings of the connected accounts, after as long as `query_runs` |
 | `mad-dash:prune-agent-calls` | daily, 03:00 | deletes what each agent token called (`mcp_access_logs`) longer ago than `MD_MCP_LOG_RETENTION_DAYS` |
 | `mad-dash:prune-audit` | daily, 03:30 | deletes lines of the [audit trail](audit.md) older than `MD_AUDIT_RETENTION_DAYS` |
 | `mad-dash:prune-sign-ins` | daily, 03:10 | deletes sign-ins older than `MD_SIGN_IN_RETENTION_DAYS`, and the sessions and password links that ended |
 | `mad-dash:prune-demos` | every 5 min | erases the visitors of a [public demonstration](public-demo.md) whose time ended |
+| `mad-dash:copy-tables` | every minute, with `MD_LAKE_SOCKET` | asks for the tables of the [lake](lake.md) whose time has come, and goes on with the copies that a server left in the middle |
+| `mad-dash:tidy-lakes` | daily, 04:00, with `MD_LAKE_SOCKET` | joins the small files of the lakes, and deletes old versions and what no copy needs |
 | `mad-dash:prune-pictures` | daily, 03:40 | deletes the pictures that no version of a [dashboard](brand-and-themes.md#pictures-in-a-dashboard) has, a day after they were sent |
+| `mad-dash:send-webhooks` | every minute | sends again the messages of [webhooks](webhooks.md) that did not arrive |
+| `mad-dash:prune-webhooks` | daily, 03:15 | deletes the messages of webhooks older than `MD_WEBHOOK_RETENTION_DAYS` |
 | `mad-dash:prune-trash` | daily, 03:20 | permanently deletes objects trashed longer ago than `MD_TRASH_RETENTION_DAYS` |
 
 `prune-usage`, `prune-query-runs`, `prune-agent-calls`, `prune-audit`, `prune-sign-ins` and `prune-trash` take `--days=N`, for

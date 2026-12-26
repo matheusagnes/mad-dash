@@ -11,6 +11,7 @@ import { setThemeVariables } from '@/shared/blocks/echarts/theme';
 import { setBlockLocale } from '@/shared/blocks/format';
 import { applyCardStyle, type CardStyle } from '@/shared/blocks/card-style';
 import { chartPieces, describe, notices, type Piece, type Room } from './card';
+import type { OutlineFile } from '@/shared/blocks/brazil-map';
 import type { Block } from '@/shared/blocks/types';
 import { createIntl } from './intl';
 import type { LocaleData } from './intl-data';
@@ -31,6 +32,8 @@ interface Asked {
   theme: Record<string, string>;
   maxPoints: number;
   room: Room;
+  /** Of the municipalities of a state. */
+  outlines?: OutlineFile | null;
 }
 
 type Drawn =
@@ -72,7 +75,7 @@ function draw(asked: Asked): Drawn {
   setBlockLocale(locale);
   setThemeVariables(theme);
   const block = applyCardStyle(asked.block, asked.style);
-  if (!isEChartable(block)) return whole(block, describe(block, asked.room));
+  if (!isEChartable(block)) return whole(block, describe(block, asked.room, asked.outlines));
   const markers = collapseEventMarkers(block.events ?? [], markerBudget(width));
   const option = blockToOption(block, markers);
   const series = (option.series ?? []) as Array<{ data?: unknown[] }>;
@@ -91,4 +94,9 @@ function draw(asked: Asked): Drawn {
 }
 
 host.drawCard = (asked) => JSON.stringify(draw(JSON.parse(asked) as Asked));
-host.boardWords = (asked) => JSON.stringify(boardWords(JSON.parse(asked) as AskedWords));
+host.boardWords = (json) => {
+  const asked = JSON.parse(json) as AskedWords & Pick<Asked, 'theme'>;
+  // The engine draws for many organizations: the colors are always the ones of who asks.
+  setThemeVariables(asked.theme);
+  return JSON.stringify(boardWords(asked));
+};

@@ -9,6 +9,7 @@ import (
 	"math"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"app/engine/insight"
@@ -121,15 +122,27 @@ func values(row []sheet.Cell) []any {
 // webhookHeaders sign the body as it is sent. The time is inside of it, so whoever got one
 // cannot send it again later as if it were new.
 func webhookHeaders(kind Kind, body []byte, secret, id string, now time.Time) http.Header {
+	return Signed(events[kind], id, body, now, secret)
+}
+
+// Signed are the headers of anything that goes to a system of the customer. With more than one
+// secret, one of the signatures has to be right.
+func Signed(event, id string, body []byte, now time.Time, secrets ...string) http.Header {
 	header := http.Header{}
 	header.Set("User-Agent", "mad-dash-webhook/1")
-	header.Set("X-MadDash-Event", events[kind])
+	header.Set("X-MadDash-Event", event)
 	header.Set("X-MadDash-Delivery", id)
 	header.Set("X-MadDash-Timestamp", strconv.FormatInt(now.Unix(), 10))
-	if secret != "" {
-		mac := hmac.New(sha256.New, []byte(secret))
-		mac.Write(body)
-		header.Set("X-MadDash-Signature", "sha256="+hex.EncodeToString(mac.Sum(nil)))
+	var signatures []string
+	for _, secret := range secrets {
+		if secret != "" {
+			mac := hmac.New(sha256.New, []byte(secret))
+			mac.Write(body)
+			signatures = append(signatures, "sha256="+hex.EncodeToString(mac.Sum(nil)))
+		}
+	}
+	if len(signatures) > 0 {
+		header.Set("X-MadDash-Signature", strings.Join(signatures, ", "))
 	}
 
 	return header

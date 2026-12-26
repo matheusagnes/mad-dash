@@ -160,9 +160,13 @@ func (r *Rollup) shapeReason(question sqlgen.Question) Reason {
 }
 
 // shapeOf is the rollup that stores just what a question asks. There is none for one
-// without metrics or groups, or with two dates by period.
+// without metrics or groups, or with two dates by period, nor for one with steps or with
+// columns of its own, which only the source answers.
 func shapeOf(m *sqlgen.Model, question sqlgen.Question) (Definition, bool) {
 	var d Definition
+	if question.HasSteps() || question.IsWritten() {
+		return d, false
+	}
 	for _, dimension := range question.Dimensions {
 		switch {
 		case m.Field(dimension.Field) == nil:

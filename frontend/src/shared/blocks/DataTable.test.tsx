@@ -166,7 +166,7 @@ describe('DataTable — link cells', () => {
 
     // …but the row itself still drills.
     await userEvent.click(screen.getByRole('link').closest('td')!);
-    expect(onRowClick).toHaveBeenCalledWith(0);
+    expect(onRowClick).toHaveBeenCalledWith(0, 'site');
   });
 
   it('leaves a column without a link intent as plain text', () => {

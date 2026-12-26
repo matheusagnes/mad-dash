@@ -95,6 +95,21 @@ export const router = createBrowserRouter([
       {
         element: (
           <OrganizationGate>
+            <AuthLayout />
+          </OrganizationGate>
+        ),
+        children: [
+          {
+            path: '/connect',
+            lazy: async () => ({
+              Component: (await import('@/features/mcp/ConnectProgramPage')).ConnectProgramPage,
+            }),
+          },
+        ],
+      },
+      {
+        element: (
+          <OrganizationGate>
             <StudioLayout />
           </OrganizationGate>
         ),
@@ -143,6 +158,18 @@ export const router = createBrowserRouter([
             }),
           },
           {
+            path: '/customers',
+            lazy: async () => ({
+              Component: (await import('@/features/customers/CustomersPage')).CustomersPage,
+            }),
+          },
+          {
+            path: '/customers/:ulid',
+            lazy: async () => ({
+              Component: (await import('@/features/customers/CustomerPage')).CustomerPage,
+            }),
+          },
+          {
             path: '/widgets',
             lazy: async () => ({ Component: (await import('@/app/pages/widgets')).WidgetListPage }),
           },
@@ -180,9 +207,33 @@ export const router = createBrowserRouter([
             lazy: async () => ({ Component: (await import('@/app/pages/models')).ModelViewPage }),
           },
           {
+            path: '/studies',
+            lazy: async () => ({
+              Component: (await import('@/features/studies/StudiesPage')).StudiesPage,
+            }),
+          },
+          {
+            path: '/studies/:ulid',
+            lazy: async () => ({
+              Component: (await import('@/features/studies/StudyPage')).StudyPage,
+            }),
+          },
+          {
             path: '/glossary',
             lazy: async () => ({
               Component: (await import('@/features/glossary/GlossaryPage')).GlossaryPage,
+            }),
+          },
+          {
+            path: '/goals',
+            lazy: async () => ({
+              Component: (await import('@/features/goals/GoalsPage')).GoalsPage,
+            }),
+          },
+          {
+            path: '/goals/:ulid',
+            lazy: async () => ({
+              Component: (await import('@/features/goals/GoalPage')).GoalPage,
             }),
           },
           {
@@ -201,6 +252,20 @@ export const router = createBrowserRouter([
             path: '/connections/:ulid',
             lazy: async () => ({
               Component: (await import('@/app/pages/connections')).ConnectionViewPage,
+            }),
+          },
+          {
+            path: '/connectors',
+            lazy: async () => ({
+              Component: (await import('@/features/connectors/AccountsPage')).AccountsPage,
+            }),
+          },
+          {
+            // Where a service sends the browser back to. It is written in the app of each
+            // customer at that service, so it cannot change.
+            path: '/connectors/callback',
+            lazy: async () => ({
+              Component: (await import('@/features/connectors/CallbackPage')).CallbackPage,
             }),
           },
           {
@@ -249,6 +314,12 @@ export const router = createBrowserRouter([
                 lazy: async () => ({
                   Component: (await import('@/features/business-kits/BusinessKitsPage'))
                     .BusinessKitsPage,
+                }),
+              },
+              {
+                path: '/connectors/new',
+                lazy: async () => ({
+                  Component: (await import('@/features/connectors/NewAccountPage')).NewAccountPage,
                 }),
               },
               {

@@ -4,6 +4,7 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -15,9 +16,11 @@ import (
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/queuetest"
 	"go.laravel.com/webtest"
+	"golang.org/x/image/font/gofont/gomono"
 
 	"app/exports"
 	"app/models"
+	"app/tenant"
 	"app/tests"
 )
 
@@ -220,6 +223,60 @@ func TestAnEmbedTakesTheDashboard(t *testing.T) {
 		t.Error("a token without effect made a file")
 	}
 	visitor.Get(made + "/file").AssertStatus(http.StatusUnauthorized)
+}
+
+func TestAFileHasTheBrand(t *testing.T) {
+	settings, seen := printer(t)
+	w := tell(t, settings)
+	board := w.toPrint()
+	owner := w.client.WithToken(w.ana.Token)
+	brand := func(kind, name string, content []byte) string {
+		t.Helper()
+
+		return stored(t, owner.Upload(current+"/brand/files", url.Values{"kind": {kind}}, asFile(name, content)))
+	}
+	owner.PutJSON(current+"/brand", map[string]any{
+		"accent": "#c2410c", "logo": brand("picture", "logo.png", photo(t, 9)), "font": brand("font", "font.ttf", gomono.TTF),
+	}).AssertOK()
+	picture := stored(t, owner.Upload(current+"/pictures", nil, asFile("shop.png", photo(t, 1))))
+	night := ulidOf(t, owner.PostJSON(current+"/themes", themed("Night", map[string]any{"accent": "#1d4ed8"})).AssertStatus(http.StatusCreated).Body)
+	var kept struct {
+		Data struct{ Layout map[string]any }
+	}
+	if err := json.Unmarshal([]byte(owner.Get(w.board).AssertOK().Body), &kept, json.MatchCaseInsensitiveNames(true)); err != nil {
+		t.Fatal(err)
+	}
+	layout := kept.Data.Layout
+	layout["items"] = append(layout["items"].([]any), map[string]any{
+		"kind": "text", "id": "photo", "variant": "image", "picture": picture, "text": "The shop in {{place}} " + hostile, "url": "https://example.com", "x": 0, "y": 5, "w": 6, "h": 2,
+	})
+	owner.PatchJSON(w.board, map[string]any{"layout": layout}).AssertOK()
+	owner.PostJSON(w.board+"/publish", nil).AssertOK()
+
+	const letters, logo = `"font":["Go Mono","Inter"]`, `"logo":true`
+	owner.PostJSON(w.board+"/exports", map[string]any{"filters": map[string]string{"place": "north"}}).AssertStatus(http.StatusAccepted)
+	page := seen()
+	for _, want := range []string{letters, logo, `"accent":"#c2410c"`, `"kind":"image"`, `"file":"picture-` + picture + `"`, "The shop in north <img src=x", `"width":40`} {
+		contains(t, page, want)
+	}
+
+	// The page around an embed is of somebody else, and its token may name a theme.
+	token, _ := issued(t, w.client, w.ana, board, map[string]any{"downloads": true, "theme": "Night"})
+	w.client.WithToken(token).PostJSON("/api/embed/v1/exports", nil).AssertStatus(http.StatusAccepted)
+	page = seen()
+	contains(t, page, letters)
+	contains(t, page, `"file":"picture-`+picture)
+	lacks(t, page, logo)
+	lacks(t, page, "#c2410c")
+	owner.Delete(current + "/themes/" + night).AssertNoContent()
+
+	// A picture that is gone leaves its text.
+	if _, err := tenant.Unscoped[models.Attachment]("a test").WhereEq("ulid", picture).Delete(w.client.Context()); err != nil {
+		t.Fatal(err)
+	}
+	owner.PostJSON(w.board+"/exports", nil).AssertStatus(http.StatusAccepted)
+	lacks(t, seen(), `"kind":"image","parts"`)
+	contains(t, seen(), "The shop in")
 }
 
 func TestVisitorsDoNotFillTheQueue(t *testing.T) {

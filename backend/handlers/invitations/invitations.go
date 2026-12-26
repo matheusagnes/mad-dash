@@ -16,6 +16,7 @@ import (
 	"app/api"
 	"app/appearance"
 	"app/audit"
+	"app/customers"
 	"app/input"
 	"app/mails"
 	"app/models"
@@ -31,10 +32,15 @@ type invitation struct {
 	AcceptedAt *string     `json:"acceptedAt"`
 	InvitedBy  *string     `json:"invitedBy"`
 	CreatedAt  *string     `json:"createdAt"`
+	// Customer is whose person it is for.
+	Customer *customers.Name `json:"customer,omitzero"`
 }
 
 func shown(i *models.OrganizationInvitation) invitation {
-	result := invitation{i.ULID, i.Email, i.Role, api.Time(&i.ExpiresAt), api.Time(i.AcceptedAt), nil, api.Time(&i.CreatedAt)}
+	result := invitation{i.ULID, i.Email, i.Role, api.Time(&i.ExpiresAt), api.Time(i.AcceptedAt), nil, api.Time(&i.CreatedAt), nil}
+	if i.Customer != nil {
+		result.Customer = &customers.Name{ULID: i.Customer.ULID, Name: i.Customer.Name}
+	}
 	if i.Inviter != nil {
 		result.InvitedBy = &i.Inviter.Name
 	}
@@ -43,7 +49,7 @@ func shown(i *models.OrganizationInvitation) invitation {
 }
 
 func Index(r *web.Request) *web.Response {
-	open, err := pending(r).With("inviter").OrderByDesc("id").Get(r)
+	open, err := pending(r).With("inviter", "customer").OrderByDesc("id").Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -86,21 +92,82 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(refused("Already invited.", "already_invited"))
 	}
 
-	inviter := r.User[models.User]()
-	created := models.OrganizationInvitation{
-		Email: email, Role: models.Role(data.String("role")), InvitedBy: &inviter.ID, ExpiresAt: deadline(r), Inviter: inviter,
-	}
-	err = audit.Change(r, models.MemberInvited, audit.Subject{Kind: audit.Member, Name: email}, audit.Details{"role": created.Role}, func(ctx context.Context) error {
-		return tenant.Create(ctx, &created)
-	})
+	created, err := invite(r, email, models.Role(data.String("role")), nil)
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := send(r, &created); err != nil {
+
+	return api.Created(shown(created))
+}
+
+func invite(r *web.Request, email string, role models.Role, customer *models.Customer) (*models.OrganizationInvitation, error) {
+	inviter := r.User[models.User]()
+	created := &models.OrganizationInvitation{
+		Email: email, Role: role, InvitedBy: &inviter.ID, ExpiresAt: deadline(r), Inviter: inviter, Customer: customer,
+	}
+	details := audit.Details{"role": role}
+	if customer != nil {
+		created.CustomerID, details["customer"] = &customer.ID, customer.Name
+	}
+	err := audit.Change(r, models.MemberInvited, audit.Subject{Kind: audit.Member, Name: email}, details, func(ctx context.Context) error {
+		return tenant.Create(ctx, created)
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return created, send(r, created)
+}
+
+// StorePerson lets somebody of a customer in. Whoever is already of another customer needs no
+// invitation, and whoever works for the organization is never of one.
+func StorePerson(r *web.Request) *web.Response {
+	customer, err := tenant.Query[models.Customer](r).WhereEq("ulid", r.PathValue("ulid")).First(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	data, err := input.Read(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if data, err = data.Validate(r, input.F("email", "required|email|max:255")); err != nil {
+		return web.Fail(err)
+	}
+	if customer.ArchivedAt != nil {
+		return web.Fail(refused("This customer is archived.", "archived"))
+	}
+	email := lower(data.String("email"))
+	member, err := tenant.Query[models.Membership](r).With("user").
+		WhereIn("user_id", db.Table("users").WhereRaw("LOWER(email) = ?", email).Select("id")).First(r)
+	if err != nil && !db.IsNotFound(err) {
+		return web.Fail(err)
+	}
+	if err == nil && member.DeactivatedAt == nil && member.External {
+		if err := customers.Admit(r, customer.ID, member.User); err != nil {
+			return web.Fail(err)
+		}
+
+		return web.NoContent()
+	}
+	if err == nil {
+		return web.Fail(refused("This person is of the organization.", "staff"))
+	}
+	invited, err := pending(r).WhereRaw("LOWER(email) = ?", email).
+		WhereGroup(func(q *model.Builder[models.OrganizationInvitation]) *model.Builder[models.OrganizationInvitation] {
+			return q.WhereNull("customer_id").OrWhereEq("customer_id", customer.ID)
+		}).Exists(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if invited {
+		return web.Fail(refused("Already invited.", "already_invited"))
+	}
+	created, err := invite(r, email, models.Viewer, &customer)
+	if err != nil {
 		return web.Fail(err)
 	}
 
-	return api.Created(shown(&created))
+	return api.Created(shown(created))
 }
 
 func Destroy(r *web.Request) *web.Response {
@@ -141,7 +208,7 @@ func pending(r *web.Request) *model.Builder[models.OrganizationInvitation] {
 }
 
 func find(r *web.Request) (models.OrganizationInvitation, error) {
-	found, err := pending(r).With("inviter").WhereEq("ulid", r.PathValue("ulid")).First(r)
+	found, err := pending(r).With("inviter", "customer").WhereEq("ulid", r.PathValue("ulid")).First(r)
 	if db.IsNotFound(err) {
 		err = api.Fail(http.StatusNotFound, api.ResourceNotFound, "Invitation not found.")
 	}
@@ -152,13 +219,13 @@ func find(r *web.Request) (models.OrganizationInvitation, error) {
 func deadline(r *web.Request) time.Time { return date.Now(r).AddDate(0, 0, models.InvitationDays) }
 
 func send(r *web.Request, i *models.OrganizationInvitation) error {
-	from, err := appearance.Mail(r, tenant.Organization(r))
+	from, err := appearance.Mail(r, tenant.Organization(r), i.Customer)
 	if err != nil {
 		return err
 	}
 
 	return mail.To(mail.Addr(i.Email)).Queue(r, mails.OrganizationInvitation{
-		Organization: tenant.Organization(r).Name,
+		Organization: i.To(tenant.Organization(r)),
 		AcceptURL:    services.From(r).Settings.StudioURL + "/invitations/" + i.Token,
 		Role:         i.Role,
 		Inviter:      r.User[models.User]().Name,

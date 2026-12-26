@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
+	"go.laravel.com/webtest"
 
 	"app/models"
 	"app/services"
@@ -79,6 +80,16 @@ func TestEachVisitorHasADemonstrationOfTheirOwn(t *testing.T) {
 	refused(t, second.PatchJSON(board, map[string]any{"name": "Theirs"}), http.StatusNotFound, "resource.not_found")
 	for _, closed := range []string{"/api/v1/onboarding/sample-data", "/api/v1/uploads/csv", "/api/v1/solution-packages/plan"} {
 		refused(t, first.PostJSON(closed, nil), http.StatusForbidden, "auth.forbidden")
+	}
+
+	// They choose a goal in the builder, and only read the ones that there are.
+	first.Get("/api/v1/goals").AssertOK()
+	const nobody = "/api/v1/goals/01arz3ndektsv4rrffq69g5fav"
+	for _, answer := range []*webtest.Response{
+		first.PostJSON("/api/v1/goals", nil), first.PostJSON("/api/v1/goals/spreadsheet", nil), first.PatchJSON(nobody, nil),
+		first.PutJSON(nobody+"/values", nil), first.Delete(nobody), first.Get(nobody), first.Get(nobody + "/now"),
+	} {
+		refused(t, answer, http.StatusForbidden, "auth.forbidden")
 	}
 
 	// Another start ends the one before, and only that.

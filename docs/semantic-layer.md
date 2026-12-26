@@ -249,6 +249,7 @@ comment syntax — subqueries and multi-statement payloads are unrepresentable.
 | `substr(s, start [, len])` | 2–3 | |
 | `cast(expr as type)` | — | `type` ∈ `number`, `text`, `date` |
 | `replace(s, from, to)` | 3 | |
+| `text_before(s, part)` / `text_after(s, part)` | 2 | around the first place of `part`: `text_after(email, '@')` is the domain. Without it, all of the text is before, and `NULL` after |
 | `left(s, n)` / `right(s, n)` | 2 | |
 | `contains(s, part)` / `starts_with(s, part)` / `ends_with(s, part)` | 2 | `true` or `false`; upper and lower case are the same |
 | `sign(x)` / `sqrt(x)` / `exp(x)` / `ln(x)` / `log10(x)` | 1 | `NULL` where there is no answer, as in `sqrt(-1)` and `ln(0)` |
@@ -422,6 +423,123 @@ A refusal is `semantic.invalid_calculation`, with `details.reason`:
 `comparisons: [{label, value, format, dir?, tone?}]`. `dir` and `tone` come with the changes;
 `style.invert` is for numbers where going up is bad. An alert may be on one of them, by the
 name `<number>: <comparison>`.
+
+### Questions in steps
+
+`steps` of the `query` is a list of up to five more questions, each about the answer to the one before
+it: filter the summary, summarize it again, or keep only the ten largest and add those up.
+
+```jsonc
+"query": {
+  "dimensions": ["customer", {"field": "day", "bucket": "month"}],
+  "metrics": ["revenue"],
+  "steps": [
+    {"dimensions": ["customer"], "metrics": ["mean"],
+     "measures": [{"name": "mean", "agg": "avg", "field": "revenue"}]},
+    {"filters": [{"field": "mean", "op": ">", "value": 1000}]}
+  ]
+}
+```
+
+- A step only knows the columns that the one before answers with, by the same names. The same
+  field grouped twice gets `day_2` for the second. The metrics of the model are only in the first.
+- A step with neither dimensions nor metrics keeps every column of the one before.
+- `columns` are calculated fields and `measures` are metrics that only this question has, in any
+  step, the first one too. They have the shape of the ones of a model, but a column always has an
+  `expression`. A name that is taken is refused.
+- All of it is **one query** in the database, in the seven engines. The rows and the columns that a
+  person may read are decided where the first step reads its tables. For them a hidden column is a
+  name that does not exist, in every step.
+- A limit of a step leaves groups out of the ones after it: the sum of the ten largest is of ten.
+- `calculations` are only in the last step (`not_last`), and it has to have metrics
+  (`nothing_together`). They only move the filters of their own step to an earlier period. When
+  the steps before leave periods out, a comparison without the one before is empty, never zero, and
+  the block has the notice `cut_before`.
+- An average, a distinct count, a percentile or a ratio of several groups does not add up to the
+  one of all. Its sum and its average are refused (`summarized_twice`); its lowest, highest and
+  median are fine. A sum, a count, and a difference of them can be summarized again, unless a join
+  has the same row in two groups.
+- The filters and the period of a dashboard are for the first step, which is where the rows are.
+- An error has `details.step`, from 1 for the first one in `steps`.
+
+A pivot has the same: `from` in the `pivot` is the question whose answer the table is made from, and
+`columns` and `measures` there are its own. A copy of the model and its
+[pre-aggregations](caching.md#pre-aggregations) do not answer these questions: they go to the
+source.
+
+### Summaries in a formula
+
+A metric of a question can be a formula over summaries, besides the metrics of the model, without making a
+metric for each of them first:
+
+```json
+{"measures": [{"name": "ticket", "label": "Average order", "expression": "sum(total) / count(*)"}]}
+```
+
+`sum`, `avg`, `count`, `count_distinct`, `min`, `max`, `median`, `stddev` and `variance` take a field or an
+[expression](#calculated-field-expressions) over the fields, as in
+`sum(case when status = 'paid' then total end) / revenue`. `count(*)` is of the rows. Each one follows
+the rules of any metric: it does not add up an average, nor count twice what a join repeats. The
+metrics of a model do not take them, so that each summary that others use has a name. `min` and `max` also take a date, as in the day of the last
+purchase, `max(created_at)`, when they are the whole formula.
+
+### Writing a formula
+
+| Route | What it does |
+|---|---|
+| `GET /api/v1/formulas/functions` | the functions of the language: `name`, `group`, `arguments`, `units`, what it `gives`, and the kinds of formula it is `in` |
+| `POST /api/v1/formulas/check` | takes `kind` (`field`, `metric` or `summary`), `text` and `names`, as `{name, type, metric}`. Answers with the `text` with its spaces and lines in place, the `type` of what it gives, and `problem`, with the `reason`, the `line` and the `col` |
+| `POST /api/v1/formulas/draft` | for editors, with the assistant: takes `ask`, in words, and gives a `text` that passed by the same parser. It uses the key of the person, sends the names, the labels and the types of the fields, and no data |
+
+### Joins in a question
+
+`joins` of the `query`, of any of its steps or of the `pivot` puts other sources next to it, without
+changing the model:
+
+```json
+{"query": {
+  "joins": [{
+    "name": "customers", "label": "Customers", "type": "left",
+    "source": {"model": "01JA…"},
+    "on": [{"left": "customer_id", "op": "=", "right": "id"}]
+  }],
+  "dimensions": ["customers__city"], "metrics": ["revenue"]
+}}
+```
+
+- `source` is one of `model`, `widget` (a saved question) or `table`, all of the same connection. Only
+  an editor names a table. Its fields get the name of the join before theirs, as in
+  `customers__city`, and its metrics are not there: write the ones that the question needs in
+  `measures`.
+- `type` is `left`, `inner`, `right` or `full`. The rows of the model, of the filters that it always
+  has and of the row rules are chosen in each source before they are joined.
+- Each side of `on` is an [expression](#calculated-field-expressions) over the fields of its side. `op` is `=`,
+  `!=`, `<`, `<=`, `>` or `>=`, and all the conditions have to hold.
+- `source` of the `query` itself, as `{"widget": "01JB…"}`, asks a saved question in place of a model. The widget then
+  has a `dataSourceUlid` and no `datasetUlid`.
+
+**A join never makes a number larger.** A row that matches many others is one row to the metrics of
+its own source: the total of an order with three payments counts once, and so does each payment.
+Where a table has no `key`, its rows are numbered before they are joined. A field that comes repeated,
+as the total of the country next to each order, is counted once for each row that it is of. The
+answer has the tables that were repeated in `meta.dedupedAliases`.
+
+The refusals have the reason in `details.reason`:
+
+| Reason | What to do |
+|---|---|
+| `source_missing` | the model, the question or the table is not there, or is of another connection |
+| `source_hidden` | the person may not see something that the question reads |
+| `source_cycle` | the question would read its own answer. `details.path` has the names |
+| `source_depth` | it reads more than 20 others, or more than 5 inside one another |
+| `source_kind` | the answer of that widget is not rows: SQL, a pivot table, or calculations over time |
+| `source_private` | that card is only for one dashboard |
+| `join_name`, `join_types` | another join has the name, or the two sides are never equal |
+| `join_equality` | one of the conditions has to be `=`: in a `right` or `full` join, and in every join of ClickHouse and BigQuery |
+| `join_twice` | one step has only one `right` or `full` join |
+
+The limits of time and of rows are the ones of any question: however many sources it reads, the
+database gets one statement.
 
 ### Totals of what does not add up
 
