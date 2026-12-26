@@ -6607,6 +6607,10 @@
           "running": "Consultation de la table générée…",
           "done": "Table générée consultée"
         },
+        "inspect_transform": {
+          "running": "Inspection de la table générée…",
+          "done": "Table générée inspectée"
+        },
         "create_transform": {
           "running": "Création d’une table générée…",
           "done": "Table générée créée"
@@ -12529,6 +12533,76 @@
         "drop": "La table perdrait {{found}} lignes d’un coup, plus de {{limit}} %.",
         "unique": "Lignes répétées dans {{columns}} : {{found}}.",
         "filled": "Lignes sans valeur dans {{columns}} : {{found}}."
+      }
+    },
+    "inspect": {
+      "open": "Inspecter",
+      "title": "« {{table}} » est-elle correcte ?",
+      "subtitle": "D’où elle vient, ce que chaque jointure a trouvé et ce qu’il y a dans chaque colonne.",
+      "notMade": "Cette table n’a pas encore été générée. Quand elle aura des lignes, elles apparaîtront ici.",
+      "looking": "Lecture des tables. La première fois peut prendre quelques secondes.",
+      "again": "Réessayer ce qui manque",
+      "slow": "Cela a pris plus de temps qu’une inspection ne le permet. Ce qui a déjà été lu est gardé : réessayez pour continuer.",
+      "failed": "Les chiffres n’ont pas pu être lus maintenant.",
+      "attention": {
+        "title": "À vérifier",
+        "none": "Rien ici n’a attiré l’attention.",
+        "changed": "La requête a changé, et les lignes sont encore celles de la précédente. Ce qui dépend de la requête apparaît quand la table est générée à nouveau.",
+        "unread": "La requête ne peut plus être lue : rien n’est dit de ses jointures ni de l’origine des colonnes.",
+        "repeats": "{{rows}} de {{left}} en ont trouvé plus d’une dans {{right}}, jusqu’à {{most}}. Elles se répètent, et une somme compte plus qu’elle ne devrait. Il y a {{after}} après la jointure.",
+        "noPairs": "Aucune ligne de {{left}} n’a trouvé de correspondance dans {{right}}. Vérifiez les colonnes comparées.",
+        "allEmpty": "La colonne {{column}} est vide dans toutes les lignes.",
+        "newer": "{{table}} a changé après la génération de cette table. Ses chiffres sont ceux de maintenant."
+      },
+      "tables": {
+        "title": "D’où elle vient et ce qui en est sorti",
+        "columns": "Colonnes",
+        "none": "La requête ne lit aucune table du lake."
+      },
+      "joins": {
+        "title": "Jointures",
+        "hint": "Comptées sur les tables entières, avant les conditions de la requête.",
+        "none": "La requête ne joint pas de tables.",
+        "others_one": "Il y a 1 autre jointure dans une partie de la requête qui n’est pas lue ici, comme à l’intérieur d’une condition. On n’en sait rien.",
+        "others_other": "Il y a {{count}} autres jointures dans des parties de la requête qui ne sont pas lues ici, comme à l’intérieur d’une condition. On n’en sait rien.",
+        "kind": {
+          "inner": "{{left}} avec {{right}}, seulement les lignes qui correspondent",
+          "left": "Tout {{left}}, avec ce qu’il y a de {{right}}",
+          "right": "Tout {{right}}, avec ce qu’il y a de {{left}}",
+          "full": "Tout {{left}} et tout {{right}}"
+        },
+        "repeats": "Cette jointure répète des lignes : {{many}} en ont trouvé plus d’une. Il y en avait {{before}}, et {{after}} après elle.",
+        "matched": "Correspondance trouvée",
+        "aloneStays": "Sans correspondance : reste, sans rien de l’autre",
+        "aloneLeaves": "Sans correspondance : exclue",
+        "empty": "Pas de valeur à comparer",
+        "most": "chacune apparaît jusqu’à {{most}} fois",
+        "after": "Après la jointure : {{rows}}.",
+        "sampled": "Estimé à partir d’une valeur sur {{count}}.",
+        "unknown": {
+          "cross": "Cette jointure associe chaque ligne à toutes celles de l’autre : il n’y a pas de correspondances à compter.",
+          "part": "Un des côtés est une requête à l’intérieur de celle-ci, et non une table. On ne sait pas combien de lignes ont trouvé une correspondance.",
+          "condition": "La condition ne porte pas seulement sur des colonnes égales, ou on ne sait pas à quelle table elles appartiennent. On ne sait pas combien de lignes ont trouvé une correspondance.",
+          "kind": "Les jointures de ce type ne sont pas comptées ici.",
+          "hidden": "Une colonne de cette jointure est masquée dans le catalogue : il n’y a pas de chiffres.",
+          "types": "Les colonnes sont de types différents et sont converties pour être comparées. On ne sait pas combien de lignes ont trouvé une correspondance.",
+          "many": "La requête a beaucoup de jointures, et seules les premières sont comptées."
+        }
+      },
+      "columns": {
+        "title": "Ce qu’il y a dans chaque colonne",
+        "sampled": "Les chiffres viennent d’un échantillon de {{rows}} lignes, pris dans toute la table.",
+        "more_one": "1 autre colonne n’est pas ici.",
+        "more_other": "{{count}} autres colonnes ne sont pas ici.",
+        "hidden_one": "1 colonne est masquée dans le catalogue.",
+        "hidden_other": "{{count}} colonnes sont masquées dans le catalogue.",
+        "empty": "Vide",
+        "distinct": "Distinctes",
+        "min": "Minimum",
+        "max": "Maximum",
+        "blank": "(texte vide)",
+        "origin": "Vient de",
+        "originUnread": "Les chiffres de son origine n’ont pas pu être lus maintenant."
       }
     }
   },

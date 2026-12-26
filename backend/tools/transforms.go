@@ -70,6 +70,17 @@ var transformTools = []Tool{{
 		return untrusted(answer, map[string]any{"transform": found.Data, "runs": runs.Data})
 	},
 }, {
+	Name: "inspect_transform",
+	Description: "Tells whether a table that is made of a query came out right, without writing SQL: the tables that it is made of beside it, how each column is filled " +
+		"(empty, distinct, lowest and highest, most common values) and how it was where it came from, and how many rows of each join found a pair. " +
+		"`many` above zero means that a join repeats rows. What cannot be known for certain says so in `unknown`.",
+	Minimum:   models.Editor,
+	Counts:    true,
+	Arguments: []Argument{transform},
+	run: func(c *call) (any, error) {
+		return c.madeOf(c.transform(request{handler: transforms.Inspect, limits: []web.Middleware{access.ThrottleQueries{}}, path: at(c.text("transformUlid"))}))
+	},
+}, {
 	Name: "create_transform",
 	Description: "Make a table of the lake out of a SELECT in DuckDB's SQL over its tables, and keep the query to make it again. Try the query with query_lake first. " +
 		"Only who sees everything that the table is made of sees it. For a table with many rows, `mode` \"changed\" reads only the ones from the last change on.",

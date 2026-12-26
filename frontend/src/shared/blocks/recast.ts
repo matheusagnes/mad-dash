@@ -8,6 +8,7 @@ import type {
   Block,
   BlockFormat,
   DrillKeyRecord,
+  Extra,
   Kpi,
   KpisBlock,
   LineSeries,
@@ -161,6 +162,23 @@ function labelsOf(tables: Table[]): string[] {
 }
 
 /**
+ * The columns that a widget only has in the tooltip, over the labels of all of them. Such a number may
+ * be an average or a part of something, so two of the same label are not summed: there is none.
+ */
+function extrasOf({ name, block, table }: Named & { table: Table }, labels: string[]): Extra[] {
+  const extras = 'extras' in block ? (block.extras ?? []) : [];
+  const places = labels.map((label) => {
+    const at = table.labels.indexOf(label);
+    return at === table.labels.lastIndexOf(label) ? at : -1;
+  });
+  return extras.map(({ values, ...rest }) => ({
+    ...rest,
+    name: `${name} · ${rest.name}`,
+    values: places.map((at) => values[at] ?? null),
+  }));
+}
+
+/**
  * Several widgets in one chart, which is like the first of them. `left` are the names of the ones
  * that do not go with it. Nobody clicks on the result: a point is not of one question any more.
  */
@@ -181,12 +199,10 @@ export function combine(first: Named, others: Named[]): { block: Block; left: st
 
   const base = tableOf(first.block);
   if (!base) return { block: first.block, left: others.map(({ name }) => name) };
-  const placed: Array<{ name: string; type: Block['type']; table: Table }> = [
-    { name: first.name, type: first.block.type, table: base },
-  ];
+  const placed: Array<Named & { table: Table }> = [{ ...first, table: base }];
   for (const { name, block } of others) {
     const table = tableOf(block);
-    if (table) placed.push({ name, type: block.type, table });
+    if (table) placed.push({ name, block, table });
     else left.push(name);
   }
   const labels = labelsOf(placed.map(({ table }) => table));
@@ -199,7 +215,7 @@ export function combine(first: Named, others: Named[]): { block: Block; left: st
   let next = 0;
   const bars: Table['series'] = [];
   const lines: Table['series'] = [];
-  for (const { name, type, table } of placed) {
+  for (const { name, block, table } of placed) {
     for (const { numbers, missing, format, ...rest } of table.series) {
       const values = labels.map(() => 0);
       const isThere = new Set<number>();
@@ -210,7 +226,7 @@ export function combine(first: Named, others: Named[]): { block: Block; left: st
         isThere.add(place);
       });
       const gone = labels.flatMap((_, i) => (isThere.has(i) ? [] : [i]));
-      (type === 'line' || type === 'area' ? lines : bars).push({
+      (block.type === 'line' || block.type === 'area' ? lines : bars).push({
         name: table.series.length > 1 ? `${name} · ${rest.name}` : name,
         color: colors[next++],
         numbers: values,
@@ -219,6 +235,7 @@ export function combine(first: Named, others: Named[]): { block: Block; left: st
       });
     }
   }
+  const extras = placed.flatMap((one) => extrasOf(one, labels));
   const shared = {
     ...(({ legend, showValues, panels, axes, goals, notices }: Record<string, unknown>) => ({
       legend,
@@ -228,6 +245,7 @@ export function combine(first: Named, others: Named[]): { block: Block; left: st
       goals,
       notices,
     }))(first.block as unknown as Record<string, unknown>),
+    extras: extras.length > 0 ? extras : undefined,
     labelFormat: base.labelFormat,
     title: 'title' in first.block ? first.block.title : undefined,
   };
