@@ -34,7 +34,14 @@ type Column struct {
 	// Personal is what it says about a person, or empty, and Treatment what to do with it.
 	Personal  Personal  `json:"personal"`
 	Treatment Treatment `json:"treatment"`
+	// From is what the database of the customer calls it now, when it is not Name any more.
+	From string `json:"from,omitzero"`
+	// Gone is for one that is not in that database any more, and that somebody chose to keep empty.
+	Gone bool `json:"gone,omitzero"`
 }
+
+// Source is the name in the database of the customer.
+func (c Column) Source() string { return cmp.Or(c.From, c.Name) }
 
 // Stored is the type of what is really written, after the treatment.
 func (c Column) Stored() string {
@@ -146,6 +153,33 @@ func Rounded(engine, native string) bool {
 	return digits > 38 || digits == 0 && engine != transport.MySQL
 }
 
+// Fits tells whether a column takes the values of another type without losing any, as the engine
+// decides it (wider, in ../../../lake/engine/writer.go).
+func Fits(have, comes string) bool {
+	switch {
+	case have == comes, have == Text, have == Bigint && comes == Integer, have == Timestamp && comes == Date,
+		have == Double && (comes == Integer || comes == Bigint || strings.HasPrefix(comes, "DECIMAL")),
+		have == Integer && (comes == Bigint || comes == Double), have == Date && comes == Timestamp:
+		return true
+	}
+	var a, b, c, d int
+	if _, err := fmt.Sscanf(have, "DECIMAL(%d,%d)", &a, &b); err != nil {
+		return false
+	}
+	switch comes {
+	case Integer:
+		c = 10
+	case Bigint:
+		c = 19
+	default:
+		if _, err := fmt.Sscanf(comes, "DECIMAL(%d,%d)", &c, &d); err != nil {
+			return false
+		}
+	}
+
+	return max(a-b, c-d)+max(b, d) <= 38
+}
+
 // CanMark tells whether a column of a type can say what changed since the last time.
 func CanMark(kind string) bool {
 	switch kind {
@@ -191,7 +225,7 @@ func quoted(engine, name string) string {
 
 // read is the expression that gives a column. Most types come as they are.
 func read(engine string, c Column) string {
-	name := quoted(engine, c.Name)
+	name := quoted(engine, c.Source())
 	switch native := strings.ToLower(c.Native); {
 	case engine == transport.MySQL && strings.HasPrefix(native, "bit"):
 		return name + " + 0"

@@ -53,6 +53,9 @@ func TestPages(t *testing.T) {
 				" AND `updated_at` >= ? AND (`updated_at` > ? OR `updated_at` = ? AND `store` > ? OR `updated_at` = ? AND `store` = ? AND `id` > ?)" +
 				" ORDER BY `or``ders`.`updated_at`, `or``ders`.`store`, `or``ders`.`id` LIMIT 10",
 			[]any{"2026-01-01", "2026-01-02", "2026-01-01", "2026-01-01", "2026-01-01", int64(1), "2026-01-01", int64(1), int64(2)}},
+		"some days": {Range{Within: &Period{Column: "updated_at", From: "2026-01-01", To: "2026-02-01"}}, nil,
+			"SELECT `store`, `id`, `id`, `store`, `flag` + 0, `updated_at` FROM `or``ders` WHERE `updated_at` >= ? AND `updated_at` < ? ORDER BY `or``ders`.`store`, `or``ders`.`id` LIMIT 10",
+			[]any{"2026-01-01", "2026-02-01"}},
 		"the keys": {Range{KeysOnly: true}, nil, "SELECT `store`, `id`, `id`, `store` FROM `or``ders` ORDER BY `or``ders`.`store`, `or``ders`.`id` LIMIT 10", nil},
 	} {
 		if query, args := table.Page(c.r, c.after, 10); query != c.want || !reflect.DeepEqual(args, c.args) {
@@ -62,6 +65,34 @@ func TestPages(t *testing.T) {
 	table.Key, table.Engine = nil, transport.Postgres
 	if query, _ := table.Page(Range{}, nil, 0); query != `SELECT "id", "store", "flag", "updated_at" FROM "or`+"`"+`ders"` {
 		t.Errorf("without a key: %s", query)
+	}
+}
+
+func TestAColumnIsReadByTheNameThatItHasNow(t *testing.T) {
+	table := &Table{Engine: transport.Postgres, Name: "t", Key: []string{"id"}, Changed: "at", Columns: []Column{
+		{Name: "id", From: "code"}, {Name: "at", From: "changed at"}, {Name: "name"},
+	}}
+	mark := Mark{Number: 1}
+	const page = `SELECT "changed at", "code", "code", "changed at", "name" FROM "t" WHERE "changed at" >= ? AND "changed at" <= ? ORDER BY "t"."changed at", "t"."code" LIMIT 5`
+	if query, _ := table.Page(Range{Since: &mark, Until: &mark}, nil, 5); query != page {
+		t.Errorf("%s\n%s", query, page)
+	}
+	if query, _ := table.Rows([][]Mark{{mark}}); query != `SELECT "code", "changed at", "name" FROM "t" WHERE ("code" = ?)` {
+		t.Error(query)
+	}
+	if query := table.Latest(); query != `SELECT MAX("changed at") FROM "t"` {
+		t.Error(query)
+	}
+}
+
+func TestWhichTypesFit(t *testing.T) {
+	for types, want := range map[[2]string]bool{
+		{Integer, Bigint}: true, {Bigint, Integer}: true, {Date, Timestamp}: true, {Text, Date}: true, {"DECIMAL(10,2)", "DECIMAL(20,4)"}: true, {"DECIMAL(10,2)", Bigint}: true,
+		{Double, "DECIMAL(10,2)"}: true, {Bigint, Text}: false, {"DECIMAL(38,0)", "DECIMAL(38,10)"}: false, {Timestamp, Moment}: false, {Bigint, Double}: false, {Integer, Boolean}: false,
+	} {
+		if Fits(types[0], types[1]) != want {
+			t.Errorf("%s in %s: %v", types[1], types[0], !want)
+		}
 	}
 }
 

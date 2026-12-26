@@ -99,6 +99,7 @@ const (
 	LakeRemoved    AuditAction = "lake_table_removed"
 	LakeLetIn      AuditAction = "lake_copy_published" // although a check held it
 	LakeTurnedAway AuditAction = "lake_copy_discarded"
+	LakeWentBack   AuditAction = "lake_table_went_back" // to a copy from before
 	LakePersonGone AuditAction = "lake_person_erased"
 
 	UploadDeleted AuditAction = "uploaded_table_deleted"
@@ -158,7 +159,7 @@ var AuditActions = []AuditAction{
 	TemplateChosen, TemplateApplied, CommentShared,
 	AssistantChanged, ConversationRead,
 	OutletCreated, OutletChanged, OutletDeleted,
-	LakeAdded, LakeEdited, LakeRemoved, LakeLetIn, LakeTurnedAway, LakePersonGone,
+	LakeAdded, LakeEdited, LakeRemoved, LakeLetIn, LakeTurnedAway, LakeWentBack, LakePersonGone,
 	LakePlanned, LakePlanLetIn, LakePlanDropped, UploadDeleted,
 	TransformAdded, TransformEdited, TransformRemoved,
 	PostConfirmed, PostCancelled, PostWentOut, PostDidNot, PostInDoubt, PostResolved, PostReviewed, PostLoginChanged, PostProfileChange, PostLinkOpened, PostLinkChanged, PostLinkClosed,

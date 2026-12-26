@@ -5889,10 +5889,15 @@
         "hours": "Reveja os horários.",
         "dataSourceUlid": "Ainda não dá para copiar deste tipo de banco.",
         "engine": "O lake não tem conexão para mudar. Para excluí-lo, pare antes de copiar as tabelas.",
-        "places": "Uma destas colunas não diz de quem é a linha. Procure de novo e escolha outra."
+        "places": "Uma destas colunas não diz de quem é a linha. Procure de novo e escolha outra.",
+        "column": "Esta coluna já foi decidida, ou mudou de novo. Atualize a página e veja como ela está.",
+        "decision": "Isso não dá para fazer com esta coluna. Reveja as colunas da tabela.",
+        "personal": "Esta coluna tem dado pessoal. Escolha como copiar na lista de colunas.",
+        "period": "Escolha uma coluna com data e um período em que o fim não venha antes do começo."
       },
       "no_source": "A conexão foi para a lixeira, ou as linhas dela não podem ser copiadas.",
-      "source_changed": "A tabela, a chave ou a data de alteração não existe mais no banco.",
+      "source_changed": "A chave ou a data de alteração da tabela não existe mais no banco.",
+      "table_gone": "A tabela não existe mais no banco, ou esta conexão não pode mais ler ela.",
       "no_key": "Uma tabela sem chave só pode ser copiada com menos linhas. Escolha uma chave.",
       "too_many_rows": "A tabela tem mais linhas do que se pode copiar.",
       "too_long": "A cópia demorou mais do que pode e parou.",
@@ -5908,7 +5913,8 @@
       "key_changed": "A chave do servidor mudou no meio da cópia, e ela começou de novo.",
       "many_plans": "Já há 10 planos esperando uma decisão. Decida um deles antes.",
       "plan_over": "Este plano já foi decidido, ou o prazo dele acabou.",
-      "plan_changed": "Alguma coisa mudou no banco ou na tabela, e o plano foi refeito. Leia de novo antes de aprovar."
+      "plan_changed": "Alguma coisa mudou no banco ou na tabela, e o plano foi refeito. Leia de novo antes de aprovar.",
+      "version_gone": "Esta versão não está mais guardada. Copie a tabela de novo."
     },
     "repository": {
       "invalid": "O repositório não pode ser usado assim.",
@@ -7790,6 +7796,7 @@
         "lake_key_unknown": "A cópia está parada: alguém foi apagado do lake com uma APP_KEY que o servidor não tem mais. Ponha a chave anterior em APP_PREVIOUS_KEYS.",
         "lake_held": "Uma conferência segurou a cópia. Abra a tabela e decida se ela é publicada.",
         "lake_late": "A cópia passou mais de 30 minutos da hora. Confira o agendador e a fila.",
+        "lake_kept": "Alguém voltou a tabela a uma versão anterior, e a agenda espera. Quando a origem estiver certa, volte a copiar.",
         "lake_running": "A tabela está sendo copiada.",
         "lake_empty": "Nada foi copiado ainda.",
         "transform_ok": "A última vez deu certo.",
@@ -8873,6 +8880,7 @@
       "lake_table_removed": "Parou de copiar uma tabela para o lake",
       "lake_copy_published": "Mostrou uma cópia que não passou na conferência",
       "lake_copy_discarded": "Descartou uma cópia que não passou na conferência",
+      "lake_table_went_back": "Voltou uma tabela do lake a uma versão anterior",
       "assistant_changed": "Mudou o assistente",
       "conversation_read": "Leu uma conversa com o assistente",
       "agent_acted": "Um programa mudou algo",
@@ -10207,7 +10215,8 @@
       "running": "atualizando",
       "held": "espera sua decisão",
       "late": "atrasada",
-      "failed": "não atualizou"
+      "failed": "não atualizou",
+      "kept": "em uma versão anterior"
     },
     "empty": {
       "title": "Deixe seus dashboards rápidos sem pesar no seu banco",
@@ -10299,7 +10308,9 @@
       "treatment": "O que fazer",
       "personal": "Que dado é este",
       "askAdmin": "Só um administrador pode copiar este dado como está.",
-      "left": "Não dá para copiar arquivos e imagens: {{columns}}."
+      "left": "Não dá para copiar arquivos e imagens: {{columns}}.",
+      "gone": "não existe mais na origem",
+      "sourceName": "na origem: {{name}}"
     },
     "treatments": {
       "keep": "Copiar como está",
@@ -10380,7 +10391,9 @@
         "changed": "só o que mudou",
         "keys": "conferência do que foi apagado",
         "account": "uma conta conectada",
-        "left": "linhas retiradas"
+        "left": "linhas retiradas",
+        "period": "alguns dias",
+        "back": "volta a uma versão"
       }
     },
     "pace": {
@@ -10481,6 +10494,77 @@
       "newer": "Mais novas",
       "older": "Mais antigas"
     },
+    "versions": {
+      "back": "Voltar a esta versão",
+      "backTo": "Voltar à versão de {{when}}",
+      "title": "Voltar à versão de {{when}}?",
+      "says": "A tabela volta a ter o que tinha naquele momento ({{rows}}). Nada é lido do seu banco.",
+      "stops": "A agenda para até você pedir uma cópia, senão os dados de agora entrariam de novo.",
+      "stays": "Ela fica assim até você pedir uma cópia.",
+      "asked": "Certo. A versão entra no ar em instantes.",
+      "kept": "Esta tabela está na versão de {{when}}",
+      "keptSays": "Ela não é copiada pela agenda. Quando a origem estiver certa, volte a copiar: a tabela inteira é lida de novo.",
+      "go": "Voltar a copiar",
+      "from": "da cópia de {{when}}"
+    },
+    "again": {
+      "button": "Copiar de novo…",
+      "title": "Copiar {{table}} de novo",
+      "hint": "Para quando algo foi corrigido na origem sem mudar a data da linha, ou quando faltam linhas.",
+      "what": "O que copiar",
+      "some": "Só alguns dias",
+      "all": "Tudo",
+      "noDates": "Nenhuma coluna copiada tem data, então só dá para copiar tudo.",
+      "column": "Coluna com a data",
+      "from": "Do dia",
+      "to": "Ao dia",
+      "rows": "No lake, este período tem hoje: {{rows}}. Elas são trocadas pelo que a origem tiver.",
+      "allSays": "No lake há {{rows}}. Todas são lidas de novo.",
+      "go": "Copiar de novo",
+      "asked": "Certo. A cópia começou.",
+      "of": "só um período, pela coluna {{column}}"
+    },
+    "changes": {
+      "waiting_one": "1 coluna para decidir",
+      "waiting_other": "{{count}} colunas para decidir",
+      "title_one": "Uma coluna mudou na origem",
+      "title_other": "{{count}} colunas mudaram na origem",
+      "subtitle": "Escolha o que fazer. Até lá, os dashboards seguem com o que já está no lake.",
+      "running": "A tabela está sendo copiada. Dá para escolher assim que a cópia terminar.",
+      "new": "A coluna {{column}} é nova na origem ({{type}}) e não está sendo copiada.",
+      "personal": "Pelo nome, ela pode ter dado pessoal: {{personal}}.",
+      "gone": "A coluna {{column}} não existe mais na origem, então a cópia parou.",
+      "goneNeeded": "A coluna {{column}} não existe mais na origem. A cópia depende dela para saber quais linhas são novas, então parou.",
+      "like": "Parece que agora ela se chama {{like}}.",
+      "type": "A coluna {{column}} era {{was}} e agora é {{type}} ({{native}}). Os valores novos não cabem na cópia, então ela parou.",
+      "typeOut": "A coluna {{column}} agora é {{native}}, que não dá para copiar. A cópia parou.",
+      "types": {
+        "BOOLEAN": "sim ou não",
+        "INTEGER": "número inteiro",
+        "BIGINT": "número inteiro",
+        "DECIMAL": "número com casas decimais",
+        "DOUBLE": "número",
+        "VARCHAR": "texto",
+        "DATE": "data",
+        "TIMESTAMP": "data e hora",
+        "TIMESTAMP WITH TIME ZONE": "data e hora com fuso"
+      },
+      "decisions": {
+        "copy": "Copiar também",
+        "leave_out": "Não copiar",
+        "keep": "Manter no lake",
+        "keepEmpty": "Manter a coluna, vazia",
+        "remove": "Tirar do lake",
+        "join": "É a mesma, com outro nome",
+        "accept": "Aceitar o novo tipo"
+      },
+      "choose": "Rever as colunas",
+      "removeTitle": "Tirar {{column}} do lake?",
+      "removeSays": "O que já foi copiado desta coluna some do lake, e os dashboards que a usam deixam de funcionar.",
+      "removeForGood": "Ela não existe mais na origem, então não dá para copiar de novo.",
+      "done": "Pronto.",
+      "again": "Pronto. A tabela vai ser copiada inteira de novo."
+    },
     "remove": {
       "button": "Parar de copiar",
       "title": "Parar de copiar “{{table}}”?",
@@ -10498,7 +10582,8 @@
     "problems": {
       "lake": {
         "no_source": "A conexão de origem foi apagada, ou não permite mais cópias.",
-        "source_changed": "A tabela mudou na origem: ela mesma, a coluna que identifica cada linha ou a data de mudança não existe mais.",
+        "source_changed": "A tabela mudou na origem: uma coluna que esta cópia usa não existe mais.",
+        "table_gone": "A tabela não existe mais na origem, ou esta conexão não pode mais ler ela. Os dados que já estavam no lake continuam lá.",
         "no_key": "A tabela não tem nada que identifique cada linha e é grande demais para copiar assim.",
         "too_many_rows": "A tabela tem mais linhas do que este servidor aceita copiar de uma vez. Copie só o que mudou, ou peça um limite maior.",
         "too_long": "A cópia passou do tempo permitido. Aumente a velocidade da leitura, ou copie só o que mudou.",
@@ -10509,7 +10594,8 @@
         "engine_memory": "Faltou memória no serviço do lake.",
         "engine_failed": "O serviço do lake não conseguiu guardar a cópia.",
         "key_unknown": "Alguém foi apagado do lake quando o servidor usava outra APP_KEY, e sem ela a pessoa voltaria na cópia. Peça a quem cuida do servidor para pôr a chave anterior em APP_PREVIOUS_KEYS.",
-        "key_changed": "A chave do servidor mudou no meio da cópia, e ela começou de novo."
+        "key_changed": "A chave do servidor mudou no meio da cópia, e ela começou de novo.",
+        "version_gone": "Esta versão não está mais guardada. Copie a tabela de novo."
       },
       "other": "A cópia não terminou por um motivo que não conhecemos. Um administrador encontra o motivo no log.",
       "datasource": {

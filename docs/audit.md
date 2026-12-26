@@ -36,8 +36,9 @@ line, and the application refuses to do either.
 | `outlet_created`, `outlet_changed`, `outlet_deleted` | the rows of a card that are [kept at another service](sending-tables.md): which service, whether it is on, and which parts changed, such as the destination or whose access it reads with. Not the address of the spreadsheet, nor the name of the account |
 | `writing_changed`, `write_target_changed` | [writing in the databases](writing.md): whether the login that writes is on, and what it may write, by how many people |
 | `rows_written`, `procedure_called`, `writing_undone` | somebody wrote in a database: where, and how many rows were created, changed and deleted. The values are in the history of the table, and not here |
-| `lake_table_added`, `lake_table_changed`, `lake_table_removed` | a table that is copied to the [lake](lake.md): how many columns, and how many of them are personal and go as they are |
+| `lake_table_added`, `lake_table_changed`, `lake_table_removed` | a table that is copied to the [lake](lake.md): how many columns, and how many of them are personal and go as they are. After a [change in the database](lake.md#when-your-table-changes), which column and what was decided |
 | `lake_copy_published`, `lake_copy_discarded` | what a person decided about a copy that a check held |
+| `lake_table_went_back` | a table of the lake is as a previous copy left it, with when that was |
 | `lake_plan_proposed`, `lake_plan_approved`, `lake_plan_refused` | a plan that an assistant or an agent wrote, and what a person decided |
 | `lake_person_erased` | a person was erased from the lake: in how many columns, and not who |
 | `transform_added`, `transform_changed`, `transform_removed` | a [generated table](lake.md#tables-made-of-others), by its name in the lake, and not its query |
