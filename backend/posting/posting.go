@@ -146,6 +146,9 @@ func compose(ctx context.Context, post *models.Post, targets []models.PostTarget
 		parts = append(parts, target.digest(""))
 	}
 	slices.Sort(parts)
+	if len(targets) == 0 {
+		parts = []string{digest([]any{post.Text, post.Files.V})} // it goes nowhere yet, and may be approved
+	}
 	whole.Digest = digest(parts)
 
 	return whole, nil
