@@ -52,7 +52,7 @@ func OneLine(text string) bool {
 
 // implicit rules also run for a missing or empty value, and end the field's checks
 // when they fail.
-var implicit = []string{"required", "required_without", "present"}
+var implicit = []string{"required", "required_with", "required_without", "present"}
 
 // Validate returns the validated fields, or the 422 that lists every failed rule.
 func (d Data) Validate(ctx context.Context, fields ...Field) (Data, error) {
@@ -117,7 +117,7 @@ func (a attribute) check(ctx context.Context) (failed []any, err error) {
 	}
 
 	for _, rule := range a.rules {
-		if rule.Name == "required_without" {
+		if rule.Name == "required_with" || rule.Name == "required_without" {
 			rule.Parameters = a.siblings(rule.Parameters)
 		}
 		mustRun := slices.Contains(implicit, rule.Name)
@@ -166,6 +166,14 @@ func (a attribute) passes(rule Rule, value any, present bool) bool {
 	case "required_without":
 		for _, other := range rule.Parameters {
 			if sibling, _ := a.data.Get(other); !filled(sibling) {
+				return filled(value)
+			}
+		}
+
+		return true
+	case "required_with":
+		for _, other := range rule.Parameters {
+			if sibling, _ := a.data.Get(other); filled(sibling) {
 				return filled(value)
 			}
 		}

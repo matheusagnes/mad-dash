@@ -160,10 +160,11 @@ func New(table *model.Definition, choices Choices) (*Plan, error) {
 	for i, metric := range made.numbers {
 		items[i] = widget.KPI{Label: names[metric], Col: metric}
 	}
-	kind, series := widget.Area, make([]widget.Series, len(made.trend))
+	kind, series, drawn := widget.Area, make([]widget.Series, len(made.trend)), &widget.Map{XCol: date}
 	if len(series) > 1 {
-		kind = widget.Bars
+		kind, drawn = widget.Bars, &widget.Map{LabelCol: date}
 	}
+	drawn.Series = series
 	for i, metric := range made.trend {
 		series[i] = widget.Series{Name: names[metric], Col: metric, Area: kind == widget.Area}
 	}
@@ -184,7 +185,7 @@ func New(table *model.Definition, choices Choices) (*Plan, error) {
 	add(labels.KPIs, widget.KPIs, 2, sqlgen.Question{Metrics: made.numbers}, &widget.Map{Items: items})
 	add(labels.Trend, kind, 4,
 		sqlgen.Question{Dimensions: by(date, "month"), Metrics: made.trend, OrderBy: []sqlgen.Order{{Ref: date}}},
-		&widget.Map{XCol: date, Series: series})
+		drawn)
 	if choices.Group != "" {
 		add(labels.Breakdown, widget.Bar, 4,
 			sqlgen.Question{Dimensions: by(group, ""), Metrics: []string{made.ranks}, OrderBy: first(made.ranks), Limit: 10},
