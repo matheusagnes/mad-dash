@@ -258,7 +258,7 @@ func TestWhoSetsHowEmailsLeave(t *testing.T) {
 		"senderName": "Acme\r\nBcc: x@evil.example", "replyTo": "not an address", "style": "everybody", "domains": []string{"*"},
 		"server": map[string]any{"host": "a b", "port": 25, "encryption": "tls", "senderAddress": "bi@acme.example"},
 	} {
-		if status := owner.PutJSON(mailURL, mailOf(map[string]any{name: wrong})).StatusCode; status != http.StatusUnprocessableEntity {
+		if status := owner.PutJSON(mailURL, mailOf(map[string]any{name: wrong})).Status; status != http.StatusUnprocessableEntity {
 			t.Errorf("%s: got %d", name, status)
 		}
 	}
