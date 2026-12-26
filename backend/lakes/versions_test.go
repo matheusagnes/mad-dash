@@ -45,6 +45,14 @@ func (s *shop) may(table models.LakeTableSummary) string {
 	return strings.Join(said, ", ")
 }
 
+// due begins the copies whose time came, as every minute does.
+func (s *shop) due() {
+	s.t.Helper()
+	if err := lakes.Tick(s.client.Context()); err != nil {
+		s.t.Fatal(err)
+	}
+}
+
 func TestATableGoesBackAndStaysThere(t *testing.T) {
 	s := open(t, nil)
 	table := s.make(map[string]any{"schedule": map[string]any{"kind": "interval", "minutes": 60}})
@@ -70,7 +78,7 @@ func TestATableGoesBackAndStaysThere(t *testing.T) {
 	times := len(s.times(table))
 	for range 3 {
 		s.client.Travel(time.Hour)
-		s.client.Command("mad-dash:lake-tick").AssertSuccessful()
+		s.due()
 	}
 	if len(s.times(table)) != times || s.show(table).State != models.LakeKept {
 		t.Errorf("it was copied, or is late: %+v", s.show(table))
@@ -89,7 +97,7 @@ func TestATableGoesBackAndStaysThere(t *testing.T) {
 		t.Errorf("%+v", now)
 	}
 	s.client.Travel(time.Hour)
-	s.client.Command("mad-dash:lake-tick").AssertSuccessful()
+	s.due()
 	if s.show(table).LastRun.Kind != models.LakeChanged {
 		t.Error("the schedule did not go on")
 	}

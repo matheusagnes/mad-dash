@@ -75,8 +75,8 @@ type LakeTable struct {
 	// Told are the changes that stopped the copies and that people got an email about.
 	Told      *db.JSON[[]string] `json:"-"`
 	LastRunID *int64             `json:"-"`
-	// PastFrom is when everything that the lake had been until then was deleted.
-	PastFrom *time.Time `json:"-"`
+	// PastRunID is the last run whose version was deleted, with all of the ones before.
+	PastRunID *int64 `json:"-"`
 	// Kept is for a table that somebody took back to a version from before. It stays like that until
 	// a person asks for a copy: the schedule would bring the rows of now again.
 	Kept *db.JSON[LakeVersion] `json:"-"`

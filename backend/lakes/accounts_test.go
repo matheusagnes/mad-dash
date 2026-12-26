@@ -2,6 +2,7 @@ package lakes_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -145,7 +146,8 @@ func TestWhatLeavesIsNotForgottenWhenTheLakeRefuses(t *testing.T) {
 
 func TestAccountsWaitForTheTableToBeFree(t *testing.T) {
 	s := open(t, map[string]string{"MD_LAKE_PART_ROWS": "1"})
-	s.exec(s.source, spent+`; CREATE UNIQUE INDEX one ON spent (account_id, day)`)
+	s.exec(s.source, strings.Replace(spent, "account_id TEXT, account_name TEXT, day TEXT", "account_id TEXT NOT NULL, account_name TEXT, day TEXT NOT NULL", 1)+
+		`; CREATE UNIQUE INDEX one ON spent (account_id, day)`)
 	table := s.spending(nil)
 	for range 10 {
 		s.wake()
@@ -215,9 +217,9 @@ func TestAColumnThatLeftItsTableWaitsForNobody(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.holds("spent", "account_name", "<nil> <nil> <nil>")
-	s.holds("spent", "clicks", "5 6 7")
+	s.holds("spent", "clicks", "1 10 2")
 	s.waits(table)
 	s.is(s.later(table, `UPDATE spent SET clicks = clicks + 5`), "published")
-	s.holds("spent", "clicks", "10 11 12")
+	s.holds("spent", "clicks", "15 6 7")
 	s.waits(table)
 }

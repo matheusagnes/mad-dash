@@ -436,7 +436,7 @@ var loud = strings.Fields(`
 	/api/v1/connectors/accounts /api/v1/connectors/accounts/{account} /api/v1/query-runs/{queryRun} /api/v1/semantic-code/archive /api/v1/solution-packages/export /api/v1/widgets/{ulid}
 	/api/v1/widgets/{ulid}/render /api/v1/widgets/{ulid}/summary /api/v1/widgets/{ulid}/question /api/v1/datasources/{ulid}/row-policy
 	/api/v1/goals /api/v1/goals/{goal} /api/v1/goals/{goal}/now
-	/api/v1/lake/tables /api/v1/lake/tables/{ulid} /api/v1/lake/tables/{ulid}/runs /api/v1/lake/tables/{ulid}/period`)
+	/api/v1/lake/tables /api/v1/lake/tables/{ulid} /api/v1/lake/tables/{ulid}/runs`)
 
 // quiet are the routes with a part to fill in that have nothing of the customers, or that
 // another part of the test looks at. A new route is tried by itself when it is about a
@@ -490,6 +490,7 @@ func (m *market) queries() map[string][]string {
 		"/api/v1/dashboards/{ulid}":                   {"", "mode=draft"},
 		"/api/v1/datasets/{ulid}/field-values":        {"field=place", "field=person", "field=place&search=side"},
 		"/api/v1/lake/datasources/{ulid}/table":       {"table=customers", "table=qxvault"},
+		"/api/v1/lake/tables/{ulid}/period":           {"column=qxpay&from=2026-01-01&to=2026-01-02"},
 		"/api/v1/lineage/counts":                      {"type=dataset", "type=widget"},
 		"/api/v1/lineage/graph":                       {"node=dataset:" + m.dataset, "node=widget:" + m.cards["closed"], "node=widget:" + m.cards["boxes"], "node=datasource:" + m.source.ULID},
 		"/api/v1/lineage/impact":                      {"node=dataset:" + m.dataset},

@@ -373,7 +373,7 @@ func open(t *testing.T, variables map[string]string) *shop {
 	t.Helper()
 	e, settings := start(t)
 	settings["MD_SQLITE_ROOT"] = filepath.Dir(t.TempDir())
-	settings["MD_SESSION_IDLE_MINUTES"] = "100000" // some tests take weeks
+	settings["MD_SESSION_IDLE_MINUTES"], settings["MD_SESSION_MAX_HOURS"] = "100000", "2000" // some tests take weeks
 	maps.Copy(settings, variables)
 	client := tests.New(t, settings)
 	client.TravelTo(time.Date(2026, 1, 10, 12, 0, 0, 0, time.UTC))
@@ -748,7 +748,7 @@ func TestAPartThatFailsIsReadAgain(t *testing.T) {
 	s.is(table, "reading query.failed")
 	s.client.Travel(time.Minute)
 	s.wake()
-	s.is(table, "failed lake.source_changed")
+	s.is(table, "failed lake.table_gone")
 	if files := s.engine.files(); len(files) != 0 {
 		t.Errorf("there are files left: %v", files)
 	}

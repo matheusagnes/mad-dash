@@ -3,6 +3,7 @@ package feature_test
 import (
 	"net/http"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -269,25 +270,30 @@ func TestACopyThatARuleCannotBeAppliedToIsClosed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	with := func(change func(column *lake.Column)) {
+	with := func(change func(column *lake.Column, field *lake.Field)) {
 		t.Helper()
-		columns := append([]lake.Column{}, copied.Columns.V...)
-		change(&columns[1])
-		if _, err := model.Query[models.LakeTable]().WhereEq("id", copied.ID).Update(ctx, db.Values{"columns": db.NewJSON(columns)}); err != nil {
+		columns, fields := slices.Clone(copied.Columns.V), slices.Clone(copied.Fields.V)
+		change(&columns[1], &fields[1])
+		if _, err := model.Query[models.LakeTable]().WhereEq("id", copied.ID).Update(ctx, db.Values{"columns": db.NewJSON(columns), "fields": db.NewJSON(fields)}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	for what, change := range map[string]func(column *lake.Column){
-		"it is not copied":             func(column *lake.Column) { column.Treatment = lake.LeaveOut },
-		"it is a code":                 func(column *lake.Column) { column.Treatment = lake.Code },
-		"it is of another column":      func(column *lake.Column) { column.From = "person" },
-		"it is gone from the database": func(column *lake.Column) { column.Gone = true },
+	for what, change := range map[string]func(column *lake.Column, field *lake.Field){
+		"it is not there":              func(_ *lake.Column, field *lake.Field) { field.Name = "elsewhere" },
+		"it is a code":                 func(_ *lake.Column, field *lake.Field) { field.As = lake.Code },
+		"it is of another column":      func(_ *lake.Column, field *lake.Field) { field.From = "person" },
+		"nobody knows its origin":      func(_ *lake.Column, field *lake.Field) { field.From = "" },
+		"it is gone from the database": func(column *lake.Column, _ *lake.Field) { column.Gone = true },
 	} {
 		if with(change); reads() {
 			t.Errorf("%s, and she reads the table", what)
 		}
 	}
-	if with(func(*lake.Column) {}); !reads() {
+	// What was chosen for the next copy says nothing of the rows that are there.
+	if with(func(column *lake.Column, _ *lake.Field) { column.Treatment = lake.Code }); !reads() {
+		t.Error("the choice for the next copy closes the one of now")
+	}
+	if with(func(*lake.Column, *lake.Field) {}); !reads() {
 		t.Fatal("she reads the south again")
 	}
 	// Another password is another connection until an administrator says that it is the same.
@@ -304,7 +310,7 @@ func TestTheRulesOfTheLakeOnlyCloseMore(t *testing.T) {
 	m := ruledCopies(t)
 	owner := m.client.WithToken(m.ana.Token)
 	rules := policy{t, owner, "/api/v1/datasources/" + m.source.ULID + "/row-policy"}
-	rules.save([]map[string]any{{"name": "customers", "mode": "all", "grants": []any{}, "hidden": []map[string]any{{"column": "person", "everyone": true, "groups": []string{}}}}, {"name": "qxvault", "mode": "all", "grants": []any{}, "hidden": []any{}}})
+	rules.save([]map[string]any{{"name": "customers", "mode": "all", "hidden": []map[string]any{{"column": "person", "everyone": true, "groups": []string{}}}}, {"name": "qxvault", "mode": "all", "hidden": []any{}}})
 	owner.PutJSON(rules.url+"/protection", map[string]any{"mode": "rules", "baseline": rules.baseline(), "open": []any{}}).AssertOK()
 
 	contains(t, m.send(&m.eva, http.MethodGet, widgets+"/"+m.cards["open"]+"/render", nil).AssertOK().Body, `"revenue":330033`)

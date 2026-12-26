@@ -236,7 +236,8 @@ func quoted(engine, name string) string {
 		return own.open + own.quote.Replace(name) + own.close
 	}
 	mark := `"`
-	if engine == transport.MySQL {
+	// SQLite takes a name in double quotes that is of no column as a text, and would copy that.
+	if engine == transport.MySQL || engine == transport.SQLite {
 		mark = "`"
 	}
 
