@@ -41,7 +41,7 @@ describe('subscription delivery status', () => {
     expect(
       screen.getByText('Analyses. Generated: 1. Unavailable: 2. Beyond the report limit: 3.'),
     ).toBeVisible();
-    expect(screen.getByText('Targets: 1 accepted, 0 failed, 0 skipped.')).toBeVisible();
+    expect(screen.getByText('Targets. Accepted: 1. Failed: 0. Skipped: 0.')).toBeVisible();
     expect(screen.getByText(/Attachment generation warnings: 1/)).toBeVisible();
     expect(screen.getByText(/does not confirm inbox delivery/)).toBeVisible();
     expect(screen.getByRole('link', { name: 'Review dashboard' })).toHaveAttribute(

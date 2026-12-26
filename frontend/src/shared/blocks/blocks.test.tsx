@@ -332,21 +332,6 @@ describe('BlockRenderer — stages', () => {
     expect(parseFloat(steps[1].style.width)).toBe(100);
     expect(parseFloat(steps[0].style.width)).toBeLessThan(20);
   });
-
-  it('a per-step color overrides the shade ladder', () => {
-    renderBlock(
-      block({
-        steps: [
-          { label: 'A', value: 1, color: 'var(--c-5)' },
-          { label: 'B', value: 2 },
-        ],
-        annotations: [],
-      }),
-    );
-    const first = document.querySelector('.stg-step') as HTMLElement;
-    expect(first.style.getPropertyValue('--stg-hue')).toBe('var(--c-5)');
-    expect(first.style.getPropertyValue('--stg-i')).toBe('0');
-  });
 });
 
 describe('BlockRenderer — stages annotation formatting', () => {

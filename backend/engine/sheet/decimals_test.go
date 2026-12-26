@@ -8,6 +8,7 @@ import (
 	"app/engine/block"
 	"app/engine/locale"
 	"app/engine/model"
+	"app/engine/result"
 	"app/engine/widget"
 )
 
@@ -95,5 +96,30 @@ func TestThePivotAndTheTotalsHaveTheirDecimals(t *testing.T) {
 	cards, _ := Tabulate(&block.KPIs{Items: []block.KPI{{Label: "Invoice", Value: "13446.24"}, {Label: "Seats", Value: "1379"}}}, &reader)
 	if got := cards.Rows[0][1].Said(&reader) + " " + cards.Rows[1][1].Said(&reader); got != "13.446,24 1.379" {
 		t.Errorf("the cards have %q", got)
+	}
+}
+
+// A person reads the date in their own words, and a spreadsheet gets the one that it knows.
+func TestTheDatesOfAQueryAreReadByPeopleAndKeptInFiles(t *testing.T) {
+	data := block.Data{
+		Columns: []block.Column{{Name: "month", Type: result.String}, {Name: "day", Type: result.String}, {Name: "code", Type: result.String}, {Name: "version", Type: result.String}},
+		Rows:    [][]any{{"2026-11", "2026-12-27", "2026-11", "2026-13"}, {nil, nil, "A-1", "2026-14"}},
+	}
+	data.InferFormats("")
+	built, err := block.Build(data, &widget.Spec{Display: widget.Display{Type: widget.Table}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	reader := locale.Of("pt-BR")
+	table, _ := Tabulate(built, &reader)
+	read, kept := make([]string, 4), make([]string, 4)
+	for i, cell := range table.Rows[0] {
+		read[i], kept[i] = cell.Read(&reader), cell.Said(nil)
+	}
+	if got := strings.Join(read, " | "); got != "nov 2026 | 27/12/2026 | 2026-11 | 2026-13" {
+		t.Errorf("people read %q", got)
+	}
+	if got := strings.Join(kept, " | "); got != "2026-11 | 2026-12-27 | 2026-11 | 2026-13" {
+		t.Errorf("a file has %q", got)
 	}
 }

@@ -186,6 +186,8 @@ func TestAPasswordClosesALink(t *testing.T) {
 	board, first, _ := twoCards(t, client, ana)
 	owner, address := client.WithToken(ana.Token), dashboards+"/"+board+"/public-link"
 
+	owner.PatchJSON("/api/v1/organizations/current", map[string]any{"locale": "es"}).AssertOK()
+
 	for _, wrong := range []string{"short", strings.Repeat("ã", 37)} { // 74 bytes
 		refused(t, owner.PostJSON(address, map[string]any{"password": wrong}), http.StatusUnprocessableEntity, "validation.failed")
 	}
@@ -202,6 +204,7 @@ func TestAPasswordClosesALink(t *testing.T) {
 		if strings.Contains(answer.Body, "board") {
 			t.Errorf("the name is told before the password: %s", answer.Body)
 		}
+		contains(t, answer.Body, `"locale":"es"`) // what asks for the password has a language too
 	}
 	refused(t, client.PostJSON(public+token+"/downloads", map[string]any{"format": "csv"}), http.StatusUnauthorized, "link.password_required")
 	refused(t, client.PostJSON(public+token+"/visits", nil), http.StatusUnauthorized, "link.password_required")

@@ -20,10 +20,22 @@
 // measured, and alerts/CSV see the same block the viewer does.
 
 import type { CSSProperties } from 'react';
+import { inkOn, mix, toHex } from './color';
+import { resolveColor } from './echarts/theme';
+import { useTheme } from './echarts/use-theme';
+import { focusIfScrolls } from './focus-if-scrolls';
 import type { StageAnnotation, StagesBlock } from './types';
 import { formatNumber, formatPlain } from './format';
 
 const DEFAULT_INDENT = 8;
+
+/** Each step is a little closer to the card than the one above it, and none disappears into it. */
+const shade = (hue: string, surface: string, i: number) =>
+  mix(hue, surface, Math.max(0.28, 1 - i * 0.16));
+
+/** The pixels of a step and of the text after it, at their full size (shapes.css). */
+const STEP = 60;
+const NOTE = 26;
 
 /** Width/offset of bar `i`, in percent. */
 function geometry(block: StagesBlock, i: number, max: number, value: number) {
@@ -43,9 +55,7 @@ function Annotation({ a, block }: { a: StageAnnotation; block: StagesBlock }) {
   // convention TrendBlock.deltaPct uses — so the sign is appended here rather
   // than delegated to Intl's percent style, which would scale them again.
   const pct = a.kind !== 'delta';
-  const value = pct
-    ? `${formatPlain(a.value)}%`
-    : formatNumber(a.value, a.format ?? block.format);
+  const value = pct ? `${formatPlain(a.value)}%` : formatNumber(a.value, a.format ?? block.format);
   return (
     <div className={'stg-note tone-' + (a.tone ?? 'neutral')}>
       {glyph && <span aria-hidden="true">{glyph}</span>}
@@ -58,46 +68,53 @@ function Annotation({ a, block }: { a: StageAnnotation; block: StagesBlock }) {
 
 export function Stages({ block }: { block: StagesBlock }) {
   const { steps, title, unit } = block;
+  const theme = useTheme();
+  const surface = toHex(theme.surface) ?? '#ffffff';
   const max = Math.max(...steps.map((s) => s.value), 0);
   // Indexed by the step they FOLLOW, so lookup while walking is O(1).
   const after = new Map<number, StageAnnotation>();
   for (const a of block.annotations ?? []) after.set(a.after, a);
 
   return (
-    <div className="block block-pad">
+    <div className="block-pad block">
       {(title || unit) && (
         <div className="block-head">
           {title && <span className="block-title">{title}</span>}
           {unit && <span className="block-unit">{unit}</span>}
         </div>
       )}
-      <div className="stg">
-        {steps.map((step, i) => {
-          const { width, offset } = geometry(block, i, max, step.value);
-          return (
-            <div key={i}>
-              <div
-                className="stg-step"
-                style={
-                  {
+      <div className="stg-box" ref={focusIfScrolls}>
+        <div
+          className="stg"
+          style={
+            { '--stg-tall': String(steps.length * STEP + after.size * NOTE + 10) } as CSSProperties
+          }
+        >
+          {steps.map((step, i) => {
+            const { width, offset } = geometry(block, i, max, step.value);
+            const hue = resolveColor(step.color, theme.palette[0]!);
+            const color = shade(toHex(hue) ?? theme.palette[0]!, surface, i);
+            return (
+              <div key={i}>
+                <div
+                  className="stg-step"
+                  style={{
                     width: `${width}%`,
                     marginLeft: `${offset}%`,
-                    '--stg-i': String(i),
-                    ...(step.color ? { '--stg-hue': step.color } : {}),
-                  } as CSSProperties
-                }
-              >
-                <div className="stg-bar">
-                  <div className="stg-cap">{step.label}</div>
-                  <div className={'stg-val tone-' + (step.tone ?? 'neutral')}>
-                    {formatNumber(step.value, step.format ?? block.format)}
+                  }}
+                >
+                  <div className="stg-bar" style={{ background: color, color: inkOn(color) }}>
+                    <div className="stg-cap">{step.label}</div>
+                    <div className={'stg-val tone-' + (step.tone ?? 'neutral')}>
+                      {formatNumber(step.value, step.format ?? block.format)}
+                    </div>
                   </div>
                 </div>
+                {after.has(i) && <Annotation a={after.get(i)!} block={block} />}
               </div>
-              {after.has(i) && <Annotation a={after.get(i)!} block={block} />}
-            </div>
-          );
-        })}
+            );
+          })}
+        </div>
       </div>
     </div>
   );

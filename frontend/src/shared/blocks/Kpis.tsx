@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import type { KpisBlock } from './types';
+import { focusIfScrolls } from './focus-if-scrolls';
 import { canonicalValue } from './format';
 import { LookChip } from './Look';
 import { Comparisons } from './Comparisons';
@@ -10,7 +11,7 @@ export function Kpis({ block }: { block: KpisBlock }) {
   const empty = block.emptyText ?? '—';
 
   return (
-    <div className="block-pad block">
+    <div className="block-pad block" ref={focusIfScrolls}>
       <div
         className={'kpis' + (block.columns ? ' kpis-fixed' : '')}
         style={

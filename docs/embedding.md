@@ -186,12 +186,11 @@ and the whole tag still writes the numbers. A language without texts falls back 
 
 ### Which language a published dashboard speaks
 
-A published dashboard is an **artifact with an author**, not a conversation with a
-reader. Its title, its widget names and its axis labels are whatever a human typed, in
-the workspace's language — so picking the chrome's language from the visitor's browser
-produced *"Export PDF"* sitting on top of `Receita mensal`.
+The titles and the labels are what the author typed. The rest of the page (its buttons, its
+dates and its numbers) is in one language from the first screen to the last, the one of the
+password included.
 
-An admin therefore sets **Idioma de publicação** in Settings › Organização: one of the
+An admin sets **Idioma de publicação** in Settings › Organização: one of the
 three shipped bundles, or empty for "no opinion". It is stored in the organization's
 existing `settings` document (validated against `models.Locales`, an unknown value reading as *unset* rather than being handed
 to i18next) and travels on the bootstrap payload as `locale`. It changes **published
@@ -211,10 +210,9 @@ Precedence, deliberately different per channel:
 
 The host wins in an embed because whoever embedded the dashboard already made a
 deliberate choice about the page it lives in; on a public link there is no host, so the
-explicit `?lang=` takes that slot. Both entries boot on the fallback and adopt the
-workspace's choice as soon as the snapshot arrives — the same late binding `host:init`
-already uses — and both push the tag to the block renderers too, so numbers and the
-"+N eventos" marker follow the words.
+explicit `?lang=` takes that slot. When the choice falls on the workspace, the page takes it as
+soon as the server tells it: with the dashboard, or in `error.details.locale` of the answer that
+asks for a password. The numbers and the "+N eventos" marker follow the words.
 
 ### SDK React
 

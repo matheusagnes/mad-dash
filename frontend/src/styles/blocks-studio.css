@@ -561,68 +561,6 @@
   margin-top: auto;
 }
 
-/* ---- stages (indented ladder + between-step annotations) ----
-   A DESIGNED SEQUENCE: the shade ladder rides on --stg-i (set inline per step)
-   through color-mix, so dark mode follows the token layer for free, and a
-   per-step color simply overrides --stg-hue. */
-.md-blocks .stg {
-  display: flex;
-  flex-direction: column;
-  padding: 4px 2px 6px;
-}
-.md-blocks .stg-step {
-  --stg-hue: var(--blk-accent);
-  box-sizing: border-box;
-}
-.md-blocks .stg-bar {
-  background: color-mix(in oklab, var(--stg-hue) calc(100% - var(--stg-i) * 16%), var(--surface));
-  border-radius: var(--r-md);
-  padding: 9px 12px;
-  margin-bottom: 4px;
-  color: #fff;
-  min-width: 0;
-}
-.md-blocks .stg-cap {
-  font-size: 9.5px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  opacity: 0.82;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.md-blocks .stg-val {
-  font-size: 19px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.15;
-}
-.md-blocks .stg-note {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  padding: 3px 0 5px;
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--muted);
-}
-.md-blocks .stg-note-txt {
-  font-weight: 600;
-  opacity: 0.85;
-}
-.md-blocks .stg-note.tone-pos {
-  color: var(--pos);
-}
-.md-blocks .stg-note.tone-warn {
-  color: var(--warn);
-}
-.md-blocks .stg-note.tone-neg {
-  color: var(--neg);
-}
-
 /* ---- timeline ---- */
 .md-blocks .tl {
   display: flex;

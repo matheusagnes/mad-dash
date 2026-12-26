@@ -11,7 +11,6 @@ import (
 	"image"
 	"image/png"
 	"io/fs"
-	"math"
 	"net/http"
 	"net/url"
 	"path/filepath"
