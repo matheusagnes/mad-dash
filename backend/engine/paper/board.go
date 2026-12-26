@@ -8,6 +8,8 @@ import (
 	"os"
 
 	"github.com/pdfcpu/pdfcpu/pkg/api"
+
+	"app/engine/font"
 )
 
 // Board is a dashboard, or a few of its cards.
@@ -19,7 +21,19 @@ type Board struct {
 	Scale    float64   `json:"scale"` // points for each pixel of the screen
 	Sections []Section `json:"sections"`
 	// Picture is for one page as large as what is in it, without a title.
-	Picture bool `json:"picture"`
+	Picture bool  `json:"picture"`
+	Brand   Brand `json:"brand"`
+	// Files are the pictures that the places name.
+	Files map[string][]byte `json:"-"`
+}
+
+// Brand is of who the document is. Without anything it is as the product.
+type Brand struct {
+	Font *font.Font `json:"-"`
+	Logo []byte     `json:"-"` // a PNG, a JPEG or an SVG
+	// Accent is for what is drawn, and Strong is the same for a text.
+	Accent string `json:"accent"`
+	Strong string `json:"strong"`
 }
 
 // Section is a tab.
@@ -33,6 +47,7 @@ type PlaceKind string
 const (
 	Card    PlaceKind = "card"
 	Text    PlaceKind = "text"
+	Image   PlaceKind = "image"
 	Rows    PlaceKind = "rows"    // one under the other
 	Columns PlaceKind = "columns" // side by side
 	Blank   PlaceKind = "blank"
@@ -57,6 +72,9 @@ type Place struct {
 	URL        string         `json:"url"`
 	Color      string         `json:"color"`
 	Fill       string         `json:"fill"`
+	// Of an image: its name in the files, and its size on the screen. The title says what is in it.
+	File  string  `json:"file"`
+	Width float64 `json:"width"`
 }
 
 // Board writes the document, and says how many pages it has.
@@ -95,7 +113,23 @@ func (p *Press) Picture(ctx context.Context, board Board, to io.Writer) error {
 
 func (d *desk) board(ctx context.Context, board Board, to string, options ...string) error {
 	board.Title = written(board.Title, 200)
-	if err := d.write("board.json", board); err != nil {
+	if err := d.letters(board.Brand.Font); err != nil {
+		return err
+	}
+	if err := d.logo(board.Brand.Logo); err != nil {
+		return err
+	}
+	for name, content := range board.Files {
+		if err := d.keep(name, content); err != nil {
+			return err
+		}
+	}
+	shown := struct {
+		Board
+		Font    []string `json:"font"`
+		HasLogo bool     `json:"logo"`
+	}{board, names(board.Brand.Font), len(board.Brand.Logo) > 0}
+	if err := d.write("board.json", shown); err != nil {
 		return err
 	}
 	_, err := d.run(ctx, "compile", append(options, "board.typ", to)...)

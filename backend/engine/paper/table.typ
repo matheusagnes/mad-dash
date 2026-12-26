@@ -25,7 +25,7 @@
 )
 
 #set document(title: part.title)
-#set text(font: "Inter", size: part.size * 1pt, lang: part.lang, number-width: "tabular", hyphenate: false)
+#set text(font: look.font, size: part.size * 1pt, lang: part.lang, number-width: "tabular", hyphenate: false)
 #set par(leading: 0.45em)
 #set page(
   paper: look.paper,

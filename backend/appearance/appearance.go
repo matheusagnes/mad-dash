@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"log/slog"
 	"net/http"
 	"slices"
 	"strings"
@@ -17,6 +18,7 @@ import (
 
 	"app/api"
 	"app/engine/dashboard"
+	"app/engine/font"
 	"app/engine/look"
 	"app/engine/media"
 	"app/mails"
@@ -136,17 +138,41 @@ func Mail(ctx context.Context, organization *models.Organization) (mails.Brand, 
 
 // Logo is the file of the one of an organization, or nil.
 func Logo(ctx context.Context, organization *models.Organization) (*models.Attachment, error) {
-	chosen := organization.Brand().Logo
+	return fileOf(ctx, organization, organization.Brand().Logo)
+}
+
+// Font is what the files of an organization are written with. It is nil for the one of the
+// product, also when the one that was chosen cannot be used: the file matters more.
+func Font(ctx context.Context, organization *models.Organization) (*font.Font, error) {
+	stored, err := fileOf(ctx, organization, organization.Brand().Font)
+	if err != nil || stored == nil {
+		return nil, err
+	}
+	press := services.From(ctx).Paper
+	if press == nil {
+		return nil, nil
+	}
+	read, err := press.Font(ctx, stored.Content)
+	if err != nil && ctx.Err() == nil {
+		slog.WarnContext(ctx, "the font of a brand was not used in a file", "organization", organization.ULID, "error", err)
+
+		return nil, nil
+	}
+
+	return read, err
+}
+
+func fileOf(ctx context.Context, organization *models.Organization, chosen *models.BrandFile) (*models.Attachment, error) {
 	if chosen == nil {
 		return nil, nil
 	}
-	logo, err := tenant.Unscoped[models.Attachment]("the organization is in the query").WhereEq("organization_id", organization.ID).
+	file, err := tenant.Unscoped[models.Attachment]("the organization is in the query").WhereEq("organization_id", organization.ID).
 		WhereEq("purpose", models.ForBrand).WhereEq("ulid", chosen.ULID).First(ctx)
 	if db.IsNotFound(err) {
 		return nil, nil
 	}
 
-	return &logo, err
+	return &file, err
 }
 
 // fitted is the size of a logo on the top of an email.

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"app/api"
+	"app/appearance"
 	"app/boards"
 	"app/engine/block"
 	"app/engine/chart"
@@ -49,6 +50,10 @@ type Board struct {
 	// Studio is the address of the studio, for the links to other dashboards that the reader
 	// may open.
 	Studio string
+	// Theme is the one of the token of an embed, before the one of the dashboard.
+	Theme *int64
+	// Embedded is for the page of somebody else, where the logo of the organization does not go.
+	Embedded bool
 }
 
 // Missing tells whether this installation cannot make pages.
@@ -118,7 +123,9 @@ func NoPDF() error {
 type drawer struct {
 	*Board
 	words    words
+	dress    *dress
 	texts    *chart.Words
+	files    map[string][]byte // the pictures
 	zone     *time.Location
 	tabs     map[string][]placed
 	oldest   time.Time
@@ -129,19 +136,36 @@ type drawer struct {
 }
 
 func (b *Board) draw(ctx context.Context, tell func(done, total int) error) (*drawer, error) {
-	d := &drawer{Board: b, words: said[b.Locale], tabs: map[string][]placed{}, left: boardCells}
+	d := &drawer{Board: b, words: said[b.Locale], tabs: map[string][]placed{}, files: map[string][]byte{}, left: boardCells}
 	var err error
 	if d.zone, err = tenant.Organization(ctx).Clock(); err != nil {
 		return nil, err
 	}
+	if d.dress, err = dressed(ctx, b.Theme, b.Document.Dashboard.ThemeID); err != nil {
+		return nil, err
+	}
+	if !b.Embedded {
+		logo, err := appearance.Logo(ctx, tenant.Organization(ctx))
+		if err != nil {
+			return nil, err
+		}
+		if logo != nil {
+			d.dress.Logo = logo.Content
+		}
+	}
 	items := b.Document.Layout.Items
 	texts := []chart.Text{}
 	for _, item := range items {
-		if item.Note != nil {
+		switch {
+		case item.Note == nil:
+		case item.Variant == dashboard.PictureNote:
+			// What is in it is only read as text.
+			texts = append(texts, chart.Text{Title: item.Text})
+		default:
 			texts = append(texts, chart.Text{Title: item.Heading, Text: item.Text, Tone: item.Tone})
 		}
 	}
-	if d.texts, err = say(ctx, chart.Asking{Locale: b.Locale, Filters: b.Filters, Values: b.Values, Texts: texts}); err != nil {
+	if d.texts, err = say(ctx, chart.Asking{Locale: b.Locale, Filters: b.Filters, Values: b.Values, Texts: texts, Dress: d.dress.charts}); err != nil {
 		return nil, err
 	}
 	total, done, text := len(b.Document.Layout.Widgets()), 0, 0
@@ -151,7 +175,9 @@ func (b *Board) draw(ctx context.Context, tell func(done, total int) error) (*dr
 	for _, item := range items {
 		var place *paper.Place
 		if item.Note != nil {
-			place = d.note(item.Note, d.texts.Texts[text])
+			if place, err = d.note(ctx, item, d.texts.Texts[text]); err != nil {
+				return nil, err
+			}
 			text++
 		} else {
 			if place, err = d.card(ctx, item); err != nil {
@@ -175,9 +201,10 @@ func (b *Board) draw(ctx context.Context, tell func(done, total int) error) (*dr
 }
 
 // note is nil for a link that the reader cannot open.
-func (d *drawer) note(note *dashboard.Note, text chart.Paragraphs) *paper.Place {
+func (d *drawer) note(ctx context.Context, item dashboard.Item, text chart.Paragraphs) (*paper.Place, error) {
+	note := item.Note
 	if note.Closed {
-		return nil
+		return nil, nil
 	}
 	place := &paper.Place{
 		Kind: paper.Text, Variant: note.Variant, Title: text.Title, Paragraphs: text.Paragraphs, URL: note.URL, Color: text.Color, Fill: text.Fill,
@@ -185,8 +212,29 @@ func (d *drawer) note(note *dashboard.Note, text chart.Paragraphs) *paper.Place 
 	if note.Dashboard != "" {
 		place.URL = d.Studio + "/dashboards/" + note.Dashboard
 	}
+	if note.Variant != dashboard.PictureNote {
+		return place, nil
+	}
 
-	return place
+	return place, d.picture(ctx, place, item)
+}
+
+// picture leaves the text in the place of one that is not there any more.
+func (d *drawer) picture(ctx context.Context, place *paper.Place, item dashboard.Item) error {
+	file, err := appearance.Picture(ctx, &d.Document.Layout, item.Picture)
+	if refused, ok := errors.AsType[*api.Error](err); ok && refused.Status == http.StatusNotFound {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	place.Kind, place.File = paper.Image, "picture-"+file.ULID
+	d.files[place.File] = file.Content
+	// It is never larger than itself, nor than its place.
+	wide, high := float64(item.W*boardWide/columns-gap), float64(item.H*(rowHeight+gap)-gap)
+	place.Width = min(float64(file.Width), wide, high*float64(file.Width)/float64(max(file.Height, 1)))
+
+	return nil
 }
 
 // card is nil for one that goes away without rows. A failure of the card is written on it,
@@ -232,7 +280,7 @@ func (d *drawer) pieces(ctx context.Context, place *paper.Place, item dashboard.
 	drawn, err := services.From(ctx).Charts.Card(ctx, drawing.Block, chart.Look{
 		Width:  item.W*boardWide/columns - around,
 		Height: max(item.H*(rowHeight+gap)-gap-around-head, 140),
-		Locale: d.Locale, Palette: tenant.Organization(ctx).Palette(), Style: item.Style, Cells: min(d.left, cardCells), Rest: rest(drawing),
+		Locale: d.Locale, Dress: d.dress.charts, Style: item.Style, Cells: min(d.left, cardCells), Rest: rest(drawing),
 	})
 	if err != nil {
 		return err
@@ -288,7 +336,7 @@ func (d *drawer) aged(meta boards.Meta) {
 func (d *drawer) document() paper.Board {
 	board := paper.Board{
 		Title: d.Name, Lang: d.Locale[:2], Page: d.words.page, Scale: pageWide / boardWide,
-		About: d.about(), Sections: []paper.Section{},
+		About: d.about(), Sections: []paper.Section{}, Brand: d.dress.Brand, Files: d.files,
 	}
 	add := func(title, id string) {
 		if places := d.tabs[id]; len(places) > 0 {
