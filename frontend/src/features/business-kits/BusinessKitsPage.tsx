@@ -220,7 +220,7 @@ function KitBuilder() {
             </>
           )}
           <Button variant="link" asChild>
-            <Link to="/primeiros-passos">{t('connect')}</Link>
+            <Link to="/getting-started">{t('connect')}</Link>
           </Button>
         </div>
       </section>

@@ -54,6 +54,11 @@ func collection(r *web.Request) (*resource, error) {
 		return nil, err
 	}
 
+	if collection.PersonID != nil {
+		return nil, api.Fail(http.StatusConflict, api.VersionConflict, "The folder of a person is only theirs.",
+			map[string]string{"reason": "personal_folder"})
+	}
+
 	return managed(r, &resource{models.CollectionSubject, collection.ID, audit.OfCollection(&collection), collection.Restricted, collection.CustomerID, func(ctx context.Context, restricted bool) error {
 		return model.Update(ctx, &collection, db.Values{"restricted": restricted})
 	}})

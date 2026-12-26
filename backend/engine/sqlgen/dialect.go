@@ -462,6 +462,7 @@ var dialects = map[string]*dialect{
 		concat:   " || ", // concat() reads null as an empty text
 		functions: map[string]string{
 			"left": "left({0}, cast({1} as integer))", "right": "right({0}, cast({1} as integer))",
+			"round2": "round({0}, cast({1} as integer))",
 		},
 		like:       "like",
 		ignoreCase: "ilike",

@@ -344,7 +344,7 @@ bigquery: round(cast(safe_divide(`o`.`total`, ?) as numeric), ?) <- [3,2]
 snowflake: round(cast(case when ? = 0 then null else ("o"."total" / ?) end as number(38, 8)), ?) <- [3,3,2]
 oracle: round(cast(case when ? = 0 then null else ("o"."total" / ?) end as number), ?) <- [3,3,2]
 firebird: round(cast(case when ? = 0 then null else (cast("o"."total" as double precision) / ?) end as double precision), ?) <- [3,3,2]
-lake: round(cast(case when ? = 0 then null else ("o"."total" / ?) end as decimal(38, 8)), ?) <- [3,3,2]
+lake: round(cast(case when ? = 0 then null else ("o"."total" / ?) end as decimal(38, 8)), cast(? as integer)) <- [3,3,2]
 
 floor(total)
 mysql: floor(`o`.`total`)

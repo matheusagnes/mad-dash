@@ -18,7 +18,7 @@
 // Renders NOTHING when there is no explicit tab (`tabs: []` = one implicit
 // tab): a legacy dashboard must not grow a chrome row it never asked for.
 // The editor passes `allowCreate` so a first tab can still be materialized.
-import { ChevronLeft, ChevronRight, Pencil, Plus, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Copy, Pencil, Plus, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/cn';
@@ -36,6 +36,7 @@ interface Props {
   onAdd?: () => void;
   onRename?: (tabId: string, title: string) => void;
   onRemove?: (tabId: string) => void;
+  onDuplicate?: (tab: DashboardTab) => void;
   onMove?: (tabId: string, delta: -1 | 1) => void;
   onIcon?: (tabId: string, icon: TabIcon | undefined) => void;
 }
@@ -50,6 +51,7 @@ export function TabBar({
   onAdd,
   onRename,
   onRemove,
+  onDuplicate,
   onMove,
   onIcon,
 }: Props) {
@@ -205,6 +207,18 @@ export function TabBar({
                 >
                   <Pencil className="h-3 w-3" />
                 </button>
+                {onDuplicate && (
+                  <button
+                    type="button"
+                    className={ctrl}
+                    title={t('tabs.duplicate')}
+                    aria-label={t('tabs.duplicate')}
+                    disabled={tabs.length >= MAX_TABS}
+                    onClick={() => onDuplicate(tab)}
+                  >
+                    <Copy className="h-3 w-3" />
+                  </button>
+                )}
                 <button
                   type="button"
                   className={cn(ctrl, 'hover:text-destructive')}

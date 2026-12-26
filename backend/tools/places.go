@@ -23,19 +23,19 @@ var (
 // places has the tools about where things are kept.
 var places = []Tool{{
 	Name:        "list_collections",
-	Description: "The collections (folders) of this organization, and how many things each one has.",
+	Description: "The collections (folders) of this organization, the one that each is in, and how many things each one has.",
 	Minimum:     models.Viewer,
 	run: func(c *call) (any, error) {
-		return c.whole("collections", request{handler: collections.Index}, "ulid", "name", "description", "restricted", "counts")
+		return c.whole("collections", request{handler: collections.Index}, "ulid", "name", "description", "restricted", "parentUlid", "counts")
 	},
 }, {
 	Name:        "create_collection",
-	Description: "Create a collection (folder). Everybody in the organization sees it, until a person restricts it in the studio.",
+	Description: "Create a collection (folder), maybe inside of another one. Who sees the one around it sees it, until a person restricts it in the studio.",
 	Minimum:     models.Editor,
 	Writes:      true,
-	Arguments:   []Argument{{Name: "name", Type: text, Required: true}, description},
+	Arguments:   []Argument{{Name: "name", Type: text, Required: true}, description, {Name: "parentUlid", Type: text, Description: "The collection that it goes in."}},
 	run: func(c *call) (any, error) {
-		return c.saved(request{handler: collections.Store, body: c.only("name", "description")}, "collection")
+		return c.saved(request{handler: collections.Store, body: c.only("name", "description", "parentUlid")}, "collection")
 	},
 }, {
 	Name:        "update_collection",
@@ -48,37 +48,46 @@ var places = []Tool{{
 	},
 }, {
 	Name: "move_to_collection",
-	Description: "Put a dashboard, a widget or a semantic model in a collection. Send only one of the three. " +
-		"Who may see the collection is who will see it: moving something changes that.",
+	Description: "Put a dashboard, a widget, a semantic model or another collection in a collection. Send only one of them. " +
+		"Who may see the collection is who will see it. When that is more people than now, it is refused with how many, " +
+		"until you send confirmAccess: tell the person first.",
 	Minimum: models.Editor,
 	Exposes: true,
 	Arguments: []Argument{
 		{Name: "collectionUlid", Type: text, Description: "Empty takes it out of any collection.", Required: true},
 		{Name: "dashboardUlid", Type: text}, {Name: "widgetUlid", Type: text}, {Name: "datasetUlid", Type: text},
+		{Name: "innerUlid", Type: text, Description: "The collection to move, with all that is in it."},
+		{Name: "confirmAccess", Type: boolean, Description: "True when the person knows that more people will see it."},
 	},
 	run: func(c *call) (any, error) {
 		var kind string
 		var moves web.Handler
 		for name, handler := range map[string]web.Handler{
 			"dashboardUlid": dashboards.Update, "widgetUlid": widgets.Update, "datasetUlid": datasets.Update,
+			"innerUlid": collections.Update,
 		} {
 			if c.text(name) == "" {
 				continue
 			}
 			if kind != "" {
-				return nil, refused(name, "Send only one of dashboardUlid, widgetUlid and datasetUlid.")
+				return nil, refused(name, "Send only one of dashboardUlid, widgetUlid, datasetUlid and innerUlid.")
 			}
 			kind, moves = name, handler
 		}
 		if kind == "" {
-			return nil, refused("dashboardUlid", "Send dashboardUlid, widgetUlid or datasetUlid.")
+			return nil, refused("dashboardUlid", "Send dashboardUlid, widgetUlid, datasetUlid or innerUlid.")
 		}
 
-		return c.saved(request{handler: moves, path: at(c.text(kind)), body: c.only("collectionUlid")}, "moved")
+		body := c.only("collectionUlid", "confirmAccess").sent()
+		if kind == "innerUlid" {
+			body["parentUlid"] = body["collectionUlid"]
+		}
+
+		return c.saved(request{handler: moves, path: at(c.text(kind)), body: body}, "moved")
 	},
 }, {
 	Name: "delete_collection",
-	Description: "Move a collection to the trash. What is in it stays, out of any collection. A person can bring it back " +
+	Description: "Move a collection to the trash. What is in it goes to the one around it, and stays closed when it was restricted. A person can bring it back " +
 		"for some weeks, empty.",
 	Minimum:     models.Admin,
 	Destructive: true,

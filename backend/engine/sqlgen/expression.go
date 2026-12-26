@@ -1,6 +1,7 @@
 package sqlgen
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"slices"
@@ -264,7 +265,7 @@ func (w *writer) expression(node expr.Node, names names) (fragment, error) {
 			out = w.call(node.Name, args)
 		case node.Name == "round" && len(args) == 2:
 			// PostgreSQL only rounds a numeric to a number of decimals.
-			out = format("round({0}, {1})", format(w.casts["number"], args[0]), args[1])
+			out = format(cmp.Or(w.functions["round2"], "round({0}, {1})"), format(w.casts["number"], args[0]), args[1])
 		case node.Name == "greatest" || node.Name == "least":
 			out = write(farthest(node))
 		case node.Name == "contains" || node.Name == "starts_with":

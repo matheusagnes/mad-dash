@@ -164,7 +164,7 @@ func TestARestrictedCollectionIsNotErasedWithContentInside(t *testing.T) {
 	contains(t, owner.Get(url).AssertOK().Body, `"name":"Finance"`)
 	refused(t, client.WithToken(leo.Token).Get(url), http.StatusNotFound, "resource.not_found")
 
-	owner.PatchJSON(url, map[string]any{"collectionUlid": nil}).AssertOK()
+	owner.PatchJSON(url, map[string]any{"collectionUlid": nil, "confirmAccess": true}).AssertOK()
 	owner.Delete(collection).AssertNoContent()
 	owner.Delete(binned("collection", collection)).AssertNoContent()
 	left(t, client, "collections", 0)

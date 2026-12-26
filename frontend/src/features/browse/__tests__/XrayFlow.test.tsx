@@ -253,7 +253,7 @@ describe('XrayBanner', () => {
     expect(await screen.findByText('Descartar o que foi gerado?')).toBeInTheDocument();
     expect(
       screen.getByText(
-        'Isso move o dashboard e 2 widgets para a lixeira, junto com o modelo criado.',
+        'Isso move o dashboard e 2 análises para a lixeira, junto com o modelo criado.',
       ),
     ).toBeInTheDocument();
 

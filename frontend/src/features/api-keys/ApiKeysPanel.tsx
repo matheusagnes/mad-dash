@@ -10,7 +10,7 @@ import { CreateKeyDialog } from './CreateKeyDialog';
 import { KeyUsageDialog } from './KeyUsageDialog';
 import { RevokeKeyDialog } from './RevokeKeyDialog';
 
-/** Settings › Integrations, for administrators: the keys of the servers of the customer. */
+/** Settings › API keys, for administrators: the keys of the servers of the customer. */
 export function ApiKeysPanel() {
   const { t, i18n } = useTranslation('apiKeys');
   const keys = useApiKeys();

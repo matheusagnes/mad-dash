@@ -1,10 +1,6 @@
-/**
- * The hand-rolled SVG map. What is worth pinning is the behaviour that makes
- * it readable at scale — layer collapsing, search, and never drawing an edge
- * to a node that is not on screen.
- */
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { beforeAll, describe, expect, it } from 'vitest';
 import i18n from '@/app/i18n';
 import { LineageGraphView } from '../components/LineageGraphView';
@@ -14,48 +10,71 @@ beforeAll(async () => {
   await i18n.changeLanguage('pt-BR');
 });
 
-function renderGraph(term = '') {
-  const graph = makeGraph();
-  return renderWithProviders(
-    <LineageGraphView nodes={graph.nodes} edges={graph.edges} term={term} />,
+function Page({ term }: { term: string }) {
+  const { nodes, edges } = makeGraph();
+  const [chosen, setChosen] = useState<string | null>(null);
+  return (
+    <LineageGraphView
+      nodes={nodes}
+      edges={edges}
+      term={term}
+      chosen={chosen}
+      onChoose={setChosen}
+    />
   );
 }
+const show = (term = '') => renderWithProviders(<Page term={term} />);
+const object = (name: string) => screen.queryByRole('button', { name });
+const choose = (name: string) => userEvent.click(screen.getByRole('button', { name }));
 
 describe('LineageGraphView', () => {
-  it('draws one labelled box per node and one path per edge', () => {
-    const { container } = renderGraph();
+  it('opens closed, and shows the fields of a model that is opened', async () => {
+    const { container } = show();
+    expect(object('Vendas')).toBeInTheDocument();
+    expect(object('Visão executiva')).toBeInTheDocument();
+    expect(object('País')).not.toBeInTheDocument();
 
-    expect(container.querySelectorAll('svg > g rect')).toHaveLength(7);
-    expect(container.querySelectorAll('path[d^="M "]')).toHaveLength(8);
-    expect(screen.getByText('Vendas')).toBeInTheDocument();
+    const inside = screen.getByRole('button', { name: /^O que há em Vendas/ });
+    expect(inside).toHaveAttribute('aria-expanded', 'false');
+    inside.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(object('País')).toBeInTheDocument();
+    expect(container.querySelectorAll('path').length).toBeGreaterThan(0);
+
+    await choose('Fechar tudo');
+    expect(object('País')).not.toBeInTheDocument();
   });
 
-  it('marks inferred edges with a dashed stroke', () => {
-    const { container } = renderGraph();
-
-    expect(container.querySelectorAll('path[stroke-dasharray]')).toHaveLength(1);
+  it('keeps bright only the path of the chosen object, until Escape', async () => {
+    const { container } = show();
+    await choose('Visão executiva');
+    expect(object('Visão executiva')).toHaveAttribute('aria-pressed', 'true');
+    expect(container.querySelector('.stroke-primary')).not.toBeNull();
+    await userEvent.keyboard('{Escape}');
+    expect(object('Visão executiva')).toHaveAttribute('aria-pressed', 'false');
+    expect(container.querySelector('.stroke-primary')).toBeNull();
   });
 
-  it('collapses a whole layer, and its edges with it', async () => {
-    const { container } = renderGraph();
-
-    await userEvent.click(screen.getByRole('button', { name: /Origem/ }));
-
-    expect(screen.queryByText('Warehouse')).not.toBeInTheDocument();
-    // Every edge that touched the source layer is gone, not left dangling.
-    expect(container.querySelectorAll('path[d^="M "]')).toHaveLength(5);
+  it('has the same as lists, which leave out what is not on the path', async () => {
+    const { container } = show();
+    await choose('Lista');
+    expect(container.querySelector('svg path[stroke-width="1"]')).toBeNull();
+    const models = screen.getByRole('region', { name: 'Modelos' });
+    expect(within(models).getByRole('button', { name: /^Vendas/ })).toBeInTheDocument();
+    await userEvent.click(within(models).getByRole('button', { name: /^Vendas/ }));
+    expect(screen.getByRole('region', { name: 'Visualizações' })).toHaveTextContent(
+      'Visão executiva',
+    );
   });
 
-  it('filters by name, accent-insensitively', () => {
-    renderGraph('visao');
-
-    expect(screen.getByText('Visão executiva')).toBeInTheDocument();
-    expect(screen.queryByText('Vendas')).not.toBeInTheDocument();
-  });
-
-  it('says so when the search matches nothing', () => {
-    renderGraph('zzzz');
-
+  it('finds what is closed, accent-insensitively, and says when there is nothing', () => {
+    const { unmount } = show('pais');
+    expect(object('País')).toBeInTheDocument();
+    // It holds an analysis that was found. The connection holds none.
+    expect(object('Visão executiva')).toBeInTheDocument();
+    expect(object('Warehouse')).not.toBeInTheDocument();
+    unmount();
+    show('zzzz');
     expect(screen.getByText(/Nenhum objeto corresponde/)).toBeInTheDocument();
   });
 });

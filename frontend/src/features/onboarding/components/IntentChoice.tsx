@@ -86,7 +86,7 @@ export function IntentChoice({
               variant="outline"
               className="h-auto min-h-11 whitespace-normal text-center"
             >
-              <Link to={intent === 'business' ? '/kits' : '/settings/integrations'}>
+              <Link to={intent === 'business' ? '/kits' : '/settings/embed'}>
                 {t(`intent.${intent}Action`)}
               </Link>
             </Button>

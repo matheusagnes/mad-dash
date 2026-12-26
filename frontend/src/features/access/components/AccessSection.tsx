@@ -216,7 +216,7 @@ export function AccessSection({
                   ))}
                 </ul>
                 {isAdmin && (
-                  <a className="text-sm text-primary underline" href="/settings/team#access-groups">
+                  <a className="text-sm text-primary underline" href="/settings/groups">
                     {t('access.groups.manage')}
                   </a>
                 )}

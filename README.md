@@ -289,7 +289,7 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
   what is upstream and what is downstream; a **quem usa isto** badge sits on the cards;
   and every delete confirmation states the damage first ("3 widgets em 2 dashboards, 1
   assinatura semanal, 1 link público") with links. The model editor stops a rename or a
-  removal that would break a saved widget and names the widgets. `/linhagem` draws the
+  removal that would break a saved widget and names the widgets. `/lineage` draws the
   whole workspace as a searchable, collapsible map. The graph is **derived** from the
   stored definitions — no second source of truth to drift — and table-level edges read out
   of raw SQL are labelled *inferred*, never presented as fact.
@@ -301,7 +301,7 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
   connection, a dashboard or a single widget and resolve most-specific-first, with the
   inherited level always shown on screen. Scheduled policies are refreshed by a warm-up
   sweep (plus an **Aquecer agora** button), so no human ever waits for a cold query. Hit
-  rate and average render time per dashboard land in Settings › Uso.
+  rate and average render time per dashboard land in Settings › Usage.
 - **Dataset materialization** — run a model's query once on a schedule into a managed
   table and route every query there while it is fresh, with the freshness stated out loud
   ("Dados de 08:00") on the model and on every widget built from it, and an automatic
@@ -536,7 +536,7 @@ Honest gaps, not a wish list.
 - **Saved questions are not objects.** An `/explore` question lives in its URL and the
   only way to keep it is to turn it into a widget. A versionable, alertable "answer" you
   can point another question at is open, as is a multi-step SQL notebook.
-- **Usage analytics is one fixed page.** Settings › Uso answers a single summary
+- **Usage analytics is one fixed page.** Settings › Usage answers a single summary
   endpoint; there is no way to model, dashboard, alert on or export the usage and audit
   event stream.
 
