@@ -30,12 +30,13 @@ jobs:
       - run: npm run build
 
   # Each part takes several minutes, so they run side by side: the packages one by one, and the
-  # tests through HTTP with each of the two databases that mad-dash may keep its own data in.
+  # tests through HTTP with each of the two databases that mad-dash may keep its own data in. With
+  # the race detector they are slow, so they go in three.
   backend:
     strategy:
       fail-fast: false
       matrix:
-        part: ${{ fromJSON(github.event.pull_request.draft && '["units", "sqlite"]' || '["units", "sqlite", "postgres"]') }}
+        part: ${{ fromJSON(github.event.pull_request.draft && '["units", "sqlite 1", "sqlite 2", "sqlite 3"]' || '["units", "sqlite 1", "sqlite 2", "sqlite 3", "postgres"]') }}
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -90,8 +91,14 @@ jobs:
         if: matrix.part == 'units'
       - run: go test ./tests/contract
         if: matrix.part == 'units'
-      - run: go test -timeout 20m ${{ !github.event.pull_request.draft && '-race' || '' }} ./tests/feature
-        if: matrix.part == 'sqlite'
+      - if: startsWith(matrix.part, 'sqlite')
+        env:
+          PART: ${{ matrix.part }}
+          RACE: ${{ !github.event.pull_request.draft && '-race' || '' }}
+        run: |
+          mine=$(go test $RACE -list . ./tests/feature | grep '^Test' | awk -v n="${PART#sqlite }" 'NR % 3 == n - 1' | paste -sd'|' -)
+          test -n "$mine"
+          go test -timeout 20m $RACE -run "^($mine)\$" ./tests/feature
       - name: How long charts and pages take
         if: matrix.part == 'units' && github.event_name == 'push'
         run: go test -run '^$' -bench . -benchtime 3x ./engine/chart ./engine/paper
