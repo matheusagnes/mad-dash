@@ -231,7 +231,9 @@ func TestAStudyHasOnlyWhatThePersonMayRead(t *testing.T) {
 	eva := &analyst{a.told, a.mind, a.client.WithToken(a.eva.Token)}
 	a.mind.will(planning("One?"))
 	planned := eva.asks("What?")
-	a.mind.will(a.drawing(), keeping("c1", "It has {{s1.value}}.", 5), saying("Enough."), reporting("It has {{f1.s1.value}}.", 1))
+	a.mind.will(a.drawing(), calling(using{"k1", "save_finding", map[string]any{
+		"chart": "c1", "title": "Only one", "text": "It has {{s1.value}}.", "score": 5, "why": "It has the parts.",
+	}}), saying("Enough."), reporting("It has {{f1.s1.value}}.", 1))
 	done := eva.starts(planned)
 	if len(done.Found) != 1 || done.Found[0] == nil || len(done.Report) != 1 {
 		t.Fatalf("got %+v, %+v: %s", done, done.Error, a.mind.last())
