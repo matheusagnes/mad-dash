@@ -33,6 +33,14 @@ type Question struct {
 	SQL    string
 	Values map[string]any
 	Limit  int
+	// Page, when not nil, reads the answer as a table with more rows than a page.
+	Page *Page
+}
+
+// Page is a part of a table, or its totals. Columns are the ones that the SQL answers with.
+type Page struct {
+	sqlgen.Options
+	Columns []sqlgen.Listed
 }
 
 type Column struct {
@@ -69,7 +77,13 @@ func (d *Databases) Ask(ctx context.Context, source *models.DataSource, question
 	if err != nil {
 		return nil, err
 	}
-	if sql, err = sqltext.Limited(sql, source.Engine, question.Limit); err != nil {
+	if page := question.Page; page != nil {
+		sql, args, err = sqlgen.List(sql, args, page.Columns, source.Engine, page.Options)
+		question.Limit = page.Size()
+	} else {
+		sql, err = sqltext.Limited(sql, source.Engine, question.Limit)
+	}
+	if err != nil {
 		return nil, err
 	}
 

@@ -1,0 +1,432 @@
+package boards
+
+import (
+	"context"
+	"fmt"
+	"math"
+	"slices"
+	"time"
+
+	"app/engine/block"
+	"app/engine/failure"
+	"app/engine/model"
+	"app/engine/ordered"
+	"app/engine/sqlgen"
+	"app/engine/sqltext"
+	"app/engine/widget"
+	"app/services"
+	"app/sources"
+	"app/tenant"
+
+	"go.laravel.com/date"
+)
+
+// TableRows is a page of a table when nobody says how many rows they want.
+const TableRows = 100
+
+const maxConditions = 20
+
+// Reading is how somebody reads a table: a page of it, in the order and with the rows that
+// they chose in its header. It is about every row, and not only the ones that were sent.
+type Reading struct {
+	Sort  *Sorted
+	Where []model.Filter // Field is a column of the table
+	Page  int            // from 1
+	Size  int
+}
+
+type Sorted struct {
+	Column     string
+	Descending bool
+}
+
+// FirstPage is what a table shows before anybody touches it.
+func FirstPage() *Reading { return &Reading{Page: 1, Size: TableRows} }
+
+// ParseReading reads {sort?: {column, dir}, where?: [{column, op, value}], page?, size?},
+// as it came in JSON. Without anything it is the first page.
+func ParseReading(written map[string]any) (*Reading, error) {
+	refuse := func(message string) error {
+		return failure.New(failure.InvalidParams, message, failure.Details("reason", "table"))
+	}
+	reading := FirstPage()
+	for name, most := range map[string]*int{"page": &reading.Page, "size": &reading.Size} {
+		value, sent := written[name]
+		if !sent {
+			continue
+		}
+		number, ok := value.(int64)
+		if !ok || number < 1 || number > math.MaxInt32 {
+			return nil, refuse("The " + name + " of a table is a number from 1.")
+		}
+		*most = int(number)
+	}
+	if sort, _ := written["sort"].(*ordered.Map); sort != nil {
+		column, _ := sort.Get("column")
+		direction, _ := sort.Get("dir")
+		name, ok := column.(string)
+		if !ok || direction != "asc" && direction != "desc" {
+			return nil, refuse("The sort of a table is a column and a dir, asc or desc.")
+		}
+		reading.Sort = &Sorted{name, direction == "desc"}
+	}
+	where, _ := written["where"].([]any)
+	if len(where) > maxConditions {
+		return nil, refuse(fmt.Sprintf("A table takes %d conditions.", maxConditions))
+	}
+	for _, item := range where {
+		condition, _ := item.(*ordered.Map)
+		if condition == nil {
+			return nil, refuse("A condition of a table is a column, an op and a value.")
+		}
+		column, _ := condition.Get("column")
+		op, _ := condition.Get("op")
+		value, _ := condition.Get("value")
+		name, isName := column.(string)
+		operator, isOperator := op.(string)
+		if !isName || !isOperator || !slices.Contains(model.FilterOps, operator) {
+			return nil, refuse("A condition of a table is a column, an op and a value.")
+		}
+		reading.Where = append(reading.Where, model.Filter{Field: name, Op: operator, Value: value})
+	}
+
+	return reading, nil
+}
+
+// Read tells where a page is in its table.
+type Read struct {
+	Page int  `json:"page"`
+	Size int  `json:"size"`
+	More bool `json:"more"`
+	// Rows are the ones of the whole table, or null while nobody counted them.
+	Rows    *int64       `json:"rows"`
+	Columns []ReadColumn `json:"columns"`
+}
+
+// ReadColumn is a column that a person may sort, filter and sum up, unless its type is empty.
+type ReadColumn struct {
+	Key  string          `json:"key"`
+	Type model.FieldType `json:"type"`
+}
+
+// Column sums up the values of one column of a table. What its type does not have is null.
+type Column struct {
+	Rows     int64    `json:"rows"`
+	Filled   int64    `json:"filled"`
+	Distinct int64    `json:"distinct"`
+	Min      any      `json:"min"`
+	Max      any      `json:"max"`
+	Sum      any      `json:"sum"`
+	Average  *float64 `json:"average"`
+}
+
+// table is a Reading in the columns of the answer.
+type table struct {
+	reading *Reading
+	columns []sqlgen.Listed // with the names that they have in the answer
+	limit   int             // of the widget, or zero
+}
+
+func (t *table) find(name string) (int, error) {
+	at := slices.IndexFunc(t.columns, func(column sqlgen.Listed) bool { return column.Name == name })
+	if at < 0 {
+		return 0, failure.New(failure.UnknownField, fmt.Sprintf("The table has no column '%s'.", name), failure.Details("field", name))
+	}
+
+	return at, nil
+}
+
+// listing says it for the database. The groups of a table stay together in any order.
+func (t *table) listing(groupBy string) (*sqlgen.Listing, error) {
+	listing := &sqlgen.Listing{Skip: (t.reading.Page - 1) * t.reading.Size, Size: t.reading.Size}
+	if sorted := t.reading.Sort; sorted != nil {
+		at, err := t.find(sorted.Column)
+		if err != nil {
+			return nil, err
+		}
+		if group, err := t.find(groupBy); err == nil && group != at {
+			listing.Sort = append(listing.Sort, sqlgen.Sort{Column: group})
+		}
+		listing.Sort = append(listing.Sort, sqlgen.Sort{Column: at, Descending: sorted.Descending})
+	}
+	for _, condition := range t.reading.Where {
+		at, err := t.find(condition.Field)
+		if err != nil {
+			return nil, err
+		}
+		listing.Where = append(listing.Where, sqlgen.Condition{Column: at, Filter: condition})
+	}
+
+	return listing, nil
+}
+
+// filters are the conditions of the reader for the model. It is not ok when one of them is
+// about what the question calculates.
+func (t *table) filters(question sqlgen.Question) (filters []model.Filter, ok bool) {
+	for _, condition := range t.reading.Where {
+		at, err := t.find(condition.Field)
+		if err != nil || at >= len(question.Dimensions) || question.Dimensions[at].Bucket != "" {
+			return nil, false
+		}
+		condition.Field = question.Dimensions[at].Field
+		filters = append(filters, condition)
+	}
+
+	return filters, true
+}
+
+func (r *Reading) plain() bool { return r.Sort == nil && len(r.Where) == 0 }
+
+// isTable tells whether the request reads the card as a table.
+func (d *drawer) isTable() bool {
+	return d.request.Table != nil && d.Spec.Display.Type == widget.Table && d.Kind != widget.Pivot
+}
+
+// prepare finds the columns of the table before it is read.
+func (d *drawer) prepare(ctx context.Context) error {
+	reading := *d.request.Table
+	reading.Size = min(reading.Size, d.rows())
+	if d.Spec.Display.Style.GroupBy != "" {
+		reading.Size = d.rows() // a page would cut the groups
+	}
+	d.table = &table{reading: &reading}
+	if d.Kind == widget.SQL {
+		d.table.limit = d.Spec.Limit
+
+		return nil
+	}
+	question, err := d.Spec.Question(d.Model)
+	if err != nil {
+		return err
+	}
+	used := map[string]bool{}
+	for i, dimension := range question.Dimensions {
+		field := d.Model.Field(dimension.Field)
+		if field == nil {
+			return nil // and asking says it
+		}
+		name, kind := dimension.Field, field.Type
+		if dimension.Bucket != "" {
+			kind = model.Date
+		}
+		if used[name] {
+			name = fmt.Sprintf("d%d", i) // as in the answer
+		}
+		used[name] = true
+		d.table.columns = append(d.table.columns, sqlgen.Listed{Name: name, Type: kind})
+	}
+	for _, name := range question.Metrics {
+		d.table.columns = append(d.table.columns, sqlgen.Listed{Name: name, Type: model.Number})
+	}
+
+	return nil
+}
+
+// describe finds the columns that a SELECT answers with. It asks for the first page, which
+// whoever is sorting has just seen, so it is seldom a question for the database.
+func (d *drawer) describe(ctx context.Context) error {
+	if d.table.columns != nil {
+		return nil
+	}
+	keep := d.keep
+	keep.For, keep.Fresh = max(keep.For, time.Minute), false
+	sql, err := d.sqlOfTable()
+	if err != nil {
+		return err
+	}
+	answer, err := services.From(ctx).Databases.Ask(ctx, d.Source, sources.Question{SQL: sql, Values: d.values, Limit: TableRows}, d.origin, keep)
+	if err != nil {
+		return err
+	}
+	d.table.columns = listed(answer.Columns)
+
+	return nil
+}
+
+// listed leaves without a type the columns that cannot be told apart by their names.
+func listed(columns []sources.Column) []sqlgen.Listed {
+	out := make([]sqlgen.Listed, len(columns))
+	seen := map[string]int{}
+	for i, column := range columns {
+		out[i] = sqlgen.Listed{Name: column.Name}
+		seen[column.Name]++
+		switch kind := model.FieldType(column.Type); kind {
+		case model.Number, model.String, model.Date, model.Datetime, model.Boolean:
+			out[i].Type = kind
+		}
+	}
+	if len(seen) < len(columns) {
+		for i := range out {
+			out[i].Type = ""
+		}
+	}
+
+	return out
+}
+
+// sqlOfTable is the SELECT with the limit of the widget, which decides what the table has.
+func (d *drawer) sqlOfTable() (string, error) {
+	if d.table.limit == 0 {
+		return d.Spec.SQL, nil
+	}
+
+	return sqltext.First(d.Spec.SQL, d.Source.Engine, d.table.limit)
+}
+
+// read asks for a page of a SELECT, or for its totals.
+func (d *drawer) read(ctx context.Context, listing *sqlgen.Listing) (*sources.Answer, error) {
+	sql, err := d.sqlOfTable()
+	if err != nil {
+		return nil, err
+	}
+	page := &sources.Page{Columns: d.table.columns, Options: sqlgen.Options{MaxRows: d.most(), Now: date.Now(ctx), Listing: listing}}
+	if chosen := tenant.Organization(ctx).Timezone; chosen != nil {
+		page.Timezone = *chosen
+	}
+
+	return services.From(ctx).Databases.Ask(ctx, d.Source, sources.Question{SQL: sql, Values: d.values, Page: page}, d.origin, d.keep)
+}
+
+// finish tells where the page is, and gives the totals of every row when it has not all.
+func (d *drawer) finish(ctx context.Context, drawing *Drawing) error {
+	shown, isTable := drawing.Block.(*block.Table)
+	if !isTable {
+		return nil
+	}
+	reading := d.table.reading
+	read := &Read{Page: reading.Page, Size: reading.Size, More: drawing.Meta.Truncated}
+	for _, column := range shown.Columns {
+		found := ReadColumn{Key: column.Key}
+		if at, err := d.table.find(column.Key); err == nil {
+			found.Type = d.table.columns[at].Type
+		}
+		read.Columns = append(read.Columns, found)
+	}
+	drawing.Meta.Table, drawing.Meta.Truncated = read, false
+	if !read.More {
+		read.Rows = new(int64((reading.Page-1)*reading.Size + drawing.Meta.RowCount))
+	}
+	if len(shown.Totals) == 0 || !read.More && reading.Page == 1 {
+		return nil // the page has all that there is to add up
+	}
+
+	var totals []sqlgen.Total
+	var keys []string
+	adds := map[string]bool{}
+	for _, column := range shown.Columns {
+		adds[column.Key] = column.Format == nil || !column.Format.NoSum
+	}
+	for _, key := range shown.Totals {
+		if at, err := d.table.find(key); err == nil && adds[key] && d.table.columns[at].Type == model.Number {
+			totals, keys = append(totals, sqlgen.Total{Column: at, Aggregation: model.Sum}), append(keys, key)
+		}
+	}
+	row, err := d.sums(ctx, totals)
+	if err != nil {
+		return err
+	}
+	read.Rows = new(whole(row[0]))
+	shown.Sums = map[string]any{}
+	for i, key := range keys {
+		shown.Sums[key] = number(row[i+1])
+	}
+
+	return nil
+}
+
+// sums gives how many rows the table has, and then each total of them.
+func (d *drawer) sums(ctx context.Context, totals []sqlgen.Total) ([]any, error) {
+	if err := d.describe(ctx); err != nil {
+		return nil, err
+	}
+	listing, err := d.table.listing("")
+	if err != nil {
+		return nil, err
+	}
+	listing.Sort, listing.Skip, listing.Size, listing.Totals = nil, 0, 1, append([]sqlgen.Total{}, totals...)
+	var answer *sources.Answer
+	if d.Kind == widget.SQL {
+		answer, err = d.read(ctx, listing)
+	} else {
+		var asked *answered
+		if asked, err = d.askModel(ctx, listing); err == nil {
+			answer = asked.Answer
+		}
+	}
+	if err != nil {
+		return nil, err
+	}
+	if len(answer.Rows) != 1 || len(answer.Rows[0]) != 1+len(totals) {
+		return nil, fmt.Errorf("boards: the totals of a table came in %d rows", len(answer.Rows))
+	}
+
+	return answer.Rows[0], nil
+}
+
+// Summarize sums up one column of a table, over all the rows that the person reads in it.
+func (c *Card) Summarize(ctx context.Context, request *Request, name string) (*Column, error) {
+	d, err := c.drawer(ctx, request)
+	if err != nil {
+		return nil, err
+	}
+	if !d.isTable() {
+		return nil, failure.New(failure.InvalidParams, "Only a table has columns to sum up.", failure.Details("reason", "table"))
+	}
+	if err := d.prepare(ctx); err != nil {
+		return nil, err
+	}
+	if err := d.describe(ctx); err != nil {
+		return nil, err
+	}
+	at, err := d.table.find(name)
+	if err != nil {
+		return nil, err
+	}
+	kind := d.table.columns[at].Type
+	totals := []sqlgen.Total{{Column: at, Aggregation: model.Count}}
+	if kind != "" {
+		totals = append(totals, sqlgen.Total{Column: at, Aggregation: model.CountDistinct})
+	}
+	if kind == model.Number || kind == model.Date || kind == model.Datetime {
+		totals = append(totals, sqlgen.Total{Column: at, Aggregation: model.Min}, sqlgen.Total{Column: at, Aggregation: model.Max})
+	}
+	if kind == model.Number {
+		totals = append(totals, sqlgen.Total{Column: at, Aggregation: model.Sum})
+	}
+	row, err := d.sums(ctx, totals)
+	if err != nil {
+		return nil, err
+	}
+
+	row = append(row, make([]any, 6-len(row))...)
+	summary := &Column{Rows: whole(row[0]), Filled: whole(row[1]), Distinct: whole(row[2])}
+	if summary.Filled == 0 {
+		return summary, nil // ClickHouse has a zero for each of the others
+	}
+	summary.Min, summary.Max = row[3], row[4]
+	if kind == model.Number {
+		summary.Min, summary.Max, summary.Sum = number(row[3]), number(row[4]), number(row[5])
+		if sum, ok := block.Number(row[5]); ok {
+			summary.Average = new(sum / float64(summary.Filled))
+		}
+	}
+
+	return summary, nil
+}
+
+// number reads the ones that a database writes as text to keep their digits.
+func number(value any) any {
+	if _, isText := value.(string); isText {
+		if n, ok := block.Number(value); ok {
+			return n
+		}
+	}
+
+	return value
+}
+
+func whole(value any) int64 {
+	n, _ := block.Number(value)
+
+	return int64(n)
+}

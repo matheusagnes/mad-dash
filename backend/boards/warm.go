@@ -87,7 +87,7 @@ func (d *Document) warm(ctx context.Context, ulid string) (bool, error) {
 		return false, ignoreRefused(err)
 	}
 	_, err = card.Draw(ctx, &Request{
-		Board: d.Board, Dashboard: d.Dashboard, Access: dashboard.Access{Studio: true}, Origin: "render", Fresh: true,
+		Board: d.Board, Dashboard: d.Dashboard, Access: dashboard.Access{Studio: true}, Origin: "render", Fresh: true, Table: FirstPage(),
 	})
 
 	return err == nil, err

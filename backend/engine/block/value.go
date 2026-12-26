@@ -27,7 +27,9 @@ func text(value any) string {
 	return ""
 }
 
-// number reads a cell as one. Numbers that lose digits come as text.
+// Number reads a cell as one. Numbers that lose digits come as text.
+func Number(value any) (float64, bool) { return number(value) }
+
 func number(value any) (float64, bool) {
 	switch value := value.(type) {
 	case int64:

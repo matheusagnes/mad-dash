@@ -12,11 +12,18 @@ func Paged(sql, engine string, from, limit int) (string, error) {
 	if from <= 0 {
 		return Limited(sql, engine, limit)
 	}
+
+	return part(sql, engine, from, max(1, limit)+1)
+}
+
+// First keeps so many rows of a statement, for another one to read.
+func First(sql, engine string, rows int) (string, error) { return part(sql, engine, 0, rows) }
+
+func part(sql, engine string, from, rows int) (string, error) {
 	c, err := clausesOf(sql, engine)
 	if err != nil {
 		return "", err
 	}
-	rows := max(1, limit) + 1
 	if engine == "sqlsrv" {
 		page := fmt.Sprintf("OFFSET %d ROWS FETCH NEXT %d ROWS ONLY", from, rows)
 		if c.order >= 0 && !c.limited && c.end == len(c.sql) {

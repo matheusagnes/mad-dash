@@ -27,14 +27,14 @@ func listings(t *testing.T, prefix string) []question {
 		listing    sqlgen.Listing
 	}{
 		{`{"dimensions":["id"],"metrics":["revenue"],"orderBy":[{"ref":"revenue","dir":"desc"}]}`, "\n6 | 50\n5 | 20", sqlgen.Listing{Skip: 1, Size: 1}},
-		{`{"dimensions":["id"],"metrics":["revenue"]}`, "\n7 | null\n4 | -7.25\n3 | 1", sqlgen.Listing{Sort: &sqlgen.Sort{Column: 1}, Size: 2}},
-		{`{"dimensions":["id"],"metrics":["revenue"]}`, "\n1 | 100\n6 | 50", sqlgen.Listing{Sort: &sqlgen.Sort{Column: 1, Descending: true}, Size: 1}},
+		{`{"dimensions":["id"],"metrics":["revenue"]}`, "\n7 | null\n4 | -7.25\n3 | 1", sqlgen.Listing{Sort: []sqlgen.Sort{{Column: 1}}, Size: 2}},
+		{`{"dimensions":["id"],"metrics":["revenue"]}`, "\n1 | 100\n6 | 50", sqlgen.Listing{Sort: []sqlgen.Sort{{Column: 1, Descending: true}}, Size: 1}},
 		// What is equal goes in the order of the rest, and no row is lost between two pages.
-		{`{"dimensions":["id"],"metrics":["orders"]}`, "\n4 | 1\n5 | 1\n6 | 1", sqlgen.Listing{Sort: &sqlgen.Sort{Column: 1}, Skip: 3, Size: 2}},
+		{`{"dimensions":["id"],"metrics":["orders"]}`, "\n4 | 1\n5 | 1\n6 | 1", sqlgen.Listing{Sort: []sqlgen.Sort{{Column: 1}}, Skip: 3, Size: 2}},
 		// The first two are the table, and the order does not bring others.
 		{`{"dimensions":["id"],"metrics":["revenue"],"orderBy":[{"ref":"revenue","dir":"desc"}],"limit":2}`, "\n6 | 50\n1 | 100",
-			sqlgen.Listing{Sort: &sqlgen.Sort{Column: 1}}},
-		{`{"dimensions":["id"],"metrics":["revenue"]}`, "\n6 | 50\n1 | 100", sqlgen.Listing{Where: where(1, ">", int64(20)), Sort: &sqlgen.Sort{Column: 1}}},
+			sqlgen.Listing{Sort: []sqlgen.Sort{{Column: 1}}}},
+		{`{"dimensions":["id"],"metrics":["revenue"]}`, "\n6 | 50\n1 | 100", sqlgen.Listing{Where: where(1, ">", int64(20)), Sort: []sqlgen.Sort{{Column: 1}}}},
 		{`{"dimensions":["status"],"metrics":["orders"]}`, "\nopen | 1", sqlgen.Listing{Where: where(0, "contains", "PE")}},
 		{`{"dimensions":["id",{"field":"day","bucket":"month"}]}`, "\n1 | 2025-01-01\n2 | 2025-02-01",
 			sqlgen.Listing{Where: where(1, "between", []any{"2025-01-01", "last-1-month"})}},
@@ -74,8 +74,8 @@ func listings(t *testing.T, prefix string) []question {
 		listing sqlgen.Listing
 	}{
 		{"\n5 | null | 20\n4 | 501 | -7.25", sqlgen.Listing{Skip: 2, Size: 1}},
-		{"\n7 |  x  | null\n4 | 501 | -7.25\n3 | open | 1", sqlgen.Listing{Sort: &sqlgen.Sort{Column: 2}, Size: 2}},
-		{"\n5 | null | 20\n6 | [a-z] | 50", sqlgen.Listing{Where: where(2, ">=", int64(20)), Sort: &sqlgen.Sort{Column: 0}}},
+		{"\n7 |  x  | null\n4 | 501 | -7.25\n3 | open | 1", sqlgen.Listing{Sort: []sqlgen.Sort{{Column: 2}}, Size: 2}},
+		{"\n5 | null | 20\n6 | [a-z] | 50", sqlgen.Listing{Where: where(2, ">=", int64(20)), Sort: []sqlgen.Sort{{Column: 0}}}},
 		{"\n2", sqlgen.Listing{Where: where(2, ">=", int64(20)), Totals: []sqlgen.Total{}}},
 	} {
 		questions = append(questions, question{name: "listing of a statement " + c.want, want: c.want, ordered: true, build: func(engine string) (*sqlgen.Query, error) {
@@ -95,7 +95,7 @@ func listings(t *testing.T, prefix string) []question {
 func TestAListingRefusesWhatCannotBeCompared(t *testing.T) {
 	columns := []sqlgen.Listed{{Name: "id", Type: model.Number}, {Name: "data"}}
 	for name, listing := range map[string]sqlgen.Listing{
-		"sort":   {Sort: &sqlgen.Sort{Column: 1}},
+		"sort":   {Sort: []sqlgen.Sort{{Column: 1}}},
 		"filter": {Where: []sqlgen.Condition{{Column: 1, Filter: model.Filter{Field: "data", Op: "=", Value: "x"}}}},
 		"value":  {Where: []sqlgen.Condition{{Column: 0, Filter: model.Filter{Field: "id", Op: "=", Value: "x' OR 1=1"}}}},
 	} {
@@ -109,7 +109,7 @@ func TestAListingRefusesWhatCannotBeCompared(t *testing.T) {
 func TestNamesAndValuesOfAListingAreNeverSQL(t *testing.T) {
 	columns := []sqlgen.Listed{{Name: `a" DESC; DROP TABLE t; --`, Type: model.String}}
 	sql, args, err := sqlgen.List("SELECT 1", nil, columns, sqlgen.PostgreSQL, sqlgen.Options{MaxRows: 10, Listing: &sqlgen.Listing{
-		Sort:  &sqlgen.Sort{},
+		Sort:  []sqlgen.Sort{{}},
 		Where: []sqlgen.Condition{{Filter: model.Filter{Field: "a", Op: "=", Value: "x' OR '1'='1"}}},
 	}})
 	if err != nil {

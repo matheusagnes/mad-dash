@@ -33,6 +33,7 @@ func Preview(r *web.Request) *web.Response {
 		input.F("kind", "required|string", kinds),
 		input.F("spec", "required|array"),
 		input.F("params", "sometimes|array"),
+		input.F("reading", "sometimes|nullable"),
 	)
 	if err != nil {
 		return web.Fail(err)
@@ -52,7 +53,7 @@ func Preview(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	request := boards.Request{Origin: "preview", Access: dashboard.Access{Studio: true}}
-	if request.Sent.Params, err = values(data, "params"); err != nil {
+	if err := sent(data, &request); err != nil {
 		return web.Fail(err)
 	}
 	began := date.Now(r)
@@ -68,22 +69,32 @@ func Preview(r *web.Request) *web.Response {
 	}{drawing.Block, drawing.Columns}, drawing.Meta)
 }
 
-// Render draws a widget by itself, or as it is on a dashboard with the values of its
-// filters.
-func Render(r *web.Request) *web.Response {
+// Asked finds the widget of a request where the member sees it: by itself, or as it is on a
+// dashboard with the values of its filters.
+func Asked(r *web.Request, origin string) (*boards.Card, *boards.Request, *permissions.Permissions, error) {
 	may, err := permissions.Of(r)
 	if err != nil {
-		return web.Fail(err)
+		return nil, nil, nil, err
 	}
 	data, err := input.Read(r)
 	if err != nil {
-		return web.Fail(err)
+		return nil, nil, nil, err
 	}
-	request := boards.Request{
-		Origin: "render", Access: dashboard.Access{Studio: true},
+	request := &boards.Request{
+		Origin: origin, Access: dashboard.Access{Studio: true},
 		Fresh: truthy(data.String("refresh")) && tenant.Role(r).Includes(models.Editor),
 	}
-	card, err := placed(r, may, &request, r.PathValue("ulid"), data.String("dash"), data.String("mode") == "draft")
+	card, err := placed(r, may, request, r.PathValue("ulid"), data.String("dash"), data.String("mode") == "draft")
+	if err != nil {
+		return nil, nil, nil, err
+	}
+
+	return card, request, may, sent(data, request)
+}
+
+// Render draws a widget.
+func Render(r *web.Request) *web.Response {
+	card, request, may, err := Asked(r, "render")
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -93,7 +104,7 @@ func Render(r *web.Request) *web.Response {
 		Permissions models.Abilities `json:"permissions"`
 	}
 
-	return Answer(r, data, card, &request, usage.Studio,
+	return answer(r, card, request, usage.Studio,
 		shown{named(card), models.Abilities{Edit: may.EditContent(place(card.Widget))}},
 		func(ulid string) (bool, error) {
 			return content.Query[models.Dashboard](r, may).WhereEq("ulid", ulid).WhereNotNull("published_version_id").Exists(r)
@@ -104,24 +115,67 @@ func named(card *boards.Card) boards.PublishedWidget {
 	return boards.PublishedWidget{ULID: card.Widget.ULID, Name: card.Name, Kind: string(card.Kind)}
 }
 
-// AnswerOutside is Answer to somebody without an account, whom a click takes nowhere.
-func AnswerOutside(r *web.Request, data input.Data, card *boards.Card, request *boards.Request, reader usage.Reader) *web.Response {
-	return Answer(r, data, card, request, reader, named(card), func(string) (bool, error) { return false, nil })
+// Summary sums up one column of a table, over all its rows.
+func Summary(r *web.Request) *web.Response {
+	card, request, _, err := Asked(r, "render")
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return Summarize(r, card, request)
 }
 
-// Answer draws a card with the values that came in the request. The function open tells
-// whether the person may open another dashboard.
-func Answer(r *web.Request, data input.Data, card *boards.Card, request *boards.Request, reader usage.Reader,
+// Summarize sums up the column that the request names.
+func Summarize(r *web.Request, card *boards.Card, request *boards.Request) *web.Response {
+	summary, err := card.Summarize(r, request, r.URL.Query().Get("column"))
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return api.OK(summary)
+}
+
+// sent reads the values of the request, and how it reads a table.
+func sent(data input.Data, request *boards.Request) (err error) {
+	if request.Sent.Params, err = values(data, "params"); err != nil {
+		return err
+	}
+	if request.Sent.Filters, err = values(data, "filters"); err != nil {
+		return err
+	}
+	if _, isRead := data.Get("reading"); !isRead {
+		return nil
+	}
+	written, err := values(data, "reading")
+	if err != nil {
+		return err
+	}
+	request.Table, err = boards.ParseReading(written)
+
+	return err
+}
+
+// AnswerOutside draws a card for somebody without an account, whom a click takes nowhere.
+func AnswerOutside(r *web.Request, card *boards.Card, request *boards.Request, reader usage.Reader) *web.Response {
+	return answer(r, card, request, reader, named(card), func(string) (bool, error) { return false, nil })
+}
+
+// Sent reads what somebody without an account sent.
+func Sent(r *web.Request, request *boards.Request) error {
+	data, err := input.Read(r)
+	if err != nil {
+		return err
+	}
+
+	return sent(data, request)
+}
+
+// answer draws a card. The function open tells whether the person may open another
+// dashboard.
+func answer(r *web.Request, card *boards.Card, request *boards.Request, reader usage.Reader,
 	shown any, open func(ulid string) (bool, error),
 ) *web.Response {
 	began := date.Now(r)
-	var err error
-	if request.Sent.Params, err = values(data, "params"); err != nil {
-		return web.Fail(err)
-	}
-	if request.Sent.Filters, err = values(data, "filters"); err != nil {
-		return web.Fail(err)
-	}
 	drawing, err := card.Draw(r, request)
 	if err != nil {
 		return web.Fail(err)

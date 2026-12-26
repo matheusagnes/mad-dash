@@ -257,6 +257,7 @@ func boards(route *routing.Router) {
 		editor.Patch("/{ulid}", widgets.Update).Name("update")
 		editor.Delete("/{ulid}", widgets.Destroy).Name("destroy")
 		route.Middleware(access.ThrottleRenders{}).Get("/{ulid}/render", widgets.Render).Name("render")
+		route.Middleware(access.ThrottleRenders{}).Get("/{ulid}/summary", widgets.Summary).Name("summary")
 	})
 	route.Prefix("/dashboards").Name("dashboards.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Role{Minimum: models.Editor})

@@ -270,6 +270,10 @@ var unrecorded = map[string]string{
 	"DELETE /api/v1/organizations/current/api-keys/{}":    since,
 	"DELETE /api/v1/organizations/members/{}/sessions":    since,
 	"DELETE /api/v1/organizations/members/{}/sessions/{}": since,
+
+	"GET /api/v1/widgets/{}/summary":                      since,
+	"GET /api/embed/v1/widgets/{}/summary":                since,
+	"GET /api/public/v1/dashboards/{}/widgets/{}/summary": since,
 }
 
 func TestPortedRoutesAnswerAsPHPDid(t *testing.T) {

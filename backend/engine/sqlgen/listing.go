@@ -13,7 +13,7 @@ const listAlias = "__md_list"
 // of them, and from where. It is about the whole answer and not only what is on the
 // screen, so it goes around the query. Its columns go by their place in the answer.
 type Listing struct {
-	Sort  *Sort
+	Sort  []Sort      // or none for the order of the query
 	Where []Condition // all must hold
 	Skip  int         // rows before the first one
 	Size  int         // or zero for as many as allowed
@@ -41,7 +41,7 @@ type Total struct {
 
 // Plain tells whether the rows are the first ones, in the order of the query.
 func (l *Listing) Plain() bool {
-	return l == nil || l.Sort == nil && len(l.Where) == 0 && l.Skip == 0 && l.Totals == nil
+	return l == nil || len(l.Sort) == 0 && len(l.Where) == 0 && l.Skip == 0 && l.Totals == nil
 }
 
 // Listed is a column of an answer that was not written here.
@@ -61,8 +61,8 @@ func List(sql string, args []any, columns []Listed, engine string, options Optio
 		return "", nil, err
 	}
 	listing := options.Listing
-	if listing.Sort == nil && len(listing.Where) == 0 && listing.Totals == nil {
-		sql, err = sqltext.Paged(sql, engine, listing.Skip, options.size())
+	if len(listing.Sort) == 0 && len(listing.Where) == 0 && listing.Totals == nil {
+		sql, err = sqltext.Paged(sql, engine, listing.Skip, options.Size())
 
 		return sql, args, err
 	}
@@ -74,7 +74,7 @@ func List(sql string, args []any, columns []Listed, engine string, options Optio
 	// The same rows in another order are the same page, so what is equal in every column
 	// that can be compared does not matter.
 	var ties []sorting
-	if listing.Sort != nil { // or the statement has its order
+	if len(listing.Sort) > 0 { // or the statement has its order
 		for _, column := range columns {
 			if column.Sortable() {
 				ties = append(ties, sorting{column: column.Name})
@@ -101,14 +101,15 @@ func (w *writer) list(query *Query, rows selection, order []sorting, first int) 
 			ties = append(ties, sorting{column: column.Key})
 		}
 	}
-	query.Limit = w.options.size()
+	query.Limit = w.options.Size()
 	out, err := w.around(w.selection(rows), columns, order, ties)
 	query.SQL, query.Args = out.sql, out.args
 
 	return err
 }
 
-func (o Options) size() int {
+// Size is how many rows a page has, without the one that tells that there are more.
+func (o Options) Size() int {
 	if most := max(1, o.MaxRows); o.Listing.Size <= 0 || o.Listing.Size > most {
 		return most
 	}
@@ -155,12 +156,15 @@ func (w *writer) around(inner fragment, columns []Listed, order, ties []sorting)
 		return w.selection(page), nil
 	}
 
-	if sort := listing.Sort; sort != nil {
+	if len(listing.Sort) > 0 {
+		order = nil
+	}
+	for _, sort := range listing.Sort {
 		column := columns[sort.Column]
 		if !column.Sortable() {
 			return fragment{}, refuse(column.Name, "Column '%s' cannot be sorted.", column.Name)
 		}
-		order = []sorting{{column.Name, sort.Descending}}
+		order = append(order, sorting{column.Name, sort.Descending})
 	}
 	order = slices.Clone(order)
 	for _, tie := range ties {
@@ -170,7 +174,7 @@ func (w *writer) around(inner fragment, columns []Listed, order, ties []sorting)
 		}
 	}
 	page.order = w.sorted(order)
-	page.limit, page.skip = w.options.size()+1, listing.Skip
+	page.limit, page.skip = w.options.Size()+1, listing.Skip
 
 	return w.selection(page), nil
 }

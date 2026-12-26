@@ -37,12 +37,14 @@ func visitors(route *routing.Router) {
 		visitor.Get("/dashboards/{dashboard}", outside.Dashboard).Name("dashboards.show")
 		visitor.Get("/dashboards/{dashboard}/assistant", outside.Ask).Name("assistant.ask")
 		visitor.Get("/widgets/{ulid}/render", outside.Render).Name("widgets.render")
+		visitor.Get("/widgets/{ulid}/summary", outside.Summary).Name("widgets.summary")
 	})
 	channel.Prefix("/api/public/v1").Name("public.").Middleware(access.PublicLink{}, access.ThrottleVisitors{}).
 		Group(func(route *routing.Router) {
 			route.Get("/dashboards/{token}", outside.Dashboard).Name("dashboards.show")
 			route.Get("/dashboards/{token}/assistant", outside.Ask).Name("assistant.ask")
 			route.Get("/dashboards/{token}/widgets/{ulid}/render", outside.Render).Name("widgets.render")
+			route.Get("/dashboards/{token}/widgets/{ulid}/summary", outside.Summary).Name("widgets.summary")
 		})
 }
 

@@ -128,6 +128,9 @@ type Request struct {
 	EmbedJTI  string // for it too
 	Fresh     bool   // not with an answer that was kept
 	Live      bool   // with the numbers of now: not from a copy of the model either
+	// Table is how somebody reads a table, or nil for as many rows as there may be. The
+	// other cards ignore it.
+	Table *Reading
 }
 
 // Drawing is a card with its numbers.
@@ -153,6 +156,7 @@ type Meta struct {
 	Warnings    []string `json:"warnings"`
 	*Joins
 	*Prepared
+	Table *Read `json:"table,omitzero"`
 }
 
 // Prepared is about a table that answered in place of the data source.
@@ -180,11 +184,42 @@ type drawer struct {
 	values   map[string]any // of the parameters of the widget
 	today    time.Time
 	emit     []widget.Emit
+	table    *table // when it is read as one
+	export   int    // how many rows a file may have, or zero
 }
 
 // Draw asks the data source and draws the answer. A preview shows few rows and is never
 // kept.
 func (c *Card) Draw(ctx context.Context, request *Request) (*Drawing, error) {
+	d, err := c.drawer(ctx, request)
+	if err != nil {
+		return nil, err
+	}
+	if d.isTable() {
+		if err := d.prepare(ctx); err != nil {
+			return nil, err
+		}
+	}
+	var drawing *Drawing
+	switch c.Kind {
+	case widget.Model:
+		drawing, err = d.model(ctx)
+	case widget.Pivot:
+		drawing, err = d.pivot(ctx)
+	default:
+		drawing, err = d.sql(ctx)
+	}
+	if err == nil && d.table != nil {
+		err = d.finish(ctx, drawing)
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	return drawing, nil
+}
+
+func (c *Card) drawer(ctx context.Context, request *Request) (*drawer, error) {
 	d := &drawer{Card: c, request: request, settings: &services.From(ctx).Settings, emit: c.Spec.Emit()}
 	var err error
 	if d.today, err = tenant.Today(ctx); err != nil {
@@ -214,14 +249,7 @@ func (c *Card) Draw(ctx context.Context, request *Request) (*Drawing, error) {
 		}
 	}
 
-	switch c.Kind {
-	case widget.Model:
-		return d.model(ctx)
-	case widget.Pivot:
-		return d.pivot(ctx)
-	}
-
-	return d.sql(ctx)
+	return d, nil
 }
 
 // reach is what the filters of a dashboard can touch in the card.
@@ -263,13 +291,38 @@ func (d *drawer) rows() int {
 	return d.settings.RenderRows
 }
 
-func (d *drawer) sql(ctx context.Context) (*Drawing, error) {
-	limit := d.rows()
-	if d.Spec.Limit > 0 {
-		limit = min(limit, d.Spec.Limit)
+// most is how many rows one question may bring.
+func (d *drawer) most() int { return max(d.rows(), d.export) }
+
+func (d *drawer) askSQL(ctx context.Context) (*sources.Answer, error) {
+	if d.table == nil {
+		limit := d.rows()
+		if d.Spec.Limit > 0 {
+			limit = min(limit, d.Spec.Limit)
+		}
+
+		return services.From(ctx).Databases.Ask(ctx, d.Source,
+			sources.Question{SQL: d.Spec.SQL, Values: d.values, Limit: limit}, d.origin, d.keep)
 	}
-	answer, err := services.From(ctx).Databases.Ask(ctx, d.Source,
-		sources.Question{SQL: d.Spec.SQL, Values: d.values, Limit: limit}, d.origin, d.keep)
+	if !d.table.reading.plain() {
+		if err := d.describe(ctx); err != nil {
+			return nil, err
+		}
+	}
+	listing, err := d.table.listing(d.Spec.Display.Style.GroupBy)
+	if err != nil {
+		return nil, err
+	}
+	answer, err := d.read(ctx, listing)
+	if err == nil && d.table.columns == nil {
+		d.table.columns = listed(answer.Columns)
+	}
+
+	return answer, err
+}
+
+func (d *drawer) sql(ctx context.Context) (*Drawing, error) {
+	answer, err := d.askSQL(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -292,12 +345,47 @@ func (d *drawer) sql(ctx context.Context) (*Drawing, error) {
 	return d.drawn(data, columns, &answered{Answer: answer}, nil)
 }
 
-func (d *drawer) model(ctx context.Context) (*Drawing, error) {
+// askModel asks a question of the model, and when there is a listing it reads the answer.
+func (d *drawer) askModel(ctx context.Context, listing *sqlgen.Listing) (*answered, error) {
 	question, err := d.Spec.Question(d.Model)
 	if err != nil {
 		return nil, err
 	}
-	answer, err := d.ask(ctx, d.rows(), d.question(question))
+	if listing != nil {
+		question = d.inOrder(question, listing)
+	}
+
+	return d.ask(ctx, d.most(), listing, d.question(question))
+}
+
+// inOrder gives the order of the reader to the question itself when it means the same,
+// because a copy of the model knows which orders of a question it can give.
+func (d *drawer) inOrder(question sqlgen.Question, listing *sqlgen.Listing) sqlgen.Question {
+	if question.Limit > 0 || len(listing.Sort) == 0 {
+		return question
+	}
+	var order []sqlgen.Order
+	for _, sort := range listing.Sort {
+		ref := d.table.columns[sort.Column].Name
+		if d.Model.Field(ref) == nil && d.Model.Metric(ref) == nil {
+			return question // a field that is there twice
+		}
+		order = append(order, sqlgen.Order{Ref: ref, Descending: sort.Descending})
+	}
+	question.OrderBy, listing.Sort = order, nil
+
+	return question
+}
+
+func (d *drawer) model(ctx context.Context) (*Drawing, error) {
+	var listing *sqlgen.Listing
+	if d.table != nil {
+		var err error
+		if listing, err = d.table.listing(d.Spec.Display.Style.GroupBy); err != nil {
+			return nil, err
+		}
+	}
+	answer, err := d.askModel(ctx, listing)
 	if err != nil {
 		return nil, err
 	}
@@ -313,7 +401,7 @@ func (d *drawer) model(ctx context.Context) (*Drawing, error) {
 		data.Columns[i] = block.Column{Name: name, Type: result.Type(column.Type), Format: column.Format}
 	}
 
-	totals, err := d.totals(ctx, question, data.Columns, answer)
+	totals, err := d.totals(ctx, data.Columns, answer)
 	if err != nil {
 		return nil, err
 	}
@@ -321,17 +409,29 @@ func (d *drawer) model(ctx context.Context) (*Drawing, error) {
 	return d.drawn(data, query.Columns, answer, totals)
 }
 
-// totals asks for the ones of a table that its rows do not add up to, when all of its rows
-// are there: they are of the rows that somebody sees.
-func (d *drawer) totals(ctx context.Context, question sqlgen.Question, columns []block.Column, answer *answered) (*block.Totals, error) {
+// totals asks for the ones of a table that its rows do not add up to. They are of the rows
+// that somebody sees, or that they can turn the pages to: when some are out of reach, or
+// cannot be told apart in the model, there are none.
+func (d *drawer) totals(ctx context.Context, columns []block.Column, answer *answered) (*block.Totals, error) {
+	question, err := d.Spec.Question(d.Model)
+	if err != nil {
+		return nil, err
+	}
 	style := &d.Spec.Display.Style
 	groups := len(question.Dimensions)
 	asked := d.Spec.Display.Type == widget.Table && slices.ContainsFunc(columns[groups:], func(c block.Column) bool {
 		return c.Format != nil && c.Format.NoSum && slices.Contains(style.Totals, c.Name)
 	})
 	chosen := func(f model.Filter) bool { return d.Model.Metric(f.Field) != nil }
-	if !asked || answer.Truncated || slices.ContainsFunc(question.Filters, chosen) {
+	if !asked || answer.Truncated && d.table == nil || slices.ContainsFunc(question.Filters, chosen) {
 		return nil, nil
+	}
+	if d.table != nil {
+		read, ok := d.table.filters(question)
+		if !ok || question.Limit > 0 && (answer.Truncated || d.table.reading.Page > 1 || len(answer.Rows) >= question.Limit) {
+			return nil, nil
+		}
+		question.Filters = slices.Concat(question.Filters, read)
 	}
 
 	totals := &block.Totals{Dimensions: groups}
@@ -365,7 +465,7 @@ func (d *drawer) more(ctx context.Context, questions []sqlgen.Question) ([][][]a
 	group.SetLimit(together)
 	for i, question := range questions {
 		group.Go(func() error {
-			answer, err := d.ask(ctx, d.settings.Pivot.Cells, d.question(question))
+			answer, err := d.ask(ctx, d.settings.Pivot.Cells, nil, d.question(question))
 			if err != nil {
 				return err
 			}
@@ -392,7 +492,7 @@ func (d *drawer) question(question sqlgen.Question) func(sqlgen.Options, map[str
 
 func (d *drawer) pivot(ctx context.Context) (*Drawing, error) {
 	var plan *pivot.Plan
-	answer, err := d.ask(ctx, d.settings.Pivot.Cells, func(options sqlgen.Options, values map[string]any) (*asked, error) {
+	answer, err := d.ask(ctx, d.settings.Pivot.Cells, nil, func(options sqlgen.Options, values map[string]any) (*asked, error) {
 		table := *d.Spec.Pivot
 		table.Filters = append(widget.Filled(table.Filters, values), d.applied.Conditions...)
 		var err error
@@ -465,8 +565,8 @@ type answered struct {
 // ask gets the answer of a model, from a table made beforehand when one has it, or else
 // from the data source. The writer gets the values of the parameters of the widget and of
 // the ones in the SQL of the model, which its filters can use.
-func (d *drawer) ask(ctx context.Context, rows int, write func(sqlgen.Options, map[string]any) (*asked, error)) (*answered, error) {
-	options := sqlgen.Options{Now: date.Now(ctx), MaxRows: rows}
+func (d *drawer) ask(ctx context.Context, rows int, listing *sqlgen.Listing, write func(sqlgen.Options, map[string]any) (*asked, error)) (*answered, error) {
+	options := sqlgen.Options{Now: date.Now(ctx), MaxRows: rows, Listing: listing}
 	var err error
 	if options.Params, err = sqlgen.ResolveParams(d.Model, d.applied.Params, d.today); err != nil {
 		return nil, err
@@ -477,7 +577,9 @@ func (d *drawer) ask(ctx context.Context, rows int, write func(sqlgen.Options, m
 	values := maps.Clone(d.values)
 	maps.Copy(values, options.Params)
 
-	if d.Dataset != nil && !d.request.Live {
+	// A copy compares texts in its own way, so it only gives pages in the order of the question.
+	pages := listing == nil || len(listing.Sort) == 0 && len(listing.Where) == 0 && listing.Totals == nil
+	if d.Dataset != nil && !d.request.Live && pages {
 		all := options
 		all.Rows = sqlgen.EveryRow
 		if asked, err := write(all, values); err == nil { // or the source says why not
