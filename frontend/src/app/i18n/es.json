@@ -5866,7 +5866,8 @@
         "model_changed": "El modelo cambió después de crear la tabla a partir de él. Conviértelo de nuevo.",
         "model_params": "El modelo tiene parámetros que llenar, y una tabla no tiene quien los llene.",
         "model_joins": "Una unión del modelo repite o quita filas, y los números cambiarían en una sola tabla. Indica en el modelo que cada fila encuentra como máximo una, o escribe la consulta a mano.",
-        "model_empty": "El modelo no lee ninguna columna."
+        "model_empty": "El modelo no lee ninguna columna.",
+        "changed": "La tabla cambió hace un momento. Mira qué tiene antes de abrirla."
       },
       "no_source": "La conexión está en la papelera, o sus filas ahora tienen reglas de acceso.",
       "too_many_rows": "Más filas de las que caben en una vez",
