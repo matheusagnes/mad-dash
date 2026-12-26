@@ -2190,7 +2190,18 @@
       "sslKey": "Client private key",
       "nameType": "Kind of name",
       "firebirdPath": "Path or alias of the database",
-      "charset": "Characters"
+      "charset": "Characters",
+      "catalog": "Catalog",
+      "region": "AWS region",
+      "workgroup": "Workgroup",
+      "results": "S3 folder for results",
+      "accessKey": "Access key ID",
+      "secretKey": "Secret access key",
+      "workspace": "Workspace address",
+      "sqlWarehouse": "SQL warehouse ID",
+      "clientId": "Client ID",
+      "token": "Token or secret",
+      "tls": "Use TLS"
     },
     "test": "Test connection",
     "testing": "Testing…",
@@ -2212,6 +2223,11 @@
       "snowflake": "Snowflake",
       "oracle": "Oracle",
       "firebird": "Firebird",
+      "redshift": "Amazon Redshift",
+      "trino": "Trino / Starburst",
+      "athena": "Amazon Athena",
+      "databricks": "Databricks",
+      "spark": "Apache Spark",
       "lake": "Lake"
     },
     "status": {
@@ -2283,7 +2299,16 @@
       "firebirdPathHint": "As the Firebird server sees the file, or its alias in databases.conf (aliases.conf in 2.5).",
       "firebirdRoleHint": "Only if the right to read comes from a role. When blank, none.",
       "charsetAuto": "Automatic",
-      "charsetHint": "Automatic asks the database. Choose Windows-1252 if letters with accents look wrong."
+      "charsetHint": "Automatic asks the database. Choose Windows-1252 if letters with accents look wrong.",
+      "trinoSchemaHint": "Where the tables are. When blank, the schema named default.",
+      "trinoOptionsHint": "Trino and Starburst are reached over HTTP, and only get a password with HTTPS. Turn it off only in a network that you trust, for a user without a password.",
+      "workgroupHint": "It limits how much data each query reads. Blank uses primary.",
+      "resultsHint": "Only needed when the workgroup has none.",
+      "athenaHint": "Athena charges for the data that each query reads. Set a limit per query in the workgroup. mad-dash only sends queries that read.",
+      "sqlWarehouseHint": "It is in the connection details of the warehouse, at the end of the HTTP path.",
+      "clientIdHint": "Only for a service principal. Blank means that the token is of a person.",
+      "databricksHint": "It needs Unity Catalog and a SQL warehouse, which starts when somebody asks. mad-dash only sends queries that read.",
+      "sparkOptionsHint": "Without TLS, the user and the password cross the network unprotected. Use it only in a network that you trust or through an SSH tunnel."
     },
     "validation": {
       "nameRequired": "Enter a name",
@@ -2308,7 +2333,13 @@
       "ssl_key_misplaced": "There is a private key in the field of a certificate. It has a field of its own, where it is never shown again.",
       "ssl_key_missing": "Give the private key of the certificate.",
       "ssl_key_password": "This key has a password. Remove it from the key and send it again.",
-      "ssl_pair": "The client certificate and this key are not a pair in PEM format."
+      "ssl_pair": "The client certificate and this key are not a pair in PEM format.",
+      "regionRequired": "Type the region",
+      "accessKeyRequired": "Type the access key ID",
+      "secretRequired": "Type the secret access key",
+      "workspaceRequired": "Type the address of the workspace",
+      "warehouseRequired": "Type the ID of the SQL warehouse",
+      "tokenRequired": "Type the token"
     },
     "testHint": "Runs DNS, TCP, handshake and a trivial query against the database.",
     "testSteps": {

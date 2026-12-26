@@ -67,7 +67,7 @@ export interface ConnectionFormValues {
   encrypt: boolean;
   /** sqlsrv only — mapped onto options.trust_server_certificate. */
   trustServerCertificate: boolean;
-  /** clickhouse only — mapped onto options.secure (https instead of http). */
+  /** clickhouse and trino — mapped onto options.secure (https instead of http). */
   secure: boolean;
   /**
    * bigquery/snowflake only — the credential FILE (service-account JSON / RSA
@@ -76,14 +76,16 @@ export interface ConnectionFormValues {
   credentials: string;
   /** bigquery only — mapped onto options.project_id. */
   projectId: string;
-  /** bigquery only — mapped onto options.location (the dataset's region). */
+  /** bigquery and athena — mapped onto options.location (the region). */
   location: string;
   /** bigquery only — options.max_bytes_billed, the per-query cost ceiling. */
   maxBytesBilled: string;
-  /** snowflake and oracle — mapped onto options.schema. */
+  /** snowflake, oracle, trino and databricks — mapped onto options.schema. */
   schema: string;
-  /** snowflake only — mapped onto options.warehouse. */
+  /** snowflake, databricks and athena (its workgroup) — mapped onto options.warehouse. */
   warehouse: string;
+  /** athena only — mapped onto options.results. */
+  results: string;
   /** snowflake and firebird — mapped onto options.role. */
   role: string;
   /** oracle only — mapped onto options.name_type. */
@@ -104,17 +106,25 @@ export const DEFAULT_PORTS: Record<Engine, number | null> = {
   snowflake: null,
   oracle: 1521,
   firebird: 3050,
+  redshift: 5439,
+  trino: 8080,
+  athena: null,
+  databricks: null,
+  spark: 10000,
 };
 
-/** ClickHouse's https listener — the default port follows the `secure` switch. */
-export const CLICKHOUSE_SECURE_PORT = 8443;
+/** The engines with a `secure` switch, and the default port that it leads to. */
+export const HTTPS_PORTS: Partial<Record<Engine, number>> = {
+  clickhouse: 8443,
+  trino: 8443,
+  spark: 10000,
+};
 
 export const DEFAULT_SSH_PORT = 22;
 
-/** The engine's default port, given the `secure` switch clickhouse alone uses. */
+/** The engine's default port, given the `secure` switch. */
 export function defaultPortNumberFor(engine: Engine, secure = false): number | null {
-  if (engine === 'clickhouse' && secure) return CLICKHOUSE_SECURE_PORT;
-  return DEFAULT_PORTS[engine];
+  return (secure && HTTPS_PORTS[engine]) || DEFAULT_PORTS[engine];
 }
 
 /** Default port as input text ('' for sqlite, which has no port). */
@@ -125,10 +135,36 @@ export function defaultPortFor(engine: Engine, secure = false): string {
 
 /** True when the value is one of the engine default ports (i.e. not a user customization). */
 export function isDefaultPort(value: string): boolean {
-  return [...Object.values(DEFAULT_PORTS), CLICKHOUSE_SECURE_PORT].some(
+  return [...Object.values(DEFAULT_PORTS), ...Object.values(HTTPS_PORTS)].some(
     (port) => port !== null && String(port) === value,
   );
 }
+
+/** What the services that enter with a key or a token cannot do without. */
+const CLOUD_REQUIRED: Partial<
+  Record<
+    Engine,
+    Partial<Record<'host' | 'location' | 'warehouse' | 'username' | 'password', CloudMessage>>
+  >
+> = {
+  athena: {
+    location: 'validation.regionRequired',
+    username: 'validation.accessKeyRequired',
+    password: 'validation.secretRequired',
+  },
+  databricks: {
+    host: 'validation.workspaceRequired',
+    warehouse: 'validation.warehouseRequired',
+    password: 'validation.tokenRequired',
+  },
+};
+type CloudMessage =
+  | 'validation.regionRequired'
+  | 'validation.accessKeyRequired'
+  | 'validation.secretRequired'
+  | 'validation.workspaceRequired'
+  | 'validation.warehouseRequired'
+  | 'validation.tokenRequired';
 
 function isValidPort(value: string): boolean {
   if (value === '') return true;
@@ -144,7 +180,11 @@ function isValidPort(value: string): boolean {
  * on edit, a blank credential means "keep the stored one", so it is only
  * REQUIRED when nothing is stored yet.
  */
-export function connectionFormSchema(t: TFunction<'connections'>, hasStoredCredentials = false) {
+export function connectionFormSchema(
+  t: TFunction<'connections'>,
+  hasStoredCredentials = false,
+  hasStoredPassword = false,
+) {
   const port = z.string().refine(isValidPort, t('validation.portInvalid'));
 
   return z
@@ -177,6 +217,7 @@ export function connectionFormSchema(t: TFunction<'connections'>, hasStoredCrede
       maxBytesBilled: z.string(),
       schema: z.string(),
       warehouse: z.string(),
+      results: z.string(),
       role: z.string(),
       nameType: z.enum(['service', 'sid']),
       charset: z.enum(['auto', ...FIREBIRD_CHARSETS]),
@@ -232,6 +273,17 @@ export function connectionFormSchema(t: TFunction<'connections'>, hasStoredCrede
             path: ['credentials'],
             message: t('validation.privateKeyRequired'),
           });
+        }
+        return;
+      }
+
+      const required = CLOUD_REQUIRED[values.engine];
+      if (required) {
+        for (const [field, message] of Object.entries(required)) {
+          const name = field as keyof typeof required;
+          if (values[name].trim() === '' && !(name === 'password' && hasStoredPassword)) {
+            ctx.addIssue({ code: 'custom', path: [name], message: t(message) });
+          }
         }
         return;
       }
@@ -310,6 +362,7 @@ export function emptyConnectionValues(): ConnectionFormValues {
     maxBytesBilled: '',
     schema: '',
     warehouse: '',
+    results: '',
     role: '',
     nameType: 'service',
     charset: 'auto',
@@ -352,6 +405,7 @@ export function valuesFromDatasource(dataSource: DataSource): ConnectionFormValu
         : String(dataSource.options.max_bytes_billed),
     schema: dataSource.options?.schema ?? '',
     warehouse: dataSource.options?.warehouse ?? '',
+    results: dataSource.options?.results ?? '',
     role: dataSource.options?.role ?? '',
     nameType: dataSource.options?.name_type ?? 'service',
     charset: dataSource.options?.charset ?? 'auto',
@@ -366,11 +420,12 @@ export function valuesFromDatasource(dataSource: DataSource): ConnectionFormValu
 export function toDatasourcePayload(values: ConnectionFormValues): DataSourcePayload {
   const sqlite = values.engine === 'sqlite';
   const warehouse = isWarehouseEngine(values.engine);
-  // No host to tunnel to on a cloud warehouse: both are public HTTPS APIs.
+  // No host to tunnel to on a cloud warehouse: they are public HTTPS APIs.
   const ssh = !sqlite && !warehouse && values.identity === '' && values.mode === 'ssh';
   // BigQuery is ONE global endpoint keyed by project; Snowflake keeps the
   // account identifier in `host` but has no configurable port.
   const hostless = sqlite || values.engine === 'bigquery';
+  const noHost = hostless || values.engine === 'athena'; // its region says where it is
 
   const payload: DataSourcePayload = {
     name: values.name.trim(),
@@ -378,7 +433,7 @@ export function toDatasourcePayload(values: ConnectionFormValues): DataSourcePay
     mode: ssh ? 'ssh' : 'direct',
     database: values.database.trim(),
     readOnly: values.readOnly,
-    host: hostless ? null : values.host.trim() || null,
+    host: noHost ? null : values.host.trim() || null,
     port:
       sqlite || warehouse
         ? null
@@ -427,8 +482,18 @@ export function toDatasourcePayload(values: ConnectionFormValues): DataSourcePay
       encrypt: values.encrypt,
       trust_server_certificate: values.trustServerCertificate,
     };
-  } else if (values.engine === 'clickhouse') {
+  } else if (values.engine === 'clickhouse' || values.engine === 'spark') {
     payload.options = { secure: values.secure };
+  } else if (values.engine === 'trino') {
+    payload.options = { secure: values.secure, schema: values.schema.trim() };
+  } else if (values.engine === 'athena') {
+    payload.options = {
+      location: values.location.trim(),
+      warehouse: values.warehouse.trim(),
+      results: values.results.trim(),
+    };
+  } else if (values.engine === 'databricks') {
+    payload.options = { warehouse: values.warehouse.trim(), schema: values.schema.trim() };
   } else if (values.engine === 'bigquery') {
     payload.options = {
       project_id: values.projectId.trim(),

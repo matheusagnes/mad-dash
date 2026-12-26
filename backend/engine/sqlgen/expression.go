@@ -158,6 +158,16 @@ func (w *writer) expression(node expr.Node, names names) (fragment, error) {
 		return parts
 	}
 
+	// beside writes a value that is compared with another one.
+	beside := func(node, other expr.Node) fragment {
+		out := value(node)
+		if _, ok := node.(*expr.Text); ok && w.model.isDated(other) {
+			out = w.dated(out)
+		}
+
+		return out
+	}
+
 	// branch is one of the results a case or a coalesce chooses from.
 	branch := func(result fragment, number bool) fragment {
 		if number {
@@ -210,7 +220,7 @@ func (w *writer) expression(node expr.Node, names names) (fragment, error) {
 
 			break
 		}
-		left, right := value(node.Left), value(node.Right)
+		left, right := beside(node.Left, node.Right), beside(node.Right, node.Left)
 		switch {
 		case node.Op == "/":
 			out = format(names.divide, left, right)
@@ -222,8 +232,12 @@ func (w *writer) expression(node expr.Node, names names) (fragment, error) {
 	case *expr.IsNull:
 		out = format("({0} is {1}null)", value(node.Operand), negation(node.Negated))
 	case *expr.In:
+		items := make([]fragment, len(node.Items))
 		operand := write(node.Operand)
-		out = format("({0} {1}in ({2}))", operand, negation(node.Negated), joinAll(list(node.Items), ", "))
+		for i, item := range node.Items {
+			items[i] = beside(item, node.Operand)
+		}
+		out = format("({0} {1}in ({2}))", operand, negation(node.Negated), joinAll(items, ", "))
 	case *expr.Like:
 		out = format("({0} {1}{2} {3})", write(node.Operand), negation(node.Negated), raw(w.like), write(node.Pattern))
 	case *expr.Case:
@@ -364,6 +378,13 @@ func (m *Model) isDay(node expr.Node) bool {
 	}
 
 	return false
+}
+
+// isDated tells whether an expression gives a date, with or without a time.
+func (m *Model) isDated(node expr.Node) bool {
+	field, ok := node.(*expr.Field)
+
+	return m.isDay(node) || ok && m.fields[field.Name] != nil && m.fields[field.Name].Type == model.Datetime
 }
 
 // cut is the text before the first place where another is, or after it. Without that place all

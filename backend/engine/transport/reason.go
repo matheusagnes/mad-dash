@@ -111,6 +111,29 @@ var codes = map[string]map[Reason][]string{
 		UnknownColumn: {"42703"}, SyntaxError: {"42601"}, PermissionDenied: {"42501", "25006"},
 		AuthFailed: {"28P01", "28000"}, UnknownDatabase: {"3D000"},
 	},
+	Trino: {
+		UnknownColumn: {"COLUMN_NOT_FOUND"}, SyntaxError: {"SYNTAX_ERROR"}, PermissionDenied: {"PERMISSION_DENIED"},
+		UnknownDatabase: {"CATALOG_NOT_FOUND", "MISSING_CATALOG_NAME"},
+		AuthFailed:      {"401", "403"},
+	},
+	// The names of Trino, and the ones of what Amazon refuses before asking it.
+	Athena: {
+		UnknownColumn: {"COLUMN_NOT_FOUND"}, SyntaxError: {"SYNTAX_ERROR"}, PermissionDenied: {"PERMISSION_DENIED", "AccessDeniedException"},
+		UnknownDatabase: {"SCHEMA_NOT_FOUND"}, CostLimit: {"BYTES_SCANNED_LIMIT"},
+		AuthFailed: {
+			"UnrecognizedClientException", "InvalidSignatureException", "InvalidClientTokenId", "ExpiredTokenException", "IncompleteSignatureException",
+		},
+	},
+	Databricks: {
+		UnknownColumn: {"UNRESOLVED_COLUMN"}, SyntaxError: {"PARSE_SYNTAX_ERROR"},
+		PermissionDenied: {"INSUFFICIENT_PERMISSIONS", "PERMISSION_DENIED"},
+		UnknownDatabase:  {"NO_SUCH_CATALOG_EXCEPTION", "CATALOG_NOT_FOUND", "SCHEMA_NOT_FOUND"},
+		AuthFailed:       {"401", "invalid_client", "UNAUTHENTICATED"},
+	},
+	Spark: {
+		UnknownColumn: {"UNRESOLVED_COLUMN"}, SyntaxError: {"PARSE_SYNTAX_ERROR"}, PermissionDenied: {"INSUFFICIENT_PERMISSIONS"},
+		UnknownDatabase: {"SCHEMA_NOT_FOUND"}, AuthFailed: {"401"},
+	},
 	MySQL: {
 		UnknownColumn: {"1054"}, SyntaxError: {"1064"}, AuthFailed: {"1045", "1698"}, UnknownDatabase: {"1049"},
 		PermissionDenied: {"1044", "1142", "1143", "1227", "1290", "1370", "1792"},

@@ -78,7 +78,7 @@ func (q *Query) Spelled(engine string) (string, []model.Param, error) {
 		case int64, int, float64:
 			return spelledNumber(value)
 		case bool:
-			if engine == SQLServer {
+			if engine == SQLServer || engine == Oracle {
 				return map[bool]string{true: "1", false: "0"}[value]
 			}
 

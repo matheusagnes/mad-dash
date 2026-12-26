@@ -213,6 +213,11 @@ func ask(t *testing.T, d dbtest.Database, prefix string, questions []question) [
 				if q.close {
 					tolerance = 1e-6
 				}
+				if len(result.Columns) != len(query.Columns) {
+					t.Errorf("%s has %d columns, want %d\n%s", q.name, len(result.Columns), len(query.Columns), query.SQL)
+
+					continue
+				}
 				answers[i] = answer(query.Columns, result.Rows, q.ordered)
 				if q.want != "" && !same(answers[i], q.want, tolerance) {
 					t.Errorf("%s\ngot  %s\nwant %s\n%s\n%v", q.name, answers[i], q.want, query.SQL, query.Args)

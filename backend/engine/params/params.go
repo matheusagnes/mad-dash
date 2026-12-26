@@ -106,12 +106,14 @@ func without(names, others []string) []any {
 func Native(sql, engine string, arguments int) (string, error) {
 	marker := func(int) string { return "?" }
 	switch engine {
-	case "pgsql":
+	case "pgsql", "redshift":
 		marker = func(n int) string { return "$" + strconv.Itoa(n) }
 	case "sqlsrv":
 		marker = func(n int) string { return "@p" + strconv.Itoa(n) }
 	case "oracle":
 		marker = func(n int) string { return ":" + strconv.Itoa(n) }
+	case "databricks", "spark":
+		marker = func(n int) string { return ":md_p" + strconv.Itoa(n) }
 	case "clickhouse":
 		return "", errors.New("params: the markers of ClickHouse have a type")
 	}
@@ -279,7 +281,7 @@ func rewrite(sql, engine string, name func(string) string, mark func() string) (
 							failure.Details("reason", "ambiguous_parameter"))
 					}
 				}
-			case sql[i] == '?' && mark != nil && engine == "pgsql" && strings.HasPrefix(sql[i:end], "??"):
+			case sql[i] == '?' && mark != nil && (engine == "pgsql" || engine == "redshift") && strings.HasPrefix(sql[i:end], "??"):
 				out.WriteByte('?')
 				i += 2
 				continue
