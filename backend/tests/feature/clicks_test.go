@@ -500,7 +500,7 @@ func TestAClickDoesNotOpenWhatARuleHides(t *testing.T) {
 	lacks(t, page, "secret")
 	records := into(viewer, card, going(map[string]any{"at": january, "records": "revenue"})).AssertOK().Body
 	contains(t, records, "SP")
-	for _, hidden := range []string{"secret", "a1", "b2"} {
+	for _, hidden := range []string{"secret", `"a1"`, `"b2"`} { // an ULID may have the letters
 		lacks(t, records, hidden)
 	}
 	if got := readOpened(t, into(viewer, card, going(map[string]any{"at": february, "records": "revenue"}))).Data.Block.Rows; len(got) != 0 {

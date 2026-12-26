@@ -165,7 +165,7 @@ func TestThePeopleOfACustomerSeeTheCardAndNotTheLake(t *testing.T) {
 		s.owner.PatchJSON(one, map[string]any{"collectionUlid": kilo.collection, "confirmAccess": true}).AssertOK()
 	}
 	pia.Get(board).AssertOK()
-	refused(t, pia.Get(rendered(s.kilo, board)), http.StatusNotFound, "resource.not_found")
+	refused(t, pia.Get(rendered(s.kilo, board)), http.StatusForbidden, "auth.forbidden")
 
 	// Nothing to confirm: a table of the lake opens with the connection that it came from.
 	groups := []string{s.group(kilo, "people").ULID, s.group(kilo, "team").ULID, s.group(s.zulu, "people").ULID}
