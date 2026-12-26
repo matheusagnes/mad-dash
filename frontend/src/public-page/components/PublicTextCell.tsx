@@ -42,12 +42,7 @@ export function PublicTextCell({ item }: { item: PublicTextItem }) {
 
   if (item.variant === 'image' && item.picture) {
     return (
-      <PictureCard
-        picture={item.picture}
-        text={fill(item.text)}
-        load={loadPicture}
-        url={url}
-      >
+      <PictureCard picture={item.picture} text={fill(item.text)} load={loadPicture} url={url}>
         {spots.length > 0 && <Spots spots={spots} answers={answers} />}
       </PictureCard>
     );

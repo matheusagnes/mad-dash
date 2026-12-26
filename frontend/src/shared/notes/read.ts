@@ -120,7 +120,12 @@ export function readMarkdown(source: string, fill: Fill = (text) => text): Parag
         rows.push(rules.map((_, i) => read(cells[i] ?? '')));
       }
       at -= 1;
-      paragraphs.push({ kind: 'table', align: rules.map(alignOf), head: cellsOf(line).map((cell) => read(cell)), rows });
+      paragraphs.push({
+        kind: 'table',
+        align: rules.map(alignOf),
+        head: cellsOf(line).map((cell) => read(cell)),
+        rows,
+      });
       isListOpen = false;
       continue;
     }

@@ -37,8 +37,18 @@ export type ChangesState = 'ready' | 'pending' | 'unavailable';
 export type DashboardChange =
   | { type: 'widget_added'; widget: string }
   | { type: 'widget_removed'; widget: string }
-  | { type: 'widget_moved'; widget: string; from: { x: number; y: number }; to: { x: number; y: number } }
-  | { type: 'widget_resized'; widget: string; from: { w: number; h: number }; to: { w: number; h: number } }
+  | {
+      type: 'widget_moved';
+      widget: string;
+      from: { x: number; y: number };
+      to: { x: number; y: number };
+    }
+  | {
+      type: 'widget_resized';
+      widget: string;
+      from: { w: number; h: number };
+      to: { w: number; h: number };
+    }
   | { type: 'widget_changed'; widget: string }
   | { type: 'text_added'; id: string; title: string }
   | { type: 'text_removed'; id: string; title: string }
@@ -139,9 +149,7 @@ export function diffDashboard(published: DashboardDoc, draft: DashboardDoc): Das
   }
 
   // ---- text cards ----
-  const textBefore = new Map(
-    publishedDoc.items.filter(isTextItem).map((item) => [item.id, item]),
-  );
+  const textBefore = new Map(publishedDoc.items.filter(isTextItem).map((item) => [item.id, item]));
   const textAfter = new Map(draftDoc.items.filter(isTextItem).map((item) => [item.id, item]));
 
   for (const [id, item] of textAfter) {

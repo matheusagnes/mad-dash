@@ -171,7 +171,8 @@ export function combine(first: Named, others: Named[]): { block: Block; left: st
     const items: Kpi[] = [];
     for (const one of [first, ...others]) {
       const figures = one.block.type === 'kpis' ? one.block.items : [figureOf(one)];
-      if (figures[0]) items.push(...(figures as Kpi[]).map((item) => without(item, 'k') as unknown as Kpi));
+      if (figures[0])
+        items.push(...(figures as Kpi[]).map((item) => without(item, 'k') as unknown as Kpi));
       else left.push(one.name);
     }
     const base = first.block.type === 'kpis' ? first.block : undefined;

@@ -277,12 +277,7 @@ export function TextCell({
             aria-label={t('text.previewLabel')}
           >
             <div className="space-y-2 break-words text-sm">
-              <Markdown
-                text={value}
-                fill={fill}
-                classes={markdownClasses}
-                load={loadPicture}
-              />
+              <Markdown text={value} fill={fill} classes={markdownClasses} load={loadPicture} />
             </div>
           </div>
         </div>

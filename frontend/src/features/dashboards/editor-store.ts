@@ -290,7 +290,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
         draftManualFilters: false,
         draftWidth: undefined,
         draftFilterBar: undefined,
-    draftScenarios: undefined,
+        draftScenarios: undefined,
         draftWords: {},
         insertAfter: undefined,
         activeTabId: null,
@@ -413,7 +413,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
         set({
           draftManualFilters: filters.manualFilters === true,
           draftFilterBar: filters.filterBar,
-        draftScenarios: filters.scenarios,
+          draftScenarios: filters.scenarios,
           draftWords: { ...get().draftWords, ...(filters.figures && { figures: filters.figures }) },
         });
       }
@@ -508,7 +508,8 @@ export const useEditorStore = create<EditorState>((set, get) => {
         // dropping them here too keeps the draft byte-identical to what a
         // reload returns, so the dirty check does not flap.
         if (merged.variant !== 'callout') delete merged.tone;
-        if (!['callout', 'link', 'page', 'sheet', 'live'].includes(merged.variant)) delete merged.title;
+        if (!['callout', 'link', 'page', 'sheet', 'live'].includes(merged.variant))
+          delete merged.title;
         if (merged.dashboard === undefined) delete merged.dashboard;
         if (merged.url === undefined) delete merged.url;
         if (merged.picture === undefined) delete merged.picture;
@@ -635,16 +636,18 @@ export const useEditorStore = create<EditorState>((set, get) => {
       const created = { ...draftTabs[index]!, id: newItemId('tab'), title };
       const items = itemsForTab(doc(), tabId).flatMap((item): AnyLayoutItem[] => {
         const copied = <S extends { widget: string }>(sources: S[] | undefined) =>
-          sources?.flatMap((one) => (copies[one.widget] ? { ...one, widget: copies[one.widget]! } : []));
+          sources?.flatMap((one) =>
+            copies[one.widget] ? { ...one, widget: copies[one.widget]! } : [],
+          );
         if (!isWidgetItem(item)) {
           const spots = copied(item.spots);
-          return [
-            { ...item, ...(spots && { spots }), id: newItemId('txt'), tabId: created.id },
-          ];
+          return [{ ...item, ...(spots && { spots }), id: newItemId('txt'), tabId: created.id }];
         }
         const widget = copies[item.widget];
         const others = copied(item.with);
-        return widget ? [{ ...item, widget, ...(others && { with: others }), tabId: created.id }] : [];
+        return widget
+          ? [{ ...item, widget, ...(others && { with: others }), tabId: created.id }]
+          : [];
       });
       set({ activeTabId: created.id });
       commitLayout([...draftLayout, ...items], draftTabs.toSpliced(index + 1, 0, created));

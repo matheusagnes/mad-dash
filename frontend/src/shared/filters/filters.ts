@@ -79,7 +79,9 @@ export function scenarioIn(
   values: FilterValues,
 ): Scenario | undefined {
   const now = new Map(defs.map((def) => [def.key, valueIn(values, def)]));
-  return scenarios.find((one) => Object.entries(one.values).every(([key, v]) => now.get(key) === v));
+  return scenarios.find((one) =>
+    Object.entries(one.values).every(([key, v]) => now.get(key) === v),
+  );
 }
 
 export const isSourced = (def: FilterLike): boolean =>

@@ -258,8 +258,7 @@ export const useEmbedStore = create<EmbedState>((set, get) => {
       );
       // Any card may show what was written.
       writer = api.writer(() => {
-        for (const { widget } of widgetItems(get().dashboard?.layout))
-          void get().renderCell(widget);
+        for (const { widget } of sourcesOf(get().dashboard?.layout)) void get().renderCell(widget);
       });
       if (msg.theme) get().applyTheme(msg.theme);
     },

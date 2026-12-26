@@ -842,7 +842,9 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
             badge: badge(it.badge),
             values: Array.isArray(it.values)
               ? it.values.map((v) =>
-                  typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean' ? v : null,
+                  typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean'
+                    ? v
+                    : null,
                 )
               : undefined,
           };

@@ -69,8 +69,7 @@ export function Callback<Made>({
 }
 
 const next = (made: Connection) =>
-  takeBack() ??
-  (made.accounts > 0 ? '/connectors' : `/connectors/new?connection=${made.ulid}`);
+  takeBack() ?? (made.accounts > 0 ? '/connectors' : `/connectors/new?connection=${made.ulid}`);
 
 export function CallbackPage() {
   const { t } = useTranslation('connectors');

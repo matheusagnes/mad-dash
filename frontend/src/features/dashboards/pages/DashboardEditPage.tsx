@@ -79,10 +79,8 @@ import { DraftSaveStatus } from '../components/DraftSaveStatus';
 import { itemsForTab, normalizeDoc, sourcesOf } from '../lib/layout';
 import { useDashboard, useUpdateDashboard } from '../queries';
 
-const isNote = (
-  link: TextItem | string | null,
-  variant: TextItem['variant'],
-): link is TextItem => typeof link === 'object' && link?.variant === variant;
+const isNote = (link: TextItem | string | null, variant: TextItem['variant']): link is TextItem =>
+  typeof link === 'object' && link?.variant === variant;
 
 export function DashboardEditPage() {
   const { ulid = '' } = useParams();

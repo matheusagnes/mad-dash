@@ -169,11 +169,7 @@ export function EmbedWidgetCell({ item }: { item: EmbedLayoutItem }) {
         {cell?.status === 'error' && (
           <div className="ecell-error">
             <p>{t(cardFailure(cell.error) ?? 'widget.error')}</p>
-            <button
-              type="button"
-              className="embed-btn"
-              onClick={refresh}
-            >
+            <button type="button" className="embed-btn" onClick={refresh}>
               {t('retry')}
             </button>
           </div>
