@@ -312,7 +312,12 @@ var newFields = map[string][]string{
 	// The page tells which days "last-30-days" are.
 	"api/embed/v1/dashboards/{dashboard}": {"timezone"},
 	"api/public/v1/dashboards/{token}":    {"timezone"},
+
+	"api/v1/dashboards/{dashboard}/subscriptions":                ofSubscriptions,
+	"api/v1/dashboards/{dashboard}/subscriptions/{subscription}": ofSubscriptions,
 }
+
+var ofSubscriptions = []string{"filters", "charts", "onlyWithRows", "subject", "replyTo"}
 
 // goneFields are the ones in data that PHP answered and Go does not, by the route.
 var goneFields = map[string][]string{
@@ -330,14 +335,24 @@ func without(t *testing.T, fields []string, text string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	data, _ := answer.(*ordered.Map).Get("data")
-	known := &ordered.Map{}
-	for name, value := range data.(*ordered.Map).All() {
-		if !slices.Contains(fields, name) {
-			known.Set(name, value)
+	known := func(all any) *ordered.Map {
+		left := &ordered.Map{}
+		for name, value := range all.(*ordered.Map).All() {
+			if !slices.Contains(fields, name) {
+				left.Set(name, value)
+			}
 		}
+
+		return left
 	}
-	answer.(*ordered.Map).Set("data", known)
+	switch data, _ := answer.(*ordered.Map).Get("data"); data := data.(type) {
+	case []any:
+		for i := range data {
+			data[i] = known(data[i])
+		}
+	default:
+		answer.(*ordered.Map).Set("data", known(data))
+	}
 	left, err := plain(answer)
 	if err != nil {
 		t.Fatal(err)

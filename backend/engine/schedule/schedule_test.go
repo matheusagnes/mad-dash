@@ -148,7 +148,7 @@ func TestDue(t *testing.T) {
 func TestCheck(t *testing.T) {
 	sunday, eighth, none := time.Sunday, time.Weekday(8), 0
 	for field, wrong := range map[string][]Schedule{
-		"kind":     {{Timezone: "UTC"}, {Kind: "hourly", Timezone: "UTC"}},
+		"kind":     {{Timezone: "UTC"}, {Kind: "yearly", Timezone: "UTC"}},
 		"hour":     {daily(24, "UTC"), daily(-1, "UTC")},
 		"weekday":  {{Kind: Weekly, Timezone: "UTC"}, {Kind: Weekly, Weekday: &eighth, Timezone: "UTC"}},
 		"monthday": {{Kind: Monthly, Timezone: "UTC"}, {Kind: Monthly, Monthday: &none, Timezone: "UTC"}, monthly(1, 32, "UTC")},

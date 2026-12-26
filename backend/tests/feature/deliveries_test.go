@@ -413,7 +413,7 @@ func TestADigestIsWhatWasPublishedInTheLanguageOfTheOrganization(t *testing.T) {
 	if strings.Contains(email.HTML, "Draft") || len(email.Attachments) != 2 {
 		t.Errorf("%d files\n%s", len(email.Attachments), email.HTML)
 	}
-	w.shows(url, `"status":"accepted"`, `"renderedWidgets":1,"unavailableWidgets":0,"omittedWidgets":0,"attachmentWarnings":0,"version":1`)
+	w.shows(url, `"status":"accepted"`, `"renderedWidgets":1,"unavailableWidgets":0,"omittedWidgets":0,"attachmentWarnings":0,"pdfFailed":false,"version":1`)
 }
 
 func TestADigestSaysWhatIsMissing(t *testing.T) {

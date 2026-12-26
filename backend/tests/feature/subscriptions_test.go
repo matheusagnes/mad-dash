@@ -67,7 +67,7 @@ func TestNothingLeavesWithoutRows(t *testing.T) {
 	w.client.Travel(30 * time.Minute)
 	w.run()
 	w.expect(0, 0)
-	w.shows(url, `"status":"skipped","reason":"empty"`, `"lastSentAt":"2027-01-13T11:00:00+00:00"`)
+	w.shows(url, `"status":"skipped"`, `"reason":"empty"`, `"lastSentAt":"2027-01-13T11:00:00+00:00"`)
 	w.shows(alert, `"status":"quiet"`, `"lastValue":0`)
 
 	w.exec("INSERT INTO orders (region, total) VALUES ('south', 0)")
@@ -133,7 +133,7 @@ func TestEachBranchGetsItsOwnRows(t *testing.T) {
 	if len(left) != 4 || len(stopped) != 3 || !stopped[0].HasTo("eva@example.com") || w.hook.count() != 1 {
 		t.Errorf("%d emails, %d warnings, %d messages", len(left), len(stopped), w.hook.count())
 	}
-	w.shows(url, `"status":"failed","reason":"filters"`)
+	w.shows(url, `"status":"failed"`, `"reason":"filters"`)
 }
 
 func TestAPeriodMovesWithTheDay(t *testing.T) {
@@ -186,7 +186,7 @@ func (w *told) slack() string {
 
 func TestADigestWithItsChartsAndTheDashboardInPages(t *testing.T) {
 	settings, seen := printer(t)
-	settings["MD_SQLITE_ROOT"], settings["APP_URL"] = t.TempDir(), "https://api.example.com"
+	settings["MD_SQLITE_ROOT"], settings["APP_URL"] = filepath.Dir(t.TempDir()), "https://api.example.com"
 	w := tell(t, settings)
 	w.toPrint()
 	url := w.subscription(map[string]any{
@@ -251,7 +251,7 @@ func TestADigestLeavesWithoutThePagesThatFailed(t *testing.T) {
 	w.client.Travel(30 * time.Minute)
 	w.run()
 	w.expect(1, 0)
-	w.shows(url, `"status":"partial","reason":"content"`, `"pdfFailed":true`, `"accepted":1`)
+	w.shows(url, `"status":"partial"`, `"reason":"content"`, `"pdfFailed":true`, `"accepted":1`)
 	email := w.sent.Emails()[0]
 	contains(t, email.HTML, "The PDF could not be made this time.")
 	contains(t, email.HTML, ">north<") // the table, in the place of its chart

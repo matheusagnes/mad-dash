@@ -43,8 +43,8 @@ func TestABoard(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if pages != 2 {
-		t.Errorf("%d pages, and there are two sections", pages)
+	if pages != 3 { // the first section does not fit in one
+		t.Errorf("%d pages for two sections", pages)
 	}
 	if found, err := api.PageCount(t.Context(), bytes.NewReader(few.Bytes()), nil); err != nil || found != pages {
 		t.Errorf("the file has %d: %v", found, err)

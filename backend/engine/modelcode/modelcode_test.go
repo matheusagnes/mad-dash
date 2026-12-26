@@ -264,7 +264,7 @@ func TestRefusals(t *testing.T) {
 		schedule("{mode: table, schedule: x}"):                                        `a.yaml.materialization.schedule must be a mapping.`,
 		schedule("{mode: table, last_run_at: x}"):                                     `a.yaml.materialization has unknown keys: last_run_at.`,
 		schedule("{mode: table, schedule: {kind: daily, hours: 5}}"):                  `a.yaml.materialization.schedule has unknown keys: hours. Did you mean "hour"?`,
-		schedule("{mode: table, schedule: {kind: hourly, hour: 5}}"):                  `The schedule kind must be one of: hourly, daily, weekly, monthly. {"field":"schedule.kind"}`,
+		schedule("{mode: table, schedule: {kind: hourly, hour: 5}}"):                  `The schedule kind must be one of: daily, weekly, monthly. {"field":"schedule.kind"}`,
 		schedule("{mode: table, schedule: {kind: daily, hour: 24}}"):                  `The schedule hour must be between 0 and 23. {"field":"schedule.hour"}`,
 		schedule("{mode: table, schedule: {kind: weekly, hour: 1, weekday: 9}}"):      `A weekly schedule needs a weekday, from 0 for Sunday to 6 for Saturday.`,
 		schedule("{mode: table, schedule: {kind: monthly, hour: 1, monthday: 32}}"):   `A monthly schedule needs a day of the month, from 1 to 31.`,

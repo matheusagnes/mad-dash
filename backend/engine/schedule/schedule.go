@@ -3,6 +3,7 @@ package schedule
 
 import (
 	"fmt"
+	"slices"
 	"time"
 
 	"app/engine/ordered"
@@ -62,6 +63,10 @@ func Parse(value any) (Schedule, error) {
 
 	kind, _ := object.Get("kind")
 	written, _ := kind.(string)
+	// What is written like this reads whole tables again, which is too much for every hour.
+	if !slices.Contains([]Kind{Daily, Weekly, Monthly}, Kind(written)) {
+		return Schedule{}, &Invalid{"kind", "The schedule kind must be one of: daily, weekly, monthly."}
+	}
 	s := Schedule{Kind: Kind(written), Hour: -1, Monthday: number("monthday"), Timezone: "UTC"}
 	if hour := number("hour"); hour != nil {
 		s.Hour = *hour

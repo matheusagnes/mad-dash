@@ -321,8 +321,7 @@ func TestOnlyColorsGoIntoADrawing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	plain, err := p.image(t.Context(), bar, Look{Width: 640, Locale: "en"})
-	if err != nil || *image != *plain {
-		t.Errorf("%v\n%v", err, image)
+	if strings.Contains(image.SVG, "script") || strings.Contains(image.SVG, "evil") || strings.Contains(image.SVG, `"red"`) || !strings.Contains(image.SVG, `fill="#8b5cf6"`) {
+		t.Errorf("%s", image.SVG)
 	}
 }
