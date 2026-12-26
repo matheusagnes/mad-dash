@@ -9,9 +9,12 @@ import (
 	"unicode/utf8"
 )
 
-// Rules are what a network takes in one kind of post. Zero is for what has no limit.
+// Rules are what a network takes in one kind of post, as its documentation says. Zero is for a limit
+// that is not written there: the network itself says no.
 type Rules struct {
 	Kind Kind `json:"kind"`
+	// Wordless is for a post that has no text.
+	Wordless bool `json:"wordless"`
 	// Text is the most that fits, counted in Unit.
 	Text     int    `json:"text"`
 	Unit     string `json:"unit"`
@@ -27,6 +30,9 @@ type Rules struct {
 	NeedsText bool    `json:"needsText"`
 	Image     *Limits `json:"image"` // nil when it takes none
 	Video     *Limits `json:"video"`
+	// Fetches is for a network that brings the files from here, so this server has to be on the
+	// internet.
+	Fetches bool `json:"fetches"`
 }
 
 // Limits of one file. A ratio is the width divided by the height.
@@ -107,11 +113,11 @@ func (n *Network) Check(p *Post) []Problem {
 	}
 
 	switch size := Count(p.Text, rules.Unit); {
-	case rules.Text == 0 && size > 0:
+	case rules.Wordless && size > 0:
 		add("text", "no_text", nil, 0)
 	case rules.Text > 0 && size > rules.Text:
 		add("text", "long", rules.Text, 0)
-	case strings.TrimSpace(p.Text) == "" && (rules.NeedsText || len(p.Files) == 0 && rules.Least == 0):
+	case strings.TrimSpace(p.Text) == "" && (rules.NeedsText || len(p.Files) == 0 && rules.Least == 0 && p.Options["link"] == ""):
 		add("text", "required", nil, 0)
 	}
 	if rules.Hashtags > 0 && len(hashtag.FindAllString(p.Text, -1)) > rules.Hashtags {

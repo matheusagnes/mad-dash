@@ -19,6 +19,17 @@ func customerOf(ctx context.Context, subject Subject) (*thing, error) {
 		collection, err = collectionOf[models.Dashboard](ctx, subject.ULID)
 	case "widget":
 		collection, err = collectionOf[models.Widget](ctx, subject.ULID)
+	case "post":
+		post, err := tenant.Query[models.Post](ctx).WhereEq("ulid", subject.ULID).First(ctx)
+		if err != nil || post.CustomerID == nil {
+			return nil, ignoreMissing(err)
+		}
+		customer, err := tenant.Query[models.Customer](ctx).WhereEq("id", *post.CustomerID).First(ctx)
+		if err != nil {
+			return nil, ignoreMissing(err)
+		}
+
+		return &thing{customer.ULID, customer.Name}, nil
 	case "file":
 		export, err := tenant.Query[models.Export](ctx).WhereEq("ulid", subject.ULID).First(ctx)
 		if err != nil {

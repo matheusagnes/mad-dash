@@ -14,8 +14,10 @@ import (
 	"app/handlers/appearance"
 	"app/handlers/oauth"
 	"app/handlers/outside"
+	"app/handlers/posts"
 	"app/handlers/provisioning"
 	"app/models"
+	"app/posting"
 	"app/studio"
 )
 
@@ -68,6 +70,8 @@ func visitors(route *routing.Router) {
 			route.Post("/dashboards/{token}/visits", outside.Visited).Name("visits.store")
 			route.Post("/dashboards/{token}/downloads", outside.Download).Name("downloads.store")
 		})
+	// The networks come for the pictures and videos of a post, with an address that ends.
+	channel.Get(posting.FilesPath+"{name}", posts.Fetch).Name("posts.files")
 	// Slack comes for the charts of a message, without an account or a link.
 	channel.Get(deliveries.PicturesPath+"{token}", outside.Chart).Name("charts.show")
 }

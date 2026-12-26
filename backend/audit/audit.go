@@ -54,6 +54,14 @@ func ByAssistant(ctx context.Context) context.Context {
 	return From(ctx, models.AssistantChannel, from.address)
 }
 
+// ByPersonInStudio tells whether somebody is asking in the studio itself: not a program, the assistant,
+// a key or the server.
+func ByPersonInStudio(ctx context.Context) bool {
+	from, known := ctx.Value(key{}).(origin)
+
+	return known && from.channel == models.StudioChannel
+}
+
 // Record adds a line. The error matters: a change that cannot be written down is not made,
 // so it belongs in the transaction of the change.
 func Record(ctx context.Context, action models.AuditAction, subject Subject, details Details) error {
@@ -148,6 +156,8 @@ const (
 	Theme      = "theme"
 	Customer   = "customer"
 	LakeTable  = "lake_table"
+	Post       = "post"
+	Profile    = "post_profile"
 	Home       = "organization"
 	Study      = "study"
 	Snippet    = "snippet"

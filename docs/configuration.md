@@ -458,6 +458,27 @@ organization registers its own app there, in the studio.
 | `MD_CONNECTORS_MAX_MB` | `2048` | space for the tables of each data source. From there on, readings stop with `connector.no_space` |
 | `MD_CONNECTORS_PRIVATE_NETWORKS` | `false` | allow addresses of the internal network. Only when everybody who edits may reach them |
 
+### Social posts
+
+What is written and published in the social networks. See [social posts](social-posts.md). The apps
+are not the ones of the connected accounts, which only read: each has its own registration, with
+`/posts/callback` in the studio as its return address. Without one here, an administrator registers
+the one of their organization in the studio.
+
+| Env | Default | Meaning |
+|---|---|---|
+| `MD_POSTS_META_CLIENT_ID` / `MD_POSTS_META_CLIENT_SECRET` | — | Instagram and Facebook: an app at Meta with permission to publish |
+| `MD_POSTS_THREADS_CLIENT_ID` / `MD_POSTS_THREADS_CLIENT_SECRET` | — | Threads: the ones of Threads in an app at Meta |
+| `MD_POSTS_TIKTOK_CLIENT_ID` / `MD_POSTS_TIKTOK_CLIENT_SECRET` | — | TikTok: the client key and the secret of an app with the Content Posting API |
+| `MD_POSTS_LINKEDIN_CLIENT_ID` / `MD_POSTS_LINKEDIN_CLIENT_SECRET` | — | the pages of LinkedIn: an app with the Community Management API |
+| `MD_POSTS_GOOGLE_CLIENT_ID` / `MD_POSTS_GOOGLE_CLIENT_SECRET` | — | YouTube and Google Business Profile |
+| `MD_POSTS_PINTEREST_CLIENT_ID` / `MD_POSTS_PINTEREST_CLIENT_SECRET` | — | Pinterest |
+| `MD_POSTS_GOOGLE_DRIVE_CLIENT_ID` / `MD_POSTS_GOOGLE_DRIVE_CLIENT_SECRET` | — | choosing files of Google Drive |
+| `MD_POSTS_CANVA_CLIENT_ID` / `MD_POSTS_CANVA_CLIENT_SECRET` | — | choosing designs of Canva |
+| `MD_POST_FILE_MAX_MB` | `300` | the largest picture or video |
+| `MD_POSTS_MAX_MB` | `5120` | space for the files of each organization. They are in `posts/` under `MD_SQLITE_ROOT` |
+| `MD_POSTS_LATE_MINUTES` | `15` | how long after its time a post still goes out by itself, when the server was out. After it, a person is asked |
+
 ### Monitoring
 
 What each one is for is in [Watching an installation](self-hosting.md#watching-an-installation).

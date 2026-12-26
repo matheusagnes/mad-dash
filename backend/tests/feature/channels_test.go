@@ -447,6 +447,7 @@ var quiet = strings.Fields(`
 	/api/v1/organizations/members/{userUlid}/sessions
 	/api/v1/collections/{ulid} /api/v1/collections/{ulid}/access /api/v1/customers/{ulid} /api/v1/templates/{ulid} /api/v1/governance/verifications/{type}/{ulid}
 	/api/v1/dashboards/{ulid}/pictures/{picture}
+	/api/v1/posts/{post} /api/v1/posts/files/{file}/content /api/v1/posts/logins/{login}/profiles /api/v1/posts/logins/{login}/files /api/v1/posts/profiles/{profile}/choices
 	/api/v1/browse/xray/{ulid} /api/v1/timelines/{ulid} /api/v1/snippets/{ulid}`)
 
 // refusing are the ones that have no answer here: nobody can be let out of the organization
@@ -734,6 +735,10 @@ var writes = strings.Fields(`
 	POST /api/v1/notification-channels PATCH /api/v1/notification-channels/{channel} POST /api/v1/notification-channels/{channel}/test
 	POST /api/v1/uploads/csv POST /api/v1/uploads/preview POST /api/v1/uploads/spreadsheet
 
+	POST /api/v1/posts PATCH /api/v1/posts/{post} POST /api/v1/posts/caption POST /api/v1/posts/snippets PATCH /api/v1/posts/snippets/{snippet}
+	POST /api/v1/posts/files POST /api/v1/posts/logins POST /api/v1/posts/logins/finish POST /api/v1/posts/logins/{login}/files PUT /api/v1/posts/apps/{app}
+	POST /api/v1/posts/profiles PATCH /api/v1/posts/profiles/{profile} POST /api/v1/posts/{post}/cancel POST /api/v1/posts/{post}/confirm
+	POST /api/v1/posts/{post}/notes POST /api/v1/posts/{post}/places/{place}/look POST /api/v1/posts/{post}/places/{place}/resolve
 	PUT /api/v1/connectors/apps/{app} POST /api/v1/connectors/connections POST /api/v1/connectors/logins POST /api/v1/connectors/logins/finish
 	PUT /api/v1/lake/datasources/{ulid}/pace POST /api/v1/lake/tables PUT /api/v1/lake/tables/{ulid} POST /api/v1/lake/tables/{ulid}/runs
 	POST /api/v1/lake/tables/{ulid}/runs/{run}/cancel POST /api/v1/lake/tables/{ulid}/runs/{run}/publish
@@ -1159,6 +1164,9 @@ func (m *market) agents(t *testing.T) {
 		"create_subscription":        {{"dashboardUlid": board, "scheduleKind": "daily", "hour": 11, "recipients": []string{"ops@example.com"}}},
 		"update_subscription":        {{"dashboardUlid": board, "subscriptionUlid": subscription, "hour": 12}},
 
+		"list_post_profiles": {{}}, "list_posts": {{}}, "list_post_snippets": {{}}, "create_post": {{"text": "By an agent"}}, "list_post_choices": {{"profileUlid": board}},
+		"get_post": {{"postUlid": board}}, "update_post": {{"postUlid": board, "text": "By an agent"}}, "comment_on_post": {{"postUlid": board, "kind": "comment", "text": "Hi"}},
+
 		"create_widget": {{"name": "Agent", "kind": "model", "datasetUlid": m.dataset, "spec": sheet}},
 	}
 	for _, card := range m.cards {
@@ -1174,7 +1182,7 @@ func (m *market) agents(t *testing.T) {
 	silent := []string{
 		"delete_dashboard", "delete_dataset", "delete_widget", "revoke_public_link",
 		"delete_term", "delete_collection", "delete_event", "delete_alert", "delete_subscription",
-		"delete_goal", "delete_webhook",
+		"delete_goal", "delete_webhook", "delete_post",
 	}
 	heard := map[string]bool{}
 	for _, person := range m.people() {

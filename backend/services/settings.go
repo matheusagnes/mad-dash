@@ -109,6 +109,7 @@ type Settings struct {
 	Lineage         lineage.Limits
 	Copies          CopySettings
 	Connectors      ConnectorSettings
+	Posts           PostSettings
 	Lake            LakeSettings
 
 	// For how long an answer is given again when nobody chose, at most, and when there is
@@ -138,6 +139,22 @@ type ConnectorSettings struct {
 	AtOnce int   // MD_CONNECTORS_AT_ONCE, tables being read in the whole installation
 	Space  int64 // MD_CONNECTORS_MAX_MB, of the tables of a data source
 }
+
+// PostSettings are about what goes to the social networks.
+type PostSettings struct {
+	Directory string // of the pictures and videos, beside the one of the exports
+	FileBytes int64  // MD_POST_FILE_MAX_MB
+	Space     int64  // MD_POSTS_MAX_MB, of all the files of an organization
+	// Late is how long after its time a post still goes out by itself. After it, a person is asked
+	// again.
+	Late time.Duration // MD_POSTS_LATE_MINUTES
+}
+
+// PostUpload is how long one request with a video may take, and PostJob all of them.
+const (
+	PostUpload = 15 * time.Minute
+	PostJob    = 40 * time.Minute
+)
 
 // SessionSettings say when a session ends by itself.
 type SessionSettings struct {
@@ -378,6 +395,12 @@ func settings(env *config.Env) Settings {
 			RollupBudget: seconds(env, "MD_ROLLUP_BUDGET_S", 300),
 		},
 		Connectors: connectorSettings(env),
+		Posts: PostSettings{
+			Directory: kept(env, "posts"),
+			FileBytes: int64(max(1, env.Int("MD_POST_FILE_MAX_MB", 300))) << 20,
+			Space:     int64(max(1, env.Int("MD_POSTS_MAX_MB", 5120))) << 20,
+			Late:      time.Duration(max(1, env.Int("MD_POSTS_LATE_MINUTES", 15))) * time.Minute,
+		},
 		Lake: LakeSettings{
 			Socket:   env.String("MD_LAKE_SOCKET"),
 			Root:     lakeRoot(env),
@@ -695,6 +718,16 @@ func connectorSettings(env *config.Env) ConnectorSettings {
 			"olist":          app("MD_CONNECTOR_OLIST_CLIENT_ID", "MD_CONNECTOR_OLIST_CLIENT_SECRET"),
 			"rd_marketing":   app("MD_CONNECTOR_RD_MARKETING_CLIENT_ID", "MD_CONNECTOR_RD_MARKETING_CLIENT_SECRET"),
 			"rd_crm":         app("MD_CONNECTOR_RD_CRM_CLIENT_ID", "MD_CONNECTOR_RD_CRM_CLIENT_SECRET"),
+
+			// The ones that publish are registered apart, so that the ones above only read.
+			"meta_posts":      app("MD_POSTS_META_CLIENT_ID", "MD_POSTS_META_CLIENT_SECRET"),
+			"threads_posts":   app("MD_POSTS_THREADS_CLIENT_ID", "MD_POSTS_THREADS_CLIENT_SECRET"),
+			"tiktok_posts":    app("MD_POSTS_TIKTOK_CLIENT_ID", "MD_POSTS_TIKTOK_CLIENT_SECRET"),
+			"linkedin_posts":  app("MD_POSTS_LINKEDIN_CLIENT_ID", "MD_POSTS_LINKEDIN_CLIENT_SECRET"),
+			"google_posts":    app("MD_POSTS_GOOGLE_CLIENT_ID", "MD_POSTS_GOOGLE_CLIENT_SECRET"),
+			"pinterest_posts": app("MD_POSTS_PINTEREST_CLIENT_ID", "MD_POSTS_PINTEREST_CLIENT_SECRET"),
+			"google_drive":    app("MD_POSTS_GOOGLE_DRIVE_CLIENT_ID", "MD_POSTS_GOOGLE_DRIVE_CLIENT_SECRET"),
+			"canva":           app("MD_POSTS_CANVA_CLIENT_ID", "MD_POSTS_CANVA_CLIENT_SECRET"),
 		},
 		AtOnce: max(1, env.Int("MD_CONNECTORS_AT_ONCE", 3)),
 		Space:  int64(max(1, env.Int("MD_CONNECTORS_MAX_MB", 2048))) << 20,

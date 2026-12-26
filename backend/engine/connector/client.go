@@ -180,6 +180,28 @@ func (s *Session) Once(ctx context.Context, call *Call) (*Answer, error) {
 	}
 }
 
+// Bring writes a file of the service somewhere, without all of it in memory.
+func (s *Session) Bring(ctx context.Context, call *Call, to io.Writer) error {
+	if s.Wait != nil {
+		if err := s.Wait(ctx); err != nil {
+			return err
+		}
+	}
+	response, err := s.open(ctx, call)
+	if err != nil {
+		return err
+	}
+	defer response.Body.Close()
+	if response.StatusCode >= 300 {
+		return call.judge(&Answer{Status: response.StatusCode, Header: response.Header})
+	}
+	if _, err := io.Copy(to, response.Body); err != nil {
+		return unreachable(ctx, err)
+	}
+
+	return nil
+}
+
 func (s *Session) once(ctx context.Context, call *Call) (*Answer, error) {
 	response, err := s.open(ctx, call)
 	if err != nil {

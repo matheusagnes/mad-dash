@@ -22,7 +22,12 @@ const (
 	Feed  Kind = "feed"
 	Reel  Kind = "reel"
 	Story Kind = "story"
+	// Photos is for a network with other rules for them.
+	Photos Kind = "photos"
 )
+
+// mostFiles is our own limit, for the networks that do not say theirs.
+const mostFiles = 20
 
 // Network is one of the places to publish.
 type Network struct {
@@ -33,12 +38,11 @@ type Network struct {
 	Limit []connector.Limit
 	// Rules has one for each kind of post.
 	Rules []Rules
-	// PerDay is how many posts the network takes from a profile in a day.
+	// PerDay is how many posts the network takes from a profile in a day, or zero when it does not say.
 	PerDay int
-	// Fetches is for a network that brings the files from here, so this server has to be on the
-	// internet.
-	Fetches bool
-	Fields  []Field
+	Fields []Field
+	// Approval is for a network that only publishes for everyone when the app was approved by it.
+	Approval bool
 
 	who      func(ctx context.Context, s *connector.Session) (*connector.Identity, error)
 	profiles func(ctx context.Context, s *connector.Session) ([]Profile, error)
@@ -104,6 +108,7 @@ type File struct {
 	Width, Height int
 	Seconds       float64
 	Alt           string
+	Digest        string // of the content
 	// Address is where the network may fetch it for a while.
 	Address string
 	Open    func() (io.ReadSeekCloser, error)
@@ -188,10 +193,8 @@ func Refused(err error) bool {
 		return false
 	}
 	switch failure.Code {
-	case connector.Unauthorized, connector.Forbidden, connector.Limited:
+	case connector.Unauthorized, connector.Forbidden, connector.Limited, connector.Rejected, connector.Missing:
 		return failure.Status < 500
-	case connector.Rejected, connector.Missing:
-		return failure.Status >= 400 && failure.Status < 500
 	case connector.Refused:
 		return failure.Reason != "redirect" // the others never left
 	}
@@ -204,7 +207,7 @@ const settles = 5 * time.Minute
 
 // listed looks for a post in the last ones of a profile. Not being there proves nothing: a list may
 // be late, or not have this kind of post.
-func listed(records []any, sent time.Time, text, textAt, timeAt string, out func(record any) *Out) (Answer, *Out) {
+func listed(records []any, sent time.Time, text string, said func(record any) string, timeAt string, out func(record any) *Out) (Answer, *Out) {
 	if same(text) == "" {
 		return Unknown, nil // any other post without words would do
 	}
@@ -213,10 +216,14 @@ func listed(records []any, sent time.Time, text, textAt, timeAt string, out func
 		if millis, isNumber := connector.At(record, timeAt).(int64); isNumber {
 			at, ok = time.UnixMilli(millis), true
 		}
-		if ok && !at.Before(sent.Add(-time.Minute)) && same(connector.Plain(connector.At(record, textAt))) == same(text) {
+		if ok && !at.Before(sent.Add(-time.Minute)) && same(said(record)) == same(text) {
 			return IsOut, out(record)
 		}
 	}
 
 	return Unknown, nil
+}
+
+func at(path string) func(record any) string {
+	return func(record any) string { return connector.Plain(connector.At(record, path)) }
 }

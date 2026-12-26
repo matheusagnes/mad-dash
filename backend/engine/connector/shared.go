@@ -45,4 +45,6 @@ var (
 	JudgeTiktok    = judgeTikTok
 	Fail           = fail
 	Reason         = reason
+	Decode         = decode
+	JudgeStatus    = judge
 )

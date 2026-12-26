@@ -45,6 +45,7 @@ A key may also be limited to some parts of the API, each one to read or to read 
 | `webhooks` | [webhooks](webhooks.md), only of events that the key could read by itself |
 | `organization` | settings, members (to read), first steps |
 | `assistant` | the chat |
+| `posts` | the drafts of the posts for social networks. No key publishes one |
 | `operation` | cache, query history, usage and the audit trail |
 
 Over the API they are `scopes`, such as `["sharing:write", "files:read"]`; `write` includes

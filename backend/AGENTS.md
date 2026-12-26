@@ -116,6 +116,9 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
 - `uploads/`: tables made of the spreadsheets that people send, which `engine/intake` reads.
 - `connectors/`: the accounts of other services: the credentials, and the readings that put rows in
   tables of `uploads/`. `engine/connector` has one file for each service and never sees the database.
+- `posting/`: the posts for the social networks. Only `Confirm` lets one go out, and only a person in the
+  studio may call it; only `publish.go` sends one, once. A lost answer is asked about, never sent again.
+  `engine/social` has one file for each network, and its logins are not the ones of `connectors/`.
 - `ready/`: the dashboard that each service has, as a package of `solutions/`. `engine/connector/guides.go`
   is what the assistants know of how each one counts.
 - `engine/`: SQL, semantic layer, transports, guards, charts.

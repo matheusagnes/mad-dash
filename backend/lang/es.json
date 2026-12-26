@@ -111,5 +111,13 @@
     "about to pass the limit": "va a pasar el límite",
     "over the limit": "pasó el límite",
     "at or above the minimum": "en el mínimo o por encima",
-    "below the minimum": "por debajo del mínimo"
+    "below the minimum": "por debajo del mínimo",
+    "This account of :organization does not work any more, so nothing is published through it until somebody connects it again.": "Esta cuenta de :organization ya no funciona. No se publica nada por ella hasta que alguien la conecte de nuevo.",
+    "This account of :organization ends in a few days, and only a person can renew it. Connect it again before that, and the scheduled posts go out.": "Esta cuenta de :organization vence en unos días y solo una persona puede renovarla. Conéctala de nuevo antes para que salgan las publicaciones programadas.",
+    "This post was not published: :name": "Esta publicación no salió: :name",
+    "The post for :profile did not go out. Open it to see why, and confirm it again if you still want it.": "La publicación para :profile no salió. Ábrela para ver el motivo y confírmala de nuevo si todavía la quieres.",
+    "Check this post: :name": "Revisa esta publicación: :name",
+    "The network did not answer when the post was sent to :profile, so it may be there or not. Nothing was sent again. Look at the profile and say in the post whether it is there.": "La red no respondió cuando la publicación se envió a :profile, así que puede haber salido o no. No se envió nada de nuevo. Mira el perfil y di en la publicación si está allí.",
+    "Open the post": "Abrir la publicación",
+    "You receive this because you wrote or confirmed this post.": "Recibes este aviso porque escribiste o confirmaste esta publicación."
 }

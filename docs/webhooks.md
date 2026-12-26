@@ -21,6 +21,11 @@ the data.
 | `file.downloaded` | somebody took a file |
 | `subscription.sent` | a subscription was sent |
 | `alert.triggered` | an alert went off |
+| `post.created`, `post.changed`, `post.deleted` | somebody wrote, changed or deleted a [post for social networks](social-posts.md) |
+| `post.approved` | somebody approved what a post says |
+| `post.scheduled` | a person confirmed that it goes out. `details.at` is null when it goes at once |
+| `post.published` | it is out in one network, with its `url` |
+| `post.failed` | it did not go out in one network, or nobody knows whether it did: `details.status` is then `unknown` |
 | `member.added`, `member.removed` | a person joined or left |
 
 ## The message

@@ -83,6 +83,17 @@ const (
 	LakeLetIn      AuditAction = "lake_copy_published" // although a check held it
 	LakeTurnedAway AuditAction = "lake_copy_discarded"
 
+	// A post goes from PostConfirmed, by a person, to one of the other three.
+	PostConfirmed     AuditAction = "post_confirmed"
+	PostCancelled     AuditAction = "post_cancelled"
+	PostWentOut       AuditAction = "post_published"
+	PostDidNot        AuditAction = "post_failed"
+	PostInDoubt       AuditAction = "post_unknown"
+	PostResolved      AuditAction = "post_resolved" // a person said what became of it
+	PostReviewed      AuditAction = "post_reviewed"
+	PostLoginChanged  AuditAction = "post_account_changed"
+	PostProfileChange AuditAction = "post_profile_changed"
+
 	KeyCreated AuditAction = "key_created"
 	KeyChanged AuditAction = "key_changed"
 	KeyRevoked AuditAction = "key_revoked"
@@ -101,6 +112,7 @@ var AuditActions = []AuditAction{
 	TemplateChosen, TemplateApplied,
 	AssistantChanged, ConversationRead,
 	LakeAdded, LakeEdited, LakeRemoved, LakeLetIn, LakeTurnedAway,
+	PostConfirmed, PostCancelled, PostWentOut, PostDidNot, PostInDoubt, PostResolved, PostReviewed, PostLoginChanged, PostProfileChange,
 	KeyCreated, KeyChanged, KeyRevoked, AgentActed,
 	ContentApplied, ContentProposed, RepositoryChanged, SourceReplaced,
 }

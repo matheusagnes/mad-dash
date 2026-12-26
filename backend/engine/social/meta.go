@@ -3,6 +3,7 @@ package social
 import (
 	"context"
 	"encoding/json/v2"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -57,15 +58,14 @@ func idOf(answer any) (string, error) {
 var instagram = &Network{
 	Name: "instagram", Title: "Instagram", Docs: "https://developers.facebook.com/docs/instagram-platform/content-publishing",
 	Login: connector.MetaLogin(metaApp, "instagram_basic", "instagram_content_publish", "pages_show_list", "pages_read_engagement"),
-	Limit: minute, PerDay: 50, Fetches: true, Fields: []Field{},
+	Limit: minute, PerDay: 50, Approval: true, Fields: []Field{},
 	Rules: []Rules{
 		{
-			Kind: Feed, Text: 2200, Unit: Letters, Hashtags: 30, Least: 1, Most: 10, MostVideos: 10, Mixed: true,
-			Image: &Limits{Bytes: megabytes(8), Width: 320, Narrowest: 0.8, Widest: 1.91, Alt: 1000},
-			Video: &Limits{Bytes: megabytes(300), Shortest: 3, Longest: 60},
+			Kind: Feed, Text: 2200, Unit: Letters, Hashtags: 30, Fetches: true, Least: 1, Most: 20, MostVideos: 20, Mixed: true,
+			Image: &Limits{Bytes: megabytes(8), Width: 320, Narrowest: 0.8, Widest: 1.91, Alt: 1000}, Video: &Limits{},
 		},
-		{Kind: Reel, Text: 2200, Unit: Letters, Hashtags: 30, Least: 1, Most: 1, Video: &Limits{Bytes: megabytes(300), Shortest: 3, Longest: 900}},
-		{Kind: Story, Least: 1, Most: 1, Image: &Limits{Bytes: megabytes(8), Width: 320}, Video: &Limits{Bytes: megabytes(100), Shortest: 3, Longest: 60}},
+		{Kind: Reel, Text: 2200, Unit: Letters, Hashtags: 30, Fetches: true, Least: 1, Most: 1, Video: &Limits{Bytes: megabytes(300), Shortest: 3, Longest: 900}},
+		{Kind: Story, Wordless: true, Fetches: true, Least: 1, Most: 1, Image: &Limits{Bytes: megabytes(8), Width: 320}, Video: &Limits{Bytes: megabytes(100), Shortest: 3, Longest: 60}},
 	},
 	// Alone, a video is a reel: the network has no other kind.
 	also: func(p *Post) []Problem {
@@ -160,7 +160,7 @@ var instagram = &Network{
 			list, err := s.Ask(ctx, connector.MetaCall(s, "/"+p.Profile.ID+"/media", "", url.Values{"fields": {"id,caption,permalink,timestamp"}, "limit": {"25"}}))
 			if err == nil {
 				records, _ := connector.List(list, "data")
-				if _, one := listed(records, sent, p.Text, "caption", "timestamp", outOf("id", "permalink")); one != nil {
+				if _, one := listed(records, sent, p.Text, at("caption"), "timestamp", outOf("id", "permalink")); one != nil {
 					out = one
 				}
 			}
@@ -277,15 +277,12 @@ func pagesOf(ctx context.Context, s *connector.Session, fields string, profile f
 var facebook = &Network{
 	Name: "facebook", Title: "Facebook", Docs: "https://developers.facebook.com/docs/pages-api/posts",
 	Login: connector.MetaLogin(metaApp, "pages_show_list", "pages_read_engagement", "pages_manage_posts"),
-	Limit: minute, PerDay: 30, Fetches: true,
-	Fields: []Field{{Name: "link", Kind: LinkField, Max: 2000}},
+	Limit: minute, Approval: true,
+	Fields: []Field{{Name: "link", Kind: LinkField}},
 	Rules: []Rules{
-		{
-			Kind: Feed, Text: 63206, Unit: Letters, Most: 10, MostVideos: 1,
-			Image: &Limits{Bytes: megabytes(4), Alt: 1000}, Video: &Limits{Bytes: megabytes(1024), Shortest: 1, Longest: 1200},
-		},
-		{Kind: Reel, Text: 2200, Unit: Letters, Least: 1, Most: 1, Video: &Limits{Bytes: megabytes(1024), Width: 540, Height: 960, Widest: 0.57, Shortest: 3, Longest: 90}},
-		{Kind: Story, Least: 1, Most: 1, Image: &Limits{Bytes: megabytes(4)}, Video: &Limits{Bytes: megabytes(1024), Width: 540, Height: 960, Widest: 0.57, Shortest: 3, Longest: 60}},
+		{Kind: Feed, Unit: Letters, Fetches: true, Most: mostFiles, Image: &Limits{Bytes: megabytes(4)}, Video: &Limits{}},
+		{Kind: Reel, Unit: Letters, Fetches: true, Least: 1, Most: 1, Video: &Limits{Width: 540, Height: 960, Narrowest: 0.5625, Widest: 0.5625, Shortest: 3, Longest: 90}},
+		{Kind: Story, Wordless: true, Fetches: true, Least: 1, Most: 1, Image: &Limits{Bytes: megabytes(4)}, Video: &Limits{Width: 540, Height: 960, Narrowest: 0.5625, Widest: 0.5625, Shortest: 3, Longest: 60}},
 	},
 	also: func(p *Post) []Problem {
 		if p.Options["link"] != "" && (p.Kind != Feed || len(p.Files) > 0) {
@@ -455,7 +452,7 @@ var facebook = &Network{
 			return Unknown, nil, err
 		}
 		records, _ := connector.List(list, "data")
-		found, out := listed(records, sent, p.Text, "message", "created_time", outOf("id", "permalink_url"))
+		found, out := listed(records, sent, p.Text, at("message"), "created_time", outOf("id", "permalink_url"))
 
 		return found, out, nil
 	},
@@ -464,6 +461,11 @@ var facebook = &Network{
 const rupload = "https://rupload.facebook.com"
 
 var ofKind = map[Kind]string{Reel: "video_reels", Story: "video_stories"}
+
+// signedOAuth is how the server that takes the videos wants the token.
+func signedOAuth(token string) func(*http.Request) {
+	return func(r *http.Request) { r.Header.Set("Authorization", "OAuth "+token) }
+}
 
 // ofPage is the token of the page, which is never kept.
 func ofPage(ctx context.Context, s *connector.Session, p *Post) (string, error) {
