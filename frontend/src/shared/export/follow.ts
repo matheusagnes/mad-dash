@@ -1,4 +1,5 @@
 // Follows a file that the server makes in the background until it is there.
+import type { Sorts } from '@/shared/table/reading';
 
 export interface FileInTheMaking {
   ulid: string;
@@ -39,21 +40,27 @@ export async function followFile<F extends FileInTheMaking>(
   }
 }
 
+/** A dashboard as its reader has it. */
+export interface AsSeen {
+  filters: Record<string, string>;
+  sorts: Sorts;
+}
+
 /** Where a channel of people without an account asks for the dashboard in PDF. */
 export interface PdfSource {
-  askPdf(filters: Record<string, string>, locale: string): Promise<FileInTheMaking>;
+  askPdf(seen: AsSeen, locale: string): Promise<FileInTheMaking>;
   findPdf(ulid: string): Promise<FileInTheMaking>;
   pdf(ulid: string): Promise<Blob>;
 }
 
 export async function makePdf(
   from: PdfSource,
-  filters: Record<string, string>,
+  seen: AsSeen,
   locale: string,
   onProgress: (file: FileInTheMaking) => void,
   signal: AbortSignal,
 ): Promise<Blob> {
-  const asked = await from.askPdf(filters, locale);
+  const asked = await from.askPdf(seen, locale);
   const { ulid } = await followFile(asked, (one) => from.findPdf(one), onProgress, signal);
   return from.pdf(ulid);
 }

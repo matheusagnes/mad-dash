@@ -105,7 +105,7 @@ jobs:
       - run: engine/dbtest/${{ matrix.database }}.sh
       - run: go test -p 1 ./engine/transport ./engine/sqltext ./engine/sqlgen ./engine/calculation ./copies
       - if: failure() && matrix.database == 'druid'
-        run: grep -hE "ERROR|OutOfMemory|exited|Killed" "$RUNNER_TEMP"/druid.log "$RUNNER_TEMP"/druid/log/*.log | tail -60
+        run: grep -hE "ERROR|OutOfMemory|exited|Killed|Terminating" "$RUNNER_TEMP"/druid.log "$RUNNER_TEMP"/druid/log/* | grep -v ConnectException | cut -c1-600 | tail -60; free -m; sudo dmesg | grep -i "killed process" || true
 
   # The ones that ask many machines. Together with the others they are too many for one.
   engines:

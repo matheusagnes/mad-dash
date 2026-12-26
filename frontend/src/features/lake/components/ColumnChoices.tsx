@@ -48,7 +48,9 @@ export function ColumnChoices({
       <ul className="flex flex-col divide-y divide-border rounded-md border border-border">
         {columns.map((column) => {
           const treatment = treatmentOf(column);
-          const allowed = treatmentsFor(column.personal, isAdmin);
+          const allowed = column.gone
+            ? [treatment, 'leave_out' as const]
+            : treatmentsFor(column.personal, isAdmin);
           const notes = draft.notes[column.name] ?? [];
           const key = `${id}-${column.name}`;
           return (
@@ -65,6 +67,7 @@ export function ColumnChoices({
                 {draft.key.includes(column.name) && (
                   <Badge variant="secondary">{t('columns.key')}</Badge>
                 )}
+                {column.gone && <Badge variant="outline">{t('columns.gone')}</Badge>}
               </div>
               <div className="grid gap-2 sm:grid-cols-2">
                 <div className="flex flex-col gap-1">
@@ -98,6 +101,7 @@ export function ColumnChoices({
                   <NativeSelect
                     id={`${key}-who`}
                     aria-describedby={`${key}-name`}
+                    disabled={column.gone}
                     value={column.personal}
                     onChange={(event) => {
                       const personal = event.target.value as Personal | '';

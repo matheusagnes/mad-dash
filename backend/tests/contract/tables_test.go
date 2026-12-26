@@ -47,7 +47,7 @@ var news = map[string][]string{
 	"agent_conversation_messages": {"rating", "remark", "told"},
 	"user_llm_keys":               {"small_model", "place", "chosen_at"},
 	"organization_llm_keys":       {"small_model", "place", "chosen_at"},
-	"embed_tokens":                {"downloads_enabled", "widget_ulid", "theme_id", "goals_shown"},
+	"embed_tokens":                {"downloads_enabled", "widget_ulid", "theme_id", "goals_shown", "numbers_shown"},
 	"dashboards":                  {"theme_id", "form"},
 	"public_links":                {"downloads_enabled", "widget_ulid", "password", "last_day", "visits", "last_visited_at", "goals_shown"},
 	"widget_alerts":               {"last_state"},

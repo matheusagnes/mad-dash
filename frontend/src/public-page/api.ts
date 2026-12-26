@@ -9,12 +9,13 @@
 // the same-origin public API with it. That is safe precisely because the
 // token grants exactly one thing: read access to one published snapshot.
 import { type Asked, askedParams, type Choices, choicesFrom } from '@/shared/filters/filters';
-import type { FileInTheMaking } from '@/shared/export/follow';
+import type { AsSeen, FileInTheMaking } from '@/shared/export/follow';
 import { type ColumnSummary, type Reading, written } from '@/shared/table/reading';
 import type { LiveShown } from '@/shared/layout/LiveCard';
 import type { Told } from '@/shared/notes/figures';
 import { validateBlock } from '@/shared/blocks/contract/validate';
-import type { PublicDashboard, PublicRenderResult, PublicTimeline } from './types';
+import type { PublicDashboard, PublicRenderResult } from './types';
+import type { ShownTimeline } from '@/shared/timeline/types';
 
 /** Typed error over the backend envelope `{error: {code, message, details}}`. */
 export class PublicApiError extends Error {
@@ -152,8 +153,8 @@ export class PublicApi extends LinkClient {
   }
 
   /** Asks for the dashboard in PDF, which the server makes in the background. */
-  async askPdf(filters: Record<string, string>, locale: string): Promise<FileInTheMaking> {
-    const response = await this.send('/exports', { filters, locale });
+  async askPdf(seen: AsSeen, locale: string): Promise<FileInTheMaking> {
+    const response = await this.send('/exports', { ...seen, locale });
     return ((await response.json()) as Envelope<FileInTheMaking>).data;
   }
 
@@ -178,8 +179,8 @@ export class PublicApi extends LinkClient {
     return { ...data, aiEnabled: meta?.ai === true, downloads: meta?.downloads === true };
   }
 
-  async getTimeline(): Promise<PublicTimeline> {
-    return (await this.get<PublicTimeline>('')).data;
+  async getTimeline(): Promise<ShownTimeline> {
+    return (await this.get<ShownTimeline>('')).data;
   }
 
   /**

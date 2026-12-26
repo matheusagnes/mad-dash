@@ -74,6 +74,15 @@ const (
 	ProcedureCalled    AuditAction = "procedure_called"
 	WritingUndone      AuditAction = "writing_undone"
 
+	// OwnCodeChanged is whether the cards may run code of the people, and CodeAllowed one that somebody
+	// let run.
+	OwnCodeChanged AuditAction = "own_code_changed"
+	CodeAllowed    AuditAction = "card_code_allowed"
+
+	SpaceCreated AuditAction = "space_created"
+	SpaceBrought AuditAction = "space_brought"
+	SpaceErased  AuditAction = "space_erased"
+
 	BrandChanged AuditAction = "brand_changed"
 	ThemeCreated AuditAction = "theme_created"
 	ThemeChanged AuditAction = "theme_changed"
@@ -99,7 +108,10 @@ const (
 	LakeRemoved    AuditAction = "lake_table_removed"
 	LakeLetIn      AuditAction = "lake_copy_published" // although a check held it
 	LakeTurnedAway AuditAction = "lake_copy_discarded"
+	LakeWentBack   AuditAction = "lake_table_went_back" // to a copy from before
 	LakePersonGone AuditAction = "lake_person_erased"
+
+	UploadDeleted AuditAction = "uploaded_table_deleted"
 
 	LakePlanned     AuditAction = "lake_plan_proposed"
 	LakePlanLetIn   AuditAction = "lake_plan_approved"
@@ -151,13 +163,13 @@ var AuditActions = []AuditAction{
 	GroupCreated, GroupChanged, GroupDeleted, AccessChanged, DataRulesChanged, ProtectionChanged, SignInRulesChanged, MailChanged, SignOnChanged,
 	CustomerCreated, CustomerChanged, CustomerArchived, CustomerReopened, CustomerResumed, CustomerDeleted,
 	CustomerTeamChanged, CustomerPersonAdded, CustomerPersonRemoved, CustomerContent, CustomerDatabases, OverviewChanged,
-	WritingChanged, WriteTargetChanged, RowsWritten, ProcedureCalled, WritingUndone,
+	WritingChanged, WriteTargetChanged, RowsWritten, ProcedureCalled, WritingUndone, OwnCodeChanged, CodeAllowed, SpaceCreated, SpaceBrought, SpaceErased,
 	BrandChanged, ThemeCreated, ThemeChanged, ThemeDeleted, TranslationsChanged,
 	TemplateChosen, TemplateApplied, CommentShared,
 	AssistantChanged, ConversationRead,
 	OutletCreated, OutletChanged, OutletDeleted,
-	LakeAdded, LakeEdited, LakeRemoved, LakeLetIn, LakeTurnedAway, LakePersonGone,
-	LakePlanned, LakePlanLetIn, LakePlanDropped,
+	LakeAdded, LakeEdited, LakeRemoved, LakeLetIn, LakeTurnedAway, LakeWentBack, LakePersonGone,
+	LakePlanned, LakePlanLetIn, LakePlanDropped, UploadDeleted,
 	TransformAdded, TransformEdited, TransformRemoved,
 	PostConfirmed, PostCancelled, PostWentOut, PostDidNot, PostInDoubt, PostResolved, PostReviewed, PostLoginChanged, PostProfileChange, PostLinkOpened, PostLinkChanged, PostLinkClosed,
 	TransformOpened, TransformClosed, TimesChanged,

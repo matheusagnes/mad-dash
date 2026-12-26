@@ -16,22 +16,24 @@ import (
 type Timeline struct {
 	model.Model
 
-	ID             int64      `json:"-"`
-	ULID           string     `json:"-" db:"ulid"`
-	OrganizationID int64      `json:"-"`
-	Name           string     `json:"-"`
-	Slug           string     `json:"-"` // what it is called in files
-	Description    *string    `json:"-"`
-	Icon           string     `json:"-"`
-	Color          string     `json:"-"`
-	Archived       bool       `json:"-"` // kept, and not drawn
-	DatasetID      *int64     `json:"-"`
-	DashboardID    *int64     `json:"-"`
-	CreatedBy      *int64     `json:"-"`
-	CreatedAt      time.Time  `json:"-"`
-	UpdatedAt      time.Time  `json:"-"`
-	DeletedAt      *time.Time `json:"-"`
-	DeletedBy      *int64     `json:"-"`
+	ID             int64   `json:"-"`
+	ULID           string  `json:"-" db:"ulid"`
+	OrganizationID int64   `json:"-"`
+	Name           string  `json:"-"`
+	Slug           string  `json:"-"` // what it is called in files
+	Description    *string `json:"-"`
+	Icon           string  `json:"-"`
+	Color          string  `json:"-"`
+	Archived       bool    `json:"-"` // kept, and not drawn
+	// EmbedOrigins are the sites that may embed it, or nil for the ones of the installation.
+	EmbedOrigins *db.JSON[[]string] `json:"-" db:"embed_origins_json"`
+	DatasetID    *int64             `json:"-"`
+	DashboardID  *int64             `json:"-"`
+	CreatedBy    *int64             `json:"-"`
+	CreatedAt    time.Time          `json:"-"`
+	UpdatedAt    time.Time          `json:"-"`
+	DeletedAt    *time.Time         `json:"-"`
+	DeletedBy    *int64             `json:"-"`
 
 	Dataset   *Dataset   `json:"-" model:"belongs_to"`
 	Dashboard *Dashboard `json:"-" model:"belongs_to"`

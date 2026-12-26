@@ -16,6 +16,7 @@ import (
 	"app/engine/sqlgen"
 	"app/engine/sqltext"
 	"app/engine/widget"
+	"app/input"
 	"app/services"
 	"app/sources"
 )
@@ -52,9 +53,6 @@ func FirstPage() *Reading { return &Reading{Page: 1, Size: TableRows} }
 // path?: [{at, by? | records? | rest?}], pivot?: {rows, cols}, ask?}, as it came in JSON. Without
 // anything it is the first page.
 func ParseReading(written map[string]any) (*Reading, error) {
-	refuse := func(message string) error {
-		return failure.New(failure.InvalidParams, message, failure.Details("reason", "table"))
-	}
 	reading := FirstPage()
 	for name, most := range map[string]*int{"page": &reading.Page, "size": &reading.Size} {
 		value, sent := written[name]
@@ -67,14 +65,11 @@ func ParseReading(written map[string]any) (*Reading, error) {
 		}
 		*most = int(number)
 	}
+	var err error
 	if sort, _ := written["sort"].(*ordered.Map); sort != nil {
-		column, _ := sort.Get("column")
-		direction, _ := sort.Get("dir")
-		name, ok := column.(string)
-		if !ok || direction != "asc" && direction != "desc" {
-			return nil, refuse("The sort of a table is a column and a dir, asc or desc.")
+		if reading.Sort, err = parseSort(sort); err != nil {
+			return nil, err
 		}
-		reading.Sort = &Sorted{name, direction == "desc"}
 	}
 	where, _ := written["where"].([]any)
 	if len(where) > maxConditions {
@@ -95,7 +90,6 @@ func ParseReading(written map[string]any) (*Reading, error) {
 		}
 		reading.Where = append(reading.Where, model.Filter{Field: name, Op: operator, Value: value})
 	}
-	var err error
 	if reading.Path, err = parsePath(written["path"]); err != nil {
 		return nil, err
 	}
@@ -107,6 +101,42 @@ func ParseReading(written map[string]any) (*Reading, error) {
 	reading.Pivot, err = pivot.ParseOrder(written["pivot"])
 
 	return reading, err
+}
+
+func refuse(message string) error {
+	return failure.New(failure.InvalidParams, message, failure.Details("reason", "table"))
+}
+
+func parseSort(written *ordered.Map) (*Sorted, error) {
+	column, _ := written.Get("column")
+	direction, _ := written.Get("dir")
+	name, ok := column.(string)
+	if !ok || direction != "asc" && direction != "desc" {
+		return nil, refuse("The sort of a table is a column and a dir, asc or desc.")
+	}
+
+	return &Sorted{name, direction == "desc"}, nil
+}
+
+// ParseSorts reads the order that somebody gave to the tables of a dashboard, by the ULIDs of
+// their widgets. Only reading a table tells whether it has the column.
+func ParseSorts(data input.Data) (map[string]*Sorted, error) {
+	written, err := values(data, "sorts")
+	if err != nil {
+		return nil, err
+	}
+	sorts := map[string]*Sorted{}
+	for widget, value := range written {
+		sort, _ := value.(*ordered.Map)
+		if sort == nil {
+			return nil, refuse("The sorts of a dashboard are a column and a dir for each widget.")
+		}
+		if sorts[widget], err = parseSort(sort); err != nil {
+			return nil, err
+		}
+	}
+
+	return sorts, nil
 }
 
 // Read tells where a page is in its table.

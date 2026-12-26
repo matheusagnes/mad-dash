@@ -78,6 +78,9 @@ own, without the text of the answer or the key.
 The element calls `token-url` by `POST`, with the cookies of the site and, when the page has
 `<meta name="csrf-token">`, the header `X-CSRF-TOKEN`. It asks again before the token ends.
 
+- For a timeline, the attribute is `timeline` and the route asks
+  `POST {MAD_DASH_URL}/api/v1/timelines/{ulid}/embed/token`. It has no `params`: the customer goes in
+  `customerUlid`, and `numbers` shows the numbers of the events.
 - `mode` (`light`, `dark`), `accent` (`#1e55e8`) and `locale` (`pt-BR`, `en`, `es`) follow the
   page. `filters` takes JSON, for the keys in `allow`.
 - In React there is the package `@mad-dash/react`, with `MadDashDashboard` and

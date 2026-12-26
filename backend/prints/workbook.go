@@ -35,7 +35,7 @@ func Workbook(ctx context.Context, b *Board, to io.Writer, tell func(done, total
 		tables = append(tables, about)
 	}
 	for i, ulid := range ulids {
-		name, drawing, err := b.Card(ctx, ulid)
+		name, drawing, err := b.Card(ctx, ulid, b.Sorts[ulid])
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
@@ -55,7 +55,7 @@ func Workbook(ctx context.Context, b *Board, to io.Writer, tell func(done, total
 		} else if table, ok := sheet.Tabulate(drawing.Block, &reader); ok && (len(table.Rows) > 0 || !b.Document.Layout.HidesEmpty(ulid)) {
 			table.Name = name
 			tables = append(tables, table)
-			result.Cut = result.Cut || drawing.Meta.Truncated
+			result.Cut = result.Cut || drawing.Meta.Truncated || drawing.Meta.Table != nil && drawing.Meta.Table.More
 		}
 		if err := tell(i+1, len(ulids)); err != nil {
 			return nil, err

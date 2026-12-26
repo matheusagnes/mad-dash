@@ -373,6 +373,23 @@ func TestTheRuleForPasswordsIsTheSameEverywhere(t *testing.T) {
 		map[string]any{"name": "B", "email": "b@example.com", "organizationName": "B", "password": "password2026"}).AssertStatus(http.StatusCreated)
 }
 
+func TestThePersonChoosesTheirLanguage(t *testing.T) {
+	client := tests.New(t, withEmail)
+	emails := mailtest.New(client)
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	bia := tests.Join(t, client, "bia@example.com", models.Owner, nil)
+	choose := func(locale string) *webtest.Response {
+		return client.WithToken(ana.Token).PutJSON("/api/v1/me/language", map[string]any{"locale": locale})
+	}
+	refused(t, choose("de"), http.StatusUnprocessableEntity, "validation.failed")
+	choose("fr").AssertNoContent()
+	contains(t, client.WithToken(ana.Token).Get("/api/v1/auth/me").AssertOK().Body, `"locale":"fr"`)
+	contains(t, client.WithToken(bia.Token).Get("/api/v1/auth/me").AssertOK().Body, `"locale":"en"`)
+
+	client.WithToken(ana.Token).PutJSON("/api/v1/me/password", map[string]any{"currentPassword": tests.Password, "password": "another horse"}).AssertNoContent()
+	emails.AssertQueued(func(m mails.Account, _ mail.QueuedEmail) bool { return strings.Contains(m.Subject, "mot de passe") })
+}
+
 func TestWhoSignedIn(t *testing.T) {
 	client := tests.New(t, nil)
 	client.Freeze()

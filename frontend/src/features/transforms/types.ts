@@ -56,6 +56,69 @@ export interface Transform {
   updatedAt: string | null;
 }
 
+export interface InspectedTable {
+  name: string;
+  label: string;
+  rows: number | null;
+  columns: number;
+  publishedAt: string | null;
+  /** It changed after the generated table was made of it. */
+  newer: boolean;
+}
+
+export interface Filled {
+  rows: number;
+  emptyPercent: number;
+  distinct: number;
+  min: string | null;
+  max: string | null;
+}
+
+export interface InspectedColumn extends Filled {
+  name: string;
+  type: string;
+  common: Array<{ value: string; rows: number }>;
+  spread: Array<{ from: number | string; to: number | string; rows: number }>;
+  origin: {
+    table: string;
+    column: string;
+    sampledRows: number | null;
+    filled: Filled | null;
+  } | null;
+}
+
+export interface JoinedSide {
+  rows: number;
+  empty: number;
+  matched: number;
+  many: number;
+  most: number;
+}
+
+export interface InspectedJoin {
+  kind: 'inner' | 'left' | 'right' | 'full';
+  left: string;
+  right: string;
+  on: Array<{ left: string; right: string }>;
+  /** Why there are no numbers. */
+  unknown: string | null;
+  found: { left: JoinedSide; right: JoinedSide; after: number; oneIn: number } | null;
+}
+
+export interface Inspection {
+  table: InspectedTable;
+  /** `changed`: the rows are still of another query. `unread`: nobody can read it any more. */
+  query: 'read' | 'changed' | 'unread';
+  from: InspectedTable[];
+  sampledRows: number | null;
+  columns: InspectedColumn[];
+  moreColumns: number;
+  hiddenColumns: number;
+  problem: string | null;
+  joins: InspectedJoin[];
+  otherJoins: number;
+}
+
 export interface Wish {
   label: string;
   description: string | null;

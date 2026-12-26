@@ -39,6 +39,7 @@ func StoreFile(r *web.Request) *web.Response {
 		input.F("locale", "sometimes|nullable|string", input.In(files.Locales...)),
 		input.F("params", "sometimes|nullable"),
 		input.F("filters", "sometimes|nullable"),
+		input.F("sorts", "sometimes|nullable"),
 	)
 	if err != nil {
 		return web.Fail(err)

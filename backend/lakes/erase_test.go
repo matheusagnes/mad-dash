@@ -128,7 +128,7 @@ func TestErasingThatFailsIsAskedAgain(t *testing.T) {
 		s.wake()
 	}
 	failed := s.erasure()
-	if failed.Status != models.LakeLeft || *failed.Error != "lake.something_left" {
+	if failed.Status != models.LakeNotErased || *failed.Error != "lake.something_left" {
 		t.Fatalf("%+v", failed)
 	}
 	s.has("customer", "<nil> Ana Bia")

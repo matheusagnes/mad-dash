@@ -655,7 +655,15 @@ export function WidgetCell({
       )}
 
       <CardFilterControls dashUlid={dashUlid} defs={filterDefs} at={item.widget} />
-      <div ref={bodyRef} className="cell-block md-blocks min-h-0 flex-1 overflow-hidden">
+      <div
+        ref={bodyRef}
+        className={cn(
+          'cell-block md-blocks min-h-0 flex-1 overflow-hidden',
+          // Without the row of the title, the name in the block makes room for the menu.
+          hideTitle &&
+            '[@media(hover:none)]:[&_.block-head]:pe-10 [@media(hover:none)]:[&_.trend-head]:pe-10',
+        )}
+      >
         <PointPath reading={table.reading} onRead={table.onRead} />
         {query.isPending && (
           <div className="flex h-full flex-col gap-2 p-3" aria-live="polite">

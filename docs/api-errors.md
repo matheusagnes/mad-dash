@@ -38,6 +38,7 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `trash.purge_blocked` | 409 | The object cannot be erased while something still depends on it: a widget that a published dashboard shows, or a restricted collection with content inside, which would open to everybody. `details.reason` says which, and `details.count` how many. |
 | `trash.restore_blocked` | 409 | The object cannot be restored while the object it belongs to is still in the trash: a widget alert needs its widget back first, a dashboard subscription needs its dashboard. Restore the parent, then retry. |
 | `uploads.table_exists` | 409 | A CSV upload with `mode=create` targets a table that already exists in the organization's Uploads database. Pick another name, or resend with `mode=replace` to drop and rebuild that one table, or with `mode=append` to add the rows to it. |
+| `uploads.table_in_use` | 409 | A model, a widget or a copy in the lake reads the table that you are deleting, and would stop working. `details.usedBy` has them in `items`, and in `hidden` the number of the ones that you may not see. Send `anyway=1` to delete it all the same. |
 | `version.breaks` | 409 | Widgets would lose something or have other numbers, when a model goes back to a version or is saved with `anyway: false`. `details.consequences` lists each part with `kind` (`field`, `metric`, `segment`, or `dataset` for all of the model), `name`, `change` (`removed` or `changed`), `usedBy`, and `hidden`, the number of widgets that you may not see. Send `anyway: true` to go on. |
 | `version.conflict` | 409 | The dashboard changed since it was read — reload the latest state and retry the operation. |
 | `connector.in_use` | 409 | Accounts are still read through the connection (`details.accounts`), or [tables are sent](sending-tables.md) through it (`details.outlets`). Remove them first. |
@@ -189,20 +190,22 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `lake.plan_over` | 409 | The plan was decided, its 24 hours are over, or the table that it changes is gone. |
 | `lake.plan_changed` | 409 | The plan is not the one that was read, because something changed since. It was written again: read it and approve that one. |
 | `lake.no_source` | — | In a copy: its data source is in the trash, or got rules for its rows. |
-| `lake.source_changed` | — | In a copy: the table, its key or its date of change is not in the database any more. |
+| `lake.source_changed` | — | In a copy: a column that is copied, or that tells the rows apart, is not in the database any more. Somebody [decides](lake.md#when-your-table-changes) on the page of the table. |
+| `lake.version_gone` | 409 | The lake does not have a table as that copy left it any more. In a copy: the engine did not find it. |
+| `lake.table_gone` | — | In a copy: the table is not in the database any more, or its connection may not read it. |
 | `lake.no_key` | — | In a copy: the table has more than a million rows and no key to read it in parts. |
 | `lake.too_many_rows` | — | In a copy: more rows than `MD_LAKE_MAX_ROWS`. |
 | `lake.too_long` | — | In a copy: it read for longer than `MD_LAKE_MAX_MINUTES`. Copy only what changed. |
 | `lake.no_space` | — | In a copy: the organization has `MD_LAKE_MAX_GB` in the lake. |
 | `lake.out_of_order` | — | In a copy: the database gave rows that are not after the last ones, because it does not order the key of the table as it compares it. |
-| `lake.types_changed` | — | In a copy: the type of a column changed to one that does not fit in what was published. Copy the whole table again. |
+| `lake.types_changed` | — | In a copy: the type of a column changed to one that does not fit in what was published. Somebody [decides](lake.md#when-your-table-changes) on the page of the table. |
 | `lake.engine_off` | — | In a copy: the program that keeps the lake does not answer. |
 | `lake.engine_memory` | — | In a copy: the program needed more memory or temporary disk than it may use. |
 | `lake.something_left` | — | In the erasure of a person: something of them was still found afterwards. Ask for it again. |
 | `lake.key_unknown` | 409 | In a copy, or when looking for a person: the codes were made with an `APP_KEY` that the server does not have. Put it in `APP_PREVIOUS_KEYS`. When only the codes of a table are of that key, copying the table again is enough. |
 | `lake.key_changed` | — | In a copy: `APP_KEY` changed in the middle of it. Another run, of the whole table, began by itself. |
 | `lake.engine_failed` | — | In a copy: the program could not publish it. Its log says why. |
-| `transform.invalid` | 422 | A [generated table](lake.md#tables-made-of-others) cannot be made as it was asked. `details.reason` says why: `name`, `taken`, `room`, `params`, `columns`, `missing`, `mark`, `cycle`, `checks`, `dataset`, `calculated`, `engine` or `per_customer`. It is a 409 when somebody opens a table that has no rows yet (`empty`), or that changed since they looked (`changed`). |
+| `transform.invalid` | 422 | A [generated table](lake.md#tables-made-of-others) cannot be made as it was asked. `details.reason` says why: `name`, `taken`, `room`, `params`, `columns`, `missing`, `mark`, `cycle`, `checks`, `dataset`, `calculated`, `engine` or `per_customer`. Of the blocks of a drawing, `details.block` says which one, and the reason can also be `shape`, `from`, `repeated`, `result`, `many`, `long`, `condition`, `calculation`, `on`, `by`, `summary`, `sql` or `kind`. It is a 409 when somebody opens a table that has no rows yet (`empty`), or that changed since they looked (`changed`). |
 | `transform.running` | 409 | The table is being made. |
 | `transform.in_use` | 409 | Another generated table is made of it: `details.label`. |
 | `transform.origin_failed` | — | When making a table: one that it is made of was not made in the same round, so it stayed as it was. |

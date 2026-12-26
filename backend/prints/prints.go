@@ -51,7 +51,10 @@ type Board struct {
 	Values  map[string]any
 	Locale  string // pt-BR, en or es
 	// Card draws one widget as the reader sees it. It gives the name even when it fails.
-	Card func(ctx context.Context, ulid string) (string, *boards.Drawing, error)
+	Card func(ctx context.Context, ulid string, sort *boards.Sorted) (string, *boards.Drawing, error)
+	// Sorts is the order that the reader gave to some of the tables. The numbers in the texts are
+	// the same in any order, as on the screen.
+	Sorts map[string]*boards.Sorted
 	// Studio is the address of the studio, for the links to other dashboards that the reader
 	// may open.
 	Studio string
@@ -181,7 +184,7 @@ func (b *Board) draw(ctx context.Context, tell func(done, total int) error) (*dr
 		}
 	}
 	told, err := b.Document.Tell(ctx, d.reader, func(ctx context.Context, ulid string) (*boards.Drawing, error) {
-		_, drawing, err := b.Card(ctx, ulid)
+		_, drawing, err := b.Card(ctx, ulid, nil)
 
 		return drawing, err
 	})
@@ -228,7 +231,7 @@ func (b *Board) draw(ctx context.Context, tell func(done, total int) error) (*dr
 // note is nil for a link that the reader cannot open, and for what only does something on a screen.
 func (d *drawer) note(ctx context.Context, item dashboard.Item, text chart.Paragraphs) (*paper.Place, error) {
 	note := item.Note
-	if note.Closed || note.Write != "" {
+	if note.Closed || note.Write != "" || note.Variant == dashboard.CodeNote {
 		return nil, nil
 	}
 	place := &paper.Place{
@@ -316,7 +319,7 @@ func (d *drawer) spot(ctx context.Context, place *paper.Place, spot dashboard.Sp
 	case "accent":
 		put.Ink, put.Fill = "#ffffff", cmp.Or(d.dress.Brand.Accent, "#3565e8")
 	}
-	_, drawing, err := d.Card(ctx, spot.Widget)
+	_, drawing, err := d.Card(ctx, spot.Widget, nil)
 	if err == nil {
 		var drawn *chart.Drawn
 		drawn, err = services.From(ctx).Charts.Card(ctx, drawing.Block, chart.Look{Width: 200, Height: 100, Locale: d.Locale, Dress: d.dress.charts, Cells: 1})
@@ -344,7 +347,7 @@ func (d *drawer) spot(ctx context.Context, place *paper.Place, spot dashboard.Sp
 func (d *drawer) others(ctx context.Context, with []dashboard.Source) []chart.Other {
 	var others []chart.Other
 	for _, source := range with {
-		name, drawing, err := d.Card(ctx, source.Widget)
+		name, drawing, err := d.Card(ctx, source.Widget, d.Sorts[source.Widget])
 		if err != nil {
 			slog.WarnContext(ctx, "a card was drawn without one of its widgets", "dashboard", d.Document.Dashboard.ULID, "widget", source.Widget, "error", err)
 			others = append(others, chart.Other{Name: name})
@@ -361,7 +364,7 @@ func (d *drawer) others(ctx context.Context, with []dashboard.Source) []chart.Ot
 // card is nil for one that goes away without rows. A failure of the card is written on it,
 // and only what stops the whole file is an error.
 func (d *drawer) card(ctx context.Context, item dashboard.Item) (*paper.Place, error) {
-	name, drawing, err := d.Card(ctx, item.Widget)
+	name, drawing, err := d.Card(ctx, item.Widget, d.Sorts[item.Widget])
 	place := &paper.Place{Kind: paper.Card, Title: name}
 	if err == nil {
 		if drawing.Meta.RowCount == 0 && item.Style != nil && item.Style.HideEmpty {

@@ -231,7 +231,7 @@ func (c *sybaseConnection) send(kind byte, body []byte) error {
 		packet := binary.BigEndian.AppendUint16([]byte{kind, status}, uint16(size+sybaseHeader))
 		packet = append(append(packet, 0, 0, 0, 0), body[:size]...)
 		if _, err := c.network.Write(packet); err != nil {
-			return err
+			return unfinished(err) // a tunnel that fell says it here too
 		}
 		body = body[size:]
 	}

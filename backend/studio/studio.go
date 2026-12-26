@@ -26,6 +26,8 @@ const (
 	home     = "index.html"
 	embedded = "embed.html"
 	public   = "public.html"
+	framed   = "frame.html" // holds the next one
+	coded    = "code.html"  // where the code of a card runs
 )
 
 // Present says whether directory has a compiled frontend.
@@ -66,6 +68,11 @@ func page(w http.ResponseWriter, r *http.Request, files fs.FS, name string) {
 	text, err := fs.ReadFile(files, name)
 	if err != nil {
 		http.NotFound(w, r)
+		return
+	}
+	if name == framed || name == coded {
+		closed(w.Header(), codePolicy(r, name))
+		http.ServeContent(w, r, name, time.Time{}, strings.NewReader(string(text)))
 		return
 	}
 	policy, err := policyOf(r, name)

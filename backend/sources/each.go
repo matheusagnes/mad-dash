@@ -7,6 +7,7 @@ import (
 	"app/engine/result"
 	"app/engine/transport"
 	"app/models"
+	"app/rowaccess"
 )
 
 // Give takes some rows of an answer. The columns are always the ones of the first call,
@@ -43,6 +44,9 @@ func (d *Databases) each(ctx context.Context, source *models.DataSource, query a
 	}
 	to, err := d.connection(ctx, source)
 	if err != nil {
+		return false, err
+	}
+	if to.As, err = rowaccess.Role(ctx, source); err != nil {
 		return false, err
 	}
 	sql, args, err := native(source.Engine, query.sql, query.args)

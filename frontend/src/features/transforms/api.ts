@@ -1,5 +1,7 @@
 import { api, http } from '@/lib/http';
+import type { Flow } from './flow/flow';
 import type {
+  Inspection,
   Limits,
   Schedule,
   ScheduleWish,
@@ -27,6 +29,7 @@ export const transformsApi = {
   start: (ulid: string, how: { whole?: boolean; anyway?: boolean }) =>
     api.post<Transform>(`${BASE}/${ulid}/runs`, how),
   cancel: (ulid: string, run: string) => api.post<Transform>(`${BASE}/${ulid}/runs/${run}/cancel`),
+  inspect: (ulid: string) => api.get<Inspection>(`${BASE}/${ulid}/inspection`),
   versions: async (ulid: string, page: number) => {
     const answer = await http<Version[]>(`${BASE}/${ulid}/versions?page=${page}`);
     return { versions: answer.data, total: Number(answer.meta?.total ?? answer.data.length) };
@@ -34,6 +37,8 @@ export const transformsApi = {
   restore: (ulid: string, version: number) =>
     api.post<Transform>(`${BASE}/${ulid}/versions/${version}/restore`),
   open: (ulid: string, open: boolean) => api.put<Transform>(`${BASE}/${ulid}/opening`, { open }),
+  flow: (sql: string) => api.post<Flow>(`${BASE}/flow`, { sql }),
+  flowSql: (flow: Flow) => api.post<{ sql: string; loose: string[] }>(`${BASE}/flow/sql`, { flow }),
   convert: (wish: { datasetUlid: string; name: string; label: string }) =>
     api.post<Transform>(`${BASE}/from-model`, wish),
   readInModel: (ulid: string) => api.post<Transform>(`${BASE}/${ulid}/model`),

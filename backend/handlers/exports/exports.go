@@ -67,7 +67,7 @@ func Store(r *web.Request) *web.Response {
 }
 
 // StoreBoard asks for a whole dashboard in PDF, or as a workbook with a sheet for each card, with
-// the filters as the person has them.
+// the filters and the order of the tables as the person has them.
 func StoreBoard(r *web.Request) *web.Response {
 	data, err := input.Read(r)
 	if err != nil {
@@ -79,6 +79,7 @@ func StoreBoard(r *web.Request) *web.Response {
 		input.F("mode", "sometimes|nullable|string", input.In("draft")),
 		input.F("params", "sometimes|nullable"),
 		input.F("filters", "sometimes|nullable"),
+		input.F("sorts", "sometimes|nullable"),
 	)
 	if err != nil {
 		return web.Fail(err)

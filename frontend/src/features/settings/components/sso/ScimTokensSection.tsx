@@ -31,6 +31,7 @@ import {
   DialogContent,
   DialogDescription,
   DialogFooter,
+  DialogForm,
   DialogHeader,
   DialogTitle,
 } from '@/shared/ui/dialog';
@@ -132,7 +133,10 @@ export function ScimTokensSection({ baseUrl, enabled }: { baseUrl: string; enabl
 
       <ul className="flex flex-col gap-2">
         {live.map((token) => (
-          <li key={token.id} className="flex flex-wrap items-center gap-3 rounded-lg border bg-card p-3">
+          <li
+            key={token.id}
+            className="flex flex-wrap items-center gap-3 rounded-lg border bg-card p-3"
+          >
             <KeyRound className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium">{token.name}</p>
@@ -157,24 +161,26 @@ export function ScimTokensSection({ baseUrl, enabled }: { baseUrl: string; enabl
             <DialogTitle>{t('sso.scim.newToken')}</DialogTitle>
             <DialogDescription>{t('sso.scim.newTokenHint')}</DialogDescription>
           </DialogHeader>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="scim-token-name">{t('sso.scim.tokenName')}</Label>
-            <Input
-              id="scim-token-name"
-              value={name}
-              placeholder="Okta"
-              onChange={(event) => setName(event.target.value)}
-            />
-          </div>
-          <DialogFooter>
-            <Button
-              type="button"
-              disabled={name.trim() === '' || mint.isPending}
-              onClick={create}
-            >
-              {mint.isPending ? t('sso.scim.minting') : t('sso.scim.mint')}
-            </Button>
-          </DialogFooter>
+          <DialogForm
+            onSubmit={() => {
+              if (name.trim() !== '' && !mint.isPending) void create();
+            }}
+          >
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="scim-token-name">{t('sso.scim.tokenName')}</Label>
+              <Input
+                id="scim-token-name"
+                value={name}
+                placeholder="Okta"
+                onChange={(event) => setName(event.target.value)}
+              />
+            </div>
+            <DialogFooter>
+              <Button type="submit" disabled={name.trim() === '' || mint.isPending}>
+                {mint.isPending ? t('sso.scim.minting') : t('sso.scim.mint')}
+              </Button>
+            </DialogFooter>
+          </DialogForm>
         </DialogContent>
       </Dialog>
 

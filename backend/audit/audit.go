@@ -43,6 +43,13 @@ func From(ctx context.Context, channel models.Channel, address string) context.C
 	return context.WithValue(ctx, key{}, origin{channel, address})
 }
 
+// Channel is the way that a request came in, or empty.
+func Channel(ctx context.Context) models.Channel {
+	from, _ := ctx.Value(key{}).(origin)
+
+	return from.channel
+}
+
 // ByAssistant is for what the chat does for a person. A program that came through MCP is
 // already known to be one.
 func ByAssistant(ctx context.Context) context.Context {

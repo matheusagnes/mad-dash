@@ -27,9 +27,11 @@ import { createInstance } from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import { addPdfTexts } from '@/shared/export/pdf-texts';
 import { addFilterTexts } from '@/shared/filters/texts';
+import { addOwnTexts } from '@/shared/own/texts';
 import { addPeriodTexts } from '@/shared/period/texts';
 import { addPointTexts } from '@/shared/points/texts';
 import { addTableTexts } from '@/shared/table/texts';
+import { addTimelineTexts } from '@/shared/timeline/texts';
 import { setEventMarkerStrings } from '@/shared/blocks/annotations';
 import { setBlockLocale } from '@/shared/blocks/format';
 import { interpolation, textNumbers } from '@/shared/text-numbers';
@@ -110,10 +112,6 @@ const resources = {
         limitBodyCount:
           'Você já usou as {{limit}} perguntas deste {{period}}. A cota é renovada automaticamente no próximo período.',
         period: { month: 'mês', day: 'dia', hour: 'hora' },
-      },
-      timeline: {
-        empty: 'Nada aconteceu nesta linha do tempo ainda.',
-        more: 'Há eventos mais antigos, que não aparecem aqui.',
       },
       foot: {
         version: 'versão publicada {{version}}',
@@ -199,10 +197,6 @@ const resources = {
           'You have used all {{limit}} questions for this {{period}}. The allowance renews automatically next period.',
         period: { month: 'month', day: 'day', hour: 'hour' },
       },
-      timeline: {
-        empty: 'Nothing has happened in this timeline yet.',
-        more: 'There are older events, which are not shown here.',
-      },
       foot: {
         version: 'published version {{version}}',
         readonly: 'Read-only public view',
@@ -285,10 +279,6 @@ const resources = {
         limitBodyCount:
           'Ya usaste las {{limit}} preguntas de este {{period}}. La cuota se renueva automáticamente en el próximo período.',
         period: { month: 'mes', day: 'día', hour: 'hora' },
-      },
-      timeline: {
-        empty: 'Todavía no pasó nada en esta línea de tiempo.',
-        more: 'Hay eventos más antiguos, que no aparecen aquí.',
       },
       foot: {
         version: 'versión publicada {{version}}',
@@ -374,10 +364,6 @@ const resources = {
           'Vous avez utilisé les {{limit}} questions de ce {{period}}. Le quota se renouvelle automatiquement à la période suivante.',
         period: { month: 'mois', day: 'jour', hour: 'créneau horaire' },
       },
-      timeline: {
-        empty: 'Il ne s’est encore rien passé sur cette chronologie.',
-        more: 'Il y a des événements plus anciens, qui ne sont pas affichés ici.',
-      },
       foot: {
         version: 'version publiée {{version}}',
         readonly: 'Consultation publique en lecture seule',
@@ -459,9 +445,11 @@ void publicI18n
     interpolation,
   });
 addPeriodTexts(publicI18n);
+addTimelineTexts(publicI18n);
 addTableTexts(publicI18n);
 addPointTexts(publicI18n);
 addFilterTexts(publicI18n);
+addOwnTexts(publicI18n);
 addPdfTexts(publicI18n);
 
 /**
