@@ -108,8 +108,15 @@ export function QueryPerformancePanel() {
               </div>
 
               <div className="flex flex-col gap-2">
-                <h3 className="text-sm font-medium text-foreground">{t('stats.bySource')}</h3>
-                <div className="overflow-x-auto rounded-lg border border-border">
+                <h3 id="performance-by-source" className="text-sm font-medium text-foreground">
+                  {t('stats.bySource')}
+                </h3>
+                <div
+                  role="region"
+                  aria-labelledby="performance-by-source"
+                  tabIndex={0}
+                  className="overflow-x-auto rounded-lg border border-border"
+                >
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="border-b border-border text-left text-xs text-muted-foreground">
