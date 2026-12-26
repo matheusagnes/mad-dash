@@ -20,6 +20,7 @@ import { cardFailure } from '@/shared/filters/texts';
 import { useTableReader } from '../lib/reader';
 import { usePublicStore } from '../store';
 import type { PublicLayoutItem } from '../types';
+import { PublicCardFilters } from './PublicFilterBar';
 import { PIcon } from './icons';
 
 // The cell header already shows the widget name; a block-level title would
@@ -105,6 +106,7 @@ export function PublicWidgetCell({ item }: { item: PublicLayoutItem }) {
         </div>
       )}
 
+      <PublicCardFilters at={item.widget} />
       <div className="ecell-body cell-block">
         <PointPath reading={table.reading} onRead={table.onRead} />
         {loading && !cell?.block && (

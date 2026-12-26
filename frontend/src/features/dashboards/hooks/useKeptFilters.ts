@@ -5,6 +5,7 @@ import { toast } from '@/shared/ui/sonner';
 import { defaultValueOf, type FilterValues } from '@/shared/filters/filters';
 import { dashboardsApi } from '../api';
 import { type DrillCrumb, useEditorStore } from '../editor-store';
+import { rememberFilters, sessionFilters } from '../lib/session-filters';
 import { dashboardKeys } from '../queries';
 import type { Dashboard, DashboardFilterDef } from '../types';
 
@@ -29,12 +30,20 @@ export function toKeep(
 const sorted = (values: FilterValues) =>
   JSON.stringify(Object.entries(values).sort(([a], [b]) => (a < b ? -1 : 1)));
 
+interface Opening {
+  /** The filters in the address. With any of them, the ones of the last visit stay out. */
+  asked: FilterValues;
+  /** A click on another dashboard brings its own filters. */
+  isLanding: boolean;
+  /** The person and the organization that the filters of this browser tab belong to. */
+  owner: string;
+  failed: string;
+}
+
 /** Puts back the filters that the person left in a dashboard, and remembers the next ones. */
 export function useKeptFilters(
   dashboard: Dashboard | undefined,
-  /** A link brings its own filters. */
-  isLanding: boolean,
-  failed: string,
+  { asked, isLanding, owner, failed }: Opening,
 ) {
   const queryClient = useQueryClient();
   const ulid = dashboard?.ulid;
@@ -45,7 +54,9 @@ export function useKeptFilters(
   const values = useEditorStore((s) => s.filterValues);
   const drilled = useEditorStore((s) => s.drillStack);
   const startFilters = useEditorStore((s) => s.startFilters);
-  const saved = useRef<{ ulid?: string; values: FilterValues }>({ values: {} });
+  const openFilters = useEditorStore((s) => s.openFilters);
+  const saved = useRef<{ ulid?: string; address?: string; values: FilterValues }>({ values: {} });
+  const address = Object.keys(asked).length > 0 ? JSON.stringify(asked) : '';
 
   const save = useMemo(
     () =>
@@ -66,13 +77,38 @@ export function useKeptFilters(
       save.flush();
       saved.current = { ulid, values: chosen ?? {} };
     }
+    // How it opens is not a choice of the person: only what changes after it is.
+    const startWith = (start: FilterValues) => {
+      saved.current.values = toKeep(defs, start, [], {});
+      return start;
+    };
+    if (address !== '' && saved.current.address !== address) {
+      saved.current.address = address;
+      openFilters(startWith(JSON.parse(address) as FilterValues));
+      return;
+    }
     if (!isStarted) {
-      if (!isLanding) startFilters(chosen ?? {});
+      if (!isLanding) startFilters(startWith({ ...chosen, ...sessionFilters(owner, defs) }));
       return;
     }
     const next = toKeep(defs, values, drilled, saved.current.values);
+    rememberFilters(owner, defs, next);
     if (sorted(next) === sorted(saved.current.values)) return;
     saved.current.values = next;
     save(ulid, next);
-  }, [ulid, defs, chosen, isBound, isLanding, isStarted, values, drilled, startFilters, save]);
+  }, [
+    ulid,
+    defs,
+    chosen,
+    isBound,
+    isLanding,
+    isStarted,
+    values,
+    drilled,
+    startFilters,
+    openFilters,
+    save,
+    address,
+    owner,
+  ]);
 }

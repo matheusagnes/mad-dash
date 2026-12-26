@@ -1,7 +1,7 @@
 package feature_test
 
 import (
-	"maps"
+	stdmaps "maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -268,7 +268,7 @@ func TestWhatAnotherCardReadsIsNeeded(t *testing.T) {
 	for _, one := range w.findings("broken") {
 		reasons[one.Name] = one.Reason
 	}
-	if want := map[string]string{"By question": "missing_card", "By goal": "missing_card", "By model": "missing_model", "By table": "missing_tables"}; !maps.Equal(reasons, want) {
+	if want := map[string]string{"By question": "missing_card", "By goal": "missing_card", "By model": "missing_model", "By table": "missing_tables"}; !stdmaps.Equal(reasons, want) {
 		t.Errorf("got %v", reasons)
 	}
 }

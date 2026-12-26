@@ -3,7 +3,13 @@ import type { i18n as I18n } from 'i18next';
 import { mix } from '@/shared/blocks/color';
 import { resolveTheme } from '@/shared/blocks/echarts/theme';
 import type { Tone } from '@/shared/blocks/types';
-import { defaultValueOf, type FilterLike, fillWith, sayFilter } from '@/shared/filters/filters';
+import {
+  defaultValueOf,
+  type FilterLike,
+  fillAddress,
+  fillWith,
+  sayFilter,
+} from '@/shared/filters/filters';
 import { addFilterTexts } from '@/shared/filters/texts';
 import { type Paragraph, readMarkdown } from '@/shared/notes/read';
 import { addPeriodTexts } from '@/shared/period/texts';
@@ -24,14 +30,20 @@ export interface AskedWords {
   filters: FilterLike[];
   /** The values that somebody chose, by the key of the filter. */
   values: Record<string, unknown>;
-  texts: Array<{ title?: string; text: string; tone?: Tone | 'info' }>;
+  texts: Array<{ title?: string; text: string; tone?: Tone | 'info'; url?: string }>;
   conditions?: ChosenCondition[];
 }
 
 export interface BoardWords {
   filters: Array<{ label: string; value: string }>;
   /** The color and the ground are the ones of its tone. */
-  texts: Array<{ title: string; paragraphs: Paragraph[]; color: string; fill: string }>;
+  texts: Array<{
+    title: string;
+    paragraphs: Paragraph[];
+    color: string;
+    fill: string;
+    url: string;
+  }>;
 }
 
 /** The little of i18next that these words need. */
@@ -101,12 +113,13 @@ export function boardWords({
   }));
   return {
     filters: [...ofBoard, ...ofTable],
-    texts: texts.map(({ title = '', text, tone }) => {
+    texts: texts.map(({ title = '', text, tone, url = '' }) => {
       const theme = resolveTheme();
       const color = !tone || tone === 'info' ? theme.palette[0] : theme.tones[tone];
       return {
         title: fill(title),
         paragraphs: readMarkdown(text, fill),
+        url: fillAddress(url, filters, chosen),
         color,
         fill: mix(color, '#ffffff', 0.08),
       };

@@ -3008,6 +3008,12 @@
       "DashboardFilter": {
         "properties": {
           "default": {},
+          "group": {
+            "type": "string"
+          },
+          "in": {
+            "type": "string"
+          },
           "key": {
             "type": "string"
           },
@@ -3033,7 +3039,13 @@
               }
             ]
           },
+          "place": {
+            "type": "string"
+          },
           "required": {
+            "type": "boolean"
+          },
+          "session": {
             "type": "boolean"
           },
           "type": {
@@ -5554,6 +5566,35 @@
         ],
         "type": "object"
       },
+      "Grid": {
+        "properties": {
+          "freeze": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "list": {
+            "type": "boolean"
+          },
+          "numbers": {
+            "type": "boolean"
+          },
+          "stripes": {
+            "type": "boolean"
+          },
+          "widths": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object"
+          },
+          "wrap": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "Group": {
         "properties": {
           "count": {
@@ -6723,6 +6764,9 @@
       },
       "Layout": {
         "properties": {
+          "filterBar": {
+            "type": "string"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/Item"
@@ -10745,6 +10789,16 @@
             "type": [
               "boolean",
               "null"
+            ]
+          },
+          "grid": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Grid"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "groupBy": {
