@@ -84,8 +84,8 @@ describe('PublishBar', () => {
     await user.click(trigger);
 
     const list = await screen.findByTestId('change-list');
-    expect(list).toHaveTextContent('Widget adicionado: Clientes');
-    expect(list).toHaveTextContent('Widget movido: Vendas');
+    expect(list).toHaveTextContent('Análise adicionada: Clientes');
+    expect(list).toHaveTextContent('Análise movida: Vendas');
     expect(list).toHaveTextContent('Filtro adicionado: country');
   });
 
@@ -151,7 +151,7 @@ describe('PublishBar', () => {
 
     await user.click(await screen.findByText('1 alteração não publicada'));
     expect(await screen.findByTestId('change-list')).toHaveTextContent(
-      'Widget adicionado: Clientes',
+      'Análise adicionada: Clientes',
     );
   });
 
@@ -189,7 +189,7 @@ describe('PublishBar', () => {
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveTextContent('Publicar dashboard');
     // read-only change list inside the modal
-    expect(dialog).toHaveTextContent('Widget adicionado');
+    expect(dialog).toHaveTextContent('Análise adicionada');
 
     await user.type(screen.getByLabelText('Nota (opcional)'), 'ajustes');
     await user.click(within(dialog).getByRole('button', { name: 'Publicar' }));

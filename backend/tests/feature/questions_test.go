@@ -257,8 +257,8 @@ func TestAQuestionSaysNothingOfTheOneThatItReads(t *testing.T) {
 
 	// Nor which name it lost.
 	ofBosses := r.make(t, "Bosses", map[string]any{"display": map[string]any{"type": "table"}, "query": map[string]any{
-		"source": map[string]any{"model": r.regions.ULID}, "dimensions": []string{"called", "boss"},
-	}}, nil)
+		"dimensions": []string{"called", "boss"},
+	}}, map[string]any{"datasetUlid": r.regions.ULID})
 	definition := regionModel()
 	definition["fields"] = definition["fields"].([]any)[:1]
 	r.owner.PatchJSON("/api/v1/datasets/"+r.regions.ULID, map[string]any{"definition": definition}).AssertOK()

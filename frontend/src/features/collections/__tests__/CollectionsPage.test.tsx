@@ -79,9 +79,12 @@ function open(address: string) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
-  const router = createMemoryRouter([{ path: '/colecoes/:ulid?', element: <CollectionsPage /> }], {
-    initialEntries: [address],
-  });
+  const router = createMemoryRouter(
+    [{ path: '/collections/:ulid?', element: <CollectionsPage /> }],
+    {
+      initialEntries: [address],
+    },
+  );
   render(
     <QueryClientProvider client={client}>
       <RouterProvider router={router} />
@@ -91,13 +94,13 @@ function open(address: string) {
 
 describe('The page of folders', () => {
   it('shows what is in a folder, of every kind, and the way to it', async () => {
-    open('/colecoes/sales');
+    open('/collections/sales');
     expect(await screen.findByRole('link', { name: 'Resumo' })).toHaveAttribute(
       'href',
       '/dashboards/board',
     );
     expect(screen.getByRole('link', { name: 'Receita' })).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Sul' })).toHaveAttribute('href', '/colecoes/south');
+    expect(screen.getByRole('link', { name: 'Sul' })).toHaveAttribute('href', '/collections/south');
     expect(screen.queryByRole('link', { name: 'Ana' })).not.toBeInTheDocument();
     const path = screen.getByRole('navigation', { name: 'Caminho da coleção' });
     expect(within(path).getByText('Vendas')).toHaveAttribute('aria-current', 'page');
@@ -105,7 +108,7 @@ describe('The page of folders', () => {
 
   it('moves and deletes several at once, only the ones that the member may change', async () => {
     const user = userEvent.setup();
-    open('/colecoes/sales');
+    open('/collections/sales');
     expect(await screen.findByRole('checkbox', { name: 'Escolher Fechado' })).toBeDisabled();
     await user.click(screen.getByRole('checkbox', { name: 'Escolher todos' }));
     expect(screen.getByText('3 escolhidos')).toBeVisible();
@@ -134,21 +137,21 @@ describe('The page of folders', () => {
 
   it('only reads for a viewer', async () => {
     role = 'viewer';
-    open('/colecoes/sales');
+    open('/collections/sales');
     expect(await screen.findByRole('link', { name: 'Resumo' })).toBeVisible();
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Nova coleção' })).not.toBeInTheDocument();
   });
 
   it('keeps the personal folder where it is', async () => {
-    open('/colecoes/own');
+    open('/collections/own');
     expect(await screen.findByText(/Só você e os administradores/)).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Excluir' })).not.toBeInTheDocument();
   });
 
   it('says when nobody can tell what is not used', async () => {
     unused = { counting: false, days: 90, items: [], more: false };
-    open('/colecoes?unused');
+    open('/collections?unused');
     expect(await screen.findByText(/O registro de uso está desligado/)).toBeVisible();
   });
 });

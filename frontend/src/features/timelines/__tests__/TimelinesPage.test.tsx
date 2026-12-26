@@ -76,7 +76,7 @@ describe('TimelinesPage', () => {
     // …and a cheaper second move than "create one now".
     expect(screen.getByRole('link', { name: 'Primeiros passos' })).toHaveAttribute(
       'href',
-      '/primeiros-passos',
+      '/getting-started',
     );
   });
 

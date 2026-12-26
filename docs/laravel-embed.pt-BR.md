@@ -31,7 +31,7 @@ React, testes e instruções completas. Foi verificado com Laravel 13 / PHP 8.4;
 adapte explicitamente o modelo de contas e permissões do ERP conforme o README.
 
 - Copie serviço, controller e configuração. Mescle a rota em `routes/web.php`.
-- Crie uma chave com o papel **Edição** em **Configurações → Integrações → Chaves
+- Crie uma chave com o papel **Edição** em **Configurações → Chaves
   de API**.
 - Defina `MAD_DASH_API_URL`, `MAD_DASH_API_KEY`, `MAD_DASH_DASHBOARD` e
   `MAD_DASH_CUSTOMER_PARAMETER` no servidor. A chave não entra em variável `VITE_`

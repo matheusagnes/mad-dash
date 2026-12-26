@@ -203,7 +203,7 @@ wrote on the member comes before either.
 
 > Google Workspace does **not** send group memberships in a SAML assertion.
 > Use SCIM group push (below) if you want groups to drive roles, or map
-> everyone to a default role and adjust individuals in Settings › Members.
+> everyone to a default role and adjust individuals in Settings › Team.
 
 ### SCIM
 

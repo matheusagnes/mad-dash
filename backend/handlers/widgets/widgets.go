@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"fmt"
 	"maps"
 	"net/http"
@@ -34,6 +35,7 @@ type summary struct {
 	Name        string              `json:"name"`
 	Description *string             `json:"description"`
 	Kind        string              `json:"kind"`
+	Chart       string              `json:"chart,omitzero"` // what it is drawn as
 	DataSource  *content.Source     `json:"dataSource"`
 	Dataset     *dataset            `json:"dataset"`
 	Collection  *content.Collection `json:"collection"`
@@ -70,12 +72,8 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	sent, err := input.Read(r)
-	if err != nil {
-		return web.Fail(err)
-	}
 	var home *models.Dashboard
-	if ulid := sent.String("dashboard"); ulid != "" {
+	if ulid := r.URL.Query().Get("dashboard"); ulid != "" {
 		if home, err = content.Find[models.Dashboard](r, may, ulid); err != nil {
 			return web.Fail(err)
 		}
@@ -383,6 +381,23 @@ func show(ctx context.Context, may *permissions.Permissions, w *models.Widget, a
 	return answer(shown[0])
 }
 
+// chartOf is empty for a spec that cannot be read, which the lists tell in another way.
+func chartOf(w *models.Widget) string {
+	if w.Kind == string(widget.Pivot) {
+		return w.Kind
+	}
+	var spec struct {
+		Display struct {
+			Type string `json:"type"`
+		} `json:"display"`
+	}
+	if json.Unmarshal([]byte(w.Spec), &spec) != nil {
+		return ""
+	}
+
+	return spec.Display.Type
+}
+
 // homesOf are the dashboards that the widgets are only for, by id.
 func homesOf(ctx context.Context, may *permissions.Permissions, widgets []models.Widget) (map[int64]*home, error) {
 	homes := map[int64]*home{}
@@ -439,7 +454,7 @@ func summaries(ctx context.Context, may *permissions.Permissions, widgets ...mod
 	for i := range widgets {
 		w := &widgets[i]
 		shown[i] = summary{
-			ULID: w.ULID, Permissions: details[i].Permissions, Name: w.Name, Description: w.Description, Kind: w.Kind,
+			ULID: w.ULID, Permissions: details[i].Permissions, Name: w.Name, Description: w.Description, Kind: w.Kind, Chart: chartOf(w),
 			DataSource: details[i].DataSource, Collection: details[i].Collection, Owner: details[i].Owner, SpecHash: w.SpecHash,
 			CreatedAt: api.Time(&w.CreatedAt), UpdatedAt: api.Time(&w.UpdatedAt), Marks: details[i].Marks,
 		}

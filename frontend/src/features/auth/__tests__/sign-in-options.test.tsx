@@ -51,7 +51,7 @@ it('takes an old password to the page of the new one', async () => {
   renderWithProviders(
     <Routes>
       <Route path="/login" element={<LoginPage />} />
-      <Route path="/redefinir-senha" element={<p>The new one</p>} />
+      <Route path="/reset-password" element={<p>The new one</p>} />
     </Routes>,
     { route: '/login' },
   );

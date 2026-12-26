@@ -5,7 +5,7 @@ in git, review a change before it is live, and take them from one installation t
 
 There are four ways to work with the same files:
 
-- **Settings › Integrations › Content as code**, in the studio;
+- **Settings › Content as code**, in the studio;
 - a **git repository** that mad-dash reads and proposes to;
 - the **command line**, [`@mad-dash/cli`](../packages/mad-dash-cli/README.md), or the
   [API](api.md) that it uses;
@@ -80,6 +80,8 @@ are applied, all of them or none.
 - A file opens a collection to nobody: `restricted` and `parent`, the slug of the collection
   around it, only count when the collection is made. The folder that is only of one person goes
   as a restricted one.
+- The [first page](governance.md#home-page-of-the-organization) is a choice of each organization,
+  and is not in the files.
 - When a file takes something to a collection where more people see it, the plan says so, and the
   [audit trail](audit.md) has it once it is applied.
 

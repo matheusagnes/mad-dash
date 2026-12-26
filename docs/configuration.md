@@ -306,7 +306,7 @@ windows below are the only thing standing between a busy install and unbounded g
 | `MD_USAGE_VIEW_DEDUPE_S` | `60` | how long a dashboard view suppresses further views of the same dashboard by the same viewer, so auto-refresh and tab switches do not inflate the count. The visits of [public links](public-links.md#visits) follow it too; `0` disables the dedupe |
 | `MD_USAGE_SAMPLE_RENDERS` | `1.0` | fraction of widget **renders** recorded, `0.0`–`1.0`. One page view is a dozen renders, so this is the knob that matters at scale; views are never sampled |
 | `MD_QUERY_RUN_RETENTION_DAYS` | `90` | `query_runs` (the per-execution audit log behind the query history and the performance panel) older than this are deleted by `mad-dash:prune-query-runs` |
-| `MD_QUERY_RUN_MAX_STATS_DAYS` | `90` | longest window Settings › Performance may aggregate over |
+| `MD_QUERY_RUN_MAX_STATS_DAYS` | `90` | longest window Settings › Query performance may aggregate over |
 | `MD_MCP_LOG_RETENTION_DAYS` | `90` | what each agent token called (`mcp_access_logs`) longer ago than this is deleted by `mad-dash:prune-agent-calls` |
 | `MD_AUDIT_RETENTION_DAYS` | `365` | lines of the [audit trail](audit.md) older than this are deleted by `mad-dash:prune-audit` |
 | `MD_WEBHOOK_RETENTION_DAYS` | `30` | messages of [webhooks](webhooks.md) older than this are deleted by `mad-dash:prune-webhooks`, with what each one was answered |
@@ -366,7 +366,7 @@ signing secrets) is encrypted at rest with `APP_KEY` — the same key that prote
 source credentials, so the same backup rule applies.
 
 Each channel stores its own health (`last_delivery_at`, `last_error`), shown in
-Settings › Notifications, and every screen has an **Send test** button that performs a
+Settings › Delivery channels, and every screen has an **Send test** button that performs a
 real delivery. That is the fastest way to prove SMTP credentials, a Slack webhook or a
 receiver's signature verification actually work, without waiting for 09:00.
 

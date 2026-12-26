@@ -229,7 +229,7 @@ test('a viewer opens real saved results without authoring controls or an authori
       '/models/new?mode=sql',
       '/widgets/new?kind=sql',
       '/kits',
-      '/primeiros-passos',
+      '/getting-started',
     ]) {
       await page.goto(path);
       await expect(page).toHaveURL(path.startsWith('/models') ? /\/models$/ : /\/home$/);
