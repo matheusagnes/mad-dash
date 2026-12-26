@@ -133,3 +133,5 @@ jobs:
       # Redshift has no image. This has its functions, and the rest is what the two share.
       - run: docker exec -i postgres psql -v ON_ERROR_STOP=1 -U postgres < engine/dbtest/redshift.sql
       - run: go test -p 1 ./engine/transport ./engine/sqltext ./engine/sqlgen ./engine/calculation ./copies
+      - if: failure()
+        run: docker logs spark 2>&1 | grep -E "ERROR|WARN|Exception" | tail -100

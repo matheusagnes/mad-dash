@@ -793,13 +793,16 @@ func TestEverybodySharesAFewConnections(t *testing.T) {
 
 func TestVersionAndPlan(t *testing.T) {
 	each(t, func(t *testing.T, source Source) {
+		if source.Engine == MongoDB {
+			t.Skip("a database without collections is refused, and it has a test of its own")
+		}
 		pools := open(t, quick)
 		status, err := pools.Ping(t.Context(), source)
 		if err != nil || status.Version == "" {
 			t.Errorf("%+v, %v", status, err)
 		}
 		plan, err := pools.Explain(t.Context(), source, one(source.Engine))
-		silent := source.Engine == SQLServer || source.Engine == Oracle || source.Engine == Firebird || source.Engine == MongoDB
+		silent := source.Engine == SQLServer || source.Engine == Oracle || source.Engine == Firebird
 		if err != nil || len(plan.Rows) == 0 && !silent {
 			t.Errorf("%+v, %v", plan, err)
 		}
