@@ -449,6 +449,9 @@ func (c *Card) begin(ctx context.Context, request *Request) (*drawer, error) {
 	if err := c.MustBeTable(); err != nil {
 		return nil, err
 	}
+	if request.Table == nil {
+		request.Table = FirstPage()
+	}
 	d, err := c.drawer(ctx, request)
 	if err != nil {
 		return nil, err

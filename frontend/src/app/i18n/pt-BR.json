@@ -6216,8 +6216,7 @@
       "hint": "Nenhum voltou sozinho. Marque os que devem continuar; os outros ficam desligados.",
       "alert": "alerta",
       "subscription": "assinatura",
-      "resume_one": "Religar {{count}} envio",
-      "resume_other": "Religar {{count}} envios",
+      "resume": "Religar os marcados",
       "forget": "Deixar todos desligados"
     },
     "shared": {

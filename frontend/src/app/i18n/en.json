@@ -6216,8 +6216,7 @@
       "hint": "None of them went on by itself. Choose the ones to go on; the others stay off.",
       "alert": "alert",
       "subscription": "subscription",
-      "resume_one": "Turn {{count}} delivery on",
-      "resume_other": "Turn {{count}} deliveries on",
+      "resume": "Turn the chosen ones on",
       "forget": "Leave all of them off"
     },
     "shared": {

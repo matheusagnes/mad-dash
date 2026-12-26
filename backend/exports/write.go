@@ -108,6 +108,9 @@ func known(err error) string {
 	if refused, ok := errors.AsType[*failure.Error](err); ok {
 		return refused.Code
 	}
+	if db.IsNotFound(err) { // it was deleted, or closed to them, while the file waited
+		return api.ResourceNotFound
+	}
 
 	return ""
 }

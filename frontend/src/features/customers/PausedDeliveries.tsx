@@ -59,7 +59,7 @@ export function PausedDeliveries({ customer }: { customer: CustomerDetail }) {
           disabled={chosen.length === 0 || resume.isPending}
           onClick={() => answer(chosen)}
         >
-          {t('paused.resume', { count: chosen.length })}
+          {t('paused.resume')}
         </Button>
         <Button
           size="sm"

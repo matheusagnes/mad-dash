@@ -6216,8 +6216,7 @@
       "hint": "Ninguno volvió solo. Marca los que deben continuar; los demás quedan apagados.",
       "alert": "alerta",
       "subscription": "suscripción",
-      "resume_one": "Reactivar {{count}} envío",
-      "resume_other": "Reactivar {{count}} envíos",
+      "resume": "Reactivar los marcados",
       "forget": "Dejar todos apagados"
     },
     "shared": {

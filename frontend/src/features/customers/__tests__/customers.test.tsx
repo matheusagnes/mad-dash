@@ -168,7 +168,7 @@ describe('the page of one', () => {
     const monday = await screen.findByRole('checkbox', { name: /Monday/ });
     expect(monday).not.toBeChecked();
     await userEvent.click(monday);
-    await userEvent.click(screen.getByRole('button', { name: 'Turn 1 delivery on' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Turn the chosen ones on' }));
     await waitFor(() => expect(chosen).toEqual({ chosen: ['s-1'] }));
   });
 

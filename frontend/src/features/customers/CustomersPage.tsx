@@ -111,7 +111,7 @@ export function CustomersPage() {
           )}
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {shown.map((customer) => (
-              <li key={customer.ulid}>
+              <li key={customer.ulid} className="min-w-0">
                 <Link
                   to={`/clientes/${customer.ulid}`}
                   className="flex h-full flex-col gap-3 rounded-xl border border-border bg-card p-4 transition-colors hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"

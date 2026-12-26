@@ -19,17 +19,25 @@ import (
 	"app/tenant"
 )
 
-// Query reads the content that the member may know of.
+// Query reads the content that the member may know of. For the people of a customer that is what
+// was published to them, and not what it is made of.
 func Query[M any](ctx context.Context, may *permissions.Permissions) *model.Builder[M] {
 	query := tenant.Query[M](ctx)
 	var row M
 	switch any(row).(type) {
 	case models.Collection:
 		return permissions.Except(query, may, models.CollectionSubject, "id")
-	case models.DataSource:
-		return permissions.Except(query, may, models.DataSourceSubject, "id")
 	case models.Dashboard: // each of its widgets has a data source, checked when it is read
+		if may.External() {
+			query = query.WhereNotNull("published_version_id")
+		}
 	default:
+		if may.External() {
+			return query.WhereIn("id", []int64{})
+		}
+		if _, isSource := any(row).(models.DataSource); isSource {
+			return permissions.Except(query, may, models.DataSourceSubject, "id")
+		}
 		query = permissions.Except(query, may, models.DataSourceSubject, "data_source_id")
 	}
 
