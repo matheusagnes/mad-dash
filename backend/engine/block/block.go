@@ -25,9 +25,20 @@ type Header struct {
 	// Partial says that rows without a number were left out. The studio does not draw
 	// that, but nobody may take the first or the last item for the first or last row.
 	Partial bool `json:"-"`
+	// Labels is how to write the labels, when they are numbers that stand for a name.
+	Labels *model.Format `json:"labels,omitzero"`
 }
 
 func (h Header) header() Header { return h }
+
+// LabelsOf is how to write the labels of a block, nil for as they are.
+func LabelsOf(b Block) *model.Format {
+	if b == nil {
+		return nil
+	}
+
+	return b.header().Labels
+}
 
 // Callout is a message in place of a chart.
 type Callout struct {
@@ -83,6 +94,8 @@ type Bar struct {
 	Title      string        `json:"title,omitzero"`
 	Unit       string        `json:"unit,omitzero"`
 	Format     *model.Format `json:"format,omitzero"`
+	// Histogram: the bars are ranges that follow one another, without space between them.
+	Histogram bool `json:"histogram,omitzero"`
 	Marks
 }
 
@@ -351,6 +364,9 @@ type Pivot struct {
 	Measures   []Measure  `json:"measures"`
 	Cells      [][]Cell   `json:"cells"`
 	Title      string     `json:"title,omitzero"`
+	// How to write the headers of a field, as in Header, nil for none.
+	RowFormats []*model.Format `json:"rowFormats,omitzero"`
+	ColFormats []*model.Format `json:"colFormats,omitzero"`
 	// The filter a click on a header fills, nil for none.
 	KRowKeys     []*string  `json:"kRowKeys,omitzero"`
 	KColKeys     []*string  `json:"kColKeys,omitzero"`

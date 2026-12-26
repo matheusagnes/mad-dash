@@ -38,6 +38,8 @@ type snapshot struct {
 	Widgets     map[string]*frozenWidget  `json:"widgets"` // by ULID, as the others
 	Datasets    map[string]*frozenDataset `json:"datasets"`
 	DataSources map[string]frozenSource   `json:"dataSources"`
+	// Options are the models that filters read their options from, and the data source of each.
+	Options map[string]string `json:"options,omitzero"`
 }
 
 type frozenBoard struct {
@@ -152,7 +154,7 @@ func (d *Document) Card(ctx context.Context, ulid string) (*Card, error) {
 		}
 	}
 	if frozen.Dataset != nil {
-		if card.Dataset, err = d.dataset(ctx, *frozen.Dataset); err != nil {
+		if card.Dataset, err = d.Dataset(ctx, *frozen.Dataset); err != nil {
 			return nil, err
 		}
 	}
@@ -160,8 +162,13 @@ func (d *Document) Card(ctx context.Context, ulid string) (*Card, error) {
 	return card, card.open(string(frozen.Spec))
 }
 
-// dataset is a model with the definition it had.
-func (d *Document) dataset(ctx context.Context, ulid string) (*models.Dataset, error) {
+// Dataset is a model as the document has it. One that was erased has no ID.
+func (d *Document) Dataset(ctx context.Context, ulid string) (*models.Dataset, error) {
+	if d.version == nil {
+		dataset, err := tenant.Query[models.Dataset](ctx).WhereEq("ulid", ulid).First(ctx)
+
+		return &dataset, err
+	}
 	frozen := d.version.Datasets[ulid]
 	if frozen == nil {
 		return nil, fmt.Errorf("the model %s is not in the version", ulid)

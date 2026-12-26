@@ -268,6 +268,11 @@ func (s *Spec) checkDisplay(root node) {
 				"combo_metrics", "metrics", metrics)
 		}
 
+	case Histogram:
+		if s.Kind != Model || len(s.Query.Dimensions) != 1 || s.Query.Dimensions[0].Bucket != sqlgen.Range || metrics != 1 {
+			refuse(display.at("type"), "A histogram display needs one number field grouped by ranges and one metric.", "histogram_ranges")
+		}
+
 	case Scatter:
 		if s.Kind == Model && metrics < 2 {
 			refuse(display.at("type"), "A scatter display needs at least 2 metrics (the x and y axes).",
@@ -308,20 +313,53 @@ func (s *Spec) checkDisplay(root node) {
 	}
 }
 
+// dimensions are the ones that a filter can take a value of.
 func (s *Spec) dimensions() []string {
-	var dimensions []sqlgen.Dimension
-	switch {
-	case s.Query != nil:
-		dimensions = s.Query.Dimensions
-	case s.Pivot != nil:
-		dimensions = s.Pivot.Dimensions()
-	}
 	var names []string
-	for _, dimension := range dimensions {
-		names = append(names, dimension.Field)
+	for _, dimension := range s.Dimensions() {
+		if dimension.IsValue() {
+			names = append(names, dimension.Field)
+		}
 	}
 
 	return names
+}
+
+// Regrouped is the spec with other dimensions, one for each.
+func (s *Spec) Regrouped(change func(sqlgen.Dimension) sqlgen.Dimension) *Spec {
+	changed := func(dimensions []sqlgen.Dimension) []sqlgen.Dimension {
+		out := make([]sqlgen.Dimension, len(dimensions))
+		for i, dimension := range dimensions {
+			out[i] = change(dimension)
+		}
+
+		return out
+	}
+	same := *s
+	if s.Query != nil {
+		question := *s.Query
+		question.Dimensions = changed(question.Dimensions)
+		same.Query = &question
+	}
+	if s.Pivot != nil {
+		table := *s.Pivot
+		table.Rows, table.Columns = changed(table.Rows), changed(table.Columns)
+		same.Pivot = &table
+	}
+
+	return &same
+}
+
+// Dimensions are the ones of its question to a model.
+func (s *Spec) Dimensions() []sqlgen.Dimension {
+	switch {
+	case s.Query != nil:
+		return s.Query.Dimensions
+	case s.Pivot != nil:
+		return s.Pivot.Dimensions()
+	}
+
+	return nil
 }
 
 // Emit is what a click sends: the chosen columns, or every dimension. Two values under
@@ -401,6 +439,13 @@ func (s *Spec) Check(m *sqlgen.Model, engine string) error {
 	}
 
 	options := sqlgen.Options{Rows: sqlgen.EveryRow, Now: time.Unix(0, 0)} // nothing is run
+	s = s.Regrouped(func(dimension sqlgen.Dimension) sqlgen.Dimension {
+		if dimension.NeedsStep() {
+			dimension.Step = 1
+		}
+
+		return dimension
+	})
 	if s.Kind == Pivot {
 		table := *s.Pivot
 		table.Filters = withValues(m, table.Filters)

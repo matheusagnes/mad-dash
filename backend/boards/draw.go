@@ -333,7 +333,7 @@ func (c *Card) drawer(ctx context.Context, request *Request) (*drawer, error) {
 	d.values = maps.Clone(d.values)
 	maps.Copy(d.values, d.options.Params)
 
-	return d, nil
+	return d, d.regroup(ctx)
 }
 
 // reach is what the filters of a dashboard can touch in the card.
@@ -348,6 +348,11 @@ func (c *Card) reach() dashboard.Widget {
 	}
 	for _, param := range c.Spec.Params {
 		reached.Params[param.Name] = param.Default
+	}
+	for _, dimension := range c.Spec.Dimensions() {
+		if dimension.IsCalendar() {
+			reached.Periods = append(reached.Periods, dimension.Field)
+		}
 	}
 
 	return reached

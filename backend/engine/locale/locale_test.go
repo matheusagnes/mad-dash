@@ -149,6 +149,28 @@ func TestExact(t *testing.T) {
 	}
 }
 
+func TestNumbersThatAreNames(t *testing.T) {
+	for _, c := range []struct {
+		format     model.Format
+		value      float64
+		pt, en, es string
+	}{
+		{model.Format{Kind: model.Weekday}, 1, "segunda-feira", "Monday", "lunes"},
+		{model.Format{Kind: model.Weekday}, 7, "domingo", "Sunday", "domingo"},
+		{model.Format{Kind: model.Weekday}, 8, "8", "8", "8"},
+		{model.Format{Kind: model.Month}, 3, "março", "March", "marzo"},
+		{model.Format{Kind: model.Hour}, 9, "09:00", "09:00", "09:00"},
+		{model.Format{Kind: model.Range, Step: 1000}, 2000, "2.000 – 3.000", "2,000 – 3,000", "2000 – 3000"},
+		{model.Format{Kind: model.Range, Step: 0.1}, 0.2, "0,2 – 0,3", "0.2 – 0.3", "0,2 – 0,3"},
+	} {
+		for language, want := range map[string]string{"pt-BR": c.pt, "en": c.en, "es": c.es} {
+			if got := Of(language).Number(c.value, &c.format); got != want {
+				t.Errorf("%s: got %q instead of %q", language, got, want)
+			}
+		}
+	}
+}
+
 func TestDates(t *testing.T) {
 	saoPaulo, err := time.LoadLocation("America/Sao_Paulo")
 	if err != nil {

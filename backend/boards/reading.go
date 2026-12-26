@@ -232,15 +232,12 @@ func (d *drawer) prepare(ctx context.Context) error {
 		if field == nil {
 			return nil // and asking says it
 		}
-		name, kind := dimension.Field, field.Type
-		if dimension.Bucket != "" {
-			kind = model.Date
-		}
+		name := dimension.Field
 		if used[name] {
 			name = fmt.Sprintf("d%d", i) // as in the answer
 		}
 		used[name] = true
-		d.table.columns = append(d.table.columns, sqlgen.Listed{Name: name, Type: kind})
+		d.table.columns = append(d.table.columns, sqlgen.Listed{Name: name, Type: dimension.Type(field.Type)})
 	}
 	for _, name := range question.Metrics {
 		d.table.columns = append(d.table.columns, sqlgen.Listed{Name: name, Type: model.Number})

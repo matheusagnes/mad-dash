@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"app/engine/block"
+	"app/engine/locale"
 	"app/engine/model"
 )
 
@@ -41,7 +42,53 @@ func (c Cell) String() string {
 
 // Tabulate has the shape of blockToRows in frontend/src/shared/blocks, except that a
 // number and its maximum are not one text. It is not ok when there is nothing to tabulate.
-func Tabulate(b block.Block) (table Table, ok bool) {
+// The numbers that stand for a name, such as 1 for Monday, are written for the reader when
+// there is one.
+func Tabulate(b block.Block, reader *locale.Locale) (table Table, ok bool) {
+	if pivot, isPivot := b.(*block.Pivot); isPivot && reader != nil {
+		b = named(pivot, reader)
+	}
+	if table, ok = tabulate(b); !ok || reader == nil {
+		return table, ok
+	}
+	labels := block.LabelsOf(b)
+	for _, row := range table.Rows {
+		if labels != nil && len(row) > 0 {
+			row[0] = text(reader.Name(row[0].String(), labels))
+		}
+		for i, cell := range row {
+			if cell.Format.IsName() {
+				row[i] = text(reader.Name(cell.String(), cell.Format))
+			}
+		}
+	}
+
+	return table, true
+}
+
+// named is a pivot with the headers for a reader.
+func named(b *block.Pivot, reader *locale.Locale) *block.Pivot {
+	write := func(headers [][]string, formats []*model.Format) [][]string {
+		if formats == nil {
+			return headers
+		}
+		written := make([][]string, len(headers))
+		for i, path := range headers {
+			written[i] = slices.Clone(path)
+			for depth, header := range path {
+				written[i][depth] = reader.Name(header, formats[depth])
+			}
+		}
+
+		return written
+	}
+	same := *b
+	same.RowHeaders, same.ColHeaders = write(b.RowHeaders, b.RowFormats), write(b.ColHeaders, b.ColFormats)
+
+	return &same
+}
+
+func tabulate(b block.Block) (table Table, ok bool) {
 	switch b := b.(type) {
 	case *block.Table:
 		return cells(b), true

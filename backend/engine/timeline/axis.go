@@ -41,6 +41,9 @@ func AxisOf(b block.Block) *Axis {
 
 // labels of the horizontal axis. Bars that lie down have none.
 func labels(b block.Block) []string {
+	if block.LabelsOf(b) != nil {
+		return nil // from 2000 to 2500 is not a year
+	}
 	switch b := b.(type) {
 	case *block.Line:
 		return b.XLabels

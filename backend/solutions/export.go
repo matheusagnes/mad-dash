@@ -89,6 +89,7 @@ func (g *graph) follow(ctx context.Context, dashboard string) error {
 				next = append(next, leads)
 			}
 		}
+		next = append(next, document.Layout.Links()...)
 		for _, filter := range document.Filters {
 			if filter.Source == nil {
 				continue

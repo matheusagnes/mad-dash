@@ -3,6 +3,7 @@
 package locale
 
 import (
+	"fmt"
 	"math"
 	"regexp"
 	"slices"
@@ -23,6 +24,8 @@ type Locale struct {
 	day     string
 	month   string
 	moment  string
+	months  []string
+	days    []string // from Monday
 }
 
 var (
@@ -32,6 +35,8 @@ var (
 			"USD": "$", "BRL": "R$", "EUR": "€", "GBP": "£", "JPY": "¥", "CNY": "CN¥", "INR": "₹", "MXN": "MX$", "CAD": "CA$", "AUD": "A$",
 		},
 		day: "Jan 2, 2006", month: "Jan 2006", moment: "Mon, Jan 2, 2006 3:04 PM",
+		months: strings.Fields("January February March April May June July August September October November December"),
+		days:   strings.Fields("Monday Tuesday Wednesday Thursday Friday Saturday Sunday"),
 	}
 	portuguese = Locale{
 		decimal: ",", thousand: ".",
@@ -39,11 +44,15 @@ var (
 			"USD": "US$", "BRL": "R$", "EUR": "€", "GBP": "£", "JPY": "JP¥", "CNY": "CN¥", "INR": "₹", "MXN": "MX$", "CAD": "CA$", "AUD": "AU$",
 		},
 		day: "02/01/2006", month: "01/2006", moment: "02/01/2006 15:04",
+		months: strings.Fields("janeiro fevereiro março abril maio junho julho agosto setembro outubro novembro dezembro"),
+		days:   strings.Fields("segunda-feira terça-feira quarta-feira quinta-feira sexta-feira sábado domingo"),
 	}
 	spanish = Locale{
 		decimal: ",", thousand: ".", alone: true, after: true,
 		symbols: map[string]string{"USD": "US$", "EUR": "€"},
 		day:     "02/01/2006", month: "01/2006", moment: "02/01/2006 15:04",
+		months: strings.Fields("enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre"),
+		days:   strings.Fields("lunes martes miércoles jueves viernes sábado domingo"),
 	}
 )
 
@@ -65,6 +74,9 @@ var whole = []string{"BIF", "CLP", "DJF", "GNF", "ISK", "JPY", "KMF", "KRW", "PY
 // Number shortens nothing, even when the format of a chart says so: who reads a message
 // has no chart to point at for the rest of the number.
 func (l Locale) Number(value float64, f *model.Format) string {
+	if f.IsName() {
+		return l.Name(strconv.FormatFloat(value, 'f', -1, 64), f)
+	}
 	format := model.Format{}
 	if f != nil {
 		format = *f
@@ -113,6 +125,29 @@ func (l Locale) Number(value float64, f *model.Format) string {
 	}
 
 	return short + number
+}
+
+// Name writes a number that stands for a name: the first month is January, and with a step
+// of 10 the range of 20 is "20 – 30". Any other text stays as it is.
+func (l Locale) Name(text string, f *model.Format) string {
+	value, err := strconv.ParseFloat(text, 64)
+	if err != nil || !f.IsName() {
+		return text
+	}
+	names, at := l.months, int(value)-1
+	switch f.Kind {
+	case model.Hour:
+		return fmt.Sprintf("%02d:00", int(value))
+	case model.Range:
+		return l.Exact(value) + " – " + l.Exact(value+f.Step)
+	case model.Weekday:
+		names = l.days
+	}
+	if at < 0 || at >= len(names) {
+		return text
+	}
+
+	return names[at]
 }
 
 // Percent is Exact for a value already in percent: 25 for 25%.

@@ -71,14 +71,45 @@ func TestTabulate(t *testing.T) {
 		"scatter": {draw(t, widget.Scatter, "x y", []any{int64(1), 2.5}), ",x,y\r\n#1,1,2.5\r\n"},
 		"list":    {list, "BR,x,5\r\nDE,,\r\n"},
 	} {
-		table, ok := Tabulate(c.block)
+		table, ok := Tabulate(c.block, nil)
 		if got := csv(table); !ok || got != c.want {
 			t.Errorf("%s: got %q", name, got)
 		}
 	}
 	for _, b := range []block.Block{nil, block.NoResults()} {
-		if table, ok := Tabulate(b); ok {
+		if table, ok := Tabulate(b, nil); ok {
 			t.Errorf("%T gave %+v", b, table)
+		}
+	}
+}
+
+func TestNamesAreWrittenForTheReader(t *testing.T) {
+	english, weekday := locale.Of("en"), &model.Format{Kind: model.Weekday}
+	for name, c := range map[string]struct {
+		block           block.Block
+		machine, reader string
+	}{
+		"chart": {
+			&block.Line{Header: block.Header{Labels: weekday}, XLabels: []string{"1", ""}, Series: []block.PointSeries{{Name: "n", Points: []float64{5, 6}}}},
+			",n\r\n1,5\r\n,6\r\n", ",n\r\nMonday,5\r\n,6\r\n",
+		},
+		"table": {
+			&block.Table{Columns: []widget.Column{{Key: "n"}, {Key: "day", Format: weekday}}, Rows: block.TableRows{Cells: [][]any{{int64(1), int64(2)}}}},
+			"n,day\r\n1,2\r\n", "n,day\r\n1,Tuesday\r\n",
+		},
+		"pivot": {
+			&block.Pivot{
+				RowFields: []string{"State"}, RowHeaders: [][]string{{"1"}}, ColHeaders: [][]string{{"3"}, {"∅"}}, ColFormats: []*model.Format{weekday},
+				Measures: []block.Measure{{Label: "Sales"}}, Cells: [][]block.Cell{{5, 6}},
+			},
+			"State,3,∅\r\n1,5,6\r\n", "State,Wednesday,∅\r\n1,5,6\r\n",
+		},
+	} {
+		if table, _ := Tabulate(c.block, nil); csv(table) != c.machine {
+			t.Errorf("%s for a machine: got %q", name, csv(table))
+		}
+		if table, _ := Tabulate(c.block, &english); csv(table) != c.reader {
+			t.Errorf("%s for a reader: got %q", name, csv(table))
 		}
 	}
 }
@@ -91,7 +122,7 @@ func TestTabulatePivot(t *testing.T) {
 		RowTotals: [][]block.Cell{{30}, {5}}, ColTotals: []block.Cell{15, 20}, GrandTotal: []block.Cell{35},
 		RowSubtotals: []block.Subtotal{{Path: []string{"BR"}, Cells: []block.Cell{10, 20}, Total: []block.Cell{30}}},
 	}
-	table, _ := Tabulate(b)
+	table, _ := Tabulate(b, nil)
 	if got := csv(table); got != "Country,City,2026 / Q1,2026 / Q2,Total\r\nBR,SP,10,20,30\r\nDE,,5,,5\r\nTotal,,15,20,35\r\n" {
 		t.Errorf("got %q", got)
 	}
@@ -100,7 +131,7 @@ func TestTabulatePivot(t *testing.T) {
 		RowFields: []string{"Country"}, RowHeaders: [][]string{{"BR"}}, ColHeaders: [][]string{{"Q1"}},
 		Measures: []block.Measure{{Label: "Sales"}, {Label: "Orders"}}, Cells: [][]block.Cell{{10, 2}}, RowTotals: [][]block.Cell{{10, 2}},
 	}
-	table, _ = Tabulate(b)
+	table, _ = Tabulate(b, nil)
 	if got := csv(table); got != "Country,Q1 — Sales,Q1 — Orders,Total — Sales,Total — Orders\r\nBR,10,2,10,2\r\n" {
 		t.Errorf("got %q", got)
 	}
@@ -256,7 +287,7 @@ func TestFiles(t *testing.T) {
 
 func TestFormatsStayWithTheirCells(t *testing.T) {
 	money := &model.Format{Kind: "currency"}
-	table, _ := Tabulate(&block.KPIs{Items: []block.KPI{{Label: "a", Value: "1", Format: money}, {Label: "b", Value: "2"}}})
+	table, _ := Tabulate(&block.KPIs{Items: []block.KPI{{Label: "a", Value: "1", Format: money}, {Label: "b", Value: "2"}}}, nil)
 	if table.Rows[0][1].Format != money || table.Rows[1][1].Format != nil {
 		t.Errorf("got %+v", table.Rows)
 	}

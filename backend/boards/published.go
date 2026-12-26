@@ -42,7 +42,7 @@ func (d *Document) Published() Published {
 func (d *Document) Has(ulid string) bool { return slices.Contains(d.Layout.Widgets(), ulid) }
 
 // Sources are the ULIDs of every data source that a version reads. It is not complete when
-// some widget does not say which is its own.
+// some widget, or some filter with options, does not say which is its own.
 func (d *Document) Sources() (ulids []string, complete bool) {
 	complete = len(d.Frozen()) == len(d.version.Widgets)
 	for _, ulid := range d.Layout.Widgets() {
@@ -53,6 +53,15 @@ func (d *Document) Sources() (ulids []string, complete bool) {
 			complete = false
 		} else if !slices.Contains(ulids, *frozen.Source) {
 			ulids = append(ulids, *frozen.Source)
+		}
+	}
+	for i := range d.Filters {
+		if from := d.Filters[i].Source; from != nil {
+			source := d.version.Options[from.Dataset]
+			complete = complete && source != ""
+			if source != "" && !slices.Contains(ulids, source) {
+				ulids = append(ulids, source)
+			}
 		}
 	}
 
@@ -98,7 +107,8 @@ func (d *Document) eachCard(see func(ulid string, card *Card)) error {
 			if frozen.Definition == nil {
 				return fmt.Errorf("the model %s is not in the version", *frozen.Dataset)
 			}
-			if card.Model, err = semantic.Open(&models.Dataset{Definition: string(frozen.Definition)}); err != nil {
+			card.Dataset = &models.Dataset{ULID: *frozen.Dataset, Definition: string(frozen.Definition)}
+			if card.Model, err = semantic.Open(card.Dataset); err != nil {
 				return err
 			}
 		}

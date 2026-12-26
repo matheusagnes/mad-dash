@@ -29,6 +29,8 @@ type Widget struct {
 	Params map[string]any
 	// Model is nil for a SELECT, which has no fields.
 	Model *sqlgen.Model
+	// Periods are the fields that its question groups by a period of the calendar.
+	Periods []string
 }
 
 // Access is what the person asking may change. Its zero value is nothing at all.
@@ -54,6 +56,8 @@ type Applied struct {
 	Params map[string]any
 	// Conditions are added to the ones of the question.
 	Conditions []model.Filter
+	// Periods are the ones to group by in place of the ones of the question, by the field.
+	Periods map[string]string
 	// Filters are the values in effect of the filters that reach the widget.
 	Filters map[string]any
 }
@@ -104,6 +108,20 @@ func (b *Board) Resolve(ulid string, w Widget, access Access, sent Sent, today t
 		}
 		written := scalarText(filter.joined(value))
 		value = filter.dated(value, today)
+		if filter.Type == Period {
+			if filter.blank(value) {
+				continue // the one that the author of the chart chose
+			}
+			if !filter.offers(value) {
+				return nil, failure.New(failure.InvalidParams, "The period is not one of the options of the filter.", failure.Details("param", filter.Key))
+			}
+			if to.param == "" {
+				applied.group(filter.regrouped(to.binding, w), scalarText(value))
+				applied.Filters[filter.Key] = value
+
+				continue
+			}
+		}
 
 		if to.param == "" {
 			conditions, err := filter.conditions(to.binding, value, w)
@@ -160,9 +178,30 @@ func destinationOf(filter *Filter, bindings map[string]Binding, w Widget) destin
 	case ToParam:
 		return destination{reached: true, binding: binding, param: cmp.Or(binding.Param, filter.Key)}
 	}
-	_, declared := w.Params[filter.Key]
+	if _, declared := w.Params[filter.Key]; declared {
+		return destination{reached: true, param: filter.Key}
+	}
 
-	return destination{reached: declared, param: filter.Key}
+	// A period reaches every chart with one, so nobody has to connect them one by one.
+	return destination{reached: filter.Type == Period && len(w.Periods) > 0}
+}
+
+// regrouped are the fields of a widget whose period the filter changes.
+func (f *Filter) regrouped(binding Binding, w Widget) []string {
+	if binding.Target != ToField {
+		return w.Periods
+	}
+
+	return slices.DeleteFunc(slices.Clone(w.Periods), func(field string) bool { return field != binding.Field })
+}
+
+func (a *Applied) group(fields []string, period string) {
+	if a.Periods == nil {
+		a.Periods = map[string]string{}
+	}
+	for _, field := range fields {
+		a.Periods[field] = period
+	}
 }
 
 func (to destination) held(filter *Filter, held map[string]any, access Access) (value any, ok bool) {
@@ -278,6 +317,13 @@ type ShownFilter struct {
 	Locked bool `json:"locked"`
 	// PerWidget: it is fixed, to a different value in each card.
 	PerWidget bool `json:"fixedPerWidget,omitzero"`
+	// Choices are there when they may ask for its options. Where these are read is not told.
+	Choices *Choices `json:"choices,omitzero"`
+}
+
+// Choices has the keys of the filters that leave fewer options.
+type Choices struct {
+	By []string `json:"by"`
 }
 
 // Shown describes the filters to somebody who may not change them all. The value of a
@@ -329,6 +375,9 @@ func (b *Board) Shown(widgets map[string]Widget, access Access) ([]ShownFilter, 
 		}
 
 		shown[i].Filter = *filter
+		if shown[i].Source = nil; filter.Source != nil && b.choosable(filter, access) {
+			shown[i].Choices = &Choices{append([]string{}, slices.Sorted(maps.Keys(filter.Source.By))...)}
+		}
 		if !adjustable {
 			shown[i].lock(fixed)
 		}
@@ -346,7 +395,7 @@ func (f *ShownFilter) lock(values []any) {
 	}
 
 	// The other options may be the names of other customers.
-	f.Source = nil
+	f.Choices = nil
 	inUse := scalarText(f.joined(f.Default))
 	options := slices.DeleteFunc(slices.Clone(f.Options), func(o Option) bool {
 		return o.Value != inUse && !slices.Contains(strings.Split(inUse, ","), o.Value)

@@ -123,6 +123,8 @@ func stored(t *testing.T, spec *Spec) string {
 var clearer = map[string]string{
 	// Of a goal over {"metrics": "revenue"}: PHP counted what is not a list.
 	"A period goal needs one metric and no grouping.": `"metrics" must be a list.`,
+	// There is one more type.
+	"spec.display.type must be one of: kpis, bar, bars, line, area, donut, gauge, funnel, table, list, progress, scatter, combo, trend, stages.": "spec.display.type must be one of: kpis, bar, bars, line, area, donut, gauge, funnel, table, list, progress, scatter, combo, trend, stages, histogram.",
 }
 
 func refusedAsRecorded(t *testing.T, c reference.Case, err error) bool {

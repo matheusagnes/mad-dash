@@ -4,12 +4,14 @@ package outside
 import (
 	"errors"
 	"net/http"
+	"slices"
 
 	"go.laravel.com/web"
 
 	"app/api"
 	"app/boards"
 	"app/engine/dashboard"
+	"app/handlers/dashboards"
 	"app/handlers/widgets"
 	"app/models"
 	"app/outside"
@@ -48,6 +50,9 @@ func Dashboard(r *web.Request) *web.Response {
 		RefreshIntervalS: visit.Dashboard.RefreshIntervalS, Locale: tenant.Organization(r).Locale(),
 		Timezone: tenant.Organization(r).Timezone,
 	}
+	// Whoever has no account cannot open another dashboard.
+	answer.Layout.CloseLinks(func(string) bool { return false })
+	answer.Layout.Items = slices.DeleteFunc(answer.Layout.Items, func(item dashboard.Item) bool { return item.Note != nil && item.Closed })
 	access := visit.Access(document)
 	meta := struct {
 		Allow *[]string `json:"allow,omitzero"`
@@ -86,6 +91,19 @@ func Summary(r *web.Request) *web.Response {
 	}
 
 	return widgets.Summarize(r, card, request)
+}
+
+// Options lists what a filter may be set to.
+func Options(r *web.Request) *web.Response {
+	visit := outside.Of(r)
+	document, err := open(r, visit)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return dashboards.AnswerOptions(r, nil, document, &boards.Asking{
+		Access: visit.Access(document), Origin: string(visit.Channel), EmbedJTI: visit.EmbedJTI,
+	})
 }
 
 // asked finds the widget of a request in the dashboard that the credential opens.

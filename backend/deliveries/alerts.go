@@ -168,7 +168,7 @@ func check(ctx context.Context, t *try[models.WidgetAlert], alert *models.Widget
 			Widget:       &notify.Thing{ULID: card.Widget.ULID, Name: card.Name},
 			Alert:        &notify.Thing{ULID: alert.ULID},
 			Organization: &notify.Thing{ULID: organization.ULID, Name: organization.Name},
-		}, settings.Notify)
+		}, settings.Notify, readerOf(ctx))
 	counts, stopped := deliver(ctx, message, alert.Recipients.V, channels, still)
 	t.sent(counts, stopped, false)
 	if counts.Accepted == 0 && counts.Failed > 0 {

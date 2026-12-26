@@ -168,11 +168,15 @@ func freeze(ctx context.Context, board *models.Dashboard) ([]byte, error) {
 		if filter.Source == nil {
 			continue
 		}
-		exists, err := tenant.Query[models.Dataset](ctx).WhereEq("ulid", filter.Source.Dataset).Exists(ctx)
-		if err != nil {
+		dataset, err := tenant.Query[models.Dataset](ctx).WhereEq("ulid", filter.Source.Dataset).First(ctx)
+		if err != nil && !db.IsNotFound(err) {
 			return nil, err
 		}
-		if !exists {
+		if err == nil {
+			if err := frozen.keepOptions(ctx, &dataset); err != nil {
+				return nil, err
+			}
+		} else {
 			issues = append(issues, Issue{
 				Code: "filter.unknown_options_dataset", Filter: filter.Key, Dataset: filter.Source.Dataset,
 				Message: fmt.Sprintf("Filter `%s` sources options from dataset `%s`, which does not exist.", filter.Key, filter.Source.Dataset),
@@ -196,6 +200,25 @@ func (s *snapshot) keep(card *Card) {
 		s.Datasets[dataset.ULID] = &frozenDataset{dataset.Name, jsontext.Value(dataset.Definition), dataset.Version}
 	}
 	s.Widgets[card.Widget.ULID] = kept
+}
+
+// keepOptions has the model that the options of a filter come from.
+func (s *snapshot) keepOptions(ctx context.Context, dataset *models.Dataset) error {
+	source, err := tenant.Query[models.DataSource](ctx).WhereEq("id", dataset.DataSourceID).First(ctx)
+	if db.IsNotFound(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if s.Options == nil {
+		s.Options = map[string]string{}
+	}
+	s.Options[dataset.ULID] = source.ULID
+	s.DataSources[source.ULID] = frozenSource{source.Name, source.Engine}
+	s.Datasets[dataset.ULID] = &frozenDataset{dataset.Name, jsontext.Value(dataset.Definition), dataset.Version}
+
+	return nil
 }
 
 // problems are what would make a card fail in front of who reads it.

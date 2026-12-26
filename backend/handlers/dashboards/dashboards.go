@@ -57,6 +57,8 @@ type full struct {
 	Verification     *content.Badge      `json:"verification"`
 	CreatedAt        *string             `json:"createdAt"`
 	UpdatedAt        *string             `json:"updatedAt"`
+	// Chosen are the filters that this person used the last time, when they only read.
+	Chosen map[string]any `json:"chosenFilters,omitzero"`
 	content.Marks
 }
 
@@ -117,8 +119,27 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	usage.Viewed(r, board, usage.Studio)
+	if r.URL.Query().Get("mode") == "draft" {
+		return show(r, may, document, api.OK)
+	}
+	if links := document.Layout.Links(); links != nil {
+		open, err := content.Query[models.Dashboard](r, may).WhereIn("ulid", links).Pluck[string](r, "ulid")
+		if err != nil {
+			return web.Fail(err)
+		}
+		document.Layout.CloseLinks(func(ulid string) bool { return slices.Contains(open, ulid) })
+	}
+	chosen, err := chosenBy(r, document)
+	if err != nil {
+		return web.Fail(err)
+	}
 
-	return show(r, may, document, api.OK)
+	return show(r, may, document, func(shown any) *web.Response {
+		answer := shown.(full)
+		answer.Chosen = chosen
+
+		return api.OK(answer)
+	})
 }
 
 func Store(r *web.Request) *web.Response {

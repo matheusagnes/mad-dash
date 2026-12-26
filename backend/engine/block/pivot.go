@@ -54,6 +54,7 @@ func NewPivot(plan *pivot.Plan, rows [][]any, asked [][][]any, title string, emi
 	block := &Pivot{Header: Header{Type: PivotType}, Title: title, RowHeaders: down.headers, ColHeaders: across.headers}
 	block.RowFields, block.KRowKeys = labels(plan, 0, plan.Rows, emit)
 	block.ColFields, block.KColKeys = labels(plan, plan.Rows, plan.Columns, emit)
+	block.RowFormats, block.ColFormats = names(plan.Query.Columns[:plan.Rows]), names(plan.Query.Columns[plan.Rows:plan.Rows+plan.Columns])
 	for _, m := range plan.Measures {
 		block.Measures = append(block.Measures, Measure{m.Key, m.Label, m.Format})
 	}
@@ -242,6 +243,21 @@ func labels(plan *pivot.Plan, from, count int, emit []widget.Emit) (names []stri
 	}
 
 	return names, keys
+}
+
+// names are the formats of the columns whose numbers stand for a name, nil when no column does.
+func names(columns []sqlgen.Column) []*model.Format {
+	formats, found := make([]*model.Format, len(columns)), false
+	for i, column := range columns {
+		if column.Format.IsName() {
+			formats[i], found = column.Format, true
+		}
+	}
+	if !found {
+		return nil
+	}
+
+	return formats
 }
 
 func empty(size int) []Cell {

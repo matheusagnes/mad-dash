@@ -130,6 +130,10 @@ func TestEveryDatabaseGivesTheSameColumns(t *testing.T) {
 		// Weeks are compared with the ones 52 weeks before, which begin on Mondays too.
 		{`{"dimensions":[{"field":"day","bucket":"week"}],"metrics":["revenue"],"filters":[{"field":"day","op":"between","value":["2026-03-02","2026-03-15"]}],
 			"calculations":[{"name":"a","metric":"revenue","kind":"previous","back":1,"unit":"year"}]}`, "2026-03|60|null"},
+		// The Januaries are no dates one after the other, so the filter says what is before.
+		{`{"dimensions":[{"field":"day","bucket":"month-of-year"}],"metrics":["revenue"],"orderBy":[{"ref":"day"}],` + thisYear + `,
+			"calculations":[{"name":"a","metric":"revenue","kind":"previous","back":1,"unit":"year"},{"name":"b","metric":"revenue","kind":"share"}]}`,
+			"1|50|130|0.340136054 2|7|null|0.047619048 3|90|48|0.612244898"},
 	}
 
 	for _, d := range dbtest.All {
@@ -209,16 +213,18 @@ func TestRefusals(t *testing.T) {
 	m := shop(t, "sales")
 	const byMonth = `"dimensions":[{"field":"day","bucket":"month"}],"metrics":["revenue"],`
 	for text, reason := range map[string]string{
-		`{"dimensions":["shop"],"calculations":[{"name":"a","metric":"revenue","kind":"running_total"}]}`:              "needs_date",
-		`{"dimensions":["shop"],"calculations":[{"name":"a","metric":"revenue","kind":"moving_average","periods":3}]}`: "needs_date",
-		`{` + byMonth + `"calculations":[{"name":"a","metric":"buyers","kind":"running_total"}]}`:                      "not_additive",
-		`{` + byMonth + `"calculations":[{"name":"a","metric":"ticket","kind":"share"}]}`:                              "not_additive",
-		`{` + byMonth + `"calculations":[{"name":"a","metric":"revenue","kind":"change","back":7,"unit":"day"}]}`:      "unit",
-		`{` + byMonth + `"calculations":[{"name":"a","metric":"revenue","kind":"running_total","restart":"week"}]}`:    "unit",
-		`{` + byMonth + `"calculations":[{"name":"a","metric":"revenue","kind":"rank","within":["shop"]}]}`:            "within",
-		`{` + byMonth + `"calculations":[{"name":"orders","metric":"revenue","kind":"rank"}]}`:                         "name",
-		`{` + byMonth + `"calculations":[{"name":"a b","metric":"revenue","kind":"rank"}]}`:                            "name",
-		`{"metrics":["revenue"],"calculations":[{"name":"a","metric":"revenue","kind":"change","date":"shop"}]}`:       "needs_date",
+		`{"dimensions":[{"field":"day","bucket":"month-of-year"}],"calculations":[{"name":"a","metric":"revenue","kind":"running_total"}]}`: "needs_date",
+		`{"dimensions":[{"field":"day","bucket":"hour"}],"calculations":[{"name":"a","metric":"revenue","kind":"change"}]}`:                 "unit",
+		`{"dimensions":["shop"],"calculations":[{"name":"a","metric":"revenue","kind":"running_total"}]}`:                                   "needs_date",
+		`{"dimensions":["shop"],"calculations":[{"name":"a","metric":"revenue","kind":"moving_average","periods":3}]}`:                      "needs_date",
+		`{` + byMonth + `"calculations":[{"name":"a","metric":"buyers","kind":"running_total"}]}`:                                           "not_additive",
+		`{` + byMonth + `"calculations":[{"name":"a","metric":"ticket","kind":"share"}]}`:                                                   "not_additive",
+		`{` + byMonth + `"calculations":[{"name":"a","metric":"revenue","kind":"change","back":7,"unit":"day"}]}`:                           "unit",
+		`{` + byMonth + `"calculations":[{"name":"a","metric":"revenue","kind":"running_total","restart":"week"}]}`:                         "unit",
+		`{` + byMonth + `"calculations":[{"name":"a","metric":"revenue","kind":"rank","within":["shop"]}]}`:                                 "within",
+		`{` + byMonth + `"calculations":[{"name":"orders","metric":"revenue","kind":"rank"}]}`:                                              "name",
+		`{` + byMonth + `"calculations":[{"name":"a b","metric":"revenue","kind":"rank"}]}`:                                                 "name",
+		`{"metrics":["revenue"],"calculations":[{"name":"a","metric":"revenue","kind":"change","date":"shop"}]}`:                            "needs_date",
 		// An order is in the days of all the visits to its shop.
 		`{"dimensions":["visit"],"calculations":[{"name":"a","metric":"revenue","kind":"running_total"}]}`: "not_additive",
 		`{"metrics":["revenue"],"filters":[{"field":"day","op":"=","value":"today"},{"field":"visit","op":"=","value":"today"}],

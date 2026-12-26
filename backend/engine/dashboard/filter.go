@@ -7,8 +7,10 @@ import (
 	"time"
 
 	"app/engine/failure"
+	"app/engine/model"
 	"app/engine/ordered"
 	"app/engine/period"
+	"app/engine/sqlgen"
 )
 
 const maxOptionsRead = 200
@@ -35,6 +37,8 @@ const (
 	DateRange FilterType = "date_range" // last-30-days, or 2025-01-01..2025-01-31, open when a side is empty
 	Select    FilterType = "select"
 	Boolean   FilterType = "boolean" // 1 or 0
+	// Period changes how the charts group their dates: by day, week, month, quarter or year.
+	Period FilterType = "period"
 )
 
 type Option struct {
@@ -46,6 +50,9 @@ type OptionsSource struct {
 	Dataset string `json:"dataset"`
 	Field   string `json:"field"`
 	Limit   int    `json:"limit"`
+	// By are the other filters that leave fewer options here, by their keys, and the field of
+	// the dataset that each one is about.
+	By map[string]string `json:"by,omitzero"`
 }
 
 // ParseFilters reads the decoded JSON of the filters of a dashboard. It leaves out what is
@@ -87,14 +94,41 @@ func parseFilter(object *ordered.Map) (filter Filter, ok bool, err error) {
 	}
 	if written, _ := object.Get("type"); written != nil {
 		filter.Type = FilterType(oneOf(get[string](object, "type"),
-			string(Text), string(Number), string(Date), string(DateRange), string(Select), string(Boolean)))
+			string(Text), string(Number), string(Date), string(DateRange), string(Select), string(Boolean), string(Period)))
 	}
 	if value, _ := object.Get("default"); isDefault(value) {
 		filter.Default = value
 	}
 	filter.Options, err = parseOptions(object)
+	if filter.Type == Period {
+		filter.periods()
+	}
 
 	return filter, filter.Key != "" && filter.Type != "", err
+}
+
+// periods leaves only options that a chart can be grouped by.
+func (f *Filter) periods() {
+	f.Source, f.Multiple = nil, false
+	f.Options = slices.DeleteFunc(f.Options, func(o Option) bool { return !slices.Contains(sqlgen.Calendar, o.Value) })
+	if len(f.Options) == 0 {
+		f.Options = nil
+		for _, period := range sqlgen.Calendar[:3] {
+			f.Options = append(f.Options, Option{Value: period, Label: period})
+		}
+	}
+	if !f.offers(f.Default) {
+		f.Default = nil
+	}
+}
+
+// offers tells whether a value is one of the options that the author wrote.
+func (f *Filter) offers(value any) bool {
+	return slices.ContainsFunc(f.Options, func(o Option) bool { return o.Value == scalarText(value) })
+}
+
+func (f *Filter) offersAll(value any) bool {
+	return !slices.ContainsFunc(split(value, ","), func(v any) bool { return !f.offers(v) })
 }
 
 func parseOptions(object *ordered.Map) ([]Option, error) {
@@ -134,6 +168,16 @@ func parseSource(filter *ordered.Map) *OptionsSource {
 	if source.Field == "" || !ulid.MatchString(source.Dataset) {
 		return nil
 	}
+	if by := get[*ordered.Map](object, "by"); by != nil {
+		for key := range by.All() {
+			if field := identifier(by, key); field != "" && model.IsIdentifier(key) && key != get[string](filter, "key") {
+				if source.By == nil {
+					source.By = map[string]string{}
+				}
+				source.By[key] = field
+			}
+		}
+	}
 
 	return source
 }
@@ -170,6 +214,36 @@ func ParseValues(text string) (map[string]any, error) {
 	}
 
 	return values, nil
+}
+
+// Values reads the values of filters that came in the body of a request. It is not ok with
+// something that no filter could have.
+func Values(written any) (values map[string]any, ok bool) {
+	object, ok := asObject(written)
+	values = map[string]any{}
+	for key, value := range object.All() {
+		ok = ok && model.IsIdentifier(key) && (value == "" || isDefault(value))
+		values[key] = value
+	}
+
+	return values, ok
+}
+
+// Known leaves out the values of filters that are gone, and of the ones that changed into
+// something that does not take them.
+func (b *Board) Known(values map[string]any) map[string]any {
+	known := map[string]any{}
+	for key, value := range values {
+		filter := find(b.Filters, key)
+		if filter != nil && (filter.blank(value) || len(filter.Options) == 0 || filter.offersAll(value)) {
+			known[key] = value
+		}
+	}
+	if len(known) == 0 {
+		return nil
+	}
+
+	return known
 }
 
 // blank tells that a value asks for nothing, in any of the ways the studio writes it.

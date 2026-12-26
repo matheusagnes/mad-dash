@@ -144,6 +144,17 @@ func contentTables(ctx context.Context) error {
 			table.Unique("dashboard_id", "version")
 			table.Index("dashboard_id", "content_hash")
 		}},
+		table{"reader_filters", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.ForeignID("user_id").Constrained().CascadeOnDelete()
+			table.ForeignID("dashboard_id").Constrained().CascadeOnDelete()
+			table.JSON("chosen")
+			table.Timestamps()
+
+			table.Unique("dashboard_id", "user_id")
+			table.Index("organization_id", "user_id")
+		}},
 		table{"favorites", func(table *schema.Blueprint) {
 			table.ID()
 			table.ForeignID("organization_id").Constrained().CascadeOnDelete()

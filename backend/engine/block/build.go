@@ -3,6 +3,7 @@ package block
 import (
 	"cmp"
 	"fmt"
+	"math"
 	"slices"
 	"strconv"
 
@@ -83,6 +84,8 @@ func Build(data Data, spec Spec) (Block, error) {
 		return b.kpis(spec.Map)
 	case widget.Bar, widget.Donut, widget.Funnel, widget.Stages:
 		return b.items(spec.Map)
+	case widget.Histogram:
+		return b.histogram(spec.Map)
 	case widget.Bars:
 		return b.bars(spec.Map)
 	case widget.Line, widget.Area:
@@ -174,7 +177,7 @@ func (b *builder) format(column int) *model.Format {
 // chosen is the format that somebody chose for a column, or else its own. Whether the
 // numbers can be added up is not a choice.
 func chosen(format, own *model.Format) *model.Format {
-	if format == nil {
+	if format == nil || own.IsName() {
 		return own
 	}
 	if own != nil && own.NoSum {
@@ -254,6 +257,13 @@ func (b *builder) numbers(column int) (numbers []float64, missing []int, ok bool
 	return numbers, missing, ok
 }
 
+// labeled gives the texts of a column that names what is drawn.
+func (b *builder) labeled(column int) {
+	if column >= 0 && b.Columns[column].Format.IsName() {
+		b.header.Labels = b.Columns[column].Format
+	}
+}
+
 func (b *builder) kpis(m *widget.Map) (Block, error) {
 	if len(m.Items) == 0 {
 		return nil, refuse("map.items[{label, col}] is required for kpis.")
@@ -312,6 +322,7 @@ func (b *builder) items(m *widget.Map) (Block, error) {
 	if err != nil {
 		return nil, err
 	}
+	b.labeled(label)
 	color := b.find(m.ColorCol)
 	items := make([]Item, 0, len(b.Rows))
 	for i, row := range b.Rows {
@@ -346,6 +357,52 @@ func (b *builder) items(m *widget.Map) (Block, error) {
 	}
 
 	return &Bar{Header: b.header, Horizontal: style.Horizontal, Data: items, Title: style.Title, Unit: style.Unit, Format: format}, nil
+}
+
+// maxRanges is how many bars a histogram has at most. One number far from the others can
+// leave thousands of empty ranges between them.
+const maxRanges = 500
+
+// histogram draws every range from the first to the last, also the ones with nothing: a gap
+// in the numbers is what somebody looks for in it.
+func (b *builder) histogram(m *widget.Map) (Block, error) {
+	label, value, err := b.pair(m.LabelCol, m.ValueCol, "map.labelCol and map.valueCol are required for %s.")
+	if err != nil {
+		return nil, err
+	}
+	ranges := b.Columns[label].Format
+	if ranges == nil || ranges.Kind != model.Range || ranges.Step <= 0 {
+		return nil, refuse("A histogram needs a number grouped by ranges.")
+	}
+	counted := map[int]float64{}
+	first, last := math.MaxInt, math.MinInt
+	for _, row := range b.Rows {
+		start, isRange := number(row[label])
+		n, ok := number(row[value])
+		if !isRange || !ok {
+			b.header.Partial = true
+
+			continue
+		}
+		at := int(math.Round(start / ranges.Step))
+		counted[at] = n
+		first, last = min(first, at), max(last, at)
+	}
+	if len(counted) == 0 {
+		return nil, nothing()
+	}
+	if last-first >= maxRanges {
+		return nil, refuse("The histogram has too many ranges (max %d). Choose wider ones or filter the numbers far from the others.", maxRanges)
+	}
+
+	b.header.Type = widget.Bar
+	b.labeled(label)
+	block := &Bar{Header: b.header, Histogram: true, Title: b.style.Title, Unit: b.style.Unit, Format: b.format(value)}
+	for at := first; at <= last; at++ {
+		block.Data = append(block.Data, Item{Label: text(round(float64(at)*ranges.Step, 12)), Value: counted[at], Color: b.color(0)})
+	}
+
+	return block, nil
 }
 
 // gaps measures each step against the one before, here and not in the browser, so that
@@ -447,6 +504,7 @@ func (b *builder) bars(m *widget.Map) (Block, error) {
 	if err != nil || label < 0 {
 		return nil, cmp.Or(err, nothing())
 	}
+	b.labeled(label)
 	block := &Bars{
 		Header: b.header, Categories: b.texts(label), Stacked: b.style.Stacked, Horizontal: b.style.Horizontal,
 		Title: b.style.Title, Unit: b.style.Unit, K: b.everyKeys(),
@@ -467,6 +525,7 @@ func (b *builder) line(m *widget.Map) (Block, error) {
 	if err != nil || x < 0 {
 		return nil, cmp.Or(err, nothing())
 	}
+	b.labeled(x)
 	block := &Line{Header: b.header, XLabels: b.texts(x), Title: b.style.Title, Unit: b.style.Unit, K: b.everyKeys()}
 	for _, s := range all {
 		points := PointSeries{Name: s.Name, Color: s.Color, Points: s.numbers, Missing: s.missing, Format: s.format}
@@ -507,6 +566,7 @@ func (b *builder) combo(m *widget.Map) (Block, error) {
 		return nil, cmp.Or(err, nothing())
 	}
 
+	b.labeled(label)
 	block := &Combo{
 		Header: b.header, Categories: b.texts(label), DualAxis: b.style.DualAxis, Title: b.style.Title, Unit: b.style.Unit,
 	}
@@ -568,7 +628,7 @@ func (b *builder) table(m *widget.Map) (Block, error) {
 			}
 			used[key] = true
 			chosen := widget.Column{Key: key, Label: cmp.Or(column.Label, column.Name)}
-			if column.Type == result.Number {
+			if column.Type == result.Number && !column.Format.IsName() {
 				chosen.Align = widget.Right
 			}
 			columns, from = append(columns, chosen), append(from, i)
@@ -671,6 +731,7 @@ func (b *builder) list(m *widget.Map) (Block, error) {
 	if title < 0 {
 		return nil, nothing()
 	}
+	b.labeled(title)
 	block := &List{Header: b.header, Title: b.style.Title}
 	for _, row := range b.Rows {
 		block.Items = append(block.Items, ListItem{text(row[title]), text(at(row, sub)), text(at(row, right))})
@@ -684,6 +745,7 @@ func (b *builder) progress(m *widget.Map) (Block, error) {
 	if err != nil {
 		return nil, err
 	}
+	b.labeled(label)
 	most, sub := b.find(cmp.Or(m.MaxCol, m.TargetCol)), b.find(m.SubCol)
 	block := &Progress{Header: b.header, Title: b.style.Title, Format: b.format(value)}
 	for _, row := range b.Rows {
@@ -714,6 +776,7 @@ func (b *builder) scatter(m *widget.Map) (Block, error) {
 		return nil, err
 	}
 	size, label, category := b.find(m.SizeCol), b.find(m.LabelCol), b.find(m.ColorCol)
+	b.labeled(label)
 	block := &Scatter{
 		Header: b.header, Title: b.style.Title, PointSize: b.style.PointSize,
 		XLabel: cmp.Or(b.style.XLabel, m.XCol), YLabel: cmp.Or(b.style.YLabel, m.YCol),
@@ -755,6 +818,7 @@ func (b *builder) trend(m *widget.Map) (Block, error) {
 	// Time goes up, so the last rows are the most recent.
 	last := len(points) - 1
 	style := b.style
+	b.labeled(x)
 	block := &Trend{
 		Header: b.header, Value: points[last], Points: points, Missing: missing, XLabels: b.texts(x), Invert: style.Invert,
 		Title: style.Title, Label: style.Label, Unit: style.Unit, Format: b.format(value),
