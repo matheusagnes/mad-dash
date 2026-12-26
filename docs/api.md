@@ -35,9 +35,9 @@ API=https://your-mad-dash.example.com/api/v1
 # A table or a report, in pdf, xlsx, csv, html or json.
 curl -s "$API/widgets/$WIDGET/exports" -H "$KEY" -H 'Content-Type: application/json' \
   -d '{"format": "pdf", "locale": "en"}'
-# A whole dashboard, in PDF, with the values of its filters.
+# A whole dashboard, in pdf or xlsx, with the values of its filters.
 curl -s "$API/dashboards/$DASHBOARD/exports" -H "$KEY" -H 'Content-Type: application/json' \
-  -d '{"locale": "en", "params": {"region": "north"}}'
+  -d '{"format": "pdf", "locale": "en", "filters": {"region": "north"}}'
 
 # Both answer 202 with the ulid of the file. When its status is ready, take it.
 curl -s "$API/exports/$FILE" -H "$KEY"

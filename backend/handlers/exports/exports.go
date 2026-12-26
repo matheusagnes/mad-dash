@@ -2,6 +2,7 @@
 package exports
 
 import (
+	"cmp"
 	"net/http"
 
 	"go.laravel.com/web"
@@ -66,13 +67,15 @@ func Store(r *web.Request) *web.Response {
 	return api.OK(export.Summary()).WithStatus(http.StatusAccepted)
 }
 
-// StoreBoard asks for a whole dashboard in PDF, with the filters as the person has them.
+// StoreBoard asks for a whole dashboard in PDF, or as a workbook with a sheet for each card, with
+// the filters as the person has them.
 func StoreBoard(r *web.Request) *web.Response {
 	data, err := input.Read(r)
 	if err != nil {
 		return web.Fail(err)
 	}
 	data, err = data.Validate(r,
+		input.F("format", "sometimes|nullable|string", input.In(exports.BoardFormats...)), // pdf when it is left out
 		input.F("locale", "sometimes|nullable|string", input.In(Locales...)),
 		input.F("mode", "sometimes|nullable|string", input.In("draft")),
 		input.F("params", "sometimes|nullable"),
@@ -81,7 +84,7 @@ func StoreBoard(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	export, err := exports.AskBoard(r, exports.Member(r), r.PathValue("ulid"), data, *Reader(r, data))
+	export, err := exports.AskBoard(r, exports.Member(r), r.PathValue("ulid"), data, cmp.Or(data.String("format"), string(sheet.PDF)), *Reader(r, data))
 	if err != nil {
 		return web.Fail(err)
 	}

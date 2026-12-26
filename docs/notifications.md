@@ -877,10 +877,15 @@ in the list of files; the one of a visitor for an hour. Visitors who ask for the
 time get the same file. One link or token has at most ten in the making, and one network, or one
 token, asks for at most six in a minute.
 
-The language is the one of the page, `pt-BR`, `en` or `es`.
+The language is the one of the page, `pt-BR`, `en`, `es` or `fr`.
+
+Members and API keys may ask for `"format":"xlsx"` too: a workbook with a sheet for each card, and
+one before them that says the filters in effect. It has the rows that the cards draw, up to
+`MD_RENDER_ROWS`, and `truncated` tells when a card has more. It needs neither Typst nor the compiled frontend.
+Visitors only have the PDF.
 
 ```text
-POST /api/v1/dashboards/{dashboard}/exports        {"locale":"pt-BR","filters":{"country":"BR"}}
+POST /api/v1/dashboards/{dashboard}/exports        {"format":"pdf","locale":"pt-BR","filters":{"country":"BR"}}
 GET  /api/v1/exports/{export}                      {"status":"running","rows":4,"total":9,…}
 GET  /api/v1/exports/{export}/file
 
