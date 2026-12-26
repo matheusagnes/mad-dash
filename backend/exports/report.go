@@ -11,6 +11,7 @@ import (
 
 	"app/appearance"
 	"app/boards"
+	"app/customers"
 	"app/engine/font"
 	"app/engine/locale"
 	"app/engine/look"
@@ -38,15 +39,23 @@ type layout struct {
 	reader *locale.Locale
 }
 
-func layoutOf(ctx context.Context, card *boards.Card, title, language string) (*layout, error) {
+// layoutOf takes the brand of whose the dashboard is, or the card when it is read by itself.
+func layoutOf(ctx context.Context, card *boards.Card, from *models.Dashboard, title, language string) (*layout, error) {
 	l := &layout{words: said[language], lang: language[:2], title: title, reader: new(locale.Of(language))}
 	if report := card.Spec.Display.Report; report != nil {
 		l.report = *report
 	}
 	l.note = now(ctx, l.reader)
 	l.fill = strings.NewReplacer("{title}", l.title, "{date}", l.note, "{organization}", tenant.Organization(ctx).Name)
-	brand := tenant.Organization(ctx).Brand()
-	var err error
+	collection := card.Widget.CollectionID
+	if from != nil {
+		collection = from.CollectionID
+	}
+	customer, err := customers.Of(ctx, collection)
+	if err != nil {
+		return nil, err
+	}
+	brand := appearance.Brand(ctx, customer)
 	if l.font, err = appearance.Font(ctx, brand); err != nil || l.report.Letterhead == "" {
 		return l, err
 	}
@@ -171,7 +180,7 @@ type bound interface {
 }
 
 func (m *making) report(ctx context.Context) (more bool, err error) {
-	layout, err := layoutOf(ctx, m.card, m.export.Title, language(ctx, m.export))
+	layout, err := layoutOf(ctx, m.card, m.request.Dashboard, m.export.Title, language(ctx, m.export))
 	if err != nil {
 		return false, err
 	}
@@ -380,7 +389,7 @@ func FirstPage(ctx context.Context, card *boards.Card, request *boards.Request, 
 	if press == nil {
 		return nil, noPDF()
 	}
-	layout, err := layoutOf(ctx, card, title, language)
+	layout, err := layoutOf(ctx, card, request.Dashboard, title, language)
 	if err != nil {
 		return nil, err
 	}
