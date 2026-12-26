@@ -118,7 +118,7 @@ type Owner struct {
 // order is how the rows come. No row has the same values as another one there, unless the key is free:
 // then a page has all of the ones that are alike.
 func (t *Table) order(r Range) []string {
-	if r.Since != nil && !slices.Contains(t.Key, t.Changed) {
+	if r.Since != nil && len(t.Key) > 0 && !slices.Contains(t.Key, t.Changed) {
 		return append([]string{t.Changed}, t.Key...)
 	}
 	if r.Since == nil && len(t.Order) > 0 {
