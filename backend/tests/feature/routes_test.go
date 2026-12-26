@@ -18,6 +18,7 @@ var open = []string{
 	"POST /api/v1/auth/password/forgot", "POST /api/v1/auth/password/reset",
 	"POST /api/v1/auth/login", "POST /api/v1/auth/login/code", "POST /api/v1/auth/register", "GET /api/v1/auth/sso-config",
 	"GET /api/v1/auth/oidc/redirect", "GET /api/v1/auth/oidc/callback",
+	"POST /api/v1/auth/passkey/question", "POST /api/v1/auth/passkey",
 	"GET /api/v1/auth/social/{provider}/redirect", "GET /api/v1/auth/social/{provider}/callback",
 	"GET /api/v1/auth/saml/{connection}/login", "GET /api/v1/auth/saml/{connection}/metadata", "POST /api/v1/auth/saml/{connection}/acs",
 	// Whoever has the address was invited.
@@ -116,6 +117,7 @@ var theirs = []string{
 	"POST /api/v1/auth/logout", "POST /api/v1/organizations/switch", "POST /api/v1/demo/reset",
 	"POST /api/v1/me/second-factor", "POST /api/v1/me/second-factor/confirm",
 	"POST /api/v1/me/second-factor/recovery-codes", "POST /api/v1/me/second-factor/remove",
+	"POST /api/v1/me/passkeys/question", "POST /api/v1/me/passkeys", "DELETE /api/v1/me/passkeys/{id}",
 	"PUT /api/v1/me/password", "DELETE /api/v1/me/sessions", "DELETE /api/v1/me/sessions/{id}",
 	"PUT /api/v1/me/llm-keys/{provider}", "DELETE /api/v1/me/llm-keys/{provider}",
 	"POST /api/v1/onboarding/start", "POST /api/v1/onboarding/intent", "POST /api/v1/onboarding/steps/{step}",

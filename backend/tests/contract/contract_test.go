@@ -255,6 +255,12 @@ var unrecorded = map[string]string{
 	"GET /api/v1/auth/saml/{}/login": "the request is another one each time",
 	"GET /api/v1/auth/oidc/callback": "it depends on a provider and on the browser that started",
 
+	"POST /api/v1/auth/passkey/question":                    since,
+	"POST /api/v1/auth/passkey":                             since,
+	"GET /api/v1/me/passkeys":                               since,
+	"POST /api/v1/me/passkeys":                              since,
+	"POST /api/v1/me/passkeys/question":                     since,
+	"DELETE /api/v1/me/passkeys/{}":                         since,
 	"POST /api/v1/auth/login/code":                          since,
 	"POST /api/v1/me/second-factor":                         since,
 	"POST /api/v1/me/second-factor/confirm":                 since,

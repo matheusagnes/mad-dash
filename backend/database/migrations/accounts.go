@@ -72,6 +72,15 @@ func accountTables(ctx context.Context) error {
 
 			table.Unique("provider", "provider_id")
 		}},
+		table{"passkeys", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("user_id").Index().Constrained().CascadeOnDelete()
+			table.String("name").Length(80)
+			table.Char("credential_id").Length(64).Unique()
+			table.Text("credential")
+			table.Timestamp("last_used_at").Nullable()
+			table.Timestamps()
+		}},
 		table{"second_factors", func(table *schema.Blueprint) {
 			table.ID()
 			table.ForeignID("user_id").Unique().Constrained().CascadeOnDelete()

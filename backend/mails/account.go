@@ -76,6 +76,23 @@ func SecondFactor(ctx context.Context, user *models.User, what models.Outcome, s
 	}.queue(ctx, user)
 }
 
+// Passkey warns about a key that was added to an account, or taken away.
+func Passkey(ctx context.Context, user *models.User, added bool, name string, at time.Time, studio string) error {
+	ctx = speaking(ctx, user)
+	subject := lang.Get(ctx, "A passkey was removed from your account")
+	text := lang.Get(ctx, "It does not open your account any more:")
+	if added {
+		subject = lang.Get(ctx, "A passkey was added to your account")
+		text = lang.Get(ctx, "It opens your account without the password:")
+	}
+
+	return Account{
+		Subject: subject, Text: []string{text, name + " · " + at.UTC().Format("2006-01-02 15:04") + " UTC"},
+		Action: lang.Get(ctx, "Open mad-dash"), URL: studio + "/settings/account",
+		Ending: lang.Get(ctx, "If it was not you, remove it, change your password and tell your administrator."),
+	}.queue(ctx, user)
+}
+
 // NewSignIn tells about a sign-in somewhere new.
 func NewSignIn(ctx context.Context, user *models.User, device, ip string, at time.Time, studio string) error {
 	ctx = speaking(ctx, user)

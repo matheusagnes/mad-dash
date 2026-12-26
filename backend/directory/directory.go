@@ -18,6 +18,7 @@ import (
 	"go.laravel.com/model"
 
 	"app/models"
+	"app/passkeys"
 	"app/tenant"
 	"app/tokens"
 )
@@ -101,6 +102,9 @@ func adopt(ctx context.Context, person Person) (*models.User, error) {
 		return &user, err
 	}
 	if err := tokens.RevokeAll(ctx, existing[0].ID); err != nil {
+		return nil, err
+	}
+	if err := passkeys.Forget(ctx, existing[0].ID); err != nil {
 		return nil, err
 	}
 

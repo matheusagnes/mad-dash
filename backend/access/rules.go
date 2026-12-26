@@ -68,7 +68,7 @@ func Refusal(r *web.Request, user *models.User, m *models.Membership) (string, e
 // Personal is about the ways in that the company of the person does not control.
 func Personal(method models.Method) bool {
 	switch method {
-	case models.ByPassword, models.ByGoogle, models.ByMicrosoft, models.ByGitHub:
+	case models.ByPassword, models.ByGoogle, models.ByMicrosoft, models.ByGitHub, models.ByPasskey:
 		return true
 	}
 

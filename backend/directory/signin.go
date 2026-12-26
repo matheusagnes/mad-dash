@@ -47,6 +47,13 @@ func (p Provider) decides(m *models.Membership) bool {
 	return m.ProvisionSource == p.Source || p.Source == models.SAML && m.ProvisionSource != models.Local
 }
 
+// Manages tells whether a directory put somebody in any organization. Their company decides
+// how they sign in then, and a way in of their own would go around it.
+func Manages(ctx context.Context, user int64) (bool, error) {
+	return tenant.Unscoped[models.Membership]("tells whether any directory answers for the person").
+		WhereEq("user_id", user).WhereNe("provision_source", models.Local).WhereNull("deactivated_at").Exists(ctx)
+}
+
 // PersonOf reads who an assertion is about.
 func PersonOf(said *saml.Assertion, attributes models.AttributeMap) Person {
 	person := Person{Email: said.Email(attributes.Email), Name: said.Name(attributes.Name)}

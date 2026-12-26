@@ -63,6 +63,10 @@ func API(route *routing.Router, cfg *config.Config) {
 		route.Get("/auth/sso-config", signon.Options).Name("auth.sso-config")
 		route.Get("/auth/saml/{connection}/metadata", signon.Metadata).Name("auth.saml.metadata")
 		signOn(route.Middleware(access.ThrottleSignOn{}))
+		// Nobody guesses a passkey either.
+		device := route.Middleware(access.ThrottleSignOn{}, token.Optional(), access.Demo{}, access.Person{})
+		device.Post("/auth/passkey/question", accounts.PasskeyQuestion).Name("auth.passkey.question")
+		device.Post("/auth/passkey", accounts.LoginPasskey).Name("auth.passkey")
 
 		signedIn := route.Middleware(token, access.Demo{})
 		signedIn.Middleware(access.Person{}).Post("/auth/logout", accounts.Logout).Name("auth.logout")
@@ -418,6 +422,10 @@ func own(route *routing.Router) {
 	route.Post("/second-factor/confirm", accounts.ConfirmFactor).Name("second-factor.confirm")
 	route.Post("/second-factor/recovery-codes", accounts.RenewRecoveryCodes).Name("second-factor.recovery-codes")
 	route.Post("/second-factor/remove", accounts.RemoveFactor).Name("second-factor.remove")
+	route.Get("/passkeys", accounts.IndexPasskeys).Name("passkeys.index")
+	route.Post("/passkeys/question", accounts.BeginPasskey).Name("passkeys.begin")
+	route.Post("/passkeys", accounts.StorePasskey).Name("passkeys.store")
+	route.Delete("/passkeys/{id}", accounts.RemovePasskey).Name("passkeys.destroy")
 	route.Get("/sessions", accounts.IndexSessions).Name("sessions.index")
 	route.Delete("/sessions", accounts.DestroyOtherSessions).Name("sessions.others")
 	route.Delete("/sessions/{id}", accounts.DestroySession).Name("sessions.destroy")

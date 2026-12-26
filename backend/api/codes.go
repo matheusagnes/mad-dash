@@ -18,6 +18,7 @@ const (
 	AuthSSORequired               = "auth.sso_required"
 	AuthSignInAgain               = "auth.sign_in_again"
 	AuthCaptchaRefused            = "auth.captcha_refused"
+	AuthPasskeyRefused            = "auth.passkey_refused"
 	AuthCaptchaUnavailable        = "auth.captcha_unavailable"
 	AuthDirectoryUnavailable      = "auth.directory_unavailable"
 	SSOCancelled                  = "sso.cancelled"

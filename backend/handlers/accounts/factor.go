@@ -147,7 +147,7 @@ func mayDecide(user *models.User) bool { return user.HasPassword() && user.OnlyI
 // hasFactor is also for who has no password here, and signs in in a way that asks nothing
 // else of them.
 func hasFactor(user *models.User) bool {
-	return mayDecide(user) || user.OnlyIn == 0 && user.Method.Checked()
+	return mayDecide(user) || user.OnlyIn == 0 && (user.Method.Checked() || user.Method == models.ByPasskey)
 }
 
 // again asks a person who is in to prove it: with the password, or by having just signed in

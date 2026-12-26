@@ -24,6 +24,7 @@ import (
 	"app/handlers/invitations"
 	"app/models"
 	"app/oidc"
+	"app/passkeys"
 	"app/services"
 	"app/signins"
 	"app/tenant"
@@ -54,6 +55,11 @@ func Options(r *web.Request) *web.Response {
 		}
 	}
 
+	keys, err := passkeys.Offered(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
 	return api.OK(struct {
 		Enabled             bool         `json:"enabled"`
 		Label               string       `json:"label"`
@@ -63,9 +69,11 @@ func Options(r *web.Request) *web.Response {
 		PasswordReset bool `json:"passwordReset"`
 		PasswordMin   int  `json:"passwordMin"`
 		// Social are the providers that anybody may have an account at.
-		Social  []social.Provider `json:"social,omitempty"`
-		Captcha *captchaOption    `json:"captcha,omitzero"`
-	}{services.From(r).OIDC.Enabled(), settings.OIDCLabel, settings.RegistrationEnabled, saml, settings.SendsEmail, settings.Passwords.Min, offered(r), captchaOf(settings.Captcha)})
+		Social []social.Provider `json:"social,omitempty"`
+		// Passkeys is whether anybody has one.
+		Passkeys bool           `json:"passkeys,omitzero"`
+		Captcha  *captchaOption `json:"captcha,omitzero"`
+	}{services.From(r).OIDC.Enabled(), settings.OIDCLabel, settings.RegistrationEnabled, saml, settings.SendsEmail, settings.Passwords.Min, offered(r), keys, captchaOf(settings.Captcha)})
 }
 
 type captchaOption struct {
@@ -188,6 +196,9 @@ func account(ctx context.Context, identity oidc.Identity, strangers bool) (*mode
 	// and be waiting for its owner. From here on it only opens for who has the address.
 	user.Password = ""
 	if err := tokens.RevokeAll(ctx, user.ID); err != nil {
+		return nil, err
+	}
+	if err := passkeys.Forget(ctx, user.ID); err != nil {
 		return nil, err
 	}
 
