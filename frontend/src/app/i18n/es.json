@@ -697,7 +697,11 @@
       "pickConnection": "Elige una conexión para ver sus tablas.",
       "noTables": "No hay ninguna tabla explorable en esta conexión.",
       "readerSubtitle": "Elige un modelo y haz tu pregunta. No se guarda ni cambia nada para los demás.",
-      "readerNoModels": "Cuando el equipo cree un modelo y te dé acceso, aparecerá aquí."
+      "readerNoModels": "Cuando el equipo cree un modelo y te dé acceso, aparecerá aquí.",
+      "questions": "Preguntas guardadas",
+      "noQuestions": "Todavía no hay preguntas guardadas",
+      "noQuestionsHint": "Guarda un análisis sobre un modelo y aparecerá aquí para que otra pregunta parta de su respuesta.",
+      "searchQuestions": "Buscar una pregunta guardada"
     },
     "steps": {
       "addFilter": "Filtrar",
@@ -719,7 +723,8 @@
       "addCalculation": "Calcular",
       "segment": "Segmento",
       "filterAfter": "Después de resumir",
-      "addColumn": "Columna"
+      "addColumn": "Columna",
+      "addJoin": "Unir"
     },
     "trail": {
       "label": "Pasos de la pregunta",
@@ -784,9 +789,10 @@
       "failed": "No se pudo guardar.",
       "defaultName": "Pregunta sobre {{source}}",
       "tableUnavailable": "Esa tabla ya no está disponible en esta conexión.",
-      "noDataset": "Esta pregunta no tiene un modelo donde guardarse.",
       "over": "Actualizar “{{name}}”",
-      "overHint": "Cambia la pregunta y mantiene la apariencia. Desactívalo para guardar un análisis nuevo."
+      "overHint": "Cambia la pregunta y mantiene la apariencia. Desactívalo para guardar un análisis nuevo.",
+      "onlyThere": "Solo en este dashboard",
+      "onlyThereHint": "No aparece en la lista de análisis. Puedes ponerlo en la biblioteca después."
     },
     "fromWidget": {
       "unsupported": "Este widget usa SQL: ábrelo en el editor completo.",
@@ -895,6 +901,37 @@
         "count": "Cantidad de {{field}}",
         "countDistinct": "{{field}} (valores diferentes)"
       }
+    },
+    "join": {
+      "hint": "Elige qué unir a la pregunta. Solo aparece lo que está en la misma conexión.",
+      "search": "Buscar modelo, pregunta o tabla",
+      "nothing": "Nada encontrado en esta conexión.",
+      "suggested": "Combinan con la pregunta",
+      "label": "Nombre de esta fuente en la pregunta",
+      "other": "Elegir otra fuente",
+      "on": "Unir cuando",
+      "left": "Campo de la pregunta, condición {{n}}",
+      "op": "Comparación, condición {{n}}",
+      "right": "Campo de {{source}}, condición {{n}}",
+      "pickField": "Elige el campo",
+      "formula": "ej.: lower(email)",
+      "writeFormula": "Escribir una fórmula…",
+      "addMatch": "Otra condición",
+      "removeMatch": "Quitar la condición {{n}}",
+      "type": "Qué filas quedan",
+      "types": {
+        "left": "Todas las de la pregunta",
+        "inner": "Solo las que combinan",
+        "right": "Todas las de {{source}}",
+        "full": "Todas, de los dos lados"
+      },
+      "repeats": "Puede haber más de una fila de {{source}} para cada fila de la pregunta. Los números que la pregunta ya tenía siguen contando cada fila una vez.",
+      "repeatedOnce": "La unión repite filas. En los números, cada fila se contó una sola vez.",
+      "repeated": "La unión repite filas y algún número puede haber contado la misma fila más de una vez. Revísalo antes de usarlo.",
+      "nothingSaved": "Ninguna pregunta guardada con ese nombre."
+    },
+    "fromQuestion": {
+      "action": "Preguntar sobre este resultado"
     }
   },
   "cache": {
@@ -3885,6 +3922,13 @@
       "middleHint": "Por debajo es malo; por encima, bueno.",
       "invert": "Cuanto menor, mejor"
     },
+    "region": {
+      "title": "Qué muestra el mapa",
+      "states": "Estados de Brasil",
+      "cities": "Municipios de {{uf}}",
+      "stateHint": "La sigla, el nombre o el código del IBGE de cada estado.",
+      "cityHint": "El nombre de cada municipio, con o sin el estado, o el código del IBGE."
+    },
     "goals": {
       "title": "Metas",
       "hint": "La meta aparece en el gráfico con el nombre que le des.",
@@ -3900,7 +3944,14 @@
       "label": "Nombre",
       "labelPlaceholder": "Meta",
       "sets": "Metas de la organización",
-      "setHint": "Cada período usa el valor de la pantalla Metas."
+      "setHint": "Cada período usa el valor de la pantalla Metas.",
+      "cardSource": "El número de otra tarjeta",
+      "card": "Tarjeta",
+      "cardSearch": "Buscar tarjeta",
+      "cardNone": "Elija una tarjeta",
+      "cardUnknown": "Una tarjeta que usted no ve",
+      "cardFailed": "No se pudieron cargar las tarjetas.",
+      "cardHint": "Una tarjeta de número o un velocímetro. Cada persona tiene la meta que ve en ella. En enlaces públicos e incorporaciones, debe estar en el mismo panel."
     },
     "guides": {
       "percent": "Apilado al 100%",
@@ -4209,7 +4260,8 @@
       "inUse": "ya en el panel",
       "selected_one": "{{count}} seleccionado",
       "selected_other": "{{count}} seleccionados",
-      "add": "Agregar"
+      "add": "Agregar",
+      "own": "solo de este dashboard"
     },
     "publishBar": {
       "neverPublished": "Nunca publicado",
@@ -4418,7 +4470,8 @@
       "error": "No se pudo generar el token.",
       "downloads": "Quien lo ve puede descargar",
       "downloadsHint": "Hoja de cálculo y CSV de lo que está en pantalla. Si está desactivado, los botones desaparecen y la API lo rechaza.",
-      "noDownloads": "sin descargas"
+      "noDownloads": "sin descargas",
+      "readsOthers": "Los valores bloqueados no filtran las otras fuentes que estas tarjetas unen o leen: {{cards}}. Comprueba que no aparezca ninguna fila de otro cliente, o une también por el cliente."
     },
     "drill": {
       "trail": "Ruta de drill-down",
@@ -4681,7 +4734,8 @@
       "hiddenParts": "Una parte de esto está oculta para ti. Solo quien lo ve todo puede guardar o exportar.",
       "administrators": "Con las reglas de acceso activadas, solo quien administra la organización puede cambiar esto.",
       "connectedAccounts": "Con las reglas de acceso activadas, solo quien administra la organización ve las cuentas conectadas.",
-      "summarizedTwice": "Este número no se puede sumar ni promediar de nuevo: ya es un promedio o un conteo distinto de cada grupo. Calcúlalo en la primera etapa, con grupos más grandes, o usa el menor, el mayor o la mediana."
+      "summarizedTwice": "Este número no se puede sumar ni promediar de nuevo: ya es un promedio o un conteo distinto de cada grupo. Calcúlalo en la primera etapa, con grupos más grandes, o usa el menor, el mayor o la mediana.",
+      "customers": "Este dashboard es de un cliente archivado, o tiene algo de otro cliente, y por eso no puede salir de aquí."
     },
     "download": {
       "forbidden": "Descargar resultados está desactivado para ti. Habla con quien administra la organización."
@@ -4729,6 +4783,21 @@
       "private": "Esta dirección es de la red interna, y esta instalación no lo permite.",
       "not_yours": "Solo quien hizo la conexión, o un administrador, cambia lo que se lee por ella.",
       "page": "La página del servicio no es un archivo. Use la dirección de publicación o de descarga."
+    },
+    "question": {
+      "sourceMissing": "Lo que esta pregunta lee ya no existe.",
+      "sourceCycle": "Una pregunta no puede leer su propia respuesta: {{path}}.",
+      "sourceKind": "La respuesta de ese análisis no puede leerse en otra pregunta: es SQL, tabla dinámica o tiene cálculos.",
+      "sourceDepth": "Esta pregunta lee demasiadas otras. Une menos fuentes.",
+      "sourcePrivate": "Ese análisis es solo de un dashboard. Ponlo en la biblioteca para usarlo en otra pregunta.",
+      "sourceHidden": "Esta pregunta lee algo a lo que no tienes acceso.",
+      "joinName": "La pregunta ya tiene una fuente con ese nombre.",
+      "joinTypes": "Los dos lados de la condición tienen tipos distintos y nunca combinan.",
+      "joinEquality": "Al menos una condición tiene que ser de igualdad.",
+      "joinTwice": "Solo una unión de cada etapa puede mantener todas las filas de la otra fuente."
+    },
+    "customer": {
+      "not_empty": "Este cliente todavía tiene contenido. Mueve o elimina sus colecciones y conexiones, también en la papelera."
     },
     "alert": {
       "metric_unavailable": "La métrica de esta alerta ya no está en el análisis. Elige otra."
@@ -5061,6 +5130,10 @@
         "restore_version": {
           "running": "Volviendo a una versión…",
           "done": "Versión restaurada"
+        },
+        "list_customers": {
+          "running": "Listando clientes…",
+          "done": "Clientes listados"
         }
       }
     },
@@ -5351,13 +5424,22 @@
         "returns_one": "Vuelve directo a {{count}} dashboard que todavía lo referencia.",
         "returns_other": "Vuelve directo a {{count}} dashboards que todavía lo referencian.",
         "closedReports_one": "Hay {{count}} informe cerrado en este widget. Solo se puede borrar para siempre después de eliminarlo: restaura y abre “Exportar todas las filas”.",
-        "closedReports_other": "Hay {{count}} informes cerrados en este widget. Solo se puede borrar para siempre después de eliminarlos: restaura y abre “Exportar todas las filas”."
+        "closedReports_other": "Hay {{count}} informes cerrados en este widget. Solo se puede borrar para siempre después de eliminarlos: restaura y abre “Exportar todas las filas”.",
+        "parentTrashed": "Este widget es solo de un dashboard que está en la papelera. Restaura el dashboard primero.",
+        "sources_one": "{{count}} pregunta guardada lee esta y está sin datos.",
+        "sources_other": "{{count}} preguntas guardadas leen esta y están sin datos.",
+        "sourcesBack_one": "{{count}} pregunta guardada que lee esta vuelve a funcionar.",
+        "sourcesBack_other": "{{count}} preguntas guardadas que leen esta vuelven a funcionar."
       },
       "dataset": {
         "widgets_one": "{{count}} widget depende de este modelo y está sin datos.",
         "widgets_other": "{{count}} widgets dependen de este modelo y están sin datos.",
         "reenabled_one": "{{count}} widget vuelve a funcionar.",
-        "reenabled_other": "{{count}} widgets vuelven a funcionar."
+        "reenabled_other": "{{count}} widgets vuelven a funcionar.",
+        "sources_one": "{{count}} pregunta guardada une este modelo y está sin datos.",
+        "sources_other": "{{count}} preguntas guardadas unen este modelo y están sin datos.",
+        "sourcesBack_one": "{{count}} pregunta guardada que une este modelo vuelve a funcionar.",
+        "sourcesBack_other": "{{count}} preguntas guardadas que unen este modelo vuelven a funcionar."
       },
       "datasource": {
         "widgets_one": "{{count}} widget lee de esta conexión.",
@@ -5796,6 +5878,7 @@
       "invalid_document": "El formato del paquete no es válido.",
       "invalid_mapping": "La asociación de conexiones no es válida.",
       "unknown_keys": "El paquete contiene propiedades no compatibles.",
+      "question_sources": "Una pregunta de este dashboard une o consulta otras fuentes, y el paquete todavía no lo lleva. Quita la pregunta del dashboard primero.",
       "too_many_dependencies": "La solución supera el límite de dependencias por paquete.",
       "unsupported_version": "Esta versión del paquete no es compatible. Actualiza mad-dash antes de importar."
     },
@@ -6312,7 +6395,49 @@
     "openedTokens_one": "{{count}} token de embed generado por ella vale hasta el {{at}}.",
     "openedTokens_other": "{{count}} tokens de embed generados por ella todavía valen, el último hasta el {{at}}.",
     "withdraw": "Cerrar también lo que abrió",
-    "withdrawHint": "Márcalo si la clave puede estar en manos equivocadas. Si solo vas a reemplazarla, déjalo así: los dashboards abiertos en los portales se detendrían."
+    "withdrawHint": "Márcalo si la clave puede estar en manos equivocadas. Si solo vas a reemplazarla, déjalo así: los dashboards abiertos en los portales se detendrían.",
+    "scopes": "Qué puede usar",
+    "scopesLimit": "Solo algunas partes de la API",
+    "scopesHint": "Sin esto, puede hacer todo lo que su rol permite.",
+    "scopeLevels": {
+      "none": "Nada",
+      "read": "Leer",
+      "write": "Leer y cambiar"
+    },
+    "scopeOther": "Fuera de sus límites",
+    "scopeCount_one": "{{count}} parte de la API",
+    "scopeCount_other": "{{count}} partes de la API",
+    "resources": {
+      "dashboards": "Dashboards y líneas de tiempo",
+      "widgets": "Tarjetas",
+      "models": "Modelos, métricas y glosario",
+      "sources": "Conexiones y hojas de cálculo",
+      "content": "Colecciones, búsqueda y papelera",
+      "sharing": "Enlaces públicos y tokens de incrustación",
+      "files": "Informes y archivos",
+      "deliveries": "Canales, alertas y suscripciones",
+      "webhooks": "Webhooks",
+      "organization": "Ajustes de la organización",
+      "assistant": "Asistente",
+      "operation": "Uso, historial y caché"
+    },
+    "requests_one": "{{count}} petición en 30 días",
+    "requests_other": "{{count}} peticiones en 30 días",
+    "usage": "Uso",
+    "usageNamed": "Uso de la clave {{name}}",
+    "usageTitle": "Uso de {{name}}",
+    "usageHint": "Peticiones de los últimos 30 días, por día en UTC.",
+    "usageFailed": "No se pudo cargar el uso.",
+    "usageEmpty": "Ninguna petición en los últimos 30 días.",
+    "usageDays": "Peticiones por día",
+    "usageDay": "{{day}}: {{requests}}",
+    "usagePart": "Parte de la API",
+    "usageColumns": {
+      "requests": "Peticiones",
+      "refused": "Rechazadas",
+      "failed": "Con fallo"
+    },
+    "scopeReadsSQL": "Leer, y consultar con SQL"
   },
   "exports": {
     "open": "Exportar todas las filas…",
@@ -6417,6 +6542,12 @@
       "change": "Responsable: {{name}}. Cambiar",
       "saved": "Responsable guardado.",
       "failed": "No se pudo guardar el responsable."
+    },
+    "library": {
+      "action": "Poner en la biblioteca",
+      "hint": "Está solo en “{{name}}”. En la biblioteca, otros dashboards y preguntas pueden usarlo.",
+      "done": "Ahora está en la biblioteca.",
+      "failed": "No se pudo poner en la biblioteca."
     }
   },
   "glossary": {
@@ -6598,7 +6729,17 @@
       "lake_copy_discarded": "Descartó una copia que no pasó la revisión",
       "assistant_changed": "Cambió el asistente",
       "conversation_read": "Leyó una conversación con el asistente",
-      "agent_acted": "Un programa cambió algo"
+      "agent_acted": "Un programa cambió algo",
+      "customer_created": "Creó el cliente",
+      "customer_changed": "Cambió el cliente",
+      "customer_archived": "Archivó el cliente",
+      "customer_reopened": "Reabrió el cliente",
+      "customer_deliveries_resumed": "Reactivó envíos del cliente",
+      "customer_deleted": "Eliminó el cliente",
+      "customer_team_changed": "Cambió el equipo del cliente",
+      "customer_person_added": "Dio acceso a alguien de un cliente",
+      "customer_person_removed": "Quitó a alguien de un cliente",
+      "customer_content_changed": "Cambió de qué cliente es"
     },
     "subjects": {
       "dashboard": "dashboard",
@@ -6608,7 +6749,9 @@
       "collection": "colección",
       "audit": "registro de auditoría",
       "theme": "tema",
-      "lake_table": "tabla del lake"
+      "lake_table": "tabla del lake",
+      "webhook": "webhook",
+      "customer": "cliente"
     },
     "details": {
       "role": "rol",
@@ -6646,7 +6789,13 @@
       "about": "sobre",
       "scopes": "puede",
       "everyone": "todos conectan programas",
-      "agentTools": "herramientas de programas"
+      "agentTools": "herramientas de programas",
+      "events": "eventos",
+      "host": "dirección",
+      "customer": "cliente",
+      "count": "cuántos",
+      "shared": "abiertos a clientes sin regla",
+      "groups": "grupos"
     },
     "values": {
       "viewer": "lector",
@@ -6674,7 +6823,9 @@
       "visitorInstructions": "instrucciones para visitantes",
       "sharesKey": "uso de la clave de la organización",
       "readable": "lectura de conversaciones",
-      "limits": "límites"
+      "limits": "límites",
+      "look": "marca",
+      "downloads": "descargas"
     }
   },
   "brand": {
@@ -7037,6 +7188,222 @@
       "finishing": "Terminando la conexión…",
       "failed": "La conexión no se hizo",
       "again": "Intentar de nuevo"
+    }
+  },
+  "webhooks": {
+    "title": "Webhooks",
+    "hint": "Tus otros sistemas se enteran cuando algo ocurre aquí: se publicó un dashboard, un archivo está listo, saltó una alerta. Los mensajes llevan nombres, nunca los números.",
+    "create": "Crear webhook",
+    "createTitle": "Crear webhook",
+    "editTitle": "Editar webhook",
+    "dialogHint": "Cada mensaje va firmado, para que tu sistema compruebe de dónde viene. Lo que no llega se reintenta durante un día y medio.",
+    "empty": "Aún no hay webhooks.",
+    "failed": "No se pudieron cargar los webhooks.",
+    "unknown": "el servidor no respondió",
+    "name": "Nombre",
+    "url": "Dirección",
+    "urlKept": "Déjalo vacío para mantener la dirección en {{host}}.",
+    "events": "Qué avisar",
+    "event": {
+      "dashboard_created": "Dashboard creado",
+      "dashboard_published": "Dashboard publicado",
+      "dashboard_viewed": "Dashboard visto",
+      "dashboard_deleted": "Dashboard eliminado",
+      "dashboard_link_opened": "Enlace público creado",
+      "dashboard_link_closed": "Enlace público terminado",
+      "file_ready": "Archivo listo",
+      "file_failed": "Archivo no creado",
+      "file_downloaded": "Archivo descargado",
+      "subscription_sent": "Suscripción enviada",
+      "alert_triggered": "Saltó una alerta",
+      "member_added": "Entró una persona",
+      "member_removed": "Salió una persona"
+    },
+    "eventCount_one": "{{count}} evento",
+    "eventCount_other": "{{count}} eventos",
+    "never": "Nada enviado aún",
+    "last": "Último envío {{at}}",
+    "lastError": "último problema: {{error}}",
+    "stopped": {
+      "gone": "Apagado: la dirección ya no existe",
+      "failing": "Apagado: demasiados fallos"
+    },
+    "turn": "Webhook {{name}} activo",
+    "test": "Probar",
+    "testNamed": "Probar {{name}}",
+    "testArrived": "La prueba llegó.",
+    "testFailed": "La prueba no llegó: {{error}}",
+    "history": "Historial",
+    "historyNamed": "Historial de {{name}}",
+    "historyTitle": "Lo enviado a {{name}}",
+    "historyHint": "Los últimos eventos, con lo que respondió tu sistema.",
+    "historyEmpty": "Aún no se envió nada.",
+    "status": {
+      "waiting": "Se reintentará",
+      "delivered": "Llegó",
+      "failed": "Abandonado"
+    },
+    "attempts_one": "{{count}} intento",
+    "attempts_other": "{{count}} intentos",
+    "next": "próximo {{at}}",
+    "resend": "Enviar de nuevo",
+    "resendNamed": "Enviar de nuevo {{event}} de {{at}}",
+    "body": "Mensaje",
+    "edit": "Editar",
+    "editNamed": "Editar {{name}}",
+    "deleteNamed": "Eliminar {{name}}",
+    "deleteTitle": "¿Eliminar el webhook {{name}}?",
+    "deleteHint": "Tu sistema deja de recibir avisos de inmediato y el historial también se borra.",
+    "renew": "Crear otro secreto",
+    "secretTitle": "Copia el secreto ahora",
+    "secretHint": "No se vuelve a mostrar. Tu sistema lo usa para comprobar la firma de cada mensaje.",
+    "secret": "Secreto",
+    "copy": "Copiar",
+    "copied": "Copiado",
+    "done": "Ya lo copié",
+    "save": "Guardar",
+    "oldSecret": "El secreto anterior funciona hasta {{at}}.",
+    "secretBoth": "Hasta {{at}}, cada mensaje se firma con este secreto y con el anterior, así no se pierde nada mientras lo cambias."
+  },
+  "customers": {
+    "nav": "Clientes",
+    "title": "Clientes",
+    "subtitle": "Los dashboards y las conexiones de cada cliente, quién del equipo lo atiende y quién de su lado entra a verlos.",
+    "subtitleTeam": "Los clientes que atiendes.",
+    "new": "Nuevo cliente",
+    "newHint": "Empieza sin nada. Después eliges el equipo, creas el contenido e invitas a sus personas.",
+    "name": "Nombre",
+    "empty": "Ningún cliente todavía",
+    "emptyHint": "Cada cliente tiene su contenido, su marca y sus personas, y ninguno ve nada de otro.",
+    "emptyTeam": "Todavía no atiendes a ningún cliente",
+    "failed": "No se pudieron cargar los clientes.",
+    "failedOne": "No se pudo cargar este cliente.",
+    "notFound": "Este cliente no existe, o no lo atiendes.",
+    "search": "Buscar cliente",
+    "showArchived": "Mostrar archivados",
+    "nothingFound": "No se encontró nada.",
+    "archived": "Archivado",
+    "archivedOn": "Archivado el {{date}}",
+    "archivedHint": "Solo los administradores abren algo de este cliente. Sus enlaces, integraciones y envíos se detuvieron. Reabrirlo devuelve el acceso, pero tú eliges qué envíos vuelven.",
+    "archive": "Archivar",
+    "reopen": "Reabrir",
+    "of": "Cliente: {{name}}",
+    "person": "Persona de un cliente",
+    "homeHint": "Estos son tus dashboards.",
+    "accessHint": "Es de un cliente: su equipo y sus personas siempre tienen acceso, y siempre queda restringido.",
+    "switchFrom": "Cambiar de cliente. Abierto: {{name}}",
+    "switchHint": "Elige de qué cliente ver los dashboards.",
+    "part": {
+      "team": "{{name}} · equipo",
+      "people": "{{name}} · personas del cliente"
+    },
+    "counts": {
+      "dashboards_one": "{{count}} dashboard",
+      "dashboards_other": "{{count}} dashboards",
+      "dataSources_one": "{{count}} conexión",
+      "dataSources_other": "{{count}} conexiones",
+      "team_one": "{{count}} persona en el equipo",
+      "team_other": "{{count}} personas en el equipo",
+      "people_one": "{{count}} del cliente",
+      "people_other": "{{count}} del cliente",
+      "waiting_one": "{{count}} envío detenido",
+      "waiting_other": "{{count}} envíos detenidos"
+    },
+    "field": {
+      "label": "Cliente",
+      "none": "Ninguno",
+      "hint": "Solo el equipo y las personas de este cliente lo ven.",
+      "noneHint": "Es de la organización, y no de un cliente.",
+      "leaving": "Deja de ser del cliente. Sus personas ya no la verán, y sigue restringida."
+    },
+    "content": {
+      "title": "Contenido",
+      "hint": "Lo que está en estas colecciones y conexiones es solo de este cliente.",
+      "collections": "Colecciones",
+      "noCollections": "Ninguna colección.",
+      "newCollection": "Nueva colección",
+      "dataSources": "Conexiones",
+      "noDataSources": "Ninguna conexión.",
+      "newDataSource": "Nueva conexión",
+      "shared": "¿Varios clientes en la misma base? Deja la conexión sin cliente, escribe una regla de filas para las personas de cada uno y solo entonces dales acceso."
+    },
+    "team": {
+      "title": "Equipo",
+      "hint": "Quién de la organización atiende a este cliente. Los demás miembros no ven nada de él, salvo los administradores.",
+      "choose": "Elegir equipo",
+      "empty": "Nadie en el equipo. Por ahora, solo los administradores ven este cliente.",
+      "dialog": "Equipo de {{name}}",
+      "dialogHint": "Los editores pueden cambiar el contenido de este cliente. Los lectores solo lo ven.",
+      "search": "Buscar por nombre o correo",
+      "failed": "No se pudieron cargar los miembros."
+    },
+    "people": {
+      "title": "Personas del cliente",
+      "hint": "Entran con su propia cuenta y solo ven los dashboards de este cliente. No editan nada y no ven el nombre de otros clientes.",
+      "empty": "Nadie del cliente entra todavía.",
+      "email": "Correo de quien invitar",
+      "invite": "Invitar",
+      "invited": "Invitaciones que esperan respuesta",
+      "resendTo": "Reenviar la invitación a {{email}}",
+      "revokeTo": "Cancelar la invitación a {{email}}",
+      "remove": "Quitar",
+      "removeNamed": "Quitar a {{name}}"
+    },
+    "look": {
+      "title": "Marca del cliente",
+      "hint": "La ven sus personas, y aparece en los enlaces, el PDF y los correos de sus dashboards. Lo que quede vacío usa la marca de la organización."
+    },
+    "downloads": "Sus personas pueden descargar",
+    "downloadsHint": "Permite descargar los resultados en archivos. Apagado, solo los ven en la pantalla.",
+    "paused": {
+      "title": "Envíos que se detuvieron al archivar",
+      "hint": "Ninguno volvió solo. Marca los que deben continuar; los demás quedan apagados.",
+      "alert": "alerta",
+      "subscription": "suscripción",
+      "resume": "Reactivar los marcados",
+      "forget": "Dejar todos apagados"
+    },
+    "shared": {
+      "title": "Las personas del cliente verán todas las filas",
+      "hint": "Esta conexión no es solo de este cliente y ninguna regla limita lo que leen sus personas. Si hay datos de otros clientes, podrán verlos.",
+      "all": "Todas las tablas de {{source}}",
+      "tables": "{{source}}: {{tables}}",
+      "back": "Volver sin abrir",
+      "confirm": "Abrir de todos modos"
+    },
+    "ask": {
+      "archive": "¿Archivar {{name}}?",
+      "archiveHint": "Las personas y el equipo de este cliente pierden el acceso de inmediato, y los enlaces, integraciones y envíos se detienen. No se borra nada, y puedes reabrirlo.",
+      "remove": "¿Eliminar {{name}}?",
+      "removeHint": "El cliente y su marca desaparecen, y sus personas dejan de entrar. No se puede deshacer."
+    },
+    "done": {
+      "archive": "Cliente archivado.",
+      "reopen": "Cliente reabierto.",
+      "remove": "Cliente eliminado.",
+      "resume": "Envíos reactivados.",
+      "forget": "Los envíos quedaron apagados.",
+      "team": "Equipo guardado.",
+      "look": "Cliente guardado.",
+      "invite": "Invitación enviada a {{email}}.",
+      "added": "{{email}} ya entra por otro cliente y ahora también ve este.",
+      "removePerson": "{{name}} ya no ve este cliente."
+    },
+    "refused": {
+      "name": "Ya existe un cliente o un grupo con este nombre.",
+      "email": {
+        "staff": "Este correo es de alguien de la organización. Pon a la persona en el equipo.",
+        "already_invited": "Este correo ya tiene una invitación que espera respuesta.",
+        "archived": "El cliente está archivado. Reábrelo antes de invitar.",
+        "email": "Escribe un correo válido."
+      },
+      "userIds": {
+        "external": "Alguien de esta lista es de un cliente y no puede ser del equipo."
+      },
+      "chosen": {
+        "archived": "El cliente está archivado. Reábrelo antes de reactivar los envíos.",
+        "exists": "Uno de estos envíos ya no existe. Recarga la página."
+      }
     }
   }
 }

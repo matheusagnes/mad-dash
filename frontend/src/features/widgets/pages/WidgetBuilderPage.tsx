@@ -79,7 +79,7 @@ function WidgetDraftPage() {
       const handoff = handoffRef.current ?? null;
       init(
         handoff !== null && handoff.kind === kind
-          ? { kind, datasetUlid: handoff.datasetUlid, spec: handoff.spec }
+          ? { ...handoff, name: undefined }
           : { kind, dataSourceUlid, datasetUlid },
       );
       // Gate the shell until the store holds THIS route's draft (the store is

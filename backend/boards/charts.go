@@ -46,6 +46,9 @@ func Charts(ctx context.Context, dataset *models.Dataset) ([]rollup.Chart, error
 
 			continue
 		}
+		if len(spec.Sources()) > 0 {
+			continue // a pre-aggregation is of one model
+		}
 		chart := rollup.Chart{ID: w.ULID, Name: w.Name, Renders: seen[w.ID]}
 		if spec.Pivot != nil {
 			chart.Question = spec.Pivot.Before()

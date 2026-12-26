@@ -44,7 +44,8 @@ export function InvitationsPanel() {
 
   const revoke = (invitation: Invitation) =>
     revokeMutation.mutate(invitation.ulid, {
-      onSuccess: () => toast.success(t('settings.invitations.revoked', { email: invitation.email })),
+      onSuccess: () =>
+        toast.success(t('settings.invitations.revoked', { email: invitation.email })),
       onError,
     });
 
@@ -77,7 +78,10 @@ export function InvitationsPanel() {
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium text-foreground">{invitation.email}</p>
                 <p className="text-xs text-muted-foreground">
-                  {t(`settings.members.roles.${invitation.role}`)} ·{' '}
+                  {invitation.customer
+                    ? t('customers:of', { name: invitation.customer.name })
+                    : t(`settings.members.roles.${invitation.role}`)}{' '}
+                  ·{' '}
                   {t('settings.invitations.expiresOn', {
                     date: formatDate(invitation.expiresAt, i18n.language),
                   })}

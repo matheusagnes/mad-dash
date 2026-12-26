@@ -274,7 +274,6 @@ var better = map[string]string{
 	"Feature/DatasetRollupTest/test-a-query-the-rollup-cannot-prove-falls-back-to-the-source-with-data-set-ordering-by-a-re-derived-average--f57b08-04": "an average is made of its sum and its count in the query, so it can be ordered by",
 	"Feature/PivotWidgetRenderTest/test-count-distinct-totals-are-null-with-a-warning-577e9e-01":                                                        "the totals that the cells do not add up to are asked for",
 
-	"Feature/Mcp/McpTokenApiTest/test-an-allowlist-is-stored-and-validated-0bfd4b-02":                            "there are more tools",
 	"Feature/UserLlmKeyTest/test-index-lists-every-supported-provider-even-when-unconfigured-3db982-01":          "there are more providers, and an account may have an address",
 	"Feature/Ai/EmbedAssistantEndpointTest/test-a-public-link-with-the-flag-answers-and-reports-usage-268683-01": "a link is counted apart from an embed",
 	"Feature/Ai/EmbedAssistantEndpointTest/test-a-cap-of-zero-means-uncapped-c84d91-01":                          "a visitor does not read how much was asked when nothing limits it",
@@ -356,6 +355,18 @@ var unrecorded = map[string]string{
 	"DELETE /api/v1/organizations/members/{}/sessions":      since,
 	"DELETE /api/v1/organizations/members/{}/sessions/{}":   since,
 
+	"GET /api/v1/customers":                 since,
+	"POST /api/v1/customers":                since,
+	"GET /api/v1/customers/{}":              since,
+	"PATCH /api/v1/customers/{}":            since,
+	"DELETE /api/v1/customers/{}":           since,
+	"POST /api/v1/customers/{}/archive":     since,
+	"POST /api/v1/customers/{}/reopen":      since,
+	"POST /api/v1/customers/{}/resume":      since,
+	"PUT /api/v1/customers/{}/team":         since,
+	"POST /api/v1/customers/{}/people":      since,
+	"DELETE /api/v1/customers/{}/people/{}": since,
+
 	"POST /api/v1/organizations/current/pictures":     since,
 	"GET /api/v1/organizations/current/brand":         since,
 	"PUT /api/v1/organizations/current/brand":         since,
@@ -366,6 +377,7 @@ var unrecorded = map[string]string{
 	"PUT /api/v1/organizations/current/themes/{}":     since,
 	"DELETE /api/v1/organizations/current/themes/{}":  since,
 	"GET /api/public/v1/brand/{}":                     since,
+	"GET /api/public/v1/places/{}":                    since,
 
 	"GET /api/v1/lake":                             since,
 	"GET /api/v1/lake/datasources/{}/table":        since,
@@ -444,6 +456,8 @@ var unrecorded = map[string]string{
 	"POST /api/v1/glossary":                        since,
 	"PATCH /api/v1/glossary/{}":                    since,
 	"DELETE /api/v1/glossary/{}":                   since,
+	"GET /api/v1/questions/source":                 since,
+	"GET /api/v1/questions/joins":                  since,
 
 	"GET /api/v1/connectors":                         since,
 	"GET /api/v1/connectors/accounts":                since,

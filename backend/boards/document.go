@@ -15,6 +15,7 @@ import (
 	"app/api"
 	"app/content"
 	"app/engine/dashboard"
+	"app/engine/sqlgen"
 	"app/engine/widget"
 	"app/models"
 	"app/permissions"
@@ -43,6 +44,8 @@ type snapshot struct {
 	DataSources map[string]frozenSource   `json:"dataSources"`
 	// Options are the models that filters read their options from, and the data source of each.
 	Options map[string]string `json:"options,omitzero"`
+	// Feeds are what the questions read besides their models. See feedKey.
+	Feeds map[string]*frozenFeed `json:"feeds,omitzero"`
 }
 
 type frozenBoard struct {
@@ -172,7 +175,12 @@ func (d *Document) Card(ctx context.Context, ulid string) (*Card, error) {
 			return nil, err
 		}
 
-		return Live(ctx, &w)
+		card, err := Live(ctx, &w)
+		if card != nil {
+			card.document = d
+		}
+
+		return card, err
 	}
 
 	frozen := d.version.Widgets[ulid]
@@ -183,7 +191,7 @@ func (d *Document) Card(ctx context.Context, ulid string) (*Card, error) {
 	if err != nil {
 		return nil, err
 	}
-	card := &Card{Widget: &w, Kind: widget.Kind(frozen.Kind), Name: frozen.Name}
+	card := &Card{Widget: &w, Kind: widget.Kind(frozen.Kind), Name: frozen.Name, document: d}
 	if frozen.DataSource != nil {
 		source, err := tenant.Query[models.DataSource](ctx).WhereEq("ulid", *frozen.DataSource).First(ctx)
 		if err != nil && !db.IsNotFound(err) {
@@ -199,7 +207,7 @@ func (d *Document) Card(ctx context.Context, ulid string) (*Card, error) {
 		}
 	}
 
-	return card, card.open(string(frozen.Spec))
+	return card, card.open(string(frozen.Spec), d.placed(ctx))
 }
 
 // Dataset is a model as the document has it. One that was erased has no ID.
@@ -230,6 +238,8 @@ type Frozen struct {
 	Source     *string        // its ULID
 	Dataset    *string        // its ULID
 	Definition jsontext.Value // of the model, nil when the version does not have it
+	// Feeds are the definitions of whatever else it reads.
+	Feeds []jsontext.Value
 }
 
 // Frozen are the widgets of a version. A draft has none.
@@ -246,6 +256,13 @@ func (d *Document) Frozen() []Frozen {
 		one := Frozen{Widget: ulid, Kind: widget.Kind(w.Kind), Source: w.DataSource, Dataset: w.Dataset}
 		if w.Dataset != nil && d.version.Datasets[*w.Dataset] != nil {
 			one.Definition = d.version.Datasets[*w.Dataset].Definition
+		}
+		if spec, err := specOf(w.Kind, string(w.Spec)); err == nil { // or it is told by whoever opens the card
+			if read, err := feedsOf(spec, sqlgen.Source{Widget: ulid}, w.Name, d.frozenFeeds()); err == nil {
+				for _, source := range read.order {
+					one.Feeds = append(one.Feeds, jsontext.Value(read.of[source].Dataset.Definition))
+				}
+			}
 		}
 		frozen = append(frozen, one)
 	}

@@ -33,6 +33,7 @@ interface Props {
   canEdit: boolean;
   canDistribute?: boolean;
   canDownload?: boolean;
+  hasVersions?: boolean;
   onShare: () => void;
   onSubscribe: () => void;
   onEmbed: () => void;
@@ -51,6 +52,7 @@ export function ViewActions({
   canEdit,
   canDistribute = true,
   canDownload = true,
+  hasVersions = true,
   onShare,
   onSubscribe,
   onEmbed,
@@ -92,7 +94,12 @@ export function ViewActions({
       )}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="outline" size="icon" aria-label={t('view.moreActions')}>
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label={t('view.moreActions')}
+            className={canDownload || hasVersions ? undefined : 'hidden'}
+          >
             <MoreHorizontal className="h-4 w-4" aria-hidden />
           </Button>
         </DropdownMenuTrigger>
@@ -135,15 +142,17 @@ export function ViewActions({
                 <FileText className="h-4 w-4" />
                 {t('pdf.button')}
               </DropdownMenuItem>
-              <DropdownMenuSeparator />
+              {hasVersions && <DropdownMenuSeparator />}
             </>
           )}
-          <DropdownMenuItem asChild>
-            <Link to={`/dashboards/${dashboardUlid}/versions`}>
-              <History className="h-4 w-4" />
-              {t('versions')}
-            </Link>
-          </DropdownMenuItem>
+          {hasVersions && (
+            <DropdownMenuItem asChild>
+              <Link to={`/dashboards/${dashboardUlid}/versions`}>
+                <History className="h-4 w-4" />
+                {t('versions')}
+              </Link>
+            </DropdownMenuItem>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
       {canEdit && !isPhone && (

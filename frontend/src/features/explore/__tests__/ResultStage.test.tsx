@@ -37,7 +37,7 @@ it('focuses result actions, keeps focus through refresh and restores it on Escap
   const user = userEvent.setup();
   const detail = vi.fn();
   const filter = vi.fn();
-  const props = { catalog: [], runnable: true, onFilterBy: filter, onDetail: detail };
+  const props = { catalog: [], runnable: true, joins: false, onFilterBy: filter, onDetail: detail };
   const view = render(<ResultStage preview={preview} {...props} />);
   const source = screen.getByRole('button', { name: /^Explore data:/ });
   source.focus();
@@ -56,4 +56,29 @@ it('focuses result actions, keeps focus through refresh and restores it on Escap
   expect(detail).toHaveBeenCalledExactlyOnceWith({ country: 'BR' });
   expect(view.container.querySelector('.md-blocks')).toHaveFocus();
   expect(screen.queryByRole('button', { name: 'See detail' })).toBeNull();
+});
+
+it('says when a join repeated rows, and whether that changed a number', () => {
+  const of = (meta: object) => ({
+    ...preview,
+    data: { ...preview.data!, meta: { ...preview.data!.meta, ...meta } },
+  });
+  const stage = (meta: object, joins = true) => (
+    <ResultStage
+      preview={of(meta)}
+      catalog={[]}
+      runnable
+      joins={joins}
+      onFilterBy={vi.fn()}
+      onDetail={vi.fn()}
+    />
+  );
+  const { rerender } = render(stage({ fanoutSafe: true, dedupedAliases: [] }));
+  expect(screen.queryByRole('status')).toBeNull();
+  rerender(stage({ fanoutSafe: true, dedupedAliases: ['Customers'] }));
+  expect(screen.getByRole('status')).toHaveTextContent('counted once');
+  rerender(stage({ fanoutSafe: false, dedupedAliases: [] }));
+  expect(screen.getByRole('status')).toHaveTextContent('more than once');
+  rerender(stage({ fanoutSafe: false }, false));
+  expect(screen.queryByRole('status')).toBeNull();
 });

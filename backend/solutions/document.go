@@ -260,7 +260,8 @@ func (r references) spec(written jsontext.Value) (any, error) {
 	return withoutGoals(tree), nil
 }
 
-// withoutGoals takes out the goals of the organization, whose numbers are its own business. A
+// withoutGoals takes out the goals of the organization, whose numbers are its own business, and
+// the ones of other cards, which may not be in the file. A
 // gauge that had only one of them to end at shows its number.
 func withoutGoals(tree any) any {
 	if inside(inside(tree, "goal"), "set") != nil {
@@ -271,7 +272,7 @@ func withoutGoals(tree any) any {
 	}
 	style, _ := inside(inside(tree, "display"), "style").(*ordered.Map)
 	if lines, ok := inside(style, "goals").([]any); ok {
-		style.Set("goals", slices.DeleteFunc(lines, func(line any) bool { return inside(line, "set") != nil }))
+		style.Set("goals", slices.DeleteFunc(lines, func(line any) bool { return inside(line, "set") != nil || inside(line, "card") != nil }))
 	}
 
 	return tree

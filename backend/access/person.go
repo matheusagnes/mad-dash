@@ -2,6 +2,7 @@ package access
 
 import (
 	"net/http"
+	"strings"
 
 	"go.laravel.com/web"
 
@@ -24,4 +25,6 @@ func (Person) Handle(r *web.Request, next web.Next) *web.Response {
 }
 
 // reads tells whether a request only asks for something.
-func reads(r *web.Request) bool { return r.Method == http.MethodGet || r.Method == http.MethodHead }
+func reads(r *web.Request) bool {
+	return onlyReads(strings.TrimPrefix(r.Route().Name, "v1."), r.Method)
+}

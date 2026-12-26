@@ -10,6 +10,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AccessSection } from '@/features/access/components/AccessSection';
+import { CustomerField } from '@/features/customers/CustomerField';
 import { errorText } from '@/lib/error-text';
 import { Button } from '@/shared/ui/button';
 import {
@@ -31,10 +32,12 @@ const NAME_MAX = 120;
 
 function CollectionForm({
   collection,
+  customer,
   onDone,
   onCreated,
 }: {
   collection: Collection | null;
+  customer: string;
   onDone: () => void;
   onCreated?: (collection: Collection) => void;
 }) {
@@ -43,6 +46,7 @@ function CollectionForm({
   const updateMutation = useUpdateCollection();
 
   const [name, setName] = useState(collection?.name ?? '');
+  const [customerUlid, setCustomerUlid] = useState(collection?.customer?.ulid ?? customer);
   const [color, setColor] = useState<CollectionColor>(collection?.color ?? 'blue');
 
   const pending = createMutation.isPending || updateMutation.isPending;
@@ -51,19 +55,25 @@ function CollectionForm({
   const submit = () => {
     if (trimmed === '' || pending) return;
 
-    const onError = (error: unknown) =>
-      toast.error(errorText(error));
+    const onError = (error: unknown) => toast.error(errorText(error));
 
     if (collection) {
       updateMutation.mutate(
-        { ulid: collection.ulid, name: trimmed, color },
+        {
+          ulid: collection.ulid,
+          name: trimmed,
+          color,
+          ...(customerUlid === (collection.customer?.ulid ?? '')
+            ? {}
+            : { customerUlid: customerUlid || null }),
+        },
         { onSuccess: onDone, onError },
       );
       return;
     }
 
     createMutation.mutate(
-      { name: trimmed, color },
+      { name: trimmed, color, ...(customerUlid ? { customerUlid } : {}) },
       {
         onSuccess: (created) => {
           onDone();
@@ -113,6 +123,14 @@ function CollectionForm({
         </div>
       </div>
 
+      <CustomerField
+        value={customerUlid}
+        now={collection?.customer}
+        isNew={!collection}
+        disabled={pending}
+        onChange={setCustomerUlid}
+      />
+
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onDone}>
           {t('cancel')}
@@ -129,12 +147,15 @@ export function CollectionDialog({
   open,
   onOpenChange,
   collection = null,
+  customer = '',
   onCreated,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Present = rename/re-colour that collection; absent = create a new one. */
   collection?: Collection | null;
+  /** The customer that a new one begins with. */
+  customer?: string;
   onCreated?: (collection: Collection) => void;
 }) {
   const { t } = useTranslation('common');
@@ -152,6 +173,7 @@ export function CollectionDialog({
         <CollectionForm
           key={collection?.ulid ?? 'new'}
           collection={collection}
+          customer={customer}
           onDone={() => onOpenChange(false)}
           onCreated={onCreated}
         />

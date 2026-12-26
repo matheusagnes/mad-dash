@@ -466,6 +466,56 @@ A pivot has the same: `from` in the `pivot` is the question whose answer the tab
 [pre-aggregations](caching.md#pre-aggregations) do not answer these questions: they go to the
 source.
 
+### Joins in a question
+
+`joins` of the `query`, of any of its steps or of the `pivot` puts other sources next to it, without
+changing the model:
+
+```json
+{"query": {
+  "joins": [{
+    "name": "customers", "label": "Customers", "type": "left",
+    "source": {"model": "01JA…"},
+    "on": [{"left": "customer_id", "op": "=", "right": "id"}]
+  }],
+  "dimensions": ["customers__city"], "metrics": ["revenue"]
+}}
+```
+
+- `source` is one of `model`, `widget` (a saved question) or `table`, all of the same connection. Only
+  an editor names a table. Its fields get the name of the join before theirs, as in
+  `customers__city`, and its metrics are not there: write the ones that the question needs in
+  `measures`.
+- `type` is `left`, `inner`, `right` or `full`. The rows of the model, of the filters that it always
+  has and of the row rules are chosen in each source before they are joined.
+- Each side of `on` is an [expression](#calculated-field-expressions) over the fields of its side. `op` is `=`,
+  `!=`, `<`, `<=`, `>` or `>=`, and all the conditions have to hold.
+- `source` of the `query` itself, as `{"widget": "01JB…"}`, asks a saved question in place of a model. The widget then
+  has a `dataSourceUlid` and no `datasetUlid`.
+
+**A join never makes a number larger.** A row that matches many others is one row to the metrics of
+its own source: the total of an order with three payments counts once, and so does each payment.
+Where a table has no `key`, its rows are numbered before they are joined. A field that comes repeated,
+as the total of the country next to each order, is counted once for each row that it is of. The
+answer has the tables that were repeated in `meta.dedupedAliases`.
+
+The refusals have the reason in `details.reason`:
+
+| Reason | What to do |
+|---|---|
+| `source_missing` | the model, the question or the table is not there, or is of another connection |
+| `source_hidden` | the person may not see something that the question reads |
+| `source_cycle` | the question would read its own answer. `details.path` has the names |
+| `source_depth` | it reads more than 20 others, or more than 5 inside one another |
+| `source_kind` | the answer of that widget is not rows: SQL, a pivot table, or calculations over time |
+| `source_private` | that card is only for one dashboard |
+| `join_name`, `join_types` | another join has the name, or the two sides are never equal |
+| `join_equality` | one of the conditions has to be `=`: in a `right` or `full` join, and in every join of ClickHouse and BigQuery |
+| `join_twice` | one step has only one `right` or `full` join |
+
+The limits of time and of rows are the ones of any question: however many sources it reads, the
+database gets one statement.
+
 ### Totals of what does not add up
 
 The sum of two averages is not an average. The format of a column has `noSum: true` when its

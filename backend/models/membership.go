@@ -10,10 +10,13 @@ import (
 type Membership struct {
 	model.Model
 
-	ID                    int64      `json:"-"`
-	OrganizationID        int64      `json:"-"`
-	UserID                int64      `json:"-"`
-	Role                  Role       `json:"-"`
+	ID             int64 `json:"-"`
+	OrganizationID int64 `json:"-"`
+	UserID         int64 `json:"-"`
+	Role           Role  `json:"-"`
+	// External is for the people of the customers, who only read what is of their customers.
+	// The groups of the customers say which ones.
+	External              bool       `json:"-"`
 	InvitedAt             *time.Time `json:"-"`
 	JoinedAt              *time.Time `json:"-"`
 	DeactivatedAt         *time.Time `json:"-"`

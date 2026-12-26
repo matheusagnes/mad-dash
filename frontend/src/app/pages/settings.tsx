@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Settings } from 'lucide-react';
 import { BrandPanel } from '@/features/brand/BrandPanel';
 import { ThemesPanel } from '@/features/brand/ThemesPanel';
+import { useOpenCustomer } from '@/features/customers/open-customer';
 import { useCurrentRole } from '@/features/organizations/queries';
 import { AccountPanels } from '@/features/account/AccountPanels';
 import { ApiKeysPanel } from '@/features/api-keys/ApiKeysPanel';
@@ -12,6 +13,7 @@ import { AuditPanel } from '@/features/audit/AuditPanel';
 import { SignInsPanel } from '@/features/account/SignInsPanel';
 import { SignInRulesPanel } from '@/features/second-factor/SignInRulesPanel';
 import { McpPanel } from '@/features/mcp/components/McpPanel';
+import { WebhooksPanel } from '@/features/webhooks/WebhooksPanel';
 import { ChannelsPanel } from '@/features/notifications/components/ChannelsPanel';
 import { GroupsPanel } from '@/features/access/components/GroupsPanel';
 import { DataAccessInventoryPanel } from '@/features/access/components/DataAccessInventoryPanel';
@@ -58,11 +60,13 @@ const SECTIONS = [
 export function SettingsPage() {
   const { t } = useTranslation('settings');
   const { isAdmin, isPending, role } = useCurrentRole();
+  const { external } = useOpenCustomer();
   const location = useLocation();
   const sectionId = location.pathname.slice('/settings'.length).replace(/^\/+|\/+$/g, '');
   const sections = SECTIONS.filter(
     (section) =>
       (!section.admin || isAdmin) &&
+      (!external || section.id === 'account') &&
       (section.id !== 'integrations' || isAdmin || role === 'editor'),
   );
   const current = sections.find((section) => section.id === sectionId);
@@ -75,27 +79,29 @@ export function SettingsPage() {
     <div className="mx-auto flex max-w-6xl flex-col gap-6">
       <header>
         <h1 className="text-xl font-bold">{t('common:settings.title')}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">{t('navigationHint')}</p>
+        {!external && <p className="mt-1 text-sm text-muted-foreground">{t('navigationHint')}</p>}
       </header>
-      <nav
-        aria-label={t('navigation')}
-        className="flex flex-wrap gap-2 border-b border-border pb-4"
-      >
-        {sections.map((section) => (
-          <NavLink
-            key={section.id}
-            to={`/settings/${section.id}`}
-            className={({ isActive }) =>
-              cn(
-                'rounded-md px-3 py-2 text-sm font-medium transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                isActive ? 'bg-accent text-accent-foreground' : 'text-muted-foreground',
-              )
-            }
-          >
-            {t(`sections.${section.id}`)}
-          </NavLink>
-        ))}
-      </nav>
+      {!external && (
+        <nav
+          aria-label={t('navigation')}
+          className="flex flex-wrap gap-2 border-b border-border pb-4"
+        >
+          {sections.map((section) => (
+            <NavLink
+              key={section.id}
+              to={`/settings/${section.id}`}
+              className={({ isActive }) =>
+                cn(
+                  'rounded-md px-3 py-2 text-sm font-medium transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  isActive ? 'bg-accent text-accent-foreground' : 'text-muted-foreground',
+                )
+              }
+            >
+              {t(`sections.${section.id}`)}
+            </NavLink>
+          ))}
+        </nav>
+      )}
       {!current || role === null ? (
         <EmptyState
           icon={Settings}
@@ -135,6 +141,7 @@ export function SettingsPage() {
               <>
                 <EmbedIntegrationPanel />
                 {isAdmin && <ApiKeysPanel />}
+                {isAdmin && <WebhooksPanel />}
                 <SolutionPackagesPanel />
                 <ModelsAsCodePanel />
                 {isAdmin && (

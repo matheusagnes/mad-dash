@@ -29,12 +29,15 @@ export function ResultStage({
   preview,
   catalog,
   runnable,
+  joins,
   onFilterBy,
   onDetail,
 }: {
   preview: ExplorePreview;
   catalog: CatalogItem[];
   runnable: boolean;
+  /** Whether it reads another source, which can repeat rows. */
+  joins: boolean;
   onFilterBy: (hit: DrillHit) => void;
   /** Absent when the numbers are of other answers, and not of rows of the source. */
   onDetail?: (hit: DrillHit) => void;
@@ -102,6 +105,12 @@ export function ResultStage({
           </p>
           {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
         </div>
+      )}
+
+      {joins && (meta?.fanoutSafe === false || (meta?.dedupedAliases ?? []).length > 0) && (
+        <p role="status" className="rounded-md bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
+          {t(meta?.fanoutSafe === false ? 'join.repeated' : 'join.repeatedOnce')}
+        </p>
       )}
 
       {pending !== null && (

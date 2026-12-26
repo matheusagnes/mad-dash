@@ -14,6 +14,8 @@ import (
 const (
 	maxText    = 2000
 	maxEntries = 200
+	// maxBorrowed is how many goals may be the numbers of other cards: each is one more question.
+	maxBorrowed = 5
 )
 
 // reader keeps the first thing that is wrong in a spec.

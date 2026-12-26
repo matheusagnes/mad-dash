@@ -55,6 +55,7 @@ export function SaveQuestionDialog({
   const navigate = useNavigate();
   const [name, setName] = useState(defaultName);
   const [dashboard, setDashboard] = useState(NO_DASHBOARD);
+  const [onlyThere, setOnlyThere] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const dashboards = useDashboardList('');
@@ -71,6 +72,8 @@ export function SaveQuestionDialog({
   const [replacing, setReplacing] = useState(true);
   const updateWidget = useUpdateWidget(question.widget ?? '');
 
+  const failed = (error: unknown) => toast.error(errorText(error, t('save.failed')));
+
   const replace = async (widget: Widget, spec: WidgetSpec) => {
     setSaving(true);
     try {
@@ -79,7 +82,7 @@ export function SaveQuestionDialog({
       onOpenChange(false);
       await navigate(`/widgets/${widget.ulid}/edit`);
     } catch (error) {
-      toast.error(errorText(error, t('save.failed')));
+      failed(error);
     } finally {
       setSaving(false);
     }
@@ -106,14 +109,10 @@ export function SaveQuestionDialog({
         datasetUlid = created.ulid;
       }
 
-      if (datasetUlid === null) {
-        toast.error(t('save.noDataset'));
-        return;
-      }
-
-      const widget = await createWidget.mutateAsync(
-        widgetPayloadFor(question, name.trim() || defaultName, datasetUlid),
-      );
+      const widget = await createWidget.mutateAsync({
+        ...widgetPayloadFor(question, name.trim() || defaultName, datasetUlid),
+        ...(onlyThere && dashboard !== NO_DASHBOARD ? { dashboardUlid: dashboard } : {}),
+      });
 
       if (dashboard !== NO_DASHBOARD) {
         const doc = await dashboardsApi.get(dashboard, 'draft');
@@ -127,7 +126,7 @@ export function SaveQuestionDialog({
       onOpenChange(false);
       await navigate(`/widgets/${widget.ulid}/edit`);
     } catch (error) {
-      toast.error(errorText(error, t('save.failed')));
+      failed(error);
     } finally {
       setSaving(false);
     }
@@ -183,6 +182,18 @@ export function SaveQuestionDialog({
               </SelectContent>
             </Select>
           </div>
+
+          {dashboard !== NO_DASHBOARD && (
+            <div className="flex items-start gap-2">
+              <Switch id="explore-only-there" checked={onlyThere} onCheckedChange={setOnlyThere} />
+              <Label htmlFor="explore-only-there" className="leading-snug">
+                {t('save.onlyThere')}
+                <span className="block text-xs font-normal text-muted-foreground">
+                  {t('save.onlyThereHint')}
+                </span>
+              </Label>
+            </div>
+          )}
         </div>
 
         <DialogFooter>

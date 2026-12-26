@@ -58,7 +58,7 @@ Edges always run **upstream → downstream** ("`from` feeds `to`"):
 
 | Kind | Meaning |
 |---|---|
-| `reads` | the target queries the source (`table → dataset`, `dataset → widget`, `datasource → widget`) |
+| `reads` | the target queries the source (`table → dataset`, `dataset → widget`, `datasource → widget`, and `dataset`, `widget` or `table` → `widget` for what a question [joins or asks](semantic-layer.md#joins-in-a-question)) |
 | `defines` | the source declares the target (`dataset → field`, `datasource → table`) |
 | `usesField` / `usesMetric` / `usesSegment` | a widget spec, a metric, a segment or a calculated field names that reference |
 | `places` | a dashboard shows that widget |
