@@ -51,7 +51,7 @@ func openLedger(t *testing.T, engine string) *ledger {
 		t.Skip("needs " + database.Variable)
 	}
 	client := tests.New(t, map[string]string{"MD_EXPOSE_DRIVER_ERRORS": "false"})
-	l := &ledger{t: t, client: client, engine: engine, root: database.Source(t), pools: transport.NewPools(transport.Settings{Connect: 10 * time.Second, Statement: 30 * time.Second, Rows: 100, Bytes: 1 << 20})}
+	l := &ledger{t: t, client: client, engine: engine, root: database.Source(t), pools: transport.NewPools(transport.Settings{Connect: 10 * time.Second, Statement: 30 * time.Second, Rows: 100})}
 	t.Cleanup(l.pools.Close)
 	word := strings.ToLower(models.NewULID(client.Context()))[14:]
 	l.table = "orders_" + word
@@ -111,7 +111,7 @@ func openLedger(t *testing.T, engine string) *ledger {
 			t.Fatal(err)
 		}
 		if engine == "sqlserver" {
-			s.Options = &db.JSON[map[string]any]{V: map[string]any{"trust_server_certificate": true}}
+			s.Options = new(`{"trust_server_certificate":true}`)
 		}
 	})
 
