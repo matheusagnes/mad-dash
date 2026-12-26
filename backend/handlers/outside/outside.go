@@ -103,7 +103,7 @@ func Dashboard(r *web.Request) *web.Response {
 		}
 	}
 	usage.Viewed(r, visit.Dashboard, visit.Reader)
-	audit.Viewed(r, audit.OfDashboard(visit.Dashboard), visit.Credential())
+	audit.Viewed(r, audit.OfDashboard(visit.Dashboard), visit.Credential(), nil)
 
 	return api.WithMeta(answer, meta)
 }

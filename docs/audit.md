@@ -10,7 +10,7 @@ line, and the application refuses to do either.
 | `action` | When |
 | --- | --- |
 | `signed_in` | somebody entered, by any method. The refused attempts are under [accounts](accounts.md) |
-| `viewed` | somebody opened a dashboard, a widget by itself, a model in **Explore**, or ran SQL on a connection |
+| `viewed` | somebody opened a dashboard, a widget by itself, a model in **Explore**, or ran SQL on a connection. With `records` in its details, somebody opened the rows behind a number of a card |
 | `downloaded` | a file of results left: a CSV, a spreadsheet, a PDF, an image, a file made in the queue, or this trail |
 | `sent` | a [subscription](notifications.md) went out, with how many recipients and in which formats |
 | `published` | a dashboard was published, or an old version put back |

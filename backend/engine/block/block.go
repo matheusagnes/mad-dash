@@ -86,6 +86,7 @@ type KPI struct {
 	Info   string        `json:"info,omitzero"`
 	Color  string        `json:"color,omitzero"`
 	Look   *Look         `json:"look,omitzero"`
+	K      Keys          `json:"k,omitzero"`
 
 	Comparisons []Comparison `json:"comparisons,omitzero"`
 }
@@ -208,6 +209,7 @@ type ValueSeries struct {
 	Missing []int         `json:"missing,omitzero"` // the values that are zero because there was none
 	Shares  []float64     `json:"shares,omitzero"`  // of the whole of each category, from 0 to 1
 	Format  *model.Format `json:"format,omitzero"`
+	K       Keys          `json:"k,omitzero"` // the group and the metric of the series, in a point
 }
 
 // Line is a line or an area chart.
@@ -235,6 +237,7 @@ type PointSeries struct {
 	Dashed  *bool         `json:"dashed,omitzero"`
 	Area    *bool         `json:"area,omitzero"`
 	Format  *model.Format `json:"format,omitzero"`
+	K       Keys          `json:"k,omitzero"` // as in ValueSeries
 }
 
 type Combo struct {
@@ -245,6 +248,7 @@ type Combo struct {
 	DualAxis   bool          `json:"dualAxis"`
 	Title      string        `json:"title,omitzero"`
 	Unit       string        `json:"unit,omitzero"`
+	K          []Keys        `json:"k,omitzero"`
 	Marks
 	Shown
 	Guides
@@ -449,7 +453,8 @@ func (c Cell) MarshalJSONTo(encoder *jsontext.Encoder) error {
 	return encoder.WriteToken(jsontext.Float(float64(c)))
 }
 
-// Keys are the values a click sends to the filters. It is an object in JSON.
+// Keys are the values a click sends to the filters, and what says which point it is on. It is
+// an object in JSON.
 type Keys []Key
 
 type Key struct {

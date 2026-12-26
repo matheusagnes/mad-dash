@@ -178,7 +178,9 @@ func (d *drawer) showsGoal(set *goal, metrics []string) bool {
 	access := d.request.Access
 
 	return set != nil && d.everyRow && (access.Studio || access.Goals) && slices.Contains(metrics, set.Metric) &&
-		!slices.ContainsFunc(d.applied.Conditions, func(f model.Filter) bool { return f.Field != set.Field })
+		!slices.ContainsFunc(d.applied.Conditions, func(f model.Filter) bool { return f.Field != set.Field }) &&
+		// A click left only the rows of one point.
+		!slices.ContainsFunc(d.pinned, func(field string) bool { return field != set.Field })
 }
 
 func (d *drawer) withoutGoal(count int) {

@@ -3614,7 +3614,8 @@
       "preview": {
         "filter": "Clicar em um ponto filtra o dashboard por {{keys}}.",
         "dashboard": "Clicar em um ponto abre outro dashboard com {{keys}} aplicado.",
-        "url": "Clicar em um ponto abre uma URL externa montada com os valores clicados."
+        "url": "Clicar em um ponto abre uma URL externa montada com os valores clicados.",
+        "levels": "Cada clique em um ponto abre o próximo nível dele."
       },
       "noDims": "Adicione ao menos uma dimensão para habilitar o drill-down.",
       "emitTitle": "Colunas emitidas",
@@ -3629,7 +3630,33 @@
       "paramKeyFor": "Chave de filtro do destino para {{token}}",
       "urlTemplate": "Modelo de URL",
       "insertToken": "Inserir token de valor",
-      "newTab": "Abrir em nova aba"
+      "newTab": "Abrir em nova aba",
+      "levels": "Descer nível por nível",
+      "levelsTitle": "Níveis",
+      "levelsHint": "O primeiro clique abre o primeiro da lista, o seguinte abre o próximo. O caminho de volta fica no topo do cartão.",
+      "periodOf": "Período de {{field}}",
+      "moveUp": "Subir {{field}}",
+      "removeField": "Remover {{field}}",
+      "addField": "Adicionar em {{list}}",
+      "chooseField": "Escolher um campo…",
+      "columnsTitle": "Clique em cada coluna",
+      "columnsHint": "Uma coluna pode levar a outro lugar, diferente do resto da tabela.",
+      "clickOn": "Clique em {{column}}",
+      "asTheCard": "Como o cartão",
+      "pointsHint": "Quem clica em um número também encontra um menu, quando o clique não tem outra função acima.",
+      "byTitle": "Quebrar por",
+      "byHint": "Sem escolher, a equipe vê os campos de texto e de data do modelo.",
+      "recordsTitle": "Campos dos registros",
+      "recordsHint": "Colunas da lista de registros por trás de um número. Sem escolher, a equipe vê os primeiros do modelo.",
+      "outsideTitle": "Para quem vê por link público ou incorporado",
+      "outsideHint": "Sem marcar nada, o clique dessas pessoas não abre nada.",
+      "chooseFirst": "Escolha acima quais campos: só eles aparecem para essas pessoas.",
+      "opens": {
+        "filter": "Filtrar o painel pelo valor clicado",
+        "records": "Ver os registros",
+        "by": "Quebrar por outro campo",
+        "zoom": "Aproximar no tempo"
+      }
     },
     "inspector": {
       "label": "Configurar análise",
@@ -4404,6 +4431,12 @@
       "sending": "Enviando…",
       "text": "O que a imagem mostra",
       "textHint": "Lido para quem não enxerga a imagem. Se ela for só enfeite, deixe vazio."
+    },
+    "xray": {
+      "title": "Raio-x de {{point}}",
+      "hint": "{{name}}: o que há neste ponto, e no que ele é diferente de todo o resto.",
+      "inside": "O que há neste ponto",
+      "compared": "Este ponto e o resto"
     }
   },
   "embed": {
@@ -6280,7 +6313,8 @@
       "card": "cartão",
       "password": "senha",
       "until": "até",
-      "changed": "mudou"
+      "changed": "mudou",
+      "records": "registros abertos"
     },
     "values": {
       "viewer": "leitor",

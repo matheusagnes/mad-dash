@@ -6,9 +6,11 @@ import * as Menu from '@radix-ui/react-dropdown-menu';
 import * as Tabs from '@radix-ui/react-tabs';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BlockRenderer } from '../blocks/BlockRenderer';
 import { blockToRows } from '../blocks/blockToRows';
 import type { Block } from '../blocks/types';
+import type { FilterLike } from '../filters/filters';
+import { PointedBlock } from '../points/PointedBlock';
+import { PointPath } from '../points/PointPath';
 import { isPart, type TableMeta, type TableReader } from '../table/reading';
 
 type Rows = NonNullable<ReturnType<typeof blockToRows>>;
@@ -31,7 +33,10 @@ interface Props {
   close: () => void;
   icons: { refresh: ReactNode; close: ReactNode; download?: ReactNode };
   downloads?: DownloadAction[];
-  table?: TableReader;
+  table: TableReader;
+  /** The ones that the visitor may change, for a click on a number. */
+  filters: FilterLike[];
+  onFilter: (values: Record<string, string>) => void;
   /** The block with the rows of the other pages, for a download. */
   whole?: () => Promise<Block | undefined>;
 }
@@ -45,6 +50,8 @@ export function ResultFullscreen({
   icons,
   downloads = [],
   table,
+  filters,
+  onFilter,
   whole,
 }: Props) {
   const { t } = useTranslation(namespace);
@@ -178,7 +185,17 @@ export function ResultFullscreen({
             )}
             <Tabs.Content value="viz" className="efs-body" aria-busy={loading}>
               <div className="efs-stage cell-block">
-                {readable && block && <BlockRenderer block={block} table={table} />}
+                <PointPath reading={table.reading} onRead={table.onRead} />
+                {readable && block && (
+                  <PointedBlock
+                    block={block}
+                    meta={result?.meta}
+                    table={table}
+                    drill={null}
+                    filters={filters}
+                    onFilter={onFilter}
+                  />
+                )}
               </div>
             </Tabs.Content>
             <Tabs.Content value="data" className="efs-body" aria-busy={loading}>

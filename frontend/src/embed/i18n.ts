@@ -10,6 +10,7 @@ import { initReactI18next } from 'react-i18next';
 import { addPdfTexts } from '@/shared/export/pdf-texts';
 import { addFilterTexts } from '@/shared/filters/texts';
 import { addPeriodTexts } from '@/shared/period/texts';
+import { addPointTexts } from '@/shared/points/texts';
 import { addTableTexts } from '@/shared/table/texts';
 
 const resources = {
@@ -271,5 +272,6 @@ void embedI18n.use(initReactI18next).init({
 });
 addPeriodTexts(embedI18n);
 addTableTexts(embedI18n);
+addPointTexts(embedI18n);
 addFilterTexts(embedI18n);
 addPdfTexts(embedI18n);

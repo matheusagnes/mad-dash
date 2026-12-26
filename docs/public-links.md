@@ -45,7 +45,8 @@ the dashboard. The page that asks for the password has none of them.
 
 ## What visitors may do
 
-They change filters, sort and read. **Visitors may download** and the **assistant** are
+They change filters, sort and read. A click on a number opens what the author marked in the
+card, and [nothing else](clicks.md#visitors). **Visitors may download** and the **assistant** are
 switches of the link: the second one spends the AI key of the organization. Nobody lets others
 download what they may not download themselves.
 

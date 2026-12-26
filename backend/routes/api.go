@@ -316,6 +316,7 @@ func boards(route *routing.Router) {
 		pastOf(editor, models.WidgetKind)
 		route.Middleware(access.ThrottleRenders{}).Get("/{ulid}/render", widgets.Render).Name("render")
 		route.Middleware(access.ThrottleRenders{}).Get("/{ulid}/summary", widgets.Summary).Name("summary")
+		route.Middleware(access.ThrottleRenders{}).Get("/{ulid}/question", widgets.Question).Name("question")
 		route.Middleware(access.ThrottleQueries{}).Post("/{ulid}/exports", exports.Store).Name("exports.store")
 		route.Get("/{widget}/closed-reports", exports.IndexClosed).Name("closed-reports.index")
 		route.Get("/{widget}/closed-reports/{report}/file", exports.FileClosed).Name("closed-reports.file")

@@ -502,6 +502,11 @@ cleared during the transition; late responses or errors from that credential can
 replace the new content. Reading selections are retained only for keys that remain
 adjustable. See [dashboard filters and parameter mappings](dashboard-filters.md).
 
+### Clicks on the numbers
+
+A visitor opens from a number only what the author of the card marked, with the locked filters
+of the token in every step. See [clicking on a number](clicks.md#visitors).
+
 ### Expanded reading on keyboard and phones
 
 The iframe and public-link expanded readers expose Visualization / Data as named

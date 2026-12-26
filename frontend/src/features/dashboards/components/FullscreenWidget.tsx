@@ -24,9 +24,10 @@ import { downloadCsv } from '@/shared/export/csv';
 import { exportFileName } from '@/shared/export/filename';
 import { downloadChartPng } from '@/shared/export/png';
 import { downloadXlsx } from '@/shared/export/xlsx';
-import { BlockRenderer } from '@/shared/blocks/BlockRenderer';
 import { blockToRows } from '@/shared/blocks/blockToRows';
 import { isEChartable } from '@/shared/blocks/echarts/options';
+import { PointedBlock } from '@/shared/points/PointedBlock';
+import { PointPath } from '@/shared/points/PointPath';
 import { isPart } from '@/shared/table/reading';
 import { Button } from '@/shared/ui/button';
 import {
@@ -38,6 +39,7 @@ import {
 import { Skeleton } from '@/shared/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs';
 import { useEditorStore } from '../editor-store';
+import { useOpenInExplorer } from '../lib/explorer';
 import { useDashboardWidget } from '../lib/reader';
 import { paramsForWidget, dashboardFiltersForWidget, renderParamsKey } from '../lib/params';
 import { xlsxSheetName } from '../lib/export';
@@ -62,6 +64,7 @@ export function FullscreenWidget({
 }: Props) {
   const { t } = useTranslation('dash');
   const filterValues = useEditorStore((s) => s.filterValues);
+  const setFilters = useEditorStore((s) => s.setFilters);
   const [tab, setTab] = useState('viz');
   const [alertsOpen, setAlertsOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
@@ -82,6 +85,7 @@ export function FullscreenWidget({
     ...asked,
     paramsKey: renderParamsKey(params, dashboardFilters),
   });
+  const openInExplorer = useOpenInExplorer({ ...asked, reading: table.reading });
   const title = query.data?.widget.name || t('widget.expand');
   const block = query.data?.block ?? null;
   const data = block ? blockToRows(block) : null;
@@ -295,7 +299,18 @@ export function FullscreenWidget({
                     <Skeleton className="min-h-24 flex-1" />
                   </div>
                 )}
-                {canRead && block && <BlockRenderer block={block} table={table} />}
+                <PointPath reading={table.reading} onRead={table.onRead} />
+                {canRead && block && (
+                  <PointedBlock
+                    block={block}
+                    meta={query.data?.meta}
+                    table={table}
+                    drill={null}
+                    filters={filterDefs}
+                    onFilter={setFilters}
+                    onExplore={(point) => void openInExplorer(point)}
+                  />
+                )}
               </div>
             </TabsContent>
             <TabsContent

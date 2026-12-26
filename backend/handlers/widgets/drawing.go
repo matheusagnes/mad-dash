@@ -39,6 +39,7 @@ func tried(r *web.Request) (*boards.Card, *boards.Request, input.Data, error) {
 		input.F("reading", "sometimes|nullable"),
 		input.F("name", "sometimes|nullable|string|max:255"),
 		input.F("locale", "sometimes|nullable|string", input.In(files.Locales...)),
+		input.F("points", "sometimes|nullable"),
 	)
 	if err != nil {
 		return nil, nil, data, err
@@ -144,7 +145,7 @@ func Render(r *web.Request) *web.Response {
 	}
 
 	if request.Dashboard == nil { // the one of a dashboard is a part of it
-		audit.Viewed(r, audit.Subject{Kind: audit.Widget, Ref: card.Widget.ULID, Name: card.Name}, "")
+		audit.Viewed(r, audit.Subject{Kind: audit.Widget, Ref: card.Widget.ULID, Name: card.Name}, "", nil)
 	}
 
 	return answer(r, card, request, usage.Studio,
@@ -178,6 +179,21 @@ func Summarize(r *web.Request, card *boards.Card, request *boards.Request) *web.
 	return api.OK(summary)
 }
 
+// Question gives what a card asks, as the person is reading it, for them to go on in the
+// explorer.
+func Question(r *web.Request) *web.Response {
+	card, request, _, err := Asked(r, "render")
+	if err != nil {
+		return web.Fail(err)
+	}
+	explored, err := card.Explore(r, request)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return api.OK(explored)
+}
+
 // AnswerOutside draws a card for somebody without an account, whom a click takes nowhere.
 func AnswerOutside(r *web.Request, card *boards.Card, request *boards.Request, reader usage.Reader) *web.Response {
 	return answer(r, card, request, reader, named(card), nil)
@@ -208,7 +224,7 @@ func answer(r *web.Request, card *boards.Card, request *boards.Request, reader u
 		drawing.Columns, open = nil, func(string) (bool, error) { return false, nil }
 	}
 
-	click, warnings, err := dashboard.OnClick(card.Spec.Display.Drill, drawing.Emit, request.Board.Filters, open)
+	click, warnings, err := dashboard.OnClick(drawing.Drill, drawing.Emit, request.Board.Filters, open)
 	if err != nil {
 		return web.Fail(err)
 	}
