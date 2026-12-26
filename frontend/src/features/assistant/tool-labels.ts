@@ -60,6 +60,10 @@ export const NAMED_TOOLS: ReadonlySet<string> = new Set([
   'cancel_lake_plan',
   'run_lake_table',
   'cancel_lake_run',
+  'list_transforms',
+  'get_transform',
+  'create_transform',
+  'run_transform',
   // Datasets (semantic models)
   'list_datasets',
   'get_dataset',

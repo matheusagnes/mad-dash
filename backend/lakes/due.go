@@ -160,6 +160,13 @@ func tidy(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	making, err := tenant.Query[models.TransformRun](ctx).WhereIn("status", OpenRuns).Get(ctx)
+	if err != nil {
+		return err
+	}
+	for i := range making {
+		needed = append(needed, making[i].ULID)
+	}
 	for _, run := range found {
 		if slices.Contains(needed, strings.TrimSuffix(run, rowsOfKeys)) {
 			continue
@@ -180,6 +187,14 @@ func tidy(ctx context.Context) error {
 	open, err := tenant.Query[models.LakeRun](ctx).WhereNotNull("open_table_id").Pluck[int64](ctx, "open_table_id")
 	if err != nil {
 		return err
+	}
+	if len(making) > 0 {
+		generated, err := tenant.Query[models.Transform](ctx).WhereIn("id", tenant.Query[models.TransformRun](ctx).WhereIn("status", OpenRuns).Select("transform_id")).
+			WhereNotNull("lake_table_id").Pluck[int64](ctx, "lake_table_id")
+		if err != nil {
+			return err
+		}
+		open = append(open, generated...)
 	}
 	if len(tables) == 0 {
 		// One may still be there, if the engine was off when it was deleted.

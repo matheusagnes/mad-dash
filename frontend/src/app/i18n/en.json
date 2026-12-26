@@ -958,7 +958,8 @@
       "copy": "Copy SQL",
       "copied": "Copied",
       "copyFailed": "It could not be copied.",
-      "convert": "Convert to a SQL analysis"
+      "convert": "Convert to a SQL analysis",
+      "toTable": "Save as a table"
     }
   },
   "cache": {
@@ -2057,6 +2058,10 @@
           "data": {
             "name": "Well described data",
             "hint": "Names tables and columns of the connections that the person sees, and marks what can be trusted."
+          },
+          "transforms": {
+            "name": "Generated tables",
+            "hint": "Makes tables in the lake out of queries, where the person already sees every row."
           }
         },
         "analysts": {
@@ -5851,6 +5856,31 @@
       "repeated": "This change was already sent.",
       "unknown": "The database did not confirm that it saved. Look at the rows before you try again.",
       "failed": "The procedure failed, and may have changed something before that. Look at the rows before you try again."
+    },
+    "transform": {
+      "invalid": "Some choice is not possible. Look at the query again.",
+      "running": "This table is being made. Wait for it to end, or cancel it.",
+      "in_use": "“{{label}}” is made of this table. Change or delete that one first.",
+      "reasons": {
+        "name": "In the name of the table, use only small letters, digits and _, beginning with a letter.",
+        "taken": "The lake already has a table with this name.",
+        "room": "The lake of this organization has as many tables as it may.",
+        "params": "The query has a :parameter, and nobody is there to fill it in when the table is made. Write the value in its place.",
+        "columns": "Two columns of the result have the same name, or one has none. Name each one with AS.",
+        "missing": "The result does not have the column that shows what changed, or the ones that tell each row apart. Run the query and choose again.",
+        "cycle": "This table would be made of itself. Take the table that depends on this one out of the query.",
+        "dataset": "The model of this table does not exist any more, or is of another connection.",
+        "calculated": "The question works something out after the database, and that does not go in the table. Take the calculations away and try again.",
+        "engine": "Tables are only made in the lake.",
+        "per_customer": "In this connection each customer has their own database, and a table cannot be made in all of them yet.",
+        "mark": "The column that shows what changed has to be a date or a whole number. Choose another one."
+      },
+      "no_source": "The connection is in the trash, or its rows have rules of access now.",
+      "too_many_rows": "More rows than fit in one time",
+      "column_missing": "The result does not have the column that shows what changed or the one that tells each row apart any more, or two have the same name. Edit the query.",
+      "column_type": "A column of the result has a type that cannot be kept. Turn it into text in the query.",
+      "no_space": "The lake of the organization is full. An administrator can remove what nobody uses.",
+      "column_mark": "The column that shows what changed has to be a date or a whole number. Choose another one."
     }
   },
   "assistant": {
@@ -6270,6 +6300,22 @@
         "search_records": {
           "running": "Looking for records…",
           "done": "Looked for records"
+        },
+        "list_transforms": {
+          "running": "Looking at the generated tables…",
+          "done": "Generated tables consulted"
+        },
+        "get_transform": {
+          "running": "Looking at the generated table…",
+          "done": "Generated table consulted"
+        },
+        "create_transform": {
+          "running": "Making a generated table…",
+          "done": "Generated table made"
+        },
+        "run_transform": {
+          "running": "Asking to make it again…",
+          "done": "Asked for"
         }
       }
     },
@@ -8481,7 +8527,10 @@
       "write_target_changed": "Changed what can be written",
       "rows_written": "Wrote rows in the database",
       "procedure_called": "Ran a procedure",
-      "writing_undone": "Undid a change in the database"
+      "writing_undone": "Undid a change in the database",
+      "transform_added": "Made a generated table",
+      "transform_changed": "Changed a generated table",
+      "transform_removed": "Deleted a generated table"
     },
     "subjects": {
       "dashboard": "dashboard",
@@ -8496,7 +8545,8 @@
       "webhook": "webhook",
       "customer": "customer",
       "study": "research",
-      "lake_plan": "copy plan"
+      "lake_plan": "copy plan",
+      "transform": "generated table"
     },
     "details": {
       "role": "role",
@@ -11177,6 +11227,128 @@
       "remove": "Remove",
       "add": "Add a card",
       "wrongName": "Use only plain letters, numbers, - and _, each name once."
+    }
+  },
+  "transforms": {
+    "nav": "Generated tables",
+    "title": "Generated tables",
+    "subtitle": "Tables of the lake made from a query over the others. The result is ready, and dashboards do not work it out again.",
+    "add": "New generated table",
+    "create": "Create and make it now",
+    "save": "Save",
+    "saved": "Table saved",
+    "madeOf": "made of {{tables}}",
+    "last": "Last time",
+    "rows": "Rows",
+    "label": "What people will call it",
+    "name": "Name of the table",
+    "nameHint": "Only small letters, digits and _. It does not change later.",
+    "nameStays": "The name does not change, because other queries use the table by it.",
+    "description": "What it is for (optional)",
+    "query": "Query",
+    "queryHint": "Write a SELECT over the tables of the lake. Each column of the result needs a name of its own. Run it to see the first rows.",
+    "ofQuestion": "Made from a question of the explorer about a model. The columns have the names of its fields and metrics.",
+    "openModel": "Open the model",
+    "reads": "Made of",
+    "ready": "The table is ready for analyses and models.",
+    "use": "Use the table",
+    "whoSees": "Only who sees everything that this table is made of sees it.",
+    "limits": "Each time may bring up to {{rows}} rows and take up to {{minutes}} min.",
+    "empty": {
+      "title": "No generated table yet",
+      "description": "Join tables of the lake, sum them up or clean the data once, and use the result in as many dashboards as you want.",
+      "noLake": "Copy a table to the lake first",
+      "noLakeHint": "Generated tables are made of the ones that are in the lake. There is none yet.",
+      "openLake": "Open the lake"
+    },
+    "states": {
+      "ok": "Fine",
+      "empty": "No data yet",
+      "running": "Being made",
+      "failed": "Failed"
+    },
+    "how": {
+      "title": "How it is made again",
+      "whole": "All of the table, every time",
+      "wholeHint": "Simple and always right. It is the best when the query is quick.",
+      "changed": "Only what changed",
+      "changedHint": "Reads the newest rows, updates the ones that are there and adds the others.",
+      "runFirst": "Run the query to choose this one.",
+      "noDate": "The result has no column with a date or a number that shows what is new.",
+      "column": "Column that shows what changed",
+      "overlap": "Read the last ones again (hours)",
+      "overlapNumber": "Read the last ones again (how many)",
+      "overlapHint": "It catches what arrived late.",
+      "key": "What tells each row apart",
+      "keyHint": "A new row with the same values here takes the place of the old one.",
+      "deleted": "What is gone from the result stays in the table until you make all of it again.",
+      "says": "Only what changed, by {{column}}. Each row: {{key}}",
+      "short": {
+        "whole": "All of it",
+        "changed": "Only what changed"
+      }
+    },
+    "run": {
+      "now": "Make it now",
+      "whole": "Make all of it again",
+      "cancel": "Cancel",
+      "waiting": "Waiting for its turn.",
+      "reading": "Running the query.",
+      "publishing": "Changing the data of the table.",
+      "leave": "You can leave this page."
+    },
+    "runs": {
+      "title": "History",
+      "none": "It was not made yet.",
+      "asked": "somebody asked",
+      "scheduled": "by itself",
+      "newer": "Newer",
+      "older": "Older",
+      "status": {
+        "waiting": "In the queue",
+        "reading": "Running the query",
+        "publishing": "Publishing",
+        "published": "Ready",
+        "failed": "Failed",
+        "cancelled": "Cancelled"
+      }
+    },
+    "failed": {
+      "title": "The last time did not work",
+      "other": "Something unexpected happened. Try again.",
+      "stays": "The table still has the data from before.",
+      "nothing": "The table has no data yet.",
+      "tryChanged": "Edit the table and choose “Only what changed”, to read less each time.",
+      "transform": {
+        "too_many_rows": "The query brings more than {{rows}} rows, the most for one time.",
+        "no_source": "The connection is in the trash, or its rows have rules of access now.",
+        "column_missing": "The result does not have the column that shows what changed or the one that tells each row apart any more, or two have the same name. Edit the query.",
+        "column_mark": "The column that shows what changed has to be a date or a whole number. Choose another one.",
+        "column_type": "A column of the result has a type that cannot be kept. Turn it into text in the query.",
+        "no_space": "The lake of the organization is full. An administrator can remove what nobody uses."
+      },
+      "short": {
+        "transform": {
+          "too_many_rows": "More rows than fit in one time",
+          "no_source": "The connection cannot be read any more",
+          "column_missing": "A column is missing in the result",
+          "column_mark": "The column that shows what changed does not fit",
+          "column_type": "A column cannot be kept",
+          "no_space": "The lake is full"
+        },
+        "query": {
+          "timeout": "It took too long"
+        }
+      },
+      "query": {
+        "timeout": "The query took longer than {{minutes}} min, the most for one time."
+      }
+    },
+    "remove": {
+      "button": "Delete",
+      "title": "Delete “{{table}}”?",
+      "description": "The table, its data and its history are deleted. The analyses that use it stop working.",
+      "done": "Table deleted"
     }
   }
 }

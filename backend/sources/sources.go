@@ -89,6 +89,9 @@ func New(settings Settings) *Databases {
 	return d
 }
 
+// Longest is how long a query that nobody waits for may take.
+func (d *Databases) Longest() time.Duration { return d.settings.Export }
+
 // Close disconnects everything.
 func (d *Databases) Close() {
 	d.pools.Close()

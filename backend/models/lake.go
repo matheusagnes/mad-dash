@@ -66,6 +66,10 @@ type LakeTable struct {
 	// ForgetPast is for a column that must not be there any more: the versions from before
 	// still have it.
 	ForgetPast bool `json:"-"`
+	// Generated is for a table that a Transform makes of others. Its data source is the lake, and
+	// Origins are the ones that its rows came from, or nil before the first time.
+	Generated bool              `json:"-"`
+	Origins   *db.JSON[[]int64] `json:"-"`
 	// CodedWith tells which key made the codes that the table has.
 	CodedWith *string   `json:"-"`
 	CreatedBy *int64    `json:"-"`
@@ -74,6 +78,18 @@ type LakeTable struct {
 }
 
 func (t *LakeTable) SetOrganization(id int64) { t.OrganizationID = id }
+
+// From are the data sources that the rows of the table come from.
+func (t *LakeTable) From() []int64 {
+	switch {
+	case !t.Generated:
+		return []int64{t.DataSourceID}
+	case t.Origins == nil:
+		return nil
+	}
+
+	return t.Origins.V
+}
 
 func (t *LakeTable) HasKey(column string) bool { return slices.Contains(t.Key.V, column) }
 

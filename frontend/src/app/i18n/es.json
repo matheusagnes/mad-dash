@@ -958,7 +958,8 @@
       "copy": "Copiar SQL",
       "copied": "Copiado",
       "copyFailed": "No se pudo copiar.",
-      "convert": "Convertir en análisis SQL"
+      "convert": "Convertir en análisis SQL",
+      "toTable": "Guardar como tabla"
     }
   },
   "cache": {
@@ -2057,6 +2058,10 @@
           "data": {
             "name": "Datos bien descritos",
             "hint": "Da nombre a tablas y columnas de las conexiones que la persona ve y marca lo que es confiable."
+          },
+          "transforms": {
+            "name": "Tablas generadas",
+            "hint": "Crea tablas en el lake a partir de consultas, donde la persona ya ve todas las filas."
           }
         },
         "analysts": {
@@ -5851,6 +5856,31 @@
       "repeated": "Este cambio ya se había enviado.",
       "unknown": "La base no confirmó si guardó. Mira las filas antes de intentarlo de nuevo.",
       "failed": "El procedimiento falló, y puede haber cambiado algo antes. Mira las filas antes de intentarlo de nuevo."
+    },
+    "transform": {
+      "invalid": "Alguna elección no es posible. Revisa la consulta e inténtalo de nuevo.",
+      "running": "Esta tabla se está generando. Espera a que termine, o cancela.",
+      "in_use": "“{{label}}” está hecha de esta tabla. Cambia o elimina esa primero.",
+      "reasons": {
+        "name": "En el nombre de la tabla usa solo letras minúsculas, números y _, empezando por una letra.",
+        "taken": "El lake ya tiene una tabla con este nombre.",
+        "room": "El lake de esta organización llegó al máximo de tablas.",
+        "params": "La consulta tiene un :parámetro, y no hay nadie para llenarlo cuando se genera la tabla. Escribe el valor en su lugar.",
+        "columns": "Dos columnas del resultado tienen el mismo nombre, o una no tiene nombre. Nombra cada una con AS.",
+        "missing": "El resultado no tiene la columna que muestra lo que cambió, o las que identifican cada fila. Ejecuta la consulta y elige de nuevo.",
+        "cycle": "Esta tabla estaría hecha de sí misma. Quita de la consulta la tabla que depende de esta.",
+        "dataset": "El modelo de esta tabla ya no existe, o es de otra conexión.",
+        "calculated": "La pregunta hace cuentas después de la base, que no entran en la tabla. Quita los cálculos e inténtalo de nuevo.",
+        "engine": "Las tablas se generan solo en el lake.",
+        "per_customer": "En esta conexión cada cliente tiene su propia base, y aún no se puede generar una tabla en todas.",
+        "mark": "La columna que muestra lo que cambió debe ser una fecha o un número entero. Elige otra."
+      },
+      "no_source": "La conexión está en la papelera, o sus filas ahora tienen reglas de acceso.",
+      "too_many_rows": "Más filas de las que caben en una vez",
+      "column_missing": "El resultado ya no tiene la columna que muestra lo que cambió o la que identifica cada fila, o hay dos con el mismo nombre. Edita la consulta.",
+      "column_type": "Una columna del resultado es de un tipo que no se puede guardar. Conviértela en texto en la consulta.",
+      "no_space": "El lake de la organización está lleno. Un administrador puede quitar lo que nadie usa.",
+      "column_mark": "La columna que muestra lo que cambió debe ser una fecha o un número entero. Elige otra."
     }
   },
   "assistant": {
@@ -6270,6 +6300,22 @@
         "search_records": {
           "running": "Buscando registros…",
           "done": "Registros buscados"
+        },
+        "list_transforms": {
+          "running": "Viendo las tablas generadas…",
+          "done": "Tablas generadas consultadas"
+        },
+        "get_transform": {
+          "running": "Viendo la tabla generada…",
+          "done": "Tabla generada consultada"
+        },
+        "create_transform": {
+          "running": "Creando una tabla generada…",
+          "done": "Tabla generada creada"
+        },
+        "run_transform": {
+          "running": "Pidiendo generarla de nuevo…",
+          "done": "Pedido hecho"
         }
       }
     },
@@ -8481,7 +8527,10 @@
       "write_target_changed": "Cambió lo que se puede escribir",
       "rows_written": "Escribió filas en la base",
       "procedure_called": "Ejecutó un procedimiento",
-      "writing_undone": "Deshizo un cambio en la base"
+      "writing_undone": "Deshizo un cambio en la base",
+      "transform_added": "Creó una tabla generada",
+      "transform_changed": "Cambió una tabla generada",
+      "transform_removed": "Eliminó una tabla generada"
     },
     "subjects": {
       "dashboard": "dashboard",
@@ -8496,7 +8545,8 @@
       "webhook": "webhook",
       "customer": "cliente",
       "study": "investigación",
-      "lake_plan": "plan de copia"
+      "lake_plan": "plan de copia",
+      "transform": "tabla generada"
     },
     "details": {
       "role": "rol",
@@ -11177,6 +11227,128 @@
       "remove": "Quitar",
       "add": "Agregar tarjeta",
       "wrongName": "Usa solo letras sin acento, números, - y _, sin repetir."
+    }
+  },
+  "transforms": {
+    "nav": "Tablas generadas",
+    "title": "Tablas generadas",
+    "subtitle": "Tablas del lake hechas de una consulta sobre las otras. El resultado queda listo, y los paneles no rehacen la cuenta.",
+    "add": "Nueva tabla generada",
+    "create": "Crear y generar ahora",
+    "save": "Guardar",
+    "saved": "Tabla guardada",
+    "madeOf": "hecha de {{tables}}",
+    "last": "Última vez",
+    "rows": "Filas",
+    "label": "Cómo la llamarán las personas",
+    "name": "Nombre de la tabla",
+    "nameHint": "Solo letras minúsculas, números y _. No cambia después.",
+    "nameStays": "El nombre no cambia, porque otras consultas usan la tabla por él.",
+    "description": "Para qué sirve (opcional)",
+    "query": "Consulta",
+    "queryHint": "Escribe un SELECT sobre las tablas del lake. Cada columna del resultado necesita un nombre propio. Ejecútalo para ver las primeras filas.",
+    "ofQuestion": "Hecha de una pregunta del explorador sobre un modelo. Las columnas tienen los nombres de sus campos y métricas.",
+    "openModel": "Abrir el modelo",
+    "reads": "Hecha de",
+    "ready": "La tabla está lista para análisis y modelos.",
+    "use": "Usar la tabla",
+    "whoSees": "Solo ve esta tabla quien ve todo de lo que está hecha.",
+    "limits": "Cada vez puede traer hasta {{rows}} filas y tardar hasta {{minutes}} min.",
+    "empty": {
+      "title": "Aún no hay tablas generadas",
+      "description": "Une tablas del lake, resume o limpia los datos una vez, y usa el resultado en todos los paneles que quieras.",
+      "noLake": "Copia primero una tabla al lake",
+      "noLakeHint": "Las tablas generadas se hacen de las que ya están en el lake. Aún no hay ninguna.",
+      "openLake": "Abrir el lake"
+    },
+    "states": {
+      "ok": "Al día",
+      "empty": "Sin datos",
+      "running": "Generando",
+      "failed": "Falló"
+    },
+    "how": {
+      "title": "Cómo se rehace",
+      "whole": "La tabla entera, cada vez",
+      "wholeHint": "Simple y siempre correcto. Es lo mejor cuando la consulta es rápida.",
+      "changed": "Solo lo que cambió",
+      "changedHint": "Lee las filas más nuevas, actualiza las que ya existen y agrega el resto.",
+      "runFirst": "Ejecuta la consulta para elegir esta opción.",
+      "noDate": "El resultado no tiene una columna de fecha o de número que muestre lo que es nuevo.",
+      "column": "Columna que muestra lo que cambió",
+      "overlap": "Releer las últimas (horas)",
+      "overlapNumber": "Releer los últimos (cantidad)",
+      "overlapHint": "Recoge lo que llegó tarde.",
+      "key": "Lo que identifica cada fila",
+      "keyHint": "Una fila nueva con los mismos valores aquí reemplaza a la antigua.",
+      "deleted": "Lo que desaparezca del resultado sigue en la tabla hasta que rehagas todo.",
+      "says": "Solo lo que cambió, por {{column}}. Cada fila: {{key}}",
+      "short": {
+        "whole": "Entera",
+        "changed": "Solo lo que cambió"
+      }
+    },
+    "run": {
+      "now": "Generar ahora",
+      "whole": "Rehacer todo",
+      "cancel": "Cancelar",
+      "waiting": "Esperando su turno.",
+      "reading": "Ejecutando la consulta.",
+      "publishing": "Cambiando los datos de la tabla.",
+      "leave": "Puedes salir de esta página."
+    },
+    "runs": {
+      "title": "Historial",
+      "none": "Aún no se ha generado.",
+      "asked": "pedida por alguien",
+      "scheduled": "automática",
+      "newer": "Más nuevas",
+      "older": "Más antiguas",
+      "status": {
+        "waiting": "En la cola",
+        "reading": "Consultando",
+        "publishing": "Publicando",
+        "published": "Lista",
+        "failed": "Falló",
+        "cancelled": "Cancelada"
+      }
+    },
+    "failed": {
+      "title": "La última vez no funcionó",
+      "other": "Ocurrió algo inesperado. Inténtalo de nuevo.",
+      "stays": "La tabla sigue con los datos de antes.",
+      "nothing": "La tabla aún no tiene datos.",
+      "tryChanged": "Edita la tabla y elige “Solo lo que cambió”, para leer menos cada vez.",
+      "transform": {
+        "too_many_rows": "La consulta trae más de {{rows}} filas, el máximo de una vez.",
+        "no_source": "La conexión está en la papelera, o sus filas ahora tienen reglas de acceso.",
+        "column_missing": "El resultado ya no tiene la columna que muestra lo que cambió o la que identifica cada fila, o hay dos con el mismo nombre. Edita la consulta.",
+        "column_mark": "La columna que muestra lo que cambió debe ser una fecha o un número entero. Elige otra.",
+        "column_type": "Una columna del resultado es de un tipo que no se puede guardar. Conviértela en texto en la consulta.",
+        "no_space": "El lake de la organización está lleno. Un administrador puede quitar lo que nadie usa."
+      },
+      "short": {
+        "transform": {
+          "too_many_rows": "Más filas de las que caben en una vez",
+          "no_source": "La conexión ya no se puede leer",
+          "column_missing": "Falta una columna en el resultado",
+          "column_mark": "La columna que muestra lo que cambió no sirve",
+          "column_type": "Una columna no se puede guardar",
+          "no_space": "El lake está lleno"
+        },
+        "query": {
+          "timeout": "Tardó demasiado"
+        }
+      },
+      "query": {
+        "timeout": "La consulta pasó de {{minutes}} min, el máximo de una vez."
+      }
+    },
+    "remove": {
+      "button": "Eliminar",
+      "title": "¿Eliminar “{{table}}”?",
+      "description": "Se borran la tabla, sus datos y su historial. Los análisis que la usan dejan de funcionar.",
+      "done": "Tabla eliminada"
     }
   }
 }

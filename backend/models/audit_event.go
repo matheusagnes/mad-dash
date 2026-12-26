@@ -105,6 +105,10 @@ const (
 	LakePlanLetIn   AuditAction = "lake_plan_approved"
 	LakePlanDropped AuditAction = "lake_plan_refused"
 
+	TransformAdded   AuditAction = "transform_added"
+	TransformEdited  AuditAction = "transform_changed"
+	TransformRemoved AuditAction = "transform_removed"
+
 	KeyCreated AuditAction = "key_created"
 	KeyChanged AuditAction = "key_changed"
 	KeyRevoked AuditAction = "key_revoked"
@@ -125,6 +129,7 @@ var AuditActions = []AuditAction{
 	AssistantChanged, ConversationRead,
 	LakeAdded, LakeEdited, LakeRemoved, LakeLetIn, LakeTurnedAway, LakePersonGone,
 	LakePlanned, LakePlanLetIn, LakePlanDropped,
+	TransformAdded, TransformEdited, TransformRemoved,
 	KeyCreated, KeyChanged, KeyRevoked, AgentActed,
 	ContentApplied, ContentProposed, RepositoryChanged, SourceReplaced,
 }
