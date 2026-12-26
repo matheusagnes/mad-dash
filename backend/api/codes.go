@@ -95,6 +95,7 @@ const (
 	ConnectorOtherPerson          = "connector.other_person"
 	ConnectorInUse                = "connector.in_use"
 	ConnectorDuplicate            = "connector.duplicate"
+	ConnectorCurrency             = "connector.currency"
 	ConnectorTableTaken           = "connector.table_taken"
 	ConnectorNotShelf             = "connector.not_shelf"
 	ConnectorPaused               = "connector.paused"

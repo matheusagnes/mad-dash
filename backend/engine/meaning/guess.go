@@ -29,6 +29,8 @@ var (
 type Column struct {
 	Name, Native string
 	Key          bool // primary or foreign
+	// NotAdditive: somebody said that its numbers cannot be put together.
+	NotAdditive bool
 }
 
 func (c Column) Type() model.FieldType { return Type(c.Native, c.Name) }

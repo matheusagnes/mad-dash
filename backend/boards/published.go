@@ -10,6 +10,7 @@ import (
 	"app/api"
 	"app/engine/dashboard"
 	"app/engine/model"
+	"app/engine/sqlgen"
 	"app/models"
 	"app/permissions"
 )

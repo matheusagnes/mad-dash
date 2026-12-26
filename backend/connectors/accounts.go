@@ -165,6 +165,9 @@ func Add(ctx context.Context, may *permissions.Permissions, connection *models.C
 		if err != nil {
 			return err
 		}
+		if err := sameCurrency(ctx, source, service, all); err != nil {
+			return err
+		}
 		accounts = accounts[:0]
 		for i := range all {
 			account, err := write(ctx, source, connection, service, &all[i], adding.Hours)
@@ -186,10 +189,30 @@ func Add(ctx context.Context, may *permissions.Permissions, connection *models.C
 	return accounts, StartWaiting(ctx)
 }
 
+// sameCurrency keeps amounts that cannot be added out of the same table.
+func sameCurrency(ctx context.Context, source *models.DataSource, service connector.Connector, all []wanted) error {
+	there, err := tenant.Query[models.ConnectorAccount](ctx).WhereEq("data_source_id", source.ID).WhereEq("connector", service.Spec().Name).
+		WhereNotNull("currency").Pluck[string](ctx, "currency")
+	if err != nil {
+		return err
+	}
+	for _, one := range all {
+		if currency := one.account.Currency; currency != "" {
+			there = append(there, currency)
+		}
+	}
+	slices.Sort(there)
+	if there = slices.Compact(there); len(there) > 1 {
+		return api.Fail(http.StatusConflict, api.ConnectorCurrency, "A data source has accounts of one currency, so that nobody adds two.", map[string][]string{"currencies": there})
+	}
+
+	return nil
+}
+
 func want(ctx context.Context, service connector.Connector, connection *models.ConnectorConnection, chosen []Chosen) ([]wanted, error) {
 	var listed []connector.Account
+	var err error
 	if !isExplorer(service) {
-		var err error
 		if listed, err = Available(ctx, connection); err != nil {
 			return nil, err
 		}
@@ -206,7 +229,13 @@ func want(ctx context.Context, service connector.Connector, connection *models.C
 				return nil, api.Fail(http.StatusUnprocessableEntity, api.ConnectorMissing, "The connection does not open this account.")
 			}
 			w.account = listed[at]
-			w.account.Options = one.Options
+			if err := detail(ctx, service, connection, &w.account); err != nil {
+				return nil, err
+			}
+			if w.chosen.Options, err = chosenOf(service.Spec(), one.Options); err != nil {
+				return nil, err
+			}
+			w.account.Options = w.chosen.Options
 		}
 		tables, err := service.Tables(&w.account)
 		if err != nil {
@@ -230,6 +259,36 @@ func want(ctx context.Context, service connector.Connector, connection *models.C
 	}
 
 	return all, nil
+}
+
+func detail(ctx context.Context, service connector.Connector, connection *models.ConnectorConnection, account *connector.Account) error {
+	detailer, ok := service.(connector.Detailer)
+	if !ok {
+		return nil
+	}
+	_, s, err := open(ctx, connection, account.ID)
+	if err == nil {
+		err = detailer.Detail(ctx, s, account)
+	}
+	if err := problem(ctx, connection, err); err != nil {
+		return err
+	}
+
+	return Explain(err)
+}
+
+// chosenOf are the options that the service has, with what nobody said as it usually is.
+func chosenOf(spec *connector.Spec, options map[string]any) (map[string]any, error) {
+	chosen := map[string]any{}
+	for _, field := range spec.Options {
+		text, _ := options[field.Name].(string)
+		if text = cmpOr(text, field.Default); !slices.Contains(field.Choices, text) {
+			return nil, api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "This is not one of the choices.", map[string][]string{"options." + field.Name: {"in"}})
+		}
+		chosen[field.Name] = text
+	}
+
+	return chosen, nil
 }
 
 func checkPersonal(table *connector.Table, names []string) error {
@@ -440,6 +499,11 @@ func (c *Change) Apply(ctx context.Context, account *models.ConnectorAccount) er
 		}
 	}
 	if c.Options != nil {
+		if !isExplorer(service) {
+			if c.Options, err = chosenOf(service.Spec(), c.Options); err != nil {
+				return err
+			}
+		}
 		edited.Options = db.NewJSON(c.Options)
 		values["options"] = edited.Options
 	}

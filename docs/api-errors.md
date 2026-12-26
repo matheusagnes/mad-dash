@@ -39,6 +39,7 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `version.conflict` | 409 | The dashboard changed since it was read — reload the latest state and retry the operation. |
 | `connector.in_use` | 409 | Accounts are still read through the connection. Remove them first. |
 | `connector.duplicate` | 409 | The account is already read into this data source. |
+| `connector.currency` | 409 | The data source already has accounts of this service in another currency, and the amounts would be added. `details.currencies` has them. |
 | `connector.table_taken` | 409 | The data source has a table with this name, of another account. |
 | `connector.paused` | 409 | The account is paused. |
 | `connector.running` | 409 | The account is being read already, or nothing of it can be read again. |

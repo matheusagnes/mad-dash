@@ -4785,7 +4785,9 @@
       "insecure": "Uma chave só é enviada por https.",
       "private": "Este endereço é da rede interna, e esta instalação não permite.",
       "not_yours": "Só quem fez a conexão, ou um administrador, muda o que é lido por ela.",
-      "page": "A página do serviço não é um arquivo. Use o endereço de publicação ou de download."
+      "page": "A página do serviço não é um arquivo. Use o endereço de publicação ou de download.",
+      "currency": "Esta conexão de dados já tem contas em outra moeda. Guarde esta em uma nova, para os valores não se somarem.",
+      "scope": "Uma das permissões ficou desmarcada na página do serviço. Conecte de novo e deixe todas marcadas."
     },
     "question": {
       "sourceMissing": "O que esta pergunta lê não existe mais.",
@@ -6927,12 +6929,21 @@
     "searchAccount": "Buscar conta",
     "noAvailable": "Esta conexão não dá acesso a nenhuma conta.",
     "categories": {
-      "files": "Planilhas e APIs"
+      "files": "Planilhas e APIs",
+      "ads": "Anúncios",
+      "social": "Redes sociais",
+      "analytics": "Site e buscas"
     },
     "services": {
       "rest": "Qualquer endereço que responda em JSON",
       "file": "Um arquivo CSV ou XLSX publicado em um endereço",
-      "google_sheets": "Uma aba de uma planilha do Google"
+      "google_sheets": "Uma aba de uma planilha do Google",
+      "meta_ads": "Investimento, resultados e campanhas do Facebook e do Instagram",
+      "instagram": "Alcance, seguidores, publicações e stories de um perfil profissional",
+      "facebook_pages": "Alcance, seguidores e publicações de uma página",
+      "google_ads": "Investimento e conversões por campanha, grupo e palavra-chave",
+      "google_analytics": "Visitas, canais, páginas e eventos de um site (GA4)",
+      "google_search_console": "O que as pessoas buscaram no Google antes de chegar ao site"
     },
     "steps": {
       "connect": "Conexão",
@@ -6970,14 +6981,16 @@
       "auth": "Acesso",
       "keyName": "Nome do cabeçalho ou do parâmetro",
       "username": "Usuário",
-      "key": "Chave ou senha"
+      "key": "Chave ou senha",
+      "attribution": "Como contar compras e leads"
     },
     "placeholders": {
       "url": "https://"
     },
     "hints": {
       "url": "Mudar o endereço para outro servidor pede a chave de novo.",
-      "key": "Fica cifrada e não aparece de novo, nem para você."
+      "key": "Fica cifrada e não aparece de novo, nem para você.",
+      "attribution": "Quanto tempo depois do anúncio um resultado ainda conta. Trocar depois lê tudo de novo."
     },
     "choices": {
       "auth": {
@@ -6986,6 +6999,12 @@
         "header": "Chave em um cabeçalho",
         "query": "Chave no endereço",
         "basic": "Usuário e senha"
+      },
+      "attribution": {
+        "account": "Como está na conta de anúncios",
+        "7d_click": "Até 7 dias depois do clique",
+        "1d_click": "Até 1 dia depois do clique",
+        "7d_click_1d_view": "Até 7 dias depois do clique ou 1 dia depois de ver"
       }
     },
     "where": {
@@ -7064,6 +7083,11 @@
       "done": "Concluída",
       "failed": "Falhou",
       "cancelled": "Parada"
+    },
+    "runNotes": {
+      "grouped": "O serviço juntou os grupos menores em “(other)”. Por isso a tabela detalhada pode ter menos grupos que ele.",
+      "hidden": "O serviço pode ter deixado de fora linhas com poucas pessoas. A soma delas pode ficar menor que o total.",
+      "sampled": "O serviço estimou estes números a partir de uma parte dos eventos."
     },
     "kinds": {
       "scheduled": "Automática",
@@ -7159,10 +7183,21 @@
         "name": "Google",
         "steps": [
           "Em console.cloud.google.com, crie um projeto ou escolha um.",
-          "Em \"APIs e serviços\", ative a Google Sheets API.",
+          "Em \"APIs e serviços\", ative as que for usar: Google Sheets API, Google Ads API, Google Analytics Data API com a Google Analytics Admin API, ou Google Search Console API.",
+          "Para o Google Ads, peça no console o acesso de produção do projeto. Sem ele, o Google só mostra contas de teste.",
           "Em \"Google Auth Platform\", preencha o nome do aplicativo e o público. Com público externo em teste, só entram os endereços que você listar, e o acesso vence em 7 dias.",
           "Em \"Clientes\", crie um do tipo \"Aplicativo da Web\" e cole o endereço de retorno abaixo em \"URIs de redirecionamento autorizados\".",
           "Copie o ID e o segredo do cliente para cá."
+        ]
+      },
+      "meta": {
+        "name": "Meta",
+        "steps": [
+          "Em developers.facebook.com, crie um aplicativo do tipo \"Empresa\".",
+          "Adicione o \"Login do Facebook\" e, para anúncios, a \"API de Marketing\".",
+          "Nas configurações do login, cole o endereço de retorno abaixo em \"URIs de redirecionamento do OAuth válidos\".",
+          "Enquanto o aplicativo está em desenvolvimento, só entram as pessoas cadastradas nele. Para as outras, a Meta pede a análise do aplicativo.",
+          "Em \"Configurações do app\" > \"Básico\", copie o ID e a chave secreta para cá."
         ]
       }
     },

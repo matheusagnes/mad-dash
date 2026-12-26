@@ -206,6 +206,8 @@ type ConnectorProgress struct {
 	Seen    bool     `json:"seen"`
 	Missing []string `json:"missing"`
 	Fresh   []string `json:"fresh"`
+	// Notes are the ones of engine/connector, about why the rows may not add up.
+	Notes []string `json:"notes"`
 }
 
 func (r *ConnectorRun) SetOrganization(id int64) { r.OrganizationID = id }
@@ -245,20 +247,22 @@ func (c *ConnectorConnection) Summary(accounts int) ConnectorConnectionSummary {
 
 // ConnectorAccountSummary is what the API shows of an account.
 type ConnectorAccountSummary struct {
-	ULID       string                  `json:"ulid"`
-	Connector  string                  `json:"connector"`
-	Name       string                  `json:"name"`
-	Reference  string                  `json:"reference"`
-	Currency   *string                 `json:"currency"`
-	Timezone   *string                 `json:"timezone"`
-	Options    map[string]any          `json:"options"` // only for who can change them
-	EveryHours int                     `json:"everyHours"`
-	Enabled    bool                    `json:"enabled"`
-	NextAt     *string                 `json:"nextAt"`
-	DataSource ConnectorPlace          `json:"dataSource"`
-	Connection ConnectorWay            `json:"connection"`
-	Tables     []ConnectorTableSummary `json:"tables"`
-	CanEdit    bool                    `json:"canEdit"`
+	ULID       string         `json:"ulid"`
+	Connector  string         `json:"connector"`
+	Name       string         `json:"name"`
+	Reference  string         `json:"reference"`
+	Currency   *string        `json:"currency"`
+	Timezone   *string        `json:"timezone"`
+	Options    map[string]any `json:"options"` // only for who can change them
+	EveryHours int            `json:"everyHours"`
+	Enabled    bool           `json:"enabled"`
+	NextAt     *string        `json:"nextAt"`
+	DataSource ConnectorPlace `json:"dataSource"`
+	Connection ConnectorWay   `json:"connection"`
+	// Titles are the names of its tables and columns in the language of who asks.
+	Titles  map[string]string       `json:"titles"`
+	Tables  []ConnectorTableSummary `json:"tables"`
+	CanEdit bool                    `json:"canEdit"`
 	// CanChange is whether the member may choose what is read: it needs the connection too.
 	CanChange      bool `json:"canChange"`
 	PersonalChoice bool `json:"personalChoice"` // whether personal columns can be turned on
@@ -306,20 +310,21 @@ func (t *ConnectorTable) Summary(mode string, personal []string, last *Connector
 }
 
 type ConnectorRunSummary struct {
-	ULID        string  `json:"ulid"`
-	Table       string  `json:"table"`
-	Kind        string  `json:"kind"`
-	Status      string  `json:"status"`
-	Rows        int64   `json:"rows"`
-	Parts       int     `json:"parts"`
-	From        *string `json:"from"`
-	Until       *string `json:"until"`
-	At          *string `json:"at"`
-	Error       *string `json:"error"`
-	ErrorReason *string `json:"errorReason"`
-	ReadyAt     *string `json:"readyAt"`
-	StartedAt   *string `json:"startedAt"`
-	FinishedAt  *string `json:"finishedAt"`
+	ULID        string   `json:"ulid"`
+	Table       string   `json:"table"`
+	Kind        string   `json:"kind"`
+	Status      string   `json:"status"`
+	Rows        int64    `json:"rows"`
+	Parts       int      `json:"parts"`
+	From        *string  `json:"from"`
+	Until       *string  `json:"until"`
+	At          *string  `json:"at"`
+	Error       *string  `json:"error"`
+	ErrorReason *string  `json:"errorReason"`
+	ReadyAt     *string  `json:"readyAt"`
+	StartedAt   *string  `json:"startedAt"`
+	FinishedAt  *string  `json:"finishedAt"`
+	Notes       []string `json:"notes"`
 }
 
 func (r *ConnectorRun) Summary(table string) ConnectorRunSummary {
@@ -335,5 +340,6 @@ func (r *ConnectorRun) Summary(table string) ConnectorRunSummary {
 	return ConnectorRunSummary{
 		ULID: r.ULID, Table: table, Kind: r.Kind, Status: r.Status, Rows: r.RowsRead, Parts: progress.Parts, From: at(progress.From), Until: at(progress.Until), At: at(progress.At),
 		Error: r.Error, ErrorReason: r.ErrorReason, ReadyAt: api.Time(&r.ReadyAt), StartedAt: api.Time(r.StartedAt), FinishedAt: api.Time(r.FinishedAt),
+		Notes: append([]string{}, progress.Notes...),
 	}
 }

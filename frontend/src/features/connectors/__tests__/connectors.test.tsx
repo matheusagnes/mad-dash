@@ -10,6 +10,7 @@ import { AccountsPage } from '../AccountsPage';
 import type { Account, AccountTable, Connection, Run, Service } from '../api';
 import { CallbackPage } from '../CallbackPage';
 import { NewAccountPage } from '../NewAccountPage';
+import { RunsDialog } from '../RunsDialog';
 import { tableName } from '../TableChooser';
 
 const server = setupTestServer();
@@ -88,6 +89,7 @@ const run = (change: Partial<Run> = {}): Run => ({
   readyAt: '2026-12-01T10:00:00+00:00',
   startedAt: '2026-12-01T10:00:00+00:00',
   finishedAt: '2026-12-01T10:01:00+00:00',
+  notes: [],
   ...change,
 });
 const table = (change: Partial<AccountTable> = {}): AccountTable => ({
@@ -118,6 +120,7 @@ const account = (change: Partial<Account> = {}): Account => ({
   nextAt: null,
   dataSource: { ulid: 'D1', name: 'Loja' },
   connection: { ulid: null, name: 'Loja', status: 'active' },
+  titles: {},
   tables: [table()],
   canEdit: true,
   canChange: false,
@@ -188,6 +191,18 @@ it('says how each account is, in words, and shows what a service sends as text',
   expect(screen.getByText(/deixou de enviar: total/)).toBeInTheDocument();
   expect(document.body.textContent).not.toContain('never-shown');
   expect(screen.getByRole('button', { name: 'Atualizar Folha agora' })).toBeDisabled();
+});
+
+it('says in the history why a table may not add up', async () => {
+  given('viewer', []);
+  server.use(
+    http.get(`${base}/accounts/A1/runs`, () =>
+      HttpResponse.json({ data: [run({ notes: ['grouped', 'hidden'] })] }),
+    ),
+  );
+  renderWithProviders(<RunsDialog account={account()} onClose={() => {}} />);
+  expect(await screen.findByText(/grupos menores em “\(other\)”/)).toBeInTheDocument();
+  expect(screen.getByText(/linhas com poucas pessoas/)).toBeInTheDocument();
 });
 
 it('gives a reader nothing to change, and asks for nothing that is refused to them', async () => {
@@ -351,7 +366,7 @@ it('tells an editor to ask, and shows an administrator how to register', async (
   expect(await dialog.findByLabelText('Endereço de retorno')).toHaveValue(
     'https://bi.example/connectors/callback',
   );
-  expect(dialog.getAllByRole('listitem')).toHaveLength(5);
+  expect(dialog.getAllByRole('listitem')).toHaveLength(6);
 });
 
 it('takes the code out of the address, sends it once and says why it failed', async () => {

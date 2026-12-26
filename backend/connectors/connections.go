@@ -320,7 +320,7 @@ func Finish(ctx context.Context, state, code string) (*models.ConnectorConnectio
 		begun.Fields = map[string]string{}
 	}
 	s := session(ctx, begun.Fields)
-	s.App = app.Fields
+	s.App, s.Prove = app.Fields, app.Prove
 	now := date.Now(ctx)
 	tokens, err := login.Finish(ctx, s, app, Callback(ctx), code, begun.Access, now)
 	if err != nil {

@@ -134,7 +134,7 @@ export function AccountCard({ account, service }: { account: Account; service: s
                 className="flex flex-col gap-1 pt-2 text-xs [&:not(:last-child)]:pb-2"
               >
                 <span className="flex flex-wrap justify-between gap-x-3">
-                  <span className="font-medium">{titleOf(table.stream, t)}</span>
+                  <span className="font-medium">{titleOf(table.stream, account)}</span>
                   <span className="text-muted-foreground" aria-live="polite">
                     {isOpen(run) && run !== null
                       ? `${t(`runStates.${run.status}`)} · ${t('rows', { count: run.rows })}`
@@ -155,7 +155,7 @@ export function AccountCard({ account, service }: { account: Account; service: s
                 {table.missing.length > 0 && (
                   <span className="text-muted-foreground">
                     {t('missingColumns', {
-                      names: table.missing.map((name) => titleOf(name, t)).join(', '),
+                      names: table.missing.map((name) => titleOf(name, account)).join(', '),
                     })}
                   </span>
                 )}
