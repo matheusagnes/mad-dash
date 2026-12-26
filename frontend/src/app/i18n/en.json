@@ -4453,6 +4453,9 @@
     "download": {
       "forbidden": "Downloading results is turned off for you. Talk to whoever manages the organization."
     },
+    "report": {
+      "closed_full": "The closed reports already take all the room that they have ({{maxMegabytes}} MB). Delete some, or ask whoever runs the installation for more."
+    },
     "link": {
       "password_required": "This link has a password.",
       "password_wrong": "This is not the password of the link."
@@ -4888,7 +4891,9 @@
         "published_other": "It is still on the published version of {{count}} dashboards. It can only be erased for good after they are published again without this widget.",
         "reattach": "Restoring brings the widget back to the library — but it has to be added to the dashboard again.",
         "returns_one": "It goes straight back to {{count}} dashboard that still references it.",
-        "returns_other": "It goes straight back to {{count}} dashboards that still reference it."
+        "returns_other": "It goes straight back to {{count}} dashboards that still reference it.",
+        "closedReports_one": "There is {{count}} closed report in this widget. It can only be erased for good after that one is deleted: restore it and open “Export all rows”.",
+        "closedReports_other": "There are {{count}} closed reports in this widget. It can only be erased for good after they are deleted: restore it and open “Export all rows”."
       },
       "dataset": {
         "widgets_one": "{{count}} widget depends on this model and has no data.",
@@ -4903,7 +4908,9 @@
         "datasets_other": "{{count}} models read from this connection.",
         "reenabled_one": "{{count}} widget works again.",
         "reenabled_other": "{{count}} widgets work again.",
-        "grantsLost": "The connection was restricted: its access grants were dropped on deletion and have to be set again."
+        "grantsLost": "The connection was restricted: its access grants were dropped on deletion and have to be set again.",
+        "closedReports_one": "There is {{count}} closed report in the widgets of this connection. It can only be erased for good after that one is deleted: restore it and open “Export all rows”.",
+        "closedReports_other": "There are {{count}} closed reports in the widgets of this connection. It can only be erased for good after they are deleted: restore it and open “Export all rows”."
       },
       "collection": {
         "holds_one": "{{count}} item is still inside. A restricted collection can only be erased for good once it is empty: without it, the item would open to everyone.",
@@ -5881,6 +5888,20 @@
       "runningOf": "{{rows}} of {{total}} cards",
       "ready_one": "Dashboard with {{rows}} card · available until {{until}}",
       "ready_other": "Dashboard with {{rows}} cards · available until {{until}}"
+    },
+    "closed": {
+      "close": "Keep",
+      "closeNamed": "Keep {{name}} as it is",
+      "name": "Name of the closed report",
+      "hint": "The file is kept as it is, for as long as you want, and does not change when the data does. Whoever sees this widget and may read the same rows finds it here too.",
+      "keep": "Keep",
+      "title": "Closed reports",
+      "by": "{{rows}} rows · closed by {{who}} on {{when}}",
+      "byNobody": "{{rows}} rows · closed on {{when}}",
+      "failed": "The closed reports could not be loaded.",
+      "deleteTitle": "Delete “{{name}}”?",
+      "deleteText": "Nobody will be able to download this report any more, and it does not go to the trash. A report made today may have other numbers.",
+      "saved": "“{{name}}” was kept."
     }
   },
   "history": {

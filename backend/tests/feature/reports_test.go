@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/pdfcpu/pdfcpu/pkg/api"
 	"go.laravel.com/db"
@@ -356,4 +357,126 @@ func TestReportsShareALetterhead(t *testing.T) {
 	editor.Delete(address).AssertNoContent()
 	contains(t, editor.Get("/api/v1/trash?type=letterhead").AssertOK().Body, `"key":"letterhead.reports"`)
 	contains(t, c.file(html), "Its own")
+}
+
+func TestAClosedReportStaysAsItWas(t *testing.T) {
+	c, stored := dealer(t, nil)
+	c.card = c.make(paged(stored.ULID, map[string]any{}))
+	leo := tests.Join(t, c.client, "leo@example.com", models.Viewer, &c.ana.Organization)
+	bia := tests.Join(t, c.client, "bia@example.com", models.Owner, nil)
+	editor, viewer, other := c.client.WithToken(c.eva.Token), c.client.WithToken(leo.Token), c.client.WithToken(bia.Token)
+	shelf := widgets + "/" + c.card + "/closed-reports"
+	name := map[string]any{"name": "March " + hostile}
+
+	made := c.ask(c.eva, map[string]any{"format": "html", "locale": "en"})
+	address := files + "/" + made.ULID + "/close"
+	before := editor.Get(files + "/" + made.ULID + "/file").AssertOK().Body
+	refused(t, editor.PostJSON(address, nil), http.StatusUnprocessableEntity, "validation.failed")
+	refused(t, c.client.WithToken(c.ana.Token).PostJSON(address, name), http.StatusNotFound, "resource.not_found") // not hers
+	refused(t, other.PostJSON(address, name), http.StatusNotFound, "resource.not_found")
+	theirs := c.ask(leo, map[string]any{"format": "csv"})
+	refused(t, viewer.PostJSON(files+"/"+theirs.ULID+"/close", name), http.StatusForbidden, "auth.forbidden")
+
+	closed := shelf + "/" + ulidOf(t, editor.PostJSON(address, name).AssertStatus(http.StatusCreated).Body)
+	editor.PostJSON(address, name).AssertStatus(http.StatusNotFound)
+	editor.Get(files + "/" + made.ULID).AssertStatus(http.StatusNotFound)
+
+	// Neither the data, the report nor the time changes it.
+	c.exec("UPDATE deals SET amount = amount + 1000000")
+	edited := paged(stored.ULID, map[string]any{"cover": map[string]any{"title": "Another"}})
+	editor.PatchJSON(widgets+"/"+c.card, map[string]any{"name": "Another", "spec": edited["spec"]}).AssertOK()
+	c.client.Travel(48 * time.Hour)
+	c.client.Command("mad-dash:prune-exports").AssertSuccessful()
+	if got := viewer.Get(closed + "/file").AssertOK(); got.Body != before || !strings.HasPrefix(got.Header.Get("Content-Disposition"), "attachment") {
+		t.Errorf("%d bytes, and they were %d", len(got.Body), len(before))
+	}
+	if c.file(map[string]any{"format": "html", "locale": "en"}) == before {
+		t.Error("nothing changed, so this shows nothing")
+	}
+	contains(t, viewer.Get(shelf).AssertOK().Body, `"mayClose":false`)
+	contains(t, editor.Get(shelf).AssertOK().Body, `"mayClose":true`)
+	contains(t, viewer.Get(shelf).Body, `"closedBy":{"ulid":"`+c.eva.User.ULID+`"`)
+	if got := lines(t, c.client, c.ana, "action=downloaded"); len(got) == 0 || got[0].Details["closed"] != true && got[1].Details["closed"] != true {
+		t.Errorf("the trail has %+v", got)
+	}
+
+	for _, address := range []string{shelf, closed + "/file"} {
+		other.Get(address).AssertStatus(http.StatusNotFound)
+		c.client.WithToken("").Get(address).AssertStatus(http.StatusUnauthorized)
+	}
+	refused(t, viewer.Delete(closed), http.StatusForbidden, "auth.forbidden")
+	other.Delete(closed).AssertStatus(http.StatusNotFound)
+	viewer.Get(widgets + "/" + c.make(paged(stored.ULID, map[string]any{})) + "/closed-reports" + strings.TrimPrefix(closed, shelf) + "/file").AssertStatus(http.StatusNotFound)
+
+	inAGroup(t, c.told, false, leo)
+	refused(t, viewer.Get(closed+"/file"), http.StatusForbidden, "download.forbidden")
+
+	// The trash does not empty itself of what somebody meant to keep.
+	editor.Delete(widgets + "/" + c.card).AssertNoContent()
+	contains(t, c.client.WithToken(c.ana.Token).Get("/api/v1/trash").AssertOK().Body, `"key":"widget.closedReports","count":1`)
+	refused(t, c.client.WithToken(c.ana.Token).Delete("/api/v1/trash/widget/"+c.card), http.StatusConflict, "trash.purge_blocked")
+	c.client.WithToken(c.ana.Token).PostJSON("/api/v1/trash/widget/"+c.card+"/restore", nil).AssertOK()
+
+	editor.Delete(closed).AssertNoContent()
+	viewer.Get(closed + "/file").AssertStatus(http.StatusNotFound)
+	if slices.Contains(c.left(), made.ULID) {
+		t.Error("its file stayed on the disk")
+	}
+}
+
+func TestAClosedReportIsForWhoReadsTheSameRows(t *testing.T) {
+	c, stored := dealer(t, nil)
+	c.card = c.make(paged(stored.ULID, map[string]any{}))
+	leo := tests.Join(t, c.client, "leo@example.com", models.Viewer, &c.ana.Organization)
+	bob := tests.Join(t, c.client, "bob@example.com", models.Viewer, &c.ana.Organization)
+	rules := policy{t, c.client.WithToken(c.ana.Token), "/api/v1/datasources/" + c.source.ULID + "/row-policy"}
+	rules.save([]map[string]any{{
+		"name": "deals", "mode": "filter", "column": "region",
+		"grants": []map[string]any{to("user", c.eva.User.ULID, "South"), to("user", bob.User.ULID, "South"), to("user", leo.User.ULID, hostile)},
+		"hidden": []map[string]any{},
+	}})
+	c.client.WithToken(c.ana.Token).PutJSON(rules.url+"/protection", map[string]any{"mode": "rules", "baseline": rules.baseline(), "open": []any{}}).AssertOK()
+
+	shelf := widgets + "/" + c.card + "/closed-reports"
+	keep := func(as tests.Person, name string) string {
+		t.Helper()
+		made := c.ask(as, map[string]any{"format": "html", "locale": "en"})
+
+		return shelf + "/" + ulidOf(t, c.client.WithToken(as.Token).PostJSON(files+"/"+made.ULID+"/close", map[string]any{"name": name}).AssertStatus(http.StatusCreated).Body) + "/file"
+	}
+	south, whole := keep(c.eva, "Only the south"), keep(c.ana, "Everything")
+	for _, one := range []struct {
+		person       tests.Person
+		south, whole bool
+	}{{c.ana, true, true}, {c.eva, true, false}, {bob, true, false}, {leo, false, false}} {
+		as := c.client.WithToken(one.person.Token)
+		listed := as.Get(shelf).AssertOK().Body
+		for _, report := range []struct {
+			name, address string
+			reads         bool
+		}{{"Only the south", south, one.south}, {"Everything", whole, one.whole}} {
+			status := as.Get(report.address).Status
+			if strings.Contains(listed, report.name) != report.reads || (status == http.StatusOK) != report.reads || !report.reads && status != http.StatusNotFound {
+				t.Errorf("%s and %q: %d, %s", one.person.User.Name, report.name, status, listed)
+			}
+		}
+	}
+
+	// What somebody may read is what they may now.
+	if _, err := db.Table("data_source_row_grants").WhereEq("user_id", bob.User.ID).Delete(c.client.Context()); err != nil {
+		t.Fatal(err)
+	}
+	c.client.WithToken(bob.Token).Get(south).AssertStatus(http.StatusNotFound)
+	c.client.WithToken(c.ana.Token).PutJSON("/api/v1/datasources/"+c.source.ULID+"/access", map[string]any{"restricted": true}).AssertOK()
+	c.client.WithToken(c.eva.Token).Get(south).AssertStatus(http.StatusNotFound)
+	c.client.WithToken(c.ana.Token).Get(south).AssertOK()
+}
+
+func TestClosedReportsHaveSoMuchRoom(t *testing.T) {
+	c, stored := dealer(t, map[string]string{"MD_CLOSED_REPORTS_MAX_MB": "0"})
+	c.card = c.make(paged(stored.ULID, map[string]any{}))
+	made := c.ask(c.eva, map[string]any{"format": "csv"})
+	editor := c.client.WithToken(c.eva.Token)
+	refused(t, editor.PostJSON(files+"/"+made.ULID+"/close", map[string]any{"name": "March"}), http.StatusUnprocessableEntity, "report.closed_full")
+	editor.Get(files + "/" + made.ULID + "/file").AssertOK() // it is still there
 }

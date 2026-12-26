@@ -94,7 +94,7 @@ func ignoreMissing(err error) error {
 }
 
 func write(ctx context.Context, owner Owner, export *models.Export) error {
-	path := where(ctx, export)
+	path := where(ctx, export.ULID)
 	var values db.Values
 	var err error
 	if export.DashboardULID != nil {

@@ -289,6 +289,7 @@ func boards(route *routing.Router) {
 		route.Get("/{ulid}", exports.Show).Name("show")
 		route.Get("/{ulid}/file", exports.File).Name("file")
 		route.Delete("/{ulid}", exports.Destroy).Name("destroy")
+		route.Middleware(access.Role{Minimum: models.Editor}).Post("/{ulid}/close", exports.Close).Name("close")
 	})
 	route.Prefix("/widgets").Name("widgets.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Role{Minimum: models.Editor})
@@ -303,6 +304,9 @@ func boards(route *routing.Router) {
 		route.Middleware(access.ThrottleRenders{}).Get("/{ulid}/render", widgets.Render).Name("render")
 		route.Middleware(access.ThrottleRenders{}).Get("/{ulid}/summary", widgets.Summary).Name("summary")
 		route.Middleware(access.ThrottleQueries{}).Post("/{ulid}/exports", exports.Store).Name("exports.store")
+		route.Get("/{widget}/closed-reports", exports.IndexClosed).Name("closed-reports.index")
+		route.Get("/{widget}/closed-reports/{report}/file", exports.FileClosed).Name("closed-reports.file")
+		editor.Delete("/{widget}/closed-reports/{report}", exports.DestroyClosed).Name("closed-reports.destroy")
 	})
 	route.Prefix("/dashboards").Name("dashboards.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Role{Minimum: models.Editor})

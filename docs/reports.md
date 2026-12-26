@@ -59,6 +59,22 @@ for the unformatted CSV and the JSON, which are for other systems and have only 
 the files are made, who may have them and for how long is in
 [Reading a table](analysis-editor.md#all-the-rows-in-a-file).
 
+### Closed reports
+
+A **closed report** is a file kept as it was on the day it was made. The numbers in it do not
+change when the data, the model or the report changes, and it does not go away after a day.
+Whoever may edit the widget closes one of their ready files, in the same window, and gives it a
+name: *Closing of March*. Any format can be closed.
+
+Everybody who sees the widget finds it there, as long as they may read the same rows and columns
+as whoever closed it: somebody who reads every row sees all of them, and whoever has other
+[rules](studio-row-security.md) is not even told that it exists. It is asked again each time, and
+[who may not download](access-groups.md#downloads) does not get the file.
+
+Only deleting takes one away. While a widget has closed reports, the trash does not erase it, nor
+its connection. They are beside the other [files](configuration.md#files-with-all-the-rows-of-a-table),
+and belong in the backup. A whole dashboard cannot be closed.
+
 Public links and embeds show a report as the table that it is, and have no file with all of
 its rows.
 
@@ -87,6 +103,13 @@ column that cannot be a group and `report_rows` when no column is left for the r
 ```http
 POST /api/v1/widgets/preview/report       the body of a preview; {"pages":["data:image/png;base64,…"]}
 POST /api/v1/widgets/{widget}/exports     {"format":"pdf"}, or "xlsx", "csv", "html", "json"
+```
+
+```http
+POST   /api/v1/exports/{export}/close                         {"name":"Closing of March"}
+GET    /api/v1/widgets/{widget}/closed-reports                {"reports":[…],"mayClose":true}
+GET    /api/v1/widgets/{widget}/closed-reports/{report}/file
+DELETE /api/v1/widgets/{widget}/closed-reports/{report}
 ```
 
 The preview is for editors. It draws the cover, when there is one, and the first page.

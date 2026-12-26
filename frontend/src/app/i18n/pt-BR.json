@@ -4453,6 +4453,9 @@
     "download": {
       "forbidden": "Baixar resultados está desligado para você. Fale com quem administra a organização."
     },
+    "report": {
+      "closed_full": "Os relatórios fechados já ocupam todo o espaço que têm ({{maxMegabytes}} MB). Exclua algum, ou peça mais espaço a quem cuida da instalação."
+    },
     "link": {
       "password_required": "Este link tem senha.",
       "password_wrong": "A senha do link não é esta."
@@ -4888,7 +4891,9 @@
         "published_other": "Ainda aparece na versão publicada de {{count}} dashboards. Só pode ser apagado de vez depois que eles forem publicados de novo sem este widget.",
         "reattach": "Ao restaurar, o widget volta para a biblioteca — mas precisa ser adicionado de novo ao dashboard.",
         "returns_one": "Volta direto para {{count}} dashboard que ainda aponta para ele.",
-        "returns_other": "Volta direto para {{count}} dashboards que ainda apontam para ele."
+        "returns_other": "Volta direto para {{count}} dashboards que ainda apontam para ele.",
+        "closedReports_one": "Há {{count}} relatório fechado neste widget. Só pode ser apagado de vez depois que ele for excluído: restaure e abra “Exportar todas as linhas”.",
+        "closedReports_other": "Há {{count}} relatórios fechados neste widget. Só pode ser apagado de vez depois que eles forem excluídos: restaure e abra “Exportar todas as linhas”."
       },
       "dataset": {
         "widgets_one": "{{count}} widget depende deste modelo e está sem dados.",
@@ -4903,7 +4908,9 @@
         "datasets_other": "{{count}} modelos leem desta conexão.",
         "reenabled_one": "{{count}} widget voltou a funcionar.",
         "reenabled_other": "{{count}} widgets voltaram a funcionar.",
-        "grantsLost": "A conexão era restrita: as liberações de acesso foram perdidas na exclusão e precisam ser refeitas."
+        "grantsLost": "A conexão era restrita: as liberações de acesso foram perdidas na exclusão e precisam ser refeitas.",
+        "closedReports_one": "Há {{count}} relatório fechado nos widgets desta conexão. Só pode ser apagado de vez depois que ele for excluído: restaure e abra “Exportar todas as linhas”.",
+        "closedReports_other": "Há {{count}} relatórios fechados nos widgets desta conexão. Só pode ser apagado de vez depois que eles forem excluídos: restaure e abra “Exportar todas as linhas”."
       },
       "collection": {
         "holds_one": "{{count}} item continua dentro dela. Uma coleção restrita só pode ser apagada de vez depois de esvaziada: sem ela, o item abriria para todos.",
@@ -5881,6 +5888,20 @@
       "runningOf": "{{rows}} de {{total}} cartões",
       "ready_one": "Dashboard com {{rows}} cartão · disponível até {{until}}",
       "ready_other": "Dashboard com {{rows}} cartões · disponível até {{until}}"
+    },
+    "closed": {
+      "close": "Guardar",
+      "closeNamed": "Guardar {{name}} como está",
+      "name": "Nome do relatório fechado",
+      "hint": "O arquivo fica guardado como está, sem prazo, e não muda quando os dados mudam. Quem vê este widget e pode ler as mesmas linhas também o encontra aqui.",
+      "keep": "Guardar",
+      "title": "Relatórios fechados",
+      "by": "{{rows}} linhas · fechado por {{who}} em {{when}}",
+      "byNobody": "{{rows}} linhas · fechado em {{when}}",
+      "failed": "Não foi possível carregar os relatórios fechados.",
+      "deleteTitle": "Excluir “{{name}}”?",
+      "deleteText": "Ninguém mais poderá baixar este relatório, e ele não vai para a lixeira. Um relatório feito hoje pode trazer outros números.",
+      "saved": "“{{name}}” foi guardado."
     }
   },
   "history": {

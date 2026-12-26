@@ -347,6 +347,10 @@ var unrecorded = map[string]string{
 	"GET /api/v1/exports/{}":                              since,
 	"GET /api/v1/exports/{}/file":                         since,
 	"DELETE /api/v1/exports/{}":                           since,
+	"POST /api/v1/exports/{}/close":                       since,
+	"GET /api/v1/widgets/{}/closed-reports":               since,
+	"GET /api/v1/widgets/{}/closed-reports/{}/file":       since,
+	"DELETE /api/v1/widgets/{}/closed-reports/{}":         since,
 
 	"POST /api/v1/downloads":                       since,
 	"GET /api/v1/dashboards/{}/public-links":       since,

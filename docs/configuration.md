@@ -245,6 +245,7 @@ every hour.
 | `MD_EXPORT_MAX_MB` | `500` | the most one file may weigh; it also ends there, and says so |
 | `MD_EXPORT_HOURS` | `24` | for how long a file can be downloaded |
 | `MD_PICTURE_HOURS` | `24` | for how long Slack can bring the [chart of a message](notifications.md#charts-in-the-message) from here |
+| `MD_CLOSED_REPORTS_MAX_MB` | `2048` | how much the [closed reports](reports.md#closed-reports) of one organization may weigh, all of them. They stay until somebody deletes them |
 | `MD_EXPORT_TIMEOUT_S` | `540` | for how long the query of a file may run, in place of `MD_STATEMENT_TIMEOUT_MS`; 570 at most |
 | `MD_TYPST_PATH` | `typst` | the program that makes the PDF files, [Typst](https://github.com/typst/typst): a path, or a name in `PATH`. The image has it. From the source, `backend/typst.sh DIRECTORY` brings the version that is tested. Without it everything else works, and who asks for a PDF is told |
 | `MD_PDF_MAX_ROWS` | `50000` | the most lines of a PDF. A table with more gives the first ones, and says so |

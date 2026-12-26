@@ -4453,6 +4453,9 @@
     "download": {
       "forbidden": "Descargar resultados está desactivado para ti. Habla con quien administra la organización."
     },
+    "report": {
+      "closed_full": "Los informes cerrados ya ocupan todo el espacio que tienen ({{maxMegabytes}} MB). Elimina alguno, o pide más espacio a quien cuida la instalación."
+    },
     "link": {
       "password_required": "Este enlace tiene contraseña.",
       "password_wrong": "Esa no es la contraseña del enlace."
@@ -4888,7 +4891,9 @@
         "published_other": "Sigue en la versión publicada de {{count}} dashboards. Solo se puede borrar para siempre después de publicarlos de nuevo sin este widget.",
         "reattach": "Al restaurarlo, el widget vuelve a la biblioteca, pero hay que añadirlo de nuevo al dashboard.",
         "returns_one": "Vuelve directo a {{count}} dashboard que todavía lo referencia.",
-        "returns_other": "Vuelve directo a {{count}} dashboards que todavía lo referencian."
+        "returns_other": "Vuelve directo a {{count}} dashboards que todavía lo referencian.",
+        "closedReports_one": "Hay {{count}} informe cerrado en este widget. Solo se puede borrar para siempre después de eliminarlo: restaura y abre “Exportar todas las filas”.",
+        "closedReports_other": "Hay {{count}} informes cerrados en este widget. Solo se puede borrar para siempre después de eliminarlos: restaura y abre “Exportar todas las filas”."
       },
       "dataset": {
         "widgets_one": "{{count}} widget depende de este modelo y está sin datos.",
@@ -4903,7 +4908,9 @@
         "datasets_other": "{{count}} modelos leen de esta conexión.",
         "reenabled_one": "{{count}} widget vuelve a funcionar.",
         "reenabled_other": "{{count}} widgets vuelven a funcionar.",
-        "grantsLost": "La conexión era restringida: los permisos de acceso se perdieron al eliminarla y hay que volver a darlos."
+        "grantsLost": "La conexión era restringida: los permisos de acceso se perdieron al eliminarla y hay que volver a darlos.",
+        "closedReports_one": "Hay {{count}} informe cerrado en los widgets de esta conexión. Solo se puede borrar para siempre después de eliminarlo: restaura y abre “Exportar todas las filas”.",
+        "closedReports_other": "Hay {{count}} informes cerrados en los widgets de esta conexión. Solo se puede borrar para siempre después de eliminarlos: restaura y abre “Exportar todas las filas”."
       },
       "collection": {
         "holds_one": "{{count}} elemento sigue dentro. Una colección restringida solo se puede borrar para siempre cuando está vacía: sin ella, el elemento se abriría para todos.",
@@ -5881,6 +5888,20 @@
       "runningOf": "{{rows}} de {{total}} tarjetas",
       "ready_one": "Dashboard con {{rows}} tarjeta · disponible hasta {{until}}",
       "ready_other": "Dashboard con {{rows}} tarjetas · disponible hasta {{until}}"
+    },
+    "closed": {
+      "close": "Conservar",
+      "closeNamed": "Conservar {{name}} como está",
+      "name": "Nombre del informe cerrado",
+      "hint": "El archivo queda guardado como está, sin plazo, y no cambia cuando cambian los datos. Quien ve este widget y puede leer las mismas filas también lo encuentra aquí.",
+      "keep": "Conservar",
+      "title": "Informes cerrados",
+      "by": "{{rows}} filas · cerrado por {{who}} el {{when}}",
+      "byNobody": "{{rows}} filas · cerrado el {{when}}",
+      "failed": "No se pudieron cargar los informes cerrados.",
+      "deleteTitle": "¿Eliminar “{{name}}”?",
+      "deleteText": "Nadie más podrá descargar este informe, y no va a la papelera. Un informe hecho hoy puede traer otros números.",
+      "saved": "“{{name}}” quedó guardado."
     }
   },
   "history": {

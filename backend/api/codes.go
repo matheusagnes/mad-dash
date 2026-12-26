@@ -79,6 +79,7 @@ const (
 	ExportTooLarge                = "export.too_large"
 	ExportNoPDF                   = "export.no_pdf"
 	ExportOutdated                = "export.outdated"
+	ReportsFull                   = "report.closed_full"
 	DownloadForbidden             = "download.forbidden"
 	AIEmbedLimitReached           = "ai.embed_limit_reached"
 	InternalError                 = "internal.error"

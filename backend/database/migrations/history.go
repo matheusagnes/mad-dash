@@ -66,6 +66,24 @@ func historyTables(ctx context.Context) error {
 
 			table.Index("organization_id", "user_id")
 		}},
+		table{"closed_reports", func(table *schema.Blueprint) {
+			table.ID()
+			table.ULID("ulid").Unique() // the one of the export, which is the name of the file
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.ForeignID("widget_id").Constrained().CascadeOnDelete()
+			table.ForeignID("data_source_id").Nullable().Index().Constrained().NullOnDelete()
+			table.String("name").Length(200)
+			table.String("format").Length(8)
+			table.Integer("row_count")
+			table.BigInteger("bytes")
+			table.Boolean("truncated")
+			table.Char("scope").Length(64)
+			table.ForeignID("closed_by").Nullable().References("users").NullOnDelete()
+			table.Timestamps()
+
+			table.Index("widget_id", "id")
+			table.Index("organization_id", "id")
+		}},
 		table{"usage_events", func(table *schema.Blueprint) {
 			table.ID()
 			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
