@@ -217,6 +217,9 @@ jobs:
       - name: Verify customer portal example
         working-directory: examples/customer-portal
         run: npm ci && npm test && npm run build
+      - name: Verify the example of a site with its own login
+        working-directory: examples/own-login
+        run: node --check server.mjs && node --test
 
   # The example for who has a system in Laravel, copied into a new application as its guide says.
   example-laravel:

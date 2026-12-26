@@ -64,6 +64,8 @@ export function signIn(person, audience = 'embed') {
 }
 ```
 
+A whole site that does it is in [`examples/own-login`](../examples/own-login/README.md).
+
 In PHP, with `firebase/php-jwt`:
 
 ```php
