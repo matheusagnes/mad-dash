@@ -3,6 +3,7 @@ package dashboards
 import (
 	"context"
 	"encoding/json/jsontext"
+	"errors"
 	"fmt"
 	"net/http"
 	"regexp"
@@ -11,6 +12,7 @@ import (
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/hash"
 	"go.laravel.com/web"
 
 	"app/api"
@@ -26,91 +28,179 @@ import (
 )
 
 type publicLink struct {
-	Token     string  `json:"token"`
-	URL       string  `json:"url"`
-	Enabled   bool    `json:"enabled"`
-	AI        bool    `json:"ai"`
-	Downloads bool    `json:"downloads"`
-	CreatedAt *string `json:"createdAt"`
-	RevokedAt *string `json:"revokedAt"`
+	Token string `json:"token"`
+	URL   string `json:"url"`
+	// Widget is the only card that it opens, or null for the whole dashboard.
+	Widget      *string `json:"widget"`
+	Enabled     bool    `json:"enabled"`
+	AI          bool    `json:"ai"`
+	Downloads   bool    `json:"downloads"`
+	HasPassword bool    `json:"hasPassword"`
+	// LastDay is the last one in which it works, or null. Over tells that it passed.
+	LastDay       *string `json:"lastDay"`
+	Over          bool    `json:"over"`
+	Visits        int64   `json:"visits"`
+	LastVisitedAt *string `json:"lastVisitedAt"`
+	CreatedAt     *string `json:"createdAt"`
+	RevokedAt     *string `json:"revokedAt"`
 }
 
-func shownLink(ctx context.Context, link *models.PublicLink) publicLink {
-	return publicLink{
-		Token: link.Token, URL: services.From(ctx).Settings.StudioURL + "/p/" + link.Token,
-		Enabled: link.Enabled, AI: link.AIEnabled, Downloads: link.DownloadsEnabled, CreatedAt: api.Time(&link.CreatedAt), RevokedAt: api.Time(link.RevokedAt),
-	}
+func shownLink(ctx context.Context, link *models.PublicLink) (*publicLink, error) {
+	today, err := outside.Day(ctx)
+
+	return &publicLink{
+		Token: link.Token, URL: services.From(ctx).Settings.StudioURL + "/p/" + link.Token, Widget: link.WidgetULID,
+		Enabled: link.Enabled, AI: link.AIEnabled, Downloads: link.DownloadsEnabled, HasPassword: link.Password != nil,
+		LastDay: link.LastDay, Over: link.LastDay != nil && *link.LastDay < today,
+		Visits: link.Visits, LastVisitedAt: api.Time(link.LastVisitedAt), CreatedAt: api.Time(&link.CreatedAt), RevokedAt: api.Time(link.RevokedAt),
+	}, err
 }
 
-// ShowLink answers null when there is no link.
+// ShowLink answers null when there is no link to the whole dashboard.
 func ShowLink(r *web.Request) *web.Response {
 	board, _, err := find(r)
 	if err != nil {
 		return web.Fail(err)
 	}
-	link, err := outside.Link(r, board)
+	link, err := outside.Link(r, board, "")
 	if err != nil {
 		return web.Fail(err)
 	}
 	if link == nil {
 		return api.OK(nil)
 	}
-	if err := outside.MayLeave(r, board); err != nil {
+	if err := outside.MayLeave(r, board, ""); err != nil {
+		return web.Fail(err)
+	}
+	shown, err := shownLink(r, link)
+	if err != nil {
 		return web.Fail(err)
 	}
 
-	return api.OK(shownLink(r, link))
+	return api.OK(shown)
 }
 
-// StoreLink makes the link, or finds the one there is.
+// IndexLinks has the link to the dashboard and the ones to its cards. One that opens nothing,
+// because of the rules of data access or of what was published after it, says so and has no
+// address: who may see the dashboard may not know what it was.
+func IndexLinks(r *web.Request) *web.Response {
+	board, _, err := editable(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	links, err := outside.Links(r, board)
+	if err != nil {
+		return web.Fail(err)
+	}
+	type listed struct {
+		*publicLink
+		Closed bool `json:"closed"`
+	}
+	shown := make([]listed, len(links))
+	for i := range links {
+		link, err := shownLink(r, &links[i])
+		if err != nil {
+			return web.Fail(err)
+		}
+		card := ""
+		if link.Widget != nil {
+			card = *link.Widget
+		}
+		err = outside.MayLeave(r, board, card)
+		if _, refused := errors.AsType[*api.Error](err); err != nil && !refused {
+			return web.Fail(err)
+		}
+		if shown[i] = (listed{link, err != nil || board.PublishedVersionID == nil}); shown[i].Closed {
+			link.Token, link.URL = "", ""
+		}
+	}
+
+	return api.OK(shown)
+}
+
+// StoreLink makes the link, or changes the one there is.
 func StoreLink(r *web.Request) *web.Response {
-	document, err := offered(r)
+	data, _, err := read(r,
+		input.F("widget", "sometimes|nullable|string|size:26"),
+		input.F("ai", "sometimes|boolean"), input.F("downloads", "sometimes|boolean"),
+		input.F("password", "sometimes|nullable|string|min:6", input.Matching(fits)),
+		input.F("lastDay", "sometimes|nullable|string", input.Matching(isDay)),
+	)
 	if err != nil {
 		return web.Fail(err)
 	}
-	data, _, err := read(r, input.F("ai", "sometimes|boolean"), input.F("downloads", "sometimes|boolean"))
+	document, err := offered(r, data.String("widget"))
 	if err != nil {
 		return web.Fail(err)
 	}
-	var ai *bool
+	terms := outside.LinkTerms{}
 	if data.Has("ai") {
-		ai = new(data.Bool("ai"))
+		terms.AI = new(data.Bool("ai"))
 	}
-	downloads, err := downloadable(r, data)
+	if data.Has("password") {
+		terms.Password = new(data.String("password"))
+	}
+	if data.Has("lastDay") {
+		today, err := outside.Day(r)
+		if err != nil {
+			return web.Fail(err)
+		}
+		day := data.String("lastDay")
+		if day != "" && day < today {
+			return web.Fail(api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "The last day has already passed.",
+				map[string][]string{"lastDay": {"after_or_equal"}}))
+		}
+		terms.LastDay = &day
+	}
+	if terms.Downloads, err = downloadable(r, data); err != nil {
+		return web.Fail(err)
+	}
+	link, created, err := outside.Publicize(r, document, terms)
 	if err != nil {
 		return web.Fail(err)
 	}
-	link, created, err := outside.Publicize(r, document.Dashboard, ai, downloads)
+	shown, err := shownLink(r, link)
 	if err != nil {
 		return web.Fail(err)
 	}
 	if created {
-		return api.Created(shownLink(r, link))
+		return api.Created(shown)
 	}
 
-	return api.OK(shownLink(r, link))
+	return api.OK(shown)
 }
 
+// fits tells whether a password may be hashed: hash.Make refuses a longer one.
+func fits(password string) bool { return len(password) <= hash.MaxBytes }
+
+func isDay(text string) bool {
+	_, err := time.Parse(time.DateOnly, text)
+
+	return err == nil
+}
+
+// DestroyLink ends the link to the dashboard, or the one to the card in the query.
 func DestroyLink(r *web.Request) *web.Response {
 	board, _, err := editable(r)
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := outside.Withdraw(r, board); err != nil {
+	if err := outside.Withdraw(r, board, r.URL.Query().Get("widget")); err != nil {
 		return web.Fail(err)
 	}
 
 	return web.NoContent()
 }
 
-// offered is what is published of a dashboard, when the member may show it outside.
-func offered(r *web.Request) (*boards.Document, error) {
+// offered is what is published of a dashboard, or of the card of it that has the ULID, when
+// the member may show it outside.
+func offered(r *web.Request, card string) (*boards.Document, error) {
 	board, may, err := editable(r)
 	if err != nil {
 		return nil, err
 	}
 
-	return outside.Offer(r, may, board)
+	return outside.Offer(r, may, board, card)
 }
 
 // downloadable is what was asked about downloads, or nil. Whoever may not download does not
@@ -137,11 +227,8 @@ var parameter = regexp.MustCompile(`\A[A-Za-z_][A-Za-z0-9_]*\z`)
 // StoreToken is what the server of a customer calls before it shows a dashboard to
 // somebody.
 func StoreToken(r *web.Request) *web.Response {
-	document, err := offered(r)
-	if err != nil {
-		return web.Fail(err)
-	}
 	data, _, err := read(r,
+		input.F("widget", "sometimes|nullable|string|size:26"),
 		input.F("ttl", "sometimes|integer|min:60"),
 		input.F("subject", "sometimes|nullable|string|max:255"),
 		input.F("params", "sometimes|array|max:20"),
@@ -151,6 +238,10 @@ func StoreToken(r *web.Request) *web.Response {
 		input.F("ai", "sometimes|boolean"),
 		input.F("downloads", "sometimes|boolean"),
 	)
+	if err != nil {
+		return web.Fail(err)
+	}
+	document, err := offered(r, data.String("widget"))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -213,6 +304,7 @@ func IndexTokens(r *web.Request) *web.Response {
 	type token struct {
 		JTI        string         `json:"jti"`
 		Dashboard  named          `json:"dashboard"`
+		Widget     *string        `json:"widget"`  // the only card that it opens
 		Version    *int64         `json:"version"` // nil follows what is published
 		Subject    *string        `json:"subject"`
 		Params     jsontext.Value `json:"params"`
@@ -226,7 +318,7 @@ func IndexTokens(r *web.Request) *web.Response {
 	shown := []token{}
 	for _, row := range page.Items() {
 		one := token{
-			JTI: row.JTI, Dashboard: named{row.Dashboard.ULID, row.Dashboard.Name}, Subject: row.Subject,
+			JTI: row.JTI, Dashboard: named{row.Dashboard.ULID, row.Dashboard.Name}, Widget: row.WidgetULID, Subject: row.Subject,
 			Params: jsontext.Value(row.Params), Allow: jsontext.Value(row.Allow), AI: row.AIEnabled, Downloads: row.DownloadsEnabled,
 			ExpiresAt: api.Time(&row.ExpiresAt), LastUsedAt: api.Time(row.LastUsedAt), CreatedAt: api.Time(&row.CreatedAt),
 		}
@@ -295,7 +387,7 @@ type coverage struct {
 }
 
 func ShowIntegration(r *web.Request) *web.Response {
-	document, err := offered(r)
+	document, err := offered(r, "")
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -338,7 +430,7 @@ func inspect(document *boards.Document) (*integration, error) {
 func StorePreview(r *web.Request) *web.Response {
 	const lasts = 5 * time.Minute
 
-	document, err := offered(r)
+	document, err := offered(r, "")
 	if err != nil {
 		return web.Fail(err)
 	}

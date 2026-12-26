@@ -21,6 +21,7 @@ type EmbedToken struct {
 	Allow              string     `json:"-" db:"allow_json"`
 	AIEnabled          bool       `json:"-" db:"ai_enabled"`
 	DownloadsEnabled   bool       `json:"-"`
+	WidgetULID         *string    `json:"-" db:"widget_ulid"` // the only card that it opens, or nil for all
 	IssuedBy           *int64     `json:"-"`
 	ExpiresAt          time.Time  `json:"-"`
 	RevokedAt          *time.Time `json:"-"`
@@ -33,7 +34,8 @@ type EmbedToken struct {
 
 func (t *EmbedToken) SetOrganization(id int64) { t.OrganizationID = id }
 
-// PublicLink opens the published version of a dashboard to whoever has its address.
+// PublicLink opens the published version of a dashboard, or one card of it, to whoever has its
+// address.
 type PublicLink struct {
 	model.Model
 
@@ -44,11 +46,18 @@ type PublicLink struct {
 	Enabled        bool   `json:"-"`
 	AIEnabled      bool   `json:"-" db:"ai_enabled"`
 	// DownloadsEnabled lets the page make files of what it shows.
-	DownloadsEnabled bool       `json:"-"`
-	CreatedBy        *int64     `json:"-"`
-	RevokedAt        *time.Time `json:"-"`
-	CreatedAt        time.Time  `json:"-"`
-	UpdatedAt        time.Time  `json:"-"`
+	DownloadsEnabled bool    `json:"-"`
+	WidgetULID       *string `json:"-" db:"widget_ulid"` // the only card that it opens, or nil for all
+	Password         *string `json:"-"`                  // hashed
+	// LastDay is the last one in which it works, in the time zone of the organization.
+	LastDay *string `json:"-"`
+	// Visits are of people outside the organization, once for a while each.
+	Visits        int64      `json:"-"`
+	LastVisitedAt *time.Time `json:"-"`
+	CreatedBy     *int64     `json:"-"`
+	RevokedAt     *time.Time `json:"-"`
+	CreatedAt     time.Time  `json:"-"`
+	UpdatedAt     time.Time  `json:"-"`
 }
 
 func (l *PublicLink) SetOrganization(id int64) { l.OrganizationID = id }

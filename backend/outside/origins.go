@@ -59,6 +59,30 @@ func Known(ctx context.Context, origin string) (bool, error) {
 		WhereRaw(names+" OR "+names, `%"`+origin+`"%`, `%"*"%`).Exists(ctx)
 }
 
+// Hosts are the sites whose pages may show the ones for visitors: the ones of the installation,
+// and the one that says that it does when some dashboard may be read there. The browser checks
+// where the page really is, so lying about it opens nothing.
+func Hosts(ctx context.Context, origin string) ([]string, error) {
+	var hosts []string
+	for _, allowed := range services.From(ctx).Settings.Embed.Origins {
+		if allowed == "*" {
+			return []string{"*"}, nil
+		}
+		if allowed = Origin(allowed); address.MatchString(allowed) {
+			hosts = append(hosts, allowed)
+		}
+	}
+	if origin = Origin(origin); !address.MatchString(origin) || slices.Contains(hosts, origin) {
+		return hosts, nil
+	}
+	known, err := Known(ctx, origin)
+	if known {
+		hosts = append(hosts, origin)
+	}
+
+	return hosts, err
+}
+
 // address has nothing that means something else in a pattern.
 var address = regexp.MustCompile(`\Ahttps?://[a-z0-9.-]+(:\d+)?\z`)
 

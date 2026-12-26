@@ -2,6 +2,7 @@ package boards
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 
 	"app/engine/dashboard"
@@ -37,6 +38,38 @@ func (d *Document) Published() Published {
 
 	return published
 }
+
+// Only leaves one card in a version, as if it had been published by itself: for who was given
+// the card and not the dashboard. What is left of the filters is what the card uses. It
+// returns false when the card is not there.
+func (d *Document) Only(ulid string) (bool, error) {
+	frozen := d.version.Widgets[ulid]
+	if frozen == nil || !d.Layout.Only(ulid) {
+		return false, nil
+	}
+	d.version.Widgets = map[string]*frozenWidget{ulid: frozen}
+	d.version.Dashboard = frozenBoard{Name: frozen.Name}
+	reached, err := d.Reached()
+	if err != nil {
+		return false, err
+	}
+	d.Filters = slices.DeleteFunc(slices.Clone(d.Filters), func(f dashboard.Filter) bool { return !d.Holds(f.Key, reached) })
+	gone := func(key string) bool {
+		return !slices.ContainsFunc(d.Filters, func(f dashboard.Filter) bool { return f.Key == key })
+	}
+	for _, filter := range d.Filters {
+		if from := filter.Source; from != nil {
+			maps.DeleteFunc(from.By, func(key, _ string) bool { return gone(key) })
+		}
+	}
+	maps.DeleteFunc(d.Layout.Items[0].Bindings, func(key string, _ dashboard.Binding) bool { return gone(key) })
+	d.single = ulid
+
+	return true, nil
+}
+
+// Single is the ULID of the only card that Only left, and empty for a whole dashboard.
+func (d *Document) Single() string { return d.single }
 
 // Has tells whether a widget is on the dashboard.
 func (d *Document) Has(ulid string) bool { return slices.Contains(d.Layout.Widgets(), ulid) }

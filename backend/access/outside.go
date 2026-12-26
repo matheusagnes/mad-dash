@@ -61,20 +61,35 @@ func enterWithToken(r *web.Request, next web.Next) (context.Context, *web.Respon
 	return visit, next(r.WithContext(visit))
 }
 
-// PublicLink lets in who has the address of a link. The page is ours, so no other site
-// reads the answers.
+// LinkKey is the header with what outside.Unlock gave for the password of a link.
+const LinkKey = "X-Link-Key"
+
+// PublicLink lets in who has the address of a link, and its password when it has one. The page
+// is ours, so no other site reads the answers.
 type PublicLink struct{}
 
 func (PublicLink) Handle(r *web.Request, next web.Next) *web.Response {
 	if services.From(r).Settings.Demo {
 		return closed()
 	}
-	visit, err := outside.EnterWithLink(r.Context(), r.PathValue("token"))
+	visit, err := outside.EnterWithLink(r.Context(), r.PathValue("token"), r.Header.Get(LinkKey))
 	if err != nil {
 		return web.Fail(err)
 	}
 
 	return next(r.WithContext(visit))
+}
+
+// ThrottleUnlocks slows down whoever tries passwords in many links. Each link has its own count
+// too: see outside.Unlock.
+type ThrottleUnlocks struct{}
+
+func (ThrottleUnlocks) Handle(r *web.Request, next web.Next) *web.Response {
+	if services.From(r).Settings.Demo {
+		return closed()
+	}
+
+	return middleware.ThrottlePerMinute(30).WithBucket("md-unlock").WithKey(r.IPNetwork()).Handle(r, next)
 }
 
 func closed() *web.Response {
