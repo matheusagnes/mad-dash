@@ -192,6 +192,7 @@ func (s Style) About(columns []string) Style {
 	s.Conditions = slices.DeleteFunc(slices.Clone(s.Conditions), func(c Condition) bool { return isOther(c.Col) || isOther(c.ValueCol) })
 	s.Goals = slices.DeleteFunc(slices.Clone(s.Goals), func(g GoalLine) bool { return isOther(g.Col) || isOther(g.Of) })
 	s.Totals = slices.DeleteFunc(slices.Clone(s.Totals), isOther)
+	s.Grid = s.Grid.Of(columns)
 	if isOther(s.GroupBy) {
 		s.GroupBy = ""
 	}

@@ -1,22 +1,30 @@
 import {
   type ClipboardEvent,
+  type CSSProperties,
   Fragment,
   type MouseEvent,
   type ReactNode,
+  useCallback,
   useRef,
   useState,
 } from 'react';
+import { useTranslation } from 'react-i18next';
+import { ColumnList } from '../table/ColumnList';
 import { ColumnMenu } from '../table/ColumnMenu';
 import { asHtml, asText, selectedCells } from '../table/copy';
 import { type ColumnType, isPart, type TableReader } from '../table/reading';
+import { RecordSheet } from '../table/RecordSheet';
 import { SortableHeader } from '../table/SortableHeader';
 import { TablePager } from '../table/TablePager';
+import { useFrozen } from '../table/use-frozen';
+import { moved, shownAs, useTableView, visible, widened } from '../table/view';
+import { WidthHandle } from '../table/WidthHandle';
 import { BlockHead } from './BlockHead';
 import { dataActionLabel, tableRegionLabel } from './accessibility';
 import type { BadgeItem, TableBlock, TableColumn } from './types';
 import { Icon } from './Icon';
 import { Badge } from './Badge';
-import { formatNumber, safeLinkHref } from './format';
+import { formatNumber, safeLinkHref, safePicture } from './format';
 import { Looked } from './Look';
 import { lookProps } from './look-props';
 import { type Row, tableModel, totalOf, written } from './table-model';
@@ -33,6 +41,7 @@ function Cell({ c, v }: { c: TableColumn; v: Row[string] }) {
   if (c.type === 'badge') return <Badge b={v as BadgeItem} />;
 
   const kind = c.format?.kind;
+  if (kind === 'image') return <Picture key={String(v)} address={v} />;
   if (kind === 'url' || kind === 'email') {
     const href = safeLinkHref(v, kind);
     // An unsafe or malformed value degrades to plain text — never a link.
@@ -53,6 +62,28 @@ function Cell({ c, v }: { c: TableColumn; v: Row[string] }) {
   return <>{written(v, c)}</>;
 }
 
+/**
+ * The policy of the page only lets the browser read pictures of the sites that the installation
+ * allows. Of the others, and of what is no picture, the cell has a link.
+ */
+function Picture({ address }: { address: Row[string] }) {
+  const [isLost, setIsLost] = useState(false);
+  const source = safePicture(address);
+  if (source === null || isLost)
+    return <Cell c={{ key: '', label: '', format: { kind: 'url' } }} v={address} />;
+  return (
+    <img
+      className="tbl-picture"
+      src={source}
+      alt=""
+      loading="lazy"
+      decoding="async"
+      referrerPolicy="no-referrer"
+      onError={() => setIsLost(true)}
+    />
+  );
+}
+
 function cellCls(c: TableColumn): string {
   return [c.align === 'right' ? 'r' : '', c.mono ? 'mono' : '', c.strong ? 'strong' : '']
     .join(' ')
@@ -68,6 +99,7 @@ function TotalRow({
   sums,
   known,
   cls,
+  place,
 }: {
   label: string;
   cols: TableColumn[];
@@ -77,19 +109,30 @@ function TotalRow({
   sums?: Record<string, number>;
   known?: Record<string, number>;
   cls: string;
+  /** The class and the place of each column, from the one with the numbers of the rows. */
+  place: Place;
 }) {
   return (
     <tr className={cls}>
+      {place.first === 1 && <td {...place.of(-1, 'tbl-n')} />}
       {cols.map((c, ci) => {
-        const value = ci > 0 && totals.includes(c.key) ? totalOf(c, rows, sums, known) : undefined;
+        const value = totals.includes(c.key) ? totalOf(c, rows, sums, known) : undefined;
+        const text = value === undefined ? '' : formatNumber(value, c.format);
         return (
-          <td key={ci} className={cellCls(c)} data-value={value}>
-            {ci === 0 ? label : value === undefined ? '' : formatNumber(value, c.format)}
+          <td key={ci} {...place.of(ci, cellCls(c))} data-value={ci === 0 ? undefined : value} data-name={place.isList && ci > 0 && text ? c.label : undefined}>
+            {ci === 0 ? `${label}${text && `: ${text}`}` : text}
           </td>
         );
       })}
     </tr>
   );
+}
+
+interface Place {
+  /** 1 when the first column has the numbers of the rows. */
+  first: 0 | 1;
+  isList: boolean;
+  of: (column: number, cls: string, style?: CSSProperties) => { className: string; style?: CSSProperties };
 }
 
 export function DataTable({
@@ -111,12 +154,50 @@ export function DataTable({
 }) {
   const meta = reader?.meta;
   const partial = isPart(meta);
-  const { cols, totals, groups, showGrand } = tableModel(block, partial);
+  const { t } = useTranslation('table');
+  const model = tableModel(block, partial);
+  const { totals, groups, showGrand } = model;
+  const [view, setView] = useTableView(reader?.widget);
+  // What a click opened has columns of its own, which nobody arranged.
+  const isOwn = reader?.widget !== undefined && !reader.reading.path;
+  const cols = isOwn ? visible(model.cols, view) : model.cols;
   const grouped = groups !== null;
+  const { freeze = 1, stripes, numbers, wrap, widths } = block.grid ?? {};
+  const isList = (isOwn ? view.list : undefined) ?? block.grid?.list ?? false;
+  const widthOf = (key: string) => (isOwn ? view.widths?.[key] : undefined) ?? widths?.[key];
 
   const region = useRef<HTMLDivElement>(null);
   const tableRef = useRef<HTMLTableElement>(null);
   const menuButton = useRef<HTMLButtonElement | null>(null);
+  const listButton = useRef<HTMLButtonElement>(null);
+  const [listing, setListing] = useState(false);
+  const [record, setRecord] = useState<number | null>(null);
+  const closeRecord = useCallback(() => setRecord(null), []);
+  const lefts = useFrozen(
+    region,
+    tableRef,
+    isList ? 0 : freeze + (numbers ? 1 : 0),
+    cols.map((c) => `${c.key}:${widthOf(c.key) ?? ''}`).join(),
+  );
+  const place: Place = {
+    first: numbers ? 1 : 0,
+    isList,
+    of: (column, cls, style) => {
+      const left = lefts[column + (numbers ? 1 : 0)];
+      const width = column < 0 || isList ? undefined : widthOf(cols[column].key);
+      return {
+        className: [cls, left === undefined ? '' : 'tbl-frozen', width ? 'tbl-cut' : '']
+          .filter(Boolean)
+          .join(' '),
+        style: {
+          ...style,
+          ...(left === undefined ? {} : { left }),
+          ...(width ? { width, minWidth: width, maxWidth: width } : {}),
+        },
+      };
+    },
+  };
+  const before = meta ? (meta.page - 1) * meta.size : 0;
   const [menuOf, setMenuOf] = useState<string | null>(null);
   const typeOf = (key: string): ColumnType =>
     meta?.columns.find((column) => column.key === key)?.type ?? '';
@@ -142,8 +223,9 @@ export function DataTable({
   const bodyRow = (row: Row, key: string | number, index: number) => (
     <tr
       key={key}
-      className={onRowClick ? 'tbl-click' : undefined}
+      className={[onRowClick ? 'tbl-click' : '', stripes && index % 2 ? 'tbl-odd' : ''].join(' ').trim() || undefined}
     >
+      {numbers && <td {...place.of(-1, 'tbl-n')}>{formatNumber(before + index + 1)}</td>}
       {cols.map((c, ci) => {
         const v = row[c.key];
         const isLink = c.format?.kind === 'url' || c.format?.kind === 'email';
@@ -162,9 +244,9 @@ export function DataTable({
         return (
           <td
             key={ci}
-            className={cellCls(c) + cls}
-            style={style}
+            {...place.of(ci, cellCls(c) + cls, style)}
             data-value={typeof v === 'number' ? v : undefined}
+            data-name={place.isList && ci > 0 ? c.label : undefined}
             onClick={onRowClick ? () => onRowClick(index, c.key) : undefined}
             data-label={c.format?.kind === 'date' ? String(v ?? '') : undefined}
           >
@@ -178,6 +260,16 @@ export function DataTable({
                 </>
               )}
             </Looked>
+            {ci === 0 && reader && (
+              <button
+                type="button"
+                className="tbl-open"
+                aria-label={t('openRecord', { at: formatNumber(before + index + 1) })}
+                onClick={(event) => { event.stopPropagation(); setRecord(index); }}
+              >
+                <Icon name="search" size={12} />
+              </button>
+            )}
           </td>
         );
       })}
@@ -195,13 +287,28 @@ export function DataTable({
         aria-label={tableRegionLabel('table', block.title)}
         onCopy={copy}
       >
-        <table ref={tableRef} className="tbl">
+        <table ref={tableRef} className={['tbl', wrap && 'tbl-wrap', isList && 'tbl-list'].filter(Boolean).join(' ')}>
           <thead>
             <tr>
-              {cols.map((c, i) =>
-                reader && typeOf(c.key) !== '' ? (
+              {numbers && (
+                <th {...place.of(-1, 'tbl-n')}>
+                  <span aria-hidden="true">#</span>
+                </th>
+              )}
+              {cols.map((c, i) => {
+                const { className, style } = place.of(i, c.align === 'right' ? 'r' : '');
+                const handle = isOwn && (
+                  <WidthHandle
+                    label={c.label || c.key}
+                    width={widthOf(c.key)}
+                    onWidth={(width) => setView(widened(view, c.key, width))}
+                  />
+                );
+                return reader && typeOf(c.key) !== '' ? (
                   <SortableHeader
                     key={i}
+                    className={className}
+                    style={style}
                     column={c}
                     reading={reader.reading}
                     onRead={reader.onRead}
@@ -210,14 +317,17 @@ export function DataTable({
                       menuButton.current = button;
                       setMenuOf(menuOf === c.key ? null : c.key);
                     }}
-                  />
+                  >
+                    {handle}
+                  </SortableHeader>
                 ) : (
-                  <th key={i} className={c.align === 'right' ? 'r' : ''}>
+                  <th key={i} className={className} style={style} data-label={c.label}>
                     {c.label}
                     {headerOf?.(c)}
+                    {handle}
                   </th>
-                ),
-              )}
+                );
+              })}
             </tr>
           </thead>
           <tbody>
@@ -225,7 +335,7 @@ export function DataTable({
             {groups?.map((g, gi) => (
                 <Fragment key={gi}>
                   <tr className="tbl-group">
-                    <td colSpan={cols.length}>
+                    <td colSpan={cols.length + place.first}>
                       {g.name} <span className="tbl-group-n">({g.rows.length})</span>
                     </td>
                   </tr>
@@ -238,6 +348,7 @@ export function DataTable({
                       rows={g.rows}
                       known={block.subtotalRows?.find((row) => row.group === g.label)?.values}
                       cls="tbl-subtotal"
+                      place={place}
                     />
                   )}
                 </Fragment>
@@ -251,6 +362,7 @@ export function DataTable({
                 sums={partial ? block.sums : undefined}
                 known={block.totalRow}
                 cls="tbl-grand"
+                place={place}
               />
             )}
           </tbody>
@@ -262,12 +374,76 @@ export function DataTable({
           column={menuColumn}
           type={menuType}
           reader={reader}
+          onMove={{
+            before:
+              isOwn && cols[0] !== menuColumn
+                ? () => setView(moved(model.cols, view, menuColumn.key, -1))
+                : undefined,
+            after:
+              isOwn && cols.at(-1) !== menuColumn
+                ? () => setView(moved(model.cols, view, menuColumn.key, 1))
+                : undefined,
+            hide:
+              isOwn && cols.length > 1
+                ? () => setView(shownAs(view, menuColumn.key, false))
+                : undefined,
+          }}
           trigger={menuButton}
           onClose={() => setMenuOf(null)}
         />
       )}
       {reader && meta && (
-        <TablePager meta={meta} shown={block.rows.length} reader={reader} onCopy={copyAll} />
+        <TablePager meta={meta} shown={block.rows.length} reader={reader} onCopy={copyAll}>
+          {isOwn && (
+            <button
+              type="button"
+              className="tbl-foot-btn"
+              aria-label={t('asList')}
+              title={t('asList')}
+              aria-pressed={isList}
+              onClick={() => setView({ ...view, list: !isList })}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 5h16v5H4zM4 14h16v5H4z" />
+              </svg>
+            </button>
+          )}
+          {isOwn && model.cols.length > 1 && (
+            <button
+              ref={listButton}
+              type="button"
+              className="tbl-foot-btn"
+              aria-label={t('columns')}
+              title={t('columns')}
+              aria-haspopup="dialog"
+              aria-expanded={listing}
+              onClick={() => setListing(!listing)}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 5h16v14H4zM9.5 5v14M14.5 5v14" />
+              </svg>
+            </button>
+          )}
+        </TablePager>
+      )}
+      {listing && (
+        <ColumnList
+          columns={model.cols}
+          view={view}
+          onView={setView}
+          trigger={listButton}
+          onClose={() => setListing(false)}
+        />
+      )}
+      {record !== null && (
+        <RecordSheet
+          columns={block.columns}
+          rows={block.rows}
+          at={record}
+          reader={reader}
+          draw={(column, row) => <Cell c={column} v={row[column.key]} />}
+          onClose={closeRecord}
+        />
       )}
       {block.note && (
         <div className="block-note">

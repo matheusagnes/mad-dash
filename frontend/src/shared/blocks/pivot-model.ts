@@ -46,6 +46,8 @@ export interface PivotModelCell {
   /** How the text of a header is written. */
   format?: BlockFormat | null;
   look?: Look | null;
+  /** Whether the rows inside of this header are on the screen. Undefined when it has none. */
+  isOpen?: boolean;
 }
 
 export interface PivotModelRow {
@@ -92,7 +94,13 @@ function samePrefix(a: string[], b: string[], len: number): boolean {
   return true;
 }
 
-export function buildPivotModel(block: PivotBlock): PivotModel {
+/** Names a group of rows, to tell the closed ones. */
+export const groupKey = (path: string[]): string => JSON.stringify(path);
+
+export function buildPivotModel(
+  block: PivotBlock,
+  closed: ReadonlySet<string> = new Set(),
+): PivotModel {
   const R = block.rowFields.length;
   const C = block.colFields.length;
   const measures = block.measures;
@@ -162,7 +170,7 @@ export function buildPivotModel(block: PivotBlock): PivotModel {
 
   /* ── body rows ───────────────────────────────────────────── */
   const subtotalByPath = new Map<string, NonNullable<PivotBlock['rowSubtotals']>[number]>();
-  for (const st of block.rowSubtotals ?? []) subtotalByPath.set(JSON.stringify(st.path), st);
+  for (const st of block.rowSubtotals ?? []) subtotalByPath.set(groupKey(st.path), st);
 
   const bodyRows: PivotModelRow[] = [];
   // The currently "open" (spanning) row-header cell per depth; grows rowSpan
@@ -190,36 +198,65 @@ export function buildPivotModel(block: PivotBlock): PivotModel {
   for (let i = 0; i < nRows; i++) {
     const path = block.rowHeaders[i];
     const cells: PivotModelCell[] = [];
+    let shut = 1;
+    while (shut < R && !closed.has(groupKey(path.slice(0, shut)))) shut++;
+    const isShut = shut < R;
+    // The first row of a closed group is there for all of them.
+    const isFirst = i === 0 || !samePrefix(path, block.rowHeaders[i - 1], shut);
 
     // Row-header cells: start a new cell where the prefix changes, otherwise
     // grow the open cell's span to cover this physical row.
-    for (let d = 0; d < R; d++) {
+    for (let d = 0; d < (isShut ? shut - 1 : R) && (!isShut || isFirst); d++) {
       const openCell = open[d];
       if (i > 0 && openCell && samePrefix(path, block.rowHeaders[i - 1], d + 1)) {
         openCell.rowSpan += 1;
       } else {
-        const rh = cell({ kind: 'rowhead', text: path[d], format: block.rowFormats?.[d], depth: d, rowPath: path.slice(0, d + 1) });
+        const rh = cell({ kind: 'rowhead', text: path[d], format: block.rowFormats?.[d], depth: d, rowPath: path.slice(0, d + 1), isOpen: d < R - 1 ? true : undefined });
         cells.push(rh);
         open[d] = rh;
       }
     }
 
-    cells.push(...valueCells(block.cells[i], path, 'value', block.looks?.[i]));
-
-    if (hasRowTotals) {
-      for (let m = 0; m < M; m++) {
-        cells.push(cell({ kind: 'total-value', value: block.rowTotals![i][m] ?? null, rowPath: path, measure: measures[m].key }));
+    if (isShut && isFirst) {
+      const group = path.slice(0, shut);
+      const total = subtotalByPath.get(groupKey(group));
+      cells.push(
+        cell({
+          kind: 'rowhead',
+          text: group[shut - 1],
+          format: block.rowFormats?.[shut - 1],
+          colSpan: R - (shut - 1),
+          depth: shut - 1,
+          rowPath: group,
+          isOpen: false,
+        }),
+        // Without a subtotal of the server nobody knows them.
+        ...valueCells(total?.cells ?? [], group, 'subtotal-value'),
+      );
+      if (hasRowTotals) {
+        for (let m = 0; m < M; m++) {
+          cells.push(cell({ kind: 'subtotal-value', value: total?.total?.[m] ?? null, rowPath: group, measure: measures[m].key }));
+        }
       }
-    }
+      bodyRows.push({ kind: 'subtotal', cells });
+    } else if (!isShut) {
+      cells.push(...valueCells(block.cells[i], path, 'value', block.looks?.[i]));
 
-    bodyRows.push({ kind: 'data', cells });
+      if (hasRowTotals) {
+        for (let m = 0; m < M; m++) {
+          cells.push(cell({ kind: 'total-value', value: block.rowTotals![i][m] ?? null, rowPath: path, measure: measures[m].key }));
+        }
+      }
+
+      bodyRows.push({ kind: 'data', cells });
+    }
 
     // Group boundaries after this row → emit server-provided subtotals,
     // deepest first (the inner group closes before the outer one).
     const next = i + 1 < nRows ? block.rowHeaders[i + 1] : null;
-    for (let len = R - 1; len >= 1; len--) {
+    for (let len = (isShut ? shut : R) - 1; len >= 1; len--) {
       if (next && samePrefix(path, next, len)) continue;
-      const st = subtotalByPath.get(JSON.stringify(path.slice(0, len)));
+      const st = subtotalByPath.get(groupKey(path.slice(0, len)));
       if (!st) continue;
 
       // Ancestor header cells (depths above the subtotal's own field) keep

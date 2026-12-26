@@ -19,6 +19,8 @@ const DATE_STYLES: DateStyle[] = [
   'year',
 ];
 type Kind = FormatDescriptor['kind'];
+/** A text is written as it is, whatever opens or draws it. */
+const TEXTS: Array<Kind | undefined> = ['url', 'email', 'image'];
 
 export function FormatFields({
   label,
@@ -44,7 +46,7 @@ export function FormatFields({
     if (kind === 'none') return onChange(undefined);
     // What is about another kind of value would be refused, or read as something else.
     const { decimals, compact, prefix, suffix, scale } = format ?? {};
-    const same = kind === 'date' ? {} : { decimals, compact, prefix, suffix, scale };
+    const same = kind === 'date' || TEXTS.includes(kind) ? {} : { decimals, compact, prefix, suffix, scale };
     onChange(
       JSON.parse(
         JSON.stringify({
@@ -77,7 +79,10 @@ export function FormatFields({
           options={DATE_STYLES.map((value) => ({ value, label: t(`format.dates.${value}`) }))}
         />
       )}
-      {format && format.kind !== 'date' && (
+      {format?.kind === 'image' && (
+        <p className="text-xs text-muted-foreground">{t('format.imageHint')}</p>
+      )}
+      {format && format.kind !== 'date' && !TEXTS.includes(format.kind) && (
         <>
           <div className="grid grid-cols-2 gap-2">
             {format.kind === 'currency' && (
@@ -135,7 +140,7 @@ export function FormatFields({
           )}
         </>
       )}
-      {format?.kind !== 'date' && format?.kind !== 'duration' && (
+      {format?.kind !== 'date' && format?.kind !== 'duration' && kinds[0] !== 'url' && (
         <SwitchField
           label={t('prefs.compact')}
           hint={t('prefs.compactHint')}
@@ -147,19 +152,27 @@ export function FormatFields({
   );
 }
 
+function kindsOf({ isDate, isNumber }: ShownColumn): Kind[] {
+  if (isDate) return ['date'];
+  return isNumber ? ['number', 'currency', 'percent', 'duration'] : ['url', 'email', 'image'];
+}
+
 /** One format for each column, for the charts and tables that show more than one. */
 export function ColumnFormats({
   columns,
   /** One column alone has the format of the widget. */
   least = 2,
+  withTexts = false,
 }: {
   columns: ShownColumn[];
   least?: number;
+  /** A cell with a text may be a link or a picture. */
+  withTexts?: boolean;
 }) {
   const { t } = useTranslation('builder');
   const patchStyle = useBuilderStore((s) => s.patchStyle);
   const formats = useBuilderStore((s) => s.draft.display.style.formats) ?? {};
-  const chosen = columns.filter((column) => column.isNumber || column.isDate);
+  const chosen = columns.filter((column) => withTexts || column.isNumber || column.isDate);
   if (chosen.length < least) return null;
 
   const set = (name: string, format: FormatDescriptor | undefined) => {
@@ -176,7 +189,7 @@ export function ColumnFormats({
           label={column.label}
           format={formats[column.name]}
           onChange={(format) => set(column.name, format)}
-          kinds={column.isDate ? ['date'] : ['number', 'currency', 'percent', 'duration']}
+          kinds={kindsOf(column)}
         />
       ))}
     </Section>
