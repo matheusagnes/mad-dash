@@ -51,7 +51,7 @@ func shownBrand(ctx context.Context, organization *models.Organization) (*brand,
 
 		return file.ULID
 	}
-	mail, err := appearance.Mail(ctx, organization)
+	mail, err := appearance.Mail(ctx, organization, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -98,7 +98,7 @@ func UpdateBrand(r *web.Request) *web.Response {
 		if data.Has("accent") {
 			b.Accent = data.String("accent")
 			if _, problems := b.Colors().Resolve(); problems != nil {
-				return unreadable(problems)
+				return appearance.Unreadable(problems)
 			}
 		}
 		for field, file := range map[string]**models.BrandFile{"logo": &b.Logo, "logoDark": &b.LogoDark, "icon": &b.Icon, "font": &b.Font} {
@@ -162,6 +162,7 @@ func unreadable(problems []look.Problem) error {
 	return api.Fail(http.StatusUnprocessableEntity, api.ThemeUnreadable, "People could not read what is written with these colors.",
 		map[string]any{"problems": problems})
 }
+func colorOrNone(text string) bool { return text == "" || look.IsColor(text) }
 
 type theme struct {
 	ULID  string     `json:"ulid"`
@@ -299,7 +300,7 @@ func readTheme(r *web.Request, need string, except *int64) (input.Data, string, 
 	}
 	theme := appearance.ThemeIn(data)
 	if _, problems := theme.Resolve(); problems != nil {
-		return data, "", unreadable(problems)
+		return data, "", appearance.Unreadable(problems)
 	}
 	body, err := json.Marshal(theme)
 

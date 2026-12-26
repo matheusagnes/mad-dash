@@ -111,11 +111,28 @@ func accountTables(ctx context.Context) error {
 
 			table.Index("user_id", "created_at")
 		}},
+		// The clients of the organization, each with what is only theirs.
+		table{"customers", func(table *schema.Blueprint) {
+			table.ID()
+			table.ULID("ulid").Unique()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.String("name").Length(120)
+			table.JSON("brand_json").Default("{}")
+			table.JSON("paused_json").Default("[]")
+			table.Timestamp("archived_at").Nullable()
+			table.ForeignID("created_by").Nullable().References("users").NullOnDelete()
+			table.Timestamps()
+
+			table.Unique("organization_id", "name")
+			// For keys that also say the organization, so that no row joins two of them.
+			table.Unique("organization_id", "id")
+		}},
 		table{"organization_user", func(table *schema.Blueprint) {
 			table.ID()
 			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
 			table.ForeignID("user_id").Constrained().CascadeOnDelete()
 			table.String("role").Length(16)
+			table.Boolean("external").Default(false)
 			table.Timestamp("invited_at").Nullable()
 			table.Timestamp("joined_at").Nullable()
 			table.String("provision_source").Length(16).Default("local")
@@ -215,6 +232,7 @@ func accountTables(ctx context.Context) error {
 			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
 			table.String("email")
 			table.String("role").Length(16)
+			table.ForeignID("customer_id").Nullable().Constrained().CascadeOnDelete()
 			table.Char("token").Length(64).Unique()
 			table.ForeignID("invited_by").Nullable().References("users").NullOnDelete()
 			table.Timestamp("expires_at")

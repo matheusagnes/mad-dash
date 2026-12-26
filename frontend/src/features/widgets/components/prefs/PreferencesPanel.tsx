@@ -5,6 +5,7 @@
  * (lib/spec-hash.ts tells which is which).
  */
 import { useTranslation } from 'react-i18next';
+import { BRAZIL_STATES } from '@/shared/blocks/brazil-states';
 import type { Block } from '@/shared/blocks/types';
 import { Checkbox } from '@/shared/ui/checkbox';
 import { Input } from '@/shared/ui/input';
@@ -18,7 +19,7 @@ import type { ComboRole, DisplayStyle, ResultColumn } from '../../types';
 import { ReaderNotesFields } from './ReaderNotesFields';
 import { ColorField } from './ColorField';
 import { ConditionsEditor, ScaleRange } from './ConditionsEditor';
-import { NumberField } from './fields';
+import { ChoiceField, NumberField } from './fields';
 import { ColumnFormats, FormatFields } from './FormatFields';
 import { GoalsEditor, GuideFields } from './GuideFields';
 
@@ -577,6 +578,20 @@ export function PreferencesPanel({
         <ConditionsEditor columns={shown} hasCells={type === 'table'} />
       )}
       <GoalsEditor columns={shown} />
+      {type === 'map_br' && (
+        <ChoiceField
+          label={t('region.title')}
+          hint={t(style.region ? 'region.cityHint' : 'region.stateHint')}
+          value={style.region ?? ''}
+          onChange={(region) => store.patchStyle({ region: region || undefined })}
+          options={[
+            { value: '', label: t('region.states') },
+            ...Object.keys(BRAZIL_STATES)
+              .sort()
+              .map((uf) => ({ value: uf, label: t('region.cities', { uf }) })),
+          ]}
+        />
+      )}
       {SCALE_TYPES.includes(type) && (
         <ScaleRange value={style} onChange={(change) => store.patchStyle(change, 'scale')} />
       )}

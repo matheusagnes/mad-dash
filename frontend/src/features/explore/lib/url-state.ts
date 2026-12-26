@@ -15,7 +15,10 @@
  *         | ['l', n]                                      limit
  *         | ['x', column]                                 a field of the question
  *         | ['m', measure]                                a metric of the question
+ *         | ['j', join]                                   another source
  *         | ['n']                                         what follows is about the answer so far
+ *
+ * The source of a saved question has its ulid after the table.
  *
  * After the steps comes the saved widget that the question is from, when there is one, and
  * after the values of a filter the parameter that gives them.
@@ -33,7 +36,7 @@
 import { z } from 'zod';
 import { calculationSchema } from '@/features/widgets/lib/calculations';
 import { BUCKETS, groupingOf, type Bucket } from '@/features/widgets/lib/grouping';
-import { MODEL_FILTER_OPS } from '@/features/widgets/types';
+import { JOIN_TYPES, MATCH_OPS, MODEL_FILTER_OPS } from '@/features/widgets/types';
 import type { ModelFilterOp, WidgetParam } from '@/features/widgets/types';
 import {
   FIELD_TYPES,
@@ -113,6 +116,8 @@ function encodeStep(step: ExploreStep): unknown[] {
       return ['x', step.column];
     case 'measure':
       return ['m', step.measure];
+    case 'join':
+      return ['j', step.join];
     case 'next':
       return ['n'];
   }
@@ -124,7 +129,13 @@ export function encodeQuestion(question: ExploreQuestion): string {
   return encodeToken(
     JSON.stringify([
       FORMAT_VERSION,
-      [source.kind, source.datasetUlid ?? '', source.dataSourceUlid ?? '', source.table ?? ''],
+      [
+        source.kind,
+        source.datasetUlid ?? '',
+        source.dataSourceUlid ?? '',
+        source.table ?? '',
+        ...(source.questionUlid ? [source.questionUlid] : []),
+      ],
       question.viz,
       question.steps.map(encodeStep),
       ...(question.widget ? [question.widget] : []),
@@ -148,6 +159,18 @@ const measureSchema = z.union([
   z.looseObject({ name, label: name, agg: z.enum(METRIC_AGGS), field: name }),
   z.looseObject({ name, label: name, expression: name }),
 ]) as unknown as z.ZodType<NamedMetric>;
+
+const joinSchema = z.looseObject({
+  name,
+  label: z.string().optional(),
+  type: z.enum(JOIN_TYPES),
+  source: z.object({
+    model: name.optional(),
+    widget: name.optional(),
+    table: name.optional(),
+  }),
+  on: z.array(z.object({ left: name, op: z.enum(MATCH_OPS), right: name })).min(1),
+});
 
 const asString = (value: unknown): string => (typeof value === 'string' ? value : '');
 const asNullable = (value: unknown): string | null => {
@@ -215,6 +238,10 @@ function decodeStep(raw: unknown, index: number): ExploreStep | null {
       const measure = measureSchema.safeParse(raw[1]);
       return measure.success ? { id, kind: 'measure', measure: measure.data } : null;
     }
+    case 'j': {
+      const join = joinSchema.safeParse(raw[1]);
+      return join.success ? { id, kind: 'join', join: join.data } : null;
+    }
     case 'n':
       return { id, kind: 'next' };
     default:
@@ -244,7 +271,7 @@ export function decodeQuestion(token: string | null | undefined): ExploreQuestio
   const [, rawSource, rawViz, rawSteps, rawWidget] = parsed;
   if (!Array.isArray(rawSource)) return null;
 
-  const kind = oneOf<ExploreSourceKind>(rawSource[0], ['dataset', 'table']);
+  const kind = oneOf<ExploreSourceKind>(rawSource[0], ['dataset', 'table', 'question']);
   if (kind === null) return null;
 
   const question = emptyQuestion();
@@ -253,6 +280,7 @@ export function decodeQuestion(token: string | null | undefined): ExploreQuestio
     datasetUlid: asNullable(rawSource[1]),
     dataSourceUlid: asNullable(rawSource[2]),
     table: asNullable(rawSource[3]),
+    ...(asString(rawSource[4]) !== '' ? { questionUlid: asString(rawSource[4]) } : {}),
   };
   const widget = asString(rawWidget);
   if (widget !== '') question.widget = widget;

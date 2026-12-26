@@ -1,0 +1,64 @@
+package webhooks
+
+import (
+	"context"
+
+	"go.laravel.com/db"
+
+	"app/models"
+	"app/tenant"
+)
+
+// customerOf is whose something is, or nil when it is of the organization itself. What went to
+// the trash is still of its customer.
+func customerOf(ctx context.Context, subject Subject) (*thing, error) {
+	var collection *int64
+	var err error
+	switch subject.Kind {
+	case "dashboard":
+		collection, err = collectionOf[models.Dashboard](ctx, subject.ULID)
+	case "widget":
+		collection, err = collectionOf[models.Widget](ctx, subject.ULID)
+	case "file":
+		export, err := tenant.Query[models.Export](ctx).WhereEq("ulid", subject.ULID).First(ctx)
+		if err != nil {
+			return nil, ignoreMissing(err)
+		}
+		if export.WidgetULID != nil {
+			return customerOf(ctx, Subject{Kind: "widget", ULID: *export.WidgetULID})
+		}
+		if export.DashboardULID != nil {
+			return customerOf(ctx, Subject{Kind: "dashboard", ULID: *export.DashboardULID})
+		}
+	}
+	if err != nil || collection == nil {
+		return nil, ignoreMissing(err)
+	}
+	found, err := tenant.WithTrash[models.Collection](ctx).WhereEq("id", *collection).First(ctx)
+	if err != nil || found.CustomerID == nil {
+		return nil, ignoreMissing(err)
+	}
+	customer, err := tenant.Query[models.Customer](ctx).WhereEq("id", *found.CustomerID).First(ctx)
+	if err != nil {
+		return nil, ignoreMissing(err)
+	}
+
+	return &thing{customer.ULID, customer.Name}, nil
+}
+
+func collectionOf[M any](ctx context.Context, ulid string) (*int64, error) {
+	found, err := tenant.WithTrash[M](ctx).WhereEq("ulid", ulid).Pluck[*int64](ctx, "collection_id")
+	if err != nil || len(found) == 0 {
+		return nil, err
+	}
+
+	return found[0], nil
+}
+
+func ignoreMissing(err error) error {
+	if db.IsNotFound(err) {
+		return nil
+	}
+
+	return err
+}

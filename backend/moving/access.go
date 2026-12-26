@@ -43,10 +43,10 @@ func (t tableName) String() string {
 	return t.schema + "." + t.name
 }
 
-// read are the tables of the models. Whoever has rules reads no other: they cannot open what is
-// written in SQL.
-func (w *work) read() []tableName {
-	var names []tableName
+// everyTable has the ones of the models and the ones that cards read by themselves. Whoever has
+// rules reads no other: they cannot open what is written in SQL.
+func (w *work) everyTable() []tableName {
+	names := slices.Clone(w.read)
 	for i := range w.datasets {
 		m, err := semantic.Open(&w.datasets[i])
 		if err != nil {
@@ -89,7 +89,7 @@ func (w *work) compareRules(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	for _, table := range w.read() {
+	for _, table := range w.everyTable() {
 		was, is := before[table], now[table]
 		switch {
 		case is == nil && (was != nil || !w.from.RowSecurityEnabled):
@@ -143,7 +143,7 @@ func (w *work) compareCatalog(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	for _, table := range w.read() {
+	for _, table := range w.everyTable() {
 		name, known := strings.ToLower(table.String()), w.columns(table.schema, table.name)
 		if known == nil || tablesNow[name] {
 			continue

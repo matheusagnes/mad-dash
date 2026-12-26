@@ -49,11 +49,12 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `alert.metric_unavailable` | 422 | The widget render exposes no numeric metric under the alert's `metricPath`; `details.available` lists the names it does expose (the columns of a table, and the labels of the series or KPIs of a chart, where the name of the column works too). |
 | `cache.policy_invalid` | 422 | The cache policy payload is unusable: `mode` must be `off`, `ttl` or `scheduled`, a `scheduled` policy needs a complete cadence, and `ttlS` must be a non-negative number of seconds. `details.field` names the offending path. |
 | `dashboard.invalid_draft` | 422 | The dashboard draft has problems that block publishing. All issues are reported at once in `details`, not just the first. |
-| `dataset.invalid_expression` | 422 | A calculated-field expression failed to parse or breaks a grammar rule (unknown function, aggregate outside a metric, over the size caps); `details` carries `line`, `col` and the offending `token`. |
+| `dataset.invalid_expression` | 422 | A calculated-field expression failed to parse or breaks a grammar rule (unknown function, aggregate outside a metric, over the size caps); `details` carries `line`, `col`, the offending `token` and a `reason`, in a word. |
 | `dataset.unknown_field` | 422 | An expression, metric, filter or query references a field or metric the dataset does not define; `details.suggestion` may carry a "did you mean" candidate. |
 | `datasource.invalid` | 422 | The data source configuration is unusable: unsupported engine, blocked network target, SQLite path outside the allowed root, or a broken saved connection. |
 | `invitation.email_mismatch` | 422 | The signed-in account does not own the address the invitation was issued to. Sign in as that address (or accept it while signed out) — invitations are never transferable. |
 | `link.password_wrong` | 422 | This is not the password of the public link. |
+| `customer.not_empty` | 409 | The [customer](customers.md#archive) still has collections or connections, maybe in the trash. Move them or erase them, or archive the customer. |
 | `theme.unreadable` | 422 | People could not read what is written with the colors of a [theme](brand-and-themes.md#themes) or of the brand. `details.problems` has each one: `mode`, `what` (`text` or `accent`), `on` (`card` or `page`), its `ratio` and the one that it `needs`. |
 | `materialization.disabled` | 422 | Dataset materialization is switched off on this instance (`MD_MATERIALIZE_ENABLED=false`). |
 | `materialization.params_required` | 422 | The dataset declares a REQUIRED parameter, so it cannot be materialized: a required parameter is per-request by definition, and a single stored table could only ever hold one of its answers. Give the parameter a default (making it optional) or leave the dataset live. |
@@ -125,6 +126,8 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `internal.error` | 500 | Unexpected server-side failure — nothing actionable in the request itself. Check the server logs. |
 | `internal.unexpected` | 500 | An exception no endpoint anticipated. Unlike `internal.error` (which a service raised deliberately) this one means a bug: the API answers the standard envelope with no detail, and the real exception is in the server log under the request's `X-Request-Id`. Raw driver text is added as `details.driverMessage` only for an owner/admin caller while `MD_EXPOSE_DRIVER_ERRORS` is on. |
 | `materialization.failed` | 500 | The materialization run could not complete — the source query failed, or the managed store could not be written. The dataset falls back to querying the source; `details.reason` carries the stage that failed. |
+| `ai.unavailable` | 502 | The AI provider did not answer, or refused the key; `details.provider` says which. |
+| `ai.no_formula` | 422 | No formula that the language takes came out of what was asked. Nothing was changed. |
 | `ai.catalog_unavailable` | 502 | The AI provider could not be reached (or rejected the key) while listing its models; `details.reason` carries the upstream status. |
 | `repository.unavailable` | 502 | The git repository did not answer as one. `details.reason` is `unreachable`, `refused` (the token), `not_found`, `empty`, `no_branch` or `timeout`. |
 | `datasource.unreachable` | 502 | mad-dash could not reach the data source: connection refused, DNS failure, or SSH tunnel down. |

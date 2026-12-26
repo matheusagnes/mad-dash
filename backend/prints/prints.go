@@ -14,6 +14,7 @@ import (
 	"app/api"
 	"app/appearance"
 	"app/boards"
+	"app/customers"
 	"app/engine/block"
 	"app/engine/chart"
 	"app/engine/dashboard"
@@ -141,7 +142,11 @@ func (b *Board) draw(ctx context.Context, tell func(done, total int) error) (*dr
 	if d.zone, err = tenant.Organization(ctx).Clock(); err != nil {
 		return nil, err
 	}
-	if d.dress, err = dressed(ctx, b.Theme, b.Document.Dashboard.ThemeID); err != nil {
+	customer, err := customers.Of(ctx, b.Document.Dashboard.CollectionID)
+	if err != nil {
+		return nil, err
+	}
+	if d.dress, err = dressed(ctx, customer, b.Theme, b.Document.Dashboard.ThemeID); err != nil {
 		return nil, err
 	}
 	if !b.Embedded {

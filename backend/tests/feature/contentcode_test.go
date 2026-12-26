@@ -360,10 +360,12 @@ func TestTheContentOfARepository(t *testing.T) {
 	contains(t, owner.PostJSON(repository+"/propose", map[string]any{"message": "Nothing"}).AssertStatus(http.StatusUnprocessableEntity).Body, "nothing_to_propose")
 	owner.PostJSON("/api/v1/collections", map[string]any{"name": "West"}).AssertStatus(http.StatusCreated)
 	refused(t, owner.PostJSON(repository+"/propose", map[string]any{"message": "West", "branch": "main"}), http.StatusUnprocessableEntity, "repository.invalid")
+	proposed := owner.PostJSON(repository+"/propose", map[string]any{"message": "Add the west"}).AssertStatus(http.StatusCreated)
+	proposed.Status = http.StatusOK
 	made := data[struct {
 		Branch, Commit string
 		Files          int
-	}](t, owner.PostJSON(repository+"/propose", map[string]any{"message": "Add the west"}).AssertStatus(http.StatusCreated))
+	}](t, proposed)
 	if made.Files != 1 || !strings.HasPrefix(made.Branch, "mad-dash/") {
 		t.Errorf("got %+v", made)
 	}
@@ -402,5 +404,80 @@ func TestARepositoryOfTheInternalNetworkIsNotRead(t *testing.T) {
 	}
 	if len(server.asked) != 0 {
 		t.Error("it was asked all the same")
+	}
+}
+
+// Cards may read other cards, be the goals of each other, and be only for one dashboard. All of
+// it arrives where nothing of it was there before.
+func TestCardsThatLeadToOthersGoTogether(t *testing.T) {
+	r := reused(t, nil)
+	r.owner.PatchJSON(widgets+"/"+r.ofSales, map[string]any{"name": "Zones"}).AssertOK()
+	board := arranged(t, r.client, r.ana, "Sales")
+	home := map[string]any{"dashboardUlid": strings.TrimPrefix(board, dashboards+"/")}
+	r.make(t, "A question of a question", about(r.ofSales), nil)
+	r.make(t, "Bosses", joinedTo(map[string]any{"model": r.regions.ULID}, "called", "boss"), map[string]any{"datasetUlid": r.sales.ULID})
+	r.make(t, "Tables", joinedTo(map[string]any{"table": "regions"}, "name", "boss"), map[string]any{"datasetUlid": r.sales.ULID, "dashboardUlid": home["dashboardUlid"]})
+	against := func(card string) map[string]any {
+		return map[string]any{"query": map[string]any{"dimensions": []string{"region"}, "metrics": []string{"revenue"}},
+			"display": map[string]any{"type": "bar", "style": map[string]any{"goals": []any{map[string]any{"card": card}}}}}
+	}
+	first := r.make(t, "Each", against(r.ofSales), map[string]any{"datasetUlid": r.sales.ULID})
+	second := r.make(t, "Other", against(first), map[string]any{"datasetUlid": r.sales.ULID})
+	r.owner.PatchJSON(widgets+"/"+first, map[string]any{"spec": against(second)}).AssertOK()
+
+	files := asFiles(t, r.client, r.ana)
+	for name, want := range map[string]string{
+		"cards/a-question-of-a-question.yaml": "widget: ", "cards/tables.yaml": "dashboard: sales", "cards/each.yaml": "card: other", "cards/other.yaml": "card: each",
+	} {
+		contains(t, files[name], want)
+	}
+	for name, text := range files {
+		if anyULID.MatchString(strings.ToUpper(text)) {
+			t.Errorf("%s has an id: %s", name, text)
+		}
+	}
+	there := connect(t, r.client, r.bia, nil)
+	(&told{t: t, source: there}).exec(`CREATE TABLE regions (name TEXT, boss TEXT)`)
+	other := r.client.WithToken(r.bia.Token)
+	if plan := planFiles(t, r.client, r.bia, map[string]any{"files": files}); !plan.CanApply {
+		t.Fatalf("got %+v", plan.Entries)
+	}
+	other.PostJSON(contentCode+"import", map[string]any{"files": files}).AssertOK()
+	if copied := asFiles(t, r.client, r.bia); !stdmaps.Equal(copied, files) {
+		t.Errorf("the copy is %v\nand not %v", copied, files)
+	}
+
+	// The file of a card says no more than the studio lets somebody do.
+	for name, body := range map[string]string{
+		"a card of the library":   strings.Replace(files["cards/bosses.yaml"], "kind: model\n", "dashboard: sales\nkind: model\n", 1),
+		"a collection of its own": strings.Replace(files["cards/tables.yaml"], "dashboard: sales\n", "collection: finance\ndashboard: sales\n", 1),
+		"no such dashboard":       strings.Replace(files["cards/tables.yaml"], "dashboard: sales\n", "dashboard: nowhere\n", 1),
+	} {
+		if plan := planFiles(t, r.client, r.bia, map[string]any{"files": map[string]string{"cards/x.yaml": body}}); plan.CanApply {
+			t.Errorf("%s is applied: %+v", name, plan.Entries)
+		}
+	}
+	stranger := map[string]string{"dashboards/another.yaml": "version: 1\ndashboard: another\nname: Another\nlayout:\n  items:\n    - {id: a, widget: tables, x: 0, y: 0, w: 4, h: 4}\n"}
+	if plan := planFiles(t, r.client, r.bia, map[string]any{"files": stranger}); plan.CanApply {
+		t.Error("a dashboard shows the card that is only for another")
+	}
+	circle := map[string]string{"cards/zones.yaml": strings.Replace(files["cards/a-question-of-a-question.yaml"], "card: a-question-of-a-question", "card: zones", 1)}
+	if plan := planFiles(t, r.client, r.bia, map[string]any{"files": circle}); plan.CanApply {
+		t.Error("a card reads its own answer")
+	}
+
+	// What is only for a dashboard goes and comes back with it.
+	delete(files, "dashboards/sales.yaml")
+	delete(files, "cards/tables.yaml")
+	other.PostJSON(contentCode+"import", map[string]any{"files": files, "prune": true}).AssertOK()
+	trashed := other.Get("/api/v1/trash").AssertOK().Body
+	contains(t, trashed, `"Sales"`)
+	gone, err := model.Query[models.Dashboard]().WhereEq("organization_id", r.bia.Organization.ID).WhereEq("slug", "sales").First(r.client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	other.PostJSON("/api/v1/trash/dashboard/"+gone.ULID+"/restore", nil)
+	if back := asFiles(t, r.client, r.bia); back["cards/tables.yaml"] == "" {
+		t.Error("the dashboard came back without its card")
 	}
 }

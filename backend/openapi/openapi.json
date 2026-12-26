@@ -16,8 +16,45 @@
         ],
         "type": "object"
       },
+      "Access": {
+        "properties": {
+          "change": {
+            "type": "string"
+          },
+          "columns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "table": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "change",
+          "columns",
+          "table"
+        ],
+        "type": "object"
+      },
       "AccessGroupSummary": {
         "properties": {
+          "agentTools": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "assistantMonthly": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "description": {
             "type": [
               "string",
@@ -41,6 +78,8 @@
           }
         },
         "required": [
+          "agentTools",
+          "assistantMonthly",
           "description",
           "downloads",
           "members",
@@ -192,12 +231,24 @@
               "null"
             ]
           },
+          "mine": {
+            "type": "boolean"
+          },
           "name": {
             "type": "string"
           },
           "revokedAt": {
             "type": [
               "string",
+              "null"
+            ]
+          },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
               "null"
             ]
           },
@@ -212,8 +263,10 @@
           "expiresAt",
           "id",
           "lastUsedAt",
+          "mine",
           "name",
           "revokedAt",
+          "scopes",
           "tokenPrefix"
         ],
         "type": "object"
@@ -265,6 +318,29 @@
         ],
         "type": "object"
       },
+      "AgentsConfig": {
+        "properties": {
+          "everyone": {
+            "type": "boolean"
+          },
+          "organization": {
+            "$ref": "#/components/schemas/AgentsOrganization"
+          },
+          "transport": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "everyone",
+          "organization",
+          "transport",
+          "url"
+        ],
+        "type": "object"
+      },
       "AgentsOrganization": {
         "properties": {
           "name": {
@@ -293,13 +369,17 @@
           },
           "name": {
             "type": "string"
+          },
+          "scope": {
+            "type": "string"
           }
         },
         "required": [
           "description",
           "destructive",
           "minimumRole",
-          "name"
+          "name",
+          "scope"
         ],
         "type": "object"
       },
@@ -426,6 +506,12 @@
           "id": {
             "type": "string"
           },
+          "rating": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "role": {
             "type": "string"
           },
@@ -446,6 +532,7 @@
           "content",
           "createdAt",
           "id",
+          "rating",
           "role",
           "toolCalls",
           "toolResults"
@@ -595,6 +682,41 @@
         ],
         "type": "object"
       },
+      "Axes": {
+        "properties": {
+          "max": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "min": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "scale": {
+            "type": "string"
+          },
+          "ticks": {
+            "type": "integer"
+          },
+          "x": {
+            "type": "string"
+          },
+          "y": {
+            "type": "string"
+          },
+          "zero": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "Badge": {
         "properties": {
           "note": {
@@ -690,6 +812,24 @@
           "min",
           "rows",
           "sum"
+        ],
+        "type": "object"
+      },
+      "BoardsGroup": {
+        "properties": {
+          "bucket": {
+            "type": "string"
+          },
+          "field": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "label"
         ],
         "type": "object"
       },
@@ -1186,6 +1326,52 @@
         ],
         "type": "object"
       },
+      "Calculation": {
+        "properties": {
+          "ascending": {
+            "type": "boolean"
+          },
+          "back": {
+            "type": "integer"
+          },
+          "date": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "metric": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "periods": {
+            "type": "integer"
+          },
+          "restart": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "within": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "metric",
+          "name"
+        ],
+        "type": "object"
+      },
       "Call": {
         "properties": {
           "arguments": {},
@@ -1193,6 +1379,9 @@
             "type": "string"
           },
           "name": {
+            "type": "string"
+          },
+          "signature": {
             "type": "string"
           }
         },
@@ -1355,10 +1544,72 @@
         ],
         "type": "object"
       },
+      "Check": {
+        "properties": {
+          "columns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "holds": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "columns",
+          "holds",
+          "id",
+          "kind",
+          "limit"
+        ],
+        "type": "object"
+      },
+      "Checked": {
+        "properties": {
+          "found": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "found",
+          "id",
+          "ok"
+        ],
+        "type": "object"
+      },
       "Click": {
         "properties": {
           "autoBind": {
             "type": "boolean"
+          },
+          "columns": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Click"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object"
           },
           "emit": {
             "items": {
@@ -1611,24 +1862,73 @@
       },
       "Comparison": {
         "properties": {
-          "current": {
-            "type": "number"
-          },
-          "from": {
+          "col": {
             "type": "string"
           },
-          "previous": {
-            "type": "number"
-          },
-          "to": {
+          "label": {
             "type": "string"
           }
         },
         "required": [
-          "current",
-          "from",
-          "previous",
-          "to"
+          "col"
+        ],
+        "type": "object"
+      },
+      "Condition": {
+        "properties": {
+          "col": {
+            "type": "string"
+          },
+          "invert": {
+            "type": "boolean"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "max": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "middle": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "min": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "op": {
+            "type": "string"
+          },
+          "scale": {
+            "type": "string"
+          },
+          "to": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "tone": {
+            "type": "string"
+          },
+          "value": {},
+          "valueCol": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "col",
+          "kind"
         ],
         "type": "object"
       },
@@ -1648,6 +1948,626 @@
           "failed",
           "total",
           "unverified"
+        ],
+        "type": "object"
+      },
+      "ConnectorAccountSummary": {
+        "properties": {
+          "canChange": {
+            "type": "boolean"
+          },
+          "canEdit": {
+            "type": "boolean"
+          },
+          "connection": {
+            "$ref": "#/components/schemas/ConnectorWay"
+          },
+          "connector": {
+            "type": "string"
+          },
+          "currency": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dataSource": {
+            "$ref": "#/components/schemas/ConnectorPlace"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "everyHours": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "nextAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "options": {
+            "additionalProperties": {},
+            "type": "object"
+          },
+          "personalChoice": {
+            "type": "boolean"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "tables": {
+            "items": {
+              "$ref": "#/components/schemas/ConnectorTableSummary",
+              "type": "boolean"
+            },
+            "type": "array"
+          },
+          "timezone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ulid": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "canChange",
+          "canEdit",
+          "connection",
+          "connector",
+          "currency",
+          "dataSource",
+          "enabled",
+          "everyHours",
+          "name",
+          "nextAt",
+          "options",
+          "personalChoice",
+          "reference",
+          "tables",
+          "timezone",
+          "ulid"
+        ],
+        "type": "object"
+      },
+      "ConnectorConnectionSummary": {
+        "properties": {
+          "accounts": {
+            "type": "integer"
+          },
+          "connector": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "endsAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "errorReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fields": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "identity": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "ulid": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "accounts",
+          "connector",
+          "createdAt",
+          "endsAt",
+          "error",
+          "errorReason",
+          "fields",
+          "identity",
+          "name",
+          "status",
+          "ulid"
+        ],
+        "type": "object"
+      },
+      "ConnectorField": {
+        "properties": {
+          "address": {
+            "type": "boolean"
+          },
+          "choices": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "default": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "secret": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "address",
+          "choices",
+          "default",
+          "name",
+          "required",
+          "secret"
+        ],
+        "type": "object"
+      },
+      "ConnectorPlace": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "ulid": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "ulid"
+        ],
+        "type": "object"
+      },
+      "ConnectorRunSummary": {
+        "properties": {
+          "at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "errorReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "finishedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "from": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "type": "string"
+          },
+          "parts": {
+            "type": "integer"
+          },
+          "readyAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rows": {
+            "type": "integer"
+          },
+          "startedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "table": {
+            "type": "string"
+          },
+          "ulid": {
+            "type": "string"
+          },
+          "until": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "at",
+          "error",
+          "errorReason",
+          "finishedAt",
+          "from",
+          "kind",
+          "parts",
+          "readyAt",
+          "rows",
+          "startedAt",
+          "status",
+          "table",
+          "ulid",
+          "until"
+        ],
+        "type": "object"
+      },
+      "ConnectorTableSummary": {
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "fresh": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "lastRun": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConnectorRunSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "personal": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "personalColumns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "rows": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "since": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stream": {
+            "type": "string"
+          },
+          "syncedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "enabled",
+          "fresh",
+          "lastRun",
+          "missing",
+          "mode",
+          "name",
+          "personal",
+          "personalColumns",
+          "rows",
+          "since",
+          "stream",
+          "syncedAt"
+        ],
+        "type": "object"
+      },
+      "ConnectorWay": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "ulid": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "status",
+          "ulid"
+        ],
+        "type": "object"
+      },
+      "ConnectorsOffered": {
+        "properties": {
+          "app": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "category": {
+            "type": "string"
+          },
+          "docs": {
+            "type": "string"
+          },
+          "ends": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "explores": {
+            "type": "boolean"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/ConnectorField"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/ConnectorField"
+            },
+            "type": "array"
+          },
+          "ready": {
+            "type": "boolean"
+          },
+          "rhythms": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "app",
+          "category",
+          "docs",
+          "ends",
+          "explores",
+          "fields",
+          "name",
+          "options",
+          "ready",
+          "rhythms",
+          "title"
+        ],
+        "type": "object"
+      },
+      "ContentRepositorySummary": {
+        "properties": {
+          "appliedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "appliedCommit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "branch": {
+            "type": "string"
+          },
+          "folder": {
+            "type": "string"
+          },
+          "hasToken": {
+            "type": "boolean"
+          },
+          "url": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "appliedAt",
+          "appliedCommit",
+          "branch",
+          "folder",
+          "hasToken",
+          "url",
+          "username"
+        ],
+        "type": "object"
+      },
+      "ContentcodePlan": {
+        "properties": {
+          "applied": {
+            "type": "boolean"
+          },
+          "canApply": {
+            "type": "boolean"
+          },
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object"
+          },
+          "entries": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Entry"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array"
+          },
+          "published": {
+            "type": "integer"
+          },
+          "review": {
+            "type": "string"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/Notice"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "applied",
+          "canApply",
+          "counts",
+          "entries",
+          "published",
+          "review",
+          "warnings"
+        ],
+        "type": "object"
+      },
+      "ContentcodeProposed": {
+        "properties": {
+          "branch": {
+            "type": "string"
+          },
+          "commit": {
+            "type": "string"
+          },
+          "files": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "branch",
+          "commit",
+          "files"
+        ],
+        "type": "object"
+      },
+      "ContentcodePulled": {
+        "properties": {
+          "applied": {
+            "type": "boolean"
+          },
+          "canApply": {
+            "type": "boolean"
+          },
+          "commit": {
+            "type": "string"
+          },
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object"
+          },
+          "entries": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Entry"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array"
+          },
+          "published": {
+            "type": "integer"
+          },
+          "review": {
+            "type": "string"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/Notice"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "commit"
         ],
         "type": "object"
       },
@@ -1970,6 +2890,9 @@
           "enabled": {
             "type": "boolean"
           },
+          "goals": {
+            "type": "boolean"
+          },
           "hasPassword": {
             "type": "boolean"
           },
@@ -2047,6 +2970,9 @@
           "enabled": {
             "type": "boolean"
           },
+          "goals": {
+            "type": "boolean"
+          },
           "hasPassword": {
             "type": "boolean"
           },
@@ -2092,6 +3018,7 @@
           "createdAt",
           "downloads",
           "enabled",
+          "goals",
           "hasPassword",
           "lastDay",
           "lastVisitedAt",
@@ -2291,6 +3218,9 @@
               "null"
             ]
           },
+          "goals": {
+            "type": "boolean"
+          },
           "jti": {
             "type": "string"
           },
@@ -2327,6 +3257,7 @@
           "dashboard",
           "downloads",
           "expiresAt",
+          "goals",
           "jti",
           "lastUsedAt",
           "params",
@@ -2955,6 +3886,146 @@
         ],
         "type": "object"
       },
+      "Dimension": {
+        "properties": {
+          "bucket": {
+            "type": "string"
+          },
+          "field": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "step": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "field"
+        ],
+        "type": "object"
+      },
+      "Display": {
+        "properties": {
+          "cacheTtl": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "drill": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Drill"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "points": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WidgetPoints"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "report": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WidgetReport"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "style": {
+            "$ref": "#/components/schemas/Style"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "style"
+        ],
+        "type": "object"
+      },
+      "Drill": {
+        "properties": {
+          "columns": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Drill"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object"
+          },
+          "emit": {
+            "items": {
+              "$ref": "#/components/schemas/Emit"
+            },
+            "type": "array"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "levels": {
+            "items": {
+              "$ref": "#/components/schemas/Dimension"
+            },
+            "type": "array"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DrillTarget"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "enabled",
+          "mode"
+        ],
+        "type": "object"
+      },
+      "DrillTarget": {
+        "properties": {
+          "dashboard": {
+            "type": "string"
+          },
+          "newTab": {
+            "type": "boolean"
+          },
+          "params": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "urlTemplate": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "Edge": {
         "properties": {
           "confidence": {
@@ -3010,6 +4081,20 @@
         ],
         "type": "object"
       },
+      "Emit": {
+        "properties": {
+          "as": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "from"
+        ],
+        "type": "object"
+      },
       "EmitName": {
         "properties": {
           "as": {
@@ -3029,11 +4114,18 @@
             },
             "type": "array"
           },
-          "errorCode": {
-            "type": [
-              "string",
-              "null"
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Notice"
+              },
+              {
+                "type": "null"
+              }
             ]
+          },
+          "file": {
+            "type": "string"
           },
           "key": {
             "type": "string"
@@ -3044,23 +4136,15 @@
           "name": {
             "type": "string"
           },
-          "reason": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
           "status": {
             "type": "string"
           }
         },
         "required": [
           "changes",
-          "errorCode",
           "key",
           "kind",
           "name",
-          "reason",
           "status"
         ],
         "type": "object"
@@ -3122,6 +4206,32 @@
         "required": [
           "name",
           "type"
+        ],
+        "type": "object"
+      },
+      "Explored": {
+        "properties": {
+          "datasetUlid": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "spec": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Spec"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "datasetUlid",
+          "kind",
+          "spec"
         ],
         "type": "object"
       },
@@ -3502,6 +4612,193 @@
           "name",
           "ulid",
           "updatedAt"
+        ],
+        "type": "object"
+      },
+      "Goal": {
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "set": {
+            "type": "string"
+          },
+          "target": {
+            "type": "number"
+          },
+          "to": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "GoalLine": {
+        "properties": {
+          "col": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "of": {
+            "type": "string"
+          },
+          "set": {
+            "type": "string"
+          },
+          "value": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "GoalNow": {
+        "properties": {
+          "block": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "unit": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "block",
+          "unit"
+        ],
+        "type": "object"
+      },
+      "GoalsNamed": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "ulid": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "ulid"
+        ],
+        "type": "object"
+      },
+      "GoalsSheet": {
+        "properties": {
+          "skipped": {
+            "items": {
+              "$ref": "#/components/schemas/GoalsSkipped"
+            },
+            "type": "array"
+          },
+          "values": {
+            "items": {
+              "$ref": "#/components/schemas/GoalsValue"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "skipped",
+          "values"
+        ],
+        "type": "object"
+      },
+      "GoalsSkipped": {
+        "properties": {
+          "reason": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "text"
+        ],
+        "type": "object"
+      },
+      "GoalsSummary": {
+        "properties": {
+          "canEdit": {
+            "type": "boolean"
+          },
+          "dataset": {
+            "$ref": "#/components/schemas/GoalsNamed"
+          },
+          "field": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "metric": {
+            "type": "string"
+          },
+          "metricLabel": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "ulid": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "values": {
+            "items": {
+              "$ref": "#/components/schemas/GoalsValue"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "canEdit",
+          "dataset",
+          "field",
+          "kind",
+          "metric",
+          "metricLabel",
+          "name",
+          "ulid",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "GoalsValue": {
+        "properties": {
+          "startsOn": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "value": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "startsOn",
+          "unit",
+          "value"
         ],
         "type": "object"
       },
@@ -4296,6 +5593,29 @@
         ],
         "type": "object"
       },
+      "InsightComparison": {
+        "properties": {
+          "current": {
+            "type": "number"
+          },
+          "from": {
+            "type": "string"
+          },
+          "previous": {
+            "type": "number"
+          },
+          "to": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "current",
+          "from",
+          "previous",
+          "to"
+        ],
+        "type": "object"
+      },
       "InsightOptions": {
         "properties": {
           "drill": {
@@ -4382,6 +5702,328 @@
         ],
         "type": "object"
       },
+      "KPI": {
+        "properties": {
+          "col": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string"
+          },
+          "comparisons": {
+            "items": {
+              "$ref": "#/components/schemas/Comparison"
+            },
+            "type": "array"
+          },
+          "delta": {
+            "type": "string"
+          },
+          "deltaCol": {
+            "type": "string"
+          },
+          "dir": {
+            "type": "string"
+          },
+          "info": {
+            "type": "string"
+          },
+          "invert": {
+            "type": "boolean"
+          },
+          "label": {
+            "type": "string"
+          },
+          "sub": {
+            "type": "string"
+          },
+          "subCol": {
+            "type": "string"
+          },
+          "tone": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "LakeColumn": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "native": {
+            "type": "string"
+          },
+          "personal": {
+            "type": "string"
+          },
+          "treatment": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "native",
+          "personal",
+          "treatment",
+          "type"
+        ],
+        "type": "object"
+      },
+      "LakeRunSummary": {
+        "properties": {
+          "createdAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "finishedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "type": "string"
+          },
+          "readyAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "receipt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Receipt"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rowsRead": {
+            "type": "integer"
+          },
+          "scheduled": {
+            "type": "boolean"
+          },
+          "startedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "ulid": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "createdAt",
+          "error",
+          "finishedAt",
+          "kind",
+          "readyAt",
+          "receipt",
+          "rowsRead",
+          "scheduled",
+          "startedAt",
+          "status",
+          "ulid"
+        ],
+        "type": "object"
+      },
+      "LakeTableSummary": {
+        "properties": {
+          "bytes": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "changedColumn": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/Check"
+            },
+            "type": "array"
+          },
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/LakeColumn"
+            },
+            "type": "array"
+          },
+          "createdAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dataSourceUlid": {
+            "type": "string"
+          },
+          "key": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "label": {
+            "type": "string"
+          },
+          "lastRun": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LakeRunSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mode": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "nextAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "publishedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rows": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "schedule": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Rhythm"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sourceTable": {
+            "type": "string"
+          },
+          "ulid": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "bytes",
+          "changedColumn",
+          "checks",
+          "columns",
+          "createdAt",
+          "dataSourceUlid",
+          "key",
+          "label",
+          "lastRun",
+          "mode",
+          "name",
+          "nextAt",
+          "publishedAt",
+          "rows",
+          "schedule",
+          "sourceTable",
+          "ulid",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "LakesPace": {
+        "properties": {
+          "hours": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Window"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rowsPerSecond": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "hours",
+          "rowsPerSecond"
+        ],
+        "type": "object"
+      },
+      "LakesState": {
+        "properties": {
+          "bytes": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "maxBytes": {
+            "type": "integer"
+          },
+          "shortestMinutes": {
+            "type": "integer"
+          },
+          "working": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "bytes",
+          "enabled",
+          "maxBytes",
+          "shortestMinutes",
+          "working"
+        ],
+        "type": "object"
+      },
       "Layout": {
         "properties": {
           "items": {
@@ -4457,6 +6099,29 @@
         ],
         "type": "object"
       },
+      "Limit": {
+        "properties": {
+          "limit": {
+            "type": "integer"
+          },
+          "remaining": {
+            "type": "integer"
+          },
+          "used": {
+            "type": "integer"
+          },
+          "whose": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "limit",
+          "remaining",
+          "used",
+          "whose"
+        ],
+        "type": "object"
+      },
       "Look": {
         "properties": {
           "dark": {
@@ -4489,6 +6154,86 @@
           "light",
           "mode"
         ],
+        "type": "object"
+      },
+      "Map": {
+        "properties": {
+          "colorCol": {
+            "type": "string"
+          },
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/WidgetColumn"
+            },
+            "type": "array"
+          },
+          "comparisons": {
+            "items": {
+              "$ref": "#/components/schemas/Comparison"
+            },
+            "type": "array"
+          },
+          "endCol": {
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/KPI"
+            },
+            "type": "array"
+          },
+          "labelCol": {
+            "type": "string"
+          },
+          "levels": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "maxCol": {
+            "type": "string"
+          },
+          "rightCol": {
+            "type": "string"
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/Series"
+            },
+            "type": "array"
+          },
+          "sizeCol": {
+            "type": "string"
+          },
+          "splitCol": {
+            "type": "string"
+          },
+          "startCol": {
+            "type": "string"
+          },
+          "subCol": {
+            "type": "string"
+          },
+          "targetCol": {
+            "type": "string"
+          },
+          "titleCol": {
+            "type": "string"
+          },
+          "toCol": {
+            "type": "string"
+          },
+          "valueCol": {
+            "type": "string"
+          },
+          "xCol": {
+            "type": "string"
+          },
+          "yCol": {
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "MaterializationSummary": {
@@ -4614,6 +6359,16 @@
             "type": [
               "string",
               "null"
+            ]
+          },
+          "points": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Points"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "rollup": {
@@ -4936,6 +6691,100 @@
         ],
         "type": "object"
       },
+      "Metric": {
+        "properties": {
+          "agg": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "expression": {
+            "type": "string"
+          },
+          "field": {
+            "type": "string"
+          },
+          "filter": {
+            "items": {
+              "$ref": "#/components/schemas/Filter"
+            },
+            "type": "array"
+          },
+          "formatOptions": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FormatOptions"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "percentile": {
+            "type": "number"
+          },
+          "semanticType": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "filter",
+          "label",
+          "name"
+        ],
+        "type": "object"
+      },
+      "ModelField": {
+        "properties": {
+          "column": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "expression": {
+            "type": "string"
+          },
+          "formatOptions": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FormatOptions"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "semanticType": {
+            "type": "string"
+          },
+          "table": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "name",
+          "type"
+        ],
+        "type": "object"
+      },
       "MonitoringIdentified": {
         "properties": {
           "name": {
@@ -5016,6 +6865,36 @@
         },
         "required": [
           "name",
+          "ulid"
+        ],
+        "type": "object"
+      },
+      "MovingProblem": {
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "ulid": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "missing",
+          "name",
+          "reason",
           "ulid"
         ],
         "type": "object"
@@ -5122,6 +7001,29 @@
         },
         "required": [
           "key"
+        ],
+        "type": "object"
+      },
+      "Notice": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "details": {
+            "additionalProperties": true,
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "details",
+          "message"
         ],
         "type": "object"
       },
@@ -5439,6 +7341,77 @@
         ],
         "type": "object"
       },
+      "Number": {
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "metric": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "metric"
+        ],
+        "type": "object"
+      },
+      "Offer": {
+        "properties": {
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/LakeColumn"
+            },
+            "type": "array"
+          },
+          "key": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "left": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "marks": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "notes": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "object"
+          },
+          "rows": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "table": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "columns",
+          "key",
+          "left",
+          "marks",
+          "notes",
+          "rows",
+          "table"
+        ],
+        "type": "object"
+      },
       "Opened": {
         "properties": {
           "name": {
@@ -5632,40 +7605,184 @@
         ],
         "type": "object"
       },
-      "Plan": {
+      "PivotSpec": {
         "properties": {
-          "canApply": {
-            "type": "boolean"
-          },
-          "entries": {
+          "calculations": {
             "items": {
-              "anyOf": [
-                {
-                  "$ref": "#/components/schemas/Entry"
-                },
-                {
-                  "type": "null"
-                }
-              ]
+              "$ref": "#/components/schemas/Calculation"
             },
             "type": "array"
           },
-          "key": {
-            "type": "string"
+          "cols": {
+            "items": {
+              "$ref": "#/components/schemas/Dimension"
+            },
+            "type": "array"
           },
-          "name": {
-            "type": "string"
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/ModelField"
+            },
+            "type": "array"
           },
-          "reviewToken": {
-            "type": "string"
+          "filters": {
+            "items": {
+              "$ref": "#/components/schemas/Filter"
+            },
+            "type": "array"
+          },
+          "from": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Question"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "measures": {
+            "items": {
+              "$ref": "#/components/schemas/Metric"
+            },
+            "type": "array"
+          },
+          "options": {
+            "$ref": "#/components/schemas/Totals"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/Dimension"
+            },
+            "type": "array"
+          },
+          "values": {
+            "items": {
+              "$ref": "#/components/schemas/Value"
+            },
+            "type": "array"
           }
         },
         "required": [
-          "canApply",
-          "entries",
-          "key",
-          "name",
-          "reviewToken"
+          "cols",
+          "filters",
+          "rows",
+          "values"
+        ],
+        "type": "object"
+      },
+      "Plan": {
+        "properties": {
+          "access": {
+            "items": {
+              "$ref": "#/components/schemas/Access"
+            },
+            "type": "array"
+          },
+          "cards": {
+            "type": "integer"
+          },
+          "dashboards": {
+            "type": "integer"
+          },
+          "models": {
+            "type": "integer"
+          },
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/MovingProblem"
+            },
+            "type": "array"
+          },
+          "review": {
+            "type": "string"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "access",
+          "cards",
+          "dashboards",
+          "models",
+          "problems",
+          "review",
+          "warnings"
+        ],
+        "type": "object"
+      },
+      "PointGroup": {
+        "properties": {
+          "bucket": {
+            "type": "string"
+          },
+          "field": {
+            "type": "string"
+          },
+          "filter": {
+            "type": "string"
+          },
+          "zoom": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "Points": {
+        "properties": {
+          "by": {
+            "items": {
+              "$ref": "#/components/schemas/BoardsGroup"
+            },
+            "type": "array"
+          },
+          "explore": {
+            "type": "boolean"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/PointGroup"
+            },
+            "type": "array"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BoardsGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "metrics": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "parts": {
+            "type": "boolean"
+          },
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/Number"
+            },
+            "type": "array"
+          },
+          "rest": {
+            "type": "boolean"
+          },
+          "whole": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "groups"
         ],
         "type": "object"
       },
@@ -5809,6 +7926,66 @@
         ],
         "type": "object"
       },
+      "Question": {
+        "properties": {
+          "calculations": {
+            "items": {
+              "$ref": "#/components/schemas/Calculation"
+            },
+            "type": "array"
+          },
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/ModelField"
+            },
+            "type": "array"
+          },
+          "dimensions": {
+            "items": {
+              "$ref": "#/components/schemas/Dimension"
+            },
+            "type": "array"
+          },
+          "filters": {
+            "items": {
+              "$ref": "#/components/schemas/Filter"
+            },
+            "type": "array"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "measures": {
+            "items": {
+              "$ref": "#/components/schemas/Metric"
+            },
+            "type": "array"
+          },
+          "metrics": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "orderBy": {
+            "items": {},
+            "type": "array"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/Question"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "dimensions",
+          "filters",
+          "metrics",
+          "orderBy"
+        ],
+        "type": "object"
+      },
       "Read": {
         "properties": {
           "columns": {
@@ -5866,6 +8043,52 @@
             "type": "string"
           }
         },
+        "type": "object"
+      },
+      "Receipt": {
+        "properties": {
+          "arrived": {
+            "type": "integer"
+          },
+          "bytes": {
+            "type": "integer"
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/Checked"
+            },
+            "type": "array"
+          },
+          "missing": {
+            "type": "integer"
+          },
+          "older": {
+            "type": "integer"
+          },
+          "published": {
+            "type": "boolean"
+          },
+          "removed": {
+            "type": "integer"
+          },
+          "repeated": {
+            "type": "boolean"
+          },
+          "rows": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "arrived",
+          "bytes",
+          "checks",
+          "missing",
+          "older",
+          "published",
+          "removed",
+          "repeated",
+          "rows"
+        ],
         "type": "object"
       },
       "Ref": {
@@ -5964,6 +8187,37 @@
         },
         "type": "object"
       },
+      "ReportCover": {
+        "properties": {
+          "subtitle": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ReportGroup": {
+        "properties": {
+          "break": {
+            "type": "boolean"
+          },
+          "col": {
+            "type": "string"
+          },
+          "noTotal": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "col"
+        ],
+        "type": "object"
+      },
       "Result": {
         "properties": {
           "applied": {
@@ -5982,7 +8236,7 @@
             "items": {
               "anyOf": [
                 {
-                  "$ref": "#/components/schemas/Entry"
+                  "$ref": "#/components/schemas/SolutionsEntry"
                 },
                 {
                   "type": "null"
@@ -6004,6 +8258,43 @@
         "required": [
           "applied",
           "dashboards"
+        ],
+        "type": "object"
+      },
+      "Rhythm": {
+        "properties": {
+          "hour": {
+            "type": "integer"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "minutes": {
+            "type": "integer"
+          },
+          "monthday": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "weekday": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "hour",
+          "kind",
+          "minutes",
+          "monthday",
+          "timezone",
+          "weekday"
         ],
         "type": "object"
       },
@@ -6602,6 +8893,32 @@
         ],
         "type": "object"
       },
+      "Series": {
+        "properties": {
+          "area": {
+            "type": "boolean"
+          },
+          "col": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string"
+          },
+          "dashed": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "col"
+        ],
+        "type": "object"
+      },
       "Shades": {
         "properties": {
           "accent": {
@@ -6777,6 +9094,87 @@
         ],
         "type": "object"
       },
+      "SolutionsEntry": {
+        "properties": {
+          "changes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "errorCode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "key": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "changes",
+          "errorCode",
+          "key",
+          "kind",
+          "name",
+          "reason",
+          "status"
+        ],
+        "type": "object"
+      },
+      "SolutionsPlan": {
+        "properties": {
+          "canApply": {
+            "type": "boolean"
+          },
+          "entries": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/SolutionsEntry"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array"
+          },
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "reviewToken": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "canApply",
+          "entries",
+          "key",
+          "name",
+          "reviewToken"
+        ],
+        "type": "object"
+      },
       "SolutionsSource": {
         "properties": {
           "engine": {
@@ -6830,6 +9228,109 @@
         ],
         "type": "object"
       },
+      "Spec": {
+        "properties": {
+          "display": {
+            "$ref": "#/components/schemas/Display"
+          },
+          "goal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Goal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "map": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Map"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "params": {
+            "items": {
+              "$ref": "#/components/schemas/WidgetParam"
+            },
+            "type": "array"
+          },
+          "pivot": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PivotSpec"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "query": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Question"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sql": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "display",
+          "params"
+        ],
+        "type": "object"
+      },
+      "Standing": {
+        "properties": {
+          "expected": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "from": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "projection": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "state": {
+            "type": "string"
+          },
+          "target": {
+            "type": "number"
+          },
+          "to": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "kind",
+          "state",
+          "target",
+          "to"
+        ],
+        "type": "object"
+      },
       "Step": {
         "properties": {
           "code": {
@@ -6859,6 +9360,244 @@
           "ok",
           "step"
         ],
+        "type": "object"
+      },
+      "Style": {
+        "properties": {
+          "accent": {
+            "type": "string"
+          },
+          "align": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "annotate": {},
+          "axes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Axes"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "byYear": {
+            "type": "boolean"
+          },
+          "caption": {
+            "type": "string"
+          },
+          "centerLabel": {
+            "type": "string"
+          },
+          "centerValue": {
+            "type": "string"
+          },
+          "colors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "columns": {
+            "type": "integer"
+          },
+          "comboRoles": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "conditions": {
+            "items": {
+              "$ref": "#/components/schemas/Condition"
+            },
+            "type": "array"
+          },
+          "dualAxis": {
+            "type": "boolean"
+          },
+          "emptyText": {
+            "type": "string"
+          },
+          "format": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Format"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "formats": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Format"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object"
+          },
+          "goals": {
+            "items": {
+              "$ref": "#/components/schemas/GoalLine"
+            },
+            "type": "array"
+          },
+          "grandTotal": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "groupBy": {
+            "type": "string"
+          },
+          "horizontal": {
+            "type": "boolean"
+          },
+          "indentPct": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "info": {
+            "type": "string"
+          },
+          "invert": {
+            "type": "boolean"
+          },
+          "label": {
+            "type": "string"
+          },
+          "labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "legend": {
+            "type": "string"
+          },
+          "max": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "middle": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "min": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "note": {
+            "type": "string"
+          },
+          "order": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "percent": {
+            "type": "boolean"
+          },
+          "pointSize": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "readerNotes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReaderNotes"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scale": {
+            "type": "string"
+          },
+          "showPercent": {
+            "type": "boolean"
+          },
+          "showValues": {
+            "type": "boolean"
+          },
+          "spark": {
+            "type": "string"
+          },
+          "stacked": {
+            "type": "boolean"
+          },
+          "stageNotes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "target": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "totalLabel": {
+            "type": "string"
+          },
+          "totals": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "trendLine": {
+            "type": "boolean"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "variant": {
+            "type": "string"
+          },
+          "widthMode": {
+            "type": "string"
+          },
+          "xLabel": {
+            "type": "string"
+          },
+          "yLabel": {
+            "type": "string"
+          },
+          "zones": {
+            "items": {
+              "$ref": "#/components/schemas/Zone"
+            },
+            "type": "array"
+          }
+        },
         "type": "object"
       },
       "Suggestion": {
@@ -7222,6 +9961,35 @@
         ],
         "type": "object"
       },
+      "Totals": {
+        "properties": {
+          "colTotals": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "grandTotal": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "rowSubtotals": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "rowTotals": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "TrashDeleted": {
         "properties": {
           "deletedAt": {
@@ -7435,6 +10203,20 @@
         ],
         "type": "object"
       },
+      "Value": {
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "metric": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "metric"
+        ],
+        "type": "object"
+      },
       "Verdict": {
         "properties": {
           "matches": {
@@ -7514,6 +10296,9 @@
             "type": "string"
           },
           "name": {
+            "type": "string"
+          },
+          "signature": {
             "type": "string"
           },
           "subject": {
@@ -7770,6 +10555,172 @@
         ],
         "type": "object"
       },
+      "WidgetColumn": {
+        "properties": {
+          "align": {
+            "type": "string"
+          },
+          "format": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Format"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "mono": {
+            "type": "boolean"
+          },
+          "strong": {
+            "type": "boolean"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label"
+        ],
+        "type": "object"
+      },
+      "WidgetParam": {
+        "properties": {
+          "column": {
+            "type": "string"
+          },
+          "default": {},
+          "kind": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "multiple": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "op": {
+            "type": "string"
+          },
+          "options": {
+            "items": {},
+            "type": "array"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "time": {
+            "type": "boolean"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "type"
+        ],
+        "type": "object"
+      },
+      "WidgetPoints": {
+        "properties": {
+          "by": {
+            "items": {
+              "$ref": "#/components/schemas/Dimension"
+            },
+            "type": "array"
+          },
+          "outside": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "records": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "WidgetReport": {
+        "properties": {
+          "accent": {
+            "type": "string"
+          },
+          "cover": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportCover"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "footer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportBand"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/ReportGroup"
+            },
+            "type": "array"
+          },
+          "header": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportBand"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "landscape": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "letterhead": {
+            "type": "string"
+          },
+          "paper": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer"
+          },
+          "stripes": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "groups"
+        ],
+        "type": "object"
+      },
       "WidgetsDataset": {
         "properties": {
           "name": {
@@ -7898,6 +10849,40 @@
           "updatedAt"
         ],
         "type": "object"
+      },
+      "Window": {
+        "properties": {
+          "from": {
+            "type": "integer"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "to": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "from",
+          "timezone",
+          "to"
+        ],
+        "type": "object"
+      },
+      "Zone": {
+        "properties": {
+          "tone": {
+            "type": "string"
+          },
+          "upTo": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "tone",
+          "upTo"
+        ],
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -7919,6 +10904,88 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/ai/assistant": {
+      "get": {
+        "description": "Show is what whoever may use the assistant has to know of it before asking.",
+        "operationId": "aiAssistant",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "icon": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/components/schemas/BrandImage"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "period": {
+                          "type": "string"
+                        },
+                        "quota": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/components/schemas/Limit"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "readable": {
+                          "type": "boolean"
+                        },
+                        "sharedKey": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "period",
+                        "quota",
+                        "readable",
+                        "sharedKey"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Ai, assistant",
+        "tags": [
+          "ai"
+        ],
+        "x-role": "editor",
+        "x-scope": "assistant:read"
+      }
+    },
     "/api/v1/ai/conversations": {
       "get": {
         "operationId": "aiConversationsIndex",
@@ -8044,6 +11111,81 @@
         ],
         "x-role": "editor",
         "x-scope": "assistant:read"
+      }
+    },
+    "/api/v1/ai/conversations/{conversation}/messages/{message}/rating": {
+      "put": {
+        "description": "Rate is what the person thinks of an answer. Null takes it back.",
+        "operationId": "aiConversationsRate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "message",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "rating": {
+                    "enum": [
+                      "up",
+                      "down",
+                      null
+                    ],
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "remark": {
+                    "maxLength": 1000,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Ai, conversations, rate",
+        "tags": [
+          "ai"
+        ],
+        "x-role": "editor",
+        "x-scope": "assistant:write"
       }
     },
     "/api/v1/auth/me": {
@@ -10187,6 +13329,1152 @@
         "x-scope": "content:write"
       }
     },
+    "/api/v1/connectors": {
+      "get": {
+        "description": "Index lists what can be connected.",
+        "operationId": "connectorsIndex",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/ConnectorsOffered"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "List: connectors",
+        "tags": [
+          "connectors"
+        ],
+        "x-role": "editor",
+        "x-scope": "sources:read"
+      }
+    },
+    "/api/v1/connectors/accounts": {
+      "get": {
+        "operationId": "connectorsAccountsIndex",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/ConnectorAccountSummary"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "List: connectors, accounts",
+        "tags": [
+          "connectors"
+        ],
+        "x-role": "viewer",
+        "x-scope": "sources:read"
+      }
+    },
+    "/api/v1/connectors/accounts/{account}": {
+      "delete": {
+        "operationId": "connectorsAccountsDestroy",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Delete: connectors, accounts",
+        "tags": [
+          "connectors"
+        ],
+        "x-role": "editor",
+        "x-scope": "sources:write"
+      },
+      "get": {
+        "operationId": "connectorsAccountsShow",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ConnectorAccountSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Read: connectors, accounts",
+        "tags": [
+          "connectors"
+        ],
+        "x-role": "viewer",
+        "x-scope": "sources:read"
+      },
+      "patch": {
+        "operationId": "connectorsAccountsUpdate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "hours": {
+                    "type": "integer"
+                  },
+                  "name": {
+                    "maxLength": 255,
+                    "type": "string"
+                  },
+                  "options": {
+                    "additionalProperties": {},
+                    "type": "object"
+                  },
+                  "personal": {},
+                  "tables": {
+                    "items": {
+                      "$ref": "#/components/schemas/ConnectorTableSummary",
+                      "type": "boolean"
+                    },
+                    "type": "array"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ConnectorAccountSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Change: connectors, accounts",
+        "tags": [
+          "connectors"
+        ],
+        "x-role": "editor",
+        "x-scope": "sources:write"
+      }
+    },
+    "/api/v1/connectors/accounts/{account}/cancel": {
+      "post": {
+        "description": "Cancel stops what is being read of an account.",
+        "operationId": "connectorsAccountsCancel",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ConnectorAccountSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Connectors, accounts, cancel",
+        "tags": [
+          "connectors"
+        ],
+        "x-role": "editor",
+        "x-scope": "sources:write"
+      }
+    },
+    "/api/v1/connectors/accounts/{account}/redo": {
+      "post": {
+        "description": "Redo asks for a period again.",
+        "operationId": "connectorsAccountsRedo",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "from": {
+                    "maxLength": 10,
+                    "type": "string"
+                  },
+                  "to": {
+                    "maxLength": 10,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "from",
+                  "to"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ConnectorAccountSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Connectors, accounts, redo",
+        "tags": [
+          "connectors"
+        ],
+        "x-role": "editor",
+        "x-scope": "sources:write"
+      }
+    },
+    "/api/v1/connectors/accounts/{account}/runs": {
+      "get": {
+        "operationId": "connectorsAccountsRuns",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/ConnectorRunSummary"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Connectors, accounts, runs",
+        "tags": [
+          "connectors"
+        ],
+        "x-role": "editor",
+        "x-scope": "sources:read"
+      }
+    },
+    "/api/v1/connectors/accounts/{account}/sync": {
+      "post": {
+        "description": "Sync asks for everything of an account now.",
+        "operationId": "connectorsAccountsSync",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ConnectorAccountSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Connectors, accounts, sync",
+        "tags": [
+          "connectors"
+        ],
+        "x-role": "editor",
+        "x-scope": "sources:write"
+      }
+    },
+    "/api/v1/connectors/connections": {
+      "get": {
+        "operationId": "connectorsConnectionsIndex",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/ConnectorConnectionSummary"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "List: connectors, connections",
+        "tags": [
+          "connectors"
+        ],
+        "x-role": "editor",
+        "x-scope": "sources:read"
+      }
+    },
+    "/api/v1/content-code/archive": {
+      "get": {
+        "description": "Archive has the same bytes for the same content.",
+        "operationId": "contentCodeArchive",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The file."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Content code, archive",
+        "tags": [
+          "content-code"
+        ],
+        "x-role": "admin",
+        "x-scope": "code:read"
+      }
+    },
+    "/api/v1/content-code/files": {
+      "get": {
+        "description": "Files is Archive for a program: the text of each file, by its path.",
+        "operationId": "contentCodeFiles",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "files": {
+                          "additionalProperties": {
+                            "type": "string"
+                          },
+                          "type": "object"
+                        },
+                        "unreadable": {
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "required": [
+                        "files",
+                        "unreadable"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Content code, files",
+        "tags": [
+          "content-code"
+        ],
+        "x-role": "admin",
+        "x-scope": "code:read"
+      }
+    },
+    "/api/v1/content-code/import": {
+      "post": {
+        "description": "Import makes the plan again, for the content may have changed since somebody read it. With the review of the one that was read, it stops when it is not the same.",
+        "operationId": "contentCodeImport",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {},
+                  "files": {},
+                  "prune": {
+                    "type": "boolean"
+                  },
+                  "publish": {
+                    "type": "boolean"
+                  },
+                  "review": {
+                    "maxLength": 64,
+                    "minLength": 64,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/ContentcodePlan"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Content code, import",
+        "tags": [
+          "content-code"
+        ],
+        "x-role": "admin",
+        "x-scope": "code:write"
+      }
+    },
+    "/api/v1/content-code/plan": {
+      "post": {
+        "description": "Plan writes nothing, not even the files: they are sent again to be applied.",
+        "operationId": "contentCodePlan",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {},
+                  "files": {},
+                  "prune": {
+                    "type": "boolean"
+                  },
+                  "publish": {
+                    "type": "boolean"
+                  },
+                  "review": {
+                    "maxLength": 64,
+                    "minLength": 64,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/ContentcodePlan"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Content code, plan",
+        "tags": [
+          "content-code"
+        ],
+        "x-role": "admin",
+        "x-scope": "code:read"
+      }
+    },
+    "/api/v1/content-code/repository": {
+      "delete": {
+        "operationId": "contentCodeRepositoryDestroy",
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Delete: content code, repository",
+        "tags": [
+          "content-code"
+        ],
+        "x-role": "admin",
+        "x-scope": "code:write"
+      },
+      "get": {
+        "operationId": "contentCodeRepositoryShow",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/ContentRepositorySummary"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Read: content code, repository",
+        "tags": [
+          "content-code"
+        ],
+        "x-role": "admin",
+        "x-scope": "code:read"
+      },
+      "put": {
+        "description": "SaveRepository reads the repository before it keeps the address, so that a wrong token is known now. Without a token in the request, the one of before stays, but only for the same server.",
+        "operationId": "contentCodeRepositoryUpdate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "branch": {
+                    "type": "string"
+                  },
+                  "folder": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "token": {
+                    "maxLength": 2000,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "url": {
+                    "maxLength": 2048,
+                    "type": "string"
+                  },
+                  "username": {
+                    "maxLength": 255,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "url",
+                  "branch"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/ContentRepositorySummary"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Change: content code, repository",
+        "tags": [
+          "content-code"
+        ],
+        "x-role": "admin",
+        "x-scope": "code:write"
+      }
+    },
+    "/api/v1/content-code/repository/import": {
+      "post": {
+        "description": "ImportRepository applies the commit that somebody reviewed, and no other.",
+        "operationId": "contentCodeRepositoryImport",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "commit": {
+                    "maxLength": 40,
+                    "minLength": 40,
+                    "type": "string"
+                  },
+                  "prune": {
+                    "type": "boolean"
+                  },
+                  "publish": {
+                    "type": "boolean"
+                  },
+                  "review": {
+                    "maxLength": 64,
+                    "minLength": 64,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "commit"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ContentcodePulled"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Content code, repository, import",
+        "tags": [
+          "content-code"
+        ],
+        "x-role": "admin",
+        "x-scope": "code:write"
+      }
+    },
+    "/api/v1/content-code/repository/plan": {
+      "post": {
+        "description": "PlanRepository tells what the last commit of the branch would change here.",
+        "operationId": "contentCodeRepositoryPlan",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "prune": {
+                    "type": "boolean"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ContentcodePulled"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Content code, repository, plan",
+        "tags": [
+          "content-code"
+        ],
+        "x-role": "admin",
+        "x-scope": "code:read"
+      }
+    },
+    "/api/v1/content-code/repository/propose": {
+      "post": {
+        "description": "Propose writes what there is here to a new branch of the repository. The branch that is read only changes there, by who reviews and merges.",
+        "operationId": "contentCodeRepositoryPropose",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "branch": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "message": {
+                    "maxLength": 500,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "message"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ContentcodeProposed"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Content code, repository, propose",
+        "tags": [
+          "content-code"
+        ],
+        "x-role": "admin",
+        "x-scope": "code:write"
+      }
+    },
     "/api/v1/dashboards": {
       "get": {
         "operationId": "dashboardsIndex",
@@ -10758,6 +15046,9 @@
                     "type": "array"
                   },
                   "downloads": {
+                    "type": "boolean"
+                  },
+                  "goals": {
                     "type": "boolean"
                   },
                   "latest": {
@@ -11395,6 +15686,9 @@
                     "type": "boolean"
                   },
                   "downloads": {
+                    "type": "boolean"
+                  },
+                  "goals": {
                     "type": "boolean"
                   },
                   "lastDay": {
@@ -14080,6 +18374,173 @@
         "x-scope": "sources:read"
       }
     },
+    "/api/v1/datasources/{ulid}/replacement": {
+      "post": {
+        "description": "Replace makes everything that reads a connection read another one.",
+        "operationId": "datasourcesReplacementStore",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "allowBroken": {
+                    "type": "boolean"
+                  },
+                  "review": {
+                    "maxLength": 64,
+                    "minLength": 64,
+                    "type": "string"
+                  },
+                  "to": {
+                    "maxLength": 26,
+                    "minLength": 26,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "to",
+                  "review"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/Plan"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Create: datasources, replacement",
+        "tags": [
+          "datasources"
+        ],
+        "x-role": "admin",
+        "x-scope": "sources:write"
+      }
+    },
+    "/api/v1/datasources/{ulid}/replacement/plan": {
+      "post": {
+        "description": "PlanReplacement tells what would stop working if everything read another connection.",
+        "operationId": "datasourcesReplacementPlan",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "to": {
+                    "maxLength": 26,
+                    "minLength": 26,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "to"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/Plan"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Datasources, replacement, plan",
+        "tags": [
+          "datasources"
+        ],
+        "x-role": "admin",
+        "x-scope": "sources:read"
+      }
+    },
     "/api/v1/datasources/{ulid}/row-policy": {
       "get": {
         "description": "Show also works when the database of the customer does not answer: an administrator has to be able to take an access away then too.",
@@ -15564,6 +20025,551 @@
         "x-scope": "models:write"
       }
     },
+    "/api/v1/goals": {
+      "get": {
+        "operationId": "goalsIndex",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "dataset",
+            "schema": {
+              "maxLength": 26,
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/GoalsSummary"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "List: goals",
+        "tags": [
+          "goals"
+        ],
+        "x-role": "viewer",
+        "x-scope": "models:read"
+      },
+      "post": {
+        "operationId": "goalsStore",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "dataset": {
+                    "maxLength": 26,
+                    "type": "string"
+                  },
+                  "field": {
+                    "maxLength": 255,
+                    "type": "string"
+                  },
+                  "kind": {
+                    "enum": [
+                      "reach",
+                      "limit",
+                      "minimum"
+                    ],
+                    "type": "string"
+                  },
+                  "metric": {
+                    "maxLength": 255,
+                    "type": "string"
+                  },
+                  "name": {
+                    "maxLength": 120,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "metric",
+                  "field",
+                  "dataset"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/GoalsSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Create: goals",
+        "tags": [
+          "goals"
+        ],
+        "x-role": "editor",
+        "x-scope": "models:write"
+      }
+    },
+    "/api/v1/goals/spreadsheet": {
+      "post": {
+        "description": "Read finds the goals of a spreadsheet, with the period in the first column and the number in the second one. It keeps nothing: somebody looks at them and saves them as if they had been typed.",
+        "operationId": "goalsSpreadsheet",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {},
+                  "locale": {
+                    "enum": [
+                      "pt-BR",
+                      "en",
+                      "es",
+                      null
+                    ],
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "unit": {
+                    "enum": [
+                      "year",
+                      "month",
+                      "day"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file",
+                  "unit"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/GoalsSheet"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Goals, spreadsheet",
+        "tags": [
+          "goals"
+        ],
+        "x-role": "editor",
+        "x-scope": "models:read"
+      }
+    },
+    "/api/v1/goals/{goal}": {
+      "delete": {
+        "operationId": "goalsDestroy",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "goal",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Delete: goals",
+        "tags": [
+          "goals"
+        ],
+        "x-role": "editor",
+        "x-scope": "models:write"
+      },
+      "get": {
+        "operationId": "goalsShow",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "goal",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/GoalsSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Read: goals",
+        "tags": [
+          "goals"
+        ],
+        "x-role": "viewer",
+        "x-scope": "models:read"
+      },
+      "patch": {
+        "operationId": "goalsUpdate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "goal",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "field": {
+                    "maxLength": 255,
+                    "type": "string"
+                  },
+                  "kind": {
+                    "enum": [
+                      "reach",
+                      "limit",
+                      "minimum"
+                    ],
+                    "type": "string"
+                  },
+                  "metric": {
+                    "maxLength": 255,
+                    "type": "string"
+                  },
+                  "name": {
+                    "maxLength": 120,
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/GoalsSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Change: goals",
+        "tags": [
+          "goals"
+        ],
+        "x-role": "editor",
+        "x-scope": "models:write"
+      }
+    },
+    "/api/v1/goals/{goal}/now": {
+      "get": {
+        "description": "Now tells how the goal is doing. It asks the data source, so a list is shown without it.",
+        "operationId": "goalsNow",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "goal",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/GoalNow"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Goals, now",
+        "tags": [
+          "goals"
+        ],
+        "x-role": "viewer",
+        "x-scope": "models:read"
+      }
+    },
+    "/api/v1/goals/{goal}/values": {
+      "put": {
+        "description": "UpdateValues writes the periods that are sent, and leaves the others as they are. One without a number has none any more.",
+        "operationId": "goalsValuesUpdate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "goal",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "values": {
+                    "items": {
+                      "properties": {
+                        "startsOn": {
+                          "maxLength": 10,
+                          "minLength": 10,
+                          "type": "string"
+                        },
+                        "unit": {
+                          "enum": [
+                            "year",
+                            "month",
+                            "day"
+                          ],
+                          "type": "string"
+                        },
+                        "value": {
+                          "minimum": 0,
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "unit",
+                        "startsOn"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/GoalsSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Change: goals, values",
+        "tags": [
+          "goals"
+        ],
+        "x-role": "editor",
+        "x-scope": "models:write"
+      }
+    },
     "/api/v1/governance/favorites": {
       "get": {
         "operationId": "governanceFavoritesIndex",
@@ -16413,6 +21419,1178 @@
         "x-scope": "content:write"
       }
     },
+    "/api/v1/lake": {
+      "get": {
+        "description": "Show tells whether there is a lake, and how full it is.",
+        "operationId": "lakeShow",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/LakesState"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Read: lake",
+        "tags": [
+          "lake"
+        ],
+        "x-role": "editor",
+        "x-scope": "organization:read"
+      }
+    },
+    "/api/v1/lake/datasources/{ulid}/pace": {
+      "get": {
+        "description": "ShowPace tells how a source may be read.",
+        "operationId": "lakeDatasourcesPaceShow",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/LakesPace"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Read: lake, datasources, pace",
+        "tags": [
+          "lake"
+        ],
+        "x-role": "editor",
+        "x-scope": "organization:read"
+      },
+      "put": {
+        "description": "UpdatePace changes how much the copies may ask of a source, and when.",
+        "operationId": "lakeDatasourcesPaceUpdate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "hours": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/Window"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "properties": {
+                      "from": {
+                        "maximum": 23,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "timezone": {
+                        "maxLength": 64,
+                        "type": "string"
+                      },
+                      "to": {
+                        "maximum": 23,
+                        "minimum": 0,
+                        "type": "integer"
+                      }
+                    },
+                    "type": [
+                      "object",
+                      "null"
+                    ]
+                  },
+                  "rowsPerSecond": {
+                    "maximum": 1000000,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "rowsPerSecond"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/LakesPace"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Change: lake, datasources, pace",
+        "tags": [
+          "lake"
+        ],
+        "x-role": "editor",
+        "x-scope": "organization:write"
+      }
+    },
+    "/api/v1/lake/datasources/{ulid}/table": {
+      "get": {
+        "description": "Look tells what can be copied of a table of a source.",
+        "operationId": "lakeDatasourcesTable",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "table",
+            "schema": {
+              "maxLength": 191,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/Offer"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Lake, datasources, table",
+        "tags": [
+          "lake"
+        ],
+        "x-role": "editor",
+        "x-scope": "organization:read"
+      }
+    },
+    "/api/v1/lake/tables": {
+      "get": {
+        "operationId": "lakeTablesIndex",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/LakeTableSummary"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "List: lake, tables",
+        "tags": [
+          "lake"
+        ],
+        "x-role": "editor",
+        "x-scope": "organization:read"
+      },
+      "post": {
+        "operationId": "lakeTablesStore",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "changedColumn": {
+                    "maxLength": 191,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "checks": {
+                    "items": {
+                      "properties": {
+                        "columns": {
+                          "items": {
+                            "maxLength": 191,
+                            "type": "string"
+                          },
+                          "maxItems": 20,
+                          "type": "array"
+                        },
+                        "holds": {
+                          "type": "boolean"
+                        },
+                        "kind": {
+                          "enum": [
+                            "unique",
+                            "filled",
+                            "rows",
+                            "drop"
+                          ],
+                          "type": "string"
+                        },
+                        "limit": {
+                          "minimum": 0,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 20,
+                    "type": [
+                      "array",
+                      "null"
+                    ]
+                  },
+                  "columns": {
+                    "items": {
+                      "properties": {
+                        "name": {
+                          "maxLength": 191,
+                          "type": "string"
+                        },
+                        "personal": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "treatment": {
+                          "enum": [
+                            "keep",
+                            "leave_out",
+                            "mask",
+                            "code"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "treatment"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 500,
+                    "type": "array"
+                  },
+                  "dataSourceUlid": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "maxLength": 120,
+                    "type": "string"
+                  },
+                  "mode": {
+                    "enum": [
+                      "whole",
+                      "changed"
+                    ],
+                    "type": "string"
+                  },
+                  "schedule": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/Rhythm"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "type": [
+                      "array",
+                      "null"
+                    ]
+                  },
+                  "sourceTable": {
+                    "maxLength": 191,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "label",
+                  "columns",
+                  "mode",
+                  "dataSourceUlid",
+                  "sourceTable"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/LakeTableSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/LakeTableSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Create: lake, tables",
+        "tags": [
+          "lake"
+        ],
+        "x-role": "editor",
+        "x-scope": "organization:write"
+      }
+    },
+    "/api/v1/lake/tables/{ulid}": {
+      "delete": {
+        "operationId": "lakeTablesDestroy",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Delete: lake, tables",
+        "tags": [
+          "lake"
+        ],
+        "x-role": "admin",
+        "x-scope": "organization:write"
+      },
+      "get": {
+        "operationId": "lakeTablesShow",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/LakeTableSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/LakeTableSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Read: lake, tables",
+        "tags": [
+          "lake"
+        ],
+        "x-role": "editor",
+        "x-scope": "organization:read"
+      },
+      "put": {
+        "description": "Update takes the whole choice, as Store does.",
+        "operationId": "lakeTablesUpdate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "changedColumn": {
+                    "maxLength": 191,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "checks": {
+                    "items": {
+                      "properties": {
+                        "columns": {
+                          "items": {
+                            "maxLength": 191,
+                            "type": "string"
+                          },
+                          "maxItems": 20,
+                          "type": "array"
+                        },
+                        "holds": {
+                          "type": "boolean"
+                        },
+                        "kind": {
+                          "enum": [
+                            "unique",
+                            "filled",
+                            "rows",
+                            "drop"
+                          ],
+                          "type": "string"
+                        },
+                        "limit": {
+                          "minimum": 0,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 20,
+                    "type": [
+                      "array",
+                      "null"
+                    ]
+                  },
+                  "columns": {
+                    "items": {
+                      "properties": {
+                        "name": {
+                          "maxLength": 191,
+                          "type": "string"
+                        },
+                        "personal": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "treatment": {
+                          "enum": [
+                            "keep",
+                            "leave_out",
+                            "mask",
+                            "code"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "treatment"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 500,
+                    "type": "array"
+                  },
+                  "label": {
+                    "maxLength": 120,
+                    "type": "string"
+                  },
+                  "mode": {
+                    "enum": [
+                      "whole",
+                      "changed"
+                    ],
+                    "type": "string"
+                  },
+                  "schedule": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/Rhythm"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "type": [
+                      "array",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "label",
+                  "columns",
+                  "mode"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/LakeTableSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/LakeTableSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Change: lake, tables",
+        "tags": [
+          "lake"
+        ],
+        "x-role": "editor",
+        "x-scope": "organization:write"
+      }
+    },
+    "/api/v1/lake/tables/{ulid}/runs": {
+      "get": {
+        "description": "Runs are the times that a table was copied, the last first.",
+        "operationId": "lakeTablesRunsIndex",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/LakeRunSummary"
+                      },
+                      "type": "array"
+                    },
+                    "meta": {
+                      "properties": {
+                        "page": {
+                          "type": "integer"
+                        },
+                        "perPage": {
+                          "type": "integer"
+                        },
+                        "total": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "page",
+                        "perPage",
+                        "total"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "List: lake, tables, runs",
+        "tags": [
+          "lake"
+        ],
+        "x-role": "editor",
+        "x-scope": "organization:read"
+      },
+      "post": {
+        "description": "Start copies a table now. With whole, all of it again.",
+        "operationId": "lakeTablesRunsStore",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "whole": {
+                    "type": "boolean"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/LakeTableSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/LakeTableSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Create: lake, tables, runs",
+        "tags": [
+          "lake"
+        ],
+        "x-role": "editor",
+        "x-scope": "organization:write"
+      }
+    },
+    "/api/v1/lake/tables/{ulid}/runs/{run}/cancel": {
+      "post": {
+        "operationId": "lakeTablesRunsCancel",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/LakeTableSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/LakeTableSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Lake, tables, runs, cancel",
+        "tags": [
+          "lake"
+        ],
+        "x-role": "editor",
+        "x-scope": "organization:write"
+      }
+    },
+    "/api/v1/lake/tables/{ulid}/runs/{run}/discard": {
+      "post": {
+        "operationId": "lakeTablesRunsDiscard",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/LakeTableSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/LakeTableSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Lake, tables, runs, discard",
+        "tags": [
+          "lake"
+        ],
+        "x-role": "editor",
+        "x-scope": "organization:write"
+      }
+    },
+    "/api/v1/lake/tables/{ulid}/runs/{run}/publish": {
+      "post": {
+        "description": "Publish lets through a run that a check held.",
+        "operationId": "lakeTablesRunsPublish",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/LakeTableSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/LakeTableSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Lake, tables, runs, publish",
+        "tags": [
+          "lake"
+        ],
+        "x-role": "editor",
+        "x-scope": "organization:write"
+      }
+    },
     "/api/v1/letterheads": {
       "get": {
         "operationId": "letterheadsIndex",
@@ -17084,23 +23262,7 @@
                 "schema": {
                   "properties": {
                     "data": {
-                      "properties": {
-                        "organization": {
-                          "$ref": "#/components/schemas/AgentsOrganization"
-                        },
-                        "transport": {
-                          "type": "string"
-                        },
-                        "url": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "organization",
-                        "transport",
-                        "url"
-                      ],
-                      "type": "object"
+                      "$ref": "#/components/schemas/AgentsConfig"
                     }
                   },
                   "required": [
@@ -21159,7 +27321,7 @@
                     "data": {
                       "anyOf": [
                         {
-                          "$ref": "#/components/schemas/Plan"
+                          "$ref": "#/components/schemas/SolutionsPlan"
                         },
                         {
                           "type": "null"
@@ -23482,6 +29644,7 @@
                     ]
                   },
                   "params": {},
+                  "points": {},
                   "reading": {},
                   "spec": {},
                   "table": {
@@ -23597,6 +29760,7 @@
                     ]
                   },
                   "params": {},
+                  "points": {},
                   "reading": {},
                   "spec": {},
                   "table": {
@@ -23964,6 +30128,65 @@
         "x-scope": "files:read"
       }
     },
+    "/api/v1/widgets/{ulid}/question": {
+      "get": {
+        "description": "Question gives what a card asks, as the person is reading it, for them to go on in the explorer.",
+        "operationId": "widgetsQuestion",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/Explored"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Widgets, question",
+        "tags": [
+          "widgets"
+        ],
+        "x-role": "viewer",
+        "x-scope": "widgets:read"
+      }
+    },
     "/api/v1/widgets/{ulid}/render": {
       "get": {
         "description": "Render draws a widget.",
@@ -24039,6 +30262,16 @@
                           "type": [
                             "string",
                             "null"
+                          ]
+                        },
+                        "points": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/components/schemas/Points"
+                            },
+                            {
+                              "type": "null"
+                            }
                           ]
                         },
                         "readerNotes": {
@@ -24521,7 +30754,7 @@
                         "comparison": {
                           "anyOf": [
                             {
-                              "$ref": "#/components/schemas/Comparison"
+                              "$ref": "#/components/schemas/InsightComparison"
                             },
                             {
                               "type": "null"
@@ -24551,6 +30784,16 @@
                           "type": [
                             "string",
                             "null"
+                          ]
+                        },
+                        "goal": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/components/schemas/Standing"
+                            },
+                            {
+                              "type": "null"
+                            }
                           ]
                         },
                         "materializedAt": {

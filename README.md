@@ -95,6 +95,9 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
   workspace. Review the diff before applying; repeat imports update the installation
   without duplicating content, and local edits produce conflicts. Imports use ordinary
   writers and leave dashboards as drafts. [Reference →](docs/solution-packages.md)
+- **Customers** — keep each client, branch or project apart: its connections and dashboards,
+  the team that works for it, its own people, its logo and color. Whoever is of one never
+  hears of another. [Reference →](docs/customers.md)
 - **Customer portal integration** — inspect published parameter coverage, compare
   two real customer sessions, adjust appearance and download a complete Node + React
   starter with the SDK. [Reference →](docs/integration-center.md)
@@ -209,6 +212,8 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
   the published snapshot and nothing else, with a password and a last day if you want, and a
   count of visits. Revocable in one click; re-enabling mints a different token.
   [Reference →](docs/public-links.md)
+- **Customers** — clients, branches or projects, each with its own connections, dashboards, team,
+  people and logo. Nobody of one sees that another exists. [Reference →](docs/customers.md)
 - **Your brand** — name, logo, icon, color and font in the page to sign in, the studio, emails,
   public links and embeds, and saved themes that a dashboard or an embed names. Colors that
   nobody could read are refused. [Reference →](docs/brand-and-themes.md)
@@ -483,6 +488,7 @@ mad-dash/
 | [api](docs/api.md) | the public API: its OpenAPI description, clients, a report ready to send |
 | [webhooks](docs/webhooks.md) | tells other systems what happens: events, signature, attempts |
 | [public links](docs/public-links.md) | dashboards and cards for anyone with the address: password, last day, visits |
+| [customers](docs/customers.md) | clients, branches or projects with their own connections, dashboards, people and logo |
 | [brand and themes](docs/brand-and-themes.md) | name, logo, icon, color, font, saved themes and pictures in dashboards |
 | [embedding](docs/embedding.md) | iframe embeds, scoped JWTs, locked params, the embedded assistant |
 | [assistant](docs/assistant.md) | the Studio assistant: BYOK keys, its tools, its limits |

@@ -13,6 +13,7 @@ import (
 
 	"app/api"
 	"app/audit"
+	"app/customers"
 	"app/input"
 	"app/models"
 	"app/rowaccess"
@@ -38,6 +39,7 @@ func Protect(r *web.Request) *web.Response {
 		input.F("open.*", "required|array:ulid,seal"),
 		input.F("open.*.ulid", "required|string|size:26"),
 		input.F("open.*.seal", "required|string", input.Matching(digest.MatchString)),
+		input.F(customers.ConfirmField, "sometimes|boolean"),
 	)
 	if err != nil {
 		return web.Fail(err)
@@ -63,7 +65,8 @@ func Protect(r *web.Request) *web.Response {
 		if !hmac.Equal([]byte(expected), []byte(data.String("baseline"))) {
 			return stale("baseline_stale")
 		}
-		if err := decide(ctx, &source, byRules, "mode"); err != nil {
+		opened, err := decide(ctx, &source, byRules, "mode")
+		if err != nil {
 			return err
 		}
 
@@ -81,9 +84,14 @@ func Protect(r *web.Request) *web.Response {
 			if source.ULID == r.PathValue("ulid") || source.RowSecurityEnabled || !hmac.Equal([]byte(seal), []byte(other.String("seal"))) {
 				return fail(http.StatusConflict, field, "review_stale")
 			}
-			if err := decide(ctx, &source, false, field); err != nil {
+			more, err := decide(ctx, &source, false, field)
+			if err != nil {
 				return err
 			}
+			opened = append(opened, more...)
+		}
+		if err := customers.MustConfirm(opened, data.Bool(customers.ConfirmField)); err != nil {
+			return err
 		}
 		if !byRules {
 			return nil
@@ -106,28 +114,44 @@ func enforce(ctx context.Context, protects bool) error {
 	return err
 }
 
-func decide(ctx context.Context, source *models.DataSource, byRules bool, field string) error {
+// decide gives what the people of customers would read whole from then on.
+func decide(ctx context.Context, source *models.DataSource, byRules bool, field string) ([]customers.Whole, error) {
 	if !byRules && rowaccess.HoldsUploads(ctx, source) {
 		// It has the spreadsheets of everybody, and some may not know of others.
-		return invalid(field, "uploads_need_rules")
+		return nil, invalid(field, "uploads_need_rules")
 	}
 	fingerprint, err := rowaccess.Fingerprint(source)
 	if err != nil {
-		return err
+		return nil, err
 	}
+	readers, err := customers.ReadersOf(ctx, source)
+	if err != nil {
+		return nil, err
+	}
+	before, err := customers.RowsOf(ctx, source)
+	if err != nil {
+		return nil, err
+	}
+	after := before
+	after.ByRules = byRules
+	opened := after.Opened(&before, readers)
 	starts, mode := byRules && !source.RowSecurityEnabled, "open"
 	if byRules {
 		mode = "rules"
 	}
 	err = model.Update(ctx, source, db.Values{"row_security_enabled": byRules, "row_security_connection_hash": fingerprint})
 	if err == nil {
-		err = audit.Record(ctx, models.ProtectionChanged, audit.OfDataSource(source), audit.Details{"mode": mode})
+		details := audit.Details{"mode": mode}
+		if len(opened) > 0 {
+			details["shared"] = len(opened)
+		}
+		err = audit.Record(ctx, models.ProtectionChanged, audit.OfDataSource(source), details)
 	}
 	if err != nil || !starts {
-		return err
+		return opened, err
 	}
 
-	return semantic.ForgetCopies(ctx, source)
+	return opened, semantic.ForgetCopies(ctx, source)
 }
 
 // sealOf names the settings of a connection as an administrator saw them.

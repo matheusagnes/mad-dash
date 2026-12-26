@@ -14,6 +14,7 @@
 import { BadgeCheck, Compass, Database, SlidersHorizontal } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useOpenCustomer } from '@/features/customers/open-customer';
 import { useCurrentRole } from '@/features/organizations/queries';
 import { useNavigate } from 'react-router';
 import { SUBJECT_ICONS } from '@/features/governance/icons';
@@ -38,6 +39,9 @@ import { SEARCH_GROUPS, SEARCH_MIN_LENGTH } from '../types';
  * nothing to rank server-side) and only surface once something is typed, so
  * an empty palette still reads as "search", not as a menu.
  */
+/** What has a page for the people of a customer. */
+const CUSTOMER_GROUPS: SearchGroup[] = ['dashboards', 'collections'];
+
 const ACTIONS = [
   { href: '/explore', labelKey: 'explore:nav', hintKey: 'explore:palette.hint', icon: Compass },
   { href: '/browse', labelKey: 'browse:nav', hintKey: 'browse:palette.hint', icon: Database },
@@ -98,6 +102,7 @@ function GovernanceGroup({
 function PaletteBody({ onNavigate }: { onNavigate: (href: string) => void }) {
   const { role } = useCurrentRole();
   const canEdit = role !== null && role !== 'viewer';
+  const { external } = useOpenCustomer();
   const { t } = useTranslation('common');
   const { t: tAll } = useTranslation();
   const { t: tGovernance } = useTranslation('governance');
@@ -118,9 +123,9 @@ function PaletteBody({ onNavigate }: { onNavigate: (href: string) => void }) {
   const groups = useMemo(
     () =>
       SEARCH_GROUPS.map((group) => ({ group, hits: results?.[group] ?? [] })).filter(
-        ({ hits }) => hits.length > 0,
+        ({ group, hits }) => hits.length > 0 && (!external || CUSTOMER_GROUPS.includes(group)),
       ),
-    [results],
+    [results, external],
   );
 
   const tooShort = input.trim().length < SEARCH_MIN_LENGTH;
@@ -128,10 +133,10 @@ function PaletteBody({ onNavigate }: { onNavigate: (href: string) => void }) {
   const typed = input.trim().toLowerCase();
 
   const match = (cards: GovernanceCard[]) =>
-    (typed === '' ? cards : cards.filter((card) => card.name.toLowerCase().includes(typed))).slice(
-      0,
-      5,
-    );
+    cards
+      .filter((card) => !external || card.type === 'dashboard')
+      .filter((card) => card.name.toLowerCase().includes(typed))
+      .slice(0, 5);
   const favorites = match(governance.data?.favorites ?? []);
   const recents = match(governance.data?.recents ?? []);
   const actions = ACTIONS.map((action) => ({
@@ -140,6 +145,7 @@ function PaletteBody({ onNavigate }: { onNavigate: (href: string) => void }) {
     hint: tAll(action.hintKey),
   })).filter(
     (action) =>
+      !external &&
       typed !== '' &&
       (action.label.toLowerCase().includes(typed) || action.hint.toLowerCase().includes(typed)),
   );

@@ -192,6 +192,7 @@ func (w *work) readCard(ctx context.Context, it item, now *card) (*card, error) 
 		input.F("name", "required|string|max:255"),
 		input.F("description", "sometimes|nullable|string|max:2000"),
 		input.F("collection", "sometimes|nullable|string"),
+		input.F("dashboard", "sometimes|nullable|string"),
 		input.F("kind", "required", input.In(string(widget.SQL), string(widget.Model), string(widget.Pivot))),
 		input.F("model", "sometimes|nullable|string"),
 		input.F("source", "sometimes|nullable|string"),
@@ -203,6 +204,9 @@ func (w *work) readCard(ctx context.Context, it item, now *card) (*card, error) 
 	next := starting(now)
 	next.Slug, next.Name, next.Description = it.key, data.String("name"), data.StringOrNil("description")
 	if next.collection, err = w.inFolder(data); err != nil {
+		return nil, err
+	}
+	if err := w.onlyOn(next, data.String("dashboard"), now); err != nil {
 		return nil, err
 	}
 	next.model, next.source = data.String("model"), data.String("source")
@@ -226,7 +230,36 @@ func (w *work) readCard(ctx context.Context, it item, now *card) (*card, error) 
 		return nil, err
 	}
 
-	return next, boards.Define(ctx, &next.Widget, data.String("kind"), spec, dataset, source)
+	err = boards.DefineAmong(ctx, &next.Widget, data.String("kind"), spec, dataset, source, w.unsaved)
+	if err != nil {
+		return nil, err
+	}
+
+	return next, nil
+}
+
+// onlyOn makes a card be for one dashboard, or puts it in the library. As in the studio, one of
+// the library stays there: other dashboards and cards may show it.
+func (w *work) onlyOn(next *card, slug string, now *card) error {
+	next.dashboard, next.DashboardID = slug, nil
+	if slug == "" {
+		return nil
+	}
+	home := w.boards.stored[slug]
+	switch {
+	case home == nil && !w.has(Dashboards, slug):
+		return unknown("dashboard", slug)
+	case next.collection != "":
+		return refuse("A card that is only for one dashboard goes where it goes. Leave the collection out.", "field", "collection", "reason", "only_on_dashboard")
+	case now != nil && now.dashboard != slug:
+		return refuse("This card is in the library, or on another dashboard. Give the one of this dashboard another slug.", "field", "dashboard", "reason", "only_on_dashboard")
+	}
+	next.DashboardID = new(int64)
+	if home != nil {
+		*next.DashboardID = home.ID
+	}
+
+	return nil
 }
 
 func (w *work) readBoard(ctx context.Context, it item, now *board) (*board, error) {
@@ -271,7 +304,7 @@ func (w *work) readBoard(ctx context.Context, it item, now *board) (*board, erro
 		next.Timelines = new(string(stored))
 	}
 
-	layout, err := w.layout(data, now)
+	layout, err := w.layout(it.key, data, now)
 	if err != nil {
 		return nil, err
 	}
@@ -296,7 +329,7 @@ func (w *work) readBoard(ctx context.Context, it item, now *board) (*board, erro
 
 // layout reads where the cards go. Reading leaves out what makes no sense, and whoever wrote
 // the file has to know of it. The pictures of now stay where they are.
-func (w *work) layout(data input.Data, now *board) (*dashboard.Layout, error) {
+func (w *work) layout(home string, data input.Data, now *board) (*dashboard.Layout, error) {
 	sent, _ := data.Get("layout")
 	whole := &ordered.Map{}
 	if object, ok := sent.(*ordered.Map); ok {
@@ -315,6 +348,10 @@ func (w *work) layout(data input.Data, now *board) (*dashboard.Layout, error) {
 		slug := input.NewData(one).String("widget")
 		if slug != "" && w.cards.stored[slug] == nil && !w.has(Cards, slug) {
 			return nil, unknown("card", slug)
+		}
+		shown := cmp.Or(w.cardsRead[slug], w.cards.stored[slug])
+		if shown != nil && shown.dashboard != "" && shown.dashboard != home {
+			return nil, refuse(fmt.Sprintf("The card %q is only for the dashboard %q.", slug, shown.dashboard), "field", "layout", "reason", "only_on_dashboard")
 		}
 	}
 	written, err := lead(whole, w.ulids.Layout)

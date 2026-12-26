@@ -160,6 +160,9 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if a.author != nil && may.External() {
+		a.author = new(int64) // who made something is not told to the people of a customer
+	}
 	found := results{[]hit{}, []hit{}, []hit{}, []hit{}, []hit{}}
 	for i, look := range []func(context.Context, *permissions.Permissions, *asked) error{
 		found.dashboards, found.widgets, found.datasets, found.dataSources, found.collections,
@@ -178,7 +181,7 @@ func Index(r *web.Request) *web.Response {
 // matching is the content with the text in one of the columns, in alphabetical order. The
 // verified comes before: of four dashboards called Sales, it is the one to open.
 func matching[M any](ctx context.Context, may *permissions.Permissions, a *asked, vouched bool, columns ...string) ([]M, error) {
-	query := content.Query[M](ctx, may)
+	query := content.Library(content.Query[M](ctx, may))
 	if a.term != "" && !a.inSQL {
 		query = query.WhereGroup(func(q *model.Builder[M]) *model.Builder[M] {
 			for _, column := range columns {

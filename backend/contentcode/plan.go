@@ -12,10 +12,13 @@ import (
 	"slices"
 
 	"app/api"
+	"app/boards"
 	"app/engine/modelcode"
 	"app/engine/ordered"
+	"app/engine/sqlgen"
 	"app/models"
 	"app/permissions"
+	"app/solutions"
 	"app/tenant"
 )
 
@@ -64,7 +67,7 @@ var written = map[Kind][]string{
 	Snippets:    {"name", "description", "sql"},
 	Glossary:    {"term", "definition"},
 	Timelines:   {"timeline", "name", "description", "icon", "color", "archived", "dashboard", "model", "events"},
-	Cards:       {"card", "name", "description", "collection", "kind", "model", "source", "spec"},
+	Cards:       {"card", "name", "description", "collection", "dashboard", "kind", "model", "source", "spec"},
 	Dashboards:  {"dashboard", "name", "description", "collection", "theme", "published", "refresh", "timelines", "filters", "layout"},
 }
 
@@ -77,11 +80,14 @@ type work struct {
 	modelPlan *modelcode.Plan
 	items     map[Kind][]item
 	// By slug, as the files would leave them.
-	datasets map[string]*models.Dataset
-	sources  map[int64]*models.DataSource
-	folders  map[string]int64
-	looks    map[string]int64
-	prune    bool
+	datasets  map[string]*models.Dataset
+	cardsRead map[string]*card
+	sources   map[int64]*models.DataSource
+	folders   map[string]int64
+	looks     map[string]int64
+	unsaved   boards.Unsaved // nil once they are being saved
+	prune     bool
+	gone      map[string]bool // dashboards that went to the trash
 }
 
 // NewPlan tells what applying the files would do. It writes nothing.
@@ -123,10 +129,12 @@ func prepare(ctx context.Context, may *permissions.Permissions, files modelcode.
 	w := &work{
 		Content: content, may: may, files: files, prune: prune, items: map[Kind][]item{},
 		plan:     &Plan{Entries: []*Entry{}, Notices: []modelcode.Notice{}, Counts: map[string]int{}, CanApply: true},
-		datasets: map[string]*models.Dataset{}, sources: map[int64]*models.DataSource{},
+		datasets: map[string]*models.Dataset{}, cardsRead: map[string]*card{}, sources: map[int64]*models.DataSource{},
 	}
 	w.read()
 	w.name()
+	w.sortCards()
+	w.unsaved = w.next
 	err = each(ctx, tenant.Query[models.DataSource](ctx), func(source *models.DataSource) { w.sources[source.ID] = source })
 	if err != nil {
 		return nil, err
@@ -150,7 +158,15 @@ func prepare(ctx context.Context, may *permissions.Permissions, files modelcode.
 	if err := compare(w, w.timelines, func(it item, now *events) (*events, error) { return w.readTimeline(ctx, it, now) }); err != nil {
 		return nil, err
 	}
-	if err := compare(w, w.cards, func(it item, now *card) (*card, error) { return w.readCard(ctx, it, now) }); err != nil {
+	err = compare(w, w.cards, func(it item, now *card) (*card, error) {
+		next, err := w.readCard(ctx, it, now)
+		if next != nil {
+			w.cardsRead[it.key] = next
+		}
+
+		return next, err
+	})
+	if err != nil {
 		return nil, err
 	}
 	if err := compare(w, w.boards, func(it item, now *board) (*board, error) { return w.readBoard(ctx, it, now) }); err != nil {
@@ -274,6 +290,50 @@ func (w *work) placeModel(slug string, n int) {
 		ulid := fmt.Sprintf("m%025d", n)
 		w.ulids.Models[slug], w.slugs.Models[ulid] = ulid, slug
 	}
+}
+
+// sortCards puts each card after the ones that it reads. The ones that read each other in a
+// circle are refused later, as in the studio.
+func (w *work) sortCards() {
+	at := map[string]int{}
+	for i, it := range w.items[Cards] {
+		at[it.key] = i
+	}
+	sorted, seen := []item{}, map[int]bool{}
+	var add func(i int)
+	add = func(i int) {
+		if seen[i] {
+			return
+		}
+		seen[i] = true
+		it := w.items[Cards][i]
+		if it.document != nil {
+			spec, _ := it.document.Get("spec")
+			answers, _ := solutions.CardsRead(spec)
+			for _, slug := range answers {
+				if other, ok := at[slug]; ok {
+					add(other)
+				}
+			}
+		}
+		sorted = append(sorted, it)
+	}
+	for i := range w.items[Cards] {
+		add(i)
+	}
+	w.items[Cards] = sorted
+}
+
+// next gives a card or a model as the files would leave it, to the cards that read it.
+func (w *work) next(named sqlgen.Source) (*models.Widget, *models.Dataset) {
+	if named.Model != "" {
+		return nil, w.datasets[w.slugs.Models[named.Model]]
+	}
+	if next := w.cardsRead[w.slugs.Widgets[named.Widget]]; next != nil {
+		return &next.Widget, w.datasets[next.model]
+	}
+
+	return nil, nil
 }
 
 func (w *work) has(kind Kind, key string) bool {

@@ -9,7 +9,6 @@ import (
 	"app/aikeys"
 	"app/api"
 	"app/conversations"
-	"app/engine/failure"
 	"app/engine/llm"
 	"app/input"
 	"app/tenant"
@@ -72,7 +71,7 @@ func Chat(r *web.Request) *web.Response {
 	if decisions == nil {
 		// What a person decides goes on with a question that was counted.
 		if turn.Reserved, err = aikeys.Reserve(r, chosen.Surface()); err != nil {
-			return web.Fail(limited(err))
+			return web.Fail(aikeys.Refused(err))
 		}
 	}
 	if err := prepare(r, turn, data, decisions); err != nil {
@@ -83,17 +82,6 @@ func Chat(r *web.Request) *web.Response {
 		WithHeader("Access-Control-Expose-Headers", conversationHeader).
 		WithHeader("Cache-Control", "no-cache, no-transform, private").
 		WithHeader("X-Accel-Buffering", "no") // a proxy would keep the text to itself
-}
-
-// limited tells who asks which of the limits ended.
-func limited(err error) error {
-	over, ok := errors.AsType[*aikeys.Exhausted](err)
-	if !ok {
-		return err
-	}
-
-	return api.Fail(http.StatusTooManyRequests, api.AILimitReached, "The questions of this month are used up.",
-		failure.Details("limit", over.Quota.Limit, "period", over.Period, "whose", over.Whose))
 }
 
 // prepare stores what the person said.

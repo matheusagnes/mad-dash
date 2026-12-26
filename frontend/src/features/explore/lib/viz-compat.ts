@@ -14,7 +14,7 @@
 import { vizMeta } from '@/features/widgets/viz-registry';
 import type { ResultColumn, WellMapping } from '@/features/widgets/types';
 import { endingOf } from '@/features/widgets/lib/steps';
-import { questionQuery, summarized } from './question-spec';
+import { isTogether, questionQuery, summarized } from './question-spec';
 import { isGroupStep, stagesOf, type ExploreQuestion, type ExploreViz } from '../types';
 
 export type VizAccept = { ok: true } | { ok: false; reasonKey: string };
@@ -23,8 +23,18 @@ export type VizAccept = { ok: true } | { ok: false; reasonKey: string };
  * The two-well view of a question the registry understands: the FIRST
  * grouping plays the label column, the aggregates play the value columns.
  */
-export function questionMapping(question: ExploreQuestion): WellMapping {
-  const { groups, numbers, calculations } = endingOf(questionQuery(question.steps));
+export function questionMapping(
+  question: ExploreQuestion,
+  columns: ResultColumn[] = [],
+): WellMapping {
+  const { groups, numbers, calculations } = stagesOf(question.steps).some(isTogether)
+    ? endingOf(questionQuery(question))
+    : // Every column of a saved question goes on.
+      {
+        groups: columns.filter((column) => column.type !== 'number').map(({ name }) => name),
+        numbers: columns.filter((column) => column.type === 'number').map(({ name }) => name),
+        calculations: [],
+      };
   return {
     labelCol: groups[0] ?? null,
     groupCols: groups.slice(1),
@@ -50,7 +60,7 @@ export function vizAccepts(
     if (metrics === 0) return { ok: false, reasonKey: 'explore:viz.reasons.pivotNeedsMetric' };
     return { ok: true };
   }
-  return vizMeta(viz).accepts(questionMapping(question), columns);
+  return vizMeta(viz).accepts(questionMapping(question, columns), columns);
 }
 
 /** Every viz with its verdict, in switcher order. */

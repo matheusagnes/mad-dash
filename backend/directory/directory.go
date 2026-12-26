@@ -55,9 +55,10 @@ func Change[T any](ctx context.Context, fn func(ctx context.Context) (T, error))
 	})
 }
 
-// Members reads everybody the organization has, including who lost the access.
+// Members reads everybody the organization has, including who lost the access. The people of its
+// customers are not of its directory, and signing in at its provider does not make them members.
 func Members(ctx context.Context) *model.Builder[models.Membership] {
-	return tenant.People(ctx).With("user")
+	return tenant.People(ctx).WhereEq("external", false).With("user")
 }
 
 // Add puts somebody new in the organization.

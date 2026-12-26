@@ -1,6 +1,7 @@
 package boards
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
 	"net/http"
@@ -11,7 +12,6 @@ import (
 	"app/engine/model"
 	"app/models"
 	"app/permissions"
-	"app/semantic"
 )
 
 // Published tells what a version says of itself, with nothing about how its numbers are
@@ -140,6 +140,45 @@ func NotSeen() error {
 	return api.Fail(http.StatusForbidden, api.AuthForbidden, "You do not have access to this content.")
 }
 
+// ReadsOthers are the cards that read something besides their model. A filter chooses rows of
+// the question, and not of what it reads.
+func (d *Document) ReadsOthers() ([]string, error) {
+	var names []string
+	err := d.eachCard(func(_ string, card *Card) {
+		if len(card.Spec.Sources()) > 0 {
+			names = append(names, card.Name)
+		}
+	})
+	slices.Sort(names)
+
+	return names, err
+}
+
+// Unmatched are the cards with rows of a joined source that match none of the question, when
+// some lock does not choose the rows of the card: those would be there for everybody.
+func (d *Document) Unmatched(locks map[string]any) ([]string, error) {
+	var names []string
+	err := d.eachCard(func(ulid string, card *Card) {
+		keeps := slices.ContainsFunc(card.Spec.Questions(), func(question sqlgen.Question) bool {
+			return slices.ContainsFunc(question.Joins, func(join sqlgen.Join) bool { return join.Type == model.RightJoin || join.Type == model.FullJoin })
+		})
+		if !keeps {
+			return
+		}
+		reached := card.reach()
+		for name := range locks {
+			if !d.Chooses(name, ulid, reached) {
+				names = append(names, card.Name)
+
+				return
+			}
+		}
+	})
+	slices.Sort(names)
+
+	return names, err
+}
+
 func (d *Document) eachCard(see func(ulid string, card *Card)) error {
 	for _, frozen := range d.Frozen() {
 		card := Card{Kind: frozen.Kind}
@@ -149,11 +188,11 @@ func (d *Document) eachCard(see func(ulid string, card *Card)) error {
 				return fmt.Errorf("the model %s is not in the version", *frozen.Dataset)
 			}
 			card.Dataset = &models.Dataset{ULID: *frozen.Dataset, Definition: string(frozen.Definition)}
-			if card.Model, err = semantic.Open(card.Dataset); err != nil {
-				return err
-			}
 		}
-		if card.Spec, err = specOf(string(frozen.Kind), string(d.version.Widgets[frozen.Widget].Spec)); err != nil {
+		stored := d.version.Widgets[frozen.Widget]
+		card.Widget, card.Name = &models.Widget{ULID: frozen.Widget}, stored.Name
+		card.Source = &models.DataSource{Engine: d.version.DataSources[*cmp.Or(frozen.Source, new(string))].Engine}
+		if err = card.open(string(stored.Spec), d.frozenFeeds()); err != nil {
 			return err
 		}
 		see(frozen.Widget, &card)
@@ -165,6 +204,6 @@ func (d *Document) eachCard(see func(ulid string, card *Card)) error {
 // Seen tells whether the member may see the widget and the numbers. The source of a
 // published widget may not be the one it has now.
 func (c *Card) Seen(may *permissions.Permissions) bool {
-	return may.SeeContent(permissions.Place{Collection: c.Widget.CollectionID, Source: &c.Widget.DataSourceID}) &&
+	return c.Sees(may) && may.SeeContent(permissions.Place{Collection: c.Widget.CollectionID, Source: &c.Widget.DataSourceID}) &&
 		(c.Source == nil || may.See(models.DataSourceSubject, c.Source.ID))
 }

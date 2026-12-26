@@ -46,6 +46,7 @@ type DataSource struct {
 	CacheClearedAt            *time.Time `json:"-"`
 	LastCheckedAt             *time.Time `json:"-"`
 	Restricted                bool       `json:"-"`
+	CustomerID                *int64     `json:"-"` // restricted, when there is one
 	RowSecurityEnabled        bool       `json:"-"` // whoever turns it on calls semantic.ForgetCopies
 	RowSecurityConnectionHash *string    `json:"-"`
 	CreatedBy                 *int64     `json:"-"`

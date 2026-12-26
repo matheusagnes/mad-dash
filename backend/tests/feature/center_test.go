@@ -1,6 +1,7 @@
 package feature_test
 
 import (
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -203,7 +204,7 @@ func TestWhatIsOnlyReadFromOutsideIsUsed(t *testing.T) {
 	key := keyOf(t, w.client, w.ana, "Portal", models.Viewer, nil)
 	w.client.WithToken(key.Key).Get(rendered(byKey, dashboards+"/"+onlyCards)).AssertOK()
 	w.client.WithToken(key.Key).Get(widgets + "/" + alone + "/render").AssertOK()
-	owner.PostJSON("/api/v1/cache/dashboards/"+warmed+"/warm", nil).AssertStatus(http.StatusAccepted)
+	owner.PostJSON("/api/v1/cache/dashboards/"+warmed+"/warm", nil).AssertOK()
 
 	found := map[string]bool{}
 	for _, one := range w.findings("unused") {
@@ -216,6 +217,40 @@ func TestWhatIsOnlyReadFromOutsideIsUsed(t *testing.T) {
 	}
 	if !found[warmed] || !found[never] {
 		t.Error("what only the server reads is said to be used")
+	}
+}
+
+// What a question reads is used by it, and missed by it when it is gone.
+func TestWhatAnotherCardReadsIsNeeded(t *testing.T) {
+	r := reused(t, nil)
+	w := &told{t: t, client: r.client, ana: r.ana, source: r.source}
+	board := arranged(t, r.client, r.ana, "Bosses",
+		r.make(t, "By question", about(r.ofSales), nil),
+		r.make(t, "By model", joinedTo(map[string]any{"model": r.regions.ULID}, "called", "boss"), map[string]any{"datasetUlid": r.sales.ULID}),
+		r.make(t, "By table", joinedTo(map[string]any{"table": "regions"}, "name", "boss"), map[string]any{"datasetUlid": r.sales.ULID}),
+	)
+	r.client.Travel(100 * 24 * time.Hour)
+	w.ana.Token = another(t, r.client, &r.ana.User, nil) // the other one ended
+	r.client.WithToken(w.ana.Token).Get(board).AssertOK()
+	if got := w.findings("unused"); len(got) != 0 {
+		t.Errorf("what others read is unused: %+v", got)
+	}
+	r.client.Command("mad-dash:sync-schemas").AssertSuccessful()
+	if got := w.findings("broken"); len(got) != 0 {
+		t.Errorf("nothing is gone, and got %+v", got)
+	}
+
+	w.exec("DROP TABLE regions")
+	r.client.Command("mad-dash:sync-schemas").AssertSuccessful()
+	gone := db.Values{"deleted_at": date.Now(r.client.Context())}
+	change(t, r.client, "widgets", r.ofSales, gone)
+	change(t, r.client, "datasets", r.regions.ULID, gone)
+	reasons := map[string]string{}
+	for _, one := range w.findings("broken") {
+		reasons[one.Name] = one.Reason
+	}
+	if want := map[string]string{"By question": "missing_card", "By model": "missing_model", "By table": "missing_tables"}; !maps.Equal(reasons, want) {
+		t.Errorf("got %v", reasons)
 	}
 }
 
@@ -312,6 +347,32 @@ func TestWhatIsOpenAndWhatIsOff(t *testing.T) {
 	}
 	if after["second_owner"].Risk != monitoring.Guarded {
 		t.Error("two owners are not enough")
+	}
+}
+
+// Somebody of a customer is not of the house: only what is of their customer may go to them.
+func TestAReportToAnotherCustomerGoesOutside(t *testing.T) {
+	a := openClientele(t, nil)
+	strangers := func() int {
+		t.Helper()
+		a.client.Travel(time.Minute)
+		for _, one := range data[[]monitoring.Check](t, a.owner.Get(center+"security").AssertOK()) {
+			if one.Code == "reports_to_strangers" {
+				return one.Count
+			}
+		}
+		t.Fatal("there is no such check")
+
+		return 0
+	}
+	report := map[string]any{"frequency": "daily", "hour": 9, "format": "pdf", "recipients": []string{"pia@one.example.com"}}
+	made := a.made(a.kilo.board+"/subscriptions", report)
+	if count := strangers(); count != 0 {
+		t.Errorf("what is of her customer goes outside: %d", count)
+	}
+	a.owner.PatchJSON(a.kilo.board+"/subscriptions/"+made, map[string]any{"recipients": []string{"quin@two.example.com"}}).AssertOK()
+	if count := strangers(); count != 1 {
+		t.Errorf("what goes to another customer is not told: %d", count)
 	}
 }
 

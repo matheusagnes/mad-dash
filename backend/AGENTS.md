@@ -39,6 +39,9 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
   what each column means.
 - `boards/`: widgets and dashboards: saving, publishing and drawing them. What a reader gets
   comes from the published version, layout, filters and widgets alike.
+- `customers/`: the clients of the organization: what is of each one, its team, its people, archiving.
+  Who sees what is still decided in `permissions/`, and `access/customer.go` has the only routes that
+  the people of a customer have.
 - `content/`: what every kind of content has: lists, collections, stars, pins and badges.
 - `versions/`: each model and widget as it was every time it was saved. `semantic.Save` and
   `boards.SaveWidget` write them: nothing else changes the content of one.

@@ -12,6 +12,7 @@ import (
 
 	"app/api"
 	"app/boards"
+	"app/customers"
 	"app/deliveries"
 	"app/engine/schedule"
 	"app/models"
@@ -83,9 +84,16 @@ func Scheduled(ctx context.Context) ([]Planned, error) {
 	if err != nil {
 		return nil, err
 	}
+	awake, err := customers.Awake(ctx, tenant.Query[models.DataSource](ctx)).Pluck[int64](ctx, "id")
+	if err != nil {
+		return nil, err
+	}
 	ofDataset := map[int64]*Subject{}
 	for i := range datasets {
 		dataset := &datasets[i]
+		if !slices.Contains(awake, dataset.DataSourceID) {
+			continue // of an archived customer
+		}
 		ofDataset[dataset.ID] = &Subject{Kind: models.DatasetKind, ULID: dataset.ULID, Name: dataset.Name}
 		copied, err := dataset.Copy()
 		if err != nil {

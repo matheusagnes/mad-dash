@@ -75,18 +75,20 @@ export function adhocDefinition(table: SchemaTable): DatasetDefinition {
 /**
  * The widget payload for a question. `datasetUlid` is the model it saves
  * against — the question's own for a dataset source, the freshly promoted one
- * for a table source.
+ * for a table source, and none for a question about a saved one.
  */
 export function widgetPayloadFor(
   question: ExploreQuestion,
   name: string,
-  datasetUlid: string,
+  datasetUlid: string | null,
   description?: string | null,
 ): WidgetPayload {
   return {
     name,
     ...(description !== undefined ? { description } : {}),
-    datasetUlid,
+    ...(datasetUlid === null
+      ? { dataSourceUlid: question.source.dataSourceUlid ?? undefined }
+      : { datasetUlid }),
     kind: questionKind(question),
     spec: saveSpec(question),
   };

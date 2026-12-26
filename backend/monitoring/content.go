@@ -15,7 +15,7 @@ import (
 
 	"app/api"
 	"app/boards"
-	"app/engine/ordered"
+	"app/engine/sqlgen"
 	"app/engine/widget"
 	"app/models"
 	"app/moving"
@@ -103,10 +103,11 @@ type Content struct {
 	widgets  []models.Widget
 	boards   []models.Dashboard
 	placed   map[string][]int64 // the dashboards of each card, by its ULID
+	needed   map[string]bool    // the ULIDs of what other cards, and the filters of dashboards, read
 }
 
 func ReadContent(ctx context.Context) (*Content, error) {
-	c := &Content{placed: map[string][]int64{}}
+	c := &Content{placed: map[string][]int64{}, needed: map[string]bool{}}
 	var err error
 	if c.datasets, err = tenant.Query[models.Dataset](ctx).OrderBy("name").OrderBy("id").Get(ctx); err != nil {
 		return nil, err
@@ -116,6 +117,15 @@ func ReadContent(ctx context.Context) (*Content, error) {
 	}
 	if c.boards, err = tenant.Query[models.Dashboard](ctx).OrderBy("name").OrderBy("id").Get(ctx); err != nil {
 		return nil, err
+	}
+	for i := range c.widgets {
+		reads, err := boards.Reads(&c.widgets[i])
+		if err != nil {
+			continue // Broken says it
+		}
+		for _, source := range reads {
+			c.needed[source.Widget], c.needed[source.Model] = true, true
+		}
 	}
 	var published []int64
 	for i := range c.boards {
@@ -146,6 +156,11 @@ func (c *Content) place(ctx context.Context, board *models.Dashboard, read func(
 		tenant.Unreadable(ctx, "dashboard", board.ID, err)
 
 		return
+	}
+	for i := range document.Filters {
+		if from := document.Filters[i].Source; from != nil {
+			c.needed[from.Dataset] = true
+		}
 	}
 	for _, ulid := range document.Layout.Widgets() {
 		if !slices.Contains(c.placed[ulid], board.ID) {
@@ -218,7 +233,7 @@ func (c *Content) Unused(ctx context.Context, since time.Time) ([]Finding, error
 	for i := range c.widgets {
 		card := &c.widgets[i]
 		// A dashboard that nobody opens is said by itself, and not by each of its cards.
-		if len(c.placed[card.ULID]) == 0 && drawn[card.ID] == 0 && !slices.Contains(watched, card.ID) && card.CreatedAt.Before(since) {
+		if len(c.placed[card.ULID]) == 0 && !c.needed[card.ULID] && drawn[card.ID] == 0 && !slices.Contains(watched, card.ID) && card.CreatedAt.Before(since) {
 			found = append(found, finding(models.WidgetKind, card.ULID, card.Name, card.CreatedAt))
 		}
 	}
@@ -230,7 +245,7 @@ func (c *Content) Unused(ctx context.Context, since time.Time) ([]Finding, error
 	}
 	for i := range c.datasets {
 		dataset := &c.datasets[i]
-		if !feeds[dataset.ID] && !slices.Contains(asked, dataset.ID) && dataset.CreatedAt.Before(since) {
+		if !feeds[dataset.ID] && !c.needed[dataset.ULID] && !slices.Contains(asked, dataset.ID) && dataset.CreatedAt.Before(since) {
 			found = append(found, finding(models.DatasetKind, dataset.ULID, dataset.Name, dataset.CreatedAt))
 		}
 	}
@@ -281,6 +296,7 @@ func (c *Content) Duplicated(ctx context.Context) []Finding {
 // Why something is broken, beside the reasons of package moving.
 const (
 	NoModel       = "missing_model"
+	NoCard        = "missing_card" // that it reads the answer of
 	NoConnection  = "missing_connection"
 	MissingFields = "missing_fields"
 )
@@ -329,6 +345,13 @@ func (c *Content) Broken(ctx context.Context) ([]Finding, error) {
 			names[dataset.ID] = known
 		}
 	}
+	known := map[sqlgen.Source]map[string]bool{} // what the cards can read, and the names of the models
+	for i := range c.datasets {
+		known[sqlgen.Source{Model: c.datasets[i].ULID}] = names[c.datasets[i].ID]
+	}
+	for i := range c.widgets {
+		known[sqlgen.Source{Widget: c.widgets[i].ULID}] = nil
+	}
 	for i := range c.widgets {
 		card := &c.widgets[i]
 		created[card.ULID] = card.CreatedAt
@@ -337,33 +360,42 @@ func (c *Content) Broken(ctx context.Context) ([]Finding, error) {
 
 			continue
 		}
-		if card.DatasetID == nil {
+		if widget.Kind(card.Kind) == widget.SQL {
 			reads[card.DataSourceID].Widgets = append(reads[card.DataSourceID].Widgets, *card)
 
 			continue
 		}
-		known, exists := names[*card.DatasetID]
-		if !exists {
-			broken(models.WidgetKind, card.ULID, card.Name, NoModel, nil)
-
-			continue
-		}
-		if known == nil {
-			continue // its model is said to be broken
-		}
-		stored, err := ordered.Decode([]byte(card.Spec))
-		var spec *widget.Spec
-		if err == nil {
-			spec, err = widget.Parse(widget.Kind(card.Kind), stored)
-		}
+		spec, err := boards.Asked(card)
 		if err != nil {
 			broken(models.WidgetKind, card.ULID, card.Name, moving.Unreadable, nil)
 
 			continue
 		}
+		if reason, missing := lacking(spec, known); reason != "" {
+			broken(models.WidgetKind, card.ULID, card.Name, reason, missing)
+
+			continue
+		}
+		reads[card.DataSourceID].Widgets = append(reads[card.DataSourceID].Widgets, *card)
+		if card.DatasetID == nil {
+			if !spec.AsksQuestion() {
+				broken(models.WidgetKind, card.ULID, card.Name, NoModel, nil)
+			}
+
+			continue
+		}
+		has, exists := names[*card.DatasetID]
+		if !exists {
+			broken(models.WidgetKind, card.ULID, card.Name, NoModel, nil)
+
+			continue
+		}
+		if has == nil {
+			continue // its model is said to be broken
+		}
 		var missing []string
 		for _, name := range slices.Concat(spec.Refs(), spec.Segments()) {
-			if !known[name] && !slices.Contains(missing, name) {
+			if !has[name] && !slices.Contains(missing, name) {
 				missing = append(missing, name)
 			}
 		}
@@ -389,6 +421,32 @@ func (c *Content) Broken(ctx context.Context) ([]Finding, error) {
 	}
 
 	return found, nil
+}
+
+// lacking finds what a question reads by its id and is not there: a model, another card, or
+// fields of the model.
+func lacking(spec *widget.Spec, known map[sqlgen.Source]map[string]bool) (reason string, missing []string) {
+	for _, source := range spec.Sources() {
+		if source.Table != "" {
+			continue // package moving looks at the tables
+		}
+		names, exists := known[source]
+		switch {
+		case !exists && source.Widget != "":
+			return NoCard, nil
+		case !exists:
+			return NoModel, nil
+		case names == nil:
+			continue // a card, or a model that is said to be broken
+		}
+		for _, name := range spec.RefsTo(source) {
+			if !names[name] && !slices.Contains(missing, name) {
+				reason, missing = MissingFields, append(missing, name)
+			}
+		}
+	}
+
+	return reason, missing
 }
 
 // Counted says since when there is a count of what people look at, or nil when nothing is

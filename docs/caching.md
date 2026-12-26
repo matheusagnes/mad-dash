@@ -126,6 +126,6 @@ deleting the model, drops every rollup table it owned; the configuration survive
 next run rebuilds it. What may and may not be answered from one — and why — is in
 [semantic-layer.md](semantic-layer.md#pre-aggregations).
 
-Questions [in steps](semantic-layer.md#questions-in-steps), or with columns or metrics of their
+Questions [in steps](semantic-layer.md#questions-in-steps), with joins, or with columns or metrics of their
 own, always go to the data source, and no pre-aggregation is suggested for them: what is stored has
 the names of the model, and not the ones that somebody wrote for one question.

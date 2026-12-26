@@ -2,6 +2,7 @@ package monitoring
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"time"
 
@@ -182,26 +183,49 @@ func (c *checks) outside() {
 	c.add("reports_to_strangers", strangers)
 }
 
-// strangers are the cards and dashboards that are sent to addresses that no member has.
+// strangers are the cards and dashboards that are sent to addresses that no member has, or that are
+// of somebody of a customer that they do not belong to.
 func (c *checks) strangers() ([]Subject, error) {
 	members, err := tenant.People(c.ctx).WhereNull("deactivated_at").With("user").Get(c.ctx)
 	if err != nil {
 		return nil, err
 	}
-	inside := map[string]bool{}
+	inside, external := map[string]bool{}, map[string]int64{}
 	for i := range members {
-		if members[i].User != nil {
-			inside[strings.ToLower(members[i].User.Email)] = true
+		user := members[i].User
+		switch {
+		case user == nil:
+		case members[i].External:
+			external[strings.ToLower(user.Email)] = user.ID
+		default:
+			inside[strings.ToLower(user.Email)] = true
 		}
 	}
-	outside := func(addresses []string) bool {
-		for _, address := range addresses {
-			if !inside[strings.ToLower(address)] {
-				return true
+	organization := tenant.Organization(c.ctx).ID
+	belongs, err := db.Table("access_group_members").WhereEq("access_group_members.organization_id", organization).
+		Join("access_groups", "access_groups.id", "=", "access_group_members.access_group_id").WhereEq("access_groups.customer_part", models.People).
+		Select("access_group_members.user_id", "access_groups.customer_id").Get[belonging](c.ctx)
+	if err != nil {
+		return nil, err
+	}
+	shelves, err := db.Table("collections").WhereEq("organization_id", organization).WhereNotNull("customer_id").Select("id", "customer_id").Get[struct{ ID, CustomerID int64 }](c.ctx)
+	if err != nil {
+		return nil, err
+	}
+	customerOf := map[int64]int64{}
+	for _, shelf := range shelves {
+		customerOf[shelf.ID] = shelf.CustomerID
+	}
+	outside := func(addresses []string, collection *int64) bool {
+		return slices.ContainsFunc(addresses, func(address string) bool {
+			address = strings.ToLower(address)
+			if inside[address] {
+				return false
 			}
-		}
+			user, known := external[address]
 
-		return false
+			return !known || collection == nil || !slices.Contains(belongs, belonging{user, customerOf[*collection]})
+		})
 	}
 	alerts, err := tenant.Readable(c.ctx, tenant.Query[models.WidgetAlert](c.ctx).WhereEq("enabled", true).OrderBy("id"))
 	if err != nil {
@@ -221,13 +245,21 @@ func (c *checks) strangers() ([]Subject, error) {
 	if err := names.Find(c.ctx); err != nil {
 		return nil, err
 	}
+	cards, err := placesOf(c.ctx, "widgets")
+	if err != nil {
+		return nil, err
+	}
+	places, err := placesOf(c.ctx, "dashboards")
+	if err != nil {
+		return nil, err
+	}
 	for i := range alerts {
-		if card := names.Of(models.WidgetKind, alerts[i].WidgetID); card != nil && !card.Deleted && outside(alerts[i].Recipients.V) {
+		if card := names.Of(models.WidgetKind, alerts[i].WidgetID); card != nil && !card.Deleted && outside(alerts[i].Recipients.V, cards[alerts[i].WidgetID]) {
 			sent = append(sent, *card)
 		}
 	}
 	for i := range reports {
-		if board := names.Of(models.DashboardKind, reports[i].DashboardID); board != nil && !board.Deleted && outside(reports[i].Recipients.V) {
+		if board := names.Of(models.DashboardKind, reports[i].DashboardID); board != nil && !board.Deleted && outside(reports[i].Recipients.V, places[reports[i].DashboardID]) {
 			sent = append(sent, *board)
 		}
 	}
@@ -304,4 +336,21 @@ func (c *checks) rules() {
 	c.turned("private_networks_blocked", services.From(c.ctx).Guard.BlockPrivate)
 	c.turned("registration_closed", !settings.RegistrationEnabled)
 	c.turned("encrypted_address", strings.HasPrefix(settings.URL, "https://"))
+}
+
+// belonging is somebody who is of a customer.
+type belonging struct{ UserID, CustomerID int64 }
+
+// placesOf are the collections of the content in a table, by its id.
+func placesOf(ctx context.Context, table string) (map[int64]*int64, error) {
+	found, err := db.Table(table).WhereEq("organization_id", tenant.Organization(ctx).ID).Select("id", "collection_id").Get[struct {
+		ID           int64
+		CollectionID *int64
+	}](ctx)
+	of := map[int64]*int64{}
+	for _, one := range found {
+		of[one.ID] = one.CollectionID
+	}
+
+	return of, err
 }
