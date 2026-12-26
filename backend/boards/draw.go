@@ -258,6 +258,7 @@ type drawer struct {
 	today    time.Time
 	emit     []widget.Emit
 	table    *table // when it is read as one
+	own      bool   // the model has something that is only in the question, so no copy of it answers
 	notices  []block.Notice
 	everyRow bool // whether the reader may see all the rows
 	goals    map[string]*goal
@@ -339,7 +340,7 @@ func (c *Card) drawer(ctx context.Context, request *Request) (*drawer, error) {
 	}
 	d.values = maps.Clone(d.values)
 	maps.Copy(d.values, d.options.Params)
-	if err := d.regroup(ctx); err != nil {
+	if err := d.advance(ctx); err != nil {
 		return nil, err
 	}
 
@@ -694,7 +695,7 @@ func (d *drawer) totals(ctx context.Context, question sqlgen.Question, columns [
 // whole is the question with the conditions of the reader, to ask it for other groups. It is
 // not ok when some rows are hidden in a way that other groups would not hide.
 func (d *drawer) whole(question sqlgen.Question) (sqlgen.Question, bool) {
-	if slices.ContainsFunc(question.Filters, func(f model.Filter) bool { return d.Model.Metric(f.Field) != nil }) {
+	if question.Every || slices.ContainsFunc(question.Filters, func(f model.Filter) bool { return d.Model.Metric(f.Field) != nil }) {
 		return question, false
 	}
 	if d.table == nil {
@@ -839,7 +840,7 @@ func (d *drawer) read(ctx context.Context, rows int, listing *sqlgen.Listing, wr
 	options.MaxRows, options.Listing = rows, listing
 	// A copy compares texts in its own way, so it only gives pages in the order of the question.
 	pages := listing == nil || len(listing.Sort) == 0 && len(listing.Where) == 0 && listing.Totals == nil
-	if d.Dataset != nil && !d.request.Live && pages {
+	if d.Dataset != nil && !d.request.Live && !d.own && pages {
 		all := options
 		all.Rows = sqlgen.EveryRow
 		if asked, err := write(all); err == nil { // or the source says why not

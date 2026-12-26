@@ -97,6 +97,8 @@ goals.
 
 In a widget of a model, `{"set": "<goal>", "label": "Goal"}` in `display.style.goals` is a line, and
 `"goal": {"set": "<goal>", "unit": "month"}` beside `query` is what a gauge follows. Only an
-analysis of a model takes them: one in SQL is refused when it is saved. The MCP tool `list_goals` finds them and `get_goal_progress` tells how one is doing.
+analysis of a model takes them: one in SQL is refused when it is saved, and
+so is a [question in steps](semantic-layer.md#questions-in-steps), whose last numbers are not the metric
+of the model any more. The MCP tool `list_goals` finds them and `get_goal_progress` tells how one is doing.
 
 A [solution package](solution-packages.md) leaves the goals of the organization behind.

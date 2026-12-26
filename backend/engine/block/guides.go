@@ -58,6 +58,7 @@ const (
 	OtherPeriod   = "other_period"
 	ManySeries    = "many_series"
 	NoGoal        = "no_goal"
+	CutBefore     = "cut_before"
 )
 
 const maxExamples = 5

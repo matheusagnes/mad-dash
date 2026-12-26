@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/shared/ui/button';
 import { Label } from '@/shared/ui/label';
 import { useBuilderStore } from '../../builder-store';
+import { finalGroups } from '../../lib/model-fields';
 import type { ReportBand, ReportGroup, ReportSettings, ResultColumn } from '../../types';
 import { BandTexts } from './BandTexts';
 import { LetterheadField } from './LetterheadField';
@@ -151,14 +152,17 @@ function Groups({
 }) {
   const { t } = useTranslation('builder');
   const kind = useBuilderStore((s) => s.kind);
-  const dimensions = useBuilderStore((s) => s.draft.model.dimensions);
+  const model = useBuilderStore((s) => s.draft.model);
   if (kind !== 'model') {
     return <p className="text-xs text-muted-foreground">{t('report.groupsNeedModel')}</p>;
   }
 
-  const fields = dimensions.map(({ field, label }) => ({
+  const fields = finalGroups(model).map((field) => ({
     value: field,
-    label: label || columns.find((column) => column.name === field)?.label || field,
+    label:
+      model.dimensions.find((dimension) => dimension.field === field)?.label ||
+      columns.find((column) => column.name === field)?.label ||
+      field,
   }));
   // A group whose field left the analysis is not saved, so it is not here either.
   const shown = groups.filter((group) => fields.some(({ value }) => value === group.col));
