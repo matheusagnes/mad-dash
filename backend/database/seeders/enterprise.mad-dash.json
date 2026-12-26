@@ -405,10 +405,12 @@
             "align": {
               "arr": "right"
             },
-            "format": {
-              "kind": "currency",
-              "currency": "USD",
-              "decimals": 2
+            "formats": {
+              "arr": {
+                "kind": "currency",
+                "currency": "USD",
+                "decimals": 2
+              }
             }
           }
         },
@@ -634,10 +636,12 @@
             "align": {
               "arr": "right"
             },
-            "format": {
-              "kind": "currency",
-              "currency": "USD",
-              "decimals": 2
+            "formats": {
+              "arr": {
+                "kind": "currency",
+                "currency": "USD",
+                "decimals": 2
+              }
             }
           }
         },
@@ -860,10 +864,12 @@
               "arr": "right",
               "health": "right"
             },
-            "format": {
-              "kind": "currency",
-              "currency": "USD",
-              "decimals": 2
+            "formats": {
+              "arr": {
+                "kind": "currency",
+                "currency": "USD",
+                "decimals": 2
+              }
             }
           }
         },
@@ -1001,10 +1007,12 @@
             "align": {
               "amount": "right"
             },
-            "format": {
-              "kind": "currency",
-              "currency": "USD",
-              "decimals": 2
+            "formats": {
+              "amount": {
+                "kind": "currency",
+                "currency": "USD",
+                "decimals": 2
+              }
             }
           }
         },
@@ -1321,10 +1329,12 @@
               "invoice": "right",
               "seats": "right"
             },
-            "format": {
-              "kind": "currency",
-              "currency": "USD",
-              "decimals": 2
+            "formats": {
+              "invoice": {
+                "kind": "currency",
+                "currency": "USD",
+                "decimals": 2
+              }
             }
           }
         },

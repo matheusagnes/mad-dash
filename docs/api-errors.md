@@ -38,7 +38,7 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `auth.reset_invalid` | 422 | The link to choose a new password was already used, is older than one hour, or never existed. Ask for another. |
 | `ai.key_required` | 422 | The AI assistant needs an api key for this provider and the signed-in user has not stored one (BYOK). Add it under the assistant settings. |
 | `ai.provider_invalid` | 422 | The requested AI provider is not one mad-dash supports; `details.supported` lists the valid names. |
-| `alert.metric_unavailable` | 422 | The widget render exposes no numeric metric under the alert's `metricPath`; `details.available` lists the names it does expose (result columns for sql/model widgets, series or KPI labels otherwise). |
+| `alert.metric_unavailable` | 422 | The widget render exposes no numeric metric under the alert's `metricPath`; `details.available` lists the names it does expose (the columns of a table, and the labels of the series or KPIs of a chart, where the name of the column works too). |
 | `cache.policy_invalid` | 422 | The cache policy payload is unusable: `mode` must be `off`, `ttl` or `scheduled`, a `scheduled` policy needs a complete cadence, and `ttlS` must be a non-negative number of seconds. `details.field` names the offending path. |
 | `dashboard.invalid_draft` | 422 | The dashboard draft has problems that block publishing. All issues are reported at once in `details`, not just the first. |
 | `dataset.invalid_expression` | 422 | A calculated-field expression failed to parse or breaks a grammar rule (unknown function, aggregate outside a metric, over the size caps); `details` carries `line`, `col` and the offending `token`. |
@@ -59,6 +59,8 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `semantic.invalid_calculation` | 422 | A calculation over the answer of a question cannot be made: `details.reason` is `shape`, `name`, `needs_date`, `not_additive`, `unit`, `within` or `date`, explained in [Calculations over time](semantic-layer.md#calculations-over-the-answer). |
 | `semantic.too_many_groups` | 422 | A calculation needs every group of the question, and there are more than `MD_PIVOT_CELLS`. Add a filter or group by something larger. |
 | `sql.forbidden` | 422 | The SQL statement was rejected by the guard: only a single read-only SELECT (or WITH … SELECT) statement is allowed. |
+| `sql.parameter_list` | 422 | A parameter that takes several values is not between parentheses, as in `IN (:name)`; `details.param` names it. |
+| `sql.optional_piece` | 422 | A `[[ … ]]` of the SQL has no end, or is inside another one. |
 | `sso.cancelled` | — | The person gave up at the provider. This and the next three come in the address of the sign-in page of the studio, not in an answer of the API. |
 | `sso.no_account` | — | Google, Microsoft or GitHub vouched for an address that nobody here has and nobody invited. See [sign-in providers](sign-in-providers.md#who-enters). |
 | `sso.email_unverified` | — | The provider does not say that it checked the address. |

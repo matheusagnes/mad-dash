@@ -367,10 +367,16 @@ func (c *Card) reach() dashboard.Widget {
 	} else {
 		for _, param := range c.Model.Definition().Params {
 			reached.Params[param.Name] = param.Default
+			if param.Multiple {
+				reached.Lists = append(reached.Lists, param.Name)
+			}
 		}
 	}
 	for _, param := range c.Spec.Params {
 		reached.Params[param.Name] = param.Default
+		if param.Multiple {
+			reached.Lists = append(reached.Lists, param.Name)
+		}
 	}
 	for _, dimension := range c.Spec.Dimensions() {
 		// A calendar has a place for each day, and no other period fits in it.
@@ -412,7 +418,7 @@ func (d *drawer) askSQL(ctx context.Context) (*sources.Answer, error) {
 		}
 
 		return services.From(ctx).Databases.Ask(ctx, d.Source,
-			sources.Question{SQL: d.Spec.SQL, Values: d.values, Limit: limit}, d.origin, d.keep)
+			sources.Question{SQL: d.Spec.SQL, Values: d.values, Options: d.options, Limit: limit}, d.origin, d.keep)
 	}
 	if !d.table.reading.plain() {
 		if err := d.describe(ctx); err != nil {
@@ -565,14 +571,14 @@ func modeled(query *sqlgen.Query, rows [][]any, question sqlgen.Question) block.
 		}
 		named[name] = true
 		data.Columns[i] = block.Column{
-			Name: name, Type: result.Type(column.Type), Format: column.Format, Group: i < len(question.Dimensions), Bucket: column.Bucket,
+			Name: name, Label: column.Label, Type: result.Type(column.Type), Format: column.Format,
+			Group: i < len(question.Dimensions), Bucket: column.Bucket,
 		}
 	}
 
 	calculations := question.Calculations
-	for i, c := range calculations { // whose names nobody wrote to be read
-		at := len(data.Columns) - len(calculations) + i
-		data.Columns[at].Label, data.Columns[at].Of = query.Columns[at].Label, c.Metric
+	for i, c := range calculations {
+		data.Columns[len(data.Columns)-len(calculations)+i].Of = c.Metric
 	}
 
 	return data

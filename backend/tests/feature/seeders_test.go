@@ -38,10 +38,10 @@ func TestEveryCardOfTheSeededDashboardsHasNumbers(t *testing.T) {
 	seed(client, "enterprise")
 	member := entered(t, client)
 	found, err := model.Query[models.Dashboard]().OrderBy("id").Get(client.Context())
-	if err != nil || len(found) != 5 {
+	if err != nil || len(found) != 6 {
 		t.Fatal(len(found), err)
 	}
-	cards := map[string]int{"Sales Demo": 7, "Customer detail": 1, "Visão Executiva": 17, "Recurring Revenue": 27, "Customer Portal": 4}
+	cards := map[string]int{"Sales Demo": 7, "Customer detail": 1, "Visão Executiva": 17, "Galeria de gráficos": 18, "Recurring Revenue": 27, "Customer Portal": 4}
 	for _, board := range found {
 		var opened struct {
 			Data struct {
@@ -85,7 +85,7 @@ func TestSeedingAgainLeavesWhatPeopleDid(t *testing.T) {
 	seed(client, "showcase")
 	member := entered(t, client)
 	for _, table := range []string{"dashboards", "dashboard_versions"} {
-		left(t, client, table, 3)
+		left(t, client, table, 4)
 	}
 	board, err := model.Query[models.Dashboard]().WhereEq("name", "Sales Demo").First(client.Context())
 	if err != nil {
@@ -100,7 +100,7 @@ func TestSeedingAgainLeavesWhatPeopleDid(t *testing.T) {
 	}
 	contains(t, member.Get("/api/v1/organizations/current").AssertOK().Body, `"locale":"pt-BR"`)
 	for table, count := range map[string]int{
-		"users": 1, "organizations": 1, "data_sources": 2, "datasets": 4, "widgets": 56, "dashboards": 5, "dashboard_versions": 5,
+		"users": 1, "organizations": 1, "data_sources": 2, "datasets": 4, "widgets": 74, "dashboards": 6, "dashboard_versions": 6,
 		"dataset_rollups": 2, "timelines": 2, "timeline_events": 6, "favorites": 2, "pinned_items": 2, "public_links": 2,
 	} {
 		left(t, client, table, count)
@@ -210,10 +210,10 @@ func TestSeedingLeavesADashboardOfTheSameName(t *testing.T) {
 	for _, name := range []string{"demo", "showcase", "showcase"} {
 		seed(client, name)
 	}
-	left(t, client, "dashboards", 2)
+	left(t, client, "dashboards", 3)
 	member.Delete(dashboards + "/" + board)
 	seed(client, "demo")
-	left(t, client, "dashboards", 2)
+	left(t, client, "dashboards", 3)
 
 	client = tests.New(t, map[string]string{"MD_SQLITE_ROOT": t.TempDir()})
 	seed(client, "showcase")
@@ -223,7 +223,7 @@ func TestSeedingLeavesADashboardOfTheSameName(t *testing.T) {
 	}
 	seed(client, "showcase")
 	seed(client, "enterprise")
-	left(t, client, "dashboards", 5)
+	left(t, client, "dashboards", 6)
 }
 
 // The password is public, so the account never enters what somebody else made.

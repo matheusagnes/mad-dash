@@ -262,7 +262,7 @@ func (d *drawer) describe(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	answer, err := services.From(ctx).Databases.Ask(ctx, d.Source, sources.Question{SQL: sql, Values: d.values, Limit: TableRows}, d.origin, keep)
+	answer, err := services.From(ctx).Databases.Ask(ctx, d.Source, sources.Question{SQL: sql, Values: d.values, Options: d.options, Limit: TableRows}, d.origin, keep)
 	if err != nil {
 		return err
 	}
@@ -294,11 +294,12 @@ func listed(columns []sources.Column) []sqlgen.Listed {
 
 // sqlOfTable is the SELECT with the limit of the widget, which decides what the table has.
 func (d *drawer) sqlOfTable() (string, error) {
-	if d.table.limit == 0 {
-		return d.Spec.SQL, nil
+	sql, err := sqlgen.Statement(d.Spec.SQL, d.Source.Engine, d.values)
+	if err != nil || d.table.limit == 0 {
+		return sql, err
 	}
 
-	return sqltext.First(d.Spec.SQL, d.Source.Engine, d.table.limit)
+	return sqltext.First(sql, d.Source.Engine, d.table.limit)
 }
 
 // page asks for one of a SELECT, or for its totals.
@@ -319,7 +320,7 @@ func (d *drawer) selected(ctx context.Context, most int, listing *sqlgen.Listing
 	page := &sources.Page{Columns: d.table.columns, Options: d.options}
 	page.MaxRows, page.Listing = most, listing
 
-	return sources.Question{SQL: sql, Values: d.values, Page: page}, nil
+	return sources.Question{SQL: sql, Values: d.values, Options: d.options, Page: page}, nil
 }
 
 // finish tells where the page is, and gives the totals of every row when it has not all.

@@ -335,7 +335,7 @@ func (b *builder) kpis(m *widget.Map) (Block, error) {
 	for i, chosen := range m.Items {
 		column := b.find(chosen.Col)
 		item := KPI{
-			Label: cmp.Or(chosen.Label, b.label(column), chosen.Col), Value: chosen.Value, Sub: chosen.Sub, Delta: chosen.Delta,
+			Label: cmp.Or(chosen.Label, b.label(column), chosen.Col), Col: chosen.Col, Value: chosen.Value, Sub: chosen.Sub, Delta: chosen.Delta,
 			Dir: chosen.Dir, Tone: chosen.Tone, Info: chosen.Info, Format: b.format(column),
 			Color: cmp.Or(chosen.Color, b.color(i)), Comparisons: b.comparisons(chosen.Comparisons, row, chosen.Invert || b.style.Invert),
 		}
@@ -707,19 +707,22 @@ func (n named) color(name string) string {
 }
 
 func (s *series) values() ValueSeries {
-	return ValueSeries{s.Name, s.Color, s.numbers, s.missing, s.shares, s.format}
+	return ValueSeries{s.Name, s.Col, s.Color, s.numbers, s.missing, s.shares, s.format}
 }
 
 func (b *builder) bars(m *widget.Map) (Block, error) {
 	if m.LabelCol == "" || len(m.Series) == 0 {
 		return nil, refuse("map.labelCol and map.series[{name, col}] are required for bars.")
 	}
+	chosen, err := b.split(m.LabelCol, m)
+	if err != nil {
+		return nil, err
+	}
+	all, err := b.series(b.years(m.LabelCol, chosen))
 	label := b.find(m.LabelCol)
-	all, err := b.series(b.years(m.LabelCol, m.Series))
 	if err != nil || label < 0 {
 		return nil, cmp.Or(err, nothing())
 	}
-	label = b.find(m.LabelCol)
 	percent := b.style.Percent
 	stacked := b.style.Stacked || percent
 	if percent {
@@ -741,12 +744,15 @@ func (b *builder) line(m *widget.Map) (Block, error) {
 	if m.XCol == "" || len(m.Series) == 0 {
 		return nil, refuse("map.xCol and map.series[{name, col}] are required for %s.", b.header.Type)
 	}
+	chosen, err := b.split(m.XCol, m)
+	if err != nil {
+		return nil, err
+	}
+	all, err := b.series(b.years(m.XCol, chosen))
 	x := b.find(m.XCol)
-	all, err := b.series(b.years(m.XCol, m.Series))
 	if err != nil || x < 0 {
 		return nil, cmp.Or(err, nothing())
 	}
-	x = b.find(m.XCol)
 	isArea := b.header.Type == widget.Area
 	percent := isArea && b.style.Percent
 	if percent {
@@ -758,7 +764,7 @@ func (b *builder) line(m *widget.Map) (Block, error) {
 		Shown: b.shown(), Guides: guides,
 	}
 	for _, s := range all {
-		points := PointSeries{Name: s.Name, Color: s.Color, Points: s.numbers, Missing: s.missing, Shares: s.shares, Format: s.format}
+		points := PointSeries{Name: s.Name, Col: s.Col, Color: s.Color, Points: s.numbers, Missing: s.missing, Shares: s.shares, Format: s.format}
 		if b.header.Type == widget.Line {
 			points.Dashed, points.Area = new(s.Dashed), new(s.Area)
 		}
@@ -806,7 +812,7 @@ func (b *builder) combo(m *widget.Map) (Block, error) {
 			block.Bars = append(block.Bars, s.values())
 		} else {
 			block.Lines = append(block.Lines, PointSeries{
-				Name: s.Name, Color: s.Color, Points: s.numbers, Missing: s.missing, Dashed: new(s.Dashed), Format: s.format,
+				Name: s.Name, Col: s.Col, Color: s.Color, Points: s.numbers, Missing: s.missing, Dashed: new(s.Dashed), Format: s.format,
 			})
 		}
 	}

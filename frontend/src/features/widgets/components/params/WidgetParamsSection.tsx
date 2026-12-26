@@ -7,15 +7,14 @@
  */
 import { Plus, TriangleAlert, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { OrganizationPeriodPicker } from '@/features/settings/components/OrganizationPeriodPicker';
 import { cn } from '@/lib/cn';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
-import { Switch } from '@/shared/ui/switch';
 import { useBuilderStore } from '../../builder-store';
 import { extractPlaceholders, paramDiff, paramNames, suggestedParams } from '../../lib/sql-params';
-import { PARAM_KINDS, PARAM_TYPES, type WidgetParam } from '../../types';
+import { PARAM_KINDS, PARAM_TYPES, type ParamType, type WidgetParam } from '../../types';
+import { LinesInput, ParamUse, retyped } from './ParamUse';
 
 export interface ParamsServerError {
   missing: string[];
@@ -104,6 +103,7 @@ export function WidgetParamsSection({
               value={param.label ?? ''}
               onChange={(e) => updateParam(index, { label: e.target.value }, 'label')}
               onBlur={() => store.endCoalesce()}
+              aria-label={t('params.labelPlaceholder')}
               placeholder={t('params.labelPlaceholder')}
             />
             <div className="grid grid-cols-2 gap-2">
@@ -124,9 +124,7 @@ export function WidgetParamsSection({
               </Select>
               <Select
                 value={param.type ?? 'string'}
-                onValueChange={(type) =>
-                  updateParam(index, { type: type as WidgetParam['type'], default: null })
-                }
+                onValueChange={(type) => updateParam(index, retyped(type as ParamType))}
               >
                 <SelectTrigger aria-label={t('params.type')}>
                   <SelectValue />
@@ -140,45 +138,19 @@ export function WidgetParamsSection({
                 </SelectContent>
               </Select>
             </div>
-            {param.type === 'date' || param.type === 'date_range' ? (
-              <OrganizationPeriodPicker
-                label={t('params.defaultPlaceholder')}
-                value={
-                  param.default === null || param.default === undefined ? '' : String(param.default)
-                }
-                single={param.type === 'date'}
-                onChange={(value) => updateParam(index, { default: value === '' ? null : value })}
-              />
-            ) : (
-              <Input
-                value={
-                  param.default === null || param.default === undefined ? '' : String(param.default)
-                }
-                onChange={(e) =>
-                  updateParam(
-                    index,
-                    { default: e.target.value === '' ? null : e.target.value },
-                    'default',
-                  )
-                }
+            {param.kind === 'select' && (
+              <LinesInput
+                label={t('params.options')}
+                value={param.options ?? []}
+                onChange={(options) => updateParam(index, { options }, 'options')}
                 onBlur={() => store.endCoalesce()}
-                placeholder={t('params.defaultPlaceholder')}
               />
             )}
-            {param.type === 'date_range' && (
-              <p className="font-mono text-[11px] text-muted-foreground">
-                {paramNames(param)
-                  .map((name) => `:${name}`)
-                  .join('  ')}
-              </p>
-            )}
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs text-muted-foreground">{t('params.required')}</span>
-              <Switch
-                checked={param.required === true}
-                onCheckedChange={(required) => updateParam(index, { required })}
-              />
-            </div>
+            <ParamUse
+              param={param}
+              onChange={(patch, typing) => updateParam(index, patch, typing)}
+              onBlur={() => store.endCoalesce()}
+            />
           </div>
         );
       })}

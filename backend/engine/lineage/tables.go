@@ -6,6 +6,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"app/engine/params"
 	"app/engine/sqltext"
 )
 
@@ -32,6 +33,10 @@ func words(list string) map[string]bool {
 // Tables finds the tables that a SELECT reads, in lower case and in order. It would rather
 // miss one than make one up: somebody would go after a table that does not exist.
 func Tables(sql, engine string) []string {
+	sql, err := params.Pieces(sql, engine, func(string) bool { return true })
+	if err != nil {
+		return nil
+	}
 	tokens, err := sqltext.Dialects(engine)[0].Tokens(sql)
 	if err != nil {
 		return nil

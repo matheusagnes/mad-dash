@@ -25,7 +25,9 @@ type Header struct {
 	// LabelFormat is how to write the labels, when they are dates or numbers that stand for a
 	// name.
 	LabelFormat *model.Format `json:"labelFormat,omitzero"`
-	Notices     []Notice      `json:"notices,omitzero"`
+	// SeriesFormat is the same for the names of the series, up to their " · ".
+	SeriesFormat *model.Format `json:"seriesFormat,omitzero"`
+	Notices      []Notice      `json:"notices,omitzero"`
 	// Partial says that rows without a number were left out. The studio does not draw
 	// that, but nobody may take the first or the last item for the first or last row.
 	Partial bool `json:"-"`
@@ -73,6 +75,7 @@ type KPIs struct {
 // KPI is one number, as text. An empty Value is drawn as missing.
 type KPI struct {
 	Label  string        `json:"label"`
+	Col    string        `json:"-"` // as in ValueSeries
 	Value  string        `json:"value"`
 	Sub    string        `json:"sub,omitzero"`
 	Delta  string        `json:"delta,omitzero"`
@@ -198,6 +201,7 @@ type Bars struct {
 
 type ValueSeries struct {
 	Name    string        `json:"name"`
+	Col     string        `json:"-"` // which stays when somebody changes the name
 	Color   string        `json:"color"`
 	Values  []float64     `json:"values"`
 	Missing []int         `json:"missing,omitzero"` // the values that are zero because there was none
@@ -222,6 +226,7 @@ type Line struct {
 // PointSeries has nil where the chart gives no such choice.
 type PointSeries struct {
 	Name    string        `json:"name"`
+	Col     string        `json:"-"` // as in ValueSeries
 	Color   string        `json:"color"`
 	Points  []float64     `json:"points"`
 	Missing []int         `json:"missing,omitzero"` // as in ValueSeries

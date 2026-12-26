@@ -129,35 +129,6 @@ type Segment struct {
 	Filter      []Filter `json:"filter"`
 }
 
-// Param is a :name in the SQL of the model.
-type Param struct {
-	Name     string    `json:"name"`
-	Type     FieldType `json:"type"`
-	Default  any       `json:"default"`
-	Required bool      `json:"required"`
-}
-
-// ParamNames are the :names that a parameter fills in the SQL: its own, or one for each end
-// of a range of dates.
-func ParamNames(name string, kind FieldType) []string {
-	if kind == DateRange {
-		return []string{name + "_from", name + "_to"}
-	}
-
-	return []string{name}
-}
-
-// Clashes tells whether a parameter would take a name from the ones in seen, and adds it.
-func Clashes(seen map[string]bool, name string, kind FieldType) bool {
-	names := append(ParamNames(name, kind), name)
-	clashes := slices.ContainsFunc(names, func(name string) bool { return seen[name] })
-	for _, name := range names {
-		seen[name] = true
-	}
-
-	return clashes
-}
-
 // Filter is one condition as somebody wrote it. The value is checked against the type of
 // the field when the query is built. One with a Segment is the conditions of it, and has
 // nothing else.

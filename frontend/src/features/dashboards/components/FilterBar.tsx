@@ -2,7 +2,8 @@
 // filters; M1 has no widget-param fallback yet — see lib/params.ts). Applying
 // a value only re-renders the widgets it reaches: WidgetCell keys its render
 // query on the resolved params, so untouched widgets keep their cache.
-// Controls per type: select with ≤3 options becomes a segmented control;
+// Controls per type: select with ≤3 options becomes a segmented control, and with
+// several choices a list of boxes;
 // text/number apply on Enter (or the button); boolean applies immediately; both
 // kinds of date use the one picker of the product. Options that come from the data
 // depend on the values of other filters (shared/filters).
@@ -18,6 +19,7 @@ import { cn } from '@/lib/cn';
 import { OrganizationPeriodPicker } from '@/features/settings/components/OrganizationPeriodPicker';
 import { ApplyFilters, ChoiceSelect } from '@/shared/filters/ChoiceSelect';
 import { type AskChoices, isSourced, namedOptions, valueIn } from '@/shared/filters/filters';
+import { ManyChoice } from '@/shared/filters/ManyChoice';
 import { useFilterForm } from '@/shared/filters/useFilterForm';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
@@ -154,6 +156,16 @@ export function FilterBar({ dashUlid, defs, manual = false }: Props) {
               onChange={onApply}
               selectClass={SELECT}
               inputClass={cn(SELECT, 'w-40')}
+            />
+          );
+        }
+        if (def.multiple) {
+          return (
+            <ManyChoice
+              def={def}
+              value={valueOf(def)}
+              options={namedOptions(def, i18n)}
+              onChange={onApply}
             />
           );
         }

@@ -6,9 +6,11 @@ import (
 	"app/api"
 	"app/audit"
 	"app/engine/ordered"
+	"app/engine/sqlgen"
 	"app/input"
 	"app/services"
 	"app/sources"
+	"app/tenant"
 )
 
 func Test(r *web.Request) *web.Response {
@@ -65,11 +67,20 @@ func Query(r *web.Request) *web.Response {
 	}
 
 	question := sources.Question{
-		SQL: data.String("sql"), Values: map[string]any{}, Limit: services.From(r).Settings.PreviewRows,
+		SQL: data.String("sql"), Values: map[string]any{}, Options: sources.Clock(r), Limit: services.From(r).Settings.PreviewRows,
 	}
 	params, _ := data.Get("params")
-	if named, ok := params.(*ordered.Map); ok {
-		for name, value := range named.All() {
+	switch params := params.(type) {
+	case []any: // how they are declared, which is what a list or a condition needs
+		today, err := tenant.Today(r)
+		if err != nil {
+			return web.Fail(err)
+		}
+		if question.Values, err = sqlgen.Defaults(params, today); err != nil {
+			return web.Fail(err)
+		}
+	case *ordered.Map:
+		for name, value := range params.All() {
 			switch value.(type) {
 			case []any, *ordered.Map: // stays null, as one that was not sent
 			default:

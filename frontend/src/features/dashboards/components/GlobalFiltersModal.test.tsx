@@ -42,7 +42,7 @@ const library = [
     description: null,
     params: [
       { name: 'country', label: 'Country' },
-      { name: 'status', label: 'Status', kind: 'select', options: ['open', 'closed'] },
+      { name: 'status', label: 'Status', kind: 'select', multiple: true },
     ],
   },
   {
@@ -79,6 +79,14 @@ const orders = {
 function useDefaultHandlers(onPatch?: (body: DashboardUpdatePayload) => void) {
   server.use(
     http.get('*/api/v1/widgets', () => HttpResponse.json({ data: library })),
+    http.get('*/api/v1/widgets/:ulid', () =>
+      HttpResponse.json({
+        data: {
+          ...library[0],
+          spec: { params: [{ name: 'status', options: ['open', 'closed'], default: ['open'] }] },
+        },
+      }),
+    ),
     http.get('*/api/v1/datasets', () => HttpResponse.json({ data: [orders] })),
     http.get('*/api/v1/datasets/:ulid', () => HttpResponse.json({ data: orders })),
     http.patch('*/api/v1/dashboards/:ulid', async ({ request, params }) => {
@@ -177,7 +185,7 @@ describe('GlobalFiltersModal', () => {
     const filters = (patchBody as unknown as DashboardUpdatePayload).filters ?? [];
     expect(filters.map((f) => f.key)).toEqual(['country', 'status']);
     const status = filters[1];
-    expect(status.type).toBe('select');
+    expect(status).toMatchObject({ type: 'select', multiple: true, default: 'open' });
     expect(status.options).toEqual([
       { value: 'open', label: 'open' },
       { value: 'closed', label: 'closed' },

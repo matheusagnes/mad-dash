@@ -72,7 +72,8 @@ export const isSourced = (def: FilterLike): boolean =>
 export const parentsOf = (def: FilterLike): string[] =>
   isSourced(def) ? (def.choices?.by ?? Object.keys(def.optionsSource?.by ?? {})) : [];
 
-const itemsOf = (def: FilterLike, value: string) =>
+/** What is chosen in a filter. */
+export const chosenIn = (def: FilterLike, value: string) =>
   value === '' ? [] : def.multiple ? value.split(',') : [value];
 
 /** Filters whose value may no longer be an option when some others change. */
@@ -112,7 +113,7 @@ export async function follow(
     const def = dependents(defs, values, keys).find(({ key }) => !checked.has(key));
     if (!def) return out;
     checked.add(def.key);
-    const only = itemsOf(def, valueIn(values, def));
+    const only = chosenIn(def, valueIn(values, def));
     const left = new Set((await ask(def.key, { filters: values, only })).values);
     const kept = only.filter((value) => left.has(value));
     if (kept.length < only.length) {
@@ -141,7 +142,7 @@ export function sayFilter(
   if (value === '') return say('all');
   if (def.type === 'boolean') return say(value === '1' || value === 'true' ? 'yes' : 'no');
   if (def.type !== 'select') return value;
-  return itemsOf(def, value)
+  return chosenIn(def, value)
     .map((item) => def.options?.find((option) => option.value === item)?.label ?? item)
     .join(', ');
 }

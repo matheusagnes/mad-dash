@@ -59,7 +59,7 @@ variable that the server reads is in no document, or the other way around.
 | `MD_BLOCK_PRIVATE_NETWORKS` | `false` | reject data sources resolving to private/link-local ranges (re-checked after DNS resolution). **Turn on** if untrusted users can create connections on a server inside your network |
 | `MD_ALLOW_SQLITE` | `true` | allow SQLite data sources (they read files on the app server — see below) |
 | `MD_SQLITE_ROOT` | — | when set, SQLite data source paths must resolve under this directory. **Set it in production** if SQLite sources are enabled |
-| `MD_EXPOSE_DRIVER_ERRORS` | `true` | include raw driver error messages for owners/admins in API responses (viewers never see them). Covers every funnel: render, preview, SQL studio, dataset preview, table probe, the query-run detail's stored error, **and the connection test** — with it off, a failed test still names the cause (`auth_failed`, `host_unresolved`, `connection_refused`, `tls_failed`, …) but quotes nothing the driver said. The files in `docker/` turn it off |
+| `MD_EXPOSE_DRIVER_ERRORS` | `true` | include raw driver error messages for owners/admins in API responses (viewers never see them). Covers every funnel: render, preview, SQL studio, dataset preview, table probe, the query-run detail's stored error, **and the connection test** — with it off, a failed test still names the cause (`auth_failed`, `host_unresolved`, `connection_refused`, `certificate_untrusted`, …) but quotes nothing the driver said. The files in `docker/` turn it off |
 
 ### Single sign-on (OIDC, SAML, SCIM)
 

@@ -7,6 +7,7 @@ import (
 
 	"app/engine/failure"
 	"app/engine/model"
+	"app/engine/ordered"
 	"app/engine/period"
 )
 
@@ -19,7 +20,7 @@ func ResolveParams(m *Model, sent map[string]any, today time.Time) (map[string]a
 		if !ok {
 			v = param.Default
 		}
-		given, problem := FillParam(values, param.Name, param.Type, v, today)
+		given, problem := FillParam(values, param, v, today)
 		if !given && param.Required && problem == "" {
 			problem = "is required"
 		}
@@ -35,31 +36,36 @@ func ResolveParams(m *Model, sent map[string]any, today time.Time) (map[string]a
 // FillParam puts what v means for a parameter in values, by its :names. It tells whether
 // that is a filter, which for a range takes both ends, and what is wrong with it, if
 // anything.
-func FillParam(values map[string]any, name string, kind model.FieldType, v any, today time.Time) (given bool, problem string) {
-	names := model.ParamNames(name, kind)
+func FillParam(values map[string]any, param model.Param, v any, today time.Time) (given bool, problem string) {
+	switch {
+	case param.Column != "":
+		condition, problem := conditionOn(param, v, today)
+		values[param.Name] = condition
+
+		return condition.given(), problem
+	case param.Multiple:
+		list, problem := paramList(param.Type, v, today)
+		if list == nil {
+			values[param.Name] = nil
+
+			return false, problem
+		}
+		values[param.Name] = list
+
+		return true, ""
+	}
 	written := []any{v}
+	kind := param.Type
 	if kind == model.DateRange {
-		const expected = "must be a period, or two dates as in 2026-01-01..2026-01-31"
-		text, ok := v.(string)
-		if !ok && v != nil {
-			return false, expected
+		from, to, problem := paramRange(v, today)
+		if problem != "" {
+			return false, problem
 		}
-		text = strings.TrimSpace(text)
-		from, to, ok := period.Range(text, today)
-		if !ok && text != "" {
-			return false, expected
-		}
-		written = []any{from, to}
-		for _, end := range written {
-			if _, problem := paramValue(model.Date, end, today); problem != "" {
-				return false, expected
-			}
-		}
-		kind = model.Date
+		written, kind = []any{from, to}, model.Date
 	}
 
 	given = true
-	for i, name := range names {
+	for i, name := range param.Names() {
 		if values[name], problem = paramValue(kind, written[i], today); problem != "" {
 			return false, problem
 		}
@@ -69,11 +75,75 @@ func FillParam(values map[string]any, name string, kind model.FieldType, v any, 
 	return given, ""
 }
 
-// CheckParam says what is wrong with a value for a parameter of a type, if anything.
-func CheckParam(kind model.FieldType, v any) (problem string) {
-	_, problem = FillParam(map[string]any{}, "", kind, v, time.Unix(0, 0).UTC())
+// Defaults reads how the parameters of some SQL are declared, and gives them the values that
+// they have when nobody sends one.
+func Defaults(declared any, today time.Time) (map[string]any, error) {
+	values := map[string]any{}
+	for _, entry := range ordered.Entries(declared) {
+		object, _ := entry.(*ordered.Map)
+		if object == nil || object.Len() == 0 {
+			continue
+		}
+		param, err := model.ParseParam(object)
+		if err != nil {
+			return nil, err
+		}
+		if _, problem := FillParam(values, param, param.Default, today); problem != "" {
+			return nil, failure.New(failure.InvalidParams, fmt.Sprintf(`Param "%s" %s.`, param.Name, problem), failure.Details("param", param.Name))
+		}
+	}
+
+	return values, nil
+}
+
+// CheckParam says what is wrong with a value for a parameter, if anything.
+func CheckParam(param model.Param, v any) (problem string) {
+	_, problem = FillParam(map[string]any{}, param, v, time.Unix(0, 0).UTC())
 
 	return problem
+}
+
+func paramRange(v any, today time.Time) (from, to any, problem string) {
+	const expected = "must be a period, or two dates as in 2026-01-01..2026-01-31"
+	text, ok := v.(string)
+	if !ok && v != nil {
+		return nil, nil, expected
+	}
+	text = strings.TrimSpace(text)
+	first, last, ok := period.Range(text, today)
+	if !ok && text != "" {
+		return nil, nil, expected
+	}
+	if from, problem = paramValue(model.Date, first, today); problem != "" {
+		return nil, nil, expected
+	}
+	if to, problem = paramValue(model.Date, last, today); problem != "" {
+		return nil, nil, expected
+	}
+
+	return from, to, ""
+}
+
+// paramList is nil when there is no value in it. A text is one value, whatever it has inside.
+func paramList(kind model.FieldType, v any, today time.Time) (list []any, problem string) {
+	written, isList := v.([]any)
+	if !isList {
+		written = []any{v}
+	}
+	if len(written) > maxListValues {
+		return nil, fmt.Sprintf("takes at most %d values", maxListValues)
+	}
+	for _, one := range written {
+		value, problem := paramValue(kind, one, today)
+		if problem != "" {
+			return nil, problem
+		}
+		if value != nil {
+			list = append(list, value)
+		}
+	}
+
+	return list, ""
 }
 
 func paramValue(kind model.FieldType, v any, today time.Time) (value any, problem string) {

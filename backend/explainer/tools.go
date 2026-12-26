@@ -7,6 +7,7 @@ import (
 	"errors"
 	"log/slog"
 	"maps"
+	"reflect"
 	"slices"
 	"strings"
 
@@ -305,7 +306,7 @@ func (r *reader) compare(ctx context.Context, sent *arguments) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if maps.Equal(current.Applied, baseline.Applied) {
+	if reflect.DeepEqual(current.Applied, baseline.Applied) {
 		return nil, failure.New(failure.InvalidParams,
 			"Both sides have the same filters, so there is nothing to compare. Only the adjustable filters of this widget can be different.", nil)
 	}

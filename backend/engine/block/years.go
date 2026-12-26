@@ -70,7 +70,7 @@ func (b *builder) years(label string, chosen []widget.Series) []widget.Series {
 		for _, year := range years {
 			name := year
 			if len(chosen) > 1 {
-				name = cmp.Or(s.Name, b.Columns[column].Label, s.Col) + " " + year
+				name = cmp.Or(s.Name, b.Columns[column].Label, s.Col) + " · " + year
 			}
 			own := b.Columns[column]
 			own.Name, own.Label, own.Format = s.Col+" "+year, name, b.format(column)
