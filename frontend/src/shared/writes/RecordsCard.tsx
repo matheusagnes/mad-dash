@@ -194,7 +194,7 @@ function Records({
               onChange={(text) => type(name, draft, field, text)}
             />
           ) : (
-            say(before, i18n)
+            say(before, i18n, field.kind)
           )}
         </td>
       );
@@ -306,7 +306,9 @@ function Records({
                 >
                   {draft
                     ? cells(name, draft, at)
-                    : record.values.map((value, i) => <td key={i}>{say(value, i18n)}</td>)}
+                    : record.values.map((value, i) => (
+                        <td key={i}>{say(value, i18n, fields[i]?.kind)}</td>
+                      ))}
                   {(canEdit || canDelete || added.length > 0) && (
                     <td className="wr-row-tools">
                       {draft ? (
