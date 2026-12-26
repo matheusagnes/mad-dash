@@ -1,6 +1,7 @@
 package members
 
 import (
+	"context"
 	"net/http"
 	"slices"
 
@@ -8,6 +9,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
+	"app/audit"
 	"app/input"
 	"app/models"
 	"app/signins"
@@ -52,7 +54,10 @@ func DestroySession(r *web.Request) *web.Response {
 	if at < 0 {
 		return web.Fail(api.NotFound())
 	}
-	if err := tokens.EndIn(r, member.UserID, open[at:at+1]); err != nil {
+	err = audit.Change(r, models.SessionsEnded, audit.OfUser(member.User), audit.Details{"sessions": 1}, func(ctx context.Context) error {
+		return tokens.EndIn(ctx, member.UserID, open[at:at+1])
+	})
+	if err != nil {
 		return web.Fail(err)
 	}
 
@@ -64,7 +69,10 @@ func DestroySessions(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := tokens.EndIn(r, member.UserID, open); err != nil {
+	err = audit.Change(r, models.SessionsEnded, audit.OfUser(member.User), audit.Details{"sessions": len(open)}, func(ctx context.Context) error {
+		return tokens.EndIn(ctx, member.UserID, open)
+	})
+	if err != nil {
 		return web.Fail(err)
 	}
 

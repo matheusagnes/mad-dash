@@ -55,6 +55,8 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
 - `timelines/`: the events that explain a chart, and who may see them.
 - `attributes/`: what the organization knows about each member for the rules about rows, and
   which origin wins.
+- `audit/`: the trail of who did what, which is only added to. What changes who may do
+  something calls `audit.Change`, and `tests/feature` fails on a route that is in no list.
 - `signins/`: who signed in and who tried, and how many wrong passwords are too many.
 - `factors/`: the second step of signing in: codes of an app and recovery codes.
 - `passkeys/`: keys that a device of the person keeps, in place of the password.

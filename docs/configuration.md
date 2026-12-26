@@ -278,6 +278,7 @@ windows below are the only thing standing between a busy install and unbounded g
 | `MD_QUERY_RUN_RETENTION_DAYS` | `90` | `query_runs` (the per-execution audit log behind the query history and the performance panel) older than this are deleted by `mad-dash:prune-query-runs` |
 | `MD_QUERY_RUN_MAX_STATS_DAYS` | `90` | longest window Settings › Performance may aggregate over |
 | `MD_MCP_LOG_RETENTION_DAYS` | `90` | what each agent token called (`mcp_access_logs`) longer ago than this is deleted by `mad-dash:prune-agent-calls` |
+| `MD_AUDIT_RETENTION_DAYS` | `365` | lines of the [audit trail](audit.md) older than this are deleted by `mad-dash:prune-audit` |
 | `MD_SIGN_IN_RETENTION_DAYS` | `90` | sign-ins and refused attempts (`sign_ins`) older than this are deleted by `mad-dash:prune-sign-ins`, with the sessions and password links that ended |
 | `MD_TRASH_RETENTION_DAYS` | `30` | how long a deleted object stays restorable in the trash before `mad-dash:prune-trash` destroys it. The studio reads this value from the API, so the countdown in the trash always matches the server |
 

@@ -8,11 +8,15 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
+	"app/audit"
 	"app/boards"
 	"app/engine/dashboard"
+	"app/handlers/downloads"
 	"app/handlers/widgets"
+	"app/input"
 	"app/models"
 	"app/outside"
+	"app/permissions"
 	"app/services"
 	"app/tenant"
 	"app/usage"
@@ -54,7 +58,9 @@ func Dashboard(r *web.Request) *web.Response {
 	meta := struct {
 		Allow *[]string `json:"allow,omitzero"`
 		AI    bool      `json:"ai"`
-	}{AI: visit.AI && services.From(r).Settings.Embed.AI}
+		// Downloads is false when the page may not make files.
+		Downloads bool `json:"downloads"`
+	}{AI: visit.AI && services.From(r).Settings.Embed.AI, Downloads: visit.Downloads}
 	if visit.Channel == models.EmbedChannel {
 		answer.ULID, meta.Allow = visit.Dashboard.ULID, &access.Allowed
 		reached, err := document.Reached()
@@ -66,6 +72,7 @@ func Dashboard(r *web.Request) *web.Response {
 		}
 	}
 	usage.Viewed(r, visit.Dashboard, visit.Reader)
+	audit.Viewed(r, audit.OfDashboard(visit.Dashboard), visit.Credential())
 
 	return api.WithMeta(answer, meta)
 }
@@ -90,6 +97,39 @@ func Summary(r *web.Request) *web.Response {
 	return widgets.Summarize(r, card, request)
 }
 
+// Download tells whether the page may make a file of a card, or of all of them, and writes
+// down that it did.
+func Download(r *web.Request) *web.Response {
+	visit := outside.Of(r)
+	document, err := open(r, visit)
+	if err != nil {
+		return web.Fail(err)
+	}
+	data, err := input.Read(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if data, err = data.Validate(r, downloads.Fields()...); err != nil {
+		return web.Fail(err)
+	}
+	subject := audit.OfDashboard(visit.Dashboard)
+	if ulid := data.String("widget"); ulid != "" {
+		card, err := placed(r, visit, document, ulid)
+		if err != nil {
+			return web.Fail(err)
+		}
+		subject = audit.Subject{Kind: audit.Widget, Ref: ulid, Name: card.Name}
+	}
+	if !visit.Downloads {
+		return web.Fail(permissions.NoDownloads())
+	}
+	if err := audit.Record(r, models.DownloadedAction, subject, audit.Details{"format": data.String("format"), "dashboard": visit.Dashboard.Name}); err != nil {
+		return web.Fail(err)
+	}
+
+	return web.NoContent()
+}
+
 // asked finds the widget of a request in the dashboard that the credential opens.
 func asked(r *web.Request) (*boards.Card, *boards.Request, error) {
 	visit := outside.Of(r)
@@ -97,15 +137,7 @@ func asked(r *web.Request) (*boards.Card, *boards.Request, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	ulid := r.PathValue("ulid")
-	if !document.Has(ulid) {
-		if visit.Channel == models.EmbedChannel {
-			return nil, nil, api.Fail(http.StatusForbidden, api.EmbedWidgetOutOfScope, "The widget is not part of the embedded dashboard.")
-		}
-
-		return nil, nil, api.NotFound()
-	}
-	card, err := document.Card(r, ulid)
+	card, err := placed(r, visit, document, r.PathValue("ulid"))
 	if err != nil {
 		return nil, nil, err
 	}
@@ -115,6 +147,18 @@ func asked(r *web.Request) (*boards.Card, *boards.Request, error) {
 	}
 
 	return card, request, widgets.Sent(r, request)
+}
+
+// placed is a card of the dashboard that the visitor sees.
+func placed(r *web.Request, visit *outside.Visit, document *boards.Document, ulid string) (*boards.Card, error) {
+	if document.Has(ulid) {
+		return document.Card(r, ulid)
+	}
+	if visit.Channel == models.EmbedChannel {
+		return nil, api.Fail(http.StatusForbidden, api.EmbedWidgetOutOfScope, "The widget is not part of the embedded dashboard.")
+	}
+
+	return nil, api.NotFound()
 }
 
 // open hides from who has a link the reasons why there is nothing to see.
@@ -144,7 +188,7 @@ func Preflight(r *web.Request) *web.Response {
 	}
 
 	return response.WithHeader("Access-Control-Allow-Origin", origin).
-		WithHeader("Access-Control-Allow-Methods", "GET, OPTIONS").
+		WithHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS").
 		WithHeader("Access-Control-Allow-Headers", "Authorization, Content-Type").
 		WithHeader("Access-Control-Max-Age", "600")
 }

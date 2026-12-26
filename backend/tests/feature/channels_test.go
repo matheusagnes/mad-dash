@@ -494,6 +494,8 @@ func (m *market) questions(t *testing.T) {
 		{"POST /api/v1/cache/dashboards/{ulid}/warm", "/api/v1/cache/dashboards/" + m.places["dashboard"] + "/warm", nil},
 		{"POST /api/v1/dashboards/{ulid}/embed-token", board + "/embed-token", map[string]any{"ttl": 3600}},
 		{"POST /api/v1/dashboards/{ulid}/public-link", board + "/public-link", nil},
+		{"POST /api/v1/downloads", "/api/v1/downloads", map[string]any{"dashboard": m.places["dashboard"], "widget": m.cards["closed"], "format": "csv"}},
+		{"POST /api/v1/downloads", "/api/v1/downloads", map[string]any{"widget": m.cards["raw"], "format": "csv"}},
 		{"POST /api/v1/dashboards/{ulid}/integration-preview", board + "/integration-preview", nil},
 	}
 	for _, name := range slices.Sorted(stdmaps.Keys(m.cards)) {

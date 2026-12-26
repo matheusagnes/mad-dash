@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/model"
 
 	"app/api"
+	"app/audit"
 	"app/models"
 	"app/tenant"
 )
@@ -70,10 +71,23 @@ func MadeBy(ctx context.Context, user int64) (*Made, error) {
 // WithdrawBy ends all of it, for good.
 func WithdrawBy(ctx context.Context, user int64) error {
 	now := date.Now(ctx)
+	links, err := linksOf(ctx, user).Get(ctx)
+	if err != nil {
+		return err
+	}
+	for _, link := range links {
+		board, err := tenant.WithTrash[models.Dashboard](ctx).WhereEq("id", link.DashboardID).First(ctx)
+		if err != nil {
+			return err
+		}
+		if err := audit.Record(ctx, models.LinkClosed, audit.OfDashboard(&board), nil); err != nil {
+			return err
+		}
+	}
 	if _, err := linksOf(ctx, user).Update(ctx, db.Values{"enabled": false, "revoked_at": now}); err != nil {
 		return err
 	}
-	_, err := tokensOf(ctx, user).Update(ctx, db.Values{"revoked_at": now})
+	_, err = tokensOf(ctx, user).Update(ctx, db.Values{"revoked_at": now})
 
 	return err
 }

@@ -41,7 +41,7 @@ func showcase(ctx context.Context) error {
 	if err := recommend(ctx, board, "Números conferidos com o fechamento contábil."); err != nil {
 		return err
 	}
-	_, _, err = outside.Publicize(ctx, board, nil)
+	_, _, err = outside.Publicize(ctx, board, nil, nil)
 
 	return err
 }

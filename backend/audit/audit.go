@@ -1,0 +1,149 @@
+// Package audit is the trail of what people did in an organization: who saw, downloaded,
+// published, signed in, and changed what others may do. It is only added to. A line has names
+// and counts, and never a value of the data, a password, a token or SQL.
+package audit
+
+import (
+	"context"
+	"encoding/json/v2"
+	"fmt"
+	"log/slog"
+
+	"go.laravel.com/cache"
+	"go.laravel.com/date"
+	"go.laravel.com/db"
+	"go.laravel.com/model"
+
+	"app/models"
+	"app/services"
+	"app/tenant"
+)
+
+// Subject is what something was done to.
+type Subject struct {
+	Kind string
+	Ref  string // its public id
+	Name string
+}
+
+// Details are names, counts and choices from a list. What the customers have in their
+// databases does not go here, and neither does what somebody wrote in a filter.
+type Details map[string]any
+
+type origin struct {
+	channel models.Channel
+	address string
+}
+
+type key struct{}
+
+// From returns the context of a request that came through a channel.
+func From(ctx context.Context, channel models.Channel, address string) context.Context {
+	return context.WithValue(ctx, key{}, origin{channel, address})
+}
+
+// ByAssistant is for what the chat does for a person. A program that came through MCP is
+// already known to be one.
+func ByAssistant(ctx context.Context) context.Context {
+	from, _ := ctx.Value(key{}).(origin)
+	if from.channel != models.StudioChannel {
+		return ctx
+	}
+
+	return From(ctx, models.AssistantChannel, from.address)
+}
+
+// Record adds a line. The error matters: a change that cannot be written down is not made,
+// so it belongs in the transaction of the change.
+func Record(ctx context.Context, action models.AuditAction, subject Subject, details Details) error {
+	from, known := ctx.Value(key{}).(origin)
+	if !known {
+		from.channel = models.ServerChannel
+	}
+	event := &models.AuditEvent{
+		UserID: tenant.Author(ctx), Channel: from.channel, Action: action, CreatedAt: date.Now(ctx),
+		SubjectKind: text(subject.Kind, 24), SubjectRef: text(subject.Ref, 64), SubjectName: text(subject.Name, 255),
+		IPAddress: text(from.address, 45),
+	}
+	if event.UserID != nil {
+		user, err := model.Query[models.User]().WhereEq("id", *event.UserID).First(ctx)
+		if err != nil {
+			return err
+		}
+		event.UserName = text(user.Name, 255)
+		if user.Service && from.channel == models.StudioChannel {
+			event.Channel = models.KeyChannel
+		}
+	}
+	if len(details) > 0 {
+		written, err := json.Marshal(details, json.Deterministic(true))
+		if err != nil {
+			return err
+		}
+		event.Details = new(string(written))
+	}
+
+	return tenant.Create(ctx, event)
+}
+
+// Change makes a change and writes it down, or does neither.
+func Change(ctx context.Context, action models.AuditAction, subject Subject, details Details, change func(ctx context.Context) error) error {
+	return db.Transaction(ctx, func(ctx context.Context) error {
+		if err := change(ctx); err != nil {
+			return err
+		}
+
+		return Record(ctx, action, subject, details)
+	})
+}
+
+// Viewed adds that somebody saw something, once for a while. Visitor tells apart the ones
+// without an account. Not being able to is no reason to refuse what they came to see.
+func Viewed(ctx context.Context, subject Subject, visitor string) {
+	ctx = context.WithoutCancel(ctx)
+	from, _ := ctx.Value(key{}).(origin)
+	if window := services.From(ctx).Settings.Usage.Window; window > 0 {
+		who := fmt.Sprintf("audit:%d:%s:%s:%d:%s", tenant.Organization(ctx).ID, subject.Ref, from.channel, tenant.UserID(ctx), visitor)
+		if first, err := cache.Add(ctx, who, true, window); err == nil && !first {
+			return
+		}
+	}
+	if err := Record(ctx, models.ViewedAction, subject, nil); err != nil {
+		slog.ErrorContext(ctx, "Something somebody saw is missing from the audit trail.", "error", err)
+	}
+}
+
+func text(value string, most int) *string {
+	if value == "" {
+		return nil
+	}
+	letters := []rune(value)
+
+	return new(string(letters[:min(len(letters), most)]))
+}
+
+// The kinds of subject.
+const (
+	Dashboard  = "dashboard"
+	Widget     = "widget"
+	Dataset    = "dataset"
+	DataSource = "data_source"
+	Collection = "collection"
+	Member     = "member"
+	Group      = "group"
+	Key        = "key"
+	Trail      = "audit"
+	Home       = "organization"
+)
+
+func OfDashboard(d *models.Dashboard) Subject   { return Subject{Dashboard, d.ULID, d.Name} }
+func OfDataset(d *models.Dataset) Subject       { return Subject{Dataset, d.ULID, d.Name} }
+func OfDataSource(s *models.DataSource) Subject { return Subject{DataSource, s.ULID, s.Name} }
+func OfUser(u *models.User) Subject             { return Subject{Member, u.ULID, u.Name} }
+func OfGroup(g *models.AccessGroup) Subject     { return Subject{Group, g.ULID, g.Name} }
+
+func OfOrganization(ctx context.Context) Subject {
+	home := tenant.Organization(ctx)
+
+	return Subject{Home, home.ULID, home.Name}
+}

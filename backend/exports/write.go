@@ -135,6 +135,9 @@ func fill(ctx context.Context, export *models.Export, path string) (db.Values, e
 	if err != nil {
 		return nil, err
 	}
+	if err := permissions.MustDownload(ctx); err != nil {
+		return nil, err
+	}
 	scope, err := scopeOf(ctx, card)
 	if err != nil {
 		return nil, err

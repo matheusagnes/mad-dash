@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
+	"app/audit"
 	"app/content"
 	"app/engine/dashboard"
 	"app/engine/widget"
@@ -116,8 +117,11 @@ func show(ctx context.Context, board *models.Dashboard, version *models.Dashboar
 	}
 	maps.Copy(values, changes)
 	values["published_version_id"], values["published_at"] = version.ID, date.Now(ctx)
+	if err := model.Update(ctx, board, values); err != nil {
+		return err
+	}
 
-	return model.Update(ctx, board, values)
+	return audit.Record(ctx, models.PublishedAction, audit.OfDashboard(board), audit.Details{"version": version.Version, "source": version.Source})
 }
 
 // freeze writes the snapshot of the draft, or tells all that is wrong with it.

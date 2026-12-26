@@ -1,6 +1,7 @@
 package members
 
 import (
+	"context"
 	"maps"
 	"net/http"
 	"slices"
@@ -10,6 +11,7 @@ import (
 
 	"app/api"
 	"app/attributes"
+	"app/audit"
 	"app/input"
 	"app/models"
 )
@@ -80,7 +82,12 @@ func UpdateAttributes(r *web.Request) *web.Response {
 		}
 		given[name] = attributes.Text(one.Strings("values"))
 	}
-	if err := attributes.Set(r, membership.UserID, models.Local, given); err != nil {
+	// Only the names: a value may be the code of a customer.
+	names := audit.Details{"attributes": slices.Sorted(maps.Keys(given))}
+	err = audit.Change(r, models.MemberAttributed, audit.OfUser(membership.User), names, func(ctx context.Context) error {
+		return attributes.Set(ctx, membership.UserID, models.Local, given)
+	})
+	if err != nil {
 		return web.Fail(err)
 	}
 

@@ -63,6 +63,7 @@ curl -X POST https://your-mad-dash.example.com/api/v1/dashboards/01j8.../embed-t
 | `allow` | Param keys the embedded viewer *may* set at request time (e.g. an interactive date filter). Anything not listed is read-only in the interface and dropped from requests; locked `params` always win last |
 | `latest` | `false` (default): pin the token to the currently published version — publishing later does **not** move existing embeds. `true`: follow the published pointer. If a later version stops using one of the locked `params`, the token stops working instead of showing everything |
 | `ai` | `false` (default): the [embedded assistant](#the-embedded-assistant) is off for this token. `true`: this viewer may ask questions about the dashboard, within the same locked `params`. Costs your organization's LLM credits — see the cost section below |
+| `downloads` | `true` (default): the viewer may make a CSV, a spreadsheet or a PDF of what they see. `false`: the page has no button for it, and the API refuses. When whoever asks for the token [may not download](access-groups.md#downloads), it is `false`, and asking for `true` is refused |
 
 Response (`201`):
 

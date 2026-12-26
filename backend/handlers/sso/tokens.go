@@ -2,6 +2,7 @@
 package sso
 
 import (
+	"context"
 	"net/http"
 
 	"go.laravel.com/date"
@@ -10,6 +11,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
+	"app/audit"
 	"app/input"
 	"app/models"
 	"app/tenant"
@@ -42,7 +44,14 @@ func StoreToken(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	token, secret, err := tokens.IssueSCIM(r, data.String("name"), data.IntOrNil("ttlDays"))
+	var token *models.ScimToken
+	var secret string
+	subject := audit.Subject{Kind: audit.Key, Name: data.String("name")}
+	err = audit.Change(r, models.KeyCreated, subject, audit.Details{"type": "scim"}, func(ctx context.Context) error {
+		token, secret, err = tokens.IssueSCIM(ctx, data.String("name"), data.IntOrNil("ttlDays"))
+
+		return err
+	})
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -66,7 +75,11 @@ func DestroyToken(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := model.Update(r, &token, db.Values{"revoked_at": date.Now(r)}); err != nil {
+	subject := audit.Subject{Kind: audit.Key, Name: token.Name}
+	err = audit.Change(r, models.KeyRevoked, subject, audit.Details{"type": "scim"}, func(ctx context.Context) error {
+		return model.Update(ctx, &token, db.Values{"revoked_at": date.Now(ctx)})
+	})
+	if err != nil {
 		return web.Fail(err)
 	}
 

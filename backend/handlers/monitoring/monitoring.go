@@ -3,6 +3,7 @@
 package monitoring
 
 import (
+	"context"
 	"net/http"
 	"strings"
 
@@ -13,6 +14,7 @@ import (
 
 	"app/access"
 	"app/api"
+	"app/audit"
 	"app/input"
 	"app/models"
 	"app/monitoring"
@@ -151,7 +153,11 @@ func Allow(r *web.Request) *web.Response {
 	if membership.OperationalMonitoring {
 		membership.MonitoringGrantedAt, membership.MonitoringGrantedBy = new(date.Now(r)), tenant.Author(r)
 	}
-	if err := model.Save(r, &membership); err != nil {
+	details := audit.Details{"enabled": membership.OperationalMonitoring}
+	err = audit.Change(r, models.MemberMonitoring, audit.OfUser(membership.User), details, func(ctx context.Context) error {
+		return model.Save(ctx, &membership)
+	})
+	if err != nil {
 		return web.Fail(err)
 	}
 

@@ -15,6 +15,7 @@ func accessTables(ctx context.Context) error {
 			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
 			table.String("name").Length(160)
 			table.String("description").Length(1000).Nullable()
+			table.Boolean("blocks_downloads").Default(false)
 			table.Timestamps()
 
 			table.Unique("organization_id", "name")

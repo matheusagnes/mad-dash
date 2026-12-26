@@ -1,0 +1,66 @@
+# Audit trail
+
+**Settings → Audit** has what people did in the organization: who signed in, saw, downloaded,
+published, opened something to the outside, and changed what others may do. Administrators and
+owners read it, and nobody changes it: there is no address in the API that edits or deletes a
+line, and the application refuses to do either.
+
+## What is in it
+
+| `action` | When |
+| --- | --- |
+| `signed_in` | somebody entered, by any method. The refused attempts are under [accounts](accounts.md) |
+| `viewed` | somebody opened a dashboard, a widget by itself, a model in **Explore**, or ran SQL on a connection |
+| `downloaded` | a file of results left: a CSV, a spreadsheet, a PDF, an image, a file made in the queue, or this trail |
+| `sent` | a [subscription](notifications.md) went out, with how many recipients and in which formats |
+| `published` | a dashboard was published, or an old version put back |
+| `link_opened`, `link_changed`, `link_closed` | the public link of a dashboard |
+| `sharing_changed` | the sharing of a dashboard: the organization, and the sites that may embed it |
+| `embed_token_issued`, `embed_token_revoked` | a token for an embed |
+| `member_invited`, `invitation_cancelled`, `member_added`, `member_role_changed`, `member_removed` | the people, also when a directory or a provider decides it |
+| `member_attributes_changed`, `member_monitoring_changed`, `sessions_ended`, `second_factor_reset` | one person |
+| `group_created`, `group_changed`, `group_deleted`, `access_changed` | [groups and access](access-groups.md) |
+| `data_rules_changed`, `data_protection_changed` | [data access rules](studio-row-security.md) |
+| `sign_in_rules_changed`, `sign_on_changed` | how people enter |
+| `key_created`, `key_changed`, `key_revoked` | keys of the API, of agents, of directories and of the language models |
+
+Each line has the moment, the person, the address on the network, and the way in (`channel`):
+`studio`, `api` (a key), `mcp` (an agent), `assistant` (the chat), `embed`, `public`, `scim` or
+`server`. The names are the ones of that moment: they stay when the person or the dashboard is
+gone. A visitor of a public link or of an embed has no name.
+
+Opening the same thing again within `MD_USAGE_VIEW_DEDUPE_S` is one line. The cards of a dashboard are
+part of it, and have no line of their own.
+
+**What never is in it:** values of your data, passwords, tokens, keys and SQL. For an attribute of a
+member there is the name and not the value, for a rule how many there are and not for which values, and
+for an embed token its id and not who it is for or what it locks.
+
+A change of access and its line are saved together: when one cannot be, neither is. That somebody
+looked at something is different. When that line cannot be written the person still sees what they
+asked for, and the log of the server has an error.
+
+Not in it: writing and deleting content, whose [history](governance.md) is another matter, and what
+is done with a command on the server.
+
+## API
+
+`GET /api/v1/organizations/current/audit` answers page by page, the last line first:
+
+| Parameter | |
+| --- | --- |
+| `person` | the `ulid` of a member |
+| `action` | one of the above |
+| `subject` | the `ulid` of what it was done to, for "who saw this dashboard?" |
+| `from`, `to` | days as `2027-01-31`, both included, in the time zone of the organization |
+| `page`, `perPage` | 50 lines at a time, 100 at most |
+
+`GET /api/v1/organizations/current/audit/file` takes the same filters and `format`, `csv` or `json`,
+and gives every line, the oldest first. Both work with an [API key](api-keys.md) of an administrator,
+so that another system can keep a copy.
+
+## How long
+
+Lines older than `MD_AUDIT_RETENTION_DAYS`, 365 by default, are deleted every day by
+`mad-dash:prune-audit`. The whole installation has one number. To keep them for longer than the
+database should, take the file with an API key before.

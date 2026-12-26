@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
+	"app/audit"
 	"app/engine/ordered"
 	"app/input"
 	"app/models"
@@ -71,18 +72,23 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	role := models.Role(data.String("role"))
+	added := func(change func(ctx context.Context) error) error {
+		return audit.Change(r, models.MemberAdded, audit.OfUser(&user), audit.Details{"role": role}, change)
+	}
 	existing, err := tenant.Query[models.Membership](r).WhereEq("user_id", user.ID).First(r)
 	switch {
 	case db.IsNotFound(err):
 		now := date.Now(r)
-		err = tenant.Create(r, &models.Membership{UserID: user.ID, Role: role, JoinedAt: &now})
+		err = added(func(ctx context.Context) error {
+			return tenant.Create(ctx, &models.Membership{UserID: user.ID, Role: role, JoinedAt: &now})
+		})
 	case err != nil:
 	case existing.DeactivatedAt == nil:
 		failure := &ordered.Map{}
 		failure.Set("email", []any{"already_member"})
 		err = api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "Already a member.", failure)
 	default:
-		err = db.Transaction(r, func(ctx context.Context) error {
+		err = added(func(ctx context.Context) error {
 			if err := model.Update(ctx, &existing, db.Values{"deactivated_at": nil, "role": role}); err != nil {
 				return err
 			}
@@ -110,7 +116,11 @@ func Update(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := model.Update(r, &membership, db.Values{"role": data.String("role")}); err != nil {
+	details := audit.Details{"from": membership.Role, "role": data.String("role")}
+	err = audit.Change(r, models.MemberRole, audit.OfUser(membership.User), details, func(ctx context.Context) error {
+		return model.Update(ctx, &membership, db.Values{"role": data.String("role")})
+	})
+	if err != nil {
 		return web.Fail(err)
 	}
 
@@ -122,7 +132,7 @@ func Destroy(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	err = db.Transaction(r, func(ctx context.Context) error {
+	err = audit.Change(r, models.MemberRemoved, audit.OfUser(membership.User), nil, func(ctx context.Context) error {
 		_, err := db.Table("access_grants").
 			WhereEq("organization_id", membership.OrganizationID).
 			WhereEq("user_id", membership.UserID).

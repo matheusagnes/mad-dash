@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
+	"app/audit"
 	"app/input"
 	"app/models"
 	"app/rowaccess"
@@ -114,8 +115,14 @@ func decide(ctx context.Context, source *models.DataSource, byRules bool, field 
 	if err != nil {
 		return err
 	}
-	starts := byRules && !source.RowSecurityEnabled
+	starts, mode := byRules && !source.RowSecurityEnabled, "open"
+	if byRules {
+		mode = "rules"
+	}
 	err = model.Update(ctx, source, db.Values{"row_security_enabled": byRules, "row_security_connection_hash": fingerprint})
+	if err == nil {
+		err = audit.Record(ctx, models.ProtectionChanged, audit.OfDataSource(source), audit.Details{"mode": mode})
+	}
 	if err != nil || !starts {
 		return err
 	}
@@ -149,7 +156,11 @@ func Unprotect(r *web.Request) *web.Response {
 				map[string]string{"reason": "row_policy_connections_with_rules"})
 		}
 
-		return enforce(ctx, false)
+		if err := enforce(ctx, false); err != nil {
+			return err
+		}
+
+		return audit.Record(ctx, models.ProtectionChanged, audit.OfOrganization(ctx), audit.Details{"mode": "off"})
 	})
 	if err != nil {
 		return web.Fail(err)

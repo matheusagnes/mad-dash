@@ -11,6 +11,7 @@ import (
 	"app/handlers/agents"
 	"app/handlers/apikeys"
 	"app/handlers/assistant"
+	"app/handlers/audit"
 	"app/handlers/browse"
 	"app/handlers/caching"
 	"app/handlers/collections"
@@ -18,6 +19,7 @@ import (
 	"app/handlers/datasets"
 	"app/handlers/datasources"
 	"app/handlers/demo"
+	"app/handlers/downloads"
 	"app/handlers/exports"
 	"app/handlers/governance"
 	"app/handlers/grants"
@@ -49,7 +51,7 @@ import (
 
 // API holds the routes of the studio and of the integrations.
 func API(route *routing.Router, cfg *config.Config) {
-	route.Prefix("/v1").Name("v1.").Group(func(route *routing.Router) {
+	route.Middleware(access.Channel{Name: models.StudioChannel}).Prefix("/v1").Name("v1.").Group(func(route *routing.Router) {
 		route.Get("/health", health.Show).Name("health")
 		route.Get("/ready", health.Ready).Name("health.ready")
 		watched := route.Middleware(health.Watched{})
@@ -256,6 +258,7 @@ func boards(route *routing.Router) {
 		editor.Get("/{ulid}/access", grants.ShowCollection).Name("access.show")
 		editor.Put("/{ulid}/access", grants.UpdateCollection).Name("access.update")
 	})
+	route.Middleware(access.ThrottleRenders{}).Post("/downloads", downloads.Store).Name("downloads.store")
 	route.Prefix("/exports").Name("exports.").Group(func(route *routing.Router) {
 		route.Get("/", exports.Index).Name("index")
 		route.Get("/{ulid}", exports.Show).Name("show")
@@ -470,6 +473,8 @@ func inside(route *routing.Router) {
 		people.Get("/current/attributes", members.IndexAttributes).Name("attributes")
 		people.Delete("/current/row-security", rowpolicies.Unprotect).Name("row-security.destroy")
 		people.Get("/current/sign-in-rules", organizations.ShowSignInRules).Name("sign-in-rules.show")
+		admin.Get("/current/audit", audit.Index).Name("audit.index")
+		admin.Middleware(access.ThrottleQueries{}).Get("/current/audit/file", audit.File).Name("audit.file")
 		people.Put("/current/sign-in-rules", organizations.UpdateSignInRules).Name("sign-in-rules.update")
 		people.Get("/current/sign-ins", members.IndexSignIns).Name("sign-ins")
 		people.Put("/members/{userUlid}/operational-monitoring", monitoring.Allow).Name("members.operational-monitoring")

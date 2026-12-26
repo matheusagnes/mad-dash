@@ -17,6 +17,7 @@ import (
 	"go.laravel.com/queue"
 
 	"app/api"
+	"app/audit"
 	"app/boards"
 	"app/engine/dashboard"
 	"app/engine/ordered"
@@ -43,6 +44,9 @@ var fields = []string{"dash", "mode", "params", "filters", "reading"}
 func Ask(ctx context.Context, may *permissions.Permissions, widget string, data input.Data, format string, locale *string) (*models.Export, error) {
 	card, _, err := find(ctx, may, widget, data)
 	if err != nil {
+		return nil, err
+	}
+	if err := permissions.MustDownload(ctx); err != nil {
 		return nil, err
 	}
 	asked := &ordered.Map{}
@@ -132,12 +136,20 @@ func File(ctx context.Context, may *permissions.Permissions, ulid string) (path,
 	if err != nil {
 		return "", "", err
 	}
+	if err := permissions.MustDownload(ctx); err != nil {
+		return "", "", err
+	}
 	scope, err := scopeOf(ctx, card)
 	if err != nil {
 		return "", "", err
 	}
 	if export.Scope == nil || *export.Scope != scope {
 		return "", "", api.Fail(http.StatusForbidden, api.ExportOutdated, "What you may read changed after the file was made. Export the table again.")
+	}
+
+	details := audit.Details{"format": export.Format, "rows": export.RowCount}
+	if err := audit.Record(ctx, models.DownloadedAction, audit.Subject{Kind: audit.Widget, Ref: export.WidgetULID, Name: export.Title}, details); err != nil {
+		return "", "", err
 	}
 
 	return path, sheet.FileName(export.Title, sheet.Format(export.Format)), nil

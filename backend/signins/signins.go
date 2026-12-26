@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
+	"app/audit"
 	"app/models"
 	"app/tenant"
 	"app/tokens"
@@ -19,8 +20,35 @@ func Start(r *web.Request, user *models.User, method models.Method, onlyIn *int6
 	if err := Record(r, &user.ID, method, models.SignedIn, onlyIn); err != nil {
 		return "", err
 	}
+	if err := tell(r, user, method, onlyIn); err != nil {
+		return "", err
+	}
 
 	return tokens.Issue(r, user, tokens.Session{Method: method, IP: r.IP(), Device: tokens.Device(r), OnlyIn: onlyIn})
+}
+
+// tell adds the sign-in to the trail of every organization that it opens.
+func tell(ctx context.Context, user *models.User, method models.Method, onlyIn *int64) error {
+	memberships := tenant.Unscoped[models.Membership]("each organization is told about its own member").
+		WhereEq("user_id", user.ID).WhereNull("deactivated_at").With("organization")
+	if onlyIn != nil {
+		memberships = memberships.WhereEq("organization_id", *onlyIn)
+	}
+	found, err := memberships.Get(ctx)
+	if err != nil {
+		return err
+	}
+	for i := range found {
+		if found[i].Organization == nil {
+			continue
+		}
+		inside := tenant.WithMembership(ctx, &found[i])
+		if err := audit.Record(inside, models.SignedInAction, audit.OfOrganization(inside), audit.Details{"method": method}); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 // Record writes down an attempt. One at an address that nobody has is written too, without
