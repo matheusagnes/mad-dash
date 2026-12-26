@@ -364,6 +364,8 @@ export interface ListBlock extends BlockMeta {
   type: 'list';
   title?: string;
   items: ListItem[];
+  /** Of the numbers on the right. */
+  format?: BlockFormat;
 }
 
 export interface BadgesBlock {

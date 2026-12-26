@@ -53,9 +53,7 @@ export function EmbedFullscreen({ widgetUlid }: { widgetUlid: string }) {
                 icon: <EIcon name="download" />,
                 run: async (data, title) => {
                   await askDownload('xlsx', widgetUlid);
-                  downloadXlsx(`${sheetName(title)}.xlsx`, [
-                    { name: sheetName(title), headers: data.headers, rows: data.rows },
-                  ]);
+                  downloadXlsx(`${sheetName(title)}.xlsx`, [{ name: sheetName(title), ...data }]);
                 },
               },
               {

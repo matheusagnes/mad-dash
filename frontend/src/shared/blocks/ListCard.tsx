@@ -1,7 +1,9 @@
 import type { ListBlock } from './types';
 import { Badge } from './Badge';
+import { rightTexts } from './read-rows';
 
 export function ListCard({ block }: { block: ListBlock }) {
+  const right = rightTexts(block);
   return (
     <div className="block">
       <div className="block-head">
@@ -14,7 +16,7 @@ export function ListCard({ block }: { block: ListBlock }) {
               <div className="lst-title">{it.title}</div>
               {it.sub && <div className="lst-sub">{it.sub}</div>}
             </div>
-            {it.right && <div className="lst-right">{it.right}</div>}
+            {right[i] && <div className="lst-right">{right[i]}</div>}
             {it.badge && <Badge b={it.badge} />}
           </div>
         ))}

@@ -26,6 +26,7 @@ import { downloadChartPng } from '@/shared/export/png';
 import { downloadXlsx } from '@/shared/export/xlsx';
 import { BlockRenderer } from '@/shared/blocks/BlockRenderer';
 import { blockToRows } from '@/shared/blocks/blockToRows';
+import { columnFormats, readRows } from '@/shared/blocks/read-rows';
 import { isEChartable } from '@/shared/blocks/echarts/options';
 import { isPart } from '@/shared/table/reading';
 import { Button } from '@/shared/ui/button';
@@ -85,6 +86,7 @@ export function FullscreenWidget({
   const title = query.data?.widget.name || t('widget.expand');
   const block = query.data?.block ?? null;
   const data = block ? blockToRows(block) : null;
+  const read = tab === 'data' && block ? readRows(block) : null;
   const canRead = query.data !== undefined && !query.isError;
   const mayDownload = useMayDownload();
   const canDownload = canRead && !query.isFetching;
@@ -100,7 +102,11 @@ export function FullscreenWidget({
     if (!data || !canDownload) return;
     save('xlsx', () =>
       downloadXlsx(`${xlsxSheetName(title)}.xlsx`, [
-        { name: xlsxSheetName(title), headers: data.headers, rows: data.rows },
+        {
+          name: xlsxSheetName(title),
+          ...data,
+          formats: block ? columnFormats(block, data.rows) : [],
+        },
       ]),
     );
   };
@@ -326,11 +332,17 @@ export function FullscreenWidget({
                       </tr>
                     </thead>
                     <tbody>
-                      {data.rows.map((row, i) => (
+                      {read?.rows.map((row, i) => (
                         <tr key={i} className="border-b last:border-b-0 hover:bg-secondary/40">
                           {row.map((cell, j) => (
-                            <td key={j} className="whitespace-nowrap px-3 py-1.5">
-                              {cell}
+                            <td
+                              key={j}
+                              className={cn(
+                                'whitespace-nowrap px-3 py-1.5',
+                                cell.isNumber && 'text-right tabular-nums',
+                              )}
+                            >
+                              {cell.text}
                             </td>
                           ))}
                         </tr>

@@ -205,6 +205,20 @@ func (b *builder) format(column int) *model.Format {
 	return c.Format
 }
 
+// amount is the format of a number that is sent as text. Only what counts something gets one:
+// who shows it cannot tell 1379 seats from the year 1379.
+func (b *builder) amount(column int) *model.Format {
+	format := b.format(column)
+	if column < 0 || format != nil {
+		return format
+	}
+	if c := b.Columns[column]; c.Type == result.Number && !c.Group && !result.Names(c.Name) {
+		return &model.Format{Kind: "number"}
+	}
+
+	return nil
+}
+
 func isDate(c Column) bool { return c.Type == result.Date || c.Type == result.Datetime }
 
 // dated gives the dates that nobody formatted the look of their bucket.
@@ -336,7 +350,7 @@ func (b *builder) kpis(m *widget.Map) (Block, error) {
 		column := b.find(chosen.Col)
 		item := KPI{
 			Label: cmp.Or(chosen.Label, b.label(column), chosen.Col), Col: chosen.Col, Value: chosen.Value, Sub: chosen.Sub, Delta: chosen.Delta,
-			Dir: chosen.Dir, Tone: chosen.Tone, Info: chosen.Info, Format: b.format(column),
+			Dir: chosen.Dir, Tone: chosen.Tone, Info: chosen.Info, Format: b.amount(column),
 			Color: cmp.Or(chosen.Color, b.color(i)), Comparisons: b.comparisons(chosen.Comparisons, row, chosen.Invert || b.style.Invert),
 		}
 		if chosen.Col != "" {
@@ -365,7 +379,7 @@ func (b *builder) comparisons(chosen []widget.Comparison, row []any, invert bool
 	var list []Comparison
 	for _, c := range chosen {
 		column := b.find(c.Col)
-		comparison := Comparison{Label: cmp.Or(c.Label, b.label(column), c.Col), Value: text(at(row, column)), Format: b.format(column)}
+		comparison := Comparison{Label: cmp.Or(c.Label, b.label(column), c.Col), Value: text(at(row, column)), Format: b.amount(column)}
 		if n, ok := number(at(row, column)); ok && n != 0 && comparison.Format != nil && comparison.Format.Signed {
 			comparison.Dir, comparison.Tone = "up", widget.Positive
 			if n < 0 {
@@ -987,7 +1001,7 @@ func (b *builder) list(m *widget.Map) (Block, error) {
 		return nil, nothing()
 	}
 	b.header.LabelFormat = b.labelFormat(title)
-	block := &List{Header: b.header, Title: b.style.Title}
+	block := &List{Header: b.header, Title: b.style.Title, Format: b.amount(right)}
 	for _, row := range b.Rows {
 		block.Items = append(block.Items, ListItem{text(row[title]), text(at(row, sub)), text(at(row, right))})
 	}

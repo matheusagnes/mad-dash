@@ -359,11 +359,15 @@ func digits(format *model.Format) string {
 	}
 	switch format.Kind {
 	case "percent":
-		return "0" + decimals(1) + "%"
+		return "0" + decimals(0) + "%"
 	case "currency":
 		sign := map[string]string{"BRL": "R$", "USD": "US$", "EUR": "€"}[format.Currency]
 		if sign = literal(cmp.Or(sign, format.Currency)); sign != "" {
 			sign += " "
+		}
+
+		if format.Currency == "" {
+			return "#,##0" + decimals(0)
 		}
 
 		return sign + "#,##0" + decimals(2)

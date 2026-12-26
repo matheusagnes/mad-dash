@@ -187,6 +187,7 @@ func (m *making) report(ctx context.Context) (more bool, err error) {
 		to = &flat{layout, sheet.NewWriter(m.size, sheet.Format(m.export.Format), m.export.Title, layout.reader)}
 	}
 	blank := false
+	steady := &steady[outline.Line]{cells: func(one outline.Line) []sheet.Cell { return one.Cells }, write: to.line}
 	more, err = m.card.Report(ctx, m.request, m.most(ctx), layout.reader, func(paged boards.Paged) error {
 		layout.Paged = paged
 
@@ -198,7 +199,7 @@ func (m *making) report(ctx context.Context) (more bool, err error) {
 				rows++
 			}
 			blank = blank || one.Blank
-			if err := to.line(one); err != nil {
+			if err := steady.add(one); err != nil {
 				return err
 			}
 		}
@@ -207,6 +208,9 @@ func (m *making) report(ctx context.Context) (more bool, err error) {
 	})
 	if errors.Is(err, errFull) {
 		more, err = true, nil
+	}
+	if err == nil {
+		err = steady.flush()
 	}
 	if err == nil && blank {
 		err = to.note(layout.words.noTotal)
@@ -393,8 +397,13 @@ func FirstPage(ctx context.Context, card *boards.Card, request *boards.Request, 
 	}
 	table := layout.paper()
 	sided(table.Columns, seen)
+	var decimals sheet.Decimals
+	for _, one := range seen {
+		decimals.See(one.cells)
+	}
 	written := make([]paper.Line, len(seen))
 	for i, one := range seen {
+		decimals.Set(one.cells)
 		written[i] = one.written(layout.reader)
 	}
 

@@ -128,14 +128,10 @@ func TestTheTotalsOfAReportAreTheOnesOfTheDatabase(t *testing.T) {
 		if err := file.QueryRow("SELECT sum(amount), avg(amount), count(distinct client) FROM deals"+where, values...).Scan(&revenue, &ticket, &clients); err != nil {
 			t.Fatal(err)
 		}
-		// As on the screen: two decimals, or none in a whole number.
+		// As on the screen: some average is not whole, so all of them have two decimals.
 		whole, cents, _ := strings.Cut(fmt.Sprintf("%.2f", ticket), ".")
-		average := grouped(whole)
-		if ticket != math.Trunc(ticket) {
-			average += "." + cents
-		}
 
-		return []string{grouped(fmt.Sprint(revenue)), average, fmt.Sprint(clients)}
+		return []string{grouped(fmt.Sprint(revenue)), grouped(whole) + "." + cents, fmt.Sprint(clients)}
 	}
 	same := func(line, want []string) {
 		t.Helper()

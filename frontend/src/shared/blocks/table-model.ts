@@ -1,7 +1,7 @@
 // The rows of a table with its groups and totals, for who draws them: the screen and the pages
 // that the server makes.
 
-import { formatLabel, formatNumber } from './format';
+import { columnFormat, formatLabel, formatNumber } from './format';
 import type { BadgeItem, TableBlock, TableColumn } from './types';
 
 export type Row = TableBlock['rows'][number];
@@ -14,7 +14,7 @@ export interface TableGroup {
 }
 
 export interface TableModel {
-  /** Without the one that groups, which is the band. */
+  /** Without the one that groups, which is the band. Each with the decimals of all its numbers. */
   cols: TableColumn[];
   /** The columns with a total. */
   totals: string[];
@@ -26,7 +26,16 @@ export interface TableModel {
 /** `partial`: the rows are only a page of the table. */
 export function tableModel(block: TableBlock, partial = false): TableModel {
   const { groupBy } = block;
-  const cols = block.columns.filter((c) => groupBy === undefined || c.key !== groupBy);
+  const known = [block.sums, block.totalRow, ...(block.subtotalRows ?? []).map((r) => r.values)];
+  const cols = block.columns
+    .filter((c) => groupBy === undefined || c.key !== groupBy)
+    .map((c) => ({
+      ...c,
+      format: columnFormat(
+        [...block.rows, ...known].map((row) => row?.[c.key]),
+        c.format,
+      ),
+    }));
   const totals = (block.totals ?? []).filter((k) => cols.some((c) => c.key === k));
   // The sum of a page would look like the one of the table.
   const showGrand = totals.length > 0 && block.grandTotal !== false && (!partial || !!block.sums);

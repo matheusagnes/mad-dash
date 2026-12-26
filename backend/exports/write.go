@@ -290,6 +290,7 @@ func (m *making) table(ctx context.Context) (more bool, err error) {
 		}
 	}
 	hasHeader, sums := false, &total{}
+	rows := &steady[[]sheet.Cell]{cells: func(row []sheet.Cell) []sheet.Cell { return row }, write: to.Row}
 	more, err = m.card.Every(ctx, m.request, m.most(ctx), func(some *block.Table) error {
 		table, _ := sheet.Tabulate(some, m.reader)
 		if !hasHeader {
@@ -299,7 +300,7 @@ func (m *making) table(ctx context.Context) (more bool, err error) {
 			}
 		}
 		for _, row := range table.Rows {
-			if err := to.Row(row); err != nil {
+			if err := rows.add(row); err != nil {
 				return err
 			}
 		}
@@ -310,6 +311,9 @@ func (m *making) table(ctx context.Context) (more bool, err error) {
 	if errors.Is(err, errFull) {
 		more, err = true, nil
 	}
+	if err == nil {
+		err = rows.flush()
+	}
 	// Whoever reads the file sees what the screen shows. A machine wants only rows, and the
 	// total of a file without all of them would not be the one of the table.
 	if err == nil && m.reader != nil && !more && m.rows > 1 && m.export.Format != string(sheet.JSON) {
@@ -318,7 +322,8 @@ func (m *making) table(ctx context.Context) (more bool, err error) {
 			end = totals{page}
 		}
 		var blank bool
-		blank, err = sums.write(end, func() (block.Keys, error) { return m.card.TotalRow(ctx, m.request) })
+		rows.write = end.Row
+		blank, err = sums.write(rows.add, func() (block.Keys, error) { return m.card.TotalRow(ctx, m.request) })
 		switch why := said[language(ctx, m.export)].noTotal; {
 		case err != nil || !blank:
 		case isPDF:

@@ -329,8 +329,9 @@ func (r TableRows) MarshalJSONTo(encoder *jsontext.Encoder) error {
 
 type List struct {
 	Header
-	Items []ListItem `json:"items"`
-	Title string     `json:"title,omitzero"`
+	Items  []ListItem    `json:"items"`
+	Title  string        `json:"title,omitzero"`
+	Format *model.Format `json:"format,omitzero"` // of the numbers on the right
 }
 
 type ListItem struct {
