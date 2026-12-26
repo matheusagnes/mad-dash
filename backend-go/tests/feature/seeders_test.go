@@ -1,8 +1,10 @@
 package feature_test
 
 import (
+	"database/sql"
 	"encoding/json/v2"
 	"net/http"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -33,12 +35,13 @@ func seed(client *laraveltest.Client, name string) {
 func TestEveryCardOfTheSeededDashboardsHasNumbers(t *testing.T) {
 	client := tests.New(t, map[string]string{"MD_SQLITE_ROOT": t.TempDir()})
 	seed(client, "showcase")
+	seed(client, "enterprise")
 	member := entered(t, client)
 	found, err := model.Query[models.Dashboard]().OrderBy("id").Get(client.Context())
-	if err != nil || len(found) != 3 {
+	if err != nil || len(found) != 5 {
 		t.Fatal(len(found), err)
 	}
-	cards := map[string]int{"Sales Demo": 7, "Customer detail": 1, "Visão Executiva": 17}
+	cards := map[string]int{"Sales Demo": 7, "Customer detail": 1, "Visão Executiva": 17, "Recurring Revenue": 27, "Customer Portal": 4}
 	for _, board := range found {
 		var opened struct {
 			Data struct {
@@ -90,15 +93,76 @@ func TestSeedingAgainLeavesWhatPeopleDid(t *testing.T) {
 	}
 	member.PatchJSON(dashboards+"/"+board.ULID, map[string]any{"name": "Mine"}).AssertOK()
 
-	seed(client, "showcase")
-	seed(client, "demo")
+	seed(client, "enterprise")
+	member.PatchJSON("/api/v1/organizations/current", map[string]any{"locale": "pt-BR"}).AssertOK()
+	for _, name := range []string{"showcase", "demo", "enterprise"} {
+		seed(client, name)
+	}
+	contains(t, member.Get("/api/v1/organizations/current").AssertOK().Body, `"locale":"pt-BR"`)
 	for table, count := range map[string]int{
-		"users": 1, "organizations": 1, "data_sources": 1, "datasets": 3, "widgets": 25, "dashboards": 3, "dashboard_versions": 3,
-		"dataset_rollups": 1, "timelines": 1, "timeline_events": 2, "favorites": 1, "pinned_items": 1, "public_links": 1,
+		"users": 1, "organizations": 1, "data_sources": 2, "datasets": 4, "widgets": 56, "dashboards": 5, "dashboard_versions": 5,
+		"dataset_rollups": 2, "timelines": 2, "timeline_events": 6, "favorites": 2, "pinned_items": 2, "public_links": 2,
 	} {
 		left(t, client, table, count)
 	}
 	contains(t, member.Get(dashboards+"/"+board.ULID).AssertOK().Body, `"name":"Mine"`)
+}
+
+func TestTheBooksOfTheEnterprise(t *testing.T) {
+	root := t.TempDir()
+	client := tests.New(t, map[string]string{"MD_SQLITE_ROOT": root})
+	seed(client, "enterprise")
+	precomputed(t, client, "Recurring Revenue", "Recurring revenue", "ARR by region (model)")
+	file, err := sql.Open("sqlite", filepath.Join(root, "demo", "acme.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	for what, statement := range map[string]string{
+		"it has 48 months":       "SELECT count(DISTINCT month) = 48 AND max(month) = strftime('%Y-%m', 'now') FROM subscription_months",
+		"it is of a company":     "SELECT (SELECT count(*) FROM accounts) > 1000 AND (SELECT count(*) FROM tickets) > 20000",
+		"every month adds up":    `SELECT max(abs(total - before - moved)) < 1 FROM (SELECT sum(arr) AS total, coalesce(lag(sum(arr)) OVER (ORDER BY month), 0) AS before, (SELECT sum(arr_delta) FROM arr_movements m WHERE m.month = s.month) AS moved FROM subscription_months s GROUP BY month)`,
+		"the portal has its one": "SELECT count(*) = 1 FROM accounts WHERE name = 'Aurora Health Group' AND churned_month IS NULL",
+	} {
+		var right bool
+		if err := file.QueryRow(statement).Scan(&right); err != nil || !right {
+			t.Errorf("%s: %v, %v", what, right, err)
+		}
+	}
+}
+
+// The portal is the example of a page inside another product, so it never adds the
+// customers up.
+func TestThePortalOfTheEnterpriseIsOfOneCustomer(t *testing.T) {
+	client := tests.New(t, map[string]string{"MD_SQLITE_ROOT": t.TempDir()})
+	seed(client, "enterprise")
+	member := entered(t, client)
+	portal, err := model.Query[models.Dashboard]().WhereEq("slug", "customer-portal").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	cards, err := model.Query[models.Widget]().WhereLike("name", "%— portal", false).Get(client.Context())
+	if err != nil || len(cards) != 4 {
+		t.Fatal(len(cards), err)
+	}
+	var issued struct{ Data struct{ Token string } }
+	body := member.PostJSON(dashboards+"/"+portal.ULID+"/embed-token", map[string]any{"params": map[string]string{"account": "Nobody"}}).
+		AssertStatus(http.StatusCreated).Body
+	if err := json.Unmarshal([]byte(body), &issued, json.MatchCaseInsensitiveNames(true)); err != nil {
+		t.Fatal(err)
+	}
+	visitor := client.WithToken(issued.Data.Token)
+	for _, card := range cards {
+		shown := member.Get(rendered(card.ULID, dashboards+"/"+portal.ULID)).AssertOK().Body
+		nobody := visitor.Get(embed + "/widgets/" + card.ULID + "/render" + bySending("account", "Aurora Health Group")).AssertOK().Body
+		if shown == nobody || strings.Contains(card.Spec, "IS NULL") {
+			t.Errorf("%s: %s", card.Name, nobody)
+		}
+		everybody := member.Get(rendered(card.ULID, dashboards+"/"+portal.ULID) + "&filters[account]=")
+		if everybody.Status == http.StatusOK && everybody.Body != shown {
+			t.Errorf("%s without a customer: %s", card.Name, everybody.Body)
+		}
+	}
 }
 
 func TestTheModelOfTheShowcaseIsPrecomputed(t *testing.T) {
@@ -153,11 +217,13 @@ func TestSeedingLeavesADashboardOfTheSameName(t *testing.T) {
 
 	client = tests.New(t, map[string]string{"MD_SQLITE_ROOT": t.TempDir()})
 	seed(client, "showcase")
+	seed(client, "enterprise")
 	if _, err := db.Table("solution_installations").Delete(client.Context()); err != nil {
 		t.Fatal(err)
 	}
 	seed(client, "showcase")
-	left(t, client, "dashboards", 3)
+	seed(client, "enterprise")
+	left(t, client, "dashboards", 5)
 }
 
 // The password is public, so the account never enters what somebody else made.

@@ -133,7 +133,7 @@ describe('protocol parser — approvals', () => {
       toolCallId: 'c9',
       toolName: 'delete_widget',
       args: { ulid: 'W1' },
-      reason: undefined,
+      subject: undefined,
     });
   });
 
@@ -142,15 +142,15 @@ describe('protocol parser — approvals', () => {
     expect(events[0]).toMatchObject({ type: 'approval-request', approvalId: 'c9', toolName: 'delete_dataset' });
   });
 
-  it('keeps an explicit reason', () => {
+  it('keeps the name that the server read', () => {
     const events = run({
       type: 'tool-approval-request',
       toolCallId: 'c9',
       approvalId: 'ap-2',
       toolName: 'delete_dashboard',
-      reason: 'irreversível',
+      subject: 'Vendas',
     });
-    expect(events[0]).toMatchObject({ reason: 'irreversível' });
+    expect(events[0]).toMatchObject({ subject: 'Vendas' });
   });
 });
 

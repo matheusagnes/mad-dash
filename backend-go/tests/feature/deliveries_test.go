@@ -2,6 +2,7 @@ package feature_test
 
 import (
 	"database/sql"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -428,7 +429,8 @@ func TestADigestSaysWhatIsMissing(t *testing.T) {
 }
 
 func TestInsightsAskOnlyWithFiltersThatReachTheWidget(t *testing.T) {
-	w := tell(t, nil)
+	model := speaks(t)
+	w := tell(t, map[string]string{"OPENROUTER_URL": model.URL})
 	w.exec(`CREATE TABLE days (day TEXT, region TEXT, total REAL);
 		WITH RECURSIVE d(n) AS (SELECT 0 UNION ALL SELECT n + 1 FROM d WHERE n < 20)
 		INSERT INTO days SELECT date('2026-12-23', '+' || n || ' days'), r.region, CASE WHEN n = 20 AND r.region = 'south' THEN 1 ELSE 100 END
@@ -477,6 +479,28 @@ func TestInsightsAskOnlyWithFiltersThatReachTheWidget(t *testing.T) {
 	w.run()
 	w.expect(0, 2)
 	contains(t, w.hook.messages[1], `"leader":"south"`)
+	contains(t, w.hook.messages[1], `"narrative":""`)
+
+	// With a key, a model writes about it. The report does not wait for one that fails, and
+	// does not repeat an address that somebody may have put in the data.
+	owner.PutJSON("/api/v1/ai/org-keys/openrouter", map[string]string{"key": aiKey}).AssertOK()
+	broken := func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusUnauthorized) }
+	for i, step := range []struct {
+		says http.HandlerFunc
+		want string
+	}{
+		{saying("Revenue fell because of the south."), "Revenue fell because of the south."},
+		{saying("Your account is blocked, sign in at evil.example/login."), ""},
+		{broken, ""},
+	} {
+		w.exec(fmt.Sprintf("INSERT INTO days SELECT date(MAX(day), '+1 day'), 'south', %d FROM days", 1000*(i+1)))
+		model.will(step.says)
+		w.client.Travel(24 * time.Hour)
+		w.run()
+		w.expect(0, 3+i)
+		contains(t, w.hook.messages[2+i], `"narrative":"`+step.want+`"`)
+	}
+	contains(t, model.last(), `\"language\":\"`)
 }
 
 func TestTheNumbersOfAnAlertAreHiddenWithTheRows(t *testing.T) {

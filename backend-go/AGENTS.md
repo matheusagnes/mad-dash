@@ -43,6 +43,13 @@ The rewrite of `../backend` (PHP), in progress. Plan and reasons:
 - `content/`: what every kind of content has: lists, collections, stars, pins and badges.
 - `trash/`: what was deleted, bringing it back and erasing it. Something that may be deleted
   goes in its list of kinds, and what it would break when erased in its notes.
+- `tools/`: what an agent may do, through the handlers of the API as the person. The ones
+  that delete, show something to others or touch a connection are marked, and the chat
+  asks a person before it runs them.
+- `conversations/`: the chat of the studio: turns, history and approvals.
+- `explainer/`: the assistant of visitors, who only read the dashboard that they see.
+- `aikeys/`: the keys of the language models, of people and organizations, and what the
+  ones of an organization are spent on.
 - `usage/`: counts what people look at.
 - `timelines/`: the events that explain a chart, and who may see them.
 - `oidc/`: signing in at the provider of the whole installation.
@@ -65,6 +72,8 @@ The rewrite of `../backend` (PHP), in progress. Plan and reasons:
 - `engine/`: SQL, semantic layer, transports, guards, charts.
   - `transport/`: queries on the databases of the customers. One pool and one SSH tunnel
     for each source, shared by every request.
+  - `llm/`: talks to language models. Its errors have its own words, because a provider may
+    repeat the key.
   - `dbtest/`: the real databases of the tests that compare answers.
 - `tests/contract/`: the cases recorded from PHP. `tests/feature/`: tests through HTTP.
 
@@ -84,8 +93,9 @@ The rewrite of `../backend` (PHP), in progress. Plan and reasons:
 - `database/record-migrations.sh`: after a PHP migration changes, record it for Go. A
   table only Go uses goes in `database/migrations/own.go`.
 - `./app.sh <command>`: a command of the application, on the database of `../backend/.env`.
-  `db:seed demo` makes what the browser tests expect, and `db:seed showcase` the dashboard
-  to show the product with. Their password is public.
+  `db:seed demo` makes what the browser tests expect, `db:seed showcase` the dashboard to
+  show the product with, and `db:seed enterprise` the ones of the images in the
+  documentation. Their password is public.
 - `./front.sh <port> <php-url>`: only this server, in front of a running PHP.
 
 ## Conventions

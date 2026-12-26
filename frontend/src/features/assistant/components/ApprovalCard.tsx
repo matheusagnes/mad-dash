@@ -1,10 +1,10 @@
 /**
- * Human-in-the-loop gate. Destructive tools (delete widget/dataset/connector/
- * dashboard) pause the agent run and surface here; the verdict goes back as a
+ * Human-in-the-loop gate. Tools that delete, publish, share or touch a
+ * connection pause the agent run and surface here; the verdict goes back as a
  * `decisions` map on the next POST /ai/chat, which resumes the same turn.
  *
- * The card shows the tool's arguments so "delete the sales widget" can be
- * checked against the ULID the model actually resolved.
+ * `subject` is the name the server read from the database, so it is what will
+ * really be affected. The arguments were written by the model.
  */
 import { ShieldAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -47,10 +47,12 @@ export function ApprovalCard({
       <p className="mt-1 text-muted-foreground">
         {t(toolLabelKey(approval.toolName, 'running'))}
       </p>
+      {approval.subject && (
+        <p className="mt-1 break-words font-medium text-foreground">{approval.subject}</p>
+      )}
       {summary !== '' && (
         <p className="mt-1 break-words font-mono text-[11px] text-muted-foreground">{summary}</p>
       )}
-      {approval.reason && <p className="mt-1 text-muted-foreground">{approval.reason}</p>}
       <div className="mt-2 flex gap-2">
         <Button
           size="sm"

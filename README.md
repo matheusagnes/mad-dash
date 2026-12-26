@@ -163,9 +163,9 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
 ### Assistants
 
 - **The Studio assistant** — a chat dock that *builds*, through the same services the
-  REST API uses: 23 tools over connectors, models, widgets and dashboards, with
-  discovery and a dry-run preview mandatory before anything is written, and every
-  **delete paused for an explicit human approval**. It knows what you are looking at
+  REST API uses: tools over connectors, models, widgets and dashboards. What **deletes,
+  publishes, shares or touches a connection waits for an explicit human approval**,
+  checked by the server. It knows what you are looking at
   (the dock sends the current route's ULIDs, never names), streams tool activity as it
   happens, and is **bring-your-own-key per user** — the key is encrypted with `APP_KEY`,
   never lives in env, and without one the feature is simply absent.

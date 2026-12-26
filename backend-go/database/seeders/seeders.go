@@ -4,6 +4,7 @@ package seeders
 
 import (
 	"context"
+	"database/sql"
 	_ "embed"
 	"errors"
 	"io/fs"
@@ -28,12 +29,21 @@ import (
 var All = []laravel.Seeder{
 	{Name: "demo", Run: demo},
 	{Name: "showcase", Run: showcase},
+	{Name: "enterprise", Run: enterprise},
 }
 
 const (
 	email    = "demo@mad-dash.dev"
 	password = "mad-dash-demo"
 )
+
+// database is one that a package reads. Its file is made when there is none.
+type database struct {
+	file string
+	fill func(context.Context, *sql.Tx) error
+}
+
+var sales = database{"sales", sell}
 
 //go:embed demo.mad-dash.json
 var demoContent []byte
@@ -45,7 +55,7 @@ func demo(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	_, err = install(ctx, demoContent)
+	_, err = install(ctx, demoContent, sales)
 
 	return err
 }
@@ -73,9 +83,9 @@ func enter(ctx context.Context) (context.Context, error) {
 	return tenant.WithMembership(ctx, &member), nil
 }
 
-// install puts a solution package over the sales database and publishes its dashboards.
+// install puts a solution package over its database and publishes its dashboards.
 // Once it is there, it belongs to whoever is using it, and none is returned.
-func install(ctx context.Context, content []byte) ([]*models.Dashboard, error) {
+func install(ctx context.Context, content []byte, over database) ([]*models.Dashboard, error) {
 	document, err := solutions.Read(ctx, content)
 	if err != nil {
 		return nil, err
@@ -84,7 +94,7 @@ func install(ctx context.Context, content []byte) ([]*models.Dashboard, error) {
 		return nil, err
 	}
 	in := services.From(ctx)
-	source, err := sales(ctx, in.Databases, document.Sources[0].Name)
+	source, err := over.connect(ctx, in.Databases, document.Sources[0].Name)
 	if err != nil {
 		return nil, err
 	}
@@ -130,17 +140,17 @@ func has(ctx context.Context, document *solutions.Document) (bool, error) {
 	return tenant.WithTrash[models.Dashboard](ctx).WhereIn("slug", slugs).Exists(ctx)
 }
 
-func sales(ctx context.Context, databases *sources.Databases, name string) (*models.DataSource, error) {
+func (d database) connect(ctx context.Context, databases *sources.Databases, name string) (*models.DataSource, error) {
 	found, err := tenant.Query[models.DataSource](ctx).WhereEq("name", name).First(ctx)
 	if !db.IsNotFound(err) {
 		return &found, err
 	}
-	path := databases.DemoFile()
+	path := databases.DemoFile(d.file)
 	source := &models.DataSource{
 		Name: name, Engine: "sqlite", Mode: "direct", Database: &path, ReadOnly: true, Status: "ok", CreatedBy: tenant.Author(ctx),
 	}
 	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
-		if err := samples.Write(ctx, path, sell); err != nil {
+		if err := samples.Write(ctx, path, d.fill); err != nil {
 			return nil, err
 		}
 	}

@@ -1920,6 +1920,7 @@
       "sshUserRequired": "Ingresa el usuario SSH",
       "credentialsRequired": "Sube o pega el JSON de la cuenta de servicio",
       "privateKeyRequired": "Sube o pega la clave privada",
+      "secretAgain": "La conexión va a otro servidor. Escríbela de nuevo.",
       "accountRequired": "Ingresa el identificador de la cuenta",
       "maxBytesBilledInvalid": "Ingresa el límite en bytes (solo números)"
     },
@@ -3827,17 +3828,9 @@
           "running": "Creando conexión…",
           "done": "Conexión creada"
         },
-        "update_data_source": {
-          "running": "Actualizando conexión…",
-          "done": "Conexión actualizada"
-        },
         "test_data_source": {
           "running": "Probando conexión…",
           "done": "Conexión probada"
-        },
-        "delete_data_source": {
-          "running": "Eliminando conexión…",
-          "done": "Conexión eliminada"
         },
         "list_datasets": {
           "running": "Listando modelos…",
@@ -3899,13 +3892,57 @@
           "running": "Creando dashboard…",
           "done": "Dashboard creado"
         },
-        "update_dashboard_doc": {
-          "running": "Actualizando dashboard…",
-          "done": "Dashboard actualizado"
-        },
         "delete_dashboard": {
           "running": "Eliminando dashboard…",
           "done": "Dashboard eliminado"
+        },
+        "rename_data_source": {
+          "running": "Renombrando conexión…",
+          "done": "Conexión renombrada"
+        },
+        "run_sql": {
+          "running": "Ejecutando consulta…",
+          "done": "Consulta ejecutada"
+        },
+        "render_widget": {
+          "running": "Leyendo datos del widget…",
+          "done": "Datos del widget leídos"
+        },
+        "update_dashboard": {
+          "running": "Actualizando dashboard…",
+          "done": "Dashboard actualizado"
+        },
+        "publish_dashboard": {
+          "running": "Publicando dashboard…",
+          "done": "Dashboard publicado"
+        },
+        "list_dashboard_versions": {
+          "running": "Listando versiones…",
+          "done": "Versiones listadas"
+        },
+        "rollback_dashboard": {
+          "running": "Restaurando versión del dashboard…",
+          "done": "Versión del dashboard restaurada"
+        },
+        "share_dashboard": {
+          "running": "Creando enlace público…",
+          "done": "Enlace público creado"
+        },
+        "revoke_public_link": {
+          "running": "Revocando enlace público…",
+          "done": "Enlace público revocado"
+        },
+        "create_embed_token": {
+          "running": "Creando token de inserción…",
+          "done": "Token de inserción creado"
+        },
+        "search": {
+          "running": "Buscando…",
+          "done": "Búsqueda hecha"
+        },
+        "whoami": {
+          "running": "Comprobando tu acceso…",
+          "done": "Acceso comprobado"
         }
       }
     },

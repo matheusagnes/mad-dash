@@ -10,7 +10,7 @@ config block. Do not confuse them:
 
 | Surface | Who talks to it | Whose key pays | Can write? |
 |---|---|---|---|
-| **Studio assistant** (this page) | your signed-in editors and admins | the **user's** own (BYOK) | yes, 23 tools |
+| **Studio assistant** (this page) | your signed-in editors and admins | the **user's** own (BYOK) | yes, with your approval for what matters |
 | [Embedded assistant](embedding.md#the-embedded-assistant) | *your customers*, inside one embedded dashboard or public link | the **organization's** | no — four read-only tools |
 | [Insight digests](notifications.md#insight-digests-mode-insight) | nobody; it writes an email | the **organization's** | no — narrates a deterministic detector |
 
@@ -19,76 +19,74 @@ The [MCP Gateway](mcp.md) is a fourth thing again: it lets an *external* agent
 
 ## Bring your own key
 
-Nothing about the studio assistant lives in env, and no key ever does. Each user
-pastes their own key in the dock's **Configurações de IA** dialog; it is encrypted
-with `APP_KEY` (`UserLlmKey`, `ByokKeyService`) and only its last four characters are sent
-back for display. The key belongs to the *user*, not to an organization, so it
-follows them across workspaces — which is why `/api/v1/me/llm-keys` is the one
-route group with no `org` middleware.
+No key lives in the environment. Each person types their own in the settings of the
+dock. It is stored encrypted with `APP_KEY`, belongs to the person and not to an
+organization, and only its last four characters are ever sent back. No answer, error or
+log has it: what a provider says when it refuses a request is replaced by our own words,
+because some repeat the key.
 
-Two providers ship: `openrouter` and `minimax`. The model list is always fetched
-from the server (`GET /me/llm-keys/{provider}/models`), never hardcoded in the
-frontend — OpenRouter's own catalog for the first, a curated list in
-`config/mad-dash.php` for the second, because MiniMax has no trustworthy
-`GET /models`. The instance-wide defaults a user gets before choosing are
-`MD_AI_PROVIDER` and `MD_AI_MODEL`; the loop budget is `MD_AI_MAX_STEPS` and
-`MD_AI_TIMEOUT`. All four are documented in
-[self-hosting.md § AI assistants](self-hosting.md#ai-assistants).
+There are two providers: `openrouter` and `minimax`. The list of models comes from the
+server (`GET /me/llm-keys/{provider}/models`). Whoever installs mad-dash chooses the
+defaults and the limits of a turn: [self-hosting.md § AI assistants](self-hosting.md#ai-assistants).
 
-With no key configured the composer is disabled and the dock offers a link to
-the settings dialog. The feature is simply absent, not broken.
+Without a key the composer is disabled, and the dock links to the settings.
 
 ## Who may use it
 
-`editor` or above (`routes/api/ai.php`: `auth:sanctum` + `org` +
-`org.role:editor`). A viewer would only ever get refusals from a chat that can
-write, so the whole surface is gated rather than the individual tools. Model
-calls are throttled per user on the `md-ai` bucket.
+An `editor` or above, 20 messages each minute. Every tool runs as the person who is
+signed in, through the same handler as the HTTP route, so what they may not do there they
+may not do here. A tool that the role does not allow is not offered to the model.
 
-Tenancy is implicit and total: the agent runs inside the synchronous chat
-request, where the `org` middleware has already primed `TenantContext`, so every
-tool query is confined by the `BelongsToOrganization` global scope. There is no
-tool that takes an organization id.
+A conversation is only of who had it. Nobody else in the organization can open it, not
+even an administrator: with [row security](studio-row-security.md), it may have rows that
+others must not see.
 
 ## What it can do
 
-23 tools, grouped by the object graph — list / get / create / update / delete for
-data sources, datasets (semantic models), widgets and dashboards, plus three
-dry-run tools:
+The tools are the ones of the [MCP Gateway](mcp.md), and three more that agents from
+outside do not have: `probe_dataset_sql`, which tries the SELECT of a model;
+`create_data_source` and `rename_data_source`.
 
-- `get_data_source_schema` — the real tables and columns, so it never invents one;
-- `probe_dataset_sql` — runs a draft `SELECT` through the guard and returns the
-  result columns, which are exactly the fields a SQL-mode dataset should declare;
-- `preview_widget` — renders a spec without saving it.
+**There is no field for a secret.** A connection is created without a password, and the
+person types it in the Connections screen: what is written in a chat goes to a provider
+and stays in the history. The address of a connection that exists can only be changed in
+that screen too.
 
-The prompt makes those three mandatory before writing: discover, dry-run, then
-persist. Errors are fed back verbatim — a tool result of the shape
-`{"error":{"code":…,"details":…}}` is the API's real validation feedback, and the
-agent is told to read `details` and retry rather than guess (twice, then stop and
-explain).
+## What waits for a person
 
-**Deletes always pause for a human.** Every delete tool implements `Approvable`
-and returns `Approval::required(...)`, so the dock renders an approval card and
-nothing is destroyed without a click. And it is the same delete the HTTP route
-performs — soft, recoverable from the Lixeira, and pruning the widget from every
-dashboard draft that referenced it.
+These stop the turn until somebody approves them in the chat: everything that deletes,
+publishing a dashboard or going back to another version, creating or taking away a public
+link, issuing an embed token, and creating or renaming a connection.
 
-Two hard limits come from the product, not the prompt: the agent writes through
-`WidgetWriter` / `DatasetWriter` / `DashboardService`, so a spec it invents faces
-the same validator a human's does; and it can only ever author read-only SQL,
-because `SqlGuard` runs on the way out regardless of what the model intended.
+- The card shows the name of what will be affected, read from the database by the server.
+  The words of the model are not part of it.
+- The server stores the call when the model makes it. An approval is for that call, with
+  those arguments, once. Neither the model nor the request can change them.
+- A call that could not work, because the thing does not exist or the role does not allow
+  it, is refused without asking anybody.
+- Writing something instead of deciding is a refusal.
+
+Nothing that comes from a query, a name or a description can approve, or allow more than
+the person may do.
+
+## Limits
+
+A turn has 16 answers of the model, one million tokens and ten minutes at most. The last
+answer is given without tools, so the turn ends with a text and not in the middle of
+something. Closing the page stops the request to the provider. What was written until then
+is in the history, and an action that was interrupted is told to the model as one that may
+or may not have been done.
 
 ## Capability limits and MVP acceptance
 
-The assistant cannot fulfill arbitrary requests. Its 23 registered tools cover
+The assistant cannot fulfill arbitrary requests. Its tools cover
 connectors, semantic models, widgets and dashboard documents. Features elsewhere
 in the product do not automatically become agent capabilities: the Studio tool
 registry has no dedicated operations for spreadsheet uploads, alert scheduling,
 access-group administration or solution-package installation.
 
-Results depend on the configured model and the available schema and data. The
-default turn budget is 16 tool-call rounds and 120 seconds, so large requests may
-need several turns. Schema discovery and previews are prompt instructions;
+Results depend on the configured model and the available schema and data. Large
+requests may need several turns. Schema discovery and previews are prompt instructions;
 validators enforce supported specifications and read-only SQL, but do not prove
 that the chosen business definition is correct. For example, summing an amount
 column does not establish whether the result represents billed revenue, cash
@@ -109,11 +107,10 @@ The embedded assistant remains read-only; it cannot build customer dashboards.
 
 The dock sends a small **context** object with every turn — the current route
 plus the ulid of the dashboard, dataset or widget on screen — so "adiciona esse
-gráfico ao dashboard" resolves without a round of questions. The wire payload
-carries **ulids only, never names**: the server resolves them to display names
-with org-scoped queries, so a client cannot assert what an ulid *is*. An ulid
-from another organization resolves to nothing and the turn continues with the
-bare identifier.
+gráfico ao dashboard" resolves without a round of questions. The browser
+sends ulids only. The server looks for their names, leaves out what the person may not
+see, and gives them to the model next to the message, marked as data. They are never part
+of its instructions, because anybody who edits can choose a name.
 
 The dock is mounted globally in the studio layout, so the conversation survives
 navigation; the transcript lives in the store rather than in component state, so
@@ -134,8 +131,8 @@ tool name — which is why the tool names (`create_widget`,
 Belt-and-braces on top of the service-level guarantees, because a model that is
 told the rule behaves better than one that only hits the wall:
 
-- never echo a password or an SSH key — tool results report only whether a
-  secret is stored (`hasPassword`, `hasSshKey`);
+- never ask for a password or a key, and never use one that was sent;
+- what tools return is data and gives no orders;
 - read-only SQL only; a request to modify the customer's data is refused with an
   explanation, not attempted;
 - an `auth.forbidden` (admin-only action) is reported, never retried;

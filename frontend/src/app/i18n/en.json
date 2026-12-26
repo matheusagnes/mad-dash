@@ -1920,6 +1920,7 @@
       "sshUserRequired": "Enter the SSH user",
       "credentialsRequired": "Upload or paste the service-account JSON",
       "privateKeyRequired": "Upload or paste the private key",
+      "secretAgain": "The connection goes to another server. Type it again.",
       "accountRequired": "Enter the account identifier",
       "maxBytesBilledInvalid": "Enter the limit in bytes (digits only)"
     },
@@ -3827,17 +3828,9 @@
           "running": "Creating connection…",
           "done": "Connection created"
         },
-        "update_data_source": {
-          "running": "Updating connection…",
-          "done": "Connection updated"
-        },
         "test_data_source": {
           "running": "Testing connection…",
           "done": "Connection tested"
-        },
-        "delete_data_source": {
-          "running": "Deleting connection…",
-          "done": "Connection deleted"
         },
         "list_datasets": {
           "running": "Listing models…",
@@ -3899,13 +3892,57 @@
           "running": "Creating dashboard…",
           "done": "Dashboard created"
         },
-        "update_dashboard_doc": {
-          "running": "Updating dashboard…",
-          "done": "Dashboard updated"
-        },
         "delete_dashboard": {
           "running": "Deleting dashboard…",
           "done": "Dashboard deleted"
+        },
+        "rename_data_source": {
+          "running": "Renaming connection…",
+          "done": "Connection renamed"
+        },
+        "run_sql": {
+          "running": "Running query…",
+          "done": "Query run"
+        },
+        "render_widget": {
+          "running": "Reading widget data…",
+          "done": "Widget data read"
+        },
+        "update_dashboard": {
+          "running": "Updating dashboard…",
+          "done": "Dashboard updated"
+        },
+        "publish_dashboard": {
+          "running": "Publishing dashboard…",
+          "done": "Dashboard published"
+        },
+        "list_dashboard_versions": {
+          "running": "Listing versions…",
+          "done": "Versions listed"
+        },
+        "rollback_dashboard": {
+          "running": "Restoring dashboard version…",
+          "done": "Dashboard version restored"
+        },
+        "share_dashboard": {
+          "running": "Creating public link…",
+          "done": "Public link created"
+        },
+        "revoke_public_link": {
+          "running": "Revoking public link…",
+          "done": "Public link revoked"
+        },
+        "create_embed_token": {
+          "running": "Creating embed token…",
+          "done": "Embed token created"
+        },
+        "search": {
+          "running": "Searching…",
+          "done": "Search done"
+        },
+        "whoami": {
+          "running": "Checking your access…",
+          "done": "Access checked"
         }
       }
     },

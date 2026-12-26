@@ -11,6 +11,9 @@ import (
 	"go.laravel.com/model"
 )
 
+// UserType is how PHP names a person in a table that could be about something else.
+const UserType = `App\Models\User`
+
 type User struct {
 	model.Model
 

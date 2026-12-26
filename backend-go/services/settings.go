@@ -18,6 +18,7 @@ import (
 	"app/engine/intake"
 	"app/engine/kit"
 	"app/engine/lineage"
+	"app/engine/llm"
 	"app/engine/model"
 	"app/engine/network"
 	"app/engine/transport"
@@ -92,6 +93,40 @@ type Settings struct {
 	Channels int // MD_NOTIFY_MAX_CHANNELS, of an alert or a subscription
 	Widgets  int // MD_MAIL_MAX_WIDGETS, of a dashboard that is sent
 	Insight  InsightSettings
+
+	AI AISettings
+}
+
+// AISettings are about the language models, which people use with keys of their own.
+type AISettings struct {
+	Provider string        // MD_AI_PROVIDER, for who has no key yet
+	Model    string        // MD_AI_MODEL, for who chose none
+	Timeout  time.Duration // MD_AI_TIMEOUT, for each answer of a model
+
+	// The next ones are for one turn of the chat.
+	Steps  int           // MD_AI_MAX_STEPS, answers of the model
+	Tokens int64         // MD_AI_MAX_TOKENS, for all of them and what was read for them
+	Answer int           // MD_AI_MAX_OUTPUT_TOKENS, for each one
+	Turn   time.Duration // MD_AI_TURN_TIMEOUT
+
+	Visitors VisitorSettings
+
+	Digests       bool          // MD_AI_DIGEST_ENABLED, for a model to write about what moved
+	DigestTimeout time.Duration // MD_AI_DIGEST_TIMEOUT
+}
+
+// VisitorSettings are for the questions of people without an account, which the
+// organization pays for. Zero is no limit.
+type VisitorSettings struct {
+	Steps         int           // MD_AI_EMBED_MAX_STEPS
+	Timeout       time.Duration // MD_AI_EMBED_TIMEOUT, for all of them
+	Question      int           // MD_AI_EMBED_MAX_QUESTION, in letters
+	PerCredential int           // MD_AI_EMBED_PER_CREDENTIAL, each minute
+	PerHome       int           // MD_AI_EMBED_PER_ORG, each minute
+	Monthly       int64         // MD_AI_EMBED_MONTHLY, for the organization
+	// MD_AI_EMBED_MAX_SERIES, MD_AI_EMBED_MAX_POINTS and MD_AI_EMBED_MAX_ROWS, of what the
+	// model reads from a widget
+	Series, Points, Rows int
 }
 
 // CopySettings are for the tables that answer in place of a data source: the copies of the
@@ -286,6 +321,29 @@ func settings(env *config.Env) Settings {
 				Questions: env.Int("MD_AI_DIGEST_MAX_DRILLS", 4),
 				Time:      seconds(env, "MD_AI_DIGEST_DRILL_BUDGET", 20),
 			},
+		},
+
+		AI: AISettings{
+			Provider: env.String("MD_AI_PROVIDER", llm.OpenRouter),
+			Model:    env.String("MD_AI_MODEL", "minimax/minimax-m2"),
+			Timeout:  seconds(env, "MD_AI_TIMEOUT", 120),
+			Steps:    max(1, env.Int("MD_AI_MAX_STEPS", 16)),
+			Tokens:   int64(env.Int("MD_AI_MAX_TOKENS", 1_000_000)),
+			Answer:   env.Int("MD_AI_MAX_OUTPUT_TOKENS", 16_384),
+			Turn:     seconds(env, "MD_AI_TURN_TIMEOUT", 600),
+			Visitors: VisitorSettings{
+				Steps:         max(1, env.Int("MD_AI_EMBED_MAX_STEPS", 6)),
+				Timeout:       seconds(env, "MD_AI_EMBED_TIMEOUT", 45),
+				Question:      max(20, env.Int("MD_AI_EMBED_MAX_QUESTION", 500)),
+				PerCredential: env.Int("MD_AI_EMBED_PER_CREDENTIAL", 5),
+				PerHome:       env.Int("MD_AI_EMBED_PER_ORG", 60),
+				Monthly:       int64(env.Int("MD_AI_EMBED_MONTHLY", 1000)),
+				Series:        max(1, env.Int("MD_AI_EMBED_MAX_SERIES", 6)),
+				Points:        max(1, env.Int("MD_AI_EMBED_MAX_POINTS", 60)),
+				Rows:          max(1, env.Int("MD_AI_EMBED_MAX_ROWS", 40)),
+			},
+			Digests:       env.Bool("MD_AI_DIGEST_ENABLED", true),
+			DigestTimeout: seconds(env, "MD_AI_DIGEST_TIMEOUT", 60),
 		},
 	}
 }

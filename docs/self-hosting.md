@@ -110,7 +110,7 @@ To try the demo content on a fresh install: `php artisan db:seed --class=DemoSee
 three tabs, a materialized model behind a pre-aggregation, a timeline, a verified badge
 and a live public link — add `php artisan db:seed --class=ShowcaseSeeder`.
 
-For the **enterprise** surface — a B2B SaaS warehouse of five tables and ~100k rows over
+For the **enterprise** surface — a B2B SaaS warehouse of five tables and ~70k rows over
 48 months, a five-tab executive dashboard (ARR, NRR, gross revenue churn, pipeline, SLA),
 an ARR bridge that reconciles with the snapshot it explains, and a customer portal scoped
 by a locked embed param — add `php artisan db:seed --class=EnterpriseSeeder`. It builds
@@ -398,10 +398,14 @@ insight digest still ships.
 
 | Env | Default | Meaning |
 |---|---|---|
-| `MD_AI_PROVIDER` | `openrouter` | provider a user gets before choosing one. Must be one of `config('mad-dash.ai.providers')` and exist in `config/ai.php` |
+| `MD_AI_PROVIDER` | `openrouter` | provider a user gets before choosing one. `openrouter` or `minimax` |
 | `MD_AI_MODEL` | `minimax/minimax-m2` | model a user gets before choosing one |
 | `MD_AI_MAX_STEPS` | `16` | tool-call rounds the **studio** assistant may take per turn |
-| `MD_AI_TIMEOUT` | `120` | wall-clock seconds per studio turn |
+| `MD_AI_TIMEOUT` | `120` | seconds for each answer of the model |
+| `MD_AI_TURN_TIMEOUT` | `600` | seconds for a whole studio turn, with its tools |
+| `MD_AI_MAX_TOKENS` | `1000000` | tokens a studio turn may spend before it has to end with a text |
+| `MD_AI_MAX_OUTPUT_TOKENS` | `16384` | tokens of each answer |
+| `OPENROUTER_URL` / `MINIMAX_URL` | the address of each provider | another address for the same API, such as a gateway of yours. With `MD_BLOCK_PRIVATE_NETWORKS=true` it has to be a public address |
 
 The **embedded** assistant (`docs/embedding.md` § [The embedded
 assistant](embedding.md#the-embedded-assistant)) is answered by a much tighter loop,

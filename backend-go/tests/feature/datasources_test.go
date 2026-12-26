@@ -399,3 +399,70 @@ func TestTheConnectionTestStopsAtWhatHasToBeFixed(t *testing.T) {
 		t.Error(body)
 	}
 }
+
+func TestAStoredPasswordDoesNotGoToAnotherServer(t *testing.T) {
+	client := tests.New(t, nil)
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	seal := func(secret string) *string {
+		sealed, err := crypt.EncryptString(client.Context(), secret)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return &sealed
+	}
+	fresh := func(change func(*models.DataSource)) models.DataSource {
+		return connect(t, client, ana, func(source *models.DataSource) {
+			source.Engine, source.Host, source.Database, source.Username = "pgsql", new("8.8.8.8"), new("sales"), new("reader")
+			source.Password = seal("s3cret")
+			if change != nil {
+				change(source)
+			}
+		})
+	}
+	tunneled := func(source *models.DataSource) {
+		source.Mode, source.SSHHost, source.SSHUser = "ssh", new("8.8.4.4"), new("tunnel")
+		source.SSHPassword = seal("s3cret-tunnel")
+	}
+	owner := client.WithToken(ana.Token)
+	for name, attempt := range map[string]struct {
+		source func(*models.DataSource)
+		change map[string]any
+		wants  []string
+	}{
+		"another server":        {nil, map[string]any{"host": "1.1.1.1"}, []string{"password"}},
+		"another port":          {nil, map[string]any{"port": 6543}, []string{"password"}},
+		"another engine":        {nil, map[string]any{"engine": "mysql"}, []string{"password"}},
+		"a tunnel in between":   {nil, map[string]any{"mode": "ssh", "sshHost": "1.1.1.1", "sshUser": "x"}, []string{"password"}},
+		"another tunnel":        {tunneled, map[string]any{"sshHost": "1.1.1.1"}, []string{"password", "sshPassword"}},
+		"a password of null":    {nil, map[string]any{"host": "1.1.1.1", "password": nil}, nil},
+		"typed again":           {nil, map[string]any{"host": "1.1.1.1", "password": "s3cret"}, nil},
+		"the port it had":       {nil, map[string]any{"port": 5432}, nil},
+		"only the name":         {tunneled, map[string]any{"name": "Shop 2", "host": "8.8.8.8", "sshHost": "8.8.4.4", "sshPort": 22}, nil},
+		"one without secrets":   {func(source *models.DataSource) { source.Password = nil }, map[string]any{"host": "1.1.1.1"}, nil},
+		"encryption turned off": {func(source *models.DataSource) { source.Engine = "sqlsrv" }, map[string]any{"options": map[string]any{"encrypt": false}}, []string{"password"}},
+	} {
+		source := fresh(attempt.source)
+		answer := owner.PatchJSON("/api/v1/datasources/"+source.ULID, attempt.change)
+		if attempt.wants == nil {
+			if answer.Status != http.StatusOK {
+				t.Errorf("%s: %d %s", name, answer.Status, answer.Body)
+			}
+			continue
+		}
+		refused(t, answer, http.StatusUnprocessableEntity, "validation.failed")
+		for _, field := range attempt.wants {
+			contains(t, answer.Body, `"`+field+`":["required"]`)
+		}
+		if now := reload(t, client, source); *now.Host != "8.8.8.8" || now.Engine != source.Engine {
+			t.Errorf("%s: it changed anyway", name)
+		}
+	}
+
+	// A file takes no password, and the one of the server must not wait there for another.
+	source := fresh(nil)
+	owner.PatchJSON("/api/v1/datasources/"+source.ULID, map[string]any{"engine": "sqlite", "host": nil, "database": shop(t)}).AssertOK()
+	if reload(t, client, source).Password != nil {
+		t.Error("the password of the server is still there")
+	}
+}

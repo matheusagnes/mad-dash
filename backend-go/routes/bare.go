@@ -36,11 +36,13 @@ func visitors(route *routing.Router) {
 		route.Options("/{path...}", outside.Preflight).Name("preflight")
 		visitor := route.Middleware(access.Embed{}, access.ThrottleVisitors{})
 		visitor.Get("/dashboards/{dashboard}", outside.Dashboard).Name("dashboards.show")
+		visitor.Get("/dashboards/{dashboard}/assistant", outside.Ask).Name("assistant.ask")
 		visitor.Get("/widgets/{ulid}/render", outside.Render).Name("widgets.render")
 	})
 	channel.Prefix("/api/public/v1").Name("public.").Middleware(access.PublicLink{}, access.ThrottleVisitors{}).
 		Group(func(route *routing.Router) {
 			route.Get("/dashboards/{token}", outside.Dashboard).Name("dashboards.show")
+			route.Get("/dashboards/{token}/assistant", outside.Ask).Name("assistant.ask")
 			route.Get("/dashboards/{token}/widgets/{ulid}/render", outside.Render).Name("widgets.render")
 		})
 }

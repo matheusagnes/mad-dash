@@ -12,7 +12,7 @@ import {
 describe('tool label mapping', () => {
   it('classifies verbs from the tool name prefix', () => {
     expect(verbOf('create_widget')).toBe('create');
-    expect(verbOf('update_dashboard_doc')).toBe('update');
+    expect(verbOf('update_dashboard')).toBe('update');
     expect(verbOf('delete_dataset')).toBe('delete');
     expect(verbOf('list_data_sources')).toBe('read');
     expect(verbOf('probe_dataset_sql')).toBe('read');
@@ -23,20 +23,20 @@ describe('tool label mapping', () => {
   it('picks the most specific resource', () => {
     expect(resourceOf('create_widget')).toBe('widget');
     expect(resourceOf('add_widget_to_dashboard')).toBe('widget');
-    expect(resourceOf('update_dashboard_doc')).toBe('dashboard');
+    expect(resourceOf('update_dashboard')).toBe('dashboard');
     expect(resourceOf('create_data_source')).toBe('datasource');
     expect(resourceOf('search_docs')).toBe('generic');
   });
 
-  it('builds keys that exist in BOTH locales', async () => {
+  it('builds keys that exist in every locale', async () => {
     const names = [
       'create_widget',
-      'update_dashboard_doc',
-      'delete_data_source',
+      'update_dashboard',
+      'rename_data_source',
       'list_datasets',
       'frobnicate_thing',
     ];
-    for (const locale of ['pt-BR', 'en'] as const) {
+    for (const locale of ['pt-BR', 'en', 'es'] as const) {
       await i18n.changeLanguage(locale);
       for (const name of names) {
         for (const status of ['running', 'done', 'error', 'denied'] as const) {
@@ -73,8 +73,8 @@ describe('per-tool labels', () => {
     expect(toolLabelKey('previewWidget', 'done')).toBe('assistant:tools.byName.preview_widget.done');
   });
 
-  it('gives every shipped tool copy in BOTH locales', async () => {
-    for (const locale of ['pt-BR', 'en'] as const) {
+  it('gives every shipped tool copy in every locale', async () => {
+    for (const locale of ['pt-BR', 'en', 'es'] as const) {
       await i18n.changeLanguage(locale);
       for (const name of NAMED_TOOLS) {
         for (const status of ['running', 'done'] as const) {
@@ -90,7 +90,7 @@ describe('per-tool labels', () => {
   it('gives every shipped tool a DISTINCT running and done sentence', async () => {
     // The bug this suite exists for: two different tools in one turn drew two
     // chips reading "Conexões consultadas".
-    for (const locale of ['pt-BR', 'en'] as const) {
+    for (const locale of ['pt-BR', 'en', 'es'] as const) {
       await i18n.changeLanguage(locale);
       for (const status of ['running', 'done'] as const) {
         const labels = [...NAMED_TOOLS].map((name) => i18n.t(toolLabelKey(name, status)));

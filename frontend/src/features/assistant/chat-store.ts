@@ -63,7 +63,7 @@ export interface PendingApproval {
   id: string;
   toolName: string;
   args: unknown;
-  reason?: string;
+  subject?: string;
 }
 
 export interface ChatError {
@@ -260,7 +260,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
                     id: event.approvalId,
                     toolName: event.toolName,
                     args: event.args,
-                    reason: event.reason,
+                    subject: event.subject,
                   },
                 ],
               },
@@ -408,6 +408,8 @@ export const useChatStore = create<ChatState>()((set, get) => {
       if (text === '' || get().streaming) return;
       set((state) => ({
         lastUserMessage: text,
+        // Writing instead of deciding is a "no": the server drops them too.
+        pendingApprovals: [],
         messages: [
           ...state.messages,
           { id: nextId('u'), role: 'user', parts: [{ kind: 'text', id: 'u', text }] },

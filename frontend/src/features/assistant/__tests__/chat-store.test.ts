@@ -219,13 +219,14 @@ describe('chat-store — approvals', () => {
           toolCallId: 'c1',
           toolName: 'delete_widget',
           args: { ulid: ULID },
+          subject: 'Vendas',
         },
       ]),
     );
 
     await useChatStore.getState().send('apague o widget');
     expect(useChatStore.getState().pendingApprovals).toEqual([
-      { id: 'ap-1', toolName: 'delete_widget', args: { ulid: ULID }, reason: undefined },
+      { id: 'ap-1', toolName: 'delete_widget', args: { ulid: ULID }, subject: 'Vendas' },
     ]);
 
     openChatStream.mockImplementationOnce(
@@ -244,6 +245,13 @@ describe('chat-store — approvals', () => {
     await useChatStore.getState().decide({ 'ap-1': true });
 
     expect(openChatStream.mock.calls[1][0]).toMatchObject({ decisions: { 'ap-1': true } });
+    expect(useChatStore.getState().pendingApprovals).toEqual([]);
+  });
+
+  it('drops the cards when the person writes instead of deciding', async () => {
+    useChatStore.setState({ pendingApprovals: [{ id: 'ap-1', toolName: 'delete_widget', args: {} }] });
+    openChatStream.mockImplementationOnce(streamOf([{ type: 'finish' }]));
+    await useChatStore.getState().send('deixa pra lá');
     expect(useChatStore.getState().pendingApprovals).toEqual([]);
   });
 

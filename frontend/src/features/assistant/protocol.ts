@@ -57,7 +57,8 @@ export interface ApprovalRequestEvent {
   toolCallId: string;
   toolName: string;
   args: unknown;
-  reason?: string;
+  /** Name of the resource, read from the database by the server. */
+  subject?: string;
 }
 
 export interface ConversationEvent {
@@ -207,7 +208,7 @@ export function createProtocolParser(): ProtocolParser {
             toolCallId: toolCallId ?? approvalId,
             toolName: str(frame.toolName) ?? info?.toolName ?? 'unknown',
             args: 'input' in frame ? frame.input : (info?.input ?? frame.args),
-            reason: str(frame.reason) ?? undefined,
+            subject: str(frame.subject) ?? undefined,
           },
         ];
       }

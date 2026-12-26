@@ -4,7 +4,7 @@
  * Two layers, and the order matters:
  *
  * 1. **Per-tool copy** — `assistant:tools.byName.<tool_name>.<running|done>`.
- *    The backend tool belt is a known, closed list (StudioAssistant::tools),
+ *    The backend tool belt is a known, closed list (the `tools` package),
  *    and reducing it to a (verb, resource) grid collapsed distinct actions
  *    onto the same sentence: `list_data_sources` and `get_data_source_schema`
  *    both came out as "Conexões consultadas", so a turn that did two very
@@ -28,7 +28,7 @@ export type ToolLabelStatus = 'running' | 'done' | 'error' | 'denied';
 const VERB_PREFIXES: [ToolVerb, string[]][] = [
   ['create', ['create', 'add', 'new', 'attach']],
   ['delete', ['delete', 'remove', 'destroy', 'detach']],
-  ['update', ['update', 'set', 'rename', 'move', 'publish', 'rollback', 'save', 'edit']],
+  ['update', ['update', 'set', 'rename', 'move', 'publish', 'rollback', 'save', 'edit', 'share', 'revoke']],
   ['read', ['list', 'get', 'preview', 'probe', 'test', 'search', 'describe', 'inspect']],
 ];
 
@@ -37,16 +37,16 @@ const VERB_PREFIXES: [ToolVerb, string[]][] = [
  * class basenames the agent serializes) rather than a name→key map: the i18n
  * key is mechanical, so the only thing worth storing is "do we have copy".
  * Adding a tool here means adding `tools.byName.<name>.{running,done}` to
- * BOTH locale bundles — `tool-labels.test.ts` fails otherwise.
+ * EVERY locale bundle — `tool-labels.test.ts` fails otherwise.
  */
 export const NAMED_TOOLS: ReadonlySet<string> = new Set([
   // Data sources
   'list_data_sources',
   'get_data_source_schema',
   'create_data_source',
-  'update_data_source',
+  'rename_data_source',
   'test_data_source',
-  'delete_data_source',
+  'run_sql',
   // Datasets (semantic models)
   'list_datasets',
   'get_dataset',
@@ -60,13 +60,23 @@ export const NAMED_TOOLS: ReadonlySet<string> = new Set([
   'create_widget',
   'update_widget',
   'preview_widget',
+  'render_widget',
   'delete_widget',
   // Dashboards
   'list_dashboards',
   'get_dashboard',
   'create_dashboard',
-  'update_dashboard_doc',
+  'update_dashboard',
   'delete_dashboard',
+  'publish_dashboard',
+  'list_dashboard_versions',
+  'rollback_dashboard',
+  'share_dashboard',
+  'revoke_public_link',
+  'create_embed_token',
+  // Everything
+  'search',
+  'whoami',
 ]);
 
 /** Wire names are snake_case; tolerate camelCase/kebab-case spellings too. */

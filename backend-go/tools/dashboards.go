@@ -69,6 +69,7 @@ var dashboardTools = []Tool{{
 	Description: "Publish the draft as a version that does not change, which is what readers, embeds and public links get. " +
 		"Publishing the same thing again makes no new version, so this is safe to repeat.",
 	Minimum:   models.Editor,
+	Exposes:   true,
 	Arguments: []Argument{board, {Name: "notes", Type: text, Description: "A short note about what changed."}},
 	run: func(c *call) (any, error) {
 		return c.version(request{handler: dashboards.Publish, path: at(c.text("dashboardUlid")), body: c.only("notes")})
@@ -90,6 +91,7 @@ var dashboardTools = []Tool{{
 	Description: "Go back to an earlier version of a dashboard. It publishes a NEW version equal to that one, " +
 		"so the history is never rewritten.",
 	Minimum:   models.Editor,
+	Exposes:   true,
 	Arguments: []Argument{board, {Name: "version", Type: integer, Description: "A number from list_dashboard_versions.", Required: true}},
 	run: func(c *call) (any, error) {
 		path, number := at(c.text("dashboardUlid")), 0.0
@@ -116,6 +118,7 @@ var sharing = []Tool{{
 		"It publishes first when the dashboard was never published. The address NEVER expires, and is the same one each time, " +
 		"until revoke_public_link. ANYONE who has it sees the data.",
 	Minimum: models.Editor,
+	Exposes: true,
 	Arguments: []Argument{
 		board, {Name: "publishIfNeeded", Type: boolean, Description: "Publish the draft when nothing was ever published. True by default."},
 	},
@@ -124,6 +127,7 @@ var sharing = []Tool{{
 	Name:        "revoke_public_link",
 	Description: "Make the public address of a dashboard stop working at once. share_dashboard makes a DIFFERENT one after this.",
 	Minimum:     models.Editor,
+	Exposes:     true,
 	Arguments:   []Argument{board},
 	run: func(c *call) (any, error) {
 		_, err := c.send(c, request{handler: dashboards.DestroyLink, path: at(c.text("dashboardUlid"))})
@@ -136,6 +140,7 @@ var sharing = []Tool{{
 		"`params` locks the values of filters for that viewer. " +
 		`For a plain "open this in a browser" use share_dashboard instead.`,
 	Minimum: models.Editor,
+	Exposes: true,
 	Arguments: []Argument{
 		board,
 		{Name: "ttl", Type: integer, Description: "How many seconds it lasts, at least 60."},

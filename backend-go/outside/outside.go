@@ -5,6 +5,7 @@ package outside
 import (
 	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"net/http"
 	"slices"
@@ -32,6 +33,10 @@ type Visit struct {
 	allowed   []string
 	locked    map[string]any
 }
+
+// Credential is what the visitor came with, as a name to count by. A link is one for all
+// who have it.
+func (v *Visit) Credential() string { return fmt.Sprint(v.Channel, " ", v.EmbedJTI, v.LinkID) }
 
 type key struct{}
 

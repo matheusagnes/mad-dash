@@ -22,10 +22,17 @@ function isRenderable(role: string): role is (typeof RENDERABLE)[number] {
 }
 
 /**
- * Tool parts for one stored message. Results are matched to calls by id; a
- * call with no matching result still renders (status `done` — the turn is
- * over, so nothing is running any more).
+ * How a call of the past ended. Nothing is running any more, so one without a
+ * result never ran: it was waiting for an approval that did not come.
  */
+function statusOf(output: unknown): ToolPart['status'] {
+  if (output === undefined) return 'denied';
+  if (output === null || typeof output !== 'object') return 'done';
+  if ('denied' in output) return 'denied';
+  return 'error' in output ? 'error' : 'done';
+}
+
+/** Tool parts for one stored message. Results are matched to calls by id. */
 function toolPartsOf(message: ConversationMessage): ToolPart[] {
   const outputs = new Map<string, unknown>();
   for (const result of message.toolResults ?? []) {
@@ -39,7 +46,7 @@ function toolPartsOf(message: ConversationMessage): ToolPart[] {
       kind: 'tool',
       id: call.id,
       toolName: typeof call.name === 'string' && call.name !== '' ? call.name : 'unknown',
-      status: 'done',
+      status: statusOf(outputs.get(call.id)),
       input: call.arguments,
       output: outputs.get(call.id),
     });

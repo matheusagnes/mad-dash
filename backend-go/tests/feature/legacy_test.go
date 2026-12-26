@@ -106,7 +106,7 @@ func TestAStreamedAnswerArrivesWhileItIsWritten(t *testing.T) {
 		io.WriteString(w, "data: second\n\n")
 	})
 
-	res, err := http.Post(server.URL+"/api/v1/ai/chat", "application/json", strings.NewReader("{}"))
+	res, err := http.Post(server.URL+"/api/v1/nowhere", "application/json", strings.NewReader("{}"))
 	if err != nil {
 		t.Fatal(err)
 	}

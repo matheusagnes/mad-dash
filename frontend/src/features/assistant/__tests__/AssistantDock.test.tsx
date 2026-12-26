@@ -139,7 +139,7 @@ describe('AssistantDock', () => {
     const decide = vi.fn(() => Promise.resolve());
     useChatStore.setState({
       pendingApprovals: [
-        { id: 'ap-1', toolName: 'delete_widget', args: { ulid: 'W1' }, reason: 'ação irreversível' },
+        { id: 'ap-1', toolName: 'delete_widget', args: { ulid: 'W1' }, subject: 'Vendas por região' },
       ],
       decide,
     });
@@ -148,7 +148,7 @@ describe('AssistantDock', () => {
     expect(screen.getByTestId('approval-card')).toBeInTheDocument();
     expect(screen.getByText('Excluindo widget…')).toBeInTheDocument();
     expect(screen.getByText('ulid: W1')).toBeInTheDocument();
-    expect(screen.getByText('ação irreversível')).toBeInTheDocument();
+    expect(screen.getByText('Vendas por região')).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'Aprovar' }));
     expect(decide).toHaveBeenCalledWith({ 'ap-1': true });

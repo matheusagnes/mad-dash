@@ -4,6 +4,7 @@ package datasources
 import (
 	"context"
 	"encoding/json/v2"
+	"net/http"
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
@@ -11,6 +12,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
+	"app/engine/transport"
 	"app/input"
 	"app/models"
 	"app/permissions"
@@ -92,6 +94,9 @@ func Update(r *web.Request) *web.Response {
 	if err := fill(r, &edited, data); err != nil {
 		return web.Fail(err)
 	}
+	if err := askAgain(source, &edited, data); err != nil {
+		return web.Fail(err)
+	}
 	if err := services.From(r).Databases.Check(r, &edited); err != nil {
 		return web.Fail(err)
 	}
@@ -126,6 +131,38 @@ func save(ctx context.Context, source, edited *models.DataSource) error {
 		"ssh_password": edited.SSHPassword, "ssh_private_key": edited.SSHPrivateKey, "ssh_use_key": edited.SSHUseKey,
 		"read_only": edited.ReadOnly, "options": edited.Options,
 	})
+}
+
+// askAgain wants the secrets typed again when they would go to another server: whoever may
+// edit a source may not know its password, and would only have to point it at a server of
+// their own to read it. What the new server has no use for is forgotten.
+func askAgain(source, edited *models.DataSource, data input.Data) error {
+	server, tunnel := sources.Moved(source, edited)
+	missing := map[string][]string{}
+	ask := func(field string, used bool, stored **string) {
+		switch {
+		case data.Has(field) || *stored == nil || **stored == "":
+		case used:
+			missing[field] = []string{"required"}
+		default:
+			*stored = nil
+		}
+	}
+	if server {
+		warehouse := edited.Engine == transport.BigQuery || edited.Engine == transport.Snowflake
+		ask("password", edited.Engine != transport.SQLite && edited.Engine != transport.BigQuery, &edited.Password)
+		ask("credentials", warehouse, &edited.Credentials)
+	}
+	if tunnel {
+		used := edited.SSHHost != nil && *edited.SSHHost != ""
+		ask("sshPassword", used && !edited.SSHUseKey, &edited.SSHPassword)
+		ask("sshPrivateKey", used && edited.SSHUseKey, &edited.SSHPrivateKey)
+	}
+	if len(missing) > 0 {
+		return api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "The connection goes to another server. Type its secrets again.", missing)
+	}
+
+	return nil
 }
 
 // Destroy moves a source to the trash. Who had access does not get it back with the source.
