@@ -29,7 +29,7 @@ func Write(node Node) string { return written(node, 0, 0) }
 
 // written puts parentheses around what holds its operands less than around does.
 func written(node Node, around, indent int) string {
-	text, holds := text(node, indent)
+	text, holds := layout(node, indent)
 	if holds > 0 && holds <= around {
 		return "(" + text + ")"
 	}
@@ -39,7 +39,7 @@ func written(node Node, around, indent int) string {
 
 // text has how tightly the expression holds its operands, or zero for one that nothing can
 // take apart.
-func text(node Node, indent int) (string, int) {
+func layout(node Node, indent int) (string, int) {
 	inside := func(node Node) string { return written(node, 0, indent) }
 	negated := func(negated bool, word string) string {
 		if negated {

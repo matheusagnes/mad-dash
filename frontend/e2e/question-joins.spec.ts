@@ -56,7 +56,7 @@ test('a saved question is joined to the orders without counting twice, and is as
       },
     });
     const saved = await post('/widgets', {
-      name: 'Vendas por vendedor',
+      name: 'Receita de cada vendedor',
       kind: 'model',
       datasetUlid: model,
       spec: revenue,
@@ -67,12 +67,12 @@ test('a saved question is joined to the orders without counting twice, and is as
     // Only the keyboard, to choose what to join.
     await page.getByRole('button', { name: 'Juntar', exact: true }).press('Enter');
     const form = page.getByRole('dialog', { name: 'Juntar' });
-    await expect(form.getByRole('option', { name: 'Vendas por vendedor' })).toBeVisible();
-    await page.keyboard.type('vendas por');
+    await expect(form.getByRole('option', { name: 'Receita de cada vendedor' })).toBeVisible();
+    await page.keyboard.type('receita de cada');
     await page.keyboard.press('Enter');
     await choose(page, 'Campo da pergunta, condição 1', 'Vendedor');
-    await choose(page, 'Campo de Vendas por vendedor, condição 1', 'Vendedor');
-    await page.screenshot({ path: testInfo.outputPath('join-form.png') });
+    await choose(page, 'Campo de Receita de cada vendedor, condição 1', 'Vendedor');
+    await page.screenshot({ animations: 'disabled', path: testInfo.outputPath('join-form.png') });
     expect((await new AxeBuilder({ page }).include('[role=dialog]').analyze()).violations).toEqual(
       [],
     );
@@ -84,22 +84,32 @@ test('a saved question is joined to the orders without counting twice, and is as
     await choose(page, 'Métrica', 'Receita');
     await page.getByRole('button', { name: 'Aplicar' }).click();
     await page.getByRole('button', { name: 'Resumir', exact: true }).click();
-    await choose(page, 'Métrica', 'Outro cálculo…');
-    await choose(page, 'Resumir', 'Receita (Vendas por vendedor)');
+    await choose(page, 'Resumir', 'Receita (Receita de cada vendedor)');
     await page.getByRole('button', { name: 'Aplicar' }).click();
     const result = page.getByRole('region', { name: 'Resultado' });
     await expect(result.getByText(/19\.200/)).toHaveCount(2);
     await expect(page.getByText(/A junção repete linhas\. Nos números/)).toBeVisible();
 
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-    await page.screenshot({ path: testInfo.outputPath('joins-desktop.png'), fullPage: true });
+    await page.screenshot({
+      animations: 'disabled',
+      path: testInfo.outputPath('joins-desktop.png'),
+      fullPage: true,
+    });
     await page.setViewportSize({ width: 390, height: 844 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
     );
-    await page.screenshot({ path: testInfo.outputPath('joins-mobile.png'), fullPage: true });
+    await page.screenshot({
+      animations: 'disabled',
+      path: testInfo.outputPath('joins-mobile.png'),
+      fullPage: true,
+    });
     await page.getByRole('button', { name: 'Juntar', exact: true }).click();
-    await page.screenshot({ path: testInfo.outputPath('join-list-mobile.png') });
+    await page.screenshot({
+      animations: 'disabled',
+      path: testInfo.outputPath('join-list-mobile.png'),
+    });
     await page.keyboard.press('Escape');
     await page.setViewportSize({ width: 1440, height: 1000 });
 
@@ -111,7 +121,10 @@ test('a saved question is joined to the orders without counting twice, and is as
     await dialog.getByRole('combobox', { name: 'Adicionar a um dashboard' }).click();
     await page.getByRole('option', { name: 'Metas da equipe' }).click();
     await dialog.getByRole('switch', { name: /Só neste dashboard/ }).click();
-    await page.screenshot({ path: testInfo.outputPath('save-only-there.png') });
+    await page.screenshot({
+      animations: 'disabled',
+      path: testInfo.outputPath('save-only-there.png'),
+    });
     await dialog.getByRole('button', { name: 'Salvar', exact: true }).click();
     await expect(dialog).toHaveCount(0);
     const [card] = await get(`/widgets?dashboard=${board}`);
@@ -135,6 +148,7 @@ test('a saved question is joined to the orders without counting twice, and is as
     await expect(result).toContainText('6.400');
     await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
     await page.screenshot({
+      animations: 'disabled',
       path: testInfo.outputPath('question-source-dark.png'),
       fullPage: true,
     });

@@ -178,7 +178,6 @@ export function FormulaEditor({
         ref={input}
         rows={3}
         value={value}
-        // eslint-disable-next-line jsx-a11y/no-autofocus -- after a key that asks for it
         autoFocus={autoFocus}
         onChange={(event) => {
           onChange(event.target.value);
@@ -411,7 +410,6 @@ function Draft({
       <div className="flex gap-1">
         <Input
           id={id}
-          // eslint-disable-next-line jsx-a11y/no-autofocus -- it opens with a click for it
           autoFocus
           value={ask}
           maxLength={1000}

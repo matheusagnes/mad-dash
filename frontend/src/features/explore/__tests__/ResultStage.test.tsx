@@ -126,3 +126,30 @@ it('adds what a header offers, and only for the columns that a formula can read'
     expect.objectContaining({ kind: 'group' }),
   ]);
 });
+
+it('says when a join repeated rows, and whether that changed a number', () => {
+  const of = (meta: object) => ({
+    ...preview,
+    data: { ...preview.data!, meta: { ...preview.data!.meta, ...meta } },
+  });
+  const stage = (meta: object, joins = true) => (
+    <ResultStage
+      preview={of(meta)}
+      catalog={[]}
+      runnable
+      joins={joins}
+      question={emptyQuestion()}
+      onAdd={vi.fn()}
+      onFilterBy={vi.fn()}
+      onDetail={vi.fn()}
+    />
+  );
+  const { rerender } = render(stage({ fanoutSafe: true, dedupedAliases: [] }));
+  expect(screen.queryByRole('status')).toBeNull();
+  rerender(stage({ fanoutSafe: true, dedupedAliases: ['Customers'] }));
+  expect(screen.getByRole('status')).toHaveTextContent('counted once');
+  rerender(stage({ fanoutSafe: false, dedupedAliases: [] }));
+  expect(screen.getByRole('status')).toHaveTextContent('more than once');
+  rerender(stage({ fanoutSafe: false }, false));
+  expect(screen.queryByRole('status')).toBeNull();
+});

@@ -132,9 +132,9 @@ export function ResultStage({
         </div>
       )}
 
-      {joins && meta?.joins && (meta.joins.dedupedAliases.length > 0 || !meta.joins.fanoutSafe) && (
+      {joins && (meta?.fanoutSafe === false || (meta?.dedupedAliases ?? []).length > 0) && (
         <p role="status" className="rounded-md bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
-          {t(meta.joins.fanoutSafe ? 'join.repeatedOnce' : 'join.repeated')}
+          {t(meta?.fanoutSafe === false ? 'join.repeated' : 'join.repeatedOnce')}
         </p>
       )}
 

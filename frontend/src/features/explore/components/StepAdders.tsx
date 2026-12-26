@@ -105,8 +105,8 @@ function AdderPopover({
         aria-label={label}
         onKeyDownCapture={onKeyDownCapture}
         className={cn(
-          'flex flex-col gap-3',
-          wide ? 'max-h-[min(70vh,36rem)] w-[min(92vw,26rem)] overflow-y-auto' : 'w-72',
+          'flex max-h-[min(36rem,var(--radix-popover-content-available-height))] flex-col gap-3 overflow-y-auto',
+          wide ? 'w-[min(92vw,26rem)]' : 'w-72',
         )}
         align="start"
       >
