@@ -345,10 +345,16 @@ func (c *Card) reach() dashboard.Widget {
 	} else {
 		for _, param := range c.Model.Definition().Params {
 			reached.Params[param.Name] = param.Default
+			if param.Multiple {
+				reached.Lists = append(reached.Lists, param.Name)
+			}
 		}
 	}
 	for _, param := range c.Spec.Params {
 		reached.Params[param.Name] = param.Default
+		if param.Multiple {
+			reached.Lists = append(reached.Lists, param.Name)
+		}
 	}
 	for _, dimension := range c.Spec.Dimensions() {
 		// A calendar has a place for each day, and no other period fits in it.
@@ -390,7 +396,7 @@ func (d *drawer) askSQL(ctx context.Context) (*sources.Answer, error) {
 		}
 
 		return services.From(ctx).Databases.Ask(ctx, d.Source,
-			sources.Question{SQL: d.Spec.SQL, Values: d.values, Limit: limit}, d.origin, d.keep)
+			sources.Question{SQL: d.Spec.SQL, Values: d.values, Options: d.options, Limit: limit}, d.origin, d.keep)
 	}
 	if !d.table.reading.plain() {
 		if err := d.describe(ctx); err != nil {

@@ -332,7 +332,7 @@ func (a *ask) answer(t *testing.T, applied *dashboard.Applied) (columns []string
 		if !ok {
 			sent = param.Default
 		}
-		if _, problem := sqlgen.FillParam(values, param.Name, param.Type, sent, today); problem != "" {
+		if _, problem := sqlgen.FillParam(values, param.InSQL(), sent, today); problem != "" {
 			return nil, nil, failure.New(failure.InvalidParams, problem, nil)
 		}
 	}

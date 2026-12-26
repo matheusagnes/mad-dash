@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"iter"
 	"maps"
+	"reflect"
 	"strings"
 	"time"
 
@@ -130,7 +131,7 @@ func (t *table) ask(stored Stored, question sqlgen.Question, options sqlgen.Opti
 		return nil, RowScope, nil
 	case stored.Fingerprint != t.fingerprint || options.Timezone != t.Timezone:
 		return nil, DefinitionChanged, nil
-	case !maps.Equal(options.Params, t.params):
+	case !maps.EqualFunc(options.Params, t.params, func(a, b any) bool { return reflect.DeepEqual(a, b) }):
 		return nil, Params, nil
 	}
 	query, err := sqlgen.Build(t.Model, question, t.Engine, options)

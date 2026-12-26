@@ -94,11 +94,26 @@ func (r *reader) join(object *ordered.Map, at string) Join {
 	return join
 }
 
+// ParseParam reads a parameter that is not in a model yet.
+func ParseParam(object *ordered.Map) (Param, error) {
+	r := &reader{}
+	param := r.param(object, "params")
+	if part, problem := param.Problem(); problem != "" {
+		r.refuse(failure.Details("param", param.Name), "params.%s %s", part, problem)
+	}
+
+	return param, r.err
+}
+
 func (r *reader) param(object *ordered.Map, at string) Param {
 	param := Param{
 		Name:     r.text(object, "name", at+".name"),
 		Type:     FieldType(r.text(object, "type", at+".type")),
 		Required: r.flag(object, "required", at+".required"),
+		Multiple: r.flag(object, "multiple", at+".multiple"),
+		Column:   r.text(object, "column", at+".column"),
+		Op:       r.text(object, "op", at+".op"),
+		Time:     r.flag(object, "time", at+".time"),
 	}
 	param.Default, _ = object.Get("default")
 	if param.Type == "" {

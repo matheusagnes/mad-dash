@@ -27,12 +27,25 @@ type Origin struct {
 	EmbedJTI                         string // of the token that a visitor came with
 }
 
-// Question is SQL somebody typed. Its :names take their values from Values, and one
-// without a value is null.
+// Clock are the options of a query that somebody typed: what time it is, and the zone where
+// the days of the organization begin.
+func Clock(ctx context.Context) sqlgen.Options {
+	options := sqlgen.Options{Now: date.Now(ctx)}
+	if chosen := tenant.Organization(ctx).Timezone; chosen != nil {
+		options.Timezone = *chosen
+	}
+
+	return options
+}
+
+// Question is SQL somebody typed. Its :names take their values from Values, as
+// sqlgen.ResolveParams gives them, and one without a value is null.
 type Question struct {
 	SQL    string
 	Values map[string]any
-	Limit  int
+	// Options tell where the days of a condition begin.
+	Options sqlgen.Options
+	Limit   int
 	// Page, when not nil, reads the answer as a table with more rows than a page.
 	Page *Page
 }
@@ -79,10 +92,7 @@ func typed(ctx context.Context, source *models.DataSource, question Question) (q
 	if err := rowaccess.MustReadAll(ctx, source); err != nil {
 		return query, err
 	}
-	if err := guard.Validate(question.SQL, source.Engine); err != nil {
-		return query, err
-	}
-	sql, args, err := params.Bind(question.SQL, source.Engine, question.Values)
+	sql, args, err := sqlgen.Bind(question.SQL, source.Engine, question.Values, question.Options)
 	if err != nil {
 		return query, err
 	}

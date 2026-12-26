@@ -19,7 +19,7 @@ func (s *Spec) Values(sent map[string]any, today time.Time) (map[string]any, err
 		if !ok {
 			given = param.Default
 		}
-		filled, problem := sqlgen.FillParam(values, param.Name, param.Type, given, today)
+		filled, problem := sqlgen.FillParam(values, param.InSQL(), given, today)
 		switch {
 		case problem != "":
 		case !filled && param.Required:
@@ -46,7 +46,13 @@ func Filled(filters []model.Filter, values map[string]any) []model.Filter {
 			if value == nil {
 				continue
 			}
-			if filter.Op == "in" || filter.Op == "not_in" {
+			_, isList := value.([]any)
+			switch {
+			case isList && filter.Op == "=":
+				filter.Op = "in"
+			case isList && filter.Op == "!=":
+				filter.Op = "not_in"
+			case !isList && (filter.Op == "in" || filter.Op == "not_in"):
 				value = []any{value}
 			}
 			filter.Value = value

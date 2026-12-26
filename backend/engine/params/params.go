@@ -17,16 +17,34 @@ import (
 )
 
 // Bind turns every :name into ? and returns the values in order. A name without a value
-// gets nil, which is how an optional filter works: (:x IS NULL OR a = :x).
+// gets nil, which is how an optional filter works: (:x IS NULL OR a = :x). A list gets as many
+// ? as it has values, and a Condition is written in place of its name.
 func Bind(sql, engine string, values map[string]any) (string, []any, error) {
 	bindings := []any{}
 	bound, err := rewrite(sql, engine, func(name string) string {
-		bindings = append(bindings, values[name])
+		switch value := values[name].(type) {
+		case Condition:
+			bindings = append(bindings, value.Args...)
 
-		return "?"
+			return value.SQL
+		case []any:
+			bindings = append(bindings, value...)
+
+			return strings.TrimSuffix(strings.Repeat("?, ", len(value)), ", ")
+		default:
+			bindings = append(bindings, value)
+
+			return "?"
+		}
 	}, nil)
 
 	return bound, bindings, err
+}
+
+// Condition is SQL that the application wrote for a parameter, with ? for its values.
+type Condition struct {
+	SQL  string
+	Args []any
 }
 
 // Placeholders lists the distinct names in the order they first appear.
@@ -196,11 +214,11 @@ func rewrite(sql, engine string, name func(string) string, mark func() string) (
 			var length int
 			var marker string
 			switch {
-			case sql[i] == ':' && name != nil && !isWord(previous) && strings.IndexByte(colonAfter, previous) < 0:
-				if match := namePattern.FindStringSubmatch(sql[i:end]); match != nil {
-					length, marker = len(match[0]), name(match[1])
+			case sql[i] == ':' && name != nil:
+				if found := nameAt(sql, i, end); found != "" {
+					length, marker = 1+len(found), name(found)
 					if touches(sql[i+length:]) {
-						return "", failure.New(failure.SQLForbidden, "The parameter :"+match[1]+" needs a space after it.",
+						return "", failure.New(failure.SQLForbidden, "The parameter :"+found+" needs a space after it.",
 							failure.Details("reason", "ambiguous_parameter"))
 					}
 				}
@@ -230,6 +248,18 @@ func rewrite(sql, engine string, name func(string) string, mark func() string) (
 	}
 
 	return out.String(), nil
+}
+
+// nameAt gives the name of the parameter whose colon is at i, if there is one.
+func nameAt(sql string, i, end int) string {
+	if sql[i] != ':' || i > 0 && (isWord(sql[i-1]) || strings.IndexByte(colonAfter, sql[i-1]) >= 0) {
+		return ""
+	}
+	if match := namePattern.FindStringSubmatch(sql[i:end]); match != nil {
+		return match[1]
+	}
+
+	return ""
 }
 
 func joins(c byte) bool { return isWord(c) || strings.IndexByte("?$@#", c) >= 0 }

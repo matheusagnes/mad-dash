@@ -27,6 +27,8 @@ type Widget struct {
 	// Params are the defaults of all the parameters: of the spec, and of the SQL of the
 	// model. A name that is missing here is never filled in.
 	Params map[string]any
+	// Lists are the parameters that take several values.
+	Lists []string
 	// Model is nil for a SELECT, which has no fields.
 	Model *sqlgen.Model
 	// Periods are the fields that its question groups by a period of the calendar.
@@ -143,7 +145,11 @@ func (b *Board) Resolve(ulid string, w Widget, access Access, sent Sent, today t
 				failure.Details("param", to.param, "reason", "binding_parameter_missing"))
 		}
 
-		value = filter.joined(value)
+		if slices.Contains(w.Lists, to.param) {
+			value = filter.listed(value)
+		} else {
+			value = filter.joined(value)
+		}
 		before, taken := chosen[to.param]
 		if taken && before == isChosen && !same(applied.Params[to.param], value) {
 			return nil, conflict(filter.Key, "conflicting_bindings")

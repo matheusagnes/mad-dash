@@ -7,9 +7,7 @@ import (
 
 	"app/engine/expr"
 	"app/engine/failure"
-	"app/engine/guard"
 	"app/engine/ordered"
-	"app/engine/params"
 )
 
 const (
@@ -122,11 +120,14 @@ func (c *Checked) sql() error {
 		if err := checkName(param.Name, "params[%d].name", i); err != nil {
 			return err
 		}
-		if Clashes(seen, param.Name, param.Type) {
+		if Clashes(seen, param) {
 			return invalid(nil, "Duplicate param '%s'.", param.Name)
 		}
 		if err := oneOf(paramTypes, param.Type, failure.Details("param", param.Name), "params[%d].type", i); err != nil {
 			return err
+		}
+		if part, problem := param.Problem(); problem != "" {
+			return invalid(failure.Details("param", param.Name), "params[%d].%s %s", i, part, problem)
 		}
 	}
 
@@ -136,22 +137,12 @@ func (c *Checked) sql() error {
 // CheckSQL refuses a SELECT that does more than read, or whose :names are not the
 // declared parameters. What is code in it depends on the database.
 func (d *Definition) CheckSQL(engine string) error {
-	if err := guard.Validate(d.SQL, engine); err != nil {
-		return err
-	}
-	used, err := params.Placeholders(d.SQL, engine)
-	if err != nil {
-		return err
-	}
-	var declared []string
-	for _, param := range d.Params {
-		declared = append(declared, ParamNames(param.Name, param.Type)...)
-	}
-	if details := params.Unmatched(used, declared); details != nil {
-		return invalid(details, `"params" must declare exactly the :placeholders used in the SQL.`)
+	unmatched, err := CheckSQL(d.SQL, engine, d.Params)
+	if err == nil && unmatched != nil {
+		err = invalid(unmatched, `"params" must declare exactly the :placeholders used in the SQL.`)
 	}
 
-	return nil
+	return err
 }
 
 func (c *Checked) tables() error {

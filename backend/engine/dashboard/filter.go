@@ -298,6 +298,16 @@ func (f *Filter) joined(value any) any {
 	return strings.Join(texts, ",")
 }
 
+// listed is the value for a parameter that takes a list. Only a filter of several values writes
+// them with commas: in another one, a comma is part of the value.
+func (f *Filter) listed(value any) any {
+	if f.blank(value) || !f.Multiple {
+		return value
+	}
+
+	return split(value, ",")
+}
+
 func isScalar(value any) bool {
 	switch value.(type) {
 	case string, bool, int64, float64:

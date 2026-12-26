@@ -10,7 +10,6 @@ import (
 
 	"app/engine/failure"
 	"app/engine/model"
-	"app/engine/params"
 	"app/engine/sqltext"
 	"app/engine/timezone"
 )
@@ -485,7 +484,7 @@ func (w *writer) from() (fragment, error) {
 	if err != nil {
 		return fragment{}, err
 	}
-	sql, args, err := params.Bind(sql, w.name, w.options.Params)
+	sql, args, err := Bind(sql, w.name, w.options.Params, w.options)
 
 	// The line break ends a comment on the last line of the SELECT.
 	return format("({0}\n) as {1}", fragment{sql, args}, raw(w.quote(baseAlias))), err
