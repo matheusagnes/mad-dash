@@ -13,7 +13,7 @@ import {
   Type,
   UnfoldVertical,
 } from 'lucide-react';
-import { type CSSProperties, Fragment, type ReactNode, useState } from 'react';
+import { type CSSProperties, Fragment, type ReactNode, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCurrentOrganization } from '@/features/settings/queries';
 import { fillAddress, fillWith } from '@/shared/filters/filters';
@@ -96,9 +96,14 @@ export function DocumentEditor({
       isAlways={isAlways}
       onOpen={() => setInsertAfter(after)}
       items={[
-        { name: 'text', icon: <Type />, run: () => addText('text') },
+        { name: 'text', icon: <Type />, writes: true, run: () => addText('text') },
         { name: 'analysis', icon: <ChartColumn />, run: onAddWidget },
-        { name: 'callout', icon: <MessageSquareWarning />, run: () => addText('callout') },
+        {
+          name: 'callout',
+          icon: <MessageSquareWarning />,
+          writes: true,
+          run: () => addText('callout'),
+        },
         ...(isInside ? [] : [{ name: 'image', icon: <ImageIcon />, run: onAddPicture }]),
         { name: 'link', icon: <LinkIcon />, run: onAddLink },
       ]}
@@ -268,9 +273,11 @@ function AddMenu({
   /** At the end of the document. Between two parts it waits for the pointer or the focus. */
   isAlways: boolean;
   onOpen: () => void;
-  items: Array<{ name: string; icon: ReactNode; run: () => void }>;
+  /** What writes begins when the menu is gone, which would take the focus back from the text. */
+  items: Array<{ name: string; icon: ReactNode; writes?: boolean; run: () => void }>;
 }) {
   const { t } = useTranslation('documents');
+  const chosen = useRef<(() => void) | null>(null);
   return (
     <DropdownMenu onOpenChange={(open) => open && onOpen()}>
       <DropdownMenuTrigger asChild>
@@ -289,9 +296,20 @@ function AddMenu({
           </button>
         )}
       </DropdownMenuTrigger>
-      <DropdownMenuContent>
-        {items.map(({ name, icon, run }) => (
-          <DropdownMenuItem key={name} className="[&_svg]:h-4 [&_svg]:w-4" onSelect={run}>
+      <DropdownMenuContent
+        onCloseAutoFocus={(event) => {
+          if (!chosen.current) return;
+          event.preventDefault();
+          chosen.current();
+          chosen.current = null;
+        }}
+      >
+        {items.map(({ name, icon, writes, run }) => (
+          <DropdownMenuItem
+            key={name}
+            className="[&_svg]:h-4 [&_svg]:w-4"
+            onSelect={writes ? () => (chosen.current = run) : run}
+          >
             {icon} {t(`add.${name}`)}
           </DropdownMenuItem>
         ))}
