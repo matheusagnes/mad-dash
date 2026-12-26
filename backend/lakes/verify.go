@@ -75,7 +75,12 @@ func countWhere(ctx context.Context, table *models.LakeTable, where string, args
 		return 0, errors.New("lakes: there are tables and no source to read them")
 	}
 	counted, ok := int64(0), false
-	err = services.From(ctx).Databases.Extract(ctx, home, "SELECT count(*) FROM "+quoted(table.Name)+where, args, func(row []any) error {
+	// The catalog knows how many rows there are. The last column makes the engine open every file.
+	counts := "count(*)"
+	if table.Fields != nil && len(table.Fields.V) > 0 {
+		counts += ", max(length(CAST(" + quoted(table.Fields.V[len(table.Fields.V)-1].Name) + " AS VARCHAR)))"
+	}
+	err = services.From(ctx).Databases.Extract(ctx, home, "SELECT "+counts+" FROM "+quoted(table.Name)+where, args, func(row []any) error {
 		counted, ok = row[0].(int64)
 
 		return nil

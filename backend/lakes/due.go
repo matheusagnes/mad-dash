@@ -132,7 +132,7 @@ func Tidy(ctx context.Context) error {
 		organization, err := model.Query[models.Organization]().WhereEq("ulid", home).First(ctx)
 		if db.IsNotFound(err) {
 			slog.InfoContext(ctx, "The lake of an organization that is not there any more was deleted.", "organization", home)
-			err = engine.Delete(home)
+			err = engine.Delete(ctx, home)
 		} else if err == nil && organization.DeletedAt == nil {
 			err = tidy(tenant.WithOrganization(ctx, &organization))
 		}
@@ -214,5 +214,49 @@ func tidy(ctx context.Context) error {
 		keep.Tables = &stay
 	}
 
-	return engine.Tidy(ctx, home, keep)
+	if err := engine.Tidy(ctx, home, keep); err != nil {
+		return err
+	}
+	lost, err := engine.Missing(ctx, home)
+	if err != nil || len(lost) == 0 {
+		return err
+	}
+	slog.WarnContext(ctx, "Tables of the lake lost files, and are copied again.", "organization", home, "tables", lost)
+
+	return mend(ctx, tables, lost)
+}
+
+// mend asks for all the rows of the tables that lost files, whatever their rhythm is.
+func mend(ctx context.Context, tables []models.LakeTable, lost []string) error {
+	var made []int64
+	for i := range tables {
+		table := &tables[i]
+		if !slices.Contains(lost, table.Name) {
+			continue
+		}
+		if table.Generated {
+			made = append(made, table.ID)
+
+			continue
+		}
+		err := db.Transaction(ctx, func(ctx context.Context) error {
+			if err := tenant.Lock(ctx); err != nil {
+				return err
+			}
+
+			return add(ctx, table, nil, models.LakeWhole)
+		})
+		// One that is running finds out by itself.
+		if refused, ok := errors.AsType[*api.Error](err); ok && refused.Code == api.LakeRunning {
+			err = nil
+		}
+		if err != nil {
+			return err
+		}
+	}
+	if err := remake(ctx, made); err != nil {
+		return err
+	}
+
+	return StartWaiting(ctx)
 }

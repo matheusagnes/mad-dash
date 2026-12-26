@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"maps"
 	"os"
 	"path/filepath"
@@ -14,8 +15,6 @@ import (
 	"strings"
 	"syscall"
 	"time"
-
-	"github.com/duckdb/duckdb-go/v2"
 )
 
 // ErrChanged is when the rows that came do not fit in the table that is published.
@@ -135,10 +134,11 @@ type Receipt struct {
 
 // Writer is who changes the tables of a lake. There is one at a time.
 type Writer struct {
-	lake Lake
-	db   *sql.DB
-	conn *sql.Conn
-	lock *os.File
+	*session
+	lake    Lake
+	options Options
+	catalog catalog
+	lock    *os.File
 }
 
 // OpenWriter waits for the other writer to finish.
@@ -146,73 +146,86 @@ func OpenWriter(ctx context.Context, lake Lake, o Options) (*Writer, error) {
 	if err := os.MkdirAll(filepath.Join(lake.Published(), "files"), 0o750); err != nil {
 		return nil, err
 	}
-	lock, err := os.OpenFile(filepath.Join(lake.Folder, "writer.lock"), os.O_CREATE|os.O_RDWR, 0o640)
+	lock, err := lake.lock(ctx)
 	if err != nil {
 		return nil, err
 	}
-	w := &Writer{lake: lake, lock: lock}
-	if err := w.open(ctx, o); err != nil {
-		w.Close()
-
-		return nil, err
+	w := &Writer{lake: lake, options: o, lock: lock}
+	if err := w.open(ctx); err != nil {
+		return nil, errors.Join(err, w.Close())
 	}
 
 	return w, nil
 }
 
-func (w *Writer) open(ctx context.Context, o Options) error {
+// lock waits to be the only one who writes. The system lets go of it when the process dies, however
+// it dies.
+func (l Lake) lock(ctx context.Context) (*os.File, error) {
+	lock, err := os.OpenFile(filepath.Join(l.Folder, "writer.lock"), os.O_CREATE|os.O_RDWR, 0o640)
+	if err != nil {
+		return nil, err
+	}
 	for {
-		// The system lets go of it when the process dies, however it dies.
-		err := syscall.Flock(int(w.lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
+		err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
 		if err == nil {
-			break
+			return lock, nil
 		}
 		if !errors.Is(err, syscall.EWOULDBLOCK) {
-			return err
+			return nil, errors.Join(err, lock.Close())
 		}
 		select {
 		case <-ctx.Done():
-			return ErrBusy
+			return nil, errors.Join(ErrBusy, lock.Close())
 		case <-time.After(50 * time.Millisecond):
 		}
 	}
-	connector, err := duckdb.NewConnector("", nil)
-	if err != nil {
-		return err
-	}
-	w.db = sql.OpenDB(connector)
-	if w.conn, err = w.db.Conn(ctx); err != nil {
-		return err
-	}
-	catalog := filepath.Join(w.lake.Published(), "catalog.sqlite")
-
-	return w.run(ctx, slices.Concat(limits(o), []string{
-		// Without the log of SQLite, nobody can write while a query reads.
-		"ATTACH " + quoted(catalog) + " AS catalog (TYPE sqlite, JOURNAL_MODE 'WAL')",
-		"CREATE TABLE IF NOT EXISTS catalog.mad_dash (format INTEGER)",
-		"DETACH catalog",
-		attach(w.lake.Published(), "DATA_INLINING_ROW_LIMIT 0"),
-		"SET allowed_directories = [" + quoted(w.lake.Folder+"/") + "]",
-		"SET enable_external_access = false",
-		"SET lock_configuration = true",
-		// A third of the disk, and about as fast to read.
-		"CALL lake.set_option('parquet_compression', 'zstd')",
-		// Beside the published tables, and not among them.
-		"CREATE SCHEMA IF NOT EXISTS lake.mad",
-		"CREATE TABLE IF NOT EXISTS lake.mad.deliveries (run VARCHAR, receipt VARCHAR, delivered_at TIMESTAMP, published VARCHAR)",
-	})...)
 }
 
-func (w *Writer) Close() error {
-	var err error
-	if w.conn != nil {
-		err = w.conn.Close()
+func (w *Writer) open(ctx context.Context) (err error) {
+	if w.session, err = begin(ctx, w.options); err != nil {
+		return err
 	}
-	if w.db != nil {
-		err = errors.Join(err, w.db.Close())
+	if w.catalog, err = w.options.catalog(ctx, w.conn, w.lake.Published(), catalogFile); err != nil {
+		return err
+	}
+	if w.catalog.remote() && !w.catalog.made {
+		// Before the first file: whoever deletes the folder has to know of them.
+		if err := w.lake.write(0); err != nil {
+			return err
+		}
+	}
+	if err := w.session.open(ctx, w.options, w.lake.Folder, map[string]catalog{Catalog: w.catalog}); err != nil {
+		return err
 	}
 
-	return errors.Join(err, w.lock.Close())
+	return w.run(ctx, ownTables...)
+}
+
+// ownTables are beside the published ones, and not among them.
+var ownTables = []string{
+	"CREATE SCHEMA IF NOT EXISTS lake.mad",
+	"CREATE TABLE IF NOT EXISTS lake.mad.deliveries (run VARCHAR, receipt VARCHAR, delivered_at TIMESTAMP, published VARCHAR)",
+	"CREATE TABLE IF NOT EXISTS " + lostTables + " (name VARCHAR)",
+}
+
+func (w *Writer) Close() error { return errors.Join(w.rest(), w.lock.Close()) }
+
+// note is after an order. Without it only the count of the space is wrong, until the next one.
+func (w *Writer) note(ctx context.Context) {
+	if w.session == nil {
+		return
+	}
+	if err := w.lake.note(ctx, w.conn, metadata, w.catalog.remote()); err != nil {
+		slog.Error("What a lake has in the store was not counted.", "error", w.options.Store.hidden(err.Error()))
+	}
+}
+
+// rest closes the tables, and nobody else may write yet.
+func (w *Writer) rest() error {
+	err := w.session.Close()
+	w.session = nil
+
+	return err
 }
 
 func (w *Writer) run(ctx context.Context, statements ...string) error {
@@ -289,14 +302,16 @@ func (w *Writer) Deliver(ctx context.Context, d *Delivery) (*Receipt, error) {
 	if err := d.check(); err != nil {
 		return nil, err
 	}
-	receipt, err := w.receipt(ctx, d.Run)
-	if err != nil {
-		return nil, err
-	}
-	if receipt == nil {
-		if receipt, err = w.publish(ctx, d); err != nil || !receipt.Published {
-			return receipt, err
+	receipt, err := w.once(ctx, d)
+	if isLost(err) {
+		// The rows of now may be all of it, or the file is one of the receipts.
+		if _, err := w.Lost(ctx); err != nil {
+			return nil, err
 		}
+		receipt, err = w.once(ctx, d)
+	}
+	if err != nil || !receipt.Published {
+		return receipt, err
 	}
 
 	// Only now: a process that died before this finds them again.
@@ -307,6 +322,15 @@ func (w *Writer) Deliver(ctx context.Context, d *Delivery) (*Receipt, error) {
 	receipt.Bytes, err = count(ctx, w.conn, "SELECT coalesce(sum(file_size_bytes + delete_file_size_bytes), 0)::BIGINT FROM ducklake_table_info('lake') WHERE table_name = "+quoted(d.Table))
 
 	return receipt, err
+}
+
+// once publishes a run, or gives its receipt.
+func (w *Writer) once(ctx context.Context, d *Delivery) (*Receipt, error) {
+	if receipt, err := w.receipt(ctx, d.Run); err != nil || receipt != nil {
+		return receipt, err
+	}
+
+	return w.publish(ctx, d)
 }
 
 func (w *Writer) receipt(ctx context.Context, name string) (*Receipt, error) {
@@ -395,6 +419,21 @@ func (t *target) write(ctx context.Context) (*Receipt, error) {
 			return nil, err
 		}
 	}
+	whole := t.Mode == Replace && len(t.Of) == 0
+	if len(before) == 0 {
+		lost, err := t.count(ctx, "SELECT count(*) FROM "+lostTables+" WHERE name = "+quoted(t.Table))
+		if err != nil {
+			return nil, err
+		}
+		if lost > 0 && !whole {
+			return nil, ErrLost
+		}
+		if lost > 0 {
+			if err := t.exec(ctx, "DELETE FROM "+lostTables+" WHERE name = "+quoted(t.Table)); err != nil {
+				return nil, err
+			}
+		}
+	}
 	if err := t.mustBeTheirs(ctx); err != nil {
 		return nil, err
 	}
@@ -420,7 +459,7 @@ func (t *target) write(ctx context.Context) (*Receipt, error) {
 			return nil, err
 		}
 		err = t.exec(ctx, "DELETE FROM "+t.name+" AS old WHERE "+t.theirs("old.")+" AND NOT EXISTS (SELECT 1 FROM "+t.files()+" AS new WHERE "+t.sameKey()+")")
-	case t.Mode == Replace && len(t.Of) == 0 || len(before) == 0:
+	case whole || len(before) == 0:
 		err = t.create(ctx)
 	default:
 		err = t.widen(ctx, before)
@@ -844,6 +883,9 @@ type Tidying struct {
 // Tidy joins small files, and deletes the ones that no version needs. The rest of the lake
 // stays the same for who reads it.
 func (w *Writer) Tidy(ctx context.Context, keep Tidying) error {
+	if _, err := w.Lost(ctx); err != nil {
+		return err
+	}
 	if keep.Tables != nil {
 		if len(keep.Tables) == 0 {
 			return refuse("An empty list would drop every table. There is an order for that.")
@@ -862,6 +904,14 @@ func (w *Writer) Tidy(ctx context.Context, keep Tidying) error {
 			return err
 		}
 	}
+	if err := w.leave(ctx); err != nil {
+		return err
+	}
+	grace := keep.Grace
+	if w.catalog.remote() {
+		// A backup has the catalog and not the files, so they wait for as long as a version does.
+		grace = max(grace, keep.Versions)
+	}
 	ago := func(d time.Duration) string { return fmt.Sprintf("now() - INTERVAL '%d seconds'", int64(d.Seconds())) }
 
 	return w.run(ctx,
@@ -869,7 +919,7 @@ func (w *Writer) Tidy(ctx context.Context, keep Tidying) error {
 		"CALL ducklake_rewrite_data_files('lake', delete_threshold => 0.25)",
 		"CALL ducklake_merge_adjacent_files('lake')",
 		"CALL ducklake_expire_snapshots('lake', older_than => "+ago(keep.Versions)+")",
-		"CALL ducklake_cleanup_old_files('lake', older_than => "+ago(keep.Grace)+")",
+		"CALL ducklake_cleanup_old_files('lake', older_than => "+ago(grace)+")",
 		// What a process left behind when it died in the middle of writing.
 		"CALL ducklake_delete_orphaned_files('lake', older_than => "+ago(max(keep.Grace, time.Hour))+")",
 	)

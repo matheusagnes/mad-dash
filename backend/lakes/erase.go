@@ -330,6 +330,8 @@ func (e EraseOne) noted(ctx context.Context, failure error) error {
 		switch {
 		case said.Code == lake.Left:
 			reason = api.LakeSomethingLeft
+		case said.Code == lake.Store:
+			reason = api.LakeStoreOff
 		case said.Passing():
 			reason = api.LakeEngineOff
 		}

@@ -445,7 +445,61 @@ group the data source of the lake and the connection that the table came from.
 Who chose a table, how many of its columns are personal and go as they are, and who published a copy that
 did not pass its checks is in the [audit trail](audit.md).
 
+## Files in a bucket
+
+The files of the tables are on the disk of the server, and that is enough for most. A bucket that speaks S3
+(Amazon S3, Cloudflare R2, MinIO, SeaweedFS) is for more data than the disk has. Whoever installs chooses it,
+for the whole installation, and no screen shows it or lets anybody choose an address.
+
+In Compose, write `docker/.env.lake`, which only the lake reads:
+
+```
+MD_LAKE_S3_BUCKET=my-lakes
+MD_LAKE_S3_ENDPOINT=https://storage.example.com
+MD_LAKE_S3_KEY_ID=…
+MD_LAKE_S3_SECRET=…
+```
+
+Then set `MD_LAKE_NETWORK=bridge` in `docker/.env.prod`, because without a bucket the lake has no network, and
+start it again. In Kubernetes it is `lake.store` in the [chart](self-hosting.md#kubernetes). All of them are in
+[Configuration](configuration.md#copies-of-whole-tables).
+
+From then on, the lake of a new organization is born in the bucket. The ones that there are stay on the disk, and
+work, until you move them:
+
+```
+mad-dash mad-dash:move-lakes --to store
+```
+
+It copies one organization at a time, reads it back, compares it, and only then changes to it. Dashboards go on. A
+copy of a table that begins in the middle, or is there already, reads from your database as always, waits for the move of its organization
+to publish, and goes to the new place. It waits for half an hour, five times: after that it fails, what was published stays, and the next one
+comes at its time. If the move stops anywhere, the lake is still where it was: run it again. `--to disk`
+brings them back. **The tables go as they are now, and their older versions are deleted.**
+
+What to know:
+
+- **Each file is encrypted before it leaves the server**, and its key is in the catalog, which stays in the volume
+  with what is on its way. So the bucket alone says nothing to anybody, and a bucket without the volume is lost:
+  the [backup](#backup) of the volume is needed as before.
+- Erasing a person deletes the files from the bucket, and their keys from the catalog. If the bucket keeps versions
+  of its files, what it kept cannot be read any more.
+- Each installation needs a prefix or a bucket of its own. The first that writes leaves its name there, in `mad-lake.json`, and
+  another one is refused before it writes or deletes anything. A copy of the whole volume has the same name, though, and would delete the
+  files that it does not know: leave `installation` out of it, as the [backups](self-hosting.md#backup-and-restore) do, or start its lake with
+  `serve -only-read`.
+- A server that dies while it sends a large file leaves parts of it that no list shows. Turn on the rule of your
+  bucket that deletes incomplete uploads after a day.
+- Questions are slower than on the disk, by the time that the bucket takes to answer.
+- The tests of the lake run on SeaweedFS as they do on the disk. No other service was tried.
+
 ## Backup
+
+With the files [in a bucket](#files-in-a-bucket), the backup has the catalogs, with the keys, and the bucket has the
+files. The lake keeps a file that is not in use any more for `MD_LAKE_VERSIONS_DAYS`, so a newer backup finds all of
+its files. A table that lost some, because the backup is older or a person was erased after it, answers with an error
+and never with a part of its rows. Its next copy, or the tidying of every day, copies all of them again. What is restored is another installation, so its lake reads the files and refuses to write. When the original
+does not exist any more, set `MD_LAKE_S3_TAKE_FROM` to the name that the log of the lake says. The rehearsal of `deploy/recovery.py` reads them from the bucket, and changes nothing there.
 
 The copies can be made again from your databases, but the versions from before cannot, and neither can
 what your databases do not have any more. `deploy/recovery.py` stops the engine with the rest, puts the

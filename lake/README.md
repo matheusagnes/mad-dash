@@ -9,7 +9,8 @@ docker build -t mad-lake:latest lake
 docker run --network none --read-only --tmpfs /tmp -v <data>:/data mad-lake
 ```
 
-It needs no network, and is given no secret. It has three roles:
+It needs no network, and is given no secret, unless the files go to a [bucket](#files-in-a-bucket). It has
+three roles:
 
 - `mad-lake serve` is the one that an installation runs. It answers on `/data/lake/engine.sock`,
   and starts the other two.
@@ -30,7 +31,8 @@ Whoever can open the socket can ask:
   take, up to 600, when it is not the usual. `"hide": [{"table", "column"}]` are columns that are not
   there for this question, whatever it says: `*` does not bring them, and their names are not found.
 - `POST /lakes/{lake}/order` with one of `{"deliver"}`, `{"tidy"}`, `{"drop": "<table>"}` and
-  `{"clear": true}`, which drops every table, or with `{"look"}` and `{"erase"}`. There is one order at a time in each lake, and the
+  `{"clear": true}`, which drops every table, or with `{"look"}` and `{"erase"}`, or with `{"move": "store"}`,
+  `{"move": "disk"}` and `{"empty": true}`, which are about where the files are. There is one order at a time in each lake, and the
   ones that wait do not keep the other lakes from writing.
 - `GET /healthy` gives `{"temporary": {"limit", "free", "enough"}}`, in megabytes.
 
@@ -46,6 +48,7 @@ What was not done gives `{"code", "message"}`:
 | `busy` | Every engine is in use |
 | `empty` | Nothing was published yet |
 | `stopped` | The process ended in the middle |
+| `store` | The bucket with the files did not answer, or refused. The log says why |
 
 ## A delivery
 
@@ -128,6 +131,31 @@ log says so when the program starts, and so does `/healthy`: give it more, or lo
 The folder of a lake can be copied to another place or machine, and opens there. Copy it while
 nobody writes, with `catalog.sqlite-wal` if it is there.
 
+## Files in a bucket
+
+The variables `MD_LAKE_S3_*` ([Configuration](../docs/configuration.md#copies-of-whole-tables)) say which one. `engine/store.go` reads them, and the
+engines of the organizations get them from the one of the installation, and nothing else. What changes is only
+where the Parquet files are, in `s3://<bucket>/<prefix>/<lake>/`. The catalogs, the arrivals and the socket are in the
+folder as before, and all that a [delivery](#a-delivery) promises is the same: the transaction is the one of the
+catalog, and a file that was sent without it is a file of nobody, which `tidy` deletes.
+
+- **The catalog says where its files are.** A lake that was made on the disk stays there when a bucket is
+  chosen, and one that is in a bucket does not open without it, or with another one.
+- **DuckDB may only open the folder of the lake and its part of the bucket.** This is a lock of DuckDB, as the one
+  of the folder is.
+- **Each file is encrypted**, with a key of its own that is in the catalog.
+- **The key of the bucket is not told.** No error has the statement that uses it, and what the bucket says goes to the
+  log, without it. Who asked gets the code `store`.
+- `{"move": …}` copies the tables of now to another catalog, `moving.sqlite`, reads them back and compares them. Then
+  `serve` ends the engine that reads the lake and gives the new catalog the name of the other one, which stays as `left.sqlite`
+  until the next `tidy`, `erase` or `move` deletes its files. A process may die at any point of it.
+- `stored`, in the folder of the lake, has how many bytes are in the bucket, for who counts them. While it is there,
+  ask for `{"empty": true}` before deleting the folder.
+- **One installation for each folder of a bucket.** `installation`, beside the lakes, has the name of this one, and
+  `mad-lake.json` in the bucket the one of whoever wrote first. A writer looks at it before anything else, and is `refused` if it is of another.
+  `MD_LAKE_S3_TAKE_FROM` is for whoever takes its place.
+- `serve -only-read` refuses every order. It is for a copy of an installation, which has the same files as the real one.
+
 ## Why it is a module and a process of its own
 
 DuckDB is C++. With it in another module, the server is still one static binary without cgo,
@@ -154,7 +182,7 @@ No layer is enough alone. The tests try each one without the others.
    a view with only the published columns. DuckDB adds other columns to a table (`filename`,
    `file_row_number`, `file_index`, `rowid`, `snapshot_id`), and the first is the path on the
    server. They are not in a view, whatever a new version adds.
-5. **The container**: no network, no root, and a disk that it cannot write.
+5. **The container**: no network but for the bucket, if there is one, no root, and a disk that it cannot write.
 
 The guard is needed because inside the allowed folder the locks still let a query write a file,
 attach a database, read the tables of the catalog, and go back to a version of a table with the
@@ -188,5 +216,8 @@ MD_LAKE_EXTENSIONS=/tmp/duckdb go test ./...
 and looks for a query that escapes for ten minutes. The fuzz tests do not trust the guard:
 `EXPLAIN` tells what DuckDB is going to read, and the rows are searched for a text that only the
 forbidden files have.
+
+`./lake/on-a-bucket.sh` runs the same ones with the files in SeaweedFS, over TLS, and the ones of `engine/store_test.go`
+that only a bucket has. They need `MD_LAKE_S3_*`, so any other service can be tried in the same way, with a bucket for it.
 
 `gh workflow run lake.yml` also tries a table with 50 million rows, as it does each week.

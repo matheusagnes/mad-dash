@@ -204,6 +204,8 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `lake.answer_expired` | — | In a copy: BigQuery or Snowflake did not keep the answer until it was read. |
 | `lake.types_changed` | — | In a copy: the type of a column changed to one that does not fit in what was published. Somebody [decides](lake.md#when-your-table-changes) on the page of the table. |
 | `lake.engine_off` | — | In a copy: the program that keeps the lake does not answer. |
+| `lake.files_lost` | — | In a copy: files of the table are not in the lake any more, as after an old [backup](lake.md#backup). All of its rows are copied again. |
+| `lake.store_off` | — | In a copy: the bucket with the files of the lake does not answer, or refuses its key. |
 | `lake.engine_memory` | — | In a copy: the program needed more memory or temporary disk than it may use. |
 | `lake.something_left` | — | In the erasure of a person: something of them was still found afterwards. Ask for it again. |
 | `lake.key_unknown` | 409 | In a copy, or when looking for a person: the codes were made with an `APP_KEY` that the server does not have. Put it in `APP_PREVIOUS_KEYS`. When only the codes of a table are of that key, copying the table again is enough. |

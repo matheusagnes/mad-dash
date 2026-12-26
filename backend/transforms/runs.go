@@ -328,12 +328,16 @@ func reasonOf(err error) (code string, said *string, passing bool) {
 	}
 	if failed, ok := errors.AsType[*lake.Failure](err); ok {
 		switch failed.Code {
+		case lake.Lost:
+			return api.LakeFilesLost, nil, false
 		case lake.Changed:
 			return api.LakeTypesChanged, nil, false
 		case lake.Memory:
 			return api.LakeEngineMemory, nil, false
 		case lake.Off:
 			return api.LakeEngineOff, nil, true
+		case lake.Store:
+			return api.LakeStoreOff, nil, true
 		}
 
 		return api.LakeEngineFailed, nil, failed.Passing()
@@ -579,7 +583,7 @@ func (j *job) publish() (next, error) {
 				return nothing, err
 			}
 		}
-		if said.Code == lake.Changed && j.run.Kind == models.TransformChanged {
+		if (said.Code == lake.Changed || said.Code == lake.Lost) && j.run.Kind == models.TransformChanged {
 			if err := lakes.Scrap(j.ctx, j.run.ULID); err != nil {
 				return nothing, err
 			}

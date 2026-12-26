@@ -175,6 +175,20 @@ docker compose -p bi-restaurada --env-file docker/.env.prod \
   -f docker/compose.prod.yml up -d --no-build app
 ```
 
+**Lake com os arquivos em um bucket.** O pacote tem os catálogos do lake, com a chave de cada arquivo, e não os
+arquivos: eles continuam [no bucket](lake.md#files-in-a-bucket). Leve também `docker/.env.lake`. Enquanto a
+instalação original existir, a cópia restaurada só lê: ela tem outro nome, e o lake recusa gravar ou apagar na pasta de
+outra instalação. Quando a original não existir mais, ponha em `MD_LAKE_S3_TAKE_FROM` o nome que o log do lake
+mostra. O certificado de
+`MD_LAKE_S3_CA` não vai no pacote, e com ele o ensaio não consegue ler o lake.
+
+O catálogo restaurado é do dia do backup, e o bucket é de hoje. O lake guarda no bucket os arquivos que saíram de uso
+por `MD_LAKE_VERSIONS_DAYS`, então um backup mais novo que isso encontra todos, com os dados do dia dele. Faltam
+arquivos se o backup é mais velho, ou se uma pessoa foi apagada do lake depois dele. A tabela sem algum arquivo não
+mostra uma parte das linhas: quem abre um painel dela recebe um erro até a próxima cópia. Não é preciso fazer nada: a
+próxima cópia dessa tabela, ou a limpeza de todo dia, percebe a falta e copia todas as linhas de novo. As versões de
+antes dessa tabela se perdem, e também o que o banco de origem não tem mais.
+
 **Pessoas apagadas do lake.** Um backup antigo ainda tem quem foi
 [apagado](lake.md#erasing-a-person) depois dele, e o banco restaurado não sabe disso. Guarde a lista
 fora do servidor, junto dos backups, sempre que alguém for apagado:

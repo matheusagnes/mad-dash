@@ -37,7 +37,7 @@ func start(t *testing.T, folder string, more ...string) *process {
 	socket := filepath.Join(t.TempDir(), "s")
 	command := exec.Command(program, append([]string{"read", "-folder", folder, "-socket", socket, "-extensions", os.Getenv("MD_LAKE_EXTENSIONS"),
 		"-temporary", t.TempDir(), "-disk", "128MB", "-timeout", reading}, more...)...)
-	command.Env = []string{} // it needs nothing from around it
+	command.Env = aroundIt()
 	command.Stderr = os.Stderr
 	if err := command.Start(); err != nil {
 		t.Fatal(err)

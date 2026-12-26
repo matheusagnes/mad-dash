@@ -24,7 +24,7 @@ func main() {
 		log.Fatal(err)
 	}
 	defer db.Close()
-	for _, name := range []string{"sqlite", "ducklake"} {
+	for _, name := range []string{"sqlite", "ducklake", "httpfs"} {
 		// DuckDB checks who signed it when it loads it.
 		if _, err := db.Exec("INSTALL " + name); err != nil {
 			log.Fatal(err)

@@ -8,6 +8,7 @@ package keeper
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -43,6 +44,30 @@ type Settings struct {
 	// Wait is for an engine to be free, when as many as Readers are in use.
 	Wait time.Duration
 	Idle time.Duration
+	// Environment is what the engines get from around them: where the store is, if there is one.
+	Environment []string
+	// OnlyRead refuses the orders. It is for a copy of an installation, whose files in the store are
+	// the ones of the real one.
+	OnlyRead bool
+}
+
+// Installation is the name of the one that has a folder, which is made the first time. A backup does
+// not have it, so a copy of an installation is another one.
+func Installation(root string) (string, error) {
+	path := filepath.Join(root, "installation")
+	name, err := os.ReadFile(path)
+	if err == nil && len(name) == 0 {
+		err = errors.New(path + " is empty")
+	}
+	if !errors.Is(err, os.ErrNotExist) {
+		return string(name), err
+	}
+	made := rand.Text()
+	if err := os.WriteFile(path+".new", []byte(made), 0o600); err != nil {
+		return "", err
+	}
+
+	return made, os.Rename(path+".new", path)
 }
 
 type Keeper struct {
@@ -53,6 +78,8 @@ type Keeper struct {
 
 	mu      sync.Mutex
 	readers map[string]*reader
+	// closed are the lakes that nobody may read for a moment.
+	closed map[string]bool
 	// turns has whoever is writing in each lake. They are never taken away: there is one for
 	// each organization, and it is small.
 	turns map[string]chan struct{}
@@ -60,7 +87,7 @@ type Keeper struct {
 
 func New(settings Settings) *Keeper {
 	ctx, stop := context.WithCancel(context.Background())
-	k := &Keeper{settings: settings, writers: make(chan struct{}, settings.Writers), stop: stop, readers: map[string]*reader{}, turns: map[string]chan struct{}{}}
+	k := &Keeper{settings: settings, writers: make(chan struct{}, settings.Writers), stop: stop, readers: map[string]*reader{}, closed: map[string]bool{}, turns: map[string]chan struct{}{}}
 	if room, err := k.room(); err != nil {
 		slog.Error("The free space of the temporary disk is not known.", "error", err)
 	} else if !room.Enough {
@@ -202,6 +229,11 @@ func (k *Keeper) wait(ctx context.Context, name string) (*reader, error) {
 // take gives the engine of an organization, and starts it if there is none.
 func (k *Keeper) take(name string) (*reader, error) {
 	k.mu.Lock()
+	if k.closed[name] {
+		k.mu.Unlock()
+
+		return nil, errBusy
+	}
 	one := k.readers[name]
 	if one == nil {
 		if _, err := os.Stat(filepath.Join(k.lake(name).Published(), "catalog.sqlite")); err != nil {
@@ -263,6 +295,29 @@ func (k *Keeper) again(name string) {
 		<-one.started
 		k.forget(one)
 	}
+}
+
+// change puts the lake where a move has copied it. The questions wait for a moment.
+func (k *Keeper) change(ctx context.Context, name string) error {
+	set := func(closed bool) {
+		k.mu.Lock()
+		defer k.mu.Unlock()
+		k.closed[name] = closed
+	}
+	set(true)
+	defer set(false)
+	k.mu.Lock()
+	one := k.readers[name]
+	k.mu.Unlock()
+	if one != nil {
+		<-one.started
+		k.forget(one)
+		if one.gone != nil {
+			<-one.gone
+		}
+	}
+
+	return k.lake(name).Switch(ctx)
 }
 
 // free ends the engine that has been waiting the longest.
@@ -331,6 +386,11 @@ func (k *Keeper) turn(name string) chan struct{} {
 // order runs a writer, which ends with the order. Whoever closes the request ends it before,
 // and then nothing of it was written.
 func (k *Keeper) order(w http.ResponseWriter, r *http.Request, name string, body []byte) {
+	if k.settings.OnlyRead {
+		fail(w, http.StatusUnprocessableEntity, "refused", "This engine only reads.")
+
+		return
+	}
 	// The turn in the lake comes first: whoever waits for it does not take the place of a writer
 	// of another organization.
 	for _, place := range []chan struct{}{k.turn(name), k.writers} {
@@ -350,7 +410,7 @@ func (k *Keeper) order(w http.ResponseWriter, r *http.Request, name string, body
 	defer os.RemoveAll(temporary)
 	command := exec.CommandContext(r.Context(), k.settings.Program, "write", "-folder", k.lake(name).Folder,
 		"-extensions", k.settings.Extensions, "-temporary", temporary, "-disk", k.share(), "-memory", k.settings.WriterMemory)
-	command.Env = []string{}
+	command.Env = k.settings.environment()
 	command.Stdin = bytes.NewReader(body)
 	command.Stderr = os.Stderr
 	said, err := command.Output()
@@ -369,14 +429,26 @@ func (k *Keeper) order(w http.ResponseWriter, r *http.Request, name string, body
 
 		return
 	}
+	var asked engine.Order
+	json.Unmarshal(body, &asked) // the writer has read it
+	if asked.Move != "" && bytes.Contains(outcome.Answer, []byte(`"moved":true`)) {
+		// Whoever asked may go away now: half of this is worse than all of it.
+		if err := k.change(context.WithoutCancel(r.Context()), name); err != nil {
+			slog.Error("A lake that was copied is still in its place.", "lake", name, "error", err)
+			fail(w, http.StatusBadGateway, "stopped", "The lake is still in its place.")
+
+			return
+		}
+	}
 	w.Header().Set("Content-Type", "application/json")
 	w.Write(outcome.Answer)
-
-	var asked engine.Order
-	if json.Unmarshal(body, &asked) == nil && asked.Erase != nil {
+	if asked.Erase != nil {
 		k.again(name) // the engine may have in its memory what is not in the files any more
 	}
 }
+
+// environment is never nil: the engines would get all of the one of this process.
+func (s Settings) environment() []string { return append([]string{}, s.Environment...) }
 
 // reader is the process that answers about one organization.
 type reader struct {
@@ -406,7 +478,7 @@ func (r *reader) start(s Settings, folder, disk string) error {
 	r.client = over(socket)
 	command := exec.Command(s.Program, "read", "-child", "-folder", folder, "-socket", socket, "-extensions", s.Extensions,
 		"-temporary", r.temporary, "-disk", disk, "-memory", s.Memory, "-timeout", s.Timeout.String())
-	command.Env = []string{}
+	command.Env = s.environment()
 	command.Stderr = os.Stderr
 	if r.input, err = command.StdinPipe(); err != nil {
 		return err

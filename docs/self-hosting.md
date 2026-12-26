@@ -238,11 +238,13 @@ Stop it, copy the volume, and start it again. The database is in the same volume
 compose() { docker compose --env-file docker/.env.prod -f docker/compose.small.yml "$@"; }
 umask 077
 compose stop
-docker run --rm -v mad-dash_app-data:/data:ro -v mad-dash_lake-data:/data/lake:ro alpine tar czf - -C /data . > mad-dash-backup.tar.gz
+docker run --rm -v mad-dash_app-data:/data:ro -v mad-dash_lake-data:/data/lake:ro alpine tar czf - -C /data --exclude ./lake/installation . > mad-dash-backup.tar.gz
 compose start
 ```
 
-Do not copy the files while it runs: what is being written would be missing.
+Do not copy the files while it runs: what is being written would be missing. `installation` is the name of this
+one, and stays out because a copy of it is another: it only matters with the lake
+[in a bucket](lake.md#files-in-a-bucket).
 
 To restore, in a new installation with the **same** `docker/.env.prod`:
 

@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"time"
 )
 
@@ -168,6 +169,9 @@ type order struct {
 	Clear   bool      `json:"clear,omitzero"`
 	Look    *Erasure  `json:"look,omitzero"`
 	Erase   *Erasure  `json:"erase,omitzero"`
+	Move    string    `json:"move,omitzero"`
+	Lost    bool      `json:"lost,omitzero"`
+	Empty   bool      `json:"empty,omitzero"`
 }
 
 // Erasure is about a person: the rows that have one of the signs.
@@ -213,12 +217,16 @@ const (
 	Stopped  = "stopped"
 	Busy     = "busy"
 	Empty    = "empty"
-	Left     = "left" // something of a person who was erased is still there
-	Gone     = "gone" // the version of a ModeBack
+	Left     = "left"  // something of a person who was erased is still there
+	Gone     = "gone"  // the version of a ModeBack
+	Lost     = "lost"  // a file of the table is gone, and only all of its rows make it again
+	Store    = "store" // where the files are did not answer, when they are not on the disk
 )
 
 // Passing tells whether trying later may work.
-func (f *Failure) Passing() bool { return f.Code == Off || f.Code == Stopped || f.Code == Busy }
+func (f *Failure) Passing() bool {
+	return f.Code == Off || f.Code == Stopped || f.Code == Busy || f.Code == Store
+}
 
 func (c *Client) Deliver(ctx context.Context, lake string, delivery *Delivery) (*Receipt, error) {
 	receipt := new(Receipt)
@@ -252,6 +260,34 @@ func (c *Client) Erase(ctx context.Context, lake string, erasure Erasure) (*Eras
 
 func (c *Client) Drop(ctx context.Context, lake, table string) error {
 	return c.ask(ctx, lake, order{Drop: table}, nil)
+}
+
+// Missing gives the tables that lost files. Nobody reads them until all of their rows come again.
+func (c *Client) Missing(ctx context.Context, lake string) ([]string, error) {
+	var tables []string
+
+	return tables, c.ask(ctx, lake, order{Lost: true}, &tables)
+}
+
+// Where Move puts the files of the tables. The store is one that the engine was told of.
+const (
+	ToDisk  = "disk"
+	ToStore = "store"
+)
+
+// Moved is what went to the other place, without the versions from before.
+type Moved struct {
+	Moved  bool  `json:"moved"` // or it was there already
+	Tables int   `json:"tables"`
+	Rows   int64 `json:"rows"`
+}
+
+// Move copies the tables, compares them, and only then reads them from there. The next Tidy deletes
+// the files of the place of before.
+func (c *Client) Move(ctx context.Context, lake, to string) (*Moved, error) {
+	done := new(Moved)
+
+	return done, c.ask(ctx, lake, order{Move: to}, done)
 }
 
 // Room is what the engine has for large queries to write on the disk, in megabytes.
@@ -338,8 +374,22 @@ func (c *Client) Size(lake string) (int64, error) {
 
 		return nil
 	})
+	if err != nil {
+		return 0, err
+	}
+	there, err := c.stored(lake)
 
-	return total, err
+	return total + there, err
+}
+
+// stored is how many bytes the engine says that are not on the disk.
+func (c *Client) stored(lake string) (int64, error) {
+	text, err := os.ReadFile(filepath.Join(c.Root, lake, "stored"))
+	if err != nil {
+		return 0, ignoreMissing(err)
+	}
+
+	return strconv.ParseInt(string(text), 10, 64)
 }
 
 // ignoreMissing is for files that went away while they were being counted.
@@ -352,4 +402,16 @@ func ignoreMissing(err error) error {
 }
 
 // Delete takes away everything of an organization.
-func (c *Client) Delete(lake string) error { return os.RemoveAll(filepath.Join(c.Root, lake)) }
+func (c *Client) Delete(ctx context.Context, lake string) error {
+	folder := filepath.Join(c.Root, lake)
+	// Without the catalog nobody would know of the files that are somewhere else.
+	if _, err := os.Stat(filepath.Join(folder, "stored")); err == nil {
+		if err := c.ask(ctx, lake, order{Empty: true}, nil); err != nil {
+			return err
+		}
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+
+	return os.RemoveAll(folder)
+}

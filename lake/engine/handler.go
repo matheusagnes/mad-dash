@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -127,8 +129,7 @@ func Handler(reader asker, timeout time.Duration, stuck func()) http.Handler {
 			return
 		}
 		if err != nil {
-			status, code := kindOf(ctx, err)
-			failure := Failure{code, reader.hidden(err.Error())}
+			status, failure := why(ctx, err, reader.hidden)
 			if sent != nil && sent.begun {
 				sent.to.Encode(End{Failure: &failure})
 			} else {
@@ -172,6 +173,9 @@ type Order struct {
 	Clear   bool      `json:"clear,omitempty"` // every table
 	Look    *Erasure  `json:"look,omitempty"`
 	Erase   *Erasure  `json:"erase,omitempty"`
+	Move    string    `json:"move,omitempty"`  // to Disk or InStore. Switch has to come after it
+	Lost    bool      `json:"lost,omitempty"`  // which tables lost files
+	Empty   bool      `json:"empty,omitempty"` // for a lake that is going to be deleted
 }
 
 // Outcome is what became of an order.
@@ -189,9 +193,15 @@ func Carry(ctx context.Context, lake Lake, o Options, order Order) Outcome {
 		text, err = json.Marshal(answer)
 	}
 	if err != nil {
-		status, code := kindOf(ctx, err)
+		status, failure := why(ctx, err, func(message string) string {
+			if o.Store != nil {
+				message = strings.ReplaceAll(o.Store.hidden(message), o.Store.files(filepath.Base(lake.Folder)), "")
+			}
 
-		return Outcome{Status: status, Failure: &Failure{code, strings.ReplaceAll(err.Error(), lake.Folder, "")}}
+			return strings.ReplaceAll(message, lake.Folder, "")
+		})
+
+		return Outcome{Status: status, Failure: &failure}
 	}
 
 	return Outcome{Status: http.StatusOK, Answer: text}
@@ -203,22 +213,51 @@ func carry(ctx context.Context, lake Lake, o Options, order Order) (any, error) 
 		return nil, err
 	}
 	defer writer.Close()
+	answer, err := writer.carry(ctx, order)
+	writer.note(ctx)
+
+	return answer, err
+}
+
+func (w *Writer) carry(ctx context.Context, order Order) (any, error) {
 	switch {
 	case order.Deliver != nil:
-		return writer.Deliver(ctx, order.Deliver)
+		return w.Deliver(ctx, order.Deliver)
 	case order.Tidy != nil:
-		return nil, writer.Tidy(ctx, *order.Tidy)
+		return nil, w.Tidy(ctx, *order.Tidy)
 	case order.Drop != "":
-		return nil, writer.Drop(ctx, order.Drop)
+		return nil, w.Drop(ctx, order.Drop)
 	case order.Clear:
-		return nil, writer.Clear(ctx)
+		return nil, w.Clear(ctx)
 	case order.Look != nil:
-		return writer.Look(ctx, *order.Look)
+		return w.Look(ctx, *order.Look)
 	case order.Erase != nil:
-		return writer.Erase(ctx, *order.Erase)
+		return w.Erase(ctx, *order.Erase)
+	case order.Move != "":
+		return w.Move(ctx, order.Move)
+	case order.Lost:
+		return w.Lost(ctx)
+	case order.Empty:
+		return nil, w.Empty(ctx)
 	}
 
 	return nil, refuse("There is nothing to do.")
+}
+
+// why is what is told of an error. What a store says is only for the log of whoever installed it.
+func why(ctx context.Context, err error, hidden func(string) string) (int, Failure) {
+	status, code := kindOf(ctx, err)
+	message := hidden(err.Error())
+	if code == "lost" {
+		slog.Error("A file is not where the catalog says.", "error", message)
+		message = ErrLost.Error()
+	}
+	if code == "store" {
+		slog.Error("The store of the files did not do what it was asked.", "error", message)
+		message = "The store of the files did not answer."
+	}
+
+	return status, Failure{code, message}
 }
 
 func kindOf(ctx context.Context, err error) (int, string) {
@@ -233,6 +272,8 @@ func kindOf(ctx context.Context, err error) (int, string) {
 		return http.StatusUnprocessableEntity, "repeated"
 	case errors.Is(err, ErrGone):
 		return http.StatusUnprocessableEntity, "gone"
+	case isLost(err):
+		return http.StatusUnprocessableEntity, "lost"
 	case errors.Is(err, ErrLeft):
 		return http.StatusInternalServerError, "left"
 	case errors.Is(err, ErrBusy):
@@ -243,9 +284,17 @@ func kindOf(ctx context.Context, err error) (int, string) {
 		return http.StatusGatewayTimeout, "timeout"
 	case errors.As(err, &failed) && failed.Type == duckdb.ErrorTypeOutOfMemory:
 		return http.StatusUnprocessableEntity, "memory"
+	case failed != nil && ofTheStore(failed):
+		return http.StatusServiceUnavailable, "store"
 	}
 
 	return http.StatusUnprocessableEntity, "failed"
+}
+
+// ofTheStore tells an address from a file of the disk, which has the same type of error.
+func ofTheStore(failed *duckdb.Error) bool {
+	return failed.Type == duckdb.ErrorTypeHTTP ||
+		failed.Type == duckdb.ErrorTypeIO && (strings.Contains(failed.Msg, remote) || strings.Contains(failed.Msg, "http://") || strings.Contains(failed.Msg, "https://"))
 }
 
 // bound are the parameters as the driver takes them: a whole number stays one.

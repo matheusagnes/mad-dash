@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/console"
 
 	"app/datatests"
+	"app/engine/lake"
 	"app/lakes"
 	"app/services"
 	"app/transforms"
@@ -74,6 +75,37 @@ func (*TidyLakes) Run(ctx context.Context, c *console.Console) error {
 	}
 
 	return lakes.Tidy(ctx)
+}
+
+// MoveLakes is for whoever chose another place for the files.
+type MoveLakes struct {
+	to string
+}
+
+func (*MoveLakes) Name() string { return "mad-dash:move-lakes" }
+func (*MoveLakes) Description() string {
+	return "Move the files of the lakes to the store that the engine was told of, or back to the disk"
+}
+
+func (m *MoveLakes) Flags(flags *flag.FlagSet) {
+	flags.StringVar(&m.to, "to", "", "`store` or disk")
+}
+
+func (m *MoveLakes) Run(ctx context.Context, c *console.Console) error {
+	if m.to != lake.ToStore && m.to != lake.ToDisk {
+		return fmt.Errorf("say where to: -to %s or -to %s", lake.ToStore, lake.ToDisk)
+	}
+	c.Line("The tables go as they are now. Their older versions are deleted.")
+	c.Line("Dashboards go on. A copy that begins in the middle waits, and goes to the new place.")
+
+	return lakes.Move(ctx, m.to, func(home string, moved *lake.Moved) {
+		if !moved.Moved {
+			c.Line(home + ": it was there already.")
+
+			return
+		}
+		c.Success(fmt.Sprintf("%s: %d tables, with %d rows.", home, moved.Tables, moved.Rows))
+	})
 }
 
 // ListErasures writes who was erased from the lakes, as codes.
