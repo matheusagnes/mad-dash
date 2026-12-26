@@ -226,7 +226,7 @@ function FileRow({ kind, settings, isSending, isBusy, onSend, onRemove }: RowPro
           onClick={() => picker.current?.click()}
         >
           <Upload aria-hidden className="h-4 w-4" />
-          {t(isSending ? 'files.sending' : 'files.send')}
+          {t(isSending ? 'files.sending' : settings[kind] === '' ? 'files.send' : 'files.swap')}
         </Button>
         {settings[kind] !== '' && (
           <Button

@@ -4198,7 +4198,7 @@
       "listFailed": "A lista de painéis não carregou.",
       "url": "Endereço",
       "wrongUrl": "Use um endereço completo que comece com https://",
-      "toNothing": "A lugar nenhum"
+      "toNothing": "Nada"
     },
     "present": {
       "start": "Tela cheia",
@@ -6015,7 +6015,8 @@
         "complex": "O desenho tem partes demais. Simplifique ou envie em PNG.",
         "size": "O arquivo está vazio ou é grande demais.",
         "many": "A organização já tem arquivos demais."
-      }
+      },
+      "swap": "Trocar"
     },
     "problem": "{{what}} sobre {{on}} não dá para ler no modo {{mode}}: contraste {{ratio}}, e precisa de {{needs}}.",
     "what": {

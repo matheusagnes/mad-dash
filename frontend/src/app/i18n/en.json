@@ -4198,7 +4198,7 @@
       "listFailed": "The list of dashboards did not load.",
       "url": "Address",
       "wrongUrl": "Use a full address that begins with https://",
-      "toNothing": "Nowhere"
+      "toNothing": "Nothing"
     },
     "present": {
       "start": "Full screen",
@@ -6015,7 +6015,8 @@
         "complex": "The drawing has too many parts. Make it simpler or send it as a PNG.",
         "size": "The file is empty or too large.",
         "many": "The organization has too many files."
-      }
+      },
+      "swap": "Change"
     },
     "problem": "{{what}} over {{on}} is hard to read in {{mode}} mode: its contrast is {{ratio}}, and it needs {{needs}}.",
     "what": {

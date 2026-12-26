@@ -4198,7 +4198,7 @@
       "listFailed": "La lista de tableros no cargó.",
       "url": "Dirección",
       "wrongUrl": "Use una dirección completa que empiece con https://",
-      "toNothing": "A ningún lugar"
+      "toNothing": "Nada"
     },
     "present": {
       "start": "Pantalla completa",
@@ -6015,7 +6015,8 @@
         "complex": "El dibujo tiene demasiadas partes. Simplifíquelo o envíelo en PNG.",
         "size": "El archivo está vacío o es demasiado grande.",
         "many": "La organización ya tiene demasiados archivos."
-      }
+      },
+      "swap": "Cambiar"
     },
     "problem": "{{what}} sobre {{on}} no se puede leer en modo {{mode}}: contraste {{ratio}}, y necesita {{needs}}.",
     "what": {
