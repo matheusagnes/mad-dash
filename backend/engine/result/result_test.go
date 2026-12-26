@@ -261,9 +261,12 @@ func TestMeaningOfNames(t *testing.T) {
 		five, half, year, many string // for 5, 0.5, 2024 and 12000
 	}{
 		{"id user_id x_uuid ulid guid area_code cpf cnpj cep x_zip postal_x phone2 x_phone", none, none, none, none},
-		{"year x_year ano x_mes weekday semestre x_hora periodo", none, none, none, none},
+		{"year x_year ano x_mes weekday semestre x_hora periodo ano_mes year_month ano_semana", none, none, none, none},
 		{"n orders plano x_cpf codes flat arrival", none, some, none, none},
 		{"total valor preço avg_ticket mrr2 salario x_fee tax orçamento", "currency", "currency", none, "currency"},
+		// Amounts of a year, and not the year.
+		{"receita_ano_anterior total_ano_passado sales_year_ago", "currency", "currency", none, "currency"},
+		{"ano_anterior year_to_date", some, some, none, some},
 		{"value qty weight media score lat coffee", some, some, none, some},
 	} {
 		for name := range strings.FieldsSeq(c.names) {

@@ -5,16 +5,23 @@
  * standalone entry must not pull the studio's namespace bundles just to say
  * "Carregando…".
  *
- * WHOSE LANGUAGE. The page that asks for the password and the dashboard after
- * it follow one rule:
+ * WHOSE LANGUAGE. A published link is an ARTIFACT with an author, not a
+ * conversation with a reader: the dashboard's own title, its widget names,
+ * its axis labels and every string a human typed into it are in the
+ * workspace's language, so relabelling the chrome around them in the
+ * visitor's browser language produces "Export PDF" over `Receita mensal`.
+ * The precedence is therefore
  *
- *   ?lang= on the URL   the language that whoever shares the link chose for it;
- *   the browser         when it is in a language that the page speaks;
- *   the organization    for everybody else, in place of an English that neither
- *                       the visitor nor the author asked for.
+ *   ?lang= on the URL   an explicit, deliberate override — whoever shared the
+ *                       link (or the visitor) asked for this language;
+ *   the workspace       the language the dashboard was authored and published
+ *                       in (`locale` on the bootstrap document), which is
+ *                       what the content around the chrome is already in;
+ *   the browser         only when the workspace never chose one.
  *
- * The organization is only known with the first answer of the server, so
- * `applyPublishedLocale` adopts its language then.
+ * The instance boots on `?lang=` / browser because the snapshot has not
+ * arrived yet; `applyPublishedLocale` adopts the workspace's choice as soon
+ * as it does — the same late-binding EmbedApp already does for host:init.
  */
 import { createInstance } from 'i18next';
 import { initReactI18next } from 'react-i18next';
@@ -285,9 +292,11 @@ export function requestedLocale(search = ''): string | null {
   return raw === '' ? null : raw;
 }
 
-const spoken = (tag: string) => /^(pt|es|en)\b/i.test(tag);
-
-/** The tag of the rule above, before it is collapsed onto a bundle. */
+/**
+ * The winning tag, before it is collapsed onto a bundle: `?lang=`, then the
+ * workspace's publishing language, then the browser. See the module docblock
+ * for why the workspace outranks the visitor.
+ */
 function preferredTag(
   search: string,
   navigatorLanguage: string,
@@ -296,8 +305,9 @@ function preferredTag(
   const requested = requestedLocale(search);
   if (requested !== null) return requested;
 
-  const visitor = navigatorLanguage.trim();
-  return spoken(visitor) ? visitor : (orgLocale ?? '').trim() || visitor;
+  const workspace = (orgLocale ?? '').trim();
+
+  return workspace !== '' ? workspace : navigatorLanguage.trim();
 }
 
 /**
@@ -349,17 +359,22 @@ addFilterTexts(publicI18n);
 addPdfTexts(publicI18n);
 
 /**
- * Adopt the language of the organization once the server said it, for a visitor
- * whose own the page does not speak. Moves the copy bundle AND the two side
- * channels the block renderers read their locale from, so numbers and the
- * "+N eventos" marker follow the words.
+ * Adopt the workspace's publishing language once the snapshot names one, or the
+ * answer that asks for the password: both pages speak the same.
+ *
+ * A no-op when the URL carried `?lang=` (an explicit override outranks
+ * everything) or when the workspace never chose a language. Moves the copy
+ * bundle AND the two side channels the block renderers read their locale
+ * from, so numbers and the "+N eventos" marker follow the words.
  */
 export function applyPublishedLocale(
   orgLocale: string | null | undefined,
   search = typeof window === 'undefined' ? '' : window.location.search,
-  navigatorLanguage = typeof navigator === 'undefined' ? '' : (navigator.language ?? ''),
 ): void {
-  void publicI18n.changeLanguage(detectLocale(search, navigatorLanguage, orgLocale));
-  setBlockLocale(formattingLocale(search, navigatorLanguage, orgLocale));
+  const tag = (orgLocale ?? '').trim();
+  if (tag === '' || requestedLocale(search) !== null) return;
+
+  void publicI18n.changeLanguage(detectLocale('', '', tag));
+  setBlockLocale(tag);
   setEventMarkerStrings({ more: publicI18n.t('marker.more') });
 }

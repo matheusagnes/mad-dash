@@ -10,7 +10,7 @@ var (
 	keyName = regexp.MustCompile(`(?i)(^|_)(id|uuid|ulid|guid|code|c[oó]digo|zip|number|n[uú]mero)$|^(cpf|cnpj|cep)$|^(postal|phone)|_phone$`)
 
 	calendarName = regexp.MustCompile(`(?i)(^|_)(year|ano|month|mes|day|dia|week|semana|quarter|trimestre|hour|hora|period|periodo)$` +
-		`|^(years|anos|anio|yr|months|meses|days|dias|weeks|semanas|quarters|semester|semestre|hours|horas|minute|minuto|second|segundo|weekday|dow|doy)$|(^|_)(year|ano|anio)_`)
+		`|^(years|anos|anio|yr|months|meses|days|dias|weeks|semanas|quarters|semester|semestre|hours|horas|minute|minuto|second|segundo|weekday|dow|doy)$|(^|_)(year|ano|anio)_(month|mes|quarter|trimestre|semester|semestre|week|semana)$`)
 
 	ratioName = regexp.MustCompile(`(?i)rate|ratio|percent|pct|taxa|margin|margem|share|convers[aã]o|conversion`)
 
