@@ -1,6 +1,7 @@
 package feature_test
 
 import (
+	"archive/zip"
 	"bytes"
 	"database/sql"
 	"encoding/base64"
@@ -9,7 +10,10 @@ import (
 	"fmt"
 	"image"
 	"image/png"
+	"io/fs"
+	"math"
 	"net/http"
+	"net/url"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -23,6 +27,8 @@ import (
 	"app/tenant"
 	"app/tests"
 )
+
+const letterheads = "/api/v1/letterheads"
 
 // deals has names that a page or a program would read as something else.
 const deals = `CREATE TABLE deals (region TEXT, day TEXT, client TEXT, amount INTEGER);
@@ -122,9 +128,14 @@ func TestTheTotalsOfAReportAreTheOnesOfTheDatabase(t *testing.T) {
 		if err := file.QueryRow("SELECT sum(amount), avg(amount), count(distinct client) FROM deals"+where, values...).Scan(&revenue, &ticket, &clients); err != nil {
 			t.Fatal(err)
 		}
+		// As on the screen: two decimals, or none in a whole number.
 		whole, cents, _ := strings.Cut(fmt.Sprintf("%.2f", ticket), ".")
+		average := grouped(whole)
+		if ticket != math.Trunc(ticket) {
+			average += "." + cents
+		}
 
-		return []string{grouped(fmt.Sprint(revenue)), strings.TrimRight(strings.TrimRight(grouped(whole)+"."+cents, "0"), "."), fmt.Sprint(clients)}
+		return []string{grouped(fmt.Sprint(revenue)), average, fmt.Sprint(clients)}
 	}
 	same := func(line, want []string) {
 		t.Helper()
@@ -292,7 +303,6 @@ func TestTheFirstPageOfAReportIsSeenWhileItIsWritten(t *testing.T) {
 
 func TestReportsShareALetterhead(t *testing.T) {
 	c, stored := dealer(t, map[string]string{"MD_TYPST_PATH": typst(t)})
-	const letterheads = "/api/v1/letterheads"
 	picture := func(width int) string {
 		var written bytes.Buffer
 		if err := png.Encode(&written, image.NewGray(image.Rect(0, 0, width, 20))); err != nil {
@@ -312,11 +322,11 @@ func TestReportsShareALetterhead(t *testing.T) {
 	address := letterheads + "/" + ulid
 	refused(t, editor.PostJSON(letterheads, sent), http.StatusUnprocessableEntity, "validation.failed")
 	for name, logo := range map[string]string{
-		"a drawing":  "data:image/svg+xml;base64,PHN2Zy8+",
+		"no drawing": "data:image/svg+xml;base64,PHN2Zy8+",
 		"an address": "https://example.com/logo.png",
 		"a page":     "data:image/png;base64," + base64.StdEncoding.EncodeToString([]byte(hostile)),
 		"half":       picture(40)[:80],
-		"too wide":   picture(2001),
+		"too wide":   picture(6001),
 	} {
 		if answer := editor.PatchJSON(address, map[string]any{"logo": logo}); answer.Status != http.StatusUnprocessableEntity {
 			t.Errorf("%s: got %d", name, answer.Status)
@@ -350,10 +360,24 @@ func TestReportsShareALetterhead(t *testing.T) {
 		t.Errorf("got %v", err)
 	}
 
-	editor.PatchJSON(address, map[string]any{"logo": nil, "header": nil}).AssertOK()
+	// A drawing is cleaned, and the logo of the organization is there when the letterhead has none.
+	drawn := base64.StdEncoding.EncodeToString([]byte(`<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20" onload="alert(1)"><script>alert(1)</script><rect width="40" height="20" fill="#0f766e"/></svg>`))
+	shown := editor.PatchJSON(address, map[string]any{"logo": "data:image/svg+xml;base64," + drawn, "header": nil}).AssertOK().Body
+	contains(t, shown, `"logo":"data:image/svg+xml;base64,`)
+	if strings.Contains(shown, drawn) {
+		t.Error("the drawing was kept with its script")
+	}
+	if pdf := c.file(map[string]any{"format": "pdf", "locale": "en"}); !strings.HasPrefix(pdf, "%PDF") {
+		t.Errorf("got %.20q", pdf)
+	}
+	contains(t, editor.PatchJSON(address, map[string]any{"logo": nil}).AssertOK().Body, `"logo":null`)
 	if strings.Contains(c.file(html), "<img") {
 		t.Error("the logo is still there")
 	}
+	owner := c.client.WithToken(c.ana.Token)
+	logo := ulidOf(t, owner.Upload(current+"/brand/files", url.Values{"kind": {"picture"}}, asFile("a.png", photo(t, 9))).AssertStatus(http.StatusCreated).Body)
+	owner.PutJSON(current+"/brand", map[string]any{"logo": logo}).AssertOK()
+	contains(t, c.file(html), `<img class="logo" alt="" src="data:image/png;base64,`)
 	editor.Delete(address).AssertNoContent()
 	contains(t, editor.Get("/api/v1/trash?type=letterhead").AssertOK().Body, `"key":"letterhead.reports"`)
 	contains(t, c.file(html), "Its own")
@@ -479,4 +503,63 @@ func TestClosedReportsHaveSoMuchRoom(t *testing.T) {
 	editor := c.client.WithToken(c.eva.Token)
 	refused(t, editor.PostJSON(files+"/"+made.ULID+"/close", map[string]any{"name": "March"}), http.StatusUnprocessableEntity, "report.closed_full")
 	editor.Get(files + "/" + made.ULID + "/file").AssertOK() // it is still there
+}
+
+// Whoever opens the file later does not know what was on the screen of who made it.
+func TestAFileOfSomeRowsSaysWhichOnes(t *testing.T) {
+	c, stored := dealer(t, nil)
+	c.card = c.make(paged(stored.ULID, map[string]any{}))
+	owner := c.client.WithToken(c.ana.Token)
+	board := arranged(t, c.client, c.ana, "Sales", c.card)
+	layout := showing(c.card)
+	layout["items"].([]any)[0].(map[string]any)["bindings"] = map[string]any{
+		"place": map[string]string{"target": "field", "field": "region", "op": "="}, "other": map[string]string{"target": "ignore"},
+	}
+	owner.PatchJSON(board, map[string]any{"layout": layout, "filters": []any{
+		map[string]any{"key": "place", "label": "Place", "type": "text"},
+		map[string]any{"key": "other", "label": "Of another card", "type": "text"},
+	}}).AssertOK()
+	asking := func(format string) map[string]any {
+		return map[string]any{
+			"format": format, "locale": "en", "dash": strings.TrimPrefix(board, dashboards+"/"), "mode": "draft",
+			"filters": map[string]string{"place": hostile, "other": "x"},
+			"reading": map[string]any{"where": []any{map[string]any{"column": "client", "op": "contains", "value": "Client 1"}}},
+		}
+	}
+
+	page := c.file(asking("html"))
+	contains(t, page, `<p class="note">Filters: Place: &lt;img src=x onerror=alert(1)&gt; · Client: contains Client 1</p>`)
+	lacks(t, page, "Of another card")
+	lacks(t, c.file(map[string]any{"format": "html", "locale": "en"}), "Filters:")
+	written := c.file(asking("xlsx"))
+	book, err := zip.NewReader(strings.NewReader(written), int64(len(written)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sheet, err := fs.ReadFile(book, "xl/worksheets/sheet1.xml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	contains(t, string(sheet), `<c r="A1" t="inlineStr"><is><t xml:space="preserve">Filters: Place: `)
+
+	// A CSV has only the table, and the list of what was closed says it.
+	if lines := c.lines(asking("csv")); lines[0][0] != "Client" {
+		t.Errorf("the file begins with %v", lines[0])
+	}
+	made := c.ask(c.ana, asking("csv"))
+	owner.PostJSON(files+"/"+made.ULID+"/close", map[string]any{"name": "Closing of March"}).AssertStatus(http.StatusCreated)
+	contains(t, owner.Get(widgets+"/"+c.card+"/closed-reports").AssertOK().Body, `"Client: contains Client 1"`)
+}
+
+func TestATotalThatNobodyCanWorkOutSaysWhy(t *testing.T) {
+	c, stored := dealer(t, nil)
+	body := paged(stored.ULID, map[string]any{})
+	body["spec"].(map[string]any)["query"].(map[string]any)["limit"] = 20
+	c.card = c.make(body)
+	const why = "The totals that are blank are not the sum of the rows"
+	if page := c.file(map[string]any{"format": "html", "locale": "en"}); strings.Count(page, why) != 1 {
+		t.Errorf("it is said %d times", strings.Count(page, why))
+	}
+	c.card = c.make(paged(stored.ULID, map[string]any{}))
+	lacks(t, c.file(map[string]any{"format": "html", "locale": "en"}), why)
 }

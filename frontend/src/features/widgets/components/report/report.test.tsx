@@ -153,9 +153,9 @@ it('shares a letterhead with other reports', async () => {
   await user.click(screen.getByRole('button', { name: 'Novo papel timbrado' }));
   const form = within(screen.getByRole('dialog'));
   await user.type(form.getByLabelText('Nome'), 'Vendas');
-  const drawing = new File(['<svg/>'], 'logo.svg', { type: 'image/svg+xml' });
+  const drawing = new File(['BM'], 'logo.bmp', { type: 'image/bmp' });
   await user.upload(form.getByLabelText('Logo'), drawing);
-  expect(form.getByRole('alert')).toHaveTextContent('Use uma imagem PNG ou JPEG');
+  expect(form.getByRole('alert')).toHaveTextContent('Use uma imagem PNG, JPEG ou SVG');
   await user.upload(
     form.getByLabelText('Logo'),
     new File(['x'], 'logo.png', { type: 'image/png' }),

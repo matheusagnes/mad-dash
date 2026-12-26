@@ -78,7 +78,13 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
 - `recovery/`: whether a restored copy of an installation can be read.
 - `deliveries/`: alerts and subscriptions: who is due, with whose access each one is drawn,
   and that nothing is sent twice. `notify/`: what a message says in each channel.
+- `webhooks/`: tells other systems what happens, with names and never a value: signed, tried
+  again, with a history. `audit.Record` is what calls it for most events.
+- `openapi/`: the description of the public API, which `go test ./tests/openapi -update` writes
+  from the handlers. A new route has its scope in `access/scopes.go`.
 - `mails/`, `resources/views/mails/`: the emails. `smtp/` delivers them.
+- `appearance/`: how what an organization shows looks: its brand, themes, logos and the pictures
+  of the cards. `engine/look` makes all the colors from a few, and `engine/media` cleans files.
 - `input/`, `api/`: what comes in and what goes out, in the shapes that the studio and the customers read.
 - `solutions/`: dashboards in a file, with everything they need, for another organization.
 - `database/seeders/`: the content to develop and test with, as solution packages.

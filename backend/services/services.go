@@ -41,6 +41,8 @@ type Services struct {
 	Providers []llm.Provider
 	// Metrics is nil when nobody wants them.
 	Metrics *metrics.Metrics
+	// KeyRequests are the ones of the keys of the API that nobody wrote yet.
+	KeyRequests *Tally
 	// Paper makes PDF files. It is nil where its program is not installed.
 	Paper *paper.Press
 	// Charts draws cards. It is nil where the compiled frontend is not beside the program.
@@ -75,9 +77,10 @@ func New(env *config.Env, app *laravel.App) Services {
 			strings.TrimRight(env.String("OPENROUTER_URL", "https://openrouter.ai/api/v1"), "/"),
 			strings.TrimRight(env.String("MINIMAX_URL", "https://api.minimax.io/v1"), "/"),
 		),
-		Metrics: counts,
-		Paper:   press,
-		Charts:  painter,
+		Metrics:     counts,
+		KeyRequests: &Tally{},
+		Paper:       press,
+		Charts:      painter,
 	}
 }
 

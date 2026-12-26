@@ -18,12 +18,15 @@ import (
 	"github.com/pdfcpu/pdfcpu/pkg/api"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
+
+	colors "app/engine/look"
 )
 
 // Table is a document with one table, of any length.
 type Table struct {
 	Title   string
 	Note    string // beside the title, as the date of the data
+	About   string // over the table, as the filters in effect
 	Lang    string
 	Page    string // "Page {page} of {pages}"
 	Columns []Column
@@ -37,7 +40,7 @@ type Look struct {
 	Size      int    // of the letters, in points; 0 for one that fits
 	Accent    string // as #1d4ed8, or nothing
 	Stripes   bool   // one row yes, one row no
-	Logo      []byte // a PNG or JPEG for the top of each page and of the cover
+	Logo      []byte // a PNG, a JPEG or an SVG for the top of each page and of the cover
 	// Header and Footer are in place of the title and of the number of the page.
 	Header, Footer *Band
 	Cover          *Cover // the first page, which does not have them
@@ -93,6 +96,7 @@ type column struct {
 type part struct {
 	Title     string   `json:"title"`
 	Note      string   `json:"note"`
+	About     string   `json:"about"`
 	Lang      string   `json:"lang"`
 	Page      string   `json:"page"`
 	Size      float64  `json:"size"`
@@ -230,7 +234,7 @@ func (d *desk) measure(ctx context.Context, table Table, lines iter.Seq2[Line, e
 		one.Rows, one.First, one.Offset, one.Measuring = slices.Concat(open, now), before-len(open), pages, true
 		covers := 0
 		if parts > 0 {
-			one.Cover = nil
+			one.Cover, one.About = nil, ""
 		} else if one.Cover != nil {
 			covers = 1
 		}
@@ -385,9 +389,9 @@ func shape(table Table, lines []Line) *part {
 		size = 6.5
 	}
 	one := &part{
-		Title: written(table.Title, 200), Note: written(table.Note, 200), Lang: table.Lang, Page: table.Page,
+		Title: written(table.Title, 200), Note: written(table.Note, 200), About: written(table.About, 1000), Lang: table.Lang, Page: table.Page,
 		Size: size, Landscape: count > 6, Columns: make([]column, count), Rows: []Line{},
-		Look: sheet{cmp.Or(look.Paper, "a4"), look.Accent, InkOver(look.Accent), look.Stripes, len(look.Logo) > 0, look.Header.written(), look.Footer.written()},
+		Look: sheet{cmp.Or(look.Paper, "a4"), look.Accent, colors.InkOver(look.Accent), look.Stripes, len(look.Logo) > 0, look.Header.written(), look.Footer.written()},
 	}
 	if look.Landscape != nil {
 		one.Landscape = *look.Landscape
@@ -427,19 +431,6 @@ func (b *Band) written() *Band {
 	}
 
 	return &Band{written(b.Left, 200), written(b.Center, 200), written(b.Right, 200)}
-}
-
-// InkOver is black or white, the one that is read better over a color.
-func InkOver(color string) string {
-	var red, green, blue int
-	if _, err := fmt.Sscanf(color, "#%02x%02x%02x", &red, &green, &blue); err != nil {
-		return "#000000"
-	}
-	if red*299+green*587+blue*114 < 150_000 {
-		return "#ffffff"
-	}
-
-	return "#000000"
 }
 
 // written is a text that fits, without the broken letters that a database may keep.

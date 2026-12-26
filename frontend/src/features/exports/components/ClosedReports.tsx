@@ -88,6 +88,11 @@ function Report({
             when: new Date(report.closedAt).toLocaleDateString(i18n.language),
           })}
         </p>
+        {report.filters.length > 0 && (
+          <p className="break-words text-xs text-muted-foreground">
+            {t('closed.filters', { filters: report.filters.join(' · ') })}
+          </p>
+        )}
         {report.truncated && <p className="text-xs text-muted-foreground">{t('truncated')}</p>}
       </div>
       <Button

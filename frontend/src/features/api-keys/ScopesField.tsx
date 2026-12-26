@@ -50,7 +50,9 @@ export function ScopesField({
                 }}
               >
                 <option value="none">{t('scopeLevels.none')}</option>
-                <option value="read">{t('scopeLevels.read')}</option>
+                <option value="read">
+                  {t(resource === 'sources' ? 'scopeReadsSQL' : 'scopeLevels.read')}
+                </option>
                 <option value="write">{t('scopeLevels.write')}</option>
               </select>
             </li>

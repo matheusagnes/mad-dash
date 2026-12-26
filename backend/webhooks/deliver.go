@@ -31,6 +31,9 @@ const (
 	patience = 10
 )
 
+// OldSecretLasts is for how long the secret that was changed signs beside the new one.
+const OldSecretLasts = 24 * time.Hour
+
 // Why the server turned off a webhook.
 const (
 	Gone    = "gone"
@@ -120,8 +123,14 @@ func post(ctx context.Context, webhook *models.Webhook, delivery *models.Webhook
 	if err != nil {
 		return 0, "The secret cannot be read any more. Make another one."
 	}
+	secrets := []string{secret}
+	if webhook.OldSecret != nil && webhook.OldSecretUntil.After(now) {
+		if old, err := crypt.DecryptString(ctx, *webhook.OldSecret); err == nil {
+			secrets = append(secrets, old)
+		}
+	}
 
-	return services.From(ctx).Sender.Post(ctx, address, []byte(delivery.Body), notify.Signed(delivery.Event, delivery.ULID, []byte(delivery.Body), secret, now))
+	return services.From(ctx).Sender.Post(ctx, address, []byte(delivery.Body), notify.Signed(delivery.Event, delivery.ULID, []byte(delivery.Body), now, secrets...))
 }
 
 // Again puts in the queue the deliveries of every organization whose next attempt has come.

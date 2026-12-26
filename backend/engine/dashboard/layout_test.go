@@ -239,3 +239,34 @@ func TestAppendFillsTheRowBeforeItMakesAnother(t *testing.T) {
 		t.Errorf("in a layout with tabs it went to %+v", tabs.Items[1])
 	}
 }
+
+func TestAPictureKeepsWhatItShowsWhenItLeadsNowhere(t *testing.T) {
+	parse := func(item string) (dashboard.Layout, error) {
+		return dashboard.ParseLayout(decode(t, `{"tabs":[],"items":[{"kind":"text","id":"p","variant":"image","x":0,"y":0,"w":4,"h":4,`+item+`}]}`))
+	}
+	for name, wrong := range map[string]string{
+		"no picture": `"text":"x"`, "an address": `"picture":"https://evil.example/a.png"`,
+		"two places":   `"picture":"` + first + `","dashboard":"` + first + `","url":"https://a.example"`,
+		"a script":     `"picture":"` + first + `","url":"javascript:alert(1)"`,
+		"no dashboard": `"picture":"` + first + `","dashboard":"nope"`,
+	} {
+		if _, err := parse(wrong); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+	layout, err := parse(`"picture":"` + first + `","text":"The shop","dashboard":"` + first + `"`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := layout.Links(); len(got) != 1 || len(layout.Pictures()) != 1 {
+		t.Fatalf("got %v and %v", got, layout.Pictures())
+	}
+	layout.CloseLinks(func(string) bool { return false })
+	if note := layout.Items[0].Note; note.Picture != first || note.Text != "The shop" || note.Dashboard != "" || note.Closed {
+		t.Errorf("got %+v", note)
+	}
+	layout.WithoutPictures()
+	if len(layout.Items) != 0 {
+		t.Errorf("got %+v", layout.Items)
+	}
+}

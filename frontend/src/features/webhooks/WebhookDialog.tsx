@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { when } from '@/features/account/when';
 import { authProblem } from '@/features/auth/password';
 import { useCopy } from '@/lib/clipboard';
 import { Button } from '@/shared/ui/button';
@@ -24,7 +25,7 @@ export function WebhookDialog({
   events: string[];
   onClose: () => void;
 }) {
-  const { t } = useTranslation('webhooks');
+  const { t, i18n } = useTranslation('webhooks');
   const save = useSaveWebhook(webhook?.ulid ?? null);
   const renew = useRenewSecret();
   const { copied, copy } = useCopy();
@@ -69,6 +70,11 @@ export function WebhookDialog({
                 {t(copied ? 'copied' : 'copy')}
               </Button>
             </div>
+            {renew.data?.oldSecretUntil && (
+              <p className="text-sm text-muted-foreground">
+                {t('secretBoth', { at: when(renew.data.oldSecretUntil, i18n.language) })}
+              </p>
+            )}
             <Button onClick={onClose}>{t('done')}</Button>
           </div>
         ) : (

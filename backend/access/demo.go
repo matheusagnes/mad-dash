@@ -29,7 +29,7 @@ const resetDemo = "v1.demo.reset"
 // Open to a visitor. A new route does not enter by itself.
 var demoRoutes = []string{
 	"v1.auth.me", "v1.auth.logout", resetDemo,
-	"v1.organizations.current", "v1.organizations.timezones",
+	"v1.organizations.current", "v1.organizations.timezones", "v1.organizations.themes.index",
 	"v1.onboarding.show", "v1.onboarding.start", "v1.onboarding.skip", "v1.onboarding.step",
 	"v1.widgets.index", "v1.widgets.store", "v1.widgets.show", "v1.widgets.update", "v1.widgets.destroy",
 	"v1.widgets.preview", "v1.widgets.render", "v1.widgets.summary",
@@ -38,7 +38,7 @@ var demoRoutes = []string{
 	"v1.datasets.versions.index", "v1.datasets.versions.show", "v1.datasets.versions.restore",
 	"v1.widgets.versions.index", "v1.widgets.versions.show", "v1.widgets.versions.restore",
 	"v1.datasets.materialization.show", "v1.datasets.rollups.index",
-	"v1.dashboards.index", "v1.dashboards.store", "v1.dashboards.show", "v1.dashboards.update", "v1.dashboards.publish",
+	"v1.dashboards.index", "v1.dashboards.store", "v1.dashboards.show", "v1.dashboards.pictures.show", "v1.dashboards.update", "v1.dashboards.publish",
 	"v1.dashboards.filters.options", "v1.dashboards.chosen-filters.update", "v1.dashboards.chosen-filters.destroy",
 	"v1.dashboards.versions.index", "v1.dashboards.versions.show", "v1.dashboards.versions.rollback",
 	"v1.datasources.index", "v1.datasources.show", "v1.datasources.schema", "v1.datasources.query",

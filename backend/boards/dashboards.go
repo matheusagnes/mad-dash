@@ -78,7 +78,7 @@ func Save(ctx context.Context, board, edited *models.Dashboard) error {
 	values := db.Values{
 		"name": edited.Name, "description": edited.Description, "collection_id": edited.CollectionID,
 		"layout_json": edited.Layout, "filters_json": edited.Filters, "timelines_json": edited.Timelines,
-		"refresh_interval_s": edited.RefreshIntervalS,
+		"refresh_interval_s": edited.RefreshIntervalS, "theme_id": edited.ThemeID,
 	}
 	// The rest is not in what is published.
 	described := func(d *models.Dashboard) string {

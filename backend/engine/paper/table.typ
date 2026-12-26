@@ -107,6 +107,7 @@
   all
 }
 
+#if part.about != "" { block(below: 1em, text(fill: luma(90), part.about)) }
 #for (at, rows) in sheets.enumerate() {
   if at > 0 { pagebreak() }
   table(

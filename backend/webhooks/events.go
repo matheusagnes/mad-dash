@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"go.laravel.com/date"
+	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/queue"
 
@@ -43,6 +44,27 @@ const (
 var Events = []string{
 	DashboardCreated, DashboardPublished, DashboardViewed, DashboardDeleted, LinkOpened, LinkClosed,
 	FileReady, FileFailed, FileDownloaded, SubscriptionSent, AlertTriggered, MemberAdded, MemberRemoved,
+}
+
+var resources = map[string]string{
+	DashboardCreated: models.DashboardsResource, DashboardPublished: models.DashboardsResource,
+	DashboardViewed: models.DashboardsResource, DashboardDeleted: models.DashboardsResource,
+	LinkOpened: models.SharingResource, LinkClosed: models.SharingResource,
+	FileReady: models.FilesResource, FileFailed: models.FilesResource, FileDownloaded: models.FilesResource,
+	SubscriptionSent: models.DeliveriesResource, AlertTriggered: models.DeliveriesResource,
+	MemberAdded: models.OrganizationResource, MemberRemoved: models.OrganizationResource,
+}
+
+// Missing is what a key has to have been given to hear about some events, and was not, or "".
+// Without it, a key for webhooks alone would read what happens in every other part.
+func Missing(user *models.User, events []string) string {
+	for _, event := range events {
+		if scope := resources[event] + models.ReadsScope; !user.MayUse(scope) {
+			return scope
+		}
+	}
+
+	return ""
 }
 
 // trail are the lines of the audit trail that are events too. The ones about a dashboard say
@@ -97,20 +119,32 @@ type actor struct {
 }
 
 // Emit tells the webhooks that wait for an event. What happened already happened, so a
-// problem here is only written in the log.
+// problem here is only written in the log. It is often inside the transaction of what
+// happened, which PostgreSQL would refuse to finish after an error of one of its queries: this
+// has a transaction inside of that one, which goes away alone. The queue hears of the
+// messages when the one outside ends.
 func Emit(ctx context.Context, event string, subject Subject, details map[string]any) {
-	found, err := tenant.Query[models.Webhook](ctx).WhereEq("enabled", true).Get(ctx)
-	found = slices.DeleteFunc(found, func(w models.Webhook) bool { return !slices.Contains(w.Events.V, event) })
-	if err == nil && len(found) > 0 {
-		var by *actor
-		if by, err = author(ctx); err == nil {
-			for i := range found {
-				if err = send(ctx, &found[i], event, by, subject, details); err != nil {
-					break
-				}
+	err := db.Transaction(ctx, func(ctx context.Context) error {
+		found, err := tenant.Query[models.Webhook](ctx).WhereEq("enabled", true).Get(ctx)
+		if err != nil {
+			return err
+		}
+		found = slices.DeleteFunc(found, func(w models.Webhook) bool { return !slices.Contains(w.Events.V, event) })
+		if len(found) == 0 {
+			return nil
+		}
+		by, err := author(ctx)
+		if err != nil {
+			return err
+		}
+		for i := range found {
+			if err := send(ctx, &found[i], event, by, subject, details); err != nil {
+				return err
 			}
 		}
-	}
+
+		return nil
+	})
 	if err != nil {
 		slog.ErrorContext(ctx, "A webhook was not told of an event.", "event", event, "error", err)
 	}

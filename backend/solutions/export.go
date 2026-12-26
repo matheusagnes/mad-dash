@@ -222,6 +222,8 @@ func (g *graph) document(root string) (*Document, error) {
 	}
 	for _, board := range oldest(g.boards, func(d *models.Dashboard) int64 { return d.ID }) {
 		draft := g.documents[board.ULID]
+		// A package is a text to read and compare, so the pictures stay.
+		draft.Layout.WithoutPictures()
 		layout, err := json.Marshal(draft.Layout)
 		if err != nil {
 			return nil, err

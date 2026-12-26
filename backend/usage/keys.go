@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 
 	"go.laravel.com/date"
@@ -22,32 +23,81 @@ const KeyDays = 30
 // CountKey adds a request of a key to its day, and what became of it. The scope is empty for
 // what no key with limits may ask.
 func CountKey(ctx context.Context, user *models.User, scope string, status int) {
-	if !services.From(ctx).Settings.Usage.Enabled {
+	in := services.From(ctx)
+	if !in.Settings.Usage.Enabled {
 		return
 	}
 	// The organization of a key is the only one it works in, also when it was refused before
 	// entering.
-	row := db.Values{
-		"organization_id": user.OnlyIn, "api_key_id": user.KeyID, "day": date.Now(ctx).UTC().Format(time.DateOnly),
-		"scope": scope, "requests": 1, "refused": 0, "failed": 0,
-	}
+	at := services.KeyDay{Organization: user.OnlyIn, Key: user.KeyID, Day: date.Now(ctx).UTC().Format(time.DateOnly), Scope: scope}
+	one := services.KeyCounts{Requests: 1}
 	switch {
 	case status >= http.StatusInternalServerError:
-		row["failed"] = 1
+		one.Failed = 1
 	case status >= http.StatusBadRequest:
-		row["refused"] = 1
+		one.Refused = 1
 	}
+	in.KeyRequests.Add(at, one)
+}
+
+// WriteKeys adds to the database what each key asked for since the last time. A server that
+// dies takes a few seconds of these numbers with it.
+func WriteKeys(ctx context.Context) error {
+	in := services.From(ctx)
+	taken := in.KeyRequests.Take()
+	if len(taken) == 0 {
+		return nil
+	}
+	keys := make([]int64, 0, len(taken))
+	for at := range taken {
+		keys = append(keys, at.Key)
+	}
+	// One that is gone since would take all the others with it.
+	left, err := tenant.Unscoped[models.APIKey]("the counts say the organization of each key").WhereIn("id", keys).Pluck[int64](ctx, "id")
+	if err == nil {
+		rows := make([]db.Values, 0, len(taken))
+		for at, counts := range taken {
+			if slices.Contains(left, at.Key) {
+				rows = append(rows, db.Values{
+					"organization_id": at.Organization, "api_key_id": at.Key, "day": at.Day, "scope": at.Scope,
+					"requests": counts.Requests, "refused": counts.Refused, "failed": counts.Failed,
+				})
+			}
+		}
+		err = addKeys(ctx, rows)
+	}
+	if err != nil {
+		for at, counts := range taken {
+			in.KeyRequests.Add(at, counts) // the next time
+		}
+	}
+
+	return err
+}
+
+func addKeys(ctx context.Context, rows []db.Values) error {
+	if len(rows) == 0 {
+		return nil
+	}
+	// Always in the same order: two servers that write the same lines do not wait for each other.
+	slices.SortFunc(rows, func(a, b db.Values) int {
+		return cmp.Or(cmp.Compare(a["api_key_id"].(int64), b["api_key_id"].(int64)),
+			cmp.Compare(a["day"].(string), b["day"].(string)), cmp.Compare(a["scope"].(string), b["scope"].(string)))
+	})
 	more := db.Values{}
 	for _, column := range []string{"requests", "refused", "failed"} {
 		more[column] = db.Raw("api_key_usage."+column+" + ?", db.Excluded(column))
 	}
-	_, err := db.Table("api_key_usage").UpsertSet(context.WithoutCancel(ctx), []db.Values{row}, []string{"api_key_id", "day", "scope"}, more)
-	if err != nil {
-		slog.WarnContext(ctx, "A request of a key was not counted.", "error", err)
-	}
+	_, err := db.Table("api_key_usage").UpsertSet(ctx, rows, []string{"api_key_id", "day", "scope"}, more)
+
+	return err
 }
 
+// ofKeys also has what this server did not write yet.
 func ofKeys(ctx context.Context, days int) *db.Query {
+	if err := WriteKeys(ctx); err != nil {
+		slog.WarnContext(ctx, "The last requests of the keys were not counted yet.", "error", err)
+	}
 	first := date.Now(ctx).UTC().AddDate(0, 0, 1-days).Format(time.DateOnly)
 
 	return db.Table("api_key_usage").WhereEq("organization_id", tenant.Organization(ctx).ID).Where("day", ">=", first)
@@ -99,8 +149,7 @@ func (c *KeyCounts) add(more KeyCounts) {
 // OfKey is what a key asked for in the last days.
 func OfKey(ctx context.Context, key int64, days int) (*KeyUsage, error) {
 	rows, err := ofKeys(ctx, days).WhereEq("api_key_id", key).Get[struct {
-		Day                       time.Time
-		Scope                     string
+		Day, Scope                string
 		Requests, Refused, Failed int
 	}](ctx)
 	if err != nil {
@@ -113,7 +162,7 @@ func OfKey(ctx context.Context, key int64, days int) (*KeyUsage, error) {
 	}
 	for _, row := range rows {
 		counts := KeyCounts{row.Requests, row.Refused, row.Failed}
-		if i := slices.IndexFunc(found.Days, func(d KeyDay) bool { return d.Day == row.Day.Format(time.DateOnly) }); i >= 0 {
+		if i := slices.IndexFunc(found.Days, func(d KeyDay) bool { return strings.HasPrefix(row.Day, d.Day) }); i >= 0 {
 			found.Days[i].add(counts)
 		}
 		i := slices.IndexFunc(found.Scopes, func(s KeyScope) bool { return s.Scope == row.Scope })

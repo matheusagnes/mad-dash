@@ -1,10 +1,12 @@
 package feature_test
 
 import (
+	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json/v2"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -15,10 +17,13 @@ import (
 	"testing"
 	"time"
 
+	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/webtest"
 
 	"app/access"
 	"app/models"
+	"app/tenant"
 	"app/tests"
 	"app/usage"
 	"app/webhooks"
@@ -130,6 +135,14 @@ func TestWhatEachKeyAskedFor(t *testing.T) {
 	refused(t, client.WithToken(bia.Token).Get(address), http.StatusNotFound, "resource.not_found")
 	refused(t, client.WithToken(eva.Token).Get(address), http.StatusForbidden, "auth.forbidden")
 	refused(t, client.WithToken(keyOf(t, client, ana, "Admin", models.Admin, nil).Key).Get(address), http.StatusForbidden, "auth.forbidden")
+
+	// They wait in memory, and are written when a server stops too.
+	server.Get(dashboards).AssertOK()
+	client.AssertDatabaseMissing("api_key_usage", db.Values{"requests": 4, "scope": "dashboards:read"})
+	if err := usage.WriteKeys(client.Context()); err != nil {
+		t.Fatal(err)
+	}
+	client.AssertDatabaseHas("api_key_usage", db.Values{"api_key_id": key.ID, "requests": 3, "scope": "dashboards:read"})
 
 	client.Travel(100 * 24 * time.Hour)
 	client.Command("mad-dash:prune-usage").AssertSuccessful()
@@ -255,9 +268,7 @@ func TestAnotherSystemIsToldOfWhatHappens(t *testing.T) {
 		if one.Subject.ULID != ulid || one.Subject.Name != "Sales" || !strings.HasSuffix(one.Subject.URL, "/dashboards/"+ulid) || one.By.Kind != "person" {
 			t.Errorf("got %s", one.body)
 		}
-		mac := hmac.New(sha256.New, []byte(hook.Secret))
-		mac.Write([]byte(one.body))
-		if one.header.Get("X-MadDash-Signature") != "sha256="+hex.EncodeToString(mac.Sum(nil)) ||
+		if one.header.Get("X-MadDash-Signature") != signed(one.body, hook.Secret) ||
 			one.header.Get("X-MadDash-Event") != one.Event || one.header.Get("X-MadDash-Delivery") != one.ID {
 			t.Errorf("the headers are %v", one.header)
 		}
@@ -410,10 +421,120 @@ func TestWhoMayHaveAWebhook(t *testing.T) {
 	}
 
 	// What a key told others to listen to ends with it.
-	key := limited(t, client, ana, models.Admin, "webhooks:write")
+	key := limited(t, client, ana, models.Admin, "webhooks:write", "dashboards:read")
 	body["url"] = "https://8.8.4.4/hook"
 	theirs := field(t, client.WithToken(key.Key).PostJSON(hooks, body).AssertStatus(http.StatusCreated), "data", "ulid")
 	client.WithToken(ana.Token).Delete(apiKeys + "/" + strconv.FormatInt(key.ID, 10)).AssertNoContent()
 	refused(t, client.WithToken(ana.Token).Get(hooks+"/"+theirs), http.StatusNotFound, "resource.not_found")
 	client.WithToken(ana.Token).Get(hooks + "/" + ulid).AssertOK()
+}
+
+func signed(body, secret string) string {
+	mac := hmac.New(sha256.New, []byte(secret))
+	mac.Write([]byte(body))
+
+	return "sha256=" + hex.EncodeToString(mac.Sum(nil))
+}
+
+// A webhook must not tell a key what it could not read by itself.
+func TestAWebhookOfAKeyHearsWhatTheKeyMayRead(t *testing.T) {
+	client := tests.New(t, nil)
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	system := listen(t)
+	hers := system.tell(t, client, ana.Token, "dashboard.created", "file.ready")
+	shared := system.tell(t, client, ana.Token, "file.ready")
+	for event, scope := range map[string]string{
+		"dashboard.viewed": "dashboards:read", "dashboard.link_opened": "sharing:read", "file.downloaded": "files:read",
+		"alert.triggered": "deliveries:read", "subscription.sent": "deliveries:read", "member.added": "organization:read",
+	} {
+		body := map[string]any{"name": "Spy", "url": system.url, "events": []string{event}}
+		only := client.WithToken(limited(t, client, ana, models.Admin, "webhooks:write").Key)
+		answer := only.PostJSON(hooks, body)
+		refused(t, answer, http.StatusForbidden, "auth.forbidden")
+		contains(t, answer.Body, `"scope":"`+scope+`"`)
+		client.WithToken(limited(t, client, ana, models.Admin, "webhooks:write", scope).Key).PostJSON(hooks, body).AssertStatus(http.StatusCreated)
+	}
+	for _, event := range webhooks.Events {
+		if webhooks.Missing(&models.User{Scopes: []string{"webhooks:write"}}, []string{event}) == ":read" {
+			t.Errorf("%s is of no part of the API", event)
+		}
+	}
+
+	files := client.WithToken(limited(t, client, ana, models.Admin, "webhooks:write", "files:read").Key)
+	list := files.Get(hooks).AssertOK().Body
+	if strings.Contains(list, hers.ULID) || !strings.Contains(list, shared.ULID) || strings.Contains(list, "dashboard.") {
+		t.Errorf("the key sees %s", list)
+	}
+	address := hooks + "/" + hers.ULID
+	for _, answer := range []*webtest.Response{
+		files.Get(address), files.Get(address + "/deliveries"), files.PatchJSON(address, map[string]any{"events": []string{"file.ready"}}),
+		files.PostJSON(address+"/test", nil), files.PostJSON(address+"/secret", nil), files.PostJSON(address+"/deliveries/x/resend", nil),
+		files.Delete(address), files.PatchJSON(hooks+"/"+shared.ULID, map[string]any{"events": []string{"file.ready", "member.added"}}),
+	} {
+		refused(t, answer, http.StatusForbidden, "auth.forbidden")
+	}
+	files.PatchJSON(hooks+"/"+shared.ULID, map[string]any{"name": "Files"}).AssertOK()
+}
+
+func TestAnEventNeverStopsWhatHappened(t *testing.T) {
+	client := tests.New(t, nil)
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	system := listen(t)
+	system.tell(t, client, ana.Token, "dashboard.created", "dashboard.published")
+	owner := client.WithToken(ana.Token)
+	ulid := field(t, owner.PostJSON(dashboards, map[string]any{"name": "Sales"}).AssertStatus(http.StatusCreated), "data", "ulid")
+
+	// Nothing is sent of what did not happen, nor before it did.
+	ctx := tenant.WithMembership(client.Context(), &models.Membership{Organization: &ana.Organization, UserID: ana.User.ID, Role: models.Owner})
+	before := len(system.all())
+	regret := errors.New("no")
+	for _, result := range []error{regret, nil} {
+		err := db.Transaction(ctx, func(ctx context.Context) error {
+			webhooks.Emit(ctx, webhooks.DashboardCreated, webhooks.Subject{Kind: "dashboard", ULID: ulid, Name: "Sales"}, nil)
+			if n := len(system.all()); n != before {
+				t.Errorf("%d arrived before the end", n-before)
+			}
+
+			return result
+		})
+		if !errors.Is(err, result) {
+			t.Fatal(err)
+		}
+	}
+	if n := len(system.all()) - before; n != 1 {
+		t.Errorf("%d arrived", n)
+	}
+
+	// PostgreSQL refuses everything in a transaction after an error.
+	if _, err := db.Unprepared(client.Context(), "DROP TABLE webhook_deliveries"); err != nil {
+		t.Fatal(err)
+	}
+	owner.PostJSON(dashboards+"/"+ulid+"/publish", nil).AssertOK()
+	contains(t, owner.Get(dashboards+"/"+ulid).AssertOK().Body, `"publishedVersion":1`)
+	if got := lines(t, client, ana, "action=published"); len(got) != 1 {
+		t.Errorf("the trail has %+v", got)
+	}
+}
+
+func TestTheSecretBeforeSignsForADay(t *testing.T) {
+	client := tests.New(t, nil)
+	client.Freeze()
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	owner := client.WithToken(ana.Token)
+	system := listen(t)
+	hook := system.tell(t, client, ana.Token, "dashboard.created")
+	answer := owner.PostJSON(hooks+"/"+hook.ULID+"/secret", nil).AssertOK()
+	secret := field(t, answer, "data", "secret")
+	if secret == hook.Secret || field(t, answer, "data", "oldSecretUntil") == "" {
+		t.Errorf("got %s", answer.Body)
+	}
+	owner.PostJSON(dashboards, map[string]any{"name": "Sales"}).AssertStatus(http.StatusCreated)
+	if one := system.last(t); one.header.Get("X-MadDash-Signature") != signed(one.body, secret)+", "+signed(one.body, hook.Secret) {
+		t.Errorf("the signature is %s", one.header.Get("X-MadDash-Signature"))
+	}
+	client.Travel(24 * time.Hour)
+	owner.PostJSON(dashboards, map[string]any{"name": "Sales"}).AssertStatus(http.StatusCreated)
+	if one := system.last(t); one.header.Get("X-MadDash-Signature") != signed(one.body, secret) {
+		t.Errorf("the signature is %s", one.header.Get("X-MadDash-Signature"))
+	}
 }

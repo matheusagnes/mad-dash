@@ -6,8 +6,10 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"net/http"
+	"slices"
 
 	"go.laravel.com/crypt"
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
@@ -30,15 +32,20 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	shown := make([]models.WebhookSummary, len(found))
+	user := r.User[models.User]()
+	hidden := func(events []string) bool { return webhooks.Missing(user, events) != "" }
+	shown := []models.WebhookSummary{}
 	for i := range found {
-		shown[i] = found[i].Summary()
+		if !hidden(found[i].Events.V) {
+			shown = append(shown, found[i].Summary())
+		}
 	}
+	events := slices.DeleteFunc(slices.Clone(webhooks.Events), func(event string) bool { return hidden([]string{event}) })
 
 	return api.OK(struct {
 		Webhooks []models.WebhookSummary `json:"webhooks"`
 		Events   []string                `json:"events"` // the ones to choose from
-	}{shown, webhooks.Events})
+	}{shown, events})
 }
 
 func Show(r *web.Request) *web.Response {
@@ -66,6 +73,9 @@ func Store(r *web.Request) *web.Response {
 		input.F("enabled", "sometimes|boolean"),
 	)
 	if err != nil {
+		return web.Fail(err)
+	}
+	if err := mustHear(r, data.Strings("events")); err != nil {
 		return web.Fail(err)
 	}
 	webhook := &models.Webhook{
@@ -128,6 +138,9 @@ func Update(r *web.Request) *web.Response {
 		}
 	}
 	if data.Has("events") {
+		if err := mustHear(r, data.Strings("events")); err != nil {
+			return web.Fail(err)
+		}
 		webhook.Events = db.NewJSON(data.Strings("events"))
 	}
 	if data.Has("enabled") {
@@ -141,7 +154,7 @@ func Update(r *web.Request) *web.Response {
 	return api.OK(webhook.Summary())
 }
 
-// Renew makes another secret. The one before stops signing at once.
+// Renew makes another secret. The one before signs too for a day.
 func Renew(r *web.Request) *web.Response {
 	webhook, err := find(r)
 	if err != nil {
@@ -151,6 +164,7 @@ func Renew(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	webhook.OldSecret, webhook.OldSecretUntil = new(webhook.Secret), new(date.Now(r).Add(webhooks.OldSecretLasts))
 	webhook.Secret = sealed
 	if err := change(r, webhook, audit.Details{"secret": "renewed"}); err != nil {
 		return web.Fail(err)
@@ -240,8 +254,21 @@ func deliveries(r *web.Request, webhook *models.Webhook) *model.Builder[models.W
 
 func find(r *web.Request) (*models.Webhook, error) {
 	found, err := tenant.Query[models.Webhook](r).WhereEq("ulid", r.PathValue("ulid")).With("creator").First(r)
+	if err != nil {
+		return nil, err
+	}
 
-	return &found, err
+	return &found, mustHear(r, found.Events.V)
+}
+
+// mustHear refuses a key that could not read by itself what some events tell.
+func mustHear(r *web.Request, events []string) error {
+	if scope := webhooks.Missing(r.User[models.User](), events); scope != "" {
+		return api.Fail(http.StatusForbidden, api.AuthForbidden, "This API key was not given for those events.",
+			map[string]string{"reason": "scope", "scope": scope})
+	}
+
+	return nil
 }
 
 func read(r *web.Request, fields ...input.Field) (input.Data, error) {

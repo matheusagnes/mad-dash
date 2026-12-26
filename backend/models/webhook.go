@@ -23,6 +23,9 @@ type Webhook struct {
 	URL            string `db:"url"`
 	Host           string // all that is shown of the address
 	Secret         string
+	// OldSecret also signs until OldSecretUntil, for a system to change it without losing a message.
+	OldSecret      *string
+	OldSecretUntil *time.Time
 	Events         db.JSON[[]string]
 	Enabled        bool
 	// GivenUp counts the deliveries that were given up, one after the other.
@@ -92,15 +95,17 @@ type WebhookSummary struct {
 	StoppedFor      *string `json:"stoppedFor"`
 	LastDeliveredAt *string `json:"lastDeliveredAt"`
 	LastError       *string `json:"lastError"`
-	CreatedAt       *string `json:"createdAt"`
-	CreatedBy       *string `json:"createdBy"`
+	// OldSecretUntil is until when the secret before this one signs too.
+	OldSecretUntil *string `json:"oldSecretUntil"`
+	CreatedAt      *string `json:"createdAt"`
+	CreatedBy      *string `json:"createdBy"`
 }
 
 // Summary needs the creator loaded.
 func (w *Webhook) Summary() WebhookSummary {
 	summary := WebhookSummary{
 		ULID: w.ULID, Name: w.Name, Host: w.Host, Events: w.Events.V, Enabled: w.Enabled, StoppedFor: w.StoppedFor,
-		LastDeliveredAt: api.Time(w.LastDeliveredAt), LastError: w.LastError, CreatedAt: api.Time(&w.CreatedAt),
+		LastDeliveredAt: api.Time(w.LastDeliveredAt), LastError: w.LastError, OldSecretUntil: api.Time(w.OldSecretUntil), CreatedAt: api.Time(&w.CreatedAt),
 	}
 	if w.Creator != nil {
 		summary.CreatedBy = &w.Creator.Name

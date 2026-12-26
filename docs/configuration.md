@@ -286,13 +286,14 @@ windows below are the only thing standing between a busy install and unbounded g
 | Env | Default | Meaning |
 |---|---|---|
 | `MD_USAGE_ENABLED` | `true` | master switch for the usage instrumentation (Settings › Usage, cache health, "vistos recentemente"). Off, no rows are written at all and the summary endpoint reports zeros |
-| `MD_USAGE_RETENTION_DAYS` | `90` | `usage_events` older than this are deleted by `mad-dash:prune-usage` |
+| `MD_USAGE_RETENTION_DAYS` | `90` | `usage_events`, and the days of the [API keys](api-keys.md#what-each-key-asks-for), older than this are deleted by `mad-dash:prune-usage` |
 | `MD_USAGE_VIEW_DEDUPE_S` | `60` | how long a dashboard view suppresses further views of the same dashboard by the same viewer, so auto-refresh and tab switches do not inflate the count. The visits of [public links](public-links.md#visits) follow it too; `0` disables the dedupe |
 | `MD_USAGE_SAMPLE_RENDERS` | `1.0` | fraction of widget **renders** recorded, `0.0`–`1.0`. One page view is a dozen renders, so this is the knob that matters at scale; views are never sampled |
 | `MD_QUERY_RUN_RETENTION_DAYS` | `90` | `query_runs` (the per-execution audit log behind the query history and the performance panel) older than this are deleted by `mad-dash:prune-query-runs` |
 | `MD_QUERY_RUN_MAX_STATS_DAYS` | `90` | longest window Settings › Performance may aggregate over |
 | `MD_MCP_LOG_RETENTION_DAYS` | `90` | what each agent token called (`mcp_access_logs`) longer ago than this is deleted by `mad-dash:prune-agent-calls` |
 | `MD_AUDIT_RETENTION_DAYS` | `365` | lines of the [audit trail](audit.md) older than this are deleted by `mad-dash:prune-audit` |
+| `MD_WEBHOOK_RETENTION_DAYS` | `30` | messages of [webhooks](webhooks.md) older than this are deleted by `mad-dash:prune-webhooks`, with what each one was answered |
 | `MD_SIGN_IN_RETENTION_DAYS` | `90` | sign-ins and refused attempts (`sign_ins`) older than this are deleted by `mad-dash:prune-sign-ins`, with the sessions and password links that ended |
 | `MD_TRASH_RETENTION_DAYS` | `30` | how long a deleted object stays restorable in the trash before `mad-dash:prune-trash` destroys it. The studio reads this value from the API, so the countdown in the trash always matches the server |
 
@@ -308,6 +309,15 @@ reads.
 In organizations that use row security, people who are not administrators do not see the SQL
 or the errors of past runs, unless the connection was reviewed as unrestricted after them.
 See [data access rules](studio-row-security.md).
+
+### Brand
+
+How an organization looks to others: [brand-and-themes.md](brand-and-themes.md).
+
+| Env | Default | Meaning |
+|---|---|---|
+| `MD_BRAND_ORGANIZATION` | *(empty)* | the slug of the organization whose brand is in the page to sign in and in the emails about accounts. Empty, it is the only one of the installation, or none when there are more |
+| `MD_PICTURE_MAX_KB` | `2048` | largest logo, picture or font that is accepted (KB) |
 
 ### Notifications & delivery channels
 

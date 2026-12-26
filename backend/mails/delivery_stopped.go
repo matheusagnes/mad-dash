@@ -7,8 +7,11 @@ import (
 )
 
 // DeliveryStopped tells whoever saved an alert or a subscription that it is not sent any more.
-type DeliveryStopped struct{ Subject, Name, URL string }
+type DeliveryStopped struct {
+	Subject, Name, URL string
+	Brand              Brand
+}
 
 func (m DeliveryStopped) Build(context.Context) mail.Message {
-	return mail.Message{Subject: m.Subject, View: "mails.delivery-stopped", Data: m}
+	return m.Brand.on(mail.Message{Subject: m.Subject, View: "mails.delivery-stopped", Data: m})
 }

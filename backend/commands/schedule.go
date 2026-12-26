@@ -35,4 +35,5 @@ func Schedule(ctx context.Context, s *schedule.Schedule) {
 	s.Command((&PruneWebhooks{}).Name()).DailyAt("03:15").OnOneRunner()
 	s.Command((&PruneAudit{}).Name()).DailyAt("03:30").OnOneRunner()
 	s.Command((&PruneTrash{}).Name()).DailyAt("03:20").OnOneRunner()
+	s.Command((&PrunePictures{}).Name()).DailyAt("03:40").OnOneRunner()
 }

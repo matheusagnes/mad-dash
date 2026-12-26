@@ -11,6 +11,8 @@ export interface Webhook {
   stoppedFor: 'gone' | 'failing' | null;
   lastDeliveredAt: string | null;
   lastError: string | null;
+  /** Until when the secret before this one signs too. */
+  oldSecretUntil: string | null;
   createdAt: string;
   createdBy: string | null;
 }
@@ -58,9 +60,11 @@ export function useSaveWebhook(ulid: string | null) {
 }
 
 export function useRenewSecret() {
+  const client = useQueryClient();
   return useMutation({
     mutationFn: (ulid: string) => api.post<Webhook & { secret: string }>(`${path}/${ulid}/secret`),
     gcTime: 0,
+    onSuccess: () => client.invalidateQueries({ queryKey: webhooksKey }),
   });
 }
 

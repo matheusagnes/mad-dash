@@ -11,6 +11,7 @@ import (
 	"app/access"
 	"app/deliveries"
 	"app/handlers/agents"
+	"app/handlers/appearance"
 	"app/handlers/outside"
 	"app/handlers/provisioning"
 	"app/models"
@@ -41,11 +42,14 @@ func visitors(route *routing.Router) {
 		visitor.Get("/dashboards/{dashboard}/filters/{key}/options", outside.Options).Name("filters.options")
 		visitor.Get("/widgets/{ulid}/render", outside.Render).Name("widgets.render")
 		visitor.Get("/widgets/{ulid}/summary", outside.Summary).Name("widgets.summary")
+		visitor.Get("/dashboards/{dashboard}/pictures/{picture}", outside.Picture).Name("pictures.show")
 		visitor.Post("/downloads", outside.Download).Name("downloads.store")
 		visitor.Middleware(access.ThrottleFiles{}).Post("/exports", outside.StoreFile).Name("exports.store")
 		visitor.Get("/exports/{ulid}", outside.ShowFile).Name("exports.show")
 		visitor.Get("/exports/{ulid}/file", outside.File).Name("exports.file")
 	})
+	// The page to sign in shows these, so they need no channel.
+	channel.Middleware(access.ThrottleBrand{}).Get(models.BrandFiles+"{ulid}", appearance.ShowBrandFile).Name("public.brand")
 	channel.Prefix("/api/public/v1").Name("public.").Middleware(access.Channel{Name: models.PublicChannel}, access.ThrottleUnlocks{}).
 		Post("/dashboards/{token}/unlock", outside.Unlock).Name("unlock")
 	channel.Prefix("/api/public/v1").Name("public.").Middleware(access.Channel{Name: models.PublicChannel}, access.PublicLink{}, access.ThrottleVisitors{}).
@@ -58,6 +62,7 @@ func visitors(route *routing.Router) {
 			route.Middleware(access.ThrottleFiles{}).Post("/dashboards/{token}/exports", outside.StoreFile).Name("exports.store")
 			route.Get("/dashboards/{token}/exports/{ulid}", outside.ShowFile).Name("exports.show")
 			route.Get("/dashboards/{token}/exports/{ulid}/file", outside.File).Name("exports.file")
+			route.Get("/dashboards/{token}/pictures/{picture}", outside.Picture).Name("pictures.show")
 			route.Post("/dashboards/{token}/visits", outside.Visited).Name("visits.store")
 			route.Post("/dashboards/{token}/downloads", outside.Download).Name("downloads.store")
 		})

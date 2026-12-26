@@ -166,6 +166,8 @@ func accountTables(ctx context.Context) error {
 			table.Text("url")
 			table.String("host")
 			table.Text("secret")
+			table.Text("old_secret").Nullable()
+			table.Timestamp("old_secret_until").Nullable()
 			table.JSON("events")
 			table.Boolean("enabled")
 			table.BigInteger("given_up").Default(0)

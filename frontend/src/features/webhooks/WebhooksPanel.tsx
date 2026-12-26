@@ -30,6 +30,7 @@ export function WebhooksPanel() {
   const [editing, setEditing] = useState<Webhook | 'new' | null>(null);
   const [reading, setReading] = useState<Webhook | null>(null);
   const [deleting, setDeleting] = useState<Webhook | null>(null);
+  const [opened] = useState(() => Date.now());
   const hooks = query.data?.webhooks ?? [];
 
   const outcome = (hook: Webhook) => {
@@ -95,6 +96,9 @@ export function WebhooksPanel() {
                       ? t('never')
                       : t('last', { at: when(hook.lastDeliveredAt, i18n.language) }),
                     hook.lastError !== null && t('lastError', { error: hook.lastError }),
+                    hook.oldSecretUntil !== null &&
+                      Date.parse(hook.oldSecretUntil) > opened &&
+                      t('oldSecret', { at: when(hook.oldSecretUntil, i18n.language) }),
                   ]
                     .filter(Boolean)
                     .join(' · ')}

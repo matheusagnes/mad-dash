@@ -21,6 +21,7 @@ import { cn } from '@/lib/cn';
 import { Callout } from '@/shared/blocks/Callout';
 import type { Fill } from '@/shared/filters/filters';
 import { LinkCard } from '@/shared/layout/LinkCard';
+import { PictureCard } from '@/shared/layout/PictureCard';
 import { Markdown } from '@/shared/notes/Markdown';
 import { Button } from '@/shared/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
@@ -38,6 +39,8 @@ interface Props {
   onRemove?: (id: string) => void;
   onArrange?: () => void;
   onLinkEdit?: (item: TextItem) => void;
+  /** Brings the picture of a card. It has to stay the same function. */
+  loadPicture?: (picture: string) => Promise<Blob>;
   /** Writes the values of the filters in place of their {{marks}}. */
   fill?: Fill;
   /** The filters that a text may show. */
@@ -51,6 +54,7 @@ export function TextCell({
   onRemove,
   onArrange,
   onLinkEdit,
+  loadPicture,
   fill = (text) => text,
   filterDefs = [],
 }: Props) {
@@ -66,7 +70,7 @@ export function TextCell({
   const isEditing = editing && editMode;
 
   const open = () => {
-    if (item.variant === 'link') {
+    if (item.variant === 'link' || item.variant === 'image') {
       onLinkEdit?.(item);
       return;
     }
@@ -139,6 +143,18 @@ export function TextCell({
     <div className="h-full" inert={editMode || onArrange !== undefined}>
       <LinkCard
         item={{ ...item, title: fill(item.title ?? ''), text: fill(item.text) }}
+        inside={item.dashboard ? { href, open: () => void navigate(href) } : undefined}
+      />
+    </div>
+  );
+
+  const picture = item.picture && loadPicture && (
+    <div className="h-full" inert={editMode || onArrange !== undefined}>
+      <PictureCard
+        picture={item.picture}
+        text={fill(item.text)}
+        load={loadPicture}
+        url={item.url}
         inside={item.dashboard ? { href, open: () => void navigate(href) } : undefined}
       />
     </div>
@@ -302,10 +318,16 @@ export function TextCell({
           bare ? 'px-1 pb-1' : 'px-3 pb-2',
           !editMode && !bare && 'pt-3',
           !editMode && bare && 'pt-1',
-          !editMode && item.variant === 'link' && 'p-0',
+          !editMode && (item.variant === 'link' || item.variant === 'image') && 'p-0',
         )}
       >
-        {item.variant === 'callout' ? callout : item.variant === 'link' ? link : prose}
+        {item.variant === 'callout'
+          ? callout
+          : item.variant === 'link'
+            ? link
+            : item.variant === 'image'
+              ? picture
+              : prose}
       </div>
     </div>
   );
