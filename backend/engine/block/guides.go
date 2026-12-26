@@ -109,7 +109,7 @@ func (b *builder) guides(all []series, stacked bool) Guides {
 			}
 		}
 	}
-	if axes := guides.Axes; axes != nil && axes.Log {
+	if axes := guides.Axes; axes != nil && axes.Scale == widget.Logarithm {
 		var numbers []float64
 		for _, s := range all {
 			for i, n := range s.numbers {
@@ -128,12 +128,12 @@ func (b *builder) guides(all []series, stacked bool) Guides {
 // leaving those numbers out would hide them.
 func (b *builder) measured(numbers []float64) *widget.Axes {
 	axes := b.style.Axes
-	if axes == nil || !axes.Log || !slices.ContainsFunc(numbers, func(n float64) bool { return n <= 0 }) {
+	if axes == nil || axes.Scale != widget.Logarithm || !slices.ContainsFunc(numbers, func(n float64) bool { return n <= 0 }) {
 		return axes
 	}
 	b.notice(LogScale, "")
 	linear := *axes
-	linear.Log = false
+	linear.Scale = ""
 
 	return &linear
 }

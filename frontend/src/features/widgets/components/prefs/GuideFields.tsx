@@ -167,7 +167,7 @@ export function GuideFields({ preview }: { preview: Block | null }) {
           onChange={(on) =>
             patchStyle({
               percent: on || undefined,
-              ...(on && axes.log ? { axes: { ...axes, log: undefined } } : {}),
+              ...(on && axes.scale ? { axes: { ...axes, scale: undefined } } : {}),
             })
           }
         />
@@ -256,11 +256,15 @@ export function GuideFields({ preview }: { preview: Block | null }) {
             onChange={(on) => setAxes({ zero: on ? undefined : false })}
           />
           {!isStacked && (
-            <SwitchField
-              label={t('axes.log')}
-              hint={t('axes.logHint')}
-              value={axes.log === true}
-              onChange={(on) => setAxes({ log: on || undefined })}
+            <ChoiceField
+              label={t('axes.scale')}
+              hint={t(`axes.scaleHints.${axes.scale ?? 'even'}`)}
+              value={axes.scale ?? 'even'}
+              onChange={(scale) => setAxes({ scale: scale === 'even' ? undefined : scale })}
+              options={(['even', 'power', 'log'] as const).map((value) => ({
+                value,
+                label: t(`axes.scales.${value}`),
+              }))}
             />
           )}
         </Section>

@@ -647,9 +647,9 @@ export function PreferencesPanel({
                 onCheckedChange={(checked) =>
                   store.patchStyle({
                     stacked: checked,
-                    // The heights of a stack do not add up on a logarithm.
-                    ...(checked && style.axes?.log
-                      ? { axes: { ...style.axes, log: undefined } }
+                    // The heights of a stack only add up on an even scale.
+                    ...(checked && style.axes?.scale
+                      ? { axes: { ...style.axes, scale: undefined } }
                       : {}),
                   })
                 }

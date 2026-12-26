@@ -121,14 +121,16 @@ describe('preferences that the server draws with', () => {
   });
 
   it('takes the logarithm away from a stack', async () => {
-    useBuilderStore.getState().patchStyle({ axes: { log: true, x: 'Mês' } });
+    useBuilderStore.getState().patchStyle({ axes: { scale: 'log', x: 'Mês' } });
     const user = open('bars');
     await user.click(screen.getByText('Mais opções de visualização'));
-    expect(screen.getByLabelText('Escala logarítmica')).toBeChecked();
+    expect(screen.getByLabelText('Escala dos números')).toHaveValue('log');
+    await user.selectOptions(screen.getByLabelText('Escala dos números'), 'De potência');
+    expect(style().axes).toEqual({ scale: 'power', x: 'Mês' });
     await user.click(screen.getByLabelText('Empilhado até 100%'));
     expect(style().percent).toBe(true);
-    expect(style().axes?.log).toBeUndefined();
-    expect(screen.queryByLabelText('Escala logarítmica')).not.toBeInTheDocument();
+    expect(style().axes?.scale).toBeUndefined();
+    expect(screen.queryByLabelText('Escala dos números')).not.toBeInTheDocument();
   });
 
   it('orders the steps of a waterfall by the labels on the screen', async () => {

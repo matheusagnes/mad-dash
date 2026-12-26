@@ -3758,8 +3758,17 @@
       "ticks": "Number of marks",
       "zero": "Start at zero",
       "zeroHint": "Without the zero, small differences look large.",
-      "log": "Logarithmic scale",
-      "logHint": "For numbers of very different sizes. Takes no zeros or negatives."
+      "scale": "Scale of the numbers",
+      "scales": {
+        "even": "Even",
+        "power": "Power",
+        "log": "Logarithmic"
+      },
+      "scaleHints": {
+        "even": "Each step of the axis is worth the same.",
+        "power": "Gives more room to small numbers. Takes zeros and negatives.",
+        "log": "For numbers of very different sizes. Takes no zeros or negatives."
+      }
     },
     "order": {
       "title": "Order of the items",

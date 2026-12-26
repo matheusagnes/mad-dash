@@ -3758,8 +3758,17 @@
       "ticks": "Número de marcas",
       "zero": "Empezar en cero",
       "zeroHint": "Sin el cero, las diferencias pequeñas parecen grandes.",
-      "log": "Escala logarítmica",
-      "logHint": "Para números de tamaños muy distintos. No acepta cero ni negativos."
+      "scale": "Escala de los números",
+      "scales": {
+        "even": "Común",
+        "power": "De potencia",
+        "log": "Logarítmica"
+      },
+      "scaleHints": {
+        "even": "Cada paso del eje vale lo mismo.",
+        "power": "Da más espacio a los números pequeños. Acepta cero y negativos.",
+        "log": "Para números de tamaños muy distintos. No acepta cero ni negativos."
+      }
     },
     "order": {
       "title": "Orden de los elementos",

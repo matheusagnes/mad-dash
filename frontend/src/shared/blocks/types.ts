@@ -105,7 +105,8 @@ export interface Axes {
   max?: number;
   /** false → the axis may begin near the least number. */
   zero?: boolean;
-  log?: boolean;
+  /** A logarithm, or the square root, which also takes zero and negatives. */
+  scale?: 'log' | 'power';
   ticks?: number;
 }
 

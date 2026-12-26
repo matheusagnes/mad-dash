@@ -165,7 +165,7 @@ function axes(x: unknown): Axes | undefined {
     min: num(x.min),
     max: num(x.max),
     zero: x.zero === false ? false : undefined,
-    log: x.log === true ? true : undefined,
+    scale: x.scale === 'log' || x.scale === 'power' ? x.scale : undefined,
     ticks: num(x.ticks),
   };
 }

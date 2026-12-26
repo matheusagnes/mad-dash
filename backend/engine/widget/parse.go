@@ -122,8 +122,8 @@ func (n node) style() Style {
 	for _, goal := range n.at("goals").items("must be a list of {value, label}, {col, label} or {set, label}.") {
 		style.Goals = append(style.Goals, goal.goalLine())
 	}
-	if style.Axes != nil && style.Axes.Log && (style.Stacked || style.Percent) {
-		n.at("axes").at("log").refuse("does not go with a stack: its heights would not add up.")
+	if style.Axes != nil && style.Axes.Scale != "" && (style.Stacked || style.Percent) {
+		n.at("axes").at("scale").refuse("does not go with a stack: its heights would not add up.")
 	}
 
 	for _, color := range n.at("colors").items("must be a list of colors.") {
@@ -300,13 +300,13 @@ func (n node) axes() *Axes {
 	}
 	axes := Axes{
 		X: n.at("x").words(), Y: n.at("y").words(), Min: n.at("min").number(), Max: n.at("max").number(),
-		Log: n.at("log").flag(), Ticks: n.at("ticks").whole(2, maxTicks, "must be a whole number between 2 and 20."),
+		Scale: choice(n.at("scale"), "", Logarithm, Power), Ticks: n.at("ticks").whole(2, maxTicks, "must be a whole number between 2 and 20."),
 	}
 	if zero := n.at("zero"); zero.given() {
 		axes.Zero = new(zero.flag())
 	}
 	n.ascend(axes.Min, axes.Max)
-	if axes.Log && axes.Min != nil && *axes.Min <= 0 {
+	if axes.Scale == Logarithm && axes.Min != nil && *axes.Min <= 0 {
 		n.at("min").refuse("must be more than zero on a logarithmic axis.")
 	}
 	if axes == (Axes{}) {
