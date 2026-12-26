@@ -127,4 +127,3 @@ func proxies(env *config.Env) []string {
 
 	return trusted
 }
-
