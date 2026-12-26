@@ -56,6 +56,22 @@ func network(t *testing.T, a *agency, name string, answer http.HandlerFunc) mode
 	return connection
 }
 
+// daysOf answers with the same numbers for each of the days that were asked for.
+func daysOf(w http.ResponseWriter, r *http.Request, numbers string, days ...string) {
+	var period struct {
+		Since string `json:"since"`
+		Until string `json:"until"`
+	}
+	_ = json.Unmarshal([]byte(r.FormValue("time_range")), &period)
+	var rows []string
+	for _, day := range days {
+		if day >= period.Since && day <= period.Until {
+			rows = append(rows, fmt.Sprintf(`{"date_start": %q, %s}`, day, numbers))
+		}
+	}
+	fmt.Fprintf(w, `{"data": [%s]}`, strings.Join(rows, ","))
+}
+
 func TestAdsOfTwoCurrenciesAndADayThatIsNotOver(t *testing.T) {
 	a := open(t, nil)
 	windows := ""
@@ -66,18 +82,7 @@ func TestAdsOfTwoCurrenciesAndADayThatIsNotOver(t *testing.T) {
 				{"account_id": "11", "name": "Shop", "currency": "USD", "timezone_name": "America/New_York"}]}`)
 		case strings.HasSuffix(r.URL.Path, "/insights") && r.FormValue("level") == "account":
 			windows = r.FormValue("action_attribution_windows")
-			var period struct {
-				Since string `json:"since"`
-				Until string `json:"until"`
-			}
-			_ = json.Unmarshal([]byte(r.FormValue("time_range")), &period)
-			var rows []string
-			for _, day := range []string{"2026-01-09", "2026-01-10"} {
-				if day >= period.Since && day <= period.Until {
-					rows = append(rows, fmt.Sprintf(`{"date_start": %q, "spend": "10.50", "actions": [{"action_type": "lead", "value": "3", "1d_click": "1"}]}`, day))
-				}
-			}
-			fmt.Fprintf(w, `{"data": [%s]}`, strings.Join(rows, ","))
+			daysOf(w, r, `"spend": "10.50", "actions": [{"action_type": "lead", "value": "3", "1d_click": "1"}]`, "2026-01-09", "2026-01-10")
 		default:
 			fmt.Fprint(w, `{"data": []}`)
 		}
@@ -123,7 +128,7 @@ func TestPeopleOfTwoDaysAreNotAddedUp(t *testing.T) {
 		case r.URL.Path == "/me/adaccounts":
 			fmt.Fprint(w, `{"data": [{"account_id": "10", "name": "Loja", "currency": "BRL", "timezone_name": "America/Sao_Paulo"}]}`)
 		case strings.HasSuffix(r.URL.Path, "/insights") && r.FormValue("level") == "account":
-			fmt.Fprint(w, `{"data": [{"date_start": "2026-01-09", "spend": "10.50", "reach": "100", "frequency": "1.2"}]}`)
+			daysOf(w, r, `"spend": "10.50", "reach": "100", "frequency": "1.2"`, "2026-01-09")
 		default:
 			fmt.Fprint(w, `{"data": []}`)
 		}
