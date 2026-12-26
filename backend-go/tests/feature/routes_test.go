@@ -1,0 +1,103 @@
+package feature_test
+
+import (
+	"net/http"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+
+	"app/models"
+	"app/tests"
+)
+
+// open are the routes of the API without a session, each one for a reason.
+var open = []string{
+	// Whoever watches the installation. The metrics have a token or a network of their own.
+	"GET /api/v1/health", "GET /api/v1/ready", "GET /api/v1/metrics", "GET /api/v1/metrics/processes",
+	"POST /api/v1/auth/login", "POST /api/v1/auth/register", "GET /api/v1/auth/sso-config",
+	"GET /api/v1/auth/oidc/redirect", "GET /api/v1/auth/oidc/callback",
+	"GET /api/v1/auth/saml/{connection}/login", "GET /api/v1/auth/saml/{connection}/metadata", "POST /api/v1/auth/saml/{connection}/acs",
+	// Whoever has the address was invited.
+	"GET /api/v1/invitations/{token}", "POST /api/v1/invitations/{token}/accept",
+	// Refused unless the installation is a demonstration.
+	"GET /api/v1/demo/config", "POST /api/v1/demo/sessions",
+}
+
+func eachRoute(t *testing.T, prefix string, check func(name, method, address string)) {
+	t.Helper()
+	count := 0
+	for _, route := range tests.Routes(t) {
+		if !strings.HasPrefix(route.URI, prefix) {
+			continue
+		}
+		address := regexp.MustCompile(`\{[^}]+\}`).ReplaceAllString(route.URI, "01hzzzzzzzzzzzzzzzzzzzzzzz")
+		for _, method := range route.Methods {
+			if method != http.MethodHead && method != http.MethodOptions {
+				count++
+				check(method+" "+route.URI, method, address)
+			}
+		}
+	}
+	t.Logf("%d routes", count)
+}
+
+func TestEveryRouteAsksWhoIsCalling(t *testing.T) {
+	client := tests.New(t, nil)
+	var anybody []string
+	eachRoute(t, "/api/v1/", func(name, method, address string) {
+		request, _ := http.NewRequest(method, address, nil)
+		answer := client.Do(request)
+		switch {
+		case slices.Contains(open, name):
+			anybody = append(anybody, name)
+		case answer.Status != http.StatusUnauthorized || !strings.Contains(answer.Body, `"auth.unauthenticated"`):
+			t.Errorf("%s answers %d to nobody: %.200s", name, answer.Status, answer.Body)
+		}
+	})
+	for _, name := range open {
+		if !slices.Contains(anybody, name) {
+			t.Errorf("%s does not exist", name)
+		}
+	}
+	eachRoute(t, "/scim/v2/", func(name, method, address string) {
+		request, _ := http.NewRequest(method, address, nil)
+		if answer := client.Do(request); answer.Status != http.StatusUnauthorized || !strings.Contains(answer.Body, "scim:api:messages:2.0:Error") {
+			t.Errorf("%s answers %d to nobody: %.200s", name, answer.Status, answer.Body)
+		}
+	})
+	for _, prefix := range []string{"/api/embed/v1/", "/api/public/v1/"} {
+		eachRoute(t, prefix, func(name, method, address string) {
+			request, _ := http.NewRequest(method, address, nil)
+			if answer := client.Do(request); answer.Status != http.StatusUnauthorized && answer.Status != http.StatusNotFound {
+				t.Errorf("%s answers %d to nobody: %.200s", name, answer.Status, answer.Body)
+			}
+		})
+	}
+}
+
+// theirs are the routes that write, or ask a database again, and that whoever only reads
+// may call too. What each one does is about that person, or refused after looking at it.
+var theirs = []string{
+	"POST /api/v1/auth/logout", "POST /api/v1/organizations/switch", "POST /api/v1/demo/reset",
+	"PUT /api/v1/me/llm-keys/{provider}", "DELETE /api/v1/me/llm-keys/{provider}",
+	"POST /api/v1/onboarding/start", "POST /api/v1/onboarding/intent", "POST /api/v1/onboarding/steps/{step}",
+	"POST /api/v1/onboarding/skip", "POST /api/v1/onboarding/reset",
+	"PUT /api/v1/governance/favorites/{type}/{ulid}", "DELETE /api/v1/governance/favorites/{type}/{ulid}",
+	"POST /api/v1/trash/{type}/{ulid}/restore", "POST /api/v1/browse/datasources/{ulid}/sync",
+}
+
+func TestAReaderOnlyWritesWhatIsTheirs(t *testing.T) {
+	client := tests.New(t, nil)
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	leo := client.WithToken(tests.Join(t, client, "leo@example.com", models.Viewer, &ana.Organization).Token)
+	eachRoute(t, "/api/v1/", func(name, method, address string) {
+		if method == http.MethodGet || slices.Contains(open, name) || slices.Contains(theirs, name) {
+			return
+		}
+		request, _ := http.NewRequest(method, address, nil)
+		if answer := leo.Do(request); answer.Status != http.StatusForbidden || !strings.Contains(answer.Body, `"auth.forbidden"`) {
+			t.Errorf("%s answers %d to a reader: %.200s", name, answer.Status, answer.Body)
+		}
+	})
+}
