@@ -247,7 +247,7 @@ func (m *market) people() []*tests.Person { return []*tests.Person{&m.ana, &m.ev
 var loud = strings.Fields(`
 	/api/v1/browse/tables /api/v1/browse/tables/preview /api/v1/browse/tables/profile /api/v1/browse/business-kits/fields
 	/api/v1/dashboards/{ulid} /api/v1/dashboards/{ulid}/versions/{version} /api/v1/datasets /api/v1/datasets/{ulid}
-	/api/v1/datasets/{ulid}/versions /api/v1/datasets/{ulid}/versions/{version} /api/v1/datasets/{ulid}/usage
+	/api/v1/datasets/{ulid}/versions /api/v1/datasets/{ulid}/versions/{version} /api/v1/lineage/datasets/{ulid}/usage
 	/api/v1/widgets/{ulid}/versions/{version} /api/v1/datasets/{ulid}/field-values /api/v1/datasets/{ulid}/rollups /api/v1/datasources/{ulid}/schema
 	/api/v1/lineage/graph /api/v1/metadata/datasources/{ulid}/tables /api/v1/metadata/datasources/{ulid}/columns
 	/api/v1/query-runs/{queryRun} /api/v1/semantic-code/archive /api/v1/solution-packages/export /api/v1/widgets/{ulid}
