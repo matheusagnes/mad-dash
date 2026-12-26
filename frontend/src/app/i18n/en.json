@@ -1252,7 +1252,7 @@
       "sendNow": "Send now",
       "sendNowNamed": "Send the subscription {{schedule}} now",
       "charts": "Show the charts in the message",
-      "chartsHint": "In emails and chats. What is not a chart goes as a table. For Slack, each picture stays for a day at a secret address of this server.",
+      "chartsHint": "In emails and chats. What is not a chart goes as a table. For a webhook of Slack, each picture stays for a day at a secret address of this server.",
       "onlyWithRows": "Do not send when it is empty",
       "onlyWithRowsHint": "When no card has rows nothing is sent, and the reason is written here.",
       "subject": "Subject of the email",
@@ -1533,6 +1533,7 @@
       "slack": "Slack",
       "telegram": "Telegram",
       "discord": "Discord",
+      "slack_app": "Slack (app)",
       "webhook": "Webhook"
     },
     "typeHint": {
@@ -1540,6 +1541,7 @@
       "slack": "A Slack incoming-webhook URL. The message carries the headline numbers and a link.",
       "telegram": "A bot of yours writes in the chat. The message takes the numbers, the charts and the files.",
       "discord": "A webhook of a Discord channel. The message takes the numbers, the charts and the files.",
+      "slack_app": "An app of yours on Slack. Besides the numbers, it sends the charts and the files directly, with no picture at a public address.",
       "webhook": "An endpoint of your own. Receives JSON signed with HMAC-SHA256 in the X-MadDash-Signature header."
     },
     "chat": {
@@ -1561,6 +1563,18 @@
           "label": "URL of the webhook",
           "hint": "On Discord, open Edit Channel › Integrations › Webhooks, create one and copy its URL.",
           "wrong": "The URL of a Discord webhook begins with https://discord.com/api/webhooks/."
+        }
+      },
+      "slack_app": {
+        "token": {
+          "label": "Token of the bot",
+          "hint": "At api.slack.com/apps, create an app with the scopes chat:write and files:write, install it in your Slack and copy the Bot User OAuth Token.",
+          "wrong": "The token of the bot begins with xoxb-."
+        },
+        "chat": {
+          "label": "Channel",
+          "hint": "The #name of the channel or its ID, such as C0123456789. Invite the app to the channel first, with /invite.",
+          "wrong": "A channel is a #name or an ID, such as C0123456789."
         }
       }
     },
@@ -1586,7 +1600,7 @@
       "label": "Channels",
       "none": "No channels configured. Create one under Settings › Delivery channels.",
       "loadFailed": "Could not load the channels.",
-      "delivery": "Email, Telegram and Discord get the charts and the attachments. Slack and webhooks get the headline numbers and a link.",
+      "delivery": "Email, Telegram, Discord and the Slack app get the charts and the attachments. Webhooks, the ones of Slack too, get the headline numbers and a link.",
       "count_one": "{{count}} channel",
       "count_other": "{{count}} channels",
       "disabled": "Disabled"
@@ -1596,7 +1610,7 @@
       "pdf": "PDF — the whole dashboard, as on the screen",
       "csv": "CSV — one file per analysis",
       "xlsx": "XLSX — one workbook with a sheet per analysis",
-      "hint": "Made on the server and sent by email, Telegram and Discord. Anything over the size limit is replaced by a link to the dashboard.",
+      "hint": "Made on the server and sent by email and to chats, except to a webhook of Slack. Anything over the size limit is replaced by a link to the dashboard.",
       "denied": "You may not download results, so the message goes without files."
     },
     "mail": {

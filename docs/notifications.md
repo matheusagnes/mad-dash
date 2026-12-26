@@ -69,6 +69,7 @@ their part of [deliveries](access-groups.md#parts-of-the-administration).
 |---|---|---|
 | `email` | a recipient list (max `MD_MAIL_MAX_RECIPIENTS`) | the same HTML email a plain subscription sends, plus attachments |
 | `slack` | an incoming-webhook URL (`https://hooks.slack.com/services/…`) | a Block Kit message |
+| `slack_app` | the token of the bot of an app (`xoxb-…`) and a channel | the same message, the charts and the attachments |
 | `telegram` | the token of a bot and the chat where it writes | a formatted message, the charts and the attachments |
 | `discord` | the URL of a webhook of the channel (`https://discord.com/api/webhooks/…`) | the same |
 | `webhook` | a target URL + a signing secret | a signed JSON POST |
@@ -99,6 +100,22 @@ tomorrow.
 Secrets never reach the logs. Stored errors and log lines pass through a redactor that
 strips URL paths and opaque tokens, so a log file (the file people paste into issues)
 keeps `https://hooks.slack.com/[redacted]`.
+
+### Slack: webhook or app
+
+An incoming webhook is one URL to paste, and takes no files: a chart is a picture that Slack brings
+[from this server](#charts-in-the-message). An app uploads the charts and the attachments itself, so
+the installation may be inside of a company and nothing is at a public address.
+
+1. At `api.slack.com/apps`, create an app, and under **OAuth & Permissions** give the bot the scopes
+   `chat:write` and `files:write`.
+2. Install it in the workspace and copy the **Bot User OAuth Token**.
+3. In the channel, write `/invite @app`. Then create the channel here with the token and the `#name`
+   or the ID.
+
+The charts go right after the text, and the attachments in its thread. What Slack answers when it
+refuses is shown by its name, such as `not_in_channel`. The server has to reach `slack.com` and
+`files.slack.com`.
 
 ### Telegram
 
@@ -406,7 +423,7 @@ the render limit `MD_RENDER_ROWS`) rather than the twenty rows an email body car
 so Excel sums and filters them directly. CSV is UTF-8 with a BOM and CRLF endings, so
 Excel stops mangling accents.
 
-**Attachments travel by email, Telegram and Discord.** Slack and webhook deliveries get the data inline —
+**Attachments travel by email, Telegram, Discord and the Slack app.** Webhooks, the ones of Slack too, get the data inline —
 posting a spreadsheet into a chat message is not a thing incoming webhooks do, and a
 webhook receiver would rather have JSON.
 

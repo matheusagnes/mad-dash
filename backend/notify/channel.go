@@ -33,13 +33,14 @@ const (
 	Webhook  ChannelType = "webhook"
 	Telegram ChannelType = "telegram"
 	Discord  ChannelType = "discord"
+	SlackApp ChannelType = "slack_app"
 )
 
 // ChannelTypes are all that an organization may choose.
-var ChannelTypes = []ChannelType{Email, Slack, Webhook, Telegram, Discord}
+var ChannelTypes = []ChannelType{Email, Slack, Webhook, Telegram, Discord, SlackApp}
 
 // TakesFiles tells whether the files of a message go there.
-func (t ChannelType) TakesFiles() bool { return t == Email || t == Telegram || t == Discord }
+func (t ChannelType) TakesFiles() bool { return t != Slack && t != Webhook }
 
 // Config has what only its type uses. It is a secret: whoever has the address of a Slack
 // channel can write there. It is kept encrypted, and printing it only gives the host.
@@ -106,6 +107,10 @@ func Configure(ctx context.Context, guard *network.Guard, settings Settings, kin
 		return config, "", err
 	case Discord:
 		config, err = discordConfig(changes, stored)
+
+		return config, "", err
+	case SlackApp:
+		config, err = slackAppConfig(changes, stored)
 
 		return config, "", err
 	}

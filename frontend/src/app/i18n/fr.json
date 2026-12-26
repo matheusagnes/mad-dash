@@ -1252,7 +1252,7 @@
       "sendNow": "Envoyer maintenant",
       "sendNowNamed": "Envoyer maintenant l’envoi programmé {{schedule}}",
       "charts": "Afficher les graphiques dans le message",
-      "chartsHint": "Dans les e-mails et les discussions. Ce qui n’est pas un graphique est envoyé en tableau. Pour Slack, chaque image reste 1 jour à une adresse secrète de ce serveur.",
+      "chartsHint": "Dans les e-mails et les discussions. Ce qui n’est pas un graphique est envoyé en tableau. Pour un webhook de Slack, chaque image reste 1 jour à une adresse secrète de ce serveur.",
       "onlyWithRows": "Ne pas envoyer s’il est vide",
       "onlyWithRowsHint": "Quand aucune carte n’a de ligne, rien n’est envoyé et la raison est notée ici.",
       "subject": "Objet de l’e-mail",
@@ -1533,6 +1533,7 @@
       "slack": "Slack",
       "telegram": "Telegram",
       "discord": "Discord",
+      "slack_app": "Slack (application)",
       "webhook": "Webhook"
     },
     "typeHint": {
@@ -1540,6 +1541,7 @@
       "slack": "Une URL de webhook entrant Slack. Le message contient les chiffres principaux et un lien.",
       "telegram": "Un bot à vous écrit dans la discussion. Le message contient les nombres, les graphiques et les fichiers.",
       "discord": "Un webhook d’un salon Discord. Le message contient les nombres, les graphiques et les fichiers.",
+      "slack_app": "Une application à vous sur Slack. En plus des nombres, elle envoie directement les graphiques et les fichiers, sans image à une adresse publique.",
       "webhook": "Votre propre point de terminaison. Reçoit du JSON signé en HMAC-SHA256 dans l’en-tête X-MadDash-Signature."
     },
     "chat": {
@@ -1561,6 +1563,18 @@
           "label": "URL du webhook",
           "hint": "Sur Discord, ouvrez Modifier le salon › Intégrations › Webhooks, créez-en un et copiez son URL.",
           "wrong": "L’URL d’un webhook Discord commence par https://discord.com/api/webhooks/."
+        }
+      },
+      "slack_app": {
+        "token": {
+          "label": "Jeton du bot",
+          "hint": "Sur api.slack.com/apps, créez une application avec les scopes chat:write et files:write, installez-la dans votre Slack et copiez le Bot User OAuth Token.",
+          "wrong": "Le jeton du bot commence par xoxb-."
+        },
+        "chat": {
+          "label": "Canal",
+          "hint": "Le #nom du canal ou son ID, comme C0123456789. Invitez d’abord l’application dans le canal avec /invite.",
+          "wrong": "Un canal est un #nom ou un ID, comme C0123456789."
         }
       }
     },
@@ -1586,7 +1600,7 @@
       "label": "Canaux",
       "none": "Aucun canal configuré. Créez-en un dans Paramètres › Canaux d’envoi.",
       "loadFailed": "Impossible de charger les canaux.",
-      "delivery": "L’e-mail, Telegram et Discord reçoivent les graphiques et les pièces jointes. Slack et les webhooks reçoivent les nombres principaux et un lien.",
+      "delivery": "L’e-mail, Telegram, Discord et l’application Slack reçoivent les graphiques et les pièces jointes. Les webhooks, ceux de Slack aussi, reçoivent les nombres principaux et un lien.",
       "count_one": "{{count}} canal",
       "count_other": "{{count}} canaux",
       "disabled": "Désactivé"
@@ -1596,7 +1610,7 @@
       "pdf": "PDF — le tableau de bord entier, comme à l’écran",
       "csv": "CSV — un fichier par analyse",
       "xlsx": "XLSX — un classeur avec une feuille par analyse",
-      "hint": "Créés sur le serveur et envoyés par e-mail, Telegram et Discord. Au-delà de la taille limite, le message arrive avec le lien du tableau de bord à la place du fichier.",
+      "hint": "Créés sur le serveur et envoyés par e-mail et dans les discussions, sauf à un webhook de Slack. Au-delà de la taille limite, le message arrive avec le lien du tableau de bord à la place du fichier.",
       "denied": "Vous n’avez pas le droit de télécharger les résultats : le message part sans fichiers."
     },
     "mail": {

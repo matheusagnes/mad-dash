@@ -1252,7 +1252,7 @@
       "sendNow": "Enviar ahora",
       "sendNowNamed": "Enviar ahora la suscripción {{schedule}}",
       "charts": "Mostrar los gráficos en el mensaje",
-      "chartsHint": "En el correo y en los chats. Lo que no es gráfico va como tabla. Para Slack, cada imagen queda 1 día en una dirección secreta de este servidor.",
+      "chartsHint": "En el correo y en los chats. Lo que no es gráfico va como tabla. En el webhook de Slack, cada imagen queda 1 día en una dirección secreta de este servidor.",
       "onlyWithRows": "No enviar cuando esté vacío",
       "onlyWithRowsHint": "Si ninguna tarjeta tiene filas, no se envía nada y el motivo queda registrado aquí.",
       "subject": "Asunto del correo",
@@ -1533,6 +1533,7 @@
       "slack": "Slack",
       "telegram": "Telegram",
       "discord": "Discord",
+      "slack_app": "Slack (aplicación)",
       "webhook": "Webhook"
     },
     "typeHint": {
@@ -1540,6 +1541,7 @@
       "slack": "Una URL de incoming webhook de Slack. El mensaje lleva los números principales y un enlace.",
       "telegram": "Un bot tuyo escribe en el chat. El mensaje lleva los números, los gráficos y los archivos.",
       "discord": "Un webhook de un canal de Discord. El mensaje lleva los números, los gráficos y los archivos.",
+      "slack_app": "Una aplicación tuya en Slack. Además de los números, envía los gráficos y los archivos directamente, sin dejar imágenes en una dirección pública.",
       "webhook": "Un endpoint propio. Recibe un JSON firmado con HMAC-SHA256 en la cabecera X-MadDash-Signature."
     },
     "chat": {
@@ -1561,6 +1563,18 @@
           "label": "URL del webhook",
           "hint": "En Discord, abre Editar canal › Integraciones › Webhooks, crea uno y copia la URL.",
           "wrong": "La URL de un webhook de Discord empieza con https://discord.com/api/webhooks/."
+        }
+      },
+      "slack_app": {
+        "token": {
+          "label": "Token del bot",
+          "hint": "En api.slack.com/apps, crea una aplicación con los permisos chat:write y files:write, instálala en tu Slack y copia el Bot User OAuth Token.",
+          "wrong": "El token del bot empieza con xoxb-."
+        },
+        "chat": {
+          "label": "Canal",
+          "hint": "El #nombre del canal o su ID, como C0123456789. Antes, invita la aplicación al canal con /invite.",
+          "wrong": "El canal es un #nombre o un ID, como C0123456789."
         }
       }
     },
@@ -1586,7 +1600,7 @@
       "label": "Canales",
       "none": "No hay canales configurados. Crea uno en Configuración › Canales de entrega.",
       "loadFailed": "No se pudieron cargar los canales.",
-      "delivery": "El correo, Telegram y Discord reciben los gráficos y los adjuntos. Slack y los webhooks reciben los números principales y un enlace.",
+      "delivery": "El correo, Telegram, Discord y la aplicación de Slack reciben los gráficos y los adjuntos. Los webhooks, también los de Slack, reciben los números principales y un enlace.",
       "count_one": "{{count}} canal",
       "count_other": "{{count}} canales",
       "disabled": "Desactivado"
@@ -1596,7 +1610,7 @@
       "pdf": "PDF — el dashboard entero, como en la pantalla",
       "csv": "CSV — un archivo por análisis",
       "xlsx": "XLSX — un libro con una hoja por análisis",
-      "hint": "Se generan en el servidor y se envían por correo, Telegram y Discord. Si superan el límite de tamaño, el mensaje llega con el enlace del dashboard en lugar del archivo.",
+      "hint": "Se generan en el servidor y se envían por correo y a los chats, menos a un webhook de Slack. Si superan el límite de tamaño, el mensaje llega con el enlace del dashboard en lugar del archivo.",
       "denied": "No puedes descargar resultados, así que el mensaje va sin archivos."
     },
     "mail": {

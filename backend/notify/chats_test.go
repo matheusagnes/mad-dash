@@ -6,6 +6,8 @@ import (
 	"mime"
 	"net/http"
 	"net/http/httptest"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -283,6 +285,108 @@ func TestTheAddressOfADiscordChannel(t *testing.T) {
 	for _, wrong := range []string{"", "http" + discordWebhook[5:], "https://discord.com.evil.example" + discordWebhook[19:], discordWebhook + "/../x", discordWebhook + "?a=b", "https://x@discord.com" + discordWebhook[19:]} {
 		if err := configure(wrong, notify.Config{}); err == nil {
 			t.Errorf("%q is taken", wrong)
+		}
+	}
+}
+
+const slackBot = "xoxb-this-is-a-token-of-this-test-0000"
+
+func slackApp() notify.Channel {
+	return notify.Channel{ULID: "01s", Name: "Ops", Type: notify.SlackApp, Enabled: true, Config: notify.Config{Token: slackBot, Chat: "#sales"}}
+}
+
+// slackAnswers answers as Slack does to a message with files.
+func slackAnswers(one asked, count int) (int, string) {
+	switch one.path {
+	case "/api/chat.postMessage":
+		return 200, `{"ok":true,"channel":"C0123456789","ts":"1700000000.0001"}`
+	case "/api/files.getUploadURLExternal":
+		return 200, `{"ok":true,"upload_url":"https://files.slack.com/upload/v1/` + strconv.Itoa(count) + `","file_id":"F` + strconv.Itoa(count) + `"}`
+	}
+
+	return 200, `{"ok":true}`
+}
+
+func TestTheAppOfSlackUploadsThePictures(t *testing.T) {
+	sender, server := pretend(t, slackAnswers)
+	m := withFiles(t)
+	m.Tables[0].Chart.URL = "https://bi.example.com/api/public/v1/pictures/x"
+	if result := sender.Send(tests.New(t, nil).Context(), slackApp(), m); !result.OK || result.Error != nil {
+		t.Fatalf("got %+v", result)
+	}
+	var paths []string
+	for _, one := range server.requests {
+		paths = append(paths, one.path)
+		isUpload := strings.HasPrefix(one.path, "/upload/")
+		if got := one.header.Get("Authorization"); isUpload != (got == "") || !isUpload && got != "Bearer "+slackBot {
+			t.Errorf("%s was asked with %q", one.path, got)
+		}
+		if strings.Contains(one.body, "/pictures/") {
+			t.Errorf("%s has the address of a picture: %s", one.path, one.body)
+		}
+	}
+	const address, done = "/api/files.getUploadURLExternal", "/api/files.completeUploadExternal"
+	want := []string{"/api/chat.postMessage", address, "/upload/v1/2", done, address, "/upload/v1/5", address, "/upload/v1/7", done}
+	if !slices.Equal(paths, want) {
+		t.Fatalf("asked for %v", paths)
+	}
+	for at, wanted := range map[int][]string{
+		0: {`"channel":"#sales"`, `"unfurl_links":false`, "&lt;img src=x", "&lt;!channel&gt;"},
+		2: {"png"},
+		3: {`"id":"F2"`, `"channel_id":"C0123456789"`},
+		8: {`"title":"sales.csv"`, `"thread_ts":"1700000000.0001"`},
+	} {
+		for _, text := range wanted {
+			if !strings.Contains(server.requests[at].body, text) {
+				t.Errorf("no %q in %s", text, server.requests[at].body)
+			}
+		}
+	}
+	if strings.Contains(server.requests[3].body, "thread_ts") {
+		t.Error("the charts are hidden under the message")
+	}
+}
+
+func TestWhatSlackSaysIsWrong(t *testing.T) {
+	ctx := tests.New(t, nil).Context()
+	sender, _ := pretend(t, func(asked, int) (int, string) { return 200, `{"ok":false,"error":"not_in_channel"}` })
+	if result := sender.Send(ctx, slackApp(), alert(t)); result.OK || *result.Error != "Slack: not_in_channel" || result.Attempts != 1 {
+		t.Errorf("got %+v", result)
+	}
+	sender, _ = pretend(t, func(asked, int) (int, string) { return 200, `{"ok":false,"error":"internal_error"}` })
+	if result := sender.Send(ctx, slackApp(), alert(t)); result.OK || result.Attempts != settings.Attempts {
+		t.Errorf("got %+v", result)
+	}
+	// Somebody in the middle may not choose where a file goes.
+	sender, server := pretend(t, func(one asked, count int) (int, string) {
+		if one.path == "/api/files.getUploadURLExternal" {
+			return 200, `{"ok":true,"upload_url":"https://files.slack.com.evil.example/x","file_id":"F1"}`
+		}
+
+		return slackAnswers(one, count)
+	})
+	if result := sender.Send(ctx, slackApp(), withFiles(t)); !result.OK || result.Error == nil {
+		t.Errorf("got %+v", result)
+	}
+	for _, one := range server.requests {
+		if strings.Contains(one.header.Get("X-Host"), "evil") {
+			t.Error("a file left to another place")
+		}
+	}
+}
+
+func TestTheChatOfTheAppOfSlack(t *testing.T) {
+	ctx := tests.New(t, nil).Context()
+	for _, one := range []struct {
+		token, chat string
+		isRight     bool
+	}{
+		{slackBot, "C0123456789", true}, {slackBot, "#vendas-são-paulo", true},
+		{"xoxp-this-is-a-token-of-a-person-0000", "C0123456789", false}, {slackBot, "sales", false}, {slackBot, "#a b", false}, {slackBot + "\r\nX: y", "#sales", false},
+	} {
+		_, _, err := notify.Configure(ctx, &network.Guard{}, settings, notify.SlackApp, notify.Changes{Token: &one.token, Chat: &one.chat}, notify.Config{})
+		if (err == nil) != one.isRight {
+			t.Errorf("%q in %q: %v", one.token, one.chat, err)
 		}
 	}
 }

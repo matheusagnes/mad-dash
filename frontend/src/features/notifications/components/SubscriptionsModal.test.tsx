@@ -356,7 +356,9 @@ describe('SubscriptionsModal', () => {
     ).toBeInTheDocument();
     // …and the delivery split is stated where the choice is made.
     expect(
-      screen.getByText(/E-mail, Telegram e Discord recebem os gráficos e os anexos/),
+      screen.getByText(
+        /E-mail, Telegram, Discord e o aplicativo do Slack recebem os gráficos e os anexos/,
+      ),
     ).toBeInTheDocument();
   });
 

@@ -17,6 +17,7 @@ import type { ChannelType } from '../types';
 export const CHANNEL_ICONS: Record<ChannelType, typeof Mail> = {
   email: Mail,
   slack: MessageSquare,
+  slack_app: MessageSquare,
   telegram: Send,
   discord: MessagesSquare,
   webhook: Webhook,

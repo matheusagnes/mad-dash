@@ -260,7 +260,7 @@ export interface AlertPreview {
 
 // ---- notification channels -------------------------------------------------
 
-export type ChannelType = 'email' | 'slack' | 'telegram' | 'discord' | 'webhook';
+export type ChannelType = 'email' | 'slack' | 'slack_app' | 'telegram' | 'discord' | 'webhook';
 
 /**
  * A reusable delivery destination, org-scoped.
@@ -344,7 +344,14 @@ export const ALERT_AGGREGATIONS: AlertAggregation[] = [
   'rows',
   'goal',
 ];
-export const CHANNEL_TYPES: ChannelType[] = ['email', 'slack', 'telegram', 'discord', 'webhook'];
+export const CHANNEL_TYPES: ChannelType[] = [
+  'email',
+  'slack',
+  'slack_app',
+  'telegram',
+  'discord',
+  'webhook',
+];
 
 /** What a chat asks for, besides an address. A secret is never shown again. */
 export interface ChatField {
@@ -354,6 +361,10 @@ export interface ChatField {
 }
 
 export const CHAT_FIELDS: Partial<Record<ChannelType, ChatField[]>> = {
+  slack_app: [
+    { name: 'token', secret: true, placeholder: 'xoxb-…' },
+    { name: 'chat', secret: false, placeholder: '#sales' },
+  ],
   telegram: [
     { name: 'token', secret: true, placeholder: '123456789:AAH…' },
     { name: 'chat', secret: false, placeholder: '-1001234567890' },
