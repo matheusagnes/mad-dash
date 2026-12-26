@@ -215,7 +215,7 @@ func factsOf(ctx context.Context, may *permissions.Permissions) (*Facts, error) 
 	if sample != nil {
 		facts.SampleData, facts.SampleDashboard, facts.SampleModel = true, &sample.Dashboard.ULID, &sample.Dataset.ULID
 	}
-	facts.MemberCount, err = tenant.People(ctx).WhereNull("deactivated_at").Count(ctx)
+	facts.MemberCount, err = tenant.People(ctx).WhereNull("deactivated_at").WhereEq("external", false).Count(ctx)
 
 	return facts, err
 }

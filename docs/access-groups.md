@@ -55,6 +55,11 @@ parameter policies retain their existing authorization contracts; editing group
 membership does not revoke already issued publication credentials. See
 [embedding](embedding.md) and [self-hosting](self-hosting.md).
 
+## Customers
+
+The team and the people of a [customer](customers.md) are two groups that change with it, and are not in this page.
+They can be chosen in the access of a collection or a connection, and in the data access rules.
+
 ## Downloads
 
 A group may keep its people from taking results out in a file: turn off **May download results** in

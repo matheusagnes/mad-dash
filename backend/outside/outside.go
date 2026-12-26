@@ -15,6 +15,7 @@ import (
 
 	"app/api"
 	"app/boards"
+	"app/customers"
 	"app/engine/dashboard"
 	"app/models"
 	"app/permissions"
@@ -66,6 +67,11 @@ func (v *Visit) Open(ctx context.Context) (*boards.Document, error) {
 		return nil, err
 	}
 
+	if closed, err := closed(ctx, document); err != nil {
+		return nil, err
+	} else if closed {
+		return nil, InvalidToken()
+	}
 	if err := mayLeave(ctx, document); err != nil {
 		return nil, err
 	}
@@ -164,6 +170,16 @@ func MayLeave(ctx context.Context, board *models.Dashboard, card string) error {
 	return mayLeave(ctx, document)
 }
 
+// closed tells whether it is of an archived customer, or has something of two of them.
+func closed(ctx context.Context, document *boards.Document) (bool, error) {
+	var sources []string
+	if !document.IsDraft() { // the cards of a draft say where they read now
+		sources, _ = document.Sources()
+	}
+
+	return customers.Closed(ctx, document.Dashboard.CollectionID, document.Layout.Widgets(), sources)
+}
+
 // mayLeave refuses to show outside what has rules about who reads which rows: a visitor is
 // nobody that a rule could be about.
 func mayLeave(ctx context.Context, document *boards.Document) error {
@@ -214,6 +230,12 @@ func Offer(ctx context.Context, may *permissions.Permissions, board *models.Dash
 
 // MayOffer refuses a document with something that the member does not see.
 func MayOffer(ctx context.Context, may *permissions.Permissions, document *boards.Document) error {
+	if closed, err := closed(ctx, document); err != nil {
+		return err
+	} else if closed {
+		return api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed,
+			"The dashboard is of an archived customer, or has something of another one.", map[string]string{"reason": "customer"})
+	}
 	if err := mayLeave(ctx, document); err != nil {
 		return err
 	}

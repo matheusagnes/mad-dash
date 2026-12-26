@@ -19,6 +19,7 @@ func contentTables(ctx context.Context) error {
 			table.String("color").Length(16).Nullable()
 			table.ForeignID("created_by").Nullable().References("users").NullOnDelete()
 			table.Boolean("restricted").Default(false)
+			table.ForeignID("customer_id").Nullable().Index().Constrained()
 			table.Timestamps()
 			table.SoftDeletes()
 			table.BigInteger("deleted_by").Nullable()

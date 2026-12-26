@@ -33,6 +33,7 @@ export class ApiError extends Error {
 }
 
 const REFUSALS: Record<string, string> = {
+  customer: 'refused.customers',
   column_hidden: 'refused.permission',
   summarized_twice: 'refused.summarizedTwice',
   row_scope_table_missing: 'refused.closed',
@@ -72,6 +73,7 @@ type TokenGetter = () => string | null;
 
 let getToken: TokenGetter = () => null;
 let getOrganization: TokenGetter = () => null;
+let getCustomer: TokenGetter = () => null;
 
 /** Wired once by the session store; keeps http.ts free of store imports. */
 export function setTokenGetter(getter: TokenGetter): void {
@@ -82,14 +84,21 @@ export function setOrganizationGetter(getter: TokenGetter): void {
   getOrganization = getter;
 }
 
+/** The customer that a person of more than one has open. */
+export function setCustomerGetter(getter: TokenGetter): void {
+  getCustomer = getter;
+}
+
 /** Shared by JSON, downloads and streaming Studio requests. Never used by embed. */
 export function studioHeaders(): Record<string, string> {
   const token = getToken();
   const organization = getOrganization();
+  const customer = getCustomer();
   return token
     ? {
         Authorization: `Bearer ${token}`,
         ...(organization ? { 'X-Organization': organization } : {}),
+        ...(customer ? { 'X-Customer': customer } : {}),
       }
     : {};
 }

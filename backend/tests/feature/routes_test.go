@@ -15,6 +15,8 @@ import (
 var open = []string{
 	// Whoever watches the installation. The metrics have a token or a network of their own.
 	"GET /api/v1/health", "GET /api/v1/ready", "GET /api/v1/metrics", "GET /api/v1/metrics/processes",
+	// How to use the API, which the repository has too.
+	"GET /api/v1/openapi.json",
 	"POST /api/v1/auth/password/forgot", "POST /api/v1/auth/password/reset",
 	"POST /api/v1/auth/login", "POST /api/v1/auth/login/code", "POST /api/v1/auth/register", "GET /api/v1/auth/sso-config",
 	"GET /api/v1/auth/oidc/redirect", "GET /api/v1/auth/oidc/callback",
