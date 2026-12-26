@@ -43,12 +43,15 @@ var (
 func (j Write) Handle(ctx context.Context) error {
 	export, err := tenant.Unscoped[models.Export]("a job only knows the id, and works in the organization of the row").
 		WhereEq("id", j.ExportID).First(ctx)
+	if db.IsNotFound(err) {
+		return nil // somebody deleted it
+	}
 	if err != nil {
-		return ignoreMissing(err)
+		return err
 	}
 	organization, err := model.Query[models.Organization]().WhereEq("id", export.OrganizationID).WhereNull("deleted_at").First(ctx)
 	if err != nil {
-		return ignoreMissing(err)
+		return j.over(ctx, err)
 	}
 	if export.UserID == nil {
 		var visit context.Context
@@ -57,19 +60,19 @@ func (j Write) Handle(ctx context.Context) error {
 		} else {
 			visit, err = outside.AgainWithToken(ctx, *export.EmbedTokenID)
 		}
-		if _, over := errors.AsType[*api.Error](err); over {
-			return nil // it ended, and nobody may read what it would make
-		}
 		if err != nil {
-			return ignoreMissing(err)
+			return j.over(ctx, err)
 		}
 
 		return write(visit, Visitor(outside.Of(visit)), &export)
 	}
 	membership, err := tenant.Query[models.Membership](tenant.WithOrganization(ctx, &organization)).
 		WhereEq("user_id", *export.UserID).WhereNull("deactivated_at").With("user").First(ctx)
-	if err != nil || membership.User == nil || membership.User.DeactivatedAt != nil {
-		return ignoreMissing(err) // they left
+	if err == nil && (membership.User == nil || membership.User.DeactivatedAt != nil) {
+		err = api.NotFound()
+	}
+	if err != nil {
+		return j.over(ctx, err)
 	}
 	membership.Organization = &organization
 
@@ -78,21 +81,28 @@ func (j Write) Handle(ctx context.Context) error {
 	return write(ctx, Member(ctx), &export)
 }
 
+// over is for a file whose owner is gone: a member who left, or a link or a token that ended.
+// It does not go on waiting, or a link that works again would wait for it.
+func (j Write) over(ctx context.Context, err error) error {
+	if _, refused := errors.AsType[*api.Error](err); !refused && !db.IsNotFound(err) {
+		return err
+	}
+
+	return j.fail(ctx, api.ResourceNotFound)
+}
+
 // Failed is for the errors that nobody expected, and for a file that took too long.
 func (j Write) Failed(ctx context.Context, err error) error {
 	code := api.InternalUnexpected
 	if _, late := errors.AsType[*queue.TimeoutError](err); late {
 		code = api.QueryTimeout
 	}
-	_, err = tenant.Unscoped[models.Export]("a job only knows the id").WhereEq("id", j.ExportID).Update(ctx, db.Values{"status": models.ExportFailed, "error": code})
 
-	return err
+	return j.fail(ctx, code)
 }
 
-func ignoreMissing(err error) error {
-	if db.IsNotFound(err) {
-		return nil
-	}
+func (j Write) fail(ctx context.Context, code string) error {
+	_, err := tenant.Unscoped[models.Export]("a job only knows the id").WhereEq("id", j.ExportID).Update(ctx, db.Values{"status": models.ExportFailed, "error": code})
 
 	return err
 }
