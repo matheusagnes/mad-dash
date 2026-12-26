@@ -229,7 +229,9 @@ test('an assistant writes a plan, and nothing is copied until a person approves 
   await workUntil(page.getByText('up to date'));
 });
 
-test('a table is made of blocks, and each one says how many rows go through it', async ({ page }) => {
+test('a table is made of blocks, and each one says how many rows go through it', async ({
+  page,
+}) => {
   await page.goto('/transforms/new');
   await page.getByLabel('What people will call it').fill('Large orders');
   await page.getByLabel('Bring a table').selectOption('orders');
@@ -255,8 +257,7 @@ test('a table is made of blocks, and each one says how many rows go through it',
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole('group', { name: 'Drawing of the table' })).toHaveCount(0);
   await expect(steps.getByRole('listitem')).toHaveCount(2);
-  const wider = () =>
-    page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  const wider = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(await wider()).toBeLessThanOrEqual(0);
 });
 
