@@ -34,6 +34,15 @@ five-tab executive dashboard and a customer portal that shows one customer at a 
 that cannot be re-taken is a screenshot that rots. It is in English, and the first time it
 switches the demo account and its organization to English too.
 
+To take those pictures again, with that server at http://localhost:8300 (or at `MD_SCREENSHOTS_URL`):
+
+```bash
+cd frontend
+npm run screenshots              # or only some: npm run screenshots -- embed dashboard
+```
+
+Do it when a screen in them changes, and look at each one before the commit.
+
 Run them as often as you like: what is already there stays as it is, and so does a dashboard
 of yours with the same name.
 

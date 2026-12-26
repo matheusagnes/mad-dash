@@ -12,6 +12,7 @@
     "lint:css-decoupling": "node scripts/check-shared-css.mjs",
     "format": "prettier --write .",
     "test": "vitest --run",
+    "screenshots": "node scripts/screenshots.mjs",
     "test:e2e": "playwright test",
     "test:e2e:isolated": "playwright test --config playwright.isolated.config.ts",
     "test:e2e:assistant": "playwright test --config playwright.assistant.config.ts",
