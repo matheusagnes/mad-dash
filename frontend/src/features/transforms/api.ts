@@ -3,6 +3,7 @@ import type { SqlRunResult } from '@/features/widgets/types';
 import type { Flow } from './flow/flow';
 import type {
   BlockCounts,
+  Inspection,
   Limits,
   Schedule,
   ScheduleWish,
@@ -32,6 +33,7 @@ export const transformsApi = {
   start: (ulid: string, how: { whole?: boolean; anyway?: boolean }) =>
     api.post<Transform>(`${BASE}/${ulid}/runs`, how),
   cancel: (ulid: string, run: string) => api.post<Transform>(`${BASE}/${ulid}/runs/${run}/cancel`),
+  inspect: (ulid: string) => api.get<Inspection>(`${BASE}/${ulid}/inspection`),
   versions: async (ulid: string, page: number) => {
     const answer = await http<Version[]>(`${BASE}/${ulid}/versions?page=${page}`);
     return { versions: answer.data, total: Number(answer.meta?.total ?? answer.data.length) };

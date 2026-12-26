@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"database/sql"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"maps"
 	"net/http"
@@ -36,8 +37,12 @@ func (e *engine) query(w http.ResponseWriter, r *http.Request) {
 	}
 	err := json.UnmarshalRead(r.Body, &asked)
 	var lines []any
+	e.questions++
+	if err == nil && e.broken != "" && strings.Contains(asked.SQL, e.broken) {
+		err = errors.New("it is broken")
+	}
 	if err == nil {
-		lines, err = e.answer(r.PathValue("lake"), asked.SQL, asked.Params, asked.Hide)
+		lines, err = e.answer(r.PathValue("lake"), inSQLite(asked.SQL), asked.Params, asked.Hide)
 	}
 	if err != nil {
 		w.WriteHeader(http.StatusUnprocessableEntity)

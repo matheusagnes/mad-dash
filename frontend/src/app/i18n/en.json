@@ -6612,6 +6612,10 @@
           "running": "Looking at the generated table…",
           "done": "Generated table consulted"
         },
+        "inspect_transform": {
+          "running": "Inspecting the generated table…",
+          "done": "Generated table inspected"
+        },
         "propose_transform": {
           "running": "Writing a plan for a table…",
           "done": "Plan of a table ready for your decision"
@@ -12546,6 +12550,76 @@
         "drop": "The table would lose {{found}} rows at once, over {{limit}}%.",
         "unique": "Repeated rows in {{columns}}: {{found}}.",
         "filled": "Rows without a value in {{columns}}: {{found}}."
+      }
+    },
+    "inspect": {
+      "open": "Inspect",
+      "title": "Is “{{table}}” right?",
+      "subtitle": "What it was made of, what each join found and what is in each column.",
+      "notMade": "This table was not made yet. When it has rows, they show here.",
+      "looking": "Looking at the tables. The first time may take some seconds.",
+      "again": "Try what is missing again",
+      "slow": "It took longer than an inspection may. What was already read is kept, so try again to go on from there.",
+      "failed": "The numbers could not be read now.",
+      "attention": {
+        "title": "Worth a look",
+        "none": "Nothing here called for attention.",
+        "changed": "The query changed, and the rows are still of the one from before. What depends on the query shows after the table is made again.",
+        "unread": "The query cannot be read any more, so nothing is said of its joins or of where the columns came from.",
+        "repeats": "{{rows}} of {{left}} found more than one in {{right}}, up to {{most}}. They repeat, and a sum over them counts more than it should. There are {{after}} after the join.",
+        "noPairs": "No row of {{left}} found a pair in {{right}}. Check the columns that are compared.",
+        "allEmpty": "The column {{column}} is empty in every row.",
+        "newer": "{{table}} changed after this table was made. Its numbers are the ones of now."
+      },
+      "tables": {
+        "title": "Where it came from and what came out",
+        "columns": "Columns",
+        "none": "The query reads no table of the lake."
+      },
+      "joins": {
+        "title": "Joins",
+        "hint": "Counted over the whole tables, before the conditions of the query.",
+        "none": "The query joins no tables.",
+        "others_one": "There is 1 more join in a part of the query that is not read here, such as inside a condition. Nothing is known of it.",
+        "others_other": "There are {{count}} more joins in parts of the query that are not read here, such as inside a condition. Nothing is known of them.",
+        "kind": {
+          "inner": "{{left}} with {{right}}, only the rows with a pair",
+          "left": "All of {{left}}, with what there is of {{right}}",
+          "right": "All of {{right}}, with what there is of {{left}}",
+          "full": "All of {{left}} and all of {{right}}"
+        },
+        "repeats": "This join repeats rows: {{many}} found more than one. There were {{before}}, and there are {{after}} after it.",
+        "matched": "Found a pair",
+        "aloneStays": "No pair: stays, with nothing from the other",
+        "aloneLeaves": "No pair: left out",
+        "empty": "No value to compare",
+        "most": "each one appears up to {{most}} times",
+        "after": "After the join: {{rows}}.",
+        "sampled": "Estimated from 1 in {{count}} of the values.",
+        "unknown": {
+          "cross": "This joins each row with every one of the other, so there are no pairs to count.",
+          "part": "One side is a query inside of this one, and not a table. It is not known how many rows found a pair.",
+          "condition": "The condition is not only columns that are equal, or it is not clear which table they are of. It is not known how many rows found a pair.",
+          "kind": "Joins of this kind are not counted here.",
+          "hidden": "A column of this join is hidden in the catalog, so there are no numbers.",
+          "types": "The columns are of different types and are converted to be compared. It is not known how many rows found a pair.",
+          "many": "The query has many joins, and only the first ones are counted."
+        }
+      },
+      "columns": {
+        "title": "What is in each column",
+        "sampled": "The numbers are of a sample of {{rows}} rows, taken from all over the table.",
+        "more_one": "1 more column is not here.",
+        "more_other": "{{count}} more columns are not here.",
+        "hidden_one": "1 column is hidden in the catalog.",
+        "hidden_other": "{{count}} columns are hidden in the catalog.",
+        "empty": "Empty",
+        "distinct": "Distinct",
+        "min": "Lowest",
+        "max": "Highest",
+        "blank": "(blank text)",
+        "origin": "Came from",
+        "originUnread": "The numbers of where it came from could not be read now."
       }
     },
     "flow": {

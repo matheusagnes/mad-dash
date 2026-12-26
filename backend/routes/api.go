@@ -433,6 +433,7 @@ func connections(route *routing.Router) {
 		route.Get("/{ulid}/runs", transforms.Runs).Name("runs.index")
 		route.Post("/{ulid}/runs", transforms.Start).Name("runs.store")
 		route.Post("/{ulid}/runs/{run}/cancel", transforms.Cancel).Name("runs.cancel")
+		asking.Get("/{ulid}/inspection", transforms.Inspect).Name("inspect")
 		route.Get("/{ulid}/versions", transforms.Versions).Name("versions.index")
 		asking.Post("/{ulid}/versions/{version}/restore", transforms.Restore).Name("versions.restore")
 		route.Middleware(access.Person{}, access.Role{Minimum: models.Admin}).Put("/{ulid}/opening", transforms.Opening).Name("opening")

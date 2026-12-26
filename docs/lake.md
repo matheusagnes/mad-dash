@@ -264,6 +264,34 @@ does not exist for a language model either. When a column stops being copied, an
 they have no data for some minutes. Taking a table out of the lake does **not** take away what was made of it: delete
 that too.
 
+### Is the table right?
+
+**Inspect**, in the page of a generated table, answers without any SQL:
+
+- **What it was made of and what came out**: each table that the query reads beside the generated one, with the rows
+  and the columns of each. One that changed after the table was made says so, because the numbers are not of the
+  same moment.
+- **Joins**: how many rows of each side found a pair, how many did not, and how many have no value to compare. A
+  join where one row finds more than one is marked, with how many rows there are after it: this is where a sum
+  becomes too large. These numbers are of the whole tables, before the conditions of the query.
+- **Columns**: how much is empty, how many distinct values there are, the lowest and the highest, and a small chart
+  of the most common values or of how they are spread. A column that is one of another table as it is shows how it
+  was there too.
+
+It only says what is certain. A join is counted when it compares columns of two tables that are equal (`ON a.x = b.y
+AND …`, or `USING`), of the same type. For a condition of another kind, a side that is a query, or a join inside of a
+condition, the screen says that it does not know. The same is true of where a column came from: a calculated one
+has no origin. While the rows are still of the query from before, nothing is said of the query.
+
+A table with more than `MD_INSPECT_ROWS` rows is read by a sample from all over it, and a join by some of the values,
+the same ones on both sides: the screen says how many. The answers are kept until a table is published
+again, and all of the queries together have `MD_INSPECT_SECONDS`.
+
+It is for who may open the generated table in **Generated tables**, so for who sees every row of what it is made of.
+A column that an administrator hid is left out, and so is one with personal data for a language model. It is a page of the
+studio and a tool of [MCP](mcp.md) and of the assistant, `inspect_transform`; dashboards, links and embedded pages do not have it.
+In the API it is `GET /api/v1/transforms/{ulid}/inspection`.
+
 ## Assistants and agents
 
 The assistant of the studio and the programs that connect through [MCP](mcp.md) look at the copies, ask

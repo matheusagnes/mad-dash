@@ -16,7 +16,8 @@ series become lines or areas. No other query runs.
 
 **⋯ › Combine analyses** draws up to four other analyses in the same chart. Numbers go side by side, and
 bars and lines share the same labels or dates; when their formats differ, the second one gets an
-axis on the right. They may come from different sources.
+axis on the right. They may come from different sources. The columns that one
+of them has [only in the tooltip](charts.md#columns-only-in-the-tooltip) are there too, with its name.
 
 Each analysis keeps its own permission, its own row and column rules and its own link to the
 filters. When somebody may not read one of them, a notice says so and the others stay. When it is the first one, the card says it. A combined card cannot be clicked, because a point would not say of which analysis

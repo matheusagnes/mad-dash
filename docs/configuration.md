@@ -302,6 +302,10 @@ Another program keeps them (see [The lake](lake.md)). Nothing of this works with
 | `MD_LAKE_MAX_MINUTES` | `120` | minutes that one copy may read, without the waiting (`lake.too_long`) |
 | `MD_LAKE_MAX_GB` | `20` | what one organization may keep, with what is on the way. Over it there are no new copies (`lake.no_space`), and what is there can still be read |
 | `MD_LAKE_VERSIONS_DAYS` | `30` | days until the files of an old version of a table are deleted |
+| `MD_INSPECT_ROWS` | `200000` | rows that the numbers of an [inspection](lake.md#is-the-table-right) are made of. The ones of a larger table come from a sample, and the screen says so |
+| `MD_INSPECT_COLUMNS` | `40` | columns of the table that an inspection looks at |
+| `MD_INSPECT_SECONDS` | `30` | seconds that all the queries of one inspection may take. What was not ready is left without numbers |
+| `MD_INSPECT_TTL` | `86400` | seconds that the answers of an inspection are kept. A table that is published again asks for new ones |
 
 ### Retention
 

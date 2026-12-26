@@ -128,7 +128,7 @@ func TestALinkToATimelineIsOfOneCustomer(t *testing.T) {
 		bars := tableOf("region", "revenue")
 		bars["display"] = map[string]any{"type": "bar"}
 		card := a.made(widgets, map[string]any{"name": c.word + " bars", "kind": "model", "datasetUlid": c.dataset, "collectionUlid": c.collection, "spec": bars})
-		a.made(timeline+"/events", map[string]any{"title": c.word + " record", "at": "2027-01-12", "widget": card, "metric": "revenue", "point": c.word + "north"})
+		a.made(timeline+"/events", map[string]any{"title": c.word + " record", "at": "2027-01-12", "widget": card, "point": c.word + "north"})
 	}
 	a.made(timeline+"/events", map[string]any{"title": "A holiday", "at": "2027-01-11"})
 
