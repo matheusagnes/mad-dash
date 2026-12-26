@@ -122,8 +122,8 @@ var (
 		},
 		Oracle: {
 			matches: "regexp_like({0}, '^({1})$')",
-			date:    "to_date({0}, 'YYYY-MM-DD')", moment: "to_date({0}, 'YYYY-MM-DD HH24:MI:SS')",
-			epoch:  "(date '1970-01-01' + {0} / 86400)",
+			date:    "to_date({0}, 'YYYY-MM-DD')", moment: "to_timestamp({0}, 'YYYY-MM-DD HH24:MI:SS')",
+			epoch:  "cast(date '1970-01-01' + {0} / 86400 as timestamp)",
 			inside: "json_value({0}, '{1}')", path: dottedPath,
 		},
 		Firebird: {
@@ -175,10 +175,11 @@ func isJSON(column fragment) fragment {
 
 func whole(n int) fragment { return raw(strconv.Itoa(n)) }
 
-// written tells whether a text is as a pattern says. In a class of Firebird a sign needs an escape.
+// written tells whether a text is as a pattern says. In a class of Firebird a sign needs an escape,
+// and version 2.5 finds nothing in a group with a count that has another count in it.
 func (r *reading) written(text fragment, pattern string) fragment {
 	if strings.Contains(r.matches, "similar to") {
-		pattern = strings.NewReplacer("[-+]", `[\-\+]`, "[-]", `\-`, "[+]", `\+`).Replace(pattern)
+		pattern = strings.NewReplacer("[-+]", `[\-\+]`, "[-]", `\-`, "[+]", `\+`, "{0,1}", "?", "{0,30}", "*", "{1,7}", "+").Replace(pattern)
 	}
 
 	return format(r.matches, text, raw(pattern))
@@ -241,7 +242,8 @@ func (w *writer) reading(field *model.Field, column fragment) (fragment, error) 
 	case model.Seconds, model.Milliseconds:
 		seconds := w.readNumber(value, text, anEpoch)
 		if kind == model.Milliseconds {
-			seconds = w.call("floor", []fragment{format("({0} / 1000)", seconds)})
+			// Of whole numbers SQLite only gives the whole part, which before 1970 is a second later.
+			seconds = w.call("floor", []fragment{format("({0} / 1000.0)", seconds)})
 		}
 		at := format("case when {0} between "+firstSecond+" and "+lastSecond+" then {1} end", seconds, format(how.epoch, seconds))
 		if field.Type == model.Date {

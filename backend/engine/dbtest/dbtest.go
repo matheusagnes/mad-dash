@@ -357,6 +357,17 @@ func (d Database) deliver(t *testing.T, source transport.Source, name, columns s
 
 // Native writes the ? marks and their values the way the transport wants them.
 func (d Database) Native(query string, args []any) (string, []any) {
+	const inText = "\x00" // a ? that is part of a pattern
+	if pieces, err := sqltext.Split(query, d.Engine); err == nil {
+		var written strings.Builder
+		for _, piece := range pieces {
+			if piece.Kind != sqltext.Code {
+				piece.Text = strings.ReplaceAll(piece.Text, "?", inText)
+			}
+			written.WriteString(piece.Text)
+		}
+		query = written.String()
+	}
 	parts := strings.Split(query, "?")
 	named := make([]any, len(args))
 	for i, arg := range args {
@@ -390,5 +401,5 @@ func (d Database) Native(query string, args []any) (string, []any) {
 		parts[i] += mark
 	}
 
-	return strings.Join(parts, ""), named
+	return strings.ReplaceAll(strings.Join(parts, ""), inText, "?"), named
 }
