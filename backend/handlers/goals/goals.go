@@ -386,7 +386,7 @@ func find(r *web.Request) (*models.Goal, *permissions.Permissions, error) {
 		return nil, nil, err
 	}
 	if all, err := readsAll(r, goal.Dataset.DataSourceID); err != nil || !all {
-		return nil, nil, cmp.Or(err, api.NotFound())
+		return nil, nil, cmp.Or[error](err, api.NotFound())
 	}
 
 	return &goal, may, nil
