@@ -179,4 +179,30 @@ describe('DataTable — link cells', () => {
 
     expect(screen.queryByRole('link')).toBeNull();
   });
+
+  it('adds up sales, and takes the total of an average from the server or leaves it blank', () => {
+    const block = table({
+      columns: [
+        { key: 'region', label: 'Region' },
+        { key: 'city', label: 'City' },
+        { key: 'sales', label: 'Sales', format: { kind: 'number' } },
+        { key: 'ticket', label: 'Ticket', format: { kind: 'number', noSum: true } },
+      ],
+      rows: [
+        { region: 'S', city: 'a', sales: 10, ticket: 1 },
+        { region: 'S', city: 'b', sales: 20, ticket: 5 },
+        { region: 'N', city: 'c', sales: 5, ticket: 5 },
+        { region: 'N', city: 'd', sales: 5, ticket: 5 },
+      ],
+      groupBy: 'region',
+      totals: ['sales', 'ticket'],
+      totalRow: { ticket: 3 },
+      subtotalRows: [{ group: 'S', values: { ticket: 2 } }],
+    });
+    renderTable(block);
+    const cells = (name: RegExp) =>
+      screen.getAllByRole('row', { name }).map((row) => row.textContent);
+    expect(cells(/^Subtotal/)).toEqual(['Subtotal302', 'Subtotal10']);
+    expect(cells(/^Total/)).toEqual(['Total403']);
+  });
 });

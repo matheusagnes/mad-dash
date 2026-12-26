@@ -219,7 +219,7 @@ metrics:
 | `sql` | sql mode | The base SELECT, as a literal block |
 | `params[]` | no | `name`, `type` (`string`/`number`/`date`), `default?`, `required?` |
 | `fields[]` | yes | `name`, `label?`, `type`, then either `table`+`column` (`column` alone in sql mode) or `expression`; plus `semantic_type?` and `format?` |
-| `metrics[]` | no | `name`, `label?`, `agg`, `field`, `filters?` of `{field, op, value?}` |
+| `metrics[]` | no | `name`, `label?`, then either `agg`, `field` and `filters?` of `{field, op, value?}`, or `expression` over other metrics; plus `semantic_type?` and `format?` |
 | `materialization` | no | `mode` (`off`/`table`) and `schedule` (`kind`, `hour`, `weekday?`, `monthday?`, `timezone`) |
 
 Everything these keys accept — identifier shapes, join-graph rules, the expression
@@ -238,6 +238,7 @@ renamed for readability. This is the complete list of differences — there are 
 | `tables[].table` | `tables[].name` | `name` already means "field name" three keys down |
 | `fields[].semantic_type` | `fields[].semanticType` | snake_case |
 | `fields[].format` | `fields[].formatOptions` | snake_case, and shorter |
+| `metrics[].semantic_type`, `metrics[].format` | `metrics[].semanticType`, `metrics[].formatOptions` | the same as in a field |
 | `metrics[].filters` | `metrics[].filter` | it is a list |
 
 The exporter writes `'on':` quoted, because `on` is a reserved word in YAML 1.1 and the

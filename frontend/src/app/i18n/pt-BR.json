@@ -1213,6 +1213,7 @@
       "latestDate": "Data mais recente do resultado: {{date}}",
       "ageFuture": "A data mais recente está no futuro. Confira a coluna escolhida e seu fuso horário antes de testar novamente.",
       "resultTruncated": "O resultado foi truncado, e este número poderia sair errado. Use uma análise que faça o cálculo no banco de dados.",
+      "sumUnavailable": "Os números desta métrica não podem ser somados, como médias e divisões. Escolha o primeiro valor, o maior ou o menor.",
       "ageTruncated": "O resultado foi truncado e pode não conter a data mais recente. Use uma análise que retorne a data máxima entre os registros desejados e teste novamente."
     },
     "schedule": {
@@ -1304,6 +1305,7 @@
         "numeric_unavailable": "A métrica não produziu um número válido. Revise a análise e teste a condição.",
         "percent_change_unavailable": "Os períodos não são comparáveis. Confira as datas, valores e período de referência na prévia.",
         "result_truncated": "O resultado foi truncado, e este número poderia sair errado. Use uma análise que faça o cálculo no banco de dados.",
+        "sum_unavailable": "Os números desta métrica não podem ser somados, como médias e divisões. Escolha o primeiro valor, o maior ou o menor.",
         "data_age_unavailable": "A coluna não contém uma data utilizável. Confira o nome da coluna, o formato das datas e se há resultados.",
         "data_age_future": "A data mais recente está no futuro. Confira a coluna e seu fuso horário.",
         "data_age_truncated": "O resultado foi truncado. Use uma análise que retorne a data máxima dos registros desejados."
@@ -2526,8 +2528,8 @@
       "fieldLabel": "Campo",
       "pickField": "Escolha um campo",
       "star": "Todas as linhas (*)",
-      "filterTitle": "Filtro (opcional)",
-      "filterHint": "Só linhas que atendem todas as condições contam para a métrica.",
+      "filterTitle": "Só as linhas em que… (opcional)",
+      "filterHint": "Para somar ou contar só uma parte. A linha precisa atender todas as condições.",
       "filterField": "Campo do filtro",
       "filterOp": "Operador",
       "filterValue": "Valor do filtro",
@@ -2537,7 +2539,7 @@
       "filterInvalid": "Complete as condições do filtro (campo e operador).",
       "createTitle": "Nova métrica",
       "editTitle": "Editar métrica",
-      "description": "Uma agregação reutilizável sobre os campos do modelo.",
+      "description": "Um número com nome, para usar em qualquer gráfico deste modelo.",
       "submitCreate": "Adicionar métrica",
       "submitSave": "Salvar métrica",
       "edit": "Editar {{name}}",
@@ -2571,7 +2573,46 @@
       },
       "listValue": "Valor {{index}} da condição {{condition}}",
       "removeValue": "Remover valor {{index}}",
-      "addValue": "Adicionar valor"
+      "addValue": "Adicionar valor",
+      "kind": "Como a métrica é calculada",
+      "kinds": {
+        "aggregated": "Resumir um campo",
+        "calculated": "Calcular com outras métricas"
+      },
+      "kindHelp": {
+        "aggregated": "Somar, contar ou tirar a média de um campo, de todas as linhas ou só de algumas.",
+        "calculated": "Por exemplo: receita ÷ pedidos, ou a parte de cada um no total."
+      },
+      "expression": "Cálculo",
+      "expressionHelp": "Escolha as métricas e as operações. O cálculo é refeito em cada grupo, no subtotal e no total. Divisão por zero fica vazia.",
+      "expressionEmpty": "Crie antes uma métrica que resume um campo, para usar aqui.",
+      "expressionPlaceholder": "receita / pedidos",
+      "insertMetric": "Inserir métrica",
+      "operations": "Inserir operação",
+      "operation": {
+        "add": "Somar",
+        "subtract": "Subtrair",
+        "multiply": "Multiplicar",
+        "divide": "Dividir",
+        "open": "Abrir parênteses",
+        "close": "Fechar parênteses",
+        "total": "total de tudo"
+      },
+      "totalHelp": "O valor de todas as linhas juntas, sem separar por grupo. Receita ÷ total de tudo (receita) é a participação de cada grupo.",
+      "format": "Formato do número",
+      "formatAuto": "Automático",
+      "decimals": "Casas decimais",
+      "decimalsAuto": "Automático",
+      "valueNow": "Valor agora, com todas as linhas",
+      "valueSaveFirst": "Salve o modelo uma vez para ver o valor aqui.",
+      "valueIncomplete": "Complete a métrica para ver o valor.",
+      "valueLoading": "Calculando…",
+      "valueEmpty": "Vazio: não há dados, ou a divisão é por zero.",
+      "valueFailed": "Não deu para calcular agora. Tente de novo.",
+      "circular": "A métrica volta para ela mesma: {{path}}.",
+      "unknownMetric": "Não existe uma métrica chamada “{{name}}”.",
+      "didYouMean": "Você quis dizer “{{name}}”?",
+      "expressionWrong": "Linha {{line}}, posição {{col}}: {{message}}"
     },
     "previewTab": {
       "saveFirst": "Salve o modelo para rodar a pré-visualização.",
@@ -3014,7 +3055,8 @@
         "count": "Contagem",
         "min": "Mínimo",
         "max": "Máximo",
-        "countDistinct": "Contagem distinta"
+        "countDistinct": "Contagem distinta",
+        "calculated": "Cálculo"
       }
     },
     "modelFilters": {

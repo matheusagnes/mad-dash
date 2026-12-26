@@ -44,6 +44,9 @@ type Query struct {
 	// to tell them apart. Deduplicated are the tables where it did.
 	Inflated     bool
 	Deduplicated []string
+	// Overlaps: a row is in more than one group for some metric, as an order is in the
+	// groups of each of its products, so the groups do not add up to the total.
+	Overlaps bool
 	// Joined are the tables it reads besides the primary one.
 	Joined []Joined
 	// Rows is the scope the query was written with.
@@ -200,6 +203,9 @@ func (w *writer) grouped(p plan, query *Query, wheres, dims []fragment, by []str
 		return selection{}, nil, err
 	}
 	query.Inflated = query.Inflated || windows.inflated
+	for _, measure := range at.measures {
+		query.Overlaps = query.Overlaps || measure.overlaps
+	}
 	for _, table := range windows.deduplicated {
 		if !slices.Contains(query.Deduplicated, table) {
 			query.Deduplicated = append(query.Deduplicated, table)

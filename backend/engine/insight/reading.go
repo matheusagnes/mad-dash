@@ -68,7 +68,10 @@ func Read(b block.Block, series, points int) (readings []Series, more bool) {
 		}
 		reading.Missing = len(s.values) - count
 		if count > 0 {
-			reading.Sum, reading.Mean = there(sum), there(sum/float64(count))
+			reading.Mean = there(sum / float64(count))
+			if s.adds() {
+				reading.Sum = there(sum)
+			}
 		}
 		from := 0
 		if s.ordered {

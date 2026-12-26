@@ -46,6 +46,7 @@ func on(day string) time.Time {
 
 func TestReadings(t *testing.T) {
 	countries := []block.Column{text("country"), number("revenue")}
+	averages := []block.Column{text("country"), {Name: "ticket", Type: result.Number, Format: &model.Format{Kind: "number", NoSum: true}}}
 	months := []block.Column{date("month"), number("revenue")}
 	answers := map[string]Answer{
 		"table":            draw(t, widget.Table, countries, rows{{"BR", 200.5}, {"JP", 300.75}, {"DE", 99.9}}),
@@ -61,6 +62,8 @@ func TestReadings(t *testing.T) {
 		"bar with a hole":  draw(t, widget.Bar, countries, rows{{"BR", nil}, {"DE", int64(2)}}),
 		"kpis":             draw(t, widget.KPIs, []block.Column{number("a"), number("b")}, rows{{int64(1200), nil}}),
 		"huge":             draw(t, widget.Table, countries, rows{{"BR", 1e13}, {"JP", 9e14}}),
+		"averages":         draw(t, widget.Bar, averages, rows{{"BR", 10.0}, {"DE", 20.0}}),
+		"one average":      draw(t, widget.Bar, averages, rows{{"BR", 10.0}}),
 		"nothing":          {Block: block.NoResults()},
 	}
 	truncated := answers["table"]
@@ -98,6 +101,9 @@ func TestReadings(t *testing.T) {
 		{"line with a hole", "revenue", PercentChange, 0, ChangeUnavailable},
 		{"line", "revenue", PercentChange, -25, ""},
 		{"bar", "value", Sum, 6, ""},
+		{"averages", "value", Sum, 0, SumUnavailable},
+		{"averages", "value", Max, 20, ""},
+		{"one average", "value", Sum, 10, ""},
 		{"bar", "BR", Sum, 4, ""},
 		{"bar", "DE", First, 2, ""},
 		{"bar with a hole", "value", First, 0, NumberUnavailable},

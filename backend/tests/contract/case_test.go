@@ -355,3 +355,17 @@ func written(text string) string {
 
 	return string(value)
 }
+
+// plainNumber is a format that says nothing. PHP left it out of an average.
+var plainNumber = regexp.MustCompile(`"format":\{"kind":"number"\},|,"format":\{"kind":"number"\}`)
+
+// alike leaves out that the numbers of a column do not add up, which PHP did not say: it
+// added averages up in the total of a table.
+func alike(want, got string) (string, string) {
+	const said = `,"noSum":true`
+	if !strings.Contains(got, said) {
+		return want, got
+	}
+
+	return plainNumber.ReplaceAllString(want, ""), plainNumber.ReplaceAllString(strings.ReplaceAll(got, said, ""), "")
+}

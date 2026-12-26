@@ -35,7 +35,7 @@ func Headlines(widgets []Widget, limit int) []Headline {
 			}
 			if headline.Summed {
 				measures := s.format != nil && (s.format.Kind == "currency" || s.format.Kind == "number")
-				if widget.Truncated || s.format != nil && s.format.Kind == "percent" || isTable && !measures {
+				if widget.Truncated || !s.adds() || s.format != nil && s.format.Kind == "percent" || isTable && !measures {
 					continue
 				}
 				headline.Value = 0

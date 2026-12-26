@@ -576,7 +576,9 @@ export function AlertsModal({
                                       ? 'alerts.previewNumeric'
                                       : preview.reason === 'result_truncated'
                                         ? 'alerts.resultTruncated'
-                                        : 'alerts.missingMetric',
+                                        : preview.reason === 'sum_unavailable'
+                                          ? 'alerts.sumUnavailable'
+                                          : 'alerts.missingMetric',
                           )}
                         </p>
                       </>

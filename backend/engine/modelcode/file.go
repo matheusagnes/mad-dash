@@ -63,7 +63,8 @@ var (
 	}
 	fieldKeys = append(names("name", "label", "type", "column", "expression"),
 		key{name: "semantic_type", stored: "semanticType"}, key{name: "format", stored: "formatOptions"})
-	metricKeys = append(names("name", "label", "agg", "field"),
+	metricKeys = append(names("name", "label", "agg", "field", "expression"),
+		key{name: "semantic_type", stored: "semanticType"}, key{name: "format", stored: "formatOptions"},
 		key{name: "filters", stored: "filter", each: names("field", "op", "value")})
 	materializationKeys = names("mode", "schedule")
 	scheduleKeys        = names("kind", "hour", "weekday", "monthday", "timezone")
@@ -181,6 +182,7 @@ func (f *File) Write(header string) (string, error) {
 		}),
 		"metrics", list(d.Metrics, func(m model.Metric) *yaml.Node {
 			return mapping("name", m.Name, "label", unless(m.Name, m.Label), "agg", string(m.Agg), "field", m.Field,
+				"expression", m.Expression, "semantic_type", m.SemanticType, "format", format(m.FormatOptions),
 				"filters", list(m.Filter, func(f model.Filter) *yaml.Node {
 					return mapping("field", f.Field, "op", f.Op, "value", exact(f.Value))
 				}))

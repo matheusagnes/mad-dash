@@ -9,6 +9,7 @@ import (
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"golang.org/x/sync/errgroup"
 
 	"app/api"
 	"app/engine/block"
@@ -288,7 +289,7 @@ func (d *drawer) sql(ctx context.Context) (*Drawing, error) {
 		columns[i] = column(c)
 	}
 
-	return d.drawn(data, columns, &answered{Answer: answer})
+	return d.drawn(data, columns, &answered{Answer: answer}, nil)
 }
 
 func (d *drawer) model(ctx context.Context) (*Drawing, error) {
@@ -296,13 +297,7 @@ func (d *drawer) model(ctx context.Context) (*Drawing, error) {
 	if err != nil {
 		return nil, err
 	}
-	answer, err := d.ask(ctx, d.rows(), func(options sqlgen.Options, values map[string]any) (*asked, error) {
-		filtered := question
-		filtered.Filters = append(widget.Filled(question.Filters, values), d.applied.Conditions...)
-		query, err := sqlgen.Build(d.Model, filtered, d.Source.Engine, options)
-
-		return &asked{query: query, question: filtered}, err
-	})
+	answer, err := d.ask(ctx, d.rows(), d.question(question))
 	if err != nil {
 		return nil, err
 	}
@@ -318,7 +313,81 @@ func (d *drawer) model(ctx context.Context) (*Drawing, error) {
 		data.Columns[i] = block.Column{Name: name, Type: result.Type(column.Type), Format: column.Format}
 	}
 
-	return d.drawn(data, query.Columns, answer)
+	totals, err := d.totals(ctx, question, data.Columns, answer)
+	if err != nil {
+		return nil, err
+	}
+
+	return d.drawn(data, query.Columns, answer, totals)
+}
+
+// totals asks for the ones of a table that its rows do not add up to, when all of its rows
+// are there: they are of the rows that somebody sees.
+func (d *drawer) totals(ctx context.Context, question sqlgen.Question, columns []block.Column, answer *answered) (*block.Totals, error) {
+	style := &d.Spec.Display.Style
+	groups := len(question.Dimensions)
+	asked := d.Spec.Display.Type == widget.Table && slices.ContainsFunc(columns[groups:], func(c block.Column) bool {
+		return c.Format != nil && c.Format.NoSum && slices.Contains(style.Totals, c.Name)
+	})
+	chosen := func(f model.Filter) bool { return d.Model.Metric(f.Field) != nil }
+	if !asked || answer.Truncated || slices.ContainsFunc(question.Filters, chosen) {
+		return nil, nil
+	}
+
+	totals := &block.Totals{Dimensions: groups}
+	questions := []sqlgen.Question{{Metrics: question.Metrics, Filters: question.Filters}}
+	by := slices.IndexFunc(columns[:groups], func(c block.Column) bool { return c.Name == style.GroupBy })
+	if by >= 0 {
+		grouped := questions[0]
+		grouped.Dimensions = question.Dimensions[by : by+1]
+		questions = append(questions, grouped)
+	}
+	answers, err := d.more(ctx, questions)
+	if err != nil {
+		return nil, err
+	}
+	if len(answers[0]) > 0 {
+		totals.All = answers[0][0]
+	}
+	if by >= 0 {
+		totals.Groups = answers[1]
+	}
+
+	return totals, nil
+}
+
+// more answers other questions with the filters of the card, a few at a time.
+func (d *drawer) more(ctx context.Context, questions []sqlgen.Question) ([][][]any, error) {
+	const together = 4
+
+	answers := make([][][]any, len(questions))
+	group, ctx := errgroup.WithContext(ctx)
+	group.SetLimit(together)
+	for i, question := range questions {
+		group.Go(func() error {
+			answer, err := d.ask(ctx, d.settings.Pivot.Cells, d.question(question))
+			if err != nil {
+				return err
+			}
+			answers[i] = truths(answer.Rows, answer.query.Columns)
+
+			return nil
+		})
+	}
+
+	return answers, group.Wait()
+}
+
+// question writes one with the values that its filters wait for, and the filters of the
+// dashboard.
+func (d *drawer) question(question sqlgen.Question) func(sqlgen.Options, map[string]any) (*asked, error) {
+	return func(options sqlgen.Options, values map[string]any) (*asked, error) {
+		filtered := question
+		filtered.Filters = append(widget.Filled(question.Filters, values), d.applied.Conditions...)
+		query, err := sqlgen.Build(d.Model, filtered, d.Source.Engine, options)
+
+		return &asked{query: query, question: filtered}, err
+	}
 }
 
 func (d *drawer) pivot(ctx context.Context) (*Drawing, error) {
@@ -340,7 +409,15 @@ func (d *drawer) pivot(ctx context.Context) (*Drawing, error) {
 	if answer.Truncated {
 		return nil, block.TooManyCells(query.Limit)
 	}
-	drawn, warnings, err := block.NewPivot(plan, truths(answer.Rows, query.Columns), d.Spec.Display.Style.Title, d.emit, d.settings.Pivot)
+	questions := make([]sqlgen.Question, len(plan.Asked))
+	for i, group := range plan.Asked {
+		questions[i] = group.Question
+	}
+	totals, err := d.more(ctx, questions)
+	if err != nil {
+		return nil, err
+	}
+	drawn, warnings, err := block.NewPivot(plan, truths(answer.Rows, query.Columns), totals, d.Spec.Display.Style.Title, d.emit, d.settings.Pivot)
 	if err != nil {
 		return nil, err
 	}
@@ -429,10 +506,10 @@ func (d *drawer) ask(ctx context.Context, rows int, write func(sqlgen.Options, m
 	return &answered{Answer: answer, query: asked.query}, nil
 }
 
-func (d *drawer) drawn(data block.Data, columns any, answer *answered) (*Drawing, error) {
+func (d *drawer) drawn(data block.Data, columns any, answer *answered, totals *block.Totals) (*Drawing, error) {
 	display := &d.Spec.Display
 	built, err := block.Build(data, block.Spec{
-		Type: display.Type, Style: display.Style, Map: d.Spec.Map, Goal: d.Spec.Goal, Emit: d.emit,
+		Type: display.Type, Style: display.Style, Map: d.Spec.Map, Goal: d.Spec.Goal, Emit: d.emit, Totals: totals,
 	})
 	if err != nil {
 		return nil, err

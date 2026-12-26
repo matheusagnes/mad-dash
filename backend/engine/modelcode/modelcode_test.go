@@ -130,6 +130,7 @@ metrics:
     filters:
       - {field: day, op: '>=', value: 2025-01-31}
       - {field: total, op: in, value: [0x10, 1_000, .5]}
+  - {name: share, expression: big / total(big), semantic_type: percent, format: {decimals: 1}}
 materialization: {mode: table, schedule: {kind: weekly, hour: 5, weekday: 0}}
 `)
 	got, err := json.Marshal(file, json.Deterministic(true))
@@ -139,10 +140,18 @@ materialization: {mode: table, schedule: {kind: weekly, hour: 5, weekday: 0}}
 	want := `{"Model":"sales","Name":"Sales","Description":"","Source":"Main database","Collection":"","Status":"draft",` +
 		`"Definition":{"primary":"o","tables":[{"alias":"o","name":"orders","schema":"public","key":["id"]}],"joins":[],` +
 		`"fields":[{"name":"total","label":"total","type":"number","table":"o","column":"total"},{"name":"day","label":"day","type":"date","table":"o","column":"day"}],` +
-		`"metrics":[{"name":"big","label":"big","agg":"sum","field":"total","filter":[{"field":"day","op":">=","value":"2025-01-31"},{"field":"total","op":"in","value":[16,1000,0.5]}]}]},` +
+		`"metrics":[{"name":"big","label":"big","agg":"sum","field":"total","filter":[{"field":"day","op":">=","value":"2025-01-31"},{"field":"total","op":"in","value":[16,1000,0.5]}]},` +
+		`{"name":"share","label":"share","filter":[],"expression":"big / total(big)","semanticType":"percent","formatOptions":{"decimals":1}}]},` +
 		`"Materialization":{"mode":"table","schedule":{"kind":"weekly","hour":5,"weekday":0,"monthday":null,"timezone":"UTC"}}}`
 	if string(got) != want {
 		t.Errorf("got  %s\nwant %s", got, want)
+	}
+	text, err := file.Write("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again, _ := json.Marshal(read1(t, text), json.Deterministic(true)); string(again) != want {
+		t.Errorf("written and read again: %s", again)
 	}
 }
 
