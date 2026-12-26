@@ -96,6 +96,8 @@ type Delivery struct {
 	Newest  string   `json:"newest,omitzero"`
 	Period  *Period  `json:"period,omitzero"`
 	Checks  []Check  `json:"checks"`
+	// Of is whose rows these are, by column, in a table that has the ones of others too.
+	Of map[string]string `json:"of,omitzero"`
 	// Missing is for ModeKeep: the run that gets the keys that the lake does not have.
 	Missing string `json:"missing,omitzero"`
 	Anyway  bool   `json:"anyway"`
