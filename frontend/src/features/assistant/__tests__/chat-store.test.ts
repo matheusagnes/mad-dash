@@ -129,7 +129,12 @@ describe('chat-store — tool parts', () => {
     openChatStream.mockImplementation(
       streamOf([
         { type: 'tool-call-start', toolCallId: 'c1', toolName: 'create_widget' },
-        { type: 'tool-input', toolCallId: 'c1', toolName: 'create_widget', input: { name: 'Vendas' } },
+        {
+          type: 'tool-input',
+          toolCallId: 'c1',
+          toolName: 'create_widget',
+          input: { name: 'Vendas' },
+        },
         {
           type: 'tool-result',
           toolCallId: 'c1',
@@ -249,7 +254,9 @@ describe('chat-store — approvals', () => {
   });
 
   it('drops the cards when the person writes instead of deciding', async () => {
-    useChatStore.setState({ pendingApprovals: [{ id: 'ap-1', toolName: 'delete_widget', args: {} }] });
+    useChatStore.setState({
+      pendingApprovals: [{ id: 'ap-1', toolName: 'delete_widget', args: {} }],
+    });
     openChatStream.mockImplementationOnce(streamOf([{ type: 'finish' }]));
     await useChatStore.getState().send('deixa pra lá');
     expect(useChatStore.getState().pendingApprovals).toEqual([]);
@@ -332,7 +339,10 @@ describe('chat-store — abort, errors and reset', () => {
 
   it('newConversation wipes the transcript and the thread id', async () => {
     openChatStream.mockImplementation(
-      streamOf([{ type: 'conversation', conversationId: 'conv-1' }, { type: 'text-delta', id: 't', delta: 'x' }]),
+      streamOf([
+        { type: 'conversation', conversationId: 'conv-1' },
+        { type: 'text-delta', id: 't', delta: 'x' },
+      ]),
     );
     await useChatStore.getState().send('oi');
 
@@ -455,6 +465,57 @@ describe('chat-store — resume', () => {
     expect((state.messages[1].parts[0] as ToolPart).toolName).toBe('list_data_sources');
     expect(state.lastUserMessage).toBe('liste as conexões');
     expect(state.hydrating).toBe(false);
+  });
+
+  it('brings back what still waits, and decides it as usual', async () => {
+    fetchConversation.mockResolvedValue({
+      id: 'conv-9',
+      messages: [
+        { id: 'm1', role: 'user', content: 'publique' },
+        {
+          id: 'm2',
+          role: 'assistant',
+          content: '',
+          toolCalls: [
+            { id: 'c1', name: 'publish_dashboard', arguments: { dashboardUlid: ULID } },
+            { id: 'c0', name: 'delete_widget', arguments: {} },
+          ],
+          toolResults: [],
+        },
+      ],
+      pendingApprovals: [
+        {
+          id: 'c1',
+          name: 'publish_dashboard',
+          arguments: { dashboardUlid: ULID },
+          subject: 'Vendas',
+        },
+      ],
+    });
+
+    await useChatStore.getState().resume('conv-9');
+
+    const state = useChatStore.getState();
+    expect(state.pendingApprovals).toMatchObject([
+      {
+        id: 'c1',
+        toolName: 'publish_dashboard',
+        args: { dashboardUlid: ULID },
+        subject: 'Vendas',
+      },
+    ]);
+    expect(state.messages[1].parts.map((part) => (part as ToolPart).status)).toEqual([
+      'running',
+      'denied',
+    ]);
+
+    openChatStream.mockImplementationOnce(streamOf([{ type: 'finish' }]));
+    await useChatStore.getState().decide({ c1: true });
+    expect(openChatStream.mock.calls.at(-1)?.[0]).toMatchObject({
+      conversationId: 'conv-9',
+      decisions: { c1: true },
+    });
+    expect(useChatStore.getState().pendingApprovals).toEqual([]);
   });
 
   it('replaces whatever was on screen (switching threads from the history menu)', async () => {

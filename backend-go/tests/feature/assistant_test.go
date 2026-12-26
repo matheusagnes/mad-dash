@@ -242,6 +242,42 @@ func waits(t *testing.T, client *laraveltest.Client, model *mind, as tests.Perso
 	return address, conversation
 }
 
+func TestWhatWaitsIsStillThereAfterReloading(t *testing.T) {
+	model := speaks(t)
+	client := assisted(t, model, nil)
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	keyed(t, client, ana)
+	owner := client.WithToken(ana.Token)
+	address, conversation := waits(t, client, model, ana)
+	reload := func() string {
+		return owner.Get("/api/v1/ai/conversations/" + conversation).AssertOK().Body
+	}
+	ulid := strings.TrimPrefix(address, dashboards+"/")
+
+	contains(t, reload(), `"pendingApprovals":[{"id":"c1","name":"delete_dashboard","arguments":{"dashboardUlid":"`+ulid+`"},"subject":"Sales of`)
+	// The person reads the name that it has now, and not the one of the question.
+	owner.PatchJSON(address, map[string]any{"name": "The board of the directors"}).AssertOK()
+	contains(t, reload(), `"subject":"The board of the directors"}]`)
+
+	// Looking at it decides nothing.
+	owner.Get(address).AssertOK()
+	model.will(saying("I left it alone."))
+	heard(t, owner.PostJSON(chat, map[string]any{"conversationId": conversation, "decisions": map[string]bool{"c1": false}}))
+	if body := reload(); strings.Contains(body, "pendingApprovals") {
+		t.Errorf("it still waits: %s", body)
+	}
+
+	// What is gone can only be refused.
+	address, conversation = waits(t, client, model, ana)
+	owner.Delete(address).AssertNoContent()
+	contains(t, reload(), `"unavailable":true}]`)
+	model.will(saying("Fine."))
+	heard(t, owner.PostJSON(chat, map[string]any{"conversationId": conversation, "message": "forget it"}))
+	if body := reload(); strings.Contains(body, "pendingApprovals") {
+		t.Errorf("it still waits: %s", body)
+	}
+}
+
 func TestOnlyAPersonApprovesAndOnlyOnce(t *testing.T) {
 	model := speaks(t)
 	client := assisted(t, model, nil)

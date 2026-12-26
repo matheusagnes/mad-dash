@@ -19,7 +19,10 @@ export function summarizeArgs(args: unknown): string {
   if (typeof args !== 'object') return String(args);
   return Object.entries(args as Record<string, unknown>)
     .filter(([, value]) => value !== null && value !== undefined && value !== '')
-    .map(([key, value]) => `${key}: ${typeof value === 'object' ? JSON.stringify(value) : String(value)}`)
+    .map(
+      ([key, value]) =>
+        `${key}: ${typeof value === 'object' ? JSON.stringify(value) : String(value)}`,
+    )
     .join(' · ');
 }
 
@@ -44,11 +47,12 @@ export function ApprovalCard({
         <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-destructive" aria-hidden />
         {t('assistant:approval.title')}
       </p>
-      <p className="mt-1 text-muted-foreground">
-        {t(toolLabelKey(approval.toolName, 'running'))}
-      </p>
+      <p className="mt-1 text-muted-foreground">{t(toolLabelKey(approval.toolName, 'running'))}</p>
       {approval.subject && (
         <p className="mt-1 break-words font-medium text-foreground">{approval.subject}</p>
+      )}
+      {approval.unavailable && (
+        <p className="mt-1 text-foreground">{t('assistant:approval.unavailable')}</p>
       )}
       {summary !== '' && (
         <p className="mt-1 break-words font-mono text-[11px] text-muted-foreground">{summary}</p>
@@ -57,7 +61,7 @@ export function ApprovalCard({
         <Button
           size="sm"
           variant="destructive"
-          disabled={disabled}
+          disabled={disabled || approval.unavailable}
           onClick={() => onDecide(approval.id, true)}
         >
           {t('assistant:approval.approve')}

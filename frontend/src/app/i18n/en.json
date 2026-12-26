@@ -3703,7 +3703,8 @@
     "approval": {
       "title": "Confirmation required",
       "approve": "Approve",
-      "reject": "Reject"
+      "reject": "Reject",
+      "unavailable": "This is not there any more, or you can no longer do it."
     },
     "editor": {
       "staleTitle": "The assistant changed this dashboard",
