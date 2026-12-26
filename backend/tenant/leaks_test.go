@@ -178,7 +178,8 @@ func each(t *testing.T, directory string, visit func(*ast.File, *token.FileSet))
 		if err != nil {
 			return err
 		}
-		if entry.IsDir() && slices.Contains([]string{"tests", "migrations", ".agents"}, entry.Name()) {
+		// What is in engine cannot reach the database of the application.
+		if entry.IsDir() && slices.Contains([]string{"tests", "migrations", "engine", ".agents"}, entry.Name()) {
 			return filepath.SkipDir
 		}
 		if entry.IsDir() || filepath.Ext(path) != ".go" || strings.HasSuffix(path, "_test.go") ||
