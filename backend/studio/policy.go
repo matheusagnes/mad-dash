@@ -19,8 +19,10 @@ func policyOf(r *http.Request, name string) (string, error) {
 	ancestors := own
 	sites := services.From(r.Context()).Settings.Sites
 	pictures := strings.Join(append([]string{own, "data:", "blob:"}, sites...), " ")
-	if name == home {
+	if name == home || name == tried {
 		frames += " " + ownPage(r, embedded) // the studio shows how it looks in another site
+	}
+	if name == home {
 		// Whoever signs in may have to answer a captcha, which is of another company.
 		for _, origin := range services.From(r.Context()).Settings.Captcha.Origins() {
 			scripts, styles, frames, connections = scripts+" "+origin, styles+" "+origin, frames+" "+origin, connections+" "+origin
