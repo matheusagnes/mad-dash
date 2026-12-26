@@ -1,0 +1,104 @@
+name: Probe
+on:
+  push:
+    branches: ['probe/lake-*']
+permissions: { contents: read }
+concurrency: { group: probe-lake, cancel-in-progress: true }
+jobs:
+  packages:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: backend/go.mod, cache-dependency-path: backend/go.sum }
+      - working-directory: backend
+        run: go vet ./... 
+      - if: ${{ !cancelled() }}
+        working-directory: backend
+        run: go test ./engine/... ./sources ./lakes ./transforms ./handlers/... ./tools ./models
+      - if: ${{ !cancelled() }}
+        working-directory: backend
+        run: go test ./tests/openapi -update; go test ./tests/docs ./tests/feature ./tests/contract; git diff --stat
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with: { name: openapi, path: backend/openapi/openapi.json, retention-days: 1 }
+  engine:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build --target test -t mad-lake:test lake
+      - run: docker run --rm --network none --memory 3g --tmpfs /tmp:mode=1777,size=2g mad-lake:test engine.test -test.v
+  copies:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    services:
+      postgres: &postgres
+        image: postgres:17-alpine
+        env: { POSTGRES_PASSWORD: secret }
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres" --health-interval 2s --health-retries 30
+      mysql:
+        image: mysql:8.4
+        env: { MYSQL_ROOT_PASSWORD: secret, MYSQL_DATABASE: test }
+        ports: ['3306:3306']
+        options: --health-cmd "mysqladmin ping -h 127.0.0.1 -psecret" --health-interval 2s --health-retries 60
+      mariadb:
+        image: mariadb:11.4
+        env: { MARIADB_ROOT_PASSWORD: secret, MARIADB_DATABASE: test }
+        ports: ['3307:3306']
+        options: --health-cmd "healthcheck.sh --connect --innodb_initialized" --health-interval 2s --health-retries 60
+      # The edition for developers, which is free for tests.
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env: { ACCEPT_EULA: 'Y', MSSQL_PID: Developer, MSSQL_SA_PASSWORD: Secret-1234, MSSQL_MEMORY_LIMIT_MB: '2048' }
+        ports: ['1433:1433']
+        options: --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -S 127.0.0.1 -U sa -P Secret-1234 -Q 'SELECT 1'" --health-interval 3s --health-retries 60
+      clickhouse:
+        image: clickhouse/clickhouse-server:25.8-alpine
+        env: { CLICKHOUSE_USER: test, CLICKHOUSE_PASSWORD: secret, CLICKHOUSE_DB: test }
+        ports: ['8123:8123']
+        options: --health-cmd "wget -q --spider http://127.0.0.1:8123/ping" --health-interval 2s --health-retries 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: backend/go.mod, cache-dependency-path: backend/go.sum }
+      - &engine
+        name: The engine that people install
+        run: |
+          docker build --target engine -t mad-lake:ci lake
+          sudo install -d -o 10001 -g 10001 -m 700 /tmp/lake
+          docker run -d --name lake --network none --read-only --cap-drop ALL \
+            --memory 3g --tmpfs /tmp:mode=1777,size=2g -v /tmp/lake:/data/lake mad-lake:ci
+      - working-directory: backend
+        run: |
+          go vet ./lakes ./engine/lake
+          go build -o /tmp/app .
+          go test ./engine/lake
+          for package in lakes engine/sqlgen engine/calculation; do
+            go test -c -o "/tmp/$(basename $package).test" "./$package"
+          done
+      # As the user of the image of the server, which is the one of the engine too: nobody else
+      # may open what they share.
+      - working-directory: backend
+        run: |
+          chmod o+x "$HOME"
+          sudo useradd --uid 10001 --groups docker mad
+          export -p | grep ' MD_TEST_' > /tmp/variables
+          sudo -u mad bash -c '. /tmp/variables && export HOME=/tmp &&
+            (cd engine/sqlgen && /tmp/sqlgen.test -test.v -test.run "^TestEveryDatabase.*/lake$") &&
+            (cd engine/calculation && /tmp/calculation.test -test.v -test.run "^TestEveryDatabase.*/lake$") &&
+            cd lakes && /tmp/lakes.test -test.v -test.timeout 50m'
+        env:
+          MD_TEST_LAKE: /tmp/lake
+          MD_TEST_LAKE_KILL: docker kill lake && docker start lake && sleep 1
+          # Ten million is too much for each pull request.
+          MD_TEST_LAKE_ROWS: ${{ github.event_name == 'pull_request' && '300000' || '10000000' }}
+          MD_TEST_APP: /tmp/app
+          MD_TEST_MYSQL: mysql://root:secret@127.0.0.1:3306/test
+          MD_TEST_MARIADB: mysql://root:secret@127.0.0.1:3307/test
+          MD_TEST_SQLSERVER: sqlserver://sa:Secret-1234@127.0.0.1:1433/master
+          MD_TEST_CLICKHOUSE: http://test:secret@127.0.0.1:8123/test
+          MD_TEST_POSTGRES: postgres://postgres:secret@127.0.0.1:5432/postgres?sslmode=disable
+      - if: failure()
+        run: docker logs lake
+
