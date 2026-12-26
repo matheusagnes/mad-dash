@@ -153,9 +153,17 @@ func TestADatabaseBehindATunnel(t *testing.T) {
 				t.Errorf("nine queries opened %d tunnels", g.entries)
 			}
 
+			// Until the drivers know that their connections fell, a query may still get one of them.
 			g.drop()
-			time.Sleep(50 * time.Millisecond)
-			run(t, pools, source, "SELECT 1")
+			for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(50 * time.Millisecond) {
+				_, err := pools.Run(t.Context(), source, "SELECT 1")
+				if err == nil {
+					break
+				}
+				if time.Now().After(deadline) {
+					t.Fatalf("the tunnel did not come back: %v", err)
+				}
+			}
 			if g.entries != 2 {
 				t.Errorf("after the tunnel fell there were %d entries", g.entries)
 			}
