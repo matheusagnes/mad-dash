@@ -110,7 +110,7 @@ person can bring it back.
 
 ## 3. What the agent can do
 
-96 tools. Each one asks for a role too: a `viewer` reads, and an `editor` builds and publishes.
+102 tools. Each one asks for a role too: a `viewer` reads, and an `editor` builds and publishes.
 
 | Group | Tools |
 |---|---|
