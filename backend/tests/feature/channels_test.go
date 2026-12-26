@@ -790,6 +790,8 @@ var writes = strings.Fields(`
 	PUT /api/v1/lake/datasources/{ulid}/pace POST /api/v1/lake/tables PUT /api/v1/lake/tables/{ulid} POST /api/v1/lake/tables/{ulid}/runs
 	POST /api/v1/lake/tables/{ulid}/runs/{run}/cancel POST /api/v1/lake/tables/{ulid}/runs/{run}/publish
 	POST /api/v1/lake/tables/{ulid}/runs/{run}/discard
+	POST /api/v1/lake/plans/{ulid}/refuse POST /api/v1/lake/plans/{ulid}/approve
+	POST /api/v1/lake/people/search POST /api/v1/lake/erasures POST /api/v1/lake/erasures/{ulid}/again
 	POST /api/v1/datasources PATCH /api/v1/datasources/{ulid} PUT /api/v1/datasources/{ulid}/access
 	POST /api/v1/organizations/current/pictures PUT /api/v1/organizations/current/brand PUT /api/v1/organizations/current/translations/{locale}
 	POST /api/v1/organizations/current/brand/files POST /api/v1/organizations/current/themes
@@ -919,6 +921,8 @@ func (m *market) questions(t *testing.T) {
 		{"POST /api/v1/downloads", "/api/v1/downloads", map[string]any{"dashboard": m.places["dashboard"], "widget": m.cards["closed"], "format": "csv"}},
 		{"POST /api/v1/downloads", "/api/v1/downloads", map[string]any{"widget": m.cards["raw"], "format": "csv"}},
 		{"POST /api/v1/dashboards/{ulid}/integration-preview", board + "/integration-preview", nil},
+		{"POST /api/v1/lake/plans", "/api/v1/lake/plans", map[string]any{"dataSourceUlid": source, "sourceTable": "customers"}},
+		{"POST /api/v1/lake/plans", "/api/v1/lake/plans", map[string]any{"tableUlid": m.places["copy"], "mode": "whole"}},
 		{"POST /api/v1/dashboards/{dashboard}/subscriptions/summary", board + "/subscriptions/summary", map[string]any{"summary": "{{revenue}} {{dashboard}}"}},
 	}
 	through, read := connecting+"/connections/"+m.connection, connecting+"/accounts/"+m.account
@@ -1421,7 +1425,11 @@ func (m *market) files(t *testing.T) {
 				if format == "pdf" {
 					continue // its text is only in what draws it: TestNoPDFGivesWhatARuleHides
 				}
-				answer := m.send(person, http.MethodPost, "/api/v1/widgets/"+m.cards[name]+"/exports", map[string]any{"format": format, "raw": true, "document": words[name]})
+				asked := map[string]any{"format": format, "raw": true}
+				if format == "docx" {
+					asked["document"] = words[name]
+				}
+				answer := m.send(person, http.MethodPost, "/api/v1/widgets/"+m.cards[name]+"/exports", asked)
 				m.check(t, "asking for a file", person, answer.Body)
 				if answer.Status != http.StatusAccepted {
 					// The ones that are split are charts, which have no table to put in a file.
