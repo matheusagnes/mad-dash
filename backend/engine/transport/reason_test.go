@@ -31,7 +31,7 @@ func TestWhyAQueryFailed(t *testing.T) {
 		}
 		wrong := "SELECT id FROM FROM " + name
 		if source.Engine == Spark {
-			wrong = "SELECT (id FROM " + name // the other one gives the name "FROM" to the column
+			wrong = "SELECT id FROM " + name + " GROUP id" // the other one gives the name "FROM" to the column
 		}
 		for query, want := range map[string]Reason{
 			"SELECT totl FROM " + name:              UnknownColumn,
