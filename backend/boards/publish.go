@@ -17,6 +17,7 @@ import (
 	"app/engine/dashboard"
 	"app/engine/widget"
 	"app/models"
+	"app/permissions"
 	"app/tenant"
 )
 
@@ -261,7 +262,7 @@ func problems(filters []dashboard.Filter, bindings map[string]dashboard.Binding,
 
 // Summary is what a version tells to who compares it with another one. The definitions of
 // the models are most of its size, and stay out. Only editors read what the widgets ask.
-func Summary(ctx context.Context, version *models.DashboardVersion) (any, error) {
+func Summary(ctx context.Context, may *permissions.Permissions, version *models.DashboardVersion) (any, error) {
 	var stored snapshot
 	if err := json.Unmarshal([]byte(version.Snapshot), &stored); err != nil {
 		return nil, fmt.Errorf("the version %d of a dashboard: %w", version.ID, err)
@@ -275,5 +276,14 @@ func Summary(ctx context.Context, version *models.DashboardVersion) (any, error)
 		}
 	}
 
-	return stored, nil
+	layout, err := layoutOf(string(stored.Layout))
+	if err != nil {
+		return nil, err
+	}
+	if err := CloseLinks(ctx, may, &layout); err != nil {
+		return nil, err
+	}
+	stored.Layout, err = json.Marshal(layout)
+
+	return stored, err
 }

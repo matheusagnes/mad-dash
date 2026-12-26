@@ -105,7 +105,7 @@ func (d *Document) Options(ctx context.Context, may *permissions.Permissions, as
 		if read, err = d.rowsRead(filter, asking.Access, today); err != nil {
 			return nil, err
 		}
-		if read.compared && len(read.any) == 0 && !read.every {
+		if !read.reached || read.compared && len(read.any) == 0 && !read.every {
 			return &Options{Values: []any{}}, nil
 		}
 		if !read.every {
@@ -143,6 +143,7 @@ func (d *Document) Options(ctx context.Context, may *permissions.Permissions, as
 
 // rowsOfCards are the rows of a model that the cards of a dashboard read.
 type rowsOfCards struct {
+	reached  bool             // the filter does something in some card
 	compared bool             // some card that the filter reaches is about the model
 	every    bool             // one of them reads all the rows
 	any      [][]model.Filter // or the conditions of each one
@@ -155,13 +156,17 @@ type rowsOfCards struct {
 func (d *Document) rowsRead(filter *dashboard.Filter, access dashboard.Access, today time.Time) (read rowsOfCards, err error) {
 	var failed error
 	err = d.eachCard(func(ulid string, card *Card) {
-		if failed != nil || card.Dataset == nil || card.Dataset.ULID != filter.Source.Dataset {
+		if failed != nil {
 			return
 		}
 		held, open, reached, err := d.Settled(filter.Key, ulid, card.reach(), access)
 		if err != nil || !reached {
 			failed = err
 
+			return
+		}
+		read.reached = true
+		if card.Dataset == nil || card.Dataset.ULID != filter.Source.Dataset {
 			return
 		}
 		ofModel := map[string]any{}

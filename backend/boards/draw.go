@@ -229,7 +229,7 @@ func Find(ctx context.Context, may *permissions.Permissions, request *Request, u
 	if err != nil {
 		return nil, err
 	}
-	document, err := Open(ctx, shown, draft)
+	document, err := opened(ctx, shown, draft)
 	if err != nil {
 		return nil, err
 	}

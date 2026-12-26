@@ -20,7 +20,7 @@ func Options(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	document, err := boards.Open(r, board, r.URL.Query().Get("mode") == "draft")
+	document, err := boards.Open(r, may, board, r.URL.Query().Get("mode") == "draft")
 	if err != nil {
 		return web.Fail(err)
 	}

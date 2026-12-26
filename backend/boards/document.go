@@ -13,9 +13,11 @@ import (
 	"go.laravel.com/model"
 
 	"app/api"
+	"app/content"
 	"app/engine/dashboard"
 	"app/engine/widget"
 	"app/models"
+	"app/permissions"
 	"app/tenant"
 )
 
@@ -68,7 +70,21 @@ type frozenSource struct {
 
 // Open is what a member of the organization gets of a dashboard: the draft when an editor
 // asks for it or nothing was published, and otherwise what was.
-func Open(ctx context.Context, board *models.Dashboard, draft bool) (*Document, error) {
+func Open(ctx context.Context, may *permissions.Permissions, board *models.Dashboard, draft bool) (*Document, error) {
+	document, err := opened(ctx, board, draft)
+	if err != nil {
+		return nil, err
+	}
+	// Whoever edits gets what they would save again, or saving would erase the links.
+	if document.IsDraft() && may.EditContent(permissions.Place{Collection: board.CollectionID}) {
+		return document, nil
+	}
+
+	return document, CloseLinks(ctx, may, &document.Layout)
+}
+
+// opened is Open with every link, for who does not show the layout to anybody.
+func opened(ctx context.Context, board *models.Dashboard, draft bool) (*Document, error) {
 	draft, err := dashboard.UsesDraft(tenant.Role(ctx).Includes(models.Editor), draft, board.PublishedVersionID != nil)
 	if err != nil {
 		return nil, err
@@ -83,6 +99,29 @@ func Open(ctx context.Context, board *models.Dashboard, draft bool) (*Document, 
 
 	return At(board, &version)
 }
+
+// CloseLinks takes out of a layout what is about dashboards that the reader cannot open. May is
+// nil for a visitor, who cannot open any. Every layout that somebody only reads comes through
+// here.
+func CloseLinks(ctx context.Context, may *permissions.Permissions, layout *dashboard.Layout) error {
+	links := layout.Links()
+	if links == nil {
+		return nil
+	}
+	var open []string
+	if may != nil {
+		var err error
+		if open, err = content.Query[models.Dashboard](ctx, may).WhereIn("ulid", links).Pluck[string](ctx, "ulid"); err != nil {
+			return err
+		}
+	}
+	layout.CloseLinks(func(ulid string) bool { return slices.Contains(open, ulid) })
+
+	return nil
+}
+
+// IsDraft tells whether it is what the editors work on, and not a version.
+func (d *Document) IsDraft() bool { return d.version == nil }
 
 // Draft is what the editors of a dashboard work on.
 func Draft(board *models.Dashboard) (*Document, error) {

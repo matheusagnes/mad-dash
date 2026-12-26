@@ -1,6 +1,7 @@
 package feature_test
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/url"
 	"strings"
@@ -263,6 +264,11 @@ func TestAVisitorSeesNoOptionOfRowsThatNoCardReads(t *testing.T) {
 		}
 	}
 
+	// A filter that no card has anything to do with.
+	owner.PatchJSON(dashboards+"/"+c.board, map[string]any{"layout": map[string]any{"tabs": []any{}, "items": []any{}}}).AssertOK()
+	owner.PostJSON(dashboards+"/"+c.board+"/publish", nil).AssertOK()
+	contains(t, c.client.Get(public+token+choices("city")).AssertOK().Body, `{"values":[]}`)
+
 	// Whoever may read the model has all of them, to choose what the dashboard is about.
 	show("", of("state", "SP"))
 	contains(t, owner.Get(c.of("city", "filters", `{"uf":"RJ"}`)).AssertOK().Body, `["Niterói","Rio"]`)
@@ -288,6 +294,10 @@ func TestAReaderFindsTheFiltersTheyLeft(t *testing.T) {
 		t.Errorf("another person got %v", got)
 	}
 	c.client.WithToken(c.ana.Token).PutJSON(address+"/chosen-filters", map[string]any{"filters": map[string]any{"uf": "RJ"}}).AssertNoContent()
+	// She reads the published one whatever she asks for.
+	if got, _ := left(eva, "?mode=draft").(map[string]any); got["uf"] != "SP" {
+		t.Errorf("a reader who asks for the draft got %v", got)
+	}
 	if got := left(c.ana, "?mode=draft"); got != nil {
 		t.Errorf("who edits got %v", got)
 	}
@@ -316,9 +326,23 @@ func TestALinkSaysNothingAboutADashboardThatTheReaderCannotOpen(t *testing.T) {
 	c := chain(t, nil)
 	owner := c.client.WithToken(c.ana.Token)
 	eva := tests.Join(t, c.client, "eva@example.com", models.Viewer, &c.ana.Organization)
+	leo := tests.Join(t, c.client, "leo@example.com", models.Editor, &c.ana.Organization)
 	open := strings.TrimPrefix(arranged(t, c.client, c.ana, "Open"), dashboards+"/")
 	secret := strings.TrimPrefix(arranged(t, c.client, c.ana, "Secret"), dashboards+"/")
 	owner.Delete(dashboards + "/" + secret).AssertNoContent()
+	hidden := strings.TrimPrefix(arranged(t, c.client, c.ana, "Hidden"), dashboards+"/")
+	closet, shared := filed(t, c.client, c.ana, "Closet"), filed(t, c.client, c.ana, "Shared")
+	owner.PatchJSON(dashboards+"/"+hidden, map[string]any{"collectionUlid": closet}).AssertOK()
+	owner.PutJSON("/api/v1/collections/"+closet+"/access", map[string]any{"restricted": true}).AssertOK()
+	owner.PatchJSON(dashboards+"/"+c.board, map[string]any{"collectionUlid": shared}).AssertOK()
+	share := func(level string) {
+		t.Helper()
+		owner.PutJSON("/api/v1/collections/"+shared+"/access", map[string]any{
+			"restricted": true, "userIds": []string{eva.User.ULID, leo.User.ULID},
+			"userPermissions": map[string]string{eva.User.ULID: "view", leo.User.ULID: level},
+		}).AssertOK()
+	}
+	share("view")
 	link := func(id string, to map[string]any) map[string]any {
 		item := map[string]any{"kind": "text", "variant": "link", "id": id, "text": "about " + id, "title": "Go to " + id, "x": 0, "y": 0, "w": 3, "h": 2}
 		for name, value := range to {
@@ -337,18 +361,55 @@ func TestALinkSaysNothingAboutADashboardThatTheReaderCannotOpen(t *testing.T) {
 		refused(t, save(link("wrong", wrong)), http.StatusUnprocessableEntity, "validation.failed")
 	}
 	save(link("first", map[string]any{"dashboard": open}), link("second", map[string]any{"dashboard": secret}),
-		link("third", map[string]any{"url": "https://example.com/help"})).AssertOK()
+		link("third", map[string]any{"url": "https://example.com/help"}), link("fourth", map[string]any{"dashboard": hidden})).AssertOK()
 	contains(t, owner.Get(dashboards+"/"+c.board+"?mode=draft").AssertOK().Body, "Go to second")
 	owner.PostJSON(dashboards+"/"+c.board+"/publish", nil).AssertOK()
 
-	page := c.client.WithToken(eva.Token).Get(dashboards + "/" + c.board).AssertOK().Body
-	contains(t, page, `"title":"Go to first","dashboard":"`+open+`"`)
-	contains(t, page, `{"kind":"text","id":"second","text":"","variant":"link","closed":true`)
-	if strings.Contains(page, secret) || strings.Contains(page, "Go to second") || strings.Contains(page, "about second") {
-		t.Errorf("the reader knows about the other dashboard: %s", page)
+	closed := func(as tests.Person, name, page string) {
+		t.Helper()
+		contains(t, page, `"title":"Go to first"`)
+		contains(t, page, `"closed":true`)
+		for _, told := range []string{secret, hidden, "Go to second", "about second", "Go to fourth", "about fourth"} {
+			if strings.Contains(page, told) {
+				t.Errorf("%q tells %s about %s: %s", name, as.User.Email, told, page)
+			}
+		}
 	}
+	// Leo edits dashboards, but this one he only sees.
+	for _, reader := range []tests.Person{eva, leo} {
+		for _, address := range []string{"", "?mode=draft", "/versions/2"} {
+			closed(reader, address, c.client.WithToken(reader.Token).Get(dashboards+"/"+c.board+address).AssertOK().Body)
+		}
+		// Only an admin makes a token, and what it reads depends on the role of now.
+		become := func(role models.Role) {
+			if err := model.Update(c.client.Context(), &reader.Membership, db.Values{"role": role}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		role := reader.Membership.Role
+		become(models.Admin)
+		agent := connected(t, c.client, reader)
+		become(role)
+		answer, err := json.Marshal(agent.must("get_dashboard", map[string]any{"dashboardUlid": c.board}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		closed(reader, "get_dashboard", string(answer))
+	}
+	exported := c.client.WithToken(leo.Token).Get(packages + "export?dashboard=" + c.board)
+	refused(t, exported, http.StatusNotFound, "resource.not_found")
+	if strings.Contains(exported.Body, hidden) || strings.Contains(exported.Body, "fourth") {
+		t.Errorf("the file of the dashboard tells about another: %s", exported.Body)
+	}
+
+	// Once he may edit it, he has to get what he will save.
+	share("edit")
+	editor := c.client.WithToken(leo.Token)
+	contains(t, editor.Get(dashboards+"/"+c.board+"?mode=draft").AssertOK().Body, "Go to fourth")
+	closed(leo, "the published one", editor.Get(dashboards+"/"+c.board).AssertOK().Body)
+
 	token, _ := issued(t, c.client, c.ana, c.board, nil)
-	page = c.client.WithToken(token).Get(embed + "/dashboards/" + c.board).AssertOK().Body
+	page := c.client.WithToken(token).Get(embed + "/dashboards/" + c.board).AssertOK().Body
 	contains(t, page, `"url":"https://example.com/help"`)
 	if strings.Contains(page, open) || strings.Contains(page, "second") {
 		t.Errorf("a visitor got a link that they cannot open: %s", page)

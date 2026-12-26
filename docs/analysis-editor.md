@@ -183,7 +183,9 @@ it: the page around them decides their size.
 
 A **link** card opens another dashboard or an `https` address. Those who may not see the
 dashboard get a card that says so, without its name or address, and visitors of public
-links and embeds do not get the card at all.
+links and embeds do not get the card at all. Whoever may edit the dashboard finds in the
+draft what its author wrote, even about a dashboard that they cannot open: without it, saving
+would erase the link.
 
 Each loaded analysis offers **Data information**, as a labeled menu action on touch
 and a clock action on hover/keyboard. The dialog shows calculation/copy timestamps

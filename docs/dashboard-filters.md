@@ -90,7 +90,8 @@ rules for rows and the limits of any other question. Embeds and public links hav
 route under their own prefix. There a filter only says that it has options (`choices`), and
 never the model or the field they are read from; a locked filter gives none.
 
-A visitor only gets values of rows that count in some card. When every card that City reaches is
+A visitor only gets values of rows that count in some card, and none when the filter reaches no
+card. When every card that City reaches is
 saved with `state = SP`, cities of other states are not in the list, also for who asks the
 route directly. This is worked out from the cards made with the same model as the options. A card
 of SQL, or of another model, does not say which rows it reads: when a filter reaches only

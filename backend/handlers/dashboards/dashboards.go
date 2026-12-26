@@ -115,19 +115,12 @@ func Show(r *web.Request) *web.Response {
 	if board.PublishedVersionID == nil && !tenant.Role(r).Includes(models.Editor) {
 		// They may know that it exists, and not what is being tried in it.
 		document = &boards.Document{Dashboard: board}
-	} else if document, err = boards.Open(r, board, r.URL.Query().Get("mode") == "draft"); err != nil {
+	} else if document, err = boards.Open(r, may, board, r.URL.Query().Get("mode") == "draft"); err != nil {
 		return web.Fail(err)
 	}
 	usage.Viewed(r, board, usage.Studio)
-	if r.URL.Query().Get("mode") == "draft" {
+	if document.IsDraft() && r.URL.Query().Get("mode") == "draft" {
 		return show(r, may, document, api.OK)
-	}
-	if links := document.Layout.Links(); links != nil {
-		open, err := content.Query[models.Dashboard](r, may).WhereIn("ulid", links).Pluck[string](r, "ulid")
-		if err != nil {
-			return web.Fail(err)
-		}
-		document.Layout.CloseLinks(func(ulid string) bool { return slices.Contains(open, ulid) })
 	}
 	chosen, err := chosenBy(r, document)
 	if err != nil {
