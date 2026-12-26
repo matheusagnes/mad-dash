@@ -7035,6 +7035,7 @@
       "nuvemshop": "Pedidos, productos y clientes de una tienda",
       "olist": "Pedidos, facturas, productos y contactos del ERP",
       "magazord": "Las listas que tenga la API de su tienda",
+      "cardapio_web": "Pedidos, canales y productos de un restaurante",
       "rd_crm": "Negocios, embudos, fuentes y contactos",
       "pipedrive": "Negocios, embudos y personas",
       "hubspot": "Negocios, embudos y contactos",
@@ -7462,6 +7463,14 @@
           "Pegue la dirección de retorno de abajo en las URI de redirección.",
           "Acepte los términos de la Ads API en el Ads Manager de Spotify con la misma cuenta.",
           "Copie el client ID y el client secret aquí."
+        ]
+      },
+      "cardapio_web": {
+        "name": "Cardápio Web",
+        "steps": [
+          "En la CW App Store, regístrese como integradora y solicite una aplicación.",
+          "Pida solo los permisos \"auth\" y \"orders\" e indique la dirección de retorno de abajo como Redirect URI.",
+          "Copie el client ID aquí. Las aplicaciones de este servicio no tienen secreto."
         ]
       }
     },

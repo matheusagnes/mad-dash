@@ -440,6 +440,7 @@ organization registers its own app there, in the studio.
 | `MD_CONNECTOR_TIKTOK_CLIENT_ID` / `MD_CONNECTOR_TIKTOK_CLIENT_SECRET` | — | the same for TikTok: the client key and the secret of an app |
 | `MD_CONNECTOR_TIKTOK_ADS_CLIENT_ID` / `MD_CONNECTOR_TIKTOK_ADS_CLIENT_SECRET` | — | the same for TikTok Ads, whose app is of another portal: its ID and its secret |
 | `MD_CONNECTOR_X_CLIENT_ID` / `MD_CONNECTOR_X_CLIENT_SECRET` | — | the same for X Ads: the client of OAuth 2.0 of an app that X approved for its Ads API |
+| `MD_CONNECTOR_CARDAPIO_WEB_CLIENT_ID` | — | the same for Cardápio Web, whose apps have no secret |
 | `MD_CONNECTOR_NUVEMSHOP_CLIENT_ID` / `MD_CONNECTOR_NUVEMSHOP_CLIENT_SECRET` | — | the same for Nuvemshop: the ID and the secret of an app of a partner |
 | `MD_CONNECTOR_OLIST_CLIENT_ID` / `MD_CONNECTOR_OLIST_CLIENT_SECRET` | — | the same for Olist ERP, the one that was called Tiny |
 | `MD_CONNECTOR_RD_CRM_CLIENT_ID` / `MD_CONNECTOR_RD_CRM_CLIENT_SECRET` | — | the same for RD Station CRM: an app that is only for this product |

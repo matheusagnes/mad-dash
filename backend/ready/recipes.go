@@ -244,6 +244,11 @@ var recipes = map[string][]card{
 		summary("totals", "conversions", "cost_per_conversion", "purchase_value", "purchase_return"),
 		list("by_campaign", []string{"campaign"}, "spend", "impressions", "clicks", "click_through", "conversions", "cost_per_conversion", "purchase_return"),
 	),
+	"cardapio_web": {
+		summary("days", "revenue", "orders", "revenue_per_order"), daily("days", 8, "revenue"), share("by_channel", "channel", 4, "revenue"),
+		daily("days", 6, "orders"), top("products_by_day", "product", 6, "revenue"),
+		list("products_by_day", []string{"product", "category"}, "quantity", "revenue"),
+	},
 	"callrail": {
 		summary("calls", count, "duration_seconds"), tile("calls", 6, count).when("is_answered"), tile("calls", 6, count).when("is_first_call"),
 		daily("calls", 8, count), share("calls", "direction", 4, count), top("calls", "source", 6, count), top("calls", "campaign", 6, count),
