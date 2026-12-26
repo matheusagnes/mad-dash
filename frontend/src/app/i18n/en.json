@@ -3834,8 +3834,8 @@
       "letterheadDeleted": "“{{name}}” went to the trash.",
       "logo": "Logo",
       "noLogo": "Remove the logo",
-      "logoHint": "A PNG or JPEG image of up to 200 KB.",
-      "badLogo": "Use a PNG or JPEG image of up to 200 KB and 2,000 pixels on each side.",
+      "logoHint": "A PNG, JPEG or SVG image of up to 200 KB. Without one, it is the logo of the organization, if there is any.",
+      "badLogo": "Use a PNG, JPEG or SVG image of up to 200 KB.",
       "top": "At the top of each page",
       "bottom": "At the bottom of each page"
     }

@@ -419,7 +419,7 @@ var owned = regexp.MustCompile(`"owner":(?:null|\{"\w+":"[^"]*","\w+":"[^"]*"\})
 var more = strings.NewReplacer(
 	"trend, stages, pie, waterfall, heatmap, calendar, map_br, radar, treemap, sunburst, sankey, boxplot, gantt.", "trend, stages.",
 	"quantity, duration,", "quantity,", `"quantity","duration"`, `"quantity"`,
-	`"snippet","term"`, `"snippet"`, "snippet,term,", "snippet,",
+	`"snippet","term","goal","letterhead"`, `"snippet"`, "snippet,term,goal,letterhead,", "snippet,",
 	"get_glossary,list_goals,get_goal_progress,get_dataset_usage,list_versions,restore_version,", "",
 )
 

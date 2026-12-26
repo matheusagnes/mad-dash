@@ -9,7 +9,7 @@ What an organization shows to others can have its own name, logo, icon, colors a
 | | Where it is |
 |---|---|
 | Name | In place of mad-dash: the page to sign in, the studio, the title of the browser and the emails |
-| Logo, and one for dark pages | The page to sign in, the studio, public links and emails |
+| Logo, and one for dark pages | The page to sign in, the studio, public links, emails, and the [letterheads](reports.md#letterheads) without a logo of their own |
 | Icon | The tab of the browser |
 | Color | Buttons and highlights in the studio, dashboards, public links, embeds and emails |
 | Font | The studio, dashboards, public links and embeds |

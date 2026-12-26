@@ -142,10 +142,7 @@ func (c Colors) shades(mode string) (Shades, []Problem) {
 		}
 	}
 	s.Strong = readable(s.Accent, s.Ink, text, s.Surface, s.Page)
-	s.OnAccent = "#ffffff"
-	if Contrast("#000000", s.Accent) > Contrast("#ffffff", s.Accent) {
-		s.OnAccent = "#000000"
-	}
+	s.OnAccent = InkOver(s.Accent)
 
 	return s, problems
 }

@@ -9,7 +9,7 @@ export interface Letterhead {
   name: string;
   header: ReportBand | null;
   footer: ReportBand | null;
-  /** A PNG or JPEG as a data URI. */
+  /** A picture as a data URI. Without one, the reports have the logo of the organization. */
   logo: string | null;
 }
 

@@ -2,11 +2,10 @@
 package letterheads
 
 import (
-	"bytes"
+	"context"
 	"encoding/base64"
-	"image"
-	_ "image/jpeg"
-	_ "image/png"
+	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 
@@ -16,6 +15,9 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
+	"app/appearance"
+	"app/engine/failure"
+	"app/engine/media"
 	"app/engine/widget"
 	"app/input"
 	"app/models"
@@ -26,11 +28,11 @@ const (
 	// maxLetterheads is what fits in one answer, with their logos.
 	maxLetterheads = 30
 	maxLogo        = 200 << 10
-	maxSide        = 2000 // pixels
+	maxSent        = 2 << 20 // as text: it may get smaller when it is cleaned
 )
 
 func Index(r *web.Request) *web.Response {
-	found, err := tenant.Query[models.Letterhead](r).OrderBy("name").Get(r)
+	found, err := tenant.Query[models.Letterhead](r).With("logo").OrderBy("name").Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -54,14 +56,18 @@ func Store(r *web.Request) *web.Response {
 	if count >= maxLetterheads {
 		return web.Fail(api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "There are too many letterheads.", map[string]int{"max": maxLetterheads}))
 	}
+	logo, err := logoOf(r, data)
+	if err != nil {
+		return web.Fail(err)
+	}
 	letterhead := models.Letterhead{
-		Name: data.String("name"), Header: band(data, "header"), Footer: band(data, "footer"), Logo: data.StringOrNil("logo"), CreatedBy: tenant.Author(r),
+		Name: data.String("name"), Header: band(data, "header"), Footer: band(data, "footer"), LogoID: logo, CreatedBy: tenant.Author(r),
 	}
 	if err := tenant.Create(r, &letterhead); err != nil {
 		return web.Fail(err)
 	}
 
-	return api.Created(letterhead.Summary())
+	return show(r, letterhead.ULID, api.Created)
 }
 
 func Update(r *web.Request) *web.Response {
@@ -83,13 +89,24 @@ func Update(r *web.Request) *web.Response {
 		}
 	}
 	if data.Has("logo") {
-		values["logo"] = data.StringOrNil("logo")
+		if values["logo_id"], err = logoOf(r, data); err != nil {
+			return web.Fail(err)
+		}
 	}
 	if err := model.Update(r, &letterhead, values); err != nil {
 		return web.Fail(err)
 	}
 
-	return api.OK(letterhead.Summary())
+	return show(r, letterhead.ULID, api.OK)
+}
+
+func show(ctx context.Context, ulid string, answer func(any) *web.Response) *web.Response {
+	stored, err := tenant.Query[models.Letterhead](ctx).WhereEq("ulid", ulid).With("logo").First(ctx)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return answer(stored.Summary())
 }
 
 func Destroy(r *web.Request) *web.Response {
@@ -118,7 +135,7 @@ func read(r *web.Request, need string, except *int64) (input.Data, error) {
 		input.F("name", need+"|string|max:80", tenant.Unique(r, "letterheads", "name", except)),
 		input.F("header", "sometimes|nullable|array:left,center,right"),
 		input.F("footer", "sometimes|nullable|array:left,center,right"),
-		input.F("logo", "sometimes|nullable|string", input.Matching(isLogo)),
+		input.F("logo", fmt.Sprintf("sometimes|nullable|string|max:%d", maxSent)),
 	}
 	for _, side := range []string{"left", "center", "right"} {
 		fields = append(fields, input.F("header."+side, "sometimes|nullable|string|max:200"), input.F("footer."+side, "sometimes|nullable|string|max:200"))
@@ -137,25 +154,29 @@ func band(data input.Data, name string) *db.JSON[widget.ReportBand] {
 	}))
 }
 
-// isLogo opens the picture: a broken one would leave every report that has it without pages.
-func isLogo(uri string) bool {
-	for _, format := range []string{"png", "jpeg"} {
-		written, is := strings.CutPrefix(uri, "data:image/"+format+";base64,")
-		if !is || base64.StdEncoding.DecodedLen(len(written)) > maxLogo+2 {
-			continue
-		}
-		content, err := base64.StdEncoding.DecodeString(written)
-		if err != nil {
-			return false
-		}
-		size, found, err := image.DecodeConfig(bytes.NewReader(content))
-		if err != nil || found != format || size.Width > maxSide || size.Height > maxSide {
-			return false
-		}
-		_, _, err = image.Decode(bytes.NewReader(content))
-
-		return err == nil
+// logoOf keeps the picture that was sent as a data URI, and gives its id.
+func logoOf(ctx context.Context, data input.Data) (*int64, error) {
+	sent := data.StringOrNil("logo")
+	if sent == nil {
+		return nil, nil
+	}
+	refused := api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "The request payload is invalid.", map[string][]string{"logo": {"picture"}})
+	_, written, _ := strings.Cut(*sent, ";base64,")
+	content, err := base64.StdEncoding.DecodeString(written)
+	if err != nil {
+		return nil, refused
+	}
+	file, err := media.Picture(content)
+	if _, isWrong := errors.AsType[*failure.Error](err); isWrong || err == nil && len(file.Content) > maxLogo {
+		return nil, refused
+	}
+	if err != nil {
+		return nil, err
+	}
+	kept, err := appearance.Attach(ctx, models.ForLetterhead, file)
+	if err != nil {
+		return nil, err
 	}
 
-	return false
+	return &kept.ID, nil
 }

@@ -212,7 +212,7 @@ func contentTables(ctx context.Context) error {
 			table.String("name").Length(80)
 			table.JSON("header").Nullable()
 			table.JSON("footer").Nullable()
-			table.MediumText("logo").Nullable()
+			table.ForeignID("logo_id").Nullable().References("attachments").NullOnDelete()
 			table.ForeignID("created_by").Nullable().References("users").NullOnDelete()
 			table.Timestamps()
 			table.SoftDeletes()
