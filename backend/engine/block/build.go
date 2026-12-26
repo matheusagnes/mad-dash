@@ -411,7 +411,7 @@ func (b *builder) series(chosen []widget.Series) ([]series, error) {
 			continue
 		}
 		s.Name = cmp.Or(s.Name, b.Columns[column].Label, s.Col)
-		s.Color = cmp.Or(s.Color, b.color(i), colorOf(s.Name))
+		s.Color = cmp.Or(s.Color, b.color(i), freeColor(s.Name, all))
 		all = append(all, series{s, numbers, missing, b.format(column)})
 	}
 	if len(all) == 0 {
@@ -419,6 +419,19 @@ func (b *builder) series(chosen []widget.Series) ([]series, error) {
 	}
 
 	return all, nil
+}
+
+// freeColor is the one of the name, or the next that no series before it has.
+func freeColor(name string, before []series) string {
+	first := colorOf(name)
+	for color := first; ; {
+		if !slices.ContainsFunc(before, func(s series) bool { return s.Color == color }) {
+			return color
+		}
+		if color = colorAfter(color); color == first {
+			return first
+		}
+	}
 }
 
 func (s *series) values() ValueSeries {

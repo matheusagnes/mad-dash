@@ -51,5 +51,20 @@ func colorOf(name string) string {
 		hash = (hash ^ uint32(b)) * 16777619
 	}
 
-	return "var(--c-" + strconv.Itoa(int(hash%6)+1) + ")"
+	return colorAt(int(hash % colors))
+}
+
+// colors of the theme.
+const colors = 6
+
+func colorAt(i int) string { return "var(--c-" + strconv.Itoa(i%colors+1) + ")" }
+
+func colorAfter(color string) string {
+	for i := range colors {
+		if colorAt(i) == color {
+			return colorAt(i + 1)
+		}
+	}
+
+	return color
 }

@@ -130,6 +130,12 @@ func TestBlocks(t *testing.T) {
 			`{"type":"trend","value":6,"points":[3,6],"invert":true,"previousValue":3,"deltaPct":100,"xLabels":["2026-01-01","2026-02-01"],` +
 				`"comparisons":[{"label":"up","value":"3","format":{"kind":"number","signed":true},"dir":"up","tone":"neg"}]}`,
 		},
+		"series whose names have the same color": {
+			answer("x:date Sales Costs Tax", []any{"2026-01-01", int64(1), int64(2), int64(3)}),
+			Spec{Type: widget.Line},
+			`{"type":"line","xLabels":["2026-01-01"],"series":[{"name":"Sales","color":"var(--c-2)","points":[1],"dashed":false,"area":false},` +
+				`{"name":"Costs","color":"var(--c-3)","points":[2],"dashed":false,"area":false},{"name":"Tax","color":"` + colorOf("Tax") + `","points":[3],"dashed":false,"area":false}]}`,
+		},
 		"a list": {
 			answer("a:string b:string n", []any{"x", "y", int64(1)}, []any{nil, nil, nil}), Spec{Type: widget.List},
 			`{"type":"list","items":[{"title":"x","sub":"y","right":"1"},{"title":""}]}`,

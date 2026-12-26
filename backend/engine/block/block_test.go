@@ -63,6 +63,19 @@ func asPHP(block Block) any {
 				block.Items[i].Value = strconv.FormatFloat(n, 'g', 14, 64)
 			}
 		}
+	case *Bars:
+		// Two series had the same color when their names did.
+		for i := range block.Series[1:] {
+			if s := &block.Series[i+1]; colorOf(s.Name) == block.Series[0].Color {
+				s.Color = colorOf(s.Name)
+			}
+		}
+	case *Combo:
+		for i := range block.Lines {
+			if s := &block.Lines[i]; s.Name == "Churn" {
+				s.Color = colorOf(s.Name)
+			}
+		}
 	case *Stages:
 		// This is refused when the widget is saved.
 		if block.IndentPct != nil {
