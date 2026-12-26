@@ -15,7 +15,7 @@ import (
 // Said are the guides of the services that a message speaks of, among the ones whose accounts the
 // member may see, by the name of the connector. Message is as connector.IsSaid takes it.
 func Said(ctx context.Context, may *permissions.Permissions, message string) (map[string]string, error) {
-	if limited, err := rowaccess.Limited(ctx); err != nil || limited {
+	if ruled, err := rowaccess.Ruled(ctx); err != nil || ruled {
 		return nil, err
 	}
 	accounts, err := Accounts(ctx, may)

@@ -234,7 +234,7 @@ func TestAStudyHasOnlyWhatThePersonMayRead(t *testing.T) {
 	a.mind.will(a.drawing(), keeping("c1", "It has {{s1.value}}.", 5), saying("Enough."), reporting("It has {{f1.s1.value}}.", 1))
 	done := eva.starts(planned)
 	if len(done.Found) != 1 || done.Found[0] == nil || len(done.Report) != 1 {
-		t.Fatalf("got %+v", done)
+		t.Fatalf("got %+v, %+v: %s", done, done.Error, a.mind.last())
 	}
 	lacks(t, strings.Join(a.mind.asked, ""), "south")
 

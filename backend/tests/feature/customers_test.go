@@ -1117,7 +1117,7 @@ func TestAnEventSaysWhoseItIs(t *testing.T) {
 	a.client.Travel(61 * time.Second)
 	a.owner.Get(a.inside).AssertOK()
 	a.owner.Get(a.kilo.board).AssertOK()
-	made := a.made(widgets+"/"+a.kilo.card+"/exports", map[string]any{"format": "csv"})
+	made := ulidOf(t, a.owner.PostJSON(widgets+"/"+a.kilo.card+"/exports", map[string]any{"format": "csv"}).AssertStatus(http.StatusAccepted).Body)
 	a.owner.Get("/api/v1/exports/" + made + "/file").AssertOK()
 	a.owner.Delete(a.zulu.board).AssertNoContent()
 	a.person("rita@one.example.com", a.kilo)

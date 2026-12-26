@@ -634,7 +634,7 @@ func TestHowAServiceIsCountedGoesWithTheMessage(t *testing.T) {
 	model := speaks(t)
 	client := assisted(t, model, nil)
 	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
-	leo := tests.Join(t, client, "leo@example.com", models.Viewer, &ana.Organization)
+	leo := tests.Join(t, client, "leo@example.com", models.Editor, &ana.Organization)
 	bia := tests.Join(t, client, "bia@example.com", models.Owner, nil)
 	keyed(t, client, ana)
 	keyed(t, client, bia)
