@@ -223,12 +223,6 @@ func TestADigestWithItsChartsAndTheDashboardInPages(t *testing.T) {
 		t.Errorf("%.20q", picture.Body)
 	}
 	w.client.Get(address[1] + "A").AssertNotFound()
-	w.client.Travel(6 * 24 * time.Hour)
-	w.client.Command("mad-dash:prune-exports").AssertSuccessful()
-	w.client.Get(address[1]).AssertOK()
-	w.client.Travel(24 * time.Hour)
-	w.client.Command("mad-dash:prune-exports").AssertSuccessful()
-	w.client.Get(address[1]).AssertNotFound()
 
 	// Slack refuses all of a message with a picture that it cannot read.
 	w.hook.set(http.StatusBadRequest, func() { w.hook.set(http.StatusOK, nil) })
@@ -237,6 +231,14 @@ func TestADigestWithItsChartsAndTheDashboardInPages(t *testing.T) {
 	if w.hook.count() != 3 || strings.Contains(last, "image_url") {
 		t.Error(w.hook.count(), last)
 	}
+
+	// The account of Ana is out by then.
+	w.client.Travel(6 * 24 * time.Hour)
+	w.client.Command("mad-dash:prune-exports").AssertSuccessful()
+	w.client.Get(address[1]).AssertOK()
+	w.client.Travel(24 * time.Hour)
+	w.client.Command("mad-dash:prune-exports").AssertSuccessful()
+	w.client.Get(address[1]).AssertNotFound()
 }
 
 func TestADigestLeavesWithoutThePagesThatFailed(t *testing.T) {
